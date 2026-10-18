@@ -193,8 +193,10 @@ func _physics_process(dt: float) -> void:
 	if crouching:
 		speed = cfg.crouch_speed
 	_sprinting = false
-	if moving and not crouching and input_enabled and Input.is_action_pressed("sprint") and is_on_floor() and vitals.stamina > 0.5:
-		_sprinting = vitals.drain(ch, cfg.sprint_stamina_per_sec * dt, cfg)
+	var overloaded := Vitals.is_overloaded(ch, cfg, GameState.items)
+	var sprint_cost := cfg.sprint_stamina_per_sec * Vitals.sprint_cost_factor(ch)
+	if moving and not crouching and not overloaded and not Vitals.is_injured(ch, cfg) and input_enabled and Input.is_action_pressed("sprint") and is_on_floor() and vitals.stamina > 0.5:
+		_sprinting = vitals.drain(ch, sprint_cost * dt, cfg)
 		speed = cfg.sprint_speed
 	_update_ground(dir)
 	var wind := GameState.wind_vector()
@@ -205,8 +207,8 @@ func _physics_process(dt: float) -> void:
 		speed *= Terrain.speed_factor(surface, grade, cfg) * Wind.move_factor(dir, wind, cfg)
 	if _sprinting:
 		# Hard going costs extra stamina on top of the base sprint drain.
-		vitals.drain(ch, cfg.sprint_stamina_per_sec * (effort - 1.0) * dt, cfg)
-	speed *= Vitals.speed_factor(ch, cfg)
+		vitals.drain(ch, sprint_cost * (effort - 1.0) * dt, cfg)
+	speed *= Vitals.speed_factor(ch, cfg) * (1.0 - cfg.overload_speed_penalty if overloaded else 1.0)
 
 	var target := dir * speed if moving else Vector3.ZERO
 	var k := 1.0 - exp(-(12.0 if is_on_floor() else 2.5) * dt)
@@ -297,7 +299,7 @@ func _update_ground(dir: Vector3) -> void:
 
 
 func _update_strike(dt: float) -> void:
-	var duration := cfg.strike_duration * (1.25 - float(ch.attributes["reflexes"]) / 200.0)
+	var duration := cfg.strike_duration * Vitals.strike_time_factor(ch, cfg)
 	if _strike_t >= 0.0:
 		_strike_t += dt * cfg.strike_duration / duration
 		if not _strike_hit_done and _strike_t >= cfg.strike_duration * 0.5:

@@ -125,3 +125,24 @@ func test_v1_save_migrates() -> void:
 	var ch := CharacterData.from_dict(migrated["character"], c)
 	check(ch != null and is_equal_approx(ch.thirst, 100.0) and ch.supplies.has("item.dates"), "migrated fields")
 	check(SaveMigrations.migrate({"character": d}, 0) == null, "unknown old version rejected")
+
+
+func test_v2_save_migrates_to_new_attribute_scale() -> void:
+	var c := cfg()
+	var d := make_character(c).to_dict()
+	d["attributes"] = {"strength": 65.0, "endurance": 50.0, "agility": 35.0, "reflexes": 50.0, "stamina": 50.0, "tactical": 50.0}
+	d["skills"] = {"melee": 62.0, "ranged": 55.0, "defense": 51.0}
+	d["level"] = 3
+	d.erase("free_points")
+	var migrated: Variant = SaveMigrations.migrate({"character": d}, 2)
+	check(migrated is Dictionary, "v2 payload migrates")
+	var ch := CharacterData.from_dict(migrated["character"], c)
+	check(ch != null, "migrated character loads")
+	check_near(float(ch.attributes["strength"]), 8.0, "65 -> 8")
+	check_near(float(ch.attributes["endurance"]), 6.0, "50 -> 6")
+	check_near(float(ch.attributes["agility"]), 4.0, "35 -> 4")
+	check_near(float(ch.skills["melee"]), 62.0, "melee kept")
+	check_near(float(ch.skills["marksmanship"]), 55.0, "ranged becomes marksmanship")
+	check_near(float(ch.skills["tactics"]), 51.0, "defense becomes tactics")
+	check_near(float(ch.skills["fitness"]), 50.0, "fitness starts at 50")
+	check_eq(ch.free_points, 2, "earned levels become points")

@@ -1,35 +1,40 @@
 class_name BalanceConfig
 extends Resource
 ## Every tunable gameplay number lives here. Designers edit res://data/balance.tres in the
-## editor; gameplay code reads these values instead of hardcoding them.
+## editor; gameplay code reads these values instead of hardcoding them. Starting values follow
+## CLAUDE.md section 4 and the browser prototype.
 
 @export_group("Character start")
 @export var start_age: int = 18
-@export var attribute_base: float = 50.0
-@export var attribute_min_at_creation: float = 35.0
-@export var attribute_max_at_creation: float = 65.0
+## Every attribute starts here; creation adds creation_points on top, at most
+## attribute_max_at_creation per attribute.
+@export var attribute_base: float = 5.0
+@export var creation_points: int = 6
+@export var attribute_max_at_creation: float = 9.0
 @export var skill_start: float = 50.0
 
 @export_group("Caps")
-@export var attribute_cap: float = 100.0
-@export var attribute_floor: float = 10.0
+@export var attribute_cap: float = 20.0
+@export var attribute_floor: float = 1.0
 @export var skill_cap: float = 100.0
 
 @export_group("Progression")
-@export var xp_level_base: float = 120.0
-@export var xp_level_exponent: float = 1.55
+## XP to the next level = round(xp_level_base * level ^ xp_level_exponent).
+@export var xp_level_base: float = 100.0
+@export var xp_level_exponent: float = 1.5
 @export var max_level: int = 60
-## Gains scale by ((cap - value) / cap) ^ power, so each point is harder than the last.
-@export var diminishing_power: float = 1.6
+@export var attribute_points_per_level: int = 1
+## Skill gain = base * (1 - skill / cap) ^ power.
+@export var diminishing_power: float = 1.3
 ## Practice units per in-game day before an activity's gains are halved.
 @export var daily_soft_limit: float = 8.0
 @export var xp_per_training_unit: float = 4.0
-## Activity -> {target: base gain}. Targets prefixed "skill:" raise skills, others raise attributes.
+## Activity -> {skill: base gain}. Skills only grow from their own activity.
 @export var activities: Dictionary = {
-	"sprint": {"stamina": 0.35, "endurance": 0.25},
-	"jump": {"agility": 0.12},
-	"strike": {"skill:melee": 0.30, "strength": 0.06, "reflexes": 0.08},
-	"march": {"endurance": 0.15, "stamina": 0.05},
+	"sprint": {"fitness": 0.3},
+	"jump": {"fitness": 0.05},
+	"strike": {"melee": 1.5},
+	"march": {"fitness": 0.15},
 }
 
 @export_group("Time")
@@ -40,46 +45,54 @@ extends Resource
 @export var autosave_interval_sec: float = 300.0
 
 @export_group("Aging")
-@export var physical_peak_age: int = 27
-@export var decline_start_age: int = 33
-@export var maturation_per_year: float = 1.0
-@export var decline_per_year: float = 0.6
-## Share of yearly physical decline cancelled by a full year of regular training.
-@export var training_maintenance: float = 0.75
-## Physical practice units per year that count as "regular training".
-@export var yearly_training_target: float = 120.0
-@export var tactical_gain_per_year: float = 0.5
+## Physical factor is 1 until this age, then falls per year down to the floor.
+@export var physical_decline_age: int = 28
+@export var physical_decline_per_year: float = 0.01
+@export var physical_factor_floor: float = 0.8
+## Tactical wisdom bonus = min(max, (age - start_age) * per_year); it boosts Tactics gains.
+@export var wisdom_per_year: float = 0.008
+@export var wisdom_max: float = 0.15
 
 @export_group("Vitals")
-@export var health_max: float = 100.0
+## Max health = health_base + health_per_endurance * Endurance.
+@export var health_base: float = 80.0
+@export var health_per_endurance: float = 4.0
+## Max stamina = (stamina_base + stamina_per_attribute * Stamina) * age * fatigue * food.
 @export var stamina_base: float = 70.0
-@export var stamina_per_attribute: float = 0.8
+@export var stamina_per_attribute: float = 6.0
 @export var sprint_stamina_per_sec: float = 16.0
-@export var jump_stamina_cost: float = 10.0
+@export var jump_stamina_cost: float = 8.0
 @export var strike_stamina_cost: float = 7.0
-@export var stamina_regen_per_sec: float = 15.0
+@export var stamina_regen_per_sec: float = 12.0
 @export var stamina_regen_delay: float = 1.0
 ## Fatigue gained per stamina point spent, before the endurance modifier.
 @export var fatigue_per_exertion: float = 0.08
+## Each Endurance point above the base cuts fatigue gain by this share.
+@export var endurance_fatigue_reduction: float = 0.03
 @export var fatigue_recovery_per_sec: float = 0.25
 @export var resting_fatigue_recovery_per_sec: float = 3.0
-## At 100 fatigue, maximum stamina is reduced by this share.
-@export var fatigue_max_stamina_penalty: float = 0.45
+## Max stamina falls by this share per fatigue point (0.004 = -40% at 100 fatigue).
+@export var fatigue_stamina_per_point: float = 0.004
 @export var fatigue_speed_penalty: float = 0.25
 ## Below this share of maximum health the character is injured: slower, and natural healing
 ## stops at the threshold.
 @export var injury_health_fraction: float = 0.3
 @export var injury_speed_penalty: float = 0.25
+## Carry capacity = carry_base + carry_per_strength * Strength kg; over it, speed falls.
+@export var carry_base: float = 20.0
+@export var carry_per_strength: float = 1.5
+@export var overload_speed_penalty: float = 0.35
 
 @export_group("Movement")
 @export var walk_speed: float = 2.0
-@export var run_speed: float = 4.2
-@export var sprint_speed: float = 6.6
-@export var crouch_speed: float = 1.7
+@export var run_speed: float = 4.6
+@export var sprint_speed: float = 7.2
+@export var crouch_speed: float = 1.9
 @export var jump_velocity: float = 4.6
-## Speed bonus at agility 100 (and penalty at 0), relative to agility 50.
-@export var agility_speed_bonus: float = 0.12
-@export var agility_jump_bonus: float = 0.08
+## Per attribute point above the base.
+@export var agility_speed_per_point: float = 0.03
+@export var agility_jump_per_point: float = 0.02
+@export var reflexes_strike_per_point: float = 0.02
 @export var sprint_training_meters: float = 25.0
 @export var strike_duration: float = 0.45
 @export var strike_reach: float = 1.5

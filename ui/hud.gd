@@ -209,7 +209,7 @@ func _refresh() -> void:
 	_clock.text = Loc.fmt("hud.date", {"day": d["day"], "month": tr("month.%d" % d["month"]), "year": d["year"]}) + "  ·  " + Loc.clock(d["hour"], d["minute"])
 	_xp.value = ch.xp / Progression.xp_for_level(ch.level, cfg) * 100.0
 	_prof.text = Loc.pct(ch.combat_proficiency())
-	_prof_detail.text = Loc.fmt("hud.prof_detail", {"melee": ch.skills["melee"], "ranged": ch.skills["ranged"], "defense": ch.skills["defense"]})
+	_prof_detail.text = Loc.fmt("hud.prof_detail", {"melee": ch.skills["melee"], "marksmanship": ch.skills["marksmanship"], "tactics": ch.skills["tactics"]})
 	_cam_hint.text = tr("hud.cam_first" if player.first_person else "hud.cam_third")
 
 
@@ -264,9 +264,7 @@ func _flush_gains() -> void:
 		var amount := float(_pending[target])
 		if amount < 0.005:
 			continue
-		var t := String(target)
-		var key := "skill." + t.substr(6) if t.begins_with("skill:") else "attr." + t
-		parts.append("+" + Loc.num(amount, 2) + " " + tr(key))
+		parts.append("+" + Loc.num(amount, 2) + " " + tr("skill." + String(target)))
 	_pending.clear()
 	if not parts.is_empty():
 		toast("  ·  ".join(parts), UITheme.INK)
@@ -274,12 +272,7 @@ func _flush_gains() -> void:
 
 func _on_birthday(age: int, deltas: Dictionary) -> void:
 	toast(Loc.fmt("toast.birthday", {"age": age}), UITheme.ACCENT)
-	var parts := PackedStringArray()
-	for k in deltas:
-		var v := float(deltas[k])
-		parts.append(("+" if v >= 0.0 else "−") + Loc.num(absf(v), 1) + " " + tr("attr." + k))
-	if not parts.is_empty():
-		toast("  ·  ".join(parts), UITheme.MUTED)
+	toast(Loc.fmt("toast.aging", {"body": Loc.pct(float(deltas.get("physical", 1.0)) * 100.0, 0), "wisdom": Loc.pct(float(deltas.get("wisdom", 0.0)) * 100.0, 1)}), UITheme.MUTED)
 
 
 func toast(text: String, color: Color) -> void:

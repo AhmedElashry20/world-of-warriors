@@ -3,13 +3,12 @@ extends RefCounted
 ## Persistent state of one player character. Pure data and rules with no scene-tree access,
 ## so the same class can later run on an authoritative server.
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 const ATTRIBUTE_KEYS: Array[String] = ["strength", "endurance", "agility", "reflexes", "stamina", "tactical"]
-const PHYSICAL_KEYS: Array[String] = ["strength", "endurance", "agility", "reflexes", "stamina"]
-const SKILL_KEYS: Array[String] = ["melee", "ranged", "defense"]
+const SKILL_KEYS: Array[String] = ["melee", "marksmanship", "tactics", "fitness"]
 ## Combat proficiency is the weighted mean of the combat skills. It measures how trained the
 ## character is; it is not a probability of winning a fight.
-const PROFICIENCY_WEIGHTS := {"melee": 0.4, "ranged": 0.3, "defense": 0.3}
+const PROFICIENCY_WEIGHTS := {"melee": 0.35, "marksmanship": 0.4, "tactics": 0.25}
 ## Number of options per appearance field (values are indices 0..n-1).
 const APPEARANCE_LIMITS := {"body_type": 3, "skin_tone": 6, "hair_style": 5, "hair_color": 6, "outfit_color": 6}
 const STARTER_ITEMS: Array[String] = ["item.clothes_basic", "item.hand_wraps", "item.water_flask"]
@@ -27,6 +26,8 @@ var attributes: Dictionary = {}
 var skills: Dictionary = {}
 var xp: float = 0.0
 var level: int = 1
+## Attribute points earned by levelling and not yet spent.
+var free_points: int = 0
 var health: float = 100.0
 var fatigue: float = 0.0
 ## 100 = satisfied, 0 = starving / dehydrated.
@@ -47,10 +48,12 @@ static func default_appearance() -> Dictionary:
 	return {"body_type": 1, "skin_tone": 2, "hair_style": 1, "hair_color": 0, "outfit_color": 0}
 
 
+## A valid creation spread: the base everywhere, with the creation points dealt out in order.
 static func default_attributes(cfg: BalanceConfig) -> Dictionary:
 	var out := {}
-	for key in ATTRIBUTE_KEYS:
-		out[key] = cfg.attribute_base
+	for i in ATTRIBUTE_KEYS.size():
+		var share := cfg.creation_points / ATTRIBUTE_KEYS.size() + (1 if i < cfg.creation_points % ATTRIBUTE_KEYS.size() else 0)
+		out[ATTRIBUTE_KEYS[i]] = cfg.attribute_base + share
 	return out
 
 
@@ -69,10 +72,9 @@ static func create(name: String, look: Dictionary, attrs: Dictionary, cfg: Balan
 		ch.attributes[key] = float(attrs[key])
 	for key in SKILL_KEYS:
 		ch.skills[key] = cfg.skill_start
-	ch.health = cfg.health_max
+	ch.health = Vitals.max_health(ch, cfg)
 	for key in STAT_KEYS:
 		ch.stats[key] = 0.0
-	ch.stats["training_this_year"] = 0.0
 	ch.inventory = STARTER_ITEMS.duplicate()
 	ch.supplies = STARTER_SUPPLIES.duplicate()
 	ch.flask_ml = cfg.flask_capacity_ml
@@ -114,7 +116,7 @@ func to_dict() -> Dictionary:
 		"id": id, "name": display_name, "created_unix": created_unix,
 		"birth_day": birth_day, "last_birthday_age": last_birthday_age,
 		"appearance": appearance.duplicate(), "attributes": attributes.duplicate(),
-		"skills": skills.duplicate(), "xp": xp, "level": level,
+		"skills": skills.duplicate(), "xp": xp, "level": level, "free_points": free_points,
 		"health": health, "fatigue": fatigue, "practice": practice.duplicate(true),
 		"hunger": hunger, "thirst": thirst, "supplies": supplies.duplicate(), "flask_ml": flask_ml,
 		"stats": stats.duplicate(), "inventory": inventory.duplicate(),
@@ -150,8 +152,9 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 			return null
 		ch.skills[key] = clampf(float(d["skills"][key]), 0.0, cfg.skill_cap)
 	ch.level = clampi(int(d["level"]), 1, cfg.max_level)
-	ch.xp = maxf(0.0, float(d.get("xp", 0.0)))
-	ch.health = clampf(float(d.get("health", cfg.health_max)), 1.0, cfg.health_max)
+	ch.xp = maxf(0.0, _num_or(d.get("xp"), 0.0))
+	ch.free_points = clampi(int(_num_or(d.get("free_points"), 0.0)), 0, cfg.max_level * cfg.attribute_points_per_level)
+	ch.health = clampf(_num_or(d.get("health"), Vitals.max_health(ch, cfg)), 1.0, Vitals.max_health(ch, cfg))
 	ch.fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, 100.0)
 	ch.hunger = clampf(_num_or(d.get("hunger"), 100.0), 0.0, 100.0)
 	ch.thirst = clampf(_num_or(d.get("thirst"), 100.0), 0.0, 100.0)
@@ -164,7 +167,7 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 	var p: Variant = d.get("practice", {})
 	ch.practice = p.duplicate(true) if p is Dictionary else {}
 	var s: Variant = d.get("stats", {})
-	for key in STAT_KEYS + ["training_this_year"]:
+	for key in STAT_KEYS:
 		ch.stats[key] = maxf(0.0, float(s.get(key, 0.0))) if s is Dictionary and _is_number(s.get(key, 0.0)) else 0.0
 	for field in ["inventory", "history", "achievements"]:
 		var arr: Variant = d.get(field, [])

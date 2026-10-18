@@ -144,7 +144,7 @@ func _build_attributes(parent: Control) -> void:
 		row.add_child(l)
 		var minus := UIKit.button("−", _adjust.bind(key, -AttributeRules.STEP), &"Small")
 		row.add_child(minus)
-		var bar := UIKit.bar(UITheme.ACCENT, 8.0)
+		var bar := UIKit.bar(UITheme.ACCENT, 8.0, cfg.attribute_max_at_creation)
 		row.add_child(bar)
 		var plus := UIKit.button("+", _adjust.bind(key, AttributeRules.STEP), &"Small")
 		row.add_child(plus)

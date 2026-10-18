@@ -5,7 +5,8 @@ func test_name_rules() -> void:
 	check_eq(NameRules.validate("Saif"), "", "latin name")
 	check_eq(NameRules.validate("سيف الدين"), "", "arabic name with space")
 	check_eq(NameRules.validate("  Omar_7  "), "", "trimmed, digits and underscore")
-	check_eq(NameRules.validate("ab"), "create.err_name_short", "too short")
+	check_eq(NameRules.validate("Al"), "", "two letters are enough")
+	check_eq(NameRules.validate("a"), "create.err_name_short", "too short")
 	check_eq(NameRules.validate("a".repeat(17)), "create.err_name_long", "too long")
 	check_eq(NameRules.validate("Sa  if"), "create.err_name_chars", "double space")
 	check_eq(NameRules.validate("<script>"), "create.err_name_chars", "markup")
@@ -16,18 +17,24 @@ func test_name_rules() -> void:
 func test_attribute_point_buy() -> void:
 	var c := cfg()
 	var a := CharacterData.default_attributes(c)
+	check_near(AttributeRules.total_budget(c), 6 * 5.0 + 6.0, "5 each plus 6 points")
 	check_eq(AttributeRules.validate(a, c), "", "default spread valid")
 	check(not AttributeRules.can_adjust(a, "strength", 1.0, c), "cannot raise without free points")
 	check(AttributeRules.can_adjust(a, "tactical", -1.0, c), "can lower")
-	a["tactical"] = 45.0
+	a["tactical"] = 5.0
+	check(not AttributeRules.can_adjust(a, "tactical", -1.0, c), "never below the base of 5")
 	check_eq(AttributeRules.validate(a, c), "create.err_points_left", "unspent points")
-	check(AttributeRules.can_adjust(a, "strength", 5.0, c), "can spend freed points")
-	a["strength"] = 55.0
+	a["strength"] = 7.0
 	check_eq(AttributeRules.validate(a, c), "", "rebalanced spread valid")
-	a["strength"] = c.attribute_max_at_creation
-	a["tactical"] = 50.0 - (c.attribute_max_at_creation - 50.0)
+	for k in CharacterData.ATTRIBUTE_KEYS:
+		a[k] = 5.0
+	a["strength"] = 9.0
+	a["agility"] = 7.0
 	check_eq(AttributeRules.validate(a, c), "", "extreme but legal spread")
-	check(not AttributeRules.can_adjust(a, "strength", 1.0, c), "creation max enforced")
+	check(not AttributeRules.can_adjust(a, "strength", 1.0, c), "max 9 at creation")
+	a["strength"] = 10.0
+	a["agility"] = 6.0
+	check_eq(AttributeRules.validate(a, c), "create.err_attributes", "10 at creation rejected")
 
 
 func test_vitals() -> void:
@@ -36,7 +43,9 @@ func test_vitals() -> void:
 	var v := Vitals.new()
 	v.reset(ch, c)
 	var full := Vitals.max_stamina(ch, c)
-	check_near(full, c.stamina_base + 50.0 * c.stamina_per_attribute, "max stamina at stamina 50")
+	check_near(full, 70.0 + 6.0 * float(ch.attributes["stamina"]), "max stamina = 70 + 6 x Stamina")
+	check_near(Vitals.max_health(ch, c), 80.0 + 4.0 * float(ch.attributes["endurance"]), "max health = 80 + 4 x Endurance")
+	check_near(Vitals.carry_capacity(ch, c), 20.0 + 1.5 * float(ch.attributes["strength"]), "carry = 20 + 1.5 x Strength")
 	check(v.spend(ch, c.jump_stamina_cost, c), "can jump")
 	check(ch.fatigue > 0.0, "exertion causes fatigue")
 	check(not v.spend(ch, full * 2.0, c), "cannot overspend")
@@ -45,11 +54,20 @@ func test_vitals() -> void:
 	v.tick(ch, c.stamina_regen_delay + 10.0, false, c)
 	check(v.stamina > full - c.jump_stamina_cost, "regenerates after delay")
 	ch.fatigue = 100.0
-	check(Vitals.max_stamina(ch, c) < full, "fatigue lowers max stamina")
+	check_near(Vitals.max_stamina(ch, c), full * 0.6, "fatigue 100: max stamina -40%")
 	check(Vitals.speed_factor(ch, c) < 1.0, "fatigue slows movement")
 	var f := ch.fatigue
 	v.tick(ch, 1.0, true, c)
 	check_near(f - ch.fatigue, c.resting_fatigue_recovery_per_sec, "resting recovers fatigue faster")
+
+
+func test_carry_load() -> void:
+	var c := cfg()
+	var ch := make_character(c)
+	var items := ItemCatalog.new()
+	check(not Vitals.is_overloaded(ch, c, items), "starter kit is light (%.1f kg)" % items.load_kg(ch))
+	Needs.add_item(ch, "item.canned", 100)
+	check(Vitals.is_overloaded(ch, c, items), "100 cans is too heavy")
 
 
 func test_calendar() -> void:

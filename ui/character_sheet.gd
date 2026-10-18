@@ -1,11 +1,19 @@
 class_name CharacterSheet
 extends ScrollContainer
-## Read-only character record: attributes, skills, progression, statistics, inventory, history.
+## Character record: attributes (with level-up points to spend), skills, progression, body,
+## statistics, inventory and history.
 
 
 func _ready() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_build()
+
+
+func _build() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
 	var ch := GameState.character
 	var cfg := GameState.config
 	var col := UIKit.vbox(14)
@@ -27,11 +35,15 @@ func _ready() -> void:
 	var left := UIKit.vbox(8)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(UIKit.label("sheet.attributes", &"Eyebrow"))
+	if ch.free_points > 0:
+		left.add_child(UIKit.label(Loc.fmt("sheet.free_points", {"n": ch.free_points}), &"Value", false))
 	for key in CharacterData.ATTRIBUTE_KEYS:
-		_stat_row(left, "attr." + key, float(ch.attributes[key]), UITheme.ACCENT)
+		var row := _stat_row(left, "attr." + key, float(ch.attributes[key]), UITheme.ACCENT, cfg.attribute_cap)
+		if ch.free_points > 0 and float(ch.attributes[key]) < cfg.attribute_cap:
+			row.add_child(UIKit.button("+", _spend.bind(key), &"Small"))
 	left.add_child(UIKit.label("sheet.skills", &"Eyebrow"))
 	for key in CharacterData.SKILL_KEYS:
-		_stat_row(left, "skill." + key, float(ch.skills[key]), UITheme.XP)
+		_stat_row(left, "skill." + key, float(ch.skills[key]), UITheme.XP, cfg.skill_cap)
 	var prof := UIKit.label(Loc.fmt("sheet.proficiency", {}) + "  " + Loc.pct(ch.combat_proficiency()), &"Value", false)
 	left.add_child(prof)
 	left.add_child(UIKit.label("create.prof_note", &"Caption"))
@@ -46,6 +58,10 @@ func _ready() -> void:
 	_kv(right, "stat.training_hits", Loc.num(float(ch.stats.get("training_hits", 0.0))))
 	_kv(right, "stat.play_time", Loc.num(float(ch.stats.get("play_seconds", 0.0)) / 60.0) + " " + tr("unit.min"))
 	_kv(right, "hud.fatigue", Loc.pct(ch.fatigue, 0))
+	_kv(right, "sheet.health_max", Loc.num(Vitals.max_health(ch, cfg)))
+	_kv(right, "sheet.body", Loc.pct(Progression.physical_factor(ch, cfg) * 100.0, 0))
+	_kv(right, "sheet.wisdom", "+" + Loc.pct(Progression.wisdom_bonus(ch, cfg) * 100.0, 1))
+	_kv(right, "sheet.load", Loc.num(GameState.items.load_kg(ch), 1) + " / " + Loc.num(Vitals.carry_capacity(ch, cfg), 1) + " " + tr("unit.kg"))
 	right.add_child(UIKit.label("sheet.inventory", &"Eyebrow"))
 	for item in ch.inventory:
 		right.add_child(UIKit.label("·  " + tr(String(item)), &"", false))
@@ -64,18 +80,24 @@ func _ready() -> void:
 	cols.add_child(right)
 
 
-func _stat_row(parent: Control, key: String, value: float, color: Color) -> void:
+func _spend(key: String) -> void:
+	if Progression.spend_point(GameState.character, key, GameState.config):
+		_build()
+
+
+func _stat_row(parent: Control, key: String, value: float, color: Color, max_value: float) -> HBoxContainer:
 	var row := UIKit.hbox(10)
 	var l := UIKit.label(key)
 	l.custom_minimum_size.x = 150
 	row.add_child(l)
-	var b := UIKit.bar(color, 6.0)
+	var b := UIKit.bar(color, 6.0, max_value)
 	b.value = value
 	row.add_child(b)
 	var v := UIKit.label(Loc.num(value, 1), &"Value", false)
 	v.custom_minimum_size.x = 52
 	row.add_child(v)
 	parent.add_child(row)
+	return row
 
 
 func _kv(parent: Control, key: String, value: String) -> void:

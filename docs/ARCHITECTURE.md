@@ -13,16 +13,27 @@
 
 ## Rules worth knowing
 
-- **Combat proficiency** = weighted mean of combat skills (melee 40%, ranged 30%, defence 30%).
-  It starts at 50 and describes training level, not a chance to win.
-- **Training** gains shrink as a value approaches its cap, and repeating one activity on the same
-  in-game day gives less each time (daily soft limit). Gains also give XP.
-- **Aging**: physical attributes mature until 27, hold, then decline from 33; a year of regular
-  training cancels most of the decline. Tactical sense grows every year.
-- **Saves**: 3 slots, atomic write, previous save kept as `.bak`, SHA-256 checksum, schema
-  version with migration hook. Loaded values are type-checked and clamped.
-- **Server readiness**: scenes never change character data directly; they call
-  `GameState.train(...)`. In Milestone C that call becomes a request to the dedicated server.
+The numbers come from `CLAUDE.md` section 4 and the browser prototype; all of them are in `data/balance.tres`.
+
+- **Attributes** (Strength, Endurance, Agility, Reflexes, Stamina, Tactical) start at 5, plus 6 creation
+  points (max 9 each at creation, 20 overall). Each level gives one point to spend on the character sheet.
+- **Skills** Melee, Marksmanship, Tactics, Fitness start at 50 and grow only from their own activity:
+  gain = base × (1 − skill/100)^1.3, reduced further when one activity is repeated on the same day.
+- **Combat proficiency** = 0.35 Melee + 0.40 Marksmanship + 0.25 Tactics. It describes training, not a
+  chance to win.
+- **Body**: max health 80 + 4·Endurance; max stamina (70 + 6·Stamina) × age × fatigue × food; carry
+  20 + 1.5·Strength kg (over it: −35% speed, no sprint); below 30% health the character is injured
+  (−25% speed, natural healing stops at 30%).
+- **Aging** never edits attributes: the body factor is 1.0 until 28, then −1%/year (floor 0.8);
+  tactical wisdom (+0.8%/year, max 15%) boosts Tactics gains.
+- **Needs**: food −1.6/h, water −3.2/h (−4.4/h at midday, −2/h at night), ×1.8 sprinting; below 25
+  food costs 20% max stamina and water costs 40% regen; below 5 health drains every second.
+- **Ground and wind**: surface speed/stamina table, slopes −(grade×1.8) up to −65% and downhill up to
+  +12%; wind 3–17 m/s, headwind up to −32%, tailwind up to +6%.
+- **Saves**: 3 slots, atomic write, previous save kept as `.bak`, SHA-256 checksum, schema version
+  with step-by-step migrations (v3). Loaded values are type-checked and clamped.
+- **Server readiness**: scenes never change character data directly; they call `GameState`
+  (`train`, `eat`, `drink_flask`, `sleep_until_morning`). In Milestone C those become server requests.
 
 ## Roadmap
 
@@ -30,8 +41,9 @@
 - **B — Playable character** ✅ creation, FP/TP camera, movement, stamina/fatigue, training, HUD, save/load, Arabic/English
 - **Realism systems (in progress)** ✅ wind (`core/wind.gd`: wandering direction + gusts; headwind slows,
   costs effort and builds fatigue; palms, flag and dust follow it) ✅ ground (`core/terrain.gd`: soft sand,
-  packed earth, paved road, rock; uphill slower and costlier than downhill). Next: hunger/thirst,
-  food and water, fire, rivers/sea, forests, licensed art (docs/ASSETS.md)
+  gravel, grass, paved road, rock, shallow water; uphill slower and costlier than downhill) ✅ hunger,
+  thirst, food, water, campfire cooking, sleep ✅ rules aligned with CLAUDE.md section 4.
+  Next: rivers/sea and swimming, medkit, licensed art (docs/ASSETS.md)
 
 This Godot build is the systems test bed. The final photoreal client is planned for Unreal Engine 5
 (MetaHuman, Lumen, Nanite/Megascans, Chaos Vehicles); rules here are kept engine-neutral so they

@@ -19,4 +19,29 @@ static func migrate(payload: Dictionary, from_version: int) -> Variant:
 		ch["supplies"] = CharacterData.STARTER_SUPPLIES.duplicate()
 		ch["flask_ml"] = 1000.0
 		v = 2
+	if v == 2:
+		# v3 moved attributes from a 35-65 scale to the 1-20 scale and replaced the skills
+		# (melee, ranged, defense) with melee, marksmanship, tactics and fitness. Attributes
+		# scale so 50 becomes 6 (the average of a new character); every level already earned
+		# becomes an unspent attribute point.
+		var ch: Variant = payload.get("character")
+		if not (ch is Dictionary) or not (ch.get("attributes") is Dictionary) or not (ch.get("skills") is Dictionary):
+			return null
+		var attrs: Dictionary = ch["attributes"]
+		for k in attrs:
+			if attrs[k] is float or attrs[k] is int:
+				attrs[k] = clampf(roundf(float(attrs[k]) / 50.0 * 6.0), 1.0, 20.0)
+		var old: Dictionary = ch["skills"]
+		ch["skills"] = {
+			"melee": old.get("melee", 50.0),
+			"marksmanship": old.get("ranged", 50.0),
+			"tactics": old.get("defense", 50.0),
+			"fitness": 50.0,
+		}
+		var level: Variant = ch.get("level", 1)
+		ch["free_points"] = maxi(0, int(level) - 1) if (level is int or level is float) else 0
+		var stats: Variant = ch.get("stats")
+		if stats is Dictionary:
+			stats.erase("training_this_year")
+		v = 3
 	return payload if v == CharacterData.SCHEMA_VERSION else null

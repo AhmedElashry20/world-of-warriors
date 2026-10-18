@@ -23,11 +23,11 @@ func test_age_advances_with_days() -> void:
 func test_create_rejects_invalid_input() -> void:
 	var c := cfg()
 	var attrs := CharacterData.default_attributes(c)
-	check(CharacterData.create("ab", CharacterData.default_appearance(), attrs, c, 0) == null, "short name rejected")
+	check(CharacterData.create("a", CharacterData.default_appearance(), attrs, c, 0) == null, "short name rejected")
 	var bad_look := CharacterData.default_appearance()
 	bad_look["skin_tone"] = 99
 	check(CharacterData.create("Saif", bad_look, attrs, c, 0) == null, "out-of-range appearance rejected")
-	attrs["strength"] = 65.0
+	attrs["strength"] = 12.0
 	check(CharacterData.create("Saif", CharacterData.default_appearance(), attrs, c, 0) == null, "unbalanced attributes rejected")
 
 

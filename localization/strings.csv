@@ -22,12 +22,12 @@ create.title,Who is your warrior?,من هو محاربك؟
 create.identity,Identity,الهوية
 create.name,Name,الاسم
 create.name_hint,3 to 16 letters,من ٣ إلى ١٦ حرفًا
-create.err_name_short,The name needs at least 3 characters.,الاسم يحتاج ٣ أحرف على الأقل.
+create.err_name_short,The name needs at least 2 characters.,الاسم يحتاج حرفين على الأقل.
 create.err_name_long,The name can have at most 16 characters.,الاسم لا يتجاوز ١٦ حرفًا.
 create.err_name_chars,"Use Arabic or English letters, digits, single spaces, _ or -.",استخدم حروفًا عربية أو إنجليزية، أو أرقامًا، أو مسافة واحدة، أو _ أو -.
 create.appearance,Appearance,المظهر
 create.attributes,Attributes,القدرات
-create.attributes_hint,Every attribute starts at 50. Lower one to raise another; all points must be spent.,كل قدرة تبدأ من ٥٠. اخفض قدرة لترفع أخرى، ويجب توزيع كل النقاط.
+create.attributes_hint,"Every attribute starts at 5. Spend 6 points, at most 9 in one attribute. Each new level gives another point.",كل قدرة تبدأ من ٥. وزّع ٦ نقاط، وأقصى قدرة عند البداية ٩. وكل مستوى جديد يديك نقطة.
 create.free_points,Points to assign: {n},نقاط متاحة للتوزيع: {n}
 create.err_attributes,Attributes are outside the allowed range.,القدرات خارج النطاق المسموح.
 create.err_points_left,Assign the remaining points before starting.,وزّع النقاط المتبقية قبل البدء.
@@ -57,20 +57,21 @@ attr.agility,Agility,الرشاقة
 attr.reflexes,Reflexes,ردّ الفعل
 attr.stamina,Stamina,اللياقة
 attr.tactical,Tactical sense,الحسّ التكتيكي
-attr_desc.strength,Striking power and carrying capacity.,قوة الضربات والقدرة على الحمل.
-attr_desc.endurance,Lower fatigue from the same effort.,تعب أقل مع نفس المجهود.
+attr_desc.strength,Striking power and carrying capacity (20 + 1.5 per point kg).,قوة الضربات والقدرة على الحمل (٢٠ + ١٫٥ كجم لكل نقطة).
+attr_desc.endurance,Maximum health (80 + 4 per point) and less fatigue.,الصحة القصوى (٨٠ + ٤ لكل نقطة) وتعب أقل.
 attr_desc.agility,Movement speed and jump height.,سرعة الحركة وارتفاع القفز.
 attr_desc.reflexes,Faster strikes and reactions.,ضربات وردود أفعال أسرع.
-attr_desc.stamina,Size of the stamina pool.,مخزون اللياقة.
-attr_desc.tactical,Reading fights and situations. Grows with age.,قراءة المعارك والمواقف، وتنمو مع العمر.
+attr_desc.stamina,Size of the stamina pool (70 + 6 per point).,مخزون اللياقة (٧٠ + ٦ لكل نقطة).
+attr_desc.tactical,Reading fights and situations; harder for enemies to spot you.,قراءة المعارك والمواقف، والأعداء يلاحظوك أصعب.
 skill.melee,Close combat,القتال القريب
-skill.ranged,Ranged combat,القتال عن بعد
-skill.defense,Defence,الدفاع
+skill.marksmanship,Marksmanship,الرماية
+skill.tactics,Tactics,التكتيك
+skill.fitness,Fitness,اللياقة البدنية
 item.clothes_basic,Plain travel clothes,ملابس سفر بسيطة
 item.hand_wraps,Hand wraps,أربطة يد
 item.water_flask,Water flask,قربة ماء
 hud.proficiency,Combat proficiency,الإتقان القتالي
-hud.prof_detail,Melee {melee} · Ranged {ranged} · Defence {defense},قريب {melee} · بعيد {ranged} · دفاع {defense}
+hud.prof_detail,Melee {melee} · Marksmanship {marksmanship} · Tactics {tactics},قريب {melee} · رماية {marksmanship} · تكتيك {tactics}
 hud.level_age,Level {level} · Age {age},المستوى {level} · العمر {age}
 hud.date,"{day} {month}, year {year}",{day} {month}، السنة {year}
 hud.health,Health,الصحة
@@ -85,6 +86,13 @@ toast.saved,Game saved,تم الحفظ
 toast.save_failed,Saving failed. Check free disk space.,فشل الحفظ. تأكد من وجود مساحة كافية.
 toast.level_up,Level {level} reached,وصلت إلى المستوى {level}
 toast.birthday,Birthday: you are now {age},عيد ميلاد: أصبح عمرك {age}
+toast.aging,Body condition {body} · Tactical wisdom +{wisdom},حالة الجسم {body} · حكمة تكتيكية +{wisdom}
+sheet.free_points,Points to spend: {n},نقاط للتوزيع: {n}
+sheet.body,Body condition (age),حالة الجسم (العمر)
+sheet.wisdom,Tactical wisdom,الحكمة التكتيكية
+sheet.health_max,Maximum health,الصحة القصوى
+sheet.load,Carried load,الحمل
+unit.kg,kg,كجم
 help.title,Controls,التحكم
 help.move,W A S D — move,W A S D — الحركة
 help.look,Mouse — look around,الفأرة — النظر حولك

@@ -3,7 +3,7 @@ extends RefCounted
 ## Character-name validation. Returns a localization key describing the problem, or "" when
 ## the name is acceptable. Arabic and Latin letters, digits, space, "_" and "-" are allowed.
 
-const MIN_LEN := 3
+const MIN_LEN := 2
 const MAX_LEN := 16
 
 static var _allowed: RegEx
