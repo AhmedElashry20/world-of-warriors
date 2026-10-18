@@ -84,6 +84,33 @@ extends Resource
 ## Effort-weighted metres of hard going (sand, wind, uphill) that count as one "march" bout.
 @export var march_training_units: float = 20.0
 
+@export_group("Needs")
+## Hunger and thirst run from 100 (satisfied) to 0, measured in in-game hours.
+@export var hunger_per_game_hour: float = 2.8
+@export var thirst_per_game_hour: float = 4.5
+## Thirst multiplier in the midday heat (10:00-17:00).
+@export var heat_thirst_multiplier: float = 1.5
+## Extra hunger/thirst per unit of effort above 1.0 (sand, wind, climbing, sprinting).
+@export var exertion_needs_multiplier: float = 0.8
+@export var needs_low_threshold: float = 25.0
+@export var low_hunger_stamina_penalty: float = 0.2
+@export var low_thirst_regen_penalty: float = 0.4
+@export var starvation_health_per_hour: float = 6.0
+@export var health_regen_per_hour: float = 2.5
+@export var sleep_needs_rate: float = 0.5
+@export var wake_hour: float = 6.0
+@export var sleep_min_fatigue: float = 35.0
+@export var flask_capacity_ml: float = 1000.0
+@export var drink_ml: float = 250.0
+@export var thirst_per_ml: float = 0.1
+@export var raw_food_sickness_chance: float = 0.35
+@export var raw_food_sickness_health: float = 15.0
+@export var cook_seconds: float = 8.0
+## Seconds a finished dish can stay on the fire before it burns.
+@export var burn_seconds: float = 15.0
+@export var dates_per_palm: int = 3
+@export var daily_rations: Dictionary = {"item.meat_raw": 2, "item.bread": 1}
+
 @export_group("Terrain")
 ## Per surface: speed multiplier and stamina/effort multiplier.
 @export var surfaces: Dictionary = {

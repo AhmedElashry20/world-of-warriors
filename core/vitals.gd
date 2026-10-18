@@ -9,7 +9,7 @@ var regen_cooldown: float = 0.0
 
 static func max_stamina(ch: CharacterData, cfg: BalanceConfig) -> float:
 	var base := cfg.stamina_base + float(ch.attributes["stamina"]) * cfg.stamina_per_attribute
-	return base * (1.0 - ch.fatigue / 100.0 * cfg.fatigue_max_stamina_penalty)
+	return base * (1.0 - ch.fatigue / 100.0 * cfg.fatigue_max_stamina_penalty) * Needs.stamina_factor(ch, cfg)
 
 
 ## Higher endurance means less fatigue for the same effort (x1.5 at 0, x0.5 at 100).

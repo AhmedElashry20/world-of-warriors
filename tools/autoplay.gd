@@ -45,6 +45,7 @@ func _run() -> void:
 	var player: Player = world.player
 	player.look_enabled = false
 	var start := player.global_position
+	await _fps("day, camp, third person")
 	await _shot("03_third_person")
 
 	Input.action_press("move_forward")
@@ -100,8 +101,52 @@ func _run() -> void:
 	player._yaw = 0.0
 	player._pitch = -0.08
 	await _wait(1.8)
+	await _fps("oasis, strong wind")
 	await _shot("05b_oasis_wind")
 	GameState.wind.release()
+
+	# Food, water, fire and sleep.
+	ch.thirst = 40.0
+	ch.hunger = 30.0
+	_use("oasis_water", player)
+	_check(is_equal_approx(ch.thirst, 100.0) and is_equal_approx(ch.flask_ml, GameState.config.flask_capacity_ml), "drank at the oasis and filled the flask")
+	var dates := int(ch.supplies.get("item.dates", 0))
+	_use("palm_0", player)
+	_check(int(ch.supplies.get("item.dates", 0)) == dates + GameState.config.dates_per_palm, "picked dates")
+	_check(_find("palm_0").get_interaction_key() == "", "palm is bare for the rest of the day")
+	GameState.eat("item.dates")
+	_check(ch.hunger > 30.0, "ate dates (hunger %.0f)" % ch.hunger)
+	_use("rations", player)
+	_check(int(ch.supplies.get("item.meat_raw", 0)) == 2, "took camp rations")
+	var fire: Campfire = world.campfire
+	_use("campfire", player)
+	_check(fire.is_cooking(), "meat is cooking")
+	# Game time can lag the wall clock on a slow GPU, so wait on the fire's own state.
+	var waited := 0.0
+	while fire.is_cooking() and waited < GameState.config.cook_seconds * 2.5:
+		await _wait(0.25)
+		waited += 0.25
+	_check(fire.dish() == "item.meat_cooked", "meat cooked on the fire (%s)" % fire.dish())
+	_use("campfire", player)
+	_check(int(ch.supplies.get("item.meat_cooked", 0)) == 1, "took the cooked meat")
+	var night := float(GameState.calendar.day()) * GameCalendar.SECONDS_PER_DAY + 21.5 * 3600.0
+	GameState.calendar.total_seconds = night
+	player.global_position = Vector3(0.0, 0.2, 2.2)
+	player._yaw = 0.0
+	player._pitch = -0.32
+	await _wait(1.5)
+	_check(player._interact_target != null and player._interact_target is Interactable and (player._interact_target as Interactable).id == "campfire", "looking at the fire targets it")
+	await _fps("night, campfire")
+	await _shot("05c_campfire_night")
+	_use("tent", player)
+	await _wait(3.0)
+	var h := GameState.calendar.hour()
+	_check(absf(h - GameState.config.wake_hour) < 0.2, "slept until morning (%.2f h)" % h)
+	_check(ch.fatigue == 0.0 and float(ch.stats.get("nights_slept", 0.0)) == 1.0, "sleep cleared fatigue")
+	world.supplies.toggle()
+	await _wait(0.5)
+	await _shot("05d_supplies")
+	world.supplies.toggle()
 
 	player.set_first_person(true)
 	await _wait(1.2)
@@ -131,6 +176,36 @@ func _run() -> void:
 	_finish()
 
 
+## Measures frames over two seconds of wall-clock time and logs FPS and the slowest frame.
+func _fps(label: String) -> void:
+	var start_frames := Engine.get_process_frames()
+	var t0 := Time.get_ticks_usec()
+	var worst := 0.0
+	var last := t0
+	while Time.get_ticks_usec() - t0 < 2000000:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		last = now
+	var fps := float(Engine.get_process_frames() - start_frames) / ((Time.get_ticks_usec() - t0) / 1000000.0)
+	print("  perf %-28s %5.1f fps  worst frame %6.1f ms  draw calls %d" % [label, fps, worst, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+
+
+func _find(id: String) -> Interactable:
+	for n in get_tree().get_nodes_in_group("interactable"):
+		if (n as Interactable).id == id:
+			return n
+	return null
+
+
+func _use(id: String, player: Node) -> void:
+	var n := _find(id)
+	if n == null:
+		_check(false, "interactable exists: " + id)
+		return
+	n.interact(player)
+
+
 func _run_from(player: Player, at: Vector3, yaw: float, sec: float) -> float:
 	player.global_position = at
 	player.velocity = Vector3.ZERO
@@ -138,10 +213,10 @@ func _run_from(player: Player, at: Vector3, yaw: float, sec: float) -> float:
 	await _wait(0.4)
 	var start := player.global_position
 	Input.action_press("move_forward")
-	await _wait(sec * 0.5)
+	await _physics_wait(sec * 0.5)
 	print("    debug: surface=%s effort=%.2f along=%.2f vel=%s wind=%s" % [player.surface, player.effort, player.wind_along, player.velocity, GameState.wind_vector()])
 	_last_effort = player.effort
-	await _wait(sec * 0.5)
+	await _physics_wait(sec * 0.5)
 	Input.action_release("move_forward")
 	var d := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
 	await _wait(0.3)
@@ -168,6 +243,13 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
 
 
+## Waits a fixed number of physics steps, so distances measured across it don't depend on
+## frame rate (a slow frame can otherwise drop steps past max_physics_steps_per_frame).
+func _physics_wait(sec: float) -> void:
+	for i in roundi(sec * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+
+
 func _shot(name: String) -> void:
 	if _shots == "":
 		return
@@ -178,7 +260,7 @@ func _shot(name: String) -> void:
 
 func _process(_dt: float) -> void:
 	# Watchdog: a broken step must fail the run instead of hanging it.
-	if Time.get_ticks_msec() > 120000:
+	if Time.get_ticks_msec() > 170000:
 		_failures.append("timed out")
 		set_process(false)
 		_finish()

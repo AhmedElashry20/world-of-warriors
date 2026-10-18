@@ -6,6 +6,7 @@ extends CharacterBody3D
 
 signal interaction_changed(prompt_key: String)
 signal camera_mode_changed(first_person: bool)
+signal need_warning(key: String)
 
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.2
@@ -98,6 +99,7 @@ func _ready() -> void:
 	ray = RayCast3D.new()
 	ray.target_position = Vector3(0, 0, -(TP_DISTANCE + INTERACT_REACH + 0.5))
 	ray.add_exception(self)
+	ray.collide_with_areas = true
 	camera.add_child(ray)
 
 	vitals.reset(ch, cfg)
@@ -240,7 +242,8 @@ func _physics_process(dt: float) -> void:
 	_update_strike(dt)
 	if moving and is_on_floor():
 		vitals.strain(ch, effort, dt, cfg)
-	vitals.tick(ch, dt, resting, cfg, 1.0 / effort)
+	vitals.tick(ch, dt, resting, cfg, Needs.regen_factor(ch, cfg) / effort)
+	_update_needs(dt)
 	_update_facing(dir, moving, dt)
 	_update_camera(dt)
 	_update_interaction()
@@ -255,6 +258,23 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < FALL_LIMIT:
 		global_position = spawn_point
 		velocity = Vector3.ZERO
+
+
+func _update_needs(dt: float) -> void:
+	if not GameState.time_running:
+		return
+	var hours := dt * cfg.game_seconds_per_real_second * GameState.time_scale / 3600.0
+	var h := GameState.calendar.hour()
+	var work := effort * (1.4 if _sprinting else 1.0)
+	var was_hungry := ch.hunger < cfg.needs_low_threshold
+	var was_thirsty := ch.thirst < cfg.needs_low_threshold
+	Needs.tick(ch, hours, work, h >= 10.0 and h < 17.0, false, cfg)
+	if not was_hungry and ch.hunger < cfg.needs_low_threshold:
+		need_warning.emit("toast.hungry")
+	if not was_thirsty and ch.thirst < cfg.needs_low_threshold:
+		need_warning.emit("toast.thirsty")
+	if input_enabled and Input.is_action_just_pressed("drink") and not resting:
+		GameState.drink_flask()
 
 
 func _update_ground(dir: Vector3) -> void:
@@ -335,7 +355,7 @@ func _update_interaction() -> void:
 		var n: Node = ray.get_collider()
 		while n and not n.has_method("get_interaction_key"):
 			n = n.get_parent()
-		if n and ray.get_collision_point().distance_to(global_position + Vector3.UP) <= INTERACT_REACH:
+		if n and ray.get_collision_point().distance_to(global_position + Vector3.UP) <= INTERACT_REACH and String(n.call("get_interaction_key")) != "":
 			found = n
 	_interact_target = found
 	var prompt := ""

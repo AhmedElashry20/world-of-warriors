@@ -3,7 +3,7 @@ extends RefCounted
 ## Persistent state of one player character. Pure data and rules with no scene-tree access,
 ## so the same class can later run on an authoritative server.
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const ATTRIBUTE_KEYS: Array[String] = ["strength", "endurance", "agility", "reflexes", "stamina", "tactical"]
 const PHYSICAL_KEYS: Array[String] = ["strength", "endurance", "agility", "reflexes", "stamina"]
 const SKILL_KEYS: Array[String] = ["melee", "ranged", "defense"]
@@ -13,7 +13,8 @@ const PROFICIENCY_WEIGHTS := {"melee": 0.4, "ranged": 0.3, "defense": 0.3}
 ## Number of options per appearance field (values are indices 0..n-1).
 const APPEARANCE_LIMITS := {"body_type": 3, "skin_tone": 6, "hair_style": 5, "hair_color": 6, "outfit_color": 6}
 const STARTER_ITEMS: Array[String] = ["item.clothes_basic", "item.hand_wraps", "item.water_flask"]
-const STAT_KEYS: Array[String] = ["distance_walked", "distance_sprinted", "jumps", "training_hits", "play_seconds"]
+const STAT_KEYS: Array[String] = ["distance_walked", "distance_sprinted", "jumps", "training_hits", "play_seconds", "meals", "nights_slept"]
+const STARTER_SUPPLIES := {"item.dates": 3, "item.bread": 1}
 
 var id: String = ""
 var display_name: String = ""
@@ -28,6 +29,12 @@ var xp: float = 0.0
 var level: int = 1
 var health: float = 100.0
 var fatigue: float = 0.0
+## 100 = satisfied, 0 = starving / dehydrated.
+var hunger: float = 100.0
+var thirst: float = 100.0
+## Consumables by item id -> count (definitions in ItemCatalog).
+var supplies: Dictionary = {}
+var flask_ml: float = 0.0
 ## Activity -> {"day": int, "amount": float}; drives the daily soft limit on training.
 var practice: Dictionary = {}
 var stats: Dictionary = {}
@@ -67,6 +74,8 @@ static func create(name: String, look: Dictionary, attrs: Dictionary, cfg: Balan
 		ch.stats[key] = 0.0
 	ch.stats["training_this_year"] = 0.0
 	ch.inventory = STARTER_ITEMS.duplicate()
+	ch.supplies = STARTER_SUPPLIES.duplicate()
+	ch.flask_ml = cfg.flask_capacity_ml
 	ch.history.append({"day": start_day, "event": "history.created"})
 	return ch
 
@@ -107,6 +116,7 @@ func to_dict() -> Dictionary:
 		"appearance": appearance.duplicate(), "attributes": attributes.duplicate(),
 		"skills": skills.duplicate(), "xp": xp, "level": level,
 		"health": health, "fatigue": fatigue, "practice": practice.duplicate(true),
+		"hunger": hunger, "thirst": thirst, "supplies": supplies.duplicate(), "flask_ml": flask_ml,
 		"stats": stats.duplicate(), "inventory": inventory.duplicate(),
 		"history": history.duplicate(true), "achievements": achievements.duplicate(),
 	}
@@ -143,6 +153,14 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 	ch.xp = maxf(0.0, float(d.get("xp", 0.0)))
 	ch.health = clampf(float(d.get("health", cfg.health_max)), 1.0, cfg.health_max)
 	ch.fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, 100.0)
+	ch.hunger = clampf(_num_or(d.get("hunger"), 100.0), 0.0, 100.0)
+	ch.thirst = clampf(_num_or(d.get("thirst"), 100.0), 0.0, 100.0)
+	ch.flask_ml = clampf(_num_or(d.get("flask_ml"), cfg.flask_capacity_ml), 0.0, cfg.flask_capacity_ml)
+	var sup: Variant = d.get("supplies", {})
+	if sup is Dictionary:
+		for k in sup:
+			if k is String and _is_number(sup[k]) and int(sup[k]) > 0:
+				ch.supplies[k] = mini(int(sup[k]), 999)
 	var p: Variant = d.get("practice", {})
 	ch.practice = p.duplicate(true) if p is Dictionary else {}
 	var s: Variant = d.get("stats", {})
@@ -153,6 +171,10 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 		if arr is Array:
 			ch.set(field, arr.duplicate(true))
 	return ch
+
+
+static func _num_or(v: Variant, fallback: float) -> float:
+	return float(v) if _is_number(v) else fallback
 
 
 static func _is_number(v: Variant) -> bool:

@@ -15,6 +15,8 @@ var _prof_detail: Label
 var _health: ProgressBar
 var _stamina: ProgressBar
 var _fatigue: ProgressBar
+var _hunger: ProgressBar
+var _thirst: ProgressBar
 var _wind: Label
 var _ground: Label
 var _xp: ProgressBar
@@ -33,6 +35,8 @@ func bind(p: Player) -> void:
 	player = p
 	player.interaction_changed.connect(_on_prompt)
 	player.camera_mode_changed.connect(func(_fp: bool) -> void: _refresh())
+	player.need_warning.connect(func(key: String) -> void: toast(tr(key), UITheme.DANGER))
+	GameState.notice.connect(func(text: String) -> void: toast(text, UITheme.INK))
 	GameState.training_applied.connect(_on_training)
 	GameState.level_up.connect(func(lv: int) -> void: toast(Loc.fmt("toast.level_up", {"level": lv}), UITheme.ACCENT))
 	GameState.birthday.connect(_on_birthday)
@@ -117,6 +121,8 @@ func _ready() -> void:
 	_health = _vital(grid, "hud.health", UITheme.HEALTH)
 	_stamina = _vital(grid, "hud.stamina", UITheme.STAMINA)
 	_fatigue = _vital(grid, "hud.fatigue", UITheme.FATIGUE)
+	_hunger = _vital(grid, "hud.hunger", Color("b4823e"))
+	_thirst = _vital(grid, "hud.thirst", Color("4f93b8"))
 	grid.add_child(UIKit.label("hud.wind", &"Caption"))
 	_wind = UIKit.label("", &"Value", false)
 	_wind.add_theme_font_size_override("font_size", 16)
@@ -146,7 +152,7 @@ func _ready() -> void:
 	_help = UIKit.panel()
 	var hb := UIKit.vbox(6)
 	hb.add_child(UIKit.label("help.title", &"Heading"))
-	for key in ["help.move", "help.look", "help.sprint", "help.jump", "help.crouch", "help.attack", "help.interact", "help.camera", "help.pause", "help.wind"]:
+	for key in ["help.move", "help.look", "help.sprint", "help.jump", "help.crouch", "help.attack", "help.interact", "help.camera", "help.inventory", "help.drink", "help.pause", "help.wind"]:
 		hb.add_child(UIKit.label(key))
 	_help.add_child(hb)
 	_help.visible = false
@@ -178,6 +184,10 @@ func _process(dt: float) -> void:
 	_stamina.value = player.stamina_ratio() * 100.0
 	_stamina.max_value = 100.0
 	_fatigue.value = ch.fatigue
+	_hunger.value = ch.hunger
+	_thirst.value = ch.thirst
+	_hunger.modulate = Color(1, 0.55, 0.5) if ch.hunger < cfg.needs_low_threshold else Color.WHITE
+	_thirst.modulate = Color(1, 0.55, 0.5) if ch.thirst < cfg.needs_low_threshold else Color.WHITE
 	_crosshair.visible = player.first_person
 	_update_environment()
 	_refresh_t -= dt

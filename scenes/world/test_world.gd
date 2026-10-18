@@ -17,7 +17,11 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
-var _fire_light: OmniLight3D
+var campfire: Campfire
+var supplies: SuppliesPanel
+var _palm_count := 0
+var _fade: ColorRect
+var _sleeping := false
 var _rng := RandomNumberGenerator.new()
 var _mats := {}
 ## Ground drawn on top of the sand: {"a", "b", "width", "surface"} segments and {"center", "half", "surface"} boxes.
@@ -56,8 +60,14 @@ func _ready() -> void:
 	hud.bind(player)
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
+	supplies = SuppliesPanel.new()
+	add_child(supplies)
 
-	GameState.world_state_provider = player.snapshot
+	var fire_state: Variant = GameState.world_flags.get("campfire", {})
+	if fire_state is Dictionary:
+		campfire.restore(fire_state)
+	GameState.world_state_provider = _snapshot
+	_build_fade()
 	GameState.time_running = true
 	Settings.changed.connect(_apply_graphics)
 	_apply_graphics()
@@ -68,8 +78,55 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	GameState.time_running = false
-	if GameState.world_state_provider.is_valid() and player and GameState.world_state_provider.get_object() == player:
+	if GameState.world_state_provider.is_valid() and GameState.world_state_provider.get_object() == self:
 		GameState.world_state_provider = Callable()
+
+
+func _snapshot() -> Dictionary:
+	var s := player.snapshot()
+	GameState.world_flags["campfire"] = campfire.snapshot()
+	s["flags"] = GameState.world_flags.duplicate(true)
+	return s
+
+
+## Once-per-day world resources (dates on a palm, the camp ration crate).
+func _available_today(flag: String) -> bool:
+	return int(GameState.world_flags.get(flag, -1)) != GameState.today()
+
+
+func _use_today(flag: String) -> void:
+	GameState.world_flags[flag] = GameState.today()
+
+
+func sleep_in_tent() -> void:
+	if _sleeping:
+		return
+	_sleeping = true
+	player.input_enabled = false
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.6)
+	await tw.finished
+	var hours := GameState.sleep_until_morning()
+	if hours > 0.0:
+		player.vitals.reset(player.ch, player.cfg)
+		_update_sky(0.0)
+		await get_tree().create_timer(0.5).timeout
+	tw = create_tween()
+	tw.tween_property(_fade, "color:a", 0.0, 0.8)
+	await tw.finished
+	player.input_enabled = true
+	_sleeping = false
+
+
+func _build_fade() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 15
+	add_child(layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_fade)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -123,7 +180,7 @@ func _update_wind_visuals() -> void:
 		_dust.initial_velocity_min = spd * 0.6
 		_dust.initial_velocity_max = spd * 1.1
 		_dust.gravity = Vector3(w.x * 0.15, -0.15, w.y * 0.15)
-		_dust.color = Color(0.86, 0.76, 0.6, clampf((spd - 2.0) / 10.0, 0.0, 0.7))
+		_dust.color = Color(0.62, 0.5, 0.36, clampf((spd - 2.0) / 10.0, 0.0, 0.75))
 
 
 ## Sun position, light colour and sky follow the in-game hour.
@@ -145,7 +202,7 @@ func _update_sky(_dt: float) -> void:
 	sky_mat.ground_bottom_color = Color("2a2118").darkened(1.0 - day * 0.7)
 	env.ambient_light_energy = lerpf(0.18, 0.55, day)
 	env.fog_light_color = sky_mat.sky_horizon_color
-	_fire_light.light_energy = lerpf(2.2, 0.4, day) + sin(Time.get_ticks_msec() * 0.013) * 0.25
+	campfire.set_daylight(day)
 
 
 func _apply_graphics() -> void:
@@ -231,34 +288,26 @@ func _build_camp(at: Vector3) -> void:
 	_sign(at + Vector3(4, 0, 10), "zone.camp")
 	for t in [[Vector3(-6, 0, -2), 0.3], [Vector3(6, 0, -3), -0.4], [Vector3(0, 0, -8), 0.0]]:
 		_tent(at + t[0], t[1])
-	var pit := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.7
-	pm.bottom_radius = 0.8
-	pm.height = 0.18
-	pit.mesh = pm
-	pit.position = at + Vector3(0, 0.09, 0)
-	pit.material_override = _mat("stone", Color("6d6458"), 1.0)
-	add_child(pit)
-	var embers := MeshInstance3D.new()
-	var em := SphereMesh.new()
-	em.radius = 0.35
-	em.height = 0.3
-	embers.mesh = em
-	embers.position = at + Vector3(0, 0.2, 0)
-	var glow := _mat("embers", Color("ff7a2a"), 1.0)
-	glow.emission_enabled = true
-	glow.emission = Color("ff6a1a")
-	glow.emission_energy_multiplier = 2.5
-	embers.material_override = glow
-	add_child(embers)
-	_fire_light = OmniLight3D.new()
-	_fire_light.light_color = Color("ff9a4a")
-	_fire_light.omni_range = 9.0
-	_fire_light.position = at + Vector3(0, 1.0, 0)
-	add_child(_fire_light)
+	campfire = Campfire.new()
+	campfire.position = at
+	add_child(campfire)
 	for p in [Vector3(3, 0, 2), Vector3(3.8, 0, 2.6), Vector3(-4, 0, 3)]:
 		_solid_box(at + p + Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.7), _mat("crate", Color("8b6a42"), 0.9), _rng.randf())
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 1.0, 1.0)
+	var rations := Interactable.make("rations", box,
+		func() -> String: return "prompt.take_rations" if _available_today("rations") else "",
+		func(_p: Node) -> void:
+			if not _available_today("rations"):
+				return
+			_use_today("rations")
+			var got := PackedStringArray()
+			for id in GameState.config.daily_rations:
+				Needs.add_item(GameState.character, id, int(GameState.config.daily_rations[id]))
+				got.append(Loc.num(int(GameState.config.daily_rations[id])) + " " + tr(id))
+			GameState.notify(tr("toast.rations") + ": " + "، ".join(got) if Loc.is_rtl() else tr("toast.rations") + ": " + ", ".join(got)))
+	rations.position = at + Vector3(3, 0.5, 2)
+	add_child(rations)
 	_bench(at + Vector3(-2.4, 0, 1.6), PI * 0.5)
 	_flagpole(at + Vector3(4.5, 0, -6.0))
 
@@ -341,6 +390,17 @@ func _build_village(at: Vector3) -> void:
 	well.add_child(wm)
 	well.position = at
 	add_child(well)
+	var ring := CylinderShape3D.new()
+	ring.radius = 1.4
+	ring.height = 1.4
+	var bucket := Interactable.make("well", ring,
+		func() -> String: return "prompt.drink_refill",
+		func(_p: Node) -> void:
+			Needs.drink_from_source(GameState.character)
+			Needs.refill_flask(GameState.character, GameState.config)
+			GameState.notify(tr("toast.drank_full")))
+	bucket.position = at + Vector3(0, 0.6, 0)
+	add_child(bucket)
 	# Market stall frame (the shop arrives in Milestone 2; this is scenery for now).
 	var stall := at + Vector3(4, 0, 1.5)
 	for x in [-1.4, 1.4]:
@@ -430,6 +490,17 @@ func _build_oasis(at: Vector3) -> void:
 	wmat.metallic = 0.3
 	water.material_override = wmat
 	add_child(water)
+	var pool := CylinderShape3D.new()
+	pool.radius = 7.2
+	pool.height = 0.8
+	var spring := Interactable.make("oasis_water", pool,
+		func() -> String: return "prompt.drink_refill",
+		func(_p: Node) -> void:
+			Needs.drink_from_source(GameState.character)
+			Needs.refill_flask(GameState.character, GameState.config)
+			GameState.notify(tr("toast.drank_full")))
+	spring.position = at + Vector3(0, 0.2, 0)
+	add_child(spring)
 	var grass := MeshInstance3D.new()
 	var gm := CylinderMesh.new()
 	gm.top_radius = 12.0
@@ -457,6 +528,21 @@ func _palm(pos: Vector3, height: float, lean: float) -> void:
 	col.position.y = height / 2.0
 	root.add_child(col)
 	add_child(root)
+	var flag := "palm_%d" % _palm_count
+	_palm_count += 1
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.9
+	trunk.height = 2.6
+	var picker := Interactable.make(flag, trunk,
+		func() -> String: return "prompt.pick_dates" if _available_today(flag) else "",
+		func(_p: Node) -> void:
+			if not _available_today(flag):
+				return
+			_use_today(flag)
+			Needs.add_item(GameState.character, "item.dates", GameState.config.dates_per_palm)
+			GameState.notify(Loc.fmt("toast.picked", {"n": GameState.config.dates_per_palm, "item": tr("item.dates")})))
+	picker.position.y = 1.3
+	root.add_child(picker)
 	var bark := _mat("bark", Color("6a5541"), 1.0)
 	var frond := _mat("frond", Color("4f6a2e"), 0.9)
 	var segments := 6
@@ -533,15 +619,7 @@ func _build_dust() -> void:
 	_dust.spread = 12.0
 	_dust.scale_amount_min = 0.6
 	_dust.scale_amount_max = 1.8
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.35, 0.12)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	quad.material = m
-	_dust.mesh = quad
+	_dust.mesh = FX.sprite_mesh(Vector2(0.6, 0.35), false, true)
 	_dust.position.y = 0.6
 	add_child(_dust)
 	_dust.top_level = true
@@ -573,6 +651,13 @@ func _tent(pos: Vector3, yaw: float) -> void:
 	col.shape = pm.create_convex_shape()
 	col.position.y = 1.1
 	body.add_child(col)
+	var door := BoxShape3D.new()
+	door.size = Vector3(3.4, 2.4, 3.8)
+	var sleep := Interactable.make("tent", door,
+		func() -> String: return "prompt.sleep",
+		func(_p: Node) -> void: sleep_in_tent())
+	sleep.position.y = 1.1
+	body.add_child(sleep)
 	body.position = pos
 	body.rotation.y = yaw
 	add_child(body)

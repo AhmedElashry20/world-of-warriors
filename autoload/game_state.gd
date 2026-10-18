@@ -7,6 +7,8 @@ signal training_applied(activity: String, result: Dictionary)
 signal level_up(level: int)
 signal birthday(age: int, deltas: Dictionary)
 signal saved(ok: bool)
+## Short message for the HUD (already translated/formatted).
+signal notice(text: String)
 
 const BALANCE_PATH := "res://data/balance.tres"
 const MAIN_MENU := "res://scenes/main_menu/main_menu.tscn"
@@ -15,6 +17,9 @@ const WORLD := "res://scenes/world/test_world.tscn"
 
 var cli: Dictionary = {}
 var config: BalanceConfig
+var items: ItemCatalog
+## Persistent world facts (dates picked today, rations taken, campfire contents), saved with the game.
+var world_flags: Dictionary = {}
 var saves: SaveService
 var character: CharacterData
 var calendar: GameCalendar
@@ -35,6 +40,7 @@ func _ready() -> void:
 	if config == null:
 		push_warning("Balance config missing, using defaults")
 		config = BalanceConfig.new()
+	items = ItemCatalog.load_default()
 	saves = SaveService.new(String(cli.get("save-dir", "user://saves")))
 	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
 	InputSetup.ensure()
@@ -62,6 +68,7 @@ func start_new_game(ch: CharacterData, slot: int) -> void:
 	calendar = GameCalendar.starting(config)
 	active_slot = slot
 	world_state = {}
+	world_flags = {}
 	_autosave_timer = 0.0
 	save_game()
 
@@ -82,6 +89,8 @@ func load_game(slot: int) -> String:
 	calendar.total_seconds = maxf(0.0, float(secs)) if (secs is float or secs is int) else 0.0
 	var ws: Variant = p.get("world", {})
 	world_state = ws if ws is Dictionary else {}
+	var flags: Variant = world_state.get("flags", {})
+	world_flags = flags.duplicate(true) if flags is Dictionary else {}
 	active_slot = slot
 	_autosave_timer = 0.0
 	return ""
@@ -121,6 +130,44 @@ func train(activity: String, intensity: float = 1.0) -> Dictionary:
 		level_up.emit(character.level)
 	training_applied.emit(activity, res)
 	return res
+
+
+func notify(text: String) -> void:
+	notice.emit(text)
+
+
+func eat(id: String) -> Dictionary:
+	var r := Needs.eat(character, id, items, randf(), config)
+	if r["ok"]:
+		notify(Loc.fmt("toast.ate_sick" if r["sick"] else "toast.ate", {"item": tr(id)}))
+	else:
+		notify(tr(r["error"]))
+	return r
+
+
+func drink_flask() -> float:
+	var ml := Needs.drink_flask(character, config)
+	notify(Loc.fmt("toast.drank", {"ml": int(ml)}) if ml > 0.0 else tr("needs.err_flask_empty"))
+	return ml
+
+
+## Sleeps until the next morning. Returns the hours slept, or 0 if the character is not tired.
+func sleep_until_morning() -> float:
+	var hour := calendar.hour()
+	if not Needs.can_sleep(character, hour, config):
+		notify(tr("toast.not_tired"))
+		return 0.0
+	var hours := Needs.hours_until_wake(hour, config)
+	calendar.total_seconds += hours * 3600.0
+	Needs.sleep(character, hours, config)
+	_check_birthdays()
+	character.add_history(calendar.day(), "history.slept", {})
+	notify(Loc.fmt("toast.slept", {"hours": roundi(hours)}))
+	return hours
+
+
+func today() -> int:
+	return calendar.day()
 
 
 func wind_vector() -> Vector2:
