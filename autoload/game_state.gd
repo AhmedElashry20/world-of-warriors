@@ -137,7 +137,7 @@ func notify(text: String) -> void:
 
 
 func eat(id: String) -> Dictionary:
-	var r := Needs.eat(character, id, items, randf(), config)
+	var r := Needs.eat(character, id, items, config)
 	if r["ok"]:
 		notify(Loc.fmt("toast.ate_sick" if r["sick"] else "toast.ate", {"item": tr(id)}))
 	else:

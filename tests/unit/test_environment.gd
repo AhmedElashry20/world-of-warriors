@@ -10,7 +10,7 @@ func test_wind_is_deterministic_and_bounded() -> void:
 		b.time = t
 		check_eq(a.vector(c), b.vector(c), "same time gives same wind")
 		var s := a.speed(c)
-		check(s >= c.wind_base_speed - 0.001 and s <= c.wind_base_speed + c.wind_gust_speed + 0.001, "speed within base..base+gust")
+		check(s >= c.wind_min_speed - 0.001 and s <= c.wind_max_speed + 0.001, "speed within 3..17 m/s")
 
 
 func test_headwind_slows_and_tires() -> void:
@@ -20,11 +20,14 @@ func test_headwind_slows_and_tires() -> void:
 	var tail := Vector2(0, -10)
 	check(Wind.move_factor(north, head, c) < 1.0, "headwind slows")
 	check(Wind.move_factor(north, tail, c) > 1.0, "tailwind helps a little")
-	check(Wind.move_factor(north, tail, c) - 1.0 < 1.0 - Wind.move_factor(north, head, c), "help is smaller than hindrance")
 	check(Wind.effort(north, head, c) > 1.0, "headwind costs effort")
 	check_near(Wind.effort(north, tail, c), 1.0, "tailwind costs nothing")
 	check_near(Wind.move_factor(north, Vector2(10, 0), c), 1.0, "pure crosswind neither helps nor hinders")
-	check(Wind.move_factor(north, Vector2(0, 1000), c) >= 0.55, "headwind penalty capped")
+	check_near(Wind.move_factor(north, Vector2(0, 17), c), 0.68, "full headwind: -32%")
+	check_near(Wind.move_factor(north, Vector2(0, -17), c), 1.06, "full tailwind: +6%")
+	check_near(Wind.move_factor(north, Vector2(0, 1000), c), 0.68, "headwind penalty capped")
+	check_near(Wind.move_factor(north, Vector2(0, 3), c), 1.0, "a 3 m/s breeze does nothing")
+	check_near(Wind.effort(north, Vector2(0, 17), c), 1.6, "full headwind effort")
 
 
 func test_fixed_wind_override() -> void:
@@ -39,12 +42,11 @@ func test_fixed_wind_override() -> void:
 
 func test_surfaces() -> void:
 	var c := cfg()
-	var road := Terrain.speed_factor(Terrain.ROAD, 0.0, c)
-	var sand := Terrain.speed_factor(Terrain.SAND, 0.0, c)
-	var rock := Terrain.speed_factor(Terrain.ROCK, 0.0, c)
-	check(sand < rock and rock < road, "sand slower than rock slower than road")
-	check(Terrain.effort(Terrain.SAND, 0.0, c) > Terrain.effort(Terrain.ROAD, 0.0, c), "sand more tiring than road")
-	check_near(Terrain.speed_factor("lava", 0.0, c), sand, "unknown surface falls back to sand")
+	var expected := {"road": [1.0, 1.0], "gravel": [0.95, 1.05], "grass": [0.95, 1.0], "rock": [0.9, 1.15], "sand": [0.86, 1.25], "water": [0.7, 1.3]}
+	for s in expected:
+		check_near(Terrain.speed_factor(s, 0.0, c), expected[s][0], s + " speed")
+		check_near(Terrain.effort(s, 0.0, c), expected[s][1], s + " stamina")
+	check_near(Terrain.speed_factor("lava", 0.0, c), 0.86, "unknown surface falls back to sand")
 
 
 func test_slopes() -> void:
@@ -57,7 +59,9 @@ func test_slopes() -> void:
 	check(Terrain.speed_factor(Terrain.ROAD, 0.3, c) < Terrain.speed_factor(Terrain.ROAD, 0.0, c), "uphill slower")
 	check(Terrain.speed_factor(Terrain.ROAD, -0.3, c) > Terrain.speed_factor(Terrain.ROAD, 0.0, c), "downhill a little faster")
 	check(Terrain.effort(Terrain.ROAD, 0.3, c) > Terrain.effort(Terrain.ROAD, -0.3, c), "climbing costs more than descending")
-	check(Terrain.speed_factor(Terrain.ROAD, 50.0, c) >= 1.0 - c.max_uphill_penalty - 0.0001, "uphill penalty capped")
+	check_near(Terrain.speed_factor(Terrain.ROAD, 0.2, c), 1.0 - 0.2 * 1.8, "uphill -(grade x 1.8)")
+	check_near(Terrain.speed_factor(Terrain.ROAD, 50.0, c), 0.35, "uphill penalty capped at 65%")
+	check_near(Terrain.speed_factor(Terrain.ROAD, -50.0, c), 1.12, "downhill bonus capped at 12%")
 
 
 func test_strain_builds_fatigue() -> void:

@@ -1,12 +1,14 @@
 class_name Terrain
 extends RefCounted
-## Ground surfaces and slopes. Soft sand is slow and tiring, packed earth and paved road are
+## Ground surfaces and slopes. Soft sand is slow and tiring, gravel tracks and paved road are
 ## easier, and climbing costs more than descending.
 
 const SAND := "sand"
-const PACKED := "packed"
+const GRAVEL := "gravel"
+const GRASS := "grass"
 const ROAD := "road"
 const ROCK := "rock"
+const WATER := "water"
 
 
 static func spec(surface: String, cfg: BalanceConfig) -> Dictionary:
@@ -28,9 +30,9 @@ static func speed_factor(surface: String, g: float, cfg: BalanceConfig) -> float
 	if g > 0.0:
 		f *= 1.0 - minf(cfg.max_uphill_penalty, g * cfg.uphill_speed_penalty)
 	else:
-		f *= 1.0 + minf(cfg.downhill_speed_bonus, -g * 0.4)
+		f *= 1.0 + minf(cfg.downhill_speed_bonus, -g * cfg.downhill_speed_per_grade)
 	return f
 
 
 static func effort(surface: String, g: float, cfg: BalanceConfig) -> float:
-	return float(spec(surface, cfg).get("stamina", 1.0)) * (1.0 + maxf(0.0, g) * cfg.uphill_stamina)
+	return float(spec(surface, cfg).get("stamina", 1.0)) * (1.0 + clampf(g * cfg.uphill_stamina, 0.0, cfg.max_uphill_effort))

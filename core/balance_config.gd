@@ -66,8 +66,10 @@ extends Resource
 ## At 100 fatigue, maximum stamina is reduced by this share.
 @export var fatigue_max_stamina_penalty: float = 0.45
 @export var fatigue_speed_penalty: float = 0.25
-@export var injury_health_threshold: float = 40.0
-@export var injury_speed_penalty: float = 0.2
+## Below this share of maximum health the character is injured: slower, and natural healing
+## stops at the threshold.
+@export var injury_health_fraction: float = 0.3
+@export var injury_speed_penalty: float = 0.25
 
 @export_group("Movement")
 @export var walk_speed: float = 2.0
@@ -85,26 +87,36 @@ extends Resource
 @export var march_training_units: float = 20.0
 
 @export_group("Needs")
-## Hunger and thirst run from 100 (satisfied) to 0, measured in in-game hours.
-@export var hunger_per_game_hour: float = 2.8
-@export var thirst_per_game_hour: float = 4.5
-## Thirst multiplier in the midday heat (10:00-17:00).
-@export var heat_thirst_multiplier: float = 1.5
-## Extra hunger/thirst per unit of effort above 1.0 (sand, wind, climbing, sprinting).
-@export var exertion_needs_multiplier: float = 0.8
+## Food and water run from 100 (satisfied) to 0. Rates are per in-game hour.
+@export var food_per_game_hour: float = 1.6
+@export var water_per_game_hour: float = 3.2
+## Water rate in the midday heat (hot_start_hour..hot_end_hour) and at night.
+@export var water_per_game_hour_hot: float = 4.4
+@export var water_per_game_hour_night: float = 2.0
+@export var hot_start_hour: float = 10.0
+@export var hot_end_hour: float = 17.0
+## Night is before night_end_hour or from night_start_hour.
+@export var night_start_hour: float = 19.0
+@export var night_end_hour: float = 5.5
+@export var sprint_needs_multiplier: float = 1.8
+@export var swim_needs_multiplier: float = 1.5
 @export var needs_low_threshold: float = 25.0
-@export var low_hunger_stamina_penalty: float = 0.2
-@export var low_thirst_regen_penalty: float = 0.4
-@export var starvation_health_per_hour: float = 6.0
-@export var health_regen_per_hour: float = 2.5
+@export var low_food_stamina_penalty: float = 0.2
+@export var low_water_regen_penalty: float = 0.4
+## Below this, health drains every real second.
+@export var needs_critical_threshold: float = 5.0
+@export var critical_water_health_per_sec: float = 0.6
+@export var critical_food_health_per_sec: float = 0.35
+## Natural healing per real second while food and water are above the low threshold.
+@export var health_regen_per_sec: float = 0.8
 @export var sleep_needs_rate: float = 0.5
 @export var wake_hour: float = 6.0
 @export var sleep_min_fatigue: float = 35.0
 @export var flask_capacity_ml: float = 1000.0
 @export var drink_ml: float = 250.0
-@export var thirst_per_ml: float = 0.1
-@export var raw_food_sickness_chance: float = 0.35
-@export var raw_food_sickness_health: float = 15.0
+@export var water_per_ml: float = 0.1
+## Eating raw meat always tires you.
+@export var raw_food_fatigue: float = 25.0
 @export var cook_seconds: float = 8.0
 ## Seconds a finished dish can stay on the fire before it burns.
 @export var burn_seconds: float = 15.0
@@ -115,27 +127,36 @@ extends Resource
 ## Per surface: speed multiplier and stamina/effort multiplier.
 @export var surfaces: Dictionary = {
 	"road": {"speed": 1.0, "stamina": 1.0},
-	"packed": {"speed": 0.96, "stamina": 1.08},
-	"rock": {"speed": 0.9, "stamina": 1.2},
-	"sand": {"speed": 0.8, "stamina": 1.35},
+	"gravel": {"speed": 0.95, "stamina": 1.05},
+	"grass": {"speed": 0.95, "stamina": 1.0},
+	"rock": {"speed": 0.9, "stamina": 1.15},
+	"sand": {"speed": 0.86, "stamina": 1.25},
+	"water": {"speed": 0.7, "stamina": 1.3},
 }
 ## Speed lost per unit of uphill grade (rise/run), capped by max_uphill_penalty.
-@export var uphill_speed_penalty: float = 1.3
-@export var max_uphill_penalty: float = 0.6
-@export var uphill_stamina: float = 2.4
+@export var uphill_speed_penalty: float = 1.8
+@export var max_uphill_penalty: float = 0.65
+## Speed gained per unit of downhill grade, capped by downhill_speed_bonus.
+@export var downhill_speed_per_grade: float = 0.5
 @export var downhill_speed_bonus: float = 0.12
+## Extra effort per unit of uphill grade, capped by max_uphill_effort.
+@export var uphill_stamina: float = 2.0
+@export var max_uphill_effort: float = 1.2
 ## Fatigue per second per unit of effort above 1.0 while moving (before endurance).
 @export var strain_fatigue_per_sec: float = 0.5
 
 @export_group("Wind")
-## Wind speeds in metres per second.
-@export var wind_base_speed: float = 4.0
-@export var wind_gust_speed: float = 7.0
+## Wind speeds in metres per second; strength 0..1 maps onto min..max.
+@export var wind_min_speed: float = 3.0
+@export var wind_max_speed: float = 17.0
+## Strength = calm + gust_strength * gust (0..1).
+@export var wind_calm_strength: float = 0.12
+@export var wind_gust_strength: float = 0.6
 @export var wind_gust_period: float = 9.0
 ## How fast the prevailing direction wanders (radians per real second).
 @export var wind_direction_drift: float = 0.015
-## Speed lost per m/s of headwind, capped at 45%.
-@export var wind_headwind_penalty: float = 0.025
-@export var wind_tailwind_bonus: float = 0.006
-## Extra effort per m/s of headwind.
-@export var wind_effort_per_ms: float = 0.035
+## Speed change at full strength straight into / with the wind.
+@export var wind_headwind_max_penalty: float = 0.32
+@export var wind_tailwind_max_bonus: float = 0.06
+## Extra effort at full strength straight into the wind.
+@export var wind_max_effort: float = 0.6

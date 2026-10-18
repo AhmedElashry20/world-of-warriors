@@ -88,7 +88,7 @@ func _run() -> void:
 	var perp := Vector3(road_dir.z, 0, -road_dir.x)
 	var on_sand := await _run_from(player, Vector3(10.5, 0.2, -12.0) - perp * 9.0, yaw, 1.6)
 	_check(player.surface == Terrain.SAND, "soft sand detected (%s)" % player.surface)
-	_check(on_sand < on_road * 0.9, "sand slower than road (%.1f m vs %.1f m)" % [on_sand, on_road])
+	_check(on_sand < on_road * 0.95, "sand slower than road (%.1f m vs %.1f m)" % [on_sand, on_road])
 	GameState.wind.set_fixed(Vector2(road_dir.x, road_dir.z) * 12.0)
 	var with_wind := await _run_from(player, Vector3(10.5, 0.2, -12.0), yaw, 1.6)
 	GameState.wind.set_fixed(-Vector2(road_dir.x, road_dir.z) * 12.0)
@@ -253,7 +253,15 @@ func _physics_wait(sec: float) -> void:
 func _shot(name: String) -> void:
 	if _shots == "":
 		return
-	await RenderingServer.frame_post_draw
+	# macOS stops drawing a hidden or minimised window, so frame_post_draw may never come.
+	var drawn := [false]
+	RenderingServer.frame_post_draw.connect(func() -> void: drawn[0] = true, CONNECT_ONE_SHOT)
+	var t0 := Time.get_ticks_msec()
+	while not drawn[0] and Time.get_ticks_msec() - t0 < 3000:
+		await get_tree().process_frame
+	if not drawn[0]:
+		print("  skip screenshot %s (window not drawing)" % name)
+		return
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(_shots.path_join("%s_%s.png" % [Settings.language, name]))
 

@@ -264,17 +264,20 @@ func _update_needs(dt: float) -> void:
 	if not GameState.time_running:
 		return
 	var hours := dt * cfg.game_seconds_per_real_second * GameState.time_scale / 3600.0
-	var h := GameState.calendar.hour()
-	var work := effort * (1.4 if _sprinting else 1.0)
-	var was_hungry := ch.hunger < cfg.needs_low_threshold
-	var was_thirsty := ch.thirst < cfg.needs_low_threshold
-	Needs.tick(ch, hours, work, h >= 10.0 and h < 17.0, false, cfg)
-	if not was_hungry and ch.hunger < cfg.needs_low_threshold:
-		need_warning.emit("toast.hungry")
-	if not was_thirsty and ch.thirst < cfg.needs_low_threshold:
-		need_warning.emit("toast.thirsty")
+	var before := Vector2(ch.hunger, ch.thirst)
+	Needs.tick(ch, hours, cfg.sprint_needs_multiplier if _sprinting else 1.0, GameState.calendar.hour(), false, cfg)
+	Needs.tick_health(ch, dt, cfg)
+	_warn_crossing(before.x, ch.hunger, cfg.needs_low_threshold, "toast.hungry")
+	_warn_crossing(before.y, ch.thirst, cfg.needs_low_threshold, "toast.thirsty")
+	_warn_crossing(before.x, ch.hunger, cfg.needs_critical_threshold, "toast.starving")
+	_warn_crossing(before.y, ch.thirst, cfg.needs_critical_threshold, "toast.dehydrated")
 	if input_enabled and Input.is_action_just_pressed("drink") and not resting:
 		GameState.drink_flask()
+
+
+func _warn_crossing(before: float, now: float, threshold: float, key: String) -> void:
+	if before >= threshold and now < threshold:
+		need_warning.emit(key)
 
 
 func _update_ground(dir: Vector3) -> void:

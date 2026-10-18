@@ -265,9 +265,9 @@ func _build_ground() -> void:
 	body.add_child(mi)
 	add_child(body)
 	# Packed-earth paths between the areas.
-	_path(Vector3(0, 0, 0), TRAINING, 3.0, Terrain.PACKED)
+	_path(Vector3(0, 0, 0), TRAINING, 3.0, Terrain.GRAVEL)
 	_path(Vector3(0, 0, 0), VILLAGE, 4.0, Terrain.ROAD)
-	_path(Vector3(0, 0, 0), OASIS, 2.5, Terrain.PACKED)
+	_path(Vector3(0, 0, 0), OASIS, 2.5, Terrain.GRAVEL)
 	# Distant mountains (scenery only, outside the play bounds).
 	for i in 9:
 		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.2, 0.2)
@@ -338,7 +338,7 @@ func _build_training_ground(at: Vector3) -> void:
 	gm.size = Vector2(w, d)
 	ground.mesh = gm
 	ground.position = at + Vector3(0, 0.01, 0)
-	_surface_areas.append({"center": at, "half": Vector2(w / 2.0, d / 2.0), "surface": Terrain.PACKED})
+	_surface_areas.append({"center": at, "half": Vector2(w / 2.0, d / 2.0), "surface": Terrain.GRAVEL})
 	ground.material_override = _mat("packed", Color("a7845a"), 1.0)
 	add_child(ground)
 	for p in [Vector3(-6, 0, -3), Vector3(-1, 0, -4), Vector3(4, 0, -3)]:
@@ -362,7 +362,7 @@ func _build_training_ground(at: Vector3) -> void:
 
 func _build_village(at: Vector3) -> void:
 	_sign(at + Vector3(-14, 0, 14), "zone.village")
-	_surface_areas.append({"center": at, "half": Vector2(16, 16), "surface": Terrain.PACKED})
+	_surface_areas.append({"center": at, "half": Vector2(16, 16), "surface": Terrain.GRAVEL})
 	var walls := [Color("b89a72"), Color("c4a57c"), Color("a88a63")]
 	var layout := [
 		[Vector3(-10, 0, -6), Vector3(7, 3.6, 6)], [Vector3(-1, 0, -9), Vector3(6, 4.4, 7)],

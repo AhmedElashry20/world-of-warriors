@@ -64,9 +64,21 @@ func _exert(ch: CharacterData, amount: float, cfg: BalanceConfig) -> void:
 static func speed_factor(ch: CharacterData, cfg: BalanceConfig) -> float:
 	var f := 1.0 + (float(ch.attributes["agility"]) - 50.0) / 50.0 * cfg.agility_speed_bonus
 	f *= 1.0 - ch.fatigue / 100.0 * cfg.fatigue_speed_penalty
-	if ch.health < cfg.injury_health_threshold:
+	if is_injured(ch, cfg):
 		f *= 1.0 - cfg.injury_speed_penalty
 	return f
+
+
+static func max_health(_ch: CharacterData, cfg: BalanceConfig) -> float:
+	return cfg.health_max
+
+
+static func injury_threshold(ch: CharacterData, cfg: BalanceConfig) -> float:
+	return max_health(ch, cfg) * cfg.injury_health_fraction
+
+
+static func is_injured(ch: CharacterData, cfg: BalanceConfig) -> bool:
+	return ch.health < injury_threshold(ch, cfg)
 
 
 static func jump_factor(ch: CharacterData, cfg: BalanceConfig) -> float:

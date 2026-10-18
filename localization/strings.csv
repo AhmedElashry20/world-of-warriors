@@ -157,7 +157,9 @@ hud.uphill,uphill,صعود
 hud.downhill,downhill,نزول
 unit.kmh,km/h,كم/س
 surface.sand,Soft sand,رمل ناعم
-surface.packed,Packed earth,تربة ممهدة
+surface.gravel,Gravel track,طريق حصى
+surface.grass,Grass,عشب
+surface.water,Shallow water,مياه ضحلة
 surface.road,Paved road,طريق مرصوف
 surface.rock,Rock,صخر
 zone.oasis,Oasis,الواحة
@@ -166,6 +168,7 @@ hud.hunger,Food,الأكل
 hud.thirst,Water,الماء
 item.dates,Dates,بلح
 item.bread,Flatbread,عيش
+item.canned,Canned food,معلبات
 item.meat_raw,Raw meat,لحم نيء
 item.meat_cooked,Grilled meat,لحم مشوي
 item.meat_burnt,Burnt meat,لحم محروق
@@ -173,7 +176,7 @@ supplies.title,Supplies,التموين
 supplies.drink,Drink,اشرب
 supplies.eat,Eat,كُل
 supplies.detail,Food +{food} · Water +{water},أكل +{food} · ماء +{water}
-supplies.raw_warning,"raw, may make you sick",نيء وقد يُمرضك
+supplies.raw_warning,"raw, eating it will tire you",نيء، أكله هيتعبك
 supplies.empty,No food left. Pick dates at the oasis or take the camp rations.,لا يوجد طعام. اقطف البلح من الواحة أو خذ تموين المخيّم.
 supplies.hint,I to close · Q drinks from the flask,I للإغلاق · Q للشرب من القربة
 unit.ml,ml,مل
@@ -185,7 +188,7 @@ prompt.cook,Cook {item} on the fire,اطبخ {item} على النار
 prompt.cooking,Cooking {item}… {pct}%,يُطبخ {item}… {pct}٪
 prompt.take_from_fire,Take {item} off the fire,ارفع {item} عن النار
 toast.ate,You ate: {item},أكلت: {item}
-toast.ate_sick,You ate {item} raw and feel sick,أكلت {item} نيئًا وتشعر بالتعب
+toast.ate_sick,You ate {item} raw. It wore you out.,أكلت {item} نيئًا وتعبت
 toast.drank,You drank {ml} ml,شربت {ml} مل
 toast.drank_full,You drank your fill and filled the flask,شربت حتى ارتويت وملأت القربة
 toast.picked,Picked {n} {item},قطفت {n} {item}
@@ -195,6 +198,8 @@ toast.slept,You slept {hours} hours,نمت {hours} ساعات
 toast.not_tired,You are not tired enough to sleep yet,لست متعبًا بما يكفي للنوم بعد
 toast.hungry,You are hungry. Your stamina is dropping.,أنت جائع. لياقتك تقل.
 toast.thirsty,You are thirsty. You recover more slowly.,أنت عطشان. تستعيد لياقتك أبطأ.
+toast.starving,Starving. You are losing health.,جوع شديد. صحتك بتقل.
+toast.dehydrated,Dehydrated. You are losing health.,جفاف. صحتك بتقل.
 needs.err_not_food,That cannot be eaten.,هذا لا يؤكل.
 needs.err_none_left,You have none left.,لم يتبقَّ منه شيء.
 needs.err_flask_empty,The flask is empty. Refill it at a well or the oasis.,القربة فارغة. املأها من البئر أو الواحة.

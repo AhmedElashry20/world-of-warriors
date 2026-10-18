@@ -180,7 +180,7 @@ func _process(dt: float) -> void:
 		return
 	var ch := player.ch
 	var cfg := player.cfg
-	_health.value = ch.health / cfg.health_max * 100.0
+	_health.value = ch.health / Vitals.max_health(ch, cfg) * 100.0
 	_stamina.value = player.stamina_ratio() * 100.0
 	_stamina.max_value = 100.0
 	_fatigue.value = ch.fatigue
