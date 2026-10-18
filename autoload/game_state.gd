@@ -18,6 +18,7 @@ var config: BalanceConfig
 var saves: SaveService
 var character: CharacterData
 var calendar: GameCalendar
+var wind := Wind.new()
 var active_slot: int = 0
 ## Player transform and camera mode restored when the world loads.
 var world_state: Dictionary = {}
@@ -47,6 +48,7 @@ func _process(delta: float) -> void:
 	if not time_running or character == null:
 		return
 	calendar.advance_real(delta, config, time_scale)
+	wind.advance(delta)
 	character.stats["play_seconds"] = float(character.stats.get("play_seconds", 0.0)) + delta
 	_check_birthdays()
 	_autosave_timer += delta
@@ -119,6 +121,10 @@ func train(activity: String, intensity: float = 1.0) -> Dictionary:
 		level_up.emit(character.level)
 	training_applied.emit(activity, res)
 	return res
+
+
+func wind_vector() -> Vector2:
+	return wind.vector(config)
 
 
 func current_age() -> int:

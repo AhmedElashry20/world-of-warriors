@@ -15,6 +15,8 @@ var _prof_detail: Label
 var _health: ProgressBar
 var _stamina: ProgressBar
 var _fatigue: ProgressBar
+var _wind: Label
+var _ground: Label
 var _xp: ProgressBar
 var _prompt_panel: PanelContainer
 var _prompt: Label
@@ -115,6 +117,14 @@ func _ready() -> void:
 	_health = _vital(grid, "hud.health", UITheme.HEALTH)
 	_stamina = _vital(grid, "hud.stamina", UITheme.STAMINA)
 	_fatigue = _vital(grid, "hud.fatigue", UITheme.FATIGUE)
+	grid.add_child(UIKit.label("hud.wind", &"Caption"))
+	_wind = UIKit.label("", &"Value", false)
+	_wind.add_theme_font_size_override("font_size", 16)
+	grid.add_child(_wind)
+	grid.add_child(UIKit.label("hud.ground", &"Caption"))
+	_ground = UIKit.label("", &"Value", false)
+	_ground.add_theme_font_size_override("font_size", 16)
+	grid.add_child(_ground)
 	vit.add_child(grid)
 	bottom.add_child(vit)
 	bottom.add_child(UIKit.spacer())
@@ -136,7 +146,7 @@ func _ready() -> void:
 	_help = UIKit.panel()
 	var hb := UIKit.vbox(6)
 	hb.add_child(UIKit.label("help.title", &"Heading"))
-	for key in ["help.move", "help.look", "help.sprint", "help.jump", "help.crouch", "help.attack", "help.interact", "help.camera", "help.pause"]:
+	for key in ["help.move", "help.look", "help.sprint", "help.jump", "help.crouch", "help.attack", "help.interact", "help.camera", "help.pause", "help.wind"]:
 		hb.add_child(UIKit.label(key))
 	_help.add_child(hb)
 	_help.visible = false
@@ -169,6 +179,7 @@ func _process(dt: float) -> void:
 	_stamina.max_value = 100.0
 	_fatigue.value = ch.fatigue
 	_crosshair.visible = player.first_person
+	_update_environment()
 	_refresh_t -= dt
 	if _refresh_t <= 0.0:
 		_refresh_t = 0.25
@@ -190,6 +201,37 @@ func _refresh() -> void:
 	_prof.text = Loc.pct(ch.combat_proficiency())
 	_prof_detail.text = Loc.fmt("hud.prof_detail", {"melee": ch.skills["melee"], "ranged": ch.skills["ranged"], "defense": ch.skills["defense"]})
 	_cam_hint.text = tr("hud.cam_first" if player.first_person else "hud.cam_third")
+
+
+const ARROWS := ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"]
+
+
+## Wind speed, its direction relative to the camera (↑ = blowing the way you look), how it hits
+## your movement, plus the ground type, slope and combined effort multiplier.
+func _update_environment() -> void:
+	var w := GameState.wind_vector()
+	var yaw := player.pivot.rotation.y
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var right := Vector2(cos(yaw), -sin(yaw))
+	var rel := atan2(w.dot(right), w.dot(fwd))
+	var arrow: String = ARROWS[posmod(roundi(rel / (PI / 4.0)), 8)]
+	var text := arrow + "  " + Loc.num(w.length() * 3.6) + " " + tr("unit.kmh")
+	if player.velocity.length() > 0.5 and player.is_on_floor():
+		if player.wind_along < -1.5:
+			text += "  ·  " + tr("hud.headwind")
+		elif player.wind_along > 1.5:
+			text += "  ·  " + tr("hud.tailwind")
+		else:
+			text += "  ·  " + tr("hud.crosswind")
+	_wind.text = text
+	var g := tr("surface." + player.surface)
+	if player.velocity.length() > 0.5:
+		if player.grade > 0.08:
+			g += "  ·  " + tr("hud.uphill")
+		elif player.grade < -0.08:
+			g += "  ·  " + tr("hud.downhill")
+		g += "  ·  " + tr("hud.effort") + " ×" + Loc.num(player.effort, 2)
+	_ground.text = g
 
 
 func _on_prompt(key: String) -> void:

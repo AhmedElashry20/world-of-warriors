@@ -147,3 +147,18 @@ month.9,September,سبتمبر
 month.10,October,أكتوبر
 month.11,November,نوفمبر
 month.12,December,ديسمبر
+hud.wind,Wind,الريح
+hud.ground,Ground,الأرض
+hud.effort,Effort,الجهد
+hud.headwind,headwind,عكس الريح
+hud.tailwind,tailwind,مع الريح
+hud.crosswind,crosswind,ريح جانبية
+hud.uphill,uphill,صعود
+hud.downhill,downhill,نزول
+unit.kmh,km/h,كم/س
+surface.sand,Soft sand,رمل ناعم
+surface.packed,Packed earth,تربة ممهدة
+surface.road,Paved road,طريق مرصوف
+surface.rock,Rock,صخر
+zone.oasis,Oasis,الواحة
+help.wind,Wind and soft ground slow you and tire you faster,الريح والرمل الناعم يبطئانك ويتعبانك أسرع

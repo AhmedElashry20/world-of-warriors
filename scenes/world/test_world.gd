@@ -7,6 +7,8 @@ const HALF_SIZE := 140.0
 const SPAWN := Vector3(0, 0.1, 6)
 const TRAINING := Vector3(-30, 0, -22)
 const VILLAGE := Vector3(42, 0, -48)
+const OASIS := Vector3(34, 0, 30)
+const ROCK_HILLS := [Vector3(-62, 0, 38), Vector3(70, 0, 52), Vector3(-75, 0, -80)]
 
 var player: Player
 var hud: HUD
@@ -18,6 +20,12 @@ var sky_mat: ProceduralSkyMaterial
 var _fire_light: OmniLight3D
 var _rng := RandomNumberGenerator.new()
 var _mats := {}
+## Ground drawn on top of the sand: {"a", "b", "width", "surface"} segments and {"center", "half", "surface"} boxes.
+var _surface_paths: Array = []
+var _surface_areas: Array = []
+var _palm_sways: Array = []
+var _flag_pivot: Node3D
+var _dust: CPUParticles3D
 
 
 func _ready() -> void:
@@ -30,12 +38,16 @@ func _ready() -> void:
 	_build_camp(Vector3.ZERO)
 	_build_training_ground(TRAINING)
 	_build_village(VILLAGE)
+	_build_oasis(OASIS)
+	_build_rock_hills()
 	_build_dunes()
 	_build_bounds()
+	_build_dust()
 
 	player = Player.new()
 	player.setup(GameState.character, GameState.config)
 	player.spawn_point = SPAWN
+	player.surface_resolver = surface_at
 	add_child(player)
 	player.restore(GameState.world_state)
 
@@ -69,6 +81,49 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	_update_sky(dt)
+	_update_wind_visuals()
+
+
+## Surface under a point: roads and yards drawn on the sand override the sand collider.
+func surface_at(pos: Vector3, base: String) -> String:
+	if base != Terrain.SAND:
+		return base
+	var p := Vector2(pos.x, pos.z)
+	for seg in _surface_paths:
+		var a := Vector2(seg["a"].x, seg["a"].z)
+		var b := Vector2(seg["b"].x, seg["b"].z)
+		var closest := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if p.distance_to(closest) <= float(seg["width"]) / 2.0:
+			return seg["surface"]
+	for area in _surface_areas:
+		var c: Vector3 = area["center"]
+		var h: Vector2 = area["half"]
+		if absf(pos.x - c.x) <= h.x and absf(pos.z - c.z) <= h.y:
+			return area["surface"]
+	return base
+
+
+func _update_wind_visuals() -> void:
+	var w := GameState.wind_vector()
+	var spd := w.length()
+	var d := w / maxf(spd, 0.001)
+	var t := Time.get_ticks_msec() / 1000.0
+	var axis := Vector3(d.y, 0.0, -d.x)
+	if axis.length() > 0.01:
+		for i in _palm_sways.size():
+			var node: Node3D = _palm_sways[i]
+			var lean := spd / 14.0 * 0.12 + sin(t * (1.4 + 0.1 * i) + i) * 0.02 * spd / 8.0
+			node.basis = Basis(axis.normalized(), lean)
+	if _flag_pivot:
+		_flag_pivot.rotation = Vector3(sin(t * (2.0 + spd * 0.6)) * 0.12 * clampf(spd / 6.0, 0.2, 1.0),
+			atan2(-d.y, d.x), -lerpf(1.25, 0.06, clampf(spd / 8.0, 0.0, 1.0)))
+	if _dust and player:
+		_dust.global_position = player.global_position + Vector3(-d.x, 0.0, -d.y) * 10.0
+		_dust.direction = Vector3(d.x, 0.05, d.y)
+		_dust.initial_velocity_min = spd * 0.6
+		_dust.initial_velocity_max = spd * 1.1
+		_dust.gravity = Vector3(w.x * 0.15, -0.15, w.y * 0.15)
+		_dust.color = Color(0.86, 0.76, 0.6, clampf((spd - 2.0) / 10.0, 0.0, 0.7))
 
 
 ## Sun position, light colour and sky follow the in-game hour.
@@ -138,6 +193,7 @@ func _build_ground() -> void:
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(HALF_SIZE * 2.0 + 40.0, 2.0, HALF_SIZE * 2.0 + 40.0)
+	body.set_meta("surface", Terrain.SAND)
 	col.shape = shape
 	col.position.y = -1.0
 	body.add_child(col)
@@ -152,8 +208,9 @@ func _build_ground() -> void:
 	body.add_child(mi)
 	add_child(body)
 	# Packed-earth paths between the areas.
-	_path(Vector3(0, 0, 0), TRAINING, 3.0)
-	_path(Vector3(0, 0, 0), VILLAGE, 3.5)
+	_path(Vector3(0, 0, 0), TRAINING, 3.0, Terrain.PACKED)
+	_path(Vector3(0, 0, 0), VILLAGE, 4.0, Terrain.ROAD)
+	_path(Vector3(0, 0, 0), OASIS, 2.5, Terrain.PACKED)
 	# Distant mountains (scenery only, outside the play bounds).
 	for i in 9:
 		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.2, 0.2)
@@ -203,6 +260,7 @@ func _build_camp(at: Vector3) -> void:
 	for p in [Vector3(3, 0, 2), Vector3(3.8, 0, 2.6), Vector3(-4, 0, 3)]:
 		_solid_box(at + p + Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.7), _mat("crate", Color("8b6a42"), 0.9), _rng.randf())
 	_bench(at + Vector3(-2.4, 0, 1.6), PI * 0.5)
+	_flagpole(at + Vector3(4.5, 0, -6.0))
 
 
 func _build_training_ground(at: Vector3) -> void:
@@ -231,6 +289,7 @@ func _build_training_ground(at: Vector3) -> void:
 	gm.size = Vector2(w, d)
 	ground.mesh = gm
 	ground.position = at + Vector3(0, 0.01, 0)
+	_surface_areas.append({"center": at, "half": Vector2(w / 2.0, d / 2.0), "surface": Terrain.PACKED})
 	ground.material_override = _mat("packed", Color("a7845a"), 1.0)
 	add_child(ground)
 	for p in [Vector3(-6, 0, -3), Vector3(-1, 0, -4), Vector3(4, 0, -3)]:
@@ -254,6 +313,7 @@ func _build_training_ground(at: Vector3) -> void:
 
 func _build_village(at: Vector3) -> void:
 	_sign(at + Vector3(-14, 0, 14), "zone.village")
+	_surface_areas.append({"center": at, "half": Vector2(16, 16), "surface": Terrain.PACKED})
 	var walls := [Color("b89a72"), Color("c4a57c"), Color("a88a63")]
 	var layout := [
 		[Vector3(-10, 0, -6), Vector3(7, 3.6, 6)], [Vector3(-1, 0, -9), Vector3(6, 4.4, 7)],
@@ -297,10 +357,12 @@ func _build_dunes() -> void:
 	while placed < 26 and attempts < 400:
 		attempts += 1
 		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
-		if pos.distance_to(Vector3.ZERO) < 22.0 or pos.distance_to(TRAINING) < 26.0 or pos.distance_to(VILLAGE) < 32.0:
+		if pos.distance_to(Vector3.ZERO) < 22.0 or pos.distance_to(TRAINING) < 26.0 or pos.distance_to(VILLAGE) < 32.0 or pos.distance_to(OASIS) < 28.0:
+			continue
+		if ROCK_HILLS.any(func(h: Vector3) -> bool: return pos.distance_to(h) < 34.0):
 			continue
 		var r := _rng.randf_range(10.0, 26.0)
-		var h := _rng.randf_range(4.0, 10.0)
+		var h := minf(_rng.randf_range(4.0, 10.0), r * 0.4)
 		var body := StaticBody3D.new()
 		var mesh := SphereMesh.new()
 		mesh.radius = r
@@ -315,14 +377,174 @@ func _build_dunes() -> void:
 		col.shape = mesh.create_convex_shape(true, true)
 		body.add_child(col)
 		body.position = pos + Vector3(0, -h * 0.55, 0)
+		body.set_meta("surface", Terrain.SAND)
 		add_child(body)
 		placed += 1
 	for i in 40:
 		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
-		if pos.distance_to(Vector3.ZERO) < 12.0 or pos.distance_to(TRAINING) < 16.0 or pos.distance_to(VILLAGE) < 22.0:
+		if pos.distance_to(Vector3.ZERO) < 12.0 or pos.distance_to(TRAINING) < 16.0 or pos.distance_to(VILLAGE) < 22.0 or pos.distance_to(OASIS) < 16.0:
 			continue
 		var s := _rng.randf_range(0.6, 2.4)
-		_solid_box(pos + Vector3(0, s * 0.35, 0), Vector3(s * 1.4, s, s * 1.1), _mat("rock", Color("7d6650"), 1.0), _rng.randf() * TAU)
+		var rock := _solid_box(pos + Vector3(0, s * 0.35, 0), Vector3(s * 1.4, s, s * 1.1), _mat("rock", Color("7d6650"), 1.0), _rng.randf() * TAU)
+		rock.set_meta("surface", Terrain.ROCK)
+
+
+func _build_rock_hills() -> void:
+	for i in ROCK_HILLS.size():
+		var c: Vector3 = ROCK_HILLS[i]
+		var r := 20.0 + 6.0 * i
+		var h := 9.0 + 3.0 * i
+		var mesh := SphereMesh.new()
+		mesh.radius = r
+		mesh.height = h * 2.0
+		mesh.radial_segments = 12
+		mesh.rings = 6
+		var body := StaticBody3D.new()
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = _mat("rockhill", Color("7a6551"), 1.0)
+		body.add_child(mi)
+		var col := CollisionShape3D.new()
+		col.shape = mesh.create_convex_shape(true, true)
+		body.add_child(col)
+		# Sinking the ellipsoid keeps the visible slopes walkable (about 30 degrees).
+		body.position = c + Vector3(0, -h * 0.6, 0)
+		body.set_meta("surface", Terrain.ROCK)
+		add_child(body)
+
+
+func _build_oasis(at: Vector3) -> void:
+	_sign(at + Vector3(-9, 0, -9), "zone.oasis")
+	var water := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = 7.0
+	wm.bottom_radius = 7.0
+	wm.height = 0.05
+	wm.radial_segments = 32
+	water.mesh = wm
+	water.position = at + Vector3(0, 0.03, 0)
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_color = Color(0.16, 0.34, 0.36, 0.82)
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.roughness = 0.08
+	wmat.metallic = 0.3
+	water.material_override = wmat
+	add_child(water)
+	var grass := MeshInstance3D.new()
+	var gm := CylinderMesh.new()
+	gm.top_radius = 12.0
+	gm.bottom_radius = 12.0
+	gm.height = 0.02
+	gm.radial_segments = 32
+	grass.mesh = gm
+	grass.position = at + Vector3(0, 0.012, 0)
+	grass.material_override = _mat("oasis_ground", Color("6b6a3e"), 1.0)
+	add_child(grass)
+	for i in 9:
+		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.25, 0.25)
+		var d := _rng.randf_range(8.0, 11.0)
+		_palm(at + Vector3(cos(a) * d, 0, sin(a) * d), _rng.randf_range(5.5, 8.5), _rng.randf_range(-0.12, 0.12))
+
+
+func _palm(pos: Vector3, height: float, lean: float) -> void:
+	var root := StaticBody3D.new()
+	root.position = pos
+	var col := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = 0.25
+	cs.height = height
+	col.shape = cs
+	col.position.y = height / 2.0
+	root.add_child(col)
+	add_child(root)
+	var bark := _mat("bark", Color("6a5541"), 1.0)
+	var frond := _mat("frond", Color("4f6a2e"), 0.9)
+	var segments := 6
+	var seg_h := height / segments
+	var parent: Node3D = root
+	for i in segments:
+		var seg := Node3D.new()
+		seg.position.y = 0.0 if i == 0 else seg_h
+		seg.rotation.z = lean / segments
+		parent.add_child(seg)
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.17 - i * 0.008
+		cm.bottom_radius = 0.2 - i * 0.008
+		cm.height = seg_h
+		cm.radial_segments = 8
+		mi.mesh = cm
+		mi.position.y = seg_h / 2.0
+		mi.material_override = bark
+		seg.add_child(mi)
+		parent = seg
+		if i == segments - 3:
+			# The top half of the trunk and the crown bend with the wind.
+			var sway := Node3D.new()
+			seg.add_child(sway)
+			_palm_sways.append(sway)
+			parent = sway
+			var shift := Node3D.new()
+			shift.position.y = 0.0
+			sway.add_child(shift)
+			parent = shift
+	var crown := Node3D.new()
+	crown.position.y = seg_h
+	parent.add_child(crown)
+	for f in 9:
+		var pivot := Node3D.new()
+		pivot.rotation = Vector3(0.0, TAU * f / 9.0 + _rng.randf() * 0.3, 0.0)
+		crown.add_child(pivot)
+		var droop := Node3D.new()
+		droop.rotation.z = -_rng.randf_range(0.25, 0.7)
+		pivot.add_child(droop)
+		var leaf := MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(2.8, 0.04, 0.5)
+		leaf.mesh = lm
+		leaf.position.x = 1.35
+		leaf.material_override = frond
+		droop.add_child(leaf)
+
+
+func _flagpole(pos: Vector3) -> void:
+	_solid_box(pos + Vector3(0, 3.0, 0), Vector3(0.1, 6.0, 0.1), _mat("pole", Color("3e3a35"), 0.6))
+	_flag_pivot = Node3D.new()
+	_flag_pivot.position = pos + Vector3(0, 5.6, 0)
+	add_child(_flag_pivot)
+	var cloth := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(1.6, 0.9, 0.02)
+	cloth.mesh = cm
+	cloth.position = Vector3(0.82, -0.45, 0)
+	var m := _mat("flag", Color("8f3b2c"), 0.8)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.material_override = m
+	_flag_pivot.add_child(cloth)
+
+
+func _build_dust() -> void:
+	_dust = CPUParticles3D.new()
+	_dust.amount = 420
+	_dust.lifetime = 2.6
+	_dust.local_coords = false
+	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_dust.emission_box_extents = Vector3(16.0, 1.0, 16.0)
+	_dust.spread = 12.0
+	_dust.scale_amount_min = 0.6
+	_dust.scale_amount_max = 1.8
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.35, 0.12)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	quad.material = m
+	_dust.mesh = quad
+	_dust.position.y = 0.6
+	add_child(_dust)
+	_dust.top_level = true
 
 
 func _build_bounds() -> void:
@@ -396,7 +618,8 @@ func _sign(pos: Vector3, key: String) -> void:
 		add_child(l)
 
 
-func _path(a: Vector3, b: Vector3, width: float) -> void:
+func _path(a: Vector3, b: Vector3, width: float, surface: String) -> void:
+	_surface_paths.append({"a": a, "b": b, "width": width, "surface": surface})
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	var len := a.distance_to(b)
@@ -404,11 +627,11 @@ func _path(a: Vector3, b: Vector3, width: float) -> void:
 	mi.mesh = pm
 	mi.position = (a + b) / 2.0 + Vector3(0, 0.005, 0)
 	mi.rotation.y = atan2(b.x - a.x, b.z - a.z)
-	mi.material_override = _mat("packed", Color("a7845a"), 1.0)
+	mi.material_override = _mat("asphalt", Color("4d4a46"), 0.85) if surface == Terrain.ROAD else _mat("packed", Color("a7845a"), 1.0)
 	add_child(mi)
 
 
-func _solid_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0, collide: bool = true) -> void:
+func _solid_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0, collide: bool = true) -> StaticBody3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	var mi := MeshInstance3D.new()
@@ -418,7 +641,7 @@ func _solid_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0, co
 		mi.position = pos
 		mi.rotation.y = yaw
 		add_child(mi)
-		return
+		return null
 	var body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -429,6 +652,7 @@ func _solid_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0, co
 	body.position = pos
 	body.rotation.y = yaw
 	add_child(body)
+	return body
 
 
 func _mat(key: String, color: Color, roughness: float) -> StandardMaterial3D:

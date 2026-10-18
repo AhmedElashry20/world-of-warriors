@@ -23,7 +23,17 @@ var first_person := false
 var crouching := false
 var resting := false
 var input_enabled := true
+## Mouse/stick look. Scripted runs turn it off so a moving desktop mouse cannot steer the player.
+var look_enabled := true
 var spawn_point := Vector3.ZERO
+## Set by the world: (position, collider_surface) -> surface name. Lets roads drawn on top of
+## the sand count as road without separate colliders.
+var surface_resolver: Callable
+## Current ground, slope and combined effort (1.0 = easy going), read by the HUD.
+var surface := Terrain.SAND
+var grade := 0.0
+var effort := 1.0
+var wind_along := 0.0
 
 var model: CharacterModel
 var pivot: Node3D
@@ -41,6 +51,7 @@ var _sit_blend := 0.0
 var _walk_phase := 0.0
 var _move_amount := 0.0
 var _sprint_meter := 0.0
+var _march_meter := 0.0
 var _strike_t := -1.0
 var _strike_hit_done := false
 var _sprinting := false
@@ -146,7 +157,7 @@ func is_sprinting() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and look_enabled:
 		var s := Settings.mouse_sensitivity * 0.01
 		_yaw -= event.relative.x * s
 		_pitch -= event.relative.y * s * (-1.0 if Settings.invert_y else 1.0)
@@ -164,7 +175,7 @@ func _physics_process(dt: float) -> void:
 	var input := Vector2.ZERO
 	if input_enabled:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down") if look_enabled else Vector2.ZERO
 		_yaw -= look.x * Settings.stick_sensitivity * dt
 		_pitch = clampf(_pitch - look.y * Settings.stick_sensitivity * dt * (-1.0 if Settings.invert_y else 1.0), -1.35, 1.25)
 	if resting and (input.length() > 0.2 or (input_enabled and Input.is_action_just_pressed("jump"))):
@@ -183,6 +194,16 @@ func _physics_process(dt: float) -> void:
 	if moving and not crouching and input_enabled and Input.is_action_pressed("sprint") and is_on_floor() and vitals.stamina > 0.5:
 		_sprinting = vitals.drain(ch, cfg.sprint_stamina_per_sec * dt, cfg)
 		speed = cfg.sprint_speed
+	_update_ground(dir)
+	var wind := GameState.wind_vector()
+	wind_along = Wind.along(dir, wind) if moving else 0.0
+	effort = 1.0
+	if moving:
+		effort = Terrain.effort(surface, grade, cfg) * Wind.effort(dir, wind, cfg)
+		speed *= Terrain.speed_factor(surface, grade, cfg) * Wind.move_factor(dir, wind, cfg)
+	if _sprinting:
+		# Hard going costs extra stamina on top of the base sprint drain.
+		vitals.drain(ch, cfg.sprint_stamina_per_sec * (effort - 1.0) * dt, cfg)
 	speed *= Vitals.speed_factor(ch, cfg)
 
 	var target := dir * speed if moving else Vector3.ZERO
@@ -206,13 +227,20 @@ func _physics_process(dt: float) -> void:
 		ch.stats["distance_walked"] = float(ch.stats.get("distance_walked", 0.0)) + travelled
 		if _sprinting:
 			ch.stats["distance_sprinted"] = float(ch.stats.get("distance_sprinted", 0.0)) + travelled
-			_sprint_meter += travelled
+			_sprint_meter += travelled * effort
 			if _sprint_meter >= cfg.sprint_training_meters:
 				_sprint_meter -= cfg.sprint_training_meters
 				GameState.train("sprint")
+		elif effort > 1.05:
+			_march_meter += travelled * (effort - 1.0) * 4.0
+			if _march_meter >= cfg.march_training_units:
+				_march_meter -= cfg.march_training_units
+				GameState.train("march")
 
 	_update_strike(dt)
-	vitals.tick(ch, dt, resting, cfg)
+	if moving and is_on_floor():
+		vitals.strain(ch, effort, dt, cfg)
+	vitals.tick(ch, dt, resting, cfg, 1.0 / effort)
 	_update_facing(dir, moving, dt)
 	_update_camera(dt)
 	_update_interaction()
@@ -227,6 +255,22 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < FALL_LIMIT:
 		global_position = spawn_point
 		velocity = Vector3.ZERO
+
+
+func _update_ground(dir: Vector3) -> void:
+	if not is_on_floor():
+		return
+	var base := Terrain.SAND
+	var col := get_last_slide_collision()
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y > 0.5:
+			col = c
+			break
+	if col and col.get_collider() and col.get_collider().has_meta("surface"):
+		base = String(col.get_collider().get_meta("surface"))
+	surface = surface_resolver.call(global_position, base) if surface_resolver.is_valid() else base
+	grade = Terrain.grade(dir, get_floor_normal())
 
 
 func _update_strike(dt: float) -> void:

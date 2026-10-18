@@ -6,6 +6,7 @@ extends Node
 
 var _shots := ""
 var _failures: PackedStringArray = []
+var _last_effort := 1.0
 
 
 func _ready() -> void:
@@ -42,6 +43,7 @@ func _run() -> void:
 	_check(is_equal_approx(ch.combat_proficiency(), 50.0), "starts at 50%% proficiency (got %.2f)" % ch.combat_proficiency())
 	var world := get_tree().current_scene
 	var player: Player = world.player
+	player.look_enabled = false
 	var start := player.global_position
 	await _shot("03_third_person")
 
@@ -76,6 +78,31 @@ func _run() -> void:
 	_check(float(ch.skills["melee"]) > melee, "strike trained melee (%.3f -> %.3f)" % [melee, float(ch.skills["melee"])])
 	await _shot("04_training")
 
+	# Terrain and wind: same input, different ground and wind.
+	var road_dir := (Vector3(42, 0, -48)).normalized()
+	var yaw := atan2(-road_dir.x, -road_dir.z)
+	GameState.wind.set_fixed(Vector2.ZERO)
+	var on_road := await _run_from(player, Vector3(10.5, 0.2, -12.0), yaw, 1.6)
+	_check(player.surface == Terrain.ROAD, "paved road detected (%s)" % player.surface)
+	var perp := Vector3(road_dir.z, 0, -road_dir.x)
+	var on_sand := await _run_from(player, Vector3(10.5, 0.2, -12.0) - perp * 9.0, yaw, 1.6)
+	_check(player.surface == Terrain.SAND, "soft sand detected (%s)" % player.surface)
+	_check(on_sand < on_road * 0.9, "sand slower than road (%.1f m vs %.1f m)" % [on_sand, on_road])
+	GameState.wind.set_fixed(Vector2(road_dir.x, road_dir.z) * 12.0)
+	var with_wind := await _run_from(player, Vector3(10.5, 0.2, -12.0), yaw, 1.6)
+	GameState.wind.set_fixed(-Vector2(road_dir.x, road_dir.z) * 12.0)
+	var into_wind := await _run_from(player, Vector3(10.5, 0.2, -12.0), yaw, 1.6)
+	_check(into_wind < with_wind * 0.85, "headwind slower than tailwind (%.1f m vs %.1f m)" % [into_wind, with_wind])
+	_check(_last_effort > 1.0, "headwind raises effort (x%.2f)" % _last_effort)
+	# Strong wind across the oasis for the screenshot.
+	GameState.wind.set_fixed(Vector2(1, 0.3).normalized() * 14.0)
+	player.global_position = Vector3(34, 0.2, 48)
+	player._yaw = 0.0
+	player._pitch = -0.08
+	await _wait(1.8)
+	await _shot("05b_oasis_wind")
+	GameState.wind.release()
+
 	player.set_first_person(true)
 	await _wait(1.2)
 	await _shot("05_first_person")
@@ -102,6 +129,23 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("08_menu_continue")
 	_finish()
+
+
+func _run_from(player: Player, at: Vector3, yaw: float, sec: float) -> float:
+	player.global_position = at
+	player.velocity = Vector3.ZERO
+	player._yaw = yaw
+	await _wait(0.4)
+	var start := player.global_position
+	Input.action_press("move_forward")
+	await _wait(sec * 0.5)
+	print("    debug: surface=%s effort=%.2f along=%.2f vel=%s wind=%s" % [player.surface, player.effort, player.wind_along, player.velocity, GameState.wind_vector()])
+	_last_effort = player.effort
+	await _wait(sec * 0.5)
+	Input.action_release("move_forward")
+	var d := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
+	await _wait(0.3)
+	return d
 
 
 func _finish() -> void:

@@ -37,13 +37,20 @@ func drain(ch: CharacterData, amount: float, cfg: BalanceConfig) -> bool:
 	return stamina > 0.0
 
 
-func tick(ch: CharacterData, dt: float, resting: bool, cfg: BalanceConfig) -> void:
+## Sustained hard going (sand, headwind, climbing) builds fatigue even without sprinting.
+func strain(ch: CharacterData, effort: float, dt: float, cfg: BalanceConfig) -> void:
+	if effort > 1.0:
+		ch.fatigue = minf(100.0, ch.fatigue + (effort - 1.0) * cfg.strain_fatigue_per_sec * dt * (1.5 - float(ch.attributes["endurance"]) / 100.0))
+
+
+## regen_scale < 1 slows stamina recovery while working hard.
+func tick(ch: CharacterData, dt: float, resting: bool, cfg: BalanceConfig, regen_scale: float = 1.0) -> void:
 	var recovery := cfg.resting_fatigue_recovery_per_sec if resting else cfg.fatigue_recovery_per_sec
 	ch.fatigue = maxf(0.0, ch.fatigue - recovery * dt)
 	# Time left over after the regen delay expires still counts toward regeneration.
 	var waited := minf(regen_cooldown, dt)
 	regen_cooldown -= waited
-	stamina += cfg.stamina_regen_per_sec * (2.0 if resting else 1.0) * (dt - waited)
+	stamina += cfg.stamina_regen_per_sec * (2.0 if resting else 1.0) * regen_scale * (dt - waited)
 	stamina = clampf(stamina, 0.0, max_stamina(ch, cfg))
 
 

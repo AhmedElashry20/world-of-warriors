@@ -28,8 +28,14 @@
 
 - **A — Environment and architecture** ✅
 - **B — Playable character** ✅ creation, FP/TP camera, movement, stamina/fatigue, training, HUD, save/load, Arabic/English
-- **Next — Realism systems**: terrain surfaces (sand/rock/road) affecting speed and stamina, wind,
-  hunger/thirst/food/water, real fire, water bodies and forests, licensed art (docs/ASSETS.md)
+- **Realism systems (in progress)** ✅ wind (`core/wind.gd`: wandering direction + gusts; headwind slows,
+  costs effort and builds fatigue; palms, flag and dust follow it) ✅ ground (`core/terrain.gd`: soft sand,
+  packed earth, paved road, rock; uphill slower and costlier than downhill). Next: hunger/thirst,
+  food and water, fire, rivers/sea, forests, licensed art (docs/ASSETS.md)
+
+This Godot build is the systems test bed. The final photoreal client is planned for Unreal Engine 5
+(MetaHuman, Lumen, Nanite/Megascans, Chaos Vehicles); rules here are kept engine-neutral so they
+can be ported and checked against the same tests.
 - **C — Multiplayer**: Godot dedicated server, two clients, server-authoritative damage
 - **D — Persistent gameplay**: inventory, weapons, loot, missions, backend
 - **E/F/G** — world vertical slice, mobile builds, scale and release

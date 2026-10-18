@@ -29,6 +29,7 @@ extends Resource
 	"sprint": {"stamina": 0.35, "endurance": 0.25},
 	"jump": {"agility": 0.12},
 	"strike": {"skill:melee": 0.30, "strength": 0.06, "reflexes": 0.08},
+	"march": {"endurance": 0.15, "stamina": 0.05},
 }
 
 @export_group("Time")
@@ -80,3 +81,34 @@ extends Resource
 @export var sprint_training_meters: float = 25.0
 @export var strike_duration: float = 0.45
 @export var strike_reach: float = 1.5
+## Effort-weighted metres of hard going (sand, wind, uphill) that count as one "march" bout.
+@export var march_training_units: float = 20.0
+
+@export_group("Terrain")
+## Per surface: speed multiplier and stamina/effort multiplier.
+@export var surfaces: Dictionary = {
+	"road": {"speed": 1.0, "stamina": 1.0},
+	"packed": {"speed": 0.96, "stamina": 1.08},
+	"rock": {"speed": 0.9, "stamina": 1.2},
+	"sand": {"speed": 0.8, "stamina": 1.35},
+}
+## Speed lost per unit of uphill grade (rise/run), capped by max_uphill_penalty.
+@export var uphill_speed_penalty: float = 1.3
+@export var max_uphill_penalty: float = 0.6
+@export var uphill_stamina: float = 2.4
+@export var downhill_speed_bonus: float = 0.12
+## Fatigue per second per unit of effort above 1.0 while moving (before endurance).
+@export var strain_fatigue_per_sec: float = 0.5
+
+@export_group("Wind")
+## Wind speeds in metres per second.
+@export var wind_base_speed: float = 4.0
+@export var wind_gust_speed: float = 7.0
+@export var wind_gust_period: float = 9.0
+## How fast the prevailing direction wanders (radians per real second).
+@export var wind_direction_drift: float = 0.015
+## Speed lost per m/s of headwind, capped at 45%.
+@export var wind_headwind_penalty: float = 0.025
+@export var wind_tailwind_bonus: float = 0.006
+## Extra effort per m/s of headwind.
+@export var wind_effort_per_ms: float = 0.035
