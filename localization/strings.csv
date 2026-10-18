@@ -1,0 +1,149 @@
+keys,en,ar
+game.title,World of Warriors,عالم المحاربين
+game.eyebrow,A life of combat begins at eighteen,حياة المحارب تبدأ في الثامنة عشرة
+game.tagline,"Start as a young fighter with 50% combat proficiency. Train, endure and grow into a professional warrior.",ابدأ شابًا بإتقان قتالي ٥٠٪. تدرّب واصمد وتطوّر حتى تصبح محاربًا محترفًا.
+common.back,Back,رجوع
+common.cancel,Cancel,إلغاء
+menu.new_game,New game,لعبة جديدة
+menu.continue,Continue,متابعة
+menu.settings,Settings,الإعدادات
+menu.quit,Quit,خروج
+menu.slots_new,Choose a save slot,اختر خانة الحفظ
+menu.slots_load,Continue a journey,تابع رحلتك
+menu.slots_hint_new,Your new character will be saved in this slot.,ستُحفظ شخصيتك الجديدة في هذه الخانة.
+menu.slots_hint_load,Pick the character you want to play.,اختر الشخصية التي تريد اللعب بها.
+menu.slot,Slot {n},الخانة {n}
+menu.slot_empty,Empty,فارغة
+menu.slot_summary,{name} · level {level} · age {age},{name} · المستوى {level} · العمر {age}
+menu.overwrite_warn,This slot already holds a character. Starting a new game replaces it permanently.,هذه الخانة فيها شخصية بالفعل. بدء لعبة جديدة سيستبدلها نهائيًا.
+menu.overwrite,Replace and start,استبدل وابدأ
+create.eyebrow,New character,شخصية جديدة
+create.title,Who is your warrior?,من هو محاربك؟
+create.identity,Identity,الهوية
+create.name,Name,الاسم
+create.name_hint,3 to 16 letters,من ٣ إلى ١٦ حرفًا
+create.err_name_short,The name needs at least 3 characters.,الاسم يحتاج ٣ أحرف على الأقل.
+create.err_name_long,The name can have at most 16 characters.,الاسم لا يتجاوز ١٦ حرفًا.
+create.err_name_chars,"Use Arabic or English letters, digits, single spaces, _ or -.",استخدم حروفًا عربية أو إنجليزية، أو أرقامًا، أو مسافة واحدة، أو _ أو -.
+create.appearance,Appearance,المظهر
+create.attributes,Attributes,القدرات
+create.attributes_hint,Every attribute starts at 50. Lower one to raise another; all points must be spent.,كل قدرة تبدأ من ٥٠. اخفض قدرة لترفع أخرى، ويجب توزيع كل النقاط.
+create.free_points,Points to assign: {n},نقاط متاحة للتوزيع: {n}
+create.err_attributes,Attributes are outside the allowed range.,القدرات خارج النطاق المسموح.
+create.err_points_left,Assign the remaining points before starting.,وزّع النقاط المتبقية قبل البدء.
+create.profile,Starting profile,البداية
+create.age,Age,العمر
+create.prof_note,"Combat proficiency is how trained you are, not a chance of winning a fight.",الإتقان القتالي يعبّر عن مستوى تدريبك، وليس احتمال فوزك في القتال.
+create.starter_items,Starting equipment,المعدات الأولى
+create.preview_hint,Drag to rotate,اسحب للتدوير
+create.slot,Saving to slot {n},الحفظ في الخانة {n}
+create.begin,Begin the journey,ابدأ الرحلة
+look.body_type,Build,البنية
+look.skin_tone,Skin tone,لون البشرة
+look.hair_style,Hair,الشعر
+look.hair_color,Hair colour,لون الشعر
+look.outfit_color,Clothing,الملابس
+look.body_type.0,Lean,نحيف
+look.body_type.1,Athletic,رياضي
+look.body_type.2,Heavy,ضخم
+look.hair_style.0,Shaved,حليق
+look.hair_style.1,Short,قصير
+look.hair_style.2,Flat top,مسطّح
+look.hair_style.3,Long,طويل
+look.hair_style.4,Tied back,مربوط
+attr.strength,Strength,القوة
+attr.endurance,Endurance,التحمّل
+attr.agility,Agility,الرشاقة
+attr.reflexes,Reflexes,ردّ الفعل
+attr.stamina,Stamina,اللياقة
+attr.tactical,Tactical sense,الحسّ التكتيكي
+attr_desc.strength,Striking power and carrying capacity.,قوة الضربات والقدرة على الحمل.
+attr_desc.endurance,Lower fatigue from the same effort.,تعب أقل مع نفس المجهود.
+attr_desc.agility,Movement speed and jump height.,سرعة الحركة وارتفاع القفز.
+attr_desc.reflexes,Faster strikes and reactions.,ضربات وردود أفعال أسرع.
+attr_desc.stamina,Size of the stamina pool.,مخزون اللياقة.
+attr_desc.tactical,Reading fights and situations. Grows with age.,قراءة المعارك والمواقف، وتنمو مع العمر.
+skill.melee,Close combat,القتال القريب
+skill.ranged,Ranged combat,القتال عن بعد
+skill.defense,Defence,الدفاع
+item.clothes_basic,Plain travel clothes,ملابس سفر بسيطة
+item.hand_wraps,Hand wraps,أربطة يد
+item.water_flask,Water flask,قربة ماء
+hud.proficiency,Combat proficiency,الإتقان القتالي
+hud.prof_detail,Melee {melee} · Ranged {ranged} · Defence {defense},قريب {melee} · بعيد {ranged} · دفاع {defense}
+hud.level_age,Level {level} · Age {age},المستوى {level} · العمر {age}
+hud.date,"{day} {month}, year {year}",{day} {month}، السنة {year}
+hud.health,Health,الصحة
+hud.stamina,Stamina,اللياقة
+hud.fatigue,Fatigue,التعب
+hud.cam_third,Third person · V to switch,منظور الشخص الثالث · V للتبديل
+hud.cam_first,First person · V to switch,منظور الشخص الأول · V للتبديل
+prompt.rest,Sit and rest,اجلس واسترح
+prompt.stand_up,Stand up,انهض
+toast.help_hint,Press H for controls,اضغط H لعرض التحكم
+toast.saved,Game saved,تم الحفظ
+toast.save_failed,Saving failed. Check free disk space.,فشل الحفظ. تأكد من وجود مساحة كافية.
+toast.level_up,Level {level} reached,وصلت إلى المستوى {level}
+toast.birthday,Birthday: you are now {age},عيد ميلاد: أصبح عمرك {age}
+help.title,Controls,التحكم
+help.move,W A S D — move,W A S D — الحركة
+help.look,Mouse — look around,الفأرة — النظر حولك
+help.sprint,Shift — sprint (uses stamina),Shift — الركض السريع (يستهلك اللياقة)
+help.jump,Space — jump,Space — القفز
+help.crouch,C — crouch,C — الانحناء
+help.attack,Left click — strike,زر الفأرة الأيسر — ضربة
+help.interact,E — interact,E — التفاعل
+help.camera,V — first / third person,V — منظور أول / ثالث
+help.pause,Esc — pause menu,Esc — قائمة الإيقاف
+pause.title,Paused,متوقفة مؤقتًا
+pause.resume,Resume,متابعة
+pause.save,Save,حفظ
+pause.character,Character,الشخصية
+pause.save_quit,Save and return to menu,احفظ وارجع للقائمة
+settings.title,Settings,الإعدادات
+settings.language,Language,اللغة
+settings.graphics,Graphics,الرسوميات
+settings.gfx_low,Low,منخفضة
+settings.gfx_medium,Medium,متوسطة
+settings.gfx_high,High,عالية
+settings.mouse_sensitivity,Mouse sensitivity,حساسية الفأرة
+settings.fov,Field of view,مجال الرؤية
+settings.volume,Volume,الصوت
+settings.invert_y,Invert vertical look,عكس النظر العمودي
+sheet.summary,Level {level} · Age {age},المستوى {level} · العمر {age}
+sheet.xp,Experience,الخبرة
+sheet.attributes,Attributes,القدرات
+sheet.skills,Skills,المهارات
+sheet.proficiency,Combat proficiency,الإتقان القتالي
+sheet.stats,Statistics,الإحصائيات
+sheet.inventory,Inventory,المعدات
+sheet.history,Journey log,سجل الرحلة
+sheet.day,Day {day},اليوم {day}
+stat.distance_walked,Distance travelled,المسافة المقطوعة
+stat.distance_sprinted,Distance sprinted,مسافة الركض السريع
+stat.jumps,Jumps,القفزات
+stat.training_hits,Training strikes,ضربات التدريب
+stat.play_time,Time played,وقت اللعب
+unit.km,km,كم
+unit.min,min,دقيقة
+history.created,Left home to become a warrior,غادر بيته ليصبح محاربًا
+history.level_up,Reached level {level},وصل إلى المستوى {level}
+history.birthday,Turned {age},أتم {age} عامًا
+save.err_missing,No save in this slot.,لا يوجد حفظ في هذه الخانة.
+save.err_corrupt,This save is damaged and could not be loaded.,هذا الحفظ تالف ولا يمكن تحميله.
+save.err_newer,This save comes from a newer version of the game.,هذا الحفظ من إصدار أحدث من اللعبة.
+zone.camp,Camp,المخيّم
+zone.training,Training ground,ساحة التدريب
+zone.village,Village,القرية
+month.1,January,يناير
+month.2,February,فبراير
+month.3,March,مارس
+month.4,April,أبريل
+month.5,May,مايو
+month.6,June,يونيو
+month.7,July,يوليو
+month.8,August,أغسطس
+month.9,September,سبتمبر
+month.10,October,أكتوبر
+month.11,November,نوفمبر
+month.12,December,ديسمبر

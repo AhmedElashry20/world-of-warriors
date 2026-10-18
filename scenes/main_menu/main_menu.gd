@@ -1,0 +1,155 @@
+extends Control
+## Title screen: new game, continue, settings, language and quit, with a save-slot picker.
+
+var _content: PanelContainer
+var _continue: Button
+var _lang: Button
+var _mode := ""
+var _confirm_slot := 0
+
+
+func _ready() -> void:
+	theme = UITheme.get_theme()
+	layout_direction = Control.LAYOUT_DIRECTION_APPLICATION_LOCALE
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	GameState.time_running = false
+	_build()
+	Settings.changed.connect(_refresh)
+	_refresh()
+
+
+func _build() -> void:
+	var backdrop := MenuBackdrop.new()
+	add_child(UIKit.full_rect(backdrop))
+	Settings.changed.connect(backdrop.queue_redraw)
+	var m := UIKit.full_rect(UIKit.margin(64, 56))
+	add_child(m)
+	var row := UIKit.hbox(40)
+	m.add_child(row)
+
+	var col := UIKit.vbox(12)
+	col.custom_minimum_size.x = 340
+	row.add_child(col)
+	col.add_child(UIKit.label("game.eyebrow", &"Eyebrow"))
+	var title := UIKit.label("game.title", &"Title")
+	title.add_theme_font_size_override("font_size", 64)
+	col.add_child(title)
+	var tag := UIKit.label("game.tagline", &"Caption")
+	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tag.custom_minimum_size.x = 340
+	col.add_child(tag)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 20
+	col.add_child(gap)
+	col.add_child(UIKit.button("menu.new_game", func() -> void: _show_slots("new"), &"Primary"))
+	_continue = UIKit.button("menu.continue", func() -> void: _show_slots("load"))
+	col.add_child(_continue)
+	col.add_child(UIKit.button("menu.settings", _show_settings))
+	_lang = UIKit.button("", _toggle_language, &"Ghost")
+	_lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	col.add_child(_lang)
+	if OS.has_feature("pc"):
+		col.add_child(UIKit.button("menu.quit", func() -> void: get_tree().quit(), &"Ghost"))
+	col.add_child(UIKit.spacer())
+	col.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")) + " · Milestone B", &"Caption", false))
+
+	row.add_child(UIKit.spacer())
+	_content = UIKit.panel()
+	_content.custom_minimum_size.x = 460
+	_content.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_content.visible = false
+	row.add_child(_content)
+	(col.get_child(4) as Button).grab_focus.call_deferred()
+
+
+func _refresh() -> void:
+	_lang.text = "English" if Settings.language == "ar" else "العربية"
+	var any_ok := false
+	for s in GameState.saves.list_slots():
+		any_ok = any_ok or s["ok"]
+	_continue.disabled = not any_ok
+	if _content.visible and _mode != "":
+		_show_slots(_mode)
+
+
+func _toggle_language() -> void:
+	Settings.set_value("language", "en" if Settings.language == "ar" else "ar")
+
+
+func _clear() -> VBoxContainer:
+	for c in _content.get_children():
+		c.queue_free()
+	_content.visible = true
+	var box := UIKit.vbox(10)
+	_content.add_child(box)
+	return box
+
+
+func _show_settings() -> void:
+	_mode = ""
+	for c in _content.get_children():
+		c.queue_free()
+	_content.visible = true
+	var s := SettingsPanel.new()
+	s.closed.connect(func() -> void: _content.visible = false)
+	_content.add_child(s)
+
+
+func _show_slots(mode: String) -> void:
+	_mode = mode
+	var box := _clear()
+	box.add_child(UIKit.label("menu.slots_new" if mode == "new" else "menu.slots_load", &"Heading"))
+	box.add_child(UIKit.label("menu.slots_hint_new" if mode == "new" else "menu.slots_hint_load", &"Caption"))
+	for s in GameState.saves.list_slots():
+		var slot: int = s["slot"]
+		var text := Loc.fmt("menu.slot", {"n": slot}) + "  —  "
+		if not s["exists"]:
+			text += tr("menu.slot_empty")
+		elif not s["ok"]:
+			text += tr(s["error"])
+		else:
+			var sm: Dictionary = s["summary"]
+			text += Loc.fmt("menu.slot_summary", {"name": str(sm.get("name", "?")), "level": int(sm.get("level", 1)), "age": int(sm.get("age", 18))})
+		var b := UIKit.button(text, _on_slot.bind(slot, s))
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if mode == "load" and not s["ok"]:
+			b.disabled = true
+		box.add_child(b)
+		if mode == "new" and _confirm_slot == slot:
+			var warn := UIKit.label("menu.overwrite_warn", &"Error")
+			warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			box.add_child(warn)
+			var r := UIKit.hbox(8)
+			r.add_child(UIKit.button("menu.overwrite", func() -> void: _begin_new(slot), &"Primary"))
+			r.add_child(UIKit.button("common.cancel", func() -> void:
+				_confirm_slot = 0
+				_show_slots("new"), &"Ghost"))
+			box.add_child(r)
+	box.add_child(UIKit.button("common.back", func() -> void:
+		_confirm_slot = 0
+		_content.visible = false, &"Ghost"))
+
+
+func _on_slot(slot: int, info: Dictionary) -> void:
+	if _mode == "new":
+		if info["exists"] and _confirm_slot != slot:
+			_confirm_slot = slot
+			_show_slots("new")
+		else:
+			_begin_new(slot)
+		return
+	var err := GameState.load_game(slot)
+	if err == "":
+		GameState.go_to(GameState.WORLD)
+	else:
+		var box := _clear()
+		box.add_child(UIKit.label(err, &"Error"))
+		box.add_child(UIKit.button("common.back", func() -> void: _show_slots("load"), &"Ghost"))
+
+
+func _begin_new(slot: int) -> void:
+	_confirm_slot = 0
+	GameState.active_slot = slot
+	GameState.go_to(GameState.CREATION)

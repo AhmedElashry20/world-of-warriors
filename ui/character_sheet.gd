@@ -1,0 +1,94 @@
+class_name CharacterSheet
+extends ScrollContainer
+## Read-only character record: attributes, skills, progression, statistics, inventory, history.
+
+
+func _ready() -> void:
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var ch := GameState.character
+	var cfg := GameState.config
+	var col := UIKit.vbox(14)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(col)
+
+	col.add_child(UIKit.label(ch.display_name, &"Heading", false))
+	col.add_child(UIKit.label(Loc.fmt("sheet.summary", {"level": ch.level, "age": GameState.current_age()}), &"Caption", false))
+	var xp_row := UIKit.hbox(10)
+	xp_row.add_child(UIKit.label("sheet.xp", &"Caption"))
+	var xp := UIKit.bar(UITheme.XP, 6.0, Progression.xp_for_level(ch.level, cfg))
+	xp.value = ch.xp
+	xp_row.add_child(xp)
+	xp_row.add_child(UIKit.label(Loc.num(ch.xp) + " / " + Loc.num(Progression.xp_for_level(ch.level, cfg)), &"Caption", false))
+	col.add_child(xp_row)
+
+	var cols := UIKit.hbox(28)
+	col.add_child(cols)
+	var left := UIKit.vbox(8)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_child(UIKit.label("sheet.attributes", &"Eyebrow"))
+	for key in CharacterData.ATTRIBUTE_KEYS:
+		_stat_row(left, "attr." + key, float(ch.attributes[key]), UITheme.ACCENT)
+	left.add_child(UIKit.label("sheet.skills", &"Eyebrow"))
+	for key in CharacterData.SKILL_KEYS:
+		_stat_row(left, "skill." + key, float(ch.skills[key]), UITheme.XP)
+	var prof := UIKit.label(Loc.fmt("sheet.proficiency", {}) + "  " + Loc.pct(ch.combat_proficiency()), &"Value", false)
+	left.add_child(prof)
+	left.add_child(UIKit.label("create.prof_note", &"Caption"))
+	cols.add_child(left)
+
+	var right := UIKit.vbox(8)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(UIKit.label("sheet.stats", &"Eyebrow"))
+	_kv(right, "stat.distance_walked", Loc.num(float(ch.stats.get("distance_walked", 0.0)) / 1000.0, 2) + " " + tr("unit.km"))
+	_kv(right, "stat.distance_sprinted", Loc.num(float(ch.stats.get("distance_sprinted", 0.0)) / 1000.0, 2) + " " + tr("unit.km"))
+	_kv(right, "stat.jumps", Loc.num(float(ch.stats.get("jumps", 0.0))))
+	_kv(right, "stat.training_hits", Loc.num(float(ch.stats.get("training_hits", 0.0))))
+	_kv(right, "stat.play_time", Loc.num(float(ch.stats.get("play_seconds", 0.0)) / 60.0) + " " + tr("unit.min"))
+	_kv(right, "hud.fatigue", Loc.pct(ch.fatigue, 0))
+	right.add_child(UIKit.label("sheet.inventory", &"Eyebrow"))
+	for item in ch.inventory:
+		right.add_child(UIKit.label("·  " + tr(String(item)), &"", false))
+	right.add_child(UIKit.label("sheet.history", &"Eyebrow"))
+	var shown := 0
+	for i in range(ch.history.size() - 1, -1, -1):
+		var e: Variant = ch.history[i]
+		if not (e is Dictionary):
+			continue
+		var args: Dictionary = e.get("args", {}) if e.get("args") is Dictionary else {}
+		var day := Loc.fmt("sheet.day", {"day": int(e.get("day", 0)) + 1})
+		right.add_child(UIKit.label(day + "  —  " + Loc.fmt(String(e.get("event", "")), _ints(args)), &"Caption", false))
+		shown += 1
+		if shown >= 8:
+			break
+	cols.add_child(right)
+
+
+func _stat_row(parent: Control, key: String, value: float, color: Color) -> void:
+	var row := UIKit.hbox(10)
+	var l := UIKit.label(key)
+	l.custom_minimum_size.x = 150
+	row.add_child(l)
+	var b := UIKit.bar(color, 6.0)
+	b.value = value
+	row.add_child(b)
+	var v := UIKit.label(Loc.num(value, 1), &"Value", false)
+	v.custom_minimum_size.x = 52
+	row.add_child(v)
+	parent.add_child(row)
+
+
+func _kv(parent: Control, key: String, value: String) -> void:
+	var row := UIKit.hbox(10)
+	var l := UIKit.label(key, &"Caption")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	row.add_child(UIKit.label(value, &"Value", false))
+	parent.add_child(row)
+
+
+func _ints(args: Dictionary) -> Dictionary:
+	var out := {}
+	for k in args:
+		out[k] = int(args[k]) if (args[k] is float or args[k] is int) else args[k]
+	return out

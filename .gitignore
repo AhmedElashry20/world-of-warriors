@@ -1,0 +1,9 @@
+# Godot
+.godot/
+*.translation
+*.import
+!localization/*.import
+export_presets.cfg
+builds/
+*.tmp
+.DS_Store

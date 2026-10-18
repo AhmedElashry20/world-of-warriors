@@ -1,0 +1,457 @@
+extends Node3D
+## Milestone B test environment: a desert valley with a starting camp, a training ground,
+## a small village and surrounding dunes. Everything is greybox geometry built in code so it
+## can be swapped for licensed art without touching gameplay (see docs/ASSETS.md).
+
+const HALF_SIZE := 140.0
+const SPAWN := Vector3(0, 0.1, 6)
+const TRAINING := Vector3(-30, 0, -22)
+const VILLAGE := Vector3(42, 0, -48)
+
+var player: Player
+var hud: HUD
+var pause_menu: PauseMenu
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var _fire_light: OmniLight3D
+var _rng := RandomNumberGenerator.new()
+var _mats := {}
+
+
+func _ready() -> void:
+	_rng.seed = 7
+	if GameState.character == null:
+		GameState.go_to.call_deferred(GameState.MAIN_MENU)
+		return
+	_build_environment()
+	_build_ground()
+	_build_camp(Vector3.ZERO)
+	_build_training_ground(TRAINING)
+	_build_village(VILLAGE)
+	_build_dunes()
+	_build_bounds()
+
+	player = Player.new()
+	player.setup(GameState.character, GameState.config)
+	player.spawn_point = SPAWN
+	add_child(player)
+	player.restore(GameState.world_state)
+
+	hud = HUD.new()
+	add_child(hud)
+	hud.bind(player)
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
+
+	GameState.world_state_provider = player.snapshot
+	GameState.time_running = true
+	Settings.changed.connect(_apply_graphics)
+	_apply_graphics()
+	_update_sky(0.0)
+	if not GameState.cli.has("no-capture"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _exit_tree() -> void:
+	GameState.time_running = false
+	if GameState.world_state_provider.is_valid() and player and GameState.world_state_provider.get_object() == player:
+		GameState.world_state_provider = Callable()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Clicking the game view recaptures the mouse after it was released (e.g. alt-tab).
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused:
+		if not GameState.cli.has("no-capture"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _process(dt: float) -> void:
+	_update_sky(dt)
+
+
+## Sun position, light colour and sky follow the in-game hour.
+func _update_sky(_dt: float) -> void:
+	var h := GameState.calendar.hour()
+	var angle := (h - 6.0) / 24.0 * TAU
+	var elev := sin(angle)
+	sun.rotation = Vector3(-asin(clampf(elev, -1.0, 1.0)) if elev > -0.2 else 0.2, deg_to_rad(-35.0) + angle * 0.5, 0.0)
+	var day := clampf(elev * 3.0, 0.0, 1.0)
+	var dusk := clampf(1.0 - absf(elev) * 4.0, 0.0, 1.0)
+	sun.light_energy = day * 0.95
+	sun.visible = elev > -0.05
+	sun.light_color = Color("ffe2b8").lerp(Color("ff9a5a"), dusk)
+	moon.light_energy = (1.0 - day) * 0.22
+	moon.visible = day < 0.95
+	sky_mat.sky_top_color = Color("0b1020").lerp(Color("4a7bb5"), day)
+	sky_mat.sky_horizon_color = Color("1a1c2a").lerp(Color("c9b59a"), day).lerp(Color("e08a52"), dusk * 0.6)
+	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
+	sky_mat.ground_bottom_color = Color("2a2118").darkened(1.0 - day * 0.7)
+	env.ambient_light_energy = lerpf(0.18, 0.55, day)
+	env.fog_light_color = sky_mat.sky_horizon_color
+	_fire_light.light_energy = lerpf(2.2, 0.4, day) + sin(Time.get_ticks_msec() * 0.013) * 0.25
+
+
+func _apply_graphics() -> void:
+	var q := Settings.graphics
+	sun.shadow_enabled = q >= 1
+	sun.directional_shadow_max_distance = 60.0 if q == 1 else 110.0
+	get_viewport().msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale = 0.75 if q == 0 else 1.0
+	env.glow_enabled = q >= 1
+	env.ssao_enabled = false
+
+
+func _build_environment() -> void:
+	sky_mat = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.9
+	env.fog_enabled = true
+	env.fog_density = 0.0035
+	env.fog_sky_affect = 0.4
+	env.glow_intensity = 0.6
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.light_color = Color("9fb3d9")
+	moon.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(140.0), 0.0)
+	moon.shadow_enabled = false
+	moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(moon)
+
+
+func _build_ground() -> void:
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(HALF_SIZE * 2.0 + 40.0, 2.0, HALF_SIZE * 2.0 + 40.0)
+	col.shape = shape
+	col.position.y = -1.0
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(900, 900)
+	mi.mesh = plane
+	var sand := _mat("sand", Color.WHITE, 0.95)
+	sand.uv1_scale = Vector3(90, 90, 1)
+	sand.albedo_texture = _noise_texture(Color("c2a27a"), Color("a88a63"))
+	mi.material_override = sand
+	body.add_child(mi)
+	add_child(body)
+	# Packed-earth paths between the areas.
+	_path(Vector3(0, 0, 0), TRAINING, 3.0)
+	_path(Vector3(0, 0, 0), VILLAGE, 3.5)
+	# Distant mountains (scenery only, outside the play bounds).
+	for i in 9:
+		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.2, 0.2)
+		var d := _rng.randf_range(260.0, 330.0)
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = _rng.randf_range(4.0, 14.0)
+		cm.bottom_radius = _rng.randf_range(70.0, 110.0)
+		cm.height = _rng.randf_range(45.0, 90.0)
+		cm.radial_segments = 7
+		cone.mesh = cm
+		cone.position = Vector3(cos(a) * d, cm.height / 2.0 - 4.0, sin(a) * d)
+		cone.material_override = _mat("mountain", Color("6e5a4a"), 1.0)
+		add_child(cone)
+
+
+func _build_camp(at: Vector3) -> void:
+	_sign(at + Vector3(4, 0, 10), "zone.camp")
+	for t in [[Vector3(-6, 0, -2), 0.3], [Vector3(6, 0, -3), -0.4], [Vector3(0, 0, -8), 0.0]]:
+		_tent(at + t[0], t[1])
+	var pit := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.7
+	pm.bottom_radius = 0.8
+	pm.height = 0.18
+	pit.mesh = pm
+	pit.position = at + Vector3(0, 0.09, 0)
+	pit.material_override = _mat("stone", Color("6d6458"), 1.0)
+	add_child(pit)
+	var embers := MeshInstance3D.new()
+	var em := SphereMesh.new()
+	em.radius = 0.35
+	em.height = 0.3
+	embers.mesh = em
+	embers.position = at + Vector3(0, 0.2, 0)
+	var glow := _mat("embers", Color("ff7a2a"), 1.0)
+	glow.emission_enabled = true
+	glow.emission = Color("ff6a1a")
+	glow.emission_energy_multiplier = 2.5
+	embers.material_override = glow
+	add_child(embers)
+	_fire_light = OmniLight3D.new()
+	_fire_light.light_color = Color("ff9a4a")
+	_fire_light.omni_range = 9.0
+	_fire_light.position = at + Vector3(0, 1.0, 0)
+	add_child(_fire_light)
+	for p in [Vector3(3, 0, 2), Vector3(3.8, 0, 2.6), Vector3(-4, 0, 3)]:
+		_solid_box(at + p + Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.7), _mat("crate", Color("8b6a42"), 0.9), _rng.randf())
+	_bench(at + Vector3(-2.4, 0, 1.6), PI * 0.5)
+
+
+func _build_training_ground(at: Vector3) -> void:
+	_sign(at + Vector3(10, 0, 9), "zone.training")
+	var wood := _mat("fence", Color("6e5236"), 0.9)
+	var w := 22.0
+	var d := 16.0
+	for i in range(0, int(w) + 1, 2):
+		for z in [-d / 2.0, d / 2.0]:
+			if z > 0.0 and absf(i - w / 2.0) < 2.5:
+				continue  # entrance facing the camp
+			_solid_box(at + Vector3(i - w / 2.0, 0.55, z), Vector3(0.14, 1.1, 0.14), wood)
+	for j in range(0, int(d) + 1, 2):
+		for x in [-w / 2.0, w / 2.0]:
+			_solid_box(at + Vector3(x, 0.55, j - d / 2.0), Vector3(0.14, 1.1, 0.14), wood)
+	for z in [-d / 2.0, d / 2.0]:
+		_solid_box(at + Vector3(-w / 4.0 - 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
+		if z < 0.0:
+			_solid_box(at + Vector3(w / 4.0 + 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
+		else:
+			_solid_box(at + Vector3(w / 4.0 + 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
+	for x in [-w / 2.0, w / 2.0]:
+		_solid_box(at + Vector3(x, 0.9, 0), Vector3(0.06, 0.08, d), wood)
+	var ground := MeshInstance3D.new()
+	var gm := PlaneMesh.new()
+	gm.size = Vector2(w, d)
+	ground.mesh = gm
+	ground.position = at + Vector3(0, 0.01, 0)
+	ground.material_override = _mat("packed", Color("a7845a"), 1.0)
+	add_child(ground)
+	for p in [Vector3(-6, 0, -3), Vector3(-1, 0, -4), Vector3(4, 0, -3)]:
+		var dummy := TrainingDummy.new()
+		dummy.position = at + p
+		add_child(dummy)
+	_bench(at + Vector3(7.5, 0, 4.5), PI)
+	# Sprint track markers around the yard.
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.02
+		cm.bottom_radius = 0.18
+		cm.height = 0.45
+		cone.mesh = cm
+		cone.position = at + Vector3(cos(a) * 19.0, 0.22, sin(a) * 14.0)
+		cone.material_override = _mat("cone", Color("d9783a"), 0.7)
+		add_child(cone)
+
+
+func _build_village(at: Vector3) -> void:
+	_sign(at + Vector3(-14, 0, 14), "zone.village")
+	var walls := [Color("b89a72"), Color("c4a57c"), Color("a88a63")]
+	var layout := [
+		[Vector3(-10, 0, -6), Vector3(7, 3.6, 6)], [Vector3(-1, 0, -9), Vector3(6, 4.4, 7)],
+		[Vector3(9, 0, -7), Vector3(8, 3.4, 6)], [Vector3(-11, 0, 7), Vector3(6, 3.2, 7)],
+		[Vector3(10, 0, 6), Vector3(7, 5.6, 7)], [Vector3(1, 0, 11), Vector3(5, 3.4, 5)],
+	]
+	for i in layout.size():
+		_house(at + layout[i][0], layout[i][1], walls[i % walls.size()], i)
+	var well := StaticBody3D.new()
+	var wc := CollisionShape3D.new()
+	var ws := CylinderShape3D.new()
+	ws.radius = 1.0
+	ws.height = 0.9
+	wc.shape = ws
+	wc.position.y = 0.45
+	well.add_child(wc)
+	var wm := MeshInstance3D.new()
+	var wmesh := CylinderMesh.new()
+	wmesh.top_radius = 1.0
+	wmesh.bottom_radius = 1.05
+	wmesh.height = 0.9
+	wm.mesh = wmesh
+	wm.position.y = 0.45
+	wm.material_override = _mat("stone", Color("6d6458"), 1.0)
+	well.add_child(wm)
+	well.position = at
+	add_child(well)
+	# Market stall frame (the shop arrives in Milestone 2; this is scenery for now).
+	var stall := at + Vector3(4, 0, 1.5)
+	for x in [-1.4, 1.4]:
+		for z in [-0.8, 0.8]:
+			_solid_box(stall + Vector3(x, 1.1, z), Vector3(0.1, 2.2, 0.1), _mat("fence", Color("6e5236"), 0.9))
+	_solid_box(stall + Vector3(0, 0.85, 0), Vector3(3.0, 0.1, 1.7), _mat("crate", Color("8b6a42"), 0.9))
+	var cloth := _mat("cloth", Color("8f3b2c"), 0.8)
+	_solid_box(stall + Vector3(0, 2.25, 0), Vector3(3.2, 0.06, 2.0), cloth, 0.0, false)
+
+
+func _build_dunes() -> void:
+	var placed := 0
+	var attempts := 0
+	while placed < 26 and attempts < 400:
+		attempts += 1
+		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
+		if pos.distance_to(Vector3.ZERO) < 22.0 or pos.distance_to(TRAINING) < 26.0 or pos.distance_to(VILLAGE) < 32.0:
+			continue
+		var r := _rng.randf_range(10.0, 26.0)
+		var h := _rng.randf_range(4.0, 10.0)
+		var body := StaticBody3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = r
+		mesh.height = h * 2.0
+		mesh.radial_segments = 24
+		mesh.rings = 10
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = _mats["sand"]
+		body.add_child(mi)
+		var col := CollisionShape3D.new()
+		col.shape = mesh.create_convex_shape(true, true)
+		body.add_child(col)
+		body.position = pos + Vector3(0, -h * 0.55, 0)
+		add_child(body)
+		placed += 1
+	for i in 40:
+		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
+		if pos.distance_to(Vector3.ZERO) < 12.0 or pos.distance_to(TRAINING) < 16.0 or pos.distance_to(VILLAGE) < 22.0:
+			continue
+		var s := _rng.randf_range(0.6, 2.4)
+		_solid_box(pos + Vector3(0, s * 0.35, 0), Vector3(s * 1.4, s, s * 1.1), _mat("rock", Color("7d6650"), 1.0), _rng.randf() * TAU)
+
+
+func _build_bounds() -> void:
+	for spec in [[Vector3(0, 10, -HALF_SIZE), Vector3(HALF_SIZE * 2, 20, 1)], [Vector3(0, 10, HALF_SIZE), Vector3(HALF_SIZE * 2, 20, 1)],
+			[Vector3(-HALF_SIZE, 10, 0), Vector3(1, 20, HALF_SIZE * 2)], [Vector3(HALF_SIZE, 10, 0), Vector3(1, 20, HALF_SIZE * 2)]]:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = spec[1]
+		col.shape = shape
+		body.add_child(col)
+		body.position = spec[0]
+		add_child(body)
+
+
+func _tent(pos: Vector3, yaw: float) -> void:
+	var body := StaticBody3D.new()
+	var mi := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(3.2, 2.2, 3.6)
+	mi.mesh = pm
+	mi.position.y = 1.1
+	mi.material_override = _mat("canvas", Color("b3a283"), 0.95)
+	body.add_child(mi)
+	var col := CollisionShape3D.new()
+	col.shape = pm.create_convex_shape()
+	col.position.y = 1.1
+	body.add_child(col)
+	body.position = pos
+	body.rotation.y = yaw
+	add_child(body)
+
+
+func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
+	var m := _mat("wall%d" % idx, wall, 0.95)
+	_solid_box(pos + Vector3(0, size.y / 2.0, 0), size, m)
+	_solid_box(pos + Vector3(0, size.y + 0.15, 0), Vector3(size.x + 0.2, 0.3, size.z + 0.2), _mat("roof", Color("9a7d58"), 0.95))
+	var dark := _mat("door", Color("3b2a1d"), 0.9)
+	var face := 1.0 if idx % 2 == 0 else -1.0
+	_solid_box(pos + Vector3(0, 1.0, face * (size.z / 2.0 + 0.02)), Vector3(1.0, 2.0, 0.06), dark, 0.0, false)
+	for x in [-size.x / 3.0, size.x / 3.0]:
+		_solid_box(pos + Vector3(x, size.y * 0.62, face * (size.z / 2.0 + 0.02)), Vector3(0.6, 0.7, 0.05), dark, 0.0, false)
+
+
+func _bench(pos: Vector3, yaw: float) -> void:
+	var b := RestBench.new()
+	b.position = pos
+	b.rotation.y = yaw
+	add_child(b)
+
+
+func _sign(pos: Vector3, key: String) -> void:
+	_solid_box(pos + Vector3(0, 1.0, 0), Vector3(0.12, 2.0, 0.12), _mat("fence", Color("6e5236"), 0.9))
+	var board := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.2, 0.7, 0.08)
+	board.mesh = bm
+	board.position = pos + Vector3(0, 2.1, 0)
+	board.material_override = _mat("board", Color("4a3826"), 0.9)
+	add_child(board)
+	for side in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = key
+		l.font = UITheme.font(true)
+		l.font_size = 64
+		l.pixel_size = 0.0045
+		l.modulate = Color("ebdfc8")
+		l.outline_size = 0
+		l.position = pos + Vector3(0, 2.1, 0.05 * side)
+		l.rotation.y = 0.0 if side > 0.0 else PI
+		add_child(l)
+
+
+func _path(a: Vector3, b: Vector3, width: float) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	var len := a.distance_to(b)
+	pm.size = Vector2(width, len)
+	mi.mesh = pm
+	mi.position = (a + b) / 2.0 + Vector3(0, 0.005, 0)
+	mi.rotation.y = atan2(b.x - a.x, b.z - a.z)
+	mi.material_override = _mat("packed", Color("a7845a"), 1.0)
+	add_child(mi)
+
+
+func _solid_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0, collide: bool = true) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	if not collide:
+		mi.position = pos
+		mi.rotation.y = yaw
+		add_child(mi)
+		return
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	body.add_child(mi)
+	body.position = pos
+	body.rotation.y = yaw
+	add_child(body)
+
+
+func _mat(key: String, color: Color, roughness: float) -> StandardMaterial3D:
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	_mats[key] = m
+	return m
+
+
+func _noise_texture(a: Color, b: Color) -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.08
+	noise.fractal_octaves = 3
+	var tex := NoiseTexture2D.new()
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	tex.noise = noise
+	var g := Gradient.new()
+	g.set_color(0, b)
+	g.set_color(1, a)
+	tex.color_ramp = g
+	return tex

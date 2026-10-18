@@ -1,0 +1,110 @@
+extends TestCase
+
+const DIR := "user://test_saves"
+
+
+func _service() -> SaveService:
+	var s := SaveService.new(DIR)
+	for slot in range(1, SaveService.SLOT_COUNT + 1):
+		s.delete_slot(slot)
+	return s
+
+
+func _payload(c: BalanceConfig) -> Dictionary:
+	return {"character": make_character(c).to_dict(), "calendar_seconds": 12345.5, "world": {"position": [1.0, 2.0, 3.0]}, "summary": {"name": "Saif"}}
+
+
+func test_save_load_roundtrip() -> void:
+	var c := cfg()
+	var s := _service()
+	check_eq(s.save_slot(1, _payload(c)), OK, "save ok")
+	var r := s.load_slot(1)
+	check(r["ok"], "load ok")
+	check_near(float(r["payload"]["calendar_seconds"]), 12345.5, "calendar persisted")
+	check(CharacterData.from_dict(r["payload"]["character"], c) != null, "character parses")
+	var slots := s.list_slots()
+	check(slots[0]["ok"] and not slots[1]["exists"], "slot listing")
+	check_eq(slots[0]["summary"]["name"], "Saif", "summary")
+
+
+func test_invalid_slot() -> void:
+	var s := _service()
+	check_eq(s.save_slot(0, {}), ERR_INVALID_PARAMETER, "slot 0 rejected")
+	check_eq(s.save_slot(SaveService.SLOT_COUNT + 1, {}), ERR_INVALID_PARAMETER, "slot past max rejected")
+	check_eq(s.load_slot(2)["error"], "save.err_missing", "empty slot")
+
+
+func test_corruption_falls_back_to_backup() -> void:
+	var c := cfg()
+	var s := _service()
+	var first := _payload(c)
+	first["calendar_seconds"] = 1.0
+	s.save_slot(2, first)
+	s.save_slot(2, _payload(c))
+	var f := FileAccess.open(s.slot_path(2), FileAccess.READ_WRITE)
+	f.seek(f.get_length() / 2)
+	f.store_string("CORRUPTED")
+	f.close()
+	var r := s.load_slot(2)
+	check(r["ok"], "backup loaded")
+	check(r["from_backup"], "flagged as backup")
+	check_near(float(r["payload"]["calendar_seconds"]), 1.0, "backup holds previous save")
+
+
+func test_tampered_payload_detected() -> void:
+	var c := cfg()
+	var s := _service()
+	s.save_slot(3, _payload(c))
+	var env: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(s.slot_path(3)))
+	env["payload"] = String(env["payload"]).replace("\"level\":1", "\"level\":60")
+	var f := FileAccess.open(s.slot_path(3), FileAccess.WRITE)
+	f.store_string(JSON.stringify(env))
+	f.close()
+	DirAccess.remove_absolute(s.slot_path(3) + ".bak")
+	check_eq(s.load_slot(3)["error"], "save.err_corrupt", "checksum mismatch detected")
+
+
+func test_newer_schema_rejected() -> void:
+	var c := cfg()
+	var s := _service()
+	s.save_slot(1, _payload(c))
+	var env: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(s.slot_path(1)))
+	env["schema_version"] = CharacterData.SCHEMA_VERSION + 1
+	var f := FileAccess.open(s.slot_path(1), FileAccess.WRITE)
+	f.store_string(JSON.stringify(env))
+	f.close()
+	DirAccess.remove_absolute(s.slot_path(1) + ".bak")
+	check_eq(s.load_slot(1)["error"], "save.err_newer", "newer schema refused")
+
+
+func test_every_key_translated() -> void:
+	var f := FileAccess.open("res://localization/strings.csv", FileAccess.READ)
+	check(f != null, "csv present")
+	if f == null:
+		return
+	var header := f.get_csv_line()
+	check_eq(Array(header), ["keys", "en", "ar"], "csv header")
+	var count := 0
+	var arabic := RegEx.create_from_string("[\\x{0600}-\\x{06FF}]")
+	while not f.eof_reached():
+		var row := f.get_csv_line()
+		if row.size() < 3 or row[0] == "":
+			continue
+		count += 1
+		check(row[1].strip_edges() != "", row[0] + " has English")
+		check(row[2].strip_edges() != "", row[0] + " has Arabic")
+		check(arabic.search(row[2]) != null, row[0] + " Arabic column contains Arabic script")
+		for token in RegEx.create_from_string("\\{[a-z_]+\\}").search_all(row[1]):
+			check(row[2].contains(token.get_string()), row[0] + " keeps placeholder " + token.get_string())
+	check(count > 100, "table has entries")
+
+
+func test_translations_load() -> void:
+	for loc in ["en", "ar"]:
+		var t: Translation = load("res://localization/strings.%s.translation" % loc)
+		check(t != null, loc + " translation imported")
+		if t:
+			check(t.get_message("menu.new_game") != "", loc + " has menu.new_game")
+	var ar: Translation = load("res://localization/strings.ar.translation")
+	if ar:
+		check_eq(String(ar.get_message("game.title")), "عالم المحاربين", "Arabic title")

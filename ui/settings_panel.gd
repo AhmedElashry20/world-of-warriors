@@ -1,0 +1,88 @@
+class_name SettingsPanel
+extends VBoxContainer
+## Settings form shared by the main menu and the pause menu. Every control writes through
+## Settings.set_value, which validates, persists and applies the change.
+
+signal closed
+
+var _sens: HSlider
+var _fov: HSlider
+var _vol: HSlider
+var _sens_val: Label
+var _fov_val: Label
+var _vol_val: Label
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 14)
+	add_child(UIKit.label("settings.title", &"Heading"))
+
+	var lang_row := _row("settings.language")
+	var lang := OptionButton.new()
+	lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	lang.add_item("العربية", 0)
+	lang.add_item("English", 1)
+	lang.selected = 0 if Settings.language == "ar" else 1
+	lang.item_selected.connect(func(i: int) -> void: Settings.set_value("language", "ar" if i == 0 else "en"))
+	lang_row.add_child(lang)
+
+	var gfx_row := _row("settings.graphics")
+	var gfx := OptionButton.new()
+	for key in ["settings.gfx_low", "settings.gfx_medium", "settings.gfx_high"]:
+		gfx.add_item(key)
+	gfx.selected = Settings.graphics
+	gfx.item_selected.connect(func(i: int) -> void: Settings.set_value("graphics", i))
+	gfx_row.add_child(gfx)
+
+	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
+	_fov = _slider("settings.fov", 60.0, 100.0, 1.0, Settings.fov, "fov")
+	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
+
+	var inv := CheckBox.new()
+	inv.text = "settings.invert_y"
+	inv.button_pressed = Settings.invert_y
+	inv.toggled.connect(func(on: bool) -> void: Settings.set_value("invert_y", on))
+	add_child(inv)
+
+	add_child(UIKit.button("common.back", func() -> void: closed.emit(), &"Ghost"))
+	Settings.changed.connect(_refresh_values)
+	_refresh_values()
+
+
+func _row(key: String) -> HBoxContainer:
+	var row := UIKit.hbox(12)
+	var l := UIKit.label(key)
+	l.custom_minimum_size.x = 190
+	row.add_child(l)
+	add_child(row)
+	return row
+
+
+func _slider(key: String, lo: float, hi: float, step: float, value: float, setting: String) -> HSlider:
+	var row := _row(key)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.custom_minimum_size.x = 180
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.drag_ended.connect(func(_changed: bool) -> void: Settings.set_value(setting, s.value))
+	s.value_changed.connect(func(_v: float) -> void: _refresh_values())
+	row.add_child(s)
+	var v := UIKit.label("", &"Value", false)
+	v.custom_minimum_size.x = 56
+	row.add_child(v)
+	match setting:
+		"mouse_sensitivity": _sens_val = v
+		"fov": _fov_val = v
+		_: _vol_val = v
+	return s
+
+
+func _refresh_values() -> void:
+	if _sens_val:
+		_sens_val.text = Loc.num(_sens.value * 100.0)
+		_fov_val.text = Loc.num(_fov.value) + "°"
+		_vol_val.text = Loc.pct(_vol.value * 100.0, 0)

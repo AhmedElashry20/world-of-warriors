@@ -1,0 +1,154 @@
+extends Node
+## Session state: the active character, the in-game clock, and save/load. The world scene asks
+## this node for rules (training, aging) instead of changing character data directly, so the
+## same entry points can later be routed through an authoritative server.
+
+signal training_applied(activity: String, result: Dictionary)
+signal level_up(level: int)
+signal birthday(age: int, deltas: Dictionary)
+signal saved(ok: bool)
+
+const BALANCE_PATH := "res://data/balance.tres"
+const MAIN_MENU := "res://scenes/main_menu/main_menu.tscn"
+const CREATION := "res://scenes/character_creation/character_creation.tscn"
+const WORLD := "res://scenes/world/test_world.tscn"
+
+var cli: Dictionary = {}
+var config: BalanceConfig
+var saves: SaveService
+var character: CharacterData
+var calendar: GameCalendar
+var active_slot: int = 0
+## Player transform and camera mode restored when the world loads.
+var world_state: Dictionary = {}
+## Set by the world scene; returns the current world_state for saving.
+var world_state_provider: Callable
+var time_running: bool = false
+var time_scale: float = 1.0
+var _autosave_timer: float = 0.0
+
+
+func _ready() -> void:
+	cli = _parse_cli()
+	config = load(BALANCE_PATH) as BalanceConfig
+	if config == null:
+		push_warning("Balance config missing, using defaults")
+		config = BalanceConfig.new()
+	saves = SaveService.new(String(cli.get("save-dir", "user://saves")))
+	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
+	InputSetup.ensure()
+	if cli.has("autoplay"):
+		var bot: Node = load("res://tools/autoplay.gd").new()
+		bot.name = "Autoplay"
+		add_child.call_deferred(bot)
+
+
+func _process(delta: float) -> void:
+	if not time_running or character == null:
+		return
+	calendar.advance_real(delta, config, time_scale)
+	character.stats["play_seconds"] = float(character.stats.get("play_seconds", 0.0)) + delta
+	_check_birthdays()
+	_autosave_timer += delta
+	if config.autosave_interval_sec > 0.0 and _autosave_timer >= config.autosave_interval_sec:
+		_autosave_timer = 0.0
+		save_game()
+
+
+func start_new_game(ch: CharacterData, slot: int) -> void:
+	character = ch
+	calendar = GameCalendar.starting(config)
+	active_slot = slot
+	world_state = {}
+	_autosave_timer = 0.0
+	save_game()
+
+
+## Returns "" on success or a localization key describing why loading failed.
+func load_game(slot: int) -> String:
+	var r := saves.load_slot(slot)
+	if not r["ok"]:
+		return r["error"]
+	var p: Dictionary = r["payload"]
+	var cd: Variant = p.get("character")
+	var ch: CharacterData = CharacterData.from_dict(cd, config) if cd is Dictionary else null
+	if ch == null:
+		return "save.err_corrupt"
+	character = ch
+	calendar = GameCalendar.new()
+	var secs: Variant = p.get("calendar_seconds", 0.0)
+	calendar.total_seconds = maxf(0.0, float(secs)) if (secs is float or secs is int) else 0.0
+	var ws: Variant = p.get("world", {})
+	world_state = ws if ws is Dictionary else {}
+	active_slot = slot
+	_autosave_timer = 0.0
+	return ""
+
+
+func save_game() -> bool:
+	if character == null or not saves.is_valid_slot(active_slot):
+		saved.emit(false)
+		return false
+	if world_state_provider.is_valid():
+		world_state = world_state_provider.call()
+	var err := saves.save_slot(active_slot, build_payload())
+	saved.emit(err == OK)
+	return err == OK
+
+
+func build_payload() -> Dictionary:
+	return {
+		"character": character.to_dict(),
+		"calendar_seconds": calendar.total_seconds,
+		"world": world_state,
+		"summary": {
+			"name": character.display_name,
+			"level": character.level,
+			"age": current_age(),
+			"proficiency": character.combat_proficiency(),
+		},
+	}
+
+
+func train(activity: String, intensity: float = 1.0) -> Dictionary:
+	if character == null:
+		return {}
+	var res := Progression.train(character, activity, intensity, calendar.day(), config)
+	if res["levels"] > 0:
+		character.add_history(calendar.day(), "history.level_up", {"level": character.level})
+		level_up.emit(character.level)
+	training_applied.emit(activity, res)
+	return res
+
+
+func current_age() -> int:
+	return character.age_on_day(calendar.day(), config) if character else config.start_age
+
+
+func _check_birthdays() -> void:
+	var age := current_age()
+	while character.last_birthday_age < age:
+		var next := character.last_birthday_age + 1
+		var deltas := Progression.apply_birthday(character, next, config)
+		character.add_history(calendar.day(), "history.birthday", {"age": next})
+		birthday.emit(next, deltas)
+
+
+func go_to(scene_path: String) -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(scene_path)
+
+
+## Accepts user arguments after "--", e.g. `-- --wow-lang=en --wow-autoplay`.
+func _parse_cli() -> Dictionary:
+	var out := {}
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--wow-"):
+			continue
+		var body := arg.substr(6)
+		var eq := body.find("=")
+		if eq == -1:
+			out[body] = "1"
+		else:
+			out[body.substr(0, eq)] = body.substr(eq + 1)
+	return out

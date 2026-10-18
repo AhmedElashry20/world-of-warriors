@@ -1,0 +1,53 @@
+class_name InputSetup
+extends RefCounted
+## Default input bindings, registered at startup. Physical key codes are used so WASD stays in
+## the same place on Arabic and other keyboard layouts. Kept as data so a remapping screen can
+## edit it later.
+
+const ACTIONS := {
+	"move_forward": [{"key": KEY_W}, {"key": KEY_UP}, {"axis": JOY_AXIS_LEFT_Y, "dir": -1.0}],
+	"move_back": [{"key": KEY_S}, {"key": KEY_DOWN}, {"axis": JOY_AXIS_LEFT_Y, "dir": 1.0}],
+	"move_left": [{"key": KEY_A}, {"key": KEY_LEFT}, {"axis": JOY_AXIS_LEFT_X, "dir": -1.0}],
+	"move_right": [{"key": KEY_D}, {"key": KEY_RIGHT}, {"axis": JOY_AXIS_LEFT_X, "dir": 1.0}],
+	"look_left": [{"axis": JOY_AXIS_RIGHT_X, "dir": -1.0}],
+	"look_right": [{"axis": JOY_AXIS_RIGHT_X, "dir": 1.0}],
+	"look_up": [{"axis": JOY_AXIS_RIGHT_Y, "dir": -1.0}],
+	"look_down": [{"axis": JOY_AXIS_RIGHT_Y, "dir": 1.0}],
+	"sprint": [{"key": KEY_SHIFT}, {"button": JOY_BUTTON_LEFT_STICK}],
+	"walk": [{"key": KEY_ALT}],
+	"crouch": [{"key": KEY_C}, {"key": KEY_CTRL}, {"button": JOY_BUTTON_B}],
+	"jump": [{"key": KEY_SPACE}, {"button": JOY_BUTTON_A}],
+	"attack": [{"mouse": MOUSE_BUTTON_LEFT}, {"button": JOY_BUTTON_RIGHT_SHOULDER}],
+	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],
+	"camera_toggle": [{"key": KEY_V}, {"button": JOY_BUTTON_Y}],
+	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],
+	"help": [{"key": KEY_H}],
+}
+
+
+static func ensure() -> void:
+	for action in ACTIONS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action, 0.25)
+		for spec in ACTIONS[action]:
+			InputMap.action_add_event(action, _event(spec))
+
+
+static func _event(spec: Dictionary) -> InputEvent:
+	if spec.has("key"):
+		var k := InputEventKey.new()
+		k.physical_keycode = spec["key"]
+		return k
+	if spec.has("mouse"):
+		var m := InputEventMouseButton.new()
+		m.button_index = spec["mouse"]
+		return m
+	if spec.has("button"):
+		var b := InputEventJoypadButton.new()
+		b.button_index = spec["button"]
+		return b
+	var a := InputEventJoypadMotion.new()
+	a.axis = spec["axis"]
+	a.axis_value = spec["dir"]
+	return a

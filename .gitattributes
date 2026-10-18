@@ -1,0 +1,11 @@
+# Text normalisation for scripts and scenes
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.csv text eol=lf
+# Binary assets: move to Git LFS once git-lfs is installed (see README)
+*.ttf binary
+*.png binary
+*.glb binary
+*.ogg binary
+*.wav binary
