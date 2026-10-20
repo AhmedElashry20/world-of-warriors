@@ -1,9 +1,28 @@
-# Godot
+# Godot 4 cache and generated files
 .godot/
 *.translation
-*.import
-!localization/*.import
-export_presets.cfg
-builds/
 *.tmp
+
+# Godot 4 keeps per-asset import settings in *.import files next to each asset: commit them.
+
+# Exports and Android build template
+builds/
+/android/
+export_presets.cfg
+export_credentials.cfg
+
+# Mono / C# (if ever enabled)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Secrets (never commit)
+.env
+*.keystore
+*.jks
+
+# OS and editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/

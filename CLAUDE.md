@@ -11,6 +11,8 @@ current Mac (Metal 2 GPU, no Windows PC), so the decision recorded in `docs/DECI
 - Build and verify the game **rules** here (`core/` is engine-neutral, headless-tested, server-ready).
 - Port the rules, data and tests to the Unreal project once a Windows PC with an RTX-class GPU is available.
 - Photoreal art, vehicles and realistic weapons are deferred to Unreal.
+- Renderer: `gl_compatibility` only. Forward+ crashes on this GPU (re-tested 2026-10-20 on Godot 4.7.2:
+  Vulkan/MoltenVK rejects `metal3.2`; the Metal driver is Apple Silicon only). Target: stable 60 fps.
 
 Run the tests:
 
@@ -23,7 +25,7 @@ macOS has no `timeout`; wrap long runs in `perl -e 'alarm 200; exec @ARGV' ...`.
 
 ## 1. What we are building
 
-WORLD OF WARRIORS (عالم المحاربين) is a **photorealistic online open-world action game** for Windows PC, Android and iOS, built in **Unreal Engine 5 (C++ + Blueprints)**.
+WORLD OF WARRIORS (عالم المحاربين) is a **realistic first-person shooter (Call of Duty-class gunplay) in an online open world**, a photorealistic action game for Windows PC, Android and iOS, built in **Unreal Engine 5 (C++ + Blueprints)**.
 
 - Every player starts as a fictional **18-year-old** with **50% combat proficiency** and lives a whole life journey into a professional warrior.
 - Three play styles share one character and one progression:
@@ -38,7 +40,10 @@ A browser prototype (three.js) already exists and is the **gameplay reference** 
 
 1. **Never claim** a build, test, deployment or feature works without real evidence (build output, test output, a run). Say exactly what ran and what did not.
 2. **Inspect before you act**: engine version, installed SDKs, existing files. Never overwrite useful work without reading it first.
-3. **Server-authoritative**: the client renders and sends requests. The dedicated server decides movement validation, damage, inventory, loot, rewards, currency, progression, mission state and AI decisions. Never trust client-sent damage, currency or item ownership.
+3. **Online from day one**: every new system (movement, weapons, damage, inventory, needs, AI, saves) is
+   designed for multiplayer when it is first written: state owned by the server, clients send inputs, and it
+   is tested with a server plus at least one client. No single-player-only shortcuts to retrofit later.
+   **Server-authoritative**: the client renders and sends requests. The dedicated server decides movement validation, damage, inventory, loot, rewards, currency, progression, mission state and AI decisions. Never trust client-sent damage, currency or item ownership.
 4. **Idempotent economy**: every reward, purchase and loot pickup carries a unique transaction id; no duplicates, no negative currency, no lost items on disconnect.
 5. **Data-driven content**: weapons, items, missions, NPC archetypes, surfaces and needs tuning live in Data Assets / Data Tables, not hardcoded.
 6. **No hardcoded user-facing strings**: everything through Unreal localization string tables with stable keys. Arabic (RTL, correct shaping) and English from day one.
