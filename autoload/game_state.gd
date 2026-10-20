@@ -14,6 +14,7 @@ const BALANCE_PATH := "res://data/balance.tres"
 const MAIN_MENU := "res://scenes/main_menu/main_menu.tscn"
 const CREATION := "res://scenes/character_creation/character_creation.tscn"
 const WORLD := "res://scenes/world/test_world.tscn"
+const RANGE := "res://scenes/range/range.tscn"
 
 var cli: Dictionary = {}
 var config: BalanceConfig
@@ -31,6 +32,8 @@ var world_state: Dictionary = {}
 var world_state_provider: Callable
 var time_running: bool = false
 var time_scale: float = 1.0
+## How the online range starts: {"mode": "server"|"host"|"client", "address", "port"}.
+var net_launch: Dictionary = {}
 var _autosave_timer: float = 0.0
 
 
@@ -44,6 +47,17 @@ func _ready() -> void:
 	saves = SaveService.new(String(cli.get("save-dir", "user://saves")))
 	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
 	InputSetup.ensure()
+	if cli.has("server") or cli.has("host") or cli.has("join"):
+		net_launch = {
+			"mode": "server" if cli.has("server") else ("client" if cli.has("join") else "host"),
+			"address": String(cli["join"]) if cli.get("join", "1") != "1" else "127.0.0.1",
+			"port": int(cli.get("port", "7777")),
+		}
+		get_tree().change_scene_to_file.call_deferred(RANGE)
+		if cli.has("probe"):
+			var probe: Node = load("res://tools/range_probe.gd").new()
+			probe.name = "RangeProbe"
+			add_child.call_deferred(probe)
 	if cli.has("autoplay"):
 		var bot: Node = load("res://tools/autoplay.gd").new()
 		bot.name = "Autoplay"

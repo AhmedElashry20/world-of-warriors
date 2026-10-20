@@ -12,8 +12,9 @@ var mouse_sensitivity: float = 0.25
 var stick_sensitivity: float = 2.6
 var fov: float = 75.0
 var invert_y: bool = false
-## 0 = low, 1 = medium, 2 = high.
-var graphics: int = 2
+## 0 = low, 1 = medium, 2 = high. Medium is the default: about 3x the frame time needed for
+## 60 fps on the reference Mac (docs/PROGRESS.md), leaving room for effects.
+var graphics: int = 1
 var master_volume: float = 0.8
 
 

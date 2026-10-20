@@ -215,3 +215,20 @@ history.slept,Slept through the night,نام حتى الصباح
 help.inventory,I — supplies (food and water),I — التموين (أكل وماء)
 help.drink,Q — drink from the flask,Q — اشرب من القربة
 stat.meals,Meals,الوجبات
+menu.range,Online Range,ميدان الرماية أونلاين
+range.title,Online Range,ميدان الرماية
+range.menu_hint,"Host a match on this computer, or join one by its IP address. To test with two windows, host in one and join 127.0.0.1 in the other.",استضف مباراة على هذا الجهاز أو انضم لمباراة بعنوان IP. للتجربة بنافذتين: استضف في واحدة وانضم إلى 127.0.0.1 في الأخرى.
+range.host,Host,استضافة
+range.join,Join,انضمام
+range.address,Server address,عنوان السيرفر
+range.connecting,Connecting…,جارٍ الاتصال…
+range.connected,Connected,متصل
+range.failed,Connection failed,فشل الاتصال
+range.disconnected,Disconnected from the server,انقطع الاتصال بالسيرفر
+range.version_mismatch,The server runs a different version,السيرفر يعمل بإصدار مختلف
+range.players,Players: {n},اللاعبون: {n}
+range.ping,Ping: {ms} ms,البينج: {ms} ms
+range.fps,{fps} FPS,{fps} إطار/ث
+range.hint,WASD move · Shift sprint · C crouch · Space jump · Esc menu,WASD للحركة · Shift للجري · C للانحناء · Space للقفز · Esc للقائمة
+range.resume,Resume,متابعة
+range.leave,Leave the range,مغادرة الميدان

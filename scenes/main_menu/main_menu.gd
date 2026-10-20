@@ -1,5 +1,5 @@
 extends Control
-## Title screen: new game, continue, settings, language and quit, with a save-slot picker.
+## Title screen: new game, continue, online range, settings, language and quit, with a save-slot picker.
 
 var _content: PanelContainer
 var _continue: Button
@@ -44,6 +44,7 @@ func _build() -> void:
 	col.add_child(UIKit.button("menu.new_game", func() -> void: _show_slots("new"), &"Primary"))
 	_continue = UIKit.button("menu.continue", func() -> void: _show_slots("load"))
 	col.add_child(_continue)
+	col.add_child(UIKit.button("menu.range", _show_range))
 	col.add_child(UIKit.button("menu.settings", _show_settings))
 	_lang = UIKit.button("", _toggle_language, &"Ghost")
 	_lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -59,7 +60,9 @@ func _build() -> void:
 	_content.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_content.visible = false
 	row.add_child(_content)
-	(col.get_child(4) as Button).grab_focus.call_deferred()
+	# A command-line launch can leave this scene before the deferred call runs.
+	var first := col.get_child(4) as Button
+	(func() -> void: if first.is_inside_tree(): first.grab_focus()).call_deferred()
 
 
 func _refresh() -> void:
@@ -93,6 +96,31 @@ func _show_settings() -> void:
 	var s := SettingsPanel.new()
 	s.closed.connect(func() -> void: _content.visible = false)
 	_content.add_child(s)
+
+
+func _show_range() -> void:
+	_mode = ""
+	var box := _clear()
+	box.add_child(UIKit.label("range.title", &"Heading"))
+	var cap := UIKit.label("range.menu_hint", &"Caption")
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(cap)
+	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", ""), &"Primary"))
+	var row := UIKit.hbox(8)
+	box.add_child(row)
+	var addr := LineEdit.new()
+	addr.text = "127.0.0.1"
+	addr.placeholder_text = "range.address"
+	addr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	addr.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	row.add_child(addr)
+	row.add_child(UIKit.button("range.join", func() -> void: _launch_range("client", addr.text.strip_edges())))
+	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+func _launch_range(mode: String, address: String) -> void:
+	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": 7777}
+	get_tree().change_scene_to_file(GameState.RANGE)
 
 
 func _show_slots(mode: String) -> void:

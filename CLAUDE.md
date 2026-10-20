@@ -21,6 +21,15 @@ Run the tests:
 /Applications/Godot.app/Contents/MacOS/Godot --path . --resolution 1280x720 -- --wow-autoplay --wow-save-dir=<dir> --wow-shots=<dir> --wow-lang=ar
 ```
 
+Network test (server + two clients over real ENet sockets, one process):
+
+```
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/run_net_tests.gd
+```
+
+Online range by hand: one window `-- --wow-host`, another `-- --wow-join=127.0.0.1` (or the main menu).
+Frame-rate probe: add `--wow-probe=<dir>` to both and `--disable-vsync` to the host.
+
 macOS has no `timeout`; wrap long runs in `perl -e 'alarm 200; exec @ARGV' ...`.
 
 ## 1. What we are building

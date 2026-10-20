@@ -12,4 +12,8 @@ textures, animations or sounds have been bought or downloaded yet.
 
 Licensed in the repo: IBM Plex Sans Arabic (SIL OFL 1.1, `assets/fonts/OFL-IBMPlexSansArabic.txt`).
 
+The online range (`scenes/range/`) is greybox only: code-built boxes with a generated 1 m grid
+texture and a procedural sky. Temporary CC0 assets (owner-approved 2026-10-20) will be listed below
+with source URL, author and licence when added.
+
 Rule: every added asset records its source and licence in this file.

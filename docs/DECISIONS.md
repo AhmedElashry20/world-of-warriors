@@ -38,3 +38,30 @@ except the reference prototype; LFS will be set up before licensed art is added.
   defense → Tactics, Fitness starts at 50, earned levels become unspent attribute points.
 - **Packed earth became "gravel track"** to match the spec's surface list.
 - **Raw meat** always adds 25 fatigue and no longer costs health (spec: "eating raw adds fatigue").
+
+## 2026-10-20 — Online range: server-authoritative movement from the first line
+
+Phase 1 (an FPS player that moves and shoots in a small map) is built online-first in a new scene,
+`scenes/range/`, separate from the single-player test world. The owner asked that the old survival
+systems (needs, sleep, injury, saves) are **not** moved to the server in this phase; that is its own
+phase once the network base is stable.
+
+- Transport: Godot ENet high-level multiplayer. Dedicated (`--wow-server`, headless), listen host
+  (`--wow-host`) or client (`--wow-join=IP`). Port 7777, 16 players, protocol version checked on join.
+- Clients send only `NetInput` frames (move, look, buttons) with the last 3 repeated for loss. The
+  server validates and clamps every frame, and spends at most one frame per tick per player
+  (15 ticks may be banked after a stall), so extra frames cannot buy speed.
+- Server simulates at 60 Hz and sends full snapshots at 30 Hz. The owning client predicts and
+  replays unacknowledged inputs; other players are drawn 100 ms in the past, interpolated.
+- Movement rules are shared pure functions (`core/net/fps_movement.gd`). Reconciliation must run
+  inside a physics tick: `move_and_slide()` outside one uses the render delta and the replay drifts
+  (seen as 0.1–3.4 m corrections before the fix, 0.000 m after).
+- Players do not collide with each other yet (layer 2 is reserved for hit checks).
+- Two windows on the same Mac are the agreed test setup.
+
+## 2026-10-20 — Graphics default is Medium
+
+Measured in the range with a host window (1280×720, vsync off) and a client window open on the
+R9 M370X: Low ~300 fps, Medium ~180–207 fps (worst frame 8–10 ms, no frame over 18 ms),
+High ~123–167 fps with rare spikes. Medium leaves about 3× the frame time needed for 60 fps, room for
+weapons and effects. High: MSAA 2× + glow. Medium: shadows to 50 m. Low: no shadows, 75% 3D scale.

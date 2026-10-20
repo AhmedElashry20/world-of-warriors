@@ -49,3 +49,40 @@ needs, terrain, wind, item_catalog, name_rules, save_migrations), `scenes/player
 - Visually check the character sheet and the creation screen at the new 5–20 scale.
 - Rivers, sea and swimming (depth > 1.2 m: 42% speed, stamina drain, drowning); sea water undrinkable.
 - Medkit and the canned-food / water-bottle trader.
+
+## 2026-10-20 — Phase 1, step 1: network base (online range)
+
+**Completed**
+- Online range scene (`scenes/range/`): 150 × 150 m greybox with cover, ramp and platform; host,
+  join or dedicated headless server; main-menu entry "Online Range" with Host / Join by IP.
+- Server-authoritative movement: input-only clients, validated and rate-limited input frames,
+  60 Hz server simulation, 30 Hz snapshots, client prediction with reconciliation inside the
+  physics tick, 100 ms interpolation for other players, protocol version check, clean leave.
+- Range HUD: status, players, ping, FPS, crosshair, pause panel (the game keeps running).
+- Graphics tiers for the range; default graphics changed to Medium after measuring.
+- Frame-rate probe (`tools/range_probe.gd`) for real host + client windows.
+- Earlier in the session: renderer re-test (Forward+ still crashes), `.gitignore` for Godot 4,
+  `CLAUDE.md` online-first rule; removed the empty git repo in the home folder.
+
+**Files**: `core/net/net_input.gd`, `core/net/fps_movement.gd`, `scenes/range/*`,
+`tools/range_probe.gd`, `tests/run_net_tests.gd`, `tests/unit/test_net.gd`,
+`autoload/game_state.gd`, `autoload/settings.gd`, `scenes/main_menu/main_menu.gd`,
+`localization/strings.csv`, docs.
+
+**Test results** (Godot 4.7.2, this Mac)
+- Unit tests: `45 tests, 0 failed assertions`.
+- Network test: `11 checks, 0 failed`, `NET TEST PASS` (10 of 10 repeated runs). Server moved A
+  9.28 m (run) and B 14.52 m (sprint) in 2 s; prediction correction 0.000 m; each client sees the
+  other at the server position; 160 forged frames moved A 3.06 m in 1 s (limit 9.50); malformed
+  packets ignored; a leaving client disappears everywhere.
+- Two real windows (host 1280×720 vsync off + client): Low ~300 fps, Medium 181–207 fps (worst
+  8–10 ms, 0 frames over 18 ms), High 123–167 fps.
+- Autoplay (Arabic, old world, now on Medium): 28 ok, `AUTOPLAY PASS`.
+
+**Known defects and blockers**
+- Greybox art only; players are capsules. The owner wants much higher visual quality.
+- Players pass through each other; crouch does not shrink the collider yet.
+- On the host, remote players move in steps of input arrival (no smoothing on the server view).
+
+**Next prioritized task**
+- Owner review of step 1, then step 2/3: weapon data, server hitscan with lag compensation.
