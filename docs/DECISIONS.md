@@ -106,3 +106,23 @@ Rules for this project if we use it:
 
 Sources: https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400 ,
 https://app.cinevva.com/guides/free-character-animations-rigging
+
+## 2026-10-20 — One rifle, server-decided hits (phase 1, step 2)
+
+- One weapon only (automatic rifle, `data/weapons/rifle.tres`) until the owner approves the feel.
+  Numbers: 25 damage (x2 headshot, 70% beyond 70 m), 750 rpm, 30 + 120 rounds, reload 2.1 s
+  (2.6 s from empty), ADS 0.22 s. Range players have 100 HP (80 + 4 x Endurance 5).
+- The weapon is part of the input-driven simulation (`core/net/weapon_sim.gd`), so the server and
+  the predicting client step identical state. Spread uses a seed both know (peer, input seq, shot
+  number), so predicted tracers land where the server's bullets go.
+- Recoil is an aim offset computed on both sides (not a change to the player's look), so a modified
+  client cannot remove it. Fired shots also kick the camera and the viewmodel (presentation only).
+- Hits: the server rewinds other players to the tick the shooter was viewing (sent in each input,
+  clamped to 0.5 s) and tests analytic hitboxes (`core/net/hitscan.gd`: head sphere + body
+  capsule). It confirms hits to the shooter (hit marker) and broadcasts shot effects to others.
+- Firing or aiming cancels sprint; no shots while sprinting, for 0.15 s after, or while reloading.
+- No dynamic muzzle light: an OmniLight3D cost a ~145 ms stall on the first shot on this GPU
+  (Compatibility renderer), also when warmed up or left on dimly. Flash sprite only for now.
+- ENet peer timeout raised to 15–30 s: first launches can freeze for seconds while shaders compile,
+  which dropped a client right after joining in 2 of ~6 two-window runs.
+- Sounds are synthesised by our own script (no third-party audio) until licensed recordings exist.

@@ -26,4 +26,11 @@ required; credited anyway). Stored with Git LFS. Used by the online range (`scen
 Import: textures VRAM-compressed (S3TC) with mipmaps, normal maps flagged as normal maps; the HDRI is
 imported lossless without mipmaps. Licence page: https://polyhaven.com/license
 
+## Our own generated assets (2026-10-20)
+
+| File(s) | What | Source |
+|---|---|---|
+| `assets/audio/weapons/*.wav` | Rifle shot (4 variants), dry fire, magazine out/in, bolt, hit markers (body, head), kill confirm, impacts (sand, concrete, flesh) | Synthesised by `tools/audio/make_weapon_sounds.py` (numpy). No third-party audio. Placeholder until licensed recordings are bought. |
+| First-person rifle, hands, practice targets, tracers, muzzle flash, bullet holes | Built in code (`scenes/range/viewmodel.gd`, `range_fx.gd`, `range.gd`) | Placeholder geometry; replace with a rigged first-person rifle and arms. |
+
 Rule: every added asset records its source and licence in this file.

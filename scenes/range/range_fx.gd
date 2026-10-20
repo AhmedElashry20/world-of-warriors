@@ -1,0 +1,287 @@
+class_name RangeFx
+extends Node3D
+## Bullet presentation for everyone's shots: tracers, impact puffs, bullet holes, muzzle flashes
+## and positional sound. Pooled so a long burst never allocates. Presentation only.
+
+enum Surface { NONE, SAND, CONCRETE, FLESH }
+
+const TRACER_SPEED := 420.0
+const TRACER_LENGTH := 2.2
+const MAX_TRACERS := 24
+const MAX_HOLES := 64
+const MAX_PUFFS := 16
+const MAX_VOICES_3D := 12
+const MAX_VOICES_2D := 8
+const SOUND_DIR := "res://assets/audio/weapons/"
+
+static var _flash_mat: StandardMaterial3D
+
+var _tracers: Array[MeshInstance3D] = []
+var _tracer_state: Array = []
+var _holes: Array[MeshInstance3D] = []
+var _hole_i := 0
+var _puffs: Array[CPUParticles3D] = []
+var _puff_i := 0
+var _voices3d: Array[AudioStreamPlayer3D] = []
+var _voice3d_i := 0
+var _voices2d: Array[AudioStreamPlayer] = []
+var _voice2d_i := 0
+var _flashes: Array = []
+var _sounds := {}
+
+
+## Shared additive star texture for muzzle flashes, generated once.
+static func flash_material() -> StandardMaterial3D:
+	if _flash_mat:
+		return _flash_mat
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var p := Vector2(x - 31.5, y - 31.5) / 31.5
+			var r := p.length()
+			var a := atan2(p.y, p.x)
+			var star := pow(absf(cos(a * 3.0)), 8.0) * (1.0 - r) + (1.0 - smoothstep(0.0, 0.45, r))
+			var v := clampf(star, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.78 + 0.2 * v, 0.45 + 0.5 * v * v, v))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	m.albedo_color = Color(2.5, 2.0, 1.6)
+	m.no_depth_test = false
+	_flash_mat = m
+	return m
+
+
+func _ready() -> void:
+	for f in DirAccess.get_files_at(SOUND_DIR):
+		if f.ends_with(".wav"):
+			_sounds[f.get_basename()] = load(SOUND_DIR + f)
+	var tmat := StandardMaterial3D.new()
+	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tmat.albedo_color = Color(1.6, 1.25, 0.7)
+	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	for i in MAX_TRACERS:
+		var t := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.012, 0.012, TRACER_LENGTH)
+		t.mesh = b
+		t.material_override = tmat
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		t.visible = false
+		add_child(t)
+		_tracers.append(t)
+		_tracer_state.append(null)
+	var hole_mat := _hole_material()
+	for i in MAX_HOLES:
+		var h := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.06, 0.06)
+		h.mesh = q
+		h.material_override = hole_mat
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h.visible = false
+		add_child(h)
+		_holes.append(h)
+	for i in MAX_PUFFS:
+		var p := CPUParticles3D.new()
+		p.emitting = false
+		p.one_shot = true
+		p.explosiveness = 1.0
+		p.local_coords = false
+		var pm := QuadMesh.new()
+		pm.size = Vector2(0.08, 0.08)
+		var pmat := StandardMaterial3D.new()
+		pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		pmat.vertex_color_use_as_albedo = true
+		pm.material = pmat
+		p.mesh = pm
+		add_child(p)
+		_puffs.append(p)
+	for i in MAX_VOICES_3D:
+		var v := AudioStreamPlayer3D.new()
+		v.unit_size = 12.0
+		v.max_distance = 400.0
+		v.attenuation_filter_cutoff_hz = 6000.0
+		v.attenuation_filter_db = -18.0
+		add_child(v)
+		_voices3d.append(v)
+	for i in MAX_VOICES_2D:
+		var v := AudioStreamPlayer.new()
+		add_child(v)
+		_voices2d.append(v)
+
+
+## Draws one of each effect, tiny, in front of the camera so every shader compiles at spawn
+## instead of on the first shot.
+func warm_up(cam: Camera3D) -> void:
+	var at := cam.global_transform * Vector3(0, 0, -2.0)
+	var n := cam.global_basis.z
+	for kind in [Surface.SAND, Surface.CONCRETE, Surface.FLESH]:
+		var p := _puffs[_puff_i]
+		impact(at, n, kind)
+		p.scale_amount_min = 0.01
+		p.scale_amount_max = 0.01
+	_tracer(at - n * 0.5, at - n * 3.0)
+	muzzle_flash(at, -n)
+	(_flashes[-1][0] as Node3D).scale = Vector3.ONE * 0.01
+	for v in _voices2d + _voices3d:
+		v.volume_db = -80.0
+	# Holes must actually be drawn once; hide them a few frames later.
+	for i in _hole_i:
+		_holes[i].scale = Vector3.ONE * 0.05
+	for i in 3:
+		await get_tree().process_frame
+	for h in _holes:
+		h.visible = false
+		h.scale = Vector3.ONE
+	_hole_i = 0
+
+
+## A bullet from `from` to `to`. `hit` says what it struck.
+func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3) -> void:
+	_tracer(from, to)
+	if hit != Surface.NONE:
+		impact(to, normal, hit)
+
+
+func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
+	var p := _puffs[_puff_i]
+	_puff_i = (_puff_i + 1) % _puffs.size()
+	p.global_position = at + normal * 0.02
+	p.direction = normal
+	p.spread = 35.0
+	p.gravity = Vector3(0, -6.0, 0)
+	match hit:
+		Surface.SAND:
+			_setup_puff(p, 14, 0.7, Color(0.62, 0.5, 0.36, 0.85), 1.5, 3.5, 1.6)
+			play_3d("impact_sand_%d" % (randi() % 2 + 1), at, -6.0)
+		Surface.CONCRETE:
+			_setup_puff(p, 12, 0.5, Color(0.7, 0.68, 0.64, 0.8), 2.0, 5.0, 1.2)
+			play_3d("impact_concrete_%d" % (randi() % 2 + 1), at, -4.0)
+		Surface.FLESH:
+			_setup_puff(p, 10, 0.35, Color(0.45, 0.04, 0.03, 0.9), 0.8, 2.2, 1.0)
+			play_3d("impact_flesh_%d" % (randi() % 2 + 1), at, -2.0)
+	p.restart()
+	if hit != Surface.FLESH:
+		var h := _holes[_hole_i]
+		_hole_i = (_hole_i + 1) % _holes.size()
+		h.visible = true
+		var up := Vector3.UP if absf(normal.y) < 0.95 else Vector3.FORWARD
+		h.global_transform = Transform3D(Basis.looking_at(-normal, up), at + normal * 0.004)
+		h.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+
+
+## Muzzle flash at a world point (other players' rifles).
+func muzzle_flash(at: Vector3, facing: Vector3) -> void:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.35, 0.35)
+	m.mesh = q
+	m.material_override = flash_material()
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	var cam := get_viewport().get_camera_3d()
+	var look := (cam.global_position - at).normalized() if cam else -facing
+	m.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP), at)
+	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+	_flashes.append([m, 0.05])
+
+
+func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -> void:
+	var s: AudioStream = _sounds.get(sound)
+	if s == null:
+		return
+	var v := _voices2d[_voice2d_i]
+	_voice2d_i = (_voice2d_i + 1) % _voices2d.size()
+	v.stream = s
+	v.volume_db = volume_db
+	v.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	v.play()
+
+
+func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03) -> void:
+	var s: AudioStream = _sounds.get(sound)
+	if s == null:
+		return
+	var v := _voices3d[_voice3d_i]
+	_voice3d_i = (_voice3d_i + 1) % _voices3d.size()
+	v.stream = s
+	v.global_position = at
+	v.volume_db = volume_db
+	v.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	v.play()
+
+
+func _process(dt: float) -> void:
+	for i in _tracers.size():
+		var st: Variant = _tracer_state[i]
+		if st == null:
+			continue
+		var t := _tracers[i]
+		st[2] += TRACER_SPEED * dt
+		var total: float = st[3]
+		if st[2] - TRACER_LENGTH > total:
+			t.visible = false
+			_tracer_state[i] = null
+			continue
+		var from: Vector3 = st[0]
+		var dir: Vector3 = st[1]
+		var head := minf(st[2], total)
+		var tail := maxf(st[2] - TRACER_LENGTH, 0.0)
+		t.global_position = from + dir * (head + tail) * 0.5
+		t.scale = Vector3(1.0, 1.0, maxf(head - tail, 0.01) / TRACER_LENGTH)
+	for i in range(_flashes.size() - 1, -1, -1):
+		_flashes[i][1] -= dt
+		if _flashes[i][1] <= 0.0:
+			(_flashes[i][0] as Node).queue_free()
+			_flashes.remove_at(i)
+
+
+func _tracer(from: Vector3, to: Vector3) -> void:
+	var total := from.distance_to(to)
+	if total < 1.0:
+		return
+	var dir := (to - from) / total
+	for i in _tracers.size():
+		if _tracer_state[i] == null:
+			var t := _tracers[i]
+			t.visible = true
+			var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
+			t.global_transform = Transform3D(Basis.looking_at(dir, up), from)
+			# Start a little ahead of the muzzle so it does not cover the sight.
+			_tracer_state[i] = [from, dir, 1.5, total]
+			return
+
+
+func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: float, vmax: float, size: float) -> void:
+	p.amount = amount
+	p.lifetime = life
+	p.initial_velocity_min = vmin
+	p.initial_velocity_max = vmax
+	p.scale_amount_min = size * 0.6
+	p.scale_amount_max = size * 1.4
+	var g := Gradient.new()
+	g.set_color(0, col)
+	g.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	p.color_ramp = g
+
+
+func _hole_material() -> StandardMaterial3D:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			var a := clampf(1.0 - smoothstep(0.25, 1.0, r), 0.0, 1.0)
+			var c := lerpf(0.05, 0.25, smoothstep(0.0, 0.5, r))
+			img.set_pixel(x, y, Color(c, c * 0.95, c * 0.9, a * 0.9))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 1.0
+	return m

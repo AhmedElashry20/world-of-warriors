@@ -18,6 +18,8 @@ const ACTIONS := {
 	"crouch": [{"key": KEY_C}, {"key": KEY_CTRL}, {"button": JOY_BUTTON_B}],
 	"jump": [{"key": KEY_SPACE}, {"button": JOY_BUTTON_A}],
 	"attack": [{"mouse": MOUSE_BUTTON_LEFT}, {"button": JOY_BUTTON_RIGHT_SHOULDER}],
+	"aim": [{"mouse": MOUSE_BUTTON_RIGHT}, {"axis": JOY_AXIS_TRIGGER_LEFT, "dir": 1.0}],
+	"reload": [{"key": KEY_R}],
 	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],
 	"camera_toggle": [{"key": KEY_V}, {"button": JOY_BUTTON_Y}],
 	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],

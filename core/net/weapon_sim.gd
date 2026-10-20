@@ -1,0 +1,126 @@
+class_name WeaponSim
+extends RefCounted
+## Deterministic state of one held firearm: ammo, fire timing, reload, aim-down-sights, spread and
+## recoil. The server steps it with each input frame and decides every shot; the owning client
+## steps an identical copy to predict shots without waiting. Random spread comes from a seed both
+## sides know (peer id, input seq, shot number), so predicted tracers match the server's bullets.
+##
+## Recoil is an offset added to the player's look on both machines, so a modified client cannot
+## remove it; the player fights it with the mouse as in any shooter.
+
+const MAX_RECOIL_UP := 9.0
+const MAX_RECOIL_SIDE := 4.0
+
+var data: WeaponData
+var ammo := 0
+var reserve := 0
+var cooldown := 0.0
+var reload_left := 0.0
+var ads := 0.0
+var bloom := 0.0
+## Degrees: x = up, y = side (positive turns left).
+var recoil := Vector2.ZERO
+var burst := 0
+var sprint_out := 0.0
+
+
+func _init(weapon: WeaponData = null) -> void:
+	data = weapon if weapon else WeaponData.new()
+	refill()
+
+
+func refill() -> void:
+	ammo = data.magazine
+	reserve = data.reserve
+	cooldown = 0.0
+	reload_left = 0.0
+	ads = 0.0
+	bloom = 0.0
+	recoil = Vector2.ZERO
+	burst = 0
+	sprint_out = 0.0
+
+
+func is_reloading() -> bool:
+	return reload_left > 0.0
+
+
+## Current cone half-angle in degrees.
+func spread(speed: float, grounded: bool, crouching: bool, run_speed: float, skill_factor: float = 1.0) -> float:
+	var s := lerpf(data.spread_hip, data.spread_ads, ads)
+	s += data.spread_move * clampf(speed / maxf(run_speed, 0.01), 0.0, 1.0) * (1.0 - ads * 0.7)
+	if not grounded:
+		s += data.spread_air
+	s += bloom * (1.0 - ads * 0.6)
+	if crouching:
+		s *= data.spread_crouch_factor
+	return s * skill_factor
+
+
+## Advances one tick. Returns {"shots": [Vector2(yaw, pitch) radians], "reload_started",
+## "reload_done", "dry"}. `sprinting` comes from the movement rules for the same input.
+func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: bool, run_speed: float, seed_base: int) -> Dictionary:
+	var out := {"shots": [], "reload_started": false, "reload_done": false, "dry": false}
+	ads = move_toward(ads, 1.0 if input.has(NetInput.AIM) and not sprinting else 0.0, dt / maxf(data.ads_time, 0.01))
+	sprint_out = data.sprint_out_time if sprinting else maxf(sprint_out - dt, 0.0)
+	bloom = move_toward(bloom, 0.0, data.spread_recovery * dt)
+
+	if reload_left > 0.0:
+		reload_left -= dt
+		if reload_left <= 0.0:
+			reload_left = 0.0
+			var take := mini(data.magazine - ammo, reserve)
+			ammo += take
+			reserve -= take
+			out["reload_done"] = true
+	elif reserve > 0 and ammo < data.magazine and (input.has(NetInput.RELOAD) or (ammo == 0 and input.has(NetInput.FIRE))):
+		reload_left = data.reload_empty_time if ammo == 0 else data.reload_time
+		burst = 0
+		out["reload_started"] = true
+
+	var trigger := input.has(NetInput.FIRE) and reload_left <= 0.0 and sprint_out <= 0.0 and not sprinting
+	cooldown -= dt
+	if trigger and ammo <= 0 and cooldown <= 0.0:
+		out["dry"] = true
+		cooldown = data.fire_interval()
+	while trigger and ammo > 0 and cooldown <= 0.0:
+		var cone := deg_to_rad(spread(speed, grounded, input.has(NetInput.CROUCH), run_speed))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([seed_base, burst])
+		var ang := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * cone
+		out["shots"].append(Vector2(
+			input.yaw + deg_to_rad(recoil.y) + cos(ang) * r,
+			input.pitch + deg_to_rad(recoil.x) + sin(ang) * r))
+		ammo -= 1
+		burst += 1
+		cooldown += data.fire_interval()
+		bloom = minf(bloom + data.spread_per_shot, data.spread_max_bloom)
+		var k := lerpf(1.0, data.recoil_ads_factor, ads)
+		var side := rng.randf_range(-1.0, 1.0) * data.recoil_side + data.recoil_side_bias * minf(burst, 10)
+		recoil.x = minf(recoil.x + data.recoil_up * k, MAX_RECOIL_UP)
+		recoil.y = clampf(recoil.y + side * k, -MAX_RECOIL_SIDE, MAX_RECOIL_SIDE)
+	if not trigger or ammo <= 0:
+		cooldown = maxf(cooldown, 0.0)
+	if not input.has(NetInput.FIRE):
+		burst = 0
+	# The aim only settles once the trigger is released, so a held burst keeps climbing.
+	if not trigger:
+		recoil = recoil.lerp(Vector2.ZERO, 1.0 - exp(-data.recoil_recovery * dt))
+	return out
+
+
+func to_array() -> Array:
+	return [ammo, reserve, cooldown, reload_left, ads, bloom, recoil.x, recoil.y, burst, sprint_out]
+
+
+func from_array(a: Array) -> void:
+	ammo = a[0]
+	reserve = a[1]
+	cooldown = a[2]
+	reload_left = a[3]
+	ads = a[4]
+	bloom = a[5]
+	recoil = Vector2(a[6], a[7])
+	burst = a[8]
+	sprint_out = a[9]

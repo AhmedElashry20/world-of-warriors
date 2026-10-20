@@ -15,6 +15,11 @@ var _b: Node
 var _move_a := Vector2.ZERO
 var _move_b := Vector2.ZERO
 var _sprint_b := false
+## Combat bot for client A: world point to aim at (Callable -> Vector3), hold ADS, tap the trigger.
+var _aim_a: Callable
+var _ads_a := false
+var _fire_ticks_a := 0
+var _hits_a: Array = []
 
 
 func _initialize() -> void:
@@ -25,7 +30,7 @@ func _run() -> void:
 	var port := 20000 + randi() % 20000
 	_server = _make_side("Server", "server", port, Callable())
 	await _frames(5)
-	_a = _make_side("ClientA", "client", port, func() -> NetInput: return _bot_input(_move_a, false))
+	_a = _make_side("ClientA", "client", port, func() -> NetInput: return _bot_a())
 	_b = _make_side("ClientB", "client", port, func() -> NetInput: return _bot_input(_move_b, _sprint_b))
 
 	var joined := await _wait_until(func() -> bool:
@@ -75,6 +80,8 @@ func _run() -> void:
 		check(eb < 0.2, "A sees B where the server has B (%.3f m)" % eb)
 		check(ea < 0.2, "B sees A where the server has A (%.3f m)" % ea)
 
+	await _combat_checks()
+
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
 	_a._rpc_input.rpc_id(1, [["x"], null, [1, 2]])
@@ -83,7 +90,7 @@ func _run() -> void:
 	for burst in 20:
 		var frames := []
 		for i in 8:
-			frames.append([base_seq + burst * 8 + i, 1000.0, -1000.0, 0.0, 0.0, NetInput.SPRINT])
+			frames.append([base_seq + burst * 8 + i, 1000.0, -1000.0, 0.0, 0.0, NetInput.SPRINT, 0.0])
 		_a._rpc_input.rpc_id(1, frames)
 	await _seconds(1.0)
 	var flood: float = (_server.players[_id(_a)].global_position - flood_start).length()
@@ -97,6 +104,102 @@ func _run() -> void:
 	var gone := await _wait_until(func() -> bool: return _server.players.size() == 1 and _a.players.size() == 1, 3.0)
 	check(gone, "a client that leaves disappears from the server and the other client")
 	_finish()
+
+
+func _combat_checks() -> void:
+	_a.hit_confirmed.connect(func(head: bool, killed: bool) -> void: _hits_a.append([head, killed]))
+	var sa: Node3D = _server.players[_id(_a)]
+	var sb: Node3D = _server.players[_id(_b)]
+
+	# 1. Practice target: four aimed body shots knock it down; the server confirms each hit.
+	_aim_a = func() -> Vector3: return _server.TARGETS[0] + Vector3(0, 0.9, 0)
+	_ads_a = true
+	await _seconds(0.5)
+	for i in 4:
+		await _tap()
+	await _seconds(0.3)
+	check(_hits_a.size() == 4, "4 shots at the target, 4 confirmed hits (%d)" % _hits_a.size())
+	check(not _hits_a.is_empty() and _hits_a[-1][1], "the fourth hit knocks the target down")
+	check(not _server._targets[0][2], "server has the target down")
+	check(not _a._targets[0][2], "client A sees the target down")
+	var target_shots: int = 30 - sa.weapon.ammo
+	check(target_shots == 4, "server counted 4 rounds fired (%d)" % target_shots)
+
+	# 2. Lag compensation: B strafes at run speed while A shoots where A *sees* B (100 ms in
+	# the past). Without rewinding, B's body would already be out of the line of fire.
+	_hits_a.clear()
+	var view_b: Node3D = _a.players[_id(_b)]
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 0.8, 0)
+	_move_b = Vector2(1, 0)
+	await _seconds(0.6)
+	var max_lag := 0.0
+	for i in 3:
+		max_lag = maxf(max_lag, (view_b.global_position - sb.global_position).length())
+		await _tap()
+		await _seconds(0.25)
+		_move_b = -_move_b
+		await _seconds(0.2)
+	_move_b = Vector2.ZERO
+	await _seconds(0.3)
+	print("  moving target: A saw B up to %.2f m behind the server; %d of 3 shots hit" % [max_lag, _hits_a.size()])
+	check(max_lag > Hitscan.BODY_RADIUS, "B moved further than its body width within the view delay (%.2f m)" % max_lag)
+	check(_hits_a.size() == 3, "lag compensation: all 3 shots at the seen position hit (%d)" % _hits_a.size())
+	check(is_equal_approx(sb.hp, sb.MAX_HP - 75.0), "B lost 3 x 25 HP on the server (%.0f)" % sb.hp)
+	await _seconds(0.2)
+	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's own client shows the same health")
+
+	# 3. A headshot finishes B; B respawns with full health and ammo after RESPAWN_TIME.
+	_hits_a.clear()
+	await _seconds(0.5)
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, Hitscan.HEAD_STAND, 0)
+	await _seconds(0.3)
+	await _tap()
+	await _seconds(0.3)
+	check(_hits_a.size() == 1 and _hits_a[0][0] and _hits_a[0][1], "headshot confirmed as a kill")
+	check(not sb.alive, "server has B down")
+	check(not _b.local_player.alive, "B's client shows B down")
+	await _seconds(_server.RESPAWN_TIME + 0.5)
+	check(sb.alive and is_equal_approx(sb.hp, sb.MAX_HP), "B respawned with full health")
+	check(sb.weapon.ammo == sb.weapon.data.magazine, "B respawned with a full magazine")
+	check(_server._targets[0][2], "the practice target stood back up")
+	_ads_a = false
+	_aim_a = Callable()
+
+	# 4. A flood of fire frames cannot raise the rate of fire.
+	var before: int = sa.weapon.ammo + sa.weapon.reserve
+	var base_seq: int = _a._next_seq + 10
+	for burst in 20:
+		var frames := []
+		for i in 8:
+			frames.append([base_seq + burst * 8 + i, 0.0, 0.0, 0.0, 0.0, NetInput.FIRE, 0.0])
+		_a._rpc_input.rpc_id(1, frames)
+	await _seconds(1.0)
+	var fired: int = before - (sa.weapon.ammo + sa.weapon.reserve)
+	print("  flood of 160 fire frames: %d rounds fired in 1 s" % fired)
+	check(fired <= 16, "rate of fire stays at 750 rpm plus the stall allowance (%d rounds)" % fired)
+	# A's later normal inputs carry older sequence numbers now; resync the bot.
+	_a._next_seq = base_seq + 200
+
+
+func _tap() -> void:
+	_fire_ticks_a = 1
+	await physics_frame
+	await physics_frame
+	await _seconds(0.15)
+
+
+func _bot_a() -> NetInput:
+	var f := _bot_input(_move_a, false)
+	if _ads_a:
+		f.buttons |= NetInput.AIM
+	if _fire_ticks_a > 0:
+		f.buttons |= NetInput.FIRE
+		_fire_ticks_a -= 1
+	if _aim_a.is_valid() and _a.local_player:
+		var d: Vector3 = (_aim_a.call() - _a.local_player.eye_position()).normalized()
+		f.yaw = atan2(-d.x, -d.z)
+		f.pitch = asin(d.y)
+	return f
 
 
 func _bot_input(move: Vector2, sprint: bool) -> NetInput:

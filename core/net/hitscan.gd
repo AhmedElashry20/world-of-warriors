@@ -1,0 +1,74 @@
+class_name Hitscan
+extends RefCounted
+## Bullet tests against player hitboxes, as plain geometry so the server can test a player at a
+## past position (lag compensation) without moving physics bodies. A player is a head sphere on
+## top of a body capsule (whose rounded top stops at the shoulders); both drop when crouching.
+
+const HEAD_RADIUS := 0.13
+const HEAD_STAND := 1.66
+const HEAD_CROUCH := 1.14
+const BODY_RADIUS := 0.27
+const BODY_BOTTOM := 0.12
+const BODY_TOP_STAND := 1.28
+const BODY_TOP_CROUCH := 0.8
+
+
+## Distance along the unit ray to the sphere, or -1.
+static func ray_sphere(o: Vector3, d: Vector3, c: Vector3, r: float) -> float:
+	var oc := o - c
+	var b := oc.dot(d)
+	var cc := oc.dot(oc) - r * r
+	var h := b * b - cc
+	if h < 0.0:
+		return -1.0
+	h = sqrt(h)
+	var t := -b - h
+	if t < 0.0:
+		t = -b + h
+	return t if t >= 0.0 else -1.0
+
+
+## Distance along the unit ray to the capsule from a to b, or -1.
+static func ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float) -> float:
+	var ba := b - a
+	var oa := o - a
+	var baba := ba.dot(ba)
+	var bard := ba.dot(d)
+	var baoa := ba.dot(oa)
+	var rdoa := d.dot(oa)
+	var oaoa := oa.dot(oa)
+	var qa := baba - bard * bard
+	var qb := baba * rdoa - baoa * bard
+	var qc := baba * oaoa - baoa * baoa - r * r * baba
+	if absf(qa) > 1e-9:
+		var h := qb * qb - qa * qc
+		if h >= 0.0:
+			var t := (-qb - sqrt(h)) / qa
+			var y := baoa + t * bard
+			if t >= 0.0 and y > 0.0 and y < baba:
+				return t
+	# Caps (also covers a ray parallel to the axis).
+	var best := -1.0
+	for c in [a, b]:
+		var tc := ray_sphere(o, d, c, r)
+		if tc >= 0.0 and (best < 0.0 or tc < best):
+			best = tc
+	return best
+
+
+## Nearest hit on a player standing at `feet`: {"dist", "head"} or an empty dictionary.
+static func hit_player(o: Vector3, d: Vector3, feet: Vector3, crouching: bool, max_dist: float) -> Dictionary:
+	var head_c := feet + Vector3(0.0, HEAD_CROUCH if crouching else HEAD_STAND, 0.0)
+	var top := feet + Vector3(0.0, BODY_TOP_CROUCH if crouching else BODY_TOP_STAND, 0.0)
+	var th := ray_sphere(o, d, head_c, HEAD_RADIUS)
+	var tb := ray_capsule(o, d, feet + Vector3(0.0, BODY_BOTTOM, 0.0), top, BODY_RADIUS)
+	var best := {}
+	if th >= 0.0 and th <= max_dist:
+		best = {"dist": th, "head": true}
+	if tb >= 0.0 and tb <= max_dist and (best.is_empty() or tb < best["dist"]):
+		best = {"dist": tb, "head": false}
+	return best
+
+
+static func direction(yaw: float, pitch: float) -> Vector3:
+	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))

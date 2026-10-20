@@ -99,3 +99,31 @@ meshes and textures.
 frames), High ~96 fps.
 
 **Next**: step 2, one automatic rifle with strong feel (recoil, sound, camera shake, hit marker, ADS).
+
+## 2026-10-20 — Phase 1, step 2: automatic rifle (one weapon)
+
+**Completed**
+- Rifle data, deterministic weapon simulation (fire rate, magazine, reload, ADS, spread, recoil),
+  server hit resolution with lag compensation, damage, headshots, death and respawn (3 s).
+- Feel: recoil climb and recovery, camera punch, viewmodel kick/sway/bob/sprint/reload poses,
+  ADS with zoom and slower mouse, red-dot sight, muzzle flash, tracers, impact puffs per surface,
+  bullet holes, synthesised gun sounds, hit marker (white body, gold head, red kill) with sounds,
+  dynamic crosshair that shows the real spread, ammo, health, damage flash, kill and down notices.
+- Three practice targets (12, 32 and 51 m) that fall and stand back up after 3 s.
+- Mixamo licence review recorded (not used). Shader warm-up at spawn; ENet timeout raised.
+
+**Test results** (Godot 4.7.2, this Mac)
+- Unit: `57 tests, 0 failed assertions` (12 new rifle/hitbox/history tests).
+- Network: `27 checks, 0 failed` x3 runs: 4/4 confirmed target hits; lag compensation 3/3 hits on
+  a strafing player seen 0.53 m behind the server; 3 x 25 HP on server and victim's client;
+  headshot kill; respawn with full HP and ammo; a 160-frame fire flood fired 7 rounds in 1 s.
+- Frame rate, host alone, Medium, sustained fire: hip 161 fps (worst 24.5 ms), aimed 153 fps (worst
+  18.7 ms). With a second client window on the same GPU, occasional stalls up to ~110 ms remain.
+- Autoplay (old world): 28 ok, `AUTOPLAY PASS`.
+
+**Known defects**
+- Rifle, hands and players are placeholder shapes; sounds are synthesised.
+- The click that captures the mouse can also fire a shot.
+- Viewmodel can clip into walls when standing against them.
+
+**Next**: owner tries the rifle in two windows and approves or adjusts the feel; then step 3+.

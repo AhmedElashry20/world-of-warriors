@@ -10,15 +10,19 @@ const CROUCH := 4
 const WALK := 8
 const FIRE := 16
 const AIM := 32
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM
+const RELOAD := 64
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD
 const PITCH_LIMIT := 1.45
-const FIELDS := 6
+const FIELDS := 7
 
 var seq: int = 0
 var move := Vector2.ZERO
 var yaw: float = 0.0
 var pitch: float = 0.0
 var buttons: int = 0
+## Server tick (fractional) at which this client was drawing other players when it made this
+## input. The server checks shots against that moment and limits how far back it goes.
+var view_tick: float = 0.0
 
 
 func has(button: int) -> bool:
@@ -26,7 +30,7 @@ func has(button: int) -> bool:
 
 
 func to_array() -> Array:
-	return [seq, move.x, move.y, yaw, pitch, buttons]
+	return [seq, move.x, move.y, yaw, pitch, buttons, view_tick]
 
 
 ## Returns null when the payload is not a well-formed input frame.
@@ -36,7 +40,7 @@ static func from_array(a: Variant) -> NetInput:
 	var arr: Array = a
 	if typeof(arr[0]) != TYPE_INT or typeof(arr[5]) != TYPE_INT:
 		return null
-	for i in range(1, 5):
+	for i in [1, 2, 3, 4, 6]:
 		if not typeof(arr[i]) in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(arr[i])):
 			return null
 	var f := NetInput.new()
@@ -45,4 +49,5 @@ static func from_array(a: Variant) -> NetInput:
 	f.yaw = wrapf(float(arr[3]), -PI, PI)
 	f.pitch = clampf(float(arr[4]), -PITCH_LIMIT, PITCH_LIMIT)
 	f.buttons = int(arr[5]) & ALL_BUTTONS
+	f.view_tick = float(arr[6])
 	return f

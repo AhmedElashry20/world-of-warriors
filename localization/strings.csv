@@ -229,6 +229,11 @@ range.version_mismatch,The server runs a different version,السيرفر يعم
 range.players,Players: {n},اللاعبون: {n}
 range.ping,Ping: {ms} ms,البينج: {ms} ms
 range.fps,{fps} FPS,{fps} إطار/ث
-range.hint,WASD move · Shift sprint · C crouch · Space jump · Esc menu,WASD للحركة · Shift للجري · C للانحناء · Space للقفز · Esc للقائمة
+range.hint,WASD move · Shift sprint · C crouch · Space jump · Left mouse fire · Right mouse aim · R reload · Esc menu,WASD للحركة · Shift للجري · C للانحناء · Space للقفز · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · Esc للقائمة
 range.resume,Resume,متابعة
 range.leave,Leave the range,مغادرة الميدان
+range.health,Health,الصحة
+range.reloading,Reloading…,إعادة التلقيم…
+range.down,You are down — back in a moment,سقطت — ترجع خلال لحظات
+range.kill,Eliminated,إسقاط
+weapon.rifle,Assault rifle,بندقية هجومية

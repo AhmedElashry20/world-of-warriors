@@ -19,15 +19,16 @@ func test_input_round_trip() -> void:
 func test_input_rejects_malformed() -> void:
 	check(NetInput.from_array(null) == null, "null rejected")
 	check(NetInput.from_array("x") == null, "string rejected")
-	check(NetInput.from_array([1, 0.0, 0.0, 0.0, 0.0]) == null, "short array rejected")
-	check(NetInput.from_array([1.5, 0.0, 0.0, 0.0, 0.0, 0]) == null, "float seq rejected")
-	check(NetInput.from_array([1, "a", 0.0, 0.0, 0.0, 0]) == null, "string axis rejected")
-	check(NetInput.from_array([1, NAN, 0.0, 0.0, 0.0, 0]) == null, "NaN rejected")
-	check(NetInput.from_array([1, INF, 0.0, 0.0, 0.0, 0]) == null, "infinity rejected")
+	check(NetInput.from_array([1, 0.0, 0.0, 0.0, 0.0, 0]) == null, "short array rejected")
+	check(NetInput.from_array([1.5, 0.0, 0.0, 0.0, 0.0, 0, 0.0]) == null, "float seq rejected")
+	check(NetInput.from_array([1, "a", 0.0, 0.0, 0.0, 0, 0.0]) == null, "string axis rejected")
+	check(NetInput.from_array([1, NAN, 0.0, 0.0, 0.0, 0, 0.0]) == null, "NaN rejected")
+	check(NetInput.from_array([1, INF, 0.0, 0.0, 0.0, 0, 0.0]) == null, "infinity rejected")
+	check(NetInput.from_array([1, 0.0, 0.0, 0.0, 0.0, 0, NAN]) == null, "NaN view tick rejected")
 
 
 func test_input_clamps_cheats() -> void:
-	var g := NetInput.from_array([7, 1000.0, -1000.0, 50.0, 9.0, 0xFFFF])
+	var g := NetInput.from_array([7, 1000.0, -1000.0, 50.0, 9.0, 0xFFFF, 0.0])
 	check_near(g.move.length(), 1.0, "move clamped to unit length")
 	check(g.yaw >= -PI and g.yaw <= PI, "yaw wrapped")
 	check_near(g.pitch, NetInput.PITCH_LIMIT, "pitch clamped")
@@ -49,6 +50,8 @@ func test_wish_speeds_follow_balance() -> void:
 	check_near(FpsMovement.wish_speed(_frame(Vector2(1, 0), NetInput.SPRINT), c), c.run_speed, "no sprint sideways")
 	check_near(FpsMovement.wish_speed(_frame(fwd, NetInput.CROUCH | NetInput.SPRINT), c), c.crouch_speed, "crouch wins")
 	check_near(FpsMovement.wish_speed(_frame(fwd, NetInput.WALK), c), c.walk_speed, "walk")
+	check_near(FpsMovement.wish_speed(_frame(fwd, NetInput.SPRINT | NetInput.FIRE), c), c.run_speed, "firing stops sprint")
+	check_near(FpsMovement.wish_speed(_frame(fwd, NetInput.AIM), c, 0.7), c.run_speed * 0.7, "aiming slows")
 
 
 func test_velocity_converges_and_jumps() -> void:

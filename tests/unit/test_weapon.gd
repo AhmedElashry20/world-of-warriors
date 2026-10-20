@@ -1,0 +1,155 @@
+extends TestCase
+## Rifle rules: fire rate, magazine, reload, aim-down-sights, spread, recoil, damage, hit geometry.
+
+const DT := 1.0 / 60.0
+
+
+func _rifle() -> WeaponData:
+	return load("res://data/weapons/rifle.tres")
+
+
+func _in(buttons: int, seq: int = 1) -> NetInput:
+	var f := NetInput.new()
+	f.seq = seq
+	f.buttons = buttons
+	return f
+
+
+## Holds the given buttons for `seconds`, returning the number of shots fired.
+func _hold(w: WeaponSim, buttons: int, seconds: float, speed: float = 0.0) -> int:
+	var shots := 0
+	for i in int(round(seconds / DT)):
+		shots += (w.step(_in(buttons, i), DT, speed, true, false, 4.6, 7)["shots"] as Array).size()
+	return shots
+
+
+func test_rifle_data_loads() -> void:
+	var r := _rifle()
+	check(r != null, "data/weapons/rifle.tres loads")
+	check_near(r.fire_interval(), 0.08, "750 rpm is one shot per 80 ms")
+
+
+func test_fire_rate_matches_rpm() -> void:
+	var w := WeaponSim.new(_rifle())
+	var shots := _hold(w, NetInput.FIRE, 1.0)
+	check(shots >= 12 and shots <= 13, "about 12.5 shots in one second at 750 rpm (got %d)" % shots)
+	check_eq(w.ammo, 30 - shots, "each shot uses a round")
+
+
+func test_magazine_empties_then_reloads() -> void:
+	var r := _rifle()
+	var w := WeaponSim.new(r)
+	var shots := _hold(w, NetInput.FIRE, 3.0)
+	check_eq(shots, 30, "a full magazine and no more")
+	check(w.is_reloading(), "holding the trigger on empty starts a reload")
+	_hold(w, 0, r.reload_empty_time + 0.1)
+	check_eq(w.ammo, 30, "magazine refilled")
+	check_eq(w.reserve, r.reserve - 30, "reserve paid for it")
+
+
+func test_cannot_fire_while_reloading_or_sprinting() -> void:
+	var w := WeaponSim.new(_rifle())
+	_hold(w, NetInput.FIRE, 0.2)
+	w.step(_in(NetInput.RELOAD), DT, 0.0, true, false, 4.6, 1)
+	check(w.is_reloading(), "R starts a reload with a partly used magazine")
+	check_eq(_hold(w, NetInput.FIRE, 0.5), 0, "no shots during the reload")
+	var s := WeaponSim.new(_rifle())
+	var shots := 0
+	for i in 30:
+		shots += (s.step(_in(NetInput.FIRE), DT, 7.0, true, true, 4.6, 1)["shots"] as Array).size()
+	check_eq(shots, 0, "no shots while sprinting")
+
+
+func test_dry_fire_when_out_of_everything() -> void:
+	var w := WeaponSim.new(_rifle())
+	w.ammo = 0
+	w.reserve = 0
+	var r := w.step(_in(NetInput.FIRE), DT, 0.0, true, false, 4.6, 1)
+	check(r["dry"] and (r["shots"] as Array).is_empty(), "click, no shot")
+
+
+func test_ads_tightens_spread_and_takes_time() -> void:
+	var r := _rifle()
+	var w := WeaponSim.new(r)
+	var hip := w.spread(0.0, true, false, 4.6)
+	_hold(w, NetInput.AIM, r.ads_time * 0.5)
+	check(w.ads > 0.3 and w.ads < 0.7, "half way after half the ADS time (%.2f)" % w.ads)
+	_hold(w, NetInput.AIM, r.ads_time)
+	check_near(w.ads, 1.0, "fully aimed")
+	var aimed := w.spread(0.0, true, false, 4.6)
+	check(aimed < hip * 0.2, "aiming down sights is far more accurate (%.2f vs %.2f deg)" % [aimed, hip])
+	check(w.spread(4.6, true, false, 4.6) > aimed, "moving adds spread")
+	check(w.spread(0.0, false, false, 4.6) > aimed, "jumping adds spread")
+	var still := WeaponSim.new(r)
+	check(still.spread(0.0, true, true, 4.6) < still.spread(0.0, true, false, 4.6), "crouching reduces spread")
+
+
+func test_recoil_climbs_and_settles() -> void:
+	var w := WeaponSim.new(_rifle())
+	_hold(w, NetInput.FIRE, 0.5)
+	check(w.recoil.x > 2.0, "sustained fire climbs (%.2f deg)" % w.recoil.x)
+	check(w.recoil.x <= WeaponSim.MAX_RECOIL_UP, "climb is capped")
+	_hold(w, 0, 1.0)
+	check(w.recoil.length() < 0.1, "released trigger settles back (%.3f deg)" % w.recoil.length())
+
+
+func test_first_shot_follows_the_crosshair_when_aimed() -> void:
+	var r := _rifle()
+	var w := WeaponSim.new(r)
+	_hold(w, NetInput.AIM, r.ads_time + 0.05)
+	var res := w.step(_in(NetInput.FIRE | NetInput.AIM), DT, 0.0, true, false, 4.6, 99)
+	var shot: Vector2 = res["shots"][0]
+	check(shot.length() <= deg_to_rad(r.spread_ads) + 1e-5, "first aimed shot lands inside the ADS cone")
+
+
+func test_shots_are_deterministic() -> void:
+	var a := WeaponSim.new(_rifle())
+	var b := WeaponSim.new(_rifle())
+	var sa := []
+	var sb := []
+	for i in 40:
+		sa.append_array(a.step(_in(NetInput.FIRE, i), DT, 3.0, true, false, 4.6, 1234 + i)["shots"])
+		sb.append_array(b.step(_in(NetInput.FIRE, i), DT, 3.0, true, false, 4.6, 1234 + i)["shots"])
+	check(sa == sb and not sa.is_empty(), "same inputs and seeds give the same bullets")
+	check(a.to_array() == b.to_array(), "same state afterwards")
+	var c := WeaponSim.new(_rifle())
+	c.from_array(a.to_array())
+	check(c.to_array() == a.to_array(), "state round-trips for reconciliation")
+
+
+func test_damage_falloff_and_headshots() -> void:
+	var r := _rifle()
+	check_near(r.damage_at(10.0, false), 25.0, "full damage close")
+	check_near(r.damage_at(10.0, true), 50.0, "headshot x2")
+	check_near(r.damage_at(200.0, false), 25.0 * 0.7, "far shots keep 70%")
+	check(r.damage_at(50.0, false) < 25.0 and r.damage_at(50.0, false) > 17.5, "linear in between")
+	var hp := 80 + 4 * 5
+	check_eq(hp, 100, "range players have 100 HP (80 + 4 x Endurance 5)")
+	check_eq(ceili(hp / r.damage_at(10.0, false)), 4, "four body shots kill up close")
+	check_eq(ceili(hp / r.damage_at(10.0, true)), 2, "two headshots kill up close")
+
+
+func test_hitboxes() -> void:
+	var feet := Vector3(0, 0, -10)
+	var o := Vector3(0, 1.62, 0)
+	var head := Hitscan.hit_player(o, Vector3(0, 0, -1), feet, false, 100.0)
+	check(not head.is_empty() and head["head"], "eye-level shot hits the head")
+	check_near(head["dist"], 10.0 - Hitscan.HEAD_RADIUS, "at the right distance", 0.01)
+	var body := Hitscan.hit_player(Vector3(0, 1.0, 0), Vector3(0, 0, -1), feet, false, 100.0)
+	check(not body.is_empty() and not body["head"], "chest shot hits the body")
+	check(Hitscan.hit_player(Vector3(0.6, 1.0, 0), Vector3(0, 0, -1), feet, false, 100.0).is_empty(), "shot past the side misses")
+	check(Hitscan.hit_player(o, Vector3(0, 0, -1), feet, true, 100.0).is_empty(), "crouched target ducks under an eye-level shot")
+	check(Hitscan.hit_player(o, Vector3(0, 0, -1), feet, false, 5.0).is_empty(), "out of range misses")
+	check(Hitscan.direction(0.0, 0.0).is_equal_approx(Vector3(0, 0, -1)), "yaw 0 looks along -Z")
+
+
+func test_pose_history_interpolates() -> void:
+	var h := PoseHistory.new()
+	for t in 10:
+		h.record(100 + t, Vector3(t, 0, 0), false, true)
+	var s := h.sample(104.5)
+	check((s[0] as Vector3).is_equal_approx(Vector3(4.5, 0, 0)), "half way between ticks")
+	check((h.sample(50.0)[0] as Vector3).is_equal_approx(Vector3.ZERO), "clamped to the oldest")
+	for t in 100:
+		h.record(200 + t, Vector3.ZERO, false, true)
+	check_eq(h.oldest_tick(), 300 - PoseHistory.MAX_TICKS, "keeps one second")

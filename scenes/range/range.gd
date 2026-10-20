@@ -10,10 +10,17 @@ extends Node3D
 ## broadcasts snapshots. The owning client predicts its own body and replays unacknowledged
 ## inputs on top of each snapshot; other bodies are drawn INTERP_DELAY in the past, between two
 ## snapshots. Survival systems (needs, injury, saves) stay single-player for now.
+##
+## Shooting: the weapon is part of the same input-driven simulation (WeaponSim). The server alone
+## decides hits: it rewinds the other players to the tick the shooter was looking at (lag
+## compensation, at most MAX_REWIND_TICKS back), applies damage, and confirms hits to the shooter.
+## The shooter's client predicts its own shots so recoil, sound and tracers are instant.
 
 signal status_changed(key: String)
+## Server-confirmed hit by the local player (for the hit marker).
+signal hit_confirmed(head: bool, killed: bool)
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
 const SNAPSHOT_EVERY := 2
@@ -27,11 +34,21 @@ const MAX_QUEUE := 30
 const BURST_TICKS := 15.0
 const MAX_STEPS_PER_TICK := 4
 const MAX_PENDING := 120
+## ENet drops a peer that stays silent for timeout_min ms (5 s by default). A first launch on this
+## Mac can freeze for seconds while shaders compile, which dropped clients right after joining.
+const PEER_TIMEOUT_MIN_MS := 15000
+const PEER_TIMEOUT_MAX_MS := 30000
 const MAP_HALF := 75.0
 const HDRI := "res://assets/hdri/goegap_2k.hdr"
 ## Brightest pixel of the HDRI (measured): the sun, at 46.8 degrees elevation.
 const SUN_U := 0.607
 const SUN_V := 0.240
+const WEAPON := "res://data/weapons/rifle.tres"
+const RESPAWN_TIME := 3.0
+## Half a second: shots are checked against where targets were up to this far in the past.
+const MAX_REWIND_TICKS := 30
+## Practice targets: steel silhouettes with the same hitboxes as a standing player.
+const TARGETS: Array[Vector3] = [Vector3(-3, 0, 6), Vector3(5, 0, -12), Vector3(0, 2.5, -31)]
 
 ## "server", "host" or "client". Empty means: read GameState.net_launch.
 @export var mode := ""
@@ -43,6 +60,7 @@ var input_source: Callable
 var ui_enabled := true
 
 var cfg: BalanceConfig
+var weapon_data: WeaponData
 var status := "range.connecting"
 ## peer id -> NetPlayer, on every machine.
 var players: Dictionary = {}
@@ -67,6 +85,9 @@ var _players_root: Node3D
 var _sun: DirectionalLight3D
 var _env: Environment
 var _hud: RangeHud
+var _fx: RangeFx
+## Practice targets, the same on every machine: [feet, hp, alive, respawn_left, visual node].
+var _targets: Array = []
 
 
 class _Peer:
@@ -82,12 +103,16 @@ class _Peer:
 
 func _ready() -> void:
 	cfg = GameState.config if GameState.config else BalanceConfig.new()
+	weapon_data = load(WEAPON)
 	if mode == "":
 		var l: Dictionary = GameState.net_launch
 		mode = String(l.get("mode", "host"))
 		address = String(l.get("address", address))
 		port = int(l.get("port", port))
 	_build_world()
+	if not is_server_only():
+		_fx = RangeFx.new()
+		add_child(_fx)
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)
@@ -129,6 +154,11 @@ func ping_ms() -> int:
 	return int(peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 
+func ui_sound(sound: String, volume_db: float = 0.0) -> void:
+	if _fx:
+		_fx.play_2d(sound, volume_db)
+
+
 func _set_status(key: String) -> void:
 	status = key
 	print("[range:%s] %s" % [mode, key])
@@ -157,6 +187,13 @@ func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
 		# The player body is created after the hello with a matching protocol.
 		_peers[id] = _Peer.new()
+		_relax_timeout(id)
+
+
+func _relax_timeout(id: int) -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer and peer.get_peer(id):
+		peer.get_peer(id).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -212,7 +249,7 @@ func _server_tick(dt: float) -> void:
 		var steps := 0
 		while ps.tokens >= 1.0 and not ps.queue.is_empty() and steps < MAX_STEPS_PER_TICK:
 			var f: NetInput = ps.queue.pop_front()
-			ps.player.simulate(f, dt)
+			_run_server_input(ps.player, f, dt, f.view_tick)
 			ps.last_done = f.seq
 			ps.tokens -= 1.0
 			steps += 1
@@ -220,8 +257,21 @@ func _server_tick(dt: float) -> void:
 		var f := _sample_input()
 		f.seq = _next_seq
 		_next_seq += 1
-		local_player.simulate(f, dt)
+		_local_effects(_run_server_input(local_player, f, dt, float(_tick)))
 	_tick += 1
+	for id in players:
+		var p: NetPlayer = players[id]
+		if not p.alive:
+			p.respawn_left -= dt
+			if p.respawn_left <= 0.0:
+				p.respawn(_spawn_point(randi() % 8))
+		p.history.record(_tick, p.global_position, p.crouching, p.alive)
+	for t in _targets:
+		if not t[2]:
+			t[3] -= dt
+			if t[3] <= 0.0:
+				t[1] = NetPlayer.MAX_HP
+				t[2] = true
 	if _tick % SNAPSHOT_EVERY == 0:
 		var states := []
 		for id in _peers:
@@ -230,20 +280,117 @@ func _server_tick(dt: float) -> void:
 				var s := ps.player.snapshot()
 				s.append(ps.last_done)
 				states.append(s)
-		_rpc_snapshot.rpc(_tick, states)
+		_rpc_snapshot.rpc(_tick, states, _target_states())
+		_update_target_visuals()
+
+
+## Simulates one input frame on the server and resolves any shots it fired.
+func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -> Dictionary:
+	var res := p.simulate(f, dt)
+	for aim: Vector2 in res["shots"]:
+		_server_shot(p, aim, view_tick)
+	return res
+
+
+func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
+	var data := shooter.weapon.data
+	var origin := shooter.eye_position()
+	var dir := Hitscan.direction(aim.x, aim.y)
+	var world := _world_ray(origin, dir, data.max_range)
+	var max_d: float = world["dist"]
+	var vt := clampf(view_tick, float(_tick - MAX_REWIND_TICKS), float(_tick))
+	var best := {}
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p == shooter or not p.alive:
+			continue
+		var pose := p.history.sample(vt)
+		if pose.is_empty() or not pose[2]:
+			continue
+		var h := Hitscan.hit_player(origin, dir, pose[0], pose[1], max_d)
+		if not h.is_empty() and (best.is_empty() or h["dist"] < best["dist"]):
+			best = h
+			best["player"] = p
+	for i in _targets.size():
+		var t: Array = _targets[i]
+		if not t[2]:
+			continue
+		var h := Hitscan.hit_player(origin, dir, t[0], false, max_d)
+		if not h.is_empty() and (best.is_empty() or h["dist"] < best["dist"]):
+			best = h
+			best["target"] = i
+	var surface: int = world["surface"]
+	var normal: Vector3 = world["normal"]
+	var dist := max_d
+	if not best.is_empty():
+		dist = best["dist"]
+		normal = -dir
+		var dmg := data.damage_at(dist, best["head"])
+		var killed := false
+		if best.has("player"):
+			var v: NetPlayer = best["player"]
+			v.hp = maxf(v.hp - dmg, 0.0)
+			killed = v.hp <= 0.0
+			if killed:
+				v.alive = false
+				v.respawn_left = RESPAWN_TIME
+			surface = RangeFx.Surface.FLESH
+		else:
+			var t: Array = _targets[best["target"]]
+			t[1] = maxf(t[1] - dmg, 0.0)
+			killed = t[1] <= 0.0
+			if killed:
+				t[2] = false
+				t[3] = RESPAWN_TIME
+			surface = RangeFx.Surface.CONCRETE
+		_notify_hit(shooter.peer_id, best["head"], killed)
+	var end := origin + dir * dist
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal)
+	if mode == "host" and shooter != local_player:
+		_show_remote_shot(shooter.peer_id, origin, end, surface, normal)
+
+
+## {"dist", "normal", "surface"} for the first static surface along the ray (or max range).
+func _world_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty():
+		return {"dist": max_range, "normal": -dir, "surface": RangeFx.Surface.NONE}
+	var col: Object = r["collider"]
+	return {"dist": origin.distance_to(r["position"]), "normal": r["normal"],
+		"surface": col.get_meta("surface", RangeFx.Surface.CONCRETE) if col else RangeFx.Surface.NONE}
+
+
+func _notify_hit(peer: int, head: bool, killed: bool) -> void:
+	if peer == multiplayer.get_unique_id():
+		hit_confirmed.emit(head, killed)
+	else:
+		_rpc_hit.rpc_id(peer, head, killed)
+
+
+func _target_states() -> Array:
+	var out := []
+	for t in _targets:
+		out.append([t[1], 1 if t[2] else 0])
+	return out
 
 
 func _spawn(id: int, local: bool) -> NetPlayer:
 	var p := NetPlayer.new()
-	p.setup(id, cfg, local)
-	var i := players.size()
-	var a := float(i) * 2.399
-	p.position = Vector3(sin(a) * 4.0, 0.05, 20.0 + cos(a) * 4.0)
+	p.setup(id, cfg, weapon_data, local)
+	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
 	if local:
 		local_player = p
+		if _fx and p.camera:
+			_fx.warm_up.call_deferred(p.camera)
 	return p
+
+
+func _spawn_point(i: int) -> Vector3:
+	var a := float(i) * 2.399
+	return Vector3(sin(a) * 4.0, 0.05, 20.0 + cos(a) * 4.0)
 
 
 func _despawn(id: int) -> void:
@@ -268,6 +415,7 @@ func _start_client() -> void:
 
 
 func _on_connected() -> void:
+	_relax_timeout(1)
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 
@@ -277,8 +425,19 @@ func _rpc_rejected(reason: String) -> void:
 	_set_status(reason)
 
 
+@rpc("authority", "call_remote", "reliable")
+func _rpc_hit(head: bool, killed: bool) -> void:
+	hit_confirmed.emit(head, killed)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3) -> void:
+	if shooter != multiplayer.get_unique_id():
+		_show_remote_shot(shooter, origin, end, surface, normal)
+
+
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_snapshot(tick: int, states: Array) -> void:
+func _rpc_snapshot(tick: int, states: Array, targets: Array) -> void:
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return
@@ -305,12 +464,78 @@ func _rpc_snapshot(tick: int, states: Array) -> void:
 	for id in players.keys():
 		if not seen.has(id):
 			_despawn(id)
+	for i in mini(targets.size(), _targets.size()):
+		_targets[i][1] = targets[i][0]
+		_targets[i][2] = targets[i][1] == 1
+	_update_target_visuals()
+
+
+## Effects of our own freshly predicted step (never of replays): shots, reload and dry-fire sounds.
+func _local_effects(res: Dictionary) -> void:
+	if _fx == null or local_player == null:
+		return
+	var w := local_player.weapon
+	if res.get("reload_started", false):
+		_fx.play_2d("mag_out", -4.0)
+		var total := w.reload_left
+		get_tree().create_timer(total * 0.55).timeout.connect(func() -> void: _fx.play_2d("mag_in", -3.0))
+		if w.ammo == 0:
+			get_tree().create_timer(total * 0.85).timeout.connect(func() -> void: _fx.play_2d("bolt", -3.0))
+	if res.get("dry", false):
+		_fx.play_2d("dry_fire", -6.0)
+	for aim: Vector2 in res["shots"]:
+		var origin := local_player.eye_position()
+		var dir := Hitscan.direction(aim.x, aim.y)
+		var world := _world_ray(origin, dir, weapon_data.max_range)
+		var dist: float = world["dist"]
+		var surface: int = world["surface"]
+		var normal: Vector3 = world["normal"]
+		# Predicted against what we see; the server's answer decides damage and the hit marker.
+		for id in players:
+			var p: NetPlayer = players[id]
+			if p == local_player or not p.alive:
+				continue
+			var h := Hitscan.hit_player(origin, dir, p.global_position, p.crouching, dist)
+			if not h.is_empty():
+				dist = h["dist"]
+				surface = RangeFx.Surface.FLESH
+				normal = -dir
+		for t in _targets:
+			if t[2]:
+				var h := Hitscan.hit_player(origin, dir, t[0], false, dist)
+				if not h.is_empty():
+					dist = h["dist"]
+					surface = RangeFx.Surface.CONCRETE
+					normal = -dir
+		var vm := local_player.viewmodel
+		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
+		_fx.play_2d("rifle_shot_%d" % (randi() % 4 + 1), -2.0, 0.04)
+		if vm:
+			vm.fire(weapon_data, w.ads)
+		local_player.kick(deg_to_rad(weapon_data.camera_punch))
+
+
+func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3) -> void:
+	if _fx == null:
+		return
+	var p: NetPlayer = players.get(shooter)
+	var muzzle := p.muzzle_position() if p else origin
+	_fx.muzzle_flash(muzzle, (end - origin).normalized())
+	_fx.shot(muzzle, end, surface, normal)
+	_fx.play_3d("rifle_shot_%d" % (randi() % 4 + 1), muzzle, 2.0)
+
+
+func _update_target_visuals() -> void:
+	for t in _targets:
+		var n: Node3D = t[4]
+		if n:
+			n.set_meta("down", not t[2])
 
 
 ## Accept the server's state for our body, then replay the inputs it has not processed yet.
 ## Must run inside a physics tick.
 func _reconcile(s: Array) -> void:
-	var ack: int = s[11]
+	var ack: int = s[NetPlayer.S_ACK]
 	while not _pending.is_empty() and _pending[0].seq <= ack:
 		_pending.pop_front()
 	var before := local_player.global_position
@@ -330,7 +555,8 @@ func _client_tick(dt: float) -> void:
 	var f := _sample_input()
 	f.seq = _next_seq
 	_next_seq += 1
-	local_player.simulate(f, dt)
+	f.view_tick = _render_time * Engine.physics_ticks_per_second
+	_local_effects(local_player.simulate(f, dt))
 	_pending.append(f)
 	if _pending.size() > MAX_PENDING:
 		_pending.pop_front()
@@ -368,6 +594,8 @@ func _interpolate_remotes(dt: float) -> void:
 		p.yaw = lerp_angle(sa[7], sb[7], t)
 		p.pitch = lerpf(sa[8], sb[8], t)
 		p.crouching = (sb if t > 0.5 else sa)[10] == 1
+		p.alive = sb[NetPlayer.S_ALIVE] == 1
+		p.hp = sb[NetPlayer.S_HP]
 
 
 # --- Shared -----------------------------------------------------------------
@@ -384,6 +612,10 @@ func _physics_process(_dt: float) -> void:
 func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
+	for t in _targets:
+		var n: Node3D = t[4]
+		if n:
+			n.rotation.x = lerpf(n.rotation.x, -1.45 if n.get_meta("down", false) else 0.0, 1.0 - exp(-12.0 * dt))
 
 
 func _online() -> bool:
@@ -398,9 +630,14 @@ func _tick_dt() -> float:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := Settings.mouse_sensitivity * 0.01
-		_look_yaw -= event.relative.x * s
-		_look_pitch -= event.relative.y * s * (-1.0 if Settings.invert_y else 1.0)
-		_look_pitch = clampf(_look_pitch, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+		if local_player:
+			# Zoomed in, the same hand movement turns the view less (matches the FOV change).
+			s *= lerpf(1.0, weapon_data.ads_fov_factor, local_player.weapon.ads)
+		var d := Vector2(-event.relative.x * s, -event.relative.y * s * (-1.0 if Settings.invert_y else 1.0))
+		_look_yaw += d.x
+		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+		if local_player and local_player.viewmodel:
+			local_player.viewmodel.add_look(d)
 
 
 func _sample_input() -> NetInput:
@@ -417,6 +654,9 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") else 0
 		f.buttons |= NetInput.CROUCH if Input.is_action_pressed("crouch") else 0
 		f.buttons |= NetInput.WALK if Input.is_action_pressed("walk") else 0
+		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") else 0
+		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
+		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
 	f.yaw = wrapf(_look_yaw, -PI, PI)
 	f.pitch = _look_pitch
 	return f
@@ -429,7 +669,7 @@ func _sample_input() -> NetInput:
 func _build_world() -> void:
 	var ground := _pbr_material("gravelly_sand", 2.5)
 	var concrete := _pbr_material("concrete_wall_008", 3.0)
-	_box(Vector3(0.0, -0.5, 0.0), Vector3(MAP_HALF * 2.0, 1.0, MAP_HALF * 2.0), ground)
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(MAP_HALF * 2.0, 1.0, MAP_HALF * 2.0), ground, RangeFx.Surface.SAND)
 	# Perimeter walls.
 	for side: Vector3 in [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]:
 		var along_x := side.z != 0.0
@@ -449,8 +689,12 @@ func _build_world() -> void:
 	# Ramp onto the platform at z = -30.
 	var ramp := _box(Vector3(0, 1.25, -22.5), Vector3(4, 0.4, 7.4), concrete)
 	ramp.rotation.x = atan2(2.5, 7.0)
+	for pos in TARGETS:
+		_targets.append([pos, NetPlayer.MAX_HP, true, 0.0, null])
 	if is_server_only():
 		return
+	for t in _targets:
+		t[4] = _target_visual(t[0])
 
 	_sun = DirectionalLight3D.new()
 	_sun.basis = Basis.looking_at(-sun_direction())
@@ -507,9 +751,10 @@ func _apply_graphics() -> void:
 	_env.glow_enabled = q == 2
 
 
-func _box(pos: Vector3, size: Vector3, mat: Material) -> StaticBody3D:
+func _box(pos: Vector3, size: Vector3, mat: Material, surface: int = RangeFx.Surface.CONCRETE) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = pos
+	body.set_meta("surface", surface)
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -525,6 +770,45 @@ func _box(pos: Vector3, size: Vector3, mat: Material) -> StaticBody3D:
 	mi.material_override = mat
 	body.add_child(mi)
 	return body
+
+
+## Steel silhouette on a stand, shaped like the player hitboxes; it tips back when knocked down.
+func _target_visual(feet: Vector3) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = feet
+	add_child(pivot)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color("c4692f")
+	steel.metallic = 0.4
+	steel.roughness = 0.55
+	var body := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = Hitscan.BODY_RADIUS
+	cap.height = Hitscan.BODY_TOP_STAND - Hitscan.BODY_BOTTOM + Hitscan.BODY_RADIUS * 2.0
+	body.mesh = cap
+	body.position.y = (Hitscan.BODY_TOP_STAND + Hitscan.BODY_BOTTOM) * 0.5
+	body.scale.z = 0.35
+	body.material_override = steel
+	pivot.add_child(body)
+	var head := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = Hitscan.HEAD_RADIUS
+	sph.height = Hitscan.HEAD_RADIUS * 2.0
+	head.mesh = sph
+	head.position.y = Hitscan.HEAD_STAND
+	head.material_override = steel
+	pivot.add_child(head)
+	var base := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.6, 0.08, 0.4)
+	base.mesh = bm
+	base.position.y = 0.04
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("2b2b2b")
+	base.material_override = dark
+	add_child(base)
+	base.global_position = feet + Vector3(0, 0.04, 0)
+	return pivot
 
 
 ## Poly Haven PBR set (albedo, OpenGL normal, roughness), world-aligned so the scale is true on
