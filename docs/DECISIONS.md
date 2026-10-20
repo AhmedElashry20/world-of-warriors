@@ -65,3 +65,13 @@ Measured in the range with a host window (1280×720, vsync off) and a client win
 R9 M370X: Low ~300 fps, Medium ~180–207 fps (worst frame 8–10 ms, no frame over 18 ms),
 High ~123–167 fps with rare spikes. Medium leaves about 3× the frame time needed for 60 fps, room for
 weapons and effects. High: MSAA 2× + glow. Medium: shadows to 50 m. Low: no shadows, 75% 3D scale.
+
+## 2026-10-20 — Git LFS on, first CC0 art in the range (step 1.5)
+
+- git-lfs 3.8.0 installed from the official release (checksum verified) into `~/.local/bin`,
+  enabled for this repo only (`git lfs install --local`). Tracked: jpg, png, hdr, exr, wav, ogg, glb.
+- Range art: Poly Haven CC0 HDRI (Goegap) + two 2K PBR sets (ground, concrete). The sun light is
+  aimed from the HDRI's measured sun position, so shadows match the sky picture.
+- Frame rate after the change (host 1280×720 vsync off + client window): Low ~205 fps,
+  Medium ~117 fps (worst 10.6 ms, 0 frames over 18 ms), High ~96 fps. Medium stays the default
+  (about 2× the frame time needed for 60 fps).

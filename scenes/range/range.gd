@@ -28,6 +28,10 @@ const BURST_TICKS := 15.0
 const MAX_STEPS_PER_TICK := 4
 const MAX_PENDING := 120
 const MAP_HALF := 75.0
+const HDRI := "res://assets/hdri/goegap_2k.hdr"
+## Brightest pixel of the HDRI (measured): the sun, at 46.8 degrees elevation.
+const SUN_U := 0.607
+const SUN_V := 0.240
 
 ## "server", "host" or "client". Empty means: read GameState.net_launch.
 @export var mode := ""
@@ -421,63 +425,73 @@ func _sample_input() -> NetInput:
 # --- World ------------------------------------------------------------------
 
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
+## A dedicated server builds only the colliders.
 func _build_world() -> void:
-	var grid := _grid_material(Color("7d776c"), Color("625d54"), 1.0)
-	_box(Vector3(0.0, -0.5, 0.0), Vector3(MAP_HALF * 2.0, 1.0, MAP_HALF * 2.0), grid)
-	var wall := _grid_material(Color("a39c90"), Color("8a8378"), 1.0)
-	var crate := _grid_material(Color("7a6a52"), Color("5e523f"), 1.0)
+	var ground := _pbr_material("gravelly_sand", 2.5)
+	var concrete := _pbr_material("concrete_wall_008", 3.0)
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(MAP_HALF * 2.0, 1.0, MAP_HALF * 2.0), ground)
 	# Perimeter walls.
 	for side: Vector3 in [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]:
 		var along_x := side.z != 0.0
 		var size := Vector3(MAP_HALF * 2.0, 4.0, 1.0) if along_x else Vector3(1.0, 4.0, MAP_HALF * 2.0)
-		_box(side * MAP_HALF + Vector3(0, 2.0, 0), size, wall)
-	# Cover: low walls, crates and a raised platform with a ramp.
+		_box(side * MAP_HALF + Vector3(0, 2.0, 0), size, concrete)
+	# Cover: low walls, blocks and a raised platform with a ramp.
 	var cover := [
-		[Vector3(-8, 0.6, 6), Vector3(4, 1.2, 0.4), wall], [Vector3(8, 0.6, 6), Vector3(4, 1.2, 0.4), wall],
-		[Vector3(0, 1.0, -4), Vector3(0.6, 2.0, 6), wall], [Vector3(-14, 0.75, -10), Vector3(1.5, 1.5, 1.5), crate],
-		[Vector3(-12.4, 0.75, -10), Vector3(1.5, 1.5, 1.5), crate], [Vector3(-13.2, 2.25, -10), Vector3(1.5, 1.5, 1.5), crate],
-		[Vector3(14, 0.75, -12), Vector3(1.5, 1.5, 1.5), crate], [Vector3(16, 0.5, 2), Vector3(3, 1.0, 3), crate],
-		[Vector3(-20, 1.5, 12), Vector3(6, 3.0, 6), wall], [Vector3(22, 2.0, -24), Vector3(10, 4.0, 0.6), wall],
-		[Vector3(0, 1.25, -30), Vector3(12, 2.5, 8), wall],
+		[Vector3(-8, 0.6, 6), Vector3(4, 1.2, 0.4)], [Vector3(8, 0.6, 6), Vector3(4, 1.2, 0.4)],
+		[Vector3(0, 1.0, -4), Vector3(0.6, 2.0, 6)], [Vector3(-14, 0.75, -10), Vector3(1.5, 1.5, 1.5)],
+		[Vector3(-12.4, 0.75, -10), Vector3(1.5, 1.5, 1.5)], [Vector3(-13.2, 2.25, -10), Vector3(1.5, 1.5, 1.5)],
+		[Vector3(14, 0.75, -12), Vector3(1.5, 1.5, 1.5)], [Vector3(16, 0.5, 2), Vector3(3, 1.0, 3)],
+		[Vector3(-20, 1.5, 12), Vector3(6, 3.0, 6)], [Vector3(22, 2.0, -24), Vector3(10, 4.0, 0.6)],
+		[Vector3(0, 1.25, -30), Vector3(12, 2.5, 8)],
 	]
 	for c in cover:
-		_box(c[0], c[1], c[2])
+		_box(c[0], c[1], concrete)
 	# Ramp onto the platform at z = -30.
-	var ramp := _box(Vector3(0, 1.25, -22.5), Vector3(4, 0.4, 7.4), wall)
+	var ramp := _box(Vector3(0, 1.25, -22.5), Vector3(4, 0.4, 7.4), concrete)
 	ramp.rotation.x = atan2(2.5, 7.0)
+	if is_server_only():
+		return
 
 	_sun = DirectionalLight3D.new()
-	_sun.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-35), 0)
-	_sun.light_energy = 1.0
-	_sun.light_color = Color("fff1dc")
+	_sun.basis = Basis.looking_at(-sun_direction())
+	_sun.light_energy = 1.1
+	_sun.light_color = Color("fff0d8")
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("4a7bb5")
-	sky_mat.sky_horizon_color = Color("c9c0ae")
-	sky_mat.ground_horizon_color = Color("c9c0ae")
-	sky_mat.ground_bottom_color = Color("4a4236")
+	var sky_mat := PanoramaSkyMaterial.new()
+	sky_mat.panorama = load(HDRI)
+	# The ground is lit by the sun light at a good exposure; this lifts the sky (and the shade it
+	# lights) to match the HDRI's reference render.
+	sky_mat.energy_multiplier = 1.8
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
-	# A fixed ambient colour: sky ambient includes the sun disc and washes the floor out.
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("a7b0bb")
-	_env.ambient_light_energy = 0.45
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_energy = 0.6
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.95
+	_env.tonemap_exposure = 0.9
 	_env.fog_enabled = true
-	_env.fog_density = 0.002
-	_env.fog_light_color = sky_mat.sky_horizon_color
-	_env.fog_sky_affect = 0.15
+	_env.fog_density = 0.0015
+	_env.fog_light_color = Color("c8bfae")
+	_env.fog_sky_affect = 0.0
 	_env.glow_intensity = 0.3
 	_env.glow_hdr_threshold = 1.2
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
+
+
+## Direction towards the sun in the HDRI, so the light and shadows match the sky picture.
+static func sun_direction() -> Vector3:
+	var az := SUN_U * TAU - PI
+	var el := (0.5 - SUN_V) * PI
+	# Matches Godot's panorama lookup; checked by aiming the camera at it (tools/range_probe.gd).
+	return Vector3(-sin(az) * cos(el), sin(el), cos(az) * cos(el))
 
 
 ## Quality tiers. Low leaves the most frame-time headroom; see docs/PROGRESS.md for measurements.
@@ -501,30 +515,32 @@ func _box(pos: Vector3, size: Vector3, mat: Material) -> StaticBody3D:
 	shape.size = size
 	col.shape = shape
 	body.add_child(col)
+	add_child(body)
+	if mat == null:
+		return body
 	var mi := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mi.mesh = mesh
 	mi.material_override = mat
 	body.add_child(mi)
-	add_child(body)
 	return body
 
 
-## Greybox grid: one line per metre, world-aligned so every surface shows true scale.
-func _grid_material(base: Color, line: Color, metres: float) -> StandardMaterial3D:
-	var img := Image.create(64, 64, true, Image.FORMAT_RGB8)
-	img.fill(base)
-	for i in 64:
-		for w in 2:
-			img.set_pixel(i, w, line)
-			img.set_pixel(w, i, line)
-	img.generate_mipmaps()
+## Poly Haven PBR set (albedo, OpenGL normal, roughness), world-aligned so the scale is true on
+## every surface. Null on a dedicated server, which has nothing to draw.
+func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
+	if is_server_only():
+		return null
+	var path := "res://assets/textures/%s/%s_%%s_2k.jpg" % [set_name, set_name]
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.albedo_texture = load(path % "diff")
+	m.normal_enabled = true
+	m.normal_texture = load(path % "nor_gl")
+	m.roughness_texture = load(path % "rough")
+	m.roughness = 1.0
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / metres
-	m.roughness = 0.9
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m

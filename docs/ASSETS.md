@@ -12,8 +12,18 @@ textures, animations or sounds have been bought or downloaded yet.
 
 Licensed in the repo: IBM Plex Sans Arabic (SIL OFL 1.1, `assets/fonts/OFL-IBMPlexSansArabic.txt`).
 
-The online range (`scenes/range/`) is greybox only: code-built boxes with a generated 1 m grid
-texture and a procedural sky. Temporary CC0 assets (owner-approved 2026-10-20) will be listed below
-with source URL, author and licence when added.
+## Temporary CC0 assets (owner-approved 2026-10-20)
+
+Downloaded 2026-10-20 from Poly Haven. Licence: **CC0 1.0** (public domain, no attribution
+required; credited anyway). Stored with Git LFS. Used by the online range (`scenes/range/range.gd`).
+
+| File(s) | Asset | Author | Source |
+|---|---|---|---|
+| `assets/hdri/goegap_2k.hdr` | Goegap HDRI, 2K (sky and ambient light; sun measured at 46.8° elevation) | Greg Zaal | https://polyhaven.com/a/goegap |
+| `assets/textures/gravelly_sand/gravelly_sand_{diff,nor_gl,rough}_2k.jpg` | Gravelly Sand, 2K PBR (ground, 2.5 m tile) | Dario Barresi | https://polyhaven.com/a/gravelly_sand |
+| `assets/textures/concrete_wall_008/concrete_wall_008_{diff,nor_gl,rough}_2k.jpg` | Concrete Wall 008, 2K PBR (walls and cover, 3 m tile) | Dario Barresi (processing), Charlotte Baglioni (photography) | https://polyhaven.com/a/concrete_wall_008 |
+
+Import: textures VRAM-compressed (S3TC) with mipmaps, normal maps flagged as normal maps; the HDRI is
+imported lossless without mipmaps. Licence page: https://polyhaven.com/license
 
 Rule: every added asset records its source and licence in this file.

@@ -41,6 +41,14 @@ func _run() -> void:
 	while r.players.size() < 2:
 		await get_tree().process_frame
 	await get_tree().create_timer(2.0).timeout
+	# Look straight at the computed sun: the HDRI sun disc should sit under the crosshair.
+	var sun: Vector3 = r.sun_direction()
+	r._look_yaw = atan2(-sun.x, -sun.z)
+	r._look_pitch = asin(sun.y)
+	await get_tree().create_timer(1.0).timeout
+	_shot("range_sun_check")
+	r._look_yaw = 0.0
+	r._look_pitch = -0.08
 	var saved: int = Settings.graphics
 	for q in TIERS.size():
 		Settings.graphics = q

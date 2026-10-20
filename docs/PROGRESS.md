@@ -86,3 +86,16 @@ needs, terrain, wind, item_catalog, name_rules, save_migrations), `scenes/player
 
 **Next prioritized task**
 - Owner review of step 1, then step 2/3: weapon data, server hitscan with lag compensation.
+
+## 2026-10-20 — Step 1.5: first real art in the range
+
+**Completed**: Poly Haven CC0 HDRI sky (Goegap) with the sun light aimed from its measured sun
+position (checked by aiming the camera at it: the sun disc sits under the crosshair); 2K PBR
+ground (gravelly sand) and concrete for walls and cover; Git LFS set up. Dedicated servers skip all
+meshes and textures.
+
+**Test results**: unit `45 tests, 0 failed assertions`; network `11 checks, 0 failed`,
+`NET TEST PASS`; probe (host + client windows): Low ~205, Medium ~117 (worst 10.6 ms, 0 slow
+frames), High ~96 fps.
+
+**Next**: step 2, one automatic rifle with strong feel (recoil, sound, camera shake, hit marker, ADS).
