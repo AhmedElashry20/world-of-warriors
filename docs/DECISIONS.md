@@ -75,3 +75,34 @@ weapons and effects. High: MSAA 2× + glow. Medium: shadows to 50 m. Low: no sha
 - Frame rate after the change (host 1280×720 vsync off + client window): Low ~205 fps,
   Medium ~117 fps (worst 10.6 ms, 0 frames over 18 ms), High ~96 fps. Medium stays the default
   (about 2× the frame time needed for 60 fps).
+
+## 2026-10-20 — Mixamo licence review (not used yet)
+
+Reviewed before any use, as the owner asked. Adobe's own FAQ page (helpx.adobe.com/creative-cloud/
+faq/mixamo-faq.html) refused automated access (HTTP 403), so the text below comes from copies of
+that FAQ quoted on Adobe's community forum (2022) and a 2026 third-party guide. **The owner should
+read the current Adobe terms once (https://www.adobe.com/legal/terms.html) before we import any
+Mixamo file.**
+
+What the FAQ says:
+- Characters and animations are royalty free for personal, commercial and non-profit projects,
+  explicitly including video games and DLC. Credit is welcome but not required.
+- The one prohibition: **do not distribute the raw character or animation files** (no asset packs,
+  no engine "blueprints" that ship the raw files, no asset-store sales).
+- Files downloaded for a team may be used by all members of that project team, but not given to
+  customers or non-team members.
+- Mixamo content may not be used to train machine-learning models.
+- Adobe keeps the rights to its content; we keep the rights to our game.
+- Downloading needs an Adobe ID (the owner's account). The service is free but described in 2026 as
+  unmaintained, so it could change or close.
+
+Rules for this project if we use it:
+1. Raw Mixamo FBX files never go into a public repository or a public download. If this repository
+   is ever made public, raw Mixamo files stay out of it (separate private storage, imported only
+   into builds).
+2. Only animations baked into the shipped game build; no asset exports or mod kits with raw files.
+3. Every Mixamo file is listed in `docs/ASSETS.md` with the date it was downloaded.
+4. No use in any AI/ML training.
+
+Sources: https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400 ,
+https://app.cinevva.com/guides/free-character-animations-rigging
