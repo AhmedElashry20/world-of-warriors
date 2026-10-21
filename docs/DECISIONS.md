@@ -126,3 +126,22 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - ENet peer timeout raised to 15–30 s: first launches can freeze for seconds while shaders compile,
   which dropped a client right after joining in 2 of ~6 two-window runs.
 - Sounds are synthesised by our own script (no third-party audio) until licensed recordings exist.
+
+## 2026-10-21 — Visual pass (owner priority): range, lighting
+
+- New features are paused until the visuals are acceptable. The four fixes from the last review
+  (fire-rate guard, capture-click shot, shader warm-up screen + muzzle light, real CC0 sounds) are
+  queued, not started.
+- Range: deterministic heightmap terrain (same on server and clients; prediction depends on it),
+  Poly Haven CC0 props with simple collision (box, cylinder, convex hull, or exact mesh for the
+  fort), plants and generated grass without collision.
+- Imported Poly Haven textures must be set to VRAM compression with mipmaps: a headless import
+  leaves them lossless without mipmaps (276 MB of textures; 100 MB after the fix).
+- Lighting: AgX tonemapping, aerial-perspective fog with sun scatter and a low dust layer,
+  a mild teal/amber grade, softer shadows with a closer first split.
+- Weapon and FPS arms will come from Sketchfab (CC-BY) once the owner provides an API token; the
+  soldiers from Microsoft Rocketbox (MIT, military avatars) with IK to hold the rifle.
+- Frame-rate numbers on this Mac now vary a lot with background load: during the pass a model
+  training script (~190% CPU), a Colima VM (~150% CPU) and Unreal's ZenDashboard were running and
+  macOS reported CPU_Speed_Limit = 64. Solo host on Medium: 110–118 fps average, with occasional
+  stalls of 30–80 ms that also appeared with parts of the scene removed.

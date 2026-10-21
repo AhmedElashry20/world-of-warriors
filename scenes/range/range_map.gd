@@ -287,7 +287,7 @@ func _tuft_texture() -> ImageTexture:
 		var lean := rng.randf_range(-0.45, 0.45) * w
 		var height := rng.randf_range(0.45, 1.0) * w
 		# Dry straw: low saturation, from grey-green to pale gold.
-		var col := Color.from_hsv(rng.randf_range(0.1, 0.16), rng.randf_range(0.12, 0.32), rng.randf_range(0.5, 0.82))
+		var col := Color.from_hsv(rng.randf_range(0.1, 0.15), rng.randf_range(0.18, 0.38), rng.randf_range(0.4, 0.68))
 		var steps := int(height)
 		for s in steps:
 			var t := float(s) / steps

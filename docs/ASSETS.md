@@ -26,6 +26,38 @@ required; credited anyway). Stored with Git LFS. Used by the online range (`scen
 Import: textures VRAM-compressed (S3TC) with mipmaps, normal maps flagged as normal maps; the HDRI is
 imported lossless without mipmaps. Licence page: https://polyhaven.com/license
 
+## Poly Haven models (CC0 1.0), downloaded 2026-10-21
+
+Fetched with `tools/assets/fetch_polyhaven.py` (MD5-checked); the same credits are kept in
+`assets/models/polyhaven_credits.json`. Textures are imported VRAM-compressed with mipmaps.
+Used by `scenes/range/range_map.gd`.
+
+| Folder | Asset | Authors | Source |
+|---|---|---|---|
+| `assets/models/Barrel_01/` | Barrel_01 (2,682 tris, 1k textures) | Jorge Camacho | https://polyhaven.com/a/Barrel_01 |
+| `assets/models/ammo_box/` | Ammo Box (4,382 tris, 1k textures) | DanKit | https://polyhaven.com/a/ammo_box |
+| `assets/models/barrel_03/` | Barrel 03 (1,473 tris, 1k textures) | Serhii Khromov | https://polyhaven.com/a/barrel_03 |
+| `assets/models/concrete_road_barrier/` | Concrete Road Barrier (80,776 tris, 1k textures) | Amal Kumar | https://polyhaven.com/a/concrete_road_barrier |
+| `assets/models/concrete_road_barrier_02/` | Concrete Road Barrier 02 (42,578 tris, 1k textures) | Amal Kumar | https://polyhaven.com/a/concrete_road_barrier_02 |
+| `assets/models/dead_quiver_trunk/` | Dead Quiver Trunk (33,706 tris, 1k textures) | Dario Barresi, James Ray Cock, Rico Cilliers | https://polyhaven.com/a/dead_quiver_trunk |
+| `assets/models/dry_branches_medium_01/` | Dry Branches Medium 01 (16,803 tris, 1k textures) | Rico Cilliers | https://polyhaven.com/a/dry_branches_medium_01 |
+| `assets/models/metal_jerrycan/` | Metal Jerrycan (20,022 tris, 1k textures) | Sean Buckley | https://polyhaven.com/a/metal_jerrycan |
+| `assets/models/modular_fort_01/` | Modular Fort 01 (28,218 tris, 1k textures) | Rico Cilliers | https://polyhaven.com/a/modular_fort_01 |
+| `assets/models/namaqualand_boulder_02/` | Namaqualand Boulder 02 (183,681 tris, 1k textures) | Greg Zaal, Rico Cilliers | https://polyhaven.com/a/namaqualand_boulder_02 |
+| `assets/models/namaqualand_boulder_04/` | Namaqualand Boulder 04 (110,746 tris, 1k textures) | Jenelle van Heerden | https://polyhaven.com/a/namaqualand_boulder_04 |
+| `assets/models/namaqualand_boulder_05/` | Namaqualand Boulder 05 (117,622 tris, 1k textures) | Dario Barresi, Jenelle van Heerden | https://polyhaven.com/a/namaqualand_boulder_05 |
+| `assets/models/namaqualand_stones_01/` | Namaqualand Stones 01 (106,602 tris, 1k textures) | Greg Zaal, Jenelle van Heerden | https://polyhaven.com/a/namaqualand_stones_01 |
+| `assets/models/quiver_tree_01/` | Quiver Tree 01 (269,522 tris, 1k textures) | Dario Barresi, James Ray Cock, Rico Cilliers | https://polyhaven.com/a/quiver_tree_01 |
+| `assets/models/shrub_02/` | Shrub 02 (52,317 tris, 1k textures) | Rico Cilliers | https://polyhaven.com/a/shrub_02 |
+| `assets/models/wild_rooibos_bush/` | Wild Rooibos Bush (76,521 tris, 1k textures) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/wild_rooibos_bush |
+
+## Our own generated assets (2026-10-21)
+
+| What | Source |
+|---|---|
+| Dry grass tuft texture and mesh | Generated in code (`RangeMap._tuft_texture`, `_tuft_mesh`) |
+| Desert terrain heightmap | Generated from fixed-seed noise (`RangeMap.height_at`) |
+
 ## Our own generated assets (2026-10-20)
 
 | File(s) | What | Source |

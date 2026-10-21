@@ -685,16 +685,18 @@ func _build_world() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.basis = Basis.looking_at(-sun_direction())
-	_sun.light_energy = 1.1
-	_sun.light_color = Color("fff0d8")
+	_sun.light_energy = 1.55
+	_sun.light_color = Color("fff0dc")
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# More shadow resolution near the player; soft edges; less acne on the scanned rocks.
+	_sun.directional_shadow_split_1 = 0.18
+	_sun.shadow_blur = 1.3
+	_sun.shadow_normal_bias = 1.4
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
 	var sky_mat := PanoramaSkyMaterial.new()
 	sky_mat.panorama = load(HDRI)
-	# The ground is lit by the sun light at a good exposure; this lifts the sky (and the shade it
-	# lights) to match the HDRI's reference render.
-	sky_mat.energy_multiplier = 1.8
+	sky_mat.energy_multiplier = 1.6
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -702,19 +704,46 @@ func _build_world() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_energy = 0.6
+	_env.ambient_light_energy = 0.7
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.9
+	# AgX rolls off highlights like film and keeps the desert from turning orange.
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = 0.95
+	_env.tonemap_agx_contrast = 1.3
+	# Distance haze takes the sky colour (aerial perspective) and glows towards the sun; a thin
+	# dusty layer hugs the ground.
 	_env.fog_enabled = true
-	_env.fog_density = 0.0015
-	_env.fog_light_color = Color("c8bfae")
-	_env.fog_sky_affect = 0.0
+	_env.fog_density = 0.0042
+	_env.fog_light_color = Color("d9ccb5")
+	_env.fog_sun_scatter = 0.35
+	_env.fog_aerial_perspective = 0.55
+	_env.fog_sky_affect = 0.2
+	_env.fog_height = 1.5
+	_env.fog_height_density = 0.025
+	# Grade: slightly less saturation, a touch more contrast, cool shadows and warm highlights.
+	_env.adjustment_enabled = true
+	_env.adjustment_contrast = 1.08
+	_env.adjustment_saturation = 1.0
+	_env.adjustment_color_correction = _grade_curve()
 	_env.glow_intensity = 0.3
 	_env.glow_hdr_threshold = 1.2
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
+
+
+## Per-channel curve: red lifted in the highlights, blue lifted in the shadows (teal and amber).
+func _grade_curve() -> GradientTexture1D:
+	var g := Gradient.new()
+	g.set_offset(0, 0.0)
+	g.set_color(0, Color(0.0, 0.012, 0.03))
+	g.set_offset(1, 1.0)
+	g.set_color(1, Color(1.0, 0.985, 0.94))
+	g.add_point(0.5, Color(0.51, 0.495, 0.47))
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	t.width = 256
+	return t
 
 
 ## Direction towards the sun in the HDRI, so the light and shadows match the sky picture.
@@ -731,7 +760,8 @@ func _apply_graphics() -> void:
 		return
 	var q := Settings.graphics
 	_sun.shadow_enabled = q >= 1
-	_sun.directional_shadow_max_distance = 50.0 if q == 1 else 90.0
+	_sun.directional_shadow_max_distance = 60.0 if q == 1 else 100.0
+	_sun.directional_shadow_blend_splits = q == 2
 	get_viewport().msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = 0.75 if q == 0 else 1.0
 	# Switch the scanned rocks and plants to simpler LODs sooner on the lower tiers.

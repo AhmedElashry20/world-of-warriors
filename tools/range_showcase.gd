@@ -91,8 +91,6 @@ func _run() -> void:
 	var worst := 0.0
 	var slow := 0
 	var t := 0.0
-	var vp := get_viewport().get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(vp, true)
 	while t < 6.0:
 		await get_tree().process_frame
 		var dt := get_process_delta_time()
@@ -101,13 +99,13 @@ func _run() -> void:
 		worst = maxf(worst, dt)
 		slow += 1 if dt > 1.0 / 55.0 else 0
 		if dt > 0.03:
-			print("    slow frame %.0f ms at %.2f s: process %.1f ms, physics %.1f ms, render cpu %.1f ms, gpu %.1f ms" % [dt * 1000.0, t,
-				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-				RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)])
+			print("    slow frame %.0f ms at %.2f s" % [dt * 1000.0, t])
 	print("  showcase medium  %6.1f fps avg   worst frame %5.1f ms   frames over 18 ms: %d of %d   draw calls %d   primitives %.0fk   objects %d" % [frames / t,
 		worst * 1000.0, slow, frames, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+	print("  video memory %.0f MB (textures %.0f MB, buffers %.0f MB)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
 	print("SHOWCASE DONE")
 	get_tree().process_frame.disconnect(keep_open)
 	r.leave()
