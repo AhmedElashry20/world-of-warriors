@@ -161,3 +161,25 @@ the CPU (CPU speed limit 62%). Video memory 276 MB -> 100 MB of textures after t
 **Next**: rifle + FPS arms from Sketchfab (CC-BY, credited), the same rifle on the soldiers;
 then the queued fixes (fire-rate guard, capture-click shot, loading-screen warm-up + muzzle light,
 real CC0 sounds) once the owner approves.
+
+## 2026-10-21 — The town and its people
+
+**Completed**: walled Najdi-style town map (`--wow-map=town`, menu "Host the town"): procedural
+houses, wall with gates and towers, watchtower, market of 16 stalls with Poly Haven goods, well,
+benches, desert outside. Server-simulated townspeople (14) with steering and activities (shop,
+sit, talk in turns, look around, wait), Rocketbox civilians with per-person clips, speed-matched
+walking, random phase; near people animate every frame (fix for the owner's "not smooth" report).
+Server tells clients the map on connect (protocol 3).
+
+**Test results**: unit `61 tests, 0 failed assertions` (town determinism, spawns, routes, a
+3-minute townsfolk simulation: max acceleration within limits, everyone shops/sits/talks, rare
+overlaps); network `27 checks, 0 failed`; a second window joined the town (connecting -> loading ->
+connected). Frame rate on Medium with the training script and Unreal's ZenDashboard running (CPU
+limit 62%): square 42–49 fps, street 84–90 fps; without townspeople the square ran 62 fps.
+
+**Known defects**: civilians wear Rocketbox casual clothes (placeholder); townspeople cannot be
+shot and do not block players; no house interiors; the sitting pose on benches is not yet checked
+up close; frame rate in the square is below 60 under the current background load.
+
+**Next**: reference images from the owner (places, people, clothing) to set the town's look and
+traditional dress; Sketchfab token for the rifle and FPS arms; queued fixes.
