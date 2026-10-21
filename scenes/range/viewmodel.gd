@@ -21,7 +21,8 @@ const HIP_ROT := Vector3(0.04, 0.09, 0.07)
 const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
-const SHOULDERS := Vector3(0.0, -0.24, 0.12)
+## Like most shooters, the shoulders sit a little ahead of the eye so both hands reach the rifle.
+const SHOULDERS := Vector3(0.0, -0.27, -0.1)
 const CHEST_REST := Vector3(0.0, 0.221, 0.022)
 ## Finger and thumb curl round the grips (radians per joint).
 const FINGER_CURL := 0.9
@@ -127,11 +128,15 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_mag.global_transform = _root.global_transform * _mag_rest.translated(mag_drop)
 	var to_mag := clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0))
 	_left_target.position = _fore.lerp(_mag_centre + mag_drop + Vector3(-0.03, -0.04, 0.0), to_mag)
-	# The shoulders stay put under the camera while the rifle moves in front of them.
-	_arms.position = transform.affine_inverse() * SHOULDERS - Basis(Vector3.UP, PI) * CHEST_REST
+	place_arms()
 
 	_flash_t -= dt
 	_flash.visible = _flash_t > 0.0
+
+
+## The shoulders stay put under the camera while the rifle moves in front of them.
+func place_arms() -> void:
+	_arms.position = transform.affine_inverse() * SHOULDERS - Basis(Vector3.UP, PI) * CHEST_REST
 
 
 ## Draws the flash once at spawn so its shader compiles then, not on the first shot.

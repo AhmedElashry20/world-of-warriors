@@ -38,6 +38,7 @@ func _run() -> void:
 		for i in 4:
 			vm.position = vm._hip_pose.lerp(vm._ads_pose, a)
 			vm.rotation = vm.HIP_ROT * (1.0 - a)
+			vm.place_arms()
 			vm._left_target.position = vm._fore
 			await process_frame
 		await RenderingServer.frame_post_draw
