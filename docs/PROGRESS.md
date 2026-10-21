@@ -127,3 +127,37 @@ frames), High ~96 fps.
 - Viewmodel can clip into walls when standing against them.
 
 **Next**: owner tries the rifle in two windows and approves or adjusts the feel; then step 3+.
+
+## 2026-10-21 — Visual pass (owner priority), parts 3, 4 and 2 done; part 1 waits for a token
+
+**Completed**
+- Range: deterministic desert heightmap with dunes, Poly Haven CC0 rocks, barriers, barrels, ammo
+  boxes, a stone fort backdrop, quiver trees, shrubs, stones; generated dry grass; anti-tiling
+  terrain shader; LOD threshold per tier; model textures VRAM-compressed with mipmaps.
+- Lighting: AgX tonemapping, aerial-perspective fog with sun scatter and a ground dust layer,
+  teal/amber grade, softer shadows with a closer first split.
+- Soldiers: Microsoft Rocketbox Military_Male_01 (MIT) with idle/walk/run/sprint/crouch mocap
+  blended by speed and two-bone IK holding the rifle; flag patch removed from the texture.
+- Tools: `tools/range_showcase.gd` (fixed views + Medium frame rate), `tools/soldier_preview.gd`,
+  `tools/assets/fetch_polyhaven.py`. Before/after screenshots in `docs/screens/2026-10-21_visual/`.
+- Before/after page for the owner: https://claude.ai/artifact/1JUmS7wwTkt6xoFy4nzF1S
+
+**Test results**: unit `57 tests, 0 failed assertions`; network `27 checks, 0 failed` (after each
+part). Frame rate on Medium (host window alone): 110–118 fps average with 30–80 ms stalls earlier in
+the day; 32–39 fps in the last runs while a training script, a Colima VM and ZenDashboard were using
+the CPU (CPU speed limit 62%). Video memory 276 MB -> 100 MB of textures after the import fix.
+
+**Known defects**
+- Weapon and FPS arms are still the code-built placeholder (Sketchfab token needed).
+- Third-person rifle is a placeholder bar; no fire/recoil animation on the soldiers yet.
+- A second window takes ~12 s to connect on a cold start (shader compilation); this is the reason
+  for the queued loading-screen warm-up.
+- The showcase close-up sometimes catches the other soldier before its yaw arrives.
+
+**Manual steps for the owner**
+- Send a Sketchfab API token (sketchfab.com/settings/password) to unlock the rifle and FPS arms.
+- For a clean 60 fps check, stop the training script, Colima and ZenDashboard first.
+
+**Next**: rifle + FPS arms from Sketchfab (CC-BY, credited), the same rifle on the soldiers;
+then the queued fixes (fire-rate guard, capture-click shot, loading-screen warm-up + muzzle light,
+real CC0 sounds) once the owner approves.
