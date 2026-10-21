@@ -20,6 +20,8 @@ TITLES = {
     "town_egypt_rural": "قرية مصرية", "men_thobe": "الثوب", "men_shemagh": "الشماغ والكوفية", "men_galabeya": "الجلابية",
     "men_bedouin": "البدو", "women_abaya": "العباية", "place_souq": "سوق (خان الخليلي)", "place_oasis": "واحة (الأحساء)",
     "place_fort": "قلعة (المصمك)", "place_pyramids": "الأهرامات", "place_luxor": "معبد الأقصر", "place_dubai": "دبي",
+    "town_najdi_more": "عمارة نجدية (الطريف، أشيقر)", "town_hijazi_roshan": "رواشين جدة", "men_agal": "الغترة والعقال",
+    "men_bisht": "البشت (المشلح)",
 }
 
 
@@ -27,7 +29,7 @@ def parse_sources():
     rows = {}
     key = None
     for line in (REFS / "SOURCES.md").read_text().splitlines():
-        m = re.match(r"## (\w+): Category:(.+)", line)
+        m = re.match(r"## (\w+): (?:Category|Search):(.+)", line)
         if m:
             key = m.group(1)
             rows[key] = {"category": m.group(2), "items": []}
