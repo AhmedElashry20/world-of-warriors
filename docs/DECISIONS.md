@@ -168,3 +168,14 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   choppiness, so near people now animate every frame.
 - Civilian clothing is Rocketbox casual wear (placeholder). Traditional dress (thobe, shemagh,
   abaya) needs new character assets; the owner's reference images will decide the look.
+
+## 2026-10-21 — Setting: the Arab world; asset sources
+
+- The owner confirmed the game is set in the Arab world. Towns, dress and props follow that.
+- Free sources the owner pointed to: Poly Haven (already used, CC0) and ambientCG (CC0 textures
+  and materials). Weapons and FPS arms: Sketchfab, CC-BY only, credited. Downloading from
+  Sketchfab needs the owner's account (signed in) or API token; Claude does not create accounts
+  or enter passwords.
+- Chosen first: "Animated FPS hands (rifle animation pack)" by ccransh (CC-BY; arms by bumstrum,
+  rifle by doomsentinel, all to be credited). "Heavy Assault Rifle" was rejected: it is a sci-fi
+  design, not realistic.
