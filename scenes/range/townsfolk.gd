@@ -7,8 +7,13 @@ extends Node3D
 ## The server sends positions and actions ten times a second; clients draw them INTERP seconds
 ## in the past, interpolated. They do not take hits yet.
 
-const AVATARS := [["male_adult_02", false], ["male_adult_03", false], ["male_adult_05", false],
-	["male_adult_08", false], ["female_adult_04", true]]
+const AVATARS := [["male_adult_02", false], ["female_adult_01", true], ["male_adult_03", false],
+	["male_adult_05", false], ["female_adult_04", true], ["male_adult_08", false], ["male_adult_01", false],
+	["female_adult_02", true], ["male_adult_04", false]]
+## Thobe colours: mostly white, some in the off-whites, greys and browns of the winter cloth.
+const THOBES := [Color(0.86, 0.86, 0.84), Color(0.86, 0.86, 0.84), Color(0.86, 0.86, 0.84), Color(0.8, 0.78, 0.72),
+	Color(0.62, 0.57, 0.48), Color(0.5, 0.52, 0.55), Color(0.42, 0.33, 0.25)]
+const ABAYA := Color(0.03, 0.03, 0.035)
 const COUNT := 14
 const RING := 11.0
 const ACCEL := 1.6
@@ -54,6 +59,7 @@ func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, 
 			var a: Array = AVATARS[i % AVATARS.size()]
 			m.avatar_name = a[0]
 			m.female = a[1]
+			m.dress = look(i, a[1])
 			m.armed = false
 			m.variant = i / AVATARS.size() + i
 			m.manual_animation = true
@@ -62,6 +68,14 @@ func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, 
 			add_child(m)
 			_models.append(m)
 			_anim_debt.append(0.0)
+
+
+## What person `i` wears; the same on every client (it depends only on the index).
+static func look(i: int, female: bool) -> Dictionary:
+	if female:
+		return {"robe": ABAYA, "head": "tarha", "female": true}
+	var h := hash(i * 7919 + 13)
+	return {"robe": THOBES[h % THOBES.size()], "head": "shemagh" if (h / 7) % 9 < 4 else "ghutra"}
 
 
 # --- Server -----------------------------------------------------------------

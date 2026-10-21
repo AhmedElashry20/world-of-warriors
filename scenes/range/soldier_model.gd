@@ -56,6 +56,8 @@ var armed := true
 var female := false
 ## Picks this person's clip for each civilian role.
 var variant := 0
+## Traditional dress over the avatar (see Garment.dress); empty keeps the avatar's own clothes.
+var dress := {}
 var skeleton: Skeleton3D
 ## When set, the owner advances the animation itself with step_animation() (crowds use this to
 ## update distant people less often).
@@ -73,6 +75,8 @@ func _ready() -> void:
 	avatar.rotation.y = PI
 	skeleton = avatar.find_children("*", "Skeleton3D", true, false)[0]
 	for mi: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
+		if not dress.is_empty() and mi.skin:
+			Garment.dress(skeleton, mi, avatar_name, dress)
 		_apply_materials(mi)
 		mi.visibility_range_end = get_meta("far", 0.0)
 	_player = avatar.find_children("*", "AnimationPlayer", true, false)[0]
@@ -131,6 +135,9 @@ func _apply_materials(mi: MeshInstance3D) -> void:
 	var parts := ["body", "head", "helmet", "equipment", "opacity"]
 	var tex := DIR % avatar_name
 	for s in mi.mesh.get_surface_count():
+		if mi.get_surface_override_material(s):
+			# Already dressed (Garment).
+			continue
 		var m := mi.mesh.surface_get_material(s)
 		var surface_name: String = m.resource_name if m else ""
 		var part := ""

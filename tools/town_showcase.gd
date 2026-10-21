@@ -33,6 +33,9 @@ func _run() -> void:
 		f.yaw = bot["yaw"]
 		f.pitch = bot["pitch"]
 		return f
+	# macOS stops drawing a covered window: the shots would be stale and the frame rate meaningless.
+	get_window().always_on_top = true
+	DisplayServer.window_move_to_foreground()
 	await _wait(4.0)
 	if GameState.cli.has("town-movie"):
 		await _movie(r, bot)
@@ -68,6 +71,12 @@ func _run() -> void:
 		var worst := 0.0
 		var slow := 0
 		var t := 0.0
+		# The GPU and CPU time the frame itself took to render, which stays meaningful when the
+		# window is throttled by the system.
+		var vp := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		var gpu := 0.0
+		var cpu := 0.0
 		while t < 6.0:
 			await get_tree().process_frame
 			var dt := get_process_delta_time()
@@ -75,6 +84,9 @@ func _run() -> void:
 			frames += 1
 			worst = maxf(worst, dt)
 			slow += 1 if dt > 1.0 / 55.0 else 0
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		print("  town %-7s render: gpu %.2f ms  cpu %.2f ms per frame" % [place[0], gpu / frames, cpu / frames])
 		print("  town %-7s medium %6.1f fps avg   worst %5.1f ms   frames over 18 ms: %d of %d   draw calls %d   primitives %.0fk" % [place[0],
 			frames / t, worst * 1000.0, slow, frames, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
@@ -88,9 +100,6 @@ func _run() -> void:
 ## Lets the town run for a while so people are spread over their activities, then holds a
 ## view over the market and one over the benches, without the HUD or the rifle in frame.
 func _movie(r: Node, bot: Dictionary) -> void:
-	# macOS stops drawing a covered window, and Movie Maker would then repeat one frame.
-	get_window().always_on_top = true
-	DisplayServer.window_move_to_foreground()
 	var hud: CanvasLayer = r.get("_hud")
 	if hud:
 		hud.visible = false

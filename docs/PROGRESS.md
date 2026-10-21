@@ -183,3 +183,30 @@ up close; frame rate in the square is below 60 under the current background load
 
 **Next**: reference images from the owner (places, people, clothing) to set the town's look and
 traditional dress; Sketchfab token for the rifle and FPS arms; queued fixes.
+
+## 2026-10-21 — Reference images and traditional dress
+
+**Completed**: Wikimedia Commons references (95 images in `refs/`, sources in `refs/SOURCES.md`;
+a second pass of file searches for Najdi mud-brick, Jeddah roshan, agal and bisht). Townspeople
+now wear Gulf dress built in code (`scenes/range/garment.gd`): thobe with white ghutra or red
+shemagh and agal, abaya with tarha; 9 Rocketbox avatars (4 new: 2 women, 2 men). Texture imports
+fixed to VRAM compression with mipmaps. `tools/dress_preview.gd` renders the dressed avatars;
+`tools/town_showcase.gd` keeps its window on top and also prints the render time per frame.
+
+**Files**: scenes/range/garment.gd (new), soldier_model.gd (`dress`), townsfolk.gd (avatars,
+`look()`), tests/unit/test_dress.gd (new), tools/dress_preview.gd (new),
+tools/assets/fix_texture_imports.py (new), tools/refs/*, tools/town_showcase.gd, docs.
+Screenshots: docs/screens/2026-10-21_dress/.
+
+**Test results**: unit `64 tests, 0 failed assertions` (new: dress mesh bound to real bones,
+robe to the feet, head cloth over the crown, same clothes everywhere); network `27 checks, 0
+failed`. Town square on Medium (training script still running): 41–42 fps dressed vs 44 fps with
+the casual clothes (A/B in the same session); street 73–87 fps.
+
+**Known defects**: the robe skirt is skinned, not simulated: a trailing leg can show at the hem
+at full stride; jacket lapels of some avatars still shape the thobe's chest; the ghutra's face
+opening is square-cut; no bisht yet. The square stays below 60 fps on Medium under the current
+background load (CPU render time ~18 ms with ~330 draw calls), a problem that predates the dress.
+
+**Next**: bisht for elders; reduce draw calls in the square (merge market props) toward 60 fps;
+the queued weapon fixes (fire-rate guard, capture-click shot, warm-up + muzzle light, CC0 sounds).

@@ -190,3 +190,19 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - `CREDITS.md` lists every downloaded asset (name, author, link, licence, our changes); the fetch
   scripts regenerate it after each download. It will feed the in-game credits screen.
 - The Sketchfab API token lives in `~/.config/wow/sketchfab_token` (mode 600), never in the repo.
+
+## 2026-10-21 — Traditional dress built in code over Rocketbox (owner: "continue as you see fit")
+
+- No licence-clear rigged models of Gulf dress that share our skeleton were found, so the dress is
+  generated at run time (`Garment`) over the Rocketbox avatars, keeping their MIT motion clips:
+  the clothed part of the body surface becomes the robe (smoothed, pushed out), a skirt of rings
+  weighted between pelvis and legs hangs to the ankles, and a head cloth is fitted to the skull.
+- Everything is merged into the avatar's own mesh (one skinned instance, LODs regenerated): a
+  first version with separate parts cost the town square about 16 fps; merged, about 2.
+- Town looks: men in thobes (mostly white, some winter colours) with a white ghutra or a red
+  shemagh and black agal; women in a black abaya and tarha. Chosen per person index, so every
+  client shows the same clothes without extra network data.
+- Texture imports: textures under `assets/textures/` and `assets/characters/` are VRAM-compressed
+  with mipmaps (`tools/assets/fix_texture_imports.py`); a headless import had left them lossless
+  with no mipmaps (distant shimmer, ~3x video memory).
+- Reference folders `refs/` and `docs/` carry a `.gdignore` so Godot does not import them.

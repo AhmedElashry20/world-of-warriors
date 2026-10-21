@@ -88,10 +88,25 @@ Rule: every added asset records its source and licence in this file.
   brass_pot_01, jug_01, WoodenTable_02, painted_wooden_bench, folding_wooden_stool,
   old_military_crate, cement_bag, compost_bags, Lantern_01 (authors in the credits file).
 - Houses, town wall, towers, stalls and well are generated in code (our own work).
-- Microsoft Rocketbox (MIT) townspeople: Adults/Male_Adult_02, 03, 05, 08 and Female_Adult_04,
+- Microsoft Rocketbox (MIT) townspeople: Adults/Male_Adult_01, 02, 03, 04, 05, 08 and
+  Female_Adult_01, 02, 04 (01, 04 and the two women 01, 02 added 2026-10-21 for the dressed crowd),
   fetched with `tools/assets/fetch_rocketbox.py` (textures at 1K; roughness = inverted specular;
   hair from the opacity map). Clips (MIT): m/f walk variants, idles, look-around, waiting, talk,
   listen, thoughtful and chair-sitting clips listed in `scenes/range/soldier_model.gd`.
+
+## Traditional dress (2026-10-21)
+
+- Thobe, abaya, ghutra, shemagh, agal and tarha are generated in code over the Rocketbox avatars
+  (`scenes/range/garment.gd`, our own work); the red-and-white shemagh weave is drawn in code.
+- Cloth detail: Poly Haven "Terlenka" texture set (CC0 1.0, Rico Cilliers and colormass, 1K normal
+  and roughness; https://polyhaven.com/a/terlenka), credited in `CREDITS.md`.
+- Art direction from the Wikimedia Commons references in `refs/` (sources and licences in
+  `refs/SOURCES.md`); nothing from those images is copied into the game.
+
+## Reference images (art direction only, not game assets)
+
+`refs/` holds Wikimedia Commons photos fetched by `tools/refs/fetch_commons.py`, each with author,
+licence and source in `refs/SOURCES.md`. Godot ignores the folder (`refs/.gdignore`).
 
 ## Weapon and first-person arms (Sketchfab, CC-BY 4.0) — 2026-10-21
 
