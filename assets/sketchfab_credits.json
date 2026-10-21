@@ -1,0 +1,24 @@
+{
+  "weapons/rifle_acr": {
+    "title": "Adaptive Combat Rifle",
+    "author": "doomsentinel",
+    "author_url": "https://sketchfab.com/doomsentinel",
+    "licence": "CC Attribution",
+    "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/adaptive-combat-rifle-a18a8008a299430caa5f1fe05563c949",
+    "uid": "a18a8008a299430caa5f1fe05563c949",
+    "description_credits": "Contains separate models and textures for rifle, mag, scope and suppressor",
+    "changes": "Textures downscaled to 1-2K; embossed lettering on the magazine and receiver removed."
+  },
+  "weapons/fp_arms": {
+    "title": "FP arms",
+    "author": "DJMaesen",
+    "author_url": "https://sketchfab.com/bumstrum",
+    "licence": "CC Attribution",
+    "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+    "source": "https://sketchfab.com/3d-models/fp-arms-06ee1407117d4e5ab343becb4ee44bb6",
+    "uid": "06ee1407117d4e5ab343becb4ee44bb6",
+    "description_credits": "yet another set of first person arms ;)\n\n4kmaps",
+    "changes": "Textures downscaled to 2K."
+  }
+}

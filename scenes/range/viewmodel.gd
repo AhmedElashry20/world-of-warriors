@@ -1,25 +1,48 @@
 class_name Viewmodel
 extends Node3D
-## First-person rifle and hands, attached to the local camera. Presentation only: it reads the
+## First-person rifle and arms, attached to the local camera. Presentation only: it reads the
 ## predicted weapon state and never changes it. Motion layers: hip/ADS/sprint poses, mouse sway,
-## walk bob, a recoil spring per shot, and a reload animation driven by the reload timer.
-## Placeholder geometry built in code until licensed models arrive (docs/ASSETS.md).
+## walk bob, a recoil spring per shot, and a reload that drops the magazine.
+##
+## Rifle: "Adaptive Combat Rifle" by doomsentinel; arms: "FP arms" by DJMaesen (both CC-BY, see
+## CREDITS.md). The rifle is fitted at load time (its file is in centimetres with display copies);
+## the arms stay at the shoulders and two-bone IK puts the hands on the grip and the foregrip.
 
-const HIP := Vector3(0.12, -0.15, -0.4)
-## Sight centred on the camera axis: the red dot sits exactly under the crosshair.
-const DOT := Vector3(0.0, 0.096, -0.09)
-const ADS := Vector3(0.0, -0.096, -0.24)
-const SPRINT_POS := Vector3(0.16, -0.21, -0.36)
+const RIFLE_SCENE := "res://assets/weapons/rifle_acr/scene.gltf"
+const ARMS_SCENE := "res://assets/weapons/fp_arms/scene.gltf"
+const RIFLE_LENGTH := 0.84
+## Eye to sight when aiming down sights.
+const SIGHT_DISTANCE := 0.2
+## Hip pose relative to the aimed pose.
+const HIP_OFFSET := Vector3(0.19, -0.1, -0.2)
+## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
+## show, as in most shooters.
+const HIP_ROT := Vector3(0.04, 0.09, 0.07)
+const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
-const MUZZLE := Vector3(0.0, 0.012, -0.62)
-## No dynamic muzzle light: on this GPU an OmniLight3D stalled the Compatibility renderer for
-## about 145 ms on the first shot, even when warmed up or left on dimly (docs/DECISIONS.md).
+## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
+const SHOULDERS := Vector3(0.0, -0.24, 0.12)
+const CHEST_REST := Vector3(0.0, 0.221, 0.022)
+## Finger and thumb curl round the grips (radians per joint).
+const FINGER_CURL := 0.9
+const THUMB_CURL := 0.4
 ## Springs are integrated in small steps so a long frame cannot make them blow up.
 const SPRING_STEP := 1.0 / 120.0
 
 var _root: Node3D
-var _mag: Node3D
+var _mag: MeshInstance3D
+## The magazine's rest transform and centre, in _root space.
+var _mag_rest := Transform3D()
+var _mag_centre := Vector3.ZERO
 var _flash: MeshInstance3D
+var _arms: Node3D
+var _right_target: Marker3D
+var _left_target: Marker3D
+var _grip := Vector3.ZERO
+var _fore := Vector3.ZERO
+var _muzzle := Vector3(0, 0, -0.6)
+var _ads_pose := Vector3(0, -0.1, -0.25)
+var _hip_pose := Vector3(0.12, -0.15, -0.3)
 var _flash_t := 0.0
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
@@ -33,12 +56,17 @@ var _reload_total := 0.0
 func _ready() -> void:
 	_root = Node3D.new()
 	add_child(_root)
-	_build()
-	position = HIP
+	_build_rifle()
+	_build_flash()
+	_build_arms()
+	position = _hip_pose
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		# The rifle and arms would shadow the view; they cast none.
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func muzzle_global() -> Vector3:
-	return _root.global_transform * MUZZLE
+	return _root.global_transform * _muzzle
 
 
 ## Mouse movement this frame (radians), for sway.
@@ -87,74 +115,23 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_reload_total = 0.0
 	var dip := sin(clampf(reload, 0.0, 1.0) * PI)
 
-	var pose := HIP.lerp(ADS, ads).lerp(SPRINT_POS, _sprint)
-	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.06, 0.03) * dip
-	rotation = Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.35 * dip,
+	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
+	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
+	rotation = HIP_ROT * (1.0 - ads) + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.6 * dip + _kick.x * 0.03)
-	# Magazine drops out in the first half of the reload and seats in the second.
+		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03)
+	# Magazine drops out in the first half of the reload and seats in the second; the left hand
+	# goes with it.
 	var mag_out := clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0
-	_mag.position = Vector3(0.0, -0.075 - mag_out * 0.18, -0.12)
+	var mag_drop := Vector3(0.0, -0.2, 0.03) * mag_out
+	_mag.global_transform = _root.global_transform * _mag_rest.translated(mag_drop)
+	var to_mag := clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0))
+	_left_target.position = _fore.lerp(_mag_centre + mag_drop + Vector3(-0.03, -0.04, 0.0), to_mag)
+	# The shoulders stay put under the camera while the rifle moves in front of them.
+	_arms.position = transform.affine_inverse() * SHOULDERS - Basis(Vector3.UP, PI) * CHEST_REST
 
 	_flash_t -= dt
 	_flash.visible = _flash_t > 0.0
-
-
-func _build() -> void:
-	var metal := _mat(Color("2a2b2d"), 0.55, 0.4)
-	var polymer := _mat(Color("1d1e1f"), 0.0, 0.72)
-	var glove := _mat(Color("23211e"), 0.0, 0.9)
-	# Receiver and rail, barrel with muzzle brake, handguard, stock, grip.
-	_part(Vector3(0.05, 0.07, 0.28), Vector3(0, 0, -0.04), metal)
-	_part(Vector3(0.024, 0.012, 0.26), Vector3(0, 0.041, -0.06), metal)
-	_cyl(0.011, 0.36, Vector3(0, 0.012, -0.37), metal)
-	_cyl(0.017, 0.05, Vector3(0, 0.012, -0.585), metal)
-	_part(Vector3(0.056, 0.06, 0.26), Vector3(0, 0.008, -0.31), polymer)
-	_part(Vector3(0.04, 0.06, 0.16), Vector3(0, -0.01, 0.2), polymer)
-	var grip := _part(Vector3(0.03, 0.09, 0.042), Vector3(0, -0.075, 0.06), polymer)
-	grip.rotation.x = deg_to_rad(-18)
-	_mag = Node3D.new()
-	_root.add_child(_mag)
-	var mag := MeshInstance3D.new()
-	var mb := BoxMesh.new()
-	mb.size = Vector3(0.026, 0.14, 0.06)
-	mag.mesh = mb
-	mag.material_override = metal
-	mag.rotation.x = deg_to_rad(12)
-	mag.position.y = -0.05
-	_mag.add_child(mag)
-	# Red-dot sight: an open frame on a base, so the view through it stays clear.
-	_part(Vector3(0.034, 0.018, 0.05), Vector3(0, 0.056, -0.07), metal)
-	for x in [-0.0195, 0.0195]:
-		_part(Vector3(0.005, 0.062, 0.045), Vector3(x, 0.096, -0.07), polymer)
-	_part(Vector3(0.044, 0.006, 0.045), Vector3(0, 0.13, -0.07), polymer)
-	var dot := MeshInstance3D.new()
-	var dm := SphereMesh.new()
-	dm.radius = 0.0011
-	dm.height = 0.0022
-	dot.mesh = dm
-	var dmat := StandardMaterial3D.new()
-	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dmat.albedo_color = Color(1.0, 0.12, 0.08)
-	dot.material_override = dmat
-	dot.position = DOT
-	_root.add_child(dot)
-	# Gloved hands on the grip and handguard. Arms wait for a rigged model (docs/ASSETS.md).
-	var right := _part(Vector3(0.045, 0.05, 0.09), Vector3(0.0, -0.085, 0.07), glove)
-	right.rotation.x = deg_to_rad(-18)
-	_part(Vector3(0.055, 0.035, 0.09), Vector3(-0.01, -0.03, -0.32), glove)
-
-	_flash = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.26, 0.26)
-	_flash.mesh = q
-	_flash.material_override = RangeFx.flash_material()
-	_flash.position = MUZZLE + Vector3(0, 0, -0.06)
-	_flash.visible = false
-	_root.add_child(_flash)
-	# The rifle would shadow the view; it casts none. (It can still clip into walls up close.)
-	for mi in find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Draws the flash once at spawn so its shader compiles then, not on the first shot.
@@ -163,35 +140,135 @@ func warm_up() -> void:
 	_flash.scale = Vector3.ONE * 0.01
 
 
-func _part(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	mi.mesh = b
-	mi.position = pos
-	mi.material_override = mat
-	_root.add_child(mi)
-	return mi
+## Loads the rifle, keeps one of each part, and turns and scales it so the muzzle points down -Z,
+## the magazine hangs below, and it is `length` long, centred on `parent`'s origin. Returns the
+## parts and their bounds in `parent` space: {"mag": MeshInstance3D, "body", "scope", "fore",
+## "magbox": AABB}. Shared with the third-person soldiers.
+static func build_rifle(parent: Node3D, length: float) -> Dictionary:
+	var scene: Node3D = (load(RIFLE_SCENE) as PackedScene).instantiate()
+	var holder := Node3D.new()
+	parent.add_child(holder)
+	holder.add_child(scene)
+	var parts := {}
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var n := String(mi.name)
+		var key := ""
+		if n.begins_with("ACRRifle001"):
+			key = "body"
+		elif n.begins_with("Scope_"):
+			key = "scope"
+		elif n.begins_with("Foregrip_"):
+			key = "fore"
+		elif n.begins_with("Pmag_"):
+			key = "mag"
+		# The file also holds display copies, a ground plane and loose rounds; and the vertical
+		# foregrip is not mounted, so it stays hidden too (it only marks the handguard).
+		mi.visible = key != "" and key != "fore"
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key != "":
+			parts[key] = mi
+	var box := func(mi: MeshInstance3D, space: Node3D) -> AABB:
+		return space.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+	var body: AABB = box.call(parts["body"], holder)
+	var long_axis := body.get_longest_axis_index()
+	var fore_c: Vector3 = (box.call(parts["fore"], holder) as AABB).get_center()
+	var mag_c: Vector3 = (box.call(parts["mag"], holder) as AABB).get_center()
+	var fwd := Vector3.ZERO
+	fwd[long_axis] = signf(fore_c[long_axis] - body.get_center()[long_axis])
+	var rest := [0, 1, 2]
+	rest.erase(long_axis)
+	var off := mag_c - body.get_center()
+	var up_axis: int = rest[0] if absf(off[rest[0]]) > absf(off[rest[1]]) else rest[1]
+	var up := Vector3.ZERO
+	up[up_axis] = -signf(off[up_axis])
+	# Model axes -> parent axes: right -> X, up -> Y, forward -> -Z.
+	var to_parent := Basis(fwd.cross(up), up, -fwd).transposed()
+	holder.basis = to_parent.scaled(Vector3.ONE * (length / body.size[long_axis]))
+	holder.position = -(holder.basis * body.get_center())
+	return {"mag": parts["mag"], "body": box.call(parts["body"], parent), "scope": box.call(parts["scope"], parent),
+		"fore": box.call(parts["fore"], parent), "magbox": box.call(parts["mag"], parent)}
 
 
-func _cyl(radius: float, length: float, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = radius
-	c.bottom_radius = radius
-	c.height = length
-	c.radial_segments = 12
-	mi.mesh = c
-	mi.rotation.x = PI * 0.5
-	mi.position = pos
-	mi.material_override = mat
-	_root.add_child(mi)
-	return mi
+func _build_rifle() -> void:
+	var r := build_rifle(_root, RIFLE_LENGTH)
+	var b: AABB = r["body"]
+	var sc: AABB = r["scope"]
+	var fo: AABB = r["fore"]
+	var mg: AABB = r["magbox"]
+	_muzzle = Vector3(b.get_center().x, b.position.y + b.size.y * 0.72, b.position.z)
+	var sight := Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.62, sc.get_center().z)
+	# Wrist targets: behind and above the pistol grip, and under the handguard.
+	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
+	_fore = Vector3(fo.get_center().x - 0.035, fo.get_center().y - 0.045, fo.get_center().z + 0.03)
+	_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
+	_hip_pose = _ads_pose + HIP_OFFSET
+	_mag = r["mag"]
+	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
+	_mag_centre = mg.get_center()
 
 
-func _mat(c: Color, metallic: float, rough: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.metallic = metallic
-	m.roughness = rough
-	return m
+func _build_flash() -> void:
+	_flash = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.26, 0.26)
+	_flash.mesh = q
+	_flash.material_override = RangeFx.flash_material()
+	_flash.position = _muzzle + Vector3(0, 0, -0.06)
+	_flash.visible = false
+	_root.add_child(_flash)
+
+
+## The arms at the shoulders, with two-bone IK from shoulder to hand onto the rifle.
+func _build_arms() -> void:
+	_arms = (load(ARMS_SCENE) as PackedScene).instantiate()
+	add_child(_arms)
+	_arms.rotation.y = PI
+	var skel: Skeleton3D = _arms.find_children("*", "Skeleton3D", true, false)[0]
+	_right_target = Marker3D.new()
+	_right_target.position = _grip
+	_root.add_child(_right_target)
+	_left_target = Marker3D.new()
+	_left_target.position = _fore
+	_root.add_child(_left_target)
+	var right_pole := Marker3D.new()
+	right_pole.position = Vector3(0.45, -0.55, 0.1)
+	add_child(right_pole)
+	var left_pole := Marker3D.new()
+	left_pole.position = Vector3(-0.45, -0.55, -0.1)
+	add_child(left_pole)
+	var ik := TwoBoneIK3D.new()
+	skel.add_child(ik)
+	ik.setting_count = 2
+	ik.set_root_bone_name(0, "arm.R_021")
+	ik.set_middle_bone_name(0, "elbow.R_022")
+	ik.set_end_bone_name(0, "hand.R_024")
+	ik.set_target_node(0, ik.get_path_to(_right_target))
+	ik.set_pole_node(0, ik.get_path_to(right_pole))
+	ik.set_root_bone_name(1, "arm.L_01")
+	ik.set_middle_bone_name(1, "elbow.L_02")
+	ik.set_end_bone_name(1, "hand.L_04")
+	ik.set_target_node(1, ik.get_path_to(_left_target))
+	ik.set_pole_node(1, ik.get_path_to(left_pole))
+	# Hands: right palm against the pistol grip, fingers forward and down round it; left hand round
+	# the vertical foregrip. Then curl the fingers.
+	_right_target.basis = _hand_basis(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3))
+	_left_target.basis = _hand_basis(Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0))
+	var grip := GripPose.new()
+	skel.add_child(grip)
+	var fingers := func(side: String, ids: Array) -> PackedStringArray:
+		var out := PackedStringArray()
+		var names := ["pink1", "pink2", "pink3", "ring1", "ring2", "ring3", "middle1", "middle2", "middle3", "point1", "point2", "point3"]
+		for k in names.size():
+			out.append("%s.%s_%s" % [names[k], side, ids[k]])
+		return out
+	grip.add_hand(skel, "hand.R_024", fingers.call("R", ["026", "027", "028", "029", "030", "031", "032", "033", "034", "035", "036", "037"]),
+		PackedStringArray(["thumb1.R_038", "thumb2.R_039", "thumb3.R_040"]), _right_target, FINGER_CURL, THUMB_CURL)
+	grip.add_hand(skel, "hand.L_04", fingers.call("L", ["06", "07", "08", "09", "010", "011", "012", "013", "014", "015", "016", "017"]),
+		PackedStringArray(["thumb1.L_018", "thumb2.L_019", "thumb3.L_020"]), _left_target, FINGER_CURL, THUMB_CURL)
+
+
+## Target orientation for a hand: +Y along the fingers, +X the bone's local +X direction.
+func _hand_basis(fingers_dir: Vector3, x_dir: Vector3) -> Basis:
+	var y := fingers_dir.normalized()
+	var x := (x_dir - y * x_dir.dot(y)).normalized()
+	return Basis(x, y, x.cross(y))

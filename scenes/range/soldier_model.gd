@@ -90,7 +90,7 @@ func _ready() -> void:
 func muzzle_global() -> Vector3:
 	if _rifle == null:
 		return global_position + Vector3(0, 1.4, 0)
-	return _rifle.global_transform * (RIFLE_CENTRE - Vector3(0.0, 1.4, 0.0) + Vector3(0.0, 0.0, -0.41))
+	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
 ## Speed in m/s along the ground, crouch 0..1, aim pitch in radians.
@@ -311,16 +311,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	add_child(_aim_pivot)
 	_rifle = Node3D.new()
 	_aim_pivot.add_child(_rifle)
-	var gun := MeshInstance3D.new()
-	var gb := BoxMesh.new()
-	gb.size = Vector3(0.05, 0.09, 0.82)
-	gun.mesh = gb
-	gun.position = RIFLE_CENTRE - _aim_pivot.position
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color("1e1f20")
-	gm.roughness = 0.6
-	gun.material_override = gm
-	_rifle.add_child(gun)
+	# The same rifle as the first-person view (CC-BY, see CREDITS.md).
+	_rifle.position = RIFLE_CENTRE - _aim_pivot.position
+	Viewmodel.build_rifle(_rifle, 0.84)
 	var right_target := Marker3D.new()
 	right_target.position = RIGHT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(right_target)

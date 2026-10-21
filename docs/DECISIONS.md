@@ -179,3 +179,14 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - Chosen first: "Animated FPS hands (rifle animation pack)" by ccransh (CC-BY; arms by bumstrum,
   rifle by doomsentinel, all to be credited). "Heavy Assault Rifle" was rejected: it is a sci-fi
   design, not realistic.
+
+## 2026-10-21 — Real rifle and first-person arms; credits file
+
+- First-person and third-person rifle: "Adaptive Combat Rifle" (doomsentinel, CC-BY). Arms: "FP
+  arms" (DJMaesen, CC-BY, 2024 version). Arms stay under the camera; two-bone IK and a grip
+  modifier (`scenes/range/grip_pose.gd`) put the hands on the pistol grip and handguard.
+- A licence check found that a popular CC-BY pack reused non-commercial arms; it was rejected.
+  Rule kept: check upstream sources of derivative packs before use.
+- `CREDITS.md` lists every downloaded asset (name, author, link, licence, our changes); the fetch
+  scripts regenerate it after each download. It will feed the in-game credits screen.
+- The Sketchfab API token lives in `~/.config/wow/sketchfab_token` (mode 600), never in the repo.

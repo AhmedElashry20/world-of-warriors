@@ -108,3 +108,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # Keep CREDITS.md in step with what was downloaded.
+    sys.path.insert(0, str(Path(__file__).parent))
+    import make_credits
+    make_credits.main()
