@@ -1,11 +1,10 @@
 class_name SoldierModel
 extends Node3D
-## Third-person soldier: a Microsoft Rocketbox military avatar (MIT) with Rocketbox motion-capture
-## locomotion, blended by ground speed, and both hands held on the rifle by two-bone IK. The
-## upper body leans with the aim pitch. Presentation only: hits use Hitscan, not this mesh.
+## A Microsoft Rocketbox person (MIT) with Rocketbox motion-capture locomotion blended by ground
+## speed. Armed (players): both hands on the rifle by two-bone IK, the rifle follows the aim
+## pitch. Unarmed (townspeople): arms swing with the clip. Presentation only: hits use Hitscan.
 
-const AVATAR := "res://assets/characters/military_male_01/military_male_01.fbx"
-const TEX := "res://assets/characters/military_male_01/%s_%s.%s"
+const DIR := "res://assets/characters/%s/"
 const ANIMS := {
 	"idle": "res://assets/characters/animations/m_idle_neutral_01.fbx",
 	"walk": "res://assets/characters/animations/m_walk_neutral_01.fbx",
@@ -13,6 +12,31 @@ const ANIMS := {
 	"sprint": "res://assets/characters/animations/m_run_fast_01.fbx",
 	"crouch": "res://assets/characters/animations/m_crouch_idle.fbx",
 }
+## Women use their own idle and walk; run and crouch fall back to the shared clips.
+const FEMALE_ANIMS := {
+	"idle": "res://assets/characters/animations/f_idle_neutral_01.fbx",
+	"walk": "res://assets/characters/animations/f_walk_neutral_01.fbx",
+}
+const CLIPS := "res://assets/characters/animations/%s.fbx"
+## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
+## crowd does not move in step.
+const CIVILIAN := {
+	false: {
+		"walk": ["m_walk_neutral_01", "m_walk_neutral_02", "m_walk_slow_01", "m_walk_stroll_01"],
+		"idle": ["m_idle_neutral_01", "m_idle_neutral_02"], "look": ["m_idle_look_around_01"],
+		"wait": ["m_idle_waiting_01"], "talk": ["m_gestic_talk_neutral_01", "m_gestic_talk_relaxed_01"],
+		"listen": ["m_gestic_listen_neutral_01", "m_gestic_listen_accept_01"], "shop": ["m_gestic_thoughtful_01"],
+		"sit": ["m_sit_chair_idle_neutral_01", "m_sit_chair_idle_look_around"],
+	},
+	true: {
+		"walk": ["f_walk_neutral_01", "f_walk_stroll_01", "f_walk_slow_01"],
+		"idle": ["f_idle_neutral_01", "f_idle_neutral_02"], "look": ["f_idle_look_around_01"],
+		"wait": ["f_idle_neutral_02"], "talk": ["f_gestic_talk_neutral_01"], "listen": ["f_gestic_listen_neutral_01"],
+		"shop": ["f_gestic_thoughtful_01"], "sit": ["f_sit_chair_idle_neutral_01"],
+	},
+}
+## Actions a townsperson can be doing (sent by the server as an index into this list).
+const ACTIONS := ["move", "look", "wait", "talk", "listen", "shop", "sit"]
 ## Ground speed (m/s) at which each clip plays at its natural rate.
 const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
 ## Low-ready hold, in the model's space (metres, facing -Z): stock at the right shoulder, right
@@ -21,9 +45,21 @@ const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
 const LEFT_HAND := Vector3(0.03, 1.31, -0.4)
 const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
 
-static var _library: AnimationLibrary
+static var _libraries := {}
 
+var _walk_speed := 1.3
+var _action := "move"
+
+## Avatar folder under assets/characters, e.g. "military_male_01" or "female_adult_04".
+var avatar_name := "military_male_01"
+var armed := true
+var female := false
+## Picks this person's clip for each civilian role.
+var variant := 0
 var skeleton: Skeleton3D
+## When set, the owner advances the animation itself with step_animation() (crowds use this to
+## update distant people less often).
+var manual_animation := false
 var _player: AnimationPlayer
 var _tree: AnimationTree
 var _aim_pivot: Node3D
@@ -31,20 +67,29 @@ var _rifle: Node3D
 
 
 func _ready() -> void:
-	var avatar: Node3D = (load(AVATAR) as PackedScene).instantiate()
+	var avatar: Node3D = (load((DIR % avatar_name) + avatar_name + ".fbx") as PackedScene).instantiate()
 	add_child(avatar)
 	# The avatar faces +Z; our players face -Z (checked with tools/soldier_preview.gd).
 	avatar.rotation.y = PI
 	skeleton = avatar.find_children("*", "Skeleton3D", true, false)[0]
 	for mi: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
 		_apply_materials(mi)
+		mi.visibility_range_end = get_meta("far", 0.0)
 	_player = avatar.find_children("*", "AnimationPlayer", true, false)[0]
-	_player.add_animation_library("soldier", _load_library())
-	_build_tree()
-	_build_rifle_and_ik(avatar)
+	_player.add_animation_library("soldier", _load_library(female))
+	if armed:
+		_build_tree()
+	else:
+		_build_civilian_tree()
+	# Start somewhere inside the clips, so people near each other are not in step.
+	_tree.advance(randf() * 3.0)
+	if armed:
+		_build_rifle_and_ik(avatar)
 
 
 func muzzle_global() -> Vector3:
+	if _rifle == null:
+		return global_position + Vector3(0, 1.4, 0)
 	return _rifle.global_transform * (RIFLE_CENTRE - Vector3(0.0, 1.4, 0.0) + Vector3(0.0, 0.0, -0.41))
 
 
@@ -64,11 +109,27 @@ func animate(speed: float, crouch: float, pitch: float) -> void:
 	_tree.set("parameters/rate/scale", clampf(speed / ref, 0.6, 1.5) if blend > 0.5 else 1.0)
 	_tree.set("parameters/crouch/blend_amount", crouch)
 	# The rifle (and the hands on it) follow the aim.
-	_aim_pivot.rotation.x = pitch
+	if _aim_pivot:
+		_aim_pivot.rotation.x = pitch
+
+
+## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
+func act(speed: float, action: String) -> void:
+	_tree.set("parameters/move/blend_position", clampf(speed / maxf(_walk_speed * 0.5, 0.1), 0.0, 1.0))
+	_tree.set("parameters/rate/scale", clampf(speed / _walk_speed, 0.7, 1.4) if speed > 0.2 else 1.0)
+	if action != _action:
+		_action = action
+		_tree.set("parameters/act/transition_request", action)
+
+
+## Manual mode: advance by the time since the last step.
+func step_animation(elapsed: float) -> void:
+	_tree.advance(elapsed)
 
 
 func _apply_materials(mi: MeshInstance3D) -> void:
-	var parts := ["body", "head", "helmet", "equipment"]
+	var parts := ["body", "head", "helmet", "equipment", "opacity"]
+	var tex := DIR % avatar_name
 	for s in mi.mesh.get_surface_count():
 		var m := mi.mesh.surface_get_material(s)
 		var surface_name: String = m.resource_name if m else ""
@@ -81,10 +142,19 @@ func _apply_materials(mi: MeshInstance3D) -> void:
 			mi.set_surface_override_material(s, _invisible())
 			continue
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = load(TEX % [part, "albedo", "jpg"])
+		if part == "opacity":
+			# Hair, eyebrows and lashes: cut out by the texture's alpha.
+			mat.albedo_texture = load(tex + "opacity.png")
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			mat.alpha_scissor_threshold = 0.4
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.roughness = 0.8
+			mi.set_surface_override_material(s, mat)
+			continue
+		mat.albedo_texture = load(tex + "%s_albedo.jpg" % part)
 		mat.normal_enabled = true
-		mat.normal_texture = load(TEX % [part, "normal", "png"])
-		mat.roughness_texture = load(TEX % [part, "rough", "jpg"])
+		mat.normal_texture = load(tex + "%s_normal.png" % part)
+		mat.roughness_texture = load(tex + "%s_rough.jpg" % part)
 		mat.roughness = 1.0
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mi.set_surface_override_material(s, mat)
@@ -99,19 +169,26 @@ func _invisible() -> StandardMaterial3D:
 
 ## Loads the clips once, loops them and removes the forward root motion: the server moves the
 ## body, the clip only animates it in place.
-static func _load_library() -> AnimationLibrary:
-	if _library:
-		return _library
-	_library = AnimationLibrary.new()
+static func _load_library(for_female: bool) -> AnimationLibrary:
+	if _libraries.has(for_female):
+		return _libraries[for_female]
+	var lib := AnimationLibrary.new()
+	_libraries[for_female] = lib
+	var paths := {}
 	for clip in ANIMS:
-		var scene: Node = (load(ANIMS[clip]) as PackedScene).instantiate()
+		paths[clip] = FEMALE_ANIMS.get(clip, ANIMS[clip]) if for_female else ANIMS[clip]
+	for role in CIVILIAN[for_female]:
+		for clip: String in CIVILIAN[for_female][role]:
+			paths[clip] = CLIPS % clip
+	for clip in paths:
+		var scene: Node = (load(paths[clip]) as PackedScene).instantiate()
 		var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
 		var anim: Animation = ap.get_animation(ap.get_animation_list()[0]).duplicate(true)
 		anim.loop_mode = Animation.LOOP_LINEAR
 		_strip_root_motion(anim)
-		_library.add_animation(clip, anim)
+		lib.add_animation(clip, anim)
 		scene.free()
-	return _library
+	return lib
 
 
 static func _strip_root_motion(anim: Animation) -> void:
@@ -128,6 +205,12 @@ static func _strip_root_motion(anim: Animation) -> void:
 		var first: Vector3 = anim.track_get_key_value(t, 0)
 		var last: Vector3 = anim.track_get_key_value(t, n - 1)
 		var drift := (last - first).abs()
+		# The distance the clip travels per second: matching it to the real speed stops foot slide.
+		var travel := 0.0
+		for axis in 3:
+			if drift[axis] > 0.15:
+				travel += drift[axis] * drift[axis]
+		anim.set_meta("speed", sqrt(travel) / maxf(anim.length, 0.01))
 		for k in n:
 			var v: Vector3 = anim.track_get_key_value(t, k)
 			# Pin every axis that travels over the clip; keep the bob on the vertical one.
@@ -135,6 +218,59 @@ static func _strip_root_motion(anim: Animation) -> void:
 				if drift[axis] > 0.15:
 					v[axis] = first[axis]
 			anim.track_set_key_value(t, k, v)
+
+
+## Townsperson tree: idle/walk by speed (walk rate matched to ground speed), then a cross-fade
+## between that and the standing actions.
+func _build_civilian_tree() -> void:
+	var roles: Dictionary = CIVILIAN[female]
+	var pick := func(role: String) -> String:
+		var list: Array = roles[role]
+		return "soldier/" + list[variant % list.size()]
+	var walk_clip: String = pick.call("walk")
+	var walk_anim := _player.get_animation(walk_clip)
+	if walk_anim and walk_anim.get_meta("speed", 0.0) > 0.3:
+		_walk_speed = walk_anim.get_meta("speed")
+	var move := AnimationNodeBlendSpace1D.new()
+	var idle := AnimationNodeAnimation.new()
+	idle.animation = pick.call("idle")
+	var walk := AnimationNodeAnimation.new()
+	walk.animation = walk_clip
+	move.add_blend_point(idle, 0.0, -1, &"idle")
+	move.add_blend_point(walk, 1.0, -1, &"walk")
+	move.min_space = 0.0
+	move.max_space = 1.0
+	var rate := AnimationNodeTimeScale.new()
+	var switch := AnimationNodeTransition.new()
+	switch.input_count = ACTIONS.size()
+	switch.xfade_time = 0.45
+	var bt := AnimationNodeBlendTree.new()
+	bt.add_node("move", move, Vector2(0, 0))
+	bt.add_node("rate", rate, Vector2(200, 0))
+	bt.add_node("act", switch, Vector2(450, 0))
+	bt.connect_node("rate", 0, "move")
+	bt.connect_node("act", 0, "rate")
+	for i in ACTIONS.size():
+		switch.set_input_name(i, ACTIONS[i])
+		if i == 0:
+			continue
+		var clip := AnimationNodeAnimation.new()
+		clip.animation = pick.call(ACTIONS[i])
+		bt.add_node(ACTIONS[i], clip, Vector2(200, 120 * i))
+		bt.connect_node("act", i, ACTIONS[i])
+	bt.connect_node("output", 0, "act")
+	_tree = AnimationTree.new()
+	_tree.tree_root = bt
+	_player.get_parent().add_child(_tree)
+	_tree.anim_player = _tree.get_path_to(_player)
+	if manual_animation:
+		_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_tree.active = true
+
+
+## Rocketbox walk clips travel this fast at their natural rate (metres per second).
+func walk_speed() -> float:
+	return _walk_speed
 
 
 func _build_tree() -> void:
@@ -163,6 +299,8 @@ func _build_tree() -> void:
 	_tree.tree_root = bt
 	_player.get_parent().add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(_player)
+	if manual_animation:
+		_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_tree.active = true
 
 

@@ -105,7 +105,8 @@ func _show_range() -> void:
 	var cap := UIKit.label("range.menu_hint", &"Caption")
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(cap)
-	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", ""), &"Primary"))
+	box.add_child(UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town"), &"Primary"))
+	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", "")))
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()
@@ -118,8 +119,8 @@ func _show_range() -> void:
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
 
 
-func _launch_range(mode: String, address: String) -> void:
-	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": 7777}
+func _launch_range(mode: String, address: String, map := "range") -> void:
+	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": 7777, "map": map}
 	get_tree().change_scene_to_file(GameState.RANGE)
 
 

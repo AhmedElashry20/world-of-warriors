@@ -1,6 +1,7 @@
 """Download Poly Haven glTF models (CC0) into assets/models/<id>/ and record their credits.
 
     python3 tools/assets/fetch_polyhaven.py 1k Barrel_01 concrete_road_barrier ...
+    python3 tools/assets/fetch_polyhaven.py --textures 1k clay_plaster dirt ...   (PBR sets)
 
 Every file is checked against the MD5 that Poly Haven publishes. Credits (name, authors, licence,
 source URL, polycount) are merged into assets/models/polyhaven_credits.json, which feeds
@@ -54,9 +55,37 @@ def fetch(url, dest, want_md5=None):
         raise RuntimeError(f"MD5 mismatch for {url}")
 
 
+TEX_OUT = ROOT / "assets" / "textures"
+TEX_MAPS = {"Diffuse": "diff", "nor_gl": "nor_gl", "Rough": "rough"}
+
+
+def fetch_textures(res, ids, credits):
+    """PBR texture sets (albedo, OpenGL normal, roughness) as JPG into assets/textures/<id>/."""
+    for asset in ids:
+        info = get_json(f"{API}/info/{asset}")
+        files = get_json(f"{API}/files/{asset}")
+        for key, short in TEX_MAPS.items():
+            f = files[key][res]["jpg"]
+            fetch(f["url"], TEX_OUT / asset / f"{asset}_{short}_{res}.jpg", f.get("md5"))
+        credits[asset] = {
+            "name": info.get("name", asset),
+            "authors": sorted(info.get("authors", {}).keys()),
+            "license": "CC0 1.0",
+            "source": f"https://polyhaven.com/a/{asset}",
+            "polycount": None,
+            "resolution": res,
+            "kind": "texture",
+        }
+        print(f"{asset}: texture set {res}")
+
+
 def main():
-    res, ids = sys.argv[1], sys.argv[2:]
     credits = json.loads(CREDITS.read_text()) if CREDITS.exists() else {}
+    if sys.argv[1] == "--textures":
+        fetch_textures(sys.argv[2], sys.argv[3:], credits)
+        CREDITS.write_text(json.dumps(credits, indent=2, sort_keys=True) + "\n")
+        return
+    res, ids = sys.argv[1], sys.argv[2:]
     for asset in ids:
         info = get_json(f"{API}/info/{asset}")
         files = get_json(f"{API}/files/{asset}")["gltf"][res]["gltf"]

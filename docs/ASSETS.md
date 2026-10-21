@@ -78,3 +78,17 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | First-person rifle, hands, practice targets, tracers, muzzle flash, bullet holes | Built in code (`scenes/range/viewmodel.gd`, `range_fx.gd`, `range.gd`) | Placeholder geometry; replace with a rigged first-person rifle and arms. |
 
 Rule: every added asset records its source and licence in this file.
+
+## Town (2026-10-21)
+
+- Poly Haven CC0 textures (fetched with `tools/assets/fetch_polyhaven.py --textures`, credits in
+  `assets/models/polyhaven_credits.json`): clay_plaster (2K), grey_plaster_03, beige_wall_002,
+  large_sandstone_blocks_01, old_planks_02, dirt, cobblestone_square, hessian_230 (1K).
+- Poly Haven CC0 models for the market: ceramic_pot, ceramic_vase_01, ceramic_vase_03,
+  brass_pot_01, jug_01, WoodenTable_02, painted_wooden_bench, folding_wooden_stool,
+  old_military_crate, cement_bag, compost_bags, Lantern_01 (authors in the credits file).
+- Houses, town wall, towers, stalls and well are generated in code (our own work).
+- Microsoft Rocketbox (MIT) townspeople: Adults/Male_Adult_02, 03, 05, 08 and Female_Adult_04,
+  fetched with `tools/assets/fetch_rocketbox.py` (textures at 1K; roughness = inverted specular;
+  hair from the opacity map). Clips (MIT): m/f walk variants, idles, look-around, waiting, talk,
+  listen, thoughtful and chair-sitting clips listed in `scenes/range/soldier_model.gd`.

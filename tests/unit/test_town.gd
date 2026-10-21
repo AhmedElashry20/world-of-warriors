@@ -1,0 +1,91 @@
+extends TestCase
+## The town must be identical on every machine (client prediction depends on the same
+## collision), spawns must be in the open, and townspeople must follow the streets.
+
+
+func _shapes(town: TownMap) -> Array:
+	var out := []
+	for body in town.get_children():
+		if not body is CollisionObject3D:
+			continue
+		for col in body.get_children():
+			if col is CollisionShape3D:
+				var xf: Transform3D = (body as Node3D).transform * (col as Node3D).transform
+				out.append([col.shape.get_class(), xf.origin.snapped(Vector3.ONE * 0.001)])
+	return out
+
+
+func test_town_is_deterministic() -> void:
+	var a := TownMap.new()
+	a.build(true)
+	var b := TownMap.new()
+	b.build(true)
+	var sa := _shapes(a)
+	var sb := _shapes(b)
+	check(sa.size() > 300, "the town has its houses, walls and stalls (%d shapes)" % sa.size())
+	check(sa == sb, "two builds give identical collision")
+	check_near(TownMap.height_at(10.0, -20.0), 0.0, "streets are flat")
+	check(TownMap.height_at(120.0, 0.0) > 2.0, "dunes rise outside the walls")
+	a.free()
+	b.free()
+
+
+func test_spawns_are_in_the_open() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	var space_free := true
+	for i in 8:
+		var p := town.spawn_point(i)
+		var r := Vector2(p.x, p.z).length()
+		# Between the well (1.4 m) and the benches and stalls (10.5 m and beyond).
+		space_free = space_free and r > 2.5 and r < 9.5
+	check(space_free, "spawn points sit in the open part of the square")
+	check(town.waypoints.size() >= 30, "street and market waypoints exist (%d)" % town.waypoints.size())
+	town.free()
+
+
+func test_townsfolk_routes_follow_streets() -> void:
+	var r := Townsfolk.route(Vector3(44, 0, 0), Vector3(0, 0, -33))
+	check((r[0] as Vector3).distance_to(Vector3(11, 0, 0)) < 0.01, "goes to the square's ring first")
+	check((r[-1] as Vector3).is_equal_approx(Vector3(0, 0, -33)), "ends at the destination")
+	check(r.size() == 5, "a quarter turn round the ring (%d points)" % r.size())
+	var straight := Townsfolk.route(Vector3(0, 0, 22), Vector3(0, 0, 55))
+	check(straight.size() == 1, "same street, same side: straight there")
+	for p: Vector3 in r:
+		var on_ring := absf(Vector2(p.x, p.z).length() - Townsfolk.RING) < 0.01
+		var on_street := absf(p.x) < 0.01 or absf(p.z) < 0.01
+		check(on_ring or on_street, "every point is on the ring or a street (%s)" % p)
+
+
+func test_townsfolk_live_a_smooth_varied_day() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	var spots: Array[Vector3] = []
+	spots.assign(town.waypoints)
+	var folk := Townsfolk.new()
+	folk.setup(true, false, spots, town.stall_spots, town.bench_spots, 5)
+	var dt := 1.0 / 60.0
+	var seen := {}
+	var worst_accel := 0.0
+	var crowded := 0
+	var prev := []
+	for p: Dictionary in folk._people:
+		prev.append(p["vel"])
+	for step in 60 * 180:
+		folk.tick(dt)
+		for i in folk._people.size():
+			var p: Dictionary = folk._people[i]
+			seen[p["doing"] if p["doing"] != "" else "walk"] = true
+			worst_accel = maxf(worst_accel, ((p["vel"] as Vector3) - (prev[i] as Vector3)).length() / dt)
+			prev[i] = p["vel"]
+		if step % 60 == 0:
+			for i in folk._people.size():
+				for j in range(i + 1, folk._people.size()):
+					if (folk._people[i]["pos"] as Vector3).distance_to(folk._people[j]["pos"]) < 0.35:
+						crowded += 1
+	check(worst_accel <= Townsfolk.ACCEL * 2.0 + 0.01, "no sudden starts or stops (max %.2f m/s²)" % worst_accel)
+	for kind in ["walk", "shop", "sit", "talk", "listen"]:
+		check(seen.has(kind), "someone did '%s' within three minutes" % kind)
+	check(crowded < 10, "people rarely overlap (%d close calls in 180 samples)" % crowded)
+	folk.free()
+	town.free()

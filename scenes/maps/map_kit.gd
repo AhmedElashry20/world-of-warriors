@@ -1,0 +1,250 @@
+class_name MapKit
+extends RefCounted
+## Building blocks shared by the online maps: heightmap terrain, Poly Haven meshes and their
+## collision, PBR materials and generated grass. Everything that collides is built the same way on
+## the server and on every client, because client prediction depends on identical collision.
+
+const MODELS := "res://assets/models/%s/%s.gltf"
+const TEXTURES := "res://assets/textures/%s/%s_%s_%s.jpg"
+
+static var _mesh_cache := {}
+static var _material_cache := {}
+
+
+## Heightmap terrain from `height_fn(x, z)` over [-half, half]², with collision. The mesh (client
+## only) carries UVs in 2.5 m tiles for the terrain shader.
+static func build_terrain(parent: Node3D, half: float, height_fn: Callable, server_only: bool, material: Material) -> StaticBody3D:
+	var n := int(half * 2.0) + 1
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	for j in n:
+		for i in n:
+			heights[j * n + i] = height_fn.call(-half + i, -half + j)
+	var body := StaticBody3D.new()
+	body.name = "Terrain"
+	body.set_meta("surface", 1)
+	var shape := HeightMapShape3D.new()
+	shape.map_width = n
+	shape.map_depth = n
+	shape.map_data = heights
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	parent.add_child(body)
+	if server_only:
+		return body
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n:
+		for i in n:
+			var x := -half + i
+			var z := -half + j
+			st.set_uv(Vector2(x, z) / 2.5)
+			st.add_vertex(Vector3(x, heights[j * n + i], z))
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(a + n)
+			st.add_index(a + 1)
+			st.add_index(a + n + 1)
+			st.add_index(a + n)
+	st.generate_normals()
+	st.generate_tangents()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = material
+	# The ground only receives shadows; drawing it into the shadow map doubled its cost.
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(mi)
+	return body
+
+
+## Desert ground shader with an optional second (town) ground inside `town_radius`.
+static func terrain_material(town_set := "", town_radius := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/range/terrain.gdshader")
+	var p := "res://assets/textures/gravelly_sand/gravelly_sand_%s_2k.jpg"
+	m.set_shader_parameter("albedo_tex", load(p % "diff"))
+	m.set_shader_parameter("normal_tex", load(p % "nor_gl"))
+	m.set_shader_parameter("rough_tex", load(p % "rough"))
+	if town_set != "":
+		m.set_shader_parameter("town_albedo", load(TEXTURES % [town_set, town_set, "diff", "1k"]))
+		m.set_shader_parameter("town_normal", load(TEXTURES % [town_set, town_set, "nor_gl", "1k"]))
+		m.set_shader_parameter("town_radius", town_radius)
+	return m
+
+
+## World-aligned PBR material from a Poly Haven texture set (cached).
+static func pbr(set_name: String, metres: float, res := "1k", tint := Color.WHITE) -> StandardMaterial3D:
+	var key := "%s/%s/%s/%s" % [set_name, metres, res, tint]
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(TEXTURES % [set_name, set_name, "diff", res])
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load(TEXTURES % [set_name, set_name, "nor_gl", res])
+	m.roughness_texture = load(TEXTURES % [set_name, set_name, "rough", res])
+	m.roughness = 1.0
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / metres
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_material_cache[key] = m
+	return m
+
+
+## One mesh from a Poly Haven glTF; `node_name` picks one part of a multi-part model.
+static func mesh(model: String, node_name := "") -> Mesh:
+	var key := model + "/" + node_name
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var ps: PackedScene = load(MODELS % [model, model])
+	if ps == null:
+		return null
+	var root := ps.instantiate()
+	var found: Mesh = null
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if node_name == "" or m.name == node_name:
+			found = m.mesh
+			break
+	root.free()
+	_mesh_cache[key] = found
+	return found
+
+
+static func all_meshes(model: String) -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	var ps: PackedScene = load(MODELS % [model, model])
+	if ps == null:
+		return out
+	var root := ps.instantiate()
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh and m.mesh.get_aabb().size.length() > 0.05:
+			out.append(m.mesh)
+	root.free()
+	return out
+
+
+## Collision for a prop: "box" (bounding box), "cyl" (upright cylinder), "hull" (convex hull of a
+## vertex sample) or "mesh" (exact triangles).
+static func collision(m: Mesh, kind: String) -> CollisionShape3D:
+	var col := CollisionShape3D.new()
+	var aabb := m.get_aabb()
+	match kind:
+		"box":
+			var b := BoxShape3D.new()
+			b.size = aabb.size
+			col.shape = b
+			col.position = aabb.get_center()
+		"cyl":
+			var c := CylinderShape3D.new()
+			c.radius = minf(aabb.size.x, aabb.size.z) * 0.5 if aabb.size.y < 1.5 else 0.25
+			c.height = aabb.size.y
+			col.shape = c
+			col.position = Vector3(0, aabb.get_center().y, 0) if aabb.size.y < 1.5 else Vector3(0, aabb.size.y * 0.5, 0)
+		"hull":
+			var verts: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var pts := PackedVector3Array()
+			var step := maxi(verts.size() / 400, 1)
+			for i in range(0, verts.size(), step):
+				pts.append(verts[i])
+			var h := ConvexPolygonShape3D.new()
+			h.points = pts
+			col.shape = h
+		"mesh":
+			col.shape = m.create_trimesh_shape()
+	return col
+
+
+## A static prop with collision; the visible mesh is added on clients only.
+static func place_prop(parent: Node3D, model: String, node_name: String, pos: Vector3, yaw_deg: float, kind: String, server_only: bool, surface := 2) -> StaticBody3D:
+	var m := mesh(model, node_name)
+	if m == null:
+		push_warning("Map prop missing: %s" % model)
+		return null
+	var body := StaticBody3D.new()
+	body.set_meta("surface", surface)
+	body.position = pos
+	body.rotation.y = deg_to_rad(yaw_deg)
+	if kind != "none":
+		body.add_child(collision(m, kind))
+	parent.add_child(body)
+	if not server_only:
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.visibility_range_end = 160.0
+		body.add_child(mi)
+	return body
+
+
+## Dry grass tufts as one MultiMesh. `keep_fn(x, z) -> float` gives the chance to keep a tuft.
+static func grass(parent: Node3D, seed_value: int, count: int, extent: float, height_fn: Callable, keep_fn: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _tuft_mesh(seed_value)
+	var xforms: Array[Transform3D] = []
+	for i in count:
+		var x := rng.randf_range(-extent, extent)
+		var z := rng.randf_range(-extent, extent)
+		if rng.randf() > keep_fn.call(x, z):
+			continue
+		var s := rng.randf_range(0.6, 1.3)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
+		xforms.append(Transform3D(b, Vector3(x, height_fn.call(x, z) - 0.02, z)))
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
+
+
+static func _tuft_mesh(seed_value: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 3:
+		var a := k * PI / 3.0
+		var d := Vector3(cos(a), 0.0, sin(a)) * 0.32
+		var n := Vector3(-sin(a), 0.0, cos(a))
+		var quad := [[-d, Vector2(0, 1)], [d, Vector2(1, 1)], [d + Vector3(0, 0.45, 0), Vector2(1, 0)], [-d + Vector3(0, 0.45, 0), Vector2(0, 0)]]
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3.UP.lerp(n, 0.3).normalized())
+			st.set_uv(quad[idx][1])
+			st.add_vertex(quad[idx][0])
+	var out := st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/range/grass.gdshader")
+	m.set_shader_parameter("tuft", _tuft_texture(seed_value + 1))
+	out.surface_set_material(0, m)
+	return out
+
+
+## Our own dry-grass texture: straw-coloured blades on transparent background.
+static func _tuft_texture(seed_value: int) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var w := 128
+	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.55, 0.47, 0.32, 0.0))
+	for blade in 70:
+		var x0 := rng.randf_range(0.3, 0.7) * w
+		var lean := rng.randf_range(-0.45, 0.45) * w
+		var height := rng.randf_range(0.45, 1.0) * w
+		var col := Color.from_hsv(rng.randf_range(0.1, 0.15), rng.randf_range(0.18, 0.38), rng.randf_range(0.4, 0.68))
+		var steps := int(height)
+		for s in steps:
+			var t := float(s) / steps
+			var px := int(x0 + lean * t * t)
+			var py := w - 1 - s
+			var width := 2 if t < 0.6 else 1
+			for dx in width:
+				var xx := clampi(px + dx, 0, w - 1)
+				img.set_pixel(xx, py, Color(col.r * (0.7 + 0.3 * t), col.g * (0.7 + 0.3 * t), col.b * (0.7 + 0.3 * t), 1.0))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)

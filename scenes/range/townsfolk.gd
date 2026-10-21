@@ -1,0 +1,349 @@
+class_name Townsfolk
+extends Node3D
+## Townspeople. The server runs their day: each person walks to a goal (a stall to shop at, a
+## bench to sit on, someone to talk to, or a spot on the street to look around), does it for a
+## while, then picks the next goal. Walking uses steering: they speed up and slow down
+## gradually, round corners, keep their own pace and step around each other and the players.
+## The server sends positions and actions ten times a second; clients draw them INTERP seconds
+## in the past, interpolated. They do not take hits yet.
+
+const AVATARS := [["male_adult_02", false], ["male_adult_03", false], ["male_adult_05", false],
+	["male_adult_08", false], ["female_adult_04", true]]
+const COUNT := 14
+const RING := 11.0
+const ACCEL := 1.6
+const TURN := 5.0
+const SEND_EVERY := 6
+const INTERP := 0.15
+const FIELDS := 5
+const PERSONAL_SPACE := 1.1
+
+var _server := false
+var _rng := RandomNumberGenerator.new()
+var _streets: Array[Vector3] = []
+var _stalls: Array = []
+var _benches: Array = []
+## Server: one dictionary per person.
+var _people: Array = []
+## Client (and host): one model per person, and the animation time each has not yet played.
+var _models: Array[SoldierModel] = []
+var _anim_debt: PackedFloat32Array = []
+var _frame := 0
+## Client: recent snapshots as [server_time, PackedFloat32Array].
+var _samples: Array = []
+var _render := 0.0
+
+
+func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, benches: Array, seed_value: int) -> void:
+	_server = is_server
+	_streets = streets
+	_stalls = stalls
+	_benches = benches
+	_rng.seed = seed_value
+	if _server:
+		for i in COUNT:
+			var p: Vector3 = streets[_rng.randi() % streets.size()]
+			_people.append({
+				"pos": p, "vel": Vector3.ZERO, "yaw": _rng.randf() * TAU, "pace": _rng.randf_range(1.0, 1.4),
+				"route": [], "goal": {}, "doing": "", "timer": 0.0, "face": 0.0,
+				"partner": -1, "talking": false, "swap": 0.0,
+			})
+	if show:
+		for i in COUNT:
+			var m := SoldierModel.new()
+			var a: Array = AVATARS[i % AVATARS.size()]
+			m.avatar_name = a[0]
+			m.female = a[1]
+			m.armed = false
+			m.variant = i / AVATARS.size() + i
+			m.manual_animation = true
+			m.visible = false
+			m.set_meta("far", 70.0)
+			add_child(m)
+			_models.append(m)
+			_anim_debt.append(0.0)
+
+
+# --- Server -----------------------------------------------------------------
+
+## Advance everyone by one tick. `others` are positions to keep clear of (the players).
+func tick(dt: float, others: PackedVector3Array = PackedVector3Array()) -> void:
+	for i in _people.size():
+		var p: Dictionary = _people[i]
+		if p["doing"] == "":
+			_walk(i, p, dt, others)
+		else:
+			_activity(i, p, dt)
+
+
+func _walk(i: int, p: Dictionary, dt: float, others: PackedVector3Array) -> void:
+	var route: Array = p["route"]
+	var desired := Vector3.ZERO
+	if route.is_empty():
+		_arrive(i, p)
+	else:
+		var target: Vector3 = route[0]
+		var to := target - (p["pos"] as Vector3)
+		to.y = 0.0
+		var dist := to.length()
+		var last := route.size() == 1
+		# Cut each corner a little before the turn; ease in to the final spot.
+		if not last and dist < 1.6:
+			route.pop_front()
+		elif last and dist < 0.12:
+			route.pop_front()
+		var speed: float = p["pace"]
+		if last:
+			speed *= clampf(dist / 1.4, 0.12, 1.0)
+		if dist > 0.001:
+			desired = to / dist * speed
+	desired += _separation(i, p["pos"], others)
+	p["vel"] = (p["vel"] as Vector3).move_toward(desired, ACCEL * dt)
+	p["pos"] += p["vel"] * dt
+	var v: Vector3 = p["vel"]
+	if v.length() > 0.15:
+		p["yaw"] = lerp_angle(p["yaw"], atan2(-v.x, -v.z), 1.0 - exp(-TURN * dt))
+
+
+## Others closer than PERSONAL_SPACE push this person aside, more the closer they are.
+func _separation(i: int, pos: Vector3, others: PackedVector3Array) -> Vector3:
+	var push := Vector3.ZERO
+	for j in _people.size():
+		if j != i:
+			push += _away(pos, _people[j]["pos"])
+	for o in others:
+		push += _away(pos, o) * 1.5
+	return push
+
+
+func _away(pos: Vector3, from: Vector3) -> Vector3:
+	var d := pos - from
+	d.y = 0.0
+	var l := d.length()
+	if l < 0.01 or l > PERSONAL_SPACE:
+		return Vector3.ZERO
+	return d / l * (PERSONAL_SPACE - l) * 1.8
+
+
+func _arrive(i: int, p: Dictionary) -> void:
+	var g: Dictionary = p["goal"]
+	if g.is_empty():
+		_choose(i, p)
+		return
+	p["doing"] = g["kind"]
+	p["timer"] = g["time"]
+	p["face"] = g["face"]
+	if g["kind"] == "talk":
+		var other: Dictionary = _people[g["partner"]]
+		var to_me: Vector3 = (p["pos"] as Vector3) - (other["pos"] as Vector3)
+		other["face"] = atan2(-to_me.x, -to_me.z)
+		other["timer"] = g["time"]
+		other["swap"] = 0.0
+		p["swap"] = 0.0
+		p["talking"] = true
+		other["talking"] = false
+
+
+func _activity(i: int, p: Dictionary, dt: float) -> void:
+	p["vel"] = (p["vel"] as Vector3).move_toward(Vector3.ZERO, ACCEL * 2.0 * dt)
+	p["pos"] += p["vel"] * dt
+	p["yaw"] = lerp_angle(p["yaw"], p["face"], 1.0 - exp(-3.0 * dt))
+	if p["doing"] in ["talk", "listen"] and p["partner"] >= 0:
+		# Partners take turns: one talks, the other listens, swapping every few seconds.
+		p["swap"] -= dt
+		var other: Dictionary = _people[p["partner"]]
+		if p["swap"] <= 0.0 and p["talking"]:
+			p["swap"] = _rng.randf_range(2.5, 5.0)
+			other["swap"] = p["swap"]
+			p["talking"] = false
+			other["talking"] = true
+		p["doing"] = "talk" if p["talking"] else "listen"
+	p["timer"] -= dt
+	if p["timer"] <= 0.0:
+		_finish(i, p)
+
+
+func _finish(i: int, p: Dictionary) -> void:
+	var partner: int = p["partner"]
+	if partner >= 0:
+		var other: Dictionary = _people[partner]
+		other["partner"] = -1
+		other["doing"] = ""
+		other["goal"] = {}
+		other["route"] = []
+	p["partner"] = -1
+	p["doing"] = ""
+	p["goal"] = {}
+	p["route"] = []
+
+
+## Picks the next goal: shopping, sitting, talking with someone, or a stroll and a pause.
+func _choose(i: int, p: Dictionary) -> void:
+	var r := _rng.randf()
+	var pos: Vector3 = p["pos"]
+	var goal := {}
+	if r < 0.3:
+		var s: Array = _stalls[_rng.randi() % _stalls.size()]
+		if not _taken(s[0]):
+			goal = {"kind": "shop", "pos": s[0], "face": s[1], "time": _rng.randf_range(6.0, 14.0)}
+	elif r < 0.45:
+		var b: Array = _benches[_rng.randi() % _benches.size()]
+		if not _taken(b[0]):
+			goal = {"kind": "sit", "pos": b[0], "face": b[1], "time": _rng.randf_range(15.0, 35.0)}
+	elif r < 0.65:
+		# Talk to the nearest free person within 25 m, standing or walking; a walker stops and
+		# waits, as when you run into someone you know.
+		var j := -1
+		var best := 25.0
+		for k in _people.size():
+			var q: Dictionary = _people[k]
+			var d := (q["pos"] as Vector3).distance_to(pos)
+			if k != i and q["partner"] < 0 and q["doing"] in ["", "look", "wait", "idle"] and d < best:
+				best = d
+				j = k
+		var other: Dictionary = _people[j] if j >= 0 else {}
+		if j >= 0:
+			other["route"] = []
+			other["goal"] = {}
+			# Stand 1.3 m in front of them; they turn to face us when we arrive.
+			var ahead := Vector3(-sin(other["yaw"]), 0.0, -cos(other["yaw"]))
+			var at: Vector3 = (other["pos"] as Vector3) + ahead * 1.3
+			goal = {"kind": "talk", "pos": at, "face": atan2(ahead.x, ahead.z), "time": _rng.randf_range(12.0, 25.0), "partner": j}
+			p["partner"] = j
+			other["partner"] = i
+			other["doing"] = "listen"
+			other["timer"] = 60.0
+	if goal.is_empty():
+		var kinds := ["look", "wait", "idle"]
+		goal = {"kind": kinds[_rng.randi() % kinds.size()], "pos": _streets[_rng.randi() % _streets.size()],
+			"face": _rng.randf() * TAU, "time": _rng.randf_range(3.0, 10.0)}
+	p["goal"] = goal
+	p["route"] = route(pos, goal["pos"])
+
+
+func _taken(spot: Vector3) -> bool:
+	for p: Dictionary in _people:
+		var g: Dictionary = p["goal"]
+		if not g.is_empty() and (g["pos"] as Vector3).distance_to(spot) < 0.5:
+			return true
+	return false
+
+
+## Server: [x, z, yaw, speed, action] per person. "idle" plays the standing part of the walk
+## blend (action 0, speed 0).
+func snapshot() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for p: Dictionary in _people:
+		var pos: Vector3 = p["pos"]
+		var action := maxi(SoldierModel.ACTIONS.find(p["doing"]), 0)
+		out.append_array([pos.x, pos.z, p["yaw"], (p["vel"] as Vector3).length(), action])
+	return out
+
+
+# --- Client -----------------------------------------------------------------
+
+func apply(server_time: float, data: PackedFloat32Array) -> void:
+	if not _samples.is_empty() and server_time <= _samples[-1][0]:
+		return
+	if _samples.is_empty():
+		_render = server_time - INTERP
+	_samples.append([server_time, data])
+	while _samples.size() > 4:
+		_samples.pop_front()
+
+
+func _process(dt: float) -> void:
+	if _models.is_empty():
+		return
+	_frame += 1
+	if _server:
+		_show(snapshot(), PackedFloat32Array(), 0.0, dt)
+		return
+	if _samples.is_empty():
+		return
+	var latest: float = _samples[-1][0]
+	_render += dt
+	if absf(_render - (latest - INTERP)) > 0.3:
+		_render = latest - INTERP
+	else:
+		_render = lerpf(_render, latest - INTERP, 1.0 - exp(-2.0 * dt))
+	var a: Array = _samples[0]
+	var b: Array = _samples[-1]
+	for i in range(_samples.size() - 1):
+		if _samples[i + 1][0] >= _render:
+			a = _samples[i]
+			b = _samples[i + 1]
+			break
+	var t := 0.0 if b[0] == a[0] else clampf((_render - a[0]) / (b[0] - a[0]), 0.0, 1.0)
+	_show(a[1], b[1], t, dt)
+
+
+## Places and animates the models. Animation is stepped every frame within 20 m, every 2nd
+## frame to 45 m and every 4th beyond (with the skipped time), which keeps a crowd affordable.
+func _show(a: PackedFloat32Array, b: PackedFloat32Array, t: float, dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	for i in mini(_models.size(), a.size() / FIELDS):
+		var k := i * FIELDS
+		var x := a[k]
+		var z := a[k + 1]
+		var yaw := a[k + 2]
+		var speed := a[k + 3]
+		var action := int(a[k + 4])
+		if b.size() == a.size():
+			x = lerpf(x, b[k], t)
+			z = lerpf(z, b[k + 1], t)
+			yaw = lerp_angle(yaw, b[k + 2], t)
+			speed = lerpf(speed, b[k + 3], t)
+			action = int(b[k + 4]) if t > 0.5 else action
+		var m := _models[i]
+		m.visible = true
+		m.position = Vector3(x, 0.0, z)
+		m.rotation.y = yaw
+		m.act(speed, SoldierModel.ACTIONS[clampi(action, 0, SoldierModel.ACTIONS.size() - 1)])
+		_anim_debt[i] += dt
+		var dist := cam.global_position.distance_to(m.position) if cam else 0.0
+		var every := 1 if dist < 20.0 else (2 if dist < 45.0 else 4)
+		if (_frame + i) % every == 0:
+			m.step_animation(_anim_debt[i])
+			_anim_debt[i] = 0.0
+
+
+# --- Routes -----------------------------------------------------------------
+
+## Walk along the streets: out to the square's ring, round it, and out to the destination.
+static func route(from: Vector3, to: Vector3) -> Array:
+	if _on_axis(from) and _on_axis(to) and _same_arm(from, to):
+		return [to]
+	var out := []
+	var i0 := _ring_index(from)
+	var i1 := _ring_index(to)
+	if Vector2(from.x, from.z).length() > RING + 0.5:
+		out.append(_ring_point(i0))
+	var step := 1 if wrapi(i1 - i0, 0, 12) <= 6 else -1
+	var i := i0
+	while i != i1:
+		i = wrapi(i + step, 0, 12)
+		out.append(_ring_point(i))
+	out.append(to)
+	return out
+
+
+static func _ring_point(i: int) -> Vector3:
+	var a := float(i) / 12.0 * TAU
+	return Vector3(sin(a) * RING, 0.0, cos(a) * RING)
+
+
+static func _ring_index(p: Vector3) -> int:
+	return wrapi(roundi(atan2(p.x, p.z) / (TAU / 12.0)), 0, 12)
+
+
+static func _on_axis(p: Vector3) -> bool:
+	return (absf(p.x) < 0.5 or absf(p.z) < 0.5) and Vector2(p.x, p.z).length() > RING + 1.0
+
+
+static func _same_arm(a: Vector3, b: Vector3) -> bool:
+	if absf(a.x) < 0.5 and absf(b.x) < 0.5:
+		return signf(a.z) == signf(b.z)
+	if absf(a.z) < 0.5 and absf(b.z) < 0.5:
+		return signf(a.x) == signf(b.x)
+	return false

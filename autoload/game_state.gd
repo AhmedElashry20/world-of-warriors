@@ -32,7 +32,7 @@ var world_state: Dictionary = {}
 var world_state_provider: Callable
 var time_running: bool = false
 var time_scale: float = 1.0
-## How the online range starts: {"mode": "server"|"host"|"client", "address", "port"}.
+## How the online world starts: {"mode": "server"|"host"|"client", "address", "port", "map"}.
 var net_launch: Dictionary = {}
 var _autosave_timer: float = 0.0
 
@@ -52,12 +52,17 @@ func _ready() -> void:
 			"mode": "server" if cli.has("server") else ("client" if cli.has("join") else "host"),
 			"address": String(cli["join"]) if cli.get("join", "1") != "1" else "127.0.0.1",
 			"port": int(cli.get("port", "7777")),
+			"map": String(cli.get("map", "range")),
 		}
 		get_tree().change_scene_to_file.call_deferred(RANGE)
 		if cli.has("probe"):
 			var probe: Node = load("res://tools/range_probe.gd").new()
 			probe.name = "RangeProbe"
 			add_child.call_deferred(probe)
+		if cli.has("town-shots"):
+			var shots: Node = load("res://tools/town_showcase.gd").new()
+			shots.name = "TownShowcase"
+			add_child.call_deferred(shots)
 		if cli.has("showcase"):
 			var show: Node = load("res://tools/range_showcase.gd").new()
 			show.name = "RangeShowcase"

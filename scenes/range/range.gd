@@ -20,7 +20,8 @@ signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
 signal hit_confirmed(head: bool, killed: bool)
 
-const PROTOCOL := 2
+const PROTOCOL := 3
+const MAPS := ["range", "town"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
 const SNAPSHOT_EVERY := 2
@@ -52,6 +53,8 @@ const TARGETS: Array[Vector3] = [Vector3(-3, 0, 6), Vector3(5, 0, -12), Vector3(
 
 ## "server", "host" or "client". Empty means: read GameState.net_launch.
 @export var mode := ""
+## Which map the server runs: "range" or "town". Clients learn it from the server on connect.
+@export var map_name := ""
 @export var address := "127.0.0.1"
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
@@ -61,6 +64,10 @@ var ui_enabled := true
 
 var cfg: BalanceConfig
 var weapon_data: WeaponData
+## The built map (RangeMap or TownMap); null on a client until the server has said which.
+var map: Node3D
+## Townspeople on the town map (server-simulated).
+var townsfolk: Townsfolk
 var status := "range.connecting"
 ## peer id -> NetPlayer, on every machine.
 var players: Dictionary = {}
@@ -109,7 +116,13 @@ func _ready() -> void:
 		mode = String(l.get("mode", "host"))
 		address = String(l.get("address", address))
 		port = int(l.get("port", port))
-	_build_world()
+		if map_name == "":
+			map_name = String(l.get("map", "range"))
+	if map_name == "":
+		map_name = "range"
+	# A client builds the world once the server has told it which map is running.
+	if mode != "client":
+		_build_world()
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
@@ -188,6 +201,7 @@ func _on_peer_connected(id: int) -> void:
 		# The player body is created after the hello with a matching protocol.
 		_peers[id] = _Peer.new()
 		_relax_timeout(id)
+		_rpc_welcome.rpc_id(id, PROTOCOL, map_name)
 
 
 func _relax_timeout(id: int) -> void:
@@ -266,6 +280,13 @@ func _server_tick(dt: float) -> void:
 			if p.respawn_left <= 0.0:
 				p.respawn(_spawn_point(randi() % 8))
 		p.history.record(_tick, p.global_position, p.crouching, p.alive)
+	if townsfolk:
+		var bodies := PackedVector3Array()
+		for id in players:
+			bodies.append((players[id] as Node3D).global_position)
+		townsfolk.tick(dt, bodies)
+		if _tick % Townsfolk.SEND_EVERY == 0:
+			_rpc_npcs.rpc(_tick, townsfolk.snapshot())
 	for t in _targets:
 		if not t[2]:
 			t[3] -= dt
@@ -389,6 +410,8 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 
 
 func _spawn_point(i: int) -> Vector3:
+	if map and map.has_method("spawn_point"):
+		return map.spawn_point(i)
 	var a := float(i) * 2.399
 	return Vector3(sin(a) * 4.0, 0.05, 20.0 + cos(a) * 4.0)
 
@@ -416,6 +439,20 @@ func _start_client() -> void:
 
 func _on_connected() -> void:
 	_relax_timeout(1)
+	_set_status("range.loading")
+
+
+## The server's first message: which map to build. The hello goes out once it is built.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_welcome(version: int, server_map: String) -> void:
+	if version != PROTOCOL or not server_map in MAPS:
+		_set_status("range.version_mismatch")
+		multiplayer.multiplayer_peer.close()
+		return
+	if map == null:
+		map_name = server_map
+		_build_world()
+		_apply_graphics()
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 
@@ -423,6 +460,12 @@ func _on_connected() -> void:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_rejected(reason: String) -> void:
 	_set_status(reason)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_npcs(tick: int, data: PackedFloat32Array) -> void:
+	if townsfolk:
+		townsfolk.apply(float(tick) / Engine.physics_ticks_per_second, data)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -667,10 +710,30 @@ func _sample_input() -> NetInput:
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
 ## A dedicated server builds only the colliders.
 func _build_world() -> void:
-	var map := RangeMap.new()
-	map.name = "Map"
-	add_child(map)
-	map.build(is_server_only())
+	if map_name == "town":
+		var town := TownMap.new()
+		town.name = "Map"
+		add_child(town)
+		town.build(is_server_only())
+		map = town
+		townsfolk = Townsfolk.new()
+		townsfolk.name = "Townsfolk"
+		add_child(townsfolk)
+		var spots: Array[Vector3] = []
+		spots.assign(town.waypoints)
+		townsfolk.setup(mode != "client", not is_server_only(), spots, town.stall_spots, town.bench_spots, 99)
+	else:
+		_build_range()
+	if not is_server_only():
+		_build_lighting()
+
+
+func _build_range() -> void:
+	var range_map := RangeMap.new()
+	range_map.name = "Map"
+	add_child(range_map)
+	range_map.build(is_server_only())
+	map = range_map
 	# Raised platform with a ramp (target 3 stands on it). Its base reaches below the ground.
 	var concrete := _pbr_material("concrete_wall_008", 3.0)
 	_box(Vector3(0, 0.75, -30), Vector3(12, 3.5, 8), concrete)
@@ -683,6 +746,8 @@ func _build_world() -> void:
 	for t in _targets:
 		t[4] = _target_visual(t[0])
 
+
+func _build_lighting() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.basis = Basis.looking_at(-sun_direction())
 	_sun.light_energy = 1.55
@@ -756,7 +821,7 @@ static func sun_direction() -> Vector3:
 
 ## Quality tiers. Low leaves the most frame-time headroom; see docs/PROGRESS.md for measurements.
 func _apply_graphics() -> void:
-	if is_server_only() or not is_inside_tree():
+	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	var q := Settings.graphics
 	_sun.shadow_enabled = q >= 1

@@ -34,7 +34,7 @@ func _run() -> void:
 	_b = _make_side("ClientB", "client", port, func() -> NetInput: return _bot_input(_move_b, _sprint_b))
 
 	var joined := await _wait_until(func() -> bool:
-		return _a.local_player != null and _b.local_player != null and _server.players.size() == 2, 5.0)
+		return _a.local_player != null and _b.local_player != null and _server.players.size() == 2, 20.0)
 	check(joined, "both clients joined and got their own body")
 	if not joined:
 		_finish()

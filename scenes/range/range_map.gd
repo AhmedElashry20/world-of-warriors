@@ -7,12 +7,10 @@ extends Node3D
 ## A dedicated server builds only the collision.
 
 const HALF := 75.0
-const GRID := 1.0
 const SEED := 7
 ## Zones kept flat for spawns, running lanes, targets and the platform: [x0, x1, z0, z1].
 const FLAT_RECTS := [[-11.0, 11.0, 2.0, 31.0], [-9.0, 9.0, -37.0, -17.0]]
 const FLAT_CIRCLES := [[5.0, -12.0, 3.0], [-3.0, 6.0, 3.0]]
-const MODELS := "res://assets/models/%s/%s.gltf"
 ## Bullets that hit props kick up grey dust (RangeFx.Surface.CONCRETE).
 const SURFACE_HARD := 2
 
@@ -99,80 +97,14 @@ func build(dedicated: bool) -> void:
 
 
 func _build_terrain() -> void:
-	var n := int(HALF * 2.0 / GRID) + 1
-	var heights := PackedFloat32Array()
-	heights.resize(n * n)
-	for j in n:
-		for i in n:
-			heights[j * n + i] = height_at(-HALF + i * GRID, -HALF + j * GRID)
-	var body := StaticBody3D.new()
-	body.name = "Terrain"
-	body.set_meta("surface", 1)
-	var shape := HeightMapShape3D.new()
-	shape.map_width = n
-	shape.map_depth = n
-	shape.map_data = heights
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	col.scale = Vector3(GRID, 1.0, GRID)
-	body.add_child(col)
-	add_child(body)
-	if server_only:
-		return
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in n:
-		for i in n:
-			var x := -HALF + i * GRID
-			var z := -HALF + j * GRID
-			st.set_uv(Vector2(x, z) / 2.5)
-			st.add_vertex(Vector3(x, heights[j * n + i], z))
-	for j in n - 1:
-		for i in n - 1:
-			var a := j * n + i
-			st.add_index(a)
-			st.add_index(a + 1)
-			st.add_index(a + n)
-			st.add_index(a + 1)
-			st.add_index(a + n + 1)
-			st.add_index(a + n)
-	st.generate_normals()
-	st.generate_tangents()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = _terrain_material()
-	body.add_child(mi)
-
-
-func _terrain_material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://scenes/range/terrain.gdshader")
-	var p := "res://assets/textures/gravelly_sand/gravelly_sand_%s_2k.jpg"
-	m.set_shader_parameter("albedo_tex", load(p % "diff"))
-	m.set_shader_parameter("normal_tex", load(p % "nor_gl"))
-	m.set_shader_parameter("rough_tex", load(p % "rough"))
-	return m
+	MapKit.build_terrain(self, HALF, height_at, server_only, MapKit.terrain_material())
 
 
 func _build_props() -> void:
 	for spec: Array in PROPS:
-		var mesh := _mesh(spec[0], spec[1])
-		if mesh == null:
-			push_warning("Range prop missing: %s" % spec[0])
-			continue
 		var x: float = spec[2]
 		var z: float = spec[3]
-		var body := StaticBody3D.new()
-		body.set_meta("surface", SURFACE_HARD)
-		body.position = Vector3(x, height_at(x, z) - 0.04, z)
-		body.rotation.y = deg_to_rad(spec[4])
-		body.add_child(_collision(mesh, spec[5]))
-		add_child(body)
-		if not server_only:
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.visibility_range_end = 220.0
-			body.add_child(mi)
+		MapKit.place_prop(self, spec[0], spec[1], Vector3(x, height_at(x, z) - 0.04, z), spec[4], spec[5], server_only, SURFACE_HARD)
 
 
 ## Invisible walls at the edge; the dunes make the edge look natural.
@@ -192,7 +124,7 @@ func _scatter() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	for spec: Array in SCATTER:
-		var meshes := _all_meshes(spec[0])
+		var meshes := MapKit.all_meshes(spec[0])
 		if meshes.is_empty():
 			continue
 		var placed := 0
@@ -215,7 +147,7 @@ func _scatter() -> void:
 			placed += 1
 	# Stones: separate instances so each one drops to a low LOD when small on screen (a stone is
 	# about 20k triangles at full detail; a MultiMesh would draw every copy at full detail).
-	var stones := _all_meshes(STONES[0])
+	var stones := MapKit.all_meshes(STONES[0])
 	for i in STONES[1]:
 		var x := rng.randf_range(-HALF + 4.0, HALF - 4.0)
 		var z := rng.randf_range(-HALF + 4.0, HALF - 4.0)
@@ -229,139 +161,7 @@ func _scatter() -> void:
 		add_child(mi)
 
 
-## Dry grass tufts: our own generated texture on crossed quads, drawn as one MultiMesh.
+## Dry grass tufts: thinner in the lanes, clumped by the noise elsewhere.
 func _grass() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED + 2
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _tuft_mesh()
-	var xforms: Array[Transform3D] = []
-	for i in 4000:
-		var x := rng.randf_range(-60.0, 60.0)
-		var z := rng.randf_range(-60.0, 60.0)
-		# Thinner in the lanes, clumped by the noise elsewhere.
-		var keep := 0.25 if flatness(x, z) > 0.5 else 0.5 + _noise.get_noise_2d(x * 3.0, z * 3.0)
-		if rng.randf() > keep:
-			continue
-		var s := rng.randf_range(0.6, 1.3)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
-		xforms.append(Transform3D(b, Vector3(x, height_at(x, z) - 0.02, z)))
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		mm.set_instance_transform(i, xforms[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-
-
-func _tuft_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var a := k * PI / 3.0
-		var d := Vector3(cos(a), 0.0, sin(a)) * 0.32
-		var n := Vector3(-sin(a), 0.0, cos(a))
-		var quad := [[-d, Vector2(0, 1)], [d, Vector2(1, 1)], [d + Vector3(0, 0.45, 0), Vector2(1, 0)], [-d + Vector3(0, 0.45, 0), Vector2(0, 0)]]
-		for idx in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(Vector3.UP.lerp(n, 0.3).normalized())
-			st.set_uv(quad[idx][1])
-			st.add_vertex(quad[idx][0])
-	var mesh := st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://scenes/range/grass.gdshader")
-	m.set_shader_parameter("tuft", _tuft_texture())
-	mesh.surface_set_material(0, m)
-	return mesh
-
-
-func _tuft_texture() -> ImageTexture:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED + 3
-	var w := 128
-	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.55, 0.47, 0.32, 0.0))
-	for blade in 70:
-		var x0 := rng.randf_range(0.3, 0.7) * w
-		var lean := rng.randf_range(-0.45, 0.45) * w
-		var height := rng.randf_range(0.45, 1.0) * w
-		# Dry straw: low saturation, from grey-green to pale gold.
-		var col := Color.from_hsv(rng.randf_range(0.1, 0.15), rng.randf_range(0.18, 0.38), rng.randf_range(0.4, 0.68))
-		var steps := int(height)
-		for s in steps:
-			var t := float(s) / steps
-			var px := int(x0 + lean * t * t)
-			var py := w - 1 - s
-			var width := 2 if t < 0.6 else 1
-			for dx in width:
-				var xx := clampi(px + dx, 0, w - 1)
-				img.set_pixel(xx, py, Color(col.r * (0.7 + 0.3 * t), col.g * (0.7 + 0.3 * t), col.b * (0.7 + 0.3 * t), 1.0))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
-func _collision(mesh: Mesh, kind: String) -> CollisionShape3D:
-	var col := CollisionShape3D.new()
-	var aabb := mesh.get_aabb()
-	match kind:
-		"box":
-			var b := BoxShape3D.new()
-			b.size = aabb.size
-			col.shape = b
-			col.position = aabb.get_center()
-		"cyl":
-			var c := CylinderShape3D.new()
-			c.radius = minf(aabb.size.x, aabb.size.z) * 0.5 if aabb.size.y < 1.5 else 0.25
-			c.height = aabb.size.y
-			col.shape = c
-			col.position = Vector3(0, aabb.get_center().y, 0) if aabb.size.y < 1.5 else Vector3(0, aabb.size.y * 0.5, 0)
-		"hull":
-			var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-			var pts := PackedVector3Array()
-			var step := maxi(verts.size() / 400, 1)
-			for i in range(0, verts.size(), step):
-				pts.append(verts[i])
-			var h := ConvexPolygonShape3D.new()
-			h.points = pts
-			col.shape = h
-		"mesh":
-			col.shape = mesh.create_trimesh_shape()
-	return col
-
-
-static var _mesh_cache := {}
-
-
-## A mesh from a Poly Haven glTF, with the node's own scale/rotation baked in, positioned so its
-## local origin stays at the base. `node_name` picks one part of a multi-part model.
-func _mesh(model: String, node_name: String) -> Mesh:
-	var key := model + "/" + node_name
-	if _mesh_cache.has(key):
-		return _mesh_cache[key]
-	var ps: PackedScene = load(MODELS % [model, model])
-	if ps == null:
-		return null
-	var root := ps.instantiate()
-	var found: MeshInstance3D = null
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if node_name == "" or m.name == node_name:
-			found = m
-			break
-	var mesh: Mesh = found.mesh if found else null
-	root.free()
-	_mesh_cache[key] = mesh
-	return mesh
-
-
-func _all_meshes(model: String) -> Array[Mesh]:
-	var out: Array[Mesh] = []
-	var ps: PackedScene = load(MODELS % [model, model])
-	if ps == null:
-		return out
-	var root := ps.instantiate()
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh and m.mesh.get_aabb().size.length() > 0.05:
-			out.append(m.mesh)
-	root.free()
-	return out
+	MapKit.grass(self, SEED + 2, 4000, 60.0, height_at, func(x: float, z: float) -> float:
+		return 0.25 if flatness(x, z) > 0.5 else 0.5 + _noise.get_noise_2d(x * 3.0, z * 3.0))

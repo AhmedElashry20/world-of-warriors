@@ -9,6 +9,26 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/Barrel_01"
   },
+  "Lantern_01": {
+    "authors": [
+      "Rajil Jose Macatangay"
+    ],
+    "license": "CC0 1.0",
+    "name": "Lantern 01",
+    "polycount": 33902,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/Lantern_01"
+  },
+  "WoodenTable_02": {
+    "authors": [
+      "Fran Calvente"
+    ],
+    "license": "CC0 1.0",
+    "name": "Wooden Table 02",
+    "polycount": 1514,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/WoodenTable_02"
+  },
   "ammo_box": {
     "authors": [
       "DanKit"
@@ -28,6 +48,100 @@
     "polycount": 1473,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/barrel_03"
+  },
+  "beige_wall_002": {
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Beige Wall 002",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/beige_wall_002"
+  },
+  "brass_pot_01": {
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Brass Pot 01",
+    "polycount": 3760,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/brass_pot_01"
+  },
+  "cement_bag": {
+    "authors": [
+      "PierreB3D"
+    ],
+    "license": "CC0 1.0",
+    "name": "Cement Bag",
+    "polycount": 844,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/cement_bag"
+  },
+  "ceramic_pot": {
+    "authors": [
+      "Aron \u0141yczek"
+    ],
+    "license": "CC0 1.0",
+    "name": "Ceramic Pot",
+    "polycount": 3592,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/ceramic_pot"
+  },
+  "ceramic_vase_01": {
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "name": "Ceramic Vase 01",
+    "polycount": 2548,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/ceramic_vase_01"
+  },
+  "ceramic_vase_03": {
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "name": "Ceramic Vase 03",
+    "polycount": 2784,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/ceramic_vase_03"
+  },
+  "clay_plaster": {
+    "authors": [
+      "Amal Kumar"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Clay Plaster",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/clay_plaster"
+  },
+  "cobblestone_square": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Cobblestone Square",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/cobblestone_square"
+  },
+  "compost_bags": {
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "name": "Compost Bags",
+    "polycount": 18708,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/compost_bags"
   },
   "concrete_road_barrier": {
     "authors": [
@@ -61,6 +175,17 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/dead_quiver_trunk"
   },
+  "dirt": {
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Dirt",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/dirt"
+  },
   "dry_branches_medium_01": {
     "authors": [
       "Rico Cilliers"
@@ -70,6 +195,60 @@
     "polycount": 16803,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/dry_branches_medium_01"
+  },
+  "folding_wooden_stool": {
+    "authors": [
+      "Ulan Cabanilla"
+    ],
+    "license": "CC0 1.0",
+    "name": "Folding Wooden Stool",
+    "polycount": 6324,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/folding_wooden_stool"
+  },
+  "grey_plaster_03": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Grey Plaster 03",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/grey_plaster_03"
+  },
+  "hessian_230": {
+    "authors": [
+      "Rico Cilliers",
+      "colormass"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Hessian 230",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/hessian_230"
+  },
+  "jug_01": {
+    "authors": [
+      "Kuutti Siitonen"
+    ],
+    "license": "CC0 1.0",
+    "name": "Jug 01",
+    "polycount": 5770,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/jug_01"
+  },
+  "large_sandstone_blocks_01": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Large Sandstone Blocks 01",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/large_sandstone_blocks_01"
   },
   "metal_jerrycan": {
     "authors": [
@@ -133,6 +312,37 @@
     "polycount": 106602,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/namaqualand_stones_01"
+  },
+  "old_military_crate": {
+    "authors": [
+      "Jack Mava"
+    ],
+    "license": "CC0 1.0",
+    "name": "Old Military Crate",
+    "polycount": 10476,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/old_military_crate"
+  },
+  "old_planks_02": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Old Planks 02",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/old_planks_02"
+  },
+  "painted_wooden_bench": {
+    "authors": [
+      "Kirill Sannikov"
+    ],
+    "license": "CC0 1.0",
+    "name": "Painted Wooden Bench",
+    "polycount": 630,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/painted_wooden_bench"
   },
   "quiver_tree_01": {
     "authors": [

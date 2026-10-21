@@ -218,7 +218,7 @@ stat.meals,Meals,الوجبات
 menu.range,Online Range,ميدان الرماية أونلاين
 range.title,Online Range,ميدان الرماية
 range.menu_hint,"Host a match on this computer, or join one by its IP address. To test with two windows, host in one and join 127.0.0.1 in the other.",استضف مباراة على هذا الجهاز أو انضم لمباراة بعنوان IP. للتجربة بنافذتين: استضف في واحدة وانضم إلى 127.0.0.1 في الأخرى.
-range.host,Host,استضافة
+range.host,Host the range,استضافة ميدان الرماية
 range.join,Join,انضمام
 range.address,Server address,عنوان السيرفر
 range.connecting,Connecting…,جارٍ الاتصال…
@@ -237,3 +237,5 @@ range.reloading,Reloading…,إعادة التلقيم…
 range.down,You are down — back in a moment,سقطت — ترجع خلال لحظات
 range.kill,Eliminated,إسقاط
 weapon.rifle,Assault rifle,بندقية هجومية
+range.host_town,Host the town,استضافة البلدة
+range.loading,Loading the map…,جارٍ تحميل الخريطة…

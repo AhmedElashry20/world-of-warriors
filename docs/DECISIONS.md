@@ -145,3 +145,26 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   training script (~190% CPU), a Colima VM (~150% CPU) and Unreal's ZenDashboard were running and
   macOS reported CPU_Speed_Limit = 64. Solo host on Medium: 110–118 fps average, with occasional
   stalls of 30–80 ms that also appeared with parts of the scene removed.
+
+## 2026-10-21 — The town and its people (owner: "build the cities and characters")
+
+- Setting assumed until the owner sends reference images: a walled central-Arabian (Najdi-style)
+  mud-brick town. Houses are generated in code (`scenes/maps/najdi_house.gd`): plastered walls on a
+  stone footing, cornice, stepped crenellations, small framed windows, plank doors, rain spouts,
+  outside stairs to some roofs. Poly Haven CC0 plaster, sandstone, planks, dirt and hessian
+  textures; market goods are Poly Haven models.
+- The town is built from a fixed seed so server and clients get identical collision (unit test
+  `test_town_is_deterministic`). Geometry is batched per 40 m chunk and material (`MeshBatch`).
+- Clients no longer pick the map: the server sends it in a welcome message after connecting, the
+  client builds it, then says hello (protocol 3). `--wow-map=town` or "Host the town" in the menu.
+- Townspeople are server-simulated (server authority) and sent at 10 Hz. They walk with steering
+  (gradual speed changes, rounded corners, personal pace, separation from each other and players)
+  and do things: shop at stalls, sit on benches, talk in pairs taking turns, look around, wait.
+  Clips are Rocketbox mocap (MIT); each person keeps their own walk, idle and gesture clips and
+  starts at a random phase so a crowd is not in step; walk rate is matched to ground speed (the
+  clip's own travel speed is measured on load) so feet do not slide.
+- Animation is stepped every frame within 20 m, every 2nd frame to 45 m, every 4th beyond.
+  An earlier version stepped every 2nd–6th frame for everyone to save CPU; the owner saw the
+  choppiness, so near people now animate every frame.
+- Civilian clothing is Rocketbox casual wear (placeholder). Traditional dress (thobe, shemagh,
+  abaya) needs new character assets; the owner's reference images will decide the look.
