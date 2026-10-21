@@ -58,6 +58,10 @@ func _ready() -> void:
 			var probe: Node = load("res://tools/range_probe.gd").new()
 			probe.name = "RangeProbe"
 			add_child.call_deferred(probe)
+		if cli.has("showcase"):
+			var show: Node = load("res://tools/range_showcase.gd").new()
+			show.name = "RangeShowcase"
+			add_child.call_deferred(show)
 	if cli.has("autoplay"):
 		var bot: Node = load("res://tools/autoplay.gd").new()
 		bot.name = "Autoplay"
