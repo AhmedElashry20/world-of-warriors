@@ -51,6 +51,18 @@ Used by `scenes/range/range_map.gd`.
 | `assets/models/shrub_02/` | Shrub 02 (52,317 tris, 1k textures) | Rico Cilliers | https://polyhaven.com/a/shrub_02 |
 | `assets/models/wild_rooibos_bush/` | Wild Rooibos Bush (76,521 tris, 1k textures) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/wild_rooibos_bush |
 
+## Microsoft Rocketbox (MIT), downloaded 2026-10-21
+
+Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
+`assets/characters/LICENSE-Microsoft-Rocketbox.txt`; the licence requires keeping that notice).
+
+| File(s) | Asset | Changes |
+|---|---|---|
+| `assets/characters/military_male_01/military_male_01.fbx` | Avatar `Professions/Military_Male_01` | none |
+| `assets/characters/military_male_01/*_albedo.jpg, *_normal.png, *_rough.jpg` | Its textures (`sm002_*`) | TGA converted; albedo/normal 2K (body, head) and 1K (helmet, equipment); roughness = inverted specular at half size; **the national-flag shoulder patch was painted out** (no real flags or insignia) |
+| `assets/characters/animations/m_walk_neutral_01.fbx, m_run_neutral_01.fbx, m_run_fast_01.fbx` | Locomotion clips (`all_animations_max_motextr_xy`) | forward root motion removed at load time |
+| `assets/characters/animations/m_idle_neutral_01.fbx, m_crouch_idle.fbx` | Idle clips (`all_animations_max_motextr_static`) | none |
+
 ## Our own generated assets (2026-10-21)
 
 | What | Source |

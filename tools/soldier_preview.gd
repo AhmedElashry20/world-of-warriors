@@ -1,0 +1,55 @@
+extends SceneTree
+## Renders the third-person soldier on its own from a few angles, for quick checks of the
+## model, materials, animation and rifle IK.
+##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch]
+
+var _out := ""
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	_out = args[0] if args.size() > 0 else "user://"
+	var speed := float(args[1]) if args.size() > 1 else 0.0
+	var pitch := float(args[2]) if args.size() > 2 else 0.0
+	var world := Node3D.new()
+	root.add_child(world)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("8f9aa6")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("c9cdd2")
+	env.environment.ambient_light_energy = 0.7
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-40), deg_to_rad(30), 0)
+	world.add_child(sun)
+	var soldier: Node3D = load("res://scenes/range/soldier_model.gd").new()
+	world.add_child(soldier)
+	var cam := Camera3D.new()
+	cam.fov = 40
+	world.add_child(cam)
+	cam.current = true
+	for i in 30:
+		soldier.animate(speed, 0.0, pitch)
+		await process_frame
+	var views := {"front": Vector3(0.6, 1.3, -3.6), "side": Vector3(3.6, 1.3, -0.3), "back": Vector3(-0.8, 1.5, 3.4)}
+	for v in views:
+		cam.position = views[v]
+		cam.look_at(Vector3(0, 1.05, 0))
+		for i in 3:
+			soldier.animate(speed, 0.0, pitch)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(_out.path_join("soldier_%s.png" % v))
+	var sk: Skeleton3D = soldier.skeleton
+	for b in ["Bip01", "Bip01 R Hand", "Bip01 L Hand", "Bip01 Head"]:
+		var i := sk.find_bone(b)
+		print("%-14s global %s" % [b, (sk.global_transform * sk.get_bone_global_pose(i)).origin.snapped(Vector3.ONE * 0.01)])
+	print("skeleton node scale %s, global basis scale %s" % [sk.scale, sk.global_transform.basis.get_scale().snapped(Vector3.ONE * 0.001)])
+	quit()

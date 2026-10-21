@@ -41,8 +41,9 @@ var viewmodel: Viewmodel
 var punch := Vector2.ZERO
 
 var _visual: Node3D
-var _head: Node3D
-var _gun: Node3D
+var _soldier: SoldierModel
+var _last_pos := Vector3.ZERO
+var _speed := 0.0
 var _smooth := Vector3.ZERO
 var _eye := EYE_STAND
 var _punch_vel := Vector2.ZERO
@@ -164,9 +165,14 @@ func _process(dt: float) -> void:
 	_visual.visible = alive and not is_local
 	_visual.position = _smooth
 	_visual.rotation.y = yaw
-	_visual.scale.y = _eye / EYE_STAND
-	_head.rotation.x = pitch * 0.6
-	_gun.rotation.x = pitch
+	if _soldier:
+		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
+		var moved := global_position - _last_pos
+		_last_pos = global_position
+		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
+		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
+		var crouch := clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		_soldier.animate(_speed, crouch, pitch)
 	if viewmodel:
 		viewmodel.visible = alive
 		viewmodel.update_pose(self, dt)
@@ -188,52 +194,14 @@ func _process(dt: float) -> void:
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.from_hsv(fmod(float(absi(peer_id)) * 0.137, 1.0), 0.45, 0.75)
-	mat.roughness = 0.8
-	var body := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.height = 1.45
-	cap.radius = RADIUS
-	body.mesh = cap
-	body.position.y = 0.75
-	body.material_override = mat
-	_visual.add_child(body)
-	_head = Node3D.new()
-	_head.position.y = Hitscan.HEAD_STAND
-	_visual.add_child(_head)
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = Hitscan.HEAD_RADIUS
-	sphere.height = Hitscan.HEAD_RADIUS * 2.0
-	head.mesh = sphere
-	head.material_override = mat
-	_head.add_child(head)
-	# A dark visor shows which way the player is looking.
-	var visor := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.2, 0.06, 0.06)
-	visor.mesh = box
-	visor.position = Vector3(0.0, 0.02, -0.11)
-	var vm := StandardMaterial3D.new()
-	vm.albedo_color = Color("1a1a1a")
-	visor.material_override = vm
-	_head.add_child(visor)
-	# Third-person rifle at shoulder height, pitched with the aim.
-	_gun = Node3D.new()
-	_gun.position = Vector3(0.18, 1.38, -0.1)
-	_visual.add_child(_gun)
-	var gun := MeshInstance3D.new()
-	var gb := BoxMesh.new()
-	gb.size = Vector3(0.06, 0.1, 0.8)
-	gun.mesh = gb
-	gun.position.z = -0.3
-	gun.material_override = vm
-	_gun.add_child(gun)
+	# The local player sees only the first-person rifle; others see a soldier.
+	if not is_local:
+		_soldier = SoldierModel.new()
+		_visual.add_child(_soldier)
 
 
 ## World position of the third-person muzzle, for other players' muzzle flashes.
 func muzzle_position() -> Vector3:
-	if _gun:
-		return _gun.global_transform * Vector3(0.0, 0.0, -0.72)
+	if _soldier:
+		return _soldier.muzzle_global()
 	return eye_position()

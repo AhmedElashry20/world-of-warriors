@@ -22,13 +22,14 @@ func _run() -> void:
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
 	if r.mode == "client":
-		# Stand still for 9 s (posed shots), then walk across the host's view.
+		# Stand still for 30 s (posed shots), then walk across the host's view.
 		var t0 := Time.get_ticks_msec()
 		r.input_source = func() -> NetInput:
 			var f := NetInput.new()
 			var t := (Time.get_ticks_msec() - t0) / 1000.0
-			f.yaw = PI * 0.5
-			if t > 9.0:
+			# Three-quarter view towards the host, so the close-up shows the face and the rifle.
+			f.yaw = 2.3
+			if t > 30.0:
 				f.move = Vector2(0, -1) if int(t * 0.5) % 2 == 0 else Vector2(0, 1)
 			return f
 		r.status_changed.connect(func(key: String) -> void:
@@ -36,7 +37,8 @@ func _run() -> void:
 				get_tree().quit())
 		return
 	var waited := 0.0
-	while r.players.size() < 2 and waited < 10.0:
+	# A second window can take many seconds to start while its shaders compile.
+	while r.players.size() < 2 and waited < 40.0:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	Settings.graphics = 1
@@ -47,9 +49,10 @@ func _run() -> void:
 		if hud and hud._pause.visible:
 			hud._set_paused(false)
 	get_tree().process_frame.connect(keep_open)
-	var bot := {"buttons": 0, "yaw": 0.0, "pitch": -0.06}
+	var bot := {"buttons": 0, "yaw": 0.0, "pitch": -0.06, "move": Vector2.ZERO}
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()
+		f.move = bot["move"]
 		f.yaw = bot["yaw"]
 		f.pitch = bot["pitch"]
 		f.buttons = bot["buttons"]
@@ -69,6 +72,22 @@ func _run() -> void:
 		await _wait(1.0)
 		await _shot("player_still")
 		bot["buttons"] = 0
+	if other:
+		# Close-up: walk up to the other soldier and look at them with the rifle lowered.
+		_aim(r, bot, other.global_position + Vector3(0, 1.0, 0))
+		bot["move"] = Vector2(0, -1)
+		while r.local_player.global_position.distance_to(other.global_position) > 3.2:
+			_aim(r, bot, other.global_position + Vector3(0, 1.0, 0))
+			await get_tree().physics_frame
+		bot["move"] = Vector2.ZERO
+		await _wait(0.6)
+		r.local_player.viewmodel.get_child(0).visible = false
+		await _wait(0.1)
+		await _shot("player_close")
+		_aim(r, bot, other.global_position + Vector3(0.4, 1.0, 0))
+		bot["yaw"] += 0.6
+		await _wait(0.2)
+		r.local_player.viewmodel.get_child(0).visible = true
 	_aim(r, bot, r.TARGETS[0] + Vector3(0, 1.0, 0))
 	await _wait(1.2)
 	bot["buttons"] = NetInput.FIRE
