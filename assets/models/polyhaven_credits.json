@@ -1,0 +1,170 @@
+{
+  "Barrel_01": {
+    "authors": [
+      "Jorge Camacho"
+    ],
+    "license": "CC0 1.0",
+    "name": "Barrel_01",
+    "polycount": 2682,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/Barrel_01"
+  },
+  "ammo_box": {
+    "authors": [
+      "DanKit"
+    ],
+    "license": "CC0 1.0",
+    "name": "Ammo Box",
+    "polycount": 4382,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/ammo_box"
+  },
+  "barrel_03": {
+    "authors": [
+      "Serhii Khromov"
+    ],
+    "license": "CC0 1.0",
+    "name": "Barrel 03",
+    "polycount": 1473,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/barrel_03"
+  },
+  "concrete_road_barrier": {
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0 1.0",
+    "name": "Concrete Road Barrier",
+    "polycount": 80776,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/concrete_road_barrier"
+  },
+  "concrete_road_barrier_02": {
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0 1.0",
+    "name": "Concrete Road Barrier 02",
+    "polycount": 42578,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/concrete_road_barrier_02"
+  },
+  "dead_quiver_trunk": {
+    "authors": [
+      "Dario Barresi",
+      "James Ray Cock",
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Dead Quiver Trunk",
+    "polycount": 33706,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/dead_quiver_trunk"
+  },
+  "dry_branches_medium_01": {
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Dry Branches Medium 01",
+    "polycount": 16803,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/dry_branches_medium_01"
+  },
+  "metal_jerrycan": {
+    "authors": [
+      "Sean Buckley"
+    ],
+    "license": "CC0 1.0",
+    "name": "Metal Jerrycan",
+    "polycount": 20022,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/metal_jerrycan"
+  },
+  "modular_fort_01": {
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Modular Fort 01",
+    "polycount": 28218,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/modular_fort_01"
+  },
+  "namaqualand_boulder_02": {
+    "authors": [
+      "Greg Zaal",
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Namaqualand Boulder 02",
+    "polycount": 183681,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_02"
+  },
+  "namaqualand_boulder_04": {
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "name": "Namaqualand Boulder 04",
+    "polycount": 110746,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_04"
+  },
+  "namaqualand_boulder_05": {
+    "authors": [
+      "Dario Barresi",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "name": "Namaqualand Boulder 05",
+    "polycount": 117622,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_05"
+  },
+  "namaqualand_stones_01": {
+    "authors": [
+      "Greg Zaal",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "name": "Namaqualand Stones 01",
+    "polycount": 106602,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/namaqualand_stones_01"
+  },
+  "quiver_tree_01": {
+    "authors": [
+      "Dario Barresi",
+      "James Ray Cock",
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Quiver Tree 01",
+    "polycount": 269522,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/quiver_tree_01"
+  },
+  "shrub_02": {
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "name": "Shrub 02",
+    "polycount": 52317,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/shrub_02"
+  },
+  "wild_rooibos_bush": {
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "name": "Wild Rooibos Bush",
+    "polycount": 76521,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/wild_rooibos_bush"
+  }
+}

@@ -41,6 +41,12 @@ func _run() -> void:
 		waited += get_process_delta_time()
 	Settings.graphics = 1
 	Settings.changed.emit()
+	# A window that loses focus can open the pause panel; keep it closed for the pictures.
+	var hud: Node = r.get("_hud")
+	var keep_open := func() -> void:
+		if hud and hud._pause.visible:
+			hud._set_paused(false)
+	get_tree().process_frame.connect(keep_open)
 	var bot := {"buttons": 0, "yaw": 0.0, "pitch": -0.06}
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()
@@ -85,6 +91,8 @@ func _run() -> void:
 	var worst := 0.0
 	var slow := 0
 	var t := 0.0
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	while t < 6.0:
 		await get_tree().process_frame
 		var dt := get_process_delta_time()
@@ -92,9 +100,16 @@ func _run() -> void:
 		frames += 1
 		worst = maxf(worst, dt)
 		slow += 1 if dt > 1.0 / 55.0 else 0
-	print("  showcase medium  %6.1f fps avg   worst frame %5.1f ms   frames over 18 ms: %d of %d   draw calls %d" % [frames / t,
-		worst * 1000.0, slow, frames, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		if dt > 0.03:
+			print("    slow frame %.0f ms at %.2f s: process %.1f ms, physics %.1f ms, render cpu %.1f ms, gpu %.1f ms" % [dt * 1000.0, t,
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+				RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)])
+	print("  showcase medium  %6.1f fps avg   worst frame %5.1f ms   frames over 18 ms: %d of %d   draw calls %d   primitives %.0fk   objects %d" % [frames / t,
+		worst * 1000.0, slow, frames, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	print("SHOWCASE DONE")
+	get_tree().process_frame.disconnect(keep_open)
 	r.leave()
 	await _wait(0.5)
 	get_tree().quit()

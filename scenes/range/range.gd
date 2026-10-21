@@ -667,26 +667,13 @@ func _sample_input() -> NetInput:
 ## Static geometry must be identical on every machine, or prediction will disagree with the server.
 ## A dedicated server builds only the colliders.
 func _build_world() -> void:
-	var ground := _pbr_material("gravelly_sand", 2.5)
+	var map := RangeMap.new()
+	map.name = "Map"
+	add_child(map)
+	map.build(is_server_only())
+	# Raised platform with a ramp (target 3 stands on it). Its base reaches below the ground.
 	var concrete := _pbr_material("concrete_wall_008", 3.0)
-	_box(Vector3(0.0, -0.5, 0.0), Vector3(MAP_HALF * 2.0, 1.0, MAP_HALF * 2.0), ground, RangeFx.Surface.SAND)
-	# Perimeter walls.
-	for side: Vector3 in [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)]:
-		var along_x := side.z != 0.0
-		var size := Vector3(MAP_HALF * 2.0, 4.0, 1.0) if along_x else Vector3(1.0, 4.0, MAP_HALF * 2.0)
-		_box(side * MAP_HALF + Vector3(0, 2.0, 0), size, concrete)
-	# Cover: low walls, blocks and a raised platform with a ramp.
-	var cover := [
-		[Vector3(-8, 0.6, 6), Vector3(4, 1.2, 0.4)], [Vector3(8, 0.6, 6), Vector3(4, 1.2, 0.4)],
-		[Vector3(0, 1.0, -4), Vector3(0.6, 2.0, 6)], [Vector3(-14, 0.75, -10), Vector3(1.5, 1.5, 1.5)],
-		[Vector3(-12.4, 0.75, -10), Vector3(1.5, 1.5, 1.5)], [Vector3(-13.2, 2.25, -10), Vector3(1.5, 1.5, 1.5)],
-		[Vector3(14, 0.75, -12), Vector3(1.5, 1.5, 1.5)], [Vector3(16, 0.5, 2), Vector3(3, 1.0, 3)],
-		[Vector3(-20, 1.5, 12), Vector3(6, 3.0, 6)], [Vector3(22, 2.0, -24), Vector3(10, 4.0, 0.6)],
-		[Vector3(0, 1.25, -30), Vector3(12, 2.5, 8)],
-	]
-	for c in cover:
-		_box(c[0], c[1], concrete)
-	# Ramp onto the platform at z = -30.
+	_box(Vector3(0, 0.75, -30), Vector3(12, 3.5, 8), concrete)
 	var ramp := _box(Vector3(0, 1.25, -22.5), Vector3(4, 0.4, 7.4), concrete)
 	ramp.rotation.x = atan2(2.5, 7.0)
 	for pos in TARGETS:
@@ -747,6 +734,8 @@ func _apply_graphics() -> void:
 	_sun.directional_shadow_max_distance = 50.0 if q == 1 else 90.0
 	get_viewport().msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = 0.75 if q == 0 else 1.0
+	# Switch the scanned rocks and plants to simpler LODs sooner on the lower tiers.
+	get_viewport().mesh_lod_threshold = [8.0, 4.0, 1.5][q]
 	# Glow only matters for bright effects (muzzle flash later); it costs a full-screen pass.
 	_env.glow_enabled = q == 2
 

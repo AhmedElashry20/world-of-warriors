@@ -1,0 +1,81 @@
+"""Download Poly Haven glTF models (CC0) into assets/models/<id>/ and record their credits.
+
+    python3 tools/assets/fetch_polyhaven.py 1k Barrel_01 concrete_road_barrier ...
+
+Every file is checked against the MD5 that Poly Haven publishes. Credits (name, authors, licence,
+source URL, polycount) are merged into assets/models/polyhaven_credits.json, which feeds
+docs/ASSETS.md. Re-running skips files that are already present and valid.
+"""
+import hashlib
+import json
+import ssl
+import sys
+import urllib.request
+from pathlib import Path
+
+API = "https://api.polyhaven.com"
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets" / "models"
+CREDITS = OUT / "polyhaven_credits.json"
+# python.org builds on macOS ship without CA certificates; fall back to the system bundle.
+_SYSTEM_CA = Path("/etc/ssl/cert.pem")
+SSL = ssl.create_default_context(cafile=str(_SYSTEM_CA)) if _SYSTEM_CA.exists() else ssl.create_default_context()
+
+
+# Poly Haven refuses the default Python user agent and asks API users to identify themselves.
+HEADERS = {"User-Agent": "WorldOfWarriors-asset-fetch/1.0 (game prototype; CC0 asset import)"}
+
+
+def _open(url, timeout):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout, context=SSL)
+
+
+def get_json(url):
+    with _open(url, 60) as r:
+        return json.load(r)
+
+
+def md5(path):
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch(url, dest, want_md5=None):
+    if dest.exists() and (want_md5 is None or md5(dest) == want_md5):
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with _open(url, 300) as r, open(dest, "wb") as f:
+        f.write(r.read())
+    if want_md5 and md5(dest) != want_md5:
+        dest.unlink()
+        raise RuntimeError(f"MD5 mismatch for {url}")
+
+
+def main():
+    res, ids = sys.argv[1], sys.argv[2:]
+    credits = json.loads(CREDITS.read_text()) if CREDITS.exists() else {}
+    for asset in ids:
+        info = get_json(f"{API}/info/{asset}")
+        files = get_json(f"{API}/files/{asset}")["gltf"][res]["gltf"]
+        folder = OUT / asset
+        fetch(files["url"], folder / f"{asset}.gltf", files.get("md5"))
+        for rel, inc in files["include"].items():
+            fetch(inc["url"], folder / rel, inc.get("md5"))
+        credits[asset] = {
+            "name": info.get("name", asset),
+            "authors": sorted(info.get("authors", {}).keys()),
+            "license": "CC0 1.0",
+            "source": f"https://polyhaven.com/a/{asset}",
+            "polycount": info.get("polycount"),
+            "resolution": res,
+        }
+        size = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
+        print(f"{asset}: {size / 1e6:.1f} MB, {info.get('polycount')} tris")
+    CREDITS.write_text(json.dumps(credits, indent=2, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__":
+    main()
