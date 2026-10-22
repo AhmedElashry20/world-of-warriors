@@ -231,3 +231,14 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - Deaths are client-side ragdolls (presentation only; the server keeps the body where it fell).
 - The muzzle "light" stays faked (overlay on the first-person meshes plus an additive pool on the
   ground): a real OmniLight3D still stalls this GPU.
+
+## 2026-10-22 — Owner briefs: WOW_AAA_UPGRADE.md, Master Directive, North Africa blueprint
+
+- The three briefs are merged into one staged plan (`docs/IMPLEMENTATION_PLAN.md`); audit
+  documents in `docs/*_AUDIT.md`, `ASSET_INVENTORY.md`, `TEST_REPORT.md`, `CHANGELOG_GRAPHICS.md`.
+- Target platform: mobile first (owner: Android and iPhone; WOW brief: mid-range Android), then
+  PC. On this Mac the renderer stays Compatibility (Forward+ and Mobile do not start on its GPU).
+- Code goes into the game and is tested, rather than whole files pasted into chat.
+- New areas follow the North Africa / Egypt brief next to the Najdi town: a Cairo-style popular
+  quarter first (stage 4), then the Maghreb coast, port, Atlas and Sahara.
+- Work per stage on a branch `stage-N-...`, merged to `main` when the tests pass.

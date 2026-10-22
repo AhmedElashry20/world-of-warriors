@@ -1,0 +1,21 @@
+# Graphics changelog
+
+Visible changes, newest first, with the screenshots that show them. Measurements are on this
+Mac (see PERFORMANCE_AUDIT.md for conditions).
+
+## 2026-10-22
+
+- Heat haze over the far desert floor, High only (`docs/screens/2026-10-22_haze/`).
+- Dust motes and blowing sand on the wind; muzzle flash lights the hands, rifle and ground.
+- Damage vignette shader, hit-direction arc (`docs/screens/2026-10-22_bots/`).
+- Ragdoll deaths (`docs/screens/2026-10-22_ragdoll/`).
+- Round tapered towers like Masmak, loopholes on the wall (`docs/screens/2026-10-22_towers/`).
+- Town square draw calls 370 -> 154, render time 18.4 -> 11–12.8 ms (`docs/screens/2026-10-22_perf/`).
+- Bisht over the thobe for some townsmen (`docs/screens/2026-10-22_bisht/`).
+
+## 2026-10-21
+
+- Traditional dress for townspeople (`docs/screens/2026-10-21_dress/`).
+- Najdi walled town with market and townspeople (`docs/screens/2026-10-21_town/`).
+- Visual pass: terrain, Poly Haven props and textures, HDRI lighting, soldiers
+  (`docs/screens/2026-10-21_visual/`), real rifle and arms (`docs/screens/2026-10-21_weapon/`).
