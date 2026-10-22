@@ -36,6 +36,18 @@ func test_fire_rate_matches_rpm() -> void:
 	check_eq(w.ammo, 30 - shots, "each shot uses a round")
 
 
+func test_tapping_cannot_beat_the_fire_rate() -> void:
+	# A modified client pressing and releasing the trigger every tick, or at any other rhythm,
+	# still gets no more than the rifle's rounds per minute.
+	for every in [1, 2, 3, 5]:
+		var w := WeaponSim.new(_rifle())
+		var shots := 0
+		for i in 120:
+			var held: bool = (i / int(every)) % 2 == 0
+			shots += (w.step(_in(NetInput.FIRE if held else 0, i), DT, 0.0, true, false, 4.6, 7)["shots"] as Array).size()
+		check(shots <= 26, "tapping every %d tick(s) fires at most 750 rpm (%d shots in 2 s)" % [every, shots])
+
+
 func test_magazine_empties_then_reloads() -> void:
 	var r := _rifle()
 	var w := WeaponSim.new(r)

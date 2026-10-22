@@ -101,6 +101,8 @@ var _pending: Array[NetInput] = []
 var _own_state: Array = []
 var _sent: Array[NetInput] = []
 var _look_yaw := 0.0
+var _was_capturing := false
+var _hold_fire := false
 var _look_pitch := 0.0
 ## Client side interpolation: peer id -> Array of [server_time, state].
 var _history: Dictionary = {}
@@ -778,6 +780,13 @@ func _sample_input() -> NetInput:
 		return input_source.call()
 	var f := NetInput.new()
 	var capturing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	# The click that captures the mouse (or closes the pause panel) is not a shot: the trigger
+	# counts again only once it has been released.
+	if capturing and not _was_capturing and Input.is_action_pressed("attack"):
+		_hold_fire = true
+	if not Input.is_action_pressed("attack"):
+		_hold_fire = false
+	_was_capturing = capturing
 	if capturing:
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		_look_yaw -= look.x * Settings.stick_sensitivity * _tick_dt()
@@ -787,7 +796,7 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") else 0
 		f.buttons |= NetInput.CROUCH if Input.is_action_pressed("crouch") else 0
 		f.buttons |= NetInput.WALK if Input.is_action_pressed("walk") else 0
-		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") else 0
+		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
 	f.yaw = wrapf(_look_yaw, -PI, PI)

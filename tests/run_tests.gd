@@ -12,6 +12,12 @@ func _initialize() -> void:
 		if not f.ends_with(".gd"):
 			continue
 		var script: GDScript = load("res://tests/unit/" + f)
+		# A file that does not compile is a failure, not a hang (new() on it would stop the run
+		# before quit()).
+		if script == null or not script.can_instantiate():
+			print("  FAIL  " + f + " does not compile")
+			failed.append(f + " does not compile")
+			continue
 		var inst: TestCase = script.new()
 		for m in inst.get_method_list():
 			var name: String = m["name"]
