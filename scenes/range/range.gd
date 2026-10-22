@@ -617,6 +617,8 @@ func _local_effects(res: Dictionary) -> void:
 				dist = h["dist"]
 				surface = RangeFx.Surface.FLESH
 				normal = -dir
+				p.hit_dir = dir
+				p.hit_at = Time.get_ticks_msec()
 		for t in _targets:
 			if t[2]:
 				var h := Hitscan.hit_player(origin, dir, t[0], false, dist)
@@ -637,6 +639,11 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		return
 	var p: NetPlayer = players.get(shooter)
 	var muzzle := p.muzzle_position() if p else origin
+	for id in players:
+		var hit: NetPlayer = players[id]
+		if hit != p and end.distance_to(hit.global_position + Vector3(0, 1.0, 0)) < 1.2:
+			hit.hit_dir = (end - origin).normalized()
+			hit.hit_at = Time.get_ticks_msec()
 	if local_player and end.distance_to(local_player.global_position + Vector3(0, 1.0, 0)) < 1.5:
 		hurt_from = origin
 		hurt_at = Time.get_ticks_msec()

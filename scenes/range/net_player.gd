@@ -41,6 +41,10 @@ var camera: Camera3D
 var viewmodel: Viewmodel
 ## Short visual camera kick in radians (x = up), springs back; does not change the aim.
 var punch := Vector2.ZERO
+## Client: direction of the last bullet seen hitting this body and when (msec), so a killed
+## soldier falls away from the shot.
+var hit_dir := Vector3.ZERO
+var hit_at := 0
 
 var _visual: Node3D
 var _soldier: SoldierModel
@@ -49,6 +53,8 @@ var _speed := 0.0
 var _smooth := Vector3.ZERO
 var _eye := EYE_STAND
 var _punch_vel := Vector2.ZERO
+## Drawn as a ragdoll (killed, not yet respawned).
+var _down := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -165,7 +171,12 @@ func _process(dt: float) -> void:
 		return
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
 	_eye = move_toward(_eye, eye_height(), dt * 4.0)
-	_visual.visible = alive and not is_local
+	if _soldier and alive == _down:
+		_set_down(not alive)
+	_visual.visible = (alive or _down) and not is_local
+	if _down:
+		# The bodies fall in world space; the model's own transform stays where it died.
+		return
 	_visual.position = _smooth
 	_visual.rotation.y = yaw
 	if _soldier:
@@ -192,6 +203,21 @@ func _process(dt: float) -> void:
 		camera.position = _smooth + Vector3(0.0, _eye, 0.0)
 		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5)
 		camera.fov = Settings.fov * lerpf(1.0, weapon.data.ads_fov_factor, ease(weapon.ads, -1.8))
+
+
+func _set_down(down: bool) -> void:
+	_down = down
+	if not down:
+		_soldier.revive()
+		return
+	# Away from the killing shot if one was seen just now, else backwards.
+	var push := Basis(Vector3.UP, yaw) * Vector3.BACK * 1.5
+	if Time.get_ticks_msec() - hit_at < 600:
+		push = hit_dir.normalized() * 3.0
+	var moving := Vector3(velocity.x, 0.0, velocity.z)
+	if moving.length() < 0.2:
+		moving = (global_position - _last_pos) / maxf(get_process_delta_time(), 0.001)
+	_soldier.die(moving.limit_length(6.0), push)
 
 
 func _build_visual() -> void:

@@ -66,6 +66,12 @@ var _player: AnimationPlayer
 var _tree: AnimationTree
 var _aim_pivot: Node3D
 var _rifle: Node3D
+var _ik: TwoBoneIK3D
+## Physical bones, built on the first death.
+var _ragdoll: PhysicalBoneSimulator3D
+## The rifle as a falling body while the soldier is down.
+var _dropped: RigidBody3D
+var _rifle_rest := Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -311,6 +317,47 @@ func _build_tree() -> void:
 	_tree.active = true
 
 
+## Killed: the body falls under physics with the soldier's `velocity` plus `push` (m/s), and
+## the rifle drops from the hands.
+func die(velocity: Vector3, push: Vector3) -> void:
+	if _ragdoll == null:
+		_ragdoll = Ragdoll.build(skeleton)
+	_tree.active = false
+	if _ik:
+		_ik.active = false
+	Ragdoll.fall(_ragdoll, velocity, push)
+	if _rifle and _dropped == null:
+		_rifle_rest = _rifle.transform
+		_dropped = RigidBody3D.new()
+		_dropped.collision_layer = Ragdoll.LAYER
+		_dropped.collision_mask = 1
+		_dropped.mass = 3.5
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.06, 0.2, 0.84)
+		col.shape = box
+		_dropped.add_child(col)
+		get_tree().current_scene.add_child(_dropped)
+		_dropped.global_transform = _rifle.global_transform
+		_rifle.reparent(_dropped)
+		_dropped.linear_velocity = velocity + push * 0.3 + Vector3(0, 0.5, 0)
+		_dropped.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3))
+
+
+## Back on its feet (respawned): animation and IK again, the rifle back in the hands.
+func revive() -> void:
+	if _ragdoll:
+		Ragdoll.stop(_ragdoll)
+	_tree.active = true
+	if _ik:
+		_ik.active = true
+	if _dropped:
+		_rifle.reparent(_aim_pivot, false)
+		_rifle.transform = _rifle_rest
+		_dropped.queue_free()
+		_dropped = null
+
+
 ## A rifle held at the chest. The pivot turns with the aim; IK puts the hands on the rifle.
 func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_aim_pivot = Node3D.new()
@@ -334,6 +381,7 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	left_pole.position = Vector3(-0.45, 0.85, -0.15)
 	add_child(left_pole)
 	var ik := TwoBoneIK3D.new()
+	_ik = ik
 	ik.setting_count = 2
 	ik.set_root_bone_name(0, "Bip01 R UpperArm")
 	ik.set_middle_bone_name(0, "Bip01 R Forearm")
