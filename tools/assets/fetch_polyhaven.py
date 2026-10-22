@@ -2,6 +2,7 @@
 
     python3 tools/assets/fetch_polyhaven.py 1k Barrel_01 concrete_road_barrier ...
     python3 tools/assets/fetch_polyhaven.py --textures 1k clay_plaster dirt ...   (PBR sets)
+    python3 tools/assets/fetch_polyhaven.py --hdris 2k kloppenheim_06_puresky ...  (skies)
 
 Every file is checked against the MD5 that Poly Haven publishes. Credits (name, authors, licence,
 source URL, polycount) are merged into assets/models/polyhaven_credits.json, which feeds
@@ -79,8 +80,30 @@ def fetch_textures(res, ids, credits):
         print(f"{asset}: texture set {res}")
 
 
+def fetch_hdris(res, ids, credits):
+    """Sky panoramas (Radiance .hdr) into assets/hdri/<id>_<res>.hdr."""
+    for asset in ids:
+        info = get_json(f"{API}/info/{asset}")
+        f = get_json(f"{API}/files/{asset}")["hdri"][res]["hdr"]
+        fetch(f["url"], ROOT / "assets" / "hdri" / f"{asset}_{res}.hdr", f.get("md5"))
+        credits[asset] = {
+            "name": info.get("name", asset),
+            "authors": sorted(info.get("authors", {}).keys()),
+            "license": "CC0 1.0",
+            "source": f"https://polyhaven.com/a/{asset}",
+            "polycount": None,
+            "resolution": res,
+            "kind": "hdri",
+        }
+        print(f"{asset}: sky {res}, {f['size'] / 1e6:.1f} MB")
+
+
 def main():
     credits = json.loads(CREDITS.read_text()) if CREDITS.exists() else {}
+    if sys.argv[1] == "--hdris":
+        fetch_hdris(sys.argv[2], sys.argv[3:], credits)
+        CREDITS.write_text(json.dumps(credits, indent=2, sort_keys=True) + "\n")
+        return
     if sys.argv[1] == "--textures":
         fetch_textures(sys.argv[2], sys.argv[3:], credits)
         CREDITS.write_text(json.dumps(credits, indent=2, sort_keys=True) + "\n")

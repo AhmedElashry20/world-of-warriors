@@ -1,0 +1,36 @@
+[gd_resource type="Environment" format=3]
+
+[sub_resource type="Gradient" id="Gradient_gx367"]
+offsets = PackedFloat32Array(0, 1, 0.5)
+colors = PackedColorArray(0, 0.012, 0.03, 1, 1, 0.985, 0.94, 1, 0.51, 0.495, 0.47, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_n5igo"]
+gradient = SubResource("Gradient_gx367")
+
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_vjnkk"]
+
+[sub_resource type="Sky" id="Sky_b2xd8"]
+sky_material = SubResource("PanoramaSkyMaterial_vjnkk")
+radiance_size = 2
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_b2xd8")
+ambient_light_source = 3
+ambient_light_energy = 0.7
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 0.95
+tonemap_agx_contrast = 1.3
+glow_hdr_threshold = 1.2
+fog_enabled = true
+fog_light_color = Color(0.8509804, 0.8, 0.70980394, 1)
+fog_sun_scatter = 0.35
+fog_density = 0.0042
+fog_aerial_perspective = 0.55
+fog_sky_affect = 0.2
+fog_height = 1.5
+fog_height_density = 0.025
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_color_correction = SubResource("GradientTexture1D_n5igo")

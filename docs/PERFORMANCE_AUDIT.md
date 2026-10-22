@@ -32,6 +32,9 @@ measures. Tools: `tools/town_showcase.gd` (`--wow-town-profile`), `tools/range_s
 
 Rule for later measurements: note load and swap; repeat when the machine is quiet.
 
+Pending: the cost of each quality tier at the square (`--wow-gfx=0..3`) once the machine is quiet;
+the last attempt (15:38) had load average 40–52 and 13.8 GB of swap in use.
+
 ## Not yet measured
 
 Memory use, load times, the town with bots, and any phone. These need the Android build.

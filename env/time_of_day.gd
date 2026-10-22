@@ -1,0 +1,110 @@
+class_name TimeOfDay
+extends RefCounted
+## Light presets for the maps: a Poly Haven CC0 sky panorama per time of day, the sun placed on
+## the sun drawn in that sky (measured with tools/hdri_sun.gd), and the exposure, ambient and
+## haze that go with it. The base environment (tonemap, fog, grade) is res://env/main_env.tres;
+## a preset only changes what differs between morning, noon, sunset and night. The server picks
+## the preset and tells clients, so everyone fights under the same light.
+
+const MAIN_ENV := "res://env/main_env.tres"
+const NAMES: Array[String] = ["morning", "noon", "sunset", "night"]
+
+## sun_uv: panorama UV of the sun; sun / sky / ambient: energies; exposure: tonemap exposure;
+## fog: haze colour and density; scatter: how much the haze glows towards the sun.
+const PRESETS := {
+	"morning": {
+		"hdri": "res://assets/hdri/kloppenheim_06_puresky_2k.hdr", "sun_uv": Vector2(0.606, 0.455),
+		"sun_color": Color(1.0, 0.76, 0.52), "sun": 1.45, "sky": 1.05, "ambient": 0.55, "exposure": 0.9,
+		"fog": Color(0.78, 0.72, 0.64), "fog_density": 0.0045, "scatter": 0.55,
+	},
+	"noon": {
+		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
+		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.6, "ambient": 0.7, "exposure": 0.95,
+		"fog": Color("d9ccb5"), "fog_density": 0.0042, "scatter": 0.35,
+	},
+	"sunset": {
+		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
+		"sun_color": Color(1.0, 0.5, 0.24), "sun": 1.6, "sky": 0.85, "ambient": 0.38, "exposure": 1.0,
+		"fog": Color(0.85, 0.52, 0.32), "fog_density": 0.0055, "scatter": 0.9,
+	},
+	# No sun: a dim blue light from the brightest part of the night sky stands in for the moon,
+	# and exposure is raised so the night stays playable.
+	"night": {
+		"hdri": "res://assets/hdri/rogland_clear_night_2k.hdr", "sun_uv": Vector2(0.081, 0.232),
+		"sun_color": Color(0.55, 0.66, 1.0), "sun": 0.28, "sky": 0.75, "ambient": 0.8, "exposure": 1.6,
+		"fog": Color(0.06, 0.07, 0.1), "fog_density": 0.006, "scatter": 0.1,
+	},
+}
+
+
+## Direction towards a point of a sky panorama (UV), matching Godot's panorama lookup (checked
+## by aiming the camera at the sun, tools/range_probe.gd).
+static func panorama_direction(uv: Vector2) -> Vector3:
+	var az := uv.x * TAU - PI
+	var el := (0.5 - uv.y) * PI
+	return Vector3(-sin(az) * cos(el), sin(el), cos(az) * cos(el))
+
+
+## A copy of the main environment with this preset's sky and light applied to it and to `sun`.
+static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
+	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
+	var env := (load(MAIN_ENV) as Environment).duplicate(true)
+	var sky_mat := PanoramaSkyMaterial.new()
+	sky_mat.panorama = load(p["hdri"])
+	sky_mat.energy_multiplier = p["sky"]
+	env.sky.sky_material = sky_mat
+	env.ambient_light_energy = p["ambient"]
+	env.tonemap_exposure = p["exposure"]
+	env.fog_light_color = p["fog"]
+	env.fog_density = p["fog_density"]
+	env.fog_sun_scatter = p["scatter"]
+	sun.basis = Basis.looking_at(-panorama_direction(p["sun_uv"]))
+	sun.light_color = p["sun_color"]
+	sun.light_energy = p["sun"]
+	return env
+
+
+## The base environment as code: run tools/make_env.gd to write it to res://env/main_env.tres,
+## which is then the one to tune in the Inspector.
+static func base_environment() -> Environment:
+	var sky := Sky.new()
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.sky_material = PanoramaSkyMaterial.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.7
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# AgX rolls off highlights like film and keeps the desert from turning orange.
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 0.95
+	env.tonemap_agx_contrast = 1.3
+	# Distance haze takes the sky colour (aerial perspective) and glows towards the sun; a thin
+	# dusty layer hugs the ground.
+	env.fog_enabled = true
+	env.fog_density = 0.0042
+	env.fog_light_color = Color("d9ccb5")
+	env.fog_sun_scatter = 0.35
+	env.fog_aerial_perspective = 0.55
+	env.fog_sky_affect = 0.2
+	env.fog_height = 1.5
+	env.fog_height_density = 0.025
+	# Grade: slightly less saturation, a touch more contrast, cool shadows and warm highlights.
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.0
+	var g := Gradient.new()
+	g.set_offset(0, 0.0)
+	g.set_color(0, Color(0.0, 0.012, 0.03))
+	g.set_offset(1, 1.0)
+	g.set_color(1, Color(1.0, 0.985, 0.94))
+	g.add_point(0.5, Color(0.51, 0.495, 0.47))
+	var curve := GradientTexture1D.new()
+	curve.gradient = g
+	curve.width = 256
+	env.adjustment_color_correction = curve
+	# Only bright things bloom (muzzle flashes, the sun); the tiers decide whether glow is on.
+	env.glow_intensity = 0.3
+	env.glow_hdr_threshold = 1.2
+	return env

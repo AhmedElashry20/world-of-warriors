@@ -1,0 +1,35 @@
+extends TestCase
+## Light presets (env/time_of_day.gd) and quality tiers (env/quality.gd): every preset has its
+## sky and a sun placed on it, the base environment loads, and the tiers only ever add quality.
+
+
+func test_every_time_of_day_has_a_sky_and_a_sun() -> void:
+	check(TimeOfDay.NAMES.size() == TimeOfDay.PRESETS.size(), "every listed time has a preset")
+	for t in TimeOfDay.NAMES:
+		var p: Dictionary = TimeOfDay.PRESETS[t]
+		check(ResourceLoader.exists(p["hdri"]), "%s: sky panorama %s is in the project" % [t, p["hdri"]])
+		var up := TimeOfDay.panorama_direction(p["sun_uv"]).y
+		check(up > 0.0, "%s: the sun (or moon) is above the horizon (%.2f)" % [t, up])
+	check(TimeOfDay.PRESETS["night"]["sun"] < TimeOfDay.PRESETS["noon"]["sun"] * 0.3, "night light is far dimmer than noon")
+
+
+func test_presets_build_from_the_main_environment() -> void:
+	var sun := DirectionalLight3D.new()
+	var env := TimeOfDay.environment("sunset", sun)
+	check(env.tonemap_mode == Environment.TONE_MAPPER_AGX, "main_env.tres: AgX tonemap")
+	check(env.fog_enabled and env.adjustment_enabled, "main_env.tres: haze and grade on")
+	check((env.sky.sky_material as PanoramaSkyMaterial).panorama != null, "sunset sky loaded")
+	check(sun.light_color.r > sun.light_color.b * 2.0, "the sunset sun is warm (%s)" % sun.light_color)
+	# The resource on disk is not changed by a preset.
+	check(is_equal_approx((load(TimeOfDay.MAIN_ENV) as Environment).tonemap_exposure, 0.95), "presets work on a copy")
+	sun.free()
+
+
+func test_quality_tiers_only_add() -> void:
+	check(Quality.TIERS.size() == Quality.NAMES.size(), "a name for every tier")
+	for i in range(1, Quality.TIERS.size()):
+		var a: Dictionary = Quality.TIERS[i - 1]
+		var b: Dictionary = Quality.TIERS[i]
+		check(b["shadows"] >= a["shadows"] and b["far"] >= a["far"] and b["scale"] >= a["scale"] and b["lod"] <= a["lod"],
+			"%s gives at least what %s gives" % [Quality.NAMES[i], Quality.NAMES[i - 1]])
+	check(Quality.tier(99) == Quality.TIERS[-1] and Quality.tier(-5) == Quality.TIERS[0], "out-of-range tiers clamp")

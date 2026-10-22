@@ -23,3 +23,16 @@ Visual checks run with screenshots: town views (`tools/town_showcase.gd`), range
 
 Not verified: anything on a phone (no build yet), two real players on two machines (only two
 windows on this Mac), memory use.
+
+## 2026-10-22 (stage 1, branch stage-1-lighting)
+
+| Suite | Result |
+|---|---|
+| Unit | `70 tests, 0 failed assertions` (new `test_graphics.gd`: every time of day has its sky and a sun above the horizon, presets build from main_env.tres on a copy, tiers only add) |
+| Network | `NET TEST PASS` (protocol 4: the welcome carries the time of day) |
+| Bots | `BOT TEST PASS` |
+
+Visual: town views at all four times (`tools/town_showcase.gd --wow-time=...`). Known: on exit
+after `leave()` the town showcase reports the generated grass texture (128 px, `MapKit._tuft_texture`)
+as leaked (87,380 bytes, once or twice); not seen during play; to fix with the exit order.
+Not done: tier cost measurement (the Mac was swapping, load average 40–52; postponed).

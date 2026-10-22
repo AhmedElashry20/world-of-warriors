@@ -114,6 +114,8 @@ settings.graphics,Graphics,الرسوميات
 settings.gfx_low,Low,منخفضة
 settings.gfx_medium,Medium,متوسطة
 settings.gfx_high,High,عالية
+settings.gfx_ultra,Ultra,فائقة
+settings.render_scale,Render resolution,دقة العرض
 settings.mouse_sensitivity,Mouse sensitivity,حساسية الفأرة
 settings.fov,Field of view,مجال الرؤية
 settings.volume,Volume,الصوت

@@ -5,6 +5,9 @@ Mac (see PERFORMANCE_AUDIT.md for conditions).
 
 ## 2026-10-22
 
+- Times of day: morning, noon, sunset, night, each with its own sky, sun, exposure and haze
+  (`docs/screens/2026-10-22_time_of_day/`); Ultra tier and a render-scale setting.
+
 - Heat haze over the far desert floor, High only (`docs/screens/2026-10-22_haze/`).
 - Dust motes and blowing sand on the wind; muzzle flash lights the hands, rifle and ground.
 - Damage vignette shader, hit-direction arc (`docs/screens/2026-10-22_bots/`).

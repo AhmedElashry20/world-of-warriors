@@ -229,6 +229,18 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/hessian_230"
   },
+  "industrial_sunset_puresky": {
+    "authors": [
+      "Jarod Guest",
+      "Sergej Majboroda"
+    ],
+    "kind": "hdri",
+    "license": "CC0 1.0",
+    "name": "Industrial Sunset (Pure Sky)",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/industrial_sunset_puresky"
+  },
   "jug_01": {
     "authors": [
       "Kuutti Siitonen"
@@ -238,6 +250,18 @@
     "polycount": 5770,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/jug_01"
+  },
+  "kloppenheim_06_puresky": {
+    "authors": [
+      "Greg Zaal",
+      "Jarod Guest"
+    ],
+    "kind": "hdri",
+    "license": "CC0 1.0",
+    "name": "Kloppenheim 06 (Pure Sky)",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/kloppenheim_06_puresky"
   },
   "large_sandstone_blocks_01": {
     "authors": [
@@ -355,6 +379,17 @@
     "polycount": 269522,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/quiver_tree_01"
+  },
+  "rogland_clear_night": {
+    "authors": [
+      "Greg Zaal"
+    ],
+    "kind": "hdri",
+    "license": "CC0 1.0",
+    "name": "Rogland Clear Night",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/rogland_clear_night"
   },
   "shrub_02": {
     "authors": [

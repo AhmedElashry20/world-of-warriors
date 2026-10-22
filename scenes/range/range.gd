@@ -23,7 +23,7 @@ signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
 signal hit_confirmed(head: bool, killed: bool)
 
-const PROTOCOL := 3
+const PROTOCOL := 4
 const MAPS := ["range", "town"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -43,10 +43,6 @@ const MAX_PENDING := 120
 const PEER_TIMEOUT_MIN_MS := 15000
 const PEER_TIMEOUT_MAX_MS := 30000
 const MAP_HALF := 75.0
-const HDRI := "res://assets/hdri/goegap_2k.hdr"
-## Brightest pixel of the HDRI (measured): the sun, at 46.8 degrees elevation.
-const SUN_U := 0.607
-const SUN_V := 0.240
 const WEAPON := "res://data/weapons/rifle.tres"
 const RESPAWN_TIME := 3.0
 ## Half a second: shots are checked against where targets were up to this far in the past.
@@ -67,6 +63,8 @@ const RANGE_PATROL: Array[Vector3] = [Vector3(-13, 0, -8), Vector3(14, 0, -9), V
 @export var mode := ""
 ## Which map the server runs: "range" or "town". Clients learn it from the server on connect.
 @export var map_name := ""
+## Light preset (TimeOfDay.NAMES), chosen by the server (--wow-time=...) and sent to clients.
+var time_of_day := "noon"
 @export var address := "127.0.0.1"
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
@@ -148,6 +146,9 @@ func _ready() -> void:
 			map_name = String(l.get("map", "range"))
 	if map_name == "":
 		map_name = "range"
+	var t := String(GameState.cli.get("time", time_of_day))
+	if t in TimeOfDay.NAMES:
+		time_of_day = t
 	# A client builds the world once the server has told it which map is running.
 	if mode != "client":
 		_build_world()
@@ -280,7 +281,7 @@ func _on_peer_connected(id: int) -> void:
 		# The player body is created after the hello with a matching protocol.
 		_peers[id] = _Peer.new()
 		_relax_timeout(id)
-		_rpc_welcome.rpc_id(id, PROTOCOL, map_name)
+		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day)
 
 
 func _relax_timeout(id: int) -> void:
@@ -497,6 +498,8 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 		local_player = p
 		if _fx and p.camera:
 			_fx.warm_up.call_deferred(p.camera)
+		# The tier's view distance needs the camera.
+		_apply_graphics.call_deferred()
 	return p
 
 
@@ -535,13 +538,14 @@ func _on_connected() -> void:
 
 ## The server's first message: which map to build. The hello goes out once it is built.
 @rpc("authority", "call_remote", "reliable")
-func _rpc_welcome(version: int, server_map: String) -> void:
-	if version != PROTOCOL or not server_map in MAPS:
+func _rpc_welcome(version: int, server_map: String, server_time: String) -> void:
+	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES:
 		_set_status("range.version_mismatch")
 		multiplayer.multiplayer_peer.close()
 		return
 	if map == null:
 		map_name = server_map
+		time_of_day = server_time
 		_build_world()
 		_apply_graphics()
 	_rpc_hello.rpc_id(1, PROTOCOL)
@@ -908,92 +912,30 @@ func _build_range() -> void:
 
 func _build_lighting() -> void:
 	_sun = DirectionalLight3D.new()
-	_sun.basis = Basis.looking_at(-sun_direction())
-	_sun.light_energy = 1.55
-	_sun.light_color = Color("fff0dc")
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	# More shadow resolution near the player; soft edges; less acne on the scanned rocks.
 	_sun.directional_shadow_split_1 = 0.18
+	_sun.directional_shadow_split_2 = 0.38
+	_sun.directional_shadow_split_3 = 0.65
 	_sun.shadow_blur = 1.3
 	_sun.shadow_normal_bias = 1.4
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
-	var sky_mat := PanoramaSkyMaterial.new()
-	sky_mat.panorama = load(HDRI)
-	sky_mat.energy_multiplier = 1.6
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_SKY
-	_env.sky = sky
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_energy = 0.7
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	# AgX rolls off highlights like film and keeps the desert from turning orange.
-	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env.tonemap_exposure = 0.95
-	_env.tonemap_agx_contrast = 1.3
-	# Distance haze takes the sky colour (aerial perspective) and glows towards the sun; a thin
-	# dusty layer hugs the ground.
-	_env.fog_enabled = true
-	_env.fog_density = 0.0042
-	_env.fog_light_color = Color("d9ccb5")
-	_env.fog_sun_scatter = 0.35
-	_env.fog_aerial_perspective = 0.55
-	_env.fog_sky_affect = 0.2
-	_env.fog_height = 1.5
-	_env.fog_height_density = 0.025
-	# Grade: slightly less saturation, a touch more contrast, cool shadows and warm highlights.
-	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.08
-	_env.adjustment_saturation = 1.0
-	_env.adjustment_color_correction = _grade_curve()
-	_env.glow_intensity = 0.3
-	_env.glow_hdr_threshold = 1.2
+	_env = TimeOfDay.environment(time_of_day, _sun)
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
 
 
-## Per-channel curve: red lifted in the highlights, blue lifted in the shadows (teal and amber).
-func _grade_curve() -> GradientTexture1D:
-	var g := Gradient.new()
-	g.set_offset(0, 0.0)
-	g.set_color(0, Color(0.0, 0.012, 0.03))
-	g.set_offset(1, 1.0)
-	g.set_color(1, Color(1.0, 0.985, 0.94))
-	g.add_point(0.5, Color(0.51, 0.495, 0.47))
-	var t := GradientTexture1D.new()
-	t.gradient = g
-	t.width = 256
-	return t
+## Direction towards the sun of the current sky (tools/range_probe.gd aims the camera at it).
+func sun_direction() -> Vector3:
+	return TimeOfDay.panorama_direction(TimeOfDay.PRESETS[time_of_day]["sun_uv"])
 
 
-## Direction towards the sun in the HDRI, so the light and shadows match the sky picture.
-static func sun_direction() -> Vector3:
-	var az := SUN_U * TAU - PI
-	var el := (0.5 - SUN_V) * PI
-	# Matches Godot's panorama lookup; checked by aiming the camera at it (tools/range_probe.gd).
-	return Vector3(-sin(az) * cos(el), sin(el), cos(az) * cos(el))
-
-
-## Quality tiers. Low leaves the most frame-time headroom; see docs/PROGRESS.md for measurements.
+## Quality tiers (env/quality.gd): render scale, shadows, MSAA, glow, haze, LOD, view distance.
 func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
-	var q := Settings.graphics
-	_sun.shadow_enabled = q >= 1
-	_sun.directional_shadow_max_distance = 60.0 if q == 1 else 100.0
-	_sun.directional_shadow_blend_splits = q == 2
-	get_viewport().msaa_3d = Viewport.MSAA_2X if q == 2 else Viewport.MSAA_DISABLED
-	get_viewport().scaling_3d_scale = 0.75 if q == 0 else 1.0
-	# Switch the scanned rocks and plants to simpler LODs sooner on the lower tiers.
-	get_viewport().mesh_lod_threshold = [8.0, 4.0, 1.5][q]
-	# Glow only matters for bright effects (muzzle flash later); it costs a full-screen pass.
-	_env.glow_enabled = q == 2
-	if _haze:
-		_haze.visible = q == 2
+	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
 
 
 func _box(pos: Vector3, size: Vector3, mat: Material, surface: int = RangeFx.Surface.CONCRETE) -> StaticBody3D:

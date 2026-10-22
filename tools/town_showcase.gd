@@ -20,7 +20,9 @@ func _run() -> void:
 		await get_tree().process_frame
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
-	Settings.graphics = 1
+	# Medium unless --wow-gfx=N asks for another tier (0 low .. 3 ultra); the saved settings
+	# are not changed.
+	Settings.graphics = clampi(int(GameState.cli.get("gfx", 1)), 0, 3)
 	Settings.changed.emit()
 	var hud: Node = r.get("_hud")
 	var keep_closed := func() -> void:
@@ -92,7 +94,8 @@ func _run() -> void:
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 		print("  town %-7s render: gpu %.2f ms  cpu %.2f ms per frame" % [place[0], gpu / frames, cpu / frames])
-		print("  town %-7s medium %6.1f fps avg   worst %5.1f ms   frames over 18 ms: %d of %d   draw calls %d   primitives %.0fk" % [place[0],
+		print("  town %-7s %s %6.1f fps avg   worst %5.1f ms   frames over 18 ms: %d of %d   draw calls %d   primitives %.0fk" % [place[0],
+			["low", "medium", "high", "ultra"][Settings.graphics],
 			frames / t, worst * 1000.0, slow, frames, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 	get_tree().process_frame.disconnect(keep_closed)

@@ -20,6 +20,9 @@ required; credited anyway). Stored with Git LFS. Used by the online range (`scen
 | File(s) | Asset | Author | Source |
 |---|---|---|---|
 | `assets/hdri/goegap_2k.hdr` | Goegap HDRI, 2K (sky and ambient light; sun measured at 46.8° elevation) | Greg Zaal | https://polyhaven.com/a/goegap |
+| `assets/hdri/kloppenheim_06_puresky_2k.hdr` | Morning sky (CC0; sun at 8.1° elevation, measured with tools/hdri_sun.gd) | Greg Zaal, Jarod Guest | https://polyhaven.com/a/kloppenheim_06_puresky |
+| `assets/hdri/industrial_sunset_puresky_2k.hdr` | Sunset sky (CC0; sun at 4.6°) | Sergej Majboroda, Jarod Guest | https://polyhaven.com/a/industrial_sunset_puresky |
+| `assets/hdri/rogland_clear_night_2k.hdr` | Clear desert night sky with the Milky Way (CC0) | Greg Zaal | https://polyhaven.com/a/rogland_clear_night |
 | `assets/textures/gravelly_sand/gravelly_sand_{diff,nor_gl,rough}_2k.jpg` | Gravelly Sand, 2K PBR (ground, 2.5 m tile) | Dario Barresi | https://polyhaven.com/a/gravelly_sand |
 | `assets/textures/concrete_wall_008/concrete_wall_008_{diff,nor_gl,rough}_2k.jpg` | Concrete Wall 008, 2K PBR (walls and cover, 3 m tile) | Dario Barresi (processing), Charlotte Baglioni (photography) | https://polyhaven.com/a/concrete_wall_008 |
 

@@ -242,3 +242,25 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - New areas follow the North Africa / Egypt brief next to the Najdi town: a Cairo-style popular
   quarter first (stage 4), then the Maghreb coast, port, Atlas and Sahara.
 - Work per stage on a branch `stage-N-...`, merged to `main` when the tests pass.
+
+## 2026-10-22 — Owner decisions for the vertical slice (do not ask again)
+
+- Platforms: Android (mid-range phones) first, then Windows PC.
+- Art direction: stylized-realistic, between Free Fire and PUBG: readable, warm, not photoreal.
+- First vertical slice: Team Deathmatch, 4v4 with bots filling empty slots, on one old-town/souq
+  map at the desert edge (grown from the Najdi town).
+- Camera: first person by default. Budget: zero. Git: a branch per stage, commit when verified.
+
+## 2026-10-22 — Stage 1: light presets and quality tiers
+
+- `res://env/main_env.tres` is the one base environment (written by `tools/make_env.gd` from
+  `TimeOfDay.base_environment()`, then tunable in the Inspector); `env/time_of_day.gd` adds a
+  sky and sun per time: morning, noon, sunset, night (Poly Haven CC0 skies; sun positions
+  measured with `tools/hdri_sun.gd`). The server chooses (`--wow-time=`) and sends it in the
+  welcome (protocol 4), so all players share the light.
+- Night stays readable (exposure 1.6, moonlight from the brightest part of the sky) rather than
+  realistic darkness, per the stylized-realistic, readable direction.
+- `env/quality.gd`: Low/Medium/High/Ultra in one table (render scale, shadow distance and splits,
+  shadow atlas, MSAA, glow, heat haze, LOD, view distance) plus a player render-scale setting.
+- Not available in the Compatibility renderer and not faked: SDFGI, SSAO, SSIL, SSR, volumetric
+  fog, TAA, FSR2. LightmapGI for the Mobile renderer is a stage 10 item for the phone build.

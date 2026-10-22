@@ -7,10 +7,12 @@ signal closed
 
 var _sens: HSlider
 var _fov: HSlider
+var _scale: HSlider
 var _vol: HSlider
 var _sens_val: Label
 var _fov_val: Label
 var _vol_val: Label
+var _scale_val: Label
 
 
 func _ready() -> void:
@@ -28,7 +30,7 @@ func _ready() -> void:
 
 	var gfx_row := _row("settings.graphics")
 	var gfx := OptionButton.new()
-	for key in ["settings.gfx_low", "settings.gfx_medium", "settings.gfx_high"]:
+	for key in Quality.NAMES:
 		gfx.add_item(key)
 	gfx.selected = Settings.graphics
 	gfx.item_selected.connect(func(i: int) -> void: Settings.set_value("graphics", i))
@@ -36,6 +38,7 @@ func _ready() -> void:
 
 	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
 	_fov = _slider("settings.fov", 60.0, 100.0, 1.0, Settings.fov, "fov")
+	_scale = _slider("settings.render_scale", 0.5, 1.0, 0.05, Settings.render_scale, "render_scale")
 	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
 
 	var inv := CheckBox.new()
@@ -77,6 +80,7 @@ func _slider(key: String, lo: float, hi: float, step: float, value: float, setti
 	match setting:
 		"mouse_sensitivity": _sens_val = v
 		"fov": _fov_val = v
+		"render_scale": _scale_val = v
 		_: _vol_val = v
 	return s
 
@@ -86,3 +90,4 @@ func _refresh_values() -> void:
 		_sens_val.text = Loc.num(_sens.value * 100.0)
 		_fov_val.text = Loc.num(_fov.value) + "°"
 		_vol_val.text = Loc.pct(_vol.value * 100.0, 0)
+		_scale_val.text = Loc.pct(_scale.value * 100.0, 0)
