@@ -438,6 +438,8 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 	if shooter.peer_id > 0:
 		for id in _bots:
 			_bots[id].hear_shot(shooter.global_position, shooter)
+	if townsfolk:
+		townsfolk.hear_shot(shooter.global_position)
 	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal)
 	if mode == "host" and shooter != local_player:
 		_show_remote_shot(shooter.peer_id, origin, end, surface, normal)

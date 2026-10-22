@@ -48,6 +48,7 @@ const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
 static var _libraries := {}
 
 var _walk_speed := 1.3
+var _run_speed := 3.6
 var _action := "move"
 
 ## Avatar folder under assets/characters, e.g. "military_male_01" or "female_adult_04".
@@ -125,8 +126,13 @@ func animate(speed: float, crouch: float, pitch: float) -> void:
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
 func act(speed: float, action: String) -> void:
-	_tree.set("parameters/move/blend_position", clampf(speed / maxf(_walk_speed * 0.5, 0.1), 0.0, 1.0))
-	_tree.set("parameters/rate/scale", clampf(speed / _walk_speed, 0.7, 1.4) if speed > 0.2 else 1.0)
+	var fast := _walk_speed * 1.2
+	if speed > fast:
+		_tree.set("parameters/move/blend_position", 1.0 + clampf((speed - fast) / maxf(_run_speed - fast, 0.1), 0.0, 1.0))
+		_tree.set("parameters/rate/scale", clampf(speed / _run_speed, 0.7, 1.3))
+	else:
+		_tree.set("parameters/move/blend_position", clampf(speed / maxf(_walk_speed * 0.5, 0.1), 0.0, 1.0))
+		_tree.set("parameters/rate/scale", clampf(speed / _walk_speed, 0.7, 1.4) if speed > 0.2 else 1.0)
 	if action != _action:
 		_action = action
 		_tree.set("parameters/act/transition_request", action)
@@ -249,10 +255,17 @@ func _build_civilian_tree() -> void:
 	idle.animation = pick.call("idle")
 	var walk := AnimationNodeAnimation.new()
 	walk.animation = walk_clip
+	# Running away from gunfire.
+	var run := AnimationNodeAnimation.new()
+	run.animation = "soldier/run"
+	var run_anim := _player.get_animation(run.animation)
+	if run_anim and run_anim.get_meta("speed", 0.0) > 1.0:
+		_run_speed = run_anim.get_meta("speed")
 	move.add_blend_point(idle, 0.0, -1, &"idle")
 	move.add_blend_point(walk, 1.0, -1, &"walk")
+	move.add_blend_point(run, 2.0, -1, &"run")
 	move.min_space = 0.0
-	move.max_space = 1.0
+	move.max_space = 2.0
 	var rate := AnimationNodeTimeScale.new()
 	var switch := AnimationNodeTransition.new()
 	switch.input_count = ACTIONS.size()

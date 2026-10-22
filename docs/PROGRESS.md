@@ -294,3 +294,27 @@ cover deliberately; sounds are still the synthesised placeholders; townspeople i
 
 **Next**: ragdoll deaths; real recorded weapon sounds (licensed); bots using cover; glow and
 camera shake.
+
+## 2026-10-22 — Ragdolls, cover, camera feel, townspeople flee gunfire
+
+**Completed**
+- Ragdoll deaths (`scenes/range/ragdoll.gd`): 11 physical bones on the Biped skeleton with cone
+  joints; a killed soldier falls with its speed plus a push along the last bullet seen hitting it,
+  drops its rifle as a separate body, and stands up again on respawn (clients only).
+- Bots take cover: a spot where a crouched head is hidden from the player and a standing eye is
+  not; they hide (and reload) and peek (and shoot) in turn, and look again when the player moves.
+- Camera feel (local): step bob, landing dip, lean into strafes, 7% wider view sprinting, flinch
+  when hit.
+- Townspeople within 45 m of a shot run (3.4 m/s, run clip) to the street spot furthest from it
+  by a way that does not lead back past it, then stand looking round for 12–20 s.
+
+**Test results**: unit `66 tests, 0 failed assertions` (new: townsfolk run from gunfire: they
+run faster than 2.5 m/s and most are further from the shot after 4 s); network `27 checks, 0
+failed`; bots `6 checks, 0 failed`. Ragdoll checked with `tools/ragdoll_preview.gd` (screenshots in
+docs/screens/2026-10-22_ragdoll/); a town fight with 3 bots empties the square.
+
+**Known defects**: concrete barriers (0.8 m) are too low to hide a crouched bot, so cover is
+mostly the boulders and walls; women run with the male run clip; sounds are still placeholders.
+
+**Next**: licensed recorded weapon sounds (Freesound key from the owner); near-miss bullet
+cracks; dust in the air and heat haze; muzzle light.

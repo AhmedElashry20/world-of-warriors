@@ -5,7 +5,8 @@ extends Node3D
 ## while, then picks the next goal. Walking uses steering: they speed up and slow down
 ## gradually, round corners, keep their own pace and step around each other and the players.
 ## The server sends positions and actions ten times a second; clients draw them INTERP seconds
-## in the past, interpolated. They do not take hits yet.
+## in the past, interpolated. They do not take hits yet. Gunfire nearby sends them running
+## away from it for a while (hear_shot).
 
 const AVATARS := [["male_adult_02", false], ["female_adult_01", true], ["male_adult_03", false],
 	["male_adult_05", false], ["female_adult_04", true], ["male_adult_08", false], ["male_adult_01", false],
@@ -24,6 +25,9 @@ const SEND_EVERY := 6
 const INTERP := 0.15
 const FIELDS := 5
 const PERSONAL_SPACE := 1.1
+## People within this distance of a shot run from it, at about this speed (m/s).
+const FEAR_RANGE := 45.0
+const FLEE_SPEED := 3.4
 
 var _server := false
 var _rng := RandomNumberGenerator.new()
@@ -53,7 +57,7 @@ func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, 
 			_people.append({
 				"pos": p, "vel": Vector3.ZERO, "yaw": _rng.randf() * TAU, "pace": _rng.randf_range(1.0, 1.4),
 				"route": [], "goal": {}, "doing": "", "timer": 0.0, "face": 0.0,
-				"partner": -1, "talking": false, "swap": 0.0,
+				"partner": -1, "talking": false, "swap": 0.0, "fear": 0.0,
 			})
 	if show:
 		for i in COUNT:
@@ -90,6 +94,7 @@ static func look(i: int, female: bool) -> Dictionary:
 func tick(dt: float, others: PackedVector3Array = PackedVector3Array()) -> void:
 	for i in _people.size():
 		var p: Dictionary = _people[i]
+		p["fear"] = maxf(p["fear"] - dt, 0.0)
 		if p["doing"] == "":
 			_walk(i, p, dt, others)
 		else:
@@ -113,6 +118,8 @@ func _walk(i: int, p: Dictionary, dt: float, others: PackedVector3Array) -> void
 		elif last and dist < 0.12:
 			route.pop_front()
 		var speed: float = p["pace"]
+		if p["fear"] > 0.0:
+			speed = FLEE_SPEED + (p["pace"] - 1.2)
 		if last:
 			speed *= clampf(dist / 1.4, 0.12, 1.0)
 		if dist > 0.001:
@@ -123,6 +130,42 @@ func _walk(i: int, p: Dictionary, dt: float, others: PackedVector3Array) -> void
 	var v: Vector3 = p["vel"]
 	if v.length() > 0.15:
 		p["yaw"] = lerp_angle(p["yaw"], atan2(-v.x, -v.z), 1.0 - exp(-TURN * dt))
+
+
+## Server: a shot fired at `from`. People near it drop what they are doing and run to the
+## street spot furthest from it (of a few), then stand and look round until the fear wears off.
+func hear_shot(from: Vector3) -> void:
+	for i in _people.size():
+		var p: Dictionary = _people[i]
+		var pos: Vector3 = p["pos"]
+		if pos.distance_to(from) > FEAR_RANGE:
+			continue
+		var running: bool = p["fear"] > 0.0
+		p["fear"] = _rng.randf_range(12.0, 20.0)
+		if running:
+			continue
+		_finish(i, p)
+		# Far from the shot, by a way that never leads back past it (the closest the way comes
+		# to the shot counts most).
+		var best := pos
+		var best_route := [pos]
+		var best_score := -INF
+		var here := pos.distance_to(from)
+		for spot: Vector3 in _streets:
+			var way := route(pos, spot)
+			if way.is_empty():
+				continue
+			var closest := here
+			for q: Vector3 in way:
+				closest = minf(closest, q.distance_to(from))
+			var score := spot.distance_to(from) + 4.0 * (closest - here) + _rng.randf() * 3.0
+			if score > best_score:
+				best = spot
+				best_route = way
+				best_score = score
+		var away := best - from
+		p["goal"] = {"kind": "look", "pos": best, "face": atan2(-away.x, -away.z), "time": p["fear"]}
+		p["route"] = best_route
 
 
 ## Others closer than PERSONAL_SPACE push this person aside, more the closer they are.

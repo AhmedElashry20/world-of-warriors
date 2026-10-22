@@ -89,3 +89,35 @@ func test_townsfolk_live_a_smooth_varied_day() -> void:
 	check(crowded < 10, "people rarely overlap (%d close calls in 180 samples)" % crowded)
 	folk.free()
 	town.free()
+
+
+func test_townsfolk_run_from_gunfire() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	var spots: Array[Vector3] = []
+	spots.assign(town.waypoints)
+	var folk := Townsfolk.new()
+	folk.setup(true, false, spots, town.stall_spots, town.bench_spots, 5)
+	var dt := 1.0 / 60.0
+	for step in 60 * 20:
+		folk.tick(dt)
+	# A shot in the middle of the square.
+	var shot := Vector3(0, 0, 0)
+	var near := []
+	for i in folk._people.size():
+		if (folk._people[i]["pos"] as Vector3).distance_to(shot) < Townsfolk.FEAR_RANGE:
+			near.append([i, (folk._people[i]["pos"] as Vector3).distance_to(shot)])
+	folk.hear_shot(shot)
+	var fastest := 0.0
+	for step in 60 * 4:
+		folk.tick(dt)
+		for n: Array in near:
+			fastest = maxf(fastest, (folk._people[n[0]]["vel"] as Vector3).length())
+	var further := 0
+	for n: Array in near:
+		further += 1 if (folk._people[n[0]]["pos"] as Vector3).distance_to(shot) > n[1] else 0
+	check(near.size() > 0, "someone was near the shot (%d people)" % near.size())
+	check(fastest > 2.5, "they run, not walk (%.1f m/s)" % fastest)
+	check(further >= near.size() * 0.6, "most get further from the shot within 4 s (%d of %d)" % [further, near.size()])
+	folk.free()
+	town.free()
