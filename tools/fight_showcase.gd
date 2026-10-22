@@ -52,6 +52,13 @@ func _run() -> void:
 			print("  FIGHT shot %d  hp %.0f  bots in cover %d, hiding %d" % [shot, me.hp, cover, hiding])
 			shot += 1
 	print("  FIGHT sounds played: %s" % r._fx.played)
+	print("  FIGHT memory: static %.0f MB, video %.0f MB, textures %.0f MB, objects %d, nodes %d" % [
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	print("  FIGHT draw calls %d, primitives %.0fk" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 	print("FIGHT DONE")
 	r.leave()
 	get_tree().quit()

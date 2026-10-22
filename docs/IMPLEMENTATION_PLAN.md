@@ -11,15 +11,21 @@ Africa / Egypt brief (a Cairo-style popular quarter, Atlas and Sahara, a Maghreb
 coastal town and port) next to the existing Najdi town. No real armies, flags or politics; no
 fighting in or around mosques (skyline landmarks only, not destructible); no gore.
 
-| Stage | Content | Brief sections |
-|---|---|---|
-| 1 | Audit (this set of documents) | Directive 2; WOW phase 0 |
-| 2 | Rendering: Low/Medium/High/Ultra presets (render scale, shadow distance, view distance, glow, haze, MSAA) saved in `user://settings.cfg`; time of day (morning, noon, sunset) with CC0 HDRIs; sandstorm/haboob weather; real recorded weapon sounds and footsteps (already downloaded) | WOW 1, 7; Directive 3.2, 7; NA 1, 3 |
-| 3 | Movement and weapons: slide, lean/peek, prone, vault; weapon switching with equip time; pistol, SMG, shotgun, sniper with bullet drop; frag and smoke grenades; all server-authoritative and tested | WOW 3, 4; Directive 4, 5; NA 2 |
-| 4 | First new environment: Cairo-style popular quarter ("hara") with enterable multi-floor buildings, balconies, rooftops, narrow alleys, a small square; CQC routes and cover; reverb in alleys and rooms | WOW 6; Directive 6 D/A; NA 4 |
-| 5 | Match and UI: team deathmatch with server score, kill feed, compass, minimap, results screen; audio buses and ambience (wind, crowd, seagulls) | WOW 7, 9; Directive 8, 9 |
-| 6 | Mobile: Android export (ETC2/ASTC textures, preset, APK on the owner's phone), then iPhone via Xcode; measure fps, memory, load time on the phone; tune Low/Medium for it | WOW 0.1 platform; Directive 11 |
-| 7 | Expansion: Maghreb coastal town and port, Atlas/Sahara with wadis and an oasis, battle royale (zone, loot, inventory), vehicles (4x4 pickup, buggy) | WOW 6, 8; Directive 6, 8; NA 4 |
+Stage numbers follow `WOW_MASTER_DIRECTIVE.md` (the owner's consolidated brief).
+
+| Stage | Content (in this project) |
+|---|---|
+| 0 | Forensic audit: these documents, baseline run (done 2026-10-22) |
+| 1 | Lighting: `res://env/main_env.tres`; morning/noon/sunset/night presets with CC0 HDRIs; Low/Medium/High/Ultra settings (render scale, shadows, view distance, effects) in `user://settings.cfg` with a settings menu; measured cost of each effect. SDFGI/SSAO/SSIL/SSR/volumetric fog/TAA/FSR are not available in the Compatibility renderer here: documented, not faked |
+| 2 | Materials and terrain: `tools/fetch_textures.py` (Poly Haven API, ambientCG), more surfaces (asphalt, metal, mud-brick, glass), wear decals; Terrain3D evaluated against the Compatibility renderer |
+| 3 | Movement and animation: slide, lean, prone, vault, tactical sprint, third-person toggle, directional locomotion (strafe clips), real footstep recordings |
+| 4 | Weapons: switching, pistol, SMG, shotgun, LMG, DMR, sniper (bullet drop), frag/smoke/flash, limb multipliers, attachments later; real gunshot recordings (CC0, downloaded) |
+| 5 | World: first polished area = old town + souq + desert edge (the Najdi town grows a covered souq and enterable houses); then North Africa / Egypt areas (Cairo-style quarter, Maghreb coast), Gulf city, port, mountains |
+| 6 | Audio: buses, reverb zones, ambience (wind, souq, seagulls), heartbeat, tinnitus |
+| 7 | Modes: team deathmatch first, then battle royale, vehicles; bots on a navigation mesh |
+| 8 | UI/HUD: compass, minimap, kill feed, scoreboard, settings, loadout, results |
+| 9 | Multiplayer: Linux/ARM64 server export, bandwidth and CPU measurements |
+| 10 | Performance and mobile: Android APK (ETC2/ASTC), iPhone, phone measurements |
 
 ## Blockers and what the owner can unblock
 

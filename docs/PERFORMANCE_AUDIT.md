@@ -23,6 +23,15 @@ measures. Tools: `tools/town_showcase.gd` (`--wow-town-profile`), `tools/range_s
 - A real OmniLight3D for muzzle flashes stalls about 145 ms on first use; faked instead.
 - Townspeople animate every frame within 20 m (the owner saw choppiness otherwise).
 
+## Baseline run (Stage 0, 15:00, `tools/fight_showcase.gd`)
+
+| Run | Result |
+|---|---|
+| Town, 3 bots, 14 townspeople, scripted fight | 0 errors, 0 warnings in the log; static memory 67 MB, video memory 336 MB (textures 276 MB), 4,774 objects, 1,506 nodes; 119 draw calls, 432k primitives |
+| Range, 5 bots | did not finish in 240 s twice (10 of 16 screenshots): the Mac was swapping (13.8 of 14.3 GB swap used, load average 29–39; training script 2.4 GB, VM 2.3 GB). Not a game fault; the same run took about 30 s this morning |
+
+Rule for later measurements: note load and swap; repeat when the machine is quiet.
+
 ## Not yet measured
 
 Memory use, load times, the town with bots, and any phone. These need the Android build.
