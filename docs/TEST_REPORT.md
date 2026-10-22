@@ -47,3 +47,15 @@ Not done: tier cost measurement (the Mac was swapping, load average 40–52; pos
 
 Visual: before/after town views and a new `hills` view (`tools/town_showcase.gd`). Found and
 fixed during the stage: walls lit as if facing away (normal z missing from compressed normal maps).
+
+## 2026-10-22 (stage 3, branch stage-3-movement)
+
+| Suite | Result |
+|---|---|
+| Unit | `71 tests, 0 failed assertions` |
+| Network | `NET TEST PASS` (protocol 5) |
+| Bots | `BOT TEST PASS` |
+| Movement (new) | `14 checks, 0 failed` (`tests/run_movement_tests.gd`: slide speed and end, prone speed/eye/hitbox, snapshot round trip, lean eye/hitbox, no lean while sprinting, vault onto a 1 m crate, no climbing a 2.4 m wall) |
+
+Visual: `tools/stance_preview.gd` (other players standing, crouching, prone, leaning;
+`docs/screens/2026-10-22_movement/`).

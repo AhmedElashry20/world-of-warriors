@@ -280,3 +280,19 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - Stall awnings alternate hessian, palm-frond thatch (arish) and corrugated iron.
 - Terrain3D: deferred to the open-world stage (the slice map is a town; our heightmap terrain is
   enough); Decal nodes are not used (bullet holes are pooled quads already).
+
+## 2026-10-22 — Stage 3: slide, prone, lean, vault
+
+- All four run in the shared simulation (`NetPlayer.simulate`, rules in `core/net/fps_movement.gd`)
+  on the server and in client prediction; their state travels in snapshots (protocol 5:
+  stance, slide time, lean, vault) and in the lag-compensation history (stance, yaw, lean).
+- Slide: crouch from a sprint, 0.8 s at 1.15x speed bleeding off at 1.6/s, ends below 2.6 m/s or
+  when crouch is let go. Prone (Z toggle): 0.9 m/s, eye 0.42 m, spread x0.7; the hitbox lies
+  along the facing direction, centred on the body. Lean (Q/E, also D-pad): eye and head 0.35 m
+  sideways, not while sprinting or sliding. Vault/mantle: jump at an obstacle 0.45-1.35 m high
+  within 1.2 m (also while still rising from a jump); 0.42 s, no shooting meanwhile.
+- No prone or lean animation clips exist in the Rocketbox set (Mixamo needs the owner's Adobe
+  account): the third-person model lies down / tilts as a whole, with the rifle kept level.
+  Tactical sprint and the third-person camera are left for later.
+- Fixed on the way: a crouching soldier raised his arms over his head (the rifle pivot stayed
+  at standing height).

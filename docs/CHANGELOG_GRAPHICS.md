@@ -5,6 +5,9 @@ Mac (see PERFORMANCE_AUDIT.md for conditions).
 
 ## 2026-10-22
 
+- Stances seen by others: prone (lying, rifle level), lean (tilt), crouch with the rifle at the
+  chest instead of arms raised (`docs/screens/2026-10-22_movement/`).
+
 - Materials: wall shader with dust at the wall foot, sand on upward faces, per-house tint, AO;
   rock on high slopes; thatch and corrugated iron stall roofs (`docs/screens/2026-10-22_materials/`,
   before on the left, after on the right). The change is visible but modest at these views.

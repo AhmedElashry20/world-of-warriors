@@ -7,17 +7,39 @@ extends RefCounted
 
 const ACCEL_GROUND := 12.0
 const ACCEL_AIR := 2.5
+## Stances, as sent in snapshots and kept in the lag-compensation history.
+const STAND := 0
+const CROUCH := 1
+const PRONE := 2
+const PRONE_SPEED := 0.9
+## Slide (crouch while sprinting): a short burst that bleeds off, then a crouch.
+const SLIDE_TIME := 0.8
+const SLIDE_BOOST := 1.15
+## Exponential slowdown per second while sliding, and the speed where a slide ends.
+const SLIDE_FRICTION := 1.6
+const SLIDE_MIN_SPEED := 2.6
+## Lean (Q/E): how fast the lean comes in and goes out, and how far the eye moves sideways.
+const LEAN_RATE := 6.0
+const LEAN_OFFSET := 0.35
+## Vault/mantle: obstacle heights that can be climbed, and the time it takes.
+const VAULT_MIN := 0.45
+const VAULT_MAX := 1.35
+const VAULT_TIME := 0.42
+## How far ahead of the body centre an obstacle can be grabbed.
+const VAULT_REACH := 1.2
 
 
 ## Sprint only counts while moving mostly forward and not shooting or aiming, as in most shooters.
 static func is_sprinting(input: NetInput) -> bool:
 	return input.has(NetInput.SPRINT) and input.move.y < -0.5 and not input.has(NetInput.CROUCH) \
-		and not input.has(NetInput.FIRE) and not input.has(NetInput.AIM)
+		and not input.has(NetInput.PRONE) and not input.has(NetInput.FIRE) and not input.has(NetInput.AIM)
 
 
 ## `ads_factor` slows the player while aiming down sights (from the held weapon).
 static func wish_speed(input: NetInput, cfg: BalanceConfig, ads_factor: float = 1.0) -> float:
 	var aim := ads_factor if input.has(NetInput.AIM) else 1.0
+	if input.has(NetInput.PRONE):
+		return PRONE_SPEED
 	if input.has(NetInput.CROUCH):
 		return cfg.crouch_speed * aim
 	if input.has(NetInput.WALK):
@@ -37,7 +59,27 @@ static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: flo
 	var k := 1.0 - exp(-(ACCEL_GROUND if on_floor else ACCEL_AIR) * dt)
 	var out := Vector3(lerpf(vel.x, target.x, k), vel.y, lerpf(vel.z, target.z, k))
 	if on_floor:
-		out.y = cfg.jump_velocity if input.has(NetInput.JUMP) and not input.has(NetInput.CROUCH) else minf(out.y, 0.0)
+		var can_jump := input.has(NetInput.JUMP) and not input.has(NetInput.CROUCH) and not input.has(NetInput.PRONE)
+		out.y = cfg.jump_velocity if can_jump else minf(out.y, 0.0)
 	else:
 		out.y -= gravity * dt
 	return out
+
+
+## Sliding: the input steers nothing, the ground slows the body down.
+static func slide_velocity(vel: Vector3, on_floor: bool, dt: float, gravity: float) -> Vector3:
+	var k := exp(-SLIDE_FRICTION * dt)
+	return Vector3(vel.x * k, minf(vel.y, 0.0) if on_floor else vel.y - gravity * dt, vel.z * k)
+
+
+## Lean amount (-1 left .. 1 right) after one tick towards what the input holds.
+static func lean_toward(lean: float, input: NetInput, dt: float, allowed: bool) -> float:
+	var want := 0.0
+	if allowed:
+		want = (1.0 if input.has(NetInput.LEAN_RIGHT) else 0.0) - (1.0 if input.has(NetInput.LEAN_LEFT) else 0.0)
+	return move_toward(lean, want, LEAN_RATE * dt)
+
+
+## Sideways offset of the eye (and head) for a lean, in world space for a body facing `yaw`.
+static func lean_offset(yaw: float, lean: float) -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3(LEAN_OFFSET * lean, -0.08 * absf(lean), 0.0)

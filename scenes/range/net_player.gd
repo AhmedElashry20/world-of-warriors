@@ -8,16 +8,24 @@ const HEIGHT := 1.8
 const RADIUS := 0.35
 const EYE_STAND := 1.62
 const EYE_CROUCH := 1.1
+const EYE_PRONE := 0.42
+## Prone, the eye sits ahead of the body centre, where the head lies.
+const PRONE_EYE_AHEAD := 0.6
 ## Players block the world but not each other for now; bullets use Hitscan, not physics.
 const LAYER_PLAYERS := 2
 ## 80 + 4 x Endurance; range players have the default Endurance 5 (CLAUDE.md section 4).
 const MAX_HP := 100.0
 
-## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, crouch, hp, alive, weapon, ack]
+## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, weapon,
+## slide_left, lean, vault [left, from, to] or [], ack]
+const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
 const S_WEAPON := 13
-const S_ACK := 14
+const S_SLIDE := 14
+const S_LEAN := 15
+const S_VAULT := 16
+const S_ACK := 17
 
 var peer_id: int = 0
 var cfg: BalanceConfig
@@ -27,7 +35,16 @@ var is_local := false
 var yaw: float = 0.0
 var pitch: float = 0.0
 var crouching := false
+var prone := false
 var sprinting := false
+## Seconds of slide left (0: not sliding).
+var slide_left := 0.0
+## -1 (left) .. 1 (right).
+var lean := 0.0
+## Seconds of vault left, and where it goes from and to.
+var vault_left := 0.0
+var vault_from := Vector3.ZERO
+var vault_to := Vector3.ZERO
 ## Floor state from the last simulated step, kept separately so a snapshot can restore it.
 var grounded := true
 var hp := MAX_HP
@@ -65,6 +82,9 @@ var _fall_speed := 0.0
 var _roll := 0.0
 var _sprint_fov := 0.0
 var _cam_hp := MAX_HP
+## Lean and prone as drawn (eased), for the camera and the third-person model.
+var _lean_seen := 0.0
+var _prone_seen := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -111,32 +131,125 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		velocity = Vector3.ZERO
 		sprinting = false
 		return {"shots": []}
-	crouching = input.has(NetInput.CROUCH)
-	sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
-	velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor)
+	if vault_left > 0.0:
+		_vault_step(dt)
+		# No shooting while climbing: the weapon counts it as sprinting.
+		return weapon.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+	var was_sprinting := sprinting
+	var flat := Vector2(velocity.x, velocity.z).length()
+	prone = input.has(NetInput.PRONE) and grounded and slide_left <= 0.0
+	# Crouching from a sprint starts a slide.
+	if slide_left <= 0.0 and was_sprinting and input.has(NetInput.CROUCH) and grounded and flat > cfg.run_speed:
+		slide_left = FpsMovement.SLIDE_TIME
+		velocity.x *= FpsMovement.SLIDE_BOOST
+		velocity.z *= FpsMovement.SLIDE_BOOST
+	if slide_left > 0.0:
+		slide_left = maxf(slide_left - dt, 0.0)
+		velocity = FpsMovement.slide_velocity(velocity, grounded, dt, _gravity)
+		if Vector2(velocity.x, velocity.z).length() < FpsMovement.SLIDE_MIN_SPEED or not input.has(NetInput.CROUCH):
+			slide_left = 0.0
+		sprinting = false
+	elif input.has(NetInput.JUMP) and (grounded or velocity.y > -1.0) and not input.has(NetInput.CROUCH) and not prone and _try_vault():
+		return weapon.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+	else:
+		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor)
+	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	move_and_slide()
 	grounded = is_on_floor()
+	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	return weapon.step(input, dt, speed, grounded, sprinting, cfg.run_speed, peer_id * 1000003 + input.seq)
 
 
+## Jumping at a low wall or obstacle climbs onto it (also while still rising from the jump, so a
+## jump a step too early still catches the edge): something solid at knee height ahead, a top
+## between VAULT_MIN and VAULT_MAX up, and room to stand on it. Same world, same answer on the
+## server and in the client's prediction.
+func _try_vault() -> bool:
+	var space := get_world_3d().direct_space_state
+	var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var base := global_position
+	var ray := func(a: Vector3, b: Vector3) -> Dictionary:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+	var knee := base + Vector3(0, FpsMovement.VAULT_MIN - 0.05, 0)
+	var face: Dictionary = ray.call(knee, knee + fwd * FpsMovement.VAULT_REACH)
+	if face.is_empty():
+		return false
+	var probe: Vector3 = face["position"] + fwd * 0.35
+	probe.y = base.y + FpsMovement.VAULT_MAX + 0.3
+	var top: Dictionary = ray.call(probe, Vector3(probe.x, base.y + 0.1, probe.z))
+	if top.is_empty():
+		return false
+	var at: Vector3 = top["position"]
+	var h := at.y - base.y
+	if h < FpsMovement.VAULT_MIN or h > FpsMovement.VAULT_MAX:
+		return false
+	# Room to stand on top, and a clear way over the edge at that height.
+	if not (ray.call(at + Vector3(0, 0.05, 0), at + Vector3(0, HEIGHT, 0)) as Dictionary).is_empty():
+		return false
+	if not (ray.call(base + Vector3(0, h + 0.3, 0), Vector3(at.x, at.y + 0.3, at.z)) as Dictionary).is_empty():
+		return false
+	vault_from = base
+	vault_to = at + Vector3(0, 0.02, 0)
+	vault_left = FpsMovement.VAULT_TIME
+	velocity = Vector3.ZERO
+	return true
+
+
+## One tick of a vault: up first, then over, along a short arc.
+func _vault_step(dt: float) -> void:
+	vault_left = maxf(vault_left - dt, 0.0)
+	var t := 1.0 - vault_left / FpsMovement.VAULT_TIME
+	var up := smoothstep(0.0, 0.6, t)
+	var over := smoothstep(0.25, 1.0, t)
+	var p := Vector3(lerpf(vault_from.x, vault_to.x, over), lerpf(vault_from.y, vault_to.y, up), lerpf(vault_from.z, vault_to.z, over))
+	global_position = p + Vector3(0, sin(t * PI) * 0.12, 0)
+	velocity = Vector3.ZERO
+	crouching = false
+	prone = false
+	sprinting = false
+	grounded = vault_left <= 0.0
+	if vault_left <= 0.0:
+		global_position = vault_to
+		# Carry on forward a little, as you would off a vault.
+		velocity = Basis(Vector3.UP, yaw) * Vector3.FORWARD * 1.5
+
+
+func stance() -> int:
+	if prone:
+		return FpsMovement.PRONE
+	return FpsMovement.CROUCH if crouching else FpsMovement.STAND
+
+
 func eye_height() -> float:
+	if prone:
+		return EYE_PRONE
 	return EYE_CROUCH if crouching else EYE_STAND
+
+
+## The eye relative to the body origin: up, ahead when prone, sideways when leaning.
+func eye_offset() -> Vector3:
+	var o := Vector3(0.0, eye_height(), 0.0)
+	if prone:
+		return o + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD)
+	return o + FpsMovement.lean_offset(yaw, lean)
 
 
 ## Where bullets start: the eye, as the server sees it.
 func eye_position() -> Vector3:
-	return global_position + Vector3(0.0, eye_height(), 0.0)
+	return global_position + eye_offset()
 
 
 func current_spread() -> float:
-	return weapon.spread(Vector2(velocity.x, velocity.z).length(), grounded, crouching, cfg.run_speed)
+	return weapon.spread(Vector2(velocity.x, velocity.z).length(), grounded, crouching or prone, cfg.run_speed, 0.7 if prone else 1.0)
 
 
 func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
-		1 if grounded else 0, 1 if crouching else 0, hp, 1 if alive else 0, weapon.to_array()]
+		1 if grounded else 0, stance(), hp, 1 if alive else 0, weapon.to_array(),
+		slide_left, lean, [vault_left, vault_from, vault_to] if vault_left > 0.0 else []]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -146,10 +259,22 @@ func set_state(s: Array) -> void:
 	yaw = s[7]
 	pitch = s[8]
 	grounded = s[9] == 1
-	crouching = s[10] == 1
+	set_stance(s[S_STANCE])
 	hp = s[S_HP]
 	alive = s[S_ALIVE] == 1
 	weapon.from_array(s[S_WEAPON])
+	slide_left = s[S_SLIDE]
+	lean = s[S_LEAN]
+	var v: Array = s[S_VAULT]
+	vault_left = v[0] if v.size() == 3 else 0.0
+	if v.size() == 3:
+		vault_from = v[1]
+		vault_to = v[2]
+
+
+func set_stance(st: int) -> void:
+	prone = st == FpsMovement.PRONE
+	crouching = st == FpsMovement.CROUCH
 
 
 ## After a prediction correction the visible model keeps its old place and eases into the new
@@ -181,22 +306,27 @@ func _process(dt: float) -> void:
 		return
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
 	_eye = move_toward(_eye, eye_height(), dt * 4.0)
+	_lean_seen = lerpf(_lean_seen, lean, 1.0 - exp(-14.0 * dt))
+	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
 	_visual.visible = (alive or _down) and not is_local
 	if _down:
 		# The bodies fall in world space; the model's own transform stays where it died.
 		return
-	_visual.position = _smooth
-	_visual.rotation.y = yaw
+	# Prone, the model lies forward along its facing and slides back so the body is centred on
+	# the player (as the hitbox is); leaning tilts it sideways about the feet.
+	var lie := ease(_prone_seen, -1.6)
+	_visual.position = _smooth + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
+	_visual.rotation = Vector3(-1.48 * lie, yaw, -_lean_seen * 0.21)
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
 		_last_pos = global_position
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
-		var crouch := clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
-		_soldier.animate(_speed, crouch, pitch)
+		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
 	if viewmodel:
 		viewmodel.visible = alive
 		viewmodel.update_pose(self, dt)
@@ -211,8 +341,12 @@ func _process(dt: float) -> void:
 			left -= h
 		var r := weapon.recoil
 		var feel := _camera_feel(dt)
-		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + Basis(Vector3.UP, yaw) * feel["offset"]
-		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll)
+		var b := Basis(Vector3.UP, yaw)
+		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * _prone_seen)
+		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + aside + b * feel["offset"]
+		# Lean tilts the view; a slide tilts it a little too.
+		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
+		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt)
 		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(weapon.ads, -1.8))
 
 

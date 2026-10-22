@@ -11,7 +11,10 @@ const WALK := 8
 const FIRE := 16
 const AIM := 32
 const RELOAD := 64
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD
+const PRONE := 128
+const LEAN_LEFT := 256
+const LEAN_RIGHT := 512
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

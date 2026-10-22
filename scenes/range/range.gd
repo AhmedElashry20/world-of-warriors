@@ -23,7 +23,7 @@ signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
 signal hit_confirmed(head: bool, killed: bool)
 
-const PROTOCOL := 4
+const PROTOCOL := 5
 const MAPS := ["range", "town"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -102,6 +102,7 @@ var _own_state: Array = []
 var _sent: Array[NetInput] = []
 var _look_yaw := 0.0
 var _was_capturing := false
+var _prone_on := false
 var _hold_fire := false
 var _look_pitch := 0.0
 ## Client side interpolation: peer id -> Array of [server_time, state].
@@ -360,7 +361,7 @@ func _server_tick(dt: float) -> void:
 			p.respawn_left -= dt
 			if p.respawn_left <= 0.0:
 				p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
-		p.history.record(_tick, p.global_position, p.crouching, p.alive)
+		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
 	if townsfolk:
 		var bodies := PackedVector3Array()
 		for id in players:
@@ -410,7 +411,7 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 		var pose := p.history.sample(vt)
 		if pose.is_empty() or not pose[2]:
 			continue
-		var h := Hitscan.hit_player(origin, dir, pose[0], pose[1], max_d)
+		var h := Hitscan.hit_pose(origin, dir, pose[0], pose[1], pose[3], pose[4], max_d)
 		if not h.is_empty() and (best.is_empty() or h["dist"] < best["dist"]):
 			best = h
 			best["player"] = p
@@ -633,7 +634,7 @@ func _local_effects(res: Dictionary) -> void:
 			var p: NetPlayer = players[id]
 			if p == local_player or not p.alive:
 				continue
-			var h := Hitscan.hit_player(origin, dir, p.global_position, p.crouching, dist)
+			var h := Hitscan.hit_pose(origin, dir, p.global_position, p.stance(), p.yaw, p.lean, dist)
 			if not h.is_empty():
 				dist = h["dist"]
 				surface = RangeFx.Surface.FLESH
@@ -752,7 +753,9 @@ func _interpolate_remotes(dt: float) -> void:
 		p.global_position = Vector3(sa[1], sa[2], sa[3]).lerp(Vector3(sb[1], sb[2], sb[3]), t)
 		p.yaw = lerp_angle(sa[7], sb[7], t)
 		p.pitch = lerpf(sa[8], sb[8], t)
-		p.crouching = (sb if t > 0.5 else sa)[10] == 1
+		p.set_stance((sb if t > 0.5 else sa)[NetPlayer.S_STANCE])
+		p.lean = lerpf(sa[NetPlayer.S_LEAN], sb[NetPlayer.S_LEAN], t)
+		p.slide_left = sb[NetPlayer.S_SLIDE]
 		p.alive = sb[NetPlayer.S_ALIVE] == 1
 		p.hp = sb[NetPlayer.S_HP]
 
@@ -799,7 +802,7 @@ func _footsteps() -> void:
 		var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		var hard: bool = not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.CONCRETE
-		var db := -8.0 if p.crouching else (2.0 if p.sprinting else -3.0)
+		var db := -14.0 if p.prone else (-8.0 if p.crouching else (2.0 if p.sprinting else -3.0))
 		if p == local_player:
 			db -= 8.0
 		_fx.step(pos, hard, db)
@@ -859,6 +862,14 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.JUMP if Input.is_action_just_pressed("jump") else 0
 		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") else 0
 		f.buttons |= NetInput.CROUCH if Input.is_action_pressed("crouch") else 0
+		# Prone is a toggle (Z); crouching or jumping gets up from it.
+		if Input.is_action_just_pressed("prone"):
+			_prone_on = not _prone_on
+		if Input.is_action_pressed("crouch") or Input.is_action_pressed("jump") or Input.is_action_pressed("sprint"):
+			_prone_on = false
+		f.buttons |= NetInput.PRONE if _prone_on else 0
+		f.buttons |= NetInput.LEAN_LEFT if Input.is_action_pressed("lean_left") else 0
+		f.buttons |= NetInput.LEAN_RIGHT if Input.is_action_pressed("lean_right") else 0
 		f.buttons |= NetInput.WALK if Input.is_action_pressed("walk") else 0
 		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0

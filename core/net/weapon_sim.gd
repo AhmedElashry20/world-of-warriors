@@ -84,7 +84,9 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		out["dry"] = true
 		cooldown = data.fire_interval()
 	while trigger and ammo > 0 and cooldown <= 0.0:
-		var cone := deg_to_rad(spread(speed, grounded, input.has(NetInput.CROUCH), run_speed))
+		# Prone steadies the aim a little more than crouching.
+		var low := input.has(NetInput.CROUCH) or input.has(NetInput.PRONE)
+		var cone := deg_to_rad(spread(speed, grounded, low, run_speed, 0.7 if input.has(NetInput.PRONE) else 1.0))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([seed_base, burst])
 		var ang := rng.randf() * TAU

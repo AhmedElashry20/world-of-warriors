@@ -17,6 +17,10 @@ const ACTIONS := {
 	"walk": [{"key": KEY_ALT}],
 	"crouch": [{"key": KEY_C}, {"key": KEY_CTRL}, {"button": JOY_BUTTON_B}],
 	"jump": [{"key": KEY_SPACE}, {"button": JOY_BUTTON_A}],
+	"prone": [{"key": KEY_Z}, {"button": JOY_BUTTON_DPAD_DOWN}],
+	# Q and E also drink and interact in the survival world; the online range uses them to lean.
+	"lean_left": [{"key": KEY_Q}, {"button": JOY_BUTTON_DPAD_LEFT}],
+	"lean_right": [{"key": KEY_E}, {"button": JOY_BUTTON_DPAD_RIGHT}],
 	"attack": [{"mouse": MOUSE_BUTTON_LEFT}, {"button": JOY_BUTTON_RIGHT_SHOULDER}],
 	"aim": [{"mouse": MOUSE_BUTTON_RIGHT}, {"axis": JOY_AXIS_TRIGGER_LEFT, "dir": 1.0}],
 	"reload": [{"key": KEY_R}],

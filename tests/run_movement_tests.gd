@@ -1,0 +1,127 @@
+extends SceneTree
+## Movement integration test: a real NetPlayer in a small physics world (floor, a 1 m crate, a
+## 2.4 m wall), driven one input frame per tick as the server drives it. Checks the slide, prone,
+## lean (eye and hitbox) and vault/mantle rules, and that a snapshot carries the new state.
+##   godot --headless --path . --script res://tests/run_movement_tests.gd
+## Exits with code 1 on any failure. Range scripts are loaded at run time (this script is
+## compiled before the autoloads exist).
+
+const DT := 1.0 / 60.0
+
+var _failures: PackedStringArray = []
+var _checks := 0
+var _world: Node3D
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_world = Node3D.new()
+	root.add_child(_world)
+	_box(Vector3(0, -0.5, 0), Vector3(200, 1, 200))
+	# A crate 1 m high, 1.2 m deep, 6 m north of the origin; a tall wall further east.
+	_box(Vector3(0, 0.5, -6.6), Vector3(3, 1.0, 1.2))
+	_box(Vector3(20, 1.2, -6.6), Vector3(3, 2.4, 1.2))
+	await physics_frame
+	await physics_frame
+	var cfg := BalanceConfig.new()
+
+	# Slide: sprint, then crouch: faster than running for a moment, then it bleeds off.
+	var p := await _player(Vector3(-30, 0.05, 30))
+	_hold(p, Vector2(0, -1), NetInput.SPRINT, 1.0)
+	var sprint_speed := _flat(p)
+	_hold(p, Vector2(0, -1), NetInput.SPRINT | NetInput.CROUCH, 0.2)
+	check(p.slide_left > 0.0 and _flat(p) > cfg.run_speed, "crouching from a sprint slides (%.1f m/s after 0.2 s, sprint %.1f)" % [_flat(p), sprint_speed])
+	check(p.crouching and p.eye_height() == p.EYE_CROUCH, "a slide is low")
+	_hold(p, Vector2(0, -1), NetInput.CROUCH, 1.2)
+	check(p.slide_left == 0.0 and _flat(p) <= cfg.crouch_speed + 0.3, "the slide ends in a crouch walk (%.1f m/s)" % _flat(p))
+
+	# Prone: slow, low eye, and a standing-height shot passes over the body.
+	p = await _player(Vector3(-30, 0.05, 10))
+	_hold(p, Vector2(0, -1), NetInput.PRONE, 1.0)
+	check(p.prone and p.stance() == FpsMovement.PRONE, "Z puts the player prone")
+	check(absf(_flat(p) - FpsMovement.PRONE_SPEED) < 0.15, "prone crawls at about %.1f m/s (%.2f)" % [FpsMovement.PRONE_SPEED, _flat(p)])
+	check(p.eye_height() == p.EYE_PRONE, "the eye is low when prone")
+	var feet: Vector3 = p.global_position
+	var chest := Hitscan.hit_pose(feet + Vector3(0, 1.2, 5), Vector3(0, 0, -1), feet, FpsMovement.PRONE, p.yaw, 0.0, 50.0)
+	var low := Hitscan.hit_pose(feet + Vector3(3, 0.2, 0), Vector3(-1, 0, 0), feet, FpsMovement.PRONE, p.yaw, 0.0, 50.0)
+	check(chest.is_empty() and not low.is_empty(), "a chest-high shot misses a prone player, a low one hits")
+	var copy := await _player(Vector3(-40, 0.05, 10))
+	copy.set_state(p.snapshot())
+	check(copy.prone and copy.stance() == FpsMovement.PRONE, "a snapshot carries the prone stance")
+
+	# Lean right: the eye and the head move to the right (+X when facing -Z).
+	p = await _player(Vector3(-30, 0.05, -10))
+	_hold(p, Vector2.ZERO, NetInput.LEAN_RIGHT, 0.5)
+	var eye: Vector3 = p.eye_position() - p.global_position
+	check(is_equal_approx(p.lean, 1.0) and eye.x > FpsMovement.LEAN_OFFSET * 0.9, "Q/E lean moves the eye sideways (%.2f m)" % eye.x)
+	feet = p.global_position
+	var at_head := feet + Vector3(FpsMovement.LEAN_OFFSET, Hitscan.HEAD_STAND - 0.08, 5)
+	var hit := Hitscan.hit_pose(at_head, Vector3(0, 0, -1), feet, FpsMovement.STAND, p.yaw, p.lean, 50.0)
+	check(not hit.is_empty() and hit["head"], "the leaning head is where the eye is")
+	_hold(p, Vector2(0, -1), NetInput.SPRINT | NetInput.LEAN_RIGHT, 0.5)
+	check(p.lean < 0.2, "no leaning while sprinting (%.2f)" % p.lean)
+
+	# Vault: jump facing the 1 m crate climbs onto it; the 2.4 m wall cannot be climbed.
+	p = await _player(Vector3(0, 0.05, -4.0))
+	_hold(p, Vector2(0, -1), 0, 0.3)
+	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
+	check(p.vault_left > 0.0, "jumping at the crate starts a vault (%.1f m from it)" % (p.global_position.z + 6.0))
+	_hold(p, Vector2.ZERO, 0, 0.6)
+	check(absf(p.global_position.y - 1.0) < 0.1 and p.global_position.z < -6.0, "the vault ends on top of the crate (y %.2f, z %.2f)" % [p.global_position.y, p.global_position.z])
+	p = await _player(Vector3(20, 0.05, -4.0))
+	_hold(p, Vector2(0, -1), 0, 0.3)
+	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
+	_hold(p, Vector2.ZERO, 0, 1.0)
+	check(p.vault_left == 0.0 and p.global_position.y < 0.3, "a 2.4 m wall cannot be climbed (y %.2f)" % p.global_position.y)
+	_finish()
+
+
+func _player(at: Vector3) -> Node:
+	var p: Node = load("res://scenes/range/net_player.gd").new()
+	p.setup(100 + _world.get_child_count(), BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+	_world.add_child(p)
+	p.global_position = at
+	await physics_frame
+	return p
+
+
+## Runs `seconds` of identical input frames through the server simulation.
+func _hold(p: Node, move: Vector2, buttons: int, seconds: float) -> void:
+	for i in int(round(seconds / DT)):
+		var f := NetInput.new()
+		f.seq = i
+		f.move = move
+		f.buttons = buttons
+		p.simulate(f, DT)
+
+
+func _flat(p: Node) -> float:
+	return Vector2(p.velocity.x, p.velocity.z).length()
+
+
+func _box(centre: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	body.position = centre
+	_world.add_child(body)
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("MOVEMENT TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)

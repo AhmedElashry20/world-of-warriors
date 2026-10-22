@@ -3,6 +3,8 @@ extends RefCounted
 ## Bullet tests against player hitboxes, as plain geometry so the server can test a player at a
 ## past position (lag compensation) without moving physics bodies. A player is a head sphere on
 ## top of a body capsule (whose rounded top stops at the shoulders); both drop when crouching.
+## Prone, both lie along the facing direction, centred on the body; a lean moves the head and
+## shoulders sideways.
 
 const HEAD_RADIUS := 0.13
 const HEAD_STAND := 1.66
@@ -11,6 +13,11 @@ const BODY_RADIUS := 0.27
 const BODY_BOTTOM := 0.12
 const BODY_TOP_STAND := 1.28
 const BODY_TOP_CROUCH := 0.8
+## Prone: head ahead of the body centre, body from the feet behind to the chest ahead.
+const PRONE_HEAD := Vector3(0.0, 0.24, -0.6)
+const PRONE_BODY_BACK := Vector3(0.0, 0.18, 0.85)
+const PRONE_BODY_FRONT := Vector3(0.0, 0.2, -0.4)
+const PRONE_RADIUS := 0.22
 
 
 ## Distance along the unit ray to the sphere, or -1.
@@ -58,10 +65,30 @@ static func ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float
 
 ## Nearest hit on a player standing at `feet`: {"dist", "head"} or an empty dictionary.
 static func hit_player(o: Vector3, d: Vector3, feet: Vector3, crouching: bool, max_dist: float) -> Dictionary:
-	var head_c := feet + Vector3(0.0, HEAD_CROUCH if crouching else HEAD_STAND, 0.0)
-	var top := feet + Vector3(0.0, BODY_TOP_CROUCH if crouching else BODY_TOP_STAND, 0.0)
+	return hit_pose(o, d, feet, FpsMovement.CROUCH if crouching else FpsMovement.STAND, 0.0, 0.0, max_dist)
+
+
+## Nearest hit on a player at `feet` in a stance (FpsMovement.STAND/CROUCH/PRONE), facing `yaw`
+## (prone lies that way), leaning `lean` (-1..1).
+static func hit_pose(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: float, lean: float, max_dist: float) -> Dictionary:
+	var head_c: Vector3
+	var bottom: Vector3
+	var top: Vector3
+	var radius := BODY_RADIUS
+	if stance == FpsMovement.PRONE:
+		var b := Basis(Vector3.UP, yaw)
+		head_c = feet + b * PRONE_HEAD
+		bottom = feet + b * PRONE_BODY_BACK
+		top = feet + b * PRONE_BODY_FRONT
+		radius = PRONE_RADIUS
+	else:
+		var crouched := stance == FpsMovement.CROUCH
+		var side := FpsMovement.lean_offset(yaw, lean)
+		head_c = feet + Vector3(0.0, HEAD_CROUCH if crouched else HEAD_STAND, 0.0) + side
+		bottom = feet + Vector3(0.0, BODY_BOTTOM, 0.0)
+		top = feet + Vector3(0.0, BODY_TOP_CROUCH if crouched else BODY_TOP_STAND, 0.0) + side * 0.7
 	var th := ray_sphere(o, d, head_c, HEAD_RADIUS)
-	var tb := ray_capsule(o, d, feet + Vector3(0.0, BODY_BOTTOM, 0.0), top, BODY_RADIUS)
+	var tb := ray_capsule(o, d, bottom, top, radius)
 	var best := {}
 	if th >= 0.0 and th <= max_dist:
 		best = {"dist": th, "head": true}

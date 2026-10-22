@@ -104,8 +104,9 @@ func muzzle_global() -> Vector3:
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
-## Speed in m/s along the ground, crouch 0..1, aim pitch in radians.
-func animate(speed: float, crouch: float, pitch: float) -> void:
+## Speed in m/s along the ground, crouch 0..1, aim pitch in radians, and how far the model is
+## tilted forward (prone) so the rifle can be kept level.
+func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0) -> void:
 	var blend := 0.0
 	if speed > 0.15:
 		blend = clampf(remap(speed, 0.15, CLIP_SPEED["walk"], 0.0, 1.0), 0.0, 1.0)
@@ -121,7 +122,10 @@ func animate(speed: float, crouch: float, pitch: float) -> void:
 	_tree.set("parameters/crouch/blend_amount", crouch)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
-		_aim_pivot.rotation.x = pitch
+		# The rifle drops with the body when crouching (or the hands reach up to it), and
+		# `counter_tilt` keeps it level when the whole model lies down (prone).
+		_aim_pivot.position.y = lerpf(1.4, 0.98, crouch)
+		_aim_pivot.rotation.x = pitch + counter_tilt
 
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
