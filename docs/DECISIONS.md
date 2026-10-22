@@ -206,3 +206,19 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   with mipmaps (`tools/assets/fix_texture_imports.py`); a headless import had left them lossless
   with no mipmaps (distant shimmer, ~3x video memory).
 - Reference folders `refs/` and `docs/` carry a `.gdignore` so Godot does not import them.
+
+## 2026-10-22 — Town frame rate: what costs, and the fixes
+
+- Measured part by part (`tools/town_showcase.gd --wow-town-profile`, and macOS `sample` on the
+  running game). On this Mac's AMD OpenGL driver every skinned surface is skinned with transform
+  feedback, and each `glEndTransformFeedback` submits a GPU command buffer: about a fifth of the
+  frame in the square. Freezing the townspeople's animation gave the same frame rate as hiding them.
+- Each dressed townsperson is now **one skinned surface** (`dressed.gdshader` picks skin, face,
+  hair, cloth or shemagh by UV2.x; cloth colours in vertex colours), instead of five or six.
+- Near townspeople still animate every frame (the owner saw choppiness when they did not).
+- Buildings: indexed geometry, no faces that can never be seen (bottoms on the ground or a wall,
+  window backs inside the wall), no windows on walls shared with a neighbour; each chunk casts its
+  shadow from one shadow-only surface instead of one per material. Market goods are one MultiMesh
+  per kind.
+- Not done: the experimental separate render thread (crashed at start); GPU skinning in our own
+  shader (the bone matrices would have to be computed in GDScript each frame).

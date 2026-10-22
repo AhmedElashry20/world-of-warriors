@@ -10,8 +10,9 @@ extends RefCounted
 ## A skirt of rings generated round the hips and legs hangs from the waist to the ankles,
 ## weighted between the pelvis and the legs so it sways while the legs stride inside it. The head
 ## cloth is a dome fitted to the head and hair that falls to the shoulders, open for the face.
-## Everything is one mesh per avatar (one skinning pass): bare skin, robe, head, head cloth.
-## Presentation only.
+## Everything is one surface per person, drawn by dressed.gdshader with UV2.x telling the parts
+## apart and the cloth colours in the vertex colours: each skinned surface costs a separate GPU
+## submission on this machine's driver, so a person with five surfaces cost five. Presentation only.
 
 const FABRIC := "res://assets/textures/terlenka/terlenka_%s_1k.jpg"
 ## Fabric repeats per metre of generated cloth, and per UV unit of the body atlas (about one
@@ -20,6 +21,13 @@ const WEAVE := 9.0
 const SHELL_WEAVE := 11.0
 const AZIMUTH_STEPS := 24
 const SKIRT_RINGS := 10
+const SHADER := "res://scenes/range/dressed.gdshader"
+## The avatars' textures (as SoldierModel.DIR).
+const AVATAR_DIR := "res://assets/characters/%s/"
+## Parts of the merged surface (UV2.x), as dressed.gdshader reads them.
+enum Part { BODY, FACE, HAIR, ROBE, HEAD_CLOTH, PATTERNED_HEAD_CLOTH }
+const GHUTRA := Color(0.9, 0.9, 0.88)
+const AGAL := Color(0.03, 0.03, 0.03)
 ## Gold braid (zari) of the bisht's edges, and the share of the way round its skirt that the braid
 ## takes on each side of the opening.
 const GOLD := Color(0.66, 0.51, 0.25)
@@ -37,52 +45,37 @@ static var _shemagh: ImageTexture
 
 ## `look`: {"robe": Color, "head": "ghutra" | "shemagh" | "tarha", "female": bool, "bisht": Color}.
 ## `body` is the avatar's skinned MeshInstance3D: it gets the dressed mesh (shared by everyone
-## with the same avatar, head cloth and bisht) and cloth materials as surface overrides. Call before
+## who looks the same) with the avatar's dressed material as a surface override. Call before
 ## setting its other materials, and leave surfaces that already have an override alone.
 static func dress(skeleton: Skeleton3D, body: MeshInstance3D, avatar_name: String, look: Dictionary) -> void:
 	var female: bool = look.get("female", false)
 	var head: String = look.get("head", "tarha" if female else "ghutra")
-	var with_agal := head != "tarha"
-	# The bisht's colour is in its vertex colours (beside the gold braid), so it is part of the key.
-	var bisht: Color = look.get("bisht", Color.TRANSPARENT)
-	var key := "%s|%s|%s|%s" % [avatar_name, female, with_agal, bisht]
-	if not _built.has(key):
-		_built[key] = _build(skeleton, body, female, with_agal, bisht)
-	var built: Dictionary = _built[key]
-	body.mesh = built["mesh"]
 	var robe: Color = look.get("robe", Color(0.86, 0.86, 0.84))
-	body.set_surface_override_material(built["robe"], _cloth(robe))
-	var cloth: StandardMaterial3D
-	match head:
-		"shemagh":
-			cloth = _cloth(Color.WHITE, _shemagh_texture())
-		"tarha":
-			cloth = _cloth(robe)
-		_:
-			cloth = _cloth(Color(0.9, 0.9, 0.88))
-	body.set_surface_override_material(built["head"], cloth)
-	if built.has("cloak"):
-		body.set_surface_override_material(built["cloak"], _cloth(Color.WHITE))
+	var bisht: Color = look.get("bisht", Color.TRANSPARENT)
+	# Colours are in the vertex colours, so they are part of the key.
+	var key := "%s|%s|%s|%s|%s" % [avatar_name, female, head, robe, bisht]
+	if not _built.has(key):
+		_built[key] = _build(skeleton, body, female, head, robe, bisht)
+	body.mesh = _built[key]
+	body.set_surface_override_material(0, _material(avatar_name))
 
 
-## Cloth: the colour times the vertex colour (the agal is black inside the head cloth surface),
-## the weave's normal and roughness, both sides drawn (the hem and the cloth's inside show).
-static func _cloth(color: Color, pattern: Texture2D = null) -> StandardMaterial3D:
-	var key := "%s/%s" % [color, pattern != null]
-	if _materials.has(key):
-		return _materials[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.albedo_texture = pattern
-	m.vertex_color_use_as_albedo = true
-	m.normal_enabled = true
-	m.normal_texture = load(FABRIC % "nor_gl")
-	m.normal_scale = 0.7
-	m.roughness_texture = load(FABRIC % "rough")
-	m.roughness = 1.0
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_materials[key] = m
+## The avatar's skin, face and hair textures with the cloth's weave and the shemagh pattern.
+static func _material(avatar_name: String) -> ShaderMaterial:
+	if _materials.has(avatar_name):
+		return _materials[avatar_name]
+	var m := ShaderMaterial.new()
+	m.shader = load(SHADER)
+	var dir := AVATAR_DIR % avatar_name
+	for part in ["body", "head"]:
+		m.set_shader_parameter(part + "_albedo", load(dir + part + "_albedo.jpg"))
+		m.set_shader_parameter(part + "_normal", load(dir + part + "_normal.png"))
+		m.set_shader_parameter(part + "_rough", load(dir + part + "_rough.jpg"))
+	m.set_shader_parameter("hair", load(dir + "opacity.png"))
+	m.set_shader_parameter("cloth_normal", load(FABRIC % "nor_gl"))
+	m.set_shader_parameter("cloth_rough", load(FABRIC % "rough"))
+	m.set_shader_parameter("pattern", _shemagh_texture())
+	_materials[avatar_name] = m
 	return m
 
 
@@ -112,7 +105,7 @@ static func _shemagh_texture() -> ImageTexture:
 
 # --- Geometry (once per avatar, sex and head cloth) ---------------------------
 
-static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_agal: bool, bisht: Color) -> Dictionary:
+static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, head: String, robe_color: Color, bisht: Color) -> Mesh:
 	var skin := body.skin
 	var to_skel: Array[Transform3D] = []
 	var bind_bone := PackedInt32Array()
@@ -144,12 +137,10 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 
 	var body_points := PackedVector3Array()
 	var head_points := PackedVector3Array()
-	# Built as an ImporterMesh so it gets levels of detail like the imported avatar had.
-	var im := ImporterMesh.new()
-	var robe := {}
-	var cloak := {}
+	var all := {}
 	var body_surface := _surface(body, "body")
 	var hair := _surface(body, "opacity")
+	var face_surface := _surface(body, "head")
 	for s in body.mesh.get_surface_count():
 		var arrays := body.mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -183,7 +174,7 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var keep := PackedInt32Array()
 		if s == body_surface:
-			# Split: bare skin keeps the avatar's material, the rest becomes the robe.
+			# Split: bare skin stays, the rest becomes the robe.
 			var clothed := PackedInt32Array()
 			for t in range(0, idx.size(), 3):
 				var tri := [idx[t], idx[t + 1], idx[t + 2]]
@@ -191,10 +182,10 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 					clothed.append_array(tri)
 				else:
 					keep.append_array(tri)
-			_append(robe, _shell(arrays, clothed, 0.016 if female else 0.012), Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, Color.WHITE)
+			_append(all, _shell(arrays, clothed, 0.016 if female else 0.012), Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, robe_color, Part.ROBE)
 			if bisht.a > 0.0:
 				var upper := _bisht_shell(arrays, clothed, at, rest, forward, bisht, to_mesh)
-				_append(cloak, upper, Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, Color.WHITE, upper[Mesh.ARRAY_COLOR])
+				_append(all, upper, Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, Color.WHITE, Part.ROBE, upper[Mesh.ARRAY_COLOR])
 		elif s == hair:
 			# Hair would show through the head cloth: keep only the lashes and brows, in front
 			# of the eyes and not above the brow.
@@ -205,31 +196,29 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 					face = face and q.y < eye.y + 0.045 and (q.z - eye.z) * forward > -0.035
 				if face:
 					keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
-		else:
+		elif s == face_surface:
 			keep = idx
+		# Anything else (the pack's untextured knife) is left out.
 		if keep.is_empty():
 			continue
 		arrays[Mesh.ARRAY_INDEX] = keep
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, body.mesh.surface_get_material(s))
+		_append(all, arrays, Transform3D.IDENTITY, PackedInt32Array(), 1.0, Color.WHITE,
+			Part.BODY if s == body_surface else (Part.HAIR if s == hair else Part.FACE))
 
-	_append(robe, _skirt(body_points, rest, forward, female), to_mesh, remap, WEAVE, Color.WHITE)
+	_append(all, _skirt(body_points, rest, forward, female), to_mesh, remap, WEAVE, robe_color, Part.ROBE)
 	if bisht.a > 0.0:
 		var lower := _skirt(body_points, rest, forward, female, bisht)
-		_append(cloak, lower, to_mesh, remap, WEAVE, Color.WHITE, lower[Mesh.ARRAY_COLOR])
-	var cloth := {}
-	_append(cloth, _head_cloth(head_points, body_points, rest, forward, female, 0.05 if bisht.a > 0.0 else 0.02), to_mesh, remap, WEAVE * 0.5, Color.WHITE)
-	if with_agal:
-		_append(cloth, _agal(head_points, rest, forward), to_mesh, remap, WEAVE, Color(0.03, 0.03, 0.03))
-	var out := {}
-	var parts := {"robe": robe, "head": cloth, "cloak": cloak}
-	for part: String in parts:
-		if parts[part].is_empty():
-			continue
-		out[part] = im.get_surface_count()
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(parts[part]))
+		_append(all, lower, to_mesh, remap, WEAVE, Color.WHITE, Part.ROBE, lower[Mesh.ARRAY_COLOR])
+	var cloth_part := Part.PATTERNED_HEAD_CLOTH if head == "shemagh" else Part.HEAD_CLOTH
+	var cloth_color: Color = robe_color if head == "tarha" else (Color.WHITE if head == "shemagh" else GHUTRA)
+	_append(all, _head_cloth(head_points, body_points, rest, forward, female, 0.05 if bisht.a > 0.0 else 0.02), to_mesh, remap, WEAVE * 0.5, cloth_color, cloth_part)
+	if head != "tarha":
+		_append(all, _agal(head_points, rest, forward), to_mesh, remap, WEAVE, AGAL, cloth_part)
+	# Built as an ImporterMesh so it gets levels of detail like the imported avatar had.
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(all))
 	im.generate_lods(25.0, 60.0, [])
-	out["mesh"] = im.get_mesh()
-	return out
+	return im.get_mesh()
 
 
 static func _surface(mi: MeshInstance3D, part: String) -> int:
@@ -255,11 +244,11 @@ static func _bones_under(skel: Skeleton3D, roots: Array) -> Dictionary:
 
 ## Adds a part (surface arrays) to a growing surface: positions and directions through `xform`,
 ## bone numbers through `remap` (empty: unchanged), UVs times `uv_scale`, vertex colour `color`
-## (times `colors`, one per vertex, if given).
-static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: PackedInt32Array, uv_scale: float, color: Color, colors := PackedColorArray()) -> void:
+## (times `colors`, one per vertex, if given), the part number in UV2.x.
+static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: PackedInt32Array, uv_scale: float, color: Color, part: Part, colors := PackedColorArray()) -> void:
 	if dst.is_empty():
-		for k in ["v", "n", "t", "uv", "b", "w", "c", "i"]:
-			dst[k] = PackedFloat32Array() if k in ["t", "w"] else (PackedInt32Array() if k in ["b", "i"] else (PackedVector3Array() if k in ["v", "n"] else (PackedVector2Array() if k == "uv" else PackedColorArray())))
+		for k in ["v", "n", "t", "uv", "uv2", "b", "w", "c", "i"]:
+			dst[k] = PackedFloat32Array() if k in ["t", "w"] else (PackedInt32Array() if k in ["b", "i"] else (PackedVector3Array() if k in ["v", "n"] else (PackedVector2Array() if k in ["uv", "uv2"] else PackedColorArray())))
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT] if arrays[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
@@ -283,6 +272,7 @@ static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: P
 		else:
 			dst["t"].append_array([1.0, 0.0, 0.0, 1.0])
 		dst["uv"].append(uvs[v] * uv_scale)
+		dst["uv2"].append(Vector2(part, 0.0))
 		for k in 4:
 			var b := bones[v * per + k] if k < per else 0
 			dst["b"].append(remap[b] if remap.size() > 0 else b)
@@ -297,6 +287,7 @@ static func _arrays(src: Dictionary) -> Array:
 	a[Mesh.ARRAY_NORMAL] = src["n"]
 	a[Mesh.ARRAY_TANGENT] = src["t"]
 	a[Mesh.ARRAY_TEX_UV] = src["uv"]
+	a[Mesh.ARRAY_TEX_UV2] = src["uv2"]
 	a[Mesh.ARRAY_BONES] = src["b"]
 	a[Mesh.ARRAY_WEIGHTS] = src["w"]
 	a[Mesh.ARRAY_COLOR] = src["c"]

@@ -20,7 +20,8 @@ static var stone: Material
 static var wood: Material
 
 
-## Adds one house. `spec` = {w, d, floors, plaster (index), stairs (bool), door_x (offset)}.
+## Adds one house. `spec` = {w, d, floors, plaster (index), stairs (bool), door_x (offset),
+## shared (faces against a neighbour's wall, as window faces: 1 = +X, 3 = -X; no windows there)}.
 ## Returns the StaticBody3D with the house's collision.
 static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dictionary) -> StaticBody3D:
 	var w: float = spec["w"]
@@ -57,20 +58,24 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	var p: Material = plaster[int(spec["plaster"]) % plaster.size()]
 	var b := at.basis
 	var o := at.origin
-	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE) -> void:
-		batch.add_box(mat, Transform3D(b, o + b * centre), size, col)
-	# Body, stone footing, cornice and parapet.
-	put.call(p, Vector3(0, h * 0.5, 0), Vector3(w, h, d))
-	put.call(stone, Vector3(0, 0.32, 0), Vector3(w + 0.08, 0.64, d + 0.08))
+	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE, skip := 0) -> void:
+		batch.add_box(mat, Transform3D(b, o + b * centre), size, col, skip)
+	# Body, stone footing, cornice and parapet (the ground and the roof hide their bottoms).
+	var under := MeshBatch.BOTTOM
+	put.call(p, Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color.WHITE, under)
+	put.call(stone, Vector3(0, 0.32, 0), Vector3(w + 0.08, 0.64, d + 0.08), Color.WHITE, under)
 	put.call(p, Vector3(0, h - 0.35, 0), Vector3(w + 0.14, 0.14, d + 0.14))
-	put.call(p, Vector3(0, h + PARAPET_H * 0.5, -d * 0.5 + PARAPET_T * 0.5), Vector3(w, PARAPET_H, PARAPET_T))
-	put.call(p, Vector3(0, h + PARAPET_H * 0.5, d * 0.5 - PARAPET_T * 0.5), Vector3(w, PARAPET_H, PARAPET_T))
-	put.call(p, Vector3(w * 0.5 - PARAPET_T * 0.5, h + PARAPET_H * 0.5, 0), Vector3(PARAPET_T, PARAPET_H, d))
+	put.call(p, Vector3(0, h + PARAPET_H * 0.5, -d * 0.5 + PARAPET_T * 0.5), Vector3(w, PARAPET_H, PARAPET_T), Color.WHITE, under)
+	put.call(p, Vector3(0, h + PARAPET_H * 0.5, d * 0.5 - PARAPET_T * 0.5), Vector3(w, PARAPET_H, PARAPET_T), Color.WHITE, under)
+	put.call(p, Vector3(w * 0.5 - PARAPET_T * 0.5, h + PARAPET_H * 0.5, 0), Vector3(PARAPET_T, PARAPET_H, d), Color.WHITE, under)
 	for seg: Vector2 in segments:
-		put.call(p, Vector3(-w * 0.5 + PARAPET_T * 0.5, h + PARAPET_H * 0.5, (seg.x + seg.y) * 0.5), Vector3(PARAPET_T, PARAPET_H, seg.y - seg.x))
+		put.call(p, Vector3(-w * 0.5 + PARAPET_T * 0.5, h + PARAPET_H * 0.5, (seg.x + seg.y) * 0.5), Vector3(PARAPET_T, PARAPET_H, seg.y - seg.x), Color.WHITE, under)
 	_crenellations(put, p, w, d, h + PARAPET_H, gap_z if stairs else INF)
-	# Windows on every face; the ground floor gets small, high ones.
+	# Windows on every face not against a neighbour; the ground floor gets small, high ones.
+	var shared: Array = spec.get("shared", [])
 	for face in 4:
+		if face in shared:
+			continue
 		var along := w if face % 2 == 0 else d
 		for fl in int(spec["floors"]):
 			var count := maxi(int(along / 3.4), 1)
@@ -86,7 +91,7 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 				_window(put, face, t * along, y, size, w, d)
 	# Door with a beam lintel.
 	var dx: float = spec.get("door_x", 0.0)
-	put.call(wood, Vector3(dx, 1.12, d * 0.5 + 0.03), Vector3(1.15, 2.24, 0.08), Color(0.78, 0.72, 0.66))
+	put.call(wood, Vector3(dx, 1.12, d * 0.5 + 0.03), Vector3(1.15, 2.24, 0.08), Color(0.78, 0.72, 0.66), MeshBatch.FRONT | MeshBatch.BOTTOM)
 	put.call(wood, Vector3(dx, 2.38, d * 0.5 + 0.08), Vector3(1.75, 0.18, 0.22))
 	put.call(wood, Vector3(dx + 0.36, 1.1, d * 0.5 + 0.08), Vector3(0.06, 0.06, 0.06), Color(0.25, 0.22, 0.2))
 	# Rain spouts at roof level.
@@ -97,7 +102,7 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	if stairs:
 		for s in int(round(h / RISE)):
 			var top := (s + 1) * RISE
-			put.call(p, Vector3(-w * 0.5 - STAIR_W * 0.5, top * 0.5, -d * 0.5 + (s + 0.5) * RUN), Vector3(STAIR_W, top, RUN))
+			put.call(p, Vector3(-w * 0.5 - STAIR_W * 0.5, top * 0.5, -d * 0.5 + (s + 0.5) * RUN), Vector3(STAIR_W, top, RUN), Color.WHITE, under)
 		put.call(p, Vector3(-w * 0.5 - STAIR_W * 0.5, h - 0.15, -d * 0.5 + stair_len + 0.6), Vector3(STAIR_W, 0.3, 1.2))
 	return body
 
@@ -108,15 +113,18 @@ static func _window(put: Callable, face: int, offset: float, y: float, size: Vec
 	var side := [Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT, Vector3.BACK][face] as Vector3
 	var depth := d * 0.5 if face % 2 == 0 else w * 0.5
 	var c := normal * depth + side * offset + Vector3(0, y, 0)
+	# The glass shows only its outer face; the frame's back is inside the wall.
+	var outer: int = [MeshBatch.BACK, MeshBatch.RIGHT, MeshBatch.FRONT, MeshBatch.LEFT][face]
+	var inner: int = [MeshBatch.FRONT, MeshBatch.LEFT, MeshBatch.BACK, MeshBatch.RIGHT][face]
 	var thin := Vector3(absf(side.x) * size.x + absf(normal.x) * 0.03, size.y, absf(side.z) * size.x + absf(normal.z) * 0.03)
-	put.call(wood, c + normal * 0.02, thin, Color(0.08, 0.07, 0.06))
+	put.call(wood, c + normal * 0.02, thin, Color(0.08, 0.07, 0.06), 63 & ~outer)
 	var frame := 0.09
 	var horiz := Vector3(absf(side.x) * (size.x + frame * 2.0) + absf(normal.x) * 0.1, frame, absf(side.z) * (size.x + frame * 2.0) + absf(normal.z) * 0.1)
 	var vert := Vector3(absf(side.x) * frame + absf(normal.x) * 0.1, size.y, absf(side.z) * frame + absf(normal.z) * 0.1)
-	put.call(wood, c + normal * 0.05 + Vector3(0, size.y * 0.5 + frame * 0.5, 0), horiz)
-	put.call(wood, c + normal * 0.05 - Vector3(0, size.y * 0.5 + frame * 0.5, 0), horiz)
-	put.call(wood, c + normal * 0.05 + side * (size.x * 0.5 + frame * 0.5), vert)
-	put.call(wood, c + normal * 0.05 - side * (size.x * 0.5 + frame * 0.5), vert)
+	put.call(wood, c + normal * 0.05 + Vector3(0, size.y * 0.5 + frame * 0.5, 0), horiz, Color.WHITE, inner)
+	put.call(wood, c + normal * 0.05 - Vector3(0, size.y * 0.5 + frame * 0.5, 0), horiz, Color.WHITE, inner)
+	put.call(wood, c + normal * 0.05 + side * (size.x * 0.5 + frame * 0.5), vert, Color.WHITE, inner)
+	put.call(wood, c + normal * 0.05 - side * (size.x * 0.5 + frame * 0.5), vert, Color.WHITE, inner)
 
 
 ## Stepped teeth along the parapet top, the signature of Najdi roofs.
@@ -137,8 +145,8 @@ static func _crenellations(put: Callable, mat: Material, w: float, d: float, top
 				continue
 			var across := Vector3(0.34, 0.24, PARAPET_T) if edge % 2 == 0 else Vector3(PARAPET_T, 0.24, 0.34)
 			var tip := Vector3(0.16, 0.2, PARAPET_T) if edge % 2 == 0 else Vector3(PARAPET_T, 0.2, 0.16)
-			put.call(mat, pos + Vector3(0, 0.12, 0), across)
-			put.call(mat, pos + Vector3(0, 0.34, 0), tip)
+			put.call(mat, pos + Vector3(0, 0.12, 0), across, Color.WHITE, MeshBatch.BOTTOM)
+			put.call(mat, pos + Vector3(0, 0.34, 0), tip, Color.WHITE, MeshBatch.BOTTOM)
 
 
 ## The -X parapet as [z0, z1] segments, leaving 1.6 m open around `gap_z` (INF: no opening).

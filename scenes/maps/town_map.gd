@@ -80,6 +80,7 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var z0 := STREET + 2.0
+			var row := []
 			while z0 + 9.0 < TOWN:
 				var x := STREET + 2.0
 				var prev_gap := 3.0
@@ -103,12 +104,22 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						and NajdiHouse.stair_length(floors) < d - 0.4
 					var spec := {
 						"w": w, "d": d, "floors": floors, "plaster": rng.randi() % 3, "stairs": stairs,
-						"door_x": rng.randf_range(-w * 0.25, w * 0.25),
+						"door_x": rng.randf_range(-w * 0.25, w * 0.25), "shared": [],
 					}
-					NajdiHouse.build(self, batch, Transform3D(Basis(Vector3.UP, yaw), Vector3(cx, 0.0, cz)), spec)
+					row.append([Transform3D(Basis(Vector3.UP, yaw), Vector3(cx, 0.0, cz)), spec, x, x + w])
 					var gap := 2.4 if passage else 0.0
 					x += w + gap
 					prev_gap = gap
+				# Walls against the next house in the row get no windows. Local +X points away from
+				# the town centre (window face 1) when it matches sx with yaw 0, or -sx with yaw PI.
+				for k in row.size() - 1:
+					if absf(float(row[k][3]) - float(row[k + 1][2])) < 0.01:
+						var outward := 1 if (sx > 0.0) == (row[k][0].basis.x.x > 0.0) else 3
+						row[k][1]["shared"].append(outward)
+						row[k + 1][1]["shared"].append(4 - outward)
+				for house: Array in row:
+					NajdiHouse.build(self, batch, house[0], house[1])
+				row.clear()
 				z0 += 16.0
 
 
@@ -143,8 +154,8 @@ func _watchtower(batch: MeshBatch) -> void:
 	for p: Array in parts:
 		batch.add_box(plaster, Transform3D(Basis(), at + p[0]), p[1])
 	batch.add_box(plaster, Transform3D(Basis(), at + Vector3(0, 8.05, 0)), Vector3(6.6, 0.2, 6.6))
-	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE) -> void:
-		batch.add_box(mat, Transform3D(Basis(), at + centre), size, col)
+	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE, skip := 0) -> void:
+		batch.add_box(mat, Transform3D(Basis(), at + centre), size, col, skip)
 	NajdiHouse._crenellations(put, plaster, 5.2, 5.2, 14.0, INF)
 	# Arrow-slit windows and the door.
 	for face in 4:
@@ -163,12 +174,12 @@ func _town_wall(batch: MeshBatch) -> void:
 		NajdiHouse._col_box(body, Vector3.ZERO, size)
 		add_child(body)
 		if batch:
-			batch.add_box(plaster, Transform3D(Basis(), centre), size)
-			batch.add_box(NajdiHouse.stone, Transform3D(Basis(), centre + Vector3(0, -size.y * 0.5 + 0.4, 0)), size + Vector3(0.1, -size.y + 0.8, 0.1))
+			batch.add_box(plaster, Transform3D(Basis(), centre), size, Color.WHITE, MeshBatch.BOTTOM)
+			batch.add_box(NajdiHouse.stone, Transform3D(Basis(), centre + Vector3(0, -size.y * 0.5 + 0.4, 0)), size + Vector3(0.1, -size.y + 0.8, 0.1), Color.WHITE, MeshBatch.BOTTOM)
 			# Stepped crenellations along the top, like the houses.
 			var top := Vector3(centre.x, 0.0, centre.z)
-			var put_top := func(mat: Material, c: Vector3, sz: Vector3, col := Color.WHITE) -> void:
-				batch.add_box(mat, Transform3D(Basis(), top + c), sz, col)
+			var put_top := func(mat: Material, c: Vector3, sz: Vector3, col := Color.WHITE, skip := 0) -> void:
+				batch.add_box(mat, Transform3D(Basis(), top + c), sz, col, skip)
 			NajdiHouse._crenellations(put_top, plaster, size.x + NajdiHouse.PARAPET_T * 2.0 - 0.6, size.z + NajdiHouse.PARAPET_T * 2.0 - 0.6, size.y, INF)
 	var gate := 5.0
 	for side in 4:
@@ -189,6 +200,8 @@ func _town_wall(batch: MeshBatch) -> void:
 ## Stalls around the square: posts, a table, a sloping hessian awning and goods for sale.
 func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 	var cloth: Material = MapKit.pbr("hessian_230", 0.8, "1k", Color(0.95, 0.85, 0.7)) if batch else null
+	# Goods and sacks: transforms per mesh, drawn as one MultiMesh per kind.
+	var goods := {}
 	for side in 4:
 		for off: float in [-12.0, -7.0, 7.0, 12.0]:
 			var yaw := side * PI * 0.5
@@ -213,24 +226,26 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 			for g in rng.randi_range(3, 5):
 				var m := MapKit.mesh(GOODS[rng.randi() % GOODS.size()])
 				if m:
-					var mi := MeshInstance3D.new()
-					mi.mesh = m
-					mi.position = at + basis * Vector3(rng.randf_range(-1.1, 1.1), 0.9, rng.randf_range(-0.4, 0.4))
-					mi.rotation.y = rng.randf() * TAU
-					# Small goods: no shadows, gone beyond 45 m (they are many separate draws).
-					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					mi.visibility_range_end = 45.0
-					add_child(mi)
+					var pos := at + basis * Vector3(rng.randf_range(-1.1, 1.1), 0.9, rng.randf_range(-0.4, 0.4))
+					goods.get_or_add(m, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), pos))
 			if rng.randf() < 0.6:
 				var bag := MapKit.mesh("cement_bag" if rng.randf() < 0.5 else "compost_bags")
 				if bag:
-					var mi := MeshInstance3D.new()
-					mi.mesh = bag
-					mi.position = at + basis * Vector3(rng.randf_range(-1.2, 1.2), 0.0, 1.0)
-					mi.rotation.y = rng.randf() * TAU
-					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					mi.visibility_range_end = 45.0
-					add_child(mi)
+					var pos := at + basis * Vector3(rng.randf_range(-1.2, 1.2), 0.0, 1.0)
+					goods.get_or_add(bag, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), pos))
+	for m: Mesh in goods:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = m
+		mm.instance_count = goods[m].size()
+		for k in mm.instance_count:
+			mm.set_instance_transform(k, goods[m][k])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		# Small goods: no shadows, gone beyond 45 m.
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 45.0
+		add_child(mmi)
 	if batch:
 		for i in 6:
 			var a := float(i) / 6.0 * TAU + 0.4

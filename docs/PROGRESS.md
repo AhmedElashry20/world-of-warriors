@@ -237,3 +237,29 @@ Earlier dress defects stand (trailing leg at full stride, jacket lapels under th
 
 **Next**: reduce draw calls in the square (merge market props) toward 60 fps; Najdi house details
 from the refs (triangular vents, tapered round towers); the queued weapon fixes.
+
+## 2026-10-22 — Town square frame rate
+
+**Completed**: profiling mode for the town (`--wow-town-profile`: hides people, props, building
+chunks, shadows in turn; `--wow-town-hold` keeps the square on screen for an outside profiler).
+Each dressed townsperson is one skinned surface drawn by `scenes/range/dressed.gdshader` (the
+GPU driver submits work once per skinned surface). Buildings: 256k -> 190k triangles, 770k -> 379k
+vertices (indexed, hidden faces skipped, no windows on shared walls), shadows cast by one
+shadow-only surface per chunk. Market goods drawn as MultiMeshes. `tools/town_mesh_stats.gd`
+prints the buildings' triangle budget.
+
+**Files**: scenes/range/garment.gd, scenes/range/dressed.gdshader (new), scenes/maps/mesh_batch.gd,
+najdi_house.gd, town_map.gd, tests/unit/test_dress.gd, tools/town_showcase.gd,
+tools/town_mesh_stats.gd (new). Screenshots: docs/screens/2026-10-22_perf/.
+
+**Test results**: unit `65 tests, 0 failed assertions`; network `27 checks, 0 failed`. Square on
+Medium, same view, before -> after: draw calls 370 -> 154, render time 18.4 -> 11–12.8 ms per
+frame, 41 -> 52 fps (street 64 -> 88 fps). The machine was under heavy load the whole time (training
+script at 270% CPU, a virtual machine, ZenDashboard; load average 15–20 on 8 threads), so frame
+rates swing by about 7 fps between identical runs: the profile reached 60 fps once in the square.
+
+**Known defects**: the square is still below a steady 60 fps on Medium under this load; the
+remaining cost is mostly the people's skinning (about 3–4 ms) and shadows (about 3 ms).
+
+**Next**: measure again with the training script paused (owner's choice); Najdi house details from
+the refs; the queued weapon fixes.

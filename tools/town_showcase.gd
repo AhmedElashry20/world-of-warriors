@@ -37,6 +37,11 @@ func _run() -> void:
 	get_window().always_on_top = true
 	DisplayServer.window_move_to_foreground()
 	await _wait(4.0)
+	if GameState.cli.has("town-profile"):
+		await _profile(r, bot)
+		get_tree().process_frame.disconnect(keep_closed)
+		get_tree().quit()
+		return
 	if GameState.cli.has("town-movie"):
 		await _movie(r, bot)
 		get_tree().process_frame.disconnect(keep_closed)
@@ -112,6 +117,75 @@ func _movie(r: Node, bot: Dictionary) -> void:
 	await _wait(1.0)
 	print("MOVIE benches")
 	await _wait(7.0)
+
+
+## What the square view costs, part by part: each group of the scene hidden in turn
+## (--wow-town-profile).
+func _profile(r: Node, bot: Dictionary) -> void:
+	var map: Node = get_tree().current_scene.find_children("*", "TownMap", true, false)[0]
+	var chunks: Array[Node3D] = []
+	var props: Array[Node3D] = []
+	for c in map.get_children():
+		if c is MeshInstance3D and String(c.name).begins_with("Chunk"):
+			chunks.append(c)
+		elif c is GeometryInstance3D and not c is MultiMeshInstance3D:
+			props.append(c)
+		elif c is Node3D and c.find_children("*", "MeshInstance3D", true, false).size() > 0 and not c is StaticBody3D:
+			props.append(c)
+	var folk: Node3D = r.get("townsfolk")
+	var sun: DirectionalLight3D = r.get("_sun")
+	await _view(r, bot, Vector3(13, 0, 13), Vector3(-6, 2, -6))
+	await _wait(2.0)
+	print("  profile: %d chunks, %d props" % [chunks.size(), props.size()])
+	if GameState.cli.has("town-hold"):
+		# Time for an outside profiler to sample the square view.
+		print("  HOLD")
+		await _wait(25.0)
+	var cases := {"all": [], "no people": [folk], "no props": props, "no chunks": chunks}
+	for c: String in cases:
+		for n: Node3D in cases[c]:
+			n.visible = false
+		await _measure(c)
+		for n: Node3D in cases[c]:
+			n.visible = true
+	sun.shadow_enabled = false
+	await _measure("no shadows")
+	sun.shadow_enabled = true
+	var people: Array[Node] = folk.find_children("*", "GeometryInstance3D", true, false)
+	for g: GeometryInstance3D in people:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	await _measure("people cast no shadow")
+	for g: GeometryInstance3D in people:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	folk.process_mode = Node.PROCESS_MODE_DISABLED
+	await _measure("people frozen")
+	folk.process_mode = Node.PROCESS_MODE_INHERIT
+	var plain := StandardMaterial3D.new()
+	for g: GeometryInstance3D in people:
+		g.material_override = plain
+	await _measure("people plain material")
+	for g: GeometryInstance3D in people:
+		g.material_override = null
+	await _measure("all again")
+
+
+func _measure(label: String) -> void:
+	await _wait(1.0)
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var frames := 0
+	var t := 0.0
+	var cpu := 0.0
+	var process := 0.0
+	while t < 4.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		frames += 1
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		process += Performance.get_monitor(Performance.TIME_PROCESS)
+	print("  %-22s %5.1f fps   process %5.2f ms   render cpu %5.2f ms   draw calls %4d   primitives %4.0fk" % [label, frames / t, process / frames * 1000.0, cpu / frames,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 
 
 func _view(r: Node, bot: Dictionary, from: Vector3, at: Vector3) -> void:
