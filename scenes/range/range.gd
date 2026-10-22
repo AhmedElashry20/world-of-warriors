@@ -113,6 +113,8 @@ var _sun: DirectionalLight3D
 var _env: Environment
 var _hud: RangeHud
 var _fx: RangeFx
+## Heat shimmer over the far desert (High tier only).
+var _haze: HeatHaze
 ## Practice targets, the same on every machine: [feet, hp, alive, respawn_left, visual node].
 var _targets: Array = []
 ## Server: bot id (negative) -> BotBrain.
@@ -149,6 +151,8 @@ func _ready() -> void:
 		_fx = RangeFx.new()
 		add_child(_fx)
 		add_child(AirFx.new())
+		_haze = HeatHaze.new()
+		add_child(_haze)
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)
@@ -932,6 +936,8 @@ func _apply_graphics() -> void:
 	get_viewport().mesh_lod_threshold = [8.0, 4.0, 1.5][q]
 	# Glow only matters for bright effects (muzzle flash later); it costs a full-screen pass.
 	_env.glow_enabled = q == 2
+	if _haze:
+		_haze.visible = q == 2
 
 
 func _box(pos: Vector3, size: Vector3, mat: Material, surface: int = RangeFx.Surface.CONCRETE) -> StaticBody3D:
