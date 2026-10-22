@@ -50,9 +50,9 @@ func build(dedicated: bool) -> void:
 	if not server_only:
 		batch = MeshBatch.new()
 		NajdiHouse.plaster = [
-			MapKit.pbr("clay_plaster", 2.2, "2k"),
-			MapKit.pbr("grey_plaster_03", 2.0, "1k", Color(0.95, 0.86, 0.72)),
-			MapKit.pbr("beige_wall_002", 2.0, "1k", Color(0.93, 0.82, 0.66)),
+			MapKit.building("clay_plaster", 2.2, "2k"),
+			MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.95, 0.86, 0.72)),
+			MapKit.building("beige_wall_002", 2.0, "1k", Color(0.93, 0.82, 0.66)),
 		]
 		NajdiHouse.stone = MapKit.pbr("large_sandstone_blocks_01", 1.6)
 		NajdiHouse.wood = _wood_material()
@@ -268,9 +268,14 @@ func _wall_loopholes(batch: MeshBatch, centre: Vector3, length: float, horizonta
 			batch.add_box(NajdiHouse.wood, Transform3D(basis, c), Vector3(0.16, 0.24, 0.02), Color(0.07, 0.06, 0.05), 63 & ~MeshBatch.BACK)
 
 
-## Stalls around the square: posts, a table, a sloping hessian awning and goods for sale.
+## Stalls around the square: posts, a table, a sloping awning (hessian, palm-frond thatch or
+## corrugated iron, in turn) and goods for sale.
 func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
-	var cloth: Material = MapKit.pbr("hessian_230", 0.8, "1k", Color(0.95, 0.85, 0.7)) if batch else null
+	var covers: Array[Material] = []
+	if batch:
+		covers = [MapKit.pbr("hessian_230", 0.8, "1k", Color(0.95, 0.85, 0.7)), MapKit.pbr("ThatchedRoof001A", 1.6),
+			MapKit.pbr("corrugated_iron", 1.5, "1k", Color(0.85, 0.82, 0.78))]
+	var stall := 0
 	# Goods and sacks: transforms per mesh, drawn as one MultiMesh per kind.
 	var goods := {}
 	for side in 4:
@@ -284,6 +289,7 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 			body.set_meta("surface", 2)
 			add_child(body)
 			NajdiHouse._col_box(body, Vector3(0, 0.45, 0), Vector3(2.6, 0.9, 1.2))
+			stall += 1
 			if batch == null:
 				continue
 			var put := func(mat: Material, centre: Vector3, size: Vector3, tilt := 0.0, col := Color.WHITE) -> void:
@@ -293,7 +299,7 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 					put.call(NajdiHouse.wood, Vector3(px, 1.15 + (0.15 if pz < 0 else 0.0), pz), Vector3(0.09, 2.3 + (0.3 if pz < 0 else 0.0), 0.09))
 			put.call(NajdiHouse.wood, Vector3(0, 0.86, 0), Vector3(2.6, 0.07, 1.2))
 			put.call(NajdiHouse.wood, Vector3(0, 0.45, 0.58), Vector3(2.6, 0.8, 0.05), 0.0, Color(0.8, 0.75, 0.7))
-			put.call(cloth, Vector3(0, 2.42, -0.1), Vector3(3.0, 0.04, 2.1), -0.16)
+			put.call(covers[stall % covers.size()], Vector3(0, 2.42, -0.1), Vector3(3.0, 0.06, 2.1), -0.16)
 			for g in rng.randi_range(3, 5):
 				var m := MapKit.mesh(GOODS[rng.randi() % GOODS.size()])
 				if m:

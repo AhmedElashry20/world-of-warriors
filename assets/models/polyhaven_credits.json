@@ -71,6 +71,17 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/brass_pot_01"
   },
+  "brown_mud_dry": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Brown Mud Dry",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/brown_mud_dry"
+  },
   "cement_bag": {
     "authors": [
       "PierreB3D"
@@ -163,6 +174,18 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/concrete_road_barrier_02"
   },
+  "corrugated_iron": {
+    "authors": [
+      "Dimitrios Savva",
+      "Jenelle van Heerden"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Corrugated Iron",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/corrugated_iron"
+  },
   "dead_quiver_trunk": {
     "authors": [
       "Dario Barresi",
@@ -195,6 +218,17 @@
     "polycount": 16803,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/dry_branches_medium_01"
+  },
+  "dry_riverbed_rock": {
+    "authors": [
+      "Amal Kumar"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Dry Riverbed Rock",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/dry_riverbed_rock"
   },
   "folding_wooden_stool": {
     "authors": [
@@ -390,6 +424,17 @@
     "polycount": null,
     "resolution": "2k",
     "source": "https://polyhaven.com/a/rogland_clear_night"
+  },
+  "rusty_metal_02": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Rusty Metal 02",
+    "polycount": null,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/rusty_metal_02"
   },
   "shrub_02": {
     "authors": [

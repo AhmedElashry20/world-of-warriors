@@ -69,10 +69,33 @@ static func terrain_material(town_set := "", town_radius := 0.0) -> ShaderMateri
 	m.set_shader_parameter("albedo_tex", load(p % "diff"))
 	m.set_shader_parameter("normal_tex", load(p % "nor_gl"))
 	m.set_shader_parameter("rough_tex", load(p % "rough"))
+	m.set_shader_parameter("rock_albedo", load(TEXTURES % ["dry_riverbed_rock", "dry_riverbed_rock", "diff", "1k"]))
+	m.set_shader_parameter("rock_normal", load(TEXTURES % ["dry_riverbed_rock", "dry_riverbed_rock", "nor_gl", "1k"]))
+	m.set_shader_parameter("use_rock", true)
 	if town_set != "":
 		m.set_shader_parameter("town_albedo", load(TEXTURES % [town_set, town_set, "diff", "1k"]))
 		m.set_shader_parameter("town_normal", load(TEXTURES % [town_set, town_set, "nor_gl", "1k"]))
 		m.set_shader_parameter("town_radius", town_radius)
+	return m
+
+
+## Plastered walls of the old town (scenes/maps/building.gdshader): world-aligned plaster with a
+## dust band at the foot of the walls, sand on faces looking up, and each house's tint from the
+## vertex colour. Cached per set, scale and tint.
+static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE) -> ShaderMaterial:
+	var key := "building/%s/%s/%s/%s" % [set_name, metres, res, tint]
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/maps/building.gdshader")
+	for map: String in ["diff", "nor_gl", "rough", "ao"]:
+		var path := TEXTURES % [set_name, set_name, map, res]
+		if ResourceLoader.exists(path):
+			m.set_shader_parameter({"diff": "albedo_tex", "nor_gl": "normal_tex", "rough": "rough_tex", "ao": "ao_tex"}[map], load(path))
+	m.set_shader_parameter("sand_tex", load("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg"))
+	m.set_shader_parameter("metres", metres)
+	m.set_shader_parameter("tint", tint)
+	_material_cache[key] = m
 	return m
 
 
@@ -88,6 +111,12 @@ static func pbr(set_name: String, metres: float, res := "1k", tint := Color.WHIT
 	m.normal_texture = load(TEXTURES % [set_name, set_name, "nor_gl", res])
 	m.roughness_texture = load(TEXTURES % [set_name, set_name, "rough", res])
 	m.roughness = 1.0
+	# Ambient occlusion from the set's AO map, when it has one (cracks and crevices darker).
+	var ao := TEXTURES % [set_name, set_name, "ao", res]
+	if ResourceLoader.exists(ao):
+		m.ao_enabled = true
+		m.ao_texture = load(ao)
+		m.ao_light_affect = 0.0
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / metres

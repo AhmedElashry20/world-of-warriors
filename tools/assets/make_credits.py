@@ -2,7 +2,8 @@
 
     python3 tools/assets/make_credits.py
 
-Reads assets/sketchfab_credits.json, assets/models/polyhaven_credits.json and the Rocketbox
+Reads assets/sketchfab_credits.json, assets/models/polyhaven_credits.json,
+assets/textures/ambientcg_credits.json and the Rocketbox
 folders under assets/characters, plus the fixed entries below. The fetch scripts run this after
 every download, so every downloaded asset is listed with its name, author, link and licence.
 """
@@ -49,8 +50,13 @@ def main():
     lines += ["", "## Models and textures (Poly Haven)", "",
               "| Asset | Authors | Link | Licence |", "|---|---|---|---|"]
     for key, c in sorted(load("assets/models/polyhaven_credits.json").items(), key=lambda kv: kv[1]["name"].lower()):
-        kind = "texture" if c.get("kind") == "texture" else "model"
+        kind = {"texture": "texture", "hdri": "sky"}.get(c.get("kind"), "model")
         lines.append(f"| {c['name']} ({kind}) | {', '.join(c['authors'])} | {c['source']} | {c['license']} |")
+    ambient = load("assets/textures/ambientcg_credits.json")
+    if ambient:
+        lines += ["", "## Textures (ambientCG)", "", "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
+        for key, c in sorted(ambient.items()):
+            lines.append(f"| {c['name']} (texture) | {', '.join(c['authors'])} | {c['source']} | {c['license']} |")
     lines += ["", "## Engine and fonts", "", "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
     for name, author, link, lic in FIXED:
         lines.append(f"| {name} | {author} | {link} | {lic} |")

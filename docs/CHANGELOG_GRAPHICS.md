@@ -5,6 +5,10 @@ Mac (see PERFORMANCE_AUDIT.md for conditions).
 
 ## 2026-10-22
 
+- Materials: wall shader with dust at the wall foot, sand on upward faces, per-house tint, AO;
+  rock on high slopes; thatch and corrugated iron stall roofs (`docs/screens/2026-10-22_materials/`,
+  before on the left, after on the right). The change is visible but modest at these views.
+
 - Times of day: morning, noon, sunset, night, each with its own sky, sun, exposure and haze
   (`docs/screens/2026-10-22_time_of_day/`); Ultra tier and a render-scale setting.
 

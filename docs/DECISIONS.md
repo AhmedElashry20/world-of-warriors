@@ -264,3 +264,19 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   shadow atlas, MSAA, glow, heat haze, LOD, view distance) plus a player render-scale setting.
 - Not available in the Compatibility renderer and not faked: SDFGI, SSAO, SSIL, SSR, volumetric
   fog, TAA, FSR2. LightmapGI for the Mobile renderer is a stage 10 item for the phone build.
+
+## 2026-10-22 — Stage 2: materials and terrain
+
+- `tools/fetch_textures.py` fetches CC0 sets from Poly Haven (MD5-checked) and ambientCG (official
+  API zip, only colour/normal/roughness/AO kept) into `assets/textures/<id>/` and rebuilds
+  CREDITS.md. New: dry_riverbed_rock, brown_mud_dry, rusty_metal_02, corrugated_iron (Poly Haven),
+  ThatchedRoof001A (ambientCG); AO maps added to 7 existing sets.
+- Walls use `scenes/maps/building.gdshader`: one projected sample per map (cheap on phones), a dust
+  band above the stone footing, sand on faces looking up, a tint per house, AO at half strength
+  (full AO made shaded walls too dark). Normal maps are two-channel compressed, so the shader
+  rebuilds z (without it the walls went dark).
+- Terrain: dry rock on slopes above 2.5 m (edge hills only; dunes stay sand). Its effect on the
+  current maps is small: their edge hills are low; bigger rocky ridges belong to the world stage.
+- Stall awnings alternate hessian, palm-frond thatch (arish) and corrugated iron.
+- Terrain3D: deferred to the open-world stage (the slice map is a town; our heightmap terrain is
+  enough); Decal nodes are not used (bullet holes are pooled quads already).

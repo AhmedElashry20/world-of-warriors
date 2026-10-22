@@ -58,8 +58,11 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	var p: Material = plaster[int(spec["plaster"]) % plaster.size()]
 	var b := at.basis
 	var o := at.origin
+	# Each house's plaster is a little lighter or darker, warmer or cooler than its neighbours'.
+	var shade := hash(o.snapped(Vector3.ONE * 0.1))
+	var tint := Color(0.9 + (shade % 13) * 0.014, 0.9 + ((shade / 13) % 11) * 0.014, 0.88 + ((shade / 143) % 9) * 0.015)
 	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE, skip := 0) -> void:
-		batch.add_box(mat, Transform3D(b, o + b * centre), size, col, skip)
+		batch.add_box(mat, Transform3D(b, o + b * centre), size, tint if mat == p and col == Color.WHITE else col, skip)
 	# Body, stone footing, cornice and parapet (the ground and the roof hide their bottoms).
 	var under := MeshBatch.BOTTOM
 	put.call(p, Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color.WHITE, under)

@@ -36,3 +36,14 @@ Visual: town views at all four times (`tools/town_showcase.gd --wow-time=...`). 
 after `leave()` the town showcase reports the generated grass texture (128 px, `MapKit._tuft_texture`)
 as leaked (87,380 bytes, once or twice); not seen during play; to fix with the exit order.
 Not done: tier cost measurement (the Mac was swapping, load average 40–52; postponed).
+
+## 2026-10-22 (stage 2, branch stage-2-materials)
+
+| Suite | Result |
+|---|---|
+| Unit | `71 tests, 0 failed assertions` (new: materials load all their maps, terrain has rock, new texture sets present) |
+| Network | `NET TEST PASS` |
+| Bots | `BOT TEST PASS` |
+
+Visual: before/after town views and a new `hills` view (`tools/town_showcase.gd`). Found and
+fixed during the stage: walls lit as if facing away (normal z missing from compressed normal maps).

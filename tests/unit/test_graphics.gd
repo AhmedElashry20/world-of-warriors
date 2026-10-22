@@ -33,3 +33,14 @@ func test_quality_tiers_only_add() -> void:
 		check(b["shadows"] >= a["shadows"] and b["far"] >= a["far"] and b["scale"] >= a["scale"] and b["lod"] <= a["lod"],
 			"%s gives at least what %s gives" % [Quality.NAMES[i], Quality.NAMES[i - 1]])
 	check(Quality.tier(99) == Quality.TIERS[-1] and Quality.tier(-5) == Quality.TIERS[0], "out-of-range tiers clamp")
+
+
+func test_materials_load_their_maps() -> void:
+	var wall := MapKit.building("clay_plaster", 2.2, "2k")
+	for p in ["albedo_tex", "normal_tex", "rough_tex", "ao_tex", "sand_tex"]:
+		check(wall.get_shader_parameter(p) != null, "building material has %s" % p)
+	check(MapKit.pbr("old_planks_02", 1.2).ao_enabled, "PBR sets with an AO map use it")
+	var ground := MapKit.terrain_material("dirt", 76.0)
+	check(ground.get_shader_parameter("use_rock") and ground.get_shader_parameter("rock_albedo") != null, "terrain has rock for the high slopes")
+	for set_name in ["ThatchedRoof001A", "corrugated_iron", "rusty_metal_02", "brown_mud_dry", "dry_riverbed_rock"]:
+		check(ResourceLoader.exists("res://assets/textures/%s/%s_diff_1k.jpg" % [set_name, set_name]), "%s is in the project" % set_name)

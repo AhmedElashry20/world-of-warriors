@@ -1,7 +1,8 @@
 shader_type spatial;
 // Desert ground: the Poly Haven gravelly sand set, sampled at two scales and rotations so the
 // 2.5 m tile does not repeat visibly, with a large-scale tint so the ground is not uniform.
-// Inside town_radius (when set) it blends to a packed-earth street set.
+// Inside town_radius (when set) it blends to a packed-earth street set. Steep ground that is
+// also high (the hills round the edge, not the dunes) shows dry rock instead of sand.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -9,14 +10,22 @@ uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotrop
 uniform sampler2D town_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D town_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float town_radius = 0.0;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_rock = false;
+// Rock shows above this height (metres) where the ground is steeper than slope_start.
+uniform float rock_height = 2.5;
+uniform float slope_start = 0.99;
 uniform float tile = 2.5;
 uniform vec3 tint_low : source_color = vec3(0.86, 0.8, 0.72);
 uniform vec3 tint_high : source_color = vec3(1.06, 1.03, 0.98);
 
 varying vec3 world_pos;
+varying vec3 world_normal;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -38,6 +47,16 @@ void fragment() {
 		col = mix(col, mix(town, col, 0.25), t);
 		nrm = mix(nrm, texture(town_normal, tuv).rgb, t);
 		rough = mix(rough, 0.95, t);
+	}
+	if (use_rock) {
+		float steep = smoothstep(slope_start, slope_start - 0.08, world_normal.y);
+		float high = smoothstep(rock_height, rock_height + 3.0, world_pos.y);
+		float r = clamp(steep * high * 2.4 * (0.4 + macro), 0.0, 1.0);
+		vec2 ruv = world_pos.xz / 4.0 + vec2(0.0, world_pos.y / 4.0);
+		// A little darker and warmer than the sand, so the ridges read from afar.
+		col = mix(col, texture(rock_albedo, ruv).rgb * vec3(0.78, 0.68, 0.58), r);
+		nrm = mix(nrm, texture(rock_normal, ruv).rgb, r);
+		rough = mix(rough, 0.9, r);
 	}
 	ALBEDO = col;
 	NORMAL_MAP = nrm;
