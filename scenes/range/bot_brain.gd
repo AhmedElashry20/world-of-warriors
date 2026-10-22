@@ -5,7 +5,8 @@ extends RefCounted
 ## (and through the same network code) as a player. States follow CLAUDE.md section 4:
 ## patrol -> investigate (a shot heard) -> combat -> search the last known position -> patrol.
 ## It knows about a player only by sight (a cone and a clear line), by sound (shots), or when
-## the player comes very close.
+## the player comes very close. In a fight it looks for cover: a spot where crouching hides it
+## from the player and standing lets it shoot, then hides and peeks in turn.
 
 enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
 
@@ -30,6 +31,12 @@ const RECOIL_CONTROL := 0.7
 const LOOK_EVERY := 4
 ## A player who has just come back is left alone this long (msec).
 const SPAWN_GRACE := 2500
+## Cover search: rings round the bot (metres) and directions per ring.
+const COVER_RINGS := [2.5, 4.5, 7.0, 10.0]
+const COVER_DIRECTIONS := 12
+## Heights of a crouched head and a standing eye above the feet.
+const HIDDEN_HEIGHT := 1.05
+const PEEK_HEIGHT := 1.55
 
 var body: NetPlayer
 var state := State.PATROL
@@ -56,6 +63,12 @@ var _sidestep := 0.0
 var _last_pos := Vector3.ZERO
 var _tick := 0
 var _visible := false
+var _clear: Callable
+## Cover in this fight (INF: none), when to look again, and the hide/peek cycle.
+var _cover := Vector3.INF
+var _cover_check := 0.0
+var _peek := 0.0
+var _hiding := false
 
 
 func _init(bot_body: NetPlayer, seed_value: int) -> void:
@@ -77,6 +90,7 @@ func hear_shot(from: Vector3, shooter: NetPlayer) -> void:
 ## the waypoints to walk there (empty Callable: straight).
 func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Array, route: Callable) -> NetInput:
 	_tick += 1
+	_clear = clear
 	var f := NetInput.new()
 	if not body.alive:
 		_set_state(State.PATROL)
@@ -185,7 +199,8 @@ func _fight(dt: float) -> int:
 	var buttons := 0
 	if _visible:
 		_seen_for += dt
-	else:
+	elif not _hiding:
+		# Out of sight while hiding on purpose does not count as losing the player.
 		_unseen_for += dt
 		if _unseen_for > LOSE_AFTER:
 			_crouch = false
@@ -198,9 +213,9 @@ func _fight(dt: float) -> int:
 	var dist := body.global_position.distance_to(last_known)
 	if dist > 14.0:
 		buttons |= NetInput.AIM
-	if w.ammo == 0 or (w.ammo < 8 and not _visible):
+	if w.ammo == 0 or (w.ammo < 8 and (not _visible or _hiding)):
 		return buttons | NetInput.RELOAD
-	if not _visible or _seen_for < REACTION or w.is_reloading():
+	if not _visible or _seen_for < REACTION or w.is_reloading() or _hiding:
 		return buttons
 	# Fire only roughly on target: bursts, then a pause for the recoil to settle.
 	var on_target := absf(wrapf(_yaw - _desired_yaw(), -PI, PI)) < 0.08
@@ -216,12 +231,33 @@ func _fight(dt: float) -> int:
 	return buttons
 
 
-## Where to move in a fight: hold a distance band, sidestep, chase the last known place.
+## Where to move in a fight: to cover if there is some, else hold a distance band, sidestep,
+## and chase the last known place.
 func _combat_step(dt: float) -> Vector3:
 	var me := body.global_position
 	var to := last_known - me
 	to.y = 0.0
 	var d := to.length()
+	_cover_check -= dt
+	if _cover_check <= 0.0:
+		_cover_check = 2.5
+		# Keep the cover while it still hides us from where the player is; else look again.
+		if _cover == Vector3.INF or not _covers(_cover):
+			_cover = _find_cover() if d > NEAR else Vector3.INF
+	if _cover != Vector3.INF:
+		var at := Vector2(_cover.x - me.x, _cover.z - me.z).length()
+		if at > 0.7:
+			_hiding = false
+			_crouch = false
+			return _cover
+		# In cover: hide (crouched, reloading) and peek (standing, shooting) in turn.
+		_peek -= dt
+		if _peek <= 0.0:
+			_hiding = not _hiding or body.weapon.ammo < 8
+			_peek = _rng.randf_range(1.0, 2.0) if _hiding else _rng.randf_range(1.5, 3.0)
+		_crouch = _hiding
+		return Vector3.INF
+	_hiding = false
 	if not _visible:
 		return last_known
 	_strafe_left -= dt
@@ -240,6 +276,37 @@ func _combat_step(dt: float) -> Vector3:
 	if want.length() < 0.1:
 		return Vector3.INF
 	return me + want.normalized() * 2.0
+
+
+## The nearest spot round the bot where crouching hides it from the player and standing up
+## shows the player (INF: none).
+func _find_cover() -> Vector3:
+	var me := body.global_position
+	var best := Vector3.INF
+	var best_d := INF
+	for ring: float in COVER_RINGS:
+		if ring > best_d:
+			break
+		for k in COVER_DIRECTIONS:
+			var a := (float(k) + 0.5 * (int(ring) % 2)) / COVER_DIRECTIONS * TAU
+			var spot := me + Vector3(sin(a), 0.0, cos(a)) * ring
+			# Not across the open towards the player.
+			if spot.distance_to(last_known) < me.distance_to(last_known) - ring * 0.5 - 1.0:
+				continue
+			# The way there must be clear, and the spot must hide and allow a shot.
+			if not _clear.call(me + Vector3(0, 0.5, 0), spot + Vector3(0, 0.5, 0)):
+				continue
+			if _covers(spot) and ring < best_d:
+				best = spot
+				best_d = ring
+	return best
+
+
+## True when, seen from the player, a crouched head at `spot` is behind something and a standing
+## eye is not.
+func _covers(spot: Vector3) -> bool:
+	var eye := last_known + Vector3(0, 1.5, 0)
+	return not _clear.call(eye, spot + Vector3(0, HIDDEN_HEIGHT, 0)) and _clear.call(eye, spot + Vector3(0, PEEK_HEIGHT, 0))
 
 
 func _aim_point() -> Vector3:
@@ -317,6 +384,9 @@ func _set_state(s: State) -> void:
 	state = s
 	_wait = 0.0
 	_fire_left = 0.0
+	_cover = Vector3.INF
+	_cover_check = 0.0
+	_hiding = false
 	if s == State.INVESTIGATE or s == State.SEARCH:
 		_route = [last_known]
 	elif s == State.PATROL:

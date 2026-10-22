@@ -44,7 +44,12 @@ func _run() -> void:
 		if t >= EVERY * (shot + 1):
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("fight_%02d.png" % shot))
-			print("  FIGHT shot %d  hp %.0f" % [shot, me.hp])
+			var cover := 0
+			var hiding := 0
+			for id in r._bots:
+				cover += 1 if r._bots[id]._cover != Vector3.INF else 0
+				hiding += 1 if r._bots[id]._hiding else 0
+			print("  FIGHT shot %d  hp %.0f  bots in cover %d, hiding %d" % [shot, me.hp, cover, hiding])
 			shot += 1
 	print("FIGHT DONE")
 	r.leave()
