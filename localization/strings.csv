@@ -231,7 +231,7 @@ range.version_mismatch,The server runs a different version,السيرفر يعم
 range.players,Players: {n},اللاعبون: {n}
 range.ping,Ping: {ms} ms,البينج: {ms} ms
 range.fps,{fps} FPS,{fps} إطار/ث
-range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · 1/2 أو العجلة لتبديل السلاح · Tab للنتائج · Esc للقائمة
+range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · 1/2 أو العجلة لتبديل السلاح · G للقنبلة (دوس مطوّل وسيب عشان ترمي) · Tab للنتائج · Esc للقائمة
 range.resume,Resume,متابعة
 range.leave,Leave the range,مغادرة الميدان
 range.health,Health,الصحة

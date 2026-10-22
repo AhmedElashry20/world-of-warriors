@@ -148,6 +148,10 @@ var _strides: Dictionary = {}
 var _targets: Array = []
 ## Server: bot id (negative) -> BotBrain.
 var _bots: Dictionary = {}
+## Grenades in flight: id -> {"sim": GrenadeSim, "owner": peer id, "node": the drawn grenade or
+## null}. The server's explode; clients' are only drawn until the server says where it went off.
+var _grenades := {}
+var _next_grenade := 1
 
 
 class _Peer:
@@ -493,6 +497,8 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	var res := p.simulate(f, dt)
 	for aim: Vector2 in res["shots"]:
 		_server_shot(p, aim, view_tick)
+	if res.has("throw"):
+		_server_throw(p, f, res["throw"])
 	return res
 
 
@@ -535,20 +541,7 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 		var dmg := data.damage_at(dist, best["head"])
 		var killed := false
 		if best.has("player"):
-			var v: NetPlayer = best["player"]
-			v.hp = maxf(v.hp - dmg, 0.0)
-			if _bots.has(v.peer_id):
-				# A bot that is hit knows where it came from.
-				_bots[v.peer_id].hear_shot(shooter.global_position, shooter)
-			killed = v.hp <= 0.0
-			if killed:
-				v.alive = false
-				v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
-				if tdm:
-					tdm.on_kill(shooter.peer_id, v.peer_id)
-					_rpc_kill.rpc(shooter.peer_id, v.peer_id, best["head"])
-					if mode == "host":
-						kill_feed.emit(shooter.peer_id, v.peer_id, best["head"])
+			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"])
 			surface = RangeFx.Surface.FLESH
 		else:
 			var t: Array = _targets[best["target"]]
@@ -568,6 +561,154 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.slot)
 	if mode == "host" and shooter != local_player:
 		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.slot)
+
+
+## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null). Returns whether it
+## killed; a kill scores in a team match and goes to the kill feed.
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool) -> bool:
+	v.hp = maxf(v.hp - dmg, 0.0)
+	if _bots.has(v.peer_id) and attacker:
+		# A bot that is hit knows where it came from.
+		_bots[v.peer_id].hear_shot(attacker.global_position, attacker)
+	if v.hp > 0.0:
+		return false
+	v.alive = false
+	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+	if tdm:
+		tdm.on_kill(attacker_id, v.peer_id)
+		_rpc_kill.rpc(attacker_id, v.peer_id, head)
+		if mode == "host":
+			kill_feed.emit(attacker_id, v.peer_id, head)
+	return true
+
+
+# --- Grenades ---------------------------------------------------------------
+
+## Server: a grenade leaves `p`'s hand with `cooked` seconds of its fuse gone.
+func _server_throw(p: NetPlayer, f: NetInput, cooked: float) -> void:
+	var eye := p.eye_position()
+	# From the throwing hand, a little ahead and to the right; from the eye if a wall is there.
+	var from := eye + Hitscan.direction(f.yaw, f.pitch) * 0.35 + Basis(Vector3.UP, f.yaw) * Vector3(0.15, -0.1, 0.0)
+	if not _grenade_ray(eye, from + (from - eye).normalized() * GrenadeSim.RADIUS).is_empty():
+		from = eye
+	var vel := GrenadeSim.throw_velocity(f.yaw, f.pitch, p.velocity)
+	var gid := _next_grenade
+	_next_grenade += 1
+	var fuse := GrenadeSim.FUSE - cooked
+	_add_grenade(gid, p.peer_id, from, vel, fuse)
+	_rpc_grenade.rpc(gid, p.peer_id, from, vel, fuse)
+
+
+func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float) -> void:
+	var node: Node3D = null
+	if not is_server_only():
+		node = GrenadeModel.build(self)
+		node.global_position = from
+	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	_grenades[gid] = {"sim": GrenadeSim.new(from, vel, fuse, gravity), "owner": owner, "node": node}
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float) -> void:
+	_add_grenade(gid, owner, from, vel, fuse)
+
+
+func _grenade_ray(from: Vector3, to: Vector3) -> Dictionary:
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+	return {} if r.is_empty() else {"position": r["position"], "normal": r["normal"]}
+
+
+## Moves every grenade one tick; on the server a spent fuse is an explosion.
+func _step_grenades(dt: float) -> void:
+	var server := multiplayer.is_server()
+	for gid: int in _grenades.keys():
+		var g: Dictionary = _grenades[gid]
+		var sim: GrenadeSim = g["sim"]
+		var before := sim.velocity
+		var boom := sim.step(dt, _grenade_ray)
+		var node: Node3D = g["node"]
+		if node:
+			node.global_position = sim.position
+			if not sim.resting:
+				node.rotate_object_local(Vector3.RIGHT, -dt * 14.0)
+		# A knock on each hard bounce.
+		if _fx and before.length() > 2.5 and sim.velocity.dot(before) < before.length_squared() * 0.6:
+			_fx.play_3d("grenade_bounce_%d" % (randi() % 2 + 1), sim.position, -4.0, 0.08)
+		if boom:
+			if server:
+				_server_explode(gid)
+			elif sim.fuse < -2.0:
+				# The server's word never came (lost connection): just take it away.
+				_explode_fx(gid, Vector3.INF)
+
+
+## Server: blast damage with falloff to everyone with a clear line to the grenade.
+func _server_explode(gid: int) -> void:
+	var g: Dictionary = _grenades[gid]
+	var at: Vector3 = (g["sim"] as GrenadeSim).position
+	var owner: int = g["owner"]
+	var thrower: NetPlayer = players.get(owner)
+	var hit_any := false
+	var killed_any := false
+	for id in players:
+		var v: NetPlayer = players[id]
+		if not v.alive:
+			continue
+		# The same rules as bullets, and your own grenade hurts you.
+		if tdm and not tdm.can_damage(owner, id):
+			continue
+		if tdm == null and owner < 0 and id < 0 and owner != id:
+			continue
+		var centre := v.global_position + Vector3.UP * (v.eye_height() * 0.6)
+		var dmg := GrenadeSim.damage_at(at.distance_to(centre))
+		if dmg <= 0.0 or not _grenade_ray(at + Vector3.UP * 0.15, centre).is_empty():
+			continue
+		var killed := _damage(owner, thrower, v, dmg, false)
+		if id != owner:
+			hit_any = true
+			killed_any = killed_any or killed
+	for t: Array in _targets:
+		var centre: Vector3 = t[0] + Vector3.UP * 1.0
+		var dmg := GrenadeSim.damage_at(at.distance_to(centre))
+		if t[2] and dmg > 0.0 and _grenade_ray(at + Vector3.UP * 0.15, centre).is_empty():
+			t[1] = maxf(t[1] - dmg, 0.0)
+			hit_any = true
+			if t[1] <= 0.0:
+				t[2] = false
+				t[3] = RESPAWN_TIME
+				killed_any = true
+	if hit_any:
+		_notify_hit(owner, false, killed_any)
+	for id in _bots:
+		_bots[id].hear_shot(at, thrower)
+	if townsfolk:
+		townsfolk.hear_shot(at)
+	_rpc_explode.rpc(gid, at)
+	_explode_fx(gid, at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_explode(gid: int, at: Vector3) -> void:
+	_explode_fx(gid, at)
+
+
+## Removes grenade `gid` and, unless `at` is INF, shows its explosion there: flash, smoke, sound,
+## and the view shaken when it was close.
+func _explode_fx(gid: int, at: Vector3) -> void:
+	var g: Dictionary = _grenades.get(gid, {})
+	_grenades.erase(gid)
+	if g.get("node"):
+		(g["node"] as Node).queue_free()
+	if at == Vector3.INF or _fx == null:
+		return
+	_fx.explosion(at)
+	if local_player and local_player.alive:
+		var d := local_player.global_position.distance_to(at)
+		if d < 30.0:
+			local_player.kick(deg_to_rad(lerpf(7.0, 0.4, d / 30.0)))
+		if d < GrenadeSim.OUTER + 1.0:
+			hurt_from = at
+			hurt_at = Time.get_ticks_msec()
 
 
 ## {"dist", "normal", "surface"} for the first static surface along the ray (or max range).
@@ -757,6 +898,8 @@ func _local_effects(res: Dictionary) -> void:
 			get_tree().create_timer(total * 0.85).timeout.connect(func() -> void: _fx.play_2d("bolt", -3.0))
 	if res.get("dry", false):
 		_fx.play_2d("dry_fire", -6.0)
+	if res.get("pin", false):
+		_fx.play_2d("pin_pull", -6.0)
 	for aim: Vector2 in res["shots"]:
 		var origin := local_player.eye_position()
 		var dir := Hitscan.direction(aim.x, aim.y)
@@ -906,6 +1049,7 @@ func _physics_process(_dt: float) -> void:
 		_server_tick(_tick_dt())
 	elif status == "range.connected":
 		_client_tick(_tick_dt())
+	_step_grenades(_tick_dt())
 
 
 func _process(dt: float) -> void:
@@ -1037,6 +1181,7 @@ func _sample_input() -> NetInput:
 		elif Input.is_action_just_pressed("weapon_switch"):
 			_secondary = not _secondary
 		f.buttons |= NetInput.SECONDARY if _secondary else 0
+		f.buttons |= NetInput.GRENADE if Input.is_action_pressed("grenade") else 0
 	f.yaw = wrapf(_look_yaw, -PI, PI)
 	f.pitch = _look_pitch
 	return f

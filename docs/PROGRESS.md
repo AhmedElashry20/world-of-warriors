@@ -475,3 +475,37 @@ Results:
 Known defects / next:
 - Bots always use the rifle. The pistol has no own reload animation (the rifle's magazine drop is reused).
 - Next: a licensed pistol model (needs a download approval), then shotgun / sniper / grenades.
+
+## 2026-10-23 — Frag grenades (stage 4, part 3), branch stage-4-pistol
+
+Completed:
+- `GrenadeSim` (core/net/grenade_sim.gd): a ball under gravity that bounces off the static world
+  (restitution, surface friction), rolls to a stop and explodes when its 3.5 s fuse runs out.
+  Damage 150 within 1.2 m falling to 0 at 7 m, only with a clear line from the blast.
+- Loadout: 2 grenades per life. Hold G (pad LB, touch button) to pull the pin and cook it; let go
+  to throw. Held for the whole fuse it goes off in the hand. While cooking and 0.45 s after the
+  throw the weapon cannot fire or aim (it drops out of the way in first person).
+- Server-authoritative: the server spawns the grenade, steps it, decides the blast and the damage
+  (same team rules as bullets, your own grenade hurts you, kills score and reach the kill feed).
+  Clients get the throw (`_rpc_grenade`) and draw their own copy, then the blast (`_rpc_explode`)
+  at the server's point. Protocol 7 (unchanged number, same branch).
+- Effects: flash, fireball, a dust cloud that rises and thins, dust rolling out on the ground, grit,
+  a scorch mark fading over 30 s, the ground lit, view shake by distance, the red hurt edge when
+  close. Sounds synthesised by `tools/audio/make_explosion_sounds.py` (our own): explosion close and
+  far, two bounce knocks, pin pull. HUD: grenades left next to the reserve ammo.
+- Bug found in the pictures and fixed: a particle system drawn for the first time on this renderer
+  shows as a black disc for a frame (`docs/screens/2026-10-23_grenade/black_disc_before.jpg`). Blast
+  particles are now built once, reused, and drawn tiny at spawn (`grenade_blast_f2.jpg` after).
+- `tools/explosion_preview.gd`: a blast alone on flat sand, frame by frame.
+
+Results:
+- Unit `81 tests, 0 failed` (new: cooking/throwing rules; flight, bounce, rest and blast falloff).
+- NET `37 checks, 0 failed` (new: a real throw from A reaches both clients, goes off on the server and
+  B, the blast hurts B and A gets the hit marker, B's client shows the same health).
+- MATCH `20 checks, 0 failed` (new: a grenade spares the teammate and hurts the enemy).
+- BOT 6/0, MOVEMENT 14/0.
+
+Known defects / next:
+- Nobody has listened to the synthesised explosion yet (owner).
+- The thrower sees the grenade leave after one round trip (no client-side prediction of the throw).
+- No grenade warning indicator on the HUD yet; bots do not throw grenades; no third-person throw animation.

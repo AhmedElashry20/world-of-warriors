@@ -18,6 +18,19 @@ const MAX_STEP_VOICES := 6
 const SOUND_DIRS: Array[String] = ["res://assets/audio/weapons/", "res://assets/audio/footsteps/"]
 ## Beyond this distance other players' shots use the far recording (echo, less crack).
 const FAR_SHOT := 45.0
+## Seconds a blast mark stays on the ground.
+const SCORCH_TIME := 30.0
+## Grenade blasts that can be on screen at once.
+const BLAST_SETS := 3
+## The layers of a blast: [height above the point, then _make_burst's arguments]. A fireball;
+## a cloud of smoke and dust that rises and thins; dust rolling out along the ground; grit
+## thrown up and falling back.
+const BLAST_LAYERS := [
+	[0.5, 22, 0.4, Color(2.0, 1.1, 0.45, 0.95), Color(0.6, 0.25, 0.05, 0.0), 1.5, 5.0, 2.6, 0.0, true, 0.0],
+	[0.6, 36, 4.0, Color(0.42, 0.38, 0.32, 0.5), Color(0.55, 0.51, 0.45, 0.0), 2.0, 6.0, 4.0, 0.5, false, 0.0],
+	[0.2, 24, 2.4, Color(0.62, 0.52, 0.38, 0.55), Color(0.66, 0.58, 0.46, 0.0), 6.0, 10.0, 2.6, 0.0, false, 0.92],
+	[0.1, 40, 1.1, Color(0.18, 0.15, 0.11, 1.0), Color(0.18, 0.15, 0.11, 0.0), 6.0, 14.0, 0.12, -9.8, false, 0.0],
+]
 
 static var _flash_mat: StandardMaterial3D
 static var _pool_mat: StandardMaterial3D
@@ -40,6 +53,10 @@ var _pools: Array = []
 var _sounds := {}
 ## Diagnostics: times each kind of sound has played ("step", "crack", ...).
 var played := {}
+## Blasts ready to go off: each one CPUParticles3D per BLAST_LAYERS entry.
+var _blasts: Array = []
+var _blast_i := 0
+static var _soft: Texture2D
 
 
 ## Shared additive star texture for muzzle flashes, generated once.
@@ -113,6 +130,13 @@ func _ready() -> void:
 		p.mesh = pm
 		add_child(p)
 		_puffs.append(p)
+	for i in BLAST_SETS:
+		var blast := []
+		for l: Array in BLAST_LAYERS:
+			var p := _make_burst(l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9], l[10])
+			add_child(p)
+			blast.append(p)
+		_blasts.append(blast)
 	for i in MAX_STEP_VOICES:
 		var v := AudioStreamPlayer3D.new()
 		# Steps carry about 25 m.
@@ -150,6 +174,13 @@ func warm_up(cam: Camera3D) -> void:
 	(_flashes[-1][0] as Node3D).scale = Vector3.ONE * 0.01
 	for v in _voices2d + _voices3d:
 		v.volume_db = -80.0
+	# Every blast's particles too, tiny (their first draw is a black disc).
+	for blast: Array in _blasts:
+		for p: CPUParticles3D in blast:
+			p.global_position = at
+			p.scale_amount_min = 0.001
+			p.scale_amount_max = 0.001
+			p.restart()
 	# Holes must actually be drawn once; hide them a few frames later.
 	for i in _hole_i:
 		_holes[i].scale = Vector3.ONE * 0.05
@@ -159,6 +190,11 @@ func warm_up(cam: Camera3D) -> void:
 		h.visible = false
 		h.scale = Vector3.ONE
 	_hole_i = 0
+	for blast: Array in _blasts:
+		for p: CPUParticles3D in blast:
+			p.emitting = false
+			p.scale_amount_min = 0.6
+			p.scale_amount_max = 1.4
 
 
 ## A bullet from `from` to `to`. `hit` says what it struck.
@@ -242,6 +278,129 @@ static func _pool_material() -> StandardMaterial3D:
 	_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_pool_mat.albedo_color = Color(1.0, 0.75, 0.45, 0.45)
 	return _pool_mat
+
+
+## A grenade going off at `at`: a flash, a short fireball, a cloud of dust and smoke that rises
+## and drifts, grit thrown out, the ground lit for a moment, and the sound (far take beyond
+## FAR_SHOT).
+func explosion(at: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(at) if cam else 0.0
+	play_3d("explosion_far" if d > FAR_SHOT else "explosion_close", at, 6.0, 0.05)
+	var flash := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(6.0, 6.0)
+	flash.mesh = q
+	flash.material_override = flash_material()
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flash)
+	var look := (cam.global_position - at).normalized() if cam else Vector3.BACK
+	flash.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP if absf(look.y) < 0.95 else Vector3.RIGHT), at + Vector3(0, 0.6, 0))
+	_flashes.append([flash, 0.1])
+	var blast: Array = _blasts[_blast_i]
+	_blast_i = (_blast_i + 1) % _blasts.size()
+	for k in blast.size():
+		var p: CPUParticles3D = blast[k]
+		p.global_position = at + Vector3(0, BLAST_LAYERS[k][0], 0)
+		p.restart()
+	_scorch(at)
+	for i in 3:
+		light_pool(at + Vector3(randf_range(-0.5, 0.5), 0.8, randf_range(-0.5, 0.5)))
+
+
+## One layer of a blast (see BLAST_LAYERS): `amount` billboards living `life` s, coloured from
+## `from` to `to`, thrown out at vmin..vmax m/s, `size` metres, `gravity` up (+) or down (-);
+## `flat` > 0 keeps it near the ground (a ring rolling outwards). Built once and reused: a
+## particle system drawn for the first time shows as a black disc for a frame on this renderer.
+func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, vmax: float, size: float, gravity: float, additive: bool, flat: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.local_coords = false
+	p.amount = amount
+	p.lifetime = life
+	p.direction = Vector3.UP
+	p.spread = 90.0 if flat > 0.0 else 80.0
+	p.flatness = flat
+	p.initial_velocity_min = vmin
+	p.initial_velocity_max = vmax
+	p.gravity = Vector3(0, gravity, 0)
+	p.damping_min = 1.5 if gravity >= 0.0 else 0.2
+	p.damping_max = 3.0 if gravity >= 0.0 else 0.6
+	if flat > 0.0:
+		p.damping_min = 4.0
+		p.damping_max = 6.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 1.0 if gravity < 0.0 else 2.2))
+	p.scale_amount_curve = grow
+	var g := Gradient.new()
+	g.set_color(0, from)
+	g.set_color(1, to)
+	if not additive:
+		# Smoke and dust thicken just after the fire instead of covering it from the first frame.
+		g.set_color(0, Color(from, 0.0))
+		g.add_point(0.22 if gravity >= 0.0 else 0.03, from)
+		# Born spread over a ball, not all on one point.
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.2 if gravity < 0.0 else size * 0.2
+	p.color_ramp = g
+	var m := QuadMesh.new()
+	m.size = Vector2(size, size)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _soft_texture()
+	if additive:
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.material = mat
+	p.mesh = m
+	return p
+
+
+## A dark burn on the ground under a blast, fading out over SCORCH_TIME.
+func _scorch(at: Vector3) -> void:
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 1.5, 1))
+	if r.is_empty():
+		return
+	var n: Vector3 = r["normal"]
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.2, 3.2)
+	m.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _soft_texture()
+	mat.albedo_color = Color(0.06, 0.05, 0.04, 0.85)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 1.0
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	var up := Vector3.FORWARD if absf(n.y) > 0.95 else Vector3.UP
+	m.global_transform = Transform3D(Basis.looking_at(-n, up), (r["position"] as Vector3) + n * 0.01)
+	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+	var tw := m.create_tween()
+	tw.tween_interval(SCORCH_TIME * 0.5)
+	tw.tween_property(mat, "albedo_color:a", 0.0, SCORCH_TIME * 0.5)
+	tw.tween_callback(m.queue_free)
+
+
+## A round soft-edged puff, shared by smoke and fire.
+static func _soft_texture() -> Texture2D:
+	if _soft:
+		return _soft
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			img.set_pixel(x, y, Color(1, 1, 1, pow(clampf(1.0 - r, 0.0, 1.0), 1.5)))
+	_soft = ImageTexture.create_from_image(img)
+	return _soft
 
 
 ## Muzzle flash at a world point (other players' rifles).

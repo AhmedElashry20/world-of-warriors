@@ -21,6 +21,9 @@ var _ads_a := false
 var _fire_ticks_a := 0
 var _hits_a: Array = []
 var _pistol_a := false
+var _grenade_ticks_a := 0
+## Overrides A's look while set: Vector2(yaw, pitch).
+var _look_a := Vector2.INF
 
 
 func _initialize() -> void:
@@ -183,6 +186,29 @@ func _combat_checks() -> void:
 	_pistol_a = false
 	await _seconds(0.8)
 	check(sa.loadout.slot == 0 and sa.weapon.data.id == "rifle", "A puts the rifle back in the hands")
+
+	# 3c. A grenade: A, on open ground, cooks one for 2.7 s and lobs it at B 7 m away. Both
+	# clients draw it; it goes off where the server says; B is hurt by the blast.
+	_hits_a.clear()
+	_aim_a = Callable()
+	var ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
+	sa.global_position = ground.call(-50.0, 45.0)
+	sb.global_position = ground.call(-50.0, 38.0)
+	sa.hp = sa.MAX_HP
+	sb.hp = sb.MAX_HP
+	_look_a = Vector2(0.0, -0.35)
+	await _seconds(0.5)
+	var start_grenades: int = sa.loadout.grenades
+	_grenade_ticks_a = int(2.7 * Engine.physics_ticks_per_second)
+	var flying := await _wait_until(func() -> bool: return not _b._grenades.is_empty() and not _a._grenades.is_empty(), 4.0)
+	check(flying and sa.loadout.grenades == start_grenades - 1, "the thrown grenade reaches both clients (%d left)" % sa.loadout.grenades)
+	var gone := await _wait_until(func() -> bool: return _b._grenades.is_empty() and _server._grenades.is_empty(), 3.0)
+	await _seconds(0.3)
+	check(gone, "it goes off within its remaining fuse, on the server and on B")
+	print("  grenade: B hp %.0f, A hp %.0f, hits confirmed to A %d" % [sb.hp, sa.hp, _hits_a.size()])
+	check(sb.hp < sb.MAX_HP and not _hits_a.is_empty(), "the blast hurts B and A gets the hit marker (B hp %.0f)" % sb.hp)
+	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's client shows the same health after the blast")
+	_look_a = Vector2.INF
 	_ads_a = false
 	_aim_a = Callable()
 
@@ -215,6 +241,9 @@ func _bot_a() -> NetInput:
 		f.buttons |= NetInput.AIM
 	if _pistol_a:
 		f.buttons |= NetInput.SECONDARY
+	if _grenade_ticks_a > 0:
+		f.buttons |= NetInput.GRENADE
+		_grenade_ticks_a -= 1
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1
@@ -222,6 +251,9 @@ func _bot_a() -> NetInput:
 		var d: Vector3 = (_aim_a.call() - _a.local_player.eye_position()).normalized()
 		f.yaw = atan2(-d.x, -d.z)
 		f.pitch = asin(d.y)
+	if _look_a != Vector2.INF:
+		f.yaw = _look_a.x
+		f.pitch = _look_a.y
 	return f
 
 

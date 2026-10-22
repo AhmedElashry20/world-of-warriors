@@ -19,6 +19,7 @@ const BUTTONS := [
 	["jump", Vector2(0.945, 0.74), 40.0],
 	["crouch", Vector2(0.655, 0.8), 34.0],
 	["swap", Vector2(0.745, 0.6), 30.0],
+	["grenade", Vector2(0.655, 0.6), 30.0],
 	["pause", Vector2(0.965, 0.07), 26.0],
 ]
 
@@ -29,6 +30,8 @@ var crouching := false
 var firing := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
+## The grenade button is held (cooking); let go, it is thrown.
+var grenade := false
 
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
@@ -75,6 +78,8 @@ func buttons() -> int:
 		b |= NetInput.RELOAD
 	if secondary:
 		b |= NetInput.SECONDARY
+	if grenade:
+		b |= NetInput.GRENADE
 	if move.y < -0.92 and not aiming and not crouching:
 		b |= NetInput.SPRINT
 	_jump = false
@@ -115,6 +120,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					_reload = true
 				"swap":
 					secondary = not secondary
+				"grenade":
+					grenade = true
 				"pause":
 					pause_pressed.emit()
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
@@ -129,6 +136,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 			move = Vector2.ZERO
 		elif _fingers.get(finger, "") == "fire":
 			firing = false
+		elif _fingers.get(finger, "") == "grenade":
+			grenade = false
 		_fingers.erase(finger)
 	queue_redraw()
 
@@ -193,6 +202,10 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.35), c + Vector2(0, -r * 0.4), c + Vector2(r * 0.7, r * 0.35)]), col, w)
 		"crouch":
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.35), c + Vector2(0, r * 0.4), c + Vector2(r * 0.7, -r * 0.35)]), col, w)
+		"grenade":
+			draw_circle(c + Vector2(0, r * 0.12), r * 0.45, col)
+			draw_rect(Rect2(c + Vector2(-r * 0.15, -r * 0.62), Vector2(r * 0.3, r * 0.3)), col)
+			draw_arc(c + Vector2(-r * 0.32, -r * 0.5), r * 0.18, 0.0, TAU, 12, col, w * 0.6)
 		"swap":
 			# Two arrows, one each way.
 			draw_line(c + Vector2(-r * 0.7, -r * 0.3), c + Vector2(r * 0.7, -r * 0.3), col, w)

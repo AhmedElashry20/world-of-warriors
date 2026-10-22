@@ -128,6 +128,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_use(player.loadout.slot)
 	# 1 the moment a switch starts, 0 once the weapon is up.
 	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
+	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
+	var lo := player.loadout
+	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
 	var wall := ease(_wall, -1.5)

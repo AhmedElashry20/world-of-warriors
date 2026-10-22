@@ -28,6 +28,8 @@ const ACTIONS := {
 	"weapon_primary": [{"key": KEY_1}],
 	"weapon_secondary": [{"key": KEY_2}],
 	"weapon_switch": [{"mouse": MOUSE_BUTTON_WHEEL_UP}, {"mouse": MOUSE_BUTTON_WHEEL_DOWN}, {"button": JOY_BUTTON_Y}],
+	# Hold to cook a grenade, let go to throw.
+	"grenade": [{"key": KEY_G}, {"button": JOY_BUTTON_LEFT_SHOULDER}],
 	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],
 	"camera_toggle": [{"key": KEY_V}, {"button": JOY_BUTTON_Y}],
 	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],

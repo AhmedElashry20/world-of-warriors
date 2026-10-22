@@ -71,6 +71,20 @@ func _run() -> void:
 	for i in 3:
 		_shoot(pa, mate)
 	check(mate.hp == mate_hp and mate.alive, "bullets pass a teammate (hp %.0f)" % mate.hp)
+	# A grenade from A between a teammate and an enemy: only the enemy is hurt.
+	var foe0: Variant = _a_bot(1 - m.team_of(ia))
+	var mid := Vector3(0, mate.global_position.y, 0)
+	mate.global_position = mid + Vector3(1.5, 0, 0)
+	# Far enough to be wounded, not killed (a kill would score and upset the counts below).
+	foe0.global_position = mid + Vector3(-4.0, 0, 0)
+	pa.global_position = mid + Vector3(0, 0, 12)
+	await _frames(3)
+	var foe0_hp: float = foe0.hp
+	_server._add_grenade(999, ia, mid + Vector3(0, 0.1, 0), Vector3.ZERO, 0.05)
+	await _frames(12)
+	check(mate.hp == mate_hp and foe0.hp < foe0_hp and foe0.alive, "a grenade spares the teammate and hurts the enemy (mate %.0f, enemy %.0f)" % [mate.hp, foe0.hp])
+	foe0.hp = foe0.MAX_HP
+	foe0.alive = true
 	await _place_in_front(pa, foe)
 	for i in 12:
 		if foe.alive:

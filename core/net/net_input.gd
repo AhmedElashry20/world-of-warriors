@@ -17,7 +17,9 @@ const LEAN_RIGHT := 512
 ## Held weapon: set = the second slot (pistol), clear = the first (rifle). A level, not a press,
 ## so a lost or replayed input frame cannot switch twice.
 const SECONDARY := 1024
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY
+## Held: a grenade cooking in the hand; released: thrown.
+const GRENADE := 2048
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

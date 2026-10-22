@@ -212,3 +212,67 @@ func test_switching_weapons() -> void:
 	var copy := Loadout.new([_rifle(), _pistol()])
 	copy.from_array(l.to_array())
 	check(copy.slot == l.slot and copy.weapons[1].ammo == 14 and copy.weapons[0].ammo == rifle_ammo, "the loadout survives the trip to clients")
+
+
+## Holding the grenade button cooks one; letting go throws it with that much fuse gone; the weapon
+## waits; two grenades, then none until respawn.
+func test_grenade_throws() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var out := {}
+	var cooked := -1.0
+	var shots := 0
+	for i in 60:
+		out = l.step(_in(NetInput.GRENADE | NetInput.FIRE, i), DT, 0.0, true, false, 4.6, 7)
+		shots += (out["shots"] as Array).size()
+	check(l.cook > 0.9 and shots == 0, "holding the button cooks the grenade and the rifle does not fire (%.2f s)" % l.cook)
+	out = l.step(_in(0, 61), DT, 0.0, true, false, 4.6, 7)
+	cooked = out.get("throw", -1.0)
+	check(cooked > 0.95 and cooked < 1.1 and l.grenades == 1, "letting go throws it, cooked %.2f s, one left" % cooked)
+	check_eq((l.step(_in(NetInput.FIRE, 62), DT, 0.0, true, false, 4.6, 7)["shots"] as Array).size(), 0, "the arm is still coming back: no shot")
+	for i in 30:
+		l.step(_in(0, 63 + i), DT, 0.0, true, false, 4.6, 7)
+	check((l.step(_in(NetInput.FIRE, 100), DT, 0.0, true, false, 4.6, 7)["shots"] as Array).size() == 1, "then the rifle fires again")
+	# Held for the whole fuse: it goes off in the hand, and the next needs a new press.
+	var gone := -1.0
+	for i in int(GrenadeSim.FUSE / DT) + 5:
+		var o := l.step(_in(NetInput.GRENADE, 200 + i), DT, 0.0, true, false, 4.6, 7)
+		if o.has("throw"):
+			gone = o["throw"]
+	check(is_equal_approx(gone, GrenadeSim.FUSE) and l.grenades == 0, "held for the whole fuse it leaves with no fuse left (%.2f)" % gone)
+	for i in 10:
+		l.step(_in(0, 400 + i), DT, 0.0, true, false, 4.6, 7)
+	var none := true
+	for i in 30:
+		none = none and not l.step(_in(NetInput.GRENADE if i < 20 else 0, 500 + i), DT, 0.0, true, false, 4.6, 7).has("throw")
+	check(none, "no grenades left, nothing is thrown")
+	l.refill()
+	check_eq(l.grenades, Loadout.GRENADES, "respawn gives the grenades back")
+
+
+## A grenade lobbed over flat ground arcs, bounces lower each time, rolls to a stop, and the
+## blast hurts less with distance.
+func test_grenade_flight_and_blast() -> void:
+	var ground := func(from: Vector3, to: Vector3) -> Dictionary:
+		if to.y >= 0.0:
+			return {}
+		var t := from.y / maxf(from.y - to.y, 0.0001)
+		return {"position": from.lerp(to, t), "normal": Vector3.UP}
+	var g := GrenadeSim.new(Vector3(0, 1.6, 0), GrenadeSim.throw_velocity(0.0, 0.3, Vector3.ZERO))
+	var peak := 0.0
+	var landed_at := 0.0
+	var t := 0.0
+	var exploded := false
+	while not exploded and t < 10.0:
+		exploded = g.step(DT, ground)
+		t += DT
+		peak = maxf(peak, g.position.y)
+		if landed_at == 0.0 and g.position.y < 0.06:
+			landed_at = -g.position.z
+	check(exploded and absf(t - GrenadeSim.FUSE) < DT * 1.5, "it explodes when the fuse runs out (%.2f s)" % t)
+	check(peak > 2.8 and peak < 4.5, "thrown a little upwards it lobs (peak %.2f m)" % peak)
+	check(landed_at > 15.0 and landed_at < 30.0, "it first lands %.1f m away" % landed_at)
+	check(g.resting and g.position.y > 0.0 and g.position.y < 0.1, "it comes to rest on the ground (y %.3f)" % g.position.y)
+	check(-g.position.z > landed_at and -g.position.z < landed_at + 8.0, "it bounces and rolls on a little (to %.1f m)" % -g.position.z)
+	check(GrenadeSim.damage_at(0.5) >= 100.0, "close to it is lethal (%.0f)" % GrenadeSim.damage_at(0.5))
+	check(GrenadeSim.damage_at(4.0) > 10.0 and GrenadeSim.damage_at(4.0) < 60.0, "at 4 m it wounds (%.0f)" % GrenadeSim.damage_at(4.0))
+	check(GrenadeSim.damage_at(7.5) == 0.0, "beyond 7 m nothing")

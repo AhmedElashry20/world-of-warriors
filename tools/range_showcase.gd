@@ -3,7 +3,8 @@ extends Node
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
-## pistol_hip, pistol_ads, wall_hip and
+## pistol_hip, pistol_ads, grenade_flight, grenade_blast, grenade_smoke(_late) (with
+## --wow-blast-frames also the six frames after the blast), wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -112,6 +113,25 @@ func _run() -> void:
 	await _shot("pistol_ads")
 	bot["buttons"] = 0
 	await _wait(0.8)
+	# A grenade lobbed ahead: in flight, the blast, and the smoke after.
+	bot["pitch"] = -0.3
+	bot["buttons"] = NetInput.GRENADE
+	await _wait(2.4)
+	bot["buttons"] = 0
+	await _wait(0.2)
+	await _shot("grenade_flight")
+	while not r._grenades.is_empty():
+		await get_tree().process_frame
+	if GameState.cli.has("blast-frames"):
+		for i in 6:
+			await _shot("grenade_blast_f%d" % i)
+	await _wait(0.06)
+	await _shot("grenade_blast")
+	await _wait(0.5)
+	await _shot("grenade_smoke")
+	await _wait(1.5)
+	await _shot("grenade_smoke_late")
+	bot["pitch"] = -0.06
 	if other:
 		await _wait(3.0)
 		_aim(r, bot, other.global_position + Vector3(0, 1.0, 0))

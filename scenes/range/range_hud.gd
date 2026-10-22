@@ -154,7 +154,7 @@ func _process(dt: float) -> void:
 		var w := p.weapon
 		_ammo.text = str(w.ammo)
 		_ammo.modulate = Color(1, 0.45, 0.35) if w.ammo <= 5 else Color.WHITE
-		_reserve.text = "/ %d" % w.reserve
+		_reserve.text = "/ %d   ● %d" % [w.reserve, p.loadout.grenades]
 		# The weapon in the hands, and what it is doing.
 		_state.text = tr("range.reloading") if w.is_reloading() else tr(w.data.name_key)
 		_hp_bar.value = p.hp
