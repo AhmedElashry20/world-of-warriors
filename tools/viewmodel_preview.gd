@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the first-person rifle and arms from the camera at the hip, aimed and mid-reload.
-##   godot --path . --resolution 1280x720 --script res://tools/viewmodel_preview.gd -- <out_dir>
+##   godot --path . --resolution 1280x720 --script res://tools/viewmodel_preview.gd -- <out_dir> [pistol]
 
 
 func _initialize() -> void:
@@ -32,17 +32,20 @@ func _run() -> void:
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
 	cam.add_child(vm)
 	await process_frame
+	var slot := 1 if OS.get_cmdline_user_args().has("pistol") else 0
+	vm._use(slot)
+	var tag := "_pistol" if slot == 1 else ""
 	var poses := {"hip": 0.0, "ads": 1.0}
 	for name in poses:
 		var a: float = poses[name]
 		for i in 4:
 			vm.position = vm._hip_pose.lerp(vm._ads_pose, a)
-			vm.rotation = vm.HIP_ROT * (1.0 - a)
+			vm.rotation = vm._hip_rot * (1.0 - a)
 			vm.place_arms()
 			vm._left_target.position = vm._fore
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(out.path_join("vm_%s.png" % name))
+		root.get_texture().get_image().save_png(out.path_join("vm_%s%s.png" % [name, tag]))
 	# A wide look from the side at the hands on the rifle.
 	vm.position = vm._hip_pose
 	vm.reparent(world)
@@ -70,7 +73,7 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(out.path_join("vm_side.png"))
+	root.get_texture().get_image().save_png(out.path_join("vm_side%s.png" % tag))
 	var sk: Skeleton3D = vm._arms.find_children("*", "Skeleton3D", true, false)[0]
 	var hb := sk.find_bone("hand.R_024")
 	var hand_world := sk.global_transform * sk.get_bone_global_pose(hb)

@@ -441,3 +441,37 @@ Known defects:
 - `tools/range_showcase.gd` adds `wall_hip` / `wall_ads` views half a metre from a wide wall (none
   is near enough on the range map; use `--wow-map=town`). The wall_close view is now seen by eye.
 - Tests: unit 77/0 failed, NET 27/0, MATCH 19/0, BOT 6/0, MOVEMENT 14/0, all PASS.
+
+## 2026-10-23 — Pistol and weapon switching (stage 4, part 2), branch stage-4-pistol
+
+Completed:
+- `Loadout` (core/net/loadout.gd): every player carries the rifle (slot 0) and a pistol (slot 1).
+  The input carries the wanted slot as a level bit (`NetInput.SECONDARY`), so a lost or replayed
+  frame cannot switch twice. Switching takes the new weapon's `equip_time` (rifle 0.6 s, pistol
+  0.35 s): no shot, aim or reload until it is up; a reload in progress is abandoned, each weapon
+  keeps its own ammo; a trigger held through the draw does not fire a semi-automatic.
+- `WeaponData.automatic` and `equip_time`; `data/weapons/pistol.tres` (semi-automatic, 15 rounds,
+  21 damage, falloff 15-40 m). Snapshot carries the loadout; protocol 7. Remote shots play the
+  shooter's weapon sound (the slot travels with the shot effect).
+- Controls: 1 rifle, 2 pistol, mouse wheel or pad Y swaps; a swap button on the touch layout;
+  hint updated (EN/AR). The HUD shows the name of the weapon in the hands.
+- First person: per-weapon kits in the viewmodel (pose, hands, magazine, flash); two-handed pistol
+  grip; the weapon comes up from below while it is drawn. Third person: the soldier holds the
+  pistol out in both hands and drops it when killed.
+- Pistol model: `scenes/range/pistol_model.gd`, our own placeholder built from boxes (steel slide,
+  serrations, three-dot sights, stippled polymer grip, magazine). A licensed model needs a download,
+  which needs the owner's approval.
+- Fixed a flaky bot test: when the bot killed the player first, the player respawned behind cover
+  and could not fire back in time (failed 1 run of 3, then 3 of 3 passed after the fix).
+
+Results:
+- Unit `79 tests, 0 failed` (new: pistol semi-automatic; switching rules and the loadout's trip to clients).
+- NET `33 checks, 0 failed` (new: switch reaches the server, B sees A's pistol, a held trigger fires
+  once for 21 HP, A's prediction agrees on the pistol's ammo, back to the rifle).
+- MATCH 19/0, BOT 6/0 (x3), MOVEMENT 14/0: PASS.
+- Screens: `docs/screens/2026-10-23_pistol/` (weapon_hip = rifle before, pistol_draw, pistol_hip,
+  pistol_ads, hands_on_pistol_side, soldier_pistol_side).
+
+Known defects / next:
+- Bots always use the rifle. The pistol has no own reload animation (the rifle's magazine drop is reused).
+- Next: a licensed pistol model (needs a download approval), then shotgun / sniper / grenades.

@@ -53,6 +53,12 @@ func _run() -> void:
 	# It stops standing up (it may have been crouched in cover).
 	_server._bots.erase(-1)
 	brain.body.crouching = false
+	# The bot may have won that exchange: the player respawns at a random point, maybe behind
+	# cover. Back on their feet and back in the open before they shoot.
+	await _wait_until(func() -> bool: return me.alive, 6.0)
+	me.global_position = Vector3(-50, RangeMap.height_at(-50, 45) + 0.5, 45)
+	me.hp = me.MAX_HP
+	await _seconds(0.3)
 	var shown: Node3D = _client.players.get(-1)
 	_aim = func() -> Vector3: return shown.global_position + Vector3(0, 1.2, 0)
 	_fire = true

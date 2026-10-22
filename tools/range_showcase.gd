@@ -2,7 +2,8 @@ extends Node
 ## Fixed camera views of the range for before/after comparisons, plus a Medium frame-rate check.
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
-## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, wall_hip and
+## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
+## pistol_hip, pistol_ads, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -98,6 +99,19 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("weapon_ads")
 	bot["buttons"] = 0
+	# The pistol: early in the draw, then fired from the hip, then aimed.
+	bot["buttons"] = NetInput.SECONDARY
+	await _wait(0.1)
+	await _shot("pistol_draw")
+	await _wait(0.6)
+	bot["buttons"] = NetInput.SECONDARY | NetInput.FIRE
+	await _wait(0.04)
+	await _shot("pistol_hip")
+	bot["buttons"] = NetInput.SECONDARY | NetInput.AIM
+	await _wait(0.8)
+	await _shot("pistol_ads")
+	bot["buttons"] = 0
+	await _wait(0.8)
 	if other:
 		await _wait(3.0)
 		_aim(r, bot, other.global_position + Vector3(0, 1.0, 0))

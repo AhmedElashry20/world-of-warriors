@@ -23,6 +23,13 @@ const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
 const WALL_OFFSET := Vector3(-0.04, -0.06, 0.22)
 const WALL_ROT := Vector3(-0.75, 0.35, 0.2)
+## Pistol: held out further (both arms nearly straight), lower and less turned at the hip.
+const PISTOL_SIGHT_DISTANCE := 0.32
+const PISTOL_HIP_OFFSET := Vector3(0.1, -0.09, 0.03)
+const PISTOL_HIP_ROT := Vector3(0.02, 0.06, 0.04)
+## Drawing a weapon (switching): it comes up from below, muzzle low, tilted.
+const EQUIP_OFFSET := Vector3(0.03, -0.26, 0.1)
+const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
 ## Rifle reach from the eye: a wall nearer than this would be inside the model.
 const WALL_REACH := 0.95
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
@@ -35,7 +42,11 @@ const THUMB_CURL := 0.4
 ## Springs are integrated in small steps so a long frame cannot make them blow up.
 const SPRING_STEP := 1.0 / 120.0
 
+## The weapon in the hands (its root); each weapon slot has a kit (see _kit) and one is in use.
 var _root: Node3D
+var _kits: Array[Dictionary] = []
+var _slot := 0
+var _hip_rot := HIP_ROT
 var _mag: MeshInstance3D
 ## The magazine's rest transform and centre, in _root space.
 var _mag_rest := Transform3D()
@@ -74,8 +85,18 @@ func _ready() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_build_rifle()
+	# Right palm against the pistol grip, fingers forward and down round it; left hand round the
+	# vertical foregrip.
+	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_root = Node3D.new()
+	add_child(_root)
+	_build_pistol()
+	# Two hands on the pistol: the left wraps over the right hand's fingers.
+	_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
+	_root = _kits[0]["root"]
 	_build_flash()
 	_build_arms()
+	_use(0)
 	position = _hip_pose
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		# The rifle and arms would shadow the view; they cast none.
@@ -103,6 +124,10 @@ func fire(data: WeaponData, ads: float) -> void:
 
 func update_pose(player: NetPlayer, dt: float) -> void:
 	var w := player.weapon
+	if player.loadout.slot != _slot:
+		_use(player.loadout.slot)
+	# 1 the moment a switch starts, 0 once the weapon is up.
+	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
 	var wall := ease(_wall, -1.5)
@@ -139,8 +164,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
 	pose += WALL_OFFSET * wall
+	pose += EQUIP_OFFSET * draw
 	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
-	rotation = HIP_ROT * (1.0 - ads) + WALL_ROT * wall + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
+	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03)
 	# Magazine drops out in the first half of the reload and seats in the second; the left hand
@@ -273,7 +299,7 @@ func _build_flash() -> void:
 	_flash.material_override = RangeFx.flash_material()
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_flash.visible = false
-	_root.add_child(_flash)
+	add_child(_flash)
 
 
 ## The arms at the shoulders, with two-bone IK from shoulder to hand onto the rifle.
@@ -283,11 +309,11 @@ func _build_arms() -> void:
 	_arms.rotation.y = PI
 	var skel: Skeleton3D = _arms.find_children("*", "Skeleton3D", true, false)[0]
 	_right_target = Marker3D.new()
-	_right_target.position = _grip
-	_root.add_child(_right_target)
+	# The hand targets and the flash belong to the view, not to a weapon: every weapon root sits
+	# at the view's origin, so their places are the same in both (and the IK keeps its paths).
+	add_child(_right_target)
 	_left_target = Marker3D.new()
-	_left_target.position = _fore
-	_root.add_child(_left_target)
+	add_child(_left_target)
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.45, -0.55, 0.1)
 	add_child(right_pole)
@@ -307,10 +333,7 @@ func _build_arms() -> void:
 	ik.set_end_bone_name(1, "hand.L_04")
 	ik.set_target_node(1, ik.get_path_to(_left_target))
 	ik.set_pole_node(1, ik.get_path_to(left_pole))
-	# Hands: right palm against the pistol grip, fingers forward and down round it; left hand round
-	# the vertical foregrip. Then curl the fingers.
-	_right_target.basis = _hand_basis(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3))
-	_left_target.basis = _hand_basis(Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0))
+	# The hands are turned by the kit in use (see _use); then the fingers curl.
 	var grip := GripPose.new()
 	skel.add_child(grip)
 	var fingers := func(side: String, ids: Array) -> PackedStringArray:
@@ -323,6 +346,55 @@ func _build_arms() -> void:
 		PackedStringArray(["thumb1.R_038", "thumb2.R_039", "thumb3.R_040"]), _right_target, FINGER_CURL, THUMB_CURL)
 	grip.add_hand(skel, "hand.L_04", fingers.call("L", ["06", "07", "08", "09", "010", "011", "012", "013", "014", "015", "016", "017"]),
 		PackedStringArray(["thumb1.L_018", "thumb2.L_019", "thumb3.L_020"]), _left_target, FINGER_CURL, THUMB_CURL)
+
+
+func _build_pistol() -> void:
+	var p := PistolModel.build(_root)
+	_muzzle = p["muzzle"]
+	var sight: Vector3 = p["sight"]
+	_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
+	_hip_pose = _ads_pose + PISTOL_HIP_OFFSET
+	var g: Vector3 = p["grip"]
+	# Wrists: the right one behind the top of the grip, the left lower and to the left.
+	_grip = g + Vector3(0.02, 0.02, 0.085)
+	_fore = g + Vector3(-0.045, -0.01, 0.06)
+	_mag = p["mag"]
+	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
+	_mag_centre = _mag_rest.origin
+
+
+## Everything that differs per weapon, captured after its _build_*: the root, poses, hand places
+## and hand orientations (fingers and x directions, as _hand_basis).
+func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_x: Vector3, hip_rot: Vector3) -> Dictionary:
+	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
+		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot,
+		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x)}
+
+
+## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
+func _use(slot: int) -> void:
+	_slot = clampi(slot, 0, _kits.size() - 1)
+	var k := _kits[_slot]
+	for i in _kits.size():
+		(_kits[i]["root"] as Node3D).visible = i == _slot
+	_root = k["root"]
+	_muzzle = k["muzzle"]
+	_ads_pose = k["ads"]
+	_hip_pose = k["hip"]
+	_grip = k["grip"]
+	_fore = k["fore"]
+	_mag = k["mag"]
+	_mag_rest = k["mag_rest"]
+	_mag_centre = k["mag_centre"]
+	_hip_rot = k["hip_rot"]
+	_flash.position = _muzzle + Vector3(0, 0, -0.06)
+	_right_target.transform = Transform3D(k["right"], _grip)
+	_left_target.transform = Transform3D(k["left"], _fore)
+	# The flash glow is drawn over the meshes of the weapon in the hands.
+	for m in _lit:
+		m.material_overlay = null
+	_lit.clear()
+	_lit_on = false
 
 
 ## Target orientation for a hand: +Y along the fingers, +X the bone's local +X direction.

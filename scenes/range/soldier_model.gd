@@ -44,6 +44,10 @@ const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
 const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
 const LEFT_HAND := Vector3(0.03, 1.31, -0.4)
 const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
+## Pistol held out at eye level in both hands (model space); the hands relative to it.
+const PISTOL_CENTRE := Vector3(0.05, 1.47, -0.5)
+const PISTOL_RIGHT_HAND := Vector3(0.02, -0.07, 0.11)
+const PISTOL_LEFT_HAND := Vector3(-0.04, -0.09, 0.09)
 
 static var _libraries := {}
 
@@ -69,6 +73,12 @@ var _player: AnimationPlayer
 var _tree: AnimationTree
 var _aim_pivot: Node3D
 var _rifle: Node3D
+var _pistol: Node3D
+var _pistol_muzzle := Vector3.ZERO
+## 0 the rifle in the hands, 1 the pistol.
+var _slot := 0
+var _right_target: Marker3D
+var _left_target: Marker3D
 var _ik: TwoBoneIK3D
 ## Physical bones, built on the first death.
 var _ragdoll: PhysicalBoneSimulator3D
@@ -119,7 +129,23 @@ func _albedo(part: String) -> Texture2D:
 func muzzle_global() -> Vector3:
 	if _rifle == null:
 		return global_position + Vector3(0, 1.4, 0)
+	if _slot == 1:
+		return _pistol.global_transform * _pistol_muzzle
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
+
+
+## Puts the rifle (0) or the pistol (1) in the hands.
+func set_weapon(slot: int) -> void:
+	# Not while the weapon lies on the ground (down).
+	if _rifle == null or slot == _slot or _dropped:
+		return
+	_slot = slot
+	_rifle.visible = slot == 0
+	_pistol.visible = slot == 1
+	# The targets hang from the aim pivot, placed from its standing height.
+	var rifle_hold := Vector3(0.0, 1.4, 0.0)
+	_right_target.position = (PISTOL_CENTRE + PISTOL_RIGHT_HAND if slot == 1 else RIGHT_HAND) - rifle_hold
+	_left_target.position = (PISTOL_CENTRE + PISTOL_LEFT_HAND if slot == 1 else LEFT_HAND) - rifle_hold
 
 
 ## Speed in m/s along the ground, crouch 0..1, aim pitch in radians, and how far the model is
@@ -365,20 +391,21 @@ func die(velocity: Vector3, push: Vector3) -> void:
 	if _ik:
 		_ik.active = false
 	Ragdoll.fall(_ragdoll, velocity, push)
-	if _rifle and _dropped == null:
-		_rifle_rest = _rifle.transform
+	var held := _pistol if _slot == 1 else _rifle
+	if held and _dropped == null:
+		_rifle_rest = held.transform
 		_dropped = RigidBody3D.new()
 		_dropped.collision_layer = Ragdoll.LAYER
 		_dropped.collision_mask = 1
 		_dropped.mass = 3.5
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(0.06, 0.2, 0.84)
+		box.size = Vector3(0.03, 0.14, 0.19) if held == _pistol else Vector3(0.06, 0.2, 0.84)
 		col.shape = box
 		_dropped.add_child(col)
 		get_tree().current_scene.add_child(_dropped)
-		_dropped.global_transform = _rifle.global_transform
-		_rifle.reparent(_dropped)
+		_dropped.global_transform = held.global_transform
+		held.reparent(_dropped)
 		_dropped.linear_velocity = velocity + push * 0.3 + Vector3(0, 0.5, 0)
 		_dropped.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3))
 
@@ -391,8 +418,9 @@ func revive() -> void:
 	if _ik:
 		_ik.active = true
 	if _dropped:
-		_rifle.reparent(_aim_pivot, false)
-		_rifle.transform = _rifle_rest
+		var held: Node3D = _dropped.get_child(1)
+		held.reparent(_aim_pivot, false)
+		held.transform = _rifle_rest
 		_dropped.queue_free()
 		_dropped = null
 
@@ -407,12 +435,19 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# The same rifle as the first-person view (CC-BY, see CREDITS.md).
 	_rifle.position = RIFLE_CENTRE - _aim_pivot.position
 	Viewmodel.build_rifle(_rifle, 0.84)
+	_pistol = Node3D.new()
+	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
+	_pistol.visible = false
+	_aim_pivot.add_child(_pistol)
+	_pistol_muzzle = PistolModel.build(_pistol)["muzzle"]
 	var right_target := Marker3D.new()
 	right_target.position = RIGHT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(right_target)
 	var left_target := Marker3D.new()
 	left_target.position = LEFT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(left_target)
+	_right_target = right_target
+	_left_target = left_target
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.5, 0.85, 0.15)
 	add_child(right_pole)
