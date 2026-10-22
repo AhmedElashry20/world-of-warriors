@@ -137,34 +137,89 @@ func _blocked(cx: float, cz: float, w: float, d: float) -> bool:
 	return false
 
 
-## A tapered mud-brick watchtower on a stone base at a corner of the square.
+## A tall round watchtower at a corner of the square, tapering as the Najdi ones do, with a door.
 func _watchtower(batch: MeshBatch) -> void:
 	var at := Vector3(WATCHTOWER.x, 0.0, WATCHTOWER.y)
+	_round_tower(batch, at, 3.1, 2.3, 14.0)
+	if batch:
+		batch.add_box(NajdiHouse.wood, Transform3D(Basis(), at + Vector3(0, 1.15, 3.07)), Vector3(1.2, 2.3, 0.1),
+			Color(0.78, 0.72, 0.66), MeshBatch.FRONT | MeshBatch.BOTTOM)
+		batch.add_box(NajdiHouse.wood, Transform3D(Basis(), at + Vector3(0, 2.4, 3.12)), Vector3(1.7, 0.18, 0.22))
+
+
+## A round mud-brick tower on a stone footing, narrowing from `r0` to `r1` over `height` (like
+## the towers of Masmak in Riyadh): a band under the top, a crenellated parapet and rows of
+## loopholes. Collision is a cylinder.
+func _round_tower(batch: MeshBatch, at: Vector3, r0: float, r1: float, height: float) -> void:
 	var body := StaticBody3D.new()
 	body.position = at
 	body.set_meta("surface", 2)
+	var col := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = r0
+	cyl.height = height + 1.0
+	col.shape = cyl
+	col.position.y = cyl.height * 0.5
+	body.add_child(col)
 	add_child(body)
-	var parts := [[Vector3(0, 4.0, 0), Vector3(6.4, 8.0, 6.4)], [Vector3(0, 11.0, 0), Vector3(5.2, 6.0, 5.2)]]
-	for p: Array in parts:
-		NajdiHouse._col_box(body, p[0], p[1])
 	if batch == null:
 		return
 	var plaster: Material = NajdiHouse.plaster[0]
-	batch.add_box(NajdiHouse.stone, Transform3D(Basis(), at + Vector3(0, 0.6, 0)), Vector3(6.8, 1.2, 6.8))
-	for p: Array in parts:
-		batch.add_box(plaster, Transform3D(Basis(), at + p[0]), p[1])
-	batch.add_box(plaster, Transform3D(Basis(), at + Vector3(0, 8.05, 0)), Vector3(6.6, 0.2, 6.6))
-	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE, skip := 0) -> void:
-		batch.add_box(mat, Transform3D(Basis(), at + centre), size, col, skip)
-	NajdiHouse._crenellations(put, plaster, 5.2, 5.2, 14.0, INF)
-	# Arrow-slit windows and the door.
-	for face in 4:
-		NajdiHouse._window(put, face, 0.0, 6.0, Vector2(0.22, 0.9), 6.4, 6.4)
-		NajdiHouse._window(put, face, 0.0, 11.5, Vector2(0.22, 0.9), 5.2, 5.2)
-	put.call(NajdiHouse.wood, Vector3(0, 1.15, 3.23), Vector3(1.2, 2.3, 0.08), Color(0.78, 0.72, 0.66))
+	var sides := 20
+	batch.add_frustum(NajdiHouse.stone, at, r0 + 0.06, r0 + 0.02, 0.9, sides, Color.WHITE, false)
+	batch.add_frustum(plaster, at, r0, r1, height, sides)
+	# The band under the parapet and the parapet itself, a ring wall round the roof.
+	var r := r1 + 0.08
+	batch.add_frustum(plaster, at + Vector3(0, height - 0.75, 0), r + 0.1, r + 0.1, 0.2, sides, Color.WHITE, false)
+	_ring(batch, plaster, at + Vector3(0, height, 0), r - 0.3, r, 0.9, sides)
+	var teeth := int(TAU * r / 0.75)
+	for k in teeth:
+		var a := float(k) / teeth * TAU
+		var basis := Basis(Vector3.UP, a)
+		var c := at + basis * Vector3(0, height + 0.9, r - 0.15)
+		batch.add_box(plaster, Transform3D(basis, c + Vector3(0, 0.12, 0)), Vector3(0.34, 0.24, 0.3), Color.WHITE, MeshBatch.BOTTOM)
+		batch.add_box(plaster, Transform3D(basis, c + Vector3(0, 0.34, 0)), Vector3(0.16, 0.2, 0.3), Color.WHITE, MeshBatch.BOTTOM)
+	# Loopholes in staggered rows: dark slots on the face only.
+	var rows := int(height / 2.4)
+	for row in rows:
+		var y := 2.4 + row * 2.4
+		if y > height - 1.2:
+			break
+		var radius := lerpf(r0, r1, y / height) + 0.01
+		var count := 9
+		for k in count:
+			var a := (float(k) + 0.5 * (row % 2)) / count * TAU
+			var basis := Basis(Vector3.UP, a)
+			batch.add_box(NajdiHouse.wood, Transform3D(basis, at + basis * Vector3(0, y, radius)), Vector3(0.16, 0.26, 0.02),
+				Color(0.07, 0.06, 0.05), 63 & ~MeshBatch.BACK)
 
 
-## The town wall with corner towers and a gate (two towers) where each street leaves town.
+## A ring wall standing on `base`: outer and inner faces and the top, `height` tall.
+func _ring(batch: MeshBatch, mat: Material, base: Vector3, r_in: float, r_out: float, height: float, sides: int) -> void:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var up := Vector3.UP * height
+	for i in sides:
+		var d0 := Vector3(sin(float(i) / sides * TAU), 0.0, cos(float(i) / sides * TAU))
+		var d1 := Vector3(sin(float(i + 1) / sides * TAU), 0.0, cos(float(i + 1) / sides * TAU))
+		for side: Array in [[r_out, 1.0], [r_in, -1.0]]:
+			var rr: float = side[0]
+			var n0: Vector3 = d0 * side[1]
+			var n1: Vector3 = d1 * side[1]
+			points.append_array([base + d0 * rr, base + d1 * rr, base + up + d1 * rr, base + d0 * rr, base + up + d1 * rr, base + up + d0 * rr])
+			normals.append_array([n0, n1, n1, n0, n1, n0])
+		var o0 := base + up + d0 * r_out
+		var o1 := base + up + d1 * r_out
+		var i0 := base + up + d0 * r_in
+		var i1 := base + up + d1 * r_in
+		points.append_array([o0, o1, i1, o0, i1, i0])
+		for k in 6:
+			normals.append(Vector3.UP)
+	batch.add_triangles(mat, points, normals)
+
+
+## The town wall with round corner towers and a gate (two round towers) where each street leaves
+## town, with a row of loopholes along the top of each wall.
 func _town_wall(batch: MeshBatch) -> void:
 	var plaster: Material = NajdiHouse.plaster[0] if batch else null
 	var put := func(centre: Vector3, size: Vector3) -> void:
@@ -190,11 +245,27 @@ func _town_wall(batch: MeshBatch) -> void:
 			var length := WALL - gate
 			var c := Vector3(mid, 2.75, s) if horizontal else Vector3(s, 2.75, mid)
 			put.call(c, Vector3(length, 5.5, 1.4) if horizontal else Vector3(1.4, 5.5, length))
-			var tower := Vector3(half * (gate + 2.2), 4.0, s) if horizontal else Vector3(s, 4.0, half * (gate + 2.2))
-			put.call(tower, Vector3(4.4, 8.0, 4.4))
+			var tower := Vector3(half * (gate + 2.2), 0.0, s) if horizontal else Vector3(s, 0.0, half * (gate + 2.2))
+			_round_tower(batch, tower, 2.4, 1.95, 8.6)
+			if batch:
+				_wall_loopholes(batch, c, length, horizontal)
 	for cx: float in [-WALL, WALL]:
 		for cz: float in [-WALL, WALL]:
-			put.call(Vector3(cx, 4.5, cz), Vector3(6.0, 9.0, 6.0))
+			_round_tower(batch, Vector3(cx, 0.0, cz), 3.4, 2.75, 10.0)
+
+
+## Small dark loopholes every 3.2 m along both faces of a wall piece, near the top.
+func _wall_loopholes(batch: MeshBatch, centre: Vector3, length: float, horizontal: bool) -> void:
+	var along := Vector3.RIGHT if horizontal else Vector3.BACK
+	var out := Vector3.BACK if horizontal else Vector3.RIGHT
+	var n := int(length / 3.2)
+	for k in n:
+		var t := (k + 0.5) * length / n - length * 0.5
+		for side: float in [-1.0, 1.0]:
+			# Local +Z of the slot points away from the wall.
+			var basis := Basis.looking_at(-out * side, Vector3.UP)
+			var c := Vector3(centre.x, 4.3, centre.z) + along * t + out * side * 0.705
+			batch.add_box(NajdiHouse.wood, Transform3D(basis, c), Vector3(0.16, 0.24, 0.02), Color(0.07, 0.06, 0.05), 63 & ~MeshBatch.BACK)
 
 
 ## Stalls around the square: posts, a table, a sloping hessian awning and goods for sale.
