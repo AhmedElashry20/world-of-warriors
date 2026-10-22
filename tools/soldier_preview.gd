@@ -1,7 +1,9 @@
 extends SceneTree
 ## Renders the third-person soldier on its own from a few angles, for quick checks of the
 ## model, materials, animation and rifle IK.
-##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch]
+##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch] [teams]
+## `teams` (e.g. "-1,0,1") lines up one soldier per team camo, 1 m apart, the first in the middle
+## of the frame as without it.
 
 var _out := ""
 
@@ -29,18 +31,26 @@ func _run() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-40), deg_to_rad(30), 0)
 	world.add_child(sun)
-	var soldier: Node3D = load("res://scenes/range/soldier_model.gd").new()
-	world.add_child(soldier)
+	var teams := (args[3] if args.size() > 3 else "-1").split(",")
+	var soldiers: Array[Node3D] = []
+	for i in teams.size():
+		var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
+		s.team = int(teams[i])
+		s.position.x = 1.0 * i - (teams.size() - 1) * 0.5
+		world.add_child(s)
+		soldiers.append(s)
+	var soldier := soldiers[0]
 	var cam := Camera3D.new()
 	cam.fov = 40
 	world.add_child(cam)
 	cam.current = true
 	for i in 30:
-		soldier.animate(speed, 0.0, pitch)
+		for s in soldiers:
+			s.animate(speed, 0.0, pitch)
 		await process_frame
 	var views := {"front": Vector3(0.6, 1.3, -3.6), "side": Vector3(3.6, 1.3, -0.3), "back": Vector3(-0.8, 1.5, 3.4)}
 	for v in views:
-		cam.position = views[v]
+		cam.position = views[v] * (1.0 + 0.45 * (soldiers.size() - 1))
 		cam.look_at(Vector3(0, 1.05, 0))
 		for i in 3:
 			soldier.animate(speed, 0.0, pitch)

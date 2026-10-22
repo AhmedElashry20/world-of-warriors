@@ -59,6 +59,8 @@ var female := false
 var variant := 0
 ## Traditional dress over the avatar (see Garment.dress); empty keeps the avatar's own clothes.
 var dress := {}
+## Team match: 0 or 1 wears that team's camo (tools/team_camo.py), -1 the avatar's own.
+var team := -1
 var skeleton: Skeleton3D
 ## When set, the owner advances the animation itself with step_animation() (crowds use this to
 ## update distant people less often).
@@ -73,6 +75,8 @@ var _ragdoll: PhysicalBoneSimulator3D
 ## The rifle as a falling body while the soldier is down.
 var _dropped: RigidBody3D
 var _rifle_rest := Transform3D.IDENTITY
+## Uniform part ("body", "helmet", "equipment") -> its materials, so the team camo can be swapped.
+var _uniform := {}
 
 
 func _ready() -> void:
@@ -96,6 +100,20 @@ func _ready() -> void:
 	_tree.advance(randf() * 3.0)
 	if armed:
 		_build_rifle_and_ik(avatar)
+
+
+## Puts on the camo of `t` (0 or 1), or the avatar's own (-1).
+func set_team(t: int) -> void:
+	team = t
+	for part in _uniform:
+		for mat: StandardMaterial3D in _uniform[part]:
+			mat.albedo_texture = _albedo(part)
+
+
+func _albedo(part: String) -> Texture2D:
+	var path := (DIR % avatar_name) + "%s_albedo.jpg" % part
+	var team_path := path.replace(".jpg", "_team%d.jpg" % team)
+	return load(team_path if team >= 0 and ResourceLoader.exists(team_path) else path)
 
 
 func muzzle_global() -> Vector3:
@@ -174,7 +192,11 @@ func _apply_materials(mi: MeshInstance3D) -> void:
 			mat.roughness = 0.8
 			mi.set_surface_override_material(s, mat)
 			continue
-		mat.albedo_texture = load(tex + "%s_albedo.jpg" % part)
+		mat.albedo_texture = _albedo(part)
+		if part != "head":
+			if not _uniform.has(part):
+				_uniform[part] = []
+			_uniform[part].append(mat)
 		mat.normal_enabled = true
 		mat.normal_texture = load(tex + "%s_normal.png" % part)
 		mat.roughness_texture = load(tex + "%s_rough.jpg" % part)

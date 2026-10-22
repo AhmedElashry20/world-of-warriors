@@ -908,6 +908,9 @@ func _process(dt: float) -> void:
 	if _fx:
 		_footsteps()
 	_face_after_spawn()
+	if tdm:
+		for id in players:
+			(players[id] as NetPlayer).set_team(tdm.team_of(id))
 	for t in _targets:
 		var n: Node3D = t[4]
 		if n:

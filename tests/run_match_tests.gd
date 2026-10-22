@@ -42,6 +42,11 @@ func _run() -> void:
 	check(_server.players.size() == 8 and m._count(0) == 4 and m._count(1) == 4, "4 v 4 with six bots (%d bodies)" % _server.players.size())
 	check(_a.tdm.team_of(ia) == m.team_of(ia) and _a.tdm.team_of(-1) == m.team_of(-1), "clients get the same teams as the server")
 	check(_closest_pair() > 1.0, "no two players start on the same spot (closest %.2f m)" % _closest_pair())
+	await _frames(2)
+	var dressed := 0
+	for id in _a.players:
+		dressed += 1 if _a.players[id].team == m.team_of(id) else 0
+	check(dressed == 8, "client A dresses every soldier in their team's uniform (%d of 8)" % dressed)
 
 	# Warm-up: bots hold still and nobody can be hurt.
 	var bot_at := _bot_positions()

@@ -401,3 +401,31 @@ scoreboard.
 
 **Next**: team uniforms (a colour on the soldier per team); finish stage 4 (sidearm and weapon
 switching); then stage 5 (the souq with buildings you can enter).
+
+## 2026-10-23 — Team uniforms (stage 7)
+
+Completed:
+- Each team wears its own camo: team 0 desert, team 1 woodland. `tools/team_camo.py` recolours
+  the soldier's grey digital camo (body, helmet, equipment) through a gradient map on brightness,
+  so the print, folds and weave stay; skin, tan and red parts keep their colour. Import settings
+  copied from the originals (VRAM compressed, mipmaps).
+- `SoldierModel.team` / `set_team()` swap the albedo of the uniform materials; `NetPlayer.set_team()`;
+  every frame the range gives each player the team from the match roster (cheap: no-op when unchanged).
+- `tools/soldier_preview.gd` takes a 4th argument `teams` (e.g. `-1,0,1`) for a line-up.
+- Fixed a format bug in `tests/unit/test_dress.gd:91` (array passed to `%` raised an engine error).
+
+Files: tools/team_camo.py (new), assets/characters/military_male_01/*_albedo_team{0,1}.jpg (+ .import),
+scenes/range/{soldier_model,net_player,range}.gd, tests/unit/test_tdm.gd, tests/run_match_tests.gd,
+tools/soldier_preview.gd, tests/unit/test_dress.gd, docs/ASSETS.md.
+
+Results:
+- Unit: `77 tests, 0 failed assertions` (new `test_team_uniforms`: a texture per team, team 0 warm, team 1 green).
+- Match: `19 checks, 0 failed`, `MATCH TEST PASS` (new: client A dresses all 8 soldiers in their team's uniform).
+- Windowed town match: teammates seen in desert camo (`docs/screens/2026-10-23_uniforms/match_teammate_desert.jpg`);
+  line-up of all three looks in `lineup_front.jpg` / `lineup_back.jpg`.
+
+Known defects:
+- No enemy came into view in the windowed match, so the woodland camo is seen only in the line-up.
+- Team 1 boots turn olive too (their tan is grey enough to be recoloured). Acceptable for now.
+- Close to a wall the pulled-back rifle's sight fills the bottom-left corner (`wall_close_before.jpg`): next fix.
+- Exit texture leak (F8) still there.

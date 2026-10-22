@@ -74,3 +74,29 @@ func test_match_ends_and_restarts() -> void:
 	var copy := TdmMatch.new(r)
 	copy.from_array(m.to_array())
 	check(copy.phase == m.phase and copy.scores == m.scores and copy.round == m.round, "the state survives the trip to clients")
+
+
+## Each team wears its own camo: desert (warm) for team 0, woodland (green) for team 1, both
+## different from the avatar's own grey, for every uniform part.
+func test_team_uniforms() -> void:
+	var s := SoldierModel.new()
+	for part in ["body", "helmet", "equipment"]:
+		var tints: Array[Color] = []
+		var paths: Array[String] = []
+		for t in [-1, 0, 1]:
+			s.team = t
+			var tex := s._albedo(part)
+			paths.append(tex.resource_path)
+			var img := tex.get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.resize(16, 16)
+			var sum := Color(0, 0, 0)
+			for y in 16:
+				for x in 16:
+					sum += img.get_pixel(x, y)
+			tints.append(sum / 256.0)
+		check(paths[0] != paths[1] and paths[1] != paths[2], "%s: one texture per team (%s)" % [part, paths])
+		check(tints[1].r > tints[1].b + 0.05, "%s: team 0 camo is warm (%s)" % [part, tints[1]])
+		check(tints[2].g > tints[2].r and tints[2].g > tints[2].b, "%s: team 1 camo is green (%s)" % [part, tints[2]])
+	s.free()

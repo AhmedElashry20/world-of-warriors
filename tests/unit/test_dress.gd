@@ -88,5 +88,5 @@ func test_townsfolk_dress_is_the_same_everywhere() -> void:
 			check(look["head"] == "tarha" and look["robe"] == Townsfolk.ABAYA, "women wear the abaya and tarha")
 		heads[look["head"]] = true
 		bishts += 1 if look.has("bisht") else 0
-	check(heads.has("shemagh") and heads.has("ghutra") and heads.has("tarha"), "the crowd has shemaghs, ghutras and tarhas: %s" % heads.keys())
+	check(heads.has("shemagh") and heads.has("ghutra") and heads.has("tarha"), "the crowd has shemaghs, ghutras and tarhas: %s" % [heads.keys()])
 	check(bishts >= 1 and bishts <= Townsfolk.COUNT / 3, "a few men wear a bisht (%d of %d people)" % [bishts, Townsfolk.COUNT])

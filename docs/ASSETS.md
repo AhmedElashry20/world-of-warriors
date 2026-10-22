@@ -63,6 +63,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 |---|---|---|
 | `assets/characters/military_male_01/military_male_01.fbx` | Avatar `Professions/Military_Male_01` | none |
 | `assets/characters/military_male_01/*_albedo.jpg, *_normal.png, *_rough.jpg` | Its textures (`sm002_*`) | TGA converted; albedo/normal 2K (body, head) and 1K (helmet, equipment); roughness = inverted specular at half size; **the national-flag shoulder patch was painted out** (no real flags or insignia) |
+| `assets/characters/military_male_01/{body,helmet,equipment}_albedo_team0.jpg, *_team1.jpg` | Team uniforms made from the albedo textures above | recoloured by `tools/team_camo.py` (our script): the grey cloth through a desert (team 0) and woodland (team 1) gradient map |
 | `assets/characters/animations/m_walk_neutral_01.fbx, m_run_neutral_01.fbx, m_run_fast_01.fbx` | Locomotion clips (`all_animations_max_motextr_xy`) | forward root motion removed at load time |
 | `assets/characters/animations/m_idle_neutral_01.fbx, m_crouch_idle.fbx` | Idle clips (`all_animations_max_motextr_static`) | none |
 

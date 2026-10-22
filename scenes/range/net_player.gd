@@ -49,6 +49,8 @@ var vault_to := Vector3.ZERO
 var grounded := true
 var hp := MAX_HP
 var alive := true
+## Team match: 0 or 1 (which camo the soldier wears), -1 outside one.
+var team := -1
 ## Server only.
 var respawn_left := 0.0
 ## Server: when this body last came back (msec), so bots give a fresh player a moment.
@@ -404,7 +406,16 @@ func _build_visual() -> void:
 	# The local player sees only the first-person rifle; others see a soldier.
 	if not is_local:
 		_soldier = SoldierModel.new()
+		_soldier.team = team
 		_visual.add_child(_soldier)
+
+
+func set_team(t: int) -> void:
+	if t == team:
+		return
+	team = t
+	if _soldier:
+		_soldier.set_team(t)
 
 
 ## World position of the third-person muzzle, for other players' muzzle flashes.
