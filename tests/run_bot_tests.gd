@@ -50,9 +50,11 @@ func _run() -> void:
 
 	# The player fights back at the bot as the client draws it. This checks a kill over the
 	# network, not the bot's tactics: its brain stops, so it cannot take cover.
+	# It stops standing up (it may have been crouched in cover).
 	_server._bots.erase(-1)
+	brain.body.crouching = false
 	var shown: Node3D = _client.players.get(-1)
-	_aim = func() -> Vector3: return shown.global_position + Vector3(0, 1.3, 0)
+	_aim = func() -> Vector3: return shown.global_position + Vector3(0, 1.2, 0)
 	_fire = true
 	var killed := await _wait_until(func() -> bool: return not brain.body.alive, 10.0)
 	_fire = false
