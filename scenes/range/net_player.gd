@@ -55,6 +55,16 @@ var _eye := EYE_STAND
 var _punch_vel := Vector2.ZERO
 ## Drawn as a ragdoll (killed, not yet respawned).
 var _down := false
+## Local camera feel (presentation only): step bob phase, landing dip spring, strafe roll,
+## sprint widening, and the health seen last frame (a hit makes the view flinch).
+var _bob_t := 0.0
+var _land := 0.0
+var _land_vel := 0.0
+var _was_grounded := true
+var _fall_speed := 0.0
+var _roll := 0.0
+var _sprint_fov := 0.0
+var _cam_hp := MAX_HP
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -200,9 +210,43 @@ func _process(dt: float) -> void:
 			punch += _punch_vel * h
 			left -= h
 		var r := weapon.recoil
-		camera.position = _smooth + Vector3(0.0, _eye, 0.0)
-		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5)
-		camera.fov = Settings.fov * lerpf(1.0, weapon.data.ads_fov_factor, ease(weapon.ads, -1.8))
+		var feel := _camera_feel(dt)
+		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + Basis(Vector3.UP, yaw) * feel["offset"]
+		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll)
+		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(weapon.ads, -1.8))
+
+
+## Head bob with the steps, a dip on landing, a lean into strafes, a wider view when sprinting
+## and a flinch when hit. Returns {"offset": camera offset in the body's yaw frame}.
+func _camera_feel(dt: float) -> Dictionary:
+	var flat := Vector2(velocity.x, velocity.z).length()
+	var steady := 1.0 - weapon.ads * 0.85
+	if grounded and flat > 0.3:
+		# About two steps a second walking, three running.
+		_bob_t += dt * lerpf(6.5, 10.0, clampf((flat - 1.5) / 4.5, 0.0, 1.0))
+	var amp := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.5) * 0.022 * steady
+	var offset := Vector3(cos(_bob_t) * amp * 0.5, sin(_bob_t * 2.0) * amp, 0.0)
+	# Landing: the harder the fall, the deeper the dip; it springs back.
+	if not grounded:
+		_fall_speed = maxf(-velocity.y, 0.0)
+	elif not _was_grounded and _fall_speed > 2.0:
+		_land_vel -= clampf(_fall_speed * 0.12, 0.0, 1.2)
+	_was_grounded = grounded
+	var left := minf(dt, 0.1)
+	while left > 0.0:
+		var h := minf(left, Viewmodel.SPRING_STEP)
+		_land_vel += (-_land * 140.0 - _land_vel * 18.0) * h
+		_land += _land_vel * h
+		left -= h
+	offset.y += _land
+	# Lean a little into a strafe.
+	var side := velocity.dot(Basis(Vector3.UP, yaw) * Vector3.RIGHT)
+	_roll = lerpf(_roll, clampf(-side * 0.006, -0.03, 0.03) * steady, 1.0 - exp(-8.0 * dt))
+	_sprint_fov = move_toward(_sprint_fov, 1.0 if sprinting else 0.0, dt * 4.0)
+	if hp < _cam_hp - 0.5 and alive:
+		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
+	_cam_hp = hp
+	return {"offset": offset}
 
 
 func _set_down(down: bool) -> void:
