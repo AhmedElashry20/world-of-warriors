@@ -318,3 +318,24 @@ mostly the boulders and walls; women run with the male run clip; sounds are stil
 
 **Next**: licensed recorded weapon sounds (Freesound key from the owner); near-miss bullet
 cracks; dust in the air and heat haze; muzzle light.
+
+## 2026-10-22 — Air, muzzle light, weapon fixes
+
+**Completed**
+- `scenes/range/air_fx.gd`: dust motes round the camera and sand streams along the ground, on
+  the deterministic Wind field (sand thickens in gusts).
+- Muzzle flash lights the first-person hands and rifle (additive overlay while the flash lasts)
+  and throws a short pool of light on the ground under every muzzle; both drawn once at spawn.
+- The click that captures the mouse (or closes the pause panel) no longer fires a shot.
+- Tests: tapping at any rhythm cannot beat 750 rpm; the test runner reports a test file that does
+  not compile instead of hanging; the bot test fights on open ground and its kill check no
+  longer depends on the bot's tactics (it failed 1 run in 3 after bots learned to take cover,
+  and was committed once while failing; now 6 of 6 pass).
+
+**Test results**: unit `67 tests, 0 failed assertions`; network `27 checks, 0 failed`; bots
+`6 checks, 0 failed` (6 runs). Range on Medium with 5 bots and the dust: 75.8 fps average.
+
+**Known defects**: no heat haze yet (reading the screen costs a full-screen copy on this GPU);
+sounds are still the synthesised placeholders.
+
+**Next**: licensed weapon sounds once the owner sends a Freesound key; heat haze on High only.

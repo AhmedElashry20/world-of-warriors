@@ -222,3 +222,12 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   per kind.
 - Not done: the experimental separate render thread (crashed at start); GPU skinning in our own
   shader (the bone matrices would have to be computed in GDScript each frame).
+
+## 2026-10-22 — Bots, ragdolls, faked muzzle light
+
+- Opponents are server bots fed input frames like players (negative ids), so they need no new
+  network code and play under the same rules; 5 on the range by default, none in the town (life
+  mode) unless `--wow-bots=N`.
+- Deaths are client-side ragdolls (presentation only; the server keeps the body where it fell).
+- The muzzle "light" stays faked (overlay on the first-person meshes plus an additive pool on the
+  ground): a real OmniLight3D still stalls this GPU.
