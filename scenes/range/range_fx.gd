@@ -12,6 +12,8 @@ const MAX_HOLES := 64
 const MAX_PUFFS := 16
 const MAX_VOICES_3D := 12
 const MAX_VOICES_2D := 8
+## Footsteps have their own voices, so steps never cut a gunshot short.
+const MAX_STEP_VOICES := 6
 const SOUND_DIR := "res://assets/audio/weapons/"
 
 static var _flash_mat: StandardMaterial3D
@@ -26,11 +28,15 @@ var _puff_i := 0
 var _voices3d: Array[AudioStreamPlayer3D] = []
 var _voice3d_i := 0
 var _voices2d: Array[AudioStreamPlayer] = []
+var _steps: Array[AudioStreamPlayer3D] = []
+var _step_i := 0
 var _voice2d_i := 0
 var _flashes: Array = []
 ## Light thrown on the ground by muzzle flashes: [quad, time left].
 var _pools: Array = []
 var _sounds := {}
+## Diagnostics: times each kind of sound has played ("step", "crack", ...).
+var played := {}
 
 
 ## Shared additive star texture for muzzle flashes, generated once.
@@ -106,6 +112,13 @@ func _ready() -> void:
 		p.mesh = pm
 		add_child(p)
 		_puffs.append(p)
+	for i in MAX_STEP_VOICES:
+		var v := AudioStreamPlayer3D.new()
+		# Steps carry about 25 m.
+		v.unit_size = 3.0
+		v.max_distance = 30.0
+		add_child(v)
+		_steps.append(v)
 	for i in MAX_VOICES_3D:
 		var v := AudioStreamPlayer3D.new()
 		v.unit_size = 12.0
@@ -259,12 +272,29 @@ func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -
 	v.play()
 
 
+## One footstep at `at`: sand or stone, at the given loudness.
+func step(at: Vector3, hard: bool, volume_db: float) -> void:
+	var s: AudioStream = _sounds.get("step_%s_%d" % ["stone" if hard else "sand", randi() % 3 + 1])
+	if s == null:
+		return
+	var v := _steps[_step_i]
+	_step_i = (_step_i + 1) % _steps.size()
+	v.stream = s
+	v.global_position = at
+	v.volume_db = volume_db
+	v.pitch_scale = randf_range(0.9, 1.1)
+	v.play()
+	played["step_stone" if hard else "step_sand"] = played.get("step_stone" if hard else "step_sand", 0) + 1
+
+
 func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03) -> void:
 	var s: AudioStream = _sounds.get(sound)
 	if s == null:
 		return
 	var v := _voices3d[_voice3d_i]
 	_voice3d_i = (_voice3d_i + 1) % _voices3d.size()
+	var kind := sound.rstrip("0123456789").trim_suffix("_")
+	played[kind] = played.get(kind, 0) + 1
 	v.stream = s
 	v.global_position = at
 	v.volume_db = volume_db

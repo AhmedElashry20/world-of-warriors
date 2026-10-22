@@ -115,6 +115,8 @@ var _hud: RangeHud
 var _fx: RangeFx
 ## Heat shimmer over the far desert (High tier only).
 var _haze: HeatHaze
+## Client footsteps: player id -> [last position, distance walked since the last step].
+var _strides: Dictionary = {}
 ## Practice targets, the same on every machine: [feet, hp, alive, respawn_left, visual node].
 var _targets: Array = []
 ## Server: bot id (negative) -> BotBrain.
@@ -659,6 +661,14 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		hurt_at = Time.get_ticks_msec()
 		# Hit on our own body: the red at the screen edges says it, not a blood puff in our face.
 		surface = RangeFx.Surface.NONE
+	elif local_player and local_player.alive:
+		# A near miss cracks past our head.
+		var eye := local_player.eye_position()
+		var seg := end - origin
+		var t := clampf((eye - origin).dot(seg) / maxf(seg.length_squared(), 0.001), 0.0, 1.0)
+		var closest := origin + seg * t
+		if t > 0.05 and t < 0.999 and closest.distance_to(eye) < 2.5:
+			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
 	_fx.muzzle_flash(muzzle, (end - origin).normalized())
 	_fx.shot(muzzle, end, surface, normal)
 	_fx.play_3d("rifle_shot_%d" % (randi() % 4 + 1), muzzle, 2.0)
@@ -751,10 +761,38 @@ func _physics_process(_dt: float) -> void:
 func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
+	if _fx:
+		_footsteps()
 	for t in _targets:
 		var n: Node3D = t[4]
 		if n:
 			n.rotation.x = lerpf(n.rotation.x, -1.45 if n.get_meta("down", false) else 0.0, 1.0 - exp(-12.0 * dt))
+
+
+## A step sound each stride for everyone on the ground: sand or stone from the ground under
+## them, quieter crouched or walking, louder sprinting; our own steps quieter still.
+func _footsteps() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		var pos := p.global_position
+		var s: Array = _strides.get_or_add(id, [pos, 0.0])
+		var moved := Vector2(pos.x - s[0].x, pos.z - s[0].z).length()
+		s[0] = pos
+		if not p.alive or not p.grounded or moved > 2.0:
+			continue
+		s[1] += moved
+		var speed := Vector2(p.velocity.x, p.velocity.z).length()
+		var stride := 0.7 + 0.08 * speed
+		if s[1] < stride:
+			continue
+		s[1] -= stride
+		var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		var hard: bool = not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.CONCRETE
+		var db := -8.0 if p.crouching else (2.0 if p.sprinting else -3.0)
+		if p == local_player:
+			db -= 8.0
+		_fx.step(pos, hard, db)
 
 
 func _online() -> bool:

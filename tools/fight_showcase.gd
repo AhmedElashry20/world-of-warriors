@@ -51,6 +51,7 @@ func _run() -> void:
 				hiding += 1 if r._bots[id]._hiding else 0
 			print("  FIGHT shot %d  hp %.0f  bots in cover %d, hiding %d" % [shot, me.hp, cover, hiding])
 			shot += 1
+	print("  FIGHT sounds played: %s" % r._fx.played)
 	print("FIGHT DONE")
 	r.leave()
 	get_tree().quit()

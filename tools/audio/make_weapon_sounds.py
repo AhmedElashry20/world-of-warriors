@@ -149,6 +149,33 @@ def flesh(seed):
     return finish(x, 1.8, 0.7)
 
 
+def crack(seed):
+    """A bullet passing close: the sonic snap (a very short N-wave) and a short falling whiz."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(0.22 * SR)) / SR
+    n_len = int(0.0005 * SR)
+    snap = np.zeros(len(t))
+    snap[:n_len] = np.linspace(1.0, -1.0, n_len)
+    snap = hp(snap, 900) * 1.6
+    whiz = bp(rng.standard_normal(len(t)), 1800, 6500) * env(t, 0.004, 0.05)
+    # The whiz drops in pitch as the bullet goes away.
+    whiz *= 0.6 + 0.4 * np.sin(2 * np.pi * (900 - 2500 * t) * t)
+    return finish(snap + whiz * 0.5, 1.4, 0.8)
+
+
+def footstep(seed, hard):
+    """One step: soft crunch on sand, a sharper scuff and thud on stone."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(0.16 * SR)) / SR
+    n = rng.standard_normal(len(t))
+    if hard:
+        x = bp(n, 1200, 4500) * env(t, 0.001, 0.012) + np.sin(2 * np.pi * 85 * t) * env(t, 0.002, 0.025) * 0.6
+    else:
+        grains = lp(n, 2200) * (rng.random(len(t)) < 0.35)
+        x = lp(n, 700) * env(t, 0.004, 0.035) + grains * env(t, 0.01, 0.05) * 0.5
+    return finish(x, 1.5, 0.6)
+
+
 def write(path, x):
     data = (np.clip(x, -1, 1) * 32767).astype("<i2")
     with wave.open(str(path), "wb") as w:
@@ -174,6 +201,10 @@ def main():
         write(out / f"impact_sand_{i + 1}.wav", impact(30 + i, False))
         write(out / f"impact_concrete_{i + 1}.wav", impact(40 + i, True))
         write(out / f"impact_flesh_{i + 1}.wav", flesh(50 + i))
+    for i in range(3):
+        write(out / f"crack_{i + 1}.wav", crack(60 + i))
+        write(out / f"step_sand_{i + 1}.wav", footstep(70 + i, False))
+        write(out / f"step_stone_{i + 1}.wav", footstep(80 + i, True))
     print("wrote", len(list(out.glob("*.wav"))), "files to", out)
 
 
