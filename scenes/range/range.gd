@@ -146,6 +146,7 @@ func _ready() -> void:
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
+		add_child(AirFx.new())
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)
@@ -630,6 +631,7 @@ func _local_effects(res: Dictionary) -> void:
 					normal = -dir
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
+		_fx.light_pool(vm.muzzle_global() if vm else origin)
 		_fx.play_2d("rifle_shot_%d" % (randi() % 4 + 1), -2.0, 0.04)
 		if vm:
 			vm.fire(weapon_data, w.ads)

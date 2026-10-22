@@ -15,6 +15,7 @@ const MAX_VOICES_2D := 8
 const SOUND_DIR := "res://assets/audio/weapons/"
 
 static var _flash_mat: StandardMaterial3D
+static var _pool_mat: StandardMaterial3D
 
 var _tracers: Array[MeshInstance3D] = []
 var _tracer_state: Array = []
@@ -27,6 +28,8 @@ var _voice3d_i := 0
 var _voices2d: Array[AudioStreamPlayer] = []
 var _voice2d_i := 0
 var _flashes: Array = []
+## Light thrown on the ground by muzzle flashes: [quad, time left].
+var _pools: Array = []
 var _sounds := {}
 
 
@@ -129,6 +132,7 @@ func warm_up(cam: Camera3D) -> void:
 		p.scale_amount_max = 0.01
 	_tracer(at - n * 0.5, at - n * 3.0)
 	muzzle_flash(at, -n)
+	light_pool(cam.global_position)
 	(_flashes[-1][0] as Node3D).scale = Vector3.ONE * 0.01
 	for v in _voices2d + _voices3d:
 		v.volume_db = -80.0
@@ -177,6 +181,55 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		h.rotate_object_local(Vector3.FORWARD, randf() * TAU)
 
 
+## The flash lights the ground under a muzzle for a moment: a soft additive disc on the ground
+## below it (a real light stalls this GPU).
+func light_pool(muzzle: Vector3) -> void:
+	var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + Vector3(0, -3.0, 0), 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty():
+		return
+	var pool: MeshInstance3D = null
+	for p: Array in _pools:
+		if p[1] <= 0.0:
+			pool = p[0]
+			p[1] = 0.06
+			break
+	if pool == null:
+		if _pools.size() >= 8:
+			return
+		pool = MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(4.0, 4.0)
+		quad.orientation = PlaneMesh.FACE_Y
+		pool.mesh = quad
+		pool.material_override = _pool_material()
+		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(pool)
+		_pools.append([pool, 0.06])
+	var near := 1.0 - clampf((muzzle.y - (r["position"] as Vector3).y) / 3.0, 0.0, 1.0)
+	pool.global_position = (r["position"] as Vector3) + Vector3(0, 0.04, 0)
+	pool.scale = Vector3.ONE * lerpf(0.6, 1.0, near)
+	pool.visible = true
+
+
+static func _pool_material() -> StandardMaterial3D:
+	if _pool_mat:
+		return _pool_mat
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var r := (Vector2(x, y) - Vector2(31.5, 31.5)).length() / 31.5
+			var v := pow(clampf(1.0 - r, 0.0, 1.0), 2.0)
+			img.set_pixel(x, y, Color(1.0, 0.7, 0.4, v))
+	_pool_mat = StandardMaterial3D.new()
+	_pool_mat.albedo_texture = ImageTexture.create_from_image(img)
+	_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_pool_mat.albedo_color = Color(1.0, 0.75, 0.45, 0.45)
+	return _pool_mat
+
+
 ## Muzzle flash at a world point (other players' rifles).
 func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 	var m := MeshInstance3D.new()
@@ -191,6 +244,7 @@ func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 	m.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP), at)
 	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
 	_flashes.append([m, 0.05])
+	light_pool(at)
 
 
 func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -> void:
@@ -219,6 +273,10 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 
 
 func _process(dt: float) -> void:
+	for p: Array in _pools:
+		if p[1] > 0.0:
+			p[1] -= dt
+			(p[0] as Node3D).visible = p[1] > 0.0
 	for i in _tracers.size():
 		var st: Variant = _tracer_state[i]
 		if st == null:

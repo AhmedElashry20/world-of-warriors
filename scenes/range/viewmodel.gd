@@ -45,6 +45,11 @@ var _muzzle := Vector3(0, 0, -0.6)
 var _ads_pose := Vector3(0, -0.1, -0.25)
 var _hip_pose := Vector3(0.12, -0.15, -0.3)
 var _flash_t := 0.0
+## The flash lighting the hands and rifle: an additive layer drawn over their meshes while the
+## flash lasts (a real light stalls this GPU; see docs/DECISIONS.md).
+var _lit: Array[MeshInstance3D] = []
+var _lit_on := false
+static var _glow: StandardMaterial3D
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
 var _sway := Vector2.ZERO
@@ -132,6 +137,13 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 
 	_flash_t -= dt
 	_flash.visible = _flash_t > 0.0
+	if _flash.visible != _lit_on:
+		_lit_on = _flash.visible
+		if _lit.is_empty():
+			_lit.assign(_root.find_children("*", "MeshInstance3D", true, false))
+			_lit.erase(_flash)
+		for m in _lit:
+			m.material_overlay = _glow_material() if _lit_on else null
 
 
 ## The shoulders stay put under the camera while the rifle moves in front of them.
@@ -210,6 +222,16 @@ func _build_rifle() -> void:
 	_mag = r["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mg.get_center()
+
+
+static func _glow_material() -> StandardMaterial3D:
+	if _glow == null:
+		_glow = StandardMaterial3D.new()
+		_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glow.albedo_color = Color(1.0, 0.55, 0.2, 0.35)
+	return _glow
 
 
 func _build_flash() -> void:
