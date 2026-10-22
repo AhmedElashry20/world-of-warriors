@@ -14,7 +14,10 @@ const RELOAD := 64
 const PRONE := 128
 const LEAN_LEFT := 256
 const LEAN_RIGHT := 512
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT
+## Held weapon: set = the second slot (pistol), clear = the first (rifle). A level, not a press,
+## so a lost or replayed input frame cannot switch twice.
+const SECONDARY := 1024
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

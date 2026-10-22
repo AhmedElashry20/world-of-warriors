@@ -25,7 +25,7 @@ signal hit_confirmed(head: bool, killed: bool)
 ## Team match: someone was killed (for the kill feed).
 signal kill_feed(killer: int, victim: int, head: bool)
 
-const PROTOCOL := 6
+const PROTOCOL := 7
 const MAPS := ["range", "town"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -45,7 +45,8 @@ const MAX_PENDING := 120
 const PEER_TIMEOUT_MIN_MS := 15000
 const PEER_TIMEOUT_MAX_MS := 30000
 const MAP_HALF := 75.0
-const WEAPON := "res://data/weapons/rifle.tres"
+## Every player carries these: slot 0 the rifle, slot 1 the pistol.
+const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
 const MATCH_MODES := ["ffa", "tdm"]
@@ -98,7 +99,9 @@ var ui_enabled := true
 var bot_count := -1
 
 var cfg: BalanceConfig
-var weapon_data: WeaponData
+var weapon_datas: Array[WeaponData] = []
+## Keyboard and pad: the pistol in the hands (1, 2, the wheel and Y set it).
+var _secondary := false
 ## The built map (RangeMap or TownMap); null on a client until the server has said which.
 var map: Node3D
 ## Townspeople on the town map (server-simulated).
@@ -160,7 +163,8 @@ class _Peer:
 
 func _ready() -> void:
 	cfg = GameState.config if GameState.config else BalanceConfig.new()
-	weapon_data = load(WEAPON)
+	for path: String in WEAPONS:
+		weapon_datas.append(load(path))
 	if mode == "":
 		var l: Dictionary = GameState.net_launch
 		mode = String(l.get("mode", "host"))
@@ -561,9 +565,9 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 			_bots[id].hear_shot(shooter.global_position, shooter)
 	if townsfolk:
 		townsfolk.hear_shot(shooter.global_position)
-	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal)
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.slot)
 	if mode == "host" and shooter != local_player:
-		_show_remote_shot(shooter.peer_id, origin, end, surface, normal)
+		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.slot)
 
 
 ## {"dist", "normal", "surface"} for the first static surface along the ray (or max range).
@@ -612,7 +616,7 @@ func _target_states() -> Array:
 
 func _spawn(id: int, local: bool) -> NetPlayer:
 	var p := NetPlayer.new()
-	p.setup(id, cfg, weapon_data, local)
+	p.setup(id, cfg, weapon_datas, local)
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
@@ -692,9 +696,9 @@ func _rpc_hit(head: bool, killed: bool) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable")
-func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3) -> void:
+func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot: int) -> void:
 	if shooter != multiplayer.get_unique_id():
-		_show_remote_shot(shooter, origin, end, surface, normal)
+		_show_remote_shot(shooter, origin, end, surface, normal, slot)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -756,7 +760,7 @@ func _local_effects(res: Dictionary) -> void:
 	for aim: Vector2 in res["shots"]:
 		var origin := local_player.eye_position()
 		var dir := Hitscan.direction(aim.x, aim.y)
-		var world := _world_ray(origin, dir, weapon_data.max_range)
+		var world := _world_ray(origin, dir, w.data.max_range)
 		var dist: float = world["dist"]
 		var surface: int = world["surface"]
 		var normal: Vector3 = world["normal"]
@@ -782,13 +786,13 @@ func _local_effects(res: Dictionary) -> void:
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
-		_fx.gunshot("rifle", Vector3.ZERO, true)
+		_fx.gunshot(w.data.id, Vector3.ZERO, true)
 		if vm:
-			vm.fire(weapon_data, w.ads)
-		local_player.kick(deg_to_rad(weapon_data.camera_punch))
+			vm.fire(w.data, w.ads)
+		local_player.kick(deg_to_rad(w.data.camera_punch))
 
 
-func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3) -> void:
+func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0) -> void:
 	if _fx == null:
 		return
 	var p: NetPlayer = players.get(shooter)
@@ -813,7 +817,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
 	_fx.muzzle_flash(muzzle, (end - origin).normalized())
 	_fx.shot(muzzle, end, surface, normal)
-	_fx.gunshot("rifle", muzzle, false)
+	_fx.gunshot(weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)].id, muzzle, false)
 
 
 func _update_target_visuals() -> void:
@@ -889,6 +893,8 @@ func _interpolate_remotes(dt: float) -> void:
 		p.slide_left = sb[NetPlayer.S_SLIDE]
 		p.alive = sb[NetPlayer.S_ALIVE] == 1
 		p.hp = sb[NetPlayer.S_HP]
+		# Which weapon they hold (and how far it is drawn), for their model.
+		p.loadout.from_array(sb[NetPlayer.S_WEAPON])
 
 
 # --- Shared -----------------------------------------------------------------
@@ -972,7 +978,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var s := Settings.mouse_sensitivity * 0.01
 		if local_player:
 			# Zoomed in, the same hand movement turns the view less (matches the FOV change).
-			s *= lerpf(1.0, weapon_data.ads_fov_factor, local_player.weapon.ads)
+			s *= lerpf(1.0, local_player.weapon.data.ads_fov_factor, local_player.weapon.ads)
 		var d := Vector2(-event.relative.x * s, -event.relative.y * s * (-1.0 if Settings.invert_y else 1.0))
 		_look_yaw += d.x
 		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
@@ -1024,6 +1030,13 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
+		if Input.is_action_just_pressed("weapon_primary"):
+			_secondary = false
+		elif Input.is_action_just_pressed("weapon_secondary"):
+			_secondary = true
+		elif Input.is_action_just_pressed("weapon_switch"):
+			_secondary = not _secondary
+		f.buttons |= NetInput.SECONDARY if _secondary else 0
 	f.yaw = wrapf(_look_yaw, -PI, PI)
 	f.pitch = _look_pitch
 	return f

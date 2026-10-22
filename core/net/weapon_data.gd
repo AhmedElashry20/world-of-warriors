@@ -17,6 +17,8 @@ extends Resource
 @export var max_range := 300.0
 
 @export_group("Handling")
+## False: one shot per trigger press (semi-automatic).
+@export var automatic := true
 @export var rounds_per_minute := 750.0
 @export var magazine := 30
 @export var reserve := 120
@@ -27,6 +29,8 @@ extends Resource
 @export var ads_move_factor := 0.7
 ## After sprinting the weapon needs this long before it can fire.
 @export var sprint_out_time := 0.15
+## Seconds from switching to this weapon until it can fire, aim or reload.
+@export var equip_time := 0.6
 
 @export_group("Spread (degrees)")
 @export var spread_hip := 2.4

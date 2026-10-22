@@ -20,6 +20,7 @@ var _aim_a: Callable
 var _ads_a := false
 var _fire_ticks_a := 0
 var _hits_a: Array = []
+var _pistol_a := false
 
 
 func _initialize() -> void:
@@ -162,6 +163,26 @@ func _combat_checks() -> void:
 	check(sb.alive and is_equal_approx(sb.hp, sb.MAX_HP), "B respawned with full health")
 	check(sb.weapon.ammo == sb.weapon.data.magazine, "B respawned with a full magazine")
 	check(_server._targets[0][2], "the practice target stood back up")
+
+	# 3b. A draws the pistol: the server and B see it; it fires once per press for pistol damage.
+	_hits_a.clear()
+	_pistol_a = true
+	await _seconds(0.1)
+	check(sa.loadout.slot == 1 and sa.loadout.is_equipping(), "A's switch reaches the server, which starts the draw")
+	await _seconds(0.5)
+	var remote_a: Node3D = _b.players[_id(_a)]
+	check(remote_a.loadout.slot == 1 and not sa.loadout.is_equipping(), "B sees A holding the pistol, drawn")
+	var hp_before: float = sb.hp
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 0.8, 0)
+	await _seconds(0.3)
+	_fire_ticks_a = 20
+	await _seconds(0.5)
+	check(_hits_a.size() == 1 and sa.loadout.weapons[1].ammo == 14, "a held trigger fires the pistol once (%d hits, %d left)" % [_hits_a.size(), sa.loadout.weapons[1].ammo])
+	check(is_equal_approx(sb.hp, hp_before - 21.0), "the pistol hit takes 21 HP (%.0f -> %.0f)" % [hp_before, sb.hp])
+	check(_a.local_player.loadout.weapons[1].ammo == 14 and _a.local_player.loadout.slot == 1, "A's prediction agrees on the pistol's ammo")
+	_pistol_a = false
+	await _seconds(0.8)
+	check(sa.loadout.slot == 0 and sa.weapon.data.id == "rifle", "A puts the rifle back in the hands")
 	_ads_a = false
 	_aim_a = Callable()
 
@@ -192,6 +213,8 @@ func _bot_a() -> NetInput:
 	var f := _bot_input(_move_a, false)
 	if _ads_a:
 		f.buttons |= NetInput.AIM
+	if _pistol_a:
+		f.buttons |= NetInput.SECONDARY
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1

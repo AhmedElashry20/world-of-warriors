@@ -3,7 +3,7 @@ extends Control
 ## On-screen controls for phones, laid out like mobile shooters: a joystick that appears where
 ## the left thumb lands (pushed fully forward it sprints), dragging anywhere on the right turns
 ## the view, and buttons for fire (it also turns the view while held), aim and crouch (toggles),
-## reload, jump and pause. Symbols only, no text, so no translation is needed. Presentation and
+## reload, jump, weapon swap and pause. Symbols only, no text, so no translation is needed. Presentation and
 ## input only: the range reads move, buttons and the view turn from here into its NetInput.
 
 signal pause_pressed
@@ -18,6 +18,7 @@ const BUTTONS := [
 	["reload", Vector2(0.745, 0.8), 36.0],
 	["jump", Vector2(0.945, 0.74), 40.0],
 	["crouch", Vector2(0.655, 0.8), 34.0],
+	["swap", Vector2(0.745, 0.6), 30.0],
 	["pause", Vector2(0.965, 0.07), 26.0],
 ]
 
@@ -26,6 +27,8 @@ var move := Vector2.ZERO
 var aiming := false
 var crouching := false
 var firing := false
+## The pistol in the hands (the swap button toggles it).
+var secondary := false
 
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
@@ -70,6 +73,8 @@ func buttons() -> int:
 		b |= NetInput.JUMP
 	if _reload:
 		b |= NetInput.RELOAD
+	if secondary:
+		b |= NetInput.SECONDARY
 	if move.y < -0.92 and not aiming and not crouching:
 		b |= NetInput.SPRINT
 	_jump = false
@@ -108,6 +113,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					_jump = true
 				"reload":
 					_reload = true
+				"swap":
+					secondary = not secondary
 				"pause":
 					pause_pressed.emit()
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
@@ -186,6 +193,12 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.35), c + Vector2(0, -r * 0.4), c + Vector2(r * 0.7, r * 0.35)]), col, w)
 		"crouch":
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.35), c + Vector2(0, r * 0.4), c + Vector2(r * 0.7, -r * 0.35)]), col, w)
+		"swap":
+			# Two arrows, one each way.
+			draw_line(c + Vector2(-r * 0.7, -r * 0.3), c + Vector2(r * 0.7, -r * 0.3), col, w)
+			draw_polyline(PackedVector2Array([c + Vector2(r * 0.4, -r * 0.6), c + Vector2(r * 0.7, -r * 0.3), c + Vector2(r * 0.4, 0.0)]), col, w)
+			draw_line(c + Vector2(r * 0.7, r * 0.3), c + Vector2(-r * 0.7, r * 0.3), col, w)
+			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.4, 0.0), c + Vector2(-r * 0.7, r * 0.3), c + Vector2(-r * 0.4, r * 0.6)]), col, w)
 		"pause":
 			draw_rect(Rect2(c + Vector2(-r * 0.55, -r * 0.6), Vector2(r * 0.35, r * 1.2)), col)
 			draw_rect(Rect2(c + Vector2(r * 0.2, -r * 0.6), Vector2(r * 0.35, r * 1.2)), col)

@@ -16,7 +16,7 @@ const LAYER_PLAYERS := 2
 ## 80 + 4 x Endurance; range players have the default Endurance 5 (CLAUDE.md section 4).
 const MAX_HP := 100.0
 
-## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, weapon,
+## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, loadout,
 ## slide_left, lean, vault [left, from, to] or [], ack]
 const S_STANCE := 10
 const S_HP := 11
@@ -29,7 +29,11 @@ const S_ACK := 17
 
 var peer_id: int = 0
 var cfg: BalanceConfig
-var weapon: WeaponSim
+## The rifle and the pistol; `weapon` is the one in the hands.
+var loadout: Loadout
+var weapon: WeaponSim:
+	get:
+		return loadout.current() if loadout else null
 ## True on the client that controls this body (it owns the camera).
 var is_local := false
 var yaw: float = 0.0
@@ -90,10 +94,11 @@ var _prone_seen := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
-func setup(id: int, config: BalanceConfig, weapon_data: WeaponData, local: bool) -> void:
+## `weapons`: the WeaponData of each slot (or one WeaponData).
+func setup(id: int, config: BalanceConfig, weapons: Variant, local: bool) -> void:
 	peer_id = id
 	cfg = config
-	weapon = WeaponSim.new(weapon_data)
+	loadout = Loadout.new(weapons if weapons is Array else [weapons])
 	is_local = local
 	name = "P%d" % id
 
@@ -136,7 +141,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
-		return weapon.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	var was_sprinting := sprinting
 	var flat := Vector2(velocity.x, velocity.z).length()
 	prone = input.has(NetInput.PRONE) and grounded and slide_left <= 0.0
@@ -152,7 +157,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 			slide_left = 0.0
 		sprinting = false
 	elif input.has(NetInput.JUMP) and (grounded or velocity.y > -1.0) and not input.has(NetInput.CROUCH) and not prone and _try_vault():
-		return weapon.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	else:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
 		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor)
@@ -161,7 +166,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	grounded = is_on_floor()
 	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	return weapon.step(input, dt, speed, grounded, sprinting, cfg.run_speed, peer_id * 1000003 + input.seq)
+	return loadout.step(input, dt, speed, grounded, sprinting, cfg.run_speed, peer_id * 1000003 + input.seq)
 
 
 ## Jumping at a low wall or obstacle climbs onto it (also while still rising from the jump, so a
@@ -250,7 +255,7 @@ func current_spread() -> float:
 func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
-		1 if grounded else 0, stance(), hp, 1 if alive else 0, weapon.to_array(),
+		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
 		slide_left, lean, [vault_left, vault_from, vault_to] if vault_left > 0.0 else []]
 
 
@@ -264,7 +269,7 @@ func set_state(s: Array) -> void:
 	set_stance(s[S_STANCE])
 	hp = s[S_HP]
 	alive = s[S_ALIVE] == 1
-	weapon.from_array(s[S_WEAPON])
+	loadout.from_array(s[S_WEAPON])
 	slide_left = s[S_SLIDE]
 	lean = s[S_LEAN]
 	var v: Array = s[S_VAULT]
@@ -294,7 +299,7 @@ func respawn(at: Vector3) -> void:
 	alive = true
 	respawn_left = 0.0
 	spawned_at = Time.get_ticks_msec()
-	weapon.refill()
+	loadout.refill()
 	history.clear()
 
 

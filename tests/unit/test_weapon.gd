@@ -165,3 +165,50 @@ func test_pose_history_interpolates() -> void:
 	for t in 100:
 		h.record(200 + t, Vector3.ZERO, false, true)
 	check_eq(h.oldest_tick(), 300 - PoseHistory.MAX_TICKS, "keeps one second")
+
+
+func _pistol() -> WeaponData:
+	return load("res://data/weapons/pistol.tres")
+
+
+## The pistol fires once per trigger press, however long it is held, and again after a release.
+func test_pistol_is_semi_automatic() -> void:
+	var w := WeaponSim.new(_pistol())
+	check(not w.data.automatic and w.data.magazine == 15, "pistol data: semi-automatic, 15 rounds")
+	check_eq(_hold(w, NetInput.FIRE, 1.0), 1, "holding the trigger fires one round")
+	_hold(w, 0, 0.1)
+	check_eq(_hold(w, NetInput.FIRE, 0.1), 1, "a new press fires again")
+	var shots := 0
+	for i in 20:
+		shots += _hold(w, NetInput.FIRE, 0.05)
+		_hold(w, 0, 0.1)
+	check_eq(shots, 13, "fast presses empty the magazine (15) and no more")
+
+
+## Switching takes the new weapon's equip time: no shot, aim or reload until it is ready; a
+## reload is abandoned; each weapon keeps its own ammo.
+func test_switching_weapons() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var step := func(buttons: int, seconds: float) -> int:
+		var shots := 0
+		for i in int(round(seconds / DT)):
+			shots += (l.step(_in(buttons, i), DT, 0.0, true, false, 4.6, 7)["shots"] as Array).size()
+		return shots
+	check(step.call(NetInput.FIRE, 0.5) >= 6, "the rifle fires at the start")
+	var rifle_ammo := l.weapons[0].ammo
+	step.call(NetInput.RELOAD, 0.1)
+	check(l.weapons[0].is_reloading(), "rifle reload starts")
+	var out := l.step(_in(NetInput.SECONDARY | NetInput.FIRE), DT, 0.0, true, false, 4.6, 7)
+	check(out["switched"] and l.slot == 1 and l.is_equipping(), "the switch button puts the pistol in the hands")
+	check(not l.weapons[0].is_reloading() and l.weapons[0].ammo == rifle_ammo, "the rifle's reload is abandoned, its ammo kept")
+	check_eq(step.call(NetInput.SECONDARY | NetInput.FIRE | NetInput.AIM, _pistol().equip_time - 0.05), 0, "no shot while drawing")
+	check(l.current().ads == 0.0, "no aiming while drawing")
+	check_eq(step.call(NetInput.SECONDARY | NetInput.FIRE, 0.2), 0, "a trigger held through the draw does not fire the pistol")
+	step.call(NetInput.SECONDARY, 0.05)
+	check_eq(step.call(NetInput.SECONDARY | NetInput.FIRE, 0.1), 1, "the drawn pistol fires on a new press")
+	check(l.weapons[1].ammo == 14 and l.weapons[0].ammo == rifle_ammo, "each weapon keeps its own ammo")
+	step.call(0, _rifle().equip_time + 0.05)
+	check(l.slot == 0 and not l.is_equipping(), "releasing the switch button goes back to the rifle")
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check(copy.slot == l.slot and copy.weapons[1].ammo == 14 and copy.weapons[0].ammo == rifle_ammo, "the loadout survives the trip to clients")

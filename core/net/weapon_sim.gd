@@ -79,11 +79,13 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		out["reload_started"] = true
 
 	var trigger := input.has(NetInput.FIRE) and reload_left <= 0.0 and sprint_out <= 0.0 and not sprinting
+	# Semi-automatic: `burst` counts the shots of this trigger press (reset on release).
+	var press_spent := not data.automatic and burst > 0
 	cooldown -= dt
 	if trigger and ammo <= 0 and cooldown <= 0.0:
 		out["dry"] = true
 		cooldown = data.fire_interval()
-	while trigger and ammo > 0 and cooldown <= 0.0:
+	while trigger and not press_spent and ammo > 0 and cooldown <= 0.0:
 		# Prone steadies the aim a little more than crouching.
 		var low := input.has(NetInput.CROUCH) or input.has(NetInput.PRONE)
 		var cone := deg_to_rad(spread(speed, grounded, low, run_speed, 0.7 if input.has(NetInput.PRONE) else 1.0))
@@ -98,6 +100,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		burst += 1
 		cooldown += data.fire_interval()
 		bloom = minf(bloom + data.spread_per_shot, data.spread_max_bloom)
+		press_spent = not data.automatic
 		var k := lerpf(1.0, data.recoil_ads_factor, ads)
 		var side := rng.randf_range(-1.0, 1.0) * data.recoil_side + data.recoil_side_bias * minf(burst, 10)
 		recoil.x = minf(recoil.x + data.recoil_up * k, MAX_RECOIL_UP)

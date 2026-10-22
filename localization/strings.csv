@@ -231,7 +231,7 @@ range.version_mismatch,The server runs a different version,السيرفر يعم
 range.players,Players: {n},اللاعبون: {n}
 range.ping,Ping: {ms} ms,البينج: {ms} ms
 range.fps,{fps} FPS,{fps} إطار/ث
-range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · Tab للنتائج · Esc للقائمة
+range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · 1/2 أو العجلة لتبديل السلاح · Tab للنتائج · Esc للقائمة
 range.resume,Resume,متابعة
 range.leave,Leave the range,مغادرة الميدان
 range.health,Health,الصحة
@@ -239,6 +239,7 @@ range.reloading,Reloading…,إعادة التلقيم…
 range.down,You are down — back in a moment,سقطت — ترجع خلال لحظات
 range.kill,Eliminated,إسقاط
 weapon.rifle,Assault rifle,بندقية هجومية
+weapon.pistol,Pistol,مسدس
 range.host_town,Host the town,استضافة البلدة
 range.loading,Loading the map…,جارٍ تحميل الخريطة…
 range.host_tdm,Team match in the town (4 v 4),مباراة فرق في البلدة (٤ ضد ٤)

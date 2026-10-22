@@ -155,7 +155,8 @@ func _process(dt: float) -> void:
 		_ammo.text = str(w.ammo)
 		_ammo.modulate = Color(1, 0.45, 0.35) if w.ammo <= 5 else Color.WHITE
 		_reserve.text = "/ %d" % w.reserve
-		_state.text = tr("range.reloading") if w.is_reloading() else ""
+		# The weapon in the hands, and what it is doing.
+		_state.text = tr("range.reloading") if w.is_reloading() else tr(w.data.name_key)
 		_hp_bar.value = p.hp
 		if p.hp < _last_hp - 0.5:
 			_damage_t = 0.5
