@@ -2,7 +2,8 @@ extends Node
 ## Fixed camera views of the range for before/after comparisons, plus a Medium frame-rate check.
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
-## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads PNGs into <dir>.
+## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, wall_hip and
+## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
 var _dir := ""
@@ -125,6 +126,7 @@ func _run() -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	print("  video memory %.0f MB (textures %.0f MB, buffers %.0f MB)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6,
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
+	await _wall_views(r, bot)
 	print("SHOWCASE DONE")
 	get_tree().process_frame.disconnect(keep_open)
 	r.leave()
@@ -147,3 +149,41 @@ func _shot(shot_name: String) -> void:
 	if _dir == "" or _dir == "1":
 		return
 	get_viewport().get_texture().get_image().save_png(_dir.path_join(shot_name + ".png"))
+
+
+## Half a metre from the nearest wall ahead, at the hip and aiming: the rifle must pull back
+## instead of poking through it or into the view.
+func _wall_views(r: Node, bot: Dictionary) -> void:
+	var me: Node3D = r.local_player
+	var space := me.get_world_3d().direct_space_state
+	var eye: Vector3 = me.eye_position()
+	for i in 16:
+		var yaw := TAU * i / 16.0
+		var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + dir * 40.0, 1))
+		if hit.is_empty() or absf(hit["normal"].y) > 0.3:
+			continue
+		# A wall, not a post: rays half a metre to each side hit it at the same distance.
+		var side := dir.cross(Vector3.UP) * 0.5
+		var wide := true
+		for s in [side, -side]:
+			var h2 := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye + s, eye + s + dir * 40.0, 1))
+			wide = wide and not h2.is_empty() and absf(eye.distance_to(h2["position"]) - eye.distance_to(hit["position"])) < 0.4
+		if not wide:
+			continue
+		me.global_position = Vector3(hit["position"].x, me.global_position.y, hit["position"].z) - dir * 0.5
+		bot["yaw"] = yaw
+		bot["pitch"] = 0.0
+		bot["buttons"] = 0
+		# Bots in the range shoot at us; stay standing for the two pictures.
+		var keep_alive := func() -> void: me.hp = me.MAX_HP
+		get_tree().physics_frame.connect(keep_alive)
+		await _wait(1.0)
+		await _shot("wall_hip")
+		bot["buttons"] = NetInput.AIM
+		await _wait(1.0)
+		await _shot("wall_ads")
+		bot["buttons"] = 0
+		get_tree().physics_frame.disconnect(keep_alive)
+		return
+	print("  showcase: no wall found for the wall views")

@@ -349,7 +349,7 @@ func _process(dt: float) -> void:
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
 		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt)
-		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(weapon.ads, -1.8))
+		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
 
 
 ## Head bob with the steps, a dip on landing, a lean into strafes, a wider view when sprinting

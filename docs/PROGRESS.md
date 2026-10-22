@@ -427,5 +427,17 @@ Results:
 Known defects:
 - No enemy came into view in the windowed match, so the woodland camo is seen only in the line-up.
 - Team 1 boots turn olive too (their tan is grey enough to be recoloured). Acceptable for now.
-- Close to a wall the pulled-back rifle's sight fills the bottom-left corner (`wall_close_before.jpg`): next fix.
+- (fixed below) Aiming down sights at a wall swung the sight into the bottom-left of the view.
 - Exit texture leak (F8) still there.
+
+### Same day — No aiming into a wall
+
+- Aiming down sights within reach of a wall drew the sight huge in the bottom-left quarter of the
+  view (`docs/screens/2026-10-23_uniforms/wall_ads_before.jpg`, also seen in a match:
+  `match_wall_ads_before.jpg`). The viewmodel now fades the aim out as the wall gets closer, so the
+  rifle takes the pulled-back hip pose (`wall_ads_after.jpg`); the crosshair and the zoom follow
+  what is drawn (`Viewmodel.aim_shown`), so the player still has an aim point. Presentation only:
+  the server's ADS spread is unchanged. Aiming in the open is unchanged (compared side by side).
+- `tools/range_showcase.gd` adds `wall_hip` / `wall_ads` views half a metre from a wide wall (none
+  is near enough on the range map; use `--wow-map=town`). The wall_close view is now seen by eye.
+- Tests: unit 77/0 failed, NET 27/0, MATCH 19/0, BOT 6/0, MOVEMENT 14/0, all PASS.

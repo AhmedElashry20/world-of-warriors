@@ -218,7 +218,7 @@ func _draw_overlay() -> void:
 	if p == null or _pause.visible or not p.alive:
 		return
 	# Crosshair gap shows the real spread cone; it fades out while aiming down sights.
-	var vis := (1.0 - p.weapon.ads) * (0.0 if p.sprinting else 1.0)
+	var vis := (1.0 - (p.viewmodel.aim_shown if p.viewmodel else p.weapon.ads)) * (0.0 if p.sprinting else 1.0)
 	if vis > 0.02 and p.camera:
 		var focal := (size.y * 0.5) / tan(deg_to_rad(p.camera.fov) * 0.5)
 		var gap := clampf(tan(deg_to_rad(p.current_spread())) * focal, 3.0, 120.0)

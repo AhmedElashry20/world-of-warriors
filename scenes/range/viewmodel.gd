@@ -64,6 +64,9 @@ var _sprint := 0.0
 ## 0..1: how close a wall is in front of the rifle (it is pulled back and lowered, instead of
 ## poking through the wall).
 var _wall := 0.0
+## 0..1: how far down the sights the rifle is drawn (the weapon's ADS, less near a wall), for the
+## crosshair and the zoom.
+var aim_shown := 0.0
 var _reload_total := 0.0
 
 
@@ -101,7 +104,12 @@ func fire(data: WeaponData, ads: float) -> void:
 func update_pose(player: NetPlayer, dt: float) -> void:
 	var w := player.weapon
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	var ads := ease(w.ads, -1.8)
+	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
+	var wall := ease(_wall, -1.5)
+	# No aiming into a wall: the sight would swing into the eye. The rifle drops to the
+	# pulled-back hip pose instead.
+	var ads := ease(w.ads, -1.8) * (1.0 - wall)
+	aim_shown = w.ads * (1.0 - wall)
 	_sprint = move_toward(_sprint, 1.0 if player.sprinting and speed > 1.0 else 0.0, dt * 6.0)
 
 	# Sway lags behind the view and settles.
@@ -129,8 +137,6 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_reload_total = 0.0
 	var dip := sin(clampf(reload, 0.0, 1.0) * PI)
 
-	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
-	var wall := ease(_wall, -1.5)
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
 	pose += WALL_OFFSET * wall
 	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
