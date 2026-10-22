@@ -508,4 +508,12 @@ Results:
 Known defects / next:
 - Nobody has listened to the synthesised explosion yet (owner).
 - The thrower sees the grenade leave after one round trip (no client-side prediction of the throw).
-- No grenade warning indicator on the HUD yet; bots do not throw grenades; no third-person throw animation.
+- (done below) grenade warning; bots do not throw grenades; no third-person throw animation.
+
+### Same day — Grenade warning
+
+- A live grenade within its blast reach (8.5 m) shows a grenade icon on it or, when it is behind
+  or off screen, on a ring round the crosshair with an arrow its way; redder and pulsing faster the
+  closer it is (`range_hud.gd`). Screens: `docs/screens/2026-10-23_grenade/grenade_warning.jpg` and
+  `grenade_warning_behind.jpg` (the showcase drops one at the player's feet and turns round).
+- Tests: unit 81/0, NET 37/0, MATCH 20/0, BOT 6/0, MOVEMENT 14/0, all PASS.

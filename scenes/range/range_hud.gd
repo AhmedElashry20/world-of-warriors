@@ -218,6 +218,7 @@ func _draw_overlay() -> void:
 		_crosshair.draw_arc(c, 130.0, ang - PI * 0.5 - 0.35, ang - PI * 0.5 + 0.35, 24, Color(0.85, 0.1, 0.05, 0.85 * a), 9.0)
 	if p == null or _pause.visible or not p.alive:
 		return
+	_draw_grenade_warnings(p, c)
 	# Crosshair gap shows the real spread cone; it fades out while aiming down sights.
 	var vis := (1.0 - (p.viewmodel.aim_shown if p.viewmodel else p.weapon.ads)) * (0.0 if p.sprinting else 1.0)
 	if vis > 0.02 and p.camera:
@@ -237,3 +238,41 @@ func _draw_overlay() -> void:
 			var n := d.normalized()
 			_crosshair.draw_line(c + n * inner, c + n * outer, Color(0, 0, 0, 0.4 * t), width + 2.0)
 			_crosshair.draw_line(c + n * inner, c + n * outer, col, width)
+
+
+## A live grenade within reach of its blast: its icon where it is or, behind or off screen, on a
+## ring round the crosshair with an arrow its way. Redder and pulsing faster the closer it is.
+func _draw_grenade_warnings(p: NetPlayer, c: Vector2) -> void:
+	if p.camera == null:
+		return
+	var reach := GrenadeSim.OUTER + 1.5
+	for gid: int in session._grenades:
+		var sim: GrenadeSim = session._grenades[gid]["sim"]
+		var d := p.global_position.distance_to(sim.position)
+		if d > reach:
+			continue
+		var near := 1.0 - clampf((d - GrenadeSim.INNER) / (reach - GrenadeSim.INNER), 0.0, 1.0)
+		var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 1000.0 * lerpf(6.0, 16.0, near))
+		var col := Color(1.0, lerpf(0.8, 0.22, near), 0.15, pulse)
+		var at := sim.position + Vector3.UP * 0.2
+		var view := Rect2(Vector2(70, 70), _crosshair.size - Vector2(140, 140))
+		var sp := Vector2.INF
+		if not p.camera.is_position_behind(at):
+			sp = p.camera.unproject_position(at)
+		if view.has_point(sp):
+			_grenade_icon(sp, col)
+			continue
+		var to: Vector3 = p.camera.global_transform.basis.inverse() * (at - p.camera.global_position)
+		var dir := Vector2(to.x, to.z).normalized()
+		_grenade_icon(c + dir * 175.0, col)
+		var tip := c + dir * 212.0
+		var side := Vector2(-dir.y, dir.x) * 9.0
+		_crosshair.draw_primitive(PackedVector2Array([tip, tip - dir * 14.0 + side, tip - dir * 14.0 - side]), PackedColorArray([col, col, col]), PackedVector2Array())
+
+
+func _grenade_icon(at: Vector2, col: Color) -> void:
+	_crosshair.draw_circle(at, 19.0, Color(0, 0, 0, 0.45 * col.a))
+	_crosshair.draw_circle(at + Vector2(0, 3), 8.5, col)
+	_crosshair.draw_rect(Rect2(at + Vector2(-3.5, -10), Vector2(7, 6)), col)
+	_crosshair.draw_line(at + Vector2(3.5, -8), at + Vector2(8, 4), col, 2.0)
+	_crosshair.draw_arc(at + Vector2(-6, -9), 3.2, 0.0, TAU, 10, col, 1.5)

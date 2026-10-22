@@ -4,7 +4,7 @@ extends Node
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
 ## pistol_hip, pistol_ads, grenade_flight, grenade_blast, grenade_smoke(_late) (with
-## --wow-blast-frames also the six frames after the blast), wall_hip and
+## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -132,6 +132,30 @@ func _run() -> void:
 	await _wait(1.5)
 	await _shot("grenade_smoke_late")
 	bot["pitch"] = -0.06
+	# A grenade dropped at our feet: the warning on it, then pointing at it from behind us. The
+	# player stays standing for the pictures (and gets up again after the blast).
+	var me: NetPlayer = r.local_player
+	var keep := func() -> void: me.hp = me.MAX_HP
+	get_tree().physics_frame.connect(keep)
+	bot["pitch"] = -1.2
+	bot["buttons"] = NetInput.GRENADE
+	await _wait(0.1)
+	bot["buttons"] = 0
+	await _wait(0.9)
+	bot["pitch"] = -0.35
+	await _wait(0.3)
+	await _shot("grenade_warning")
+	bot["yaw"] += PI
+	bot["pitch"] = -0.06
+	await _wait(0.3)
+	await _shot("grenade_warning_behind")
+	while not r._grenades.is_empty():
+		await get_tree().process_frame
+	get_tree().physics_frame.disconnect(keep)
+	if not me.alive:
+		me.respawn(me.global_position)
+	bot["yaw"] -= PI
+	await _wait(1.0)
 	if other:
 		await _wait(3.0)
 		_aim(r, bot, other.global_position + Vector3(0, 1.0, 0))
