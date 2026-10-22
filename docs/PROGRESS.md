@@ -339,3 +339,18 @@ cracks; dust in the air and heat haze; muzzle light.
 sounds are still the synthesised placeholders.
 
 **Next**: licensed weapon sounds once the owner sends a Freesound key; heat haze on High only.
+
+## 2026-10-22 — Heat haze, footsteps, near-miss cracks
+
+**Completed**: heat haze over the far desert floor on High (`scenes/range/heat_haze.gd`, about
+0.9 ms a frame: 89 -> 82 fps in one A/B run); footsteps for every player and bot (sand or stone
+from the ground, by stride and stance, own voices); a crack and whiz when a shot passes within
+2.5 m of our head. Sounds are still our synthesised placeholders (new recipes in
+`tools/audio/make_weapon_sounds.py`).
+
+**Test results**: unit `67 tests, 0 failed assertions`; network `27 checks, 0 failed`; bots
+`6 checks, 0 failed`. Scripted fight: 199 steps, 28 near-miss cracks, 82 shots heard.
+
+**Mobile (checked on this Mac)**: Java 17, Android Studio with SDK/NDK and Xcode are installed;
+missing are the Godot 4.7.2 export templates, an export preset, and touch controls (input is
+keyboard, mouse and gamepad only).
