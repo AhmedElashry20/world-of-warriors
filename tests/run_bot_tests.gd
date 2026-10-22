@@ -35,17 +35,22 @@ func _run() -> void:
 	var seen := await _wait_until(func() -> bool: return _client.players.has(-1), 3.0)
 	check(seen, "the client sees the bot (id -1) like any player")
 
-	# Put the bot 25 m in front of the player, looking at them, on open ground.
+	# Both on open ground in the south-west of the range, away from every prop: the player, and
+	# the bot 25 m north of them, looking their way.
 	var me: Node3D = _server.players[_client.multiplayer.get_unique_id()]
 	var brain: Variant = _server._bots[-1]
-	brain.body.global_position = me.global_position + Vector3(0, 0, -25)
+	me.global_position = Vector3(-50, RangeMap.height_at(-50, 45) + 0.5, 45)
+	brain.body.global_position = Vector3(-50, RangeMap.height_at(-50, 20) + 0.5, 20)
+	await _seconds(0.5)
 	_aim = func() -> Vector3: return me.global_position + Vector3(0, 0, -50)
 	var hurt := await _wait_until(func() -> bool: return me.hp < me.MAX_HP, 10.0)
 	# State 2 is BotBrain.State.COMBAT.
 	check(brain.state == 2 or not me.alive, "the bot saw the player and fights (state %d)" % brain.state)
 	check(hurt, "the bot's shots hurt the player (hp %.0f)" % me.hp)
 
-	# The player fights back at the bot as the client draws it.
+	# The player fights back at the bot as the client draws it. This checks a kill over the
+	# network, not the bot's tactics: its brain stops, so it cannot take cover.
+	_server._bots.erase(-1)
 	var shown: Node3D = _client.players.get(-1)
 	_aim = func() -> Vector3: return shown.global_position + Vector3(0, 1.3, 0)
 	_fire = true
@@ -53,7 +58,7 @@ func _run() -> void:
 	_fire = false
 	check(killed, "the player's shots kill the bot")
 	var back := await _wait_until(func() -> bool: return brain.body.alive, _server.RESPAWN_TIME + 2.0)
-	check(back, "the bot comes back after the respawn time")
+	check(killed and back, "the bot comes back after the respawn time")
 	_finish()
 
 
