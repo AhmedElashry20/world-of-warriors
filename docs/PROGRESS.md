@@ -263,3 +263,34 @@ remaining cost is mostly the people's skinning (about 3–4 ms) and shadows (abo
 
 **Next**: measure again with the training script paused (owner's choice); Najdi house details from
 the refs; the queued weapon fixes.
+
+## 2026-10-22 — Round towers; bots that fight back (owner: "the game is still primitive, make it like Free Fire / Call of Duty / PUBG")
+
+**Completed**
+- Round tapered towers like Masmak at the wall corners, gates and the square (crenellated
+  parapet, band, stone footing, loopholes); loopholes along the town wall.
+- Bots (`scenes/range/bot_brain.gd`): server-run opponents with negative ids, fed one input frame
+  per tick, so they move, aim, shoot, reload, die and respawn under the player rules and reach
+  clients like players. Sight cone + clear line, hearing shots (45 m), reaction time, aim error
+  that settles, bursts, recoil control, strafing, crouching at range, search of the last known
+  position, a 2.5 s grace for freshly respawned players. Bots do not shoot each other.
+  Range: 5 bots by default near the fort; town: none unless `--wow-bots=N`.
+- HUD: red vignette shader at the screen edges on hits and a heartbeat below 40 HP, and an arc
+  showing where the last hit came from. No blood puff in front of our own camera any more (it
+  showed as red squares).
+- `tools/fight_showcase.gd` (`--wow-fight-shots=<dir>`): a scripted fight with screenshots.
+
+**Files**: scenes/range/bot_brain.gd (new), range.gd, range_hud.gd, net_player.gd, scenes/maps/*,
+autoload/game_state.gd, tests/run_bot_tests.gd (new), tools/fight_showcase.gd (new).
+Screenshots: docs/screens/2026-10-22_towers/, docs/screens/2026-10-22_bots/.
+
+**Test results**: unit `65 tests, 0 failed assertions`; network `27 checks, 0 failed`; bots
+`6 checks, 0 failed` (`godot --headless --path . --script res://tests/run_bot_tests.gd`: the bot
+appears on the client, finds the player, hurts them, dies to the player's fire, respawns).
+Scripted fight (a player standing in the open against 5 bots): 5 kills to 4 deaths in 24 s.
+
+**Known defects**: bots vanish when killed (no death animation or ragdoll yet); they do not take
+cover deliberately; sounds are still the synthesised placeholders; townspeople ignore gunfire.
+
+**Next**: ragdoll deaths; real recorded weapon sounds (licensed); bots using cover; glow and
+camera shake.

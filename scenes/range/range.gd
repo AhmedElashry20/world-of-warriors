@@ -15,6 +15,9 @@ extends Node3D
 ## decides hits: it rewinds the other players to the tick the shooter was looking at (lag
 ## compensation, at most MAX_REWIND_TICKS back), applies damage, and confirms hits to the shooter.
 ## The shooter's client predicts its own shots so recoil, sound and tracers are instant.
+##
+## Bots: opponents run by the server (BotBrain). Each is a body like a player's, with a negative
+## id, fed one input frame per tick by its brain, so clients see and fight it like any player.
 
 signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
@@ -50,6 +53,15 @@ const RESPAWN_TIME := 3.0
 const MAX_REWIND_TICKS := 30
 ## Practice targets: steel silhouettes with the same hitboxes as a standing player.
 const TARGETS: Array[Vector3] = [Vector3(-3, 0, 6), Vector3(5, 0, -12), Vector3(0, 2.5, -31)]
+## Bots on the range when nothing else is asked (--wow-bots=N); the town is peaceful by default.
+const RANGE_BOTS := 5
+## Range: bots start and come back near the fort in the north, and patrol between the cover.
+const BOT_SPAWNS: Array[Vector3] = [Vector3(-20, 0.5, -48), Vector3(-8, 0.5, -50), Vector3(6, 0.5, -48),
+	Vector3(18, 0.5, -46), Vector3(30, 0.5, -40), Vector3(-32, 0.5, -40)]
+const RANGE_PATROL: Array[Vector3] = [Vector3(-13, 0, -8), Vector3(14, 0, -9), Vector3(17, 0, 5),
+	Vector3(22, 0, -19), Vector3(-29, 0, -9), Vector3(32, 0, 13), Vector3(0, 0, -28), Vector3(-20, 0, 14),
+	Vector3(27, 0, 24), Vector3(-26, 0, 26), Vector3(4, 0, -44), Vector3(-15, 0, -45), Vector3(-8, 0, 4),
+	Vector3(9, 0, 3)]
 
 ## "server", "host" or "client". Empty means: read GameState.net_launch.
 @export var mode := ""
@@ -59,8 +71,10 @@ const TARGETS: Array[Vector3] = [Vector3(-3, 0, 6), Vector3(5, 0, -12), Vector3(
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
 var input_source: Callable
-## False in tests: no HUD, no mouse capture.
+## False in tests: no HUD, no mouse capture, and no bots unless bot_count asks for them.
 var ui_enabled := true
+## Bots to run on the server; -1: --wow-bots, or the map's default.
+var bot_count := -1
 
 var cfg: BalanceConfig
 var weapon_data: WeaponData
@@ -72,6 +86,10 @@ var status := "range.connecting"
 ## peer id -> NetPlayer, on every machine.
 var players: Dictionary = {}
 var local_player: NetPlayer
+## Client: where the last shot that ended on our own body came from, and when (msec), for the
+## HUD's damage direction.
+var hurt_from := Vector3.INF
+var hurt_at := 0
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
 var max_correction := 0.0
 ## Server side, peer id -> _Peer.
@@ -95,6 +113,8 @@ var _hud: RangeHud
 var _fx: RangeFx
 ## Practice targets, the same on every machine: [feet, hp, alive, respawn_left, visual node].
 var _targets: Array = []
+## Server: bot id (negative) -> BotBrain.
+var _bots: Dictionary = {}
 
 
 class _Peer:
@@ -193,7 +213,51 @@ func _start_server() -> void:
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
 		_peers[1].player = p
+	if bot_count < 0:
+		bot_count = int(GameState.cli.get("bots", RANGE_BOTS if map_name == "range" else 0)) if ui_enabled else 0
+	for i in bot_count:
+		_add_bot(-(i + 1))
 	_set_status("range.connected")
+
+
+func _add_bot(id: int) -> void:
+	var p := _spawn(id, false)
+	p.global_position = _bot_spawn(-id - 1)
+	p.yaw = PI
+	_peers[id] = _Peer.new()
+	_peers[id].player = p
+	_bots[id] = BotBrain.new(p, 9001 + id)
+
+
+func _bot_spawn(i: int) -> Vector3:
+	if map_name == "range":
+		return BOT_SPAWNS[i % BOT_SPAWNS.size()]
+	# Town: the four gates.
+	var gates := [Vector3(0, 0.1, 70), Vector3(0, 0.1, -70), Vector3(70, 0.1, 0), Vector3(-70, 0.1, 0)]
+	return gates[i % gates.size()] + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2))
+
+
+## One tick of every bot: its brain decides an input frame, simulated like a player's.
+func _run_bots(dt: float) -> void:
+	var humans := []
+	for id in players:
+		if id > 0:
+			humans.append(players[id])
+	var patrol := PackedVector3Array(RANGE_PATROL)
+	var route := Callable()
+	if map is TownMap:
+		patrol = (map as TownMap).waypoints
+		route = Townsfolk.route
+	var clear := func(from: Vector3, to: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	for id in _bots:
+		var brain: BotBrain = _bots[id]
+		var ps: _Peer = _peers[id]
+		var f := brain.think(dt, humans, clear, patrol, route)
+		f.seq = ps.last_done + 1
+		_run_server_input(brain.body, f, dt, float(_tick))
+		ps.last_done = f.seq
 
 
 func _on_peer_connected(id: int) -> void:
@@ -272,13 +336,14 @@ func _server_tick(dt: float) -> void:
 		f.seq = _next_seq
 		_next_seq += 1
 		_local_effects(_run_server_input(local_player, f, dt, float(_tick)))
+	_run_bots(dt)
 	_tick += 1
 	for id in players:
 		var p: NetPlayer = players[id]
 		if not p.alive:
 			p.respawn_left -= dt
 			if p.respawn_left <= 0.0:
-				p.respawn(_spawn_point(randi() % 8))
+				p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
 		p.history.record(_tick, p.global_position, p.crouching, p.alive)
 	if townsfolk:
 		var bodies := PackedVector3Array()
@@ -323,7 +388,8 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 	var best := {}
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p == shooter or not p.alive:
+		# Bots do not shoot each other.
+		if p == shooter or not p.alive or (shooter.peer_id < 0 and id < 0):
 			continue
 		var pose := p.history.sample(vt)
 		if pose.is_empty() or not pose[2]:
@@ -351,6 +417,9 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 		if best.has("player"):
 			var v: NetPlayer = best["player"]
 			v.hp = maxf(v.hp - dmg, 0.0)
+			if _bots.has(v.peer_id):
+				# A bot that is hit knows where it came from.
+				_bots[v.peer_id].hear_shot(shooter.global_position, shooter)
 			killed = v.hp <= 0.0
 			if killed:
 				v.alive = false
@@ -366,6 +435,9 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 			surface = RangeFx.Surface.CONCRETE
 		_notify_hit(shooter.peer_id, best["head"], killed)
 	var end := origin + dir * dist
+	if shooter.peer_id > 0:
+		for id in _bots:
+			_bots[id].hear_shot(shooter.global_position, shooter)
 	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal)
 	if mode == "host" and shooter != local_player:
 		_show_remote_shot(shooter.peer_id, origin, end, surface, normal)
@@ -383,6 +455,8 @@ func _world_ray(origin: Vector3, dir: Vector3, max_range: float) -> Dictionary:
 
 
 func _notify_hit(peer: int, head: bool, killed: bool) -> void:
+	if peer < 0:
+		return
 	if peer == multiplayer.get_unique_id():
 		hit_confirmed.emit(head, killed)
 	else:
@@ -563,6 +637,11 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		return
 	var p: NetPlayer = players.get(shooter)
 	var muzzle := p.muzzle_position() if p else origin
+	if local_player and end.distance_to(local_player.global_position + Vector3(0, 1.0, 0)) < 1.5:
+		hurt_from = origin
+		hurt_at = Time.get_ticks_msec()
+		# Hit on our own body: the red at the screen edges says it, not a blood puff in our face.
+		surface = RangeFx.Surface.NONE
 	_fx.muzzle_flash(muzzle, (end - origin).normalized())
 	_fx.shot(muzzle, end, surface, normal)
 	_fx.play_3d("rifle_shot_%d" % (randi() % 4 + 1), muzzle, 2.0)

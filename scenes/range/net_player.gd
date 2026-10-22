@@ -34,6 +34,8 @@ var hp := MAX_HP
 var alive := true
 ## Server only.
 var respawn_left := 0.0
+## Server: when this body last came back (msec), so bots give a fresh player a moment.
+var spawned_at := 0
 var history := PoseHistory.new()
 var camera: Camera3D
 var viewmodel: Viewmodel
@@ -148,6 +150,7 @@ func respawn(at: Vector3) -> void:
 	hp = MAX_HP
 	alive = true
 	respawn_left = 0.0
+	spawned_at = Time.get_ticks_msec()
 	weapon.refill()
 	history.clear()
 

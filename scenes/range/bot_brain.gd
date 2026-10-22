@@ -1,0 +1,323 @@
+class_name BotBrain
+extends RefCounted
+## A server-side opponent. Each tick it decides one NetInput for its body, the way a player's
+## keyboard and mouse would, so a bot moves, aims, shoots and reloads under exactly the rules
+## (and through the same network code) as a player. States follow CLAUDE.md section 4:
+## patrol -> investigate (a shot heard) -> combat -> search the last known position -> patrol.
+## It knows about a player only by sight (a cone and a clear line), by sound (shots), or when
+## the player comes very close.
+
+enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
+
+const SIGHT_RANGE := 75.0
+## Half-angle of the view cone (radians, 65 degrees).
+const SIGHT_CONE := 1.13
+## All-round awareness: footsteps and breathing this close.
+const NOTICE_RANGE := 7.0
+const HEARING := 45.0
+## Seconds from first sight to the first shot.
+const REACTION := 0.75
+## How fast the bot can turn its view (radians per second).
+const TURN_SPEED := 4.5
+## Preferred distance band in a fight (metres).
+const NEAR := 9.0
+const FAR := 30.0
+## Seconds without sight before the bot goes to search where it last saw the player.
+const LOSE_AFTER := 3.0
+## Share of the weapon's recoil the bot pulls back down (a player's mouse does the same).
+const RECOIL_CONTROL := 0.7
+## Perception runs every few ticks (rays are the expensive part).
+const LOOK_EVERY := 4
+## A player who has just come back is left alone this long (msec).
+const SPAWN_GRACE := 2500
+
+var body: NetPlayer
+var state := State.PATROL
+var target: NetPlayer
+var last_known := Vector3.ZERO
+
+var _rng := RandomNumberGenerator.new()
+var _goal := Vector3.ZERO
+var _route: Array = []
+var _wait := 0.0
+var _seen_for := 0.0
+var _unseen_for := 0.0
+var _fire_left := 0.0
+var _pause := 0.0
+var _strafe := 0.0
+var _strafe_left := 0.0
+var _crouch := false
+var _aim_error := Vector2.ZERO
+var _yaw := 0.0
+var _pitch := 0.0
+var _look_around := 0.0
+var _stuck := 0.0
+var _sidestep := 0.0
+var _last_pos := Vector3.ZERO
+var _tick := 0
+var _visible := false
+
+
+func _init(bot_body: NetPlayer, seed_value: int) -> void:
+	body = bot_body
+	_rng.seed = seed_value
+	_yaw = _rng.randf() * TAU
+
+
+## A shot was fired at `from` by someone else: worth a look if it was close enough.
+func hear_shot(from: Vector3, shooter: NetPlayer) -> void:
+	if state == State.COMBAT or shooter == body or body.global_position.distance_to(from) > HEARING:
+		return
+	last_known = from
+	_set_state(State.INVESTIGATE)
+
+
+## One input frame. `enemies`: the players (NetPlayer) it may fight. `clear(from, to)`: true when
+## nothing solid is between the two points. `patrol`: places to walk between. `route(from, to)`:
+## the waypoints to walk there (empty Callable: straight).
+func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Array, route: Callable) -> NetInput:
+	_tick += 1
+	var f := NetInput.new()
+	if not body.alive:
+		_set_state(State.PATROL)
+		target = null
+		return f
+	# Bots never run dry over a long fight.
+	if body.weapon.reserve < body.weapon.data.magazine:
+		body.weapon.reserve = body.weapon.data.reserve
+	if _tick % LOOK_EVERY == 0:
+		_perceive(enemies, clear)
+	var move_to := Vector3.INF
+	var look_at := Vector3.INF
+	var buttons := 0
+	match state:
+		State.PATROL:
+			if _wait > 0.0:
+				_wait -= dt
+				_look_around += dt
+				look_at = body.eye_position() + Basis(Vector3.UP, _yaw + sin(_look_around * 0.8) * 0.9) * Vector3.FORWARD
+			else:
+				if _route.is_empty():
+					_new_patrol_goal(patrol, route)
+				move_to = _follow_route()
+				if move_to == Vector3.INF:
+					_wait = _rng.randf_range(2.0, 5.0)
+					_look_around = 0.0
+		State.INVESTIGATE, State.SEARCH:
+			move_to = _follow_route()
+			if move_to == Vector3.INF:
+				# Arrived: look around for a while, then go back to patrolling.
+				_wait += dt
+				look_at = body.eye_position() + Basis(Vector3.UP, _yaw + _wait * 1.3) * Vector3.FORWARD
+				if _wait > 5.0:
+					_set_state(State.PATROL)
+			else:
+				buttons |= NetInput.SPRINT if state == State.INVESTIGATE else 0
+		State.COMBAT:
+			buttons |= _fight(dt)
+			move_to = _combat_step(dt)
+	if move_to != Vector3.INF:
+		f.move = _move_towards(move_to, dt)
+		if look_at == Vector3.INF and state != State.COMBAT:
+			look_at = Vector3(move_to.x, body.eye_position().y, move_to.z)
+	if state == State.COMBAT and target:
+		look_at = _aim_point()
+	if look_at != Vector3.INF:
+		_turn_towards(look_at, dt, state == State.COMBAT)
+	if state != State.PATROL or move_to == Vector3.INF:
+		buttons &= ~NetInput.WALK
+	elif state == State.PATROL:
+		buttons |= NetInput.WALK
+	if _crouch:
+		buttons |= NetInput.CROUCH
+	# Sprinting needs forward movement and no aiming or crouching.
+	if buttons & NetInput.SPRINT and (f.move.y > -0.5 or buttons & (NetInput.AIM | NetInput.CROUCH)):
+		buttons &= ~NetInput.SPRINT
+	# The recoil the weapon adds to the look, pulled back down like a player's mouse.
+	var r := body.weapon.recoil
+	f.yaw = wrapf(_yaw - deg_to_rad(r.y) * RECOIL_CONTROL, -PI, PI)
+	f.pitch = clampf(_pitch - deg_to_rad(r.x) * RECOIL_CONTROL, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+	f.buttons = buttons
+	return f
+
+
+# --- Perception ---------------------------------------------------------------
+
+func _perceive(enemies: Array, clear: Callable) -> void:
+	var eye := body.eye_position()
+	var forward := Basis(Vector3.UP, _yaw) * Vector3.FORWARD
+	var best: NetPlayer = null
+	var best_d := INF
+	for e: NetPlayer in enemies:
+		if not e.alive or (e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE):
+			continue
+		var chest := e.global_position + Vector3(0, e.eye_height() - 0.3, 0)
+		var to := chest - eye
+		var d := to.length()
+		if d > SIGHT_RANGE:
+			continue
+		var flat := Vector3(to.x, 0.0, to.z).normalized()
+		var in_cone := forward.angle_to(flat) < SIGHT_CONE
+		# Someone already being fought stays in view a little longer, out of the cone too.
+		if not (in_cone or d < NOTICE_RANGE or (e == target and d < SIGHT_RANGE * 0.5)):
+			continue
+		if d < best_d and clear.call(eye, chest):
+			best = e
+			best_d = d
+	_visible = best != null
+	if best:
+		if best != target or state != State.COMBAT:
+			# A new contact: reaction time, and the first aim is off by more the further it is.
+			_seen_for = 0.0
+			var spread := 0.08 + best_d * 0.0025
+			_aim_error = Vector2(_rng.randfn(0.0, spread), _rng.randfn(0.0, spread * 0.6))
+			_crouch = best_d > 20.0 and _rng.randf() < 0.4
+		target = best
+		last_known = best.global_position
+		_unseen_for = 0.0
+		_set_state(State.COMBAT)
+
+
+# --- Fighting -----------------------------------------------------------------
+
+## Buttons for this tick of a fight: aim, fire in bursts, reload.
+func _fight(dt: float) -> int:
+	var buttons := 0
+	if _visible:
+		_seen_for += dt
+	else:
+		_unseen_for += dt
+		if _unseen_for > LOSE_AFTER:
+			_crouch = false
+			_set_state(State.SEARCH)
+			_route = [last_known]
+			return 0
+	# The first aim error closes while the bot keeps the target in view; some shake stays.
+	_aim_error *= exp(-1.0 * dt)
+	var w := body.weapon
+	var dist := body.global_position.distance_to(last_known)
+	if dist > 14.0:
+		buttons |= NetInput.AIM
+	if w.ammo == 0 or (w.ammo < 8 and not _visible):
+		return buttons | NetInput.RELOAD
+	if not _visible or _seen_for < REACTION or w.is_reloading():
+		return buttons
+	# Fire only roughly on target: bursts, then a pause for the recoil to settle.
+	var on_target := absf(wrapf(_yaw - _desired_yaw(), -PI, PI)) < 0.08
+	if _pause > 0.0:
+		_pause -= dt
+	elif on_target:
+		if _fire_left <= 0.0:
+			_fire_left = _rng.randf_range(0.18, 0.45) if dist > 25.0 else _rng.randf_range(0.3, 0.7)
+		_fire_left -= dt
+		buttons |= NetInput.FIRE
+		if _fire_left <= 0.0:
+			_pause = _rng.randf_range(0.5, 1.1)
+	return buttons
+
+
+## Where to move in a fight: hold a distance band, sidestep, chase the last known place.
+func _combat_step(dt: float) -> Vector3:
+	var me := body.global_position
+	var to := last_known - me
+	to.y = 0.0
+	var d := to.length()
+	if not _visible:
+		return last_known
+	_strafe_left -= dt
+	if _strafe_left <= 0.0:
+		_strafe = [-1.0, 0.0, 1.0][_rng.randi() % 3]
+		_strafe_left = _rng.randf_range(0.6, 1.6)
+		if _crouch:
+			_strafe = 0.0
+	var dir := to.normalized() if d > 0.01 else Vector3.FORWARD
+	var side := dir.cross(Vector3.UP)
+	var want := side * _strafe
+	if d > FAR:
+		want += dir
+	elif d < NEAR:
+		want -= dir
+	if want.length() < 0.1:
+		return Vector3.INF
+	return me + want.normalized() * 2.0
+
+
+func _aim_point() -> Vector3:
+	if target == null:
+		return last_known + Vector3(0, 1.3, 0)
+	var chest := target.global_position + Vector3(0, target.eye_height() - 0.3, 0)
+	if not _visible:
+		chest = last_known + Vector3(0, 1.3, 0)
+	var to := chest - body.eye_position()
+	var yaw := atan2(-to.x, -to.z) + _aim_error.x
+	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _aim_error.y
+	return body.eye_position() + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3.FORWARD * 10.0
+
+
+func _desired_yaw() -> float:
+	var to := _aim_point() - body.eye_position()
+	return atan2(-to.x, -to.z)
+
+
+# --- Moving and looking -------------------------------------------------------
+
+func _turn_towards(point: Vector3, dt: float, fast: bool) -> void:
+	var to := point - body.eye_position()
+	if to.length() < 0.01:
+		return
+	var yaw := atan2(-to.x, -to.z)
+	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	var step := TURN_SPEED * dt * (1.0 if fast else 0.5)
+	var dy := wrapf(yaw - _yaw, -PI, PI)
+	_yaw = wrapf(_yaw + clampf(dy, -step, step), -PI, PI)
+	_pitch += clampf(pitch - _pitch, -step, step)
+
+
+## Local move input towards a world point, with a sidestep when the body has been stuck.
+func _move_towards(point: Vector3, dt: float) -> Vector2:
+	var me := body.global_position
+	var to := point - me
+	to.y = 0.0
+	if to.length() < 0.05:
+		return Vector2.ZERO
+	var dir := to.normalized()
+	var moved := Vector2(me.x - _last_pos.x, me.z - _last_pos.z).length()
+	_last_pos = me
+	_stuck = _stuck + dt if moved < 0.4 * dt else maxf(_stuck - dt, 0.0)
+	if _stuck > 0.6:
+		_sidestep = _rng.randf_range(0.6, 1.2) * (1.0 if _rng.randf() < 0.5 else -1.0)
+		_stuck = 0.0
+	if _sidestep != 0.0:
+		dir = (dir + dir.cross(Vector3.UP) * signf(_sidestep) * 1.5).normalized()
+		_sidestep = move_toward(_sidestep, 0.0, dt)
+	var local := Basis(Vector3.UP, _yaw).inverse() * dir
+	return Vector2(local.x, local.z)
+
+
+func _follow_route() -> Vector3:
+	var me := body.global_position
+	while not _route.is_empty():
+		var p: Vector3 = _route[0]
+		if Vector2(p.x - me.x, p.z - me.z).length() > 1.2:
+			return p
+		_route.pop_front()
+	return Vector3.INF
+
+
+func _new_patrol_goal(patrol: PackedVector3Array, route: Callable) -> void:
+	if patrol.is_empty():
+		return
+	_goal = patrol[_rng.randi() % patrol.size()]
+	_route = route.call(body.global_position, _goal) if route.is_valid() else [_goal]
+
+
+func _set_state(s: State) -> void:
+	if s == state:
+		return
+	state = s
+	_wait = 0.0
+	_fire_left = 0.0
+	if s == State.INVESTIGATE or s == State.SEARCH:
+		_route = [last_known]
+	elif s == State.PATROL:
+		_route.clear()

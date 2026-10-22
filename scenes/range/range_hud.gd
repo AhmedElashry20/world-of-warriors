@@ -5,6 +5,18 @@ extends CanvasLayer
 ## Presentation only; it never changes game state except leaving the range.
 
 const HITMARK_TIME := 0.28
+## Seconds the damage direction arc stays.
+const HURT_ARC_TIME := 1.2
+## Red at the screen edges: stronger with each hit, and a slow pulse while health is low.
+const VIGNETTE := """
+shader_type canvas_item;
+uniform float strength = 0.0;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p * vec2(1.0, 0.85));
+	COLOR = vec4(0.5, 0.0, 0.0, smoothstep(0.45, 1.3, r) * strength);
+}
+"""
 
 var session: Node
 
@@ -23,6 +35,8 @@ var _hit_kill := false
 var _damage_t := 0.0
 var _last_hp := NetPlayer.MAX_HP
 var _notice_t := 0.0
+var _vignette: ShaderMaterial
+var _pulse := 0.0
 
 
 func _ready() -> void:
@@ -31,6 +45,15 @@ func _ready() -> void:
 	root.layout_direction = Control.LAYOUT_DIRECTION_APPLICATION_LOCALE
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(root))
+
+	var edge := ColorRect.new()
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = VIGNETTE
+	_vignette = ShaderMaterial.new()
+	_vignette.shader = sh
+	edge.material = _vignette
+	root.add_child(UIKit.full_rect(edge))
 
 	_crosshair = Control.new()
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -128,6 +151,11 @@ func _process(dt: float) -> void:
 		if p.hp < _last_hp - 0.5:
 			_damage_t = 0.5
 		_last_hp = p.hp
+		# Low health: a slow heartbeat of red at the edges.
+		_pulse += dt * 5.0
+		var low := clampf(remap(p.hp, 40.0, 10.0, 0.0, 1.0), 0.0, 1.0) if p.alive else 0.0
+		var beat := low * (0.35 + 0.15 * sin(_pulse))
+		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
 		if not p.alive:
 			_center.text = tr("range.down")
 		elif _notice_t <= 0.0:
@@ -165,15 +193,15 @@ func _set_paused(on: bool) -> void:
 func _draw_overlay() -> void:
 	var size := _crosshair.size
 	var c := size * 0.5
-	if _damage_t > 0.0:
-		var a := _damage_t / 0.5 * 0.35
-		var edge := Color(0.6, 0.0, 0.0, a)
-		var w := size.x * 0.08
-		_crosshair.draw_rect(Rect2(0, 0, w, size.y), edge)
-		_crosshair.draw_rect(Rect2(size.x - w, 0, w, size.y), edge)
-		_crosshair.draw_rect(Rect2(0, 0, size.x, w * 0.6), edge)
-		_crosshair.draw_rect(Rect2(0, size.y - w * 0.6, size.x, w * 0.6), edge)
 	var p: NetPlayer = session.local_player
+	# Where the last hit came from: an arc round the crosshair, turning with the view.
+	var age := (Time.get_ticks_msec() - int(session.hurt_at)) / 1000.0
+	if p and p.alive and p.camera and session.hurt_from != Vector3.INF and age < HURT_ARC_TIME:
+		var to: Vector3 = p.camera.global_transform.basis.inverse() * (session.hurt_from - p.camera.global_position)
+		# Screen angle: 0 = up (in front), clockwise to the right.
+		var ang := atan2(to.x, -to.z)
+		var a := 1.0 - age / HURT_ARC_TIME
+		_crosshair.draw_arc(c, 130.0, ang - PI * 0.5 - 0.35, ang - PI * 0.5 + 0.35, 24, Color(0.85, 0.1, 0.05, 0.85 * a), 9.0)
 	if p == null or _pause.visible or not p.alive:
 		return
 	# Crosshair gap shows the real spread cone; it fades out while aiming down sights.
