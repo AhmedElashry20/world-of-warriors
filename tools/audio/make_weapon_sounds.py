@@ -188,8 +188,7 @@ def write(path, x):
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "assets/audio/weapons")
     out.mkdir(parents=True, exist_ok=True)
-    for i in range(4):
-        write(out / f"rifle_shot_{i + 1}.wav", rifle_shot(100 + i))
+    # Gunshots are recordings now (tools/audio/import_firearm_sounds.py).
     write(out / "dry_fire.wav", click(7, [2500, 5100], 0.004, 0.4, 0.08))
     write(out / "mag_out.wav", mag_out(11))
     write(out / "mag_in.wav", mag_in(12))
@@ -203,8 +202,7 @@ def main():
         write(out / f"impact_flesh_{i + 1}.wav", flesh(50 + i))
     for i in range(3):
         write(out / f"crack_{i + 1}.wav", crack(60 + i))
-        write(out / f"step_sand_{i + 1}.wav", footstep(70 + i, False))
-        write(out / f"step_stone_{i + 1}.wav", footstep(80 + i, True))
+        # Footsteps are Kenney recordings now (assets/audio/footsteps/).
     print("wrote", len(list(out.glob("*.wav"))), "files to", out)
 
 

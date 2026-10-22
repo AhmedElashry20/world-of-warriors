@@ -77,7 +77,9 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 
 | File(s) | What | Source |
 |---|---|---|
-| `assets/audio/weapons/*.wav` | Rifle shot (4 variants), dry fire, magazine out/in, bolt, hit markers (body, head), kill confirm, impacts (sand, concrete, flesh) | Synthesised by `tools/audio/make_weapon_sounds.py` (numpy). No third-party audio. Placeholder until licensed recordings are bought. |
+| `assets/audio/weapons/rifle_*.wav`, `pistol_*.wav` | Recorded gunshots, close and far takes (5.56 rifle, 9 mm pistol), trimmed, mono, 48 kHz by `tools/audio/import_firearm_sounds.py` | "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0, https://opengameart.org/content/the-free-firearm-sound-library (no firearm brand names in the game) |
+| `assets/audio/footsteps/*.ogg` | Recorded footsteps: concrete, snow (used for sand, pitched down), wood | Kenney "Impact Sounds" 1.0, CC0, https://kenney.nl/assets/impact-sounds (licence file in the folder) |
+| `assets/audio/weapons/*.wav` (the rest) | Dry fire, magazine out/in, bolt, hit markers, kill confirm, impacts, near-miss cracks | Synthesised by `tools/audio/make_weapon_sounds.py` (numpy), our own; to be replaced by recordings |
 | First-person rifle, hands, practice targets, tracers, muzzle flash, bullet holes | Built in code (`scenes/range/viewmodel.gd`, `range_fx.gd`, `range.gd`) | Placeholder geometry; replace with a rigged first-person rifle and arms. |
 
 Rule: every added asset records its source and licence in this file.

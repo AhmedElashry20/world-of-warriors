@@ -651,7 +651,7 @@ func _local_effects(res: Dictionary) -> void:
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
-		_fx.play_2d("rifle_shot_%d" % (randi() % 4 + 1), -2.0, 0.04)
+		_fx.gunshot("rifle", Vector3.ZERO, true)
 		if vm:
 			vm.fire(weapon_data, w.ads)
 		local_player.kick(deg_to_rad(weapon_data.camera_punch))
@@ -682,7 +682,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
 	_fx.muzzle_flash(muzzle, (end - origin).normalized())
 	_fx.shot(muzzle, end, surface, normal)
-	_fx.play_3d("rifle_shot_%d" % (randi() % 4 + 1), muzzle, 2.0)
+	_fx.gunshot("rifle", muzzle, false)
 
 
 func _update_target_visuals() -> void:

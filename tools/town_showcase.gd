@@ -58,6 +58,8 @@ func _run() -> void:
 		["gate_outside", Vector3(0, 0, 98), Vector3(0, 4, 70)],
 		# Outside the wall, towards the hills at the map edge (rock on their slopes).
 		["hills", Vector3(-20, 0, 92), Vector3(-60, 5, 128)],
+		# Standing right in front of a house wall (the rifle must not poke through it).
+		["wall_close", Vector3(30, 0, 5.2), Vector3(30, 1.5, 12)],
 	]
 	for v: Array in views:
 		await _view(r, bot, v[1], v[2])

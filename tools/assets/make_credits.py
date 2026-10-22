@@ -15,6 +15,9 @@ OUT = ROOT / "CREDITS.md"
 
 FIXED = [
     ("Godot Engine", "Juan Linietsky, Ariel Manzur and contributors", "https://godotengine.org", "MIT"),
+    ("The Free Firearm Sound Library (gunshot recordings)", "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+     "https://opengameart.org/content/the-free-firearm-sound-library", "CC0 1.0"),
+    ("Impact Sounds (footsteps)", "Kenney", "https://kenney.nl/assets/impact-sounds", "CC0 1.0"),
     ("IBM Plex Sans Arabic (font)", "IBM Corp.", "https://github.com/IBM/plex", "SIL Open Font License 1.1"),
 ]
 
@@ -57,12 +60,12 @@ def main():
         lines += ["", "## Textures (ambientCG)", "", "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
         for key, c in sorted(ambient.items()):
             lines.append(f"| {c['name']} (texture) | {', '.join(c['authors'])} | {c['source']} | {c['license']} |")
-    lines += ["", "## Engine and fonts", "", "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
+    lines += ["", "## Engine, fonts and sounds", "", "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
     for name, author, link, lic in FIXED:
         lines.append(f"| {name} | {author} | {link} | {lic} |")
     lines += ["", "## Made for this project", "",
-              "Procedural houses, town wall, stalls, terrain, grass, effects and the synthesised weapon",
-              "sounds were made for World of Warriors and need no credit.", ""]
+              "Procedural houses, town wall, stalls, terrain, grass, effects and the synthesised sound",
+              "effects (reload, hit markers, impacts, near-miss cracks) were made for World of Warriors.", ""]
     OUT.write_text("\n".join(lines))
     print(f"wrote {OUT.relative_to(ROOT)}: {len(lines)} lines")
 

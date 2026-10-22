@@ -59,3 +59,16 @@ fixed during the stage: walls lit as if facing away (normal z missing from compr
 
 Visual: `tools/stance_preview.gd` (other players standing, crouching, prone, leaning;
 `docs/screens/2026-10-22_movement/`).
+
+## 2026-10-22 evening (stage 4 part 1, branch stage-4-weapons, after the Mac restarted)
+
+| Suite | Result |
+|---|---|
+| Unit | `73 tests, 0 failed assertions` (new `test_audio.gd`: recorded gunshots and footsteps load as an exported game lists them, every chosen shot/step sound exists, synthesised shots and steps are gone) |
+| Network | `NET TEST PASS` |
+| Bots | `BOT TEST PASS` |
+| Movement | `MOVEMENT TEST PASS` |
+
+Not verified this time: the windowed fight with sound counters and the `wall_close` view did not
+finish (the Mac had just restarted: load average 115–270, swap 8 of 9 GB in use); the wall fix
+(rifle pulled back near walls) is untested by eye. Listening checks need a person.

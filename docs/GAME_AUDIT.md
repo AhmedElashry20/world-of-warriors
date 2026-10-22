@@ -61,6 +61,23 @@ Status: Done, Partial, Missing, Blocked (by this machine's GPU or a missing acco
 | Mobile | Android/iOS build | Partial | export templates installed; preset and ETC2/ASTC import pending |
 | Network | Dedicated headless server, prediction, anti-cheat basics | Done | `--wow-server`, input clamping, fire-rate tests |
 
+## Findings with evidence (format of WOW_MASTER_DIRECTIVE_GODOT4_IMPROVED.md)
+
+Priority P0–P5 as in that directive; severity Critical/High/Medium/Low; cause marked confirmed
+(C) or suspected (S). Status as of the stage named.
+
+| # | Path | Symptom | P / severity | Evidence | Cause | Fix | Verification | Status |
+|---|---|---|---|---|---|---|---|---|
+| F1 | `scenes/maps/najdi_house.gd` | Houses are closed blocks; no indoor fighting | P3 / High | town screenshots `docs/screens/2026-10-22_*` | C: box kit without openings | enterable building kit (stage 5) | walk inside in `tools/town_showcase.gd` views | open |
+| F2 | `data/weapons/` | One weapon, no switching | P2 / High | single `rifle.tres` | C | sidearm + switching (stage 4) | `tests/unit/test_weapon.gd` additions | open |
+| F3 | `assets/audio/weapons/` | Synthesised gunshots | P2 / High | `docs/ASSETS.md` row for the folder | C | CC0 recordings (downloaded) | listen in game; sound counters in fight showcase | open |
+| F4 | `scenes/range/viewmodel.gd` | Rifle pokes through walls when standing at one | P1 / Medium | PROGRESS.md known defect since 2026-10-20 | C: viewmodel drawn at fixed pose | pull back and lower near walls | `wall_close` view in `tools/town_showcase.gd` | fixed in stage 4 branch |
+| F5 | `scenes/range/soldier_model.gd` | Crouching soldiers raised their arms | P1 / Medium | `docs/screens/2026-10-22_movement/stances_front_before_crouch_fix.png` | C: rifle pivot at standing height | pivot lowers with crouch | `tools/stance_preview.gd` | fixed (stage 3) |
+| F6 | `scenes/maps/building.gdshader` | Walls lit as if facing away | P1 / High | first stage-2 render | C: normal z missing from 2-channel maps | rebuild z | before/after views | fixed (stage 2) |
+| F7 | `project.godot` renderer | No GI/SSAO/SSR/volumetric fog | P1 / Medium | Forward+/Mobile fail on this GPU (DECISIONS 2026-10-20) | C | document; test Mobile renderer on a phone (stage 10) | phone build | blocked here |
+| F8 | exit of `tools/town_showcase.gd` | "Texture leaked 87,380 bytes" on quit | P4 / Low | town showcase logs, stage 1 | S: exit order after `leave()` keeps the grass texture alive | free the map before quitting | log shows no leak | open |
+| F9 | machine | Frame-rate runs unreliable | — | swap 13–14 GB used, load 16–52 | C: training script, VM | measure when quiet | PERFORMANCE_AUDIT | blocked by machine state |
+
 ## Weakest areas, in order of impact on what the player sees and feels
 
 1. **Buildings are closed boxes**: no interiors, so no indoor or multi-floor fighting, which is

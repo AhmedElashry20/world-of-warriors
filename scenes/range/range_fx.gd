@@ -14,7 +14,10 @@ const MAX_VOICES_3D := 12
 const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
 const MAX_STEP_VOICES := 6
-const SOUND_DIR := "res://assets/audio/weapons/"
+## Sound folders: weapons (recorded CC0 gunshots and our own effects) and footsteps (Kenney, CC0).
+const SOUND_DIRS: Array[String] = ["res://assets/audio/weapons/", "res://assets/audio/footsteps/"]
+## Beyond this distance other players' shots use the far recording (echo, less crack).
+const FAR_SHOT := 45.0
 
 static var _flash_mat: StandardMaterial3D
 static var _pool_mat: StandardMaterial3D
@@ -65,9 +68,7 @@ static func flash_material() -> StandardMaterial3D:
 
 
 func _ready() -> void:
-	for f in DirAccess.get_files_at(SOUND_DIR):
-		if f.ends_with(".wav"):
-			_sounds[f.get_basename()] = load(SOUND_DIR + f)
+	_sounds = load_sounds()
 	var tmat := StandardMaterial3D.new()
 	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tmat.albedo_color = Color(1.6, 1.25, 0.7)
@@ -274,7 +275,7 @@ func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -
 
 ## One footstep at `at`: sand or stone, at the given loudness.
 func step(at: Vector3, hard: bool, volume_db: float) -> void:
-	var s: AudioStream = _sounds.get("step_%s_%d" % ["stone" if hard else "sand", randi() % 3 + 1])
+	var s: AudioStream = _sounds.get(step_sound(hard))
 	if s == null:
 		return
 	var v := _steps[_step_i]
@@ -282,9 +283,42 @@ func step(at: Vector3, hard: bool, volume_db: float) -> void:
 	v.stream = s
 	v.global_position = at
 	v.volume_db = volume_db
-	v.pitch_scale = randf_range(0.9, 1.1)
+	v.pitch_scale = randf_range(0.92, 1.08) if hard else randf_range(0.78, 0.9)
 	v.play()
 	played["step_stone" if hard else "step_sand"] = played.get("step_stone" if hard else "step_sand", 0) + 1
+
+
+## Every sound in SOUND_DIRS by name (file name without extension).
+static func load_sounds() -> Dictionary:
+	var out := {}
+	for dir in SOUND_DIRS:
+		# An exported game lists "x.wav.import" (or ".remap") instead of the source file.
+		for f in DirAccess.get_files_at(dir):
+			var file := f.trim_suffix(".import").trim_suffix(".remap")
+			if file.get_extension() in ["wav", "ogg"] and not out.has(file.get_basename()):
+				out[file.get_basename()] = load(dir + file)
+	return out
+
+
+## Which recording a shot of weapon `kind` uses, heard from `distance` metres (0: our own).
+static func gunshot_sound(kind: String, distance: float) -> String:
+	return kind + ("_far" if distance > FAR_SHOT else "_close")
+
+
+## Which recording a footstep uses: concrete on stone; on sand, the crunch of snow played lower.
+static func step_sound(hard: bool) -> String:
+	return "footstep_%s_%03d" % ["concrete" if hard else "snow", randi() % 5]
+
+
+## A gunshot of weapon `kind` ("rifle", "pistol"): our own in 2D, others' at the muzzle, with
+## the far recording when the listener is beyond FAR_SHOT.
+func gunshot(kind: String, at: Vector3, own: bool) -> void:
+	if own:
+		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04)
+		return
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(at) if cam else 0.0
+	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04)
 
 
 func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03) -> void:

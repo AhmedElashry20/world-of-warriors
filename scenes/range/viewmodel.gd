@@ -20,6 +20,11 @@ const HIP_OFFSET := Vector3(0.19, -0.1, -0.2)
 const HIP_ROT := Vector3(0.04, 0.09, 0.07)
 const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
+## Close to a wall: the rifle comes back towards the chest and points down and inwards.
+const WALL_OFFSET := Vector3(-0.04, -0.06, 0.22)
+const WALL_ROT := Vector3(-0.75, 0.35, 0.2)
+## Rifle reach from the eye: a wall nearer than this would be inside the model.
+const WALL_REACH := 0.95
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
 ## Like most shooters, the shoulders sit a little ahead of the eye so both hands reach the rifle.
 const SHOULDERS := Vector3(0.0, -0.27, -0.1)
@@ -56,6 +61,9 @@ var _sway := Vector2.ZERO
 var _look_delta := Vector2.ZERO
 var _bob_phase := 0.0
 var _sprint := 0.0
+## 0..1: how close a wall is in front of the rifle (it is pulled back and lowered, instead of
+## poking through the wall).
+var _wall := 0.0
 var _reload_total := 0.0
 
 
@@ -121,9 +129,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_reload_total = 0.0
 	var dip := sin(clampf(reload, 0.0, 1.0) * PI)
 
+	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
+	var wall := ease(_wall, -1.5)
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
+	pose += WALL_OFFSET * wall
 	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
-	rotation = HIP_ROT * (1.0 - ads) + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
+	rotation = HIP_ROT * (1.0 - ads) + WALL_ROT * wall + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03)
 	# Magazine drops out in the first half of the reload and seats in the second; the left hand
@@ -144,6 +155,20 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 			_lit.erase(_flash)
 		for m in _lit:
 			m.material_overlay = _glow_material() if _lit_on else null
+
+
+## 0..1 for how far a wall in front of the eye reaches into the rifle (presentation only: shots
+## still leave from the eye, as the server sees them).
+func _wall_ahead(player: NetPlayer) -> float:
+	var cam := player.camera
+	if cam == null or not cam.is_inside_tree():
+		return 0.0
+	var from := cam.global_position
+	var to := from - cam.global_basis.z * WALL_REACH
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+	if hit.is_empty():
+		return 0.0
+	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.3) / (WALL_REACH - 0.3), 0.0, 1.0)
 
 
 ## The shoulders stay put under the camera while the rifle moves in front of them.
