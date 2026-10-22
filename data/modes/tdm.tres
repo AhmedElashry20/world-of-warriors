@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MatchRules" format=3]
+
+[ext_resource type="Script" path="res://core/match/match_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+team_size = 4
+score_limit = 30
+time_limit = 480.0
+warmup = 5.0
+results = 10.0
+respawn_time = 3.0
+friendly_fire = false

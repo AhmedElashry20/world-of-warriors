@@ -94,6 +94,9 @@ func _ready() -> void:
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	# Two lines rather than running off the screen.
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 200
 	# The keyboard keys mean nothing on a phone (kept in the layout so the ammo stays put).
 	if TouchControls.wanted():
 		hint.modulate.a = 0.0
@@ -125,6 +128,9 @@ func _ready() -> void:
 	box.add_child(UIKit.label("range.title", &"Heading"))
 	box.add_child(UIKit.button("range.resume", func() -> void: _set_paused(false), &"Primary"))
 	box.add_child(UIKit.button("range.leave", func() -> void: session.leave(), &"Ghost"))
+	var match_hud := MatchHud.new()
+	match_hud.session = session
+	root.add_child(UIKit.full_rect(match_hud))
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
 

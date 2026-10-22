@@ -69,6 +69,11 @@ Visual: `tools/stance_preview.gd` (other players standing, crouching, prone, lea
 | Bots | `BOT TEST PASS` |
 | Movement | `MOVEMENT TEST PASS` |
 
+Later the same evening (stage 7, team deathmatch): unit `76 tests, 0 failed assertions`
+(new `test_tdm.gd`), network, bots and movement PASS, new `tests/run_match_tests.gd`
+`18 checks, 0 failed`. The windowed match in the town (`--wow-match-shots`) played by bots
+counted rifle_close 107, rifle_far 106, crack 28 and 493 footsteps.
+
 Not verified this time: the windowed fight with sound counters and the `wall_close` view did not
 finish (the Mac had just restarted: load average 115–270, swap 8 of 9 GB in use); the wall fix
 (rifle pulled back near walls) is untested by eye. Listening checks need a person.

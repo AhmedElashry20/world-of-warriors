@@ -1,0 +1,225 @@
+extends SceneTree
+## Team deathmatch over the network: one server and two clients over real ENet sockets in one
+## process (as run_net_tests.gd; range scripts are only used untyped, see that file). Teams of four filled with bots, every team spawn point on open
+## ground, no friendly fire, kills score and reach the clients with the kill feed, the match ends
+## at the score limit and starts again, and a bot takes the place of a player who leaves.
+##   godot --headless --path . --script res://tests/run_match_tests.gd
+
+const RANGE := "res://scenes/range/range.tscn"
+
+var _failures: PackedStringArray = []
+var _checks := 0
+var _server: Node
+var _a: Node
+var _b: Node
+var _feed_a: Array = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _spawn_points_clear("town")
+	var port := 20000 + randi() % 20000
+	_server = _make_side("Server", "server", port, "range")
+	await _frames(5)
+	check(_server.tdm != null, "the server runs a team match")
+	await _spawn_points_clear_in(_server)
+	_a = _make_side("ClientA", "client", port, "")
+	_b = _make_side("ClientB", "client", port, "")
+	_a.kill_feed.connect(func(k: int, v: int, h: bool) -> void: _feed_a.append([k, v, h]))
+	var joined := await _wait_until(func() -> bool:
+		return _a.local_player != null and _b.local_player != null and _a.tdm != null and _a.tdm.teams.size() == 8, 25.0)
+	check(joined, "both clients joined and see the team roster")
+	if not joined:
+		_finish()
+		return
+	var m: TdmMatch = _server.tdm
+	var ia: int = _id(_a)
+	var ib: int = _id(_b)
+	check(m.team_of(ia) != m.team_of(ib), "the two players are on different teams")
+	check(_server.players.size() == 8 and m._count(0) == 4 and m._count(1) == 4, "4 v 4 with six bots (%d bodies)" % _server.players.size())
+	check(_a.tdm.team_of(ia) == m.team_of(ia) and _a.tdm.team_of(-1) == m.team_of(-1), "clients get the same teams as the server")
+	check(_closest_pair() > 1.0, "no two players start on the same spot (closest %.2f m)" % _closest_pair())
+
+	# Warm-up: bots hold still and nobody can be hurt.
+	var bot_at := _bot_positions()
+	await _seconds(1.0)
+	var still := true
+	var now := _bot_positions()
+	for id in bot_at:
+		still = still and (now[id] as Vector3).distance_to(bot_at[id]) < 0.05
+	check(m.phase == TdmMatch.Phase.WARMUP and still, "bots hold still during the warm-up")
+
+	m.clock = 0.05
+	var playing := await _wait_until(func() -> bool: return _a.tdm.phase == TdmMatch.Phase.PLAYING, 3.0)
+	check(playing, "play starts and the clients know it")
+	for id in _server._bots.keys():
+		_server._bots.erase(id)
+
+	var pa: Variant = _server.players[ia]
+	var mate: Variant = _a_bot(m.team_of(ia))
+	var foe: Variant = _a_bot(1 - m.team_of(ia))
+	await _place_in_front(pa, mate)
+	var mate_hp: float = mate.hp
+	for i in 3:
+		_shoot(pa, mate)
+	check(mate.hp == mate_hp and mate.alive, "bullets pass a teammate (hp %.0f)" % mate.hp)
+	await _place_in_front(pa, foe)
+	for i in 12:
+		if foe.alive:
+			_shoot(pa, foe)
+	var team_a := m.team_of(ia)
+	check(not foe.alive and m.scores[team_a] == 1 and m.stats[ia][0] == 1, "killing an enemy scores for the team (%s)" % [m.scores])
+	var told := await _wait_until(func() -> bool: return _a.tdm.scores[team_a] == 1 and not _feed_a.is_empty(), 3.0)
+	check(told and _feed_a[0][0] == ia and _feed_a[0][1] == foe.peer_id, "client A sees the score and the kill in the feed")
+
+	# The match ends at the score limit, shows the result, then starts again.
+	m.rules = m.rules.duplicate()
+	m.rules.score_limit = 2
+	m.rules.results = 1.0
+	var foe2: Variant = _a_bot(1 - team_a, foe)
+	await _place_in_front(pa, foe2)
+	for i in 12:
+		if foe2.alive:
+			_shoot(pa, foe2)
+	var ended := await _wait_until(func() -> bool: return _a.tdm.phase == TdmMatch.Phase.RESULTS, 3.0)
+	check(ended and _a.tdm.winner == team_a, "the score limit ends the match and A's team wins")
+	var again := await _wait_until(func() -> bool: return _a.tdm.phase == TdmMatch.Phase.WARMUP and _a.tdm.round == 2, 4.0)
+	check(again and _a.tdm.scores[0] == 0 and _a.tdm.scores[1] == 0, "a new match starts with the score at zero")
+	check(foe.alive and foe2.alive, "everyone is back for the new match")
+	check(_closest_pair() > 1.0, "a new match spreads everyone over the spawn points (closest %.2f m)" % _closest_pair())
+
+	# Leaving: a bot takes the place.
+	_b.multiplayer.multiplayer_peer.close()
+	var filled := await _wait_until(func() -> bool:
+		return not m.teams.has(ib) and _server.players.size() == 8 and m._count(0) == 4 and m._count(1) == 4, 4.0)
+	check(filled, "a bot takes the place of the player who left")
+	_finish()
+
+
+## Every team spawn point of `map` stands on ground with room for a body.
+func _spawn_points_clear(map: String) -> void:
+	var side := _make_side("Spawns_" + map, "server", 20000 + randi() % 20000, map)
+	await _frames(3)
+	await _spawn_points_clear_in(side)
+	side.multiplayer.multiplayer_peer.close()
+	side.get_parent().queue_free()
+	await _frames(2)
+
+
+func _spawn_points_clear_in(side: Node) -> void:
+	var space: PhysicsDirectSpaceState3D = side.get_world_3d().direct_space_state
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.35
+	shape.height = 1.7
+	var bad: PackedStringArray = []
+	for team: Array in side.TEAM_SPAWNS[side.map_name]:
+		for pt: Vector3 in team:
+			var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 2.0, pt + Vector3.DOWN * 3.0, 1))
+			if down.is_empty() or absf(pt.y - down["position"].y) > 0.7:
+				bad.append("%s no ground" % pt)
+				continue
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = shape
+			q.collision_mask = 1
+			q.transform = Transform3D(Basis(), down["position"] + Vector3.UP * 0.95)
+			if not space.intersect_shape(q, 1).is_empty():
+				bad.append("%s blocked" % pt)
+	check(bad.is_empty(), "%s: every team spawn point is on open ground %s" % [side.map_name, bad])
+
+
+## The smallest distance between two players on the server.
+func _closest_pair() -> float:
+	var ps: Array = _server.players.values()
+	var best := INF
+	for i in ps.size():
+		for j in range(i + 1, ps.size()):
+			best = minf(best, (ps[i].global_position as Vector3).distance_to(ps[j].global_position))
+	return best
+
+
+func _bot_positions() -> Dictionary:
+	var out := {}
+	for id in _server.players:
+		if id < 0:
+			out[id] = (_server.players[id] as Node3D).global_position
+	return out
+
+
+func _a_bot(team: int, skip: Variant = null) -> Variant:
+	for id in _server.players:
+		var p: Variant = _server.players[id]
+		if id < 0 and _server.tdm.team_of(id) == team and p != skip:
+			return p
+	return null
+
+
+## Puts `target` 6 m in front of `shooter` on open ground and lets the lag-compensation history
+## catch up.
+func _place_in_front(shooter: Variant, target: Variant) -> void:
+	shooter.global_position = Vector3(0, shooter.global_position.y, 12)
+	target.global_position = Vector3(0, shooter.global_position.y, 6)
+	await _frames(12)
+
+
+func _shoot(shooter: Variant, target: Variant) -> void:
+	var to: Vector3 = (target.global_position + Vector3.UP * 1.2) - shooter.eye_position()
+	var d := to.normalized()
+	_server._server_shot(shooter, Vector2(atan2(-d.x, -d.z), asin(d.y)), float(_server._tick))
+
+
+func _make_side(side_name: String, mode: String, port: int, map: String) -> Node:
+	var vp := SubViewport.new()
+	vp.name = side_name
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var r: Node = load(RANGE).instantiate()
+	r.mode = mode
+	r.port = port
+	r.map_name = map
+	r.match_mode = "tdm"
+	r.ui_enabled = false
+	r.input_source = func() -> NetInput: return NetInput.new()
+	vp.add_child(r)
+	return r
+
+
+func _id(side: Node) -> int:
+	return side.multiplayer.get_unique_id()
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("MATCH TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _seconds(s: float) -> void:
+	await create_timer(s).timeout
+
+
+func _wait_until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()

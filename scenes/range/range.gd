@@ -22,8 +22,10 @@ extends Node3D
 signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
 signal hit_confirmed(head: bool, killed: bool)
+## Team match: someone was killed (for the kill feed).
+signal kill_feed(killer: int, victim: int, head: bool)
 
-const PROTOCOL := 5
+const PROTOCOL := 6
 const MAPS := ["range", "town"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -45,6 +47,20 @@ const PEER_TIMEOUT_MAX_MS := 30000
 const MAP_HALF := 75.0
 const WEAPON := "res://data/weapons/rifle.tres"
 const RESPAWN_TIME := 3.0
+const MATCH_RULES := "res://data/modes/tdm.tres"
+const MATCH_MODES := ["ffa", "tdm"]
+## Spawning: enemies further than this count as far enough; a point with someone within
+## SPAWN_ROOM is taken.
+const SPAWN_SAFE := 60.0
+const SPAWN_ROOM := 1.2
+## Team spawn areas per map: [team 0 points, team 1 points]. Each team starts at its own end; a
+## respawn picks the point furthest from the nearest living enemy.
+const TEAM_SPAWNS := {
+	"town": [[Vector3(-62, 0.1, -1), Vector3(-62, 0.1, 1.5), Vector3(-55, 0.1, 0), Vector3(-48, 0.1, -1.5), Vector3(-1.5, 0.1, -62), Vector3(1.5, 0.1, -55)],
+		[Vector3(62, 0.1, 1), Vector3(62, 0.1, -1.5), Vector3(55, 0.1, 0), Vector3(48, 0.1, 1.5), Vector3(1.5, 0.1, 62), Vector3(-1.5, 0.1, 55)]],
+	"range": [[Vector3(-6, 0.5, 26), Vector3(0, 0.5, 28), Vector3(6, 0.5, 26), Vector3(-14, 0.5, 30), Vector3(14, 0.5, 30)],
+		[Vector3(-8, 0.5, -50), Vector3(6, 0.5, -48), Vector3(30, 0.5, -40), Vector3(-32, 0.5, -40), Vector3(0, 0.5, -44)]],
+}
 ## Half a second: shots are checked against where targets were up to this far in the past.
 const MAX_REWIND_TICKS := 30
 ## Practice targets: steel silhouettes with the same hitboxes as a standing player.
@@ -65,6 +81,11 @@ const RANGE_PATROL: Array[Vector3] = [Vector3(-13, 0, -8), Vector3(14, 0, -9), V
 @export var map_name := ""
 ## Light preset (TimeOfDay.NAMES), chosen by the server (--wow-time=...) and sent to clients.
 var time_of_day := "noon"
+## "ffa" (everyone against everyone, the default) or "tdm" (team deathmatch, --wow-match=tdm),
+## chosen by the server and sent to clients.
+var match_mode := "ffa"
+## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
+var tdm: TdmMatch
 @export var address := "127.0.0.1"
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
@@ -105,6 +126,8 @@ var _was_capturing := false
 var _prone_on := false
 var _hold_fire := false
 var _look_pitch := 0.0
+## Where our player was last frame, to notice a respawn (see _face_after_spawn).
+var _spawn_seen := Vector3.INF
 ## Client side interpolation: peer id -> Array of [server_time, state].
 var _history: Dictionary = {}
 var _latest_server_time := -1.0
@@ -150,6 +173,9 @@ func _ready() -> void:
 	var t := String(GameState.cli.get("time", time_of_day))
 	if t in TimeOfDay.NAMES:
 		time_of_day = t
+	var mm := String(GameState.cli.get("match", GameState.net_launch.get("match", match_mode)))
+	if mm in MATCH_MODES:
+		match_mode = mm
 	# A client builds the world once the server has told it which map is running.
 	if mode != "client":
 		_build_world()
@@ -226,10 +252,19 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
+	if match_mode == "tdm":
+		tdm = TdmMatch.new(load(MATCH_RULES))
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
 		_peers[1].player = p
+		if tdm:
+			tdm.join(1)
+			p.global_position = _team_spawn(tdm.team_of(1))
+	if tdm:
+		_balance_bots()
+		_set_status("range.connected")
+		return
 	if bot_count < 0:
 		bot_count = int(GameState.cli.get("bots", RANGE_BOTS if map_name == "range" else 0)) if ui_enabled else 0
 	for i in bot_count:
@@ -239,7 +274,7 @@ func _start_server() -> void:
 
 func _add_bot(id: int) -> void:
 	var p := _spawn(id, false)
-	p.global_position = _bot_spawn(-id - 1)
+	p.global_position = _team_spawn(tdm.team_of(id)) if tdm else _bot_spawn(-id - 1)
 	p.yaw = PI
 	_peers[id] = _Peer.new()
 	_peers[id].player = p
@@ -254,12 +289,55 @@ func _bot_spawn(i: int) -> Vector3:
 	return gates[i % gates.size()] + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2))
 
 
-## One tick of every bot: its brain decides an input frame, simulated like a player's.
-func _run_bots(dt: float) -> void:
-	var humans := []
+## Team match: adds and removes bots so both teams have the rules' team size.
+func _balance_bots() -> void:
+	var lowest := -1
 	for id in players:
-		if id > 0:
-			humans.append(players[id])
+		lowest = mini(lowest, id - 1)
+	var change := tdm.balance_bots(lowest)
+	for id: int in change["added"]:
+		_add_bot(id)
+	for id: int in change["removed"]:
+		_bots.erase(id)
+		_peers.erase(id)
+		_despawn(id)
+
+
+## A free spawn point of `team`, as far as possible from the nearest living enemy (no
+## spawn-trapping). A point someone already stands on is taken only when all are, so a whole team
+## spawning at once gets one point each.
+func _team_spawn(team: int) -> Vector3:
+	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
+	var best: Vector3 = points[0]
+	var best_score := -INF
+	for pt: Vector3 in points:
+		var nearest := SPAWN_SAFE
+		var taken := false
+		for id in players:
+			var p: NetPlayer = players[id]
+			var d := p.global_position.distance_to(pt)
+			taken = taken or (p.alive and d < SPAWN_ROOM)
+			if p.alive and tdm and tdm.team_of(id) != team:
+				nearest = minf(nearest, d)
+		var score := nearest - (1000.0 if taken else 0.0) + randf() * 0.5
+		if score > best_score:
+			best = pt
+			best_score = score
+	return best
+
+
+## Who a bot fights: the other team in a team match, the humans otherwise.
+func _bot_enemies(bot_id: int) -> Array:
+	var out := []
+	for id in players:
+		if (tdm and tdm.enemies(bot_id, id)) or (tdm == null and id > 0):
+			out.append(players[id])
+	return out
+
+
+## One tick of every bot: its brain decides an input frame, simulated like a player's. In a team
+## match they stand still outside play (warm-up, results).
+func _run_bots(dt: float) -> void:
 	var patrol := PackedVector3Array(RANGE_PATROL)
 	var route := Callable()
 	if map is TownMap:
@@ -271,7 +349,10 @@ func _run_bots(dt: float) -> void:
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		var ps: _Peer = _peers[id]
-		var f := brain.think(dt, humans, clear, patrol, route)
+		var f := brain.think(dt, _bot_enemies(id), clear, patrol, route)
+		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
+			f = NetInput.new()
+			f.yaw = brain.body.yaw
 		f.seq = ps.last_done + 1
 		_run_server_input(brain.body, f, dt, float(_tick))
 		ps.last_done = f.seq
@@ -282,7 +363,7 @@ func _on_peer_connected(id: int) -> void:
 		# The player body is created after the hello with a matching protocol.
 		_peers[id] = _Peer.new()
 		_relax_timeout(id)
-		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day)
+		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode)
 
 
 func _relax_timeout(id: int) -> void:
@@ -296,6 +377,9 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	_peers.erase(id)
 	_despawn(id)
+	if tdm:
+		tdm.leave(id)
+		_balance_bots()
 	print("[range:%s] peer %d left (%d players)" % [mode, id, players.size()])
 
 
@@ -312,6 +396,10 @@ func _rpc_hello(version: Variant) -> void:
 		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(id)
 		return
 	ps.player = _spawn(id, false)
+	if tdm:
+		tdm.join(id)
+		ps.player.global_position = _team_spawn(tdm.team_of(id))
+		_balance_bots()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
 
 
@@ -355,12 +443,21 @@ func _server_tick(dt: float) -> void:
 		_local_effects(_run_server_input(local_player, f, dt, float(_tick)))
 	_run_bots(dt)
 	_tick += 1
+	if tdm:
+		var started := tdm.tick(dt)
+		# A new match and the start of play put everyone back at their team's end.
+		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
+			for id in players:
+				(players[id] as NetPlayer).respawn(_team_spawn(tdm.team_of(id)))
 	for id in players:
 		var p: NetPlayer = players[id]
 		if not p.alive:
 			p.respawn_left -= dt
 			if p.respawn_left <= 0.0:
-				p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
+				if tdm:
+					p.respawn(_team_spawn(tdm.team_of(id)))
+				else:
+					p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
 		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
 	if townsfolk:
 		var bodies := PackedVector3Array()
@@ -383,7 +480,7 @@ func _server_tick(dt: float) -> void:
 				var s := ps.player.snapshot()
 				s.append(ps.last_done)
 				states.append(s)
-		_rpc_snapshot.rpc(_tick, states, _target_states())
+		_rpc_snapshot.rpc(_tick, states, _target_states(), _match_state())
 		_update_target_visuals()
 
 
@@ -405,8 +502,10 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 	var best := {}
 	for id in players:
 		var p: NetPlayer = players[id]
-		# Bots do not shoot each other.
-		if p == shooter or not p.alive or (shooter.peer_id < 0 and id < 0):
+		if p == shooter or not p.alive:
+			continue
+		# Team match: bullets pass teammates. Free-for-all: bots do not shoot each other.
+		if (tdm and not tdm.can_damage(shooter.peer_id, id)) or (tdm == null and shooter.peer_id < 0 and id < 0):
 			continue
 		var pose := p.history.sample(vt)
 		if pose.is_empty() or not pose[2]:
@@ -440,7 +539,12 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 			killed = v.hp <= 0.0
 			if killed:
 				v.alive = false
-				v.respawn_left = RESPAWN_TIME
+				v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+				if tdm:
+					tdm.on_kill(shooter.peer_id, v.peer_id)
+					_rpc_kill.rpc(shooter.peer_id, v.peer_id, best["head"])
+					if mode == "host":
+						kill_feed.emit(shooter.peer_id, v.peer_id, best["head"])
 			surface = RangeFx.Surface.FLESH
 		else:
 			var t: Array = _targets[best["target"]]
@@ -452,8 +556,8 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 			surface = RangeFx.Surface.CONCRETE
 		_notify_hit(shooter.peer_id, best["head"], killed)
 	var end := origin + dir * dist
-	if shooter.peer_id > 0:
-		for id in _bots:
+	for id in _bots:
+		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
 			_bots[id].hear_shot(shooter.global_position, shooter)
 	if townsfolk:
 		townsfolk.hear_shot(shooter.global_position)
@@ -480,6 +584,23 @@ func _notify_hit(peer: int, head: bool, killed: bool) -> void:
 		hit_confirmed.emit(head, killed)
 	else:
 		_rpc_hit.rpc_id(peer, head, killed)
+
+
+## Team match state for snapshots: TdmMatch.to_array() + [[id, team, kills, deaths], ...];
+## empty in free-for-all.
+func _match_state() -> Array:
+	if tdm == null:
+		return []
+	var roster := []
+	for id in tdm.teams:
+		var st: Array = tdm.stats.get(id, [0, 0])
+		roster.append([id, tdm.teams[id], st[0], st[1]])
+	return tdm.to_array() + [roster]
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_kill(killer: int, victim: int, head: bool) -> void:
+	kill_feed.emit(killer, victim, head)
 
 
 func _target_states() -> Array:
@@ -539,14 +660,15 @@ func _on_connected() -> void:
 
 ## The server's first message: which map to build. The hello goes out once it is built.
 @rpc("authority", "call_remote", "reliable")
-func _rpc_welcome(version: int, server_map: String, server_time: String) -> void:
-	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES:
+func _rpc_welcome(version: int, server_map: String, server_time: String, server_match: String) -> void:
+	if version != PROTOCOL or not server_map in MAPS or not server_time in TimeOfDay.NAMES or not server_match in MATCH_MODES:
 		_set_status("range.version_mismatch")
 		multiplayer.multiplayer_peer.close()
 		return
 	if map == null:
 		map_name = server_map
 		time_of_day = server_time
+		match_mode = server_match
 		_build_world()
 		_apply_graphics()
 	_rpc_hello.rpc_id(1, PROTOCOL)
@@ -576,7 +698,16 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_snapshot(tick: int, states: Array, targets: Array) -> void:
+func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array) -> void:
+	if match_state.size() == 7:
+		if tdm == null:
+			tdm = TdmMatch.new(load(MATCH_RULES))
+		tdm.from_array(match_state.slice(0, 6))
+		tdm.teams.clear()
+		tdm.stats.clear()
+		for r: Array in match_state[6]:
+			tdm.teams[r[0]] = r[1]
+			tdm.stats[r[0]] = [r[2], r[3]]
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return
@@ -776,10 +907,26 @@ func _process(dt: float) -> void:
 		_interpolate_remotes(dt)
 	if _fx:
 		_footsteps()
+	_face_after_spawn()
 	for t in _targets:
 		var n: Node3D = t[4]
 		if n:
 			n.rotation.x = lerpf(n.rotation.x, -1.45 if n.get_meta("down", false) else 0.0, 1.0 - exp(-12.0 * dt))
+
+
+## Team match: after a respawn (back alive, or moved far in one frame) our view turns to the
+## middle of the map instead of whatever wall the last life ended facing.
+func _face_after_spawn() -> void:
+	var p := local_player
+	if tdm == null or p == null:
+		return
+	var at := p.global_position if p.alive else Vector3.INF
+	if p.alive and (_spawn_seen == Vector3.INF or at.distance_to(_spawn_seen) > 4.0):
+		var to := Vector3(-at.x, 0.0, -at.z)
+		if to.length() > 1.0:
+			_look_yaw = atan2(-to.x, -to.z)
+			_look_pitch = 0.0
+	_spawn_seen = at
 
 
 ## A step sound each stride for everyone on the ground: sand or stone from the ground under

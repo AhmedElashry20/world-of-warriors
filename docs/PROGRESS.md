@@ -354,3 +354,50 @@ from the ground, by stride and stance, own voices); a crack and whiz when a shot
 **Mobile (checked on this Mac)**: Java 17, Android Studio with SDK/NDK and Xcode are installed;
 missing are the Godot 4.7.2 export templates, an export preset, and touch controls (input is
 keyboard, mouse and gamepad only).
+
+## 2026-10-22 — Recorded sounds (stage 4, part 1) and team deathmatch (stage 7)
+
+**Completed**
+- Gunshots are recordings from The Free Firearm Sound Library (CC0): a close take for our own
+  and near shots, a far take beyond 45 m, one shot per clip (`tools/audio/import_firearm_sounds.py`).
+  Footsteps are Kenney Impact Sounds (CC0). The synthesised shots and steps are removed. Sounds
+  also load when a folder lists only `.import` files, as in an exported game.
+- The first-person rifle pulls back and lowers when a wall is within reach (no more poking
+  through walls).
+- Team deathmatch, server-authoritative (`core/match/tdm_match.gd`, numbers in
+  `data/modes/tdm.tres`): two teams of four, empty places filled with bots (who give their
+  place to a joining player and take the place of one who leaves), 5 s warm-up, first to 30
+  kills or 8 minutes, 10 s results then a new match. No friendly fire. Bots fight the other team
+  (bots included) and hold still outside play. Team spawn areas at the two ends of the town; a
+  respawn picks a free point furthest from the enemy.
+- Match display (`scenes/range/match_hud.gd`): both scores and the clock, warm-up countdown, kill
+  feed, scoreboard (Tab, and on the results screen: Victory / Defeat / Draw), a blue marker and
+  name over each teammate. Bots are always named "BOT n". Arabic and English strings.
+- Main menu: "Team match in the town (4 v 4)". Command line: `--wow-match=tdm`.
+- Fixed on the way: a whole team spawned on one point (the camera ended up inside a teammate's
+  head, `docs/screens/2026-10-22_tdm/warmup_before_spawn_fix.jpg`); the controls hint ran off
+  the screen; the kill-feed arrow pointed the wrong way in Arabic.
+
+**Files**: new `core/match/match_rules.gd`, `core/match/tdm_match.gd`, `data/modes/tdm.tres`,
+`scenes/range/match_hud.gd`, `tests/unit/test_tdm.gd`, `tests/unit/test_audio.gd`,
+`tests/run_match_tests.gd`, `tools/match_showcase.gd`; changed `scenes/range/range.gd`
+(protocol 6), `range_hud.gd`, `range_fx.gd`, `viewmodel.gd`, `main_menu.gd`,
+`core/input_setup.gd`, `autoload/game_state.gd`, `localization/strings.csv`.
+
+**Test results**: unit `76 tests, 0 failed assertions`; network `NET TEST PASS`; bots
+`BOT TEST PASS`; movement `MOVEMENT TEST PASS`; match `18 checks, 0 failed` (two clients and a
+server over ENet: 4 v 4, spawn points clear on both maps, no friendly fire, score and kill feed
+reach the clients, score limit ends the match, restart, a bot fills a leaver's place).
+Windowed match in the town played by bots (`--wow-match-shots`): kills and headshots on both
+teams, 3-3 draw when the time was cut; screenshots in `docs/screens/2026-10-22_tdm/`.
+
+**Known defects**: both teams wear the same uniform (only the teammate marker tells them
+apart); frame rate in the windowed match was 19-46 fps with the Mac heavily loaded (load
+average 90-270, swap 8 of 9 GB), not a valid measurement; the exit texture leak (F8) remains;
+no listening test of the new sounds by a person yet.
+
+**Owner can check**: main menu, Online Range, "Team match in the town (4 v 4)"; Tab shows the
+scoreboard.
+
+**Next**: team uniforms (a colour on the soldier per team); finish stage 4 (sidearm and weapon
+switching); then stage 5 (the souq with buildings you can enter).

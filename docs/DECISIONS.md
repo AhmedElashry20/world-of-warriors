@@ -296,3 +296,17 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   Tactical sprint and the third-person camera are left for later.
 - Fixed on the way: a crouching soldier raised his arms over his head (the rifle pivot stayed
   at standing height).
+
+## 2026-10-22 — Team deathmatch rules and order of stages
+
+- Team deathmatch is built before the rest of stage 4 (sidearm, switching): fights had no goal,
+  which the audit ranked among the weakest areas, and the owner's vertical slice is TDM 4 v 4 with
+  bots in the town. Branch `stage-7-tdm` starts from `stage-4-weapons` (recorded sounds); stage 4
+  continues afterwards.
+- Rules are data (`data/modes/tdm.tres`): 4 per team, first to 30 kills, 8 minutes, 5 s warm-up,
+  10 s results, 3 s respawn, no friendly fire. Suicides and team kills score nothing.
+- Players join the team with fewer humans; bots fill the rest and are always named as bots.
+- Teammates are marked in blue with their name; enemies get no marker (they are found by
+  sight and sound). Team colours on uniforms are still to do.
+- Free-for-all on the range stays the default mode; the protocol is now 6 (match mode in the
+  welcome, match state in snapshots).

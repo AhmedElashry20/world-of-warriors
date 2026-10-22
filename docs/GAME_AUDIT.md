@@ -52,11 +52,13 @@ Status: Done, Partial, Missing, Blocked (by this machine's GPU or a missing acco
 | World | Enterable buildings, interiors, multi-floor CQC | Missing | houses are closed blocks |
 | World | Cairo popular quarter, Atlas/Sahara, Maghreb coast, port, Gulf city | Missing | |
 | Audio | Positional 3D sound, footsteps by surface, near-miss cracks | Done | `range_fx.gd`, `range.gd` `_footsteps` |
-| Audio | Real recorded weapon sounds | Partial | CC0 libraries downloaded 2026-10-22, not yet integrated; current sounds are synthesised |
+| Audio | Real recorded weapon sounds | Done | The Free Firearm Sound Library and Kenney (CC0), stage 4 branch |
 | Audio | Buses, reverb zones, occlusion, ambience | Missing | |
-| Modes | Team deathmatch, battle royale (zone, loot, inventory), vehicles | Missing | |
+| Modes | Team deathmatch | Done | `core/match/tdm_match.gd`, `--wow-match=tdm` (stage 7 branch) |
+| Modes | Battle royale (zone, loot, inventory), vehicles | Missing | |
 | UI | Arabic RTL, Arabic font, localisation CSV | Done | `localization/`, `assets/fonts/` |
-| UI | Compass, minimap, kill feed, scoreboard, results | Missing | |
+| UI | Kill feed, scoreboard, results, teammate markers | Done | `scenes/range/match_hud.gd` |
+| UI | Compass, minimap | Missing | |
 | Mobile | Touch controls | Done | `scenes/range/touch_controls.gd` |
 | Mobile | Android/iOS build | Partial | export templates installed; preset and ETC2/ASTC import pending |
 | Network | Dedicated headless server, prediction, anti-cheat basics | Done | `--wow-server`, input clamping, fire-rate tests |
@@ -70,7 +72,7 @@ Priority P0–P5 as in that directive; severity Critical/High/Medium/Low; cause 
 |---|---|---|---|---|---|---|---|---|
 | F1 | `scenes/maps/najdi_house.gd` | Houses are closed blocks; no indoor fighting | P3 / High | town screenshots `docs/screens/2026-10-22_*` | C: box kit without openings | enterable building kit (stage 5) | walk inside in `tools/town_showcase.gd` views | open |
 | F2 | `data/weapons/` | One weapon, no switching | P2 / High | single `rifle.tres` | C | sidearm + switching (stage 4) | `tests/unit/test_weapon.gd` additions | open |
-| F3 | `assets/audio/weapons/` | Synthesised gunshots | P2 / High | `docs/ASSETS.md` row for the folder | C | CC0 recordings (downloaded) | listen in game; sound counters in fight showcase | open |
+| F3 | `assets/audio/weapons/` | Synthesised gunshots | P2 / High | `docs/ASSETS.md` row for the folder | C | CC0 recordings | `tests/unit/test_audio.gd`; sound counters in the match showcase (rifle_close 107, rifle_far 106) | fixed in stage 4 branch (listening by a person still to do) |
 | F4 | `scenes/range/viewmodel.gd` | Rifle pokes through walls when standing at one | P1 / Medium | PROGRESS.md known defect since 2026-10-20 | C: viewmodel drawn at fixed pose | pull back and lower near walls | `wall_close` view in `tools/town_showcase.gd` | fixed in stage 4 branch |
 | F5 | `scenes/range/soldier_model.gd` | Crouching soldiers raised their arms | P1 / Medium | `docs/screens/2026-10-22_movement/stances_front_before_crouch_fix.png` | C: rifle pivot at standing height | pivot lowers with crouch | `tools/stance_preview.gd` | fixed (stage 3) |
 | F6 | `scenes/maps/building.gdshader` | Walls lit as if facing away | P1 / High | first stage-2 render | C: normal z missing from 2-channel maps | rebuild z | before/after views | fixed (stage 2) |
@@ -86,7 +88,8 @@ Priority P0–P5 as in that directive; severity Critical/High/Medium/Low; cause 
    or vault. (High)
 3. **Synthesised sounds**: weak gunfire; real CC0 recordings are now on disk. (High, quick fix)
 4. **Only two maps, both Najdi/desert**: no Egyptian or North African areas yet. (High)
-5. **No match structure**: no score, kill feed, rounds or zone; fights have no goal. (Medium)
+5. **No match structure**: no score, kill feed, rounds or zone; fights have no goal. (Medium;
+   team deathmatch added 2026-10-22, zone modes still missing)
 6. **Lighting ceiling**: the GPU limits the renderer to Compatibility (no GI, SSAO,
    reflections, volumetric fog). Time of day and weather can still add a lot. (Medium,
    partly blocked)

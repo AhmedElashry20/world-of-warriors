@@ -29,6 +29,7 @@ const ACTIONS := {
 	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],
 	"help": [{"key": KEY_H}],
 	"inventory": [{"key": KEY_I}, {"key": KEY_TAB}, {"button": JOY_BUTTON_BACK}],
+	"scoreboard": [{"key": KEY_TAB}, {"button": JOY_BUTTON_BACK}],
 	"drink": [{"key": KEY_Q}, {"button": JOY_BUTTON_LEFT_SHOULDER}],
 }
 

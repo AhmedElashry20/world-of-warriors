@@ -1,0 +1,225 @@
+class_name MatchHud
+extends Control
+## Team match display (only while session.tdm exists): both scores and the clock at the top, the
+## warm-up countdown and the result, a kill feed, the scoreboard (held Tab, and on the results
+## screen) and a marker with a name over each teammate. Bots are always named as bots.
+
+const FRIEND := Color("5aa0d8")
+const ENEMY := Color("d0614b")
+const FEED_TIME := 6.0
+const FEED_MAX := 5
+## Teammate markers fade out beyond this distance.
+const MARKER_RANGE := 60.0
+
+var session: Node
+
+var _top: Control
+var _ours: Label
+var _theirs: Label
+var _clock: Label
+var _phase: Label
+var _feed: VBoxContainer
+var _board: Control
+var _board_title: Label
+var _board_lists: Array[GridContainer] = []
+var _markers: Control
+var _refresh := 0.0
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_markers = Control.new()
+	_markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_markers.draw.connect(_draw_markers)
+	add_child(UIKit.full_rect(_markers))
+
+	var top := UIKit.vbox(0)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top.offset_top = 10
+	add_child(top)
+	_top = top
+	var row := UIKit.hbox(14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(row)
+	_ours = _score_label(FRIEND)
+	row.add_child(_ours)
+	_clock = UIKit.label("0:00", &"Heading", false)
+	_clock.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	row.add_child(_clock)
+	_theirs = _score_label(ENEMY)
+	row.add_child(_theirs)
+	_phase = UIKit.label("", &"Caption", false)
+	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.add_child(_phase)
+
+	_feed = UIKit.vbox(2)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_feed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_feed.offset_top = 44
+	_feed.offset_right = -20
+	add_child(_feed)
+
+	_board = CenterContainer.new()
+	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UIKit.full_rect(_board))
+	var panel := UIKit.panel()
+	_board.add_child(panel)
+	var box := UIKit.vbox(10)
+	panel.add_child(box)
+	_board_title = UIKit.label("", &"Heading", false)
+	_board_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_board_title)
+	var cols := UIKit.hbox(36)
+	box.add_child(cols)
+	for team_color in [FRIEND, ENEMY]:
+		var col := UIKit.vbox(6)
+		col.custom_minimum_size.x = 260
+		cols.add_child(col)
+		var head := UIKit.label("match.your_team" if team_color == FRIEND else "match.enemy_team", &"Caption")
+		head.add_theme_color_override("font_color", team_color)
+		col.add_child(head)
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 18)
+		col.add_child(grid)
+		_board_lists.append(grid)
+	session.kill_feed.connect(_on_kill)
+	visible = false
+
+
+func _process(dt: float) -> void:
+	var m: TdmMatch = session.tdm
+	visible = m != null
+	if m == null:
+		return
+	var mine := maxi(m.team_of(_me()), 0)
+	_ours.text = str(m.scores[mine])
+	_theirs.text = str(m.scores[1 - mine])
+	var secs := ceili(maxf(m.clock, 0.0))
+	_clock.text = "%d:%02d" % [secs / 60, secs % 60]
+	match m.phase:
+		TdmMatch.Phase.WARMUP:
+			_phase.text = Loc.fmt("match.warmup", {"s": secs})
+		TdmMatch.Phase.RESULTS:
+			_phase.text = Loc.fmt("match.next", {"s": secs})
+		_:
+			_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
+	for e in _feed.get_children():
+		var left: float = e.get_meta("left") - dt
+		e.set_meta("left", left)
+		e.modulate.a = clampf(left, 0.0, 1.0)
+		if left <= 0.0:
+			e.queue_free()
+	var show_board := m.phase == TdmMatch.Phase.RESULTS or Input.is_action_pressed("scoreboard")
+	_board.visible = show_board
+	_refresh -= dt
+	if show_board and _refresh <= 0.0:
+		_refresh = 0.5
+		_fill_board(m, mine)
+	_markers.queue_redraw()
+
+
+## The name shown for a player: "You", "Player n" (numbered by joining order) or "BOT n".
+func display_name(id: int) -> String:
+	if id == _me():
+		return tr("match.you")
+	if id < 0:
+		return Loc.fmt("match.bot", {"n": -id})
+	var humans: Array = session.players.keys().filter(func(i: int) -> bool: return i > 0)
+	humans.sort()
+	return Loc.fmt("match.player", {"n": humans.find(id) + 1})
+
+
+func _me() -> int:
+	return session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+
+
+func _score_label(color: Color) -> Label:
+	var l := UIKit.label("0", &"Title", false)
+	l.add_theme_font_size_override("font_size", 34)
+	l.add_theme_color_override("font_color", color)
+	l.custom_minimum_size.x = 56
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+func _on_kill(killer: int, victim: int, head: bool) -> void:
+	var m: TdmMatch = session.tdm
+	if m == null:
+		return
+	var mine := m.team_of(_me())
+	var row := UIKit.hbox(8)
+	row.set_meta("left", FEED_TIME)
+	row.add_child(_feed_name(killer, m.team_of(killer) == mine))
+	var mark := UIKit.label("◎" if head else ("«" if is_layout_rtl() else "»"), &"Caption", false)
+	mark.add_theme_color_override("font_color", Color(1, 0.85, 0.5) if head else Color.WHITE)
+	row.add_child(mark)
+	row.add_child(_feed_name(victim, m.team_of(victim) == mine))
+	_feed.add_child(row)
+	while _feed.get_child_count() > FEED_MAX:
+		var old := _feed.get_child(0)
+		_feed.remove_child(old)
+		old.queue_free()
+
+
+func _feed_name(id: int, friend: bool) -> Label:
+	var l := UIKit.label(display_name(id), &"Caption", false)
+	l.add_theme_color_override("font_color", FRIEND if friend else ENEMY)
+	return l
+
+
+func _fill_board(m: TdmMatch, mine: int) -> void:
+	if m.phase == TdmMatch.Phase.RESULTS:
+		_board_title.text = tr("match.draw" if m.winner == TdmMatch.DRAW else ("match.victory" if m.winner == mine else "match.defeat"))
+	else:
+		_board_title.text = tr("match.title")
+	for i in 2:
+		var grid := _board_lists[i]
+		for c in grid.get_children():
+			grid.remove_child(c)
+			c.queue_free()
+		var team := mine if i == 0 else 1 - mine
+		var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == team)
+		ids.sort_custom(func(a: int, b: int) -> bool: return m.stats[a][0] > m.stats[b][0] or (m.stats[a][0] == m.stats[b][0] and m.stats[a][1] < m.stats[b][1]))
+		for key in ["match.name", "match.kills", "match.deaths"]:
+			var h := UIKit.label(key, &"Caption")
+			h.modulate.a = 0.6
+			grid.add_child(h)
+		for id: int in ids:
+			var n := UIKit.label(display_name(id), &"Body", false)
+			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if id == _me():
+				n.add_theme_color_override("font_color", FRIEND)
+			grid.add_child(n)
+			for v in m.stats[id]:
+				grid.add_child(UIKit.label(str(v), &"Body", false))
+
+
+## A small chevron and the name over each living teammate in view.
+func _draw_markers() -> void:
+	var m: TdmMatch = session.tdm
+	var cam := get_viewport().get_camera_3d()
+	if m == null or cam == null:
+		return
+	var mine := m.team_of(_me())
+	var font := get_theme_default_font()
+	for id in session.players:
+		var p: NetPlayer = session.players[id]
+		if id == _me() or not p.alive or m.team_of(id) != mine:
+			continue
+		var at := p.global_position + Vector3(0, p.eye_height() + 0.45, 0)
+		if cam.is_position_behind(at):
+			continue
+		var d := cam.global_position.distance_to(at)
+		var a := clampf(remap(d, MARKER_RANGE * 0.7, MARKER_RANGE, 1.0, 0.25), 0.25, 1.0)
+		var sp := cam.unproject_position(at)
+		var c := Color(FRIEND, a)
+		# A plain triangle: draw_primitive needs no triangulation (a squashed polygon fails it).
+		_markers.draw_primitive(PackedVector2Array([sp + Vector2(-9, -11), sp + Vector2(9, -11), sp]), PackedColorArray([c, c, c]), PackedVector2Array())
+		var name := display_name(id)
+		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_markers.draw_string_outline(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, a * 0.75))
+		_markers.draw_string(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, a))

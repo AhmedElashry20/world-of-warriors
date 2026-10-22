@@ -1,0 +1,76 @@
+extends TestCase
+## Team Deathmatch rules (core/match/tdm_match.gd): teams of four filled with bots, kills score
+## only against the other team, no friendly fire, the match ends at the score limit or the time
+## and starts again after the results.
+
+
+func _rules() -> MatchRules:
+	var r: MatchRules = load("res://data/modes/tdm.tres")
+	return r
+
+
+func test_teams_fill_with_bots() -> void:
+	var m := TdmMatch.new(_rules())
+	var a := m.join(11)
+	var b := m.join(22)
+	check(a != b, "two players go to different teams")
+	var change := m.balance_bots(-1)
+	check_eq((change["added"] as Array).size(), 6, "six bots make it 4 v 4")
+	check_eq(m._count(0), 4, "team 0 has four")
+	check_eq(m._count(1), 4, "team 1 has four")
+	m.join(33)
+	change = m.balance_bots(-100)
+	check_eq((change["removed"] as Array).size(), 1, "a third player takes a bot's place")
+	check(m._count(0) == 4 and m._count(1) == 4, "still 4 v 4")
+	m.leave(11)
+	change = m.balance_bots(-200)
+	check(m._count(0) == 4 and m._count(1) == 4 and (change["added"] as Array).size() == 1, "a bot fills the place of a player who left")
+
+
+func test_scoring_and_friendly_fire() -> void:
+	var m := TdmMatch.new(_rules())
+	var a := m.join(1)
+	m.balance_bots(-1)
+	var mate := 0
+	var foe := 0
+	for id in m.teams:
+		if id < 0 and m.teams[id] == a and mate == 0:
+			mate = id
+		if m.teams[id] != a and foe == 0:
+			foe = id
+	check(not m.can_damage(1, foe), "nobody can be hurt during warm-up")
+	m.tick(m.rules.warmup + 0.01)
+	check_eq(m.phase, TdmMatch.Phase.PLAYING, "play starts after the warm-up")
+	check(m.can_damage(1, foe) and not m.can_damage(1, mate), "enemies can be hurt, teammates cannot")
+	m.on_kill(1, foe)
+	check_eq(m.scores[a], 1, "a kill scores for the killer's team")
+	check_eq(m.stats[1][0], 1, "the killer's kills count")
+	check_eq(m.stats[foe][1], 1, "the victim's deaths count")
+	m.on_kill(foe, foe)
+	check_eq(m.scores[1 - a], 0, "dying by your own hand scores nothing")
+
+
+func test_match_ends_and_restarts() -> void:
+	var r := _rules().duplicate() as MatchRules
+	r.score_limit = 3
+	var m := TdmMatch.new(r)
+	var a := m.join(1)
+	m.balance_bots(-1)
+	var foe := 0
+	for id in m.teams:
+		if m.teams[id] != a:
+			foe = id
+	m.tick(r.warmup + 0.01)
+	var ended := false
+	for i in 3:
+		ended = m.on_kill(1, foe)
+	check(ended and m.phase == TdmMatch.Phase.RESULTS and m.winner == a, "the score limit ends the match with a winner")
+	check(not m.on_kill(1, foe) and m.scores[a] == 3, "no scoring on the results screen")
+	m.tick(r.results + 0.01)
+	check(m.phase == TdmMatch.Phase.WARMUP and m.scores[0] == 0 and m.round == 2, "a new match starts after the results")
+	m.tick(r.warmup + 0.01)
+	m.tick(r.time_limit + 0.01)
+	check(m.phase == TdmMatch.Phase.RESULTS and m.winner == TdmMatch.DRAW, "time up with no score is a draw")
+	var copy := TdmMatch.new(r)
+	copy.from_array(m.to_array())
+	check(copy.phase == m.phase and copy.scores == m.scores and copy.round == m.round, "the state survives the trip to clients")

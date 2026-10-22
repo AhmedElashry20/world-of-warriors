@@ -71,6 +71,10 @@ func _ready() -> void:
 			var fight: Node = load("res://tools/fight_showcase.gd").new()
 			fight.name = "FightShowcase"
 			add_child.call_deferred(fight)
+		if cli.has("match-shots"):
+			var match_shots: Node = load("res://tools/match_showcase.gd").new()
+			match_shots.name = "MatchShowcase"
+			add_child.call_deferred(match_shots)
 	if cli.has("autoplay"):
 		var bot: Node = load("res://tools/autoplay.gd").new()
 		bot.name = "Autoplay"

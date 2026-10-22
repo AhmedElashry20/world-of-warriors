@@ -1,0 +1,76 @@
+extends Node
+## A team match in the town played by bots, for screenshots of the match display:
+##   godot --path . -- --wow-host --wow-map=town --wow-match=tdm --wow-match-shots=<dir>
+## The local player is driven by the same BotBrain as the bots. One screenshot every EVERY
+## seconds (match_00.png ...): the warm-up, play, the scoreboard (Tab held for one shot) and, after
+## the time is cut short, the results screen. Prints the score, kills and draw calls.
+
+const SHOTS := 18
+## --wow-match-quick: stop after the first SHOTS_QUICK shots.
+const SHOTS_QUICK := 3
+const EVERY := 2.0
+## Shot with Tab held, and the shot after which the match clock is cut to end the match.
+const BOARD_SHOT := 11
+const END_AFTER := 14
+
+var _dir := ""
+
+
+func _ready() -> void:
+	_dir = String(GameState.cli.get("match-shots", ""))
+	DirAccess.make_dir_recursive_absolute(_dir)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null or r.get("tdm") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	get_window().always_on_top = true
+	DisplayServer.window_move_to_foreground()
+	var me: NetPlayer = r.local_player
+	var brain := BotBrain.new(me, 4242)
+	var clear := func(from: Vector3, to: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		return me.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var patrol: PackedVector3Array = (r.map as TownMap).waypoints
+	r.input_source = func() -> NetInput:
+		if r.tdm.phase != TdmMatch.Phase.PLAYING:
+			var idle := NetInput.new()
+			idle.yaw = me.yaw
+			return idle
+		return brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, patrol, Townsfolk.route)
+	r.kill_feed.connect(func(k: int, v: int, head: bool) -> void:
+		print("  MATCH kill %d -> %d%s" % [k, v, " (head)" if head else ""]))
+	var t := 0.0
+	var shot := 0
+	var shots := SHOTS_QUICK if GameState.cli.has("match-quick") else SHOTS
+	while shot < shots:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if shot == 2 and r.tdm.phase == TdmMatch.Phase.WARMUP:
+			r.tdm.clock = minf(r.tdm.clock, 0.5)
+		if t < EVERY * (shot + 1):
+			continue
+		if shot == BOARD_SHOT:
+			Input.action_press("scoreboard")
+			await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_%02d.png" % shot))
+		if shot == BOARD_SHOT:
+			Input.action_release("scoreboard")
+		print("  MATCH shot %d  phase %d  clock %.0f  score %d-%d  me hp %.0f at %s" % [shot, r.tdm.phase, r.tdm.clock, r.tdm.scores[0], r.tdm.scores[1], me.hp, me.global_position.snapped(Vector3.ONE * 0.1)])
+		if shot == END_AFTER and r.tdm.phase == TdmMatch.Phase.PLAYING:
+			r.tdm.clock = 0.2
+		shot += 1
+	var lines: PackedStringArray = []
+	for id in r.tdm.stats:
+		lines.append("%d(team %d): %d/%d" % [id, r.tdm.teams[id], r.tdm.stats[id][0], r.tdm.stats[id][1]])
+	print("  MATCH kills/deaths: %s" % ", ".join(lines))
+	print("  MATCH sounds played: %s" % r._fx.played)
+	print("  MATCH draw calls %d, fps %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), Engine.get_frames_per_second()])
+	print("MATCH DONE")
+	r.leave()
+	get_tree().quit()

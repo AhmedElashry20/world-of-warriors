@@ -1,0 +1,165 @@
+class_name TdmMatch
+extends RefCounted
+## Team Deathmatch state, decided by the server: two teams, who is on which (players and bots),
+## the score, the clock and the phase (warm-up, play, results). Pure logic, no nodes, so it is
+## tested on its own and sent to clients as a small array (to_array / from_array).
+
+enum Phase { WARMUP, PLAYING, RESULTS }
+const TEAMS := 2
+## Result of a finished match: winning team, or -1 for a draw.
+const DRAW := -1
+
+var rules: MatchRules
+var phase := Phase.WARMUP
+## Seconds left in the current phase.
+var clock := 0.0
+var scores := PackedInt32Array([0, 0])
+## Player id -> team (0 or 1). Bots have negative ids.
+var teams := {}
+## Player id -> [kills, deaths].
+var stats := {}
+var winner := DRAW
+## Matches played on this server (a new one starts after each results screen).
+var round := 1
+
+
+func _init(match_rules: MatchRules = null) -> void:
+	rules = match_rules if match_rules else MatchRules.new()
+	clock = rules.warmup
+
+
+## Puts a player on the team with fewer human players (then fewer members), and returns it.
+## A bot then makes room: see balance_bots.
+func join(id: int) -> int:
+	if teams.has(id):
+		return teams[id]
+	var h0 := _count(0, true)
+	var h1 := _count(1, true)
+	var team := 0 if h0 < h1 or (h0 == h1 and _count(0) <= _count(1)) else 1
+	teams[id] = team
+	stats[id] = [0, 0]
+	return team
+
+
+func leave(id: int) -> void:
+	teams.erase(id)
+	stats.erase(id)
+
+
+## Bots to add (as team numbers) and bot ids to remove, so each team has team_size members.
+## Humans always keep their place; bots make up the difference.
+func balance_bots(next_bot_id: int) -> Dictionary:
+	var add: Array[int] = []
+	var remove: Array[int] = []
+	for team in TEAMS:
+		var have := _count(team)
+		while have > rules.team_size:
+			var bot := _a_bot(team, remove)
+			if bot == 0:
+				break
+			remove.append(bot)
+			have -= 1
+		while have < rules.team_size:
+			add.append(team)
+			have += 1
+	var ids: Array[int] = []
+	var id := next_bot_id
+	for team in add:
+		while teams.has(id):
+			id -= 1
+		teams[id] = team
+		stats[id] = [0, 0]
+		ids.append(id)
+		id -= 1
+	for bot in remove:
+		leave(bot)
+	return {"added": ids, "removed": remove}
+
+
+func team_of(id: int) -> int:
+	return teams.get(id, -1)
+
+
+func enemies(a: int, b: int) -> bool:
+	return team_of(a) != team_of(b) and team_of(a) >= 0 and team_of(b) >= 0
+
+
+## Whether a hit from `shooter` on `victim` does damage.
+func can_damage(shooter: int, victim: int) -> bool:
+	return phase == Phase.PLAYING and (rules.friendly_fire or enemies(shooter, victim) or shooter == victim)
+
+
+## A kill during play scores for the killer's team. Returns true when it ends the match.
+func on_kill(killer: int, victim: int) -> bool:
+	if phase != Phase.PLAYING:
+		return false
+	if stats.has(victim):
+		stats[victim][1] += 1
+	if enemies(killer, victim):
+		stats[killer][0] += 1
+		scores[team_of(killer)] += 1
+		if scores[team_of(killer)] >= rules.score_limit:
+			_finish()
+			return true
+	return false
+
+
+## Advances the clock. Returns the phase that just started, or -1 if none did.
+func tick(dt: float) -> int:
+	clock -= dt
+	if clock > 0.0:
+		return -1
+	match phase:
+		Phase.WARMUP:
+			phase = Phase.PLAYING
+			clock = rules.time_limit
+		Phase.PLAYING:
+			_finish()
+		Phase.RESULTS:
+			_restart()
+	return phase
+
+
+func to_array() -> Array:
+	return [phase, clock, scores[0], scores[1], winner, round]
+
+
+func from_array(a: Array) -> void:
+	if a.size() != 6:
+		return
+	phase = a[0]
+	clock = a[1]
+	scores = PackedInt32Array([a[2], a[3]])
+	winner = a[4]
+	round = a[5]
+
+
+func _finish() -> void:
+	phase = Phase.RESULTS
+	clock = rules.results
+	winner = DRAW if scores[0] == scores[1] else (0 if scores[0] > scores[1] else 1)
+
+
+func _restart() -> void:
+	phase = Phase.WARMUP
+	clock = rules.warmup
+	scores = PackedInt32Array([0, 0])
+	winner = DRAW
+	round += 1
+	for id in stats:
+		stats[id] = [0, 0]
+
+
+func _count(team: int, humans_only := false) -> int:
+	var n := 0
+	for id in teams:
+		if teams[id] == team and (not humans_only or id > 0):
+			n += 1
+	return n
+
+
+func _a_bot(team: int, skip: Array[int]) -> int:
+	for id in teams:
+		if id < 0 and teams[id] == team and not id in skip:
+			return id
+	return 0
