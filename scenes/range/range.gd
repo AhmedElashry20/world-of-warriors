@@ -71,6 +71,8 @@ const RANGE_PATROL: Array[Vector3] = [Vector3(-13, 0, -8), Vector3(14, 0, -9), V
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
 var input_source: Callable
+## Phones (or --wow-touch): on-screen controls instead of keyboard and mouse.
+var touch: TouchControls
 ## False in tests: no HUD, no mouse capture, and no bots unless bot_count asks for them.
 var ui_enabled := true
 ## Bots to run on the server; -1: --wow-bots, or the map's default.
@@ -162,6 +164,10 @@ func _ready() -> void:
 		_hud = RangeHud.new()
 		_hud.session = self
 		add_child(_hud)
+		if TouchControls.wanted():
+			touch = TouchControls.new()
+			_hud.add_child(touch)
+			touch.pause_pressed.connect(func() -> void: _hud._set_paused(true))
 	Settings.changed.connect(_apply_graphics)
 	_apply_graphics()
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -821,6 +827,18 @@ func _sample_input() -> NetInput:
 	if input_source.is_valid():
 		return input_source.call()
 	var f := NetInput.new()
+	if touch:
+		if touch.visible:
+			var look := touch.take_look()
+			_look_yaw += look.x
+			_look_pitch = clampf(_look_pitch + look.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+			if local_player and local_player.viewmodel:
+				local_player.viewmodel.add_look(look)
+			f.move = touch.move
+			f.buttons = touch.buttons()
+		f.yaw = wrapf(_look_yaw, -PI, PI)
+		f.pitch = _look_pitch
+		return f
 	var capturing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	# The click that captures the mouse (or closes the pause panel) is not a shot: the trigger
 	# counts again only once it has been released.

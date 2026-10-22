@@ -94,6 +94,9 @@ func _ready() -> void:
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	# The keyboard keys mean nothing on a phone (kept in the layout so the ammo stays put).
+	if TouchControls.wanted():
+		hint.modulate.a = 0.0
 	bottom.add_child(hint)
 	var ammo_box := UIKit.vbox(0)
 	bottom.add_child(ammo_box)
@@ -177,7 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		_set_paused(not _pause.visible)
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed and not _pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and event.pressed and not _pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
+			and session.touch == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
@@ -185,7 +189,10 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The game keeps running while paused: it is online, so the world cannot stop.
 func _set_paused(on: bool) -> void:
 	_pause.visible = on
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+	# With touch controls the pointer is a finger: nothing to capture.
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or session.touch else Input.MOUSE_MODE_CAPTURED
+	if session.touch:
+		session.touch.visible = not on
 	if on:
 		(_pause.find_children("*", "Button", true, false)[0] as Button).grab_focus.call_deferred()
 
