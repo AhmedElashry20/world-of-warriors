@@ -210,3 +210,30 @@ background load (CPU render time ~18 ms with ~330 draw calls), a problem that pr
 
 **Next**: bisht for elders; reduce draw calls in the square (merge market props) toward 60 fps;
 the queued weapon fixes (fire-rate guard, capture-click shot, warm-up + muzzle light, CC0 sounds).
+
+## 2026-10-22 — Bisht
+
+**Completed**: about one man in four in the town wears a bisht over the thobe (black, dark brown,
+camel or cream, chosen from the person's index so every client sees the same): an open cloak from
+the shoulders to just above the thobe's hem, gold braid down both front edges and at the cuffs,
+the head cloth lying over it. Built like the rest of the dress (`Garment`): the upper part is the
+clothed body above the hips pushed further out with the front cut open (edge corners moved onto a
+straight line), the lower part a skirt outside the robe's, fuller towards the hem, open at the
+front. One extra surface per bisht wearer. Generated parts now keep only the vertices their
+triangles use (the robe and bisht shells no longer carry the whole body's vertices).
+
+**Files**: scenes/range/garment.gd, townsfolk.gd (`BISHTS`, `look()`), tests/unit/test_dress.gd,
+tools/dress_preview.gd (bishts, back close-up), docs. Screenshots: docs/screens/2026-10-22_bisht/
+(`dress_front_v1_cone.png` is the first try, whose skirt widened ring by ring).
+
+**Test results**: unit `65 tests, 0 failed assertions` (new: bisht surface with gold braid from the
+shoulders to above the hem; a few townsmen wear one); network `27 checks, 0 failed`. Town on
+Medium (training script running): square 41.1 fps (CPU render 18.4 ms, 370 draw calls), street
+64 fps; the square was 41–42 fps before the bisht.
+
+**Known defects**: the lapels near the neck are still a little jagged (body triangles); the braid's
+edge is soft (vertex colours); the bisht is skinned like the robe, so it does not swing on its own.
+Earlier dress defects stand (trailing leg at full stride, jacket lapels under the thobe).
+
+**Next**: reduce draw calls in the square (merge market props) toward 60 fps; Najdi house details
+from the refs (triangular vents, tapered round towers); the queued weapon fixes.

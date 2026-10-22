@@ -4,15 +4,15 @@ extends SceneTree
 ##   godot --path . --resolution 1280x720 --script res://tools/dress_preview.gd -- <out_dir> [speed]
 
 const LOOKS := [
-	["male_adult_01", {"robe": Color(0.86, 0.86, 0.84), "head": "ghutra"}],
+	["male_adult_01", {"robe": Color(0.86, 0.86, 0.84), "head": "ghutra", "bisht": Color(0.035, 0.03, 0.028)}],
 	["male_adult_02", {"robe": Color(0.86, 0.86, 0.84), "head": "shemagh"}],
 	["female_adult_01", {"robe": Color(0.03, 0.03, 0.035), "head": "tarha", "female": true}],
-	["male_adult_03", {"robe": Color(0.62, 0.57, 0.48), "head": "shemagh"}],
+	["male_adult_03", {"robe": Color(0.86, 0.86, 0.84), "head": "shemagh", "bisht": Color(0.5, 0.37, 0.2)}],
 	["female_adult_02", {"robe": Color(0.03, 0.03, 0.035), "head": "tarha", "female": true}],
 	["male_adult_04", {"robe": Color(0.86, 0.86, 0.84), "head": "ghutra"}],
 	["female_adult_04", {"robe": Color(0.03, 0.03, 0.035), "head": "tarha", "female": true}],
 	["male_adult_05", {"robe": Color(0.5, 0.52, 0.55), "head": "shemagh"}],
-	["male_adult_08", {"robe": Color(0.86, 0.86, 0.84), "head": "ghutra"}],
+	["male_adult_08", {"robe": Color(0.8, 0.78, 0.72), "head": "ghutra", "bisht": Color(0.22, 0.14, 0.08)}],
 ]
 
 
@@ -59,7 +59,7 @@ func _run() -> void:
 			m.act(speed, "move")
 		await process_frame
 	var views := {"front": Vector3(0.0, 1.3, -11.0), "side": Vector3(8.0, 1.3, -0.5), "back": Vector3(0.0, 1.5, 11.0),
-		"close": Vector3(-1.1, 1.6, -1.6), "close2": Vector3(0.0, 1.6, -1.6)}
+		"close": Vector3(-1.1, 1.6, -1.6), "close2": Vector3(0.0, 1.6, -1.6), "close_back": Vector3(-0.85, 1.6, 1.6)}
 	for v in views:
 		cam.position = views[v]
 		cam.look_at(Vector3(cam.position.x, 1.5, 0) if v.begins_with("close") else Vector3(0, 0.95, 0))

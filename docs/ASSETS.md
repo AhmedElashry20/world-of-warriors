@@ -96,8 +96,9 @@ Rule: every added asset records its source and licence in this file.
 
 ## Traditional dress (2026-10-21)
 
-- Thobe, abaya, ghutra, shemagh, agal and tarha are generated in code over the Rocketbox avatars
-  (`scenes/range/garment.gd`, our own work); the red-and-white shemagh weave is drawn in code.
+- Thobe, abaya, ghutra, shemagh, agal, tarha and bisht (with its gold braid, 2026-10-22) are
+  generated in code over the Rocketbox avatars (`scenes/range/garment.gd`, our own work); the
+  red-and-white shemagh weave is drawn in code.
 - Cloth detail: Poly Haven "Terlenka" texture set (CC0 1.0, Rico Cilliers and colormass, 1K normal
   and roughness; https://polyhaven.com/a/terlenka), credited in `CREDITS.md`.
 - Art direction from the Wikimedia Commons references in `refs/` (sources and licences in

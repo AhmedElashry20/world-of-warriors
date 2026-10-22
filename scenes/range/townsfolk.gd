@@ -14,6 +14,8 @@ const AVATARS := [["male_adult_02", false], ["female_adult_01", true], ["male_ad
 const THOBES := [Color(0.86, 0.86, 0.84), Color(0.86, 0.86, 0.84), Color(0.86, 0.86, 0.84), Color(0.8, 0.78, 0.72),
 	Color(0.62, 0.57, 0.48), Color(0.5, 0.52, 0.55), Color(0.42, 0.33, 0.25)]
 const ABAYA := Color(0.03, 0.03, 0.035)
+## Bisht colours: black, dark brown, camel and cream.
+const BISHTS := [Color(0.035, 0.03, 0.028), Color(0.22, 0.14, 0.08), Color(0.5, 0.37, 0.2), Color(0.76, 0.7, 0.58)]
 const COUNT := 14
 const RING := 11.0
 const ACCEL := 1.6
@@ -75,7 +77,11 @@ static func look(i: int, female: bool) -> Dictionary:
 	if female:
 		return {"robe": ABAYA, "head": "tarha", "female": true}
 	var h := hash(i * 7919 + 13)
-	return {"robe": THOBES[h % THOBES.size()], "head": "shemagh" if (h / 7) % 9 < 4 else "ghutra"}
+	var out := {"robe": THOBES[h % THOBES.size()], "head": "shemagh" if (h / 7) % 9 < 4 else "ghutra"}
+	# About one man in four wears a bisht over the thobe.
+	if (h / 63) % 4 == 0:
+		out["bisht"] = BISHTS[(h / 252) % BISHTS.size()]
+	return out
 
 
 # --- Server -----------------------------------------------------------------

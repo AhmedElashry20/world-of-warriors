@@ -2,7 +2,8 @@ class_name Garment
 extends RefCounted
 ## Traditional dress built at run time into a Rocketbox person's own mesh, skinned to the same
 ## skeleton so every clip still plays: a robe (thobe for men, abaya for women) and a head cloth
-## (white ghutra or red shemagh held by a black agal, or a black tarha).
+## (white ghutra or red shemagh held by a black agal, or a black tarha), and for some men a bisht
+## over the thobe: an open cloak with gold edges.
 ##
 ## The robe replaces the clothed part of the body surface: those triangles are smoothed and
 ## pushed out along their normals and drawn in cloth, so the dress costs no extra body geometry.
@@ -19,6 +20,10 @@ const WEAVE := 9.0
 const SHELL_WEAVE := 11.0
 const AZIMUTH_STEPS := 24
 const SKIRT_RINGS := 10
+## Gold braid (zari) of the bisht's edges, and the share of the way round its skirt that the braid
+## takes on each side of the opening.
+const GOLD := Color(0.66, 0.51, 0.25)
+const BISHT_TRIM := 0.03
 
 ## Bones of the generated parts, in the order the generators number them.
 const BINDS := ["Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 R Thigh", "Bip01 R Calf",
@@ -30,17 +35,19 @@ static var _materials := {}
 static var _shemagh: ImageTexture
 
 
-## `look`: {"robe": Color, "head": "ghutra" | "shemagh" | "tarha", "female": bool}.
+## `look`: {"robe": Color, "head": "ghutra" | "shemagh" | "tarha", "female": bool, "bisht": Color}.
 ## `body` is the avatar's skinned MeshInstance3D: it gets the dressed mesh (shared by everyone
-## with the same avatar and head cloth) and cloth materials as surface overrides. Call before
+## with the same avatar, head cloth and bisht) and cloth materials as surface overrides. Call before
 ## setting its other materials, and leave surfaces that already have an override alone.
 static func dress(skeleton: Skeleton3D, body: MeshInstance3D, avatar_name: String, look: Dictionary) -> void:
 	var female: bool = look.get("female", false)
 	var head: String = look.get("head", "tarha" if female else "ghutra")
 	var with_agal := head != "tarha"
-	var key := "%s|%s|%s" % [avatar_name, female, with_agal]
+	# The bisht's colour is in its vertex colours (beside the gold braid), so it is part of the key.
+	var bisht: Color = look.get("bisht", Color.TRANSPARENT)
+	var key := "%s|%s|%s|%s" % [avatar_name, female, with_agal, bisht]
 	if not _built.has(key):
-		_built[key] = _build(skeleton, body, female, with_agal)
+		_built[key] = _build(skeleton, body, female, with_agal, bisht)
 	var built: Dictionary = _built[key]
 	body.mesh = built["mesh"]
 	var robe: Color = look.get("robe", Color(0.86, 0.86, 0.84))
@@ -54,6 +61,8 @@ static func dress(skeleton: Skeleton3D, body: MeshInstance3D, avatar_name: Strin
 		_:
 			cloth = _cloth(Color(0.9, 0.9, 0.88))
 	body.set_surface_override_material(built["head"], cloth)
+	if built.has("cloak"):
+		body.set_surface_override_material(built["cloak"], _cloth(Color.WHITE))
 
 
 ## Cloth: the colour times the vertex colour (the agal is black inside the head cloth surface),
@@ -103,7 +112,7 @@ static func _shemagh_texture() -> ImageTexture:
 
 # --- Geometry (once per avatar, sex and head cloth) ---------------------------
 
-static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_agal: bool) -> Dictionary:
+static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_agal: bool, bisht: Color) -> Dictionary:
 	var skin := body.skin
 	var to_skel: Array[Transform3D] = []
 	var bind_bone := PackedInt32Array()
@@ -138,6 +147,7 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 	# Built as an ImporterMesh so it gets levels of detail like the imported avatar had.
 	var im := ImporterMesh.new()
 	var robe := {}
+	var cloak := {}
 	var body_surface := _surface(body, "body")
 	var hair := _surface(body, "opacity")
 	for s in body.mesh.get_surface_count():
@@ -182,6 +192,9 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 				else:
 					keep.append_array(tri)
 			_append(robe, _shell(arrays, clothed, 0.016 if female else 0.012), Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, Color.WHITE)
+			if bisht.a > 0.0:
+				var upper := _bisht_shell(arrays, clothed, at, rest, forward, bisht, to_mesh)
+				_append(cloak, upper, Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, Color.WHITE, upper[Mesh.ARRAY_COLOR])
 		elif s == hair:
 			# Hair would show through the head cloth: keep only the lashes and brows, in front
 			# of the eyes and not above the brow.
@@ -200,14 +213,20 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, with_ag
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, body.mesh.surface_get_material(s))
 
 	_append(robe, _skirt(body_points, rest, forward, female), to_mesh, remap, WEAVE, Color.WHITE)
+	if bisht.a > 0.0:
+		var lower := _skirt(body_points, rest, forward, female, bisht)
+		_append(cloak, lower, to_mesh, remap, WEAVE, Color.WHITE, lower[Mesh.ARRAY_COLOR])
 	var cloth := {}
-	_append(cloth, _head_cloth(head_points, body_points, rest, forward, female), to_mesh, remap, WEAVE * 0.5, Color.WHITE)
+	_append(cloth, _head_cloth(head_points, body_points, rest, forward, female, 0.05 if bisht.a > 0.0 else 0.02), to_mesh, remap, WEAVE * 0.5, Color.WHITE)
 	if with_agal:
 		_append(cloth, _agal(head_points, rest, forward), to_mesh, remap, WEAVE, Color(0.03, 0.03, 0.03))
 	var out := {}
-	for part: String in ["robe", "head"]:
+	var parts := {"robe": robe, "head": cloth, "cloak": cloak}
+	for part: String in parts:
+		if parts[part].is_empty():
+			continue
 		out[part] = im.get_surface_count()
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(robe if part == "robe" else cloth))
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(parts[part]))
 	im.generate_lods(25.0, 60.0, [])
 	out["mesh"] = im.get_mesh()
 	return out
@@ -235,12 +254,12 @@ static func _bones_under(skel: Skeleton3D, roots: Array) -> Dictionary:
 
 
 ## Adds a part (surface arrays) to a growing surface: positions and directions through `xform`,
-## bone numbers through `remap` (empty: unchanged), UVs times `uv_scale`, one vertex colour.
-static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: PackedInt32Array, uv_scale: float, color: Color) -> void:
+## bone numbers through `remap` (empty: unchanged), UVs times `uv_scale`, vertex colour `color`
+## (times `colors`, one per vertex, if given).
+static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: PackedInt32Array, uv_scale: float, color: Color, colors := PackedColorArray()) -> void:
 	if dst.is_empty():
 		for k in ["v", "n", "t", "uv", "b", "w", "c", "i"]:
 			dst[k] = PackedFloat32Array() if k in ["t", "w"] else (PackedInt32Array() if k in ["b", "i"] else (PackedVector3Array() if k in ["v", "n"] else (PackedVector2Array() if k == "uv" else PackedColorArray())))
-	var base: int = dst["v"].size()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT] if arrays[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
@@ -248,7 +267,14 @@ static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: P
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var per := bones.size() / maxi(verts.size(), 1)
-	for v in verts.size():
+	# Only the vertices the triangles use (a shell uses part of the body's).
+	var index_of := {}
+	for v: int in arrays[Mesh.ARRAY_INDEX]:
+		if index_of.has(v):
+			dst["i"].append(index_of[v])
+			continue
+		index_of[v] = dst["v"].size()
+		dst["i"].append(dst["v"].size())
 		dst["v"].append(xform * verts[v])
 		dst["n"].append((xform.basis * normals[v]).normalized())
 		if tangents.size() >= (v + 1) * 4:
@@ -261,9 +287,7 @@ static func _append(dst: Dictionary, arrays: Array, xform: Transform3D, remap: P
 			var b := bones[v * per + k] if k < per else 0
 			dst["b"].append(remap[b] if remap.size() > 0 else b)
 			dst["w"].append(weights[v * per + k] if k < per else 0.0)
-		dst["c"].append(color)
-	for i: int in arrays[Mesh.ARRAY_INDEX]:
-		dst["i"].append(base + i)
+		dst["c"].append(color * colors[v] if v < colors.size() else color)
 
 
 static func _arrays(src: Dictionary) -> Array:
@@ -293,6 +317,48 @@ static func _shell(arrays: Array, clothed: PackedInt32Array, offset: float) -> A
 	copy[Mesh.ARRAY_VERTEX] = out_verts
 	copy[Mesh.ARRAY_INDEX] = clothed
 	return copy
+
+
+## The bisht's top: the clothed body above the hips, further out than the robe, open down the
+## front. Vertex colours: the bisht's colour, gold braid along the front edges and at the cuffs
+## (the head cloth covers the collar).
+static func _bisht_shell(arrays: Array, clothed: PackedInt32Array, at: PackedVector3Array, rest: Callable, forward: float, colour: Color, to_mesh: Transform3D) -> Array:
+	var pelvis: Vector3 = rest.call("Bip01 Pelvis")
+	var neck: Vector3 = rest.call("Bip01 Neck")
+	var hands: Array[Vector3] = [rest.call("Bip01 L Hand"), rest.call("Bip01 R Hand")]
+	# How far a point is inside the front opening (negative: on the cloth).
+	var inside := func(q: Vector3) -> float:
+		if (q.z - pelvis.z) * forward <= 0.0:
+			return -1.0
+		var s := clampf((q.y - pelvis.y) / (neck.y - pelvis.y), 0.0, 1.0)
+		return lerpf(0.085, 0.06, s) - absf(q.x - pelvis.x)
+	var tris := PackedInt32Array()
+	for t in range(0, clothed.size(), 3):
+		var c := (at[clothed[t]] + at[clothed[t + 1]] + at[clothed[t + 2]]) / 3.0
+		if c.y > pelvis.y + 0.02 and inside.call(c) < 0.0:
+			tris.append_array([clothed[t], clothed[t + 1], clothed[t + 2]])
+	var colors := PackedColorArray()
+	colors.resize(at.size())
+	for v in at.size():
+		var q := at[v]
+		var braid: bool = inside.call(q) > -0.022
+		for h in hands:
+			braid = braid or q.distance_to(h) < 0.06
+		colors[v] = GOLD if braid else colour
+	var out := _shell(arrays, tris, 0.034)
+	out[Mesh.ARRAY_COLOR] = colors
+	# Corners of the edge triangles that reach into the opening move out sideways onto its edge,
+	# so the front edges run straight instead of following the triangles.
+	var verts: PackedVector3Array = out[Mesh.ARRAY_VERTEX]
+	var used := {}
+	for i in tris:
+		used[i] = true
+	for v: int in used:
+		var d: float = inside.call(at[v])
+		if d > 0.0:
+			verts[v] += to_mesh.basis * Vector3(d * signf(at[v].x - pelvis.x), 0.0, 0.0)
+	out[Mesh.ARRAY_VERTEX] = verts
+	return out
 
 
 ## Taubin smoothing (a shrinking pass, then an inflating one, so the volume stays) over the welded
@@ -370,15 +436,29 @@ static func _dir(i: int, forward: float) -> Vector3:
 	return Vector3(sin(a), 0.0, cos(a) * forward)
 
 
-## Rings from the waist to the ankles round both legs, flaring a little towards the hem.
-static func _skirt(points: PackedVector3Array, rest: Callable, forward: float, female: bool) -> Array:
+## Rings from the waist to the ankles round both legs, flaring a little towards the hem. With a
+## `cloak` colour it is the bisht's skirt instead: outside the robe's, shorter and fuller, open
+## down the front with a gold braid on both edges (colours in the vertex colours).
+static func _skirt(points: PackedVector3Array, rest: Callable, forward: float, female: bool, cloak := Color.TRANSPARENT) -> Array:
+	var open := cloak.a > 0.0
 	var pelvis: Vector3 = rest.call("Bip01 Pelvis")
 	var knee_y: float = rest.call("Bip01 L Calf").y
 	var left_side := signf(rest.call("Bip01 L Thigh").x - pelvis.x)
 	var top := pelvis.y + 0.07
-	var hem := 0.025 if female else 0.07
+	var hem := 0.16 if open else (0.025 if female else 0.07)
 	var flare := 0.07 if female else 0.045
 	var margin := 0.03
+	# Columns round the ring: [share of the way round, colour]. The bisht's goes from one edge of
+	# the opening round the back to the other, with a sharp change from braid to cloth.
+	var cols := []
+	if open:
+		cols = [[0.0, GOLD], [BISHT_TRIM, GOLD], [BISHT_TRIM, cloak]]
+		for i in range(1, AZIMUTH_STEPS):
+			cols.append([lerpf(BISHT_TRIM, 1.0 - BISHT_TRIM, float(i) / AZIMUTH_STEPS), cloak])
+		cols += [[1.0 - BISHT_TRIM, cloak], [1.0 - BISHT_TRIM, GOLD], [1.0, GOLD]]
+	else:
+		for i in AZIMUTH_STEPS + 1:
+			cols.append([float(i) / AZIMUTH_STEPS, Color.WHITE])
 	var st := SurfaceTool.new()
 	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -388,43 +468,62 @@ static func _skirt(points: PackedVector3Array, rest: Callable, forward: float, f
 		var t := float(k) / SKIRT_RINGS
 		var y := lerpf(top, hem, t)
 		var hull := _hull(points, y, 0.04, pelvis, forward)
+		# Half the opening, as an angle from the front.
+		var gap := deg_to_rad(lerpf(20.0, 27.0, t)) if open else 0.0
+		var angles := PackedFloat32Array()
 		var ring := PackedFloat32Array()
-		ring.resize(AZIMUTH_STEPS + 1)
+		var base := PackedFloat32Array()
 		var half_width := 0.0
-		for i in AZIMUTH_STEPS:
-			var r := hull[i] + margin
+		for c in cols.size():
+			var a := lerpf(gap, TAU - gap, cols[c][0])
+			var r := _hull_at(hull, a) + margin
 			if prev.size() > 0:
-				r = maxf(r, prev[i])
-			ring[i] = r + flare * t * t / SKIRT_RINGS * 2.0
-			half_width = maxf(half_width, absf(_dir(i, forward).x * ring[i]))
-		ring[AZIMUTH_STEPS] = ring[0]
+				r = maxf(r, prev[c])
+			r += flare * t * t / SKIRT_RINGS * 2.0
+			base.append(r)
+			# The bisht hangs outside the robe (never at the same radius, or the two would flicker
+			# through each other; the extra is not carried down to the next ring).
+			if open:
+				r += 0.008 + 0.006 * smoothstep(0.0, 0.25, t) + 0.05 * t * t
+			angles.append(a)
+			ring.append(r)
+			half_width = maxf(half_width, absf(sin(a) * r))
 		if k > 0:
 			length += (top - hem) / SKIRT_RINGS
 		# Legs pull the cloth more the lower it is; below the knee the shin takes a little of it.
 		var leg_share := smoothstep(0.0, 0.5, t) * 0.94
 		var calf_share := smoothstep(knee_y, knee_y - 0.2, y) * 0.35
-		for i in AZIMUTH_STEPS + 1:
-			var dir := _dir(i, forward)
-			var p := Vector3(pelvis.x, y, pelvis.z) + dir * ring[i]
-			var side := clampf(dir.x * ring[i] / maxf(half_width * 0.75, 0.01), -1.0, 1.0) * left_side
+		for c in cols.size():
+			var dir := Vector3(sin(angles[c]), 0.0, cos(angles[c]) * forward)
+			var p := Vector3(pelvis.x, y, pelvis.z) + dir * ring[c]
+			var side := clampf(dir.x * ring[c] / maxf(half_width * 0.75, 0.01), -1.0, 1.0) * left_side
 			var on_left := smoothstep(-1.0, 1.0, side)
 			var w := {PELVIS: 1.0 - leg_share,
 				L_THIGH: leg_share * on_left * (1.0 - calf_share), L_CALF: leg_share * on_left * calf_share,
 				R_THIGH: leg_share * (1.0 - on_left) * (1.0 - calf_share), R_CALF: leg_share * (1.0 - on_left) * calf_share}
 			_skin_vertex(st, w)
 			st.set_normal(dir)
-			st.set_uv(Vector2(float(i) / AZIMUTH_STEPS * 2.4, length))
+			st.set_color(cols[c][1])
+			st.set_uv(Vector2(angles[c] / TAU * 2.4, length))
 			st.add_vertex(p)
-		prev = ring
-	_quads(st, SKIRT_RINGS + 1, AZIMUTH_STEPS + 1, func(_row: int, _col: int) -> bool: return true)
+		prev = base
+	# Two columns at one angle (where the braid meets the cloth) make no cell.
+	_quads(st, SKIRT_RINGS + 1, cols.size(), func(_row: int, col: int) -> bool: return cols[col][0] < cols[col + 1][0])
 	st.generate_tangents()
 	return st.commit_to_arrays()
 
 
+## A hull radius at any angle, between its steps.
+static func _hull_at(hull: PackedFloat32Array, angle: float) -> float:
+	var f := angle / TAU * AZIMUTH_STEPS
+	var i := floori(f)
+	return lerpf(hull[posmod(i, AZIMUTH_STEPS)], hull[posmod(i + 1, AZIMUTH_STEPS)], f - i)
+
+
 ## The head cloth: a dome round the head and hair down to the ears, then hanging over the neck
-## and shoulders. Men's (ghutra) is open at the front below the forehead; a woman's tarha leaves
+## and shoulders, `clearance` metres off the body (more over a bisht). Men's (ghutra) is open at the front below the forehead; a woman's tarha leaves
 ## only the face open and closes under the chin.
-static func _head_cloth(head: PackedVector3Array, body: PackedVector3Array, rest: Callable, forward: float, female: bool) -> Array:
+static func _head_cloth(head: PackedVector3Array, body: PackedVector3Array, rest: Callable, forward: float, female: bool, clearance: float) -> Array:
 	var neck_y: float = rest.call("Bip01 Neck").y
 	var eye_y: float = rest.call("Bip01 LEye").y
 	var e := _ellipsoid(head, rest, forward, 0.016)
@@ -459,7 +558,7 @@ static func _head_cloth(head: PackedVector3Array, body: PackedVector3Array, rest
 				# The front closes in round the chin and neck instead of hanging straight.
 				r = lerpf(r, 0.0, front * smoothstep(0.0, 0.5, s))
 			var hull := _hull(both, y, 0.025, c, forward)
-			r = maxf(r, hull[i % AZIMUTH_STEPS] + 0.02)
+			r = maxf(r, hull[i % AZIMUTH_STEPS] + clearance)
 			points[dome_rows + j].append(Vector3(c.x, y, c.z) + dir * r)
 	var st := SurfaceTool.new()
 	st.set_skin_weight_count(SurfaceTool.SKIN_4_WEIGHTS)
