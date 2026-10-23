@@ -4,7 +4,7 @@ extends Node
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, cases_ground, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
-## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, door_open, door_shut, wall_hip and
+## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, dust_land, dust_cloud, door_open, door_shut, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -237,6 +237,7 @@ func _run() -> void:
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
 	await _pickup_views(r, bot)
 	await _window_views(r, bot)
+	await _dust_views(r, bot)
 	await _door_views(r, bot)
 	await _wall_views(r, bot)
 	print("SHOWCASE DONE")
@@ -381,3 +382,61 @@ func _door_views(r: Node, bot: Dictionary) -> void:
 	bot["buttons"] = 0
 	await _wait(0.6)
 	await _shot("door_shut")
+
+
+## Sand kicked up: a sprinting jump onto open sand, seen looking down just after landing.
+func _dust_views(r: Node, bot: Dictionary) -> void:
+	var me: NetPlayer = r.local_player
+	# Open sand, clear 12 m to the west (the run, yaw PI/2 looks along -X) and 6 m every other way.
+	var space: PhysicsDirectSpaceState3D = r.get_world_3d().direct_space_state
+	var spot := Vector3.INF
+	for x in range(-40, 41, 4):
+		for z in range(-40, 41, 4):
+			var top := Vector3(x, 30, z)
+			var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 40, 1))
+			if down.is_empty() or (down["position"] as Vector3).y > 0.6 or down["collider"].get_meta("surface", 1) != 1:
+				continue
+			var foot: Vector3 = down["position"]
+			var open := true
+			for d: Vector3 in [Vector3(-12, 0, 0), Vector3(6, 0, 0), Vector3(0, 0, 6), Vector3(0, 0, -6)]:
+				open = open and space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3.UP, foot + Vector3.UP + d, 1)).is_empty()
+			if open:
+				spot = foot
+				break
+		if spot != Vector3.INF:
+			break
+	me.global_position = spot + Vector3(0, 0.1, 0)
+	bot["yaw"] = PI * 0.5
+	bot["pitch"] = -0.2
+	await _wait(0.6)
+	bot["move"] = Vector2(0, -1)
+	bot["buttons"] = NetInput.SPRINT
+	await _wait(1.0)
+	bot["buttons"] = NetInput.SPRINT | NetInput.JUMP
+	await _wait(0.1)
+	bot["buttons"] = NetInput.SPRINT
+	while me.grounded:
+		await get_tree().physics_frame
+	while not me.grounded:
+		await get_tree().physics_frame
+	bot["move"] = Vector2.ZERO
+	bot["buttons"] = 0
+	bot["pitch"] = -0.95
+	await _wait(0.3)
+	await _shot("dust_land")
+	print("SHOWCASE dust clouds: %d" % int(r._fx.played.get("dust", 0)))
+	# The clouds themselves, as someone else's would look 3.5 m away: a landing from a sprint
+	# (left) and a running stride (right), played directly.
+	bot["pitch"] = -0.35
+	await _wait(0.5)
+	var eye := me.eye_position()
+	var fwd := Hitscan.direction(bot["yaw"], 0.0)
+	var side := fwd.cross(Vector3.UP)
+	var ground := me.global_position.y
+	var land_at := Vector3(eye.x, ground, eye.z) + fwd * 3.5 - side * 0.8
+	var run_at := Vector3(eye.x, ground, eye.z) + fwd * 3.5 + side * 1.0
+	r._fx.dust(land_at, 1.4, side * 5.0, r.dust_light(land_at))
+	r._fx.dust(run_at, 0.75, side * 2.5, r.dust_light(run_at))
+	await _wait(0.45)
+	await _shot("dust_cloud")
+	bot["pitch"] = 0.0

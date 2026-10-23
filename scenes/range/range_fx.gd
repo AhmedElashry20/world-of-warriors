@@ -15,6 +15,11 @@ const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
 const MAX_STEP_VOICES := 6
 ## Sound folders: weapons (recorded CC0 gunshots and our own effects) and footsteps (Kenney, CC0).
+## Feet in the sand: a pool of dust clouds and their colour (the town's sand, thin).
+const DUSTS := 8
+const DUST_COLOUR := Color(0.9, 0.82, 0.68, 0.42)
+var _dusts: Array[CPUParticles3D] = []
+var _dust_i := 0
 const SOUND_DIRS: Array[String] = ["res://assets/audio/weapons/", "res://assets/audio/footsteps/", "res://assets/audio/world/"]
 ## Beyond this distance other players' shots use the far recording (echo, less crack).
 const FAR_SHOT := 45.0
@@ -88,6 +93,14 @@ static func flash_material() -> StandardMaterial3D:
 
 func _ready() -> void:
 	_sounds = load_sounds()
+	for i in DUSTS:
+		var d := _make_burst(18, 1.5, DUST_COLOUR, Color(DUST_COLOUR, 0.0), 0.35, 1.0, 0.4, 0.1, false, 0.7)
+		# It rolls out along the ground and settles slowly, not stopping at once.
+		d.damping_min = 1.0
+		d.damping_max = 1.8
+		d.emission_sphere_radius = 0.18
+		add_child(d)
+		_dusts.append(d)
 	var tmat := StandardMaterial3D.new()
 	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tmat.albedo_color = Color(1.6, 1.25, 0.7)
@@ -182,7 +195,12 @@ func warm_up(cam: Camera3D) -> void:
 	(_flashes[-1][0] as Node3D).scale = Vector3.ONE * 0.01
 	for v in _voices2d + _voices3d:
 		v.volume_db = -80.0
-	# Every blast's particles too, tiny (their first draw is a black disc).
+	# Every blast's particles too, tiny (their first draw is a black disc), and the dust.
+	for d in _dusts:
+		d.global_position = at
+		d.scale_amount_min = 0.001
+		d.scale_amount_max = 0.001
+		d.restart()
 	for blast: Array in _blasts:
 		for p: CPUParticles3D in blast:
 			p.global_position = at
@@ -213,6 +231,31 @@ func _restore_blasts() -> void:
 			p.emitting = false
 			p.scale_amount_min = 0.6
 			p.scale_amount_max = 1.4
+	for d in _dusts:
+		d.emitting = false
+
+
+## Sand kicked up by a foot: a low cloud spreading along the ground. `strength` ~0.5 for a running
+## stride, ~1-1.6 for landing from a jump or a dive. `carried`: the body's ground velocity; the
+## sand is thrown on the way it was going.
+func dust(at: Vector3, strength: float, carried := Vector3.ZERO, light := 1.0) -> void:
+	var p := _dusts[_dust_i]
+	_dust_i = (_dust_i + 1) % _dusts.size()
+	var flat := Vector3(carried.x, 0.0, carried.z)
+	p.global_position = at + Vector3(0, 0.08, 0) + flat * 0.06
+	p.direction = (Vector3.UP + flat * 0.22).normalized()
+	p.spread = 70.0 if flat.length() > 1.0 else 90.0
+	# Unshaded (a lit flat card goes dark whenever the sun is not behind the viewer), so tinted by
+	# hand: `light` 1 in full sun, less in shade and at night.
+	var col := Color(DUST_COLOUR.r * light, DUST_COLOUR.g * light, DUST_COLOUR.b * light, DUST_COLOUR.a)
+	p.color_ramp.set_color(1, col)
+	p.color_ramp.set_color(2, Color(col, 0.0))
+	p.initial_velocity_min = 0.3 * strength
+	p.initial_velocity_max = 1.0 * strength
+	p.scale_amount_min = 0.5 * strength
+	p.scale_amount_max = 1.1 * strength
+	p.restart()
+	played["dust"] = played.get("dust", 0) + 1
 
 
 ## A bullet from `from` to `to`. `hit` says what it struck.

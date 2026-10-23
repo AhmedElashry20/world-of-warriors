@@ -994,3 +994,20 @@ Next (owner's request): jumping through windows, then more moves.
   The showcase counted 20 landing sounds for those bursts (bounces included). Not listened to:
   the owner should say if they are too many or too loud.
 - Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### 2026-10-24 — Sand kicked up by feet
+
+- `RangeFx.dust`: a pool of 8 low clouds of sand (18 soft particles each, rolling out along the
+  ground and settling over 1.5 s), warmed up with the blasts at spawn. Raised for everyone in
+  sight: on each running or sprinting stride on sand (not crouched or prone), and on landing from
+  a fall faster than 3 m/s (a jump, a drop, a dive; much less on stone), with a thump. The sand is
+  thrown on the way the body was going.
+- Lighting: first tried lit per vertex: the clouds went dark brown (a flat card facing the viewer
+  is dark unless the sun is behind them). Now unshaded but tinted by `dust_light`: the sun's
+  strength, halved where a wall or roof stands between the spot and the sun.
+- Showcase: `dust_land` (own landing, looking down: the cloud is mostly under you, as it should
+  be; counted 6 clouds for the sprint and jump) and `dust_cloud` (a landing cloud and a running
+  puff played 3.5 m away, as someone else's would look). Screens:
+  `docs/screens/2026-10-23_actions/dust_before_after.jpg` (top: the dark lit first try; bottom: now)
+  and `dust_cloud.jpg`.
+- Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

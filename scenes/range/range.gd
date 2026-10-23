@@ -58,6 +58,9 @@ const MATCH_MODES := ["ffa", "tdm"]
 const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 const PICKUPS_MAX := 20
+## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
+const LANDING_FALL := 3.0
+const RUN_DUST_SPEED := 4.0
 ## Ticks an own grenade flies on the client before the server's copy must have arrived.
 const PREDICTED_GRENADE_TICKS := 90
 ## Doors: reach to open or shut one, and how far from its doorway everyone must be to shut it.
@@ -1437,10 +1440,20 @@ func _footsteps() -> void:
 	for id in players:
 		var p: NetPlayer = players[id]
 		var pos := p.global_position
-		var s: Array = _strides.get_or_add(id, [pos, 0.0])
+		# [last place, distance since the last step, fastest fall since leaving the ground]
+		var s: Array = _strides.get_or_add(id, [pos, 0.0, 0.0])
 		var moved := Vector2(pos.x - s[0].x, pos.z - s[0].z).length()
 		s[0] = pos
-		if not p.alive or not p.grounded or moved > 2.0:
+		if p.alive and not p.grounded:
+			s[2] = maxf(s[2], -p.velocity.y)
+			continue
+		# Back on the ground after a jump, a drop or a dive: a thump and a cloud of sand.
+		if p.alive and s[2] > LANDING_FALL and moved <= 2.0:
+			var land_hard := _ground_hard(pos)
+			_fx.step(pos, land_hard, 0.0 if p != local_player else -6.0)
+			_fx.dust(pos, clampf(s[2] / 6.0, 0.8, 1.6) * (0.4 if land_hard else 1.0), p.velocity, dust_light(pos))
+		s[2] = 0.0
+		if not p.alive or moved > 2.0:
 			continue
 		s[1] += moved
 		var speed := Vector2(p.velocity.x, p.velocity.z).length()
@@ -1448,13 +1461,33 @@ func _footsteps() -> void:
 		if s[1] < stride:
 			continue
 		s[1] -= stride
-		var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
-		var r := get_world_3d().direct_space_state.intersect_ray(q)
-		var hard: bool = not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.CONCRETE
+		var hard := _ground_hard(pos)
+		# Running in sand kicks a little of it up.
+		if not hard and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
+			_fx.dust(pos, 0.75 if p.sprinting else 0.5, p.velocity * 0.5, dust_light(pos))
 		var db := -14.0 if p.prone else (-8.0 if p.crouching else (2.0 if p.sprinting else -3.0))
 		if p == local_player:
 			db -= 8.0
 		_fx.step(pos, hard, db)
+
+
+## How brightly sand thrown up at `pos` is lit: the sun's strength, much less where a wall or roof
+## shades the spot from it.
+func dust_light(pos: Vector3) -> float:
+	if _sun == null or not _sun.visible:
+		return 0.35
+	var day := clampf(_sun.light_energy, 0.15, 1.0)
+	var to_sun := _sun.global_basis.z
+	var from := pos + Vector3(0, 0.4, 0)
+	var shaded := not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to_sun * 60.0, 1)).is_empty()
+	return day * (0.5 if shaded else 1.0)
+
+
+## True when the ground under `pos` is stone (not sand).
+func _ground_hard(pos: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.CONCRETE
 
 
 func _online() -> bool:
