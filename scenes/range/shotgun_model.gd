@@ -11,10 +11,12 @@ static var _steel: StandardMaterial3D
 static var _polymer: StandardMaterial3D
 static var _brass: StandardMaterial3D
 static var _shell: StandardMaterial3D
+static var _bead: StandardMaterial3D
+static var _worn: StandardMaterial3D
 
 
-## Builds it under `parent`. Returns, in `parent` space: "muzzle", "sight" (the rear of the
-## receiver's top, on the line to the bead), "grip" (centre of the pistol grip), "fore" (centre of
+## Builds it under `parent`. Returns, in `parent` space: "muzzle", "sight" (just above the rear of
+## the receiver's top, level with the top of the bead), "grip" (centre of the pistol grip), "fore" (centre of
 ## the pump); and the nodes "pump" (moves back PUMP_TRAVEL to cycle), "shell" and "stock" (not drawn
 ## in first person when aiming: it is against the cheek, under the eye).
 static func build(parent: Node3D) -> Dictionary:
@@ -24,23 +26,38 @@ static func build(parent: Node3D) -> Dictionary:
 	# Receiver: a body and a narrower top, so the edge reads rounded.
 	_box(root, Vector3(0, -0.004, 0.05), Vector3(0.042, 0.052, 0.2), _steel)
 	_box(root, Vector3(0, 0.025, 0.05), Vector3(0.034, 0.01, 0.2), _steel)
+	# Edges worn bright by handling, along the top and down the back (what the eye sees when aiming).
+	for x: float in [-0.0175, 0.0175]:
+		_box(root, Vector3(x, 0.0295, 0.05), Vector3(0.002, 0.002, 0.2), _worn)
+		_box(root, Vector3(x * 1.2, -0.004, 0.1505), Vector3(0.0015, 0.05, 0.0015), _worn)
+	_box(root, Vector3(0, 0.0215, 0.1505), Vector3(0.042, 0.0015, 0.0015), _worn)
+	# The tang running back from the receiver's top, with its sliding safety (knurled).
+	_box(root, Vector3(0, 0.022, 0.175), Vector3(0.018, 0.008, 0.05), _steel)
+	_box(root, Vector3(0, 0.0275, 0.17), Vector3(0.01, 0.004, 0.014), _worn)
+	for i in 3:
+		_box(root, Vector3(0, 0.0298, 0.165 + i * 0.005), Vector3(0.0105, 0.0008, 0.0015), _polymer)
 	# Ejection port and the groove along the top that the eye follows to the bead.
 	_box(root, Vector3(0.0215, 0.008, 0.03), Vector3(0.002, 0.022, 0.06), _polymer)
 	_box(root, Vector3(0, 0.0305, 0.05), Vector3(0.012, 0.002, 0.2), _polymer)
 	_cyl(root, Vector3(0, 0.012, -0.3), 0.011, 0.5, _steel)
+	# A ventilated rib along the top of the barrel, level with the receiver's top: the eye runs
+	# along it to the bead.
+	_box(root, Vector3(0, 0.0285, -0.29), Vector3(0.009, 0.003, 0.48), _steel)
+	for i in 9:
+		_box(root, Vector3(0, 0.0245, -0.07 - i * 0.055), Vector3(0.006, 0.005, 0.012), _steel)
 	_cyl(root, Vector3(0, -0.016, -0.26), 0.0105, 0.42, _steel)
 	# The muzzle: a darker bore end and the bead.
 	_cyl(root, Vector3(0, 0.012, -0.551), 0.0075, 0.003, _polymer)
 	var bead := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.0028
-	sphere.height = 0.0056
+	sphere.radius = 0.0036
+	sphere.height = 0.0072
 	bead.mesh = sphere
-	bead.material_override = _brass
+	bead.material_override = _bead
 	# On a short post, so it sits on the line along the receiver's top.
-	bead.position = Vector3(0, 0.031, -0.535)
+	bead.position = Vector3(0, 0.0335, -0.535)
 	root.add_child(bead)
-	_box(root, Vector3(0, 0.026, -0.535), Vector3(0.003, 0.008, 0.004), _steel)
+	_box(root, Vector3(0, 0.0295, -0.535), Vector3(0.003, 0.006, 0.004), _steel)
 	# Pump with grooves round it.
 	var pump := Node3D.new()
 	pump.position = Vector3(0, -0.012, -0.135)
@@ -74,7 +91,7 @@ static func build(parent: Node3D) -> Dictionary:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var to_parent := func(p: Vector3) -> Vector3: return root.transform * p
-	return {"muzzle": to_parent.call(Vector3(0, 0.012, -0.555)), "sight": to_parent.call(Vector3(0, 0.032, 0.14)),
+	return {"muzzle": to_parent.call(Vector3(0, 0.012, -0.555)), "sight": to_parent.call(Vector3(0, 0.037, 0.14)),
 		"grip": to_parent.call(grip.position), "fore": to_parent.call(pump.position), "pump": pump, "shell": shell, "stock": stock}
 
 
@@ -119,6 +136,17 @@ static func _make_materials() -> void:
 	_brass.albedo_color = Color("b08d48")
 	_brass.metallic = 0.9
 	_brass.roughness = 0.3
+	# The bead catches the light: a pale brass that shows against sand and shade alike.
+	_bead = StandardMaterial3D.new()
+	_bead.albedo_color = Color("e8d9a8")
+	_bead.metallic = 0.6
+	_bead.roughness = 0.25
+	_bead.emission_enabled = true
+	_bead.emission = Color("7a6a40")
+	_worn = StandardMaterial3D.new()
+	_worn.albedo_color = Color("8d9196")
+	_worn.metallic = 0.85
+	_worn.roughness = 0.3
 	_shell = StandardMaterial3D.new()
 	_shell.albedo_color = Color("8a1f1a")
 	_shell.roughness = 0.55

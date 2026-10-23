@@ -462,7 +462,8 @@ func _build_shotgun() -> void:
 	_ads_pose = Vector3(0.0, 0.0, -SHOTGUN_SIGHT_DISTANCE) - (g["sight"] as Vector3)
 	_hip_pose = _ads_pose + HIP_OFFSET
 	var grip: Vector3 = g["grip"]
-	_grip = grip + Vector3(0.03, 0.01, 0.075)
+	# A little low on the grip so the hand stays under the line of sight.
+	_grip = grip + Vector3(0.03, -0.005, 0.075)
 	_fore = (g["fore"] as Vector3) + Vector3(-0.035, -0.04, 0.03)
 	_pump = g["pump"]
 	_pump_rest = _pump.position

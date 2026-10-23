@@ -932,3 +932,16 @@ Next (owner's request): jumping through windows, then more moves.
   running behind real time under load: the wait is now 8 s and the message carries the bot's
   distance and blocked state. Not proven.
 - Tests: unit 96/0, NET 47/0 (correction 0.000 m), MATCH 25/0 (after the change), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Shotgun sights you can aim with
+
+- Aiming the shotgun showed a flat black block (the back of the receiver) with no visible bead and
+  the right glove big under it. Now: a ventilated rib along the barrel level with the receiver's
+  top, a larger pale bead with a little glow on a short post, the eye 5 mm above the receiver so
+  the bead sits on its top at the centre of the view, the tang with a knurled sliding safety, and
+  edges worn bright along the top and down the back. The right hand sits 1.5 cm lower on the grip.
+- Screens: `docs/screens/2026-10-23_shotgun/ads_sights_before_after.jpg` (left before, right
+  after; bottom row zoomed on the sights). The back face stays dark: it is on the shadow side.
+- The glove is still large in the view when aiming: about right for a shotgun held at the cheek
+  with a mild zoom (0.85); not changed further.
+- Tests: unit 96/0, NET 47/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
