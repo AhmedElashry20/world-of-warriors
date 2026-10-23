@@ -945,3 +945,18 @@ Next (owner's request): jumping through windows, then more moves.
 - The glove is still large in the view when aiming: about right for a shotgun held at the cheek
   with a mild zoom (0.85); not changed further.
 - Tests: unit 96/0, NET 47/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Your own grenade leaves your hand at once
+
+- Before, a client saw the own grenade only when the server's copy arrived (a round trip after
+  letting go). Now the client throws its own at once (`_predict_throw`), from the same start the
+  server uses (`_throw_start`, shared), keyed below every server id; when the server's grenade
+  arrives it is stepped as far as ours has flown and takes over our grenade's body (one grenade on
+  screen, no jump). A throw the server never confirms is taken away after 90 ticks.
+- NET test: A sees the own throw at once and the server's grenade takes its place, 0.000 m apart
+  (same start, same deterministic flight). Checked both ways: with the prediction switched off the
+  check fails. No screenshots: the change is in timing, measured by the test.
+- Tests: unit 96/0, NET 49/0, BOT 9/0, MOVEMENT 29/0. MATCH 24/25: the bot-and-door check failed
+  again, now with the bot at the doorway (0.46 m) and blocked, so not a matter of waiting. Suspect:
+  the match not in play (bots are held still outside play, so the move is zero and the door code
+  never runs). Being checked with the phase in the message.

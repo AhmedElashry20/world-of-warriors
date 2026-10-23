@@ -201,6 +201,12 @@ func _combat_checks() -> void:
 	await _seconds(0.5)
 	var start_grenades: int = sa.loadout.grenades
 	_grenade_ticks_a = int(2.7 * Engine.physics_ticks_per_second)
+	# A's own throw flies at once on A (predicted), then becomes the server's grenade.
+	await _wait_until(func() -> bool: return not _a._grenades.is_empty(), 4.0)
+	var predicted_first: bool = not _a._grenades.is_empty() and (_a._grenades.keys()[0] as int) < 0
+	var adopted := await _wait_until(func() -> bool: return _a._grenades.size() == 1 and (_a._grenades.keys()[0] as int) >= 0, 2.0)
+	check(predicted_first and adopted, "A sees the own throw at once; the server's grenade takes its place (one grenade, %.3f m apart)" % _a.predicted_gap)
+	check(_a.predicted_gap < 0.15, "the predicted throw matches the server's (%.3f m)" % _a.predicted_gap)
 	var flying := await _wait_until(func() -> bool: return not _b._grenades.is_empty() and not _a._grenades.is_empty(), 4.0)
 	check(flying and sa.loadout.grenades == start_grenades - 1, "the thrown grenade reaches both clients (%d left)" % sa.loadout.grenades)
 	var gone := await _wait_until(func() -> bool: return _b._grenades.is_empty() and _server._grenades.is_empty(), 3.0)

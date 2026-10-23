@@ -58,6 +58,8 @@ const MATCH_MODES := ["ffa", "tdm"]
 const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 const PICKUPS_MAX := 20
+## Ticks an own grenade flies on the client before the server's copy must have arrived.
+const PREDICTED_GRENADE_TICKS := 90
 ## Doors: reach to open or shut one, and how far from its doorway everyone must be to shut it.
 const DOOR_REACH := 1.8
 const DOOR_CLEAR := 0.6
@@ -133,6 +135,10 @@ var hurt_at := 0
 var shot_seen := {}
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
 var max_correction := 0.0
+## Largest distance between an own predicted grenade and the server's copy when it arrived (m).
+var predicted_gap := 0.0
+## Key of the last predicted own grenade (counts down from 0).
+var _predicted_grenade := 0
 ## Server side, peer id -> _Peer.
 var _peers: Dictionary = {}
 var _tick := 0
@@ -854,17 +860,31 @@ func pickup_in_reach() -> Dictionary:
 
 ## Server: a grenade leaves `p`'s hand with `cooked` seconds of its fuse gone.
 func _server_throw(p: NetPlayer, f: NetInput, cooked: float) -> void:
-	var eye := p.eye_position()
-	# From the throwing hand, a little ahead and to the right; from the eye if a wall is there.
-	var from := eye + Hitscan.direction(f.yaw, f.pitch) * 0.35 + Basis(Vector3.UP, f.yaw) * Vector3(0.15, -0.1, 0.0)
-	if not _grenade_ray(eye, from + (from - eye).normalized() * GrenadeSim.RADIUS).is_empty():
-		from = eye
-	var vel := GrenadeSim.throw_velocity(f.yaw, f.pitch, p.velocity)
+	var start := _throw_start(p, f)
 	var gid := _next_grenade
 	_next_grenade += 1
 	var fuse := GrenadeSim.FUSE - cooked
-	_add_grenade(gid, p.peer_id, from, vel, fuse)
-	_rpc_grenade.rpc(gid, p.peer_id, from, vel, fuse)
+	_add_grenade(gid, p.peer_id, start[0], start[1], fuse)
+	_rpc_grenade.rpc(gid, p.peer_id, start[0], start[1], fuse)
+
+
+## Where and how fast a grenade leaves `p`'s hand for input `f`: [from, velocity]. From the
+## throwing hand, a little ahead and to the right; from the eye if a wall is there.
+func _throw_start(p: NetPlayer, f: NetInput) -> Array:
+	var eye := p.eye_position()
+	var from := eye + Hitscan.direction(f.yaw, f.pitch) * 0.35 + Basis(Vector3.UP, f.yaw) * Vector3(0.15, -0.1, 0.0)
+	if not _grenade_ray(eye, from + (from - eye).normalized() * GrenadeSim.RADIUS).is_empty():
+		from = eye
+	return [from, GrenadeSim.throw_velocity(f.yaw, f.pitch, p.velocity)]
+
+
+## Client: our own throw flies at once, from the same start the server will use; the server's
+## grenade takes its place when it arrives (see _rpc_grenade). Keyed below every server id.
+func _predict_throw(f: NetInput, cooked: float) -> void:
+	var start := _throw_start(local_player, f)
+	_predicted_grenade -= 1
+	_add_grenade(_predicted_grenade, local_player.peer_id, start[0], start[1], GrenadeSim.FUSE - cooked)
+	_grenades[_predicted_grenade]["predicted"] = 0
 
 
 func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float) -> void:
@@ -879,6 +899,23 @@ func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float
 @rpc("authority", "call_remote", "reliable")
 func _rpc_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float) -> void:
 	_add_grenade(gid, owner, from, vel, fuse)
+	# Our own throw, already flying here: the server's copy carries on from where ours is (stepped
+	# as far as ours has flown) in our grenade's body, and ours is dropped.
+	if local_player and owner == local_player.peer_id:
+		# The oldest of ours still waiting (keys count down: the largest one).
+		var oldest := 0
+		for k: int in _grenades:
+			if _grenades[k].has("predicted") and (oldest == 0 or k > oldest):
+				oldest = k
+		if oldest < 0:
+			var mine: Dictionary = _grenades[oldest]
+			var sim: GrenadeSim = _grenades[gid]["sim"]
+			for i in int(mine["predicted"]):
+				sim.step(_tick_dt(), _grenade_ray)
+			(_grenades[gid]["node"] as Node).queue_free()
+			_grenades[gid]["node"] = mine["node"]
+			_grenades.erase(oldest)
+			predicted_gap = maxf(predicted_gap, sim.position.distance_to((mine["sim"] as GrenadeSim).position))
 
 
 func _grenade_ray(from: Vector3, to: Vector3) -> Dictionary:
@@ -894,6 +931,12 @@ func _step_grenades(dt: float) -> void:
 		var sim: GrenadeSim = g["sim"]
 		var before := sim.velocity
 		var boom := sim.step(dt, _grenade_ray)
+		if g.has("predicted"):
+			g["predicted"] = int(g["predicted"]) + 1
+			# The server never threw it (it said no, or the word was lost): take it away.
+			if int(g["predicted"]) > PREDICTED_GRENADE_TICKS:
+				_explode_fx(gid, Vector3.INF)
+				continue
 		var node: Node3D = g["node"]
 		if node:
 			node.global_position = sim.position
@@ -1276,7 +1319,10 @@ func _client_tick(dt: float) -> void:
 	f.seq = _next_seq
 	_next_seq += 1
 	f.view_tick = _render_time * Engine.physics_ticks_per_second
-	_local_effects(local_player.simulate(f, dt))
+	var res := local_player.simulate(f, dt)
+	_local_effects(res)
+	if res.has("throw"):
+		_predict_throw(f, res["throw"])
 	_pending.append(f)
 	if _pending.size() > MAX_PENDING:
 		_pending.pop_front()
