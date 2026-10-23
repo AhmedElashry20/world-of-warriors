@@ -55,6 +55,14 @@ var _mag: Node3D
 ## Shotgun: the pump (slides after each shot) and its rest place; null for other weapons.
 var _pump: Node3D
 var _pump_rest := Vector3.ZERO
+var _pump_back := 0.0
+## Spent cases: where the weapon in the hands throws them out (its space) and which kind
+## ("rifle", "pistol", "shell"); the pool of cases in flight, each {"node", "vel", "spin", "life"}.
+var _port := Vector3.ZERO
+var _case_kind := "rifle"
+var _cases: Array[Dictionary] = []
+const CASES := 8
+const CASE_LIFE := 0.9
 ## Shotgun stock: against the cheek when aiming, so not drawn then.
 var _stock: Node3D
 ## The magazine's rest transform and centre, in _root space.
@@ -123,6 +131,84 @@ func _ready() -> void:
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Throws a spent case out of the port: to the right, up and a little back, spinning. Cases fly
+## in the world (top level), so they stay behind when the view moves on.
+func _eject() -> void:
+	if _cases.is_empty():
+		_build_cases()
+	var c: Dictionary = _cases.pop_front()
+	_cases.push_back(c)
+	var node: Node3D = c["node"]
+	for i in node.get_child_count():
+		(node.get_child(i) as Node3D).visible = node.get_child(i).name == _case_kind
+	var at := _root.global_transform * _port
+	var b := _root.global_basis
+	node.global_transform = Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, randf_range(-0.3, 0.3)), at)
+	var speed := 2.2 if _case_kind == "shell" else (3.2 if _case_kind == "rifle" else 2.6)
+	c["vel"] = b * Vector3(randf_range(0.8, 1.0), randf_range(0.5, 0.8), randf_range(0.05, 0.3)).normalized() * speed * randf_range(0.85, 1.1)
+	c["spin"] = Vector3(randf_range(-30, 30), randf_range(-8, 8), randf_range(-30, 30))
+	c["life"] = CASE_LIFE
+	node.visible = true
+
+
+func _build_cases() -> void:
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("c9a050")
+	brass.metallic = 0.9
+	brass.roughness = 0.25
+	var hull := StandardMaterial3D.new()
+	hull.albedo_color = Color("8a1f1a")
+	hull.roughness = 0.55
+	var cyl := func(parent: Node3D, r: float, h: float, z: float, m: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = r
+		c.bottom_radius = r
+		c.height = h
+		c.radial_segments = 10
+		mi.mesh = c
+		mi.material_override = m
+		mi.position = Vector3(0, z, 0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+	for i in CASES:
+		var node := Node3D.new()
+		node.top_level = true
+		node.visible = false
+		add_child(node)
+		# One body per kind, the one in use shown: a rifle case, a pistol case, a shotgun shell.
+		for kind: String in ["rifle", "pistol", "shell"]:
+			var k := Node3D.new()
+			k.name = kind
+			node.add_child(k)
+			match kind:
+				"rifle":
+					cyl.call(k, 0.0048, 0.036, 0.0, brass)
+					cyl.call(k, 0.0032, 0.009, 0.0225, brass)
+				"pistol":
+					cyl.call(k, 0.0048, 0.019, 0.0, brass)
+				"shell":
+					cyl.call(k, 0.0105, 0.055, 0.0, hull)
+					cyl.call(k, 0.011, 0.014, -0.034, brass)
+		_cases.append({"node": node, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "life": 0.0})
+
+
+func _step_cases(dt: float) -> void:
+	for c in _cases:
+		if c["life"] <= 0.0:
+			continue
+		c["life"] -= dt
+		var node: Node3D = c["node"]
+		if c["life"] <= 0.0:
+			node.visible = false
+			continue
+		c["vel"] += Vector3.DOWN * 9.8 * dt
+		node.global_position += c["vel"] * dt
+		var spin: Vector3 = c["spin"]
+		node.rotate_object_local(Vector3.RIGHT, spin.x * dt)
+		node.rotate_object_local(Vector3.FORWARD, spin.z * dt)
+
+
 func muzzle_global() -> Vector3:
 	return _root.global_transform * _muzzle
 
@@ -140,9 +226,13 @@ func fire(data: WeaponData, ads: float) -> void:
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
 	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads)
+	# A pump gun throws its shell out on the pump stroke instead (see update_pose).
+	if _pump == null:
+		_eject()
 
 
 func update_pose(player: NetPlayer, dt: float) -> void:
+	_step_cases(dt)
 	var w := player.weapon
 	if player.loadout.held_index() != _slot:
 		_use(player.loadout.held_index())
@@ -206,6 +296,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		# Pump action after each shot: back, then forward, as the cooldown runs.
 		var t := 1.0 - w.cooldown / w.data.fire_interval() if w.cooldown > 0.0 else 1.0
 		var back := smoothstep(0.15, 0.45, t) - smoothstep(0.5, 0.8, t)
+		# The empty shell flies out as the pump reaches the back.
+		if back > 0.9 and _pump_back <= 0.9:
+			_eject()
+		_pump_back = back
 		_pump.position = _pump_rest + Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * back)
 		fore += Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * back)
 		# The shell is in the hand only while loading.
@@ -322,6 +416,9 @@ func _build_rifle(scoped := false) -> void:
 	_mag = r["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mg.get_center()
+	# The ejection port: on the right of the receiver, just above and ahead of the magazine well.
+	_port = Vector3(b.get_center().x + 0.016, mg.end.y + 0.025, mg.get_center().z - 0.01)
+	_case_kind = "rifle"
 
 
 ## A magnifying rifle scope along -Z centred on `axis` (in `parent` space): tube, objective bell,
@@ -467,6 +564,8 @@ func _build_shotgun() -> void:
 	_fore = (g["fore"] as Vector3) + Vector3(-0.035, -0.04, 0.03)
 	_pump = g["pump"]
 	_pump_rest = _pump.position
+	_port = Vector3(0.024, 0.008, 0.03)
+	_case_kind = "shell"
 	_stock = g["stock"]
 	_mag = g["shell"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
@@ -486,6 +585,9 @@ func _build_pistol() -> void:
 	_mag = p["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = _mag_rest.origin
+	# The slide's port, on the right just ahead of the rear sight.
+	_port = sight + Vector3(0.012, -0.012, -0.045)
+	_case_kind = "pistol"
 
 
 ## Everything that differs per weapon, captured after its _build_*: the root, poses, hand places
@@ -493,7 +595,8 @@ func _build_pistol() -> void:
 func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_x: Vector3, hip_rot: Vector3) -> Dictionary:
 	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
-		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x)}
+		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
+		"port": _port, "case": _case_kind}
 
 
 ## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
@@ -514,6 +617,8 @@ func _use(slot: int) -> void:
 	_hip_rot = k["hip_rot"]
 	_pump = k["pump"]
 	_pump_rest = k["pump_rest"]
+	_port = k["port"]
+	_case_kind = k["case"]
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)

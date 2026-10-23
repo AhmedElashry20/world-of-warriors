@@ -967,3 +967,17 @@ Next (owner's request): jumping through windows, then more moves.
   moving, the door found) now go into the failure message; eight runs since all passed, each
   opening the door on the first blocked tick. Cause still unknown; the next failure will carry
   the counts.
+
+### Same day — Spent cases fly out
+
+- First person: every shot throws a spent case out of the ejection port, to the right, up and a
+  little back, spinning, falling under gravity, gone after 0.9 s: a brass rifle case (bottle neck)
+  for the rifle and the marksman rifle, a short brass case for the pistol, and for the shotgun a
+  red shell with its brass head, thrown when the pump reaches the back rather than on the shot.
+  Cases fly in the world (top-level nodes), so they stay behind when the view turns. A pool of 8,
+  built on the first shot. Ports: rifle above the magazine well on the right, pistol on the slide
+  ahead of the rear sight, shotgun at its ejection port.
+- Screens: `docs/screens/2026-10-23_actions/spent_cases_before_after.jpg` (left before, right
+  after: rifle firing, pistol just fired, shotgun mid-pump).
+- Not yet: cases landing on the ground (they fall out of view) and their tinkle.
+- Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
