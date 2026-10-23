@@ -960,3 +960,10 @@ Next (owner's request): jumping through windows, then more moves.
   again, now with the bot at the doorway (0.46 m) and blocked, so not a matter of waiting. Suspect:
   the match not in play (bots are held still outside play, so the move is zero and the door code
   never runs). Being checked with the phase in the message.
+- Follow-up: the committed match test had a parse error (a second `playing` variable, from the
+  diagnostics); fixed. Six runs with the phase printed: the match was in play every time,
+  including one failure (bot at the doorway 0.42 m, blocked, door shut): the "not in play" suspect
+  is wrong. Temporary counters on the server (`bot_door_debug`: ticks blocked, blocked while
+  moving, the door found) now go into the failure message; eight runs since all passed, each
+  opening the door on the first blocked tick. Cause still unknown; the next failure will carry
+  the counts.

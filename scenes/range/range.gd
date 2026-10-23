@@ -137,6 +137,8 @@ var shot_seen := {}
 var max_correction := 0.0
 ## Largest distance between an own predicted grenade and the server's copy when it arrived (m).
 var predicted_gap := 0.0
+## TEMP: counts while hunting the bot-and-door test failure.
+var bot_door_debug := {}
 ## Key of the last predicted own grenade (counts down from 0).
 var _predicted_grenade := 0
 ## Server side, peer id -> _Peer.
@@ -403,6 +405,12 @@ func _run_bots(dt: float) -> void:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
 		# Pushing against a shut door: open it (as a player would with F).
+		if brain.is_blocked():
+			bot_door_debug["blocked"] = int(bot_door_debug.get("blocked", 0)) + 1
+			if f.move != Vector2.ZERO:
+				bot_door_debug["moving"] = int(bot_door_debug.get("moving", 0)) + 1
+				if map is TownMap:
+					bot_door_debug["door"] = (map as TownMap).door_near(brain.body.global_position, DOOR_REACH)
 		if f.move != Vector2.ZERO and brain.is_blocked() and map is TownMap:
 			var door := (map as TownMap).door_near(brain.body.global_position, DOOR_REACH)
 			if door >= 0 and not (map as TownMap).doors_list[door]["open"]:

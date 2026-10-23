@@ -136,8 +136,8 @@ func _run() -> void:
 		await _seconds(0.5)
 		check(town.doors_list[0]["open"], "a door does not shut on someone standing in the doorway")
 		# A bot shut in a house with somewhere to go outside opens the door to get out.
-		var playing := await _wait_until(func() -> bool: return m.phase == TdmMatch.Phase.PLAYING, 20.0)
-		print("  door test: playing %s, clock %.1f" % [playing, m.clock])
+		var door_playing := await _wait_until(func() -> bool: return m.phase == TdmMatch.Phase.PLAYING, 20.0)
+		print("  door test: playing %s, clock %.1f" % [door_playing, m.clock])
 		pa.global_position = door_mid + front * 4.0 + Vector3(0, 0.05, 0)
 		# The test took the bots' brains away (they stand still); this one gets a brain back.
 		var bid: int = _server.players.find_key(bot)
@@ -149,9 +149,10 @@ func _run() -> void:
 		_server._server_set_door(0, false)
 		inside.global_position = door_mid - front * 1.3 + Vector3(0, 0.05, 0)
 		await _frames(4)
+		_server.bot_door_debug.clear()
 		brain.hear_shot(door_mid + front * 8.0, pa)
 		var got_out := await _wait_until(func() -> bool: return town.doors_list[0]["open"], 8.0)
-		check(got_out and (_a.map as TownMap).doors_list[0]["open"], "a bot behind a shut door opens it to go out (phase %d, state %d, %.2f m from the doorway, blocked %s)" % [m.phase, brain.state, Vector2(inside.global_position.x - door_mid.x, inside.global_position.z - door_mid.z).length(), brain.is_blocked()])
+		check(got_out and (_a.map as TownMap).doors_list[0]["open"], "a bot behind a shut door opens it to go out (%s, phase %d, state %d, %.2f m from the doorway, blocked %s)" % [_server.bot_door_debug, m.phase, brain.state, Vector2(inside.global_position.x - door_mid.x, inside.global_position.z - door_mid.z).length(), brain.is_blocked()])
 		_server._bots.erase(bid)
 
 	# Leaving: a bot takes the place.
