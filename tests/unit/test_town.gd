@@ -179,3 +179,23 @@ func test_houses_can_be_entered() -> void:
 	check(windows >= town.open_houses.size(), "open houses have windows (%d)" % windows)
 	check(bad.is_empty(), "every open house can be walked into and stood on: %s" % [bad.slice(0, 4)])
 	town.free()
+
+
+## The covered souq: a roof over the street (solid: it stops bullets and grenades), posts along
+## the sides, and the way down the middle clear for people.
+func test_covered_souq() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	var x := TownMap.SOUQ_X.x + 0.5
+	var roofed := true
+	var clear := true
+	while x < TownMap.SOUQ_X.y:
+		roofed = roofed and _solid_at(town, Vector3(x, TownMap.SOUQ_H + 0.25, 0.0)) and _solid_at(town, Vector3(x, TownMap.SOUQ_H + 0.25, 4.0))
+		for z in [-3.5, 0.0, 3.5]:
+			for y in [0.3, 1.0, 1.8]:
+				clear = clear and not _solid_at(town, Vector3(x, y, z))
+		x += 0.75
+	check(roofed, "the souq is roofed along its length")
+	check(clear, "the way through the souq is clear")
+	check(_solid_at(town, Vector3(TownMap.SOUQ_X.x + 4.0, 1.0, TownMap.SOUQ_Z - 0.05)), "posts stand along its sides")
+	town.free()

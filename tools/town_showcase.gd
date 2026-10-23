@@ -50,7 +50,8 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	# The open house nearest the square: from the street at its door, inside towards the back,
-	# and from inside out through the doorway. --wow-town-houses takes only these.
+	# and from inside out through the doorway; and the covered souq. --wow-town-houses takes only
+	# these.
 	var house_views := _house_views(r)
 	if GameState.cli.has("town-houses"):
 		for v: Array in house_views:
@@ -139,6 +140,10 @@ func _house_views(r: Node) -> Array:
 		["house_door", at * Vector3(dx + 0.6, 0, d * 0.5 + 4.0), at * Vector3(dx, 1.2, d * 0.5)],
 		["house_inside", at * Vector3(dx, 0, d * 0.5 - t - 0.6), at * Vector3(-w * 0.3, 1.0, -d * 0.5 + t)],
 		["house_inside_out", at * Vector3(-w * 0.2, 0, -d * 0.5 + t + 1.0), at * Vector3(dx, 1.2, d * 0.5 + 3.0)],
+		# The covered souq: from its west end down its length, beside the goods, and from the east.
+		["souq", Vector3(TownMap.SOUQ_X.x - 3.0, 0, 1.5), Vector3(TownMap.SOUQ_X.y, 1.4, -0.5)],
+		["souq_goods", Vector3(31.0, 0, -1.0), Vector3(34.0, 0.8, 5.5)],
+		["souq_east", Vector3(TownMap.SOUQ_X.y - 2.0, 0, -2.0), Vector3(TownMap.SOUQ_X.x, 1.5, 1.0)],
 	]
 
 

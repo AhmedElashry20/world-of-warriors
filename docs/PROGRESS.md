@@ -640,3 +640,19 @@ two-storey houses with an inside stair, and the covered souq street.
 - Test: every window of every open house is open in the middle and solid under the sill.
 - Tests: unit 86/0, NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 14/0.
 - Screens: `docs/screens/2026-10-23_houses/*_windows_majlis.jpg` (before: the same views without).
+
+### Same day — The covered souq
+
+- The east street from the square's edge (x 20-44 m) is a covered souq (`TownMap._souq`): wooden
+  posts every 4 m along both sides, beams, a roof of palm-frond mats 1.25 m wide with 0.25 m gaps
+  (bars of sun on the ground in the shade), lanterns hanging from the beams every 6 m, and goods
+  along the house fronts clear of every door: sacks, low tables of pots and jugs, rolled rugs and
+  rugs hung on the walls. Posts, displays and the roof collide (the roof stops bullets and
+  grenades and can be walked on from the house roofs). Its own random stream: the rest of the
+  town, its spawn points and the open houses are unchanged. `TownMap.doors` records every door.
+- First look misread: the mats were there but dark from below; the "beams" in the picture were
+  the mats (checked by drawing them green for one run).
+- Test `test_covered_souq`: roofed along its length, the way down the middle clear at three
+  heights and three lines, posts along the sides.
+- Tests: unit 87/0, NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 14/0.
+- Screens: `docs/screens/2026-10-23_souq/` (*_before = the same views without the souq).

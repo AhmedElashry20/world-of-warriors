@@ -15,6 +15,11 @@ const WATCHTOWER := Vector2(-23.0, -23.0)
 ## Areas kept free of houses: [x0, x1, z0, z1].
 const RESERVED := [[-28.0, -17.5, -28.0, -17.5]]
 const GOODS := ["ceramic_pot", "ceramic_vase_01", "ceramic_vase_03", "brass_pot_01", "jug_01"]
+## The covered souq: the east-west street from x = SOUQ_X.x to SOUQ_X.y, roofed between the house
+## fronts (|z| < SOUQ_Z) at SOUQ_H.
+const SOUQ_X := Vector2(20.0, 44.0)
+const SOUQ_Z := 5.6
+const SOUQ_H := 3.5
 
 static var _noise: FastNoiseLite
 
@@ -27,6 +32,8 @@ var bench_spots: Array = []
 ## Houses that can be entered: {"at": Transform3D, "w", "d", "door_x", "windows": [[face, offset]]}
 ## (house space as in NajdiHouse).
 var open_houses: Array = []
+## Where every house's door is (on the ground, in the doorway): kept clear by the souq's goods.
+var doors: PackedVector3Array = []
 
 
 static func height_at(x: float, z: float) -> float:
@@ -66,6 +73,7 @@ func build(dedicated: bool) -> void:
 	_watchtower(batch)
 	_town_wall(batch)
 	_market(rng, batch)
+	_souq(batch)
 	_well(batch)
 	_bounds()
 	_trees()
@@ -125,6 +133,7 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						row[k + 1][1]["shared"].append(4 - outward)
 				for house: Array in row:
 					NajdiHouse.build(self, batch, house[0], house[1])
+					doors.append(house[0] * Vector3(house[1]["door_x"], 0.0, house[1]["d"] * 0.5))
 					if house[1]["open"]:
 						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"],
 							"windows": NajdiHouse._windows(house[1], house[1]["w"], house[1]["d"], house[1]["stairs"])})
@@ -336,6 +345,114 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 		for i in 6:
 			var a := float(i) / 6.0 * TAU + 0.4
 			MapKit.place_prop(self, "painted_wooden_bench", "", Vector3(sin(a) * 10.5, 0.0, cos(a) * 10.5), rad_to_deg(a) + 90.0, "none", server_only)
+
+
+## The covered souq along the east street: wooden posts along both sides carrying beams, a roof
+## of palm-frond mats with gaps between them (the sun falls in in bars), lanterns hanging from the
+## beams, and goods laid out along the house fronts: sacks, pots on low tables and rugs hung on
+## the walls, clear of the doors. Its own random stream, so the rest of the town is as before.
+func _souq(batch: MeshBatch) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED + 7
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	var length := SOUQ_X.y - SOUQ_X.x
+	var mid := (SOUQ_X.x + SOUQ_X.y) * 0.5
+	var post_z := SOUQ_Z - 0.05
+	var posts: Array[float] = []
+	var x := SOUQ_X.x
+	while x <= SOUQ_X.y + 0.01:
+		posts.append(x)
+		x += 4.0
+	for px in posts:
+		for sz: float in [-1.0, 1.0]:
+			NajdiHouse._col_box(body, Vector3(px, SOUQ_H * 0.5, sz * post_z), Vector3(0.2, SOUQ_H, 0.2))
+	# The roof, solid (bullets and grenades stop on it; it can be walked on from the roofs).
+	NajdiHouse._col_box(body, Vector3(mid, SOUQ_H + 0.25, 0), Vector3(length, 0.08, SOUQ_Z * 2.0 + 0.1))
+	# Displays along the fronts: [position on the ground, side (+1 / -1)], each with a block.
+	var displays := []
+	x = SOUQ_X.x + 1.6
+	while x < SOUQ_X.y - 1.0:
+		for sz: float in [-1.0, 1.0]:
+			var spot := Vector3(x + rng.randf_range(-0.4, 0.4), 0.0, sz * (SOUQ_Z + 0.4) - sz * 0.75)
+			var near_door := false
+			for dp in doors:
+				if signf(dp.z) == sz and absf(dp.x - spot.x) < 1.9 and absf(absf(dp.z) - SOUQ_Z - 0.4) < 1.0:
+					near_door = true
+			if not near_door and rng.randf() < 0.8:
+				displays.append([spot, sz, rng.randi() % 3])
+				NajdiHouse._col_box(body, spot + Vector3(0, 0.35, 0), Vector3(1.3, 0.7, 0.8))
+		x += 2.6
+	if batch == null:
+		return
+	var wood_col := Color(0.62, 0.5, 0.38)
+	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE) -> void:
+		batch.add_box(mat, Transform3D(Basis(), centre), size, col)
+	for px in posts:
+		for sz: float in [-1.0, 1.0]:
+			put.call(NajdiHouse.wood, Vector3(px, SOUQ_H * 0.5, sz * post_z), Vector3(0.18, SOUQ_H, 0.18), wood_col)
+	for sz: float in [-1.0, 1.0]:
+		put.call(NajdiHouse.wood, Vector3(mid, SOUQ_H + 0.1, sz * post_z), Vector3(length + 0.4, 0.2, 0.2), wood_col)
+	var thatch := MapKit.pbr("ThatchedRoof001A", 1.6)
+	var k := 0.0
+	while k <= length:
+		put.call(NajdiHouse.wood, Vector3(SOUQ_X.x + k, SOUQ_H + 0.22, 0), Vector3(0.14, 0.14, SOUQ_Z * 2.0 + 0.3), wood_col)
+		# A mat between this beam and the next, short of it: the gap lets a bar of sun in.
+		if k + 1.5 <= length + 0.01:
+			put.call(thatch, Vector3(SOUQ_X.x + k + 0.7, SOUQ_H + 0.3, 0), Vector3(1.25, 0.03, SOUQ_Z * 2.0 + 0.3))
+		k += 1.5
+	var cl := NajdiHouse._cloth()
+	var goods := {}
+	for dsp: Array in displays:
+		var at: Vector3 = dsp[0]
+		var sz: float = dsp[1]
+		match dsp[2]:
+			0:
+				# Sacks of grain and spice, open, with the heap showing.
+				for j in 3:
+					var bag := MapKit.mesh("compost_bags" if j == 1 else "cement_bag")
+					if bag:
+						var pos := at + Vector3(-0.45 + j * 0.45, 0.0, rng.randf_range(-0.1, 0.1))
+						goods.get_or_add(bag, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), pos))
+			1:
+				# A low table of pots and jugs.
+				put.call(NajdiHouse.wood, at + Vector3(0, 0.42, 0), Vector3(1.25, 0.06, 0.75), wood_col)
+				for lx: float in [-0.55, 0.55]:
+					for lz: float in [-0.3, 0.3]:
+						put.call(NajdiHouse.wood, at + Vector3(lx, 0.2, lz), Vector3(0.06, 0.4, 0.06), wood_col)
+				for j in rng.randi_range(3, 5):
+					var m := MapKit.mesh(GOODS[rng.randi() % GOODS.size()])
+					if m:
+						goods.get_or_add(m, []).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU),
+							at + Vector3(rng.randf_range(-0.5, 0.5), 0.45, rng.randf_range(-0.25, 0.25))))
+			_:
+				# Rolled rugs on the ground and one hung on the wall behind.
+				var cols := [Color(0.55, 0.12, 0.08), Color(0.18, 0.2, 0.35), Color(0.7, 0.5, 0.22)]
+				for j in 3:
+					put.call(cl, at + Vector3(-0.4 + j * 0.4, 0.13, 0), Vector3(0.26, 0.26, 0.75), cols[(j + int(at.x)) % 3])
+				var wall := Vector3(at.x, 0.0, sz * (SOUQ_Z + 0.37))
+				put.call(cl, wall + Vector3(0, 1.75, 0), Vector3(1.2, 1.6, 0.02), cols[int(at.x) % 3])
+				put.call(cl, wall + Vector3(0, 1.75, -sz * 0.006), Vector3(0.9, 1.3, 0.02), Color(0.72, 0.55, 0.28))
+				put.call(cl, wall + Vector3(0, 1.75, -sz * 0.012), Vector3(0.7, 1.1, 0.02), cols[(int(at.x) + 1) % 3])
+	for m: Mesh in goods:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = m
+		mm.instance_count = goods[m].size()
+		for j in mm.instance_count:
+			mm.set_instance_transform(j, goods[m][j])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 45.0
+		add_child(mmi)
+	# Lanterns down the middle, each on a short chain from a beam.
+	var lx := SOUQ_X.x + 3.0
+	while lx < SOUQ_X.y:
+		put.call(NajdiHouse.wood, Vector3(lx, SOUQ_H - 0.05, 0), Vector3(0.02, 0.5, 0.02), Color(0.15, 0.13, 0.11))
+		MapKit.place_prop(self, "Lantern_01", "", Vector3(lx, SOUQ_H - 0.75, 0), 0.0, "none", server_only)
+		lx += 6.0
 
 
 ## Stone well at the centre of the square, with a wooden frame.
