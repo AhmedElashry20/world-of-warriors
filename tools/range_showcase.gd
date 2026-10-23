@@ -2,7 +2,7 @@ extends Node
 ## Fixed camera views of the range for before/after comparisons, plus a Medium frame-rate check.
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
-## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
+## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, cases_ground, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
 ## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, door_open, door_shut, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
@@ -100,6 +100,21 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("weapon_ads")
 	bot["buttons"] = 0
+	# Spent cases on the ground after a burst, looking down to the right.
+	var yaw_cases: float = bot["yaw"]
+	var pitch_cases: float = bot["pitch"]
+	bot["buttons"] = NetInput.FIRE
+	await _wait(0.5)
+	bot["buttons"] = 0
+	await _wait(1.2)
+	bot["yaw"] = yaw_cases - 0.9
+	bot["pitch"] = -1.05
+	await _wait(0.6)
+	await _shot("cases_ground")
+	print("SHOWCASE cases heard landing: %d" % int(r._fx.played.get("case_tinkle", 0)))
+	bot["yaw"] = yaw_cases
+	bot["pitch"] = pitch_cases
+	await _wait(0.6)
 	# The pistol: early in the draw, then fired from the hip, then aimed.
 	bot["buttons"] = NetInput.SECONDARY
 	await _wait(0.1)

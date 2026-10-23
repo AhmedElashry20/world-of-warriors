@@ -1208,6 +1208,9 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 func _local_effects(res: Dictionary) -> void:
 	if _fx == null or local_player == null:
 		return
+	# Our spent cases are heard where they land.
+	if local_player.viewmodel and not local_player.viewmodel.on_land.is_valid():
+		local_player.viewmodel.on_land = func(sound: String, at: Vector3, db: float) -> void: _fx.play_3d(sound, at, db, 0.05)
 	var w := local_player.weapon
 	if res.get("reload_started", false):
 		_fx.play_2d("mag_out", -4.0)

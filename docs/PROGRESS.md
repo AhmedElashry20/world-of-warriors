@@ -981,3 +981,16 @@ Next (owner's request): jumping through windows, then more moves.
   after: rifle firing, pistol just fired, shotgun mid-pump).
 - Not yet: cases landing on the ground (they fall out of view) and their tinkle.
 - Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Spent cases land and ring
+
+- Cases now hit the world (a ray each step, layer 1): they bounce off with most of their speed
+  gone, then lie on their side on the ground for 8 s (pool raised to 24). Each hard hit is heard
+  where it lands: `case_tinkle_1..3` (brass on stone: a thin tube's high inharmonic partials, two to
+  four bounces) or `shell_drop_1..2` for shotgun shells (a dull knock and a short roll), synthesised
+  by `tools/audio/make_case_sounds.py` (ours, no samples), louder for faster hits.
+- Showcase view `cases_ground` (a burst, then looking down to the right): the cases lie scattered
+  on the sand, `docs/screens/2026-10-23_actions/cases_ground.jpg` and `cases_ground_zoom.jpg`.
+  The showcase counted 20 landing sounds for those bursts (bounces included). Not listened to:
+  the owner should say if they are too many or too loud.
+- Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

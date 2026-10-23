@@ -61,8 +61,12 @@ var _pump_back := 0.0
 var _port := Vector3.ZERO
 var _case_kind := "rifle"
 var _cases: Array[Dictionary] = []
-const CASES := 8
-const CASE_LIFE := 0.9
+const CASES := 24
+## Seconds a case flies before it is put away if it never lands, and lies on the ground after.
+const CASE_LIFE := 1.5
+const CASE_REST := 8.0
+## Called with (sound name, where) when a case hits the ground hard enough to be heard.
+var on_land: Callable
 ## Shotgun stock: against the cheek when aiming, so not drawn then.
 var _stock: Node3D
 ## The magazine's rest transform and centre, in _root space.
@@ -148,6 +152,8 @@ func _eject() -> void:
 	c["vel"] = b * Vector3(randf_range(0.8, 1.0), randf_range(0.5, 0.8), randf_range(0.05, 0.3)).normalized() * speed * randf_range(0.85, 1.1)
 	c["spin"] = Vector3(randf_range(-30, 30), randf_range(-8, 8), randf_range(-30, 30))
 	c["life"] = CASE_LIFE
+	c["kind"] = _case_kind
+	c["resting"] = false
 	node.visible = true
 
 
@@ -202,8 +208,34 @@ func _step_cases(dt: float) -> void:
 		if c["life"] <= 0.0:
 			node.visible = false
 			continue
+		if c.get("resting", false):
+			continue
 		c["vel"] += Vector3.DOWN * 9.8 * dt
-		node.global_position += c["vel"] * dt
+		var from := node.global_position
+		var to: Vector3 = from + c["vel"] * dt
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + (to - from).normalized() * 0.006, 1))
+		if hit.is_empty():
+			node.global_position = to
+		else:
+			var n: Vector3 = hit["normal"]
+			var vel: Vector3 = c["vel"]
+			var speed := vel.length()
+			if speed > 1.0 and on_land.is_valid():
+				var kind := "shell_drop_%d" % (randi() % 2 + 1) if c["kind"] == "shell" else "case_tinkle_%d" % (randi() % 3 + 1)
+				on_land.call(kind, hit["position"], clampf(remap(speed, 1.0, 5.0, -16.0, -6.0), -16.0, -6.0))
+			node.global_position = hit["position"] + n * 0.005
+			# Bounces off with most of its speed gone, or lies down on its side.
+			if speed < 1.2 or n.y < 0.5 and speed < 2.0:
+				c["resting"] = n.y > 0.5
+				c["vel"] = Vector3.ZERO
+				if c["resting"]:
+					c["life"] = CASE_REST
+					# Lying down: the case's axis (+Y) along the ground, turned any way round the normal.
+					var side := n.cross(Vector3.RIGHT if absf(n.x) < 0.9 else Vector3.FORWARD).normalized().rotated(n, randf() * TAU)
+					node.global_basis = Basis(side.cross(n), side, n)
+				continue
+			c["vel"] = (vel - n * vel.dot(n) * 1.35) * 0.45
+			c["spin"] = (c["spin"] as Vector3) * 0.5
 		var spin: Vector3 = c["spin"]
 		node.rotate_object_local(Vector3.RIGHT, spin.x * dt)
 		node.rotate_object_local(Vector3.FORWARD, spin.z * dt)
