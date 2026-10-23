@@ -105,6 +105,7 @@ func _ready() -> void:
 		d.damping_max = 1.8
 		d.emission_sphere_radius = 0.18
 		add_child(d)
+		_idle_hidden(d)
 		_dusts.append(d)
 	var tmat := StandardMaterial3D.new()
 	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -149,12 +150,14 @@ func _ready() -> void:
 		pm.material = pmat
 		p.mesh = pm
 		add_child(p)
+		_idle_hidden(p)
 		_puffs.append(p)
 	for i in BLAST_SETS:
 		var blast := []
 		for l: Array in BLAST_LAYERS:
 			var p := _make_burst(l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9], l[10])
 			add_child(p)
+			_idle_hidden(p)
 			blast.append(p)
 		_blasts.append(blast)
 	for i in MAX_STEP_VOICES:
@@ -205,13 +208,13 @@ func warm_up(cam: Camera3D) -> void:
 		d.global_position = at
 		d.scale_amount_min = 0.001
 		d.scale_amount_max = 0.001
-		d.restart()
+		_emit(d)
 	for blast: Array in _blasts:
 		for p: CPUParticles3D in blast:
 			p.global_position = at
 			p.scale_amount_min = 0.001
 			p.scale_amount_max = 0.001
-			p.restart()
+			_emit(p)
 	# Holes must actually be drawn once; hide them a few frames later.
 	for i in _hole_i:
 		_holes[i].scale = Vector3.ONE * 0.05
@@ -240,6 +243,17 @@ func _restore_blasts() -> void:
 		d.emitting = false
 
 
+## Pooled particles are hidden between uses: a system with nothing alive still costs a draw.
+func _idle_hidden(p: CPUParticles3D) -> void:
+	p.visible = false
+	p.finished.connect(func() -> void: p.visible = false)
+
+
+func _emit(p: CPUParticles3D) -> void:
+	p.visible = true
+	p.restart()
+
+
 ## Sand kicked up by a foot: a low cloud spreading along the ground. `strength` ~0.5 for a running
 ## stride, ~1-1.6 for landing from a jump or a dive. `carried`: the body's ground velocity; the
 ## sand is thrown on the way it was going.
@@ -260,7 +274,7 @@ func dust(at: Vector3, strength: float, carried := Vector3.ZERO, light := 1.0) -
 	p.initial_velocity_max = 1.0 * strength
 	p.scale_amount_min = 0.5 * strength
 	p.scale_amount_max = 1.1 * strength
-	p.restart()
+	_emit(p)
 	played["dust"] = played.get("dust", 0) + 1
 
 
@@ -288,7 +302,7 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		Surface.FLESH:
 			_setup_puff(p, 10, 0.35, Color(0.45, 0.04, 0.03, 0.9), 0.8, 2.2, 1.0)
 			play_3d("impact_flesh_%d" % (randi() % 2 + 1), at, -2.0)
-	p.restart()
+	_emit(p)
 	if hit != Surface.FLESH:
 		var h := _holes[_hole_i]
 		_hole_i = (_hole_i + 1) % _holes.size()
@@ -373,7 +387,7 @@ func explosion(at: Vector3) -> void:
 		var rise: float = BLAST_LAYERS[k][8]
 		if not BLAST_LAYERS[k][9] and rise >= 0.0:
 			p.gravity = Vector3(wind.x * WIND_PUSH, rise, wind.z * WIND_PUSH)
-		p.restart()
+		_emit(p)
 	_scorch(at)
 	for i in 3:
 		light_pool(at + Vector3(randf_range(-0.5, 0.5), 0.8, randf_range(-0.5, 0.5)))

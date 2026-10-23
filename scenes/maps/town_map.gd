@@ -37,6 +37,10 @@ var doors: PackedVector3Array = []
 ## The doors of the open houses (same order as open_houses): {"pivot": Node3D at the hinge,
 ## "open": bool}. A door that is shut blocks people and bullets; set_door() swings it.
 var doors_list: Array = []
+var _door_leaves: MultiMeshInstance3D
+var _door_rings: MultiMeshInstance3D
+var _leaf_local := Transform3D.IDENTITY
+var _ring_local: Array[Transform3D] = []
 ## Walled yards behind houses: {"at": Transform3D (the house's), "w", "d", "depth", "gate_x"}.
 var yards: Array = []
 
@@ -85,6 +89,7 @@ func build(dedicated: bool) -> void:
 	_waypoints()
 	if batch:
 		batch.commit(self, 260.0)
+		_draw_doors()
 		_scatter()
 		MapKit.grass(self, SEED + 2, 5000, 125.0, height_at, func(x: float, z: float) -> float:
 			return 0.0 if maxf(absf(x), absf(z)) < WALL + 3.0 else 0.4 + _noise.get_noise_2d(x * 3.0, z * 3.0))
@@ -378,27 +383,57 @@ func _add_door(at: Transform3D, spec: Dictionary, drawn: bool) -> void:
 	pivot.add_child(body)
 	var leaf_w := NajdiHouse.DOOR_W - 0.08
 	NajdiHouse._col_box(body, Vector3(leaf_w * 0.5, 1.12, 0), Vector3(leaf_w, 2.24, 0.07))
-	if drawn:
-		var mi := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(leaf_w, 2.24, 0.07)
-		mi.mesh = b
-		mi.material_override = NajdiHouse.lit_inside(NajdiHouse.wood)
-		mi.position = Vector3(leaf_w * 0.5, 1.12, 0)
-		body.add_child(mi)
-		# An iron ring for a handle, on both faces.
-		for side: float in [-1.0, 1.0]:
-			var ring := MeshInstance3D.new()
-			var t := TorusMesh.new()
-			t.inner_radius = 0.035
-			t.outer_radius = 0.05
-			ring.mesh = t
-			ring.material_override = NajdiHouse.stone
-			ring.rotation.x = PI * 0.5
-			ring.position = Vector3(leaf_w - 0.15, 1.05, side * 0.05)
-			body.add_child(ring)
+	# (Drawn all together by _draw_doors: one draw for every leaf, one for every ring.)
 	pivot.rotation.y += NajdiHouse.DOOR_OPEN
 	doors_list.append({"pivot": pivot, "open": true, "base_yaw": pivot.rotation.y - NajdiHouse.DOOR_OPEN})
+
+
+## Every door leaf in one multimesh and every iron ring (two a door, one on each face) in
+## another: 45 doors cost two draws instead of 135. A door that swings moves its instances.
+func _draw_doors() -> void:
+	var leaf_w := NajdiHouse.DOOR_W - 0.08
+	var leaf := BoxMesh.new()
+	leaf.size = Vector3(leaf_w, 2.24, 0.07)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.035
+	ring.outer_radius = 0.05
+	# A 10 cm ring: the default torus is about 4000 triangles; this is 120.
+	ring.rings = 12
+	ring.ring_segments = 5
+	_door_leaves = _multi(leaf, NajdiHouse.lit_inside(NajdiHouse.wood), doors_list.size())
+	_door_rings = _multi(ring, NajdiHouse.stone, doors_list.size() * 2)
+	_door_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_leaf_local = Transform3D(Basis.IDENTITY, Vector3(leaf_w * 0.5, 1.12, 0))
+	for side: float in [-1.0, 1.0]:
+		_ring_local.append(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(leaf_w - 0.15, 1.05, side * 0.05)))
+	for i in doors_list.size():
+		_place_door_mesh(i)
+
+
+func _multi(mesh: Mesh, mat: Material, count: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = count
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	add_child(mi)
+	return mi
+
+
+func _place_door_mesh(i: int) -> void:
+	_show_door(i, (doors_list[i]["pivot"] as Node3D).rotation.y)
+
+
+## Draws door `i`'s leaf and rings turned to `yaw` on its hinge (the doors only turn about Y).
+func _show_door(i: int, yaw: float) -> void:
+	if _door_leaves == null:
+		return
+	var at := Transform3D(Basis(Vector3.UP, yaw), (doors_list[i]["pivot"] as Node3D).position)
+	_door_leaves.multimesh.set_instance_transform(i, at * _leaf_local)
+	for k in 2:
+		_door_rings.multimesh.set_instance_transform(i * 2 + k, at * _ring_local[k])
 
 
 ## Opens or shuts door `i`. The collision moves at once; `animate` swings the leaf there.
@@ -410,10 +445,14 @@ func set_door(i: int, open: bool, animate := false) -> void:
 	var pivot: Node3D = door["pivot"]
 	var target: float = door["base_yaw"] + (NajdiHouse.DOOR_OPEN if open else 0.0)
 	if animate:
+		# The collision is there at once; only the drawn leaf swings.
+		var from := pivot.rotation.y
+		pivot.rotation.y = target
 		var tw := pivot.create_tween()
-		tw.tween_property(pivot, "rotation:y", target, 0.35).set_trans(Tween.TRANS_SINE)
+		tw.tween_method(func(y: float) -> void: _show_door(i, y), from, target, 0.35).set_trans(Tween.TRANS_SINE)
 	else:
 		pivot.rotation.y = target
+		_place_door_mesh(i)
 
 
 ## The door whose doorway is nearest `at` within `reach` metres (-1: none).

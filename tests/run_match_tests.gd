@@ -149,10 +149,10 @@ func _run() -> void:
 		_server._server_set_door(0, false)
 		inside.global_position = door_mid - front * 1.3 + Vector3(0, 0.05, 0)
 		await _frames(4)
-		_server.bot_door_debug.clear()
 		brain.hear_shot(door_mid + front * 8.0, pa)
-		var got_out := await _wait_until(func() -> bool: return town.doors_list[0]["open"], 8.0)
-		check(got_out and (_a.map as TownMap).doors_list[0]["open"], "a bot behind a shut door opens it to go out (%s, phase %d, state %d, %.2f m from the doorway, blocked %s)" % [_server.bot_door_debug, m.phase, brain.state, Vector2(inside.global_position.x - door_mid.x, inside.global_position.z - door_mid.z).length(), brain.is_blocked()])
+		# Opened on the server, and the word reached A (checking A at the same moment was a race).
+		var got_out := await _wait_until(func() -> bool: return town.doors_list[0]["open"] and (_a.map as TownMap).doors_list[0]["open"], 8.0)
+		check(got_out, "a bot behind a shut door opens it to go out (server %s, A %s, phase %d, state %d, %.2f m from the doorway)" % [town.doors_list[0]["open"], (_a.map as TownMap).doors_list[0]["open"], m.phase, brain.state, Vector2(inside.global_position.x - door_mid.x, inside.global_position.z - door_mid.z).length()])
 		_server._bots.erase(bid)
 
 	# Leaving: a bot takes the place.

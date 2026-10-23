@@ -1028,3 +1028,30 @@ Next (owner's request): jumping through windows, then more moves.
 - Screens: `docs/screens/2026-10-24_wind/smoke_drift_push0_045_08.jpg` (columns: no push, 0.45,
   0.8; rows: 0.5 s and 2 s after the blast).
 - Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Frame rate back to where it was before today; the bot-and-door failure found
+
+- A/B in the same session (the commit before today's work, 3d4720a, in a worktree with the same
+  import cache, against today's code; town, frame-rate probe, alternating runs). First result:
+  today's work cost 15-20%: draw calls 162/213/234 -> 212/308/359 (low/medium/high), about 60/40/30
+  -> 50/33/26 fps.
+- Cause 1, the doors: 45 doors drawn one by one, a leaf and two rings each. Now every leaf is one
+  multimesh and every ring another (`TownMap._draw_doors`; a swinging door moves its instances).
+  Draw calls came back to 169/224/245, but the frame rate fell further (about 40/26/22): with
+  the multimesh nothing was culled, and Godot's default torus is 4096 triangles (counted), so 90
+  rings drew about 370 000 triangles a pass, shadows included. Rings are now 120 triangles and
+  cast no shadow.
+- Cause 2, idle particle systems: a pooled system with nothing alive still draws. The dust, the
+  impact puffs and the blast layers are now hidden when finished and shown when emitted.
+- Spent cases made lighter: a rifle case is one cylinder, 6 sides, 16 cases at most, 5 s on the
+  ground.
+- Result, same session, base vs now: low 58.5 vs 58.5 fps, medium 39.6 vs 39.3, high 28.7 vs
+  28.4, firing from the hip 41.9 vs 40.7, aimed 44.0 vs 44.0 (one later run of the new build read
+  145 fps on every tier with 135 draw calls: the screen was most likely asleep; not counted).
+  The doors were checked open and shut in the showcase after the change, and the blast, smoke,
+  firing and dust still show.
+- The bot-and-door check failure, caught by the counters: the bot did open the door (blocked,
+  moving, door 0 found); the test then checked client A in the same moment, before the word had
+  reached it. A race in the test: it now waits for both. Three runs since: 25/0 each. The
+  temporary counters are removed.
+- Tests: unit 96/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

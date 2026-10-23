@@ -61,10 +61,10 @@ var _pump_back := 0.0
 var _port := Vector3.ZERO
 var _case_kind := "rifle"
 var _cases: Array[Dictionary] = []
-const CASES := 24
+const CASES := 16
 ## Seconds a case flies before it is put away if it never lands, and lies on the ground after.
 const CASE_LIFE := 1.5
-const CASE_REST := 8.0
+const CASE_REST := 5.0
 ## Called with (sound name, where) when a case hits the ground hard enough to be heard.
 var on_land: Callable
 ## Shotgun stock: against the cheek when aiming, so not drawn then.
@@ -171,7 +171,8 @@ func _build_cases() -> void:
 		c.top_radius = r
 		c.bottom_radius = r
 		c.height = h
-		c.radial_segments = 10
+		c.radial_segments = 6
+		c.rings = 1
 		mi.mesh = c
 		mi.material_override = m
 		mi.position = Vector3(0, z, 0)
@@ -189,8 +190,8 @@ func _build_cases() -> void:
 			node.add_child(k)
 			match kind:
 				"rifle":
-					cyl.call(k, 0.0048, 0.036, 0.0, brass)
-					cyl.call(k, 0.0032, 0.009, 0.0225, brass)
+					# One cylinder (the neck is too small to see): each one lying about is a draw.
+					cyl.call(k, 0.0045, 0.045, 0.0, brass)
 				"pistol":
 					cyl.call(k, 0.0048, 0.019, 0.0, brass)
 				"shell":
