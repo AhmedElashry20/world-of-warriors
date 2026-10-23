@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cx2u738c88ywy"
 path.s3tc="res://.godot/imported/hessian_230_nor_gl_1k.jpg-a36a9f82de3b7728b2f802a7fa38b2e4.s3tc.ctex"
+path.etc2="res://.godot/imported/hessian_230_nor_gl_1k.jpg-a36a9f82de3b7728b2f802a7fa38b2e4.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/hessian_230/hessian_230_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/hessian_230_nor_gl_1k.jpg-a36a9f82de3b7728b2f802a7fa38b2e4.s3tc.ctex"]
+dest_files=["res://.godot/imported/hessian_230_nor_gl_1k.jpg-a36a9f82de3b7728b2f802a7fa38b2e4.s3tc.ctex", "res://.godot/imported/hessian_230_nor_gl_1k.jpg-a36a9f82de3b7728b2f802a7fa38b2e4.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce71g5x8a8exo"
 path.s3tc="res://.godot/imported/namaqualand_boulder_04_nor_gl_1k.jpg-9ae4abcc33afcf5add7ae3d09670e15b.s3tc.ctex"
+path.etc2="res://.godot/imported/namaqualand_boulder_04_nor_gl_1k.jpg-9ae4abcc33afcf5add7ae3d09670e15b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/namaqualand_boulder_04/textures/namaqualand_boulder_04_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/namaqualand_boulder_04_nor_gl_1k.jpg-9ae4abcc33afcf5add7ae3d09670e15b.s3tc.ctex"]
+dest_files=["res://.godot/imported/namaqualand_boulder_04_nor_gl_1k.jpg-9ae4abcc33afcf5add7ae3d09670e15b.s3tc.ctex", "res://.godot/imported/namaqualand_boulder_04_nor_gl_1k.jpg-9ae4abcc33afcf5add7ae3d09670e15b.etc2.ctex"]
 
 [params]
 

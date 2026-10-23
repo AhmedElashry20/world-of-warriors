@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvnuucae1ay1w"
 path.s3tc="res://.godot/imported/brown_mud_dry_ao_1k.jpg-da92a06a7691cd5f552a32fd1423ec84.s3tc.ctex"
+path.etc2="res://.godot/imported/brown_mud_dry_ao_1k.jpg-da92a06a7691cd5f552a32fd1423ec84.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/brown_mud_dry/brown_mud_dry_ao_1k.jpg"
-dest_files=["res://.godot/imported/brown_mud_dry_ao_1k.jpg-da92a06a7691cd5f552a32fd1423ec84.s3tc.ctex"]
+dest_files=["res://.godot/imported/brown_mud_dry_ao_1k.jpg-da92a06a7691cd5f552a32fd1423ec84.s3tc.ctex", "res://.godot/imported/brown_mud_dry_ao_1k.jpg-da92a06a7691cd5f552a32fd1423ec84.etc2.ctex"]
 
 [params]
 

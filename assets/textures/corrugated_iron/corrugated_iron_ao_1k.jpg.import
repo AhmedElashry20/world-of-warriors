@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://oboipw58x8uw"
 path.s3tc="res://.godot/imported/corrugated_iron_ao_1k.jpg-fd1c6d91ba1093f1d6154c729cba0e95.s3tc.ctex"
+path.etc2="res://.godot/imported/corrugated_iron_ao_1k.jpg-fd1c6d91ba1093f1d6154c729cba0e95.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/corrugated_iron/corrugated_iron_ao_1k.jpg"
-dest_files=["res://.godot/imported/corrugated_iron_ao_1k.jpg-fd1c6d91ba1093f1d6154c729cba0e95.s3tc.ctex"]
+dest_files=["res://.godot/imported/corrugated_iron_ao_1k.jpg-fd1c6d91ba1093f1d6154c729cba0e95.s3tc.ctex", "res://.godot/imported/corrugated_iron_ao_1k.jpg-fd1c6d91ba1093f1d6154c729cba0e95.etc2.ctex"]
 
 [params]
 

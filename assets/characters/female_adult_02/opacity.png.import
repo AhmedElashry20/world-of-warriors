@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://l0qh5khfu8tn"
 path.s3tc="res://.godot/imported/opacity.png-7a5b947baee04ac0064b413151e70801.s3tc.ctex"
+path.etc2="res://.godot/imported/opacity.png-7a5b947baee04ac0064b413151e70801.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/female_adult_02/opacity.png"
-dest_files=["res://.godot/imported/opacity.png-7a5b947baee04ac0064b413151e70801.s3tc.ctex"]
+dest_files=["res://.godot/imported/opacity.png-7a5b947baee04ac0064b413151e70801.s3tc.ctex", "res://.godot/imported/opacity.png-7a5b947baee04ac0064b413151e70801.etc2.ctex"]
 
 [params]
 

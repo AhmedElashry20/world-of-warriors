@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://j0u8oyt1jw4o"
 path.s3tc="res://.godot/imported/helmet_rough.jpg-0787852e74eb31b38804961f3a92bcf2.s3tc.ctex"
+path.etc2="res://.godot/imported/helmet_rough.jpg-0787852e74eb31b38804961f3a92bcf2.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/military_male_01/helmet_rough.jpg"
-dest_files=["res://.godot/imported/helmet_rough.jpg-0787852e74eb31b38804961f3a92bcf2.s3tc.ctex"]
+dest_files=["res://.godot/imported/helmet_rough.jpg-0787852e74eb31b38804961f3a92bcf2.s3tc.ctex", "res://.godot/imported/helmet_rough.jpg-0787852e74eb31b38804961f3a92bcf2.etc2.ctex"]
 
 [params]
 

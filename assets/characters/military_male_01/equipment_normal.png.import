@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmmg2i3yhqfm6"
 path.s3tc="res://.godot/imported/equipment_normal.png-af61cd9d463bcbe7d76999a8600c7f40.s3tc.ctex"
+path.etc2="res://.godot/imported/equipment_normal.png-af61cd9d463bcbe7d76999a8600c7f40.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/military_male_01/equipment_normal.png"
-dest_files=["res://.godot/imported/equipment_normal.png-af61cd9d463bcbe7d76999a8600c7f40.s3tc.ctex"]
+dest_files=["res://.godot/imported/equipment_normal.png-af61cd9d463bcbe7d76999a8600c7f40.s3tc.ctex", "res://.godot/imported/equipment_normal.png-af61cd9d463bcbe7d76999a8600c7f40.etc2.ctex"]
 
 [params]
 

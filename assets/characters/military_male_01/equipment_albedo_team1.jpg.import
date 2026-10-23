@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgo1vp1mxr0hq"
 path.s3tc="res://.godot/imported/equipment_albedo_team1.jpg-e1a821db7152b86d33977541a6ec1c16.s3tc.ctex"
+path.etc2="res://.godot/imported/equipment_albedo_team1.jpg-e1a821db7152b86d33977541a6ec1c16.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/military_male_01/equipment_albedo_team1.jpg"
-dest_files=["res://.godot/imported/equipment_albedo_team1.jpg-e1a821db7152b86d33977541a6ec1c16.s3tc.ctex"]
+dest_files=["res://.godot/imported/equipment_albedo_team1.jpg-e1a821db7152b86d33977541a6ec1c16.s3tc.ctex", "res://.godot/imported/equipment_albedo_team1.jpg-e1a821db7152b86d33977541a6ec1c16.etc2.ctex"]
 
 [params]
 

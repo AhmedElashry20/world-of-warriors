@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://brh35skiug67c"
 path.s3tc="res://.godot/imported/head_rough.jpg-2cc4f0ca1b7e3f6785c35566bd6d0211.s3tc.ctex"
+path.etc2="res://.godot/imported/head_rough.jpg-2cc4f0ca1b7e3f6785c35566bd6d0211.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/male_adult_04/head_rough.jpg"
-dest_files=["res://.godot/imported/head_rough.jpg-2cc4f0ca1b7e3f6785c35566bd6d0211.s3tc.ctex"]
+dest_files=["res://.godot/imported/head_rough.jpg-2cc4f0ca1b7e3f6785c35566bd6d0211.s3tc.ctex", "res://.godot/imported/head_rough.jpg-2cc4f0ca1b7e3f6785c35566bd6d0211.etc2.ctex"]
 
 [params]
 

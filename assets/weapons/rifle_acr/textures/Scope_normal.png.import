@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm3f0hvc1q2oa"
 path.s3tc="res://.godot/imported/Scope_normal.png-2a8b14e04f4b062b160c700cdaa793f1.s3tc.ctex"
+path.etc2="res://.godot/imported/Scope_normal.png-2a8b14e04f4b062b160c700cdaa793f1.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/rifle_acr/textures/Scope_normal.png"
-dest_files=["res://.godot/imported/Scope_normal.png-2a8b14e04f4b062b160c700cdaa793f1.s3tc.ctex"]
+dest_files=["res://.godot/imported/Scope_normal.png-2a8b14e04f4b062b160c700cdaa793f1.s3tc.ctex", "res://.godot/imported/Scope_normal.png-2a8b14e04f4b062b160c700cdaa793f1.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm7l2u2qcucgs"
 path.s3tc="res://.godot/imported/head_normal.png-b8f1662e84368e440881567f1212ce6b.s3tc.ctex"
+path.etc2="res://.godot/imported/head_normal.png-b8f1662e84368e440881567f1212ce6b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/female_adult_02/head_normal.png"
-dest_files=["res://.godot/imported/head_normal.png-b8f1662e84368e440881567f1212ce6b.s3tc.ctex"]
+dest_files=["res://.godot/imported/head_normal.png-b8f1662e84368e440881567f1212ce6b.s3tc.ctex", "res://.godot/imported/head_normal.png-b8f1662e84368e440881567f1212ce6b.etc2.ctex"]
 
 [params]
 

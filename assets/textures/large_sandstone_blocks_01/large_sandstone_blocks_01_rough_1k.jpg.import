@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqe5aa8eieexk"
 path.s3tc="res://.godot/imported/large_sandstone_blocks_01_rough_1k.jpg-9173747a0f1eb2c0d75614748a297827.s3tc.ctex"
+path.etc2="res://.godot/imported/large_sandstone_blocks_01_rough_1k.jpg-9173747a0f1eb2c0d75614748a297827.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/large_sandstone_blocks_01/large_sandstone_blocks_01_rough_1k.jpg"
-dest_files=["res://.godot/imported/large_sandstone_blocks_01_rough_1k.jpg-9173747a0f1eb2c0d75614748a297827.s3tc.ctex"]
+dest_files=["res://.godot/imported/large_sandstone_blocks_01_rough_1k.jpg-9173747a0f1eb2c0d75614748a297827.s3tc.ctex", "res://.godot/imported/large_sandstone_blocks_01_rough_1k.jpg-9173747a0f1eb2c0d75614748a297827.etc2.ctex"]
 
 [params]
 

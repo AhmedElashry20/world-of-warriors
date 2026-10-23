@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://4t4pyjhly274"
 path.s3tc="res://.godot/imported/Rifle_normal.jpeg-b9d5c9b9d9a70d08959fbd047226927d.s3tc.ctex"
+path.etc2="res://.godot/imported/Rifle_normal.jpeg-b9d5c9b9d9a70d08959fbd047226927d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/rifle_acr/textures/Rifle_normal.jpeg"
-dest_files=["res://.godot/imported/Rifle_normal.jpeg-b9d5c9b9d9a70d08959fbd047226927d.s3tc.ctex"]
+dest_files=["res://.godot/imported/Rifle_normal.jpeg-b9d5c9b9d9a70d08959fbd047226927d.s3tc.ctex", "res://.godot/imported/Rifle_normal.jpeg-b9d5c9b9d9a70d08959fbd047226927d.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1bewtyrykdwc"
 path.s3tc="res://.godot/imported/modular_fort_01_trim_diff_1k.jpg-76311c6a67233fcaf4a1026dd8bf9aee.s3tc.ctex"
+path.etc2="res://.godot/imported/modular_fort_01_trim_diff_1k.jpg-76311c6a67233fcaf4a1026dd8bf9aee.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/modular_fort_01/textures/modular_fort_01_trim_diff_1k.jpg"
-dest_files=["res://.godot/imported/modular_fort_01_trim_diff_1k.jpg-76311c6a67233fcaf4a1026dd8bf9aee.s3tc.ctex"]
+dest_files=["res://.godot/imported/modular_fort_01_trim_diff_1k.jpg-76311c6a67233fcaf4a1026dd8bf9aee.s3tc.ctex", "res://.godot/imported/modular_fort_01_trim_diff_1k.jpg-76311c6a67233fcaf4a1026dd8bf9aee.etc2.ctex"]
 
 [params]
 

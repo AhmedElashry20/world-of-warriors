@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://4kklboutsqfg"
 path.s3tc="res://.godot/imported/quiver_tree_01_leaf_arm_1k.jpg-3e4219b0892677229f2ddee9215d91ce.s3tc.ctex"
+path.etc2="res://.godot/imported/quiver_tree_01_leaf_arm_1k.jpg-3e4219b0892677229f2ddee9215d91ce.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/quiver_tree_01/textures/quiver_tree_01_leaf_arm_1k.jpg"
-dest_files=["res://.godot/imported/quiver_tree_01_leaf_arm_1k.jpg-3e4219b0892677229f2ddee9215d91ce.s3tc.ctex"]
+dest_files=["res://.godot/imported/quiver_tree_01_leaf_arm_1k.jpg-3e4219b0892677229f2ddee9215d91ce.s3tc.ctex", "res://.godot/imported/quiver_tree_01_leaf_arm_1k.jpg-3e4219b0892677229f2ddee9215d91ce.etc2.ctex"]
 
 [params]
 

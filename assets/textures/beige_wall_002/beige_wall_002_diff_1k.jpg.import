@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://j02fone8oi71"
 path.s3tc="res://.godot/imported/beige_wall_002_diff_1k.jpg-d97e849161843d14beb3572bb3a030e9.s3tc.ctex"
+path.etc2="res://.godot/imported/beige_wall_002_diff_1k.jpg-d97e849161843d14beb3572bb3a030e9.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/beige_wall_002/beige_wall_002_diff_1k.jpg"
-dest_files=["res://.godot/imported/beige_wall_002_diff_1k.jpg-d97e849161843d14beb3572bb3a030e9.s3tc.ctex"]
+dest_files=["res://.godot/imported/beige_wall_002_diff_1k.jpg-d97e849161843d14beb3572bb3a030e9.s3tc.ctex", "res://.godot/imported/beige_wall_002_diff_1k.jpg-d97e849161843d14beb3572bb3a030e9.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvip0b6ucu21v"
 path.s3tc="res://.godot/imported/Silencer_baseColor.jpeg-3c017b2a66f329f7aa4ebc48142be940.s3tc.ctex"
+path.etc2="res://.godot/imported/Silencer_baseColor.jpeg-3c017b2a66f329f7aa4ebc48142be940.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/rifle_acr/textures/Silencer_baseColor.jpeg"
-dest_files=["res://.godot/imported/Silencer_baseColor.jpeg-3c017b2a66f329f7aa4ebc48142be940.s3tc.ctex"]
+dest_files=["res://.godot/imported/Silencer_baseColor.jpeg-3c017b2a66f329f7aa4ebc48142be940.s3tc.ctex", "res://.godot/imported/Silencer_baseColor.jpeg-3c017b2a66f329f7aa4ebc48142be940.etc2.ctex"]
 
 [params]
 

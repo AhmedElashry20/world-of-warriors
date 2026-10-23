@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy6gyutmp50mk"
 path.s3tc="res://.godot/imported/opacity.png-83279b6863b39bc3f66050d99392e243.s3tc.ctex"
+path.etc2="res://.godot/imported/opacity.png-83279b6863b39bc3f66050d99392e243.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/male_adult_03/opacity.png"
-dest_files=["res://.godot/imported/opacity.png-83279b6863b39bc3f66050d99392e243.s3tc.ctex"]
+dest_files=["res://.godot/imported/opacity.png-83279b6863b39bc3f66050d99392e243.s3tc.ctex", "res://.godot/imported/opacity.png-83279b6863b39bc3f66050d99392e243.etc2.ctex"]
 
 [params]
 

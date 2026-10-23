@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c43i4l6jdqeip"
 path.s3tc="res://.godot/imported/cobblestone_square_diff_1k.jpg-a9587eb3d103040a1c74109cad0de05b.s3tc.ctex"
+path.etc2="res://.godot/imported/cobblestone_square_diff_1k.jpg-a9587eb3d103040a1c74109cad0de05b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/cobblestone_square/cobblestone_square_diff_1k.jpg"
-dest_files=["res://.godot/imported/cobblestone_square_diff_1k.jpg-a9587eb3d103040a1c74109cad0de05b.s3tc.ctex"]
+dest_files=["res://.godot/imported/cobblestone_square_diff_1k.jpg-a9587eb3d103040a1c74109cad0de05b.s3tc.ctex", "res://.godot/imported/cobblestone_square_diff_1k.jpg-a9587eb3d103040a1c74109cad0de05b.etc2.ctex"]
 
 [params]
 

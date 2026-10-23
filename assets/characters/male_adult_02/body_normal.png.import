@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://vkmey6wfnnq0"
 path.s3tc="res://.godot/imported/body_normal.png-d30ad27f2ca3970e150d8e1928ae3ed9.s3tc.ctex"
+path.etc2="res://.godot/imported/body_normal.png-d30ad27f2ca3970e150d8e1928ae3ed9.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/male_adult_02/body_normal.png"
-dest_files=["res://.godot/imported/body_normal.png-d30ad27f2ca3970e150d8e1928ae3ed9.s3tc.ctex"]
+dest_files=["res://.godot/imported/body_normal.png-d30ad27f2ca3970e150d8e1928ae3ed9.s3tc.ctex", "res://.godot/imported/body_normal.png-d30ad27f2ca3970e150d8e1928ae3ed9.etc2.ctex"]
 
 [params]
 

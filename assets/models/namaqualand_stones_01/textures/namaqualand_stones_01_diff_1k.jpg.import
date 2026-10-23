@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckq3qhfxj7iio"
 path.s3tc="res://.godot/imported/namaqualand_stones_01_diff_1k.jpg-362fd3034c2a2b9107abb8508e001b98.s3tc.ctex"
+path.etc2="res://.godot/imported/namaqualand_stones_01_diff_1k.jpg-362fd3034c2a2b9107abb8508e001b98.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/namaqualand_stones_01/textures/namaqualand_stones_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/namaqualand_stones_01_diff_1k.jpg-362fd3034c2a2b9107abb8508e001b98.s3tc.ctex"]
+dest_files=["res://.godot/imported/namaqualand_stones_01_diff_1k.jpg-362fd3034c2a2b9107abb8508e001b98.s3tc.ctex", "res://.godot/imported/namaqualand_stones_01_diff_1k.jpg-362fd3034c2a2b9107abb8508e001b98.etc2.ctex"]
 
 [params]
 

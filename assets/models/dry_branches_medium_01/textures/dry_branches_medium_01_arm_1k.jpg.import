@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfgtr6eqa3drp"
 path.s3tc="res://.godot/imported/dry_branches_medium_01_arm_1k.jpg-c05df5886331f970f043bb3f245d5a74.s3tc.ctex"
+path.etc2="res://.godot/imported/dry_branches_medium_01_arm_1k.jpg-c05df5886331f970f043bb3f245d5a74.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/dry_branches_medium_01/textures/dry_branches_medium_01_arm_1k.jpg"
-dest_files=["res://.godot/imported/dry_branches_medium_01_arm_1k.jpg-c05df5886331f970f043bb3f245d5a74.s3tc.ctex"]
+dest_files=["res://.godot/imported/dry_branches_medium_01_arm_1k.jpg-c05df5886331f970f043bb3f245d5a74.s3tc.ctex", "res://.godot/imported/dry_branches_medium_01_arm_1k.jpg-c05df5886331f970f043bb3f245d5a74.etc2.ctex"]
 
 [params]
 

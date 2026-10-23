@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://0t7p1c6ys1kf"
 path.s3tc="res://.godot/imported/material_metallicRoughness.png-18e9c0793454d656ed76802e69a015f0.s3tc.ctex"
+path.etc2="res://.godot/imported/material_metallicRoughness.png-18e9c0793454d656ed76802e69a015f0.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/fp_arms/textures/material_metallicRoughness.png"
-dest_files=["res://.godot/imported/material_metallicRoughness.png-18e9c0793454d656ed76802e69a015f0.s3tc.ctex"]
+dest_files=["res://.godot/imported/material_metallicRoughness.png-18e9c0793454d656ed76802e69a015f0.s3tc.ctex", "res://.godot/imported/material_metallicRoughness.png-18e9c0793454d656ed76802e69a015f0.etc2.ctex"]
 
 [params]
 

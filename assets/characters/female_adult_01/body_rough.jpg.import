@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dantninyru8fg"
 path.s3tc="res://.godot/imported/body_rough.jpg-007db6171d29d9c4e9421d8eed113895.s3tc.ctex"
+path.etc2="res://.godot/imported/body_rough.jpg-007db6171d29d9c4e9421d8eed113895.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/female_adult_01/body_rough.jpg"
-dest_files=["res://.godot/imported/body_rough.jpg-007db6171d29d9c4e9421d8eed113895.s3tc.ctex"]
+dest_files=["res://.godot/imported/body_rough.jpg-007db6171d29d9c4e9421d8eed113895.s3tc.ctex", "res://.godot/imported/body_rough.jpg-007db6171d29d9c4e9421d8eed113895.etc2.ctex"]
 
 [params]
 

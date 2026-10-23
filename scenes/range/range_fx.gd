@@ -198,6 +198,16 @@ func warm_up(cam: Camera3D) -> void:
 		h.visible = false
 		h.scale = Vector3.ONE
 	_hole_i = 0
+	_restore_blasts.call_deferred()
+
+
+## Back to full size once the warm-up particles have died (by time, not frames: a living particle
+## takes the new size at once, and on a slow device three frames are seconds).
+func _restore_blasts() -> void:
+	var longest := 0.0
+	for l: Array in BLAST_LAYERS:
+		longest = maxf(longest, l[2])
+	await get_tree().create_timer(longest + 0.5).timeout
 	for blast: Array in _blasts:
 		for p: CPUParticles3D in blast:
 			p.emitting = false

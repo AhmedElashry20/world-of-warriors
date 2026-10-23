@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://04v8rb0ay7bg"
 path.s3tc="res://.godot/imported/clay_plaster_ao_2k.jpg-498e5aba620594ff8aece67cd69d0fc8.s3tc.ctex"
+path.etc2="res://.godot/imported/clay_plaster_ao_2k.jpg-498e5aba620594ff8aece67cd69d0fc8.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/clay_plaster/clay_plaster_ao_2k.jpg"
-dest_files=["res://.godot/imported/clay_plaster_ao_2k.jpg-498e5aba620594ff8aece67cd69d0fc8.s3tc.ctex"]
+dest_files=["res://.godot/imported/clay_plaster_ao_2k.jpg-498e5aba620594ff8aece67cd69d0fc8.s3tc.ctex", "res://.godot/imported/clay_plaster_ao_2k.jpg-498e5aba620594ff8aece67cd69d0fc8.etc2.ctex"]
 
 [params]
 

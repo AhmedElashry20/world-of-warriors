@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c553fp27t62xq"
 path.s3tc="res://.godot/imported/Pmag_baseColor.jpeg-251b8eb3f6f9ba0aeb0623d98f77ec51.s3tc.ctex"
+path.etc2="res://.godot/imported/Pmag_baseColor.jpeg-251b8eb3f6f9ba0aeb0623d98f77ec51.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/rifle_acr/textures/Pmag_baseColor.jpeg"
-dest_files=["res://.godot/imported/Pmag_baseColor.jpeg-251b8eb3f6f9ba0aeb0623d98f77ec51.s3tc.ctex"]
+dest_files=["res://.godot/imported/Pmag_baseColor.jpeg-251b8eb3f6f9ba0aeb0623d98f77ec51.s3tc.ctex", "res://.godot/imported/Pmag_baseColor.jpeg-251b8eb3f6f9ba0aeb0623d98f77ec51.etc2.ctex"]
 
 [params]
 

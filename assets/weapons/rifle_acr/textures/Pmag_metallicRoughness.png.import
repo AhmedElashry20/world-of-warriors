@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdgy8aiuh25ml"
 path.s3tc="res://.godot/imported/Pmag_metallicRoughness.png-ee3a6a374946f305c463cc5aae1db7f7.s3tc.ctex"
+path.etc2="res://.godot/imported/Pmag_metallicRoughness.png-ee3a6a374946f305c463cc5aae1db7f7.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/weapons/rifle_acr/textures/Pmag_metallicRoughness.png"
-dest_files=["res://.godot/imported/Pmag_metallicRoughness.png-ee3a6a374946f305c463cc5aae1db7f7.s3tc.ctex"]
+dest_files=["res://.godot/imported/Pmag_metallicRoughness.png-ee3a6a374946f305c463cc5aae1db7f7.s3tc.ctex", "res://.godot/imported/Pmag_metallicRoughness.png-ee3a6a374946f305c463cc5aae1db7f7.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn5x7aj8r5m1l"
 path.s3tc="res://.godot/imported/head_albedo.jpg-e55b3e057b6ad97d0d757ad5de7dd682.s3tc.ctex"
+path.etc2="res://.godot/imported/head_albedo.jpg-e55b3e057b6ad97d0d757ad5de7dd682.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/male_adult_01/head_albedo.jpg"
-dest_files=["res://.godot/imported/head_albedo.jpg-e55b3e057b6ad97d0d757ad5de7dd682.s3tc.ctex"]
+dest_files=["res://.godot/imported/head_albedo.jpg-e55b3e057b6ad97d0d757ad5de7dd682.s3tc.ctex", "res://.godot/imported/head_albedo.jpg-e55b3e057b6ad97d0d757ad5de7dd682.etc2.ctex"]
 
 [params]
 

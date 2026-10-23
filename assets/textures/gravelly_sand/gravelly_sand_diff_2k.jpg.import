@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjd2shxj5suvg"
 path.s3tc="res://.godot/imported/gravelly_sand_diff_2k.jpg-46c50fa72c29206137d2ac2d52d8140d.s3tc.ctex"
+path.etc2="res://.godot/imported/gravelly_sand_diff_2k.jpg-46c50fa72c29206137d2ac2d52d8140d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg"
-dest_files=["res://.godot/imported/gravelly_sand_diff_2k.jpg-46c50fa72c29206137d2ac2d52d8140d.s3tc.ctex"]
+dest_files=["res://.godot/imported/gravelly_sand_diff_2k.jpg-46c50fa72c29206137d2ac2d52d8140d.s3tc.ctex", "res://.godot/imported/gravelly_sand_diff_2k.jpg-46c50fa72c29206137d2ac2d52d8140d.etc2.ctex"]
 
 [params]
 

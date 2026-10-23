@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcm0fvjg3mm3o"
 path.s3tc="res://.godot/imported/dry_riverbed_rock_diff_1k.jpg-cdb6fdffd402a01fc9ba2622249b6528.s3tc.ctex"
+path.etc2="res://.godot/imported/dry_riverbed_rock_diff_1k.jpg-cdb6fdffd402a01fc9ba2622249b6528.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/dry_riverbed_rock/dry_riverbed_rock_diff_1k.jpg"
-dest_files=["res://.godot/imported/dry_riverbed_rock_diff_1k.jpg-cdb6fdffd402a01fc9ba2622249b6528.s3tc.ctex"]
+dest_files=["res://.godot/imported/dry_riverbed_rock_diff_1k.jpg-cdb6fdffd402a01fc9ba2622249b6528.s3tc.ctex", "res://.godot/imported/dry_riverbed_rock_diff_1k.jpg-cdb6fdffd402a01fc9ba2622249b6528.etc2.ctex"]
 
 [params]
 

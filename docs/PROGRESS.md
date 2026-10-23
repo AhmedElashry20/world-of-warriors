@@ -724,3 +724,35 @@ Results:
 - Unit `91 tests, 0 failed` (new test_hud: headings N/E/S/W; minimap north up, east right, scale; roofs lighter).
 - NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 23/0.
 - Screens: `docs/screens/2026-10-23_hud/` (before: `docs/screens/2026-10-22_tdm/` without them).
+
+## 2026-10-23 — Stage 10: Android build runs (branch stage-10-android)
+
+Completed:
+- Export preset `Android` (arm64-v8a + x86_64, debug-signed, landscape, internet permissions),
+  mobile texture import (ETC2/ASTC: all textures reimported), an app icon (`icon.png`, our own:
+  a Najdi watchtower at sunset). How to build and install: `docs/ANDROID.md`.
+- Godot's editor settings had no Java path for Android export: set to the JDK 17 here (backup of
+  the old file kept in the session scratchpad).
+- Built `builds/android/world_of_warriors.apk` (404 MB, not in git). `aapt2`: package
+  org.worldofwarriors.testbed 0.1.0, target SDK 36, permissions INTERNET / ACCESS_NETWORK_STATE /
+  ACCESS_WIFI_STATE, native code arm64-v8a and x86_64; `apksigner`: signed (Android Debug).
+- Run in the Android emulator (API 36.1, x86_64, SwiftShader): the main menu came up in landscape
+  (OpenGL ES 3.1 through ANGLE), the online range menu, and a 4v4 town team match: HUD, compass,
+  minimap, touch controls, teammate markers, the warm-up countdown.
+  Screens: `docs/screens/2026-10-23_android/`.
+- Bug found on the emulator and fixed: a large dark smoke patch over the view at the start of a
+  match (`town_smoke_bug_before.jpg`). The warm-up draws the blast particles tiny, then gave them
+  their full size back after three frames; living particles take the new size at once, and on a
+  slow device three frames are seconds, so the warm-up smoke (4 s) grew in front of the camera.
+  The size now comes back by time, after the longest particle has died (`town_after.jpg`).
+
+Results:
+- Unit 91/0, NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 23/0.
+- The emulator draws in software: 1 frame a second there says nothing about a real phone.
+
+Known / next:
+- 404 MB is large for phones: 2K textures and three 2K HDR skies (8 MB each) go in; a mobile
+  texture size limit and dropping unused skies would cut it a lot.
+- First 3D frame on the emulator took about 3 minutes (shader compilation in software); on a real
+  GPU it is seconds, but a shader warm-up at the menu would hide it.
+- Not tried on a real phone yet (owner).
