@@ -806,3 +806,15 @@ Next (owner's request): jumping through windows, then more moves.
   wall is not a dive. MOVEMENT 28/0, unit 94/0, NET 47/0, MATCH 20/0, BOT 9/0.
 - Seen in the town: run and jump at a front window of an open house -> inside
   (`docs/screens/2026-10-23_actions/window_dive.jpg`, `window_landed.jpg`).
+
+### Same day — Climbing higher walls
+
+- The vault reaches up to 2.2 m (`FpsMovement.CLIMB_MAX`): above 1.35 m a jump catches the edge
+  with the hands and pulls up onto it in 0.85 s (`CLIMB_TIME`), the weapon held away. A 2.4 m
+  wall still cannot be climbed; house roofs (3.3 m) neither. The snapshot carries the length of
+  the move (vault [..., total]).
+- Test (movement, real physics): a 1.9 m wall is climbed by the hands, slower (0.85 s, ends on
+  top at 1.90 m); the 1 m crate is still a quick vault; the 2.4 m wall is not climbed.
+- Tests: MOVEMENT 29/0, unit 94/0, NET 47/0, MATCH 20/0, BOT 9/0.
+- No picture: the town has nothing between 1.35 and 2.2 m high to climb yet (low walls round the
+  houses' yards would give this a use).

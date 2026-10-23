@@ -17,7 +17,7 @@ const LAYER_PLAYERS := 2
 const MAX_HP := 100.0
 
 ## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, loadout,
-## slide_left, lean, vault [left, from, to, peak, dive] or [], ack]
+## slide_left, lean, vault [left, from, to, peak, dive, total] or [], ack]
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -53,6 +53,8 @@ var vault_to := Vector3.ZERO
 ## a window), and whether it is a dive through a window (body level, eye low).
 var vault_peak := 0.12
 var vault_dive := false
+## Seconds the whole vault, climb or dive takes.
+var vault_total := FpsMovement.VAULT_TIME
 ## Floor state from the last simulated step, kept separately so a snapshot can restore it.
 var grounded := true
 var hp := MAX_HP
@@ -188,13 +190,13 @@ func _try_vault() -> bool:
 	if face.is_empty():
 		return false
 	var probe: Vector3 = face["position"] + fwd * 0.35
-	probe.y = base.y + FpsMovement.VAULT_MAX + 0.3
+	probe.y = base.y + FpsMovement.CLIMB_MAX + 0.3
 	var top: Dictionary = ray.call(probe, Vector3(probe.x, base.y + 0.1, probe.z))
 	if top.is_empty():
 		return false
 	var at: Vector3 = top["position"]
 	var h := at.y - base.y
-	if h < FpsMovement.VAULT_MIN or h > FpsMovement.VAULT_MAX:
+	if h < FpsMovement.VAULT_MIN or h > FpsMovement.CLIMB_MAX:
 		return false
 	# Room to stand on top, and a clear way over the edge at that height.
 	if not (ray.call(at + Vector3(0, 0.05, 0), at + Vector3(0, HEIGHT, 0)) as Dictionary).is_empty():
@@ -203,7 +205,9 @@ func _try_vault() -> bool:
 		return false
 	vault_from = base
 	vault_to = at + Vector3(0, 0.02, 0)
-	vault_left = FpsMovement.VAULT_TIME
+	# Above VAULT_MAX it is a climb: hands on the edge, pulled up.
+	vault_total = FpsMovement.VAULT_TIME if h <= FpsMovement.VAULT_MAX else FpsMovement.CLIMB_TIME
+	vault_left = vault_total
 	vault_peak = 0.12
 	vault_dive = false
 	velocity = Vector3.ZERO
@@ -250,7 +254,8 @@ func _try_window() -> bool:
 		return false
 	vault_from = base
 	vault_to = at + Vector3(0, 0.02, 0)
-	vault_left = FpsMovement.WINDOW_TIME
+	vault_total = FpsMovement.WINDOW_TIME
+	vault_left = vault_total
 	vault_peak = sill_y + 0.25 - (base.y + vault_to.y) * 0.5
 	vault_dive = true
 	velocity = Vector3.ZERO
@@ -260,7 +265,7 @@ func _try_window() -> bool:
 ## One tick of a vault: up first, then over, along a short arc.
 func _vault_step(dt: float) -> void:
 	vault_left = maxf(vault_left - dt, 0.0)
-	var t := 1.0 - vault_left / (FpsMovement.WINDOW_TIME if vault_dive else FpsMovement.VAULT_TIME)
+	var t := 1.0 - vault_left / maxf(vault_total, 0.01)
 	if vault_dive:
 		# Straight through, the path arched over the sill at the middle; the body level.
 		var p := vault_from.lerp(vault_to, smoothstep(0.0, 1.0, t))
@@ -315,7 +320,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0] if vault_left > 0.0 else []]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else []]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -332,12 +337,13 @@ func set_state(s: Array) -> void:
 	slide_left = s[S_SLIDE]
 	lean = s[S_LEAN]
 	var v: Array = s[S_VAULT]
-	vault_left = v[0] if v.size() == 5 else 0.0
-	if v.size() == 5:
+	vault_left = v[0] if v.size() == 6 else 0.0
+	if v.size() == 6:
 		vault_from = v[1]
 		vault_to = v[2]
 		vault_peak = v[3]
 		vault_dive = v[4] == 1
+		vault_total = v[5]
 
 
 func set_stance(st: int) -> void:

@@ -24,6 +24,8 @@ func _run() -> void:
 	# A crate 1 m high, 1.2 m deep, 6 m north of the origin; a tall wall further east.
 	_box(Vector3(0, 0.5, -6.6), Vector3(3, 1.0, 1.2))
 	_box(Vector3(20, 1.2, -6.6), Vector3(3, 2.4, 1.2))
+	# A 1.9 m wall to climb, further east.
+	_box(Vector3(40, 0.95, -6.6), Vector3(3, 1.9, 1.2))
 	await physics_frame
 	await physics_frame
 	var cfg := BalanceConfig.new()
@@ -76,6 +78,12 @@ func _run() -> void:
 	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
 	_hold(p, Vector2.ZERO, 0, 1.0)
 	check(p.vault_left == 0.0 and p.global_position.y < 0.3, "a 2.4 m wall cannot be climbed (y %.2f)" % p.global_position.y)
+	p = await _player(Vector3(40, 0.05, -4.0))
+	_hold(p, Vector2(0, -1), 0, 0.3)
+	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
+	var climb_time: float = p.vault_total
+	_hold(p, Vector2.ZERO, 0, 1.2)
+	check(climb_time > FpsMovement.VAULT_TIME and absf(p.global_position.y - 1.9) < 0.1 and p.global_position.z < -6.0, "a 1.9 m wall is climbed by the hands, slower (%.2f s, y %.2f)" % [climb_time, p.global_position.y])
 
 	# A two-floor open house: in at the door, up the stair inside to the upper floor.
 	var spec := {"w": 9.0, "d": 11.0, "floors": 2, "plaster": 0, "stairs": false, "door_x": 1.5, "shared": [], "open": true}

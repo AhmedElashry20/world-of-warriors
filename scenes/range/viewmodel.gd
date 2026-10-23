@@ -153,7 +153,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
-		draw = maxf(draw, 0.9 if player.vault_dive else 0.6)
+		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
 	var wall := ease(_wall, -1.5)
