@@ -33,6 +33,10 @@ const INNER_STAIR_FRONT := 1.3
 ## Middle floor slab and the rail round the stair opening above it.
 const SLAB_T := 0.3
 const RAIL_H := 1.0
+## Yard walls behind houses: high enough to stop a man walking, low enough to climb (1.9 m <
+## FpsMovement.CLIMB_MAX), and the gate in the back wall.
+const YARD_H := 1.9
+const YARD_GATE := 1.2
 
 ## Materials used by build(); set once by the map (clients only).
 static var plaster: Array[Material] = []
@@ -99,8 +103,7 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	var b := at.basis
 	var o := at.origin
 	# Each house's plaster is a little lighter or darker, warmer or cooler than its neighbours'.
-	var shade := hash(o.snapped(Vector3.ONE * 0.1))
-	var tint := Color(0.9 + (shade % 13) * 0.014, 0.9 + ((shade / 13) % 11) * 0.014, 0.88 + ((shade / 143) % 9) * 0.015)
+	var tint := tint_at(o)
 	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE, skip := 0) -> void:
 		batch.add_box(mat, Transform3D(b, o + b * centre), size, tint if mat == p and col == Color.WHITE else col, skip)
 	# Body, stone footing, cornice and parapet (the ground and the roof hide their bottoms).
@@ -154,6 +157,69 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 			put.call(p, Vector3(-w * 0.5 - STAIR_W * 0.5, top * 0.5, -d * 0.5 + (s + 0.5) * RUN), Vector3(STAIR_W, top, RUN), Color.WHITE, under)
 		put.call(p, Vector3(-w * 0.5 - STAIR_W * 0.5, h - 0.15, -d * 0.5 + stair_len + 0.6), Vector3(STAIR_W, 0.3, 1.2))
 	return body
+
+
+## Each house's plaster is a little lighter or darker, warmer or cooler than its neighbours'
+## (from its place, so it is the same on every machine).
+static func tint_at(o: Vector3) -> Color:
+	var shade := hash(o.snapped(Vector3.ONE * 0.1))
+	return Color(0.9 + (shade % 13) * 0.014, 0.9 + ((shade / 13) % 11) * 0.014, 0.88 + ((shade / 143) % 9) * 0.015)
+
+
+## A walled yard behind a house (house space, behind its back wall at -Z): side walls and a back
+## wall YARD_H high (a jump and the hands get over them), a gate in the back wall with its door
+## standing open, a stone footing and a coping along the tops. Returns the yard's collision body.
+static func yard(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dictionary, depth: float) -> StaticBody3D:
+	var w: float = spec["w"]
+	var d: float = spec["d"]
+	var body := StaticBody3D.new()
+	body.transform = at
+	body.set_meta("surface", 2)
+	parent.add_child(body)
+	var pieces := yard_pieces(w, d, depth, gate_x(w, at.origin))
+	for piece: Array in pieces:
+		_col_box(body, piece[0], piece[1])
+	if batch == null:
+		return body
+	var p: Material = plaster[int(spec["plaster"]) % plaster.size()]
+	var tint := tint_at(at.origin)
+	var put := func(mat: Material, centre: Vector3, size: Vector3, col := Color.WHITE, skip := 0) -> void:
+		batch.add_box(mat, Transform3D(at.basis, at.origin + at.basis * centre), size, col, skip)
+	for piece: Array in pieces:
+		var c: Vector3 = piece[0]
+		var size: Vector3 = piece[1]
+		put.call(p, c, size, tint, MeshBatch.BOTTOM)
+		put.call(stone, Vector3(c.x, 0.2, c.z), size + Vector3(0.06, 0.4 - size.y, 0.06), Color.WHITE, MeshBatch.BOTTOM)
+		put.call(p, Vector3(c.x, YARD_H + 0.04, c.z), size + Vector3(0.08, 0.08 - size.y, 0.08), tint)
+	# The gate's door, swung open into the yard.
+	var gx := gate_x(w, at.origin)
+	var hinge := Vector3(gx - YARD_GATE * 0.5 + 0.05, 0.0, -d * 0.5 - depth + 0.3)
+	var swing := Basis(Vector3.UP, deg_to_rad(-65.0))
+	batch.add_box(wood, Transform3D(at.basis * swing, at.origin + at.basis * (hinge + swing * Vector3(YARD_GATE * 0.45, 0.85, 0.0))), Vector3(YARD_GATE * 0.9, 1.7, 0.06), Color(0.72, 0.62, 0.5))
+	return body
+
+
+## Where the yard's gate is along the back wall (house-space x), from the house's place.
+static func gate_x(w: float, o: Vector3) -> float:
+	var room := maxf(w * 0.5 - YARD_GATE, 0.0)
+	return (float(posmod(hash(o.snapped(Vector3.ONE * 0.1)), 1000)) / 1000.0 * 2.0 - 1.0) * room
+
+
+## A yard's walls: [centre, size] each (house space).
+static func yard_pieces(w: float, d: float, depth: float, gx := 0.0) -> Array:
+	var t := 0.3
+	var back := -d * 0.5 - depth + t * 0.5
+	var out := [
+		[Vector3(-w * 0.5 + t * 0.5, YARD_H * 0.5, -d * 0.5 - depth * 0.5), Vector3(t, YARD_H, depth)],
+		[Vector3(w * 0.5 - t * 0.5, YARD_H * 0.5, -d * 0.5 - depth * 0.5), Vector3(t, YARD_H, depth)],
+	]
+	var left := gx - YARD_GATE * 0.5 + w * 0.5
+	var right := w * 0.5 - gx - YARD_GATE * 0.5
+	if left > 0.05:
+		out.append([Vector3(-w * 0.5 + left * 0.5, YARD_H * 0.5, back), Vector3(left, YARD_H, t)])
+	if right > 0.05:
+		out.append([Vector3(w * 0.5 - right * 0.5, YARD_H * 0.5, back), Vector3(right, YARD_H, t)])
+	return out
 
 
 ## An open house's window openings: [face, offset, floor] (faces and offsets as _window), on

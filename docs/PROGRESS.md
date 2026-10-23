@@ -832,3 +832,15 @@ Next (owner's request): jumping through windows, then more moves.
   a full 4v4 town match and the range showcase now quit with no leak lines.
 - Tests: unit 94/0, MATCH 20/0, BOT 9/0, MOVEMENT 29/0; NET failed one check once under load
   (load average 200+ earlier; the failing check was not captured) and then passed 47/0 twice in a row.
+
+### Same day — Walled yards behind the houses
+
+- 39 houses have a walled yard behind them (`NajdiHouse.yard`, three in five where there is room,
+  chosen from the place): side and back walls 1.9 m high (climbed by the hands: between VAULT_MAX
+  and CLIMB_MAX), a 1.2 m gate in the back wall with its door standing open, a stone footing and a
+  coping, in the house's own plaster tint (`NajdiHouse.tint_at`). The alley behind keeps 3 m:
+  the next row's doors open onto it. `TownMap.yards` lists them.
+- Test `test_yards`: every yard has walls 1.9 m high (solid at 1 m, free above), an open gate, a
+  clear inside and alley behind; yard walls are climbed, not vaulted.
+- Tests: unit 95/0, NET 47/0, MATCH 20/0 (spawn points still clear), BOT 9/0, MOVEMENT 29/0.
+- Screens: `docs/screens/2026-10-23_houses/yard_gate.jpg`, `yard_inside.jpg`.

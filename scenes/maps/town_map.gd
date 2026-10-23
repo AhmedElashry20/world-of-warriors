@@ -34,6 +34,8 @@ var bench_spots: Array = []
 var open_houses: Array = []
 ## Where every house's door is (on the ground, in the doorway): kept clear by the souq's goods.
 var doors: PackedVector3Array = []
+## Walled yards behind houses: {"at": Transform3D (the house's), "w", "d", "depth", "gate_x"}.
+var yards: Array = []
 
 
 static func height_at(x: float, z: float) -> float:
@@ -135,8 +137,18 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						var outward := 1 if (sx > 0.0) == (row[k][0].basis.x.x > 0.0) else 3
 						row[k][1]["shared"].append(outward)
 						row[k + 1][1]["shared"].append(4 - outward)
+				# The ground behind this row: an alley before the next row's fronts (their doors open
+				# onto it, so it keeps 3 m), or the open ground before the town wall.
+				var behind := 16.0 if z0 + 16.0 + 9.0 < TOWN else TOWN - z0
 				for house: Array in row:
 					NajdiHouse.build(self, batch, house[0], house[1])
+					var hspec: Dictionary = house[1]
+					var depth := minf(behind - float(hspec["d"]) - 3.0, 5.0)
+					# Three houses in five have a yard (from the place, not the random stream).
+					var o: Vector3 = (house[0] as Transform3D).origin
+					if depth >= 1.5 and posmod(int(round(o.x * 5.0 + o.z * 11.0)), 5) < 3:
+						NajdiHouse.yard(self, batch, house[0], hspec, depth)
+						yards.append({"at": house[0], "w": hspec["w"], "d": hspec["d"], "depth": depth, "gate_x": NajdiHouse.gate_x(hspec["w"], o)})
 					doors.append(house[0] * Vector3(house[1]["door_x"], 0.0, house[1]["d"] * 0.5))
 					if house[1]["open"]:
 						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"], "floors": house[1]["floors"],

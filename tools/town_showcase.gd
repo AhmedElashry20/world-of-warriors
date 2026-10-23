@@ -128,6 +128,24 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## The walled yard nearest the square, from the alley behind it: its wall and open gate.
+func _yard_views(map: TownMap) -> Array:
+	if map.yards.is_empty():
+		return []
+	var best: Dictionary = map.yards[0]
+	for y: Dictionary in map.yards:
+		if (y["at"] as Transform3D).origin.length() < (best["at"] as Transform3D).origin.length():
+			best = y
+	var at: Transform3D = best["at"]
+	var d: float = best["d"]
+	var depth: float = best["depth"]
+	var gx: float = best["gate_x"]
+	return [
+		["yard_gate", at * Vector3(gx + 1.5, 0, -d * 0.5 - depth - 2.6), at * Vector3(gx, 1.0, -d * 0.5 - depth * 0.5)],
+		["yard_inside", at * Vector3(gx, 0, -d * 0.5 - depth + 0.8), at * Vector3(0.0, 1.5, -d * 0.5)],
+	]
+
+
 ## The two-floor open house nearest the square: the stair from across the room, and upstairs
 ## looking along the rail over the opening.
 func _two_floor_views(map: TownMap) -> Array:
@@ -165,7 +183,7 @@ func _house_views(r: Node) -> Array:
 		["house_door", at * Vector3(dx + 0.6, 0, d * 0.5 + 4.0), at * Vector3(dx, 1.2, d * 0.5)],
 		["house_inside", at * Vector3(dx, 0, d * 0.5 - t - 0.6), at * Vector3(-w * 0.3, 1.0, -d * 0.5 + t)],
 		["house_inside_out", at * Vector3(-w * 0.2, 0, -d * 0.5 + t + 1.0), at * Vector3(dx, 1.2, d * 0.5 + 3.0)],
-	] + _two_floor_views(map) + [
+	] + _two_floor_views(map) + _yard_views(map) + [
 		# The covered souq: from its west end down its length, beside the goods, and from the east.
 		["souq", Vector3(TownMap.SOUQ_X.x - 3.0, 0, 1.5), Vector3(TownMap.SOUQ_X.y, 1.4, -0.5)],
 		["souq_goods", Vector3(31.0, 0, -1.0), Vector3(34.0, 0.8, 5.5)],

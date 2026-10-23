@@ -212,3 +212,30 @@ func test_covered_souq() -> void:
 	check(clear, "the way through the souq is clear")
 	check(_solid_at(town, Vector3(TownMap.SOUQ_X.x + 4.0, 1.0, TownMap.SOUQ_Z - 0.05)), "posts stand along its sides")
 	town.free()
+
+
+## Walled yards behind houses: walls a man cannot walk through but can climb (1.9 m), a gate
+## that is open, and the alley before the next row's doors left clear.
+func test_yards() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	check(town.yards.size() >= 12, "many houses have a walled yard (%d)" % town.yards.size())
+	var bad: PackedStringArray = []
+	for y: Dictionary in town.yards:
+		var at: Transform3D = y["at"]
+		var w: float = y["w"]
+		var d: float = y["d"]
+		var depth: float = y["depth"]
+		var side := at * Vector3(-w * 0.5 + 0.15, 1.0, -d * 0.5 - depth * 0.5)
+		var over := at * Vector3(-w * 0.5 + 0.15, NajdiHouse.YARD_H + 0.15, -d * 0.5 - depth * 0.5)
+		if not _solid_at(town, side) or _solid_at(town, over):
+			bad.append("%s: wall not %.1f m high" % [at.origin, NajdiHouse.YARD_H])
+		var gate := at * Vector3(float(y["gate_x"]), 1.0, -d * 0.5 - depth + 0.15)
+		if _solid_at(town, gate):
+			bad.append("%s: gate shut" % at.origin)
+		# The yard's inside and the alley behind it are free.
+		if _solid_at(town, at * Vector3(0.0, 1.0, -d * 0.5 - depth * 0.5)) or _solid_at(town, at * Vector3(0.0, 1.0, -d * 0.5 - depth - 1.5)):
+			bad.append("%s: yard or alley blocked" % at.origin)
+	check(bad.is_empty(), "every yard: climbable walls, an open gate, clear inside and behind %s" % [bad.slice(0, 4)])
+	check(NajdiHouse.YARD_H < FpsMovement.CLIMB_MAX and NajdiHouse.YARD_H > FpsMovement.VAULT_MAX, "yard walls are climbed by the hands, not vaulted")
+	town.free()
