@@ -96,6 +96,41 @@ func _run() -> void:
 	_hold(p, Vector2(-1, 0), 0, 2.5)
 	check(p.global_position.y > NajdiHouse.FLOOR_H - 0.15 and p.global_position.x - house_at.x > st["x1"], "the rail keeps a player from falling into the stair opening (y %.2f, x %.2f, rail at %.2f)" % [p.global_position.y, p.global_position.x - house_at.x, st["x1"]])
 
+	# Diving through a window of the house: from outside the back wall in, and back out.
+	var wins := NajdiHouse._windows(spec, 9.0, 11.0, false)
+	var back_win: Array = []
+	for wn: Array in wins:
+		if wn[0] == 2 and wn[2] == 0:
+			back_win = wn
+	check(not back_win.is_empty(), "the test house has a ground-floor window at the back")
+	if not back_win.is_empty():
+		# Face 2 is -Z (house space): its offset runs along -X.
+		var wx: float = -float(back_win[1])
+		p = await _player(house_at + Vector3(wx, 0.05, -5.5 - 1.0))
+		p.yaw = PI
+		_hold_yaw(p, Vector2(0, -1), 0, 0.25, PI)
+		_hold_yaw(p, Vector2(0, -1), NetInput.JUMP, 0.05, PI)
+		var dove: bool = p.vault_left > 0.0 and p.vault_dive
+		var mid_prone := false
+		for k in 50:
+			_hold_yaw(p, Vector2.ZERO, 0, DT, PI)
+			if p.vault_left > 0.0:
+				mid_prone = mid_prone or p.prone
+		check(dove and mid_prone, "jumping at the window dives through it, body level")
+		var inside: Vector3 = p.global_position - house_at
+		check(inside.z > -5.5 + NajdiHouse.WALL_T + 0.2 and p.global_position.y < 0.3, "and lands inside the house (z %.2f, y %.2f)" % [inside.z, p.global_position.y])
+		# Back out the same window.
+		p.global_position = house_at + Vector3(wx, 0.05, -5.5 + NajdiHouse.WALL_T + 0.8)
+		await physics_frame
+		_hold_yaw(p, Vector2(0, -1), 0, 0.1, 0.0)
+		_hold_yaw(p, Vector2(0, -1), NetInput.JUMP, 0.05, 0.0)
+		_hold_yaw(p, Vector2.ZERO, 0, 1.0, 0.0)
+		check(p.global_position.z - house_at.z < -5.5 - 0.2, "and out again from inside (z %.2f)" % (p.global_position.z - house_at.z))
+		# A plain wall is not a window: a jump at it does nothing.
+		p = await _player(house_at + Vector3(4.5 + 0.8, 0.05, 2.0))
+		_hold_yaw(p, Vector2(0, -1), NetInput.JUMP, 0.05, PI * 0.5)
+		check(p.vault_left == 0.0, "a jump at a plain wall is not a dive")
+
 	# How a spot sounds: inside the house, under a roof on posts (open sides), in the open.
 	_box(Vector3(-60, 3.6, 60), Vector3(8, 0.1, 8))
 	await physics_frame
@@ -123,6 +158,17 @@ func _hold(p: Node, move: Vector2, buttons: int, seconds: float) -> void:
 		var f := NetInput.new()
 		f.seq = i
 		f.move = move
+		f.buttons = buttons
+		p.simulate(f, DT)
+
+
+## As _hold, facing `yaw` (radians; 0 faces -Z).
+func _hold_yaw(p: Node, move: Vector2, buttons: int, seconds: float, yaw: float) -> void:
+	for i in maxi(int(round(seconds / DT)), 1):
+		var f := NetInput.new()
+		f.seq = i
+		f.move = move
+		f.yaw = yaw
 		f.buttons = buttons
 		p.simulate(f, DT)
 

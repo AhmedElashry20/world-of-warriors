@@ -4,7 +4,7 @@ extends Node
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
-## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, wall_hip and
+## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -221,6 +221,7 @@ func _run() -> void:
 	print("  video memory %.0f MB (textures %.0f MB, buffers %.0f MB)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6,
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
 	await _pickup_views(r, bot)
+	await _window_views(r, bot)
 	await _wall_views(r, bot)
 	print("SHOWCASE DONE")
 	get_tree().process_frame.disconnect(keep_open)
@@ -301,3 +302,40 @@ func _pickup_views(r: Node, bot: Dictionary) -> void:
 	await _wait(0.4)
 	await _shot("pickup_taken")
 	bot["pitch"] = -0.06
+
+
+## In the town: a run at a front window of the nearest open house and a jump: in the middle of
+## the dive, and landed inside.
+func _window_views(r: Node, bot: Dictionary) -> void:
+	var map := r.map as TownMap
+	if map == null:
+		return
+	var best := {}
+	var best_win: Array = []
+	for hs: Dictionary in map.open_houses:
+		for wn: Array in hs["windows"]:
+			if wn[0] == 0 and wn[2] == 0 and (best.is_empty() or (hs["at"] as Transform3D).origin.length() < (best["at"] as Transform3D).origin.length()):
+				best = hs
+				best_win = wn
+	if best.is_empty():
+		return
+	var at: Transform3D = best["at"]
+	var d: float = best["d"]
+	var me: NetPlayer = r.local_player
+	me.global_position = at * Vector3(float(best_win[1]), 0.05, d * 0.5 + 1.6)
+	var dir := -(at.basis * Vector3.BACK)
+	bot["yaw"] = atan2(-dir.x, -dir.z)
+	bot["pitch"] = 0.0
+	await _wait(0.6)
+	bot["move"] = Vector2(0, -1)
+	await _wait(0.25)
+	bot["buttons"] = NetInput.JUMP
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	bot["buttons"] = 0
+	bot["move"] = Vector2.ZERO
+	await _wait(FpsMovement.WINDOW_TIME * 0.45)
+	await _shot("window_dive")
+	await _wait(1.0)
+	await _shot("window_landed")
+	print("  showcase window dive: %s" % ("inside" if (at.affine_inverse() * me.global_position).z < d * 0.5 - NajdiHouse.WALL_T else "still outside"))

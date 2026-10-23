@@ -17,7 +17,7 @@ const LAYER_PLAYERS := 2
 const MAX_HP := 100.0
 
 ## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, loadout,
-## slide_left, lean, vault [left, from, to] or [], ack]
+## slide_left, lean, vault [left, from, to, peak, dive] or [], ack]
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -49,6 +49,10 @@ var lean := 0.0
 var vault_left := 0.0
 var vault_from := Vector3.ZERO
 var vault_to := Vector3.ZERO
+## How high the path rises above the straight line (a small bump over a vault; over the sill for
+## a window), and whether it is a dive through a window (body level, eye low).
+var vault_peak := 0.12
+var vault_dive := false
 ## Floor state from the last simulated step, kept separately so a snapshot can restore it.
 var grounded := true
 var hp := MAX_HP
@@ -156,7 +160,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if Vector2(velocity.x, velocity.z).length() < FpsMovement.SLIDE_MIN_SPEED or not input.has(NetInput.CROUCH):
 			slide_left = 0.0
 		sprinting = false
-	elif input.has(NetInput.JUMP) and (grounded or velocity.y > -1.0) and not input.has(NetInput.CROUCH) and not prone and _try_vault():
+	elif input.has(NetInput.JUMP) and (grounded or velocity.y > -1.0) and not input.has(NetInput.CROUCH) and not prone and (_try_vault() or _try_window()):
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	else:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
@@ -200,6 +204,55 @@ func _try_vault() -> bool:
 	vault_from = base
 	vault_to = at + Vector3(0, 0.02, 0)
 	vault_left = FpsMovement.VAULT_TIME
+	vault_peak = 0.12
+	vault_dive = false
+	velocity = Vector3.ZERO
+	return true
+
+
+## Jumping at a window: a wall at knee height ahead, an opening at chest height, the sill between
+## WINDOW_SILL_MIN and WINDOW_SILL_MAX up with WINDOW_ROOM over it, and ground to land on beyond
+## the wall: a dive through it, body level, landing as far past the wall as it started before it.
+func _try_window() -> bool:
+	var space := get_world_3d().direct_space_state
+	var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var base := global_position
+	var ray := func(a: Vector3, b: Vector3) -> Dictionary:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+	var knee := base + Vector3(0, 0.6, 0)
+	var wall: Dictionary = ray.call(knee, knee + fwd * FpsMovement.VAULT_REACH)
+	if wall.is_empty():
+		return false
+	var near := knee.distance_to(wall["position"])
+	var chest := base + Vector3(0, 1.6, 0)
+	if not (ray.call(chest, chest + fwd * (near + 1.4)) as Dictionary).is_empty():
+		return false
+	var probe: Vector3 = wall["position"] + fwd * 0.1
+	var sill: Dictionary = ray.call(Vector3(probe.x, base.y + 1.6, probe.z), Vector3(probe.x, base.y + 0.3, probe.z))
+	if sill.is_empty():
+		return false
+	var sill_y: float = (sill["position"] as Vector3).y
+	if sill_y - base.y < FpsMovement.WINDOW_SILL_MIN or sill_y - base.y > FpsMovement.WINDOW_SILL_MAX:
+		return false
+	var lintel: Dictionary = ray.call(sill["position"] + Vector3.UP * 0.05, sill["position"] + Vector3.UP * 2.0)
+	if not lintel.is_empty() and (lintel["position"] as Vector3).y - sill_y < FpsMovement.WINDOW_ROOM:
+		return false
+	# The far face of the wall: back from beyond it at knee height.
+	var beyond := knee + fwd * (near + 1.5)
+	var back: Dictionary = ray.call(beyond, knee + fwd * near)
+	var far := near + 1.5 - (beyond.distance_to(back["position"]) if not back.is_empty() else 1.0)
+	var land_xz := base + fwd * (far + maxf(near, 0.5))
+	var ground: Dictionary = ray.call(land_xz + Vector3.UP * 1.5, land_xz + Vector3.DOWN * 2.0)
+	if ground.is_empty() or absf((ground["position"] as Vector3).y - base.y) > 1.0:
+		return false
+	var at: Vector3 = ground["position"]
+	if not (ray.call(at + Vector3(0, 0.05, 0), at + Vector3(0, HEIGHT, 0)) as Dictionary).is_empty():
+		return false
+	vault_from = base
+	vault_to = at + Vector3(0, 0.02, 0)
+	vault_left = FpsMovement.WINDOW_TIME
+	vault_peak = sill_y + 0.25 - (base.y + vault_to.y) * 0.5
+	vault_dive = true
 	velocity = Vector3.ZERO
 	return true
 
@@ -207,14 +260,20 @@ func _try_vault() -> bool:
 ## One tick of a vault: up first, then over, along a short arc.
 func _vault_step(dt: float) -> void:
 	vault_left = maxf(vault_left - dt, 0.0)
-	var t := 1.0 - vault_left / FpsMovement.VAULT_TIME
-	var up := smoothstep(0.0, 0.6, t)
-	var over := smoothstep(0.25, 1.0, t)
-	var p := Vector3(lerpf(vault_from.x, vault_to.x, over), lerpf(vault_from.y, vault_to.y, up), lerpf(vault_from.z, vault_to.z, over))
-	global_position = p + Vector3(0, sin(t * PI) * 0.12, 0)
+	var t := 1.0 - vault_left / (FpsMovement.WINDOW_TIME if vault_dive else FpsMovement.VAULT_TIME)
+	if vault_dive:
+		# Straight through, the path arched over the sill at the middle; the body level.
+		var p := vault_from.lerp(vault_to, smoothstep(0.0, 1.0, t))
+		p.y = lerpf(vault_from.y, vault_to.y, t)
+		global_position = p + Vector3(0, sin(t * PI) * vault_peak, 0)
+	else:
+		var up := smoothstep(0.0, 0.6, t)
+		var over := smoothstep(0.25, 1.0, t)
+		var p := Vector3(lerpf(vault_from.x, vault_to.x, over), lerpf(vault_from.y, vault_to.y, up), lerpf(vault_from.z, vault_to.z, over))
+		global_position = p + Vector3(0, sin(t * PI) * vault_peak, 0)
 	velocity = Vector3.ZERO
 	crouching = false
-	prone = false
+	prone = vault_dive and vault_left > 0.0
 	sprinting = false
 	grounded = vault_left <= 0.0
 	if vault_left <= 0.0:
@@ -256,7 +315,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to] if vault_left > 0.0 else []]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0] if vault_left > 0.0 else []]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -273,10 +332,12 @@ func set_state(s: Array) -> void:
 	slide_left = s[S_SLIDE]
 	lean = s[S_LEAN]
 	var v: Array = s[S_VAULT]
-	vault_left = v[0] if v.size() == 3 else 0.0
-	if v.size() == 3:
+	vault_left = v[0] if v.size() == 5 else 0.0
+	if v.size() == 5:
 		vault_from = v[1]
 		vault_to = v[2]
+		vault_peak = v[3]
+		vault_dive = v[4] == 1
 
 
 func set_stance(st: int) -> void:

@@ -25,6 +25,12 @@ const LEAN_OFFSET := 0.35
 const VAULT_MIN := 0.45
 const VAULT_MAX := 1.35
 const VAULT_TIME := 0.42
+## Diving through a window: how long it takes, the sill heights it works for, and the least
+## head room over the sill.
+const WINDOW_TIME := 0.75
+const WINDOW_SILL_MIN := 0.7
+const WINDOW_SILL_MAX := 1.4
+const WINDOW_ROOM := 0.7
 ## How far ahead of the body centre an obstacle can be grabbed.
 const VAULT_REACH := 1.2
 

@@ -792,3 +792,17 @@ Completed:
 - Screens: `docs/screens/2026-10-23_actions/pickup_ground.jpg`, `pickup_taken.jpg`.
 
 Next (owner's request): jumping through windows, then more moves.
+
+### Same day — Diving through windows (owner's request)
+
+- Jumping at a window (`NetPlayer._try_window`, tried when the vault does not apply): a wall at
+  knee height ahead, an opening at chest height, a sill 0.7-1.4 m up with at least 0.7 m over it,
+  and ground to land on beyond: a dive through it in 0.75 s, the body level (prone stance, low
+  eye: the camera stays inside the opening), arched over the sill, landing as far past the wall
+  as it started before it. Same rules on the server and in prediction; the snapshot carries the
+  arc (vault [left, from, to, peak, dive]); the weapon is held out of the way meanwhile.
+- Tests (movement, real physics, a two-floor open house): a ground-floor window at the back; a
+  jump at it dives through, body level, and lands inside; out again from inside; a jump at a plain
+  wall is not a dive. MOVEMENT 28/0, unit 94/0, NET 47/0, MATCH 20/0, BOT 9/0.
+- Seen in the town: run and jump at a front window of an open house -> inside
+  (`docs/screens/2026-10-23_actions/window_dive.jpg`, `window_landed.jpg`).
