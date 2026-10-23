@@ -222,6 +222,23 @@ func _combat_checks() -> void:
 	_a.choose_primary(0)
 	await _seconds(0.3)
 	check(sa.weapon.data.id == "rifle", "chosen again just after the respawn, it changes at once")
+
+	# 3e. A shotgun blast at B from 5 m: eight pellets, one hit marker, most of B's health.
+	_a.choose_primary(3)
+	await _seconds(0.3)
+	sb.hp = sb.MAX_HP
+	sb.global_position = sa.global_position + Vector3(0, 0, -5)
+	await _seconds(0.5)
+	_hits_a.clear()
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.0, 0)
+	await _seconds(0.3)
+	await _tap()
+	await _seconds(0.3)
+	print("  shotgun at 5 m: B hp %.0f, hit markers %d" % [sb.hp, _hits_a.size()])
+	check(sa.weapon.data.id == "shotgun" and _hits_a.size() == 1 and sb.hp <= sb.MAX_HP - 60.0, "a shotgun blast at 5 m: one hit marker, B down to %.0f" % sb.hp)
+	_aim_a = Callable()
+	_a.choose_primary(0)
+	await _seconds(0.3)
 	_ads_a = false
 	_aim_a = Callable()
 

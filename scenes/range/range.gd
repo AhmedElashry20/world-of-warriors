@@ -49,7 +49,7 @@ const PEER_TIMEOUT_MAX_MS := 30000
 const MAP_HALF := 75.0
 ## The weapon catalog (Loadout): entry 1 is the pistol everyone carries; the others are the
 ## primary weapons a player chooses from (the rifle by default).
-const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres"]
+const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres", "res://data/weapons/shotgun.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
 const MATCH_MODES := ["ffa", "tdm"]
@@ -513,14 +513,27 @@ func _server_tick(dt: float) -> void:
 ## Simulates one input frame on the server and resolves any shots it fired.
 func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -> Dictionary:
 	var res := p.simulate(f, dt)
-	for aim: Vector2 in res["shots"]:
-		_server_shot(p, aim, view_tick)
+	# One shot is `pellets` aims (a shotgun's): one sound and one hit marker for them all.
+	var per: int = maxi(res.get("pellets", 1), 1)
+	var shots: Array = res["shots"]
+	for i in range(0, shots.size(), per):
+		var hit := {}
+		for k in range(i, mini(i + per, shots.size())):
+			var r := _server_shot(p, shots[k], view_tick, k == i, false)
+			if not r.is_empty():
+				hit["head"] = hit.get("head", false) or r["head"]
+				hit["killed"] = hit.get("killed", false) or r["killed"]
+		if not hit.is_empty():
+			_notify_hit(p.peer_id, hit["head"], hit["killed"])
 	if res.has("throw"):
 		_server_throw(p, f, res["throw"])
 	return res
 
 
-func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
+## One bullet (or pellet). `loud`: it carries the shot's sound and flash (the first pellet);
+## `notify`: tell the shooter about a hit here (else the caller does, once per shot). Returns
+## {"head", "killed"} when it hit a player or a target, else {}.
+func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := true, notify := true) -> Dictionary:
 	var data := shooter.weapon.data
 	var origin := shooter.eye_position()
 	var dir := Hitscan.direction(aim.x, aim.y)
@@ -553,6 +566,7 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 	var surface: int = world["surface"]
 	var normal: Vector3 = world["normal"]
 	var dist := max_d
+	var result := {}
 	if not best.is_empty():
 		dist = best["dist"]
 		normal = -dir
@@ -569,16 +583,19 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 				t[2] = false
 				t[3] = RESPAWN_TIME
 			surface = RangeFx.Surface.CONCRETE
-		_notify_hit(shooter.peer_id, best["head"], killed)
+		if notify:
+			_notify_hit(shooter.peer_id, best["head"], killed)
+		result = {"head": best["head"], "killed": killed}
 	var end := origin + dir * dist
 	for id in _bots:
 		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
 			_bots[id].hear_shot(shooter.global_position, shooter)
 	if townsfolk:
 		townsfolk.hear_shot(shooter.global_position)
-	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index())
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
 	if mode == "host" and shooter != local_player:
-		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index())
+		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	return result
 
 
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null). Returns whether it
@@ -901,9 +918,9 @@ func _rpc_hit(head: bool, killed: bool) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable")
-func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot: int) -> void:
+func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot: int, loud: bool) -> void:
 	if shooter != multiplayer.get_unique_id():
-		_show_remote_shot(shooter, origin, end, surface, normal, slot)
+		_show_remote_shot(shooter, origin, end, surface, normal, slot, loud)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -964,7 +981,12 @@ func _local_effects(res: Dictionary) -> void:
 		_fx.play_2d("dry_fire", -6.0)
 	if res.get("pin", false):
 		_fx.play_2d("pin_pull", -6.0)
+	var per: int = maxi(res.get("pellets", 1), 1)
+	if res.get("round_in", false):
+		_fx.play_2d("shell_in", -6.0, 0.05)
+	var shot_i := -1
 	for aim: Vector2 in res["shots"]:
+		shot_i += 1
 		var origin := local_player.eye_position()
 		var dir := Hitscan.direction(aim.x, aim.y)
 		var world := _world_ray(origin, dir, w.data.max_range)
@@ -992,14 +1014,19 @@ func _local_effects(res: Dictionary) -> void:
 					normal = -dir
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
+		if shot_i % per != 0:
+			continue
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
 		_fx.gunshot(w.data.sound_kind(), Vector3.ZERO, true, w.data.sound_pitch)
 		if vm:
 			vm.fire(w.data, w.ads)
 		local_player.kick(deg_to_rad(w.data.camera_punch))
+		if w.data.reload_per_round:
+			# Pump action: the slide goes back and forward after each shot.
+			get_tree().create_timer(0.28).timeout.connect(func() -> void: _fx.play_2d("pump", -5.0, 0.04))
 
 
-func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0) -> void:
+func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0, loud := true) -> void:
 	if _fx == null:
 		return
 	var p: NetPlayer = players.get(shooter)
@@ -1022,10 +1049,11 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		var closest := origin + seg * t
 		if t > 0.05 and t < 0.999 and closest.distance_to(eye) < 2.5:
 			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
-	_fx.muzzle_flash(muzzle, (end - origin).normalized())
 	_fx.shot(muzzle, end, surface, normal)
-	var data := weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)]
-	_fx.gunshot(data.sound_kind(), muzzle, false, data.sound_pitch)
+	if loud:
+		_fx.muzzle_flash(muzzle, (end - origin).normalized())
+		var data := weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)]
+		_fx.gunshot(data.sound_kind(), muzzle, false, data.sound_pitch)
 
 
 func _update_target_visuals() -> void:

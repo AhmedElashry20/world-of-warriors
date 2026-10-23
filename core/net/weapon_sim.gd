@@ -57,22 +57,32 @@ func spread(speed: float, grounded: bool, crouching: bool, run_speed: float, ski
 	return s * skill_factor
 
 
-## Advances one tick. Returns {"shots": [Vector2(yaw, pitch) radians], "reload_started",
-## "reload_done", "dry"}. `sprinting` comes from the movement rules for the same input.
+## Advances one tick. Returns {"shots": [Vector2(yaw, pitch) radians, one per pellet], "fired":
+## trigger shots, "pellets": per shot, "reload_started", "reload_done", "round_in" (a shell
+## loaded), "dry"}. `sprinting` comes from the movement rules for the same input.
 func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: bool, run_speed: float, seed_base: int) -> Dictionary:
-	var out := {"shots": [], "reload_started": false, "reload_done": false, "dry": false}
+	var out := {"shots": [], "fired": 0, "pellets": data.pellets, "reload_started": false, "reload_done": false, "dry": false}
 	ads = move_toward(ads, 1.0 if input.has(NetInput.AIM) and not sprinting else 0.0, dt / maxf(data.ads_time, 0.01))
 	sprint_out = data.sprint_out_time if sprinting else maxf(sprint_out - dt, 0.0)
 	bloom = move_toward(bloom, 0.0, data.spread_recovery * dt)
 
+	if reload_left > 0.0 and data.reload_per_round and ammo > 0 and input.has(NetInput.FIRE) and cooldown <= 0.0:
+		# A shell tube: pulling the trigger stops loading and fires what is in.
+		reload_left = 0.0
 	if reload_left > 0.0:
 		reload_left -= dt
 		if reload_left <= 0.0:
 			reload_left = 0.0
 			var take := mini(data.magazine - ammo, reserve)
+			if data.reload_per_round:
+				take = mini(take, 1)
+				out["round_in"] = true
 			ammo += take
 			reserve -= take
-			out["reload_done"] = true
+			if data.reload_per_round and ammo < data.magazine and reserve > 0:
+				reload_left = data.reload_time
+			else:
+				out["reload_done"] = true
 	elif reserve > 0 and ammo < data.magazine and (input.has(NetInput.RELOAD) or (ammo == 0 and input.has(NetInput.FIRE))):
 		reload_left = data.reload_empty_time if ammo == 0 else data.reload_time
 		burst = 0
@@ -93,9 +103,16 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		rng.seed = hash([seed_base, burst])
 		var ang := rng.randf() * TAU
 		var r := sqrt(rng.randf()) * cone
-		out["shots"].append(Vector2(
-			input.yaw + deg_to_rad(recoil.y) + cos(ang) * r,
-			input.pitch + deg_to_rad(recoil.x) + sin(ang) * r))
+		var aim := Vector2(input.yaw + deg_to_rad(recoil.y) + cos(ang) * r, input.pitch + deg_to_rad(recoil.x) + sin(ang) * r)
+		# Pellets: each its own way round the aim (the same on both machines: seeded).
+		for k in data.pellets:
+			if data.pellets == 1:
+				out["shots"].append(aim)
+				continue
+			var pa := rng.randf() * TAU
+			var pr := sqrt(rng.randf()) * deg_to_rad(data.pellet_spread)
+			out["shots"].append(aim + Vector2(cos(pa), sin(pa)) * pr)
+		out["fired"] += 1
 		ammo -= 1
 		burst += 1
 		cooldown += data.fire_interval()

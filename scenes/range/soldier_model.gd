@@ -74,6 +74,7 @@ var _tree: AnimationTree
 var _aim_pivot: Node3D
 var _rifle: Node3D
 var _pistol: Node3D
+var _shotgun: Node3D
 ## The marksman rifle's scope on the rifle, and the red dot it replaces.
 var _scope: Node3D
 var _red_dot: Node3D
@@ -136,19 +137,22 @@ func muzzle_global() -> Vector3:
 		return global_position + Vector3(0, 1.4, 0)
 	if _slot == 1:
 		return _pistol.global_transform * _pistol_muzzle
+	if _held == 3:
+		return _shotgun.global_transform * Vector3(0.0, 0.012, -0.555)
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
-## Puts weapon catalog entry `index` in the hands (Loadout.held_index): 1 the pistol, any other
-## a long gun (2, the marksman rifle, has the scope).
+## Puts weapon catalog entry `index` in the hands (Loadout.held_index): 1 the pistol, 3 the
+## shotgun, any other the rifle (2, the marksman rifle, with the scope).
 func set_weapon(index: int) -> void:
 	# Not while the weapon lies on the ground (down).
 	if _rifle == null or index == _held or _dropped:
 		return
 	_held = index
 	_slot = 1 if index == 1 else 0
-	_rifle.visible = index != 1
+	_rifle.visible = index != 1 and index != 3
 	_pistol.visible = index == 1
+	_shotgun.visible = index == 3
 	_scope.visible = index == 2
 	_red_dot.visible = index != 2
 	var slot := _slot
@@ -401,7 +405,7 @@ func die(velocity: Vector3, push: Vector3) -> void:
 	if _ik:
 		_ik.active = false
 	Ragdoll.fall(_ragdoll, velocity, push)
-	var held := _pistol if _slot == 1 else _rifle
+	var held := _pistol if _slot == 1 else (_shotgun if _held == 3 else _rifle)
 	if held and _dropped == null:
 		_rifle_rest = held.transform
 		_dropped = RigidBody3D.new()
@@ -449,6 +453,12 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	var sc: AABB = built["scope"]
 	_scope = Viewmodel.build_scope(_rifle, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
 	_scope.visible = false
+	# The shotgun in the same hold: its grip and pump where the rifle's grip and handguard are.
+	_shotgun = Node3D.new()
+	_shotgun.position = RIFLE_CENTRE + Vector3(0.0, 0.0, 0.06) - _aim_pivot.position
+	_shotgun.visible = false
+	_aim_pivot.add_child(_shotgun)
+	ShotgunModel.build(_shotgun)
 	_pistol = Node3D.new()
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false

@@ -327,3 +327,36 @@ func test_choosing_the_primary() -> void:
 	var copy := Loadout.new([_rifle(), _pistol(), dmr])
 	copy.from_array(l.to_array())
 	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 8, "clients get the primary and only the two carried weapons")
+
+
+func _shotgun() -> WeaponData:
+	return load("res://data/weapons/shotgun.tres")
+
+
+## The shotgun: one press fires 8 pellets in a cone, a pump between shots; shells load one at a
+## time, and a shot stops the loading.
+func test_shotgun() -> void:
+	var w := WeaponSim.new(_shotgun())
+	var out := w.step(_in(NetInput.FIRE | NetInput.AIM, 1), DT, 0.0, true, false, 4.6, 7)
+	var shots: Array = out["shots"]
+	check(out["fired"] == 1 and shots.size() == 8 and out["pellets"] == 8, "one press, eight pellets (%d)" % shots.size())
+	var widest := 0.0
+	for a: Vector2 in shots:
+		widest = maxf(widest, rad_to_deg(a.length()))
+	check(widest > 1.0 and widest < 3.2 + 1.5, "pellets spread round the aim, up to %.1f degrees" % widest)
+	check_eq(_hold(w, NetInput.FIRE, 0.5), 0, "holding the trigger does not fire again")
+	check_eq(_hold(w, 0, 0.3) + _hold(w, NetInput.FIRE, 0.05), 8, "a new press after the pump fires again")
+	check(_shotgun().damage_at(5.0, false) * 8 >= 100.0 and _shotgun().damage_at(30.0, false) * 8 < 40.0, "deadly up close, weak far off")
+	# Reload a shell at a time; the trigger stops it.
+	check_eq(w.ammo, 4, "two shots fired, four in the tube")
+	_hold(w, NetInput.RELOAD, DT)
+	_hold(w, 0, 0.85 + 0.5 + 0.05)
+	check_eq(w.ammo, 6, "a shell per half second after the first (6)")
+	w.ammo = 2
+	w.reload_left = 0.0
+	_hold(w, NetInput.RELOAD, DT)
+	_hold(w, 0, 0.9)
+	var loaded := w.ammo
+	check(w.is_reloading() and loaded == 3, "loading shells: %d in, still loading" % loaded)
+	var fired := (w.step(_in(NetInput.FIRE, 900), DT, 0.0, true, false, 4.6, 7)["fired"] as int)
+	check(fired == 1 and not w.is_reloading(), "pulling the trigger stops the loading and fires")

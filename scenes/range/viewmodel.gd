@@ -30,6 +30,8 @@ const PISTOL_HIP_ROT := Vector3(0.02, 0.06, 0.04)
 ## Drawing a weapon (switching): it comes up from below, muzzle low, tilted.
 const EQUIP_OFFSET := Vector3(0.03, -0.26, 0.1)
 const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
+## Eye to the back of the shotgun's receiver when aiming (metres).
+const SHOTGUN_SIGHT_DISTANCE := 0.26
 ## Length of the marksman rifle's scope (metres).
 const SCOPE_LENGTH := 0.3
 ## Rifle reach from the eye: a wall nearer than this would be inside the model.
@@ -49,7 +51,12 @@ var _root: Node3D
 var _kits: Array[Dictionary] = []
 var _slot := 0
 var _hip_rot := HIP_ROT
-var _mag: MeshInstance3D
+var _mag: Node3D
+## Shotgun: the pump (slides after each shot) and its rest place; null for other weapons.
+var _pump: Node3D
+var _pump_rest := Vector3.ZERO
+## Shotgun stock: against the cheek when aiming, so not drawn then.
+var _stock: Node3D
 ## The magazine's rest transform and centre, in _root space.
 var _mag_rest := Transform3D()
 var _mag_centre := Vector3.ZERO
@@ -100,6 +107,12 @@ func _ready() -> void:
 	add_child(_root)
 	_build_rifle(true)
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	# The shotgun: the left hand round the pump, palm up.
+	_root = Node3D.new()
+	add_child(_root)
+	_build_shotgun()
+	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_pump = null
 	_root = _kits[0]["root"]
 	_build_flash()
 	_build_arms()
@@ -185,7 +198,17 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var mag_drop := Vector3(0.0, -0.2, 0.03) * mag_out
 	_mag.global_transform = _root.global_transform * _mag_rest.translated(mag_drop)
 	var to_mag := clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0))
-	_left_target.position = _fore.lerp(_mag_centre + mag_drop + Vector3(-0.03, -0.04, 0.0), to_mag)
+	var fore := _fore
+	if _pump:
+		# Pump action after each shot: back, then forward, as the cooldown runs.
+		var t := 1.0 - w.cooldown / w.data.fire_interval() if w.cooldown > 0.0 else 1.0
+		var back := smoothstep(0.15, 0.45, t) - smoothstep(0.5, 0.8, t)
+		_pump.position = _pump_rest + Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * back)
+		fore += Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * back)
+		# The shell is in the hand only while loading.
+		_mag.visible = w.is_reloading()
+		_stock.visible = ads < 0.6
+	_left_target.position = fore.lerp(_mag_centre + mag_drop + Vector3(-0.03, -0.04, 0.0), to_mag)
 	place_arms()
 
 	_flash_t -= dt
@@ -429,6 +452,23 @@ func _build_arms() -> void:
 		PackedStringArray(["thumb1.L_018", "thumb2.L_019", "thumb3.L_020"]), _left_target, FINGER_CURL, THUMB_CURL)
 
 
+func _build_shotgun() -> void:
+	var g := ShotgunModel.build(_root)
+	_muzzle = g["muzzle"]
+	# Cheek on the stock: the eye further behind the receiver than with the rifle's red dot.
+	_ads_pose = Vector3(0.0, 0.0, -SHOTGUN_SIGHT_DISTANCE) - (g["sight"] as Vector3)
+	_hip_pose = _ads_pose + HIP_OFFSET
+	var grip: Vector3 = g["grip"]
+	_grip = grip + Vector3(0.03, 0.01, 0.075)
+	_fore = (g["fore"] as Vector3) + Vector3(-0.035, -0.04, 0.03)
+	_pump = g["pump"]
+	_pump_rest = _pump.position
+	_stock = g["stock"]
+	_mag = g["shell"]
+	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
+	_mag_centre = _mag_rest.origin
+
+
 func _build_pistol() -> void:
 	var p := PistolModel.build(_root)
 	_muzzle = p["muzzle"]
@@ -448,7 +488,7 @@ func _build_pistol() -> void:
 ## and hand orientations (fingers and x directions, as _hand_basis).
 func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_x: Vector3, hip_rot: Vector3) -> Dictionary:
 	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
-		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot,
+		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x)}
 
 
@@ -468,6 +508,8 @@ func _use(slot: int) -> void:
 	_mag_rest = k["mag_rest"]
 	_mag_centre = k["mag_centre"]
 	_hip_rot = k["hip_rot"]
+	_pump = k["pump"]
+	_pump_rest = k["pump_rest"]
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)

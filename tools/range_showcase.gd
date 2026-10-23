@@ -3,7 +3,7 @@ extends Node
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
-## pistol_hip, pistol_ads, dmr_hip, dmr_scope, grenade_flight, grenade_blast, grenade_smoke(_late) (with
+## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
 ## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
@@ -126,6 +126,26 @@ func _run() -> void:
 	await _shot("dmr_scope")
 	bot["buttons"] = 0
 	bot["pitch"] = pitch0
+	# The shotgun: at the hip, mid-pump after a shot, aimed, and loading a shell.
+	me0.loadout.choose_primary(3)
+	me0.loadout.refill()
+	await _wait(1.0)
+	await _shot("shotgun_hip")
+	bot["buttons"] = NetInput.FIRE
+	await _wait(0.05)
+	bot["buttons"] = 0
+	await _wait(0.22)
+	await _shot("shotgun_pump")
+	await _wait(0.6)
+	bot["buttons"] = NetInput.AIM
+	await _wait(0.6)
+	await _shot("shotgun_ads")
+	bot["buttons"] = NetInput.RELOAD
+	await _wait(0.05)
+	bot["buttons"] = 0
+	await _wait(0.25)
+	await _shot("shotgun_reload")
+	await _wait(1.0)
 	me0.loadout.choose_primary(0)
 	me0.loadout.refill()
 	await _wait(0.8)

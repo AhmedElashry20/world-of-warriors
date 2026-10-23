@@ -15,6 +15,9 @@ extends Resource
 @export var falloff_end := 70.0
 @export var min_damage_factor := 0.7
 @export var max_range := 300.0
+## Pellets per shot (shotgun: damage is per pellet), spread round the aim in degrees.
+@export var pellets := 1
+@export var pellet_spread := 0.0
 
 @export_group("Handling")
 ## False: one shot per trigger press (semi-automatic).
@@ -25,6 +28,8 @@ extends Resource
 ## Reload with a round still chambered is faster than from empty.
 @export var reload_time := 2.1
 @export var reload_empty_time := 2.6
+## Loaded a round at a time (a shotgun's tube): reload_time per round, and a shot stops it.
+@export var reload_per_round := false
 @export var ads_time := 0.22
 @export var ads_move_factor := 0.7
 ## After sprinting the weapon needs this long before it can fire.

@@ -566,3 +566,35 @@ Results:
 Known defects / next:
 - The controls hint is drawn over the scope view. The scope does not sway with breathing yet.
 - Shotgun next (pellets), then stage 5.
+
+## 2026-10-23 — Pump shotgun (stage 4, part 5)
+
+Completed:
+- `WeaponData.pellets`, `pellet_spread`, `reload_per_round`. WeaponSim fires `pellets` seeded aims
+  per shot (the same on server and client); a shell tube loads a round per `reload_time` and the
+  trigger stops the loading. Results carry "fired" and "pellets" per tick.
+- Shotgun (`data/weapons/shotgun.tres`, catalog entry 3): 8 pellets x 14 damage within 3.2
+  degrees, falloff 6-22 m, 6 shells, a pump between shots (75 rpm), shells loaded one at a time.
+- Server: the pellets of one shot give one hit marker, and only the first carries the sound and
+  flash to the other players (`_server_shot(..., loud, notify)` returns the hit).
+- Model `scenes/range/shotgun_model.gd` (our own, boxes and cylinders): receiver, barrel over the
+  shell tube, grooved pump that slides back and forward after each shot (the left hand with it),
+  grip, stock (not drawn when aiming: it is against the cheek), brass bead on a post, a red shell
+  in the hand while loading. In first and third person. Pump and shell-in sounds synthesised
+  (`tools/audio/make_explosion_sounds.py`); the shot is the rifle recording played at 0.68.
+- Looked at and fixed in the pictures: the first stock was a plank and the metal so dark that the
+  gun read as a black block (`first_try_hip.jpg`); the pump sat beyond the left hand's reach; the
+  stock filled the view when aiming; the bead sat below the line of sight.
+
+Results:
+- Unit `85 tests, 0 failed` (new: eight pellets per press, spread, no refire without a new press,
+  damage close and far, a shell per half second, the trigger stops the loading).
+- NET `41 checks, 0 failed` (new: a blast at B from 5 m gives one hit marker and takes B to 0).
+- MATCH 20/0, BOT 9/0, MOVEMENT 14/0.
+- Screens: `docs/screens/2026-10-23_shotgun/`.
+
+Known defects / next:
+- The pistol and shotgun are our own box models: a licensed model of each needs a download, which
+  needs the owner's approval. When aiming the shotgun, the right glove covers part of the lower view.
+- Stage 4's list is done (pistol, switching, grenades, marksman rifle, shotgun). Next: stage 5, the
+  souq with enterable buildings.

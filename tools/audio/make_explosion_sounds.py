@@ -5,7 +5,8 @@
 
 explosion_close: a hard crack, a low boom sweeping down, a long low-passed rumble and falling
 debris; explosion_far: the same heard from afar (high end gone, softer front, a late echo);
-grenade_bounce_1/2: a small metal body knocking on stone; pin_pull: the pin and the spoon.
+grenade_bounce_1/2: a small metal body knocking on stone; pin_pull: the pin and the spoon;
+pump: a shotgun's slide back and forward; shell_in: a shell pushed into the tube.
 48 kHz mono 16-bit WAV into assets/audio/weapons/. Needs numpy.
 """
 import wave
@@ -113,6 +114,33 @@ def pin_pull(seed):
     return finish(x, peak=0.6, drive=1.1)
 
 
+def clack(t, at, freqs, tau, amp, rng):
+    tt = np.clip(t - at, 0, None)
+    on = (t >= at)
+    x = sum(np.sin(2 * np.pi * f * tt) * np.exp(-tt / tau) for f in freqs) * on * amp
+    x += rng.standard_normal(len(t)) * np.exp(-tt / 0.003) * on * amp * 0.9
+    return x
+
+
+def pump(seed):
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(0.45 * SR)) / SR
+    # Slide back: a rough scrape ending in a clack; forward: a heavier clack.
+    x = hp(rng.standard_normal(len(t)), 1500.0) * np.exp(-((t - 0.05) / 0.035) ** 2) * 0.25
+    x += clack(t, 0.09, [1400.0, 2300.0, 3900.0], 0.012, 0.7, rng)
+    x += hp(rng.standard_normal(len(t)), 1500.0) * np.exp(-((t - 0.2) / 0.03) ** 2) * 0.2
+    x += clack(t, 0.24, [900.0, 1700.0, 3100.0], 0.018, 1.0, rng)
+    return finish(x, peak=0.75, drive=1.3)
+
+
+def shell_in(seed):
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(0.22 * SR)) / SR
+    x = hp(rng.standard_normal(len(t)), 2500.0) * np.exp(-((t - 0.03) / 0.02) ** 2) * 0.3
+    x += clack(t, 0.06, [2100.0, 3400.0], 0.01, 0.6, rng)
+    return finish(x, peak=0.6, drive=1.2)
+
+
 def write(name, x):
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
         w.setnchannels(1)
@@ -129,6 +157,8 @@ def main():
     write("grenade_bounce_1", knock(21))
     write("grenade_bounce_2", knock(22))
     write("pin_pull", pin_pull(31))
+    write("pump", pump(41))
+    write("shell_in", shell_in(42))
 
 
 if __name__ == "__main__":

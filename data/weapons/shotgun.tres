@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://core/net/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "shotgun"
+name_key = "weapon.shotgun"
+damage = 14.0
+headshot_multiplier = 1.5
+falloff_start = 6.0
+falloff_end = 22.0
+min_damage_factor = 0.25
+max_range = 60.0
+pellets = 8
+pellet_spread = 3.2
+automatic = false
+rounds_per_minute = 75.0
+magazine = 6
+reserve = 30
+reload_time = 0.5
+reload_empty_time = 0.85
+reload_per_round = true
+ads_time = 0.25
+ads_move_factor = 0.75
+sprint_out_time = 0.2
+equip_time = 0.65
+spread_hip = 1.2
+spread_ads = 0.5
+spread_move = 0.8
+spread_air = 2.0
+spread_crouch_factor = 0.85
+spread_per_shot = 0.0
+spread_max_bloom = 0.0
+spread_recovery = 6.0
+recoil_up = 3.2
+recoil_side = 0.6
+recoil_side_bias = 0.0
+recoil_ads_factor = 0.85
+recoil_recovery = 3.0
+sound = "rifle"
+sound_pitch = 0.68
+ads_fov_factor = 0.85
+kick_back = 0.09
+kick_rot = 10.0
+camera_punch = 2.2

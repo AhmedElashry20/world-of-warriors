@@ -241,6 +241,7 @@ range.kill,Eliminated,إسقاط
 weapon.rifle,Assault rifle,بندقية هجومية
 weapon.pistol,Pistol,مسدس
 weapon.dmr,Marksman rifle,بندقية قنص
+weapon.shotgun,Shotgun,بندقية خرطوش
 range.primary,Primary weapon,السلاح الأساسي
 range.next_primary,Next life: {w},في الحياة الجاية: {w}
 range.host_town,Host the town,استضافة البلدة
