@@ -117,9 +117,13 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						"w": w, "d": d, "floors": floors, "plaster": rng.randi() % 3, "stairs": stairs,
 						"door_x": rng.randf_range(-w * 0.25, w * 0.25), "shared": [],
 					}
-					# Half the one-floor houses can be entered. Chosen from the place, not the random
+					# Half the houses can be entered. Chosen from the place, not the random
 					# stream, so the rest of the town is laid out as before.
-					spec["open"] = floors == 1 and posmod(int(round(cx * 3.0 + cz * 7.0)), 2) == 0
+					spec["open"] = posmod(int(round(cx * 3.0 + cz * 7.0)), 2) == 0
+					# Two floors: the stair inside runs along the left wall; the way in from the door
+					# must pass beside it.
+					if floors > 1 and float(spec["door_x"]) - NajdiHouse.DOOR_W * 0.5 - 0.45 < -w * 0.5 + NajdiHouse.WALL_T + NajdiHouse.INNER_STAIR_W + 0.05:
+						spec["open"] = false
 					row.append([Transform3D(Basis(Vector3.UP, yaw), Vector3(cx, 0.0, cz)), spec, x, x + w])
 					var gap := 2.4 if passage else 0.0
 					x += w + gap
@@ -135,7 +139,7 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 					NajdiHouse.build(self, batch, house[0], house[1])
 					doors.append(house[0] * Vector3(house[1]["door_x"], 0.0, house[1]["d"] * 0.5))
 					if house[1]["open"]:
-						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"],
+						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"], "floors": house[1]["floors"],
 							"windows": NajdiHouse._windows(house[1], house[1]["w"], house[1]["d"], house[1]["stairs"])})
 				row.clear()
 				z0 += 16.0

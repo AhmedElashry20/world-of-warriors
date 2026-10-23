@@ -656,3 +656,21 @@ two-storey houses with an inside stair, and the covered souq street.
   heights and three lines, posts along the sides.
 - Tests: unit 87/0, NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 14/0.
 - Screens: `docs/screens/2026-10-23_souq/` (*_before = the same views without the souq).
+
+### Same day — Two-floor houses with a stair inside
+
+- Two-floor houses can be open too (45 open houses now, 29 of them one floor as before): a slab
+  between the floors with an opening over a stair inside along the left wall (one smooth ramp to
+  walk on, blocks under it, solid plaster steps drawn), a rail on posts round the opening's open
+  sides, packed earth upstairs, a beam ceiling on each floor (the lower one's beams stop at the
+  opening). Windows on both floors; walls are cut round stacked windows by columns (`_cut`). A
+  two-floor house is opened only where its door leaves the way in clear of the stair (a narrow
+  house at the town's edge had its door in line with it; the test caught it).
+- Tests: town test checks the upper floor solid away from the opening and the room above it free,
+  windows on each floor, at least 6 two-floor open houses. Movement test (real physics): a player
+  walks in through the doorway, up the stair to the upper floor (y 3.30) and about up there, and
+  the rail stops one walking at the opening.
+- Results: unit 87/0, NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 18/0.
+- Screens: `docs/screens/2026-10-23_houses/two_floor_stair.jpg`, `two_floor_upstairs.jpg`.
+- Not used: weapon videos from a Facebook page the owner linked (no clear licence, and footage is
+  not a game asset); usable only as a look reference.

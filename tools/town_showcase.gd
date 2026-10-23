@@ -123,6 +123,26 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## The two-floor open house nearest the square: the stair from across the room, and upstairs
+## looking along the rail over the opening.
+func _two_floor_views(map: TownMap) -> Array:
+	var best := {}
+	for hs: Dictionary in map.open_houses:
+		if hs["floors"] > 1 and (best.is_empty() or (hs["at"] as Transform3D).origin.length() < (best["at"] as Transform3D).origin.length()):
+			best = hs
+	if best.is_empty():
+		return []
+	var at: Transform3D = best["at"]
+	var w: float = best["w"]
+	var d: float = best["d"]
+	var st := NajdiHouse._inner_stair(w, d)
+	var fh := NajdiHouse.FLOOR_H
+	return [
+		["stair_inside", at * Vector3(w * 0.5 - NajdiHouse.WALL_T - 0.6, 0, st["z0"] + 0.6), at * Vector3(st["x1"], 1.4, (st["z0"] + st["z1"]) * 0.5)],
+		["upstairs", at * Vector3(w * 0.25, fh, -d * 0.5 + 1.2), at * Vector3(st["x0"], fh + 0.3, st["z0"])],
+	]
+
+
 func _house_views(r: Node) -> Array:
 	var map: TownMap = r.map as TownMap
 	if map == null or map.open_houses.is_empty():
@@ -140,6 +160,7 @@ func _house_views(r: Node) -> Array:
 		["house_door", at * Vector3(dx + 0.6, 0, d * 0.5 + 4.0), at * Vector3(dx, 1.2, d * 0.5)],
 		["house_inside", at * Vector3(dx, 0, d * 0.5 - t - 0.6), at * Vector3(-w * 0.3, 1.0, -d * 0.5 + t)],
 		["house_inside_out", at * Vector3(-w * 0.2, 0, -d * 0.5 + t + 1.0), at * Vector3(dx, 1.2, d * 0.5 + 3.0)],
+	] + _two_floor_views(map) + [
 		# The covered souq: from its west end down its length, beside the goods, and from the east.
 		["souq", Vector3(TownMap.SOUQ_X.x - 3.0, 0, 1.5), Vector3(TownMap.SOUQ_X.y, 1.4, -0.5)],
 		["souq_goods", Vector3(31.0, 0, -1.0), Vector3(34.0, 0.8, 5.5)],

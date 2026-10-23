@@ -76,6 +76,25 @@ func _run() -> void:
 	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
 	_hold(p, Vector2.ZERO, 0, 1.0)
 	check(p.vault_left == 0.0 and p.global_position.y < 0.3, "a 2.4 m wall cannot be climbed (y %.2f)" % p.global_position.y)
+
+	# A two-floor open house: in at the door, up the stair inside to the upper floor.
+	var spec := {"w": 9.0, "d": 11.0, "floors": 2, "plaster": 0, "stairs": false, "door_x": 1.5, "shared": [], "open": true}
+	var house_at := Vector3(60, 0, 60)
+	NajdiHouse.build(_world, null, Transform3D(Basis(), house_at), spec)
+	await physics_frame
+	p = await _player(house_at + Vector3(1.5, 0.05, 7.0))
+	_hold(p, Vector2(0, -1), 0, 2.2)
+	check(p.global_position.z < house_at.z + 2.5 and p.global_position.y < 0.3, "walks in through the doorway (z %.1f)" % (p.global_position.z - house_at.z))
+	var st := NajdiHouse._inner_stair(9.0, 11.0)
+	p = await _player(house_at + Vector3((st["x0"] + st["x1"]) * 0.5, 0.05, st["z0"] + 0.4))
+	_hold(p, Vector2(0, -1), 0, 3.0)
+	check(p.global_position.y > NajdiHouse.FLOOR_H - 0.15, "walks up the stair inside to the upper floor (y %.2f)" % p.global_position.y)
+	_hold(p, Vector2(1, 0), 0, 1.5)
+	check(p.global_position.y > NajdiHouse.FLOOR_H - 0.15 and p.global_position.x > house_at.x - 1.0, "and walks about up there (y %.2f, x %.1f)" % [p.global_position.y, p.global_position.x - house_at.x])
+	# Beside the opening (half way along it), walking towards it: stopped by the rail.
+	p = await _player(house_at + Vector3(0.0, NajdiHouse.FLOOR_H + 0.05, (st["z0"] + st["z1"]) * 0.5))
+	_hold(p, Vector2(-1, 0), 0, 2.5)
+	check(p.global_position.y > NajdiHouse.FLOOR_H - 0.15 and p.global_position.x - house_at.x > st["x1"], "the rail keeps a player from falling into the stair opening (y %.2f, x %.2f, rail at %.2f)" % [p.global_position.y, p.global_position.x - house_at.x, st["x1"]])
 	_finish()
 
 

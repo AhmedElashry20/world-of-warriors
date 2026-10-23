@@ -146,12 +146,14 @@ func test_houses_can_be_entered() -> void:
 	check(town.open_houses.size() >= 6, "several houses can be entered (%d)" % town.open_houses.size())
 	var bad: PackedStringArray = []
 	var windows := 0
+	var two_floors := 0
 	for hs: Dictionary in town.open_houses:
 		var at: Transform3D = hs["at"]
 		var w: float = hs["w"]
 		var d: float = hs["d"]
 		var dx: float = hs["door_x"]
-		var h := NajdiHouse.FLOOR_H
+		var floors: int = hs["floors"]
+		var h := NajdiHouse.FLOOR_H * floors
 		var t := NajdiHouse.WALL_T
 		var free := func(p: Vector3) -> bool: return not _solid_at(town, at * p)
 		for y in [0.3, 1.0, 1.75]:
@@ -166,6 +168,15 @@ func test_houses_can_be_entered() -> void:
 			bad.append("%s a wall or the lintel is missing" % at.origin)
 		if free.call(Vector3(0, h - 0.1, 0)) or not free.call(Vector3(0, h + 0.5, 0)):
 			bad.append("%s the roof is not a floor to stand on" % at.origin)
+		if floors > 1:
+			# Upstairs: the floor is solid away from the stair opening, the room above it free.
+			var fh := NajdiHouse.FLOOR_H
+			if free.call(Vector3(w * 0.25, fh - 0.1, -d * 0.25)) or free.call(Vector3(w * 0.25, fh - 0.1, d * 0.25)):
+				bad.append("%s the upper floor is missing" % at.origin)
+			for y in [fh + 0.3, fh + 1.75]:
+				if not free.call(Vector3(w * 0.25, y, -d * 0.25)) or not free.call(Vector3(0.0, y, 0.0)):
+					bad.append("%s upstairs not free at y %.1f" % [at.origin, y])
+			two_floors += 1
 		# Windows: open through the wall at the middle of the opening, solid under the sill.
 		for win: Array in hs["windows"]:
 			var face: int = win[0]
@@ -173,10 +184,12 @@ func test_houses_can_be_entered() -> void:
 			var side: Vector3 = [Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT, Vector3.BACK][face]
 			var depth := (d if face % 2 == 0 else w) * 0.5 - t * 0.5
 			var c: Vector3 = normal * depth + side * float(win[1])
-			if not free.call(c + Vector3(0, (NajdiHouse.WIN_SILL + NajdiHouse.WIN_TOP) * 0.5, 0)) or free.call(c + Vector3(0, 0.6, 0)):
+			var base := float(win[2]) * NajdiHouse.FLOOR_H
+			if not free.call(c + Vector3(0, base + (NajdiHouse.WIN_SILL + NajdiHouse.WIN_TOP) * 0.5, 0)) or free.call(c + Vector3(0, base + 0.6, 0)):
 				bad.append("%s window %s is not an opening in a wall" % [at.origin, win])
 		windows += (hs["windows"] as Array).size()
 	check(windows >= town.open_houses.size(), "open houses have windows (%d)" % windows)
+	check(two_floors >= 6, "some open houses have two floors (%d)" % two_floors)
 	check(bad.is_empty(), "every open house can be walked into and stood on: %s" % [bad.slice(0, 4)])
 	town.free()
 
