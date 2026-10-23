@@ -24,7 +24,8 @@ var waypoints: PackedVector3Array = []
 ## Where townspeople can stand to shop or sit: [position, facing yaw] (a yaw of 0 faces -Z).
 var stall_spots: Array = []
 var bench_spots: Array = []
-## Houses that can be entered: {"at": Transform3D, "w", "d", "door_x"} (house space as in NajdiHouse).
+## Houses that can be entered: {"at": Transform3D, "w", "d", "door_x", "windows": [[face, offset]]}
+## (house space as in NajdiHouse).
 var open_houses: Array = []
 
 
@@ -125,7 +126,8 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 				for house: Array in row:
 					NajdiHouse.build(self, batch, house[0], house[1])
 					if house[1]["open"]:
-						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"]})
+						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"],
+							"windows": NajdiHouse._windows(house[1], house[1]["w"], house[1]["d"], house[1]["stairs"])})
 				row.clear()
 				z0 += 16.0
 

@@ -626,3 +626,17 @@ Results:
 
 Next: windows as real openings with light falling in, furniture (rugs, cushions, coffee things),
 two-storey houses with an inside stair, and the covered souq street.
+
+### Same day — Windows and a majlis in the open houses
+
+- Open houses' windows are real openings (0.75 x 0.9 m, sill at 1.2 m) with a wooden frame outside
+  and a lattice in the middle of the wall: light comes in and bullets and sight pass. The walls
+  are cut round the doorway and the windows by one routine (`NajdiHouse._cut`), shared by
+  collision and drawing; window reveals and lintels show their faces.
+- A majlis along the back wall: red floor cushions and back rests with woven sadu bands (white,
+  black, white), dark bolsters at the ends, and a rug with a border, a gold band and a medallion.
+  Cloth uses `cloth.gdshader` (vertex colour, a fine weave, the room's bounce light). The seating
+  has a collision block.
+- Test: every window of every open house is open in the middle and solid under the sill.
+- Tests: unit 86/0, NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 14/0.
+- Screens: `docs/screens/2026-10-23_houses/*_windows_majlis.jpg` (before: the same views without).

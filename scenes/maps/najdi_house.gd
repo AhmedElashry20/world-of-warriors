@@ -21,6 +21,11 @@ const WALL_T := 0.4
 const DOOR_W := 1.15
 const DOOR_H := 2.25
 const ROOF_T := 0.3
+## Open houses' windows: real openings, wider and lower than the solid houses' small ones, so the
+## sun falls in; a wooden lattice in each.
+const WIN_W := 0.75
+const WIN_SILL := 1.2
+const WIN_TOP := 2.1
 
 ## Materials used by build(); set once by the map (clients only).
 static var plaster: Array[Material] = []
@@ -48,9 +53,12 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	body.transform = at
 	body.set_meta("surface", 2)
 	parent.add_child(body)
+	var windows := _windows(spec, w, d, stairs) if open else []
 	if open:
-		for piece: Array in _shell_pieces(w, d, h, dx):
+		for piece: Array in _shell_pieces(w, d, h, dx, windows):
 			_col_box(body, piece[0], piece[1])
+		var m := _majlis(w, d)
+		_col_box(body, m[0], m[1])
 	else:
 		_col_box(body, Vector3(0, h * 0.5, 0), Vector3(w, h, d))
 	var stair_len := float(int(round(h / RISE))) * RUN if stairs else 0.0
@@ -86,7 +94,7 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	# Body, stone footing, cornice and parapet (the ground and the roof hide their bottoms).
 	var under := MeshBatch.BOTTOM
 	if open:
-		_open_inside(batch, put, p, at, w, d, h, dx, tint)
+		_open_inside(batch, put, p, at, w, d, h, dx, tint, windows)
 	else:
 		put.call(p, Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color.WHITE, under)
 		put.call(stone, Vector3(0, 0.32, 0), Vector3(w + 0.08, 0.64, d + 0.08), Color.WHITE, under)
@@ -97,8 +105,11 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	for seg: Vector2 in segments:
 		put.call(p, Vector3(-w * 0.5 + PARAPET_T * 0.5, h + PARAPET_H * 0.5, (seg.x + seg.y) * 0.5), Vector3(PARAPET_T, PARAPET_H, seg.y - seg.x), Color.WHITE, under)
 	_crenellations(put, p, w, d, h + PARAPET_H, gap_z if stairs else INF)
-	# Windows on every face not against a neighbour; the ground floor gets small, high ones.
-	var shared: Array = spec.get("shared", [])
+	# Windows on every face not against a neighbour; the ground floor gets small, high ones. An
+	# open house's are openings (framed, with a lattice).
+	for win: Array in windows:
+		_window(put, win[0], win[1], (WIN_SILL + WIN_TOP) * 0.5, Vector2(WIN_W, WIN_TOP - WIN_SILL), w, d, true)
+	var shared: Array = spec.get("shared", []) if not open else [0, 1, 2, 3]
 	for face in 4:
 		if face in shared:
 			continue
@@ -133,39 +144,92 @@ static func build(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dicti
 	return body
 
 
-## An open house's walls, the wall over the doorway and the roof slab: [centre, size] each, in
-## the house's space (shared by collision and drawing).
-static func _shell_pieces(w: float, d: float, h: float, dx: float) -> Array:
+## An open house's window openings: [face, offset] (faces and offsets as _window), one storey,
+## on faces not against a neighbour, clear of the door and of an outside stair.
+static func _windows(spec: Dictionary, w: float, d: float, stairs: bool) -> Array:
+	var out := []
+	var shared: Array = spec.get("shared", [])
+	for face in 4:
+		if face in shared or (face == 3 and stairs):
+			continue
+		var along := w if face % 2 == 0 else d
+		var count := maxi(int(along / 3.4), 1)
+		for k in count:
+			var t := ((k + 0.5) / count - 0.5) * along
+			if face == 0 and absf(t - float(spec.get("door_x", 0.0))) < 1.4:
+				continue
+			# Clear of the corners (the side walls run between the front and back walls).
+			if absf(t) + WIN_W * 0.5 > along * 0.5 - WALL_T - 0.2:
+				continue
+			out.append([face, t])
+	return out
+
+
+## An open house's walls cut round the doorway and the windows, and the roof slab:
+## [centre, size, inner face (MeshBatch bit, 0: none), on the ground] each, in the house's space
+## (shared by collision and drawing).
+static func _shell_pieces(w: float, d: float, h: float, dx: float, windows: Array = []) -> Array:
 	var t := WALL_T
-	var out := [
-		[Vector3(0, h * 0.5, -d * 0.5 + t * 0.5), Vector3(w, h, t)],
-		[Vector3(-w * 0.5 + t * 0.5, h * 0.5, 0), Vector3(t, h, d - t * 2.0)],
-		[Vector3(w * 0.5 - t * 0.5, h * 0.5, 0), Vector3(t, h, d - t * 2.0)],
-		[Vector3(dx, (DOOR_H + h) * 0.5, d * 0.5 - t * 0.5), Vector3(DOOR_W, h - DOOR_H, t)],
-		[Vector3(0, h - ROOF_T * 0.5, 0), Vector3(w - t * 2.0, ROOF_T, d - t * 2.0)],
-	]
-	var left := dx - DOOR_W * 0.5 + w * 0.5
-	var right := w * 0.5 - dx - DOOR_W * 0.5
-	out.append([Vector3(-w * 0.5 + left * 0.5, h * 0.5, d * 0.5 - t * 0.5), Vector3(left, h, t)])
-	out.append([Vector3(w * 0.5 - right * 0.5, h * 0.5, d * 0.5 - t * 0.5), Vector3(right, h, t)])
+	# Openings per face as [centre along the face, width, bottom, top].
+	var holes := {0: [[dx, DOOR_W, 0.0, DOOR_H]], 1: [], 2: [], 3: []}
+	for win: Array in windows:
+		var face: int = win[0]
+		# Along each face's own axis: x for the front and back, z for the sides.
+		var u: float = win[1] if face == 0 or face == 3 else -float(win[1])
+		holes[face].append([u, WIN_W, WIN_SILL, WIN_TOP])
+	var out := []
+	for face in 4:
+		var length := w if face % 2 == 0 else d - t * 2.0
+		for seg: Array in _cut(length, h, holes[face]):
+			var u: float = (seg[0] + seg[1]) * 0.5
+			var ln: float = seg[1] - seg[0]
+			var y: float = (seg[2] + seg[3]) * 0.5
+			var hy: float = seg[3] - seg[2]
+			var grounded: bool = seg[2] < 0.001
+			match face:
+				0: out.append([Vector3(u, y, d * 0.5 - t * 0.5), Vector3(ln, hy, t), MeshBatch.FRONT, grounded])
+				2: out.append([Vector3(u, y, -d * 0.5 + t * 0.5), Vector3(ln, hy, t), MeshBatch.BACK, grounded])
+				1: out.append([Vector3(w * 0.5 - t * 0.5, y, u), Vector3(t, hy, ln), MeshBatch.LEFT, grounded])
+				_: out.append([Vector3(-w * 0.5 + t * 0.5, y, u), Vector3(t, hy, ln), MeshBatch.RIGHT, grounded])
+	out.append([Vector3(0, h - ROOF_T * 0.5, 0), Vector3(w - t * 2.0, ROOF_T, d - t * 2.0), 0, false])
+	return out
+
+
+## A wall `length` long and `h` high (centred on 0 along its length) cut round `holes`
+## ([centre, width, bottom, top]): [from, to, bottom, top] rectangles that fill the rest.
+static func _cut(length: float, h: float, holes: Array) -> Array:
+	var sorted := holes.duplicate()
+	sorted.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var out := []
+	var at := -length * 0.5
+	for hole: Array in sorted:
+		var l: float = maxf(hole[0] - hole[1] * 0.5, -length * 0.5)
+		var r: float = minf(hole[0] + hole[1] * 0.5, length * 0.5)
+		if l > at + 0.001:
+			out.append([at, l, 0.0, h])
+		if hole[2] > 0.001:
+			out.append([l, r, 0.0, hole[2]])
+		if hole[3] < h - 0.001:
+			out.append([l, r, hole[3], h])
+		at = r
+	if at < length * 0.5 - 0.001:
+		out.append([at, length * 0.5, 0.0, h])
 	return out
 
 
 ## Draws an open house: its walls, a stone footing and a cornice round the outside only, a
 ## packed-earth floor, palm-trunk beams with frond mats between them under the roof, and the door
 ## standing open against the inside of the front wall.
-static func _open_inside(batch: MeshBatch, put: Callable, p: Material, at: Transform3D, w: float, d: float, h: float, dx: float, tint: Color) -> void:
+static func _open_inside(batch: MeshBatch, put: Callable, p: Material, at: Transform3D, w: float, d: float, h: float, dx: float, tint: Color, windows: Array) -> void:
 	var t := WALL_T
 	var under := MeshBatch.BOTTOM
-	# Each piece twice: its outside faces in the house's plaster, the face into the room whitewashed
-	# and lit by the bounce (pieces as listed by _shell_pieces: back, left, right, lintel, roof, front).
-	var inner := [MeshBatch.BACK, MeshBatch.RIGHT, MeshBatch.LEFT, MeshBatch.FRONT, 0, MeshBatch.FRONT, MeshBatch.FRONT]
-	var pieces := _shell_pieces(w, d, h, dx)
-	for i in pieces.size():
-		var piece: Array = pieces[i]
-		put.call(p, piece[0], piece[1], tint, under | inner[i])
-		if inner[i] != 0:
-			batch.add_box(p, Transform3D(at.basis, at.origin + at.basis * (piece[0] as Vector3)), piece[1], WHITEWASH, 63 & ~inner[i])
+	# Each piece twice: its outside faces (and the edges of the openings) in the house's plaster,
+	# the face into the room whitewashed and lit by the bounce.
+	for piece: Array in _shell_pieces(w, d, h, dx, windows):
+		var inner: int = piece[2]
+		put.call(p, piece[0], piece[1], tint, (under if piece[3] else 0) | inner)
+		if inner != 0:
+			batch.add_box(p, Transform3D(at.basis, at.origin + at.basis * (piece[0] as Vector3)), piece[1], WHITEWASH, 63 & ~inner)
 	# Footing and cornice as bands round the outside faces (the front band broken by the door).
 	var left := dx - DOOR_W * 0.5 + w * 0.5
 	var right := w * 0.5 - dx - DOOR_W * 0.5
@@ -187,6 +251,28 @@ static func _open_inside(batch: MeshBatch, put: Callable, p: Material, at: Trans
 	var lit_wood := lit_inside(wood)
 	# Packed-earth floor.
 	put.call(lit_inside(_earth()), Vector3(0, 0.03, 0), Vector3(iw, 0.06, id), Color.WHITE, under)
+	# A majlis along the back wall: floor cushions with back rests in red with woven sadu bands
+	# (red, white and black), bolsters at the ends, and a rug in front.
+	var cl := _cloth()
+	var majlis := _majlis(w, d)
+	var mc: Vector3 = majlis[0]
+	var ms: Vector3 = majlis[1]
+	var back_z := -d * 0.5 + t
+	put.call(cl, Vector3(mc.x, 0.13, back_z + 0.31), Vector3(ms.x, 0.14, 0.62), Color(0.52, 0.1, 0.07), under)
+	put.call(cl, Vector3(mc.x, 0.4, back_z + 0.08), Vector3(ms.x, 0.4, 0.16), Color(0.46, 0.08, 0.06), under)
+	for band: Array in [[0.31, Color(0.9, 0.86, 0.76)], [0.4, Color(0.08, 0.07, 0.06)], [0.49, Color(0.9, 0.86, 0.76)]]:
+		put.call(cl, Vector3(mc.x, band[0], back_z + 0.163), Vector3(ms.x, 0.035, 0.008), band[1], under)
+	for sx: float in [-1.0, 1.0]:
+		put.call(cl, Vector3(mc.x + sx * (ms.x * 0.5 - 0.13), 0.32, back_z + 0.4), Vector3(0.22, 0.24, 0.42), Color(0.12, 0.1, 0.09), under)
+	var rw := minf(iw - 1.4, 3.2)
+	var rd := minf(id - 0.62 - 1.8, 2.2)
+	if rw > 1.2 and rd > 1.0:
+		var rz := back_z + 0.62 + 0.25 + rd * 0.5
+		put.call(cl, Vector3(0, 0.066, rz), Vector3(rw, 0.012, rd), Color(0.3, 0.06, 0.05), under)
+		put.call(cl, Vector3(0, 0.068, rz), Vector3(rw - 0.24, 0.012, rd - 0.24), Color(0.72, 0.52, 0.24), under)
+		put.call(cl, Vector3(0, 0.07, rz), Vector3(rw - 0.4, 0.012, rd - 0.4), Color(0.55, 0.12, 0.09), under)
+		var med := Transform3D(at.basis * Basis(Vector3.UP, PI * 0.25), at.origin + at.basis * Vector3(0, 0.072, rz))
+		batch.add_box(cl, med, Vector3(0.55, 0.012, 0.55), Color(0.14, 0.13, 0.2), under)
 	# Ceiling: a mat of palm fronds, and trunks across the shorter span every 0.55 m.
 	var mat_y := h - ROOF_T - 0.01
 	put.call(lit_wood, Vector3(0, mat_y, 0), Vector3(iw, 0.02, id), Color(0.86, 0.72, 0.5), MeshBatch.TOP)
@@ -204,6 +290,22 @@ static func _open_inside(batch: MeshBatch, put: Callable, p: Material, at: Trans
 	var swing := Basis(Vector3.UP, deg_to_rad(80.0))
 	var leaf := Transform3D(at.basis * swing, at.origin + at.basis * (hinge + swing * Vector3(0.55, 1.12, -0.04)))
 	batch.add_box(lit_wood, leaf, Vector3(1.1, 2.24, 0.07), Color(0.78, 0.72, 0.66))
+
+
+## The majlis seating along the back wall: [centre, size] of its block (cushion and back rest),
+## shared by collision and drawing.
+static func _majlis(w: float, d: float) -> Array:
+	var length := minf(w - WALL_T * 2.0 - 0.5, 4.2)
+	return [Vector3(0, 0.33, -d * 0.5 + WALL_T + 0.31), Vector3(length, 0.54, 0.62)]
+
+
+## Cloth for rugs and cushions (cloth.gdshader, colour from the vertex colour).
+static func _cloth() -> Material:
+	if not _lit.has("cloth"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scenes/maps/cloth.gdshader")
+		_lit["cloth"] = m
+	return _lit["cloth"]
 
 
 ## Packed earth for floors: the stone texture, browned (it does not take vertex colour).
@@ -230,7 +332,8 @@ static func lit_inside(mat: Material) -> Material:
 	return _lit[mat]
 
 
-static func _window(put: Callable, face: int, offset: float, y: float, size: Vector2, w: float, d: float) -> void:
+## `open`: an opening through the wall (no dark glass) with a wooden lattice in the middle of it.
+static func _window(put: Callable, face: int, offset: float, y: float, size: Vector2, w: float, d: float, open := false) -> void:
 	# face 0: +Z, 1: +X, 2: -Z, 3: -X
 	var normal := [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][face] as Vector3
 	var side := [Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT, Vector3.BACK][face] as Vector3
@@ -240,7 +343,15 @@ static func _window(put: Callable, face: int, offset: float, y: float, size: Vec
 	var outer: int = [MeshBatch.BACK, MeshBatch.RIGHT, MeshBatch.FRONT, MeshBatch.LEFT][face]
 	var inner: int = [MeshBatch.FRONT, MeshBatch.LEFT, MeshBatch.BACK, MeshBatch.RIGHT][face]
 	var thin := Vector3(absf(side.x) * size.x + absf(normal.x) * 0.03, size.y, absf(side.z) * size.x + absf(normal.z) * 0.03)
-	put.call(wood, c + normal * 0.02, thin, Color(0.08, 0.07, 0.06), 63 & ~outer)
+	if open:
+		var mid := c - normal * WALL_T * 0.5
+		var bar := Vector3(absf(side.x) * 0.035 + absf(normal.x) * 0.035, size.y, absf(side.z) * 0.035 + absf(normal.z) * 0.035)
+		for k: float in [-1.0 / 6.0, 1.0 / 6.0]:
+			put.call(lit_inside(wood), mid + side * size.x * k * 2.0, bar, Color(0.55, 0.42, 0.3))
+		var cross := Vector3(absf(side.x) * size.x + absf(normal.x) * 0.035, 0.035, absf(side.z) * size.x + absf(normal.z) * 0.035)
+		put.call(lit_inside(wood), mid, cross, Color(0.55, 0.42, 0.3))
+	else:
+		put.call(wood, c + normal * 0.02, thin, Color(0.08, 0.07, 0.06), 63 & ~outer)
 	var frame := 0.09
 	var horiz := Vector3(absf(side.x) * (size.x + frame * 2.0) + absf(normal.x) * 0.1, frame, absf(side.z) * (size.x + frame * 2.0) + absf(normal.z) * 0.1)
 	var vert := Vector3(absf(side.x) * frame + absf(normal.x) * 0.1, size.y, absf(side.z) * frame + absf(normal.z) * 0.1)

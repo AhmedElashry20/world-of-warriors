@@ -145,6 +145,7 @@ func test_houses_can_be_entered() -> void:
 	town.build(true)
 	check(town.open_houses.size() >= 6, "several houses can be entered (%d)" % town.open_houses.size())
 	var bad: PackedStringArray = []
+	var windows := 0
 	for hs: Dictionary in town.open_houses:
 		var at: Transform3D = hs["at"]
 		var w: float = hs["w"]
@@ -165,5 +166,16 @@ func test_houses_can_be_entered() -> void:
 			bad.append("%s a wall or the lintel is missing" % at.origin)
 		if free.call(Vector3(0, h - 0.1, 0)) or not free.call(Vector3(0, h + 0.5, 0)):
 			bad.append("%s the roof is not a floor to stand on" % at.origin)
+		# Windows: open through the wall at the middle of the opening, solid under the sill.
+		for win: Array in hs["windows"]:
+			var face: int = win[0]
+			var normal: Vector3 = [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT][face]
+			var side: Vector3 = [Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT, Vector3.BACK][face]
+			var depth := (d if face % 2 == 0 else w) * 0.5 - t * 0.5
+			var c: Vector3 = normal * depth + side * float(win[1])
+			if not free.call(c + Vector3(0, (NajdiHouse.WIN_SILL + NajdiHouse.WIN_TOP) * 0.5, 0)) or free.call(c + Vector3(0, 0.6, 0)):
+				bad.append("%s window %s is not an opening in a wall" % [at.origin, win])
+		windows += (hs["windows"] as Array).size()
+	check(windows >= town.open_houses.size(), "open houses have windows (%d)" % windows)
 	check(bad.is_empty(), "every open house can be walked into and stood on: %s" % [bad.slice(0, 4)])
 	town.free()
