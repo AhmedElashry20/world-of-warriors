@@ -9,7 +9,9 @@
     export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
     /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-debug "Android" builds/android/world_of_warriors.apk
 
-The preset (`export_presets.cfg`) builds arm64-v8a (phones) and x86_64 (the emulator), package
+Two presets: `Android Phone` (arm64-v8a only, for phones: `builds/android/world_of_warriors_phone.apk`)
+and `Android` (also x86_64, for the emulator). Both leave the 2K textures and skies out: phones
+load their 1K copies (`MobileRes`, made by `tools/make_mobile_textures.py`). They build package
 `org.worldofwarriors.testbed`, landscape, internet permissions for online play. Textures are
 imported for mobile too (ETC2/ASTC). Godot's editor settings need `export/android/java_sdk_path`
 (set to the JDK above) and `export/android/android_sdk_path`. The debug keystore is the standard

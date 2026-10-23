@@ -50,7 +50,7 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
 	var env := (load(MAIN_ENV) as Environment).duplicate(true)
 	var sky_mat := PanoramaSkyMaterial.new()
-	sky_mat.panorama = load(p["hdri"])
+	sky_mat.panorama = load(MobileRes.pick(p["hdri"]))
 	sky_mat.energy_multiplier = p["sky"]
 	env.sky.sky_material = sky_mat
 	env.ambient_light_energy = p["ambient"]

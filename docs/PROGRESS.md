@@ -756,3 +756,19 @@ Known / next:
 - First 3D frame on the emulator took about 3 minutes (shader compilation in software); on a real
   GPU it is seconds, but a shader warm-up at the menu would hide it.
 - Not tried on a real phone yet (owner).
+
+### Same day — A smaller Android build
+
+- APK 404 MB -> 323 MB (phone build, arm64 only) / 352 MB (emulator build, + x86_64). Where the
+  space was: 2K textures and skies 70 MB, the x86_64 engine 81 MB (only the emulator needs it),
+  character and weapon textures 46 MB, models 25 MB.
+- `tools/make_mobile_textures.py`: a 1K copy of every 2K texture and sky (14 files; skies read and
+  written as Radiance HDR by our own code, mean brightness kept: 1.4373 -> 1.4327), import settings
+  copied from the 2K files (compressed, normal maps as normal maps). `MobileRes.pick` loads the 1K
+  copy on phones at every place a 2K file is loaded (terrain, building plaster, PBR walls, skies);
+  both Android presets leave the 2K files out (checked: none in the phone APK).
+- Run on the emulator with the 1K build: the town loaded with no resource errors in the log (only
+  "Failed to load cached shader, recompiling"). No picture: the Mac was at load average 200+ and
+  the emulator's own system stopped responding.
+- Tests: unit 93/0 (new test_mobile: every 2K file has a 1K copy; MobileRes picks it on mobile only).
+- Next for size: character and weapon textures (46 MB) and models.

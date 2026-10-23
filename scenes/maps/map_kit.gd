@@ -66,9 +66,9 @@ static func terrain_material(town_set := "", town_radius := 0.0) -> ShaderMateri
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scenes/range/terrain.gdshader")
 	var p := "res://assets/textures/gravelly_sand/gravelly_sand_%s_2k.jpg"
-	m.set_shader_parameter("albedo_tex", load(p % "diff"))
-	m.set_shader_parameter("normal_tex", load(p % "nor_gl"))
-	m.set_shader_parameter("rough_tex", load(p % "rough"))
+	m.set_shader_parameter("albedo_tex", load(MobileRes.pick(p % "diff")))
+	m.set_shader_parameter("normal_tex", load(MobileRes.pick(p % "nor_gl")))
+	m.set_shader_parameter("rough_tex", load(MobileRes.pick(p % "rough")))
 	m.set_shader_parameter("rock_albedo", load(TEXTURES % ["dry_riverbed_rock", "dry_riverbed_rock", "diff", "1k"]))
 	m.set_shader_parameter("rock_normal", load(TEXTURES % ["dry_riverbed_rock", "dry_riverbed_rock", "nor_gl", "1k"]))
 	m.set_shader_parameter("use_rock", true)
@@ -89,10 +89,10 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scenes/maps/building.gdshader")
 	for map: String in ["diff", "nor_gl", "rough", "ao"]:
-		var path := TEXTURES % [set_name, set_name, map, res]
+		var path := MobileRes.pick(TEXTURES % [set_name, set_name, map, res])
 		if ResourceLoader.exists(path):
 			m.set_shader_parameter({"diff": "albedo_tex", "nor_gl": "normal_tex", "rough": "rough_tex", "ao": "ao_tex"}[map], load(path))
-	m.set_shader_parameter("sand_tex", load("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg"))
+	m.set_shader_parameter("sand_tex", load(MobileRes.pick("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg")))
 	m.set_shader_parameter("metres", metres)
 	m.set_shader_parameter("tint", tint)
 	_material_cache[key] = m
@@ -105,14 +105,14 @@ static func pbr(set_name: String, metres: float, res := "1k", tint := Color.WHIT
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(TEXTURES % [set_name, set_name, "diff", res])
+	m.albedo_texture = load(MobileRes.pick(TEXTURES % [set_name, set_name, "diff", res]))
 	m.albedo_color = tint
 	m.normal_enabled = true
-	m.normal_texture = load(TEXTURES % [set_name, set_name, "nor_gl", res])
-	m.roughness_texture = load(TEXTURES % [set_name, set_name, "rough", res])
+	m.normal_texture = load(MobileRes.pick(TEXTURES % [set_name, set_name, "nor_gl", res]))
+	m.roughness_texture = load(MobileRes.pick(TEXTURES % [set_name, set_name, "rough", res]))
 	m.roughness = 1.0
 	# Ambient occlusion from the set's AO map, when it has one (cracks and crevices darker).
-	var ao := TEXTURES % [set_name, set_name, "ao", res]
+	var ao := MobileRes.pick(TEXTURES % [set_name, set_name, "ao", res])
 	if ResourceLoader.exists(ao):
 		m.ao_enabled = true
 		m.ao_texture = load(ao)

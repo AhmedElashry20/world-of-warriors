@@ -1431,10 +1431,10 @@ func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
 		return null
 	var path := "res://assets/textures/%s/%s_%%s_2k.jpg" % [set_name, set_name]
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(path % "diff")
+	m.albedo_texture = load(MobileRes.pick(path % "diff"))
 	m.normal_enabled = true
-	m.normal_texture = load(path % "nor_gl")
-	m.roughness_texture = load(path % "rough")
+	m.normal_texture = load(MobileRes.pick(path % "nor_gl"))
+	m.roughness_texture = load(MobileRes.pick(path % "rough"))
 	m.roughness = 1.0
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
