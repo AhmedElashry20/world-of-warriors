@@ -93,6 +93,8 @@ var _left_rest := Vector3.ZERO
 ## A move the arms make instead of holding the weapon (see set_action) and how far into it.
 var _arm := ""
 var _arm_amount := 0.0
+## A grenade in the right hand while it is cooked (it leaves the hand on the throw).
+var _hand_grenade: Node3D
 var _ik: TwoBoneIK3D
 ## Physical bones, built on the first death.
 var _ragdoll: PhysicalBoneSimulator3D
@@ -218,6 +220,8 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest
+	if _hand_grenade:
+		_hand_grenade.visible = _arm == "cook" and _arm_amount > 0.3
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
@@ -525,6 +529,11 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_left_target = left_target
 	_right_rest = right_target.position
 	_left_rest = left_target.position
+	# Held in the fist: above the wrist where the IK puts the hand (the hand points up when cooking).
+	_hand_grenade = Node3D.new()
+	_hand_grenade.visible = false
+	right_target.add_child(_hand_grenade)
+	GrenadeModel.build(_hand_grenade).position = Vector3(0.0, 0.075, -0.01)
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.5, 0.85, 0.15)
 	add_child(right_pole)

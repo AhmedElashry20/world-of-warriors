@@ -882,3 +882,13 @@ Next (owner's request): jumping through windows, then more moves.
   `docs/screens/2026-10-23_actions/third_person_cook_throw_climb.jpg`.
 - Tests: unit 96/0, NET 47/0, MATCH 23/0, BOT 9/0, MOVEMENT 29/0.
 - Not yet: a grenade drawn in the hand of the third-person model.
+
+### Same day — The grenade in the third-person hand
+
+- While a grenade is cooked, the third-person model now holds it: a `GrenadeModel` on the right
+  hand's IK target, in the fist (it shows from 30% into the cook pose and leaves with the throw).
+  Before/after: `docs/screens/2026-10-23_actions/third_person_grenade_before_after.jpg` (first
+  placement floated under the wrist, then moved into the fist).
+- Tests: unit 96/0, MATCH 23/0, BOT 9/0, MOVEMENT 29/0. NET: one run failed 1 of 47 (the check
+  was not captured, host load ~27), the next three passed 47/0. A logged series of runs is going
+  to catch which check it is.
