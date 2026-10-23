@@ -248,7 +248,10 @@ func _combat_checks() -> void:
 		_server._remove_pickup(pid)
 		_server._rpc_pickup_remove.rpc(pid)
 	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(0.5, 0, 0))
-	var seen := await _wait_until(func() -> bool: return _a._pickups.size() == 1 and _b._pickups.size() == 1, 3.0)
+	# Wait for this weapon itself (an old one still listed would also make a count of one).
+	var only_dmr := func(side: Node) -> bool:
+		return side._pickups.size() == 1 and side._pickups.values()[0]["kind"] == 2
+	var seen := await _wait_until(func() -> bool: return only_dmr.call(_a) and only_dmr.call(_b), 3.0)
 	check(seen and not _a.pickup_in_reach().is_empty(), "A's client shows the weapon on the ground, in reach")
 	_use_ticks_a = 2
 	var taken := await _wait_until(func() -> bool: return sa.loadout.primary == 2, 3.0)

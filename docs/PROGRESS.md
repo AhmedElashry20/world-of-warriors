@@ -844,3 +844,13 @@ Next (owner's request): jumping through windows, then more moves.
   clear inside and alley behind; yard walls are climbed, not vaulted.
 - Tests: unit 95/0, NET 47/0, MATCH 20/0 (spawn points still clear), BOT 9/0, MOVEMENT 29/0.
 - Screens: `docs/screens/2026-10-23_houses/yard_gate.jpg`, `yard_inside.jpg`.
+
+### Same day — The occasional network test failure, found and fixed
+
+- Six runs in a row caught it twice: "A's client shows the weapon on the ground, in reach", both
+  times when the shotgun blast had left B alive (16 and 2 HP: the pellets are random). With the
+  failure message extended: the client still listed an old weapon (B's rifle from the earlier
+  kill) and not the new one. The test waited for "one weapon on the ground" on each client; with
+  B alive there was exactly one old one, so the wait ended before the removal and the new drop
+  arrived. A test race, not a game fault: it now waits for the marksman rifle itself.
+- After the fix: six runs in a row, 47/0 each, one of them with B left alive (16 HP).
