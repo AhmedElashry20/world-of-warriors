@@ -77,7 +77,7 @@ Priority P0–P5 as in that directive; severity Critical/High/Medium/Low; cause 
 | F5 | `scenes/range/soldier_model.gd` | Crouching soldiers raised their arms | P1 / Medium | `docs/screens/2026-10-22_movement/stances_front_before_crouch_fix.png` | C: rifle pivot at standing height | pivot lowers with crouch | `tools/stance_preview.gd` | fixed (stage 3) |
 | F6 | `scenes/maps/building.gdshader` | Walls lit as if facing away | P1 / High | first stage-2 render | C: normal z missing from 2-channel maps | rebuild z | before/after views | fixed (stage 2) |
 | F7 | `project.godot` renderer | No GI/SSAO/SSR/volumetric fog | P1 / Medium | Forward+/Mobile fail on this GPU (DECISIONS 2026-10-20) | C | document; test Mobile renderer on a phone (stage 10) | phone build | blocked here |
-| F8 | exit of `tools/town_showcase.gd` | "Texture leaked 87,380 bytes" on quit | P4 / Low | town showcase logs, stage 1 | S: exit order after `leave()` keeps the grass texture alive | free the map before quitting | log shows no leak | open |
+| F8 | exit of `tools/town_showcase.gd` | "Texture leaked 87,380 bytes" on quit | P4 / Low | town showcase logs, stage 1 | Found (2026-10-23, `tools/leak_probe.gd`): not the grass; the sky's two 128 px radiance maps. The environment was a `duplicate(true)` of the cached `main_env.tres`; the cached copy outlived the renderer at exit | load a fresh, uncached copy (`CACHE_MODE_IGNORE_DEEP`) in `TimeOfDay.environment` | full town match and range showcase quit with no leak lines | fixed |
 | F9 | machine | Frame-rate runs unreliable | — | swap 13–14 GB used, load 16–52 | C: training script, VM | measure when quiet | PERFORMANCE_AUDIT | blocked by machine state |
 
 ## Weakest areas, in order of impact on what the player sees and feels

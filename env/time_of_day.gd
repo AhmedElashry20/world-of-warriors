@@ -48,7 +48,9 @@ static func panorama_direction(uv: Vector2) -> Vector3:
 ## A copy of the main environment with this preset's sky and light applied to it and to `sun`.
 static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
-	var env := (load(MAIN_ENV) as Environment).duplicate(true)
+	# A fresh copy of the file, not a duplicate of the cached one: a sky that stayed in the
+	# resource cache was freed after the renderer at exit and its radiance maps leaked.
+	var env := ResourceLoader.load(MAIN_ENV, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as Environment
 	var sky_mat := PanoramaSkyMaterial.new()
 	sky_mat.panorama = load(MobileRes.pick(p["hdri"]))
 	sky_mat.energy_multiplier = p["sky"]

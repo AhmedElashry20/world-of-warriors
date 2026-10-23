@@ -818,3 +818,17 @@ Next (owner's request): jumping through windows, then more moves.
 - Tests: MOVEMENT 29/0, unit 94/0, NET 47/0, MATCH 20/0, BOT 9/0.
 - No picture: the town has nothing between 1.35 and 2.2 m high to climb yet (low walls round the
   houses' yards would give this a use).
+
+### Same day — F8 fixed: the texture leak at exit
+
+- `tools/leak_probe.gd` builds one thing (grass, town, range map, sky, a plain sky with or without
+  radiance 128 / a panorama, the environment file alone), draws it, frees it and quits. Grass,
+  town and range map alone did not leak; the time-of-day sky did (the same two 87,380-byte
+  textures: 128 px radiance maps with mipmaps); a plain sky did not, with radiance 128 and a
+  panorama together neither, and switching fog, glow, colour correction, sky lighting or the sun
+  off one at a time did not help. The cause: the environment was a `duplicate(true)` of the
+  cached `main_env.tres`, and that cached copy lived on past the renderer at exit.
+- Fix: `TimeOfDay.environment` loads a fresh, uncached copy (`CACHE_MODE_IGNORE_DEEP`). The probe,
+  a full 4v4 town match and the range showcase now quit with no leak lines.
+- Tests: unit 94/0, MATCH 20/0, BOT 9/0, MOVEMENT 29/0; NET failed one check once under load
+  (load average 200+ earlier; the failing check was not captured) and then passed 47/0 twice in a row.
