@@ -121,3 +121,49 @@ func test_townsfolk_run_from_gunfire() -> void:
 	check(further >= near.size() * 0.6, "most get further from the shot within 4 s (%d of %d)" % [further, near.size()])
 	folk.free()
 	town.free()
+
+
+## True when `point` is inside one of the town's box colliders.
+func _solid_at(town: TownMap, point: Vector3) -> bool:
+	for body in town.get_children():
+		if not body is CollisionObject3D:
+			continue
+		for col in body.get_children():
+			if col is CollisionShape3D and col.shape is BoxShape3D:
+				var xf: Transform3D = (body as Node3D).transform * (col as Node3D).transform
+				var local := xf.affine_inverse() * point
+				var half: Vector3 = (col.shape as BoxShape3D).size * 0.5
+				if absf(local.x) < half.x and absf(local.y) < half.y and absf(local.z) < half.z:
+					return true
+	return false
+
+
+## Open houses: a body fits through the doorway and stands in the room, the walls and roof are
+## solid, the roof can still be walked on, and the way in from the street is clear.
+func test_houses_can_be_entered() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	check(town.open_houses.size() >= 6, "several houses can be entered (%d)" % town.open_houses.size())
+	var bad: PackedStringArray = []
+	for hs: Dictionary in town.open_houses:
+		var at: Transform3D = hs["at"]
+		var w: float = hs["w"]
+		var d: float = hs["d"]
+		var dx: float = hs["door_x"]
+		var h := NajdiHouse.FLOOR_H
+		var t := NajdiHouse.WALL_T
+		var free := func(p: Vector3) -> bool: return not _solid_at(town, at * p)
+		for y in [0.3, 1.0, 1.75]:
+			# The way in: from the street, through the doorway (a body 0.35 m round), to the room.
+			for z in [d * 0.5 + 1.0, d * 0.5 - t * 0.5, 0.0]:
+				for side in [-0.38, 0.0, 0.38]:
+					if not free.call(Vector3(dx + side, y, z)):
+						bad.append("%s blocked at %s" % [at.origin, Vector3(dx + side, y, z)])
+			if not free.call(Vector3(w * 0.25, y, -d * 0.25)) or not free.call(Vector3(-w * 0.25, y, -d * 0.25)):
+				bad.append("%s room not free at y %.1f" % [at.origin, y])
+		if free.call(Vector3(0, 1.0, -d * 0.5 + t * 0.5)) or free.call(Vector3(-w * 0.5 + t * 0.5, 1.0, 0)) or free.call(Vector3(dx, h - 0.6, d * 0.5 - t * 0.5)):
+			bad.append("%s a wall or the lintel is missing" % at.origin)
+		if free.call(Vector3(0, h - 0.1, 0)) or not free.call(Vector3(0, h + 0.5, 0)):
+			bad.append("%s the roof is not a floor to stand on" % at.origin)
+	check(bad.is_empty(), "every open house can be walked into and stood on: %s" % [bad.slice(0, 4)])
+	town.free()

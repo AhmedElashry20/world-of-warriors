@@ -598,3 +598,31 @@ Known defects / next:
   needs the owner's approval. When aiming the shotgun, the right glove covers part of the lower view.
 - Stage 4's list is done (pistol, switching, grenades, marksman rifle, shotgun). Next: stage 5, the
   souq with enterable buildings.
+
+## 2026-10-23 — Stage 5 begins: houses you can walk into (branch stage-5-souq)
+
+Completed:
+- `NajdiHouse` open houses (one floor): 0.4 m walls round one room, a 1.15 x 2.25 m doorway with
+  the plank door standing open inside, a packed-earth floor, a ceiling of palm-trunk beams across
+  the short span with a frond mat over them, and the flat roof still walkable (stairs and parapet
+  as before). Footing and cornice run round the outside only. Collision and drawing share the
+  pieces (`_shell_pieces`).
+- Half of the one-floor houses are open, chosen from their place (not the random stream), so the
+  rest of the town and every spawn point are unchanged: 29 open houses. `TownMap.open_houses` lists them.
+- Light inside: this renderer traces no bounce light, so a room lit only through its door was
+  black (`docs/screens/2026-10-23_houses/inside_unlit_before.jpg`). Inside faces are marked by vertex
+  alpha 0: `building.gdshader` lightens the plaster a little (lime-washed) and adds a bounce share of
+  its own colour; floor, beams and door use copies of their materials with the same bounce
+  (`NajdiHouse.lit_inside`). First try glowed (`inside_glow_mistake.jpg`): Godot's default emission
+  operator adds the texture at full strength; it now multiplies.
+- `tools/town_showcase.gd`: house_door, house_inside, house_inside_out views (`--wow-town-houses`
+  for only these).
+
+Results:
+- Unit `86 tests, 0 failed` (new `test_houses_can_be_entered`: for every open house a body fits
+  from the street through the doorway into the room at three heights, the walls and lintel are
+  solid, the roof is a floor to stand on).
+- NET 41/0, MATCH 20/0 (spawn points still clear), BOT 9/0, MOVEMENT 14/0.
+
+Next: windows as real openings with light falling in, furniture (rugs, cushions, coffee things),
+two-storey houses with an inside stair, and the covered souq street.

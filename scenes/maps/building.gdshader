@@ -3,7 +3,8 @@ shader_type spatial;
 // buildings are axis-aligned boxes, so one sample per map is enough, which keeps it cheap on
 // phones), with the normal map turned into that frame. On top: each house's own tint (vertex
 // colour), a band of dust and grime at the foot of every wall, and sand settled on whatever
-// faces up (roof edges, parapet tops, crenellations, sills).
+// faces up (roof edges, parapet tops, crenellations, sills). Vertex alpha 0 marks the inside of an
+// open house (see `bounce`).
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,6 +21,9 @@ uniform float grime_height = 1.1;
 // How much of the AO map darkens ambient light (all of it makes shaded walls too dark).
 uniform float ao_strength = 0.5;
 uniform vec3 grime_color : source_color = vec3(0.62, 0.5, 0.38);
+// Inside open houses (vertex alpha 0): light bounced in from the sunlit street and floor, which
+// the renderer does not trace, added as a share of the wall's own colour.
+uniform float bounce = 0.45;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -79,4 +83,8 @@ void fragment() {
 	ROUGHNESS = mix(texture(rough_tex, uv).r, 1.0, max(base, settled) * 0.5);
 	AO = mix(1.0, texture(ao_tex, uv).r, ao_strength);
 	AO_LIGHT_AFFECT = 0.0;
+	// Inside: the plaster a little lighter (lime-washed), and the bounce light.
+	float inside = 1.0 - COLOR.a;
+	ALBEDO = mix(col, col * 1.25 + 0.06, inside);
+	EMISSION = ALBEDO * bounce * inside;
 }

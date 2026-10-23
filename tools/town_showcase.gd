@@ -49,7 +49,20 @@ func _run() -> void:
 		get_tree().process_frame.disconnect(keep_closed)
 		get_tree().quit()
 		return
-	var views := [
+	# The open house nearest the square: from the street at its door, inside towards the back,
+	# and from inside out through the doorway. --wow-town-houses takes only these.
+	var house_views := _house_views(r)
+	if GameState.cli.has("town-houses"):
+		for v: Array in house_views:
+			await _view(r, bot, v[1], v[2])
+			await _shot(v[0])
+		get_tree().process_frame.disconnect(keep_closed)
+		print("TOWN SHOTS DONE")
+		r.leave()
+		await _wait(0.5)
+		get_tree().quit()
+		return
+	var views := house_views + [
 		["square", Vector3(13, 0, 13), Vector3(-6, 3, -6)],
 		["street", Vector3(0, 0, 44), Vector3(0, 3, 80)],
 		["houses", Vector3(36, 0, -3), Vector3(36, 3, -14)],
@@ -107,6 +120,26 @@ func _run() -> void:
 	r.leave()
 	await _wait(0.5)
 	get_tree().quit()
+
+
+func _house_views(r: Node) -> Array:
+	var map: TownMap = r.map as TownMap
+	if map == null or map.open_houses.is_empty():
+		return []
+	var best: Dictionary = map.open_houses[0]
+	for hs: Dictionary in map.open_houses:
+		if (hs["at"] as Transform3D).origin.length() < (best["at"] as Transform3D).origin.length():
+			best = hs
+	var at: Transform3D = best["at"]
+	var w: float = best["w"]
+	var d: float = best["d"]
+	var dx: float = best["door_x"]
+	var t := NajdiHouse.WALL_T
+	return [
+		["house_door", at * Vector3(dx + 0.6, 0, d * 0.5 + 4.0), at * Vector3(dx, 1.2, d * 0.5)],
+		["house_inside", at * Vector3(dx, 0, d * 0.5 - t - 0.6), at * Vector3(-w * 0.3, 1.0, -d * 0.5 + t)],
+		["house_inside_out", at * Vector3(-w * 0.2, 0, -d * 0.5 + t + 1.0), at * Vector3(dx, 1.2, d * 0.5 + 3.0)],
+	]
 
 
 ## Lets the town run for a while so people are spread over their activities, then holds a

@@ -24,6 +24,8 @@ var waypoints: PackedVector3Array = []
 ## Where townspeople can stand to shop or sit: [position, facing yaw] (a yaw of 0 faces -Z).
 var stall_spots: Array = []
 var bench_spots: Array = []
+## Houses that can be entered: {"at": Transform3D, "w", "d", "door_x"} (house space as in NajdiHouse).
+var open_houses: Array = []
 
 
 static func height_at(x: float, z: float) -> float:
@@ -106,6 +108,9 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						"w": w, "d": d, "floors": floors, "plaster": rng.randi() % 3, "stairs": stairs,
 						"door_x": rng.randf_range(-w * 0.25, w * 0.25), "shared": [],
 					}
+					# Half the one-floor houses can be entered. Chosen from the place, not the random
+					# stream, so the rest of the town is laid out as before.
+					spec["open"] = floors == 1 and posmod(int(round(cx * 3.0 + cz * 7.0)), 2) == 0
 					row.append([Transform3D(Basis(Vector3.UP, yaw), Vector3(cx, 0.0, cz)), spec, x, x + w])
 					var gap := 2.4 if passage else 0.0
 					x += w + gap
@@ -119,6 +124,8 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						row[k + 1][1]["shared"].append(4 - outward)
 				for house: Array in row:
 					NajdiHouse.build(self, batch, house[0], house[1])
+					if house[1]["open"]:
+						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"]})
 				row.clear()
 				z0 += 16.0
 
