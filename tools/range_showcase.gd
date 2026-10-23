@@ -3,7 +3,7 @@ extends Node
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
-## pistol_hip, pistol_ads, grenade_flight, grenade_blast, grenade_smoke(_late) (with
+## pistol_hip, pistol_ads, dmr_hip, dmr_scope, grenade_flight, grenade_blast, grenade_smoke(_late) (with
 ## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
@@ -112,6 +112,22 @@ func _run() -> void:
 	await _wait(0.8)
 	await _shot("pistol_ads")
 	bot["buttons"] = 0
+	await _wait(0.8)
+	# The marksman rifle: at the hip, then through the scope at the far end of the street.
+	var me0: NetPlayer = r.local_player
+	me0.loadout.choose_primary(2)
+	me0.loadout.refill()
+	await _wait(1.0)
+	await _shot("dmr_hip")
+	var pitch0: float = bot["pitch"]
+	bot["pitch"] = 0.012
+	bot["buttons"] = NetInput.AIM
+	await _wait(1.0)
+	await _shot("dmr_scope")
+	bot["buttons"] = 0
+	bot["pitch"] = pitch0
+	me0.loadout.choose_primary(0)
+	me0.loadout.refill()
 	await _wait(0.8)
 	# A grenade lobbed ahead: in flight, the blast, and the smoke after.
 	bot["pitch"] = -0.3

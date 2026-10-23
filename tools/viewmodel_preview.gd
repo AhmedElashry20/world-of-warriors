@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the first-person rifle and arms from the camera at the hip, aimed and mid-reload.
-##   godot --path . --resolution 1280x720 --script res://tools/viewmodel_preview.gd -- <out_dir> [pistol]
+##   godot --path . --resolution 1280x720 --script res://tools/viewmodel_preview.gd -- <out_dir> [pistol|dmr]
 
 
 func _initialize() -> void:
@@ -32,9 +32,10 @@ func _run() -> void:
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
 	cam.add_child(vm)
 	await process_frame
-	var slot := 1 if OS.get_cmdline_user_args().has("pistol") else 0
+	var args := OS.get_cmdline_user_args()
+	var slot := 1 if args.has("pistol") else (2 if args.has("dmr") else 0)
 	vm._use(slot)
-	var tag := "_pistol" if slot == 1 else ""
+	var tag: String = ["", "_pistol", "_dmr"][slot]
 	var poses := {"hip": 0.0, "ads": 1.0}
 	for name in poses:
 		var a: float = poses[name]

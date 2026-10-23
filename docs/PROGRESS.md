@@ -536,3 +536,33 @@ Known defects / next:
   gets a grenade, it goes off 0.6-1.3 m from them; a bot runs from a grenade beside it, 8 m in
   1.6 s), NET 37/0, MATCH 20/0, MOVEMENT 14/0.
 - Not in pictures: the match screenshots are taken on a timer and none caught a bot grenade.
+
+## 2026-10-23 — Primary weapon choice and the marksman rifle (stage 4, part 4)
+
+Completed:
+- Weapon catalog in the range (`WEAPONS`: rifle, pistol, marksman rifle). `Loadout` keeps one
+  WeaponSim per catalog entry; the primary is chosen (`choose_primary`), taken at the next respawn,
+  or at once within 6 s of a spawn (picking a kit at the start point). Only the two carried weapons
+  and the primary's index travel in snapshots. Shot effects carry the catalog index.
+- Choosing: B (pad d-pad up) cycles the primary; the pause panel has a button per primary (touch);
+  the HUD says "Next life: ..." or names the weapon when it changed at once. Client -> server RPC
+  `_rpc_choose`, validated. One bot in four carries the marksman rifle.
+- Marksman rifle (`data/weapons/dmr.tres`): semi-automatic, 10 rounds, 52 damage (two body shots
+  to 80 m), head x2.4 (one head shot to 150 m), poor from the hip, 0.3 zoom. Plays the rifle
+  recording lower (`WeaponData.sound`, `sound_pitch`). Same rifle model with a scope built from
+  cylinders (tube, objective bell, eyepiece, turrets, rings, lenses: `Viewmodel.build_scope`), in
+  first and third person, the red dot hidden.
+- Scope view (`range_hud.gd`): aiming fills the screen with the scope's circle (black outside, a
+  soft rim, fine cross with heavy posts and range dots); the rifle model hides.
+
+Results:
+- Unit `84 tests, 0 failed` (new: marksman rifle numbers and sound; choosing the primary, the
+  pistol refused, change at respawn, the trip to clients).
+- NET `40 checks, 0 failed` (new: A's choice reaches the server; after a respawn A holds it on the
+  server, A and B; chosen again just after a respawn, it changes at once).
+- MATCH 20/0, BOT 9/0, MOVEMENT 14/0.
+- Screens: `docs/screens/2026-10-23_dmr/` (weapon_hip = rifle, dmr_hip, dmr_scope, scope_side).
+
+Known defects / next:
+- The controls hint is drawn over the scope view. The scope does not sway with breathing yet.
+- Shotgun next (pellets), then stage 5.

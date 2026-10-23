@@ -53,10 +53,19 @@ extends Resource
 @export var recoil_recovery := 5.0
 
 @export_group("Presentation")
+## Recording its shots use ("rifle", "pistol"; empty: the id) and the pitch it is played at.
+@export var sound := ""
+@export var sound_pitch := 1.0
+## Aiming looks through a magnifying scope (the view goes into the scope, the edges go black).
+@export var scope := false
 @export var ads_fov_factor := 0.72
 @export var kick_back := 0.045
 @export var kick_rot := 4.0
 @export var camera_punch := 0.6
+
+
+func sound_kind() -> String:
+	return sound if sound != "" else id
 
 
 func fire_interval() -> float:

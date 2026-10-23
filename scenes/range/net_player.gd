@@ -333,10 +333,11 @@ func _process(dt: float) -> void:
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
-		_soldier.set_weapon(loadout.slot)
+		_soldier.set_weapon(loadout.held_index())
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
 	if viewmodel:
-		viewmodel.visible = alive
+		# Looking through a scope: the scope view replaces the rifle.
+		viewmodel.visible = alive and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if camera:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it

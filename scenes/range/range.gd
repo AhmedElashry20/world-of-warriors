@@ -24,6 +24,8 @@ signal status_changed(key: String)
 signal hit_confirmed(head: bool, killed: bool)
 ## Team match: someone was killed (for the kill feed).
 signal kill_feed(killer: int, victim: int, head: bool)
+## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
+signal primary_chosen(index: int, now: bool)
 
 const PROTOCOL := 7
 const MAPS := ["range", "town"]
@@ -45,11 +47,14 @@ const MAX_PENDING := 120
 const PEER_TIMEOUT_MIN_MS := 15000
 const PEER_TIMEOUT_MAX_MS := 30000
 const MAP_HALF := 75.0
-## Every player carries these: slot 0 the rifle, slot 1 the pistol.
-const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres"]
+## The weapon catalog (Loadout): entry 1 is the pistol everyone carries; the others are the
+## primary weapons a player chooses from (the rifle by default).
+const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
 const MATCH_MODES := ["ffa", "tdm"]
+## A primary weapon chosen this soon after a spawn is handed over at once (msec).
+const CHOOSE_GRACE_MS := 6000
 ## Spawning: enemies further than this count as far enough; a point with someone within
 ## SPAWN_ROOM is taken.
 const SPAWN_SAFE := 60.0
@@ -102,6 +107,8 @@ var cfg: BalanceConfig
 var weapon_datas: Array[WeaponData] = []
 ## Keyboard and pad: the pistol in the hands (1, 2, the wheel and Y set it).
 var _secondary := false
+## The primary weapon last chosen here (catalog index).
+var chosen_primary := 0
 ## The built map (RangeMap or TownMap); null on a client until the server has said which.
 var map: Node3D
 ## Townspeople on the town map (server-simulated).
@@ -131,6 +138,9 @@ var _hold_fire := false
 var _look_pitch := 0.0
 ## Where our player was last frame, to notice a respawn (see _face_after_spawn).
 var _spawn_seen := Vector3.INF
+## When the local player was last seen coming (back) to life (msec), and whether alive then.
+var _spawn_seen_at := 0
+var _was_alive := false
 ## Client side interpolation: peer id -> Array of [server_time, state].
 var _history: Dictionary = {}
 var _latest_server_time := -1.0
@@ -287,6 +297,10 @@ func _add_bot(id: int) -> void:
 	_peers[id] = _Peer.new()
 	_peers[id].player = p
 	_bots[id] = BotBrain.new(p, 9001 + id)
+	# One bot in four carries the marksman rifle.
+	if -id % 4 == 3 and weapon_datas.size() > 2:
+		p.loadout.choose_primary(2)
+		p.loadout.refill()
 
 
 func _bot_spawn(i: int) -> Vector3:
@@ -562,9 +576,9 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float) -> void:
 			_bots[id].hear_shot(shooter.global_position, shooter)
 	if townsfolk:
 		townsfolk.hear_shot(shooter.global_position)
-	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.slot)
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index())
 	if mode == "host" and shooter != local_player:
-		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.slot)
+		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index())
 
 
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null). Returns whether it
@@ -584,6 +598,52 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		if mode == "host":
 			kill_feed.emit(attacker_id, v.peer_id, head)
 	return true
+
+
+# --- Primary weapon choice ----------------------------------------------------
+
+## Catalog indices a player can take as primary (all but the pistol).
+func primary_choices() -> Array[int]:
+	var out: Array[int] = []
+	for i in weapon_datas.size():
+		if i != 1:
+			out.append(i)
+	return out
+
+
+## The local player takes catalog entry `index` as primary: at once if they have only just
+## (re)spawned, else from the next life.
+func choose_primary(index: int) -> void:
+	if not index in primary_choices():
+		return
+	chosen_primary = index
+	if multiplayer.is_server():
+		var now := _apply_choice(local_player, index)
+		primary_chosen.emit(index, now)
+	else:
+		_rpc_choose.rpc_id(1, index)
+		primary_chosen.emit(index, local_player != null and Time.get_ticks_msec() - _spawn_seen_at < CHOOSE_GRACE_MS)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_choose(index: Variant) -> void:
+	if not multiplayer.is_server() or typeof(index) != TYPE_INT or not index in primary_choices():
+		return
+	var p: NetPlayer = players.get(multiplayer.get_remote_sender_id())
+	if p:
+		_apply_choice(p, index)
+
+
+## Server: the choice holds from the next respawn; within CHOOSE_GRACE_MS of a spawn it applies
+## at once (with full ammo), as picking a kit at the start point. Returns whether it applied now.
+func _apply_choice(p: NetPlayer, index: int) -> bool:
+	if p == null:
+		return false
+	p.loadout.choose_primary(index)
+	if p.alive and Time.get_ticks_msec() - p.spawned_at < CHOOSE_GRACE_MS:
+		p.loadout.refill()
+		return true
+	return false
 
 
 # --- Grenades ---------------------------------------------------------------
@@ -933,7 +993,7 @@ func _local_effects(res: Dictionary) -> void:
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
-		_fx.gunshot(w.data.id, Vector3.ZERO, true)
+		_fx.gunshot(w.data.sound_kind(), Vector3.ZERO, true, w.data.sound_pitch)
 		if vm:
 			vm.fire(w.data, w.ads)
 		local_player.kick(deg_to_rad(w.data.camera_punch))
@@ -964,7 +1024,8 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
 	_fx.muzzle_flash(muzzle, (end - origin).normalized())
 	_fx.shot(muzzle, end, surface, normal)
-	_fx.gunshot(weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)].id, muzzle, false)
+	var data := weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)]
+	_fx.gunshot(data.sound_kind(), muzzle, false, data.sound_pitch)
 
 
 func _update_target_visuals() -> void:
@@ -1062,6 +1123,10 @@ func _process(dt: float) -> void:
 	if _fx:
 		_footsteps()
 	_face_after_spawn()
+	if local_player:
+		if local_player.alive and not _was_alive:
+			_spawn_seen_at = Time.get_ticks_msec()
+		_was_alive = local_player.alive
 	if tdm:
 		for id in players:
 			(players[id] as NetPlayer).set_team(tdm.team_of(id))
@@ -1122,6 +1187,9 @@ func _tick_dt() -> float:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("loadout_next") and local_player:
+		var choices := primary_choices()
+		choose_primary(choices[(choices.find(chosen_primary) + 1) % choices.size()])
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := Settings.mouse_sensitivity * 0.01
 		if local_player:

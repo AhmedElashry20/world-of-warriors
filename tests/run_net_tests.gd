@@ -209,6 +209,19 @@ func _combat_checks() -> void:
 	check(sb.hp < sb.MAX_HP and not _hits_a.is_empty(), "the blast hurts B and A gets the hit marker (B hp %.0f)" % sb.hp)
 	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's client shows the same health after the blast")
 	_look_a = Vector2.INF
+
+	# 3d. A chooses the marksman rifle: the server keeps it for A's next life; after a respawn A
+	# holds it, A's client predicts with it, and B sees it.
+	_a.choose_primary(2)
+	await _seconds(0.3)
+	check(sa.loadout.next_primary == 2 or sa.loadout.primary == 2, "A's choice reaches the server")
+	sa.respawn(sa.global_position)
+	await _seconds(0.4)
+	var remote_a2: Node3D = _b.players[_id(_a)]
+	check(sa.weapon.data.id == "dmr" and _a.local_player.loadout.held_index() == 2 and remote_a2.loadout.held_index() == 2, "after a respawn A holds the marksman rifle on the server, A and B")
+	_a.choose_primary(0)
+	await _seconds(0.3)
+	check(sa.weapon.data.id == "rifle", "chosen again just after the respawn, it changes at once")
 	_ads_a = false
 	_aim_a = Callable()
 

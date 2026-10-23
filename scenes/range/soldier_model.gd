@@ -74,9 +74,14 @@ var _tree: AnimationTree
 var _aim_pivot: Node3D
 var _rifle: Node3D
 var _pistol: Node3D
+## The marksman rifle's scope on the rifle, and the red dot it replaces.
+var _scope: Node3D
+var _red_dot: Node3D
 var _pistol_muzzle := Vector3.ZERO
 ## 0 the rifle in the hands, 1 the pistol.
 var _slot := 0
+## Weapon catalog entry in the hands.
+var _held := 0
 var _right_target: Marker3D
 var _left_target: Marker3D
 var _ik: TwoBoneIK3D
@@ -134,14 +139,19 @@ func muzzle_global() -> Vector3:
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
-## Puts the rifle (0) or the pistol (1) in the hands.
-func set_weapon(slot: int) -> void:
+## Puts weapon catalog entry `index` in the hands (Loadout.held_index): 1 the pistol, any other
+## a long gun (2, the marksman rifle, has the scope).
+func set_weapon(index: int) -> void:
 	# Not while the weapon lies on the ground (down).
-	if _rifle == null or slot == _slot or _dropped:
+	if _rifle == null or index == _held or _dropped:
 		return
-	_slot = slot
-	_rifle.visible = slot == 0
-	_pistol.visible = slot == 1
+	_held = index
+	_slot = 1 if index == 1 else 0
+	_rifle.visible = index != 1
+	_pistol.visible = index == 1
+	_scope.visible = index == 2
+	_red_dot.visible = index != 2
+	var slot := _slot
 	# The targets hang from the aim pivot, placed from its standing height.
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
 	_right_target.position = (PISTOL_CENTRE + PISTOL_RIGHT_HAND if slot == 1 else RIGHT_HAND) - rifle_hold
@@ -434,7 +444,11 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_aim_pivot.add_child(_rifle)
 	# The same rifle as the first-person view (CC-BY, see CREDITS.md).
 	_rifle.position = RIFLE_CENTRE - _aim_pivot.position
-	Viewmodel.build_rifle(_rifle, 0.84)
+	var built := Viewmodel.build_rifle(_rifle, 0.84)
+	_red_dot = built["scope_mesh"]
+	var sc: AABB = built["scope"]
+	_scope = Viewmodel.build_scope(_rifle, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
+	_scope.visible = false
 	_pistol = Node3D.new()
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false

@@ -420,7 +420,7 @@ func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 	light_pool(at)
 
 
-func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -> void:
+func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0) -> void:
 	var s: AudioStream = _sounds.get(sound)
 	if s == null:
 		return
@@ -428,7 +428,7 @@ func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -
 	_voice2d_i = (_voice2d_i + 1) % _voices2d.size()
 	v.stream = s
 	v.volume_db = volume_db
-	v.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
 
 
@@ -469,18 +469,18 @@ static func step_sound(hard: bool) -> String:
 	return "footstep_%s_%03d" % ["concrete" if hard else "snow", randi() % 5]
 
 
-## A gunshot of weapon `kind` ("rifle", "pistol"): our own in 2D, others' at the muzzle, with
-## the far recording when the listener is beyond FAR_SHOT.
-func gunshot(kind: String, at: Vector3, own: bool) -> void:
+## A gunshot of recording `kind` ("rifle", "pistol") played at `pitch`: our own in 2D, others'
+## at the muzzle, with the far recording when the listener is beyond FAR_SHOT.
+func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
 	if own:
-		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04)
+		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04, pitch)
 		return
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0
-	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04)
+	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch)
 
 
-func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03) -> void:
+func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03, pitch: float = 1.0) -> void:
 	var s: AudioStream = _sounds.get(sound)
 	if s == null:
 		return
@@ -491,7 +491,7 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 	v.stream = s
 	v.global_position = at
 	v.volume_db = volume_db
-	v.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
 
 

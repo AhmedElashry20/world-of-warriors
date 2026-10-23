@@ -30,6 +30,8 @@ const PISTOL_HIP_ROT := Vector3(0.02, 0.06, 0.04)
 ## Drawing a weapon (switching): it comes up from below, muzzle low, tilted.
 const EQUIP_OFFSET := Vector3(0.03, -0.26, 0.1)
 const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
+## Length of the marksman rifle's scope (metres).
+const SCOPE_LENGTH := 0.3
 ## Rifle reach from the eye: a wall nearer than this would be inside the model.
 const WALL_REACH := 0.95
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
@@ -93,6 +95,11 @@ func _ready() -> void:
 	_build_pistol()
 	# Two hands on the pistol: the left wraps over the right hand's fingers.
 	_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
+	# The marksman rifle: the same rifle with a magnifying scope instead of the red dot.
+	_root = Node3D.new()
+	add_child(_root)
+	_build_rifle(true)
+	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_root = _kits[0]["root"]
 	_build_flash()
 	_build_arms()
@@ -124,8 +131,8 @@ func fire(data: WeaponData, ads: float) -> void:
 
 func update_pose(player: NetPlayer, dt: float) -> void:
 	var w := player.weapon
-	if player.loadout.slot != _slot:
-		_use(player.loadout.slot)
+	if player.loadout.held_index() != _slot:
+		_use(player.loadout.held_index())
 	# 1 the moment a switch starts, 0 once the weapon is up.
 	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
@@ -262,11 +269,12 @@ static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 	var to_parent := Basis(fwd.cross(up), up, -fwd).transposed()
 	holder.basis = to_parent.scaled(Vector3.ONE * (length / body.size[long_axis]))
 	holder.position = -(holder.basis * body.get_center())
-	return {"mag": parts["mag"], "body": box.call(parts["body"], parent), "scope": box.call(parts["scope"], parent),
+	return {"mag": parts["mag"], "scope_mesh": parts["scope"], "body": box.call(parts["body"], parent), "scope": box.call(parts["scope"], parent),
 		"fore": box.call(parts["fore"], parent), "magbox": box.call(parts["mag"], parent)}
 
 
-func _build_rifle() -> void:
+## `scoped`: the red dot is swapped for a magnifying scope (the marksman rifle).
+func _build_rifle(scoped := false) -> void:
 	var r := build_rifle(_root, RIFLE_LENGTH)
 	var b: AABB = r["body"]
 	var sc: AABB = r["scope"]
@@ -274,6 +282,12 @@ func _build_rifle() -> void:
 	var mg: AABB = r["magbox"]
 	_muzzle = Vector3(b.get_center().x, b.position.y + b.size.y * 0.72, b.position.z)
 	var sight := Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.62, sc.get_center().z)
+	if scoped:
+		(r["scope_mesh"] as Node3D).visible = false
+		var axis := Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02)
+		build_scope(_root, axis)
+		# The eye sits a little behind the eyepiece.
+		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
 	_fore = Vector3(fo.get_center().x - 0.035, fo.get_center().y - 0.045, fo.get_center().z + 0.03)
@@ -282,6 +296,70 @@ func _build_rifle() -> void:
 	_mag = r["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mg.get_center()
+
+
+## A magnifying rifle scope along -Z centred on `axis` (in `parent` space): tube, objective bell,
+## eyepiece, turrets, two rings and lenses. Shared with the third-person soldiers. Returns its root.
+static func build_scope(parent: Node3D, axis: Vector3) -> Node3D:
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color("1c1d1e")
+	steel.metallic = 0.6
+	steel.roughness = 0.45
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.08, 0.12, 0.2)
+	glass.metallic = 1.0
+	glass.roughness = 0.05
+	var root := Node3D.new()
+	root.position = axis
+	parent.add_child(root)
+	var tube := func(radius_front: float, radius_back: float, length: float, z: float, mat: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = radius_front
+		c.bottom_radius = radius_back
+		c.height = length
+		c.radial_segments = 16
+		mi.mesh = c
+		mi.material_override = mat
+		mi.rotation.x = -PI * 0.5
+		mi.position.z = z
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	var half := SCOPE_LENGTH * 0.5
+	tube.call(0.0155, 0.0155, SCOPE_LENGTH * 0.62, 0.0, steel)
+	# Objective bell at the front, eyepiece at the back, and their lenses.
+	tube.call(0.025, 0.0155, 0.05, -half + 0.05, steel)
+	tube.call(0.025, 0.025, 0.03, -half + 0.015, steel)
+	tube.call(0.0225, 0.0225, 0.002, -half, glass)
+	tube.call(0.019, 0.0155, 0.035, half - 0.06, steel)
+	tube.call(0.02, 0.02, 0.045, half - 0.022, steel)
+	tube.call(0.018, 0.018, 0.002, half, glass)
+	# Turrets on top and on the right, and the rings that hold it.
+	var turret := func(at: Vector3, rot: Vector3) -> void:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.011
+		c.bottom_radius = 0.011
+		c.height = 0.03
+		c.radial_segments = 12
+		mi.mesh = c
+		mi.material_override = steel
+		mi.position = at
+		mi.rotation = rot
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	turret.call(Vector3(0.0, 0.02, -0.005), Vector3.ZERO)
+	turret.call(Vector3(0.02, 0.0, -0.005), Vector3(0.0, 0.0, PI * 0.5))
+	for z in [-0.07, 0.06]:
+		var ring := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.026, 0.03, 0.016)
+		ring.mesh = b
+		ring.material_override = steel
+		ring.position = Vector3(0.0, -0.016, z)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(ring)
+	return root
 
 
 static func _glow_material() -> StandardMaterial3D:

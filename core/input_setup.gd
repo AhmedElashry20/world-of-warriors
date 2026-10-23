@@ -28,6 +28,8 @@ const ACTIONS := {
 	"weapon_primary": [{"key": KEY_1}],
 	"weapon_secondary": [{"key": KEY_2}],
 	"weapon_switch": [{"mouse": MOUSE_BUTTON_WHEEL_UP}, {"mouse": MOUSE_BUTTON_WHEEL_DOWN}, {"button": JOY_BUTTON_Y}],
+	# Online range: the next primary weapon in the list (from the next life).
+	"loadout_next": [{"key": KEY_B}, {"button": JOY_BUTTON_DPAD_UP}],
 	# Hold to cook a grenade, let go to throw.
 	"grenade": [{"key": KEY_G}, {"button": JOY_BUTTON_LEFT_SHOULDER}],
 	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],

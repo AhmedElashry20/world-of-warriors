@@ -7,6 +7,8 @@ extends CanvasLayer
 const HITMARK_TIME := 0.28
 ## Seconds the damage direction arc stays.
 const HURT_ARC_TIME := 1.2
+## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
+const SCOPE_IN := 0.85
 ## Red at the screen edges: stronger with each hit, and a slow pulse while health is low.
 const VIGNETTE := """
 shader_type canvas_item;
@@ -127,12 +129,24 @@ func _ready() -> void:
 	panel.add_child(box)
 	box.add_child(UIKit.label("range.title", &"Heading"))
 	box.add_child(UIKit.button("range.resume", func() -> void: _set_paused(false), &"Primary"))
+	# Primary weapon for the next life (or now, just after a spawn): one button per choice.
+	box.add_child(UIKit.label("range.primary", &"Caption"))
+	for index: int in session.primary_choices():
+		var data: WeaponData = session.weapon_datas[index]
+		box.add_child(UIKit.button(data.name_key, func() -> void: session.choose_primary(index), &"Ghost"))
 	box.add_child(UIKit.button("range.leave", func() -> void: session.leave(), &"Ghost"))
 	var match_hud := MatchHud.new()
 	match_hud.session = session
 	root.add_child(UIKit.full_rect(match_hud))
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
+	session.primary_chosen.connect(_on_primary)
+
+
+func _on_primary(index: int, now: bool) -> void:
+	var name := tr(session.weapon_datas[index].name_key)
+	_center.text = name if now else Loc.fmt("range.next_primary", {"w": name})
+	_notice_t = 2.0
 
 
 func _on_hit(head: bool, killed: bool) -> void:
@@ -218,6 +232,8 @@ func _draw_overlay() -> void:
 		_crosshair.draw_arc(c, 130.0, ang - PI * 0.5 - 0.35, ang - PI * 0.5 + 0.35, 24, Color(0.85, 0.1, 0.05, 0.85 * a), 9.0)
 	if p == null or _pause.visible or not p.alive:
 		return
+	if p.weapon.data.scope and p.viewmodel and p.viewmodel.aim_shown > SCOPE_IN:
+		_draw_scope(c, size)
 	_draw_grenade_warnings(p, c)
 	# Crosshair gap shows the real spread cone; it fades out while aiming down sights.
 	var vis := (1.0 - (p.viewmodel.aim_shown if p.viewmodel else p.weapon.ads)) * (0.0 if p.sprinting else 1.0)
@@ -276,3 +292,20 @@ func _grenade_icon(at: Vector2, col: Color) -> void:
 	_crosshair.draw_rect(Rect2(at + Vector2(-3.5, -10), Vector2(7, 6)), col)
 	_crosshair.draw_line(at + Vector2(3.5, -8), at + Vector2(8, 4), col, 2.0)
 	_crosshair.draw_arc(at + Vector2(-6, -9), 3.2, 0.0, TAU, 10, col, 1.5)
+
+
+## The view through the marksman rifle's scope: black round a circle of the screen, a soft rim,
+## a fine cross with heavy posts outside, and range dots along the cross.
+func _draw_scope(c: Vector2, size: Vector2) -> void:
+	var r := size.y * 0.46
+	var wide := size.length()
+	_crosshair.draw_arc(c, r + wide * 0.5, 0.0, TAU, 96, Color.BLACK, wide)
+	for i in 6:
+		_crosshair.draw_arc(c, r - 3.0 - i * 4.0, 0.0, TAU, 96, Color(0, 0, 0, 0.32 - i * 0.05), 4.0)
+	var ink := Color(0.02, 0.02, 0.02, 0.95)
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		_crosshair.draw_line(c + d * 3.0, c + d * r, ink, 1.2)
+		if d != Vector2.UP:
+			_crosshair.draw_line(c + d * r * 0.5, c + d * r, ink, 5.0)
+		for k in range(1, 6):
+			_crosshair.draw_circle(c + d * r * 0.08 * k, 2.0, ink)

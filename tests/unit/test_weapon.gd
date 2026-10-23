@@ -301,3 +301,29 @@ func test_grenade_aim_lands_on_target() -> void:
 	var end := GrenadeSim.flight_points(Vector3(0, 1.55, 0), 0.0, lob.x, lob.y, 20)[-1]
 	check(top > 6.0 and absf(-end.z - 16.0) < 0.3 and absf(end.y) < 0.3, "the high arc lobs over cover (top %.1f m) and comes down on target (%.1f m)" % [top, -end.z])
 	check(GrenadeSim.aim_to_land(Vector3.ZERO, Vector3(0, 0, -80)) == Vector3.ZERO, "out of reach: no aim")
+
+
+## The marksman rifle: semi-automatic, scoped, two body shots or one to the head kill (at range).
+func test_marksman_rifle() -> void:
+	var d: WeaponData = load("res://data/weapons/dmr.tres")
+	check(not d.automatic and d.scope and d.magazine == 10, "dmr data: semi-automatic, scoped, 10 rounds")
+	check(d.damage_at(80.0, false) * 2.0 >= 100.0 and d.damage_at(140.0, true) >= 100.0, "two body shots at 80 m or one head shot at 140 m kill")
+	check(d.sound_kind() == "rifle" and d.sound_pitch < 1.0, "it uses the rifle recording, played lower")
+
+
+## Choosing a primary: taken at the next refill (respawn), never the pistol; the chosen weapon is
+## what travels to clients with the pistol.
+func test_choosing_the_primary() -> void:
+	var dmr: WeaponData = load("res://data/weapons/dmr.tres")
+	var l := Loadout.new([_rifle(), _pistol(), dmr])
+	l.choose_primary(1)
+	check(l.next_primary == -1, "the pistol cannot be the primary")
+	l.choose_primary(2)
+	check(l.primary == 0 and l.current().data.id == "rifle", "the rifle stays until the next life")
+	l.refill()
+	check(l.primary == 2 and l.current().data.id == "dmr" and l.held_index() == 2, "after a respawn the marksman rifle is in the hands")
+	l.step(_in(NetInput.SECONDARY), DT, 0.0, true, false, 4.6, 7)
+	check(l.held_index() == 1 and l.current().data.id == "pistol", "the pistol is still slot 2")
+	var copy := Loadout.new([_rifle(), _pistol(), dmr])
+	copy.from_array(l.to_array())
+	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 8, "clients get the primary and only the two carried weapons")

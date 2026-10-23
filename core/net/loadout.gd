@@ -1,7 +1,9 @@
 class_name Loadout
 extends RefCounted
-## The weapons a player carries (slot 0 the rifle, slot 1 the pistol) and which one is in the
-## hands. Stepped with the same input frames as WeaponSim, on the server and in client
+## The weapons a player carries and which one is in the hands: slot 0 the primary (one of the
+## catalog's long guns, chosen by the player, changed at the next respawn), slot 1 the pistol
+## (catalog entry 1). The catalog is every weapon there is (`weapons`, one WeaponSim each); only
+## the two carried ones are used and sent to clients. Stepped with the same input frames as WeaponSim, on the server and in client
 ## prediction. Switching takes the new weapon's equip_time, during which it cannot fire, aim or
 ## reload; a reload in progress is abandoned (the magazine stays as it was).
 ##
@@ -14,6 +16,9 @@ const THROW_RECOVER := 0.45
 
 var weapons: Array[WeaponSim] = []
 var slot := 0
+## Catalog index of the primary weapon, and the one chosen for the next life (-1: no change).
+var primary := 0
+var next_primary := -1
 ## Seconds until the weapon in the hands is ready.
 var equip_left := 0.0
 var grenades := GRENADES
@@ -32,7 +37,18 @@ func _init(datas: Array = []) -> void:
 
 
 func current() -> WeaponSim:
-	return weapons[slot]
+	return weapons[held_index()]
+
+
+## Catalog index of the weapon in the hands.
+func held_index() -> int:
+	return primary if slot == 0 or weapons.size() < 2 else 1
+
+
+## Chooses the primary weapon for the next life (any catalog entry but the pistol).
+func choose_primary(index: int) -> void:
+	if index >= 0 and index < weapons.size() and (index != 1 or weapons.size() == 1):
+		next_primary = index
 
 
 func is_equipping() -> bool:
@@ -46,6 +62,9 @@ func is_busy() -> bool:
 
 ## Full ammo in every weapon (respawn). The weapon in the hands stays there, ready.
 func refill() -> void:
+	if next_primary >= 0:
+		primary = next_primary
+		next_primary = -1
 	for w in weapons:
 		w.refill()
 	equip_left = 0.0
@@ -109,19 +128,29 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 
 
 func to_array() -> Array:
-	var a := [slot, equip_left, grenades, cook, throw_left]
-	for w in weapons:
-		a.append(w.to_array())
+	var a := [slot, equip_left, grenades, cook, throw_left, primary]
+	for i in _carried():
+		a.append(weapons[i].to_array())
 	return a
 
 
 func from_array(a: Array) -> void:
-	if a.size() != 5 + weapons.size():
+	if a.size() != 6 + mini(weapons.size(), 2):
 		return
-	slot = clampi(int(a[0]), 0, weapons.size() - 1)
+	slot = clampi(int(a[0]), 0, mini(weapons.size(), 2) - 1)
 	equip_left = a[1]
 	grenades = a[2]
 	cook = a[3]
 	throw_left = a[4]
-	for i in weapons.size():
-		weapons[i].from_array(a[5 + i])
+	primary = clampi(int(a[5]), 0, weapons.size() - 1)
+	var carried := _carried()
+	for i in carried.size():
+		weapons[carried[i]].from_array(a[6 + i])
+
+
+## Catalog indices of the weapons carried: the primary, then the pistol.
+func _carried() -> Array[int]:
+	var out: Array[int] = [primary]
+	if weapons.size() > 1:
+		out.append(1)
+	return out
