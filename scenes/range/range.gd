@@ -396,6 +396,11 @@ func _run_bots(dt: float) -> void:
 		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
+		# Pushing against a shut door: open it (as a player would with F).
+		if f.move != Vector2.ZERO and brain.is_blocked() and map is TownMap:
+			var door := (map as TownMap).door_near(brain.body.global_position, DOOR_REACH)
+			if door >= 0 and not (map as TownMap).doors_list[door]["open"]:
+				_server_set_door(door, true)
 		f.seq = ps.last_done + 1
 		_run_server_input(brain.body, f, dt, float(_tick))
 		ps.last_done = f.seq
@@ -755,7 +760,11 @@ func _server_use_door(p: NetPlayer) -> void:
 			var o: NetPlayer = players[id]
 			if o.alive and Vector2(o.global_position.x - mid.x, o.global_position.z - mid.z).length() < DOOR_CLEAR:
 				return
-	town.set_door(i, open, not is_server_only())
+	_server_set_door(i, open)
+
+
+func _server_set_door(i: int, open: bool) -> void:
+	(map as TownMap).set_door(i, open, not is_server_only())
 	_rpc_door.rpc(i, open)
 
 

@@ -892,3 +892,16 @@ Next (owner's request): jumping through windows, then more moves.
 - Tests: unit 96/0, MATCH 23/0, BOT 9/0, MOVEMENT 29/0. NET: one run failed 1 of 47 (the check
   was not captured, host load ~27), the next three passed 47/0. A logged series of runs is going
   to catch which check it is.
+
+### Same day — Bots open shut doors; the rare prediction failure
+
+- The rare NET failure caught (1 run in 8): "client prediction agrees with the server while
+  moving". Ten more runs with the stats printed: all 47/0, correction 0.000-0.001 m, no input lost
+  or dropped. It only shows under load spikes (host load 17-27 here); the suites now print the
+  input stats and the correction with every run, so the next failure carries its cause. Not fixed.
+- Bots no longer get stuck behind a shut door: a bot pushing without moving (`BotBrain.is_blocked`)
+  by a shut door opens it (`_server_set_door`, the same path as a player's F, everyone told).
+- Match test: a bot shut inside a house, sent to a shot outside, opens the door to go out. Checked
+  both ways: with the bot door code switched off the check fails, with it on it passes.
+- Tests: unit 96/0, MATCH 24/0, NET 47/0, BOT 9/0, MOVEMENT 29/0.
+- No screenshots this step: a server-side behaviour, proven by the test above.

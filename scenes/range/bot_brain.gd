@@ -468,6 +468,11 @@ func _move_towards(point: Vector3, dt: float) -> Vector2:
 	return Vector2(local.x, local.z)
 
 
+## True when the body has been pushing without moving for a moment (against a wall or a shut door).
+func is_blocked() -> bool:
+	return _stuck > 0.3
+
+
 func _follow_route() -> Vector3:
 	var me := body.global_position
 	while not _route.is_empty():
