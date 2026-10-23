@@ -135,6 +135,12 @@ func _ready() -> void:
 		var data: WeaponData = session.weapon_datas[index]
 		box.add_child(UIKit.button(data.name_key, func() -> void: session.choose_primary(index), &"Ghost"))
 	box.add_child(UIKit.button("range.leave", func() -> void: session.leave(), &"Ghost"))
+	var compass := HudCompass.new()
+	compass.session = session
+	root.add_child(compass)
+	var minimap := HudMinimap.new()
+	minimap.session = session
+	root.add_child(minimap)
 	var match_hud := MatchHud.new()
 	match_hud.session = session
 	root.add_child(UIKit.full_rect(match_hud))

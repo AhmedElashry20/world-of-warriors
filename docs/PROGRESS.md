@@ -704,3 +704,23 @@ Results:
 
 Known: the crowd is synthesised and may sound artificial; a recorded CC0 souq ambience would be
 better (needs a download approval).
+
+## 2026-10-23 — Stage 8: compass and minimap (branch stage-8-hud)
+
+Completed:
+- Compass strip across the top (`hud_compass.gd`): the heading in the middle, ticks every 5
+  degrees, numbers every 15 (Arabic-Indic digits in Arabic), the eight winds named (EN/AR), fading
+  to the ends, the heading under a marker. The match score and kill feed moved down under it.
+- Minimap (`hud_minimap.gd`), 190 px for 55 m round the player, turned so the view points up. Its
+  image is made from the world by rays straight down over the whole map (0.6 m a pixel, 12 rows a
+  frame: no hitch), shaded ground / low things / roofs by height with dark outlines where the
+  height jumps. Marks: the player's arrow, teammates blue, enemies red for 2.5 s after their
+  gunfire is heard (`range.shot_seen`), live grenades. Works on any map (made from collision).
+- Found in the pictures: in Arabic the kill feed (end side, mirrored) sat over the minimap
+  (`feed_over_minimap_before.jpg`); the minimap now takes the start side under the status line,
+  across from the feed.
+
+Results:
+- Unit `91 tests, 0 failed` (new test_hud: headings N/E/S/W; minimap north up, east right, scale; roofs lighter).
+- NET 41/0, MATCH 20/0, BOT 9/0, MOVEMENT 23/0.
+- Screens: `docs/screens/2026-10-23_hud/` (before: `docs/screens/2026-10-22_tdm/` without them).

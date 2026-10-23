@@ -37,7 +37,8 @@ func _ready() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 10
+	# Under the compass.
+	top.offset_top = 56
 	add_child(top)
 	_top = top
 	var row := UIKit.hbox(14)
@@ -58,7 +59,7 @@ func _ready() -> void:
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_feed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_feed.offset_top = 44
+	_feed.offset_top = 56
 	_feed.offset_right = -20
 	add_child(_feed)
 

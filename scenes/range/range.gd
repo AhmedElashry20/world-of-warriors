@@ -121,6 +121,8 @@ var local_player: NetPlayer
 ## HUD's damage direction.
 var hurt_from := Vector3.INF
 var hurt_at := 0
+## When each player's gunfire was last heard here (msec): the minimap shows them for a moment.
+var shot_seen := {}
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
 var max_correction := 0.0
 ## Server side, peer id -> _Peer.
@@ -1030,6 +1032,8 @@ func _local_effects(res: Dictionary) -> void:
 
 
 func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0, loud := true) -> void:
+	if loud:
+		shot_seen[shooter] = Time.get_ticks_msec()
 	if _fx == null:
 		return
 	var p: NetPlayer = players.get(shooter)

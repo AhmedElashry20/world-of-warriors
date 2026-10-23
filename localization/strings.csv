@@ -264,3 +264,11 @@ match.bot,BOT {n},بوت {n}
 match.name,Name,الاسم
 match.kills,Kills,إسقاطات
 match.deaths,Deaths,سقطات
+compass.n,N,شمال
+compass.ne,NE,ش ق
+compass.e,E,شرق
+compass.se,SE,ج ق
+compass.s,S,جنوب
+compass.sw,SW,ج غ
+compass.w,W,غرب
+compass.nw,NW,ش غ
