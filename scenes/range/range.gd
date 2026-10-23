@@ -765,6 +765,7 @@ func _server_use_door(p: NetPlayer) -> void:
 
 func _server_set_door(i: int, open: bool) -> void:
 	(map as TownMap).set_door(i, open, not is_server_only())
+	_door_sound(i, open)
 	_rpc_door.rpc(i, open)
 
 
@@ -773,6 +774,13 @@ func _rpc_door(i: int, open: bool) -> void:
 	var town := map as TownMap
 	if town:
 		town.set_door(i, open, true)
+		_door_sound(i, open)
+
+
+## The hinge creak or the thud, at the doorway (only where something is drawn and heard).
+func _door_sound(i: int, open: bool) -> void:
+	if _fx and not is_server_only():
+		_fx.play_3d("door_open" if open else "door_shut", (map as TownMap).door_middle(i) + Vector3(0, 1.2, 0), -2.0, 0.06)
 
 
 ## The door the local player could open or shut, as {"i", "open"} (empty: none in reach).

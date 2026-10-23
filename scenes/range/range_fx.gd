@@ -15,7 +15,7 @@ const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
 const MAX_STEP_VOICES := 6
 ## Sound folders: weapons (recorded CC0 gunshots and our own effects) and footsteps (Kenney, CC0).
-const SOUND_DIRS: Array[String] = ["res://assets/audio/weapons/", "res://assets/audio/footsteps/"]
+const SOUND_DIRS: Array[String] = ["res://assets/audio/weapons/", "res://assets/audio/footsteps/", "res://assets/audio/world/"]
 ## Beyond this distance other players' shots use the far recording (echo, less crack).
 const FAR_SHOT := 45.0
 ## Seconds a blast mark stays on the ground.

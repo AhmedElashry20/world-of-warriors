@@ -905,3 +905,16 @@ Next (owner's request): jumping through windows, then more moves.
   both ways: with the bot door code switched off the check fails, with it on it passes.
 - Tests: unit 96/0, MATCH 24/0, NET 47/0, BOT 9/0, MOVEMENT 29/0.
 - No screenshots this step: a server-side behaviour, proven by the test above.
+
+### Same day — Door sounds
+
+- `tools/audio/make_door_sounds.py` (our own synthesis, no samples): `door_open` (latch lift, then
+  an old hinge creaking: a stick-slip pulse train through plank and frame resonances, 1.1 s) and
+  `door_shut` (swing, wooden thud on the frame, latch, the iron ring knocking twice, 0.9 s), into
+  `assets/audio/world/` (a new sound folder RangeFx loads). Imported compressed like the others.
+- Played at the doorway on the SFX bus (reverb) whenever a door opens or shuts, on the host and on
+  every client (`_door_sound`). Match test: the other player hears it shut.
+- Picture of the sounds (spectrogram):
+  `docs/screens/2026-10-23_actions/door_sounds_spectrogram.jpg`. I cannot listen to them: the owner
+  should, and say if the creak is too much.
+- Tests: unit 96/0, MATCH 25/0, NET 47/0 (correction 0.000 m), BOT 9/0, MOVEMENT 29/0.

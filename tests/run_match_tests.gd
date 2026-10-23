@@ -123,6 +123,7 @@ func _run() -> void:
 		_use_a = 2
 		var shut := await _wait_until(func() -> bool: return not town.doors_list[0]["open"] and not (_b.map as TownMap).doors_list[0]["open"], 3.0)
 		check(shut, "F by a door shuts it on the server and for the other player")
+		check(_b._fx != null and int(_b._fx.played.get("door_shut", 0)) > 0, "the other player hears it shut")
 		await _frames(10)
 		_use_a = 2
 		var reopened := await _wait_until(func() -> bool: return town.doors_list[0]["open"] and (_a.map as TownMap).doors_list[0]["open"], 3.0)
