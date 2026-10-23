@@ -22,6 +22,7 @@ var _fire_ticks_a := 0
 var _hits_a: Array = []
 var _pistol_a := false
 var _grenade_ticks_a := 0
+var _use_ticks_a := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
 
@@ -239,6 +240,26 @@ func _combat_checks() -> void:
 	_aim_a = Callable()
 	_a.choose_primary(0)
 	await _seconds(0.3)
+	check(not _server._pickups.is_empty() and not _a._pickups.is_empty(), "B's weapon lies on the ground for everyone (%d on the server)" % _server._pickups.size())
+
+	# 3f. A marksman rifle with 7 rounds lies at A's feet: A presses F and takes it; A's rifle is
+	# left in its place; B sees the swap.
+	for pid in _server._pickups.keys():
+		_server._remove_pickup(pid)
+		_server._rpc_pickup_remove.rpc(pid)
+	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(0.5, 0, 0))
+	var seen := await _wait_until(func() -> bool: return _a._pickups.size() == 1 and _b._pickups.size() == 1, 3.0)
+	check(seen and not _a.pickup_in_reach().is_empty(), "A's client shows the weapon on the ground, in reach")
+	_use_ticks_a = 2
+	var taken := await _wait_until(func() -> bool: return sa.loadout.primary == 2, 3.0)
+	await _seconds(0.4)
+	check(taken and sa.weapon.ammo == 7 and sa.weapon.reserve == 20, "pressing F takes it, with its 7 + 20 rounds")
+	check(_a.local_player.loadout.primary == 2, "A's own client holds it too")
+	var left: Array = _server._pickups.values()
+	check(left.size() == 1 and left[0]["kind"] == 0 and _b._pickups.size() == 1, "A's rifle is left on the ground, and B sees the swap")
+	sa.respawn(sa.global_position)
+	await _seconds(0.3)
+	check(sa.loadout.primary == 0, "a respawn hands back the chosen kit")
 	_ads_a = false
 	_aim_a = Callable()
 
@@ -274,6 +295,9 @@ func _bot_a() -> NetInput:
 	if _grenade_ticks_a > 0:
 		f.buttons |= NetInput.GRENADE
 		_grenade_ticks_a -= 1
+	if _use_ticks_a > 0:
+		f.buttons |= NetInput.USE
+		_use_ticks_a -= 1
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1

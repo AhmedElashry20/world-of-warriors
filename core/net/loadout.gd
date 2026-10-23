@@ -19,6 +19,9 @@ var slot := 0
 ## Catalog index of the primary weapon, and the one chosen for the next life (-1: no change).
 var primary := 0
 var next_primary := -1
+## The primary chosen as the player's kit: a respawn hands it back after one picked up off the
+## ground (server side).
+var class_primary := 0
 ## Seconds until the weapon in the hands is ready.
 var equip_left := 0.0
 var grenades := GRENADES
@@ -63,8 +66,9 @@ func is_busy() -> bool:
 ## Full ammo in every weapon (respawn). The weapon in the hands stays there, ready.
 func refill() -> void:
 	if next_primary >= 0:
-		primary = next_primary
+		class_primary = next_primary
 		next_primary = -1
+	primary = class_primary
 	for w in weapons:
 		w.refill()
 	equip_left = 0.0
@@ -146,6 +150,23 @@ func from_array(a: Array) -> void:
 	var carried := _carried()
 	for i in carried.size():
 		weapons[carried[i]].from_array(a[6 + i])
+
+
+## Picks up a primary off the ground: catalog entry `kind` with `ammo` in the magazine and
+## `reserve` spare, into the hands (drawn: equip time). Returns what was dropped for it:
+## [kind, ammo, reserve] (the old primary as it was).
+func take(kind: int, ammo: int, reserve: int) -> Array:
+	var old := current() if slot == 0 else weapons[primary]
+	var dropped := [primary, old.ammo, old.reserve]
+	old.reload_left = 0.0
+	primary = clampi(kind, 0, weapons.size() - 1)
+	var w := weapons[primary]
+	w.refill()
+	w.ammo = clampi(ammo, 0, w.data.magazine)
+	w.reserve = maxi(reserve, 0)
+	slot = 0
+	equip_left = w.data.equip_time
+	return dropped
 
 
 ## Catalog indices of the weapons carried: the primary, then the pistol.

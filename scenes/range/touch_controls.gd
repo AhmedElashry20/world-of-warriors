@@ -20,6 +20,7 @@ const BUTTONS := [
 	["crouch", Vector2(0.655, 0.8), 34.0],
 	["swap", Vector2(0.745, 0.6), 30.0],
 	["grenade", Vector2(0.655, 0.6), 30.0],
+	["use", Vector2(0.565, 0.8), 30.0],
 	["pause", Vector2(0.965, 0.07), 26.0],
 ]
 
@@ -41,6 +42,7 @@ var _fingers := {}
 var _look := Vector2.ZERO
 var _jump := false
 var _reload := false
+var _use := false
 
 
 func _ready() -> void:
@@ -80,6 +82,9 @@ func buttons() -> int:
 		b |= NetInput.SECONDARY
 	if grenade:
 		b |= NetInput.GRENADE
+	if _use:
+		b |= NetInput.USE
+	_use = false
 	if move.y < -0.92 and not aiming and not crouching:
 		b |= NetInput.SPRINT
 	_jump = false
@@ -122,6 +127,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					secondary = not secondary
 				"grenade":
 					grenade = true
+				"use":
+					_use = true
 				"pause":
 					pause_pressed.emit()
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
@@ -202,6 +209,12 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.35), c + Vector2(0, -r * 0.4), c + Vector2(r * 0.7, r * 0.35)]), col, w)
 		"crouch":
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.35), c + Vector2(0, r * 0.4), c + Vector2(r * 0.7, -r * 0.35)]), col, w)
+		"use":
+			# An open hand: the palm and four fingers.
+			draw_circle(c + Vector2(0, r * 0.25), r * 0.38, col)
+			for k in 4:
+				var fx := -r * 0.33 + k * r * 0.22
+				draw_line(c + Vector2(fx, r * 0.05), c + Vector2(fx, -r * 0.6), col, w * 1.3)
 		"grenade":
 			draw_circle(c + Vector2(0, r * 0.12), r * 0.45, col)
 			draw_rect(Rect2(c + Vector2(-r * 0.15, -r * 0.62), Vector2(r * 0.3, r * 0.3)), col)

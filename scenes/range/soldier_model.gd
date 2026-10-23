@@ -75,6 +75,8 @@ var _aim_pivot: Node3D
 var _rifle: Node3D
 var _pistol: Node3D
 var _shotgun: Node3D
+## The long gun hidden at death (it lies on the ground as a pickup), shown again on revive.
+var _hidden_held: Node3D
 ## The marksman rifle's scope on the rifle, and the red dot it replaces.
 var _scope: Node3D
 var _red_dot: Node3D
@@ -406,6 +408,11 @@ func die(velocity: Vector3, push: Vector3) -> void:
 		_ik.active = false
 	Ragdoll.fall(_ragdoll, velocity, push)
 	var held := _pistol if _slot == 1 else (_shotgun if _held == 3 else _rifle)
+	# A long gun falls as a pickup (the session draws it on the ground): it leaves the hands.
+	if held and held != _pistol:
+		held.visible = false
+		_hidden_held = held
+		held = null
 	if held and _dropped == null:
 		_rifle_rest = held.transform
 		_dropped = RigidBody3D.new()
@@ -431,6 +438,9 @@ func revive() -> void:
 	_tree.active = true
 	if _ik:
 		_ik.active = true
+	if _hidden_held:
+		_hidden_held.visible = true
+		_hidden_held = null
 	if _dropped:
 		var held: Node3D = _dropped.get_child(1)
 		held.reparent(_aim_pivot, false)

@@ -19,7 +19,9 @@ const LEAN_RIGHT := 512
 const SECONDARY := 1024
 ## Held: a grenade cooking in the hand; released: thrown.
 const GRENADE := 2048
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE
+## Pressed: pick up the weapon on the ground nearby (the server acts on the press).
+const USE := 4096
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

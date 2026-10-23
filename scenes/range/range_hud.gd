@@ -39,6 +39,7 @@ var _last_hp := NetPlayer.MAX_HP
 var _notice_t := 0.0
 var _vignette: ShaderMaterial
 var _pulse := 0.0
+var _prompt: Label
 
 
 func _ready() -> void:
@@ -135,6 +136,15 @@ func _ready() -> void:
 		var data: WeaponData = session.weapon_datas[index]
 		box.add_child(UIKit.button(data.name_key, func() -> void: session.choose_primary(index), &"Ghost"))
 	box.add_child(UIKit.button("range.leave", func() -> void: session.leave(), &"Ghost"))
+	# "Pick up" when a weapon on the ground is in reach.
+	_prompt = UIKit.label("", &"Body", false)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt.offset_top = 70
+	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_prompt.add_theme_constant_override("outline_size", 6)
+	root.add_child(_prompt)
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
@@ -175,6 +185,9 @@ func _process(dt: float) -> void:
 		_ammo.text = str(w.ammo)
 		_ammo.modulate = Color(1, 0.45, 0.35) if w.ammo <= 5 else Color.WHITE
 		_reserve.text = "/ %d   ● %d" % [w.reserve, p.loadout.grenades]
+		var reach: Dictionary = session.pickup_in_reach()
+		_prompt.text = Loc.fmt("range.pickup", {"key": "✋" if session.touch else "F",
+			"w": tr(session.weapon_datas[reach["kind"]].name_key)}) if not reach.is_empty() else ""
 		# The weapon in the hands, and what it is doing.
 		_state.text = tr("range.reloading") if w.is_reloading() else tr(w.data.name_key)
 		_hp_bar.value = p.hp

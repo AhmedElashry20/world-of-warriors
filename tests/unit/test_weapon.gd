@@ -360,3 +360,18 @@ func test_shotgun() -> void:
 	check(w.is_reloading() and loaded == 3, "loading shells: %d in, still loading" % loaded)
 	var fired := (w.step(_in(NetInput.FIRE, 900), DT, 0.0, true, false, 4.6, 7)["fired"] as int)
 	check(fired == 1 and not w.is_reloading(), "pulling the trigger stops the loading and fires")
+
+
+## Picking a primary up off the ground: it comes into the hands with the ammo it had, the old one
+## is handed back to be dropped, and a respawn returns the chosen kit.
+func test_picking_up_a_weapon() -> void:
+	var dmr: WeaponData = load("res://data/weapons/dmr.tres")
+	var shotgun: WeaponData = load("res://data/weapons/shotgun.tres")
+	var l := Loadout.new([_rifle(), _pistol(), dmr, shotgun])
+	l.weapons[0].ammo = 12
+	var dropped := l.take(3, 4, 9)
+	check(dropped == [0, 12, 120], "the rifle is dropped as it was (%s)" % [dropped])
+	check(l.primary == 3 and l.slot == 0 and l.current().ammo == 4 and l.current().reserve == 9, "the shotgun is in the hands with its 4 + 9 shells")
+	check(l.is_equipping(), "it has to be brought up first")
+	l.refill()
+	check(l.primary == 0 and l.current().data.id == "rifle", "after a respawn the chosen kit is back")

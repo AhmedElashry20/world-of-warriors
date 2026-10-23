@@ -4,7 +4,7 @@ extends Node
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
-## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), wall_hip and
+## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -220,6 +220,7 @@ func _run() -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	print("  video memory %.0f MB (textures %.0f MB, buffers %.0f MB)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6,
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
+	await _pickup_views(r, bot)
 	await _wall_views(r, bot)
 	print("SHOWCASE DONE")
 	get_tree().process_frame.disconnect(keep_open)
@@ -281,3 +282,22 @@ func _wall_views(r: Node, bot: Dictionary) -> void:
 		get_tree().physics_frame.disconnect(keep_alive)
 		return
 	print("  showcase: no wall found for the wall views")
+
+
+## A marksman rifle on the ground in front of the player: lying there with the prompt, then
+## picked up (F).
+func _pickup_views(r: Node, bot: Dictionary) -> void:
+	var me: NetPlayer = r.local_player
+	var at := me.global_position + Basis(Vector3.UP, float(bot["yaw"])) * Vector3(-0.5, 0.0, -1.7)
+	r._drop_pickup(2, 6, 20, at)
+	bot["pitch"] = -0.55
+	await _wait(1.2)
+	await _shot("pickup_ground")
+	bot["buttons"] = NetInput.USE
+	await _wait(0.1)
+	bot["buttons"] = 0
+	await _wait(1.0)
+	bot["pitch"] = -0.3
+	await _wait(0.4)
+	await _shot("pickup_taken")
+	bot["pitch"] = -0.06

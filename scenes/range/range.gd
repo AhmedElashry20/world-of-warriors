@@ -53,6 +53,11 @@ const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tr
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
 const MATCH_MODES := ["ffa", "tdm"]
+## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
+## many at most (the oldest goes first).
+const PICKUP_REACH := 2.0
+const PICKUP_LIFE := 90000
+const PICKUPS_MAX := 20
 ## A primary weapon chosen this soon after a spawn is handed over at once (msec).
 const CHOOSE_GRACE_MS := 6000
 ## Spawning: enemies further than this count as far enough; a point with someone within
@@ -164,6 +169,10 @@ var _bots: Dictionary = {}
 ## null}. The server's explode; clients' are only drawn until the server says where it went off.
 var _grenades := {}
 var _next_grenade := 1
+## Weapons lying on the ground: id -> {"kind": catalog index, "ammo", "reserve", "pos", "born"
+## (msec, server), "node" (drawn, clients)}. Dropped by the dead, swapped for with USE.
+var _pickups := {}
+var _next_pickup := 1
 
 
 class _Peer:
@@ -432,6 +441,9 @@ func _rpc_hello(version: Variant) -> void:
 		ps.player.global_position = _team_spawn(tdm.team_of(id))
 		_balance_bots()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
+	for pid: int in _pickups:
+		var pk: Dictionary = _pickups[pid]
+		_rpc_pickup_add.rpc_id(id, pid, pk["kind"], pk["ammo"], pk["reserve"], pk["pos"], randf() * TAU)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -474,6 +486,10 @@ func _server_tick(dt: float) -> void:
 		_local_effects(_run_server_input(local_player, f, dt, float(_tick)))
 	_run_bots(dt)
 	_tick += 1
+	for pid: int in _pickups.keys():
+		if Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
+			_remove_pickup(pid)
+			_rpc_pickup_remove.rpc(pid)
 	if tdm:
 		var started := tdm.tick(dt)
 		# A new match and the start of play put everyone back at their team's end.
@@ -518,6 +534,10 @@ func _server_tick(dt: float) -> void:
 ## Simulates one input frame on the server and resolves any shots it fired.
 func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -> Dictionary:
 	var res := p.simulate(f, dt)
+	var use := f.has(NetInput.USE)
+	if use and not p.get_meta("use_held", false) and p.alive:
+		_server_pick_up(p)
+	p.set_meta("use_held", use)
 	# One shot is `pellets` aims (a shotgun's): one sound and one hit marker for them all.
 	var per: int = maxi(res.get("pellets", 1), 1)
 	var shots: Array = res["shots"]
@@ -614,6 +634,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		return false
 	v.alive = false
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+	var gun: WeaponSim = v.loadout.weapons[v.loadout.primary]
+	_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
 	if tdm:
 		tdm.on_kill(attacker_id, v.peer_id)
 		_rpc_kill.rpc(attacker_id, v.peer_id, head)
@@ -666,6 +688,101 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 		p.loadout.refill()
 		return true
 	return false
+
+
+# --- Weapons on the ground ---------------------------------------------------
+
+## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
+func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
+	if kind == 1 or kind < 0 or kind >= weapon_datas.size():
+		return
+	var pid := _next_pickup
+	_next_pickup += 1
+	var yaw := randf() * TAU
+	_add_pickup(pid, kind, ammo, reserve, at, yaw)
+	_rpc_pickup_add.rpc(pid, kind, ammo, reserve, at, yaw)
+	if _pickups.size() > PICKUPS_MAX:
+		var oldest: int = _pickups.keys().min()
+		_remove_pickup(oldest)
+		_rpc_pickup_remove.rpc(oldest)
+
+
+## Server: `p` pressed USE: the nearest weapon on the ground in reach comes into the hands, and
+## the one carried is left in its place.
+func _server_pick_up(p: NetPlayer) -> void:
+	var best := -1
+	var best_d := PICKUP_REACH
+	for pid: int in _pickups:
+		var at: Vector3 = _pickups[pid]["pos"]
+		var d := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length()
+		if d < best_d and absf(at.y - p.global_position.y) < 1.5:
+			best = pid
+			best_d = d
+	if best < 0:
+		return
+	var pk: Dictionary = _pickups[best]
+	var dropped := p.loadout.take(pk["kind"], pk["ammo"], pk["reserve"])
+	_remove_pickup(best)
+	_rpc_pickup_remove.rpc(best)
+	_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
+
+
+func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
+	var node: Node3D = null
+	if not is_server_only():
+		node = _pickup_visual(kind)
+		add_child(node)
+		# Falls from the hands to the ground, turning over.
+		var rest := at + Vector3(0, 0.05, 0)
+		node.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, PI * 0.5), rest + Vector3(0, 1.0, 0))
+		var tw := node.create_tween()
+		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "born": Time.get_ticks_msec(), "node": node}
+
+
+func _remove_pickup(pid: int) -> void:
+	var pk: Dictionary = _pickups.get(pid, {})
+	_pickups.erase(pid)
+	if pk.get("node"):
+		(pk["node"] as Node).queue_free()
+
+
+## The weapon model as it lies on the ground: the rifle (the marksman rifle with its scope) or
+## the shotgun, on its side.
+func _pickup_visual(kind: int) -> Node3D:
+	var root := Node3D.new()
+	if weapon_datas[kind].id == "shotgun":
+		ShotgunModel.build(root)
+	else:
+		var built := Viewmodel.build_rifle(root, 0.84)
+		if weapon_datas[kind].scope:
+			(built["scope_mesh"] as Node3D).visible = false
+			var sc: AABB = built["scope"]
+			Viewmodel.build_scope(root, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
+	return root
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_pickup_add(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
+	if kind >= 0 and kind < weapon_datas.size():
+		_add_pickup(pid, kind, ammo, reserve, at, yaw)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_pickup_remove(pid: int) -> void:
+	_remove_pickup(pid)
+
+
+## The weapon on the ground within reach of the local player, as {"pid", "kind"} (empty: none).
+func pickup_in_reach() -> Dictionary:
+	if local_player == null or not local_player.alive:
+		return {}
+	for pid: int in _pickups:
+		var at: Vector3 = _pickups[pid]["pos"]
+		if Vector2(at.x - local_player.global_position.x, at.z - local_player.global_position.z).length() < PICKUP_REACH \
+				and absf(at.y - local_player.global_position.y) < 1.5:
+			return {"pid": pid, "kind": _pickups[pid]["kind"]}
+	return {}
 
 
 # --- Grenades ---------------------------------------------------------------
@@ -1289,6 +1406,7 @@ func _sample_input() -> NetInput:
 			_secondary = not _secondary
 		f.buttons |= NetInput.SECONDARY if _secondary else 0
 		f.buttons |= NetInput.GRENADE if Input.is_action_pressed("grenade") else 0
+		f.buttons |= NetInput.USE if Input.is_action_pressed("use") else 0
 	f.yaw = wrapf(_look_yaw, -PI, PI)
 	f.pitch = _look_pitch
 	return f

@@ -772,3 +772,23 @@ Known / next:
   the emulator's own system stopped responding.
 - Tests: unit 93/0 (new test_mobile: every 2K file has a 1K copy; MobileRes picks it on mobile only).
 - Next for size: character and weapon textures (46 MB) and models.
+
+## 2026-10-23 — Weapons off the ground (branch stage-11-actions, owner's request)
+
+Completed:
+- The dead drop their primary weapon with what it had in it (server: `_drop_pickup`); it falls
+  from the hands to the ground (in the dying soldier's hands it is hidden, not dropped twice).
+  Weapons lie 90 s, at most 20 (the oldest goes first); late joiners are told of those lying.
+- F (pad X, a hand button on the touch layout) next to one: the server swaps it for the primary
+  carried (`Loadout.take`: into the hands with its ammo, drawn with its equip time), and the old
+  primary is left in its place. A respawn hands back the chosen kit (`Loadout.class_primary`).
+  The HUD says "F  Pick up: <weapon>" when one is in reach. NetInput.USE (pressed: the server
+  acts on the press). Hint updated (EN/AR).
+- Tests: unit 94/0 (new: take: into the hands with its ammo, old one handed back, kit back on
+  respawn); NET 47/0 (new: B's weapon lies on the ground for everyone; a marksman rifle at A's
+  feet: A's client shows it in reach, F takes it with its 7 + 20 rounds, A's client holds it, A's
+  rifle is left in its place and B sees the swap, a respawn hands back the kit); MATCH 20/0,
+  BOT 9/0, MOVEMENT 23/0.
+- Screens: `docs/screens/2026-10-23_actions/pickup_ground.jpg`, `pickup_taken.jpg`.
+
+Next (owner's request): jumping through windows, then more moves.
