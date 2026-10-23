@@ -32,6 +32,9 @@ func _process(dt: float) -> void:
 	var dir := Vector3(w.x, 0.0, w.y)
 	var speed := dir.length()
 	var gust := Wind.strength(w, _cfg)
+	var fx := get_parent().get("_fx") as RangeFx
+	if fx:
+		fx.wind = dir
 	# Motes drift slowly; sand runs close to the wind speed.
 	_motes.global_position = cam.global_position
 	_motes.direction = (dir.normalized() + Vector3(0, 0.15, 0)).normalized() if speed > 0.01 else Vector3.UP

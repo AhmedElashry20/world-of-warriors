@@ -15,6 +15,11 @@ const MAX_VOICES_2D := 8
 ## Footsteps have their own voices, so steps never cut a gunshot short.
 const MAX_STEP_VOICES := 6
 ## Sound folders: weapons (recorded CC0 gunshots and our own effects) and footsteps (Kenney, CC0).
+## Where the air is blowing (m/s, XZ), kept current by AirFx: smoke and dust drift with it.
+var wind := Vector3.ZERO
+## Share of the wind speed that pushes smoke and dust along (m/s² per m/s): their damping holds
+## them back, so a calm drifts them little and a gust carries them off.
+const WIND_PUSH := 0.8
 ## Feet in the sand: a pool of dust clouds and their colour (the town's sand, thin).
 const DUSTS := 8
 const DUST_COLOUR := Color(0.9, 0.82, 0.68, 0.42)
@@ -245,6 +250,7 @@ func dust(at: Vector3, strength: float, carried := Vector3.ZERO, light := 1.0) -
 	p.global_position = at + Vector3(0, 0.08, 0) + flat * 0.06
 	p.direction = (Vector3.UP + flat * 0.22).normalized()
 	p.spread = 70.0 if flat.length() > 1.0 else 90.0
+	p.gravity = Vector3(wind.x * WIND_PUSH, 0.1, wind.z * WIND_PUSH)
 	# Unshaded (a lit flat card goes dark whenever the sun is not behind the viewer), so tinted by
 	# hand: `light` 1 in full sun, less in shade and at night.
 	var col := Color(DUST_COLOUR.r * light, DUST_COLOUR.g * light, DUST_COLOUR.b * light, DUST_COLOUR.a)
@@ -363,6 +369,10 @@ func explosion(at: Vector3) -> void:
 	for k in blast.size():
 		var p: CPUParticles3D = blast[k]
 		p.global_position = at + Vector3(0, BLAST_LAYERS[k][0], 0)
+		# Smoke and dust (not the fireball or the falling grit) are carried off by the wind.
+		var rise: float = BLAST_LAYERS[k][8]
+		if not BLAST_LAYERS[k][9] and rise >= 0.0:
+			p.gravity = Vector3(wind.x * WIND_PUSH, rise, wind.z * WIND_PUSH)
 		p.restart()
 	_scorch(at)
 	for i in 3:

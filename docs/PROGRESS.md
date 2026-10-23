@@ -1011,3 +1011,20 @@ Next (owner's request): jumping through windows, then more moves.
   `docs/screens/2026-10-23_actions/dust_before_after.jpg` (top: the dark lit first try; bottom: now)
   and `dust_cloud.jpg`.
 - Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Smoke and kicked-up sand go with the wind
+
+- The town already had wind in the air (`AirFx`: motes and sand streams on the deterministic
+  `Wind` field, so every client sees the same). Grenade smoke and the new foot dust ignored it and
+  rose straight up. Now `AirFx` hands the current wind to `RangeFx.wind`, and the smoke and dust
+  layers of a blast (not the fireball or the falling grit) and every foot dust cloud are pushed
+  by it (`WIND_PUSH` 0.8 m/s² per m/s of wind, against their damping).
+- Measured, not eyeballed: frames diffed against the frame before the blast, the horizontal
+  centre of the smoke tracked from 0.5 s to 2 s, same natural wind (4.7 m/s, 2.6 m/s across the
+  view to the left): no push +70 px, push 0.45 -19 px, push 0.8 -56 px. Against no push, 0.8
+  moves it 126 px left; smoke going at the wind's speed at about 30 m would move about 127 px
+  (distance estimated). A run with the wind pinned at 10 m/s (`--wow-crosswind=10`, new showcase
+  option) is not counted: the sand streams change the whole frame in a strong wind.
+- Screens: `docs/screens/2026-10-24_wind/smoke_drift_push0_045_08.jpg` (columns: no push, 0.45,
+  0.8; rows: 0.5 s and 2 s after the blast).
+- Tests: unit 96/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

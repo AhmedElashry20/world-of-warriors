@@ -164,7 +164,13 @@ func _run() -> void:
 	me0.loadout.choose_primary(0)
 	me0.loadout.refill()
 	await _wait(0.8)
-	# A grenade lobbed ahead: in flight, the blast, and the smoke after.
+	# A grenade lobbed ahead: in flight, the blast, and the smoke after. With --wow-crosswind=N
+	# the wind is pinned to N m/s blowing right to left across the view (to judge the drift).
+	if GameState.cli.has("crosswind"):
+		var air: AirFx = r.get_children().filter(func(c: Node) -> bool: return c is AirFx)[0]
+		var left := -Basis(Vector3.UP, bot["yaw"]).x * float(GameState.cli["crosswind"])
+		air._wind.set_fixed(Vector2(left.x, left.z))
+		await _wait(0.2)
 	bot["pitch"] = -0.3
 	bot["buttons"] = NetInput.GRENADE
 	await _wait(2.4)
@@ -182,6 +188,8 @@ func _run() -> void:
 	await _shot("grenade_smoke")
 	await _wait(1.5)
 	await _shot("grenade_smoke_late")
+	var cam_right: Vector3 = r.local_player.camera.global_basis.x
+	print("SHOWCASE wind %.1f m/s, across the view %.1f m/s (+ to the right)" % [r._fx.wind.length(), r._fx.wind.dot(cam_right)])
 	bot["pitch"] = -0.06
 	# A grenade dropped at our feet: the warning on it, then pointing at it from behind us. The
 	# player stays standing for the pictures (and gets up again after the blast).
