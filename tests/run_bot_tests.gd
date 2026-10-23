@@ -67,7 +67,57 @@ func _run() -> void:
 	check(killed, "the player's shots kill the bot")
 	var back := await _wait_until(func() -> bool: return brain.body.alive, _server.RESPAWN_TIME + 2.0)
 	check(killed and back, "the bot comes back after the respawn time")
+
+	# Grenades: the bot fights the player, who then stays behind a wall 16 m away: the bot lobs a
+	# grenade at where it last saw them. (The player is kept on their feet by the test.)
+	var ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
+	var keep := func() -> void: me.hp = me.MAX_HP
+	physics_frame.connect(keep)
+	_aim = Callable()
+	_server._bots[-1] = brain
+	me.global_position = ground.call(-50.0, 45.0)
+	brain.body.global_position = ground.call(-50.0, 29.0)
+	brain._grenade_wait = 0.0
+	var fighting := await _wait_until(func() -> bool: return brain.state == 2, 6.0)
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(8.0, 3.0, 0.4)
+	shape.shape = box
+	wall.add_child(shape)
+	_server.add_child(wall)
+	wall.global_position = me.global_position + Vector3(0, 1.5, -2.5)
+	var thrown := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1:
+				return true
+		return false, 8.0)
+	check(fighting and thrown, "a player hiding behind a wall gets a grenade from the bot")
+	var landed := Vector3.INF
+	while thrown and not _server._grenades.is_empty():
+		for gid in _server._grenades:
+			landed = (_server._grenades[gid]["sim"] as GrenadeSim).position
+		await physics_frame
+	var miss := Vector2(landed.x - me.global_position.x, landed.z - me.global_position.z).length() if landed != Vector3.INF else INF
+	print("  bot grenade went off %.1f m from the player" % miss)
+	check(miss < 5.0, "it goes off within 5 m of the hidden player (%.1f m)" % miss)
+	wall.queue_free()
+	physics_frame.disconnect(keep)
+
+	# A grenade landing next to the bot sends it running.
+	_server._bots.erase(-1)
+	await _wait_until(func() -> bool: return brain.body.alive, _server.RESPAWN_TIME + 2.0)
+	var spot: Vector3 = ground.call(-30.0, 20.0)
+	brain.body.global_position = spot
+	_server._bots[-1] = brain
+	_server._add_grenade(777, _client.multiplayer.get_unique_id(), spot + Vector3(1.2, 0.1, 0), Vector3.ZERO, 2.6)
+	await _seconds(1.6)
+	var fled: float = Vector2(brain.body.global_position.x - spot.x - 1.2, brain.body.global_position.z - spot.z).length()
+	check(fled > GrenadeSim.INNER + 3.0, "a bot runs from a grenade beside it (%.1f m away after 1.6 s)" % fled)
 	_finish()
+
+
+var _ticks := 0
 
 
 func _input() -> NetInput:
@@ -77,8 +127,10 @@ func _input() -> NetInput:
 		var to: Vector3 = _aim.call() - (p.global_position + Vector3(0, p.eye_height(), 0))
 		f.yaw = atan2(-to.x, -to.z)
 		f.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	_ticks += 1
+	# Short bursts, as a player fires: the recoil settles between them.
 	if _fire:
-		f.buttons = NetInput.FIRE | NetInput.AIM
+		f.buttons = NetInput.AIM | (NetInput.FIRE if _ticks % 30 < 6 else 0)
 	return f
 
 

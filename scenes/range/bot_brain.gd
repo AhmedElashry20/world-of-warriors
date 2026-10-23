@@ -6,7 +6,9 @@ extends RefCounted
 ## patrol -> investigate (a shot heard) -> combat -> search the last known position -> patrol.
 ## It knows about a player only by sight (a cone and a clear line), by sound (shots), or when
 ## the player comes very close. In a fight it looks for cover: a spot where crouching hides it
-## from the player and standing lets it shoot, then hides and peeks in turn.
+## from the player and standing lets it shoot, then hides and peeks in turn. A player who stays
+## hidden behind cover gets a grenade lobbed at where they were last seen; a grenade landing near
+## the bot sends it running.
 
 enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
 
@@ -37,11 +39,20 @@ const COVER_DIRECTIONS := 12
 ## Heights of a crouched head and a standing eye above the feet.
 const HIDDEN_HEIGHT := 1.05
 const PEEK_HEIGHT := 1.55
+## Grenades: thrown at a player hidden for this long, within this distance band, at most this
+## often (seconds, random within the range); and the distance a live grenade is fled from.
+const GRENADE_HIDDEN := 1.0
+const GRENADE_NEAR := 8.0
+const GRENADE_FAR := 32.0
+const GRENADE_EVERY := Vector2(9.0, 16.0)
+const GRENADE_FLEE := 7.5
 
 var body: NetPlayer
 var state := State.PATROL
 var target: NetPlayer
 var last_known := Vector3.ZERO
+## Where live grenades are (set by the server each tick): the bot runs from those near it.
+var dangers: PackedVector3Array = []
 
 var _rng := RandomNumberGenerator.new()
 var _goal := Vector3.ZERO
@@ -69,12 +80,17 @@ var _cover := Vector3.INF
 var _cover_check := 0.0
 var _peek := 0.0
 var _hiding := false
+## Grenade throw in progress: seconds of cooking left (-1: none), and the throw's look angles.
+var _throw_cook := -1.0
+var _throw_aim := Vector2.ZERO
+var _grenade_wait := 0.0
 
 
 func _init(bot_body: NetPlayer, seed_value: int) -> void:
 	body = bot_body
 	_rng.seed = seed_value
 	_yaw = _rng.randf() * TAU
+	_grenade_wait = _rng.randf_range(2.0, GRENADE_EVERY.x)
 
 
 ## A shot was fired at `from` by someone else: worth a look if it was close enough.
@@ -95,12 +111,27 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	if not body.alive:
 		_set_state(State.PATROL)
 		target = null
+		_throw_cook = -1.0
 		return f
 	# Bots never run dry over a long fight.
 	if body.weapon.reserve < body.weapon.data.magazine:
 		body.weapon.reserve = body.weapon.data.reserve
 	if _tick % LOOK_EVERY == 0:
 		_perceive(enemies, clear)
+	_grenade_wait -= dt
+	# A grenade close by: run from it, nothing else matters.
+	var flee := _flee_from()
+	if flee != Vector3.INF:
+		_throw_cook = -1.0
+		_crouch = false
+		f.move = _move_towards(flee, dt)
+		_turn_towards(Vector3(flee.x, body.eye_position().y, flee.z), dt, true)
+		f.yaw = _yaw
+		f.pitch = _pitch
+		f.buttons = NetInput.SPRINT if f.move.y < -0.5 else 0
+		return f
+	if _throw_cook >= 0.0 or _wants_grenade():
+		return _throw_step(dt, f)
 	var move_to := Vector3.INF
 	var look_at := Vector3.INF
 	var buttons := 0
@@ -190,6 +221,82 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 		last_known = best.global_position
 		_unseen_for = 0.0
 		_set_state(State.COMBAT)
+
+
+# --- Grenades -----------------------------------------------------------------
+
+## A point to run to, away from the nearest live grenade within GRENADE_FLEE (INF: none near).
+func _flee_from() -> Vector3:
+	var me := body.global_position
+	var nearest := Vector3.INF
+	for g in dangers:
+		if g.distance_to(me) < GRENADE_FLEE and (nearest == Vector3.INF or g.distance_to(me) < nearest.distance_to(me)):
+			nearest = g
+	if nearest == Vector3.INF:
+		return Vector3.INF
+	var away := Vector3(me.x - nearest.x, 0.0, me.z - nearest.z)
+	if away.length() < 0.1:
+		away = Basis(Vector3.UP, _yaw) * Vector3.BACK
+	return me + away.normalized() * 5.0
+
+
+## In a fight with the player out of sight for a while, at a throwing distance, with a grenade
+## left and none thrown lately: start a throw at the last known place (sets the aim and the cook).
+func _wants_grenade() -> bool:
+	if state != State.COMBAT or _visible or _unseen_for < GRENADE_HIDDEN or _grenade_wait > 0.0:
+		return false
+	if body.loadout.grenades <= 0 or body.loadout.is_busy():
+		return false
+	var d := body.global_position.distance_to(last_known)
+	if d < GRENADE_NEAR or d > GRENADE_FAR:
+		return false
+	_grenade_wait = _rng.randf_range(GRENADE_EVERY.x, GRENADE_EVERY.y)
+	var from := body.eye_position()
+	var to := last_known - from
+	var yaw := atan2(-to.x, -to.z)
+	# The low arc if its way is clear (it gets there sooner), else a lob over the cover.
+	var aim := Vector3.ZERO
+	for high in [false, true]:
+		var a := GrenadeSim.aim_to_land(from, last_known + Vector3(0, 0.1, 0), 9.8, high)
+		if a != Vector3.ZERO and _arc_clear(from, yaw, a):
+			aim = a
+			break
+	if aim == Vector3.ZERO:
+		return false
+	# A little error, more with distance.
+	_throw_aim = Vector2(yaw + _rng.randfn(0.0, 0.03), aim.x + _rng.randfn(0.0, 0.01 + d * 0.0006))
+	# Cooked so that it goes off soon after landing (no time to throw it back or run).
+	_throw_cook = clampf(GrenadeSim.FUSE - aim.y - 0.7, 0.05, 2.2)
+	return true
+
+
+## True when nothing is in the way of a throw's flight until just before it lands.
+func _arc_clear(from: Vector3, yaw: float, aim: Vector3) -> bool:
+	var pts := GrenadeSim.flight_points(from, yaw, aim.x, aim.y * 0.92, 10)
+	for i in pts.size() - 1:
+		if not _clear.call(pts[i], pts[i + 1]):
+			return false
+	return true
+
+
+## A throw in progress: stand, turn to the throw, hold the button while cooking, then let go.
+func _throw_step(dt: float, f: NetInput) -> NetInput:
+	_crouch = false
+	var dy := wrapf(_throw_aim.x - _yaw, -PI, PI)
+	var step := TURN_SPEED * dt
+	_yaw = wrapf(_yaw + clampf(dy, -step, step), -PI, PI)
+	_pitch += clampf(_throw_aim.y - _pitch, -step, step)
+	f.yaw = _yaw
+	f.pitch = _pitch
+	var facing := absf(dy) < 0.05 and absf(_throw_aim.y - _pitch) < 0.03
+	if facing or body.loadout.cook > 0.0:
+		_throw_cook -= dt
+		if _throw_cook > 0.0:
+			f.buttons = NetInput.GRENADE
+		else:
+			# Released: the throw leaves this tick.
+			_throw_cook = -1.0
+	return f
 
 
 # --- Fighting -----------------------------------------------------------------

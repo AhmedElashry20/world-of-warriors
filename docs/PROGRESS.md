@@ -508,7 +508,7 @@ Results:
 Known defects / next:
 - Nobody has listened to the synthesised explosion yet (owner).
 - The thrower sees the grenade leave after one round trip (no client-side prediction of the throw).
-- (done below) grenade warning; bots do not throw grenades; no third-person throw animation.
+- (done below) grenade warning; (done below) bots throw grenades; no third-person throw animation.
 
 ### Same day — Grenade warning
 
@@ -517,3 +517,22 @@ Known defects / next:
   closer it is (`range_hud.gd`). Screens: `docs/screens/2026-10-23_grenade/grenade_warning.jpg` and
   `grenade_warning_behind.jpg` (the showcase drops one at the player's feet and turns round).
 - Tests: unit 81/0, NET 37/0, MATCH 20/0, BOT 6/0, MOVEMENT 14/0, all PASS.
+
+### Same day — Bots use grenades
+
+- A bot fighting a player who has stayed out of sight for 1 s, 8-32 m away, lobs a grenade at
+  where it last saw them (at most every 9-16 s, two per life). `GrenadeSim.aim_to_land` solves the
+  throw angle (low arc, or the high arc to lob over cover when the low one's flight is blocked:
+  checked along `GrenadeSim.flight_points`); the cook is set so it goes off soon after landing; a
+  little aim error grows with distance. The throw goes through the same input (hold, release).
+- Bots run from any live grenade within 7.5 m (the server hands them the grenades' positions).
+- Throw speed raised 16 -> 18 m/s (about 33 m at most, a trained thrower): in a bot match the fights
+  were mostly 30-35 m apart and no grenade was ever thrown (counted the reasons with temporary
+  counters, since removed). After: 2 grenades in about 30 s of a 4v4 bot match.
+- Fixed the bot test's own weakness: the player held the trigger down and the climbing recoil sent
+  every shot after the third over the bot; it now fires in short bursts.
+- Tests: unit 82/0 (new: the solver lands the grenade within 1 m at 8, 15 and 24 m; the high arc
+  clears 6 m and comes down on target), BOT 9/0 three runs in a row (new: a player behind a wall
+  gets a grenade, it goes off 0.6-1.3 m from them; a bot runs from a grenade beside it, 8 m in
+  1.6 s), NET 37/0, MATCH 20/0, MOVEMENT 14/0.
+- Not in pictures: the match screenshots are taken on a timer and none caught a bot grenade.

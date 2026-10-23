@@ -9,7 +9,8 @@ extends RefCounted
 ## when nothing is hit), so the motion is tested without a physics world.
 
 const FUSE := 3.5
-const THROW_SPEED := 16.0
+## About 33 m at most on flat ground, as a trained thrower.
+const THROW_SPEED := 18.0
 ## Thrown a little above the aim, as a lob.
 const THROW_LIFT := 0.12
 const RADIUS := 0.05
@@ -41,6 +42,34 @@ func _init(from: Vector3 = Vector3.ZERO, vel: Vector3 = Vector3.ZERO, fuse_left:
 ## `carried` (half of it goes into the throw).
 static func throw_velocity(yaw: float, pitch: float, carried: Vector3) -> Vector3:
 	return Hitscan.direction(yaw, minf(pitch + THROW_LIFT, 1.4)) * THROW_SPEED + carried * 0.5
+
+
+## Aim for a throw from `from` to land at `to` (standing still): Vector3(look pitch in radians,
+## flight time in seconds, 1) on the low arc (or the high one, a lob over cover), or Vector3.ZERO
+## when it is out of reach.
+static func aim_to_land(from: Vector3, to: Vector3, gravity: float = 9.8, high := false) -> Vector3:
+	var x := Vector2(to.x - from.x, to.z - from.z).length()
+	var h := to.y - from.y
+	var v2 := THROW_SPEED * THROW_SPEED
+	var root := v2 * v2 - gravity * (gravity * x * x + 2.0 * h * v2)
+	if root < 0.0 or x < 0.5:
+		return Vector3.ZERO
+	var angle := atan((v2 + (sqrt(root) if high else -sqrt(root))) / (gravity * x))
+	var pitch := angle - THROW_LIFT
+	if pitch > 1.4 or pitch < -1.4:
+		return Vector3.ZERO
+	return Vector3(pitch, x / (THROW_SPEED * cos(angle)), 1.0)
+
+
+## Points along the flight of a throw at look angles yaw / pitch (radians) from `from`, standing
+## still, `n` of them evenly over `seconds` (bounces ignored): for checking the way is clear.
+static func flight_points(from: Vector3, yaw: float, pitch: float, seconds: float, n: int, gravity: float = 9.8) -> PackedVector3Array:
+	var v := throw_velocity(yaw, pitch, Vector3.ZERO)
+	var out := PackedVector3Array()
+	for i in n + 1:
+		var t := seconds * i / n
+		out.append(from + v * t + Vector3.DOWN * 0.5 * gravity * t * t)
+	return out
 
 
 ## Damage to a body whose centre is `distance` metres from the blast (line of sight is the

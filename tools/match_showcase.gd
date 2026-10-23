@@ -69,6 +69,7 @@ func _run() -> void:
 	for id in r.tdm.stats:
 		lines.append("%d(team %d): %d/%d" % [id, r.tdm.teams[id], r.tdm.stats[id][0], r.tdm.stats[id][1]])
 	print("  MATCH kills/deaths: %s" % ", ".join(lines))
+	print("  MATCH grenades thrown: %d" % (r._next_grenade - 1))
 	print("  MATCH sounds played: %s" % r._fx.played)
 	print("  MATCH draw calls %d, fps %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), Engine.get_frames_per_second()])
 	print("MATCH DONE")

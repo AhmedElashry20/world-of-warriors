@@ -276,3 +276,28 @@ func test_grenade_flight_and_blast() -> void:
 	check(GrenadeSim.damage_at(0.5) >= 100.0, "close to it is lethal (%.0f)" % GrenadeSim.damage_at(0.5))
 	check(GrenadeSim.damage_at(4.0) > 10.0 and GrenadeSim.damage_at(4.0) < 60.0, "at 4 m it wounds (%.0f)" % GrenadeSim.damage_at(4.0))
 	check(GrenadeSim.damage_at(7.5) == 0.0, "beyond 7 m nothing")
+
+
+## The throw solver's angle lands the grenade where it was asked to (flat ground, standing).
+func test_grenade_aim_lands_on_target() -> void:
+	var ground := func(from: Vector3, to: Vector3) -> Dictionary:
+		if to.y >= 0.0:
+			return {}
+		var t := from.y / maxf(from.y - to.y, 0.0001)
+		return {"position": from.lerp(to, t), "normal": Vector3.UP}
+	for dist in [8.0, 15.0, 24.0]:
+		var from := Vector3(0, 1.55, 0)
+		var aim := GrenadeSim.aim_to_land(from, Vector3(0, 0, -dist))
+		var g := GrenadeSim.new(from, GrenadeSim.throw_velocity(0.0, aim.x, Vector3.ZERO))
+		var t := 0.0
+		while g.position.y > GrenadeSim.RADIUS + 0.01 and t < 5.0:
+			g.step(DT, ground)
+			t += DT
+		check(absf(-g.position.z - dist) < 1.0 and absf(t - aim.y) < 0.1, "aimed at %.0f m it lands at %.1f m after %.2f s (said %.2f s)" % [dist, -g.position.z, t, aim.y])
+	var lob := GrenadeSim.aim_to_land(Vector3(0, 1.55, 0), Vector3(0, 0, -16), 9.8, true)
+	var top := 0.0
+	for pt in GrenadeSim.flight_points(Vector3(0, 1.55, 0), 0.0, lob.x, lob.y, 20):
+		top = maxf(top, pt.y)
+	var end := GrenadeSim.flight_points(Vector3(0, 1.55, 0), 0.0, lob.x, lob.y, 20)[-1]
+	check(top > 6.0 and absf(-end.z - 16.0) < 0.3 and absf(end.y) < 0.3, "the high arc lobs over cover (top %.1f m) and comes down on target (%.1f m)" % [top, -end.z])
+	check(GrenadeSim.aim_to_land(Vector3.ZERO, Vector3(0, 0, -80)) == Vector3.ZERO, "out of reach: no aim")

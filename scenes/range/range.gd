@@ -354,8 +354,12 @@ func _run_bots(dt: float) -> void:
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var dangers := PackedVector3Array()
+	for gid: int in _grenades:
+		dangers.append((_grenades[gid]["sim"] as GrenadeSim).position)
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
+		brain.dangers = dangers
 		var ps: _Peer = _peers[id]
 		var f := brain.think(dt, _bot_enemies(id), clear, patrol, route)
 		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
