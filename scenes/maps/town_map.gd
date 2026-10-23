@@ -34,6 +34,9 @@ var bench_spots: Array = []
 var open_houses: Array = []
 ## Where every house's door is (on the ground, in the doorway): kept clear by the souq's goods.
 var doors: PackedVector3Array = []
+## The doors of the open houses (same order as open_houses): {"pivot": Node3D at the hinge,
+## "open": bool}. A door that is shut blocks people and bullets; set_door() swings it.
+var doors_list: Array = []
 ## Walled yards behind houses: {"at": Transform3D (the house's), "w", "d", "depth", "gate_x"}.
 var yards: Array = []
 
@@ -151,6 +154,7 @@ func _districts(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 						yards.append({"at": house[0], "w": hspec["w"], "d": hspec["d"], "depth": depth, "gate_x": NajdiHouse.gate_x(hspec["w"], o)})
 					doors.append(house[0] * Vector3(house[1]["door_x"], 0.0, house[1]["d"] * 0.5))
 					if house[1]["open"]:
+						_add_door(house[0], house[1], batch != null)
 						open_houses.append({"at": house[0], "w": house[1]["w"], "d": house[1]["d"], "door_x": house[1]["door_x"], "floors": house[1]["floors"],
 							"windows": NajdiHouse._windows(house[1], house[1]["w"], house[1]["d"], house[1]["stairs"])})
 				row.clear()
@@ -361,6 +365,75 @@ func _market(rng: RandomNumberGenerator, batch: MeshBatch) -> void:
 		for i in 6:
 			var a := float(i) / 6.0 * TAU + 0.4
 			MapKit.place_prop(self, "painted_wooden_bench", "", Vector3(sin(a) * 10.5, 0.0, cos(a) * 10.5), rad_to_deg(a) + 90.0, "none", server_only)
+
+
+## An open house's door on its hinge: a plank leaf with a collision box (layer 1, so it stops
+## people and bullets), standing open at first.
+func _add_door(at: Transform3D, spec: Dictionary, drawn: bool) -> void:
+	var pivot := Node3D.new()
+	pivot.transform = Transform3D(at.basis, at * NajdiHouse.door_hinge(spec["w"], spec["d"], spec["door_x"]))
+	add_child(pivot)
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	pivot.add_child(body)
+	var leaf_w := NajdiHouse.DOOR_W - 0.08
+	NajdiHouse._col_box(body, Vector3(leaf_w * 0.5, 1.12, 0), Vector3(leaf_w, 2.24, 0.07))
+	if drawn:
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(leaf_w, 2.24, 0.07)
+		mi.mesh = b
+		mi.material_override = NajdiHouse.lit_inside(NajdiHouse.wood)
+		mi.position = Vector3(leaf_w * 0.5, 1.12, 0)
+		body.add_child(mi)
+		# An iron ring for a handle, on both faces.
+		for side: float in [-1.0, 1.0]:
+			var ring := MeshInstance3D.new()
+			var t := TorusMesh.new()
+			t.inner_radius = 0.035
+			t.outer_radius = 0.05
+			ring.mesh = t
+			ring.material_override = NajdiHouse.stone
+			ring.rotation.x = PI * 0.5
+			ring.position = Vector3(leaf_w - 0.15, 1.05, side * 0.05)
+			body.add_child(ring)
+	pivot.rotation.y += NajdiHouse.DOOR_OPEN
+	doors_list.append({"pivot": pivot, "open": true, "base_yaw": pivot.rotation.y - NajdiHouse.DOOR_OPEN})
+
+
+## Opens or shuts door `i`. The collision moves at once; `animate` swings the leaf there.
+func set_door(i: int, open: bool, animate := false) -> void:
+	if i < 0 or i >= doors_list.size():
+		return
+	var door: Dictionary = doors_list[i]
+	door["open"] = open
+	var pivot: Node3D = door["pivot"]
+	var target: float = door["base_yaw"] + (NajdiHouse.DOOR_OPEN if open else 0.0)
+	if animate:
+		var tw := pivot.create_tween()
+		tw.tween_property(pivot, "rotation:y", target, 0.35).set_trans(Tween.TRANS_SINE)
+	else:
+		pivot.rotation.y = target
+
+
+## The door whose doorway is nearest `at` within `reach` metres (-1: none).
+func door_near(at: Vector3, reach: float) -> int:
+	var best := -1
+	var best_d := reach
+	for i in doors_list.size():
+		var hs: Dictionary = open_houses[i]
+		var mid: Vector3 = (hs["at"] as Transform3D) * Vector3(hs["door_x"], 0.0, hs["d"] * 0.5 - NajdiHouse.WALL_T * 0.5)
+		var dd := Vector2(mid.x - at.x, mid.z - at.z).length()
+		if dd < best_d and absf(mid.y - at.y) < 1.5:
+			best = i
+			best_d = dd
+	return best
+
+
+## The middle of door `i`'s doorway (on the ground).
+func door_middle(i: int) -> Vector3:
+	var hs: Dictionary = open_houses[i]
+	return (hs["at"] as Transform3D) * Vector3(hs["door_x"], 0.0, hs["d"] * 0.5 - NajdiHouse.WALL_T * 0.5)
 
 
 ## The covered souq along the east street: wooden posts along both sides carrying beams, a roof

@@ -13,6 +13,8 @@ var _server: Node
 var _a: Node
 var _b: Node
 var _feed_a: Array = []
+## Ticks of USE held by client A.
+var _use_a := 0
 
 
 func _initialize() -> void:
@@ -20,9 +22,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await _spawn_points_clear("town")
+	await _spawn_points_clear("range")
 	var port := 20000 + randi() % 20000
-	_server = _make_side("Server", "server", port, "range")
+	# The town: the match map, with its houses and doors.
+	_server = _make_side("Server", "server", port, "town")
 	await _frames(5)
 	check(_server.tdm != null, "the server runs a team match")
 	await _spawn_points_clear_in(_server)
@@ -109,6 +112,28 @@ func _run() -> void:
 	check(again and _a.tdm.scores[0] == 0 and _a.tdm.scores[1] == 0, "a new match starts with the score at zero")
 	check(foe.alive and foe2.alive, "everyone is back for the new match")
 	check(_closest_pair() > 1.0, "a new match spreads everyone over the spawn points (closest %.2f m)" % _closest_pair())
+
+	# Doors (the town has them): A by a door presses F: it shuts for everyone; again: it opens.
+	if _server.map is TownMap:
+		var town: TownMap = _server.map
+		var door_mid: Vector3 = town.door_middle(0)
+		var front: Vector3 = (town.open_houses[0]["at"] as Transform3D).basis * Vector3.BACK
+		pa.global_position = door_mid + front * 1.0 + Vector3(0, 0.05, 0)
+		await _frames(6)
+		_use_a = 2
+		var shut := await _wait_until(func() -> bool: return not town.doors_list[0]["open"] and not (_b.map as TownMap).doors_list[0]["open"], 3.0)
+		check(shut, "F by a door shuts it on the server and for the other player")
+		await _frames(10)
+		_use_a = 2
+		var reopened := await _wait_until(func() -> bool: return town.doors_list[0]["open"] and (_a.map as TownMap).doors_list[0]["open"], 3.0)
+		check(reopened, "F again opens it")
+		# Someone in the doorway: it will not shut on them.
+		var bot: Variant = _a_bot(m.team_of(ia))
+		bot.global_position = door_mid + Vector3(0, 0.05, 0)
+		await _frames(10)
+		_use_a = 2
+		await _seconds(0.5)
+		check(town.doors_list[0]["open"], "a door does not shut on someone standing in the doorway")
 
 	# Leaving: a bot takes the place.
 	_b.multiplayer.multiplayer_peer.close()
@@ -202,7 +227,12 @@ func _make_side(side_name: String, mode: String, port: int, map: String) -> Node
 	r.map_name = map
 	r.match_mode = "tdm"
 	r.ui_enabled = false
-	r.input_source = func() -> NetInput: return NetInput.new()
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		if side_name == "ClientA" and _use_a > 0:
+			f.buttons = NetInput.USE
+			_use_a -= 1
+		return f
 	vp.add_child(r)
 	return r
 

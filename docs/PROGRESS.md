@@ -854,3 +854,18 @@ Next (owner's request): jumping through windows, then more moves.
   B alive there was exactly one old one, so the wait ended before the removal and the new drop
   arrived. A test race, not a game fault: it now waits for the marksman rifle itself.
 - After the fix: six runs in a row, 47/0 each, one of them with B left alive (16 HP).
+
+### Same day — Doors that open and shut
+
+- Every open house has a real door (`TownMap._add_door`): a plank leaf with an iron ring on a hinge
+  in the middle of the wall, with collision on layer 1 (a shut door stops people, bullets and
+  sight), open at first. F (USE) by a doorway, when no weapon is in reach, opens or shuts it on
+  the server (`_server_use_door`), not shutting it on anyone in the doorway; `_rpc_door` tells
+  everyone and late joiners get the doors shut so far. Collision moves at once, the leaf swings
+  in 0.35 s. HUD: "F  Open the door" / "F  Shut the door" (EN/AR). The old fixed open leaf is gone.
+- The match test now plays in the town (the match map; the range's spawn points are still
+  checked): F by a door shuts it on the server and for the other player, F again opens it, and it
+  does not shut on someone standing in the doorway. Unit test_doors: every open house has a door;
+  open the doorway is clear, shut the leaf fills it, open again clear.
+- Tests: unit 96/0, MATCH 23/0, NET 47/0, BOT 9/0, MOVEMENT 29/0.
+- Screens: `docs/screens/2026-10-23_actions/door_open.jpg`, `door_shut.jpg`.

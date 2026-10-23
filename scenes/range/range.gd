@@ -58,6 +58,9 @@ const MATCH_MODES := ["ffa", "tdm"]
 const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 const PICKUPS_MAX := 20
+## Doors: reach to open or shut one, and how far from its doorway everyone must be to shut it.
+const DOOR_REACH := 1.8
+const DOOR_CLEAR := 0.6
 ## A primary weapon chosen this soon after a spawn is handed over at once (msec).
 const CHOOSE_GRACE_MS := 6000
 ## Spawning: enemies further than this count as far enough; a point with someone within
@@ -444,6 +447,11 @@ func _rpc_hello(version: Variant) -> void:
 	for pid: int in _pickups:
 		var pk: Dictionary = _pickups[pid]
 		_rpc_pickup_add.rpc_id(id, pid, pk["kind"], pk["ammo"], pk["reserve"], pk["pos"], randf() * TAU)
+	# Doors shut so far (the client's town was built with every door open).
+	if map is TownMap:
+		for i in (map as TownMap).doors_list.size():
+			if not (map as TownMap).doors_list[i]["open"]:
+				_rpc_door.rpc_id(id, i, false)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -536,7 +544,9 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	var res := p.simulate(f, dt)
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
-		_server_pick_up(p)
+		# A weapon in reach first, else a door.
+		if not _server_pick_up(p):
+			_server_use_door(p)
 	p.set_meta("use_held", use)
 	# One shot is `pellets` aims (a shotgun's): one sound and one hit marker for them all.
 	var per: int = maxi(res.get("pellets", 1), 1)
@@ -709,7 +719,7 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
 
 ## Server: `p` pressed USE: the nearest weapon on the ground in reach comes into the hands, and
 ## the one carried is left in its place.
-func _server_pick_up(p: NetPlayer) -> void:
+func _server_pick_up(p: NetPlayer) -> bool:
 	var best := -1
 	var best_d := PICKUP_REACH
 	for pid: int in _pickups:
@@ -719,12 +729,50 @@ func _server_pick_up(p: NetPlayer) -> void:
 			best = pid
 			best_d = d
 	if best < 0:
-		return
+		return false
 	var pk: Dictionary = _pickups[best]
 	var dropped := p.loadout.take(pk["kind"], pk["ammo"], pk["reserve"])
 	_remove_pickup(best)
 	_rpc_pickup_remove.rpc(best)
 	_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
+	return true
+
+
+# --- Doors -------------------------------------------------------------------
+
+## Server: `p` pressed USE by a door: it opens or shuts (not shut on someone in the doorway).
+func _server_use_door(p: NetPlayer) -> void:
+	var town := map as TownMap
+	if town == null:
+		return
+	var i := town.door_near(p.global_position, DOOR_REACH)
+	if i < 0:
+		return
+	var open := not bool(town.doors_list[i]["open"])
+	if not open:
+		var mid := town.door_middle(i)
+		for id in players:
+			var o: NetPlayer = players[id]
+			if o.alive and Vector2(o.global_position.x - mid.x, o.global_position.z - mid.z).length() < DOOR_CLEAR:
+				return
+	town.set_door(i, open, not is_server_only())
+	_rpc_door.rpc(i, open)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_door(i: int, open: bool) -> void:
+	var town := map as TownMap
+	if town:
+		town.set_door(i, open, true)
+
+
+## The door the local player could open or shut, as {"i", "open"} (empty: none in reach).
+func door_in_reach() -> Dictionary:
+	var town := map as TownMap
+	if town == null or local_player == null or not local_player.alive:
+		return {}
+	var i := town.door_near(local_player.global_position, DOOR_REACH)
+	return {} if i < 0 else {"i": i, "open": town.doors_list[i]["open"]}
 
 
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:

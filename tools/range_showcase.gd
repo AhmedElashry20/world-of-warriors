@@ -4,7 +4,7 @@ extends Node
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
 ## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
-## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, wall_hip and
+## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, door_open, door_shut, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
 ## The player's saved settings are not changed.
 
@@ -222,6 +222,7 @@ func _run() -> void:
 		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
 	await _pickup_views(r, bot)
 	await _window_views(r, bot)
+	await _door_views(r, bot)
 	await _wall_views(r, bot)
 	print("SHOWCASE DONE")
 	get_tree().process_frame.disconnect(keep_open)
@@ -339,3 +340,29 @@ func _window_views(r: Node, bot: Dictionary) -> void:
 	await _wait(1.0)
 	await _shot("window_landed")
 	print("  showcase window dive: %s" % ("inside" if (at.affine_inverse() * me.global_position).z < d * 0.5 - NajdiHouse.WALL_T else "still outside"))
+
+
+## In the town: in front of the nearest open house's door, open, then shut with F.
+func _door_views(r: Node, bot: Dictionary) -> void:
+	var town := r.map as TownMap
+	if town == null or town.doors_list.is_empty():
+		return
+	var best := 0
+	for i in town.doors_list.size():
+		if town.door_middle(i).length() < town.door_middle(best).length():
+			best = i
+	var at: Transform3D = town.open_houses[best]["at"]
+	var mid := town.door_middle(best)
+	var front := at.basis * Vector3.BACK
+	var me: NetPlayer = r.local_player
+	me.global_position = mid + front * 1.6 + at.basis * Vector3(0.6, 0, 0) + Vector3(0, 0.05, 0)
+	var dir := (mid - me.global_position).normalized()
+	bot["yaw"] = atan2(-dir.x, -dir.z)
+	bot["pitch"] = -0.05
+	await _wait(0.8)
+	await _shot("door_open")
+	bot["buttons"] = NetInput.USE
+	await _wait(0.1)
+	bot["buttons"] = 0
+	await _wait(0.6)
+	await _shot("door_shut")

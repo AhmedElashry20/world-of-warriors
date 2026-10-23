@@ -233,7 +233,7 @@ range.version_mismatch,The server runs a different version,السيرفر يعم
 range.players,Players: {n},اللاعبون: {n}
 range.ping,Ping: {ms} ms,البينج: {ms} ms
 range.fps,{fps} FPS,{fps} إطار/ث
-range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · 1/2 أو العجلة لتبديل السلاح · G للقنبلة (دوس مطوّل وسيب عشان ترمي) · B السلاح الأساسي · F التقاط سلاح · Tab للنتائج · Esc للقائمة
+range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon / door · Tab scores · Esc menu,WASD للحركة · Shift للجري · C للانحناء (وللانزلاق وإنت بتجري) · Z للانبطاح · Q/E للميل · Space للقفز والتسلق · الزر الأيسر للضرب · الأيمن للتصويب · R لإعادة التلقيم · 1/2 أو العجلة لتبديل السلاح · G للقنبلة (دوس مطوّل وسيب عشان ترمي) · B السلاح الأساسي · F التقاط سلاح / باب · Tab للنتائج · Esc للقائمة
 range.resume,Resume,متابعة
 range.leave,Leave the range,مغادرة الميدان
 range.health,Health,الصحة
@@ -273,3 +273,5 @@ compass.sw,SW,ج غ
 compass.w,W,غرب
 compass.nw,NW,ش غ
 range.pickup,"{key}  Pick up: {w}","{key}  التقط: {w}"
+range.door_open,"{key}  Open the door","{key}  افتح الباب"
+range.door_close,"{key}  Shut the door","{key}  اقفل الباب"

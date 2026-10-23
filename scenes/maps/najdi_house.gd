@@ -21,6 +21,8 @@ const STAIR_W := 1.1
 const WALL_T := 0.4
 const DOOR_W := 1.15
 const DOOR_H := 2.25
+## How far an open door is swung inwards (radians).
+const DOOR_OPEN := deg_to_rad(80.0)
 const ROOF_T := 0.3
 ## Open houses' windows: real openings, wider and lower than the solid houses' small ones, so the
 ## sun falls in; a wooden lattice in each.
@@ -197,6 +199,12 @@ static func yard(parent: Node3D, batch: MeshBatch, at: Transform3D, spec: Dictio
 	var swing := Basis(Vector3.UP, deg_to_rad(-65.0))
 	batch.add_box(wood, Transform3D(at.basis * swing, at.origin + at.basis * (hinge + swing * Vector3(YARD_GATE * 0.45, 0.85, 0.0))), Vector3(YARD_GATE * 0.9, 1.7, 0.06), Color(0.72, 0.62, 0.5))
 	return body
+
+
+## Where an open house's door hangs (house space): the hinge on the left of the doorway, in the
+## middle of the wall; the leaf runs along +X from it when shut and turns DOOR_OPEN inwards to open.
+static func door_hinge(w: float, d: float, dx: float) -> Vector3:
+	return Vector3(dx - DOOR_W * 0.5 + 0.04, 0.0, d * 0.5 - WALL_T * 0.5)
 
 
 ## Where the yard's gate is along the back wall (house-space x), from the house's place.
@@ -443,11 +451,7 @@ static func _open_inside(batch: MeshBatch, put: Callable, p: Material, at: Trans
 		for k in steps:
 			var top := (k + 1) * RISE
 			put.call(p, Vector3(cx, top * 0.5, st["z0"] - (k + 0.5) * RUN), Vector3(INNER_STAIR_W, top, RUN), WHITEWASH, MeshBatch.BOTTOM)
-	# The door, swung in against the front wall from its hinge on the left of the doorway.
-	var hinge := Vector3(dx - DOOR_W * 0.5 + 0.05, 0.0, d * 0.5 - t)
-	var swing := Basis(Vector3.UP, deg_to_rad(80.0))
-	var leaf := Transform3D(at.basis * swing, at.origin + at.basis * (hinge + swing * Vector3(0.55, 1.12, -0.04)))
-	batch.add_box(lit_wood, leaf, Vector3(1.1, 2.24, 0.07), Color(0.78, 0.72, 0.66))
+	# (The door itself is a moving part: TownMap makes it, see door_hinge.)
 
 
 ## Palm-trunk beams across the shorter span every 0.55 m under a frond mat, at `mat_y`, leaving

@@ -239,3 +239,28 @@ func test_yards() -> void:
 	check(bad.is_empty(), "every yard: climbable walls, an open gate, clear inside and behind %s" % [bad.slice(0, 4)])
 	check(NajdiHouse.YARD_H < FpsMovement.CLIMB_MAX and NajdiHouse.YARD_H > FpsMovement.VAULT_MAX, "yard walls are climbed by the hands, not vaulted")
 	town.free()
+
+
+## The doors of the open houses: one each, open at first (the doorway clear); shut, the leaf
+## fills the doorway; open again, it is clear.
+func test_doors() -> void:
+	var town := TownMap.new()
+	town.build(true)
+	check(town.doors_list.size() == town.open_houses.size(), "every open house has a door (%d)" % town.doors_list.size())
+	var in_doorway := func(i: int) -> bool:
+		var body: StaticBody3D = (town.doors_list[i]["pivot"] as Node3D).get_child(0)
+		var col: CollisionShape3D = body.get_child(0)
+		var xf: Transform3D = (town.doors_list[i]["pivot"] as Node3D).transform * body.transform * col.transform
+		var local := xf.affine_inverse() * (town.door_middle(i) + Vector3(0, 1.0, 0))
+		var half: Vector3 = (col.shape as BoxShape3D).size * 0.5 + Vector3(0.05, 0.05, 0.1)
+		return absf(local.x) < half.x and absf(local.y) < half.y and absf(local.z) < half.z
+	var ok := true
+	for i in town.doors_list.size():
+		ok = ok and not in_doorway.call(i)
+		town.set_door(i, false)
+		ok = ok and in_doorway.call(i)
+		town.set_door(i, true)
+		ok = ok and not in_doorway.call(i)
+	check(ok, "open, the doorway is clear; shut, the leaf fills it; open again, clear")
+	check(town.door_near(town.door_middle(3) + Vector3(0.5, 0, 0), 1.8) == 3, "the door by you is the one found")
+	town.free()

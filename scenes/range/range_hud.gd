@@ -186,8 +186,12 @@ func _process(dt: float) -> void:
 		_ammo.modulate = Color(1, 0.45, 0.35) if w.ammo <= 5 else Color.WHITE
 		_reserve.text = "/ %d   ● %d" % [w.reserve, p.loadout.grenades]
 		var reach: Dictionary = session.pickup_in_reach()
-		_prompt.text = Loc.fmt("range.pickup", {"key": "✋" if session.touch else "F",
-			"w": tr(session.weapon_datas[reach["kind"]].name_key)}) if not reach.is_empty() else ""
+		var key := "✋" if session.touch else "F"
+		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(session.weapon_datas[reach["kind"]].name_key)}) if not reach.is_empty() else ""
+		if reach.is_empty():
+			var door: Dictionary = session.door_in_reach()
+			if not door.is_empty():
+				_prompt.text = Loc.fmt("range.door_close" if door["open"] else "range.door_open", {"key": key})
 		# The weapon in the hands, and what it is doing.
 		_state.text = tr("range.reloading") if w.is_reloading() else tr(w.data.name_key)
 		_hp_bar.value = p.hp
