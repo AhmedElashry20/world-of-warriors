@@ -1,0 +1,54 @@
+class_name AudioSetup
+extends RefCounted
+## The audio buses, made at startup (as InputSetup does for controls), so every scene and test
+## finds the same layout:
+##   Master    a limiter last, so a grenade next to gunfire does not clip
+##   SFX       weapons, impacts, steps: a room reverb that is dry outdoors and opens up indoors
+##   Ambience  wind and crowd: a low-pass that closes indoors (heard through the walls)
+##   UI        hit markers and menu sounds, untouched by the room
+## Volumes per bus come from Settings.
+
+const SFX := "SFX"
+const AMBIENCE := "Ambience"
+const UI := "UI"
+## Effect slots (by index on their bus).
+const SFX_REVERB := 0
+const AMBIENCE_LOWPASS := 0
+
+
+static func ensure() -> void:
+	if AudioServer.get_bus_index(SFX) >= 0:
+		return
+	var master := AudioServer.get_bus_index("Master")
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -0.5
+	AudioServer.add_bus_effect(master, limiter)
+	for bus_name in [SFX, AMBIENCE, UI]:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus_name)
+		AudioServer.set_bus_send(i, "Master")
+	var reverb := AudioEffectReverb.new()
+	reverb.room_size = 0.35
+	reverb.damping = 0.6
+	reverb.spread = 0.8
+	reverb.predelay_msec = 12.0
+	reverb.dry = 1.0
+	reverb.wet = 0.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), reverb)
+	var lowpass := AudioEffectLowPassFilter.new()
+	lowpass.cutoff_hz = 20000.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(AMBIENCE), lowpass)
+
+
+## How the room sounds: 0 open air, 1 inside a house (reverb, ambience muffled); a covered souq
+## is in between.
+static func set_enclosure(amount: float) -> void:
+	var sfx := AudioServer.get_bus_index(SFX)
+	var amb := AudioServer.get_bus_index(AMBIENCE)
+	if sfx < 0 or amb < 0:
+		return
+	var reverb := AudioServer.get_bus_effect(sfx, SFX_REVERB) as AudioEffectReverb
+	reverb.wet = 0.28 * amount
+	var lowpass := AudioServer.get_bus_effect(amb, AMBIENCE_LOWPASS) as AudioEffectLowPassFilter
+	lowpass.cutoff_hz = lerpf(20000.0, 900.0, pow(amount, 0.5))

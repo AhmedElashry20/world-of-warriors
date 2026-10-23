@@ -73,6 +73,8 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 |---|---|
 | Dry grass tuft texture and mesh | Generated in code (`RangeMap._tuft_texture`, `_tuft_mesh`) |
 | Desert terrain heightmap | Generated from fixed-seed noise (`RangeMap.height_at`) |
+| `assets/audio/weapons/explosion_*.wav`, `grenade_bounce_*.wav`, `pin_pull.wav`, `pump.wav`, `shell_in.wav` | Synthesised by `tools/audio/make_explosion_sounds.py` (2026-10-23) |
+| `assets/audio/ambience/wind.wav`, `crowd.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
 
 ## Our own generated assets (2026-10-20)
 

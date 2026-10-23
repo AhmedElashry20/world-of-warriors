@@ -40,6 +40,8 @@ func _ready() -> void:
 	_fov = _slider("settings.fov", 60.0, 100.0, 1.0, Settings.fov, "fov")
 	_scale = _slider("settings.render_scale", 0.5, 1.0, 0.05, Settings.render_scale, "render_scale")
 	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
+	_slider("settings.sfx_volume", 0.0, 1.0, 0.05, Settings.sfx_volume, "sfx_volume")
+	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
 
 	var inv := CheckBox.new()
 	inv.text = "settings.invert_y"

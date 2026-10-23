@@ -200,6 +200,9 @@ func _ready() -> void:
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
+		var amb := Ambience.new()
+		amb.session = self
+		add_child(amb)
 		add_child(AirFx.new())
 		_haze = HeatHaze.new()
 		add_child(_haze)
@@ -250,7 +253,7 @@ func ping_ms() -> int:
 
 func ui_sound(sound: String, volume_db: float = 0.0) -> void:
 	if _fx:
-		_fx.play_2d(sound, volume_db)
+		_fx.play_ui(sound, volume_db)
 
 
 func _set_status(key: String) -> void:

@@ -674,3 +674,33 @@ two-storey houses with an inside stair, and the covered souq street.
 - Screens: `docs/screens/2026-10-23_houses/two_floor_stair.jpg`, `two_floor_upstairs.jpg`.
 - Not used: weapon videos from a Facebook page the owner linked (no clear licence, and footage is
   not a game asset); usable only as a look reference.
+
+## 2026-10-23 — Stage 6: audio buses and ambience (branch stage-6-audio)
+
+Completed:
+- `AudioSetup` (core/audio_setup.gd), made at startup by Settings: buses SFX (room reverb, dry
+  outdoors), Ambience (low-pass), UI (out of the room), and a hard limiter on Master.
+  `set_enclosure(0..1)` opens the reverb and closes the ambience low-pass.
+- Settings: separate volumes for weapons/effects and for ambience (sliders in the settings panel,
+  saved; EN/AR strings). Range sounds go to SFX; hit markers and kill confirms to UI.
+- Ambience (`scenes/range/ambience.gd`): wind everywhere (quieter inside), a crowd at the covered
+  souq and at the market square (3D sources), and the listener's spot classed four times a second:
+  open, covered (a roof, open sides) or inside (a roof and walls round: 7 of 8 directions, rays at
+  two heights so windows and doorways are not taken for gaps). Seen in the town: by a house door
+  open, every spot inside an open house (by the door, middle, by the stair, upstairs) inside,
+  under the souq roof covered, at its entrance open. First try said "covered" in big rooms and by
+  the door (rays too short, and they escaped through windows and doorways): fixed and tested.
+- Sounds synthesised (our own, `tools/audio/make_ambience.py`): a 24 s wind loop (gusts, brighter
+  when strong, a whistle on the strongest, a rumble under) and a 20 s market crowd (12 voices in
+  syllables through moving vowel formants, pauses, distance and a little room). Both loop without a
+  seam (checked: the step across the loop point is smaller than the 99.9th percentile step).
+
+Results:
+- Unit `89 tests, 0 failed` (new: buses and effects, enclosure on/off, ensure() idempotent; the
+  ambience loops loop over their whole length).
+- MOVEMENT `23 checks, 0 failed` (new: inside a house, just inside the door, upstairs: inside; under
+  a roof on posts: covered; open field: open). NET 41/0, MATCH 20/0, BOT 9/0.
+- No pictures for this step (it is sound); nobody has listened yet: the owner should.
+
+Known: the crowd is synthesised and may sound artificial; a recorded CC0 souq ambience would be
+better (needs a download approval).

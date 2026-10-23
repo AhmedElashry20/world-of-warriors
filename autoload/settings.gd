@@ -17,9 +17,13 @@ var graphics: int = 1
 ## Share of the screen resolution the 3D view is drawn at (0.5..1), on top of the tier's own.
 var render_scale: float = 1.0
 var master_volume: float = 0.8
+## Shares of the master volume for gunfire and effects, and for wind and crowd (AudioSetup buses).
+var sfx_volume: float = 1.0
+var ambience_volume: float = 0.8
 
 
 func _ready() -> void:
+	AudioSetup.ensure()
 	_ensure_translations()
 	load_settings()
 	var forced := String(GameState.cli.get("lang", ""))
@@ -43,6 +47,8 @@ func load_settings() -> void:
 	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, 3)
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
 	master_volume = clampf(_num(cf.get_value("audio", "master_volume", master_volume), master_volume), 0.0, 1.0)
+	sfx_volume = clampf(_num(cf.get_value("audio", "sfx_volume", sfx_volume), sfx_volume), 0.0, 1.0)
+	ambience_volume = clampf(_num(cf.get_value("audio", "ambience_volume", ambience_volume), ambience_volume), 0.0, 1.0)
 
 
 func save_settings() -> void:
@@ -54,13 +60,17 @@ func save_settings() -> void:
 	cf.set_value("video", "graphics", graphics)
 	cf.set_value("video", "render_scale", render_scale)
 	cf.set_value("audio", "master_volume", master_volume)
+	cf.set_value("audio", "sfx_volume", sfx_volume)
+	cf.set_value("audio", "ambience_volume", ambience_volume)
 	cf.save(PATH)
 
 
 func apply() -> void:
 	TranslationServer.set_locale(language)
-	var bus := AudioServer.get_bus_index("Master")
-	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(master_volume, 0.0001)))
+	for pair: Array in [["Master", master_volume], [AudioSetup.SFX, sfx_volume], [AudioSetup.AMBIENCE, ambience_volume]]:
+		var bus := AudioServer.get_bus_index(pair[0])
+		if bus >= 0:
+			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(pair[1], 0.0001)))
 	changed.emit()
 
 
@@ -81,6 +91,10 @@ func set_value(key: String, value: Variant) -> void:
 			render_scale = clampf(float(value), 0.5, 1.0)
 		"master_volume":
 			master_volume = clampf(float(value), 0.0, 1.0)
+		"sfx_volume":
+			sfx_volume = clampf(float(value), 0.0, 1.0)
+		"ambience_volume":
+			ambience_volume = clampf(float(value), 0.0, 1.0)
 		_:
 			push_warning("Unknown setting: %s" % key)
 			return

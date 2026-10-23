@@ -47,6 +47,8 @@ var _voices2d: Array[AudioStreamPlayer] = []
 var _steps: Array[AudioStreamPlayer3D] = []
 var _step_i := 0
 var _voice2d_i := 0
+## Hit markers and kill confirms: on the UI bus, out of the room's reverb.
+var _ui_voice: AudioStreamPlayer
 var _flashes: Array = []
 ## Light thrown on the ground by muzzle flashes: [quad, time left].
 var _pools: Array = []
@@ -142,6 +144,7 @@ func _ready() -> void:
 		# Steps carry about 25 m.
 		v.unit_size = 3.0
 		v.max_distance = 30.0
+		v.bus = AudioSetup.SFX
 		add_child(v)
 		_steps.append(v)
 	for i in MAX_VOICES_3D:
@@ -150,12 +153,17 @@ func _ready() -> void:
 		v.max_distance = 400.0
 		v.attenuation_filter_cutoff_hz = 6000.0
 		v.attenuation_filter_db = -18.0
+		v.bus = AudioSetup.SFX
 		add_child(v)
 		_voices3d.append(v)
 	for i in MAX_VOICES_2D:
 		var v := AudioStreamPlayer.new()
+		v.bus = AudioSetup.SFX
 		add_child(v)
 		_voices2d.append(v)
+	_ui_voice = AudioStreamPlayer.new()
+	_ui_voice.bus = AudioSetup.UI
+	add_child(_ui_voice)
 
 
 ## Draws one of each effect, tiny, in front of the camera so every shader compiles at spawn
@@ -430,6 +438,16 @@ func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, p
 	v.volume_db = volume_db
 	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
+
+
+## A sound for the player's own interface (hit marker, kill): not part of the world's room.
+func play_ui(sound: String, volume_db: float = 0.0) -> void:
+	var s: AudioStream = _sounds.get(sound)
+	if s == null or _ui_voice == null:
+		return
+	_ui_voice.stream = s
+	_ui_voice.volume_db = volume_db
+	_ui_voice.play()
 
 
 ## One footstep at `at`: sand or stone, at the given loudness.

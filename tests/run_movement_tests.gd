@@ -95,6 +95,16 @@ func _run() -> void:
 	p = await _player(house_at + Vector3(0.0, NajdiHouse.FLOOR_H + 0.05, (st["z0"] + st["z1"]) * 0.5))
 	_hold(p, Vector2(-1, 0), 0, 2.5)
 	check(p.global_position.y > NajdiHouse.FLOOR_H - 0.15 and p.global_position.x - house_at.x > st["x1"], "the rail keeps a player from falling into the stair opening (y %.2f, x %.2f, rail at %.2f)" % [p.global_position.y, p.global_position.x - house_at.x, st["x1"]])
+
+	# How a spot sounds: inside the house, under a roof on posts (open sides), in the open.
+	_box(Vector3(-60, 3.6, 60), Vector3(8, 0.1, 8))
+	await physics_frame
+	var space := _world.get_world_3d().direct_space_state
+	check(Ambience.classify(space, house_at + Vector3(0, 1.6, 0)) == "inside", "inside the house sounds inside")
+	check(Ambience.classify(space, house_at + Vector3(1.5, 1.6, 4.0)) == "inside", "just inside the door it sounds inside too")
+	check(Ambience.classify(space, house_at + Vector3(2.0, NajdiHouse.FLOOR_H + 1.6, -3.0)) == "inside", "upstairs sounds inside")
+	check(Ambience.classify(space, Vector3(-60, 1.6, 60)) == "covered", "under a roof with open sides sounds covered")
+	check(Ambience.classify(space, Vector3(-60, 1.6, -60)) == "open", "the open field sounds open")
 	_finish()
 
 

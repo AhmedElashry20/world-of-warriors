@@ -21,3 +21,30 @@ func test_every_chosen_sound_exists() -> void:
 		for hard in [false, true]:
 			var name := RangeFx.step_sound(hard)
 			check(sounds.has(name) and name.begins_with("footstep_concrete_" if hard else "footstep_snow_"), "step %s exists" % name)
+
+
+## The buses: SFX with a room reverb, Ambience with a low-pass, UI apart, a limiter on Master;
+## enclosing the listener opens the reverb and muffles the ambience.
+func test_audio_buses() -> void:
+	AudioSetup.ensure()
+	var sfx := AudioServer.get_bus_index(AudioSetup.SFX)
+	var amb := AudioServer.get_bus_index(AudioSetup.AMBIENCE)
+	check(sfx > 0 and amb > 0 and AudioServer.get_bus_index(AudioSetup.UI) > 0, "SFX, Ambience and UI buses exist")
+	check(AudioServer.get_bus_effect(sfx, AudioSetup.SFX_REVERB) is AudioEffectReverb, "SFX has the room reverb")
+	check(AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) is AudioEffectHardLimiter, "Master ends in a limiter")
+	AudioSetup.set_enclosure(1.0)
+	var rv := AudioServer.get_bus_effect(sfx, AudioSetup.SFX_REVERB) as AudioEffectReverb
+	var lp := AudioServer.get_bus_effect(amb, AudioSetup.AMBIENCE_LOWPASS) as AudioEffectLowPassFilter
+	check(rv.wet > 0.2 and lp.cutoff_hz < 1500.0, "inside: reverb on (%.2f), ambience muffled (%.0f Hz)" % [rv.wet, lp.cutoff_hz])
+	AudioSetup.set_enclosure(0.0)
+	check(rv.wet == 0.0 and lp.cutoff_hz > 15000.0, "outside: dry, full range")
+	AudioSetup.ensure()
+	check(AudioServer.bus_count == 4, "ensure() twice adds nothing (%d buses)" % AudioServer.bus_count)
+
+
+## The ambience loops load and loop over their whole length.
+func test_ambience_loops() -> void:
+	for path: String in [Ambience.WIND, Ambience.CROWD]:
+		var s := Ambience.looped(path) as AudioStreamWAV
+		check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD and s.loop_end == s.data.size() / 2, "%s loops" % path.get_file())
+		check(s.get_length() > 15.0, "%s is long enough not to be heard repeating (%.0f s)" % [path.get_file(), s.get_length()])

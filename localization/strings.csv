@@ -119,6 +119,8 @@ settings.render_scale,Render resolution,دقة العرض
 settings.mouse_sensitivity,Mouse sensitivity,حساسية الفأرة
 settings.fov,Field of view,مجال الرؤية
 settings.volume,Volume,الصوت
+settings.sfx_volume,Weapons and effects,الأسلحة والمؤثرات
+settings.ambience_volume,Ambience (wind and crowd),الأجواء (الهواء والناس)
 settings.invert_y,Invert vertical look,عكس النظر العمودي
 sheet.summary,Level {level} · Age {age},المستوى {level} · العمر {age}
 sheet.xp,Experience,الخبرة

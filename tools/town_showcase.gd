@@ -57,6 +57,11 @@ func _run() -> void:
 		for v: Array in house_views:
 			await _view(r, bot, v[1], v[2])
 			await _shot(v[0])
+			var amb: Ambience = r.find_children("*", "Ambience", false, false)[0] if not r.find_children("*", "Ambience", false, false).is_empty() else null
+			if amb:
+				print("  sound of %-16s %-8s enclosure %.2f  sfx reverb wet %.2f  ambience low-pass %.0f Hz" % [v[0], amb.place, amb.enclosure,
+					(AudioServer.get_bus_effect(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_REVERB) as AudioEffectReverb).wet,
+					(AudioServer.get_bus_effect(AudioServer.get_bus_index(AudioSetup.AMBIENCE), AudioSetup.AMBIENCE_LOWPASS) as AudioEffectLowPassFilter).cutoff_hz])
 		get_tree().process_frame.disconnect(keep_closed)
 		print("TOWN SHOTS DONE")
 		r.leave()
