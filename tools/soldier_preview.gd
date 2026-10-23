@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the third-person soldier on its own from a few angles, for quick checks of the
 ## model, materials, animation and rifle IK.
-##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch] [teams] [slot]
+##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch] [teams] [slot] [action]
 ## `teams` (e.g. "-1,0,1") lines up one soldier per team camo, 1 m apart, the first in the middle
 ## of the frame as without it.
 
@@ -44,6 +44,9 @@ func _run() -> void:
 	await process_frame
 	for s in soldiers:
 		s.set_weapon(int(args[4]) if args.size() > 4 else 0)
+		# An arm move (cook, throw, climb) in full.
+		if args.size() > 5:
+			s.set_action(args[5], 1.0)
 	var cam := Camera3D.new()
 	cam.fov = 40
 	world.add_child(cam)

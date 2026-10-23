@@ -87,6 +87,12 @@ var _slot := 0
 var _held := 0
 var _right_target: Marker3D
 var _left_target: Marker3D
+## Where the hands rest on the weapon in the hands (aim pivot space), set by set_weapon.
+var _right_rest := Vector3.ZERO
+var _left_rest := Vector3.ZERO
+## A move the arms make instead of holding the weapon (see set_action) and how far into it.
+var _arm := ""
+var _arm_amount := 0.0
 var _ik: TwoBoneIK3D
 ## Physical bones, built on the first death.
 var _ragdoll: PhysicalBoneSimulator3D
@@ -162,6 +168,8 @@ func set_weapon(index: int) -> void:
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
 	_right_target.position = (PISTOL_CENTRE + PISTOL_RIGHT_HAND if slot == 1 else RIGHT_HAND) - rifle_hold
 	_left_target.position = (PISTOL_CENTRE + PISTOL_LEFT_HAND if slot == 1 else LEFT_HAND) - rifle_hold
+	_right_rest = _right_target.position
+	_left_rest = _left_target.position
 
 
 ## Speed in m/s along the ground, crouch 0..1, aim pitch in radians, and how far the model is
@@ -186,6 +194,39 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0) -> 
 		# `counter_tilt` keeps it level when the whole model lies down (prone).
 		_aim_pivot.position.y = lerpf(1.4, 0.98, crouch)
 		_aim_pivot.rotation.x = pitch + counter_tilt
+		_apply_action()
+
+
+## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
+## (the arm come over and forward), "climb" (both hands up on a ledge, the weapon hanging muzzle
+## down); "" holds the weapon. `amount` 0..1 blends the move in.
+func set_action(action: String, amount: float) -> void:
+	_arm = action
+	_arm_amount = clampf(amount, 0.0, 1.0) if action != "" else 0.0
+
+
+## Hand places of each move, in the model's space (facing -Z, feet at the origin).
+const ACTION_HANDS := {
+	"cook": [Vector3(0.24, 1.72, 0.24), Vector3()],
+	"throw": [Vector3(0.12, 1.45, -0.6), Vector3()],
+	"climb": [Vector3(0.24, 1.98, -0.38), Vector3(-0.24, 1.98, -0.38)],
+}
+
+
+func _apply_action() -> void:
+	if _right_target == null:
+		return
+	_right_target.position = _right_rest
+	_left_target.position = _left_rest
+	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
+		return
+	var hands: Array = ACTION_HANDS[_arm]
+	if _arm == "climb":
+		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
+	var to_pivot := _aim_pivot.transform.affine_inverse()
+	_right_target.position = _right_rest.lerp(to_pivot * (hands[0] as Vector3), _arm_amount)
+	if hands[1] != Vector3():
+		_left_target.position = _left_rest.lerp(to_pivot * (hands[1] as Vector3), _arm_amount)
 
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
@@ -482,6 +523,8 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_aim_pivot.add_child(left_target)
 	_right_target = right_target
 	_left_target = left_target
+	_right_rest = right_target.position
+	_left_rest = left_target.position
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.5, 0.85, 0.15)
 	add_child(right_pole)

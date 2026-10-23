@@ -1303,6 +1303,12 @@ func _interpolate_remotes(dt: float) -> void:
 		p.hp = sb[NetPlayer.S_HP]
 		# Which weapon they hold (and how far it is drawn), for their model.
 		p.loadout.from_array(sb[NetPlayer.S_WEAPON])
+		# A climb or a dive in progress (for the arms of their model).
+		var v: Array = sb[NetPlayer.S_VAULT]
+		p.vault_left = v[0] if v.size() == 6 else 0.0
+		if v.size() == 6:
+			p.vault_dive = v[4] == 1
+			p.vault_total = v[5]
 
 
 # --- Shared -----------------------------------------------------------------

@@ -401,6 +401,7 @@ func _process(dt: float) -> void:
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
 		_soldier.set_weapon(loadout.held_index())
+		_soldier.set_action(_arm_action(), _arm_amount())
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
@@ -482,6 +483,29 @@ func _build_visual() -> void:
 		_soldier = SoldierModel.new()
 		_soldier.team = team
 		_visual.add_child(_soldier)
+
+
+## What the arms are doing instead of holding the weapon, for the third-person model.
+func _arm_action() -> String:
+	if vault_left > 0.0 and not vault_dive and vault_total > FpsMovement.VAULT_TIME:
+		return "climb"
+	if loadout.cook > 0.0:
+		return "cook"
+	if loadout.throw_left > 0.0:
+		return "throw"
+	return ""
+
+
+func _arm_amount() -> float:
+	match _arm_action():
+		"climb":
+			# Hands up at once, let go as the body comes over the edge.
+			return clampf(vault_left / vault_total * 2.5, 0.0, 1.0)
+		"cook":
+			return clampf(loadout.cook * 6.0, 0.0, 1.0)
+		"throw":
+			return clampf(loadout.throw_left / Loadout.THROW_RECOVER * 1.5, 0.0, 1.0)
+	return 0.0
 
 
 func set_team(t: int) -> void:

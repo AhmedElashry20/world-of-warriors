@@ -869,3 +869,16 @@ Next (owner's request): jumping through windows, then more moves.
   open the doorway is clear, shut the leaf fills it, open again clear.
 - Tests: unit 96/0, MATCH 23/0, NET 47/0, BOT 9/0, MOVEMENT 29/0.
 - Screens: `docs/screens/2026-10-23_actions/door_open.jpg`, `door_shut.jpg`.
+
+### Same day — Other players see the moves (third-person arms)
+
+- `SoldierModel.set_action`: the arms leave the weapon for a move, by IK on the hand targets:
+  "cook" (the right hand drawn back behind the head with a grenade), "throw" (over and forward),
+  "climb" (both hands up on the ledge, the weapon hanging muzzle down). `NetPlayer` picks the move
+  from the loadout (cook, throw recovery) and the vault (a climb longer than a vault), blended in
+  and out; remote players now also take the climb/dive state from the snapshot. The dive already
+  shows as the body lying level (prone stance).
+- Seen in `tools/soldier_preview.gd` (new 6th argument: the move):
+  `docs/screens/2026-10-23_actions/third_person_cook_throw_climb.jpg`.
+- Tests: unit 96/0, NET 47/0, MATCH 23/0, BOT 9/0, MOVEMENT 29/0.
+- Not yet: a grenade drawn in the hand of the third-person model.
