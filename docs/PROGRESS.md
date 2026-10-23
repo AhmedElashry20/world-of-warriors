@@ -918,3 +918,17 @@ Next (owner's request): jumping through windows, then more moves.
   `docs/screens/2026-10-23_actions/door_sounds_spectrogram.jpg`. I cannot listen to them: the owner
   should, and say if the creak is too much.
 - Tests: unit 96/0, MATCH 25/0, NET 47/0 (correction 0.000 m), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The controls line no longer covers the scope
+
+- The controls line along the bottom fades out while aiming down sights (gone by the time a scope
+  fills the view, `SCOPE_IN`) and comes back when the weapon is lowered. It also has a dark
+  outline now: the pale text was hard to read over sunlit sand.
+- Screens: `docs/screens/2026-10-23_hud/scope_hint_before_after.jpg` (top left before: the line
+  across the scope; top right after; bottom: hip fire, the line still there),
+  `hint_outline_before_after.jpg`, `dmr_scope_clean.jpg`.
+- The bot-and-door check failed once in the full run (5 s wait, state INVESTIGATE); four reruns
+  passed with the bot 0.40-0.46 m from the doorway, blocked, opening it. Likely the simulation
+  running behind real time under load: the wait is now 8 s and the message carries the bot's
+  distance and blocked state. Not proven.
+- Tests: unit 96/0, NET 47/0 (correction 0.000 m), MATCH 25/0 (after the change), BOT 9/0, MOVEMENT 29/0.

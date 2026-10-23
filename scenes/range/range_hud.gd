@@ -9,6 +9,8 @@ const HITMARK_TIME := 0.28
 const HURT_ARC_TIME := 1.2
 ## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
 const SCOPE_IN := 0.85
+## The line of controls along the bottom.
+var _hint: Label
 ## Red at the screen edges: stronger with each hit, and a slow pulse while health is low.
 const VIGNETTE := """
 shader_type canvas_item;
@@ -94,6 +96,10 @@ func _ready() -> void:
 	_hp_bar = UIKit.bar(Color("d9d2c3"), 10.0, NetPlayer.MAX_HP)
 	hp_box.add_child(_hp_bar)
 	var hint := UIKit.label("range.hint", &"Caption")
+	_hint = hint
+	# A dark edge so the pale text still reads over sunlit sand.
+	hint.add_theme_constant_override("outline_size", 4)
+	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -177,6 +183,9 @@ func _on_hit(head: bool, killed: bool) -> void:
 
 func _process(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
+	# The controls line gives way to the sights: gone by the time a scope fills the view.
+	var aimed: NetPlayer = session.local_player
+	_hint.modulate.a = 1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0)
 	_damage_t = maxf(_damage_t - dt, 0.0)
 	_notice_t = maxf(_notice_t - dt, 0.0)
 	var p: NetPlayer = session.local_player
