@@ -1267,3 +1267,20 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   from outside the project reads them (Riyadh 298 buildings / 158 streets, Cairo 1530 / 651,
   Damascus 1120 / 126, Dubai 366 / 272, Abu Dhabi 243 / 523).
 - No screenshots: a build setting, proven by reading the pack.
+
+### Same day — Palms and street lamps along the city streets
+
+- `CityMap._street_props`: along every street 9 m wide or more, both sides, 1.2 m past the kerb,
+  every 15 m where the spot is clear of buildings: a date palm or a street lamp (the share of palms
+  by city: 60% in Riyadh and Dubai, 50% Abu Dhabi, 25% Cairo, 15% Damascus; chosen by place, so the
+  same everywhere). Procedural meshes: a 6.8 m palm with a ringed trunk leaning a little and 14
+  arching fronds (two-sided), a 6 m lamp with an arm over the street. Trunks and poles are solid.
+  Drawn as multimeshes per 100 m chunk, palms to 250 m and lamps to 160 m.
+- Riyadh 440 palms and 304 lamps, Dubai 182 and 130. Riyadh frame rate with them (probe, Medium
+  under the usual load): 116.6 / 83.8 / 58.7 fps low / medium / high.
+- The first fronds were too pale; darker now. Screens: `docs/screens/2026-10-24_cities/
+  dubai_palms_lamps.jpg` (rows of palms along Al Fahidi's streets, people in front).
+- The showcase shot no landmarks in Riyadh this time: its landmarks lie outside the fighting area
+  now, and the street points are only inside it (to be changed: shoot landmarks from the street
+  graph of the whole district).
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

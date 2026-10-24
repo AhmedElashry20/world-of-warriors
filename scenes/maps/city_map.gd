@@ -32,6 +32,8 @@ var team_spawns: Array = [[], []]
 var _half := Vector2(200, 200)
 ## The middle of the fighting area: where the district's streets and buildings are densest.
 var _play_centre := Vector2.ZERO
+## How many palms and lamps were placed (for tests and the showcase).
+var props := {}
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
 var _openings: StandardMaterial3D
@@ -65,6 +67,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_streets()
 		_water()
+	_street_props()
 	_bounds()
 	_waypoints()
 
@@ -677,6 +680,177 @@ func _water() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
+
+
+# --- Palms and lamps -------------------------------------------------------------
+
+## Palms and street lamps along the wide streets, on both sides a little past the kerb, every
+## 15 m (palms and lamps taking turns), where the spot is clear of buildings: more palms in Riyadh
+## and the Gulf, few in old Cairo and Damascus. All palms are one multimesh, all lamps another;
+## trunks and poles are solid.
+func _street_props() -> void:
+	var style := String(data.get("style", ""))
+	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15}.get(style, 0.4) as float
+	var palms: Array[Transform3D] = []
+	var lamps: Array[Transform3D] = []
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	var k := 0
+	for st: Dictionary in data["streets"]:
+		if float(st["width"]) < 9.0 or String(st["kind"]) in ["footway", "path", "steps"]:
+			continue
+		var pts: Array = st["pts"]
+		var carry := 7.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			if d < 0.5:
+				continue
+			var dir := (b - a) / d
+			var side := Vector2(dir.y, -dir.x) * (float(st["width"]) * 0.5 + 1.2)
+			var t := carry
+			while t < d:
+				for sgn: float in [-1.0, 1.0]:
+					var spot := a + dir * t + side * sgn
+					if absf(spot.x) > _half.x or absf(spot.y) > _half.y or _in_building(spot) or _in_building(spot + side.normalized() * 0.8 * sgn):
+						continue
+					k += 1
+					var h := hash(Vector2i(roundi(spot.x * 10.0), roundi(spot.y * 10.0)))
+					var is_palm := float(h % 100) / 100.0 < palm_share
+					var basis := Basis(Vector3.UP, float(h % 628) / 100.0)
+					if is_palm:
+						basis = basis.scaled(Vector3.ONE * (0.85 + float((h / 7) % 30) / 100.0))
+						palms.append(Transform3D(basis, Vector3(spot.x, 0, spot.y)))
+					else:
+						# Lamps face the street.
+						var face := atan2(-sgn * side.x, -sgn * side.y)
+						lamps.append(Transform3D(Basis(Vector3.UP, face), Vector3(spot.x, 0, spot.y)))
+					var col := CollisionShape3D.new()
+					var cyl := CylinderShape3D.new()
+					cyl.radius = 0.28 if is_palm else 0.1
+					cyl.height = 6.0
+					col.shape = cyl
+					col.position = Vector3(spot.x, 3.0, spot.y)
+					body.add_child(col)
+				t += 15.0
+			carry = t - d
+	props = {"palms": palms.size(), "lamps": lamps.size()}
+	if server_only:
+		return
+	_instances(_palm_mesh(), palms, 250.0)
+	_instances(_lamp_mesh(), lamps, 160.0)
+
+
+## One multimesh per CHUNK square (so what is off screen is not drawn), none past `far` metres.
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float) -> void:
+	var chunks := {}
+	for x in xforms:
+		var key := Vector2i(floori(x.origin.x / CHUNK), floori(x.origin.z / CHUNK))
+		if not chunks.has(key):
+			chunks[key] = []
+		(chunks[key] as Array).append(x)
+	for key: Vector2i in chunks:
+		var list: Array = chunks[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.visibility_range_end = far
+		add_child(mi)
+
+
+## A date palm about 7 m tall: a trunk in rings narrowing upwards, leaning a little, and a crown
+## of 14 fronds arching out and down (each a strip of leaflets, seen from both sides).
+static func _palm_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var trunk := StandardMaterial3D.new()
+	trunk.albedo_color = Color(0.42, 0.33, 0.24)
+	trunk.roughness = 0.95
+	st.set_material(trunk)
+	var segs := 8
+	var rings := 10
+	var top := 6.8
+	for r in rings:
+		var y0 := top * r / rings
+		var y1 := top * (r + 1) / rings
+		var r0 := lerpf(0.3, 0.2, float(r) / rings) + (0.03 if r % 2 == 0 else 0.0)
+		var r1 := lerpf(0.3, 0.2, float(r + 1) / rings)
+		var lean0 := Vector3(0.04 * y0 * y0 / top, 0, 0)
+		var lean1 := Vector3(0.04 * y1 * y1 / top, 0, 0)
+		for j in segs:
+			var a0 := TAU * j / segs
+			var a1 := TAU * (j + 1) / segs
+			var p0 := lean0 + Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+			var p1 := lean0 + Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+			var p2 := lean1 + Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			var p3 := lean1 + Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+			var n := Vector3(cos((a0 + a1) * 0.5), 0.1, sin((a0 + a1) * 0.5)).normalized()
+			for v in [p0, p2, p1, p0, p3, p2]:
+				st.set_normal(n)
+				st.add_vertex(v)
+	var mesh := st.commit()
+	var leaves := SurfaceTool.new()
+	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.24, 0.32, 0.15)
+	green.roughness = 0.8
+	green.cull_mode = BaseMaterial3D.CULL_DISABLED
+	leaves.set_material(green)
+	var crown := Vector3(0.04 * top, top, 0)
+	for f in 14:
+		var yaw := TAU * f / 14.0 + (0.2 if f % 2 == 0 else 0.0)
+		var out := Vector3(cos(yaw), 0, sin(yaw))
+		var across := out.cross(Vector3.UP).normalized()
+		var rise := 0.55 if f % 2 == 0 else 0.25
+		var steps := 6
+		for k2 in steps:
+			var t0 := float(k2) / steps
+			var t1 := float(k2 + 1) / steps
+			var c0 := crown + out * 3.0 * t0 + Vector3.UP * (rise * 2.0 * t0 - 2.2 * t0 * t0)
+			var c1 := crown + out * 3.0 * t1 + Vector3.UP * (rise * 2.0 * t1 - 2.2 * t1 * t1)
+			var w0 := 0.45 * (1.0 - t0 * 0.8)
+			var w1 := 0.45 * (1.0 - t1 * 0.8)
+			for v in [c0 - across * w0, c1 + across * w1, c1 - across * w1, c0 - across * w0, c0 + across * w0, c1 + across * w1]:
+				leaves.set_normal(Vector3.UP)
+				leaves.add_vertex(v)
+	return leaves.commit(mesh)
+
+
+## A street lamp: a 6 m pole, an arm reaching 1.4 m over the street and a lamp head.
+static func _lamp_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.32, 0.33, 0.34)
+	metal.metallic = 0.6
+	metal.roughness = 0.45
+	st.set_material(metal)
+	var box := func(c: Vector3, size: Vector3) -> void:
+		var h := size * 0.5
+		var faces := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
+			[Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT],
+			[Vector3.BACK, Vector3.UP, Vector3.LEFT], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]
+		for f: Array in faces:
+			var n: Vector3 = f[0]
+			var u: Vector3 = f[1]
+			var r: Vector3 = f[2]
+			var o := c + n * h.abs()
+			var du := u * (h * u).abs().length()
+			var dr := r * (h * r).abs().length()
+			for v in [o - du - dr, o + du + dr, o - du + dr, o - du - dr, o + du - dr, o + du + dr]:
+				st.set_normal(n)
+				st.add_vertex(v)
+	box.call(Vector3(0, 3.0, 0), Vector3(0.14, 6.0, 0.14))
+	box.call(Vector3(0, 5.9, -0.7), Vector3(0.08, 0.08, 1.4))
+	box.call(Vector3(0, 5.8, -1.35), Vector3(0.3, 0.16, 0.5))
+	return st.commit()
 
 
 # --- Play area ------------------------------------------------------------------

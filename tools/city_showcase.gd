@@ -163,6 +163,7 @@ func _run() -> void:
 			await _shot("people_%d" % shot_people)
 			shot_people += 1
 		print("CITY SHOTS people: %d in the streets, %d shot" % [folk._models.size(), shot_people])
+	print("CITY SHOTS props: %s" % city.props)
 	print("CITY SHOTS DONE %s: %d buildings, %d landmarks shot" % [city.title(false), city.data["buildings"].size(), n])
 	get_tree().quit()
 
