@@ -18,6 +18,7 @@ var _ours: Label
 var _theirs: Label
 var _clock: Label
 var _phase: Label
+var _flags_row: HBoxContainer
 var _feed: VBoxContainer
 var _board: Control
 var _board_title: Label
@@ -54,6 +55,18 @@ func _ready() -> void:
 	_phase = UIKit.label("", &"Caption", false)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(_phase)
+	# Domination: the three flags, coloured by who holds them (always A, B, C from the left).
+	_flags_row = UIKit.hbox(18)
+	_flags_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_flags_row.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_flags_row.visible = false
+	top.add_child(_flags_row)
+	for letter: String in Domination.LETTERS:
+		var l := UIKit.label(letter, &"Heading", false)
+		l.add_theme_font_size_override("font_size", 26)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		l.add_theme_constant_override("outline_size", 6)
+		_flags_row.add_child(l)
 
 	_feed = UIKit.vbox(2)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,8 +130,22 @@ func _process(dt: float) -> void:
 				_phase.text = tr("match.zone_closing")
 			elif op:
 				_phase.text = tr("match.last_standing")
+			elif session.get("dom") != null:
+				_phase.text = Loc.fmt("match.dom_goal", {"n": m.limit()})
 			else:
 				_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
+	var d: Domination = session.get("dom")
+	_flags_row.visible = d != null and m.phase == TdmMatch.Phase.PLAYING
+	if d:
+		for i in 3:
+			var owner: int = d.flags[i][2]
+			var col := Color(0.85, 0.85, 0.85) if owner < 0 else (FRIEND if owner == mine else ENEMY)
+			# Being taken: blink between the colours.
+			var prog: float = d.flags[i][3]
+			if owner < 0 and absf(prog) > 0.05:
+				var taker := 1 if prog > 0.0 else 0
+				col = col.lerp(FRIEND if taker == mine else ENEMY, 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012))
+			(_flags_row.get_child(i) as Label).add_theme_color_override("font_color", col)
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)

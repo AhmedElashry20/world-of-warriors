@@ -112,7 +112,7 @@ func _show_range() -> void:
 	box.add_child(UIKit.label("range.cities", &"Caption"))
 	var arabic := TranslationServer.get_locale().begins_with("ar")
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(grid)
@@ -128,6 +128,10 @@ func _show_range() -> void:
 		var op := UIKit.button(Loc.fmt("range.operation_in", {"place": data["city_ar"] if arabic else data["city"]}), func() -> void: _launch_range("host", "", city, "op"), &"Ghost")
 		op.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(op)
+		# And as Domination (Call of Duty): three flags to hold.
+		var dm := UIKit.button(Loc.fmt("range.dom_in", {"place": data["city_ar"] if arabic else data["city"]}), func() -> void: _launch_range("host", "", city, "dom"), &"Ghost")
+		dm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(dm)
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()

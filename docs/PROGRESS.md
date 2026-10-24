@@ -2040,3 +2040,25 @@ Owner: learn from Call of Duty too, not only PUBG.
 - MATCH suite, new check: three kills in a row put up a UAV for the killer's team, on the server
   and at client A (and not for the other team).
 - Tests: unit 110/0, MATCH 26/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 20/0.
+
+### Same day — Domination (Call of Duty) in the towns and districts
+
+- New match mode "dom" (`--wow-match=dom`; main menu: "Domination: <city>" beside each district's
+  team match and operation): three flags A, B, C along the fighting area's long side (near each
+  team's end and in the middle). Standing within 6 m of a flag with no enemy there takes it (8 s
+  alone, half that with two; an enemy flag is first pulled to nobody's, then taken); a contested
+  flag does not move; each flag held earns its team a point every 3 s; first to 150 wins. Kills do
+  not score in this mode (`TdmMatch.kills_score`, `score_limit`, `add_points`).
+- `Domination` (core/match/domination.gd, pure logic, server-decided, sent in the match snapshot
+  as a 9th part); bots head for the flags their team does not hold.
+- Drawn: a pole with a banner over a ring at each flag, the banner in the holding team's colour
+  (white: nobody), the letter floating above (`FlagView`); under the score a row "A B C" in the
+  holders' colours, blinking while one is being taken, and "hold the flags: first to 150 points".
+- Shots: docs/shots/domination_hud.png (Riyadh: the goal line and the A B C row),
+  docs/shots/menu_modes.png (team match, operation and Domination for each city).
+- New unit tests (test_domination: flags along the long side; one player takes a neutral flag in
+  8 s, two in 4; a contested flag stays; one flag held 30 s earns 10 points; an enemy flag pulled
+  past the middle is nobody's; sent and rebuilt unchanged) and a new suite tests/run_dom_tests.gd
+  (server and client over ENet: three flags on both; alone at A the player takes it for its team;
+  the client sees it; it earns 2 points in 7 s; a kill does not score).
+- Tests: unit 113/0, DOM 5/0, OP 20/0, MATCH 26/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0.

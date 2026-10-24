@@ -19,6 +19,10 @@ var teams := {}
 ## Player id -> [kills, deaths].
 var stats := {}
 var winner := DRAW
+## Kills add to the team score (false in Domination, where flags earn the points).
+var kills_score := true
+## The score that wins (rules.score_limit unless a mode sets its own).
+var score_limit := 0
 ## Matches played on this server (a new one starts after each results screen).
 var round := 1
 
@@ -97,8 +101,10 @@ func on_kill(killer: int, victim: int) -> bool:
 		stats[victim][1] += 1
 	if enemies(killer, victim):
 		stats[killer][0] += 1
+		if not kills_score:
+			return false
 		scores[team_of(killer)] += 1
-		if scores[team_of(killer)] >= rules.score_limit:
+		if scores[team_of(killer)] >= limit():
 			_finish()
 			return true
 	return false
@@ -128,6 +134,22 @@ func end_round(team: int) -> void:
 	phase = Phase.RESULTS
 	clock = rules.results
 	winner = team
+
+
+func limit() -> int:
+	return score_limit if score_limit > 0 else rules.score_limit
+
+
+## Points earned some other way (Domination's flags); returns true when it ends the match.
+func add_points(earned: PackedInt32Array) -> bool:
+	if phase != Phase.PLAYING:
+		return false
+	for t in TEAMS:
+		scores[t] += earned[t]
+	if scores[0] >= limit() or scores[1] >= limit():
+		_finish()
+		return true
+	return false
 
 
 func to_array() -> Array:

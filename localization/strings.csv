@@ -299,3 +299,6 @@ range.multi_kill,{n} kills at once,{n} قتلات ورا بعض
 range.streak,{n} in a row,{n} من غير ما تموت
 range.uav_ours,UAV up: the enemies are on your minimap,طيارة استطلاع: الأعداء باينين على الخريطة
 range.uav_theirs,Enemy UAV up,طيارة استطلاع للعدو فوقك
+match.dom_goal,"Hold the flags: first to {n} points","امسك الأعلام: أول فريق يوصل {n} نقطة"
+range.host_dom,Domination,سيطرة على الأعلام
+range.dom_in,Domination: {place},سيطرة: {place}

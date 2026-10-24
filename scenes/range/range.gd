@@ -56,7 +56,7 @@ const MAP_HALF := 75.0
 const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres", "res://data/weapons/shotgun.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
-const MATCH_MODES := ["ffa", "tdm", "op"]
+const MATCH_MODES := ["ffa", "tdm", "op", "dom"]
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -82,6 +82,8 @@ const REVIVED_HP := 25.0
 ## Kills in a row that call a UAV, and how long it stays up (seconds).
 const UAV_STREAK := 3
 const UAV_TIME := 20.0
+## Domination: the score that wins.
+const DOM_LIMIT := 150
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -133,6 +135,8 @@ var zone: ShrinkingZone
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
+## Domination's flags (null outside that mode or before play).
+var dom: Domination
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
 ## After falling in an operation: the camera following a teammate (UI runs only).
@@ -295,6 +299,9 @@ func _ready() -> void:
 		spectate = SpectateCam.new()
 		spectate.session = self
 		add_child(spectate)
+		var flag_view := FlagView.new()
+		flag_view.session = self
+		add_child(flag_view)
 		if TouchControls.wanted():
 			touch = TouchControls.new()
 			_hud.add_child(touch)
@@ -395,8 +402,11 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	if match_mode == "tdm" or match_mode == "op":
+	if match_mode == "tdm" or match_mode == "op" or match_mode == "dom":
 		tdm = TdmMatch.new(load(MATCH_RULES))
+		if match_mode == "dom":
+			tdm.kills_score = false
+			tdm.score_limit = DOM_LIMIT
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
@@ -552,6 +562,16 @@ func _run_bots(dt: float) -> void:
 				continue
 			step = dt * 2.0
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
+		# Domination: go for the flags the team does not hold (all of them once it holds all).
+		if dom:
+			var goals := PackedVector3Array()
+			for i in 3:
+				if int(dom.flags[i][2]) != tdm.team_of(id):
+					goals.append(Vector3(dom.flags[i][0], 0.1, dom.flags[i][1]))
+			if goals.is_empty():
+				for i in 3:
+					goals.append(Vector3(dom.flags[i][0], 0.1, dom.flags[i][1]))
+			bot_patrol = goals
 		# A combat operation: an unarmed bot (pistol only) heads for the guns lying nearest, and
 		# picks one up when it passes over it.
 		# A teammate knocked down nearby and nobody to fight: go to them (standing next to them
@@ -737,6 +757,7 @@ func _server_tick(dt: float) -> void:
 	if tdm:
 		var started := tdm.tick(dt)
 		_tick_zone(dt, started)
+		_tick_dom(dt, started)
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
 			for id in players:
@@ -1392,7 +1413,7 @@ func _match_state() -> Array:
 	for id in tdm.teams:
 		var st: Array = tdm.stats.get(id, [0, 0])
 		roster.append([id, tdm.teams[id], st[0], st[1]])
-	return tdm.to_array() + [roster, zone.to_array() if zone else []]
+	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else []]
 
 
 ## Server, combat operation: a new circle when play starts (over the fighting area, seeded by the
@@ -1602,6 +1623,27 @@ func _tick_knocked(dt: float) -> void:
 		_damage(ZONE_KILLER, null, p, BLEED_RATE * dt, false)
 
 
+## Server, Domination: flags set out when play starts; each tick everyone alive (and standing)
+## counts at the flag they are by, and the flags held earn their teams points.
+func _tick_dom(dt: float, started: int) -> void:
+	if match_mode != "dom":
+		return
+	if started == TdmMatch.Phase.PLAYING or (dom == null and tdm.phase == TdmMatch.Phase.PLAYING):
+		dom = Domination.new(fight_area())
+	if dom == null or tdm.phase != TdmMatch.Phase.PLAYING:
+		return
+	var at: Array = [[0, 0], [0, 0], [0, 0]]
+	for id in players:
+		var p: NetPlayer = players[id]
+		var t := tdm.team_of(id)
+		if not p.alive or p.knocked or t < 0:
+			continue
+		for i in 3:
+			if Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
+				at[i][t] += 1
+	tdm.add_points(dom.tick(dt, at))
+
+
 ## How many players and bots are alive on each team.
 func alive_per_team() -> PackedInt32Array:
 	var out := PackedInt32Array([0, 0])
@@ -1726,7 +1768,7 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array) -> void:
-	if match_state.size() == 8:
+	if match_state.size() == 9:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
 		tdm.from_array(match_state.slice(0, 6))
@@ -1739,6 +1781,17 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 		zone = ShrinkingZone.from_array(za) if za.size() == 12 else null
 		if zone == null:
 			airdrop_at = Vector3.INF
+		var da: Array = match_state[8]
+		if da.size() == 3:
+			if dom == null:
+				dom = Domination.from_array(da)
+			else:
+				dom.flags = da
+			if match_mode != "dom":
+				match_mode = "dom"
+			if tdm.score_limit != DOM_LIMIT:
+				tdm.score_limit = DOM_LIMIT
+				tdm.kills_score = false
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return
