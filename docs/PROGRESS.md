@@ -1427,3 +1427,21 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   the asphalt roads through the districts; Riyadh at street level). The centre lines are too fine
   to read from these angles.
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Upstairs in the city houses
+
+- Open houses with two storeys (four corners, 6.4 m or taller, the wall across from the door 5 m
+  or longer) now have a stair inside along that wall: 17 drawn steps (treads, risers, the open
+  side) over a solid ramp (as the town's houses), up to the floor at 3.4 m. The ground floor's
+  ceiling has the stair's opening cut out of it (from where the stair is 1.9 m under it to just past
+  its top, for head room); it is also the upper floor, with walls inside up to the roof and the
+  roof's underside over it.
+- Houses with an upper floor: Riyadh 2 of 5 open, Cairo 32 of 45, Damascus 10 of 22, Dubai 16 of 18,
+  Abu Dhabi 1 of 1.
+- CITY suite: a real player starting on a stair's first step and walking up ends on the floor
+  above in every district (3.40 m, floor 3.4 m). The first version of the check started the
+  player a metre before the foot, which is outside the house's side wall (fixed in the test).
+- Showcase `stair_room` / `stair_upstairs`. Screens:
+  `docs/screens/2026-10-24_cities/stairs_and_upper_floor.jpg` (Dubai above, Cairo below: the stair
+  from the room; the upper floor with the opening).
+- Tests: unit 100/0, CITY 35/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo), BOT 9/0, MOVEMENT 29/0.

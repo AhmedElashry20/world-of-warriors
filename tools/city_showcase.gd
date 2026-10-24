@@ -207,6 +207,27 @@ func _run() -> void:
 			bot["pitch"] = clampf(asin(lm.normalized().y), -0.2, 0.5)
 			await _wait(1.0)
 			await _shot("mosque")
+	# A stair inside an open house: from the room looking at it, then from the floor above
+	# looking back down the opening.
+	if not city.stairs.is_empty():
+		var s0: Dictionary = city.stairs[0]
+		var sdir: Vector2 = s0["dir"]
+		var sin_: Vector2 = s0["in"]
+		var sstart: Vector2 = s0["start"]
+		var run: float = s0["run"]
+		var pls: NetPlayer = r.local_player
+		var views := [[sstart + sin_ * 2.6 + sdir * run * 0.5, -sin_ + sdir * 0.3, 0.05, 0.15],
+			[sstart + sin_ * 1.6 + sdir * (run + 1.2), -sdir + sin_ * -0.2, float(s0["top"]) + 0.05, -0.45]]
+		for k in 2:
+			var vw: Array = views[k]
+			var at3: Vector2 = vw[0]
+			var look3: Vector2 = vw[1]
+			pls.global_position = Vector3(at3.x, vw[2], at3.y)
+			pls.velocity = Vector3.ZERO
+			bot["yaw"] = atan2(-look3.x, -look3.y)
+			bot["pitch"] = vw[3]
+			await _wait(1.0)
+			await _shot("stair_%s" % ["room", "upstairs"][k])
 	print("CITY SHOTS props: %s, barriers %d" % [city.props, city.barriers])
 	# The edge of the fight: 8 m inside from a barrier row, looking at it.
 	if not city.barrier_spots.is_empty():

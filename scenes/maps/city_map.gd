@@ -40,6 +40,10 @@ var _prop_spots := PackedVector2Array()
 var barriers := 0
 ## Footprints of the houses that can be entered.
 var entered: Array[PackedVector2Array] = []
+## How many open houses have a stair to an upper floor.
+var upper_floors := 0
+## Each stair (see _stair_for) with "top", the floor it reaches.
+var stairs: Array = []
 ## Each barrier row's middle and the street's direction there ([Vector2, Vector2]).
 var barrier_spots: Array = []
 ## Each building's bounds and footprint, for quick inside tests.
@@ -396,6 +400,11 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	var inside := Color(1, 1, 1, 0)
 	var n := poly.size()
 	var none := PackedVector3Array()
+	# Two storeys (a four-cornered house 6.4 m or taller, the wall across from the door long
+	# enough): a stair up along that wall to an opening in the floor above.
+	var stair := _stair_for(poly, h, door)
+	var upper := not stair.is_empty()
+	var inner_top := h if upper else ceil_y
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
@@ -410,25 +419,26 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 			var y0: float = pc[2]
 			var y1: float = pc[3]
 			_quad(st, faces, Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y))
-			# The inside face, as far up as the ceiling.
-			if st and y0 < ceil_y:
-				_quad(st, none, Vector3(q.x, y0, q.y), Vector3(p.x, y0, p.y), Vector3(p.x, ceil_y, p.y), Vector3(q.x, ceil_y, q.y), inside)
-	var tris := Geometry2D.triangulate_polygon(poly)
-	for k in range(0, tris.size(), 3):
-		var t := [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]]
-		var roof := PackedVector3Array([Vector3(t[0].x, h, t[0].y), Vector3(t[1].x, h, t[1].y), Vector3(t[2].x, h, t[2].y)])
-		var ceiling := PackedVector3Array([Vector3(t[0].x, ceil_y, t[0].y), Vector3(t[2].x, ceil_y, t[2].y), Vector3(t[1].x, ceil_y, t[1].y)])
-		faces.append_array(roof)
-		faces.append_array(ceiling)
-		if st:
-			for v in roof:
-				st.set_color(_tint)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(v)
-			for v in ceiling:
-				st.set_color(inside)
-				st.set_normal(Vector3.DOWN)
-				st.add_vertex(v)
+			# The inside face, as far up as the ceiling (or the roof, with an upper floor).
+			if st and y0 < inner_top:
+				_quad(st, none, Vector3(q.x, y0, q.y), Vector3(p.x, y0, p.y), Vector3(p.x, inner_top, p.y), Vector3(q.x, inner_top, q.y), inside)
+	# The roof over everything; with an upper floor its underside is that floor's ceiling.
+	_flat(st, faces, poly, h, true, _tint)
+	if upper:
+		_flat(st, none, poly, h, false, inside)
+	# The ceiling of the ground floor (with the stair's opening cut out of it, when there is
+	# one): seen from below, and from above as the upper floor.
+	var slabs: Array = [poly]
+	if upper:
+		slabs = Geometry2D.clip_polygons(poly, stair["hole"])
+	for slab: PackedVector2Array in slabs:
+		if Geometry2D.is_polygon_clockwise(slab):
+			continue
+		_flat(st, faces, slab, ceil_y, false, inside)
+		if upper:
+			_flat(st, none, slab, ceil_y, true, inside)
+	if upper:
+		_stair_steps(st, faces, stair, ceil_y)
 	if st:
 		var ring := Geometry2D.offset_polygon(poly, -0.25)
 		if ring.size() == 1:
@@ -437,6 +447,81 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 				var a2 := ip[i]
 				var b2 := ip[(i + 1) % ip.size()]
 				_quad(st, none, Vector3(b2.x, h, b2.y), Vector3(a2.x, h, a2.y), Vector3(a2.x, top, a2.y), Vector3(b2.x, top, b2.y))
+
+
+## A flat polygon at height y, facing up or down, coloured `col`; into `faces` for collision.
+func _flat(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y: float, up: bool, col: Color) -> void:
+	var tris := Geometry2D.triangulate_polygon(poly)
+	for k in range(0, tris.size(), 3):
+		var t := [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]] if up else [poly[tris[k]], poly[tris[k + 1]], poly[tris[k + 2]]]
+		var tri := PackedVector3Array([Vector3(t[0].x, y, t[0].y), Vector3(t[1].x, y, t[1].y), Vector3(t[2].x, y, t[2].y)])
+		faces.append_array(tri)
+		if st:
+			for v in tri:
+				st.set_color(col)
+				st.set_normal(Vector3.UP if up else Vector3.DOWN)
+				st.add_vertex(v)
+
+
+## Where a two-storey open house's stair goes (empty when it has none): {"start" (foot, against
+## the wall across from the door), "dir" (up the run), "in" (into the room), "run", "width",
+## "hole" (the opening in the floor above, from the wall out, over the stair's upper part)}.
+func _stair_for(poly: PackedVector2Array, h: float, door: int) -> Dictionary:
+	if poly.size() != 4 or h < 6.4:
+		return {}
+	var j := (door + 2) % 4
+	var a := poly[j]
+	var b := poly[(j + 1) % 4]
+	var edge := a.distance_to(b)
+	if edge < 5.0:
+		return {}
+	var dir := (b - a) / edge
+	var inward := Vector2(-dir.y, dir.x)
+	var run := minf(edge - 0.8, 4.4)
+	var width := 1.0
+	var start := a + dir * 0.4 + inward * 0.05
+	# Head room: open from where the stair is 1.9 m under the ceiling, to just past its top.
+	var h0 := run * 0.35
+	var h1 := run + 0.4
+	var hole := PackedVector2Array([start + dir * h0 - inward * 0.3, start + dir * h1 - inward * 0.3,
+		start + dir * h1 + inward * (width + 0.1), start + dir * h0 + inward * (width + 0.1)])
+	if Geometry2D.is_polygon_clockwise(hole):
+		hole.reverse()
+	return {"start": start, "dir": dir, "in": inward, "run": run, "width": width, "hole": hole}
+
+
+## The stair: 17 steps drawn (their treads, risers and open side), and a solid ramp under them
+## for walking, as the town's houses have.
+func _stair_steps(st: SurfaceTool, faces: PackedVector3Array, s: Dictionary, rise_to: float) -> void:
+	var start: Vector2 = s["start"]
+	var dir: Vector2 = s["dir"]
+	var inward: Vector2 = s["in"]
+	var run: float = s["run"]
+	var w: float = s["width"]
+	var steps := 17
+	var none := PackedVector3Array()
+	var col := Color(0.92, 0.9, 0.86, 0.0)
+	for k in steps:
+		var t0 := run * k / steps
+		var t1 := run * (k + 1) / steps
+		var y := rise_to * (k + 1) / steps
+		var y_prev := rise_to * k / steps
+		var a := start + dir * t0
+		var b := start + dir * t1
+		var ai := a + inward * w
+		var bi := b + inward * w
+		if st:
+			# Tread, riser, and the side towards the room.
+			_quad(st, none, Vector3(a.x, y, a.y), Vector3(ai.x, y, ai.y), Vector3(bi.x, y, bi.y), Vector3(b.x, y, b.y), col)
+			_quad(st, none, Vector3(ai.x, y_prev, ai.y), Vector3(a.x, y_prev, a.y), Vector3(a.x, y, a.y), Vector3(ai.x, y, ai.y), col)
+			_quad(st, none, Vector3(ai.x, 0.0, ai.y), Vector3(bi.x, 0.0, bi.y), Vector3(bi.x, y, bi.y), Vector3(ai.x, y, ai.y), col)
+	var foot := start
+	var head := start + dir * run
+	var ramp := PackedVector3Array([Vector3(foot.x, 0.0, foot.y), Vector3(head.x, rise_to, head.y), Vector3(foot.x + inward.x * w, 0.0, foot.y + inward.y * w),
+		Vector3(foot.x + inward.x * w, 0.0, foot.y + inward.y * w), Vector3(head.x, rise_to, head.y), Vector3(head.x + inward.x * w, rise_to, head.y + inward.y * w)])
+	faces.append_array(ramp)
+	upper_floors += 1
+	stairs.append(s.merged({"top": rise_to}))
 
 
 ## A face's vertex colour: white (the plain wall) becomes the building's tint, an inside face

@@ -110,6 +110,26 @@ func _run() -> void:
 			var wall_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(beside.x, 1.0, beside.y) + Vector3(dout.x, 0, dout.y) * 2.0, Vector3(beside.x, 1.0, beside.y) - Vector3(dout.x, 0, dout.y) * 1.0, 1))
 			check(not wall_hit.is_empty(), "%s: the wall beside the doorway is solid" % name)
 			walker.queue_free()
+		# A stair: a player starting on its first step and walking up it ends on the floor
+		# above.
+		if not (c.stairs as Array).is_empty():
+			var s0: Dictionary = c.stairs[0]
+			var sdir: Vector2 = s0["dir"]
+			var foot: Vector2 = (s0["start"] as Vector2) + (s0["in"] as Vector2) * 0.5 + sdir * 0.15
+			var climber: Node = load("res://scenes/range/net_player.gd").new()
+			climber.setup(79, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+			c.add_child(climber)
+			climber.global_position = Vector3(foot.x, 0.1, foot.y)
+			await physics_frame
+			for i in 240:
+				var f := NetInput.new()
+				f.seq = i
+				f.move = Vector2(0, -1) if i < 200 else Vector2.ZERO
+				f.yaw = atan2(-sdir.x, -sdir.y)
+				climber.simulate(f, DT)
+			var top: float = s0["top"]
+			check(climber.global_position.y > top - 0.3, "%s: a player walks up a house's stair to the floor above (%d houses with one, ended %.2f m up, floor at %.1f m)" % [name, c.upper_floors, climber.global_position.y, top])
+			climber.queue_free()
 		# A route between two far street points follows the streets: no leg of it crosses a
 		# building (sampled every metre at chest height).
 		var w: PackedVector3Array = c.waypoints
