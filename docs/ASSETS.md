@@ -77,7 +77,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `assets/audio/world/door_open.wav`, `door_shut.wav` | Synthesised by `tools/audio/make_door_sounds.py` (2026-10-23) |
 | `assets/audio/world/case_tinkle_*.wav`, `shell_drop_*.wav` | Synthesised by `tools/audio/make_case_sounds.py` (2026-10-23) |
 | `data/maps/*.json` (real districts: Riyadh Al-Dirah, Cairo Al-Muizz, Damascus Old City, Dubai Al Fahidi, Abu Dhabi Qasr Al Hosn) | Made by `tools/maps/import_city.py` from OpenStreetMap (c) OpenStreetMap contributors and Microsoft Global ML Building Footprints, both ODbL 1.0 (2026-10-24); attribution in CREDITS.md |
-| `assets/audio/ambience/wind.wav`, `crowd.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
+| `assets/audio/ambience/wind.wav`, `crowd.wav`, `traffic.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
 
 ## Our own generated assets (2026-10-20)
 

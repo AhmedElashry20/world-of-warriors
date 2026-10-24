@@ -180,6 +180,10 @@ func _run() -> void:
 			bot["pitch"] = 0.0
 			await _wait(1.0)
 			await _shot("house_%s" % ["door", "inside"][k])
+	var amb_nodes := r.find_children("*", "Ambience", false, false)
+	if not amb_nodes.is_empty():
+		var amb: Ambience = amb_nodes[0]
+		print("CITY SHOTS ambience: %d crowds playing %d, traffic %s at %.0f dB, place %s" % [amb._crowds.size(), amb._crowds.filter(func(c: AudioStreamPlayer3D) -> bool: return c.playing).size(), amb._traffic != null and amb._traffic.playing, amb._traffic.volume_db if amb._traffic else -80.0, amb.place])
 	print("CITY SHOTS props: %s, barriers %d" % [city.props, city.barriers])
 	# The edge of the fight: 8 m inside from a barrier row, looking at it.
 	if not city.barrier_spots.is_empty():

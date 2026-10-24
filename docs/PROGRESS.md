@@ -1321,3 +1321,17 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   street through it from inside; Damascus: the door view stood inside the house across the lane
   (narrow), the inside view is right).
 - Tests: unit 98/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The cities sound like cities
+
+- The crowd murmur was only placed in the town. City districts now get it at four street points
+  round the fighting area's middle (`CityMap.crowd_spots`), and a distant traffic loop (new,
+  synthesised by `tools/audio/make_ambience.py`: a low roar of tyres and engines swelling as cars
+  pass, drifting engine notes, no high end) at a level per city (`traffic_db`: Cairo -6 dB, Riyadh
+  and Abu Dhabi -10, Dubai -13, old Damascus -18), 8 dB lower indoors.
+- Checked in a running district: Cairo 4 crowd players (3 reporting playing), traffic playing at
+  -14 dB (the player stood inside a house: -6 - 8); Damascus 4 (2 playing), traffic -26 dB. Why some
+  crowd players report not playing is not known yet. Unit: the traffic loop loads (24 s) and Cairo
+  is louder than Damascus.
+- Not listened to: the owner should judge the traffic's level.
+- Tests: unit 99/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

@@ -8,7 +8,10 @@ wind.wav    24 s: desert wind, a broad low hiss whose brightness and loudness fo
 crowd.wav   20 s: a market crowd heard from across the street: a dozen voices talking in
             syllables (a pulse source through moving vowel formants), pausing and overlapping,
             softened by distance and a little room.
-Both loop without a seam (the tail is crossfaded into the head). 32 kHz mono 16-bit WAV into
+traffic.wav 24 s: a city's traffic heard from a few streets away: a broad low roar of tyres and
+            engines that swells as cars pass (slow random swells), engine notes drifting under it,
+            the high end gone with distance.
+All loop without a seam (the tail is crossfaded into the head). 32 kHz mono 16-bit WAV into
 assets/audio/ambience/. Filtering is done in the frequency domain with numpy (no scipy needed).
 """
 import wave
@@ -111,6 +114,24 @@ def crowd(seed):
     return x / np.abs(x).max() * 0.6
 
 
+def traffic(seed):
+    rng = np.random.default_rng(seed)
+    n = int(26 * SR)
+    swell = 0.45 + 0.55 * smooth_random(n, 0.25, rng) ** 1.3
+    roar = band(rng.standard_normal(n), 35, 420) * swell
+    # Engine notes: a few low hums whose pitch drifts as they pass.
+    t = np.arange(n) / SR
+    for _ in range(6):
+        f0 = rng.uniform(55, 120)
+        drift = 1.0 + 0.12 * (smooth_random(n, 0.15, rng) - 0.5)
+        phase = 2 * np.pi * np.cumsum(f0 * drift) / SR
+        env = smooth_random(n, 0.2, rng) ** 3
+        roar += np.sin(phase) * env * 0.08
+    roar += band(rng.standard_normal(n), 400, 1200) * swell * 0.08
+    x = seamless(roar, 24 * SR, 2 * SR)
+    return x / np.abs(x).max() * 0.55
+
+
 def write(name, x):
     OUT.mkdir(parents=True, exist_ok=True)
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
@@ -124,6 +145,7 @@ def write(name, x):
 def main():
     write("wind", wind(51))
     write("crowd", crowd(52))
+    write("traffic", traffic(53))
 
 
 if __name__ == "__main__":

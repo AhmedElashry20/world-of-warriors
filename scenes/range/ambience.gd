@@ -8,6 +8,7 @@ extends Node3D
 
 const WIND := "res://assets/audio/ambience/wind.wav"
 const CROWD := "res://assets/audio/ambience/crowd.wav"
+const TRAFFIC := "res://assets/audio/ambience/traffic.wav"
 const CHECK_EVERY := 0.25
 ## Rays from the listener: up for a roof, and round about for walls (long enough to cross the
 ## biggest room), at two heights from the eye: under window sills and over door lintels, so a
@@ -29,6 +30,9 @@ var place := "open"
 var enclosure := 0.0
 
 var _wind: AudioStreamPlayer
+## A city's distant traffic (non-positional) and its loudness there.
+var _traffic: AudioStreamPlayer
+var _traffic_db := -80.0
 var _crowds: Array[AudioStreamPlayer3D] = []
 var _check := 0.0
 
@@ -71,8 +75,19 @@ static func classify(space: PhysicsDirectSpaceState3D, at: Vector3) -> String:
 
 
 func _process(dt: float) -> void:
-	if _crowds.is_empty() and session and session.get("map") is TownMap:
-		for spot: Vector3 in CROWD_SPOTS:
+	var map: Node = session.get("map") if session else null
+	if _crowds.is_empty() and (map is TownMap or map is CityMap):
+		# A city district: crowds round its fighting area and the city's distant traffic.
+		var spots: Array = CROWD_SPOTS if map is TownMap else (map as CityMap).crowd_spots()
+		if map is CityMap:
+			_traffic = AudioStreamPlayer.new()
+			_traffic.stream = looped(TRAFFIC)
+			_traffic.bus = AudioSetup.AMBIENCE
+			_traffic_db = (map as CityMap).traffic_db()
+			_traffic.volume_db = _traffic_db
+			add_child(_traffic)
+			_traffic.play(randf() * 20.0)
+		for spot: Vector3 in spots:
 			var c := AudioStreamPlayer3D.new()
 			c.stream = looped(CROWD)
 			c.bus = AudioSetup.AMBIENCE
@@ -94,3 +109,5 @@ func _process(dt: float) -> void:
 	AudioSetup.set_enclosure(enclosure)
 	# Inside, the wind is only heard through the walls (the bus is muffled too).
 	_wind.volume_db = lerpf(-8.0, -20.0, enclosure)
+	if _traffic:
+		_traffic.volume_db = _traffic_db - 8.0 * enclosure

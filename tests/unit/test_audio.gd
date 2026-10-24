@@ -48,3 +48,16 @@ func test_ambience_loops() -> void:
 		var s := Ambience.looped(path) as AudioStreamWAV
 		check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD and s.loop_end == s.data.size() / 2, "%s loops" % path.get_file())
 		check(s.get_length() > 15.0, "%s is long enough not to be heard repeating (%.0f s)" % [path.get_file(), s.get_length()])
+
+
+## City districts: the traffic loop is there and loops, and Cairo is louder than old Damascus.
+func test_city_traffic() -> void:
+	var t: AudioStream = Ambience.looped(Ambience.TRAFFIC)
+	check(t != null and t.get_length() > 20.0, "the traffic loop loads (%.1f s)" % (t.get_length() if t else 0.0))
+	var cairo := CityMap.new()
+	cairo.city = "cairo"
+	var damascus := CityMap.new()
+	damascus.city = "damascus"
+	check(cairo.traffic_db() > damascus.traffic_db(), "Cairo's traffic louder than old Damascus's")
+	cairo.free()
+	damascus.free()

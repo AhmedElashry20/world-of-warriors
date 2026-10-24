@@ -144,6 +144,25 @@ func play_half() -> Vector2:
 	return Vector2(minf(PLAY_HALF, _half.x), minf(PLAY_HALF, _half.y))
 
 
+## Where crowds are heard: the street points nearest four spots round the fighting area's middle.
+func crowd_spots() -> Array:
+	var out: Array = []
+	for off: Vector2 in [Vector2(-50, -50), Vector2(50, -50), Vector2(50, 50), Vector2(-50, 50)]:
+		var want := _play_centre + off
+		var best := Vector3.INF
+		for w in waypoints:
+			if best == Vector3.INF or Vector2(w.x, w.z).distance_to(want) < Vector2(best.x, best.z).distance_to(want):
+				best = w
+		if best != Vector3.INF:
+			out.append(best + Vector3(0, 1.5, 0))
+	return out
+
+
+## How loud the city's distant traffic is (dB): Cairo loudest, old Damascus quietest.
+func traffic_db() -> float:
+	return {"cairo": -6.0, "riyadh": -10.0, "abudhabi": -10.0, "dubai": -13.0, "damascus": -18.0}.get(city, -12.0) as float
+
+
 ## Half the side of the square the minimap covers.
 func minimap_extent() -> float:
 	return maxf(_half.x, _half.y) + MARGIN
