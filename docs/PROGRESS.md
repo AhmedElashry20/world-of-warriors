@@ -1969,4 +1969,4 @@ the buildings all (his answers).
 - Tools: `--wow-hitch-out=<s>` keeps the host's player just outside the circle from that time.
 - Shot: docs/shots/operation_outside_circle.png (Riyadh: blue edges, "6 m to safety", health going
   down, the banded curtain).
-- Tests: unit 110/0, OP 16/0, NET 49/0, MATCH 25/0 (CITY, BOT and MOVEMENT untouched by this step).
+- Tests: unit 110/0, OP 16/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
