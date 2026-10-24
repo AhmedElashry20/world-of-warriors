@@ -1392,3 +1392,15 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   Damascus above, Abu Dhabi below; the views are not the same spot: the fighting area moved
   between the two runs).
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — A loading screen with the district's name
+
+- A district takes seconds to build (Cairo about 6.5 s on this Mac, likely more on a phone) and
+  the game froze with nothing on screen. Now, when hosting or joining a district (not on a
+  dedicated server or without a UI), a dark screen with "جاري التحميل: القاهرة — شارع المعز…" (the
+  player's language, new string `range.loading_map`) is drawn first (two frames), then the build
+  runs and the screen goes.
+- Recorded with Godot's movie writer (10 fps, first 40 frames of hosting Cairo): frame 1 the
+  loading screen, frame 39 the district with its name.
+  `docs/screens/2026-10-24_cities/cairo_loading_then_arrival.jpg`.
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0 (and 20/0 in Riyadh), BOT 9/0, MOVEMENT 29/0.

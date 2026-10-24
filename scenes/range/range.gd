@@ -179,6 +179,8 @@ var _targets: Array = []
 var _bots: Dictionary = {}
 ## Team match patrol points per team (see _push_patrol).
 var _push_cache := {}
+## The loading screen shown while a city district is built.
+var _loading: CanvasLayer
 ## Grenades in flight: id -> {"sim": GrenadeSim, "owner": peer id, "node": the drawn grenade or
 ## null}. The server's explode; clients' are only drawn until the server says where it went off.
 var _grenades := {}
@@ -221,7 +223,9 @@ func _ready() -> void:
 		match_mode = mm
 	# A client builds the world once the server has told it which map is running.
 	if mode != "client":
+		await _loading_screen()
 		_build_world()
+		_hide_loading()
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
@@ -279,6 +283,39 @@ func ping_ms() -> int:
 func ui_sound(sound: String, volume_db: float = 0.0) -> void:
 	if _fx:
 		_fx.play_ui(sound, volume_db)
+
+
+## A city district takes seconds to build (Cairo: about 6 s on this Mac): its name on a dark
+## screen first, drawn before the build starts. Nothing on a dedicated server or without a UI.
+func _loading_screen() -> void:
+	if not (map_name in CityMap.CITIES) or is_server_only() or not ui_enabled:
+		return
+	var data := CityMap.load_data(map_name)
+	_loading = CanvasLayer.new()
+	_loading.layer = 100
+	var bg := ColorRect.new()
+	bg.color = Color(0.07, 0.06, 0.05)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.add_child(bg)
+	var label := Label.new()
+	var arabic := TranslationServer.get_locale().begins_with("ar")
+	var place := "%s — %s" % [data.get("city_ar", ""), data.get("district_ar", "")] if arabic else "%s — %s" % [data.get("city", ""), data.get("district", "")]
+	label.text = Loc.fmt("range.loading_map", {"map": place})
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.theme = UITheme.get_theme()
+	label.theme_type_variation = &"Title"
+	_loading.add_child(label)
+	add_child(_loading)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _hide_loading() -> void:
+	if _loading:
+		_loading.queue_free()
+		_loading = null
 
 
 func _set_status(key: String) -> void:
@@ -1165,7 +1202,9 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		map_name = server_map
 		time_of_day = server_time
 		match_mode = server_match
+		await _loading_screen()
 		_build_world()
+		_hide_loading()
 		_apply_graphics()
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
