@@ -1237,3 +1237,24 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   prediction agrees with the server while moving" (the stats were not captured in that run); two
   reruns 49/0 with correction 0.000 m and no input lost. The suites' output kept from now on
   includes the stats lines.
+
+### Same day — Play the cities from the menu; a fighting area that suits a 4 v 4
+
+- Online menu: a section "Arab cities (team match with bots)" with a button per district under
+  its real name in the player's language ("الرياض — الديرة", "Cairo — Al-Muizz Street" ...),
+  starting a team match there. New `tools/menu_showcase.gd` (`--wow-menu-shots=<dir>`).
+  Screens: `docs/screens/2026-10-24_cities/menu_cities_ar.jpg`, `menu_cities_en.jpg`.
+- First bot match in Riyadh (match showcase made map-agnostic: it assumed the town): no kill in
+  the whole run: the teams spawned at the district's two ends, about 800 m apart. The fight now
+  takes a 240 m square (`PLAY_HALF` 120) with invisible walls; the rest of the district stands
+  round it. Its middle was first the district's middle: in Riyadh that is the open Masmak and Deira
+  squares, in Abu Dhabi the Qasr Al Hosn park: the street graph there fell apart (Riyadh 16 of 39
+  nodes connected, Abu Dhabi 9 of 26) and routes were straight lines. Now the square is placed
+  where the streets and buildings are densest (candidates every 20 m): Riyadh 74 of 76 nodes
+  connected, Abu Dhabi 271 of 306, Cairo 372 of 435. Street segments are clipped at the area's
+  edge (a road crossing it without a corner inside stays in the graph).
+- Still slow to meet (first kill at about 110 s): in a team match the bots now patrol only the
+  points nearer the enemy's spawns (`_push_patrol`): first kill at about 45 s, five kills in
+  140 s (Riyadh, match showcase with a shot every 10 s, new `--wow-match-every`).
+  Screen: `docs/screens/2026-10-24_cities/riyadh_team_match.jpg`.
+- Tests: unit 98/0, CITY 20/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

@@ -14,8 +14,12 @@ const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
 const PARAPET := 0.7
-## Room left round the district edge (the playable ground ends at an invisible wall).
+## Room left round the district edge.
 const MARGIN := 4.0
+## The fighting area: a square this far each way from the district's middle (a 4 v 4 needs
+## about 250 m, not a whole district); invisible walls at its edge, and the rest of the district
+## stands round it as the city it is.
+const PLAY_HALF := 120.0
 
 var server_only := false
 var city := ""
@@ -26,6 +30,8 @@ var no_combat: Array[PackedVector2Array] = []
 var waypoints: PackedVector3Array = []
 var team_spawns: Array = [[], []]
 var _half := Vector2(200, 200)
+## The middle of the fighting area: where the district's streets and buildings are densest.
+var _play_centre := Vector2.ZERO
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
 var _openings: StandardMaterial3D
@@ -52,6 +58,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		return
 	var size: Array = data["size"]
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
+	_play_centre = _densest_square()
 	_ground()
 	_buildings()
 	_walls()
@@ -71,6 +78,45 @@ func title(arabic: bool) -> String:
 
 func spawn_point(i: int) -> Vector3:
 	return waypoints[i % waypoints.size()] if not waypoints.is_empty() else Vector3(0, 0.1, 0)
+
+
+## The fighting area's middle: of candidate squares every 20 m (kept inside the district), the
+## one holding the most street corners and buildings (a square on an open plaza or a park makes
+## a poor fight and an unconnected street graph).
+func _densest_square() -> Vector2:
+	var p := play_half()
+	var points := PackedVector2Array()
+	for st: Dictionary in data["streets"]:
+		for q: Array in st["pts"]:
+			points.append(Vector2(q[0], q[1]))
+	for b: Dictionary in data["buildings"]:
+		points.append(_centroid(_poly(b["poly"])))
+	var best := Vector2.ZERO
+	var best_n := -1
+	var x := -_half.x + p.x
+	while x <= _half.x - p.x + 0.01:
+		var z := -_half.y + p.y
+		while z <= _half.y - p.y + 0.01:
+			var n := 0
+			for q in points:
+				if absf(q.x - x) < p.x and absf(q.y - z) < p.y:
+					n += 1
+			if n > best_n:
+				best_n = n
+				best = Vector2(x, z)
+			z += 20.0
+		x += 20.0
+	return best
+
+
+## Middle of the fighting area.
+func play_centre() -> Vector2:
+	return _play_centre
+
+
+## Half the fighting area's sides (X and Z): PLAY_HALF, or less in a smaller district.
+func play_half() -> Vector2:
+	return Vector2(minf(PLAY_HALF, _half.x), minf(PLAY_HALF, _half.y))
 
 
 ## Half the side of the square the minimap covers.
@@ -635,12 +681,14 @@ func _water() -> void:
 
 # --- Play area ------------------------------------------------------------------
 
-## Invisible walls round the district's edge.
+## Invisible walls round the fighting area (inside the district).
 func _bounds() -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
-	for s: Vector4 in [Vector4(0, -_half.y - MARGIN, _half.x * 2.0 + 20.0, 1.0), Vector4(0, _half.y + MARGIN, _half.x * 2.0 + 20.0, 1.0),
-			Vector4(-_half.x - MARGIN, 0, 1.0, _half.y * 2.0 + 20.0), Vector4(_half.x + MARGIN, 0, 1.0, _half.y * 2.0 + 20.0)]:
+	var p := play_half()
+	var c := _play_centre
+	for s: Vector4 in [Vector4(c.x, c.y - p.y, p.x * 2.0 + 2.0, 1.0), Vector4(c.x, c.y + p.y, p.x * 2.0 + 2.0, 1.0),
+			Vector4(c.x - p.x, c.y, 1.0, p.y * 2.0 + 2.0), Vector4(c.x + p.x, c.y, 1.0, p.y * 2.0 + 2.0)]:
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(s.z, 30.0, s.w)
@@ -665,16 +713,16 @@ func _waypoints() -> void:
 			var t := carry
 			while t < d:
 				var p := a.lerp(b, t / d)
-				if absf(p.x) < _half.x - 2.0 and absf(p.y) < _half.y - 2.0 and not _in_building(p):
+				if absf(p.x - _play_centre.x) < play_half().x - 2.0 and absf(p.y - _play_centre.y) < play_half().y - 2.0 and not _in_building(p):
 					space.append(Vector3(p.x, 0.1, p.y))
 				t += 12.0
 			carry = t - d
 	waypoints = space
 	_build_graph()
-	var long_x := _half.x >= _half.y
+	var long_x := play_half().x >= play_half().y
 	var ends: Array = [[], []]
 	for p in waypoints:
-		var v := p.x / _half.x if long_x else p.z / _half.y
+		var v := (p.x - _play_centre.x) / play_half().x if long_x else (p.z - _play_centre.y) / play_half().y
 		if v < -0.55:
 			ends[0].append(p)
 		elif v > 0.55:
@@ -693,18 +741,19 @@ func _build_graph() -> void:
 			ids[key] = id
 			_graph.add_point(id, Vector3(p.x, 0.1, p.y))
 		return ids[key]
+	# Each street segment clipped to the fighting area (a road crossing it with no corner inside
+	# must still be in the graph); the cut ends become nodes at the edge.
+	var lim := play_half() - Vector2.ONE
 	for s: Dictionary in data["streets"]:
 		var pts: Array = s["pts"]
-		var prev := -1
-		for q: Array in pts:
-			var p := Vector2(q[0], q[1])
-			if absf(p.x) > _half.x + MARGIN or absf(p.y) > _half.y + MARGIN:
-				prev = -1
+		for i in pts.size() - 1:
+			var seg := _clip(Vector2(pts[i][0], pts[i][1]) - _play_centre, Vector2(pts[i + 1][0], pts[i + 1][1]) - _play_centre, lim)
+			if seg.is_empty():
 				continue
-			var id: int = add.call(p)
-			if prev >= 0 and prev != id:
-				_graph.connect_points(prev, id)
-			prev = id
+			var ia: int = add.call(seg[0] + _play_centre)
+			var ib: int = add.call(seg[1] + _play_centre)
+			if ia != ib:
+				_graph.connect_points(ia, ib)
 	# Only the biggest connected network is used: a lane cut off at the district's edge would
 	# leave a route nowhere to go.
 	var comp := {}
@@ -729,6 +778,28 @@ func _build_graph() -> void:
 			biggest = label
 	for id in _graph.get_point_ids():
 		_graph.set_point_disabled(id, comp[id] != biggest)
+
+
+## The part of segment a-b inside the rectangle +-lim (Liang-Barsky); empty when outside.
+static func _clip(a: Vector2, b: Vector2, lim: Vector2) -> Array:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for k in 4:
+		var p: float = [-d.x, d.x, -d.y, d.y][k]
+		var q: float = [a.x + lim.x, lim.x - a.x, a.y + lim.y, lim.y - a.y][k]
+		if absf(p) < 1e-9:
+			if q < 0.0:
+				return []
+			continue
+		var r := q / p
+		if p < 0.0:
+			t0 = maxf(t0, r)
+		else:
+			t1 = minf(t1, r)
+		if t0 > t1:
+			return []
+	return [a + d * t0, a + d * t1]
 
 
 ## The way from `from` to `to` along the streets: the street corners to pass, then `to`.

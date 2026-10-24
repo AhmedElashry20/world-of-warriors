@@ -47,6 +47,10 @@ func _ready() -> void:
 	saves = SaveService.new(String(cli.get("save-dir", "user://saves")))
 	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
 	InputSetup.ensure()
+	if cli.has("menu-shots"):
+		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
+		menu_shots.name = "MenuShowcase"
+		add_child.call_deferred(menu_shots)
 	if cli.has("server") or cli.has("host") or cli.has("join"):
 		net_launch = {
 			"mode": "server" if cli.has("server") else ("client" if cli.has("join") else "host"),

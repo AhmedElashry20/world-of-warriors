@@ -177,6 +177,8 @@ var _strides: Dictionary = {}
 var _targets: Array = []
 ## Server: bot id (negative) -> BotBrain.
 var _bots: Dictionary = {}
+## Team match patrol points per team (see _push_patrol).
+var _push_cache := {}
 ## Grenades in flight: id -> {"sim": GrenadeSim, "owner": peer id, "node": the drawn grenade or
 ## null}. The server's explode; clients' are only drawn until the server says where it went off.
 var _grenades := {}
@@ -387,6 +389,34 @@ func _bot_enemies(bot_id: int) -> Array:
 	return out
 
 
+## In a team match a bot's patrol points are the ones nearer the enemy's spawns than its own
+## team's (cached per team): the teams push towards each other instead of wandering, so on a
+## big map they meet in about the time they would in the town.
+func _push_patrol(patrol: PackedVector3Array, team: int) -> PackedVector3Array:
+	var key := "%d_%d" % [team, patrol.size()]
+	if _push_cache.has(key):
+		return _push_cache[key]
+	var mine := Vector3.ZERO
+	var theirs := Vector3.ZERO
+	var own_pts: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
+	var foe_pts: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[1 - team]
+	if map is CityMap:
+		own_pts = (map as CityMap).team_spawns[team]
+		foe_pts = (map as CityMap).team_spawns[1 - team]
+	for q: Vector3 in own_pts:
+		mine += q / own_pts.size()
+	for q: Vector3 in foe_pts:
+		theirs += q / foe_pts.size()
+	var out := PackedVector3Array()
+	for q in patrol:
+		if q.distance_to(theirs) < q.distance_to(mine):
+			out.append(q)
+	if out.is_empty():
+		out = patrol
+	_push_cache[key] = out
+	return out
+
+
 ## One tick of every bot: its brain decides an input frame, simulated like a player's. In a team
 ## match they stand still outside play (warm-up, results).
 func _run_bots(dt: float) -> void:
@@ -408,7 +438,7 @@ func _run_bots(dt: float) -> void:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
 		var ps: _Peer = _peers[id]
-		var f := brain.think(dt, _bot_enemies(id), clear, patrol, route)
+		var f := brain.think(dt, _bot_enemies(id), clear, _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol, route)
 		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw

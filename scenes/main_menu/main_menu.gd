@@ -108,6 +108,22 @@ func _show_range() -> void:
 	box.add_child(UIKit.button("range.host_tdm", func() -> void: _launch_range("host", "", "town", "tdm"), &"Primary"))
 	box.add_child(UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town")))
 	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", "")))
+	# Real Arab city districts: a team match (bots fill the teams) in each one, by its real name.
+	box.add_child(UIKit.label("range.cities", &"Caption"))
+	var arabic := TranslationServer.get_locale().begins_with("ar")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	for city: String in CityMap.CITIES:
+		var data := CityMap.load_data(city)
+		if data.is_empty():
+			continue
+		var label := "%s — %s" % [data["city_ar"], data["district_ar"]] if arabic else "%s — %s" % [data["city"], data["district"]]
+		var b := UIKit.button(label, func() -> void: _launch_range("host", "", city, "tdm"))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(b)
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()

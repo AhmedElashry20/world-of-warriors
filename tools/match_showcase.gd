@@ -4,6 +4,7 @@ extends Node
 ## The local player is driven by the same BotBrain as the bots. One screenshot every EVERY
 ## seconds (match_00.png ...): the warm-up, play, the scoreboard (Tab held for one shot) and, after
 ## the time is cut short, the results screen. Prints the score, kills and draw calls.
+## --wow-match-every=N takes a shot every N seconds instead (a longer match on a big map).
 
 const SHOTS := 18
 ## --wow-match-quick: stop after the first SHOTS_QUICK shots.
@@ -35,13 +36,15 @@ func _run() -> void:
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		return me.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-	var patrol: PackedVector3Array = (r.map as TownMap).waypoints
+	var patrol: PackedVector3Array = r.map.waypoints
+	# The town routes round its ring; a city district along its street graph.
+	var route: Callable = (r.map as CityMap).route if r.map is CityMap else Townsfolk.route
 	r.input_source = func() -> NetInput:
 		if r.tdm.phase != TdmMatch.Phase.PLAYING:
 			var idle := NetInput.new()
 			idle.yaw = me.yaw
 			return idle
-		return brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, patrol, Townsfolk.route)
+		return brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, patrol, route)
 	r.kill_feed.connect(func(k: int, v: int, head: bool) -> void:
 		print("  MATCH kill %d -> %d%s" % [k, v, " (head)" if head else ""]))
 	var t := 0.0
@@ -52,7 +55,7 @@ func _run() -> void:
 		t += get_process_delta_time()
 		if shot == 2 and r.tdm.phase == TdmMatch.Phase.WARMUP:
 			r.tdm.clock = minf(r.tdm.clock, 0.5)
-		if t < EVERY * (shot + 1):
+		if t < float(GameState.cli.get("match-every", EVERY)) * (shot + 1):
 			continue
 		if shot == BOARD_SHOT:
 			Input.action_press("scoreboard")
