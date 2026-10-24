@@ -2,8 +2,9 @@ class_name HudMinimap
 extends Control
 ## A square map in the corner, turned so the view points up. The map image is made from the
 ## world itself, by rays straight down over the map (rows nearest the player first, a few
-## milliseconds' worth a frame, so it costs no hitch): open ground, low things, and roofs lighter
-## by height, with dark outlines where heights jump (walls). On it: the player's arrow in the middle, teammates (blue), enemies who just fired
+## milliseconds' worth a frame, so it costs no hitch), or, for a map that can give its heights
+## from its data (a city district: minimap_heights), on a worker thread: open ground, low things,
+## and roofs lighter by height, with dark outlines where heights jump (walls). On it: the player's arrow in the middle, teammates (blue), enemies who just fired
 ## (red, for a moment, as gunfire gives a position away), and live grenades.
 
 const SIZE := 190.0
@@ -32,6 +33,9 @@ var _heights := PackedFloat32Array()
 var _todo := PackedInt32Array()
 var _done := PackedByteArray()
 var _refreshed := 0
+## The worker-thread task making a district's image (-1: none), and the image it made.
+var _task := -1
+var _made: Image
 var _side := 0
 var _for_map: Node
 
@@ -88,9 +92,47 @@ func _process(_dt: float) -> void:
 			if y >= 0 and y < _side:
 				_todo.append(y)
 		_tex = ImageTexture.create_from_image(_img)
+		# A district images itself from its data off the main thread (by rays, a 600-pixel square
+		# took about 45 s at 3 ms a frame, 10-15% of a frame all that time).
+		if map.has_method("minimap_heights"):
+			_todo.clear()
+			_task = WorkerThreadPool.add_task(_make_from_data.bind(map, _corner, _px, _side), false, "minimap")
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		if _made:
+			_img = _made
+			_tex = ImageTexture.create_from_image(_img)
 	if _img and not _todo.is_empty():
 		_build_rows()
 	queue_redraw()
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+## Worker thread: the image of a district from its heights, with the wall outlines.
+func _make_from_data(map: Node, corner: Vector2, px: float, side: int) -> void:
+	var hs: PackedFloat32Array = map.call("minimap_heights", corner, px, side)
+	var bytes := PackedByteArray()
+	bytes.resize(side * side * 3)
+	var dark := Color(0.24, 0.19, 0.14)
+	for y in side:
+		for x in side:
+			var k := y * side + x
+			var h := hs[k]
+			var col := shade(h)
+			if h > 1.0 and x < side - 1 and y < side - 1:
+				var jump := maxf(absf(h - hs[k + 1]), absf(h - hs[k + side]))
+				if jump > 1.0:
+					col = dark
+			bytes[k * 3] = col.r8
+			bytes[k * 3 + 1] = col.g8
+			bytes[k * 3 + 2] = col.b8
+	_made = Image.create_from_data(side, side, false, Image.FORMAT_RGB8, bytes)
 
 
 func _build_rows() -> void:

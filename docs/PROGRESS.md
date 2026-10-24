@@ -1590,3 +1590,23 @@ Owner's question: why can't we go up inside the houses?
   Vulkan cache files exist in user://shader_cache).
 - Reverted. Left for later: a symbol build of Godot, or bisecting by hiding the bots' models.
 - No game change; tests unchanged since the last step.
+
+### Same day — District minimaps made from the map data on a worker thread: +8-20 fps in a match
+
+- Found by timing every per-frame script in a Cairo TDM match (temporary wrappers, removed):
+  server tick 239 ms per second, the minimap 151 ms per second (!), townspeople 28, players 26,
+  the rest under 5. The minimap's rays (3 ms a frame) needed about 45 s for a district's 600-pixel
+  square, 10-15% of every frame all that time.
+- A district now gives the minimap its heights from its own data (`CityMap.minimap_heights`:
+  every footprint at its height and the city walls, rasterised), computed with the outlines and
+  colours on a `WorkerThreadPool` task; the main thread only turns the bytes into a texture. The
+  town and the range keep the rays. (Palms no longer show as dots: they were 6 m collision
+  cylinders seen from above.)
+- Cairo TDM, 8 bots, window in front, 40 s: 0-10 s 20-26 -> 32.4 fps, 10-20 s 23-31 -> 45.4,
+  20-30 s 40 -> 50.3; overall 33-35 -> 43.2. The minimap is whole at once (shots:
+  docs/shots/city_minimap_before.png, blank where the rays had not reached yet when the
+  showcase moved the player; city_minimap_after.png).
+- On the way: a headless benchmark had shown 3-5 ms per `move_and_slide` in Cairo; that was the
+  physics space not yet settled two frames after the build (0.1 ms once it has): not a real cost.
+- Tests: unit 101/0 (new: minimap heights from data), CITY 49/0, NET 49/0, MATCH 25/0, BOT 9/0,
+  MOVEMENT 29/0.

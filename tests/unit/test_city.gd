@@ -37,3 +37,25 @@ func test_mosques_are_out_of_the_fight() -> void:
 	check(not c.in_no_combat(c.waypoints[0]) or c.waypoints.size() == 0, "a street point is not")
 	c.free()
 
+
+
+## The minimap's heights from a district's data: a building's middle is at its height, a spot in
+## the street is open ground.
+func test_minimap_heights_from_data() -> void:
+	var c := CityMap.new()
+	c.data = CityMap.load_data("riyadh")
+	var b: Dictionary = {}
+	for x: Dictionary in c.data["buildings"]:
+		if String(x["kind"]) == "house" and CityMap._poly(x["poly"]).size() == 4:
+			b = x
+			break
+	var mid := CityMap._centroid(CityMap._poly(b["poly"]))
+	var corner := mid - Vector2(20, 20)
+	var hs := c.minimap_heights(corner, 0.5, 80)
+	check_near(hs[40 * 80 + 40], float(b["height"]), "the house's middle is at its height (%.1f m)" % float(b["height"]))
+	var open := 0
+	for h in hs:
+		if h == 0.0:
+			open += 1
+	check(open > 0 and open < hs.size(), "some of the square is open ground, some built (%d of %d open)" % [open, hs.size()])
+	c.free()

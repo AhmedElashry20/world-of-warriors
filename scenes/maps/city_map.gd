@@ -202,6 +202,49 @@ func traffic_db() -> float:
 	return {"cairo": -6.0, "riyadh": -10.0, "abudhabi": -10.0, "dubai": -13.0, "damascus": -18.0}.get(city, -12.0) as float
 
 
+## The height of the highest surface over each pixel of a `side` x `side` image whose north-west
+## corner is `corner` with `px`-metre pixels (row by row, 0 for open ground): every footprint at its
+## height and the city walls, from the map's data, not by rays. Safe on a worker thread (it only
+## reads the data): the minimap builds its image off the main thread with it.
+func minimap_heights(corner: Vector2, px: float, side: int) -> PackedFloat32Array:
+	var hs := PackedFloat32Array()
+	hs.resize(side * side)
+	hs.fill(0.0)
+	var shapes: Array = []
+	for b: Dictionary in data["buildings"]:
+		shapes.append([_poly(b["poly"]), float(b["height"])])
+	for w: Dictionary in data.get("walls", []):
+		var pts: Array = w["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b2 := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b2) < 0.2:
+				continue
+			var side_v := (b2 - a).normalized().orthogonal() * 1.0
+			shapes.append([PackedVector2Array([a - side_v, b2 - side_v, b2 + side_v, a + side_v]), float(w["height"])])
+	for sh: Array in shapes:
+		var poly: PackedVector2Array = sh[0]
+		var h: float = sh[1]
+		var lo := poly[0]
+		var hi := poly[0]
+		for q in poly:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		var x0 := maxi(floori((lo.x - corner.x) / px), 0)
+		var x1 := mini(ceili((hi.x - corner.x) / px), side - 1)
+		var y0 := maxi(floori((lo.y - corner.y) / px), 0)
+		var y1 := mini(ceili((hi.y - corner.y) / px), side - 1)
+		for y in range(y0, y1 + 1):
+			var wz := corner.y + (y + 0.5) * px
+			for x in range(x0, x1 + 1):
+				var k := y * side + x
+				if hs[k] >= h:
+					continue
+				if Geometry2D.is_point_in_polygon(Vector2(corner.x + (x + 0.5) * px, wz), poly):
+					hs[k] = h
+	return hs
+
+
 ## The square the minimap images: what a player can see on it from inside the fighting area (the
 ## area and the map's reach, 55 m, round it), not the whole district.
 func minimap_area() -> Rect2:
