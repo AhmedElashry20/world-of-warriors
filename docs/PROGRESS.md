@@ -1850,3 +1850,19 @@ extraction), starts here.
   server's (84.9 / 84.9 m); a player outside loses health (100 -> 97 in 1.5 s), one inside does not.
 - Tests: unit 109/0 (new: bots patrol inside the circle), CITY 67/0, NET 49/0, MATCH 25/0,
   BOT 9/0, MOVEMENT 29/0, OP 5/0.
+
+### Same day — Less "2D": shadows on the low tier, head and weapon move with the steps, bodies turn smoothly
+
+Owner: "it moves as if it were 2D" — the camera, the soldiers and people, the weapon in hand and
+the buildings all (his answers).
+- Low tier now has sun shadows to 40 m (was none: AutoQuality drops slow matches to low, and a
+  world without shadows reads flat). Cairo/Riyadh TDM on low, 22 s: 48.7 fps before, 49.3 after
+  (within the spread). Before/after (left/right, different spawn views):
+  docs/shots/low_tier_shadows_before_after.png.
+- Camera: the step bob is 3.4 cm at a run (was 2.2), and the head now nods with each step and rolls
+  from foot to foot (pitch and roll a third of the bob, in radians per metre).
+- Weapon in hand: the walk bob is 2 cm sideways and 1.6 cm down (was 1.2 / 1.0) and the weapon
+  rolls with the steps.
+- Other players' and bots' bodies turn smoothly to their facing (eased at 14/s) instead of in one
+  frame; their aim and hit boxes are unchanged (server state).
+- Tests: unit 109/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0, OP 5/0.

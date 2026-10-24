@@ -293,7 +293,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if player.grounded:
 		_bob_phase += dt * speed * 1.9
 	var bob_amt := clampf(speed / 4.6, 0.0, 1.6) * lerpf(1.0, 0.12, ads) * (1.0 if player.grounded else 0.3)
-	var bob := Vector3(sin(_bob_phase) * 0.012, -absf(cos(_bob_phase)) * 0.01, 0.0) * bob_amt
+	var bob := Vector3(sin(_bob_phase) * 0.02, -absf(cos(_bob_phase)) * 0.016, 0.0) * bob_amt
 
 	# Recoil spring: kicks back and up, returns in about 0.12 s.
 	var left := minf(dt, 0.1)
@@ -317,7 +317,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03)
+		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt)
 	# Magazine drops out in the first half of the reload and seats in the second; the left hand
 	# goes with it.
 	var mag_out := clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0

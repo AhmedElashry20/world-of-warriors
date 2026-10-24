@@ -15,7 +15,7 @@ const NAMES: Array[String] = ["settings.gfx_low", "settings.gfx_medium", "settin
 ## shadow cascades; atlas: directional shadow map size; msaa; glow; haze: heat shimmer (reads
 ## the screen); lod: mesh LOD threshold (higher = simpler sooner); far: camera view distance (m).
 const TIERS := [
-	{"scale": 0.75, "shadows": 0.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 8.0, "far": 260.0},
+	{"scale": 0.75, "shadows": 40.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 8.0, "far": 260.0},
 	{"scale": 1.0, "shadows": 60.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 4.0, "far": 400.0},
 	{"scale": 1.0, "shadows": 100.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_2X, "glow": true, "haze": true, "lod": 1.5, "far": 600.0},
 	{"scale": 1.0, "shadows": 160.0, "splits": 4, "atlas": 4096, "msaa": Viewport.MSAA_4X, "glow": true, "haze": true, "lod": 1.0, "far": 900.0},

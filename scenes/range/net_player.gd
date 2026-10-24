@@ -92,6 +92,8 @@ var _land_vel := 0.0
 var _was_grounded := true
 var _fall_speed := 0.0
 var _roll := 0.0
+## The body's facing as drawn (eased towards yaw).
+var _yaw_seen := 0.0
 var _sprint_fov := 0.0
 var _cam_hp := MAX_HP
 ## Lean and prone as drawn (eased), for the camera and the third-person model.
@@ -392,7 +394,10 @@ func _process(dt: float) -> void:
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
 	var lie := ease(_prone_seen, -1.6)
 	_visual.position = _smooth + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
-	_visual.rotation = Vector3(-1.48 * lie, yaw, -_lean_seen * 0.21)
+	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
+	# frame looks like a flat figure spun round).
+	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
+	_visual.rotation = Vector3(-1.48 * lie, _yaw_seen, -_lean_seen * 0.21)
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
@@ -423,7 +428,7 @@ func _process(dt: float) -> void:
 		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + aside + b * feel["offset"]
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
-		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x, yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt)
+		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
 
 
@@ -435,8 +440,13 @@ func _camera_feel(dt: float) -> Dictionary:
 	if grounded and flat > 0.3:
 		# About two steps a second walking, three running.
 		_bob_t += dt * lerpf(6.5, 10.0, clampf((flat - 1.5) / 4.5, 0.0, 1.0))
-	var amp := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.5) * 0.022 * steady
+	# (Stronger than it was, 2.2 cm: the owner found walking flat, "as if 2D".)
+	var amp := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.5) * 0.034 * steady
 	var offset := Vector3(cos(_bob_t) * amp * 0.5, sin(_bob_t * 2.0) * amp, 0.0)
+	# The head nods a little with each step and rolls from foot to foot (angles carry the feel of
+	# walking better than moving the eye).
+	var step_pitch := sin(_bob_t * 2.0) * amp * 0.32
+	var step_roll := cos(_bob_t) * amp * 0.28
 	# Landing: the harder the fall, the deeper the dip; it springs back.
 	if not grounded:
 		_fall_speed = maxf(-velocity.y, 0.0)
@@ -457,7 +467,7 @@ func _camera_feel(dt: float) -> Dictionary:
 	if hp < _cam_hp - 0.5 and alive:
 		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
 	_cam_hp = hp
-	return {"offset": offset}
+	return {"offset": offset, "pitch": step_pitch, "roll": step_roll}
 
 
 func _set_down(down: bool) -> void:
