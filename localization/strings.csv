@@ -309,3 +309,6 @@ range.kill_denied,Kill denied,منعت القتلة
 match.kc_goal,"Pick up the enemies' tags: first to {n}","لم شارات الأعداء: أول فريق يوصل {n}"
 range.kc_in,Kill Confirmed: {place},تأكيد القتل: {place}
 range.town_name,the town,البلدة
+range.mortar_ours,Mortar barrage on the way — five kills in a row,قصف هاون جاي على الأعداء — ٥ قتلات ورا بعض
+range.mortar_theirs,Enemy mortar incoming — get under a roof!,هاون العدو جاي — ادخل تحت سقف!
+item.mortar,mortar barrage,قصف هاون

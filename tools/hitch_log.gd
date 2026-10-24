@@ -78,6 +78,21 @@ func _process(dt: float) -> void:
 							_r.call("_damage", 1, me3, o, 999.0, true)
 							_r.call("_notify_hit", 1, true, true)
 							break
+	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
+	# warning and the marks).
+	if GameState.cli.has("hitch-mortar"):
+		var mt := float(GameState.cli["hitch-mortar"])
+		if _t >= mt and _t - dt < mt and _r.get("tdm"):
+			_r.call("_call_mortar", 1)
+	# --wow-hitch-mortar-in=<s>: the same, called by an enemy bot (shells on the host's side).
+	if GameState.cli.has("hitch-mortar-in"):
+		var mi := float(GameState.cli["hitch-mortar-in"])
+		var tdm4: TdmMatch = _r.get("tdm")
+		if _t >= mi and _t - dt < mi and tdm4:
+			for id in _r.get("players"):
+				if tdm4.enemies(1, id):
+					_r.call("_call_mortar", id)
+					break
 	# --wow-hitch-shots=<dir>: a screenshot at each 10 s mark too (they stall a frame: not for
 	# timing runs).
 	if GameState.cli.has("hitch-shots") and int(_t / 10.0) != int((_t - dt) / 10.0):

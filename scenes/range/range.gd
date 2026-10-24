@@ -24,6 +24,8 @@ signal status_changed(key: String)
 signal hit_confirmed(head: bool, killed: bool)
 ## Kill Confirmed: the local player picked up a tag (true: confirmed, false: denied).
 signal tag_taken(confirmed: bool)
+## A team's mortar barrage is on its way (see _call_mortar).
+signal mortar_called(team: int)
 ## A team's UAV went up (see _set_uav).
 signal uav_started(team: int)
 ## Team match: someone was killed (for the kill feed).
@@ -86,6 +88,13 @@ const REVIVE_TIME := 5.0
 const REVIVED_HP := 25.0
 ## Kills in a row that call a UAV, and how long it stays up (seconds).
 const UAV_STREAK := 3
+## Five kills in a row: a mortar barrage on where the enemies stand (up to MORTAR_SHELLS shells,
+## the first MORTAR_WARN seconds after the call, MORTAR_GAP apart, each within MORTAR_SPREAD m).
+const MORTAR_STREAK := 5
+const MORTAR_SHELLS := 3
+const MORTAR_WARN := 3.5
+const MORTAR_GAP := 0.7
+const MORTAR_SPREAD := 2.5
 const UAV_TIME := 20.0
 ## Domination: the score that wins.
 const DOM_LIMIT := 150
@@ -142,9 +151,15 @@ var time_of_day := "noon"
 var zone: ShrinkingZone
 ## Who last killed the local player (0: nobody yet / the circle), for the death screen.
 var killed_by := 0
+## Whether that was a mortar shell (the death screen names it instead of the killer's gun).
+var killed_by_mortar := false
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
+## Mortar shells on their way, on every side: [where (Vector3), lands at (msec), calling team].
+var strikes: Array = []
+## Server: the same shells with who called them: [where, seconds left, caller id].
+var _shells: Array = []
 ## Domination's flags (null outside that mode or before play).
 var dom: Domination
 ## Bots stand still and hold their fire (for tests that need a quiet match).
@@ -809,6 +824,7 @@ func _server_tick(dt: float) -> void:
 		_tick_zone(dt, started)
 		_tick_dom(dt, started)
 		_tick_tags()
+		_tick_shells(dt)
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
 			for id in players:
@@ -978,6 +994,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			var team := tdm.team_of(attacker_id)
 			_set_uav(team, UAV_TIME)
 			_rpc_uav.rpc(team, UAV_TIME)
+		elif int(_streaks[attacker_id]) == MORTAR_STREAK:
+			_call_mortar(attacker_id)
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
 	# A combat operation: one life a round (everyone comes back when the next one starts).
 	if match_mode == "op" and tdm.phase == TdmMatch.Phase.PLAYING:
@@ -1391,7 +1409,14 @@ func _step_grenades(dt: float) -> void:
 func _server_explode(gid: int) -> void:
 	var g: Dictionary = _grenades[gid]
 	var at: Vector3 = (g["sim"] as GrenadeSim).position
-	var owner: int = g["owner"]
+	_blast(at, g["owner"])
+	_rpc_explode.rpc(gid, at)
+	_explode_fx(gid, at)
+
+
+## Server: a blast at `at` set off by `owner` (a grenade or a mortar shell): damage with falloff to
+## everyone with a clear line to it, under the same rules as bullets; heard by bots and townsfolk.
+func _blast(at: Vector3, owner: int) -> void:
 	var thrower: NetPlayer = players.get(owner)
 	var hit_any := false
 	var killed_any := false
@@ -1428,8 +1453,61 @@ func _server_explode(gid: int) -> void:
 		_bots[id].hear_shot(at, thrower)
 	if townsfolk:
 		townsfolk.hear_shot(at)
-	_rpc_explode.rpc(gid, at)
-	_explode_fx(gid, at)
+
+
+## Server: `caller` reached MORTAR_STREAK: shells are aimed at the enemies standing in the open
+## (never at a mosque), and everyone is told where and when they land.
+func _call_mortar(caller: int) -> void:
+	var team := tdm.team_of(caller)
+	var aims := PackedVector3Array()
+	var ids: Array = players.keys().filter(func(i: int) -> bool:
+		var p: NetPlayer = players[i]
+		return p.alive and tdm.team_of(i) >= 0 and tdm.team_of(i) != team)
+	ids.shuffle()
+	for id: int in ids:
+		if aims.size() >= MORTAR_SHELLS:
+			break
+		var at := (players[id] as NetPlayer).global_position
+		at += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).limit_length(1.0) * MORTAR_SPREAD
+		if map is CityMap and (map as CityMap).in_no_combat(at):
+			continue
+		aims.append(at)
+	if aims.is_empty():
+		return
+	for i in aims.size():
+		_shells.append([aims[i], MORTAR_WARN + i * MORTAR_GAP, caller])
+	_rpc_mortar.rpc(team, aims)
+	_show_mortar(team, aims)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_mortar(team: int, aims: PackedVector3Array) -> void:
+	_show_mortar(team, aims)
+
+
+## Every side: the shells are on their way (for the minimap and the warning).
+func _show_mortar(team: int, aims: PackedVector3Array) -> void:
+	var now := Time.get_ticks_msec()
+	for i in aims.size():
+		strikes.append([aims[i], now + int((MORTAR_WARN + i * MORTAR_GAP) * 1000.0), team])
+	mortar_called.emit(team)
+
+
+## Server: shells whose time is up come down; one that meets a roof bursts there (a roof keeps
+## the people under it safe).
+func _tick_shells(dt: float) -> void:
+	for s: Array in _shells.duplicate():
+		s[1] -= dt
+		if s[1] > 0.0:
+			continue
+		_shells.erase(s)
+		var at: Vector3 = s[0]
+		var hit := _grenade_ray(at + Vector3.UP * 40.0, at + Vector3.DOWN * 2.0)
+		if not hit.is_empty():
+			at = (hit["position"] as Vector3) + Vector3.UP * 0.1
+		_blast(at, s[2])
+		_rpc_explode.rpc(-1, at)
+		_explode_fx(-1, at)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1802,6 +1880,12 @@ func _rpc_kill(killer: int, victim: int, head: bool) -> void:
 func _note_killer(killer: int, victim: int) -> void:
 	if victim == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
 		killed_by = killer if killer != ZONE_KILLER and killer != victim else 0
+		# A shell that just came down near: the mortar did it, not the killer's gun.
+		killed_by_mortar = false
+		var now := Time.get_ticks_msec()
+		for s: Array in strikes:
+			if absi(int(s[1]) - now) < 1000 and local_player and local_player.global_position.distance_to(s[0]) < GrenadeSim.OUTER + MORTAR_SPREAD:
+				killed_by_mortar = true
 
 
 func _target_states() -> Array:
@@ -2157,6 +2241,8 @@ func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
 	_death_cam(dt)
+	var now_ms := Time.get_ticks_msec()
+	strikes = strikes.filter(func(s: Array) -> bool: return int(s[1]) > now_ms - 1000)
 	if _fx:
 		_footsteps()
 	_face_after_spawn()

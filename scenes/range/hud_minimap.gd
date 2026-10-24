@@ -236,6 +236,16 @@ func _draw() -> void:
 		var dp := xf * to_pixel(drop, _corner, _px)
 		if Rect2(Vector2.ZERO, size).grow(-4.0).has_point(dp):
 			draw_rect(Rect2(dp - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
+	# Mortar shells on their way: a blinking red ring where each will land.
+	if session.get("strikes") != null:
+		var per_m2 := scale_px / _px
+		var blink := 0.55 + 0.45 * sin(now * 0.02)
+		for s: Array in session.strikes:
+			if int(s[1]) < now:
+				continue
+			var sp := xf * to_pixel(s[0], _corner, _px)
+			draw_arc(sp, maxf(GrenadeSim.OUTER * per_m2, 5.0), 0.0, TAU, 32, Color(1.0, 0.2, 0.12, blink), 2.0)
+			draw_circle(sp, 2.0, Color(1.0, 0.2, 0.12, blink))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
 	# The player: an arrow in the middle, pointing up (the way the view faces).

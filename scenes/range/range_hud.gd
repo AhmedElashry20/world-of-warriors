@@ -218,6 +218,10 @@ func _ready() -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
 		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
+	session.mortar_called.connect(func(team: int) -> void:
+		var tdm: TdmMatch = session.get("tdm")
+		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
+		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs")))
 	session.primary_chosen.connect(_on_primary)
 
 
@@ -295,7 +299,7 @@ func _killer_card(p: NetPlayer) -> String:
 	if kid == 0 or not session.players.has(kid):
 		return ""
 	var k: NetPlayer = session.players[kid]
-	var gun := tr(k.weapon.data.name_key) if k.weapon else ""
+	var gun := tr("item.mortar") if session.get("killed_by_mortar") else (tr(k.weapon.data.name_key) if k.weapon else "")
 	return Loc.fmt("range.killed_by", {"name": _name_of(kid), "gun": gun, "m": roundi(k.global_position.distance_to(p.global_position)), "hp": roundi(k.hp)})
 
 

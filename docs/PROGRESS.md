@@ -2126,3 +2126,24 @@ Owner: learn from Call of Duty too, not only PUBG.
 - Autoplay (menu to game and back, Arabic): AUTOPLAY PASS.
 - Tests: unit 113/0, MATCH 27/0, NET 49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0, OP 21/0, DOM 5/0,
   KC 6/0.
+
+### Same day — Second kill streak (Call of Duty): mortar barrage at five kills
+
+- Five kills in a row without dying call a mortar barrage for the team: up to three shells, aimed
+  at enemies standing at that moment (within 2.5 m; never inside a mosque), the first 3.5 s after the
+  call and then 0.7 s apart. The calling side reads "mortar barrage on the way", the other "enemy
+  mortar incoming — get under a roof!", and both see blinking red rings on the minimap where the
+  shells will land. A shell that meets a roof bursts on it, so the people under it are safe. The
+  blast uses the grenade's rules (now shared in `_blast`): falloff, line of sight, team rules.
+  Killed by a shell, the death card names the mortar instead of the caller's gun.
+- Tool: `--wow-hitch-mortar=<s>` (the host calls it) and `--wow-hitch-mortar-in=<s>` (an enemy bot
+  calls it on the host's side).
+- Shots: docs/shots/mortar_called.png (Riyadh, the caller's message), docs/shots/mortar_incoming.png
+  and docs/shots/mortar_minimap.png (on the receiving side: the warning, and two rings on the
+  minimap, one on the player and one on a teammate).
+- New suite tests/run_streak_tests.gd (server and client over ENet): the fifth kill calls 3 shells;
+  the client is told where; an enemy kept on a mark is hit when the shell lands (100 -> 0); every
+  shell lands and the marks clear on both sides.
+- Not tested: the roof check (no automated case yet).
+- Tests: unit 113/0, STREAK 5/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 21/0,
+  DOM 5/0, KC 6/0.

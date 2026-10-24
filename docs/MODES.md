@@ -44,6 +44,8 @@ teammate's to deny it (no point). Kills alone do not score.
 
 ## In every team mode
 Score popups (+100, +150 headshot), multi-kill and streak calls; three kills in a row without
-dying put up a UAV for the team (every enemy on the minimap for 20 s); killed, the view turns to
+dying put up a UAV for the team (every enemy on the minimap for 20 s); five call a mortar
+barrage (up to three shells on where the enemies stand, warned 3.5 s ahead, red rings on the
+minimap; a roof keeps you safe, mosques are never shelled); killed, the view turns to
 the killer and a card shows who, with what, from how far and their health left. Bots are labelled
 as bots.
