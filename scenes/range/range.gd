@@ -1742,6 +1742,10 @@ func _build_lighting() -> void:
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
 	_env = TimeOfDay.environment(time_of_day, _sun)
+	var bounce := DirectionalLight3D.new()
+	bounce.name = "Bounce"
+	TimeOfDay.set_bounce(time_of_day, _sun, bounce)
+	add_child(bounce)
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)

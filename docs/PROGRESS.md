@@ -1731,3 +1731,17 @@ Better done on an idle machine or a phone before changing the tiers.
   walled forts and great mosques (open courtyards by design; it had picked Al-Azhar's courtyard).
 - Tests: unit 103/0, CITY 65/0, NET 49/0, MATCH 25/0 (and 20/0 in Damascus and Cairo), BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — Light thrown back off the sand onto walls in shade
+
+- The GL renderer has no bounced light, so a wall facing away from the sun got only the sky's
+  light from above and looked nearly black (the owner's "graphics weak"). Each time of day now
+  has a weak warm directional light with no shadows and no highlights, from low on the side away
+  from the sun, travelling up towards the walls in shade (`TimeOfDay.set_bounce`; energy morning
+  0.3, noon 0.4, sunset 0.22, none at night).
+- Before/after (left/right): docs/shots/bounce_fort_before_after.png (Al Masmak's gate wall in
+  shade), bounce_street_before_after.png (a Riyadh lane).
+- Cost: one more directional light without shadows; not measured separately (the run-to-run
+  spread on this machine is larger than such a light's cost).
+- Tests: unit 104/0 (new: bounce light shines up, towards the sun's side, weak, none at night),
+  CITY 65/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

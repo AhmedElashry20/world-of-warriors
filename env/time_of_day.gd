@@ -15,24 +15,24 @@ const PRESETS := {
 	"morning": {
 		"hdri": "res://assets/hdri/kloppenheim_06_puresky_2k.hdr", "sun_uv": Vector2(0.606, 0.455),
 		"sun_color": Color(1.0, 0.76, 0.52), "sun": 1.45, "sky": 1.05, "ambient": 0.55, "exposure": 0.9,
-		"fog": Color(0.78, 0.72, 0.64), "fog_density": 0.0045, "scatter": 0.55,
+		"fog": Color(0.78, 0.72, 0.64), "fog_density": 0.0045, "scatter": 0.55, "bounce": 0.3,
 	},
 	"noon": {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.6, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0042, "scatter": 0.35,
+		"fog": Color("d9ccb5"), "fog_density": 0.0042, "scatter": 0.35, "bounce": 0.4,
 	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
 		"sun_color": Color(1.0, 0.5, 0.24), "sun": 1.6, "sky": 0.85, "ambient": 0.38, "exposure": 1.0,
-		"fog": Color(0.85, 0.52, 0.32), "fog_density": 0.0055, "scatter": 0.9,
+		"fog": Color(0.85, 0.52, 0.32), "fog_density": 0.0055, "scatter": 0.9, "bounce": 0.22,
 	},
 	# No sun: a dim blue light from the brightest part of the night sky stands in for the moon,
 	# and exposure is raised so the night stays playable.
 	"night": {
 		"hdri": "res://assets/hdri/rogland_clear_night_2k.hdr", "sun_uv": Vector2(0.081, 0.232),
 		"sun_color": Color(0.55, 0.66, 1.0), "sun": 0.28, "sky": 0.75, "ambient": 0.8, "exposure": 1.6,
-		"fog": Color(0.06, 0.07, 0.1), "fog_density": 0.006, "scatter": 0.1,
+		"fog": Color(0.06, 0.07, 0.1), "fog_density": 0.006, "scatter": 0.1, "bounce": 0.0,
 	},
 }
 
@@ -43,6 +43,24 @@ static func panorama_direction(uv: Vector2) -> Vector3:
 	var az := uv.x * TAU - PI
 	var el := (0.5 - uv.y) * PI
 	return Vector3(-sin(az) * cos(el), sin(el), cos(az) * cos(el))
+
+
+## Sunlight thrown back up off the sand and the pale walls: the renderer here has no bounced
+## light, so walls in shade got only the sky's light from above and looked nearly black. A weak
+## warm light with no shadows, from low on the side away from the sun, stands in for it.
+static func set_bounce(preset: String, sun: DirectionalLight3D, bounce: DirectionalLight3D) -> void:
+	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
+	var to_sun := panorama_direction(p["sun_uv"])
+	var away := Vector3(-to_sun.x, 0.0, -to_sun.z).normalized()
+	# The way the bounced light travels: towards the sun's side, and upwards out of the ground.
+	var travel := (-away + Vector3(0, 0.55, 0)).normalized()
+	bounce.basis = Basis.looking_at(travel, Vector3.FORWARD if absf(travel.y) > 0.99 else Vector3.UP)
+	bounce.light_color = Color(1.0, 0.84, 0.64)
+	bounce.light_energy = float(p.get("bounce", 0.3))
+	bounce.visible = bounce.light_energy > 0.0
+	bounce.shadow_enabled = false
+	bounce.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	bounce.light_specular = 0.0
 
 
 ## A copy of the main environment with this preset's sky and light applied to it and to `sun`.

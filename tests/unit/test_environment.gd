@@ -76,3 +76,20 @@ func test_strain_builds_fatigue() -> void:
 	tough.attributes["endurance"] = 65.0
 	v.strain(tough, 1.6, 10.0, c)
 	check(tough.fatigue < ch.fatigue, "endurance reduces strain fatigue")
+
+
+## The bounce light: by day a weak warm light from below on the side away from the sun (it lights
+## walls in shade), no shadows; none at night.
+func test_bounce_light() -> void:
+	var sun := DirectionalLight3D.new()
+	var bounce := DirectionalLight3D.new()
+	TimeOfDay.set_bounce("noon", sun, bounce)
+	var travel := -bounce.global_basis.z if bounce.is_inside_tree() else -bounce.basis.z
+	var to_sun := TimeOfDay.panorama_direction(TimeOfDay.PRESETS["noon"]["sun_uv"])
+	check(travel.y > 0.2, "it shines upwards (%.2f)" % travel.y)
+	check(Vector2(travel.x, travel.z).dot(Vector2(to_sun.x, to_sun.z)) > 0.0, "towards the sun's side, onto the walls in shade")
+	check(bounce.light_energy > 0.0 and bounce.light_energy < 0.6 and not bounce.shadow_enabled, "weak, no shadows (%.2f)" % bounce.light_energy)
+	TimeOfDay.set_bounce("night", sun, bounce)
+	check(not bounce.visible, "none at night")
+	sun.free()
+	bounce.free()
