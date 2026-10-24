@@ -100,3 +100,14 @@ func test_team_uniforms() -> void:
 		check(tints[1].r > tints[1].b + 0.05, "%s: team 0 camo is warm (%s)" % [part, tints[1]])
 		check(tints[2].g > tints[2].r and tints[2].g > tints[2].b, "%s: team 1 camo is green (%s)" % [part, tints[2]])
 	s.free()
+
+
+## Bots far from every player are simulated at half rate: "far" is beyond FAR_BOT of all of them,
+## and with no players at all.
+func test_far_bots() -> void:
+	var range_script: GDScript = load("res://scenes/range/range.gd")
+	var players := PackedVector3Array([Vector3(0, 0, 0), Vector3(100, 0, 0)])
+	var far: float = range_script.FAR_BOT
+	check(not range_script._far_from(Vector3(far - 1.0, 0, 0), players), "a bot just inside FAR_BOT of a player is near")
+	check(range_script._far_from(Vector3(50, 0, far), players), "a bot beyond FAR_BOT of both players is far")
+	check(range_script._far_from(Vector3.ZERO, PackedVector3Array()), "with no players every bot is far")

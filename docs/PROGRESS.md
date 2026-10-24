@@ -1610,3 +1610,19 @@ Owner's question: why can't we go up inside the houses?
   physics space not yet settled two frames after the build (0.1 ms once it has): not a real cost.
 - Tests: unit 101/0 (new: minimap heights from data), CITY 49/0, NET 49/0, MATCH 25/0, BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — Bots far from every player simulated at half rate: server tick -28%
+
+- In a bot match a bot more than 45 m (`FAR_BOT`) from every human player thinks and moves every
+  other tick, two ticks' worth at a time; near a player it runs every tick as before. Its lag
+  compensation history is still recorded every tick (its pose then changes every other one).
+- Measured with a new counter (`server_tick_usec` on the range, printed by `--wow-hitch`):
+  Cairo TDM, 8 bots, 40 s: server ticks 156 / 167 ms per second before, 119 / 113 after. The frame
+  rate did not change (34-36 fps in both): the frame is limited elsewhere (drawing / the GL
+  driver), so this frees CPU (phones, a dedicated server) rather than adding fps here.
+- Timing of the bot tick before (temporary wrappers, removed): `move_and_slide` for all players
+  about 95 ms per second, bot thinking about 71, weapons 22, lag-comp history 5.
+- Frame rates between runs on this Mac vary by +-5 fps (other programs running): compared by the
+  server tick time, not by fps.
+- Tests: unit 102/0 (new: far bots), CITY 49/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo and
+  Riyadh), BOT 9/0, MOVEMENT 29/0.

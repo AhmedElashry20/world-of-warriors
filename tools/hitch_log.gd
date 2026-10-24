@@ -17,6 +17,7 @@ var _groups := {}
 var _frames := 0
 var _window_frames := 0
 var _window_start := 0.0
+var _started := 0.0
 
 
 func _ready() -> void:
@@ -30,6 +31,7 @@ func _process(dt: float) -> void:
 		if cur and cur.has_method("ping_ms") and cur.is_node_ready():
 			_r = cur
 			print("HITCH start")
+			_started = Time.get_ticks_msec() / 1000.0
 		return
 	_t += dt
 	_frames += 1
@@ -53,6 +55,8 @@ func _process(dt: float) -> void:
 			others.append(pl.get("_soldier"))
 	_measure("players and bots", others, dt)
 	if _t > _for:
+		if _r.get("server_tick_usec") != null:
+			print("HITCH server ticks %.0f ms per second" % (float(_r.get("server_tick_usec")) / 1000.0 / maxf(Time.get_ticks_msec() / 1000.0 - _started, 0.001)))
 		print("HITCH overall %.1f fps (keep the window in front: a hidden window is not drawn, and gives meaningless rates; --always-on-top)" % (_frames / _t))
 		_report_motion()
 		print("HITCH done")

@@ -27,6 +27,8 @@ signal kill_feed(killer: int, victim: int, head: bool)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
 signal primary_chosen(index: int, now: bool)
 
+## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
+const FAR_BOT := 45.0
 const PROTOCOL := 7
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
@@ -181,6 +183,8 @@ var _bots: Dictionary = {}
 var _push_cache := {}
 ## The loading screen shown while a city district is built.
 var _loading: CanvasLayer
+## Time spent in server ticks so far (microseconds), for measuring (tools/hitch_log.gd).
+var server_tick_usec := 0
 ## Grenades in flight: id -> {"sim": GrenadeSim, "owner": peer id, "node": the drawn grenade or
 ## null}. The server's explode; clients' are only drawn until the server says where it went off.
 var _grenades := {}
@@ -472,11 +476,22 @@ func _run_bots(dt: float) -> void:
 	var dangers := PackedVector3Array()
 	for gid: int in _grenades:
 		dangers.append((_grenades[gid]["sim"] as GrenadeSim).position)
+	var humans := PackedVector3Array()
+	for pid in players:
+		if pid > 0:
+			humans.append((players[pid] as Node3D).global_position)
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
 		var ps: _Peer = _peers[id]
-		var f := brain.think(dt, _bot_enemies(id), clear, _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol, route)
+		# A bot far from every player thinks and moves every other tick, two ticks' worth at a
+		# time (half the cost; a city match has its bots far off most of the time).
+		var step := dt
+		if _far_from(brain.body.global_position, humans):
+			if (_tick + id) % 2 != 0:
+				continue
+			step = dt * 2.0
+		var f := brain.think(step, _bot_enemies(id), clear, _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol, route)
 		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
@@ -486,8 +501,16 @@ func _run_bots(dt: float) -> void:
 			if door >= 0 and not (map as TownMap).doors_list[door]["open"]:
 				_server_set_door(door, true)
 		f.seq = ps.last_done + 1
-		_run_server_input(brain.body, f, dt, float(_tick))
+		_run_server_input(brain.body, f, step, float(_tick))
 		ps.last_done = f.seq
+
+
+## Further than FAR_BOT metres from all of `humans` (none: far).
+static func _far_from(at: Vector3, humans: PackedVector3Array) -> bool:
+	for h in humans:
+		if h.distance_squared_to(at) < FAR_BOT * FAR_BOT:
+			return false
+	return true
 
 
 func _on_peer_connected(id: int) -> void:
@@ -1463,7 +1486,9 @@ func _physics_process(_dt: float) -> void:
 	if not _online():
 		return
 	if multiplayer.is_server():
+		var t0 := Time.get_ticks_usec()
 		_server_tick(_tick_dt())
+		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		_client_tick(_tick_dt())
 	_step_grenades(_tick_dt())
