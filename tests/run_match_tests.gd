@@ -15,6 +15,8 @@ var _b: Node
 var _feed_a: Array = []
 ## Ticks of USE held by client A.
 var _use_a := 0
+## Where the shooting checks are staged (see _find_arena).
+var _arena := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -24,11 +26,15 @@ func _initialize() -> void:
 func _run() -> void:
 	await _spawn_points_clear("range")
 	var port := 20000 + randi() % 20000
-	# The town: the match map, with its houses and doors.
-	_server = _make_side("Server", "server", port, "town")
+	# The town by default (the match map, with its houses and doors); `-- <map>` runs another,
+	# such as a city district.
+	var args := OS.get_cmdline_user_args()
+	var match_map := args[0] if not args.is_empty() else "town"
+	_server = _make_side("Server", "server", port, match_map)
 	await _frames(5)
 	check(_server.tdm != null, "the server runs a team match")
 	await _spawn_points_clear_in(_server)
+	_arena = _find_arena(_server)
 	_a = _make_side("ClientA", "client", port, "")
 	_b = _make_side("ClientB", "client", port, "")
 	_a.kill_feed.connect(func(k: int, v: int, h: bool) -> void: _feed_a.append([k, v, h]))
@@ -76,7 +82,7 @@ func _run() -> void:
 	check(mate.hp == mate_hp and mate.alive, "bullets pass a teammate (hp %.0f)" % mate.hp)
 	# A grenade from A between a teammate and an enemy: only the enemy is hurt.
 	var foe0: Variant = _a_bot(1 - m.team_of(ia))
-	var mid := Vector3(0, mate.global_position.y, 0)
+	var mid := _arena + Vector3(0, mate.global_position.y, 0)
 	mate.global_position = mid + Vector3(1.5, 0, 0)
 	# Far enough to be wounded, not killed (a kill would score and upset the counts below).
 	foe0.global_position = mid + Vector3(-4.0, 0, 0)
@@ -163,6 +169,23 @@ func _run() -> void:
 	_finish()
 
 
+## Where the shooting checks happen: the origin in the town; in a city district a street point
+## with a clear 12 m line north-south and 4 m clear either side (the origin there can be inside a
+## building or outside the fighting area).
+func _find_arena(side: Node) -> Vector3:
+	if not side.map is CityMap:
+		return Vector3.ZERO
+	var space: PhysicsDirectSpaceState3D = side.get_world_3d().direct_space_state
+	var clear := func(a: Vector3, b: Vector3) -> bool:
+		return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
+	for w: Vector3 in (side.map as CityMap).waypoints:
+		var o := Vector3(w.x, 1.0, w.z)
+		if clear.call(o, o + Vector3(0, 0, 13)) and clear.call(o, o + Vector3(-5, 0, 0)) and clear.call(o, o + Vector3(2.5, 0, 0)) \
+				and clear.call(o + Vector3(0, 0, 12), o + Vector3(-4, 0, 0)):
+			return Vector3(w.x, 0, w.z)
+	return Vector3.ZERO
+
+
 ## Every team spawn point of `map` stands on ground with room for a body.
 func _spawn_points_clear(map: String) -> void:
 	var side := _make_side("Spawns_" + map, "server", 20000 + randi() % 20000, map)
@@ -179,7 +202,10 @@ func _spawn_points_clear_in(side: Node) -> void:
 	shape.radius = 0.35
 	shape.height = 1.7
 	var bad: PackedStringArray = []
-	for team: Array in side.TEAM_SPAWNS[side.map_name]:
+	var spawn_sets: Array = side.TEAM_SPAWNS.get(side.map_name, [])
+	if side.map is CityMap:
+		spawn_sets = (side.map as CityMap).team_spawns
+	for team: Array in spawn_sets:
 		for pt: Vector3 in team:
 			var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 2.0, pt + Vector3.DOWN * 3.0, 1))
 			if down.is_empty() or absf(pt.y - down["position"].y) > 0.7:
@@ -223,8 +249,8 @@ func _a_bot(team: int, skip: Variant = null) -> Variant:
 ## Puts `target` 6 m in front of `shooter` on open ground and lets the lag-compensation history
 ## catch up.
 func _place_in_front(shooter: Variant, target: Variant) -> void:
-	shooter.global_position = Vector3(0, shooter.global_position.y, 12)
-	target.global_position = Vector3(0, shooter.global_position.y, 6)
+	shooter.global_position = _arena + Vector3(0, shooter.global_position.y, 12)
+	target.global_position = _arena + Vector3(0, shooter.global_position.y, 6)
 	await _frames(12)
 
 

@@ -34,6 +34,8 @@ var _half := Vector2(200, 200)
 var _play_centre := Vector2.ZERO
 ## How many palms and lamps were placed (for tests and the showcase).
 var props := {}
+## Where palms and lamps stand (their trunks are solid).
+var _prop_spots := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
 ## Footprints of the houses that can be entered.
@@ -42,6 +44,9 @@ var entered: Array[PackedVector2Array] = []
 var barrier_spots: Array = []
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
+## Grid cells (Vector2i) -> the _boxes entries touching them (see _near).
+var _grid := {}
+const GRID := 20.0
 var _openings: StandardMaterial3D
 var _lit_windows: StandardMaterial3D
 var _lit_tool: SurfaceTool
@@ -111,6 +116,12 @@ func _densest_square() -> Vector2:
 	for b: Dictionary in data["buildings"]:
 		if String(b["kind"]) == "fort":
 			forts.append(_centroid(_poly(b["poly"])))
+	# Points counted once into 20 m cells; a candidate square adds up its cells (going through
+	# every point for every candidate took seconds in Cairo).
+	var cells := {}
+	for q in points:
+		var key := Vector2i(floori(q.x / 20.0), floori(q.y / 20.0))
+		cells[key] = int(cells.get(key, 0)) + 1
 	var cands: Array = []
 	var top := 1
 	var x := -_half.x + p.x
@@ -118,9 +129,9 @@ func _densest_square() -> Vector2:
 		var z := -_half.y + p.y
 		while z <= _half.y - p.y + 0.01:
 			var n := 0
-			for q in points:
-				if absf(q.x - x) < p.x and absf(q.y - z) < p.y:
-					n += 1
+			for gx in range(floori((x - p.x) / 20.0), floori((x + p.x) / 20.0)):
+				for gz in range(floori((z - p.y) / 20.0), floori((z + p.y) / 20.0)):
+					n += int(cells.get(Vector2i(gx, gz), 0))
 			var has_fort := false
 			for f in forts:
 				has_fort = has_fort or (absf(f.x - x) < p.x * 0.7 and absf(f.y - z) < p.y * 0.7)
@@ -889,6 +900,7 @@ func _street_props() -> void:
 						# Lamps face the street.
 						var face := atan2(-sgn * side.x, -sgn * side.y)
 						lamps.append(Transform3D(Basis(Vector3.UP, face), Vector3(spot.x, 0, spot.y)))
+					_prop_spots.append(spot)
 					var col := CollisionShape3D.new()
 					var cyl := CylinderShape3D.new()
 					cyl.radius = 0.28 if is_palm else 0.1
@@ -1150,7 +1162,7 @@ func _waypoints() -> void:
 			var t := carry
 			while t < d:
 				var p := a.lerp(b, t / d)
-				if absf(p.x - _play_centre.x) < play_half().x - 2.0 and absf(p.y - _play_centre.y) < play_half().y - 2.0 and not _in_building(p):
+				if absf(p.x - _play_centre.x) < play_half().x - 2.0 and absf(p.y - _play_centre.y) < play_half().y - 2.0 and _room_for_body(p):
 					space.append(Vector3(p.x, 0.1, p.y))
 				t += 12.0
 			carry = t - d
@@ -1257,7 +1269,7 @@ func inside_depth(p: Vector2) -> float:
 	if not _in_building(p):
 		return 0.0
 	var best := INF
-	for e: Array in _boxes:
+	for e: Array in _near(p):
 		if not (e[0] as Rect2).grow(0.5).has_point(p):
 			continue
 		var poly: PackedVector2Array = e[1]
@@ -1269,7 +1281,35 @@ func inside_depth(p: Vector2) -> float:
 	return best if best < INF else 0.0
 
 
+## A body fits at `p`: outside every building and half a metre from its walls, and clear of the
+## palms' and lamps' trunks (a spawn or walking point there would be stuck).
+func _room_for_body(p: Vector2) -> bool:
+	if _in_building(p):
+		return false
+	for q in _prop_spots:
+		if q.distance_squared_to(p) < 0.81:
+			return false
+	for e: Array in _near(p):
+		if not (e[0] as Rect2).grow(0.6).has_point(p):
+			continue
+		var poly: PackedVector2Array = e[1]
+		for i in poly.size():
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < 0.5:
+				return false
+	return true
+
+
 func _in_building(p: Vector2) -> bool:
+	for e: Array in _near(p):
+		if (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
+
+
+## The buildings ([bounds, footprint]) whose bounds touch the grid cell of `p`: a grid of
+## GRID-metre cells built once, so a test looks at a handful of buildings, not all of them (the
+## whole list made Cairo take 22 s to build).
+func _near(p: Vector2) -> Array:
 	if _boxes.is_empty():
 		for b: Dictionary in data["buildings"]:
 			if String(b["kind"]) == "roof":
@@ -1278,11 +1318,16 @@ func _in_building(p: Vector2) -> bool:
 			var box := Rect2(poly[0], Vector2.ZERO)
 			for q in poly:
 				box = box.expand(q)
-			_boxes.append([box, poly])
-	for e: Array in _boxes:
-		if (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
-			return true
-	return false
+			var e := [box, poly]
+			_boxes.append(e)
+			var g := box.grow(1.0)
+			for gx in range(floori(g.position.x / GRID), floori(g.end.x / GRID) + 1):
+				for gz in range(floori(g.position.y / GRID), floori(g.end.y / GRID) + 1):
+					var key := Vector2i(gx, gz)
+					if not _grid.has(key):
+						_grid[key] = []
+					(_grid[key] as Array).append(e)
+	return _grid.get(Vector2i(floori(p.x / GRID), floori(p.y / GRID)), [])
 
 
 # --- Helpers ------------------------------------------------------------------

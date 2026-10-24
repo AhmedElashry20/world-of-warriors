@@ -1359,3 +1359,23 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - Screens: `docs/screens/2026-10-24_cities/dubai_noon_vs_night.jpg` (the same two views at noon and
   at night: lit windows down the lane; lamps, pools and windows across the square).
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Network matches in every city; spawns with room; Cairo builds in seconds
+
+- The match test now takes its map from the command line (`run_match_tests.gd -- riyadh`; the town
+  by default) and stages its shooting checks at a clear street spot in a district (`_find_arena`:
+  the town's fixed spots fall inside buildings or outside the fighting area in a city: the first
+  Riyadh run failed 6 checks for that). Spawn checks use the district's own team spawns.
+- Run in every district (server and two clients over ENet, 4 v 4 with bots, uniforms, shots and a
+  grenade, scoring, a new match, a bot taking a leaver's place): Riyadh, Damascus, Dubai 20/0.
+  Found and fixed:
+  - Cairo and Abu Dhabi had team spawn points blocked (a body there overlaps a palm, a lamp post
+    or a wall): walking points (and so spawns) now need 0.9 m from palm and lamp trunks and 0.5 m
+    from walls (`_room_for_body`). Abu Dhabi 20/0.
+  - Cairo: the clients did not join in time: the district took 22 s to build on a client (5.8 s on
+    the server) under this load: every inside-a-building test went through all 1530 footprints,
+    and choosing the fighting area counted every point for every candidate square. Now a 20 m grid
+    of buildings (`_near`) and points counted once into cells: Cairo 1.0 s server / 6.5 s client
+    (Damascus 0.4 / 2.1, Riyadh 0.3 / 1.7). Cairo 20/0.
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0 (town) and 20/0 in each of the five
+  districts, BOT 9/0, MOVEMENT 29/0.
