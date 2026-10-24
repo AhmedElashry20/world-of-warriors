@@ -2192,3 +2192,16 @@ Owner: learn from Call of Duty too, not only PUBG.
   the tag make 150; the client's scoreboard has the same); DOM (taking a flag gives the player 150).
 - Tests: unit 113/0, KC 8/0, DOM 6/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 21/0,
   STREAK 9/0, MATCH 27/0.
+
+### Same day — Results screen: best player and your place
+
+- At the end of a match the scoreboard shows, under "victory/defeat/draw", the match's best player
+  by score and, if that is not you, your place ("best player: bot 4 — 600 points · you: 2nd of 8 —
+  450 points"). Board order shared in `MatchHud._ahead` (score, then kills, then fewest deaths).
+- Tool: `--wow-hitch-end=<s>` ends the match then; for the picture it first gives an enemy bot 600
+  points (staged, so both halves of the line show).
+- Shot: docs/shots/results_best_player.png (Riyadh: three staged headshot kills for the host, 450;
+  the staged 600 for bot 4).
+- Unit: board order (score over kills, then kills, then deaths, equal rows) — 114 tests.
+- Tests: unit 114/0, MATCH 27/0, KC 8/0, DOM 6/0, STREAK 9/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0,
+  MOVEMENT 29/0.

@@ -118,3 +118,10 @@ func test_far_bots() -> void:
 	check(not range_script._far_from(Vector3(far - 1.0, 0, 0), players), "a bot just inside FAR_BOT of a player is near")
 	check(range_script._far_from(Vector3(50, 0, far), players), "a bot beyond FAR_BOT of both players is far")
 	check(range_script._far_from(Vector3.ZERO, PackedVector3Array()), "with no players every bot is far")
+
+
+func test_board_order() -> void:
+	check(MatchHud._ahead([1, 5, 300], [4, 0, 250]), "a higher score comes first, even with fewer kills")
+	check(MatchHud._ahead([3, 2, 300], [2, 0, 300]), "the same score: more kills first")
+	check(MatchHud._ahead([3, 1, 300], [3, 2, 300]), "the same score and kills: fewer deaths first")
+	check(not MatchHud._ahead([3, 1, 300], [3, 1, 300]), "equal rows: neither comes first")

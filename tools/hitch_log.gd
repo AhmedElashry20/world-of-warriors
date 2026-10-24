@@ -81,6 +81,17 @@ func _process(dt: float) -> void:
 	# --wow-hitch-board=<s>: from that time the scoreboard is held open (Tab).
 	if GameState.cli.has("hitch-board") and _t >= float(GameState.cli["hitch-board"]) and not Input.is_action_pressed("scoreboard"):
 		Input.action_press("scoreboard")
+	# --wow-hitch-end=<s>: at that time the match ends (results screen); an enemy bot is first given
+	# 600 points so the results show both the best player and the host's place.
+	if GameState.cli.has("hitch-end"):
+		var et := float(GameState.cli["hitch-end"])
+		var tdm5: TdmMatch = _r.get("tdm")
+		if _t >= et and _t - dt < et and tdm5:
+			for id in tdm5.stats:
+				if tdm5.enemies(1, id):
+					tdm5.add_score(id, 600)
+					break
+			tdm5._finish()
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

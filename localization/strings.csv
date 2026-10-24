@@ -313,3 +313,5 @@ range.mortar_ours,Mortar barrage on the way — five kills in a row,قصف ها�
 range.mortar_theirs,Enemy mortar incoming — get under a roof!,هاون العدو جاي — ادخل تحت سقف!
 item.mortar,mortar barrage,قصف هاون
 match.score,Score,النقاط
+match.best,"Best player: {name} — {n} points","أحسن لاعب: {name} — {n} نقطة"
+match.your_place,"You: {place} of {of} — {n} points","إنت: المركز {place} من {of} — {n} نقطة"

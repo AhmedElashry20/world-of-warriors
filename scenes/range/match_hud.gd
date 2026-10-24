@@ -22,6 +22,8 @@ var _flags_row: HBoxContainer
 var _feed: VBoxContainer
 var _board: Control
 var _board_title: Label
+## On the results screen: the match's best player and where you finished.
+var _board_sub: Label
 var _board_lists: Array[GridContainer] = []
 var _markers: Control
 var _refresh := 0.0
@@ -86,6 +88,10 @@ func _ready() -> void:
 	_board_title = UIKit.label("", &"Heading", false)
 	_board_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_board_title)
+	_board_sub = UIKit.label("", &"Body", false)
+	_board_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_board_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
+	box.add_child(_board_sub)
 	var cols := UIKit.hbox(36)
 	box.add_child(cols)
 	for team_color in [FRIEND, ENEMY]:
@@ -219,6 +225,18 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 		_board_title.text = tr("match.draw" if m.winner == TdmMatch.DRAW else ("match.victory" if m.winner == mine else "match.defeat"))
 	else:
 		_board_title.text = tr("match.title")
+	# The match's best player (by score, as everywhere on the board) and your place, at the end.
+	_board_sub.visible = m.phase == TdmMatch.Phase.RESULTS
+	if _board_sub.visible:
+		var all: Array = m.stats.keys()
+		all.sort_custom(func(a: int, b: int) -> bool: return _ahead(m.stats[a], m.stats[b]))
+		if not all.is_empty():
+			var best: int = all[0]
+			var place := all.find(_me()) + 1
+			var line := Loc.fmt("match.best", {"name": display_name(best), "n": m.stats[best][2]})
+			if place > 0 and best != _me():
+				line += "   ·   " + Loc.fmt("match.your_place", {"place": place, "of": all.size(), "n": m.stats[_me()][2]})
+			_board_sub.text = line
 	for i in 2:
 		var grid := _board_lists[i]
 		for c in grid.get_children():
@@ -226,11 +244,8 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			c.queue_free()
 		var team := mine if i == 0 else 1 - mine
 		var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == team)
-		# Best score first (then most kills, then fewest deaths), as Call of Duty orders it.
-		ids.sort_custom(func(a: int, b: int) -> bool:
-			var sa: Array = m.stats[a]
-			var sb: Array = m.stats[b]
-			return sa[2] > sb[2] or (sa[2] == sb[2] and (sa[0] > sb[0] or (sa[0] == sb[0] and sa[1] < sb[1]))))
+		# Best score first, as Call of Duty orders it.
+		ids.sort_custom(func(a: int, b: int) -> bool: return _ahead(m.stats[a], m.stats[b]))
 		for key in ["match.name", "match.score", "match.kills", "match.deaths"]:
 			var h := UIKit.label(key, &"Caption")
 			h.modulate.a = 0.6
@@ -244,6 +259,12 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			var st: Array = m.stats[id]
 			for v in [st[2], st[0], st[1]]:
 				grid.add_child(UIKit.label(str(v), &"Body", false))
+
+
+## Whether a board row with stats `sa` comes before one with `sb`: best score first, then most
+## kills, then fewest deaths.
+static func _ahead(sa: Array, sb: Array) -> bool:
+	return sa[2] > sb[2] or (sa[2] == sb[2] and (sa[0] > sb[0] or (sa[0] == sb[0] and sa[1] < sb[1])))
 
 
 ## A small chevron and the name over each living teammate in view.
