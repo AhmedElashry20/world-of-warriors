@@ -1931,3 +1931,18 @@ the buildings all (his answers).
 - Shot: docs/shots/operation_spectate.png (Riyadh: fallen at 12 s, watching bot 3 at 20 s, 4 v 3
   standing).
 - Tests: unit 110/0, OP 14/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Combat operations, step 7: the parachute drop
+
+- An operation's round now starts as PUBG's does: everyone (players and bots) 90 m over the
+  fighting area under a parachute, each team spread over the half of the area on its side (seeded
+  by the round), coming down at 5.5 m/s and steered across at up to 7 m/s with the movement keys
+  (no shooting until landed); the parachute goes when the feet touch the ground or a roof
+  (`NetPlayer.chute`, simulated on the server and in the client's prediction alike; in the snapshot,
+  protocol 8 -> 9). A canopy with four cords hangs over each body coming down.
+- Shots: docs/shots/operation_drop_air.png (Riyadh at 10 s: 90 m up, the others' canopies in the
+  distance), operation_drop_landed.png (20 s: landed on a roof, another soldier still under his
+  canopy at the top left).
+- OP suite, new checks: the round starts under a parachute 90 m up; it brings the player down to
+  land (0.0 m).
+- Tests: unit 110/0, OP 16/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.

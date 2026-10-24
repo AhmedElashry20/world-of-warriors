@@ -28,6 +28,11 @@ func _run() -> void:
 	if not playing:
 		_finish()
 		return
+	# The drop: everyone starts high over the area under a parachute and comes down.
+	var flyer: Node = server.players[client.multiplayer.get_unique_id()]
+	check(flyer.chute and flyer.global_position.y > 50.0, "the round starts under a parachute high over the area (%.0f m up)" % flyer.global_position.y)
+	var landed := await _wait_until(func() -> bool: return not flyer.chute, 40.0)
+	check(landed and flyer.global_position.y < 40.0, "the parachute brings the player down to land (%.1f m)" % flyer.global_position.y)
 	var z: ShrinkingZone = server.zone
 	var area: Rect2 = server.fight_area()
 	# Everyone starts with the pistol only; long guns lie about the area.

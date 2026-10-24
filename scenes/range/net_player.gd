@@ -26,7 +26,11 @@ const S_SLIDE := 14
 const S_LEAN := 15
 const S_VAULT := 16
 const S_ARMOR := 17
-const S_ACK := 18
+const S_CHUTE := 18
+const S_ACK := 19
+## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
+const CHUTE_FALL := 5.5
+const CHUTE_SPEED := 7.0
 ## An armour vest: the share of each hit it takes off while it lasts, and what each hit costs it
 ## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
 const VEST_SHARE := 0.35
@@ -65,6 +69,9 @@ var grounded := true
 var hp := MAX_HP
 ## The armour vest's condition (0: none worn), out of 100.
 var armor := 0.0
+## Coming down under a parachute (until the feet touch something).
+var chute := false
+var _canopy: Node3D
 var alive := true
 ## Team match: 0 or 1 (which camo the soldier wears), -1 outside one.
 var team := -1
@@ -156,6 +163,16 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
+		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+	if chute:
+		# Coming down slowly, steered across with the movement keys; no shooting until landed.
+		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
+		var across := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z) * CHUTE_SPEED, 6.0 * dt)
+		velocity = Vector3(across.x, maxf(velocity.y - _gravity * dt, -CHUTE_FALL), across.y)
+		move_and_slide()
+		grounded = is_on_floor()
+		if grounded:
+			chute = false
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	var was_sprinting := sprinting
 	var flat := Vector2(velocity.x, velocity.z).length()
@@ -329,7 +346,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], armor]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], armor, 1 if chute else 0]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -346,6 +363,7 @@ func set_state(s: Array) -> void:
 	slide_left = s[S_SLIDE]
 	lean = s[S_LEAN]
 	armor = s[S_ARMOR]
+	chute = s[S_CHUTE] == 1
 	var v: Array = s[S_VAULT]
 	vault_left = v[0] if v.size() == 6 else 0.0
 	if v.size() == 6:
@@ -368,12 +386,58 @@ func settle_from(before: Vector3) -> void:
 	_smooth = (_smooth + err) if err.length() < 2.0 else Vector3.ZERO
 
 
+## The parachute's canopy over the body while coming down (seen by everyone, and by the player
+## looking up), built the first time it is needed.
+func _show_canopy() -> void:
+	if not chute:
+		if _canopy:
+			_canopy.visible = false
+		return
+	if _canopy == null:
+		_canopy = Node3D.new()
+		var dome := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 3.4
+		sm.height = 3.0
+		sm.is_hemisphere = true
+		sm.radial_segments = 20
+		sm.rings = 6
+		dome.mesh = sm
+		dome.scale = Vector3(1.0, 0.55, 0.75)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.55, 0.52, 0.38)
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.9
+		dome.material_override = m
+		dome.position = Vector3(0, 5.2, 0)
+		_canopy.add_child(dome)
+		# Four cords from the canopy's edge down to the shoulders.
+		for k in 4:
+			var cord := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.015
+			cm.bottom_radius = 0.015
+			cm.height = 4.0
+			cord.mesh = cm
+			var edge := Vector3(cos(k * TAU / 4.0 + PI / 4.0) * 2.6, 5.2, sin(k * TAU / 4.0 + PI / 4.0) * 2.0)
+			var shoulder := Vector3(0, 1.6, 0)
+			cord.position = (edge + shoulder) * 0.5
+			cord.look_at_from_position(cord.position, edge, Vector3.FORWARD)
+			cord.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+			cord.material_override = m
+			_canopy.add_child(cord)
+		add_child(_canopy)
+	_canopy.visible = true
+	_canopy.rotation.y = yaw
+
+
 ## Server: back to full health and ammo at a spawn point.
 func respawn(at: Vector3) -> void:
 	global_position = at
 	velocity = Vector3.ZERO
 	hp = MAX_HP
 	armor = 0.0
+	chute = false
 	alive = true
 	respawn_left = 0.0
 	spawned_at = Time.get_ticks_msec()
@@ -389,6 +453,7 @@ func kick(strength: float) -> void:
 func _process(dt: float) -> void:
 	if _visual == null:
 		return
+	_show_canopy()
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
 	_eye = move_toward(_eye, eye_height(), dt * 4.0)
 	_lean_seen = lerpf(_lean_seen, lean, 1.0 - exp(-14.0 * dt))

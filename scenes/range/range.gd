@@ -29,7 +29,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 8
+const PROTOCOL := 9
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -65,6 +65,8 @@ const LOOT_MAX := 60
 const KIND_VEST := 100
 const KIND_MEDKIT := 101
 const MEDKIT_HEAL := 60.0
+## How high an operation's round starts, under parachutes (metres).
+const DROP_HEIGHT := 90.0
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -709,6 +711,7 @@ func _server_tick(dt: float) -> void:
 					(players[id] as NetPlayer).loadout.strip_primary()
 			if match_mode == "op" and started == TdmMatch.Phase.PLAYING:
 				_place_loot()
+				_drop_in()
 	for id in players:
 		var p: NetPlayer = players[id]
 		if not p.alive:
@@ -964,6 +967,22 @@ func _server_pick_up(p: NetPlayer) -> bool:
 	if int(dropped[1]) + int(dropped[2]) > 0:
 		_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
 	return true
+
+
+## Server, combat operation: everyone starts the round high over the fighting area under a
+## parachute, each team spread over the half of the area on its side, and steers down to where
+## they want to land (as in PUBG's drop).
+func _drop_in() -> void:
+	var area := fight_area()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 15485863 * tdm.round + 3
+	for id in players:
+		var p: NetPlayer = players[id]
+		var side := 0.25 if tdm.team_of(id) == 0 else 0.75
+		var at := Vector2(area.position.x + area.size.x * (side + rng.randf_range(-0.2, 0.2)), area.position.y + area.size.y * rng.randf_range(0.15, 0.85))
+		p.global_position = Vector3(at.x, DROP_HEIGHT, at.y)
+		p.velocity = Vector3.ZERO
+		p.chute = true
 
 
 ## Server, combat operation: when play starts, long guns lie in the houses (the places bots use:
