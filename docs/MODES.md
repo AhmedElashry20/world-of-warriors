@@ -1,0 +1,49 @@
+# Match modes
+
+All modes are server-authoritative team matches (two teams of four; bots fill empty places) and run
+on the town or any of the five city districts. Host from the main menu ("online range"), or from the
+command line:
+
+    godot --path . -- --wow-host --wow-map=<town|riyadh|cairo|damascus|dubai|abudhabi> --wow-match=<mode>
+
+Clients join with `--wow-join=<address>` or the menu.
+
+| Mode | `--wow-match=` | Win | From |
+|---|---|---|---|
+| Team deathmatch | `tdm` | first team to 30 kills (or ahead when the 8 min run out) | Call of Duty |
+| Combat operation | `op` | last team standing (rounds) | PUBG |
+| Domination | `dom` | first to 150 points from held flags | Call of Duty |
+| Kill Confirmed | `kc` | first to 40 confirmed kills | Call of Duty |
+| Free for all (range) | `ffa` | none (practice) | |
+
+## Team deathmatch
+Kills score for the team; respawn after 3 s at your team's end, away from enemies.
+
+## Combat operation
+- The round starts with everyone 90 m over the fighting area under a parachute, each team over its
+  half; steer down with the movement keys (no shooting until landed).
+- Everyone starts with the pistol only. Long guns (rifle, marksman rifle, shotgun), armour vests
+  (-35% per hit, wearing out) and first-aid kits (+60) lie in the houses, fort courtyards and at
+  street corners. Once a round, 50 s in, a supply crate comes down under a red parachute (red smoke,
+  a red mark on the minimap and compass) with a marksman rifle, a vest and a kit.
+- The safe circle closes in five phases; outside it you lose health each second (more in later
+  phases); the screen edges go blue and the distance to safety shows.
+- One life a round: the first fall knocks you down while a teammate stands (crawl, bleed out in
+  25 s); a teammate holding F beside you revives you in 5 s. Fallen for good, you watch a teammate.
+- The big numbers are the players still standing on each side.
+
+## Domination
+Three flags, A B C, along the fighting area. Stand by one with no enemy there to take it (8 s
+alone, 4 s with two; an enemy flag is first pulled to nobody's). Each flag held earns a point
+every 3 s. Kills do not score. Flags show in the world, on the compass, the minimap and the row
+under the score.
+
+## Kill Confirmed
+The fallen drop a tag. Walk over an enemy's tag to confirm the kill (a point); walk over a
+teammate's to deny it (no point). Kills alone do not score.
+
+## In every team mode
+Score popups (+100, +150 headshot), multi-kill and streak calls; three kills in a row without
+dying put up a UAV for the team (every enemy on the minimap for 20 s); killed, the view turns to
+the killer and a card shows who, with what, from how far and their health left. Bots are labelled
+as bots.

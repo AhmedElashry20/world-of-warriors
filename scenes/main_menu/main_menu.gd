@@ -83,8 +83,15 @@ func _clear() -> VBoxContainer:
 	for c in _content.get_children():
 		c.queue_free()
 	_content.visible = true
+	# Scrolls when it is taller than the screen (the range menu, with every mode for every
+	# district, is).
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = minf(get_viewport().get_visible_rect().size.y * 0.82, 640.0)
+	_content.add_child(scroll)
 	var box := UIKit.vbox(10)
-	_content.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
 	return box
 
 
@@ -106,6 +113,14 @@ func _show_range() -> void:
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(cap)
 	box.add_child(UIKit.button("range.host_tdm", func() -> void: _launch_range("host", "", "town", "tdm"), &"Primary"))
+	# The town in the other modes too.
+	var town_modes := UIKit.hbox(8)
+	box.add_child(town_modes)
+	for pair: Array in [["op", "range.operation_in"], ["dom", "range.dom_in"], ["kc", "range.kc_in"]]:
+		var mode_id: String = pair[0]
+		var tb := UIKit.button(Loc.fmt(pair[1], {"place": tr("range.town_name")}), func() -> void: _launch_range("host", "", "town", mode_id), &"Ghost")
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		town_modes.add_child(tb)
 	box.add_child(UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town")))
 	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", "")))
 	# Real Arab city districts: a team match (bots fill the teams) in each one, by its real name.

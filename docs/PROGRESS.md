@@ -2114,3 +2114,15 @@ Owner: learn from Call of Duty too, not only PUBG.
   picking up a teammate's tag denies it (no point to anyone).
 - Tests: unit 113/0, KC 6/0, OP 21/0, DOM 5/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — The modes in one guide; the town in every mode; a menu that scrolls
+
+- docs/MODES.md: every match mode (team deathmatch, combat operation, Domination, Kill Confirmed,
+  free for all), how to start each from the menu or the command line, how each is won and what is
+  in it, and what all team modes share (score popups, streaks and UAV, death card).
+- Main menu: the town now has its operation, Domination and Kill Confirmed buttons beside its team
+  match; the online-range panel scrolls (with every mode for every district it had grown taller
+  than a 720-pixel screen, pushing the join row off the bottom). Shot: docs/shots/menu_modes.png.
+- Autoplay (menu to game and back, Arabic): AUTOPLAY PASS.
+- Tests: unit 113/0, MATCH 27/0, NET 49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0, OP 21/0, DOM 5/0,
+  KC 6/0.

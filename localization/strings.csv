@@ -308,3 +308,4 @@ range.kill_confirmed,+1  Kill confirmed,+1  قتلة متأكدة
 range.kill_denied,Kill denied,منعت القتلة
 match.kc_goal,"Pick up the enemies' tags: first to {n}","لم شارات الأعداء: أول فريق يوصل {n}"
 range.kc_in,Kill Confirmed: {place},تأكيد القتل: {place}
+range.town_name,the town,البلدة
