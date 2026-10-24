@@ -1488,3 +1488,17 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - No screenshot this step (behaviour, proven by the tests).
 - Tests: unit 100/0, CITY 44/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo and Dubai), BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — The city data pipeline in tools, and a guide
+
+- `tools/maps/fetch_city.py <city> <folder>`: downloads a district's OpenStreetMap data (streets,
+  buildings, landmarks, water), its building relations with their members, and the Microsoft
+  footprint tile holding it (looked up by quadkey in the dataset's link list; resumed until the
+  gzip is complete), then prints the import line. Downloads go through curl: this Mac's python.org
+  Python has no root certificates set up (the first run failed on certificate verification;
+  verification was not switched off).
+- Checked on Dubai: the fetch (22.5 MB tile) and import give a district file identical to the one
+  in the game (366 buildings, 272 streets).
+- `docs/CITIES.md`: the five districts, how to play them, what is in them, the data and its
+  licence (credits must stay with any release), and how to add or refresh a district.
+- No game change, no screenshots; tests unchanged since the last step.

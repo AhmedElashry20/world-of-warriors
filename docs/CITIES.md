@@ -1,0 +1,54 @@
+# Real Arab city districts
+
+Five real districts, each under its real name, built from open map data:
+
+| Map key    | City      | District        | Style       |
+|------------|-----------|-----------------|-------------|
+| `riyadh`   | الرياض     | الديرة (Al-Dirah, Al Masmak) | Najdi |
+| `cairo`    | القاهرة    | شارع المعز (Al-Muizz Street) | Cairene |
+| `damascus` | دمشق       | دمشق القديمة (Old City)     | Damascene |
+| `dubai`    | دبي        | الفهيدي (Al Fahidi)         | Gulf |
+| `abudhabi` | أبوظبي     | قصر الحصن (Qasr Al Hosn)    | Gulf, modern |
+
+## Playing
+
+- Main menu → online range → "Arab cities": a 4 v 4 team match with bots in the chosen district.
+- From the command line: `godot --path . -- --wow-host --wow-map=cairo --wow-match=tdm`
+  (add `--wow-time=night` for the night lights). Clients join as usual.
+- The fight takes a 240 m square of the district (the densest part, the district's fort inside
+  it when there is one); concrete barriers close the streets at its edge; the rest of the district
+  stands round it.
+
+## What is in a district
+
+Every building on its real footprint at its height; streets at their widths with their names;
+city walls and gates; water; forts with round towers; mosques with a dome on a drum and a
+balconied minaret (closed: no fighting in mosques); windows and doors by style (Najdi triangles and
+crenellations, Gulf wind towers, Cairo and Damascus mashrabiyas, Damascus ablaq); palms and street
+lamps; asphalt main roads; per-building tints; night lights. In the fighting area about half the
+middling houses can be entered, two-storey ones with a stair to an upper floor whose windows are
+real openings; bots patrol the streets and hold places inside those houses. Townspeople walk the
+streets, dressed as in that city; crowds and distant traffic are heard.
+
+## Data and licence
+
+- OpenStreetMap (streets, names, landmarks, named buildings): (c) OpenStreetMap contributors,
+  ODbL 1.0.
+- Microsoft Global ML Building Footprints (the buildings OSM lacks): ODbL 1.0.
+- The district files in `data/maps/*.json` are derived from these (ODbL 1.0). The credits are in
+  `CREDITS.md`, shown in the pause panel in a district, and must stay with any release.
+- No satellite imagery or commercial map data is used (their terms forbid it).
+
+## Adding or refreshing a district
+
+1. Add the district to `CITIES` in `tools/maps/import_city.py` (names in English and Arabic, the
+   bounds as south, west, north, east, the style, the usual number of floors) and its country's
+   region name to `REGION` in `tools/maps/fetch_city.py`; add the key to `CityMap.CITIES` and
+   `MAPS` in `scenes/range/range.gd`.
+2. Fetch its data into a new folder (downloads ask first: the footprint tile is 15-100 MB):
+   `python3 -I tools/maps/fetch_city.py <key> <folder>`
+3. Import it (the fetch prints this line): `python3 -I tools/maps/import_city.py <key>
+   <folder>/osm.json <folder>/tile.csv.gz data/maps/<key>.json <folder>/relations.json`
+4. Check it: `godot --headless --path . --script res://tests/run_city_tests.gd` and
+   `godot --headless --path . --script res://tests/run_match_tests.gd -- <key>`; look at it with
+   `godot --path . -- --wow-host --wow-map=<key> --wow-city-shots=<dir>`.
