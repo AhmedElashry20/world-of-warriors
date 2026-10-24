@@ -9,6 +9,8 @@ const RANGE := "res://scenes/range/range.tscn"
 
 var _failures: PackedStringArray = []
 var _checks := 0
+## The client holds USE while this is set.
+var _use_client := false
 
 
 func _initialize() -> void:
@@ -85,10 +87,27 @@ func _run() -> void:
 	var m: TdmMatch = server.tdm
 	var team0: Array = ids.filter(func(i: int) -> bool: return m.team_of(i) == 0)
 	var team1: Array = ids.filter(func(i: int) -> bool: return m.team_of(i) == 1)
-	var fallen: Node = server.players[team0[0]]
+	# The first fall knocks down (teammates still stand); a teammate holding USE next to them
+	# revives them in REVIVE_TIME. The helper is the client's player (holding USE through its
+	# input); the fallen one a bot on its team, kept out of the fight meanwhile.
+	var my_id: int = client.multiplayer.get_unique_id()
+	var mates: Array = ids.filter(func(i: int) -> bool: return i != my_id and m.team_of(i) == m.team_of(my_id))
+	var fallen: Node = server.players[mates[0]]
+	var helper: Node = server.players[my_id]
+	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
+	check(fallen.alive and fallen.knocked, "the first fall knocks the player down instead of killing")
+	_use_client = true
+	var revived := await _wait_until(func() -> bool:
+		helper.global_position = fallen.global_position + Vector3(0.8, 0, 0)
+		return not fallen.knocked, server.REVIVE_TIME + 6.0)
+	_use_client = false
+	# (Back with REVIVED_HP; a stray shot may already have taken a little off.)
+	check(revived and fallen.alive and fallen.hp <= server.REVIVED_HP and fallen.hp > 5.0, "a teammate holding USE beside them revives them (back with %.1f)" % fallen.hp)
+	# Knocked and then hit again: out for the round, past the respawn time.
+	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	await _seconds(m.rules.respawn_time + 1.0)
-	check(not fallen.alive and m.phase == TdmMatch.Phase.PLAYING, "a fallen player stays down while the round goes on")
+	check(not fallen.alive and m.phase == TdmMatch.Phase.PLAYING, "knocked and hit again, the player stays down while the round goes on")
 	# Last team standing: everyone on team 1 falls, team 0 wins the round.
 	for i in team1:
 		var p: Node = server.players[i]
@@ -128,8 +147,15 @@ func _make_side(side_name: String, mode: String, port: int, map: String) -> Node
 	r.port = port
 	r.map_name = map
 	r.match_mode = "op"
+	# The bots stand and hold their fire: the checks measure the circle, the drop and revives, not
+	# a firefight (bots shooting the players made the health checks flaky).
+	r.bots_passive = true
 	r.ui_enabled = false
-	r.input_source = func() -> NetInput: return NetInput.new()
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		if side_name == "Client" and _use_client:
+			f.buttons = NetInput.USE
+		return f
 	vp.add_child(r)
 	return r
 

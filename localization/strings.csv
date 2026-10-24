@@ -291,3 +291,5 @@ range.watching,"Watching {name} (fire: next teammate)","بتتفرج على {nam
 range.out_this_round,Out until the next round,خرجت لحد الجولة الجاية
 range.outside_circle,"Outside the circle — {m} m to safety","برّا الدايرة — {m} م لحد الأمان"
 range.airdrop,A supply drop is coming down (red smoke on the map),إنزال جوي نازل دلوقتي (دخان أحمر على الخريطة)
+range.knocked,"Knocked down — a teammate can revive you ({p}%)","وقعت — زميلك يقدر يقوّمك ({p}%)"
+range.revive,"Hold {key} to revive {name} ({p}%)","اضغط {key} وكمّل عشان تقوّم {name} ({p}%)"

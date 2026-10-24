@@ -1999,3 +1999,26 @@ the buildings all (his answers).
 - OP suite, new checks: the drop is announced and the client knows where (same place); where it
   lands there is a scoped rifle.
 - Tests: unit 110/0, OP 18/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Combat operations, step 9: knocked down and revived
+
+- In an operation the first fall knocks a player down instead of killing them while a teammate
+  still stands (as in PUBG's squads): they crawl at half the prone pace and cannot fire, aim, reload
+  or jump; their health becomes a bleeding pool of 100 that drains 4 a second (and takes further
+  hits); at 0 they are out for the round. A standing teammate holding USE within 1.6 m revives them
+  in 5 s, back with 25 health; a revive let go of slips back at twice the rate rather than
+  resetting (a moment's gap or a late packet does not lose it). When nobody on a team is left
+  standing, its knocked players are out (so the round still ends on the last team standing).
+- Bots: a bot with no enemy in view goes to a knocked teammate within 40 m and, standing beside
+  them, revives them.
+- HUD: knocked, "knocked down — a teammate can revive you (N%)"; beside a knocked teammate, "hold
+  F to revive <name> (N%)". Knocked state and revive progress are in the snapshot (protocol 10).
+- Test knob: `bots_passive` (bots stand and hold their fire); the OP suite uses it, since bots
+  shooting the players made its health checks flaky (seen: "one inside does not lose it to the
+  circle (100 -> 65)").
+- Shot: docs/shots/operation_knocked.png (Riyadh: knocked, the health bar now the bleeding pool).
+- OP suite, new checks: the first fall knocks down instead of killing; a teammate holding USE
+  beside them revives them (back with 25.0); knocked and hit again, the player stays down. Three
+  runs in a row passed.
+- Tests: unit 110/0, OP 20/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+- Owner (just now): learn from Call of Duty too, not only PUBG: the feel of the shooting next.

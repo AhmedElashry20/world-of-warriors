@@ -27,7 +27,8 @@ const S_LEAN := 15
 const S_VAULT := 16
 const S_ARMOR := 17
 const S_CHUTE := 18
-const S_ACK := 19
+const S_KNOCK := 19
+const S_ACK := 20
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
 const CHUTE_FALL := 5.5
 const CHUTE_SPEED := 7.0
@@ -71,6 +72,11 @@ var hp := MAX_HP
 var armor := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
+## Knocked down (a combat operation, with teammates still standing): crawling, unable to shoot,
+## bleeding out (hp then counts down the bleeding) until a teammate revives or it runs out.
+var knocked := false
+## How far a teammate's revive has got (0..1), for both their HUDs.
+var revive := 0.0
 var _canopy: Node3D
 var alive := true
 ## Team match: 0 or 1 (which camo the soldier wears), -1 outside one.
@@ -164,6 +170,15 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+	if knocked:
+		# Down: crawling only (at half the prone pace), no firing, aiming, reloading or jumping.
+		var crawl := NetInput.from_array(input.to_array())
+		crawl.buttons = NetInput.PRONE
+		velocity = FpsMovement.step_velocity(velocity, crawl, grounded, dt, cfg, _gravity, 1.0) * Vector3(0.5, 1.0, 0.5)
+		prone = true
+		move_and_slide()
+		grounded = is_on_floor()
+		return {"shots": []}
 	if chute:
 		# Coming down slowly, steered across with the movement keys; no shooting until landed.
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
@@ -346,7 +361,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], armor, 1 if chute else 0]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], armor, 1 if chute else 0, [1 if knocked else 0, revive]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -364,6 +379,9 @@ func set_state(s: Array) -> void:
 	lean = s[S_LEAN]
 	armor = s[S_ARMOR]
 	chute = s[S_CHUTE] == 1
+	var kn: Array = s[S_KNOCK]
+	knocked = kn[0] == 1
+	revive = kn[1]
 	var v: Array = s[S_VAULT]
 	vault_left = v[0] if v.size() == 6 else 0.0
 	if v.size() == 6:
@@ -438,6 +456,8 @@ func respawn(at: Vector3) -> void:
 	hp = MAX_HP
 	armor = 0.0
 	chute = false
+	knocked = false
+	revive = 0.0
 	alive = true
 	respawn_left = 0.0
 	spawned_at = Time.get_ticks_msec()

@@ -29,7 +29,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 9
+const PROTOCOL := 10
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -70,6 +70,13 @@ const DROP_HEIGHT := 90.0
 ## The operation's supply drop: seconds into play before it comes, and how long it falls.
 const AIRDROP_AFTER := 50.0
 const AIRDROP_FALL := 22.0
+## Knocked down in an operation: the bleeding pool, how fast it runs out, how near and how long a
+## teammate must be to revive, and the health they come back with.
+const BLEED_HP := 100.0
+const BLEED_RATE := 4.0
+const REVIVE_REACH := 1.6
+const REVIVE_TIME := 5.0
+const REVIVED_HP := 25.0
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -118,6 +125,8 @@ var time_of_day := "noon"
 ## Combat operation: the safe circle (server-decided, copied to clients); null otherwise or before
 ## play starts.
 var zone: ShrinkingZone
+## Bots stand still and hold their fire (for tests that need a quiet match).
+var bots_passive := false
 ## After falling in an operation: the camera following a teammate (UI runs only).
 var spectate: SpectateCam
 ## The round's supply drop: where it comes down (Vector3.INF: none yet), and the server's clock.
@@ -537,6 +546,12 @@ func _run_bots(dt: float) -> void:
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
 		# A combat operation: an unarmed bot (pistol only) heads for the guns lying nearest, and
 		# picks one up when it passes over it.
+		# A teammate knocked down nearby and nobody to fight: go to them (standing next to them
+		# revives, see _tick_knocked).
+		if match_mode == "op" and brain.body.alive and not brain.body.knocked and not brain.target:
+			var downed := _knocked_mate_near(brain.body, 40.0)
+			if downed != Vector3.INF:
+				bot_patrol = PackedVector3Array([downed])
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
 			if not _server_pick_up(brain.body):
 				var loot := _loot_near(brain.body.global_position, 4)
@@ -551,6 +566,9 @@ func _run_bots(dt: float) -> void:
 			var door := (map as TownMap).door_near(brain.body.global_position, DOOR_REACH)
 			if door >= 0 and not (map as TownMap).doors_list[door]["open"]:
 				_server_set_door(door, true)
+		if bots_passive:
+			f.buttons = 0
+			f.move = Vector2.ZERO
 		f.seq = ps.last_done + 1
 		_run_server_input(brain.body, f, step, float(_tick))
 		ps.last_done = f.seq
@@ -862,6 +880,14 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		_bots[v.peer_id].hear_shot(attacker.global_position, attacker)
 	if v.hp > 0.0:
 		return false
+	# A combat operation: the first fall knocks down instead of killing, while a teammate still
+	# stands to come and revive (as in PUBG's squads); bleeding out from there.
+	if match_mode == "op" and tdm and tdm.phase == TdmMatch.Phase.PLAYING and not v.knocked and _standing_mates(v) > 0:
+		v.knocked = true
+		v.hp = BLEED_HP
+		v.revive = 0.0
+		return false
+	v.knocked = false
 	v.alive = false
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
 	# A combat operation: one life a round (everyone comes back when the next one starts).
@@ -1367,6 +1393,7 @@ func _tick_zone(dt: float, started: int) -> void:
 		zone = ShrinkingZone.new(fight_area(), 7919 * tdm.round + 13)
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		return
+	_tick_knocked(dt)
 	# The last team with anyone alive wins the round (nobody left: a draw).
 	var alive := alive_per_team()
 	if alive[0] == 0 or alive[1] == 0:
@@ -1487,6 +1514,58 @@ func _show_airdrop(at: Vector3, fall: float) -> void:
 	smoke.global_position = at + Vector3(0, 0.3, 0)
 	if _hud and _hud.has_method("message"):
 		_hud.message(tr("range.airdrop"))
+
+
+## The nearest knocked-down teammate of `v` within `reach` metres (INF: none).
+func _knocked_mate_near(v: NetPlayer, reach: float) -> Vector3:
+	var best := Vector3.INF
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p != v and p.alive and p.knocked and tdm.team_of(id) == tdm.team_of(v.peer_id):
+			var d := p.global_position.distance_to(v.global_position)
+			if d < reach and (best == Vector3.INF or d < best.distance_to(v.global_position)):
+				best = p.global_position
+	return best
+
+
+## Teammates of `v` alive and not knocked down.
+func _standing_mates(v: NetPlayer) -> int:
+	var n := 0
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p != v and p.alive and not p.knocked and tdm.team_of(id) == tdm.team_of(v.peer_id):
+			n += 1
+	return n
+
+
+## Server: the knocked bleed out; a standing teammate holding USE next to one revives them over
+## REVIVE_TIME; a knocked player with no standing teammate left is out.
+func _tick_knocked(dt: float) -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		if not p.alive or not p.knocked:
+			continue
+		if _standing_mates(p) == 0:
+			_damage(ZONE_KILLER, null, p, 999.0, false)
+			continue
+		var helper := false
+		for jd in players:
+			var m: NetPlayer = players[jd]
+			if m != p and m.alive and not m.knocked and tdm.team_of(jd) == tdm.team_of(id) \
+					and m.global_position.distance_to(p.global_position) < REVIVE_REACH and (m.get_meta("use_held", false) or (_bots.has(jd) and not _bots[jd].target)):
+				helper = true
+				break
+		if helper:
+			p.revive += dt / REVIVE_TIME
+			if p.revive >= 1.0:
+				p.knocked = false
+				p.revive = 0.0
+				p.hp = REVIVED_HP
+			continue
+		# A revive let go of slips back (not all at once: a hand lifted for a moment, or a late
+		# packet, does not lose it).
+		p.revive = maxf(p.revive - dt / REVIVE_TIME * 2.0, 0.0)
+		_damage(ZONE_KILLER, null, p, BLEED_RATE * dt, false)
 
 
 ## How many players and bots are alive on each team.

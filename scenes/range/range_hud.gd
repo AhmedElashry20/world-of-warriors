@@ -250,6 +250,19 @@ func message(text: String) -> void:
 	_message_t = MESSAGE_TIME
 
 
+## Next to a knocked-down teammate: what to do, or how far the revive has got.
+func _reviving(p: NetPlayer) -> String:
+	var tdm: TdmMatch = session.get("tdm")
+	if tdm == null or session.get("match_mode") != "op":
+		return ""
+	for id in session.players:
+		var m: NetPlayer = session.players[id]
+		if m != p and m.alive and m.knocked and tdm.team_of(id) == tdm.team_of(p.peer_id) and m.global_position.distance_to(p.global_position) < session.REVIVE_REACH:
+			var key := "✋" if session.touch else "F"
+			return Loc.fmt("range.revive", {"key": key, "name": _name_of(id), "p": roundi(m.revive * 100.0)})
+	return ""
+
+
 ## A player's name as the scoreboard shows it.
 func _name_of(id: int) -> String:
 	var mh := find_children("*", "MatchHud", true, false)
@@ -303,6 +316,10 @@ func _process(dt: float) -> void:
 			_center.text = tr("range.out_this_round")
 		elif not p.alive:
 			_center.text = tr("range.down")
+		elif p.knocked:
+			_center.text = Loc.fmt("range.knocked", {"p": roundi(p.revive * 100.0)})
+		elif _reviving(p) != "":
+			_center.text = _reviving(p)
 		elif _outside_t > 0.5:
 			var zz: ShrinkingZone = session.get("zone")
 			_center.text = Loc.fmt("range.outside_circle", {"m": roundi(Vector2(p.global_position.x, p.global_position.z).distance_to(zz.centre) - zz.radius)}) if zz else ""
