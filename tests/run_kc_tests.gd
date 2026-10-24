@@ -29,6 +29,7 @@ func _run() -> void:
 	if not playing:
 		_finish()
 		return
+	check(client.tdm.limit() == server.KC_LIMIT and not client.tdm.kills_score, "the client has the mode's rules too (first to %d, kills alone do not score)" % client.tdm.limit())
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	var team := m.team_of(me.peer_id)
 	var foe_id: int = server.players.keys().filter(func(i: int) -> bool: return m.team_of(i) != team)[0]

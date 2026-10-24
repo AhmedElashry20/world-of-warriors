@@ -2205,3 +2205,17 @@ Owner: learn from Call of Duty too, not only PUBG.
 - Unit: board order (score over kills, then kills, then deaths, equal rows) — 114 tests.
 - Tests: unit 114/0, MATCH 27/0, KC 8/0, DOM 6/0, STREAK 9/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — Fix: joined players had the wrong Kill Confirmed rules
+
+- Bug: a client builds its match from snapshots, which carry the score but not the mode's rules,
+  so a joined player in Kill Confirmed read "first to 30" (the team-deathmatch limit) instead of 40.
+  (Domination had its own special case in the snapshot code.) Found while reading the code.
+- New KC check written first, and it failed on the old code: "the client has the mode's rules too
+  (first to 30 ...)". Fix: `_apply_mode_rules()`, used by the server when it makes the match and by
+  a client when it first builds it (and when it learns it is Domination); the snapshot's Domination
+  special case now calls it. The check then passed: "first to 40".
+- Shot: docs/shots/kc_client_rules.png (a client window joined to a headless Kill Confirmed host
+  in Riyadh: "pick up the enemies' tags: first to 40").
+- Tests: unit 114/0, KC 9/0, DOM 6/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0,
+  MOVEMENT 29/0.

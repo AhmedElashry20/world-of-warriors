@@ -435,12 +435,7 @@ func _start_server() -> void:
 	print("[range:%s] listening on port %d" % [mode, port])
 	if match_mode in ["tdm", "op", "dom", "kc"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
-		if match_mode == "dom":
-			tdm.kills_score = false
-			tdm.score_limit = DOM_LIMIT
-		if match_mode == "kc":
-			tdm.kills_score = false
-			tdm.score_limit = KC_LIMIT
+		_apply_mode_rules()
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
@@ -1604,6 +1599,19 @@ func _match_state() -> Array:
 	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else []]
 
 
+## The match mode's own rules on `tdm`, the same on the server and on clients (a client builds its
+## match from snapshots, which carry the score but not the rules): Domination and Kill Confirmed
+## score from their objectives, not kills, and have their own limits.
+func _apply_mode_rules() -> void:
+	match match_mode:
+		"dom":
+			tdm.kills_score = false
+			tdm.score_limit = DOM_LIMIT
+		"kc":
+			tdm.kills_score = false
+			tdm.score_limit = KC_LIMIT
+
+
 ## Server, combat operation: a new circle when play starts (over the fighting area, seeded by the
 ## round), closed tick by tick while playing; everyone alive outside it loses health.
 func _tick_zone(dt: float, started: int) -> void:
@@ -2036,6 +2044,7 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 	if match_state.size() == 9:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
+			_apply_mode_rules()
 		tdm.from_array(match_state.slice(0, 6))
 		tdm.teams.clear()
 		tdm.stats.clear()
@@ -2054,9 +2063,7 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 				dom.flags = da
 			if match_mode != "dom":
 				match_mode = "dom"
-			if tdm.score_limit != DOM_LIMIT:
-				tdm.score_limit = DOM_LIMIT
-				tdm.kills_score = false
+				_apply_mode_rules()
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return
