@@ -1,7 +1,8 @@
 extends SceneTree
 ## The killcam over the network: a server and a client over ENet in one process, on the town (or
 ## `-- <map>`). The client records everyone's poses; killed by an enemy bot it plays the killcam
-## showing that bot: the view held over its shoulder, two stand-ins out, the live players hidden;
+## showing that bot: the view held over its shoulder, two stand-ins out, the live players hidden,
+## its shots played again with their sound;
 ## back in play everything is as it was.
 ##   godot --headless --path . --script res://tests/run_killcam_tests.gd
 
@@ -45,6 +46,10 @@ func _run() -> void:
 	var me: Node = server.players[my_id]
 	if not foe.alive:
 		foe.respawn(foe.global_position)
+	# Three shots at the client's player first (as the server tells clients of any shot).
+	for k in 3:
+		server._rpc_shot_fx.rpc(foe_id, foe.eye_position(), me.eye_position(), 0, Vector3.UP, 0, true)
+		await _seconds(0.25)
 	server._damage(foe_id, foe, me, 999.0, false)
 	var started := await _wait_until(func() -> bool: return kc.playing, kc.START_AFTER + 1.5)
 	check(started and kc.killer == foe_id, "killed by an enemy, the killcam plays, showing that enemy")
@@ -55,6 +60,17 @@ func _run() -> void:
 		var ghost: Node3D = kc._ghosts[foe_id]
 		var cam_to_ghost: float = lp.camera.global_position.distance_to(ghost.global_position + Vector3(0, 1.6, 0))
 		check(cam_to_ghost < 3.5, "the view is over the killer's shoulder (%.1f m from its head)" % cam_to_ghost)
+	var kind: String = client.weapon_datas[0].sound_kind()
+	var heard_before := 0
+	for key: String in client._fx.played:
+		if key.begins_with(kind):
+			heard_before += int(client._fx.played[key])
+	var replayed := await _wait_until(func() -> bool: return kc.replayed_shots >= 3, kc.REPLAY_FROM + 1.0)
+	var heard := 0
+	for key: String in client._fx.played:
+		if key.begins_with(kind):
+			heard += int(client._fx.played[key])
+	check(replayed and heard >= heard_before + 3, "the killer's three shots play again, with their sound (%d replayed, %d -> %d heard)" % [kc.replayed_shots, heard_before, heard])
 	var ended := await _wait_until(func() -> bool: return not kc.playing and client.local_player.alive, 6.0)
 	var restored: bool = not client.local_player.camera_held and client.players.values().all(func(p: Node) -> bool: return not p.replay_hidden)
 	check(ended and restored, "back in play the killcam is over: the view and the players are back")

@@ -2286,3 +2286,15 @@ Owner: learn from Call of Duty too, not only PUBG.
   killer's head; back in play everything is restored.
 - Tests: unit 117/0, KILLCAM 6/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET
   49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
+
+### Same day — Killcam: the killer's shots heard again
+
+- The killcam's replayed shots now carry the weapon and whether they were loud: loud ones flash
+  and play the weapon's own report from where the killer stood (`RangeFx.gunshot`), suppressed
+  ones only show the tracer. `Killcam.replayed_shots` counts them.
+- Shot: docs/shots/killcam_shot.png (Riyadh, staged: a muzzle flash and tracer leaving the killer
+  stand-in's rifle towards the player's stand-in).
+- KILLCAM suite, new check: the killer's three shots play again with their sound (3 replayed,
+  the weapon's sound count 3 -> 6).
+- Tests: unit 117/0, KILLCAM 7/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET
+  49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.

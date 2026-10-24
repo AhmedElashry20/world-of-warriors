@@ -2240,7 +2240,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 	var p: NetPlayer = players.get(shooter)
 	var muzzle := p.muzzle_position() if p else origin
 	if killcam:
-		killcam.note_shot(shooter, muzzle, end)
+		killcam.note_shot(shooter, muzzle, end, slot, loud)
 	for id in players:
 		var hit: NetPlayer = players[id]
 		if hit != p and end.distance_to(hit.global_position + Vector3(0, 1.0, 0)) < 1.2:

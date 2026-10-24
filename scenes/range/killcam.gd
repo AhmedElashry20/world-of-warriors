@@ -24,10 +24,12 @@ var session: Node
 var playing := false
 ## Who it is showing (for the HUD).
 var killer := 0
+## Shots played again so far (all killcams; for tests).
+var replayed_shots := 0
 
 ## [msec, {id: [feet, yaw, pitch, eye height, prone, alive, held]}], oldest first.
 var _frames: Array = []
-## [msec, shooter, muzzle, end], oldest first.
+## [msec, shooter, muzzle, end, weapon slot, loud (not suppressed)], oldest first.
 var _shots: Array = []
 var _since := 0.0
 var _died_at := 0
@@ -55,8 +57,8 @@ func _ready() -> void:
 
 
 ## A shot seen (from _show_remote_shot): kept for a replay.
-func note_shot(shooter: int, muzzle: Vector3, end: Vector3) -> void:
-	_shots.append([Time.get_ticks_msec(), shooter, muzzle, end])
+func note_shot(shooter: int, muzzle: Vector3, end: Vector3, slot := 0, loud := true) -> void:
+	_shots.append([Time.get_ticks_msec(), shooter, muzzle, end, slot, loud])
 
 
 ## The local player (`victim`) was just killed by `by`: play it back shortly.
@@ -218,4 +220,10 @@ func _show(at: int) -> void:
 		var g2: SoldierModel = _ghosts.get(killer)
 		var from: Vector3 = g2.muzzle_global() if g2 else s[2]
 		fx.shot(from, s[3], RangeFx.Surface.NONE, Vector3.UP)
-		fx.muzzle_flash(from, ((s[3] as Vector3) - from).normalized())
+		replayed_shots += 1
+		if s[5]:
+			fx.muzzle_flash(from, ((s[3] as Vector3) - from).normalized())
+			# Heard as it was (the weapon's own report, from where the killer stood).
+			var datas: Array = session.get("weapon_datas")
+			var data: WeaponData = datas[clampi(int(s[4]), 0, datas.size() - 1)]
+			fx.gunshot(data.sound_kind(), from, false, data.sound_pitch)
