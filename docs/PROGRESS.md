@@ -1258,3 +1258,12 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   140 s (Riyadh, match showcase with a shot every 10 s, new `--wow-match-every`).
   Screen: `docs/screens/2026-10-24_cities/riyadh_team_match.jpg`.
 - Tests: unit 98/0, CITY 20/0, NET 49/0 (correction 0.000 m), MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The city maps travel in the Android build
+
+- The district files are plain JSON (`data/maps/*.json`, 1.1 MB together), which an export does
+  not necessarily carry. Both Android presets now include `data/maps/*.json`. Checked: an
+  exported pack of "Android Phone" (296 MB) contains all five, and a headless run of that pack
+  from outside the project reads them (Riyadh 298 buildings / 158 streets, Cairo 1530 / 651,
+  Damascus 1120 / 126, Dubai 366 / 272, Abu Dhabi 243 / 523).
+- No screenshots: a build setting, proven by reading the pack.
