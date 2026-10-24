@@ -1639,6 +1639,9 @@ func _build_world() -> void:
 		_build_range()
 	if not is_server_only():
 		_build_lighting()
+		# A city at night: its lamps and some windows lit.
+		if map is CityMap:
+			(map as CityMap).set_night(time_of_day == "night")
 
 
 func _build_range() -> void:

@@ -43,6 +43,12 @@ var barrier_spots: Array = []
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
 var _openings: StandardMaterial3D
+var _lit_windows: StandardMaterial3D
+var _lit_tool: SurfaceTool
+static var _lamp_glow: StandardMaterial3D
+var _pools: Array[MultiMeshInstance3D] = []
+## Whether the night lights are on (see set_night).
+var night := false
 ## Wind towers built ([centre, half side, top]): their slots are cut in with the openings.
 var _towers: Array = []
 ## The street network as a graph (nodes at the streets' corners, links along them), for routes.
@@ -275,6 +281,11 @@ func _buildings() -> void:
 				sw.begin(Mesh.PRIMITIVE_TRIANGLES)
 				sw.set_material(_openings_material())
 				tools[key_w] = sw
+				var lit := SurfaceTool.new()
+				lit.begin(Mesh.PRIMITIVE_TRIANGLES)
+				lit.set_material(_lit_material())
+				tools[key_w + "_lit"] = lit
+			_lit_tool = tools[key_w + "_lit"]
 			_facade(sw, poly, h, int(b["levels"]), kind, enter)
 			if towers_new:
 				_tower_slots(sw, _towers[_towers.size() - 1])
@@ -476,6 +487,28 @@ const WINDOWS := {
 }
 
 
+## Windows with a light behind them: dark glass by day, a warm glow when set_night is on.
+func _lit_material() -> StandardMaterial3D:
+	if _lit_windows == null:
+		_lit_windows = _openings_material().duplicate() as StandardMaterial3D
+		_lit_windows.emission = Color(1.0, 0.72, 0.42)
+		_lit_windows.emission_energy_multiplier = 1.4
+		_lit_windows.emission_enabled = false
+	return _lit_windows
+
+
+## Night: lamp heads and a quarter of the windows glow, and lamps throw a pool of light on the
+## street; by day all of it is off.
+func set_night(on: bool) -> void:
+	night = on
+	if _lit_windows:
+		_lit_windows.emission_enabled = on
+	if _lamp_glow:
+		_lamp_glow.emission_enabled = on
+	for pool in _pools:
+		pool.visible = on
+
+
 func _openings_material() -> StandardMaterial3D:
 	if _openings == null:
 		_openings = StandardMaterial3D.new()
@@ -539,7 +572,10 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				if style in ["cairene", "damascene"] and f >= 1 and k % 2 == 0 and floors >= 2:
 					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
 					continue
-				_opening(st, a + dir * t, dir, out, float(w[0]), y0, float(w[1]), glass)
+				# About one window in four has a light behind it (it glows at night only).
+				var wp := a + dir * t
+				var lit_here := posmod(hash(Vector3i(roundi(wp.x * 4.0), f, roundi(wp.y * 4.0))), 4) == 0
+				_opening(_lit_tool if lit_here and _lit_tool else st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 		if i == longest and kind != "mosque" and not open_door:
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
 		# Najdi: a row of small triangular vents under the roof.
@@ -867,6 +903,27 @@ func _street_props() -> void:
 		return
 	_instances(_palm_mesh(), palms, 250.0)
 	_instances(_lamp_mesh(), lamps, 160.0)
+	# The pools of light under the lamps (night only): soft warm discs on the street.
+	var pool_xf: Array[Transform3D] = []
+	for x in lamps:
+		pool_xf.append(Transform3D(Basis.IDENTITY, x * Vector3(0, 0.05, -1.35)))
+	var disc := QuadMesh.new()
+	disc.size = Vector2(7.0, 7.0)
+	disc.orientation = PlaneMesh.FACE_Y
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.albedo_color = Color(1.0, 0.72, 0.4, 0.55)
+	glow.albedo_texture = RangeFx._soft_texture()
+	disc.material = glow
+	var before := get_child_count()
+	_instances(disc, pool_xf, 160.0)
+	for i in range(before, get_child_count()):
+		var mi := get_child(i) as MultiMeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		_pools.append(mi)
 
 
 ## One multimesh per CHUNK square (so what is off screen is not drawn), none past `far` metres.
@@ -975,8 +1032,19 @@ static func _lamp_mesh() -> ArrayMesh:
 				st.add_vertex(v)
 	box.call(Vector3(0, 3.0, 0), Vector3(0.14, 6.0, 0.14))
 	box.call(Vector3(0, 5.9, -0.7), Vector3(0.08, 0.08, 1.4))
+	var mesh := st.commit()
+	# The head on its own surface: it glows at night (shared material, see set_night).
+	if _lamp_glow == null:
+		_lamp_glow = StandardMaterial3D.new()
+		_lamp_glow.albedo_color = Color(0.85, 0.82, 0.7)
+		_lamp_glow.emission = Color(1.0, 0.8, 0.5)
+		_lamp_glow.emission_energy_multiplier = 3.0
+		_lamp_glow.emission_enabled = false
+	st.clear()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(_lamp_glow)
 	box.call(Vector3(0, 5.8, -1.35), Vector3(0.3, 0.16, 0.5))
-	return st.commit()
+	return st.commit(mesh)
 
 
 # --- Play area ------------------------------------------------------------------

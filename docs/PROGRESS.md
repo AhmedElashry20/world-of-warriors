@@ -1349,3 +1349,13 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   wrong rule (`loop_end == data / 2`) and measured the file's length, not the loop's: corrected;
   a new test checks every ambience loop runs to its last sample.
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The cities at night
+
+- `CityMap.set_night`, switched by the session's time of day: the street lamps' heads glow
+  (their own surface, one shared material), a soft warm pool of light lies on the street under
+  each lamp (additive discs, one multimesh per chunk, hidden by day), and about a quarter of the
+  windows (chosen by place) glow warm (their own material per chunk: dark glass by day).
+- Screens: `docs/screens/2026-10-24_cities/dubai_noon_vs_night.jpg` (the same two views at noon and
+  at night: lit windows down the lane; lamps, pools and windows across the square).
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
