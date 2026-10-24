@@ -1829,3 +1829,24 @@ extraction), starts here.
   outside, weapons lying in the houses, last team standing).
 - Tests: unit 108/0, CITY 67/0, NET 49/0, MATCH 25/0 (it had failed at "both clients joined"
   twice at load average 100-148; passed once the load fell to 36), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Combat operations, step 2: the circle in a real match
+
+- New match mode "op" (`--wow-match=op`; main menu: "Combat operation: <city>" next to each
+  district): a team match (teams of four, bots) where, once play starts, the server runs a
+  `ShrinkingZone` over the fighting area (seeded by the round), and everyone alive outside it loses
+  health each tick (`_tick_zone`; the circle is the "killer", shown as "the circle" in the kill
+  feed and scoring for nobody). The circle goes to clients in the match snapshot (now 8 parts).
+- Drawn: a tall pale-blue curtain on the safe circle in the world (`ZoneView`), and on the minimap
+  the circle now (blue) and the next one while waiting (white).
+- Bots patrol only inside the circle being closed to (or head for its centre).
+- Respawns, scoring and the end are still the team match's: last team standing, loot in the
+  houses and no respawn come next.
+- Shots: docs/shots/operation_circle.png (Riyadh, the circle's arc on the minimap and the curtain
+  at the top left), docs/shots/menu_operations.png.
+- Tools: `--wow-hitch-shots=<dir>` saves a screenshot at each 10 s mark of a hitch run.
+- New suite tests/run_op_tests.gd (server and client over ENet, the town): play starts with a
+  circle on both; the first circle holds the whole fighting area; the client's circle matches the
+  server's (84.9 / 84.9 m); a player outside loses health (100 -> 97 in 1.5 s), one inside does not.
+- Tests: unit 109/0 (new: bots patrol inside the circle), CITY 67/0, NET 49/0, MATCH 25/0,
+  BOT 9/0, MOVEMENT 29/0, OP 5/0.

@@ -125,6 +125,8 @@ func _process(dt: float) -> void:
 
 ## The name shown for a player: "You", "Player n" (numbered by joining order) or "BOT n".
 func display_name(id: int) -> String:
+	if id == session.ZONE_KILLER:
+		return tr("match.zone")
 	if id == _me():
 		return tr("match.you")
 	if id < 0:

@@ -280,3 +280,5 @@ range.map_credits,"Map data: {credits}","بيانات الخريطة: {credits}"
 range.cities,"Arab cities (team match with bots)","مدن عربية (مباراة فرق مع بوتات)"
 range.loading_map,"Loading {map}…","جاري التحميل: {map}…"
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings),اللعبة كانت بطيئة: الرسوميات اتخفضت إلى {tier} (من الإعدادات تقدر تغيّرها)
+match.zone,The circle,الدايرة
+range.operation_in,Combat operation: {place},عملية قتالية: {place}

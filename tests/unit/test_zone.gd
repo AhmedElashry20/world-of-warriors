@@ -55,3 +55,13 @@ func test_same_seed_same_circles_and_round_trip() -> void:
 	c.tick(1.0)
 	a.tick(1.0)
 	check(is_equal_approx(c.radius, a.radius), "and goes on closing the same way")
+
+
+## Bots in a combat operation patrol inside the circle being closed to (or go to its centre).
+func test_bot_patrol_inside_circle() -> void:
+	var range_script: GDScript = load("res://scenes/range/range.gd")
+	var pts := PackedVector3Array([Vector3(0, 0, 0), Vector3(50, 0, 0), Vector3(100, 0, 0)])
+	var inside: PackedVector3Array = range_script._inside_circle(pts, Vector2(0, 0), 60.0)
+	check_eq(inside.size(), 2, "the two points within the circle are kept")
+	var none: PackedVector3Array = range_script._inside_circle(pts, Vector2(500, 500), 10.0)
+	check(none.size() == 1 and Vector2(none[0].x, none[0].z).is_equal_approx(Vector2(500, 500)), "none inside: they head for its centre")

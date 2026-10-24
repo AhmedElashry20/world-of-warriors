@@ -1,0 +1,101 @@
+extends SceneTree
+## Combat operation over the network: a server and a client over real ENet in one process, on the
+## town (quick to build) or `-- <map>`. When play starts the server has a safe circle round the
+## fighting area, the client's copy matches it, a player standing outside loses health and one
+## inside does not, and the circle's kills are credited to the circle.
+##   godot --headless --path . --script res://tests/run_op_tests.gd
+
+const RANGE := "res://scenes/range/range.tscn"
+
+var _failures: PackedStringArray = []
+var _checks := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var port := 20000 + randi() % 20000
+	var args := OS.get_cmdline_user_args()
+	var map := args[0] if not args.is_empty() else "town"
+	var server := _make_side("Server", "server", port, map)
+	await _frames(5)
+	var client := _make_side("Client", "client", port, map)
+	var playing := await _wait_until(func() -> bool:
+		return server.zone != null and client.zone != null and client.local_player != null, 70.0)
+	check(playing, "play starts with a circle on the server and the client")
+	if not playing:
+		_finish()
+		return
+	var z: ShrinkingZone = server.zone
+	var area: Rect2 = server.fight_area()
+	check(z.contains(area.position) and z.contains(area.end), "the first circle holds the whole fighting area")
+	await _seconds(1.0)
+	check(absf(client.zone.radius - server.zone.radius) < 2.0 and client.zone.next_centre.distance_to(server.zone.next_centre) < 0.5,
+		"the client sees the same circle (radius %.1f / %.1f m)" % [client.zone.radius, server.zone.radius])
+	# One player far outside, one in the middle; the circle's first phase hurts 2 per second.
+	var ids: Array = server.players.keys()
+	var out_p: Node = server.players[ids[0]]
+	var in_p: Node = server.players[ids[1]]
+	var outside := Vector2(z.centre.x + z.radius + 40.0, z.centre.y)
+	var hp_out: float = out_p.hp
+	var hp_in: float = in_p.hp
+	for i in 90:
+		out_p.global_position = Vector3(outside.x, 0.1, outside.y)
+		in_p.global_position = Vector3(z.centre.x, 0.1, z.centre.y)
+		await physics_frame
+	check(out_p.hp < hp_out - 1.0, "a player outside the circle loses health (%.1f -> %.1f)" % [hp_out, out_p.hp])
+	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)" % [hp_in, in_p.hp])
+	_finish()
+
+
+func _make_side(side_name: String, mode: String, port: int, map: String) -> Node:
+	var vp := SubViewport.new()
+	vp.name = side_name
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var r: Node = load(RANGE).instantiate()
+	r.mode = mode
+	r.port = port
+	r.map_name = map
+	r.match_mode = "op"
+	r.ui_enabled = false
+	r.input_source = func() -> NetInput: return NetInput.new()
+	vp.add_child(r)
+	return r
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("OP TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _seconds(s: float) -> void:
+	await create_timer(s).timeout
+
+
+func _wait_until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()

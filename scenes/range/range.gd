@@ -54,7 +54,7 @@ const MAP_HALF := 75.0
 const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres", "res://data/weapons/shotgun.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
-const MATCH_MODES := ["ffa", "tdm"]
+const MATCH_MODES := ["ffa", "tdm", "op"]
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -104,6 +104,11 @@ const RANGE_PATROL: Array[Vector3] = [Vector3(-13, 0, -8), Vector3(14, 0, -9), V
 var time_of_day := "noon"
 ## "ffa" (everyone against everyone, the default) or "tdm" (team deathmatch, --wow-match=tdm),
 ## chosen by the server and sent to clients.
+## Combat operation: the safe circle (server-decided, copied to clients); null otherwise or before
+## play starts.
+var zone: ShrinkingZone
+## The "killer" in the kill feed of someone the circle killed.
+const ZONE_KILLER := 0
 var match_mode := "ffa"
 ## Team match state (server: authoritative; clients: copied from snapshots). Null in ffa.
 var tdm: TdmMatch
@@ -249,6 +254,9 @@ func _ready() -> void:
 		var auto := AutoQuality.new()
 		auto.hud = _hud
 		add_child(auto)
+		var zone_view := ZoneView.new()
+		zone_view.session = self
+		add_child(zone_view)
 		if TouchControls.wanted():
 			touch = TouchControls.new()
 			_hud.add_child(touch)
@@ -349,7 +357,7 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	if match_mode == "tdm":
+	if match_mode == "tdm" or match_mode == "op":
 		tdm = TdmMatch.new(load(MATCH_RULES))
 	if mode == "host":
 		var p := _spawn(1, true)
@@ -486,6 +494,10 @@ func _run_bots(dt: float) -> void:
 	var dangers := PackedVector3Array()
 	for gid: int in _grenades:
 		dangers.append((_grenades[gid]["sim"] as GrenadeSim).position)
+	# A combat operation: patrol only inside the circle the safe area is closing to.
+	if zone and zone.state != ShrinkingZone.State.DONE:
+		patrol = _inside_circle(patrol, zone.next_centre if zone.state == ShrinkingZone.State.WAITING else zone.centre,
+			zone.next_radius if zone.state == ShrinkingZone.State.WAITING else zone.radius)
 	var humans := PackedVector3Array()
 	for pid in players:
 		if pid > 0:
@@ -513,6 +525,17 @@ func _run_bots(dt: float) -> void:
 		f.seq = ps.last_done + 1
 		_run_server_input(brain.body, f, step, float(_tick))
 		ps.last_done = f.seq
+
+
+## The points of `pts` within `r` (less a margin) of `c`; or the centre itself when none are.
+static func _inside_circle(pts: PackedVector3Array, c: Vector2, r: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for p in pts:
+		if Vector2(p.x, p.z).distance_to(c) < r * 0.85:
+			out.append(p)
+	if out.is_empty():
+		out.append(Vector3(c.x, 0.1, c.y))
+	return out
 
 
 ## Further than FAR_BOT metres from all of `humans` (none: far).
@@ -622,6 +645,7 @@ func _server_tick(dt: float) -> void:
 			_rpc_pickup_remove.rpc(pid)
 	if tdm:
 		var started := tdm.tick(dt)
+		_tick_zone(dt, started)
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
 			for id in players:
@@ -1153,8 +1177,9 @@ func _notify_hit(peer: int, head: bool, killed: bool) -> void:
 		_rpc_hit.rpc_id(peer, head, killed)
 
 
-## Team match state for snapshots: TdmMatch.to_array() + [[id, team, kills, deaths], ...];
-## empty in free-for-all.
+## Team match state for snapshots: TdmMatch.to_array() + [[id, team, kills, deaths], ...], and
+## in a combat operation the circle (ShrinkingZone.to_array(), empty before it starts); empty in
+## free-for-all.
 func _match_state() -> Array:
 	if tdm == null:
 		return []
@@ -1162,7 +1187,33 @@ func _match_state() -> Array:
 	for id in tdm.teams:
 		var st: Array = tdm.stats.get(id, [0, 0])
 		roster.append([id, tdm.teams[id], st[0], st[1]])
-	return tdm.to_array() + [roster]
+	return tdm.to_array() + [roster, zone.to_array() if zone else []]
+
+
+## Server, combat operation: a new circle when play starts (over the fighting area, seeded by the
+## round), closed tick by tick while playing; everyone alive outside it loses health.
+func _tick_zone(dt: float, started: int) -> void:
+	if match_mode != "op":
+		return
+	if started == TdmMatch.Phase.PLAYING or (zone == null and tdm.phase == TdmMatch.Phase.PLAYING):
+		zone = ShrinkingZone.new(fight_area(), 7919 * tdm.round + 13)
+	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
+		return
+	zone.tick(dt)
+	var hurt := zone.damage_per_second() * dt
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p.alive and not zone.contains(Vector2(p.global_position.x, p.global_position.z)):
+			_damage(ZONE_KILLER, null, p, hurt, false)
+
+
+## The fighting area (X/Z): a district's square, or the town's streets.
+func fight_area() -> Rect2:
+	if map is CityMap:
+		var c: Vector2 = (map as CityMap).play_centre()
+		var h: Vector2 = (map as CityMap).play_half()
+		return Rect2(c - h, h * 2.0)
+	return Rect2(-60, -60, 120, 120)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1268,7 +1319,7 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array) -> void:
-	if match_state.size() == 7:
+	if match_state.size() == 8:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
 		tdm.from_array(match_state.slice(0, 6))
@@ -1277,6 +1328,8 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 		for r: Array in match_state[6]:
 			tdm.teams[r[0]] = r[1]
 			tdm.stats[r[0]] = [r[2], r[3]]
+		var za: Array = match_state[7]
+		zone = ShrinkingZone.from_array(za) if za.size() == 12 else null
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return

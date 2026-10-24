@@ -124,6 +124,10 @@ func _show_range() -> void:
 		var b := UIKit.button(label, func() -> void: _launch_range("host", "", city, "tdm"))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(b)
+		# The same district as a combat operation: the safe circle closes in.
+		var op := UIKit.button(Loc.fmt("range.operation_in", {"place": data["city_ar"] if arabic else data["city"]}), func() -> void: _launch_range("host", "", city, "op"), &"Ghost")
+		op.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(op)
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()

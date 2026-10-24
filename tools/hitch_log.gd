@@ -48,6 +48,12 @@ func _process(dt: float) -> void:
 	_draw_cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 	_draw_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	_window_frames += 1
+	# --wow-hitch-shots=<dir>: a screenshot at each 10 s mark too (they stall a frame: not for
+	# timing runs).
+	if GameState.cli.has("hitch-shots") and int(_t / 10.0) != int((_t - dt) / 10.0):
+		var dir := String(GameState.cli["hitch-shots"])
+		DirAccess.make_dir_recursive_absolute(dir)
+		get_viewport().get_texture().get_image().save_png(dir.path_join("t%02d.png" % int(_t)))
 	if _t - _window_start >= 10.0:
 		print("HITCH window %.0f-%.0f s: %.1f fps" % [_window_start, _t, _window_frames / (_t - _window_start)])
 		_window_start = _t
