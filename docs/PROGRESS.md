@@ -1708,3 +1708,26 @@ Better done on an idle machine or a phone before changing the tiers.
   and the wall at 9.5 m (all three forts). The route walker of the city tests is now one helper.
 - Tests: unit 103/0, CITY 63/0, NET 49/0, MATCH 25/0 (and 20/0 in Riyadh, Cairo, Dubai), BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — The Umayyad Mosque (and Al-Azhar) as great courtyard mosques
+
+- A mosque of 6000 m² or more that nearly fills its rectangle (`CityMap._great_mosque`) is now
+  drawn as a great courtyard mosque instead of one block with a dome: 12 m outer walls with
+  crenellations round an open courtyard; the prayer hall along the wall towards Mecca (by city:
+  Damascus 167°, Cairo 136°, Riyadh 245°, the Gulf 255°) under grey gabled lead roofs; a higher
+  transept across its middle with a great arch onto the courtyard and an octagonal drum with
+  windows and a dome; two-storey arcades on the courtyard's other three sides; the small domed
+  treasury on eight columns in the courtyard; three minarets (square in the middle of the far wall,
+  a tall square one with a spire at the east end of the qibla wall, a round one at the west end).
+  Closed as every mosque (no gate, no fighting). Walls, halls and minaret shafts are solid.
+  It applies to the Umayyad Mosque (Damascus) and Al-Azhar (Cairo); Riyadh's large mosques do not
+  fill their rectangles enough and keep the simple form.
+- `_mosque_top` now shares the new `_dome`; new helpers `_gable`, `_square_minaret`, `_circle`.
+- Showcase: two shots per great mosque (from the south-west and from the north, from above).
+  Shots: docs/shots/umayyad_north.png, umayyad_air.png. (No matching "before" shot: the old
+  street shot of the mosque stood under the covered souq and showed only its roof beams.)
+- CITY: new check "a great mosque's courtyard is open and its minaret stands" (courtyard ground
+  0.0 m, minaret shaft top 35.2 m, in Cairo and Damascus); the sky-ray roof check now leaves out
+  walled forts and great mosques (open courtyards by design; it had picked Al-Azhar's courtyard).
+- Tests: unit 103/0, CITY 65/0, NET 49/0, MATCH 25/0 (and 20/0 in Damascus and Cairo), BOT 9/0,
+  MOVEMENT 29/0.

@@ -94,6 +94,17 @@ func _run() -> void:
 		cam.look_at(Vector3(fc.x - 30.0, 3.0, fc.y))
 		await _wait(0.6)
 		await _shot("fort_%d_courtyard" % k)
+	# Each great mosque (the Umayyad Mosque): from above at an angle, and from the street.
+	for k in city.great_mosques.size():
+		var mc := CityMap._centroid(city.great_mosques[k])
+		cam.global_position = Vector3(mc.x - 110.0, 70.0, mc.y + 110.0)
+		cam.look_at(Vector3(mc.x, 10.0, mc.y))
+		await _wait(0.6)
+		await _shot("mosque_%d_air" % k)
+		cam.global_position = Vector3(mc.x + 40.0, 55.0, mc.y - 110.0)
+		cam.look_at(Vector3(mc.x, 10.0, mc.y))
+		await _wait(0.6)
+		await _shot("mosque_%d_north" % k)
 	cam.queue_free()
 	(r.local_player as NetPlayer).camera.current = true
 	var marks: Array = []

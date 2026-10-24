@@ -42,6 +42,11 @@ var _prop_spots := PackedVector2Array()
 var _door_fronts := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
+## Great courtyard mosques (the Umayyad Mosque): see _great_mosque.
+var great_mosques: Array[PackedVector2Array] = []
+## The middle of each great mosque's courtyard, and its tallest minaret's middle.
+var great_yards: PackedVector2Array = []
+var great_minarets: PackedVector2Array = []
 ## Forts built as walls round an open courtyard with corner towers (see _walled_fort).
 var walled_forts: Array[PackedVector2Array] = []
 ## Each walled fort's gate: [middle of the gateway on the outer face, outward direction].
@@ -369,11 +374,14 @@ func _buildings() -> void:
 			var dd := (db - da).normalized()
 			_door_fronts.append((da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2)
 		var walled := kind == "fort" and not enter and _walled_fort(st, faces, poly, h)
+		var great := kind == "mosque" and _great_mosque(st, faces, poly)
 		if walled:
 			walled_forts.append(poly)
-		elif not enter:
+		elif great:
+			great_mosques.append(poly)
+		elif not enter and not great:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
-		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled:
+		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled and not great:
 			_crenellate(st, poly, h + PARAPET)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
 		# every machine picks the same).
@@ -398,13 +406,13 @@ func _buildings() -> void:
 				lit.set_material(_lit_material())
 				tools[key_w + "_lit"] = lit
 			_lit_tool = tools[key_w + "_lit"]
-			if not walled:
+			if not walled and not great:
 				_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door)
 			if towers_new:
 				_tower_slots(sw, _towers[_towers.size() - 1])
 		if kind == "mosque":
 			no_combat.append(poly)
-			if not server_only:
+			if not server_only and not great:
 				_mosque_top(st, poly, h)
 	var body := StaticBody3D.new()
 	body.set_meta("surface", 2)
@@ -908,16 +916,7 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	# The dome stands on a drum a fifth of its radius tall, and carries a small finial.
 	var drum := r * 0.35
 	_ring_wall(st, c, r, r, h, h + drum, segs)
-	var rings := 6
-	for i in rings:
-		var a0 := PI * 0.5 * i / rings
-		var a1 := PI * 0.5 * (i + 1) / rings
-		for j in segs:
-			var b0 := TAU * j / segs
-			var b1 := TAU * (j + 1) / segs
-			var v := func(a: float, bb: float) -> Vector3: return Vector3(c.x + cos(a) * cos(bb) * r, h + drum + sin(a) * r, c.y + cos(a) * sin(bb) * r)
-			_quad(st, PackedVector3Array(), v.call(a0, b1), v.call(a0, b0), v.call(a1, b0), v.call(a1, b1))
-	_finial(st, Vector3(c.x, h + drum + r, c.y), 0.5)
+	_dome(st, c, r, h + drum)
 	# The minaret at the corner furthest from the dome: a shaft to two thirds of its height, a
 	# balcony standing out round it with a low parapet, a narrower upper shaft, a pointed cap and
 	# a finial.
@@ -1299,6 +1298,233 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 		for j in floori(e3 / 3.0):
 			_opening(st, r0.lerp(r1, (j + 0.5) / floori(e3 / 3.0)) + lin * 4.0, ld, -lin, 1.1, 0.0, 2.2, dark)
 	return true
+
+
+## The direction of Mecca (degrees clockwise from north) from each style's city.
+const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0}
+
+## A great courtyard mosque drawn as it stands (the Umayyad Mosque in Damascus): a footprint of
+## 6000 m² or more that nearly fills its rectangle gets 12 m outer walls round an open courtyard;
+## the prayer hall along the wall towards Mecca under a gabled roof, cut by a higher transept in
+## the middle carrying an octagonal drum and dome; two-storey arcades on the courtyard's other
+## three sides; a small domed treasury on columns in the courtyard; three minarets (the middle of
+## the wall across from the prayer hall, and both ends of the prayer hall's wall). Closed like
+## every mosque (no gate: no fighting in mosques). False (nothing built) for other footprints.
+func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> bool:
+	var area := absf(_area(poly))
+	if area < 6000.0:
+		return false
+	# The footprint's rectangle along its longest wall.
+	var li := _longest_edge(poly)
+	var ax := (poly[(li + 1) % poly.size()] - poly[li]).normalized()
+	var ay := ax.orthogonal()
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in poly:
+		var l := Vector2(q.dot(ax), q.dot(ay))
+		lo = lo.min(l)
+		hi = hi.max(l)
+	if area < 0.8 * (hi.x - lo.x) * (hi.y - lo.y):
+		return false
+	var corner := func(u: float, v: float) -> Vector2: return ax * u + ay * v
+	var rect := PackedVector2Array([corner.call(lo.x, lo.y), corner.call(hi.x, lo.y), corner.call(hi.x, hi.y), corner.call(lo.x, hi.y)])
+	if Geometry2D.is_polygon_clockwise(rect):
+		rect.reverse()
+	# The side towards Mecca: the wall whose outward normal is nearest its direction.
+	var b := deg_to_rad(float(QIBLA.get(String(data.get("style", "")), 180.0)))
+	var qv := Vector2(sin(b), -cos(b))
+	var qk := 0
+	var best := -INF
+	for k in 4:
+		var d := (rect[(k + 1) % 4] - rect[k]).normalized()
+		var dotq := Vector2(d.y, -d.x).dot(qv)
+		if dotq > best:
+			best = dotq
+			qk = k
+	# Local frame: u along the qibla wall from its first corner, v inwards from it.
+	var o := rect[qk]
+	var ue := (rect[(qk + 1) % 4] - o)
+	var L := ue.length()
+	var u := ue / L
+	var v := -Vector2(u.y, -u.x)
+	var D := (rect[(qk + 2) % 4] - rect[(qk + 1) % 4]).length()
+	var at := func(pu: float, pv: float) -> Vector2: return o + u * pu + v * pv
+	var box := func(u0: float, v0: float, u1: float, v1: float) -> PackedVector2Array:
+		var bx := PackedVector2Array([at.call(u0, v0), at.call(u1, v0), at.call(u1, v1), at.call(u0, v1)])
+		if Geometry2D.is_polygon_clockwise(bx):
+			bx.reverse()
+		return bx
+	var wall_h := 12.0
+	var t := 1.5
+	var dark := Color(0.14, 0.11, 0.09)
+	# Outer walls, solid; inside faces too (the courtyard can be seen into from above).
+	for k in 4:
+		var a := rect[k]
+		var c2 := rect[(k + 1) % 4]
+		var d := (c2 - a).normalized()
+		var inn := -Vector2(d.y, -d.x)
+		var strip := PackedVector2Array([a, c2, c2 + inn * t, a + inn * t])
+		if Geometry2D.is_polygon_clockwise(strip):
+			strip.reverse()
+		_extrude(st, faces, strip, 0.0, wall_h, false)
+		_fort_shapes.append([strip, wall_h])
+		if st:
+			_crenellate(st, PackedVector2Array([a, c2]), wall_h)
+	# Arcades along the three courtyard sides: a roofed gallery 8 m deep, arches on its face.
+	var hall_d := D * 0.37
+	var g := 8.0
+	var arcades := [box.call(t, D - t - g, L - t, D - t), box.call(t, hall_d, t + g, D - t - g), box.call(L - t - g, hall_d, L - t, D - t - g)]
+	for ar: PackedVector2Array in arcades:
+		_extrude(st, faces, ar, 0.0, 9.0, false)
+		_fort_shapes.append([ar, 9.0])
+	if st:
+		# Their arches facing the courtyard: lower and upper rows.
+		var faces_in := [[at.call(t + g, D - t - g), at.call(L - t - g, D - t - g)], [at.call(t + g, hall_d), at.call(t + g, D - t - g)], [at.call(L - t - g, D - t - g), at.call(L - t - g, hall_d)]]
+		for fe: Array in faces_in:
+			var p0: Vector2 = fe[0]
+			var p1: Vector2 = fe[1]
+			var e := p0.distance_to(p1)
+			var dd := (p1 - p0) / e
+			var nrm := Vector2(dd.y, -dd.x)
+			# Facing the courtyard's middle.
+			var mid := (p0 + p1) * 0.5
+			if nrm.dot(at.call(L * 0.5, (hall_d + D) * 0.5) - mid) < 0.0:
+				nrm = -nrm
+			for j in floori(e / 4.5):
+				var c3 := p0 + dd * ((j + 0.5) * e / floori(e / 4.5))
+				_opening(st, c3, dd, nrm, 2.6, 0.0, 4.6, dark)
+				_opening(st, c3, dd, nrm, 1.4, 5.6, 2.4, dark)
+	# The prayer hall: walls to 14 m, a gabled roof to 18 m (ridge along the qibla wall).
+	var hall: PackedVector2Array = box.call(t, t, L - t, hall_d)
+	_extrude(st, faces, hall, 0.0, 14.0, false)
+	_fort_shapes.append([hall, 18.0])
+	_gable(st, faces, at.call(t, t), at.call(L - t, t), at.call(L - t, hall_d), at.call(t, hall_d), 14.0, 18.0)
+	# The transept across the middle: higher, gabled the other way, its courtyard face with a
+	# great arch, and the dome on an octagonal drum over its middle.
+	var tw := 8.0
+	var tr: PackedVector2Array = box.call(L * 0.5 - tw, t, L * 0.5 + tw, hall_d + 2.0)
+	_extrude(st, faces, tr, 0.0, 20.0, false)
+	_fort_shapes.append([tr, 26.0])
+	_gable(st, faces, at.call(L * 0.5 - tw, hall_d + 2.0), at.call(L * 0.5 - tw, t), at.call(L * 0.5 + tw, t), at.call(L * 0.5 + tw, hall_d + 2.0), 20.0, 26.0)
+	if st:
+		var front: Vector2 = at.call(L * 0.5, hall_d + 2.0)
+		_opening(st, front, u, v, 7.0, 2.0, 13.0, dark)
+	var dc: Vector2 = at.call(L * 0.5, hall_d * 0.45)
+	if st:
+		_ring_wall(st, dc, 6.5, 6.5, 22.0, 28.0, 8)
+		_dome(st, dc, 6.5, 28.0)
+		for j in 8:
+			var ang := TAU * (j + 0.5) / 8.0
+			var wp := dc + Vector2(cos(ang), sin(ang)) * 6.5
+			_opening(st, wp, Vector2(-sin(ang), cos(ang)), Vector2(cos(ang), sin(ang)), 1.1, 24.0, 2.6, dark)
+	# The treasury: a small octagonal room on eight columns in the courtyard's west half.
+	var tc: Vector2 = at.call(L * 0.25, (hall_d + D - t - g) * 0.5)
+	great_yards.append(at.call(L * 0.6, (hall_d + D - t - g) * 0.5))
+	great_minarets.append(at.call(L - 3.0, 3.0))
+	if st:
+		for j in 8:
+			var ang := TAU * j / 8.0
+			_ring_wall(st, tc + Vector2(cos(ang), sin(ang)) * 2.3, 0.3, 0.3, 0.0, 5.0, 6)
+		_ring_wall(st, tc, 2.8, 2.8, 5.0, 8.0, 8)
+		_ring_cap(st, tc, 2.8, 5.0, false)
+		_dome(st, tc, 2.2, 8.0)
+	# Minarets: the middle of the far wall (square), and both ends of the qibla wall (square with
+	# a spire to the east, round to the west).
+	_square_minaret(st, faces, at.call(L * 0.5, D - t * 0.5), 2.4, 32.0)
+	_square_minaret(st, faces, at.call(L - 3.0, 3.0), 2.6, 44.0)
+	var west_m: Vector2 = at.call(3.0, 3.0)
+	if st:
+		_ring_wall(st, west_m, 2.2, 2.0, 0.0, 30.0, 12)
+		_ring_wall(st, west_m, 2.7, 2.7, 30.0, 30.4, 12)
+		_ring_cap(st, west_m, 2.7, 30.4, true)
+		_ring_wall(st, west_m, 1.5, 1.4, 30.4, 37.0, 12)
+		for j in 12:
+			var b0 := TAU * j / 12.0
+			var b1 := TAU * (j + 1) / 12.0
+			var q0 := west_m + Vector2(cos(b0), sin(b0)) * 1.4
+			var q1 := west_m + Vector2(cos(b1), sin(b1)) * 1.4
+			_tri(st, Vector3(q1.x, 37.0, q1.y), Vector3(q0.x, 37.0, q0.y), Vector3(west_m.x, 40.0, west_m.y), Color.WHITE)
+		_finial(st, Vector3(west_m.x, 40.0, west_m.y), 0.4)
+	_extrude(null, faces, _circle(west_m, 2.2, 8), 0.0, 30.0, false)
+	_fort_shapes.append([_circle(west_m, 2.7, 12), 37.0])
+	return true
+
+
+## A gabled roof over the rectangle a-b-c-d (a-b and d-c its long sides, the ridge half way
+## between them), eaves at y0 and ridge at y1; solid.
+func _gable(st: SurfaceTool, faces: PackedVector3Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y0: float, y1: float) -> void:
+	var m0 := (a + d) * 0.5
+	var m1 := (b + c) * 0.5
+	var A := Vector3(a.x, y0, a.y)
+	var B := Vector3(b.x, y0, b.y)
+	var C := Vector3(c.x, y0, c.y)
+	var Dv := Vector3(d.x, y0, d.y)
+	var R0 := Vector3(m0.x, y1, m0.y)
+	var R1 := Vector3(m1.x, y1, m1.y)
+	for quad: Array in [[A, B, R1, R0], [C, Dv, R0, R1]]:
+		_quad(st, faces, quad[0], quad[1], quad[2], quad[3], Color(0.72, 0.74, 0.76))
+		_quad(st, faces, quad[1], quad[0], quad[3], quad[2], Color(0.72, 0.74, 0.76))
+	if st:
+		_tri(st, A, R0, Dv, Color.WHITE)
+		_tri(st, A, Dv, R0, Color.WHITE)
+		_tri(st, B, C, R1, Color.WHITE)
+		_tri(st, B, R1, C, Color.WHITE)
+	faces.append_array(PackedVector3Array([A, R0, Dv, B, C, R1]))
+
+
+## A dome of radius r standing on a circle at height y, with a finial.
+func _dome(st: SurfaceTool, c: Vector2, r: float, y: float) -> void:
+	var segs := 16
+	var rings := 6
+	for i in rings:
+		var a0 := PI * 0.5 * i / rings
+		var a1 := PI * 0.5 * (i + 1) / rings
+		for j in segs:
+			var b0 := TAU * j / segs
+			var b1 := TAU * (j + 1) / segs
+			var vv := func(a: float, bb: float) -> Vector3: return Vector3(c.x + cos(a) * cos(bb) * r, y + sin(a) * r, c.y + cos(a) * sin(bb) * r)
+			_quad(st, PackedVector3Array(), vv.call(a0, b1), vv.call(a0, b0), vv.call(a1, b0), vv.call(a1, b1))
+	_finial(st, Vector3(c.x, y + r, c.y), 0.5)
+
+
+## A square minaret `half` metres from its middle to each side: the shaft to 80% of `top`, a
+## balcony slab, a narrower lantern and a pointed spire; the shaft solid.
+func _square_minaret(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, half: float, top: float) -> void:
+	var sq := PackedVector2Array([at + Vector2(-half, -half), at + Vector2(half, -half), at + Vector2(half, half), at + Vector2(-half, half)])
+	if Geometry2D.is_polygon_clockwise(sq):
+		sq.reverse()
+	var shaft := top * 0.8
+	_extrude(st, faces, sq, 0.0, shaft, false)
+	_fort_shapes.append([sq, top])
+	if not st:
+		return
+	var wide := PackedVector2Array([at + Vector2(-half - 0.6, -half - 0.6), at + Vector2(half + 0.6, -half - 0.6), at + Vector2(half + 0.6, half + 0.6), at + Vector2(-half - 0.6, half + 0.6)])
+	if Geometry2D.is_polygon_clockwise(wide):
+		wide.reverse()
+	_extrude(st, PackedVector3Array(), wide, shaft, shaft + 0.4, false)
+	_crenellate(st, wide, shaft + 0.4)
+	var inner := half * 0.65
+	var lantern := PackedVector2Array([at + Vector2(-inner, -inner), at + Vector2(inner, -inner), at + Vector2(inner, inner), at + Vector2(-inner, inner)])
+	if Geometry2D.is_polygon_clockwise(lantern):
+		lantern.reverse()
+	_extrude(st, PackedVector3Array(), lantern, shaft + 0.4, top - 2.5, false)
+	for i in 4:
+		var p := lantern[i]
+		var q := lantern[(i + 1) % 4]
+		_tri(st, Vector3(q.x, top - 2.5, q.y), Vector3(p.x, top - 2.5, p.y), Vector3(at.x, top + 1.5, at.y), Color.WHITE)
+		var dd := (q - p).normalized()
+		_opening(st, (p + q) * 0.5, dd, Vector2(dd.y, -dd.x), 0.7, shaft + 1.4, 1.8, Color(0.14, 0.11, 0.09))
+	_finial(st, Vector3(at.x, top + 1.5, at.y), 0.35)
+
+
+## A regular polygon of `n` corners round `c`, counter-clockwise.
+static func _circle(c: Vector2, r: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for j in n:
+		out.append(c + Vector2.from_angle(TAU * j / n) * r)
+	if Geometry2D.is_polygon_clockwise(out):
+		out.reverse()
+	return out
 
 
 ## The outline's long straight walls (over 15 m), by their first corner's index.

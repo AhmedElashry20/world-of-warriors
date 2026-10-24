@@ -40,8 +40,12 @@ func _run() -> void:
 			if tried >= 40:
 				break
 			var poly: PackedVector2Array = city_script._poly(b["poly"])
-			# Canopies (covered souqs) are open underneath by design.
+			# Canopies (covered souqs) are open underneath by design, and walled forts and great
+			# mosques have open courtyards.
 			if poly.size() < 4 or String(b["kind"]) == "roof":
+				continue
+			var pc: Vector2 = city_script._centroid(poly)
+			if (c.walled_forts + c.great_mosques).any(func(f: PackedVector2Array) -> bool: return city_script._centroid(f).distance_to(pc) < 0.5):
 				continue
 			tried += 1
 			var mid: Vector2 = city_script._centroid(poly)
@@ -158,6 +162,15 @@ func _run() -> void:
 			var mw: PackedFloat32Array = c.minimap_heights(wall_pt - Vector2(0.25, 0.25), 0.5, 1)
 			check(mh[0] < 0.5 and mw[0] > 5.0, "%s: the minimap shows the fort's courtyard open (%.1f m) and its wall (%.1f m)" % [name, mh[0], mw[0]])
 			fwalker.queue_free()
+		# A great courtyard mosque (the Umayyad Mosque): its courtyard open to the sky, its tallest
+		# minaret solid to over 30 m (rays stop on it).
+		for k in (c.great_mosques as Array).size():
+			var yd: Vector2 = c.great_yards[k]
+			var ysky := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(yd.x, 400.0, yd.y), Vector3(yd.x, -1.0, yd.y), 1))
+			var mn: Vector2 = c.great_minarets[k]
+			var msky := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(mn.x, 400.0, mn.y), Vector3(mn.x, -1.0, mn.y), 1))
+			check(not ysky.is_empty() and (ysky["position"] as Vector3).y < 0.5 and not msky.is_empty() and (msky["position"] as Vector3).y > 30.0,
+				"%s: a great mosque's courtyard is open (%.1f m) and its minaret stands (%.1f m)" % [name, (ysky["position"] as Vector3).y if not ysky.is_empty() else -1.0, (msky["position"] as Vector3).y if not msky.is_empty() else -1.0])
 		# A stair: a player starting on its first step and walking up it ends on the floor
 		# above.
 		if not (c.stairs as Array).is_empty():
