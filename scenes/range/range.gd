@@ -95,6 +95,11 @@ const MORTAR_SHELLS := 3
 const MORTAR_WARN := 3.5
 const MORTAR_GAP := 0.7
 const MORTAR_SPREAD := 2.5
+## The whistle starts this long before a shell lands (its recording's length); the shell is seen
+## for its last SHELL_SEEN_MS, coming down from SHELL_DROP metres.
+const WHISTLE_MS := 1600
+const SHELL_SEEN_MS := 450
+const SHELL_DROP := 90.0
 const UAV_TIME := 20.0
 ## Domination: the score that wins.
 const DOM_LIMIT := 150
@@ -156,7 +161,8 @@ var killed_by_mortar := false
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
-## Mortar shells on their way, on every side: [where (Vector3), lands at (msec), calling team].
+## Mortar shells on their way, on every side: [where (Vector3), lands at (msec), calling team,
+## whistle started, the falling shell's node (or null)].
 var strikes: Array = []
 ## Server: the same shells with who called them: [where, seconds left, caller id].
 var _shells: Array = []
@@ -1489,8 +1495,39 @@ func _rpc_mortar(team: int, aims: PackedVector3Array) -> void:
 func _show_mortar(team: int, aims: PackedVector3Array) -> void:
 	var now := Time.get_ticks_msec()
 	for i in aims.size():
-		strikes.append([aims[i], now + int((MORTAR_WARN + i * MORTAR_GAP) * 1000.0), team])
+		strikes.append([aims[i], now + int((MORTAR_WARN + i * MORTAR_GAP) * 1000.0), team, false, null])
 	mortar_called.emit(team)
+
+
+## Every side: the shells' last moments: the whistle WHISTLE_MS before each lands, the shell seen
+## falling for its last SHELL_SEEN_MS; landed ones are forgotten a second later.
+func _shells_falling() -> void:
+	var now := Time.get_ticks_msec()
+	for s: Array in strikes:
+		var left := int(s[1]) - now
+		if _fx and not s[3] and left <= WHISTLE_MS:
+			s[3] = true
+			_fx.play_3d("mortar_whistle", (s[0] as Vector3) + Vector3.UP * 12.0, 4.0, 0.04)
+		if _fx and left <= SHELL_SEEN_MS and left > 0:
+			if s[4] == null:
+				var mi := MeshInstance3D.new()
+				var cm := CapsuleMesh.new()
+				cm.radius = 0.07
+				cm.height = 0.5
+				mi.mesh = cm
+				var mat := StandardMaterial3D.new()
+				mat.albedo_color = Color(0.16, 0.17, 0.14)
+				mi.material_override = mat
+				add_child(mi)
+				s[4] = mi
+			(s[4] as Node3D).global_position = (s[0] as Vector3) + Vector3.UP * (SHELL_DROP * float(left) / SHELL_SEEN_MS)
+		elif s[4] != null and left <= 0:
+			(s[4] as Node).queue_free()
+			s[4] = null
+	for s: Array in strikes:
+		if int(s[1]) <= now - 1000 and s[4] != null:
+			(s[4] as Node).queue_free()
+	strikes = strikes.filter(func(s: Array) -> bool: return int(s[1]) > now - 1000)
 
 
 ## Server: shells whose time is up come down; one that meets a roof bursts there (a roof keeps
@@ -2241,8 +2278,7 @@ func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
 	_death_cam(dt)
-	var now_ms := Time.get_ticks_msec()
-	strikes = strikes.filter(func(s: Array) -> bool: return int(s[1]) > now_ms - 1000)
+	_shells_falling()
 	if _fx:
 		_footsteps()
 	_face_after_spawn()

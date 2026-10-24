@@ -74,6 +74,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | Dry grass tuft texture and mesh | Generated in code (`RangeMap._tuft_texture`, `_tuft_mesh`) |
 | Desert terrain heightmap | Generated from fixed-seed noise (`RangeMap.height_at`) |
 | `assets/audio/weapons/explosion_*.wav`, `grenade_bounce_*.wav`, `pin_pull.wav`, `pump.wav`, `shell_in.wav` | Synthesised by `tools/audio/make_explosion_sounds.py` (2026-10-23) |
+| `assets/audio/weapons/mortar_whistle.wav` | Synthesised by `tools/audio/make_mortar_sounds.py` (2026-10-24) |
 | `assets/audio/world/door_open.wav`, `door_shut.wav` | Synthesised by `tools/audio/make_door_sounds.py` (2026-10-23) |
 | `assets/audio/world/case_tinkle_*.wav`, `shell_drop_*.wav` | Synthesised by `tools/audio/make_case_sounds.py` (2026-10-23) |
 | `data/maps/*.json` (real districts: Riyadh Al-Dirah, Cairo Al-Muizz, Damascus Old City, Dubai Al Fahidi, Abu Dhabi Qasr Al Hosn) | Made by `tools/maps/import_city.py` from OpenStreetMap (c) OpenStreetMap contributors and Microsoft Global ML Building Footprints, both ODbL 1.0 (2026-10-24); attribution in CREDITS.md |

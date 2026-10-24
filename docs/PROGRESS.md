@@ -2160,3 +2160,19 @@ Owner: learn from Call of Duty too, not only PUBG.
 - No game code changed in this step (only tests/run_streak_tests.gd), so there are no new
   screenshots; the full suites were run on this code in the previous step.
 - Tests: unit 113/0, STREAK 7/0.
+
+### Same day — Mortar shells whistle in and are seen falling
+
+- New sound `assets/audio/weapons/mortar_whistle.wav`, synthesised by
+  `tools/audio/make_mortar_sounds.py` (our own work, no samples; listed in docs/ASSETS.md): 1.6 s,
+  a tone gliding down with air hiss, growing louder. Measured from the file: peak 1863 Hz at
+  0.1 s, 1582 Hz at 0.5 s, 1160 Hz at 1.0 s, 738 Hz at 1.5 s; RMS 0.014 -> 0.027 -> 0.071 -> 0.148.
+- Every side plays it 1.6 s before each shell lands (3D, 12 m above the mark) and shows the shell
+  (a small dark body) coming down over its last 0.45 s from 90 m (`_shells_falling`).
+- No screenshot of the falling shell: it is on screen for under half a second, high above, and the
+  staged runs did not catch it; it is covered by the automated check below instead. (No
+  matplotlib here for a spectrogram picture; the numbers above stand in.)
+- STREAK suite, two new checks: the client hears the shells whistle in; and sees one falling above
+  its mark.
+- Tests: unit 113/0, STREAK 9/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 21/0,
+  DOM 5/0, KC 6/0.

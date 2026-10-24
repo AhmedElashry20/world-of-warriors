@@ -2,7 +2,8 @@ extends SceneTree
 ## Kill streaks over the network: a server and a client over ENet in one process, on the town (or
 ## `-- <map>`). The fifth kill in a row calls a mortar barrage; the client is told where the shells
 ## land; an enemy standing on a mark is hurt; every shell lands and the marks clear; an enemy
-## under a roof is not hurt by a shell coming down on it.
+## under a roof is not hurt by a shell coming down on it; the client hears the whistle and sees a
+## shell falling.
 ##   godot --headless --path . --script res://tests/run_streak_tests.gd
 
 const RANGE := "res://scenes/range/range.tscn"
@@ -51,6 +52,11 @@ func _run() -> void:
 		target.global_position = Vector3(mark.x, target.global_position.y, mark.z)
 		return target.hp < hp0 or not target.alive, server.MORTAR_WARN + 2.0)
 	check(hurt, "an enemy standing on the mark is hit when the shell lands (hp %.0f -> %.0f)" % [hp0, target.hp])
+	var whistled := await _wait_until(func() -> bool: return int(client._fx.played.get("mortar_whistle", 0)) > 0, server.MORTAR_WARN + 1.0)
+	check(whistled, "the client hears the shells whistle in")
+	var seen_falling := await _wait_until(func() -> bool:
+		return client.strikes.any(func(x: Array) -> bool: return x[4] != null and (x[4] as Node3D).global_position.y > (x[0] as Vector3).y + 1.0), server.MORTAR_SHELLS * server.MORTAR_GAP + 1.0)
+	check(seen_falling, "and sees one falling above its mark")
 	var gone := await _wait_until(func() -> bool: return server._shells.is_empty() and client.strikes.is_empty(), server.MORTAR_SHELLS * server.MORTAR_GAP + 2.0)
 	check(gone, "every shell lands and the marks clear on both sides")
 
