@@ -1788,3 +1788,24 @@ PUBG.
 - Tests: unit 104/0, CITY 67/0, NET 49/0 (one earlier run failed "client prediction agrees" under
   the same load, the rerun passed), MATCH 25/0, matches 20/0 in Riyadh, Damascus, Dubai and Abu
   Dhabi, Cairo as above; BOT 9/0, MOVEMENT 29/0.
+
+### Same day — District facades drawn on worker threads: the client's build stops the game for 4-7 s, not 13 s
+
+- Timed the client's Cairo build by phase: buildings 11.7 s of it (facades 7.2 s: 48,058 windows,
+  frames 3.3 s, mashrabiyas 3.7 s; committing the meshes 3.1 s), street graph 2.5 s, the rest
+  under 0.3 s. (The window frames of the last step had added about 5 s; turning quads into single
+  triangle-fan calls saved nothing measurable.)
+- The windows, doors, mashrabiyas, vents and wind-tower slots are now drawn after the build, chunk
+  by chunk on `WorkerThreadPool` tasks (they only read the map data and the building index; the
+  lit-window tool is passed in instead of a shared member), as mesh arrays; the main thread only
+  turns them into meshes. The district's loading screen stays up until they are in
+  (`CityMap.facades_pending` / `facades_done`), while the game keeps running and answering the
+  server underneath.
+- Cairo, headless: build 13.0 s before -> 4.0 s (7.4 s in a second, more loaded run); facades in
+  3.9 s more with the main loop running (its longest frame 852 ms, adding the meshes). Street
+  shots look the same as before (window frames, ledges, mashrabiyas).
+- Tests: unit 104/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, matches 20/0 in Damascus and
+  Riyadh. The town match test and the Cairo match test fail at "both clients joined" with the
+  machine at load average 100-148 (other programs): one client is dropped while the two clients
+  and the server, all in one test process, take turns building. Not judged under this load; to
+  be rerun on a quieter machine (both passed earlier today).

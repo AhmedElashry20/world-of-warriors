@@ -76,7 +76,16 @@ var _openings: StandardMaterial3D
 ## The vertex colour of plain faces now being built (each building's tint; white otherwise).
 var _tint := Color.WHITE
 var _lit_windows: StandardMaterial3D
-var _lit_tool: SurfaceTool
+## Facades to draw, by chunk ("x_z_w" -> [[footprint, height, floors, kind, open, open upper floor,
+## door wall, draw the facade, wind tower or []], ...]), the worker task drawing them, and what each
+## chunk's task made (the mesh arrays of the openings and of the lit windows).
+var _facade_jobs := {}
+var _facade_task := -1
+var _facade_keys: Array = []
+var _facade_made: Array = []
+## True from the build until the facades are drawn and added (facades_done is then emitted).
+var facades_pending := false
+signal facades_done
 static var _lamp_glow: StandardMaterial3D
 var _pools: Array[MultiMeshInstance3D] = []
 ## Whether the night lights are on (see set_night).
@@ -116,6 +125,65 @@ func build(city_name: String, dedicated: bool) -> void:
 	_bounds()
 	_barriers()
 	_waypoints()
+	if not server_only:
+		_start_facades()
+
+
+## Draws every chunk's facades on worker threads (they only read the map data and the building
+## index, built by now), then adds them from _process. The game keeps running meanwhile (a client
+## building a district no longer stops answering the server for seconds).
+func _start_facades() -> void:
+	_near(Vector2.ZERO)
+	_openings_material()
+	_lit_material()
+	_facade_keys = _facade_jobs.keys()
+	_facade_made.resize(_facade_keys.size())
+	facades_pending = true
+	_facade_task = WorkerThreadPool.add_group_task(_facades_for, _facade_keys.size(), -1, true, "facades")
+
+
+## Worker thread: one chunk's facades, as mesh arrays (no scene or renderer calls here).
+func _facades_for(i: int) -> void:
+	var sw := SurfaceTool.new()
+	sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lit := SurfaceTool.new()
+	lit.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any_lit := false
+	for job: Array in _facade_jobs[_facade_keys[i]]:
+		if job[7]:
+			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit)
+		if not (job[8] as Array).is_empty():
+			_tower_slots(sw, job[8])
+	_facade_made[i] = [sw.commit_to_arrays(), lit.commit_to_arrays()]
+
+
+func _process(_dt: float) -> void:
+	if _facade_task < 0 or not WorkerThreadPool.is_group_task_completed(_facade_task):
+		return
+	WorkerThreadPool.wait_for_group_task_completion(_facade_task)
+	_facade_task = -1
+	for made: Array in _facade_made:
+		for k in 2:
+			var arrays: Array = made[k]
+			# (A chunk with nothing lit gives back empty arrays.)
+			if arrays.size() <= Mesh.ARRAY_VERTEX or not arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				continue
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_material(0, _openings_material() if k == 0 else _lit_material())
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			add_child(mi)
+	_facade_made.clear()
+	_facade_jobs.clear()
+	facades_pending = false
+	facades_done.emit()
+
+
+func _exit_tree() -> void:
+	if _facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_facade_task)
+		_facade_task = -1
 
 
 ## The district's real name, e.g. "الرياض — الديرة".
@@ -395,22 +463,13 @@ func _buildings() -> void:
 			_wind_tower(st, faces, poly, h)
 			towers_new = true
 		if not server_only:
+			# The windows, doors and the like are drawn later on worker threads (see
+			# _start_facades): about 9 of Cairo's 12 s of building.
 			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
-			var sw: SurfaceTool = tools.get(key_w)
-			if sw == null:
-				sw = SurfaceTool.new()
-				sw.begin(Mesh.PRIMITIVE_TRIANGLES)
-				sw.set_material(_openings_material())
-				tools[key_w] = sw
-				var lit := SurfaceTool.new()
-				lit.begin(Mesh.PRIMITIVE_TRIANGLES)
-				lit.set_material(_lit_material())
-				tools[key_w + "_lit"] = lit
-			_lit_tool = tools[key_w + "_lit"]
-			if not walled and not great:
-				_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door)
-			if towers_new:
-				_tower_slots(sw, _towers[_towers.size() - 1])
+			if not _facade_jobs.has(key_w):
+				_facade_jobs[key_w] = []
+			(_facade_jobs[key_w] as Array).append([poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door,
+				not walled and not great, _towers[_towers.size() - 1] if towers_new else []])
 		if kind == "mosque":
 			no_combat.append(poly)
 			if not server_only and not great:
@@ -1025,7 +1084,7 @@ func _openings_material() -> StandardMaterial3D:
 ## Dark openings a hand's width in front of the walls: a window per floor every few metres along
 ## each wall long enough, none on walls against a neighbour (they cannot be seen), and a door
 ## on the longest wall. Vertex colours: window glass and shutters, door wood.
-func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false, door := -1) -> void:
+func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false, door := -1, lit: SurfaceTool = null) -> void:
 	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
 	var floors := clampi(levels, 1, 40)
 	var floor_h := h / floors if kind != "mosque" else h
@@ -1085,7 +1144,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# About one window in four has a light behind it (it glows at night only).
 				var wp := a + dir * t
 				var lit_here := posmod(hash(Vector3i(roundi(wp.x * 4.0), f, roundi(wp.y * 4.0))), 4) == 0
-				_opening(_lit_tool if lit_here and _lit_tool else st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
+				_opening(lit if lit_here and lit else st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 		if i == longest and kind != "mosque" and not open_door:
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))

@@ -320,6 +320,13 @@ func _loading_screen() -> void:
 
 
 func _hide_loading() -> void:
+	# A district's facades are still being drawn (on worker threads): keep the screen up until
+	# they are there; the game goes on underneath, answering the server.
+	var district := map as CityMap
+	if _loading and district and district.facades_pending:
+		if not district.facades_done.is_connected(_hide_loading):
+			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
+		return
 	if _loading:
 		_loading.queue_free()
 		_loading = null
