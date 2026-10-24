@@ -47,6 +47,25 @@ func _run() -> void:
 		await physics_frame
 	check(out_p.hp < hp_out - 1.0, "a player outside the circle loses health (%.1f -> %.1f)" % [hp_out, out_p.hp])
 	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)" % [hp_in, in_p.hp])
+	# One life a round: a fallen player stays down past the respawn time while play goes on.
+	var m: TdmMatch = server.tdm
+	var team0: Array = ids.filter(func(i: int) -> bool: return m.team_of(i) == 0)
+	var team1: Array = ids.filter(func(i: int) -> bool: return m.team_of(i) == 1)
+	var fallen: Node = server.players[team0[0]]
+	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
+	await _seconds(m.rules.respawn_time + 1.0)
+	check(not fallen.alive and m.phase == TdmMatch.Phase.PLAYING, "a fallen player stays down while the round goes on")
+	# Last team standing: everyone on team 1 falls, team 0 wins the round.
+	for i in team1:
+		var p: Node = server.players[i]
+		if p.alive:
+			server._damage(server.ZONE_KILLER, null, p, 999.0, false)
+	await _frames(5)
+	check(m.phase == TdmMatch.Phase.RESULTS and m.winner == 0, "with team 1 all down, team 0 wins the round (phase %d, winner %d)" % [m.phase, m.winner])
+	# The next round: everyone back, a new circle.
+	var back := await _wait_until(func() -> bool:
+		return m.phase == TdmMatch.Phase.PLAYING and fallen.alive and server.zone != null, m.rules.results + m.rules.warmup + 5.0)
+	check(back, "the next round starts with everyone back and a new circle")
 	_finish()
 
 

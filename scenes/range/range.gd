@@ -790,6 +790,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		return false
 	v.alive = false
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+	# A combat operation: one life a round (everyone comes back when the next one starts).
+	if match_mode == "op" and tdm.phase == TdmMatch.Phase.PLAYING:
+		v.respawn_left = INF
 	var gun: WeaponSim = v.loadout.weapons[v.loadout.primary]
 	_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
 	if tdm:
@@ -1195,9 +1198,16 @@ func _match_state() -> Array:
 func _tick_zone(dt: float, started: int) -> void:
 	if match_mode != "op":
 		return
+	if started == TdmMatch.Phase.WARMUP:
+		zone = null
 	if started == TdmMatch.Phase.PLAYING or (zone == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		zone = ShrinkingZone.new(fight_area(), 7919 * tdm.round + 13)
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
+		return
+	# The last team with anyone alive wins the round (nobody left: a draw).
+	var alive := alive_per_team()
+	if alive[0] == 0 or alive[1] == 0:
+		tdm.end_round(TdmMatch.DRAW if alive[0] == alive[1] else (0 if alive[0] > 0 else 1))
 		return
 	zone.tick(dt)
 	var hurt := zone.damage_per_second() * dt
@@ -1205,6 +1215,18 @@ func _tick_zone(dt: float, started: int) -> void:
 		var p: NetPlayer = players[id]
 		if p.alive and not zone.contains(Vector2(p.global_position.x, p.global_position.z)):
 			_damage(ZONE_KILLER, null, p, hurt, false)
+
+
+## How many players and bots are alive on each team.
+func alive_per_team() -> PackedInt32Array:
+	var out := PackedInt32Array([0, 0])
+	if tdm == null:
+		return out
+	for id in players:
+		var t := tdm.team_of(id)
+		if t >= 0 and (players[id] as NetPlayer).alive:
+			out[t] += 1
+	return out
 
 
 ## The fighting area (X/Z): a district's square, or the town's streets.

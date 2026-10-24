@@ -97,8 +97,11 @@ func _process(dt: float) -> void:
 	if m == null:
 		return
 	var mine := maxi(m.team_of(_me()), 0)
-	_ours.text = str(m.scores[mine])
-	_theirs.text = str(m.scores[1 - mine])
+	var op: bool = session.get("match_mode") == "op"
+	# A combat operation shows who is still standing on each side, not kills.
+	var counts: PackedInt32Array = session.alive_per_team() if op else m.scores
+	_ours.text = str(counts[mine])
+	_theirs.text = str(counts[1 - mine])
 	var secs := ceili(maxf(m.clock, 0.0))
 	_clock.text = "%d:%02d" % [secs / 60, secs % 60]
 	match m.phase:
@@ -107,7 +110,15 @@ func _process(dt: float) -> void:
 		TdmMatch.Phase.RESULTS:
 			_phase.text = Loc.fmt("match.next", {"s": secs})
 		_:
-			_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
+			var z: ShrinkingZone = session.get("zone")
+			if op and z and z.state == ShrinkingZone.State.WAITING:
+				_phase.text = Loc.fmt("match.zone_wait", {"s": ceili(maxf(z.clock, 0.0))})
+			elif op and z and z.state == ShrinkingZone.State.SHRINKING:
+				_phase.text = tr("match.zone_closing")
+			elif op:
+				_phase.text = tr("match.last_standing")
+			else:
+				_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)

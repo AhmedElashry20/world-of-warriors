@@ -282,3 +282,6 @@ range.loading_map,"Loading {map}…","جاري التحميل: {map}…"
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings),اللعبة كانت بطيئة: الرسوميات اتخفضت إلى {tier} (من الإعدادات تقدر تغيّرها)
 match.zone,The circle,الدايرة
 range.operation_in,Combat operation: {place},عملية قتالية: {place}
+match.zone_wait,The circle closes in {s} s,الدايرة هتقفل بعد {s} ث
+match.zone_closing,The circle is closing,الدايرة بتقفل
+match.last_standing,Last team standing wins,آخر فريق عايش يكسب

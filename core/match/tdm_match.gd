@@ -120,6 +120,16 @@ func tick(dt: float) -> int:
 	return phase
 
 
+## Ends the match now with `team` the winner (DRAW: nobody), as when a combat operation has one
+## team left standing.
+func end_round(team: int) -> void:
+	if phase != Phase.PLAYING:
+		return
+	phase = Phase.RESULTS
+	clock = rules.results
+	winner = team
+
+
 func to_array() -> Array:
 	return [phase, clock, scores[0], scores[1], winner, round]
 

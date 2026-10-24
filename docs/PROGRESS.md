@@ -1866,3 +1866,19 @@ the buildings all (his answers).
 - Other players' and bots' bodies turn smoothly to their facing (eased at 14/s) instead of in one
   frame; their aim and hit boxes are unchanged (server state).
 - Tests: unit 109/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0, OP 5/0.
+
+### Same day — Combat operations, step 3: one life a round, last team standing
+
+- In an operation a player or bot who falls while the round is on stays down (no respawn); when
+  one team has nobody left standing the other wins the round (`TdmMatch.end_round`; nobody left on
+  either side: a draw), the results show, and the next round brings everyone back with a new
+  circle (seeded by the round).
+- HUD in an operation: the two big numbers are the players still standing on each side (not
+  kills); under them "the circle closes in N s" while it waits, "the circle is closing", and
+  "last team standing wins" once it is done. Shot: docs/shots/operation_hud.png (Damascus,
+  4 v 4 standing, "closes in 26 s", the next circle in white on the minimap).
+- OP suite, new checks: a fallen player stays down past the respawn time while the round goes on;
+  with team 1 all down team 0 wins the round; the next round starts with everyone back and a new
+  circle.
+- Tests: unit 109/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0, OP 8/0.
+- Next: weapons and armour lying in the houses to pick up (loot), starting with a pistol only.
