@@ -1970,3 +1970,15 @@ the buildings all (his answers).
 - Shot: docs/shots/operation_outside_circle.png (Riyadh: blue edges, "6 m to safety", health going
   down, the banded curtain).
 - Tests: unit 110/0, OP 16/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Android build rebuilt with everything since stage 10
+
+- `godot --headless --export-debug "Android Phone"`: done with no errors in the log; the APK
+  (builds/android/world_of_warriors_phone.apk, not in git) is 323.7 MB (322.9 MB on 2026-10-23),
+  1,070 files. Checked inside it: the five district files (data/maps/*.json, Cairo 463 KB) and the
+  new scripts (shrinking zone, circle curtain, spectator camera, automatic graphics).
+- Not run: no phone is attached (`adb devices` lists none), and the emulator was not started with
+  the Mac this loaded (it stopped responding at load average 200+ last time). Worth trying on a
+  real phone: the districts' facades are drawn on worker threads, and AutoQuality should take a
+  phone down to low by itself.
+- No code change; tests as in the last entry.
