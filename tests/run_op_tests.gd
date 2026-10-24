@@ -100,6 +100,19 @@ func _run() -> void:
 	var back := await _wait_until(func() -> bool:
 		return m.phase == TdmMatch.Phase.PLAYING and fallen.alive and server.zone != null, m.rules.results + m.rules.warmup + 5.0)
 	check(back, "the next round starts with everyone back and a new circle")
+	# The supply drop: announced to the client, and where it lands a scoped rifle, a vest and a kit.
+	# (Brought forward: the drop is due AIRDROP_AFTER s into play.)
+	server._airdrop_clock = server.AIRDROP_AFTER
+	var announced := await _wait_until(func() -> bool:
+		return server.airdrop_at != Vector3.INF and client.airdrop_at != Vector3.INF, 5.0)
+	check(announced and client.airdrop_at.distance_to(server.airdrop_at) < 0.01, "a supply drop is announced, and the client knows where")
+	var landed_gear := await _wait_until(func() -> bool:
+		for pid: int in server._pickups:
+			var pk: Dictionary = server._pickups[pid]
+			if int(pk["kind"]) < server.weapon_datas.size() and server.weapon_datas[int(pk["kind"])].scope and (pk["pos"] as Vector3).distance_to(server.airdrop_at) < 2.0:
+				return true
+		return false, server.AIRDROP_FALL + 5.0)
+	check(landed_gear, "where it lands there is a scoped rifle")
 	_finish()
 
 

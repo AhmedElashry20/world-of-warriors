@@ -290,3 +290,4 @@ item.medkit,first-aid kit,شنطة إسعاف
 range.watching,"Watching {name} (fire: next teammate)","بتتفرج على {name} (ضرب النار: الزميل اللي بعده)"
 range.out_this_round,Out until the next round,خرجت لحد الجولة الجاية
 range.outside_circle,"Outside the circle — {m} m to safety","برّا الدايرة — {m} م لحد الأمان"
+range.airdrop,A supply drop is coming down (red smoke on the map),إنزال جوي نازل دلوقتي (دخان أحمر على الخريطة)

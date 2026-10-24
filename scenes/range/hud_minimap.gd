@@ -214,6 +214,12 @@ func _draw() -> void:
 		draw_arc(xf * to_pixel(Vector3(z.centre.x, 0, z.centre.y), _corner, _px), z.radius * per_m, 0.0, TAU, 96, Color(0.45, 0.7, 1.0, 0.9), 2.0)
 		if z.state == ShrinkingZone.State.WAITING:
 			draw_arc(xf * to_pixel(Vector3(z.next_centre.x, 0, z.next_centre.y), _corner, _px), z.next_radius * per_m, 0.0, TAU, 96, Color(1, 1, 1, 0.85), 1.5)
+	# The supply drop's landing place: a red square.
+	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
+	if drop != Vector3.INF and z:
+		var dp := xf * to_pixel(drop, _corner, _px)
+		if Rect2(Vector2.ZERO, size).grow(-4.0).has_point(dp):
+			draw_rect(Rect2(dp - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
 	# The player: an arrow in the middle, pointing up (the way the view faces).

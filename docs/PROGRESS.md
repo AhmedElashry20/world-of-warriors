@@ -1982,3 +1982,20 @@ the buildings all (his answers).
   real phone: the districts' facades are drawn on worker threads, and AutoQuality should take a
   phone down to low by itself.
 - No code change; tests as in the last entry.
+
+### Same day — Combat operations, step 8: the supply drop
+
+- Once a round, 50 s into play, a supply crate comes down under a red parachute (22 s from 110 m)
+  at the street point nearest a seeded spot inside the circle being closed to; red smoke rises
+  where it will land, the HUD says "a supply drop is coming down", and a red square marks the
+  place on the minimap. Where it lands it leaves a marksman rifle with three spare magazines, a
+  vest and a first-aid kit (server: `_tick_airdrop`; clients get the place and fall time in one
+  reliable message and draw the crate falling).
+- Shot: docs/shots/operation_airdrop_message.png (the announcement fading in Riyadh; the crate
+  itself fell outside that view).
+- The first version of the OP check stood all players on one spot inside the circle to keep the
+  round going: the bots shot each other at point blank, a team was wiped out and the round
+  restarted before the drop. The check now brings the drop forward instead.
+- OP suite, new checks: the drop is announced and the client knows where (same place); where it
+  lands there is a scoped rifle.
+- Tests: unit 110/0, OP 18/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

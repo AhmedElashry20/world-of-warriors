@@ -67,6 +67,9 @@ const KIND_MEDKIT := 101
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 const DROP_HEIGHT := 90.0
+## The operation's supply drop: seconds into play before it comes, and how long it falls.
+const AIRDROP_AFTER := 50.0
+const AIRDROP_FALL := 22.0
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -117,6 +120,11 @@ var time_of_day := "noon"
 var zone: ShrinkingZone
 ## After falling in an operation: the camera following a teammate (UI runs only).
 var spectate: SpectateCam
+## The round's supply drop: where it comes down (Vector3.INF: none yet), and the server's clock.
+var airdrop_at := Vector3.INF
+var _airdrop_clock := 0.0
+var _airdrop_left := -1.0
+var _airdrop_done := false
 ## The "killer" in the kill feed of someone the circle killed.
 const ZONE_KILLER := 0
 var match_mode := "ffa"
@@ -1351,6 +1359,10 @@ func _tick_zone(dt: float, started: int) -> void:
 		return
 	if started == TdmMatch.Phase.WARMUP:
 		zone = null
+		_airdrop_left = -1.0
+		_airdrop_done = false
+		_airdrop_clock = 0.0
+		airdrop_at = Vector3.INF
 	if started == TdmMatch.Phase.PLAYING or (zone == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		zone = ShrinkingZone.new(fight_area(), 7919 * tdm.round + 13)
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
@@ -1361,11 +1373,120 @@ func _tick_zone(dt: float, started: int) -> void:
 		tdm.end_round(TdmMatch.DRAW if alive[0] == alive[1] else (0 if alive[0] > 0 else 1))
 		return
 	zone.tick(dt)
+	_tick_airdrop(dt)
 	var hurt := zone.damage_per_second() * dt
 	for id in players:
 		var p: NetPlayer = players[id]
 		if p.alive and not zone.contains(Vector2(p.global_position.x, p.global_position.z)):
 			_damage(ZONE_KILLER, null, p, hurt, false)
+
+
+## Server, combat operation: once a round, AIRDROP_AFTER seconds into play, a supply crate comes
+## down under a parachute at an open street point inside the circle being closed to; where it
+## lands it leaves a marksman rifle, a vest and a first-aid kit.
+func _tick_airdrop(dt: float) -> void:
+	if _airdrop_done:
+		return
+	if _airdrop_left < 0.0:
+		_airdrop_clock += dt
+		if _airdrop_clock < AIRDROP_AFTER:
+			return
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 32452843 * tdm.round + 5
+		var c := zone.next_centre if zone.state == ShrinkingZone.State.WAITING else zone.centre
+		var r := (zone.next_radius if zone.state == ShrinkingZone.State.WAITING else zone.radius) * 0.6
+		var want := c + Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf())
+		var best := Vector3(want.x, 0.0, want.y)
+		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
+		for q in pts:
+			if Vector2(q.x, q.z).distance_to(want) < Vector2(best.x, best.z).distance_to(want) or best.y == 0.0:
+				best = q
+		airdrop_at = Vector3(best.x, 0.0, best.z)
+		_airdrop_left = AIRDROP_FALL
+		_rpc_airdrop.rpc(airdrop_at, AIRDROP_FALL)
+		_show_airdrop(airdrop_at, AIRDROP_FALL)
+		return
+	_airdrop_left -= dt
+	if _airdrop_left > 0.0:
+		return
+	_airdrop_done = true
+	var marksman := 0
+	for i in weapon_datas.size():
+		if weapon_datas[i].scope:
+			marksman = i
+	var gear := [[marksman, Vector3(0.9, 0, 0)], [KIND_VEST, Vector3(-0.8, 0, 0.4)], [KIND_MEDKIT, Vector3(0, 0, -0.9)]]
+	for g: Array in gear:
+		var kind: int = g[0]
+		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
+		var pid := _next_pickup
+		_next_pickup += 1
+		var pos: Vector3 = airdrop_at + (g[1] as Vector3)
+		_add_pickup(pid, kind, mag, mag * 3, pos, 0.0)
+		_pickups[pid]["loot"] = true
+		_rpc_pickup_add.rpc(pid, kind, mag, mag * 3, pos, 0.0)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_airdrop(at: Vector3, fall: float) -> void:
+	airdrop_at = at
+	_show_airdrop(at, fall)
+
+
+## Everyone who can see: the crate coming down under its canopy, red smoke where it will land,
+## and a word on the HUD.
+func _show_airdrop(at: Vector3, fall: float) -> void:
+	if is_server_only():
+		return
+	var drop := Node3D.new()
+	add_child(drop)
+	var crate := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.2, 0.9, 1.2)
+	crate.mesh = bm
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.45, 0.36, 0.22)
+	crate.material_override = wood
+	crate.position = Vector3(0, 0.45, 0)
+	drop.add_child(crate)
+	var canopy := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 2.6
+	sm.height = 2.2
+	sm.is_hemisphere = true
+	canopy.mesh = sm
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.85, 0.3, 0.15)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	canopy.material_override = cloth
+	canopy.position = Vector3(0, 4.5, 0)
+	drop.add_child(canopy)
+	drop.global_position = at + Vector3(0, 110.0, 0)
+	var tw := drop.create_tween()
+	tw.tween_property(drop, "global_position", at, fall)
+	tw.tween_callback(func() -> void: canopy.visible = false)
+	var smoke := CPUParticles3D.new()
+	smoke.amount = 40
+	smoke.lifetime = 6.0
+	smoke.direction = Vector3.UP
+	smoke.spread = 12.0
+	smoke.initial_velocity_min = 1.5
+	smoke.initial_velocity_max = 3.0
+	smoke.gravity = Vector3(0.4, 0.3, 0)
+	smoke.scale_amount_min = 1.5
+	smoke.scale_amount_max = 3.0
+	var puff := QuadMesh.new()
+	puff.size = Vector2(1.2, 1.2)
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	pm.albedo_color = Color(0.85, 0.15, 0.1, 0.35)
+	puff.material = pm
+	smoke.mesh = puff
+	add_child(smoke)
+	smoke.global_position = at + Vector3(0, 0.3, 0)
+	if _hud and _hud.has_method("message"):
+		_hud.message(tr("range.airdrop"))
 
 
 ## How many players and bots are alive on each team.
@@ -1503,6 +1624,8 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 			tdm.stats[r[0]] = [r[2], r[3]]
 		var za: Array = match_state[7]
 		zone = ShrinkingZone.from_array(za) if za.size() == 12 else null
+		if zone == null:
+			airdrop_at = Vector3.INF
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return
