@@ -184,6 +184,29 @@ func _run() -> void:
 	if not amb_nodes.is_empty():
 		var amb: Ambience = amb_nodes[0]
 		print("CITY SHOTS ambience: %d crowds playing %d, traffic %s at %.0f dB, place %s" % [amb._crowds.size(), amb._crowds.filter(func(c: AudioStreamPlayer3D) -> bool: return c.playing).size(), amb._traffic != null and amb._traffic.playing, amb._traffic.volume_db if amb._traffic else -80.0, amb.place])
+	# The mosque nearest the fight, from a street point 25-70 m off, looking up at it.
+	var mosque := Vector2.INF
+	for b: Dictionary in city.data["buildings"]:
+		if String(b["kind"]) == "mosque":
+			var mc := CityMap._centroid(CityMap._poly(b["poly"]))
+			if mosque == Vector2.INF or mc.distance_to(city.play_centre()) < mosque.distance_to(city.play_centre()):
+				mosque = mc
+	if mosque != Vector2.INF:
+		var standm := Vector3.INF
+		for w in city.waypoints:
+			var dm := Vector2(w.x, w.z).distance_to(mosque)
+			if dm > 25.0 and dm < 70.0:
+				standm = w
+				break
+		if standm != Vector3.INF:
+			var plm: NetPlayer = r.local_player
+			plm.global_position = standm + Vector3(0, 0.05, 0)
+			plm.velocity = Vector3.ZERO
+			var lm := Vector3(mosque.x, 12.0, mosque.y) - (standm + Vector3(0, 1.62, 0))
+			bot["yaw"] = atan2(-lm.x, -lm.z)
+			bot["pitch"] = clampf(asin(lm.normalized().y), -0.2, 0.5)
+			await _wait(1.0)
+			await _shot("mosque")
 	print("CITY SHOTS props: %s, barriers %d" % [city.props, city.barriers])
 	# The edge of the fight: 8 m inside from a barrier row, looking at it.
 	if not city.barrier_spots.is_empty():

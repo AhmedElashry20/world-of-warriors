@@ -487,32 +487,78 @@ func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3,
 func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	var c := _centroid(poly)
 	var r := clampf(sqrt(absf(_area(poly))) * 0.28, 2.0, 9.0)
-	var rings := 6
 	var segs := 16
+	# The dome stands on a drum a fifth of its radius tall, and carries a small finial.
+	var drum := r * 0.35
+	_ring_wall(st, c, r, r, h, h + drum, segs)
+	var rings := 6
 	for i in rings:
 		var a0 := PI * 0.5 * i / rings
 		var a1 := PI * 0.5 * (i + 1) / rings
 		for j in segs:
 			var b0 := TAU * j / segs
 			var b1 := TAU * (j + 1) / segs
-			var v := func(a: float, bb: float) -> Vector3: return Vector3(c.x + cos(a) * cos(bb) * r, h + sin(a) * r, c.y + cos(a) * sin(bb) * r)
+			var v := func(a: float, bb: float) -> Vector3: return Vector3(c.x + cos(a) * cos(bb) * r, h + drum + sin(a) * r, c.y + cos(a) * sin(bb) * r)
 			_quad(st, PackedVector3Array(), v.call(a0, b1), v.call(a0, b0), v.call(a1, b0), v.call(a1, b1))
+	_finial(st, Vector3(c.x, h + drum + r, c.y), 0.5)
+	# The minaret at the corner furthest from the dome: a shaft to two thirds of its height, a
+	# balcony standing out round it with a low parapet, a narrower upper shaft, a pointed cap and
+	# a finial.
 	var far := poly[0]
 	for p in poly:
 		if p.distance_to(c) > far.distance_to(c):
 			far = p
 	var m := far.lerp(c, 0.12)
 	var mr := 1.3
-	var mh := h + maxf(14.0, h * 1.6)
+	var top := h + maxf(14.0, h * 1.6)
+	var balcony := lerpf(0.0, top, 0.68)
+	_ring_wall(st, m, mr, mr * 0.95, 0.0, balcony, segs)
+	# The balcony: a slab 0.6 m wider than the shaft, its edge, and the parapet round it.
+	_ring_wall(st, m, mr + 0.6, mr + 0.6, balcony, balcony + 0.25, segs)
+	_ring_cap(st, m, mr + 0.6, balcony + 0.25, true)
+	_ring_cap(st, m, mr + 0.6, balcony, false)
+	_ring_wall(st, m, mr + 0.55, mr + 0.55, balcony + 0.25, balcony + 1.15, segs)
+	_ring_wall(st, m, mr * 0.75, mr * 0.7, balcony + 0.25, top, segs)
 	for j in segs:
 		var b0 := TAU * j / segs
 		var b1 := TAU * (j + 1) / segs
-		var q0 := Vector2(cos(b0), sin(b0)) * mr + m
-		var q1 := Vector2(cos(b1), sin(b1)) * mr + m
-		_quad(st, PackedVector3Array(), Vector3(q1.x, 0, q1.y), Vector3(q0.x, 0, q0.y), Vector3(q0.x, mh, q0.y), Vector3(q1.x, mh, q1.y))
-		# A pointed cap.
-		var tip := Vector3(m.x, mh + 3.0, m.y)
-		_tri(st, Vector3(q1.x, mh, q1.y), Vector3(q0.x, mh, q0.y), tip, Color.WHITE)
+		var q0 := Vector2(cos(b0), sin(b0)) * mr * 0.7 + m
+		var q1 := Vector2(cos(b1), sin(b1)) * mr * 0.7 + m
+		_tri(st, Vector3(q1.x, top, q1.y), Vector3(q0.x, top, q0.y), Vector3(m.x, top + 3.0, m.y), Color.WHITE)
+	_finial(st, Vector3(m.x, top + 3.0, m.y), 0.35)
+
+
+## A round wall from y0 to y1, radius r0 at the foot to r1 at the top, facing out.
+func _ring_wall(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y1: float, segs: int) -> void:
+	for j in segs:
+		var b0 := TAU * j / segs
+		var b1 := TAU * (j + 1) / segs
+		var p0 := Vector3(at.x + cos(b1) * r0, y0, at.y + sin(b1) * r0)
+		var p1 := Vector3(at.x + cos(b0) * r0, y0, at.y + sin(b0) * r0)
+		var p2 := Vector3(at.x + cos(b0) * r1, y1, at.y + sin(b0) * r1)
+		var p3 := Vector3(at.x + cos(b1) * r1, y1, at.y + sin(b1) * r1)
+		_quad(st, PackedVector3Array(), p0, p1, p2, p3)
+
+
+## A flat disc of radius r at height y, facing up (or down).
+func _ring_cap(st: SurfaceTool, at: Vector2, r: float, y: float, up: bool) -> void:
+	var segs := 16
+	for j in segs:
+		var b0 := TAU * j / segs
+		var b1 := TAU * (j + 1) / segs
+		var a := Vector3(at.x, y, at.y)
+		var p := Vector3(at.x + cos(b0) * r, y, at.y + sin(b0) * r)
+		var q := Vector3(at.x + cos(b1) * r, y, at.y + sin(b1) * r)
+		if up:
+			_tri(st, a, q, p, Color.WHITE)
+		else:
+			_tri(st, a, p, q, Color.WHITE)
+
+
+## A finial: a short rod with a ball, standing at `at`.
+func _finial(st: SurfaceTool, at: Vector3, size: float) -> void:
+	_ring_wall(st, Vector2(at.x, at.z), size * 0.12, size * 0.12, at.y, at.y + size * 1.6, 6)
+	_ring_wall(st, Vector2(at.x, at.z), size * 0.45, size * 0.45, at.y + size * 0.6, at.y + size * 1.1, 8)
 
 
 ## Windows and a door on each building, by the district's style: [window width, height, sill

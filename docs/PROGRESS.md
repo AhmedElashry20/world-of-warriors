@@ -1404,3 +1404,15 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   loading screen, frame 39 the district with its name.
   `docs/screens/2026-10-24_cities/cairo_loading_then_arrival.jpg`.
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0 (and 20/0 in Riyadh), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Mosques: a drum under the dome, a balconied minaret
+
+- The dome now stands on a drum (a third of its radius tall) and carries a finial. The minaret:
+  a shaft to two thirds of its height, a balcony slab standing 0.6 m out with its edge and a low
+  parapet round it, a narrower upper shaft, a pointed cap and a finial (helpers `_ring_wall`,
+  `_ring_cap`, `_finial`).
+- Showcase `mosque` (the mosque nearest the fight, from 25-70 m). Screens:
+  `docs/screens/2026-10-24_cities/abudhabi_mosque.jpg`, `abudhabi_minaret_zoom.jpg`,
+  `damascus_umayyad_ablaq.jpg` (the Umayyad Mosque's walls in ablaq bands, close up in shade).
+  Cairo's run found no street point 25-70 m from its nearest mosque (no shot).
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
