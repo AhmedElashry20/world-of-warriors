@@ -2062,3 +2062,23 @@ Owner: learn from Call of Duty too, not only PUBG.
   (server and client over ENet: three flags on both; alone at A the player takes it for its team;
   the client sees it; it earns 2 points in 7 s; a kill does not score).
 - Tests: unit 113/0, DOM 5/0, OP 20/0, MATCH 26/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Domination: flags on the compass and minimap; bots actually take them
+
+- The compass band shows each flag's letter at its bearing in the holder's colour (and an
+  operation's supply drop as a red mark); the minimap shows each flag as a disc in the holder's
+  colour with its letter. Shot: docs/shots/domination_compass_minimap.png (Riyadh: B and C on the
+  compass, A on the minimap).
+- Found with a headless trace of a Riyadh Domination match (server only, bots on both sides,
+  flags and each bot's distance to the nearest flag every 10 s), fixed one by one:
+  - flags were placed on the fighting area's centre line, which can fall inside houses: each flag
+    now stands on the open street point nearest its place;
+  - bots walked to a flag and walked on (a new patrol goal every few seconds): a bot at a flag its
+    team does not hold now stays on it until it is taken;
+  - bots kept following the ways they had picked in the warm-up, before the flags existed: their
+    ways are dropped when the flags (or an operation's circle) appear;
+  - bots walked to objectives at a stroll: on patrol in Domination and operations they now run
+    (`BotBrain.hurry`).
+  Trace before: 0-0 after 40 s, then one flag at 50 s (bots passing by). After: one flag taken at
+  20 s, a second at 50 s, 7-16 at 70 s (the middle flag fought over).
+- Tests: unit 113/0, DOM 5/0, OP 20/0, MATCH 26/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0.

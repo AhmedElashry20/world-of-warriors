@@ -215,6 +215,21 @@ func _draw() -> void:
 		draw_arc(xf * to_pixel(Vector3(z.centre.x, 0, z.centre.y), _corner, _px), z.radius * per_m, 0.0, TAU, 96, Color(0.45, 0.7, 1.0, 0.9), 2.0)
 		if z.state == ShrinkingZone.State.WAITING:
 			draw_arc(xf * to_pixel(Vector3(z.next_centre.x, 0, z.next_centre.y), _corner, _px), z.next_radius * per_m, 0.0, TAU, 96, Color(1, 1, 1, 0.85), 1.5)
+	# Domination's flags: a disc in the holder's colour with the letter.
+	var dm: Domination = session.get("dom")
+	if dm:
+		var font := get_theme_default_font()
+		var my_team := tdm.team_of(me) if tdm else 0
+		for i in 3:
+			var fp := xf * to_pixel(Vector3(dm.flags[i][0], 0, dm.flags[i][1]), _corner, _px)
+			if not Rect2(Vector2.ZERO, size).grow(-6.0).has_point(fp):
+				continue
+			var owner: int = dm.flags[i][2]
+			var fc := Color(0.92, 0.92, 0.9) if owner < 0 else (FRIEND if owner == my_team else ENEMY)
+			draw_circle(fp, 7.0, Color(0, 0, 0, 0.6))
+			draw_circle(fp, 5.5, fc)
+			var lw := font.get_string_size(Domination.LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+			draw_string(font, fp + Vector2(-lw * 0.5, 3.5), Domination.LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.08, 0.08, 0.08))
 	# The supply drop's landing place: a red square.
 	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
 	if drop != Vector3.INF and z:

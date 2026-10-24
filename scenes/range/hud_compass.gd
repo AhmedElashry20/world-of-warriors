@@ -66,6 +66,28 @@ func _draw() -> void:
 		else:
 			draw_line(Vector2(x, 2), Vector2(x, 6), Color(1, 1, 1, 0.5 * a), 1.0)
 		deg += 5
+	# Objectives on the band at their bearing: Domination's flags (the holders' colours) and an
+	# operation's supply drop (red).
+	var marks: Array = []
+	var d: Domination = session.get("dom")
+	var tdm: TdmMatch = session.get("tdm")
+	var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+	if d:
+		for i in 3:
+			var owner: int = d.flags[i][2]
+			marks.append([d.position(i), Domination.LETTERS[i], Color(0.92, 0.92, 0.9) if owner < 0 else (Color("5aa0d8") if owner == mine else Color("d0614b"))])
+	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
+	if drop != Vector3.INF:
+		marks.append([Vector2(drop.x, drop.z), "■", Color(0.9, 0.2, 0.15)])
+	for mk: Array in marks:
+		var to: Vector2 = (mk[0] as Vector2) - Vector2(p.global_position.x, p.global_position.z)
+		var bearing := rad_to_deg(atan2(to.x, -to.y))
+		var off := wrapf(bearing - h, -180.0, 180.0)
+		if absf(off) > SPAN * 0.5:
+			continue
+		var mx := mid + off * per_deg
+		var tw := font.get_string_size(mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(font, Vector2(mx - tw * 0.5, HEIGHT - 4), mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, mk[2])
 	# The heading itself, under a marker in the middle.
 	draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, HEIGHT + 7), Vector2(mid + 6, HEIGHT + 7), Vector2(mid, HEIGHT + 1)]), Color(1.0, 0.82, 0.45))
 	var hd := Loc.num(roundi(h) % 360)

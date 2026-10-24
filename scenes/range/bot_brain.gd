@@ -57,6 +57,9 @@ var dangers: PackedVector3Array = []
 var _rng := RandomNumberGenerator.new()
 var _goal := Vector3.ZERO
 var _route: Array = []
+## On patrol, run (an objective to reach: Domination's flags, an operation's circle) instead of
+## walking.
+var hurry := false
 var _wait := 0.0
 var _seen_for := 0.0
 var _unseen_for := 0.0
@@ -171,6 +174,8 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		_turn_towards(look_at, dt, state == State.COMBAT)
 	if state != State.PATROL or move_to == Vector3.INF:
 		buttons &= ~NetInput.WALK
+	elif state == State.PATROL and hurry:
+		buttons |= NetInput.SPRINT
 	elif state == State.PATROL:
 		buttons |= NetInput.WALK
 	if _crouch:

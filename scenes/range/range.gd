@@ -553,6 +553,7 @@ func _run_bots(dt: float) -> void:
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
+		brain.hurry = match_mode == "dom" or match_mode == "op"
 		var ps: _Peer = _peers[id]
 		# A bot far from every player thinks and moves every other tick, two ticks' worth at a
 		# time (half the cost; a city match has its bots far off most of the time).
@@ -571,6 +572,15 @@ func _run_bots(dt: float) -> void:
 			if goals.is_empty():
 				for i in 3:
 					goals.append(Vector3(dom.flags[i][0], 0.1, dom.flags[i][1]))
+			# At a flag the team does not hold yet: stay on it until it is taken.
+			var bp := Vector2(brain.body.global_position.x, brain.body.global_position.z)
+			for i in 3:
+				if int(dom.flags[i][2]) != tdm.team_of(id) and bp.distance_to(dom.position(i)) < Domination.RADIUS:
+					goals = PackedVector3Array([Vector3(dom.flags[i][0], 0.1, dom.flags[i][1])])
+					# (Dropping a way to somewhere else it was still following.)
+					if brain._goal.distance_to(goals[0]) > 1.0:
+						brain._route = []
+						brain._goal = goals[0]
 			bot_patrol = goals
 		# A combat operation: an unarmed bot (pistol only) heads for the guns lying nearest, and
 		# picks one up when it passes over it.
@@ -1429,6 +1439,8 @@ func _tick_zone(dt: float, started: int) -> void:
 		airdrop_at = Vector3.INF
 	if started == TdmMatch.Phase.PLAYING or (zone == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		zone = ShrinkingZone.new(fight_area(), 7919 * tdm.round + 13)
+		for bid in _bots:
+			(_bots[bid] as BotBrain)._route = []
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		return
 	_tick_knocked(dt)
@@ -1630,6 +1642,21 @@ func _tick_dom(dt: float, started: int) -> void:
 		return
 	if started == TdmMatch.Phase.PLAYING or (dom == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		dom = Domination.new(fight_area())
+		# Each flag on the open street point nearest its place (the area's line may cross houses,
+		# where nobody can stand by it).
+		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
+		for i in 3:
+			var want := dom.position(i)
+			var best := Vector3.INF
+			for q in pts:
+				if best == Vector3.INF or Vector2(q.x, q.z).distance_to(want) < Vector2(best.x, best.z).distance_to(want):
+					best = q
+			if best != Vector3.INF:
+				dom.flags[i][0] = best.x
+				dom.flags[i][1] = best.z
+		# The bots drop the ways they were walking in the warm-up and head for the flags.
+		for bid in _bots:
+			(_bots[bid] as BotBrain)._route = []
 	if dom == null or tdm.phase != TdmMatch.Phase.PLAYING:
 		return
 	var at: Array = [[0, 0], [0, 0], [0, 0]]
