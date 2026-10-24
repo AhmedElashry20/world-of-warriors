@@ -1081,6 +1081,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				var wp := a + dir * t
 				var lit_here := posmod(hash(Vector3i(roundi(wp.x * 4.0), f, roundi(wp.y * 4.0))), 4) == 0
 				_opening(_lit_tool if lit_here and _lit_tool else st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
+				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 		if i == longest and kind != "mosque" and not open_door:
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
 		if i == longest and open_door:
@@ -1683,9 +1684,33 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 	_opening(st, mid, dir, out, 1.44, 2.3, 0.12, frame)
 
 
-## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
-func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
-	var c := at + out * 0.03
+## A window's frame: four strips round the opening, standing a little further out than the glass,
+## wooden in the old towns (painted dark wood) and aluminium in modern Abu Dhabi, with a ledge
+## under it that catches the light.
+func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String) -> void:
+	var col := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.32, 0.21, 0.12)
+	var f := 0.09
+	var c := at + out * 0.06
+	var l := c - dir * (width * 0.5 + f * 0.5)
+	var r := c + dir * (width * 0.5 + f * 0.5)
+	_opening_at(st, l, dir, out, f, y0 - f, height + f * 2.0, col)
+	_opening_at(st, r, dir, out, f, y0 - f, height + f * 2.0, col)
+	_opening_at(st, c, dir, out, width + f * 2.0, y0 + height, f, col)
+	_opening_at(st, c, dir, out, width + f * 2.0, y0 - f, f, col)
+	# The ledge: its top face, standing 0.14 m out.
+	var lo := c - dir * (width * 0.5 + 0.12)
+	var ro := c + dir * (width * 0.5 + 0.12)
+	var y := y0 - f
+	var ledge := Color(0.78, 0.72, 0.62) if style != "gulf_modern" else col
+	for v: Vector3 in [Vector3(lo.x, y, lo.y), Vector3(ro.x + out.x * 0.14, y, ro.y + out.y * 0.14), Vector3(ro.x, y, ro.y),
+			Vector3(lo.x, y, lo.y), Vector3(lo.x + out.x * 0.14, y, lo.y + out.y * 0.14), Vector3(ro.x + out.x * 0.14, y, ro.y + out.y * 0.14)]:
+		st.set_color(ledge)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(v)
+
+
+## An upright rectangle facing `out`, centred at `c` (already set out from the wall).
+func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
 	var l := c - dir * width * 0.5
 	var r := c + dir * width * 0.5
 	var n3 := Vector3(out.x, 0, out.y)
@@ -1694,6 +1719,11 @@ func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: f
 		st.set_color(col)
 		st.set_normal(n3)
 		st.add_vertex(v)
+
+
+## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
+func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
+	_opening_at(st, at + out * 0.03, dir, out, width, y0, height, col)
 
 
 # --- Walls, streets, water ------------------------------------------------------

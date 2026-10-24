@@ -1745,3 +1745,17 @@ Better done on an idle machine or a phone before changing the tiers.
   spread on this machine is larger than such a light's cost).
 - Tests: unit 104/0 (new: bounce light shines up, towards the sun's side, weak, none at night),
   CITY 65/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Window frames and ledges in the districts
+
+- Every window in a district gets a frame round it standing a little out from the glass (dark
+  painted wood in the old towns, aluminium in modern Abu Dhabi) and a pale ledge under it that
+  catches the light (`_window_frame`; `_opening` now shares `_opening_at`). Windows read as
+  windows instead of black rectangles on the plaster. Before/after (left/right):
+  docs/shots/window_frames_before_after.png (Riyadh).
+- Tried first: darkening walls towards the street in the vertex colours; it changed nothing
+  visible (pixels identical), because the building shader already lays dust and grime along the
+  foot of every wall: reverted.
+- Tests: unit 104/0, CITY 65/0, NET 49/0, MATCH 25/0 (one run of three failed "both clients
+  joined and see the team roster" while the machine's load average was 105 from other programs;
+  the two runs around it passed), BOT 9/0, MOVEMENT 29/0.
