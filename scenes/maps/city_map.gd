@@ -38,6 +38,9 @@ var _play_centre := Vector2.ZERO
 var props := {}
 ## Where palms and lamps stand (their trunks are solid).
 var _prop_spots := PackedVector2Array()
+var _props_grid := {}
+## The city walls' segments [a, b, bounds], for _near_wall.
+var _wall_segs: Array = []
 ## In front of each open house's doorway: no palm or lamp here.
 var _door_fronts := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
@@ -615,14 +618,20 @@ func _in_other_building(p: Vector2, own: PackedVector2Array) -> bool:
 
 ## True when a city wall comes within `r` metres of the segment from `p` to `q`.
 func _near_wall(p: Vector2, q: Vector2, r: float) -> bool:
-	for w: Dictionary in data.get("walls", []):
-		var pts: Array = w["pts"]
-		for i in pts.size() - 1:
-			var a := Vector2(pts[i][0], pts[i][1])
-			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
-			var hits := Geometry2D.get_closest_points_between_segments(p, q, a, b)
-			if (hits[0] as Vector2).distance_to(hits[1]) < r:
-				return true
+	if _wall_segs.is_empty() and not data.get("walls", []).is_empty():
+		for w: Dictionary in data["walls"]:
+			var pts: Array = w["pts"]
+			for i in pts.size() - 1:
+				var a := Vector2(pts[i][0], pts[i][1])
+				var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+				_wall_segs.append([a, b, Rect2(a, Vector2.ZERO).expand(b)])
+	var span := Rect2(p, Vector2.ZERO).expand(q).grow(r)
+	for seg: Array in _wall_segs:
+		if not span.intersects((seg[2] as Rect2).grow(0.01)):
+			continue
+		var hits := Geometry2D.get_closest_points_between_segments(p, q, seg[0], seg[1])
+		if (hits[0] as Vector2).distance_to(hits[1]) < r:
+			return true
 	return false
 
 
@@ -802,12 +811,20 @@ func _keep_reachable_house_spots() -> void:
 			continue
 		# The nearest street point is behind a building (a fort's gate on an open square, say):
 		# the nearest one with a clear line within 150 m (across an open square), walked to first.
-		var best := Vector3.INF
+		# (Nearest first, stopping at the first clear one: testing every node's line took Cairo 2 s.)
+		var near: Array = []
 		for id in _graph.get_point_ids():
 			var q := _graph.get_point_position(id)
 			var dq := Vector2(q.x, q.z).distance_to(b)
-			if dq < 150.0 and (best == Vector3.INF or dq < Vector2(best.x, best.z).distance_to(b)) and _clear_line(Vector2(q.x, q.z), b, 150.0):
+			if dq < 150.0:
+				near.append([dq, q])
+		near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		var best := Vector3.INF
+		for cand: Array in near:
+			var q: Vector3 = cand[1]
+			if _clear_line(Vector2(q.x, q.z), b, 150.0):
 				best = q
+				break
 		if best != Vector3.INF:
 			hs["via"] = [best] + (hs["via"] as Array)
 			kept.append(hs)
@@ -1992,6 +2009,13 @@ func _street_props() -> void:
 						var face := atan2(-sgn * side.x, -sgn * side.y)
 						lamps.append(Transform3D(Basis(Vector3.UP, face), Vector3(spot.x, 0, spot.y)))
 					_prop_spots.append(spot)
+					# Indexed by 4 m cell, with its neighbours, for _room_for_body.
+					for gx in range(-1, 2):
+						for gz in range(-1, 2):
+							var key := Vector2i(floori(spot.x / 4.0) + gx, floori(spot.y / 4.0) + gz)
+							if not _props_grid.has(key):
+								_props_grid[key] = []
+							(_props_grid[key] as Array).append(spot)
 					var col := CollisionShape3D.new()
 					var cyl := CylinderShape3D.new()
 					cyl.radius = 0.28 if is_palm else 0.1
@@ -2385,7 +2409,7 @@ func inside_depth(p: Vector2) -> float:
 func _room_for_body(p: Vector2) -> bool:
 	if _in_building(p) or _near_wall(p, p, 1.6):
 		return false
-	for q in _prop_spots:
+	for q: Vector2 in _props_grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
 		if q.distance_squared_to(p) < 0.81:
 			return false
 	for e: Array in _near(p):

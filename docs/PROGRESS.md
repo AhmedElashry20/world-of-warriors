@@ -1946,3 +1946,16 @@ the buildings all (his answers).
 - OP suite, new checks: the round starts under a parachute 90 m up; it brings the player down to
   land (0.0 m).
 - Tests: unit 110/0, OP 16/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — District build: 4.0 -> 2.8 s blocking on a client (Cairo)
+
+- Timed the street-graph phase: keeping house places reachable took 2.05 of its 2.07 s: for each
+  place whose nearest street point is behind a building, every street point within 150 m had its
+  line tested. Now the candidates are sorted by distance and the first clear one is taken (the same
+  answer: the nearest clear point), 76 ms.
+- Also indexed for the "room for a body" check: the city walls' segments (with bounds) and the
+  palms and lamps (4 m grid). No measurable gain on its own; kept as it scales with bigger maps.
+- Cairo headless: client build 4.0 s -> 2.8 s (server 3.5 -> 2.6 s); facades still follow on worker
+  threads. House places unchanged (Cairo 239, Damascus 85, Dubai 66, Abu Dhabi 7).
+- No visual change: no screenshots.
+- Tests: unit 110/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0, OP 16/0.
