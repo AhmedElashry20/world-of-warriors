@@ -14,6 +14,7 @@ Clients join with `--wow-join=<address>` or the menu.
 | Combat operation | `op` | last team standing (rounds) | PUBG |
 | Domination | `dom` | first to 150 points from held flags | Call of Duty |
 | Kill Confirmed | `kc` | first to 40 confirmed kills | Call of Duty |
+| Hardpoint | `hp` | first to 150 points from holding the zone | Call of Duty |
 | Free for all (range) | `ffa` | none (practice) | |
 
 ## Team deathmatch
@@ -41,6 +42,14 @@ under the score.
 ## Kill Confirmed
 The fallen drop a tag. Walk over an enemy's tag to confirm the kill (a point); walk over a
 teammate's to deny it (no point). Kills alone do not score.
+
+## Hardpoint
+One zone (radius 7 m) at a time, moving every 60 s through four places spread over the
+fighting area. One team alone in it earns a point a second (and each of its players there 5 points of
+their own); with both teams in it, it is contested and nobody earns. Kills do not score. The zone
+shows in the world (a ring, a low see-through wall and a light column in the holder's colour), on
+the compass, on the minimap (with the next place faintly) and in a line under the score: who holds
+it and when it moves. Bots head for it and fight their way there.
 
 ## In every team mode
 Score popups (+100, +150 headshot), multi-kill and streak calls; three kills in a row without

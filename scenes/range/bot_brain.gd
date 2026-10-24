@@ -60,6 +60,11 @@ var _route: Array = []
 ## On patrol, run (an objective to reach: Domination's flags, an operation's circle) instead of
 ## walking.
 var hurry := false
+## A place the bot must get to even while fighting (Hardpoint's zone; INF: none), and how near
+## counts as there: further off, it fights on the move along its way there instead of taking cover.
+var objective := Vector3.INF
+var objective_radius := 6.0
+var _route_fn := Callable()
 var _wait := 0.0
 var _seen_for := 0.0
 var _unseen_for := 0.0
@@ -110,6 +115,7 @@ func hear_shot(from: Vector3, shooter: NetPlayer) -> void:
 func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Array, route: Callable) -> NetInput:
 	_tick += 1
 	_clear = clear
+	_route_fn = route
 	var f := NetInput.new()
 	if not body.alive:
 		_set_state(State.PATROL)
@@ -152,7 +158,10 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 					_wait = _rng.randf_range(2.0, 5.0)
 					_look_around = 0.0
 		State.INVESTIGATE, State.SEARCH:
-			move_to = _follow_route()
+			# An objective to get to comes before chasing a sound.
+			move_to = _to_objective()
+			if move_to == Vector3.INF:
+				move_to = _follow_route()
 			if move_to == Vector3.INF:
 				# Arrived: look around for a while, then go back to patrolling.
 				_wait += dt
@@ -347,6 +356,12 @@ func _fight(dt: float) -> int:
 ## and chase the last known place.
 func _combat_step(dt: float) -> Vector3:
 	var me := body.global_position
+	var obj := _to_objective()
+	if obj != Vector3.INF:
+		_cover = Vector3.INF
+		_hiding = false
+		_crouch = false
+		return obj
 	var to := last_known - me
 	to.y = 0.0
 	var d := to.length()
@@ -476,6 +491,19 @@ func _move_towards(point: Vector3, dt: float) -> Vector2:
 ## True when the body has been pushing without moving for a moment (against a wall or a shut door).
 func is_blocked() -> bool:
 	return _stuck > 0.3
+
+
+## The next point on the way to the objective while the bot is still away from it (INF: no
+## objective, or there).
+func _to_objective() -> Vector3:
+	var me := body.global_position
+	if objective == Vector3.INF or Vector2(objective.x - me.x, objective.z - me.z).length() <= objective_radius * 0.7:
+		return Vector3.INF
+	# (The way kept must end there: chasing a sound or a last sighting leaves other ways.)
+	if _route.is_empty() or Vector2(_route[-1].x - objective.x, _route[-1].z - objective.z).length() > 1.0:
+		_goal = objective
+		_route = _route_fn.call(me, objective) if _route_fn.is_valid() else [objective]
+	return _follow_route()
 
 
 func _follow_route() -> Vector3:

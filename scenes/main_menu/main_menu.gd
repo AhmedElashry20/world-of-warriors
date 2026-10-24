@@ -79,6 +79,18 @@ func _toggle_language() -> void:
 	Settings.set_value("language", "en" if Settings.language == "ar" else "ar")
 
 
+## A row of buttons, one per match mode, hosting map `map` in it (team match first; then the
+## combat operation and Call of Duty's Domination, Kill Confirmed and Hardpoint).
+func _mode_row(map: String) -> HBoxContainer:
+	var row := UIKit.hbox(6)
+	for pair: Array in [["tdm", "mode.tdm"], ["op", "mode.op"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]:
+		var mode_id: String = pair[0]
+		var b := UIKit.button(pair[1], func() -> void: _launch_range("host", "", map, mode_id), &"Ghost" if mode_id != "tdm" else &"")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	return row
+
+
 func _clear() -> VBoxContainer:
 	for c in _content.get_children():
 		c.queue_free()
@@ -114,43 +126,20 @@ func _show_range() -> void:
 	box.add_child(cap)
 	box.add_child(UIKit.button("range.host_tdm", func() -> void: _launch_range("host", "", "town", "tdm"), &"Primary"))
 	# The town in the other modes too.
-	var town_modes := UIKit.hbox(8)
-	box.add_child(town_modes)
-	for pair: Array in [["op", "range.operation_in"], ["dom", "range.dom_in"], ["kc", "range.kc_in"]]:
-		var mode_id: String = pair[0]
-		var tb := UIKit.button(Loc.fmt(pair[1], {"place": tr("range.town_name")}), func() -> void: _launch_range("host", "", "town", mode_id), &"Ghost")
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		town_modes.add_child(tb)
+	box.add_child(_mode_row("town"))
 	box.add_child(UIKit.button("range.host_town", func() -> void: _launch_range("host", "", "town")))
 	box.add_child(UIKit.button("range.host", func() -> void: _launch_range("host", "")))
 	# Real Arab city districts: a team match (bots fill the teams) in each one, by its real name.
 	box.add_child(UIKit.label("range.cities", &"Caption"))
 	var arabic := TranslationServer.get_locale().begins_with("ar")
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	box.add_child(grid)
+	# Each district by its real name, then a row with every mode in it.
 	for city: String in CityMap.CITIES:
 		var data := CityMap.load_data(city)
 		if data.is_empty():
 			continue
 		var label := "%s — %s" % [data["city_ar"], data["district_ar"]] if arabic else "%s — %s" % [data["city"], data["district"]]
-		var b := UIKit.button(label, func() -> void: _launch_range("host", "", city, "tdm"))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(b)
-		# The same district as a combat operation: the safe circle closes in.
-		var op := UIKit.button(Loc.fmt("range.operation_in", {"place": data["city_ar"] if arabic else data["city"]}), func() -> void: _launch_range("host", "", city, "op"), &"Ghost")
-		op.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(op)
-		# And as Domination (Call of Duty): three flags to hold.
-		var dm := UIKit.button(Loc.fmt("range.dom_in", {"place": data["city_ar"] if arabic else data["city"]}), func() -> void: _launch_range("host", "", city, "dom"), &"Ghost")
-		dm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(dm)
-		# And as Kill Confirmed (Call of Duty): pick up the fallen's tags.
-		var kc := UIKit.button(Loc.fmt("range.kc_in", {"place": data["city_ar"] if arabic else data["city"]}), func() -> void: _launch_range("host", "", city, "kc"), &"Ghost")
-		kc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(kc)
+		box.add_child(UIKit.label(label, &"Body", false))
+		box.add_child(_mode_row(city))
 	var row := UIKit.hbox(8)
 	box.add_child(row)
 	var addr := LineEdit.new()

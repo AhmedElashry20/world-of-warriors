@@ -35,7 +35,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 10
+const PROTOCOL := 11
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -60,7 +60,7 @@ const MAP_HALF := 75.0
 const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres", "res://data/weapons/shotgun.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
-const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc"]
+const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp"]
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -103,6 +103,8 @@ const SHELL_DROP := 90.0
 const UAV_TIME := 20.0
 ## Domination: the score that wins.
 const DOM_LIMIT := 150
+## Hardpoint: the score that wins.
+const HP_LIMIT := 150
 ## Kill Confirmed: the score that wins, and how near a tag must be to be picked up (metres).
 const KC_LIMIT := 40
 const TAG_REACH := 1.4
@@ -168,8 +170,12 @@ var strikes: Array = []
 var _shells: Array = []
 ## Domination's flags (null outside that mode or before play).
 var dom: Domination
+## Hardpoint's moving zone (null in other modes, and before play starts).
+var hardpoint: Hardpoint
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
+## Bots move as usual but never fire or throw (for tests of where they go).
+var bots_hold_fire := false
 ## After falling in an operation: the camera following a teammate (UI runs only).
 var spectate: SpectateCam
 ## The round's supply drop: where it comes down (Vector3.INF: none yet), and the server's clock.
@@ -333,6 +339,9 @@ func _ready() -> void:
 		var flag_view := FlagView.new()
 		flag_view.session = self
 		add_child(flag_view)
+		var hp_view := HardpointView.new()
+		hp_view.session = self
+		add_child(hp_view)
 		if TouchControls.wanted():
 			touch = TouchControls.new()
 			_hud.add_child(touch)
@@ -433,7 +442,7 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	if match_mode in ["tdm", "op", "dom", "kc"]:
+	if match_mode in ["tdm", "op", "dom", "kc", "hp"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
 	if mode == "host":
@@ -582,7 +591,7 @@ func _run_bots(dt: float) -> void:
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
-		brain.hurry = match_mode == "dom" or match_mode == "op"
+		brain.hurry = match_mode in ["dom", "op", "hp"]
 		var ps: _Peer = _peers[id]
 		# A bot far from every player thinks and moves every other tick, two ticks' worth at a
 		# time (half the cost; a city match has its bots far off most of the time).
@@ -620,6 +629,17 @@ func _run_bots(dt: float) -> void:
 						brain._route = []
 						brain._goal = goals[0]
 			bot_patrol = goals
+		# Hardpoint: everyone heads for the zone and stays in it, fighting on the way.
+		brain.objective = Vector3.INF
+		if hardpoint:
+			var hpos := hardpoint.position()
+			var goal := Vector3(hpos.x, 0.1, hpos.y)
+			brain.objective = goal
+			brain.objective_radius = Hardpoint.RADIUS
+			bot_patrol = PackedVector3Array([goal])
+			if brain._goal.distance_to(goal) > 1.0:
+				brain._route = []
+				brain._goal = goal
 		# A combat operation: an unarmed bot (pistol only) heads for the guns lying nearest, and
 		# picks one up when it passes over it.
 		# A teammate knocked down nearby and nobody to fight: go to them (standing next to them
@@ -645,6 +665,8 @@ func _run_bots(dt: float) -> void:
 		if bots_passive:
 			f.buttons = 0
 			f.move = Vector2.ZERO
+		elif bots_hold_fire:
+			f.buttons &= ~(NetInput.FIRE | NetInput.GRENADE)
 		f.seq = ps.last_done + 1
 		_run_server_input(brain.body, f, step, float(_tick))
 		ps.last_done = f.seq
@@ -824,6 +846,7 @@ func _server_tick(dt: float) -> void:
 		var started := tdm.tick(dt)
 		_tick_zone(dt, started)
 		_tick_dom(dt, started)
+		_tick_hardpoint(dt, started)
 		_tick_tags()
 		_tick_shells(dt)
 		# A new match and the start of play put everyone back at their team's end.
@@ -1596,7 +1619,7 @@ func _match_state() -> Array:
 	for id in tdm.teams:
 		var st: Array = tdm.stats.get(id, [0, 0, 0])
 		roster.append([id, tdm.teams[id], st[0], st[1], st[2]])
-	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else []]
+	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else [], hardpoint.to_array() if hardpoint else []]
 
 
 ## The match mode's own rules on `tdm`, the same on the server and on clients (a client builds its
@@ -1610,6 +1633,9 @@ func _apply_mode_rules() -> void:
 		"kc":
 			tdm.kills_score = false
 			tdm.score_limit = KC_LIMIT
+		"hp":
+			tdm.kills_score = false
+			tdm.score_limit = HP_LIMIT
 
 
 ## Server, combat operation: a new circle when play starts (over the fighting area, seeded by the
@@ -1866,6 +1892,43 @@ func _tick_dom(dt: float, started: int) -> void:
 					tdm.add_score(id, TdmMatch.CAPTURE_POINTS)
 
 
+## Server, Hardpoint: a new zone when play starts (its places on the open street points nearest
+## where Hardpoint puts them); while playing, whoever stands in it alone earns the team a point a
+## second, and each of them HOLD_POINTS of their own for it.
+func _tick_hardpoint(dt: float, started: int) -> void:
+	if match_mode != "hp":
+		return
+	if started == TdmMatch.Phase.WARMUP:
+		hardpoint = null
+	if started == TdmMatch.Phase.PLAYING or (hardpoint == null and tdm.phase == TdmMatch.Phase.PLAYING):
+		hardpoint = Hardpoint.new(fight_area())
+		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
+		for i in hardpoint.places.size():
+			var want := hardpoint.places[i]
+			var best := Vector3.INF
+			for q in pts:
+				if best == Vector3.INF or Vector2(q.x, q.z).distance_to(want) < Vector2(best.x, best.z).distance_to(want):
+					best = q
+			if best != Vector3.INF:
+				hardpoint.places[i] = Vector2(best.x, best.z)
+	if hardpoint == null or tdm.phase != TdmMatch.Phase.PLAYING:
+		return
+	var inside: Array[int] = []
+	var n := [0, 0]
+	for id in players:
+		var p: NetPlayer = players[id]
+		var t := tdm.team_of(id)
+		if p.alive and not p.knocked and t >= 0 and Vector2(p.global_position.x, p.global_position.z).distance_to(hardpoint.position()) < Hardpoint.RADIUS:
+			n[t] += 1
+			inside.append(id)
+	var earned := hardpoint.tick(dt, n[0], n[1])
+	tdm.add_points(earned)
+	for id in inside:
+		var got: int = earned[tdm.team_of(id)]
+		if got > 0:
+			tdm.add_score(id, got * TdmMatch.HOLD_POINTS)
+
+
 ## Server, Kill Confirmed: anyone alive walking over a tag picks it up (no button): an enemy of
 ## the fallen confirms the kill and scores a point for the team, a teammate denies it.
 func _tick_tags() -> void:
@@ -2041,7 +2104,7 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array) -> void:
-	if match_state.size() == 9:
+	if match_state.size() == 10:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
 			_apply_mode_rules()
@@ -2064,6 +2127,8 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 			if match_mode != "dom":
 				match_mode = "dom"
 				_apply_mode_rules()
+		var ha: Array = match_state[9]
+		hardpoint = Hardpoint.from_array(ha) if ha.size() >= 5 else null
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return

@@ -15,6 +15,8 @@ const KILL_POINTS := 100
 const HEAD_BONUS := 50
 const CAPTURE_POINTS := 150
 const TAG_POINTS := 50
+## Hardpoint: a player's own points for each second the team holds the zone with them in it.
+const HOLD_POINTS := 5
 
 var rules: MatchRules
 var phase := Phase.WARMUP

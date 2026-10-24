@@ -19,6 +19,8 @@ var _theirs: Label
 var _clock: Label
 var _phase: Label
 var _flags_row: HBoxContainer
+## Hardpoint: who holds the zone and when it moves.
+var _hp_line: Label
 var _feed: VBoxContainer
 var _board: Control
 var _board_title: Label
@@ -63,6 +65,12 @@ func _ready() -> void:
 	_flags_row.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	_flags_row.visible = false
 	top.add_child(_flags_row)
+	_hp_line = UIKit.label("", &"Body", false)
+	_hp_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hp_line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_hp_line.add_theme_constant_override("outline_size", 5)
+	_hp_line.visible = false
+	top.add_child(_hp_line)
 	for letter: String in Domination.LETTERS:
 		var l := UIKit.label(letter, &"Heading", false)
 		l.add_theme_font_size_override("font_size", 26)
@@ -138,10 +146,26 @@ func _process(dt: float) -> void:
 				_phase.text = tr("match.last_standing")
 			elif session.get("dom") != null:
 				_phase.text = Loc.fmt("match.dom_goal", {"n": m.limit()})
+			elif session.get("match_mode") == "hp":
+				_phase.text = Loc.fmt("match.hp_goal", {"n": m.limit()})
 			elif session.get("match_mode") == "kc":
 				_phase.text = Loc.fmt("match.kc_goal", {"n": m.limit()})
 			else:
 				_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
+	var hp: Hardpoint = session.get("hardpoint")
+	_hp_line.visible = hp != null and m.phase == TdmMatch.Phase.PLAYING
+	if _hp_line.visible:
+		var key := "match.hp_nobody"
+		var col := Color(0.92, 0.92, 0.9)
+		if hp.holder == Hardpoint.CONTESTED:
+			key = "match.hp_contested"
+			col = Color(1.0, 0.8, 0.3)
+		elif hp.holder == 0 or hp.holder == 1:
+			key = "match.hp_ours" if hp.holder == mine else "match.hp_theirs"
+			col = FRIEND if hp.holder == mine else ENEMY
+		var left := ceili(maxf(hp.clock, 0.0))
+		_hp_line.text = Loc.fmt(key, {"t": "%d:%02d" % [left / 60, left % 60]})
+		_hp_line.add_theme_color_override("font_color", col)
 	var d: Domination = session.get("dom")
 	_flags_row.visible = d != null and m.phase == TdmMatch.Phase.PLAYING
 	if d:

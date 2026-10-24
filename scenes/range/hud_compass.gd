@@ -76,6 +76,14 @@ func _draw() -> void:
 		for i in 3:
 			var owner: int = d.flags[i][2]
 			marks.append([d.position(i), Domination.LETTERS[i], Color(0.92, 0.92, 0.9) if owner < 0 else (Color("5aa0d8") if owner == mine else Color("d0614b"))])
+	var hp: Hardpoint = session.get("hardpoint")
+	if hp:
+		var hc := Color(0.92, 0.92, 0.9)
+		if hp.holder == 0 or hp.holder == 1:
+			hc = Color("5aa0d8") if hp.holder == mine else Color("d0614b")
+		elif hp.holder == Hardpoint.CONTESTED:
+			hc = Color(1.0, 0.8, 0.3)
+		marks.append([hp.position(), "◎", hc])
 	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
 	if drop != Vector3.INF:
 		marks.append([Vector2(drop.x, drop.z), "■", Color(0.9, 0.2, 0.15)])

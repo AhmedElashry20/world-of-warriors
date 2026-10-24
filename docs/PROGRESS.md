@@ -2219,3 +2219,31 @@ Owner: learn from Call of Duty too, not only PUBG.
   in Riyadh: "pick up the enemies' tags: first to 40").
 - Tests: unit 114/0, KC 9/0, DOM 6/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0,
   MOVEMENT 29/0.
+
+### 2026-10-25 — Hardpoint (Call of Duty); bots fight their way to an objective; menu rows
+
+- New mode "hp" (`--wow-match=hp`): `core/match/hardpoint.gd` — one zone (radius 7 m) at a time,
+  moving every 60 s through four places spread over the fighting area (snapped to open street
+  points); one team alone in it earns a point a second, both teams in it contest it (nobody
+  earns); first to 150. Each player in a held zone gets 5 points of their own a second
+  (`TdmMatch.HOLD_POINTS`). Sent in the snapshot as a tenth part (PROTOCOL 11); clients apply the
+  mode's rules through `_apply_mode_rules`.
+- Shown in the world (`HardpointView`: ring, low see-through wall, light column, in the holder's
+  colour, flashing when contested), on the compass, on the minimap (with the next place faintly)
+  and in a line under the score ("zone ours — moves in 0:26").
+- Bots: `BotBrain.objective` — a place to get to even while fighting: further than 0.7 x the
+  radius from it, combat, investigating and searching all follow the way there (no hiding in
+  cover), keeping a way only if it ends at the objective. Found by the new test: without it bots
+  stopped to fight 15-30 m short of the zone and never got in. Test knob `bots_hold_fire` (bots
+  move but never fire or throw) so the check measures where they go: with firing on, they got
+  there in 2 runs of 3 (dying on the way); with it, 3 of 3.
+- Main menu: with five modes the district grid ran off the screen; now each district (and the
+  town) is a name with one row of five short mode buttons (`_mode_row`).
+- Docs: docs/MODES.md (Hardpoint section).
+- Shots: docs/shots/hardpoint_hud.png (Riyadh: "hold the zone: first to 150", "zone empty — moves
+  in 0:26"), docs/shots/hardpoint_zone.png (the zone in the world), docs/shots/menu_modes.png.
+- Tests: unit 117/0 (new test_hardpoint: places, hold/contest/move, round trip); new suite
+  tests/run_hp_tests.gd 8/0 (zone on both sides with the limit; a point a second alone; own
+  score; client sees it held; contested; moves on both sides; bots reach the new zone); DOM 6/0,
+  KC 9/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay
+  PASS.

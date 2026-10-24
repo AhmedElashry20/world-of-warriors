@@ -92,6 +92,16 @@ func _process(dt: float) -> void:
 					tdm5.add_score(id, 600)
 					break
 			tdm5._finish()
+	# --wow-hitch-at-hp=<s>: from that time the host's player stands 14 m from Hardpoint's zone,
+	# looking at it (to see it in the world).
+	if GameState.cli.has("hitch-at-hp") and _t >= float(GameState.cli["hitch-at-hp"]):
+		var hpz: Hardpoint = _r.get("hardpoint")
+		var me6: Node3D = _r.get("local_player")
+		if hpz and me6:
+			var c := hpz.position()
+			me6.global_position = Vector3(c.x + 14.0, me6.global_position.y, c.y)
+			_r.set("_look_yaw", PI * 0.5)
+			_r.set("_look_pitch", -0.12)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

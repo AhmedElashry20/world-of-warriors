@@ -315,3 +315,14 @@ item.mortar,mortar barrage,قصف هاون
 match.score,Score,النقاط
 match.best,"Best player: {name} — {n} points","أحسن لاعب: {name} — {n} نقطة"
 match.your_place,"You: {place} of {of} — {n} points","إنت: المركز {place} من {of} — {n} نقطة"
+match.hp_goal,"Hold the zone: first to {n}","امسك المنطقة: أول فريق يوصل {n}"
+match.hp_nobody,"Zone empty — moves in {t}","المنطقة فاضية — بتتنقل بعد {t}"
+match.hp_ours,"Zone ours — moves in {t}","المنطقة معانا — بتتنقل بعد {t}"
+match.hp_theirs,"Zone theirs — moves in {t}","المنطقة مع العدو — بتتنقل بعد {t}"
+match.hp_contested,"Zone contested — moves in {t}","المنطقة عليها اشتباك — بتتنقل بعد {t}"
+range.hp_in,Hardpoint: {place},النقطة الساخنة: {place}
+mode.tdm,Team match,مباراة فرق
+mode.op,Operation,عملية قتالية
+mode.dom,Domination,سيطرة
+mode.kc,Kill Confirmed,تأكيد القتل
+mode.hp,Hardpoint,النقطة الساخنة

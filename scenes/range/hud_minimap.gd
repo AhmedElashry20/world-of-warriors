@@ -230,6 +230,20 @@ func _draw() -> void:
 			draw_circle(fp, 5.5, fc)
 			var lw := font.get_string_size(Domination.LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 			draw_string(font, fp + Vector2(-lw * 0.5, 3.5), Domination.LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.08, 0.08, 0.08))
+	# Hardpoint: the zone (a ring in the holder's colour) and, faintly, where it goes next.
+	var hpz: Hardpoint = session.get("hardpoint")
+	if hpz:
+		var per_m3 := scale_px / _px
+		var my_t := tdm.team_of(me) if tdm else 0
+		var hcol := Color(0.92, 0.92, 0.9)
+		if hpz.holder == 0 or hpz.holder == 1:
+			hcol = FRIEND if hpz.holder == my_t else ENEMY
+		elif hpz.holder == Hardpoint.CONTESTED:
+			hcol = Color(1.0, 0.8, 0.3)
+		var hp2 := hpz.position()
+		draw_arc(xf * to_pixel(Vector3(hp2.x, 0, hp2.y), _corner, _px), maxf(Hardpoint.RADIUS * per_m3, 6.0), 0.0, TAU, 40, hcol, 2.5)
+		var nx := hpz.next_position()
+		draw_arc(xf * to_pixel(Vector3(nx.x, 0, nx.y), _corner, _px), maxf(Hardpoint.RADIUS * per_m3, 6.0), 0.0, TAU, 40, Color(1, 1, 1, 0.35), 1.0)
 	# The supply drop's landing place: a red square.
 	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
 	if drop != Vector3.INF and z:
