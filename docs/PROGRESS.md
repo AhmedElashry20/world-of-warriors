@@ -1647,3 +1647,24 @@ Owner's question: why can't we go up inside the houses?
 - Tests: unit 103/0 (new: auto quality: stays at 60 fps, one step at 30 fps, never below low, off
   after a manual choice; the test puts the settings file back as it was), CITY 49/0, NET 49/0,
   MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — What the low tier gives up, measured (no change made)
+
+To see whether the low tier could keep shadows or full resolution, each of medium's settings was
+put back on low on its own (Cairo TDM, 30 s, two runs each, window in front; load average 14-20
+from other programs):
+
+| Low tier plus | fps (two runs) |
+|---|---|
+| nothing (low) | 52.4, 53.3; later 48.0, 50.3 |
+| sun shadows to 60 m | 51.1, 53.9 |
+| full resolution | 52.2, 59.8 |
+| shadows and full resolution | 56.2, 51.9 |
+| view distance 400 m | 51.8, 43.6 |
+| LOD threshold 4 | 57.1, 50.6 |
+| medium itself | 42.9, 47.6 |
+| medium with 260 m view | 44.5, 52.8 |
+
+No single setting stands out above the run-to-run spread on this loaded machine; together they
+cost about 5-10 fps. Nothing changed: AutoQuality already drops to low when a match is slow.
+Better done on an idle machine or a phone before changing the tiers.
