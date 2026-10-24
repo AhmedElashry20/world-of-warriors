@@ -2,7 +2,7 @@ extends SceneTree
 ## Domination (Call of Duty) over the network: a server and a client over ENet in one process, on
 ## the town (or `-- <map>`). When play starts both have three flags; the client's player alone at a
 ## flag takes it for its team in CAPTURE_TIME (seen on both sides); held flags earn the team points;
-## kills do not.
+## kills do not; the enemy bots take a flag on their own.
 ##   godot --headless --path . --script res://tests/run_dom_tests.gd
 
 const RANGE := "res://scenes/range/range.tscn"
@@ -46,6 +46,20 @@ func _run() -> void:
 	var score_before: int = m.scores[team]
 	server._damage(me.peer_id, me, server.players[foe], 999.0, false)
 	check(m.scores[team] - score_before <= 1, "a kill does not score in Domination (only the flags do)")
+	# The bots take flags on their own: the client's player stands aside, the bots move again
+	# holding their fire (this measures where they go, not who wins the fight on the way).
+	me.global_position = server._team_spawn(team)
+	var start_owners: Array = server.dom.flags.map(func(f: Array) -> int: return int(f[2]))
+	server.bots_passive = false
+	server.bots_hold_fire = true
+	var foe_team := 1 - team
+	var foe_took := await _wait_until(func() -> bool:
+		me.global_position = server._team_spawn(team)
+		for i in 3:
+			if int(server.dom.flags[i][2]) == foe_team and int(start_owners[i]) != foe_team:
+				return true
+		return false, 60.0)
+	check(foe_took, "the enemy bots take a flag on their own (flags now %s)" % str(server.dom.flags.map(func(f: Array) -> int: return int(f[2]))))
 	_finish()
 
 

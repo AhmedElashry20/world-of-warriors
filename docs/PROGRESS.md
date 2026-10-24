@@ -2247,3 +2247,13 @@ Owner: learn from Call of Duty too, not only PUBG.
   score; client sees it held; contested; moves on both sides; bots reach the new zone); DOM 6/0,
   KC 9/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay
   PASS.
+
+### Same day — Checked: Domination bots take flags on their own (no change needed)
+
+- After Hardpoint showed bots stopping to fight short of an objective, checked Domination the same
+  way. New DOM check: the client's player stands aside, the bots move again holding their fire;
+  the enemy bots take a flag on their own within 60 s. It passed on the existing code (flags
+  [0, -1, 1]: the player's A, B nobody's, C the enemy's). Also run three times with the bots
+  firing (not kept in the suite): passed 3 of 3. So `BotBrain.objective` is left to Hardpoint.
+- No game code changed; no screenshots.
+- Tests: DOM 7/0.
