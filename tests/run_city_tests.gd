@@ -164,6 +164,53 @@ func _run() -> void:
 				break
 		if tried_w > 0:
 			check(through == tried_w and blocked >= tried_w - 2, "%s: upstairs windows open (%d of %d let a ray out; the wall beside stops %d)" % [name, through, tried_w, blocked])
+		# A place upstairs in a house: a player steered along route() from the street outside
+		# (through the doorway and up the stair) gets there.
+		var spot := {}
+		for hs: Dictionary in c.house_spots:
+			if (hs["to"] as Vector3).y > 1.0:
+				spot = hs
+				break
+		if not spot.is_empty():
+			var walker2: Node = load("res://scenes/range/net_player.gd").new()
+			walker2.setup(80, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+			c.add_child(walker2)
+			var door_out: Vector3 = (spot["via"] as Array)[0]
+			var begin: Vector3 = c.waypoints[0]
+			for w2 in c.waypoints:
+				if w2.distance_to(door_out) > 8.0 and w2.distance_to(door_out) < 25.0:
+					begin = w2
+					break
+			walker2.global_position = begin + Vector3(0, 0.05, 0)
+			await physics_frame
+			var way: Array = c.route(begin, spot["to"])
+			var wi2 := 0
+			var still := 0.0
+			var side_left := 0.0
+			var last: Vector3 = walker2.global_position
+			for i in 60 * 40:
+				if wi2 >= way.size():
+					break
+				var goal: Vector3 = way[wi2]
+				var flat := Vector2(goal.x - walker2.global_position.x, goal.z - walker2.global_position.z)
+				if flat.length() < 0.6:
+					wi2 += 1
+					continue
+				# As a bot does: stuck for a moment, step aside for a moment.
+				still = still + DT if walker2.global_position.distance_to(last) < 0.4 * DT else 0.0
+				last = walker2.global_position
+				if still > 0.6:
+					side_left = 0.5
+					still = 0.0
+				var f := NetInput.new()
+				f.seq = i
+				f.move = Vector2(1, -1).normalized() if side_left > 0.0 else Vector2(0, -1)
+				side_left -= DT
+				f.yaw = atan2(-flat.x, -flat.y)
+				walker2.simulate(f, DT)
+			var end_d: float = walker2.global_position.distance_to(spot["to"])
+			check(end_d < 1.5, "%s: a player steered along the route reaches a place upstairs in a house (%d places in houses, %.1f m off, %.1f m up)" % [name, (c.house_spots as Array).size(), end_d, walker2.global_position.y])
+			walker2.queue_free()
 		# A route between two far street points follows the streets: no leg of it crosses a
 		# building (sampled every metre at chest height).
 		var w: PackedVector3Array = c.waypoints

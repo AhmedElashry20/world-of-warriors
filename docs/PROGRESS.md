@@ -1460,3 +1460,31 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - Showcase `window_out`. Screens: `docs/screens/2026-10-24_cities/upstairs_windows_open.jpg`
   (Cairo: across a narrow lane; Dubai).
 - Tests: unit 100/0, CITY 40/0, NET 49/0, MATCH 25/0 (and 20/0 in Dubai), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Bots go into the houses and hold upstairs windows
+
+- Places inside the open houses for bots (`house_spots`, part of their patrol in a district): the
+  middle of the ground floor, and with an upper floor a spot a metre inside an upstairs window. The
+  way to each: along the streets to the door's outside, through the doorway, then in front of the
+  stair, its first step, its top, and off onto the upper floor.
+- Found by a test steering a real player along that way (as a bot does, with its sidestep when
+  stuck), and fixed one by one:
+  - the stair waypoints were outside the house (0.6 m before a foot that was 0.4 m from the corner)
+    and past the far wall at the top;
+  - a 0.4 m gap without floor between the stair's top and the upper floor (the opening ran past the
+    top): it now ends at the top;
+  - routes to doors whose nearest street node is behind buildings: such places are left out (a
+    clear straight line of at most 25 m is needed);
+  - a body stopped dead against the ramp's bottom edge (level with the ground it acts as a wall
+    from the side): the ramp now starts 0.35 m back under the ground;
+  - the stair's foot was 0.4 m from the corner, pinning a body against the side wall: now 0.8 m;
+  - houses that another footprint cuts well into (more than 3 m² and 8% of their area; neighbours
+    overlapping a little along a shared wall are fine) are not opened, and no stair is placed where
+    another footprint reaches its run or the space in front of it. (A first version of the overlap
+    rule compared a reversed copy of the house with itself and closed almost every house: fixed.)
+- Now: places in houses Riyadh 4, Cairo 42, Damascus 10, Dubai 15; open houses 5 / 45 / 22 / 13 / 1,
+  with an upper floor 2 / 31 / 10 / 12 / 1. CITY: a player steered along the way reaches the
+  upstairs place in every district that has one (0.5-0.6 m off, 3.4 m up).
+- No screenshot this step (behaviour, proven by the tests).
+- Tests: unit 100/0, CITY 44/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo and Dubai), BOT 9/0,
+  MOVEMENT 29/0.

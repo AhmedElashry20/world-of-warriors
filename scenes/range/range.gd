@@ -463,7 +463,8 @@ func _run_bots(dt: float) -> void:
 		patrol = (map as TownMap).waypoints
 		route = Townsfolk.route
 	elif map is CityMap:
-		patrol = (map as CityMap).waypoints
+		# The streets, and the places inside the open houses (a bot may go and hold one).
+		patrol = (map as CityMap).bot_patrol()
 		route = (map as CityMap).route
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)

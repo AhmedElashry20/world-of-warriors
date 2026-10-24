@@ -44,6 +44,10 @@ var entered: Array[PackedVector2Array] = []
 var upper_floors := 0
 ## Each stair (see _stair_for) with "top", the floor it reaches.
 var stairs: Array = []
+## Places in the open houses for bots to hold: {"to": Vector3, "via": [door outside, door inside,
+## (stair foot, stair top)]}.
+var house_spots: Array = []
+var _patrol := PackedVector3Array()
 ## Each barrier row's middle and the street's direction there ([Vector2, Vector2]).
 var barrier_spots: Array = []
 ## Each building's bounds and footprint, for quick inside tests.
@@ -165,6 +169,15 @@ func play_centre() -> Vector2:
 ## Half the fighting area's sides (X and Z): PLAY_HALF, or less in a smaller district.
 func play_half() -> Vector2:
 	return Vector2(minf(PLAY_HALF, _half.x), minf(PLAY_HALF, _half.y))
+
+
+## Where bots go on patrol: the street points and the places inside the open houses.
+func bot_patrol() -> PackedVector3Array:
+	if _patrol.is_empty():
+		_patrol = waypoints.duplicate()
+		for hs: Dictionary in house_spots:
+			_patrol.append(hs["to"])
+	return _patrol
 
 
 ## Where crowds are heard: the street points nearest four spots round the fighting area's middle.
@@ -380,7 +393,22 @@ func _enterable(poly: PackedVector2Array, c: Vector2) -> bool:
 	var dir := (b - a).normalized()
 	if _in_building((a + b) * 0.5 + Vector2(dir.y, -dir.x) * 1.5):
 		return false
-	return posmod(int(c.x * 3.0) + int(c.y * 5.0), 2) == 0
+	if posmod(int(c.x * 3.0) + int(c.y * 5.0), 2) != 0:
+		return false
+	# Not when another footprint cuts well into it (its walls would stand inside the house);
+	# neighbours drawn by the two sources overlap a little along shared walls, which is fine.
+	var limit := maxf(3.0, 0.08 * foot)
+	for e: Array in _near(c):
+		var other: PackedVector2Array = e[1]
+		# Itself (the copy in the index may run the other way round).
+		if _centroid(other).distance_to(c) < 0.01:
+			continue
+		var shared := 0.0
+		for piece in Geometry2D.intersect_polygons(poly, other):
+			shared += absf(_area(piece))
+		if shared > limit:
+			return false
+	return true
 
 
 static func _longest_edge(poly: PackedVector2Array) -> int:
@@ -456,6 +484,7 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		stair["h"] = h
 		stair["levels"] = levels
 		_stair_steps(st, faces, stair, ceil_y)
+	_add_house_spots(poly, door, stair, ceil_y, levels, h)
 	if st:
 		var ring := Geometry2D.offset_polygon(poly, -0.25)
 		if ring.size() == 1:
@@ -495,6 +524,79 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 	return out
 
 
+## Places inside an open house for bots to hold, and the way in to each: the middle of the
+## ground floor (through the doorway), and with an upper floor a spot a metre inside an upstairs
+## window (through the doorway and up the stair).
+func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, floor_y: float, levels: int, h: float) -> void:
+	var a := poly[door]
+	var b := poly[(door + 1) % poly.size()]
+	var mid := (a + b) * 0.5
+	var dir := (b - a).normalized()
+	var out := Vector2(dir.y, -dir.x)
+	var outside := mid + out * 1.5
+	var inside := mid - out * 1.2
+	var room := _centroid(poly)
+	if not Geometry2D.is_point_in_polygon(room, poly) or not _room_inside(room, poly):
+		room = mid - out * 2.5
+	var via: Array = [Vector3(outside.x, 0.1, outside.y), Vector3(inside.x, 0.1, inside.y)]
+	house_spots.append({"to": Vector3(room.x, 0.1, room.y), "via": via})
+	if stair.is_empty():
+		return
+	var sdir: Vector2 = stair["dir"]
+	var sin_: Vector2 = stair["in"]
+	# On the first step (0.8 m from the corner), and at the top
+	# a step off to the side onto the floor (straight on could be past the far wall).
+	var foot: Vector2 = (stair["start"] as Vector2) + sin_ * 0.5 + sdir * 0.1
+	var top_end: Vector2 = (stair["start"] as Vector2) + sin_ * 0.5 + sdir * (float(stair["run"]) - 0.3)
+	var head: Vector2 = (stair["start"] as Vector2) + sin_ * (float(stair["width"]) + 0.6) + sdir * (float(stair["run"]) + 0.2)
+	for wi in poly.size():
+		if wi == door:
+			continue
+		var wins := _upper_windows(poly, wi, h, levels)
+		if wins.is_empty():
+			continue
+		var wa := poly[wi]
+		var wd := (poly[(wi + 1) % poly.size()] - wa).normalized()
+		var wout := Vector2(wd.y, -wd.x)
+		var post := wa + wd * float(wins[0][0]) - wout * 1.0
+		# In front of the stair's foot first (coming at the foot slantwise pins a body at the edge
+		# of the ramp against the side wall).
+		var before: Vector2 = (stair["start"] as Vector2) + sin_ * (float(stair["width"]) + 0.9) + sdir * 0.4
+		house_spots.append({"to": Vector3(post.x, floor_y + 0.1, post.y), "via": via + [Vector3(before.x, 0.1, before.y), Vector3(foot.x, 0.1, foot.y), Vector3(top_end.x, floor_y + 0.1, top_end.y), Vector3(head.x, floor_y + 0.1, head.y)]})
+		break
+
+
+## Only the house places whose doorway can be reached from the street graph: the graph's node
+## nearest the door must be within 25 m with no building on the straight line to it (a route ends
+## with that line).
+func _keep_reachable_house_spots() -> void:
+	var kept: Array = []
+	for hs: Dictionary in house_spots:
+		var door_out: Vector3 = (hs["via"] as Array)[0]
+		if _graph.get_point_count() == 0:
+			break
+		var node := _graph.get_point_position(_graph.get_closest_point(door_out))
+		var a := Vector2(node.x, node.z)
+		var b := Vector2(door_out.x, door_out.z)
+		var d := a.distance_to(b)
+		var clear := d < 25.0
+		var k := 0.5
+		while clear and k < d:
+			clear = not _in_building(a.lerp(b, k / d))
+			k += 0.5
+		if clear:
+			kept.append(hs)
+	house_spots = kept
+
+
+## A point well inside a footprint (a metre from every wall).
+static func _room_inside(p: Vector2, poly: PackedVector2Array) -> bool:
+	for i in poly.size():
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < 1.0:
+			return false
+	return true
+
+
 ## A flat polygon at height y, facing up or down, coloured `col`; into `faces` for collision.
 func _flat(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y: float, up: bool, col: Color) -> void:
 	var tris := Geometry2D.triangulate_polygon(poly)
@@ -519,20 +621,33 @@ func _stair_for(poly: PackedVector2Array, h: float, door: int) -> Dictionary:
 	var a := poly[j]
 	var b := poly[(j + 1) % 4]
 	var edge := a.distance_to(b)
-	if edge < 5.0:
+	if edge < 5.2:
 		return {}
 	var dir := (b - a) / edge
 	var inward := Vector2(-dir.y, dir.x)
-	var run := minf(edge - 0.8, 4.4)
+	# 0.8 m clear of the corner, so a body can stand at the foot (0.4 m pinned one against the
+	# side wall).
+	var run := minf(edge - 1.2, 4.4)
 	var width := 1.0
-	var start := a + dir * 0.4 + inward * 0.05
-	# Head room: open from where the stair is 1.9 m under the ceiling, to just past its top.
+	var start := a + dir * 0.8 + inward * 0.05
+	# Head room: open from where the stair is 1.9 m under the ceiling to its top, where the floor
+	# above begins (no gap to step over).
 	var h0 := run * 0.35
-	var h1 := run + 0.4
+	var h1 := run
 	var hole := PackedVector2Array([start + dir * h0 - inward * 0.3, start + dir * h1 - inward * 0.3,
 		start + dir * h1 + inward * (width + 0.1), start + dir * h0 + inward * (width + 0.1)])
 	if Geometry2D.is_polygon_clockwise(hole):
 		hole.reverse()
+	# No stair where another footprint reaches into its run or the space in front of it.
+	var area := PackedVector2Array([start - dir * 0.3, start + dir * run, start + dir * run + inward * (width + 1.2), start - dir * 0.3 + inward * (width + 1.2)])
+	var c := _centroid(poly)
+	for e: Array in _near(start + dir * run * 0.5):
+		var other: PackedVector2Array = e[1]
+		if _centroid(other).distance_to(c) < 0.01:
+			continue
+		for piece in Geometry2D.intersect_polygons(area, other):
+			if absf(_area(piece)) > 0.05:
+				return {}
 	return {"start": start, "dir": dir, "in": inward, "run": run, "width": width, "hole": hole}
 
 
@@ -561,10 +676,14 @@ func _stair_steps(st: SurfaceTool, faces: PackedVector3Array, s: Dictionary, ris
 			_quad(st, none, Vector3(a.x, y, a.y), Vector3(ai.x, y, ai.y), Vector3(bi.x, y, bi.y), Vector3(b.x, y, b.y), col)
 			_quad(st, none, Vector3(ai.x, y_prev, ai.y), Vector3(a.x, y_prev, a.y), Vector3(a.x, y, a.y), Vector3(ai.x, y, ai.y), col)
 			_quad(st, none, Vector3(ai.x, 0.0, ai.y), Vector3(bi.x, 0.0, bi.y), Vector3(bi.x, y, bi.y), Vector3(ai.x, y, ai.y), col)
-	var foot := start
+	# The ramp starts below the ground, so it rises out of the floor with no edge (an edge level
+	# with the floor stops a body coming at it from the side, as a wall would).
+	var sink := 0.35
+	var foot := start - dir * sink
+	var foot_y := -rise_to * sink / run
 	var head := start + dir * run
-	var ramp := PackedVector3Array([Vector3(foot.x, 0.0, foot.y), Vector3(head.x, rise_to, head.y), Vector3(foot.x + inward.x * w, 0.0, foot.y + inward.y * w),
-		Vector3(foot.x + inward.x * w, 0.0, foot.y + inward.y * w), Vector3(head.x, rise_to, head.y), Vector3(head.x + inward.x * w, rise_to, head.y + inward.y * w)])
+	var ramp := PackedVector3Array([Vector3(foot.x, foot_y, foot.y), Vector3(head.x, rise_to, head.y), Vector3(foot.x + inward.x * w, foot_y, foot.y + inward.y * w),
+		Vector3(foot.x + inward.x * w, foot_y, foot.y + inward.y * w), Vector3(head.x, rise_to, head.y), Vector3(head.x + inward.x * w, rise_to, head.y + inward.y * w)])
 	faces.append_array(ramp)
 	upper_floors += 1
 	stairs.append(s.merged({"top": rise_to}))
@@ -1405,6 +1524,7 @@ func _waypoints() -> void:
 			carry = t - d
 	waypoints = space
 	_build_graph()
+	_keep_reachable_house_spots()
 	var long_x := play_half().x >= play_half().y
 	var ends: Array = [[], []]
 	for p in waypoints:
@@ -1492,6 +1612,12 @@ static func _clip(a: Vector2, b: Vector2, lim: Vector2) -> Array:
 func route(from: Vector3, to: Vector3) -> Array:
 	if _graph.get_point_count() == 0:
 		return [to]
+	# Into a house: along the streets to its door, then its own way in.
+	for hs: Dictionary in house_spots:
+		if (hs["to"] as Vector3).distance_to(to) < 0.5:
+			var way: Array = route(from, (hs["via"] as Array)[0])
+			way.pop_back()
+			return way + hs["via"] + [to]
 	var a := _graph.get_closest_point(from)
 	var b := _graph.get_closest_point(to)
 	var out: Array = []
