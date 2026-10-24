@@ -36,6 +36,8 @@ var _play_centre := Vector2.ZERO
 var props := {}
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
+## Footprints of the houses that can be entered.
+var entered: Array[PackedVector2Array] = []
 ## Each barrier row's middle and the street's direction there ([Vector2, Vector2]).
 var barrier_spots: Array = []
 ## Each building's bounds and footprint, for quick inside tests.
@@ -228,7 +230,12 @@ func _buildings() -> void:
 			# A covered souq or a canopy: a roof slab over the street, open underneath.
 			_extrude(st, faces, poly, h - 0.3, h, false)
 			continue
-		_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+		var enter := kind == "house" and _enterable(poly, c)
+		if enter:
+			_extrude_open(st, faces, poly, h, _longest_edge(poly))
+			entered.append(poly)
+		else:
+			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque":
 			_crenellate(st, poly, h + PARAPET)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
@@ -249,7 +256,7 @@ func _buildings() -> void:
 				sw.begin(Mesh.PRIMITIVE_TRIANGLES)
 				sw.set_material(_openings_material())
 				tools[key_w] = sw
-			_facade(sw, poly, h, int(b["levels"]), kind)
+			_facade(sw, poly, h, int(b["levels"]), kind, enter)
 			if towers_new:
 				_tower_slots(sw, _towers[_towers.size() - 1])
 		if kind == "mosque":
@@ -308,6 +315,86 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 				_quad(st, PackedVector3Array(), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(a.x, top, a.y), Vector3(b.x, top, b.y))
 
 
+## Houses in the fighting area that can be entered: middling footprints (30-250 m², at most 8
+## corners) whose longest wall is long enough for a door and faces open ground, every other one
+## by place (the same on every machine).
+func _enterable(poly: PackedVector2Array, c: Vector2) -> bool:
+	if absf(c.x - _play_centre.x) > play_half().x - 4.0 or absf(c.y - _play_centre.y) > play_half().y - 4.0:
+		return false
+	var foot := absf(_area(poly))
+	if foot < 30.0 or foot > 250.0 or poly.size() > 8:
+		return false
+	var i := _longest_edge(poly)
+	var a := poly[i]
+	var b := poly[(i + 1) % poly.size()]
+	if a.distance_to(b) < 3.0:
+		return false
+	var dir := (b - a).normalized()
+	if _in_building((a + b) * 0.5 + Vector2(dir.y, -dir.x) * 1.5):
+		return false
+	return posmod(int(c.x * 3.0) + int(c.y * 5.0), 2) == 0
+
+
+static func _longest_edge(poly: PackedVector2Array) -> int:
+	var best := 0
+	for i in poly.size():
+		if poly[i].distance_to(poly[(i + 1) % poly.size()]) > poly[best].distance_to(poly[(best + 1) % poly.size()]):
+			best = i
+	return best
+
+
+## An enterable house: the walls of _extrude with a doorway (1.2 x 2.3 m) in the middle of wall
+## `door`, the same walls seen from inside (lit as an interior: vertex alpha 0) up to a solid
+## ceiling at one storey (or the roof, if lower), the roof and parapet above.
+func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, door: int) -> void:
+	var top := h + PARAPET
+	var ceil_y := minf(h, 3.4)
+	var inside := Color(1, 1, 1, 0)
+	var n := poly.size()
+	var none := PackedVector3Array()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var pieces: Array = [[a, b, 0.0, top]]
+		if i == door:
+			var mid := (a + b) * 0.5
+			var d := (b - a).normalized() * 0.6
+			pieces = [[a, mid - d, 0.0, top], [mid + d, b, 0.0, top], [mid - d, mid + d, 2.3, top]]
+		for pc: Array in pieces:
+			var p: Vector2 = pc[0]
+			var q: Vector2 = pc[1]
+			var y0: float = pc[2]
+			var y1: float = pc[3]
+			_quad(st, faces, Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y))
+			# The inside face, as far up as the ceiling.
+			if st and y0 < ceil_y:
+				_quad(st, none, Vector3(q.x, y0, q.y), Vector3(p.x, y0, p.y), Vector3(p.x, ceil_y, p.y), Vector3(q.x, ceil_y, q.y), inside)
+	var tris := Geometry2D.triangulate_polygon(poly)
+	for k in range(0, tris.size(), 3):
+		var t := [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]]
+		var roof := PackedVector3Array([Vector3(t[0].x, h, t[0].y), Vector3(t[1].x, h, t[1].y), Vector3(t[2].x, h, t[2].y)])
+		var ceiling := PackedVector3Array([Vector3(t[0].x, ceil_y, t[0].y), Vector3(t[2].x, ceil_y, t[2].y), Vector3(t[1].x, ceil_y, t[1].y)])
+		faces.append_array(roof)
+		faces.append_array(ceiling)
+		if st:
+			for v in roof:
+				st.set_color(Color.WHITE)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v)
+			for v in ceiling:
+				st.set_color(inside)
+				st.set_normal(Vector3.DOWN)
+				st.add_vertex(v)
+	if st:
+		var ring := Geometry2D.offset_polygon(poly, -0.25)
+		if ring.size() == 1:
+			var ip: PackedVector2Array = ring[0]
+			for i in ip.size():
+				var a2 := ip[i]
+				var b2 := ip[(i + 1) % ip.size()]
+				_quad(st, none, Vector3(b2.x, h, b2.y), Vector3(a2.x, h, a2.y), Vector3(a2.x, top, a2.y), Vector3(b2.x, top, b2.y))
+
+
 ## One triangle with its own flat normal (the same handedness as _quad).
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	var n := (b - a).cross(c - a).normalized()
@@ -317,14 +404,14 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> vo
 		st.add_vertex(v)
 
 
-func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
+func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col := Color.WHITE) -> void:
 	var tri := PackedVector3Array([p0, p2, p1, p0, p3, p2])
 	faces.append_array(tri)
 	if st:
 		# Flat: each face its own normal (smoothing across a wall's edge rounds the buildings).
 		var n := (p3 - p0).cross(p1 - p0).normalized()
 		for v in tri:
-			st.set_color(Color.WHITE)
+			st.set_color(col)
 			st.set_normal(n)
 			st.add_vertex(v)
 
@@ -382,7 +469,7 @@ func _openings_material() -> StandardMaterial3D:
 ## Dark openings a hand's width in front of the walls: a window per floor every few metres along
 ## each wall long enough, none on walls against a neighbour (they cannot be seen), and a door
 ## on the longest wall. Vertex colours: window glass and shutters, door wood.
-func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String) -> void:
+func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false) -> void:
 	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
 	var floors := clampi(levels, 1, 40)
 	var floor_h := h / floors if kind != "mosque" else h
@@ -434,7 +521,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
 					continue
 				_opening(st, a + dir * t, dir, out, float(w[0]), y0, float(w[1]), glass)
-		if i == longest and kind != "mosque":
+		if i == longest and kind != "mosque" and not open_door:
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
 		# Najdi: a row of small triangular vents under the roof.
 		if String(data.get("style", "")) == "najdi":

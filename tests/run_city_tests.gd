@@ -52,7 +52,8 @@ func _run() -> void:
 			var hit_roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(inner.x, 400, inner.y), Vector3(inner.x, -5, inner.y), 1))
 			if not hit_roof.is_empty() and (hit_roof["position"] as Vector3).y > 2.0:
 				roofs += 1
-			var e := (poly[0] + poly[1]) * 0.5
+			# A quarter along the wall: the middle can be an open house's doorway.
+			var e := poly[0].lerp(poly[1], 0.25)
 			var inward := (mid - e).normalized()
 			var a3 := Vector3(e.x, 1.0, e.y)
 			var i3 := Vector3(inward.x, 0, inward.y)
@@ -81,6 +82,34 @@ func _run() -> void:
 				p.simulate(f, DT)
 			var at := Vector2(p.global_position.x, p.global_position.z)
 			check(not Geometry2D.is_point_in_polygon(at, pick["poly"]), "%s: a player sprinting at a wall for 3 s stays outside (%.2f m from the wall)" % [name, at.distance_to(pick["edge"])])
+		# An enterable house: a player walking at its doorway from 3 m out ends up inside, and the
+		# walls beside the doorway still stop rays.
+		if not (c.entered as Array).is_empty():
+			var hp: PackedVector2Array = c.entered[0]
+			var di: int = city_script._longest_edge(hp)
+			var da := hp[di]
+			var db := hp[(di + 1) % hp.size()]
+			var dmid := (da + db) * 0.5
+			var ddir := (db - da).normalized()
+			var dout := Vector2(ddir.y, -ddir.x)
+			var walker: Node = load("res://scenes/range/net_player.gd").new()
+			walker.setup(78, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+			c.add_child(walker)
+			var from := dmid + dout * 3.0
+			walker.global_position = Vector3(from.x, 0.1, from.y)
+			await physics_frame
+			for i in 150:
+				var f := NetInput.new()
+				f.seq = i
+				f.move = Vector2(0, -1)
+				f.yaw = atan2(dout.x, dout.y)
+				walker.simulate(f, DT)
+			var at2 := Vector2(walker.global_position.x, walker.global_position.z)
+			check(Geometry2D.is_point_in_polygon(at2, hp), "%s: a player walks in through a house's doorway (%d houses open, ended %.1f m from the door)" % [name, (c.entered as Array).size(), at2.distance_to(dmid)])
+			var beside := dmid + ddir * 1.2
+			var wall_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(beside.x, 1.0, beside.y) + Vector3(dout.x, 0, dout.y) * 2.0, Vector3(beside.x, 1.0, beside.y) - Vector3(dout.x, 0, dout.y) * 1.0, 1))
+			check(not wall_hit.is_empty(), "%s: the wall beside the doorway is solid" % name)
+			walker.queue_free()
 		# A route between two far street points follows the streets: no leg of it crosses a
 		# building (sampled every metre at chest height).
 		var w: PackedVector3Array = c.waypoints

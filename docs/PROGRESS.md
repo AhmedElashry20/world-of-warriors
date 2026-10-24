@@ -1305,3 +1305,19 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   their band (it faced the wrong way); fixed. Screens:
   `docs/screens/2026-10-24_cities/cairo_edge_barriers.jpg`, `riyadh_edge_barriers_first.jpg`.
 - Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Houses you can go into in the city districts
+
+- In the fighting area, every other middling house (30-250 m², at most 8 corners, longest wall
+  3 m or more facing open ground; chosen by place) is now open: a 1.2 x 2.3 m doorway in the middle
+  of its longest wall, its walls seen from inside (lit as an interior), a solid ceiling at one
+  storey (the floors above stay closed) and the roof and parapet over it. Riyadh 5 houses open
+  (big buildings and open squares round Al Masmak), Cairo 47, Damascus 22, Dubai 18, Abu Dhabi 1.
+- CITY suite: a real player walking at a house's doorway from 3 m out ends up inside it, in every
+  district, and the wall beside the doorway stops rays. The walls check now probes a quarter of the
+  way along a wall (the middle could be a doorway: it failed 38 of 40 in Cairo for that reason).
+- Showcase `house_door` / `house_inside`. Screens:
+  `docs/screens/2026-10-24_cities/open_houses_cairo_damascus.jpg` (Cairo: the doorway, and the
+  street through it from inside; Damascus: the door view stood inside the house across the lane
+  (narrow), the inside view is right).
+- Tests: unit 98/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
