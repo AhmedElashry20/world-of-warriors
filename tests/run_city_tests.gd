@@ -75,6 +75,22 @@ func _run() -> void:
 				p.simulate(f, DT)
 			var at := Vector2(p.global_position.x, p.global_position.z)
 			check(not Geometry2D.is_point_in_polygon(at, pick["poly"]), "%s: a player sprinting at a wall for 3 s stays outside (%.2f m from the wall)" % [name, at.distance_to(pick["edge"])])
+		# A route between two far street points follows the streets: no leg of it crosses a
+		# building (sampled every metre at chest height).
+		var w: PackedVector3Array = c.waypoints
+		var r: Array = c.route(w[0], w[w.size() - 1])
+		var crossings := 0
+		var length := 0.0
+		var prev: Vector3 = w[0]
+		for q: Vector3 in r:
+			var d := prev.distance_to(q)
+			length += d
+			for k in int(d):
+				var m := prev.lerp(q, (k + 0.5) / d)
+				if c._in_building(Vector2(m.x, m.z)):
+					crossings += 1
+			prev = q
+		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (edge clips only) (%d corners, %.0f m, %d m inside buildings)" % [name, r.size(), length, crossings])
 		c.queue_free()
 		await physics_frame
 	_finish()

@@ -397,6 +397,7 @@ func _run_bots(dt: float) -> void:
 		route = Townsfolk.route
 	elif map is CityMap:
 		patrol = (map as CityMap).waypoints
+		route = (map as CityMap).route
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		return get_world_3d().direct_space_state.intersect_ray(q).is_empty()

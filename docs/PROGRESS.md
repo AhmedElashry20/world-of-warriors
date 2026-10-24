@@ -1122,3 +1122,22 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - Showcase: `street_dense_0/1`, the street point with the most buildings within 25 m, looking both
   ways down the street: `docs/screens/2026-10-24_cities/riyadh_najdi_street_dense_0.jpg`, `_1`.
 - Tests: unit 98/0, CITY 3/0 (new), NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Bots follow the streets in a city; footprints over roads dropped
+
+- `CityMap.route`: the street network as a graph (a node at each street corner, corners closer
+  than a metre merged, links along each street; only the biggest connected network is used: a
+  lane cut off at the district's edge would leave a route nowhere to go). Bots in a city use it to
+  patrol and investigate instead of walking straight through blocks.
+- The first route across Riyadh ran 23 m through buildings: two Microsoft footprints lay over
+  streets. The importer now skips streets marked as tunnels, covered or underground, and drops a
+  footprint that a street (not a footpath) runs through more than 3 m of, counting only points
+  more than 2 m inside (a centre line a metre over an edge is the two sources not lining up). The
+  first rule without the 2 m depth dropped 86 footprints; with it, 30. Riyadh: 317 buildings
+  (43 OSM, 274 footprints).
+- CITY test: a route between the district's first and last street points: 23 corners, 937 m,
+  8 m of it clipping building edges (checked: no more than 12 m); before the graph's biggest
+  network was used, the route was empty (the end points were on separate pieces).
+- Plan of the district with the route: `docs/screens/2026-10-24_cities/riyadh_plan_route.png`
+  (OSM buildings dark, footprints light, mosques green, streets grey, route red).
+- Tests: unit 98/0, CITY 4/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

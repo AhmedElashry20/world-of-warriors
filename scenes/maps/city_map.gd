@@ -29,6 +29,8 @@ var _half := Vector2(200, 200)
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
 var _openings: StandardMaterial3D
+## The street network as a graph (nodes at the streets' corners, links along them), for routes.
+var _graph := AStar3D.new()
 
 
 static func load_data(city_name: String) -> Dictionary:
@@ -508,6 +510,7 @@ func _waypoints() -> void:
 				t += 12.0
 			carry = t - d
 	waypoints = space
+	_build_graph()
 	var long_x := _half.x >= _half.y
 	var ends: Array = [[], []]
 	for p in waypoints:
@@ -517,6 +520,68 @@ func _waypoints() -> void:
 		elif v > 0.55:
 			ends[1].append(p)
 	team_spawns = ends
+
+
+## Nodes where the streets bend or meet (corners closer than a metre are one node), linked along
+## each street, so a route follows the streets round the blocks.
+func _build_graph() -> void:
+	var ids := {}
+	var add := func(p: Vector2) -> int:
+		var key := Vector2i(roundi(p.x), roundi(p.y))
+		if not ids.has(key):
+			var id := ids.size()
+			ids[key] = id
+			_graph.add_point(id, Vector3(p.x, 0.1, p.y))
+		return ids[key]
+	for s: Dictionary in data["streets"]:
+		var pts: Array = s["pts"]
+		var prev := -1
+		for q: Array in pts:
+			var p := Vector2(q[0], q[1])
+			if absf(p.x) > _half.x + MARGIN or absf(p.y) > _half.y + MARGIN:
+				prev = -1
+				continue
+			var id: int = add.call(p)
+			if prev >= 0 and prev != id:
+				_graph.connect_points(prev, id)
+			prev = id
+	# Only the biggest connected network is used: a lane cut off at the district's edge would
+	# leave a route nowhere to go.
+	var comp := {}
+	var biggest := -1
+	var biggest_size := 0
+	for start in _graph.get_point_ids():
+		if comp.has(start):
+			continue
+		var label := start
+		var stack := [start]
+		var count := 0
+		comp[start] = label
+		while not stack.is_empty():
+			var n: int = stack.pop_back()
+			count += 1
+			for m in _graph.get_point_connections(n):
+				if not comp.has(m):
+					comp[m] = label
+					stack.append(m)
+		if count > biggest_size:
+			biggest_size = count
+			biggest = label
+	for id in _graph.get_point_ids():
+		_graph.set_point_disabled(id, comp[id] != biggest)
+
+
+## The way from `from` to `to` along the streets: the street corners to pass, then `to`.
+func route(from: Vector3, to: Vector3) -> Array:
+	if _graph.get_point_count() == 0:
+		return [to]
+	var a := _graph.get_closest_point(from)
+	var b := _graph.get_closest_point(to)
+	var out: Array = []
+	for p in _graph.get_point_path(a, b):
+		out.append(p)
+	out.append(to)
+	return out
 
 
 func _in_building(p: Vector2) -> bool:

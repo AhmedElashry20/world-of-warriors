@@ -99,6 +99,52 @@ def open_ring(pts):
     return pts[:-1] if len(pts) > 3 and pts[0] == pts[-1] else pts
 
 
+def underground(tags):
+    """Streets that run under buildings (tunnels, covered passages, below ground)."""
+    return tags.get("tunnel", "no") != "no" or tags.get("covered", "no") != "no" or \
+        (number(tags.get("layer", "0")) or 0) < 0 or tags.get("indoor", "no") != "no"
+
+
+def edge_distance(q, poly):
+    best = float("inf")
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        ab = (b[0] - a[0], b[1] - a[1])
+        L = ab[0] ** 2 + ab[1] ** 2
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1]) / L))
+        best = min(best, math.dist(q, (a[0] + ab[0] * t, a[1] + ab[1] * t)))
+    return best
+
+
+def crossed_by_street(poly, streets):
+    """True when a street (not a footpath) runs more than 3 m through `poly`'s inside: a footprint
+    drawn over a road, which would block a street the map says is open."""
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    for s in streets:
+        if s["kind"] in ("footway", "path", "steps", "cycleway"):
+            continue
+        pts = s["pts"]
+        inside = 0.0
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            if max(a[0], b[0]) < x0 or min(a[0], b[0]) > x1 or max(a[1], b[1]) < z0 or min(a[1], b[1]) > z1:
+                continue
+            d = math.dist(a, b)
+            n = max(1, int(d))
+            for k in range(n):
+                t = (k + 0.5) / n
+                q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+                # Deep inside only: a street line a metre or two over a footprint's edge is the
+                # two sources not lining up exactly, not a building on the road.
+                if point_in(q, poly) and edge_distance(q, poly) > 2.0:
+                    inside += d / n
+        if inside > 3.0:
+            return True
+    return False
+
+
 def number(v):
     try:
         return float(str(v).split(";")[0].replace("m", "").strip())
@@ -157,7 +203,7 @@ def main():
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
                               "name": name, "name_ar": name_ar, "src": "osm"})
-        elif "highway" in tags and tags["highway"] in STREET_WIDTH:
+        elif "highway" in tags and tags["highway"] in STREET_WIDTH and not underground(tags):
             w = number(tags.get("width", "")) or STREET_WIDTH[tags["highway"]]
             streets.append({"pts": pts, "width": w, "kind": tags["highway"], "name": name, "name_ar": name_ar})
         elif tags.get("historic") == "citywalls" or tags.get("barrier") == "city_wall":
@@ -167,7 +213,7 @@ def main():
         elif tags.get("natural") == "water" or tags.get("waterway") in ("riverbank", "canal"):
             water.append({"poly": open_ring(pts)})
     osm_polys = [b["poly"] for b in buildings]
-    kept = dropped = 0
+    kept = dropped = on_road = 0
     with gzip.open(ms_path, "rt", encoding="utf-8") as f:
         for line in f:
             feat = json.loads(line)
@@ -182,6 +228,9 @@ def main():
             if any(point_in(c, op) for op in osm_polys):
                 dropped += 1
                 continue
+            if crossed_by_street(poly, streets):
+                on_road += 1
+                continue
             est = feat.get("properties", {}).get("height", -1)
             tags = {"height": est} if isinstance(est, (int, float)) and est > 0 else {}
             lv, h = levels_for(tags, "house", meta["levels"], area(poly))
@@ -195,7 +244,7 @@ def main():
                             "Building footprints: Microsoft Global ML Building Footprints, ODbL 1.0"]})
     json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     n_osm = sum(1 for b in buildings if b["src"] == "osm")
-    print(f"{city}: {len(buildings)} buildings ({n_osm} OSM, {kept} footprints, {dropped} duplicates dropped), "
+    print(f"{city}: {len(buildings)} buildings ({n_osm} OSM, {kept} footprints, {dropped} duplicates and {on_road} over a street dropped), "
           f"{len(streets)} streets, {len(walls)} walls, {len(gates)} gates, {len(water)} water, size {out['size']} m")
 
 
