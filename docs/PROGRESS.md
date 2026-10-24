@@ -1574,3 +1574,19 @@ Owner's question: why can't we go up inside the houses?
   lanes, a city wall, the fighting area's edge and neighbours reaching inside; now all clear.
 - Tests: unit 100/0, CITY 49/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo and Damascus), BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — Shader warm-up behind the loading screen: tried, no clear gain, not shipped
+
+- Tried: keep the district's loading screen up after the build while the host's camera looks
+  round from its spawn (12 headings) and then at every other player and townsperson from 3.5 m,
+  two frames each. Cairo TDM, window in front: first 10 s 20.0 / 23.5 fps before, 26.1 / 22.1
+  after (two runs); 10-20 s 23.1 / 29.8 before, 31.4 / 29.3 after. Within run-to-run noise.
+- A native sample 12-20 s into play still shows the main thread compiling GL shaders (Godot's own
+  glCompileShader about 1.7-2.9 s of every 8 s, plus the driver's compile at first draw), the same
+  with the bots not firing and with the townspeople hidden: the variants being compiled are not
+  from the effects, the shots or the townspeople, and not from what the spawn view shows. The
+  Godot build has no symbols, so the caller cannot be named from the sample; the GL renderer
+  reports no pipeline-compile counts (all 0) and keeps no shader cache on this Mac (only the old
+  Vulkan cache files exist in user://shader_cache).
+- Reverted. Left for later: a symbol build of Godot, or bisecting by hiding the bots' models.
+- No game change; tests unchanged since the last step.
