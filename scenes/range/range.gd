@@ -59,6 +59,8 @@ const MATCH_MODES := ["ffa", "tdm", "op"]
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
+## Long guns placed in a combat operation (see _place_loot).
+const LOOT_MAX := 60
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -513,7 +515,15 @@ func _run_bots(dt: float) -> void:
 			if (_tick + id) % 2 != 0:
 				continue
 			step = dt * 2.0
-		var f := brain.think(step, _bot_enemies(id), clear, _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol, route)
+		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
+		# A combat operation: an unarmed bot (pistol only) heads for the guns lying nearest, and
+		# picks one up when it passes over it.
+		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
+			if not _server_pick_up(brain.body):
+				var loot := _loot_near(brain.body.global_position, 4)
+				if not loot.is_empty():
+					bot_patrol = loot
+		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
 		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
@@ -525,6 +535,17 @@ func _run_bots(dt: float) -> void:
 		f.seq = ps.last_done + 1
 		_run_server_input(brain.body, f, step, float(_tick))
 		ps.last_done = f.seq
+
+
+## The `n` guns lying nearest `at` (their places), inside the circle if there is one.
+func _loot_near(at: Vector3, n: int) -> PackedVector3Array:
+	var all: Array = []
+	for pid: int in _pickups:
+		var p: Vector3 = _pickups[pid]["pos"]
+		if zone == null or zone.contains(Vector2(p.x, p.z)):
+			all.append(p)
+	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	return PackedVector3Array(all.slice(0, n))
 
 
 ## The points of `pts` within `r` (less a margin) of `c`; or the centre itself when none are.
@@ -640,7 +661,7 @@ func _server_tick(dt: float) -> void:
 	_run_bots(dt)
 	_tick += 1
 	for pid: int in _pickups.keys():
-		if Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
+		if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
 			_remove_pickup(pid)
 			_rpc_pickup_remove.rpc(pid)
 	if tdm:
@@ -650,6 +671,10 @@ func _server_tick(dt: float) -> void:
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
 			for id in players:
 				(players[id] as NetPlayer).respawn(_team_spawn(tdm.team_of(id)))
+				if match_mode == "op":
+					(players[id] as NetPlayer).loadout.strip_primary()
+			if match_mode == "op" and started == TdmMatch.Phase.PLAYING:
+				_place_loot()
 	for id in players:
 		var p: NetPlayer = players[id]
 		if not p.alive:
@@ -860,8 +885,9 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
 	var yaw := randf() * TAU
 	_add_pickup(pid, kind, ammo, reserve, at, yaw)
 	_rpc_pickup_add.rpc(pid, kind, ammo, reserve, at, yaw)
-	if _pickups.size() > PICKUPS_MAX:
-		var oldest: int = _pickups.keys().min()
+	var dropped_ids: Array = _pickups.keys().filter(func(i: int) -> bool: return not _pickups[i].get("loot", false))
+	if dropped_ids.size() > PICKUPS_MAX:
+		var oldest: int = dropped_ids.min()
 		_remove_pickup(oldest)
 		_rpc_pickup_remove.rpc(oldest)
 
@@ -883,8 +909,48 @@ func _server_pick_up(p: NetPlayer) -> bool:
 	var dropped := p.loadout.take(pk["kind"], pk["ammo"], pk["reserve"])
 	_remove_pickup(best)
 	_rpc_pickup_remove.rpc(best)
-	_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
+	# An empty gun is not left lying about.
+	if int(dropped[1]) + int(dropped[2]) > 0:
+		_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
 	return true
+
+
+## Server, combat operation: when play starts, long guns lie in the houses (the places bots use:
+## rooms, upstairs by windows, fort courtyards) and at some street corners, a full magazine and two
+## more each; last round's are cleared. The same round gives the same places on every run.
+func _place_loot() -> void:
+	for pid: int in _pickups.keys():
+		_remove_pickup(pid)
+		_rpc_pickup_remove.rpc(pid)
+	var spots: Array[Vector3] = []
+	if map is CityMap:
+		for hs: Dictionary in (map as CityMap).house_spots:
+			spots.append(hs["to"])
+		var w: PackedVector3Array = (map as CityMap).waypoints
+		for i in range(0, w.size(), 7):
+			spots.append(w[i])
+	elif map is TownMap:
+		var tw: PackedVector3Array = (map as TownMap).waypoints
+		for i in range(0, tw.size(), 2):
+			spots.append(tw[i])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 104729 * tdm.round + 7
+	var area := fight_area().grow(-2.0)
+	var kinds := primary_choices()
+	var placed := 0
+	for at in spots:
+		if placed >= LOOT_MAX or not area.has_point(Vector2(at.x, at.z)):
+			continue
+		var kind: int = kinds[rng.randi() % kinds.size()]
+		var mag: int = weapon_datas[kind].magazine
+		var pid := _next_pickup
+		_next_pickup += 1
+		var yaw := rng.randf() * TAU
+		var pos := Vector3(at.x, at.y - 0.05, at.z)
+		_add_pickup(pid, kind, mag, mag * 2, pos, yaw)
+		_pickups[pid]["loot"] = true
+		_rpc_pickup_add.rpc(pid, kind, mag, mag * 2, pos, yaw)
+		placed += 1
 
 
 # --- Doors -------------------------------------------------------------------
@@ -940,7 +1006,6 @@ func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw:
 	var node: Node3D = null
 	if not is_server_only():
 		node = _pickup_visual(kind)
-		add_child(node)
 		# Falls from the hands to the ground, turning over.
 		var rest := at + Vector3(0, 0.05, 0)
 		node.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, PI * 0.5), rest + Vector3(0, 1.0, 0))
@@ -960,6 +1025,8 @@ func _remove_pickup(pid: int) -> void:
 ## the shotgun, on its side.
 func _pickup_visual(kind: int) -> Node3D:
 	var root := Node3D.new()
+	# In the tree before it is built: the rifle's parts are measured in world space.
+	add_child(root)
 	if weapon_datas[kind].id == "shotgun":
 		ShotgunModel.build(root)
 	else:

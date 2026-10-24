@@ -1882,3 +1882,24 @@ the buildings all (his answers).
   circle.
 - Tests: unit 109/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0, OP 8/0.
 - Next: weapons and armour lying in the houses to pick up (loot), starting with a pistol only.
+
+### Same day — Combat operations, step 4: start with the pistol, find guns in the houses
+
+- When an operation's round starts everyone (players and bots) has the pistol in hand and an
+  empty long gun; up to 60 long guns (rifle, marksman rifle, shotgun, seeded by the round) lie in
+  the places inside houses and fort courtyards and at some street corners of the fighting area, a
+  full magazine and two more each (`_place_loot`); last round's are cleared. They do not vanish
+  after 90 s like dropped guns, and do not count towards the 20 dropped guns kept.
+- A long gun with nothing left to fire stays put away: asking for it gives the pistol
+  (`Loadout.step`, server and prediction alike); picking a gun up brings it to the hands; an empty
+  gun is not dropped when another is picked up.
+- Bots with only the pistol head for the nearest guns inside the circle and pick one up when they
+  pass over it.
+- Fixed on the way: a gun's ground model was built before it was in the scene tree (its parts are
+  measured in world space), printing "!is_inside_tree()" errors for every dropped or placed gun.
+- Shot: docs/shots/operation_pistol_start.png (Riyadh: pistol in hand, a bot with its pistol,
+  4 v 4 standing, "the circle closes in 36 s").
+- Tests: unit 110/0 (new: an empty long gun stays away, a picked-up one comes to the hands), OP
+  11/0 (new: the player starts with the pistol and an empty long gun; 21 guns about the town, 60 in
+  Cairo; standing on one, it is picked up loaded), CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0,
+  MOVEMENT 29/0.

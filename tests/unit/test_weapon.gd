@@ -375,3 +375,18 @@ func test_picking_up_a_weapon() -> void:
 	check(l.is_equipping(), "it has to be brought up first")
 	l.refill()
 	check(l.primary == 0 and l.current().data.id == "rifle", "after a respawn the chosen kit is back")
+
+
+## A combat operation starts with the pistol only: an emptied long gun stays put away (asking for
+## it gives the pistol), and picking a gun up brings it back to the hands.
+func test_empty_long_gun_stays_away() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.strip_primary()
+	var f := NetInput.new()
+	for i in 60:
+		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
+	check_eq(l.slot, 1, "asking for the long gun while it is empty: the pistol stays in the hands")
+	l.take(0, 30, 60)
+	for i in 120:
+		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
+	check(l.slot == 0 and not l.primary_empty(), "a picked-up gun comes to the hands")

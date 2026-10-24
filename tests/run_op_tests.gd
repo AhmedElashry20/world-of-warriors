@@ -30,6 +30,16 @@ func _run() -> void:
 		return
 	var z: ShrinkingZone = server.zone
 	var area: Rect2 = server.fight_area()
+	# Everyone starts with the pistol only; long guns lie about the area.
+	var me: Node = server.players[client.multiplayer.get_unique_id()]
+	check(me.loadout.primary_empty() and me.loadout.slot == 1, "the player starts with the pistol in hand and an empty long gun (slot %d, ammo %d + %d)" % [me.loadout.slot, me.loadout.weapons[me.loadout.primary].ammo, me.loadout.weapons[me.loadout.primary].reserve])
+	var loot: Array = server._pickups.keys().filter(func(i: int) -> bool: return server._pickups[i].get("loot", false))
+	check(loot.size() >= 5, "long guns lie about the area (%d)" % loot.size())
+	if not loot.is_empty():
+		var at: Vector3 = server._pickups[loot[0]]["pos"]
+		me.global_position = at + Vector3(0, 0.05, 0)
+		var picked: bool = server._server_pick_up(me)
+		check(picked and not me.loadout.primary_empty(), "standing on one, the player picks it up and has a loaded long gun")
 	check(z.contains(area.position) and z.contains(area.end), "the first circle holds the whole fighting area")
 	await _seconds(1.0)
 	check(absf(client.zone.radius - server.zone.radius) < 2.0 and client.zone.next_centre.distance_to(server.zone.next_centre) < 0.5,

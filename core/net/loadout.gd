@@ -81,6 +81,10 @@ func refill() -> void:
 ## seconds the grenade cooked, on the tick one leaves the hand; "pin": true when one is pulled.
 func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: bool, run_speed: float, seed_base: int) -> Dictionary:
 	var wanted := 1 if input.has(NetInput.SECONDARY) and weapons.size() > 1 else 0
+	# A long gun with nothing left to fire stays put away: the pistol is in the hands (a combat
+	# operation starts so; any empty gun does the same).
+	if wanted == 0 and primary_empty() and weapons.size() > 1:
+		wanted = 1
 	var switched := false
 	if wanted != slot:
 		var old := current()
@@ -155,6 +159,21 @@ func from_array(a: Array) -> void:
 ## Picks up a primary off the ground: catalog entry `kind` with `ammo` in the magazine and
 ## `reserve` spare, into the hands (drawn: equip time). Returns what was dropped for it:
 ## [kind, ammo, reserve] (the old primary as it was).
+## Empties the long gun and puts the pistol in the hands (a combat operation starts with the
+## pistol only: long guns are found in the houses).
+func strip_primary() -> void:
+	weapons[primary].ammo = 0
+	weapons[primary].reserve = 0
+	if weapons.size() > 1:
+		slot = 1
+	equip_left = 0.0
+
+
+## True when the long gun has nothing left to fire.
+func primary_empty() -> bool:
+	return weapons[primary].ammo == 0 and weapons[primary].reserve == 0
+
+
 func take(kind: int, ammo: int, reserve: int) -> Array:
 	var old := current() if slot == 0 else weapons[primary]
 	var dropped := [primary, old.ammo, old.reserve]
