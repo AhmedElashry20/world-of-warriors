@@ -33,7 +33,16 @@ func _run() -> void:
 		f.yaw = bot["yaw"]
 		f.pitch = bot["pitch"]
 		return f
-	await _wait(3.0)
+	await _wait(2.5)
+	# Arriving: the district's name over the view; then the pause panel with the map credits.
+	await _shot("arrival")
+	var hud: Node = r.get("_hud")
+	if hud:
+		hud._set_paused(true)
+		await _wait(0.4)
+		await _shot("pause_credits")
+		hud._set_paused(false)
+	await _wait(0.5)
 	var size: Array = city.data["size"]
 	var half := Vector2(size[0], size[1]) * 0.5
 	# From the air: a camera of our own, then back to the player's.

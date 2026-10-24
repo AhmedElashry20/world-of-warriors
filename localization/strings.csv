@@ -275,3 +275,4 @@ compass.nw,NW,ش غ
 range.pickup,"{key}  Pick up: {w}","{key}  التقط: {w}"
 range.door_open,"{key}  Open the door","{key}  افتح الباب"
 range.door_close,"{key}  Shut the door","{key}  اقفل الباب"
+range.map_credits,"Map data: {credits}","بيانات الخريطة: {credits}"

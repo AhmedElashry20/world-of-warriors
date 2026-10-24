@@ -9,6 +9,8 @@ const HITMARK_TIME := 0.28
 const HURT_ARC_TIME := 1.2
 ## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
 const SCOPE_IN := 0.85
+## Seconds the district's name shows when a city map first appears.
+const PLACE_TIME := 6.0
 ## The line of controls along the bottom.
 var _hint: Label
 ## Red at the screen edges: stronger with each hit, and a slow pulse while health is low.
@@ -42,6 +44,11 @@ var _notice_t := 0.0
 var _vignette: ShaderMaterial
 var _pulse := 0.0
 var _prompt: Label
+## A real city district: its name shown for a while when it first appears, and the map data's
+## credits in the pause panel (the data's licence asks for them where the map is seen).
+var _place: Label
+var _place_t := -1.0
+var _credits: Label
 
 
 func _ready() -> void:
@@ -142,6 +149,10 @@ func _ready() -> void:
 		var data: WeaponData = session.weapon_datas[index]
 		box.add_child(UIKit.button(data.name_key, func() -> void: session.choose_primary(index), &"Ghost"))
 	box.add_child(UIKit.button("range.leave", func() -> void: session.leave(), &"Ghost"))
+	_credits = UIKit.label("", &"Caption", false)
+	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_credits.visible = false
+	box.add_child(_credits)
 	# "Pick up" when a weapon on the ground is in reach.
 	_prompt = UIKit.label("", &"Body", false)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -151,6 +162,15 @@ func _ready() -> void:
 	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_prompt.add_theme_constant_override("outline_size", 6)
 	root.add_child(_prompt)
+	_place = UIKit.label("", &"Title", false)
+	_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_place.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_place.offset_top = 96
+	_place.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	_place.add_theme_constant_override("outline_size", 8)
+	_place.modulate.a = 0.0
+	root.add_child(_place)
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
@@ -163,6 +183,24 @@ func _ready() -> void:
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
 	session.primary_chosen.connect(_on_primary)
+
+
+## The district's name, faded in and out over PLACE_TIME once the map is there; its credits
+## kept in the pause panel.
+func _show_place(dt: float) -> void:
+	var city := session.get("map") as CityMap
+	if city == null:
+		return
+	if _place_t < 0.0:
+		var arabic := TranslationServer.get_locale().begins_with("ar")
+		_place.text = city.title(arabic)
+		_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
+		_credits.visible = true
+		_place_t = 0.0
+	_place_t += dt
+	_place.modulate.a = clampf(minf(_place_t / 0.8, (PLACE_TIME - _place_t) / 1.2), 0.0, 1.0)
+	# Not over the pause panel.
+	_place.visible = not _pause.visible
 
 
 func _on_primary(index: int, now: bool) -> void:
@@ -188,6 +226,7 @@ func _process(dt: float) -> void:
 	_hint.modulate.a = 1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0)
 	_damage_t = maxf(_damage_t - dt, 0.0)
 	_notice_t = maxf(_notice_t - dt, 0.0)
+	_show_place(dt)
 	var p: NetPlayer = session.local_player
 	if p:
 		var w := p.weapon

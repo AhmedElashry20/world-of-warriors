@@ -1186,3 +1186,17 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - Next: the frame rate in the biggest district (Cairo, 1533 buildings); the district's real
   name and the map credits on screen; landmark detail (Al-Masmak, Qasr Al Hosn, the Umayyad
   Mosque's walls stay closed).
+
+### Same day — The district's real name on screen, and the map credits
+
+- Frame rate in the biggest district, Cairo Al-Muizz (1533 buildings), same session as the town:
+  low/medium/high 79.3/50.3/35.2 fps against the town's 55.0/36.7/27.8, firing 48.0/54.8 (no
+  townsfolk or grass in the districts yet). Not a problem now.
+- On arrival in a district its real name shows for 6 s at the top, in the player's language
+  ("الرياض — الديرة", "Damascus — Old City"), hidden while the pause panel is open; the pause
+  panel carries the map data's credits (OpenStreetMap contributors and Microsoft's footprints,
+  ODbL), as the licence asks where the map is seen. New string `range.map_credits` (EN/AR).
+- Showcase: `arrival` and `pause_credits` views. Screens:
+  `docs/screens/2026-10-24_cities/riyadh_title_and_credits.jpg`, `damascus_title.jpg` (the first
+  try put the name over the pause panel's heading: fixed).
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
