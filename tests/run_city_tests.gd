@@ -86,7 +86,7 @@ func _run() -> void:
 		# walls beside the doorway still stop rays.
 		if not (c.entered as Array).is_empty():
 			var hp: PackedVector2Array = c.entered[0]
-			var di: int = city_script._longest_edge(hp)
+			var di: int = c.entered_doors[0]
 			var da := hp[di]
 			var db := hp[(di + 1) % hp.size()]
 			var dmid := (da + db) * 0.5
@@ -110,6 +110,21 @@ func _run() -> void:
 			var wall_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(beside.x, 1.0, beside.y) + Vector3(dout.x, 0, dout.y) * 2.0, Vector3(beside.x, 1.0, beside.y) - Vector3(dout.x, 0, dout.y) * 1.0, 1))
 			check(not wall_hit.is_empty(), "%s: the wall beside the doorway is solid" % name)
 			walker.queue_free()
+			# Every open house's doorway is clear: a ray from 3 m out in the street, at chest
+			# height, through the middle of the doorway reaches 1 m inside without hitting a wall.
+			var clear_doors := 0
+			for k in (c.entered as Array).size():
+				var hk: PackedVector2Array = c.entered[k]
+				var dk: int = c.entered_doors[k]
+				var ka := hk[dk]
+				var kb := hk[(dk + 1) % hk.size()]
+				var kmid := (ka + kb) * 0.5
+				var kdir := (kb - ka).normalized()
+				var kout := Vector3(kdir.y, 0, -kdir.x)
+				var km := Vector3(kmid.x, 1.3, kmid.y)
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(km + kout * 3.0, km - kout * 1.0, 1)).is_empty():
+					clear_doors += 1
+			check(clear_doors == (c.entered as Array).size(), "%s: every open house's doorway is clear from the street (%d of %d)" % [name, clear_doors, (c.entered as Array).size()])
 		# A stair: a player starting on its first step and walking up it ends on the floor
 		# above.
 		if not (c.stairs as Array).is_empty():
@@ -139,7 +154,7 @@ func _run() -> void:
 			var hp2: PackedVector2Array = s1["poly"]
 			for wi in hp2.size():
 				# (The door's wall keeps its upstairs windows closed.)
-				if wi == city_script._longest_edge(hp2):
+				if wi == c.door_edge(hp2):
 					continue
 				for wn: Array in c._upper_windows(hp2, wi, float(s1["h"]), int(s1["levels"])):
 					var wa := hp2[wi]

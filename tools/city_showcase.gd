@@ -163,16 +163,17 @@ func _run() -> void:
 			await _shot("people_%d" % shot_people)
 			shot_people += 1
 		print("CITY SHOTS people: %d in the streets, %d shot" % [folk._models.size(), shot_people])
-	# An open house: from 6 m out towards its doorway, then from inside looking out through it.
+	# An open house: from 2.8 m out towards its doorway (the street in front is clear for 3 m), then
+	# from inside looking out through it.
 	if not city.entered.is_empty():
 		var hp: PackedVector2Array = city.entered[0]
-		var di := CityMap._longest_edge(hp)
+		var di: int = city.entered_doors[0]
 		var dmid := (hp[di] + hp[(di + 1) % hp.size()]) * 0.5
 		var ddir := (hp[(di + 1) % hp.size()] - hp[di]).normalized()
 		var dout := Vector2(ddir.y, -ddir.x)
 		var pl3: NetPlayer = r.local_player
 		for k in 2:
-			var stand3 := dmid + dout * (6.0 if k == 0 else -2.2)
+			var stand3 := dmid + dout * (2.8 if k == 0 else -2.2) + ddir * (1.0 if k == 0 else 0.0)
 			pl3.global_position = Vector3(stand3.x, 0.1, stand3.y)
 			pl3.velocity = Vector3.ZERO
 			var look3 := dmid - stand3 if k == 0 else dout

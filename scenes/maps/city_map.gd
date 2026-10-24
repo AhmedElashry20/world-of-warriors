@@ -36,10 +36,13 @@ var _play_centre := Vector2.ZERO
 var props := {}
 ## Where palms and lamps stand (their trunks are solid).
 var _prop_spots := PackedVector2Array()
+## In front of each open house's doorway: no palm or lamp here.
+var _door_fronts := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
-## Footprints of the houses that can be entered.
+## Footprints of the houses that can be entered, and the wall of each that has the doorway.
 var entered: Array[PackedVector2Array] = []
+var entered_doors: Array[int] = []
 ## How many open houses have a stair to an upper floor.
 var upper_floors := 0
 ## Each stair (see _stair_for) with "top", the floor it reaches.
@@ -289,9 +292,15 @@ func _buildings() -> void:
 			_extrude(st, faces, poly, h - 0.3, h, false)
 			continue
 		var enter := kind == "house" and _enterable(poly, c)
+		var door := door_edge(poly) if enter else -1
 		if enter:
-			_extrude_open(st, faces, poly, h, _longest_edge(poly), int(b["levels"]))
+			_extrude_open(st, faces, poly, h, door, int(b["levels"]))
 			entered.append(poly)
+			entered_doors.append(door)
+			var da := poly[door]
+			var db := poly[(door + 1) % poly.size()]
+			var dd := (db - da).normalized()
+			_door_fronts.append((da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2)
 		else:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque":
@@ -319,7 +328,7 @@ func _buildings() -> void:
 				lit.set_material(_lit_material())
 				tools[key_w + "_lit"] = lit
 			_lit_tool = tools[key_w + "_lit"]
-			_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, _longest_edge(poly)).is_empty())
+			_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door)
 			if towers_new:
 				_tower_slots(sw, _towers[_towers.size() - 1])
 		if kind == "mosque":
@@ -379,23 +388,16 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 
 
 ## Houses in the fighting area that can be entered: middling footprints (30-250 m², at most 8
-## corners) whose longest wall is long enough for a door and faces open ground, every other one
-## by place (the same on every machine).
+## corners) with a wall long enough for a door that faces open ground (see door_edge). (Every
+## other one used to be left shut, and the door had to be on the longest wall: a player found
+## few houses to go into.)
 func _enterable(poly: PackedVector2Array, c: Vector2) -> bool:
 	if absf(c.x - _play_centre.x) > play_half().x - 4.0 or absf(c.y - _play_centre.y) > play_half().y - 4.0:
 		return false
 	var foot := absf(_area(poly))
 	if foot < 30.0 or foot > 250.0 or poly.size() > 8:
 		return false
-	var i := _longest_edge(poly)
-	var a := poly[i]
-	var b := poly[(i + 1) % poly.size()]
-	if a.distance_to(b) < 3.0:
-		return false
-	var dir := (b - a).normalized()
-	if _in_building((a + b) * 0.5 + Vector2(dir.y, -dir.x) * 1.5):
-		return false
-	if posmod(int(c.x * 3.0) + int(c.y * 5.0), 2) != 0:
+	if door_edge(poly) < 0:
 		return false
 	# Not when another footprint cuts well into it (its walls would stand inside the house);
 	# neighbours drawn by the two sources overlap a little along shared walls, which is fine.
@@ -411,6 +413,78 @@ func _enterable(poly: PackedVector2Array, c: Vector2) -> bool:
 		if shared > limit:
 			return false
 	return true
+
+
+## The wall of a house for its doorway: the longest one at least 3 m long with open ground in
+## front of its middle for 3 m (a lane narrower than that has no doorways onto it), no other
+## footprint just inside it and no city wall in front; -1 if none.
+func door_edge(poly: PackedVector2Array) -> int:
+	var order := range(poly.size())
+	order.sort_custom(func(x: int, y: int) -> bool:
+		return poly[x].distance_to(poly[(x + 1) % poly.size()]) > poly[y].distance_to(poly[(y + 1) % poly.size()]))
+	for i: int in order:
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		if a.distance_to(b) < 3.0:
+			return -1
+		var dir := (b - a).normalized()
+		var out := Vector2(dir.y, -dir.x)
+		var mid := (a + b) * 0.5
+		if not _open_in_front(mid, dir, out):
+			continue
+		# Nor another footprint reaching inside, just behind the doorway, nor a city wall in front.
+		if _in_other_building(mid - out * 0.4, poly) or _in_other_building(mid - out * 1.2, poly):
+			continue
+		if _near_wall(mid + out * 0.2, mid + out * 3.1, 1.3):
+			continue
+		# The house deep enough behind the doorway to step in, and the street in front inside the
+		# fighting area (not up against its invisible edge).
+		if not Geometry2D.is_point_in_polygon(mid - out * 1.2, poly):
+			continue
+		var front := mid + out * 3.1 - _play_centre
+		if absf(front.x) > play_half().x - 0.6 or absf(front.y) > play_half().y - 0.6:
+			continue
+		return i
+	return -1
+
+
+func _by_a_door(spot: Vector2) -> bool:
+	for f in _door_fronts:
+		if f.distance_to(spot) < 2.4:
+			return true
+	return false
+
+
+## No footprint in the 1.2 x 3.1 m strip in front of a doorway (sampled every 0.35 m: a corner of a
+## neighbour can poke into it between coarser samples).
+func _open_in_front(mid: Vector2, dir: Vector2, out: Vector2) -> bool:
+	for k in 9:
+		for side: float in [-0.55, 0.0, 0.55]:
+			if _in_building(mid + out * (0.3 + k * 0.35) + dir * side):
+				return false
+	return true
+
+
+## True when `p` is inside a footprint other than `own`.
+func _in_other_building(p: Vector2, own: PackedVector2Array) -> bool:
+	var c := _centroid(own)
+	for e: Array in _near(p):
+		if _centroid(e[1]).distance_to(c) > 0.01 and (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
+
+
+## True when a city wall comes within `r` metres of the segment from `p` to `q`.
+func _near_wall(p: Vector2, q: Vector2, r: float) -> bool:
+	for w: Dictionary in data.get("walls", []):
+		var pts: Array = w["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var hits := Geometry2D.get_closest_points_between_segments(p, q, a, b)
+			if (hits[0] as Vector2).distance_to(hits[1]) < r:
+				return true
+	return false
 
 
 static func _longest_edge(poly: PackedVector2Array) -> int:
@@ -856,7 +930,7 @@ func _openings_material() -> StandardMaterial3D:
 ## Dark openings a hand's width in front of the walls: a window per floor every few metres along
 ## each wall long enough, none on walls against a neighbour (they cannot be seen), and a door
 ## on the longest wall. Vertex colours: window glass and shutters, door wood.
-func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false) -> void:
+func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false, door := -1) -> void:
 	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
 	var floors := clampi(levels, 1, 40)
 	var floor_h := h / floors if kind != "mosque" else h
@@ -868,6 +942,9 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		if len_i > longest_len:
 			longest_len = len_i
 			longest = i
+	# An open house's doorway may be on another wall (see door_edge).
+	if door >= 0:
+		longest = door
 	var style := String(data.get("style", ""))
 	var glass := Color(0.09, 0.08, 0.07) if style != "gulf_modern" else Color(0.18, 0.24, 0.28)
 	# Damascus: the mosques' and public buildings' walls in bands of dark and pale stone (ablaq).
@@ -916,6 +993,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				_opening(_lit_tool if lit_here and _lit_tool else st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 		if i == longest and kind != "mosque" and not open_door:
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
+		if i == longest and open_door:
+			_door_leaf(st, mid, dir, out)
 		# Najdi: a row of small triangular vents under the roof.
 		if String(data.get("style", "")) == "najdi":
 			var vents := floori(edge / 0.9)
@@ -1069,6 +1148,32 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 
 
 ## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
+## An open house's door: its wooden leaf swung back inside against the wall, and a pale frame round
+## the doorway, so a house that can be entered shows it from the street (a shut house has a
+## dark door drawn on its wall). Drawn only: the leaf lies along the inside of the wall.
+func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> void:
+	var wood := Color(0.36, 0.24, 0.13)
+	var hinge := mid - dir * 0.6 - out * 0.06
+	# Swung 100 degrees in: from the hinge, mostly inwards and a little back along the wall.
+	var leaf := (-out).rotated(deg_to_rad(10.0)) * 1.15
+	var p := hinge
+	var q := hinge + leaf
+	var n3 := Vector3(-leaf.y, 0, leaf.x).normalized()
+	for side in [1.0, -1.0]:
+		for v: Vector3 in [Vector3(p.x, 0.02, p.y), Vector3(q.x, 0.02, q.y), Vector3(q.x, 2.25, q.y),
+				Vector3(p.x, 0.02, p.y), Vector3(q.x, 2.25, q.y), Vector3(p.x, 2.25, p.y)] if side > 0.0 else \
+				[Vector3(p.x, 0.02, p.y), Vector3(q.x, 2.25, q.y), Vector3(q.x, 0.02, q.y),
+				Vector3(p.x, 0.02, p.y), Vector3(p.x, 2.25, p.y), Vector3(q.x, 2.25, q.y)]:
+			st.set_color(wood)
+			st.set_normal(n3 * side)
+			st.add_vertex(v)
+	# The frame: two jambs and a lintel, a hand's width wide, on the street face.
+	var frame := Color(0.78, 0.72, 0.6)
+	_opening(st, mid - dir * 0.66, dir, out, 0.12, 0.0, 2.42, frame)
+	_opening(st, mid + dir * 0.66, dir, out, 0.12, 0.0, 2.42, frame)
+	_opening(st, mid, dir, out, 1.44, 2.3, 0.12, frame)
+
+
 func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
 	var c := at + out * 0.03
 	var l := c - dir * width * 0.5
@@ -1245,6 +1350,8 @@ func _street_props() -> void:
 				for sgn: float in [-1.0, 1.0]:
 					var spot := a + dir * t + side * sgn
 					if absf(spot.x) > _half.x or absf(spot.y) > _half.y or _in_building(spot) or _in_building(spot + side.normalized() * 0.8 * sgn):
+						continue
+					if _by_a_door(spot):
 						continue
 					k += 1
 					var h := hash(Vector2i(roundi(spot.x * 10.0), roundi(spot.y * 10.0)))

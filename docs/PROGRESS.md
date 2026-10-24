@@ -1550,3 +1550,27 @@ not match the real places, houses cannot be climbed inside, "the game is still p
 - Next, in order: shader warm-up behind the loading screen; cheaper bots (think less often, far
   bots animated less); more open houses and an open doorway that shows from the street; then the
   look of the districts (landmarks modelled from reference, facade materials).
+
+### Same day — Twice as many houses to go into, and an open house shows it from the street
+
+Owner's question: why can't we go up inside the houses?
+- Every middling house in the fighting area can now be entered (every other one used to stay
+  shut), with its doorway on the longest wall that suits one (it had to be the longest wall).
+  A wall suits a doorway when (`CityMap.door_edge`): at least 3 m long; no footprint in the
+  1.2 x 3.1 m strip in front of it (sampled every 0.35 m: a coarser check let a neighbour's corner
+  through); the house at least 1.2 m deep behind it and no other footprint just inside; no city
+  wall within 1.3 m of the way in; the street in front inside the fighting area (not against its
+  invisible edge). Palms and lamps keep 2.4 m clear of the doorways.
+- Open houses: Riyadh 5 -> 10, Cairo 45 -> 97, Damascus 22 -> 67, Dubai 13 -> 29, Abu Dhabi 1;
+  with a stair to an upper floor: Riyadh 4, Cairo 68, Damascus 36, Dubai 25, Abu Dhabi 1. Places
+  for bots in houses: Riyadh 9, Cairo 92, Damascus 30, Dubai 30.
+- An open house shows it from the street: its door leaf stands swung back inside and a pale
+  frame runs round the doorway (a shut house keeps a dark door drawn on its wall).
+  Screenshot: docs/shots/city_open_door.png (Damascus). The showcase's door shot now stands 2.8 m
+  out (from 6 m it stood inside the building across the lane: before and after showed only a
+  wall).
+- New CITY check: every open house's doorway is clear from the street (a ray from 3 m out at
+  chest height to 1 m inside): first run 82/97, 50/69, 23/29 blocked by neighbours across narrow
+  lanes, a city wall, the fighting area's edge and neighbours reaching inside; now all clear.
+- Tests: unit 100/0, CITY 49/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo and Damascus), BOT 9/0,
+  MOVEMENT 29/0.
