@@ -88,6 +88,8 @@ func _run() -> void:
 		cam.look_at(Vector3(gm.x, 3.5, gm.y))
 		await _wait(0.6)
 		await _shot("fort_%d_gate" % k)
+		# The player in the courtyard too, so the minimap shows the fort round them.
+		(r.local_player as NetPlayer).global_position = Vector3(fc.x, 0.1, fc.y)
 		cam.global_position = Vector3(fc.x, 2.0, fc.y)
 		cam.look_at(Vector3(fc.x - 30.0, 3.0, fc.y))
 		await _wait(0.6)

@@ -151,6 +151,12 @@ func _run() -> void:
 			var side := gm + gd * 4.0
 			var side_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(side.x, 1.5, side.y) + Vector3(go.x, 0, go.y) * 3.0, Vector3(side.x, 1.5, side.y) - Vector3(go.x, 0, go.y) * 3.0, 1))
 			check(not side_hit.is_empty(), "%s: the fort's wall beside the gate stops a shot" % name)
+			# The minimap draws the fort open inside: its courtyard as ground, its walls high.
+			var yard: Vector2 = c._centroid(c.walled_forts[k])
+			var mh: PackedFloat32Array = c.minimap_heights(yard - Vector2(0.5, 0.5), 1.0, 1)
+			var wall_pt := gm - go * 0.8 + go.orthogonal() * 4.0
+			var mw: PackedFloat32Array = c.minimap_heights(wall_pt - Vector2(0.25, 0.25), 0.5, 1)
+			check(mh[0] < 0.5 and mw[0] > 5.0, "%s: the minimap shows the fort's courtyard open (%.1f m) and its wall (%.1f m)" % [name, mh[0], mw[0]])
 			fwalker.queue_free()
 		# A stair: a player starting on its first step and walking up it ends on the floor
 		# above.
@@ -214,45 +220,23 @@ func _run() -> void:
 				spot = hs
 				break
 		if not spot.is_empty():
-			var walker2: Node = load("res://scenes/range/net_player.gd").new()
-			walker2.setup(80, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
-			c.add_child(walker2)
-			var door_out: Vector3 = (spot["via"] as Array)[0]
-			var begin: Vector3 = c.waypoints[0]
-			for w2 in c.waypoints:
-				if w2.distance_to(door_out) > 8.0 and w2.distance_to(door_out) < 25.0:
-					begin = w2
-					break
-			walker2.global_position = begin + Vector3(0, 0.05, 0)
-			await physics_frame
-			var way: Array = c.route(begin, spot["to"])
-			var wi2 := 0
-			var still := 0.0
-			var side_left := 0.0
-			var last: Vector3 = walker2.global_position
-			for i in 60 * 40:
-				if wi2 >= way.size():
-					break
-				var goal: Vector3 = way[wi2]
-				var flat := Vector2(goal.x - walker2.global_position.x, goal.z - walker2.global_position.z)
-				if flat.length() < 0.6:
-					wi2 += 1
-					continue
-				# As a bot does: stuck for a moment, step aside for a moment.
-				still = still + DT if walker2.global_position.distance_to(last) < 0.4 * DT else 0.0
-				last = walker2.global_position
-				if still > 0.6:
-					side_left = 0.5
-					still = 0.0
-				var f := NetInput.new()
-				f.seq = i
-				f.move = Vector2(1, -1).normalized() if side_left > 0.0 else Vector2(0, -1)
-				side_left -= DT
-				f.yaw = atan2(-flat.x, -flat.y)
-				walker2.simulate(f, DT)
-			var end_d: float = walker2.global_position.distance_to(spot["to"])
-			check(end_d < 1.5, "%s: a player steered along the route reaches a place upstairs in a house (%d places in houses, %.1f m off, %.1f m up)" % [name, (c.house_spots as Array).size(), end_d, walker2.global_position.y])
-			walker2.queue_free()
+			var at2: Vector3 = await _walk_route(c, spot)
+			var end_d: float = at2.distance_to(spot["to"])
+			check(end_d < 1.5, "%s: a player steered along the route reaches a place upstairs in a house (%d places in houses, %.1f m off, %.1f m up)" % [name, (c.house_spots as Array).size(), end_d, at2.y])
+		# A place in a walled fort's courtyard (a fort in the fighting area): reached the same way,
+		# through the gate.
+		for k in (c.walled_forts as Array).size():
+			var gk: Vector2 = c.fort_gates[k][0] - c.play_centre()
+			if absf(gk.x) > c.play_half().x or absf(gk.y) > c.play_half().y:
+				continue
+			var in_fort: Array = (c.house_spots as Array).filter(func(hs: Dictionary) -> bool:
+				var t: Vector3 = hs["to"]
+				return Geometry2D.is_point_in_polygon(Vector2(t.x, t.z), c.walled_forts[k]))
+			check(not in_fort.is_empty(), "%s: bots have places in the fort's courtyard (%d)" % [name, in_fort.size()])
+			if not in_fort.is_empty():
+				var at3: Vector3 = await _walk_route(c, in_fort[in_fort.size() - 1])
+				var fd: float = at3.distance_to(in_fort[in_fort.size() - 1]["to"])
+				check(fd < 1.5, "%s: a player steered along the route reaches a place in the fort's courtyard (%.1f m off)" % [name, fd])
 		# A route between two far street points follows the streets: no leg of it crosses a
 		# building (sampled every metre at chest height).
 		var w: PackedVector3Array = c.waypoints
@@ -288,3 +272,47 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## Steers a player like a bot along route() from a street point 8-25 m from the spot's way in to
+## the spot (house_spots entry); returns where it ended.
+func _walk_route(c: Node, spot: Dictionary) -> Vector3:
+	var walker2: Node = load("res://scenes/range/net_player.gd").new()
+	walker2.setup(80, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+	c.add_child(walker2)
+	var door_out: Vector3 = (spot["via"] as Array)[0]
+	var begin: Vector3 = c.waypoints[0]
+	for w2 in c.waypoints:
+		if w2.distance_to(door_out) > 8.0 and w2.distance_to(door_out) < 25.0:
+			begin = w2
+			break
+	walker2.global_position = begin + Vector3(0, 0.05, 0)
+	await physics_frame
+	var way: Array = c.route(begin, spot["to"])
+	var wi2 := 0
+	var still := 0.0
+	var side_left := 0.0
+	var last: Vector3 = walker2.global_position
+	for i in 60 * 40:
+		if wi2 >= way.size():
+			break
+		var goal: Vector3 = way[wi2]
+		var flat := Vector2(goal.x - walker2.global_position.x, goal.z - walker2.global_position.z)
+		if flat.length() < 0.6:
+			wi2 += 1
+			continue
+		# As a bot does: stuck for a moment, step aside for a moment.
+		still = still + DT if walker2.global_position.distance_to(last) < 0.4 * DT else 0.0
+		last = walker2.global_position
+		if still > 0.6:
+			side_left = 0.5
+			still = 0.0
+		var f := NetInput.new()
+		f.seq = i
+		f.move = Vector2(1, -1).normalized() if side_left > 0.0 else Vector2(0, -1)
+		side_left -= DT
+		f.yaw = atan2(-flat.x, -flat.y)
+		walker2.simulate(f, DT)
+	var at: Vector3 = walker2.global_position
+	walker2.queue_free()
+	return at

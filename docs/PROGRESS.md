@@ -1691,3 +1691,20 @@ Better done on an idle machine or a phone before changing the tiers.
 - Not yet: the courtyard is still "inside a building" for the bots' street graph and the minimap
   (it shows the fort solid); the real Masmak's gate and its famous door are only suggested.
 - Tests: unit 103/0, CITY 55/0, NET 49/0, MATCH 25/0 (and 20/0 in Riyadh), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Bots hold the fort courtyards; the minimap draws the forts open
+
+- Three places for bots in each walled fort's courtyard (just inside the gate, the middle, in
+  front of the rooms), reached from the streets through the gate (house_spots).
+- Places whose nearest street point is behind a building are no longer dropped: the nearest
+  street point with a clear straight line within 150 m (across an open square) is walked to first.
+  Al Masmak's gate opens on the square, 80 m from the nearest clear street point. This also keeps
+  more house places: Riyadh 9 -> 16, Cairo 98 -> 141, Damascus 30 -> 46, Dubai 45 -> 51,
+  Abu Dhabi 2 (Qasr Al Hosn lies outside Abu Dhabi's fighting area: no courtyard places there).
+- The minimap draws a walled fort from its parts (walls, towers, watchtower, rooms) with the
+  courtyard and gateway open. Shot: docs/shots/masmak_minimap.png (player in the courtyard).
+- New CITY checks (forts in the fighting area): bots have courtyard places (Riyadh 3, Dubai 3); a
+  player steered along the route reaches one (0.5 m off); the minimap shows the courtyard at 0 m
+  and the wall at 9.5 m (all three forts). The route walker of the city tests is now one helper.
+- Tests: unit 103/0, CITY 63/0, NET 49/0, MATCH 25/0 (and 20/0 in Riyadh, Cairo, Dubai), BOT 9/0,
+  MOVEMENT 29/0.

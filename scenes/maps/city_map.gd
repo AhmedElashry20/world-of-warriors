@@ -46,6 +46,9 @@ var barriers := 0
 var walled_forts: Array[PackedVector2Array] = []
 ## Each walled fort's gate: [middle of the gateway on the outer face, outward direction].
 var fort_gates: Array = []
+## The walled forts' parts as [footprint, height] for the minimap (walls, towers, watchtower, rooms;
+## the courtyard and the gateway open).
+var _fort_shapes: Array = []
 ## Footprints of the houses that can be entered, and the wall of each that has the doorway.
 var entered: Array[PackedVector2Array] = []
 var entered_doors: Array[int] = []
@@ -216,9 +219,21 @@ func minimap_heights(corner: Vector2, px: float, side: int) -> PackedFloat32Arra
 	var hs := PackedFloat32Array()
 	hs.resize(side * side)
 	hs.fill(0.0)
-	var shapes: Array = []
+	var shapes: Array = _fort_shapes.duplicate()
+	var fort_centres := PackedVector2Array()
+	for f in walled_forts:
+		fort_centres.append(_centroid(f))
 	for b: Dictionary in data["buildings"]:
-		shapes.append([_poly(b["poly"]), float(b["height"])])
+		var bp := _poly(b["poly"])
+		# A walled fort is drawn from its parts (its courtyard open).
+		if String(b["kind"]) == "fort" and not fort_centres.is_empty():
+			var bc := _centroid(bp)
+			var is_fort := false
+			for fc in fort_centres:
+				is_fort = is_fort or fc.distance_to(bc) < 0.5
+			if is_fort:
+				continue
+		shapes.append([bp, float(b["height"])])
 	for w: Dictionary in data.get("walls", []):
 		var pts: Array = w["pts"]
 		for i in pts.size() - 1:
@@ -703,22 +718,42 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 ## with that line).
 func _keep_reachable_house_spots() -> void:
 	var kept: Array = []
+	if _graph.get_point_count() == 0:
+		house_spots = kept
+		return
 	for hs: Dictionary in house_spots:
 		var door_out: Vector3 = (hs["via"] as Array)[0]
-		if _graph.get_point_count() == 0:
-			break
-		var node := _graph.get_point_position(_graph.get_closest_point(door_out))
-		var a := Vector2(node.x, node.z)
 		var b := Vector2(door_out.x, door_out.z)
-		var d := a.distance_to(b)
-		var clear := d < 25.0
-		var k := 0.5
-		while clear and k < d:
-			clear = not _in_building(a.lerp(b, k / d))
-			k += 0.5
-		if clear:
+		var node := _graph.get_point_position(_graph.get_closest_point(door_out))
+		if _clear_line(Vector2(node.x, node.z), b, 25.0):
+			kept.append(hs)
+			continue
+		# The nearest street point is behind a building (a fort's gate on an open square, say):
+		# the nearest one with a clear line within 150 m (across an open square), walked to first.
+		var best := Vector3.INF
+		for id in _graph.get_point_ids():
+			var q := _graph.get_point_position(id)
+			var dq := Vector2(q.x, q.z).distance_to(b)
+			if dq < 150.0 and (best == Vector3.INF or dq < Vector2(best.x, best.z).distance_to(b)) and _clear_line(Vector2(q.x, q.z), b, 150.0):
+				best = q
+		if best != Vector3.INF:
+			hs["via"] = [best] + (hs["via"] as Array)
 			kept.append(hs)
 	house_spots = kept
+
+
+## True when the straight line from `a` to `b` is at most `longest` metres and crosses no
+## footprint (sampled every half metre).
+func _clear_line(a: Vector2, b: Vector2, longest: float) -> bool:
+	var d := a.distance_to(b)
+	if d >= longest:
+		return false
+	var k := 0.5
+	while k < d:
+		if _in_building(a.lerp(b, k / d)):
+			return false
+		k += 0.5
+	return true
 
 
 ## A point well inside a footprint (a metre from every wall).
@@ -1180,6 +1215,8 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 			_quad(st, faces, Vector3(o0t.x, y1, o0t.y), Vector3(o1t.x, y1, o1t.y), Vector3(i1.x, y1, i1.y), Vector3(i0.x, y1, i0.y), mud)
 			if y0 > 0.0:
 				_quad(st, faces, Vector3(i0.x, y0, i0.y), Vector3(i1.x, y0, i1.y), Vector3(o1b.x, y0, o1b.y), Vector3(o0b.x, y0, o0b.y), mud)
+			if y0 == 0.0:
+				_fort_shapes.append([PackedVector2Array([s0, s1, i1, i0]), y1])
 			if k == gate_k:
 				_quad(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o0t.x, y1, o0t.y), Vector3(i0.x, y1, i0.y), Vector3(i0.x, y0, i0.y), mud)
 				_quad(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i1.x, y1, i1.y), Vector3(o1t.x, y1, o1t.y), Vector3(o1b.x, y0, o1b.y), mud)
@@ -1213,6 +1250,10 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 		_door_leaf_at(st, gmid - gd * 1.3 - gout * (FORT_WALL - 0.1), (-gout).rotated(deg_to_rad(-35.0)), 1.3, 3.3, Color(0.3, 0.2, 0.11))
 	for t: Array in towers:
 		_round_tower(st, faces, t[0], float(t[1]) + 0.3, float(t[1]) * 0.85, wall_h + 4.5)
+		var ring := PackedVector2Array()
+		for j in 16:
+			ring.append((t[0] as Vector2) + Vector2.from_angle(TAU * j / 16.0) * (float(t[1]) + 0.3))
+		_fort_shapes.append([ring, wall_h + 4.5])
 	# The watchtower across from the gate, inside against the wall.
 	var oa := poly[long[(gate_k + 2) % 4]]
 	var ob := poly[(long[(gate_k + 2) % 4] + 1) % n]
@@ -1223,6 +1264,7 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 	if Geometry2D.is_polygon_clockwise(sq):
 		sq.reverse()
 	_extrude(st, faces, sq, 0.0, wall_h + 8.0, false)
+	_fort_shapes.append([sq, wall_h + 8.0])
 	if st:
 		_crenellate(st, sq, wall_h + 8.0)
 		for f in 3:
@@ -1242,6 +1284,16 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 	if Geometry2D.is_polygon_clockwise(rooms):
 		rooms.reverse()
 	_extrude(st, faces, rooms, 0.0, 3.6, true)
+	_fort_shapes.append([rooms, 3.6 + PARAPET])
+	# Places in the courtyard for bots (see house_spots): just inside the gate, the middle, and in
+	# front of the rooms; reached from the street through the gate.
+	var gate_out := gmid + gout * 1.5
+	var gate_in := gmid - gout * (FORT_WALL + 1.2)
+	var yard := _centroid(poly)
+	for spot: Vector2 in [gmid - gout * (FORT_WALL + 5.0) + gd * 4.0, yard, yard.lerp(r0.lerp(r1, 0.5) + lin * 6.0, 0.7)]:
+		if Geometry2D.is_point_in_polygon(spot, sq) or Geometry2D.is_point_in_polygon(spot, rooms) or not Geometry2D.is_point_in_polygon(spot, poly):
+			continue
+		house_spots.append({"to": Vector3(spot.x, 0.1, spot.y), "via": [Vector3(gate_out.x, 0.1, gate_out.y), Vector3(gate_in.x, 0.1, gate_in.y)]})
 	if st:
 		var e3 := r0.distance_to(r1)
 		for j in floori(e3 / 3.0):
