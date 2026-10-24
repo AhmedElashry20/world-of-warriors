@@ -873,10 +873,17 @@ func _streets() -> void:
 	var paved := MapKit.pbr("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72))
 	var road := MapKit.pbr("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42))
 	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf"]
+	var marks := StandardMaterial3D.new()
+	marks.albedo_color = Color(0.86, 0.85, 0.8)
+	marks.roughness = 0.6
 	var tools := {}
 	for s: Dictionary in data["streets"]:
 		var kind: String = s["kind"]
-		var mat: Material = paved if (old or kind in ["pedestrian", "footway", "steps", "living_street"]) else road
+		# Main roads are asphalt in every city (Al Batha, Al Azhar Street); lanes and pedestrian
+		# streets are paved in the old cities.
+		var main := kind.trim_suffix("_link") in ["motorway", "trunk", "primary", "secondary", "tertiary"]
+		var lane := kind in ["pedestrian", "footway", "steps", "living_street", "path"]
+		var mat: Material = road if main or (not old and not lane) else paved
 		var pts: Array = s["pts"]
 		var half: float = float(s["width"]) * 0.5
 		var y := 0.03 if mat == road else 0.025
@@ -899,6 +906,27 @@ func _streets() -> void:
 			for k: int in [0, 2, 1, 0, 3, 2]:
 				st.set_normal(Vector3.UP)
 				st.add_vertex(Vector3(q[k].x, y, q[k].y))
+			# A dashed white centre line on wide asphalt roads: 3 m dashes every 6 m.
+			if mat == road and half * 2.0 >= 9.0:
+				var mkey := key + "_m"
+				var sm: SurfaceTool = tools.get(mkey)
+				if sm == null:
+					sm = SurfaceTool.new()
+					sm.begin(Mesh.PRIMITIVE_TRIANGLES)
+					sm.set_material(marks)
+					tools[mkey] = sm
+				var d := a.distance_to(b)
+				var dir := (b - a) / d
+				var w := dir.orthogonal() * 0.08
+				var t := 1.0
+				while t + 3.0 < d:
+					var m0 := a + dir * t
+					var m1 := a + dir * (t + 3.0)
+					var mq := [m0 - w, m1 - w, m1 + w, m0 + w]
+					for k: int in [0, 2, 1, 0, 3, 2]:
+						sm.set_normal(Vector3.UP)
+						sm.add_vertex(Vector3(mq[k].x, y + 0.006, mq[k].y))
+					t += 6.0
 	for key: String in tools:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (tools[key] as SurfaceTool).commit()

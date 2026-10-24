@@ -1416,3 +1416,14 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   `damascus_umayyad_ablaq.jpg` (the Umayyad Mosque's walls in ablaq bands, close up in shade).
   Cairo's run found no street point 25-70 m from its nearest mosque (no shot).
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Main roads in asphalt
+
+- In the old-city styles every street was paved in cobbles, the big roads too (Al Batha in
+  Riyadh, Al Azhar Street in Cairo). Main roads (motorway, trunk, primary, secondary, tertiary and
+  their links) are now asphalt in every district; lanes and pedestrian streets stay paved in the old
+  cities. Wide asphalt roads (9 m or more) get a dashed white centre line (3 m dashes every 6 m).
+- Screens: `docs/screens/2026-10-24_cities/asphalt_main_roads.jpg` (Cairo and Riyadh from the air:
+  the asphalt roads through the districts; Riyadh at street level). The centre lines are too fine
+  to read from these angles.
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
