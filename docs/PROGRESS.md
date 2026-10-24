@@ -1335,3 +1335,17 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   is louder than Damascus.
 - Not listened to: the owner should judge the traffic's level.
 - Tests: unit 99/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The ambience loops played only their first fifth
+
+- Hunting why some city crowd players reported not playing found a fault from stage 6:
+  `Ambience.looped` set the loop end to the data's byte count / 2, right only for uncompressed
+  16-bit audio. The ambience is imported compressed (QOA: format 3): the end landed at 155 404 of
+  768 000 samples for the wind (4.9 s of 24 s) and 129 504 of 640 000 for the crowd (4 s of 20 s).
+  The wind has been repeating its first 5 seconds since stage 6, and a crowd started at a random
+  point past 4 s ran to the end of the file and stopped (3 of 4 playing in Cairo, 2 of 4 in
+  Damascus). The loop end is now the length times the mix rate.
+- After: 4 of 4 crowd players playing in both districts. The stage 6 unit test had encoded the
+  wrong rule (`loop_end == data / 2`) and measured the file's length, not the loop's: corrected;
+  a new test checks every ambience loop runs to its last sample.
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

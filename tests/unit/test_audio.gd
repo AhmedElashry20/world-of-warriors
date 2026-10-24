@@ -46,7 +46,9 @@ func test_audio_buses() -> void:
 func test_ambience_loops() -> void:
 	for path: String in [Ambience.WIND, Ambience.CROWD]:
 		var s := Ambience.looped(path) as AudioStreamWAV
-		check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD and s.loop_end == s.data.size() / 2, "%s loops" % path.get_file())
+		# (It used to expect loop_end == data / 2, true only for uncompressed 16-bit data: the
+		# compressed loops played their first fifth. test_loops_cover_the_whole_file checks the end.)
+		check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s loops" % path.get_file())
 		check(s.get_length() > 15.0, "%s is long enough not to be heard repeating (%.0f s)" % [path.get_file(), s.get_length()])
 
 
@@ -61,3 +63,12 @@ func test_city_traffic() -> void:
 	check(cairo.traffic_db() > damascus.traffic_db(), "Cairo's traffic louder than old Damascus's")
 	cairo.free()
 	damascus.free()
+
+
+## The ambience loops run over their whole length (the data is compressed: its byte count is not
+## the sample count).
+func test_loops_cover_the_whole_file() -> void:
+	for path: String in [Ambience.WIND, Ambience.CROWD, Ambience.TRAFFIC]:
+		var w := Ambience.looped(path) as AudioStreamWAV
+		var samples := int(round(w.get_length() * w.mix_rate))
+		check(w.loop_end == samples, "%s loops to its end (%d of %d samples)" % [path.get_file(), w.loop_end, samples])

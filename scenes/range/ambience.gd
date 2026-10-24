@@ -53,7 +53,10 @@ static func looped(path: String) -> AudioStream:
 		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = w.data.size() / 2
+		# In samples, from the length: the data is compressed (QOA), so its byte count is not the
+		# sample count (data / 2 put the end at a fifth of the loop: the wind repeated its first
+		# 5 s, and a crowd started past that point ran out and stopped).
+		w.loop_end = int(round(w.get_length() * w.mix_rate))
 		return w
 	return s
 
