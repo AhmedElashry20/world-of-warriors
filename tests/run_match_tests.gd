@@ -38,8 +38,10 @@ func _run() -> void:
 	_a = _make_side("ClientA", "client", port, "")
 	_b = _make_side("ClientB", "client", port, "")
 	_a.kill_feed.connect(func(k: int, v: int, h: bool) -> void: _feed_a.append([k, v, h]))
+	# (Both clients build the map in this one process, one after the other: a city district takes
+	# 6-13 s each on the reference Mac depending on its load.)
 	var joined := await _wait_until(func() -> bool:
-		return _a.local_player != null and _b.local_player != null and _a.tdm != null and _a.tdm.teams.size() == 8, 25.0)
+		return _a.local_player != null and _b.local_player != null and _a.tdm != null and _a.tdm.teams.size() == 8, 70.0)
 	check(joined, "both clients joined and see the team roster")
 	if not joined:
 		_finish()

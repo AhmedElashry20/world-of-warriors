@@ -1759,3 +1759,32 @@ Better done on an idle machine or a phone before changing the tiers.
 - Tests: unit 104/0, CITY 65/0, NET 49/0, MATCH 25/0 (one run of three failed "both clients
   joined and see the team roster" while the machine's load average was 105 from other programs;
   the two runs around it passed), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — A 360 m fighting area in the districts (was 240 m)
+
+Owner: the area is small; keep improving until the game is complete, learning from games like
+PUBG.
+- `CityMap.PLAY_HALF` 120 -> 180 m: the fighting area is a 360 m square (where the district is
+  that big). Open houses: Riyadh 10 -> 32, Cairo 97 -> 174, Damascus 67 -> 111, Dubai 29 -> 38,
+  Abu Dhabi 1 -> 2; places for bots in houses and courtyards: Riyadh 51, Cairo 239, Damascus 85,
+  Dubai 66, Abu Dhabi 7 (Qasr Al Hosn is now inside Abu Dhabi's area, with its courtyard places).
+- The bigger area brought new cases, fixed:
+  - Damascus team spawns stood against the Umayyad Mosque's wall: the mosque is built on its
+    footprint's rectangle, which reaches past the footprint where it does not fill it. Now the
+    footprint in the data is replaced by that rectangle before anything uses it
+    (`_square_great_mosques`, `_great_rect`), so spawns, streets, routes and the minimap see the
+    walls where they stand (the same cause had blocked one Damascus doorway).
+  - Bodies keep 1.6 m from a city wall's line (`_room_for_body`).
+  - An upstairs window is left out where a neighbour stands right outside it (checked per
+    window, not only at the wall's middle).
+  - The CITY route walker gets 90 s (a route that goes round a block in Dubai is ~150 m).
+- Known: the Cairo match test fails at "both clients joined" while the machine is under heavy
+  load (load average 44-105 from other programs): both clients build the district in the same
+  process one after the other (12.8-13.0 s each, the same before and after this change), the
+  process stops answering for that long and the server drops one client. On a slow phone a
+  single client could hit the same limit (30 s). Next: build a district over several frames so
+  the game keeps answering (and the loading screen can show progress). The join wait in the test
+  is now 70 s (it did not help on its own).
+- Tests: unit 104/0, CITY 67/0, NET 49/0 (one earlier run failed "client prediction agrees" under
+  the same load, the rerun passed), MATCH 25/0, matches 20/0 in Riyadh, Damascus, Dubai and Abu
+  Dhabi, Cairo as above; BOT 9/0, MOVEMENT 29/0.

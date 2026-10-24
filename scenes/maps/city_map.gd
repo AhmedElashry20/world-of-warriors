@@ -21,7 +21,7 @@ const MARGIN := 4.0
 ## The fighting area: a square this far each way from the district's middle (a 4 v 4 needs
 ## about 250 m, not a whole district); invisible walls at its edge, and the rest of the district
 ## stands round it as the city it is.
-const PLAY_HALF := 120.0
+const PLAY_HALF := 180.0
 
 var server_only := false
 var city := ""
@@ -104,6 +104,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		return
 	var size: Array = data["size"]
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
+	_square_great_mosques()
 	_play_centre = _densest_square()
 	_ground()
 	_buildings()
@@ -675,7 +676,11 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 	for k in count:
 		if String(data.get("style", "")) in ["cairene", "damascene"] and k % 2 == 0:
 			continue
-		out.append([(k + 0.5) / count * edge, y0, float(w[1]), float(w[0])])
+		var t := (k + 0.5) / count * edge
+		# Not where a neighbour stands right outside this window (near a wall's end).
+		if _in_building(a + dir * t + Vector2(dir.y, -dir.x) * 0.7):
+			continue
+		out.append([t, y0, float(w[1]), float(w[0])])
 	return out
 
 
@@ -1304,18 +1309,28 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 ## The direction of Mecca (degrees clockwise from north) from each style's city.
 const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0}
 
-## A great courtyard mosque drawn as it stands (the Umayyad Mosque in Damascus): a footprint of
-## 6000 m² or more that nearly fills its rectangle gets 12 m outer walls round an open courtyard;
-## the prayer hall along the wall towards Mecca under a gabled roof, cut by a higher transept in
-## the middle carrying an octagonal drum and dome; two-storey arcades on the courtyard's other
-## three sides; a small domed treasury on columns in the courtyard; three minarets (the middle of
-## the wall across from the prayer hall, and both ends of the prayer hall's wall). Closed like
-## every mosque (no gate: no fighting in mosques). False (nothing built) for other footprints.
-func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> bool:
+## A great mosque is built on its footprint's rectangle (see _great_rect): the footprint in the
+## data becomes that rectangle before anything else uses it, so streets, spawns, routes and the
+## minimap all see the walls where they are built.
+func _square_great_mosques() -> void:
+	for b: Dictionary in data["buildings"]:
+		if String(b["kind"]) != "mosque":
+			continue
+		var rect := _great_rect(_poly(b["poly"]))
+		if rect.is_empty():
+			continue
+		var arr: Array = []
+		for q in rect:
+			arr.append([q.x, q.y])
+		b["poly"] = arr
+
+
+## The rectangle along a footprint's longest wall that holds it, when the footprint is 6000 m² or
+## more and fills 80% of it (a great courtyard mosque's outline); empty otherwise.
+static func _great_rect(poly: PackedVector2Array) -> PackedVector2Array:
 	var area := absf(_area(poly))
 	if area < 6000.0:
-		return false
-	# The footprint's rectangle along its longest wall.
+		return PackedVector2Array()
 	var li := _longest_edge(poly)
 	var ax := (poly[(li + 1) % poly.size()] - poly[li]).normalized()
 	var ay := ax.orthogonal()
@@ -1326,11 +1341,24 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		lo = lo.min(l)
 		hi = hi.max(l)
 	if area < 0.8 * (hi.x - lo.x) * (hi.y - lo.y):
-		return false
-	var corner := func(u: float, v: float) -> Vector2: return ax * u + ay * v
-	var rect := PackedVector2Array([corner.call(lo.x, lo.y), corner.call(hi.x, lo.y), corner.call(hi.x, hi.y), corner.call(lo.x, hi.y)])
+		return PackedVector2Array()
+	var rect := PackedVector2Array([ax * lo.x + ay * lo.y, ax * hi.x + ay * lo.y, ax * hi.x + ay * hi.y, ax * lo.x + ay * hi.y])
 	if Geometry2D.is_polygon_clockwise(rect):
 		rect.reverse()
+	return rect
+
+
+## A great courtyard mosque drawn as it stands (the Umayyad Mosque in Damascus): a footprint of
+## 6000 m² or more that nearly fills its rectangle gets 12 m outer walls round an open courtyard;
+## the prayer hall along the wall towards Mecca under a gabled roof, cut by a higher transept in
+## the middle carrying an octagonal drum and dome; two-storey arcades on the courtyard's other
+## three sides; a small domed treasury on columns in the courtyard; three minarets (the middle of
+## the wall across from the prayer hall, and both ends of the prayer hall's wall). Closed like
+## every mosque (no gate: no fighting in mosques). False (nothing built) for other footprints.
+func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array) -> bool:
+	var rect := _great_rect(poly)
+	if rect.is_empty():
+		return false
 	# The side towards Mecca: the wall whose outward normal is nearest its direction.
 	var b := deg_to_rad(float(QIBLA.get(String(data.get("style", "")), 180.0)))
 	var qv := Vector2(sin(b), -cos(b))
@@ -2296,7 +2324,7 @@ func inside_depth(p: Vector2) -> float:
 ## A body fits at `p`: outside every building and half a metre from its walls, and clear of the
 ## palms' and lamps' trunks (a spawn or walking point there would be stuck).
 func _room_for_body(p: Vector2) -> bool:
-	if _in_building(p):
+	if _in_building(p) or _near_wall(p, p, 1.6):
 		return false
 	for q in _prop_spots:
 		if q.distance_squared_to(p) < 0.81:

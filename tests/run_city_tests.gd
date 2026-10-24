@@ -306,7 +306,8 @@ func _walk_route(c: Node, spot: Dictionary) -> Vector3:
 	var still := 0.0
 	var side_left := 0.0
 	var last: Vector3 = walker2.global_position
-	for i in 60 * 40:
+	# Long enough for a route that goes round a block (up to about 400 m).
+	for i in 60 * 90:
 		if wi2 >= way.size():
 			break
 		var goal: Vector3 = way[wi2]
