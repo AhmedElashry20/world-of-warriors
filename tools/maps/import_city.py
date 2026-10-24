@@ -117,13 +117,15 @@ def edge_distance(q, poly):
 
 
 def crossed_by_street(poly, streets):
-    """True when a street (not a footpath) runs more than 3 m through `poly`'s inside: a footprint
-    drawn over a road, which would block a street the map says is open."""
+    """True when a street or lane runs more than 2 m through `poly`'s inside, deeper than 1.5 m:
+    a footprint drawn over a road, or two houses merged across a lane by the machine-learned
+    outlines; either would block a street the map says is open."""
     xs = [p[0] for p in poly]
     zs = [p[1] for p in poly]
     x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
     for s in streets:
-        if s["kind"] in ("footway", "path", "steps", "cycleway"):
+        # Lanes in the old cities are often footways: they count too (not steps).
+        if s["kind"] == "steps":
             continue
         pts = s["pts"]
         inside = 0.0
@@ -138,9 +140,9 @@ def crossed_by_street(poly, streets):
                 q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
                 # Deep inside only: a street line a metre or two over a footprint's edge is the
                 # two sources not lining up exactly, not a building on the road.
-                if point_in(q, poly) and edge_distance(q, poly) > 2.0:
+                if point_in(q, poly) and edge_distance(q, poly) > 1.5:
                     inside += d / n
-        if inside > 3.0:
+        if inside > 2.0:
             return True
     return False
 
@@ -154,6 +156,8 @@ def number(v):
 
 def kind_of(tags):
     b = tags.get("building", "")
+    if b in ("roof", "canopy"):
+        return "roof"
     if tags.get("amenity") == "place_of_worship" or b in ("mosque", "church", "cathedral", "chapel", "temple"):
         return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
     if tags.get("historic") in ("castle", "fort", "fortress") or b in ("fort", "castle"):
@@ -174,6 +178,8 @@ def levels_for(tags, kind, style_levels, foot_area):
         return int(lv), lv * LEVEL_H + 0.8
     if kind == "mosque":
         return 1, 9.0
+    if kind == "roof":
+        return 1, 6.0
     if kind == "fort":
         return 2, 10.0
     # Bigger footprints in a district stand taller (shops and blocks round the old core).

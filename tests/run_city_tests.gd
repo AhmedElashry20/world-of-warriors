@@ -18,6 +18,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var city_script: GDScript = load("res://scenes/maps/city_map.gd")
+	# A map script that does not compile must fail the run, not hang it.
+	if city_script == null or not city_script.can_instantiate():
+		check(false, "city_map.gd compiles")
+		_finish()
+		return
 	for name: String in city_script.CITIES:
 		if (city_script.load_data(name) as Dictionary).is_empty():
 			continue
@@ -35,7 +40,8 @@ func _run() -> void:
 			if tried >= 40:
 				break
 			var poly: PackedVector2Array = city_script._poly(b["poly"])
-			if poly.size() < 4:
+			# Canopies (covered souqs) are open underneath by design.
+			if poly.size() < 4 or String(b["kind"]) == "roof":
 				continue
 			tried += 1
 			var mid: Vector2 = city_script._centroid(poly)
@@ -87,10 +93,12 @@ func _run() -> void:
 			length += d
 			for k in int(d):
 				var m := prev.lerp(q, (k + 0.5) / d)
-				if c._in_building(Vector2(m.x, m.z)):
+				# More than a metre in: a centre line along a narrow lane brushing a footprint's
+				# edge is the sources not lining up, not a blocked street.
+				if c.inside_depth(Vector2(m.x, m.z)) > 1.0:
 					crossings += 1
 			prev = q
-		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (edge clips only) (%d corners, %.0f m, %d m inside buildings)" % [name, r.size(), length, crossings])
+		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
 		c.queue_free()
 		await physics_frame
 	_finish()

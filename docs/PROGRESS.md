@@ -1161,3 +1161,28 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - Screens: `docs/screens/2026-10-24_cities/` cairo_mashrabiya_street, cairo_air_osm_only,
   dubai_air_osm_only, dubai_street, riyadh_street_flat_shading, riyadh_air_flat_shading.
 - Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — All five districts with their buildings
+
+- All five footprint tiles are in (the 20-minute limit cut Riyadh and Cairo short; both resumed
+  and gzip-checked: Cairo 99.7 MB, Damascus 44.4, Dubai 23.5, Abu Dhabi 16.9).
+- Districts now: Riyadh Al-Dirah 299 buildings, Cairo Al-Muizz 1533, Damascus Old City 1123,
+  Dubai Al Fahidi 355, Abu Dhabi Qasr Al Hosn 245 (OSM where mapped, footprints for the rest).
+- Covered souqs and canopies (`building=roof`, e.g. Souq Al-Srujiyya in Damascus) were solid
+  blocks closing their streets: now a roof slab over the street, open underneath.
+- Lanes: in Cairo and Damascus the machine-learned outlines merge houses across narrow lanes,
+  and those lanes are often tagged footways (which the street rule skipped): routes there ran
+  18 m and 37 m more than a metre inside buildings (54 of 55 m from footprints, checked). The
+  rule now covers every street but steps, counting points more than 1.5 m inside over 2 m. The
+  route test counts only points more than 1 m inside (a lane's centre line brushing an edge is
+  not a blocked lane): Riyadh 3 m, Cairo 8 m, Damascus 2 m, Dubai 1 m, Abu Dhabi 0 m.
+- A Godot 3 name (`get_closest_point_to_segment_2d`) broke city_map.gd and the city suite hung
+  for 15 minutes instead of failing; fixed, and the suite now fails at once when the map script
+  does not compile.
+- Plans of every district (`docs/screens/2026-10-24_cities/<city>_plan.png`: OSM buildings dark,
+  footprints light, mosques green, forts brown, canopies pale, water blue) and views:
+  cairo_air, damascus_air, damascus_street, damascus_bab_al_jabiyeh, abudhabi_air, abudhabi_street.
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+- Next: the frame rate in the biggest district (Cairo, 1533 buildings); the district's real
+  name and the map credits on screen; landmark detail (Al-Masmak, Qasr Al Hosn, the Umayyad
+  Mosque's walls stay closed).

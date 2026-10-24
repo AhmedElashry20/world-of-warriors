@@ -155,6 +155,10 @@ func _buildings() -> void:
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			st.set_material(mat)
 			tools[key] = st
+		if kind == "roof":
+			# A covered souq or a canopy: a roof slab over the street, open underneath.
+			_extrude(st, faces, poly, h - 0.3, h, false)
+			continue
 		_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque":
 			_crenellate(st, poly, h + PARAPET)
@@ -682,9 +686,28 @@ func route(from: Vector3, to: Vector3) -> Array:
 	return out
 
 
+## How far inside a building `p` is (0 outside): the distance to the nearest wall.
+func inside_depth(p: Vector2) -> float:
+	if not _in_building(p):
+		return 0.0
+	var best := INF
+	for e: Array in _boxes:
+		if not (e[0] as Rect2).grow(0.5).has_point(p):
+			continue
+		var poly: PackedVector2Array = e[1]
+		if not Geometry2D.is_point_in_polygon(p, poly):
+			continue
+		for i in poly.size():
+			var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+			best = minf(best, p.distance_to(q))
+	return best if best < INF else 0.0
+
+
 func _in_building(p: Vector2) -> bool:
 	if _boxes.is_empty():
 		for b: Dictionary in data["buildings"]:
+			if String(b["kind"]) == "roof":
+				continue
 			var poly := _poly(b["poly"])
 			var box := Rect2(poly[0], Vector2.ZERO)
 			for q in poly:
