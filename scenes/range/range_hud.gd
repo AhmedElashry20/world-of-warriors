@@ -4,6 +4,7 @@ extends CanvasLayer
 ## notices, connection status, ping and frame rate, plus a pause panel that frees the mouse.
 ## Presentation only; it never changes game state except leaving the range.
 
+const MESSAGE_TIME := 5.0
 const HITMARK_TIME := 0.28
 ## Seconds the damage direction arc stays.
 const HURT_ARC_TIME := 1.2
@@ -47,6 +48,9 @@ var _prompt: Label
 ## A real city district: its name shown for a while when it first appears, and the map data's
 ## credits in the pause panel (the data's licence asks for them where the map is seen).
 var _place: Label
+## A short message under the place title (such as the graphics being lowered), faded out.
+var _message: Label
+var _message_t := 0.0
 var _place_t := -1.0
 var _credits: Label
 
@@ -171,6 +175,15 @@ func _ready() -> void:
 	_place.add_theme_constant_override("outline_size", 8)
 	_place.modulate.a = 0.0
 	root.add_child(_place)
+	_message = UIKit.label("", &"Caption", false)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_message.offset_top = 150
+	_message.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_message.add_theme_constant_override("outline_size", 6)
+	_message.modulate.a = 0.0
+	root.add_child(_message)
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
@@ -219,8 +232,16 @@ func _on_hit(head: bool, killed: bool) -> void:
 		_notice_t = 1.2
 
 
+## Shows `text` under the place title for a few seconds.
+func message(text: String) -> void:
+	_message.text = text
+	_message_t = MESSAGE_TIME
+
+
 func _process(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
+	_message_t = maxf(_message_t - dt, 0.0)
+	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
 	var aimed: NetPlayer = session.local_player
 	_hint.modulate.a = 1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0)

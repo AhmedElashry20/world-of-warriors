@@ -17,6 +17,9 @@ var _groups := {}
 var _frames := 0
 var _window_frames := 0
 var _window_start := 0.0
+## Drawing time of the main viewport as the renderer measures it (CPU side and GPU side), summed.
+var _draw_cpu := 0.0
+var _draw_gpu := 0.0
 var _started := 0.0
 
 
@@ -31,10 +34,19 @@ func _process(dt: float) -> void:
 		if cur and cur.has_method("ping_ms") and cur.is_node_ready():
 			_r = cur
 			print("HITCH start")
+			# --wow-gfx=N: measure that graphics tier (0 low .. 3 ultra); the saved settings stay.
+			if GameState.cli.has("gfx"):
+				Settings.graphics = clampi(int(GameState.cli["gfx"]), 0, 3)
+				if GameState.cli.has("scale"):
+					Settings.render_scale = float(GameState.cli["scale"])
+				Settings.changed.emit()
+			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 			_started = Time.get_ticks_msec() / 1000.0
 		return
 	_t += dt
 	_frames += 1
+	_draw_cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
+	_draw_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	_window_frames += 1
 	if _t - _window_start >= 10.0:
 		print("HITCH window %.0f-%.0f s: %.1f fps" % [_window_start, _t, _window_frames / (_t - _window_start)])
@@ -57,6 +69,7 @@ func _process(dt: float) -> void:
 	if _t > _for:
 		if _r.get("server_tick_usec") != null:
 			print("HITCH server ticks %.0f ms per second" % (float(_r.get("server_tick_usec")) / 1000.0 / maxf(Time.get_ticks_msec() / 1000.0 - _started, 0.001)))
+		print("HITCH per frame: %.1f ms in all; drawing %.1f ms on the CPU, %.1f ms on the GPU" % [_t / _frames * 1000.0, _draw_cpu / _frames, _draw_gpu / _frames])
 		print("HITCH overall %.1f fps (keep the window in front: a hidden window is not drawn, and gives meaningless rates; --always-on-top)" % (_frames / _t))
 		_report_motion()
 		print("HITCH done")

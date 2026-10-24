@@ -14,6 +14,9 @@ var fov: float = 75.0
 var invert_y: bool = false
 ## 0 = low, 1 = medium, 2 = high, 3 = ultra (see env/quality.gd). Medium is the default.
 var graphics: int = 1
+## Lower the graphics tier by itself when a match runs too slowly (see AutoQuality); choosing a
+## tier by hand turns it off.
+var auto_graphics: bool = true
 ## Share of the screen resolution the 3D view is drawn at (0.5..1), on top of the tier's own.
 var render_scale: float = 1.0
 var master_volume: float = 0.8
@@ -46,6 +49,7 @@ func load_settings() -> void:
 	invert_y = cf.get_value("controls", "invert_y", invert_y) == true
 	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, 3)
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
+	auto_graphics = cf.get_value("video", "auto_graphics", auto_graphics) == true
 	master_volume = clampf(_num(cf.get_value("audio", "master_volume", master_volume), master_volume), 0.0, 1.0)
 	sfx_volume = clampf(_num(cf.get_value("audio", "sfx_volume", sfx_volume), sfx_volume), 0.0, 1.0)
 	ambience_volume = clampf(_num(cf.get_value("audio", "ambience_volume", ambience_volume), ambience_volume), 0.0, 1.0)
@@ -59,6 +63,7 @@ func save_settings() -> void:
 	cf.set_value("video", "fov", fov)
 	cf.set_value("video", "graphics", graphics)
 	cf.set_value("video", "render_scale", render_scale)
+	cf.set_value("video", "auto_graphics", auto_graphics)
 	cf.set_value("audio", "master_volume", master_volume)
 	cf.set_value("audio", "sfx_volume", sfx_volume)
 	cf.set_value("audio", "ambience_volume", ambience_volume)
@@ -87,6 +92,9 @@ func set_value(key: String, value: Variant) -> void:
 			invert_y = bool(value)
 		"graphics":
 			graphics = clampi(int(value), 0, 3)
+			auto_graphics = false
+		"auto_graphics":
+			auto_graphics = bool(value)
 		"render_scale":
 			render_scale = clampf(float(value), 0.5, 1.0)
 		"master_volume":

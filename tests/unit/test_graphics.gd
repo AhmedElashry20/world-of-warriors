@@ -44,3 +44,44 @@ func test_materials_load_their_maps() -> void:
 	check(ground.get_shader_parameter("use_rock") and ground.get_shader_parameter("rock_albedo") != null, "terrain has rock for the high slopes")
 	for set_name in ["ThatchedRoof001A", "corrugated_iron", "rusty_metal_02", "brown_mud_dry", "dry_riverbed_rock"]:
 		check(ResourceLoader.exists("res://assets/textures/%s/%s_diff_1k.jpg" % [set_name, set_name]), "%s is in the project" % set_name)
+
+
+## Auto graphics: five seconds under 48 fps drop one tier; at 60 fps nothing changes; never below
+## low; off when the player has chosen a tier by hand.
+func test_auto_quality() -> void:
+	var saved_tier := Settings.graphics
+	var saved_auto := Settings.auto_graphics
+	# set_value saves the player's settings file: keep it as it was.
+	var had_file := FileAccess.file_exists(Settings.PATH)
+	var file_before := FileAccess.get_file_as_bytes(Settings.PATH) if had_file else PackedByteArray()
+	var aq := AutoQuality.new()
+	aq.persist = false
+	Settings.auto_graphics = true
+	Settings.graphics = Quality.HIGH
+	aq._wait = 0.0
+	for i in 60 * 6:
+		aq._process(1.0 / 60.0)
+	check_eq(Settings.graphics, Quality.HIGH, "60 fps: the tier stays")
+	for i in 30 * 6:
+		aq._process(1.0 / 30.0)
+	check_eq(Settings.graphics, Quality.MEDIUM, "30 fps for 6 s: one tier down")
+	aq._wait = 0.0
+	for i in 30 * 30:
+		aq._process(1.0 / 30.0)
+	check_eq(Settings.graphics, Quality.LOW, "still slow: down to low, and no further")
+	Settings.graphics = Quality.HIGH
+	Settings.set_value("graphics", Quality.HIGH)
+	check(not Settings.auto_graphics, "choosing a tier by hand turns auto off")
+	aq._wait = 0.0
+	for i in 30 * 6:
+		aq._process(1.0 / 30.0)
+	check_eq(Settings.graphics, Quality.HIGH, "auto off: the tier stays")
+	aq.free()
+	Settings.graphics = saved_tier
+	Settings.auto_graphics = saved_auto
+	if had_file:
+		var f := FileAccess.open(Settings.PATH, FileAccess.WRITE)
+		f.store_buffer(file_before)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))

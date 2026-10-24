@@ -13,6 +13,8 @@ var _sens_val: Label
 var _fov_val: Label
 var _vol_val: Label
 var _scale_val: Label
+var _gfx: OptionButton
+var _auto: CheckBox
 
 
 func _ready() -> void:
@@ -35,6 +37,7 @@ func _ready() -> void:
 	gfx.selected = Settings.graphics
 	gfx.item_selected.connect(func(i: int) -> void: Settings.set_value("graphics", i))
 	gfx_row.add_child(gfx)
+	_gfx = gfx
 
 	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
 	_fov = _slider("settings.fov", 60.0, 100.0, 1.0, Settings.fov, "fov")
@@ -42,6 +45,13 @@ func _ready() -> void:
 	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
 	_slider("settings.sfx_volume", 0.0, 1.0, 0.05, Settings.sfx_volume, "sfx_volume")
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
+
+	var auto := CheckBox.new()
+	auto.text = "settings.gfx_auto"
+	auto.button_pressed = Settings.auto_graphics
+	auto.toggled.connect(func(on: bool) -> void: Settings.set_value("auto_graphics", on))
+	add_child(auto)
+	_auto = auto
 
 	var inv := CheckBox.new()
 	inv.text = "settings.invert_y"
@@ -88,6 +98,11 @@ func _slider(key: String, lo: float, hi: float, step: float, value: float, setti
 
 
 func _refresh_values() -> void:
+	# The tier and the auto box can change from a match (AutoQuality lowers the tier).
+	if _gfx and _gfx.selected != Settings.graphics:
+		_gfx.select(Settings.graphics)
+	if _auto:
+		_auto.set_pressed_no_signal(Settings.auto_graphics)
 	if _sens_val:
 		_sens_val.text = Loc.num(_sens.value * 100.0)
 		_fov_val.text = Loc.num(_fov.value) + "°"

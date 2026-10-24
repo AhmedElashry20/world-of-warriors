@@ -1626,3 +1626,24 @@ Owner's question: why can't we go up inside the houses?
   server tick time, not by fps.
 - Tests: unit 102/0 (new: far bots), CITY 49/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo and
   Riyadh), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Automatic graphics: a match that runs slowly lowers the tier by itself
+
+- Found: the graphics tier is what limits a district match on this Mac, not the CPU (the earlier
+  probe compared tiers one after another inside one match, low during the shader compiling of the
+  first seconds, which hid it). Cairo TDM, each tier from the start, 30 s, alternated:
+  low 56.1 / 57.9 fps, medium 43.6 / 38.6, high (one run) 32.8. With the bots' models hidden or
+  their animation stopped the rate hardly moved (37 / 39 vs 35-38), and 200 m building chunks
+  (198-207 draw calls instead of 288-309) did not change it either. The machine was busy with the
+  owner's other programs (load average 12-25) all along: single runs vary by +-5 fps.
+- `AutoQuality` (in every match with a UI): after 8 s, any 5 s under 48 fps lowers the tier one
+  step (down to low), saves it and shows "the game was running slowly: graphics lowered to ..."
+  under the place title for 5 s (new `RangeHud.message`). Setting `auto_graphics` (default on;
+  a check box in Settings); choosing a tier by hand turns it off.
+- Run: Cairo TDM starting on high: 33.6 fps -> lowered to medium -> 44.3 -> lowered to low ->
+  52-54 fps for the rest. (That run saved graphics=0 in this Mac's settings file, which did not
+  exist before; removed again so the owner's game starts as before, on medium with auto on.)
+- No screenshot: the menu showcase does not open Settings, and the message lasts 5 s in a match.
+- Tests: unit 103/0 (new: auto quality: stays at 60 fps, one step at 30 fps, never below low, off
+  after a manual choice; the test puts the settings file back as it was), CITY 49/0, NET 49/0,
+  MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

@@ -246,6 +246,9 @@ func _ready() -> void:
 		_hud = RangeHud.new()
 		_hud.session = self
 		add_child(_hud)
+		var auto := AutoQuality.new()
+		auto.hud = _hud
+		add_child(auto)
 		if TouchControls.wanted():
 			touch = TouchControls.new()
 			_hud.add_child(touch)
