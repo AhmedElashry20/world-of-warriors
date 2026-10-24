@@ -56,5 +56,6 @@ Score popups (+100, +150 headshot), multi-kill and streak calls; three kills in 
 dying put up a UAV for the team (every enemy on the minimap for 20 s); five call a mortar
 barrage (up to three shells on where the enemies stand, warned 3.5 s ahead, red rings on the
 minimap; a roof keeps you safe, mosques are never shelled); killed, the view turns to
-the killer and a card shows who, with what, from how far and their health left. Bots are labelled
+the killer and a card shows who, with what, from how far and their health left. In the modes with a respawn, a
+killcam then plays the last 2.4 s before the kill again from over the killer's shoulder. Bots are labelled
 as bots.

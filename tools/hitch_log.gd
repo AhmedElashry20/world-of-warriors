@@ -102,6 +102,32 @@ func _process(dt: float) -> void:
 			me6.global_position = Vector3(c.x + 14.0, me6.global_position.y, c.y)
 			_r.set("_look_yaw", PI * 0.5)
 			_r.set("_look_pitch", -0.12)
+	# --wow-hitch-killcam=<s>: staged for a look at the killcam: from 2 s before, the nearest enemy
+	# bot stands 8 m in front of the host's player facing it, fires three shots at it over the
+	# last second (shown as any remote shot) and at <s> kills it.
+	if GameState.cli.has("hitch-killcam"):
+		var kt := float(GameState.cli["hitch-killcam"])
+		var me7: NetPlayer = _r.get("local_player")
+		var tdm7: TdmMatch = _r.get("tdm")
+		if me7 and tdm7 and _t >= kt - 2.0 and _t - dt < kt + 0.01:
+			var foe: NetPlayer = null
+			for id in _r.get("players"):
+				if tdm7.enemies(1, id) and (foe == null or _r.players[id].global_position.distance_to(me7.global_position) < foe.global_position.distance_to(me7.global_position)):
+					foe = _r.players[id]
+			if foe:
+				var ahead := Basis(Vector3.UP, me7.yaw) * Vector3.FORWARD
+				foe.global_position = me7.global_position + ahead * 8.0
+				var to_me := me7.eye_position() - foe.eye_position()
+				foe.yaw = atan2(-to_me.x, -to_me.z)
+				foe.pitch = atan2(to_me.y, Vector2(to_me.x, to_me.z).length())
+				foe.velocity = Vector3.ZERO
+				for k in 3:
+					var when := kt - 0.9 + k * 0.4
+					if _t >= when and _t - dt < when:
+						var from := foe.eye_position()
+						_r.call("_show_remote_shot", foe.peer_id, from, me7.eye_position() + Vector3(randf_range(-0.2, 0.2), -0.3, 0), 0, Vector3.UP, 0, true)
+				if _t >= kt and _t - dt < kt:
+					_r.call("_damage", foe.peer_id, foe, me7, 999.0, false)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

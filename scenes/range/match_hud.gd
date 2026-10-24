@@ -295,7 +295,9 @@ static func _ahead(sa: Array, sb: Array) -> bool:
 func _draw_markers() -> void:
 	var m: TdmMatch = session.tdm
 	var cam := get_viewport().get_camera_3d()
-	if m == null or cam == null:
+	# (Not over the killcam's replay: the live teammates are elsewhere.)
+	var kc: Killcam = session.get("killcam")
+	if m == null or cam == null or (kc and kc.playing):
 		return
 	var mine := m.team_of(_me())
 	var font := get_theme_default_font()

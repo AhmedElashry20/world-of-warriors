@@ -178,6 +178,8 @@ var bots_passive := false
 var bots_hold_fire := false
 ## After falling in an operation: the camera following a teammate (UI runs only).
 var spectate: SpectateCam
+## Killed in a team match: the last seconds again from over the killer's shoulder (UI runs only).
+var killcam: Killcam
 ## The round's supply drop: where it comes down (Vector3.INF: none yet), and the server's clock.
 var airdrop_at := Vector3.INF
 var _airdrop_clock := 0.0
@@ -336,6 +338,9 @@ func _ready() -> void:
 		spectate = SpectateCam.new()
 		spectate.session = self
 		add_child(spectate)
+		killcam = Killcam.new()
+		killcam.session = self
+		add_child(killcam)
 		var flag_view := FlagView.new()
 		flag_view.session = self
 		add_child(flag_view)
@@ -2004,6 +2009,9 @@ func _note_killer(killer: int, victim: int) -> void:
 		for s: Array in strikes:
 			if absi(int(s[1]) - now) < 1000 and local_player and local_player.global_position.distance_to(s[0]) < GrenadeSim.OUTER + MORTAR_SPREAD:
 				killed_by_mortar = true
+		# The killcam, in the modes with a respawn (an operation watches a teammate instead).
+		if killcam and killed_by != 0 and not killed_by_mortar and tdm and match_mode != "op":
+			killcam.start(killed_by, victim)
 
 
 func _target_states() -> Array:
@@ -2231,6 +2239,8 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		return
 	var p: NetPlayer = players.get(shooter)
 	var muzzle := p.muzzle_position() if p else origin
+	if killcam:
+		killcam.note_shot(shooter, muzzle, end)
 	for id in players:
 		var hit: NetPlayer = players[id]
 		if hit != p and end.distance_to(hit.global_position + Vector3(0, 1.0, 0)) < 1.2:

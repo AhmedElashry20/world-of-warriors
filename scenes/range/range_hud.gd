@@ -370,7 +370,8 @@ func _process(dt: float) -> void:
 		elif not p.alive and session.get("match_mode") == "op":
 			_center.text = tr("range.out_this_round")
 		elif not p.alive and _killer_card(p) != "":
-			_center.text = _killer_card(p)
+			var kc: Killcam = session.get("killcam")
+			_center.text = (tr("range.killcam") + "\n" if kc and kc.playing else "") + _killer_card(p)
 		elif not p.alive:
 			_center.text = tr("range.down")
 		elif p.knocked:

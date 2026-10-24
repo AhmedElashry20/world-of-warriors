@@ -2257,3 +2257,32 @@ Owner: learn from Call of Duty too, not only PUBG.
   firing (not kept in the suite): passed 3 of 3. So `BotBrain.objective` is left to Hardpoint.
 - No game code changed; no screenshots.
 - Tests: DOM 7/0.
+
+### Same day — Killcam (Call of Duty)
+
+- `scenes/range/killcam.gd` (`Killcam`, made with the UI): everyone's pose (feet, yaw, pitch, eye
+  height, prone, alive, held weapon) is recorded 20 times a second, 5 s kept, and so are the shots
+  seen (`note_shot` from `_show_remote_shot`). Killed in a mode with a respawn (not an operation,
+  not by a mortar), 0.4 s later the last 2.4 s before the kill play again: the local player's
+  camera is held (`NetPlayer.camera_held`) over the killer's shoulder (2 m behind, 0.55 m right,
+  0.25 m up, along its recorded aim); two stand-in soldiers play the killer and the local player
+  (the victim falls when it died); the killer's shots come again as tracers and flashes; the live
+  players are hidden (`NetPlayer.replay_hidden`) and teammate markers are not drawn; the death
+  card reads "KILLCAM" above it. When the player is back (or the killer gone) all is given back.
+- Stall found and removed: the first killcam froze a frame for about 140 ms (measured 2 of 3
+  runs, also at 40 s into a match, so not the start-up stalls). Bisected: not making the stand-ins
+  (made once at the start now anyway), not the camera switch (the player's own camera is moved
+  now anyway): putting on the team camo loaded its textures then. The two stand-ins are now drawn
+  once, tiny, in front of the view after spawning, one in each team's camo; after that 3 runs of 3
+  showed no stall (largest frame 68 ms, the machine's load).
+- Bug found by the new test: on a client the kill RPC can arrive before the snapshot that has the
+  player down, and the killcam stopped at once ("alive"); it now ignores "alive" until it starts.
+- Tool: `--wow-hitch-killcam=<s>` (staged: the nearest enemy bot 8 m in front, facing the player,
+  three shots, then the kill). Shot: docs/shots/killcam.png (Riyadh, from over bot 5's shoulder
+  at the player's stand-in; "KILLCAM" over the death card).
+- New suite tests/run_killcam_tests.gd (server and client over ENet; the client is given a
+  killcam by hand since tests run without UI): poses recorded; killed by an enemy bot the killcam
+  plays showing it; view held, two stand-ins, live players hidden; the view 2.1 m from the
+  killer's head; back in play everything is restored.
+- Tests: unit 117/0, KILLCAM 6/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET
+  49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.

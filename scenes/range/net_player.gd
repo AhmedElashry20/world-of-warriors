@@ -97,6 +97,10 @@ var hit_at := 0
 
 var _visual: Node3D
 var _soldier: SoldierModel
+## Kept out of sight while a killcam replays (stand-ins show the players then).
+var replay_hidden := false
+## The camera is placed by someone else (the killcam) and left alone here.
+var camera_held := false
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
 var _smooth := Vector3.ZERO
@@ -480,7 +484,7 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
-	_visual.visible = (alive or _down) and not is_local
+	_visual.visible = (alive or _down) and not is_local and not replay_hidden
 	if _down:
 		# The bodies fall in world space; the model's own transform stays where it died.
 		return
@@ -506,7 +510,7 @@ func _process(dt: float) -> void:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
-	if camera:
+	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it
 		# stable through a long frame.
 		var left := minf(dt, 0.1)

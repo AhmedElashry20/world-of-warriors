@@ -326,3 +326,4 @@ mode.op,Operation,عملية قتالية
 mode.dom,Domination,سيطرة
 mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
+range.killcam,KILLCAM,لقطة القتل
