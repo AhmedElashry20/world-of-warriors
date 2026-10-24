@@ -1055,3 +1055,54 @@ Next (owner's request): jumping through windows, then more moves.
   reached it. A race in the test: it now waits for both. Three runs since: 25/0 each. The
   temporary counters are removed.
 - Tests: unit 96/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Real Arab city districts: the pipeline and Riyadh Al-Dirah
+
+The owner asked for real Arab cities in the maps, with their real names: Cairo, Riyadh, Damascus,
+Dubai and the UAE, and approved downloading the map data (OpenStreetMap, and Microsoft's
+building footprints: about 250 MB for the five tiles). A whole city is millions of buildings, so
+each map is one real district: Riyadh Al-Dirah (Al-Masmak, Souq Al-Zal), Cairo Al-Muizz Street,
+Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi Qasr Al Hosn.
+
+- Sources and licence: OpenStreetMap (Overpass export: streets with Arabic names, named
+  buildings, mosques, forts, gates, walls, water) and Microsoft Global ML Building Footprints
+  (the buildings OSM lacks), both ODbL 1.0: allowed in a game with attribution (added to
+  CREDITS.md and docs/ASSETS.md; the derived map files are under ODbL). No satellite imagery or
+  commercial maps (their terms forbid it). No official site plans were found online (searched
+  the UNESCO and heritage sources).
+- What OSM has: Riyadh 43 buildings / 161 streets (dense fabric missing), Cairo 244 / 658,
+  Damascus 468 / 134 (43 with heights), Dubai 340 / 274, Abu Dhabi 206 / 553 (121 with heights).
+- `tools/maps/import_city.py`: one district file per city (`data/maps/<city>.json`): local metres,
+  buildings with heights (OSM height / levels, else the footprint's estimate, else the style's
+  floors, taller for big footprints), kinds (house, mosque, fort, commercial, public), streets at
+  their widths with names, walls, gates, water; a footprint whose centre is inside an OSM
+  building is dropped as a duplicate.
+- `CityMap` (scenes/maps/city_map.gd): builds the district: flat ground, footprints extruded with
+  a parapet, regional materials (Najdi plaster; Cairo, Damascus, Gulf and modern sets), windows
+  per floor by style (small and high in Najdi, bands of glass in modern Abu Dhabi), none on walls
+  against a neighbour, a door on the longest wall; mosques with a dome and a minaret and listed
+  in `no_combat` (no fighting in mosques); city walls; streets as strips; water; chunked by 100 m
+  for culling; one collision body; invisible walls at the edge; walking points every 12 m
+  along streets (none inside buildings); team spawns at opposite ends. Wired into the range
+  (`--wow-map=riyadh` etc., in MAPS), bots patrol the street points (straight lines between them
+  for now). The minimap covers the map's own extent (it was fixed at 135 m: black in a city).
+- `tools/city_showcase.gd` (`--wow-city-shots=<dir>`): the district from the air (its own camera,
+  no haze, near plane 2 m) and from the street at each landmark.
+- First tries, fixed: a pale square over the district (a terrain material on a flat plane, then
+  the desert haze from 600 m up); the streets vanishing from the air (depth precision); a street
+  view from inside the grand mosque (the inside test only looked near a footprint's first corner);
+  windows invisible (wound the wrong way).
+- Riyadh Al-Dirah now: 347 buildings (43 OSM, 304 footprints, 72 duplicates dropped), 161 streets,
+  the old wall, Al-Thumairi gate, 910 x 829 m. The old fabric shows in the north-west; some blocks
+  stay empty (real squares and car parks, and places the footprints miss).
+- Downloads: the 20-minute limit cut the Riyadh tile short (69.5 of 73.8 MB); resumed and checked
+  (gzip test). The other four are still downloading.
+- Tests: unit 98/0 (new test_city: every city builds the same twice, both teams have spawns, no
+  walking point inside a building, Arabic names, credits; mosques in the no-combat list), NET
+  49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+- Screens: `docs/screens/2026-10-24_cities/` (riyadh_city_air_osm_only, riyadh_city_air,
+  riyadh_city_top, street views).
+- Next: the other four districts when their tiles are in; facade detail per style (Najdi
+  crenellations and triangle vents, Gulf wind towers, Cairo mashrabiya, Damascus ablaq stripes);
+  bots following the street graph; the map's real name on the loading and scores screens with
+  the credits.

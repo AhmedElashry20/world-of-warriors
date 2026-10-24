@@ -1,0 +1,105 @@
+extends Node
+## Views of a city district for screenshots:
+##   godot --path . --resolution 1280x720 -- --wow-host --wow-map=riyadh --wow-city-shots=<dir>
+## city_air (the whole district from above, at an angle), city_top (straight down), then from the
+## street: the player stands at the street point nearest each named landmark (gates, mosques,
+## forts, named buildings; up to six) and looks at it.
+
+var _dir := ""
+
+
+func _ready() -> void:
+	_dir = String(GameState.cli.get("city-shots", ""))
+	DirAccess.make_dir_recursive_absolute(_dir)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	get_window().always_on_top = true
+	DisplayServer.window_move_to_foreground()
+	var city := r.map as CityMap
+	if city == null:
+		print("CITY SHOTS: not a city map")
+		get_tree().quit()
+		return
+	var bot := {"yaw": 0.0, "pitch": 0.0}
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		f.yaw = bot["yaw"]
+		f.pitch = bot["pitch"]
+		return f
+	await _wait(3.0)
+	var size: Array = city.data["size"]
+	var half := Vector2(size[0], size[1]) * 0.5
+	# From the air: a camera of our own, then back to the player's.
+	var cam := Camera3D.new()
+	cam.far = 4000.0
+	# High up: a near plane at 3 cm would leave no depth precision for the streets 400 m away.
+	cam.near = 2.0
+	cam.fov = 60.0
+	# Without the desert haze: from 400 m up it would wash the whole district out.
+	var world_env := get_viewport().world_3d.environment
+	if world_env == null:
+		var we := r.find_children("*", "WorldEnvironment", true, false)
+		world_env = (we[0] as WorldEnvironment).environment if not we.is_empty() else null
+	if world_env:
+		var clear := world_env.duplicate() as Environment
+		clear.fog_enabled = false
+		clear.volumetric_fog_enabled = false
+		cam.environment = clear
+	add_child(cam)
+	cam.global_position = Vector3(-half.x * 0.9, maxf(half.x, half.y) * 0.75, half.y * 0.9)
+	cam.look_at(Vector3(0, 0, 0))
+	cam.current = true
+	await _wait(1.0)
+	await _shot("city_air")
+	cam.global_position = Vector3(0, maxf(half.x, half.y) * 1.9, 0.01)
+	cam.look_at(Vector3.ZERO, Vector3.FORWARD)
+	await _wait(0.6)
+	await _shot("city_top")
+	cam.queue_free()
+	(r.local_player as NetPlayer).camera.current = true
+	var marks: Array = []
+	for g: Dictionary in city.data["gates"]:
+		marks.append([g.get("name", ""), Vector2(g["at"][0], g["at"][1])])
+	for b: Dictionary in city.data["buildings"]:
+		if String(b.get("name", "")) != "" or String(b["kind"]) in ["mosque", "fort"]:
+			marks.append([String(b.get("name", b["kind"])), CityMap._centroid(CityMap._poly(b["poly"]))])
+	var n := 0
+	for m: Array in marks:
+		if n >= 6:
+			break
+		var at: Vector2 = m[1]
+		var best := Vector3.INF
+		for w in city.waypoints:
+			var d := Vector2(w.x, w.z).distance_to(at)
+			if d > 14.0 and d < 70.0 and (best == Vector3.INF or d < Vector2(best.x, best.z).distance_to(at)):
+				best = w
+		if best == Vector3.INF:
+			continue
+		var p: NetPlayer = r.local_player
+		p.global_position = best + Vector3(0, 0.05, 0)
+		p.velocity = Vector3.ZERO
+		var look := Vector3(at.x, 6.0, at.y) - (best + Vector3(0, 1.62, 0))
+		bot["yaw"] = atan2(-look.x, -look.z)
+		bot["pitch"] = clampf(asin(look.normalized().y), -0.3, 0.6)
+		await _wait(1.2)
+		var label := String(m[0]).to_lower().replace(" ", "_").replace("'", "")
+		await _shot("street_%d_%s" % [n, label.left(30)])
+		n += 1
+	print("CITY SHOTS DONE %s: %d buildings, %d landmarks shot" % [city.title(false), city.data["buildings"].size(), n])
+	get_tree().quit()
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func _shot(shot_name: String) -> void:
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(_dir.path_join(shot_name + ".png"))

@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Builds a city district map file from open map data:
+
+    python3 -I tools/maps/import_city.py <city> <osm.json> <buildings.csv.gz> <out.json>
+
+<city> is one of CITIES below (its real name, the district and its bounds). The sources are:
+  * OpenStreetMap (an Overpass export with `out tags geom`): streets with their names, named
+    and tagged buildings, mosques, forts, gates, city walls, water. (c) OpenStreetMap
+    contributors, ODbL 1.0.
+  * Microsoft Global ML Building Footprints (one quadkey tile, csv.gz of GeoJSON lines):
+    the footprints OSM does not have. ODbL 1.0.
+A footprint is dropped when its centre lies inside an OSM building (OSM is kept: it has tags).
+
+Output (JSON, metres, X east and Z south of the district centre, as Godot's -Z is north):
+  {"city", "city_ar", "district", "district_ar", "style", "size": [w, d],
+   "buildings": [{"poly": [[x, z], ...], "levels": n, "height": m, "kind", "name", "name_ar",
+                  "src": "osm" | "ms"}],
+   "streets": [{"pts": [[x, z], ...], "width": m, "kind", "name", "name_ar"}],
+   "walls": [{"pts": ..., "height": m}], "gates": [{"at": [x, z], "name", "name_ar"}],
+   "water": [{"poly": ...}], "credits": [...]}
+Building kinds: house, mosque, fort, commercial, tower, public. Heights come from OSM
+(height, building:levels), else the footprint's estimate, else the district's style.
+"""
+import gzip
+import json
+import math
+import sys
+
+CITIES = {
+    "riyadh": {"city": "Riyadh", "city_ar": "الرياض", "district": "Al-Dirah", "district_ar": "الديرة",
+               "bbox": (24.6270, 46.7080, 24.6345, 46.7170), "style": "najdi", "levels": 2},
+    "cairo": {"city": "Cairo", "city_ar": "القاهرة", "district": "Al-Muizz Street", "district_ar": "شارع المعز",
+              "bbox": (30.0440, 31.2565, 30.0545, 31.2665), "style": "cairene", "levels": 4},
+    "damascus": {"city": "Damascus", "city_ar": "دمشق", "district": "Old City", "district_ar": "دمشق القديمة",
+                 "bbox": (33.5080, 36.3010, 33.5140, 36.3100), "style": "damascene", "levels": 2},
+    "dubai": {"city": "Dubai", "city_ar": "دبي", "district": "Al Fahidi", "district_ar": "الفهيدي",
+              "bbox": (25.2610, 55.2950, 25.2660, 55.3020), "style": "gulf", "levels": 2},
+    "abudhabi": {"city": "Abu Dhabi", "city_ar": "أبوظبي", "district": "Qasr Al Hosn", "district_ar": "قصر الحصن",
+                 "bbox": (24.4790, 54.3500, 24.4860, 54.3600), "style": "gulf_modern", "levels": 6},
+}
+
+STREET_WIDTH = {"motorway": 18.0, "trunk": 16.0, "primary": 14.0, "primary_link": 8.0, "secondary": 12.0,
+                "secondary_link": 7.0, "tertiary": 10.0, "tertiary_link": 6.0, "residential": 7.0,
+                "unclassified": 7.0, "living_street": 5.0, "service": 5.0, "pedestrian": 6.0, "footway": 3.0,
+                "path": 2.5, "steps": 3.0, "track": 4.0, "cycleway": 2.5}
+LEVEL_H = 3.4
+
+
+class Frame:
+    """Local metres round the bounds' centre."""
+
+    def __init__(self, bbox):
+        s, w, n, e = bbox
+        self.lat0 = (s + n) / 2
+        self.lon0 = (w + e) / 2
+        self.kx = 111320.0 * math.cos(math.radians(self.lat0))
+        self.kz = 110540.0
+        self.bbox = bbox
+
+    def xz(self, lat, lon):
+        return [round((lon - self.lon0) * self.kx, 2), round(-(lat - self.lat0) * self.kz, 2)]
+
+    def inside(self, lat, lon):
+        s, w, n, e = self.bbox
+        return s <= lat <= n and w <= lon <= e
+
+    def size(self):
+        s, w, n, e = self.bbox
+        return [round((e - w) * self.kx, 1), round((n - s) * self.kz, 1)]
+
+
+def area(poly):
+    a = 0.0
+    for i in range(len(poly)):
+        x1, z1 = poly[i]
+        x2, z2 = poly[(i + 1) % len(poly)]
+        a += x1 * z2 - x2 * z1
+    return abs(a) / 2
+
+
+def centre(poly):
+    return [sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)]
+
+
+def point_in(pt, poly):
+    x, z = pt
+    inside = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, zi = poly[i]
+        xj, zj = poly[j]
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi + 1e-12) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def open_ring(pts):
+    return pts[:-1] if len(pts) > 3 and pts[0] == pts[-1] else pts
+
+
+def number(v):
+    try:
+        return float(str(v).split(";")[0].replace("m", "").strip())
+    except ValueError:
+        return None
+
+
+def kind_of(tags):
+    b = tags.get("building", "")
+    if tags.get("amenity") == "place_of_worship" or b in ("mosque", "church", "cathedral", "chapel", "temple"):
+        return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
+    if tags.get("historic") in ("castle", "fort", "fortress") or b in ("fort", "castle"):
+        return "fort"
+    if b in ("commercial", "retail", "office", "hotel", "parking", "train_station", "supermarket"):
+        return "commercial"
+    if b in ("public", "government", "school", "university", "hospital", "civic", "museum"):
+        return "public"
+    return "house"
+
+
+def levels_for(tags, kind, style_levels, foot_area):
+    h = number(tags.get("height", ""))
+    lv = number(tags.get("building:levels", ""))
+    if h:
+        return max(1, round(h / LEVEL_H)), h
+    if lv:
+        return int(lv), lv * LEVEL_H + 0.8
+    if kind == "mosque":
+        return 1, 9.0
+    if kind == "fort":
+        return 2, 10.0
+    # Bigger footprints in a district stand taller (shops and blocks round the old core).
+    lv = style_levels + (1 if foot_area > 600 else 0) + (1 if foot_area > 1500 else 0)
+    return lv, lv * LEVEL_H + 0.8
+
+
+def main():
+    city, osm_path, ms_path, out_path = sys.argv[1:5]
+    meta = CITIES[city]
+    fr = Frame(meta["bbox"])
+    osm = json.load(open(osm_path, encoding="utf-8"))
+    buildings, streets, walls, gates, water = [], [], [], [], []
+    for el in osm.get("elements", []):
+        tags = el.get("tags", {})
+        geom = el.get("geometry")
+        name, name_ar = tags.get("name:en", ""), tags.get("name:ar", tags.get("name", ""))
+        if el["type"] == "node" and tags.get("historic") == "city_gate" and fr.inside(el["lat"], el["lon"]):
+            gates.append({"at": fr.xz(el["lat"], el["lon"]), "name": name, "name_ar": name_ar})
+            continue
+        if el["type"] != "way" or not geom:
+            continue
+        pts = [fr.xz(g["lat"], g["lon"]) for g in geom]
+        if "building" in tags and len(pts) >= 4:
+            poly = open_ring(pts)
+            kind = kind_of(tags)
+            lv, h = levels_for(tags, kind, meta["levels"], area(poly))
+            buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
+                              "name": name, "name_ar": name_ar, "src": "osm"})
+        elif "highway" in tags and tags["highway"] in STREET_WIDTH:
+            w = number(tags.get("width", "")) or STREET_WIDTH[tags["highway"]]
+            streets.append({"pts": pts, "width": w, "kind": tags["highway"], "name": name, "name_ar": name_ar})
+        elif tags.get("historic") == "citywalls" or tags.get("barrier") == "city_wall":
+            walls.append({"pts": pts, "height": number(tags.get("height", "")) or 8.0, "name": name, "name_ar": name_ar})
+        elif tags.get("historic") == "city_gate":
+            gates.append({"at": centre(open_ring(pts)), "name": name, "name_ar": name_ar})
+        elif tags.get("natural") == "water" or tags.get("waterway") in ("riverbank", "canal"):
+            water.append({"poly": open_ring(pts)})
+    osm_polys = [b["poly"] for b in buildings]
+    kept = dropped = 0
+    with gzip.open(ms_path, "rt", encoding="utf-8") as f:
+        for line in f:
+            feat = json.loads(line)
+            ring = feat["geometry"]["coordinates"][0]
+            lon, lat = ring[0]
+            if not fr.inside(lat, lon):
+                continue
+            poly = open_ring([fr.xz(p[1], p[0]) for p in ring])
+            if len(poly) < 3 or area(poly) < 12.0:
+                continue
+            c = centre(poly)
+            if any(point_in(c, op) for op in osm_polys):
+                dropped += 1
+                continue
+            est = feat.get("properties", {}).get("height", -1)
+            tags = {"height": est} if isinstance(est, (int, float)) and est > 0 else {}
+            lv, h = levels_for(tags, "house", meta["levels"], area(poly))
+            buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": "house",
+                              "name": "", "name_ar": "", "src": "ms"})
+            kept += 1
+    out = {k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")}
+    out.update({"size": fr.size(), "buildings": buildings, "streets": streets, "walls": walls,
+                "gates": gates, "water": water,
+                "credits": ["Map data (c) OpenStreetMap contributors, ODbL 1.0 - openstreetmap.org/copyright",
+                            "Building footprints: Microsoft Global ML Building Footprints, ODbL 1.0"]})
+    json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    n_osm = sum(1 for b in buildings if b["src"] == "osm")
+    print(f"{city}: {len(buildings)} buildings ({n_osm} OSM, {kept} footprints, {dropped} duplicates dropped), "
+          f"{len(streets)} streets, {len(walls)} walls, {len(gates)} gates, {len(water)} water, size {out['size']} m")
+
+
+if __name__ == "__main__":
+    main()

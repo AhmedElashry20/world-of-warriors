@@ -28,7 +28,7 @@ signal kill_feed(killer: int, victim: int, head: bool)
 signal primary_chosen(index: int, now: bool)
 
 const PROTOCOL := 7
-const MAPS := ["range", "town"]
+const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
 const SNAPSHOT_EVERY := 2
@@ -332,6 +332,8 @@ func _add_bot(id: int) -> void:
 func _bot_spawn(i: int) -> Vector3:
 	if map_name == "range":
 		return BOT_SPAWNS[i % BOT_SPAWNS.size()]
+	if map is CityMap:
+		return (map as CityMap).spawn_point(i * 7 + randi() % 5)
 	# Town: the four gates.
 	var gates := [Vector3(0, 0.1, 70), Vector3(0, 0.1, -70), Vector3(70, 0.1, 0), Vector3(-70, 0.1, 0)]
 	return gates[i % gates.size()] + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2))
@@ -356,6 +358,8 @@ func _balance_bots() -> void:
 ## spawning at once gets one point each.
 func _team_spawn(team: int) -> Vector3:
 	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
+	if map is CityMap and not (map as CityMap).team_spawns[team].is_empty():
+		points = (map as CityMap).team_spawns[team]
 	var best: Vector3 = points[0]
 	var best_score := -INF
 	for pt: Vector3 in points:
@@ -391,6 +395,8 @@ func _run_bots(dt: float) -> void:
 	if map is TownMap:
 		patrol = (map as TownMap).waypoints
 		route = Townsfolk.route
+	elif map is CityMap:
+		patrol = (map as CityMap).waypoints
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
@@ -1582,6 +1588,13 @@ func _build_world() -> void:
 		var spots: Array[Vector3] = []
 		spots.assign(town.waypoints)
 		townsfolk.setup(mode != "client", not is_server_only(), spots, town.stall_spots, town.bench_spots, 99)
+	elif map_name in CityMap.CITIES:
+		# A real district of an Arab city from its map file (OpenStreetMap and building footprints).
+		var district := CityMap.new()
+		district.name = "Map"
+		add_child(district)
+		district.build(map_name, is_server_only())
+		map = district
 	else:
 		_build_range()
 	if not is_server_only():

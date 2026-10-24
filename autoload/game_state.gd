@@ -63,6 +63,10 @@ func _ready() -> void:
 			var shots: Node = load("res://tools/town_showcase.gd").new()
 			shots.name = "TownShowcase"
 			add_child.call_deferred(shots)
+		if cli.has("city-shots"):
+			var city_shots: Node = load("res://tools/city_showcase.gd").new()
+			city_shots.name = "CityShowcase"
+			add_child.call_deferred(city_shots)
 		if cli.has("showcase"):
 			var show: Node = load("res://tools/range_showcase.gd").new()
 			show.name = "RangeShowcase"

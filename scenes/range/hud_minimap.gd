@@ -12,6 +12,9 @@ const RANGE := 55.0
 ## Metres per image pixel, and the half-size of the area imaged.
 const PX := 0.6
 const EXTENT := 135.0
+## This map's extent and pixel size (metres), set when the map is first seen.
+var _extent := EXTENT
+var _px := PX
 const ROWS_PER_FRAME := 12
 ## Gunfire shows an enemy on the map this long (msec).
 const SHOT_SHOWN := 2500
@@ -35,8 +38,8 @@ func _ready() -> void:
 
 
 ## Image pixel for a world point (x east, y south: north is up).
-static func to_pixel(world: Vector3) -> Vector2:
-	return Vector2((world.x + EXTENT) / PX, (world.z + EXTENT) / PX)
+static func to_pixel(world: Vector3, extent := EXTENT, px := PX) -> Vector2:
+	return Vector2((world.x + extent) / px, (world.z + extent) / px)
 
 
 ## Colour of the map at a spot whose highest surface is `h` metres up (or none: -INF).
@@ -56,7 +59,10 @@ func _process(_dt: float) -> void:
 	var map: Node = session.get("map") if session else null
 	if map and map != _for_map:
 		_for_map = map
-		_side = int(EXTENT * 2.0 / PX)
+		# A big map (a city district) covers its own extent with coarser pixels, about 900 a side.
+		_extent = float(map.call("minimap_extent")) if map.has_method("minimap_extent") else EXTENT
+		_px = maxf(PX, _extent * 2.0 / 900.0)
+		_side = int(_extent * 2.0 / _px)
 		_img = Image.create(_side, _side, false, Image.FORMAT_RGB8)
 		_img.fill(Color(0.6, 0.5, 0.37))
 		_heights.resize(_side * _side)
@@ -72,8 +78,8 @@ func _build_rows(n: int) -> void:
 	var end := mini(_row + n, _side)
 	for y in range(_row, end):
 		for x in _side:
-			var wx := -EXTENT + (x + 0.5) * PX
-			var wz := -EXTENT + (y + 0.5) * PX
+			var wx := -_extent + (x + 0.5) * _px
+			var wz := -_extent + (y + 0.5) * _px
 			var q := PhysicsRayQueryParameters3D.create(Vector3(wx, 60.0, wz), Vector3(wx, -10.0, wz), 1)
 			var hit := space.intersect_ray(q)
 			var h: float = (hit["position"] as Vector3).y if not hit.is_empty() else -10.0
@@ -103,15 +109,15 @@ func _draw() -> void:
 	if p == null or _tex == null or p.camera == null:
 		return
 	var h := deg_to_rad(HudCompass.heading(p.camera.global_basis))
-	var scale_px := SIZE / (RANGE * 2.0) * PX
+	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
-	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position))
+	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _extent, _px))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.08, 0.85))
 	draw_set_transform_matrix(xf)
 	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var mark := func(world: Vector3, col: Color, r: float) -> void:
-		var sp := xf * to_pixel(world)
+		var sp := xf * to_pixel(world, _extent, _px)
 		if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
 			draw_circle(sp, r + 1.5, Color(0, 0, 0, 0.6))
 			draw_circle(sp, r, col)

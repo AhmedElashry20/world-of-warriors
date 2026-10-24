@@ -1,0 +1,515 @@
+class_name CityMap
+extends Node3D
+## A real district of an Arab city, built from its map file (data/maps/<city>.json, made by
+## tools/maps/import_city.py from OpenStreetMap and Microsoft's building footprints, both ODbL):
+## its streets at their real widths and with their names, every building on its real footprint
+## at its height, city walls and gates, water. The ground is flat (these old cores are). Heights
+## and the whole layout are fixed by the file, so a server and its clients build the same world.
+##
+## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
+## mosques: they are closed, and their footprints are listed for the game to keep fights out).
+
+const CITIES := ["riyadh", "cairo", "damascus", "dubai", "abudhabi"]
+const DATA := "res://data/maps/%s.json"
+## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
+const CHUNK := 100.0
+const PARAPET := 0.7
+## Room left round the district edge (the playable ground ends at an invisible wall).
+const MARGIN := 4.0
+
+var server_only := false
+var city := ""
+var data: Dictionary = {}
+## Footprints (PackedVector2Array, X and Z) of mosques: no fighting there.
+var no_combat: Array[PackedVector2Array] = []
+## Points along the streets, for bots and townsfolk to walk between, and spawn ends per team.
+var waypoints: PackedVector3Array = []
+var team_spawns: Array = [[], []]
+var _half := Vector2(200, 200)
+## Each building's bounds and footprint, for quick inside tests.
+var _boxes: Array = []
+var _openings: StandardMaterial3D
+
+
+static func load_data(city_name: String) -> Dictionary:
+	var f := FileAccess.open(DATA % city_name, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+func build(city_name: String, dedicated: bool) -> void:
+	city = city_name
+	server_only = dedicated
+	data = load_data(city_name)
+	if data.is_empty():
+		push_error("CityMap: no map file for %s" % city_name)
+		return
+	var size: Array = data["size"]
+	_half = Vector2(float(size[0]), float(size[1])) * 0.5
+	_ground()
+	_buildings()
+	_walls()
+	if not server_only:
+		_streets()
+		_water()
+	_bounds()
+	_waypoints()
+
+
+## The district's real name, e.g. "الرياض — الديرة".
+func title(arabic: bool) -> String:
+	if arabic:
+		return "%s — %s" % [data.get("city_ar", ""), data.get("district_ar", "")]
+	return "%s — %s" % [data.get("city", ""), data.get("district", "")]
+
+
+func spawn_point(i: int) -> Vector3:
+	return waypoints[i % waypoints.size()] if not waypoints.is_empty() else Vector3(0, 0.1, 0)
+
+
+## Half the side of the square the minimap covers.
+func minimap_extent() -> float:
+	return maxf(_half.x, _half.y) + MARGIN
+
+
+## True when `at` stands inside a mosque's footprint.
+func in_no_combat(at: Vector3) -> bool:
+	for poly in no_combat:
+		if Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), poly):
+			return true
+	return false
+
+
+# --- Materials ----------------------------------------------------------------
+
+## Walls, monuments and ground for the district's style.
+func _style_materials() -> Dictionary:
+	match String(data.get("style", "najdi")):
+		"cairene":
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.84, 0.7)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "cobblestone_square"}
+		"damascene":
+			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(0.92, 0.86, 0.76)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.9, 0.88, 0.84)), "ground": "cobblestone_square"}
+		"gulf":
+			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(0.97, 0.93, 0.85)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
+		"gulf_modern":
+			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
+	return {"wall": MapKit.building("clay_plaster", 2.2, "2k"),
+		"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "gravelly_sand"}
+
+
+# --- Ground -------------------------------------------------------------------
+
+func _ground() -> void:
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 1)
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(_half.x * 2.0 + 40.0, 2.0, _half.y * 2.0 + 40.0)
+	shape.shape = box
+	shape.position = Vector3(0, -1.0, 0)
+	body.add_child(shape)
+	if server_only:
+		return
+	var mi := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(_half.x * 2.0 + 40.0, _half.y * 2.0 + 40.0)
+	mi.mesh = plane
+	var ground := _style_materials()["ground"] as String
+	mi.material_override = MapKit.pbr(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k")
+	add_child(mi)
+
+
+# --- Buildings ----------------------------------------------------------------
+
+## Every footprint extruded to its height, with a parapet round flat roofs; mosques also get a
+## dome and a minaret. One mesh per (chunk, material) and one collision body for all of them.
+func _buildings() -> void:
+	var mats := _style_materials()
+	var tools := {}
+	var faces := PackedVector3Array()
+	for b: Dictionary in data["buildings"]:
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var h: float = b["height"]
+		var kind: String = b["kind"]
+		var mat: Material = mats["stone"] if kind in ["mosque", "fort", "worship", "public"] else mats["wall"]
+		var c := _centroid(poly)
+		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
+		var st: SurfaceTool = tools.get(key)
+		if st == null and not server_only:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_material(mat)
+			tools[key] = st
+		_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+		if not server_only:
+			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
+			var sw: SurfaceTool = tools.get(key_w)
+			if sw == null:
+				sw = SurfaceTool.new()
+				sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+				sw.set_material(_openings_material())
+				tools[key_w] = sw
+			_facade(sw, poly, h, int(b["levels"]), kind)
+		if kind == "mosque":
+			no_combat.append(poly)
+			if not server_only:
+				_mosque_top(st, poly, h)
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var trimesh := ConcavePolygonShape3D.new()
+	trimesh.set_faces(faces)
+	shape.shape = trimesh
+	body.add_child(shape)
+	for key: String in tools:
+		var st: SurfaceTool = tools[key]
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		add_child(mi)
+
+
+## Walls round `poly` (counter-clockwise seen from above, in X/Z) from y0 to y1, a flat roof
+## and, with `parapet`, a low wall standing round the roof's edge. Faces go into the mesh (when
+## `st` is given) and into `faces` for collision.
+func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y0: float, y1: float, parapet: bool) -> void:
+	var top := y1 + (PARAPET if parapet else 0.0)
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var p0 := Vector3(a.x, y0, a.y)
+		var p1 := Vector3(b.x, y0, b.y)
+		var p2 := Vector3(b.x, top, b.y)
+		var p3 := Vector3(a.x, top, a.y)
+		_quad(st, faces, p0, p1, p2, p3)
+	var tris := Geometry2D.triangulate_polygon(poly)
+	for k in range(0, tris.size(), 3):
+		var t := [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]]
+		var roof := PackedVector3Array([Vector3(t[0].x, y1, t[0].y), Vector3(t[1].x, y1, t[1].y), Vector3(t[2].x, y1, t[2].y)])
+		faces.append_array(roof)
+		if st:
+			for v in roof:
+				st.set_color(Color.WHITE)
+				st.add_vertex(v)
+	if parapet and st:
+		# The parapet's inner face, a little in from the edge (walking on the roof hits it).
+		var inner := Geometry2D.offset_polygon(poly, -0.25)
+		if inner.size() == 1:
+			var ip: PackedVector2Array = inner[0]
+			for i in ip.size():
+				var a := ip[i]
+				var b := ip[(i + 1) % ip.size()]
+				_quad(st, PackedVector3Array(), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(a.x, top, a.y), Vector3(b.x, top, b.y))
+
+
+func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
+	var tri := PackedVector3Array([p0, p2, p1, p0, p3, p2])
+	faces.append_array(tri)
+	if st:
+		for v in tri:
+			st.set_color(Color.WHITE)
+			st.add_vertex(v)
+
+
+## A dome over the middle of a mosque's roof and a minaret at the corner furthest from it.
+func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
+	var c := _centroid(poly)
+	var r := clampf(sqrt(absf(_area(poly))) * 0.28, 2.0, 9.0)
+	var rings := 6
+	var segs := 16
+	for i in rings:
+		var a0 := PI * 0.5 * i / rings
+		var a1 := PI * 0.5 * (i + 1) / rings
+		for j in segs:
+			var b0 := TAU * j / segs
+			var b1 := TAU * (j + 1) / segs
+			var v := func(a: float, bb: float) -> Vector3: return Vector3(c.x + cos(a) * cos(bb) * r, h + sin(a) * r, c.y + cos(a) * sin(bb) * r)
+			_quad(st, PackedVector3Array(), v.call(a0, b1), v.call(a0, b0), v.call(a1, b0), v.call(a1, b1))
+	var far := poly[0]
+	for p in poly:
+		if p.distance_to(c) > far.distance_to(c):
+			far = p
+	var m := far.lerp(c, 0.12)
+	var mr := 1.3
+	var mh := h + maxf(14.0, h * 1.6)
+	for j in segs:
+		var b0 := TAU * j / segs
+		var b1 := TAU * (j + 1) / segs
+		var q0 := Vector2(cos(b0), sin(b0)) * mr + m
+		var q1 := Vector2(cos(b1), sin(b1)) * mr + m
+		_quad(st, PackedVector3Array(), Vector3(q1.x, 0, q1.y), Vector3(q0.x, 0, q0.y), Vector3(q0.x, mh, q0.y), Vector3(q1.x, mh, q1.y))
+		# A pointed cap.
+		var tip := Vector3(m.x, mh + 3.0, m.y)
+		for v in [Vector3(q1.x, mh, q1.y), Vector3(q0.x, mh, q0.y), tip]:
+			st.set_color(Color.WHITE)
+			st.add_vertex(v)
+
+
+## Windows and a door on each building, by the district's style: [window width, height, sill
+## above the floor, spacing along the wall]. Najdi windows are small and high; Gulf ones have
+## shutters; Cairo and Damascus are taller; modern towers get bands of glass.
+const WINDOWS := {
+	"najdi": [0.7, 0.8, 1.5, 3.6], "gulf": [0.9, 1.3, 0.9, 3.2], "cairene": [1.0, 1.7, 0.8, 3.0],
+	"damascene": [0.9, 1.5, 0.9, 3.2], "gulf_modern": [2.6, 2.0, 0.6, 3.0],
+}
+
+
+func _openings_material() -> StandardMaterial3D:
+	if _openings == null:
+		_openings = StandardMaterial3D.new()
+		_openings.vertex_color_use_as_albedo = true
+		_openings.roughness = 0.35
+		_openings.metallic_specular = 0.7
+	return _openings
+
+
+## Dark openings a hand's width in front of the walls: a window per floor every few metres along
+## each wall long enough, none on walls against a neighbour (they cannot be seen), and a door
+## on the longest wall. Vertex colours: window glass and shutters, door wood.
+func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String) -> void:
+	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
+	var floors := clampi(levels, 1, 40)
+	var floor_h := h / floors if kind != "mosque" else h
+	var longest := 0
+	var longest_len := 0.0
+	var n := poly.size()
+	for i in n:
+		var len_i := poly[i].distance_to(poly[(i + 1) % n])
+		if len_i > longest_len:
+			longest_len = len_i
+			longest = i
+	var glass := Color(0.09, 0.08, 0.07) if String(data.get("style", "")) != "gulf_modern" else Color(0.18, 0.24, 0.28)
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := b.distance_to(a)
+		if edge < 2.2:
+			continue
+		var dir := (b - a) / edge
+		var out := Vector2(dir.y, -dir.x)
+		var mid := (a + b) * 0.5
+		if _in_building(mid + out * 1.2):
+			continue
+		var count := floori((edge - 1.0) / float(w[3]))
+		for f in floors:
+			var y0: float = f * floor_h + float(w[2])
+			if y0 + float(w[1]) > h - 0.3:
+				break
+			for k in count:
+				var t := (k + 0.5) / count * edge
+				if i == longest and f == 0 and absf(t - edge * 0.5) < 1.6:
+					continue
+				_opening(st, a + dir * t, dir, out, float(w[0]), y0, float(w[1]), glass)
+		if i == longest and kind != "mosque":
+			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
+
+
+## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
+func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
+	var c := at + out * 0.03
+	var l := c - dir * width * 0.5
+	var r := c + dir * width * 0.5
+	var n3 := Vector3(out.x, 0, out.y)
+	for v: Vector3 in [Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(r.x, y0 + height, r.y),
+			Vector3(l.x, y0, l.y), Vector3(r.x, y0 + height, r.y), Vector3(l.x, y0 + height, l.y)]:
+		st.set_color(col)
+		st.set_normal(n3)
+		st.add_vertex(v)
+
+
+# --- Walls, streets, water ------------------------------------------------------
+
+## City walls: thick bands along their lines, crenellated; gates are gaps already in the data.
+func _walls() -> void:
+	var mats := _style_materials()
+	var st: SurfaceTool = null
+	if not server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_material(mats["stone"])
+	var faces := PackedVector3Array()
+	for w: Dictionary in data["walls"]:
+		var pts: Array = w["pts"]
+		var h: float = w["height"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.2:
+				continue
+			var side := (b - a).normalized().orthogonal() * 1.0
+			var quad := PackedVector2Array([a - side, b - side, b + side, a + side])
+			_extrude(st, faces, quad, 0.0, h, false)
+	if faces.is_empty():
+		return
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var trimesh := ConcavePolygonShape3D.new()
+	trimesh.set_faces(faces)
+	shape.shape = trimesh
+	body.add_child(shape)
+	if st:
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		add_child(mi)
+
+
+## Streets as flat strips at their real widths, a few centimetres over the ground: paving for
+## main and pedestrian streets, packed earth for lanes in the old styles.
+func _streets() -> void:
+	var paved := MapKit.pbr("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72))
+	var road := MapKit.pbr("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42))
+	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf"]
+	var tools := {}
+	for s: Dictionary in data["streets"]:
+		var kind: String = s["kind"]
+		var mat: Material = paved if (old or kind in ["pedestrian", "footway", "steps", "living_street"]) else road
+		var pts: Array = s["pts"]
+		var half: float = float(s["width"]) * 0.5
+		var y := 0.03 if mat == road else 0.025
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.05:
+				continue
+			var key := "%d_%d_%d" % [floori(a.x / CHUNK), floori(a.y / CHUNK), mat.get_instance_id()]
+			var st: SurfaceTool = tools.get(key)
+			if st == null:
+				st = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_material(mat)
+				tools[key] = st
+			var side := (b - a).normalized().orthogonal() * half
+			# A little past each end so joints have no gaps.
+			var along := (b - a).normalized() * half * 0.5
+			var q := [a - along - side, b + along - side, b + along + side, a - along + side]
+			for k: int in [0, 2, 1, 0, 3, 2]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(q[k].x, y, q[k].y))
+	for key: String in tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (tools[key] as SurfaceTool).commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+func _water() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.16, 0.36, 0.42)
+	mat.metallic = 0.3
+	mat.roughness = 0.08
+	for w: Dictionary in data["water"]:
+		var poly := _poly(w["poly"])
+		if poly.size() < 3:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_material(mat)
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for k in range(0, tris.size(), 3):
+			for idx: int in [tris[k], tris[k + 2], tris[k + 1]]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(poly[idx].x, 0.04, poly[idx].y))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		add_child(mi)
+
+
+# --- Play area ------------------------------------------------------------------
+
+## Invisible walls round the district's edge.
+func _bounds() -> void:
+	var body := StaticBody3D.new()
+	add_child(body)
+	for s: Vector4 in [Vector4(0, -_half.y - MARGIN, _half.x * 2.0 + 20.0, 1.0), Vector4(0, _half.y + MARGIN, _half.x * 2.0 + 20.0, 1.0),
+			Vector4(-_half.x - MARGIN, 0, 1.0, _half.y * 2.0 + 20.0), Vector4(_half.x + MARGIN, 0, 1.0, _half.y * 2.0 + 20.0)]:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(s.z, 30.0, s.w)
+		shape.shape = box
+		shape.position = Vector3(s.x, 15.0, s.y)
+		body.add_child(shape)
+
+
+## Points every 12 m along the streets (inside the district, clear of buildings), and each
+## team's spawns at opposite ends along the district's longer side.
+func _waypoints() -> void:
+	var space := PackedVector3Array()
+	for s: Dictionary in data["streets"]:
+		if String(s["kind"]) in ["steps", "footway", "path"]:
+			continue
+		var pts: Array = s["pts"]
+		var carry := 0.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d := a.distance_to(b)
+			var t := carry
+			while t < d:
+				var p := a.lerp(b, t / d)
+				if absf(p.x) < _half.x - 2.0 and absf(p.y) < _half.y - 2.0 and not _in_building(p):
+					space.append(Vector3(p.x, 0.1, p.y))
+				t += 12.0
+			carry = t - d
+	waypoints = space
+	var long_x := _half.x >= _half.y
+	var ends: Array = [[], []]
+	for p in waypoints:
+		var v := p.x / _half.x if long_x else p.z / _half.y
+		if v < -0.55:
+			ends[0].append(p)
+		elif v > 0.55:
+			ends[1].append(p)
+	team_spawns = ends
+
+
+func _in_building(p: Vector2) -> bool:
+	if _boxes.is_empty():
+		for b: Dictionary in data["buildings"]:
+			var poly := _poly(b["poly"])
+			var box := Rect2(poly[0], Vector2.ZERO)
+			for q in poly:
+				box = box.expand(q)
+			_boxes.append([box, poly])
+	for e: Array in _boxes:
+		if (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
+
+
+# --- Helpers ------------------------------------------------------------------
+
+static func _poly(arr: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p: Array in arr:
+		out.append(Vector2(p[0], p[1]))
+	return out
+
+
+static func _centroid(poly: PackedVector2Array) -> Vector2:
+	var c := Vector2.ZERO
+	for p in poly:
+		c += p
+	return c / poly.size()
+
+
+static func _area(poly: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in poly.size():
+		a += poly[i].cross(poly[(i + 1) % poly.size()])
+	return a * 0.5
