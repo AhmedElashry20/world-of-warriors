@@ -212,6 +212,8 @@ func _ready() -> void:
 	root.add_child(UIKit.full_rect(match_hud))
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
+	session.tag_taken.connect(func(confirmed: bool) -> void:
+		_popup(tr("range.kill_confirmed") if confirmed else tr("range.kill_denied")))
 	session.uav_started.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1

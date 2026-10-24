@@ -303,3 +303,8 @@ match.dom_goal,"Hold the flags: first to {n} points","امسك الأعلام: �
 range.host_dom,Domination,سيطرة على الأعلام
 range.dom_in,Domination: {place},سيطرة: {place}
 range.killed_by,"Killed by {name} — {gun}, {m} m — {hp} health left","قتلك {name} — {gun}، من {m} م — باقي له {hp} صحة"
+item.tag,dog tag,الشارة
+range.kill_confirmed,+1  Kill confirmed,+1  قتلة متأكدة
+range.kill_denied,Kill denied,منعت القتلة
+match.kc_goal,"Pick up the enemies' tags: first to {n}","لم شارات الأعداء: أول فريق يوصل {n}"
+range.kc_in,Kill Confirmed: {place},تأكيد القتل: {place}

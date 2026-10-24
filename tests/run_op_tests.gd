@@ -51,6 +51,8 @@ func _run() -> void:
 	# Vests and first-aid kits lie about too: a vest takes 35% off a shot and wears; a kit heals.
 	var kinds: Array = server._pickups.values().map(func(pk: Dictionary) -> int: return int(pk["kind"]))
 	check(kinds.has(server.KIND_VEST) and kinds.has(server.KIND_MEDKIT), "vests and first-aid kits lie about the area")
+	var client_kinds: Array = client._pickups.values().map(func(pk: Dictionary) -> int: return int(pk["kind"]))
+	check(client_kinds.has(server.KIND_VEST) and client_kinds.has(server.KIND_MEDKIT), "the client sees them too (they were left off clients before)")
 	var tester: Node = server.players[client.multiplayer.get_unique_id()]
 	for pid: int in server._pickups.keys():
 		if int(server._pickups[pid]["kind"]) == server.KIND_VEST:

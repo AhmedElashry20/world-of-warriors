@@ -132,6 +132,8 @@ func _process(dt: float) -> void:
 				_phase.text = tr("match.last_standing")
 			elif session.get("dom") != null:
 				_phase.text = Loc.fmt("match.dom_goal", {"n": m.limit()})
+			elif session.get("match_mode") == "kc":
+				_phase.text = Loc.fmt("match.kc_goal", {"n": m.limit()})
 			else:
 				_phase.text = Loc.fmt("match.first_to", {"n": m.rules.score_limit})
 	var d: Domination = session.get("dom")

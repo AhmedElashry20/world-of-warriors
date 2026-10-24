@@ -22,6 +22,8 @@ extends Node3D
 signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
 signal hit_confirmed(head: bool, killed: bool)
+## Kill Confirmed: the local player picked up a tag (true: confirmed, false: denied).
+signal tag_taken(confirmed: bool)
 ## A team's UAV went up (see _set_uav).
 signal uav_started(team: int)
 ## Team match: someone was killed (for the kill feed).
@@ -56,7 +58,7 @@ const MAP_HALF := 75.0
 const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres", "res://data/weapons/shotgun.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
-const MATCH_MODES := ["ffa", "tdm", "op", "dom"]
+const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc"]
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -66,6 +68,9 @@ const LOOT_MAX := 60
 ## Pickup kinds that are not weapons (weapon kinds are catalog indices), and a kit's healing.
 const KIND_VEST := 100
 const KIND_MEDKIT := 101
+## Kill Confirmed: the tag a fallen player of team 0 / team 1 drops.
+const KIND_TAG0 := 102
+const KIND_TAG1 := 103
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 const DROP_HEIGHT := 90.0
@@ -84,6 +89,9 @@ const UAV_STREAK := 3
 const UAV_TIME := 20.0
 ## Domination: the score that wins.
 const DOM_LIMIT := 150
+## Kill Confirmed: the score that wins, and how near a tag must be to be picked up (metres).
+const KC_LIMIT := 40
+const TAG_REACH := 1.4
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -404,11 +412,14 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	if match_mode == "tdm" or match_mode == "op" or match_mode == "dom":
+	if match_mode in ["tdm", "op", "dom", "kc"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		if match_mode == "dom":
 			tdm.kills_score = false
 			tdm.score_limit = DOM_LIMIT
+		if match_mode == "kc":
+			tdm.kills_score = false
+			tdm.score_limit = KC_LIMIT
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
@@ -565,6 +576,15 @@ func _run_bots(dt: float) -> void:
 				continue
 			step = dt * 2.0
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
+		# Kill Confirmed: tags lying within 30 m are worth running over (to confirm or to deny).
+		if match_mode == "kc":
+			var tags := PackedVector3Array()
+			for pid: int in _pickups:
+				var tk: int = _pickups[pid]["kind"]
+				if (tk == KIND_TAG0 or tk == KIND_TAG1) and (_pickups[pid]["pos"] as Vector3).distance_to(brain.body.global_position) < 30.0:
+					tags.append(_pickups[pid]["pos"])
+			if not tags.is_empty() and not brain.target:
+				bot_patrol = tags
 		# Domination: go for the flags the team does not hold (all of them once it holds all).
 		if dom:
 			var goals := PackedVector3Array()
@@ -628,6 +648,24 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		mi.material_override = m
 		mi.position = at
 		root.add_child(mi)
+	if kind == KIND_TAG0 or kind == KIND_TAG1:
+		# A dog tag standing up, in the colour of the fallen's side as the viewer sees it (blue:
+		# a teammate's, to deny; red: an enemy's, to confirm), glowing so it is seen.
+		var mine := tdm.team_of(multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) if tdm else 0
+		var col := Color("5aa0d8") if kind - KIND_TAG0 == mine else Color("d0614b")
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.22, 0.32, 0.02)
+		mi.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 1.5
+		mi.material_override = m
+		mi.rotation = Vector3(0, 0, -PI * 0.5)
+		root.add_child(mi)
+		return
 	if kind == KIND_VEST:
 		add_box.call(Vector3(0.42, 0.05, 0.55), Vector3.ZERO, Color(0.33, 0.34, 0.22))
 		add_box.call(Vector3(0.34, 0.03, 0.4), Vector3(0, 0.035, 0), Color(0.27, 0.28, 0.18))
@@ -770,6 +808,7 @@ func _server_tick(dt: float) -> void:
 		var started := tdm.tick(dt)
 		_tick_zone(dt, started)
 		_tick_dom(dt, started)
+		_tick_tags()
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
 			for id in players:
@@ -945,6 +984,10 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		v.respawn_left = INF
 	var gun: WeaponSim = v.loadout.weapons[v.loadout.primary]
 	_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
+	# Kill Confirmed (Call of Duty): the fallen drop their tag; an enemy picking it up confirms the
+	# kill (a point), a teammate picking it up denies it.
+	if match_mode == "kc" and tdm and tdm.phase == TdmMatch.Phase.PLAYING and tdm.team_of(v.peer_id) >= 0:
+		_drop_pickup(KIND_TAG0 + tdm.team_of(v.peer_id), 0, 0, v.global_position + Vector3(0, 0.6, 0))
 	if tdm:
 		tdm.on_kill(attacker_id, v.peer_id)
 		_rpc_kill.rpc(attacker_id, v.peer_id, head)
@@ -1004,7 +1047,7 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
 func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
-	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and kind != KIND_VEST and kind != KIND_MEDKIT):
+	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in [KIND_VEST, KIND_MEDKIT, KIND_TAG0, KIND_TAG1]):
 		return
 	var pid := _next_pickup
 	_next_pickup += 1
@@ -1184,7 +1227,7 @@ func _pickup_visual(kind: int) -> Node3D:
 	var root := Node3D.new()
 	# In the tree before it is built: the rifle's parts are measured in world space.
 	add_child(root)
-	if kind == KIND_VEST or kind == KIND_MEDKIT:
+	if kind in [KIND_VEST, KIND_MEDKIT, KIND_TAG0, KIND_TAG1]:
 		_kit_visual(root, kind)
 		return root
 	if weapon_datas[kind].id == "shotgun":
@@ -1200,7 +1243,8 @@ func _pickup_visual(kind: int) -> Node3D:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_pickup_add(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
-	if kind >= 0 and kind < weapon_datas.size():
+	# (Weapons, and the kinds that are not: vests and kits were left off clients before.)
+	if (kind >= 0 and kind < weapon_datas.size()) or kind in [KIND_VEST, KIND_MEDKIT, KIND_TAG0, KIND_TAG1]:
 		_add_pickup(pid, kind, ammo, reserve, at, yaw)
 
 
@@ -1215,6 +1259,8 @@ func pickup_name_key(kind: int) -> String:
 		return "item.vest"
 	if kind == KIND_MEDKIT:
 		return "item.medkit"
+	if kind == KIND_TAG0 or kind == KIND_TAG1:
+		return "item.tag"
 	return weapon_datas[kind].name_key
 
 
@@ -1686,6 +1732,44 @@ func _tick_dom(dt: float, started: int) -> void:
 			if Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
 				at[i][t] += 1
 	tdm.add_points(dom.tick(dt, at))
+
+
+## Server, Kill Confirmed: anyone alive walking over a tag picks it up (no button): an enemy of
+## the fallen confirms the kill and scores a point for the team, a teammate denies it.
+func _tick_tags() -> void:
+	if match_mode != "kc" or tdm.phase != TdmMatch.Phase.PLAYING:
+		return
+	for pid: int in _pickups.keys():
+		var pk: Dictionary = _pickups[pid]
+		var kind: int = pk["kind"]
+		if kind != KIND_TAG0 and kind != KIND_TAG1:
+			continue
+		var at: Vector3 = pk["pos"]
+		for id in players:
+			var p: NetPlayer = players[id]
+			if not p.alive or p.knocked or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > TAG_REACH:
+				continue
+			var tag_team := kind - KIND_TAG0
+			var team := tdm.team_of(id)
+			if team < 0:
+				continue
+			_remove_pickup(pid)
+			_rpc_pickup_remove.rpc(pid)
+			var confirmed := team != tag_team
+			if confirmed:
+				var earned := PackedInt32Array([0, 0])
+				earned[team] = 1
+				tdm.add_points(earned)
+			_rpc_tag.rpc(id, confirmed)
+			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+				tag_taken.emit(confirmed)
+			break
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_tag(id: int, confirmed: bool) -> void:
+	if id == multiplayer.get_unique_id():
+		tag_taken.emit(confirmed)
 
 
 ## How many players and bots are alive on each team.

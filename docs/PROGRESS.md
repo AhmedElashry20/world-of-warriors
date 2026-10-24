@@ -2094,3 +2094,23 @@ Owner: learn from Call of Duty too, not only PUBG.
 - MATCH suite, new check: killed by an enemy bot, A's death screen knows who. (The first version
   picked an enemy bot that was alive; after the UAV check none was: fixed.)
 - Tests: unit 113/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 20/0, DOM 5/0.
+
+### Same day — Kill Confirmed (Call of Duty); vests and kits now reach clients
+
+- New match mode "kc" (`--wow-match=kc`; main menu: "Kill Confirmed: <city>", a fourth button per
+  district): a kill alone does not score; the fallen drop a glowing tag (red to the viewer if it
+  is an enemy's, blue if a teammate's). Walking over it picks it up (no button, within 1.4 m): an
+  enemy of the fallen confirms the kill and scores a point for the team ("+1 kill confirmed"), a
+  teammate denies it ("kill denied"); first to 40 wins. Bots with nobody to fight run over tags
+  lying within 30 m.
+- Bug found while adding it: clients only accepted pickups that were weapons, so the vests and
+  first-aid kits of combat operations (step 5) were on the server and the host but never shown to
+  joined players. Clients now take every pickup kind. OP suite, new check: "the client sees them
+  too".
+- Shots: docs/shots/kill_confirmed_hud.png (Riyadh: "pick up the enemies' tags: first to 40", three
+  kills and still 0-0), docs/shots/menu_modes.png (four modes per district).
+- New suite tests/run_kc_tests.gd (server and client over ENet): a kill alone does not score; the
+  fallen enemy drops a tag; the client sees it; walking over it confirms the kill (a point);
+  picking up a teammate's tag denies it (no point to anyone).
+- Tests: unit 113/0, KC 6/0, OP 21/0, DOM 5/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0,
+  MOVEMENT 29/0.
