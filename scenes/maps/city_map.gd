@@ -29,6 +29,8 @@ var _half := Vector2(200, 200)
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
 var _openings: StandardMaterial3D
+## Wind towers built ([centre, half side, top]): their slots are cut in with the openings.
+var _towers: Array = []
 ## The street network as a graph (nodes at the streets' corners, links along them), for routes.
 var _graph := AStar3D.new()
 
@@ -156,6 +158,14 @@ func _buildings() -> void:
 		_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque":
 			_crenellate(st, poly, h + PARAPET)
+		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
+		# every machine picks the same).
+		var foot := absf(_area(poly))
+		var towers_new := false
+		if st and String(data.get("style", "")) == "gulf" and kind == "house" and foot > 50.0 and foot < 500.0 \
+				and posmod(int(c.x * 7.0 + c.y * 13.0), 3) == 0:
+			_wind_tower(st, faces, poly, h)
+			towers_new = true
 		if not server_only:
 			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
 			var sw: SurfaceTool = tools.get(key_w)
@@ -165,6 +175,8 @@ func _buildings() -> void:
 				sw.set_material(_openings_material())
 				tools[key_w] = sw
 			_facade(sw, poly, h, int(b["levels"]), kind)
+			if towers_new:
+				_tower_slots(sw, _towers[_towers.size() - 1])
 		if kind == "mosque":
 			no_combat.append(poly)
 			if not server_only:
@@ -181,7 +193,6 @@ func _buildings() -> void:
 	body.add_child(shape)
 	for key: String in tools:
 		var st: SurfaceTool = tools[key]
-		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
@@ -209,6 +220,7 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 		if st:
 			for v in roof:
 				st.set_color(Color.WHITE)
+				st.set_normal(Vector3.UP)
 				st.add_vertex(v)
 	if parapet and st:
 		# The parapet's inner face, a little in from the edge (walking on the roof hits it).
@@ -221,12 +233,24 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 				_quad(st, PackedVector3Array(), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(a.x, top, a.y), Vector3(b.x, top, b.y))
 
 
+## One triangle with its own flat normal (the same handedness as _quad).
+func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	for v in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
 func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
 	var tri := PackedVector3Array([p0, p2, p1, p0, p3, p2])
 	faces.append_array(tri)
 	if st:
+		# Flat: each face its own normal (smoothing across a wall's edge rounds the buildings).
+		var n := (p3 - p0).cross(p1 - p0).normalized()
 		for v in tri:
 			st.set_color(Color.WHITE)
+			st.set_normal(n)
 			st.add_vertex(v)
 
 
@@ -259,9 +283,7 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 		_quad(st, PackedVector3Array(), Vector3(q1.x, 0, q1.y), Vector3(q0.x, 0, q0.y), Vector3(q0.x, mh, q0.y), Vector3(q1.x, mh, q1.y))
 		# A pointed cap.
 		var tip := Vector3(m.x, mh + 3.0, m.y)
-		for v in [Vector3(q1.x, mh, q1.y), Vector3(q0.x, mh, q0.y), tip]:
-			st.set_color(Color.WHITE)
-			st.add_vertex(v)
+		_tri(st, Vector3(q1.x, mh, q1.y), Vector3(q0.x, mh, q0.y), tip, Color.WHITE)
 
 
 ## Windows and a door on each building, by the district's style: [window width, height, sill
@@ -297,7 +319,20 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		if len_i > longest_len:
 			longest_len = len_i
 			longest = i
-	var glass := Color(0.09, 0.08, 0.07) if String(data.get("style", "")) != "gulf_modern" else Color(0.18, 0.24, 0.28)
+	var style := String(data.get("style", ""))
+	var glass := Color(0.09, 0.08, 0.07) if style != "gulf_modern" else Color(0.18, 0.24, 0.28)
+	# Damascus: the mosques' and public buildings' walls in bands of dark and pale stone (ablaq).
+	if style == "damascene" and kind in ["mosque", "public", "worship"]:
+		for band in int(minf(h, 9.0) / 0.9):
+			var y := 0.45 + band * 0.9
+			for i in n:
+				var a2 := poly[i]
+				var b2 := poly[(i + 1) % n]
+				var e2 := a2.distance_to(b2)
+				if e2 < 0.5:
+					continue
+				var d2 := (b2 - a2) / e2
+				_opening(st, (a2 + b2) * 0.5, d2, Vector2(d2.y, -d2.x), e2, y, 0.42, Color(0.22, 0.2, 0.19))
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
@@ -318,6 +353,11 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				var t := (k + 0.5) / count * edge
 				if i == longest and f == 0 and absf(t - edge * 0.5) < 1.6:
 					continue
+				# Cairo and Damascus: every other upper-floor window is a mashrabiya, a wooden
+				# lattice bay standing out from the wall.
+				if style in ["cairene", "damascene"] and f >= 1 and k % 2 == 0 and floors >= 2:
+					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
+					continue
 				_opening(st, a + dir * t, dir, out, float(w[0]), y0, float(w[1]), glass)
 		if i == longest and kind != "mosque":
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
@@ -334,6 +374,66 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					st.set_color(Color(0.1, 0.08, 0.07))
 					st.set_normal(Vector3(out.x, 0, out.y))
 					st.add_vertex(v)
+
+
+## A Gulf wind tower (barjeel): a square tower on the roof at the footprint's first corner,
+## open on all four sides in tall slots near the top, capped by a slab.
+func _wind_tower(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float) -> void:
+	var c := _centroid(poly)
+	var at := poly[0].lerp(c, 0.25)
+	var half := 1.3
+	var top := h + 5.0
+	var sq := PackedVector2Array([at + Vector2(-half, -half), at + Vector2(half, -half), at + Vector2(half, half), at + Vector2(-half, half)])
+	if Geometry2D.is_polygon_clockwise(sq):
+		sq.reverse()
+	_extrude(st, faces, sq, h, top, false)
+	# The cap overhangs a little.
+	var cap := PackedVector2Array([at + Vector2(-half - 0.2, -half - 0.2), at + Vector2(half + 0.2, -half - 0.2), at + Vector2(half + 0.2, half + 0.2), at + Vector2(-half - 0.2, half + 0.2)])
+	if Geometry2D.is_polygon_clockwise(cap):
+		cap.reverse()
+	_extrude(st, faces, cap, top, top + 0.35, false)
+	_towers.append([at, half, top])
+
+
+## A mashrabiya: a closed wooden bay `height` tall standing 0.45 m out from the wall, its face a
+## dark lattice (a darker panel inside a wooden frame).
+func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float) -> void:
+	var wood := Color(0.36, 0.24, 0.14)
+	var depth := 0.45
+	var width := 1.5
+	# Front, then the two sides and the top and bottom of the bay.
+	_opening(st, at + out * depth, dir, out, width, y0, height, wood)
+	_opening(st, at + out * (depth + 0.01), dir, out, width - 0.3, y0 + 0.2, height - 0.4, Color(0.13, 0.09, 0.06))
+	for side: float in [-1.0, 1.0]:
+		var edge := at + dir * side * width * 0.5
+		# A side faces along the wall; _opening wants the direction its width runs, with the
+		# facing on its right as for a wall.
+		var facing := dir * side
+		_opening(st, edge + out * depth * 0.5, Vector2(-facing.y, facing.x), facing, depth, y0, height, wood)
+	for y: float in [y0, y0 + height]:
+		var l := at - dir * width * 0.5
+		var r := at + dir * width * 0.5
+		var lf := l + out * depth
+		var rf := r + out * depth
+		var up := 1.0 if y > y0 else -1.0
+		var verts := [Vector3(l.x, y, l.y), Vector3(rf.x, y, rf.y), Vector3(r.x, y, r.y), Vector3(l.x, y, l.y), Vector3(lf.x, y, lf.y), Vector3(rf.x, y, rf.y)]
+		if up < 0.0:
+			verts.reverse()
+		for v: Vector3 in verts:
+			st.set_color(wood)
+			st.set_normal(Vector3(0, up, 0))
+			st.add_vertex(v)
+
+
+## The slots of a wind tower: two tall dark openings near the top of each face.
+func _tower_slots(st: SurfaceTool, t: Array) -> void:
+	var at: Vector2 = t[0]
+	var half: float = t[1]
+	var top: float = t[2]
+	for f: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+		var along := Vector2(-f.y, f.x)
+		for k: float in [-0.45, 0.45]:
+			_opening(st, at + f * half + along * k, along, f, 0.42, top - 2.6, 2.2, Color(0.08, 0.07, 0.06))
 
 
 ## Najdi crenellations: triangular teeth standing on the parapet all round, facing both ways.
@@ -353,9 +453,8 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 			var l := c - dir * 0.28
 			var r := c + dir * 0.28
 			var tip := Vector3(c.x, top + 0.55, c.y)
-			for v: Vector3 in [Vector3(l.x, top, l.y), Vector3(r.x, top, r.y), tip, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip]:
-				st.set_color(Color.WHITE)
-				st.add_vertex(v)
+			_tri(st, Vector3(l.x, top, l.y), Vector3(r.x, top, r.y), tip, Color.WHITE)
+			_tri(st, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip, Color.WHITE)
 
 
 ## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
@@ -406,7 +505,6 @@ func _walls() -> void:
 	shape.shape = trimesh
 	body.add_child(shape)
 	if st:
-		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)

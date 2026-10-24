@@ -43,7 +43,7 @@ func _run() -> void:
 			# centre can fall outside it).
 			var tri := Geometry2D.triangulate_polygon(poly)
 			var inner := (poly[tri[0]] + poly[tri[1]] + poly[tri[2]]) / 3.0
-			var hit_roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(inner.x, 120, inner.y), Vector3(inner.x, -5, inner.y), 1))
+			var hit_roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(inner.x, 400, inner.y), Vector3(inner.x, -5, inner.y), 1))
 			if not hit_roof.is_empty() and (hit_roof["position"] as Vector3).y > 2.0:
 				roofs += 1
 			var e := (poly[0] + poly[1]) * 0.5

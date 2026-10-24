@@ -80,7 +80,7 @@ func _build_rows(n: int) -> void:
 		for x in _side:
 			var wx := -_extent + (x + 0.5) * _px
 			var wz := -_extent + (y + 0.5) * _px
-			var q := PhysicsRayQueryParameters3D.create(Vector3(wx, 60.0, wz), Vector3(wx, -10.0, wz), 1)
+			var q := PhysicsRayQueryParameters3D.create(Vector3(wx, 400.0, wz), Vector3(wx, -10.0, wz), 1)
 			var hit := space.intersect_ray(q)
 			var h: float = (hit["position"] as Vector3).y if not hit.is_empty() else -10.0
 			_heights[y * _side + x] = h

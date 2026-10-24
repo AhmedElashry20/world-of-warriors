@@ -1141,3 +1141,23 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - Plan of the district with the route: `docs/screens/2026-10-24_cities/riyadh_plan_route.png`
   (OSM buildings dark, footprints light, mosques green, streets grey, route red).
 - Tests: unit 98/0, CITY 4/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Four more districts (OpenStreetMap so far) and each city's own look
+
+- Cairo Al-Muizz (238 buildings, 651 streets, the northern wall, Bab Al-Nasr; 964 x 1161 m),
+  Damascus Old City (464 buildings, 126 streets, 3 gates, 5 water), Dubai Al Fahidi (325, 272,
+  the creek), Abu Dhabi Qasr Al Hosn (202, 523, real tower heights up to 185 m) are built from
+  OpenStreetMap alone for now; their footprint tiles are still downloading (the Cairo one hit the
+  20-minute limit and will be resumed).
+- Styles: Gulf (Dubai) houses get a wind tower (barjeel) on about a third of the middling ones,
+  with tall dark slots near the top of each face; Cairo and Damascus get mashrabiyas (closed
+  wooden lattice bays standing out from the wall) in place of every other upper-floor window;
+  Damascus mosques and public buildings get ablaq bands of dark and pale stone.
+- Shading: `generate_normals` smoothed across the walls' edges and rounded the buildings; every
+  face now carries its own flat normal (checked on a square building: 10 of 10 faces point out).
+- CITY suite over all five districts: 20/0. Abu Dhabi first failed the roof check: its towers
+  stand above the 120 m the test's rays started from (real heights); rays now start at 400 m, and
+  the minimap's at 400 m too (60 m before).
+- Screens: `docs/screens/2026-10-24_cities/` cairo_mashrabiya_street, cairo_air_osm_only,
+  dubai_air_osm_only, dubai_street, riyadh_street_flat_shading, riyadh_air_flat_shading.
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
