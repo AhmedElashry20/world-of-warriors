@@ -2022,3 +2022,21 @@ the buildings all (his answers).
   runs in a row passed.
 - Tests: unit 110/0, OP 20/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
 - Owner (just now): learn from Call of Duty too, not only PUBG: the feel of the shooting next.
+
+### Same day — Call of Duty feel: score popups, streak calls and a UAV at three in a row
+
+Owner: learn from Call of Duty too, not only PUBG.
+- A kill now shows a score popup under the crosshair that rises and fades ("+100", or "+150
+  headshot"), and calls out multi-kills (two within 4 s: "double kill"; more: "N kills at once")
+  and streaks ("N in a row" from three kills without dying).
+- Kill streak reward as in Call of Duty: three kills in a row without dying put up a UAV for the
+  killer's team for 20 s: every enemy shows on their minimaps (otherwise only enemies who just
+  fired). The server counts streaks (a death resets them) and tells every client; the HUD says
+  "UAV up: the enemies are on your minimap" or "enemy UAV up".
+- Tools: `--wow-hitch-kill=<s>` credits the host's player with three headshot kills from that time
+  (to look at the popups and calls).
+- Shot: docs/shots/cod_score_streak.png (Riyadh TDM: "+150 headshot", "3 kills at once", three
+  headshots in the kill feed, 3-0).
+- MATCH suite, new check: three kills in a row put up a UAV for the killer's team, on the server
+  and at client A (and not for the other team).
+- Tests: unit 110/0, MATCH 26/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 20/0.

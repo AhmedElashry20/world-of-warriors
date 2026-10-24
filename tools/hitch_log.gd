@@ -62,6 +62,22 @@ func _process(dt: float) -> void:
 			var dir := (Vector2(me2.global_position.x, me2.global_position.z) - z.centre).normalized()
 			var at: Vector2 = z.centre + (dir if dir != Vector2.ZERO else Vector2.RIGHT) * (z.radius + 6.0)
 			me2.global_position = Vector3(at.x, me2.global_position.y, at.y)
+	# --wow-hitch-kill=<s>: at that time the host's player is credited with a kill (head) of the
+	# nearest enemy, then two more over the next seconds (to look at the score popups and streaks).
+	if GameState.cli.has("hitch-kill"):
+		var at_s := float(GameState.cli["hitch-kill"])
+		for k in 3:
+			var when := at_s + k * 1.5
+			if _t >= when and _t - dt < when:
+				var me3: Node = _r.get("local_player")
+				var tdm3: TdmMatch = _r.get("tdm")
+				if me3 and tdm3:
+					for id in _r.get("players"):
+						var o: Node = _r.players[id]
+						if o != me3 and o.alive and tdm3.enemies(1, id):
+							_r.call("_damage", 1, me3, o, 999.0, true)
+							_r.call("_notify_hit", 1, true, true)
+							break
 	# --wow-hitch-shots=<dir>: a screenshot at each 10 s mark too (they stall a frame: not for
 	# timing runs).
 	if GameState.cli.has("hitch-shots") and int(_t / 10.0) != int((_t - dt) / 10.0):

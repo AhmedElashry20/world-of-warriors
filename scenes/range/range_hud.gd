@@ -5,6 +5,7 @@ extends CanvasLayer
 ## Presentation only; it never changes game state except leaving the range.
 
 const MESSAGE_TIME := 5.0
+const MULTI_KILL_MS := 4000
 const HITMARK_TIME := 0.28
 ## Seconds the damage direction arc stays.
 const HURT_ARC_TIME := 1.2
@@ -45,6 +46,10 @@ var _refresh := 0.0
 var _hit_t := 0.0
 var _hit_head := false
 var _hit_kill := false
+## Kills in a row since the last death, kills within MULTI_KILL_MS of each other, and the last.
+var _streak := 0
+var _multi := 0
+var _last_kill := -100000
 var _damage_t := 0.0
 var _last_hp := NetPlayer.MAX_HP
 var _notice_t := 0.0
@@ -207,6 +212,10 @@ func _ready() -> void:
 	root.add_child(UIKit.full_rect(match_hud))
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
+	session.uav_started.connect(func(team: int) -> void:
+		var tdm: TdmMatch = session.get("tdm")
+		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
+		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
 	session.primary_chosen.connect(_on_primary)
 
 
@@ -242,6 +251,33 @@ func _on_hit(head: bool, killed: bool) -> void:
 	if killed:
 		_center.text = tr("range.kill")
 		_notice_t = 1.2
+		# Call of Duty's score popups and streak calls.
+		var now := Time.get_ticks_msec()
+		_streak += 1
+		_multi = _multi + 1 if now - _last_kill < MULTI_KILL_MS else 1
+		_last_kill = now
+		_popup("+%d" % (150 if head else 100) + ("  " + tr("range.headshot") if head else ""))
+		if _multi >= 2:
+			message(tr("range.double_kill") if _multi == 2 else Loc.fmt("range.multi_kill", {"n": _multi}))
+		elif _streak >= 3:
+			message(Loc.fmt("range.streak", {"n": _streak}))
+
+
+## A score popup just under the crosshair that rises and fades.
+func _popup(text: String) -> void:
+	var l := UIKit.label(text, &"Title", false)
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 5)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(l)
+	l.size = Vector2(320, 30)
+	l.position = get_viewport().get_visible_rect().size * 0.5 + Vector2(-160, 34)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 40.0, 1.1)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 1.1).set_delay(0.5)
+	tw.tween_callback(l.queue_free)
 
 
 ## Shows `text` under the place title for a few seconds.
@@ -300,6 +336,8 @@ func _process(dt: float) -> void:
 		if p.hp < _last_hp - 0.5:
 			_damage_t = 0.5
 		_last_hp = p.hp
+		if not p.alive:
+			_streak = 0
 		# Low health: a slow heartbeat of red at the edges.
 		_pulse += dt * 5.0
 		var low := clampf(remap(p.hp, 40.0, 10.0, 0.0, 1.0), 0.0, 1.0) if p.alive else 0.0

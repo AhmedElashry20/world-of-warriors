@@ -205,7 +205,8 @@ func _draw() -> void:
 			continue
 		if tdm and tdm.team_of(id) == tdm.team_of(me) and tdm.team_of(me) >= 0:
 			mark.call(o.global_position, FRIEND, 4.0)
-		elif now - int(seen.get(id, -100000)) < SHOT_SHOWN:
+		elif now - int(seen.get(id, -100000)) < SHOT_SHOWN or (tdm and session.uav_up(tdm.team_of(me))):
+			# (Firing gives a position away for a moment; a UAV shows every enemy.)
 			mark.call(o.global_position, ENEMY, 4.0)
 	# A combat operation's circle: the safe one now, and the next one it will close to.
 	var z: ShrinkingZone = session.get("zone")

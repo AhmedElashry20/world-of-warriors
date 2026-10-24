@@ -293,3 +293,9 @@ range.outside_circle,"Outside the circle — {m} m to safety","برّا الدا
 range.airdrop,A supply drop is coming down (red smoke on the map),إنزال جوي نازل دلوقتي (دخان أحمر على الخريطة)
 range.knocked,"Knocked down — a teammate can revive you ({p}%)","وقعت — زميلك يقدر يقوّمك ({p}%)"
 range.revive,"Hold {key} to revive {name} ({p}%)","اضغط {key} وكمّل عشان تقوّم {name} ({p}%)"
+range.headshot,Headshot,طلقة في الراس
+range.double_kill,Double kill,قتلتين ورا بعض
+range.multi_kill,{n} kills at once,{n} قتلات ورا بعض
+range.streak,{n} in a row,{n} من غير ما تموت
+range.uav_ours,UAV up: the enemies are on your minimap,طيارة استطلاع: الأعداء باينين على الخريطة
+range.uav_theirs,Enemy UAV up,طيارة استطلاع للعدو فوقك

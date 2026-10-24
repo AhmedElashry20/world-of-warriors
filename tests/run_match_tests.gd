@@ -163,6 +163,16 @@ func _run() -> void:
 		check(got_out, "a bot behind a shut door opens it to go out (server %s, A %s, phase %d, state %d, %.2f m from the doorway)" % [town.doors_list[0]["open"], (_a.map as TownMap).doors_list[0]["open"], m.phase, brain.state, Vector2(inside.global_position.x - door_mid.x, inside.global_position.z - door_mid.z).length()])
 		_server._bots.erase(bid)
 
+	# A kill streak (as in Call of Duty): three kills in a row give A's team a UAV, on the server
+	# and at A.
+	var uav_on := await _wait_until(func() -> bool: return m.phase == TdmMatch.Phase.PLAYING, 20.0)
+	var shooter: Variant = _server.players[ia]
+	var foes: Array = _server.players.keys().filter(func(i: int) -> bool: return m.team_of(i) != m.team_of(ia) and _server.players[i].alive)
+	for k in mini(3, foes.size()):
+		_server._damage(ia, shooter, _server.players[foes[k]], 999.0, false)
+	var a_sees := await _wait_until(func() -> bool: return _a.uav_up(m.team_of(ia)), 2.0)
+	check(uav_on and _server.uav_up(m.team_of(ia)) and a_sees and not _server.uav_up(1 - m.team_of(ia)), "three kills in a row put up a UAV for the killer's team, on the server and at A")
+
 	# Leaving: a bot takes the place.
 	_b.multiplayer.multiplayer_peer.close()
 	var filled := await _wait_until(func() -> bool:

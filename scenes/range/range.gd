@@ -22,6 +22,8 @@ extends Node3D
 signal status_changed(key: String)
 ## Server-confirmed hit by the local player (for the hit marker).
 signal hit_confirmed(head: bool, killed: bool)
+## A team's UAV went up (see _set_uav).
+signal uav_started(team: int)
 ## Team match: someone was killed (for the kill feed).
 signal kill_feed(killer: int, victim: int, head: bool)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
@@ -77,6 +79,9 @@ const BLEED_RATE := 4.0
 const REVIVE_REACH := 1.6
 const REVIVE_TIME := 5.0
 const REVIVED_HP := 25.0
+## Kills in a row that call a UAV, and how long it stays up (seconds).
+const UAV_STREAK := 3
+const UAV_TIME := 20.0
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -125,6 +130,9 @@ var time_of_day := "noon"
 ## Combat operation: the safe circle (server-decided, copied to clients); null otherwise or before
 ## play starts.
 var zone: ShrinkingZone
+## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
+var _streaks := {}
+var uav_until := PackedInt64Array([0, 0])
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
 ## After falling in an operation: the camera following a teammate (UI runs only).
@@ -889,6 +897,15 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		return false
 	v.knocked = false
 	v.alive = false
+	# Kill streaks (as in Call of Duty): kills in a row without dying; three in a row gives the
+	# killer's team a UAV that shows the enemies on the minimap for UAV_TIME seconds.
+	_streaks[v.peer_id] = 0
+	if tdm and attacker and tdm.enemies(attacker_id, v.peer_id):
+		_streaks[attacker_id] = int(_streaks.get(attacker_id, 0)) + 1
+		if int(_streaks[attacker_id]) == UAV_STREAK:
+			var team := tdm.team_of(attacker_id)
+			_set_uav(team, UAV_TIME)
+			_rpc_uav.rpc(team, UAV_TIME)
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
 	# A combat operation: one life a round (everyone comes back when the next one starts).
 	if match_mode == "op" and tdm.phase == TdmMatch.Phase.PLAYING:
@@ -1526,6 +1543,23 @@ func _knocked_mate_near(v: NetPlayer, reach: float) -> Vector3:
 			if d < reach and (best == Vector3.INF or d < best.distance_to(v.global_position)):
 				best = p.global_position
 	return best
+
+
+## A team's UAV: its players see every enemy on the minimap for `secs` seconds.
+func _set_uav(team: int, secs: float) -> void:
+	if team >= 0 and team < 2:
+		uav_until[team] = Time.get_ticks_msec() + int(secs * 1000.0)
+		uav_started.emit(team)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_uav(team: int, secs: float) -> void:
+	_set_uav(team, secs)
+
+
+## True while `team` has a UAV up.
+func uav_up(team: int) -> bool:
+	return team >= 0 and team < 2 and Time.get_ticks_msec() < uav_until[team]
 
 
 ## Teammates of `v` alive and not knocked down.
