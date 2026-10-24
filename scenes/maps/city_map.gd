@@ -34,6 +34,10 @@ var _half := Vector2(200, 200)
 var _play_centre := Vector2.ZERO
 ## How many palms and lamps were placed (for tests and the showcase).
 var props := {}
+## How many streets are closed off at the fighting area's edge.
+var barriers := 0
+## Each barrier row's middle and the street's direction there ([Vector2, Vector2]).
+var barrier_spots: Array = []
 ## Each building's bounds and footprint, for quick inside tests.
 var _boxes: Array = []
 var _openings: StandardMaterial3D
@@ -69,6 +73,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		_water()
 	_street_props()
 	_bounds()
+	_barriers()
 	_waypoints()
 
 
@@ -884,6 +889,75 @@ func _bounds() -> void:
 		shape.shape = box
 		shape.position = Vector3(s.x, 15.0, s.y)
 		body.add_child(shape)
+
+
+## Concrete barriers across every street where it leaves the fighting area: a row of
+## 1.1 m blocks (sloped like road barriers, a red and white band) over the street's width, so the
+## edge reads as a cordon and not an invisible wall.
+func _barriers() -> void:
+	var lim := play_half()
+	var c := _play_centre
+	var spots: Array = []
+	for st: Dictionary in data["streets"]:
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1]) - c
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1]) - c
+			var a_in := absf(a.x) < lim.x and absf(a.y) < lim.y
+			var b_in := absf(b.x) < lim.x and absf(b.y) < lim.y
+			if a_in == b_in:
+				continue
+			var seg := _clip(a, b, lim)
+			if seg.is_empty():
+				continue
+			var edge: Vector2 = seg[1] if a_in else seg[0]
+			spots.append([edge + c, (b - a).normalized(), float(st["width"])])
+	barriers = spots.size()
+	for sp: Array in spots:
+		barrier_spots.append([sp[0], sp[1]])
+	if server_only or spots.is_empty():
+		return
+	var concrete := MapKit.pbr("concrete_wall_008", 2.0, "1k", Color(0.82, 0.8, 0.76))
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st2.set_material(concrete)
+	var bands := SurfaceTool.new()
+	bands.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var band_mat := StandardMaterial3D.new()
+	band_mat.vertex_color_use_as_albedo = true
+	band_mat.roughness = 0.7
+	bands.set_material(band_mat)
+	for sp: Array in spots:
+		var at: Vector2 = sp[0]
+		var along: Vector2 = sp[1]
+		var across := Vector2(along.y, -along.x)
+		var width: float = float(sp[2]) + 1.0
+		var n := maxi(1, ceili(width / 2.0))
+		for k in n:
+			var off := (k + 0.5) / n * width - width * 0.5
+			var mid := at + across * off
+			var l := mid - across * (width / n * 0.48)
+			var r := mid + across * (width / n * 0.48)
+			# A road barrier in section: wide at the foot, narrow at the top.
+			var foot := along * 0.3
+			var top := along * 0.1
+			var quad := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
+				_quad(st2, PackedVector3Array(), p0, p1, p2, p3)
+			for sgn: float in [-1.0, 1.0]:
+				quad.call(Vector3(l.x + foot.x * sgn, 0, l.y + foot.y * sgn), Vector3(r.x + foot.x * sgn, 0, r.y + foot.y * sgn),
+					Vector3(r.x + top.x * sgn, 1.1, r.y + top.y * sgn), Vector3(l.x + top.x * sgn, 1.1, l.y + top.y * sgn))
+			quad.call(Vector3(l.x - top.x, 1.1, l.y - top.y), Vector3(r.x - top.x, 1.1, r.y - top.y), Vector3(r.x + top.x, 1.1, r.y + top.y), Vector3(l.x + top.x, 1.1, l.y + top.y))
+			# The band: red and white in turn, on both faces.
+			var col := Color(0.75, 0.12, 0.1) if k % 2 == 0 else Color(0.92, 0.92, 0.9)
+			for sgn: float in [-1.0, 1.0]:
+				# On the sloped face at the band's height (0.55-0.75 m), facing out on its side;
+				# _opening wants the direction the width runs with the facing on its right.
+				var face := along * sgn
+				_opening(bands, mid + face * 0.19, Vector2(-face.y, face.x), face, width / n * 0.9, 0.55, 0.2, col)
+	for tool: SurfaceTool in [st2, bands]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = tool.commit()
+		add_child(mi)
 
 
 ## Points every 12 m along the streets (inside the district, clear of buildings), and each

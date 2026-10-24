@@ -1293,3 +1293,15 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   across 7 corners, 192 m, 0 m inside buildings). Abu Dhabi, Cairo, Damascus and Dubai unchanged
   in the checks. Screen: `docs/screens/2026-10-24_cities/riyadh_masmak_in_play.jpg`.
 - Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The fighting area's edge is a cordon you can see
+
+- Where a street leaves the fighting area, a row of concrete road barriers now closes it (1.1 m,
+  sloped like road barriers, a red and white band on both faces), over the street's width plus a
+  metre: Riyadh 12 streets, Cairo 28. The invisible wall is still what stops people; the barriers
+  say where it is.
+- Showcase `edge`: 8 m from a barrier row, looking at it. The first try looked from a point near
+  the edge but not on a crossing street (no barrier in view), the next showed the barriers without
+  their band (it faced the wrong way); fixed. Screens:
+  `docs/screens/2026-10-24_cities/cairo_edge_barriers.jpg`, `riyadh_edge_barriers_first.jpg`.
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

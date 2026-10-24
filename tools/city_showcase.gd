@@ -163,7 +163,24 @@ func _run() -> void:
 			await _shot("people_%d" % shot_people)
 			shot_people += 1
 		print("CITY SHOTS people: %d in the streets, %d shot" % [folk._models.size(), shot_people])
-	print("CITY SHOTS props: %s" % city.props)
+	print("CITY SHOTS props: %s, barriers %d" % [city.props, city.barriers])
+	# The edge of the fight: 8 m inside from a barrier row, looking at it.
+	if not city.barrier_spots.is_empty():
+		var bs: Array = city.barrier_spots[0]
+		var at2: Vector2 = bs[0]
+		var into: Vector2 = (city.play_centre() - at2).normalized()
+		var along2: Vector2 = bs[1]
+		# Step back along the street towards the middle of the fight.
+		var back := along2 if along2.dot(into) > 0.0 else -along2
+		var stand2 := at2 + back * 8.0
+		var pl2: NetPlayer = r.local_player
+		pl2.global_position = Vector3(stand2.x, 0.1, stand2.y)
+		pl2.velocity = Vector3.ZERO
+		var look2 := at2 - stand2
+		bot["yaw"] = atan2(-look2.x, -look2.y)
+		bot["pitch"] = -0.12
+		await _wait(1.0)
+		await _shot("edge")
 	print("CITY SHOTS DONE %s: %d buildings, %d landmarks shot" % [city.title(false), city.data["buildings"].size(), n])
 	get_tree().quit()
 
