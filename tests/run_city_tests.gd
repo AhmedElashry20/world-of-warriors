@@ -125,6 +125,33 @@ func _run() -> void:
 				if space.intersect_ray(PhysicsRayQueryParameters3D.create(km + kout * 3.0, km - kout * 1.0, 1)).is_empty():
 					clear_doors += 1
 			check(clear_doors == (c.entered as Array).size(), "%s: every open house's doorway is clear from the street (%d of %d)" % [name, clear_doors, (c.entered as Array).size()])
+		# A walled fort (Al Masmak): a player walking in at its gate ends in the open courtyard
+		# (rays from above reach the ground there), and the wall beside the gate is solid.
+		for k in (c.walled_forts as Array).size():
+			var gm: Vector2 = c.fort_gates[k][0]
+			var go: Vector2 = c.fort_gates[k][1]
+			var fwalker: Node = load("res://scenes/range/net_player.gd").new()
+			fwalker.setup(79, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+			c.add_child(fwalker)
+			var fstart := gm + go * 4.0
+			fwalker.global_position = Vector3(fstart.x, 0.1, fstart.y)
+			await physics_frame
+			for i in 240:
+				var f := NetInput.new()
+				f.seq = i
+				f.move = Vector2(0, -1)
+				f.yaw = atan2(go.x, go.y)
+				fwalker.simulate(f, DT)
+			var fat := Vector2(fwalker.global_position.x, fwalker.global_position.z)
+			var in_yard: bool = Geometry2D.is_point_in_polygon(fat, c.walled_forts[k])
+			var sky := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(fat.x, 400.0, fat.y), Vector3(fat.x, -1.0, fat.y), 1))
+			var open_above: bool = not sky.is_empty() and (sky["position"] as Vector3).y < 0.5
+			check(in_yard and open_above, "%s: a player walks in at the fort's gate into its open courtyard (%.1f m in, ground %s)" % [name, fat.distance_to(gm), "open" if open_above else "covered"])
+			var gd := go.orthogonal()
+			var side := gm + gd * 4.0
+			var side_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(side.x, 1.5, side.y) + Vector3(go.x, 0, go.y) * 3.0, Vector3(side.x, 1.5, side.y) - Vector3(go.x, 0, go.y) * 3.0, 1))
+			check(not side_hit.is_empty(), "%s: the fort's wall beside the gate stops a shot" % name)
+			fwalker.queue_free()
 		# A stair: a player starting on its first step and walking up it ends on the floor
 		# above.
 		if not (c.stairs as Array).is_empty():

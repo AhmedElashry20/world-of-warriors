@@ -71,6 +71,27 @@ func _run() -> void:
 	cam.look_at(Vector3.ZERO, Vector3.FORWARD)
 	await _wait(0.6)
 	await _shot("city_top")
+	# Each walled fort (Al Masmak): from above at an angle, and from in front of its gate (west).
+	cam.near = 0.1
+	# With the world's own air (haze and all), as a player would see it.
+	cam.environment = null
+	for k in city.walled_forts.size():
+		var fc := CityMap._centroid(city.walled_forts[k])
+		cam.global_position = Vector3(fc.x - 55.0, 38.0, fc.y + 55.0)
+		cam.look_at(Vector3(fc.x, 4.0, fc.y))
+		await _wait(0.6)
+		await _shot("fort_%d_air" % k)
+		var gm: Vector2 = city.fort_gates[k][0] if k < city.fort_gates.size() else fc + Vector2(-30, 0)
+		var go: Vector2 = city.fort_gates[k][1] if k < city.fort_gates.size() else Vector2(-1, 0)
+		var gp := gm + go * 18.0 + go.orthogonal() * 4.0
+		cam.global_position = Vector3(gp.x, 1.7, gp.y)
+		cam.look_at(Vector3(gm.x, 3.5, gm.y))
+		await _wait(0.6)
+		await _shot("fort_%d_gate" % k)
+		cam.global_position = Vector3(fc.x, 2.0, fc.y)
+		cam.look_at(Vector3(fc.x - 30.0, 3.0, fc.y))
+		await _wait(0.6)
+		await _shot("fort_%d_courtyard" % k)
 	cam.queue_free()
 	(r.local_player as NetPlayer).camera.current = true
 	var marks: Array = []

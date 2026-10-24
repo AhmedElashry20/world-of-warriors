@@ -1668,3 +1668,26 @@ from other programs):
 No single setting stands out above the run-to-run spread on this loaded machine; together they
 cost about 5-10 fps. Nothing changed: AutoQuality already drops to low when a match is slow.
 Better done on an idle machine or a phone before changing the tiers.
+
+### Same day — Al Masmak (and the Gulf forts) as walled forts with a courtyard you can enter
+
+- A fort whose outline is four long straight walls between round corner towers (OpenStreetMap
+  draws the towers' circles into the outline: Al Masmak in Riyadh, Al Fahidi Fort in Dubai, Qasr Al
+  Hosn in Abu Dhabi) is now built as it stands (`CityMap._walled_fort`) instead of one solid block
+  10 m high: battered mud curtain walls 1.6 m thick and 9.5 m high round an open courtyard; the
+  gate (2.6 x 3.4 m) in the wall facing west with a palm-wood door leaf standing half open; round
+  tapering corner towers 4.5 m above the walls; a square watchtower (mirbaa) inside against the
+  wall across from the gate; low rooms with openings along one inner wall; triangular
+  crenellations, a row of small triangular vents and arrow slits. Mud plaster like the houses
+  round it, not cut stone. Collision is built on the server too (the old fort towers were drawn on
+  clients only; for these forts that mismatch is gone).
+- Showcase: three new shots per walled fort (from above at an angle, in front of the gate, in the
+  courtyard), drawn with the world's own haze. Shots: docs/shots/masmak_before.png (the old solid
+  block from the street), masmak_air.png, masmak_gate.png, masmak_courtyard.png,
+  gulf_forts.png (Dubai and Abu Dhabi).
+- New CITY checks per walled fort: a player walking in at the gate ends in the courtyard with open
+  sky above (13.6-13.7 m in, in Riyadh, Dubai and Abu Dhabi), and the wall beside the gate stops a
+  shot.
+- Not yet: the courtyard is still "inside a building" for the bots' street graph and the minimap
+  (it shows the fort solid); the real Masmak's gate and its famous door are only suggested.
+- Tests: unit 103/0, CITY 55/0, NET 49/0, MATCH 25/0 (and 20/0 in Riyadh), BOT 9/0, MOVEMENT 29/0.

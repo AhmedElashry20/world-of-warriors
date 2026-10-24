@@ -13,6 +13,8 @@ const CITIES := ["riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
+## A walled fort's curtain walls are this thick (metres).
+const FORT_WALL := 1.6
 const PARAPET := 0.7
 ## Room left round the district edge.
 const MARGIN := 4.0
@@ -40,6 +42,10 @@ var _prop_spots := PackedVector2Array()
 var _door_fronts := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
+## Forts built as walls round an open courtyard with corner towers (see _walled_fort).
+var walled_forts: Array[PackedVector2Array] = []
+## Each walled fort's gate: [middle of the gateway on the outer face, outward direction].
+var fort_gates: Array = []
 ## Footprints of the houses that can be entered, and the wall of each that has the doorway.
 var entered: Array[PackedVector2Array] = []
 var entered_doors: Array[int] = []
@@ -321,6 +327,9 @@ func _buildings() -> void:
 		var h: float = b["height"]
 		var kind: String = b["kind"]
 		var mat: Material = mats["stone"] if kind in ["mosque", "fort", "worship", "public"] else mats["wall"]
+		# A walled fort is mud plaster like the houses round it, not cut stone.
+		if kind == "fort" and _fort_walls(poly).size() == 4:
+			mat = mats["wall"]
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
@@ -344,15 +353,18 @@ func _buildings() -> void:
 			var db := poly[(door + 1) % poly.size()]
 			var dd := (db - da).normalized()
 			_door_fronts.append((da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2)
-		else:
+		var walled := kind == "fort" and not enter and _walled_fort(st, faces, poly, h)
+		if walled:
+			walled_forts.append(poly)
+		elif not enter:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
-		if st and String(data.get("style", "")) == "najdi" and kind != "mosque":
+		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled:
 			_crenellate(st, poly, h + PARAPET)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
 		# every machine picks the same).
 		var foot := absf(_area(poly))
 		var towers_new := false
-		if st and kind == "fort":
+		if st and kind == "fort" and not walled:
 			_fort(st, faces, poly, h)
 		if st and String(data.get("style", "")) == "gulf" and kind == "house" and foot > 50.0 and foot < 500.0 \
 				and posmod(int(c.x * 7.0 + c.y * 13.0), 3) == 0:
@@ -371,7 +383,8 @@ func _buildings() -> void:
 				lit.set_material(_lit_material())
 				tools[key_w + "_lit"] = lit
 			_lit_tool = tools[key_w + "_lit"]
-			_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door)
+			if not walled:
+				_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, door).is_empty(), door)
 			if towers_new:
 				_tower_slots(sw, _towers[_towers.size() - 1])
 		if kind == "mosque":
@@ -1085,6 +1098,180 @@ func _fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array,
 				_extrude(st, PackedVector3Array(), sq, h + PARAPET, h + PARAPET + 0.7, false)
 
 
+## A Najdi mud-brick fort drawn as it stands (Al Masmak in Riyadh is the one in the data): when the
+## footprint is long straight walls between round corner towers (OpenStreetMap draws the towers'
+## circles into the outline), battered curtain walls FORT_WALL thick round an open courtyard, the
+## gate in the wall facing west (2.6 x 3.4 m, one leaf of the door standing open), round tapering
+## corner towers higher than the walls, a square watchtower (mirbaa) inside against the wall across
+## from the gate, low rooms along one inner wall, triangular crenellations and rows of small
+## triangular vents. False (nothing built) when the footprint is not of that shape.
+func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float) -> bool:
+	var n := poly.size()
+	var long := _fort_walls(poly)
+	if long.size() != 4:
+		return false
+	# Each tower: the outline's points between one long wall's end and the next one's start.
+	var towers: Array = []
+	for k in 4:
+		var from := (long[k] + 1) % n
+		var to := long[(k + 1) % 4]
+		var pts := PackedVector2Array()
+		var i := from
+		while true:
+			pts.append(poly[i])
+			if i == to:
+				break
+			i = (i + 1) % n
+		var c := Vector2.ZERO
+		for q in pts:
+			c += q / pts.size()
+		var r := 0.0
+		for q in pts:
+			r += q.distance_to(c) / pts.size()
+		towers.append([c, clampf(r, 2.2, 4.0)])
+	var wall_h := minf(h, 9.5)
+	# The gate: in the long wall facing furthest west.
+	var gate_k := 0
+	var west := -INF
+	for k in 4:
+		var a := poly[long[k]]
+		var b := poly[(long[k] + 1) % n]
+		var d := (b - a).normalized()
+		var out := Vector2(d.y, -d.x)
+		if -out.x > west:
+			west = -out.x
+			gate_k = k
+	var mud := Color(0.93, 0.86, 0.76)
+	var dark := Color(0.16, 0.12, 0.09)
+	for k in 4:
+		# From one tower's centre to the next, along the footprint's wall.
+		var a: Vector2 = towers[(k + 3) % 4][0]
+		var b: Vector2 = towers[k][0]
+		var a0 := poly[long[k]]
+		var b0 := poly[(long[k] + 1) % n]
+		var d := (b0 - a0).normalized()
+		var out := Vector2(d.y, -d.x)
+		# The outer face on the footprint's line, the inner one FORT_WALL in; the outer face leans
+		# in towards the top (mud walls are battered).
+		var p0 := a0 - d * 1.0
+		var p1 := b0 + d * 1.0
+		var pieces: Array = [[0.0, 1.0, 0.0, wall_h]]
+		if k == gate_k:
+			var e := p0.distance_to(p1)
+			var g0 := 0.5 - 1.3 / e
+			var g1 := 0.5 + 1.3 / e
+			pieces = [[0.0, g0, 0.0, wall_h], [g1, 1.0, 0.0, wall_h], [g0, g1, 3.4, wall_h]]
+		for pc: Array in pieces:
+			var s0: Vector2 = p0.lerp(p1, pc[0])
+			var s1: Vector2 = p0.lerp(p1, pc[1])
+			var y0: float = pc[2]
+			var y1: float = pc[3]
+			var lean := 0.35 * y1 / wall_h
+			var lean0 := 0.35 * y0 / wall_h
+			var o0b := s0 - out * lean0
+			var o1b := s1 - out * lean0
+			var o0t := s0 - out * lean
+			var o1t := s1 - out * lean
+			var i0 := s0 - out * FORT_WALL
+			var i1 := s1 - out * FORT_WALL
+			# Outside, inside, top, and the cut ends (at the gate).
+			_quad(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o1b.x, y0, o1b.y), Vector3(o1t.x, y1, o1t.y), Vector3(o0t.x, y1, o0t.y), mud)
+			_quad(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i0.x, y0, i0.y), Vector3(i0.x, y1, i0.y), Vector3(i1.x, y1, i1.y), mud)
+			_quad(st, faces, Vector3(o0t.x, y1, o0t.y), Vector3(o1t.x, y1, o1t.y), Vector3(i1.x, y1, i1.y), Vector3(i0.x, y1, i0.y), mud)
+			if y0 > 0.0:
+				_quad(st, faces, Vector3(i0.x, y0, i0.y), Vector3(i1.x, y0, i1.y), Vector3(o1b.x, y0, o1b.y), Vector3(o0b.x, y0, o0b.y), mud)
+			if k == gate_k:
+				_quad(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o0t.x, y1, o0t.y), Vector3(i0.x, y1, i0.y), Vector3(i0.x, y0, i0.y), mud)
+				_quad(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i1.x, y1, i1.y), Vector3(o1t.x, y1, o1t.y), Vector3(o1b.x, y0, o1b.y), mud)
+		if st:
+			# Crenellations along the outer top, a row of small triangular vents under them and
+			# narrow slits half way up.
+			var top_l := p0 - out * 0.35
+			var top_r := p1 - out * 0.35
+			_crenellate(st, PackedVector2Array([top_l, top_r]), wall_h)
+			var e2 := p0.distance_to(p1)
+			for j in floori(e2 / 1.5):
+				var t := (j + 0.5) / floori(e2 / 1.5)
+				var v := p0.lerp(p1, t)
+				if k == gate_k and absf(t - 0.5) * e2 < 2.4:
+					continue
+				var vo := v + out * (0.03 - 0.35 * (wall_h - 1.2) / wall_h)
+				var l := vo - d * 0.18
+				var r := vo + d * 0.18
+				_tri(st, Vector3(l.x, wall_h - 1.4, l.y), Vector3(r.x, wall_h - 1.4, r.y), Vector3(vo.x, wall_h - 1.0, vo.y), dark)
+				if j % 3 == 1:
+					var so := v + out * (0.03 - 0.35 * 0.5)
+					_opening(st, so, d, out, 0.22, wall_h * 0.45, 0.9, dark)
+	# The gate's door: a heavy palm-wood leaf swung half open into the courtyard.
+	var ga := poly[long[gate_k]]
+	var gb := poly[(long[gate_k] + 1) % n]
+	var gd := (gb - ga).normalized()
+	var gout := Vector2(gd.y, -gd.x)
+	var gmid := (ga - gd * 1.0).lerp(gb + gd * 1.0, 0.5)
+	fort_gates.append([gmid, gout])
+	if st:
+		_door_leaf_at(st, gmid - gd * 1.3 - gout * (FORT_WALL - 0.1), (-gout).rotated(deg_to_rad(-35.0)), 1.3, 3.3, Color(0.3, 0.2, 0.11))
+	for t: Array in towers:
+		_round_tower(st, faces, t[0], float(t[1]) + 0.3, float(t[1]) * 0.85, wall_h + 4.5)
+	# The watchtower across from the gate, inside against the wall.
+	var oa := poly[long[(gate_k + 2) % 4]]
+	var ob := poly[(long[(gate_k + 2) % 4] + 1) % n]
+	var od := (ob - oa).normalized()
+	var oin := -Vector2(od.y, -od.x)
+	var m := oa.lerp(ob, 0.5) + oin * (FORT_WALL + 3.0)
+	var sq := PackedVector2Array([m - od * 3.0 - oin * 3.0, m + od * 3.0 - oin * 3.0, m + od * 3.0 + oin * 3.0, m - od * 3.0 + oin * 3.0])
+	if Geometry2D.is_polygon_clockwise(sq):
+		sq.reverse()
+	_extrude(st, faces, sq, 0.0, wall_h + 8.0, false)
+	if st:
+		_crenellate(st, sq, wall_h + 8.0)
+		for f in 3:
+			for i in 4:
+				var a2 := sq[i]
+				var b2 := sq[(i + 1) % 4]
+				var d2 := (b2 - a2).normalized()
+				_opening(st, a2.lerp(b2, 0.5), d2, Vector2(d2.y, -d2.x), 0.35, wall_h + 1.5 + f * 2.2, 0.8, dark)
+	# Low rooms along the inner wall to the gate's left, with openings onto the courtyard.
+	var la := poly[long[(gate_k + 1) % 4]]
+	var lb := poly[(long[(gate_k + 1) % 4] + 1) % n]
+	var ld := (lb - la).normalized()
+	var lin := -Vector2(ld.y, -ld.x)
+	var r0 := la.lerp(lb, 0.2) + lin * FORT_WALL
+	var r1 := la.lerp(lb, 0.8) + lin * FORT_WALL
+	var rooms := PackedVector2Array([r0, r1, r1 + lin * 4.0, r0 + lin * 4.0])
+	if Geometry2D.is_polygon_clockwise(rooms):
+		rooms.reverse()
+	_extrude(st, faces, rooms, 0.0, 3.6, true)
+	if st:
+		var e3 := r0.distance_to(r1)
+		for j in floori(e3 / 3.0):
+			_opening(st, r0.lerp(r1, (j + 0.5) / floori(e3 / 3.0)) + lin * 4.0, ld, -lin, 1.1, 0.0, 2.2, dark)
+	return true
+
+
+## The outline's long straight walls (over 15 m), by their first corner's index.
+static func _fort_walls(poly: PackedVector2Array) -> Array[int]:
+	var long: Array[int] = []
+	for i in poly.size():
+		if poly[i].distance_to(poly[(i + 1) % poly.size()]) > 15.0:
+			long.append(i)
+	return long
+
+
+## A door leaf standing on its own: hinged at `hinge`, running `width` along `along` (a unit
+## vector), `height` tall, both faces drawn.
+func _door_leaf_at(st: SurfaceTool, hinge: Vector2, along: Vector2, width: float, height: float, col: Color) -> void:
+	var q := hinge + along * width
+	var a := Vector3(hinge.x, 0.02, hinge.y)
+	var b := Vector3(q.x, 0.02, q.y)
+	var c := Vector3(q.x, height, q.y)
+	var d := Vector3(hinge.x, height, hinge.y)
+	_tri(st, a, b, c, col)
+	_tri(st, a, c, d, col)
+	_tri(st, a, c, b, col)
+	_tri(st, a, d, c, col)
+
+
 ## A round tower from the ground up to `top`, radius r0 at the foot narrowing to r1, with a
 ## flat roof and a ring of crenellations; solid for collision.
 func _round_tower(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, r0: float, r1: float, top: float) -> void:
@@ -1105,8 +1292,10 @@ func _round_tower(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, r0: f
 	for k in range(0, tris.size(), 3):
 		var cap := [Vector3(ring[tris[k]].x, top, ring[tris[k]].y), Vector3(ring[tris[k + 2]].x, top, ring[tris[k + 2]].y), Vector3(ring[tris[k + 1]].x, top, ring[tris[k + 1]].y)]
 		faces.append_array(PackedVector3Array(cap))
-		_tri(st, cap[0], cap[1], cap[2], Color.WHITE)
-	_crenellate(st, ring, top)
+		if st:
+			_tri(st, cap[0], cap[1], cap[2], Color.WHITE)
+	if st:
+		_crenellate(st, ring, top)
 
 
 ## A Gulf wind tower (barjeel): a square tower on the roof at the footprint's first corner,
@@ -1190,7 +1379,6 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 			_tri(st, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip, Color.WHITE)
 
 
-## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
 ## An open house's door: its wooden leaf swung back inside against the wall, and a pale frame round
 ## the doorway, so a house that can be entered shows it from the street (a shut house has a
 ## dark door drawn on its wall). Drawn only: the leaf lies along the inside of the wall.
@@ -1217,6 +1405,7 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 	_opening(st, mid, dir, out, 1.44, 2.3, 0.12, frame)
 
 
+## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
 func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
 	var c := at + out * 0.03
 	var l := c - dir * width * 0.5
