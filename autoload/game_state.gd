@@ -63,6 +63,10 @@ func _ready() -> void:
 			var probe: Node = load("res://tools/range_probe.gd").new()
 			probe.name = "RangeProbe"
 			add_child.call_deferred(probe)
+		if cli.has("hitch"):
+			var hitch: Node = load("res://tools/hitch_log.gd").new()
+			hitch.name = "HitchLog"
+			add_child.call_deferred(hitch)
 		if cli.has("town-shots"):
 			var shots: Node = load("res://tools/town_showcase.gd").new()
 			shots.name = "TownShowcase"

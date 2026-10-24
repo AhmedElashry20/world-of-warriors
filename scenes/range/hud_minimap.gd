@@ -1,9 +1,9 @@
 class_name HudMinimap
 extends Control
 ## A square map in the corner, turned so the view points up. The map image is made from the
-## world itself, by rays straight down over the whole map (a few rows a frame, so it costs no
-## hitch): open ground, low things, and roofs lighter by height, with dark outlines where heights
-## jump (walls). On it: the player's arrow in the middle, teammates (blue), enemies who just fired
+## world itself, by rays straight down over the map (rows nearest the player first, a few
+## milliseconds' worth a frame, so it costs no hitch): open ground, low things, and roofs lighter
+## by height, with dark outlines where heights jump (walls). On it: the player's arrow in the middle, teammates (blue), enemies who just fired
 ## (red, for a moment, as gunfire gives a position away), and live grenades.
 
 const SIZE := 190.0
@@ -12,10 +12,13 @@ const RANGE := 55.0
 ## Metres per image pixel, and the half-size of the area imaged.
 const PX := 0.6
 const EXTENT := 135.0
-## This map's extent and pixel size (metres), set when the map is first seen.
-var _extent := EXTENT
+## The area imaged (its north-west corner) and the pixel size (metres), set when the map is first
+## seen.
+var _corner := Vector2(-EXTENT, -EXTENT)
 var _px := PX
-const ROWS_PER_FRAME := 12
+## Time spent imaging per frame (msec), and how often the texture is refreshed meanwhile.
+const BUDGET_MS := 3
+const REFRESH_MS := 250
 ## Gunfire shows an enemy on the map this long (msec).
 const SHOT_SHOWN := 2500
 const FRIEND := Color("5aa0d8")
@@ -25,7 +28,10 @@ var session: Node
 var _img: Image
 var _tex: ImageTexture
 var _heights := PackedFloat32Array()
-var _row := 0
+## Rows still to image, nearest the player first; which rows are done.
+var _todo := PackedInt32Array()
+var _done := PackedByteArray()
+var _refreshed := 0
 var _side := 0
 var _for_map: Node
 
@@ -37,9 +43,10 @@ func _ready() -> void:
 	size = Vector2(SIZE, SIZE)
 
 
-## Image pixel for a world point (x east, y south: north is up).
-static func to_pixel(world: Vector3, extent := EXTENT, px := PX) -> Vector2:
-	return Vector2((world.x + extent) / px, (world.z + extent) / px)
+## Image pixel for a world point (x east, y south: north is up), for an image whose north-west
+## corner is at `corner`.
+static func to_pixel(world: Vector3, corner := Vector2(-EXTENT, -EXTENT), px := PX) -> Vector2:
+	return Vector2((world.x - corner.x) / px, (world.z - corner.y) / px)
 
 
 ## Colour of the map at a spot whose highest surface is `h` metres up (or none: -INF).
@@ -57,51 +64,76 @@ func _process(_dt: float) -> void:
 	# On the start side of the screen (under the status line), across from the kill feed.
 	position.x = get_parent_area_size().x - SIZE - 20.0 if is_layout_rtl() else 20.0
 	var map: Node = session.get("map") if session else null
-	if map and map != _for_map:
+	if map and map != _for_map and p:
 		_for_map = map
-		# A big map (a city district) covers its own extent with coarser pixels, about 900 a side.
-		_extent = float(map.call("minimap_extent")) if map.has_method("minimap_extent") else EXTENT
-		_px = maxf(PX, _extent * 2.0 / 900.0)
-		_side = int(_extent * 2.0 / _px)
+		# A big map (a city district) gives the area a player can see from inside its fighting
+		# area, imaged with coarser pixels, about 900 a side at most.
+		var area := Rect2(-EXTENT, -EXTENT, EXTENT * 2.0, EXTENT * 2.0)
+		if map.has_method("minimap_area"):
+			area = map.call("minimap_area")
+		_corner = area.position
+		_px = maxf(PX, area.size.x / 900.0)
+		_side = int(area.size.x / _px)
 		_img = Image.create(_side, _side, false, Image.FORMAT_RGB8)
 		_img.fill(Color(0.6, 0.5, 0.37))
 		_heights.resize(_side * _side)
-		_row = 0
-		_tex = null
-	if _img and _row < _side:
-		_build_rows(ROWS_PER_FRAME)
+		_heights.fill(-10.0)
+		_done.resize(_side)
+		_done.fill(0)
+		# The player's row, then outwards both ways.
+		var mine := clampi(int(to_pixel(p.global_position, _corner, _px).y), 0, _side - 1)
+		_todo.clear()
+		for i in range(_side * 2, -1, -1):
+			var y := mine + (i + 1) / 2 * (1 if i % 2 == 1 else -1)
+			if y >= 0 and y < _side:
+				_todo.append(y)
+		_tex = ImageTexture.create_from_image(_img)
+	if _img and not _todo.is_empty():
+		_build_rows()
 	queue_redraw()
 
 
-func _build_rows(n: int) -> void:
+func _build_rows() -> void:
 	var space: PhysicsDirectSpaceState3D = (session as Node3D).get_world_3d().direct_space_state
-	var end := mini(_row + n, _side)
-	for y in range(_row, end):
+	var start := Time.get_ticks_msec()
+	var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
+	while not _todo.is_empty() and Time.get_ticks_msec() - start < BUDGET_MS:
+		var y := _todo[_todo.size() - 1]
+		_todo.resize(_todo.size() - 1)
+		var wz := _corner.y + (y + 0.5) * _px
 		for x in _side:
-			var wx := -_extent + (x + 0.5) * _px
-			var wz := -_extent + (y + 0.5) * _px
-			var q := PhysicsRayQueryParameters3D.create(Vector3(wx, 400.0, wz), Vector3(wx, -10.0, wz), 1)
+			var wx := _corner.x + (x + 0.5) * _px
+			q.from = Vector3(wx, 400.0, wz)
+			q.to = Vector3(wx, -10.0, wz)
 			var hit := space.intersect_ray(q)
 			var h: float = (hit["position"] as Vector3).y if not hit.is_empty() else -10.0
 			_heights[y * _side + x] = h
 			_img.set_pixel(x, y, shade(h))
-	_row = end
-	if _row >= _side:
-		_outline()
-	if _tex == null:
-		_tex = ImageTexture.create_from_image(_img)
-	else:
+		_done[y] = 1
+		_outline_row(y)
+		if y > 0:
+			_outline_row(y - 1)
+	var now := Time.get_ticks_msec()
+	if _todo.is_empty() or now - _refreshed > REFRESH_MS:
+		_refreshed = now
 		_tex.update(_img)
 
 
-## Dark lines where the height jumps by more than a metre: walls seen from above.
-func _outline() -> void:
-	for y in range(1, _side - 1):
-		for x in range(1, _side - 1):
-			var h := _heights[y * _side + x]
-			var jump := maxf(absf(h - _heights[y * _side + x + 1]), absf(h - _heights[(y + 1) * _side + x]))
-			if jump > 1.0 and h > 1.0:
-				_img.set_pixel(x, y, Color(0.24, 0.19, 0.14))
+## Dark lines where the height jumps by more than a metre: walls seen from above. Row `y` against
+## its east neighbours, and against the row south of it once that is done too.
+func _outline_row(y: int) -> void:
+	if not _done[y]:
+		return
+	var below := y + 1 < _side and _done[y + 1]
+	for x in range(0, _side - 1):
+		var h := _heights[y * _side + x]
+		if h <= 1.0:
+			continue
+		var jump := absf(h - _heights[y * _side + x + 1])
+		if below:
+			jump = maxf(jump, absf(h - _heights[(y + 1) * _side + x]))
+		if jump > 1.0:
+			_img.set_pixel(x, y, Color(0.24, 0.19, 0.14))
 
 
 func _draw() -> void:
@@ -111,13 +143,13 @@ func _draw() -> void:
 	var h := deg_to_rad(HudCompass.heading(p.camera.global_basis))
 	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
-	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _extent, _px))
+	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.08, 0.85))
 	draw_set_transform_matrix(xf)
 	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var mark := func(world: Vector3, col: Color, r: float) -> void:
-		var sp := xf * to_pixel(world, _extent, _px)
+		var sp := xf * to_pixel(world, _corner, _px)
 		if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
 			draw_circle(sp, r + 1.5, Color(0, 0, 0, 0.6))
 			draw_circle(sp, r, col)

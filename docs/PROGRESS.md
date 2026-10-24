@@ -1502,3 +1502,21 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
 - `docs/CITIES.md`: the five districts, how to play them, what is in them, the data and its
   licence (credits must stay with any release), and how to add or refresh a district.
 - No game change, no screenshots; tests unchanged since the last step.
+
+### Same day — The minimap no longer drops the first seconds of a match to 7 fps
+
+- Found with a new hitch log (`--wow-hitch=<seconds>`, `tools/hitch_log.gd`: prints every frame
+  over 40 ms with node and draw-call counts). Cairo: every frame of the first 10 s took 112-150 ms
+  (about 75 such frames); the town: the first 5 s. Cause: the minimap imaged 12 rows a frame by
+  rays straight down (about 11,000 rays a frame in a district, 900 pixels a row).
+- Now it images for 3 ms a frame, rows nearest the player first, refreshes its texture every
+  250 ms (not every frame), draws the wall outlines row by row (the old whole-image pass at the
+  end was one more long frame), and in a district covers only what can be seen from inside the
+  fighting area (the area and 60 m round it, `CityMap.minimap_area()`), not the whole district.
+- Hitch log after (40 s hosted, frames over 40 ms): Cairo first 10 s 75 -> 17, most of them in the
+  first second (start-up); the town first 5 s about 38 -> 13. Hitches left later in a match are
+  scattered (up to about 140 ms, as before): next to look into.
+- A probe run afterwards gave 144.9 fps on every tier with identical draw calls: that run looks
+  capped or the window was hidden, so it is not counted as evidence.
+- Tests: unit 100/0, CITY 44/0, MATCH 25/0, NET 49/0 on reruns (one run failed "a shotgun blast at
+  5 m: B down to 44": random pellet spread; seen before this change, flaky, to fix).

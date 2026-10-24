@@ -199,9 +199,11 @@ func traffic_db() -> float:
 	return {"cairo": -6.0, "riyadh": -10.0, "abudhabi": -10.0, "dubai": -13.0, "damascus": -18.0}.get(city, -12.0) as float
 
 
-## Half the side of the square the minimap covers.
-func minimap_extent() -> float:
-	return maxf(_half.x, _half.y) + MARGIN
+## The square the minimap images: what a player can see on it from inside the fighting area (the
+## area and the map's reach, 55 m, round it), not the whole district.
+func minimap_area() -> Rect2:
+	var half := PLAY_HALF + 60.0
+	return Rect2(_play_centre - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
 ## True when `at` stands inside a mosque's footprint.
