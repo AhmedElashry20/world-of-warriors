@@ -9,6 +9,13 @@ const TEAMS := 2
 ## Result of a finished match: winning team, or -1 for a draw.
 const DRAW := -1
 
+## A player's own score: a kill, the extra for a headshot, a Domination capture (each player at
+## the flag) and a Kill Confirmed tag picked up (confirmed or denied).
+const KILL_POINTS := 100
+const HEAD_BONUS := 50
+const CAPTURE_POINTS := 150
+const TAG_POINTS := 50
+
 var rules: MatchRules
 var phase := Phase.WARMUP
 ## Seconds left in the current phase.
@@ -16,7 +23,8 @@ var clock := 0.0
 var scores := PackedInt32Array([0, 0])
 ## Player id -> team (0 or 1). Bots have negative ids.
 var teams := {}
-## Player id -> [kills, deaths].
+## Player id -> [kills, deaths, score] (score as Call of Duty counts it: KILL_POINTS a kill,
+## HEAD_BONUS more for a headshot, and the modes' own points through add_score).
 var stats := {}
 var winner := DRAW
 ## Kills add to the team score (false in Domination, where flags earn the points).
@@ -41,7 +49,7 @@ func join(id: int) -> int:
 	var h1 := _count(1, true)
 	var team := 0 if h0 < h1 or (h0 == h1 and _count(0) <= _count(1)) else 1
 	teams[id] = team
-	stats[id] = [0, 0]
+	stats[id] = [0, 0, 0]
 	return team
 
 
@@ -72,7 +80,7 @@ func balance_bots(next_bot_id: int) -> Dictionary:
 		while teams.has(id):
 			id -= 1
 		teams[id] = team
-		stats[id] = [0, 0]
+		stats[id] = [0, 0, 0]
 		ids.append(id)
 		id -= 1
 	for bot in remove:
@@ -93,14 +101,21 @@ func can_damage(shooter: int, victim: int) -> bool:
 	return phase == Phase.PLAYING and (rules.friendly_fire or enemies(shooter, victim) or shooter == victim)
 
 
+## Points to player `id`'s own score during play (not the team's).
+func add_score(id: int, points: int) -> void:
+	if phase == Phase.PLAYING and stats.has(id):
+		stats[id][2] += points
+
+
 ## A kill during play scores for the killer's team. Returns true when it ends the match.
-func on_kill(killer: int, victim: int) -> bool:
+func on_kill(killer: int, victim: int, head := false) -> bool:
 	if phase != Phase.PLAYING:
 		return false
 	if stats.has(victim):
 		stats[victim][1] += 1
 	if enemies(killer, victim):
 		stats[killer][0] += 1
+		add_score(killer, KILL_POINTS + (HEAD_BONUS if head else 0))
 		if not kills_score:
 			return false
 		scores[team_of(killer)] += 1
@@ -179,7 +194,7 @@ func _restart() -> void:
 	winner = DRAW
 	round += 1
 	for id in stats:
-		stats[id] = [0, 0]
+		stats[id] = [0, 0, 0]
 
 
 func _count(team: int, humans_only := false) -> int:

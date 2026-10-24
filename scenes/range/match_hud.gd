@@ -90,13 +90,13 @@ func _ready() -> void:
 	box.add_child(cols)
 	for team_color in [FRIEND, ENEMY]:
 		var col := UIKit.vbox(6)
-		col.custom_minimum_size.x = 260
+		col.custom_minimum_size.x = 320
 		cols.add_child(col)
 		var head := UIKit.label("match.your_team" if team_color == FRIEND else "match.enemy_team", &"Caption")
 		head.add_theme_color_override("font_color", team_color)
 		col.add_child(head)
 		var grid := GridContainer.new()
-		grid.columns = 3
+		grid.columns = 4
 		grid.add_theme_constant_override("h_separation", 18)
 		col.add_child(grid)
 		_board_lists.append(grid)
@@ -226,8 +226,12 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			c.queue_free()
 		var team := mine if i == 0 else 1 - mine
 		var ids: Array = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == team)
-		ids.sort_custom(func(a: int, b: int) -> bool: return m.stats[a][0] > m.stats[b][0] or (m.stats[a][0] == m.stats[b][0] and m.stats[a][1] < m.stats[b][1]))
-		for key in ["match.name", "match.kills", "match.deaths"]:
+		# Best score first (then most kills, then fewest deaths), as Call of Duty orders it.
+		ids.sort_custom(func(a: int, b: int) -> bool:
+			var sa: Array = m.stats[a]
+			var sb: Array = m.stats[b]
+			return sa[2] > sb[2] or (sa[2] == sb[2] and (sa[0] > sb[0] or (sa[0] == sb[0] and sa[1] < sb[1]))))
+		for key in ["match.name", "match.score", "match.kills", "match.deaths"]:
 			var h := UIKit.label(key, &"Caption")
 			h.modulate.a = 0.6
 			grid.add_child(h)
@@ -237,7 +241,8 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			if id == _me():
 				n.add_theme_color_override("font_color", FRIEND)
 			grid.add_child(n)
-			for v in m.stats[id]:
+			var st: Array = m.stats[id]
+			for v in [st[2], st[0], st[1]]:
 				grid.add_child(UIKit.label(str(v), &"Body", false))
 
 

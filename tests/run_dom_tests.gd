@@ -36,6 +36,7 @@ func _run() -> void:
 		me.global_position = Vector3(a.x, 0.1, a.y)
 		return int(server.dom.flags[0][2]) == team, Domination.CAPTURE_TIME + 4.0)
 	check(taken, "alone at flag A, the player takes it for its team")
+	check(m.stats[me.peer_id][2] == TdmMatch.CAPTURE_POINTS, "taking it adds to the player's own score (%d)" % m.stats[me.peer_id][2])
 	var seen := await _wait_until(func() -> bool: return int(client.dom.flags[0][2]) == team, 2.0)
 	check(seen, "the client sees A held by its team")
 	var before: int = m.scores[team]

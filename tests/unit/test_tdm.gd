@@ -48,6 +48,13 @@ func test_scoring_and_friendly_fire() -> void:
 	check_eq(m.stats[foe][1], 1, "the victim's deaths count")
 	m.on_kill(foe, foe)
 	check_eq(m.scores[1 - a], 0, "dying by your own hand scores nothing")
+	check_eq(m.stats[1][2], TdmMatch.KILL_POINTS, "a kill adds to the killer's own score")
+	m.on_kill(1, foe, true)
+	check_eq(m.stats[1][2], TdmMatch.KILL_POINTS * 2 + TdmMatch.HEAD_BONUS, "a headshot kill adds the bonus")
+	m.on_kill(1, mate)
+	check_eq(m.stats[1][2], TdmMatch.KILL_POINTS * 2 + TdmMatch.HEAD_BONUS, "killing a teammate adds nothing")
+	m.add_score(1, TdmMatch.TAG_POINTS)
+	check_eq(m.stats[1][2], TdmMatch.KILL_POINTS * 2 + TdmMatch.HEAD_BONUS + TdmMatch.TAG_POINTS, "a mode's points add to the score")
 
 
 func test_match_ends_and_restarts() -> void:

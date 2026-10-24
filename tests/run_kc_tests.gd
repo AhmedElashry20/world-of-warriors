@@ -46,6 +46,9 @@ func _run() -> void:
 			me.global_position = Vector3(at.x, 0.1, at.z)
 			return m.scores[team] == start + 1, 2.0)
 		check(confirmed and not server._pickups.has(tags[0]), "walking over it confirms the kill: a point")
+		check(m.stats[me.peer_id][2] == TdmMatch.KILL_POINTS + TdmMatch.TAG_POINTS, "the kill and the tag add to the player's own score (%d)" % m.stats[me.peer_id][2])
+		await _frames(30)
+		check(client.tdm.stats.get(me.peer_id, [0, 0, 0])[2] == m.stats[me.peer_id][2], "the client's scoreboard has the same score")
 	# A teammate's tag picked up by the team denies the kill: no point.
 	var mate_id: int = server.players.keys().filter(func(i: int) -> bool: return i != me.peer_id and m.team_of(i) == team)[0]
 	server._damage(foe_id, null, server.players[mate_id], 999.0, false)

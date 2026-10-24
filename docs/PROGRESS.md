@@ -2176,3 +2176,19 @@ Owner: learn from Call of Duty too, not only PUBG.
   its mark.
 - Tests: unit 113/0, STREAK 9/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 21/0,
   DOM 5/0, KC 6/0.
+
+### Same day — A player's own score on the scoreboard (Call of Duty)
+
+- `TdmMatch.stats` is now [kills, deaths, score]. Score: 100 a kill, +50 for a headshot
+  (`on_kill(killer, victim, head)`), 150 to each player of the taking side standing at a
+  Domination flag when it is taken, 50 for a Kill Confirmed tag picked up (confirmed or denied);
+  `add_score(id, points)` for the modes, only during play. Sent to clients in the roster (now
+  [id, team, kills, deaths, score]).
+- Scoreboard: a "score" column, rows ordered by score, then kills, then fewest deaths.
+- Tool: `--wow-hitch-board=<s>` holds the scoreboard open.
+- Shot: docs/shots/scoreboard_score.png (Riyadh, three staged headshot kills: "you" 450 = 3 x 150).
+  No earlier shot of the scoreboard to put beside it.
+- New checks: unit (a kill, a headshot kill, a teammate kill, a mode's points); KC (the kill and
+  the tag make 150; the client's scoreboard has the same); DOM (taking a flag gives the player 150).
+- Tests: unit 113/0, KC 8/0, DOM 6/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 21/0,
+  STREAK 9/0, MATCH 27/0.

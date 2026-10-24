@@ -1013,7 +1013,7 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	if match_mode == "kc" and tdm and tdm.phase == TdmMatch.Phase.PLAYING and tdm.team_of(v.peer_id) >= 0:
 		_drop_pickup(KIND_TAG0 + tdm.team_of(v.peer_id), 0, 0, v.global_position + Vector3(0, 0.6, 0))
 	if tdm:
-		tdm.on_kill(attacker_id, v.peer_id)
+		tdm.on_kill(attacker_id, v.peer_id, head)
 		_rpc_kill.rpc(attacker_id, v.peer_id, head)
 		if mode == "host":
 			_note_killer(attacker_id, v.peer_id)
@@ -1599,8 +1599,8 @@ func _match_state() -> Array:
 		return []
 	var roster := []
 	for id in tdm.teams:
-		var st: Array = tdm.stats.get(id, [0, 0])
-		roster.append([id, tdm.teams[id], st[0], st[1]])
+		var st: Array = tdm.stats.get(id, [0, 0, 0])
+		roster.append([id, tdm.teams[id], st[0], st[1], st[2]])
 	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else []]
 
 
@@ -1846,7 +1846,16 @@ func _tick_dom(dt: float, started: int) -> void:
 		for i in 3:
 			if Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
 				at[i][t] += 1
+	var owners: Array = dom.flags.map(func(f: Array) -> int: return int(f[2]))
 	tdm.add_points(dom.tick(dt, at))
+	# A flag just taken: everyone of the taking side standing at it scores for it.
+	for i in 3:
+		var now_owner := int(dom.flags[i][2])
+		if now_owner >= 0 and now_owner != owners[i]:
+			for id in players:
+				var p: NetPlayer = players[id]
+				if p.alive and not p.knocked and tdm.team_of(id) == now_owner and Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
+					tdm.add_score(id, TdmMatch.CAPTURE_POINTS)
 
 
 ## Server, Kill Confirmed: anyone alive walking over a tag picks it up (no button): an enemy of
@@ -1871,6 +1880,7 @@ func _tick_tags() -> void:
 			_remove_pickup(pid)
 			_rpc_pickup_remove.rpc(pid)
 			var confirmed := team != tag_team
+			tdm.add_score(id, TdmMatch.TAG_POINTS)
 			if confirmed:
 				var earned := PackedInt32Array([0, 0])
 				earned[team] = 1
@@ -2031,7 +2041,7 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 		tdm.stats.clear()
 		for r: Array in match_state[6]:
 			tdm.teams[r[0]] = r[1]
-			tdm.stats[r[0]] = [r[2], r[3]]
+			tdm.stats[r[0]] = [r[2], r[3], r[4]]
 		var za: Array = match_state[7]
 		zone = ShrinkingZone.from_array(za) if za.size() == 12 else null
 		if zone == null:

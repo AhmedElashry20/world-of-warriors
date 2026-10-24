@@ -78,6 +78,9 @@ func _process(dt: float) -> void:
 							_r.call("_damage", 1, me3, o, 999.0, true)
 							_r.call("_notify_hit", 1, true, true)
 							break
+	# --wow-hitch-board=<s>: from that time the scoreboard is held open (Tab).
+	if GameState.cli.has("hitch-board") and _t >= float(GameState.cli["hitch-board"]) and not Input.is_action_pressed("scoreboard"):
+		Input.action_press("scoreboard")
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):
