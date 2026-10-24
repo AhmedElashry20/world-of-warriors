@@ -74,10 +74,14 @@ func _run() -> void:
 	cam.queue_free()
 	(r.local_player as NetPlayer).camera.current = true
 	var marks: Array = []
+	# Forts first (the landmarks people know), then gates, then other named buildings.
+	for b: Dictionary in city.data["buildings"]:
+		if String(b["kind"]) == "fort":
+			marks.append([String(b.get("name", "fort")), CityMap._centroid(CityMap._poly(b["poly"]))])
 	for g: Dictionary in city.data["gates"]:
 		marks.append([g.get("name", ""), Vector2(g["at"][0], g["at"][1])])
 	for b: Dictionary in city.data["buildings"]:
-		if String(b.get("name", "")) != "" or String(b["kind"]) in ["mosque", "fort"]:
+		if (String(b.get("name", "")) != "" or String(b["kind"]) == "mosque") and String(b["kind"]) != "fort":
 			marks.append([String(b.get("name", b["kind"])), CityMap._centroid(CityMap._poly(b["poly"]))])
 	var n := 0
 	for m: Array in marks:

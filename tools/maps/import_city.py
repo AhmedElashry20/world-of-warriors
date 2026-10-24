@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds a city district map file from open map data:
 
-    python3 -I tools/maps/import_city.py <city> <osm.json> <buildings.csv.gz> <out.json>
+    python3 -I tools/maps/import_city.py <city> <osm.json> <buildings.csv.gz> <out.json> [relations.json]
 
 <city> is one of CITIES below (its real name, the district and its bounds). The sources are:
   * OpenStreetMap (an Overpass export with `out tags geom`): streets with their names, named
@@ -95,6 +95,34 @@ def point_in(pt, poly):
     return inside
 
 
+def join_rings(ways):
+    """Joins way pieces (lists of [x, z]) end to end into closed rings."""
+    pieces = [list(w) for w in ways if len(w) >= 2]
+    rings = []
+    while pieces:
+        ring = pieces.pop(0)
+        grown = True
+        while ring[0] != ring[-1] and grown:
+            grown = False
+            for i, w in enumerate(pieces):
+                if w[0] == ring[-1]:
+                    ring += w[1:]
+                elif w[-1] == ring[-1]:
+                    ring += w[::-1][1:]
+                elif w[-1] == ring[0]:
+                    ring = w[:-1] + ring
+                elif w[0] == ring[0]:
+                    ring = w[::-1][:-1] + ring
+                else:
+                    continue
+                pieces.pop(i)
+                grown = True
+                break
+        if ring[0] == ring[-1] and len(ring) >= 4:
+            rings.append(ring)
+    return rings
+
+
 def open_ring(pts):
     return pts[:-1] if len(pts) > 3 and pts[0] == pts[-1] else pts
 
@@ -162,6 +190,12 @@ def kind_of(tags):
         return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
     if tags.get("historic") in ("castle", "fort", "fortress") or b in ("fort", "castle"):
         return "fort"
+    # Named forts and fortified palaces (Qasr Al Hosn is mapped with another English name).
+    # The English name decides when there is one (the Cultural Foundation beside Qasr Al Hosn
+    # carries the fort's name in Arabic).
+    names = (tags.get("name:en") or (tags.get("name", "") + " " + tags.get("name:ar", ""))).lower()
+    if any(w in names for w in ("qasr al hosn", "قصر الحصن", " fort", "حصن")):
+        return "fort"
     if b in ("commercial", "retail", "office", "hotel", "parking", "train_station", "supermarket"):
         return "commercial"
     if b in ("public", "government", "school", "university", "hospital", "civic", "museum"):
@@ -203,7 +237,11 @@ def main():
         if el["type"] != "way" or not geom:
             continue
         pts = [fr.xz(g["lat"], g["lon"]) for g in geom]
-        if "building" in tags and len(pts) >= 4:
+        # Forts and castles mapped as historic areas without a building tag (Al Fahidi Fort).
+        is_fort_area = tags.get("historic") in ("fort", "castle") and pts[0] == pts[-1] and len(pts) >= 4
+        if ("building" in tags or is_fort_area) and len(pts) >= 4:
+            if is_fort_area and "building" not in tags:
+                tags = dict(tags, building="fort")
             poly = open_ring(pts)
             kind = kind_of(tags)
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
@@ -218,6 +256,32 @@ def main():
             gates.append({"at": centre(open_ring(pts)), "name": name, "name_ar": name_ar})
         elif tags.get("natural") == "water" or tags.get("waterway") in ("riverbank", "canal"):
             water.append({"poly": open_ring(pts)})
+    # Buildings mapped as multipolygon relations (big monuments: the Qalawun Complex, Al Fahidi
+    # Fort, Qasr Al Hosn): the largest outer ring is the footprint.
+    if len(sys.argv) > 5:
+        for el in json.load(open(sys.argv[5], encoding="utf-8")).get("elements", []):
+            tags = el.get("tags", {})
+            if el["type"] != "relation":
+                continue
+            if "building" not in tags and tags.get("historic") in ("fort", "castle"):
+                tags = dict(tags, building="fort")
+            if "building" not in tags:
+                continue
+            outers = [[fr.xz(g["lat"], g["lon"]) for g in m["geometry"]]
+                      for m in el.get("members", []) if m.get("role") == "outer" and m.get("geometry")]
+            rings = join_rings(outers)
+            if not rings:
+                continue
+            poly = open_ring(max(rings, key=lambda r: area(open_ring(r))))
+            c = centre(poly)
+            if not (abs(c[0]) < fr.size()[0] / 2 and abs(c[1]) < fr.size()[1] / 2):
+                continue
+            kind = kind_of(tags)
+            lv, h = levels_for(tags, kind, meta["levels"], area(poly))
+            # An OSM way drawn for the same building (inside the monument) gives way to it.
+            buildings = [b for b in buildings if not (b["src"] == "osm" and point_in(centre(b["poly"]), poly) and area(b["poly"]) < area(poly))]
+            buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
+                              "name": tags.get("name:en", ""), "name_ar": tags.get("name:ar", tags.get("name", "")), "src": "osm"})
     osm_polys = [b["poly"] for b in buildings]
     kept = dropped = on_road = 0
     with gzip.open(ms_path, "rt", encoding="utf-8") as f:

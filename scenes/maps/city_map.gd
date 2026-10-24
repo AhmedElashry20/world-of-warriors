@@ -166,6 +166,8 @@ func _buildings() -> void:
 		# every machine picks the same).
 		var foot := absf(_area(poly))
 		var towers_new := false
+		if st and kind == "fort":
+			_fort(st, faces, poly, h)
 		if st and String(data.get("style", "")) == "gulf" and kind == "house" and foot > 50.0 and foot < 500.0 \
 				and posmod(int(c.x * 7.0 + c.y * 13.0), 3) == 0:
 			_wind_tower(st, faces, poly, h)
@@ -378,6 +380,62 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					st.set_color(Color(0.1, 0.08, 0.07))
 					st.set_normal(Vector3(out.x, 0, out.y))
 					st.add_vertex(v)
+
+
+## A fort's defences: round towers tapering up at its four outermost corners (the corners of
+## its bounding box, moved onto the nearest footprint corner), standing 3 m over the walls, and
+## crenellations along the walls' tops (Najdi triangles, or square merlons elsewhere).
+func _fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float) -> void:
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		box = box.expand(p)
+	var corners := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
+	var r := clampf(minf(box.size.x, box.size.y) * 0.09, 1.8, 4.0)
+	for corner: Vector2 in corners:
+		var nearest := poly[0]
+		for p in poly:
+			if p.distance_to(corner) < nearest.distance_to(corner):
+				nearest = p
+		_round_tower(st, faces, nearest, r, r * 0.82, h + 3.0)
+	if String(data.get("style", "")) in ["najdi", "gulf"]:
+		_crenellate(st, poly, h + PARAPET)
+	else:
+		var n := poly.size()
+		for i in n:
+			var a := poly[i]
+			var b := poly[(i + 1) % n]
+			var e := a.distance_to(b)
+			var d := (b - a) / maxf(e, 0.001)
+			for k in floori(e / 1.6):
+				var c := a + d * ((k + 0.5) / floori(e / 1.6) * e)
+				var sq := PackedVector2Array([c - d * 0.4 - d.orthogonal() * 0.3, c + d * 0.4 - d.orthogonal() * 0.3, c + d * 0.4 + d.orthogonal() * 0.3, c - d * 0.4 + d.orthogonal() * 0.3])
+				if Geometry2D.is_polygon_clockwise(sq):
+					sq.reverse()
+				_extrude(st, PackedVector3Array(), sq, h + PARAPET, h + PARAPET + 0.7, false)
+
+
+## A round tower from the ground up to `top`, radius r0 at the foot narrowing to r1, with a
+## flat roof and a ring of crenellations; solid for collision.
+func _round_tower(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, r0: float, r1: float, top: float) -> void:
+	var segs := 14
+	var ring := PackedVector2Array()
+	for j in segs:
+		var a0 := TAU * j / segs
+		var a1 := TAU * (j + 1) / segs
+		var b0 := Vector3(at.x + cos(a0) * r0, 0.0, at.y + sin(a0) * r0)
+		var b1 := Vector3(at.x + cos(a1) * r0, 0.0, at.y + sin(a1) * r0)
+		var t0 := Vector3(at.x + cos(a0) * r1, top, at.y + sin(a0) * r1)
+		var t1 := Vector3(at.x + cos(a1) * r1, top, at.y + sin(a1) * r1)
+		_quad(st, faces, b1, b0, t0, t1)
+		ring.append(Vector2(t0.x, t0.z))
+	if Geometry2D.is_polygon_clockwise(ring):
+		ring.reverse()
+	var tris := Geometry2D.triangulate_polygon(ring)
+	for k in range(0, tris.size(), 3):
+		var cap := [Vector3(ring[tris[k]].x, top, ring[tris[k]].y), Vector3(ring[tris[k + 2]].x, top, ring[tris[k + 2]].y), Vector3(ring[tris[k + 1]].x, top, ring[tris[k + 1]].y)]
+		faces.append_array(PackedVector3Array(cap))
+		_tri(st, cap[0], cap[1], cap[2], Color.WHITE)
+	_crenellate(st, ring, top)
 
 
 ## A Gulf wind tower (barjeel): a square tower on the roof at the footprint's first corner,

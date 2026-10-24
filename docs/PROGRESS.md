@@ -1200,3 +1200,23 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   `docs/screens/2026-10-24_cities/riyadh_title_and_credits.jpg`, `damascus_title.jpg` (the first
   try put the name over the pause panel's heading: fixed).
 - Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The landmarks: forts with towers, and the monuments that were missing
+
+- Big monuments mapped as multipolygon relations were missing from every district (the export
+  dropped their members): the Al-Hakim Mosque, the Qalawun Complex, Bayt Al-Suhaymi and Barquq's
+  madrasa in Cairo, Dubai's Grand Mosque and Al Fahidi Fort, Qasr Al Hosn and Baynunah Tower in Abu
+  Dhabi, the Citadel of Damascus. The relations were fetched again with their members (`out body
+  geom`; Riyadh and Damascus answered empty the first time and were retried) and the importer joins
+  their outer pieces into rings (the largest is the footprint; an OSM way drawn inside the same
+  monument gives way to it). Historic forts mapped without a building tag count as forts; a
+  named fort (Qasr Al Hosn) too, by its English name when it has one (the Cultural Foundation
+  beside it carries the fort's name in Arabic; it was taken for the fort at first).
+- Forts now: Al Masmak (Riyadh), A'zm Palace and the Citadel (Damascus), Al Fahidi Fort (Dubai),
+  Qasr Al Hosn (Abu Dhabi). Each gets round towers tapering up at its four outermost corners,
+  3 m over its walls, crenellated, and crenellations along its walls (Najdi triangles in Riyadh
+  and Dubai, square merlons elsewhere); the towers are solid.
+- Showcase: forts are shot first. Screens: `docs/screens/2026-10-24_cities/riyadh_masmak.jpg`,
+  `dubai_al_fahidi_fort.jpg` (the round crenellated tower), `damascus_khan_assad_pasha.jpg`.
+  Qasr Al Hosn was not shot: no street point lies 14-70 m from its centre (it stands in a park).
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
