@@ -1520,3 +1520,33 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   capped or the window was hidden, so it is not counted as evidence.
 - Tests: unit 100/0, CITY 44/0, MATCH 25/0, NET 49/0 on reruns (one run failed "a shotgun blast at
   5 m: B down to 44": random pellet spread; seen before this change, flaky, to fix).
+
+### Same day — Townspeople drawn between ticks (no more judder); where the frame time goes in a city match
+
+Owner's feedback (2026-10-24): people move without smoothness, graphics weak, the map and houses do
+not match the real places, houses cannot be climbed inside, "the game is still primitive".
+
+- Townspeople on the host were placed straight from the latest physics tick, so as frame and tick
+  rates drift apart a body stepped twice in some frames and not at all in others. Now they are
+  drawn between the last two ticks by `Engine.get_physics_interpolation_fraction()`; their
+  animation is stepped every frame within 30 m (was 20 m), every 2nd to 60 m (was 45 m).
+- `--wow-hitch` now also reports the frame rate every 10 s and how evenly bodies move per frame
+  (per second of frame time): townspeople, Cairo TDM, window in front: "sudden longer steps"
+  15.2% -> 2.7%, one-frame stalls 0.1% -> 0.0%.
+- Tried the same for players and bots (drawn between ticks in NetPlayer): the measure got worse
+  (14.6% -> 27.0%), cause not found yet: reverted, not shipped.
+- Measured (Cairo, TDM with 8 bots, 1280x720, window kept in front with --always-on-top; a hidden
+  window is not drawn and gave meaningless rates of 145-270 fps in earlier runs):
+  - 20-24 fps in the first 20 s, then 36-41 fps. The same on every graphics tier (low 31.7,
+    medium 30.3, high 30.9 in the probe): CPU-bound, not GPU-bound.
+  - The first 20-35 s: a native sample (macOS `sample`) shows 20-80% of the main thread compiling
+    GL shaders (Godot's glCompileShader and the AMD driver's compile on first draw); at 60 s and
+    110 s almost none. Next: warm these up behind the loading screen.
+  - Steady state: the server tick costs about 246 ms per second (bots 160-170: their movement
+    about 90, their thinking about 64), townspeople 70, footsteps 20; Jolt physics instead of
+    Godot physics changed bot movement only 90 -> 82 ms/s (not adopted). Without bots the district
+    runs at about 96 fps.
+- Tests: unit 100/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+- Next, in order: shader warm-up behind the loading screen; cheaper bots (think less often, far
+  bots animated less); more open houses and an open doorway that shows from the street; then the
+  look of the districts (landmarks modelled from reference, facade materials).

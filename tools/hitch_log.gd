@@ -1,12 +1,22 @@
 extends Node
 ## Logs long frames in a hosted match, to find hitches:
 ##   godot --path . --disable-vsync -- --wow-host --wow-map=cairo --wow-hitch=40
-## prints every frame over 40 ms for the given number of seconds (default 40) with the node and
-## draw-call counts, then quits.
+## prints every frame over 40 ms for the given number of seconds (default 40) with the process and
+## physics times and the node and draw-call counts, the frame rate every 10 s, and at the end how evenly the townspeople's models moved from frame to frame
+## (a walking body should cover about the same distance each frame: frames where it stood still
+## or jumped double are judder), then quits.
 
 var _t := 0.0
 var _for := 40.0
 var _r: Node = null
+## Body -> [position last frame, distance moved the frame before, and the frame before that];
+## per group: walking frames, frames where a walking body stood still for one frame (moved before
+## and after), and frames where it moved more than 1.6 times as far as the frame before.
+var _last := {}
+var _groups := {}
+var _frames := 0
+var _window_frames := 0
+var _window_start := 0.0
 
 
 func _ready() -> void:
@@ -22,9 +32,59 @@ func _process(dt: float) -> void:
 			print("HITCH start")
 		return
 	_t += dt
+	_frames += 1
+	_window_frames += 1
+	if _t - _window_start >= 10.0:
+		print("HITCH window %.0f-%.0f s: %.1f fps" % [_window_start, _t, _window_frames / (_t - _window_start)])
+		_window_start = _t
+		_window_frames = 0
 	if dt > 0.04:
-		print("HITCH t=%.2f %.0f ms  nodes %d  draw calls %d" % [_t, dt * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		print("HITCH t=%.2f %.0f ms  process %.0f ms  physics %.0f ms  navigation %.0f ms  nodes %d  draw calls %d" % [_t, dt * 1000.0,
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	var folk: Node = _r.get("townsfolk")
+	if folk:
+		_measure("townspeople", folk.get("_models"), dt)
+	var others: Array = []
+	for id in _r.get("players"):
+		var pl: Node3D = _r.players[id]
+		if pl != _r.get("local_player") and pl.get("_soldier") is Node3D:
+			others.append(pl.get("_soldier"))
+	_measure("players and bots", others, dt)
 	if _t > _for:
+		print("HITCH overall %.1f fps (keep the window in front: a hidden window is not drawn, and gives meaningless rates; --always-on-top)" % (_frames / _t))
+		_report_motion()
 		print("HITCH done")
 		get_tree().quit()
+
+
+## Distances are per second of frame time, so uneven frame times are not counted as judder.
+func _measure(group: String, bodies: Array, dt: float) -> void:
+	if not _groups.has(group):
+		_groups[group] = [0, 0, 0]
+	var c: Array = _groups[group]
+	for m: Node3D in bodies:
+		if not m.is_visible_in_tree():
+			continue
+		if not _last.has(m):
+			_last[m] = [m.global_position, 0.0, 0.0]
+			continue
+		var before: Array = _last[m]
+		var d := m.global_position.distance_to(before[0]) / maxf(dt, 0.001) / 60.0
+		var prev: float = before[1]
+		var prev2: float = before[2]
+		if d > 0.001 and d < 0.3:
+			c[0] += 1
+			if prev < 0.0002 and prev2 > 0.001:
+				c[1] += 1
+			elif prev > 0.001 and d > prev * 1.6:
+				c[2] += 1
+		_last[m] = [m.global_position, d, prev]
+
+
+func _report_motion() -> void:
+	for group: String in _groups:
+		var c: Array = _groups[group]
+		print("HITCH motion, %s: %d walking frames, one-frame stalls %.1f%%, sudden longer steps %.1f%%" % [group, c[0],
+			100.0 * c[1] / maxi(c[0], 1), 100.0 * c[2] / maxi(c[0], 1)])

@@ -46,6 +46,8 @@ var _people: Array = []
 ## Client (and host): one model per person, and the animation time each has not yet played.
 var _models: Array[SoldierModel] = []
 var _anim_debt: PackedFloat32Array = []
+## Host: everyone as they were before the latest tick, to draw them between the two.
+var _before_tick := PackedFloat32Array()
 var _frame := 0
 ## Client: recent snapshots as [server_time, PackedFloat32Array].
 var _samples: Array = []
@@ -106,6 +108,8 @@ static func look(i: int, female: bool, style := "gulf") -> Dictionary:
 
 ## Advance everyone by one tick. `others` are positions to keep clear of (the players).
 func tick(dt: float, others: PackedVector3Array = PackedVector3Array()) -> void:
+	if _server and not _models.is_empty():
+		_before_tick = snapshot()
 	for i in _people.size():
 		var p: Dictionary = _people[i]
 		p["fear"] = maxf(p["fear"] - dt, 0.0)
@@ -334,7 +338,10 @@ func _process(dt: float) -> void:
 		return
 	_frame += 1
 	if _server:
-		_show(snapshot(), PackedFloat32Array(), 0.0, dt)
+		# Between the last two ticks, by how far the frame is into the next one: drawn straight
+		# from the latest tick, a body steps once or twice a frame, or not at all, as the frame
+		# and tick rates drift apart (judder).
+		_show(_before_tick if _before_tick.size() == _people.size() * FIELDS else snapshot(), snapshot(), Engine.get_physics_interpolation_fraction(), dt)
 		return
 	if _samples.is_empty():
 		return
@@ -355,8 +362,8 @@ func _process(dt: float) -> void:
 	_show(a[1], b[1], t, dt)
 
 
-## Places and animates the models. Animation is stepped every frame within 20 m, every 2nd
-## frame to 45 m and every 4th beyond (with the skipped time), which keeps a crowd affordable.
+## Places and animates the models. Animation is stepped every frame within 30 m, every 2nd
+## frame to 60 m and every 4th beyond (with the skipped time), which keeps a crowd affordable.
 func _show(a: PackedFloat32Array, b: PackedFloat32Array, t: float, dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	for i in mini(_models.size(), a.size() / FIELDS):
@@ -379,7 +386,7 @@ func _show(a: PackedFloat32Array, b: PackedFloat32Array, t: float, dt: float) ->
 		m.act(speed, SoldierModel.ACTIONS[clampi(action, 0, SoldierModel.ACTIONS.size() - 1)])
 		_anim_debt[i] += dt
 		var dist := cam.global_position.distance_to(m.position) if cam else 0.0
-		var every := 1 if dist < 20.0 else (2 if dist < 45.0 else 4)
+		var every := 1 if dist < 30.0 else (2 if dist < 60.0 else 4)
 		if (_frame + i) % every == 0:
 			m.step_animation(_anim_debt[i])
 			_anim_debt[i] = 0.0
