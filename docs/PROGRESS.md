@@ -1959,3 +1959,14 @@ the buildings all (his answers).
   threads. House places unchanged (Cairo 239, Damascus 85, Dubai 66, Abu Dhabi 7).
 - No visual change: no screenshots.
 - Tests: unit 110/0, CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0, OP 16/0.
+
+### Same day — Outside the circle: a blue screen edge and the distance to safety
+
+- Standing outside an operation's circle the screen's edges now go blue (the hurt vignette stays
+  red when it is stronger) and the centre line reads "outside the circle — N m to safety" (as
+  PUBG warns). The circle's curtain is drawn brighter at the ground, fading out upwards, with slow
+  bands rising through it (from inside it had read as a dark wall).
+- Tools: `--wow-hitch-out=<s>` keeps the host's player just outside the circle from that time.
+- Shot: docs/shots/operation_outside_circle.png (Riyadh: blue edges, "6 m to safety", health going
+  down, the banded curtain).
+- Tests: unit 110/0, OP 16/0, NET 49/0, MATCH 25/0 (CITY, BOT and MOVEMENT untouched by this step).

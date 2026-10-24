@@ -5,6 +5,19 @@ extends Node3D
 ## outside.
 
 const HEIGHT := 140.0
+const WALL_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+varying float h;
+void vertex() {
+	h = VERTEX.y / 140.0 + 0.5;
+}
+void fragment() {
+	float bands = 0.5 + 0.5 * sin(h * 60.0 - TIME * 1.5);
+	ALBEDO = mix(vec3(0.35, 0.62, 1.0), vec3(0.75, 0.88, 1.0), bands * 0.4);
+	ALPHA = (1.0 - smoothstep(0.0, 0.45, h)) * (0.28 + 0.08 * bands);
+}
+"""
 
 var session: Node
 var _wall: MeshInstance3D
@@ -21,11 +34,12 @@ func _ready() -> void:
 	cyl.cap_top = false
 	cyl.cap_bottom = false
 	_wall.mesh = cyl
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.35, 0.6, 1.0, 0.22)
+	# Brighter towards the ground and fading out upwards, with slow bands rising through it (the
+	# flat curtain read as a dark wall from inside).
+	var sh := Shader.new()
+	sh.code = WALL_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
 	_wall.material_override = m
 	_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wall.visible = false

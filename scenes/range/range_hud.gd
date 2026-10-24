@@ -18,10 +18,15 @@ var _hint: Label
 const VIGNETTE := """
 shader_type canvas_item;
 uniform float strength = 0.0;
+// Outside a combat operation's circle: the edges go blue instead.
+uniform float outside = 0.0;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p * vec2(1.0, 0.85));
-	COLOR = vec4(0.5, 0.0, 0.0, smoothstep(0.45, 1.3, r) * strength);
+	float edge = smoothstep(0.45, 1.3, r);
+	vec4 hurt = vec4(0.5, 0.0, 0.0, edge * strength);
+	vec4 zone = vec4(0.15, 0.35, 0.9, edge * outside * 0.75);
+	COLOR = hurt.a >= zone.a ? hurt : zone;
 }
 """
 
@@ -44,6 +49,8 @@ var _damage_t := 0.0
 var _last_hp := NetPlayer.MAX_HP
 var _notice_t := 0.0
 var _vignette: ShaderMaterial
+## How much the screen shows being outside the circle (eased 0..1).
+var _outside_t := 0.0
 var _pulse := 0.0
 var _prompt: Label
 ## A real city district: its name shown for a while when it first appears, and the map data's
@@ -285,6 +292,10 @@ func _process(dt: float) -> void:
 		var low := clampf(remap(p.hp, 40.0, 10.0, 0.0, 1.0), 0.0, 1.0) if p.alive else 0.0
 		var beat := low * (0.35 + 0.15 * sin(_pulse))
 		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
+		var z: ShrinkingZone = session.get("zone")
+		var out := z != null and p.alive and not z.contains(Vector2(p.global_position.x, p.global_position.z))
+		_outside_t = move_toward(_outside_t, 1.0 if out else 0.0, dt * 2.0)
+		_vignette.set_shader_parameter("outside", _outside_t)
 		var spec: SpectateCam = session.get("spectate")
 		if not p.alive and spec and spec.watching != 0:
 			_center.text = Loc.fmt("range.watching", {"name": _name_of(spec.watching)})
@@ -292,6 +303,9 @@ func _process(dt: float) -> void:
 			_center.text = tr("range.out_this_round")
 		elif not p.alive:
 			_center.text = tr("range.down")
+		elif _outside_t > 0.5:
+			var zz: ShrinkingZone = session.get("zone")
+			_center.text = Loc.fmt("range.outside_circle", {"m": roundi(Vector2(p.global_position.x, p.global_position.z).distance_to(zz.centre) - zz.radius)}) if zz else ""
 		elif _notice_t <= 0.0:
 			_center.text = ""
 	_crosshair.queue_redraw()

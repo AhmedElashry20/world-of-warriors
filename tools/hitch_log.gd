@@ -53,6 +53,15 @@ func _process(dt: float) -> void:
 		var me: Node = _r.get("local_player")
 		if me and _r.has_method("_damage"):
 			_r.call("_damage", -1, null, me, 999.0, false)
+	# --wow-hitch-out=<s>: from that time the host's player stands just outside the operation's
+	# circle (to look at the warning).
+	if GameState.cli.has("hitch-out") and _t >= float(GameState.cli["hitch-out"]):
+		var me2: Node3D = _r.get("local_player")
+		var z: ShrinkingZone = _r.get("zone")
+		if me2 and z:
+			var dir := (Vector2(me2.global_position.x, me2.global_position.z) - z.centre).normalized()
+			var at: Vector2 = z.centre + (dir if dir != Vector2.ZERO else Vector2.RIGHT) * (z.radius + 6.0)
+			me2.global_position = Vector3(at.x, me2.global_position.y, at.y)
 	# --wow-hitch-shots=<dir>: a screenshot at each 10 s mark too (they stall a frame: not for
 	# timing runs).
 	if GameState.cli.has("hitch-shots") and int(_t / 10.0) != int((_t - dt) / 10.0):
