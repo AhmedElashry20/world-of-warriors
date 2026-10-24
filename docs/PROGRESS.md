@@ -2298,3 +2298,15 @@ Owner: learn from Call of Duty too, not only PUBG.
   the weapon's sound count 3 -> 6).
 - Tests: unit 117/0, KILLCAM 7/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, STREAK 9/0, OP 21/0, NET
   49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Tried and dropped: looking round under the loading screen
+
+- Idea: the first-play stalls (frames of 90-150 ms in the first 40 s of a Riyadh match) might be
+  shaders and meshes drawn for the first time; so, under the loading screen, turn the local camera
+  all round (8 ways, 3 frames each) before play.
+- Measured, three runs each, first 40 s, Riyadh team match (machine load 12-19): before 24/30/67
+  frames over 40 ms with 8/3/14 over 100 ms; with the look round 28/38/44 with 10/5/7 over 100 ms.
+  No difference beyond the noise, so it was taken out again (not committed).
+- The stalls cluster just after the loading screen (0-2 s), at the end of the warm-up (10.4 s, when
+  everyone is put back at their team's end) and later in the fighting; the cause is still not
+  known (the engine's own per-frame figures do not point to scripts or physics).
