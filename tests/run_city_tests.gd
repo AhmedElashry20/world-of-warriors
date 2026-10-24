@@ -130,6 +130,40 @@ func _run() -> void:
 			var top: float = s0["top"]
 			check(climber.global_position.y > top - 0.3, "%s: a player walks up a house's stair to the floor above (%d houses with one, ended %.2f m up, floor at %.1f m)" % [name, c.upper_floors, climber.global_position.y, top])
 			climber.queue_free()
+		# Upstairs windows are real openings: a ray from inside through a window's middle goes out,
+		# one beside it at the same height hits the wall.
+		var through := 0
+		var blocked := 0
+		var tried_w := 0
+		for s1: Dictionary in c.stairs:
+			var hp2: PackedVector2Array = s1["poly"]
+			for wi in hp2.size():
+				# (The door's wall keeps its upstairs windows closed.)
+				if wi == city_script._longest_edge(hp2):
+					continue
+				for wn: Array in c._upper_windows(hp2, wi, float(s1["h"]), int(s1["levels"])):
+					var wa := hp2[wi]
+					var wb := hp2[(wi + 1) % hp2.size()]
+					var wd := (wb - wa).normalized()
+					var wout := Vector2(wd.y, -wd.x)
+					var wc := wa + wd * float(wn[0])
+					var wy := float(wn[1]) + float(wn[2]) * 0.5
+					var o_in := Vector3(wc.x - wout.x * 0.6, wy, wc.y - wout.y * 0.6)
+					var o_out := Vector3(wc.x + wout.x * 0.6, wy, wc.y + wout.y * 0.6)
+					var beside := wd * (float(wn[3]) * 0.5 + 0.3)
+					tried_w += 1
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(o_in, o_out, 1)).is_empty():
+						through += 1
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(o_in + Vector3(beside.x, 0, beside.y), o_out + Vector3(beside.x, 0, beside.y), 1)).is_empty():
+						blocked += 1
+					if tried_w >= 20:
+						break
+				if tried_w >= 20:
+					break
+			if tried_w >= 20:
+				break
+		if tried_w > 0:
+			check(through == tried_w and blocked >= tried_w - 2, "%s: upstairs windows open (%d of %d let a ray out; the wall beside stops %d)" % [name, through, tried_w, blocked])
 		# A route between two far street points follows the streets: no leg of it crosses a
 		# building (sampled every metre at chest height).
 		var w: PackedVector3Array = c.waypoints

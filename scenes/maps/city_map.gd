@@ -275,7 +275,7 @@ func _buildings() -> void:
 			continue
 		var enter := kind == "house" and _enterable(poly, c)
 		if enter:
-			_extrude_open(st, faces, poly, h, _longest_edge(poly))
+			_extrude_open(st, faces, poly, h, _longest_edge(poly), int(b["levels"]))
 			entered.append(poly)
 		else:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
@@ -304,7 +304,7 @@ func _buildings() -> void:
 				lit.set_material(_lit_material())
 				tools[key_w + "_lit"] = lit
 			_lit_tool = tools[key_w + "_lit"]
-			_facade(sw, poly, h, int(b["levels"]), kind, enter)
+			_facade(sw, poly, h, int(b["levels"]), kind, enter, enter and not _stair_for(poly, h, _longest_edge(poly)).is_empty())
 			if towers_new:
 				_tower_slots(sw, _towers[_towers.size() - 1])
 		if kind == "mosque":
@@ -394,7 +394,7 @@ static func _longest_edge(poly: PackedVector2Array) -> int:
 ## An enterable house: the walls of _extrude with a doorway (1.2 x 2.3 m) in the middle of wall
 ## `door`, the same walls seen from inside (lit as an interior: vertex alpha 0) up to a solid
 ## ceiling at one storey (or the roof, if lower), the roof and parapet above.
-func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, door: int) -> void:
+func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float, door: int, levels := 1) -> void:
 	var top := h + PARAPET
 	var ceil_y := minf(h, 3.4)
 	var inside := Color(1, 1, 1, 0)
@@ -413,6 +413,20 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 			var mid := (a + b) * 0.5
 			var d := (b - a).normalized() * 0.6
 			pieces = [[a, mid - d, 0.0, top], [mid + d, b, 0.0, top], [mid - d, mid + d, 2.3, top]]
+		elif upper:
+			# Upstairs windows open through the wall, where the facade has its windows.
+			var wins := _upper_windows(poly, i, h, levels)
+			if not wins.is_empty():
+				var dir := (b - a).normalized()
+				var wy0: float = wins[0][1]
+				var wy1: float = wy0 + float(wins[0][2])
+				pieces = [[a, b, 0.0, wy0], [a, b, wy1, top]]
+				var t := 0.0
+				for wn: Array in wins:
+					var half_w := float(wn[3]) * 0.5
+					pieces.append([a + dir * t, a + dir * (float(wn[0]) - half_w), wy0, wy1])
+					t = float(wn[0]) + half_w
+				pieces.append([a + dir * t, b, wy0, wy1])
 		for pc: Array in pieces:
 			var p: Vector2 = pc[0]
 			var q: Vector2 = pc[1]
@@ -438,6 +452,9 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		if upper:
 			_flat(st, none, slab, ceil_y, true, inside)
 	if upper:
+		stair["poly"] = poly
+		stair["h"] = h
+		stair["levels"] = levels
 		_stair_steps(st, faces, stair, ceil_y)
 	if st:
 		var ring := Geometry2D.offset_polygon(poly, -0.25)
@@ -447,6 +464,35 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 				var a2 := ip[i]
 				var b2 := ip[(i + 1) % ip.size()]
 				_quad(st, none, Vector3(b2.x, h, b2.y), Vector3(a2.x, h, a2.y), Vector3(a2.x, top, a2.y), Vector3(b2.x, top, b2.y))
+
+
+## The windows the facade draws on the first floor of wall `i` (its plain ones: the mashrabiyas
+## of Cairo and Damascus stay closed), as [distance along the wall from its first corner, sill
+## height, height, width]; none on a wall against a neighbour or a wall too short.
+func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> Array:
+	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
+	var floors := clampi(levels, 1, 40)
+	if floors < 2:
+		return []
+	var a := poly[i]
+	var b := poly[(i + 1) % poly.size()]
+	var edge := a.distance_to(b)
+	if edge < 2.2:
+		return []
+	var dir := (b - a) / edge
+	if _in_building((a + b) * 0.5 + Vector2(dir.y, -dir.x) * 1.2):
+		return []
+	var floor_h := h / floors
+	var y0: float = floor_h + float(w[2])
+	if y0 + float(w[1]) > h - 0.3:
+		return []
+	var count := floori((edge - 1.0) / float(w[3]))
+	var out: Array = []
+	for k in count:
+		if String(data.get("style", "")) in ["cairene", "damascene"] and k % 2 == 0:
+			continue
+		out.append([(k + 0.5) / count * edge, y0, float(w[1]), float(w[0])])
+	return out
 
 
 ## A flat polygon at height y, facing up or down, coloured `col`; into `faces` for collision.
@@ -689,7 +735,7 @@ func _openings_material() -> StandardMaterial3D:
 ## Dark openings a hand's width in front of the walls: a window per floor every few metres along
 ## each wall long enough, none on walls against a neighbour (they cannot be seen), and a door
 ## on the longest wall. Vertex colours: window glass and shutters, door wood.
-func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false) -> void:
+func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false) -> void:
 	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
 	var floors := clampi(levels, 1, 40)
 	var floor_h := h / floors if kind != "mosque" else h
@@ -739,6 +785,9 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# lattice bay standing out from the wall.
 				if style in ["cairene", "damascene"] and f >= 1 and k % 2 == 0 and floors >= 2:
 					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
+					continue
+				# An open upstairs window is a real hole in the wall (see _extrude_open): nothing drawn.
+				if open_upper and f == 1 and i != longest:
 					continue
 				# About one window in four has a light behind it (it glows at night only).
 				var wp := a + dir * t

@@ -1445,3 +1445,18 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   `docs/screens/2026-10-24_cities/stairs_and_upper_floor.jpg` (Dubai above, Cairo below: the stair
   from the room; the upper floor with the opening).
 - Tests: unit 100/0, CITY 35/0, NET 49/0, MATCH 25/0 (and 20/0 in Cairo), BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Upstairs windows you can shoot through
+
+- In open houses with an upper floor, the first-floor windows are now real openings (where the
+  facade draws its plain windows: same places, sizes and sill; Cairo's and Damascus's mashrabiyas
+  stay closed; the door's wall keeps its upstairs windows closed). Each such wall is built in bands:
+  below the windows, above them, and the pieces between them; collision follows, so people see,
+  shoot and throw out (and in). The facade draws nothing over an open window.
+- CITY suite: from inside an upstairs room, a ray through a window's middle goes out and one beside
+  it at the same height hits the wall, in every district (up to 20 windows each: Riyadh 9/9,
+  Cairo 20/20, Damascus 8/8, Dubai 20/20, Abu Dhabi 11/11). The first version of the check also
+  tried the door's wall (closed by design) and failed for it; it now leaves that wall out.
+- Showcase `window_out`. Screens: `docs/screens/2026-10-24_cities/upstairs_windows_open.jpg`
+  (Cairo: across a narrow lane; Dubai).
+- Tests: unit 100/0, CITY 40/0, NET 49/0, MATCH 25/0 (and 20/0 in Dubai), BOT 9/0, MOVEMENT 29/0.

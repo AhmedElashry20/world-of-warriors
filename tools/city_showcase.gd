@@ -228,6 +228,31 @@ func _run() -> void:
 			bot["pitch"] = vw[3]
 			await _wait(1.0)
 			await _shot("stair_%s" % ["room", "upstairs"][k])
+	# Out of an upstairs window: 1.6 m in from it on the upper floor, looking out.
+	var window_done := false
+	for s1: Dictionary in city.stairs:
+		if window_done:
+			break
+		var hp2: PackedVector2Array = s1["poly"]
+		for wi in hp2.size():
+			if window_done or wi == CityMap._longest_edge(hp2):
+				continue
+			var wins := city._upper_windows(hp2, wi, float(s1["h"]), int(s1["levels"]))
+			if wins.is_empty():
+				continue
+			var wa := hp2[wi]
+			var wd := (hp2[(wi + 1) % hp2.size()] - wa).normalized()
+			var wout := Vector2(wd.y, -wd.x)
+			var wc := wa + wd * float(wins[0][0])
+			var standw := wc - wout * 1.6
+			var plw: NetPlayer = r.local_player
+			plw.global_position = Vector3(standw.x, float(s1["top"]) + 0.05, standw.y)
+			plw.velocity = Vector3.ZERO
+			bot["yaw"] = atan2(-wout.x, -wout.y)
+			bot["pitch"] = -0.08
+			await _wait(1.0)
+			await _shot("window_out")
+			window_done = true
 	print("CITY SHOTS props: %s, barriers %d" % [city.props, city.barriers])
 	# The edge of the fight: 8 m inside from a barrier row, looking at it.
 	if not city.barrier_spots.is_empty():
