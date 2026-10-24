@@ -17,6 +17,8 @@ const THOBES := [Color(0.86, 0.86, 0.84), Color(0.86, 0.86, 0.84), Color(0.86, 0
 const ABAYA := Color(0.03, 0.03, 0.035)
 ## Bisht colours: black, dark brown, camel and cream.
 const BISHTS := [Color(0.035, 0.03, 0.028), Color(0.22, 0.14, 0.08), Color(0.5, 0.37, 0.2), Color(0.76, 0.7, 0.58)]
+## Galabiya colours (Cairo): greys, blues, browns and off-white.
+const GALABIYAS := [Color(0.55, 0.56, 0.58), Color(0.3, 0.36, 0.48), Color(0.45, 0.36, 0.27), Color(0.8, 0.78, 0.72), Color(0.38, 0.4, 0.36)]
 const COUNT := 14
 const RING := 11.0
 const ACCEL := 1.6
@@ -29,6 +31,11 @@ const PERSONAL_SPACE := 1.1
 const FEAR_RANGE := 45.0
 const FLEE_SPEED := 3.4
 
+## How people dress: "gulf" (thobes, ghutras, abayas), "cairo" (galabiyas and everyday clothes),
+## "levant" (mostly everyday clothes).
+var wardrobe := "gulf"
+## The way between two points (an Array of points ending at the goal); empty uses the town's ring.
+var router: Callable
 var _server := false
 var _rng := RandomNumberGenerator.new()
 var _streets: Array[Vector3] = []
@@ -65,7 +72,7 @@ func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, 
 			var a: Array = AVATARS[i % AVATARS.size()]
 			m.avatar_name = a[0]
 			m.female = a[1]
-			m.dress = look(i, a[1])
+			m.dress = look(i, a[1], wardrobe)
 			m.armed = false
 			m.variant = i / AVATARS.size() + i
 			m.manual_animation = true
@@ -77,10 +84,17 @@ func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, 
 
 
 ## What person `i` wears; the same on every client (it depends only on the index).
-static func look(i: int, female: bool) -> Dictionary:
+static func look(i: int, female: bool, style := "gulf") -> Dictionary:
+	var h := hash(i * 7919 + 13)
+	if style == "levant" and h % 5 != 0:
+		return {}
+	if style == "cairo":
+		if female:
+			return {"robe": GALABIYAS[(h / 3) % GALABIYAS.size()].darkened(0.5), "head": "tarha", "female": true} if h % 3 != 0 else {}
+		# About half the men in a galabiya, bare-headed; the rest in everyday clothes.
+		return {"robe": GALABIYAS[(h / 3) % GALABIYAS.size()], "head": "none"} if h % 2 == 0 else {}
 	if female:
 		return {"robe": ABAYA, "head": "tarha", "female": true}
-	var h := hash(i * 7919 + 13)
 	var out := {"robe": THOBES[h % THOBES.size()], "head": "shemagh" if (h / 7) % 9 < 4 else "ghutra"}
 	# About one man in four wears a bisht over the thobe.
 	if (h / 63) % 4 == 0:
@@ -152,7 +166,7 @@ func hear_shot(from: Vector3) -> void:
 		var best_score := -INF
 		var here := pos.distance_to(from)
 		for spot: Vector3 in _streets:
-			var way := route(pos, spot)
+			var way := _route(pos, spot)
 			if way.is_empty():
 				continue
 			var closest := here
@@ -245,11 +259,11 @@ func _choose(i: int, p: Dictionary) -> void:
 	var r := _rng.randf()
 	var pos: Vector3 = p["pos"]
 	var goal := {}
-	if r < 0.3:
+	if r < 0.3 and not _stalls.is_empty():
 		var s: Array = _stalls[_rng.randi() % _stalls.size()]
 		if not _taken(s[0]):
 			goal = {"kind": "shop", "pos": s[0], "face": s[1], "time": _rng.randf_range(6.0, 14.0)}
-	elif r < 0.45:
+	elif r < 0.45 and not _benches.is_empty():
 		var b: Array = _benches[_rng.randi() % _benches.size()]
 		if not _taken(b[0]):
 			goal = {"kind": "sit", "pos": b[0], "face": b[1], "time": _rng.randf_range(15.0, 35.0)}
@@ -281,7 +295,7 @@ func _choose(i: int, p: Dictionary) -> void:
 		goal = {"kind": kinds[_rng.randi() % kinds.size()], "pos": _streets[_rng.randi() % _streets.size()],
 			"face": _rng.randf() * TAU, "time": _rng.randf_range(3.0, 10.0)}
 	p["goal"] = goal
-	p["route"] = route(pos, goal["pos"])
+	p["route"] = _route(pos, goal["pos"])
 
 
 func _taken(spot: Vector3) -> bool:
@@ -374,6 +388,10 @@ func _show(a: PackedFloat32Array, b: PackedFloat32Array, t: float, dt: float) ->
 # --- Routes -----------------------------------------------------------------
 
 ## Walk along the streets: out to the square's ring, round it, and out to the destination.
+func _route(from: Vector3, to: Vector3) -> Array:
+	return router.call(from, to) if router.is_valid() else route(from, to)
+
+
 static func route(from: Vector3, to: Vector3) -> Array:
 	if _on_axis(from) and _on_axis(to) and _same_arm(from, to):
 		return [to]

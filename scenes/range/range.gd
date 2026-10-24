@@ -1596,6 +1596,15 @@ func _build_world() -> void:
 		add_child(district)
 		district.build(map_name, is_server_only())
 		map = district
+		# People in its streets, dressed as in that city, walking the street graph.
+		townsfolk = Townsfolk.new()
+		townsfolk.name = "Townsfolk"
+		townsfolk.wardrobe = {"cairo": "cairo", "damascus": "levant"}.get(map_name, "gulf")
+		townsfolk.router = district.route
+		add_child(townsfolk)
+		var city_spots: Array[Vector3] = []
+		city_spots.assign(district.waypoints)
+		townsfolk.setup(mode != "client", not is_server_only(), city_spots, [], [], 99)
 	else:
 		_build_range()
 	if not is_server_only():

@@ -43,7 +43,7 @@ static var _materials := {}
 static var _shemagh: ImageTexture
 
 
-## `look`: {"robe": Color, "head": "ghutra" | "shemagh" | "tarha", "female": bool, "bisht": Color}.
+## `look`: {"robe": Color, "head": "ghutra" | "shemagh" | "tarha" | "none", "female": bool, "bisht": Color}.
 ## `body` is the avatar's skinned MeshInstance3D: it gets the dressed mesh (shared by everyone
 ## who looks the same) with the avatar's dressed material as a surface override. Call before
 ## setting its other materials, and leave surfaces that already have an override alone.
@@ -186,6 +186,9 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, head: S
 			if bisht.a > 0.0:
 				var upper := _bisht_shell(arrays, clothed, at, rest, forward, bisht, to_mesh)
 				_append(all, upper, Transform3D.IDENTITY, PackedInt32Array(), SHELL_WEAVE, Color.WHITE, Part.ROBE, upper[Mesh.ARRAY_COLOR])
+		elif s == hair and head == "none":
+			# Bare-headed (a Cairo galabiya): the hair stays as it is.
+			keep = idx
 		elif s == hair:
 			# Hair would show through the head cloth: keep only the lashes and brows, in front
 			# of the eyes and not above the brow.
@@ -211,8 +214,9 @@ static func _build(skel: Skeleton3D, body: MeshInstance3D, female: bool, head: S
 		_append(all, lower, to_mesh, remap, WEAVE, Color.WHITE, Part.ROBE, lower[Mesh.ARRAY_COLOR])
 	var cloth_part := Part.PATTERNED_HEAD_CLOTH if head == "shemagh" else Part.HEAD_CLOTH
 	var cloth_color: Color = robe_color if head == "tarha" else (Color.WHITE if head == "shemagh" else GHUTRA)
-	_append(all, _head_cloth(head_points, body_points, rest, forward, female, 0.05 if bisht.a > 0.0 else 0.02), to_mesh, remap, WEAVE * 0.5, cloth_color, cloth_part)
-	if head != "tarha":
+	if head != "none":
+		_append(all, _head_cloth(head_points, body_points, rest, forward, female, 0.05 if bisht.a > 0.0 else 0.02), to_mesh, remap, WEAVE * 0.5, cloth_color, cloth_part)
+	if head != "tarha" and head != "none":
 		_append(all, _agal(head_points, rest, forward), to_mesh, remap, WEAVE, AGAL, cloth_part)
 	# Built as an ImporterMesh so it gets levels of detail like the imported avatar had.
 	var im := ImporterMesh.new()

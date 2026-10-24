@@ -1220,3 +1220,20 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   `dubai_al_fahidi_fort.jpg` (the round crenellated tower), `damascus_khan_assad_pasha.jpg`.
   Qasr Al Hosn was not shot: no street point lies 14-70 m from its centre (it stands in a park).
 - Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — People in the city streets, dressed as in each city
+
+- Each district now has 14 townspeople (the town's crowd system), walking the district's street
+  graph (`Townsfolk.router` = `CityMap.route`; the town keeps its ring) between street points;
+  with no stalls or benches in a district they stroll, look round and talk to each other.
+- Dress by city (`Townsfolk.wardrobe`): Riyadh, Dubai, Abu Dhabi as in the town (thobes,
+  ghutras and shemaghs, bishts, abayas); Cairo about half the men in a galabiya (greys, blues,
+  browns, bare-headed: new `head: "none"` in Garment keeps the hair), women in darker robes with a
+  tarha or everyday clothes; Damascus mostly everyday clothes (the avatars' own).
+- Showcase: `people_0/1`, standing 4-9 m from two of them. Screens:
+  `docs/screens/2026-10-24_cities/riyadh_people.jpg` (a thobe and ghutra beside an abaya),
+  `cairo_people.jpg`, `damascus_people.jpg`.
+- Tests: unit 98/0, CITY 20/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0. NET failed once on "client
+  prediction agrees with the server while moving" (the stats were not captured in that run); two
+  reruns 49/0 with correction 0.000 m and no input lost. The suites' output kept from now on
+  includes the stats lines.

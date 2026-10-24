@@ -133,6 +133,36 @@ func _run() -> void:
 		await _wait(1.2)
 		await _shot("street_dense_%d" % k)
 	print("CITY SHOTS densest street point: %d buildings within 25 m" % best_n)
+	# The people in the streets: stand 6 m from two of them (along the street) and look.
+	var folk: Node = r.get("townsfolk")
+	if folk:
+		var shot_people := 0
+		for m: Node3D in folk._models:
+			if shot_people >= 2:
+				break
+			var at3 := m.global_position
+			var stand := Vector3.INF
+			for w in city.waypoints:
+				var d := Vector2(w.x - at3.x, w.z - at3.z).length()
+				if d > 4.0 and d < 9.0:
+					stand = w
+					break
+			if stand == Vector3.INF:
+				continue
+			var pl: NetPlayer = r.local_player
+			pl.global_position = stand + Vector3(0, 0.05, 0)
+			pl.velocity = Vector3.ZERO
+			var lk := (m.global_position + Vector3(0, 1.0, 0)) - (stand + Vector3(0, 1.62, 0))
+			bot["yaw"] = atan2(-lk.x, -lk.z)
+			bot["pitch"] = asin(lk.normalized().y)
+			await _wait(0.6)
+			# They keep walking: look again at where they are now.
+			lk = (m.global_position + Vector3(0, 1.0, 0)) - (stand + Vector3(0, 1.62, 0))
+			bot["yaw"] = atan2(-lk.x, -lk.z)
+			await _wait(0.3)
+			await _shot("people_%d" % shot_people)
+			shot_people += 1
+		print("CITY SHOTS people: %d in the streets, %d shot" % [folk._models.size(), shot_people])
 	print("CITY SHOTS DONE %s: %d buildings, %d landmarks shot" % [city.title(false), city.data["buildings"].size(), n])
 	get_tree().quit()
 
