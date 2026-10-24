@@ -1,0 +1,122 @@
+class_name ShrinkingZone
+extends RefCounted
+## The safe circle of a combat operation (as in PUBG): it starts round the whole fighting area,
+## then in phases waits, shows where the next, smaller circle will be, and closes to it; outside
+## it a player loses health every second, more in later phases. Decided by the server and sent to
+## clients as a small array (to_array / from_array). Pure logic, no nodes; the same seed gives the
+## same circles on every machine.
+
+enum State { WAITING, SHRINKING, DONE }
+
+## Each phase: seconds waiting (the next circle shown), seconds closing to it, the next circle's
+## radius as a share of the current one, and the health lost per second outside during it.
+const PHASES := [
+	[40.0, 30.0, 0.6, 2.0],
+	[30.0, 25.0, 0.6, 4.0],
+	[25.0, 20.0, 0.55, 6.0],
+	[20.0, 15.0, 0.5, 9.0],
+	[15.0, 15.0, 0.0, 14.0],
+]
+
+var state := State.WAITING
+var phase := 0
+## Seconds left in the current wait or close.
+var clock := 0.0
+## The circle now (it moves while closing), where it was when this close began, and the next one.
+var centre := Vector2.ZERO
+var radius := 0.0
+var _from_centre := Vector2.ZERO
+var _from_radius := 0.0
+var next_centre := Vector2.ZERO
+var next_radius := 0.0
+var _area := Rect2()
+var _rng := RandomNumberGenerator.new()
+
+
+## A zone over `area` (the fighting area, metres in X/Z): the first circle holds all of it.
+func _init(area := Rect2(-180, -180, 360, 360), seed_value := 1) -> void:
+	_area = area
+	_rng.seed = seed_value
+	centre = area.get_center()
+	radius = area.size.length() * 0.5
+	_from_centre = centre
+	_from_radius = radius
+	clock = PHASES[0][0]
+	_pick_next()
+
+
+func tick(dt: float) -> void:
+	if state == State.DONE:
+		return
+	clock -= dt
+	if state == State.SHRINKING:
+		var total: float = PHASES[phase][1]
+		var t := clampf(1.0 - clock / total, 0.0, 1.0)
+		centre = _from_centre.lerp(next_centre, t)
+		radius = lerpf(_from_radius, next_radius, t)
+	if clock > 0.0:
+		return
+	if state == State.WAITING:
+		state = State.SHRINKING
+		clock = PHASES[phase][1]
+		_from_centre = centre
+		_from_radius = radius
+		return
+	# Closed: the next phase waits, or it is over.
+	centre = next_centre
+	radius = next_radius
+	phase += 1
+	if phase >= PHASES.size():
+		state = State.DONE
+		clock = 0.0
+		return
+	state = State.WAITING
+	clock = PHASES[phase][0]
+	_pick_next()
+
+
+## True when `p` (X/Z) is inside the safe circle.
+func contains(p: Vector2) -> bool:
+	return p.distance_to(centre) <= radius
+
+
+## Health lost per second outside the circle now (the last phase's once it is over).
+func damage_per_second() -> float:
+	return PHASES[mini(phase, PHASES.size() - 1)][3]
+
+
+## The next circle: its radius a share of this one's, its centre anywhere that keeps it inside
+## this circle and (as far as it fits) inside the fighting area.
+func _pick_next() -> void:
+	var share: float = PHASES[phase][2]
+	next_radius = radius * share
+	var room := maxf(radius - next_radius, 0.0)
+	var c := centre + Vector2.from_angle(_rng.randf() * TAU) * room * sqrt(_rng.randf())
+	var lo := _area.position + Vector2.ONE * minf(next_radius, _area.size.x * 0.5)
+	var hi := _area.end - Vector2.ONE * minf(next_radius, _area.size.x * 0.5)
+	c = c.clamp(lo, hi)
+	# Clamping into the area must not push it out of the current circle.
+	if c.distance_to(centre) > room:
+		c = centre + (c - centre).normalized() * room
+	next_centre = c
+
+
+func to_array() -> Array:
+	return [state, phase, clock, centre.x, centre.y, radius, next_centre.x, next_centre.y, next_radius, _from_centre.x, _from_centre.y, _from_radius]
+
+
+## A zone as the server sent it (clients only draw it; the server decides the damage).
+static func from_array(a: Array) -> ShrinkingZone:
+	var z := ShrinkingZone.new()
+	if a.size() != 12:
+		return z
+	z.state = int(a[0]) as State
+	z.phase = int(a[1])
+	z.clock = float(a[2])
+	z.centre = Vector2(a[3], a[4])
+	z.radius = float(a[5])
+	z.next_centre = Vector2(a[6], a[7])
+	z.next_radius = float(a[8])
+	z._from_centre = Vector2(a[9], a[10])
+	z._from_radius = float(a[11])
+	return z

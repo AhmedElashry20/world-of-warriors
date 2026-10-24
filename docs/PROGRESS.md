@@ -1809,3 +1809,23 @@ PUBG.
   machine at load average 100-148 (other programs): one client is dropped while the two clients
   and the server, all in one test process, take turns building. Not judged under this load; to
   be rerun on a quieter machine (both passed earlier today).
+
+### Same day — Combat operations, step 1: the shrinking circle's rules
+
+Owner: keep improving until the game is complete, learning from PUBG and the like. CLAUDE.md's
+second play style, combat operations (PUBG / Arma feel: squads, a shrinking zone, loot,
+extraction), starts here.
+- `ShrinkingZone` (core/match/shrinking_zone.gd, pure logic, server-decided, sent as a 12-number
+  array): the first circle holds the whole fighting area; five phases of wait (the next circle
+  shown) and close (40/30, 30/25, 25/20, 20/15, 15/15 s), each next circle 0.6, 0.6, 0.55, 0.5
+  and finally 0 of the current radius, its centre anywhere that keeps it inside the current
+  circle and the fighting area (a seeded random: every machine gets the same circles); health
+  lost per second outside 2, 4, 6, 9, 14.
+- Unit tests (new test_zone.gd): the first circle covers the area's corners; every next circle
+  lies inside the current one with its centre in the area, to the end at radius 0; half way
+  through a close the radius is half way; outside hurts, later phases more; the same seed gives the
+  same circles, and a zone sent and rebuilt from its array stays the same as it goes on closing.
+- Next: the mode itself on a district (the circle drawn in the world and on the minimap, damage
+  outside, weapons lying in the houses, last team standing).
+- Tests: unit 108/0, CITY 67/0, NET 49/0, MATCH 25/0 (it had failed at "both clients joined"
+  twice at load average 100-148; passed once the load fell to 36), BOT 9/0, MOVEMENT 29/0.
