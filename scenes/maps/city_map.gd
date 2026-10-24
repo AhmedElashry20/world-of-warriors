@@ -85,7 +85,7 @@ func spawn_point(i: int) -> Vector3:
 
 ## The fighting area's middle: of candidate squares every 20 m (kept inside the district), the
 ## one holding the most street corners and buildings (a square on an open plaza or a park makes
-## a poor fight and an unconnected street graph).
+## a poor fight and an unconnected street graph), with a bonus for holding a fort.
 func _densest_square() -> Vector2:
 	var p := play_half()
 	var points := PackedVector2Array()
@@ -94,8 +94,12 @@ func _densest_square() -> Vector2:
 			points.append(Vector2(q[0], q[1]))
 	for b: Dictionary in data["buildings"]:
 		points.append(_centroid(_poly(b["poly"])))
-	var best := Vector2.ZERO
-	var best_n := -1
+	var forts := PackedVector2Array()
+	for b: Dictionary in data["buildings"]:
+		if String(b["kind"]) == "fort":
+			forts.append(_centroid(_poly(b["poly"])))
+	var cands: Array = []
+	var top := 1
 	var x := -_half.x + p.x
 	while x <= _half.x - p.x + 0.01:
 		var z := -_half.y + p.y
@@ -104,11 +108,22 @@ func _densest_square() -> Vector2:
 			for q in points:
 				if absf(q.x - x) < p.x and absf(q.y - z) < p.y:
 					n += 1
-			if n > best_n:
-				best_n = n
-				best = Vector2(x, z)
+			var has_fort := false
+			for f in forts:
+				has_fort = has_fort or (absf(f.x - x) < p.x * 0.7 and absf(f.y - z) < p.y * 0.7)
+			cands.append([Vector2(x, z), n, has_fort])
+			top = maxi(top, n)
 			z += 20.0
 		x += 20.0
+	# The landmark counts: a square holding a fort well inside it gets half the busiest square's
+	# score on top (Riyadh's fight then takes in Al Masmak, not only the densest lanes).
+	var best := Vector2.ZERO
+	var best_score := -1.0
+	for c: Array in cands:
+		var score: float = float(c[1]) + (0.5 * top if c[2] else 0.0)
+		if score > best_score:
+			best_score = score
+			best = c[0]
 	return best
 
 

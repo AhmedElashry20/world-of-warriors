@@ -1284,3 +1284,12 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   now, and the street points are only inside it (to be changed: shoot landmarks from the street
   graph of the whole district).
 - Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — The landmark inside the fight
+
+- Placed by density alone, Riyadh's fighting square left Al Masmak outside it. The choice now adds
+  half the busiest square's score to any square holding a fort well inside it (within 70% of its
+  half-size): Riyadh's square now takes in Al Masmak (street graph 44 of 44 nodes connected; route
+  across 7 corners, 192 m, 0 m inside buildings). Abu Dhabi, Cairo, Damascus and Dubai unchanged
+  in the checks. Screen: `docs/screens/2026-10-24_cities/riyadh_masmak_in_play.jpg`.
+- Tests: unit 98/0, CITY 20/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.
