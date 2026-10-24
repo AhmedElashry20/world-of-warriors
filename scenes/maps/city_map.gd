@@ -152,6 +152,8 @@ func _buildings() -> void:
 			st.set_material(mat)
 			tools[key] = st
 		_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+		if st and String(data.get("style", "")) == "najdi" and kind != "mosque":
+			_crenellate(st, poly, h + PARAPET)
 		if not server_only:
 			var key_w := "%d_%d_w" % [floori(c.x / CHUNK), floori(c.y / CHUNK)]
 			var sw: SurfaceTool = tools.get(key_w)
@@ -171,6 +173,8 @@ func _buildings() -> void:
 	var shape := CollisionShape3D.new()
 	var trimesh := ConcavePolygonShape3D.new()
 	trimesh.set_faces(faces)
+	# Solid from both sides: a wall or roof wound the other way must still stop people and rays.
+	trimesh.backface_collision = true
 	shape.shape = trimesh
 	body.add_child(shape)
 	for key: String in tools:
@@ -315,6 +319,41 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				_opening(st, a + dir * t, dir, out, float(w[0]), y0, float(w[1]), glass)
 		if i == longest and kind != "mosque":
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
+		# Najdi: a row of small triangular vents under the roof.
+		if String(data.get("style", "")) == "najdi":
+			var vents := floori(edge / 0.9)
+			for k in vents:
+				var t := (k + 0.5) / vents * edge
+				var c := a + dir * t + out * 0.03
+				var y := h - 0.75
+				var l := c - dir * 0.17
+				var r := c + dir * 0.17
+				for v: Vector3 in [Vector3(l.x, y, l.y), Vector3(r.x, y, r.y), Vector3(c.x, y + 0.36, c.y)]:
+					st.set_color(Color(0.1, 0.08, 0.07))
+					st.set_normal(Vector3(out.x, 0, out.y))
+					st.add_vertex(v)
+
+
+## Najdi crenellations: triangular teeth standing on the parapet all round, facing both ways.
+func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := a.distance_to(b)
+		if edge < 1.0:
+			continue
+		var dir := (b - a) / edge
+		var teeth := floori(edge / 0.9)
+		for k in teeth:
+			var t := (k + 0.5) / teeth * edge
+			var c := a + dir * t
+			var l := c - dir * 0.28
+			var r := c + dir * 0.28
+			var tip := Vector3(c.x, top + 0.55, c.y)
+			for v: Vector3 in [Vector3(l.x, top, l.y), Vector3(r.x, top, r.y), tip, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip]:
+				st.set_color(Color.WHITE)
+				st.add_vertex(v)
 
 
 ## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
@@ -360,6 +399,8 @@ func _walls() -> void:
 	var shape := CollisionShape3D.new()
 	var trimesh := ConcavePolygonShape3D.new()
 	trimesh.set_faces(faces)
+	# Solid from both sides: a wall or roof wound the other way must still stop people and rays.
+	trimesh.backface_collision = true
 	shape.shape = trimesh
 	body.add_child(shape)
 	if st:

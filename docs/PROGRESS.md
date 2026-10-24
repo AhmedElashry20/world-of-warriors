@@ -1106,3 +1106,19 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
   crenellations and triangle vents, Gulf wind towers, Cairo mashrabiya, Damascus ablaq stripes);
   bots following the street graph; the map's real name on the loading and scores screens with
   the credits.
+
+### Same day — Riyadh: Najdi detail, and buildings that bullets do not pass
+
+- Najdi detail on the district's houses: triangular crenellations along every parapet and a row
+  of small triangular vents under the roof on the walls that face the street.
+- A serious fault found through the empty minimap: the buildings' collision (one trimesh) was
+  solid from one side only. New frame-based suite `tests/run_city_tests.gd` (real rays and a real
+  player in each district's physics world). With one-sided collision: rays from the sky stopped
+  on 0 of 40 roofs, and walls stopped rays from both sides on 4 of 40 buildings: bullets went
+  through most walls. Now `backface_collision` is on: 40 of 40 and 40 of 40, and a player
+  sprinting at a wall stays outside. The minimap now draws the buildings.
+- The unit runner calls tests without waiting: a check after an `await` never ran (the first
+  version of this check passed with the fault in place). Physics checks live in run_city_tests.
+- Showcase: `street_dense_0/1`, the street point with the most buildings within 25 m, looking both
+  ways down the street: `docs/screens/2026-10-24_cities/riyadh_najdi_street_dense_0.jpg`, `_1`.
+- Tests: unit 98/0, CITY 3/0 (new), NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

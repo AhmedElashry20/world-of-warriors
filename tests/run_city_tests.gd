@@ -1,0 +1,94 @@
+extends SceneTree
+## City district integration test: each district built in a physics world (as a dedicated server
+## builds it), then real rays and a real player against it. Roofs stop rays from the sky, walls
+## stop rays from outside and from inside, and a player walking at a wall stays outside.
+##   godot --headless --path . --script res://tests/run_city_tests.gd
+## Exits with code 1 on any failure. Scripts are loaded at run time (this one is compiled before
+## the autoloads exist).
+
+const DT := 1.0 / 60.0
+
+var _failures: PackedStringArray = []
+var _checks := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var city_script: GDScript = load("res://scenes/maps/city_map.gd")
+	for name: String in city_script.CITIES:
+		if (city_script.load_data(name) as Dictionary).is_empty():
+			continue
+		var c: Node3D = city_script.new()
+		root.add_child(c)
+		c.build(name, true)
+		await physics_frame
+		await physics_frame
+		var space := c.get_world_3d().direct_space_state
+		var roofs := 0
+		var walls := 0
+		var tried := 0
+		var pick := {}
+		for b: Dictionary in c.data["buildings"]:
+			if tried >= 40:
+				break
+			var poly: PackedVector2Array = city_script._poly(b["poly"])
+			if poly.size() < 4:
+				continue
+			tried += 1
+			var mid: Vector2 = city_script._centroid(poly)
+			# A point surely inside (the middle of one of its triangles: an L-shaped footprint's
+			# centre can fall outside it).
+			var tri := Geometry2D.triangulate_polygon(poly)
+			var inner := (poly[tri[0]] + poly[tri[1]] + poly[tri[2]]) / 3.0
+			var hit_roof := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(inner.x, 120, inner.y), Vector3(inner.x, -5, inner.y), 1))
+			if not hit_roof.is_empty() and (hit_roof["position"] as Vector3).y > 2.0:
+				roofs += 1
+			var e := (poly[0] + poly[1]) * 0.5
+			var inward := (mid - e).normalized()
+			var a3 := Vector3(e.x, 1.0, e.y)
+			var i3 := Vector3(inward.x, 0, inward.y)
+			var from_out := space.intersect_ray(PhysicsRayQueryParameters3D.create(a3 - i3 * 3.0, a3 + i3 * 0.4, 1))
+			var from_in := space.intersect_ray(PhysicsRayQueryParameters3D.create(a3 + i3 * 0.4, a3 - i3 * 3.0, 1))
+			if not from_out.is_empty() and not from_in.is_empty():
+				walls += 1
+			if pick.is_empty() and poly[0].distance_to(poly[1]) > 5.0 and Geometry2D.is_point_in_polygon(e + inward * 1.5, poly):
+				pick = {"edge": e, "inward": inward, "poly": poly}
+		check(roofs == tried, "%s: a ray from the sky stops on the roof (%d of %d buildings)" % [name, roofs, tried])
+		check(walls == tried, "%s: a wall stops rays from outside and from inside (%d of %d)" % [name, walls, tried])
+		if not pick.is_empty():
+			var p: Node = load("res://scenes/range/net_player.gd").new()
+			p.setup(77, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+			c.add_child(p)
+			var start: Vector2 = pick["edge"] - pick["inward"] * 3.0
+			p.global_position = Vector3(start.x, 0.1, start.y)
+			await physics_frame
+			var d: Vector2 = pick["inward"]
+			for i in 180:
+				var f := NetInput.new()
+				f.seq = i
+				f.move = Vector2(0, -1)
+				f.yaw = atan2(-d.x, -d.y)
+				f.buttons = NetInput.SPRINT
+				p.simulate(f, DT)
+			var at := Vector2(p.global_position.x, p.global_position.z)
+			check(not Geometry2D.is_point_in_polygon(at, pick["poly"]), "%s: a player sprinting at a wall for 3 s stays outside (%.2f m from the wall)" % [name, at.distance_to(pick["edge"])])
+		c.queue_free()
+		await physics_frame
+	_finish()
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)

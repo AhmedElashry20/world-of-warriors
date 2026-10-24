@@ -36,3 +36,4 @@ func test_mosques_are_out_of_the_fight() -> void:
 	check(c.in_no_combat(Vector3(mid.x, 0, mid.y)), "a point in a mosque is in the no-combat area")
 	check(not c.in_no_combat(c.waypoints[0]) or c.waypoints.size() == 0, "a street point is not")
 	c.free()
+

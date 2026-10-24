@@ -92,6 +92,34 @@ func _run() -> void:
 		var label := String(m[0]).to_lower().replace(" ", "_").replace("'", "")
 		await _shot("street_%d_%s" % [n, label.left(30)])
 		n += 1
+	# The densest fabric: the street point with the most buildings within 25 m, looking along
+	# the street to the next point, then back the other way.
+	var centres: Array[Vector2] = []
+	for b: Dictionary in city.data["buildings"]:
+		centres.append(CityMap._centroid(CityMap._poly(b["poly"])))
+	var best_i := 0
+	var best_n := -1
+	for i in city.waypoints.size():
+		var w := Vector2(city.waypoints[i].x, city.waypoints[i].z)
+		var count := 0
+		for c in centres:
+			if c.distance_squared_to(w) < 625.0:
+				count += 1
+		if count > best_n:
+			best_n = count
+			best_i = i
+	var here: Vector3 = city.waypoints[best_i]
+	var next: Vector3 = city.waypoints[best_i + 1] if best_i + 1 < city.waypoints.size() else city.waypoints[best_i - 1]
+	var p2: NetPlayer = r.local_player
+	p2.global_position = here + Vector3(0, 0.05, 0)
+	p2.velocity = Vector3.ZERO
+	for k in 2:
+		var d := (next - here) * (1.0 if k == 0 else -1.0)
+		bot["yaw"] = atan2(-d.x, -d.z)
+		bot["pitch"] = 0.05
+		await _wait(1.2)
+		await _shot("street_dense_%d" % k)
+	print("CITY SHOTS densest street point: %d buildings within 25 m" % best_n)
 	print("CITY SHOTS DONE %s: %d buildings, %d landmarks shot" % [city.title(false), city.data["buildings"].size(), n])
 	get_tree().quit()
 
