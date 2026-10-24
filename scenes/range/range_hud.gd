@@ -32,6 +32,7 @@ var _ammo: Label
 var _reserve: Label
 var _state: Label
 var _hp_bar: ProgressBar
+var _armor_bar: ProgressBar
 var _center: Label
 var _pause: Control
 var _crosshair: Control
@@ -106,6 +107,10 @@ func _ready() -> void:
 	hp_box.add_child(UIKit.label("range.health", &"Caption"))
 	_hp_bar = UIKit.bar(Color("d9d2c3"), 10.0, NetPlayer.MAX_HP)
 	hp_box.add_child(_hp_bar)
+	# The vest's condition under it, while one is worn.
+	_armor_bar = UIKit.bar(Color("7f9fb8"), 5.0, 100.0)
+	_armor_bar.visible = false
+	hp_box.add_child(_armor_bar)
 	var hint := UIKit.label("range.hint", &"Caption")
 	_hint = hint
 	# A dark edge so the pale text still reads over sunlit sand.
@@ -256,7 +261,7 @@ func _process(dt: float) -> void:
 		_reserve.text = "/ %d   ● %d" % [w.reserve, p.loadout.grenades]
 		var reach: Dictionary = session.pickup_in_reach()
 		var key := "✋" if session.touch else "F"
-		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(session.weapon_datas[reach["kind"]].name_key)}) if not reach.is_empty() else ""
+		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(session.pickup_name_key(int(reach["kind"])))}) if not reach.is_empty() else ""
 		if reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
 			if not door.is_empty():
@@ -264,6 +269,8 @@ func _process(dt: float) -> void:
 		# The weapon in the hands, and what it is doing.
 		_state.text = tr("range.reloading") if w.is_reloading() else tr(w.data.name_key)
 		_hp_bar.value = p.hp
+		_armor_bar.value = p.armor
+		_armor_bar.visible = p.armor > 0.0
 		if p.hp < _last_hp - 0.5:
 			_damage_t = 0.5
 		_last_hp = p.hp

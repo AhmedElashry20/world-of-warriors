@@ -29,7 +29,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 7
+const PROTOCOL := 8
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -61,6 +61,10 @@ const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 ## Long guns placed in a combat operation (see _place_loot).
 const LOOT_MAX := 60
+## Pickup kinds that are not weapons (weapon kinds are catalog indices), and a kit's healing.
+const KIND_VEST := 100
+const KIND_MEDKIT := 101
+const MEDKIT_HEAL := 60.0
 const PICKUPS_MAX := 20
 ## Dust: a fall faster than this (m/s) lands with a cloud; running faster than this kicks some up.
 const LANDING_FALL := 3.0
@@ -537,12 +541,37 @@ func _run_bots(dt: float) -> void:
 		ps.last_done = f.seq
 
 
+## A vest (olive plates front and back with straps) or a first-aid kit (a white case with a red
+## crescent), lying flat; built from boxes.
+func _kit_visual(root: Node3D, kind: int) -> void:
+	var add_box := func(size: Vector3, at: Vector3, col: Color) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.roughness = 0.8
+		mi.material_override = m
+		mi.position = at
+		root.add_child(mi)
+	if kind == KIND_VEST:
+		add_box.call(Vector3(0.42, 0.05, 0.55), Vector3.ZERO, Color(0.33, 0.34, 0.22))
+		add_box.call(Vector3(0.34, 0.03, 0.4), Vector3(0, 0.035, 0), Color(0.27, 0.28, 0.18))
+		add_box.call(Vector3(0.06, 0.02, 0.6), Vector3(-0.15, 0.06, 0), Color(0.2, 0.2, 0.14))
+		add_box.call(Vector3(0.06, 0.02, 0.6), Vector3(0.15, 0.06, 0), Color(0.2, 0.2, 0.14))
+	else:
+		add_box.call(Vector3(0.36, 0.12, 0.26), Vector3.ZERO, Color(0.92, 0.92, 0.9))
+		add_box.call(Vector3(0.12, 0.01, 0.04), Vector3(0, 0.065, 0), Color(0.8, 0.12, 0.1))
+		add_box.call(Vector3(0.04, 0.01, 0.12), Vector3(0, 0.065, 0), Color(0.8, 0.12, 0.1))
+
+
 ## The `n` guns lying nearest `at` (their places), inside the circle if there is one.
 func _loot_near(at: Vector3, n: int) -> PackedVector3Array:
 	var all: Array = []
 	for pid: int in _pickups:
 		var p: Vector3 = _pickups[pid]["pos"]
-		if zone == null or zone.contains(Vector2(p.x, p.z)):
+		if int(_pickups[pid]["kind"]) < weapon_datas.size() and (zone == null or zone.contains(Vector2(p.x, p.z))):
 			all.append(p)
 	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
 	return PackedVector3Array(all.slice(0, n))
@@ -807,6 +836,10 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null). Returns whether it
 ## killed; a kill scores in a team match and goes to the kill feed.
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool) -> bool:
+	# A vest takes its share off a hit from a weapon (not the circle), and wears with it.
+	if v.armor > 0.0 and attacker_id != ZONE_KILLER:
+		dmg *= 1.0 - NetPlayer.VEST_SHARE
+		v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
 	v.hp = maxf(v.hp - dmg, 0.0)
 	if _bots.has(v.peer_id) and attacker:
 		# A bot that is hit knows where it came from.
@@ -878,7 +911,7 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
 func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
-	if kind == 1 or kind < 0 or kind >= weapon_datas.size():
+	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and kind != KIND_VEST and kind != KIND_MEDKIT):
 		return
 	var pid := _next_pickup
 	_next_pickup += 1
@@ -906,6 +939,19 @@ func _server_pick_up(p: NetPlayer) -> bool:
 	if best < 0:
 		return false
 	var pk: Dictionary = _pickups[best]
+	# A vest is put on (a fresh one; a worn one is left), a first-aid kit used at once.
+	if int(pk["kind"]) == KIND_VEST or int(pk["kind"]) == KIND_MEDKIT:
+		if int(pk["kind"]) == KIND_VEST:
+			if p.armor >= 100.0:
+				return false
+			p.armor = 100.0
+		else:
+			if p.hp >= NetPlayer.MAX_HP:
+				return false
+			p.hp = minf(p.hp + MEDKIT_HEAL, NetPlayer.MAX_HP)
+		_remove_pickup(best)
+		_rpc_pickup_remove.rpc(best)
+		return true
 	var dropped := p.loadout.take(pk["kind"], pk["ammo"], pk["reserve"])
 	_remove_pickup(best)
 	_rpc_pickup_remove.rpc(best)
@@ -941,8 +987,10 @@ func _place_loot() -> void:
 	for at in spots:
 		if placed >= LOOT_MAX or not area.has_point(Vector2(at.x, at.z)):
 			continue
-		var kind: int = kinds[rng.randi() % kinds.size()]
-		var mag: int = weapon_datas[kind].magazine
+		# About one place in five holds a vest, one in five a first-aid kit, the rest a gun.
+		var roll := rng.randf()
+		var kind: int = KIND_VEST if roll < 0.2 else (KIND_MEDKIT if roll < 0.4 else kinds[rng.randi() % kinds.size()])
+		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
 		var pid := _next_pickup
 		_next_pickup += 1
 		var yaw := rng.randf() * TAU
@@ -1027,6 +1075,9 @@ func _pickup_visual(kind: int) -> Node3D:
 	var root := Node3D.new()
 	# In the tree before it is built: the rifle's parts are measured in world space.
 	add_child(root)
+	if kind == KIND_VEST or kind == KIND_MEDKIT:
+		_kit_visual(root, kind)
+		return root
 	if weapon_datas[kind].id == "shotgun":
 		ShotgunModel.build(root)
 	else:
@@ -1047,6 +1098,15 @@ func _rpc_pickup_add(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_pickup_remove(pid: int) -> void:
 	_remove_pickup(pid)
+
+
+## The name (string key) of what a pickup of `kind` is: a weapon, a vest or a first-aid kit.
+func pickup_name_key(kind: int) -> String:
+	if kind == KIND_VEST:
+		return "item.vest"
+	if kind == KIND_MEDKIT:
+		return "item.medkit"
+	return weapon_datas[kind].name_key
 
 
 ## The weapon on the ground within reach of the local player, as {"pid", "kind"} (empty: none).

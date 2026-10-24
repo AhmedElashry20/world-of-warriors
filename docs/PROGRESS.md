@@ -1903,3 +1903,20 @@ the buildings all (his answers).
   11/0 (new: the player starts with the pistol and an empty long gun; 21 guns about the town, 60 in
   Cairo; standing on one, it is picked up loaded), CITY 67/0, NET 49/0, MATCH 25/0, BOT 9/0,
   MOVEMENT 29/0.
+
+### Same day — Combat operations, step 5: armour vests and first-aid kits
+
+- About one loot place in five now holds an armour vest and one in five a first-aid kit (the rest
+  long guns). Picking up a vest puts it on (condition 100; a worn one is left if yours is full): it
+  takes 35% off every hit from a weapon and loses 12 per hit (CLAUDE.md: "armor vest -35% damage,
+  loses condition per hit"; the circle is not stopped by it). A first-aid kit heals 60 at once (left
+  lying if you are at full health). Vests come off at respawn.
+- The vest's condition is in the player snapshot (protocol 7 -> 8) and shows as a blue-grey bar
+  under the health bar while worn; the pickup prompt names it ("pick up: armour vest" /
+  "first-aid kit"); vest and kit lie as small box models (olive plates with straps; a white case
+  with a red crescent). Unarmed bots still head only for guns.
+- No screenshot of a vest or kit on the ground (none in the views the tools take); covered by the
+  OP checks below.
+- OP suite, new checks: vests and kits lie about the area; with a vest on a 20-point hit takes 13 and
+  wears the vest (88 left); a kit heals (87 -> 100).
+- Tests: unit 110/0, OP 14/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.

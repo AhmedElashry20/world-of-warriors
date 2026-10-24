@@ -285,3 +285,5 @@ range.operation_in,Combat operation: {place},عملية قتالية: {place}
 match.zone_wait,The circle closes in {s} s,الدايرة هتقفل بعد {s} ث
 match.zone_closing,The circle is closing,الدايرة بتقفل
 match.last_standing,Last team standing wins,آخر فريق عايش يكسب
+item.vest,armour vest,درع واقي
+item.medkit,first-aid kit,شنطة إسعاف

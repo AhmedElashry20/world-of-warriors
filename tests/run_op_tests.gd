@@ -33,7 +33,7 @@ func _run() -> void:
 	# Everyone starts with the pistol only; long guns lie about the area.
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	check(me.loadout.primary_empty() and me.loadout.slot == 1, "the player starts with the pistol in hand and an empty long gun (slot %d, ammo %d + %d)" % [me.loadout.slot, me.loadout.weapons[me.loadout.primary].ammo, me.loadout.weapons[me.loadout.primary].reserve])
-	var loot: Array = server._pickups.keys().filter(func(i: int) -> bool: return server._pickups[i].get("loot", false))
+	var loot: Array = server._pickups.keys().filter(func(i: int) -> bool: return server._pickups[i].get("loot", false) and int(server._pickups[i]["kind"]) < server.weapon_datas.size())
 	check(loot.size() >= 5, "long guns lie about the area (%d)" % loot.size())
 	if not loot.is_empty():
 		var at: Vector3 = server._pickups[loot[0]]["pos"]
@@ -41,6 +41,25 @@ func _run() -> void:
 		var picked: bool = server._server_pick_up(me)
 		check(picked and not me.loadout.primary_empty(), "standing on one, the player picks it up and has a loaded long gun")
 	check(z.contains(area.position) and z.contains(area.end), "the first circle holds the whole fighting area")
+	# Vests and first-aid kits lie about too: a vest takes 35% off a shot and wears; a kit heals.
+	var kinds: Array = server._pickups.values().map(func(pk: Dictionary) -> int: return int(pk["kind"]))
+	check(kinds.has(server.KIND_VEST) and kinds.has(server.KIND_MEDKIT), "vests and first-aid kits lie about the area")
+	var tester: Node = server.players[client.multiplayer.get_unique_id()]
+	for pid: int in server._pickups.keys():
+		if int(server._pickups[pid]["kind"]) == server.KIND_VEST:
+			tester.global_position = (server._pickups[pid]["pos"] as Vector3) + Vector3(0, 0.05, 0)
+			break
+	server._server_pick_up(tester)
+	var hp0: float = tester.hp
+	server._damage(-1, null, tester, 20.0, false)
+	check(tester.armor > 0.0 and tester.armor < 100.0 and absf((hp0 - tester.hp) - 13.0) < 0.01, "with a vest on, a 20-point hit takes 13 and wears the vest (%.0f left)" % tester.armor)
+	for pid: int in server._pickups.keys():
+		if int(server._pickups[pid]["kind"]) == server.KIND_MEDKIT:
+			tester.global_position = (server._pickups[pid]["pos"] as Vector3) + Vector3(0, 0.05, 0)
+			break
+	var hp1: float = tester.hp
+	server._server_pick_up(tester)
+	check(tester.hp > hp1, "a first-aid kit heals (%.0f -> %.0f)" % [hp1, tester.hp])
 	await _seconds(1.0)
 	check(absf(client.zone.radius - server.zone.radius) < 2.0 and client.zone.next_centre.distance_to(server.zone.next_centre) < 0.5,
 		"the client sees the same circle (radius %.1f / %.1f m)" % [client.zone.radius, server.zone.radius])

@@ -25,7 +25,12 @@ const S_WEAPON := 13
 const S_SLIDE := 14
 const S_LEAN := 15
 const S_VAULT := 16
-const S_ACK := 17
+const S_ARMOR := 17
+const S_ACK := 18
+## An armour vest: the share of each hit it takes off while it lasts, and what each hit costs it
+## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
+const VEST_SHARE := 0.35
+const VEST_WEAR := 12.0
 
 var peer_id: int = 0
 var cfg: BalanceConfig
@@ -58,6 +63,8 @@ var vault_total := FpsMovement.VAULT_TIME
 ## Floor state from the last simulated step, kept separately so a snapshot can restore it.
 var grounded := true
 var hp := MAX_HP
+## The armour vest's condition (0: none worn), out of 100.
+var armor := 0.0
 var alive := true
 ## Team match: 0 or 1 (which camo the soldier wears), -1 outside one.
 var team := -1
@@ -322,7 +329,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else []]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], armor]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -338,6 +345,7 @@ func set_state(s: Array) -> void:
 	loadout.from_array(s[S_WEAPON])
 	slide_left = s[S_SLIDE]
 	lean = s[S_LEAN]
+	armor = s[S_ARMOR]
 	var v: Array = s[S_VAULT]
 	vault_left = v[0] if v.size() == 6 else 0.0
 	if v.size() == 6:
@@ -365,6 +373,7 @@ func respawn(at: Vector3) -> void:
 	global_position = at
 	velocity = Vector3.ZERO
 	hp = MAX_HP
+	armor = 0.0
 	alive = true
 	respawn_left = 0.0
 	spawned_at = Time.get_ticks_msec()
