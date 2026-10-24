@@ -1,7 +1,8 @@
 extends SceneTree
 ## Kill streaks over the network: a server and a client over ENet in one process, on the town (or
 ## `-- <map>`). The fifth kill in a row calls a mortar barrage; the client is told where the shells
-## land; an enemy standing on a mark is hurt; every shell lands and the marks clear.
+## land; an enemy standing on a mark is hurt; every shell lands and the marks clear; an enemy
+## under a roof is not hurt by a shell coming down on it.
 ##   godot --headless --path . --script res://tests/run_streak_tests.gd
 
 const RANGE := "res://scenes/range/range.tscn"
@@ -52,6 +53,39 @@ func _run() -> void:
 	check(hurt, "an enemy standing on the mark is hit when the shell lands (hp %.0f -> %.0f)" % [hp0, target.hp])
 	var gone := await _wait_until(func() -> bool: return server._shells.is_empty() and client.strikes.is_empty(), server.MORTAR_SHELLS * server.MORTAR_GAP + 2.0)
 	check(gone, "every shell lands and the marks clear on both sides")
+
+	# A roof keeps the people under it safe: find a roofed spot (the first thing straight down is
+	# well above the floor under it), stand an enemy on that floor and bring a shell down on it.
+	var under := Vector3.INF
+	for x in range(-60, 61, 3):
+		for z in range(-60, 61, 3):
+			var top: Dictionary = server._grenade_ray(Vector3(x, 40, z), Vector3(x, -2, z))
+			if top.is_empty() or (top["position"] as Vector3).y < 2.5:
+				continue
+			var floor_hit: Dictionary = server._grenade_ray((top["position"] as Vector3) + Vector3.DOWN * 0.4, Vector3(x, -2, z))
+			# (A roof, not the top of a wall: the same height a step away on every side.)
+			var roofed := true
+			for d: Vector3 in [Vector3(1.5, 0, 0), Vector3(-1.5, 0, 0), Vector3(0, 0, 1.5), Vector3(0, 0, -1.5)]:
+				var n: Dictionary = server._grenade_ray(Vector3(x, 40, z) + d, Vector3(x, -2, z) + d)
+				roofed = roofed and not n.is_empty() and absf((n["position"] as Vector3).y - (top["position"] as Vector3).y) < 0.3
+			if roofed and not floor_hit.is_empty() and (top["position"] as Vector3).y - (floor_hit["position"] as Vector3).y > 2.2:
+				under = floor_hit["position"]
+				break
+		if under != Vector3.INF:
+			break
+	check(under != Vector3.INF, "the town has a roofed room to test with")
+	if under != Vector3.INF:
+		var sheltered: Node = server.players[foes[2]]
+		if not sheltered.alive:
+			sheltered.respawn(under)
+		sheltered.hp = sheltered.MAX_HP
+		sheltered.armor = 0.0
+		var hp1: float = sheltered.hp
+		# (Landed here and now, so a bot's own step cannot move it off the spot first.)
+		server._shells.append([Vector3(under.x, under.y, under.z), 0.0, me.peer_id])
+		sheltered.global_position = under
+		server._tick_shells(0.01)
+		check(sheltered.alive and sheltered.hp == hp1, "an enemy under a roof is not hurt by a shell on it (hp %.0f -> %.0f)" % [hp1, sheltered.hp])
 	_finish()
 
 

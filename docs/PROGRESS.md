@@ -2144,6 +2144,19 @@ Owner: learn from Call of Duty too, not only PUBG.
 - New suite tests/run_streak_tests.gd (server and client over ENet): the fifth kill calls 3 shells;
   the client is told where; an enemy kept on a mark is hit when the shell lands (100 -> 0); every
   shell lands and the marks clear on both sides.
-- Not tested: the roof check (no automated case yet).
 - Tests: unit 113/0, STREAK 5/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 21/0,
   DOM 5/0, KC 6/0.
+
+### Same day — The mortar's roof rule is now tested (and the test proven to catch it)
+
+- STREAK suite, two new checks: the town has a roofed room (found by casting down a grid: the
+  first hit at least 2.5 m up with the same height 1.5 m away on every side, so a roof and not the
+  top of a wall, and a floor 2.2 m or more below it); an enemy standing on that floor is not hurt
+  by a shell brought down on the spot (100 -> 100).
+- Proven to catch a regression: with the roof rule taken out of `_tick_shells`, the check fails in
+  2 runs of 2 (100 -> 0); with it, it passes in 2 of 2. A first version waited for the shell over a
+  few frames and passed once even without the rule (a bot's own step could move it off the spot
+  before the blast); the shell is now landed in the same call that places the bot.
+- No game code changed in this step (only tests/run_streak_tests.gd), so there are no new
+  screenshots; the full suites were run on this code in the previous step.
+- Tests: unit 113/0, STREAK 7/0.
