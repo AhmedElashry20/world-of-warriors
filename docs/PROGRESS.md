@@ -1379,3 +1379,16 @@ Damascus Old City (Souq Al-Hamidiyah), Dubai Al Fahidi (Al Bastakiya), Abu Dhabi
     (Damascus 0.4 / 2.1, Riyadh 0.3 / 1.7). Cairo 20/0.
 - Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0 (town) and 20/0 in each of the five
   districts, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Each building its own shade
+
+- Every city building was the same colour. The building shader already takes a per-building
+  tint through the vertex colour; the districts passed white. Now each building gets its own, by
+  place (`_building_tint`): a few percent lighter or darker and warmer or cooler in the old cities,
+  white through cream to grey in modern Abu Dhabi. Inside faces keep their interior marker (alpha
+  0) with the tint; windows, doors, bands keep their own colours; walls, palms, lamps and barriers
+  stay untinted.
+- Screens: `docs/screens/2026-10-24_cities/tints_before_after.jpg` (left before, right after;
+  Damascus above, Abu Dhabi below; the views are not the same spot: the fighting area moved
+  between the two runs).
+- Tests: unit 100/0, CITY 30/0, NET 49/0, MATCH 25/0, BOT 9/0, MOVEMENT 29/0.

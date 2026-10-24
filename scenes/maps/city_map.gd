@@ -48,6 +48,8 @@ var _boxes: Array = []
 var _grid := {}
 const GRID := 20.0
 var _openings: StandardMaterial3D
+## The vertex colour of plain faces now being built (each building's tint; white otherwise).
+var _tint := Color.WHITE
 var _lit_windows: StandardMaterial3D
 var _lit_tool: SurfaceTool
 static var _lamp_glow: StandardMaterial3D
@@ -255,6 +257,7 @@ func _buildings() -> void:
 		var kind: String = b["kind"]
 		var mat: Material = mats["stone"] if kind in ["mosque", "fort", "worship", "public"] else mats["wall"]
 		var c := _centroid(poly)
+		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
 		var st: SurfaceTool = tools.get(key)
 		if st == null and not server_only:
@@ -342,7 +345,7 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 		faces.append_array(roof)
 		if st:
 			for v in roof:
-				st.set_color(Color.WHITE)
+				st.set_color(_tint)
 				st.set_normal(Vector3.UP)
 				st.add_vertex(v)
 	if parapet and st:
@@ -419,7 +422,7 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		faces.append_array(ceiling)
 		if st:
 			for v in roof:
-				st.set_color(Color.WHITE)
+				st.set_color(_tint)
 				st.set_normal(Vector3.UP)
 				st.add_vertex(v)
 			for v in ceiling:
@@ -436,11 +439,33 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 				_quad(st, none, Vector3(b2.x, h, b2.y), Vector3(a2.x, h, a2.y), Vector3(a2.x, top, a2.y), Vector3(b2.x, top, b2.y))
 
 
+## A face's vertex colour: white (the plain wall) becomes the building's tint, an inside face
+## (alpha 0) keeps alpha 0 with the tint; any other colour is left alone.
+func _tinted(col: Color) -> Color:
+	if col == Color.WHITE:
+		return _tint
+	if col.a == 0.0 and col.r == 1.0 and col.g == 1.0 and col.b == 1.0:
+		return Color(_tint.r, _tint.g, _tint.b, 0.0)
+	return col
+
+
+## Each building's own tint, by place: a little lighter or darker and warmer or cooler in the old
+## cities, from white through cream to grey in modern Abu Dhabi.
+func _building_tint(c: Vector2) -> Color:
+	var h := hash(Vector2i(roundi(c.x), roundi(c.y)))
+	var v := float(h % 1000) / 1000.0
+	var w := float((h / 1000) % 1000) / 1000.0
+	if String(data.get("style", "")) == "gulf_modern":
+		return Color(1, 1, 1).lerp(Color(0.95, 0.88, 0.74), w * 0.8).darkened(v * 0.28)
+	return Color(1.0 + 0.04 * (w - 0.5), 1.0, 1.0 - 0.08 * (w - 0.5)).darkened(0.12 * v)
+
+
 ## One triangle with its own flat normal (the same handedness as _quad).
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	var n := (b - a).cross(c - a).normalized()
+	var tc := _tinted(col)
 	for v in [a, b, c]:
-		st.set_color(col)
+		st.set_color(tc)
 		st.set_normal(n)
 		st.add_vertex(v)
 
@@ -451,8 +476,9 @@ func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3,
 	if st:
 		# Flat: each face its own normal (smoothing across a wall's edge rounds the buildings).
 		var n := (p3 - p0).cross(p1 - p0).normalized()
+		var c := _tinted(col)
 		for v in tri:
-			st.set_color(col)
+			st.set_color(c)
 			st.set_normal(n)
 			st.add_vertex(v)
 
@@ -758,6 +784,7 @@ func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: f
 
 ## City walls: thick bands along their lines, crenellated; gates are gaps already in the data.
 func _walls() -> void:
+	_tint = Color.WHITE
 	var mats := _style_materials()
 	var st: SurfaceTool = null
 	if not server_only:
@@ -862,6 +889,7 @@ func _water() -> void:
 ## and the Gulf, few in old Cairo and Damascus. All palms are one multimesh, all lamps another;
 ## trunks and poles are solid.
 func _street_props() -> void:
+	_tint = Color.WHITE
 	var style := String(data.get("style", ""))
 	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15}.get(style, 0.4) as float
 	var palms: Array[Transform3D] = []
@@ -1081,6 +1109,7 @@ func _bounds() -> void:
 ## 1.1 m blocks (sloped like road barriers, a red and white band) over the street's width, so the
 ## edge reads as a cordon and not an invisible wall.
 func _barriers() -> void:
+	_tint = Color.WHITE
 	var lim := play_half()
 	var c := _play_centre
 	var spots: Array = []
