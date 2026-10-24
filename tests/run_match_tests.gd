@@ -173,6 +173,15 @@ func _run() -> void:
 	var a_sees := await _wait_until(func() -> bool: return _a.uav_up(m.team_of(ia)), 2.0)
 	check(uav_on and _server.uav_up(m.team_of(ia)) and a_sees and not _server.uav_up(1 - m.team_of(ia)), "three kills in a row put up a UAV for the killer's team, on the server and at A")
 
+	# The death screen: A killed by an enemy bot knows who did it.
+	var killer_id: int = _server.players.keys().filter(func(i: int) -> bool: return i < 0 and m.team_of(i) != m.team_of(ia))[0]
+	for who: Variant in [shooter, _server.players[killer_id]]:
+		if not who.alive:
+			who.respawn(who.global_position)
+	_server._damage(killer_id, _server.players[killer_id], shooter, 999.0, false)
+	var a_knows := await _wait_until(func() -> bool: return _a.killed_by == killer_id, 2.0)
+	check(a_knows, "killed by an enemy, A's death screen knows who (%d)" % _a.killed_by)
+
 	# Leaving: a bot takes the place.
 	_b.multiplayer.multiplayer_peer.close()
 	var filled := await _wait_until(func() -> bool:

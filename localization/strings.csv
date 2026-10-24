@@ -302,3 +302,4 @@ range.uav_theirs,Enemy UAV up,طيارة استطلاع للعدو فوقك
 match.dom_goal,"Hold the flags: first to {n} points","امسك الأعلام: أول فريق يوصل {n} نقطة"
 range.host_dom,Domination,سيطرة على الأعلام
 range.dom_in,Domination: {place},سيطرة: {place}
+range.killed_by,"Killed by {name} — {gun}, {m} m — {hp} health left","قتلك {name} — {gun}، من {m} م — باقي له {hp} صحة"

@@ -2082,3 +2082,15 @@ Owner: learn from Call of Duty too, not only PUBG.
   Trace before: 0-0 after 40 s, then one flag at 50 s (bots passing by). After: one flag taken at
   20 s, a second at 50 s, 7-16 at 70 s (the middle flag fought over).
 - Tests: unit 113/0, DOM 5/0, OP 20/0, MATCH 26/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Call of Duty's death screen
+
+- Killed, the view now turns smoothly to face the killer while down (unless watching a teammate
+  in an operation), and the centre line reads "killed by <name> — <weapon>, <N> m — <H> health
+  left" (as Call of Duty's death card shows). The victim's side records the killer from the kill
+  feed (`killed_by`; the circle and suicides leave it empty).
+- Shot: docs/shots/death_card.png (Riyadh, the tool's staged kill: "killed by bot 1 — assault
+  rifle, from 191 m — 100 health left", the view turned towards bot 1).
+- MATCH suite, new check: killed by an enemy bot, A's death screen knows who. (The first version
+  picked an enemy bot that was alive; after the UAV check none was: fixed.)
+- Tests: unit 113/0, MATCH 27/0, CITY 67/0, NET 49/0, BOT 9/0, MOVEMENT 29/0, OP 20/0, DOM 5/0.

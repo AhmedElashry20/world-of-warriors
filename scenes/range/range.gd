@@ -132,6 +132,8 @@ var time_of_day := "noon"
 ## Combat operation: the safe circle (server-decided, copied to clients); null otherwise or before
 ## play starts.
 var zone: ShrinkingZone
+## Who last killed the local player (0: nobody yet / the circle), for the death screen.
+var killed_by := 0
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
@@ -947,6 +949,7 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		tdm.on_kill(attacker_id, v.peer_id)
 		_rpc_kill.rpc(attacker_id, v.peer_id, head)
 		if mode == "host":
+			_note_killer(attacker_id, v.peer_id)
 			kill_feed.emit(attacker_id, v.peer_id, head)
 	return true
 
@@ -1213,6 +1216,20 @@ func pickup_name_key(kind: int) -> String:
 	if kind == KIND_MEDKIT:
 		return "item.medkit"
 	return weapon_datas[kind].name_key
+
+
+## Killed (Call of Duty's death screen): the view turns to face whoever did it, while down.
+func _death_cam(dt: float) -> void:
+	if local_player == null or local_player.alive or killed_by == 0 or not players.has(killed_by):
+		return
+	if spectate and spectate.watching != 0:
+		return
+	var k: NetPlayer = players[killed_by]
+	var to := k.global_position + Vector3(0, k.eye_height(), 0) - local_player.eye_position()
+	var want_yaw := atan2(-to.x, -to.z)
+	var want_pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	_look_yaw = lerp_angle(_look_yaw, want_yaw, 1.0 - exp(-4.0 * dt))
+	_look_pitch = lerpf(_look_pitch, clampf(want_pitch, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT), 1.0 - exp(-4.0 * dt))
 
 
 ## The weapon on the ground within reach of the local player, as {"pid", "kind"} (empty: none).
@@ -1694,7 +1711,13 @@ func fight_area() -> Rect2:
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_kill(killer: int, victim: int, head: bool) -> void:
+	_note_killer(killer, victim)
 	kill_feed.emit(killer, victim, head)
+
+
+func _note_killer(killer: int, victim: int) -> void:
+	if victim == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+		killed_by = killer if killer != ZONE_KILLER and killer != victim else 0
 
 
 func _target_states() -> Array:
@@ -2049,6 +2072,7 @@ func _physics_process(_dt: float) -> void:
 func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
+	_death_cam(dt)
 	if _fx:
 		_footsteps()
 	_face_after_spawn()

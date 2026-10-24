@@ -286,6 +286,17 @@ func message(text: String) -> void:
 	_message_t = MESSAGE_TIME
 
 
+## Down: who killed you, with what, from how far, and the health they have left (as Call of
+## Duty's death screen shows).
+func _killer_card(p: NetPlayer) -> String:
+	var kid: int = session.get("killed_by")
+	if kid == 0 or not session.players.has(kid):
+		return ""
+	var k: NetPlayer = session.players[kid]
+	var gun := tr(k.weapon.data.name_key) if k.weapon else ""
+	return Loc.fmt("range.killed_by", {"name": _name_of(kid), "gun": gun, "m": roundi(k.global_position.distance_to(p.global_position)), "hp": roundi(k.hp)})
+
+
 ## Next to a knocked-down teammate: what to do, or how far the revive has got.
 func _reviving(p: NetPlayer) -> String:
 	var tdm: TdmMatch = session.get("tdm")
@@ -352,6 +363,8 @@ func _process(dt: float) -> void:
 			_center.text = Loc.fmt("range.watching", {"name": _name_of(spec.watching)})
 		elif not p.alive and session.get("match_mode") == "op":
 			_center.text = tr("range.out_this_round")
+		elif not p.alive and _killer_card(p) != "":
+			_center.text = _killer_card(p)
 		elif not p.alive:
 			_center.text = tr("range.down")
 		elif p.knocked:
