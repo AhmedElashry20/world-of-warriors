@@ -1,0 +1,55 @@
+class_name SpectateCam
+extends Camera3D
+## After falling in a combat operation (one life a round), the view follows a teammate who is
+## still standing, from over their shoulder, until the next round; the fire button moves on to the
+## next teammate. Client side only: it only watches what the snapshots already show.
+
+var session: Node
+## The teammate watched (0: none).
+var watching := 0
+var _was_firing := false
+
+
+func _ready() -> void:
+	near = 0.05
+
+
+func _process(dt: float) -> void:
+	var me: NetPlayer = session.local_player if session else null
+	var tdm: TdmMatch = session.get("tdm") if session else null
+	var on: bool = me != null and not me.alive and tdm != null and session.get("match_mode") == "op" and tdm.phase == TdmMatch.Phase.PLAYING
+	if not on:
+		if current and me and me.camera:
+			me.camera.make_current()
+		watching = 0
+		return
+	var mates := team_left(session, tdm.team_of(me.peer_id))
+	if mates.is_empty():
+		watching = 0
+		return
+	var firing := Input.is_action_pressed("attack")
+	if not mates.has(watching) or (firing and not _was_firing):
+		var i := mates.find(watching)
+		watching = mates[(i + 1) % mates.size()]
+	_was_firing = firing
+	var t: NetPlayer = session.players[watching]
+	var facing := Basis(Vector3.UP, t.yaw)
+	var eye := t.global_position + Vector3(0, t.eye_height(), 0)
+	var want := eye + facing * Vector3(0.55, 0.35, 2.4)
+	global_position = global_position.lerp(want, 1.0 - exp(-10.0 * dt)) if current else want
+	look_at(eye + facing * Vector3(0, 0, -8.0))
+	if not current:
+		fov = me.camera.fov
+		make_current()
+
+
+## The ids of the players on `team` still standing, in order.
+static func team_left(s: Node, team: int) -> Array:
+	var out: Array = []
+	var tdm: TdmMatch = s.get("tdm")
+	for id in s.players:
+		var p: NetPlayer = s.players[id]
+		if p.alive and tdm.team_of(id) == team and p != s.local_player:
+			out.append(id)
+	out.sort()
+	return out

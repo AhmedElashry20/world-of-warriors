@@ -113,6 +113,8 @@ var time_of_day := "noon"
 ## Combat operation: the safe circle (server-decided, copied to clients); null otherwise or before
 ## play starts.
 var zone: ShrinkingZone
+## After falling in an operation: the camera following a teammate (UI runs only).
+var spectate: SpectateCam
 ## The "killer" in the kill feed of someone the circle killed.
 const ZONE_KILLER := 0
 var match_mode := "ffa"
@@ -263,6 +265,9 @@ func _ready() -> void:
 		var zone_view := ZoneView.new()
 		zone_view.session = self
 		add_child(zone_view)
+		spectate = SpectateCam.new()
+		spectate.session = self
+		add_child(spectate)
 		if TouchControls.wanted():
 			touch = TouchControls.new()
 			_hud.add_child(touch)

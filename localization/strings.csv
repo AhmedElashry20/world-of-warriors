@@ -287,3 +287,5 @@ match.zone_closing,The circle is closing,الدايرة بتقفل
 match.last_standing,Last team standing wins,آخر فريق عايش يكسب
 item.vest,armour vest,درع واقي
 item.medkit,first-aid kit,شنطة إسعاف
+range.watching,"Watching {name} (fire: next teammate)","بتتفرج على {name} (ضرب النار: الزميل اللي بعده)"
+range.out_this_round,Out until the next round,خرجت لحد الجولة الجاية

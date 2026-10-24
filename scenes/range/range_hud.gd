@@ -243,6 +243,12 @@ func message(text: String) -> void:
 	_message_t = MESSAGE_TIME
 
 
+## A player's name as the scoreboard shows it.
+func _name_of(id: int) -> String:
+	var mh := find_children("*", "MatchHud", true, false)
+	return (mh[0] as MatchHud).display_name(id) if not mh.is_empty() else str(id)
+
+
 func _process(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
 	_message_t = maxf(_message_t - dt, 0.0)
@@ -279,7 +285,12 @@ func _process(dt: float) -> void:
 		var low := clampf(remap(p.hp, 40.0, 10.0, 0.0, 1.0), 0.0, 1.0) if p.alive else 0.0
 		var beat := low * (0.35 + 0.15 * sin(_pulse))
 		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
-		if not p.alive:
+		var spec: SpectateCam = session.get("spectate")
+		if not p.alive and spec and spec.watching != 0:
+			_center.text = Loc.fmt("range.watching", {"name": _name_of(spec.watching)})
+		elif not p.alive and session.get("match_mode") == "op":
+			_center.text = tr("range.out_this_round")
+		elif not p.alive:
 			_center.text = tr("range.down")
 		elif _notice_t <= 0.0:
 			_center.text = ""

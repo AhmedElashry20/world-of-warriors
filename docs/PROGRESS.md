@@ -1920,3 +1920,14 @@ the buildings all (his answers).
 - OP suite, new checks: vests and kits lie about the area; with a vest on a 20-point hit takes 13 and
   wears the vest (88 left); a kit heals (87 -> 100).
 - Tests: unit 110/0, OP 14/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Combat operations, step 6: watching a teammate after falling
+
+- After falling in an operation the view follows a teammate still standing, from over their
+  shoulder (`SpectateCam`, client side), until the round ends; the fire button moves on to the next
+  teammate. The centre line reads "watching <name> (fire: next teammate)", or "out until the next
+  round" when nobody on the team is left. The own camera comes back at the next round.
+- Tools: `--wow-hitch-die=<s>` makes the host's player fall at that time (to look at what follows).
+- Shot: docs/shots/operation_spectate.png (Riyadh: fallen at 12 s, watching bot 3 at 20 s, 4 v 3
+  standing).
+- Tests: unit 110/0, OP 14/0, NET 49/0, MATCH 25/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.

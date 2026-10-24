@@ -48,6 +48,11 @@ func _process(dt: float) -> void:
 	_draw_cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 	_draw_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	_window_frames += 1
+	# --wow-hitch-die=<s>: the host's own player falls at that time (to look at what follows).
+	if GameState.cli.has("hitch-die") and _t >= float(GameState.cli["hitch-die"]) and _t - dt < float(GameState.cli["hitch-die"]):
+		var me: Node = _r.get("local_player")
+		if me and _r.has_method("_damage"):
+			_r.call("_damage", -1, null, me, 999.0, false)
 	# --wow-hitch-shots=<dir>: a screenshot at each 10 s mark too (they stall a frame: not for
 	# timing runs).
 	if GameState.cli.has("hitch-shots") and int(_t / 10.0) != int((_t - dt) / 10.0):
