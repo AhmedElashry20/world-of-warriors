@@ -2424,3 +2424,21 @@ Owner: learn from Call of Duty too, not only PUBG.
   is where bots and loot go.
 - Tests: unit 118/0, CITY 73/0, BOT 9/0, OP 21/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC
   9/0, MATCH 27/0 (and 22/0 in Riyadh), NET 49/0, MOVEMENT 29/0.
+
+### Same day — Helmets (PUBG); kits and tags lie the right way up
+
+- New loot in combat operations, `KIND_HELMET`: put on with F like a vest; takes 30% off a
+  headshot and loses 25 of its 100 each time (four headshots); the vest now covers the body only
+  (as in PUBG), so a headshot goes past it. Loot roll: 15% vests, 15% helmets, 15% first-aid kits,
+  the rest guns; the supply crate brings a helmet too. Synced in the snapshot's gear slot
+  ([armour, helmet], PROTOCOL 12); a second bar under the vest's shows it.
+- Bug seen in the first picture: every pickup was laid on its side as weapons are, so the helmet
+  lay on its rim (and vests had stood on an edge, kits on their side). Now only weapons are; the
+  dog tag, which had been turned back upright against that, now simply stands.
+- Tool: `--wow-hitch-helmet=<s>` (stand by the nearest helmet; 3 s later wear a helmet and a vest).
+  Shots: docs/shots/helmet_before.png (on its rim) and docs/shots/helmet_after.png (upright, and
+  the health, vest and helmet bars) — on a Riyadh roof, where the last step's places put it.
+- OP suite, four new checks: the vest does not stop a headshot (20 taken); helmets lie about; with
+  a helmet a 20-point headshot takes 14 and wears it to 75; the client sees 75.
+- Tests: unit 118/0, OP 25/0, KC 9/0, NET 49/0, MATCH 27/0, KILLCAM 10/0, STREAK 10/0, HP 8/0,
+  DOM 7/0, CITY 73/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.

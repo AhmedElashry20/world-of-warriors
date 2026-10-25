@@ -17,7 +17,8 @@ const LAYER_PLAYERS := 2
 const MAX_HP := 100.0
 
 ## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, loadout,
-## slide_left, lean, vault [left, from, to, peak, dive, total] or [], ack]
+## slide_left, lean, vault [left, from, to, peak, dive, total] or [], [armour, helmet], chute,
+## [knocked, revive], ack]
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -36,6 +37,10 @@ const CHUTE_SPEED := 7.0
 ## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
 const VEST_SHARE := 0.35
 const VEST_WEAR := 12.0
+## A helmet (PUBG): the share of a headshot it takes off while it lasts, and what each one costs
+## it (out of 100): four headshots wear one out.
+const HELMET_SHARE := 0.3
+const HELMET_WEAR := 25.0
 
 var peer_id: int = 0
 var cfg: BalanceConfig
@@ -70,6 +75,8 @@ var grounded := true
 var hp := MAX_HP
 ## The armour vest's condition (0: none worn), out of 100.
 var armor := 0.0
+## The helmet's condition (0: none).
+var helmet := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
 ## Knocked down (a combat operation, with teammates still standing): crawling, unable to shoot,
@@ -372,7 +379,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], armor, 1 if chute else 0, [1 if knocked else 0, revive]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 1 if chute else 0, [1 if knocked else 0, revive]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -388,7 +395,9 @@ func set_state(s: Array) -> void:
 	loadout.from_array(s[S_WEAPON])
 	slide_left = s[S_SLIDE]
 	lean = s[S_LEAN]
-	armor = s[S_ARMOR]
+	var gear: Array = s[S_ARMOR]
+	armor = gear[0]
+	helmet = gear[1]
 	chute = s[S_CHUTE] == 1
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
@@ -466,6 +475,7 @@ func respawn(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	hp = MAX_HP
 	armor = 0.0
+	helmet = 0.0
 	chute = false
 	knocked = false
 	revive = 0.0

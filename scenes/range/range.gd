@@ -37,7 +37,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 11
+const PROTOCOL := 12
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -72,6 +72,7 @@ const LOOT_MAX := 60
 ## Pickup kinds that are not weapons (weapon kinds are catalog indices), and a kit's healing.
 const KIND_VEST := 100
 const KIND_MEDKIT := 101
+const KIND_HELMET := 104
 ## Kill Confirmed: the tag a fallen player of team 0 / team 1 drops.
 const KIND_TAG0 := 102
 const KIND_TAG1 := 103
@@ -715,8 +716,24 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		m.emission = col
 		m.emission_energy_multiplier = 1.5
 		mi.material_override = m
-		mi.rotation = Vector3(0, 0, -PI * 0.5)
+		mi.position.y = 0.16
 		root.add_child(mi)
+		return
+	if kind == KIND_HELMET:
+		# A combat helmet: an olive dome with a dark rim.
+		var dome := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.15
+		sm.height = 0.3
+		sm.is_hemisphere = true
+		dome.mesh = sm
+		var hm := StandardMaterial3D.new()
+		hm.albedo_color = Color(0.3, 0.32, 0.21)
+		hm.roughness = 0.8
+		dome.material_override = hm
+		dome.scale = Vector3(1.0, 0.85, 1.15)
+		root.add_child(dome)
+		add_box.call(Vector3(0.31, 0.015, 0.36), Vector3(0, 0.005, 0), Color(0.18, 0.18, 0.13))
 		return
 	if kind == KIND_VEST:
 		add_box.call(Vector3(0.42, 0.05, 0.55), Vector3.ZERO, Color(0.33, 0.34, 0.22))
@@ -1005,10 +1022,15 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null). Returns whether it
 ## killed; a kill scores in a team match and goes to the kill feed.
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool) -> bool:
-	# A vest takes its share off a hit from a weapon (not the circle), and wears with it.
-	if v.armor > 0.0 and attacker_id != ZONE_KILLER:
-		dmg *= 1.0 - NetPlayer.VEST_SHARE
-		v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
+	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
+	# headshot, each wearing with it (as in PUBG: the vest does not cover the head).
+	if attacker_id != ZONE_KILLER:
+		if head and v.helmet > 0.0:
+			dmg *= 1.0 - NetPlayer.HELMET_SHARE
+			v.helmet = maxf(v.helmet - NetPlayer.HELMET_WEAR, 0.0)
+		elif not head and v.armor > 0.0:
+			dmg *= 1.0 - NetPlayer.VEST_SHARE
+			v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
 	v.hp = maxf(v.hp - dmg, 0.0)
 	if _bots.has(v.peer_id) and attacker:
 		# A bot that is hit knows where it came from.
@@ -1105,7 +1127,7 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
 func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
-	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in [KIND_VEST, KIND_MEDKIT, KIND_TAG0, KIND_TAG1]):
+	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1]):
 		return
 	var pid := _next_pickup
 	_next_pickup += 1
@@ -1133,12 +1155,16 @@ func _server_pick_up(p: NetPlayer) -> bool:
 	if best < 0:
 		return false
 	var pk: Dictionary = _pickups[best]
-	# A vest is put on (a fresh one; a worn one is left), a first-aid kit used at once.
-	if int(pk["kind"]) == KIND_VEST or int(pk["kind"]) == KIND_MEDKIT:
+	# A vest or a helmet is put on (a fresh one; a worn one is left), a first-aid kit used at once.
+	if int(pk["kind"]) in [KIND_VEST, KIND_HELMET, KIND_MEDKIT]:
 		if int(pk["kind"]) == KIND_VEST:
 			if p.armor >= 100.0:
 				return false
 			p.armor = 100.0
+		elif int(pk["kind"]) == KIND_HELMET:
+			if p.helmet >= 100.0:
+				return false
+			p.helmet = 100.0
 		else:
 			if p.hp >= NetPlayer.MAX_HP:
 				return false
@@ -1197,9 +1223,9 @@ func _place_loot() -> void:
 	for at in spots:
 		if placed >= LOOT_MAX or not area.has_point(Vector2(at.x, at.z)):
 			continue
-		# About one place in five holds a vest, one in five a first-aid kit, the rest a gun.
+		# About 15 places in a hundred hold a vest, 15 a helmet, 15 a first-aid kit, the rest a gun.
 		var roll := rng.randf()
-		var kind: int = KIND_VEST if roll < 0.2 else (KIND_MEDKIT if roll < 0.4 else kinds[rng.randi() % kinds.size()])
+		var kind: int = KIND_VEST if roll < 0.15 else (KIND_HELMET if roll < 0.3 else (KIND_MEDKIT if roll < 0.45 else kinds[rng.randi() % kinds.size()]))
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
 		var pid := _next_pickup
 		_next_pickup += 1
@@ -1266,7 +1292,10 @@ func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw:
 		node = _pickup_visual(kind)
 		# Falls from the hands to the ground, turning over.
 		var rest := at + Vector3(0, 0.05, 0)
-		node.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, PI * 0.5), rest + Vector3(0, 1.0, 0))
+		# (A weapon lies on its side; a vest, a helmet, a kit or a tag the right way up: turned on
+		# its side too, a vest stood on its edge and a helmet on its rim.)
+		var lay := Basis(Vector3.FORWARD, PI * 0.5) if kind >= 0 and kind < weapon_datas.size() else Basis.IDENTITY
+		node.global_transform = Transform3D(Basis(Vector3.UP, yaw) * lay, rest + Vector3(0, 1.0, 0))
 		var tw := node.create_tween()
 		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "born": Time.get_ticks_msec(), "node": node}
@@ -1285,7 +1314,7 @@ func _pickup_visual(kind: int) -> Node3D:
 	var root := Node3D.new()
 	# In the tree before it is built: the rifle's parts are measured in world space.
 	add_child(root)
-	if kind in [KIND_VEST, KIND_MEDKIT, KIND_TAG0, KIND_TAG1]:
+	if kind in [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1]:
 		_kit_visual(root, kind)
 		return root
 	if weapon_datas[kind].id == "shotgun":
@@ -1302,7 +1331,7 @@ func _pickup_visual(kind: int) -> Node3D:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_pickup_add(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
 	# (Weapons, and the kinds that are not: vests and kits were left off clients before.)
-	if (kind >= 0 and kind < weapon_datas.size()) or kind in [KIND_VEST, KIND_MEDKIT, KIND_TAG0, KIND_TAG1]:
+	if (kind >= 0 and kind < weapon_datas.size()) or kind in [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1]:
 		_add_pickup(pid, kind, ammo, reserve, at, yaw)
 
 
@@ -1317,6 +1346,8 @@ func pickup_name_key(kind: int) -> String:
 		return "item.vest"
 	if kind == KIND_MEDKIT:
 		return "item.medkit"
+	if kind == KIND_HELMET:
+		return "item.helmet"
 	if kind == KIND_TAG0 or kind == KIND_TAG1:
 		return "item.tag"
 	return weapon_datas[kind].name_key
@@ -1721,7 +1752,7 @@ func _tick_airdrop(dt: float) -> void:
 	for i in weapon_datas.size():
 		if weapon_datas[i].scope:
 			marksman = i
-	var gear := [[marksman, Vector3(0.9, 0, 0)], [KIND_VEST, Vector3(-0.8, 0, 0.4)], [KIND_MEDKIT, Vector3(0, 0, -0.9)]]
+	var gear := [[marksman, Vector3(0.9, 0, 0)], [KIND_VEST, Vector3(-0.8, 0, 0.4)], [KIND_MEDKIT, Vector3(0, 0, -0.9)], [KIND_HELMET, Vector3(-0.3, 0, 0.9)]]
 	for g: Array in gear:
 		var kind: int = g[0]
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0

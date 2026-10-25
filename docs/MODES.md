@@ -24,7 +24,8 @@ Kills score for the team; respawn after 3 s at your team's end, away from enemie
 - The round starts with everyone 90 m over the fighting area under a parachute, each team over its
   half; steer down with the movement keys (no shooting until landed).
 - Everyone starts with the pistol only. Long guns (rifle, marksman rifle, shotgun), armour vests
-  (-35% per hit, wearing out) and first-aid kits (+60) lie in the houses, fort courtyards and at
+  (-35% per body hit, wearing out; they do not cover the head), helmets (-30% per
+  headshot, four headshots wear one out) and first-aid kits (+60) lie in the houses, fort courtyards and at
   street corners. Once a round, 50 s in, a supply crate comes down under a red parachute (red smoke,
   a red mark on the minimap and compass) with a marksman rifle, a vest and a kit.
 - The safe circle closes in five phases; outside it you lose health each second (more in later

@@ -175,6 +175,26 @@ func _process(dt: float) -> void:
 					_r.set("_look_pitch", -0.08)
 				me9.velocity = Vector3.ZERO
 				_r.set("_look_yaw", atan2(-d9.x, -d9.y))
+	# --wow-hitch-helmet=<s>: from that time the host's player stands 1.6 m from the nearest helmet
+	# lying in an operation, looking down at it; at <s>+3 it puts on a helmet and a vest.
+	if GameState.cli.has("hitch-helmet") and _t >= float(GameState.cli["hitch-helmet"]):
+		var me10: NetPlayer = _r.get("local_player")
+		var pk10: Dictionary = _r.get("_pickups")
+		if me10 and pk10 and _t < float(GameState.cli["hitch-helmet"]) + 3.0:
+			var best10 := Vector3.INF
+			for pid in pk10:
+				if int(pk10[pid]["kind"]) == int(_r.get("KIND_HELMET")):
+					var at10: Vector3 = pk10[pid]["pos"]
+					if best10 == Vector3.INF or at10.distance_to(me10.global_position) < best10.distance_to(me10.global_position):
+						best10 = at10
+			if best10 != Vector3.INF:
+				me10.global_position = best10 + Vector3(1.6, 0.05, 0)
+				me10.velocity = Vector3.ZERO
+				_r.set("_look_yaw", PI * 0.5)
+				_r.set("_look_pitch", -0.75)
+		elif me10 and me10.helmet == 0.0:
+			me10.helmet = 100.0
+			me10.armor = 100.0
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):
