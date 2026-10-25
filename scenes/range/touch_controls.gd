@@ -36,6 +36,11 @@ const STICK_HOME := Vector2(0.15, 0.72)
 
 ## The buttons drawn and answering (empty: all of them); life mode shows fewer.
 var shown: Array = []
+## Laying the buttons out (TouchLayoutEditor): a finger drags the button it lands on, and nothing
+## else happens; `layout` holds where they are meanwhile.
+var editing := false
+var layout: Dictionary = {}
+var _dragging := {}
 ## Movement, -1..1 each (y forward is negative, as the move_forward action).
 var move := Vector2.ZERO
 var aiming := false
@@ -44,8 +49,11 @@ var proning := false
 var firing := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
-## The grenade button is held (cooking); let go, it is thrown.
+## Cooking a grenade (the fire button held while one is ready); let go, it is thrown.
 var grenade := false
+## A tap on the grenade button takes one in hand (as the phone shooters do): aim at leisure, then
+## hold fire to pull and cook it and let go to throw; a second tap puts it away.
+var grenade_ready := false
 
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
@@ -123,13 +131,24 @@ func _input(event: InputEvent) -> void:
 
 
 func _touch(finger: int, at: Vector2, down: bool) -> void:
+	if editing:
+		if down:
+			var hit := _button_at(at)
+			if hit != "":
+				_dragging[finger] = hit
+		else:
+			_dragging.erase(finger)
+		return
 	if down:
 		var hit := _button_at(at)
 		if hit != "":
 			_fingers[finger] = hit
 			match hit:
 				"fire", "fire_l":
-					firing = true
+					if grenade_ready:
+						grenade = true
+					else:
+						firing = true
 				"aim":
 					aiming = not aiming
 				"crouch":
@@ -145,7 +164,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 				"swap":
 					secondary = not secondary
 				"grenade":
-					grenade = true
+					grenade_ready = not grenade_ready
 				"use":
 					_use = true
 				"pause":
@@ -162,20 +181,28 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 			move = Vector2.ZERO
 		elif _fingers.get(finger, "") in ["fire", "fire_l"]:
 			firing = false
-		elif _fingers.get(finger, "") == "grenade":
-			grenade = false
+			if grenade:
+				grenade = false
+				grenade_ready = false
 		_fingers.erase(finger)
 	queue_redraw()
 
 
 func _drag(finger: int, at: Vector2, relative: Vector2) -> void:
+	if editing:
+		if _dragging.has(finger):
+			layout[_dragging[finger]] = Vector2(clampf(at.x / maxf(size.x, 1.0), 0.03, 0.97), clampf(at.y / maxf(size.y, 1.0), 0.04, 0.96))
+			queue_redraw()
+		return
 	if finger == _stick_finger:
 		_stick_at = at
 		var r := STICK_RADIUS * _scale()
 		move = ((at - _stick_origin) / r).limit_length(1.0)
 		queue_redraw()
 	elif _fingers.get(finger, null) in ["", "fire", "fire_l"]:
-		var k := LOOK_PER_PIXEL / _scale() * Settings.mouse_sensitivity / 10.0
+		# (It used the mouse setting / 10: a whole screen's drag turned the view about 10 degrees,
+		# "weak" on the phone. Its own setting now: about 170 degrees a screen at the default.)
+		var k := LOOK_PER_PIXEL / _scale() * Settings.touch_look_sensitivity
 		# Slower while aiming, as the phone shooters' "ADS sensitivity".
 		if aiming:
 			k *= Settings.touch_aim_sensitivity
@@ -199,10 +226,15 @@ func _button_at(at: Vector2) -> String:
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue
-		var c := Vector2(size.x * b[1].x, size.y * b[1].y)
-		if at.distance_to(c) <= float(b[2]) * _scale() * Settings.touch_size * 1.15:
+		if at.distance_to(_centre(b)) <= float(b[2]) * _scale() * Settings.touch_size * 1.15:
 			return b[0]
 	return ""
+
+
+## Where button `b` sits on screen: where the player put it, else its place in BUTTONS.
+func _centre(b: Array) -> Vector2:
+	var share: Vector2 = layout.get(b[0], Settings.touch_layout.get(b[0], b[1]))
+	return Vector2(size.x * share.x, size.y * share.y)
 
 
 func _shows(name: String) -> bool:
@@ -223,62 +255,82 @@ func _draw() -> void:
 	# The stick: where the thumb is, else resting at home so it is always there to find.
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
 	draw_circle(origin, STICK_RADIUS * s, fill)
-	draw_arc(origin, STICK_RADIUS * s, 0.0, TAU, 48, edge, 2.0 * s)
-	draw_circle(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.4 * a))
+	draw_arc(origin, STICK_RADIUS * s, 0.0, TAU, 64, edge, 2.4 * s, true)
+	draw_circle(origin + move * STICK_RADIUS * s, 36.0 * s, Color(1, 1, 1, 0.42 * a))
+	draw_arc(origin + move * STICK_RADIUS * s, 36.0 * s, 0.0, TAU, 40, Color(1, 1, 1, 0.7 * a), 2.0 * s, true)
 	# Pushed far forward: running (a mark at the top of the ring).
 	if move.y < -0.92:
 		draw_circle(origin + Vector2(0, -STICK_RADIUS * s), 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue
-		var c := Vector2(size.x * b[1].x, size.y * b[1].y)
+		var c := _centre(b)
 		var r: float = b[2] * s * Settings.touch_size
-		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching) or (b[0] == "prone" and proning)
-		draw_circle(c, r, Color(1, 0.55, 0.2, 0.4 * a) if on else fill)
-		draw_arc(c, r, 0.0, TAU, 40, edge, 2.0 * s)
+		if editing and _dragging.values().has(b[0]):
+			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
+		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching) \
+				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready)
+		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on).
+		draw_circle(c, r, Color(1, 0.5, 0.15, 0.45 * a) if on else fill)
+		draw_arc(c, r * 0.82, 0.0, TAU, 48, Color(1, 1, 1, 0.08 * a), r * 0.3, true)
+		draw_arc(c, r - 1.2 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.95 * a) if on else edge, 2.4 * s, true)
 		_symbol(b[0], c, r * 0.5, s)
 
 
-## Simple drawn symbols: a bullet for fire, a scope for aim, a circling arrow for reload, chevrons
-## up and down for jump and crouch, two bars for pause.
+## The buttons' symbols, drawn smooth (antialiased) and filled where a shape reads better than
+## a line: a cartridge for fire, a reticle for aim, a curling arrow for reload, an arrow up for
+## jump, a crouching and a lying figure, an open hand, a grenade, two crossing arrows, two bars.
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
-	var col := Color(1, 1, 1, 0.9 * Settings.touch_opacity)
-	var w := 3.0 * s
+	var col := Color(1, 1, 1, 0.95 * Settings.touch_opacity)
+	var w := 3.2 * s
 	match kind:
 		"fire", "fire_l":
-			draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.4), Vector2(r * 0.44, r * 1.1)), col)
-			draw_circle(c + Vector2(0, -r * 0.4), r * 0.22, col)
+			# A cartridge: pointed bullet on a case with a rim.
+			var tip := PackedVector2Array([c + Vector2(-r * 0.24, -r * 0.2), c + Vector2(-r * 0.2, -r * 0.55), c + Vector2(0, -r * 0.85),
+				c + Vector2(r * 0.2, -r * 0.55), c + Vector2(r * 0.24, -r * 0.2)])
+			draw_colored_polygon(tip, col)
+			draw_rect(Rect2(c + Vector2(-r * 0.26, -r * 0.12), Vector2(r * 0.52, r * 0.82)), col)
+			draw_rect(Rect2(c + Vector2(-r * 0.32, r * 0.72), Vector2(r * 0.64, r * 0.14)), col)
 		"aim":
-			draw_arc(c, r * 0.8, 0.0, TAU, 32, col, w)
-			draw_line(c - Vector2(r, 0), c + Vector2(r, 0), col, w * 0.6)
-			draw_line(c - Vector2(0, r), c + Vector2(0, r), col, w * 0.6)
+			draw_arc(c, r * 0.72, 0.0, TAU, 40, col, w, true)
+			for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				draw_line(c + d * r * 0.35, c + d * r * 1.0, col, w * 0.8, true)
+			draw_circle(c, r * 0.1, col)
 		"reload":
-			draw_arc(c, r * 0.75, -0.4, PI * 1.5, 24, col, w)
-			draw_line(c + Vector2(r * 0.75, -r * 0.3), c + Vector2(r * 0.95, r * 0.15), col, w)
+			draw_arc(c, r * 0.68, -0.6, PI * 1.45, 28, col, w, true)
+			var head := c + Vector2.from_angle(-0.6) * r * 0.68
+			draw_colored_polygon(PackedVector2Array([head + Vector2(-r * 0.3, -r * 0.05), head + Vector2(r * 0.22, -r * 0.18), head + Vector2(r * 0.05, r * 0.32)]), col)
 		"jump":
-			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.35), c + Vector2(0, -r * 0.4), c + Vector2(r * 0.7, r * 0.35)]), col, w)
+			draw_line(c + Vector2(0, r * 0.75), c + Vector2(0, -r * 0.15), col, w * 1.2, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.05), c + Vector2(0, -r * 0.75), c + Vector2(r * 0.5, -r * 0.05)]), col)
 		"crouch":
-			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.35), c + Vector2(0, r * 0.4), c + Vector2(r * 0.7, -r * 0.35)]), col, w)
+			# A figure crouching: head, bent back, bent leg.
+			draw_circle(c + Vector2(r * 0.15, -r * 0.55), r * 0.2, col)
+			draw_polyline(PackedVector2Array([c + Vector2(r * 0.05, -r * 0.3), c + Vector2(-r * 0.2, r * 0.15), c + Vector2(r * 0.3, r * 0.3), c + Vector2(r * 0.25, r * 0.75)]), col, w * 1.15, true)
+			draw_line(c + Vector2(-r * 0.2, r * 0.15), c + Vector2(-r * 0.45, r * 0.75), col, w * 1.15, true)
 		"prone":
-			# A body lying flat: the head and a long line.
-			draw_circle(c + Vector2(-r * 0.6, r * 0.05), r * 0.2, col)
-			draw_line(c + Vector2(-r * 0.35, r * 0.15), c + Vector2(r * 0.75, r * 0.15), col, w * 1.3)
+			# A figure lying on its front, propped on the arms.
+			draw_circle(c + Vector2(-r * 0.6, -r * 0.05), r * 0.2, col)
+			draw_line(c + Vector2(-r * 0.38, r * 0.12), c + Vector2(r * 0.8, r * 0.22), col, w * 1.3, true)
+			draw_line(c + Vector2(-r * 0.3, r * 0.14), c + Vector2(-r * 0.45, r * 0.45), col, w, true)
 		"use":
-			# An open hand: the palm and four fingers.
-			draw_circle(c + Vector2(0, r * 0.25), r * 0.38, col)
+			# An open hand: the palm, four fingers and the thumb.
+			draw_circle(c + Vector2(0, r * 0.28), r * 0.36, col)
 			for k in 4:
-				var fx := -r * 0.33 + k * r * 0.22
-				draw_line(c + Vector2(fx, r * 0.05), c + Vector2(fx, -r * 0.6), col, w * 1.3)
+				var fx := -r * 0.3 + k * r * 0.2
+				draw_line(c + Vector2(fx, r * 0.1), c + Vector2(fx, -r * 0.62 + absf(k - 1.5) * r * 0.1), col, w * 1.1, true)
+			draw_line(c + Vector2(r * 0.3, r * 0.3), c + Vector2(r * 0.62, -r * 0.05), col, w * 1.1, true)
 		"grenade":
-			draw_circle(c + Vector2(0, r * 0.12), r * 0.45, col)
-			draw_rect(Rect2(c + Vector2(-r * 0.15, -r * 0.62), Vector2(r * 0.3, r * 0.3)), col)
-			draw_arc(c + Vector2(-r * 0.32, -r * 0.5), r * 0.18, 0.0, TAU, 12, col, w * 0.6)
+			draw_circle(c + Vector2(0, r * 0.2), r * 0.46, col)
+			draw_rect(Rect2(c + Vector2(-r * 0.16, -r * 0.48), Vector2(r * 0.32, r * 0.26)), col)
+			draw_line(c + Vector2(r * 0.12, -r * 0.42), c + Vector2(r * 0.5, -r * 0.05), col, w, true)
+			draw_arc(c + Vector2(-r * 0.36, -r * 0.5), r * 0.17, 0.0, TAU, 14, col, w * 0.7, true)
 		"swap":
 			# Two arrows, one each way.
-			draw_line(c + Vector2(-r * 0.7, -r * 0.3), c + Vector2(r * 0.7, -r * 0.3), col, w)
-			draw_polyline(PackedVector2Array([c + Vector2(r * 0.4, -r * 0.6), c + Vector2(r * 0.7, -r * 0.3), c + Vector2(r * 0.4, 0.0)]), col, w)
-			draw_line(c + Vector2(r * 0.7, r * 0.3), c + Vector2(-r * 0.7, r * 0.3), col, w)
-			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.4, 0.0), c + Vector2(-r * 0.7, r * 0.3), c + Vector2(-r * 0.4, r * 0.6)]), col, w)
+			draw_line(c + Vector2(-r * 0.7, -r * 0.3), c + Vector2(r * 0.45, -r * 0.3), col, w, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.35, -r * 0.6), c + Vector2(r * 0.8, -r * 0.3), c + Vector2(r * 0.35, 0.0)]), col)
+			draw_line(c + Vector2(r * 0.7, r * 0.3), c + Vector2(-r * 0.45, r * 0.3), col, w, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.35, 0.0), c + Vector2(-r * 0.8, r * 0.3), c + Vector2(-r * 0.35, r * 0.6)]), col)
 		"pause":
-			draw_rect(Rect2(c + Vector2(-r * 0.55, -r * 0.6), Vector2(r * 0.35, r * 1.2)), col)
-			draw_rect(Rect2(c + Vector2(r * 0.2, -r * 0.6), Vector2(r * 0.35, r * 1.2)), col)
+			draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)
+			draw_rect(Rect2(c + Vector2(r * 0.18, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)

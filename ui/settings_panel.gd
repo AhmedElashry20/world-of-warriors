@@ -45,6 +45,7 @@ func _ready() -> void:
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
 	# Phone controls, on touch screens.
 	if TouchControls.wanted():
+		_slider("settings.touch_look", 0.15, 1.5, 0.05, Settings.touch_look_sensitivity, "touch_look_sensitivity")
 		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
 		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
 		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
@@ -53,6 +54,14 @@ func _ready() -> void:
 		lf.button_pressed = Settings.touch_left_fire
 		lf.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_left_fire", on))
 		add_child(lf)
+		add_child(UIKit.button("touch.edit", func() -> void:
+			var ed := TouchLayoutEditor.new()
+			# Over everything on screen (the menu or the match).
+			var layer := CanvasLayer.new()
+			layer.layer = 120
+			get_tree().root.add_child(layer)
+			layer.add_child(ed)
+			ed.closed.connect(layer.queue_free)))
 
 	var auto := CheckBox.new()
 	auto.text = "settings.gfx_auto"

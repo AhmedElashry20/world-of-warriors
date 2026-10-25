@@ -514,7 +514,14 @@ func _grenade_icon(at: Vector2, col: Color) -> void:
 func _draw_scope(c: Vector2, size: Vector2) -> void:
 	var r := size.y * 0.46
 	var wide := size.length()
-	_crosshair.draw_arc(c, r + wide * 0.5, 0.0, TAU, 96, Color.BLACK, wide)
+	# Black from the circle out past the corners, as a ring of quads (one arc drawn as wide as the
+	# screen came out all black on a phone's GPU: the scope showed nothing).
+	var seg := 64
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		_crosshair.draw_colored_polygon(PackedVector2Array([c + Vector2.from_angle(a0) * r, c + Vector2.from_angle(a0) * wide,
+			c + Vector2.from_angle(a1) * wide, c + Vector2.from_angle(a1) * r]), Color.BLACK)
 	for i in 6:
 		_crosshair.draw_arc(c, r - 3.0 - i * 4.0, 0.0, TAU, 96, Color(0, 0, 0, 0.32 - i * 0.05), 4.0)
 	var ink := Color(0.02, 0.02, 0.02, 0.95)

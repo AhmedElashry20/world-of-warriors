@@ -28,7 +28,11 @@ var ambience_volume: float = 0.8
 var touch_size: float = 1.0
 var touch_opacity: float = 0.75
 var touch_aim_sensitivity: float = 0.55
+## How far a drag turns the view on a phone (1: LOOK_PER_PIXEL per pixel at 720 px height).
+var touch_look_sensitivity: float = 0.55
 var touch_left_fire: bool = true
+## Buttons the player moved (TouchLayoutEditor): name -> centre as a share of the screen.
+var touch_layout: Dictionary = {}
 
 
 func _ready() -> void:
@@ -63,6 +67,8 @@ func load_settings() -> void:
 	touch_opacity = clampf(_num(cf.get_value("touch", "opacity", touch_opacity), touch_opacity), 0.3, 1.0)
 	touch_aim_sensitivity = clampf(_num(cf.get_value("touch", "aim_sensitivity", touch_aim_sensitivity), touch_aim_sensitivity), 0.2, 1.0)
 	touch_left_fire = cf.get_value("touch", "left_fire", touch_left_fire) == true
+	touch_look_sensitivity = clampf(_num(cf.get_value("touch", "look_sensitivity", touch_look_sensitivity), touch_look_sensitivity), 0.15, 1.5)
+	touch_layout = _layout(cf.get_value("touch", "layout", {}))
 
 
 func save_settings() -> void:
@@ -81,6 +87,8 @@ func save_settings() -> void:
 	cf.set_value("touch", "opacity", touch_opacity)
 	cf.set_value("touch", "aim_sensitivity", touch_aim_sensitivity)
 	cf.set_value("touch", "left_fire", touch_left_fire)
+	cf.set_value("touch", "look_sensitivity", touch_look_sensitivity)
+	cf.set_value("touch", "layout", touch_layout)
 	cf.save(PATH)
 
 
@@ -125,11 +133,26 @@ func set_value(key: String, value: Variant) -> void:
 			touch_aim_sensitivity = clampf(float(value), 0.2, 1.0)
 		"touch_left_fire":
 			touch_left_fire = bool(value)
+		"touch_look_sensitivity":
+			touch_look_sensitivity = clampf(float(value), 0.15, 1.5)
+		"touch_layout":
+			touch_layout = _layout(value)
 		_:
 			push_warning("Unknown setting: %s" % key)
 			return
 	save_settings()
 	apply()
+
+
+## Only names with a centre inside the screen (shares 0..1) are kept.
+func _layout(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k: Variant in v:
+			var p: Variant = v[k]
+			if k is String and p is Vector2 and p.x >= 0.0 and p.x <= 1.0 and p.y >= 0.0 and p.y <= 1.0:
+				out[k] = p
+	return out
 
 
 func _num(v: Variant, fallback: float) -> float:

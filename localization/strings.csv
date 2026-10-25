@@ -339,3 +339,8 @@ settings.touch_size,Button size,حجم الأزرار
 settings.touch_opacity,Button opacity,شفافية الأزرار
 settings.touch_aim_sensitivity,Aiming look speed,حساسية التنشين
 settings.touch_left_fire,Fire button on the left too,زرار ضرب على الشمال كمان
+touch.edit,Move the buttons,تحريك الأزرار
+touch.edit_title,Drag any button to where you want it,اسحب أي زرار للمكان اللي يريحك
+touch.save,Save,حفظ
+touch.default,Default layout,الترتيب الافتراضي
+settings.touch_look,Look speed (touch),حساسية اللف باللمس

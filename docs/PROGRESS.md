@@ -2540,3 +2540,22 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   docs/shots/touch_layout_life.png (the camp).
 - Not yet: dragging buttons to new places (layout editor).
 - Tests: unit 118/0, NET 49/0, MATCH 27/0, MOVEMENT 29/0; autoplay PASS (and with --wow-touch).
+
+### Same day — From the owner playing on the phone: look speed, black scope, grenade, button art, layout editor
+
+- "Turning the player left, right, up or down is weak": the touch look used the mouse setting / 10,
+  so a whole screen's drag turned the view about 10 degrees. Its own setting now
+  (`touch_look_sensitivity`, default about 170 degrees a screen, slider "look speed (touch)").
+- "The scope is black when I open it": the view round the scope was blacked out with one arc drawn
+  as wide as the screen; on the phone's GPU it filled everything. Now a ring of 64 quads from the
+  circle to past the corners. (Desktop looks as before; to be confirmed by the owner on the phone.)
+- "The grenade is thrown at once; I want time to aim": a tap on the grenade button now takes one in
+  hand (the button lit); hold fire to pull and cook, let go to throw; a second tap puts it away.
+- "The buttons' shapes are not good": redrawn smooth (antialiased) and filled where a shape reads
+  better: a cartridge for fire, a reticle, a curling arrow with a head, an arrow up for jump, a
+  crouching and a lying figure, an open hand with a thumb, a grenade with its lever and ring, two
+  solid arrows for swap; glassy discs with a bright rim, orange while on. docs/shots/touch_buttons_v2.png.
+- Layout editor (settings, "move the buttons"): every button shown; drag one anywhere; save keeps
+  it (Settings.touch_layout, checked to stay on screen), "default layout" puts them back.
+- Still open from the owner: "the houses look empty" (next, with the city detail).
+- Tests: unit 118/0, NET 49/0, MATCH 27/0; autoplay with --wow-touch PASS.
