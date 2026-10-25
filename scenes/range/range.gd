@@ -1037,6 +1037,35 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 	return result
 
 
+## Simple fire: the trigger pulls itself while the crosshair is on an enemy. Only the trigger:
+## the aim is the player's own, and the server judges the shots as any others.
+func auto_trigger(buttons: int) -> int:
+	if Settings.touch_fire_mode == 1 and crosshair_on_enemy():
+		buttons |= NetInput.FIRE
+	return buttons
+
+
+## Whether the local player's crosshair is on an enemy they could hit now: one standing within
+## the weapon's range, its body (as the server's hit test shapes it, where this client draws it)
+## on the line of sight before any wall. For simple fire.
+func crosshair_on_enemy() -> bool:
+	var me := local_player
+	if me == null or not me.alive or me.weapon == null:
+		return false
+	var origin := me.eye_position()
+	var dir := Hitscan.direction(wrapf(_look_yaw, -PI, PI), _look_pitch)
+	var reach: float = _world_ray(origin, dir, me.weapon.data.max_range)["dist"]
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p == me or not p.alive or p.replay_hidden:
+			continue
+		if tdm and not tdm.enemies(me.peer_id, id):
+			continue
+		if not Hitscan.hit_pose(origin, dir, p.global_position, p.stance(), p.yaw, p.lean, reach).is_empty():
+			return true
+	return false
+
+
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
@@ -2654,6 +2683,7 @@ func _sample_input() -> NetInput:
 				local_player.viewmodel.add_look(look)
 			f.move = touch.move
 			f.buttons = touch.buttons()
+			f.buttons = auto_trigger(f.buttons)
 		f.yaw = wrapf(_look_yaw, -PI, PI)
 		f.pitch = _look_pitch
 		return f

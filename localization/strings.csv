@@ -339,6 +339,10 @@ range.red_zone,Red zone: shelling soon — get under a roof!,منطقة حمرا
 settings.touch_size,Button size,حجم الأزرار
 settings.touch_opacity,Button opacity,شفافية الأزرار
 settings.touch_aim_sensitivity,Aiming look speed,حساسية التنشين
+settings.touch_fire_mode,Fire mode,طريقة الضرب
+settings.fire_advanced,Fire button,زرار الضرب
+settings.fire_simple,Simple (fires on target),بسيطة (يضرب لوحده على العدو)
+settings.fire_ads,Aim and fire,تصويب وضرب مع بعض
 settings.touch_turn_accel,Turn faster on fast swipes,تسارع اللف مع سرعة السحب
 settings.touch_fire_sensitivity,Look speed while firing,حساسية أثناء الضرب
 settings.touch_left_fire,Fire button on the left too,زرار ضرب على الشمال كمان

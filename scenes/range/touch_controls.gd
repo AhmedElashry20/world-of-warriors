@@ -106,7 +106,8 @@ func buttons() -> int:
 	var b := 0
 	if firing:
 		b |= NetInput.FIRE
-	if aiming:
+	# ADS fire: the fire button aims down the sights as it fires.
+	if aiming or (firing and Settings.touch_fire_mode == 2):
 		b |= NetInput.AIM
 	if crouching:
 		b |= NetInput.CROUCH

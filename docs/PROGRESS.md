@@ -2684,3 +2684,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - New unit test: every weapon in data/weapons, the grenade and the mortar have a picture.
 - Tests: unit 123/0, CITY 81/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Same day — Fire modes on the phone (Call of Duty Mobile's "simple" and "ADS fire")
+
+- New setting "طريقة الضرب" (touch screens; `Settings.touch_fire_mode`, saved), with three choices:
+  - "زرار الضرب": the fire button, as before.
+  - "بسيطة": the weapon fires by itself while the crosshair is on an enemy; the fire button still works.
+  - "تصويب وضرب مع بعض": the fire button aims down the sights as it fires.
+- How simple fire decides (`Range.crosshair_on_enemy` and `auto_trigger`):
+  - The trigger pulls itself when an enemy that the line of sight reaches before any wall is under the crosshair, within the weapon's range.
+  - The body is shaped as the server's hit test shapes it, where this client draws it.
+  - Teammates and killcam stand-ins are left out.
+  - It only presses the trigger: the aim stays the player's own, and the server judges every shot as before.
+- Shots: docs/shots/fire_mode_before.png and docs/shots/fire_mode_after.png (the settings
+  panel, desktop with --wow-touch; the new choice above the turning sliders).
+- New test `tests/run_fire_mode_tests.gd` (server and client over ENet, the town), FIRE MODE 10/0:
+  - An enemy 10 m ahead under the crosshair is on target, and simple fire pulls the trigger; played that way, the server's bullets hit it (hp 100 -> 75 / 50 in two runs).
+  - It does not fire with the crosshair 40 degrees off, with the fire-button mode, or at a teammate.
+  - Nor at an enemy standing past a wall, where the same aim with no wall would be on it (that control check was added after the first version passed for the wrong reason: the enemy had been put inside the building's solid block and pushed below ground).
+- Tests: unit 123/0, FIRE MODE 10/0, CITY 81/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

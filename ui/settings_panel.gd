@@ -49,6 +49,13 @@ func _ready() -> void:
 		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
 		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
 		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
+		var fm_row := _row("settings.touch_fire_mode")
+		var fm := OptionButton.new()
+		for key in ["settings.fire_advanced", "settings.fire_simple", "settings.fire_ads"]:
+			fm.add_item(key)
+		fm.selected = Settings.touch_fire_mode
+		fm.item_selected.connect(func(i: int) -> void: Settings.set_value("touch_fire_mode", i))
+		fm_row.add_child(fm)
 		_slider("settings.touch_turn_accel", 0.0, 1.0, 0.05, Settings.touch_turn_accel, "touch_turn_accel")
 		_slider("settings.touch_fire_sensitivity", 0.3, 1.5, 0.05, Settings.touch_fire_sensitivity, "touch_fire_sensitivity")
 		var lf := CheckButton.new()
