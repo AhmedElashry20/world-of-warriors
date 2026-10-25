@@ -2829,3 +2829,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - City test: every cushion's and rug's corners are inside its house, no cushion is within 1.2 m of a doorway, and there are at least 5 cushions a house on average.
 - Tests: unit 123/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Same day — Feet that keep to the ground (the owner: "people move as if they were sliding")
+
+- The townspeople's and soldiers' walk / run blend did not match the speed over the ground:
+  - The townspeople's walk-run blend began at 1.2 x the walk and played at speed / run (clamped from 0.7), so a 2 m/s jog moved its feet at about 1.26 m/s and slid 0.7 m a second.
+  - A slow walk played at 0.7 or more, its feet ahead of it.
+  - The soldiers' blend switched its reference clip at the blend's halfway marks, so the rate jumped there.
+- `SoldierModel.gait(speed, clips)`, used by both:
+  - Between two moving clips the blend follows the speed, so the mix travels exactly as fast as the body at the clips' natural rate.
+  - Slower than a walk, the walk is slowed to half and then faded into the idle, with the rate easing back to the idle's own.
+  - Faster than the last clip, that clip is sped up, at most x1.4.
+- Unit test test_gait:
+  - From half a walk to the top speed, the clips carry the body as fast as it moves (within 0.01 m/s; both clip sets, soldiers 1.4 / 3.6 / 6.0 and townspeople 1.3 / 3.6).
+  - Blend and rate change smoothly with the speed (steps under 0.05 for 0.01 m/s).
+  - The first version jumped 0.19 at the stop threshold; the fade is continuous now.
+- No still picture shows it (it is in the motion); the numbers above are the check.
+- Tests: unit 125/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

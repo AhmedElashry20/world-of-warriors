@@ -174,21 +174,36 @@ func set_weapon(index: int) -> void:
 	_left_rest = _left_target.position
 
 
+## Where on the idle (0) / walk (1) / run (2) / sprint (3) blend a body moving at `speed` m/s
+## goes, and how fast the clips play, for clips that travel at `clips` m/s ([walk, run, sprint?])
+## at their natural rate: x the blend position, y the rate. Between two moving clips the blend
+## follows the speed, so the mix travels exactly as fast as the body and plays at its natural rate
+## (the feet keep to the ground). Slower than a walk, the walk clip is slowed down (to half) and
+## then faded into the idle; faster than the last clip, that clip is sped up.
+## (It was: a walk-run blend that began at 1.2 x the walk and played at speed / run, so a 2 m/s
+## jog moved its feet at 1.3 m/s; and a slow walk played at least at 0.7, its feet ahead of it.)
+static func gait(speed: float, clips: Array) -> Vector2:
+	var walk: float = clips[0]
+	if speed < walk * 0.5:
+		# Into the idle as it stops, the rate easing back to the idle's own.
+		var b := maxf(speed, 0.0) / (walk * 0.5)
+		return Vector2(b, lerpf(1.0, 0.5, b))
+	if speed <= walk:
+		return Vector2(1.0, speed / walk)
+	for i in range(1, clips.size()):
+		var lo: float = clips[i - 1]
+		var hi: float = clips[i]
+		if speed <= hi:
+			return Vector2(float(i) + (speed - lo) / (hi - lo), 1.0)
+	return Vector2(float(clips.size()), minf(speed / float(clips[-1]), 1.4))
+
+
 ## Speed in m/s along the ground, crouch 0..1, aim pitch in radians, and how far the model is
 ## tilted forward (prone) so the rifle can be kept level.
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0) -> void:
-	var blend := 0.0
-	if speed > 0.15:
-		blend = clampf(remap(speed, 0.15, CLIP_SPEED["walk"], 0.0, 1.0), 0.0, 1.0)
-		if speed > CLIP_SPEED["walk"]:
-			blend = 1.0 + clampf(remap(speed, CLIP_SPEED["walk"], CLIP_SPEED["run"], 0.0, 1.0), 0.0, 1.0)
-		if speed > CLIP_SPEED["run"]:
-			blend = 2.0 + clampf(remap(speed, CLIP_SPEED["run"], CLIP_SPEED["sprint"], 0.0, 1.0), 0.0, 1.0)
-	_tree.set("parameters/move/blend_position", blend)
-	var ref := 1.0
-	if blend > 0.5:
-		ref = CLIP_SPEED["walk"] if blend < 1.5 else (CLIP_SPEED["run"] if blend < 2.5 else CLIP_SPEED["sprint"])
-	_tree.set("parameters/rate/scale", clampf(speed / ref, 0.6, 1.5) if blend > 0.5 else 1.0)
+	var g := gait(speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
+	_tree.set("parameters/move/blend_position", g.x)
+	_tree.set("parameters/rate/scale", g.y)
 	_tree.set("parameters/crouch/blend_amount", crouch)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
@@ -235,13 +250,9 @@ func _apply_action() -> void:
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
 func act(speed: float, action: String) -> void:
-	var fast := _walk_speed * 1.2
-	if speed > fast:
-		_tree.set("parameters/move/blend_position", 1.0 + clampf((speed - fast) / maxf(_run_speed - fast, 0.1), 0.0, 1.0))
-		_tree.set("parameters/rate/scale", clampf(speed / _run_speed, 0.7, 1.3))
-	else:
-		_tree.set("parameters/move/blend_position", clampf(speed / maxf(_walk_speed * 0.5, 0.1), 0.0, 1.0))
-		_tree.set("parameters/rate/scale", clampf(speed / _walk_speed, 0.7, 1.4) if speed > 0.2 else 1.0)
+	var g := gait(speed, [_walk_speed, _run_speed])
+	_tree.set("parameters/move/blend_position", g.x)
+	_tree.set("parameters/rate/scale", g.y)
 	if action != _action:
 		_action = action
 		_tree.set("parameters/act/transition_request", action)
