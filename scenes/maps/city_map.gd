@@ -726,7 +726,7 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		stair["h"] = h
 		stair["levels"] = levels
 		_stair_steps(st, faces, stair, ceil_y)
-	_add_house_spots(poly, door, stair, ceil_y, levels, h)
+	_add_house_spots(poly, door, stair, ceil_y, levels, h, to_roof)
 	if st:
 		var ring := Geometry2D.offset_polygon(poly, -0.25)
 		if ring.size() == 1:
@@ -773,7 +773,7 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 ## Places inside an open house for bots to hold, and the way in to each: the middle of the
 ## ground floor (through the doorway), and with an upper floor a spot a metre inside an upstairs
 ## window (through the doorway and up the stair).
-func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, floor_y: float, levels: int, h: float) -> void:
+func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, floor_y: float, levels: int, h: float, to_roof := {}) -> void:
 	var a := poly[door]
 	var b := poly[(door + 1) % poly.size()]
 	var mid := (a + b) * 0.5
@@ -795,6 +795,9 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 	var foot: Vector2 = (stair["start"] as Vector2) + sin_ * 0.5 + sdir * 0.1
 	var top_end: Vector2 = (stair["start"] as Vector2) + sin_ * 0.5 + sdir * (float(stair["run"]) - 0.3)
 	var head: Vector2 = (stair["start"] as Vector2) + sin_ * (float(stair["width"]) + 0.6) + sdir * (float(stair["run"]) + 0.2)
+	# In front of the stair's foot first (coming at the foot slantwise pins a body at the edge of
+	# the ramp against the side wall).
+	var before: Vector2 = (stair["start"] as Vector2) + sin_ * (float(stair["width"]) + 0.9) + sdir * 0.4
 	for wi in poly.size():
 		if wi == door:
 			continue
@@ -805,11 +808,28 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 		var wd := (poly[(wi + 1) % poly.size()] - wa).normalized()
 		var wout := Vector2(wd.y, -wd.x)
 		var post := wa + wd * float(wins[0][0]) - wout * 1.0
-		# In front of the stair's foot first (coming at the foot slantwise pins a body at the edge
-		# of the ramp against the side wall).
-		var before: Vector2 = (stair["start"] as Vector2) + sin_ * (float(stair["width"]) + 0.9) + sdir * 0.4
 		house_spots.append({"to": Vector3(post.x, floor_y + 0.1, post.y), "via": via + [Vector3(before.x, 0.1, before.y), Vector3(foot.x, 0.1, foot.y), Vector3(top_end.x, floor_y + 0.1, top_end.y), Vector3(head.x, floor_y + 0.1, head.y)]})
 		break
+	# On the roof (up the second flight): the middle of the roof, or beside the opening when the
+	# middle is in it; a place to watch the streets from behind the parapet.
+	if to_roof.is_empty():
+		return
+	var rdir: Vector2 = to_roof["dir"]
+	var rin: Vector2 = to_roof["in"]
+	var rstart: Vector2 = to_roof["start"]
+	var rrun: float = to_roof["run"]
+	var rw: float = to_roof["width"]
+	var r_before := rstart + rin * (rw + 0.9) + rdir * 0.4
+	var r_foot := rstart + rin * 0.5 + rdir * 0.1
+	var r_top := rstart + rin * 0.5 + rdir * (rrun - 0.3)
+	# Straight on off the top step onto the roof (a step sideways is up a ledge; the flight leaves
+	# room before the parapet for this).
+	var r_head := rstart + rin * 0.5 + rdir * (rrun + 0.5)
+	var watch := room
+	if Geometry2D.is_point_in_polygon(watch, to_roof["hole"]) or not Geometry2D.is_point_in_polygon(watch, poly):
+		watch = r_head
+	var up_via: Array = via + [Vector3(before.x, 0.1, before.y), Vector3(foot.x, 0.1, foot.y), Vector3(top_end.x, floor_y + 0.1, top_end.y), Vector3(head.x, floor_y + 0.1, head.y)]
+	house_spots.append({"to": Vector3(watch.x, h + 0.1, watch.y), "roof": true, "via": up_via + [Vector3(r_before.x, floor_y + 0.1, r_before.y), Vector3(r_foot.x, floor_y + 0.1, r_foot.y), Vector3(r_top.x, h + 0.1, r_top.y), Vector3(r_head.x, h + 0.1, r_head.y)]})
 
 
 ## Only the house places whose doorway can be reached from the street graph: the graph's node
@@ -902,6 +922,12 @@ func _stair_for(poly: PackedVector2Array, h: float, door: int, wall := -1) -> Di
 	# 0.8 m clear of the corner, so a body can stand at the foot (0.4 m pinned one against the
 	# side wall).
 	var run := minf(edge - 1.2, 4.4)
+	if wall >= 0:
+		# The flight to the roof leaves 1.2 m before the far wall to step off onto the roof (the
+		# parapet stands there), and is not made steeper than 4 m of run for its climb.
+		run = minf(edge - 2.0, 4.4)
+		if run < 4.0:
+			return {}
 	var width := 1.0
 	var start := a + dir * 0.8 + inward * 0.05
 	# Head room: open from where the stair is 1.9 m under the ceiling to its top, where the floor

@@ -252,14 +252,22 @@ func _run() -> void:
 		# A place upstairs in a house: a player steered along route() from the street outside
 		# (through the doorway and up the stair) gets there.
 		var spot := {}
+		var roof_spot := {}
 		for hs: Dictionary in c.house_spots:
-			if (hs["to"] as Vector3).y > 1.0:
+			if hs.get("roof", false):
+				if roof_spot.is_empty():
+					roof_spot = hs
+			elif (hs["to"] as Vector3).y > 1.0 and spot.is_empty():
 				spot = hs
-				break
 		if not spot.is_empty():
 			var at2: Vector3 = await _walk_route(c, spot)
 			var end_d: float = at2.distance_to(spot["to"])
 			check(end_d < 1.5, "%s: a player steered along the route reaches a place upstairs in a house (%d places in houses, %.1f m off, %.1f m up)" % [name, (c.house_spots as Array).size(), end_d, at2.y])
+		# And one on a roof: from the street, through the doorway, up both flights.
+		if not roof_spot.is_empty():
+			var at3: Vector3 = await _walk_route(c, roof_spot)
+			var end3: float = at3.distance_to(roof_spot["to"])
+			check(end3 < 1.5, "%s: a player steered along the route reaches a place on a roof (%.1f m off, %.1f m up, roof at %.1f m)" % [name, end3, at3.y, (roof_spot["to"] as Vector3).y - 0.1])
 		# A place in a walled fort's courtyard (a fort in the fighting area): reached the same way,
 		# through the gate.
 		for k in (c.walled_forts as Array).size():

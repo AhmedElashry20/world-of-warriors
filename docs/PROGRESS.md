@@ -2406,3 +2406,21 @@ Owner: learn from Call of Duty too, not only PUBG.
   Dubai); a note where there is none.
 - Tests: unit 118/0, CITY 70/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0,
   OP 21/0, NET 49/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
+
+### Same day — Bots (and an operation's loot) on the roofs
+
+- Each house with a flight to its roof gets a place on the roof (`house_spots` entry marked
+  "roof": the middle of the roof, or beside the opening), with its way from the street: the
+  doorway, the first stair, across the upper floor, up the second flight and off onto the roof.
+  Bots patrol to these places as to the others (`bot_patrol`), and an operation's loot is laid on
+  them too (`_place_loot` uses the same places).
+- Found by the new check: the first way stepped off the top of the flight straight into the
+  parapet (short walls), then sideways up a 0.3 m ledge; neither could be walked. The flight to
+  the roof now leaves 1.2 m before the far wall (a run of at least 4 m, else no flight), and the
+  way steps straight off its top. Flights to a roof now: Riyadh 17, Damascus 45 (was 48), Dubai 31.
+- CITY suite, new check per district with roofs: a player steered along the route from the street
+  reaches the place on a roof (0.5-0.6 m off, 7.6 m up). The upstairs check now skips roof places.
+- No screenshot: nothing new is drawn (the roofs and flights are the previous step's); the change
+  is where bots and loot go.
+- Tests: unit 118/0, CITY 73/0, BOT 9/0, OP 21/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC
+  9/0, MATCH 27/0 (and 22/0 in Riyadh), NET 49/0, MOVEMENT 29/0.
