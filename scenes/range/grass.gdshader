@@ -7,7 +7,11 @@ uniform float sway = 0.06;
 // Multiplies the texture's colour (a city darkens its tufts to read against pale sand).
 uniform vec3 tint : source_color = vec3(1.0);
 
+// The tuft's own colour (each one a little different: a MultiMesh's instance colour).
+varying vec3 own;
+
 void vertex() {
+	own = COLOR.rgb;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float bend = (1.0 - UV.y) * (1.0 - UV.y);
 	VERTEX.x += sin(TIME * 1.7 + wp.x * 0.35 + wp.z * 0.2) * sway * bend;
@@ -16,7 +20,9 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tuft, UV);
-	ALBEDO = c.rgb * tint;
+	// Darker down at the roots, in the clump's own shade.
+	float root = 1.0 - 0.45 * smoothstep(0.55, 1.0, UV.y);
+	ALBEDO = c.rgb * tint * own * root;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 0.95;

@@ -24,6 +24,8 @@ var _started := 0.0
 
 
 var _motion_dt := 0.0
+## --wow-hitch-palm: [the palm, where to stand].
+var _palm_view: Array = []
 ## --wow-hitch-wallback: [spot by the wall, the wall's outward normal].
 var _wall_spot: Array = []
 ## --wow-hitch-steps: where the host stands, and the loudest the SFX bus got [enemy, own].
@@ -358,6 +360,34 @@ func _process(dt: float) -> void:
 			me15.global_position = Vector3(at15.x, me15.global_position.y, at15.z)
 			_r.set("_look_yaw", atan2(-n16.x, -n16.z))
 			_r.set("_look_pitch", -0.1)
+	# --wow-hitch-palm=<s>: from that time the host's player stands 7 m from the palm nearest it
+	# (on its street side), looking at its crown, with grass about (to look at the plants).
+	if GameState.cli.has("hitch-palm") and _t >= float(GameState.cli["hitch-palm"]):
+		var me16: NetPlayer = _r.get("local_player")
+		var map16: Node = _r.get("map")
+		if me16 and map16 and map16.get("palm_spots") != null and not (map16.palm_spots as PackedVector2Array).is_empty():
+			if _palm_view.is_empty():
+				var here := Vector2(me16.global_position.x, me16.global_position.z)
+				var best16 := INF
+				for ps: Vector2 in map16.palm_spots:
+					if ps.distance_to(here) < best16:
+						best16 = ps.distance_to(here)
+						_palm_view = [ps]
+				var ps2: Vector2 = _palm_view[0]
+				for k in 16:
+					var dir16 := Vector2.from_angle(k * TAU / 16.0)
+					var at16 := ps2 + dir16 * 7.0
+					if map16.inside_depth(at16) == 0.0 and map16.inside_depth(ps2 + dir16 * 3.5) == 0.0:
+						_palm_view.append(at16)
+						break
+			if _palm_view.size() == 2:
+				var p0: Vector2 = _palm_view[0]
+				var p1: Vector2 = _palm_view[1]
+				me16.global_position = Vector3(p1.x, me16.global_position.y, p1.y)
+				me16.velocity = Vector3.ZERO
+				var to16 := p0 - p1
+				_r.set("_look_yaw", atan2(-to16.x, -to16.y))
+				_r.set("_look_pitch", 0.32)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

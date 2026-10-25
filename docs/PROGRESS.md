@@ -2789,3 +2789,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - That stays open: the owner is asked for a screenshot when it happens.
 - Tests: unit 123/0, CITY 96/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Same day — More natural palms and grass (the owner: "the trees and the grass do not feel natural")
+
+- **Palm** (`CityMap._palm_mesh`):
+  - The trunk wears a bark of old leaf bases: a drawn texture of overlapping diamond scales, darker towards the foot.
+  - The crown is 18 green fronds, a few standing up young in the middle. Each is a stem with leaflets either side, folded up in a V, cut out of a drawn texture (alpha scissor), yellow-green at the base and dark green at the tip.
+  - Under them hangs a skirt of 7 dead brown fronds.
+  - It used to be a smooth pole and 14 flat beige strips.
+  - The first try had thin leaflets with wide gaps: they vanished in the far mipmaps and the palms down a street stood as bare poles. The leaflets are now broad with thin gaps, and the scissor threshold is 0.35.
+  - About 1,100 triangles a palm, up from about 250.
+- **Grass tufts** (`MapKit._tuft_mesh` / `_tuft_texture`, the town and range too):
+  - 110 thin blades, tapering to a point and curving over, in straws and khakis with a few still green, lighter at the tips.
+  - Four cards, each leaning a little and turned off the others, with normals mostly up.
+  - Darker at the roots (the grass shader).
+- **Each palm and each tuft a little different** in colour: `_instances(..., vary)` gives each instance a colour from its position (up to 22% / 35% darker or warmer).
+- Shots: docs/shots/palm_before.png and docs/shots/palm_after.png (Riyadh, 7 m from a palm, tool flag `--wow-hitch-palm=<s>`).
+- Frame rate:
+  - Desktop, the same palm street, 40 s: 68.5 fps against 71.0 before.
+  - Phone, a Riyadh team match: 16.0-16.2 fps against 16.4-17.0 earlier today. That view had few palms; the battery was 23%, and 9% before.
+- Tests: unit 123/0, CITY 96/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+- Installed on the phone at about 22:35.

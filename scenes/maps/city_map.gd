@@ -48,6 +48,8 @@ var _wall_segs: Array = []
 var _door_fronts := PackedVector2Array()
 ## How many grass tufts were planted (clients; see _grass).
 var grass_tufts := 0
+## Where the palms stand (for the tools).
+var palm_spots := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
 ## Great courtyard mosques (the Umayyad Mosque): see _great_mosque.
@@ -2093,6 +2095,7 @@ func _street_props() -> void:
 					if is_palm:
 						basis = basis.scaled(Vector3.ONE * (0.85 + float((h / 7) % 30) / 100.0))
 						palms.append(Transform3D(basis, Vector3(spot.x, 0, spot.y)))
+						palm_spots.append(spot)
 					else:
 						# Lamps face the street.
 						var face := atan2(-sgn * side.x, -sgn * side.y)
@@ -2117,7 +2120,7 @@ func _street_props() -> void:
 	props = {"palms": palms.size(), "lamps": lamps.size()}
 	if server_only:
 		return
-	_instances(_palm_mesh(), palms, 250.0)
+	_instances(_palm_mesh(), palms, 250.0, true, 0.22)
 	_instances(_lamp_mesh(), lamps, 160.0)
 	# The pools of light under the lamps (night only): soft warm discs on the street.
 	var pool_xf: Array[Transform3D] = []
@@ -2203,7 +2206,7 @@ func _grass() -> Array[Transform3D]:
 	# older, greener Damascus a little more so.
 	var tint := Color(0.62, 0.66, 0.42) if String(data.get("style", "")) == "damascene" else Color(0.7, 0.68, 0.46)
 	(tuft.surface_get_material(0) as ShaderMaterial).set_shader_parameter("tint", tint)
-	_instances(tuft, xforms, 70.0, false)
+	_instances(tuft, xforms, 70.0, false, 0.35)
 	return xforms
 
 
@@ -2216,7 +2219,9 @@ func _near_building(p: Vector2, r: float) -> bool:
 	return false
 
 
-func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true) -> void:
+## `vary`: each instance's colour darkened or warmed by up to this share (from its position), so a
+## row of palms or a field of tufts is not one copy over and over.
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0) -> void:
 	var chunks := {}
 	for x in xforms:
 		var key := Vector2i(floori(x.origin.x / CHUNK), floori(x.origin.z / CHUNK))
@@ -2227,10 +2232,17 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 		var list: Array = chunks[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = vary > 0.0
 		mm.mesh = mesh
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+			if vary > 0.0:
+				var o: Vector3 = (list[i] as Transform3D).origin
+				var h := hash(Vector2i(roundi(o.x * 7.0), roundi(o.z * 7.0)))
+				var dark := float(h % 100) / 100.0 * vary
+				var warm := float((h / 100) % 100) / 100.0 * vary * 0.6
+				mm.set_instance_color(i, Color(1.0 - dark + warm * 0.3, 1.0 - dark, 1.0 - dark - warm))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.visibility_range_end = far
@@ -2239,23 +2251,28 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 		add_child(mi)
 
 
-## A date palm about 7 m tall: a trunk in rings narrowing upwards, leaning a little, and a crown
-## of 14 fronds arching out and down (each a strip of leaflets, seen from both sides).
+## A date palm about 7 m tall. The trunk narrows upwards and leans a little, wrapped in a bark of
+## old leaf bases (a texture of our own, drawn here). The crown has 18 green fronds arching out
+## and down, a few of them standing up young in the middle. Each frond is a stem with leaflets
+## either side, folded up in a V, cut out of a drawn texture (alpha scissor) and yellow-green at
+## the base, dark green at the tip. Under them hangs a skirt of 7 dead brown fronds. The colours
+## are vertex colours, so _instances can vary each palm a little.
 static func _palm_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var trunk := StandardMaterial3D.new()
-	trunk.albedo_color = Color(0.42, 0.33, 0.24)
+	trunk.albedo_texture = _bark_texture()
+	trunk.vertex_color_use_as_albedo = true
 	trunk.roughness = 0.95
 	st.set_material(trunk)
-	var segs := 8
-	var rings := 10
+	var segs := 10
+	var rings := 14
 	var top := 6.8
 	for r in rings:
 		var y0 := top * r / rings
 		var y1 := top * (r + 1) / rings
-		var r0 := lerpf(0.3, 0.2, float(r) / rings) + (0.03 if r % 2 == 0 else 0.0)
-		var r1 := lerpf(0.3, 0.2, float(r + 1) / rings)
+		var r0 := lerpf(0.32, 0.2, float(r) / rings)
+		var r1 := lerpf(0.32, 0.2, float(r + 1) / rings)
 		var lean0 := Vector3(0.04 * y0 * y0 / top, 0, 0)
 		var lean1 := Vector3(0.04 * y1 * y1 / top, 0, 0)
 		for j in segs:
@@ -2265,36 +2282,146 @@ static func _palm_mesh() -> ArrayMesh:
 			var p1 := lean0 + Vector3(cos(a1) * r0, y0, sin(a1) * r0)
 			var p2 := lean1 + Vector3(cos(a1) * r1, y1, sin(a1) * r1)
 			var p3 := lean1 + Vector3(cos(a0) * r1, y1, sin(a0) * r1)
-			var n := Vector3(cos((a0 + a1) * 0.5), 0.1, sin((a0 + a1) * 0.5)).normalized()
-			for v in [p0, p2, p1, p0, p3, p2]:
-				st.set_normal(n)
-				st.add_vertex(v)
+			var u0 := float(j) / segs * 2.0
+			var u1 := float(j + 1) / segs * 2.0
+			var v0 := y0 / 0.9
+			var v1 := y1 / 0.9
+			var quad := [[p0, Vector2(u0, v0)], [p2, Vector2(u1, v1)], [p1, Vector2(u1, v0)], [p0, Vector2(u0, v0)], [p3, Vector2(u0, v1)], [p2, Vector2(u1, v1)]]
+			for vv: Array in quad:
+				var pos: Vector3 = vv[0]
+				var flat := Vector3(pos.x - (lean0.x if pos.y <= y0 + 0.001 else lean1.x), 0, pos.z)
+				st.set_normal((flat.normalized() + Vector3(0, 0.15, 0)).normalized())
+				st.set_color(Color.WHITE.darkened(0.25 * (1.0 - float(r) / rings)))
+				st.set_uv(vv[1])
+				st.add_vertex(pos)
 	var mesh := st.commit()
 	var leaves := SurfaceTool.new()
 	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := StandardMaterial3D.new()
-	green.albedo_color = Color(0.24, 0.32, 0.15)
-	green.roughness = 0.8
-	green.cull_mode = BaseMaterial3D.CULL_DISABLED
-	leaves.set_material(green)
+	var frond_mat := StandardMaterial3D.new()
+	frond_mat.albedo_texture = _frond_texture()
+	frond_mat.vertex_color_use_as_albedo = true
+	frond_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	frond_mat.alpha_scissor_threshold = 0.35
+	frond_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	frond_mat.roughness = 0.75
+	frond_mat.backlight_enabled = true
+	frond_mat.backlight = Color(0.18, 0.22, 0.08)
+	leaves.set_material(frond_mat)
 	var crown := Vector3(0.04 * top, top, 0)
-	for f in 14:
-		var yaw := TAU * f / 14.0 + (0.2 if f % 2 == 0 else 0.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	# [yaw, length, rise, droop, dead]
+	var fronds: Array = []
+	for f in 18:
+		var young := f >= 14
+		fronds.append([TAU * f / 14.0 + rng.randf_range(-0.15, 0.15) + (0.4 if young else 0.0),
+			rng.randf_range(2.6, 3.4) * (0.75 if young else 1.0), 1.6 if young else rng.randf_range(0.2, 0.7),
+			0.6 if young else rng.randf_range(2.0, 2.8), false])
+	for f in 7:
+		fronds.append([TAU * f / 7.0 + rng.randf_range(-0.3, 0.3), rng.randf_range(2.0, 2.6), -0.4, 0.3, true])
+	for fr: Array in fronds:
+		var yaw: float = fr[0]
 		var out := Vector3(cos(yaw), 0, sin(yaw))
 		var across := out.cross(Vector3.UP).normalized()
-		var rise := 0.55 if f % 2 == 0 else 0.25
-		var steps := 6
+		var length: float = fr[1]
+		var dead: bool = fr[4]
+		var steps := 8
+		var base := crown + (Vector3(0, -0.35, 0) if dead else Vector3.ZERO)
 		for k2 in steps:
 			var t0 := float(k2) / steps
 			var t1 := float(k2 + 1) / steps
-			var c0 := crown + out * 3.0 * t0 + Vector3.UP * (rise * 2.0 * t0 - 2.2 * t0 * t0)
-			var c1 := crown + out * 3.0 * t1 + Vector3.UP * (rise * 2.0 * t1 - 2.2 * t1 * t1)
-			var w0 := 0.45 * (1.0 - t0 * 0.8)
-			var w1 := 0.45 * (1.0 - t1 * 0.8)
-			for v in [c0 - across * w0, c1 + across * w1, c1 - across * w1, c0 - across * w0, c0 + across * w0, c1 + across * w1]:
-				leaves.set_normal(Vector3.UP)
-				leaves.add_vertex(v)
+			var c0 := _frond_point(base, out, length, fr[2], fr[3], t0, dead)
+			var c1 := _frond_point(base, out, length, fr[2], fr[3], t1, dead)
+			# Half widths: narrow at the stem's foot and at the tip, widest a third of the way.
+			var w0 := 0.55 * sin(PI * clampf(t0 * 0.9 + 0.08, 0.0, 1.0)) * (0.7 if dead else 1.0)
+			var w1 := 0.55 * sin(PI * clampf(t1 * 0.9 + 0.08, 0.0, 1.0)) * (0.7 if dead else 1.0)
+			# The leaflets fold up from the stem in a V (dead ones hang flat and limp).
+			var fold := Vector3.UP * (0.05 if dead else 0.32)
+			var col0 := _frond_colour(t0, dead)
+			var col1 := _frond_colour(t1, dead)
+			var along := (c1 - c0).normalized()
+			for sgn: float in [-1.0, 1.0]:
+				var e0 := c0 + across * w0 * sgn + fold * w0
+				var e1 := c1 + across * w1 * sgn + fold * w1
+				var n := along.cross(across * sgn).normalized() * sgn
+				if n.y < 0.0:
+					n = -n
+				var u_edge := 0.5 + 0.5 * sgn
+				var tri := [[c0, Vector2(0.5, t0), col0], [e1, Vector2(u_edge, t1), col1], [c1, Vector2(0.5, t1), col1],
+					[c0, Vector2(0.5, t0), col0], [e0, Vector2(u_edge, t0), col0], [e1, Vector2(u_edge, t1), col1]]
+				for vv: Array in tri:
+					leaves.set_normal(n)
+					leaves.set_color(vv[2])
+					leaves.set_uv(vv[1])
+					leaves.add_vertex(vv[0])
 	return leaves.commit(mesh)
+
+
+## A point along a frond, `t` of the way out: rising, then arching over and down.
+static func _frond_point(base: Vector3, out: Vector3, length: float, rise: float, droop: float, t: float, dead: bool) -> Vector3:
+	if dead:
+		# Hanging down along the trunk.
+		return base + out * (0.35 + 0.25 * t) + Vector3.UP * (-length * t)
+	return base + out * length * t + Vector3.UP * (rise * 2.0 * t - droop * t * t)
+
+
+static func _frond_colour(t: float, dead: bool) -> Color:
+	if dead:
+		return Color(0.62, 0.48, 0.3).lerp(Color(0.46, 0.34, 0.2), t)
+	return Color(0.46, 0.52, 0.26).lerp(Color(0.2, 0.31, 0.13), smoothstep(0.0, 0.8, t))
+
+
+## Bark of old leaf bases: rows of overlapping diamond scales, light and dark browns.
+static func _bark_texture() -> ImageTexture:
+	var w := 64
+	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for y in w:
+		for x in w:
+			# A diamond lattice: 4 scales across, 4 rows down, every other row shifted.
+			var row := y / 16
+			var fx := fposmod(float(x) / 16.0 + (0.5 if row % 2 == 1 else 0.0), 1.0)
+			var fy := float(y % 16) / 16.0
+			var edge := absf(fx - 0.5) * 2.0 + fy
+			var shade := 0.55 + 0.35 * clampf(1.0 - edge * 0.8, 0.0, 1.0) + rng.randf_range(-0.05, 0.05)
+			var dark := 1.0 if edge < 1.15 else 0.55
+			img.set_pixel(x, y, Color(0.5 * shade * dark, 0.38 * shade * dark, 0.26 * shade * dark, 1.0))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## A frond seen flat, base at the top: a pale stem down the middle (u 0.5) and leaflets either
+## side slanting towards the tip, broad with thin gaps between them (thin leaflets with wide gaps
+## vanished in the far mipmaps: the palms down a street stood as bare poles); transparent
+## elsewhere. White and grey (the vertex colour gives the green).
+static func _frond_texture() -> ImageTexture:
+	var w := 64
+	var hgt := 256
+	var img := Image.create(w, hgt, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for y in hgt:
+		for dx in range(-1, 2):
+			img.set_pixel(w / 2 + dx, y, Color(0.95, 0.92, 0.78, 1.0))
+	var y := 4
+	while y < hgt - 4:
+		for sgn: int in [-1, 1]:
+			var shade := rng.randf_range(0.75, 1.0)
+			# Each leaflet: from the stem out to the edge, running 18 px towards the tip.
+			for s in 32:
+				var px := w / 2 + sgn * (2 + s)
+				var py := y + int(float(s) * 0.55)
+				if px < 0 or px >= w or py >= hgt:
+					break
+				var thick := 5 if s < 20 else (3 if s < 27 else 2)
+				for k in thick:
+					if py + k < hgt:
+						img.set_pixel(px, py + k, Color(shade, shade, shade, 1.0))
+		y += rng.randi_range(5, 6)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## A street lamp: a 6 m pole, an arm reaching 1.4 m over the street and a lamp head.

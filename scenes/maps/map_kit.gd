@@ -237,13 +237,17 @@ static func grass(parent: Node3D, seed_value: int, count: int, extent: float, he
 static func _tuft_mesh(seed_value: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var a := k * PI / 3.0
-		var d := Vector3(cos(a), 0.0, sin(a)) * 0.32
-		var n := Vector3(-sin(a), 0.0, cos(a))
-		var quad := [[-d, Vector2(0, 1)], [d, Vector2(1, 1)], [d + Vector3(0, 0.45, 0), Vector2(1, 0)], [-d + Vector3(0, 0.45, 0), Vector2(0, 0)]]
+	# Four blade cards round the middle, each tipped out a little from the foot (a clump spreads
+	# as it grows) and turned a little off the others, so no two read as crossed boards.
+	for k in 4:
+		var a := k * PI / 4.0 + (0.18 if k % 2 == 1 else 0.0)
+		var d := Vector3(cos(a), 0.0, sin(a)) * 0.3
+		var lean := Vector3(-sin(a), 0.0, cos(a)) * (0.06 if k % 2 == 0 else -0.06)
+		var top := Vector3(0, 0.45, 0) + lean
+		var quad := [[-d * 0.7, Vector2(0, 1)], [d * 0.7, Vector2(1, 1)], [d + top, Vector2(1, 0)], [-d + top, Vector2(0, 0)]]
 		for idx in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(Vector3.UP.lerp(n, 0.3).normalized())
+			# Normals mostly up: lit like the ground under them, never a dark card edge-on.
+			st.set_normal(Vector3.UP.lerp(Vector3(-sin(a), 0, cos(a)), 0.25).normalized())
 			st.set_uv(quad[idx][1])
 			st.add_vertex(quad[idx][0])
 	var out := st.commit()
@@ -261,19 +265,28 @@ static func _tuft_texture(seed_value: int) -> ImageTexture:
 	var w := 128
 	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.55, 0.47, 0.32, 0.0))
-	for blade in 70:
-		var x0 := rng.randf_range(0.3, 0.7) * w
-		var lean := rng.randf_range(-0.45, 0.45) * w
-		var height := rng.randf_range(0.45, 1.0) * w
-		var col := Color.from_hsv(rng.randf_range(0.1, 0.15), rng.randf_range(0.18, 0.38), rng.randf_range(0.4, 0.68))
+	# Thin blades, each tapering to a point and curving over, in straws, khakis and a few with
+	# green left in them; lighter towards the tips.
+	for blade in 110:
+		var x0 := rng.randf_range(0.25, 0.75) * w
+		var lean := rng.randf_range(-0.5, 0.5) * w
+		var height := rng.randf_range(0.4, 1.0) * w
+		var greenish := rng.randf() < 0.25
+		var col := Color.from_hsv(rng.randf_range(0.17, 0.22) if greenish else rng.randf_range(0.09, 0.14), rng.randf_range(0.25, 0.45), rng.randf_range(0.42, 0.7))
 		var steps := int(height)
 		for s in steps:
 			var t := float(s) / steps
-			var px := int(x0 + lean * t * t)
+			var px := x0 + lean * t * t
 			var py := w - 1 - s
-			var width := 2 if t < 0.6 else 1
-			for dx in width:
-				var xx := clampi(px + dx, 0, w - 1)
-				img.set_pixel(xx, py, Color(col.r * (0.7 + 0.3 * t), col.g * (0.7 + 0.3 * t), col.b * (0.7 + 0.3 * t), 1.0))
+			var width := lerpf(2.6, 0.6, t)
+			var lit := 0.75 + 0.35 * t
+			for dx in range(-1, 3):
+				var cover := clampf(width - absf(float(dx) - 0.5), 0.0, 1.0)
+				if cover <= 0.0:
+					continue
+				var xx := clampi(int(px) + dx, 0, w - 1)
+				var c := Color(col.r * lit, col.g * lit, col.b * lit, 1.0 if cover > 0.45 else 0.0)
+				if c.a > 0.0:
+					img.set_pixel(xx, py, c)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
