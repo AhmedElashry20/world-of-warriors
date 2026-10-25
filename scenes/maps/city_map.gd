@@ -16,6 +16,9 @@ const CHUNK := 100.0
 ## A walled fort's curtain walls are this thick (metres).
 const FORT_WALL := 1.6
 const PARAPET := 0.7
+## The highest an upstairs flight to the roof climbs (above that the house is too tall for one;
+## 4.2 m over a 4.4 m run was walked up in the CITY suite).
+const ROOF_RISE := 4.4
 ## Room left round the district edge.
 const MARGIN := 4.0
 ## The fighting area: a square this far each way from the district's middle (a 4 v 4 needs
@@ -64,6 +67,9 @@ var entered_doors: Array[int] = []
 var upper_floors := 0
 ## Each stair (see _stair_for) with "top", the floor it reaches.
 var stairs: Array = []
+## The flights from an upper floor up to the roof (flat roofs are walked on, behind the parapet),
+## each as in `stairs` with "base", the floor it starts from.
+var roof_stairs: Array = []
 ## Places in the open houses for bots to hold: {"to": Vector3, "via": [door outside, door inside,
 ## (stair foot, stair top)]}.
 var house_spots: Array = []
@@ -688,10 +694,22 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 			# The inside face, as far up as the ceiling (or the roof, with an upper floor).
 			if st and y0 < inner_top:
 				_quad(st, none, Vector3(q.x, y0, q.y), Vector3(p.x, y0, p.y), Vector3(p.x, inner_top, p.y), Vector3(q.x, inner_top, q.y), inside)
+	# Up to the roof from the upper floor, along the door's wall, when there is room beside the
+	# first stair (flat Arab roofs are lived on: a second flight and an opening in the roof).
+	# (Not in a tall house: one flight climbs at most ROOF_RISE.)
+	var to_roof := _stair_for(poly, h, door, door) if upper and h - ceil_y <= ROOF_RISE else {}
 	# The roof over everything; with an upper floor its underside is that floor's ceiling.
-	_flat(st, faces, poly, h, true, _tint)
-	if upper:
-		_flat(st, none, poly, h, false, inside)
+	var roof_slabs: Array = [poly]
+	if not to_roof.is_empty():
+		roof_slabs = Geometry2D.clip_polygons(poly, to_roof["hole"])
+	for rs: PackedVector2Array in roof_slabs:
+		if Geometry2D.is_polygon_clockwise(rs):
+			continue
+		_flat(st, faces, rs, h, true, _tint)
+		if upper:
+			_flat(st, none, rs, h, false, inside)
+	if not to_roof.is_empty():
+		_stair_steps(st, faces, to_roof, h, ceil_y)
 	# The ceiling of the ground floor (with the stair's opening cut out of it, when there is
 	# one): seen from below, and from above as the upper floor.
 	var slabs: Array = [poly]
@@ -870,10 +888,10 @@ func _flat(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array,
 ## Where a two-storey open house's stair goes (empty when it has none): {"start" (foot, against
 ## the wall across from the door), "dir" (up the run), "in" (into the room), "run", "width",
 ## "hole" (the opening in the floor above, from the wall out, over the stair's upper part)}.
-func _stair_for(poly: PackedVector2Array, h: float, door: int) -> Dictionary:
+func _stair_for(poly: PackedVector2Array, h: float, door: int, wall := -1) -> Dictionary:
 	if poly.size() != 4 or h < 6.4:
 		return {}
-	var j := (door + 2) % 4
+	var j := (door + 2) % 4 if wall < 0 else wall
 	var a := poly[j]
 	var b := poly[(j + 1) % 4]
 	var edge := a.distance_to(b)
@@ -897,6 +915,17 @@ func _stair_for(poly: PackedVector2Array, h: float, door: int) -> Dictionary:
 	# No stair where another footprint reaches into its run or the space in front of it.
 	var area := PackedVector2Array([start - dir * 0.3, start + dir * run, start + dir * run + inward * (width + 1.2), start - dir * 0.3 + inward * (width + 1.2)])
 	var c := _centroid(poly)
+	if wall >= 0:
+		# Upstairs (the flight to the roof): kept clear of the ground floor's stair and its hole.
+		var first := _stair_for(poly, h, door)
+		if first.is_empty():
+			return {}
+		var first_area := PackedVector2Array([first["start"] - first["dir"] * 0.3, first["start"] + first["dir"] * first["run"],
+			first["start"] + first["dir"] * first["run"] + first["in"] * (first["width"] + 1.2), first["start"] - first["dir"] * 0.3 + first["in"] * (first["width"] + 1.2)])
+		for piece in Geometry2D.intersect_polygons(area, first_area):
+			if absf(_area(piece)) > 0.01:
+				return {}
+		return {"start": start, "dir": dir, "in": inward, "run": run, "width": width, "hole": hole}
 	for e: Array in _near(start + dir * run * 0.5):
 		var other: PackedVector2Array = e[1]
 		if _centroid(other).distance_to(c) < 0.01:
@@ -909,7 +938,7 @@ func _stair_for(poly: PackedVector2Array, h: float, door: int) -> Dictionary:
 
 ## The stair: 17 steps drawn (their treads, risers and open side), and a solid ramp under them
 ## for walking, as the town's houses have.
-func _stair_steps(st: SurfaceTool, faces: PackedVector3Array, s: Dictionary, rise_to: float) -> void:
+func _stair_steps(st: SurfaceTool, faces: PackedVector3Array, s: Dictionary, rise_to: float, base := 0.0) -> void:
 	var start: Vector2 = s["start"]
 	var dir: Vector2 = s["dir"]
 	var inward: Vector2 = s["in"]
@@ -921,8 +950,8 @@ func _stair_steps(st: SurfaceTool, faces: PackedVector3Array, s: Dictionary, ris
 	for k in steps:
 		var t0 := run * k / steps
 		var t1 := run * (k + 1) / steps
-		var y := rise_to * (k + 1) / steps
-		var y_prev := rise_to * k / steps
+		var y := base + (rise_to - base) * (k + 1) / steps
+		var y_prev := base + (rise_to - base) * k / steps
 		var a := start + dir * t0
 		var b := start + dir * t1
 		var ai := a + inward * w
@@ -931,16 +960,19 @@ func _stair_steps(st: SurfaceTool, faces: PackedVector3Array, s: Dictionary, ris
 			# Tread, riser, and the side towards the room.
 			_quad(st, none, Vector3(a.x, y, a.y), Vector3(ai.x, y, ai.y), Vector3(bi.x, y, bi.y), Vector3(b.x, y, b.y), col)
 			_quad(st, none, Vector3(ai.x, y_prev, ai.y), Vector3(a.x, y_prev, a.y), Vector3(a.x, y, a.y), Vector3(ai.x, y, ai.y), col)
-			_quad(st, none, Vector3(ai.x, 0.0, ai.y), Vector3(bi.x, 0.0, bi.y), Vector3(bi.x, y, bi.y), Vector3(ai.x, y, ai.y), col)
+			_quad(st, none, Vector3(ai.x, base, ai.y), Vector3(bi.x, base, bi.y), Vector3(bi.x, y, bi.y), Vector3(ai.x, y, ai.y), col)
 	# The ramp starts below the ground, so it rises out of the floor with no edge (an edge level
 	# with the floor stops a body coming at it from the side, as a wall would).
 	var sink := 0.35
 	var foot := start - dir * sink
-	var foot_y := -rise_to * sink / run
+	var foot_y := base - (rise_to - base) * sink / run
 	var head := start + dir * run
 	var ramp := PackedVector3Array([Vector3(foot.x, foot_y, foot.y), Vector3(head.x, rise_to, head.y), Vector3(foot.x + inward.x * w, foot_y, foot.y + inward.y * w),
 		Vector3(foot.x + inward.x * w, foot_y, foot.y + inward.y * w), Vector3(head.x, rise_to, head.y), Vector3(head.x + inward.x * w, rise_to, head.y + inward.y * w)])
 	faces.append_array(ramp)
+	if base > 0.0:
+		roof_stairs.append(s.merged({"top": rise_to, "base": base}))
+		return
 	upper_floors += 1
 	stairs.append(s.merged({"top": rise_to}))
 

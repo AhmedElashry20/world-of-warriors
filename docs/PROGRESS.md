@@ -2385,3 +2385,24 @@ Owner: learn from Call of Duty too, not only PUBG.
   save slot); the code path is `Progression.add_xp`, itself unit-tested.
 - Tests: STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0,
   MOVEMENT 29/0; autoplay PASS.
+
+### Same day — Up onto the flat roofs
+
+- Two-storey open houses now have a second flight, from the upper floor up to the roof, along the
+  door's wall, with an opening cut in the roof (the roof slab and the upper ceiling are clipped
+  round it, collision too); the roof is then walked on behind its parapet. Only where it fits beside
+  the first stair, and only where one flight can climb it (`ROOF_RISE` 4.4 m: 4.2 m over a 4.4 m run
+  was walked up in the suite). Kept in `CityMap.roof_stairs`. Counts: Riyadh 17, Damascus 48,
+  Dubai 31; Cairo and Abu Dhabi none (their open houses are taller than one flight).
+- First version put a flight in every two-storey house; the new check failed in Cairo (roof at
+  14.4 m) and Abu Dhabi (21.2 m): a player could not climb 11-18 m in one 4.4 m run. Hence the limit.
+- Tool: `--wow-hitch-roof=<s>` (at the foot of a roof flight, looking up) and
+  `--wow-hitch-onroof=<s>` (on that roof). Shots: docs/shots/roof_flight.png (the flight and the
+  sky through the opening), docs/shots/on_the_roof.png (on a Riyadh roof behind the crenellated
+  parapet, the street and a minaret beyond).
+- docs/CITIES.md: roofs, and the fighting area corrected to 360 m (it said 240 m).
+- CITY suite, new check per district with a roof flight: a player starting on its first step on
+  the upper floor ends on the roof under open sky (7.60 m up, roof at 7.6 m in Riyadh, Damascus,
+  Dubai); a note where there is none.
+- Tests: unit 118/0, CITY 70/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0,
+  OP 21/0, NET 49/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.

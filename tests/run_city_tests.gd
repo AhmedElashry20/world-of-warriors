@@ -191,6 +191,30 @@ func _run() -> void:
 			var top: float = s0["top"]
 			check(climber.global_position.y > top - 0.3, "%s: a player walks up a house's stair to the floor above (%d houses with one, ended %.2f m up, floor at %.1f m)" % [name, c.upper_floors, climber.global_position.y, top])
 			climber.queue_free()
+		# A flight up to the roof: a player starting on its first step, on the upper floor, ends on
+		# the roof.
+		if not (c.roof_stairs as Array).is_empty():
+			var r0: Dictionary = c.roof_stairs[0]
+			var rdir: Vector2 = r0["dir"]
+			var rfoot: Vector2 = (r0["start"] as Vector2) + (r0["in"] as Vector2) * 0.5 + rdir * 0.15
+			var roofer: Node = load("res://scenes/range/net_player.gd").new()
+			roofer.setup(78, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+			c.add_child(roofer)
+			roofer.global_position = Vector3(rfoot.x, float(r0["base"]) + 0.1, rfoot.y)
+			await physics_frame
+			for i in 240:
+				var f := NetInput.new()
+				f.seq = i
+				f.move = Vector2(0, -1) if i < 200 else Vector2.ZERO
+				f.yaw = atan2(-rdir.x, -rdir.y)
+				roofer.simulate(f, DT)
+			var rtop: float = r0["top"]
+			var sky := space.intersect_ray(PhysicsRayQueryParameters3D.create(roofer.global_position + Vector3(0, 2.0, 0), roofer.global_position + Vector3(0, 60.0, 0), 1))
+			check(roofer.global_position.y > rtop - 0.3 and sky.is_empty(), "%s: a player walks up from the upper floor onto the roof, under open sky (%d flights to a roof, ended %.2f m up, roof at %.1f m)" % [name, (c.roof_stairs as Array).size(), roofer.global_position.y, rtop])
+			roofer.queue_free()
+		else:
+			# (Cairo's and Abu Dhabi's open houses are taller than one flight: no roof is reached.)
+			print("  note  %s: no house with a flight to its roof" % name)
 		# Upstairs windows are real openings: a ray from inside through a window's middle goes out,
 		# one beside it at the same height hits the wall.
 		var through := 0

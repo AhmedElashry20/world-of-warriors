@@ -156,6 +156,25 @@ func _process(dt: float) -> void:
 				if _t >= ft and _t - dt < ft:
 					tdm8.scores[tdm8.team_of(foe8.peer_id)] = tdm8.limit() - 1
 					_r.call("_damage", foe8.peer_id, foe8, mate8, 999.0, false)
+	# --wow-hitch-roof=<s>: from that time the host's player stands at the foot of a flight to a
+	# roof, looking up it; --wow-hitch-onroof=<s>: on that roof, looking out over the district.
+	for key: String in ["hitch-roof", "hitch-onroof"]:
+		if GameState.cli.has(key) and _t >= float(GameState.cli[key]):
+			var city9: Node = _r.get("map")
+			var me9: NetPlayer = _r.get("local_player")
+			if city9 and me9 and city9.get("roof_stairs") != null and not (city9.roof_stairs as Array).is_empty():
+				var rs: Dictionary = city9.roof_stairs[int(GameState.cli.get("hitch-roof-pick", 0)) % (city9.roof_stairs as Array).size()]
+				var d9: Vector2 = rs["dir"]
+				var at9: Vector2 = (rs["start"] as Vector2) + (rs["in"] as Vector2) * 0.5
+				if key == "hitch-roof":
+					me9.global_position = Vector3(at9.x - d9.x * 0.3, float(rs["base"]) + 0.05, at9.y - d9.y * 0.3)
+					_r.set("_look_pitch", 0.35)
+				else:
+					var top9 := at9 + d9 * (float(rs["run"]) + 0.8)
+					me9.global_position = Vector3(top9.x, float(rs["top"]) + 0.05, top9.y)
+					_r.set("_look_pitch", -0.08)
+				me9.velocity = Vector3.ZERO
+				_r.set("_look_yaw", atan2(-d9.x, -d9.y))
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

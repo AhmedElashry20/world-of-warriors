@@ -15,7 +15,7 @@ Five real districts, each under its real name, built from open map data:
 - Main menu → online range → "Arab cities": a 4 v 4 team match with bots in the chosen district.
 - From the command line: `godot --path . -- --wow-host --wow-map=cairo --wow-match=tdm`
   (add `--wow-time=night` for the night lights). Clients join as usual.
-- The fight takes a 240 m square of the district (the densest part, the district's fort inside
+- The fight takes a 360 m square of the district (the densest part, the district's fort inside
   it when there is one); concrete barriers close the streets at its edge; the rest of the district
   stands round it.
 
@@ -27,7 +27,8 @@ balconied minaret (closed: no fighting in mosques); windows and doors by style (
 crenellations, Gulf wind towers, Cairo and Damascus mashrabiyas, Damascus ablaq); palms and street
 lamps; asphalt main roads; per-building tints; night lights. In the fighting area about half the
 middling houses can be entered, two-storey ones with a stair to an upper floor whose windows are
-real openings; bots patrol the streets and hold places inside those houses. Townspeople walk the
+real openings, and where the house is low enough (Riyadh, Damascus, Dubai) a second flight up
+onto the flat roof behind its parapet; bots patrol the streets and hold places inside those houses. Townspeople walk the
 streets, dressed as in that city; crowds and distant traffic are heard.
 
 ## Data and licence
