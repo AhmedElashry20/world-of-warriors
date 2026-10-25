@@ -2754,3 +2754,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 123/0, FIRE MODE 11/0, CITY 86/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
 - Installed on the phone (TECNO KJ6) at 20:10 with the grass and the simple-fire fix.
+
+### Same day — Phone frame rate: checked against the old build
+
+- After installing today's build the phone ran a Riyadh team match at about 16.5 fps, against the
+  30-36 fps recorded on 1e0f01a. Measured back to back on the phone (TECNO KJ6; battery 9-10% and
+  charging over USB, battery saver off, thermal status 0, 27 C), the same match from the menu,
+  logcat's queueBuffer rate 55-70 s in:
+  - today's build: 16.4-17.0 fps
+  - today's build with the grass switched off (a test build, not kept): 17.4-18.0 fps
+  - the old build 1e0f01a, rebuilt and installed: 18.0-18.7 fps
+- So most of the drop is the phone's state (most likely the low battery), not today's changes.
+  Today's changes cost about 1.8 fps at this state, about 10%: the grass about 1.2, the rest about 0.6.
+- To measure again once the phone is charged. If the grass's share still shows, the low setting's 35% density can go lower.
+- The current build is back on the phone.
