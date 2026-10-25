@@ -29,6 +29,9 @@ var _board_sub: Label
 var _board_lists: Array[GridContainer] = []
 var _markers: Control
 var _refresh := 0.0
+## The score at the top left (as Call of Duty Mobile): [ours, theirs, out of, clock text].
+var _score_panel: Control
+var _score := [0, 0, 1, ""]
 
 
 func _ready() -> void:
@@ -56,6 +59,12 @@ func _ready() -> void:
 	row.add_child(_clock)
 	_theirs = _score_label(ENEMY)
 	row.add_child(_theirs)
+	# Drawn at the top left instead, as two bars (the labels stay for their values).
+	row.visible = false
+	_score_panel = Control.new()
+	_score_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_score_panel.draw.connect(_draw_score)
+	add_child(UIKit.full_rect(_score_panel))
 	_phase = UIKit.label("", &"Caption", false)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(_phase)
@@ -78,12 +87,13 @@ func _ready() -> void:
 		l.add_theme_constant_override("outline_size", 6)
 		_flags_row.add_child(l)
 
+	# The kill feed at the left under the score (as Call of Duty Mobile), clear of the minimap.
 	_feed = UIKit.vbox(2)
 	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_feed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_feed.offset_top = 56
-	_feed.offset_right = -20
+	_feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_feed.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_feed.offset_top = 112
+	_feed.offset_left = 20
 	add_child(_feed)
 
 	_board = CenterContainer.new()
@@ -131,6 +141,10 @@ func _process(dt: float) -> void:
 	_theirs.text = str(counts[1 - mine])
 	var secs := ceili(maxf(m.clock, 0.0))
 	_clock.text = "%d:%02d" % [secs / 60, secs % 60]
+	# A combat operation's bars are out of the bigger side; the others out of the score to win.
+	_score = [counts[mine], counts[1 - mine], maxi(counts[0], counts[1]) if op else m.limit(), _clock.text]
+	_feed.offset_top = 112.0 * size.y / 720.0
+	_score_panel.queue_redraw()
 	match m.phase:
 		TdmMatch.Phase.WARMUP:
 			_phase.text = Loc.fmt("match.warmup", {"s": secs})
@@ -229,10 +243,25 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	var mine := m.team_of(_me())
 	var row := UIKit.hbox(8)
 	row.set_meta("left", FEED_TIME)
-	row.add_child(_feed_name(killer, m.team_of(killer) == mine))
-	var mark := UIKit.label("◎" if head else ("«" if is_layout_rtl() else "»"), &"Caption", false)
-	mark.add_theme_color_override("font_color", Color(1, 0.85, 0.5) if head else Color.WHITE)
-	row.add_child(mark)
+	# Killer, what it was made with, victim (a headshot marked after the weapon); right to left
+	# in Arabic, the muzzle pointing at the victim.
+	var rtl := TranslationServer.get_locale().begins_with("ar")
+	row.layout_direction = Control.LAYOUT_DIRECTION_RTL if rtl else Control.LAYOUT_DIRECTION_LTR
+	if killer != victim and killer != 0:
+		row.add_child(_feed_name(killer, m.team_of(killer) == mine))
+	var with: String = session.get("last_kill_with") if session.get("last_kill_with") != null else ""
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(46, 20) if WeaponIcon.has(with) else Vector2(14, 20)
+	icon.draw.connect(func() -> void:
+		if WeaponIcon.has(with):
+			WeaponIcon.draw(icon, with, Rect2(Vector2.ZERO, icon.size), Color(1, 1, 1, 0.92), rtl)
+		else:
+			icon.draw_circle(icon.size * 0.5, 4.0, Color(1, 1, 1, 0.8)))
+	row.add_child(icon)
+	if head:
+		var mark := UIKit.label("◎", &"Caption", false)
+		mark.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
+		row.add_child(mark)
 	row.add_child(_feed_name(victim, m.team_of(victim) == mine))
 	_feed.add_child(row)
 	while _feed.get_child_count() > FEED_MAX:
@@ -244,7 +273,34 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 func _feed_name(id: int, friend: bool) -> Label:
 	var l := UIKit.label(display_name(id), &"Caption", false)
 	l.add_theme_color_override("font_color", FRIEND if friend else ENEMY)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("outline_size", 4)
 	return l
+
+
+## The score at the top left: our number and bar (blue) over theirs (red), each bar the share of
+## the score to win, and the clock under them.
+func _draw_score() -> void:
+	var s := size.y / 720.0
+	var font := UITheme.font(true)
+	var at := Vector2(20, 42) * s
+	var bar_w := 150.0 * s
+	for k in 2:
+		var y := at.y + k * 24.0 * s
+		var col := FRIEND if k == 0 else ENEMY
+		var n: int = _score[k]
+		var fs := int(20 * s)
+		_score_panel.draw_string_outline(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4 * s), Color(0, 0, 0, 0.6))
+		_score_panel.draw_string(font, Vector2(at.x, y + 18.0 * s), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		var bx := at.x + 40.0 * s
+		var bar := Rect2(bx, y + 8.0 * s, bar_w, 6.0 * s)
+		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
+		_score_panel.draw_rect(Rect2(bar.position, Vector2(bar_w * clampf(float(n) / maxf(float(_score[2]), 1.0), 0.0, 1.0), bar.size.y)), col)
+	# The score to win at the bars' end, the clock under them.
+	var cap := int(13 * s)
+	_score_panel.draw_string(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75))
+	_score_panel.draw_string_outline(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
+	_score_panel.draw_string(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE)
 
 
 func _fill_board(m: TdmMatch, mine: int) -> void:

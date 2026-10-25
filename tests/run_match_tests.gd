@@ -178,9 +178,11 @@ func _run() -> void:
 	for who: Variant in [shooter, _server.players[killer_id]]:
 		if not who.alive:
 			who.respawn(who.global_position)
-	_server._damage(killer_id, _server.players[killer_id], shooter, 999.0, false)
+	_server._damage(killer_id, _server.players[killer_id], shooter, 999.0, false, "shotgun")
 	var a_knows := await _wait_until(func() -> bool: return _a.killed_by == killer_id, 2.0)
 	check(a_knows, "killed by an enemy, A's death screen knows who (%d)" % _a.killed_by)
+	# And the kill feed at A knows what with (the server sends it with the kill).
+	check(_a.last_kill_with == "shotgun", "the kill feed at A shows what the kill was made with (%s)" % _a.last_kill_with)
 
 	# Leaving: a bot takes the place.
 	_b.multiplayer.multiplayer_peer.close()

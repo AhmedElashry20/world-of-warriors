@@ -32,14 +32,14 @@ signal red_zone_started
 signal mortar_called(team: int)
 ## A team's UAV went up (see _set_uav).
 signal uav_started(team: int)
-## Team match: someone was killed (for the kill feed).
+## Team match: someone was killed (for the kill feed); what with is in last_kill_with.
 signal kill_feed(killer: int, victim: int, head: bool)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
 signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 12
+const PROTOCOL := 13
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -172,6 +172,9 @@ var zone: ShrinkingZone
 var killed_by := 0
 ## Whether that was a mortar shell (the death screen names it instead of the killer's gun).
 var killed_by_mortar := false
+## What the latest kill in the feed was made with: a weapon id ("rifle", "pistol" ...),
+## "grenade", "mortar", or "" (the circle, a red zone, bleeding out); set before kill_feed.
+var last_kill_with := ""
 ## The experience the last match gave the local player, and the levels it brought (results screen).
 var last_match_xp := -1
 var last_match_levels := 0
@@ -1009,7 +1012,7 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 		var dmg := data.damage_at(dist, best["head"])
 		var killed := false
 		if best.has("player"):
-			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"])
+			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id)
 			surface = RangeFx.Surface.FLESH
 		else:
 			var t: Array = _targets[best["target"]]
@@ -1034,9 +1037,10 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 	return result
 
 
-## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null). Returns whether it
-## killed; a kill scores in a team match and goes to the kill feed.
-func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool) -> bool:
+## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
+## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
+## match and goes to the kill feed.
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "") -> bool:
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
 	# headshot, each wearing with it (as in PUBG: the vest does not cover the head).
 	if attacker_id != ZONE_KILLER:
@@ -1085,9 +1089,10 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		_drop_pickup(KIND_TAG0 + tdm.team_of(v.peer_id), 0, 0, v.global_position + Vector3(0, 0.6, 0))
 	if tdm:
 		tdm.on_kill(attacker_id, v.peer_id, head)
-		_rpc_kill.rpc(attacker_id, v.peer_id, head)
+		_rpc_kill.rpc(attacker_id, v.peer_id, head, with)
 		if mode == "host":
 			_note_killer(attacker_id, v.peer_id)
+			last_kill_with = with
 			kill_feed.emit(attacker_id, v.peer_id, head)
 	return true
 
@@ -1526,7 +1531,7 @@ func _blast(at: Vector3, owner: int) -> void:
 		var dmg := GrenadeSim.damage_at(at.distance_to(centre))
 		if dmg <= 0.0 or not _grenade_ray(at + Vector3.UP * 0.15, centre).is_empty():
 			continue
-		var killed := _damage(owner, thrower, v, dmg, false)
+		var killed := _damage(owner, thrower, v, dmg, false, "" if owner == ZONE_KILLER else ("mortar" if _streak_blast else "grenade"))
 		if id != owner:
 			hit_any = true
 			killed_any = killed_any or killed
@@ -2147,8 +2152,9 @@ func fight_area() -> Rect2:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _rpc_kill(killer: int, victim: int, head: bool) -> void:
+func _rpc_kill(killer: int, victim: int, head: bool, with: String) -> void:
 	_note_killer(killer, victim)
+	last_kill_with = with
 	kill_feed.emit(killer, victim, head)
 
 

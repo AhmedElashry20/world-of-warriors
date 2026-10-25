@@ -80,7 +80,8 @@ func _process(dt: float) -> void:
 					for id in _r.get("players"):
 						var o: Node = _r.players[id]
 						if o != me3 and o.alive and tdm3.enemies(1, id):
-							_r.call("_damage", 1, me3, o, 999.0, true)
+							# A headshot with the rifle, then the pistol, then a grenade (for the kill feed).
+							_r.call("_damage", 1, me3, o, 999.0, k == 0, ["rifle", "pistol", "grenade"][k])
 							_r.call("_notify_hit", 1, true, true)
 							break
 	# --wow-hitch-board=<s>: from that time the scoreboard is held open (Tab).

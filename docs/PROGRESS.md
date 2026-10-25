@@ -2660,3 +2660,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - docs/REFERENCE_GAMES.md: notes from the owner's two CoD Mobile battle royale games, 3 minutes
   each: the plane and jump, looting and the buy station, inventory, the big map, the airstrike
   tablet, grass and pines.
+
+### Same day — Score bars at the top left and a kill feed with weapon pictures (as CoD Mobile)
+
+- **The score** sits at the top left, as CoD Mobile shows it.
+  - Our number with a blue bar over theirs with a red bar; each bar is the share of the score to win, with that score at the end.
+  - The match clock is under them. It was the big centred row under the compass, now hidden.
+  - A combat operation's bars are out of the bigger side.
+- **The kill feed** sits at the left under the score: killer, a picture of what it was made with, then the victim.
+  - A headshot mark follows the picture. The rows read right to left in Arabic, with the muzzle pointing at the victim.
+  - It used to show the names with an arrow.
+- **The pictures** are `WeaponIcon`: flat silhouettes drawn from a few polygons each, so no image
+  files and no real weapon's outline. There is one for the rifle, DMR, shotgun, pistol, grenade,
+  mortar shell and knife. The weapon slots show them too.
+- **The server sends what each kill was made with.** It goes in the kill RPC: the weapon's id
+  for a shot, "grenade" or "mortar" for a blast, "" for the circle or bleeding out. Range keeps
+  it in `last_kill_with` before `kill_feed`. PROTOCOL 12 -> 13, because the RPC gained an argument.
+- Tool flag `--wow-hitch-kill` now kills with the rifle (a headshot), then the pistol, then a grenade.
+- Shots (Riyadh team match, phone layout, after three kills): docs/shots/kill_feed_before.png
+  and docs/shots/kill_feed_after.png.
+- Tests:
+  - New MATCH check: a bot's shotgun kill reaches client A's feed as "shotgun".
+  - New unit test: every weapon in data/weapons, the grenade and the mortar have a picture.
+- Tests: unit 123/0, CITY 81/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

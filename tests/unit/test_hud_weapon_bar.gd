@@ -23,3 +23,14 @@ func test_ammo_word() -> void:
 	w.reserve = 0
 	check(HudWeaponBar.ammo_word(w).is_empty(), "nothing left at all: no 'low ammo' to load")
 	check(HudWeaponBar.ammo_word(null).is_empty(), "no weapon: nothing")
+
+
+## Every weapon in the game has a silhouette for the kill feed and the slots, and so do the
+## grenade and the mortar (what else the server can name a kill with).
+func test_every_weapon_has_an_icon() -> void:
+	for f: String in DirAccess.get_files_at("res://data/weapons"):
+		if f.ends_with(".tres") or f.ends_with(".tres.remap"):
+			var d: WeaponData = load("res://data/weapons/" + f.trim_suffix(".remap"))
+			check(WeaponIcon.has(d.id), "%s has an icon" % d.id)
+	check(WeaponIcon.has("grenade") and WeaponIcon.has("mortar"), "the grenade and the mortar have icons")
+	check(not WeaponIcon.has(""), "a kill by the circle has none (a dot is drawn)")
