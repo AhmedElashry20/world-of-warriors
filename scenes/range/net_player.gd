@@ -104,6 +104,13 @@ var camera_held := false
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
 var _smooth := Vector3.ZERO
+## Bodies simulated on this machine but not ours (the host's bots and remote players) move only
+## when the server steps them, every tick or every other tick for far bots, while frames come at
+## another rate: their model is drawn between the last two steps, one step behind ([position,
+## time in physics ticks] of each).
+var _step_prev := [Vector3.ZERO, 0.0]
+var _step_cur := [Vector3.ZERO, 0.0]
+var _step_lag := Vector3.ZERO
 var _eye := EYE_STAND
 var _punch_vel := Vector2.ZERO
 ## Drawn as a ragdoll (killed, not yet respawned).
@@ -491,7 +498,7 @@ func _process(dt: float) -> void:
 	# Prone, the model lies forward along its facing and slides back so the body is centred on
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
 	var lie := ease(_prone_seen, -1.6)
-	_visual.position = _smooth + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
+	_visual.position = _smooth + _between_steps() + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
 	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
@@ -566,6 +573,25 @@ func _camera_feel(dt: float) -> Dictionary:
 		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
 	_cam_hp = hp
 	return {"offset": offset, "pitch": step_pitch, "roll": step_roll}
+
+
+## Where the model is drawn relative to the body (see _step_prev): a new step is noticed when the
+## body has moved since the last frame; a jump of more than a few metres (a respawn) is not eased.
+func _between_steps() -> Vector3:
+	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return Vector3.ZERO
+	var tick := float(Engine.get_physics_frames())
+	var pos := global_position
+	if not pos.is_equal_approx(_step_cur[0]):
+		var jump := pos.distance_to(_step_cur[0]) > 3.0
+		_step_prev = [pos, tick - 1.0] if jump else _step_cur
+		_step_cur = [pos, tick]
+	# (Steps come every tick or every other; a body that stood still for a while and set off
+	# again is eased over one step, not over the whole time it stood.)
+	var span := clampf(float(_step_cur[1]) - float(_step_prev[1]), 1.0, 2.0)
+	var now := tick + Engine.get_physics_interpolation_fraction()
+	var a := clampf((now - float(_step_cur[1])) / span, 0.0, 1.0)
+	return (_step_prev[0] as Vector3).lerp(_step_cur[0], a) - pos
 
 
 func _set_down(down: bool) -> void:

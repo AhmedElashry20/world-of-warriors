@@ -23,6 +23,9 @@ var _draw_gpu := 0.0
 var _started := 0.0
 
 
+var _motion_dt := 0.0
+
+
 func _ready() -> void:
 	var s := String(GameState.cli.get("hitch", "1"))
 	_for = float(s) if s.is_valid_float() and float(s) > 1.0 else 40.0
@@ -183,15 +186,12 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 			Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
-	var folk: Node = _r.get("townsfolk")
-	if folk:
-		_measure("townspeople", folk.get("_models"), dt)
-	var others: Array = []
-	for id in _r.get("players"):
-		var pl: Node3D = _r.players[id]
-		if pl != _r.get("local_player") and pl.get("_soldier") is Node3D:
-			others.append(pl.get("_soldier"))
-	_measure("players and bots", others, dt)
+	# Motion is sampled just before the frame is drawn, after every node's _process: read in the
+	# middle of them, a body already stepped by physics but not yet given its drawing offset for
+	# this frame looked like a double step (35% "longer steps" that were never on screen).
+	_motion_dt = dt
+	if not RenderingServer.frame_pre_draw.is_connected(_sample_motion):
+		RenderingServer.frame_pre_draw.connect(_sample_motion)
 	if _t > _for:
 		if _r.get("server_tick_usec") != null:
 			print("HITCH server ticks %.0f ms per second" % (float(_r.get("server_tick_usec")) / 1000.0 / maxf(Time.get_ticks_msec() / 1000.0 - _started, 0.001)))
@@ -203,6 +203,20 @@ func _process(dt: float) -> void:
 
 
 ## Distances are per second of frame time, so uneven frame times are not counted as judder.
+func _sample_motion() -> void:
+	if _r == null or not is_instance_valid(_r):
+		return
+	var folk: Node = _r.get("townsfolk")
+	if folk:
+		_measure("townspeople", folk.get("_models"), _motion_dt)
+	var others: Array = []
+	for id in _r.get("players"):
+		var pl: Node3D = _r.players[id]
+		if pl != _r.get("local_player") and pl.get("_soldier") is Node3D:
+			others.append(pl.get("_soldier"))
+	_measure("players and bots", others, _motion_dt)
+
+
 func _measure(group: String, bodies: Array, dt: float) -> void:
 	if not _groups.has(group):
 		_groups[group] = [0, 0, 0]

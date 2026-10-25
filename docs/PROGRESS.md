@@ -2345,3 +2345,24 @@ Owner: learn from Call of Duty too, not only PUBG.
   (the client's own player alive); then it ends and the view is given back.
 - Tests: unit 117/0, KILLCAM 9/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET
   49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
+
+### Same day — Soldiers and bots move smoothly on the host (the owner's "movement not smooth")
+
+- Cause: on the host, other bodies (bots, and remote players) move only when the server steps them
+  (every physics tick, every other tick for bots far from every player), while frames come at
+  their own rate; the models stood still on roughly every other frame and then jumped two steps.
+- Fix (`NetPlayer._between_steps`): on the server, for every body that is not the local player,
+  the model is drawn between its last two steps by the time since the last one (physics ticks plus
+  the interpolation fraction), one step behind (1/60 s, 1/30 s for far bots); a jump over 3 m (a
+  respawn) is not eased, and a body that stood still and set off again is eased over one step. Only
+  the drawing moves: hits are still decided on the server's bodies.
+- The measuring tool was wrong too: it read the models in the middle of the frame's `_process`
+  calls, so a body already stepped by physics but not yet given its offset looked like a double
+  step. It now samples just before drawing (`RenderingServer.frame_pre_draw`).
+- Measured (Riyadh team match, 40 s, corrected tool): before, one-frame stalls 38.9% and 45.9% of
+  walking frames (two runs); after, 0.0% and 0.0%, sudden longer steps 1.1-1.2% (townspeople, for
+  comparison: 0.0% stalls, 0.0% longer steps).
+- No screenshots: the change is in motion, which a still picture does not show; the figures above
+  are the evidence.
+- Tests: unit 117/0, KILLCAM 9/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET
+  49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
