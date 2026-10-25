@@ -28,6 +28,9 @@ Kills score for the team; respawn after 3 s at your team's end, away from enemie
   headshot, four headshots wear one out) and first-aid kits (+60) lie in the houses, fort courtyards and at
   street corners. Once a round, 50 s in, a supply crate comes down under a red parachute (red smoke,
   a red mark on the minimap and compass) with a marksman rifle, a vest and a kit.
+- Red zones (as in PUBG): 75 s into play and every 90 s after, a 35 m circle inside the safe one
+  turns red on the minimap with a warning; 8 s later 14 shells fall at random in it over 10 s.
+  Get under a roof.
 - The safe circle closes in five phases; outside it you lose health each second (more in later
   phases); the screen edges go blue and the distance to safety shows.
 - One life a round: the first fall knocks you down while a teammate stands (crawl, bleed out in

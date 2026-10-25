@@ -26,6 +26,8 @@ signal hit_confirmed(head: bool, killed: bool)
 signal tag_taken(confirmed: bool)
 ## The local player earned `xp` in the match just ended (and gained `levels`).
 signal match_xp_earned(xp: int, levels: int)
+## A red zone is up in a combat operation (see start_red_zone).
+signal red_zone_started
 ## A team's mortar barrage is on its way (see _call_mortar).
 signal mortar_called(team: int)
 ## A team's UAV went up (see _set_uav).
@@ -109,6 +111,13 @@ const DOM_LIMIT := 150
 ## Hardpoint: the score that wins.
 const HP_LIMIT := 150
 ## Kill Confirmed: the score that wins, and how near a tag must be to be picked up (metres).
+## The red zone (combat operations): first after RED_FIRST s of play, then every RED_EVERY s.
+const RED_FIRST := 75.0
+const RED_EVERY := 90.0
+const RED_RADIUS := 35.0
+const RED_SHELLS := 14
+const RED_WARN := 8.0
+const RED_SPAN := 10.0
 const KC_LIMIT := 40
 const TAG_REACH := 1.4
 const PICKUPS_MAX := 20
@@ -178,6 +187,10 @@ var strikes: Array = []
 var _shells: Array = []
 ## Server: true while a mortar shell's blast is being dealt (its kills are not streak kills).
 var _streak_blast := false
+## A combat operation's red zone, on every side: [centre (Vector2), radius, ends at (msec)], or [].
+var red_zone: Array = []
+## Server: seconds to the next red zone.
+var _red_left := 0.0
 ## Domination's flags (null outside that mode or before play).
 var dom: Domination
 ## Hardpoint's moving zone (null in other modes, and before play starts).
@@ -1495,8 +1508,9 @@ func _blast(at: Vector3, owner: int) -> void:
 		var v: NetPlayer = players[id]
 		if not v.alive:
 			continue
-		# The same rules as bullets, and your own grenade hurts you.
-		if tdm and not tdm.can_damage(owner, id):
+		# The same rules as bullets, and your own grenade hurts you; a red zone's shells (owner
+		# ZONE_KILLER) hurt everyone.
+		if tdm and owner != ZONE_KILLER and not tdm.can_damage(owner, id):
 			continue
 		if tdm == null and owner < 0 and id < 0 and owner != id:
 			continue
@@ -1518,7 +1532,7 @@ func _blast(at: Vector3, owner: int) -> void:
 				t[2] = false
 				t[3] = RESPAWN_TIME
 				killed_any = true
-	if hit_any:
+	if hit_any and owner != ZONE_KILLER:
 		_notify_hit(owner, false, killed_any)
 	for id in _bots:
 		_bots[id].hear_shot(at, thrower)
@@ -1558,10 +1572,60 @@ func _rpc_mortar(team: int, aims: PackedVector3Array) -> void:
 
 ## Every side: the shells are on their way (for the minimap and the warning).
 func _show_mortar(team: int, aims: PackedVector3Array) -> void:
+	var delays := PackedFloat32Array()
+	for i in aims.size():
+		delays.append(MORTAR_WARN + i * MORTAR_GAP)
+	_show_shells(aims, delays, team)
+	mortar_called.emit(team)
+
+
+## Every side: shells landing at `aims` after `delays` seconds (whistles, falling shells, marks).
+func _show_shells(aims: PackedVector3Array, delays: PackedFloat32Array, team: int) -> void:
 	var now := Time.get_ticks_msec()
 	for i in aims.size():
-		strikes.append([aims[i], now + int((MORTAR_WARN + i * MORTAR_GAP) * 1000.0), team, false, null])
-	mortar_called.emit(team)
+		strikes.append([aims[i], now + int(delays[i] * 1000.0), team, false, null])
+
+
+## Server, combat operation (PUBG's red zone): every RED_EVERY seconds of play, a circle of
+## RED_RADIUS m inside the safe one is marked and RED_SHELLS shells fall at random in it over
+## RED_SPAN seconds, from RED_WARN seconds after the mark. Anyone in the open is hit (a roof keeps
+## the people under it safe, as for the mortar).
+func _tick_red_zone(dt: float) -> void:
+	_red_left -= dt
+	if _red_left > 0.0:
+		return
+	_red_left = RED_EVERY
+	start_red_zone()
+
+
+func start_red_zone() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var c := zone.centre + Vector2.from_angle(rng.randf() * TAU) * zone.radius * 0.6 * sqrt(rng.randf())
+	var aims := PackedVector3Array()
+	var delays := PackedFloat32Array()
+	for i in RED_SHELLS:
+		var p := c + Vector2.from_angle(rng.randf() * TAU) * RED_RADIUS * sqrt(rng.randf())
+		if map is CityMap and (map as CityMap).in_no_combat(Vector3(p.x, 0, p.y)):
+			continue
+		aims.append(Vector3(p.x, 0.0, p.y))
+		delays.append(RED_WARN + rng.randf() * RED_SPAN)
+	for i in aims.size():
+		_shells.append([aims[i], delays[i], ZONE_KILLER])
+	_rpc_red_zone.rpc(c, RED_WARN + RED_SPAN + 1.0, aims, delays)
+	_show_red_zone(c, RED_WARN + RED_SPAN + 1.0, aims, delays)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_red_zone(c: Vector2, secs: float, aims: PackedVector3Array, delays: PackedFloat32Array) -> void:
+	_show_red_zone(c, secs, aims, delays)
+
+
+## Every side: the red zone is up (for the minimap and the warning) and its shells on their way.
+func _show_red_zone(c: Vector2, secs: float, aims: PackedVector3Array, delays: PackedFloat32Array) -> void:
+	red_zone = [c, RED_RADIUS, Time.get_ticks_msec() + int(secs * 1000.0)]
+	_show_shells(aims, delays, -1)
+	red_zone_started.emit()
 
 
 ## Every side: the shells' last moments: the whistle WHISTLE_MS before each lands, the shell seen
@@ -1695,6 +1759,7 @@ func _tick_zone(dt: float, started: int) -> void:
 	if started == TdmMatch.Phase.WARMUP:
 		zone = null
 		_airdrop_left = -1.0
+		_red_left = RED_FIRST
 		_airdrop_done = false
 		_airdrop_clock = 0.0
 		airdrop_at = Vector3.INF
@@ -1712,6 +1777,7 @@ func _tick_zone(dt: float, started: int) -> void:
 		return
 	zone.tick(dt)
 	_tick_airdrop(dt)
+	_tick_red_zone(dt)
 	var hurt := zone.damage_per_second() * dt
 	for id in players:
 		var p: NetPlayer = players[id]

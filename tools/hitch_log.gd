@@ -195,6 +195,17 @@ func _process(dt: float) -> void:
 		elif me10 and me10.helmet == 0.0:
 			me10.helmet = 100.0
 			me10.armor = 100.0
+	# --wow-hitch-red=<s>: at that time a red zone starts in an operation and the host's player is
+	# put at its edge.
+	if GameState.cli.has("hitch-red"):
+		var rt := float(GameState.cli["hitch-red"])
+		if _t >= rt and _t - dt < rt and _r.get("zone"):
+			_r.call("start_red_zone")
+			var rz: Array = _r.get("red_zone")
+			var me11: NetPlayer = _r.get("local_player")
+			if me11 and not rz.is_empty():
+				var rc: Vector2 = rz[0]
+				me11.global_position = Vector3(rc.x + float(rz[1]) + 5.0, me11.global_position.y + 0.5, rc.y)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

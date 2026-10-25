@@ -2442,3 +2442,23 @@ Owner: learn from Call of Duty too, not only PUBG.
   a helmet a 20-point headshot takes 14 and wears it to 75; the client sees 75.
 - Tests: unit 118/0, OP 25/0, KC 9/0, NET 49/0, MATCH 27/0, KILLCAM 10/0, STREAK 10/0, HP 8/0,
   DOM 7/0, CITY 73/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
+
+### Same day — Red zones in combat operations (PUBG)
+
+- `start_red_zone` / `_tick_red_zone`: 75 s into a round's play and every 90 s after, a circle of
+  35 m inside the safe one is marked on every side (`red_zone`, a red disc on the minimap, the
+  warning "red zone: shelling soon — get under a roof!"); from 8 s later 14 shells fall at random in
+  it over 10 s (never in a mosque). They use the mortar's shells (`_shells`, owner ZONE_KILLER):
+  whistle, falling shell, burst on a roof that meets them (the people under it are safe), blast for
+  everyone in the open. Shell drawing shared: `_show_shells`. Red-zone shells are not ringed one by
+  one on the minimap (only the zone is), unlike the mortar's.
+- Fixed on the way: a blast owned by ZONE_KILLER (id 0) would have been sent as a hit marker with
+  `rpc_id(0)`, i.e. to every peer; such blasts send none now, and skip the team rule (they hurt
+  everyone).
+- Tool: `--wow-hitch-red=<s>`. Shot: docs/shots/red_zone.png (Riyadh operation: the red disc on
+  the minimap, the warning).
+- OP suite, two new checks: the red zone is marked on the client, 14 shells on their way; standing
+  in the open on a shell's spot hurts (knocked down in the run). The first placement of the checks
+  left the player at full health before the first-aid kit check, which then failed; moved after it.
+- Tests: unit 118/0, OP 27/0, STREAK 10/0, KILLCAM 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, NET
+  49/0, CITY 73/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.

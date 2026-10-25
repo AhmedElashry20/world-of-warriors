@@ -86,6 +86,30 @@ func _run() -> void:
 	var hp1: float = tester.hp
 	server._server_pick_up(tester)
 	check(tester.hp > hp1, "a first-aid kit heals (%.0f -> %.0f)" % [hp1, tester.hp])
+	# A red zone: marked on both sides; its shells fall in it; one standing in the open on a
+	# shell's spot is hit.
+	var shells_before: int = server._shells.size()
+	server.start_red_zone()
+	var red_shells: Array = server._shells.slice(shells_before)
+	var red_seen := await _wait_until(func() -> bool: return not client.red_zone.is_empty(), 2.0)
+	check(red_seen and red_shells.size() >= 10, "a red zone is marked on the client too, %d shells on their way" % red_shells.size())
+	var open_spot := Vector3.INF
+	for sh: Array in red_shells:
+		var hit: Dictionary = server._grenade_ray((sh[0] as Vector3) + Vector3.UP * 40.0, (sh[0] as Vector3) + Vector3.DOWN * 2.0)
+		if not hit.is_empty() and (hit["position"] as Vector3).y < 0.5:
+			open_spot = sh[0]
+			break
+	if open_spot != Vector3.INF:
+		tester.hp = tester.MAX_HP
+		tester.armor = 0.0
+		var red_hit := await _wait_until(func() -> bool:
+			tester.global_position = Vector3(open_spot.x, 0.1, open_spot.z)
+			return tester.hp < tester.MAX_HP or not tester.alive or tester.knocked, server.RED_WARN + server.RED_SPAN + 2.0)
+		check(red_hit, "standing in the open where a red-zone shell falls hurts (hp %.0f%s)" % [tester.hp, ", knocked down" if tester.knocked else (", killed" if not tester.alive else "")])
+		if tester.knocked or not tester.alive:
+			tester.respawn(tester.global_position)
+	else:
+		check(false, "a red-zone shell falls in the open")
 	await _seconds(1.0)
 	check(absf(client.zone.radius - server.zone.radius) < 2.0 and client.zone.next_centre.distance_to(server.zone.next_centre) < 0.5,
 		"the client sees the same circle (radius %.1f / %.1f m)" % [client.zone.radius, server.zone.radius])
