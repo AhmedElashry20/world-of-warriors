@@ -40,6 +40,7 @@ var _state: Label
 var _hp_bar: ProgressBar
 var _armor_bar: ProgressBar
 var _helmet_bar: ProgressBar
+var _minimap: HudMinimap
 var _center: Label
 var _pause: Control
 var _crosshair: Control
@@ -216,6 +217,7 @@ func _ready() -> void:
 	var minimap := HudMinimap.new()
 	minimap.session = session
 	root.add_child(minimap)
+	_minimap = minimap
 	var match_hud := MatchHud.new()
 	match_hud.session = session
 	root.add_child(UIKit.full_rect(match_hud))
@@ -415,10 +417,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		_set_paused(not _pause.visible)
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M and not _pause.visible:
+		toggle_map()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and session.touch == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+
+
+## The whole map on the right half of the screen, or back to the corner (the map button, or M).
+func toggle_map() -> void:
+	if _minimap:
+		_minimap.full = not _minimap.full
+		_minimap.queue_redraw()
 
 
 ## The game keeps running while paused: it is online, so the world cannot stop.

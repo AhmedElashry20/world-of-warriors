@@ -86,7 +86,7 @@ extends Resource
 @export_group("Movement")
 @export var walk_speed: float = 2.0
 @export var run_speed: float = 4.6
-@export var sprint_speed: float = 7.2
+@export var sprint_speed: float = 6.4
 @export var crouch_speed: float = 1.9
 @export var jump_velocity: float = 4.6
 ## Per attribute point above the base.

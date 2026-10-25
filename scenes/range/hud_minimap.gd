@@ -38,6 +38,9 @@ var _task := -1
 var _made: Image
 var _side := 0
 var _for_map: Node
+## The whole map, big on the right half of the screen, north up (the map button, or M): where the
+## player and the teammates are, gunfire heard, the circle, the flags.
+var full := false
 
 
 func _ready() -> void:
@@ -65,8 +68,18 @@ static func shade(h: float) -> Color:
 func _process(_dt: float) -> void:
 	var p: Node = session.local_player if session else null
 	visible = p != null and p.alive
-	# On the start side of the screen (under the status line), across from the kill feed.
-	position.x = get_parent_area_size().x - SIZE - 20.0 if is_layout_rtl() else 20.0
+	if full:
+		# The right half of the screen (as the owner asked for on the phone), so the stick on the
+		# left still works with the map open.
+		var area := get_parent_area_size()
+		var side := minf(area.y * 0.92, area.x * 0.5 - 16.0)
+		size = Vector2(side, side)
+		position = Vector2(area.x - side - 16.0, (area.y - side) * 0.5)
+	else:
+		size = Vector2(SIZE, SIZE)
+		position.y = 46.0
+		# On the start side of the screen (under the status line), across from the kill feed.
+		position.x = get_parent_area_size().x - SIZE - 20.0 if is_layout_rtl() else 20.0
 	var map: Node = session.get("map") if session else null
 	if map and map != _for_map and p:
 		_for_map = map
@@ -186,6 +199,11 @@ func _draw() -> void:
 	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
 	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
+	if full:
+		# The whole imaged area fills the square, north up.
+		scale_px = size.x / float(_tex.get_width())
+		xf = Transform2D(0.0, Vector2.ONE * scale_px, 0.0, Vector2.ZERO)
+		centre = xf * to_pixel(p.global_position, _corner, _px)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.08, 0.85))
 	draw_set_transform_matrix(xf)
 	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
@@ -271,6 +289,9 @@ func _draw() -> void:
 			draw_circle(sp, 2.0, Color(1.0, 0.2, 0.12, blink))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
-	# The player: an arrow in the middle, pointing up (the way the view faces).
-	draw_colored_polygon(PackedVector2Array([centre + Vector2(0, -9), centre + Vector2(6, 6), centre + Vector2(0, 3), centre + Vector2(-6, 6)]), Color(1, 1, 1))
+	# The player: an arrow in the middle, pointing up (the way the view faces); on the whole map,
+	# where the player is, pointing the way the view faces.
+	var turn := Transform2D(h if full else 0.0, centre)
+	var k := 1.6 if full else 1.0
+	draw_colored_polygon(PackedVector2Array([turn * (Vector2(0, -9) * k), turn * (Vector2(6, 6) * k), turn * (Vector2(0, 3) * k), turn * (Vector2(-6, 6) * k)]), Color(1, 1, 1))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.78, 0.65, 0.5), false, 2.0)

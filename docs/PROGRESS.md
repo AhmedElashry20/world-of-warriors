@@ -2562,3 +2562,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   commit had one failure, "client prediction agrees with the server while moving", with the
   machine at load average 134 (other programs); two reruns right after: 49/0 and 49/0. (This entry
   first said NET 49/0 before that run was read; corrected.)
+
+### Same day — The whole map (right half of the screen); running only past the stick's ring
+
+- The owner: "I should be able to open the map" and "the map should take the right half of the
+  phone screen when I open it". A map button (folded-map icon) beside pause, and M on a keyboard,
+  toggle `HudMinimap.full`: the whole imaged district, north up, on the right half of the screen
+  (the stick on the left keeps working), with the player's arrow where the player is and facing
+  the view's way, teammates, enemies who just fired (red, as on the minimap), the circle, flags,
+  shells and grenades. Tool flag `--wow-hitch-map=<s>`. Shot: docs/shots/full_map_right_half.png.
+- The owner: "the player runs too fast". The stick pushed all the way was a sprint (7.2 m/s); now
+  a full push is a jog (run speed) and running needs the thumb well past the top of the ring (a
+  run mark there lights up), as in PUBG; sprint speed 7.2 -> 6.4 m/s (BalanceConfig).
+- Tests: unit 118/0, MOVEMENT 29/0, NET 49/0, MATCH 27/0, BOT 9/0.

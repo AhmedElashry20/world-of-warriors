@@ -8,6 +8,7 @@ extends Control
 ## input only: the range reads move, buttons and the view turn from here into its NetInput.
 
 signal pause_pressed
+signal map_pressed
 
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
@@ -28,11 +29,14 @@ const BUTTONS := [
 	["grenade", Vector2(0.735, 0.72), 30.0],
 	["swap", Vector2(0.78, 0.47), 30.0],
 	["use", Vector2(0.655, 0.72), 30.0],
-	["pause", Vector2(0.67, 0.07), 26.0],
+	["pause", Vector2(0.715, 0.07), 26.0],
+	["map", Vector2(0.785, 0.07), 26.0],
 ]
 ## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
 ## left takes it from where it lands.
 const STICK_HOME := Vector2(0.15, 0.72)
+## How far past the ring's top (in ring radii) the thumb must be for running.
+const SPRINT_PAST := 1.35
 
 ## The buttons drawn and answering (empty: all of them); life mode shows fewer.
 var shown: Array = []
@@ -64,6 +68,7 @@ var _look := Vector2.ZERO
 var _jump := false
 var _reload := false
 var _use := false
+var _sprint := false
 
 
 func _ready() -> void:
@@ -108,7 +113,7 @@ func buttons() -> int:
 	if _use:
 		b |= NetInput.USE
 	_use = false
-	if move.y < -0.92 and not aiming and not crouching and not proning:
+	if _sprint and _stick_finger >= 0 and not aiming and not crouching and not proning:
 		b |= NetInput.SPRINT
 	_jump = false
 	_reload = false
@@ -169,6 +174,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					_use = true
 				"pause":
 					pause_pressed.emit()
+				"map":
+					map_pressed.emit()
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
 			_stick_finger = finger
 			_stick_origin = at
@@ -179,6 +186,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 		if finger == _stick_finger:
 			_stick_finger = -1
 			move = Vector2.ZERO
+			_sprint = false
 		elif _fingers.get(finger, "") in ["fire", "fire_l"]:
 			firing = false
 			if grenade:
@@ -197,7 +205,11 @@ func _drag(finger: int, at: Vector2, relative: Vector2) -> void:
 	if finger == _stick_finger:
 		_stick_at = at
 		var r := STICK_RADIUS * _scale()
-		move = ((at - _stick_origin) / r).limit_length(1.0)
+		var raw := (at - _stick_origin) / r
+		move = raw.limit_length(1.0)
+		# Running needs the thumb well past the top of the ring (as in PUBG), not just the stick
+		# pushed all the way: a full push is a jog.
+		_sprint = raw.y < -SPRINT_PAST
 		queue_redraw()
 	elif _fingers.get(finger, null) in ["", "fire", "fire_l"]:
 		# (It used the mouse setting / 10: a whole screen's drag turned the view about 10 degrees,
@@ -259,8 +271,11 @@ func _draw() -> void:
 	draw_circle(origin + move * STICK_RADIUS * s, 36.0 * s, Color(1, 1, 1, 0.42 * a))
 	draw_arc(origin + move * STICK_RADIUS * s, 36.0 * s, 0.0, TAU, 40, Color(1, 1, 1, 0.7 * a), 2.0 * s, true)
 	# Pushed far forward: running (a mark at the top of the ring).
-	if move.y < -0.92:
-		draw_circle(origin + Vector2(0, -STICK_RADIUS * s), 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
+	# The run zone above the ring, lit while the thumb is in it.
+	var run_at := origin + Vector2(0, -STICK_RADIUS * s * (SPRINT_PAST + 0.25))
+	draw_arc(run_at, 16.0 * s, 0.0, TAU, 24, Color(1, 0.75, 0.3, 0.9 * a) if _sprint else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
+	if _sprint:
+		draw_circle(run_at, 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue
@@ -331,6 +346,14 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.35, -r * 0.6), c + Vector2(r * 0.8, -r * 0.3), c + Vector2(r * 0.35, 0.0)]), col)
 			draw_line(c + Vector2(r * 0.7, r * 0.3), c + Vector2(-r * 0.45, r * 0.3), col, w, true)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.35, 0.0), c + Vector2(-r * 0.8, r * 0.3), c + Vector2(-r * 0.35, r * 0.6)]), col)
+		"map":
+			# A folded map: three panels, the middle one raised.
+			var pts := PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.5), c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(r * 0.25, -r * 0.5),
+				c + Vector2(r * 0.75, -r * 0.65), c + Vector2(r * 0.75, r * 0.55), c + Vector2(r * 0.25, r * 0.7), c + Vector2(-r * 0.25, r * 0.55),
+				c + Vector2(-r * 0.75, r * 0.7), c + Vector2(-r * 0.75, -r * 0.5)])
+			draw_polyline(pts, col, w * 0.8, true)
+			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
+			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
 		"pause":
 			draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)
 			draw_rect(Rect2(c + Vector2(r * 0.18, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)

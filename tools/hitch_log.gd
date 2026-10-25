@@ -206,6 +206,13 @@ func _process(dt: float) -> void:
 			if me11 and not rz.is_empty():
 				var rc: Vector2 = rz[0]
 				me11.global_position = Vector3(rc.x + float(rz[1]) + 5.0, me11.global_position.y + 0.5, rc.y)
+	# --wow-hitch-map=<s>: at that time the whole map opens (as the map button does).
+	if GameState.cli.has("hitch-map"):
+		var mt2 := float(GameState.cli["hitch-map"])
+		if _t >= mt2 and _t - dt < mt2:
+			var hud2: Node = _r.get("_hud")
+			if hud2:
+				hud2.call("toggle_map")
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

@@ -374,6 +374,7 @@ func _ready() -> void:
 			touch = TouchControls.new()
 			_hud.add_child(touch)
 			touch.pause_pressed.connect(func() -> void: _hud._set_paused(true))
+			touch.map_pressed.connect(func() -> void: _hud.toggle_map())
 	Settings.changed.connect(_apply_graphics)
 	_apply_graphics()
 	multiplayer.peer_connected.connect(_on_peer_connected)
