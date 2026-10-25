@@ -162,9 +162,11 @@ func _ready() -> void:
 		_blasts.append(blast)
 	for i in MAX_STEP_VOICES:
 		var v := AudioStreamPlayer3D.new()
-		# Steps carry about 25 m.
-		v.unit_size = 3.0
-		v.max_distance = 30.0
+		# Steps carry about 35 m, and an enemy's running 10 m off is plain to hear (as in Call of
+		# Duty: footsteps tell you who is coming). They faded at 3 m before: 10 m off, a sprint
+		# peaked at -14 dB, under the player's own steps (-3 dB).
+		v.unit_size = 7.0
+		v.max_distance = 40.0
 		v.bus = AudioSetup.SFX
 		add_child(v)
 		_steps.append(v)
@@ -537,7 +539,8 @@ func step(at: Vector3, hard: bool, volume_db: float) -> void:
 	v.stream = s
 	v.global_position = at
 	v.volume_db = volume_db
-	v.pitch_scale = randf_range(0.92, 1.08) if hard else randf_range(0.78, 0.9)
+	# (Sand is the snow crunch played lower; not so low that a phone's small speaker loses it.)
+	v.pitch_scale = randf_range(0.92, 1.08) if hard else randf_range(0.88, 1.0)
 	v.play()
 	played["step_stone" if hard else "step_sand"] = played.get("step_stone" if hard else "step_sand", 0) + 1
 

@@ -24,6 +24,9 @@ var _started := 0.0
 
 
 var _motion_dt := 0.0
+## --wow-hitch-steps: where the host stands, and the loudest the SFX bus got [enemy, own].
+var _steps_home := Vector3.INF
+var _steps_peak := [-200.0, -200.0]
 ## --wow-hitch-shelter: the house the staged townspeople stand before.
 var _stage_shelter: Array = []
 
@@ -286,6 +289,49 @@ func _process(dt: float) -> void:
 		var me13: NetPlayer = _r.get("local_player")
 		if _t >= la and _t - dt < la and me13 and me13.weapon:
 			me13.weapon.ammo = 5
+	# --wow-hitch-steps=<s>: measures how loud footsteps are. From <s> the bots are quiet and
+	# parked far off, but one enemy, which sprints to and fro 10 m in front of the standing host
+	# for 4 s; then the host sprints alone for 4 s. Prints the loudest the SFX bus got in each.
+	if GameState.cli.has("hitch-steps"):
+		var t0 := float(GameState.cli["hitch-steps"])
+		var me14: NetPlayer = _r.get("local_player")
+		if me14 and _t >= t0 and _t < t0 + 9.0:
+			_r.set("bots_passive", true)
+			var tdm14: TdmMatch = _r.get("tdm")
+			var foe14: NetPlayer = null
+			for id in _r.get("players"):
+				var o14: NetPlayer = _r.players[id]
+				if o14 != me14 and foe14 == null and (tdm14 == null or tdm14.enemies(me14.peer_id, id)):
+					foe14 = o14
+				elif o14 != me14:
+					o14.global_position = Vector3(80 + id % 5, o14.global_position.y, 80)
+					o14.velocity = Vector3.ZERO
+			if _steps_home == Vector3.INF:
+				_steps_home = me14.global_position
+			var phase := 0 if _t < t0 + 4.5 else 1
+			var swing := sin((_t - t0) * 0.9) * 8.0
+			var speed := 6.4 * cos((_t - t0) * 0.9) * 0.9
+			if phase == 0:
+				me14.global_position = _steps_home
+				me14.velocity = Vector3.ZERO
+				me14.sprinting = false
+				if foe14:
+					foe14.global_position = _steps_home + Vector3(swing, 0, -10)
+					foe14.velocity = Vector3(speed, 0, 0)
+					foe14.sprinting = true
+			else:
+				me14.global_position = _steps_home + Vector3(swing, 0, 0)
+				me14.velocity = Vector3(speed, 0, 0)
+				me14.sprinting = true
+				if foe14:
+					foe14.global_position = Vector3(90, foe14.global_position.y, 90)
+					foe14.velocity = Vector3.ZERO
+			var bus := AudioServer.get_bus_index(AudioSetup.SFX)
+			var peak := maxf(AudioServer.get_bus_peak_volume_left_db(bus, 0), AudioServer.get_bus_peak_volume_right_db(bus, 0))
+			if _t > t0 + 0.5 + phase * 4.5:
+				_steps_peak[phase] = maxf(_steps_peak[phase], peak)
+		if _t >= t0 + 9.0 and _t - dt < t0 + 9.0:
+			print("HITCH steps: loudest on the SFX bus, an enemy sprinting 10 m off: %.1f dB; the player's own sprint: %.1f dB" % [_steps_peak[0], _steps_peak[1]])
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

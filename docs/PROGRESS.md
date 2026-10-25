@@ -2731,3 +2731,26 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - New check: with the weapon kicked 8 degrees up it stops firing. It fails without the fix (control run) and passes with it.
   - The bullets check now fires aimed down the sights, since from the hip the first rounds can spread past a body 10 m away while the test's aim stays fixed.
   - After that: FIRE MODE 11/0 in 3 of 3 runs, and 10/0 in 6 of 6 runs before the recoil check was added.
+
+### Same day — Footsteps you can hear (an enemy running near is plain, as in Call of Duty)
+
+- The owner asked for audible footsteps. Measured first (tool flag `--wow-hitch-steps=<s>`: the
+  bots quiet and parked, one enemy sprinting to and fro 10 m in front of the standing host for
+  4 s, then the host sprinting alone; it prints the loudest the SFX bus got in each, from
+  AudioServer's bus peak meters; Riyadh team match, desktop, two runs each).
+
+  | | enemy sprinting 10 m off | own sprint |
+  |---|---|---|
+  | before | -14.3 / -14.2 dB | -3.3 / -2.8 dB |
+  | after | -6.5 / -6.7 dB | -5.7 / -5.5 dB |
+
+  Before, an enemy 10 m off was 11 dB under the player's own steps. Now it is as loud.
+- What changed:
+  - The step voices' unit size is 3 -> 7 m and their reach 30 -> 40 m, so they fade later.
+  - The player's own steps are -8 -> -18 dB. They sound 1.6 m under the camera, inside the unit size, where the 3D voice boosts them; the first try at -11 dB left them at 0 dB.
+  - The sand step (the snow crunch played lower) is pitched 0.88-1.0, up from 0.78-0.9, for phone speakers.
+  - Crouching, walking and prone keep their lower levels.
+- No picture changes, so no before/after shot; the table above is the measurement.
+- Tests: unit 123/0, FIRE MODE 11/0, CITY 86/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+- Installed on the phone (TECNO KJ6) at 20:10 with the grass and the simple-fire fix.

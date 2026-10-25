@@ -2624,8 +2624,10 @@ func _footsteps() -> void:
 		if not hard and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
 			_fx.dust(pos, 0.75 if p.sprinting else 0.5, p.velocity * 0.5, dust_light(pos))
 		var db := -14.0 if p.prone else (-8.0 if p.crouching else (2.0 if p.sprinting else -3.0))
+		# Our own steps under the others': an enemy's are what matters to hear. (They sound 1.6 m
+		# under the camera, well inside the steps' unit size, where the 3D voice boosts them.)
 		if p == local_player:
-			db -= 8.0
+			db -= 18.0
 		_fx.step(pos, hard, db)
 
 
