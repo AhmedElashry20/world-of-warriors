@@ -1,0 +1,47 @@
+extends TestCase
+## Turning on a phone: a fast swipe turns further than a slow one over the same distance (the
+## phone shooters' "acceleration" turning), a slow one as before, and firing has its own share.
+
+
+func test_turn_gain() -> void:
+	check_eq(TouchControls.turn_gain(100.0, 0.5), 1.0, "a slow drag turns as before")
+	check_eq(TouchControls.turn_gain(5000.0, 0.0), 1.0, "acceleration off: a flick turns as before")
+	var mid := TouchControls.turn_gain(1000.0, 0.5)
+	var top := TouchControls.turn_gain(TouchControls.ACCEL_FULL, 0.5)
+	check(mid > 1.0 and mid < top, "faster turns further (x%.2f at 1000 px/s, x%.2f at full)" % [mid, top])
+	check(is_equal_approx(top, 1.0 + TouchControls.ACCEL_MOST * 0.5), "the most at the default setting is x%.2f" % top)
+	check_eq(TouchControls.turn_gain(9000.0, 0.5), top, "no more past full speed")
+
+
+## The same 300 px across a 720 px screen, once in 75 drags a frame apart (1.25 s, 240 px a second) and
+## once in 3 (a twentieth of a second): the flick turns the view further.
+func test_fast_swipe_turns_further() -> void:
+	var saved := [Settings.touch_turn_accel, Settings.touch_look_sensitivity, Settings.touch_fire_sensitivity]
+	Settings.touch_turn_accel = 0.5
+	Settings.touch_look_sensitivity = 0.55
+	Settings.touch_fire_sensitivity = 0.85
+	var slow := _turn(75, 4.0, 16667, false)
+	var flick := _turn(3, 100.0, 16667, false)
+	check(absf(flick) > absf(slow) * 1.8, "a flick turns further than a slow drag (%.0f against %.0f degrees)" % [rad_to_deg(absf(flick)), rad_to_deg(absf(slow))])
+	var plain := 300.0 * TouchControls.LOOK_PER_PIXEL * 0.55
+	check(absf(absf(slow) - plain) < 0.001, "the slow drag turns as without acceleration (%.1f degrees)" % rad_to_deg(absf(slow)))
+	var firing := _turn(75, 4.0, 16667, true)
+	check(is_equal_approx(absf(firing), absf(slow) * 0.85), "while firing it turns 0.85 as far")
+	Settings.touch_turn_accel = saved[0]
+	Settings.touch_look_sensitivity = saved[1]
+	Settings.touch_fire_sensitivity = saved[2]
+
+
+## Yaw turned by `n` drags of `px` pixels to the left, `gap_us` apart, by a finger on open screen.
+func _turn(n: int, px: float, gap_us: int, firing: bool) -> float:
+	var tc := TouchControls.new()
+	tc.size = Vector2(1280, 720)
+	tc.firing = firing
+	tc._fingers[0] = ""
+	var t := 1000000
+	for i in n:
+		t += gap_us
+		tc._drag(0, Vector2(800, 300), Vector2(-px, 0), t)
+	var turned := tc.take_look().x
+	tc.free()
+	return turned

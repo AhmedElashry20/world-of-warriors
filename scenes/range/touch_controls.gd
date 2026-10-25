@@ -13,6 +13,12 @@ signal view_pressed
 
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
+## Turning by swipe speed (the phone shooters' "acceleration" turning): a drag slower than
+## ACCEL_FROM (pixels a second at 720 px screen height) turns as LOOK_PER_PIXEL says; faster, it
+## turns further for the same distance, up to 1 + ACCEL_MOST x the setting from ACCEL_FULL on.
+const ACCEL_FROM := 250.0
+const ACCEL_FULL := 1800.0
+const ACCEL_MOST := 2.5
 const STICK_RADIUS := 95.0
 ## [name, centre as a share of the screen (x, y), radius at 720 px height], laid out as the phone
 ## shooters lay them out (PUBG, Call of Duty): the big fire button under the right thumb with aim
@@ -67,6 +73,8 @@ var _stick_at := Vector2.ZERO
 ## Finger index -> button name it went down on ("" for a look drag).
 var _fingers := {}
 var _look := Vector2.ZERO
+## Look finger -> when its last drag came (microseconds), for the swipe speed.
+var _drag_us := {}
 var _jump := false
 var _reload := false
 var _use := false
@@ -197,10 +205,12 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 				grenade = false
 				grenade_ready = false
 		_fingers.erase(finger)
+		_drag_us.erase(finger)
 	queue_redraw()
 
 
-func _drag(finger: int, at: Vector2, relative: Vector2) -> void:
+## `now_us`: when the drag came (microseconds; the clock when -1, a test passes its own).
+func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 	if editing:
 		if _dragging.has(finger):
 			layout[_dragging[finger]] = Vector2(clampf(at.x / maxf(size.x, 1.0), 0.03, 0.97), clampf(at.y / maxf(size.y, 1.0), 0.04, 0.96))
@@ -222,7 +232,22 @@ func _drag(finger: int, at: Vector2, relative: Vector2) -> void:
 		# Slower while aiming, as the phone shooters' "ADS sensitivity".
 		if aiming:
 			k *= Settings.touch_aim_sensitivity
+		# And while firing, its own share (to hold the recoil down with the thumb).
+		if firing:
+			k *= Settings.touch_fire_sensitivity
+		# Faster swipes turn further: a slow drag aims finely, a flick turns round. (The first
+		# drag of a touch counts as a frame after the last.)
+		var now := now_us if now_us >= 0 else Time.get_ticks_usec()
+		var span := clampf(float(now - int(_drag_us.get(finger, now - 16667))) / 1e6, 0.004, 0.1)
+		_drag_us[finger] = now
+		k *= turn_gain(relative.length() / _scale() / span, Settings.touch_turn_accel)
 		_look += Vector2(-relative.x, -relative.y) * k
+
+
+## How much further a drag at `speed` (pixels a second at 720 px height) turns, for an
+## acceleration setting `accel` (0: none).
+static func turn_gain(speed: float, accel: float) -> float:
+	return 1.0 + ACCEL_MOST * accel * smoothstep(ACCEL_FROM, ACCEL_FULL, speed)
 
 
 ## A jump or a use since the last call (life mode reads them as one press each).

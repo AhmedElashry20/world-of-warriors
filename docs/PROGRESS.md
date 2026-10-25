@@ -2614,3 +2614,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   steps taken from them. The owner wants their basics first; his own idea comes after.
 - Tests: unit 118/0, CITY 81/0, NET 49/0, MATCH 27/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0.
+
+### Same day — Turning by swipe speed and a look speed while firing (as CoD Mobile)
+
+- From CoD Mobile's sensitivity page (docs/REFERENCE_GAMES.md): turning with "acceleration" and
+  its own sensitivity while firing. A look drag on the phone now turns further the faster the
+  thumb moves. Slower than 250 px a second (at 720 px screen height), it turns exactly as before
+  (fine aiming). From there it rises smoothly to 1 + 2.5 x the setting at 1800 px a second.
+  At the default 0.5 a flick turns 2.25 times as far for the same distance, so a quick swipe
+  turns the soldier round, which the owner found weak.
+  `TouchControls.turn_gain`, the time between a finger's drags measured per finger.
+- While the fire button is held, the look speed is its own share (default 0.85) to hold the recoil.
+- Settings (touch screens): "تسارع اللف مع سرعة السحب" (0-100%, default 50%) and "حساسية أثناء
+  الضرب" (30-150%, default 85%), saved with the others. Shots: docs/shots/settings_turn_before.png
+  and docs/shots/settings_turn_after.png (the two new sliders at the end; desktop with --wow-touch).
+  Tool: tools/menu_showcase.gd `--wow-menu-settings`.
+- Unit test test_touch_turn: the same 300 px as 75 slow drags and as 3 fast ones. The slow drag
+  turns exactly as without acceleration; the flick turns more than 1.8 times as far; firing
+  turns 0.85 as far.
+- Tests: unit 120/0, CITY 81/0, NET 49/0, MATCH 27/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

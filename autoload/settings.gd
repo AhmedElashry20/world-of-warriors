@@ -31,6 +31,10 @@ var touch_aim_sensitivity: float = 0.55
 ## How far a drag turns the view on a phone (1: LOOK_PER_PIXEL per pixel at 720 px height).
 var touch_look_sensitivity: float = 0.55
 var touch_left_fire: bool = true
+## Turning by swipe speed (TouchControls.turn_gain; 0 off, 1 most) and the look speed while firing
+## as a share of the normal one.
+var touch_turn_accel: float = 0.5
+var touch_fire_sensitivity: float = 0.85
 ## Buttons the player moved (TouchLayoutEditor): name -> centre as a share of the screen.
 var touch_layout: Dictionary = {}
 
@@ -69,6 +73,8 @@ func load_settings() -> void:
 	touch_left_fire = cf.get_value("touch", "left_fire", touch_left_fire) == true
 	touch_look_sensitivity = clampf(_num(cf.get_value("touch", "look_sensitivity", touch_look_sensitivity), touch_look_sensitivity), 0.15, 1.5)
 	touch_layout = _layout(cf.get_value("touch", "layout", {}))
+	touch_turn_accel = clampf(_num(cf.get_value("touch", "turn_accel", touch_turn_accel), touch_turn_accel), 0.0, 1.0)
+	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
 
 
 func save_settings() -> void:
@@ -89,6 +95,8 @@ func save_settings() -> void:
 	cf.set_value("touch", "left_fire", touch_left_fire)
 	cf.set_value("touch", "look_sensitivity", touch_look_sensitivity)
 	cf.set_value("touch", "layout", touch_layout)
+	cf.set_value("touch", "turn_accel", touch_turn_accel)
+	cf.set_value("touch", "fire_sensitivity", touch_fire_sensitivity)
 	cf.save(PATH)
 
 
@@ -137,6 +145,10 @@ func set_value(key: String, value: Variant) -> void:
 			touch_look_sensitivity = clampf(float(value), 0.15, 1.5)
 		"touch_layout":
 			touch_layout = _layout(value)
+		"touch_turn_accel":
+			touch_turn_accel = clampf(float(value), 0.0, 1.0)
+		"touch_fire_sensitivity":
+			touch_fire_sensitivity = clampf(float(value), 0.3, 1.5)
 		_:
 			push_warning("Unknown setting: %s" % key)
 			return
