@@ -69,6 +69,10 @@ var _message_t := 0.0
 var _place_t := -1.0
 var _credits: Label
 var _results := false
+## The name of where the player is, under the minimap (CityMap.place_name), faded in on a change.
+var _where: Label
+var _where_name := ""
+var _where_t := 0.0
 
 
 func _ready() -> void:
@@ -226,6 +230,20 @@ func _ready() -> void:
 	minimap.session = session
 	root.add_child(minimap)
 	_minimap = minimap
+	_where = UIKit.label("", &"Caption", false)
+	_where.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_where.add_theme_constant_override("outline_size", 5)
+	_where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_where.clip_text = true
+	_where.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# On a dark strip along the minimap's foot (under it, it ran into the phone's aim button).
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color(0, 0, 0, 0.55)
+	strip.content_margin_left = 4
+	strip.content_margin_right = 4
+	_where.add_theme_stylebox_override("normal", strip)
+	root.add_child(_where)
 	var match_hud := MatchHud.new()
 	match_hud.session = session
 	root.add_child(UIKit.full_rect(match_hud))
@@ -409,6 +427,7 @@ func _process(dt: float) -> void:
 		elif _notice_t <= 0.0:
 			_center.text = ""
 	_crosshair.queue_redraw()
+	_show_where(dt)
 	_refresh -= dt
 	if _refresh > 0.0:
 		return
@@ -419,6 +438,28 @@ func _process(dt: float) -> void:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	parts.append(Loc.fmt("range.fps", {"fps": int(Engine.get_frames_per_second())}))
 	_info.text = "  ·  ".join(parts)
+
+
+## The place's name under the minimap: looked up twice a second, faded in over 0.4 s when it
+## changes; hidden with the minimap (the whole map open, or down).
+func _show_where(dt: float) -> void:
+	var map: Node = session.get("map")
+	var p: NetPlayer = session.local_player
+	var shown := map != null and map.has_method("place_name") and p != null and _minimap.visible and not _minimap.full
+	_where.visible = shown and _where_name != ""
+	if not shown:
+		return
+	_where.size = Vector2(_minimap.size.x, 0)
+	_where.position = _minimap.position + Vector2(0, _minimap.size.y - _where.size.y)
+	_where_t += dt
+	if _where_t >= 0.5:
+		_where_t = 0.0
+		var name: String = map.place_name(Vector2(p.global_position.x, p.global_position.z), TranslationServer.get_locale().begins_with("ar"))
+		if name != _where_name:
+			_where_name = name
+			_where.text = name
+			_where.modulate.a = 0.0
+	_where.modulate.a = minf(_where.modulate.a + dt / 0.4, 1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -2387,6 +2387,83 @@ func _grass() -> Array[Transform3D]:
 	return xforms
 
 
+## The name of the place at `p`, as the phone shooters name it under the minimap: a named
+## landmark (a mosque, a fort, a souq, a palace...) when `p` is in it or within 8 m of it, else the
+## named street whose middle is nearest within its half width plus 6 m, else "". Arabic or English
+## (the other when one is missing); a bare Riyadh street name gets "شارع" before it.
+func place_name(p: Vector2, arabic: bool) -> String:
+	if _place_cells.is_empty():
+		_index_places()
+	var best := ""
+	var best_d := INF
+	var key := Vector2i(floori(p.x / 20.0), floori(p.y / 20.0))
+	for e: Array in _place_cells.get(key, []):
+		var d: float
+		if e[0] == "b":
+			var poly: PackedVector2Array = e[1]
+			d = 0.0 if Geometry2D.is_point_in_polygon(p, poly) else _edge_distance(p, poly)
+			if d > 8.0:
+				continue
+			d -= 100.0
+		else:
+			d = Geometry2D.get_closest_point_to_segment(p, e[1], e[2]).distance_to(p)
+			if d > float(e[3]) + 6.0:
+				continue
+		if d < best_d:
+			best_d = d
+			var ar: String = e[4]
+			var en: String = e[5]
+			best = (ar if ar != "" else en) if arabic else (en if en != "" else ar)
+	return best.replace("\u200f", "").strip_edges()
+
+
+## Named landmarks and street segments by 20 m cell (with a margin), for place_name.
+var _place_cells := {}
+
+
+func _index_places() -> void:
+	_place_cells = {"_": []}
+	var add := func(lo: Vector2, hi: Vector2, entry: Array) -> void:
+		for cx in range(floori(lo.x / 20.0), floori(hi.x / 20.0) + 1):
+			for cy in range(floori(lo.y / 20.0), floori(hi.y / 20.0) + 1):
+				var k := Vector2i(cx, cy)
+				if not _place_cells.has(k):
+					_place_cells[k] = []
+				(_place_cells[k] as Array).append(entry)
+	for b: Dictionary in data["buildings"]:
+		var ar := String(b.get("name_ar", ""))
+		var en := String(b.get("name", ""))
+		if ar == "" and en == "":
+			continue
+		var poly := _poly(b["poly"])
+		var r := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			r = r.expand(q)
+		add.call(r.position - Vector2(8, 8), r.end + Vector2(8, 8), ["b", poly, null, 0.0, ar, en])
+	for s: Dictionary in data["streets"]:
+		var ar := String(s.get("name_ar", ""))
+		var en := String(s.get("name", ""))
+		if ar == "" and en == "":
+			continue
+		# Riyadh's street names come bare ("الثميري"): as on its signs, "شارع الثميري".
+		if ar != "" and not (ar.begins_with("شارع") or ar.begins_with("سوق") or ar.begins_with("طريق") or ar.begins_with("حارة") or ar.begins_with("ممر") or ar.begins_with("ساحة") or ar.begins_with("ميدان")):
+			ar = "شارع " + ar
+		var half: float = float(s["width"]) * 0.5
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var c := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var m := Vector2(half + 6.0, half + 6.0)
+			add.call(a.min(c) - m, a.max(c) + m, ["s", a, c, half, ar, en])
+
+
+static func _edge_distance(p: Vector2, poly: PackedVector2Array) -> float:
+	var best := INF
+	for i in poly.size():
+		best = minf(best, Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]).distance_to(p))
+	return best
+
+
 ## True when a building's wall is within `r` of `p` (outside it).
 func _near_building(p: Vector2, r: float) -> bool:
 	for k in 8:

@@ -2896,3 +2896,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - docs/shots/rifle_hold_after.png: standing at the low ready, and raised.
 - Tests: unit 127/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — The place's name on the minimap (as CoD Mobile)
+
+- CoD Mobile names where you are under the minimap. `CityMap.place_name` names the spot from the real map data:
+  - A named landmark (mosque, fort, souq, palace...) when you are in it or within 8 m of it.
+  - Else the named street whose middle is nearest, within its half width plus 6 m.
+  - Arabic, or English when there is no Arabic name. Riyadh's bare street names get "شارع" before them, as on its signs.
+  - Looked up through a 20 m cell index, twice a second.
+- `RangeHud` shows it on a dark strip along the minimap's foot, fading in on a change. Under the minimap it ran into the phone's aim button.
+- City test, per district: street points within 100 m of the fighting's middle that get a name — Riyadh 89/94, Cairo 109/109, Damascus 33/45, Dubai 34/85, Abu Dhabi 78/99. Inside a named mosque or fort its own name comes first:
+  - "جامع الإمام تركي بن عبد الله", "مسجد الحسين", "قصر العظم", "مسجد دبي الكبير"
+  - Abu Dhabi's "Sheikh Khalifa Mosque" has no Arabic name in the data, so it shows in English.
+- Shots (Riyadh, the palm street, phone layout): docs/shots/place_name_before.png and docs/shots/place_name_after.png ("شارع الإمام تركي بن عبدالله").
+- Tests: unit 127/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

@@ -303,6 +303,7 @@ func _run() -> void:
 		_townsfolk_take_shelter(c, name)
 		await _tpp_by_wall(c, name)
 		_furniture_in_rooms(c, name)
+		_place_names(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
 		var tufts: Array = c._grass()
@@ -336,6 +337,37 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## Names under the minimap: on the street points of the fighting area, most are named (a street or
+## a landmark), and in the middle of a named landmark its own name comes first.
+func _place_names(c: Node, name: String) -> void:
+	var centre: Vector2 = c.play_centre()
+	var tried := 0
+	var named := 0
+	var sample := ""
+	for w: Vector3 in c.waypoints:
+		if Vector2(w.x, w.z).distance_to(centre) > 100.0:
+			continue
+		tried += 1
+		var n: String = c.place_name(Vector2(w.x, w.z), true)
+		if n != "":
+			named += 1
+			if sample == "":
+				sample = n
+	var landmark := ""
+	var got := ""
+	for b: Dictionary in c.data["buildings"]:
+		if String(b.get("name_ar", "")) != "" and String(b["kind"]) in ["mosque", "fort"]:
+			var poly: PackedVector2Array = c._poly(b["poly"])
+			var tri := Geometry2D.triangulate_polygon(poly)
+			if tri.size() < 3:
+				continue
+			var inner := (poly[tri[0]] + poly[tri[1]] + poly[tri[2]]) / 3.0
+			landmark = String(b["name_ar"]).replace("\u200f", "").strip_edges()
+			got = c.place_name(inner, true)
+			break
+	check(tried > 0 and named >= tried * 0.4 and (landmark == "" or got == landmark), "%s: places have names under the minimap (%d of %d street points near the fighting named, e.g. \"%s\"; inside \"%s\": \"%s\")" % [name, named, tried, sample, landmark, got])
 
 
 ## The open houses' furniture (laid out by hand here: the server's build has none): every cushion
