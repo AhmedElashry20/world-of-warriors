@@ -413,6 +413,12 @@ func _process(dt: float) -> void:
 			# side wall as well as the far one.
 			_r.set("_look_yaw", atan2(-dir17.x, -dir17.z) + deg_to_rad(float(GameState.cli.get("hitch-room-turn", 35.0))))
 			_r.set("_look_pitch", -0.32)
+	# --wow-hitch-noshadows=<s>: at that time real-time shadows go off (the setting, not saved).
+	if GameState.cli.has("hitch-noshadows"):
+		var ns := float(GameState.cli["hitch-noshadows"])
+		if _t >= ns and _t - dt < ns:
+			Settings.shadows = false
+			Settings.changed.emit()
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

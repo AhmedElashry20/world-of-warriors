@@ -36,6 +36,21 @@ func _ready() -> void:
 	gfx.item_selected.connect(func(i: int) -> void: Settings.set_value("graphics", i))
 	gfx_row.add_child(gfx)
 	_gfx = gfx
+	# Frame-rate cap, shadows and explosion shake (as Call of Duty Mobile's graphics page).
+	var fps_row := _row("settings.max_fps")
+	var fps := OptionButton.new()
+	for n: int in Settings.FPS_CHOICES:
+		fps.add_item(tr("settings.fps_none") if n == 0 else str(n))
+	fps.selected = Settings.FPS_CHOICES.find(Settings.max_fps)
+	fps.item_selected.connect(func(i: int) -> void: Settings.set_value("max_fps", Settings.FPS_CHOICES[i]))
+	fps_row.add_child(fps)
+	for pair: Array in [["settings.shadows", "shadows", Settings.shadows], ["settings.screen_shake", "screen_shake", Settings.screen_shake]]:
+		var cb := CheckButton.new()
+		cb.text = tr(pair[0])
+		cb.button_pressed = pair[2]
+		var key: String = pair[1]
+		cb.toggled.connect(func(on: bool) -> void: Settings.set_value(key, on))
+		add_child(cb)
 
 	_sens = _slider("settings.mouse_sensitivity", 0.05, 1.0, 0.01, Settings.mouse_sensitivity, "mouse_sensitivity")
 	_fov = _slider("settings.fov", 60.0, 100.0, 1.0, Settings.fov, "fov")

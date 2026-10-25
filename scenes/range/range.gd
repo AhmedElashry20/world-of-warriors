@@ -1740,7 +1740,7 @@ func _explode_fx(gid: int, at: Vector3) -> void:
 	_fx.explosion(at)
 	if local_player and local_player.alive:
 		var d := local_player.global_position.distance_to(at)
-		if d < 30.0:
+		if d < 30.0 and Settings.screen_shake:
 			local_player.kick(deg_to_rad(lerpf(7.0, 0.4, d / 30.0)))
 		if d < GrenadeSim.OUTER + 1.0:
 			hurt_from = at

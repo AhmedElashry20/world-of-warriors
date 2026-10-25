@@ -46,7 +46,7 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 	vp.msaa_3d = t["msaa"]
 	vp.mesh_lod_threshold = t["lod"]
 	if sun:
-		sun.shadow_enabled = t["shadows"] > 0.0
+		sun.shadow_enabled = t["shadows"] > 0.0 and Settings.shadows
 		sun.directional_shadow_max_distance = maxf(t["shadows"], 1.0)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if t["splits"] == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_blend_splits = level >= HIGH

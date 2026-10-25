@@ -2847,3 +2847,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - No still picture shows it (it is in the motion); the numbers above are the check.
 - Tests: unit 125/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Frame-rate cap, shadows and explosion shake on the graphics page (as CoD Mobile)
+
+- From CoD Mobile's graphics page (docs/REFERENCE_GAMES.md), three new settings, saved with the others:
+  - "عدد الإطارات" (frame rate): no limit, 30 or 60, as `Engine.max_fps`. A cap steadies a phone and saves its battery; a value not offered falls back to none.
+  - "الظلال" (shadows): off turns the sun's real-time shadows off whatever the graphics tier, applied at once in a match (`Quality.apply`).
+  - "اهتزاز الشاشة مع الانفجار" (shake on explosions): off keeps the view still when a grenade or a shell goes off near.
+- Riyadh, the palm street, desktop: 81 fps with shadows (medium tier), 114 fps with them off.
+  Shots: docs/shots/shadows_on.png and docs/shots/shadows_off.png; the settings page before and
+  after: docs/shots/gfx_options_before.png / _after.png. Tool flag `--wow-hitch-noshadows=<s>`.
+- An on/off toggle in this theme reads as a pill with an amber frame when on, and a dot when off
+  (checked with both directions drawn side by side; the new toggles show on, as their defaults).
+- Unit test test_graphics_options:
+  - A 30 fps cap reaches the engine; 45 (not offered) falls back to none.
+  - High graphics with shadows on casts them; with shadows off it casts none.
+- Tests: unit 127/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
