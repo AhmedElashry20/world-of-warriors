@@ -41,6 +41,14 @@ var _play_centre := Vector2.ZERO
 var props := {}
 ## Where palms and lamps stand (their trunks are solid).
 var _prop_spots := PackedVector2Array()
+## The open houses' furniture (clients): floor cushions with back rests along the walls, and the
+## rugs, as transforms and colours for _instances (see _furnish).
+var _cushions: Array[Transform3D] = []
+var _cushion_colours: Array[Color] = []
+var _rugs: Array[Transform3D] = []
+var _rug_colours: Array[Color] = []
+## How many cushions and rugs the open houses got (clients; for the tests).
+var furniture := {"cushions": 0, "rugs": 0}
 var _props_grid := {}
 ## The city walls' segments [a, b, bounds], for _near_wall.
 var _wall_segs: Array = []
@@ -130,6 +138,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	_play_centre = _densest_square()
 	_ground()
 	_buildings()
+	if not server_only:
+		_furniture_meshes()
 	_walls()
 	if not server_only:
 		_streets()
@@ -734,6 +744,8 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		_stair_steps(st, faces, stair, ceil_y)
 	_add_house_spots(poly, door, stair, ceil_y, levels, h, to_roof)
 	if st:
+		_furnish(poly, door, stair)
+	if st:
 		var ring := Geometry2D.offset_polygon(poly, -0.25)
 		if ring.size() == 1:
 			var ip: PackedVector2Array = ring[0]
@@ -774,6 +786,171 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 			continue
 		out.append([t, y0, float(w[1]), float(w[0])])
 	return out
+
+
+## Furnishes an open house's ground floor as a majlis: floor cushions with back rests along each
+## wall long enough (2 m) but the doorway's and the stair's, 0.6 m clear of the corners; and a rug
+## in the middle of the room, half its size or less. Seen only (no collision): nobody is held up
+## and the room's middle, where the townspeople shelter, stays open to walk through. Houses over
+## 250 m2 (whole blocks) get none. Colours: one fabric a house, one rug a house, from palettes.
+func _furnish(poly: PackedVector2Array, door: int, stair: Dictionary) -> void:
+	if absf(_area(poly)) > 250.0:
+		return
+	var inner_rooms := Geometry2D.offset_polygon(poly, -0.05)
+	if inner_rooms.size() != 1:
+		return
+	var room: PackedVector2Array = inner_rooms[0]
+	var h := hash(Vector2i(roundi(poly[0].x * 10.0), roundi(poly[0].y * 10.0)))
+	var fabrics := [Color(0.78, 0.16, 0.12), Color(0.62, 0.1, 0.16), Color(0.26, 0.46, 0.3), Color(0.86, 0.6, 0.2), Color(0.26, 0.34, 0.62)]
+	var fabric: Color = fabrics[h % fabrics.size()]
+	var stair_wall := (door + 2) % 4 if not stair.is_empty() else -1
+	var n := poly.size()
+	for i in n:
+		if i == door or i == stair_wall:
+			continue
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := a.distance_to(b)
+		if edge < 2.0:
+			continue
+		var dir := (b - a) / edge
+		var inward := Vector2(-dir.y, dir.x)
+		var count := int((edge - 1.2) / 1.02)
+		var start := (edge - count * 1.02) * 0.5 + 0.51
+		for k in count:
+			# 0.08 m off the wall: inside the room shrunk by 0.05 m, which the corners are tested
+			# against (at 0.03 m every cushion's back corners fell outside it).
+			var mid := a + dir * (start + k * 1.02) + inward * 0.08
+			# All four corners of the cushion inside the room (an L-shaped house's inner corner).
+			var ok := true
+			for c: Vector2 in [mid + dir * 0.5, mid - dir * 0.5, mid + dir * 0.5 + inward * 0.72, mid - dir * 0.5 + inward * 0.72]:
+				if not Geometry2D.is_point_in_polygon(c, room):
+					ok = false
+					break
+			if not ok:
+				continue
+			var basis := Basis(Vector3(dir.x, 0, dir.y), Vector3.UP, Vector3(inward.x, 0, inward.y))
+			_cushions.append(Transform3D(basis, Vector3(mid.x, 0.0, mid.y)))
+			_cushion_colours.append(fabric.lightened(float((h / 7 + k) % 3) * 0.05))
+	# The rug: on the room's longest wall's line, in the middle, half the room's size or less.
+	var long := _longest_edge(poly)
+	var la := poly[long]
+	var lb := poly[(long + 1) % n]
+	var along := (lb - la).normalized()
+	var across := Vector2(-along.y, along.x)
+	var c := _centroid(poly)
+	if not Geometry2D.is_point_in_polygon(c, room):
+		return
+	var half_l := 0.0
+	var half_w := 0.0
+	for p in poly:
+		half_l = maxf(half_l, absf((p - c).dot(along)))
+		half_w = maxf(half_w, absf((p - c).dot(across)))
+	var size := Vector2(minf(half_l * 0.9, 2.2), minf(half_w * 0.8, 1.5))
+	if size.x < 0.7 or size.y < 0.5:
+		return
+	for q: Vector2 in [c + along * size.x + across * size.y, c - along * size.x + across * size.y, c + along * size.x - across * size.y, c - along * size.x - across * size.y]:
+		if not Geometry2D.is_point_in_polygon(q, room):
+			return
+	var rb := Basis(Vector3(along.x, 0, along.y) * size.x * 2.0, Vector3.UP, Vector3(across.x, 0, across.y) * size.y * 2.0)
+	_rugs.append(Transform3D(rb, Vector3(c.x, 0.0, c.y)))
+	var rugs := [Color(1, 1, 1), Color(0.9, 0.85, 0.8), Color(0.8, 0.9, 1.0), Color(1.0, 0.92, 0.75)]
+	_rug_colours.append(rugs[(h / 11) % rugs.size()])
+
+
+## The furniture's meshes, drawn once with every house's cushions and rugs.
+func _furniture_meshes() -> void:
+	furniture = {"cushions": _cushions.size(), "rugs": _rugs.size()}
+	_instances(_cushion_mesh(), _cushions, 45.0, true, 0.0, _cushion_colours)
+	_instances(_rug_mesh(), _rugs, 45.0, false, 0.0, _rug_colours)
+
+
+## A floor cushion 1 m long against a wall (the wall along local z 0, the room towards +z): a
+## seat 0.7 m deep and 0.14 m high and a back rest 0.2 m deep up to 0.55 m, the sides a shade
+## darker. White: the instance colour is the fabric.
+static func _cushion_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/maps/furniture.gdshader")
+	st.set_material(mat)
+	_box(st, Vector3(-0.49, 0.0, 0.0), Vector3(0.49, 0.14, 0.7), Color(0.95, 0.95, 0.95))
+	_box(st, Vector3(-0.47, 0.14, 0.02), Vector3(0.47, 0.55, 0.22), Color(0.85, 0.85, 0.85))
+	return st.commit()
+
+
+## A rug 1 x 1 m (scaled by its transform) lying on the floor, our own sadu-style weave.
+static func _rug_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/maps/furniture.gdshader")
+	mat.set_shader_parameter("weave", _rug_texture())
+	st.set_material(mat)
+	var q := [[Vector3(-0.5, 0.012, -0.5), Vector2(0, 0)], [Vector3(0.5, 0.012, -0.5), Vector2(1, 0)], [Vector3(0.5, 0.012, 0.5), Vector2(1, 1)], [Vector3(-0.5, 0.012, 0.5), Vector2(0, 1)]]
+	for idx in [0, 2, 1, 0, 3, 2]:
+		st.set_normal(Vector3.UP)
+		st.set_color(Color.WHITE)
+		st.set_uv(q[idx][1])
+		st.add_vertex(q[idx][0])
+	return st.commit()
+
+
+## A box from `lo` to `hi`, its faces shaded a little by which way they face.
+static func _box(st: SurfaceTool, lo: Vector3, hi: Vector3, col: Color) -> void:
+	var faces := [
+		[Vector3.UP, [Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)]],
+		[Vector3.BACK, [Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, lo.y, hi.z)]],
+		[Vector3.FORWARD, [Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, lo.y, lo.z)]],
+		[Vector3.RIGHT, [Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, lo.y, lo.z)]],
+		[Vector3.LEFT, [Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, lo.y, hi.z)]],
+	]
+	for f: Array in faces:
+		var nrm: Vector3 = f[0]
+		var v: Array = f[1]
+		var shade := 1.0 if nrm == Vector3.UP else 0.82
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(nrm)
+			st.set_color(Color(col.r * shade, col.g * shade, col.b * shade))
+			st.add_vertex(v[idx])
+
+
+## Our own weave in the sadu manner: a red ground, black and white bands at both ends, a row of
+## diamonds down the middle and small ticks between.
+static func _rug_texture() -> ImageTexture:
+	var w := 64
+	var hgt := 128
+	var img := Image.create(w, hgt, false, Image.FORMAT_RGBA8)
+	var red := Color(0.56, 0.12, 0.1)
+	var black := Color(0.08, 0.06, 0.06)
+	var white := Color(0.88, 0.84, 0.76)
+	var ochre := Color(0.78, 0.55, 0.2)
+	for y in hgt:
+		for x in w:
+			var col := red
+			var band := mini(y, hgt - 1 - y)
+			if band < 4:
+				col = black
+			elif band < 8:
+				col = white if (x / 4) % 2 == 0 else black
+			elif band < 12:
+				col = black
+			else:
+				# Diamonds down the middle, 32 px tall.
+				var dy := absf(float((y - 12) % 32) - 16.0)
+				var dx := absf(float(x) - w * 0.5)
+				var d := dx + dy
+				if d < 10.0:
+					col = white if d < 6.0 else black
+					if d < 2.5:
+						col = ochre
+				elif (x < 8 or x >= w - 8) and (y / 4) % 2 == 0:
+					col = white
+			# A little unevenness in the wool.
+			var j := float(hash(Vector2i(x, y)) % 100) / 100.0 * 0.08
+			img.set_pixel(x, y, col.darkened(j))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## Places inside an open house for bots to hold, and the way in to each: the middle of the
@@ -2221,23 +2398,31 @@ func _near_building(p: Vector2, r: float) -> bool:
 
 ## `vary`: each instance's colour darkened or warmed by up to this share (from its position), so a
 ## row of palms or a field of tufts is not one copy over and over.
-func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0) -> void:
+## `colours`: each instance's colour, given (overrides `vary`).
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = []) -> void:
 	var chunks := {}
-	for x in xforms:
+	var tints := {}
+	for i in xforms.size():
+		var x := xforms[i]
 		var key := Vector2i(floori(x.origin.x / CHUNK), floori(x.origin.z / CHUNK))
 		if not chunks.has(key):
 			chunks[key] = []
+			tints[key] = []
 		(chunks[key] as Array).append(x)
+		if i < colours.size():
+			(tints[key] as Array).append(colours[i])
 	for key: Vector2i in chunks:
 		var list: Array = chunks[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = vary > 0.0
+		mm.use_colors = vary > 0.0 or not colours.is_empty()
 		mm.mesh = mesh
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
-			if vary > 0.0:
+			if not colours.is_empty():
+				mm.set_instance_color(i, (tints[key] as Array)[i])
+			elif vary > 0.0:
 				var o: Vector3 = (list[i] as Transform3D).origin
 				var h := hash(Vector2i(roundi(o.x * 7.0), roundi(o.z * 7.0)))
 				var dark := float(h % 100) / 100.0 * vary

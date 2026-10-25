@@ -24,6 +24,8 @@ var _started := 0.0
 
 
 var _motion_dt := 0.0
+## --wow-hitch-room: [inside the doorway, the way in].
+var _room_view: Array = []
 ## --wow-hitch-palm: [the palm, where to stand].
 var _palm_view: Array = []
 ## --wow-hitch-wallback: [spot by the wall, the wall's outward normal].
@@ -388,6 +390,29 @@ func _process(dt: float) -> void:
 				var to16 := p0 - p1
 				_r.set("_look_yaw", atan2(-to16.x, -to16.y))
 				_r.set("_look_pitch", 0.32)
+	# --wow-hitch-room=<s>: from that time the host's player stands just inside the doorway of the
+	# open house nearest it (of those with furniture), looking into the room.
+	if GameState.cli.has("hitch-room") and _t >= float(GameState.cli["hitch-room"]):
+		var me17: NetPlayer = _r.get("local_player")
+		var map17: Node = _r.get("map")
+		if me17 and map17 and map17.has_method("shelters"):
+			if _room_view.is_empty():
+				var best17 := INF
+				for sh: Array in map17.shelters():
+					var inn: Vector3 = sh[1][-1]
+					var d17 := inn.distance_to(me17.global_position)
+					var room_size := (sh[0] as Vector3).distance_to(inn)
+					if d17 < best17 and room_size > 1.0:
+						best17 = d17
+						_room_view = [inn, (inn - (sh[1][-2] as Vector3)).normalized()]
+			var at17: Vector3 = _room_view[0]
+			var dir17: Vector3 = _room_view[1]
+			me17.global_position = Vector3(at17.x, 0.1, at17.z) - dir17 * 0.3
+			me17.velocity = Vector3.ZERO
+			# Turned a little to one side (--wow-hitch-room-turn=<degrees>, 35 by default), to see a
+			# side wall as well as the far one.
+			_r.set("_look_yaw", atan2(-dir17.x, -dir17.z) + deg_to_rad(float(GameState.cli.get("hitch-room-turn", 35.0))))
+			_r.set("_look_pitch", -0.32)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

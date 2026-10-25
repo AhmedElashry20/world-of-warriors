@@ -302,6 +302,7 @@ func _run() -> void:
 		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
 		_townsfolk_take_shelter(c, name)
 		await _tpp_by_wall(c, name)
+		_furniture_in_rooms(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
 		var tufts: Array = c._grass()
@@ -335,6 +336,40 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## The open houses' furniture (laid out by hand here: the server's build has none): every cushion
+## and rug wholly inside its house, none in front of a doorway.
+func _furniture_in_rooms(c: Node, name: String) -> void:
+	var outside := 0
+	var by_door := 0
+	for k in (c.entered as Array).size():
+		var poly: PackedVector2Array = c.entered[k]
+		var door: int = c.entered_doors[k]
+		var before: int = (c._cushions as Array).size()
+		var rugs_before: int = (c._rugs as Array).size()
+		c._furnish(poly, door, {})
+		var da := poly[door]
+		var db := poly[(door + 1) % poly.size()]
+		var door_mid := (da + db) * 0.5
+		for i in range(before, (c._cushions as Array).size()):
+			var x: Transform3D = c._cushions[i]
+			for corner: Vector3 in [Vector3(-0.49, 0, 0), Vector3(0.49, 0, 0), Vector3(-0.49, 0, 0.7), Vector3(0.49, 0, 0.7)]:
+				var w := x * corner
+				if not Geometry2D.is_point_in_polygon(Vector2(w.x, w.z), poly):
+					outside += 1
+			if Vector2(x.origin.x, x.origin.z).distance_to(door_mid) < 1.2:
+				by_door += 1
+		for i in range(rugs_before, (c._rugs as Array).size()):
+			var r: Transform3D = c._rugs[i]
+			for corner: Vector3 in [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.5), Vector3(0.5, 0, 0.5), Vector3(-0.5, 0, 0.5)]:
+				var w := r * corner
+				if not Geometry2D.is_point_in_polygon(Vector2(w.x, w.z), poly):
+					outside += 1
+	var n_c: int = (c._cushions as Array).size()
+	var n_r: int = (c._rugs as Array).size()
+	# (At least 5 cushions a house on average: Abu Dhabi has only 2 open houses.)
+	check(n_c >= (c.entered as Array).size() * 5 and outside == 0 and by_door == 0, "%s: the open houses are furnished (%d cushions, %d rugs in %d houses; %d corners outside a house, %d cushions by a doorway)" % [name, n_c, n_r, (c.entered as Array).size(), outside, by_door])
 
 
 ## The third-person camera by a house: with the player's back to an open house's wall it stays on

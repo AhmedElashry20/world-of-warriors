@@ -2811,3 +2811,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 123/0, CITY 96/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
 - Installed on the phone at about 22:35.
+
+### Same day — Furnished houses: a majlis of floor cushions and a rug (the owner: "the houses look empty")
+
+- `CityMap._furnish` furnishes each open house's ground floor:
+  - Floor cushions with back rests along every wall 2 m or longer, but the doorway's and the stair's, 0.6 m clear of the corners, each wholly inside the room.
+  - A rug in the middle, half the room or less: `_rug_texture`, our own weave in the sadu manner (a red ground, black and white bands, diamonds).
+  - One fabric a house (red, maroon, green, saffron or blue); houses over 250 m2 (whole blocks) get none.
+  - Seen only (no collision), so nobody is held up and the room's middle, where the townspeople shelter, stays open.
+  - Clients only, drawn to 45 m, as MultiMeshes.
+  - `furniture.gdshader` gives them the bounced light the walls inside get (`bounce` 0.9), since a red cushion in a shaded room read as brown or black.
+  - The first run placed no cushions: they stood 0.03 m off the wall, outside the room shrunk by 0.05 m that their corners are tested against. Now 0.08 m.
+- Counts: Riyadh 792 cushions / 21 rugs, Cairo 3681 / 151, Damascus 2437 / 85, Dubai 1010 / 38, Abu Dhabi 45 / 2 (2 open houses).
+  These are laid out in the city test without stairs; in a game the stair walls have none.
+- Shots: docs/shots/room_riyadh_before.png / _after.png and docs/shots/room_cairo_before.png / _after.png
+  (inside the doorway of the nearest open house, tool flag `--wow-hitch-room=<s>`, `--wow-hitch-room-turn=<deg>`).
+- City test: every cushion's and rug's corners are inside its house, no cushion is within 1.2 m of a doorway, and there are at least 5 cushions a house on average.
+- Tests: unit 123/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
