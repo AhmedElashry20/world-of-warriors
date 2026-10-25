@@ -2558,4 +2558,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Layout editor (settings, "move the buttons"): every button shown; drag one anywhere; save keeps
   it (Settings.touch_layout, checked to stay on screen), "default layout" puts them back.
 - Still open from the owner: "the houses look empty" (next, with the city detail).
-- Tests: unit 118/0, NET 49/0, MATCH 27/0; autoplay with --wow-touch PASS.
+- Tests: unit 118/0, MATCH 27/0; autoplay with --wow-touch PASS. NET: the first run after the
+  commit had one failure, "client prediction agrees with the server while moving", with the
+  machine at load average 134 (other programs); two reruns right after: 49/0 and 49/0. (This entry
+  first said NET 49/0 before that run was read; corrected.)
