@@ -2768,3 +2768,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   Today's changes cost about 1.8 fps at this state, about 10%: the grass about 1.2, the rest about 0.6.
 - To measure again once the phone is charged. If the grass's share still shows, the low setting's 35% density can go lower.
 - The current build is back on the phone.
+
+### Same day — Third-person camera by a wall (the owner: "houses sometimes show from inside")
+
+- The owner: "the houses sometimes show from inside while I am outside". Not yet seen happen:
+  - A 75 s recording of the owner's phone showed it standing in the open.
+  - Neither the walls' winding (footprints are made counter-clockwise) nor culling (the inside faces only face inward) explains it.
+- The case reproduced: the third-person camera with the player's back to a house wall (tool flag `--wow-hitch-wallback=<s>`).
+  - The old camera put itself 0.25 m short of the ray's hit but at least 0.2 m out.
+  - Backed against a wall, that left it inside the player's head: the shot shows the inside of the helmet.
+- First fix tried: a ball swept instead of the ray. It slipped through the houses' thin walls, and the shot showed the room behind the wall. Dropped.
+- Now:
+  - Five rays (the middle and four 0.15 m round it); the camera stops 0.3 m short of the nearest wall they meet, with no minimum.
+  - When a wall pulls it within 0.6 m of the eyes, the view is shown as first person: the own body hidden, the weapon in view.
+  - Shots: docs/shots/tpp_wall_before.png (inside the helmet) and docs/shots/tpp_wall_after.png (first person, outside).
+- New CITY checks, per district:
+  - Back to an open house's wall, the camera stays outside it: 0.32 m in front of the wall.
+  - Out in the open it sits back over the shoulder: 3.1-3.2 m.
+  - The old code passes the wall check too (0.18 m in front), so this case is not the owner's.
+- That stays open: the owner is asked for a screenshot when it happens.
+- Tests: unit 123/0, CITY 96/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

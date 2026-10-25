@@ -24,6 +24,8 @@ var _started := 0.0
 
 
 var _motion_dt := 0.0
+## --wow-hitch-wallback: [spot by the wall, the wall's outward normal].
+var _wall_spot: Array = []
 ## --wow-hitch-steps: where the host stands, and the loudest the SFX bus got [enemy, own].
 var _steps_home := Vector3.INF
 var _steps_peak := [-200.0, -200.0]
@@ -332,6 +334,30 @@ func _process(dt: float) -> void:
 				_steps_peak[phase] = maxf(_steps_peak[phase], peak)
 		if _t >= t0 + 9.0 and _t - dt < t0 + 9.0:
 			print("HITCH steps: loudest on the SFX bus, an enemy sprinting 10 m off: %.1f dB; the player's own sprint: %.1f dB" % [_steps_peak[0], _steps_peak[1]])
+	# --wow-hitch-wallback=<s>: from that time the host's player stands with its back to the wall
+	# of the open house nearest it (beside the doorway, as close as its body lets it), facing out
+	# (to look at the third-person camera by a wall). --wow-hitch-wallback-lean=1 leans too.
+	if GameState.cli.has("hitch-wallback") and _t >= float(GameState.cli["hitch-wallback"]):
+		var me15: NetPlayer = _r.get("local_player")
+		var map15: Node = _r.get("map")
+		if me15 and map15 and map15.has_method("shelters"):
+			if _wall_spot.is_empty():
+				var best15 := INF
+				for sh: Array in map15.shelters():
+					var o: Vector3 = sh[1][-2]
+					var inn: Vector3 = sh[1][-1]
+					var d15 := o.distance_to(me15.global_position)
+					if d15 < best15:
+						best15 = d15
+						var n15 := (o - inn).normalized()
+						var mid15 := o - n15 * 1.5
+						var along15 := Vector3(-n15.z, 0, n15.x)
+						_wall_spot = [mid15 + along15 * 1.5 + n15 * (NetPlayer.RADIUS + 0.02), n15]
+			var at15: Vector3 = _wall_spot[0]
+			var n16: Vector3 = _wall_spot[1]
+			me15.global_position = Vector3(at15.x, me15.global_position.y, at15.z)
+			_r.set("_look_yaw", atan2(-n16.x, -n16.z))
+			_r.set("_look_pitch", -0.1)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

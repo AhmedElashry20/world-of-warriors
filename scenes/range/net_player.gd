@@ -114,6 +114,9 @@ var camera_held := false
 ## view; aiming pulls it into the eyes. Presentation only: shots still leave from the eyes.
 var third_person := false
 var _tpp := 0.0
+## Third person with the camera pulled in to the head by a wall behind: shown as first person
+## (the own body hidden, the weapon in view) rather than from inside the head.
+var _tpp_close := false
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
 var _smooth := Vector3.ZERO
@@ -507,7 +510,7 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
-	_visual.visible = (alive or _down) and (not is_local or _tpp > 0.5) and not replay_hidden
+	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
 	var tpp_want := 1.0 if third_person and alive and weapon.ads < 0.4 and not camera_held else 0.0
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
@@ -534,7 +537,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not camera_held and _tpp < 0.5 and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		viewmodel.visible = alive and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it
@@ -635,11 +638,27 @@ func _set_down(down: bool) -> void:
 func _place_tpp_camera() -> void:
 	var eye := global_position + camera.position
 	var want := camera.basis * TPP_OFFSET * ease(_tpp, -1.6)
-	var q := PhysicsRayQueryParameters3D.create(eye, eye + want * 1.1, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty():
-		want = want.normalized() * maxf(eye.distance_to(hit["position"]) - 0.25, 0.2)
-	camera.position += want
+	var reach := want.length()
+	if reach < 0.01:
+		return
+	# Five rays from the eyes towards the spot over the shoulder (the middle and four 0.15 m round
+	# it, so the view does not graze a wall beside the line); the camera stops 0.3 m short of
+	# the nearest wall they meet. (It was one ray, and then at least 0.2 m out whatever the wall's
+	# distance; a ball swept instead slipped through the houses' thin walls into the rooms.)
+	var dir := want / reach
+	var side := dir.cross(Vector3.UP).normalized() if absf(dir.y) < 0.95 else Vector3.RIGHT
+	var up := side.cross(dir)
+	var space := get_world_3d().direct_space_state
+	var nearest := reach + 0.3
+	for off: Vector3 in [Vector3.ZERO, side * 0.15, -side * 0.15, up * 0.15, -up * 0.15]:
+		var q := PhysicsRayQueryParameters3D.create(eye + off, eye + off + dir * (reach + 0.3), 1)
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			nearest = minf(nearest, (eye + off).distance_to(hit["position"]))
+	var out := clampf(nearest - 0.3, 0.0, reach)
+	_tpp_close = _tpp > 0.5 and out < 0.6
+	camera.position += dir * out
 
 
 func set_third_person(on: bool) -> void:

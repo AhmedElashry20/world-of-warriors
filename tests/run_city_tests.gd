@@ -301,6 +301,7 @@ func _run() -> void:
 			prev = q
 		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
 		_townsfolk_take_shelter(c, name)
+		await _tpp_by_wall(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
 		var tufts: Array = c._grass()
@@ -334,6 +335,58 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## The third-person camera by a house: with the player's back to an open house's wall it stays on
+## the street side (it does not show the room behind the wall); out in the open it sits well back
+## over the shoulder.
+func _tpp_by_wall(c: Node, name: String) -> void:
+	var sh: Array = c.shelters()
+	if sh.is_empty():
+		return
+	var o: Vector3 = sh[0][1][-2]
+	var inn: Vector3 = sh[0][1][-1]
+	var n := (o - inn).normalized()
+	# On the wall: the way in starts 1.5 m out from the doorway's middle.
+	var mid := o - n * 1.5
+	var along := Vector3(-n.z, 0, n.x)
+	var p: Node = load("res://scenes/range/net_player.gd").new()
+	p.setup(81, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), true)
+	c.add_child(p)
+	p.set_third_person(true)
+	# As close as a body stands (its capsule's radius out), beside the doorway.
+	var spot := mid + along * 1.5 + n * (float(load("res://scenes/range/net_player.gd").RADIUS) + 0.02)
+	p.yaw = atan2(-n.x, -n.z)
+	for i in 90:
+		p.global_position = Vector3(spot.x, 0.05, spot.z)
+		p.velocity = Vector3.ZERO
+		await physics_frame
+		await process_frame
+	var cam: Vector3 = p.camera.global_position
+	# Which side of the wall's plane the camera is on (the wall runs through `mid`).
+	var side := (cam - mid).dot(n)
+	var body: Vector3 = p.global_position
+	check(side > 0.05, "%s: back to a house's wall, the third-person camera stays outside it (%.2f m in front of the wall; the body %.2f m)" % [name, side, (body - mid).dot(n)])
+	# Out in the open (the street point farthest from any building nearby): well back.
+	var open := Vector3.INF
+	for w: Vector3 in c.waypoints:
+		var clear := true
+		for k in 12:
+			var q := Vector2(w.x, w.z) + Vector2.from_angle(k * TAU / 12.0) * 4.0
+			if c.inside_depth(q) > 0.0:
+				clear = false
+				break
+		if clear:
+			open = w
+			break
+	if open != Vector3.INF:
+		for i in 60:
+			p.global_position = open + Vector3(0, 0.05, 0)
+			p.velocity = Vector3.ZERO
+			await physics_frame
+			await process_frame
+		check(p.camera.position.length() > 2.0, "%s: in the open the third-person camera sits back over the shoulder (%.2f m from the body's centre)" % [name, p.camera.position.length()])
+	p.queue_free()
 
 
 ## Gunfire sends the townspeople near it into the open houses (through the doorways, not the
