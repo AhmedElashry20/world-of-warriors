@@ -65,10 +65,11 @@ func test_city_traffic() -> void:
 	damascus.free()
 
 
-## The ambience loops run over their whole length (the data is compressed: its byte count is not
-## the sample count).
+## The ambience loops run over their whole length, set where they are imported (uncompressed).
 func test_loops_cover_the_whole_file() -> void:
 	for path: String in [Ambience.WIND, Ambience.CROWD, Ambience.TRAFFIC]:
 		var w := Ambience.looped(path) as AudioStreamWAV
 		var samples := int(round(w.get_length() * w.mix_rate))
-		check(w.loop_end == samples, "%s loops to its end (%d of %d samples)" % [path.get_file(), w.loop_end, samples])
+		# The last sample's index, inside the data: the sample count itself (as it was set at run
+		# time) is one past the end, and an Android phone's mixer crashed reading there.
+		check(w.loop_end == samples - 1 and w.loop_begin == 0, "%s loops over the whole file, its end inside the data (%d of %d samples)" % [path.get_file(), w.loop_end, samples])

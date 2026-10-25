@@ -22,6 +22,19 @@ const TIERS := [
 ]
 
 
+## Phones and tablets: the 3D scene is drawn at about MOBILE_WIDTH pixels across whatever the
+## screen (a 2460-pixel phone screen drawn in full held a Tecno Spark 20 Pro to 25 fps); the HUD
+## stays sharp. 1 elsewhere.
+const MOBILE_WIDTH := 1280.0
+
+
+static func screen_factor() -> float:
+	if not OS.has_feature("mobile"):
+		return 1.0
+	var w := float(DisplayServer.window_get_size().x)
+	return clampf(MOBILE_WIDTH / maxf(w, 1.0), 0.35, 1.0) / float(TIERS[LOW]["scale"]) if w > MOBILE_WIDTH else 1.0
+
+
 static func tier(level: int) -> Dictionary:
 	return TIERS[clampi(level, 0, TIERS.size() - 1)]
 
@@ -29,7 +42,7 @@ static func tier(level: int) -> Dictionary:
 ## Applies the tier to a viewport, its sun, environment and camera. `haze` may be null.
 static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Environment, haze: Node3D, cam: Camera3D) -> void:
 	var t := tier(level)
-	vp.scaling_3d_scale = clampf(float(t["scale"]) * Settings.render_scale, 0.4, 1.0)
+	vp.scaling_3d_scale = clampf(float(t["scale"]) * Settings.render_scale * screen_factor(), 0.35, 1.0)
 	vp.msaa_3d = t["msaa"]
 	vp.mesh_lod_threshold = t["lod"]
 	if sun:

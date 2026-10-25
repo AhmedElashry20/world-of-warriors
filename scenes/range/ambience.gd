@@ -46,19 +46,12 @@ func _ready() -> void:
 	_wind.play(randf() * 20.0)
 
 
-## A WAV resource set to loop over its whole length (the files are made to loop without a seam).
+## A loop over a whole file (the files are made to loop without a seam). The loop is set where the
+## files are imported (whole length, uncompressed): set here at run time on QOA-compressed data,
+## its end at the sample count, the mixer read past the data and the game crashed on an Android
+## phone (Tecno Spark 20 Pro) as soon as a district's ambience started.
 static func looped(path: String) -> AudioStream:
-	var s: AudioStream = load(path)
-	if s is AudioStreamWAV:
-		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
-		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		w.loop_begin = 0
-		# In samples, from the length: the data is compressed (QOA), so its byte count is not the
-		# sample count (data / 2 put the end at a fifth of the loop: the wind repeated its first
-		# 5 s, and a crowd started past that point ran out and stopped).
-		w.loop_end = int(round(w.get_length() * w.mix_rate))
-		return w
-	return s
+	return load(path)
 
 
 ## "open", "covered" or "inside" for a listener at `at`.

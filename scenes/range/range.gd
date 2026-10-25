@@ -1366,6 +1366,12 @@ func pickup_name_key(kind: int) -> String:
 	return weapon_datas[kind].name_key
 
 
+## A phone's Back button: the pause menu (or back out of it), not leaving the game.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _hud:
+		_hud._set_paused(not _hud._pause.visible)
+
+
 ## Killed (Call of Duty's death screen): the view turns to face whoever did it, while down.
 func _death_cam(dt: float) -> void:
 	if local_player == null or local_player.alive or killed_by == 0 or not players.has(killed_by):

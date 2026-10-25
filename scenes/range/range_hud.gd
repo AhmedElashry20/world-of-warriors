@@ -130,6 +130,8 @@ func _ready() -> void:
 	hp_box.add_child(_helmet_bar)
 	var hint := UIKit.label("range.hint", &"Caption")
 	_hint = hint
+	# (The keys mean nothing on a phone: the on-screen buttons stand in for them.)
+	hint.visible = not TouchControls.wanted()
 	# A dark edge so the pale text still reads over sunlit sand.
 	hint.add_theme_constant_override("outline_size", 4)
 	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))

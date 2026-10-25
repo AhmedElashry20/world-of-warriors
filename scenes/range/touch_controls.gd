@@ -24,6 +24,8 @@ const BUTTONS := [
 	["pause", Vector2(0.965, 0.07), 26.0],
 ]
 
+## The buttons drawn and answering (empty: all of them); life mode shows fewer.
+var shown: Array = []
 ## Movement, -1..1 each (y forward is negative, as the move_forward action).
 var move := Vector2.ZERO
 var aiming := false
@@ -160,8 +162,23 @@ func _drag(finger: int, at: Vector2, relative: Vector2) -> void:
 		_look += Vector2(-relative.x, -relative.y) * k
 
 
+## A jump or a use since the last call (life mode reads them as one press each).
+func take_jump() -> bool:
+	var j := _jump
+	_jump = false
+	return j
+
+
+func take_use() -> bool:
+	var u := _use
+	_use = false
+	return u
+
+
 func _button_at(at: Vector2) -> String:
 	for b: Array in BUTTONS:
+		if not shown.is_empty() and not b[0] in shown:
+			continue
 		var c := Vector2(size.x * b[1].x, size.y * b[1].y)
 		if at.distance_to(c) <= float(b[2]) * _scale() * 1.15:
 			return b[0]
@@ -181,6 +198,8 @@ func _draw() -> void:
 		draw_arc(_stick_origin, STICK_RADIUS * s, 0.0, TAU, 48, edge, 2.0 * s)
 		draw_circle(_stick_origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.35))
 	for b: Array in BUTTONS:
+		if not shown.is_empty() and not b[0] in shown:
+			continue
 		var c := Vector2(size.x * b[1].x, size.y * b[1].y)
 		var r: float = b[2] * s
 		var on: bool = (b[0] == "fire" and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching)

@@ -137,6 +137,7 @@ func _ready() -> void:
 	_cam_hint = UIKit.label("", &"Caption", false)
 	_cam_hint.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(_cam_hint)
+	_cam_hint.visible = not TouchControls.wanted()
 
 	_crosshair = ColorRect.new()
 	_crosshair.color = Color(1, 1, 1, 0.75)

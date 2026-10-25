@@ -10,6 +10,10 @@ const VILLAGE := Vector3(42, 0, -48)
 const OASIS := Vector3(34, 0, 30)
 const ROCK_HILLS := [Vector3(-62, 0, 38), Vector3(70, 0, 52), Vector3(-75, 0, -80)]
 
+## The phone controls (null on a computer), and what they showed last frame.
+var touch: TouchControls
+var _was_firing := false
+var _was_crouching := false
 var player: Player
 var hud: HUD
 var pause_menu: PauseMenu
@@ -72,8 +76,75 @@ func _ready() -> void:
 	Settings.changed.connect(_apply_graphics)
 	_apply_graphics()
 	_update_sky(0.0)
-	if not GameState.cli.has("no-capture"):
+	if TouchControls.wanted():
+		_add_touch()
+	elif not GameState.cli.has("no-capture"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Phones: the on-screen controls of the online range, with life mode's buttons only (strike,
+## jump, crouch, use, pause); the stick and the look drag drive the player through its usual
+## input actions, so walking, running, crouching and using work as on a keyboard.
+func _add_touch() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	touch = TouchControls.new()
+	touch.shown = ["fire", "jump", "crouch", "use", "pause"]
+	layer.add_child(touch)
+	touch.pause_pressed.connect(func() -> void: pause_menu.open())
+	player.touch_mode = true
+
+
+func _process_touch() -> void:
+	if touch == null:
+		return
+	if pause_menu.visible:
+		for a in ["move_left", "move_right", "move_forward", "move_back", "sprint", "attack"]:
+			Input.action_release(a)
+		return
+	var m := touch.move
+	_set_action("move_left", maxf(-m.x, 0.0))
+	_set_action("move_right", maxf(m.x, 0.0))
+	_set_action("move_forward", maxf(-m.y, 0.0))
+	_set_action("move_back", maxf(m.y, 0.0))
+	# Pushed all the way forward: run, as in the phone shooters.
+	_set_action("sprint", 1.0 if m.y < -0.92 else 0.0)
+	_tap("jump", touch.take_jump())
+	_tap("interact", touch.take_use())
+	_tap("attack", touch.firing and not _was_firing)
+	_was_firing = touch.firing
+	if touch.crouching != _was_crouching:
+		_was_crouching = touch.crouching
+		var ev := InputEventAction.new()
+		ev.action = "crouch"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+	player.turn_view(touch.take_look())
+
+
+func _set_action(action: String, strength: float) -> void:
+	if strength > 0.01:
+		Input.action_press(action, strength)
+	elif Input.is_action_pressed(action):
+		Input.action_release(action)
+
+
+## A press this frame and the release the next (a button seen as just pressed once).
+func _tap(action: String, now: bool) -> void:
+	if now:
+		Input.action_press(action)
+		# (Held a moment: the player reads it in its physics step, which may not come this frame.)
+		get_tree().create_timer(0.1).timeout.connect(func() -> void: Input.action_release(action))
+
+
+## A phone's Back button: the pause menu (or back out of it), not leaving the game.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and pause_menu:
+		if pause_menu.visible:
+			pause_menu.close()
+		else:
+			pause_menu.open()
 
 
 func _exit_tree() -> void:
@@ -139,6 +210,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_update_sky(dt)
 	_update_wind_visuals()
+	_process_touch()
 
 
 ## Surface under a point: roads and yards drawn on the sand override the sand collider.

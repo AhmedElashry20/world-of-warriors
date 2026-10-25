@@ -8,6 +8,15 @@ var _mode := ""
 var _confirm_slot := 0
 
 
+## A phone's Back button: out of an open panel, else out of the game.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _content and _content.visible:
+			_content.visible = false
+		else:
+			get_tree().quit()
+
+
 func _ready() -> void:
 	theme = UITheme.get_theme()
 	layout_direction = Control.LAYOUT_DIRECTION_APPLICATION_LOCALE

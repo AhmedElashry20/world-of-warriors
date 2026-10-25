@@ -17,6 +17,9 @@ const TP_SHOULDER := 0.5
 const INTERACT_REACH := 2.4
 const FALL_LIMIT := -30.0
 
+## Played on a phone: the on-screen controls stand in for the mouse (attack without a captured
+## mouse).
+var touch_mode := false
 var ch: CharacterData
 var cfg: BalanceConfig
 var vitals := Vitals.new()
@@ -36,7 +39,7 @@ var grade := 0.0
 var effort := 1.0
 var wind_along := 0.0
 
-var model: CharacterModel
+var model: LifeBody
 var pivot: Node3D
 var arm: SpringArm3D
 var camera: Camera3D
@@ -76,7 +79,8 @@ func _ready() -> void:
 	_shape.position.y = STAND_HEIGHT / 2.0
 	add_child(_shape)
 
-	model = CharacterModel.new()
+	model = LifeBody.new()
+	model.run_speed = cfg.run_speed
 	add_child(model)
 	model.apply_appearance(ch.appearance)
 
@@ -154,6 +158,14 @@ func stamina_ratio() -> float:
 
 func is_sprinting() -> bool:
 	return _sprinting
+
+
+## Turns the view by `d` radians (x yaw, y pitch), as the phone's look drag does.
+func turn_view(d: Vector2) -> void:
+	if not input_enabled or not look_enabled:
+		return
+	_yaw += d.x
+	_pitch = clampf(_pitch + d.y * (-1.0 if Settings.invert_y else 1.0), -1.35, 1.25)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -307,7 +319,7 @@ func _update_strike(dt: float) -> void:
 			_resolve_strike()
 		if _strike_t >= cfg.strike_duration:
 			_strike_t = -1.0
-	elif input_enabled and not resting and Input.is_action_just_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif input_enabled and not resting and Input.is_action_just_pressed("attack") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or touch_mode):
 		if vitals.spend(ch, cfg.strike_stamina_cost, cfg):
 			_strike_t = 0.0
 			_strike_hit_done = false

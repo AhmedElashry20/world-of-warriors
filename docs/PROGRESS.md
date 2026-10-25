@@ -2462,3 +2462,46 @@ Owner: learn from Call of Duty too, not only PUBG.
   left the player at full health before the first-aid kit check, which then failed; moved after it.
 - Tests: unit 118/0, OP 27/0, STREAK 10/0, KILLCAM 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, NET
   49/0, CITY 73/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
+
+### 2026-10-25 — First run on a real phone (Tecno Spark 20 Pro): crash fixed, phone controls in life mode, real body
+
+Device (over adb, the owner's phone): TECNO KJ6 (Spark 20 Pro), Android 13, MediaTek mt6789
+(Helio G99), Mali-G57 MC2 (OpenGL ES 3.2), 12 GB, screen 2460 x 1080. Debug APK exported with
+`--export-debug "Android Phone"` (323.8 MB) and installed with `adb install -r`.
+
+Found on the phone, and done:
+- Crash: entering any district killed the game within seconds, twice in two tries (native SIGSEGV
+  in the AudioTrack thread, in Godot's mixer, from the phone's log). Cause: the ambience loops
+  (wind, crowd, traffic) were QOA-compressed and their loop set at run time with the end at the
+  sample count, one past the last sample; the phone's mixer read there. Now the loop is set where
+  they are imported (forward, whole file, uncompressed PCM, about 4.4 MB for the three), and
+  `Ambience.looped` only loads them. After this the Riyadh match ran 75 s and more with no crash.
+  Unit test changed: the loop end must be the last sample's index (767999 of 768000, ...).
+- Life mode had no touch controls at all (only the online range had them). `test_world` now adds
+  the range's `TouchControls` with life mode's buttons (strike, jump, crouch, use, pause;
+  `TouchControls.shown`); the stick and look drag drive the player through its input actions
+  (pushed fully forward it runs), `Player.turn_view` turns the view, a strike works without a
+  captured mouse (`Player.touch_mode`). Checked on the phone: a swipe on the stick walked and ran
+  the player to the tents (stamina going down), the bench prompt showed.
+- The phone's Back button quit the game at once. `config/quit_on_go_back=false`; Back now opens
+  (or closes) the pause menu in life mode and in a match, and closes a panel or quits in the menu.
+- 25 fps everywhere (life mode and Riyadh) with the 3D drawn at 2460 px. `Quality.screen_factor`:
+  on phones the 3D is drawn at about 1280 px across (the HUD stays sharp); Riyadh then ran at
+  30-36 fps (automatic graphics had already gone to low). Shot: docs/shots/phone_riyadh.png.
+- The keyboard help lines are hidden on touch screens (both HUDs).
+- The owner: "the player's body is not real". The life-mode player is no longer the block figure:
+  `LifeBody` wraps a Rocketbox person (as the townspeople) with motion-capture walk, run and sit,
+  with the same calls as CharacterModel; hidden in first person (HEAD_LAYER). Only the young
+  avatars are used (by skin tone), chosen from a lineup rendered with the new
+  tools/avatar_lineup.gd (docs/shots/avatar_lineup.png). Not shown yet by this body: crouching and
+  the punch. Shots: docs/shots/life_body_after.png (autoplay), docs/shots/phone_life_touch.png
+  (on the phone, before the body change).
+- Parked, not committed: bots fleeing shells and leaving red zones (the new OP check passed in only
+  part of the runs; a patch is kept aside).
+
+Still to do on the phone (owner's points): the life-mode world itself is still the old blocky
+camp (cones for dunes, triangle tents) — next; buttons overlap the life-mode HUD panels; a
+controls/settings screen like the phone shooters' (sensitivity, button size and opacity, layout).
+
+Tests: unit 118/0, NET 49/0, MATCH 27/0, OP 27/0, CITY 73/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0,
+STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
