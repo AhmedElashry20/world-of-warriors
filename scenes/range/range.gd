@@ -24,6 +24,8 @@ signal status_changed(key: String)
 signal hit_confirmed(head: bool, killed: bool)
 ## Kill Confirmed: the local player picked up a tag (true: confirmed, false: denied).
 signal tag_taken(confirmed: bool)
+## The local player earned `xp` in the match just ended (and gained `levels`).
+signal match_xp_earned(xp: int, levels: int)
 ## A team's mortar barrage is on its way (see _call_mortar).
 signal mortar_called(team: int)
 ## A team's UAV went up (see _set_uav).
@@ -160,6 +162,11 @@ var zone: ShrinkingZone
 var killed_by := 0
 ## Whether that was a mortar shell (the death screen names it instead of the killer's gun).
 var killed_by_mortar := false
+## The experience the last match gave the local player, and the levels it brought (results screen).
+var last_match_xp := -1
+var last_match_levels := 0
+## Server: the match phase at the last tick (to see play turn to results).
+var _phase_last := -1
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
@@ -856,6 +863,7 @@ func _server_tick(dt: float) -> void:
 		_tick_hardpoint(dt, started)
 		_tick_tags()
 		_tick_shells(dt)
+		_award_on_results()
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
 			for id in players:
@@ -1900,6 +1908,40 @@ func _tick_dom(dt: float, started: int) -> void:
 				var p: NetPlayer = players[id]
 				if p.alive and not p.knocked and tdm.team_of(id) == now_owner and Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
 					tdm.add_score(id, TdmMatch.CAPTURE_POINTS)
+
+
+## Server: when play turns to results, each human player is told the experience earned (their own
+## score / 10, plus a bonus for the result: TdmMatch.match_xp); the player's own side adds it to
+## the character.
+func _award_on_results() -> void:
+	var now_phase := tdm.phase
+	if now_phase == TdmMatch.Phase.RESULTS and _phase_last == TdmMatch.Phase.PLAYING:
+		for id: int in tdm.stats:
+			if id <= 0:
+				continue
+			var xp := TdmMatch.match_xp(int(tdm.stats[id][2]), tdm.winner, tdm.team_of(id))
+			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) and local_player:
+				_take_match_xp(xp)
+			else:
+				_rpc_match_xp.rpc_id(id, xp)
+	_phase_last = now_phase
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_match_xp(xp: int) -> void:
+	_take_match_xp(clampi(xp, 0, 10000))
+
+
+## The local player's side: kept on the character when a game is loaded (shared with every mode);
+## the results screen shows it either way.
+func _take_match_xp(xp: int) -> void:
+	last_match_xp = xp
+	last_match_levels = 0
+	var ch: CharacterData = GameState.character
+	if ch and GameState.config:
+		last_match_levels = Progression.add_xp(ch, float(xp), GameState.config)
+		GameState.save_game()
+	match_xp_earned.emit(xp, last_match_levels)
 
 
 ## Server, Hardpoint: a new zone when play starts (its places on the open street points nearest

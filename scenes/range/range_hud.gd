@@ -370,7 +370,8 @@ func _process(dt: float) -> void:
 		elif not p.alive and session.get("match_mode") == "op":
 			_center.text = tr("range.out_this_round")
 		elif session.get("killcam") and session.killcam.playing and session.killcam.final:
-			_center.text = tr("range.final_killcam") + "\n" + Loc.fmt("range.final_kill", {"killer": _name_of(session.killcam.killer), "victim": _name_of(session.killcam._victim)})
+			var kc_me: bool = session.killcam.killer == session.local_player.peer_id
+			_center.text = tr("range.final_killcam") + "\n" + (Loc.fmt("range.final_kill_you", {"victim": _name_of(session.killcam._victim)}) if kc_me else Loc.fmt("range.final_kill", {"killer": _name_of(session.killcam.killer), "victim": _name_of(session.killcam._victim)}))
 		elif not p.alive and _killer_card(p) != "":
 			var kc: Killcam = session.get("killcam")
 			_center.text = (tr("range.killcam") + "\n" if kc and kc.playing else "") + _killer_card(p)

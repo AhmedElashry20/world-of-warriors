@@ -125,3 +125,10 @@ func test_board_order() -> void:
 	check(MatchHud._ahead([3, 2, 300], [2, 0, 300]), "the same score: more kills first")
 	check(MatchHud._ahead([3, 1, 300], [3, 2, 300]), "the same score and kills: fewer deaths first")
 	check(not MatchHud._ahead([3, 1, 300], [3, 1, 300]), "equal rows: neither comes first")
+
+
+func test_match_xp() -> void:
+	check_eq(TdmMatch.match_xp(450, 0, 0), 45 + TdmMatch.WIN_XP, "a win: score / 10 and the win bonus")
+	check_eq(TdmMatch.match_xp(450, 1, 0), 45 + TdmMatch.LOSS_XP, "a loss: the smaller bonus")
+	check_eq(TdmMatch.match_xp(0, TdmMatch.DRAW, 1), TdmMatch.DRAW_XP, "a draw with no score: the draw bonus")
+	check_eq(TdmMatch.match_xp(-50, 1, 1), TdmMatch.WIN_XP, "never less than the bonus")

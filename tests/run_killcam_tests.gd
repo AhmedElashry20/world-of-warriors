@@ -3,7 +3,8 @@ extends SceneTree
 ## `-- <map>`). The client records everyone's poses; killed by an enemy bot it plays the killcam
 ## showing that bot: the view held over its shoulder, two stand-ins out, the live players hidden,
 ## its shots played again with their sound;
-## back in play everything is as it was; the kill that ends the match plays again for everyone.
+## back in play everything is as it was; the kill that ends the match plays again for everyone; the
+## server tells the client the experience the match gave it.
 ##   godot --headless --path . --script res://tests/run_killcam_tests.gd
 
 const RANGE := "res://scenes/range/range.tscn"
@@ -86,6 +87,9 @@ func _run() -> void:
 	server._damage(foe_id, foe, mate, 999.0, false)
 	var final_on := await _wait_until(func() -> bool: return kc.playing and kc.final, kc.START_AFTER + 2.0)
 	check(final_on and kc.killer == foe_id and kc._victim == mate_id and client.local_player.alive, "the match-ending kill plays again for everyone as the final killcam")
+	var want_xp := TdmMatch.match_xp(int(m.stats[my_id][2]), m.winner, team)
+	var got_xp := await _wait_until(func() -> bool: return client.last_match_xp == want_xp, 2.0)
+	check(got_xp, "the match over, the server tells the client its experience (%d, expected %d: a loss with score %d)" % [client.last_match_xp, want_xp, int(m.stats[my_id][2])])
 	var final_off := await _wait_until(func() -> bool: return not kc.playing, kc.REPLAY_FROM + 1.0)
 	check(final_off and not client.local_player.camera_held, "then it ends and the view is given back")
 	_finish()

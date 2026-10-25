@@ -263,6 +263,14 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			var line := Loc.fmt("match.best", {"name": display_name(best), "n": m.stats[best][2]})
 			if place > 0 and best != _me():
 				line += "   ·   " + Loc.fmt("match.your_place", {"place": place, "of": all.size(), "n": m.stats[_me()][2]})
+			var xp: int = session.get("last_match_xp")
+			if xp >= 0:
+				line += "\n" + Loc.fmt("match.xp", {"n": xp})
+				var ch: CharacterData = GameState.character
+				if ch:
+					line += "   ·   " + Loc.fmt("match.level", {"level": ch.level, "xp": roundi(ch.xp), "next": roundi(Progression.xp_for_level(ch.level, GameState.config))})
+					if int(session.get("last_match_levels")) > 0:
+						line += "   ·   " + tr("match.level_up")
 			_board_sub.text = line
 	for i in 2:
 		var grid := _board_lists[i]

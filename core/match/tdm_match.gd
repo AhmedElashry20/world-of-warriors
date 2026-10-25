@@ -17,6 +17,11 @@ const CAPTURE_POINTS := 150
 const TAG_POINTS := 50
 ## Hardpoint: a player's own points for each second the team holds the zone with them in it.
 const HOLD_POINTS := 5
+## Experience for a match's result, on top of the player's score / 10 (Call of Duty pays a win
+## more than a loss, and something for every match played).
+const WIN_XP := 50
+const DRAW_XP := 25
+const LOSS_XP := 15
 
 var rules: MatchRules
 var phase := Phase.WARMUP
@@ -101,6 +106,12 @@ func enemies(a: int, b: int) -> bool:
 ## Whether a hit from `shooter` on `victim` does damage.
 func can_damage(shooter: int, victim: int) -> bool:
 	return phase == Phase.PLAYING and (rules.friendly_fire or enemies(shooter, victim) or shooter == victim)
+
+
+## Experience for a match: the player's own score / 10 and the bonus for the result.
+static func match_xp(score: int, winner: int, team: int) -> int:
+	var bonus := DRAW_XP if winner == DRAW else (WIN_XP if winner == team else LOSS_XP)
+	return maxi(score, 0) / 10 + bonus
 
 
 ## Points to player `id`'s own score during play (not the team's).

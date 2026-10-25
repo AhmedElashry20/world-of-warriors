@@ -329,3 +329,7 @@ mode.hp,Hardpoint,النقطة الساخنة
 range.killcam,KILLCAM,لقطة القتل
 range.final_killcam,FINAL KILLCAM,لقطة القتل الأخيرة
 range.final_kill,{killer} killed {victim},{killer} قتل {victim}
+match.xp,+{n} XP,+{n} خبرة
+match.level,"Level {level} ({xp}/{next})","المستوى {level} ({xp}/{next})"
+match.level_up,LEVEL UP!,مستوى جديد!
+range.final_kill_you,You killed {victim},قتلت {victim}

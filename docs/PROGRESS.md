@@ -2366,3 +2366,22 @@ Owner: learn from Call of Duty too, not only PUBG.
   are the evidence.
 - Tests: unit 117/0, KILLCAM 9/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET
   49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.
+
+### Same day — Experience from matches (Call of Duty), kept on the character
+
+- When play turns to results, the server works out each human player's experience,
+  `TdmMatch.match_xp`: their own score / 10 plus 50 for a win, 25 for a draw, 15 for a loss; the
+  host's own player takes it at once, the others by RPC (`_rpc_match_xp`). The player's side adds it
+  to the loaded character with `Progression.add_xp` (the one progression shared by every mode) and
+  saves; with no game loaded it is only shown. The results line now reads "+N XP", and with a
+  character "level L (xp/next)" and "LEVEL UP!" when it brought a level.
+- Arabic fix: the final killcam's line for your own kill read "you killed" with the third-person
+  verb; it has its own wording now ("قتلت <victim>").
+- Shot: docs/shots/results_xp.png (Riyadh, staged kills: 450 points and a win, "+95 XP"; no game
+  loaded, so no level line).
+- Tests: unit 118/0 (new: match_xp for a win, a loss, a draw with no score, a negative score);
+  KILLCAM 10/0 (new: the match over, the server tells the client its experience: 15 for a loss with
+  no score). Adding to a saved character is not run in a test (it would write to the player's real
+  save slot); the code path is `Progression.add_xp`, itself unit-tested.
+- Tests: STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET 49/0, CITY 67/0, BOT 9/0,
+  MOVEMENT 29/0; autoplay PASS.
