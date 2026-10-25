@@ -213,6 +213,11 @@ func _process(dt: float) -> void:
 			var hud2: Node = _r.get("_hud")
 			if hud2:
 				hud2.call("toggle_map")
+	# --wow-hitch-tpp=<s>: at that time the host's player goes to third person.
+	if GameState.cli.has("hitch-tpp"):
+		var tt := float(GameState.cli["hitch-tpp"])
+		if _t >= tt and _t - dt < tt and _r.get("local_player"):
+			_r.local_player.set_third_person(true)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

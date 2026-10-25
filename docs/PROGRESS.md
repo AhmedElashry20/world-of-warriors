@@ -2575,3 +2575,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   a full push is a jog (run speed) and running needs the thumb well past the top of the ring (a
   run mark there lights up), as in PUBG; sprint speed 7.2 -> 6.4 m/s (BalanceConfig).
 - Tests: unit 118/0, MOVEMENT 29/0, NET 49/0, MATCH 27/0, BOT 9/0.
+
+### Same day — Third-person view (PUBG's)
+
+- The owner: "I can only play in this view". `NetPlayer.third_person`: the camera eases out over
+  the right shoulder (0.55 m right, 0.25 m up, 2.5 m back from the eyes, pulled in front of a wall
+  that would come between) with the player's own soldier shown; aiming brings the view back into
+  the eyes (as PUBG's aim), and the killcam takes it as before. Toggled with V or the new eye
+  button (top of the screen, beside pause and the map). Shots still leave from the eyes (the
+  server decides as before); the camera only moves.
+- Tool flag `--wow-hitch-tpp=<s>`. Shot: docs/shots/third_person.png (Riyadh, over the shoulder).
+- Tests: unit 118/0, NET 49/0, MATCH 27/0, KILLCAM 10/0.

@@ -419,10 +419,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M and not _pause.visible:
 		toggle_map()
+	elif event.is_action_pressed("camera_toggle") and not _pause.visible:
+		toggle_view()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and session.touch == null:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+
+
+## First or third person (V, or the eye button).
+func toggle_view() -> void:
+	var p: NetPlayer = session.local_player
+	if p:
+		p.set_third_person(not p.third_person)
 
 
 ## The whole map on the right half of the screen, or back to the corner (the map button, or M).

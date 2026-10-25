@@ -9,6 +9,7 @@ extends Control
 
 signal pause_pressed
 signal map_pressed
+signal view_pressed
 
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
@@ -31,6 +32,7 @@ const BUTTONS := [
 	["use", Vector2(0.655, 0.72), 30.0],
 	["pause", Vector2(0.715, 0.07), 26.0],
 	["map", Vector2(0.785, 0.07), 26.0],
+	["view", Vector2(0.645, 0.07), 26.0],
 ]
 ## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
 ## left takes it from where it lands.
@@ -176,6 +178,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					pause_pressed.emit()
 				"map":
 					map_pressed.emit()
+				"view":
+					view_pressed.emit()
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
 			_stick_finger = finger
 			_stick_origin = at
@@ -354,6 +358,11 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(pts, col, w * 0.8, true)
 			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
 			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
+		"view":
+			# An eye: the outline and the pupil.
+			draw_arc(c + Vector2(0, r * 0.55), r * 0.95, -PI * 0.78, -PI * 0.22, 20, col, w * 0.8, true)
+			draw_arc(c - Vector2(0, r * 0.55), r * 0.95, PI * 0.22, PI * 0.78, 20, col, w * 0.8, true)
+			draw_circle(c, r * 0.24, col)
 		"pause":
 			draw_rect(Rect2(c + Vector2(-r * 0.5, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)
 			draw_rect(Rect2(c + Vector2(r * 0.18, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)

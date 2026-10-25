@@ -19,6 +19,8 @@ const MAX_HP := 100.0
 ## Snapshot layout: [id, px, py, pz, vx, vy, vz, yaw, pitch, grounded, stance, hp, alive, loadout,
 ## slide_left, lean, vault [left, from, to, peak, dive, total] or [], [armour, helmet], chute,
 ## [knocked, revive], ack]
+## Third person: where the camera sits from the eyes (right, up, back), in the view's frame.
+const TPP_OFFSET := Vector3(0.55, 0.25, 2.5)
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -108,6 +110,10 @@ var _soldier: SoldierModel
 var replay_hidden := false
 ## The camera is placed by someone else (the killcam) and left alone here.
 var camera_held := false
+## Third-person view (PUBG's): the camera over the right shoulder with the player's own soldier in
+## view; aiming pulls it into the eyes. Presentation only: shots still leave from the eyes.
+var third_person := false
+var _tpp := 0.0
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
 var _smooth := Vector3.ZERO
@@ -501,7 +507,10 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
-	_visual.visible = (alive or _down) and not is_local and not replay_hidden
+	_visual.visible = (alive or _down) and (not is_local or _tpp > 0.5) and not replay_hidden
+	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
+	var tpp_want := 1.0 if third_person and alive and weapon.ads < 0.4 and not camera_held else 0.0
+	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
 	if _down:
 		# The bodies fall in world space; the model's own transform stays where it died.
 		return
@@ -525,7 +534,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not camera_held and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		viewmodel.visible = alive and not camera_held and _tpp < 0.5 and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it
@@ -545,6 +554,8 @@ func _process(dt: float) -> void:
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
 		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
+		if _tpp > 0.0:
+			_place_tpp_camera()
 
 
 ## Head bob with the steps, a dip on landing, a lean into strafes, a wider view when sprinting
@@ -617,6 +628,26 @@ func _set_down(down: bool) -> void:
 	if moving.length() < 0.2:
 		moving = (global_position - _last_pos) / maxf(get_process_delta_time(), 0.001)
 	_soldier.die(moving.limit_length(6.0), push)
+
+
+## Third person: from the eyes back over the right shoulder, pulled in front of a wall that would
+## come between.
+func _place_tpp_camera() -> void:
+	var eye := global_position + camera.position
+	var want := camera.basis * TPP_OFFSET * ease(_tpp, -1.6)
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + want * 1.1, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		want = want.normalized() * maxf(eye.distance_to(hit["position"]) - 0.25, 0.2)
+	camera.position += want
+
+
+func set_third_person(on: bool) -> void:
+	third_person = on
+	if on and _soldier == null:
+		_soldier = SoldierModel.new()
+		_soldier.team = team
+		_visual.add_child(_soldier)
 
 
 func _build_visual() -> void:
