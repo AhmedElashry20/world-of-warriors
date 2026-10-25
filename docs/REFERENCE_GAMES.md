@@ -54,6 +54,28 @@ that would risk a ban on his account.
   - Colour customisation.
 - **Custom layout**: "start" opens an in-game button editor; "default" and "copy" layouts.
 
+## Seen in Call of Duty Mobile's training range (40 s recorded, targets only)
+
+- **Weapon and crosshair**
+  - Hip view: the rifle big, low on the right.
+  - Crosshair: four short ticks round a dot.
+  - Aiming (ADS) brings the red-dot sight to the middle, and the aim button turns into a red X to leave it.
+- **Bottom centre**: two weapon slots.
+  - The rifle shows `29/∞`, the knife `-/-`; the one in hand is framed yellow.
+  - A thin health bar runs under them.
+  - Switching to the knife plays the hands swapping (about a second).
+- **Stick**
+  - A ring with a resting thumb disc and small arrows round it.
+  - Pushed past the top, a running figure and double chevrons light above it (sprint).
+- **Right side**
+  - Big fire button (bullet in a crosshair ring).
+  - Crouch and prone figures, reload (three rounds with an arrow), aim button, sprint figure.
+  - Another fire button on the left.
+- **Top left**: match clock and counters (targets hit).
+- **Inactivity**: it warns after a while without input ("kicked in 30 s") and then sends you to the lobby.
+  The touches sent over adb did not keep it from kicking us, so we play no further through adb.
+  The owner plays and the screen is recorded instead.
+
 ## Done here so far, in that spirit
 
 - Touch controls with a resting stick and fire on both sides.
