@@ -76,6 +76,37 @@ that would risk a ban on his account.
   The touches sent over adb did not keep it from kicking us, so we play no further through adb.
   The owner plays and the screen is recorded instead.
 
+## Seen in a Call of Duty Mobile match (Frontline, 10 players, 3 minutes recorded)
+
+Played through adb at the owner's request (he accepted the risk to the account). The play was
+blind, so mostly walls were seen, but the whole HUD was readable.
+
+- **Top left**
+  - Team emblem and the score as two bars, blue ours and red theirs, with numbers (4 / 1).
+  - The match clock (09:36) and "points to win: 40".
+- **Top right**
+  - A square minimap, north up: teammates blue, objective drops yellow.
+  - The place name under it ("special forces base", "weaver's shop"); it changes as you move.
+  - Ping (41 ms) in green; settings gear; team voice speaker and mic buttons.
+- **Right side**
+  - The operator-skill wheel: a ring that fills with time and kills (12%, then 37% ...).
+  - A tip "press to use the skill" when it is full.
+  - Fire, aim, crouch and prone, reload, sprint, chat and ping-marker buttons.
+- **Bottom centre, left to right**
+  - Three scorestreak slots (greyed until earned).
+  - The weapon slot (`40/160`, framed yellow) and the knife (`-/-`).
+  - A round grenade button with its count.
+  - Under them the health bar labelled "health", and the score (400) at its left end.
+- **Left**: the kill feed, killer and victim names with the weapon picture between, in team colours.
+- **Messages in the middle, coloured**
+  - "low ammo" (yellow) and "reloading" (green).
+  - The weapon icon turns orange when low and red when the magazine is empty.
+- **Hits**
+  - Bullets striking walls throw big white dust puffs.
+  - Taking fire blurs the edges of the screen.
+  - Aiming shows the sight's frame big in the middle, and the aim button becomes a red X.
+- **Pace**: the match started at once with no waiting room, and the score went 4-1 to 12-12 in 3 minutes.
+
 ## Done here so far, in that spirit
 
 - Touch controls with a resting stick and fire on both sides.
