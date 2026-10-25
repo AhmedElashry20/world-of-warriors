@@ -1,7 +1,8 @@
 extends SceneTree
 ## Renders the third-person soldier on its own from a few angles, for quick checks of the
 ## model, materials, animation and rifle IK.
-##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch] [teams] [slot] [action]
+##   godot --path . --resolution 960x720 --script res://tools/soldier_preview.gd -- <out_dir> [speed] [pitch] [teams] [slot] [action] [raised]
+## `raised`: 1 (default) the weapon aimed along the look, 0 at the low ready.
 ## `teams` (e.g. "-1,0,1") lines up one soldier per team camo, 1 m apart, the first in the middle
 ## of the frame as without it.
 
@@ -17,6 +18,7 @@ func _run() -> void:
 	_out = args[0] if args.size() > 0 else "user://"
 	var speed := float(args[1]) if args.size() > 1 else 0.0
 	var pitch := float(args[2]) if args.size() > 2 else 0.0
+	var raised := float(args[6]) if args.size() > 6 else 1.0
 	var world := Node3D.new()
 	root.add_child(world)
 	var env := WorldEnvironment.new()
@@ -53,14 +55,14 @@ func _run() -> void:
 	cam.current = true
 	for i in 30:
 		for s in soldiers:
-			s.animate(speed, 0.0, pitch)
+			s.animate(speed, 0.0, pitch, 0.0, raised)
 		await process_frame
 	var views := {"front": Vector3(0.6, 1.3, -3.6), "side": Vector3(3.6, 1.3, -0.3), "back": Vector3(-0.8, 1.5, 3.4)}
 	for v in views:
 		cam.position = views[v] * (1.0 + 0.45 * (soldiers.size() - 1))
 		cam.look_at(Vector3(0, 1.05, 0))
 		for i in 3:
-			soldier.animate(speed, 0.0, pitch)
+			soldier.animate(speed, 0.0, pitch, 0.0, raised)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(_out.path_join("soldier_%s.png" % v))

@@ -2417,6 +2417,7 @@ func _local_effects(res: Dictionary) -> void:
 		if vm:
 			vm.fire(w.data, w.ads)
 		local_player.kick(deg_to_rad(w.data.camera_punch))
+		local_player.shot_at = Time.get_ticks_msec()
 		if w.data.reload_per_round:
 			# Pump action: the slide goes back and forward after each shot.
 			get_tree().create_timer(0.28).timeout.connect(func() -> void: _fx.play_2d("pump", -5.0, 0.04))
@@ -2428,6 +2429,8 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 	if _fx == null:
 		return
 	var p: NetPlayer = players.get(shooter)
+	if p:
+		p.shot_at = Time.get_ticks_msec()
 	var muzzle := p.muzzle_position() if p else origin
 	if killcam:
 		killcam.note_shot(shooter, muzzle, end, slot, loud)

@@ -39,11 +39,16 @@ const CIVILIAN := {
 const ACTIONS := ["move", "look", "wait", "talk", "listen", "shop", "sit"]
 ## Ground speed (m/s) at which each clip plays at its natural rate.
 const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
-## Low-ready hold, in the model's space (metres, facing -Z): stock at the right shoulder, right
-## hand on the grip, left hand on the handguard.
+## The hold, in the model's space (metres, facing -Z): stock at the right shoulder, right hand on
+## the grip, left hand on the handguard.
 const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
 const LEFT_HAND := Vector3(0.03, 1.31, -0.4)
 const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
+## The low ready: the muzzle this far below the level (radians), turned about the stock's end
+## inside the torso so it stays hidden (turned about the chest's middle or the shoulder, the long
+## stock rose out through the back).
+const LOW_READY := 0.42
+const SHOULDER := Vector3(0.13, 1.35, 0.1)
 ## Pistol held out at eye level in both hands (model space); the hands relative to it.
 const PISTOL_CENTRE := Vector3(0.05, 1.47, -0.5)
 const PISTOL_RIGHT_HAND := Vector3(0.02, -0.07, 0.11)
@@ -200,7 +205,8 @@ static func gait(speed: float, clips: Array) -> Vector2:
 
 ## Speed in m/s along the ground, crouch 0..1, aim pitch in radians, and how far the model is
 ## tilted forward (prone) so the rifle can be kept level.
-func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0) -> void:
+## `raised`: 1 aiming level along the look (aiming or firing), 0 at the low ready.
+func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
 	var g := gait(speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
 	_tree.set("parameters/move/blend_position", g.x)
 	_tree.set("parameters/rate/scale", g.y)
@@ -209,8 +215,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0) -> 
 	if _aim_pivot:
 		# The rifle drops with the body when crouching (or the hands reach up to it), and
 		# `counter_tilt` keeps it level when the whole model lies down (prone).
-		_aim_pivot.position.y = lerpf(1.4, 0.98, crouch)
-		_aim_pivot.rotation.x = pitch + counter_tilt
+		var base := Vector3(0.0, lerpf(1.4, 0.98, crouch), 0.0)
+		var low := -LOW_READY * (1.0 - ease(raised, -1.8))
+		_aim_pivot.rotation.x = lerpf(-LOW_READY, pitch, ease(raised, -1.8)) + counter_tilt
+		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
+		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
+		_aim_pivot.position = shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
 		_apply_action()
 
 

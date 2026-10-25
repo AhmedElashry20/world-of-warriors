@@ -43,6 +43,8 @@ const VEST_WEAR := 12.0
 ## it (out of 100): four headshots wear one out.
 const HELMET_SHARE := 0.3
 const HELMET_WEAR := 25.0
+## A weapon stays raised this long after a shot before it comes down to the low ready.
+const RAISED_FOR_MS := 1600
 
 var peer_id: int = 0
 var cfg: BalanceConfig
@@ -108,6 +110,10 @@ var _visual: Node3D
 var _soldier: SoldierModel
 ## Kept out of sight while a killcam replays (stand-ins show the players then).
 var replay_hidden := false
+## When this body last fired, as this machine saw it (msec): its rifle is raised for a while after.
+var shot_at := -100000
+## How far its weapon is raised from the low ready (0) to the aim (1), eased.
+var _raised := 0.0
 ## The camera is placed by someone else (the killcam) and left alone here.
 var camera_held := false
 ## Third-person view (PUBG's): the camera over the right shoulder with the player's own soldier in
@@ -534,7 +540,11 @@ func _process(dt: float) -> void:
 		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
 		_soldier.set_weapon(loadout.held_index())
 		_soldier.set_action(_arm_action(), _arm_amount())
-		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
+		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,
+		# and when sprinting.
+		var up := (weapon.ads > 0.3 or Time.get_ticks_msec() - shot_at < RAISED_FOR_MS) and not sprinting
+		_raised = move_toward(_raised, 1.0 if up or prone else 0.0, dt * (6.0 if up else 2.5))
+		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)

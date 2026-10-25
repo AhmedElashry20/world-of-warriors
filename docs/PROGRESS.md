@@ -2879,3 +2879,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots (Riyadh team match, phone layout, after three kills and the match ended by the tool): docs/shots/results_before.png and docs/shots/results_after.png.
 - Tests: unit 127/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Weapon carried at the low ready, raised to aim and fire (the owner: "realistic weapon holding")
+
+- The soldiers held the rifle level along the look all the time, standing and running, as if always aiming.
+  - Now they carry it at the low ready: muzzle 0.42 rad (about 24 degrees) down.
+  - It comes up level while aiming or firing, and for 1.6 s after the last shot; it stays low while sprinting.
+  - It eases up fast (about 0.17 s) and down slowly (about 0.4 s).
+  - On this machine a remote body's shots are known from the shot messages (`NetPlayer.shot_at`, set by `_show_remote_shot` and by our own shots), so bots and other players raise theirs as they fire.
+- The rifle model's long stock passes through the torso in this hold. Turned about the chest's middle (and then about the shoulder), it rose out through the back.
+  - The low-ready turn is now about the stock's end inside the torso (`SoldierModel.SHOULDER`), so only the muzzle dips.
+  - Moving the rifle 7 cm back, to put the stock at the shoulder, made that worse and was dropped.
+- `animate(..., raised)`: the killcam's stand-ins keep the default (raised). `tools/soldier_preview.gd` takes a `raised` argument.
+- Shots (side view):
+  - docs/shots/rifle_hold_before.png: standing, the rifle level.
+  - docs/shots/rifle_hold_after.png: standing at the low ready, and raised.
+- Tests: unit 127/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
