@@ -2704,3 +2704,30 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Nor at an enemy standing past a wall, where the same aim with no wall would be on it (that control check was added after the first version passed for the wrong reason: the enemy had been put inside the building's solid block and pushed below ground).
 - Tests: unit 123/0, FIRE MODE 10/0, CITY 81/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Same day — Dry grass in the city districts (as the phone shooters' open ground)
+
+- The districts had bare ground between the houses; PUBG and CoD Mobile have grass over every
+  open patch. `CityMap._grass` plants dry grass tufts (the town's tuft mesh, knee-high clumps,
+  a few up to the thigh) where the ground is open:
+  - Where: vacant lots, yards, verges and the sand past the houses.
+  - Not there: on a street (half its width plus a metre), within half a metre of a building, or in front of a doorway.
+  - In patches from a value noise, within the fighting area and 40 m round it.
+  - Darkened to an olive-straw (a new `tint` on the grass shader) so it reads against pale sand and stone; greener in old Damascus.
+  - Thinner in the paved old cities. Fewer tufts on lower graphics (35% / 65% / 100%).
+  - Drawn to 70 m, in 100 m chunks, with no shadows.
+  - Seen only: no collision, so it hides nobody from the server; built on clients only.
+- Counts at the medium setting: Riyadh 6987, Cairo 2182, Damascus 2598, Dubai 3391, Abu Dhabi 5216.
+- Frame rate (Cairo, 40 s, third person, desktop, no vsync): 64.8 fps with the grass, 63.1
+  without, within run-to-run noise. Not measured on the phone yet (it was not connected).
+- Shots: docs/shots/grass_riyadh_before.png / _after.png and docs/shots/grass_cairo_before.png / _after.png.
+- City test: in each district the tufts are more than 500, none inside a building, none on a street (CITY 86/0).
+- Tests: unit 123/0, CITY 86/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+- FIRE MODE failed once in this run ("the server's bullets hit the enemy", hp 100 -> 100) and
+  once more in four reruns. That turned up a real fault in the last step's simple fire:
+  - It judged the crosshair from the look alone. The camera, and the bullets, add the weapon's recoil, so in a long burst the crosshair on screen climbed over the head while simple fire kept firing.
+  - `crosshair_on_enemy` now adds the recoil, as the camera does.
+  - New check: with the weapon kicked 8 degrees up it stops firing. It fails without the fix (control run) and passes with it.
+  - The bullets check now fires aimed down the sights, since from the hip the first rounds can spread past a body 10 m away while the test's aim stays fixed.
+  - After that: FIRE MODE 11/0 in 3 of 3 runs, and 10/0 in 6 of 6 runs before the recoil check was added.

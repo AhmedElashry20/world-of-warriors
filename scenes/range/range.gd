@@ -1053,7 +1053,10 @@ func crosshair_on_enemy() -> bool:
 	if me == null or not me.alive or me.weapon == null:
 		return false
 	var origin := me.eye_position()
-	var dir := Hitscan.direction(wrapf(_look_yaw, -PI, PI), _look_pitch)
+	# Where the crosshair is on screen: the look plus the weapon's recoil, which moves the camera
+	# and the bullets alike (left out, a long burst's climb kept it firing over a head).
+	var r := me.weapon.recoil
+	var dir := Hitscan.direction(wrapf(_look_yaw + deg_to_rad(r.y), -PI, PI), _look_pitch + deg_to_rad(r.x))
 	var reach: float = _world_ray(origin, dir, me.weapon.data.max_range)["dist"]
 	for id in players:
 		var p: NetPlayer = players[id]

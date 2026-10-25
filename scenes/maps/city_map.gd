@@ -46,6 +46,8 @@ var _props_grid := {}
 var _wall_segs: Array = []
 ## In front of each open house's doorway: no palm or lamp here.
 var _door_fronts := PackedVector2Array()
+## How many grass tufts were planted (clients; see _grass).
+var grass_tufts := 0
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
 ## Great courtyard mosques (the Umayyad Mosque): see _great_mosque.
@@ -131,6 +133,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		_streets()
 		_water()
 	_street_props()
+	if not server_only:
+		_grass()
 	_bounds()
 	_barriers()
 	_waypoints()
@@ -2139,7 +2143,80 @@ func _street_props() -> void:
 
 
 ## One multimesh per CHUNK square (so what is off screen is not drawn), none past `far` metres.
-func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float) -> void:
+## Dry grass tufts on the open ground (vacant lots, yards, verges, the desert past the houses, as
+## in the phone shooters' cities): not on a street (half its width plus a metre), not within half
+## a metre of a building nor in front of a doorway, in patches (a value noise), thinner in the
+## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
+## fewer tufts on lower graphics settings. Returns where they stand.
+func _grass() -> Array[Transform3D]:
+	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4}.get(String(data.get("style", "")), 0.4) as float
+	var density := [0.35, 0.65, 1.0, 1.0][clampi(Settings.graphics, 0, 3)] as float
+	# Street segments by 10 m cell, to test a point against the near ones only.
+	var cells := {}
+	for s: Dictionary in data["streets"]:
+		var pts: Array = s["pts"]
+		var half: float = float(s["width"]) * 0.5 + 1.0
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var lo := Vector2i(floori((minf(a.x, b.x) - half) / 10.0), floori((minf(a.y, b.y) - half) / 10.0))
+			var hi := Vector2i(floori((maxf(a.x, b.x) + half) / 10.0), floori((maxf(a.y, b.y) + half) / 10.0))
+			for cx in range(lo.x, hi.x + 1):
+				for cy in range(lo.y, hi.y + 1):
+					var key := Vector2i(cx, cy)
+					if not cells.has(key):
+						cells[key] = []
+					(cells[key] as Array).append([a, b, half])
+	var noise := FastNoiseLite.new()
+	noise.seed = hash(city) & 0xffff
+	noise.frequency = 0.045
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(city + "grass")
+	# Where the fighting is and 40 m round it (the rest of the district is seen from afar, where
+	# tufts are not drawn anyway).
+	var lo := (_play_centre - play_half() - Vector2(40, 40)).max(-_half - Vector2(15, 15))
+	var hi := (_play_centre + play_half() + Vector2(40, 40)).min(_half + Vector2(15, 15))
+	var area := (hi.x - lo.x) * (hi.y - lo.y)
+	var tries := int(area * 0.9 * share * density)
+	var xforms: Array[Transform3D] = []
+	for i in tries:
+		var p := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+		# Patches: thick where the noise is high, none where it is low.
+		if rng.randf() > clampf(noise.get_noise_2dv(p) * 1.6 + 0.35, 0.0, 1.0):
+			continue
+		if _in_building(p) or _near_building(p, 0.5) or _by_a_door(p):
+			continue
+		var on_street := false
+		for seg: Array in cells.get(Vector2i(floori(p.x / 10.0), floori(p.y / 10.0)), []):
+			if Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1]).distance_to(p) < seg[2]:
+				on_street = true
+				break
+		if on_street:
+			continue
+		# Knee-high clumps (the tuft mesh is 0.45 m tall), a few up to the thigh.
+		var sc := rng.randf_range(1.0, 1.9)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.5), sc))
+		xforms.append(Transform3D(b, Vector3(p.x, -0.02, p.y)))
+	grass_tufts = xforms.size()
+	var tuft := MapKit._tuft_mesh(hash(city) & 0xff)
+	# Darker and greener than the straw texture alone, to read against pale sand and stone; the
+	# older, greener Damascus a little more so.
+	var tint := Color(0.62, 0.66, 0.42) if String(data.get("style", "")) == "damascene" else Color(0.7, 0.68, 0.46)
+	(tuft.surface_get_material(0) as ShaderMaterial).set_shader_parameter("tint", tint)
+	_instances(tuft, xforms, 70.0, false)
+	return xforms
+
+
+## True when a building's wall is within `r` of `p` (outside it).
+func _near_building(p: Vector2, r: float) -> bool:
+	for k in 8:
+		var q := p + Vector2.from_angle(k * TAU / 8.0) * r
+		if _in_building(q):
+			return true
+	return false
+
+
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true) -> void:
 	var chunks := {}
 	for x in xforms:
 		var key := Vector2i(floori(x.origin.x / CHUNK), floori(x.origin.z / CHUNK))
@@ -2157,6 +2234,8 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.visibility_range_end = far
+		if not shadows:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
 

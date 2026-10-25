@@ -56,13 +56,16 @@ func _run() -> void:
 	settings.touch_fire_mode = 1
 	check(client.crosshair_on_enemy(), "the crosshair on an enemy 10 m ahead counts as on target")
 	check(client.auto_trigger(0) & NetInput.FIRE, "simple fire pulls the trigger then")
-	# The client plays with simple fire, the aim held on the foe: the server's bullets hurt it.
+	# The client plays with simple fire, the aim held on the foe (aiming down the sights: from the
+	# hip the first rounds can spread past a body 10 m off, and then the recoil, which a player's
+	# view follows but this fixed aim does not, carries the rest over its head): the server's
+	# bullets hurt it.
 	var hp0: float = foe.hp
 	client.input_source = func() -> NetInput:
 		var f := NetInput.new()
 		f.yaw = client._look_yaw
 		f.pitch = client._look_pitch
-		f.buttons = client.auto_trigger(0)
+		f.buttons = client.auto_trigger(NetInput.AIM)
 		return f
 	var hurt := await _wait_until(func() -> bool:
 		hold.call(foe_at)
@@ -70,6 +73,12 @@ func _run() -> void:
 	check(hurt, "and the server's bullets hit the enemy (hp %.0f -> %.0f)" % [hp0, foe.hp])
 	client.input_source = func() -> NetInput: return NetInput.new()
 	await _hold_for(hold, foe_at, 0.4)
+	# The weapon kicked 8 degrees up (a long burst): the crosshair on screen is over the head now,
+	# and it stops firing.
+	var gun: WeaponSim = client.local_player.weapon
+	gun.recoil = Vector2(8.0, 0.0)
+	check(not client.crosshair_on_enemy(), "with the recoil carrying the crosshair over the head it stops firing")
+	gun.recoil = Vector2.ZERO
 	# Looking 40 degrees to the side: nothing.
 	client._look_yaw = deg_to_rad(40.0)
 	check(not client.crosshair_on_enemy() and client.auto_trigger(0) == 0, "with the crosshair off to the side it does not fire")

@@ -301,6 +301,22 @@ func _run() -> void:
 			prev = q
 		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
 		_townsfolk_take_shelter(c, name)
+		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
+		# open, none inside a building nor on a street.
+		var tufts: Array = c._grass()
+		var bad_in := 0
+		var bad_street := 0
+		for x: Transform3D in tufts:
+			var p := Vector2(x.origin.x, x.origin.z)
+			bad_in += 1 if c.inside_depth(p) > 0.0 else 0
+			for s: Dictionary in c.data["streets"]:
+				var pts: Array = s["pts"]
+				for i in pts.size() - 1:
+					var q := Geometry2D.get_closest_point_to_segment(p, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]))
+					if q.distance_to(p) < float(s["width"]) * 0.5:
+						bad_street += 1
+						break
+		check(tufts.size() > 500 and bad_in == 0 and bad_street == 0, "%s: grass grows in the open (%d tufts; %d inside a building, %d on a street)" % [name, tufts.size(), bad_in, bad_street])
 		c.queue_free()
 		await physics_frame
 	_finish()

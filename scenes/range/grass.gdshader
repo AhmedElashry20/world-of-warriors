@@ -4,6 +4,8 @@ render_mode cull_disabled;
 
 uniform sampler2D tuft : source_color, filter_linear_mipmap, repeat_disable;
 uniform float sway = 0.06;
+// Multiplies the texture's colour (a city darkens its tufts to read against pale sand).
+uniform vec3 tint : source_color = vec3(1.0);
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -14,7 +16,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tuft, UV);
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * tint;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 0.95;
