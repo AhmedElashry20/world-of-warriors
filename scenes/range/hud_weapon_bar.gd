@@ -1,0 +1,117 @@
+class_name HudWeaponBar
+extends Control
+## The weapons and health at the bottom middle of the screen, laid out as the phone shooters do
+## (Call of Duty Mobile): the two carried weapons side by side, each with its name and its ammo
+## as "magazine/reserve", the one in the hands framed amber; the grenades beside them; a thin
+## health bar under them (and the vest's and helmet's while worn). The ammo turns orange when the
+## magazine is low and red when it is empty, and a coloured word left of the crosshair says so
+## ("low ammo", yellow) or that it is reloading (green).
+
+## Sizes at 720 px screen height (scaled with the screen).
+const SLOT := Vector2(150, 48)
+const GAP := 6.0
+const CHIP := 46.0
+const BOTTOM := 26.0
+const HEALTH_H := 6.0
+## A magazine at or under this share is low.
+const LOW_SHARE := 0.25
+const FRAME := Color("e8b13a")
+const LOW := Color("f0a040")
+const EMPTY := Color("ff5a4a")
+const LOW_WORD := Color("f2d24b")
+const RELOAD_WORD := Color("7ee08a")
+
+var session: Node
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _process(_dt: float) -> void:
+	queue_redraw()
+
+
+## The colour for `ammo` rounds left of a `magazine`: white, orange when low, red when empty.
+static func ammo_color(ammo: int, magazine: int) -> Color:
+	if ammo <= 0:
+		return EMPTY
+	if float(ammo) <= float(magazine) * LOW_SHARE:
+		return LOW
+	return Color.WHITE
+
+
+## The word left of the crosshair, as [translation key, colour], or [] for none: "reloading"
+## while reloading, "low ammo" when the magazine is low (or empty) and there is more to load.
+static func ammo_word(w: WeaponSim) -> Array:
+	if w == null:
+		return []
+	if w.is_reloading():
+		return ["range.reloading", RELOAD_WORD]
+	if float(w.ammo) <= float(w.data.magazine) * LOW_SHARE and (w.reserve > 0 or w.ammo > 0):
+		return ["range.low_ammo", LOW_WORD]
+	return []
+
+
+func _draw() -> void:
+	var p: NetPlayer = session.local_player if session else null
+	if p == null or not p.alive or p.loadout == null:
+		return
+	var s := size.y / 720.0
+	var font := UITheme.font()
+	var bold := UITheme.font(true)
+	var l := p.loadout
+	var shown: Array[int] = [l.primary]
+	if l.weapons.size() > 1:
+		shown.append(1)
+	var slot := SLOT * s
+	var width := slot.x * shown.size() + GAP * s * shown.size() + CHIP * s
+	var x0 := (size.x - width) * 0.5
+	var y0 := size.y - (BOTTOM + HEALTH_H + 10.0) * s - slot.y
+	# The weapon slots.
+	for k in shown.size():
+		var w: WeaponSim = l.weapons[shown[k]]
+		var r := Rect2(Vector2(x0 + k * (slot.x + GAP * s), y0), slot)
+		var held := l.held_index() == shown[k]
+		draw_rect(r, Color(0.05, 0.06, 0.07, 0.62 if held else 0.42))
+		if held:
+			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
+		var name := tr(w.data.name_key)
+		draw_string(font, r.position + Vector2(8, 16) * s, name, HORIZONTAL_ALIGNMENT_LEFT, slot.x - 16.0 * s, int(13 * s), Color(1, 1, 1, 0.85 if held else 0.55))
+		var mag := str(w.ammo)
+		# (A left-to-right mark first: on its own "/120" has no direction, and Arabic shows it "120/".)
+		var rest := "\u200E/%d" % w.reserve
+		var big := int(22 * s)
+		var small := int(14 * s)
+		var at := r.position + Vector2(8, 40) * s
+		draw_string(bold, at, mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ammo_color(w.ammo, w.data.magazine) if held else Color(1, 1, 1, 0.6))
+		at.x += bold.get_string_size(mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 2.0 * s
+		draw_string(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45))
+	# The grenades: a round chip with the count.
+	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
+	draw_circle(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
+	draw_arc(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, Color(0.75, 0.78, 0.72, 0.9 if l.grenades > 0 else 0.3))
+	draw_string(bold, cc + Vector2(6, 14) * s, str(l.grenades), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
+	# Health under the slots, then the vest and the helmet as thinner lines.
+	var hy := y0 + slot.y + 8.0 * s
+	var hw := slot.x * shown.size() + GAP * s * (shown.size() - 1)
+	var bars: Array = [[p.hp / NetPlayer.MAX_HP, Color("e9e4d8"), HEALTH_H]]
+	if p.armor > 0.0:
+		bars.append([p.armor / 100.0, Color("7f9fb8"), 3.0])
+	if p.helmet > 0.0:
+		bars.append([p.helmet / 100.0, Color("a8a070"), 3.0])
+	for b: Array in bars:
+		var h: float = b[2] * s
+		draw_rect(Rect2(x0, hy, hw, h), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(x0, hy, hw * clampf(b[0], 0.0, 1.0), h), b[1])
+		hy += h + 2.0 * s
+	# Low ammo / reloading, left of the crosshair.
+	var word := ammo_word(p.weapon)
+	if not word.is_empty():
+		var text := tr(word[0])
+		var fs := int(18 * s)
+		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var wp := size * 0.5 + Vector2(-150 * s - ts.x, 70 * s)
+		draw_string_outline(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6))
+		draw_string(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, word[1])

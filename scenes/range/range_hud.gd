@@ -161,6 +161,13 @@ func _ready() -> void:
 	_reserve = UIKit.label("/ 120", &"Caption", false)
 	_reserve.size_flags_vertical = Control.SIZE_SHRINK_END
 	ammo_row.add_child(_reserve)
+	# The weapons, ammo and health are drawn at the bottom middle instead (HudWeaponBar, as the
+	# phone shooters lay them out); these stay for their values only.
+	hp_box.visible = false
+	ammo_box.visible = false
+	var weapon_bar := HudWeaponBar.new()
+	weapon_bar.session = session
+	root.add_child(UIKit.full_rect(weapon_bar))
 
 	_pause = UIKit.full_rect(UIKit.margin(0))
 	_pause.visible = false

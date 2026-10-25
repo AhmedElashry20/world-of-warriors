@@ -239,6 +239,7 @@ range.resume,Resume,متابعة
 range.leave,Leave the range,مغادرة الميدان
 range.health,Health,الصحة
 range.reloading,Reloading…,إعادة التلقيم…
+range.low_ammo,Low ammo,ذخيرة منخفضة
 range.down,You are down — back in a moment,سقطت — ترجع خلال لحظات
 range.kill,Eliminated,إسقاط
 weapon.rifle,Assault rifle,بندقية هجومية

@@ -107,6 +107,38 @@ blind, so mostly walls were seen, but the whole HUD was readable.
   - Aiming shows the sight's frame big in the middle, and the aim button becomes a red X.
 - **Pace**: the match started at once with no waiting room, and the score went 4-1 to 12-12 in 3 minutes.
 
+## Seen in Call of Duty Mobile's battle royale (the owner playing, 3 minutes recorded)
+
+- **The start**
+  - Inside the plane: the squad walks about the cabin.
+  - Then the plane over the map with the other planes and helicopters.
+  - The jump: a free fall with the map's place names written over the ground ("stadium", "plant" ...).
+  - A marked landing spot (a star with the distance), and an altitude line at the right.
+  - The parachute opens low; you land on a roof.
+- **Looting**
+  - Crates glow when opened.
+  - Walking over things picks them up, each shown as a line at the left ("light ammo x20", "picked up AK117").
+  - Cash shows as "C 800" floating where it was taken.
+  - A "nearby" panel at the right lists what is around: weapons and perks, each with its icon and a short description.
+- **HUD**
+  - Health "100/100" and armour top left; a compass strip with the bearing in numbers top middle.
+  - Minimap top right, with the circle timer and the distance to the safe zone under it.
+  - A big round heal button (red cross) at the right.
+  - Weapon slots bottom middle, now three: a primary, a secondary and the knife or launcher, each with ammo.
+  - Health and armour bars under them; the money and the kill count at the left of them.
+- **Zone**
+  - "Enter the safe zone within 30 s" as a banner.
+  - A red damage tint when outside, and a warning icon with the timer.
+- **Others**: the kill feed at the left lists every kill in the match; red marks show where shots come from.
+- **Later in the match** (a second 3 minutes)
+  - Open country: tall grass and pines everywhere, a river with a steel bridge, a harbour with cranes and containers.
+  - Inventory panel at the right: the weapon with its attachment slots, and the backpack in a grid.
+  - Pick-up list grouped by kind (ammo, grenades, gear), each with a line of description.
+  - A buy station crate: weapons, gear and streaks priced in the match's cash (C 2100 ... C 49000).
+  - A big map that opens over the left half: the circle, the next circle and the path to it.
+  - An airstrike called with a tablet held in the hands; a red banner warns "airstrike incoming".
+  - "Players left" and kills top left; a red bar at the top of the screen marks where shots come from.
+
 ## Done here so far, in that spirit
 
 - Touch controls with a resting stick and fire on both sides.

@@ -278,6 +278,13 @@ func _process(dt: float) -> void:
 						var q12: Dictionary = folk12._people[i]
 						inside12 += 1 if q12["shelter"] >= 0 and q12["doing"] == "wait" and map12.inside_depth(Vector2(q12["pos"].x, q12["pos"].z)) > 0.3 else 0
 					print("HITCH shelter: %.0f s after the shot %d of the 6 are inside a house" % [after, inside12])
+	# --wow-hitch-lowammo=<s>: at that time the host's weapon is left with 5 rounds (to look at
+	# the low-ammo colours and word).
+	if GameState.cli.has("hitch-lowammo"):
+		var la := float(GameState.cli["hitch-lowammo"])
+		var me13: NetPlayer = _r.get("local_player")
+		if _t >= la and _t - dt < la and me13 and me13.weapon:
+			me13.weapon.ammo = 5
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

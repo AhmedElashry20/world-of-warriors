@@ -2634,3 +2634,29 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   turns 0.85 as far.
 - Tests: unit 120/0, CITY 81/0, NET 49/0, MATCH 27/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Same day — Weapons and health at the bottom middle, as Call of Duty Mobile
+
+- From a recorded CoD Mobile match (docs/REFERENCE_GAMES.md): `HudWeaponBar` draws the two
+  carried weapons side by side at the bottom middle.
+  - Each slot shows the weapon's name and its ammo as "magazine/reserve"; the one in the hands is framed amber.
+  - Beside the slots, a round grenade chip with the count.
+  - Under them, a thin health bar, with the vest's and the helmet's as thinner lines while worn.
+  - The magazine number turns orange at a quarter or less and red when empty.
+  - Left of the crosshair a word in colour: "ذخيرة منخفضة" (yellow) while low with more to
+    load, "إعادة التلقيم…" (green) while reloading.
+  - It replaces the corner ammo number and the health box (kept hidden, for their values only).
+  - The reserve carries a left-to-right mark so Arabic shows "/120", not "120/".
+- Tool flag `--wow-hitch-lowammo=<s>`: the host's weapon is left with 5 rounds. Shots (Riyadh,
+  phone layout, 5 rounds): docs/shots/weapon_bar_before.png (old: a big "5" and a health line)
+  and docs/shots/weapon_bar_after.png.
+- Unit test test_hud_weapon_bar covers the colours at 30, 8, 7 and 0 of 30, and the words:
+  nothing when full, low at 5, reloading while reloading, nothing when no rounds are left at all.
+- Tests: unit 122/0, CITY 81/0, NET 49/0, MATCH 27/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0.
+- Autoplay with --wow-touch: the first run failed one check, "looking at the fire targets it"
+  (the life-mode campfire, which this change does not touch), with the machine at load average
+  ~41. Two reruns right after: PASS, PASS.
+- docs/REFERENCE_GAMES.md: notes from the owner's two CoD Mobile battle royale games, 3 minutes
+  each: the plane and jump, looting and the buy station, inventory, the big map, the airstrike
+  tablet, grass and pines.
