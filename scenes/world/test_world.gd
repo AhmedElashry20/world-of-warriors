@@ -11,6 +11,7 @@ const OASIS := Vector3(34, 0, 30)
 const ROCK_HILLS := [Vector3(-62, 0, 38), Vector3(70, 0, 52), Vector3(-75, 0, -80)]
 
 ## The phone controls (null on a computer), and what they showed last frame.
+static var _dune_noise: FastNoiseLite
 var touch: TouchControls
 var _was_firing := false
 var _was_crouching := false
@@ -317,25 +318,14 @@ func _build_environment() -> void:
 	add_child(moon)
 
 
+## The ground: a heightmap of dunes and rocky rises (the online maps' terrain, with their photo
+## sand and rock and the slope-rock shader), flat where the camp, training ground, village and
+## oasis stand and along the paths between them, rising towards the edge. It replaced a flat
+## plane with sphere "dunes" and cone hills that read as toy shapes (the owner, on a phone).
 func _build_ground() -> void:
-	var body := StaticBody3D.new()
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(HALF_SIZE * 2.0 + 40.0, 2.0, HALF_SIZE * 2.0 + 40.0)
+	var body := MapKit.build_terrain(self, HALF_SIZE + 30.0, ground_height, false, MapKit.terrain_material())
 	body.set_meta("surface", Terrain.SAND)
-	col.shape = shape
-	col.position.y = -1.0
-	body.add_child(col)
-	var mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(900, 900)
-	mi.mesh = plane
-	var sand := _mat("sand", Color.WHITE, 0.95)
-	sand.uv1_scale = Vector3(90, 90, 1)
-	sand.albedo_texture = _noise_texture(Color("c2a27a"), Color("a88a63"))
-	mi.material_override = sand
-	body.add_child(mi)
-	add_child(body)
+	_mats["sand"] = MapKit.terrain_material()
 	# Packed-earth paths between the areas.
 	_path(Vector3(0, 0, 0), TRAINING, 3.0, Terrain.GRAVEL)
 	_path(Vector3(0, 0, 0), VILLAGE, 4.0, Terrain.ROAD)
@@ -354,6 +344,37 @@ func _build_ground() -> void:
 		cone.position = Vector3(cos(a) * d, cm.height / 2.0 - 4.0, sin(a) * d)
 		cone.material_override = _mat("mountain", Color("6e5a4a"), 1.0)
 		add_child(cone)
+
+
+## Ground height at (x, z): pure and the same every run. Dunes from smooth noise, the rock hills
+## as broad rises, a climb towards the edge, all eased to 0 over the flat places.
+static func ground_height(x: float, z: float) -> float:
+	if _dune_noise == null:
+		_dune_noise = FastNoiseLite.new()
+		_dune_noise.seed = 4242
+		_dune_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_dune_noise.frequency = 0.022
+		_dune_noise.fractal_octaves = 3
+	var p := Vector2(x, z)
+	# Dunes: rounded crests, never below the flat ground (no pits to fall into).
+	var h := maxf(_dune_noise.get_noise_2d(x, z), -0.2) * 7.0 + 1.4
+	for c: Vector3 in ROCK_HILLS:
+		var d := p.distance_to(Vector2(c.x, c.z))
+		h += 13.0 * (1.0 - smoothstep(0.0, 34.0, d))
+	var r := maxf(absf(x), absf(z))
+	h += smoothstep(HALF_SIZE - 30.0, HALF_SIZE + 20.0, r) * 16.0
+	return maxf(h, 0.0) * (1.0 - _flatness(p))
+
+
+## 1 on the flat places (the areas and the paths), easing to 0 over 10 m around them.
+static func _flatness(p: Vector2) -> float:
+	var f := 0.0
+	for a: Array in [[Vector2.ZERO, 24.0], [Vector2(TRAINING.x, TRAINING.z), 24.0], [Vector2(VILLAGE.x, VILLAGE.z), 30.0], [Vector2(OASIS.x, OASIS.z), 22.0]]:
+		f = maxf(f, 1.0 - smoothstep(0.0, 10.0, maxf(p.distance_to(a[0]) - float(a[1]), 0.0)))
+	for b: Vector3 in [TRAINING, VILLAGE, OASIS]:
+		var seg := Geometry2D.get_closest_point_to_segment(p, Vector2.ZERO, Vector2(b.x, b.z))
+		f = maxf(f, 1.0 - smoothstep(2.5, 9.0, p.distance_to(seg)))
+	return f
 
 
 func _build_camp(at: Vector3) -> void:
@@ -483,66 +504,22 @@ func _build_village(at: Vector3) -> void:
 	_solid_box(stall + Vector3(0, 2.25, 0), Vector3(3.2, 0.06, 2.0), cloth, 0.0, false)
 
 
+## Loose rocks about the open desert, sitting on the ground (the dunes themselves are the
+## terrain's).
 func _build_dunes() -> void:
-	var placed := 0
-	var attempts := 0
-	while placed < 26 and attempts < 400:
-		attempts += 1
-		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
-		if pos.distance_to(Vector3.ZERO) < 22.0 or pos.distance_to(TRAINING) < 26.0 or pos.distance_to(VILLAGE) < 32.0 or pos.distance_to(OASIS) < 28.0:
-			continue
-		if ROCK_HILLS.any(func(h: Vector3) -> bool: return pos.distance_to(h) < 34.0):
-			continue
-		var r := _rng.randf_range(10.0, 26.0)
-		var h := minf(_rng.randf_range(4.0, 10.0), r * 0.4)
-		var body := StaticBody3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = r
-		mesh.height = h * 2.0
-		mesh.radial_segments = 24
-		mesh.rings = 10
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = _mats["sand"]
-		body.add_child(mi)
-		var col := CollisionShape3D.new()
-		col.shape = mesh.create_convex_shape(true, true)
-		body.add_child(col)
-		body.position = pos + Vector3(0, -h * 0.55, 0)
-		body.set_meta("surface", Terrain.SAND)
-		add_child(body)
-		placed += 1
 	for i in 40:
 		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
 		if pos.distance_to(Vector3.ZERO) < 12.0 or pos.distance_to(TRAINING) < 16.0 or pos.distance_to(VILLAGE) < 22.0 or pos.distance_to(OASIS) < 16.0:
 			continue
 		var s := _rng.randf_range(0.6, 2.4)
-		var rock := _solid_box(pos + Vector3(0, s * 0.35, 0), Vector3(s * 1.4, s, s * 1.1), _mat("rock", Color("7d6650"), 1.0), _rng.randf() * TAU)
+		var rock := _solid_box(pos + Vector3(0, ground_height(pos.x, pos.z) + s * 0.25, 0), Vector3(s * 1.4, s, s * 1.1), _mat("rock", Color("7d6650"), 1.0), _rng.randf() * TAU)
 		rock.set_meta("surface", Terrain.ROCK)
 
 
+## The rock hills are rises of the terrain now (see ground_height); its shader turns their steep
+## faces to rock.
 func _build_rock_hills() -> void:
-	for i in ROCK_HILLS.size():
-		var c: Vector3 = ROCK_HILLS[i]
-		var r := 20.0 + 6.0 * i
-		var h := 9.0 + 3.0 * i
-		var mesh := SphereMesh.new()
-		mesh.radius = r
-		mesh.height = h * 2.0
-		mesh.radial_segments = 12
-		mesh.rings = 6
-		var body := StaticBody3D.new()
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = _mat("rockhill", Color("7a6551"), 1.0)
-		body.add_child(mi)
-		var col := CollisionShape3D.new()
-		col.shape = mesh.create_convex_shape(true, true)
-		body.add_child(col)
-		# Sinking the ellipsoid keeps the visible slopes walkable (about 30 degrees).
-		body.position = c + Vector3(0, -h * 0.6, 0)
-		body.set_meta("surface", Terrain.ROCK)
-		add_child(body)
+	pass
 
 
 func _build_oasis(at: Vector3) -> void:

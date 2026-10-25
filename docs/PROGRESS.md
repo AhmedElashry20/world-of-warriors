@@ -2505,3 +2505,17 @@ controls/settings screen like the phone shooters' (sensitivity, button size and 
 
 Tests: unit 118/0, NET 49/0, MATCH 27/0, OP 27/0, CITY 73/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0,
 STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
+
+### Same day — Life mode's ground: real dunes instead of toy shapes
+
+- The life-mode world stood on a flat plane with sphere "dunes" and ellipsoid "rock hills". Now
+  `test_world.ground_height` (pure, seeded) drives `MapKit.build_terrain`, the online maps'
+  heightmap terrain with their photo sand (gravelly sand) and rock on steep faces: rounded dunes,
+  the three rock hills as broad rises, a climb towards the edge; flat (height 0) where the camp,
+  training ground, village and oasis stand and along the three paths, so nothing built there
+  moved. Loose rocks now sit on the ground. The far cone mountains are still there (next to
+  replace, with the tents, crates and palms).
+- Shots: docs/shots/life_world_before.png and docs/shots/life_world_after.png (the camp),
+  docs/shots/life_oasis_terrain.png (the oasis among dunes).
+- Tests: unit 118/0; autoplay PASS (walks the camp, the training ground, the oasis, the fire at
+  night, the menus). The online maps are not touched.
