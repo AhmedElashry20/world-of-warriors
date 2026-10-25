@@ -15,6 +15,7 @@ static var _dune_noise: FastNoiseLite
 var touch: TouchControls
 var _was_firing := false
 var _was_crouching := false
+var _touch_held := {}
 var player: Player
 var hud: HUD
 var pause_menu: PauseMenu
@@ -101,8 +102,8 @@ func _process_touch() -> void:
 	if touch == null:
 		return
 	if pause_menu.visible:
-		for a in ["move_left", "move_right", "move_forward", "move_back", "sprint", "attack"]:
-			Input.action_release(a)
+		for a in ["move_left", "move_right", "move_forward", "move_back", "sprint"]:
+			_set_action(a, 0.0)
 		return
 	var m := touch.move
 	_set_action("move_left", maxf(-m.x, 0.0))
@@ -124,11 +125,15 @@ func _process_touch() -> void:
 	player.turn_view(touch.take_look())
 
 
+## Presses `action` for the stick (or lets go of it): only what the stick itself pressed is let
+## go, so a keyboard or pad used on the same device still works.
 func _set_action(action: String, strength: float) -> void:
 	if strength > 0.01:
 		Input.action_press(action, strength)
-	elif Input.is_action_pressed(action):
+		_touch_held[action] = true
+	elif _touch_held.get(action, false):
 		Input.action_release(action)
+		_touch_held[action] = false
 
 
 ## A press this frame and the release the next (a button seen as just pressed once).

@@ -141,10 +141,12 @@ func _ready() -> void:
 	# Two lines rather than running off the screen.
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 200
-	# The keyboard keys mean nothing on a phone (kept in the layout so the ammo stays put).
-	if TouchControls.wanted():
-		hint.modulate.a = 0.0
 	bottom.add_child(hint)
+	# On a phone, health and ammo sit together at the bottom middle, between the stick and the
+	# buttons (as the phone shooters put them), not under the buttons at the corners.
+	if TouchControls.wanted():
+		bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+		hp_box.custom_minimum_size.x = 170
 	var ammo_box := UIKit.vbox(0)
 	bottom.add_child(ammo_box)
 	_state = UIKit.label("", &"Caption", false)

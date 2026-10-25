@@ -335,3 +335,7 @@ match.level_up,LEVEL UP!,مستوى جديد!
 range.final_kill_you,You killed {victim},قتلت {victim}
 item.helmet,helmet,خوذة
 range.red_zone,Red zone: shelling soon — get under a roof!,منطقة حمرا: قصف جاي — ادخل تحت سقف!
+settings.touch_size,Button size,حجم الأزرار
+settings.touch_opacity,Button opacity,شفافية الأزرار
+settings.touch_aim_sensitivity,Aiming look speed,حساسية التنشين
+settings.touch_left_fire,Fire button on the left too,زرار ضرب على الشمال كمان

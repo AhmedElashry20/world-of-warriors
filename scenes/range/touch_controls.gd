@@ -1,9 +1,10 @@
 class_name TouchControls
 extends Control
-## On-screen controls for phones, laid out like mobile shooters: a joystick that appears where
-## the left thumb lands (pushed fully forward it sprints), dragging anywhere on the right turns
-## the view, and buttons for fire (it also turns the view while held), aim and crouch (toggles),
-## reload, jump, weapon swap and pause. Symbols only, no text, so no translation is needed. Presentation and
+## On-screen controls for phones, laid out like mobile shooters: a joystick resting at the bottom
+## left that a thumb takes from wherever it lands on the left (pushed fully forward it sprints),
+## dragging anywhere on the right turns the view (slower while aiming), and buttons for fire (on
+## both sides; it also turns the view while held), aim, crouch and prone (toggles), reload, jump,
+## grenade, weapon swap, use and pause. Symbols only, no text, so no translation is needed. Presentation and
 ## input only: the range reads move, buttons and the view turn from here into its NetInput.
 
 signal pause_pressed
@@ -11,18 +12,27 @@ signal pause_pressed
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
 const STICK_RADIUS := 95.0
-## [name, centre as a share of the screen (x, y), radius at 720 px height]
+## [name, centre as a share of the screen (x, y), radius at 720 px height], laid out as the phone
+## shooters lay them out (PUBG, Call of Duty): the big fire button under the right thumb with aim
+## above it, jump, crouch and prone along the bottom right, reload and grenade beside them, a
+## second fire button on the left above the stick (Settings.touch_left_fire), pause clear of the
+## minimap and compass. Sizes and opacity follow Settings.touch_size / touch_opacity.
 const BUTTONS := [
-	["fire", Vector2(0.855, 0.6), 68.0],
-	["aim", Vector2(0.94, 0.4), 40.0],
-	["reload", Vector2(0.745, 0.8), 36.0],
-	["jump", Vector2(0.945, 0.74), 40.0],
-	["crouch", Vector2(0.655, 0.8), 34.0],
-	["swap", Vector2(0.745, 0.6), 30.0],
-	["grenade", Vector2(0.655, 0.6), 30.0],
-	["use", Vector2(0.565, 0.8), 30.0],
-	["pause", Vector2(0.965, 0.07), 26.0],
+	["fire", Vector2(0.86, 0.6), 70.0],
+	["fire_l", Vector2(0.11, 0.38), 44.0],
+	["aim", Vector2(0.945, 0.4), 42.0],
+	["jump", Vector2(0.95, 0.76), 40.0],
+	["crouch", Vector2(0.815, 0.9), 35.0],
+	["prone", Vector2(0.905, 0.92), 32.0],
+	["reload", Vector2(0.725, 0.9), 33.0],
+	["grenade", Vector2(0.735, 0.72), 30.0],
+	["swap", Vector2(0.78, 0.47), 30.0],
+	["use", Vector2(0.655, 0.72), 30.0],
+	["pause", Vector2(0.67, 0.07), 26.0],
 ]
+## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
+## left takes it from where it lands.
+const STICK_HOME := Vector2(0.15, 0.72)
 
 ## The buttons drawn and answering (empty: all of them); life mode shows fewer.
 var shown: Array = []
@@ -30,6 +40,7 @@ var shown: Array = []
 var move := Vector2.ZERO
 var aiming := false
 var crouching := false
+var proning := false
 var firing := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
@@ -76,6 +87,8 @@ func buttons() -> int:
 		b |= NetInput.AIM
 	if crouching:
 		b |= NetInput.CROUCH
+	if proning:
+		b |= NetInput.PRONE
 	if _jump:
 		b |= NetInput.JUMP
 	if _reload:
@@ -87,7 +100,7 @@ func buttons() -> int:
 	if _use:
 		b |= NetInput.USE
 	_use = false
-	if move.y < -0.92 and not aiming and not crouching:
+	if move.y < -0.92 and not aiming and not crouching and not proning:
 		b |= NetInput.SPRINT
 	_jump = false
 	_reload = false
@@ -115,12 +128,16 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 		if hit != "":
 			_fingers[finger] = hit
 			match hit:
-				"fire":
+				"fire", "fire_l":
 					firing = true
 				"aim":
 					aiming = not aiming
 				"crouch":
 					crouching = not crouching
+					proning = false
+				"prone":
+					proning = not proning
+					crouching = false
 				"jump":
 					_jump = true
 				"reload":
@@ -143,7 +160,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 		if finger == _stick_finger:
 			_stick_finger = -1
 			move = Vector2.ZERO
-		elif _fingers.get(finger, "") == "fire":
+		elif _fingers.get(finger, "") in ["fire", "fire_l"]:
 			firing = false
 		elif _fingers.get(finger, "") == "grenade":
 			grenade = false
@@ -157,8 +174,11 @@ func _drag(finger: int, at: Vector2, relative: Vector2) -> void:
 		var r := STICK_RADIUS * _scale()
 		move = ((at - _stick_origin) / r).limit_length(1.0)
 		queue_redraw()
-	elif _fingers.get(finger, null) in ["", "fire"]:
+	elif _fingers.get(finger, null) in ["", "fire", "fire_l"]:
 		var k := LOOK_PER_PIXEL / _scale() * Settings.mouse_sensitivity / 10.0
+		# Slower while aiming, as the phone shooters' "ADS sensitivity".
+		if aiming:
+			k *= Settings.touch_aim_sensitivity
 		_look += Vector2(-relative.x, -relative.y) * k
 
 
@@ -177,12 +197,18 @@ func take_use() -> bool:
 
 func _button_at(at: Vector2) -> String:
 	for b: Array in BUTTONS:
-		if not shown.is_empty() and not b[0] in shown:
+		if not _shows(b[0]):
 			continue
 		var c := Vector2(size.x * b[1].x, size.y * b[1].y)
-		if at.distance_to(c) <= float(b[2]) * _scale() * 1.15:
+		if at.distance_to(c) <= float(b[2]) * _scale() * Settings.touch_size * 1.15:
 			return b[0]
 	return ""
+
+
+func _shows(name: String) -> bool:
+	if name == "fire_l" and not Settings.touch_left_fire:
+		return false
+	return shown.is_empty() or name in shown
 
 
 func _scale() -> float:
@@ -191,19 +217,24 @@ func _scale() -> float:
 
 func _draw() -> void:
 	var s := _scale()
-	var edge := Color(1, 1, 1, 0.55)
-	var fill := Color(0, 0, 0, 0.22)
-	if _stick_finger >= 0:
-		draw_circle(_stick_origin, STICK_RADIUS * s, fill)
-		draw_arc(_stick_origin, STICK_RADIUS * s, 0.0, TAU, 48, edge, 2.0 * s)
-		draw_circle(_stick_origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.35))
+	var a := Settings.touch_opacity
+	var edge := Color(1, 1, 1, 0.6 * a)
+	var fill := Color(0, 0, 0, 0.28 * a)
+	# The stick: where the thumb is, else resting at home so it is always there to find.
+	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
+	draw_circle(origin, STICK_RADIUS * s, fill)
+	draw_arc(origin, STICK_RADIUS * s, 0.0, TAU, 48, edge, 2.0 * s)
+	draw_circle(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.4 * a))
+	# Pushed far forward: running (a mark at the top of the ring).
+	if move.y < -0.92:
+		draw_circle(origin + Vector2(0, -STICK_RADIUS * s), 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
 	for b: Array in BUTTONS:
-		if not shown.is_empty() and not b[0] in shown:
+		if not _shows(b[0]):
 			continue
 		var c := Vector2(size.x * b[1].x, size.y * b[1].y)
-		var r: float = b[2] * s
-		var on: bool = (b[0] == "fire" and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching)
-		draw_circle(c, r, Color(1, 0.55, 0.2, 0.35) if on else fill)
+		var r: float = b[2] * s * Settings.touch_size
+		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching) or (b[0] == "prone" and proning)
+		draw_circle(c, r, Color(1, 0.55, 0.2, 0.4 * a) if on else fill)
 		draw_arc(c, r, 0.0, TAU, 40, edge, 2.0 * s)
 		_symbol(b[0], c, r * 0.5, s)
 
@@ -211,10 +242,10 @@ func _draw() -> void:
 ## Simple drawn symbols: a bullet for fire, a scope for aim, a circling arrow for reload, chevrons
 ## up and down for jump and crouch, two bars for pause.
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
-	var col := Color(1, 1, 1, 0.85)
+	var col := Color(1, 1, 1, 0.9 * Settings.touch_opacity)
 	var w := 3.0 * s
 	match kind:
-		"fire":
+		"fire", "fire_l":
 			draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.4), Vector2(r * 0.44, r * 1.1)), col)
 			draw_circle(c + Vector2(0, -r * 0.4), r * 0.22, col)
 		"aim":
@@ -228,6 +259,10 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, r * 0.35), c + Vector2(0, -r * 0.4), c + Vector2(r * 0.7, r * 0.35)]), col, w)
 		"crouch":
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.35), c + Vector2(0, r * 0.4), c + Vector2(r * 0.7, -r * 0.35)]), col, w)
+		"prone":
+			# A body lying flat: the head and a long line.
+			draw_circle(c + Vector2(-r * 0.6, r * 0.05), r * 0.2, col)
+			draw_line(c + Vector2(-r * 0.35, r * 0.15), c + Vector2(r * 0.75, r * 0.15), col, w * 1.3)
 		"use":
 			# An open hand: the palm and four fingers.
 			draw_circle(c + Vector2(0, r * 0.25), r * 0.38, col)

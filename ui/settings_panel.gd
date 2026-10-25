@@ -9,10 +9,8 @@ var _sens: HSlider
 var _fov: HSlider
 var _scale: HSlider
 var _vol: HSlider
-var _sens_val: Label
-var _fov_val: Label
-var _vol_val: Label
-var _scale_val: Label
+## Every slider's value label: setting -> [slider, label].
+var _values := {}
 var _gfx: OptionButton
 var _auto: CheckBox
 
@@ -45,6 +43,16 @@ func _ready() -> void:
 	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
 	_slider("settings.sfx_volume", 0.0, 1.0, 0.05, Settings.sfx_volume, "sfx_volume")
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
+	# Phone controls, on touch screens.
+	if TouchControls.wanted():
+		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
+		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
+		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
+		var lf := CheckButton.new()
+		lf.text = tr("settings.touch_left_fire")
+		lf.button_pressed = Settings.touch_left_fire
+		lf.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_left_fire", on))
+		add_child(lf)
 
 	var auto := CheckBox.new()
 	auto.text = "settings.gfx_auto"
@@ -89,11 +97,9 @@ func _slider(key: String, lo: float, hi: float, step: float, value: float, setti
 	var v := UIKit.label("", &"Value", false)
 	v.custom_minimum_size.x = 56
 	row.add_child(v)
-	match setting:
-		"mouse_sensitivity": _sens_val = v
-		"fov": _fov_val = v
-		"render_scale": _scale_val = v
-		_: _vol_val = v
+	# (Each label its own: one shared by every volume slider showed the master volume beside the
+	# last one added.)
+	_values[setting] = [s, v]
 	return s
 
 
@@ -103,8 +109,13 @@ func _refresh_values() -> void:
 		_gfx.select(Settings.graphics)
 	if _auto:
 		_auto.set_pressed_no_signal(Settings.auto_graphics)
-	if _sens_val:
-		_sens_val.text = Loc.num(_sens.value * 100.0)
-		_fov_val.text = Loc.num(_fov.value) + "°"
-		_vol_val.text = Loc.pct(_vol.value * 100.0, 0)
-		_scale_val.text = Loc.pct(_scale.value * 100.0, 0)
+	for setting: String in _values:
+		var sl: HSlider = _values[setting][0]
+		var lb: Label = _values[setting][1]
+		match setting:
+			"mouse_sensitivity":
+				lb.text = Loc.num(sl.value * 100.0)
+			"fov":
+				lb.text = Loc.num(sl.value) + "°"
+			_:
+				lb.text = Loc.pct(sl.value * 100.0, 0)

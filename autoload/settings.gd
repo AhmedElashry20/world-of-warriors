@@ -23,6 +23,12 @@ var master_volume: float = 0.8
 ## Shares of the master volume for gunfire and effects, and for wind and crowd (AudioSetup buses).
 var sfx_volume: float = 1.0
 var ambience_volume: float = 0.8
+## Phone controls (as the phone shooters offer): the buttons' size and opacity, the look speed
+## while aiming as a share of the normal one, and a second fire button on the left.
+var touch_size: float = 1.0
+var touch_opacity: float = 0.75
+var touch_aim_sensitivity: float = 0.55
+var touch_left_fire: bool = true
 
 
 func _ready() -> void:
@@ -53,6 +59,10 @@ func load_settings() -> void:
 	master_volume = clampf(_num(cf.get_value("audio", "master_volume", master_volume), master_volume), 0.0, 1.0)
 	sfx_volume = clampf(_num(cf.get_value("audio", "sfx_volume", sfx_volume), sfx_volume), 0.0, 1.0)
 	ambience_volume = clampf(_num(cf.get_value("audio", "ambience_volume", ambience_volume), ambience_volume), 0.0, 1.0)
+	touch_size = clampf(_num(cf.get_value("touch", "size", touch_size), touch_size), 0.7, 1.4)
+	touch_opacity = clampf(_num(cf.get_value("touch", "opacity", touch_opacity), touch_opacity), 0.3, 1.0)
+	touch_aim_sensitivity = clampf(_num(cf.get_value("touch", "aim_sensitivity", touch_aim_sensitivity), touch_aim_sensitivity), 0.2, 1.0)
+	touch_left_fire = cf.get_value("touch", "left_fire", touch_left_fire) == true
 
 
 func save_settings() -> void:
@@ -67,6 +77,10 @@ func save_settings() -> void:
 	cf.set_value("audio", "master_volume", master_volume)
 	cf.set_value("audio", "sfx_volume", sfx_volume)
 	cf.set_value("audio", "ambience_volume", ambience_volume)
+	cf.set_value("touch", "size", touch_size)
+	cf.set_value("touch", "opacity", touch_opacity)
+	cf.set_value("touch", "aim_sensitivity", touch_aim_sensitivity)
+	cf.set_value("touch", "left_fire", touch_left_fire)
 	cf.save(PATH)
 
 
@@ -103,6 +117,14 @@ func set_value(key: String, value: Variant) -> void:
 			sfx_volume = clampf(float(value), 0.0, 1.0)
 		"ambience_volume":
 			ambience_volume = clampf(float(value), 0.0, 1.0)
+		"touch_size":
+			touch_size = clampf(float(value), 0.7, 1.4)
+		"touch_opacity":
+			touch_opacity = clampf(float(value), 0.3, 1.0)
+		"touch_aim_sensitivity":
+			touch_aim_sensitivity = clampf(float(value), 0.2, 1.0)
+		"touch_left_fire":
+			touch_left_fire = bool(value)
 		_:
 			push_warning("Unknown setting: %s" % key)
 			return

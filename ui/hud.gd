@@ -133,7 +133,13 @@ func _ready() -> void:
 	grid.add_child(_ground)
 	vit.add_child(grid)
 	bottom.add_child(vit)
-	bottom.add_child(UIKit.spacer())
+	# On a phone the vitals sit low in the middle, in four columns (shorter), between the stick and
+	# the buttons, which would otherwise cover them at the corner.
+	if TouchControls.wanted():
+		grid.columns = 4
+		bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	else:
+		bottom.add_child(UIKit.spacer())
 	_cam_hint = UIKit.label("", &"Caption", false)
 	_cam_hint.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(_cam_hint)
@@ -159,7 +165,9 @@ func _ready() -> void:
 	_help.visible = false
 	help_center.add_child(_help)
 
-	toast(tr("toast.help_hint"), UITheme.MUTED)
+	# (No keyboard on a phone: the on-screen buttons show themselves.)
+	if not TouchControls.wanted():
+		toast(tr("toast.help_hint"), UITheme.MUTED)
 
 
 func _unhandled_input(event: InputEvent) -> void:

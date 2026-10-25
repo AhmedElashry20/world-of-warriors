@@ -2519,3 +2519,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   docs/shots/life_oasis_terrain.png (the oasis among dunes).
 - Tests: unit 118/0; autoplay PASS (walks the camp, the training ground, the oasis, the fire at
   night, the menus). The online maps are not touched.
+
+### Same day — Phone controls laid out like the phone shooters, with settings
+
+- The owner: "buttons like the other games". `TouchControls` re-laid out as PUBG / Call of Duty
+  mobile: the stick always shown resting at the bottom left (a thumb takes it from where it lands;
+  a mark at the top of the ring while pushed far enough to run); a second fire button on the left
+  above the stick; aim above the big fire button; jump, crouch and a new prone button (toggles)
+  along the bottom right, reload and grenade beside them; pause clear of the minimap and compass.
+  Look is slower while aiming. In a match, health and ammo now sit together at the bottom middle
+  (they were under the buttons at the corners); in life mode the vitals sit there too in four
+  columns; the "press H" toast and key hints are not shown on touch screens.
+- Settings (main menu and pause, on touch screens): button size (70-140%), opacity, aiming look
+  speed, and the left fire button on or off; saved under [touch] in settings.cfg.
+- Settings panel bug fixed on the way: every volume slider shared one value label, so the master
+  volume's value showed beside the last slider added; each slider has its own now.
+- Life mode's stick now lets go only of what it pressed itself (a keyboard or pad on the same
+  device still works; the autoplay, run with --wow-touch, passes).
+- Shots (desktop with --wow-touch): docs/shots/touch_layout_match.png (Riyadh),
+  docs/shots/touch_layout_life.png (the camp).
+- Not yet: dragging buttons to new places (layout editor).
+- Tests: unit 118/0, NET 49/0, MATCH 27/0, MOVEMENT 29/0; autoplay PASS (and with --wow-touch).
