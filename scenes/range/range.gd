@@ -168,6 +168,8 @@ var uav_until := PackedInt64Array([0, 0])
 var strikes: Array = []
 ## Server: the same shells with who called them: [where, seconds left, caller id].
 var _shells: Array = []
+## Server: true while a mortar shell's blast is being dealt (its kills are not streak kills).
+var _streak_blast := false
 ## Domination's flags (null outside that mode or before play).
 var dom: Domination
 ## Hardpoint's moving zone (null in other modes, and before play starts).
@@ -1017,7 +1019,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# Kill streaks (as in Call of Duty): kills in a row without dying; three in a row gives the
 	# killer's team a UAV that shows the enemies on the minimap for UAV_TIME seconds.
 	_streaks[v.peer_id] = 0
-	if tdm and attacker and tdm.enemies(attacker_id, v.peer_id):
+	# (A kill by a streak's own reward, the mortar, does not count towards the next one.)
+	if tdm and attacker and tdm.enemies(attacker_id, v.peer_id) and not _streak_blast:
 		_streaks[attacker_id] = int(_streaks.get(attacker_id, 0)) + 1
 		if int(_streaks[attacker_id]) == UAV_STREAK:
 			var team := tdm.team_of(attacker_id)
@@ -1565,7 +1568,9 @@ func _tick_shells(dt: float) -> void:
 		var hit := _grenade_ray(at + Vector3.UP * 40.0, at + Vector3.DOWN * 2.0)
 		if not hit.is_empty():
 			at = (hit["position"] as Vector3) + Vector3.UP * 0.1
+		_streak_blast = true
 		_blast(at, s[2])
+		_streak_blast = false
 		_rpc_explode.rpc(-1, at)
 		_explode_fx(-1, at)
 

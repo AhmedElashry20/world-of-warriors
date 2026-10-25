@@ -2310,3 +2310,17 @@ Owner: learn from Call of Duty too, not only PUBG.
 - The stalls cluster just after the loading screen (0-2 s), at the end of the warm-up (10.4 s, when
   everyone is put back at their team's end) and later in the fighting; the cause is still not
   known (the engine's own per-frame figures do not point to scripts or physics).
+- Follow-up probe (not committed): timing the bots' thinking each server tick showed no tick
+  over 15 ms in a 35 s Riyadh run, while frames of 109-144 ms still came at 0.2, 3.5, 5.2 and
+  7.0 s; so the bots are not the cause either. Left for a later look with a GPU/engine profiler.
+
+### Same day — Fix: mortar kills no longer extend the caller's streak
+
+- As in Call of Duty, kills made by a streak's own reward do not count towards the next one. Before,
+  the barrage's kills went on the caller's streak (the new check read 7 after the shells killed
+  two enemies). Now the shells' blasts are dealt with `_streak_blast` set, and `_damage` skips the
+  streak count then (the kill still scores and shows in the feed).
+- Check written first and failed on the old code ("still 7"); passes now ("still 5").
+- Rules only, nothing new on screen: no screenshots.
+- Tests: unit 117/0, STREAK 10/0, KILLCAM 7/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET
+  49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.

@@ -52,6 +52,7 @@ func _run() -> void:
 		target.global_position = Vector3(mark.x, target.global_position.y, mark.z)
 		return target.hp < hp0 or not target.alive, server.MORTAR_WARN + 2.0)
 	check(hurt, "an enemy standing on the mark is hit when the shell lands (hp %.0f -> %.0f)" % [hp0, target.hp])
+	check(not target.alive and int(server._streaks.get(me.peer_id, 0)) == server.MORTAR_STREAK, "a kill by the mortar does not add to the caller's streak (still %d), as in Call of Duty" % int(server._streaks.get(me.peer_id, 0)))
 	var whistled := await _wait_until(func() -> bool: return int(client._fx.played.get("mortar_whistle", 0)) > 0, server.MORTAR_WARN + 1.0)
 	check(whistled, "the client hears the shells whistle in")
 	var seen_falling := await _wait_until(func() -> bool:
