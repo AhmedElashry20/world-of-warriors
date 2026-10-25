@@ -2864,3 +2864,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - High graphics with shadows on casts them; with shadows off it casts none.
 - Tests: unit 127/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — The phone's graphics setting; a clearer end of match (as the phone shooters')
+
+- **The phone's settings** (read from its settings file with run-as): graphics 2 (high), automatic lowering off, field of view 100.
+  - The 30-36 fps of 1e0f01a was on low, after automatic lowering, so most of today's 16-17 fps is that setting, not the build.
+  - Measuring high / medium / low with and without shadows on the phone was started, but its screen locked; the settings file was put back as it was (high, as the owner chose).
+  - Asked the owner to keep the screen on for it, and to try medium or low with the shadows off.
+- **End of match** (`MatchHud`):
+  - The result is a big banner in its colour: gold for a win, red for a loss, grey for a draw.
+  - Under it, your own kills, deaths and score in large type.
+  - Under the teams, when the next match starts and a "الرجوع للقائمة" (back to the menu) button, as PUBG's and CoD's end screens; it was the pause panel only.
+  - While the results are up, the on-screen controls step aside (they covered the board) and the pointer is free (`RangeHud.set_results`), as for the pause panel.
+- Shots (Riyadh team match, phone layout, after three kills and the match ended by the tool): docs/shots/results_before.png and docs/shots/results_after.png.
+- Tests: unit 127/0, CITY 101/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

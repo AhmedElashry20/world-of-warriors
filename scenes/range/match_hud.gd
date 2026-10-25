@@ -26,6 +26,10 @@ var _board: Control
 var _board_title: Label
 ## On the results screen: the match's best player and where you finished.
 var _board_sub: Label
+## Results: your own kills, deaths and score, and the way back to the menu.
+var _board_me: Label
+var _board_buttons: HBoxContainer
+var _board_next: Label
 var _board_lists: Array[GridContainer] = []
 var _markers: Control
 var _refresh := 0.0
@@ -106,6 +110,11 @@ func _ready() -> void:
 	_board_title = UIKit.label("", &"Heading", false)
 	_board_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_board_title)
+	# Big, in the result's colour (as the phone shooters' end screens).
+	_board_title.add_theme_font_size_override("font_size", 44)
+	_board_me = UIKit.label("", &"Heading", false)
+	_board_me.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_board_me)
 	_board_sub = UIKit.label("", &"Body", false)
 	_board_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_board_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
@@ -124,6 +133,14 @@ func _ready() -> void:
 		grid.add_theme_constant_override("h_separation", 18)
 		col.add_child(grid)
 		_board_lists.append(grid)
+	# Under the teams at the end: when the next match starts, and the way out.
+	_board_next = UIKit.label("", &"Caption", false)
+	_board_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_board_next)
+	_board_buttons = UIKit.hbox(12)
+	_board_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(_board_buttons)
+	_board_buttons.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
 	session.kill_feed.connect(_on_kill)
 	visible = false
 
@@ -201,8 +218,14 @@ func _process(dt: float) -> void:
 	# (The results wait for the final killcam.)
 	var kc: Killcam = session.get("killcam")
 	var final_cam := kc != null and kc.playing and kc.final
-	var show_board := (m.phase == TdmMatch.Phase.RESULTS and not final_cam) or Input.is_action_pressed("scoreboard")
+	var results := m.phase == TdmMatch.Phase.RESULTS and not final_cam
+	var show_board := results or Input.is_action_pressed("scoreboard")
 	_board.visible = show_board
+	# The results screen takes taps and clicks (its button), the on-screen controls step aside.
+	_board.mouse_filter = Control.MOUSE_FILTER_PASS if results else Control.MOUSE_FILTER_IGNORE
+	var hud: Node = session.get("_hud")
+	if hud and hud.has_method("set_results"):
+		hud.set_results(results)
 	_refresh -= dt
 	if show_board and _refresh <= 0.0:
 		_refresh = 0.5
@@ -304,10 +327,21 @@ func _draw_score() -> void:
 
 
 func _fill_board(m: TdmMatch, mine: int) -> void:
-	if m.phase == TdmMatch.Phase.RESULTS:
+	var at_end := m.phase == TdmMatch.Phase.RESULTS
+	if at_end:
 		_board_title.text = tr("match.draw" if m.winner == TdmMatch.DRAW else ("match.victory" if m.winner == mine else "match.defeat"))
+		_board_title.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85) if m.winner == TdmMatch.DRAW else (Color(1.0, 0.8, 0.3) if m.winner == mine else ENEMY))
 	else:
 		_board_title.text = tr("match.title")
+		_board_title.remove_theme_color_override("font_color")
+	_board_me.visible = at_end and m.stats.has(_me())
+	if _board_me.visible:
+		var st: Array = m.stats[_me()]
+		_board_me.text = Loc.fmt("match.you_did", {"k": st[0], "d": st[1], "s": st[2]})
+	_board_next.visible = at_end
+	_board_buttons.visible = at_end
+	if at_end:
+		_board_next.text = Loc.fmt("match.next", {"s": ceili(maxf(m.clock, 0.0))})
 	# The match's best player (by score, as everywhere on the board) and your place, at the end.
 	_board_sub.visible = m.phase == TdmMatch.Phase.RESULTS
 	if _board_sub.visible:

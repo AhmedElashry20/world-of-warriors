@@ -68,6 +68,7 @@ var _message: Label
 var _message_t := 0.0
 var _place_t := -1.0
 var _credits: Label
+var _results := false
 
 
 func _ready() -> void:
@@ -452,11 +453,22 @@ func toggle_map() -> void:
 func _set_paused(on: bool) -> void:
 	_pause.visible = on
 	# With touch controls the pointer is a finger: nothing to capture.
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or session.touch else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _results or session.touch else Input.MOUSE_MODE_CAPTURED
 	if session.touch:
-		session.touch.visible = not on
+		session.touch.visible = not on and not _results
 	if on:
 		(_pause.find_children("*", "Button", true, false)[0] as Button).grab_focus.call_deferred()
+
+
+## The match's results screen is up (MatchHud): the on-screen controls step aside and the pointer
+## is free, so its buttons can be tapped or clicked, as the pause panel does.
+func set_results(on: bool) -> void:
+	if on == _results:
+		return
+	_results = on
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or _pause.visible or session.touch else Input.MOUSE_MODE_CAPTURED
+	if session.touch:
+		session.touch.visible = not on and not _pause.visible
 
 
 func _draw_overlay() -> void:
