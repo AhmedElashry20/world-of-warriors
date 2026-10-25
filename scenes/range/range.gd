@@ -2726,6 +2726,8 @@ func _build_world() -> void:
 		var city_spots: Array[Vector3] = []
 		city_spots.assign(district.waypoints)
 		townsfolk.setup(mode != "client", not is_server_only(), city_spots, [], [], 99)
+		townsfolk.shelters = district.shelters()
+		townsfolk.clear_walk = district.clear_walk
 	else:
 		_build_range()
 	if not is_server_only():

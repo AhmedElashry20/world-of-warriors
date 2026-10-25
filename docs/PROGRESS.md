@@ -2586,3 +2586,31 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   server decides as before); the camera only moves.
 - Tool flag `--wow-hitch-tpp=<s>`. Shot: docs/shots/third_person.png (Riyadh, over the shoulder).
 - Tests: unit 118/0, NET 49/0, MATCH 27/0, KILLCAM 10/0.
+
+### Same day — Townspeople run into the houses when the shooting starts
+
+- The owner: "when the shooting starts the people should go into the houses". Gunfire within
+  45 m now sends each townsperson into the open house (CityMap.shelters: the ground-floor rooms
+  of the enterable houses with their way in) that is quickest to get into without running towards
+  the shot. They weigh the 5 nearest within 40 m; the way in along the streets must be at most
+  65 m, or straight to the doorway when it is in sight. They run there, at most 5 to a house, and
+  go through the doorway exactly. Walking the way in exactly keeps them out of the walls: they
+  slow and turn short there, where they used to circle the point at a run or cut through a corner.
+  They stay in until it has been quiet for 18-32 s (another shot keeps them in longer), then come
+  out by the same doorway and go back to their day. Where there is no house close, they run along
+  the streets as before. A person on their way out cannot be stopped to talk in the doorway.
+- In a big house the shelter spot is 2.5 m inside the doorway, not the middle (a long block's
+  middle was 73 m in, so nobody chose it).
+- City test (each district): 14 people in the streets within 40 m of the middle of the fighting area, the shot there.
+  - Riyadh 1/1, Cairo 9/9, Damascus 11/11, Dubai 4/4 of those with a house close by went in.
+  - All were inside 25 s later, 0 steps through a wall, and all came back out after a minute of quiet.
+  - Abu Dhabi has no open house near the middle (2 in the district), so people there run along the streets.
+  - Riyadh has few open houses near the middle, so most there still run along the streets.
+- Tool flag `--wow-hitch-shelter=<s>`: six people stand before the nearest open doorway; a shot
+  9 s later. Cairo run: 0 of 6 inside 2 s after the shot, 2 after 4 s, 5 after 8 s. Shots:
+  docs/shots/shelter_before.png and docs/shots/shelter_after.png (one seen inside the doorway).
+- docs/REFERENCE_GAMES.md: what was seen in PUBG Mobile (a recorded match and the after-match
+  screens) and Call of Duty Mobile (lobby and every settings tab, nothing changed), and the next
+  steps taken from them. The owner wants their basics first; his own idea comes after.
+- Tests: unit 118/0, CITY 81/0, NET 49/0, MATCH 27/0, OP 27/0, BOT 9/0, MOVEMENT 29/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0.

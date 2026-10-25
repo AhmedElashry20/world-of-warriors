@@ -785,7 +785,7 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 	if not Geometry2D.is_point_in_polygon(room, poly) or not _room_inside(room, poly):
 		room = mid - out * 2.5
 	var via: Array = [Vector3(outside.x, 0.1, outside.y), Vector3(inside.x, 0.1, inside.y)]
-	house_spots.append({"to": Vector3(room.x, 0.1, room.y), "via": via})
+	house_spots.append({"to": Vector3(room.x, 0.1, room.y), "via": via, "room": true})
 	if stair.is_empty():
 		return
 	var sdir: Vector2 = stair["dir"]
@@ -830,6 +830,33 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 		watch = r_head
 	var up_via: Array = via + [Vector3(before.x, 0.1, before.y), Vector3(foot.x, 0.1, foot.y), Vector3(top_end.x, floor_y + 0.1, top_end.y), Vector3(head.x, floor_y + 0.1, head.y)]
 	house_spots.append({"to": Vector3(watch.x, h + 0.1, watch.y), "roof": true, "via": up_via + [Vector3(r_before.x, floor_y + 0.1, r_before.y), Vector3(r_foot.x, floor_y + 0.1, r_foot.y), Vector3(r_top.x, h + 0.1, r_top.y), Vector3(r_head.x, h + 0.1, r_head.y)]})
+
+
+## True when the straight walk from `a` to `b` touches no building (sampled every half metre).
+func clear_walk(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.5)
+	for k in n + 1:
+		var q := a.lerp(b, float(k) / maxf(n, 1))
+		if _in_building(Vector2(q.x, q.z)):
+			return false
+	return true
+
+
+## The ground-floor rooms of the open houses that can be reached from the streets, as [room,
+## the way in from the street graph (house_spots' "via": ending outside the doorway and inside
+## it)]: where townspeople take shelter from gunfire. In a big house the room is 2.5 m in from
+## the doorway, not its middle (a long block's can be 70 m in).
+func shelters() -> Array:
+	var out: Array = []
+	for hs: Dictionary in house_spots:
+		if hs.get("room", false):
+			var via: Array = hs["via"]
+			var room: Vector3 = hs["to"]
+			var inside: Vector3 = via[-1]
+			if room.distance_to(inside) > 8.0:
+				room = inside + (inside - (via[-2] as Vector3)).normalized() * 2.5
+			out.append([room, via])
+	return out
 
 
 ## Only the house places whose doorway can be reached from the street graph: the graph's node

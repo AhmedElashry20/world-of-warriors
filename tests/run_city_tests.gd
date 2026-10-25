@@ -300,6 +300,7 @@ func _run() -> void:
 					crossings += 1
 			prev = q
 		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
+		_townsfolk_take_shelter(c, name)
 		c.queue_free()
 		await physics_frame
 	_finish()
@@ -317,6 +318,88 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## Gunfire sends the townspeople near it into the open houses (through the doorways, not the
+## walls), and they come back out when it has been quiet for a while.
+func _townsfolk_take_shelter(c: Node, name: String) -> void:
+	var folk: Node3D = load("res://scenes/range/townsfolk.gd").new()
+	folk.router = c.route
+	# Everyone in the streets round the middle of the fighting, and the shot there.
+	var centre: Vector2 = c.play_centre()
+	var spots: Array[Vector3] = []
+	for w: Vector3 in c.waypoints:
+		if Vector2(w.x, w.z).distance_to(centre) < 40.0:
+			spots.append(w)
+	folk.setup(true, false, spots, [], [], 7)
+	folk.shelters = c.shelters()
+	for step in 60 * 5:
+		folk.tick(DT)
+	var shot := Vector3(centre.x, 0.0, centre.y)
+	# Those who hear it with an open house well within reach along the streets (the rest run
+	# along the streets: a house the far side of a block is no shelter).
+	var near: Array = []
+	for i in folk._people.size():
+		var pos: Vector3 = folk._people[i]["pos"]
+		if pos.distance_to(shot) > folk.FEAR_RANGE:
+			continue
+		var close: Array = []
+		for k in (folk.shelters as Array).size():
+			var sh: Array = folk.shelters[k]
+			if pos.distance_to(sh[1][0]) < folk.SHELTER_REACH - 5.0 and _way_length(pos, c.route(pos, sh[1][0]) + (sh[1] as Array).slice(1) + [sh[0]]) < folk.SHELTER_WAY - 10.0:
+				close.append(k)
+		if not close.is_empty():
+			near.append([i, close])
+	folk.hear_shot(shot)
+	# (Not counting those whose close houses all filled up with others first.)
+	near = near.filter(func(n: Array) -> bool: return folk._people[n[0]]["shelter"] >= 0 or (n[1] as Array).any(func(k: int) -> bool: return folk._sheltering(k) < folk.SHELTER_PEOPLE))
+	near = near.map(func(n: Array) -> int: return n[0])
+	var took: Array = near.filter(func(i: int) -> bool: return folk._people[i]["shelter"] >= 0)
+	var through_walls := 0
+	for step in 60 * 25:
+		folk.tick(DT)
+		for i: int in near:
+			var p: Dictionary = folk._people[i]
+			if p["shelter"] < 0:
+				continue
+			# Deep inside a building only in their own house: no nearer its room than its doorway
+			# (more than a metre in, as for the routes along the streets above).
+			var room: Vector3 = folk.shelters[p["shelter"]][0]
+			var door: Vector3 = folk.shelters[p["shelter"]][1][-2]
+			var pos: Vector3 = p["pos"]
+			if c.inside_depth(Vector2(pos.x, pos.z)) > 1.0 and pos.distance_to(room) > door.distance_to(room) + 1.0:
+				through_walls += 1
+	var inside := 0
+	var sheltered: Array = []
+	for i: int in took:
+		var p: Dictionary = folk._people[i]
+		var pos: Vector3 = p["pos"]
+		if p["shelter"] >= 0:
+			sheltered.append(i)
+			if p["doing"] == "wait" and c.inside_depth(Vector2(pos.x, pos.z)) > 0.3:
+				inside += 1
+	if near.is_empty():
+		print("  (%s: no open house within reach of the middle of the fighting; people run along the streets)" % name)
+		folk.free()
+		return
+	check(took.size() >= near.size() * 0.7 and inside >= took.size() * 0.8 and through_walls == 0, "%s: gunfire sends the townspeople near it into the houses (%d of %d with a house close by went for one, %d of those inside 25 s later, %d steps through a wall; %d houses open)" % [name, took.size(), near.size(), inside, through_walls, folk.shelters.size()])
+	for step in 60 * 60:
+		folk.tick(DT)
+	var out := 0
+	for i: int in sheltered:
+		var p: Dictionary = folk._people[i]
+		var pos: Vector3 = p["pos"]
+		out += 1 if p["shelter"] < 0 and c.inside_depth(Vector2(pos.x, pos.z)) < 1.0 else 0
+	check(sheltered.size() > 0 and out == sheltered.size(), "%s: a minute of quiet later they have come back out (%d of %d)" % [name, out, sheltered.size()])
+	folk.free()
+
+
+func _way_length(from: Vector3, way: Array) -> float:
+	var length := 0.0
+	for q: Vector3 in way:
+		length += from.distance_to(q)
+		from = q
+	return length
 
 
 ## Steers a player like a bot along route() from a street point 8-25 m from the spot's way in to

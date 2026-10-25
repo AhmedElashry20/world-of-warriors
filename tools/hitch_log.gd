@@ -24,6 +24,8 @@ var _started := 0.0
 
 
 var _motion_dt := 0.0
+## --wow-hitch-shelter: the house the staged townspeople stand before.
+var _stage_shelter: Array = []
 
 
 func _ready() -> void:
@@ -218,6 +220,64 @@ func _process(dt: float) -> void:
 		var tt := float(GameState.cli["hitch-tpp"])
 		if _t >= tt and _t - dt < tt and _r.get("local_player"):
 			_r.local_player.set_third_person(true)
+	# --wow-hitch-shelter=<s>: staged for a look at townspeople taking shelter: at <s> six of them
+	# stand about in the street before the open house nearest the host's player, who looks at its
+	# doorway from 10 m; at <s>+9 a shot behind the player sends them in.
+	if GameState.cli.has("hitch-shelter"):
+		var st := float(GameState.cli["hitch-shelter"])
+		var folk12: Townsfolk = _r.get("townsfolk")
+		var me12: NetPlayer = _r.get("local_player")
+		if folk12 and me12 and not folk12.shelters.is_empty():
+			# The nearest whose doorway opens onto 12 m of open street (a lane is too narrow to see
+			# it), picked once.
+			var map12: Node = _r.get("map")
+			var best12 := INF
+			for cand: Array in (folk12.shelters if _stage_shelter.is_empty() else []):
+				var d0: Vector3 = cand[1][-2]
+				var o0: Vector3 = (d0 - (cand[1][-1] as Vector3)).normalized()
+				var s0 := Vector3(-o0.z, 0.0, o0.x)
+				var open0 := true
+				for k in 13:
+					for off in [-2.5, 0.0, 2.5]:
+						var q: Vector3 = d0 + o0 * float(k) + s0 * off
+						if map12.inside_depth(Vector2(q.x, q.z)) > 0.0:
+							open0 = false
+				var dd0 := d0.distance_to(me12.global_position)
+				if open0 and dd0 < best12:
+					best12 = dd0
+					_stage_shelter = cand
+			var sh12: Array = _stage_shelter if not _stage_shelter.is_empty() else folk12.shelters[0]
+			var door12: Vector3 = sh12[1][-2]
+			var out12: Vector3 = (door12 - (sh12[1][-1] as Vector3)).normalized()
+			var side12 := Vector3(-out12.z, 0.0, out12.x)
+			if _t >= st and _t - dt < st:
+				for i in 6:
+					var p12: Dictionary = folk12._people[i]
+					p12["pos"] = door12 + out12 * (2.0 + i * 1.2) + side12 * (2.2 if i % 2 == 0 else -2.2)
+					p12["pos"].y = 0.0
+					p12["vel"] = Vector3.ZERO
+					p12["route"] = []
+					p12["goal"] = {}
+					p12["partner"] = -1
+					p12["doing"] = "wait"
+					p12["timer"] = 30.0
+					p12["face"] = randf() * TAU
+			if _t >= st and _t < st + 9.0:
+				var at12 := door12 + out12 * 10.0
+				me12.global_position = Vector3(at12.x, me12.global_position.y, at12.z)
+				me12.velocity = Vector3.ZERO
+				_r.set("_look_yaw", atan2(out12.x, out12.z))
+				_r.set("_look_pitch", -0.12)
+			var shot_t := st + 9.0
+			if _t >= shot_t and _t - dt < shot_t:
+				folk12.hear_shot(door12 + out12 * 16.0)
+			for after in [2.0, 4.0, 8.0]:
+				if _t >= shot_t + after and _t - dt < shot_t + after:
+					var inside12 := 0
+					for i in 6:
+						var q12: Dictionary = folk12._people[i]
+						inside12 += 1 if q12["shelter"] >= 0 and q12["doing"] == "wait" and map12.inside_depth(Vector2(q12["pos"].x, q12["pos"].z)) > 0.3 else 0
+					print("HITCH shelter: %.0f s after the shot %d of the 6 are inside a house" % [after, inside12])
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):
