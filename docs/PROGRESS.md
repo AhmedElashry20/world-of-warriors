@@ -2324,3 +2324,24 @@ Owner: learn from Call of Duty too, not only PUBG.
 - Rules only, nothing new on screen: no screenshots.
 - Tests: unit 117/0, STREAK 10/0, KILLCAM 7/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET
   49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0.
+
+### Same day — Final killcam; stand-ins no longer vanish after a jump
+
+- Call of Duty's final killcam: when play turns to results within 3 s of a kill (not in an
+  operation, not the circle), every side plays that kill again (`Killcam.start_final`, watched in
+  `_watch_match_end`, the last kill taken from the kill feed), even with its own player alive; the
+  centre reads "FINAL KILLCAM" and "<killer> killed <victim>"; the results board waits for it.
+  While any killcam plays, the player's own rifle and crosshair are not drawn.
+- Bug found from the pictures: a stand-in that jumps far within the stretch played (here the staged
+  killer, moved 290 m across the map; in play, a respawn inside those 2.4 s) lost its body and
+  showed only its rifle, its skinned body culled by where it had been. The stand-ins now cull by a
+  fixed 3 m box (`custom_aabb`); the same jumping case then showed the body.
+- Tool: `--wow-hitch-final=<s>` (staged: bots quiet, an enemy bot 8 m from a bot of the host's
+  team, its team one kill from winning, then the kill). The first label used an arrow, which read
+  the wrong way round in Arabic; it is words now ("bot 4 killed bot 1").
+- Shots: docs/shots/final_killcam_before_fix.png (rifle floating, no body) and
+  docs/shots/final_killcam.png (after: the killer's stand-in, the victim ahead; "FINAL KILLCAM").
+- KILLCAM suite, two new checks: the match-ending kill plays for everyone as the final killcam
+  (the client's own player alive); then it ends and the view is given back.
+- Tests: unit 117/0, KILLCAM 9/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, MATCH 27/0, OP 21/0, NET
+  49/0, CITY 67/0, BOT 9/0, MOVEMENT 29/0; autoplay PASS.

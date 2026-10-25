@@ -508,7 +508,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6))
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		viewmodel.visible = alive and not camera_held and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it

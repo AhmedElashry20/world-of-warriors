@@ -184,7 +184,10 @@ func _process(dt: float) -> void:
 		e.modulate.a = clampf(left, 0.0, 1.0)
 		if left <= 0.0:
 			e.queue_free()
-	var show_board := m.phase == TdmMatch.Phase.RESULTS or Input.is_action_pressed("scoreboard")
+	# (The results wait for the final killcam.)
+	var kc: Killcam = session.get("killcam")
+	var final_cam := kc != null and kc.playing and kc.final
+	var show_board := (m.phase == TdmMatch.Phase.RESULTS and not final_cam) or Input.is_action_pressed("scoreboard")
 	_board.visible = show_board
 	_refresh -= dt
 	if show_board and _refresh <= 0.0:

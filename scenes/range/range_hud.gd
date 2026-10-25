@@ -369,6 +369,8 @@ func _process(dt: float) -> void:
 			_center.text = Loc.fmt("range.watching", {"name": _name_of(spec.watching)})
 		elif not p.alive and session.get("match_mode") == "op":
 			_center.text = tr("range.out_this_round")
+		elif session.get("killcam") and session.killcam.playing and session.killcam.final:
+			_center.text = tr("range.final_killcam") + "\n" + Loc.fmt("range.final_kill", {"killer": _name_of(session.killcam.killer), "victim": _name_of(session.killcam._victim)})
 		elif not p.alive and _killer_card(p) != "":
 			var kc: Killcam = session.get("killcam")
 			_center.text = (tr("range.killcam") + "\n" if kc and kc.playing else "") + _killer_card(p)
@@ -429,7 +431,8 @@ func _draw_overlay() -> void:
 		var ang := atan2(to.x, -to.z)
 		var a := 1.0 - age / HURT_ARC_TIME
 		_crosshair.draw_arc(c, 130.0, ang - PI * 0.5 - 0.35, ang - PI * 0.5 + 0.35, 24, Color(0.85, 0.1, 0.05, 0.85 * a), 9.0)
-	if p == null or _pause.visible or not p.alive:
+	# (Nothing of the player's own aim over a killcam's replay.)
+	if p == null or _pause.visible or not p.alive or p.camera_held:
 		return
 	if p.weapon.data.scope and p.viewmodel and p.viewmodel.aim_shown > SCOPE_IN:
 		_draw_scope(c, size)

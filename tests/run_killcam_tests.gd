@@ -3,7 +3,7 @@ extends SceneTree
 ## `-- <map>`). The client records everyone's poses; killed by an enemy bot it plays the killcam
 ## showing that bot: the view held over its shoulder, two stand-ins out, the live players hidden,
 ## its shots played again with their sound;
-## back in play everything is as it was.
+## back in play everything is as it was; the kill that ends the match plays again for everyone.
 ##   godot --headless --path . --script res://tests/run_killcam_tests.gd
 
 const RANGE := "res://scenes/range/range.tscn"
@@ -74,6 +74,20 @@ func _run() -> void:
 	var ended := await _wait_until(func() -> bool: return not kc.playing and client.local_player.alive, 6.0)
 	var restored: bool = not client.local_player.camera_held and client.players.values().all(func(p: Node) -> bool: return not p.replay_hidden)
 	check(ended and restored, "back in play the killcam is over: the view and the players are back")
+	# The final killcam: the enemy team one kill from winning, an enemy bot kills a bot of ours;
+	# the match ends and the client plays that kill again although its own player is alive.
+	var mate_id: int = server.players.keys().filter(func(i: int) -> bool: return i < 0 and m.team_of(i) == team)[0]
+	var mate: Node = server.players[mate_id]
+	if not foe.alive:
+		foe.respawn(foe.global_position)
+	if not mate.alive:
+		mate.respawn(mate.global_position)
+	m.scores[1 - team] = m.limit() - 1
+	server._damage(foe_id, foe, mate, 999.0, false)
+	var final_on := await _wait_until(func() -> bool: return kc.playing and kc.final, kc.START_AFTER + 2.0)
+	check(final_on and kc.killer == foe_id and kc._victim == mate_id and client.local_player.alive, "the match-ending kill plays again for everyone as the final killcam")
+	var final_off := await _wait_until(func() -> bool: return not kc.playing, kc.REPLAY_FROM + 1.0)
+	check(final_off and not client.local_player.camera_held, "then it ends and the view is given back")
 	_finish()
 
 

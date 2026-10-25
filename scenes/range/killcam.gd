@@ -18,12 +18,16 @@ const START_AFTER := 0.4
 const BEHIND := 2.0
 const ASIDE := 0.55
 const ABOVE := 0.25
+## A kill counts as the one that ended the match if play ended this soon after it (msec).
+const FINAL_WITHIN := 3000
 
 var session: Node
 ## True while it plays.
 var playing := false
 ## Who it is showing (for the HUD).
 var killer := 0
+## True while it is the final killcam: the kill that ended the match, shown to everyone.
+var final := false
 ## Shots played again so far (all killcams; for tests).
 var replayed_shots := 0
 
@@ -33,6 +37,9 @@ var _frames: Array = []
 var _shots: Array = []
 var _since := 0.0
 var _died_at := 0
+## The last kill seen: [killer, victim, msec]; and the match phase seen last frame.
+var _last_kill := [0, 0, 0]
+var _phase_seen := -1
 var _victim := 0
 var _clock := 0.0
 var _shot_i := 0
@@ -49,10 +56,16 @@ var _warm := -1
 
 
 func _ready() -> void:
+	session.kill_feed.connect(func(k: int, v: int, _head: bool) -> void: _last_kill = [k, v, Time.get_ticks_msec()])
 	for i in 2:
 		var g := SoldierModel.new()
 		g.visible = false
 		add_child(g)
+		# A fixed box to cull by: a stand-in can jump across the map within a replay (a respawn in
+		# the stretch played) and its skinned body then went unseen, culled by where it had been,
+		# while its rifle showed.
+		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+			mi.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3.0, 3.0, 3.0))
 		_pool.append(g)
 
 
@@ -71,9 +84,22 @@ func start(by: int, victim: int) -> void:
 	_clock = -START_AFTER
 
 
+## The kill that ended the match, played again for everyone (Call of Duty's final killcam).
+func start_final(by: int, victim: int, at: int) -> void:
+	if by == 0 or by == victim or not session.players.has(by) or not session.players.has(victim):
+		return
+	_stop()
+	final = true
+	killer = by
+	_victim = victim
+	_died_at = at
+	_clock = -START_AFTER
+
+
 func _process(dt: float) -> void:
 	_record(dt)
 	_warm_up()
+	_watch_match_end()
 	if _died_at == 0:
 		return
 	_clock += dt
@@ -81,7 +107,7 @@ func _process(dt: float) -> void:
 	# Back in play (respawned, or the match moved on) or the killer gone: stop. (Not alive yet is
 	# not looked at before it starts: on a client the word of the kill can come before the
 	# snapshot that has the player down.)
-	if lp == null or (lp.alive and _clock > 0.0) or not session.players.has(killer) or _clock > REPLAY_FROM:
+	if lp == null or (lp.alive and _clock > 0.0 and not final) or not session.players.has(killer) or _clock > REPLAY_FROM:
 		_stop()
 		return
 	if _clock < 0.0:
@@ -89,6 +115,18 @@ func _process(dt: float) -> void:
 	if not playing:
 		_begin()
 	_show(_died_at - int((REPLAY_FROM - _clock) * 1000.0))
+
+
+## Play turned to results just after a kill: that kill ended it.
+func _watch_match_end() -> void:
+	var tdm: TdmMatch = session.get("tdm")
+	# (An operation's rounds end on the last one standing; it watches teammates instead.)
+	if tdm == null or session.get("match_mode") == "op":
+		return
+	if tdm.phase == TdmMatch.Phase.RESULTS and _phase_seen == TdmMatch.Phase.PLAYING:
+		if Time.get_ticks_msec() - int(_last_kill[2]) < FINAL_WITHIN and int(_last_kill[0]) != session.ZONE_KILLER:
+			start_final(_last_kill[0], _last_kill[1], _last_kill[2])
+	_phase_seen = tdm.phase
 
 
 func _warm_up() -> void:
@@ -150,6 +188,7 @@ func _begin() -> void:
 
 func _stop() -> void:
 	_died_at = 0
+	final = false
 	if not playing:
 		return
 	playing = false

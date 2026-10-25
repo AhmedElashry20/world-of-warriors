@@ -128,6 +128,31 @@ func _process(dt: float) -> void:
 						_r.call("_show_remote_shot", foe.peer_id, from, me7.eye_position() + Vector3(randf_range(-0.2, 0.2), -0.3, 0), 0, Vector3.UP, 0, true)
 				if _t >= kt and _t - dt < kt:
 					_r.call("_damage", foe.peer_id, foe, me7, 999.0, false)
+	# --wow-hitch-final=<s>: staged for a look at the final killcam: from 2 s before (bots quiet), an enemy bot
+	# stands 8 m from a bot of the host's team facing it; at <s> the enemy team is put one kill
+	# from winning and that bot kills ours, which ends the match.
+	if GameState.cli.has("hitch-final"):
+		var ft := float(GameState.cli["hitch-final"])
+		var tdm8: TdmMatch = _r.get("tdm")
+		if tdm8 and _t >= ft - 2.0 and _t - dt < ft + 0.01:
+			var foe8: NetPlayer = null
+			var mate8: NetPlayer = null
+			for id in _r.get("players"):
+				if id < 0 and tdm8.enemies(1, id) and foe8 == null:
+					foe8 = _r.players[id]
+				elif id < 0 and not tdm8.enemies(1, id) and mate8 == null:
+					mate8 = _r.players[id]
+			# (Quiet bots meanwhile, or the two may settle it among themselves first.)
+			_r.set("bots_passive", true)
+			if foe8 and mate8 and mate8.alive:
+				foe8.global_position = mate8.global_position + Basis(Vector3.UP, mate8.yaw) * Vector3.FORWARD * 8.0
+				var to8 := mate8.eye_position() - foe8.eye_position()
+				foe8.yaw = atan2(-to8.x, -to8.z)
+				foe8.pitch = atan2(to8.y, Vector2(to8.x, to8.z).length())
+				foe8.velocity = Vector3.ZERO
+				if _t >= ft and _t - dt < ft:
+					tdm8.scores[tdm8.team_of(foe8.peer_id)] = tdm8.limit() - 1
+					_r.call("_damage", foe8.peer_id, foe8, mate8, 999.0, false)
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):
