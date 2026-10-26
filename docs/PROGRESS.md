@@ -2923,3 +2923,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots (Riyadh team match, phone layout, an enemy firing from ahead, tool flag `--wow-hitch-killcam`): docs/shots/compass_gunfire_before.png and docs/shots/compass_gunfire_after.png (the red bar under the heading marker).
 - Tests: unit 128/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — F8 re-checked after today's new textures; the squad list (as PUBG)
+
+- **F8** (the texture leak at exit, fixed on Oct 23): re-checked after today's drawn textures (bark, fronds, rug, grass). A Riyadh and a Cairo match (with an open house's room in view) and an autoplay run quit with no leak lines.
+- **Squad list** (`MatchHud._draw_team`): beside the score at the top left, as PUBG lists the squad.
+  - Each teammate's name, in joining order, and a health bar from the snapshot's hp.
+  - White when healthy, red under 35 hp, yellow and blinking when knocked down (combat operations), grey with the name dimmed when down.
+  - Nothing new over the network: hp and knocked were already sent for every player.
+- Tool flag `--wow-hitch-mates=<s>`: one teammate left at 20 hp, another killed by the circle.
+  Shots (Riyadh team match, phone layout): docs/shots/team_list_before.png and docs/shots/team_list_after.png.
+- Unit test test_team_list: the four states from alive, knocked and hp.
+- Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

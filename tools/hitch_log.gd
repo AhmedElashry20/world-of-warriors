@@ -419,6 +419,23 @@ func _process(dt: float) -> void:
 		if _t >= ns and _t - dt < ns:
 			Settings.shadows = false
 			Settings.changed.emit()
+	# --wow-hitch-mates=<s>: at that time one of the host's teammates is left at 20 hp and another
+	# is killed by the circle (to look at the squad list).
+	if GameState.cli.has("hitch-mates"):
+		var mt3 := float(GameState.cli["hitch-mates"])
+		var tdm6: TdmMatch = _r.get("tdm")
+		if _t >= mt3 and _t - dt < mt3 and tdm6:
+			var k6 := 0
+			for id in tdm6.teams.keys():
+				if id != 1 and tdm6.teams[id] == tdm6.team_of(1):
+					var o6: NetPlayer = _r.players.get(id)
+					if o6 == null:
+						continue
+					if k6 == 0:
+						o6.hp = 20.0
+					elif k6 == 1:
+						_r.call("_damage", _r.ZONE_KILLER, null, o6, 999.0, false)
+					k6 += 1
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

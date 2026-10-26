@@ -324,6 +324,57 @@ func _draw_score() -> void:
 	_score_panel.draw_string(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75))
 	_score_panel.draw_string_outline(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
 	_score_panel.draw_string(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE)
+	_draw_team(Vector2(at.x + 40.0 * s + bar_w + 40.0 * s, at.y - 2.0 * s), s)
+
+
+## Your teammates beside the score (as PUBG lists the squad): each one's name and a health bar,
+## white, red when low, yellow and blinking when knocked down, grey when down for good.
+func _draw_team(at: Vector2, s: float) -> void:
+	var m: TdmMatch = session.tdm
+	if m == null or not session.players.has(_me()):
+		return
+	var mine := m.team_of(_me())
+	if mine < 0:
+		return
+	var mates: Array = m.teams.keys().filter(func(id: int) -> bool: return id != _me() and m.teams[id] == mine)
+	# By joining order, as the names number them (bots have negative ids: -1 is "BOT 1").
+	mates.sort_custom(func(a: int, b: int) -> bool: return absi(a) < absi(b))
+	var font := UITheme.font()
+	var w := 130.0 * s
+	var row := 0
+	for id: int in mates.slice(0, 4):
+		var p: NetPlayer = session.players.get(id)
+		if p == null:
+			continue
+		var y := at.y + row * 22.0 * s
+		var state := team_state(p.alive, p.knocked, p.hp)
+		var name_col := FRIEND if state != "down" else Color(1, 1, 1, 0.4)
+		_score_panel.draw_string_outline(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), int(3 * s), Color(0, 0, 0, 0.6))
+		_score_panel.draw_string(font, Vector2(at.x, y + 10.0 * s), display_name(id), HORIZONTAL_ALIGNMENT_LEFT, w, int(12 * s), name_col)
+		var bar := Rect2(at.x, y + 13.0 * s, w, 4.0 * s)
+		_score_panel.draw_rect(bar, Color(0, 0, 0, 0.45))
+		var col := Color(0.92, 0.9, 0.85)
+		var share := clampf(p.hp / NetPlayer.MAX_HP, 0.0, 1.0)
+		match state:
+			"low":
+				col = ENEMY
+			"knocked":
+				col = Color(1.0, 0.82, 0.3, 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008))
+				share = 1.0
+			"down":
+				col = Color(0.5, 0.5, 0.5)
+				share = 1.0
+		_score_panel.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), col)
+		row += 1
+
+
+## A teammate's state for the list: "down" (dead), "knocked", "low" (under 35 hp) or "ok".
+static func team_state(alive: bool, knocked: bool, hp: float) -> String:
+	if not alive:
+		return "down"
+	if knocked:
+		return "knocked"
+	return "low" if hp < 35.0 else "ok"
 
 
 func _fill_board(m: TdmMatch, mine: int) -> void:
