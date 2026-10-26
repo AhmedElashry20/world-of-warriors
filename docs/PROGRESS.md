@@ -3051,3 +3051,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - MATCH on Riyadh (`-- riyadh`, run to see bots among the cars): 23 checks, 1 failed, "bots hold still during the warm-up".
   - The same check fails with the cars taken out (run right after), so it was there before this change.
   - It is open: next to find whether the phase or the bots' stillness fails there.
+
+### Oct 26 — MATCH on a district: the map failed to build in the test (my grass change)
+
+- The Riyadh MATCH failure ("bots hold still during the warm-up") was found: the bots were falling through empty space.
+  - They stood at the range's spawns and dropped 6.9 m in a second: the server had no map at all.
+  - In this runner `CityMap` did not compile: the test script names CityMap, so it is compiled before the autoloads exist, and `_grass` (added Oct 25) named the `Settings` autoload.
+  - So the earlier note above ("was there before this change") was true only of the cars: it came in with the grass, and it broke MATCH on any district since then. The game itself was not affected (the autoloads exist before a map is built).
+- `_grass` now looks the Settings autoload up at build time.
+- New MATCH check: "the server built the <map> map", so a district that fails to build is named at once.
+- MATCH on Riyadh: 24/0.
+- Tests: unit 130/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0 (town), MATCH on Cairo
+  24/0, OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0;
+  autoplay with --wow-touch PASS.

@@ -33,6 +33,8 @@ func _run() -> void:
 	_server = _make_side("Server", "server", port, match_map)
 	await _frames(5)
 	check(_server.tdm != null, "the server runs a team match")
+	# (A district that failed to build left the server with no ground: its bots fell through.)
+	check(match_map == "town" or _server.map != null, "the server built the %s map" % match_map)
 	await _spawn_points_clear_in(_server)
 	_arena = _find_arena(_server)
 	_a = _make_side("ClientA", "client", port, "")
@@ -66,7 +68,12 @@ func _run() -> void:
 	var now := _bot_positions()
 	for id in bot_at:
 		still = still and (now[id] as Vector3).distance_to(bot_at[id]) < 0.05
-	check(m.phase == TdmMatch.Phase.WARMUP and still, "bots hold still during the warm-up")
+	var moved := []
+	for id in bot_at:
+		var dd := (now[id] as Vector3).distance_to(bot_at[id])
+		if dd >= 0.05:
+			moved.append("%d: %.2f m (%s -> %s)" % [id, dd, bot_at[id], now[id]])
+	check(m.phase == TdmMatch.Phase.WARMUP and still, "bots hold still during the warm-up%s" % ("" if still and m.phase == TdmMatch.Phase.WARMUP else " -- phase %d, moved %s" % [m.phase, moved]))
 
 	m.clock = 0.05
 	var playing := await _wait_until(func() -> bool: return _a.tdm.phase == TdmMatch.Phase.PLAYING, 3.0)
