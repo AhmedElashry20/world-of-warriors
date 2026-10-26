@@ -163,6 +163,32 @@ From the lobby to the late game; a frame every 5 s looked at. The recording stay
   - Smoke grenades used as cover in the open (green smoke).
 - **HUD:** players left (97 → 67) and own kills at the top left all the time; the kill feed with weapon icons; the team's names on the right of the screen.
 
+## Seen opening Call of Duty Mobile and PUBG Mobile, from launch to the lobby (Oct 26)
+
+- **Call of Duty Mobile:**
+  1. The studio's logo on dark (about 10 s).
+  2. The title screen: full-screen key art, the game's logo top left, sign-in buttons along the bottom (guest, its own account, Facebook, Google), the terms' links under them.
+  3. Loading: a thin progress bar with the % over the same art.
+  4. A daily-reward window over the lobby (closed with its X, nothing claimed).
+  5. **The lobby:**
+     - one large 3D soldier standing in the middle of a dark, lit street;
+     - the player's badge, name and level bar top left, the currencies beside;
+     - small icons top right (events, mail, friends, settings, menu);
+     - picture cards down the left (an event, the season pass, offers, the shop);
+     - the modes down the right, each with an icon and its level;
+     - the loadout button and the chat along the bottom.
+- **PUBG Mobile:**
+  1. The publishers' logos with "Starting…" and the copyright lines.
+  2. "Checking for updates", then resources loading with a tip line, over key art.
+  3. The season's art with a % bar.
+  4. Two or three pages about the new season (a map, pictures), "Next" / "Go".
+  5. An age question (left for the owner).
+  6. **The lobby:**
+     - the player's soldier standing in a 3D place in the middle;
+     - a big yellow "Go" bottom left with the mode/map chosen just above it;
+     - the profile top left; events and the shop down the right.
+- **Ours today:** the title and five buttons over a drawn desert at sunset. No studio logo, no loading screen with art and a bar, no soldier, no profile/level, no picture cards, no single big "Go".
+
 ## Done here so far, in that spirit
 
 - **Controls:**
