@@ -3669,3 +3669,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 141/0, CITY 116/0, FIRE MODE 11/0, NET 59/0, MATCH 30/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
   --wow-touch PASS.
+
+### Oct 27 — Running people over
+
+- A car going faster than 4 m/s hits whoever is in its way (`Range._run_over`, `Vehicle.in_way`: its box grown 0.35 m):
+  - 6.5 damage per m/s (a hit at about 15 m/s kills), once a second each;
+  - the body is thrown off the car's side;
+  - the driver's team rules apply (no running over teammates); a driverless car rolling hits anyone.
+- The kill feed shows a car's silhouette for it (`WeaponIcon` "vehicle").
+- NET test, new check: "driving into B runs B over (100 -> 0, thrown clear)". NET 60/0. The icon test checks the car's icon.
+- Shots: docs/shots/run_over_before.png and docs/shots/run_over_after.png.
+  - Driving in Riyadh with an enemy bot held 16 m ahead: it is hit and thrown beside the car.
+  - It survives: the car had not got up to speed before a parked car stopped it.
+- **OP failed once in the full run:** "one inside does not lose it to the circle (95.7 -> 41.6)". 54 at once is no stray bullet (about 6 each).
+  - Alone it passed 3 in 3.
+  - The cause is not known. Every hit now notes who dealt it and with what (`last_hit_by`, a meta on the player), and that check prints it if it fails again.
+- Tests: unit 141/0, CITY 116/0, FIRE MODE 11/0, NET 60/0, MATCH 30/0, MATCH on Riyadh 25/0,
+  OP 42/1 in the full run (then 43/0 three times alone), BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

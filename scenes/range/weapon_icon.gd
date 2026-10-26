@@ -5,6 +5,12 @@ extends RefCounted
 ## bottom) so they need no image files. Our own shapes: no real weapon's outline or maker's mark.
 
 const SHAPES := {
+	# A car seen from the side (a kill by running over): body, cabin, two wheels.
+	"vehicle": [
+		[Vector2(0.0, 0.5), Vector2(0.06, 0.4), Vector2(0.26, 0.38), Vector2(0.36, 0.2), Vector2(0.68, 0.2), Vector2(0.8, 0.38), Vector2(0.98, 0.42), Vector2(1.0, 0.66), Vector2(0.0, 0.68)],
+		[Vector2(0.14, 0.62), Vector2(0.26, 0.62), Vector2(0.28, 0.82), Vector2(0.12, 0.82)],
+		[Vector2(0.72, 0.62), Vector2(0.84, 0.62), Vector2(0.86, 0.82), Vector2(0.7, 0.82)],
+	],
 	"rifle": [
 		# Stock, receiver and barrel, magazine, grip.
 		[Vector2(0.0, 0.32), Vector2(0.2, 0.3), Vector2(0.24, 0.24), Vector2(0.62, 0.24), Vector2(0.66, 0.3), Vector2(1.0, 0.3), Vector2(1.0, 0.4), Vector2(0.62, 0.42), Vector2(0.24, 0.46), Vector2(0.18, 0.58), Vector2(0.0, 0.62)],

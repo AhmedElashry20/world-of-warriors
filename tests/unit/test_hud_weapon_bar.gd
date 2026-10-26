@@ -32,7 +32,7 @@ func test_every_weapon_has_an_icon() -> void:
 		if f.ends_with(".tres") or f.ends_with(".tres.remap"):
 			var d: WeaponData = load("res://data/weapons/" + f.trim_suffix(".remap"))
 			check(WeaponIcon.has(d.id), "%s has an icon" % d.id)
-	check(WeaponIcon.has("grenade") and WeaponIcon.has("mortar"), "the grenade and the mortar have icons")
+	check(WeaponIcon.has("grenade") and WeaponIcon.has("mortar") and WeaponIcon.has("vehicle"), "the grenade, the mortar and a car (run over) have icons")
 	check(not WeaponIcon.has(""), "a kill by the circle has none (a dot is drawn)")
 
 

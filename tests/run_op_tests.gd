@@ -194,7 +194,7 @@ func _run() -> void:
 		await physics_frame
 	server.bots_hold_fire = held
 	check(out_p.hp < hp_out - 1.0, "a player outside the circle loses health (%.1f -> %.1f)" % [hp_out, out_p.hp])
-	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)" % [hp_in, in_p.hp])
+	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)%s" % [hp_in, in_p.hp, "" if in_p.hp >= hp_in - 0.01 else " -- last hit by %s with '%s', %d shells, %d grenades" % [str(in_p.get_meta("last_hit_by", "?")), String(server.get("last_kill_with")), server._shells.size(), server._grenades.size()]])
 	# One life a round: a fallen player stays down past the respawn time while play goes on.
 	var m: TdmMatch = server.tdm
 	var team0: Array = ids.filter(func(i: int) -> bool: return m.team_of(i) == 0)

@@ -1176,6 +1176,8 @@ func crosshair_on_enemy() -> bool:
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "") -> bool:
+	# (Who last hurt whom, with what: read by tests tracing an unexpected hit.)
+	v.set_meta("last_hit_by", [attacker_id, with, snappedf(dmg, 0.1)])
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
 	# headshot, each wearing with it (as in PUBG: the vest does not cover the head).
 	if attacker_id != ZONE_KILLER:
@@ -1758,6 +1760,30 @@ func _tick_vehicles(dt: float) -> void:
 			var p: NetPlayer = players[car.driver]
 			p.global_position = car.seat_position()
 			p.velocity = Vector3.ZERO
+		_run_over(car)
+
+
+## Server: a car going faster than Vehicle.HIT_SPEED hits whoever is in its way (by the driver's
+## team rules; a driverless one rolling hits anyone): damage by its speed, thrown off its side.
+func _run_over(car: Vehicle) -> void:
+	if absf(car.speed) < Vehicle.HIT_SPEED:
+		return
+	var driver: NetPlayer = players.get(car.driver)
+	var now := Time.get_ticks_msec()
+	for id in players:
+		var v: NetPlayer = players[id]
+		if v == driver or not v.alive or v.in_vehicle != 0 or not car.in_way(v.global_position):
+			continue
+		if tdm and driver and not tdm.can_damage(car.driver, id):
+			continue
+		if now - int(v.get_meta("run_over_at", -100000)) < int(Vehicle.HIT_EVERY * 1000.0):
+			continue
+		v.set_meta("run_over_at", now)
+		var local := car.global_transform.affine_inverse() * v.global_position
+		var aside := car.global_basis * Vector3(signf(local.x) if absf(local.x) > 0.01 else 1.0, 0.0, 0.0)
+		v.global_position += aside * (Vehicle.HALF_WIDTH + 0.6 - absf(local.x))
+		v.velocity = aside * 4.0 + Vector3.UP * 2.5
+		_damage(car.driver if driver else ZONE_KILLER, driver, v, absf(car.speed) * Vehicle.HIT_DAMAGE, false, "vehicle")
 
 
 ## Server: `p` pressed USE by a free car: in, as its driver. Returns whether they got in.

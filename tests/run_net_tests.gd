@@ -265,6 +265,17 @@ func _combat_checks() -> void:
 		var went: float = car.global_position.distance_to(start)
 		var seat_gap: float = sa.global_position.distance_to(car.seat_position())
 		check(went > 6.0 and car.speed > 3.0 and seat_gap < 0.3, "held forward, the car drives off (%.1f m in 2 s, %.1f m/s), A in its seat" % [went, car.speed])
+		# B stands in its way: A, still driving, runs B over (hurt by the speed, thrown aside).
+		var sb_hp: float = sb.hp
+		sb.global_position = car.global_transform * Vector3(0.0, 0.1, -9.0)
+		sb.velocity = Vector3.ZERO
+		_move_a = Vector2(0, -1)
+		var hit_b := await _wait_until(func() -> bool: return sb.hp < sb_hp or not sb.alive, 2.0)
+		_move_a = Vector2.ZERO
+		check(hit_b and not car.in_way(sb.global_position), "driving into B runs B over (%.0f -> %.0f, thrown clear)" % [sb_hp, sb.hp])
+		if not sb.alive:
+			sb.respawn(Vector3(-50, 0.1, 38))
+		sb.hp = sb.MAX_HP
 		var b_sees := await _wait_until(func() -> bool: return car_b.global_position.distance_to(car.global_position) < 2.0, 1.0)
 		check(b_sees, "B sees the car where the server has it (%.1f m off)" % car_b.global_position.distance_to(car.global_position))
 		await _seconds(0.3)

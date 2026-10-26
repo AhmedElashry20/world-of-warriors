@@ -22,6 +22,11 @@ const SEAT := Vector3(-0.4, 0.55, 0.2)
 const EXIT := Vector3(-2.0, 0.05, 0.2)
 ## How near a player must be to get in.
 const REACH := 3.0
+## Running someone over: above HIT_SPEED (m/s) a body in its way is hit for HIT_DAMAGE per m/s
+## and thrown aside; once per HIT_EVERY seconds each.
+const HIT_SPEED := 4.0
+const HIT_DAMAGE := 6.5
+const HIT_EVERY := 1.0
 
 var id := 0
 var yaw := 0.0
@@ -96,6 +101,12 @@ func ground_at(at: Vector3, fallback: float) -> float:
 	q.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	return (hit["position"] as Vector3).y if not hit.is_empty() else fallback
+
+
+## Whether a body standing at `at` is in the car's way (its box, a little grown).
+func in_way(at: Vector3) -> bool:
+	var local := global_transform.affine_inverse() * at
+	return absf(local.x) < HALF_WIDTH + 0.35 and absf(local.z) < HALF_LENGTH + 0.35 and local.y > -0.5 and local.y < HEIGHT + 0.5
 
 
 func seat_position() -> Vector3:
