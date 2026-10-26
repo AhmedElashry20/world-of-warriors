@@ -335,20 +335,52 @@ func _build_ground() -> void:
 	_path(Vector3(0, 0, 0), TRAINING, 3.0, Terrain.GRAVEL)
 	_path(Vector3(0, 0, 0), VILLAGE, 4.0, Terrain.ROAD)
 	_path(Vector3(0, 0, 0), OASIS, 2.5, Terrain.GRAVEL)
-	# Distant mountains (scenery only, outside the play bounds).
-	for i in 9:
-		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.2, 0.2)
-		var d := _rng.randf_range(260.0, 330.0)
-		var cone := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = _rng.randf_range(4.0, 14.0)
-		cm.bottom_radius = _rng.randf_range(70.0, 110.0)
-		cm.height = _rng.randf_range(45.0, 90.0)
-		cm.radial_segments = 7
-		cone.mesh = cm
-		cone.position = Vector3(cos(a) * d, cm.height / 2.0 - 4.0, sin(a) * d)
-		cone.material_override = _mat("mountain", Color("6e5a4a"), 1.0)
-		add_child(cone)
+	# Distant mountains (scenery only, outside the play bounds): one ring of ridges.
+	var ring := MeshInstance3D.new()
+	ring.mesh = _mountain_ring()
+	ring.material_override = MapKit.terrain_material()
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+
+
+## A ring of rocky ridges from 250 to 360 m out, all round the world, in one mesh: heights from a
+## ridged noise along the ring, rising from below the ground at its inner edge to the crests
+## (45-95 m) and down a little behind them, so its foot meets the terrain's climb and no
+## edge shows. Drawn with the terrain's own material, so its steep sides are rock and its gentle
+## ones sand. It replaced nine seven-sided cones (the owner: "toy shapes").
+static func _mountain_ring() -> ArrayMesh:
+	var noise := FastNoiseLite.new()
+	noise.seed = 7171
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	noise.fractal_octaves = 4
+	noise.frequency = 0.012
+	var seg := 220
+	var rows := 10
+	var r0 := 250.0
+	var r1 := 360.0
+	var height := func(a: float, r: float) -> float:
+		var t := (r - r0) / (r1 - r0)
+		var p := Vector2(cos(a), sin(a)) * r
+		var ridge := (noise.get_noise_2dv(p) * 0.5 + 0.5)
+		var crest := lerpf(45.0, 95.0, ridge)
+		# Up from 6 m under the ground at the inner edge to the crest at 60%, a little down behind.
+		var env := smoothstep(0.0, 0.6, t) * (1.0 - 0.35 * smoothstep(0.6, 1.0, t))
+		return -6.0 + (crest + 6.0) * env
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in seg:
+		for j in rows:
+			var corners: Array[Vector3] = []
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var a := TAU * float(i + c.x) / seg
+				var r := lerpf(r0, r1, float(j + c.y) / rows)
+				corners.append(Vector3(cos(a) * r, height.call(a, r), sin(a) * r))
+			for k in [0, 2, 1, 0, 3, 2]:
+				st.set_uv(Vector2(corners[k].x, corners[k].z) / 2.5)
+				st.add_vertex(corners[k])
+	st.generate_normals()
+	return st.commit()
 
 
 ## Ground height at (x, z): pure and the same every run. Dunes from smooth noise, the rock hills

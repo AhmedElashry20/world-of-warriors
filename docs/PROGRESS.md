@@ -2987,3 +2987,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
   tent shots), autoplay with --wow-touch PASS.
+
+### Oct 26 — Life mode: a ring of mountains instead of nine cones
+
+- The life world's distant mountains were nine seven-sided cones (the owner had called such shapes toys).
+  - They are now one ring of rocky ridges from 250 to 360 m out, all round the world (`_mountain_ring`), crests 45-95 m from a ridged noise along the ring.
+  - The ring rises from 6 m under the ground at its inner edge, so its foot meets the terrain's climb, and falls a little behind the crests.
+  - Drawn with the terrain's own material, so steep sides are rock and gentle ones sand; no shadows, one mesh (220 x 10 quads).
+- Shots (autoplay's oasis view, the same spot): docs/shots/mountains_before.png and docs/shots/mountains_after.png.
+- Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
+  mountain shots), autoplay with --wow-touch PASS.
