@@ -3009,3 +3009,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
   crate shots), autoplay with --wow-touch PASS.
+
+### Oct 26 — Life mode: Najdi mud houses in the village
+
+- The village's six houses were coloured boxes with an overhanging slab on top. Each is now a Najdi mud house, as Riyadh's old town builds them and the city districts draw:
+  - Walls of the districts' clay plaster (`MapKit.building`: its dust band at the foot, each house its own tint).
+  - A low parapet round the flat roof with a row of triangular crenellations, 0.7 m apart.
+  - A wooden door in a dark frame, and small dark windows.
+  - The collision is unchanged (the house's box).
+- Autoplay now also shoots the village from its road ("05e_village").
+  Shots: docs/shots/village_before.png and docs/shots/village_after.png.
+- Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
+  village shot), autoplay with --wow-touch PASS.

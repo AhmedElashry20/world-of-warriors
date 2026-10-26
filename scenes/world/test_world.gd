@@ -840,15 +840,42 @@ static func _tent_weave() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## A Najdi mud house, as Riyadh's old town builds them (and the city districts draw): walls of the
+## districts' clay plaster (its dust band at the foot, each house's own tint), a low parapet round
+## the flat roof with a row of triangular crenellations on it, a wooden door in a frame and small
+## dark windows. It was a coloured box with an overhanging slab on top.
 func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
-	var m := _mat("wall%d" % idx, wall, 0.95)
+	var m := MapKit.building("clay_plaster", 2.2, "2k", wall.lightened(0.15))
 	_solid_box(pos + Vector3(0, size.y / 2.0, 0), size, m)
-	_solid_box(pos + Vector3(0, size.y + 0.15, 0), Vector3(size.x + 0.2, 0.3, size.z + 0.2), _mat("roof", Color("9a7d58"), 0.95))
-	var dark := _mat("door", Color("3b2a1d"), 0.9)
+	var parapet := 0.45
+	var t := 0.18
+	for side: Array in [[Vector3(0, 0, size.z / 2.0 - t / 2.0), Vector3(size.x, parapet, t)], [Vector3(0, 0, -size.z / 2.0 + t / 2.0), Vector3(size.x, parapet, t)],
+			[Vector3(size.x / 2.0 - t / 2.0, 0, 0), Vector3(t, parapet, size.z)], [Vector3(-size.x / 2.0 + t / 2.0, 0, 0), Vector3(t, parapet, size.z)]]:
+		_solid_box(pos + Vector3(0, size.y + parapet / 2.0, 0) + side[0], side[1], m, 0.0, false)
+	# The crenellations: small triangles along the parapet, 0.7 m apart.
+	var tri := PrismMesh.new()
+	tri.size = Vector3(0.42, 0.38, t)
+	for along: Array in [[size.x, Vector3(0, 0, size.z / 2.0 - t / 2.0), 0.0], [size.x, Vector3(0, 0, -size.z / 2.0 + t / 2.0), 0.0],
+			[size.z, Vector3(size.x / 2.0 - t / 2.0, 0, 0), PI / 2.0], [size.z, Vector3(-size.x / 2.0 + t / 2.0, 0, 0), PI / 2.0]]:
+		var n := int(float(along[0]) / 0.7)
+		for k in n:
+			var off := -float(along[0]) / 2.0 + (float(k) + 0.5) * float(along[0]) / n
+			var mi := MeshInstance3D.new()
+			mi.mesh = tri
+			mi.material_override = m
+			var dir := Vector3(1, 0, 0) if along[2] == 0.0 else Vector3(0, 0, 1)
+			mi.position = pos + Vector3(0, size.y + parapet + 0.19, 0) + along[1] + dir * off
+			mi.rotation.y = along[2]
+			add_child(mi)
+	var wood := _mat("door_wood", Color("5a3d24"), 0.85)
+	var frame := _mat("door_frame", Color("3a2717"), 0.9)
+	var dark := _mat("window", Color("221811"), 0.9)
 	var face := 1.0 if idx % 2 == 0 else -1.0
-	_solid_box(pos + Vector3(0, 1.0, face * (size.z / 2.0 + 0.02)), Vector3(1.0, 2.0, 0.06), dark, 0.0, false)
+	var front := face * (size.z / 2.0 + 0.02)
+	_solid_box(pos + Vector3(0, 1.08, front), Vector3(1.25, 2.16, 0.07), frame, 0.0, false)
+	_solid_box(pos + Vector3(0, 1.0, front + face * 0.02), Vector3(1.0, 2.0, 0.06), wood, 0.0, false)
 	for x in [-size.x / 3.0, size.x / 3.0]:
-		_solid_box(pos + Vector3(x, size.y * 0.62, face * (size.z / 2.0 + 0.02)), Vector3(0.6, 0.7, 0.05), dark, 0.0, false)
+		_solid_box(pos + Vector3(x, size.y * 0.62, front), Vector3(0.5, 0.6, 0.05), dark, 0.0, false)
 
 
 func _bench(pos: Vector3, yaw: float) -> void:

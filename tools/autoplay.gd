@@ -104,6 +104,12 @@ func _run() -> void:
 	await _fps("oasis, strong wind")
 	await _shot("05b_oasis_wind")
 	GameState.wind.release()
+	# The village, from its road (its mud houses).
+	player.global_position = Vector3(40, 0.2, -26)
+	player._yaw = 0.15
+	player._pitch = -0.05
+	await _wait(1.2)
+	await _shot("05e_village")
 
 	# Food, water, fire and sleep.
 	ch.thirst = 40.0
