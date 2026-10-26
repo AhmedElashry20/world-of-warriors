@@ -2911,3 +2911,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots (Riyadh, the palm street, phone layout): docs/shots/place_name_before.png and docs/shots/place_name_after.png ("شارع الإمام تركي بن عبدالله").
 - Tests: unit 127/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Gunfire on the compass (as CoD Mobile's red marks)
+
+- `HudCompass._draw_gunfire`: an enemy heard firing within the last 2.5 s and 90 m shows as a red bar along the compass band's foot, at its bearing.
+  - Stronger the nearer and the newer, fading out.
+  - Beyond the band's 120 degrees (to the side or behind), it shows as a red wedge at that edge.
+  - The minimap already marked such shooters; now the band shows the direction while looking ahead.
+  - Uses the same `shot_seen` the minimap reads (each remote shot as this machine heard it), so it is no more than any player hears.
+- Unit test test_compass_gunfire: bearings dead ahead, 90 degrees right (beyond the band, at its edge), behind, and dead ahead when facing east.
+- Shots (Riyadh team match, phone layout, an enemy firing from ahead, tool flag `--wow-hitch-killcam`): docs/shots/compass_gunfire_before.png and docs/shots/compass_gunfire_after.png (the red bar under the heading marker).
+- Tests: unit 128/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.

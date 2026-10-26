@@ -6,6 +6,10 @@ extends Control
 const SPAN := 120.0
 const WIDTH := 440.0
 const HEIGHT := 30.0
+## Gunfire on the band (as CoD Mobile marks it): enemies who fired within SHOT_SHOWN ms and
+## HEARD metres, a red bar at their bearing, stronger the nearer and the newer.
+const SHOT_SHOWN := 2500
+const HEARD := 90.0
 const WINDS := {0: "compass.n", 45: "compass.ne", 90: "compass.e", 135: "compass.se", 180: "compass.s",
 	225: "compass.sw", 270: "compass.w", 315: "compass.nw"}
 
@@ -32,6 +36,41 @@ func _process(_dt: float) -> void:
 	var p: Node = session.local_player if session else null
 	visible = p != null and p.alive and p.camera != null
 	queue_redraw()
+
+
+## Red bars along the band's foot at the bearing of each enemy heard firing; one beyond the band's
+## span shows as a red wedge at that edge.
+func _draw_gunfire(p: Node, h: float, mid: float, per_deg: float) -> void:
+	var tdm: TdmMatch = session.get("tdm")
+	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var seen: Dictionary = session.get("shot_seen") if session.get("shot_seen") != null else {}
+	var now := Time.get_ticks_msec()
+	for id in session.players:
+		var o: Node = session.players[id]
+		if o == p or not o.alive:
+			continue
+		if tdm and not tdm.enemies(me, id):
+			continue
+		var age := now - int(seen.get(id, -100000))
+		var to: Vector3 = o.global_position - p.global_position
+		var dist := Vector2(to.x, to.z).length()
+		if age > SHOT_SHOWN or dist > HEARD:
+			continue
+		var strength := (1.0 - float(age) / SHOT_SHOWN) * clampf(1.2 - dist / HEARD, 0.35, 1.0)
+		var col := Color(1.0, 0.22, 0.15, 0.95 * strength)
+		var off := gunfire_offset(h, Vector2(to.x, to.z))
+		if absf(off) <= SPAN * 0.5:
+			var x := mid + off * per_deg
+			draw_rect(Rect2(x - 9, HEIGHT - 5, 18, 5), col)
+		else:
+			var side := signf(off)
+			var ex := mid + side * (WIDTH * 0.5 - 2.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(ex, HEIGHT * 0.5), Vector2(ex - side * 12, 4), Vector2(ex - side * 12, HEIGHT - 4)]), col)
+
+
+## How far off the heading `h` (degrees) a sound from offset `to` (x east, y south) is, -180..180.
+static func gunfire_offset(h: float, to: Vector2) -> float:
+	return wrapf(rad_to_deg(atan2(to.x, -to.y)) - h, -180.0, 180.0)
 
 
 func _draw() -> void:
@@ -96,6 +135,7 @@ func _draw() -> void:
 		var mx := mid + off * per_deg
 		var tw := font.get_string_size(mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(font, Vector2(mx - tw * 0.5, HEIGHT - 4), mk[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, mk[2])
+	_draw_gunfire(p, h, mid, per_deg)
 	# The heading itself, under a marker in the middle.
 	draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, HEIGHT + 7), Vector2(mid + 6, HEIGHT + 7), Vector2(mid, HEIGHT + 1)]), Color(1.0, 0.82, 0.45))
 	var hd := Loc.num(roundi(h) % 360)
