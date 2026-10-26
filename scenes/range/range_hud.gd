@@ -205,6 +205,10 @@ func _ready() -> void:
 	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_prompt.add_theme_constant_override("outline_size", 6)
 	root.add_child(_prompt)
+	# PUBG's "nearby" list on the phone: tap what to take.
+	var nearby := HudNearby.new()
+	nearby.session = session
+	root.add_child(nearby)
 	_place = UIKit.label("", &"Title", false)
 	_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)

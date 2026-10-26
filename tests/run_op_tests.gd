@@ -86,6 +86,29 @@ func _run() -> void:
 	var hp1: float = tester.hp
 	server._server_pick_up(tester)
 	check(tester.hp > hp1, "a first-aid kit heals (%.0f -> %.0f)" % [hp1, tester.hp])
+	# PUBG's "nearby" list: two things underfoot, a long gun nearest and a vest a little further;
+	# the client lists both, nearest first, and asking for the vest gets the vest, not the gun.
+	server._damage(-1, null, tester, 10.0, false)
+	var spot: Vector3 = tester.global_position
+	var gun_pid: int = server._next_pickup
+	server._drop_pickup(0, 30, 60, spot + Vector3(0.2, 0, 0))
+	var vest_pid: int = server._next_pickup
+	server._drop_pickup(server.KIND_VEST, 0, 0, spot + Vector3(-0.9, 0, 0))
+	var listed := await _wait_until(func() -> bool:
+		tester.global_position = spot
+		var l: Array = client.pickups_in_reach()
+		return l.size() >= 2 and int(l[0]["pid"]) == gun_pid and l.any(func(e: Dictionary) -> bool: return int(e["pid"]) == vest_pid), 3.0)
+	check(listed, "the client lists what lies underfoot, nearest first (%s)" % str(client.pickups_in_reach().map(func(e: Dictionary) -> int: return int(e["pid"]))))
+	var worn: float = tester.armor
+	client.request_pickup(vest_pid)
+	var took := await _wait_until(func() -> bool:
+		tester.global_position = spot
+		return not server._pickups.has(vest_pid), 3.0)
+	check(took and server._pickups.has(gun_pid) and tester.armor == 100.0, "a tap on the vest's row takes the vest (worn %.0f -> %.0f), the nearer gun stays" % [worn, tester.armor])
+	var gone := await _wait_until(func() -> bool: return not client.pickups_in_reach().any(func(e: Dictionary) -> bool: return int(e["pid"]) == vest_pid), 2.0)
+	check(gone, "and it leaves the client's list")
+	server._remove_pickup(gun_pid)
+	server._rpc_pickup_remove.rpc(gun_pid)
 	# A red zone: marked on both sides; its shells fall in it; one standing in the open on a
 	# shell's spot is hit.
 	var shells_before: int = server._shells.size()

@@ -3258,3 +3258,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 134/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0
   (and 10/0 on Cairo, Dubai, Damascus, Abu Dhabi); autoplay with --wow-touch PASS.
+
+### Oct 26 — PUBG's "nearby" list: tap what to take
+
+- With the phone controls, whatever lies within reach is listed between the screen's middle and the right thumb's buttons (`HudNearby`), up to 5 rows, nearest first:
+  - a weapon's silhouette, its name and its rounds (magazine + spare);
+  - a vest's, helmet's or first-aid kit's name.
+- A tap on a row asks the server for that one (`request_pickup` → `_rpc_pick`). The server checks the sender is alive, not knocked down and still in reach (`_server_pick_up(p, want)`), as before for the nearest.
+- The use button / F still takes the nearest.
+- The phone turns touches into mouse clicks (the project default), so the rows take taps; the panel stays clear of the touch buttons.
+- OP test, new checks:
+  - two things underfoot, a long gun nearest and a vest 0.9 m off: the client lists both, gun first;
+  - asking for the vest takes the vest (worn 76 → 100), and the nearer gun stays;
+  - the vest leaves the client's list.
+  - OP 30/0 on the town and on Riyadh.
+- Unit test test_nearby_rows: which row a tap falls on, at 720 px and at twice that.
+- tools/match_showcase.gd `--wow-match-loot`: an operation, the warm-up cut short, the player put on a street point with a gun, a vest and a kit dropped round them, one shot.
+  - The first tries wrote nothing: a run left before still held port 7777.
+- Shots: docs/shots/nearby_before.png (only "التقط: بندقية هجومية") and docs/shots/nearby_after.png (the list: assault rifle 90, vest, first-aid kit).
+- Not done from PUBG's version: a crate of everything a killed player had, and ammo picked up by walking over it.
+- Tests: unit 135/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 30/0, OP on Riyadh 30/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

@@ -31,3 +31,11 @@ func test_zone_banner() -> void:
 	check_eq(MatchHud.zone_banner(W, W, 10.01, 9.98), ["match.zone_banner_wait", 10], "passing 10 s")
 	check_eq(MatchHud.zone_banner(W, S, 0.01, 0.0), ["match.zone_banner_closing", 0], "it starts closing")
 	check_eq(MatchHud.zone_banner(S, S, 0.0, 0.0), [], "closing on: nothing new")
+
+
+## The nearby list: which row a tap at `y` falls on, at 720 px and at twice that.
+func test_nearby_rows() -> void:
+	check_eq(HudNearby.row_at(1.0, 1.0), -1, "above the first row: none")
+	check_eq(HudNearby.row_at(10.0, 1.0), 0, "the first row")
+	check_eq(HudNearby.row_at(2.0 + HudNearby.ROW_H * 1.5, 1.0), 1, "the second row")
+	check_eq(HudNearby.row_at((2.0 + HudNearby.ROW_H * 2.5) * 2.0, 2.0), 2, "the third row on a screen twice as tall")

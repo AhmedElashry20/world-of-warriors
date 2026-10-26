@@ -1210,13 +1210,13 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
 
 ## Server: `p` pressed USE: the nearest weapon on the ground in reach comes into the hands, and
 ## the one carried is left in its place.
-func _server_pick_up(p: NetPlayer) -> bool:
+func _server_pick_up(p: NetPlayer, want := -1) -> bool:
 	var best := -1
 	var best_d := PICKUP_REACH
 	for pid: int in _pickups:
 		var at: Vector3 = _pickups[pid]["pos"]
 		var d := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length()
-		if d < best_d and absf(at.y - p.global_position.y) < 1.5:
+		if d < best_d and absf(at.y - p.global_position.y) < 1.5 and (want < 0 or pid == want):
 			best = pid
 			best_d = d
 	if best < 0:
@@ -1438,6 +1438,39 @@ func _death_cam(dt: float) -> void:
 	var want_pitch := atan2(to.y, Vector2(to.x, to.z).length())
 	_look_yaw = lerp_angle(_look_yaw, want_yaw, 1.0 - exp(-4.0 * dt))
 	_look_pitch = lerpf(_look_pitch, clampf(want_pitch, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT), 1.0 - exp(-4.0 * dt))
+
+
+## Everything on the ground within reach of the local player, nearest first, as {"pid", "kind",
+## "ammo", "reserve"} (as PUBG's "nearby" list).
+func pickups_in_reach() -> Array:
+	var out: Array = []
+	if local_player == null or not local_player.alive:
+		return out
+	for pid: int in _pickups:
+		var at: Vector3 = _pickups[pid]["pos"]
+		var d := Vector2(at.x - local_player.global_position.x, at.z - local_player.global_position.z).length()
+		if d < PICKUP_REACH and absf(at.y - local_player.global_position.y) < 1.5:
+			out.append({"pid": pid, "kind": _pickups[pid]["kind"], "ammo": _pickups[pid].get("ammo", 0), "reserve": _pickups[pid].get("reserve", 0), "d": d})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
+	return out
+
+
+## Take pickup `pid` (a row of the nearby list tapped): the server checks it is still in reach.
+func request_pickup(pid: int) -> void:
+	if multiplayer.is_server():
+		if local_player:
+			_server_pick_up(local_player, pid)
+	else:
+		_rpc_pick.rpc_id(1, pid)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_pick(pid: Variant) -> void:
+	if not multiplayer.is_server() or typeof(pid) != TYPE_INT:
+		return
+	var p: NetPlayer = players.get(multiplayer.get_remote_sender_id())
+	if p and p.alive and not p.knocked:
+		_server_pick_up(p, pid)
 
 
 ## The weapon on the ground within reach of the local player, as {"pid", "kind"} (empty: none).
