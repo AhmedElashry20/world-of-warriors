@@ -26,6 +26,13 @@ var map_rect := Rect2():
 			map_rect = r
 			queue_redraw()
 var _map_fingers := {}
+## Driving a car: only the stick (to drive), the use button (to get out), the map, the view and
+## pause are shown (as PUBG's driving screen drops the weapon buttons).
+var driving := false:
+	set(on):
+		if on != driving:
+			driving = on
+			queue_redraw()
 
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
@@ -347,6 +354,8 @@ func _shows(name: String) -> bool:
 	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
 	# the stick still walks.
 	if map_rect.has_area() and not name in ["map", "pause"]:
+		return false
+	if driving and not name in ["use", "map", "pause", "view"]:
 		return false
 	return shown.is_empty() or name in shown
 

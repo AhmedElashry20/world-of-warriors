@@ -107,3 +107,15 @@ func test_viewmodel_squeeze() -> void:
 	var phone := NetPlayer.viewmodel_squeeze(100.0, Vector2(2460, 1080))
 	check(phone < 1.0 and phone > 0.5, "on a 2.28:1 phone at 100 across, squeezed in (%.2f)" % phone)
 	check(NetPlayer.viewmodel_squeeze(110.0, Vector2(2460, 1080)) > phone, "a wider view, squeezed less")
+
+
+## Driving: only the use button (to get out), the map, the view and pause are shown and answer.
+func test_driving_buttons() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.driving = true
+	check(not t._shows("fire") and not t._shows("aim") and not t._shows("jump"), "no weapon buttons while driving")
+	check(t._shows("use") and t._shows("map") and t._shows("pause"), "get-out, map and pause stay")
+	t.driving = false
+	check(t._shows("fire"), "on foot again, the fire button is back")
+	t.free()

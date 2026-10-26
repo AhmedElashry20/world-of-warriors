@@ -371,6 +371,7 @@ func _process(dt: float) -> void:
 	# Fingers on the open map move and zoom it rather than turn the view.
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
+		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
 	_message_t = maxf(_message_t - dt, 0.0)
 	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
 	# The controls line gives way to the sights: gone by the time a scope fills the view.

@@ -3660,3 +3660,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 140/0, CITY 116/0, FIRE MODE 11/0, NET 59/0, MATCH 30/0, MATCH on Riyadh 25/0,
   OP 43/0, OP on Riyadh 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — Driving: the weapon buttons step aside
+
+- In a car the touch controls show only the stick (to drive), the use button (to get out), the map, the view and pause (as PUBG's driving screen drops the weapon buttons; `TouchControls.driving`, set by the HUD each frame). The hidden ones do not answer either.
+- Unit test test_driving_buttons: no fire, aim or jump while driving; get-out, map and pause stay; on foot again, fire is back.
+- Shots: docs/shots/driving_buttons_before.png and docs/shots/driving_buttons_after.png (driving in Riyadh).
+- Tests: unit 141/0, CITY 116/0, FIRE MODE 11/0, NET 59/0, MATCH 30/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
+  --wow-touch PASS.
