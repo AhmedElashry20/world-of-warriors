@@ -2546,6 +2546,8 @@ func _grass() -> Array[Transform3D]:
 	# this script before the autoloads exist, and the name broke the whole script there.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	var density := [0.35, 0.65, 1.0, 1.0][clampi(int(settings.graphics) if settings else 1, 0, 3)] as float
+	if settings and "grass" in settings.perf_off:
+		density = 0.0
 	# Street segments by 10 m cell, to test a point against the near ones only.
 	var cells := {}
 	for s: Dictionary in data["streets"]:

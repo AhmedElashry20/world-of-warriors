@@ -42,18 +42,22 @@ static func tier(level: int) -> Dictionary:
 ## Applies the tier to a viewport, its sun, environment and camera. `haze` may be null.
 static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Environment, haze: Node3D, cam: Camera3D) -> void:
 	var t := tier(level)
-	vp.scaling_3d_scale = clampf(float(t["scale"]) * Settings.render_scale * screen_factor(), 0.35, 1.0)
-	vp.msaa_3d = t["msaa"]
-	vp.mesh_lod_threshold = t["lod"]
+	# (Settings.perf_off: a part switched off by hand to measure what it costs on a device.)
+	var off := Settings.perf_off
+	vp.scaling_3d_scale = clampf(float(t["scale"]) * Settings.render_scale * screen_factor() * (0.75 if "scale" in off else 1.0), 0.35, 1.0)
+	vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else t["msaa"]
+	vp.mesh_lod_threshold = 8.0 if "lod" in off else t["lod"]
 	if sun:
-		sun.shadow_enabled = t["shadows"] > 0.0 and Settings.shadows
+		sun.shadow_enabled = t["shadows"] > 0.0 and Settings.shadows and not "shadows" in off
 		sun.directional_shadow_max_distance = maxf(t["shadows"], 1.0)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if t["splits"] == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_blend_splits = level >= HIGH
-		RenderingServer.directional_shadow_atlas_set_size(t["atlas"], true)
+		RenderingServer.directional_shadow_atlas_set_size(2048 if "atlas" in off else t["atlas"], true)
+		if "soft" in off:
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 	if env:
-		env.glow_enabled = t["glow"]
+		env.glow_enabled = t["glow"] and not "glow" in off
 	if haze:
-		haze.visible = t["haze"]
+		haze.visible = t["haze"] and not "haze" in off
 	if cam:
-		cam.far = t["far"]
+		cam.far = minf(t["far"], 260.0) if "far" in off else t["far"]

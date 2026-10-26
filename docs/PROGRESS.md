@@ -3395,3 +3395,37 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 43/0, OP on Riyadh 43/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Measured on the phone: what the "high" tier costs (a hidden switch to measure it)
+
+- **Conditions:** the owner's phone (TECNO KJ6), his settings (graphics 2 = high, automatic lowering off), battery 85%, 24–34 °C. A Riyadh team match, standing at the start; fps from the system log's queueBuffer lines, 20 s (about 20 one-second samples) after 45 s.
+- **The switch:** `Settings.perf_off` from settings.cfg [debug] perf_off ("haze,glow,msaa,shadows,grass,far,lod,scale,atlas,soft"). Not in any menu; each part of the tier can be switched off to measure what it costs (`Quality.apply`, `CityMap._grass`).
+  - The owner's file was copied off first and put back after (same MD5: afba03c2…).
+- **Results (fps):**
+
+  | Switched off | fps | Note |
+  |---|---|---|
+  | nothing | 16.0 | also 13.4 later and 14.7 earlier: about ±1.5 as the phone warms |
+  | haze | 16.1 | |
+  | msaa | 16.1 | |
+  | glow | 17.5 | |
+  | shadows | 19.4 | |
+  | 0.75 scale | 18.0 | |
+  | grass | 15.0 | |
+  | far | 15.1 | |
+  | lod | 13.9 | a first run, 12.0 on only 6 samples, had not finished loading |
+  | soft (filter quality 3 → very low) | 14.5 | against 13.4 that run |
+  | atlas (4096 → 2048) | 15.1 | |
+  | soft + atlas | 16.9 | |
+  | glow + scale | 20.6 | |
+  | shadows + glow | 18.1 | |
+  | shadows + glow + scale | 29.3 | |
+  | everything | 35.6 | |
+
+- **Reading:** this phone is held by the graphics chip, not the processor (35.6 with everything off, with the server and 7 bots still running on it).
+  - It is the cost per pixel (shadow sampling, glow) times the pixels drawn: each alone gains 1–3, together much more.
+  - The heat haze, MSAA, grass and the view distance cost next to nothing here.
+- Not acted on yet: whether "high" on a phone should change. The owner chose high; to be put to him with these numbers.
+- **The owner was using the phone during part of the measuring** (his messages came in meanwhile; the script relaunched the game every 1.5 min). Stopped at once; his settings put back (MD5 checked) and the game closed so it could not save the test settings.
+- Also looked at at his request: Call of Duty Mobile's and PUBG Mobile's opening, from launch to the lobby (notes in docs/REFERENCE_GAMES.md).
+  - PUBG's own age question ("are you over 18?") was left on screen for the owner to answer.
