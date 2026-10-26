@@ -36,6 +36,16 @@ var _refresh := 0.0
 ## The score at the top left (as Call of Duty Mobile): [ours, theirs, out of, clock text].
 var _score_panel: Control
 var _score := [0, 0, 1, ""]
+## A combat operation (as PUBG): players left and your kills beside the clock ("" otherwise).
+var _left_line := ""
+## The circle's warning banner (as PUBG's "the play area shrinks in 1:05"), and how long it stays.
+const BANNER_TIME := 4.0
+const BANNER_MARKS := [60, 30, 10]
+var _banner: PanelContainer
+var _banner_text: Label
+var _banner_left := 0.0
+var _zone_state := -1
+var _zone_clock := INF
 
 
 func _ready() -> void:
@@ -84,6 +94,22 @@ func _ready() -> void:
 	_hp_line.add_theme_constant_override("outline_size", 5)
 	_hp_line.visible = false
 	top.add_child(_hp_line)
+	_banner = PanelContainer.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(0.86, 0.42, 0.1, 0.88)
+	bs.set_corner_radius_all(4)
+	bs.content_margin_left = 18
+	bs.content_margin_right = 18
+	bs.content_margin_top = 4
+	bs.content_margin_bottom = 4
+	_banner.add_theme_stylebox_override("panel", bs)
+	_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_banner_text = UIKit.label("", &"Body", false)
+	_banner_text.add_theme_color_override("font_color", Color.WHITE)
+	_banner.add_child(_banner_text)
+	_banner.visible = false
+	top.add_child(_banner)
 	for letter: String in Domination.LETTERS:
 		var l := UIKit.label(letter, &"Heading", false)
 		l.add_theme_font_size_override("font_size", 26)
@@ -160,6 +186,9 @@ func _process(dt: float) -> void:
 	_clock.text = "%d:%02d" % [secs / 60, secs % 60]
 	# A combat operation's bars are out of the bigger side; the others out of the score to win.
 	_score = [counts[mine], counts[1 - mine], maxi(counts[0], counts[1]) if op else m.limit(), _clock.text]
+	var mine_stats: Array = m.stats.get(_me(), [0, 0, 0])
+	_left_line = Loc.fmt("match.left_kills", {"left": counts[0] + counts[1], "kills": mine_stats[0]}) if op else ""
+	_update_banner(dt, session.get("zone") if op and m.phase == TdmMatch.Phase.PLAYING else null)
 	_feed.offset_top = 112.0 * size.y / 720.0
 	_score_panel.queue_redraw()
 	match m.phase:
@@ -328,7 +357,45 @@ func _draw_score() -> void:
 	_score_panel.draw_string(font, Vector2(at.x + 40.0 * s + bar_w + 6.0 * s, at.y + 30.0 * s), str(_score[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, cap, Color(1, 1, 1, 0.75))
 	_score_panel.draw_string_outline(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
 	_score_panel.draw_string(font, Vector2(at.x, at.y + 66.0 * s), _score[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color.WHITE)
+	if _left_line != "":
+		var lx := at.x + 56.0 * s
+		_score_panel.draw_string_outline(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), int(4 * s), Color(0, 0, 0, 0.6))
+		_score_panel.draw_string(font, Vector2(lx, at.y + 66.0 * s), _left_line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(1, 0.86, 0.45))
 	_draw_team(Vector2(at.x + 40.0 * s + bar_w + 40.0 * s, at.y - 2.0 * s), s)
+
+
+## The circle's banner: shown BANNER_TIME seconds when the wait before it closes passes a mark in
+## BANNER_MARKS, and when it starts closing (zone_banner).
+func _update_banner(dt: float, z: ShrinkingZone) -> void:
+	_banner_left -= dt
+	if z == null:
+		_zone_state = -1
+		_zone_clock = INF
+	else:
+		var say := zone_banner(_zone_state, z.state, _zone_clock, z.clock)
+		if not say.is_empty():
+			var t: int = say[1]
+			_banner_text.text = "⚠  " + Loc.fmt(say[0], {"t": "%d:%02d" % [t / 60, t % 60]})
+			_banner_left = BANNER_TIME
+		_zone_state = z.state
+		_zone_clock = z.clock
+	_banner.visible = _banner_left > 0.0
+
+
+## What the circle's banner says on this tick, from the state and the wait's clock last tick and
+## now: [string key, seconds] or [] for nothing new. The wait passing 60, 30 or 10 s ("closes in"),
+## a new wait starting, or the circle starting to close.
+static func zone_banner(prev_state: int, state: int, prev_clock: float, clock: float) -> Array:
+	if state == ShrinkingZone.State.SHRINKING and prev_state != ShrinkingZone.State.SHRINKING:
+		return ["match.zone_banner_closing", 0]
+	if state != ShrinkingZone.State.WAITING:
+		return []
+	if prev_state != ShrinkingZone.State.WAITING:
+		return ["match.zone_banner_wait", ceili(maxf(clock, 0.0))]
+	for mark: int in BANNER_MARKS:
+		if prev_clock > mark and clock <= mark:
+			return ["match.zone_banner_wait", mark]
+	return []
 
 
 ## Your teammates beside the score (as PUBG lists the squad): each one's name and a health bar,

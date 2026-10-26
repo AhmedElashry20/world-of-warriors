@@ -3218,3 +3218,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - docs/shots/landmark_gate_match.png: "امسك قلعة المصمك", "محدش ماسكه", on Imam Turki street.
   - docs/shots/landmark_gate_results.png: the results, a 0–0 draw.
   - The showcase cuts the match short after about a minute, and in that minute no team held the zone alone (the courtyard version's showcase was 7–0 by then). One sample, but it points the same way as the 90 s above: the spawns' walk to the gate is the thing to fix next.
+
+### Oct 26 — Combat operation: players left, your kills, the circle's banner (from the PUBG round)
+
+- From a whole PUBG Mobile round the owner played (9 minutes recorded, looked at a frame every 5 s; notes and a new "next" list in docs/REFERENCE_GAMES.md; the recording stays out of the repo). First item of that list:
+  - **Players left and your kills** beside the clock at the top left, in yellow: "متبقي ٨ · قتلاتك ٠". It shows in a combat operation only; the team bars stay.
+  - **The circle's banner:** an orange strip under the compass for 4 s.
+    - "⚠ الدايرة هتقفل بعد 0:40" when a wait starts, and again as the wait passes 60, 30 and 10 s.
+    - "الدايرة بتقفل — ادخل جوه" when it starts closing (`MatchHud.zone_banner`).
+- Unit test test_zone_banner: a new wait, in between, 60 s, 10 s, starting to close, closing on.
+- Shots: docs/shots/op_banner_before.png and docs/shots/op_banner_after.png (an operation on Riyadh a second into play, under the parachute).
+- Set aside, not in this commit: the spawns balanced by the walk to the landmark (a line through it turned to even the two teams' walks).
+  - Its edit had been written when the owner stopped that step to have his PUBG round recorded; it was never run.
+  - Kept as a patch outside the repo, to finish next.
+- Tests: unit 134/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, OP on Riyadh 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

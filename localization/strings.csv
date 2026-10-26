@@ -282,6 +282,9 @@ range.cities,"Arab cities (team match with bots)","مدن عربية (مبارا
 range.loading_map,"Loading {map}…","جاري التحميل: {map}…"
 range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings),اللعبة كانت بطيئة: الرسوميات اتخفضت إلى {tier} (من الإعدادات تقدر تغيّرها)
 match.zone,The circle,الدايرة
+match.left_kills,{left} left · {kills} kills,متبقي {left} · قتلاتك {kills}
+match.zone_banner_wait,The circle closes in {t},الدايرة هتقفل بعد {t}
+match.zone_banner_closing,The circle is closing — get inside,الدايرة بتقفل — ادخل جوه
 range.operation_in,Combat operation: {place},عملية قتالية: {place}
 match.zone_wait,The circle closes in {s} s,الدايرة هتقفل بعد {s} ث
 match.zone_closing,The circle is closing,الدايرة بتقفل
