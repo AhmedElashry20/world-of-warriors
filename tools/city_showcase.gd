@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-map=riyadh --wow-city-shots=<dir>
 ## city_air (the whole district from above, at an angle), city_top (straight down), then from the
 ## street: the player stands at the street point nearest each named landmark (gates, mosques,
-## forts, named buildings; up to six) and looks at it.
+## forts, named buildings; up to six) and looks at it. With --wow-city-canopy, the canopies only.
 
 var _dir := ""
 
@@ -62,6 +62,25 @@ func _run() -> void:
 		clear.volumetric_fog_enabled = false
 		cam.environment = clear
 	add_child(cam)
+	# --wow-city-canopy: only the canopies ("roof" buildings: a covered souq, a shade), each from
+	# 14 m off at eye height (canopy_0.png ...), then quit.
+	if GameState.cli.has("city-canopy"):
+		cam.near = 0.05
+		cam.environment = null
+		var n := 0
+		for b: Dictionary in city.data["buildings"]:
+			if String(b["kind"]) != "roof":
+				continue
+			var cc := CityMap._centroid(city._poly(b["poly"]))
+			cam.global_position = Vector3(cc.x - 10.0, 1.7, cc.y + 10.0)
+			cam.current = true
+			cam.look_at(Vector3(cc.x, 2.5, cc.y))
+			await _wait(0.8)
+			await _shot("canopy_%d" % n)
+			n += 1
+		print("CITY SHOTS: %d canopies" % n)
+		get_tree().quit()
+		return
 	cam.global_position = Vector3(-half.x * 0.9, maxf(half.x, half.y) * 0.75, half.y * 0.9)
 	cam.look_at(Vector3(0, 0, 0))
 	cam.current = true

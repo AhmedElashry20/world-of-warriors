@@ -305,6 +305,7 @@ func _run() -> void:
 		_furniture_in_rooms(c, name)
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
+		_canopy_posts_ok(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
 		var tufts: Array = c._grass()
@@ -338,6 +339,25 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## Canopies stand on posts (none floats), and no post is in a doorway's way, on a street point
+## (where bots walk and players spawn) or on a spot inside a house the bots go to.
+func _canopy_posts_ok(c: Node, name: String) -> void:
+	var canopies := 0
+	for b: Dictionary in c.data["buildings"]:
+		canopies += 1 if String(b["kind"]) == "roof" else 0
+	var by_door := 0
+	var on_points := 0
+	for post: Vector2 in c.canopy_posts:
+		for f: Vector2 in c._door_fronts:
+			by_door += 1 if f.distance_to(post) < 1.3 else 0
+		for w: Vector3 in c.waypoints:
+			on_points += 1 if Vector2(w.x, w.z).distance_to(post) < 0.7 else 0
+		for hs: Dictionary in c.house_spots:
+			for v: Vector3 in (hs["via"] as Array) + [hs["to"]]:
+				on_points += 1 if v.y < 1.0 and Vector2(v.x, v.z).distance_to(post) < 0.7 else 0
+	check((canopies == 0 or c.canopy_posts.size() >= 4 * canopies) and by_door == 0 and on_points == 0, "%s: %d canopies on %d posts, none before a doorway (%d) or on a bot's way (%d)" % [name, canopies, c.canopy_posts.size(), by_door, on_points])
 
 
 ## Parked cars: some along the wide streets, none in a building or before a doorway, and no

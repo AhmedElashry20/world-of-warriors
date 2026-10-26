@@ -460,6 +460,18 @@ func _buildings() -> void:
 		if kind == "roof":
 			# A covered souq or a canopy: a roof slab over the street, open underneath.
 			_extrude(st, faces, poly, h - 0.3, h, false)
+			# On posts (it floated 6 m up over Riyadh's square with nothing under it): one at each
+			# corner and about every CANOPY_POST metres along its edges, a little in from the edge.
+			for i in poly.size():
+				var a := poly[i]
+				var e := poly[(i + 1) % poly.size()] - a
+				var n := maxi(1, roundi(e.length() / CANOPY_POST))
+				for k in n:
+					var at := a + e * (float(k) / n)
+					at += (c - at).normalized() * minf(0.35, (c - at).length() * 0.5)
+					var q := POST_SIZE * 0.5
+					_extrude(st, faces, PackedVector2Array([at + Vector2(-q, -q), at + Vector2(q, -q), at + Vector2(q, q), at + Vector2(-q, q)]), 0.0, h - 0.3, false)
+					canopy_posts.append(at)
 			continue
 		var enter := kind == "house" and _enterable(poly, c)
 		var door := door_edge(poly) if enter else -1
@@ -1029,6 +1041,11 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 ## the bots can reach (Masmak's middle is 37 m from a street), and at least three on each side
 ## LANDMARK_NEAR..LANDMARK_FAR metres off for the teams to start from (Abu Dhabi's Qasr Al Hosn,
 ## alone in its square with no street within 110 m, does not). {} when the district has none.
+## Where the canopies' posts stand.
+var canopy_posts: PackedVector2Array = []
+## A canopy's posts: metres apart along its edges, and their width.
+const CANOPY_POST := 5.0
+const POST_SIZE := 0.3
 const LANDMARK_STREET := 30.0
 const LANDMARK_NEAR := 55.0
 const LANDMARK_FAR := 110.0

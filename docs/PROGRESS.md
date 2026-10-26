@@ -3159,3 +3159,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The beige face across the corner of docs/shots/landmark_masmak.png is the slab of a canopy (a
   "roof" building) with nothing under it. The shot before it (killcam) shows it floating 6 m up
   over the square, with no posts. Not the houses' inside showing; next step.
+
+### Oct 26 — Canopies stand on posts
+
+- The map data's "roof" buildings (a shade over a square, a covered souq: 7 in all) were drawn as a slab 6 m up with nothing under it. Riyadh's floated over the square by Masmak and cut across the view in the landmark match shot.
+- They now stand on 0.3 m posts, solid to walk into and to bullets as the slab is (`CityMap.canopy_posts`):
+  - one at each corner, then about every 5 m along the edges;
+  - set 0.35 m in from the edge.
+- In Damascus's covered souq the posts line the street like an arcade.
+- City test, per district: canopies on posts (at least four each), none within 1.3 m of a doorway's front, nor within 0.7 m of a street point or a point on the bots' way into a house:
+  - Riyadh 1 on 13, Cairo 2 on 44, Damascus 3 on 67, Dubai 1 on 6, Abu Dhabi none; all 0 / 0.
+- tools/city_showcase.gd `--wow-city-canopy`: each canopy from 14 m off at eye height.
+- Shots (docs/shots/):
+  - canopy_riyadh_before.png and canopy_riyadh_after.png;
+  - canopy_damascus_before.png and canopy_damascus_after.png.
+- Tests: unit 132/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0,
+  CP on Damascus 10/0; autoplay with --wow-touch PASS.
+- CP on Riyadh failed once in the full run: "bots make their way to the landmark (nearest bot 58 m)". The Android export ran at the same time and slowed the run, so I suspect load.
+  - Reruns alone: 11/0 three times, nearest bot 7 m each.
+  - Not proven that the posts play no part (Riyadh's canopy is about 70 m from Masmak); watch for it.
+- Installed on the phone (TECNO, connected):
+  - The settings scroll to the end with a finger swipe: the preset, fire mode, the layout editor, back.
+  - The online menu shows "المَعلم" on every row.
+  - The owner was playing a town team match when I went to try the landmark match, so I stopped tapping. The phone's fps counter showed 15–21 in that match.
