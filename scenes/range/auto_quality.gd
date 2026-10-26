@@ -13,13 +13,23 @@ const SETTLE := 8.0
 var hud: Node
 ## Save the lowered tier to the player's settings (tests turn it off).
 var persist := true
+## With automatic lowering off (the player chose a tier) and the match under HINT_FPS for HINT_FOR
+## seconds, a hint once a match to lower the graphics or turn the shadows off, as PUBG Mobile
+## warns: their choice is not changed.
+const HINT_FPS := 25.0
+const HINT_FOR := 12.0
+var hinted := false
+var _slow_t := 0.0
 var _wait := SETTLE
 var _time := 0.0
 var _frames := 0
 
 
 func _process(dt: float) -> void:
-	if not Settings.auto_graphics or Settings.graphics <= Quality.LOW:
+	if not Settings.auto_graphics:
+		_hint_when_slow(dt)
+		return
+	if Settings.graphics <= Quality.LOW:
 		return
 	if _wait > 0.0:
 		_wait -= dt
@@ -41,3 +51,24 @@ func _process(dt: float) -> void:
 	print("[auto quality] %.0f fps: graphics lowered to %s" % [fps, Quality.NAMES[Settings.graphics]])
 	if hud and hud.has_method("message"):
 		hud.message(Loc.fmt("range.gfx_lowered", {"tier": tr(Quality.NAMES[Settings.graphics])}))
+
+
+func _hint_when_slow(dt: float) -> void:
+	if hinted:
+		return
+	if _wait > 0.0:
+		_wait -= dt
+		return
+	_slow_t = slow_for(_slow_t, dt, 1.0 / maxf(dt, 0.0001))
+	if _slow_t >= HINT_FOR:
+		hinted = true
+		var key := "range.slow_hint_shadows" if Settings.shadows else "range.slow_hint"
+		print("[auto quality] slow for %.0f s with automatic lowering off: hinted" % _slow_t)
+		if hud and hud.has_method("message"):
+			hud.message(tr(key))
+
+
+## How long the frame rate has stayed under HINT_FPS after a frame of `fps` (back to 0 on a fast
+## frame-rate window).
+static func slow_for(so_far: float, dt: float, fps: float) -> float:
+	return so_far + dt if fps < HINT_FPS else maxf(so_far - dt * 2.0, 0.0)

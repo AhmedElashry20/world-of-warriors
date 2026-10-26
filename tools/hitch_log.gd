@@ -436,6 +436,17 @@ func _process(dt: float) -> void:
 					elif k6 == 1:
 						_r.call("_damage", _r.ZONE_KILLER, null, o6, 999.0, false)
 					k6 += 1
+	# --wow-hitch-slow=<s>: from that time the game is held at 20 fps with automatic graphics
+	# lowering off (neither saved), as a slow phone on a tier chosen by hand (to see the hint).
+	if GameState.cli.has("hitch-slow"):
+		var sl := float(GameState.cli["hitch-slow"])
+		if _t >= sl and _t - dt < sl:
+			Settings.auto_graphics = false
+			Engine.max_fps = 20
+		# A picture 1 s after the hint comes (AutoQuality: SETTLE, then HINT_FOR slow seconds).
+		var shot_at := sl + AutoQuality.SETTLE + AutoQuality.HINT_FOR + 1.0
+		if _t >= shot_at and _t - dt < shot_at and GameState.cli.has("hitch-shots"):
+			get_viewport().get_texture().get_image().save_png(String(GameState.cli["hitch-shots"]).path_join("slow_hint.png"))
 	# --wow-hitch-mortar=<s>: at that time the host's player calls a mortar barrage (to look at the
 	# warning and the marks).
 	if GameState.cli.has("hitch-mortar"):

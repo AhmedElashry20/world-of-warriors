@@ -339,6 +339,8 @@ range.red_zone,Red zone: shelling soon — get under a roof!,منطقة حمرا
 settings.touch_size,Button size,حجم الأزرار
 settings.touch_opacity,Button opacity,شفافية الأزرار
 settings.touch_aim_sensitivity,Aiming look speed,حساسية التنشين
+range.slow_hint,"The game is running slowly: try lower graphics in the settings",اللعبة بطيئة: جرّب رسوميات أقل من الإعدادات
+range.slow_hint_shadows,"The game is running slowly: try turning the shadows off or lower graphics in the settings",اللعبة بطيئة: جرّب تقفل الظلال أو رسوميات أقل من الإعدادات
 match.to_menu,Back to the menu,الرجوع للقائمة
 match.you_did,"Kills {k}  ·  Deaths {d}  ·  Score {s}",قتلات {k}  ·  موت {d}  ·  نقاط {s}
 settings.max_fps,Frame rate,عدد الإطارات

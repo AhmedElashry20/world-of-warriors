@@ -3064,3 +3064,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 130/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0 (town), MATCH on Cairo
   24/0, OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0;
   autoplay with --wow-touch PASS.
+
+### Oct 26 — A hint when the game runs slowly on a tier chosen by hand (as PUBG Mobile)
+
+- The owner's phone has graphics on high with automatic lowering off (his own choice), and ran a Riyadh match at about 16 fps with nothing said.
+  - `AutoQuality` now counts how long the frame rate stays under 25 while automatic lowering is off (slow frames count up, fast ones count down twice as fast).
+  - After 12 slow seconds it shows a message once a match: "اللعبة بطيئة: جرّب تقفل الظلال أو رسوميات أقل من الإعدادات", or without the shadows part when they are already off.
+  - His choice is not changed. With automatic lowering on, it lowers the tier as before.
+- Tool flag `--wow-hitch-slow=<s>`: holds the game at 20 fps with automatic lowering off (neither saved) and saves `slow_hint.png` a second after the hint.
+  Shots (Riyadh, phone layout): docs/shots/slow_hint_before.png (slow, nothing said yet) and docs/shots/slow_hint_after.png.
+- Unit test test_slow_hint_clock: 6 s at 15 fps counts 6; 2 s at 40 fps takes 4 off; never below 0.
+- Tests: unit 131/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay
+  with --wow-touch PASS.

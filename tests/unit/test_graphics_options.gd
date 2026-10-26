@@ -28,3 +28,15 @@ func test_shadows_off() -> void:
 	check(not sun.shadow_enabled, "shadows off: none, even on high graphics")
 	Settings.shadows = saved
 	vp.free()
+
+
+## The slow hint's clock: it counts slow frames up and fast ones back down twice as fast.
+func test_slow_hint_clock() -> void:
+	var t := 0.0
+	for i in 60:
+		t = AutoQuality.slow_for(t, 0.1, 15.0)
+	check(is_equal_approx(t, 6.0), "six seconds at 15 fps count six seconds (%.1f)" % t)
+	for i in 20:
+		t = AutoQuality.slow_for(t, 0.1, 40.0)
+	check(is_equal_approx(t, 2.0), "two seconds at 40 fps take four off (%.1f)" % t)
+	check(AutoQuality.slow_for(0.5, 1.0, 60.0) == 0.0, "never below zero")
