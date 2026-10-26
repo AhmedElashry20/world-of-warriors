@@ -3581,3 +3581,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - To put to the owner: on this phone "high" gives 14 fps and "medium" 23.
 - The owner chose medium on the phone (asked with the numbers above). His settings.cfg on the phone was changed in that one line (graphics=2 → 1), the rest as it was.
   - The game's own default is already medium; his phone was on high by his own choice before.
+
+### Oct 27 — The results show your team on a stage (PUBG's end screen)
+
+- At a team match's end, the results now have your team standing on the lobby's stage (`LobbyStage` with `count` soldiers, in your team's uniform):
+  - up to four, 1.5 m apart, the best score in the middle and the next either side (`MatchHud.stage_order`);
+  - each one's name (yours in blue) and kills under them, placed under their soldier from the camera's own view (`LobbyStage.gap_share`).
+- Built when the results come up and freed after: its 3D scene is not drawn during play.
+- First shots:
+  - the stage at 230 px pushed the board past the screen's foot (the way back to the menu out of sight): now 170 px;
+  - the soldiers stood bunched in the middle under names spread across: spaced, and the names put under them;
+  - the low sun glared off the sand: softened.
+- Unit test test_stage_order: one alone; three with the best in the middle; four.
+- Shots: docs/shots/results_stage_before.png (the board as it was, the earlier results shot: this step's own before-shot run was cut off by its time limit and wrote nothing) and docs/shots/results_stage_after.png (a draw in the town, the four on the stage).
+- Tests: unit 139/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
+  --wow-touch PASS; menu shots PASS.

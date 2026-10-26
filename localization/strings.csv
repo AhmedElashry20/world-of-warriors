@@ -337,6 +337,7 @@ mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
 mode.cp,Landmark,المَعلم
 lobby.go,GO,انطلاق
+match.stage_kills,{n} kills,{n} قتلات
 tip.smoke,"A smoke grenade (the can beside the grenade button) hides you from the enemy's eyes, not from bullets.","قنبلة الدخان (العلبة جنب زرار القنبلة) بتخبيك عن عين العدو، مش عن الرصاص."
 tip.crate,A fallen enemy leaves a crate: their vest and helmet as worn as they were.,العدو اللي بيقع بيسيب صندوق: الدرع والخوذة بحالتهم.
 tip.ammo,Walk over an ammo box to fill your spare magazines.,امشي فوق صندوق الذخيرة يملالك المخازن الاحتياطي.

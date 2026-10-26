@@ -90,3 +90,10 @@ func test_map_fingers_and_hud_taps() -> void:
 	t._drag(5, Vector2(700, 600), Vector2(60, 0))
 	check(taken[0] and t.take_look() == Vector2.ZERO, "a tap the HUD takes does not turn the view")
 	t.free()
+
+
+## The results' stage puts the best in the middle, the next either side (left to right).
+func test_stage_order() -> void:
+	check_eq(MatchHud.stage_order([1]), [1], "one: alone")
+	check_eq(MatchHud.stage_order([1, 2, 3]), [2, 1, 3], "three: the best in the middle")
+	check_eq(MatchHud.stage_order([1, 2, 3, 4]), [4, 2, 1, 3], "four: the best in the middle-left, the second beside")

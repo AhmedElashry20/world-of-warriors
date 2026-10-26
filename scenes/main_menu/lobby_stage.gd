@@ -5,7 +5,14 @@ extends SubViewportContainer
 ## dusk, a little turned, idling. Its own world, drawn behind the lobby's buttons.
 
 var soldier: Node3D
+## How many soldiers stand on the stage (the results' team: up to four side by side, as PUBG's
+## end screen puts the squad on a stage), their team's uniform, and all of them.
+var count := 1
+var team := 0
+var soldiers: Array[Node3D] = []
 var _view: SubViewport
+## Metres between soldiers in a line-up.
+const LINE_GAP := 1.5
 var _cam: Camera3D
 
 
@@ -43,7 +50,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-14), deg_to_rad(-130), 0)
 	sun.light_color = Color("ffb27a")
-	sun.light_energy = 1.6
+	sun.light_energy = 1.2
 	sun.shadow_enabled = true
 	world.add_child(sun)
 	var fill := DirectionalLight3D.new()
@@ -77,11 +84,15 @@ func _ready() -> void:
 	_box(world, Vector3(0.8, 0.6, 0.8), Vector3(-1.7, 0.3, -3.5), wood)
 	_box(world, Vector3(0.7, 0.7, 0.7), Vector3(-2.5, 1.15, -3.25), wood)
 
-	soldier = load("res://scenes/range/soldier_model.gd").new()
-	soldier.set("team", 0)
-	world.add_child(soldier)
-	# Facing the camera (the model faces -Z), a little turned.
-	soldier.rotation.y = PI - deg_to_rad(18)
+	for i in count:
+		var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
+		s.set("team", team)
+		world.add_child(s)
+		# Facing the camera (the model faces -Z), a little turned; side by side, LINE_GAP apart.
+		s.position.x = (i - (count - 1) * 0.5) * LINE_GAP
+		s.rotation.y = PI - deg_to_rad(18) + (i - (count - 1) * 0.5) * 0.12
+		soldiers.append(s)
+	soldier = soldiers[0]
 
 	# A soft warm light on the soldier from the camera's side, as a lobby lights its hero.
 	var key := OmniLight3D.new()
@@ -94,15 +105,32 @@ func _ready() -> void:
 	_cam = Camera3D.new()
 	_cam.fov = 38.0
 	world.add_child(_cam)
-	_cam.position = Vector3(0.0, 1.3, 4.6)
-	_cam.look_at(Vector3(0.0, 1.25, 0.0))
+	# One soldier full length in the lobby; a line-up framed waist-up-ish, closer and wider.
+	if count == 1:
+		_cam.position = Vector3(0.0, 1.3, 4.6)
+		_cam.look_at(Vector3(0.0, 1.25, 0.0))
+	else:
+		_cam.fov = 30.0
+		_cam.position = Vector3(0.0, 1.45, 3.4 + count * 0.8)
+		_cam.look_at(Vector3(0.0, 1.15, 0.0))
 	_cam.current = true
 
 
 func _process(_dt: float) -> void:
-	if soldier and soldier.has_method("animate"):
-		# Standing at ease, the rifle at the low ready.
-		soldier.animate(0.0, 0.0, 0.0, 0.0, 0.0)
+	for s in soldiers:
+		if s.has_method("animate"):
+			# Standing at ease, the rifle at the low ready.
+			s.animate(0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+## The share of this view's width between two soldiers of a line-up (to put their names under
+## them): LINE_GAP over the width seen at their depth.
+func gap_share() -> float:
+	if _cam == null:
+		return 0.25
+	var aspect := size.x / maxf(size.y, 1.0) if size.y > 0.0 else custom_minimum_size.x / maxf(custom_minimum_size.y, 1.0)
+	var half_w := tan(deg_to_rad(_cam.fov) * 0.5) * aspect * _cam.position.z
+	return LINE_GAP / (2.0 * half_w)
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> void:

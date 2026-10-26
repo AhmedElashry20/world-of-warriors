@@ -31,6 +31,11 @@ var _board_me: Label
 var _board_buttons: HBoxContainer
 var _board_next: Label
 var _board_lists: Array[GridContainer] = []
+var _stage_box: VBoxContainer
+var _stage_names: HBoxContainer
+var _stage: LobbyStage
+## The ids on the stage now (rebuilt when they change).
+var _stage_ids: Array = []
 var _markers: Control
 var _refresh := 0.0
 ## The score at the top left (as Call of Duty Mobile): [ours, theirs, out of, clock text].
@@ -145,6 +150,13 @@ func _ready() -> void:
 	_board_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_board_sub.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
 	box.add_child(_board_sub)
+	# At the end, your team standing on a stage with their names and kills (as PUBG's end screen).
+	_stage_box = UIKit.vbox(2)
+	_stage_box.visible = false
+	box.add_child(_stage_box)
+	_stage_names = UIKit.hbox(0)
+	_stage_names.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stage_names.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	var cols := UIKit.hbox(36)
 	box.add_child(cols)
 	for team_color in [FRIEND, ENEMY]:
@@ -462,6 +474,7 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 		_board_me.text = Loc.fmt("match.you_did", {"k": st[0], "d": st[1], "s": st[2]})
 	_board_next.visible = at_end
 	_board_buttons.visible = at_end
+	_show_stage(m, mine, at_end)
 	if at_end:
 		_board_next.text = Loc.fmt("match.next", {"s": ceili(maxf(m.clock, 0.0))})
 	# The match's best player (by score, as everywhere on the board) and your place, at the end.
@@ -506,6 +519,62 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 			var st: Array = m.stats[id]
 			for v in [st[2], st[0], st[1]]:
 				grid.add_child(UIKit.label(str(v), &"Body", false))
+
+
+## The results' stage: your team, best score in the middle, each with name and kills under. Built
+## when the results come up and freed after (its 3D scene is not drawn during play).
+func _show_stage(m: TdmMatch, mine: int, at_end: bool) -> void:
+	var ids: Array = []
+	if at_end:
+		ids = m.teams.keys().filter(func(id: int) -> bool: return m.teams[id] == mine)
+		ids.sort_custom(func(a: int, b: int) -> bool: return _ahead(m.stats[a], m.stats[b]))
+		ids = stage_order(ids.slice(0, 4))
+	if ids == _stage_ids and (_stage != null) == at_end:
+		return
+	_stage_ids = ids
+	for c in _stage_box.get_children():
+		_stage_box.remove_child(c)
+		if c != _stage_names:
+			c.queue_free()
+	for c in _stage_names.get_children():
+		c.queue_free()
+	_stage = null
+	_stage_box.visible = not ids.is_empty()
+	if ids.is_empty():
+		return
+	_stage = LobbyStage.new()
+	_stage.count = ids.size()
+	_stage.team = mine
+	_stage.custom_minimum_size = Vector2(640, 170)
+	_stage_box.add_child(_stage)
+	_stage.size = _stage.custom_minimum_size
+	_stage_box.add_child(_stage_names)
+	# Each name under its soldier: cells as wide as the gap between them on screen.
+	var cell_w := 640.0 * _stage.gap_share() if _stage.is_node_ready() else 640.0 / ids.size()
+	for id: int in ids:
+		var cell := UIKit.vbox(0)
+		cell.custom_minimum_size.x = cell_w
+		var n := UIKit.label(display_name(id), &"Body", false)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if id == _me():
+			n.add_theme_color_override("font_color", FRIEND)
+		cell.add_child(n)
+		var k := UIKit.label(Loc.fmt("match.stage_kills", {"n": m.stats[id][0]}), &"Caption", false)
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(k)
+		_stage_names.add_child(cell)
+
+
+## Stage order for ids best first: the best in the middle, the next either side of them (as
+## PUBG's squad line-up), left to right.
+static func stage_order(best_first: Array) -> Array:
+	var out: Array = []
+	for i in best_first.size():
+		if i % 2 == 0:
+			out.append(best_first[i])
+		else:
+			out.push_front(best_first[i])
+	return out
 
 
 ## Whether a board row with stats `sa` comes before one with `sb`: best score first, then most
