@@ -3099,3 +3099,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The players' distance at the shot varies (5.8, 8.9, 9.2 m seen in later runs), so past the pistol's falloff start a hit takes a little under 21, which then shows as 79.
   - The check now expects the pistol's damage at the range it was shot from, within 0.5, and prints it to two decimals.
   - NET 49/0 three times after: "at 5.8 m (21.00; 100.00 -> 79.00)", 8.9 m, 9.2 m.
+
+### Oct 26 — The other screens at 720 px; life mode's pause menu
+
+- After the settings form was found cut off, the other screens were looked at in autoplay's phone-layout shots (1280 x 720).
+  - Character creation and the character sheet already scroll.
+  - In life mode the touch buttons stayed drawn behind the pause menu, the fire button under its middle buttons.
+  - The menu pauses the tree, so the buttons took no taps then; it was clutter, not a block.
+  - They now hide while the pause menu is open, as in a match.
+- Shots (autoplay with --wow-touch, the pause menu at night): docs/shots/life_pause_before.png and docs/shots/life_pause_after.png.
+- Tests: unit 132/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay
+  PASS, autoplay with --wow-touch PASS (the shot run).

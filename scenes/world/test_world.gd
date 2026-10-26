@@ -95,6 +95,9 @@ func _add_touch() -> void:
 	touch.shown = ["fire", "jump", "crouch", "use", "pause"]
 	layer.add_child(touch)
 	touch.pause_pressed.connect(func() -> void: pause_menu.open())
+	# The buttons step aside while the pause menu is open (they showed through behind it, the
+	# fire button under its middle buttons), as in a match.
+	pause_menu.visibility_changed.connect(func() -> void: touch.visible = not pause_menu.visible)
 	player.touch_mode = true
 
 
