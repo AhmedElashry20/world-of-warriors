@@ -2110,6 +2110,10 @@ func landmark() -> Dictionary:
 	if lm.is_empty():
 		var c := fight_area().get_center()
 		var name: String = (map as CityMap).place_name(c, true) if map is CityMap else ""
+		# Never named after a mosque, church, school or hospital (Damascus's middle is by the
+		# Umayyad Mosque).
+		if CityMap._never_fought_in(name.to_lower()):
+			name = ""
 		lm = {"pos": c, "ar": name if name != "" else "الساحة", "en": name if name != "" else "the square"}
 	return lm
 

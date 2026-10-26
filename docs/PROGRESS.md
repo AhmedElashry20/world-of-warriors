@@ -3183,3 +3183,38 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The settings scroll to the end with a finger swipe: the preset, fire mode, the layout editor, back.
   - The online menu shows "المَعلم" on every row.
   - The owner was playing a town team match when I went to try the landmark match, so I stopped tapping. The phone's fps counter showed 15–21 in that match.
+
+### Oct 26 — Gyroscope aiming; the landmark's bots (posts on their way, a straight walk, a one-gate courtyard)
+
+- **Gyroscope aiming (PUBG Mobile's)**, in the phone settings: "الجيروسكوب" off (the default) / while aiming / always, and its sensitivity (30–300%, 100%: the view turns as far as the phone).
+  - Turning the phone left turns the view left; tilting its top towards you looks up.
+  - Under 0.03 rad/s (a still hand, the sensor's drift) nothing turns.
+  - It reads `Input.get_gyroscope()` (rad/s about the screen's axes) in TouchControls while the controls are shown (`TouchControls.gyro_turn`).
+  - Unit test test_gyro_turn: off; aiming only; left; up; sensitivity; drift; a sideways tilt does nothing.
+  - **Not tried on the phone yet**: the owner was playing. The directions in landscape need checking by hand.
+  - Shots: docs/shots/gyro_settings_before.png and docs/shots/gyro_settings_after.png (the settings, its two rows above the turn acceleration).
+- **The landmark test failed in the full runs** ("bots make their way to the landmark (nearest bot 58 m)", and 4 in 4 once). It was traced, bot by bot:
+  1. **Canopy posts on the bots' way.** Riyadh's canopy spans a street, and a post stood on the line between two street points; the canopy test looked at the points only.
+     - Posts now keep 1.5 m from every street's centre line.
+     - The test now checks the lines between linked street points too. Against the old posts it fails in Riyadh (1) and Dubai (1); with the new ones, 0.
+     - Dubai's canopy, mostly over a street, keeps 3 posts; the test asks three a canopy.
+  2. **Straight at a sound through a wall.** A bot that heard someone, or lost sight of them, went in a straight line to the spot. A player last seen in Masmak's courtyard kept a bot at its south wall for the rest of the run.
+     - Beyond 20 m it now goes along the streets (`BotBrain.STRAIGHT_WITHIN`).
+     - Within 20 m it still goes straight. Routed every time, a bot shut in a house walked away from its door instead of opening it (MATCH's door check failed 3 in 3; passes again).
+  3. **The zone in a one-gate courtyard.** Masmak's zone was in its courtyard: one 2 m gate in, a choke point to camp.
+     - The zone is now on the square before the gate (61, -36), its 7 m taking in the gateway; bots route to it through the fort's way in (`CityMap.route` takes a point on a house's way in).
+     - Dubai: before Al Fahidi's gate (-150, 0).
+- **Tried and dropped:**
+  - Linking a gate on a square to its 6 nearest street points: building Riyadh slowed enough for the client to drop while loading ("a control-point match starts with a zone" failed, runs with no output).
+  - Spawns limited by the walk along the streets (140 m): Masmak, Khan al-Tutun and Cairo's choice were left without three a side, and Damascus fell back to its middle.
+- **Found while trying:** the fallback (no landmark) was named after the nearest place, and in Damascus that is the Umayyad Mosque. A mosque, church, school or hospital's name is never used now ("الساحة").
+- **Still open:** a team starting east of Masmak walks round the fort, about 200 m, to the gate. With the spawns 55–110 m off as the crow flies, the test gives the bots 90 s (traced: none blocked, all on their way at 60 s). Spawns balanced by the walk are to do.
+- CP: Riyadh 8 in 8 with the zone at the gate (5 at 90 s, then 3 more after the last changes); Dubai, Damascus, Cairo, Abu Dhabi and the town pass.
+- Tests: unit 133/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, HP on Riyadh 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay PASS, autoplay with --wow-touch PASS.
+- One full run before the bot changes (gyro only) had OP fail once: "one inside does not lose it to the circle (95.2 -> 89.3)". It did not come back in the two full runs since. Not looked into; recorded.
+- Shots of a bot-played Riyadh landmark match:
+  - docs/shots/landmark_gate_match.png: "امسك قلعة المصمك", "محدش ماسكه", on Imam Turki street.
+  - docs/shots/landmark_gate_results.png: the results, a 0–0 draw.
+  - The showcase cuts the match short after about a minute, and in that minute no team held the zone alone (the courtyard version's showcase was 7–0 by then). One sample, but it points the same way as the 90 s above: the spawns' walk to the gate is the thing to fix next.

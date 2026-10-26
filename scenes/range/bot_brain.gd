@@ -57,6 +57,8 @@ var dangers: PackedVector3Array = []
 var _rng := RandomNumberGenerator.new()
 var _goal := Vector3.ZERO
 var _route: Array = []
+## Metres within which a bot goes straight to where it heard or last saw someone (see _set_state).
+const STRAIGHT_WITHIN := 20.0
 ## On patrol, run (an objective to reach: Domination's flags, an operation's circle) instead of
 ## walking.
 var hurry := false
@@ -326,7 +328,6 @@ func _fight(dt: float) -> int:
 		if _unseen_for > LOSE_AFTER:
 			_crouch = false
 			_set_state(State.SEARCH)
-			_route = [last_known]
 			return 0
 	# The first aim error closes while the bot keeps the target in view; some shake stays.
 	_aim_error *= exp(-1.0 * dt)
@@ -533,6 +534,10 @@ func _set_state(s: State) -> void:
 	_cover_check = 0.0
 	_hiding = false
 	if s == State.INVESTIGATE or s == State.SEARCH:
-		_route = [last_known]
+		# Close by, straight at it (through a shut door, which it opens on the way: the streets'
+		# ways know nothing of the house it is in); further, along the streets, as to anywhere else
+		# (straight, Riyadh's bots stood at Masmak's south wall, a player last seen in its courtyard).
+		var far := Vector2(last_known.x - body.global_position.x, last_known.z - body.global_position.z).length() > STRAIGHT_WITHIN
+		_route = _route_fn.call(body.global_position, last_known) if far and _route_fn.is_valid() else [last_known]
 	elif s == State.PATROL:
 		_route.clear()

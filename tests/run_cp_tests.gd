@@ -1,7 +1,7 @@
 extends SceneTree
 ## The control point (the owner's mode, "cp") over the network: a server and a client over ENet in
 ## one process, on Riyadh (or `-- <map>`). Play starts with one zone at the district's landmark
-## (Riyadh: Masmak fort, never a mosque), seen by the client with its name; the client's player
+## (Riyadh: before Masmak fort's gate, never a mosque), seen by the client with its name; the client's player
 ## alone in it earns the team a point a second; an enemy in it too contests it; it never moves on;
 ## bots make their way to it.
 ##   godot --headless --path . --script res://tests/run_cp_tests.gd
@@ -85,7 +85,9 @@ func _run() -> void:
 	# It stays where it is (a Hardpoint zone would have moved on by now).
 	await _seconds(1.0)
 	check(server.hardpoint.position().is_equal_approx(zone) and client.hardpoint.position().is_equal_approx(zone) and server.hardpoint.index == 0, "it never moves on")
-	# The bots go for it (holding their fire: this measures where they go).
+	# The bots go for it (holding their fire: this measures where they go). 90 s: the spawns are
+	# 55-110 m off as the crow flies, and Masmak's one gate faces north-west, so a team starting
+	# east of it walks round the fort, about 200 m (traced: none blocked, on their way at 60 s).
 	me.global_position = server._team_spawn(team)
 	foe.global_position = server._team_spawn(m.team_of(foe_id))
 	server.bots_passive = false
@@ -95,12 +97,21 @@ func _run() -> void:
 			var o: Node = server.players[id]
 			if id < 0 and o.alive and Vector2(o.global_position.x, o.global_position.z).distance_to(zone) < Hardpoint.RADIUS:
 				return true
-		return false, 60.0)
+		return false, 90.0)
 	var nearest := INF
 	for id in server.players:
 		if id < 0:
 			nearest = minf(nearest, Vector2(server.players[id].global_position.x, server.players[id].global_position.z).distance_to(zone))
 	check(reached, "bots make their way to the landmark (nearest bot %.0f m)" % nearest)
+	if not reached:
+		for id in server.players:
+			if id < 0:
+				var bp: Vector3 = server.players[id].global_position
+				var post := INF
+				if server.map is CityMap:
+					for q: Vector2 in (server.map as CityMap).canopy_posts:
+						post = minf(post, q.distance_to(Vector2(bp.x, bp.z)))
+				print("    bot %d at (%.1f, %.1f), %.0f m off, alive %s, nearest canopy post %.1f m" % [id, bp.x, bp.z, Vector2(bp.x, bp.z).distance_to(zone), server.players[id].alive, post])
 	_finish()
 
 

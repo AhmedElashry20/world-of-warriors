@@ -469,6 +469,10 @@ func _buildings() -> void:
 				for k in n:
 					var at := a + e * (float(k) / n)
 					at += (c - at).normalized() * minf(0.35, (c - at).length() * 0.5)
+					# Not on a street running under it (the bots walk the streets' lines: posts there
+					# held Riyadh's bots up on their way to Masmak).
+					if _near_street_line(at, POST_CLEAR):
+						continue
 					var q := POST_SIZE * 0.5
 					_extrude(st, faces, PackedVector2Array([at + Vector2(-q, -q), at + Vector2(q, -q), at + Vector2(q, q), at + Vector2(-q, q)]), 0.0, h - 0.3, false)
 					canopy_posts.append(at)
@@ -1036,11 +1040,25 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 ## "spawns": [team 0's street points, team 1's]}: a named fort inside the fighting area first, else
 ## a named palace / fort / khan / souq by its name, nearest the fighting's middle. Never a mosque,
 ## church, school or hospital (no fighting there). The spot is the reachable ground point nearest it
-## (a street point, or a place inside it such as a fort's courtyard). Only a landmark with streets
-## round it counts: a street point within LANDMARK_STREET metres of its middle or a place inside it
-## the bots can reach (Masmak's middle is 37 m from a street), and at least three on each side
+## (a street point, or the ground before its gate, a fort's on its square). Only a landmark with
+## streets round it counts: a street point within LANDMARK_STREET metres of its middle or a doorway
+## of it the bots can reach (Masmak's middle is 37 m from a street), and at least three on each side
 ## LANDMARK_NEAR..LANDMARK_FAR metres off for the teams to start from (Abu Dhabi's Qasr Al Hosn,
 ## alone in its square with no street within 110 m, does not). {} when the district has none.
+## True when `p` is within `r` metres of a street's centre line (any kind: the bots' ways follow them).
+func _near_street_line(p: Vector2, r: float) -> bool:
+	for st: Dictionary in data["streets"]:
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < r:
+				return true
+	return false
+
+
+## How far a canopy's post keeps from a street's centre line.
+const POST_CLEAR := 1.5
 ## Where the canopies' posts stand.
 var canopy_posts: PackedVector2Array = []
 ## A canopy's posts: metres apart along its edges, and their width.
@@ -1071,7 +1089,7 @@ func landmark() -> Dictionary:
 			continue
 		var rank := 0 if kind == "fort" else (1 if _landmark_name(all_names) else 9)
 		if rank < 9:
-			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar])
+			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar, _poly(b["poly"])])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for f: Array in found:
 		var c: Vector2 = f[1]
@@ -1082,15 +1100,21 @@ func landmark() -> Dictionary:
 			street = minf(street, q.distance_to(c))
 			if spot == Vector2.INF or q.distance_to(c) < spot.distance_to(c):
 				spot = q
-		# A place inside it the bots can reach (a fort's courtyard, through its gate) will do too.
-		var inside := false
+		# A doorway of it the bots can reach (a fort's gate on its square) will do too: the zone is
+		# out in front of it, its radius taking in the gateway. (It was the courtyard: one 2 m gate
+		# in, a choke point to camp, and bots coming round the fort took over 90 s to get in.)
+		var at_door := false
+		var poly: PackedVector2Array = f[4]
 		for hs: Dictionary in house_spots:
 			var t: Vector3 = hs["to"]
-			var q := Vector2(t.x, t.z)
-			if t.y < 1.0 and q.distance_to(c) < spot.distance_to(c):
-				spot = q
-				inside = true
-		if street > LANDMARK_STREET and not inside:
+			if t.y > 1.0 or not Geometry2D.is_point_in_polygon(Vector2(t.x, t.z), poly):
+				continue
+			for v: Vector3 in hs["via"]:
+				var q := Vector2(v.x, v.z)
+				if not Geometry2D.is_point_in_polygon(q, poly) and inside_depth(q) == 0.0 and q.distance_to(c) < spot.distance_to(c):
+					spot = q
+					at_door = true
+		if street > LANDMARK_STREET and not at_door:
 			continue
 		var sides := landmark_sides(spot)
 		if (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3:
@@ -1100,7 +1124,9 @@ func landmark() -> Dictionary:
 
 
 ## Street points LANDMARK_NEAR..LANDMARK_FAR metres from `p`, each team's on its own side of it
-## along the district's longer side: [[team 0's], [team 1's]].
+## along the district's longer side: [[team 0's], [team 1's]]. (As the crow flies: limiting them by
+## the walk along the streets too left Masmak, Khan al-Tutun and the others without enough on one
+## side. So a team starting behind Masmak walks round it, about 200 m, to its gate.)
 func landmark_sides(p: Vector2) -> Array:
 	var long_x := play_half().x >= play_half().y
 	var sides: Array = [[], []]
@@ -3042,10 +3068,17 @@ func route(from: Vector3, to: Vector3) -> Array:
 		return [to]
 	# Into a house: along the streets to its door, then its own way in.
 	for hs: Dictionary in house_spots:
+		var via: Array = hs["via"]
 		if (hs["to"] as Vector3).distance_to(to) < 0.5:
-			var way: Array = route(from, (hs["via"] as Array)[0])
+			var way: Array = route(from, via[0])
 			way.pop_back()
-			return way + hs["via"] + [to]
+			return way + via + [to]
+		# Or a point on its way in (the ground before a fort's gate: the landmark's zone).
+		for k in range(1, via.size()):
+			if (via[k] as Vector3).distance_to(to) < 0.5:
+				var way: Array = route(from, via[0])
+				way.pop_back()
+				return way + via.slice(0, k) + [to]
 	var a := _graph.get_closest_point(from)
 	var b := _graph.get_closest_point(to)
 	var out: Array = []

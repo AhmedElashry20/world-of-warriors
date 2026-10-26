@@ -341,8 +341,9 @@ func _finish() -> void:
 	quit(0 if _failures.is_empty() else 1)
 
 
-## Canopies stand on posts (none floats), and no post is in a doorway's way, on a street point
-## (where bots walk and players spawn) or on a spot inside a house the bots go to.
+## Canopies stand on posts (none floats: three at least each), and no post is in a doorway's way, on a street point
+## or the line between two (where bots walk and players spawn) or on a spot inside a house the bots
+## go to.
 func _canopy_posts_ok(c: Node, name: String) -> void:
 	var canopies := 0
 	for b: Dictionary in c.data["buildings"]:
@@ -357,7 +358,17 @@ func _canopy_posts_ok(c: Node, name: String) -> void:
 		for hs: Dictionary in c.house_spots:
 			for v: Vector3 in (hs["via"] as Array) + [hs["to"]]:
 				on_points += 1 if v.y < 1.0 and Vector2(v.x, v.z).distance_to(post) < 0.7 else 0
-	check((canopies == 0 or c.canopy_posts.size() >= 4 * canopies) and by_door == 0 and on_points == 0, "%s: %d canopies on %d posts, none before a doorway (%d) or on a bot's way (%d)" % [name, canopies, c.canopy_posts.size(), by_door, on_points])
+		# And not on the way between two street points (the bots walk those lines).
+		var g: AStar3D = c._graph
+		for id in g.get_point_ids():
+			var pa := g.get_point_position(id)
+			for nb in g.get_point_connections(id):
+				if nb > id:
+					var pb := g.get_point_position(nb)
+					var a2 := Vector2(pa.x, pa.z)
+					var b2 := Vector2(pb.x, pb.z)
+					on_points += 1 if post.distance_to(Geometry2D.get_closest_point_to_segment(post, a2, b2)) < 0.7 else 0
+	check((canopies == 0 or c.canopy_posts.size() >= 3 * canopies) and by_door == 0 and on_points == 0, "%s: %d canopies on %d posts, none before a doorway (%d) or on a bot's way (%d)" % [name, canopies, c.canopy_posts.size(), by_door, on_points])
 
 
 ## Parked cars: some along the wide streets, none in a building or before a doorway, and no
