@@ -3532,3 +3532,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
   autoplay PASS, autoplay with --wow-touch PASS.
+
+### Oct 26 — The lobby's loadout (as Call of Duty Mobile's)
+
+- "العتاد" in the lobby opens the loadout over it (`LoadoutPanel`): the long guns (assault rifle, marksman rifle, shotgun), each with its silhouette and four bars out of the best of them:
+  - damage (all of a shot's pellets), fire rate, range (where full damage ends), magazine.
+- The one picked is the primary a match starts with (`Settings.loadout_primary`, kept in [lobby] primary); the pistol is always the second.
+  - Applied on the first life (`Range._loadout_applied`). A combat operation starts everyone empty-handed, so not there.
+- **Found by its test:** a choice reached the server after the 6 s "just spawned" grace, because a client loads the map for several seconds, so it waited for the next respawn.
+  - Through a team match's warm-up, when nobody can fight yet, a choice now applies at once (`_apply_choice`).
+- First shot: four stat lines spilt out of each row onto the next; now two a line, with smaller silhouettes.
+- MATCH test, new check: "a player whose loadout is the marksman rifle starts the match with it (server 2, client 2)". It is set without saving, then everyone is put back on the rifle for the checks after.
+- tools/menu_showcase.gd `--wow-menu-loadout`.
+- Shots: docs/shots/loadout_before.png (the lobby without it) and docs/shots/loadout_after.png (the panel, the assault rifle picked).
+- Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, MATCH on Riyadh 25/0,
+  OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
+  autoplay PASS, autoplay with --wow-touch PASS.

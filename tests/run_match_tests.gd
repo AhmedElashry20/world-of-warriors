@@ -37,6 +37,10 @@ func _run() -> void:
 	check(match_map == "town" or _server.map != null, "the server built the %s map" % match_map)
 	await _spawn_points_clear_in(_server)
 	_arena = _find_arena(_server)
+	# The lobby's loadout: the marksman rifle (index 2) to start with (set without saving).
+	var settings: Node = root.get_node("Settings")
+	var saved_primary: int = settings.loadout_primary
+	settings.loadout_primary = 2
 	_a = _make_side("ClientA", "client", port, "")
 	_b = _make_side("ClientB", "client", port, "")
 	_a.kill_feed.connect(func(k: int, v: int, h: bool) -> void: _feed_a.append([k, v, h]))
@@ -51,6 +55,16 @@ func _run() -> void:
 	var m: TdmMatch = _server.tdm
 	var ia: int = _id(_a)
 	var ib: int = _id(_b)
+	var took := await _wait_until(func() -> bool: return _server.players[ia].loadout.primary == 2 and _a.local_player.loadout.primary == 2, 3.0)
+	check(took, "a player whose loadout is the marksman rifle starts the match with it (server %d, client %d)" % [_server.players[ia].loadout.primary, _a.local_player.loadout.primary])
+	# Back to the rifle for the checks after (their numbers are the rifle's).
+	settings.loadout_primary = saved_primary
+	for pid in [ia, ib]:
+		_server.players[pid].loadout.choose_primary(0)
+		_server.players[pid].loadout.refill()
+	_a.chosen_primary = 0
+	_b.chosen_primary = 0
+	await _seconds(0.3)
 	check(m.team_of(ia) != m.team_of(ib), "the two players are on different teams")
 	check(_server.players.size() == 8 and m._count(0) == 4 and m._count(1) == 4, "4 v 4 with six bots (%d bodies)" % _server.players.size())
 	check(_a.tdm.team_of(ia) == m.team_of(ia) and _a.tdm.team_of(-1) == m.team_of(-1), "clients get the same teams as the server")

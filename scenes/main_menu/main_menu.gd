@@ -66,6 +66,7 @@ func _build() -> void:
 	_continue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	life.add_child(_continue)
 	left.add_child(UIKit.button("lobby.all_matches", _show_range, &"Ghost"))
+	left.add_child(UIKit.button("lobby.loadout", _show_loadout, &"Ghost"))
 	left.add_child(UIKit.spacer())
 	_chosen = UIKit.label("", &"Body", false)
 	_chosen.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
@@ -152,6 +153,17 @@ func _profile_card() -> Control:
 	col.add_child(UIKit.label(name, &"Body", false))
 	col.add_child(UIKit.label(Loc.fmt("lobby.level", {"n": int(best.get("level", 1))}), &"Caption", false))
 	return card
+
+
+## The loadout panel over the lobby (as Call of Duty Mobile's).
+func _show_loadout() -> void:
+	_mode = ""
+	for c in _content.get_children():
+		c.queue_free()
+	_content.visible = true
+	var p := LoadoutPanel.new()
+	p.closed.connect(func() -> void: _content.visible = false)
+	_content.add_child(p)
 
 
 func _next_map() -> void:

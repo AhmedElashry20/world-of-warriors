@@ -351,6 +351,13 @@ lobby.modes,Modes,الأطوار
 lobby.new_warrior,New warrior,محارب جديد
 lobby.level,Level {n},المستوى {n}
 lobby.town,The town,البلدة
+lobby.loadout,Loadout,العتاد
+loadout.title,Loadout,العتاد
+loadout.hint,"The long gun you start a match with (the pistol is always the second). In a combat operation everyone starts empty-handed and finds theirs.","السلاح الطويل اللي بتبدأ بيه المباراة (المسدس دايمًا التاني). في العملية القتالية الكل بيبدأ من غير سلاح وبيلاقي سلاحه."
+loadout.damage,Damage,الضرر
+loadout.rate,Fire rate,سرعة الضرب
+loadout.range,Range,المدى
+loadout.magazine,Magazine,المخزن
 range.killcam,KILLCAM,لقطة القتل
 range.final_killcam,FINAL KILLCAM,لقطة القتل الأخيرة
 range.final_kill,{killer} killed {victim},{killer} قتل {victim}

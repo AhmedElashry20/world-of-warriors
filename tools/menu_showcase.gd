@@ -33,6 +33,15 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_lobby.png"))
+	# The loadout panel over the lobby.
+	if GameState.cli.has("menu-loadout"):
+		menu._show_loadout()
+		await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_loadout.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	menu._show_range()
 	await get_tree().create_timer(0.8).timeout
 	await get_tree().process_frame

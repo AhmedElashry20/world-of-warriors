@@ -252,6 +252,7 @@ var weapon_datas: Array[WeaponData] = []
 var _secondary := false
 ## The primary weapon last chosen here (catalog index).
 var chosen_primary := 0
+var _loadout_applied := false
 ## The built map (RangeMap or TownMap); null on a client until the server has said which.
 var map: Node3D
 ## Townspeople on the town map (server-simulated).
@@ -1262,7 +1263,10 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 	if p == null:
 		return false
 	p.loadout.choose_primary(index)
-	if p.alive and Time.get_ticks_msec() - p.spawned_at < CHOOSE_GRACE_MS:
+	# (And through a team match's warm-up, when nobody can fight yet: a player who joins with a
+	# loadout from the lobby took longer than the grace to load the map.)
+	var warmup := tdm != null and tdm.phase == TdmMatch.Phase.WARMUP and match_mode != "op"
+	if p.alive and (warmup or Time.get_ticks_msec() - p.spawned_at < CHOOSE_GRACE_MS):
 		p.loadout.refill()
 		return true
 	return false
@@ -2910,6 +2914,11 @@ func _process(dt: float) -> void:
 	if local_player:
 		if local_player.alive and not _was_alive:
 			_spawn_seen_at = Time.get_ticks_msec()
+			# The lobby's loadout, on the first life (a combat operation's long guns are found).
+			if not _loadout_applied:
+				_loadout_applied = true
+				if match_mode != "op" and Settings.loadout_primary in primary_choices() and Settings.loadout_primary != chosen_primary:
+					choose_primary(Settings.loadout_primary)
 		_was_alive = local_player.alive
 	if tdm:
 		for id in players:
