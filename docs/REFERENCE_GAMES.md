@@ -141,19 +141,34 @@ blind, so mostly walls were seen, but the whole HUD was readable.
 
 ## Done here so far, in that spirit
 
-- Touch controls with a resting stick and fire on both sides.
-- Prone, aim sensitivity, size and opacity settings, and a layout editor.
-- Third-person view, the whole map on the right half, and a grenade you aim before throwing.
-- Townspeople run into houses at gunfire (PROGRESS, 2026-10-25).
+- **Controls:**
+  - A touch stick that rests in place, fire on both sides, prone, and a layout editor.
+  - Size, opacity and aim-sensitivity settings.
+  - Turning by swipe speed, and its own sensitivity while firing (Oct 25).
+  - Fire modes: the fire button, simple (fires when the crosshair is on an enemy, judged by the server like any shot), and ADS fire (Oct 25).
+- **Views:**
+  - Third person, with the camera kept out of walls (Oct 26).
+  - The whole map on the right half of the screen.
+  - A grenade you aim before throwing.
+- **HUD:**
+  - Weapon slots at the bottom centre with ammo and silhouettes; low-ammo colours and words.
+  - Score bars at the top left, and the squad list with health bars.
+  - Kill feed with weapon pictures.
+  - Scorestreak slots.
+  - The place name on the minimap.
+  - Gunfire marked on the compass.
+  - A clear end of match with your stats and a back-to-menu button (Oct 25-26).
+- **Graphics page:** frame-rate cap, shadows on/off, explosion shake on/off. A hint when the game is slow on a tier chosen by hand (Oct 26).
+- **World:**
+  - Grass on open ground, natural palms, parked cars, furnished houses.
+  - Feet that keep to the ground.
+  - Soldiers carrying the rifle at the low ready.
+  - Townspeople running into houses at gunfire.
+  - Audible footsteps.
 
 ## Next, from this list
 
-1. Fire modes, simple and ADS fire (an assist that fires when the crosshair is on an enemy: server-checked like any shot).
-2. Turning by swipe speed (acceleration), with presets, and a sensitivity while firing.
-3. Graphics presets on the phone with frame-rate choice and separate toggles (shadows, bloom, ragdoll, shake).
-4. HUD as listed above:
-   - weapon slots bottom centre with ammo;
-   - team list with health bars;
-   - kill feed with weapon pictures.
-5. Grass on open ground.
-6. After-match flow: rank card, team on a stage, XP, back to the menu.
+1. Sensitivity presets (low / medium / high) and gyroscope aiming (needs the phone to check).
+2. After match: a rank card and the team on a stage, as PUBG's.
+3. Combat operations: an inventory panel (the weapon's attachment slots, a backpack grid) and a buy station.
+4. The owner's own idea (see the GDD in his downloads): control points at a city's landmarks, starting with Riyadh.
