@@ -3327,3 +3327,10 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 35/0, OP on Riyadh 35/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay PASS, autoplay with --wow-touch PASS.
+
+### Oct 26 — Tried and dropped: the helmet shown only when worn
+
+- PUBG shows what someone wears. Trying the same here: the avatar's helmet is its own surface (`sm002_helmet`), hidden by making its material clear.
+- The soldier preview showed the bare head right, but **the goggles stayed floating above the hair**: they belong to the head's surface, not the helmet's.
+- The vest cannot go either: the plate carrier is painted into the uniform's own texture (`sm002_equipment` is only the headset wire and pouches).
+- Not kept (no commit of it). It needs the goggles cut out of the head mesh, or another avatar with the helmet whole.
