@@ -105,6 +105,32 @@ static func ammo_word(w: WeaponSim) -> Array:
 	return []
 
 
+## What a tap at `at` (screen pixels) falls on: a carried weapon's catalog index (its slot),
+## TAP_THROWABLE for the grenade's chip, or -1 for nothing. The same layout as _draw.
+const TAP_THROWABLE := -2
+func tap_at(at: Vector2) -> int:
+	var p: NetPlayer = session.local_player if session else null
+	if p == null or not p.alive or p.loadout == null:
+		return -1
+	var s := size.y / 720.0
+	var l := p.loadout
+	var shown: Array[int] = [l.primary]
+	if l.weapons.size() > 1:
+		shown.append(1)
+	var slot := SLOT * s
+	var width := slot.x * shown.size() + GAP * s * shown.size() + CHIP * s
+	var x0 := (size.x - width) * 0.5
+	var y0 := size.y - (BOTTOM + HEALTH_H + 10.0) * s - slot.y
+	var local := at - global_position
+	for k in shown.size():
+		if Rect2(Vector2(x0 + k * (slot.x + GAP * s), y0), slot).has_point(local):
+			return shown[k]
+	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
+	if local.distance_to(cc) < CHIP * s * 0.5:
+		return TAP_THROWABLE
+	return -1
+
+
 func _draw() -> void:
 	var p: NetPlayer = session.local_player if session else null
 	if p == null or not p.alive or p.loadout == null:

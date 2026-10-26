@@ -3455,3 +3455,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the opening screens as CoD's / PUBG's;
   - under the parachute, turning makes the view tilt up and down (not found in code; his settings have the gyroscope off; to see on his screen);
   - the real Riyadh, not only Al-Dirah (which areas: asked).
+
+### Oct 26 — The owner's notes (2): the HUD answers taps; the whole map zooms and moves
+
+- "When I press any button on the screen it should work, and the map should zoom in and out." The touch controls' own buttons worked; the HUD drawn round them took no taps.
+- A tap that hits no button now goes to the HUD first (`TouchControls.tap_handler` → `RangeHud.touch_tap`), as PUBG's HUD takes them:
+  - a weapon slot draws that weapon (`HudWeaponBar.tap_at`);
+  - the grenade's chip switches frag / smoke;
+  - the minimap opens the whole map.
+  - A tap the HUD takes does not turn the view.
+- **The whole map:**
+  - two fingers pinched zoom it (1 to 5 times) about the point between them, which stays under them; one finger drags it; on a computer, the wheel zooms where the pointer is.
+  - It never moves past its edge, and it opens whole each time.
+  - Fingers on it move it instead of turning the view (`TouchControls.map_rect`, `HudMinimap.zoom_map` / `drag_map`).
+  - While it is open, only its own button (to close it) and pause stay over it, and the stick still walks, as PUBG's. First shot: the fire and aim buttons sat on the map.
+- Unit tests:
+  - test_map_zoom_and_pan: the point under the fingers kept (0.00 px off); no closer than 5; dragged far, it stops at its edge; zoomed out, whole and unmoved.
+  - test_map_fingers_and_hud_taps: one finger drags with the view still; two spreading zoom in; a tap the HUD takes does not turn the view.
+- tools/match_showcase.gd `--wow-match-map` (with `--wow-match-loot`): the whole map open, then 2.5x about the player.
+- Shots: docs/shots/map_whole.png (the whole map, the buttons gone from over it) and docs/shots/map_zoomed.png (2.5x).
+- Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
+  autoplay PASS, autoplay with --wow-touch PASS.

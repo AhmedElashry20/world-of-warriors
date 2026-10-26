@@ -39,3 +39,54 @@ func test_nearby_rows() -> void:
 	check_eq(HudNearby.row_at(10.0, 1.0), 0, "the first row")
 	check_eq(HudNearby.row_at(2.0 + HudNearby.ROW_H * 1.5, 1.0), 1, "the second row")
 	check_eq(HudNearby.row_at((2.0 + HudNearby.ROW_H * 2.5) * 2.0, 2.0), 2, "the third row on a screen twice as tall")
+
+
+## The whole map: zooming keeps the point under the fingers in place, stays between 1 and the
+## most, and moving it never shows past its edge.
+func test_map_zoom_and_pan() -> void:
+	var m := HudMinimap.new()
+	var img := Image.create(400, 400, false, Image.FORMAT_RGB8)
+	m._tex = ImageTexture.create_from_image(img)
+	m.size = Vector2(300, 300)
+	var at := Vector2(225, 75)
+	var under_before: Vector2 = Vector2(200, 200) + m.map_pan + (at - m.size * 0.5) / (m.size.x / 400.0 * m.map_zoom)
+	m.zoom_map(2.0, at)
+	var under_after: Vector2 = Vector2(200, 200) + m.map_pan + (at - m.size * 0.5) / (m.size.x / 400.0 * m.map_zoom)
+	check(is_equal_approx(m.map_zoom, 2.0) and under_before.distance_to(under_after) < 0.01, "a pinch zooms about the fingers, the point under them kept (%.2f px off)" % under_before.distance_to(under_after))
+	m.zoom_map(10.0, at)
+	check_eq(m.map_zoom, HudMinimap.MAP_ZOOM_MAX, "no closer than the most")
+	m.drag_map(Vector2(-100000, 0))
+	var room := 200.0 * (1.0 - 1.0 / m.map_zoom)
+	check(is_equal_approx(m.map_pan.x, room), "dragged far, it stops at its edge (%.1f, room %.1f)" % [m.map_pan.x, room])
+	m.zoom_map(0.0001, at)
+	check(is_equal_approx(m.map_zoom, 1.0) and m.map_pan == Vector2.ZERO, "zoomed all the way out, the whole map, unmoved")
+	m.free()
+
+
+## On the open map, one finger drags it and two pinch it; a tap off the buttons goes to the HUD
+## first, and one it takes does not turn the view.
+func test_map_fingers_and_hud_taps() -> void:
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	t.map_rect = Rect2(700, 50, 560, 560)
+	var drags: Array = []
+	var pinches: Array = []
+	t.map_drag.connect(func(rel: Vector2) -> void: drags.append(rel))
+	t.map_pinch.connect(func(r: float, c: Vector2) -> void: pinches.append(r))
+	t._touch(3, Vector2(900, 300), true)
+	t._drag(3, Vector2(920, 300), Vector2(20, 0))
+	check(drags.size() == 1 and t.take_look() == Vector2.ZERO, "one finger on the map drags it, the view stays")
+	t._touch(4, Vector2(1100, 300), true)
+	t._drag(4, Vector2(1200, 300), Vector2(100, 0))
+	check(pinches.size() == 1 and pinches[0] > 1.0, "two fingers spreading zoom in (%.2f)" % (pinches[0] if pinches.size() > 0 else 0.0))
+	t._touch(3, Vector2(920, 300), false)
+	t._touch(4, Vector2(1200, 300), false)
+	t.map_rect = Rect2()
+	var taken := [false]
+	t.tap_handler = func(at: Vector2) -> bool:
+		taken[0] = true
+		return true
+	t._touch(5, Vector2(640, 600), true)
+	t._drag(5, Vector2(700, 600), Vector2(60, 0))
+	check(taken[0] and t.take_look() == Vector2.ZERO, "a tap the HUD takes does not turn the view")
+	t.free()

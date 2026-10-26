@@ -10,6 +10,22 @@ extends Control
 signal pause_pressed
 signal map_pressed
 signal view_pressed
+## The whole map open: a finger dragged on it moves it, two fingers pinched zoom it (the change
+## in their spread: > 1 apart, < 1 together, about `centre`).
+signal map_drag(relative: Vector2)
+signal map_pinch(ratio: float, centre: Vector2)
+
+## A tap that is not on a button and not the stick: the HUD's own tappable parts (a weapon slot,
+## the grenade, the minimap) get first look; it returns true when it took the tap.
+var tap_handler := Callable()
+## Where the whole map is on screen while open (Rect2() when closed): fingers there move and zoom
+## it instead of turning the view.
+var map_rect := Rect2():
+	set(r):
+		if r != map_rect:
+			map_rect = r
+			queue_redraw()
+var _map_fingers := {}
 
 ## View turn per pixel of drag at 720 px screen height (radians).
 const LOOK_PER_PIXEL := 0.0042
@@ -218,6 +234,10 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					map_pressed.emit()
 				"view":
 					view_pressed.emit()
+		elif map_rect.has_point(at):
+			_map_fingers[finger] = at
+		elif tap_handler.is_valid() and tap_handler.call(at):
+			pass
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
 			_stick_finger = finger
 			_stick_origin = at
@@ -236,6 +256,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 				grenade_ready = false
 		_fingers.erase(finger)
 		_drag_us.erase(finger)
+		_map_fingers.erase(finger)
 	queue_redraw()
 
 
@@ -245,6 +266,18 @@ func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 		if _dragging.has(finger):
 			layout[_dragging[finger]] = Vector2(clampf(at.x / maxf(size.x, 1.0), 0.03, 0.97), clampf(at.y / maxf(size.y, 1.0), 0.04, 0.96))
 			queue_redraw()
+		return
+	if _map_fingers.has(finger):
+		var before: Vector2 = _map_fingers[finger]
+		_map_fingers[finger] = at
+		var others: Array = _map_fingers.keys().filter(func(f: int) -> bool: return f != finger)
+		if others.is_empty():
+			map_drag.emit(relative)
+		else:
+			var other: Vector2 = _map_fingers[others[0]]
+			var was := before.distance_to(other)
+			if was > 8.0:
+				map_pinch.emit(at.distance_to(other) / was, (at + other) * 0.5)
 		return
 	if finger == _stick_finger:
 		_stick_at = at
@@ -310,6 +343,10 @@ func _centre(b: Array) -> Vector2:
 
 func _shows(name: String) -> bool:
 	if name == "fire_l" and not Settings.touch_left_fire:
+		return false
+	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
+	# the stick still walks.
+	if map_rect.has_area() and not name in ["map", "pause"]:
 		return false
 	return shown.is_empty() or name in shown
 

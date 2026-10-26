@@ -41,6 +41,12 @@ var _for_map: Node
 ## The whole map, big on the right half of the screen, north up (the map button, or M): where the
 ## player and the teammates are, gunfire heard, the circle, the flags.
 var full := false
+## The whole map's zoom (1: all of it in the square, up to MAP_ZOOM_MAX) and how far it is moved
+## (in the map image's pixels from its middle): pinched and dragged on the phone, the wheel and a
+## drag on a computer. Back to 1 each time it is opened.
+const MAP_ZOOM_MAX := 5.0
+var map_zoom := 1.0
+var map_pan := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -57,6 +63,46 @@ static func to_pixel(world: Vector3, corner := Vector2(-EXTENT, -EXTENT), px := 
 
 
 ## Colour of the map at a spot whose highest surface is `h` metres up (or none: -INF).
+## Zooms the whole map by `ratio` about `at` (a point in this control), the point under it kept in
+## place; then keeps the map covering the square.
+func zoom_map(ratio: float, at: Vector2) -> void:
+	if _tex == null:
+		return
+	var tex_size := Vector2(_tex.get_width(), _tex.get_height())
+	var before := size.x / tex_size.x * map_zoom
+	var under := tex_size * 0.5 + map_pan + (at - size * 0.5) / before
+	map_zoom = clampf(map_zoom * ratio, 1.0, MAP_ZOOM_MAX)
+	var after := size.x / tex_size.x * map_zoom
+	map_pan = under - tex_size * 0.5 - (at - size * 0.5) / after
+	_keep_map_in()
+
+
+## Moves the whole map by `relative` screen pixels (a finger dragging it).
+func drag_map(relative: Vector2) -> void:
+	if _tex == null:
+		return
+	map_pan -= relative / (size.x / float(_tex.get_width()) * map_zoom)
+	_keep_map_in()
+
+
+func _keep_map_in() -> void:
+	var tex_size := Vector2(_tex.get_width(), _tex.get_height())
+	var room := tex_size * 0.5 * (1.0 - 1.0 / map_zoom)
+	map_pan = map_pan.clamp(-room, room)
+	queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if not full or not visible:
+		return
+	# A computer: the wheel zooms where the pointer is, the left button drags.
+	if event is InputEventMouseButton and event.pressed and get_global_rect().has_point(event.position):
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_map(1.15, event.position - global_position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_map(1.0 / 1.15, event.position - global_position)
+
+
 static func shade(h: float) -> Color:
 	if h < 0.45:
 		return Color(0.6, 0.5, 0.37)
@@ -199,10 +245,13 @@ func _draw() -> void:
 	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
 	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
+	clip_contents = full
 	if full:
-		# The whole imaged area fills the square, north up.
-		scale_px = size.x / float(_tex.get_width())
-		xf = Transform2D(0.0, Vector2.ONE * scale_px, 0.0, Vector2.ZERO)
+		# The whole imaged area fills the square, north up; zoomed and moved by the player.
+		var tex_size := Vector2(_tex.get_width(), _tex.get_height())
+		scale_px = size.x / tex_size.x * map_zoom
+		var focus := tex_size * 0.5 + map_pan
+		xf = Transform2D(0.0, Vector2.ONE * scale_px, 0.0, size * 0.5 - focus * scale_px)
 		centre = xf * to_pixel(p.global_position, _corner, _px)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.08, 0.85))
 	draw_set_transform_matrix(xf)

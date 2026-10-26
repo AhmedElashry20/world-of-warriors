@@ -97,6 +97,20 @@ func _run() -> void:
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))
+		# --wow-match-map: the whole map open (match_map.png), then pinched to 2.5x about the player
+		# (match_map_zoom.png).
+		if GameState.cli.has("match-map"):
+			r._hud.toggle_map()
+			await get_tree().create_timer(1.0).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_map.png"))
+			var mm: HudMinimap = r._hud._minimap
+			var tex_size := Vector2(mm._tex.get_width(), mm._tex.get_height())
+			var me_at: Vector2 = (HudMinimap.to_pixel(me.global_position, mm._corner, mm._px) - tex_size * 0.5) * (mm.size.x / tex_size.x) + mm.size * 0.5
+			mm.zoom_map(2.5, me_at)
+			await get_tree().create_timer(0.5).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_map_zoom.png"))
 		# --wow-match-smoke: then a smoke grenade goes off 7 m in front (match_smoke.png, 3 s on).
 		if GameState.cli.has("match-smoke"):
 			var front := me.global_position + Basis(Vector3.UP, me.yaw) * Vector3(0, 0, -7.0)

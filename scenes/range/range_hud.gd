@@ -41,6 +41,7 @@ var _hp_bar: ProgressBar
 var _armor_bar: ProgressBar
 var _helmet_bar: ProgressBar
 var _minimap: HudMinimap
+var _weapon_bar: HudWeaponBar
 var _center: Label
 var _pause: Control
 var _crosshair: Control
@@ -172,6 +173,7 @@ func _ready() -> void:
 	ammo_box.visible = false
 	var weapon_bar := HudWeaponBar.new()
 	weapon_bar.session = session
+	_weapon_bar = weapon_bar
 	root.add_child(UIKit.full_rect(weapon_bar))
 
 	_pause = UIKit.full_rect(UIKit.margin(0))
@@ -366,6 +368,9 @@ func _name_of(id: int) -> String:
 
 func _process(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
+	# Fingers on the open map move and zoom it rather than turn the view.
+	if session.touch:
+		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 	_message_t = maxf(_message_t - dt, 0.0)
 	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
@@ -494,7 +499,30 @@ func toggle_view() -> void:
 func toggle_map() -> void:
 	if _minimap:
 		_minimap.full = not _minimap.full
+		# Opened whole each time (as PUBG's).
+		_minimap.map_zoom = 1.0
+		_minimap.map_pan = Vector2.ZERO
 		_minimap.queue_redraw()
+
+
+## A tap on the phone that hit no button (TouchControls.tap_handler), as PUBG's HUD takes them: a
+## weapon slot draws that weapon, the grenade's chip switches frag / smoke, the minimap opens the
+## whole map. Returns whether it took the tap.
+func touch_tap(at: Vector2) -> bool:
+	var t: TouchControls = session.touch
+	if t == null:
+		return false
+	if _minimap and _minimap.visible and not _minimap.full and _minimap.get_global_rect().has_point(at):
+		toggle_map()
+		return true
+	var hit := _weapon_bar.tap_at(at) if _weapon_bar else -1
+	if hit == HudWeaponBar.TAP_THROWABLE:
+		t.smoke = not t.smoke
+		return true
+	if hit >= 0:
+		t.secondary = hit == 1
+		return true
+	return false
 
 
 ## The game keeps running while paused: it is online, so the world cannot stop.

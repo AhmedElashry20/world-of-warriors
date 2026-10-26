@@ -416,6 +416,10 @@ func _ready() -> void:
 			touch.pause_pressed.connect(func() -> void: _hud._set_paused(true))
 			touch.map_pressed.connect(func() -> void: _hud.toggle_map())
 			touch.view_pressed.connect(func() -> void: _hud.toggle_view())
+			# The HUD's own tappable parts, and the whole map moved and zoomed by fingers.
+			touch.tap_handler = _hud.touch_tap
+			touch.map_drag.connect(func(rel: Vector2) -> void: _hud._minimap.drag_map(rel))
+			touch.map_pinch.connect(func(ratio: float, at: Vector2) -> void: _hud._minimap.zoom_map(ratio, at - _hud._minimap.global_position))
 	Settings.changed.connect(_apply_graphics)
 	_apply_graphics()
 	multiplayer.peer_connected.connect(_on_peer_connected)
