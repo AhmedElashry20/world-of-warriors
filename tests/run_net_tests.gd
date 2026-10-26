@@ -243,6 +243,39 @@ func _combat_checks() -> void:
 		check(not _server.smoke_between(c + Vector3(-8, 1.2, 0), c + Vector3(8, 1.2, 0)) and _server.smokes.is_empty(), "once it clears it stands nowhere")
 	_look_a = Vector2.INF
 
+	# 3c''. A car (PUBG's vehicles): A walks up to it and gets in with USE; held forward it drives
+	# off on the server and B sees it there; USE gets A out beside it; left, it rolls to a stop.
+	var car_ok := await _wait_until(func() -> bool: return not _server.vehicles.is_empty() and not _b.vehicles.is_empty(), 3.0)
+	check(car_ok, "a car is placed on the range, and B has it too")
+	if car_ok:
+		var car: Node3D = _server.vehicles.values()[0]
+		var car_b: Node3D = _b.vehicles[car.id]
+		_look_a = Vector2(car.yaw, 0.0)
+		sa.global_position = car.global_transform * Vector3(-2.0, 0.1, 0.0)
+		sa.velocity = Vector3.ZERO
+		await _seconds(0.3)
+		_use_ticks_a = 2
+		var in_car := await _wait_until(func() -> bool: return sa.in_vehicle == car.id and _a.local_player.in_vehicle == car.id, 2.0)
+		check(in_car and car.driver == _id(_a), "USE by the car: A drives it, on the server and on A")
+		var start: Vector3 = car.global_position
+		await _seconds(0.3)
+		_move_a = Vector2(0, -1)
+		await _seconds(2.0)
+		_move_a = Vector2.ZERO
+		var went: float = car.global_position.distance_to(start)
+		var seat_gap: float = sa.global_position.distance_to(car.seat_position())
+		check(went > 6.0 and car.speed > 3.0 and seat_gap < 0.3, "held forward, the car drives off (%.1f m in 2 s, %.1f m/s), A in its seat" % [went, car.speed])
+		var b_sees := await _wait_until(func() -> bool: return car_b.global_position.distance_to(car.global_position) < 2.0, 1.0)
+		check(b_sees, "B sees the car where the server has it (%.1f m off)" % car_b.global_position.distance_to(car.global_position))
+		await _seconds(0.3)
+		_use_ticks_a = 2
+		var out := await _wait_until(func() -> bool: return sa.in_vehicle == 0 and _a.local_player.in_vehicle == 0, 2.0)
+		var beside: float = Vector2(sa.global_position.x - car.global_position.x, sa.global_position.z - car.global_position.z).length()
+		check(out and car.driver == 0 and beside > 1.2 and beside < 4.0, "USE again: A gets out beside it (%.1f m from its middle)" % beside)
+		var stopped := await _wait_until(func() -> bool: return absf(car.speed) < 0.01, 8.0)
+		check(stopped, "left alone, the car rolls to a stop")
+		_look_a = Vector2.INF
+
 	# 3d. A chooses the marksman rifle: the server keeps it for A's next life; after a respawn A
 	# holds it, A's client predicts with it, and B sees it.
 	_a.choose_primary(2)

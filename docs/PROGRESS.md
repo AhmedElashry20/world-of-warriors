@@ -3620,3 +3620,43 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 140/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay PASS,
   autoplay with --wow-touch PASS.
+
+### Oct 27 — Vehicles, first step: a car to drive (PUBG's)
+
+- **The car** (`Vehicle`, an AnimatableBody3D): an arcade model moved by the server from its driver's input, the movement stick:
+  - forward is the throttle; back brakes, then reverses; sideways steers;
+  - top 19 m/s (about 70 km/h) forward, 5 back; accel 6.5, brake 14, coasting 2.5 m/s²; turning 0.11 rad a metre driven.
+  - A ray keeps it on the ground; one ahead stops it at a wall.
+  - It is solid to walk into and to bullets (cover), and drawn with the parked cars' sedan mesh in one of four paints.
+- **Placed** by the server once the map is up (`_place_vehicles`):
+  - one near each team's start on a street point 8–45 m from it, off every start point, along the street;
+  - on the range, one on open ground.
+- **In and out:**
+  - USE (F / the hand button) within 4 m gets into a free car as its driver (not knocked down, nor in the plane or under a parachute);
+  - USE again gets out on its left (or right, or behind, whichever is clear), on the ground;
+  - a driver killed is put out.
+- **While driving:** the server sits the driver's body in the seat each tick, with no moving on foot nor shooting, the body and weapon hidden.
+  - The camera is behind and above the car, turned by the look (as PUBG's car camera).
+  - The hint says "اركب العربية [F]" by a free car and "انزل [F]" in one.
+- **Sync:** cars go to clients with the snapshots (`_rpc_vehicles`: [id, position, yaw, speed, driver]); clients ease them there and know who drives which. PROTOCOL 15 → 16.
+- **NET test, new checks:**
+  - a car is placed on the range, and B has it too;
+  - USE by the car: A drives it, on the server and on A;
+  - held forward it drives off (12.9 m in 2 s, 12.9 m/s), A in its seat;
+  - B sees the car where the server has it (1.0 m off);
+  - USE again: A gets out beside it (2.1 m from its middle);
+  - left alone it rolls to a stop.
+  - NET 59/0.
+- tools/match_showcase.gd `--wow-match-drive` (with `--wow-match-loot`).
+  - First try: the player stood 4.6 m off, beyond the reach; the "drive" shot was on foot. Now from beside it.
+- Shots: docs/shots/vehicle_car.png (standing by the car in Riyadh) and docs/shots/vehicle_drive.png (driving, the camera behind, "انزل").
+- **Not done yet:**
+  - the touch controls' driving buttons (the fire buttons stay shown);
+  - running people over;
+  - passengers;
+  - an engine's sound;
+  - a better car;
+  - a remote client's own driving is not predicted (it follows the server's car by about its ping).
+- Tests: unit 140/0, CITY 116/0, FIRE MODE 11/0, NET 59/0, MATCH 30/0, MATCH on Riyadh 25/0,
+  OP 43/0, OP on Riyadh 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

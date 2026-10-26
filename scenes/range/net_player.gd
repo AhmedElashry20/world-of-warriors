@@ -83,6 +83,9 @@ var armor := 0.0
 var helmet := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
+## Driving a car (its id; 0 on foot) and the car (for the camera behind it).
+var in_vehicle := 0
+var vehicle_node: Node3D
 ## Riding the plane over a combat operation's area (PUBG's start): carried along at its velocity,
 ## unseen; JUMP leaves it under a parachute.
 var in_plane := false
@@ -229,6 +232,10 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		prone = true
 		move_and_slide()
 		grounded = is_on_floor()
+		return {"shots": []}
+	if in_vehicle != 0:
+		# In a car: the server moves the body with it (Range._tick_vehicles).
+		velocity = Vector3.ZERO
 		return {"shots": []}
 	if in_plane:
 		global_position += velocity * dt
@@ -524,6 +531,8 @@ func respawn(at: Vector3) -> void:
 	helmet = 0.0
 	chute = false
 	in_plane = false
+	in_vehicle = 0
+	vehicle_node = null
 	knocked = false
 	revive = 0.0
 	alive = true
@@ -548,7 +557,7 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
-	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane
+	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane and in_vehicle == 0
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
 	var tpp_want := 1.0 if third_person and alive and weapon.ads < 0.4 and not camera_held else 0.0
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
@@ -579,7 +588,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not in_plane and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it
@@ -604,6 +613,11 @@ func _process(dt: float) -> void:
 			_vm_holder.scale = Vector3(k, k, 1.0)
 		if _tpp > 0.0:
 			_place_tpp_camera()
+		# Driving: behind and above the car, turned by the look (as PUBG's car camera).
+		if in_vehicle != 0 and vehicle_node:
+			var round_car := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.6, 0.3) - 0.22)
+			camera.global_position = vehicle_node.global_position + Vector3.UP * 1.4 + round_car * Vector3(0.0, 0.0, 6.5)
+			camera.look_at(vehicle_node.global_position + Vector3.UP * 1.2)
 
 
 ## How much the weapon in the hands is scaled across the screen (x and y in the camera's space)

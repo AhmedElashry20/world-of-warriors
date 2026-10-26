@@ -1,0 +1,128 @@
+class_name Vehicle
+extends AnimatableBody3D
+## A car to drive (PUBG's vehicles, first step): an arcade model moved by the server from its
+## driver's input (the movement stick: forward is the throttle, back brakes then reverses, sideways
+## steers), kept on the ground by a ray and stopped by a wall ahead. Solid to walk into and to
+## bullets (cover). Clients only draw it where the server says, eased between updates.
+
+## Top speed forward and in reverse (m/s: about 70 and 18 km/h), acceleration, braking, the
+## slowing with no throttle, and how fast it turns at full lock (radians per metre driven).
+const TOP_SPEED := 19.0
+const TOP_REVERSE := 5.0
+const ACCEL := 6.5
+const BRAKE := 14.0
+const COAST := 2.5
+const TURN := 0.11
+## Half its length and width, and its height (metres): the sedan of CityMap._car_mesh.
+const HALF_LENGTH := 2.3
+const HALF_WIDTH := 0.9
+const HEIGHT := 1.5
+## Where the driver sits (in the car's space) and where they get out (on the left).
+const SEAT := Vector3(-0.4, 0.55, 0.2)
+const EXIT := Vector3(-2.0, 0.05, 0.2)
+## How near a player must be to get in.
+const REACH := 3.0
+
+var id := 0
+var yaw := 0.0
+var speed := 0.0
+## The driving player's peer id (0: nobody).
+var driver := 0
+## Client: where the server last put it, eased towards.
+var _target := Transform3D.IDENTITY
+var _has_target := false
+
+
+func _ready() -> void:
+	sync_to_physics = false
+	collision_layer = 1
+	collision_mask = 0
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(HALF_WIDTH * 2.0, HEIGHT, HALF_LENGTH * 2.0)
+	col.shape = box
+	col.position.y = HEIGHT * 0.5 + 0.1
+	add_child(col)
+	set_meta("surface", 2)
+
+
+## The car's look: the sedan's mesh in `paint`.
+func dress(paint: Color) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = CityMap._car_mesh(false)
+	var mat := (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	mat.albedo_color = paint
+	mi.material_override = mat
+	add_child(mi)
+
+
+## One step of the arcade model: the new [speed, yaw] for `throttle` (-1..1: forward / back) and
+## `steer` (-1..1: left / right) over `dt` seconds.
+static func drive(spd: float, yw: float, throttle: float, steer: float, dt: float) -> Array:
+	if throttle > 0.05:
+		spd = minf(spd + (ACCEL if spd >= 0.0 else BRAKE) * throttle * dt, TOP_SPEED)
+	elif throttle < -0.05:
+		spd = maxf(spd + (BRAKE if spd > 0.0 else ACCEL * 0.6) * throttle * dt, -TOP_REVERSE)
+	else:
+		spd = move_toward(spd, 0.0, COAST * dt)
+	# Turning with the distance driven (none standing still), the other way in reverse.
+	yw -= steer * TURN * spd * dt
+	return [spd, wrapf(yw, -PI, PI)]
+
+
+## Server: one tick: drive (from the driver's `throttle` and `steer`; 0 with nobody), keep to the
+## ground and stop at a wall ahead.
+func step(throttle: float, steer: float, dt: float) -> void:
+	var out := drive(speed, yaw, throttle, steer, dt)
+	speed = out[0]
+	yaw = out[1]
+	var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var space := get_world_3d().direct_space_state
+	if absf(speed) > 0.01:
+		var ahead := fwd * signf(speed)
+		var from := global_position + Vector3.UP * 0.7
+		var q := PhysicsRayQueryParameters3D.create(from, from + ahead * (HALF_LENGTH + absf(speed) * dt + 0.3), 1)
+		q.exclude = [get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			speed = 0.0
+	var pos := global_position + fwd * speed * dt
+	pos.y = ground_at(pos, global_position.y)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+
+
+## The ground's height under `at` (a ray down from above it), `fallback` with none.
+func ground_at(at: Vector3, fallback: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 6.0, 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else fallback
+
+
+func seat_position() -> Vector3:
+	return global_transform * SEAT
+
+
+func exit_position() -> Vector3:
+	return global_transform * EXIT
+
+
+## [id, position, yaw, speed, driver] for clients.
+func to_array() -> Array:
+	return [id, global_position, yaw, speed, driver]
+
+
+## Client: the server's state; the car eases there (see _process).
+func set_state(a: Array) -> void:
+	yaw = a[2]
+	speed = a[3]
+	driver = a[4]
+	_target = Transform3D(Basis(Vector3.UP, yaw), a[1])
+	if not _has_target:
+		global_transform = _target
+		_has_target = true
+
+
+func _process(dt: float) -> void:
+	if _has_target and not multiplayer.is_server():
+		var t := 1.0 - exp(-14.0 * dt)
+		global_transform = Transform3D(global_basis.slerp(_target.basis, t), global_position.lerp(_target.origin, t))

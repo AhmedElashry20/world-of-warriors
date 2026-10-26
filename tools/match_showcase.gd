@@ -111,6 +111,31 @@ func _run() -> void:
 			await get_tree().create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_map_zoom.png"))
+		# --wow-match-drive: then into the nearest car, driven ahead for 2.5 s (match_drive.png), and
+		# a shot standing by it before (match_car.png).
+		if GameState.cli.has("match-drive") and not r.vehicles.is_empty():
+			var car: Vehicle = r.vehicles.values()[0]
+			for c: Vehicle in r.vehicles.values():
+				if c.global_position.distance_to(me.global_position) < car.global_position.distance_to(me.global_position):
+					car = c
+			me.global_position = car.global_transform * Vector3(-3.5, 0.1, 3.0)
+			var face := car.global_position - me.global_position
+			var stand := NetInput.new()
+			stand.yaw = atan2(-face.x, -face.z)
+			r.input_source = func() -> NetInput: return stand
+			await get_tree().create_timer(0.8).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_car.png"))
+			me.global_position = car.global_transform * Vector3(-2.0, 0.1, 0.0)
+			print("  MATCH got in: %s" % r._server_enter_vehicle(me))
+			r.input_source = func() -> NetInput:
+				var go := NetInput.new()
+				go.yaw = car.yaw
+				go.move = Vector2(0.15, -1.0)
+				return go
+			await get_tree().create_timer(2.5).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_drive.png"))
 		# --wow-match-ads: then aiming down the sights for a second (match_ads.png); with
 		# --wow-match-primary=N the long gun is catalog entry N (2: the marksman rifle's scope).
 		if GameState.cli.has("match-ads"):

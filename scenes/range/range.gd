@@ -39,7 +39,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 15
+const PROTOCOL := 16
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -339,6 +339,12 @@ var _next_grenade := 1
 ## Weapons lying on the ground: id -> {"kind": catalog index, "ammo", "reserve", "pos", "born"
 ## (msec, server), "node" (drawn, clients)}. Dropped by the dead, swapped for with USE.
 var _pickups := {}
+## Cars to drive (Vehicle), by id; placed by the server once the map is up, drawn on clients.
+var vehicles := {}
+var _next_vehicle := 1
+var _vehicles_placed := false
+## Paints of the cars placed, in turn.
+const VEHICLE_PAINTS := [Color(0.92, 0.92, 0.9), Color(0.5, 0.12, 0.1), Color(0.2, 0.26, 0.38), Color(0.8, 0.74, 0.6)]
 var _next_pickup := 1
 
 
@@ -964,6 +970,7 @@ func _server_tick(dt: float) -> void:
 		_next_seq += 1
 		_local_effects(_run_server_input(local_player, f, dt, float(_tick)))
 	_run_bots(dt)
+	_tick_vehicles(dt)
 	_tick += 1
 	for pid: int in _pickups.keys():
 		if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
@@ -1018,16 +1025,34 @@ func _server_tick(dt: float) -> void:
 				s.append(ps.last_done)
 				states.append(s)
 		_rpc_snapshot.rpc(_tick, states, _target_states(), _match_state())
+		if not vehicles.is_empty():
+			var cars := []
+			for vid: int in vehicles:
+				cars.append((vehicles[vid] as Vehicle).to_array())
+			_rpc_vehicles.rpc(cars)
 		_update_target_visuals()
 
 
 ## Simulates one input frame on the server and resolves any shots it fired.
 func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -> Dictionary:
+	# Driving: the stick drives the car (forward throttle, back brake / reverse, sideways steer);
+	# USE gets out. No moving on foot nor shooting.
+	if p.in_vehicle != 0 and vehicles.has(p.in_vehicle):
+		var car: Vehicle = vehicles[p.in_vehicle]
+		car.set_meta("throttle", -f.move.y)
+		car.set_meta("steer", f.move.x)
+		p.yaw = f.yaw
+		p.pitch = f.pitch
+		var use_now := f.has(NetInput.USE)
+		if use_now and not p.get_meta("use_held", false):
+			_server_leave_vehicle(p)
+		p.set_meta("use_held", use_now)
+		return {"shots": []}
 	var res := p.simulate(f, dt)
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
 		# A weapon in reach first, else a door.
-		if not _server_pick_up(p):
+		if not _server_pick_up(p) and not _server_enter_vehicle(p):
 			_server_use_door(p)
 	p.set_meta("use_held", use)
 	# One shot is `pellets` aims (a shotgun's): one sound and one hit marker for them all.
@@ -1178,6 +1203,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# Kill streaks (as in Call of Duty): kills in a row without dying; three in a row gives the
 	# killer's team a UAV that shows the enemies on the minimap for UAV_TIME seconds.
 	_streaks[v.peer_id] = 0
+	if v.in_vehicle != 0:
+		_server_leave_vehicle(v)
 	# (A kill by a streak's own reward, the mortar, does not count towards the next one.)
 	if tdm and attacker and tdm.enemies(attacker_id, v.peer_id) and not _streak_blast:
 		_streaks[attacker_id] = int(_streaks.get(attacker_id, 0)) + 1
@@ -1664,6 +1691,143 @@ func _rpc_pick(pid: Variant) -> void:
 	var p: NetPlayer = players.get(multiplayer.get_remote_sender_id())
 	if p and p.alive and not p.knocked:
 		_server_pick_up(p, pid)
+
+
+# --- Vehicles ------------------------------------------------------------------
+
+## Server: once the map is up, a car near each team's start (on a street point clear of the
+## spawns, along the street) or, on the range, one on open ground.
+func _place_vehicles() -> void:
+	_vehicles_placed = true
+	var spots: Array = []
+	var pts: PackedVector3Array = map.get("waypoints") if map and map.get("waypoints") != null else PackedVector3Array()
+	if pts.is_empty():
+		spots.append([Vector3(-30.0, 0.0, 40.0), 0.0])
+	else:
+		for t in 2:
+			var home := _team_spawn(t)
+			for w in pts:
+				var clear := w.distance_to(home) > 8.0 and w.distance_to(home) < 45.0
+				# Off every start point of both teams (a car on one would hold a player in it).
+				for tt in 2:
+					var starts: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[tt]
+					if map is CityMap and not (map as CityMap).team_spawns[tt].is_empty():
+						starts = (map as CityMap).team_spawns[tt]
+					for sp: Vector3 in starts:
+						clear = clear and Vector2(w.x - sp.x, w.z - sp.z).length() > 5.0
+				for s: Array in spots:
+					clear = clear and w.distance_to(s[0]) > 8.0
+				if not clear:
+					continue
+				# Along the street: towards the nearest other street point.
+				var along := Vector3.ZERO
+				for w2 in pts:
+					if w2 != w and (along == Vector3.ZERO or w2.distance_to(w) < along.length()) and w2.distance_to(w) > 1.0:
+						along = w2 - w
+				spots.append([w, atan2(-along.x, -along.z) if along != Vector3.ZERO else 0.0])
+				break
+	for s: Array in spots:
+		var vid := _next_vehicle
+		_next_vehicle += 1
+		var car := _add_vehicle(vid, VEHICLE_PAINTS[(vid - 1) % VEHICLE_PAINTS.size()])
+		var at: Vector3 = s[0]
+		car.yaw = s[1]
+		car.global_transform = Transform3D(Basis(Vector3.UP, car.yaw), Vector3(at.x, car.ground_at(at, at.y), at.z))
+
+
+func _add_vehicle(vid: int, paint: Color) -> Vehicle:
+	var car := Vehicle.new()
+	car.id = vid
+	add_child(car)
+	if not is_server_only():
+		car.dress(paint)
+	vehicles[vid] = car
+	return car
+
+
+## Server: each tick every car is driven by its driver's last input (or coasts to a stop), and
+## its driver sits in it.
+func _tick_vehicles(dt: float) -> void:
+	if not _vehicles_placed and (map != null or map_name == "range") and players.size() > 0:
+		_place_vehicles()
+	for vid: int in vehicles:
+		var car: Vehicle = vehicles[vid]
+		var driving := car.driver != 0 and players.has(car.driver)
+		car.step(float(car.get_meta("throttle", 0.0)) if driving else 0.0, float(car.get_meta("steer", 0.0)) if driving else 0.0, dt)
+		if driving:
+			var p: NetPlayer = players[car.driver]
+			p.global_position = car.seat_position()
+			p.velocity = Vector3.ZERO
+
+
+## Server: `p` pressed USE by a free car: in, as its driver. Returns whether they got in.
+func _server_enter_vehicle(p: NetPlayer) -> bool:
+	if p.knocked or p.in_plane or p.chute:
+		return false
+	for vid: int in vehicles:
+		var car: Vehicle = vehicles[vid]
+		if car.driver == 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+			car.driver = p.peer_id
+			car.set_meta("throttle", 0.0)
+			car.set_meta("steer", 0.0)
+			p.in_vehicle = vid
+			p.vehicle_node = car
+			p.global_position = car.seat_position()
+			return true
+	return false
+
+
+## Server: `p` gets out on the car's left (or right, or behind, whichever is clear).
+func _server_leave_vehicle(p: NetPlayer) -> void:
+	var car: Vehicle = vehicles.get(p.in_vehicle)
+	p.in_vehicle = 0
+	p.vehicle_node = null
+	if car == null:
+		return
+	car.driver = 0
+	car.set_meta("throttle", 0.0)
+	var space := get_world_3d().direct_space_state
+	var out := car.exit_position()
+	for side: Vector3 in [Vehicle.EXIT, Vector3(-Vehicle.EXIT.x, Vehicle.EXIT.y, Vehicle.EXIT.z), Vector3(0.0, 0.05, Vehicle.HALF_LENGTH + 1.2)]:
+		var cand := car.global_transform * side
+		var q := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 1.0, cand + Vector3.UP * 1.0, 1)
+		q.exclude = [car.get_rid()]
+		if space.intersect_ray(q).is_empty():
+			out = cand
+			break
+	out.y = car.ground_at(out, out.y) + 0.05
+	p.global_position = out
+	p.velocity = Vector3.ZERO
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_vehicles(cars: Array) -> void:
+	for a: Array in cars:
+		var vid: int = a[0]
+		var car: Vehicle = vehicles.get(vid)
+		if car == null:
+			car = _add_vehicle(vid, VEHICLE_PAINTS[(vid - 1) % VEHICLE_PAINTS.size()])
+		car.set_state(a)
+	# Who is in which car.
+	for pid in players:
+		var p: NetPlayer = players[pid]
+		var in_car := 0
+		for vid: int in vehicles:
+			if (vehicles[vid] as Vehicle).driver == pid:
+				in_car = vid
+		p.in_vehicle = in_car
+		p.vehicle_node = vehicles.get(in_car)
+
+
+## The free car within reach of the local player (null: none).
+func vehicle_in_reach() -> Vehicle:
+	if local_player == null or not local_player.alive or local_player.in_vehicle != 0:
+		return null
+	for vid: int in vehicles:
+		var car: Vehicle = vehicles[vid]
+		if car.driver == 0 and car.global_position.distance_to(local_player.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+			return car
+	return null
 
 
 ## The weapon on the ground within reach of the local player, as {"pid", "kind"} (empty: none).

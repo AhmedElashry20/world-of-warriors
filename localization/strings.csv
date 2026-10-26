@@ -370,6 +370,8 @@ item.helmet,helmet,خوذة
 item.crate,crate,صندوق
 item.ammo,ammo box,صندوق ذخيرة
 range.plane_jump,Jump to drop [{key}],اقفز للنزول [{key}]
+range.vehicle_in,Drive [{key}],اركب العربية [{key}]
+range.vehicle_out,Get out [{key}],انزل [{key}]
 range.red_zone,Red zone: shelling soon — get under a roof!,منطقة حمرا: قصف جاي — ادخل تحت سقف!
 settings.touch_size,Button size,حجم الأزرار
 settings.touch_opacity,Button opacity,شفافية الأزرار
