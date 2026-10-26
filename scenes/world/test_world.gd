@@ -672,16 +672,20 @@ func _build_bounds() -> void:
 
 func _tent(pos: Vector3, yaw: float) -> void:
 	var body := StaticBody3D.new()
+	# A Bedouin tent of woven goat hair (bayt al-sha'r): see _tent_mesh. A sadu rug inside.
 	var mi := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(3.2, 2.2, 3.6)
-	mi.mesh = pm
-	mi.position.y = 1.1
-	mi.material_override = _mat("canvas", Color("b3a283"), 0.95)
+	mi.mesh = _shared_tent()
 	body.add_child(mi)
+	var rug := MeshInstance3D.new()
+	rug.mesh = _shared_rug()
+	rug.scale = Vector3(2.4, 1.0, 1.6)
+	rug.position = Vector3(0.0, 0.0, 0.2)
+	body.add_child(rug)
 	var col := CollisionShape3D.new()
-	col.shape = pm.create_convex_shape()
-	col.position.y = 1.1
+	var box := BoxShape3D.new()
+	box.size = Vector3(TENT_W, 1.8, TENT_D)
+	col.shape = box
+	col.position.y = 0.9
 	body.add_child(col)
 	var door := BoxShape3D.new()
 	door.size = Vector3(3.4, 2.4, 3.8)
@@ -693,6 +697,115 @@ func _tent(pos: Vector3, yaw: float) -> void:
 	body.position = pos
 	body.rotation.y = yaw
 	add_child(body)
+
+
+const TENT_W := 3.6
+const TENT_D := 3.6
+var _tent_mesh_cache: ArrayMesh
+var _rug_mesh_cache: Mesh
+
+
+func _shared_tent() -> ArrayMesh:
+	if _tent_mesh_cache == null:
+		_tent_mesh_cache = _tent_mesh()
+	return _tent_mesh_cache
+
+
+func _shared_rug() -> Mesh:
+	if _rug_mesh_cache == null:
+		_rug_mesh_cache = CityMap._rug_mesh()
+	return _rug_mesh_cache
+
+
+## A Bedouin "house of hair": a low, wide roof of dark woven cloth on three rows of poles (2.0 m
+## at the front, 2.2 in the middle, 1.4 at the back), sagging between them; a back wall and side
+## walls hanging to the ground, flaring a little; the front open; the poles.
+## The cloth is our own weave: dark browns in strips with a pale thread between.
+static func _tent_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_texture = _tent_weave()
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.roughness = 1.0
+	st.set_material(cloth)
+	var hw := TENT_W * 0.5
+	var hd := TENT_D * 0.5
+	var nx := 12
+	var nz := 8
+	var roof := func(x: float, z: float) -> float:
+		# Front (z +hd) 2.0, middle 2.2, back (z -hd) 1.4, sagging 0.16 between the pole rows
+		# across (x) and 0.1 between them along.
+		var t := (z + hd) / TENT_D
+		var h := lerpf(1.4, 2.2, t / 0.5) if t < 0.5 else lerpf(2.2, 2.0, (t - 0.5) / 0.5)
+		var across := absf(sin(PI * (x + hw) / (TENT_W * 0.5)))
+		var along := absf(sin(PI * t * 2.0))
+		return h - 0.16 * across - 0.1 * along
+	var grid := func(i: int, j: int) -> Vector3:
+		var x := -hw + TENT_W * float(i) / nx
+		var z := -hd + TENT_D * float(j) / nz
+		return Vector3(x, roof.call(x, z), z)
+	for i in nx:
+		for j in nz:
+			var a: Vector3 = grid.call(i, j)
+			var b: Vector3 = grid.call(i + 1, j)
+			var c: Vector3 = grid.call(i + 1, j + 1)
+			var d: Vector3 = grid.call(i, j + 1)
+			var n := (c - a).cross(b - a).normalized()
+			if n.y < 0.0:
+				n = -n
+			for v in [a, b, c, a, c, d]:
+				st.set_normal(n)
+				st.set_uv(Vector2((v.x + hw) / 1.2, (v.z + hd) / 1.2))
+				st.add_vertex(v)
+	# Walls: the back (z -hd) and both sides, from the roof's edge to the ground 0.15 m further out.
+	var wall := func(p0: Vector3, p1: Vector3, out: Vector3) -> void:
+		var g0 := Vector3(p0.x, 0.0, p0.z) + out * 0.15
+		var g1 := Vector3(p1.x, 0.0, p1.z) + out * 0.15
+		var q := [p0, p1, g1, g0]
+		var u0 := (p0.x + p0.z) / 1.2
+		var u1 := (p1.x + p1.z) / 1.2
+		var uv := [Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, p1.y / 1.2), Vector2(u0, p0.y / 1.2)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(out)
+			st.set_uv(uv[k])
+			st.add_vertex(q[k])
+	for i in nx:
+		wall.call(grid.call(i, 0), grid.call(i + 1, 0), Vector3(0, 0, -1))
+	for j in nz:
+		wall.call(grid.call(0, j), grid.call(0, j + 1), Vector3(-1, 0, 0))
+		wall.call(grid.call(nx, j), grid.call(nx, j + 1), Vector3(1, 0, 0))
+	var mesh := st.commit()
+	# The poles.
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.42, 0.32, 0.22)
+	wm.roughness = 0.9
+	wood.set_material(wm)
+	for zi in 3:
+		var z := -hd + TENT_D * zi * 0.5
+		for xi in 3:
+			var x := -hw * 0.66 + hw * 0.66 * xi
+			var top: float = roof.call(x, z)
+			CityMap._box(wood, Vector3(x - 0.04, 0.0, z - 0.04), Vector3(x + 0.04, top, z + 0.04), Color.WHITE)
+	return wood.commit(mesh)
+
+
+## Dark goat-hair cloth woven in strips (warm blacks and browns), a pale thread between strips.
+static func _tent_weave() -> ImageTexture:
+	var w := 64
+	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
+	var strips := [Color(0.13, 0.1, 0.08), Color(0.19, 0.14, 0.1), Color(0.1, 0.08, 0.07), Color(0.24, 0.18, 0.12)]
+	for y in w:
+		var strip: Color = strips[(y / 16) % strips.size()]
+		var seam := y % 16 == 0
+		for x in w:
+			var c := Color(0.62, 0.56, 0.46) if seam else strip
+			var j := float(hash(Vector2i(x, y)) % 100) / 100.0 * 0.05
+			img.set_pixel(x, y, c.lightened(j))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:

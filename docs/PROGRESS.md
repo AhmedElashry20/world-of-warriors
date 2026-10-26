@@ -2973,3 +2973,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - So the 35.5 earlier was not a pickup, as written above: it was a revive that never happened, read while still bleeding out. That guess is corrected here.
   - The test now puts both inside the circle, clear of the red zone, the helper standing and at full health, before the knock.
   - OP 27/0 in 6 of 6 runs after that, each "back with 25.0".
+
+### Oct 26 — Life mode: Bedouin tents instead of pyramids
+
+- The camp's three tents were prisms of beige canvas. Now each is a "house of hair" (`_tent_mesh`):
+  - A low, wide roof of dark woven cloth on three rows of poles (2.0 m at the front, 2.2 m in the middle, 1.4 m at the back), sagging between them.
+  - A back wall and side walls hanging to the ground and flaring a little; the front open.
+  - Our own weave texture: warm blacks and browns in strips with a pale thread between.
+  - The city houses' sadu rug inside. One mesh shared by all three.
+- The sleep interaction and the footprint (3.6 x 3.6 m) are kept. The collision is a 1.8 m box over the footprint; it was a convex prism.
+- A rolled front flap was tried and dropped: drawn with the poles' material, it read as a pale wooden beam.
+- Shots (autoplay's third-person camp view): docs/shots/tents_before.png and docs/shots/tents_after.png. At night the campfire lights the cloth.
+- Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
+  tent shots), autoplay with --wow-touch PASS.
