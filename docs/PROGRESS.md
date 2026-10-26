@@ -3304,3 +3304,26 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 135/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 35/0, OP on Riyadh 35/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Smoke grenades (from the PUBG round: cover in the open)
+
+- Everyone carries one smoke grenade beside the two frags (`Loadout.SMOKES`, back at each respawn).
+- **Choosing it:**
+  - NetInput.SMOKE, a level as SECONDARY: the throwable chosen is a smoke. Choose it with T on a keyboard, or the touch controls' new small button (a can with a cloud, lit when chosen) beside the grenade button.
+  - The grenade button then cooks and throws a smoke from its own count.
+  - The weapon bar's chip shows the chosen one's count, a cloud and an orange rim for a smoke.
+- **When it goes off** (`_server_smoke` → `_rpc_smoke`):
+  - A cloud on every machine for 25 s (`Range.smokes`), reaching 3.2 m round over 2.5 s.
+  - Drawn as 34 soft grey billboard puffs from the ground to about head height and over (`SmokeCloud`); they swell, drift up and thin out over the last 4 s.
+  - It hurts nobody. The can is pale grey in flight. Bots do not run from it as from a frag.
+- **Bots cannot see through it:** their line-of-sight test goes false where the line passes within the cloud's radius (`smoke_between`). Bullets still go through (as real smoke).
+- Loadout state sent to clients: + the smoke count and whether the one cooking is a smoke (8 + 2 weapons). PROTOCOL 13 → 14 (the grenade RPC carries the kind).
+- Tests:
+  - Unit test test_smoke_grenade: a smoke from its own count, none pulled with none left, a frag still from the grenades, clients get the count, respawn gives it back. test_choosing_the_primary's array length: 8 → 10.
+  - NET, new checks: A throws a smoke (its count 1 → 0, frags kept) and it clouds on the server and both clients; it hurts nobody; it stands between two points either side of it and not between two points 9 m off; once it has cleared, it stands nowhere.
+- tools/match_showcase.gd `--wow-match-smoke` (with `--wow-match-loot`): a smoke 7 m in front, a shot 3 s on.
+  - The first look had the puffs as separate balls high up (the view pitched down); now they are denser, lower and bigger, and the view level.
+- Shots: docs/shots/smoke_before.png and docs/shots/smoke_after.png (the same street on Riyadh, the smoke across it).
+- Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 35/0, OP on Riyadh 35/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay PASS, autoplay with --wow-touch PASS.

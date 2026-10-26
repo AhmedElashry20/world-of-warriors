@@ -34,6 +34,8 @@ const ACTIONS := {
 	"loadout_next": [{"key": KEY_B}, {"button": JOY_BUTTON_DPAD_UP}],
 	# Hold to cook a grenade, let go to throw.
 	"grenade": [{"key": KEY_G}, {"button": JOY_BUTTON_LEFT_SHOULDER}],
+	# The throwable held ready: a frag or a smoke grenade.
+	"throwable": [{"key": KEY_T}],
 	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],
 	"camera_toggle": [{"key": KEY_V}, {"button": JOY_BUTTON_Y}],
 	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],

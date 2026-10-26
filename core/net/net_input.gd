@@ -21,7 +21,9 @@ const SECONDARY := 1024
 const GRENADE := 2048
 ## Pressed: pick up the weapon on the ground nearby (the server acts on the press).
 const USE := 4096
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE
+## Held: the throwable chosen is a smoke grenade, not a frag (a level, as SECONDARY).
+const SMOKE := 8192
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

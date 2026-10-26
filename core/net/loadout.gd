@@ -9,9 +9,11 @@ extends RefCounted
 ##
 ## Grenades: holding the grenade button pulls the pin and cooks it (the fuse runs in the hand;
 ## held for the whole fuse, it goes off there); letting go throws it. While cooking and for
-## THROW_RECOVER after the throw the weapon cannot fire or aim.
+## THROW_RECOVER after the throw the weapon cannot fire or aim. With SMOKE held the one pulled is a
+## smoke grenade (PUBG's), from its own count.
 
 const GRENADES := 2
+const SMOKES := 1
 const THROW_RECOVER := 0.45
 
 var weapons: Array[WeaponSim] = []
@@ -25,6 +27,9 @@ var class_primary := 0
 ## Seconds until the weapon in the hands is ready.
 var equip_left := 0.0
 var grenades := GRENADES
+var smokes := SMOKES
+## The grenade cooking is a smoke.
+var cook_smoke := false
 ## Seconds the grenade in the hand has been cooking (0: none in the hand; -1: the button must be
 ## released before the next one).
 var cook := 0.0
@@ -73,6 +78,7 @@ func refill() -> void:
 		w.refill()
 	equip_left = 0.0
 	grenades = GRENADES
+	smokes = SMOKES
 	cook = 0.0
 	throw_left = 0.0
 
@@ -103,14 +109,18 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 			thrown = minf(cook, GrenadeSim.FUSE)
 			# Gone off in the hand with the button still down: it must be let go before the next.
 			cook = -1.0 if input.has(NetInput.GRENADE) else 0.0
-			grenades -= 1
+			if cook_smoke:
+				smokes -= 1
+			else:
+				grenades -= 1
 			throw_left = THROW_RECOVER
 	elif cook < 0.0:
 		if not input.has(NetInput.GRENADE):
 			cook = 0.0
-	elif input.has(NetInput.GRENADE) and grenades > 0 and throw_left <= 0.0 and not sprinting:
+	elif input.has(NetInput.GRENADE) and (smokes if input.has(NetInput.SMOKE) else grenades) > 0 and throw_left <= 0.0 and not sprinting:
 		# Pin out: a reload in progress is dropped, the aim comes down.
 		cook = dt
+		cook_smoke = input.has(NetInput.SMOKE)
 		current().reload_left = 0.0
 		pulled = true
 	var out: Dictionary
@@ -130,20 +140,21 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	out["switched"] = switched
 	if thrown >= 0.0:
 		out["throw"] = thrown
+		out["throw_smoke"] = cook_smoke
 	if pulled:
 		out["pin"] = true
 	return out
 
 
 func to_array() -> Array:
-	var a := [slot, equip_left, grenades, cook, throw_left, primary]
+	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke]
 	for i in _carried():
 		a.append(weapons[i].to_array())
 	return a
 
 
 func from_array(a: Array) -> void:
-	if a.size() != 6 + mini(weapons.size(), 2):
+	if a.size() != 8 + mini(weapons.size(), 2):
 		return
 	slot = clampi(int(a[0]), 0, mini(weapons.size(), 2) - 1)
 	equip_left = a[1]
@@ -151,9 +162,11 @@ func from_array(a: Array) -> void:
 	cook = a[3]
 	throw_left = a[4]
 	primary = clampi(int(a[5]), 0, weapons.size() - 1)
+	smokes = a[6]
+	cook_smoke = a[7]
 	var carried := _carried()
 	for i in carried.size():
-		weapons[carried[i]].from_array(a[6 + i])
+		weapons[carried[i]].from_array(a[8 + i])
 
 
 ## Picks up a primary off the ground: catalog entry `kind` with `ammo` in the magazine and

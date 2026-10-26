@@ -39,7 +39,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 13
+const PROTOCOL := 14
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -305,6 +305,15 @@ var server_tick_usec := 0
 ## Grenades in flight: id -> {"sim": GrenadeSim, "owner": peer id, "node": the drawn grenade or
 ## null}. The server's explode; clients' are only drawn until the server says where it went off.
 var _grenades := {}
+## Smoke clouds (PUBG's smoke grenade): [centre, msec it clears]. Bots cannot see through them
+## (bullets go through). Kept on every machine.
+var smokes: Array = []
+const SMOKE_TIME := 25000
+const SMOKE_RADIUS := 3.2
+## Seconds a smoke takes to spread to its full size.
+const SMOKE_SPREAD := 2.5
+## The local player's throwable: a smoke grenade (T on a keyboard; the touch controls' own button).
+var _smoke_chosen := false
 var _next_grenade := 1
 ## Weapons lying on the ground: id -> {"kind": catalog index, "ammo", "reserve", "pos", "born"
 ## (msec, server), "node" (drawn, clients)}. Dropped by the dead, swapped for with USE.
@@ -629,11 +638,14 @@ func _run_bots(dt: float) -> void:
 		patrol = (map as CityMap).bot_patrol()
 		route = (map as CityMap).route
 	var clear := func(from: Vector3, to: Vector3) -> bool:
+		if smoke_between(from, to):
+			return false
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	var dangers := PackedVector3Array()
 	for gid: int in _grenades:
-		dangers.append((_grenades[gid]["sim"] as GrenadeSim).position)
+		if not _grenades[gid].get("smoke", false):
+			dangers.append((_grenades[gid]["sim"] as GrenadeSim).position)
 	# A combat operation: patrol only inside the circle the safe area is closing to.
 	if zone and zone.state != ShrinkingZone.State.DONE:
 		patrol = _inside_circle(patrol, zone.next_centre if zone.state == ShrinkingZone.State.WAITING else zone.centre,
@@ -992,7 +1004,7 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		if not hit.is_empty():
 			_notify_hit(p.peer_id, hit["head"], hit["killed"])
 	if res.has("throw"):
-		_server_throw(p, f, res["throw"])
+		_server_throw(p, f, res["throw"], res.get("throw_smoke", false))
 	return res
 
 
@@ -1540,13 +1552,13 @@ func pickup_in_reach() -> Dictionary:
 # --- Grenades ---------------------------------------------------------------
 
 ## Server: a grenade leaves `p`'s hand with `cooked` seconds of its fuse gone.
-func _server_throw(p: NetPlayer, f: NetInput, cooked: float) -> void:
+func _server_throw(p: NetPlayer, f: NetInput, cooked: float, smoke := false) -> void:
 	var start := _throw_start(p, f)
 	var gid := _next_grenade
 	_next_grenade += 1
 	var fuse := GrenadeSim.FUSE - cooked
-	_add_grenade(gid, p.peer_id, start[0], start[1], fuse)
-	_rpc_grenade.rpc(gid, p.peer_id, start[0], start[1], fuse)
+	_add_grenade(gid, p.peer_id, start[0], start[1], fuse, smoke)
+	_rpc_grenade.rpc(gid, p.peer_id, start[0], start[1], fuse, smoke)
 
 
 ## Where and how fast a grenade leaves `p`'s hand for input `f`: [from, velocity]. From the
@@ -1561,25 +1573,32 @@ func _throw_start(p: NetPlayer, f: NetInput) -> Array:
 
 ## Client: our own throw flies at once, from the same start the server will use; the server's
 ## grenade takes its place when it arrives (see _rpc_grenade). Keyed below every server id.
-func _predict_throw(f: NetInput, cooked: float) -> void:
+func _predict_throw(f: NetInput, cooked: float, smoke := false) -> void:
 	var start := _throw_start(local_player, f)
 	_predicted_grenade -= 1
-	_add_grenade(_predicted_grenade, local_player.peer_id, start[0], start[1], GrenadeSim.FUSE - cooked)
+	_add_grenade(_predicted_grenade, local_player.peer_id, start[0], start[1], GrenadeSim.FUSE - cooked, smoke)
 	_grenades[_predicted_grenade]["predicted"] = 0
 
 
-func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float) -> void:
+func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float, smoke := false) -> void:
 	var node: Node3D = null
 	if not is_server_only():
 		node = GrenadeModel.build(self)
 		node.global_position = from
+		# A smoke grenade: a pale grey can.
+		if smoke:
+			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(0.72, 0.74, 0.72)
+				m.roughness = 0.6
+				mi.material_override = m
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-	_grenades[gid] = {"sim": GrenadeSim.new(from, vel, fuse, gravity), "owner": owner, "node": node}
+	_grenades[gid] = {"sim": GrenadeSim.new(from, vel, fuse, gravity), "owner": owner, "node": node, "smoke": smoke}
 
 
 @rpc("authority", "call_remote", "reliable")
-func _rpc_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float) -> void:
-	_add_grenade(gid, owner, from, vel, fuse)
+func _rpc_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float, smoke: bool) -> void:
+	_add_grenade(gid, owner, from, vel, fuse, smoke)
 	# Our own throw, already flying here: the server's copy carries on from where ours is (stepped
 	# as far as ours has flown) in our grenade's body, and ours is dropped.
 	if local_player and owner == local_player.peer_id:
@@ -1627,11 +1646,62 @@ func _step_grenades(dt: float) -> void:
 		if _fx and before.length() > 2.5 and sim.velocity.dot(before) < before.length_squared() * 0.6:
 			_fx.play_3d("grenade_bounce_%d" % (randi() % 2 + 1), sim.position, -4.0, 0.08)
 		if boom:
-			if server:
+			if server and g.get("smoke", false):
+				_server_smoke(gid)
+			elif server:
 				_server_explode(gid)
 			elif sim.fuse < -2.0:
 				# The server's word never came (lost connection): just take it away.
 				_explode_fx(gid, Vector3.INF)
+
+
+## Server: a smoke grenade goes off: a cloud there for SMOKE_TIME, on every machine.
+func _server_smoke(gid: int) -> void:
+	var at: Vector3 = (_grenades[gid]["sim"] as GrenadeSim).position
+	_rpc_smoke.rpc(gid, at)
+	_smoke_fx(gid, at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_smoke(gid: int, at: Vector3) -> void:
+	_smoke_fx(gid, at)
+
+
+## Removes smoke grenade `gid` and lets its cloud out at `at` (kept in `smokes` for SMOKE_TIME;
+## drawn as soft grey puffs that swell and later thin out).
+func _smoke_fx(gid: int, at: Vector3) -> void:
+	var g: Dictionary = _grenades.get(gid, {})
+	_grenades.erase(gid)
+	if g.get("node"):
+		(g["node"] as Node).queue_free()
+	smokes.append([at, Time.get_ticks_msec() + SMOKE_TIME, Time.get_ticks_msec()])
+	if is_server_only():
+		return
+	SmokeCloud.spawn(self, at, SMOKE_RADIUS, SMOKE_SPREAD, SMOKE_TIME / 1000.0)
+	if _fx:
+		_fx.play_3d("grenade_bounce_1", at, -6.0, 0.05)
+
+
+## The local player's throwable is a smoke grenade (the touch button, or T).
+func smoke_chosen() -> bool:
+	return touch.smoke if touch and touch.visible else _smoke_chosen
+
+
+## Whether a smoke cloud stands between `a` and `b` (the line passes within its radius, grown as
+## it spreads); the clouds that have cleared are let go here.
+func smoke_between(a: Vector3, b: Vector3) -> bool:
+	var now := Time.get_ticks_msec()
+	var i := 0
+	while i < smokes.size():
+		if now > int(smokes[i][1]):
+			smokes.remove_at(i)
+			continue
+		var c: Vector3 = smokes[i][0] + Vector3.UP * 1.2
+		var r := SMOKE_RADIUS * clampf(float(now - int(smokes[i][2])) / (SMOKE_SPREAD * 1000.0), 0.15, 1.0)
+		if c.distance_to(Geometry3D.get_closest_point_to_segment(c, a, b)) < r:
+			return true
+		i += 1
+	return false
 
 
 ## Server: blast damage with falloff to everyone with a clear line to the grenade.
@@ -2626,7 +2696,7 @@ func _client_tick(dt: float) -> void:
 	var res := local_player.simulate(f, dt)
 	_local_effects(res)
 	if res.has("throw"):
-		_predict_throw(f, res["throw"])
+		_predict_throw(f, res["throw"], res.get("throw_smoke", false))
 	_pending.append(f)
 	if _pending.size() > MAX_PENDING:
 		_pending.pop_front()
@@ -2824,6 +2894,7 @@ func _sample_input() -> NetInput:
 				local_player.viewmodel.add_look(look)
 			f.move = touch.move
 			f.buttons = touch.buttons()
+			f.buttons |= NetInput.SMOKE if touch.smoke else 0
 			f.buttons = auto_trigger(f.buttons)
 		f.yaw = wrapf(_look_yaw, -PI, PI)
 		f.pitch = _look_pitch
@@ -2864,6 +2935,9 @@ func _sample_input() -> NetInput:
 			_secondary = not _secondary
 		f.buttons |= NetInput.SECONDARY if _secondary else 0
 		f.buttons |= NetInput.GRENADE if Input.is_action_pressed("grenade") else 0
+		if Input.is_action_just_pressed("throwable"):
+			_smoke_chosen = not _smoke_chosen
+		f.buttons |= NetInput.SMOKE if _smoke_chosen else 0
 		f.buttons |= NetInput.USE if Input.is_action_pressed("use") else 0
 	f.yaw = wrapf(_look_yaw, -PI, PI)
 	f.pitch = _look_pitch

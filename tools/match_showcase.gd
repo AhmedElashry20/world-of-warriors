@@ -88,6 +88,17 @@ func _run() -> void:
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))
+		# --wow-match-smoke: then a smoke grenade goes off 7 m in front (match_smoke.png, 3 s on).
+		if GameState.cli.has("match-smoke"):
+			var front := me.global_position + Basis(Vector3.UP, me.yaw) * Vector3(0, 0, -7.0)
+			r.input_source = func() -> NetInput:
+				var level := NetInput.new()
+				level.yaw = me.yaw
+				return level
+			r._smoke_fx(-1, front)
+			await get_tree().create_timer(3.0).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_smoke.png"))
 		print("  MATCH loot shot: %d in reach" % r.pickups_in_reach().size())
 		print("MATCH DONE")
 		r.leave()

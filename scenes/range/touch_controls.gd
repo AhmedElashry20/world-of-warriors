@@ -36,6 +36,7 @@ const BUTTONS := [
 	["prone", Vector2(0.905, 0.92), 32.0],
 	["reload", Vector2(0.725, 0.9), 33.0],
 	["grenade", Vector2(0.735, 0.72), 30.0],
+	["smoke", Vector2(0.695, 0.6), 22.0],
 	["swap", Vector2(0.78, 0.47), 30.0],
 	["use", Vector2(0.655, 0.72), 30.0],
 	["pause", Vector2(0.715, 0.07), 26.0],
@@ -68,6 +69,8 @@ var grenade := false
 ## A tap on the grenade button takes one in hand (as the phone shooters do): aim at leisure, then
 ## hold fire to pull and cook it and let go to throw; a second tap puts it away.
 var grenade_ready := false
+## The throwable chosen: a smoke grenade (its button lit), else a frag.
+var smoke := false
 
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
@@ -205,6 +208,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					secondary = not secondary
 				"grenade":
 					grenade_ready = not grenade_ready
+				"smoke":
+					smoke = not smoke
 				"use":
 					_use = true
 				"pause":
@@ -338,7 +343,7 @@ func _draw() -> void:
 		if editing and _dragging.values().has(b[0]):
 			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
 		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching) \
-				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready)
+				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and smoke)
 		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on).
 		draw_circle(c, r, Color(1, 0.5, 0.15, 0.45 * a) if on else fill)
 		draw_arc(c, r * 0.82, 0.0, TAU, 48, Color(1, 1, 1, 0.08 * a), r * 0.3, true)
@@ -394,6 +399,11 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_rect(Rect2(c + Vector2(-r * 0.16, -r * 0.48), Vector2(r * 0.32, r * 0.26)), col)
 			draw_line(c + Vector2(r * 0.12, -r * 0.42), c + Vector2(r * 0.5, -r * 0.05), col, w, true)
 			draw_arc(c + Vector2(-r * 0.36, -r * 0.5), r * 0.17, 0.0, TAU, 14, col, w * 0.7, true)
+		"smoke":
+			# A can with a cloud over it.
+			draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.05), Vector2(r * 0.44, r * 0.7)), col)
+			for p: Vector3 in [Vector3(-0.3, -0.42, 0.26), Vector3(0.05, -0.62, 0.3), Vector3(0.36, -0.38, 0.24)]:
+				draw_circle(c + Vector2(p.x, p.y) * r, p.z * r, col)
 		"swap":
 			# Two arrows, one each way.
 			draw_line(c + Vector2(-r * 0.7, -r * 0.3), c + Vector2(r * 0.45, -r * 0.3), col, w, true)

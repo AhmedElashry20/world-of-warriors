@@ -22,6 +22,7 @@ var _fire_ticks_a := 0
 var _hits_a: Array = []
 var _pistol_a := false
 var _grenade_ticks_a := 0
+var _smoke_a := false
 var _use_ticks_a := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
@@ -220,6 +221,26 @@ func _combat_checks() -> void:
 	print("  grenade: B hp %.0f, A hp %.0f, hits confirmed to A %d" % [sb.hp, sa.hp, _hits_a.size()])
 	check(sb.hp < sb.MAX_HP and not _hits_a.is_empty(), "the blast hurts B and A gets the hit marker (B hp %.0f)" % sb.hp)
 	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's client shows the same health after the blast")
+	# 3c'. A smoke grenade: thrown from A's own count, it goes off as a cloud on the server and both
+	# clients, hurts nobody, and stands between two points either side of it (a bot cannot see
+	# through), not between two points clear of it.
+	sb.hp = sb.MAX_HP
+	var smokes_before: int = sa.loadout.smokes
+	var frags_before: int = sa.loadout.grenades
+	_smoke_a = true
+	_grenade_ticks_a = int(0.3 * Engine.physics_ticks_per_second)
+	var clouded := await _wait_until(func() -> bool: return not _server.smokes.is_empty() and not _a.smokes.is_empty() and not _b.smokes.is_empty(), GrenadeSim.FUSE + 3.0)
+	_smoke_a = false
+	check(clouded and sa.loadout.smokes == smokes_before - 1 and sa.loadout.grenades == frags_before, "a smoke thrown from A's own count (%d left, %d frags) clouds on the server and both clients" % [sa.loadout.smokes, sa.loadout.grenades])
+	check(is_equal_approx(sb.hp, sb.MAX_HP), "the smoke hurts nobody (B %.0f)" % sb.hp)
+	if clouded:
+		await _seconds(_server.SMOKE_SPREAD + 0.2)
+		var c: Vector3 = _server.smokes[0][0]
+		var across: bool = _server.smoke_between(c + Vector3(-8, 1.2, 0), c + Vector3(8, 1.2, 0))
+		var beside: bool = _server.smoke_between(c + Vector3(-8, 1.2, 9), c + Vector3(8, 1.2, 9))
+		check(across and not beside, "it stands between two points either side of it, not between two clear of it")
+		_server.smokes[0][1] = Time.get_ticks_msec() - 1
+		check(not _server.smoke_between(c + Vector3(-8, 1.2, 0), c + Vector3(8, 1.2, 0)) and _server.smokes.is_empty(), "once it clears it stands nowhere")
 	_look_a = Vector2.INF
 
 	# 3d. A chooses the marksman rifle: the server keeps it for A's next life; after a respawn A
@@ -309,6 +330,8 @@ func _bot_a() -> NetInput:
 	if _grenade_ticks_a > 0:
 		f.buttons |= NetInput.GRENADE
 		_grenade_ticks_a -= 1
+	if _smoke_a:
+		f.buttons |= NetInput.SMOKE
 	if _use_ticks_a > 0:
 		f.buttons |= NetInput.USE
 		_use_ticks_a -= 1

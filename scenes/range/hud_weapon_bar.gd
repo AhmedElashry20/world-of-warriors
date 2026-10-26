@@ -142,12 +142,19 @@ func _draw() -> void:
 		at.x += bold.get_string_size(mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 2.0 * s
 		draw_string(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45))
 	_draw_streaks(Vector2(x0, y0), slot.y, s)
-	# The grenades: a round chip with the count.
+	# The throwable held ready: a round chip with its count, a grenade or (lit) a smoke's cloud.
+	var smoke: bool = session.has_method("smoke_chosen") and session.smoke_chosen()
+	var count: int = l.smokes if smoke else l.grenades
 	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
 	draw_circle(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
-	draw_arc(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
-	draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, Color(0.75, 0.78, 0.72, 0.9 if l.grenades > 0 else 0.3))
-	draw_string(bold, cc + Vector2(6, 14) * s, str(l.grenades), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
+	draw_arc(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 0.8, 0.45, 0.9) if smoke else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	var glyph := Color(0.75, 0.78, 0.72, 0.9 if count > 0 else 0.3)
+	if smoke:
+		for p3: Vector3 in [Vector3(-7, 0, 5), Vector3(-2, -5, 6), Vector3(3, 0, 5)]:
+			draw_circle(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph)
+	else:
+		draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
+	draw_string(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
 	# Health under the slots, then the vest and the helmet as thinner lines.
 	var hy := y0 + slot.y + 8.0 * s
 	var hw := slot.x * shown.size() + GAP * s * (shown.size() - 1)

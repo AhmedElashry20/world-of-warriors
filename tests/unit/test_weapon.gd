@@ -326,7 +326,7 @@ func test_choosing_the_primary() -> void:
 	check(l.held_index() == 1 and l.current().data.id == "pistol", "the pistol is still slot 2")
 	var copy := Loadout.new([_rifle(), _pistol(), dmr])
 	copy.from_array(l.to_array())
-	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 8, "clients get the primary and only the two carried weapons")
+	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 10, "clients get the primary and only the two carried weapons (and the throwables)")
 
 
 func _shotgun() -> WeaponData:
@@ -390,3 +390,28 @@ func test_empty_long_gun_stays_away() -> void:
 	for i in 120:
 		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
 	check(l.slot == 0 and not l.primary_empty(), "a picked-up gun comes to the hands")
+
+
+## A smoke grenade (PUBG's): with SMOKE held the throw is a smoke, from its own count; with none
+## left none is pulled; a respawn gives it back; clients get the count and the choice.
+func test_smoke_grenade() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var out := {}
+	for i in 20:
+		out = l.step(_in(NetInput.GRENADE | NetInput.SMOKE, i), DT, 0.0, true, false, 4.6, 7)
+	out = l.step(_in(NetInput.SMOKE, 21), DT, 0.0, true, false, 4.6, 7)
+	check(out.has("throw") and out.get("throw_smoke", false) and l.smokes == 0 and l.grenades == Loadout.GRENADES, "with smoke chosen the throw is a smoke (%d smokes, %d grenades left)" % [l.smokes, l.grenades])
+	for i in 30:
+		l.step(_in(0, 22 + i), DT, 0.0, true, false, 4.6, 7)
+	l.step(_in(NetInput.GRENADE | NetInput.SMOKE, 60), DT, 0.0, true, false, 4.6, 7)
+	check_eq(l.cook, 0.0, "no smoke left: none is pulled")
+	l.step(_in(0, 61), DT, 0.0, true, false, 4.6, 7)
+	for i in 10:
+		out = l.step(_in(NetInput.GRENADE, 62 + i), DT, 0.0, true, false, 4.6, 7)
+	out = l.step(_in(0, 80), DT, 0.0, true, false, 4.6, 7)
+	check(out.has("throw") and not out.get("throw_smoke", true) and l.grenades == Loadout.GRENADES - 1, "a frag still comes from the grenades")
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check_eq(copy.smokes, 0, "clients get the smoke count")
+	l.refill()
+	check_eq(l.smokes, Loadout.SMOKES, "respawn gives the smoke back")
