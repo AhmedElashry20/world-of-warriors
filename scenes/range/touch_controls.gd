@@ -19,6 +19,8 @@ const LOOK_PER_PIXEL := 0.0042
 const ACCEL_FROM := 250.0
 const ACCEL_FULL := 1800.0
 const ACCEL_MOST := 2.5
+## Gyroscope rates below this (rad/s) are a still hand or the sensor drifting: no turn.
+const GYRO_DEAD := 0.03
 const STICK_RADIUS := 95.0
 ## [name, centre as a share of the screen (x, y), radius at 720 px height], laid out as the phone
 ## shooters lay them out (PUBG, Call of Duty): the big fire button under the right thumb with aim
@@ -92,6 +94,28 @@ func _ready() -> void:
 ## Whether to use these controls: a touch screen, or --wow-touch to try them with a mouse.
 static func wanted() -> bool:
 	return DisplayServer.is_touchscreen_available() or GameState.cli.has("touch")
+
+
+## Gyroscope aiming: the phone's turning since the last frame, added to the view's while the
+## controls are shown (hidden, nothing piles up for later).
+func _process(delta: float) -> void:
+	if visible:
+		_look += gyro_turn(Input.get_gyroscope(), delta, Settings.touch_gyro, aiming, Settings.touch_gyro_sensitivity)
+
+
+## The view turn (radians: x yaw, y pitch) for the phone turning at `rate` (rad/s about the
+## screen's axes, as the engine gives it for the screen's orientation: x to the right, y up, z out
+## of the screen) for `dt` seconds. Turning the phone left (about y) turns the view left; tilting
+## its top towards you (about x: its back then faces up) looks up. Nothing below GYRO_DEAD rad/s
+## (a still hand, the sensor's drift), nor when off (`mode` 0) or set to aiming only (1) and not
+## aiming.
+static func gyro_turn(rate: Vector3, dt: float, mode: int, is_aiming: bool, sensitivity: float) -> Vector2:
+	if mode == 0 or (mode == 1 and not is_aiming):
+		return Vector2.ZERO
+	var r := Vector2(rate.y, rate.x)
+	if r.length() < GYRO_DEAD:
+		return Vector2.ZERO
+	return r * dt * sensitivity
 
 
 ## The view turn since the last call (radians: x yaw, y pitch), then cleared.

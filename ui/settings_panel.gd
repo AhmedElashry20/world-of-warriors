@@ -101,6 +101,14 @@ func _ready() -> void:
 		fm.selected = Settings.touch_fire_mode
 		fm.item_selected.connect(func(i: int) -> void: Settings.set_value("touch_fire_mode", i))
 		fm_row.add_child(fm)
+		var gy_row := _row("settings.touch_gyro")
+		var gy := OptionButton.new()
+		for key in ["settings.gyro_off", "settings.gyro_aim", "settings.gyro_always"]:
+			gy.add_item(key)
+		gy.selected = Settings.touch_gyro
+		gy.item_selected.connect(func(i: int) -> void: Settings.set_value("touch_gyro", i))
+		gy_row.add_child(gy)
+		_slider("settings.touch_gyro_sensitivity", 0.3, 3.0, 0.1, Settings.touch_gyro_sensitivity, "touch_gyro_sensitivity")
 		_slider("settings.touch_turn_accel", 0.0, 1.0, 0.05, Settings.touch_turn_accel, "touch_turn_accel")
 		_slider("settings.touch_fire_sensitivity", 0.3, 1.5, 0.05, Settings.touch_fire_sensitivity, "touch_fire_sensitivity")
 		var lf := CheckButton.new()

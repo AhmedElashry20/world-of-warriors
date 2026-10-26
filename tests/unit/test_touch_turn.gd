@@ -62,3 +62,18 @@ func test_sensitivity_presets() -> void:
 	Settings.touch_turn_accel = saved[2]
 	Settings.touch_fire_sensitivity = saved[3]
 	Settings.save_settings()
+
+
+## Gyroscope aiming: off does nothing; "while aiming" only while aiming; turning the phone left
+## turns the view left, tilting its top towards you looks up, as far as the phone at 1; a still
+## hand's drift does nothing.
+func test_gyro_turn() -> void:
+	var left := Vector3(0, 1.0, 0)
+	check_eq(TouchControls.gyro_turn(left, 0.1, 0, true, 1.0), Vector2.ZERO, "off: no turn")
+	check_eq(TouchControls.gyro_turn(left, 0.1, 1, false, 1.0), Vector2.ZERO, "while aiming, not aiming: no turn")
+	var t := TouchControls.gyro_turn(left, 0.1, 1, true, 1.0)
+	check(is_equal_approx(t.x, 0.1) and is_zero_approx(t.y), "while aiming: the phone turned 0.1 rad left, the view too (%s)" % t)
+	var up := TouchControls.gyro_turn(Vector3(0.5, 0, 0), 0.1, 2, false, 2.0)
+	check(is_equal_approx(up.y, 0.1) and is_zero_approx(up.x), "always: top tilted towards you looks up, twice as far at 2 (%s)" % up)
+	check_eq(TouchControls.gyro_turn(Vector3(0.01, 0.02, 0.0), 0.1, 2, true, 1.0), Vector2.ZERO, "a still hand's drift: no turn")
+	check_eq(TouchControls.gyro_turn(Vector3(0, 0, 3.0), 0.1, 2, true, 1.0), Vector2.ZERO, "turning about the screen's own axis (a tilt sideways): no turn")

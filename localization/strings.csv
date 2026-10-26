@@ -359,6 +359,11 @@ settings.preset_medium,Medium,متوسطة
 settings.preset_high,High,عالية
 settings.preset_custom,Custom,مخصّصة
 settings.touch_fire_mode,Fire mode,طريقة الضرب
+settings.touch_gyro,Gyroscope,الجيروسكوب
+settings.gyro_off,Off,مقفول
+settings.gyro_aim,While aiming,وقت التصويب بس
+settings.gyro_always,Always,على طول
+settings.touch_gyro_sensitivity,Gyroscope sensitivity,حساسية الجيروسكوب
 settings.fire_advanced,Fire button,زرار الضرب
 settings.fire_simple,Simple (fires on target),بسيطة (يضرب لوحده على العدو)
 settings.fire_ads,Aim and fire,تصويب وضرب مع بعض
