@@ -140,12 +140,17 @@ func _run() -> void:
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	check(fallen.alive and fallen.knocked, "the first fall knocks the player down instead of killing")
 	_use_client = true
+	# The hp read on the first frame back up (read later, regeneration or a pickup could already
+	# have added to it: the check once saw 35.5).
+	var back_hp := [-1.0]
 	var revived := await _wait_until(func() -> bool:
 		helper.global_position = fallen.global_position + Vector3(0.8, 0, 0)
+		if not fallen.knocked and back_hp[0] < 0.0:
+			back_hp[0] = fallen.hp
 		return not fallen.knocked, server.REVIVE_TIME + 6.0)
 	_use_client = false
 	# (Back with REVIVED_HP; a stray shot may already have taken a little off.)
-	check(revived and fallen.alive and fallen.hp <= server.REVIVED_HP and fallen.hp > 5.0, "a teammate holding USE beside them revives them (back with %.1f)" % fallen.hp)
+	check(revived and fallen.alive and back_hp[0] <= server.REVIVED_HP and back_hp[0] > 5.0, "a teammate holding USE beside them revives them (back with %.1f, %.1f now)" % [back_hp[0], fallen.hp])
 	# Knocked and then hit again: out for the round, past the respawn time.
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)

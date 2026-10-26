@@ -2948,3 +2948,10 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - OP failed one check in the full run: "a teammate holding USE beside them revives them" came back with 35.5 hp, over REVIVED_HP 25. That is likely the health regenerating before the check read it; this check has been flaky before.
   - Three reruns right after: OP 27/0, 27/0, 27/0, each back with 25.0.
   - This change touches only the unarmed body. Open: read the revive's hp at the moment of revival.
+
+### Oct 26 — The flaky revive check
+
+- OP's "a teammate holding USE beside them revives them" read the revived hp after the wait. Once it saw 35.5 (over REVIVED_HP 25).
+  - The range has no regeneration, so something added to it after the revive, most likely a health pickup the fallen bot stood on in the operation.
+  - The check now reads the hp on the first frame back up and prints it beside the hp at the end.
+- OP 27/0 twice: "back with 25.0, 25.0 now". Only the test changed.
