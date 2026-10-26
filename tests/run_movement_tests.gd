@@ -66,20 +66,35 @@ func _run() -> void:
 	_hold(p, Vector2(0, -1), NetInput.SPRINT | NetInput.LEAN_RIGHT, 0.5)
 	check(p.lean < 0.2, "no leaning while sprinting (%.2f)" % p.lean)
 
-	# Vault: jump facing the 1 m crate climbs onto it; the 2.4 m wall cannot be climbed.
+	# A jump on open ground rises about half a metre (a soldier with kit; it was 1.08 m, "unreal" to
+	# the owner), and a jog with the stick right forward is the config's run speed.
+	p = await _player(Vector3(-60, 0.05, 30))
+	var ground_y: float = p.global_position.y
+	_hold(p, Vector2.ZERO, 0, 0.2)
+	_hold(p, Vector2.ZERO, NetInput.JUMP, DT)
+	var apex := ground_y
+	for i in 60:
+		_hold(p, Vector2.ZERO, 0, DT)
+		apex = maxf(apex, p.global_position.y)
+	check(apex - ground_y > 0.4 and apex - ground_y < 0.65, "a jump rises about half a metre (%.2f m)" % (apex - ground_y))
+	_hold(p, Vector2(0, -1), 0, 2.0)
+	check(absf(_flat(p) - cfg.run_speed) < 0.1 and cfg.run_speed < 4.0 and cfg.sprint_speed < 6.0, "a jog runs at %.1f m/s, a sprint is %.1f" % [_flat(p), cfg.sprint_speed])
+
+	# Vault: jump facing the 1 m crate climbs onto it; the 2.4 m wall cannot be climbed. (A 0.4 s
+	# run-up: at the jog's 3.8 m/s, 0.3 s left the player at the edge of the reach.)
 	p = await _player(Vector3(0, 0.05, -4.0))
-	_hold(p, Vector2(0, -1), 0, 0.3)
+	_hold(p, Vector2(0, -1), 0, 0.4)
 	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
 	check(p.vault_left > 0.0, "jumping at the crate starts a vault (%.1f m from it)" % (p.global_position.z + 6.0))
 	_hold(p, Vector2.ZERO, 0, 0.6)
 	check(absf(p.global_position.y - 1.0) < 0.1 and p.global_position.z < -6.0, "the vault ends on top of the crate (y %.2f, z %.2f)" % [p.global_position.y, p.global_position.z])
 	p = await _player(Vector3(20, 0.05, -4.0))
-	_hold(p, Vector2(0, -1), 0, 0.3)
+	_hold(p, Vector2(0, -1), 0, 0.4)
 	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
 	_hold(p, Vector2.ZERO, 0, 1.0)
 	check(p.vault_left == 0.0 and p.global_position.y < 0.3, "a 2.4 m wall cannot be climbed (y %.2f)" % p.global_position.y)
 	p = await _player(Vector3(40, 0.05, -4.0))
-	_hold(p, Vector2(0, -1), 0, 0.3)
+	_hold(p, Vector2(0, -1), 0, 0.4)
 	_hold(p, Vector2(0, -1), NetInput.JUMP, 0.05)
 	var climb_time: float = p.vault_total
 	_hold(p, Vector2.ZERO, 0, 1.2)

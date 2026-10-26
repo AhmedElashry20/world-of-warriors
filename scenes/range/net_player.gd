@@ -173,6 +173,9 @@ func _ready() -> void:
 	collision_layer = 1 << (LAYER_PLAYERS - 1)
 	collision_mask = 1
 	floor_snap_length = 0.3
+	# A house's flight to the roof rises up to 4.4 m in 4 m (44-48 degrees): over the default 45
+	# a body could only get up it by speed, and at a jog's 3.8 m/s it stopped near the top.
+	floor_max_angle = deg_to_rad(50.0)
 	var shape := CapsuleShape3D.new()
 	shape.height = HEIGHT
 	shape.radius = RADIUS

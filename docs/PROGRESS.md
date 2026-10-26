@@ -3429,3 +3429,29 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **The owner was using the phone during part of the measuring** (his messages came in meanwhile; the script relaunched the game every 1.5 min). Stopped at once; his settings put back (MD5 checked) and the game closed so it could not save the test settings.
 - Also looked at at his request: Call of Duty Mobile's and PUBG Mobile's opening, from launch to the lobby (notes in docs/REFERENCE_GAMES.md).
   - PUBG's own age question ("are you over 18?") was left on screen for the owner to answer.
+
+### Oct 26 — The owner's notes from playing (1): speed and jump to life size; the roof stairs
+
+- The owner, after playing on his phone, sent several notes. This step covers "the player is very fast and the jump unreal".
+  - Movement was walk 2.0, jog 4.6, sprint 6.4, crouch 1.9 m/s, and a jump of 4.6 m/s up (1.08 m high).
+  - Now, for a soldier with a rifle and kit (`BalanceConfig`): walk 1.6, jog 3.8, sprint 5.6, crouch 1.6 m/s, and a jump of 3.2 m/s (0.50 m, measured).
+  - Climbing onto things is its own move (vault / climb) and is unchanged.
+- **Found by it:** a house's flight to the roof rises up to 4.4 m in 4 m (44–48°), over a body's default walkable 45°.
+  - At 4.6 m/s a body got up by its speed; at 3.8 it stopped 0.1 m below the roof (CITY, Riyadh: "reaches a place on a roof (3.8 m off, 7.5 m up)").
+  - Traced: under it a 44° ramp, nothing in the way.
+  - Players now walk slopes up to 50° (`NetPlayer.floor_max_angle`). Riyadh, Damascus and Dubai roofs reached again.
+- Tests changed with the speed:
+  - MOVEMENT's vault run-ups 0.3 → 0.4 s (0.3 s at 3.8 m/s left the player at the edge of the reach).
+  - CITY's route walk 90 → 120 s ("about 400 m" at the new jog).
+  - New MOVEMENT checks: "a jump rises about half a metre (0.50 m)", "a jog runs at 3.8 m/s, a sprint is 5.6".
+- No shot: a picture does not show a speed; the measured numbers are above.
+- Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 43/0, OP on Riyadh 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay PASS, autoplay with --wow-touch PASS.
+- **The owner's other notes, still to do:**
+  - crawling looks like swimming and moving crouched like sliding. There is no crouch-walk or crawl clip: Rocketbox has crouch idle/in/out only. A CC0 library (Quaternius) has them, but downloading needs his approval, and its rig must be retargeted to Bip01;
+  - every on-screen button working, and pinch to zoom the map;
+  - buildings "like glass, seeing inside" (wall winding checked: the code makes every footprint counter-clockwise first; needs his screenshot);
+  - the opening screens as CoD's / PUBG's;
+  - under the parachute, turning makes the view tilt up and down (not found in code; his settings have the gyroscope off; to see on his screen);
+  - the real Riyadh, not only Al-Dirah (which areas: asked).

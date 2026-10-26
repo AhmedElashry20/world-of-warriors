@@ -84,11 +84,14 @@ extends Resource
 @export var overload_speed_penalty: float = 0.35
 
 @export_group("Movement")
-@export var walk_speed: float = 2.0
-@export var run_speed: float = 4.6
-@export var sprint_speed: float = 6.4
-@export var crouch_speed: float = 1.9
-@export var jump_velocity: float = 4.6
+## A soldier with a rifle and kit (the owner: "the player is too fast and the jump unreal"): a walk,
+## a jog with the stick right forward, a sprint; a jump of about half a metre (v^2 / 2g: 3.2 m/s
+## up is 0.52 m; it was 4.6, 1.08 m). Climbing onto things is its own move (vault / climb).
+@export var walk_speed: float = 1.6
+@export var run_speed: float = 3.8
+@export var sprint_speed: float = 5.6
+@export var crouch_speed: float = 1.6
+@export var jump_velocity: float = 3.2
 ## Per attribute point above the base.
 @export var agility_speed_per_point: float = 0.03
 @export var agility_jump_per_point: float = 0.02
