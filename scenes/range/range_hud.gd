@@ -383,7 +383,10 @@ func _process(dt: float) -> void:
 		var reach: Dictionary = session.pickup_in_reach()
 		var key := "✋" if session.touch else "F"
 		_prompt.text = Loc.fmt("range.pickup", {"key": key, "w": tr(session.pickup_name_key(int(reach["kind"])))}) if not reach.is_empty() else ""
-		if reach.is_empty():
+		# Aboard the plane: how to get out.
+		if p.in_plane:
+			_prompt.text = Loc.fmt("range.plane_jump", {"key": "⬆" if session.touch else "Space"})
+		elif reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
 			if not door.is_empty():
 				_prompt.text = Loc.fmt("range.door_close" if door["open"] else "range.door_open", {"key": key})

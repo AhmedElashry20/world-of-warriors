@@ -39,7 +39,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 14
+const PROTOCOL := 15
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -89,6 +89,12 @@ const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, 
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 const DROP_HEIGHT := 90.0
+## The plane a combat operation's round starts in (PUBG's): its speed, how far past the area's
+## edges its path runs, and where a rider is carried (behind and above it, so a first-person view
+## sees it and the district below).
+const PLANE_SPEED := 32.0
+const PLANE_OVERRUN := 40.0
+const PLANE_SEAT := Vector3(0.0, 9.0, 38.0)
 ## The operation's supply drop: seconds into play before it comes, and how long it falls.
 const AIRDROP_AFTER := 50.0
 const AIRDROP_FALL := 22.0
@@ -264,6 +270,15 @@ var _predicted_grenade := 0
 ## Server side, peer id -> _Peer.
 var _peers: Dictionary = {}
 var _tick := 0
+## The plane: [from, velocity, the tick it set off, the tick it leaves the area] ([] none). Sent to
+## clients with the match state.
+var plane: Array = []
+## Each bot's share of the plane's path at which it jumps.
+var _bot_jump := {}
+var _plane_node: Node3D
+var _was_in_plane := false
+## Boarding, the view looks the way the plane flies and a little down, as PUBG's start.
+const PLANE_LOOK_PITCH := -0.3
 var _next_seq := 1
 var _pending: Array[NetInput] = []
 ## Latest server state for our own body, waiting for the next physics tick.
@@ -721,6 +736,10 @@ func _run_bots(dt: float) -> void:
 				if not loot.is_empty():
 					bot_patrol = loot
 		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
+		# Aboard the plane: nothing but sitting (they jump at their point, see _tick_plane).
+		if brain.body.in_plane:
+			f = NetInput.new()
+			f.yaw = brain.body.yaw
 		if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
 			f = NetInput.new()
 			f.yaw = brain.body.yaw
@@ -1317,13 +1336,69 @@ func _drop_in() -> void:
 	var area := fight_area()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 15485863 * tdm.round + 3
+	# The plane's path: across the area in a direction of the round's, passing near its middle.
+	var dir2 := Vector2.from_angle(rng.randf() * TAU)
+	var mid := area.get_center() + dir2.orthogonal() * rng.randf_range(-0.15, 0.15) * area.size.length() * 0.5
+	var half := absf(dir2.x) * area.size.x * 0.5 + absf(dir2.y) * area.size.y * 0.5 + PLANE_OVERRUN
+	var from := Vector3(mid.x - dir2.x * half, DROP_HEIGHT, mid.y - dir2.y * half)
+	var vel := Vector3(dir2.x, 0.0, dir2.y) * PLANE_SPEED
+	var tps := Engine.physics_ticks_per_second
+	plane = [from, vel, _tick, _tick + int(half * 2.0 / PLANE_SPEED * tps)]
+	var seat := Basis.looking_at(vel.normalized(), Vector3.UP) * PLANE_SEAT
 	for id in players:
 		var p: NetPlayer = players[id]
-		var side := 0.25 if tdm.team_of(id) == 0 else 0.75
-		var at := Vector2(area.position.x + area.size.x * (side + rng.randf_range(-0.2, 0.2)), area.position.y + area.size.y * rng.randf_range(0.15, 0.85))
-		p.global_position = Vector3(at.x, DROP_HEIGHT, at.y)
-		p.velocity = Vector3.ZERO
-		p.chute = true
+		p.global_position = from + seat
+		p.velocity = vel
+		p.chute = false
+		p.in_plane = true
+		# Bots jump somewhere along the middle of the path, each at its own point.
+		if id < 0:
+			_bot_jump[id] = rng.randf_range(0.15, 0.8)
+
+
+## Server: the plane's riders: bots jump at their point, and anyone still aboard as it leaves the
+## area is put out; the plane is gone a while after.
+func _tick_plane() -> void:
+	if plane.is_empty():
+		return
+	var share := plane_share()
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p.in_plane and (share >= 1.0 or (id < 0 and share >= float(_bot_jump.get(id, 0.5)))):
+			p.leave_plane()
+	if share > 1.5:
+		plane = []
+
+
+## Draws the plane where it is now (and takes it away when it has gone).
+func _show_plane() -> void:
+	if is_server_only():
+		return
+	if plane.is_empty():
+		if _plane_node:
+			_plane_node.queue_free()
+			_plane_node = null
+		return
+	if _plane_node == null:
+		_plane_node = PlaneModel.new()
+		add_child(_plane_node)
+	var vel: Vector3 = plane[1]
+	_plane_node.global_transform = Transform3D(Basis.looking_at(vel.normalized(), Vector3.UP), plane_position())
+
+
+## How far along its path the plane is (0 at the start, 1 leaving the area).
+func plane_share() -> float:
+	if plane.is_empty():
+		return 0.0
+	return float(_tick - int(plane[2])) / maxf(float(int(plane[3]) - int(plane[2])), 1.0)
+
+
+## Where the plane is now (on a client, by the server's time it has reached).
+func plane_position() -> Vector3:
+	if plane.is_empty():
+		return Vector3.INF
+	var now := float(_tick) / Engine.physics_ticks_per_second if multiplayer.is_server() else _render_time + INTERP_DELAY
+	return (plane[0] as Vector3) + (plane[1] as Vector3) * (now - float(int(plane[2])) / Engine.physics_ticks_per_second)
 
 
 ## Server, combat operation: when play starts, long guns lie in the houses (the places bots use:
@@ -1947,7 +2022,8 @@ func _match_state() -> Array:
 	for id in tdm.teams:
 		var st: Array = tdm.stats.get(id, [0, 0, 0])
 		roster.append([id, tdm.teams[id], st[0], st[1], st[2]])
-	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else [], hardpoint.to_array() if hardpoint else []]
+	var pl := [] if plane.is_empty() else [plane[0], plane[1], plane[2], plane[3]]
+	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else [], hardpoint.to_array() if hardpoint else [], pl]
 
 
 ## The match mode's own rules on `tdm`, the same on the server and on clients (a client builds its
@@ -1983,7 +2059,9 @@ func _tick_zone(dt: float, started: int) -> void:
 		for bid in _bots:
 			(_bots[bid] as BotBrain)._route = []
 	if zone == null or tdm.phase != TdmMatch.Phase.PLAYING:
+		plane = []
 		return
+	_tick_plane()
 	_tick_knocked(dt)
 	# The last team with anyone alive wins the round (nobody left: a draw).
 	var alive := alive_per_team()
@@ -2505,7 +2583,7 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array) -> void:
-	if match_state.size() == 10:
+	if match_state.size() == 11:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
 			_apply_mode_rules()
@@ -2530,6 +2608,7 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 				_apply_mode_rules()
 		var ha: Array = match_state[9]
 		hardpoint = Hardpoint.from_array(ha) if ha.size() >= 5 else null
+		plane = match_state[10]
 	var server_time := float(tick) / Engine.physics_ticks_per_second
 	if server_time <= _latest_server_time:
 		return
@@ -2765,6 +2844,13 @@ func _physics_process(_dt: float) -> void:
 func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
+	_show_plane()
+	if local_player:
+		if local_player.in_plane and not _was_in_plane and not plane.is_empty():
+			var pv: Vector3 = plane[1]
+			_look_yaw = atan2(-pv.x, -pv.z)
+			_look_pitch = PLANE_LOOK_PITCH
+		_was_in_plane = local_player.in_plane
 	_death_cam(dt)
 	_shells_falling()
 	if _fx:

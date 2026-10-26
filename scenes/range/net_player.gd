@@ -83,6 +83,11 @@ var armor := 0.0
 var helmet := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
+## Riding the plane over a combat operation's area (PUBG's start): carried along at its velocity,
+## unseen; JUMP leaves it under a parachute.
+var in_plane := false
+## How much of the plane's speed is kept on jumping out.
+const PLANE_CARRY := 0.25
 ## Knocked down (a combat operation, with teammates still standing): crawling, unable to shoot,
 ## bleeding out (hp then counts down the bleeding) until a teammate revives or it runs out.
 var knocked := false
@@ -212,6 +217,11 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		move_and_slide()
 		grounded = is_on_floor()
 		return {"shots": []}
+	if in_plane:
+		global_position += velocity * dt
+		if input.has(NetInput.JUMP):
+			leave_plane()
+		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	if chute:
 		# Coming down slowly, steered across with the movement keys; no shooting until landed.
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
@@ -394,7 +404,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 1 if chute else 0, [1 if knocked else 0, revive]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else 0), [1 if knocked else 0, revive]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -414,6 +424,7 @@ func set_state(s: Array) -> void:
 	armor = gear[0]
 	helmet = gear[1]
 	chute = s[S_CHUTE] == 1
+	in_plane = s[S_CHUTE] == 2
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
@@ -437,6 +448,13 @@ func set_stance(st: int) -> void:
 func settle_from(before: Vector3) -> void:
 	var err := before - global_position
 	_smooth = (_smooth + err) if err.length() < 2.0 else Vector3.ZERO
+
+
+## Out of the plane: under a parachute from here, keeping a little of its speed.
+func leave_plane() -> void:
+	in_plane = false
+	chute = true
+	velocity = Vector3(velocity.x, 0.0, velocity.z) * PLANE_CARRY
 
 
 ## The parachute's canopy over the body while coming down (seen by everyone, and by the player
@@ -492,6 +510,7 @@ func respawn(at: Vector3) -> void:
 	armor = 0.0
 	helmet = 0.0
 	chute = false
+	in_plane = false
 	knocked = false
 	revive = 0.0
 	alive = true
@@ -516,7 +535,7 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
-	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden
+	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
 	var tpp_want := 1.0 if third_person and alive and weapon.ads < 0.4 and not camera_held else 0.0
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
@@ -547,7 +566,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
-		viewmodel.visible = alive and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
+		viewmodel.visible = alive and not in_plane and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
 	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it

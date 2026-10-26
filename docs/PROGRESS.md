@@ -3334,3 +3334,34 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The soldier preview showed the bare head right, but **the goggles stayed floating above the hair**: they belong to the head's surface, not the helmet's.
 - The vest cannot go either: the plate carrier is painted into the uniform's own texture (`sm002_equipment` is only the headset wire and pouches).
 - Not kept (no commit of it). It needs the goggles cut out of the head mesh, or another avatar with the helmet whole.
+
+### Oct 26 — Combat operations start in a plane (PUBG's)
+
+- A round no longer starts with everyone already under parachutes over their team's half. **Everyone boards a plane** (`_drop_in`):
+  - It crosses the fighting area 90 m up at 32 m/s, from 40 m before one edge to 40 m past the other, in a direction of the round's, passing near the middle.
+  - Riders are carried behind and above it (9 m up, 38 m back: a first-person view sees the plane ahead and the district below).
+  - They are unseen, cannot shoot, and their weapon is put away. On boarding the view turns the way it flies, 0.3 rad down.
+- **JUMP** leaves it under a parachute, keeping a quarter of its speed (`NetPlayer.leave_plane`).
+  - Bots jump each at its own point, 15–80% along the path (seeded by the round).
+  - Anyone still aboard when it leaves the area is put out. The plane goes a while after.
+- The plane is in the match state ([from, velocity, start tick, end tick]; 10 → 11 entries), so clients draw it and predict their own ride.
+  - A player's parachute field carries 2 for "in the plane".
+  - PROTOCOL 14 → 15.
+- `PlaneModel`: a grey four-engined high-wing transport from boxes and cylinders, about 30 m long, drawn where the plane is now.
+- The hint at the bottom says "اقفز للنزول [⬆]" (Space on a keyboard).
+- OP test, the drop's checks replaced:
+  - the round starts with everyone in the plane, 96 m up;
+  - the client has the plane and sees itself aboard;
+  - it carries the riders about 32 m a second;
+  - jump: out under a parachute;
+  - bots jump along the way (43% flown);
+  - nobody aboard by the time it leaves (66%);
+  - the parachute brings the player down to land.
+  - OP 40/0 on the town and Riyadh.
+- First shots: the seat was 16 m back, so the wing filled half the view, and the pistol was still in the hands. Moved back and up; the weapon hidden aboard.
+- tools/match_showcase.gd: the player looks the plane's way while aboard (its bot would otherwise look down).
+- Shots: docs/shots/plane_before.png (the old start, under a parachute) and docs/shots/plane_after.png (the plane ahead over Riyadh, the jump hint).
+- Not done: the plane's path on the map, a steered free fall before the parachute, following a teammate's jump.
+- Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 40/0, OP on Riyadh 40/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

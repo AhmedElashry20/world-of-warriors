@@ -345,6 +345,7 @@ match.level_up,LEVEL UP!,مستوى جديد!
 range.final_kill_you,You killed {victim},قتلت {victim}
 item.helmet,helmet,خوذة
 item.crate,crate,صندوق
+range.plane_jump,Jump to drop [{key}],اقفز للنزول [{key}]
 range.red_zone,Red zone: shelling soon — get under a roof!,منطقة حمرا: قصف جاي — ادخل تحت سقف!
 settings.touch_size,Button size,حجم الأزرار
 settings.touch_opacity,Button opacity,شفافية الأزرار

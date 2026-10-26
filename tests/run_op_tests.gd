@@ -11,6 +11,7 @@ var _failures: PackedStringArray = []
 var _checks := 0
 ## The client holds USE while this is set.
 var _use_client := false
+var _jump_client := false
 
 
 func _initialize() -> void:
@@ -30,9 +31,27 @@ func _run() -> void:
 	if not playing:
 		_finish()
 		return
-	# The drop: everyone starts high over the area under a parachute and comes down.
+	# The drop (PUBG's): everyone starts in a plane crossing the area high up; the client jumps
+	# when it likes and comes down under a parachute; bots jump along the way; nobody is left
+	# aboard once the plane leaves the area.
 	var flyer: Node = server.players[client.multiplayer.get_unique_id()]
-	check(flyer.chute and flyer.global_position.y > 50.0, "the round starts under a parachute high over the area (%.0f m up)" % flyer.global_position.y)
+	var aboard: bool = server.players.values().all(func(p: Node) -> bool: return p.in_plane)
+	check(aboard and flyer.global_position.y > 50.0 and not server.plane.is_empty(), "the round starts with everyone in the plane, high over the area (%.0f m up)" % flyer.global_position.y)
+	var seen_plane := await _wait_until(func() -> bool: return not client.plane.is_empty() and client.local_player.in_plane, 2.0)
+	check(seen_plane, "the client has the plane and sees itself aboard")
+	var p0: Vector3 = flyer.global_position
+	await _seconds(1.0)
+	var moved: float = Vector2(flyer.global_position.x - p0.x, flyer.global_position.z - p0.z).length()
+	check(flyer.in_plane and moved > server.PLANE_SPEED * 0.7 and moved < server.PLANE_SPEED * 1.3, "it carries the riders along (%.0f m in a second)" % moved)
+	_jump_client = true
+	var jumped := await _wait_until(func() -> bool: return not flyer.in_plane, 2.0)
+	_jump_client = false
+	check(jumped and flyer.chute, "jump: out of the plane under a parachute")
+	var bots_out := await _wait_until(func() -> bool:
+		return server.players.keys().any(func(i: int) -> bool: return i < 0 and not server.players[i].in_plane) and server.plane_share() < 1.0, 30.0)
+	check(bots_out, "bots jump along the way (%.0f%% of it flown)" % (server.plane_share() * 100.0))
+	var all_out := await _wait_until(func() -> bool: return server.players.values().all(func(p: Node) -> bool: return not p.in_plane), 30.0)
+	check(all_out and server.plane_share() <= 1.05, "by the time the plane leaves the area nobody is aboard (%.0f%%)" % (server.plane_share() * 100.0))
 	var landed := await _wait_until(func() -> bool: return not flyer.chute, 40.0)
 	check(landed and flyer.global_position.y < 40.0, "the parachute brings the player down to land (%.1f m)" % flyer.global_position.y)
 	var z: ShrinkingZone = server.zone
@@ -290,6 +309,8 @@ func _make_side(side_name: String, mode: String, port: int, map: String) -> Node
 		var f := NetInput.new()
 		if side_name == "Client" and _use_client:
 			f.buttons = NetInput.USE
+		if side_name == "Client" and _jump_client:
+			f.buttons |= NetInput.JUMP
 		return f
 	vp.add_child(r)
 	return r

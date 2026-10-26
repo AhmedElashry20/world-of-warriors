@@ -44,6 +44,12 @@ func _run() -> void:
 			var idle := NetInput.new()
 			idle.yaw = me.yaw
 			return idle
+		# Aboard the plane: looking the way it flies, a little down (the brain would jump).
+		if me.in_plane and not r.plane.is_empty():
+			var ride := NetInput.new()
+			ride.yaw = atan2(-(r.plane[1] as Vector3).x, -(r.plane[1] as Vector3).z)
+			ride.pitch = r.PLANE_LOOK_PITCH
+			return ride
 		return brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, patrol, route)
 	r.kill_feed.connect(func(k: int, v: int, head: bool) -> void:
 		print("  MATCH kill %d -> %d%s" % [k, v, " (head)" if head else ""]))
