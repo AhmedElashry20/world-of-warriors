@@ -245,7 +245,6 @@ func _draw() -> void:
 	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
 	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
-	clip_contents = full
 	if full:
 		# The whole imaged area fills the square, north up; zoomed and moved by the player.
 		var tex_size := Vector2(_tex.get_width(), _tex.get_height())

@@ -3548,3 +3548,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, MATCH on Riyadh 25/0,
   OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
   autoplay PASS, autoplay with --wow-touch PASS.
+
+### Oct 26 — Two bugs of today's own making, found measuring on the phone
+
+1. **The minimap's picture spread over half the screen.** The whole-map zoom step (a6d494e) set `clip_contents = full`, which switched the minimap's clipping off whenever it was small. It had always been on (`_ready`).
+   - Its picture, drawn round the player at the minimap's scale, then covered the right of the screen with outlined buildings.
+   - Seen on the owner's phone at the start of a Riyadh match; reproduced on the computer (docs/shots/minimap_clip_before.png) and gone with the line removed (docs/shots/minimap_clip_after.png).
+   - It was on the phone from the 22:43 install. The owner's earlier note, "buildings like glass, seeing inside", came before it, so it is not that note's cause.
+   - No test checks a picture; the shots are the check.
+2. **The logo screen sent a launch straight into a match back to the lobby.** With `--wow-host` / `--wow-join` GameState goes to the match while the splash, seeing an argument, went to the lobby after it.
+   - Every match screenshot tool wrote nothing (none taken between the splash's commit and this). Not the phone, which launches without arguments.
+   - The splash now leaves such a launch alone.
+- Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
+  --wow-touch PASS; the menu, boot and match shot tools all write their shots (3 match shots).

@@ -14,6 +14,11 @@ func _ready() -> void:
 	theme = UITheme.get_theme()
 	# (--wow-boot-shots=<dir>: shown as on a plain launch, and photographed.)
 	if not GameState.cli.is_empty() and not GameState.cli.has("boot-shots"):
+		# A launch straight into a match (--wow-host / --wow-join / --wow-server): GameState is
+		# already on its way there; going to the lobby would undo it (it did: no match shots).
+		if not GameState.net_launch.is_empty():
+			_done = true
+			return
 		_leave.call_deferred()
 		return
 	var name_l := UIKit.label("game.title", &"Title")
