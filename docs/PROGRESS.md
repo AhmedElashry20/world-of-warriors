@@ -3477,3 +3477,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
   autoplay PASS, autoplay with --wow-touch PASS.
+
+### Oct 26 — The owner's notes (3): a lobby as CoD's and PUBG's
+
+- "The opening screen feels lacking, not like PUBG or Call of Duty." Their lobbies were recorded (docs/REFERENCE_GAMES.md). The title screen (a title and five buttons over a drawn desert) is now a lobby:
+  - **In the middle, the player's soldier in a lit place** (`LobbyStage`, its own 3D world in a SubViewport):
+    - the Rocketbox soldier in team 0's uniform, at ease with the rifle at the low ready, a little turned towards the camera;
+    - on gravelly sand, before a plastered mud-brick wall with its crenellations (the cities' textures), three date palms over it, crates by it;
+    - a dusk sky, a low warm sun from behind, a cool fill and a soft warm key light on the soldier.
+  - Top left the player's card (a badge with the initial, the name and the level of the latest good save, "محارب جديد" without one). Top right settings, language, quit (on a computer).
+  - Down the right the modes (team match, operation, landmark, Domination, Kill Confirmed, Hardpoint).
+  - Bottom left the chosen mode and map ("مباراة فرق · الرياض — الديرة", the map changed with "الخريطة ◂") and a big yellow **"انطلاق"**: that mode on that map in one tap.
+  - The choice is kept in the settings ([lobby] mode, map).
+  - On the left: the warrior's life (new game, continue) and "كل مباريات الأونلاين" (the full list as before).
+  - Laid out left to right in both languages, as theirs are; a shade down the sides and the foot keeps the writing readable.
+- **Fixed on the way:**
+  - the soldier first had his back to the camera (the model faces -Z);
+  - the fog washed the scene to one orange-brown, the plain wall too: thinned, the cities' plaster put on;
+  - the open panel (the full list, settings, saves) sat in the row and pushed the modes off the screen; it is now centred over everything.
+- tools/menu_showcase.gd also saves the lobby itself (menu_lobby.png) before opening the full list.
+- Shots: docs/shots/lobby_before.png (the old title screen), docs/shots/lobby_after.png (the lobby), docs/shots/lobby_all_matches.png (the full list open over it).
+- Still to do for the opening: a logo screen and a loading screen with a picture and a bar, as theirs.
+- Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay PASS,
+  autoplay with --wow-touch PASS.

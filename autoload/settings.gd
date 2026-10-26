@@ -53,6 +53,9 @@ var touch_fire_mode: int = 0
 ## Gyroscope aiming (PUBG Mobile's): 0 off, 1 while aiming down the sights, 2 always; and how far
 ## the view turns for a turn of the phone (1: as far as the phone).
 var touch_gyro: int = 0
+## The lobby's choice for "Go": the match mode and the map (a city district, or the town).
+var lobby_mode: String = "tdm"
+var lobby_map: String = "riyadh"
 var touch_gyro_sensitivity: float = 1.0
 ## Sensitivity presets (as Call of Duty Mobile's low / medium / high): the look speed, the look
 ## speed while aiming, the turn acceleration and the look speed while firing, set together.
@@ -109,6 +112,8 @@ func load_settings() -> void:
 	touch_turn_accel = clampf(_num(cf.get_value("touch", "turn_accel", touch_turn_accel), touch_turn_accel), 0.0, 1.0)
 	touch_fire_mode = clampi(int(_num(cf.get_value("touch", "fire_mode", touch_fire_mode), touch_fire_mode)), 0, 2)
 	touch_gyro = clampi(int(_num(cf.get_value("touch", "gyro", touch_gyro), touch_gyro)), 0, 2)
+	lobby_mode = String(cf.get_value("lobby", "mode", lobby_mode))
+	lobby_map = String(cf.get_value("lobby", "map", lobby_map))
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
 
@@ -139,6 +144,8 @@ func save_settings() -> void:
 	cf.set_value("touch", "turn_accel", touch_turn_accel)
 	cf.set_value("touch", "fire_mode", touch_fire_mode)
 	cf.set_value("touch", "gyro", touch_gyro)
+	cf.set_value("lobby", "mode", lobby_mode)
+	cf.set_value("lobby", "map", lobby_map)
 	cf.set_value("touch", "gyro_sensitivity", touch_gyro_sensitivity)
 	cf.set_value("touch", "fire_sensitivity", touch_fire_sensitivity)
 	cf.save(PATH)
@@ -223,6 +230,10 @@ func set_value(key: String, value: Variant) -> void:
 			touch_turn_accel = clampf(float(value), 0.0, 1.0)
 		"touch_fire_mode":
 			touch_fire_mode = clampi(int(value), 0, 2)
+		"lobby_mode":
+			lobby_mode = String(value)
+		"lobby_map":
+			lobby_map = String(value)
 		"touch_gyro":
 			touch_gyro = clampi(int(value), 0, 2)
 		"touch_gyro_sensitivity":

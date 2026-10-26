@@ -336,6 +336,14 @@ mode.dom,Domination,سيطرة
 mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
 mode.cp,Landmark,المَعلم
+lobby.go,GO,انطلاق
+lobby.life,The warrior's life,حياة المحارب
+lobby.all_matches,All online matches,كل مباريات الأونلاين
+lobby.map_next,Map ▸,الخريطة ◂
+lobby.modes,Modes,الأطوار
+lobby.new_warrior,New warrior,محارب جديد
+lobby.level,Level {n},المستوى {n}
+lobby.town,The town,البلدة
 range.killcam,KILLCAM,لقطة القتل
 range.final_killcam,FINAL KILLCAM,لقطة القتل الأخيرة
 range.final_kill,{killer} killed {victim},{killer} قتل {victim}

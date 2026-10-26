@@ -1,5 +1,6 @@
 extends Control
-## Title screen: new game, continue, online range, settings, language and quit, with a save-slot picker.
+## The lobby: a match in one tap ("Go": the chosen mode on the chosen map), the warrior's life (new
+## game, continue, with a save-slot picker), the full list of online matches, settings, language.
 
 var _content: PanelContainer
 var _continue: Button
@@ -27,55 +28,157 @@ func _ready() -> void:
 	_refresh()
 
 
-func _build() -> void:
-	var backdrop := MenuBackdrop.new()
-	add_child(UIKit.full_rect(backdrop))
-	Settings.changed.connect(backdrop.queue_redraw)
-	var m := UIKit.full_rect(UIKit.margin(64, 56))
-	add_child(m)
-	var row := UIKit.hbox(40)
-	m.add_child(row)
+## The lobby (as Call of Duty Mobile's and PUBG Mobile's): the soldier standing in the middle of a
+## lit place; the profile top left, settings and language top right; the modes down the right;
+## the chosen mode and map, and a big "Go", bottom left; the warrior's life (new / continue) and
+## the full online list on the left. Laid out left to right in both languages, as theirs are.
+const LOBBY_MODES := [["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
+var _chosen: Label
+var _go: Button
 
-	var col := UIKit.vbox(12)
-	col.custom_minimum_size.x = 340
-	row.add_child(col)
-	col.add_child(UIKit.label("game.eyebrow", &"Eyebrow"))
+
+func _build() -> void:
+	add_child(UIKit.full_rect(LobbyStage.new()))
+	# A shade at the left and the bottom, so the writing reads over the scene.
+	var shade := MenuShade.new()
+	add_child(UIKit.full_rect(shade))
+	var frame := UIKit.full_rect(UIKit.margin(28, 22))
+	frame.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	add_child(frame)
+	var cols := UIKit.hbox(24)
+	frame.add_child(cols)
+
+	# The left: profile, the warrior's life, the version; "Go" at the bottom.
+	var left := UIKit.vbox(10)
+	left.custom_minimum_size.x = 330
+	cols.add_child(left)
+	left.add_child(_profile_card())
 	var title := UIKit.label("game.title", &"Title")
-	title.add_theme_font_size_override("font_size", 64)
-	col.add_child(title)
-	var tag := UIKit.label("game.tagline", &"Caption")
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tag.custom_minimum_size.x = 340
-	col.add_child(tag)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 20
-	col.add_child(gap)
-	col.add_child(UIKit.button("menu.new_game", func() -> void: _show_slots("new"), &"Primary"))
+	title.add_theme_font_size_override("font_size", 40)
+	left.add_child(title)
+	left.add_child(UIKit.label("lobby.life", &"Eyebrow"))
+	var life := UIKit.hbox(8)
+	left.add_child(life)
+	var new_b := UIKit.button("menu.new_game", func() -> void: _show_slots("new"))
+	new_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	life.add_child(new_b)
 	_continue = UIKit.button("menu.continue", func() -> void: _show_slots("load"))
-	col.add_child(_continue)
-	col.add_child(UIKit.button("menu.range", _show_range))
-	col.add_child(UIKit.button("menu.settings", _show_settings))
+	_continue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	life.add_child(_continue)
+	left.add_child(UIKit.button("lobby.all_matches", _show_range, &"Ghost"))
+	left.add_child(UIKit.spacer())
+	_chosen = UIKit.label("", &"Body", false)
+	_chosen.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_chosen.add_theme_constant_override("outline_size", 5)
+	var pick := UIKit.hbox(8)
+	pick.add_child(_chosen)
+	pick.add_child(UIKit.button("lobby.map_next", _next_map, &"Ghost"))
+	left.add_child(pick)
+	_go = UIKit.button("lobby.go", _go_now, &"Primary")
+	_go.custom_minimum_size = Vector2(300, 74)
+	_go.add_theme_font_size_override("font_size", 32)
+	left.add_child(_go)
+
+	# The middle is the soldier.
+	cols.add_child(UIKit.spacer())
+
+	# The right: settings and language at the top, the modes under them, the version at the foot.
+	var right := UIKit.vbox(8)
+	right.custom_minimum_size.x = 250
+	cols.add_child(right)
+	var tools := UIKit.hbox(8)
+	tools.alignment = BoxContainer.ALIGNMENT_END
+	right.add_child(tools)
+	tools.add_child(UIKit.button("menu.settings", _show_settings, &"Ghost"))
 	_lang = UIKit.button("", _toggle_language, &"Ghost")
 	_lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	col.add_child(_lang)
+	tools.add_child(_lang)
 	if OS.has_feature("pc"):
-		col.add_child(UIKit.button("menu.quit", func() -> void: get_tree().quit(), &"Ghost"))
-	col.add_child(UIKit.spacer())
-	col.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")) + " · Milestone B", &"Caption", false))
-
-	row.add_child(UIKit.spacer())
+		tools.add_child(UIKit.button("menu.quit", func() -> void: get_tree().quit(), &"Ghost"))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 30
+	right.add_child(gap)
+	right.add_child(UIKit.label("lobby.modes", &"Eyebrow"))
+	var group := ButtonGroup.new()
+	for pair: Array in LOBBY_MODES:
+		var mode_id: String = pair[0]
+		var b := UIKit.button(pair[1], func() -> void:
+			Settings.set_value("lobby_mode", mode_id), &"Ghost")
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = Settings.lobby_mode == mode_id
+		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+		right.add_child(b)
+	right.add_child(UIKit.spacer())
+	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")) + " · Milestone B", &"Caption", false))
+	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
+	# pushed the modes off the screen.
+	var over := CenterContainer.new()
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UIKit.full_rect(over))
 	_content = UIKit.panel()
 	_content.custom_minimum_size.x = 460
-	_content.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_content.visible = false
-	row.add_child(_content)
+	over.add_child(_content)
 	# A command-line launch can leave this scene before the deferred call runs.
-	var first := col.get_child(4) as Button
-	(func() -> void: if first.is_inside_tree(): first.grab_focus()).call_deferred()
+	(func() -> void: if _go.is_inside_tree(): _go.grab_focus()).call_deferred()
+
+
+## The player's card: a badge with the initial, the name and the level of the latest good save
+## (a new warrior without one).
+func _profile_card() -> Control:
+	var card := UIKit.panel()
+	var row := UIKit.hbox(10)
+	card.add_child(row)
+	var best := {}
+	for s in GameState.saves.list_slots():
+		if s["ok"]:
+			best = s["summary"]
+			break
+	var name := str(best.get("name", tr("lobby.new_warrior")))
+	var badge := Label.new()
+	badge.text = name.substr(0, 1)
+	badge.custom_minimum_size = Vector2(46, 46)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_theme_font_size_override("font_size", 26)
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color("c8963e")
+	bs.set_corner_radius_all(23)
+	badge.add_theme_stylebox_override("normal", bs)
+	row.add_child(badge)
+	var col := UIKit.vbox(2)
+	row.add_child(col)
+	col.add_child(UIKit.label(name, &"Body", false))
+	col.add_child(UIKit.label(Loc.fmt("lobby.level", {"n": int(best.get("level", 1))}), &"Caption", false))
+	return card
+
+
+func _next_map() -> void:
+	var maps: Array = ["town"] + CityMap.CITIES
+	Settings.set_value("lobby_map", maps[(maps.find(Settings.lobby_map) + 1) % maps.size()])
+
+
+func _go_now() -> void:
+	_launch_range("host", "", Settings.lobby_map, Settings.lobby_mode)
+
+
+func _map_name(map: String) -> String:
+	if map == "town":
+		return tr("lobby.town")
+	var data := CityMap.load_data(map)
+	if data.is_empty():
+		return map
+	return "%s — %s" % [data["city_ar"], data["district_ar"]] if TranslationServer.get_locale().begins_with("ar") else "%s — %s" % [data["city"], data["district"]]
 
 
 func _refresh() -> void:
 	_lang.text = "English" if Settings.language == "ar" else "العربية"
+	var mode_key := "mode.tdm"
+	for pair: Array in LOBBY_MODES:
+		if pair[0] == Settings.lobby_mode:
+			mode_key = pair[1]
+	_chosen.text = "%s · %s" % [tr(mode_key), _map_name(Settings.lobby_map)]
 	var any_ok := false
 	for s in GameState.saves.list_slots():
 		any_ok = any_ok or s["ok"]

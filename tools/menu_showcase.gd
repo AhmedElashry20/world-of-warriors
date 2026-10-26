@@ -32,6 +32,7 @@ func _run() -> void:
 		print("MENU SHOT DONE")
 		get_tree().quit()
 		return
+	get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_lobby.png"))
 	menu._show_range()
 	await get_tree().create_timer(0.8).timeout
 	await get_tree().process_frame
