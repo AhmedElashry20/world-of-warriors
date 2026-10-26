@@ -1167,18 +1167,40 @@ func landmark_sides(p: Vector2) -> Array:
 	return best
 
 
-## Street points LANDMARK_NEAR..LANDMARK_FAR metres from `p` as the crow flies, each team's on its
-## own side of it along the district's longer side: [[team 0's], [team 1's]].
+## Each team's spawns for a landmark at `p` where no split keeps every walk under LANDMARK_WALK
+## (Masmak): street points LANDMARK_NEAR..LANDMARK_FAR metres off as the crow flies, the two teams
+## either side of a line through it turned (in 16 steps) to make their average walks the most
+## alike, the shorter of two such the better. (Split along the district's longer side, Masmak's
+## teams walked 265 and 219 m on average, and the bots were late now and then.)
 func landmark_sides_straight(p: Vector2) -> Array:
-	var long_x := play_half().x >= play_half().y
-	var sides: Array = [[], []]
+	var goal := Vector3(p.x, 0.1, p.y)
+	var pts: Array = []
 	for w in waypoints:
 		var d := Vector2(w.x, w.z).distance_to(p)
 		if d > LANDMARK_NEAR and d < LANDMARK_FAR:
-			var along := (w.x - p.x) if long_x else (w.z - p.y)
+			pts.append([w, walk_length(w, goal)])
+	var best: Array = [[], []]
+	var best_score := INF
+	for k in 16:
+		var dir := Vector2.from_angle(k * PI / 16.0)
+		var sides: Array = [[], []]
+		var walks := [0.0, 0.0]
+		for e: Array in pts:
+			var w: Vector3 = e[0]
+			var along := dir.dot(Vector2(w.x, w.z) - p)
 			if absf(along) > LANDMARK_NEAR * 0.5:
-				sides[0 if along < 0.0 else 1].append(w)
-	return sides
+				var t := 0 if along < 0.0 else 1
+				sides[t].append(w)
+				walks[t] += e[1]
+		if (sides[0] as Array).size() < 3 or (sides[1] as Array).size() < 3:
+			continue
+		var m0: float = walks[0] / sides[0].size()
+		var m1: float = walks[1] / sides[1].size()
+		var score := absf(m0 - m1) + maxf(m0, m1) * 0.25
+		if score < best_score:
+			best_score = score
+			best = sides
+	return best
 
 
 ## Metres along `route` from `a` to `b`.

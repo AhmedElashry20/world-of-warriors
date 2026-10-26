@@ -194,15 +194,14 @@ From the lobby to the late game; a frame every 5 s looked at. The recording stay
 
 Done since the list was made: sensitivity presets and gyroscope aiming (the gyroscope's directions still to be checked on the phone); the landmark mode, a first piece of the owner's idea (Riyadh: before Masmak's gate).
 
-From the whole PUBG round (most needed first, by what our combat operation lacks):
+From the whole PUBG round (most needed first, by what our combat operation lacks). Done on Oct 26:
+players left and your kills, the circle's banner; the nearby list; the death crate; smoke grenades;
+the plane at the start. Climbing over a wall or onto a container was there already (jump at it).
 
-1. Players left and own kills always at the top left; the circle's countdown banner and the clock under the minimap.
-2. A "nearby" list of the items underfoot, tap to take, ammo picked up by itself; a crate of everything a killed player had.
-3. Climbing over a low wall or onto a container (a vault button by the obstacle).
-4. Vehicles: a car to drive on the city's roads (enter, gas, brake, get off), several seats.
-5. The start: a plane over the district, jump when you choose, a steered fall with the height shown.
-6. Smoke grenades.
-7. Backpack and helmet levels, seen on the soldier.
-8. After the match: a rank card and the team on a stage.
-9. Combat operations: an inventory panel (attachment slots, a backpack grid) and a buy station.
-10. The owner's idea, further: several control points at a city's landmarks, then the war mode in his GDD.
+1. The plane's path on the map; a steered free fall before the parachute; following a teammate's jump.
+2. Ammo picked up by walking over it.
+3. Vehicles: a car to drive on the city's roads (enter, gas, brake, get off), several seats.
+4. Backpack and helmet levels, seen on the soldier (the helmet tried: the avatar's goggles are part of its head).
+5. After the match: a rank card and the team on a stage.
+6. Combat operations: an inventory panel (attachment slots, a backpack grid) and a buy station.
+7. The owner's idea, further: several control points at a city's landmarks, then the war mode in his GDD.

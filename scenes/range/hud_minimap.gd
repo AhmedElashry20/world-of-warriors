@@ -233,6 +233,21 @@ func _draw() -> void:
 		draw_arc(xf * to_pixel(Vector3(z.centre.x, 0, z.centre.y), _corner, _px), z.radius * per_m, 0.0, TAU, 96, Color(0.45, 0.7, 1.0, 0.9), 2.0)
 		if z.state == ShrinkingZone.State.WAITING:
 			draw_arc(xf * to_pixel(Vector3(z.next_centre.x, 0, z.next_centre.y), _corner, _px), z.next_radius * per_m, 0.0, TAU, 96, Color(1, 1, 1, 0.85), 1.5)
+	# The plane at a combat operation's start (PUBG's): its path dashed across the map, and where it
+	# is now as a small arrow.
+	var pl: Array = session.get("plane") if session.get("plane") != null else []
+	if not pl.is_empty():
+		var from: Vector3 = pl[0]
+		var vel: Vector3 = pl[1]
+		var to := from + vel * (float(int(pl[3]) - int(pl[2])) / Engine.physics_ticks_per_second)
+		var a2 := xf * to_pixel(from, _corner, _px)
+		var b2 := xf * to_pixel(to, _corner, _px)
+		draw_dashed_line(a2, b2, Color(1, 1, 1, 0.8), 2.0, 8.0)
+		var now3: Vector3 = session.plane_position()
+		var at2 := xf * to_pixel(now3, _corner, _px)
+		var fwd := (b2 - a2).normalized()
+		var side := fwd.orthogonal()
+		draw_colored_polygon(PackedVector2Array([at2 + fwd * 9.0, at2 - fwd * 6.0 + side * 6.0, at2 - fwd * 3.0, at2 - fwd * 6.0 - side * 6.0]), Color(1, 0.86, 0.45))
 	# Domination's flags: a disc in the holder's colour with the letter.
 	var dm: Domination = session.get("dom")
 	if dm:

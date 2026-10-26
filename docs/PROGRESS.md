@@ -3365,3 +3365,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 40/0, OP on Riyadh 40/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — The plane's path on the map; Masmak's spawns evened out
+
+- **The plane on the map** (PUBG's): while it flies, the minimap (and the whole map, the same drawing) shows its path dashed from end to end and a small yellow arrow where it is now (`HudMinimap`, from the match state's plane).
+  - Shots: docs/shots/plane_path_before.png (no path) and docs/shots/plane_path_after.png (the dashed line through the player's arrow, the plane's arrow ahead).
+- **Masmak's spawns.** CP on Riyadh failed "bots make their way to the landmark (nearest bot 55 m)" in the full run (the minimap change does not touch bots); alone 1 in 4 more (22 m).
+  - Its fallback split, along the district's longer side, had the teams walking 265 and 219 m on average.
+  - The fallback now turns the split line too (16 steps) and takes the one with the most alike, shortest walks (`landmark_sides_straight`): 203 and 206 m.
+  - CP on Riyadh 5 in 5 alone, then 11/0 in the full run. The other districts keep their balanced split.
+- Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 40/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
+  CP on Cairo, Dubai, Damascus and Abu Dhabi 10/0, on the town 9/0; autoplay with --wow-touch PASS.
