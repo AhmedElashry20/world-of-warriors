@@ -40,13 +40,25 @@ func _run() -> void:
 		bad = bad or (String(lm["ar"]) + String(lm["en"])).to_lower().contains(word)
 	check(not bad, "the landmark is not a mosque")
 	var sp: Array = server._cp_spawns()
-	var far := 0.0
-	for t in 2:
-		for q: Vector3 in sp[t]:
-			far = maxf(far, Vector2(q.x, q.z).distance_to(zone))
 	# (The town is small: its own spawns at its gates are 70 m from the square.)
 	if server.map is CityMap:
-		check(sp[0].size() >= 3 and sp[1].size() >= 3 and far < server.CP_SPAWN_FAR, "each team spawns near it, on its own side (%d and %d places, the furthest %.0f m)" % [sp[0].size(), sp[1].size(), far])
+		var city: CityMap = server.map
+		var goal := Vector3(zone.x, 0.1, zone.y)
+		var mean := [0.0, 0.0]
+		var longest := 0.0
+		for t in 2:
+			for q: Vector3 in sp[t]:
+				var wl := city.walk_length(q, goal)
+				mean[t] += wl / maxf((sp[t] as Array).size(), 1.0)
+				longest = maxf(longest, wl)
+		if lm.get("balanced", false):
+			check(sp[0].size() >= 3 and sp[1].size() >= 3 and longest < CityMap.LANDMARK_WALK and absf(mean[0] - mean[1]) < 30.0, "each team spawns near it, on its own side, as long a walk (%d and %d places, %.0f and %.0f m on average, the longest %.0f m)" % [sp[0].size(), sp[1].size(), mean[0], mean[1], longest])
+		else:
+			var far := 0.0
+			for t in 2:
+				for q: Vector3 in sp[t]:
+					far = maxf(far, Vector2(q.x, q.z).distance_to(zone))
+			check(sp[0].size() >= 3 and sp[1].size() >= 3 and far < CityMap.LANDMARK_FAR, "no even split by the walk: each team spawns near it on its side as the crow flies (%d and %d places, the furthest %.0f m; %.0f and %.0f m' walk on average)" % [sp[0].size(), sp[1].size(), far, mean[0], mean[1]])
 	var synced := await _wait_until(func() -> bool: return client.hardpoint != null and client.hardpoint.position().is_equal_approx(zone), 2.0)
 	check(synced and client.tdm.limit() == server.HP_LIMIT and String(client.landmark()["ar"]) == String(lm["ar"]), "the client has the zone, the limit (%d) and the landmark's name" % client.tdm.limit())
 	# Keep everyone else out of the zone: the checks measure one player holding it.
@@ -85,9 +97,8 @@ func _run() -> void:
 	# It stays where it is (a Hardpoint zone would have moved on by now).
 	await _seconds(1.0)
 	check(server.hardpoint.position().is_equal_approx(zone) and client.hardpoint.position().is_equal_approx(zone) and server.hardpoint.index == 0, "it never moves on")
-	# The bots go for it (holding their fire: this measures where they go). 90 s: the spawns are
-	# 55-110 m off as the crow flies, and Masmak's one gate faces north-west, so a team starting
-	# east of it walks round the fort, about 200 m (traced: none blocked, on their way at 60 s).
+	# The bots go for it (holding their fire: this measures where they go). 60 s with spawns as long
+	# a walk away on both sides; 90 s without (Masmak: a team walks round the fort, about 200 m).
 	me.global_position = server._team_spawn(team)
 	foe.global_position = server._team_spawn(m.team_of(foe_id))
 	server.bots_passive = false
@@ -97,7 +108,7 @@ func _run() -> void:
 			var o: Node = server.players[id]
 			if id < 0 and o.alive and Vector2(o.global_position.x, o.global_position.z).distance_to(zone) < Hardpoint.RADIUS:
 				return true
-		return false, 90.0)
+		return false, 60.0 if lm.get("balanced", true) else 90.0)
 	var nearest := INF
 	for id in server.players:
 		if id < 0:

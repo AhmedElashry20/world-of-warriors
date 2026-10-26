@@ -1067,6 +1067,7 @@ const POST_SIZE := 0.3
 const LANDMARK_STREET := 30.0
 const LANDMARK_NEAR := 55.0
 const LANDMARK_FAR := 110.0
+const LANDMARK_WALK := 150.0
 var _landmark: Dictionary = {}
 var _landmark_done := false
 func landmark() -> Dictionary:
@@ -1117,17 +1118,58 @@ func landmark() -> Dictionary:
 		if street > LANDMARK_STREET and not at_door:
 			continue
 		var sides := landmark_sides(spot)
+		var balanced := (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3
+		# No even split by the walk (Masmak, on the district's south edge: nothing south of it,
+		# and the streets north-east of the fort 170 m and more round it to the gate): each team on
+		# its side along the district's longer side, as the crow flies.
+		if not balanced:
+			sides = landmark_sides_straight(spot)
 		if (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3:
-			_landmark = {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides}
+			_landmark = {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides, "balanced": balanced}
 			break
 	return _landmark
 
 
-## Street points LANDMARK_NEAR..LANDMARK_FAR metres from `p`, each team's on its own side of it
-## along the district's longer side: [[team 0's], [team 1's]]. (As the crow flies: limiting them by
-## the walk along the streets too left Masmak, Khan al-Tutun and the others without enough on one
-## side. So a team starting behind Masmak walks round it, about 200 m, to its gate.)
+## Each team's spawns for a landmark at `p`: [[team 0's], [team 1's]] street points. Every one is
+## more than LANDMARK_NEAR metres off and at most LANDMARK_WALK metres' walk away along the streets
+## (as the crow flies, 55-110 m off, a team starting behind Masmak walked round the fort to its
+## gate, about 200 m, and came a minute late). The two teams stand on opposite sides of a line
+## through it, the line turned (in 16 steps) to make the two teams' average walk the most alike.
+## Empty sides when there is no such line with three points a side.
 func landmark_sides(p: Vector2) -> Array:
+	var goal := Vector3(p.x, 0.1, p.y)
+	var pts: Array = []
+	for w in waypoints:
+		var d := Vector2(w.x, w.z).distance_to(p)
+		if d > LANDMARK_NEAR and d < LANDMARK_WALK:
+			var walk := walk_length(w, goal)
+			if walk < LANDMARK_WALK:
+				pts.append([w, walk])
+	var best: Array = [[], []]
+	var best_gap := INF
+	for k in 16:
+		var dir := Vector2.from_angle(k * PI / 16.0)
+		var sides: Array = [[], []]
+		var walks := [0.0, 0.0]
+		for e: Array in pts:
+			var w: Vector3 = e[0]
+			var along := dir.dot(Vector2(w.x, w.z) - p)
+			if absf(along) > LANDMARK_NEAR * 0.5:
+				var t := 0 if along < 0.0 else 1
+				sides[t].append(w)
+				walks[t] += e[1]
+		if (sides[0] as Array).size() < 3 or (sides[1] as Array).size() < 3:
+			continue
+		var gap := absf(walks[0] / sides[0].size() - walks[1] / sides[1].size())
+		if gap < best_gap:
+			best_gap = gap
+			best = sides
+	return best
+
+
+## Street points LANDMARK_NEAR..LANDMARK_FAR metres from `p` as the crow flies, each team's on its
+## own side of it along the district's longer side: [[team 0's], [team 1's]].
+func landmark_sides_straight(p: Vector2) -> Array:
 	var long_x := play_half().x >= play_half().y
 	var sides: Array = [[], []]
 	for w in waypoints:
@@ -1137,6 +1179,16 @@ func landmark_sides(p: Vector2) -> Array:
 			if absf(along) > LANDMARK_NEAR * 0.5:
 				sides[0 if along < 0.0 else 1].append(w)
 	return sides
+
+
+## Metres along `route` from `a` to `b`.
+func walk_length(a: Vector3, b: Vector3) -> float:
+	var total := 0.0
+	var at := a
+	for q: Vector3 in route(a, b):
+		total += Vector2(q.x - at.x, q.z - at.z).length()
+		at = q
+	return total
 
 
 static func _never_fought_in(names: String) -> bool:

@@ -564,15 +564,13 @@ func _team_spawn(team: int) -> Vector3:
 	return best
 
 
-## The control point's spawns: the landmark's own (CityMap.landmark: street points 55..110 m from
-## it, each team on its side; the districts' spawns are at their ends, 300 m and more from a
-## landmark in the middle: over a minute's run), or the ones round the middle without a landmark.
+## The control point's spawns: the landmark's own (CityMap.landmark_sides: as long a walk to it on
+## both sides, or as the crow flies where no such split exists; the districts' spawns are at their
+## ends, 300 m and more from a landmark in the middle: over a minute's run).
 const CP_SPAWN_FAR := CityMap.LANDMARK_FAR
 func _cp_spawns() -> Array:
 	var lm := landmark()
-	if lm.has("spawns"):
-		return lm["spawns"]
-	return (map as CityMap).landmark_sides(lm["pos"]) if map is CityMap else [[], []]
+	return lm["spawns"] if lm.has("spawns") else [[], []]
 
 
 ## Who a bot fights: the other team in a team match, the humans otherwise.
@@ -2105,8 +2103,11 @@ func _take_match_xp(xp: int) -> void:
 
 ## The control point's landmark (cp): CityMap.landmark, or the fighting area's middle with the
 ## place's name there when the map has none. The same on every machine (it comes from the map).
+var _fallback_landmark: Dictionary = {}
 func landmark() -> Dictionary:
 	var lm: Dictionary = (map as CityMap).landmark() if map is CityMap else {}
+	if lm.is_empty() and not _fallback_landmark.is_empty():
+		return _fallback_landmark
 	if lm.is_empty():
 		var c := fight_area().get_center()
 		var name: String = (map as CityMap).place_name(c, true) if map is CityMap else ""
@@ -2115,6 +2116,15 @@ func landmark() -> Dictionary:
 		if CityMap._never_fought_in(name.to_lower()):
 			name = ""
 		lm = {"pos": c, "ar": name if name != "" else "الساحة", "en": name if name != "" else "the square"}
+		# Its spawns as a landmark's: as long a walk on both sides, else as the crow flies.
+		if map is CityMap:
+			var city := map as CityMap
+			var sides := city.landmark_sides(c)
+			lm["balanced"] = (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3
+			lm["spawns"] = sides if lm["balanced"] else city.landmark_sides_straight(c)
+		# (Once the map is built: the walk needs its streets.)
+		if not (map is CityMap) or not (map as CityMap).waypoints.is_empty():
+			_fallback_landmark = lm
 	return lm
 
 

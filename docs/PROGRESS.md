@@ -3234,3 +3234,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 134/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 27/0, OP on Riyadh 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Landmark: spawns as long a walk away for both teams
+
+- The landmark mode's spawns were street points 55–110 m off as the crow flies, a team on each side along the district's longer side. A team behind Masmak walked round the fort, about 200 m.
+- Now (`CityMap.landmark_sides`) each spawn is more than 55 m off and **at most 150 m' walk** along the streets (`CityMap.walk_length`). The two teams stand on either side of a line through the landmark, turned in 16 steps to make their average walks the most alike.
+- Where no line gives three a side, the spawns are as before, as the crow flies, rather than dropping the landmark (`landmark_sides_straight`).
+  - Masmak is on the district's south edge, with nothing south of it and the streets north-east of the fort 170 m and more round to its gate. Measured by direction from the gate: north-west 7 points within 150 m' walk, north and north-east none.
+- The fallback (no landmark) gets its spawns the same way, worked out once.
+- What each district gets:
+
+  | District | Landmark | Spawns | Average walk (team 0 / team 1) |
+  |---|---|---|---|
+  | Dubai | Al Fahidi | balanced | 116 / 115 m |
+  | Cairo | **Wekalet Bazar'a**, now a landmark (it was too near the edge for the old sides) | balanced | 139 / 137 m |
+  | Damascus | Khan al-Tutun | balanced | 125 / 103 m |
+  | Abu Dhabi | middle | balanced | 124 / 121 m |
+  | Riyadh | Masmak | as the crow flies | 265 / 219 m |
+- `CityMap.landmark()` takes 2–22 ms in each district (measured); the client works it out too, for the name.
+- CP test: the balance checked where there is one (average walks within 30 m, none over 150 m); bots must reach it in 60 s there, 90 s on Masmak.
+  - Riyadh 11/0 three times; Dubai, Damascus, Cairo, Abu Dhabi 10/0; town 9/0.
+- Shots: docs/shots/landmark_cairo_before.png ("امسك شارع درب الطبلاوي") and docs/shots/landmark_cairo_after.png ("امسك وكالة بازرعة", "مع العدو", 0–12 at 7:10).
+- Tests: unit 134/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0
+  (and 10/0 on Cairo, Dubai, Damascus, Abu Dhabi); autoplay with --wow-touch PASS.
