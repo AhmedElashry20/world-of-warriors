@@ -337,6 +337,13 @@ mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
 mode.cp,Landmark,المَعلم
 lobby.go,GO,انطلاق
+tip.smoke,"A smoke grenade (the can beside the grenade button) hides you from the enemy's eyes, not from bullets.","قنبلة الدخان (العلبة جنب زرار القنبلة) بتخبيك عن عين العدو، مش عن الرصاص."
+tip.crate,A fallen enemy leaves a crate: their vest and helmet as worn as they were.,العدو اللي بيقع بيسيب صندوق: الدرع والخوذة بحالتهم.
+tip.ammo,Walk over an ammo box to fill your spare magazines.,امشي فوق صندوق الذخيرة يملالك المخازن الاحتياطي.
+tip.plane,"Jump from the plane where the dashed line crosses where you want to land.","اقفز من الطيارة عند المكان اللي عاوز تنزل فيه على الخط المتقطع."
+tip.landmark,In Landmark the team alone at the landmark scores a point a second.,في المَعلم الفريق اللي لوحده عند المَعلم بياخد نقطة كل ثانية.
+tip.lean,Lean out from cover to shoot and show less of yourself.,ميل من ورا الساتر عشان تضرب وتبان أقل.
+tip.revive,Stand by a knocked-down teammate to bring them back.,اقف جنب زميلك اللي وقع عشان ترجعه.
 lobby.life,The warrior's life,حياة المحارب
 lobby.all_matches,All online matches,كل مباريات الأونلاين
 lobby.map_next,Map ▸,الخريطة ◂

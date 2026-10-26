@@ -15,6 +15,10 @@ const MAIN_MENU := "res://scenes/main_menu/main_menu.tscn"
 const CREATION := "res://scenes/character_creation/character_creation.tscn"
 const WORLD := "res://scenes/world/test_world.tscn"
 const RANGE := "res://scenes/range/range.tscn"
+const LOADING := "res://scenes/boot/loading.tscn"
+## The loading screen's scene to load and its two lines ({"mode", "place"}).
+var loading_target := ""
+var loading_lines := {}
 
 var cli: Dictionary = {}
 var config: BalanceConfig
@@ -233,6 +237,13 @@ func _check_birthdays() -> void:
 func go_to(scene_path: String) -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file(scene_path)
+
+
+## To `scene_path` by way of the loading screen, which shows `lines` ({"mode", "place"}).
+func go_loading(scene_path: String, lines: Dictionary) -> void:
+	loading_target = scene_path
+	loading_lines = lines
+	go_to(LOADING)
 
 
 ## Accepts user arguments after "--", e.g. `-- --wow-lang=en --wow-autoplay`.

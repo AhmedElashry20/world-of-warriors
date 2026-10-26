@@ -3501,3 +3501,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay PASS,
   autoplay with --wow-touch PASS.
+
+### Oct 26 — The owner's notes (4): a logo at launch and a loading screen
+
+- As Call of Duty Mobile and PUBG Mobile open (docs/REFERENCE_GAMES.md):
+  - **The logo** (`scenes/boot/splash.tscn`, now the main scene): the game's emblem (two crossed swords in a gold ring) and its name on dark, fading in and out over 2.4 s; a tap skips it.
+    - Run by a tool or a test (any --wow- argument), it goes straight to the lobby, so they find it where they expect it.
+  - **The loading screen** (`scenes/boot/loading.tscn`, `GameState.go_loading`): every match from the lobby goes through it.
+    - It shows the mode and the place in large letters ("مباراة فرق" / "الرياض — الديرة") and one of seven tips (the smoke, the crate, ammo, the plane, the landmark, leaning, reviving), over the dusk dunes.
+    - A bar fills as the match's scene loads on a worker thread; the district is built once the match starts.
+- tools: `--wow-boot-shots=<dir>` shows the logo as on a plain launch, photographs it, goes on to a Riyadh team match's loading screen, photographs it and quits.
+- Shots: docs/shots/boot_splash.png and docs/shots/boot_loading.png.
+- Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay PASS,
+  autoplay with --wow-touch PASS; the menu shots tool still finds the lobby.
+- The owner asked to compare with PUBG / CoD on his phone whenever something may differ. The crouch-walk and the crawl are next to compare, in PUBG's training ground: its age question is his to answer first.

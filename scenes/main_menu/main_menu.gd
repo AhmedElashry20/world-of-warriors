@@ -266,7 +266,11 @@ func _show_range() -> void:
 
 func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa") -> void:
 	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": 7777, "map": map, "match": match_mode}
-	get_tree().change_scene_to_file(GameState.RANGE)
+	var mode_key := "mode.tdm" if match_mode == "tdm" else ""
+	for pair: Array in LOBBY_MODES:
+		if pair[0] == match_mode:
+			mode_key = pair[1]
+	GameState.go_loading(GameState.RANGE, {"mode": tr(mode_key) if mode_key != "" else "", "place": _map_name(map) if map != "range" else tr("range.title")})
 
 
 func _show_slots(mode: String) -> void:
