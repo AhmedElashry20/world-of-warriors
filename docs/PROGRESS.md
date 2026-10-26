@@ -2998,3 +2998,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
   mountain shots), autoplay with --wow-touch PASS.
+
+### Oct 26 — Life mode: wooden crates
+
+- The camp's three crates were plain brown boxes. `_crate_material` draws our own crate face on all six sides:
+  - Planks with dark gaps and grain, a darker frame round the edge, a diagonal brace.
+  - A BoxMesh lays its faces out in a 3 x 2 grid of UVs, so the texture repeats 3 x 2.
+- With the oasis palms, the Bedouin tents and the mountain ring, nothing in the camp is a bare primitive now except the benches and the village houses.
+- Shots (autoplay's camp view, cropped on the crates): docs/shots/crates_before.png and docs/shots/crates_after.png.
+- Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
+  crate shots), autoplay with --wow-touch PASS.

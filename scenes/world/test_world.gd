@@ -422,7 +422,7 @@ func _build_camp(at: Vector3) -> void:
 	campfire.position = at
 	add_child(campfire)
 	for p in [Vector3(3, 0, 2), Vector3(3.8, 0, 2.6), Vector3(-4, 0, 3)]:
-		_solid_box(at + p + Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.7), _mat("crate", Color("8b6a42"), 0.9), _rng.randf())
+		_solid_box(at + p + Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.7), _crate_material(), _rng.randf())
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.0, 1.0, 1.0)
 	var rations := Interactable.make("rations", box,
@@ -915,6 +915,43 @@ func _solid_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0, co
 	body.rotation.y = yaw
 	add_child(body)
 	return body
+
+
+## Wooden crates: our own drawn face on every side of the box (a BoxMesh lays its six faces out
+## in a 3 x 2 grid of its UVs, so the texture repeats 3 x 2): planks with dark gaps and grain, a
+## darker frame round the edge and a diagonal brace. They were plain brown boxes.
+func _crate_material() -> StandardMaterial3D:
+	if _mats.has("crate_wood"):
+		return _mats["crate_wood"]
+	var w := 64
+	var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
+	var plank := Color(0.62, 0.46, 0.28)
+	var frame := Color(0.42, 0.3, 0.18)
+	var gap := Color(0.18, 0.12, 0.07)
+	for y in w:
+		for x in w:
+			var c := plank
+			var edge := mini(mini(x, y), mini(w - 1 - x, w - 1 - y))
+			# The diagonal brace, bottom left to top right, 6 px wide.
+			var brace := absi(x - (w - 1 - y)) < 4
+			if edge < 7:
+				c = frame
+			elif brace:
+				c = frame.lightened(0.08)
+			elif (y - 7) % 10 == 0:
+				c = gap
+			# Grain: thin streaks along the boards.
+			var g := sin(float(x) * 0.9 + sin(float(y) * 0.35) * 3.0) * 0.04 + float(hash(Vector2i(x, y)) % 100) / 100.0 * 0.05
+			if edge == 7 or (brace and absi(x - (w - 1 - y)) == 3):
+				c = c.darkened(0.35)
+			img.set_pixel(x, y, c.lightened(g))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_scale = Vector3(3.0, 2.0, 1.0)
+	m.roughness = 0.9
+	_mats["crate_wood"] = m
+	return m
 
 
 func _mat(key: String, color: Color, roughness: float) -> StandardMaterial3D:
