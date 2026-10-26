@@ -569,6 +569,13 @@ func _build_oasis(at: Vector3) -> void:
 		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.25, 0.25)
 		var d := _rng.randf_range(8.0, 11.0)
 		_palm(at + Vector3(cos(a) * d, 0, sin(a) * d), _rng.randf_range(5.5, 8.5), _rng.randf_range(-0.12, 0.12))
+	# Grass on the oasis's green (round the 7 m pool), thick at the water's edge.
+	var holder := Node3D.new()
+	holder.position = at
+	add_child(holder)
+	MapKit.grass(holder, 31, 900, 12.0, func(_x: float, _z: float) -> float: return 0.0, func(x: float, z: float) -> float:
+		var r := Vector2(x, z).length()
+		return 0.0 if r < 7.4 or r > 11.8 else 1.0 - (r - 7.4) / 6.0)
 
 
 func _palm(pos: Vector3, height: float, lean: float) -> void:
@@ -597,54 +604,25 @@ func _palm(pos: Vector3, height: float, lean: float) -> void:
 			GameState.notify(Loc.fmt("toast.picked", {"n": GameState.config.dates_per_palm, "item": tr("item.dates")})))
 	picker.position.y = 1.3
 	root.add_child(picker)
-	var bark := _mat("bark", Color("6a5541"), 1.0)
-	var frond := _mat("frond", Color("4f6a2e"), 0.9)
-	var segments := 6
-	var seg_h := height / segments
-	var parent: Node3D = root
-	for i in segments:
-		var seg := Node3D.new()
-		seg.position.y = 0.0 if i == 0 else seg_h
-		seg.rotation.z = lean / segments
-		parent.add_child(seg)
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.17 - i * 0.008
-		cm.bottom_radius = 0.2 - i * 0.008
-		cm.height = seg_h
-		cm.radial_segments = 8
-		mi.mesh = cm
-		mi.position.y = seg_h / 2.0
-		mi.material_override = bark
-		seg.add_child(mi)
-		parent = seg
-		if i == segments - 3:
-			# The top half of the trunk and the crown bend with the wind.
-			var sway := Node3D.new()
-			seg.add_child(sway)
-			_palm_sways.append(sway)
-			parent = sway
-			var shift := Node3D.new()
-			shift.position.y = 0.0
-			sway.add_child(shift)
-			parent = shift
-	var crown := Node3D.new()
-	crown.position.y = seg_h
-	parent.add_child(crown)
-	for f in 9:
-		var pivot := Node3D.new()
-		pivot.rotation = Vector3(0.0, TAU * f / 9.0 + _rng.randf() * 0.3, 0.0)
-		crown.add_child(pivot)
-		var droop := Node3D.new()
-		droop.rotation.z = -_rng.randf_range(0.25, 0.7)
-		pivot.add_child(droop)
-		var leaf := MeshInstance3D.new()
-		var lm := BoxMesh.new()
-		lm.size = Vector3(2.8, 0.04, 0.5)
-		leaf.mesh = lm
-		leaf.position.x = 1.35
-		leaf.material_override = frond
-		droop.add_child(leaf)
+	# The date palm the city districts plant (bark of old leaf bases, leaflet fronds, a skirt of
+	# dead ones; CityMap._palm_mesh), at this one's height, turned its own way. The whole palm
+	# leans a little with the wind (from its foot: the old one bent its top half).
+	var sway := Node3D.new()
+	root.add_child(sway)
+	_palm_sways.append(sway)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _shared_palm()
+	mi.rotation = Vector3(0.0, _rng.randf() * TAU, lean)
+	mi.scale = Vector3.ONE * (height / 6.8)
+	sway.add_child(mi)
+
+
+## One palm mesh for every oasis palm (built once).
+var _palm_mesh: ArrayMesh
+func _shared_palm() -> ArrayMesh:
+	if _palm_mesh == null:
+		_palm_mesh = CityMap._palm_mesh()
+	return _palm_mesh
 
 
 func _flagpole(pos: Vector3) -> void:

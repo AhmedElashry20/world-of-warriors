@@ -2955,3 +2955,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The range has no regeneration, so something added to it after the revive, most likely a health pickup the fallen bot stood on in the operation.
   - The check now reads the hp on the first frame back up and prints it beside the hp at the end.
 - OP 27/0 twice: "back with 25.0, 25.0 now". Only the test changed.
+
+### Oct 26 — Life mode: the oasis with real palms and grass
+
+- The life world's oasis had the old palms: six trunk cylinders and nine flat green boards for fronds.
+  - They are now the date palm the city districts plant (`CityMap._palm_mesh`: bark of old leaf bases, leaflet fronds folded in a V, a skirt of dead fronds), one mesh shared by all nine, at each one's height and turned its own way.
+  - The date picking, the collision and the sway with the wind are kept. The sway now leans the whole palm a little from its foot; the old one bent the top half.
+- Grass tufts on the oasis's green round the 7 m pool (`MapKit.grass`, 900 tried), thickest at the water's edge.
+- Shots (autoplay's oasis view, the same spot and wind): docs/shots/oasis_before.png and docs/shots/oasis_after.png.
+- Still plain in the life world: the tents (pyramids), the crates (boxes) and the far mountains (white cones). Next.
+- Tests: CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; unit 129/0; autoplay PASS (with the oasis shots),
+  autoplay with --wow-touch PASS.
+- OP failed the revive check once more. The check now prints why when it fails, and one of six runs caught it:
+  - The helper (the client's player) was itself knocked down: 0.80 m off, USE held, same team, revive progress 0.00. A knocked player cannot revive, as in play.
+  - The test's earlier steps had left it outside the circle and under the red zone's shells, and the revive started where the fallen bot stood.
+  - So the 35.5 earlier was not a pickup, as written above: it was a revive that never happened, read while still bleeding out. That guess is corrected here.
+  - The test now puts both inside the circle, clear of the red zone, the helper standing and at full health, before the knock.
+  - OP 27/0 in 6 of 6 runs after that, each "back with 25.0".

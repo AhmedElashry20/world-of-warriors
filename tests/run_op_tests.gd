@@ -137,6 +137,24 @@ func _run() -> void:
 	var mates: Array = ids.filter(func(i: int) -> bool: return i != my_id and m.team_of(i) == m.team_of(my_id))
 	var fallen: Node = server.players[mates[0]]
 	var helper: Node = server.players[my_id]
+	# Both inside the circle and clear of the red zone, the helper standing and whole: it was once
+	# itself knocked down meanwhile (outside the circle, or under the red zone's shells), and a
+	# knocked player cannot revive.
+	var safe := Vector3(z.centre.x, 0.1, z.centre.y)
+	var rz: Array = server.red_zone
+	if not rz.is_empty():
+		var rc: Vector2 = rz[0]
+		var away := Vector2(z.centre.x, z.centre.y) - rc
+		if away.length() < float(rz[1]) + 6.0:
+			var dir2 := away.normalized() if away.length() > 0.1 else Vector2.RIGHT
+			var pt := rc + dir2 * (float(rz[1]) + 6.0)
+			safe = Vector3(pt.x, 0.1, pt.y)
+	for who: Node in [fallen, helper]:
+		if who.knocked or not who.alive:
+			who.respawn(safe)
+		who.hp = who.MAX_HP
+		who.global_position = safe
+	fallen.global_position = safe + Vector3(0.8, 0, 0)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	check(fallen.alive and fallen.knocked, "the first fall knocks the player down instead of killing")
 	_use_client = true
@@ -144,13 +162,14 @@ func _run() -> void:
 	# have added to it: the check once saw 35.5).
 	var back_hp := [-1.0]
 	var revived := await _wait_until(func() -> bool:
-		helper.global_position = fallen.global_position + Vector3(0.8, 0, 0)
+		helper.global_position = fallen.global_position - Vector3(0.8, 0, 0)
 		if not fallen.knocked and back_hp[0] < 0.0:
 			back_hp[0] = fallen.hp
 		return not fallen.knocked, server.REVIVE_TIME + 6.0)
 	_use_client = false
 	# (Back with REVIVED_HP; a stray shot may already have taken a little off.)
-	check(revived and fallen.alive and back_hp[0] <= server.REVIVED_HP and back_hp[0] > 5.0, "a teammate holding USE beside them revives them (back with %.1f, %.1f now)" % [back_hp[0], fallen.hp])
+	var why := "helper alive %s knocked %s, %.2f m off (reach %.1f), USE held %s, same team %s, revive %.2f, fallen knocked %s alive %s" % [helper.alive, helper.knocked, helper.global_position.distance_to(fallen.global_position), server.REVIVE_REACH, helper.get_meta("use_held", false), m.team_of(helper.peer_id) == m.team_of(fallen.peer_id), fallen.revive, fallen.knocked, fallen.alive]
+	check(revived and fallen.alive and back_hp[0] <= server.REVIVED_HP and back_hp[0] > 5.0, "a teammate holding USE beside them revives them (back with %.1f, %.1f now)%s" % [back_hp[0], fallen.hp, "" if revived else " -- " + why])
 	# Knocked and then hit again: out for the round, past the respawn time.
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
