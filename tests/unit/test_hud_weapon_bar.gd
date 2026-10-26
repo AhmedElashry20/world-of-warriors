@@ -34,3 +34,17 @@ func test_every_weapon_has_an_icon() -> void:
 			check(WeaponIcon.has(d.id), "%s has an icon" % d.id)
 	check(WeaponIcon.has("grenade") and WeaponIcon.has("mortar"), "the grenade and the mortar have icons")
 	check(not WeaponIcon.has(""), "a kill by the circle has none (a dot is drawn)")
+
+
+## The streak slots count our kills in a row from the kill feed as the server counts its streaks.
+func test_streak_from_the_feed() -> void:
+	var s := 0
+	s = HudWeaponBar.next_streak(s, 1, 1, -3, "rifle")
+	s = HudWeaponBar.next_streak(s, 1, 1, -4, "grenade")
+	check_eq(s, 2, "two kills of ours: 2")
+	s = HudWeaponBar.next_streak(s, 1, -2, -5, "rifle")
+	check_eq(s, 2, "someone else's kill: no change")
+	s = HudWeaponBar.next_streak(s, 1, 1, -6, "mortar")
+	check_eq(s, 2, "a kill by our mortar does not add (as the server's streaks)")
+	s = HudWeaponBar.next_streak(s, 1, -2, 1, "rifle")
+	check_eq(s, 0, "our death ends it")

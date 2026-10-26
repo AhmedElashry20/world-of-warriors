@@ -22,14 +22,66 @@ const LOW_WORD := Color("f2d24b")
 const RELOAD_WORD := Color("7ee08a")
 
 var session: Node
+## Kills in a row since our last death, counted from the kill feed (as the server counts its
+## streaks: a kill by the mortar does not add, a death ends it), for the streak slots.
+var streak := 0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if session and session.has_signal("kill_feed"):
+		session.kill_feed.connect(_on_kill)
+
+
+func _on_kill(killer: int, victim: int, _head: bool) -> void:
+	var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	streak = next_streak(streak, me, killer, victim, String(session.get("last_kill_with")))
+
+
+## The streak after a kill in the feed: ours (not by the mortar) adds one, our death ends it.
+static func next_streak(current: int, me: int, killer: int, victim: int, with: String) -> int:
+	if victim == me:
+		return 0
+	if killer == me and with != "mortar":
+		return current + 1
+	return current
 
 
 func _process(_dt: float) -> void:
 	queue_redraw()
+
+
+## The scorestreak slots left of the weapons (as Call of Duty Mobile's): the UAV at 3 kills in a
+## row and the mortar at 5, each a square with its picture and a bar of the kills towards it;
+## amber when earned on this life.
+func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
+	var tdm: Variant = session.get("tdm")
+	if tdm == null:
+		return
+	var side := h
+	var items := [["uav", int(session.get("UAV_STREAK"))], ["mortar", int(session.get("MORTAR_STREAK"))]]
+	for k in items.size():
+		var need: int = items[k][1]
+		var r := Rect2(right_top - Vector2((side + GAP * s) * (items.size() - k), 0), Vector2(side, side))
+		var got := streak >= need
+		draw_rect(r, Color(0.05, 0.06, 0.07, 0.5))
+		var col := FRAME if got else Color(1, 1, 1, 0.35)
+		if got:
+			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
+		var icon := r.grow(-side * 0.18)
+		icon.position.y -= side * 0.06
+		if items[k][0] == "mortar":
+			WeaponIcon.draw(self, "mortar", icon, col)
+		else:
+			# A small drone: a body and two wings.
+			var c := icon.get_center()
+			var w := icon.size.x * 0.5
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-w, 0), c + Vector2(0, -w * 0.35), c + Vector2(w, 0), c + Vector2(0, w * 0.25)]), col)
+			draw_rect(Rect2(c - Vector2(w * 0.12, w * 0.6), Vector2(w * 0.24, w * 1.1)), col)
+		# Kills towards it.
+		var bar := Rect2(r.position + Vector2(4 * s, side - 7 * s), Vector2(side - 8 * s, 3 * s))
+		draw_rect(bar, Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(streak) / need, 0.0, 1.0), bar.size.y)), col)
 
 
 ## The colour for `ammo` rounds left of a `magazine`: white, orange when low, red when empty.
@@ -89,6 +141,7 @@ func _draw() -> void:
 		draw_string(bold, at, mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ammo_color(w.ammo, w.data.magazine) if held else Color(1, 1, 1, 0.6))
 		at.x += bold.get_string_size(mag, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + 2.0 * s
 		draw_string(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45))
+	_draw_streaks(Vector2(x0, y0), slot.y, s)
 	# The grenades: a round chip with the count.
 	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
 	draw_circle(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))

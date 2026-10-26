@@ -3022,3 +3022,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (with the
   village shot), autoplay with --wow-touch PASS.
+
+### Oct 26 — Scorestreak slots beside the weapons (as CoD Mobile)
+
+- CoD Mobile shows its scorestreak slots left of the weapons, grey until earned. Ours fire by themselves (the UAV at 3 kills in a row, the mortar at 5), but the player could not see how near they were.
+  - `HudWeaponBar._draw_streaks`: two square slots left of the weapon slots, the UAV (a small drone) and the mortar (its shell).
+  - Each has a bar of the kills towards it, and turns amber with a frame once earned on this life.
+- The streak is counted on this machine from the kill feed, as the server counts it: our kill adds one (not one by our own mortar), our death ends it. Nothing new over the network.
+- Shots (Riyadh team match, phone layout, after three kills): docs/shots/streak_slots_before.png and docs/shots/streak_slots_after.png (the UAV lit, the mortar at 3 of 5).
+- Unit test test_streak_from_the_feed: ours adds, others' do not, the mortar's does not, our death ends it.
+- Tests: unit 130/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
