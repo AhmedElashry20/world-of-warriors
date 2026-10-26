@@ -304,6 +304,7 @@ func _run() -> void:
 		await _tpp_by_wall(c, name)
 		_furniture_in_rooms(c, name)
 		_place_names(c, name)
+		_parked_cars_ok(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
 		var tufts: Array = c._grass()
@@ -337,6 +338,33 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("CITY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+## Parked cars: some along the wide streets, none in a building or before a doorway, and no
+## street point (where bots walk and players spawn) inside one.
+func _parked_cars_ok(c: Node, name: String) -> void:
+	var in_building := 0
+	for car: Array in c.cars:
+		var mid: Vector2 = car[0]
+		var along: Vector2 = car[1]
+		var side := Vector2(along.y, -along.x)
+		for q: Vector2 in [mid + along * float(car[2]), mid - along * float(car[2]), mid + side * float(car[3]), mid - side * float(car[3])]:
+			if c.inside_depth(q) > 0.0:
+				in_building += 1
+	var by_door := 0
+	for f: Vector2 in c._door_fronts:
+		if c._in_a_car(f, 0.0):
+			by_door += 1
+	var on_points := 0
+	for w: Vector3 in c.waypoints:
+		if c._in_a_car(Vector2(w.x, w.z), 0.3):
+			on_points += 1
+	var spawn_in := 0
+	for i in 8:
+		var sp: Vector3 = c.spawn_point(i)
+		if c._in_a_car(Vector2(sp.x, sp.z), 0.3):
+			spawn_in += 1
+	check(in_building == 0 and by_door == 0 and on_points == 0 and spawn_in == 0, "%s: %d parked cars, none in a building (%d corners), before a doorway (%d), on a street point (%d) or a spawn (%d)" % [name, (c.cars as Array).size(), in_building, by_door, on_points, spawn_in])
 
 
 ## Names under the minimap: on the street points of the fighting area, most are named (a street or

@@ -3033,3 +3033,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Unit test test_streak_from_the_feed: ours adds, others' do not, the mortar's does not, our death ends it.
 - Tests: unit 130/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Parked cars along the wide streets
+
+- The district streets had no cars; every street in these cities is lined with them. `CityMap._parked_cars`:
+  - Where: at the kerb on both sides of streets 12 m or wider (not footways or lanes), every 12 m where a hash of the spot says so (about 40%), clear of doorways, buildings, palms and lamps.
+  - The cars: a sedan, or one in four a pickup with an open bed, our own simple shapes with no makes. The cabin has a raked windscreen and rear window with glass all round, a painted roof, dark bumpers and wheels.
+  - Paint in the common colours (mostly white, silver, black, beige, grey, a dark red, a dark blue), as MultiMesh instance colours.
+  - Each has a solid box, on the server too, so cover is the same for everyone; built the same on every machine.
+  - Spawn and street points keep 0.6 m clear of them (`_room_for_body`).
+- Counts: Riyadh 159, Cairo 126, Damascus 10, Dubai 26, Abu Dhabi 280.
+- Abu Dhabi (the most cars), 40 s, third person, desktop, no vsync: 51.2 fps with them, 51.3 without.
+- Shots (Riyadh, the palm street, third person): docs/shots/cars_before.png and docs/shots/cars_after.png.
+- City test, per district: cars present, none with a corner in a building, none before a doorway, no street point and no spawn inside one.
+- Tests: unit 130/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
+  MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+- MATCH on Riyadh (`-- riyadh`, run to see bots among the cars): 23 checks, 1 failed, "bots hold still during the warm-up".
+  - The same check fails with the cars taken out (run right after), so it was there before this change.
+  - It is open: next to find whether the phase or the bots' stillness fails there.
