@@ -19,6 +19,8 @@ func _run() -> void:
 	var speed := float(args[1]) if args.size() > 1 else 0.0
 	var pitch := float(args[2]) if args.size() > 2 else 0.0
 	var raised := float(args[6]) if args.size() > 6 else 1.0
+	## `crouch` (8th): 0..1.
+	var crouch := float(args[7]) if args.size() > 7 else 0.0
 	var world := Node3D.new()
 	root.add_child(world)
 	var env := WorldEnvironment.new()
@@ -55,14 +57,14 @@ func _run() -> void:
 	cam.current = true
 	for i in 30:
 		for s in soldiers:
-			s.animate(speed, 0.0, pitch, 0.0, raised)
+			s.animate(speed, crouch, pitch, 0.0, raised)
 		await process_frame
 	var views := {"front": Vector3(0.6, 1.3, -3.6), "side": Vector3(3.6, 1.3, -0.3), "back": Vector3(-0.8, 1.5, 3.4)}
 	for v in views:
 		cam.position = views[v] * (1.0 + 0.45 * (soldiers.size() - 1))
 		cam.look_at(Vector3(0, 1.05, 0))
 		for i in 3:
-			soldier.animate(speed, 0.0, pitch, 0.0, raised)
+			soldier.animate(speed, crouch, pitch, 0.0, raised)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(_out.path_join("soldier_%s.png" % v))

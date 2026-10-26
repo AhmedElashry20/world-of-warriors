@@ -105,6 +105,11 @@ var _arm_amount := 0.0
 ## A grenade in the right hand while it is cooked (it leaves the hand on the throw).
 var _hand_grenade: Node3D
 var _ik: TwoBoneIK3D
+## Walking crouched: the body lowered over the walk and the legs bent to keep the feet stepping
+## (CrouchStep, then the legs' IK), built on the first crouched step.
+const CROUCH_DROP := 0.32
+var _crouch_step: CrouchStep
+var _leg_ik: TwoBoneIK3D
 ## Physical bones, built on the first death.
 var _ragdoll: PhysicalBoneSimulator3D
 ## The rifle as a falling body while the soldier is down.
@@ -214,7 +219,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	var g := gait(speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
 	_tree.set("parameters/move/blend_position", g.x)
 	_tree.set("parameters/rate/scale", g.y)
-	_tree.set("parameters/crouch/blend_amount", crouch)
+	# Crouched and still: the crouch clip. Crouched and moving: the walk with the body lowered and
+	# the knees bent over it (the clip held the feet still: "as if sliding").
+	var moving := smoothstep(0.15, 0.6, speed) if counter_tilt == 0.0 else 0.0
+	_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
+	_crouch_walk(crouch * moving * CROUCH_DROP)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
 		# The rifle drops with the body when crouching (or the hands reach up to it), and
@@ -304,6 +313,42 @@ func punch(progress: float) -> void:
 		_punch_ik.set_pole_node(0, _punch_ik.get_path_to(pole))
 	_punch_ik.influence = amount
 	_punch_ik.active = amount > 0.0
+
+
+## Lowers the body by `drop` metres over the walk with the legs' IK keeping the feet (0: off).
+func _crouch_walk(drop: float) -> void:
+	if skeleton == null:
+		return
+	if _crouch_step == null:
+		if drop <= 0.0:
+			return
+		_crouch_step = CrouchStep.new()
+		_crouch_step.full_drop = CROUCH_DROP
+		skeleton.add_child(_crouch_step)
+		# First of the modifiers: the hands' IK on the weapon then works on the lowered body.
+		skeleton.move_child(_crouch_step, 0)
+		_leg_ik = TwoBoneIK3D.new()
+		_leg_ik.setting_count = 2
+		for k in 2:
+			var side := "L" if k == 0 else "R"
+			_leg_ik.set_root_bone_name(k, "Bip01 %s Thigh" % side)
+			_leg_ik.set_middle_bone_name(k, "Bip01 %s Calf" % side)
+			_leg_ik.set_end_bone_name(k, "Bip01 %s Foot" % side)
+		skeleton.add_child(_leg_ik)
+		skeleton.move_child(_leg_ik, 1)
+		for k in 2:
+			var target := Marker3D.new()
+			add_child(target)
+			_crouch_step.targets.append(target)
+			# The knees bend forward (the model faces -Z).
+			var pole := Marker3D.new()
+			pole.position = Vector3(0.12 if k == 1 else -0.12, 0.5, -1.2)
+			add_child(pole)
+			_leg_ik.set_target_node(k, _leg_ik.get_path_to(target))
+			_leg_ik.set_pole_node(k, _leg_ik.get_path_to(pole))
+	_crouch_step.drop = drop
+	_crouch_step.active = drop > 0.0
+	_leg_ik.active = drop > 0.0
 
 
 ## Manual mode: advance by the time since the last step.

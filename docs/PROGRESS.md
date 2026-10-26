@@ -3516,3 +3516,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay PASS,
   autoplay with --wow-touch PASS; the menu shots tool still finds the lobby.
 - The owner asked to compare with PUBG / CoD on his phone whenever something may differ. The crouch-walk and the crawl are next to compare, in PUBG's training ground: its age question is his to answer first.
+
+### Oct 26 — The owner's notes (5): a real crouched walk
+
+- "Crouched, it moves as if sliding." The crouch idle clip (Rocketbox has crouch idle / in / out, no crouch walk) was blended over the walk, which held the feet still while the body moved.
+- Now, crouched and moving, the walk plays on:
+  - `CrouchStep`, a skeleton modifier run first, notes where the walk puts each foot, lowers the pelvis 0.32 m and leans the back 0.25 rad forward;
+  - two leg IKs (thigh–calf–foot, knees bending forward) put the feet back where the walk had them, so the knees bend and the feet step;
+  - the hands' IK on the weapon runs after it, on the lowered body.
+- Crouched and still: the crouch clip as before. Prone: unchanged.
+- First try: 0.4 m down with the back upright; the back knee nearly touched the ground. Lowered less, and the lean added.
+- tools/soldier_preview.gd: an 8th argument, crouch 0..1.
+- Shots (the soldier preview, 1.6 m/s crouched): docs/shots/crouch_walk_before.png (the crouch idle sliding), docs/shots/crouch_walk_after.png (mid-step, knees bent, leaning), docs/shots/crouch_walk_front.png.
+- **Still to do:** the crawl (prone, the walk on a body lying down: "like swimming"). It needs a crawl clip; a CC0 library (Quaternius) has one, its download awaiting the owner's yes.
+- Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
+  autoplay PASS, autoplay with --wow-touch PASS.
