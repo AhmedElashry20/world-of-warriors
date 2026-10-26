@@ -1039,8 +1039,9 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	# USE gets out. No moving on foot nor shooting.
 	if p.in_vehicle != 0 and vehicles.has(p.in_vehicle):
 		var car: Vehicle = vehicles[p.in_vehicle]
-		car.set_meta("throttle", -f.move.y)
-		car.set_meta("steer", f.move.x)
+		if car.seat_of(p.peer_id) == 0:
+			car.set_meta("throttle", -f.move.y)
+			car.set_meta("steer", f.move.x)
 		p.yaw = f.yaw
 		p.pitch = f.pitch
 		var use_now := f.has(NetInput.USE)
@@ -1756,10 +1757,12 @@ func _tick_vehicles(dt: float) -> void:
 		var car: Vehicle = vehicles[vid]
 		var driving := car.driver != 0 and players.has(car.driver)
 		car.step(float(car.get_meta("throttle", 0.0)) if driving else 0.0, float(car.get_meta("steer", 0.0)) if driving else 0.0, dt)
-		if driving:
-			var p: NetPlayer = players[car.driver]
-			p.global_position = car.seat_position()
-			p.velocity = Vector3.ZERO
+		for s in car.seats.size():
+			var who: int = car.seats[s]
+			if who != 0 and players.has(who):
+				var p: NetPlayer = players[who]
+				p.global_position = car.seat_position(s)
+				p.velocity = Vector3.ZERO
 		_run_over(car)
 
 
@@ -1792,13 +1795,16 @@ func _server_enter_vehicle(p: NetPlayer) -> bool:
 		return false
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]
-		if car.driver == 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
-			car.driver = p.peer_id
-			car.set_meta("throttle", 0.0)
-			car.set_meta("steer", 0.0)
+		var s := car.free_seat()
+		if s >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+			car.seats[s] = p.peer_id
+			if s == 0:
+				car.set_meta("throttle", 0.0)
+				car.set_meta("steer", 0.0)
 			p.in_vehicle = vid
+			p.seat = s
 			p.vehicle_node = car
-			p.global_position = car.seat_position()
+			p.global_position = car.seat_position(s)
 			return true
 	return false
 
@@ -1810,11 +1816,18 @@ func _server_leave_vehicle(p: NetPlayer) -> void:
 	p.vehicle_node = null
 	if car == null:
 		return
-	car.driver = 0
-	car.set_meta("throttle", 0.0)
+	var s := car.seat_of(p.peer_id)
+	if s >= 0:
+		car.seats[s] = 0
+	if s == 0:
+		car.set_meta("throttle", 0.0)
 	var space := get_world_3d().direct_space_state
-	var out := car.exit_position()
-	for side: Vector3 in [Vehicle.EXIT, Vector3(-Vehicle.EXIT.x, Vehicle.EXIT.y, Vehicle.EXIT.z), Vector3(0.0, 0.05, Vehicle.HALF_LENGTH + 1.2)]:
+	# Out on the seat's own side first (left seats left, right seats right), else the other, else
+	# behind.
+	var own: Vector3 = Vehicle.SEATS[maxi(s, 0)]
+	var near_side := Vector3(signf(own.x) * absf(Vehicle.EXIT.x), Vehicle.EXIT.y, own.z)
+	var out := car.global_transform * near_side
+	for side: Vector3 in [near_side, Vector3(-near_side.x, near_side.y, near_side.z), Vector3(0.0, 0.05, Vehicle.HALF_LENGTH + 1.2)]:
 		var cand := car.global_transform * side
 		var q := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 1.0, cand + Vector3.UP * 1.0, 1)
 		q.exclude = [car.get_rid()]
@@ -1834,24 +1847,28 @@ func _rpc_vehicles(cars: Array) -> void:
 		if car == null:
 			car = _add_vehicle(vid, VEHICLE_PAINTS[(vid - 1) % VEHICLE_PAINTS.size()])
 		car.set_state(a)
-	# Who is in which car.
+	# Who is in which car, in which seat.
 	for pid in players:
 		var p: NetPlayer = players[pid]
 		var in_car := 0
+		var in_seat := 0
 		for vid: int in vehicles:
-			if (vehicles[vid] as Vehicle).driver == pid:
+			var s := (vehicles[vid] as Vehicle).seat_of(pid)
+			if s >= 0:
 				in_car = vid
+				in_seat = s
 		p.in_vehicle = in_car
+		p.seat = in_seat
 		p.vehicle_node = vehicles.get(in_car)
 
 
-## The free car within reach of the local player (null: none).
+## A car with a free seat within reach of the local player (null: none).
 func vehicle_in_reach() -> Vehicle:
 	if local_player == null or not local_player.alive or local_player.in_vehicle != 0:
 		return null
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]
-		if car.driver == 0 and car.global_position.distance_to(local_player.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+		if car.free_seat() >= 0 and car.global_position.distance_to(local_player.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
 			return car
 	return null
 

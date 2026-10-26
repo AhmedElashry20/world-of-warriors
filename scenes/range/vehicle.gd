@@ -17,7 +17,9 @@ const TURN := 0.11
 const HALF_LENGTH := 2.3
 const HALF_WIDTH := 0.9
 const HEIGHT := 1.5
-## Where the driver sits (in the car's space) and where they get out (on the left).
+## The seats (in the car's space): the driver's, then three passengers' (as PUBG's cars carry a
+## squad), and where each gets out (on their own side).
+const SEATS := [Vector3(-0.4, 0.55, 0.2), Vector3(0.4, 0.55, 0.2), Vector3(-0.4, 0.55, 1.3), Vector3(0.4, 0.55, 1.3)]
 const SEAT := Vector3(-0.4, 0.55, 0.2)
 const EXIT := Vector3(-2.0, 0.05, 0.2)
 ## How near a player must be to get in.
@@ -31,8 +33,13 @@ const HIT_EVERY := 1.0
 var id := 0
 var yaw := 0.0
 var speed := 0.0
-## The driving player's peer id (0: nobody).
-var driver := 0
+## Who sits in each seat (peer ids, 0: empty); the first is the driver.
+var seats: Array = [0, 0, 0, 0]
+var driver: int:
+	get:
+		return seats[0]
+	set(v):
+		seats[0] = v
 ## The engine (clients): our own synthesised loop (tools/audio/make_engine_sound.py), its pitch
 ## rising with the speed; idling while someone sits at the wheel, silent with nobody.
 const ENGINE := "res://assets/audio/world/engine_loop.wav"
@@ -134,24 +141,37 @@ func in_way(at: Vector3) -> bool:
 	return absf(local.x) < HALF_WIDTH + 0.35 and absf(local.z) < HALF_LENGTH + 0.35 and local.y > -0.5 and local.y < HEIGHT + 0.5
 
 
-func seat_position() -> Vector3:
-	return global_transform * SEAT
+func seat_position(seat := 0) -> Vector3:
+	return global_transform * (SEATS[seat] as Vector3)
+
+
+## The first free seat (the driver's first), -1 when full.
+func free_seat() -> int:
+	for i in seats.size():
+		if seats[i] == 0:
+			return i
+	return -1
+
+
+## The seat `peer` sits in, -1 if none.
+func seat_of(peer: int) -> int:
+	return seats.find(peer) if peer != 0 else -1
 
 
 func exit_position() -> Vector3:
 	return global_transform * EXIT
 
 
-## [id, position, yaw, speed, driver] for clients.
+## [id, position, yaw, speed, seats] for clients.
 func to_array() -> Array:
-	return [id, global_position, yaw, speed, driver]
+	return [id, global_position, yaw, speed, seats.duplicate()]
 
 
 ## Client: the server's state; the car eases there (see _process).
 func set_state(a: Array) -> void:
 	yaw = a[2]
 	speed = a[3]
-	driver = a[4]
+	seats = (a[4] as Array).duplicate()
 	_target = Transform3D(Basis(Vector3.UP, yaw), a[1])
 	if not _has_target:
 		global_transform = _target

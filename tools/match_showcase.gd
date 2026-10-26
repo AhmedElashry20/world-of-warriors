@@ -127,6 +127,35 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_car.png"))
 			me.global_position = car.global_transform * Vector3(-2.0, 0.1, 0.0)
+			# --wow-match-ride: a teammate bot takes the wheel first; the player is offered the seat
+			# beside it (match_ride_prompt.png) and takes it (match_ride.png).
+			if GameState.cli.has("match-ride"):
+				for bid in r.players:
+					if bid < 0 and r.tdm.team_of(bid) == r.tdm.team_of(me.peer_id) and r.players[bid].alive:
+						var mate: NetPlayer = r.players[bid]
+						mate.global_position = car.global_transform * Vector3(-2.0, 0.1, 0.0)
+						r._server_enter_vehicle(mate)
+						break
+				me.global_position = car.global_transform * Vector3(2.4, 0.1, 0.6)
+				var look_in := car.global_position - me.global_position
+				var side := NetInput.new()
+				side.yaw = atan2(-look_in.x, -look_in.z)
+				r.input_source = func() -> NetInput: return side
+				await get_tree().create_timer(0.8).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(_dir.path_join("match_ride_prompt.png"))
+				print("  MATCH ride: took seat %s" % r._server_enter_vehicle(me))
+				var ahead := NetInput.new()
+				ahead.yaw = car.yaw
+				r.input_source = func() -> NetInput: return ahead
+				await get_tree().create_timer(0.8).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(_dir.path_join("match_ride.png"))
+				print("  MATCH seats: %s, me in seat %d" % [str(car.seats), me.seat])
+				print("MATCH DONE")
+				r.leave()
+				get_tree().quit()
+				return
 			print("  MATCH engine before: %s" % (car._engine.playing if car._engine else "none"))
 			print("  MATCH got in: %s" % r._server_enter_vehicle(me))
 			# An enemy bot standing in the way, held still: the drive runs it over (the kill feed's

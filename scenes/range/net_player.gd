@@ -86,6 +86,8 @@ var chute := false
 ## Driving a car (its id; 0 on foot) and the car (for the camera behind it).
 var in_vehicle := 0
 var vehicle_node: Node3D
+## Which seat (0 drives).
+var seat := 0
 ## Riding the plane over a combat operation's area (PUBG's start): carried along at its velocity,
 ## unseen; JUMP leaves it under a parachute.
 var in_plane := false

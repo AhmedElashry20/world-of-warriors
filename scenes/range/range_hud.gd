@@ -393,7 +393,8 @@ func _process(dt: float) -> void:
 		if p.in_vehicle != 0:
 			_prompt.text = Loc.fmt("range.vehicle_out", {"key": key})
 		elif session.vehicle_in_reach() != null and reach.is_empty():
-			_prompt.text = Loc.fmt("range.vehicle_in", {"key": key})
+			# The wheel if it is free, else a passenger's seat.
+			_prompt.text = Loc.fmt("range.vehicle_in" if session.vehicle_in_reach().driver == 0 else "range.vehicle_ride", {"key": key})
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
 			_prompt.text = Loc.fmt("range.plane_jump", {"key": "⬆" if session.touch else "Space"})

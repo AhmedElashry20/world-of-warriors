@@ -3702,3 +3702,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 142/0, CITY 116/0, FIRE MODE 11/0, NET 60/0, MATCH 30/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
   --wow-touch PASS.
+
+### Oct 27 — Passengers: a car carries four
+
+- A car has four seats (`Vehicle.seats`: the driver's, then three passengers', as PUBG's cars carry a squad). USE by a car takes its first free seat.
+  - The hint says "اركب العربية" when the wheel is free, "اركب جنب السواق" when not.
+- Only the driver's input drives. Each seat's body is kept in it by the server. A passenger's USE gets them out on their own side (left seats left, right seats right; else the other side; else behind).
+- Clients get the seats with the car ([id, position, yaw, speed, seats]) and know who sits where (`NetPlayer.seat`).
+- **NET test, new checks:**
+  - with A driving, B's USE by the car takes the passenger's seat;
+  - the passenger goes where the car goes (11.1 m);
+  - B's USE gets B out on the right, A still driving.
+  - NET 63/0.
+- **The test needed two fixes of its own.** The game is unchanged by them:
+  - B, run over and killed just before, had been put back by hand; the game's own respawn after its time then moved B 30 m off, so the test now waits for that respawn;
+  - A got out beside the car, and in the shotgun check after it the car stood between A and B and stopped the pellets (cover, as it should). A is now put back where A stood before the car.
+- tools/match_showcase.gd `--wow-match-ride` (with `--wow-match-drive`): a teammate bot at the wheel, the player offered the seat beside it, then in it.
+- Shots: docs/shots/ride_prompt.png ("اركب جنب السواق") and docs/shots/ride_seat.png (riding, the camera behind the car).
+- Tests: unit 142/0, CITY 116/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH on Riyadh 25/0,
+  OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
+  autoplay with --wow-touch PASS.

@@ -14,6 +14,7 @@ var _a: Node
 var _b: Node
 var _move_a := Vector2.ZERO
 var _move_b := Vector2.ZERO
+var _use_ticks_b := 0
 var _sprint_b := false
 ## Combat bot for client A: world point to aim at (Callable -> Vector3), hold ADS, tap the trigger.
 var _aim_a: Callable
@@ -37,7 +38,12 @@ func _run() -> void:
 	_server = _make_side("Server", "server", port, Callable())
 	await _frames(5)
 	_a = _make_side("ClientA", "client", port, func() -> NetInput: return _bot_a())
-	_b = _make_side("ClientB", "client", port, func() -> NetInput: return _bot_input(_move_b, _sprint_b))
+	_b = _make_side("ClientB", "client", port, func() -> NetInput:
+		var fb := _bot_input(_move_b, _sprint_b)
+		if _use_ticks_b > 0:
+			fb.buttons |= NetInput.USE
+			_use_ticks_b -= 1
+		return fb)
 
 	var joined := await _wait_until(func() -> bool:
 		return _a.local_player != null and _b.local_player != null and _server.players.size() == 2, 20.0)
@@ -247,6 +253,7 @@ func _combat_checks() -> void:
 	# off on the server and B sees it there; USE gets A out beside it; left, it rolls to a stop.
 	var car_ok := await _wait_until(func() -> bool: return not _server.vehicles.is_empty() and not _b.vehicles.is_empty(), 3.0)
 	check(car_ok, "a car is placed on the range, and B has it too")
+	var a_before_car: Vector3 = sa.global_position
 	if car_ok:
 		var car: Node3D = _server.vehicles.values()[0]
 		var car_b: Node3D = _b.vehicles[car.id]
@@ -273,11 +280,30 @@ func _combat_checks() -> void:
 		var hit_b := await _wait_until(func() -> bool: return sb.hp < sb_hp or not sb.alive, 2.0)
 		_move_a = Vector2.ZERO
 		check(hit_b and not car.in_way(sb.global_position), "driving into B runs B over (%.0f -> %.0f, thrown clear)" % [sb_hp, sb.hp])
-		if not sb.alive:
-			sb.respawn(Vector3(-50, 0.1, 38))
+		# (Killed by it: the game brings B back by itself after its respawn time; a respawn by hand
+		# here was undone by that one later, which moved B 30 m off.)
+		await _wait_until(func() -> bool: return sb.alive, 8.0)
 		sb.hp = sb.MAX_HP
 		var b_sees := await _wait_until(func() -> bool: return car_b.global_position.distance_to(car.global_position) < 2.0, 1.0)
 		check(b_sees, "B sees the car where the server has it (%.1f m off)" % car_b.global_position.distance_to(car.global_position))
+		# B rides along: USE by the car, with A at the wheel, takes the seat beside A; it goes where
+		# the car goes; B's USE gets B out on the right.
+		sb.global_position = car.global_transform * Vector3(2.2, 0.1, 0.0)
+		sb.velocity = Vector3.ZERO
+		await _seconds(0.3)
+		_use_ticks_b = 2
+		var riding := await _wait_until(func() -> bool: return sb.in_vehicle == car.id and car.seats[1] == _id(_b) and _b.local_player.in_vehicle == car.id and _b.local_player.seat == 1, 2.0)
+		check(riding and car.driver == _id(_a), "USE by the car with A driving: B takes the passenger's seat (seats %s)" % str(car.seats))
+		var b_from: Vector3 = sb.global_position
+		_move_a = Vector2(0, -1)
+		await _seconds(1.0)
+		_move_a = Vector2.ZERO
+		check(sb.global_position.distance_to(car.seat_position(1)) < 0.3 and sb.global_position.distance_to(b_from) > 2.0, "the passenger goes where the car goes (%.1f m)" % sb.global_position.distance_to(b_from))
+		await _wait_until(func() -> bool: return absf(car.speed) < 0.5, 6.0)
+		_use_ticks_b = 2
+		var b_out := await _wait_until(func() -> bool: return sb.in_vehicle == 0 and car.seats[1] == 0, 2.0)
+		var b_local: Vector3 = car.global_transform.affine_inverse() * sb.global_position
+		check(b_out and b_local.x > 1.0 and car.driver == _id(_a), "B's USE gets B out on the right, A still driving (%.1f m to the side)" % b_local.x)
 		await _seconds(0.3)
 		_use_ticks_a = 2
 		var out := await _wait_until(func() -> bool: return sa.in_vehicle == 0 and _a.local_player.in_vehicle == 0, 2.0)
@@ -286,6 +312,10 @@ func _combat_checks() -> void:
 		var stopped := await _wait_until(func() -> bool: return absf(car.speed) < 0.01, 8.0)
 		check(stopped, "left alone, the car rolls to a stop")
 		_look_a = Vector2.INF
+		# A back where A stood before (the car, solid, would stand between A and B in the checks
+		# after: it stopped a shotgun's pellets once).
+		sa.global_position = a_before_car
+		sa.velocity = Vector3.ZERO
 
 	# 3d. A chooses the marksman rifle: the server keeps it for A's next life; after a respawn A
 	# holds it, A's client predicts with it, and B sees it.
