@@ -3579,3 +3579,5 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Battery 30–32 °C.
 - **A first batch was invalid and is not counted:** zsh did not split the loop's "none own" into two arguments, so the graphics line was written empty (30.1, 33.0, 31.9, 31.1). They were repeated by hand, above.
 - To put to the owner: on this phone "high" gives 14 fps and "medium" 23.
+- The owner chose medium on the phone (asked with the numbers above). His settings.cfg on the phone was changed in that one line (graphics=2 → 1), the rest as it was.
+  - The game's own default is already medium; his phone was on high by his own choice before.
