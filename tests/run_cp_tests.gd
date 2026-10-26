@@ -1,0 +1,157 @@
+extends SceneTree
+## The control point (the owner's mode, "cp") over the network: a server and a client over ENet in
+## one process, on Riyadh (or `-- <map>`). Play starts with one zone at the district's landmark
+## (Riyadh: Masmak fort, never a mosque), seen by the client with its name; the client's player
+## alone in it earns the team a point a second; an enemy in it too contests it; it never moves on;
+## bots make their way to it.
+##   godot --headless --path . --script res://tests/run_cp_tests.gd
+
+const RANGE := "res://scenes/range/range.tscn"
+
+var _failures: PackedStringArray = []
+var _checks := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var port := 20000 + randi() % 20000
+	var args := OS.get_cmdline_user_args()
+	var map := args[0] if not args.is_empty() else "riyadh"
+	var server := _make_side("Server", "server", port, map)
+	await _frames(5)
+	var client := _make_side("Client", "client", port, map)
+	var m: TdmMatch = server.tdm
+	var playing := await _wait_until(func() -> bool:
+		return client.local_player != null and m.phase == TdmMatch.Phase.PLAYING and server.hardpoint != null, 70.0)
+	check(playing, "a control-point match starts with a zone")
+	if not playing:
+		_finish()
+		return
+	var lm: Dictionary = server.landmark()
+	var zone: Vector2 = server.hardpoint.position()
+	check(server.hardpoint.places.size() == 1 and zone.is_equal_approx(lm["pos"]), "one zone, at the landmark: %s / %s (%.0f, %.0f)" % [lm["ar"], lm["en"], zone.x, zone.y])
+	if map == "riyadh":
+		check(String(lm["ar"]).contains("المصمك"), "on Riyadh the landmark is Masmak fort (%s)" % lm["ar"])
+	var bad := false
+	for word in ["مسجد", "جامع", "mosque"]:
+		bad = bad or (String(lm["ar"]) + String(lm["en"])).to_lower().contains(word)
+	check(not bad, "the landmark is not a mosque")
+	var sp: Array = server._cp_spawns()
+	var far := 0.0
+	for t in 2:
+		for q: Vector3 in sp[t]:
+			far = maxf(far, Vector2(q.x, q.z).distance_to(zone))
+	# (The town is small: its own spawns at its gates are 70 m from the square.)
+	if server.map is CityMap:
+		check(sp[0].size() >= 3 and sp[1].size() >= 3 and far < server.CP_SPAWN_FAR, "each team spawns near it, on its own side (%d and %d places, the furthest %.0f m)" % [sp[0].size(), sp[1].size(), far])
+	var synced := await _wait_until(func() -> bool: return client.hardpoint != null and client.hardpoint.position().is_equal_approx(zone), 2.0)
+	check(synced and client.tdm.limit() == server.HP_LIMIT and String(client.landmark()["ar"]) == String(lm["ar"]), "the client has the zone, the limit (%d) and the landmark's name" % client.tdm.limit())
+	# Keep everyone else out of the zone: the checks measure one player holding it.
+	var me: Node = server.players[client.multiplayer.get_unique_id()]
+	var team := m.team_of(me.peer_id)
+	var keep_out := func() -> void:
+		for id in server.players:
+			if id != me.peer_id:
+				var o: Node = server.players[id]
+				if Vector2(o.global_position.x, o.global_position.z).distance_to(zone) < Hardpoint.RADIUS + 2.0:
+					o.global_position = server._team_spawn(m.team_of(id))
+	var start: int = m.scores[team]
+	var held := await _wait_until(func() -> bool:
+		keep_out.call()
+		me.global_position = Vector3(zone.x, 0.1, zone.y)
+		return m.scores[team] >= start + 4, 7.0)
+	check(held, "alone in the zone, the team earns a point a second (%d -> %d)" % [start, m.scores[team]])
+	var seen := await _wait_until(func() -> bool: return client.hardpoint.holder == team, 2.0)
+	check(seen, "the client sees it held by its team")
+	# An enemy steps in: contested, nobody earns.
+	var foe_id: int = server.players.keys().filter(func(i: int) -> bool: return m.team_of(i) != team)[0]
+	var foe: Node = server.players[foe_id]
+	if not foe.alive:
+		foe.respawn(server._team_spawn(m.team_of(foe_id)))
+	await _wait_until(func() -> bool:
+		me.global_position = Vector3(zone.x, 0.1, zone.y)
+		foe.global_position = Vector3(zone.x + 1.0, 0.1, zone.y)
+		return server.hardpoint.holder == Hardpoint.CONTESTED, 2.0)
+	var frozen: int = m.scores[team]
+	var their: int = m.scores[1 - team]
+	await _wait_until(func() -> bool:
+		me.global_position = Vector3(zone.x, 0.1, zone.y)
+		foe.global_position = Vector3(zone.x + 1.0, 0.1, zone.y)
+		return false, 3.0)
+	check(server.hardpoint.holder == Hardpoint.CONTESTED and m.scores[team] == frozen and m.scores[1 - team] == their, "with an enemy in it too it is contested: nobody earns")
+	# It stays where it is (a Hardpoint zone would have moved on by now).
+	await _seconds(1.0)
+	check(server.hardpoint.position().is_equal_approx(zone) and client.hardpoint.position().is_equal_approx(zone) and server.hardpoint.index == 0, "it never moves on")
+	# The bots go for it (holding their fire: this measures where they go).
+	me.global_position = server._team_spawn(team)
+	foe.global_position = server._team_spawn(m.team_of(foe_id))
+	server.bots_passive = false
+	server.bots_hold_fire = true
+	var reached := await _wait_until(func() -> bool:
+		for id in server.players:
+			var o: Node = server.players[id]
+			if id < 0 and o.alive and Vector2(o.global_position.x, o.global_position.z).distance_to(zone) < Hardpoint.RADIUS:
+				return true
+		return false, 60.0)
+	var nearest := INF
+	for id in server.players:
+		if id < 0:
+			nearest = minf(nearest, Vector2(server.players[id].global_position.x, server.players[id].global_position.z).distance_to(zone))
+	check(reached, "bots make their way to the landmark (nearest bot %.0f m)" % nearest)
+	_finish()
+
+
+func _make_side(side_name: String, mode: String, port: int, map: String) -> Node:
+	var vp := SubViewport.new()
+	vp.name = side_name
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var r: Node = load(RANGE).instantiate()
+	r.mode = mode
+	r.port = port
+	r.map_name = map
+	r.match_mode = "cp"
+	r.ui_enabled = false
+	# Quiet bots: the checks measure the zone, not a firefight.
+	r.bots_passive = true
+	r.input_source = func() -> NetInput: return NetInput.new()
+	vp.add_child(r)
+	return r
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("CP TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _seconds(s: float) -> void:
+	await create_timer(s).timeout
+
+
+func _wait_until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()

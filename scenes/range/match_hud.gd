@@ -177,6 +177,8 @@ func _process(dt: float) -> void:
 				_phase.text = tr("match.last_standing")
 			elif session.get("dom") != null:
 				_phase.text = Loc.fmt("match.dom_goal", {"n": m.limit()})
+			elif session.get("match_mode") == "cp":
+				_phase.text = Loc.fmt("match.cp_goal", {"name": _landmark_name(), "n": m.limit()})
 			elif session.get("match_mode") == "hp":
 				_phase.text = Loc.fmt("match.hp_goal", {"n": m.limit()})
 			elif session.get("match_mode") == "kc":
@@ -186,15 +188,17 @@ func _process(dt: float) -> void:
 	var hp: Hardpoint = session.get("hardpoint")
 	_hp_line.visible = hp != null and m.phase == TdmMatch.Phase.PLAYING
 	if _hp_line.visible:
-		var key := "match.hp_nobody"
+		var cp: bool = session.get("match_mode") == "cp"
+		var key := "match.cp_nobody" if cp else "match.hp_nobody"
 		var col := Color(0.92, 0.92, 0.9)
 		if hp.holder == Hardpoint.CONTESTED:
-			key = "match.hp_contested"
+			key = "match.cp_contested" if cp else "match.hp_contested"
 			col = Color(1.0, 0.8, 0.3)
 		elif hp.holder == 0 or hp.holder == 1:
-			key = "match.hp_ours" if hp.holder == mine else "match.hp_theirs"
+			key = ("match.cp_ours" if hp.holder == mine else "match.cp_theirs") if cp else ("match.hp_ours" if hp.holder == mine else "match.hp_theirs")
 			col = FRIEND if hp.holder == mine else ENEMY
-		var left := ceili(maxf(hp.clock, 0.0))
+		# (The control point never moves: its clock is INF.)
+		var left := ceili(clampf(hp.clock, 0.0, 3600.0))
 		_hp_line.text = Loc.fmt(key, {"t": "%d:%02d" % [left / 60, left % 60]})
 		_hp_line.add_theme_color_override("font_color", col)
 	var d: Domination = session.get("dom")
@@ -441,6 +445,15 @@ func _fill_board(m: TdmMatch, mine: int) -> void:
 ## kills, then fewest deaths.
 static func _ahead(sa: Array, sb: Array) -> bool:
 	return sa[2] > sb[2] or (sa[2] == sb[2] and (sa[0] > sb[0] or (sa[0] == sb[0] and sa[1] < sb[1])))
+
+
+## The control point's landmark name in the game's language (cached: it comes from the map).
+var _lm_name := ""
+func _landmark_name() -> String:
+	if _lm_name == "" and session.has_method("landmark"):
+		var lm: Dictionary = session.landmark()
+		_lm_name = lm["ar"] if TranslationServer.get_locale().begins_with("ar") else lm["en"]
+	return _lm_name
 
 
 ## A small chevron and the name over each living teammate in view.

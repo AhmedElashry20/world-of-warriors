@@ -92,7 +92,7 @@ func _toggle_language() -> void:
 ## combat operation and Call of Duty's Domination, Kill Confirmed and Hardpoint).
 func _mode_row(map: String) -> HBoxContainer:
 	var row := UIKit.hbox(6)
-	for pair: Array in [["tdm", "mode.tdm"], ["op", "mode.op"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]:
+	for pair: Array in [["tdm", "mode.tdm"], ["op", "mode.op"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["cp", "mode.cp"]]:
 		var mode_id: String = pair[0]
 		var b := UIKit.button(pair[1], func() -> void: _launch_range("host", "", map, mode_id), &"Ghost" if mode_id != "tdm" else &"")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

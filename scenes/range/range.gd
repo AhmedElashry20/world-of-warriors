@@ -64,7 +64,9 @@ const MAP_HALF := 75.0
 const WEAPONS := ["res://data/weapons/rifle.tres", "res://data/weapons/pistol.tres", "res://data/weapons/dmr.tres", "res://data/weapons/shotgun.tres"]
 const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
-const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp"]
+## "cp": the owner's control point, one zone held at the district's landmark (CityMap.landmark),
+## scored as Hardpoint but never moving.
+const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp", "cp"]
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -475,7 +477,7 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	if match_mode in ["tdm", "op", "dom", "kc", "hp"]:
+	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
 	if mode == "host":
@@ -540,6 +542,10 @@ func _team_spawn(team: int) -> Vector3:
 	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
 	if map is CityMap and not (map as CityMap).team_spawns[team].is_empty():
 		points = (map as CityMap).team_spawns[team]
+	if match_mode == "cp" and map is CityMap:
+		var near: Array = _cp_spawns()[team]
+		if near.size() >= 3:
+			points = near
 	var best: Vector3 = points[0]
 	var best_score := -INF
 	for pt: Vector3 in points:
@@ -556,6 +562,17 @@ func _team_spawn(team: int) -> Vector3:
 			best = pt
 			best_score = score
 	return best
+
+
+## The control point's spawns: the landmark's own (CityMap.landmark: street points 55..110 m from
+## it, each team on its side; the districts' spawns are at their ends, 300 m and more from a
+## landmark in the middle: over a minute's run), or the ones round the middle without a landmark.
+const CP_SPAWN_FAR := CityMap.LANDMARK_FAR
+func _cp_spawns() -> Array:
+	var lm := landmark()
+	if lm.has("spawns"):
+		return lm["spawns"]
+	return (map as CityMap).landmark_sides(lm["pos"]) if map is CityMap else [[], []]
 
 
 ## Who a bot fights: the other team in a team match, the humans otherwise.
@@ -624,7 +641,7 @@ func _run_bots(dt: float) -> void:
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
-		brain.hurry = match_mode in ["dom", "op", "hp"]
+		brain.hurry = match_mode in ["dom", "op", "hp", "cp"]
 		var ps: _Peer = _peers[id]
 		# A bot far from every player thinks and moves every other tick, two ticks' worth at a
 		# time (half the cost; a city match has its bots far off most of the time).
@@ -1791,7 +1808,7 @@ func _apply_mode_rules() -> void:
 		"kc":
 			tdm.kills_score = false
 			tdm.score_limit = KC_LIMIT
-		"hp":
+		"hp", "cp":
 			tdm.kills_score = false
 			tdm.score_limit = HP_LIMIT
 
@@ -2086,18 +2103,35 @@ func _take_match_xp(xp: int) -> void:
 	match_xp_earned.emit(xp, last_match_levels)
 
 
+## The control point's landmark (cp): CityMap.landmark, or the fighting area's middle with the
+## place's name there when the map has none. The same on every machine (it comes from the map).
+func landmark() -> Dictionary:
+	var lm: Dictionary = (map as CityMap).landmark() if map is CityMap else {}
+	if lm.is_empty():
+		var c := fight_area().get_center()
+		var name: String = (map as CityMap).place_name(c, true) if map is CityMap else ""
+		lm = {"pos": c, "ar": name if name != "" else "الساحة", "en": name if name != "" else "the square"}
+	return lm
+
+
 ## Server, Hardpoint: a new zone when play starts (its places on the open street points nearest
 ## where Hardpoint puts them); while playing, whoever stands in it alone earns the team a point a
 ## second, and each of them HOLD_POINTS of their own for it.
 func _tick_hardpoint(dt: float, started: int) -> void:
-	if match_mode != "hp":
+	if match_mode not in ["hp", "cp"]:
 		return
 	if started == TdmMatch.Phase.WARMUP:
 		hardpoint = null
 	if started == TdmMatch.Phase.PLAYING or (hardpoint == null and tdm.phase == TdmMatch.Phase.PLAYING):
 		hardpoint = Hardpoint.new(fight_area())
+		# The control point: one place, the landmark's (or the middle, without one), held all match.
+		if match_mode == "cp":
+			hardpoint.places.clear()
+			hardpoint.places.append(landmark()["pos"])
+			hardpoint.clock = INF
 		var pts: PackedVector3Array = (map as CityMap).waypoints if map is CityMap else ((map as TownMap).waypoints if map is TownMap else PackedVector3Array())
-		for i in hardpoint.places.size():
+		# (The control point's spot is already one to stand on, perhaps in a fort's courtyard.)
+		for i in (hardpoint.places.size() if match_mode != "cp" else 0):
 			var want := hardpoint.places[i]
 			var best := Vector3.INF
 			for q in pts:

@@ -1019,6 +1019,97 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 	house_spots.append({"to": Vector3(watch.x, h + 0.1, watch.y), "roof": true, "via": up_via + [Vector3(r_before.x, floor_y + 0.1, r_before.y), Vector3(r_foot.x, floor_y + 0.1, r_foot.y), Vector3(r_top.x, h + 0.1, r_top.y), Vector3(r_head.x, h + 0.1, r_head.y)]})
 
 
+## The district's landmark to fight over (the owner's control points: a seat of government, a
+## fort, a palace, a caravanserai or a souq), as {"pos": a spot to hold, "ar": name, "en": name,
+## "spawns": [team 0's street points, team 1's]}: a named fort inside the fighting area first, else
+## a named palace / fort / khan / souq by its name, nearest the fighting's middle. Never a mosque,
+## church, school or hospital (no fighting there). The spot is the reachable ground point nearest it
+## (a street point, or a place inside it such as a fort's courtyard). Only a landmark with streets
+## round it counts: a street point within LANDMARK_STREET metres of its middle or a place inside it
+## the bots can reach (Masmak's middle is 37 m from a street), and at least three on each side
+## LANDMARK_NEAR..LANDMARK_FAR metres off for the teams to start from (Abu Dhabi's Qasr Al Hosn,
+## alone in its square with no street within 110 m, does not). {} when the district has none.
+const LANDMARK_STREET := 30.0
+const LANDMARK_NEAR := 55.0
+const LANDMARK_FAR := 110.0
+var _landmark: Dictionary = {}
+var _landmark_done := false
+func landmark() -> Dictionary:
+	if _landmark_done or waypoints.is_empty():
+		return _landmark
+	_landmark_done = true
+	var lim := play_half()
+	var found: Array = []
+	for b: Dictionary in data["buildings"]:
+		var ar := String(b.get("name_ar", "")).replace("\u200f", "").strip_edges()
+		var en := String(b.get("name", ""))
+		if ar == "" and en == "":
+			continue
+		var kind := String(b["kind"])
+		var all_names := (ar + " " + en).to_lower()
+		if kind in ["mosque", "worship"] or _never_fought_in(all_names):
+			continue
+		var c := _centroid(_poly(b["poly"]))
+		if absf(c.x - _play_centre.x) > lim.x - 6.0 or absf(c.y - _play_centre.y) > lim.y - 6.0:
+			continue
+		var rank := 0 if kind == "fort" else (1 if _landmark_name(all_names) else 9)
+		if rank < 9:
+			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for f: Array in found:
+		var c: Vector2 = f[1]
+		var street := INF
+		var spot := Vector2.INF
+		for w in waypoints:
+			var q := Vector2(w.x, w.z)
+			street = minf(street, q.distance_to(c))
+			if spot == Vector2.INF or q.distance_to(c) < spot.distance_to(c):
+				spot = q
+		# A place inside it the bots can reach (a fort's courtyard, through its gate) will do too.
+		var inside := false
+		for hs: Dictionary in house_spots:
+			var t: Vector3 = hs["to"]
+			var q := Vector2(t.x, t.z)
+			if t.y < 1.0 and q.distance_to(c) < spot.distance_to(c):
+				spot = q
+				inside = true
+		if street > LANDMARK_STREET and not inside:
+			continue
+		var sides := landmark_sides(spot)
+		if (sides[0] as Array).size() >= 3 and (sides[1] as Array).size() >= 3:
+			_landmark = {"pos": spot, "ar": f[2], "en": f[3], "spawns": sides}
+			break
+	return _landmark
+
+
+## Street points LANDMARK_NEAR..LANDMARK_FAR metres from `p`, each team's on its own side of it
+## along the district's longer side: [[team 0's], [team 1's]].
+func landmark_sides(p: Vector2) -> Array:
+	var long_x := play_half().x >= play_half().y
+	var sides: Array = [[], []]
+	for w in waypoints:
+		var d := Vector2(w.x, w.z).distance_to(p)
+		if d > LANDMARK_NEAR and d < LANDMARK_FAR:
+			var along := (w.x - p.x) if long_x else (w.z - p.y)
+			if absf(along) > LANDMARK_NEAR * 0.5:
+				sides[0 if along < 0.0 else 1].append(w)
+	return sides
+
+
+static func _never_fought_in(names: String) -> bool:
+	for word in ["مسجد", "جامع", "كنيسة", "مدرسة", "مستشفى", "جامعة", "mosque", "church", "school", "hospital", "university", "masjid"]:
+		if names.contains(word):
+			return true
+	return false
+
+
+static func _landmark_name(names: String) -> bool:
+	for word in ["قصر", "قلعة", "حصن", "خان", "وكالة", "سوق", "palace", "fort", "citadel", "khan", "souq"]:
+		if names.contains(word):
+			return true
+	return false
+
+
 ## True when the straight walk from `a` to `b` touches no building (sampled every half metre).
 func clear_walk(a: Vector3, b: Vector3) -> bool:
 	var n := ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.5)

@@ -3111,3 +3111,51 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 132/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay
   PASS, autoplay with --wow-touch PASS (the shot run).
+
+### Oct 26 — "المَعلم": the owner's control point at a city landmark (first piece of his mode)
+
+- This is from the owner's GDD (an Arab-world war mode with control points at a city's landmarks).
+  - This first step is one zone, at the district's landmark, held all match.
+  - It is scored as Hardpoint: a team alone in it earns a point a second, both teams in it is contested, first to 150 wins. Unlike Hardpoint it never moves.
+  - Mode id "cp", a button "المَعلم" / "Landmark" next to Hardpoint for every map.
+- **Choosing the landmark** (`CityMap.landmark()`, the same on every machine since it comes from the map data):
+  - A named fort inside the fighting area first; else a building named palace, fort, khan, wakala or souq (in Arabic or English); the one nearest the fighting's middle wins.
+  - **Never a mosque, church, school, university or hospital** (by kind and by name).
+  - It must have streets round it: a street point within 30 m of its middle, or a place inside it the bots can reach (a fort's courtyard, through its gate; Masmak's middle is 37 m from a street).
+  - It also needs at least three street points on each side 55–110 m off for the teams to start from.
+  - Without one, the zone is the fighting area's middle, named after the nearest place.
+- What each district gets:
+
+  | District | Landmark | Notes |
+  |---|---|---|
+  | Riyadh | قلعة المصمك (the courtyard) | |
+  | Dubai | حصن الفهيدي | |
+  | Damascus | خان التتن | |
+  | Cairo | none | middle, "شارع درب الطبلاوي"; Wekalet Bazar'a is too near the district's edge |
+  | Abu Dhabi | none | middle; Qasr Al Hosn stands alone in its square with no street within 110 m |
+  | Town | none | the square |
+- **Spawns near it.** The districts' team spawns are at their ends, 300 m and more from a landmark in the middle.
+  - The first test run had bots still on their way after the 60 s it allowed (traced: 300+ m to go).
+  - In this mode each team now starts on its own side of the landmark, 55–110 m off (`CityMap.landmark_sides`).
+  - The town keeps its gates (70 m).
+- The match display reads "امسك قلعة المصمك: أول فريق يوصل ١٥٠" and under it "معانا" / "مع العدو" / "عليه اشتباك" / "محدش ماسكه".
+  - There is no countdown: it never moves. The zone's clock is INF, which the display clamps.
+- New test tests/run_cp_tests.gd (`-- <map>`, Riyadh by default). It covers:
+  - one zone at the landmark (Masmak on Riyadh), not a mosque;
+  - spawns near it on both sides (cities);
+  - the client has the zone, the limit and the landmark's name;
+  - alone in it earns; an enemy too contests it;
+  - it never moves on;
+  - bots reach it.
+  - Riyadh 11/0, Cairo 10/0, Damascus 10/0, Dubai 10/0, Abu Dhabi 10/0, town 9/0.
+- Shots:
+  - docs/shots/landmark_menu_before.png and docs/shots/landmark_menu_after.png (the online menu, the new button on every row);
+  - docs/shots/landmark_masmak.png (a bot-driven match on Riyadh: the goal line, "معانا", 7–0, Masmak's walls on the right).
+- Seen in that shot and not fixed: a beige wall face cuts across the top-left corner of the view.
+  - It is probably a wall right by the camera. It may be the owner's "houses show from inside"; to look at next.
+- Tests: unit 132/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, HP on Riyadh 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+- The beige face across the corner of docs/shots/landmark_masmak.png is the slab of a canopy (a
+  "roof" building) with nothing under it. The shot before it (killcam) shows it floating 6 m up
+  over the square, with no posts. Not the houses' inside showing; next step.

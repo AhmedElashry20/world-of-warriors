@@ -316,6 +316,11 @@ item.mortar,mortar barrage,قصف هاون
 match.score,Score,النقاط
 match.best,"Best player: {name} — {n} points","أحسن لاعب: {name} — {n} نقطة"
 match.your_place,"You: {place} of {of} — {n} points","إنت: المركز {place} من {of} — {n} نقطة"
+match.cp_goal,"Hold {name}: first to {n}","امسك {name}: أول فريق يوصل {n}"
+match.cp_nobody,"Nobody holds it","محدش ماسكه"
+match.cp_ours,"We hold it","معانا"
+match.cp_theirs,"The enemy holds it","مع العدو"
+match.cp_contested,"Contested","عليه اشتباك"
 match.hp_goal,"Hold the zone: first to {n}","امسك المنطقة: أول فريق يوصل {n}"
 match.hp_nobody,"Zone empty — moves in {t}","المنطقة فاضية — بتتنقل بعد {t}"
 match.hp_ours,"Zone ours — moves in {t}","المنطقة معانا — بتتنقل بعد {t}"
@@ -327,6 +332,7 @@ mode.op,Operation,عملية قتالية
 mode.dom,Domination,سيطرة
 mode.kc,Kill Confirmed,تأكيد القتل
 mode.hp,Hardpoint,النقطة الساخنة
+mode.cp,Landmark,المَعلم
 range.killcam,KILLCAM,لقطة القتل
 range.final_killcam,FINAL KILLCAM,لقطة القتل الأخيرة
 range.final_kill,{killer} killed {victim},{killer} قتل {victim}
