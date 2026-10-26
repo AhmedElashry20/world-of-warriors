@@ -3562,3 +3562,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 138/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
   --wow-touch PASS; the menu, boot and match shot tools all write their shots (3 match shots).
+
+### Oct 27 — The phone's three graphics levels measured from the lobby
+
+- `measure2.sh` (outside the repo) starts a Riyadh team match from the lobby's "انطلاق" on the owner's phone. It uses his settings with one change, measures 20 s after 50 s, and puts his file back after (MD5 checked).
+  - It stops if the phone is on another app.
+- **Results (fps):**
+
+  | Setting | fps |
+  |---|---|
+  | high (his setting) | 14.0 |
+  | medium | 23.0 |
+  | low | 29.9 |
+  | high, shadows and glow off | 18.9 |
+
+  - Battery 30–32 °C.
+- **A first batch was invalid and is not counted:** zsh did not split the loop's "none own" into two arguments, so the graphics line was written empty (30.1, 33.0, 31.9, 31.1). They were repeated by hand, above.
+- To put to the owner: on this phone "high" gives 14 fps and "medium" 23.
