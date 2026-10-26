@@ -119,3 +119,12 @@ func test_driving_buttons() -> void:
 	t.driving = false
 	check(t._shows("fire"), "on foot again, the fire button is back")
 	t.free()
+
+
+## The car's engine: idling low at a standstill, higher and louder with speed, the same backwards.
+func test_engine_sound() -> void:
+	check_near(Vehicle.engine_pitch(0.0), 0.8, "idle pitch at a standstill")
+	check(Vehicle.engine_pitch(Vehicle.TOP_SPEED) > 2.0 and Vehicle.engine_db(Vehicle.TOP_SPEED) > Vehicle.engine_db(0.0), "flat out: higher and louder")
+	check_near(Vehicle.engine_pitch(-4.0), Vehicle.engine_pitch(4.0), "reversing sounds as going ahead at the speed")
+	var wav := load(Vehicle.ENGINE) as AudioStreamWAV
+	check(wav != null and absf(wav.get_length() - 1.8) < 0.01, "the engine loop is there, 1.8 s (%.2f)" % (wav.get_length() if wav else 0.0))

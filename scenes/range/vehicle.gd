@@ -33,6 +33,10 @@ var yaw := 0.0
 var speed := 0.0
 ## The driving player's peer id (0: nobody).
 var driver := 0
+## The engine (clients): our own synthesised loop (tools/audio/make_engine_sound.py), its pitch
+## rising with the speed; idling while someone sits at the wheel, silent with nobody.
+const ENGINE := "res://assets/audio/world/engine_loop.wav"
+var _engine: AudioStreamPlayer3D
 ## Client: where the server last put it, eased towards.
 var _target := Transform3D.IDENTITY
 var _has_target := false
@@ -59,6 +63,27 @@ func dress(paint: Color) -> void:
 	mat.albedo_color = paint
 	mi.material_override = mat
 	add_child(mi)
+	var wav := (load(ENGINE) as AudioStreamWAV).duplicate() as AudioStreamWAV
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	_engine = AudioStreamPlayer3D.new()
+	_engine.stream = wav
+	_engine.bus = AudioSetup.SFX
+	_engine.unit_size = 8.0
+	_engine.max_distance = 70.0
+	_engine.position = Vector3(0.0, 0.6, -HALF_LENGTH * 0.6)
+	add_child(_engine)
+
+
+## The engine's pitch for a speed (idle at a standstill, about 2.4 times faster flat out) and its
+## loudness (dB) for that speed with someone at the wheel.
+static func engine_pitch(spd: float) -> float:
+	return 0.8 + absf(spd) / TOP_SPEED * 1.6
+
+
+static func engine_db(spd: float) -> float:
+	return lerpf(-12.0, -2.0, clampf(absf(spd) / TOP_SPEED, 0.0, 1.0))
 
 
 ## One step of the arcade model: the new [speed, yaw] for `throttle` (-1..1: forward / back) and
@@ -134,6 +159,14 @@ func set_state(a: Array) -> void:
 
 
 func _process(dt: float) -> void:
+	if _engine:
+		var on := driver != 0 or absf(speed) > 0.3
+		if on and not _engine.playing:
+			_engine.play()
+		elif not on and _engine.playing:
+			_engine.stop()
+		_engine.pitch_scale = engine_pitch(speed)
+		_engine.volume_db = engine_db(speed)
 	if _has_target and not multiplayer.is_server():
 		var t := 1.0 - exp(-14.0 * dt)
 		global_transform = Transform3D(global_basis.slerp(_target.basis, t), global_position.lerp(_target.origin, t))

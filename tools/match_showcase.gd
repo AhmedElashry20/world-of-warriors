@@ -127,6 +127,7 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_car.png"))
 			me.global_position = car.global_transform * Vector3(-2.0, 0.1, 0.0)
+			print("  MATCH engine before: %s" % (car._engine.playing if car._engine else "none"))
 			print("  MATCH got in: %s" % r._server_enter_vehicle(me))
 			# An enemy bot standing in the way, held still: the drive runs it over (the kill feed's
 			# car icon).
@@ -145,6 +146,8 @@ func _run() -> void:
 			for bid in r.players:
 				hit += 1 if bid < 0 and r.players[bid].get_meta("run_over_at", -1) != -1 else 0
 			print("  MATCH drive: run over %d" % hit)
+			if car._engine:
+				print("  MATCH engine: playing %s, pitch %.2f, %.1f dB, at %.1f m/s" % [car._engine.playing, car._engine.pitch_scale, car._engine.volume_db, car.speed])
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_drive.png"))
 		# --wow-match-ads: then aiming down the sights for a second (match_ads.png); with

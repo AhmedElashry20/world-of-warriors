@@ -3687,3 +3687,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 141/0, CITY 116/0, FIRE MODE 11/0, NET 60/0, MATCH 30/0, MATCH on Riyadh 25/0,
   OP 42/1 in the full run (then 43/0 three times alone), BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — The car's engine
+
+- Each car has an engine sound: our own synthesised loop (`tools/audio/make_engine_sound.py` → assets/audio/world/engine_loop.wav, no samples).
+  - A four-cylinder at 900 rpm: each firing a short pulse through the exhaust's resonances, a little intake hiss, a slight unevenness between cylinders.
+  - Exactly 54 firings (1.8 s), so it loops without a seam.
+- In the game (`Vehicle._engine`, an AudioStreamPlayer3D on the SFX bus, heard to 70 m):
+  - silent parked; idling with someone at the wheel;
+  - pitch from 0.8 at a standstill to about 2.4 flat out (`engine_pitch`), and louder with speed (`engine_db`, -12 to -2 dB).
+- Checked in a drive (tools/match_showcase.gd `--wow-match-drive` prints it): "engine before: false", then "playing true, pitch 2.17, -3.4 dB, at 16.2 m/s".
+- Unit test test_engine_sound: idle pitch; flat out higher and louder; reverse as forward; the loop is there at 1.8 s.
+- No shot: a sound.
+- Tests: unit 142/0, CITY 116/0, FIRE MODE 11/0, NET 60/0, MATCH 30/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
+  --wow-touch PASS.
