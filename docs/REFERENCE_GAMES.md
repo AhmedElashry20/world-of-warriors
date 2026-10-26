@@ -139,6 +139,30 @@ blind, so mostly walls were seen, but the whole HUD was readable.
   - An airstrike called with a tablet held in the hands; a red banner warns "airstrike incoming".
   - "Players left" and kills top left; a red bar at the top of the screen marks where shots come from.
 
+## Seen in a whole PUBG Mobile classic round (the owner playing, 9 minutes recorded, Oct 26)
+
+From the lobby to the late game; a frame every 5 s looked at. The recording stays out of the repo.
+
+- **The start:**
+  - The lobby; then an island where everyone waits with weapons before the round.
+  - The plane: its path is shown on the map; you jump when you choose.
+  - The fall is steered. A bar gives the height (1397 m ... 105 m) and the distance to the marked spot; the parachute opens by itself low down.
+  - "Follow" a teammate's jump.
+- **Looting:**
+  - Every house can be entered; items lie on floors and furniture.
+  - Standing over items opens a **"nearby" list** at the right, one row per item; a tap takes it, ammo and attachments go up by themselves.
+  - A killed player leaves a **crate**: a grid of everything they had, what you can use framed in yellow.
+  - Backpack and helmet levels show on the character (helmet on the head, pack on the back).
+- **Moving:**
+  - **Vehicles:** a motorbike and a monster truck, with gas/brake arrows, boost, horn, "get off" and a seat switch; 100 km/h on the roads.
+  - **Climbing onto containers and over walls** (a vault button shows by an obstacle).
+  - Doors open with a button ("open" / "close").
+- **The circle:**
+  - A banner counts down to the next closing ("the play area shrinks in 1:5").
+  - A clock under the minimap; the minimap edge red when outside.
+  - Smoke grenades used as cover in the open (green smoke).
+- **HUD:** players left (97 → 67) and own kills at the top left all the time; the kill feed with weapon icons; the team's names on the right of the screen.
+
 ## Done here so far, in that spirit
 
 - **Controls:**
@@ -168,7 +192,17 @@ blind, so mostly walls were seen, but the whole HUD was readable.
 
 ## Next, from this list
 
-1. Sensitivity presets (low / medium / high) and gyroscope aiming (needs the phone to check).
-2. After match: a rank card and the team on a stage, as PUBG's.
-3. Combat operations: an inventory panel (the weapon's attachment slots, a backpack grid) and a buy station.
-4. The owner's own idea (see the GDD in his downloads): control points at a city's landmarks, starting with Riyadh.
+Done since the list was made: sensitivity presets and gyroscope aiming (the gyroscope's directions still to be checked on the phone); the landmark mode, a first piece of the owner's idea (Riyadh: before Masmak's gate).
+
+From the whole PUBG round (most needed first, by what our combat operation lacks):
+
+1. Players left and own kills always at the top left; the circle's countdown banner and the clock under the minimap.
+2. A "nearby" list of the items underfoot, tap to take, ammo picked up by itself; a crate of everything a killed player had.
+3. Climbing over a low wall or onto a container (a vault button by the obstacle).
+4. Vehicles: a car to drive on the city's roads (enter, gas, brake, get off), several seats.
+5. The start: a plane over the district, jump when you choose, a steered fall with the height shown.
+6. Smoke grenades.
+7. Backpack and helmet levels, seen on the soldier.
+8. After the match: a rank card and the team on a stage.
+9. Combat operations: an inventory panel (attachment slots, a backpack grid) and a buy station.
+10. The owner's idea, further: several control points at a city's landmarks, then the war mode in his GDD.
