@@ -123,7 +123,7 @@ func _show_settings() -> void:
 	_content.visible = true
 	var s := SettingsPanel.new()
 	s.closed.connect(func() -> void: _content.visible = false)
-	_content.add_child(s)
+	_content.add_child(SettingsPanel.in_scroll(s, get_viewport().get_visible_rect().size.y - 140.0))
 
 
 func _show_range() -> void:

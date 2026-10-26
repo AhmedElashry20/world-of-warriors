@@ -45,6 +45,13 @@ var touch_turn_accel: float = 0.5
 ## "simple", it fires by itself while the crosshair is on an enemy (the fire button still works);
 ## 2 "ADS fire", the fire button aims down the sights as it fires.
 var touch_fire_mode: int = 0
+## Sensitivity presets (as Call of Duty Mobile's low / medium / high): the look speed, the look
+## speed while aiming, the turn acceleration and the look speed while firing, set together.
+const TOUCH_PRESETS := {
+	"low": [0.35, 0.4, 0.25, 0.75],
+	"medium": [0.55, 0.55, 0.5, 0.85],
+	"high": [0.85, 0.7, 0.8, 0.95],
+}
 var touch_fire_sensitivity: float = 0.85
 ## Buttons the player moved (TouchLayoutEditor): name -> centre as a share of the screen.
 var touch_layout: Dictionary = {}
@@ -129,6 +136,29 @@ func apply() -> void:
 		if bus >= 0:
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(pair[1], 0.0001)))
 	changed.emit()
+
+
+## Sets the four touch sensitivities to preset `name` (TOUCH_PRESETS) and saves.
+func apply_touch_preset(name: String) -> void:
+	var v: Array = TOUCH_PRESETS.get(name, [])
+	if v.is_empty():
+		return
+	touch_look_sensitivity = v[0]
+	touch_aim_sensitivity = v[1]
+	touch_turn_accel = v[2]
+	touch_fire_sensitivity = v[3]
+	save_settings()
+	apply()
+
+
+## The preset the touch sensitivities match now, or "custom".
+func touch_preset() -> String:
+	for name: String in TOUCH_PRESETS:
+		var v: Array = TOUCH_PRESETS[name]
+		if is_equal_approx(touch_look_sensitivity, v[0]) and is_equal_approx(touch_aim_sensitivity, v[1]) \
+				and is_equal_approx(touch_turn_accel, v[2]) and is_equal_approx(touch_fire_sensitivity, v[3]):
+			return name
+	return "custom"
 
 
 func set_value(key: String, value: Variant) -> void:

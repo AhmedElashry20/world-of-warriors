@@ -347,6 +347,11 @@ settings.max_fps,Frame rate,عدد الإطارات
 settings.fps_none,No limit,بدون حد
 settings.shadows,Shadows,الظلال
 settings.screen_shake,Shake on explosions,اهتزاز الشاشة مع الانفجار
+settings.touch_preset,Sensitivity,الحساسية
+settings.preset_low,Low,منخفضة
+settings.preset_medium,Medium,متوسطة
+settings.preset_high,High,عالية
+settings.preset_custom,Custom,مخصّصة
 settings.touch_fire_mode,Fire mode,طريقة الضرب
 settings.fire_advanced,Fire button,زرار الضرب
 settings.fire_simple,Simple (fires on target),بسيطة (يضرب لوحده على العدو)

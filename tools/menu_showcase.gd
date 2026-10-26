@@ -22,9 +22,12 @@ func _run() -> void:
 	if GameState.cli.has("menu-settings"):
 		menu._show_settings()
 		await get_tree().create_timer(0.8).timeout
-		for sc: ScrollContainer in menu.find_children("*", "ScrollContainer", true, false):
-			sc.scroll_vertical = 100000
-		await get_tree().create_timer(0.3).timeout
+		# (Twice: the first frames lay the panel out, and the end moves as it grows.)
+		for k in 2:
+			for sc: ScrollContainer in menu.find_children("*", "ScrollContainer", true, false):
+				sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+			await get_tree().create_timer(0.3).timeout
+		print("MENU scroll containers: %d" % menu.find_children("*", "ScrollContainer", true, false).size())
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_settings.png"))
 		print("MENU SHOT DONE")
 		get_tree().quit()

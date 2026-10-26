@@ -182,7 +182,12 @@ func _combat_checks() -> void:
 	_fire_ticks_a = 20
 	await _seconds(0.5)
 	check(_hits_a.size() == 1 and sa.loadout.weapons[1].ammo == 14, "a held trigger fires the pistol once (%d hits, %d left)" % [_hits_a.size(), sa.loadout.weapons[1].ammo])
-	check(is_equal_approx(sb.hp, hp_before - 21.0), "the pistol hit takes 21 HP (%.0f -> %.0f)" % [hp_before, sb.hp])
+	# The pistol's damage at the range it was shot from (21 up close, a little less past its
+	# falloff start: with the bodies drifting a little under load it once took 20.6, shown as 79).
+	var pistol: WeaponData = sa.loadout.weapons[1].data
+	var range_m: float = sa.eye_position().distance_to(sb.global_position + Vector3(0, 0.8, 0))
+	var expect: float = pistol.damage_at(range_m, false)
+	check(absf((hp_before - sb.hp) - expect) < 0.5 and expect > 18.0, "the pistol hit takes its damage at %.1f m (%.2f; %.2f -> %.2f)" % [range_m, expect, hp_before, sb.hp])
 	check(_a.local_player.loadout.weapons[1].ammo == 14 and _a.local_player.loadout.slot == 1, "A's prediction agrees on the pistol's ammo")
 	_pistol_a = false
 	await _seconds(0.8)

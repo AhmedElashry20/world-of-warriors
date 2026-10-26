@@ -45,3 +45,20 @@ func _turn(n: int, px: float, gap_us: int, firing: bool) -> float:
 	var turned := tc.take_look().x
 	tc.free()
 	return turned
+
+
+## Sensitivity presets set the four touch sensitivities together, and the current one is known.
+func test_sensitivity_presets() -> void:
+	var saved := [Settings.touch_look_sensitivity, Settings.touch_aim_sensitivity, Settings.touch_turn_accel, Settings.touch_fire_sensitivity]
+	Settings.apply_touch_preset("high")
+	check_eq(Settings.touch_preset(), "high", "high applied and recognised")
+	check(Settings.touch_look_sensitivity > 0.8 and Settings.touch_turn_accel > 0.7, "high turns faster")
+	Settings.apply_touch_preset("low")
+	check_eq(Settings.touch_preset(), "low", "low applied and recognised")
+	Settings.touch_look_sensitivity = 0.6
+	check_eq(Settings.touch_preset(), "custom", "a slider moved by hand: custom")
+	Settings.touch_look_sensitivity = saved[0]
+	Settings.touch_aim_sensitivity = saved[1]
+	Settings.touch_turn_accel = saved[2]
+	Settings.touch_fire_sensitivity = saved[3]
+	Settings.save_settings()

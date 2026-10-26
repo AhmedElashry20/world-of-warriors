@@ -80,7 +80,7 @@ func _show_settings() -> void:
 	_clear_content()
 	_settings = SettingsPanel.new()
 	_settings.closed.connect(func() -> void: _content.visible = false)
-	_content.add_child(_settings)
+	_content.add_child(SettingsPanel.in_scroll(_settings, get_viewport().get_visible_rect().size.y - 140.0))
 
 
 func _show_sheet() -> void:

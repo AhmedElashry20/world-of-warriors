@@ -3077,3 +3077,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 131/0, CITY 111/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 27/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay
   with --wow-touch PASS.
+
+### Oct 26 — Sensitivity presets; the settings form scrolls (its end was cut off)
+
+- **Sensitivity presets** (as CoD Mobile): "الحساسية" sets the four touch sensitivities together. Each is [look, aiming, turn acceleration, while firing]:
+  - low: 0.35 / 0.40 / 0.25 / 0.75
+  - medium (the defaults): 0.55 / 0.55 / 0.50 / 0.85
+  - high: 0.85 / 0.70 / 0.80 / 0.95
+  - The sliders follow the choice. It reads "مخصّصة" (custom) once one is moved by hand (`Settings.apply_touch_preset`, `touch_preset`).
+- **The settings form outgrew a 720 px screen and did not scroll.** Its last rows were cut off with no way to reach them: the touch sensitivities, the layout editor ("تحريك الأزرار"), automatic lowering, invert, the back button.
+  - That was so on the phone too since the touch rows were added (Oct 25's shot docs/shots/fire_mode_after.png ends at the turn slider).
+  - It is now in a scroll container (`SettingsPanel.in_scroll`), dragged by a finger or scrolled with the wheel, in the main menu and in the pause menu.
+  - Shots: docs/shots/settings_scroll_before.png (cut off) and docs/shots/settings_scroll_after.png (scrolled to the end: the preset, fire mode, the sliders, the layout editor, the back button).
+  - Tool: tools/menu_showcase.gd scrolls each scroll container to its end, twice.
+- Unit test test_sensitivity_presets: high and low applied and recognised; a slider moved by hand reads custom.
+- Tests: unit 132/0, CITY 111/0, FIRE MODE 11/0, MATCH 29/0, MATCH on Riyadh 24/0, OP 27/0,
+  BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS,
+  autoplay with --wow-touch PASS.
+- NET failed "the pistol hit takes 21 HP (100 -> 79)" once in the full run and once in three
+  reruns. The message rounded to whole numbers.
+  - The players' distance at the shot varies (5.8, 8.9, 9.2 m seen in later runs), so past the pistol's falloff start a hit takes a little under 21, which then shows as 79.
+  - The check now expects the pistol's damage at the range it was shot from, within 0.5, and prints it to two decimals.
+  - NET 49/0 three times after: "at 5.8 m (21.00; 100.00 -> 79.00)", 8.9 m, 9.2 m.

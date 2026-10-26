@@ -5,6 +5,19 @@ extends VBoxContainer
 
 signal closed
 
+
+## `panel` in a container that scrolls up and down (a finger drags it on a phone, the wheel on a
+## desktop), as tall as `height`. The form outgrew a 720 px screen: its last rows (the touch
+## sensitivities, the layout editor and the back button) were cut off with no way to reach them.
+static func in_scroll(panel: Control, height: float) -> ScrollContainer:
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size = Vector2(0, height)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(panel)
+	return sc
+
 var _sens: HSlider
 var _fov: HSlider
 var _scale: HSlider
@@ -64,6 +77,23 @@ func _ready() -> void:
 		_slider("settings.touch_size", 0.7, 1.4, 0.05, Settings.touch_size, "touch_size")
 		_slider("settings.touch_opacity", 0.3, 1.0, 0.05, Settings.touch_opacity, "touch_opacity")
 		_slider("settings.touch_aim_sensitivity", 0.2, 1.0, 0.05, Settings.touch_aim_sensitivity, "touch_aim_sensitivity")
+		# Sensitivity presets: low / medium / high set the four look sliders below; "custom" when
+		# they have been moved by hand.
+		var pr_row := _row("settings.touch_preset")
+		var pr := OptionButton.new()
+		var names := ["low", "medium", "high", "custom"]
+		for n: String in names:
+			pr.add_item(tr("settings.preset_" + n))
+		pr.set_item_disabled(3, true)
+		pr.selected = names.find(Settings.touch_preset())
+		pr.item_selected.connect(func(i: int) -> void:
+			Settings.apply_touch_preset(names[i])
+			for pair: Array in [["touch_look_sensitivity", Settings.touch_look_sensitivity], ["touch_aim_sensitivity", Settings.touch_aim_sensitivity],
+					["touch_turn_accel", Settings.touch_turn_accel], ["touch_fire_sensitivity", Settings.touch_fire_sensitivity]]:
+				if _values.has(pair[0]):
+					(_values[pair[0]][0] as HSlider).set_value_no_signal(pair[1])
+			_refresh_values())
+		pr_row.add_child(pr)
 		var fm_row := _row("settings.touch_fire_mode")
 		var fm := OptionButton.new()
 		for key in ["settings.fire_advanced", "settings.fire_simple", "settings.fire_ads"]:
