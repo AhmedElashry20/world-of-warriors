@@ -48,7 +48,8 @@ func _run() -> void:
 	r.kill_feed.connect(func(k: int, v: int, head: bool) -> void:
 		print("  MATCH kill %d -> %d%s" % [k, v, " (head)" if head else ""]))
 	# --wow-match-loot (a combat operation, with --wow-touch): once landed, stand on a long gun
-	# with a vest beside it and take one shot (match_loot.png) of the nearby list, then quit.
+	# with a vest beside it and take one shot (match_loot.png) of the nearby list, then quit
+	# (with --wow-match-crate, by a fallen bot's death crate instead).
 	if GameState.cli.has("match-loot"):
 		while r.tdm.phase != TdmMatch.Phase.PLAYING:
 			if r.tdm.phase == TdmMatch.Phase.WARMUP:
@@ -67,9 +68,23 @@ func _run() -> void:
 			still.pitch = -0.5
 			return still
 		var spot := me.global_position
-		r._drop_pickup(0, 30, 60, spot + Vector3(0.3, 0, 0.2))
-		r._drop_pickup(r.KIND_VEST, 0, 0, spot + Vector3(-0.6, 0, 0.3))
-		r._drop_pickup(r.KIND_MEDKIT, 0, 0, spot + Vector3(0.1, 0, -0.8))
+		if GameState.cli.has("match-crate"):
+			# --wow-match-crate: a bot with a vest and a helmet falls 1.8 m in front: its death crate.
+			var ahead := spot + Basis(Vector3.UP, me.yaw) * Vector3(0, 0, -1.8)
+			for id in r.players:
+				if id < 0 and r.players[id].alive:
+					var b: NetPlayer = r.players[id]
+					b.global_position = ahead
+					b.armor = 55.0
+					b.helmet = 30.0
+					r._damage(r.ZONE_KILLER, null, b, 999.0, false)
+					r._damage(r.ZONE_KILLER, null, b, 999.0, false)
+					break
+			me.global_position = spot + Basis(Vector3.UP, me.yaw) * Vector3(0, 0, -0.9)
+		else:
+			r._drop_pickup(0, 30, 60, spot + Vector3(0.3, 0, 0.2))
+			r._drop_pickup(r.KIND_VEST, 0, 0, spot + Vector3(-0.6, 0, 0.3))
+			r._drop_pickup(r.KIND_MEDKIT, 0, 0, spot + Vector3(0.1, 0, -0.8))
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))

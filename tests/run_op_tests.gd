@@ -143,10 +143,15 @@ func _run() -> void:
 	var outside := Vector2(z.centre.x + z.radius + 40.0, z.centre.y)
 	var hp_out: float = out_p.hp
 	var hp_in: float = in_p.hp
+	# (Bots holding their fire meanwhile: this measures the circle, and a stray shot took 6 off the
+	# one inside now and then.)
+	var held: bool = server.bots_hold_fire
+	server.bots_hold_fire = true
 	for i in 90:
 		out_p.global_position = Vector3(outside.x, 0.1, outside.y)
 		in_p.global_position = Vector3(z.centre.x, 0.1, z.centre.y)
 		await physics_frame
+	server.bots_hold_fire = held
 	check(out_p.hp < hp_out - 1.0, "a player outside the circle loses health (%.1f -> %.1f)" % [hp_out, out_p.hp])
 	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)" % [hp_in, in_p.hp])
 	# One life a round: a fallen player stays down past the respawn time while play goes on.
@@ -194,8 +199,48 @@ func _run() -> void:
 	var why := "helper alive %s knocked %s, %.2f m off (reach %.1f), USE held %s, same team %s, revive %.2f, fallen knocked %s alive %s" % [helper.alive, helper.knocked, helper.global_position.distance_to(fallen.global_position), server.REVIVE_REACH, helper.get_meta("use_held", false), m.team_of(helper.peer_id) == m.team_of(fallen.peer_id), fallen.revive, fallen.knocked, fallen.alive]
 	check(revived and fallen.alive and back_hp[0] <= server.REVIVED_HP and back_hp[0] > 5.0, "a teammate holding USE beside them revives them (back with %.1f, %.1f now)%s" % [back_hp[0], fallen.hp, "" if revived else " -- " + why])
 	# Knocked and then hit again: out for the round, past the respawn time.
+	fallen.armor = 60.0
+	fallen.helmet = 40.0
+	# (A loaded gun too: everyone starts the round with an empty one, which stays out of the crate.)
+	var fallen_gun: WeaponSim = fallen.loadout.weapons[fallen.loadout.primary]
+	fallen_gun.ammo = 20
+	fallen_gun.reserve = 40
+	var had_gun: bool = true
+	var fell_at: Vector3 = fallen.global_position
+	var crates_before: Array = server._pickups.keys().filter(func(i: int) -> bool: return int(server._pickups[i]["kind"]) == server.KIND_CRATE)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
+	# PUBG's death crate: a crate where they fell, their gun, vest (60) and helmet (40) round it.
+	var near_fall := func(kind: int) -> int:
+		for pid: int in server._pickups:
+			if int(server._pickups[pid]["kind"]) == kind and (server._pickups[pid]["pos"] as Vector3).distance_to(fell_at) < server.CRATE_REACH and not pid in crates_before:
+				return pid
+		return -1
+	var crate: int = near_fall.call(server.KIND_CRATE)
+	var vest: int = near_fall.call(server.KIND_VEST)
+	var helm: int = near_fall.call(server.KIND_HELMET)
+	var gun := -1
+	for k in server.weapon_datas.size():
+		if gun < 0 and k != 1:
+			gun = near_fall.call(k)
+	check(crate >= 0 and (gun >= 0) == had_gun and vest >= 0 and helm >= 0 and int(server._pickups[vest]["ammo"]) == 60 and int(server._pickups[helm]["ammo"]) == 40, "killed, they leave a crate with their vest (60), helmet (40) and gun if loaded (%s) round it (%d %d %d %d)" % [had_gun, crate, gun, vest, helm])
+	# (Unarmed bots passing may take the gun; they leave the vest and helmet.)
+	var crate_seen := await _wait_until(func() -> bool: return crate >= 0 and client._pickups.has(crate), 2.0)
+	check(crate_seen, "the client sees the crate")
+	if crate >= 0 and vest >= 0 and helm >= 0:
+		helper.armor = 0.0
+		helper.helmet = 0.0
+		helper.global_position = fell_at
+		server._server_pick_up(helper, helm)
+		check(helper.helmet == 40.0 and server._pickups.has(crate), "their helmet is taken as worn as it was (%.0f); the crate stays while the vest lies there" % helper.helmet)
+		server._server_pick_up(helper, vest)
+		check(helper.armor == 60.0, "and their vest (%.0f)" % helper.armor)
+		if gun >= 0 and server._pickups.has(gun):
+			server._remove_pickup(gun)
+			server._rpc_pickup_remove.rpc(gun)
+			server._clear_empty_crates(fell_at)
+		var crate_gone := await _wait_until(func() -> bool: return not server._pickups.has(crate) and not client._pickups.has(crate), 2.0)
+		check(crate_gone, "with nothing left round it, the crate goes, on the client too")
 	await _seconds(m.rules.respawn_time + 1.0)
 	check(not fallen.alive and m.phase == TdmMatch.Phase.PLAYING, "knocked and hit again, the player stays down while the round goes on")
 	# Last team standing: everyone on team 1 falls, team 0 wins the round.

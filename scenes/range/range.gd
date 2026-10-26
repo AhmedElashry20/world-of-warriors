@@ -80,6 +80,12 @@ const KIND_HELMET := 104
 ## Kill Confirmed: the tag a fallen player of team 0 / team 1 drops.
 const KIND_TAG0 := 102
 const KIND_TAG1 := 103
+## A combat operation: the crate a killed player's things lie round (PUBG's death crate). Not
+## taken itself; it goes once nothing lies round it (CRATE_REACH metres).
+const KIND_CRATE := 105
+const CRATE_REACH := 1.5
+## Every pickup kind that is not a weapon (weapon kinds are catalog indices).
+const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 const DROP_HEIGHT := 90.0
@@ -697,7 +703,8 @@ func _run_bots(dt: float) -> void:
 			if downed != Vector3.INF:
 				bot_patrol = PackedVector3Array([downed])
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
-			if not _server_pick_up(brain.body):
+			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
+			if not _server_pick_up(brain.body, -1, true):
 				var loot := _loot_near(brain.body.global_position, 4)
 				if not loot.is_empty():
 					bot_patrol = loot
@@ -734,6 +741,11 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		mi.material_override = m
 		mi.position = at
 		root.add_child(mi)
+	if kind == KIND_CRATE:
+		# A wooden crate, its lid's edge darker.
+		add_box.call(Vector3(0.62, 0.36, 0.42), Vector3(0, 0.18, 0), Color(0.45, 0.32, 0.18))
+		add_box.call(Vector3(0.66, 0.05, 0.46), Vector3(0, 0.38, 0), Color(0.32, 0.22, 0.12))
+		return
 	if kind == KIND_TAG0 or kind == KIND_TAG1:
 		# A dog tag standing up, in the colour of the fallen's side as the viewer sees it (blue:
 		# a teammate's, to deny; red: an enemy's, to confirm), glowing so it is seen.
@@ -1129,7 +1141,23 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	if match_mode == "op" and tdm.phase == TdmMatch.Phase.PLAYING:
 		v.respawn_left = INF
 	var gun: WeaponSim = v.loadout.weapons[v.loadout.primary]
-	_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
+	if match_mode == "op":
+		# PUBG's death crate: everything they had round a crate where they fell, the vest and the
+		# helmet as worn as they were.
+		var at := v.global_position
+		var facing := Basis(Vector3.UP, v.yaw)
+		_drop_pickup(KIND_CRATE, 0, 0, at)
+		# (Not an empty gun: everyone starts the round with one.)
+		if gun.ammo + gun.reserve > 0:
+			_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, at + facing * Vector3(0.55, 0, 0))
+		if v.armor > 0.0:
+			_drop_pickup(KIND_VEST, ceili(v.armor), 0, at + facing * Vector3(-0.55, 0, 0))
+		if v.helmet > 0.0:
+			_drop_pickup(KIND_HELMET, ceili(v.helmet), 0, at + facing * Vector3(0, 0, 0.55))
+		v.armor = 0.0
+		v.helmet = 0.0
+	else:
+		_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
 	# Kill Confirmed (Call of Duty): the fallen drop their tag; an enemy picking it up confirms the
 	# kill (a point), a teammate picking it up denies it.
 	if match_mode == "kc" and tdm and tdm.phase == TdmMatch.Phase.PLAYING and tdm.team_of(v.peer_id) >= 0:
@@ -1194,7 +1222,7 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
 func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
-	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1]):
+	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in ITEM_KINDS):
 		return
 	var pid := _next_pickup
 	_next_pickup += 1
@@ -1210,13 +1238,15 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
 
 ## Server: `p` pressed USE: the nearest weapon on the ground in reach comes into the hands, and
 ## the one carried is left in its place.
-func _server_pick_up(p: NetPlayer, want := -1) -> bool:
+func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	var best := -1
 	var best_d := PICKUP_REACH
 	for pid: int in _pickups:
 		var at: Vector3 = _pickups[pid]["pos"]
 		var d := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length()
-		if d < best_d and absf(at.y - p.global_position.y) < 1.5 and (want < 0 or pid == want):
+		var kind := int(_pickups[pid]["kind"])
+		if d < best_d and absf(at.y - p.global_position.y) < 1.5 and (want < 0 or pid == want) and kind != KIND_CRATE \
+				and (not guns_only or (kind >= 0 and kind < weapon_datas.size())):
 			best = pid
 			best_d = d
 	if best < 0:
@@ -1224,28 +1254,48 @@ func _server_pick_up(p: NetPlayer, want := -1) -> bool:
 	var pk: Dictionary = _pickups[best]
 	# A vest or a helmet is put on (a fresh one; a worn one is left), a first-aid kit used at once.
 	if int(pk["kind"]) in [KIND_VEST, KIND_HELMET, KIND_MEDKIT]:
+		# (One from a death crate is as worn as it was: its condition rides in "ammo"; 0: new.)
+		var cond: float = float(pk["ammo"]) if int(pk["ammo"]) > 0 else 100.0
 		if int(pk["kind"]) == KIND_VEST:
-			if p.armor >= 100.0:
+			if p.armor >= cond:
 				return false
-			p.armor = 100.0
+			p.armor = cond
 		elif int(pk["kind"]) == KIND_HELMET:
-			if p.helmet >= 100.0:
+			if p.helmet >= cond:
 				return false
-			p.helmet = 100.0
+			p.helmet = cond
 		else:
 			if p.hp >= NetPlayer.MAX_HP:
 				return false
 			p.hp = minf(p.hp + MEDKIT_HEAL, NetPlayer.MAX_HP)
 		_remove_pickup(best)
 		_rpc_pickup_remove.rpc(best)
+		_clear_empty_crates(pk["pos"])
 		return true
 	var dropped := p.loadout.take(pk["kind"], pk["ammo"], pk["reserve"])
 	_remove_pickup(best)
 	_rpc_pickup_remove.rpc(best)
+	_clear_empty_crates(pk["pos"])
 	# An empty gun is not left lying about.
 	if int(dropped[1]) + int(dropped[2]) > 0:
 		_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
 	return true
+
+
+## Server: a death crate near `at` with nothing left round it goes.
+func _clear_empty_crates(at: Vector3) -> void:
+	for cid: int in _pickups.keys():
+		var c: Dictionary = _pickups[cid]
+		if int(c["kind"]) != KIND_CRATE or (c["pos"] as Vector3).distance_to(at) > CRATE_REACH * 2.0:
+			continue
+		var left := false
+		for pid: int in _pickups:
+			if pid != cid and int(_pickups[pid]["kind"]) != KIND_CRATE and (_pickups[pid]["pos"] as Vector3).distance_to(c["pos"]) < CRATE_REACH:
+				left = true
+				break
+		if not left:
+			_remove_pickup(cid)
+			_rpc_pickup_remove.rpc(cid)
 
 
 ## Server, combat operation: everyone starts the round high over the fighting area under a
@@ -1381,7 +1431,7 @@ func _pickup_visual(kind: int) -> Node3D:
 	var root := Node3D.new()
 	# In the tree before it is built: the rifle's parts are measured in world space.
 	add_child(root)
-	if kind in [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1]:
+	if kind in ITEM_KINDS:
 		_kit_visual(root, kind)
 		return root
 	if weapon_datas[kind].id == "shotgun":
@@ -1398,7 +1448,7 @@ func _pickup_visual(kind: int) -> Node3D:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_pickup_add(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
 	# (Weapons, and the kinds that are not: vests and kits were left off clients before.)
-	if (kind >= 0 and kind < weapon_datas.size()) or kind in [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1]:
+	if (kind >= 0 and kind < weapon_datas.size()) or kind in ITEM_KINDS:
 		_add_pickup(pid, kind, ammo, reserve, at, yaw)
 
 
@@ -1417,6 +1467,8 @@ func pickup_name_key(kind: int) -> String:
 		return "item.helmet"
 	if kind == KIND_TAG0 or kind == KIND_TAG1:
 		return "item.tag"
+	if kind == KIND_CRATE:
+		return "item.crate"
 	return weapon_datas[kind].name_key
 
 
@@ -1449,7 +1501,7 @@ func pickups_in_reach() -> Array:
 	for pid: int in _pickups:
 		var at: Vector3 = _pickups[pid]["pos"]
 		var d := Vector2(at.x - local_player.global_position.x, at.z - local_player.global_position.z).length()
-		if d < PICKUP_REACH and absf(at.y - local_player.global_position.y) < 1.5:
+		if d < PICKUP_REACH and absf(at.y - local_player.global_position.y) < 1.5 and int(_pickups[pid]["kind"]) != KIND_CRATE:
 			out.append({"pid": pid, "kind": _pickups[pid]["kind"], "ammo": _pickups[pid].get("ammo", 0), "reserve": _pickups[pid].get("reserve", 0), "d": d})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
 	return out
@@ -1480,7 +1532,7 @@ func pickup_in_reach() -> Dictionary:
 	for pid: int in _pickups:
 		var at: Vector3 = _pickups[pid]["pos"]
 		if Vector2(at.x - local_player.global_position.x, at.z - local_player.global_position.z).length() < PICKUP_REACH \
-				and absf(at.y - local_player.global_position.y) < 1.5:
+				and absf(at.y - local_player.global_position.y) < 1.5 and int(_pickups[pid]["kind"]) != KIND_CRATE:
 			return {"pid": pid, "kind": _pickups[pid]["kind"]}
 	return {}
 

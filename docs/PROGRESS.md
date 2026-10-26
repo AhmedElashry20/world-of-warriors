@@ -3280,3 +3280,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 135/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 30/0, OP on Riyadh 30/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
   KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — PUBG's death crate in combat operations
+
+- A player killed in a combat operation (not knocked down: out for the round) leaves a **crate** where they fell, with round it (`KIND_CRATE`):
+  - their long gun, if it has rounds (everyone starts the round with an empty one, which stays out);
+  - their vest and helmet, **as worn as they were** (the condition rides in the pickup's "ammo"; 0 means new, as the loot lying about).
+  - The crate itself is not listed nor taken. It goes once nothing lies within 1.5 m of it (`_clear_empty_crates`), and with the other dropped things after 90 s.
+  - The crate is a wooden box with a darker lid, seen by everyone.
+  - The other modes still drop the gun only.
+- The non-weapon pickup kinds were listed three times (drop, visual, the client's add); now one `ITEM_KINDS`. The client's copy had been missed at first, so the crate did not show on clients ("the client sees the crate" failed).
+- **Bug found:** an unarmed bot (pistol only) took "the nearest thing in reach" to get a gun, so it took a dead player's helmet off their crate. It now takes only a gun (`_server_pick_up(p, want, guns_only)`).
+- OP test, new checks:
+  - killed with a loaded gun, a vest at 60 and a helmet at 40: a crate, the gun, a vest at 60 and a helmet at 40 round it;
+  - the client sees the crate;
+  - the helmet is taken at 40 and the crate stays while the vest lies there; the vest is taken at 60;
+  - with nothing left the crate goes, on the client too.
+  - The checks take nothing over frames where a bot could pass: an unarmed bot took the gun during a 2 s wait once and the crate went early.
+- OP's "one inside does not lose it to the circle" failed now and then: 95.2 → 89.3 today, 83.3 → 77.4 here. The bots now hold their fire for those 90 frames.
+  - A stray shot is the likely cause (about 6 a time, as a bullet), not proven. 4 in 4 after.
+- tools/match_showcase.gd `--wow-match-crate` (with `--wow-match-loot`): a bot with a vest and a helmet falls 1.8 m in front.
+- Shots: docs/shots/crate_before.png (its empty gun only: "بندقية هجومية 0") and docs/shots/crate_after.png (the crate and the helmet by it; the list: vest, helmet).
+- Tests: unit 135/0, CITY 116/0, FIRE MODE 11/0, NET 49/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 35/0, OP on Riyadh 35/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
