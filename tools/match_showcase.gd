@@ -111,6 +111,22 @@ func _run() -> void:
 			await get_tree().create_timer(0.5).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_map_zoom.png"))
+		# --wow-match-ads: then aiming down the sights for a second (match_ads.png); with
+		# --wow-match-primary=N the long gun is catalog entry N (2: the marksman rifle's scope).
+		if GameState.cli.has("match-ads"):
+			if GameState.cli.has("match-primary"):
+				var idx := int(GameState.cli["match-primary"])
+				me.loadout.choose_primary(idx)
+				me.loadout.refill()
+				me.loadout.slot = 0
+			r.input_source = func() -> NetInput:
+				var aim := NetInput.new()
+				aim.yaw = me.yaw
+				aim.buttons = NetInput.AIM
+				return aim
+			await get_tree().create_timer(1.5).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_ads.png"))
 		# --wow-match-smoke: then a smoke grenade goes off 7 m in front (match_smoke.png, 3 s on).
 		if GameState.cli.has("match-smoke"):
 			var front := me.global_position + Basis(Vector3.UP, me.yaw) * Vector3(0, 0, -7.0)

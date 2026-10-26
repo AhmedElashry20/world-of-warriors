@@ -10,7 +10,12 @@ const TRANSLATIONS: Array[String] = ["res://localization/strings.en.translation"
 var language: String = "ar"
 var mouse_sensitivity: float = 0.25
 var stick_sensitivity: float = 2.6
-var fov: float = 75.0
+## The view's field of view across the screen's width, in degrees (as PUBG's and Call of Duty's:
+## it was the height's, so 100 on a 2.28:1 phone was 140 across and stretched the weapon and the
+## edges). FOV_MIN..FOV_MAX.
+const FOV_MIN := 70.0
+const FOV_MAX := 110.0
+var fov: float = 90.0
 var invert_y: bool = false
 ## 0 = low, 1 = medium, 2 = high, 3 = ultra (see env/quality.gd). Medium is the default.
 var graphics: int = 1
@@ -78,6 +83,9 @@ func _ready() -> void:
 	var forced := String(GameState.cli.get("lang", ""))
 	if forced in LANGUAGES:
 		language = forced
+	# --wow-fov=N: the view's field of view for this run only (to see a phone's setting here).
+	if GameState.cli.has("fov"):
+		fov = clampf(float(GameState.cli["fov"]), FOV_MIN, FOV_MAX)
 	apply()
 
 
@@ -91,7 +99,7 @@ func load_settings() -> void:
 	if lang is String and lang in LANGUAGES:
 		language = lang
 	mouse_sensitivity = clampf(_num(cf.get_value("controls", "mouse_sensitivity", mouse_sensitivity), mouse_sensitivity), 0.05, 1.0)
-	fov = clampf(_num(cf.get_value("video", "fov", fov), fov), 60.0, 100.0)
+	fov = clampf(_num(cf.get_value("video", "fov", fov), fov), FOV_MIN, FOV_MAX)
 	invert_y = cf.get_value("controls", "invert_y", invert_y) == true
 	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, 3)
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
@@ -196,7 +204,7 @@ func set_value(key: String, value: Variant) -> void:
 		"mouse_sensitivity":
 			mouse_sensitivity = clampf(float(value), 0.05, 1.0)
 		"fov":
-			fov = clampf(float(value), 60.0, 100.0)
+			fov = clampf(float(value), FOV_MIN, FOV_MAX)
 		"invert_y":
 			invert_y = bool(value)
 		"graphics":

@@ -153,6 +153,10 @@ var _roll := 0.0
 ## The body's facing as drawn (eased towards yaw).
 var _yaw_seen := 0.0
 var _sprint_fov := 0.0
+## The weapon in the hands' own field of view (vertical degrees: the one it was laid out at), and
+## the node between it and the camera that keeps it so.
+const VIEWMODEL_FOV := 75.0
+var _vm_holder: Node3D
 var _cam_hp := MAX_HP
 ## Lean and prone as drawn (eased), for the camera and the third-person model.
 var _lean_seen := 0.0
@@ -188,12 +192,18 @@ func _ready() -> void:
 	_build_visual()
 	if is_local:
 		camera = Camera3D.new()
+		# Settings.fov is across the width (as PUBG's and Call of Duty's).
+		camera.keep_aspect = Camera3D.KEEP_WIDTH
 		camera.fov = Settings.fov
 		camera.near = 0.03
 		camera.current = true
 		add_child(camera)
 		viewmodel = Viewmodel.new()
-		camera.add_child(viewmodel)
+		# The weapon in the hands is drawn as at VIEWMODEL_FOV whatever the view's own field of
+		# view (as shooters keep it): its holder squeezes or stretches it across the screen.
+		_vm_holder = Node3D.new()
+		camera.add_child(_vm_holder)
+		_vm_holder.add_child(viewmodel)
 		viewmodel.warm_up.call_deferred()
 		_visual.visible = false
 
@@ -589,8 +599,19 @@ func _process(dt: float) -> void:
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
 		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
+		if _vm_holder:
+			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
+			_vm_holder.scale = Vector3(k, k, 1.0)
 		if _tpp > 0.0:
 			_place_tpp_camera()
+
+
+## How much the weapon in the hands is scaled across the screen (x and y in the camera's space)
+## to look as at VIEWMODEL_FOV, for the view's field of view `fov` across the width of a screen
+## `screen` pixels: the view's vertical half-angle tangent over the weapon's own.
+static func viewmodel_squeeze(fov: float, screen: Vector2) -> float:
+	var aspect := screen.x / maxf(screen.y, 1.0)
+	return (tan(deg_to_rad(fov) * 0.5) / aspect) / tan(deg_to_rad(VIEWMODEL_FOV) * 0.5)
 
 
 ## Head bob with the steps, a dip on landing, a lean into strafes, a wider view when sprinting

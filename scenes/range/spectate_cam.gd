@@ -40,6 +40,7 @@ func _process(dt: float) -> void:
 	look_at(eye + facing * Vector3(0, 0, -8.0))
 	if not current:
 		fov = me.camera.fov
+		keep_aspect = me.camera.keep_aspect
 		make_current()
 
 

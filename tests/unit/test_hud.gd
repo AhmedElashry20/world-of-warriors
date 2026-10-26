@@ -97,3 +97,13 @@ func test_stage_order() -> void:
 	check_eq(MatchHud.stage_order([1]), [1], "one: alone")
 	check_eq(MatchHud.stage_order([1, 2, 3]), [2, 1, 3], "three: the best in the middle")
 	check_eq(MatchHud.stage_order([1, 2, 3, 4]), [4, 2, 1, 3], "four: the best in the middle-left, the second beside")
+
+
+## The weapon in the hands is drawn as at its own field of view whatever the view's: no change at
+## the view that matches it, narrower across a wider phone screen, the same look on both.
+func test_viewmodel_squeeze() -> void:
+	var same := rad_to_deg(2.0 * atan(tan(deg_to_rad(NetPlayer.VIEWMODEL_FOV) * 0.5) * 16.0 / 9.0))
+	check_near(NetPlayer.viewmodel_squeeze(same, Vector2(1600, 900)), 1.0, "at the matching view, unchanged", 0.001)
+	var phone := NetPlayer.viewmodel_squeeze(100.0, Vector2(2460, 1080))
+	check(phone < 1.0 and phone > 0.5, "on a 2.28:1 phone at 100 across, squeezed in (%.2f)" % phone)
+	check(NetPlayer.viewmodel_squeeze(110.0, Vector2(2460, 1080)) > phone, "a wider view, squeezed less")

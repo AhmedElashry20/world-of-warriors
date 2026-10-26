@@ -441,6 +441,13 @@ func _build_rifle(scoped := false) -> void:
 		build_scope(_root, axis)
 		# The eye sits a little behind the eyepiece.
 		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
+	else:
+		# The model's red dot has an opaque lens (the owner: "the scope shows nothing of what is in
+		# front"): our own in its place, a hood with clear glass and the red dot on it.
+		(r["scope_mesh"] as Node3D).visible = false
+		# (Raised a little, so the rail ahead sits low in the window instead of filling it.)
+		sight.y += 0.012
+		build_red_dot(_root, sc, sight)
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
 	_fore = Vector3(fo.get_center().x - 0.035, fo.get_center().y - 0.045, fo.get_center().z + 0.03)
@@ -452,6 +459,92 @@ func _build_rifle(scoped := false) -> void:
 	# The ejection port: on the right of the receiver, just above and ahead of the magazine well.
 	_port = Vector3(b.get_center().x + 0.016, mg.end.y + 0.025, mg.get_center().z - 0.01)
 	_case_kind = "rifle"
+
+
+## A red-dot sight in the box `sc` (in `parent` space) with its dot at `sight`: a base, a hood
+## over a window (two sides and a top, open front and back), a faintly tinted clear glass and the
+## red dot with a thin ring round it on the glass, glowing.
+static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
+	var root := Node3D.new()
+	parent.add_child(root)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.07, 0.07, 0.08)
+	dark.roughness = 0.55
+	dark.metallic = 0.4
+	var box := func(size: Vector3, at: Vector3, mat: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = at
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	var w := maxf(sc.size.x, 0.034)
+	var depth := minf(maxf(sc.size.z, 0.05), 0.07)
+	var cz := sc.get_center().z
+	var base_y := sc.position.y
+	# The window round the dot: 3.4 cm high, as wide as the sight less its walls.
+	var win_h := 0.034
+	var wall := 0.004
+	var win_bottom := sight.y - win_h * 0.5
+	# A slim mount under it down to the rail, and the window's sill.
+	box.call(Vector3(w * 0.45, maxf(win_bottom - base_y, 0.002), depth * 0.7), Vector3(sight.x, (base_y + win_bottom) * 0.5, cz), dark)
+	box.call(Vector3(w, wall, depth), Vector3(sight.x, win_bottom - wall * 0.5, cz), dark)
+	box.call(Vector3(wall, win_h, depth), Vector3(sight.x - w * 0.5 + wall * 0.5, sight.y, cz), dark)
+	box.call(Vector3(wall, win_h, depth), Vector3(sight.x + w * 0.5 - wall * 0.5, sight.y, cz), dark)
+	box.call(Vector3(w, wall, depth), Vector3(sight.x, sight.y + win_h * 0.5 + wall * 0.5, cz), dark)
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.55, 0.75, 0.9, 0.12)
+	glass.metallic = 0.6
+	glass.roughness = 0.05
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var pane := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(w - wall * 2.0, win_h)
+	pane.mesh = q
+	pane.material_override = glass
+	pane.position = Vector3(sight.x, sight.y, cz - depth * 0.3)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pane)
+	# The dot and a thin ring on the glass, drawn unshaded and glowing red.
+	var reticle := MeshInstance3D.new()
+	var rq := QuadMesh.new()
+	rq.size = Vector2(0.016, 0.016)
+	reticle.mesh = rq
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_texture = _reticle_texture()
+	rm.albedo_color = Color(1.0, 0.18, 0.12)
+	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	reticle.material_override = rm
+	reticle.position = Vector3(sight.x, sight.y, cz - depth * 0.3 + 0.001)
+	reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(reticle)
+	return root
+
+
+static var _reticle_tex: ImageTexture
+## A red-dot reticle: a small dot in the middle and a thin ring (white; tinted by the material).
+static func _reticle_texture() -> ImageTexture:
+	if _reticle_tex:
+		return _reticle_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / (n * 0.5)
+			var a := 0.0
+			if d < 0.14:
+				a = 1.0
+			elif absf(d - 0.8) < 0.06:
+				a = 0.85
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_reticle_tex = ImageTexture.create_from_image(img)
+	return _reticle_tex
 
 
 ## A magnifying rifle scope along -Z centred on `axis` (in `parent` space): tube, objective bell,

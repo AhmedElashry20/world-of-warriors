@@ -96,6 +96,8 @@ func _ready() -> void:
 	arm.add_excluded_object(get_rid())
 	pivot.add_child(arm)
 	camera = Camera3D.new()
+	# Settings.fov is across the width.
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.near = 0.05
 	camera.far = 900.0
 	arm.add_child(camera)

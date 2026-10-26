@@ -3597,3 +3597,26 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 139/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
   --wow-touch PASS; menu shots PASS.
+
+### Oct 27 — The owner's notes (6): the weapon held "from the side", the red dot "shows nothing"
+
+- "The scope does not show what is in front, and the weapon comes from the side, not held right." Both reproduced on the computer at his phone's shape (2460×1080 at half size) and his field of view, 100 (`--wow-fov=N`, new: this run only).
+- **The field of view was the screen's height's.** Settings.fov 100 on a 2.28:1 phone made about 140° across, which stretched the world and swung the weapon in from the bottom middle at a slant.
+  - It is now across the width, as PUBG's and Call of Duty's (`keep_aspect = KEEP_WIDTH` on the player's camera, life mode's, the spectator's).
+  - Default 90, range 70–110; his 100 stays 100, now across. The crosshair's spread gap uses the width's focal length to match.
+- **The weapon in the hands keeps its own field of view (75° vertical, the one it was laid out at),** whatever the view's, as shooters draw it.
+  - A holder between the camera and it scales it across the screen by the view's vertical half-angle tangent over its own (`NetPlayer.viewmodel_squeeze`).
+  - Without it, the narrower vertical view on the phone drew the rifle huge and cut off.
+  - At 100 on his phone it now sits at the right, pointing ahead, as CoD's.
+- **The assault rifle's red dot had an opaque lens** (the model's sight): aimed, one saw the dark housing and the red ring, nothing behind.
+  - First person now builds its own (`Viewmodel.build_red_dot`): a slim mount, a hood (sides and top, open front and back), clear faintly tinted glass, and a glowing red dot with a ring on it.
+  - The sight line is 12 mm higher so the rail sits low in the window.
+  - The marksman rifle's scope was already fine (docs/shots/dmr_scope.png). The third-person soldiers keep the model's sight.
+- tools/match_showcase.gd `--wow-match-ads` (with `--wow-match-loot`; `--wow-match-primary=N`): aiming for a second, one shot.
+- Unit test test_viewmodel_squeeze: unchanged at the matching view; squeezed in on the phone at 100; less at 110.
+- Shots (at his phone's shape, FOV 100):
+  - docs/shots/fov_before.png and docs/shots/fov_after.png;
+  - docs/shots/red_dot_before.png (the dark lens) and docs/shots/red_dot_after.png (the street through the glass).
+- Tests: unit 140/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 30/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay PASS,
+  autoplay with --wow-touch PASS.
