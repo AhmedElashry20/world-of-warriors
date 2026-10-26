@@ -63,6 +63,10 @@ var _action := "move"
 ## Avatar folder under assets/characters, e.g. "military_male_01" or "female_adult_04".
 var avatar_name := "military_male_01"
 var armed := true
+## Unarmed only: blend in a crouch (crouch_amount) and throw a right-hand punch (punch), as the
+## life-mode player does. Set before the model enters the tree; townspeople leave it off.
+var crouchable := false
+var _punch_ik: TwoBoneIK3D
 var female := false
 ## Picks this person's clip for each civilian role.
 var variant := 0
@@ -268,6 +272,40 @@ func act(speed: float, action: String) -> void:
 		_tree.set("parameters/act/transition_request", action)
 
 
+## Unarmed and crouchable: how far crouched (0..1).
+func crouch_amount(amount: float) -> void:
+	if crouchable and _tree:
+		_tree.set("parameters/crouch/blend_amount", clampf(amount, 0.0, 1.0))
+
+
+## Unarmed: a right-hand punch `progress` (0..1) of the way through: the fist driven straight
+## ahead at shoulder height and back, by an arm IK whose influence follows the strike (there is no
+## punch clip: the walk or idle under it shows at both ends).
+func punch(progress: float) -> void:
+	if skeleton == null:
+		return
+	var amount := smoothstep(0.0, 0.3, progress) * (1.0 - smoothstep(0.55, 1.0, progress))
+	if _punch_ik == null:
+		if amount <= 0.0:
+			return
+		var target := Marker3D.new()
+		target.position = Vector3(0.14, 1.42, -0.62)
+		add_child(target)
+		var pole := Marker3D.new()
+		pole.position = Vector3(0.55, 1.1, 0.2)
+		add_child(pole)
+		_punch_ik = TwoBoneIK3D.new()
+		_punch_ik.setting_count = 1
+		_punch_ik.set_root_bone_name(0, "Bip01 R UpperArm")
+		_punch_ik.set_middle_bone_name(0, "Bip01 R Forearm")
+		_punch_ik.set_end_bone_name(0, "Bip01 R Hand")
+		skeleton.add_child(_punch_ik)
+		_punch_ik.set_target_node(0, _punch_ik.get_path_to(target))
+		_punch_ik.set_pole_node(0, _punch_ik.get_path_to(pole))
+	_punch_ik.influence = amount
+	_punch_ik.active = amount > 0.0
+
+
 ## Manual mode: advance by the time since the last step.
 func step_animation(elapsed: float) -> void:
 	_tree.advance(elapsed)
@@ -418,7 +456,17 @@ func _build_civilian_tree() -> void:
 		clip.animation = pick.call(ACTIONS[i])
 		bt.add_node(ACTIONS[i], clip, Vector2(200, 120 * i))
 		bt.connect_node("act", i, ACTIONS[i])
-	bt.connect_node("output", 0, "act")
+	if crouchable:
+		# A crouch blended over whatever the body is doing (the shared crouch clip).
+		var crouch_clip := AnimationNodeAnimation.new()
+		crouch_clip.animation = "soldier/crouch"
+		bt.add_node("crouch_clip", crouch_clip, Vector2(450, 300))
+		bt.add_node("crouch", AnimationNodeBlend2.new(), Vector2(650, 0))
+		bt.connect_node("crouch", 0, "act")
+		bt.connect_node("crouch", 1, "crouch_clip")
+		bt.connect_node("output", 0, "crouch")
+	else:
+		bt.connect_node("output", 0, "act")
 	_tree = AnimationTree.new()
 	_tree.tree_root = bt
 	_player.get_parent().add_child(_tree)

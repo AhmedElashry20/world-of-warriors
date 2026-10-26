@@ -2936,3 +2936,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Unit test test_team_list: the four states from alive, knocked and hp.
 - Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, OP 27/0, BOT 9/0,
   MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Life mode: the player's body crouches and punches
+
+- `LifeBody` (the life-mode player's Rocketbox body) ignored crouching and the training strike: the body stood still for both.
+  - Crouching: `SoldierModel.crouchable` adds a crouch blend over the unarmed tree (the shared crouch clip), set from the player's crouch (none while sitting). Townspeople leave it off.
+  - The strike: there is no punch clip, so `SoldierModel.punch` drives the right fist straight ahead at shoulder height and back with an arm IK (TwoBoneIK3D). Its influence follows the strike: out by 30%, back from 55%. The idle or walk shows at both ends. The IK is made on the first punch.
+- Shots (three bodies: standing, crouch 1, strike at 40%): docs/shots/life_body_before.png (all three standing) and docs/shots/life_body_after.png.
+- Tests: unit 129/0, CITY 106/0, FIRE MODE 11/0, NET 49/0, MATCH 28/0, BOT 9/0, MOVEMENT 29/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS, autoplay with --wow-touch PASS.
+  - OP failed one check in the full run: "a teammate holding USE beside them revives them" came back with 35.5 hp, over REVIVED_HP 25. That is likely the health regenerating before the check read it; this check has been flaky before.
+  - Three reruns right after: OP 27/0, 27/0, 27/0, each back with 25.0.
+  - This change touches only the unarmed body. Open: read the revive's hp at the moment of revival.

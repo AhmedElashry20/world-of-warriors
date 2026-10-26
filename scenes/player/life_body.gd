@@ -22,14 +22,18 @@ func apply_appearance(look: Dictionary) -> void:
 	_person = SoldierModel.new()
 	_person.avatar_name = AVATARS[clampi(int(look.get("skin_tone", 2)), 0, AVATARS.size() - 1)]
 	_person.armed = false
+	_person.crouchable = true
 	add_child(_person)
 	for mi: MeshInstance3D in _person.find_children("*", "MeshInstance3D", true, false):
 		mi.layers = 1 << (CharacterModel.HEAD_LAYER - 1)
 
 
-## As CharacterModel.animate: `move` is the gait (ground speed / run speed), `sit` 1 when resting.
-## The walk phase is the clip's own; crouching and the punch are not shown by this body yet.
-func animate(_phase: float, move: float, _crouch: float, sit: float, _strike: float) -> void:
+## As CharacterModel.animate: `move` is the gait (ground speed / run speed), `crouch` 0..1, `sit` 1
+## when resting, `strike` the punch's progress (0..1, 0 when not striking). The walk phase is the
+## clip's own.
+func animate(_phase: float, move: float, crouch: float, sit: float, strike: float) -> void:
 	if _person == null:
 		return
 	_person.act(move * run_speed, "sit" if sit > 0.5 else "move")
+	_person.crouch_amount(0.0 if sit > 0.5 else crouch)
+	_person.punch(strike)
