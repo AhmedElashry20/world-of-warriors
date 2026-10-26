@@ -3377,3 +3377,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
   OP 40/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
   CP on Cairo, Dubai, Damascus and Abu Dhabi 10/0, on the town 9/0; autoplay with --wow-touch PASS.
+
+### Oct 26 — Ammo boxes, taken by walking over them (PUBG's)
+
+- A combat operation's loot now includes ammo boxes (`KIND_AMMO`, 13 in 100 loot spots). The guns' share is down from 55 to 48 in 100; OP still finds at least 5 long guns.
+  - The box is Poly Haven's CC0 ammo box, already in the repo and in docs/ASSETS.md.
+- **Walking over one** (within 1.2 m) puts 3 magazines into the long gun's spare rounds, up to what it can carry, and the box goes (`_walk_over_ammo`, server, each tick of play).
+  - With only a pistol, or carrying all it can, the box stays.
+  - It is also in the nearby list (tap to take) and taken with the use button.
+- OP test, new checks:
+  - walking over a box takes the spare rounds from 5 to 35 (the most this gun carries);
+  - the box goes on the client too;
+  - carrying all it can, the box stays.
+  - OP 43/0 on the town and on Riyadh.
+- tools/match_showcase.gd: the loot shot also drops an ammo box 1.6 m ahead (listed, outside the walking reach). The player is now taken out of the plane too: its first shot showed "اقفز للنزول" on the ground.
+- Shots: docs/shots/ammo_before.png (the list without one) and docs/shots/ammo_after.png (with "صندوق ذخيرة").
+- Tests: unit 136/0, CITY 116/0, FIRE MODE 11/0, NET 53/0, MATCH 29/0, MATCH on Riyadh 24/0,
+  OP 43/0, OP on Riyadh 43/0, BOT 9/0, MOVEMENT 29/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

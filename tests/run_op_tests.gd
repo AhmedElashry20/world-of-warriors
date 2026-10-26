@@ -128,6 +128,28 @@ func _run() -> void:
 	check(gone, "and it leaves the client's list")
 	server._remove_pickup(gun_pid)
 	server._rpc_pickup_remove.rpc(gun_pid)
+	# Ammo (PUBG's): walking over a box tops up the long gun's spare rounds by three magazines, up
+	# to what it carries, and the box goes, on the client too; with all it can carry one stays.
+	var long_gun: WeaponSim = tester.loadout.weapons[tester.loadout.primary]
+	long_gun.reserve = 5
+	var box_pid: int = server._next_pickup
+	server._drop_pickup(server.KIND_AMMO, 0, 0, spot + Vector3(0.3, 0, 0.3))
+	var topped := await _wait_until(func() -> bool:
+		tester.global_position = spot
+		return not server._pickups.has(box_pid), 2.0)
+	var want: int = mini(5 + long_gun.data.magazine * server.AMMO_MAGS, long_gun.data.reserve)
+	check(topped and long_gun.reserve == want, "walking over an ammo box tops the spare rounds up (5 -> %d, %d wanted)" % [long_gun.reserve, want])
+	var box_gone := await _wait_until(func() -> bool: return not client._pickups.has(box_pid), 2.0)
+	check(box_gone, "and the box goes on the client too")
+	long_gun.reserve = long_gun.data.reserve
+	var full_pid: int = server._next_pickup
+	server._drop_pickup(server.KIND_AMMO, 0, 0, spot + Vector3(0.3, 0, 0.3))
+	await _wait_until(func() -> bool:
+		tester.global_position = spot
+		return false, 0.6)
+	check(server._pickups.has(full_pid), "carrying all it can, the box stays")
+	server._remove_pickup(full_pid)
+	server._rpc_pickup_remove.rpc(full_pid)
 	# A red zone: marked on both sides; its shells fall in it; one standing in the open on a
 	# shell's spot is hit.
 	var shells_before: int = server._shells.size()

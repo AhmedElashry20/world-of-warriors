@@ -64,6 +64,7 @@ func _run() -> void:
 		# Straight down on a street point inside the circle (not the whole fall).
 		await get_tree().create_timer(0.5).timeout
 		me.chute = false
+		me.in_plane = false
 		me.velocity = Vector3.ZERO
 		var pts: PackedVector3Array = (r.map as CityMap).waypoints if r.map is CityMap else r.map.waypoints
 		me.global_position = pts[pts.size() / 2]
@@ -91,6 +92,8 @@ func _run() -> void:
 			r._drop_pickup(0, 30, 60, spot + Vector3(0.3, 0, 0.2))
 			r._drop_pickup(r.KIND_VEST, 0, 0, spot + Vector3(-0.6, 0, 0.3))
 			r._drop_pickup(r.KIND_MEDKIT, 0, 0, spot + Vector3(0.1, 0, -0.8))
+			# An ammo box in view, past the reach that takes it by walking over (listed, not taken).
+			r._drop_pickup(r.KIND_AMMO, 0, 0, spot + Basis(Vector3.UP, me.yaw) * Vector3(0.4, 0, -1.6))
 		await get_tree().create_timer(1.2).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_loot.png"))

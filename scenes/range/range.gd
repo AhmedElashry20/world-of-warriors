@@ -84,8 +84,13 @@ const KIND_TAG1 := 103
 ## taken itself; it goes once nothing lies round it (CRATE_REACH metres).
 const KIND_CRATE := 105
 const CRATE_REACH := 1.5
+## An ammo box (PUBG's ammo, taken by walking over it): AMMO_MAGS magazines of the long gun in the
+## hands' spare rounds, up to what it can carry; within AMMO_REACH metres.
+const KIND_AMMO := 106
+const AMMO_MAGS := 3
+const AMMO_REACH := 1.2
 ## Every pickup kind that is not a weapon (weapon kinds are catalog indices).
-const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE]
+const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 const DROP_HEIGHT := 90.0
@@ -772,6 +777,16 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		mi.material_override = m
 		mi.position = at
 		root.add_child(mi)
+	if kind == KIND_AMMO:
+		# Poly Haven's ammo box (CC0, see docs/ASSETS.md).
+		var m := MapKit.mesh("ammo_box", "ammo_box")
+		if m:
+			var mi := MeshInstance3D.new()
+			mi.mesh = m
+			root.add_child(mi)
+		else:
+			add_box.call(Vector3(0.45, 0.25, 0.2), Vector3(0, 0.125, 0), Color(0.3, 0.36, 0.22))
+		return
 	if kind == KIND_CRATE:
 		# A wooden crate, its lid's edge darker.
 		add_box.call(Vector3(0.62, 0.36, 0.42), Vector3(0, 0.18, 0), Color(0.45, 0.32, 0.18))
@@ -1283,6 +1298,8 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	if best < 0:
 		return false
 	var pk: Dictionary = _pickups[best]
+	if int(pk["kind"]) == KIND_AMMO:
+		return _take_ammo(p, best)
 	# A vest or a helmet is put on (a fresh one; a worn one is left), a first-aid kit used at once.
 	if int(pk["kind"]) in [KIND_VEST, KIND_HELMET, KIND_MEDKIT]:
 		# (One from a death crate is as worn as it was: its condition rides in "ammo"; 0: new.)
@@ -1311,6 +1328,33 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	if int(dropped[1]) + int(dropped[2]) > 0:
 		_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
 	return true
+
+
+## Server: `p` takes ammo box `pid` into the long gun's spare rounds (not with only a pistol, nor
+## when it carries all it can). Returns whether it was taken.
+func _take_ammo(p: NetPlayer, pid: int) -> bool:
+	if p.loadout.primary_empty():
+		return false
+	var gun: WeaponSim = p.loadout.weapons[p.loadout.primary]
+	if gun.reserve >= gun.data.reserve:
+		return false
+	gun.reserve = mini(gun.reserve + gun.data.magazine * AMMO_MAGS, gun.data.reserve)
+	_remove_pickup(pid)
+	_rpc_pickup_remove.rpc(pid)
+	return true
+
+
+## Server: anyone standing on an ammo box takes it (as PUBG's walking over ammo), each tick.
+func _walk_over_ammo() -> void:
+	for pid: int in _pickups.keys():
+		if not _pickups.has(pid) or int(_pickups[pid]["kind"]) != KIND_AMMO:
+			continue
+		var at: Vector3 = _pickups[pid]["pos"]
+		for id in players:
+			var p: NetPlayer = players[id]
+			if p.alive and not p.knocked and Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() < AMMO_REACH \
+					and absf(at.y - p.global_position.y) < 1.5 and _take_ammo(p, pid):
+				break
 
 
 ## Server: a death crate near `at` with nothing left round it goes.
@@ -1429,7 +1473,7 @@ func _place_loot() -> void:
 			continue
 		# About 15 places in a hundred hold a vest, 15 a helmet, 15 a first-aid kit, the rest a gun.
 		var roll := rng.randf()
-		var kind: int = KIND_VEST if roll < 0.15 else (KIND_HELMET if roll < 0.3 else (KIND_MEDKIT if roll < 0.45 else kinds[rng.randi() % kinds.size()]))
+		var kind: int = KIND_VEST if roll < 0.13 else (KIND_HELMET if roll < 0.26 else (KIND_MEDKIT if roll < 0.39 else (KIND_AMMO if roll < 0.52 else kinds[rng.randi() % kinds.size()])))
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
 		var pid := _next_pickup
 		_next_pickup += 1
@@ -1556,6 +1600,8 @@ func pickup_name_key(kind: int) -> String:
 		return "item.tag"
 	if kind == KIND_CRATE:
 		return "item.crate"
+	if kind == KIND_AMMO:
+		return "item.ammo"
 	return weapon_datas[kind].name_key
 
 
@@ -2062,6 +2108,7 @@ func _tick_zone(dt: float, started: int) -> void:
 		plane = []
 		return
 	_tick_plane()
+	_walk_over_ammo()
 	_tick_knocked(dt)
 	# The last team with anyone alive wins the round (nobody left: a draw).
 	var alive := alive_per_team()
