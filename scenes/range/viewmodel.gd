@@ -62,6 +62,12 @@ const STRAFE_ROLL_MAX := 0.12
 const LAND_DIP := 0.014
 const LAND_DIP_MAX := 0.07
 const AIM_STEADY := 0.85
+## The weapon and hands' own render layer (20) and their fill light's strength.
+const VIEWMODEL_LAYER := 1 << 19
+const FILL_ENERGY := 0.45
+## Where the fill light sits (above, right and behind the weapon's middle) and how far it reaches.
+const FILL_AT := Vector3(0.4, 0.45, 0.45)
+const FILL_RANGE := 1.8
 ## Springs are integrated in small steps so a long frame cannot make them blow up.
 const SPRING_STEP := 1.0 / 120.0
 
@@ -162,6 +168,21 @@ func _ready() -> void:
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		# The rifle and arms would shadow the view; they cast none.
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# On their own layer too (still seen by the camera), for the fill light below.
+		(mi as MeshInstance3D).layers |= VIEWMODEL_LAYER
+	# A soft fill light from above and to the right that lights only the weapon and hands, as the
+	# console shooters light theirs: in a building's shade the weapon was a black shape.
+	# (A point light close by, short of reach: a directional one kept to their layer lit nothing
+	# in this renderer.)
+	var fill := OmniLight3D.new()
+	fill.light_cull_mask = VIEWMODEL_LAYER
+	fill.light_energy = FILL_ENERGY
+	fill.light_color = Color(1.0, 0.96, 0.9)
+	fill.shadow_enabled = false
+	fill.omni_range = FILL_RANGE
+	fill.omni_attenuation = 0.8
+	fill.position = FILL_AT
+	add_child(fill)
 
 
 ## Throws a spent case out of the port: to the right, up and a little back, spinning. Cases fly
@@ -527,10 +548,13 @@ func _build_rifle(scoped := false) -> void:
 static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
+	# Anodised grey metal (it was near black, flat: at the hip it read as a black box in every
+	# frame; a fine roughness grain on it sparkled blue with the sky, close to the eye).
 	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.07, 0.07, 0.08)
-	dark.roughness = 0.55
-	dark.metallic = 0.4
+	# (Metal reflects little here: a lighter grey, less metallic, so it shows its shape.)
+	dark.albedo_color = Color(0.2, 0.205, 0.21)
+	dark.metallic = 0.5
+	dark.roughness = 0.5
 	var box := func(size: Vector3, at: Vector3, mat: Material) -> void:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -554,6 +578,16 @@ static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 	box.call(Vector3(wall, win_h, depth), Vector3(sight.x - w * 0.5 + wall * 0.5, sight.y, cz), dark)
 	box.call(Vector3(wall, win_h, depth), Vector3(sight.x + w * 0.5 - wall * 0.5, sight.y, cz), dark)
 	box.call(Vector3(w, wall, depth), Vector3(sight.x, sight.y + win_h * 0.5 + wall * 0.5, cz), dark)
+	# A raised lip round the front of the hood (its edge catches the light, as a real sight's
+	# does), and two buttons on the right of the base.
+	var front := cz - depth * 0.5 + 0.003
+	var lip := 0.0035
+	box.call(Vector3(w + lip * 2.0, wall + lip, 0.006), Vector3(sight.x, sight.y + win_h * 0.5 + wall * 0.5, front), dark)
+	box.call(Vector3(w + lip * 2.0, wall + lip, 0.006), Vector3(sight.x, win_bottom - wall * 0.5, front), dark)
+	for side: float in [-1.0, 1.0]:
+		box.call(Vector3(wall + lip, win_h, 0.006), Vector3(sight.x + side * (w * 0.5 - wall * 0.5), sight.y, front), dark)
+	for k in 2:
+		box.call(Vector3(0.004, 0.006, 0.008), Vector3(sight.x + w * 0.45 * 0.5 + 0.002, (base_y + win_bottom) * 0.5 + 0.004, cz - 0.006 + k * 0.012), dark)
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.albedo_color = Color(0.55, 0.75, 0.9, 0.12)

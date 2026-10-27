@@ -3995,3 +3995,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, OP riyadh 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
   - CITY failed on the way: route across Cairo (empty), townspeople through walls, one not back out, a place upstairs. Each fix above came from one of those.
+
+### Oct 28 — The weapon in the hands lit as the console shooters light it
+
+- In every frame the red dot read as a black box, and in a building's shade the whole rifle was a black shape (the owner's clips: their weapons always show their metal).
+- **The red dot** (`Viewmodel.build_red_dot`):
+  - anodised grey (0.2, metallic 0.5, roughness 0.5) instead of near black;
+  - a raised lip round the hood's front, whose edge catches the light;
+  - two buttons on the base.
+  - A fine roughness grain was tried and dropped: close to the eye it sparkled blue with the sky.
+- **A fill light for the weapon and hands only** (`FILL_ENERGY` 0.45, `FILL_AT`, `FILL_RANGE` 1.8 m), an OmniLight3D above, right and behind the weapon, on their own render layer (`VIEWMODEL_LAYER`, 20).
+  - A DirectionalLight3D kept to that layer lit nothing in this renderer; with all layers it lit the world too. Hence a point light, short of reach.
+  - At 1.2 it whitened the sight when aimed (close to the light); now 0.45, further off.
+- Shots (phone shape, the same match tool; the spawns differ, so sun and shade differ; before left, after right):
+  - `docs/shots/weapon_fill_before_after.png`, hip above, aimed below;
+  - `docs/shots/weapon_fill_tries.png` (the directional try: no change).
+- Not measured on the phone: it is not connected. The light touches only the weapon's meshes, but it is an extra light pass for them: to measure.
+- Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay PASS, autoplay with --wow-touch PASS.
