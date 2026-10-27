@@ -1,0 +1,89 @@
+extends TestCase
+## Story missions: the first mission's file is sound and every text in it is translated; a run goes
+## through its steps in order (reach, clear, hold, extract) with the radio lines at their times; a
+## hold pauses while the player is away; it goes to clients and back unchanged.
+
+
+func test_first_mission_data_is_sound() -> void:
+	var m := StoryMission.load_mission("m1_dirah_sunset")
+	check(m != null, "m1 loads")
+	if m == null:
+		return
+	check_eq(m.problems(), PackedStringArray(), "no problems in the data")
+	check_eq(m.map_name, "riyadh", "set in Riyadh")
+	var kinds := []
+	for s in m.steps:
+		kinds.append(s["kind"])
+	check_eq(kinds, ["goto", "clear", "hold", "extract"], "reach, clear, hold, extract")
+
+
+func test_every_text_is_translated() -> void:
+	var m := StoryMission.load_mission("m1_dirah_sunset")
+	var keys: Array[String] = [m.title_key]
+	keys.append_array(Array(m.briefing))
+	for s in m.steps:
+		keys.append(String(s["objective"]))
+		for l: Dictionary in s.get("lines", []):
+			keys.append(String(l["who"]))
+			keys.append(String(l["say"]))
+	var table := {}
+	var f := FileAccess.open("res://localization/strings.csv", FileAccess.READ)
+	while not f.eof_reached():
+		var row := f.get_csv_line()
+		if row.size() >= 3:
+			table[row[0]] = [row[1], row[2]]
+	var missing := []
+	for k in keys:
+		if not table.has(k) or String(table[k][0]).is_empty() or String(table[k][1]).is_empty():
+			missing.append(k)
+	check_eq(missing, [], "every key has English and Arabic (%d keys)" % keys.size())
+
+
+func test_a_run_through_the_steps() -> void:
+	var m := StoryMission.load_mission("m1_dirah_sunset")
+	check_eq(m.state, StoryMission.State.BRIEFING, "starts on the briefing")
+	check(not m.tick(1.0, 0.0, 0)["done"], "nothing happens during the briefing")
+	m.begin()
+	# Reach: far away nothing; the first line after 1 s, the second after 7 s.
+	var r := m.tick(1.5, 100.0, 0)
+	check(not r["done"] and (r["lines"] as Array).size() == 1, "far off: not done, the first radio line")
+	r = m.tick(6.0, 50.0, 0)
+	check_eq((r["lines"] as Array).size(), 1, "the second line at its time")
+	r = m.tick(0.1, 3.0, 0)
+	check(r["done"] and m.index == 1, "at the gate: on to clearing the square")
+	# Clear: not while enemies are near.
+	check(not m.tick(1.0, 20.0, 3)["done"], "three enemies left: not clear")
+	check(m.tick(1.0, 20.0, 0)["done"] and m.index == 2, "none left: on to holding")
+	# Hold: time counts only inside; away pauses it.
+	for i in 30:
+		m.tick(1.0, 5.0, 2)
+	check(is_equal_approx(m.hold_left(), 30.0), "30 s held, 30 left (%.1f)" % m.hold_left())
+	for i in 10:
+		m.tick(1.0, 50.0, 2)
+	check(is_equal_approx(m.hold_left(), 30.0), "away: the hold pauses")
+	for i in 30:
+		m.tick(1.0, 5.0, 2)
+	check_eq(m.index, 3, "held: on to the car")
+	check(not m.tick(1.0, 30.0, 0)["done"], "not at the car yet")
+	check(m.tick(1.0, 2.0, 0)["done"] and m.state == StoryMission.State.WON, "in the car: won")
+
+
+func test_fail_and_to_clients() -> void:
+	var m := StoryMission.load_mission("m1_dirah_sunset")
+	m.begin()
+	m.tick(1.0, 3.0, 0)
+	m.tick(1.0, 3.0, 0)
+	m.tick(4.0, 5.0, 1)
+	var copy := StoryMission.load_mission("m1_dirah_sunset")
+	copy.set_from_array(m.to_array())
+	check(copy.index == m.index and is_equal_approx(copy.held, m.held) and copy.state == m.state, "a client gets the same step and hold")
+	m.fail()
+	check_eq(m.state, StoryMission.State.FAILED, "failed")
+	check(not m.tick(1.0, 0.0, 0)["done"], "nothing more after failing")
+
+
+func test_bad_data_is_reported() -> void:
+	var m := StoryMission.from_dict({"id": "x", "title": "t", "map": "riyadh", "steps": [{"kind": "hold", "at": "a", "objective": "o"}]})
+	var p := m.problems()
+	check(p.size() >= 2, "a hold without seconds and no extract at the end are reported (%s)" % [p])
+	check(StoryMission.from_dict({"steps": [{"kind": "fly"}]}).steps.is_empty(), "unknown step kinds are dropped")

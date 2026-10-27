@@ -3896,3 +3896,31 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Not measured on the phone yet (owed: one cool-phone run for the dressed street and this together).
 - Tests: unit 143/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — Stories, first step: the mission logic and the first mission's script
+
+- The owner: "I want the game to have stories". Missions are data (`data/story/<id>.json`) run by pure logic (`core/story/story_mission.gd`, `StoryMission`), decided by the server and sent to clients as [state, step, seconds held].
+- **Step kinds:**
+  - `goto` reach a place;
+  - `clear` no enemy left near it;
+  - `hold` stay there for N seconds (being away pauses it);
+  - `extract` reach the car, which ends it, won.
+- Each step carries an objective and radio lines (`who`, `say`, `after` seconds).
+- Places are names the map resolves (to be wired next): `landmark_approach`, `landmark`, `extract`.
+- `problems()` reports bad data: no extract at the end, a hold without seconds, a clear without a count, missing places or objectives.
+- **The first mission, `m1_dirah_sunset`, "Sunset over Al-Dirah" (Riyadh, at sunset):**
+  - mercenaries hold the square before Masmak, and Rashid's section is pinned at the fort's gate;
+  - reach the gate, clear the square (5), hold the gate 60 s, get to the car west of the square;
+  - a three-line briefing and 8 radio lines from Captain Salem and Rashid.
+  - English and Arabic (Saudi speech for the characters, in Riyadh): 23 new keys in localization/strings.csv.
+  - Fictional people and an unnamed mercenary force: no real nations or armies, as the owner's GDD asks. No fighting in mosques.
+- data/story/*.json added to both export presets' include filters, so the phone gets the missions.
+- Unit tests, test_story (5):
+  - the data is sound;
+  - every text has English and Arabic;
+  - a run through all four steps with the lines at their times, the hold pausing away from the gate;
+  - failing; to clients and back;
+  - bad data reported.
+- No shot: nothing on screen yet. Next: the mission in the game (briefing screen, objective, radio lines with the speaker's name, a marker to the place, enemies sent at each step), then a video.
+- Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

@@ -407,3 +407,26 @@ touch.edit_title,Drag any button to where you want it,اسحب أي زرار ل�
 touch.save,Save,حفظ
 touch.default,Default layout,الترتيب الافتراضي
 settings.touch_look,Look speed (touch),حساسية اللف باللمس
+story.m1.title,Sunset over Al-Dirah,غروب الديرة
+story.m1.brief1,"Riyadh, the old quarter. Mercenaries crossed the walls at dawn and hold the square before Masmak.",الرياض، الديرة القديمة. مرتزقة عبروا الأسوار مع الفجر ومسكوا الساحة قدام المصمك.
+story.m1.brief2,Rashid's section is pinned down at the fort's gate with wounded.,فرقة راشد محاصرة عند بوابة القصر ومعاهم مصابين.
+story.m1.brief3,"Reach them, clear the square, hold the gate until the car comes, then get everyone out.",وصّل لهم، نضّف الساحة، اثبت عند البوابة لحد ما توصل السيارة، وبعدين اطلعوا كلكم.
+story.who.salem,Captain Salem,النقيب سالم
+story.who.rashid,Rashid,راشد
+story.m1.obj1,Reach Masmak's gate,وصّل لبوابة المصمك
+story.m1.obj2,Clear the square,نضّف الساحة
+story.m1.obj3,Hold the gate,اثبت عند البوابة
+story.m1.obj4,Get to the car,اركب السيارة
+story.m1.l1,"Rashid's men are at the gate. Move up the lane, keep low.",رجال راشد عند البوابة. اطلع من الزقاق ووطّي راسك.
+story.m1.l2,"We see you! Hurry, they're on the rooftops.",شايفينك! بسرعة، هم فوق السطوح.
+story.m1.l3,"Contact, the square. Clear them out.",اشتباك في الساحة. نضّفها.
+story.m1.l4,Watch the palms on the left!,انتبه للنخل اللي على اليسار!
+story.m1.l5,"Good. Now hold the gate, their second wave is coming.",زين. الحين اثبت عند البوابة، الموجة الثانية جاية.
+story.m1.l6,"I'm low on ammo, cover me!",ذخيرتي خلصت تقريبًا، غطّني!
+story.m1.l7,The car is two minutes out. Hold on.,السيارة على بعد دقيقتين. اصمد.
+story.m1.l8,"Car's here, west of the square. Go, go!",السيارة وصلت غرب الساحة. يلا يلا!
+story.won,Mission complete,المهمة اكتملت
+story.failed,Mission failed,المهمة فشلت
+story.start,Start mission,ابدأ المهمة
+story.hold_left,Hold: %d s,اصمد: %d ث
+story.chapter,Story,القصة

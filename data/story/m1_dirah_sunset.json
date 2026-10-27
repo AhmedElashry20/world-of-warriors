@@ -1,0 +1,21 @@
+{
+	"id": "m1_dirah_sunset",
+	"title": "story.m1.title",
+	"map": "riyadh",
+	"time": "sunset",
+	"briefing": ["story.m1.brief1", "story.m1.brief2", "story.m1.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m1.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m1.l1", "after": 1},
+				{"who": "story.who.rashid", "say": "story.m1.l2", "after": 7}]},
+		{"kind": "clear", "at": "landmark", "radius": 40, "count": 5, "objective": "story.m1.obj2",
+			"lines": [{"who": "story.who.salem", "say": "story.m1.l3", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m1.l4", "after": 6}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 60, "objective": "story.m1.obj3",
+			"lines": [{"who": "story.who.salem", "say": "story.m1.l5", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m1.l6", "after": 20},
+				{"who": "story.who.salem", "say": "story.m1.l7", "after": 45}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m1.obj4",
+			"lines": [{"who": "story.who.salem", "say": "story.m1.l8", "after": 0}]}
+	]
+}
