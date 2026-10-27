@@ -59,6 +59,27 @@ func _run() -> void:
 		for s in soldiers:
 			s.animate(speed, crouch, pitch, 0.0, raised)
 		await process_frame
+	# `prone` (9th, 1): lying as a prone player is drawn (tilted on a holder, as NetPlayer's body),
+	# crawling at `speed`: four side views 0.2 s apart (soldier_crawl_0..3.png), then quit.
+	if args.size() > 8 and args[8] == "1":
+		var holder := Node3D.new()
+		world.add_child(holder)
+		soldier.reparent(holder)
+		holder.rotation.x = -1.48
+		holder.position = Vector3(0.0, 0.16, 0.85)
+		# From above and a little behind: the knees come up beside the body, along the ground.
+		cam.position = Vector3(0.0, 3.4, 2.4)
+		cam.look_at(Vector3(0, 0.2, 0.0))
+		for shot in 4:
+			var t := 0.0
+			while t < 0.2:
+				soldier.animate(speed, 0.0, pitch, 1.48, raised)
+				await process_frame
+				t += 1.0 / 60.0
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(_out.path_join("soldier_crawl_%d.png" % shot))
+		quit()
+		return
 	var views := {"front": Vector3(0.6, 1.3, -3.6), "side": Vector3(3.6, 1.3, -0.3), "back": Vector3(-0.8, 1.5, 3.4)}
 	for v in views:
 		cam.position = views[v] * (1.0 + 0.45 * (soldiers.size() - 1))

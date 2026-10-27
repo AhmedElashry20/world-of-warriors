@@ -216,7 +216,11 @@ static func gait(speed: float, clips: Array) -> Vector2:
 ## tilted forward (prone) so the rifle can be kept level.
 ## `raised`: 1 aiming level along the look (aiming or firing), 0 at the low ready.
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
-	var g := gait(speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
+	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
+	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
+	var lying := counter_tilt > 0.5
+	_prone_crawl(lying, speed)
+	var g := gait(0.0 if lying else speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
 	_tree.set("parameters/move/blend_position", g.x)
 	_tree.set("parameters/rate/scale", g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the walk with the body lowered and
@@ -313,6 +317,28 @@ func punch(progress: float) -> void:
 		_punch_ik.set_pole_node(0, _punch_ik.get_path_to(pole))
 	_punch_ik.influence = amount
 	_punch_ik.active = amount > 0.0
+
+
+## Crawling: ProneCrawl's knees in turn while lying and moving, at a pace with the speed.
+const CRAWL_STROKES := 6.0
+var _prone_crawl_mod: ProneCrawl
+var _crawl_at := 0
+func _prone_crawl(lying: bool, speed: float) -> void:
+	if skeleton == null:
+		return
+	var now := Time.get_ticks_msec()
+	var dt := clampf(float(now - _crawl_at) / 1000.0, 0.0, 0.1)
+	_crawl_at = now
+	var want := smoothstep(0.08, 0.35, speed) if lying else 0.0
+	if _prone_crawl_mod == null:
+		if want <= 0.0:
+			return
+		_prone_crawl_mod = ProneCrawl.new()
+		skeleton.add_child(_prone_crawl_mod)
+		skeleton.move_child(_prone_crawl_mod, 0)
+	_prone_crawl_mod.amount = move_toward(_prone_crawl_mod.amount, want, dt * 4.0)
+	_prone_crawl_mod.phase = wrapf(_prone_crawl_mod.phase + dt * speed * CRAWL_STROKES, 0.0, TAU)
+	_prone_crawl_mod.active = _prone_crawl_mod.amount > 0.0
 
 
 ## Lowers the body by `drop` metres over the walk with the legs' IK keeping the feet (0: off).

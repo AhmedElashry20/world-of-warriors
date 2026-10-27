@@ -3768,3 +3768,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 142/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH on Riyadh 25/0,
   OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
   autoplay with --wow-touch PASS.
+
+### Oct 27 — Prone crawl instead of a walk on the belly
+
+- The owner: prone "moves as if swimming". Lying, the walk clip played on a body tilted flat, so its legs kicked up and down in the air.
+- Now (`ProneCrawl`, a skeleton modifier, built by `SoldierModel._prone_crawl`):
+  - lying, the walk under it stops (the idle pose holds);
+  - while moving, each knee in turn turns out on the thigh, comes up beside the body along the ground and goes back straight;
+  - the back sways a little with it, at a pace with the speed (`CRAWL_STROKES`).
+- A first try swung the thigh forward. On a body lying face down that drove the knee into the ground; it now turns out to the side.
+- `tools/soldier_preview.gd`: a 9th argument `1` draws the soldier lying as a prone player and saves four views from above, 0.2 s apart.
+- Shots, from above, four moments of the crawl: `docs/shots/crawl_before.png` (legs straight, kicking), `docs/shots/crawl_after.png` (the knees out in turn).
+- Compared on the owner's phone, CoD training ground: from the third-person camera behind, a crawling body shows little more than the back and the boots. So the knees out to the side are what shows from there too.
+- Still not a recorded crawl: a motion-captured clip (Quaternius CC0) is better, waiting for the owner's approval to download.
+- Tests: unit 142/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
