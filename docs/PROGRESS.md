@@ -3882,3 +3882,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot: `docs/shots/hazy_sky_before_after.png` (Riyadh, same views; before left, after right).
 - Tests: unit 143/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — Najdi wall wood: beam ends and rain spouts
+
+- The owner's clips and the street video: the long house walls read plain. Old Riyadh's houses show the ends of their roof and floor beams in a row, and wooden rain spouts (marazim) out over the street.
+- `CityMap._najdi_wood` (Najdi style, every house wall facing open ground, not mosques nor canopies):
+  - beam ends 12 cm square standing out 28 cm, every `NAJDI_BEAM_GAP` (1.2 m), under the roof line and each floor;
+  - rain spouts 16 × 14 cm, 76 cm out, every `NAJDI_SPOUT_GAP` (5 m) at the top of the wall.
+  - `_obox`, new: an oriented box's six faces, wound as the openings are.
+  - Drawn into the facade meshes (the same chunks, built on the worker threads).
+- The first wood colour read near black in the shade; lightened to a wood brown (`NAJDI_WOOD`).
+- Shots: `docs/shots/najdi_wood_before_after.png` (same view, before left), `docs/shots/najdi_wood_close.png` (close, the first darker wood).
+- Not measured on the phone yet (owed: one cool-phone run for the dressed street and this together).
+- Tests: unit 143/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

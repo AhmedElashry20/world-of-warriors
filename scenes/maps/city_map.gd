@@ -1669,6 +1669,56 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					st.set_color(Color(0.1, 0.08, 0.07))
 					st.set_normal(Vector3(out.x, 0, out.y))
 					st.add_vertex(v)
+			_najdi_wood(st, a, dir, out, edge, h, floors, floor_h, kind)
+
+
+## Najdi wall wood: the ends of the roof (and floor) beams standing out in a row under the roof
+## line and each floor, every NAJDI_BEAM_GAP metres, and wooden rain spouts (marazim) out over the
+## street at the top of the wall, every NAJDI_SPOUT_GAP metres (the owner: the long walls looked
+## plain; old Riyadh's houses have both).
+const NAJDI_BEAM_GAP := 1.2
+const NAJDI_SPOUT_GAP := 5.0
+const NAJDI_WOOD := Color(0.38, 0.27, 0.17)
+func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, floors: int, floor_h: float, kind: String) -> void:
+	if kind in ["mosque", "roof"] or h < 2.8:
+		return
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var o3 := Vector3(out.x, 0, out.y)
+	var rows: Array[float] = [h - 1.05]
+	for f in range(1, floors):
+		rows.append(f * floor_h - 0.12)
+	for y in rows:
+		var beams := floori((edge - 0.6) / NAJDI_BEAM_GAP)
+		for k in beams:
+			var c := a + dir * ((k + 0.5) / beams * edge)
+			_obox(st, Vector3(c.x, y, c.y) + o3 * 0.14, d3, o3, Vector3(0.06, 0.06, 0.14), NAJDI_WOOD)
+	var spouts := floori(edge / NAJDI_SPOUT_GAP)
+	for k in spouts:
+		var c := a + dir * ((k + 0.5) / spouts * edge)
+		_obox(st, Vector3(c.x, h - 0.55, c.y) + o3 * 0.38, d3, o3, Vector3(0.08, 0.07, 0.38), NAJDI_WOOD * 1.25)
+
+
+## A box `half` in size (along the wall, up, out from it) centred at `c`, its six faces.
+static func _obox(st: SurfaceTool, c: Vector3, along: Vector3, out: Vector3, half: Vector3, col: Color) -> void:
+	var up := Vector3.UP
+	# [normal, half along it, the face's up, half along that]; its right is normal x up (as the
+	# openings are wound: front faces clockwise).
+	for f: Array in [[out, half.z, up, half.y], [-out, half.z, up, half.y], [along, half.x, up, half.y],
+			[-along, half.x, up, half.y], [up, half.y, out, half.z], [-up, half.y, out, half.z]]:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[2]
+		var r := n.cross(u)
+		var re := absf(r.dot(along)) * half.x + absf(r.dot(up)) * half.y + absf(r.dot(out)) * half.z
+		var cf := c + n * float(f[1])
+		var ue: float = f[3]
+		var p0 := cf - r * re - u * ue
+		var p1 := cf + r * re - u * ue
+		var p2 := cf + r * re + u * ue
+		var p3 := cf - r * re + u * ue
+		for v: Vector3 in [p0, p1, p2, p0, p2, p3]:
+			st.set_color(col)
+			st.set_normal(n)
+			st.add_vertex(v)
 
 
 ## A fort's defences: round towers tapering up at its four outermost corners (the corners of
