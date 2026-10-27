@@ -20,6 +20,8 @@ enum State { BRIEFING, PLAYING, WON, FAILED }
 var id := ""
 var title_key := ""
 var map_name := ""
+## The light it is played under (a TimeOfDay preset).
+var time_name := "noon"
 var briefing: PackedStringArray = []
 var steps: Array[Dictionary] = []
 ## Where the run is: the step, its progress (seconds held), seconds since it began, state.
@@ -46,6 +48,7 @@ static func from_dict(d: Dictionary) -> StoryMission:
 	m.id = String(d.get("id", ""))
 	m.title_key = String(d.get("title", ""))
 	m.map_name = String(d.get("map", ""))
+	m.time_name = String(d.get("time", "noon"))
 	for b: Variant in d.get("briefing", []):
 		m.briefing.append(String(b))
 	for s: Variant in d.get("steps", []):

@@ -3924,3 +3924,50 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - No shot: nothing on screen yet. Next: the mission in the game (briefing screen, objective, radio lines with the speaker's name, a marker to the place, enemies sent at each step), then a video.
 - Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — Stories, second step: the first mission in the game
+
+- **Match mode "story"** (`Range.MATCH_MODES`, PROTOCOL 17):
+  - the lobby's first mode, "Story: Sunset over Al-Dirah";
+  - played on the mission's own map and light (Riyadh, sunset) whatever the lobby's map;
+  - `--wow-story=<id>`, default `m1_dirah_sunset`.
+- `StoryDirector` (scenes/range/story_director.gd), on the server:
+  - **Places:**
+    - the landmark (CityMap.landmark: Masmak's gate);
+    - the start, chosen by the walk (about 110–130 m; the first try by the straight line was 96 m across the houses and a 400 m walk);
+    - the end of the approach, 25 m before the gate along the way;
+    - the car, 40 m off to the west.
+  - **Enemies:** team 1, bots, labelled as bots like every bot.
+    - Clearing: 5 round the square. One that wanders past 1.5× the radius has fled (one hid for minutes and held the step).
+    - Holding: a wave of 2 every 18 s, at most 4 alive. A first 14 s / 6 was too much for the test player, who died 19 times.
+    - The fallen stay down, taken away after 6 s.
+  - **Rashid's section:** two friendly bots at the gate.
+  - **A fall:** back after 3 s at the place the last step led to (at first where the player had stood, 80 m off the gate to hold). The first step's checkpoint is the start.
+  - The state and the place go to clients 2–4 times a second (also on the briefing, for whoever joins), and the radio lines as they come.
+- `Range`:
+  - no drivable cars in a story (one stood on the street point the player was led along and held him at the start);
+  - story rules: no bot filling, no clock, kills score nothing;
+  - `_remove_bot`; `request_story_begin` (a client's Start goes to the server).
+- `StoryHud` (scenes/range/story_hud.gd), new:
+  - the briefing (eyebrow, title, the three lines, Start);
+  - the objective under the compass (the top left fell on the minimap once the Arabic layout mirrored it), with the seconds left to hold;
+  - a diamond marker on the place with its distance, held at the screen's edge;
+  - the radio lines at the bottom, "speaker:  line", 5.5 s each, three at most;
+  - "Mission complete".
+  - `MatchHud` is hidden in a story: it showed a team score of 1073741824 and "first to 30 kills".
+- `tools/story_play.gd` (`--wow-story-play=<s>`, with `--wow-story-auto`): plays the mission by itself for a video.
+  - The player is driven straight to the step's place along the streets when far, and fights as a bot when near.
+  - **Not reliable yet:** it got stuck leaving Masmak's courtyard at the same spots bots do. A route problem to look at; no full video yet.
+- **New test, run_story_tests.gd (22):** a server and a client over ENet on Riyadh.
+  - The briefing on both; Start from the client; places found (a 112 m walk); the first radio line on the client; the marker.
+  - Reaching sends 5 enemy bots; clearing them moves on; they stay down and are taken away.
+  - Holding brings a wave and counts on both, pausing away.
+  - The car ends it, won, seen by the client; each step's first radio line in order.
+  - The player is moved by the test; bots hold their fire.
+- **OP test:** the flake "one inside does not lose it to the circle" is explained by its last_hit_by line: [0, "", 11.7], no one and no weapon, a red-zone shell. The red zone is now paused during that measure, as the bots' fire is. Passed twice after.
+- Shots (phone shape, Arabic):
+  - `docs/shots/story_briefing.png`;
+  - `docs/shots/story_play.png` (objective, marker at 51 m, Captain Salem's line);
+  - `docs/shots/story_lobby.png`.
+- Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0 (after the fix; 42/1 before), BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay PASS, autoplay with --wow-touch PASS.

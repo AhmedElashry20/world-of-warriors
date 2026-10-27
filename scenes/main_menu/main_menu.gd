@@ -32,7 +32,7 @@ func _ready() -> void:
 ## lit place; the profile top left, settings and language top right; the modes down the right;
 ## the chosen mode and map, and a big "Go", bottom left; the warrior's life (new / continue) and
 ## the full online list on the left. Laid out left to right in both languages, as theirs are.
-const LOBBY_MODES := [["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
+const LOBBY_MODES := [["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
 var _chosen: Label
 var _go: Button
 
@@ -190,7 +190,8 @@ func _refresh() -> void:
 	for pair: Array in LOBBY_MODES:
 		if pair[0] == Settings.lobby_mode:
 			mode_key = pair[1]
-	_chosen.text = "%s · %s" % [tr(mode_key), _map_name(Settings.lobby_map)]
+	# A story has its own map (its first mission: Riyadh).
+	_chosen.text = tr(mode_key) if Settings.lobby_mode == "story" else "%s · %s" % [tr(mode_key), _map_name(Settings.lobby_map)]
 	var any_ok := false
 	for s in GameState.saves.list_slots():
 		any_ok = any_ok or s["ok"]
@@ -282,7 +283,10 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 	for pair: Array in LOBBY_MODES:
 		if pair[0] == match_mode:
 			mode_key = pair[1]
-	GameState.go_loading(GameState.RANGE, {"mode": tr(mode_key) if mode_key != "" else "", "place": _map_name(map) if map != "range" else tr("range.title")})
+	var place := _map_name(map) if map != "range" else tr("range.title")
+	if match_mode == "story":
+		place = _map_name("riyadh")
+	GameState.go_loading(GameState.RANGE, {"mode": tr(mode_key) if mode_key != "" else "", "place": place})
 
 
 func _show_slots(mode: String) -> void:

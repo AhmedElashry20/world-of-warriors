@@ -1,0 +1,162 @@
+extends SceneTree
+## A story mission over the network (the owner: "the game should have stories"): a server and a
+## client over ENet in one process, on Riyadh, mission m1 ("Sunset over Al-Dirah"). The briefing
+## first; Start from the client begins it; its places are found (the start about a 130 m walk from
+## Masmak's gate); reaching the gate sends five enemies (bots, team 1) to clear; clearing them moves
+## on to holding; holding the gate brings waves; the car ends it, won; the client sees each step,
+## the radio lines and the end. The player is moved to each place by the test (it checks the
+## mission, not walking), and the bots hold their fire. (No class that reads the Settings autoload
+## is named here: a test script compiles before the autoloads exist.)
+##   godot --headless --path . --script res://tests/run_story_tests.gd
+
+const RANGE := "res://scenes/range/range.tscn"
+
+var _failures: PackedStringArray = []
+var _checks := 0
+var _lines: Array = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var port := 20000 + randi() % 20000
+	var server := _make_side("Server", "server", port)
+	await _frames(5)
+	var client := _make_side("Client", "client", port)
+	client.story_line.connect(func(who: String, say: String) -> void: _lines.append([who, say]))
+	var ready := await _wait_until(func() -> bool:
+		return client.local_player != null and server.story != null and server.tdm.phase == TdmMatch.Phase.PLAYING and client.story_view != null, 70.0)
+	check(ready, "a story match starts, and the client has the mission")
+	if not ready:
+		_finish()
+		return
+	var d = server.story
+	var m: StoryMission = d.mission
+	check(m.id == "m1_dirah_sunset" and m.state == StoryMission.State.BRIEFING and client.story_view.state == StoryMission.State.BRIEFING, "on the briefing, on both")
+	var city: CityMap = server.map
+	var walk := city.walk_length(d.place("start"), d.place("landmark"))
+	check(walk > 90.0 and walk < 180.0, "the start is a %.0f m walk from the gate" % walk)
+	var me: Node = server.players[client.multiplayer.get_unique_id()]
+	check(me.global_position.distance_to(d.place("start")) < 3.0, "the player starts there")
+	# Start, from the client.
+	client.request_story_begin()
+	var began := await _wait_until(func() -> bool: return m.state == StoryMission.State.PLAYING and client.story_view.state == StoryMission.State.PLAYING, 3.0)
+	check(began, "Start on the client begins it")
+	check(d.friends.size() == 2, "Rashid's section is at the gate (%d)" % d.friends.size())
+	var heard := await _wait_until(func() -> bool: return not _lines.is_empty(), 4.0)
+	check(heard and String(_lines[0][0]) == "story.who.salem", "the client hears the first radio line, from Captain Salem")
+	check(client.story_target.distance_to(d.place("landmark_approach")) < 0.5, "the client's marker is on the way to the gate")
+	# Reach the gate: five enemies are sent to the square.
+	var reached := await _wait_until(func() -> bool:
+		me.global_position = d.place("landmark_approach")
+		return m.index == 1, 3.0)
+	check(reached, "at the gate's approach: on to clearing the square")
+	var sent: Array = d.enemies.duplicate()
+	var bots_ok: bool = sent.size() == 5
+	for id: int in sent:
+		bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1
+	check(bots_ok, "five enemies sent, bots on the other team (%d)" % sent.size())
+	var seen := await _wait_until(func() -> bool: return client.story_view.index == 1, 2.0)
+	check(seen, "the client is on the second step")
+	# Clear: they fall to the player; none comes back.
+	for id: int in sent:
+		var v: Node = server.players.get(id)
+		if v and v.alive:
+			server._damage(me.peer_id, me, v, 500.0, false)
+	var cleared := await _wait_until(func() -> bool: return m.index == 2, 3.0)
+	check(cleared, "the square cleared: on to holding the gate")
+	var back := false
+	for id: int in sent:
+		var v: Node = server.players.get(id)
+		back = back or (v != null and v.alive)
+	check(not back, "the fallen enemies stay down")
+	var gone := await _wait_until(func() -> bool:
+		for id: int in sent:
+			if server.players.has(id):
+				return false
+		return true, 8.0)
+	check(gone, "and are taken away a little later")
+	# Hold: time counts at the gate; a wave comes.
+	var waved := await _wait_until(func() -> bool:
+		me.global_position = d.place("landmark")
+		return not d.enemies.is_empty(), 6.0)
+	check(waved, "holding, a wave of enemies comes (%d)" % d.enemies.size())
+	await _seconds(2.0)
+	check(m.held > 1.0 and absf(client.story_view.held - m.held) < 1.0, "held at the gate: %.1f s, the client sees %.1f s" % [m.held, client.story_view.held])
+	me.global_position = d.place("start")
+	var before := m.held
+	await _seconds(1.0)
+	check(is_equal_approx(m.held, before), "away from the gate, the hold pauses")
+	# (The rest of the hold, not waited out: the mission's own test counts it.)
+	m.held = float(m.step()["seconds"]) - 0.5
+	var held := await _wait_until(func() -> bool:
+		me.global_position = d.place("landmark")
+		return m.index == 3, 3.0)
+	check(held, "held: on to the car")
+	check(d.place("extract").distance_to(d.place("landmark")) > 20.0, "the car is off the gate (%.0f m)" % d.place("extract").distance_to(d.place("landmark")))
+	var won := await _wait_until(func() -> bool:
+		me.global_position = d.place("extract")
+		return m.state == StoryMission.State.WON, 3.0)
+	check(won, "in the car: mission complete")
+	var told := await _wait_until(func() -> bool: return client.story_view.state == StoryMission.State.WON, 2.0)
+	check(told, "the client sees it complete")
+	# (Each step's first line; the later ones are timed, and a step ended quickly cuts them.)
+	var says := []
+	for l: Array in _lines:
+		says.append(l[1])
+	check(says == ["story.m1.l1", "story.m1.l3", "story.m1.l5", "story.m1.l8"], "each step's first radio line heard, in order (%s)" % [says])
+	_finish()
+
+
+func _make_side(side_name: String, mode: String, port: int) -> Node:
+	var vp := SubViewport.new()
+	vp.name = side_name
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var r: Node = load(RANGE).instantiate()
+	r.mode = mode
+	r.port = port
+	r.map_name = "riyadh"
+	r.match_mode = "story"
+	r.ui_enabled = false
+	r.bots_passive = true
+	r.input_source = func() -> NetInput: return NetInput.new()
+	vp.add_child(r)
+	return r
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("STORY TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _seconds(s: float) -> void:
+	await create_timer(s).timeout
+
+
+func _wait_until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()

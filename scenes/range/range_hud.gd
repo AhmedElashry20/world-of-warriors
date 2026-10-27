@@ -257,6 +257,9 @@ func _ready() -> void:
 	var match_hud := MatchHud.new()
 	match_hud.session = session
 	root.add_child(UIKit.full_rect(match_hud))
+	var story_hud := StoryHud.new()
+	story_hud.session = session
+	root.add_child(UIKit.full_rect(story_hud))
 	_set_paused(false)
 	session.hit_confirmed.connect(_on_hit)
 	session.tag_taken.connect(func(confirmed: bool) -> void:

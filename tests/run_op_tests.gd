@@ -193,11 +193,17 @@ func _run() -> void:
 	# one inside now and then.)
 	var held: bool = server.bots_hold_fire
 	server.bots_hold_fire = true
+	# Nor red-zone shells (one inside lost 11.7 at once from no one: a shell, "last hit by
+	# [0, "", 11.7]").
+	var red_left: float = server._red_left
+	server._red_left = INF
+	server._shells.clear()
 	for i in 90:
 		out_p.global_position = Vector3(outside.x, 0.1, outside.y)
 		in_p.global_position = Vector3(z.centre.x, 0.1, z.centre.y)
 		await physics_frame
 	server.bots_hold_fire = held
+	server._red_left = red_left
 	check(out_p.hp < hp_out - 1.0, "a player outside the circle loses health (%.1f -> %.1f)" % [hp_out, out_p.hp])
 	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)%s" % [hp_in, in_p.hp, "" if in_p.hp >= hp_in - 0.01 else " -- last hit by %s with '%s', %d shells, %d grenades" % [str(in_p.get_meta("last_hit_by", "?")), String(server.get("last_kill_with")), server._shells.size(), server._grenades.size()]])
 	# One life a round: a fallen player stays down past the respawn time while play goes on.

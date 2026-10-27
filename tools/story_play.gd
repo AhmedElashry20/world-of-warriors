@@ -1,0 +1,83 @@
+extends Node
+## Plays a story mission by itself, for a video of it (the owner judges by video):
+##   godot --path . --resolution 1280x720 --write-movie <file.avi> --fixed-fps 30 -- --wow-host
+##     --wow-map=riyadh --wow-time=sunset --wow-match=story --wow-story-auto --wow-story-play=300
+## The player is driven by the same BotBrain as the bots, sent to the step's place (fighting on
+## the way, as a bot does for an objective). Prints each step as it starts; quits when the mission
+## ends or after the given seconds.
+
+var _seconds := 300.0
+var _last_move := Vector2.ZERO
+var _deaths := 0
+var _was_alive := true
+var _way: Array = []
+
+
+func _ready() -> void:
+	_seconds = float(GameState.cli.get("story-play", "300"))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null or r.get("story") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	var me: NetPlayer = r.local_player
+	var brain := BotBrain.new(me, 777)
+	var clear := func(from: Vector3, to: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		return me.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var city := r.map as CityMap
+	r.input_source = func() -> NetInput:
+		var m: StoryMission = r.story_view
+		if m == null or m.state != StoryMission.State.PLAYING or r.story_target == Vector3.INF:
+			var idle := NetInput.new()
+			idle.yaw = me.yaw
+			return idle
+		# Far from where the step leads: straight there along the streets (a bot wanders after
+		# sounds and lost the gate to hold); near it, the bot's fighting.
+		var far: float = m.radius() * 0.7 if String(m.step().get("kind", "")) != "clear" else 30.0
+		var holding := String(m.step().get("kind", "")) == "hold"
+		if me.global_position.distance_to(r.story_target) > far and (holding or not (brain.target and brain.target.alive and brain._visible)):
+			if _way.is_empty() or (_way.back() as Vector3).distance_to(r.story_target) > 2.0:
+				_way = (city.route(me.global_position, r.story_target) if city else []) + [r.story_target]
+			while _way.size() > 1 and Vector2(me.global_position.x - (_way[0] as Vector3).x, me.global_position.z - (_way[0] as Vector3).z).length() < 2.0:
+				_way.pop_front()
+			var to: Vector3 = (_way[0] as Vector3) - me.global_position
+			var go := NetInput.new()
+			go.yaw = atan2(-to.x, -to.z)
+			go.move = Vector2(0.0, -1.0)
+			go.buttons = NetInput.SPRINT
+			brain._yaw = go.yaw
+			_last_move = go.move
+			return go
+		_way = []
+		brain.objective = r.story_target
+		brain.objective_radius = 3.0
+		brain.hurry = true
+		var f: NetInput = brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, PackedVector3Array([r.story_target]), city.route if city else Callable())
+		_last_move = f.move
+		return f
+	var t := 0.0
+	var last := -1
+	while t < _seconds:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var m: StoryMission = r.story_view
+		if not me.alive and _was_alive:
+			_deaths += 1
+		_was_alive = me.alive
+		if int(t) % 10 == 0 and int(t) != int(t - get_process_delta_time()):
+			print("  %.0f s: at %s, %.1f m to %s, state %s, brain %s route %d goal %s stuck %.1f enemies %d hp %.0f deaths %d" % [t, me.global_position.snapped(Vector3.ONE * 0.1), me.global_position.distance_to(r.story_target), r.story_target.snapped(Vector3.ONE * 0.1), m.state if m else -1, brain.state, brain._route.size(), brain._goal.snapped(Vector3.ONE), brain._stuck, r.story.enemies.size(), me.hp, _deaths])
+		if m and m.index != last:
+			last = m.index
+			print("STORY step %d (%s) at %.0f s" % [m.index, m.step().get("kind", ""), t])
+		if m and m.state in [StoryMission.State.WON, StoryMission.State.FAILED]:
+			print("STORY %s at %.0f s" % ["WON" if m.state == StoryMission.State.WON else "FAILED", t])
+			for i in 150:
+				await get_tree().process_frame
+			break
+	print("STORY PLAY DONE")
+	get_tree().quit()

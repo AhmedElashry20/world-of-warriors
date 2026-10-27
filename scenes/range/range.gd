@@ -39,7 +39,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 16
+const PROTOCOL := 17
 const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -66,7 +66,10 @@ const RESPAWN_TIME := 3.0
 const MATCH_RULES := "res://data/modes/tdm.tres"
 ## "cp": the owner's control point, one zone held at the district's landmark (CityMap.landmark),
 ## scored as Hardpoint but never moving.
-const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp", "cp"]
+## "story": a story mission (StoryDirector, StoryMission) against the bots it sends, with the
+## player's team and checkpoints; --wow-story=<id> (default STORY_DEFAULT).
+const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp", "cp", "story"]
+const STORY_DEFAULT := "m1_dirah_sunset"
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -217,6 +220,13 @@ var _red_left := 0.0
 var dom: Domination
 ## Hardpoint's moving zone (null in other modes, and before play starts).
 var hardpoint: Hardpoint
+## Server, a story match: the mission's director (null otherwise).
+var story: StoryDirector
+## Clients, a story match: the mission as the server last told it (null otherwise), the place its
+## step leads to, and the radio lines heard (emitted for the HUD).
+var story_view: StoryMission
+var story_target := Vector3.INF
+signal story_line(who: String, say: String)
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
 ## Bots move as usual but never fire or throw (for tests of where they go).
@@ -378,6 +388,12 @@ func _ready() -> void:
 	var mm := String(GameState.cli.get("match", GameState.net_launch.get("match", match_mode)))
 	if mm in MATCH_MODES:
 		match_mode = mm
+	# A story is played on its own map under its own light, whatever the lobby had chosen.
+	if match_mode == "story" and mode != "client":
+		var sm := StoryMission.load_mission(String(GameState.cli.get("story", STORY_DEFAULT)))
+		if sm:
+			map_name = sm.map_name
+			time_of_day = sm.time_name if sm.time_name in TimeOfDay.NAMES else time_of_day
 	# A client builds the world once the server has told it which map is running.
 	if mode != "client":
 		await _loading_screen()
@@ -523,9 +539,11 @@ func _start_server() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp"]:
+	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
+	if match_mode == "story":
+		story = StoryDirector.new(self, String(GameState.cli.get("story", STORY_DEFAULT)))
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
@@ -585,6 +603,8 @@ func _balance_bots() -> void:
 ## spawn-trapping). A point someone already stands on is taken only when all are, so a whole team
 ## spawning at once gets one point each.
 func _team_spawn(team: int) -> Vector3:
+	if story:
+		return story.spawn_for(team)
 	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
 	if map is CityMap and not (map as CityMap).team_spawns[team].is_empty():
 		points = (map as CityMap).team_spawns[team]
@@ -728,6 +748,8 @@ func _run_bots(dt: float) -> void:
 			bot_patrol = goals
 		# Hardpoint: everyone heads for the zone and stays in it, fighting on the way.
 		brain.objective = Vector3.INF
+		if story and story.mission and story.mission.state == StoryMission.State.PLAYING:
+			bot_patrol = story.steer(id, brain)
 		if hardpoint:
 			var hpos := hardpoint.position()
 			var goal := Vector3(hpos.x, 0.1, hpos.y)
@@ -981,6 +1003,11 @@ func _server_tick(dt: float) -> void:
 		_tick_zone(dt, started)
 		_tick_dom(dt, started)
 		_tick_hardpoint(dt, started)
+		if story and tdm.phase == TdmMatch.Phase.PLAYING:
+			story.tick(dt)
+			# --wow-story-auto: the briefing taken as read after a moment (videos, tests).
+			if story.mission and story.mission.state == StoryMission.State.BRIEFING and GameState.cli.has("story-auto") and tdm.clock < tdm.rules.time_limit - 2.0:
+				story.begin()
 		_tick_tags()
 		_tick_shells(dt)
 		_award_on_results()
@@ -1218,6 +1245,10 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		elif int(_streaks[attacker_id]) == MORTAR_STREAK:
 			_call_mortar(attacker_id)
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+	# A story's enemy stays down (taken away later); nobody comes back for it.
+	if story and story.is_enemy(v.peer_id):
+		v.respawn_left = INF
+		story.on_down(v.peer_id)
 	# A combat operation: one life a round (everyone comes back when the next one starts).
 	if match_mode == "op" and tdm.phase == TdmMatch.Phase.PLAYING:
 		v.respawn_left = INF
@@ -1751,7 +1782,9 @@ func _add_vehicle(vid: int, paint: Color) -> Vehicle:
 ## Server: each tick every car is driven by its driver's last input (or coasts to a stop), and
 ## its driver sits in it.
 func _tick_vehicles(dt: float) -> void:
-	if not _vehicles_placed and (map != null or map_name == "range") and players.size() > 0:
+	# (Not in a story: its cars stood on the street points its player is led along, and one held
+	# the player at the start of the first mission.)
+	if not _vehicles_placed and (map != null or map_name == "range") and players.size() > 0 and match_mode != "story":
 		_place_vehicles()
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]
@@ -2301,6 +2334,15 @@ func _apply_mode_rules() -> void:
 		"hp", "cp":
 			tdm.kills_score = false
 			tdm.score_limit = HP_LIMIT
+		"story":
+			# No teams filled with bots, no clock: the mission sends whom it needs and ends itself.
+			tdm.rules = tdm.rules.duplicate()
+			tdm.rules.team_size = 0
+			tdm.rules.warmup = 0.5
+			tdm.rules.time_limit = 36000.0
+			tdm.clock = tdm.rules.warmup
+			tdm.kills_score = false
+			tdm.score_limit = 1 << 30
 
 
 ## Server, combat operation: a new circle when play starts (over the fighting area, seeded by the
@@ -2470,6 +2512,44 @@ func _set_uav(team: int, secs: float) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_uav(team: int, secs: float) -> void:
 	_set_uav(team, secs)
+
+
+## Story: the mission's state ([state, step, seconds held]) and the place its step leads to.
+@rpc("authority", "call_local", "reliable")
+func _rpc_story(id: String, state: Array, target: Vector3) -> void:
+	if story_view == null or story_view.id != id:
+		story_view = StoryMission.load_mission(id)
+	if story_view:
+		story_view.set_from_array(state)
+	story_target = target
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_story_line(who: String, say: String) -> void:
+	story_line.emit(who, say)
+
+
+## The briefing's Start (a client asks; the server begins the mission).
+func request_story_begin() -> void:
+	if story:
+		story.begin()
+	else:
+		_rpc_story_begin.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_story_begin() -> void:
+	if story and multiplayer.get_remote_sender_id() in players:
+		story.begin()
+
+
+## Server: a bot the story sent, taken away.
+func _remove_bot(id: int) -> void:
+	_bots.erase(id)
+	_peers.erase(id)
+	if tdm:
+		tdm.leave(id)
+	_despawn(id)
 
 
 ## True while `team` has a UAV up.

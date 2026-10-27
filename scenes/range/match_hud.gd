@@ -185,8 +185,9 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	var m: TdmMatch = session.tdm
-	visible = m != null
-	if m == null:
+	# Not in a story: no scores to show (its own display, StoryHud, has the objective).
+	visible = m != null and session.get("match_mode") != "story"
+	if not visible:
 		return
 	var mine := maxi(m.team_of(_me()), 0)
 	var op: bool = session.get("match_mode") == "op"

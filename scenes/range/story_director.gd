@@ -1,0 +1,299 @@
+class_name StoryDirector
+extends RefCounted
+## Runs a story mission (StoryMission) on the server of a "story" match: finds its places on the
+## city map, sends the enemies each step needs (team 1, bots, labelled as bots like every bot),
+## keeps Rashid's section (two friendly bots) at the gate, puts the player back at the step's
+## start after a fall (a checkpoint, as Call of Duty's campaign does), and tells the clients the
+## mission's state and its radio lines. The mission's own rules stay in StoryMission.
+
+## The player starts about this far (m) from the landmark; the car waits about EXTRACT_FROM off it.
+const START_FROM := 130.0
+const EXTRACT_FROM := 40.0
+## Where the reach step ends: this far before the landmark along the way there.
+const APPROACH_SHORT := 25.0
+## Holding: a wave of HOLD_WAVE enemies every HOLD_EVERY seconds, from HOLD_FROM m off, with no more
+## than HOLD_MAX alive at once.
+const HOLD_EVERY := 18.0
+const HOLD_WAVE := 2
+const HOLD_FROM := Vector2(55.0, 85.0)
+const HOLD_MAX := 4
+## Friendly bots kept at the landmark (Rashid's section).
+const FRIENDS := 2
+## Clearing: an enemy further off than this times the step's radius has fled (taken away).
+const FLED_BEYOND := 1.5
+## Seconds a fallen enemy lies before it is taken away.
+const BODY_TIME := 6.0
+
+var session: Node
+var mission: StoryMission
+var places := {}
+## Bot ids sent by the mission (enemies) and Rashid's section, and the fallen to take away.
+var enemies: Array[int] = []
+var friends: Array[int] = []
+var _fallen := {}
+var _wave_left := 0.0
+var _next_bot := -1
+## The start of the step in play: where a fallen player comes back.
+var checkpoint := Vector3.ZERO
+
+
+func _init(owner: Node, mission_id: String) -> void:
+	session = owner
+	mission = StoryMission.load_mission(mission_id)
+	if mission == null:
+		push_error("StoryDirector: no mission %s" % mission_id)
+		return
+	_find_places()
+	checkpoint = places["start"]
+
+
+## The mission's places on the map: the landmark (CityMap.landmark: Masmak's gate in Riyadh), the
+## start START_FROM off it along the streets, the end of the approach, and the car west of it.
+func _find_places() -> void:
+	var map: Node = session.map
+	var points: PackedVector3Array = map.waypoints if map is CityMap else PackedVector3Array([Vector3.ZERO])
+	var lm := Vector3.ZERO
+	if map is CityMap:
+		var l: Dictionary = (map as CityMap).landmark()
+		if not l.is_empty():
+			var at: Variant = l["pos"]
+			lm = at if at is Vector3 else Vector3((at as Vector2).x, 0.1, (at as Vector2).y)
+		else:
+			var c := (map as CityMap).play_centre()
+			lm = Vector3(c.x, 0.1, c.y)
+	places["landmark"] = lm
+	places["start"] = _point_at(points, lm, START_FROM, 0.0)
+	# By the walk, not the straight line: 96 m across the houses was a 400 m walk round them.
+	if map is CityMap:
+		var best := INF
+		for p in points:
+			var straight := p.distance_to(lm)
+			if straight < START_FROM * 0.5 or straight > START_FROM:
+				continue
+			var off := absf((map as CityMap).walk_length(p, lm) - START_FROM)
+			if off < best:
+				best = off
+				places["start"] = p
+	places["extract"] = _point_at(points, lm, EXTRACT_FROM, -1.0)
+	var approach: Vector3 = lm
+	if map is CityMap:
+		var way: Array = (map as CityMap).route(places["start"], lm)
+		approach = _back_along(way, lm, APPROACH_SHORT)
+	places["landmark_approach"] = approach
+
+
+## The street point nearest `dist` m from `from`; `west` < 0 prefers the most westerly of those
+## within 10 m of that distance.
+static func _point_at(points: PackedVector3Array, from: Vector3, dist: float, west: float) -> Vector3:
+	var best := points[0] if not points.is_empty() else from
+	var score := INF
+	for p in points:
+		var off := absf(p.distance_to(from) - dist)
+		var s := off + (p.x * 0.5 if west < 0.0 and off < 10.0 else 0.0)
+		if s < score:
+			score = s
+			best = p
+	return best
+
+
+## The point `short` m before the end of the way `way` (which ends at `end`).
+static func _back_along(way: Array, end: Vector3, short: float) -> Vector3:
+	var pts: Array = way.duplicate()
+	pts.append(end)
+	var left := short
+	for i in range(pts.size() - 1, 0, -1):
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i - 1]
+		var d := a.distance_to(b)
+		if d >= left:
+			return a.lerp(b, left / d)
+		left -= d
+	return pts[0]
+
+
+## The human playing the mission: the host's own player, or on a server the first who joined.
+func _hero() -> NetPlayer:
+	if session.local_player:
+		return session.local_player
+	var best := 0
+	for id: int in session.players:
+		if id > 0 and (best == 0 or id < best):
+			best = id
+	return session.players[best] if best != 0 else null
+
+
+func place(name: String) -> Vector3:
+	return places.get(name, places.get("landmark", Vector3.ZERO))
+
+
+## Where a member of `team` comes back: the player and friends at the checkpoint, enemies (when
+## one is sent) where the step needs them.
+func spawn_for(team: int) -> Vector3:
+	return checkpoint if team == 0 else place("landmark")
+
+
+## The briefing read: play starts, Rashid's section takes the gate.
+func begin() -> void:
+	if mission == null or mission.state != StoryMission.State.BRIEFING:
+		return
+	mission.begin()
+	for i in FRIENDS:
+		var id := _new_bot(0, place("landmark") + Vector3(1.5 * i - 0.75, 0, 1.0))
+		friends.append(id)
+	_enter_step()
+	_send()
+
+
+func _enter_step() -> void:
+	var s := mission.step()
+	# Back after a fall: at the start for the first step, else at the place the last step led to
+	# (where the player stood when it ended; their own spot left them 80 m from the gate to hold).
+	# (The place itself: the nearest street point to Masmak's courtyard is 48 m off it.)
+	checkpoint = place("start") if mission.index == 0 else place(String(mission.steps[mission.index - 1].get("at", "landmark")))
+	match String(s.get("kind", "")):
+		"clear":
+			var spots := _spots_around(place(String(s["at"])), 12.0, float(s.get("radius", 30.0)) * 0.8, int(s["count"]))
+			for p in spots:
+				enemies.append(_new_bot(1, p))
+		"hold":
+			_wave_left = 3.0
+	_send()
+
+
+## Server tick: the mission's clock and rules, waves, the fallen taken away.
+func tick(dt: float) -> void:
+	if mission == null:
+		return
+	# On the briefing (and after the end), the state now and then, for whoever has just joined.
+	if mission.state != StoryMission.State.PLAYING:
+		if Engine.get_physics_frames() % 30 == 0:
+			_send()
+		return
+	var me: NetPlayer = _hero()
+	var at := place(String(mission.step().get("at", "landmark")))
+	var dist := me.global_position.distance_to(at) if me and me.alive else INF
+	# Enemies alive within the step's radius of its place (a square is clear when none is left in
+	# it); in a square to clear, one that wandered off past FLED_BEYOND of the radius has fled.
+	var alive := 0
+	var r_step := mission.radius()
+	for id in enemies.duplicate():
+		var p: NetPlayer = session.players.get(id)
+		if p == null or not p.alive:
+			continue
+		var d := p.global_position.distance_to(at)
+		if String(mission.step()["kind"]) == "clear" and d > r_step * FLED_BEYOND:
+			enemies.erase(id)
+			session._remove_bot(id)
+			continue
+		if d <= r_step:
+			alive += 1
+	if String(mission.step()["kind"]) == "hold":
+		_wave_left -= dt
+		if _wave_left <= 0.0:
+			_wave_left = HOLD_EVERY
+			var room := HOLD_MAX - _alive_enemies().size()
+			for p in _spots_around(at, HOLD_FROM.x, HOLD_FROM.y, mini(HOLD_WAVE, room)):
+				enemies.append(_new_bot(1, p))
+	var r := mission.tick(dt, dist, alive)
+	for line: Dictionary in r["lines"]:
+		session._rpc_story_line.rpc(String(line["who"]), String(line["say"]))
+	if r["done"]:
+		if mission.state == StoryMission.State.WON:
+			_send()
+		else:
+			_enter_step()
+	elif Engine.get_physics_frames() % 15 == 0:
+		_send()
+	for id: int in _fallen.keys():
+		_fallen[id] = float(_fallen[id]) - dt
+		if float(_fallen[id]) <= 0.0:
+			_fallen.erase(id)
+			enemies.erase(id)
+			session._remove_bot(id)
+
+
+## An enemy fell: it stays down (no respawn) and is taken away a little later.
+func on_down(id: int) -> void:
+	if id in enemies:
+		_fallen[id] = BODY_TIME
+
+
+func is_enemy(id: int) -> bool:
+	return id in enemies
+
+
+## What a bot of the mission heads for: enemies the step's place (fighting on the way), Rashid's
+## section the gate.
+func steer(id: int, brain: BotBrain) -> PackedVector3Array:
+	var goal := place(String(mission.step().get("at", "landmark"))) if id in enemies else place("landmark")
+	# The last of a square to clear come for the player (one hid in a house for minutes).
+	if id in enemies and _stragglers() and _hero():
+		goal = _hero().global_position
+	brain.objective = goal
+	brain.objective_radius = 6.0
+	brain.hurry = true
+	return PackedVector3Array([goal])
+
+
+## Clearing, a while in, with STRAGGLERS or fewer left: they come for the player, and the marker
+## shows the nearest of them.
+const STRAGGLERS := 2
+const STRAGGLE_AFTER := 25.0
+func _stragglers() -> bool:
+	return String(mission.step().get("kind", "")) == "clear" and mission.step_time > STRAGGLE_AFTER and _alive_enemies().size() <= STRAGGLERS
+
+
+func _alive_enemies() -> Array[NetPlayer]:
+	var out: Array[NetPlayer] = []
+	for id in enemies:
+		var p: NetPlayer = session.players.get(id)
+		if p and p.alive:
+			out.append(p)
+	return out
+
+
+func _send() -> void:
+	var target := place(String(mission.step().get("at", "landmark")))
+	if _stragglers() and _hero():
+		var best := INF
+		for e in _alive_enemies():
+			var d := e.global_position.distance_to(_hero().global_position)
+			if d < best:
+				best = d
+				target = e.global_position
+	session._rpc_story.rpc(mission.id, mission.to_array(), target)
+
+
+func _new_bot(team: int, at: Vector3) -> int:
+	while session.players.has(_next_bot) or session.tdm.teams.has(_next_bot):
+		_next_bot -= 1
+	var id := _next_bot
+	_next_bot -= 1
+	session.tdm.teams[id] = team
+	session.tdm.stats[id] = [0, 0, 0]
+	session._add_bot(id)
+	var p: NetPlayer = session.players[id]
+	p.global_position = at + Vector3(0, 0.1, 0)
+	return id
+
+
+## `n` street points between `near` and `far` m from `at`, spread round it.
+func _spots_around(at: Vector3, near: float, far: float, n: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if n <= 0:
+		return out
+	var map: Node = session.map
+	var pool: Array[Vector3] = []
+	if map is CityMap:
+		for p in (map as CityMap).waypoints:
+			var d := p.distance_to(at)
+			if d >= near and d <= far:
+				pool.append(p)
+	if pool.is_empty():
+		for i in n:
+			out.append(at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * (near + far) * 0.5)
+		return out
+	pool.sort_custom(func(a: Vector3, b: Vector3) -> bool: return atan2(a.z - at.z, a.x - at.x) < atan2(b.z - at.z, b.x - at.x))
+	for i in n:
+		out.append(pool[(i * pool.size()) / n])
+	return out

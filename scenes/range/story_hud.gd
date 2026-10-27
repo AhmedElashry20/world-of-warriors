@@ -1,0 +1,163 @@
+class_name StoryHud
+extends Control
+## A story mission on screen (only while the session has one): the briefing before it starts (the
+## title, its lines and Start), then the objective at the top left with the seconds left to hold,
+## a marker on the place the step leads to with its distance, the radio lines along the bottom
+## with the speaker's name (as the console campaigns in the owner's clips show them), and
+## "Mission complete" at the end. Reads session.story_view / story_target; sends only Start.
+
+const LINE_TIME := 5.5
+const SPEAKER := Color("e8c66a")
+const MARKER := Color("f2d27a")
+
+var session: Node
+
+var _brief: PanelContainer
+var _brief_title: Label
+var _brief_text: Label
+var _objective: Label
+var _lines: VBoxContainer
+var _banner: Label
+var _marker: Control
+## Lines on screen: [label, seconds left].
+var _shown: Array = []
+var _last_state := -1
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marker = Control.new()
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marker.draw.connect(_draw_marker)
+	add_child(UIKit.full_rect(_marker))
+	_objective = UIKit.label("", &"", false)
+	# Under the compass in the middle (at the top left it fell on the minimap once the Arabic
+	# layout mirrored the screen).
+	_objective.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_objective.offset_top = 62
+	_objective.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective.add_theme_font_size_override("font_size", 20)
+	_objective.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_objective.add_theme_constant_override("outline_size", 6)
+	add_child(_objective)
+	_lines = UIKit.vbox(4)
+	_lines.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_lines.offset_top = -190
+	_lines.offset_bottom = -120
+	_lines.offset_left = -420
+	_lines.offset_right = 420
+	_lines.alignment = BoxContainer.ALIGNMENT_END
+	add_child(_lines)
+	_banner = UIKit.label("", &"", false)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_font_size_override("font_size", 44)
+	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_banner.add_theme_constant_override("outline_size", 10)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.visible = false
+	add_child(_banner)
+	_brief = UIKit.panel()
+	_brief.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_brief.custom_minimum_size = Vector2(620, 0)
+	_brief.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_brief.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := UIKit.vbox(14)
+	var m := UIKit.margin(26, 22)
+	m.add_child(box)
+	_brief.add_child(m)
+	var eyebrow := UIKit.label("story.chapter")
+	eyebrow.add_theme_color_override("font_color", SPEAKER)
+	box.add_child(eyebrow)
+	_brief_title = UIKit.label("", &"", false)
+	_brief_title.add_theme_font_size_override("font_size", 34)
+	box.add_child(_brief_title)
+	_brief_text = UIKit.label("", &"", false)
+	_brief_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_brief_text.custom_minimum_size = Vector2(560, 0)
+	box.add_child(_brief_text)
+	box.add_child(UIKit.button("story.start", func() -> void:
+		session.request_story_begin()))
+	_brief.visible = false
+	add_child(_brief)
+	session.story_line.connect(_on_line)
+
+
+func _on_line(who: String, say: String) -> void:
+	var l := UIKit.label("", &"", false)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = "%s:  %s" % [tr(who), tr(say)]
+	l.add_theme_font_size_override("font_size", 19)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	l.add_theme_constant_override("outline_size", 6)
+	_lines.add_child(l)
+	_shown.append([l, LINE_TIME])
+	while _shown.size() > 3:
+		(_shown.pop_front()[0] as Node).queue_free()
+
+
+func _process(dt: float) -> void:
+	var m: StoryMission = session.get("story_view")
+	visible = m != null
+	if m == null:
+		return
+	for s: Array in _shown.duplicate():
+		s[1] = float(s[1]) - dt
+		if float(s[1]) <= 0.0:
+			(s[0] as Node).queue_free()
+			_shown.erase(s)
+	var playing := m.state == StoryMission.State.PLAYING
+	_brief.visible = m.state == StoryMission.State.BRIEFING
+	if _brief.visible:
+		_brief_title.text = tr(m.title_key)
+		var lines := PackedStringArray()
+		for b in m.briefing:
+			lines.append(tr(b))
+		_brief_text.text = "\n\n".join(lines)
+	_objective.visible = playing
+	if playing:
+		var text := tr(String(m.step().get("objective", "")))
+		if String(m.step().get("kind", "")) == "hold":
+			text += "   " + tr("story.hold_left") % ceili(m.hold_left())
+		_objective.text = "◆  " + text
+	if m.state != _last_state:
+		_last_state = m.state
+		_banner.visible = m.state in [StoryMission.State.WON, StoryMission.State.FAILED]
+		_banner.text = tr("story.won") if m.state == StoryMission.State.WON else tr("story.failed")
+	_marker.queue_redraw()
+
+
+## A diamond over the step's place, with its distance; held at the screen's edge when off screen
+## or behind.
+func _draw_marker() -> void:
+	var m: StoryMission = session.get("story_view")
+	var target: Vector3 = session.get("story_target")
+	var p: NetPlayer = session.get("local_player")
+	if m == null or m.state != StoryMission.State.PLAYING or target == Vector3.INF or p == null or p.camera == null:
+		return
+	var at := target + Vector3(0, 2.2, 0)
+	var size := _marker.size
+	var sp := size * 0.5
+	var behind := p.camera.is_position_behind(at)
+	if not behind:
+		sp = p.camera.unproject_position(at)
+	var edge := 40.0
+	if behind or sp.x < edge or sp.y < edge or sp.x > size.x - edge or sp.y > size.y - edge:
+		var dir := (sp - size * 0.5).normalized() if not behind else Vector2(0.0, 1.0)
+		if behind:
+			var rel := p.camera.global_transform.basis.inverse() * (at - p.camera.global_position)
+			dir = Vector2(rel.x, 0.4).normalized()
+		sp = size * 0.5 + dir * (minf(size.x, size.y) * 0.5 - edge)
+	var r := 11.0
+	var pts := PackedVector2Array([sp + Vector2(0, -r), sp + Vector2(r, 0), sp + Vector2(0, r), sp + Vector2(-r, 0)])
+	_marker.draw_colored_polygon(pts, Color(0, 0, 0, 0.45))
+	pts = PackedVector2Array([sp + Vector2(0, -r + 3), sp + Vector2(r - 3, 0), sp + Vector2(0, r - 3), sp + Vector2(-r + 3, 0)])
+	_marker.draw_colored_polygon(pts, MARKER)
+	var dist := p.global_position.distance_to(target)
+	var font := get_theme_default_font()
+	var txt := "%d m" % roundi(dist)
+	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 16).x
+	_marker.draw_string_outline(font, sp + Vector2(-w * 0.5, r + 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.9))
+	_marker.draw_string(font, sp + Vector2(-w * 0.5, r + 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MARKER)
