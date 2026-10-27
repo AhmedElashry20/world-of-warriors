@@ -3868,3 +3868,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The owner played CoD while I recorded his screen (asked by him). He was in menus and a top-down crossover mode, then his home screen. Notes kept; the recordings were deleted (they showed his home screen and apps). None left on the phone.
 - Tests: unit 143/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, OP riyadh 43/0,
   BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — A hazy sky (Riyadh's, not a deep blue to the horizon)
+
+- The noon panorama (goegap) drew a deep blue down to the horizon, unlike Riyadh's pale, dusty sky.
+- `env/hazy_sky.gdshader` (new sky shader) draws the preset's panorama with the same lookup (SKY_COORDS), so the measured sun stays where it was:
+  - greyer by `sky_saturation`, and brighter as it greys (`lift` 1.6): a pale sky, not a dark grey one (the first try greyed it to slate);
+  - the haze colour (the preset's fog colour) low on the sky, fading out by 45° up, by `sky_haze`;
+  - the sun's disc and glow kept as they are.
+- Per preset: noon 0.55 / 0.65, morning 0.75 / 0.5, sunset 0.9 / 0.35; night unchanged.
+- Unit test test_presets_build_from_the_main_environment: the sky is the hazy shader with its panorama; noon paler and hazy low down.
+  - My first edit of it reused the sunset's light for noon before checking the sunset's colour, and failed; reordered.
+- Shot: `docs/shots/hazy_sky_before_after.png` (Riyadh, same views; before left, after right).
+- Tests: unit 143/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.

@@ -7,25 +7,30 @@ extends RefCounted
 ## the preset and tells clients, so everyone fights under the same light.
 
 const MAIN_ENV := "res://env/main_env.tres"
+const HAZY_SKY := "res://env/hazy_sky.gdshader"
 const NAMES: Array[String] = ["morning", "noon", "sunset", "night"]
 
 ## sun_uv: panorama UV of the sun; sun / sky / ambient: energies; exposure: tonemap exposure;
-## fog: haze colour and density; scatter: how much the haze glows towards the sun.
+## fog: haze colour and density; scatter: how much the haze glows towards the sun; sky_saturation
+## and sky_haze: how grey the sky panorama is drawn and how much of the haze colour lies low on it.
 const PRESETS := {
 	"morning": {
 		"hdri": "res://assets/hdri/kloppenheim_06_puresky_2k.hdr", "sun_uv": Vector2(0.606, 0.455),
 		"sun_color": Color(1.0, 0.76, 0.52), "sun": 1.45, "sky": 1.05, "ambient": 0.55, "exposure": 0.9,
 		"fog": Color(0.78, 0.72, 0.64), "fog_density": 0.0045, "scatter": 0.55, "bounce": 0.3,
+		"sky_saturation": 0.75, "sky_haze": 0.5,
 	},
 	"noon": {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.35, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0052, "scatter": 0.35, "bounce": 0.4,
+		"sky_saturation": 0.55, "sky_haze": 0.65,
 	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
 		"sun_color": Color(1.0, 0.5, 0.24), "sun": 1.6, "sky": 0.85, "ambient": 0.38, "exposure": 1.0,
 		"fog": Color(0.85, 0.52, 0.32), "fog_density": 0.0055, "scatter": 0.9, "bounce": 0.22,
+		"sky_saturation": 0.9, "sky_haze": 0.35,
 	},
 	# No sun: a dim blue light from the brightest part of the night sky stands in for the moon,
 	# and exposure is raised so the night stays playable.
@@ -69,9 +74,14 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	# A fresh copy of the file, not a duplicate of the cached one: a sky that stayed in the
 	# resource cache was freed after the renderer at exit and its radiance maps leaked.
 	var env := ResourceLoader.load(MAIN_ENV, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as Environment
-	var sky_mat := PanoramaSkyMaterial.new()
-	sky_mat.panorama = load(MobileRes.pick(p["hdri"]))
-	sky_mat.energy_multiplier = p["sky"]
+	# The panorama through the hazy sky shader (paler, dustier low down), not shown as it is.
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = load(HAZY_SKY)
+	sky_mat.set_shader_parameter("panorama", load(MobileRes.pick(p["hdri"])))
+	sky_mat.set_shader_parameter("energy", p["sky"])
+	sky_mat.set_shader_parameter("saturation", p.get("sky_saturation", 1.0))
+	sky_mat.set_shader_parameter("haze_amount", p.get("sky_haze", 0.0))
+	sky_mat.set_shader_parameter("haze_color", p["fog"])
 	env.sky.sky_material = sky_mat
 	env.ambient_light_energy = p["ambient"]
 	env.tonemap_exposure = p["exposure"]

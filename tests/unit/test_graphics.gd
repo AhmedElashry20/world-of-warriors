@@ -18,8 +18,11 @@ func test_presets_build_from_the_main_environment() -> void:
 	var env := TimeOfDay.environment("sunset", sun)
 	check(env.tonemap_mode == Environment.TONE_MAPPER_AGX, "main_env.tres: AgX tonemap")
 	check(env.fog_enabled and env.adjustment_enabled, "main_env.tres: haze and grade on")
-	check((env.sky.sky_material as PanoramaSkyMaterial).panorama != null, "sunset sky loaded")
+	var sky := env.sky.sky_material as ShaderMaterial
+	check(sky != null and sky.get_shader_parameter("panorama") != null, "sunset sky loaded (through the hazy sky shader)")
 	check(sun.light_color.r > sun.light_color.b * 2.0, "the sunset sun is warm (%s)" % sun.light_color)
+	var noon := TimeOfDay.environment("noon", sun).sky.sky_material as ShaderMaterial
+	check(float(noon.get_shader_parameter("saturation")) < 0.7 and float(noon.get_shader_parameter("haze_amount")) > 0.5, "the noon sky drawn paler and hazy low down")
 	# The resource on disk is not changed by a preset.
 	check(is_equal_approx((load(TimeOfDay.MAIN_ENV) as Environment).tonemap_exposure, 0.95), "presets work on a copy")
 	sun.free()
