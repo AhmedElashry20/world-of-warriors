@@ -4013,3 +4013,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Not measured on the phone: it is not connected. The light touches only the weapon's meshes, but it is an extra light pass for them: to measure.
 - Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay PASS, autoplay with --wow-touch PASS.
+
+### Oct 28 — Fixed: the route changes of this morning looped for ever on Cairo's landmark
+
+- **A regression committed earlier today** (867739b, routes out of houses): `CityMap.landmark()` on Cairo ended in a stack overflow. So a control point or a story on Cairo would have failed.
+  - Not caught: the CITY test does not ask for the landmark, and CP / MATCH ran on Riyadh only.
+  - Found while picking the second mission's city. Confirmed: the city file from before that commit finds Cairo's landmark (Wekalet Bazar'a).
+- **Two loops:**
+  - From a point inside a doorway (0.6 m in, on a way in), the "from inside an open house" rule sent it to the room's spot, and out of the room led back to that point.
+  - The "shut in" fallback in `_street_route` went to the nearest way-in point; from there it was shut in again and went to the next one, between two points, for ever.
+- **Fixed:**
+  - `route(from, to, depth)` and `_street_route(..., depth)` carry a depth; past `ROUTE_DEPTH` (4) only the street graph is used.
+  - The inside-a-house rule is not used from or to a point on a way in (`_on_a_way_in`).
+  - The shut-in fallback skips the point it stands on.
+  - An entry left unset falls back to the nearest point (one call asked for point -1).
+- **New CITY checks:**
+  - the landmark is found (all but Abu Dhabi, which had none before too);
+  - routes from the street into every open house's spot and back out come back whole (Riyadh 68, Cairo 239, Damascus 108, Dubai 94, Abu Dhabi 7: 0 wrong).
+- MATCH and CP now also run on Cairo: 25/0 and 10/0.
+- Tests: unit 148/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, MATCH cairo 25/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, CP riyadh 11/0, CP cairo 10/0, STORY 22/0;
+  autoplay with --wow-touch PASS; the first mission played through, won at 385 s.

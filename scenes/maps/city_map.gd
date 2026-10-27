@@ -3202,20 +3202,23 @@ static func _clip(a: Vector2, b: Vector2, lim: Vector2) -> Array:
 
 
 ## The way from `from` to `to` along the streets: the street corners to pass, then `to`.
-func route(from: Vector3, to: Vector3) -> Array:
+func route(from: Vector3, to: Vector3, depth := 0) -> Array:
 	if _graph.get_point_count() == 0:
 		return [to]
+	# (A guard: the ways in and out below call back here; never more than a few deep.)
+	if depth > ROUTE_DEPTH:
+		return _street_route(from, to, depth)
 	# Into a house: along the streets to its door, then its own way in.
 	for hs: Dictionary in house_spots:
 		var via: Array = hs["via"]
 		if (hs["to"] as Vector3).distance_to(to) < 0.5:
-			var way: Array = route(from, via[0])
+			var way: Array = route(from, via[0], depth + 1)
 			way.pop_back()
 			return way + via + [to]
 		# Or a point on its way in (the ground before a fort's gate: the landmark's zone).
 		for k in range(1, via.size()):
 			if (via[k] as Vector3).distance_to(to) < 0.5:
-				var way: Array = route(from, via[0])
+				var way: Array = route(from, via[0], depth + 1)
 				way.pop_back()
 				return way + via.slice(0, k) + [to]
 	# Out of a house, or from the ground before a fort's gate: back out along its own way in first
@@ -3242,32 +3245,37 @@ func route(from: Vector3, to: Vector3) -> Array:
 			out_way.reverse()
 			if out_way.is_empty() or (out_way.back() as Vector3).distance_to(via[first]) > 0.01:
 				out_way.append(via[first])
-			return out_way + route(via[first], to)
+			return out_way + route(via[first], to, depth + 1)
 	# Inside an open house (in its footprint, not at its spot): to its room's spot first, then
 	# out the same way (the story's player and bots went in after someone and stuck behind walls).
-	var room := _room_of(from)
+	# (Not from or to a point on a way in: its own first point can be inside a doorway, 0.6 m in,
+	# and Cairo's landmark went round between the two for ever.)
+	var room := _room_of(from) if not _on_a_way_in(from) else {}
 	if not room.is_empty() and (room["to"] as Vector3).distance_to(from) >= 0.5:
-		return [room["to"]] + route(room["to"], to)
+		return [room["to"]] + route(room["to"], to, depth + 1)
 	# Into one the same way: to its room's spot (through its doorway), then across to the point.
-	var into := _room_of(to)
+	var into := _room_of(to) if not _on_a_way_in(to) else {}
 	if not into.is_empty() and (into["to"] as Vector3).distance_to(to) >= 0.5:
-		return route(from, into["to"]) + [to]
-	return _street_route(from, to)
+		return route(from, into["to"], depth + 1) + [to]
+	return _street_route(from, to, depth)
 
 
 ## Along the street graph from `from` to `to`, joining it where each can walk to it.
-func _street_route(from: Vector3, to: Vector3) -> Array:
+func _street_route(from: Vector3, to: Vector3, depth := 0) -> Array:
 	var a := _entry(from)
 	# Shut in (a fort's walled courtyard: no street point in a straight walk): to the nearest point
 	# of a way in that is, and out along it.
-	if a < 0:
+	if a < 0 and depth <= ROUTE_DEPTH:
 		var best := Vector3.INF
 		for hs: Dictionary in house_spots:
 			for q: Vector3 in hs["via"]:
-				if q.distance_to(from) < 80.0 and q.distance_to(from) < best.distance_to(from) and clear_walk(from, q):
+				# (Not where it already stands: going on from there called back here for ever.)
+				if q.distance_to(from) > 0.5 and q.distance_to(from) < 80.0 and q.distance_to(from) < best.distance_to(from) and clear_walk(from, q):
 					best = q
 		if best != Vector3.INF:
-			return [best] + route(best, to)
+			return [best] + route(best, to, depth + 1)
+		a = _graph.get_closest_point(from)
+	if a < 0:
 		a = _graph.get_closest_point(from)
 	var b := _entry(to)
 	if b < 0:
@@ -3308,6 +3316,20 @@ func _room_of(p: Vector3) -> Dictionary:
 		if room.is_empty() or spot.distance_to(p) < (room["to"] as Vector3).distance_to(p):
 			room = hs
 	return room
+
+
+const ROUTE_DEPTH := 4
+
+
+## True when `p` is on a house's way in (its points, or its spot).
+func _on_a_way_in(p: Vector3) -> bool:
+	for hs: Dictionary in house_spots:
+		if (hs["to"] as Vector3).distance_to(p) < 0.5:
+			return true
+		for q: Vector3 in hs["via"]:
+			if q.distance_to(p) < 0.5:
+				return true
+	return false
 
 
 ## The street point to join the graph at from `p`: the nearest one reached without walking through

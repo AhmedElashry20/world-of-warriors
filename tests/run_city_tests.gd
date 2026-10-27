@@ -306,6 +306,7 @@ func _run() -> void:
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
 		_clutter_ok(c, name)
+		_routes_in_and_out(c, name)
 		_canopy_posts_ok(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
@@ -412,6 +413,25 @@ func _parked_cars_ok(c: Node, name: String) -> void:
 		if c._in_a_car(Vector2(sp.x, sp.z), 0.3):
 			spawn_in += 1
 	check(in_building == 0 and by_door == 0 and on_points == 0 and spawn_in == 0, "%s: %d parked cars, none in a building (%d corners), before a doorway (%d), on a street point (%d) or a spawn (%d)" % [name, (c.cars as Array).size(), in_building, by_door, on_points, spawn_in])
+
+
+## The landmark is found (all but Abu Dhabi, which has none named), and a route from the street to
+## every open house's spot and back out of it comes back with points: the routes in and out of
+## houses call each other, and once went round for ever (a stack overflow on Cairo's landmark).
+func _routes_in_and_out(c: Node, name: String) -> void:
+	var lm: Dictionary = c.landmark()
+	if name != "abudhabi":
+		check(not lm.is_empty(), "%s: the landmark is found (%s)" % [name, lm.get("en", "none")])
+	var street: Vector3 = c.waypoints[0]
+	var bad := 0
+	var n := 0
+	for hs: Dictionary in c.house_spots:
+		n += 1
+		var into: Array = c.route(street, hs["to"])
+		var out: Array = c.route(hs["to"], street)
+		if into.is_empty() or out.is_empty() or (into.back() as Vector3).distance_to(hs["to"]) > 0.01 or (out.back() as Vector3).distance_to(street) > 0.01:
+			bad += 1
+	check(bad == 0, "%s: routes into and out of every open house's spot (%d, %d wrong)" % [name, n, bad])
 
 
 ## Things by the walls: some in every city, none inside a building or within 1.3 m of a doorway's
