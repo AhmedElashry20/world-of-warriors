@@ -62,14 +62,9 @@ func _ready() -> void:
 	set_meta("surface", 2)
 
 
-## The car's look: the sedan's mesh in `paint`.
+## The car's look: CarModel's sedan in `paint`.
 func dress(paint: Color) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = CityMap._car_mesh(false)
-	var mat := (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
-	mat.albedo_color = paint
-	mi.material_override = mat
-	add_child(mi)
+	CarModel.build(self, paint)
 	var wav := (load(ENGINE) as AudioStreamWAV).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0

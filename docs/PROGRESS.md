@@ -3722,3 +3722,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 142/0, CITY 116/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH on Riyadh 25/0,
   OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
   autoplay with --wow-touch PASS.
+
+### Oct 27 — The drivable car's look
+
+- The car to drive was the parked cars' sedan of boxes in one colour. It is now its own (`CarModel`, built in code, our own work):
+  - the side profile drawn out across its width: front bumper, hood, windscreen's foot, belt line, rear window's foot, trunk, rear bumper, in paint (metallic 0.45);
+  - the cabin above it narrower, in dark glass, under a painted roof, with pillars;
+  - round tyres with silver rims standing a little out;
+  - headlights and tail lights that glow, a black grille, mirrors.
+  - The parked cars keep the lighter box sedan (many in each district, drawn in one batch).
+- First shot: one side of the body was missing (the faces wound the wrong way: Godot's front faces wind clockwise); turned round.
+- Shots: docs/shots/car_model_before.png (the box sedan), docs/shots/car_model_after.png (the new one beside the player in Riyadh) and docs/shots/car_model_drive.png (driving it).
+- Tests: unit 142/0, CITY 116/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
+  --wow-touch PASS.
