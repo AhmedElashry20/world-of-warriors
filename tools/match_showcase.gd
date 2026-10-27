@@ -179,6 +179,44 @@ func _run() -> void:
 				print("  MATCH engine: playing %s, pitch %.2f, %.1f dB, at %.1f m/s" % [car._engine.playing, car._engine.pitch_scale, car._engine.volume_db, car.speed])
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_drive.png"))
+		# --wow-match-strafe: then a sidestep to the right for 0.6 s (match_strafe.png, the weapon rolled
+		# into it), and a jump, shot just after landing (match_land.png, the weapon's dip).
+		if GameState.cli.has("match-strafe"):
+			r.input_source = func() -> NetInput:
+				var side := NetInput.new()
+				side.yaw = me.yaw
+				side.move = Vector2(1.0, 0.0)
+				return side
+			await get_tree().create_timer(0.6).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_strafe.png"))
+			var vm: Viewmodel = me.viewmodel
+			print("  MATCH strafe: weapon roll %.1f deg, offset %s" % [rad_to_deg(vm.rotation.z), vm.position.snapped(Vector3.ONE * 0.001)])
+			var jumped := [false]
+			r.input_source = func() -> NetInput:
+				var hop := NetInput.new()
+				hop.yaw = me.yaw
+				if not jumped[0]:
+					hop.buttons = NetInput.JUMP
+					jumped[0] = true
+				return hop
+			var left_ground := false
+			for i in 180:
+				await get_tree().physics_frame
+				if not me.grounded:
+					left_ground = true
+				elif left_ground:
+					break
+			# The weapon's height for 0.3 s after landing: its lowest against where it settles.
+			var lows := []
+			for i in 18:
+				await get_tree().process_frame
+				lows.append(me.viewmodel.position.y)
+			print("  MATCH land: weapon height lowest %.3f, settled %.3f" % [lows.min(), lows.back()])
+			print("  MATCH jump: left the ground %s" % left_ground)
+			await get_tree().create_timer(0.07).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_dir.path_join("match_land.png"))
 		# --wow-match-ads: then aiming down the sights for a second (match_ads.png); with
 		# --wow-match-primary=N the long gun is catalog entry N (2: the marksman rifle's scope).
 		if GameState.cli.has("match-ads"):

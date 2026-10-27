@@ -3799,3 +3799,26 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **OP test fix:** "a player outside the circle loses health" failed once at 0.0 -> 0.0. The player was already dead before the measure (the red-zone shells or a bot), and the dead lose nothing. Both players are now stood up before it. Passed 3 runs after.
 - Tests: unit 142/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0 (after the fix; 42/1 before it), BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — The weapon moves with the body (the owner's console clips)
+
+- The owner sent five clips of CoD console campaigns: "the same graphics and the same smoothness". Their photoreal look is beyond his phone in this engine (the Unreal port's job). Their weapon handling is not, and it was missing here.
+- The weapon in the hands now (`Viewmodel`, presentation only):
+  - **trails the body's movement** a little, smoothed (`MOVE_LAG`, 6 mm per m/s);
+  - **rolls into a sidestep**, clockwise to the right (`strafe_roll`: 0.028 rad per m/s, at most 0.12);
+  - **dips on landing** by the fall speed (`land_dip`: nothing from a step down below 2 m/s, at most 7 cm) on a spring back up;
+  - aimed, 85% of all three goes (`AIM_STEADY`), so the sight stays steady.
+- Measured (`tools/match_showcase.gd --wow-match-strafe`, new: 0.6 s sidestep to the right, then a jump; prints the weapon's roll and its height after landing):
+
+  | | before | after |
+  |---|---|---|
+  | roll in the sidestep | 4.2° (the hip cant and the bob) | −1.2° to −2.4° (rolled into the step) |
+  | sideways offset | 0.187 m | 0.157–0.171 m (trailing) |
+  | lowest after a jump's landing, against settled | 2 mm | 10 mm |
+
+- The first landing dip (0.009 per m/s) measured 7 mm; it is now 0.014.
+- Unit test test_viewmodel_moving: rolls each way, its limit, mostly steady aimed, no dip from a step down, a jump dips, a long fall at most the limit.
+- Shots: `docs/shots/strafe_roll_before.png`, `docs/shots/strafe_roll_after.png`, mid-sidestep. The spawns differ; the motion shows better in the numbers above.
+- Tests: unit 143/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+- The owner, after: he wants **stories** in the game and the **graphics raised**. Next steps alternate between the two: first the colour and air of his clips, then a first story mission.

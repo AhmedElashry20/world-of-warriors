@@ -52,6 +52,16 @@ const CHEST_REST := Vector3(0.0, 0.221, 0.022)
 ## Finger and thumb curl round the grips (radians per joint).
 const FINGER_CURL := 0.9
 const THUMB_CURL := 0.4
+## Moving (as the console shooters in the owner's clips): the weapon trails the body's movement a
+## little (metres per m/s, smoothed), rolls into a sidestep (radians per m/s, at most
+## STRAFE_ROLL_MAX), and dips on landing by the fall speed (metres per m/s, at most LAND_DIP_MAX).
+## Aimed, most of it goes (AIM_STEADY of it stays out).
+const MOVE_LAG := 0.006
+const STRAFE_ROLL := 0.028
+const STRAFE_ROLL_MAX := 0.12
+const LAND_DIP := 0.014
+const LAND_DIP_MAX := 0.07
+const AIM_STEADY := 0.85
 ## Springs are integrated in small steps so a long frame cannot make them blow up.
 const SPRING_STEP := 1.0 / 120.0
 
@@ -102,6 +112,13 @@ var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
 var _sway := Vector2.ZERO
 var _look_delta := Vector2.ZERO
+## The body's movement in its own frame, smoothed (m/s); the landing spring (metres down, and its
+## speed); falling speed so far and whether on the ground last frame.
+var _lean := Vector3.ZERO
+var _land := 0.0
+var _land_vel := 0.0
+var _fall := 0.0
+var _was_grounded := true
 var _bob_phase := 0.0
 var _sprint := 0.0
 ## 0..1: how close a wall is in front of the rifle (it is pulled back and lowered, instead of
@@ -258,6 +275,17 @@ func muzzle_global() -> Vector3:
 	return _root.global_transform * _muzzle
 
 
+## The weapon's roll into a sidestep at `side` m/s (right positive): clockwise moving right,
+## limited, and mostly gone when aimed (`ads` 0..1).
+static func strafe_roll(side: float, ads: float) -> float:
+	return -clampf(side * STRAFE_ROLL, -STRAFE_ROLL_MAX, STRAFE_ROLL_MAX) * (1.0 - AIM_STEADY * ads)
+
+
+## How far the weapon dips landing from a fall at `fall_speed` m/s (a step down: nothing).
+static func land_dip(fall_speed: float) -> float:
+	return minf(maxf(fall_speed - 2.0, 0.0) * LAND_DIP, LAND_DIP_MAX)
+
+
 ## Mouse movement this frame (radians), for sway.
 func add_look(delta: Vector2) -> void:
 	_look_delta += delta
@@ -306,6 +334,14 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_bob_phase += dt * speed * 1.9
 	var bob_amt := clampf(speed / 4.6, 0.0, 1.6) * lerpf(1.0, 0.12, ads) * (1.0 if player.grounded else 0.3)
 	var bob := Vector3(sin(_bob_phase) * 0.02, -absf(cos(_bob_phase)) * 0.016, 0.0) * bob_amt
+	var local := Basis(Vector3.UP, player.yaw).inverse() * player.velocity
+	_lean = _lean.lerp(Vector3(local.x, 0.0, local.z), 1.0 - exp(-7.0 * dt))
+	if not player.grounded:
+		_fall = maxf(_fall, -player.velocity.y)
+	elif not _was_grounded:
+		_land_vel -= land_dip(_fall) * 22.0
+		_fall = 0.0
+	_was_grounded = player.grounded
 
 	# Recoil spring: kicks back and up, returns in about 0.12 s.
 	var left := minf(dt, 0.1)
@@ -313,6 +349,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var h := minf(left, SPRING_STEP)
 		_kick_vel += (-_kick * 600.0 - _kick_vel * 38.0) * h
 		_kick += _kick_vel * h
+		_land_vel += (-_land * 260.0 - _land_vel * 24.0) * h
+		_land += _land_vel * h
 		left -= h
 
 	var reload := 0.0
@@ -330,10 +368,13 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var sight := Vector3(0.0, 0.0, -SIGHT_DISTANCE) - _ads_pose
 	var dip_aim := _ads_tilt * ads
 	pose += sight - Basis(Vector3.RIGHT, -dip_aim) * sight
-	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
+	var steady := 1.0 - AIM_STEADY * ads
+	var trail := Vector3(-_lean.x, 0.0, _lean.z * 0.5) * MOVE_LAG * steady
+	position = pose + bob + trail + Vector3(_sway.x * 0.15, _sway.y * 0.15 + _land * steady, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt)
+		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
+	rotation.x += _land * 2.5 * steady
 	# Magazine drops out in the first half of the reload and seats in the second; the left hand
 	# goes with it.
 	var mag_out := clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0

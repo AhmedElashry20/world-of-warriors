@@ -109,6 +109,17 @@ func test_viewmodel_squeeze() -> void:
 	check(NetPlayer.viewmodel_squeeze(110.0, Vector2(2460, 1080)) > phone, "a wider view, squeezed less")
 
 
+## Moving: the weapon rolls into a sidestep (clockwise to the right), limited, mostly steady aimed;
+## it dips landing from a fall, not from a step down, and never more than its limit.
+func test_viewmodel_moving() -> void:
+	check(Viewmodel.strafe_roll(3.0, 0.0) < 0.0 and Viewmodel.strafe_roll(-3.0, 0.0) > 0.0, "rolls into the sidestep, each way")
+	check_near(absf(Viewmodel.strafe_roll(50.0, 0.0)), Viewmodel.STRAFE_ROLL_MAX, "never past its limit", 0.0001)
+	check(absf(Viewmodel.strafe_roll(3.0, 1.0)) < absf(Viewmodel.strafe_roll(3.0, 0.0)) * 0.2, "aimed, most of the roll goes")
+	check_eq(Viewmodel.land_dip(1.5), 0.0, "a step down: no dip")
+	check(Viewmodel.land_dip(6.0) > 0.02, "a jump's landing dips (%.3f m)" % Viewmodel.land_dip(6.0))
+	check_near(Viewmodel.land_dip(40.0), Viewmodel.LAND_DIP_MAX, "a long fall: at most its limit", 0.0001)
+
+
 ## Driving: only the use button (to get out), the map, the view and pause are shown and answer.
 func test_driving_buttons() -> void:
 	var t := TouchControls.new()
