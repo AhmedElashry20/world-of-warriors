@@ -32,6 +32,15 @@ const EQUIP_OFFSET := Vector3(0.03, -0.26, 0.1)
 const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
 ## Eye to the back of the shotgun's receiver when aiming (metres).
 const SHOTGUN_SIGHT_DISTANCE := 0.26
+## The assault rifle's red dot: how far its riser lifts the dot over the model's sight (metres),
+## its width and its window's height (a large window, as the holographic sights in shooters).
+const RED_DOT_RISE := 0.034
+const RED_DOT_WIDTH := 0.052
+const RED_DOT_WINDOW := 0.046
+## Aimed, the rifle's nose dips this much (radians) about the dot: the rail ahead runs along the
+## line of sight, so in perspective it reached up to the dot whatever the riser. Dipped, it ends
+## low in the window; the dot stays on the line of sight.
+const RED_DOT_TILT := 0.07
 ## Length of the marksman rifle's scope (metres).
 const SCOPE_LENGTH := 0.3
 ## Rifle reach from the eye: a wall nearer than this would be inside the model.
@@ -81,6 +90,8 @@ var _fore := Vector3.ZERO
 var _muzzle := Vector3(0, 0, -0.6)
 var _ads_pose := Vector3(0, -0.1, -0.25)
 var _hip_pose := Vector3(0.12, -0.15, -0.3)
+## The weapon's nose-down dip when aimed, about its sight (radians; the red dot's, see RED_DOT_TILT).
+var _ads_tilt := 0.0
 var _flash_t := 0.0
 ## The flash lighting the hands and rifle: an additive layer drawn over their meshes while the
 ## flash lasts (a real light stalls this GPU; see docs/DECISIONS.md).
@@ -109,6 +120,7 @@ func _ready() -> void:
 	# Right palm against the pistol grip, fingers forward and down round it; left hand round the
 	# vertical foregrip.
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_ads_tilt = 0.0
 	_root = Node3D.new()
 	add_child(_root)
 	_build_pistol()
@@ -314,8 +326,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
 	pose += WALL_OFFSET * wall
 	pose += EQUIP_OFFSET * draw
+	# The aimed dip turns about the sight, which stays where the eye looks through it.
+	var sight := Vector3(0.0, 0.0, -SIGHT_DISTANCE) - _ads_pose
+	var dip_aim := _ads_tilt * ads
+	pose += sight - Basis(Vector3.RIGHT, -dip_aim) * sight
 	position = pose + bob + Vector3(_sway.x * 0.15, _sway.y * 0.15, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
-	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip,
+	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt)
 	# Magazine drops out in the first half of the reload and seats in the second; the left hand
@@ -445,8 +461,11 @@ func _build_rifle(scoped := false) -> void:
 		# The model's red dot has an opaque lens (the owner: "the scope shows nothing of what is in
 		# front"): our own in its place, a hood with clear glass and the red dot on it.
 		(r["scope_mesh"] as Node3D).visible = false
-		# (Raised a little, so the rail ahead sits low in the window instead of filling it.)
-		sight.y += 0.012
+		# On a riser, as the shooters' red dots and holographic sights sit (the owner: aimed, "the
+		# weapon's head shows and blocks the view"): 12 mm left the rail ahead filling the window up
+		# to the dot; 34 mm puts it low in the window, under the dot.
+		sight.y += RED_DOT_RISE
+		_ads_tilt = RED_DOT_TILT
 		build_red_dot(_root, sc, sight)
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
@@ -480,13 +499,13 @@ static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 		mi.position = at
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
-	var w := maxf(sc.size.x, 0.034)
+	var w := maxf(sc.size.x, RED_DOT_WIDTH)
 	var depth := minf(maxf(sc.size.z, 0.05), 0.07)
 	var cz := sc.get_center().z
 	var base_y := sc.position.y
-	# The window round the dot: 3.4 cm high, as wide as the sight less its walls.
-	var win_h := 0.034
-	var wall := 0.004
+	# The window round the dot, as wide as the sight less its walls.
+	var win_h := RED_DOT_WINDOW
+	var wall := 0.005
 	var win_bottom := sight.y - win_h * 0.5
 	# A slim mount under it down to the rail, and the window's sill.
 	box.call(Vector3(w * 0.45, maxf(win_bottom - base_y, 0.002), depth * 0.7), Vector3(sight.x, (base_y + win_bottom) * 0.5, cz), dark)
@@ -722,7 +741,7 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
-		"port": _port, "case": _case_kind}
+		"port": _port, "case": _case_kind, "tilt": _ads_tilt}
 
 
 ## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
@@ -735,6 +754,7 @@ func _use(slot: int) -> void:
 	_muzzle = k["muzzle"]
 	_ads_pose = k["ads"]
 	_hip_pose = k["hip"]
+	_ads_tilt = k["tilt"]
 	_grip = k["grip"]
 	_fore = k["fore"]
 	_mag = k["mag"]

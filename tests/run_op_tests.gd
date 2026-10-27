@@ -182,6 +182,11 @@ func _run() -> void:
 	var out_p: Node = server.players[ids[0]]
 	var in_p: Node = server.players[ids[1]]
 	var outside := Vector2(z.centre.x + z.radius + 40.0, z.centre.y)
+	# Both standing to start (once the one outside began at 0.0 -> 0.0: killed just before, by the
+	# red-zone shells or a bot, and the dead lose nothing).
+	for p: Node in [out_p, in_p]:
+		if not p.alive or p.knocked:
+			p.respawn(p.global_position)
 	var hp_out: float = out_p.hp
 	var hp_in: float = in_p.hp
 	# (Bots holding their fire meanwhile: this measures the circle, and a stray shot took 6 off the

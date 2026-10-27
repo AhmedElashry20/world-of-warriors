@@ -3783,3 +3783,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Still not a recorded crawl: a motion-captured clip (Quaternius CC0) is better, waiting for the owner's approval to download.
 - Tests: unit 142/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
+
+### Oct 27 — The red dot: the rail ahead no longer fills the window
+
+- The owner: aimed, "the weapon's head shows and blocks the view and the aim". Reproduced at his phone's shape and FOV 100: the rifle's top rail ran up the middle of the window to the dot.
+- **Why:** the rail runs along the line of sight, so in perspective it reaches towards the middle of the view, where the dot is, whatever its height. Raising the sight alone (the earlier 12 mm) could not clear it.
+- **Now, as shooters draw it:**
+  - the dot sits on a riser (`RED_DOT_RISE` 34 mm over the model's sight);
+  - its window is larger (`RED_DOT_WIDTH` 52 mm, `RED_DOT_WINDOW` 46 mm high);
+  - aimed, the rifle's nose dips 4° (`RED_DOT_TILT` 0.07 rad), turned about the sight so the dot stays where the eye looks. The rail ends low in the window.
+  - Per weapon (`_ads_tilt`, kept in its kit): the marksman rifle's scope, the pistol and the shotgun are unchanged.
+- Checked in the shot: the dot at the screen's middle (615, 271 of 1230×540). The marksman rifle's scope shot looks as before.
+- Compared on his phone in CoD's Battle Royale training ground: the sight's window is large and clear, the gun under it. The owner's five reference clips (CoD console campaigns) show the same.
+- Shots (2460×1080 at half size, FOV 100): `docs/shots/red_dot_rail_before.png`, `docs/shots/red_dot_rail_after.png`. The bot spawns differ, so the backgrounds differ.
+- **OP test fix:** "a player outside the circle loses health" failed once at 0.0 -> 0.0. The player was already dead before the measure (the red-zone shells or a bot), and the dead lose nothing. Both players are now stood up before it. Passed 3 runs after.
+- Tests: unit 142/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0 (after the fix; 42/1 before it), BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
