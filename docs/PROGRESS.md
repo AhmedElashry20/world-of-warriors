@@ -3752,3 +3752,6 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Battery 24–28 °C.
 - **The phone is held by the pixels drawn.** A quarter fewer lines across gives about 47% more frames. On the 6.8" screen the picture is a little softer (docs/shots compare: not kept; the two phone shots are in the scratchpad).
 - Not changed: how sharp the game should look is the owner's call. It is to be put to him (a render-scale choice for medium on phones, or his own setting's render scale, which the settings already offer).
+- The owner chose the middle (render scale 0.85 on his phone; his settings.cfg changed in that one line, render_scale=1.0 → 0.85).
+  - Four runs: 35.5, 25.8, 29.8, 25.7 fps, about 29 on average, against 23 at full scale.
+  - The runs spread widely because each match starts at another of the team's points, facing another view; one run is no measure.
