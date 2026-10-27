@@ -82,8 +82,9 @@ static func terrain_material(town_set := "", town_radius := 0.0) -> ShaderMateri
 ## Plastered walls of the old town (scenes/maps/building.gdshader): world-aligned plaster with a
 ## dust band at the foot of the walls, sand on faces looking up, and each house's tint from the
 ## vertex colour. Cached per set, scale and tint.
-static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE) -> ShaderMaterial:
-	var key := "building/%s/%s/%s/%s" % [set_name, metres, res, tint]
+## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty).
+static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "") -> ShaderMaterial:
+	var key := "building/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks]
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := ShaderMaterial.new()
@@ -95,8 +96,31 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 	m.set_shader_parameter("sand_tex", load(MobileRes.pick("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg")))
 	m.set_shader_parameter("metres", metres)
 	m.set_shader_parameter("tint", tint)
+	if not bricks.is_empty():
+		m.set_shader_parameter("brick_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "diff", "2k"])))
+		m.set_shader_parameter("brick_normal_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "nor_gl", "2k"])))
+		m.set_shader_parameter("worn", 1.0)
+		m.set_shader_parameter("wear_tex", wear_noise())
 	_material_cache[key] = m
 	return m
+
+
+static var _wear: NoiseTexture2D
+## A seamless soft noise for where old plaster has fallen off the walls (cached).
+static func wear_noise() -> NoiseTexture2D:
+	if _wear:
+		return _wear
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.012
+	n.fractal_octaves = 4
+	n.seed = 7
+	_wear = NoiseTexture2D.new()
+	_wear.width = 256
+	_wear.height = 256
+	_wear.seamless = true
+	_wear.noise = n
+	return _wear
 
 
 ## World-aligned PBR material from a Poly Haven texture set (cached).
@@ -142,6 +166,89 @@ static func mesh(model: String, node_name := "") -> Mesh:
 	root.free()
 	_mesh_cache[key] = found
 	return found
+
+
+## A Poly Haven glTF's parts merged into one mesh (each part's surfaces moved by its place in the
+## model, materials kept), lifted so it stands on y = 0; parts whose names end in one of `skip`
+## left out (a model's second variant beside the first). Cached. For MultiMesh drawing.
+static func merged_mesh(model: String, skip: Array = []) -> ArrayMesh:
+	var key := "merged/%s/%s" % [model, skip]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var ps: PackedScene = load(MODELS % [model, model])
+	if ps == null:
+		return null
+	var root: Node3D = ps.instantiate()
+	var out := ArrayMesh.new()
+	var parts: Array = []
+	var low := INF
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var skipped := false
+		for s: String in skip:
+			skipped = skipped or String(mi.name).ends_with(s)
+		if skipped or mi.mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != root and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		parts.append([mi, xf])
+		var box := xf * mi.mesh.get_aabb()
+		low = minf(low, box.position.y)
+	var lift := Transform3D(Basis.IDENTITY, Vector3(0.0, -low if low != INF else 0.0, 0.0))
+	_merge_parts(out, parts, lift)
+	root.free()
+	_mesh_cache[key] = out
+	return out
+
+
+## Every MeshInstance3D under `root` (built in code) merged into one mesh, materials kept (a
+## part's material_override wins over its mesh's). For MultiMesh drawing.
+static func merge_nodes(root: Node3D) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	var parts: Array = []
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != root and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		parts.append([mi, xf])
+	_merge_parts(out, parts, Transform3D.IDENTITY)
+	return out
+
+
+static func _merge_parts(out: ArrayMesh, parts: Array, lift: Transform3D) -> void:
+	for part: Array in parts:
+		var mi: MeshInstance3D = part[0]
+		var xf: Transform3D = lift * (part[1] as Transform3D)
+		for s in mi.mesh.get_surface_count():
+			var st := SurfaceTool.new()
+			st.create_from(mi.mesh, s)
+			var arrays := st.commit_to_arrays()
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for i in verts.size():
+				verts[i] = xf * verts[i]
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+				var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+				for i in norms.size():
+					norms[i] = (xf.basis * norms[i]).normalized()
+				arrays[Mesh.ARRAY_NORMAL] = norms
+			if arrays[Mesh.ARRAY_TANGENT] is PackedFloat32Array:
+				var tans: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+				for i in range(0, tans.size(), 4):
+					var t := (xf.basis * Vector3(tans[i], tans[i + 1], tans[i + 2])).normalized()
+					tans[i] = t.x
+					tans[i + 1] = t.y
+					tans[i + 2] = t.z
+				arrays[Mesh.ARRAY_TANGENT] = tans
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var mat := mi.get_active_material(s)
+			out.surface_set_material(out.get_surface_count() - 1, mat)
 
 
 static func all_meshes(model: String) -> Array[Mesh]:

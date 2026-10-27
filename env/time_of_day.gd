@@ -109,7 +109,8 @@ static func base_environment() -> Environment:
 	# (Thicker by the ground and more of the sky's colour at a distance since the owner's console
 	# clips: dusty air gives the depth they have.)
 	env.fog_aerial_perspective = 0.7
-	env.fog_sky_affect = 0.2
+	# The sky low down hazy and pale, as Riyadh's is (it was a deep blue to the horizon).
+	env.fog_sky_affect = 0.45
 	env.fog_height = 1.5
 	env.fog_height_density = 0.04
 	# Grade, as a film's: less saturation, more contrast, the middle tones a little lower so the

@@ -15,6 +15,25 @@ const WHEEL_Z := 1.42
 const WHEEL_R := 0.33
 
 
+static var _parked: ArrayMesh
+## The same car as one mesh for the parked rows (a MultiMesh each): its paint is white, taken from
+## each instance's colour instead (the body's material uses it; glass, tyres, lights do not).
+static func parked_mesh() -> ArrayMesh:
+	if _parked:
+		return _parked
+	var holder := Node3D.new()
+	var root := build(holder, Color.WHITE)
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi.material_override as StandardMaterial3D
+		if m and m.albedo_color == Color.WHITE and m.metallic < 0.5:
+			if not m.has_meta("paint"):
+				m.vertex_color_use_as_albedo = true
+				m.set_meta("paint", true)
+	_parked = MapKit.merge_nodes(holder)
+	holder.free()
+	return _parked
+
+
 static func build(parent: Node3D, paint: Color) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)

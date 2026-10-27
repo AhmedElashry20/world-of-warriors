@@ -11,6 +11,15 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, re
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// Where the plaster has fallen off, the mud bricks under it (a second set: off when `worn` is 0).
+// In patches from a slow noise, more of them low on the wall where rain and feet wear it.
+uniform sampler2D brick_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D brick_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float brick_metres = 3.0;
+uniform float worn = 0.0;
+// A seamless noise, one repeat per `wear_metres` of wall, for where the patches are.
+uniform sampler2D wear_tex : hint_default_black, filter_linear, repeat_enable;
+uniform float wear_metres = 11.0;
 uniform vec4 tint : source_color = vec4(1.0);
 // Metres per texture repeat.
 uniform float metres = 2.2;
@@ -59,8 +68,19 @@ void fragment() {
 	float noise = texture(albedo_tex, uv * 0.11 + vec2(0.31, 0.17)).g;
 	noise = smoothstep(0.25, 0.75, noise);
 
-	// Dust and grime at the foot of the walls, uneven, fading upwards.
+	// Plaster fallen off in patches: the bricks show, a little darker and set back.
 	float wall = 1.0 - smoothstep(0.6, 0.9, a.y);
+	vec2 buv = uv * metres / brick_metres;
+	float slow = texture(wear_tex, uv * metres / wear_metres).r;
+	float low = 1.0 - smoothstep(0.3, 3.0, world_pos.y);
+	float w = slow + low * 0.25 + noise * 0.06;
+	float bare = smoothstep(0.68, 0.71, w) * worn * wall;
+	// The plaster's broken edge: a thin dark rim round each patch (its shadow on the bricks).
+	float rim = (smoothstep(0.66, 0.685, w) - smoothstep(0.685, 0.71, w)) * worn * wall;
+	col = mix(col, texture(brick_tex, buv).rgb * tint.rgb * COLOR.rgb * 0.88, bare);
+	col *= 1.0 - rim * 0.22;
+
+	// Dust and grime at the foot of the walls, uneven, fading upwards.
 	float reach = grime_height * (0.6 + 0.8 * noise);
 	float base = (1.0 - smoothstep(0.0, reach, world_pos.y - ground_y)) * wall;
 	col = mix(col, col * grime_color * 1.1, base * 0.9);
@@ -74,7 +94,7 @@ void fragment() {
 	// Normal maps are stored with two channels (compressed); the third is rebuilt here, as
 	// Godot does for NORMAL_MAP.
 	vec3 nt;
-	nt.xy = texture(normal_tex, uv).rg * 2.0 - 1.0;
+	nt.xy = mix(texture(normal_tex, uv).rg, texture(brick_normal_tex, buv).rg, bare) * 2.0 - 1.0;
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 	vec3 n = normalize(t * nt.x + b * nt.y + world_normal * nt.z);
 	n = normalize(mix(n, world_normal, settled * 0.6));

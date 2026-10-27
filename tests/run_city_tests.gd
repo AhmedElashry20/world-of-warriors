@@ -305,6 +305,7 @@ func _run() -> void:
 		_furniture_in_rooms(c, name)
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
+		_clutter_ok(c, name)
 		_canopy_posts_ok(c, name)
 		# Grass (drawn by clients; planted here by hand on the server's build): tufts in the
 		# open, none inside a building nor on a street.
@@ -411,6 +412,32 @@ func _parked_cars_ok(c: Node, name: String) -> void:
 		if c._in_a_car(Vector2(sp.x, sp.z), 0.3):
 			spawn_in += 1
 	check(in_building == 0 and by_door == 0 and on_points == 0 and spawn_in == 0, "%s: %d parked cars, none in a building (%d corners), before a doorway (%d), on a street point (%d) or a spawn (%d)" % [name, (c.cars as Array).size(), in_building, by_door, on_points, spawn_in])
+
+
+## Things by the walls: some in every city, none inside a building or within 1.3 m of a doorway's
+## front, and no street point (bots walk, players spawn) within 0.6 m of a solid one.
+func _clutter_ok(c: Node, name: String) -> void:
+	var inside := 0
+	var by_door := 0
+	var on_points := 0
+	for cl: Array in c.clutter_spots:
+		var p: Vector2 = cl[0]
+		if c.inside_depth(p) > 0.0:
+			inside += 1
+		for f: Vector2 in c._door_fronts:
+			if f.distance_to(p) < 1.3:
+				by_door += 1
+		if cl[1]:
+			for w: Vector3 in c.waypoints:
+				if Vector2(w.x, w.z).distance_to(p) < 0.6:
+					on_points += 1
+	var spawn_in := 0
+	for i in 8:
+		var sp: Vector3 = c.spawn_point(i)
+		for cl: Array in c.clutter_spots:
+			if cl[1] and Vector2(sp.x, sp.z).distance_to(cl[0]) < 0.6:
+				spawn_in += 1
+	check(not c.clutter_spots.is_empty() and inside == 0 and by_door == 0 and on_points == 0 and spawn_in == 0, "%s: %d things by the walls (%d solid), none in a building (%d), at a doorway (%d), on a street point (%d) or a spawn (%d)" % [name, c.clutter_spots.size(), c.props.get("clutter_solid", 0), inside, by_door, on_points, spawn_in])
 
 
 ## Names under the minimap: on the street points of the fighting area, most are named (a street or

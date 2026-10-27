@@ -87,6 +87,10 @@ func _ready() -> void:
 			var fight: Node = load("res://tools/fight_showcase.gd").new()
 			fight.name = "FightShowcase"
 			add_child.call_deferred(fight)
+		if cli.has("street-walk"):
+			var walk: Node = load("res://tools/street_walk.gd").new()
+			walk.name = "StreetWalk"
+			add_child.call_deferred(walk)
 		if cli.has("match-shots"):
 			var match_shots: Node = load("res://tools/match_showcase.gd").new()
 			match_shots.name = "MatchShowcase"

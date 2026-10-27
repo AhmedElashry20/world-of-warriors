@@ -82,6 +82,16 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/brown_mud_dry"
   },
+  "cardboard_box_01": {
+    "authors": [
+      "Rahul Chaudhary"
+    ],
+    "license": "CC0 1.0",
+    "name": "Cardboard Box 01",
+    "polycount": 16952,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/cardboard_box_01"
+  },
   "cement_bag": {
     "authors": [
       "PierreB3D"
@@ -111,6 +121,16 @@
     "polycount": 2548,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/ceramic_vase_01"
+  },
+  "ceramic_vase_02": {
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "name": "Ceramic Vase 02",
+    "polycount": 11128,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/ceramic_vase_02"
   },
   "ceramic_vase_03": {
     "authors": [
@@ -229,6 +249,16 @@
     "polycount": null,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/dry_riverbed_rock"
+  },
+  "exterior_aircon_unit": {
+    "authors": [
+      "Monsta3D"
+    ],
+    "license": "CC0 1.0",
+    "name": "Exterior Aircon Unit",
+    "polycount": 18986,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/exterior_aircon_unit"
   },
   "folding_wooden_stool": {
     "authors": [
@@ -392,6 +422,16 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/old_planks_02"
   },
+  "old_tyre": {
+    "authors": [
+      "MP"
+    ],
+    "license": "CC0 1.0",
+    "name": "Old Tyre",
+    "polycount": 2880,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/old_tyre"
+  },
   "painted_wooden_bench": {
     "authors": [
       "Kirill Sannikov"
@@ -401,6 +441,26 @@
     "polycount": 630,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/painted_wooden_bench"
+  },
+  "planter_pot_clay": {
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0 1.0",
+    "name": "Planter Pot Clay",
+    "polycount": 3080,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/planter_pot_clay"
+  },
+  "plastic_monobloc_chair_01": {
+    "authors": [
+      "Kuutti Siitonen"
+    ],
+    "license": "CC0 1.0",
+    "name": "Plastic Monobloc Chair 01",
+    "polycount": 3356,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/plastic_monobloc_chair_01"
   },
   "quiver_tree_01": {
     "authors": [
@@ -458,6 +518,26 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/terlenka"
   },
+  "trashbag": {
+    "authors": [
+      "Benny Weimer"
+    ],
+    "license": "CC0 1.0",
+    "name": "Trashbag",
+    "polycount": 4482,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/trashbag"
+  },
+  "utility_box_01": {
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "name": "Utility Box 01",
+    "polycount": 4404,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/utility_box_01"
+  },
   "wild_rooibos_bush": {
     "authors": [
       "James Ray Cock",
@@ -468,5 +548,26 @@
     "polycount": 76521,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/wild_rooibos_bush"
+  },
+  "wooden_crate_01": {
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "name": "Wooden Crate 01",
+    "polycount": 6576,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/wooden_crate_01"
+  },
+  "wooden_crate_02": {
+    "authors": [
+      "James Ray Cock",
+      "Jurita Burger"
+    ],
+    "license": "CC0 1.0",
+    "name": "Wooden Crate 02",
+    "polycount": 5176,
+    "resolution": "1k",
+    "source": "https://polyhaven.com/a/wooden_crate_02"
   }
 }

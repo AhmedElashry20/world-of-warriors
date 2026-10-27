@@ -47,6 +47,8 @@ var props := {}
 var cars: Array = []
 ## Where palms and lamps stand (their trunks are solid).
 var _prop_spots := PackedVector2Array()
+## The things set down by the walls (_clutter): [spot, solid].
+var clutter_spots: Array = []
 ## The open houses' furniture (clients): floor cushions with back rests along the walls, and the
 ## rugs, as transforms and colours for _instances (see _furnish).
 var _cushions: Array[Transform3D] = []
@@ -152,6 +154,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		_water()
 	_street_props()
 	_parked_cars()
+	_clutter()
 	if not server_only:
 		_grass()
 	_bounds()
@@ -404,7 +407,10 @@ func _style_materials() -> Dictionary:
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
-	return {"wall": MapKit.building("clay_plaster", 2.2, "2k"),
+	# (perf_off "worn": the plain plaster, for measuring what the worn patches cost.)
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var worn := "" if settings and "worn" in settings.perf_off else "clay_block_wall"
+	return {"wall": MapKit.building("clay_plaster", 2.2, "2k", Color.WHITE, worn),
 		"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "gravelly_sand"}
 
 
@@ -3208,6 +3214,167 @@ func _room_for_body(p: Vector2) -> bool:
 	return true
 
 
+## What a lived-in street keeps by its walls (Poly Haven models, CC0): [model, weight, half size
+## of its box for collision (zero: none, small enough to step past), along the wall (its long side
+## turned along it), casts shadows]. By a doorway (1.3 to 3 m off): DOOR_CLUTTER instead.
+const CLUTTER := [
+	["wooden_crate_01", 14, Vector3(0.41, 0.17, 0.21), true, true],
+	["wooden_crate_02", 8, Vector3(0.26, 0.22, 0.58), true, true],
+	["old_military_crate", 8, Vector3(0.4, 0.13, 0.23), true, true],
+	["Barrel_01", 9, Vector3(0.28, 0.44, 0.28), false, true],
+	["barrel_03", 6, Vector3(0.32, 0.47, 0.32), false, true],
+	["utility_box_01", 4, Vector3(0.26, 0.56, 0.22), true, true],
+	["metal_jerrycan", 8, Vector3.ZERO, true, false],
+	["trashbag", 10, Vector3.ZERO, false, false],
+	["cardboard_box_01", 8, Vector3.ZERO, false, false],
+	["old_tyre", 5, Vector3.ZERO, true, false],
+]
+const DOOR_CLUTTER := [
+	["plastic_monobloc_chair_01", 10, Vector3.ZERO, false, false],
+	["planter_pot_clay", 6, Vector3.ZERO, false, false],
+	["ceramic_vase_02", 4, Vector3.ZERO, false, false],
+]
+## Parts of a model left out (its second variant, modelled beside the first).
+const CLUTTER_SKIP := {"old_military_crate": ["_b"], "exterior_aircon_unit": ["_rusted"]}
+## A spot by a wall every CLUTTER_STEP metres, taken about one time in CLUTTER_SHARE; drawn up to
+## CLUTTER_FAR metres off by graphics level (low, medium, high, ultra; their shadows from high
+## up). Air conditioners on the walls of houses at least 3.2 m tall, 2.3 m up.
+const CLUTTER_STEP := 3.5
+const CLUTTER_SHARE := 0.33
+const CLUTTER_FAR := [25.0, 30.0, 45.0, 45.0]
+const AIRCON_HEIGHT := 2.3
+
+## Things set down by the walls (the owner: the streets looked empty and plain): crates, barrels,
+## jerrycans, rubbish bags, boxes, an old tyre, a cabinet; a plastic chair or a pot by a doorway;
+## air conditioners on house walls. Every few metres along each house's walls where a hash of the
+## spot says so, against the wall, with 1.8 m of open ground in front (none in narrower lanes),
+## clear of doorways, cars, palms and lamps and the city wall. The bigger ones are solid (a box
+## each, on the server too), and kept off by spawns as the palms are. Built the same everywhere.
+func _clutter() -> void:
+	var picks := {}
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	var solid := 0
+	for b: Dictionary in data["buildings"]:
+		var kind: String = b["kind"]
+		if kind in ["mosque", "worship", "fort", "roof", "public"]:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var h: float = b["height"]
+		for i in poly.size():
+			var a := poly[i]
+			var e := poly[(i + 1) % poly.size()] - a
+			var length := e.length()
+			if length < 2.5:
+				continue
+			var dir := e / length
+			var out := Vector2(dir.y, -dir.x)
+			var t := 1.0
+			while t < length - 1.0:
+				var at := a + dir * t
+				t += CLUTTER_STEP
+				var hh := hash(Vector2i(roundi(at.x * 10.0), roundi(at.y * 10.0)))
+				var front := at + out * 0.6
+				if absf(front.x - _play_centre.x) > PLAY_HALF or absf(front.y - _play_centre.y) > PLAY_HALF:
+					continue
+				if _in_building(front) or _in_building(at + out * 1.8) or _near_wall(at, at + out * 1.8, 0.8):
+					continue
+				# High on the wall: an air conditioner now and then (it needs no room below).
+				if h >= 3.2 and (hh / 13) % 100 < 9 and not _by_a_door(front):
+					var face := atan2(out.x, out.y)
+					_add_pick(picks, "exterior_aircon_unit", Transform3D(Basis(Vector3.UP, face), Vector3(at.x + out.x * 0.24, AIRCON_HEIGHT, at.y + out.y * 0.24)), false)
+				if float(hh % 100) / 100.0 >= CLUTTER_SHARE:
+					continue
+				var door := INF
+				for f in _door_fronts:
+					door = minf(door, f.distance_to(front))
+				if door < 1.3 or _in_a_car(front, 0.6) or not _room_for_body(front + out * 0.5):
+					continue
+				var set: Array = DOOR_CLUTTER if door < 3.0 else CLUTTER
+				var spec: Array = _weighted(set, hh / 101)
+				var half: Vector3 = spec[2]
+				var depth := maxf(half.z if not spec[3] else half.x, 0.2) if half != Vector3.ZERO else 0.25
+				var spot := at + out * (depth + 0.06)
+				# Its footprint's corners all in the open (at a corner or where houses meet, a
+				# neighbour's wall can come within it).
+				var along_half := (half.z if spec[3] else half.x) if half != Vector3.ZERO else 0.25
+				var clear := true
+				for q: Vector2 in [spot + dir * along_half + out * depth, spot - dir * along_half + out * depth,
+						spot + dir * along_half - out * (depth - 0.03), spot - dir * along_half - out * (depth - 0.03), spot]:
+					if _in_building(q):
+						clear = false
+				if not clear:
+					continue
+				var yaw := atan2(out.x, out.y) + (PI * 0.5 if spec[3] else 0.0) + (float((hh / 7) % 40) - 20.0) * 0.01
+				var lift := 0.0
+				if spec[0] == "old_tyre":
+					# Stood on its edge, leant on the wall.
+					spot = at + out * 0.12
+				_add_pick(picks, spec[0], Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, lift, spot.y)), spec[4])
+				# Now and then a second crate on the first.
+				if spec[0] == "wooden_crate_01" and (hh / 17) % 100 < 35:
+					_add_pick(picks, spec[0], Transform3D(Basis(Vector3.UP, yaw + 0.12), Vector3(spot.x, half.y * 2.0, spot.y)), true)
+					half.y *= 2.0
+				_prop_spots.append(spot)
+				clutter_spots.append([spot, half != Vector3.ZERO])
+				var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+				for gx in range(-1, 2):
+					for gz in range(-1, 2):
+						var k2 := key + Vector2i(gx, gz)
+						if not _props_grid.has(k2):
+							_props_grid[k2] = []
+						(_props_grid[k2] as Array).append(spot)
+				if half != Vector3.ZERO:
+					var col := CollisionShape3D.new()
+					var box := BoxShape3D.new()
+					box.size = half * 2.0
+					col.shape = box
+					col.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, half.y, spot.y))
+					body.add_child(col)
+					solid += 1
+	var count := 0
+	for m: String in picks:
+		count += (picks[m][0] as Array).size()
+	props["clutter"] = count
+	props["clutter_solid"] = solid
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	if server_only or (settings and "clutter" in settings.perf_off):
+		return
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	for m: String in picks:
+		var mesh := MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []))
+		if mesh == null:
+			push_warning("CityMap: clutter model missing: %s" % m)
+			continue
+		var xforms: Array[Transform3D] = []
+		xforms.assign(picks[m][0])
+		_instances(mesh, xforms, CLUTTER_FAR[level], picks[m][1] and level >= 2, 0.0, [], GRASS_CELL)
+
+
+static func _add_pick(picks: Dictionary, model: String, xf: Transform3D, shadows: bool) -> void:
+	if not picks.has(model):
+		picks[model] = [[], shadows]
+	(picks[model][0] as Array).append(xf)
+
+
+## One of `set`'s entries by its weight (entry[1]), from the number `n`.
+static func _weighted(set: Array, n: int) -> Array:
+	var total := 0
+	for s: Array in set:
+		total += int(s[1])
+	var r := absi(n) % total
+	for s: Array in set:
+		r -= int(s[1])
+		if r < 0:
+			return s
+	return set[0]
+
+
 ## Cars parked along the wide streets (12 m or more), as every street in these cities has them:
 ## at the kerb on either side, every 12 m where a hash of the spot says so (about 40%), clear of
 ## doorways, buildings and the props (palms, lamps); none on footways or lanes. A sedan or a pickup
@@ -3277,7 +3444,9 @@ func _parked_cars() -> void:
 	props["cars"] = cars.size()
 	if server_only:
 		return
-	_instances(_car_mesh(false), sedans, 160.0, true, 0.0, sedan_cols)
+	# The sedans are the drivable car's model (CarModel: glass, wheels, lights), not our first
+	# boxes; the pickups keep theirs for now.
+	_instances(CarModel.parked_mesh(), sedans, 160.0, true, 0.0, sedan_cols)
 	_instances(_car_mesh(true), pickups, 160.0, true, 0.0, pickup_cols)
 
 

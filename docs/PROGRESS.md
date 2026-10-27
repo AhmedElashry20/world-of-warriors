@@ -3836,3 +3836,35 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 143/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS; phone APK exported.
 - **The owner, after:** "so far the game does not please me". He has only this Mac, so Unreal stays blocked. He chose one big step over small ones: one Riyadh street at the best quality reachable, with real CC0 models and textures (download approved), shown to him as a video.
+
+### Oct 27 — A dressed street: worn plaster, things by the walls, real parked cars
+
+- The owner's call: one big visible step instead of small ones, shown as a video. He has only this Mac; CC0 downloads from Poly Haven, ambientCG and Quaternius approved.
+- **Downloaded from Poly Haven (CC0):** 2 texture sets and 10 models, all credited in docs/ASSETS.md and assets/models/polyhaven_credits.json.
+  - Four of the models I had picked were already in the project from the 21st; those were used, not duplicated.
+  - Left out as too heavy for phones: the concrete barrier (61k triangles), the street lamp (31k), the small rocks (24 MB).
+- **Walls** (`building.gdshader`, `MapKit.building(..., bricks)`): the Najdi plaster now has patches where it has fallen off and the mud bricks show (`clay_block_wall`).
+  - The patches come from a seamless noise (`MapKit.wear_noise`, one repeat per 11 m), with more of them low on the wall and a soft broken edge.
+  - The bricks alone were tried first and read as sandpaper (15 cm blocks); as patches on the plaster they read as old mud walls.
+- **Things by the walls** (`CityMap._clutter`, `CLUTTER`, `DOOR_CLUTTER`):
+  - crates (two kinds and a military one, sometimes stacked), barrels, a cabinet, jerrycans, rubbish bags, boxes and an old tyre against the walls;
+  - a plastic chair, a clay pot or a vase by doorways;
+  - air conditioners 2.3 m up on houses at least 3.2 m tall.
+  - Placement: every 3.5 m where a hash says so (one in three), with 1.8 m of open ground in front, the footprint's corners all in the open, clear of doorways, cars, palms and lamps.
+  - The bigger ones are solid (a box each, on the server too) and kept off spawns.
+  - Each model's parts are merged into one mesh (`MapKit.merged_mesh`) and drawn as MultiMesh in 20 m cells, within 25/30/45/45 m by graphics level, with shadows from high up.
+  - Riyadh 346 (214 solid), Cairo 1179, Damascus 894, Dubai 632, Abu Dhabi 180.
+- **Parked sedans** are now the drivable car's model (`CarModel.parked_mesh`: glass, wheels, lights; paint from each instance's colour) instead of our first boxes. The pickups keep theirs for now.
+- The sky low down is hazier (`fog_sky_affect` 0.2 → 0.45).
+- `tools/street_walk.gd` (`--wow-street-walk=<s>`, new): an easy run along the street graph with the HUD hidden, for `--write-movie` videos.
+  - The owner's videos: ~/Desktop/WoW_Riyadh_before_after.mp4 (the same 45 s run at the commit before this step, above, and now, below) and ~/Desktop/WoW_Riyadh_street_new.mp4. They are not kept in the repo (size).
+  - Shots: `docs/shots/street_walk_before.png` and `docs/shots/street_walk_after.png` (frames every 5 s), `docs/shots/worn_plaster.png`.
+- CITY test, new check: things by the walls in every city, none in a building, at a doorway, on a street point or a spawn.
+  - It first failed in three cities: 3 in Riyadh, 2 in Cairo, 9 in Damascus stood partly inside a neighbour at corners. Footprint corners are checked now.
+- **Phone** (his settings, Riyadh team match from the lobby): 23.4, 20.8, 26.6, 24.6 (about 23.9) against about 29.2 before. The phone was hot after the owner's own CoD game (33–36 °C, against 24–28 °C before).
+  - An A/B with `perf_off` "clutter" and "worn" (new keys) as the phone heated to 38 °C read 16.9–27 with no clear order. **Not settled.**
+  - The things by the walls were cut to 30 m without shadows on medium after it; to be measured again on a cool phone.
+- A failure on the way: DOM and MATCH-on-Riyadh failed once while the before-video's game hosted on the same port in the other checkout. Both passed alone (DOM 7/0, MATCH riyadh 25/0, OP riyadh 43/0).
+- The owner played CoD while I recorded his screen (asked by him). He was in menus and a top-down crossover mode, then his home screen. Notes kept; the recordings were deleted (they showed his home screen and apps). None left on the phone.
+- Tests: unit 143/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, OP riyadh 43/0,
+  BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
