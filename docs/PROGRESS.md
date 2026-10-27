@@ -3736,3 +3736,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 142/0, CITY 116/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with
   --wow-touch PASS.
+
+### Oct 27 — Medium on the phone measured part by part
+
+- With the owner's medium setting (Riyadh team match from the lobby, 20 s after 50 s; his settings put back after, MD5 checked):
+
+  | Changed | fps |
+  |---|---|
+  | as set | 23.1 |
+  | shadows off | 21.6 (no gain; the noise is about ±1.5) |
+  | render scale ×0.75 | **34.0** |
+  | the lower detail level everywhere | 22.6 |
+  | no grass | 26.0 |
+
+  - Battery 24–28 °C.
+- **The phone is held by the pixels drawn.** A quarter fewer lines across gives about 47% more frames. On the 6.8" screen the picture is a little softer (docs/shots compare: not kept; the two phone shots are in the scratchpad).
+- Not changed: how sharp the game should look is the owner's call. It is to be put to him (a render-scale choice for medium on phones, or his own setting's render scale, which the settings already offer).
