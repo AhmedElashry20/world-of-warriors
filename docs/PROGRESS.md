@@ -3914,7 +3914,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - a three-line briefing and 8 radio lines from Captain Salem and Rashid.
   - English and Arabic (Saudi speech for the characters, in Riyadh): 23 new keys in localization/strings.csv.
   - Fictional people and an unnamed mercenary force: no real nations or armies, as the owner's GDD asks. No fighting in mosques.
-- data/story/*.json added to both export presets' include filters, so the phone gets the missions.
+- data/story/*.json added to both export presets' include filters, so the phone gets the missions. (export_presets.cfg is git-ignored, as it holds the signing setup: the change is on this Mac only.)
 - Unit tests, test_story (5):
   - the data is sound;
   - every text has English and Arabic;
