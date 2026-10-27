@@ -75,6 +75,16 @@ func _find_places() -> void:
 				best = off
 				places["start"] = p
 	places["extract"] = _point_at(points, lm, EXTRACT_FROM, -1.0)
+	# By the walk too (40 m across the square from Masmak's gate was a 200 m walk round to it).
+	if map is CityMap:
+		var best_x := INF
+		for p in points:
+			if p.distance_to(lm) < 20.0 or p.distance_to(lm) > EXTRACT_FROM * 2.0:
+				continue
+			var off_x := absf((map as CityMap).walk_length(lm, p) - EXTRACT_FROM * 1.5)
+			if off_x < best_x:
+				best_x = off_x
+				places["extract"] = p
 	var approach: Vector3 = lm
 	if map is CityMap:
 		var way: Array = (map as CityMap).route(places["start"], lm)
@@ -194,6 +204,13 @@ func tick(dt: float) -> void:
 			var room := HOLD_MAX - _alive_enemies().size()
 			for p in _spots_around(at, HOLD_FROM.x, HOLD_FROM.y, mini(HOLD_WAVE, room)):
 				enemies.append(_new_bot(1, p))
+	# The last few, a minute into clearing and still not down, have fled (one stuck behind a wall
+	# 4 m from the player held the mission for minutes).
+	if String(mission.step()["kind"]) == "clear" and mission.step_time > STRAGGLERS_FLEE and alive <= STRAGGLERS:
+		for e in _alive_enemies():
+			enemies.erase(e.peer_id)
+			session._remove_bot(e.peer_id)
+		alive = 0
 	var r := mission.tick(dt, dist, alive)
 	for line: Dictionary in r["lines"]:
 		session._rpc_story_line.rpc(String(line["who"]), String(line["say"]))
@@ -239,6 +256,7 @@ func steer(id: int, brain: BotBrain) -> PackedVector3Array:
 ## shows the nearest of them.
 const STRAGGLERS := 2
 const STRAGGLE_AFTER := 25.0
+const STRAGGLERS_FLEE := 60.0
 func _stragglers() -> bool:
 	return String(mission.step().get("kind", "")) == "clear" and mission.step_time > STRAGGLE_AFTER and _alive_enemies().size() <= STRAGGLERS
 

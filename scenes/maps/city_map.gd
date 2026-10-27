@@ -3218,13 +3218,114 @@ func route(from: Vector3, to: Vector3) -> Array:
 				var way: Array = route(from, via[0])
 				way.pop_back()
 				return way + via.slice(0, k) + [to]
-	var a := _graph.get_closest_point(from)
-	var b := _graph.get_closest_point(to)
+	# Out of a house, or from the ground before a fort's gate: back out along its own way in first
+	# (straight to the nearest street point went through the fort's wall, and bots and the story's
+	# player stuck there).
+	for hs: Dictionary in house_spots:
+		var via: Array = hs["via"]
+		var k := -1
+		if (hs["to"] as Vector3).distance_to(from) < 0.5:
+			k = via.size()
+		else:
+			for j in range(1, via.size()):
+				# (Within half a metre, as the way in matches: 1.5 m took a street point by another
+				# house's doorway for inside it, and a Cairo townsperson leaving a shelter stuck.)
+				if (via[j] as Vector3).distance_to(from) < 0.5:
+					k = j
+					break
+		if k > mini(1, via.size() - 1):
+			# Out to the first point past the street (outside the doorway, or before the fort's
+			# gate), then on from there: its way in may start at a street point across the square,
+			# 80 m the wrong way.
+			var first := mini(1, via.size() - 1)
+			var out_way: Array = via.slice(first, k)
+			out_way.reverse()
+			if out_way.is_empty() or (out_way.back() as Vector3).distance_to(via[first]) > 0.01:
+				out_way.append(via[first])
+			return out_way + route(via[first], to)
+	# Inside an open house (in its footprint, not at its spot): to its room's spot first, then
+	# out the same way (the story's player and bots went in after someone and stuck behind walls).
+	var room := _room_of(from)
+	if not room.is_empty() and (room["to"] as Vector3).distance_to(from) >= 0.5:
+		return [room["to"]] + route(room["to"], to)
+	# Into one the same way: to its room's spot (through its doorway), then across to the point.
+	var into := _room_of(to)
+	if not into.is_empty() and (into["to"] as Vector3).distance_to(to) >= 0.5:
+		return route(from, into["to"]) + [to]
+	return _street_route(from, to)
+
+
+## Along the street graph from `from` to `to`, joining it where each can walk to it.
+func _street_route(from: Vector3, to: Vector3) -> Array:
+	var a := _entry(from)
+	# Shut in (a fort's walled courtyard: no street point in a straight walk): to the nearest point
+	# of a way in that is, and out along it.
+	if a < 0:
+		var best := Vector3.INF
+		for hs: Dictionary in house_spots:
+			for q: Vector3 in hs["via"]:
+				if q.distance_to(from) < 80.0 and q.distance_to(from) < best.distance_to(from) and clear_walk(from, q):
+					best = q
+		if best != Vector3.INF:
+			return [best] + route(best, to)
+		a = _graph.get_closest_point(from)
+	var b := _entry(to)
+	if b < 0:
+		b = _graph.get_closest_point(to)
+	var path := _graph.get_point_path(a, b)
+	# A point reached without a wall may sit on a bit of street cut off from the rest (Cairo's
+	# route across the district came back empty): the nearest points then, as before.
+	if path.is_empty() and (a != _graph.get_closest_point(from) or b != _graph.get_closest_point(to)):
+		path = _graph.get_point_path(_graph.get_closest_point(from), _graph.get_closest_point(to))
 	var out: Array = []
-	for p in _graph.get_point_path(a, b):
+	for p in path:
 		out.append(p)
 	out.append(to)
 	return out
+
+
+## The open house (its house spot) whose footprint `p` is ROOM_DEPTH or more inside, nearest spot
+## first; empty when `p` is outside, at a wall, or in a house nobody can enter.
+const ROOM_DEPTH := 0.6
+func _room_of(p: Vector3) -> Dictionary:
+	var here := Vector2(p.x, p.z)
+	# Well inside only: someone against a wall reads a few centimetres in (Cairo's townspeople
+	# taking shelter were sent through walls to the nearest room).
+	if inside_depth(here) < ROOM_DEPTH:
+		return {}
+	var own := PackedVector2Array()
+	for e: Array in _near(here):
+		if (e[0] as Rect2).has_point(here) and Geometry2D.is_point_in_polygon(here, e[1]):
+			own = e[1]
+			break
+	if own.is_empty():
+		return {}
+	var room := {}
+	for hs: Dictionary in house_spots:
+		var spot: Vector3 = hs["to"]
+		if not Geometry2D.is_point_in_polygon(Vector2(spot.x, spot.z), own):
+			continue
+		if room.is_empty() or spot.distance_to(p) < (room["to"] as Vector3).distance_to(p):
+			room = hs
+	return room
+
+
+## The street point to join the graph at from `p`: the nearest one reached without walking through
+## a building (the nearest of all can be behind a wall), among the ENTRY_TRIES nearest; -1 if none.
+const ENTRY_TRIES := 8
+func _entry(p: Vector3) -> int:
+	var nearest := _graph.get_closest_point(p)
+	if clear_walk(p, _graph.get_point_position(nearest)):
+		return nearest
+	# (Only the points in use: those cut off from the main network are disabled, and one picked
+	# here left Cairo's route across the district empty.)
+	var ids := Array(_graph.get_point_ids()).filter(func(id: int) -> bool: return not _graph.is_point_disabled(id))
+	ids.sort_custom(func(x: int, y: int) -> bool:
+		return _graph.get_point_position(x).distance_squared_to(p) < _graph.get_point_position(y).distance_squared_to(p))
+	for i in mini(ENTRY_TRIES, ids.size()):
+		if clear_walk(p, _graph.get_point_position(ids[i])):
+			return ids[i]
+	return -1
 
 
 ## How far inside a building `p` is (0 outside): the distance to the nearest wall.

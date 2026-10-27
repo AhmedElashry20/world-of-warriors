@@ -3971,3 +3971,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - `docs/shots/story_lobby.png`.
 - Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0 (after the fix; 42/1 before), BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay PASS, autoplay with --wow-touch PASS.
+
+### Oct 28 — Routes out of houses and courtyards; the first mission played through
+
+- The story's auto player (and bots) stuck at the same spots round Masmak. `CityMap.route` joined the street graph at the nearest point even through a wall. From inside a house or the fort's courtyard it had no way out but straight through it.
+- `route` now:
+  - **from a house's spot, or a point on a way in:** back out along that way in, to its first point past the street (outside the doorway, before the gate), then on from there.
+  - **from well inside an open house** (`_room_of`, 0.6 m in or more: someone against a wall reads a few centimetres in, and Cairo's townspeople were sent through walls): to its room's spot first, then out. And into one the same way.
+  - **joining the graph** (`_entry`): the nearest street point that can be walked to without a building (of the 8 nearest).
+    - Only the points in use: points cut off from the main network are disabled, and picking one left Cairo's route across the district empty.
+    - Shut in with none (a walled courtyard): to the nearest way-in point that can be, and out along it.
+  - An empty path with those points falls back to the nearest points, as before.
+  - The way-in match is 0.5 m. 1.5 m took a street point by another house's doorway for inside it, and a Cairo townsperson leaving a shelter stuck.
+- Tried and reverted: walking into a way in whose first leg is long (Masmak's starts 80 m across the square) from its second point. It broke Cairo's "reaches a place upstairs", and the walk to Masmak's gate stayed the same (that is the square's real way in).
+- **The mission:**
+  - The car is chosen by the walk too (40 m across the square from the gate was a 200 m walk).
+  - The last two still alive a minute into clearing have fled (one stuck behind a wall 4 m from the player held it for minutes).
+- **The first mission played through by `tools/story_play.gd`:**
+  - this version: reached at 1 s, cleared by 68 s, held by 387 s, won at 399 s;
+  - an earlier run of this step: won at 365 s.
+  - The auto player dies often while holding (it is a bot against four); a real player should be quicker.
+  - Video for the owner: ~/Desktop/WoW_Story_Mission1.mp4 (6 min, recorded mid-step, before the last route fixes). Frames every 30 s: `docs/shots/story_mission_frames.png`.
+- Tests: unit 148/0, CITY 126/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, OP riyadh 43/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+  - CITY failed on the way: route across Cairo (empty), townspeople through walls, one not back out, a place upstairs. Each fix above came from one of those.
