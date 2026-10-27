@@ -13,6 +13,9 @@ const CITIES := ["riyadh", "cairo", "damascus", "dubai", "abudhabi"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
+## Grass is batched in cells this wide (metres) and drawn this far by graphics level.
+const GRASS_CELL := 20.0
+const GRASS_FAR := [35.0, 50.0, 70.0, 70.0]
 ## A walled fort's curtain walls are this thick (metres).
 const FORT_WALL := 1.6
 const PARAPET := 0.7
@@ -2600,7 +2603,11 @@ func _grass() -> Array[Transform3D]:
 	# older, greener Damascus a little more so.
 	var tint := Color(0.62, 0.66, 0.42) if String(data.get("style", "")) == "damascene" else Color(0.7, 0.68, 0.46)
 	(tuft.surface_get_material(0) as ShaderMaterial).set_shader_parameter("tint", tint)
-	_instances(tuft, xforms, 70.0, false, 0.35)
+	# In GRASS_CELL cells, each shown within GRASS_FAR of the view by the graphics level (in 100 m
+	# chunks, a chunk showed or hid whole by its middle: tufts 120 m off were drawn, ones beside the
+	# player could be hidden).
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	_instances(tuft, xforms, GRASS_FAR[level], false, 0.35, [], GRASS_CELL)
 	return xforms
 
 
@@ -2693,12 +2700,12 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## `vary`: each instance's colour darkened or warmed by up to this share (from its position), so a
 ## row of palms or a field of tufts is not one copy over and over.
 ## `colours`: each instance's colour, given (overrides `vary`).
-func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = []) -> void:
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK) -> void:
 	var chunks := {}
 	var tints := {}
 	for i in xforms.size():
 		var x := xforms[i]
-		var key := Vector2i(floori(x.origin.x / CHUNK), floori(x.origin.z / CHUNK))
+		var key := Vector2i(floori(x.origin.x / cell), floori(x.origin.z / cell))
 		if not chunks.has(key):
 			chunks[key] = []
 			tints[key] = []

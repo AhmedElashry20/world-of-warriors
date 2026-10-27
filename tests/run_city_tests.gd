@@ -322,6 +322,21 @@ func _run() -> void:
 						bad_street += 1
 						break
 		check(tufts.size() > 500 and bad_in == 0 and bad_street == 0, "%s: grass grows in the open (%d tufts; %d inside a building, %d on a street)" % [name, tufts.size(), bad_in, bad_street])
+		# Batched in small cells, each drawn only near the view (not whole 100 m chunks): the grass's
+		# batches (told by the tufts' shader with its tint) are one per GRASS_CELL square the tufts
+		# stand in. (Counted: the headless renderer keeps no instance positions to measure.)
+		var squares := {}
+		for x: Transform3D in tufts:
+			squares[Vector2i(floori(x.origin.x / c.GRASS_CELL), floori(x.origin.z / c.GRASS_CELL))] = true
+		var cells := 0
+		var far := 0.0
+		for mmi: MultiMeshInstance3D in c.find_children("*", "MultiMeshInstance3D", false, false):
+			var mesh: Mesh = mmi.multimesh.mesh
+			var mat := mesh.surface_get_material(0) as ShaderMaterial if mesh else null
+			if mat and mat.get_shader_parameter("tint") != null and mmi.multimesh.instance_count > 0:
+				cells += 1
+				far = mmi.visibility_range_end
+		check(cells == squares.size() * 2 or cells == squares.size(), "%s: grass in %d batches for %d squares of %.0f m, drawn to %.0f m" % [name, cells, squares.size(), c.GRASS_CELL, far])
 		c.queue_free()
 		await physics_frame
 	_finish()

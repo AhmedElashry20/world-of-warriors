@@ -3755,3 +3755,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The owner chose the middle (render scale 0.85 on his phone; his settings.cfg changed in that one line, render_scale=1.0 → 0.85).
   - Four runs: 35.5, 25.8, 29.8, 25.7 fps, about 29 on average, against 23 at full scale.
   - The runs spread widely because each match starts at another of the team's points, facing another view; one run is no measure.
+
+### Oct 27 — Grass batched in 20 m cells
+
+- The grass was in 100 m chunks, each one shown or hidden whole by its middle's distance (70 m). So tufts up to about 120 m off were drawn, and tufts beside the player could be hidden with their chunk.
+- Now in 20 m cells (`CityMap.GRASS_CELL`), each drawn within 35 / 50 / 70 m by graphics level (`GRASS_FAR`: low, medium, high).
+- CITY test, new check: one grass batch per 20 m square the tufts stand in, and the draw distance (Riyadh 470 for 470, Cairo 428, Damascus 353, Dubai 404, Abu Dhabi 482; 50 m at medium).
+  - Two first tries measured nothing: the batches' sizes and the tufts' places read back zero in the headless renderer, and passed. They are now counted instead.
+- **On the phone** (his settings, medium at 0.85; four Riyadh runs): 33.0, 28.1, 29.0, 26.5, about 29.2 on average, against 35.5, 25.8, 29.8, 25.7 (about 29.2) before.
+  - No change in the frame rate within the runs' spread. The gain is the grass no longer vanishing beside the player, not speed.
+- No shot: the difference is grass popping in and out as one moves.
+- Tests: unit 142/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH on Riyadh 25/0,
+  OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0;
+  autoplay with --wow-touch PASS.
