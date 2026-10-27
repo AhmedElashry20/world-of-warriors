@@ -19,8 +19,8 @@ const PRESETS := {
 	},
 	"noon": {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
-		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.6, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0042, "scatter": 0.35, "bounce": 0.4,
+		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.35, "ambient": 0.7, "exposure": 0.95,
+		"fog": Color("d9ccb5"), "fog_density": 0.0052, "scatter": 0.35, "bounce": 0.4,
 	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
@@ -106,20 +106,23 @@ static func base_environment() -> Environment:
 	env.fog_density = 0.0042
 	env.fog_light_color = Color("d9ccb5")
 	env.fog_sun_scatter = 0.35
-	env.fog_aerial_perspective = 0.55
+	# (Thicker by the ground and more of the sky's colour at a distance since the owner's console
+	# clips: dusty air gives the depth they have.)
+	env.fog_aerial_perspective = 0.7
 	env.fog_sky_affect = 0.2
 	env.fog_height = 1.5
-	env.fog_height_density = 0.025
-	# Grade: slightly less saturation, a touch more contrast, cool shadows and warm highlights.
+	env.fog_height_density = 0.04
+	# Grade, as a film's: less saturation, more contrast, the middle tones a little lower so the
+	# shadows have depth; cool shadows and warm highlights.
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.0
+	env.adjustment_contrast = 1.15
+	env.adjustment_saturation = 0.9
 	var g := Gradient.new()
 	g.set_offset(0, 0.0)
 	g.set_color(0, Color(0.0, 0.012, 0.03))
 	g.set_offset(1, 1.0)
 	g.set_color(1, Color(1.0, 0.985, 0.94))
-	g.add_point(0.5, Color(0.51, 0.495, 0.47))
+	g.add_point(0.5, Color(0.48, 0.465, 0.44))
 	var curve := GradientTexture1D.new()
 	curve.gradient = g
 	curve.width = 256

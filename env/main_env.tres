@@ -2,7 +2,7 @@
 
 [sub_resource type="Gradient" id="Gradient_gx367"]
 offsets = PackedFloat32Array(0, 1, 0.5)
-colors = PackedColorArray(0, 0.012, 0.03, 1, 1, 0.985, 0.94, 1, 0.51, 0.495, 0.47, 1)
+colors = PackedColorArray(0, 0.012, 0.03, 1, 1, 0.985, 0.94, 1, 0.48, 0.465, 0.44, 1)
 
 [sub_resource type="GradientTexture1D" id="GradientTexture1D_n5igo"]
 gradient = SubResource("Gradient_gx367")
@@ -27,10 +27,11 @@ fog_enabled = true
 fog_light_color = Color(0.8509804, 0.8, 0.70980394, 1)
 fog_sun_scatter = 0.35
 fog_density = 0.0042
-fog_aerial_perspective = 0.55
+fog_aerial_perspective = 0.7
 fog_sky_affect = 0.2
 fog_height = 1.5
-fog_height_density = 0.025
+fog_height_density = 0.04
 adjustment_enabled = true
-adjustment_contrast = 1.08
+adjustment_contrast = 1.15
+adjustment_saturation = 0.9
 adjustment_color_correction = SubResource("GradientTexture1D_n5igo")

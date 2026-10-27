@@ -3822,3 +3822,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 143/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS.
 - The owner, after: he wants **stories** in the game and the **graphics raised**. Next steps alternate between the two: first the colour and air of his clips, then a first story mission.
+
+### Oct 27 — A film's grade, dusty air and the lens's dark edge (the owner's console clips)
+
+- From the owner's clips: their pictures are calm in colour, deep in shadow, and the air between holds dust. Ours was bright and flat.
+- `TimeOfDay.base_environment` (written to `env/main_env.tres` with tools/make_env.gd; the diff is only these lines):
+  - contrast 1.08 → 1.15, saturation 1.0 → 0.9, the grade's middle a little lower (0.51 → 0.48);
+  - aerial perspective 0.55 → 0.7, ground haze 0.025 → 0.04;
+  - noon: the sky's energy 1.6 → 1.35, haze 0.0042 → 0.0052.
+- `RangeHud.VIGNETTE`: a constant soft dark edge (`lens` 0.3) under the hurt and outside-the-circle edges. It is the same full-screen rect the damage edge already drew every frame, so no new pass.
+- Shot: `docs/shots/grade_before_after.png` (Riyadh street, same view from tools/city_showcase.gd: before above, after below).
+- Not measured on the phone on its own: it goes to the phone with the next step (a dressed street) and is measured with it.
+- Tests: unit 143/0, CITY 121/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0; autoplay with --wow-touch PASS; phone APK exported.
+- **The owner, after:** "so far the game does not please me". He has only this Mac, so Unreal stays blocked. He chose one big step over small ones: one Riyadh street at the best quality reachable, with real CC0 models and textures (download approved), shown to him as a video.

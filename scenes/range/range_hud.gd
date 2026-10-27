@@ -21,13 +21,17 @@ shader_type canvas_item;
 uniform float strength = 0.0;
 // Outside a combat operation's circle: the edges go blue instead.
 uniform float outside = 0.0;
+// Always: the lens's soft dark edge, as film and the console shooters show it.
+uniform float lens = 0.3;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p * vec2(1.0, 0.85));
 	float edge = smoothstep(0.45, 1.3, r);
 	vec4 hurt = vec4(0.5, 0.0, 0.0, edge * strength);
 	vec4 zone = vec4(0.15, 0.35, 0.9, edge * outside * 0.75);
-	COLOR = hurt.a >= zone.a ? hurt : zone;
+	vec4 top = hurt.a >= zone.a ? hurt : zone;
+	float dark = smoothstep(0.6, 1.45, r) * lens;
+	COLOR = vec4(top.rgb * top.a / max(top.a + dark * (1.0 - top.a), 0.001), top.a + dark * (1.0 - top.a));
 }
 """
 
