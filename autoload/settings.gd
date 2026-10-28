@@ -63,6 +63,8 @@ var lobby_mode: String = "tdm"
 var lobby_map: String = "riyadh"
 ## The lobby's loadout: the primary weapon's catalog index a match starts with (0 the rifle).
 var loadout_primary: int = 0
+## The story missions finished, by id, comma separated (the lobby's Story plays the next one).
+var story_done: String = ""
 var touch_gyro_sensitivity: float = 1.0
 ## Sensitivity presets (as Call of Duty Mobile's low / medium / high): the look speed, the look
 ## speed while aiming, the turn acceleration and the look speed while firing, set together.
@@ -125,6 +127,7 @@ func load_settings() -> void:
 	lobby_mode = String(cf.get_value("lobby", "mode", lobby_mode))
 	lobby_map = String(cf.get_value("lobby", "map", lobby_map))
 	loadout_primary = int(_num(cf.get_value("lobby", "primary", loadout_primary), loadout_primary))
+	story_done = String(cf.get_value("story", "done", story_done))
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
 
@@ -158,6 +161,8 @@ func save_settings() -> void:
 	cf.set_value("lobby", "mode", lobby_mode)
 	cf.set_value("lobby", "map", lobby_map)
 	cf.set_value("lobby", "primary", loadout_primary)
+	if not story_done.is_empty():
+		cf.set_value("story", "done", story_done)
 	cf.set_value("touch", "gyro_sensitivity", touch_gyro_sensitivity)
 	cf.set_value("touch", "fire_sensitivity", touch_fire_sensitivity)
 	cf.save(PATH)
@@ -248,6 +253,8 @@ func set_value(key: String, value: Variant) -> void:
 			lobby_map = String(value)
 		"loadout_primary":
 			loadout_primary = int(value)
+		"story_done":
+			story_done = String(value)
 		"touch_gyro":
 			touch_gyro = clampi(int(value), 0, 2)
 		"touch_gyro_sensitivity":

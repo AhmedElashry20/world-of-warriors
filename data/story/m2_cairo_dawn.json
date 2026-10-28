@@ -1,0 +1,20 @@
+{
+	"id": "m2_cairo_dawn",
+	"title": "story.m2.title",
+	"map": "cairo",
+	"time": "morning",
+	"briefing": ["story.m2.brief1", "story.m2.brief2", "story.m2.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m2.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m2.l1", "after": 1},
+				{"who": "story.who.hana", "say": "story.m2.l2", "after": 8}]},
+		{"kind": "clear", "at": "landmark", "radius": 40, "count": 6, "objective": "story.m2.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m2.l3", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m2.l4", "after": 7}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 45, "objective": "story.m2.obj3",
+			"lines": [{"who": "story.who.hana", "say": "story.m2.l5", "after": 0},
+				{"who": "story.who.salem", "say": "story.m2.l6", "after": 25}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m2.obj4",
+			"lines": [{"who": "story.who.rashid", "say": "story.m2.l7", "after": 0}]}
+	]
+}

@@ -70,6 +70,9 @@ func _find_places() -> void:
 			var straight := p.distance_to(lm)
 			if straight < START_FROM * 0.5 or straight > START_FROM:
 				continue
+			# Room for a body (Cairo's first start was 0.4 m from a wall, its way on straight into it).
+			if not (map as CityMap)._room_for_body(Vector2(p.x, p.z)):
+				continue
 			var off := absf((map as CityMap).walk_length(p, lm) - START_FROM)
 			if off < best:
 				best = off
@@ -79,7 +82,7 @@ func _find_places() -> void:
 	if map is CityMap:
 		var best_x := INF
 		for p in points:
-			if p.distance_to(lm) < 20.0 or p.distance_to(lm) > EXTRACT_FROM * 2.0:
+			if p.distance_to(lm) < 20.0 or p.distance_to(lm) > EXTRACT_FROM * 2.0 or not (map as CityMap)._room_for_body(Vector2(p.x, p.z)):
 				continue
 			var off_x := absf((map as CityMap).walk_length(lm, p) - EXTRACT_FROM * 1.5)
 			if off_x < best_x:

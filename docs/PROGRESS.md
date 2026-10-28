@@ -4034,3 +4034,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 148/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, MATCH cairo 25/0, OP 43/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, CP riyadh 11/0, CP cairo 10/0, STORY 22/0;
   autoplay with --wow-touch PASS; the first mission played through, won at 385 s.
+
+### Oct 28 — The second mission (Cairo) and the story's order
+
+- **`m2_cairo_dawn`, "Dawn on Al-Muizz Street":**
+  - the same mercenaries have moved their stores into a merchants' hall (Cairo's landmark, Wekalet Bazar'a), and Hana, who knows the lanes, meets the player before it;
+  - reach her, clear the street (6), cover her 45 s while she wires the stores, get to the car.
+  - A three-line briefing and 7 radio lines (Hana in Egyptian speech, Salem and Rashid as before), English and Arabic: 16 new keys.
+  - First made at night: the street was too dark to read (worse on a phone), so it is at dawn now.
+  - At night the lit windows also showed as big white panels close to the camera: a defect of the night look, left for later. `docs/shots/story_m2_night_too_dark.png`.
+- **The order:**
+  - `data/story/order.json`; `StoryMission.order()` and `next_id(done)` (the first not done, the last again once all are).
+  - `Settings.story_done` ([story] done, written once something is done); set when a mission is won (StoryHud).
+  - `Range._story_id()`: `story_id` (tests), `--wow-story`, else the next one. The mission's own map and light as before.
+  - The lobby's mode is now "Story", its line "Story · <the next mission's title>", and the loading screen names its city.
+- **Start and car need room for a body** (`CityMap._room_for_body`). The auto player stuck in Cairo, though the cause was its own: it passed a route point at 2 m and cut a lane's corner into a house. It now passes them at 0.8 m (`tools/story_play.gd`).
+- **Tests:**
+  - test_story: every mission translated; the order; the second in Cairo at dawn; the next mission.
+  - run_story_tests takes a mission id (`-- m2_cairo_dawn`; the enemy count and the first lines come from the mission's own file): 22/0 for both missions.
+- **Played through by the auto player:** the second won at 177–184 s (three runs), the first at 418 s.
+- Shots: `docs/shots/story_m2_dawn.png` (frames every 20 s, phone shape, Arabic).
+- Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.

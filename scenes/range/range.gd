@@ -390,7 +390,7 @@ func _ready() -> void:
 		match_mode = mm
 	# A story is played on its own map under its own light, whatever the lobby had chosen.
 	if match_mode == "story" and mode != "client":
-		var sm := StoryMission.load_mission(String(GameState.cli.get("story", STORY_DEFAULT)))
+		var sm := StoryMission.load_mission(_story_id())
 		if sm:
 			map_name = sm.map_name
 			time_of_day = sm.time_name if sm.time_name in TimeOfDay.NAMES else time_of_day
@@ -543,7 +543,7 @@ func _start_server() -> void:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
 	if match_mode == "story":
-		story = StoryDirector.new(self, String(GameState.cli.get("story", STORY_DEFAULT)))
+		story = StoryDirector.new(self, _story_id())
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
@@ -2541,6 +2541,19 @@ func request_story_begin() -> void:
 func _rpc_story_begin() -> void:
 	if story and multiplayer.get_remote_sender_id() in players:
 		story.begin()
+
+
+## The story mission to play: `story_id` if set (tests), --wow-story=<id>, else the next one the
+## player has not finished (Settings.story_done).
+var story_id := ""
+func _story_id() -> String:
+	if not story_id.is_empty():
+		return story_id
+	if GameState.cli.has("story"):
+		return String(GameState.cli["story"])
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var next := StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray())
+	return next if not next.is_empty() else STORY_DEFAULT
 
 
 ## Server: a bot the story sent, taken away.

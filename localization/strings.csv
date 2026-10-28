@@ -430,4 +430,20 @@ story.failed,Mission failed,المهمة فشلت
 story.start,Start mission,ابدأ المهمة
 story.hold_left,Hold: %d s,اصمد: %d ث
 story.chapter,Story,القصة
-mode.story,Story: Sunset over Al-Dirah,قصة: غروب الديرة
+mode.story,Story,القصة
+story.m2.title,Dawn on Al-Muizz Street,فجر في شارع المعز
+story.m2.brief1,"Cairo, the old city. The same mercenaries moved their supplies into a merchants' hall on Al-Muizz Street.",القاهرة، المدينة القديمة. نفس المرتزقة نقلوا مخازنهم لوكالة تجار في شارع المعز.
+story.m2.brief2,Hana knows the lanes. She will meet you before the hall at first light.,هنا عارفة الحواري. هتقابلك قدام الوكالة مع أول ضوء.
+story.m2.brief3,"Clear the street, hold while she wires the stores, then get out before it goes up.",نضّف الشارع، اثبت لحد ما توصّل الشحنات، واطلع قبل ما تنفجر.
+story.who.hana,Hana,هنا
+story.m2.obj1,Meet Hana before the hall,قابل هنا قدام الوكالة
+story.m2.obj2,Clear Al-Muizz Street,نضّف شارع المعز
+story.m2.obj3,Cover Hana,غطّي هنا
+story.m2.obj4,Get to the car,اركب العربية
+story.m2.l1,Quiet now. Hana is waiting at the corner before the hall.,بهدوء. هنا مستنياك عند الناصية قبل الوكالة.
+story.m2.l2,"I see you. Keep to the shade, they have men on the roofs.",شايفاك. امشي في الضل، عندهم رجالة فوق الأسطح.
+story.m2.l3,"They heard us! Clear the street, quick.",سمعونا! نضّف الشارع بسرعة.
+story.m2.l4,"Two by the arch, I'm on the right.",اتنين عند البوابة، أنا على اليمين.
+story.m2.l5,"I'm in. Give me forty-five seconds, don't let them near the door.",دخلت. ادّيني خمسة وأربعين ثانية، ماتخليش حد يقرب من الباب.
+story.m2.l6,More coming down the street from the north. Hold on.,فيه ناس جاية من الشمال. اصمد.
+story.m2.l7,"Done. Car's at the end of the street, go!",خلصنا. العربية آخر الشارع، يلا!

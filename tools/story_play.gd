@@ -25,6 +25,7 @@ func _run() -> void:
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
 	var me: NetPlayer = r.local_player
+	print("STORY places ", r.story.places, " checkpoint ", r.story.checkpoint, " me ", me.global_position)
 	var brain := BotBrain.new(me, 777)
 	var clear := func(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
@@ -43,7 +44,8 @@ func _run() -> void:
 		if me.global_position.distance_to(r.story_target) > far and (holding or not (brain.target and brain.target.alive and brain._visible)):
 			if _way.is_empty() or (_way.back() as Vector3).distance_to(r.story_target) > 2.0:
 				_way = (city.route(me.global_position, r.story_target) if city else []) + [r.story_target]
-			while _way.size() > 1 and Vector2(me.global_position.x - (_way[0] as Vector3).x, me.global_position.z - (_way[0] as Vector3).z).length() < 2.0:
+			# (At 0.8 m: passing a point at 2 m cut a Cairo lane's corner into a house and stuck.)
+			while _way.size() > 1 and Vector2(me.global_position.x - (_way[0] as Vector3).x, me.global_position.z - (_way[0] as Vector3).z).length() < 0.8:
 				_way.pop_front()
 			var to: Vector3 = (_way[0] as Vector3) - me.global_position
 			var go := NetInput.new()
@@ -70,7 +72,7 @@ func _run() -> void:
 			_deaths += 1
 		_was_alive = me.alive
 		if int(t) % 10 == 0 and int(t) != int(t - get_process_delta_time()):
-			print("  %.0f s: at %s, %.1f m to %s, state %s, brain %s route %d goal %s stuck %.1f enemies %d hp %.0f deaths %d" % [t, me.global_position.snapped(Vector3.ONE * 0.1), me.global_position.distance_to(r.story_target), r.story_target.snapped(Vector3.ONE * 0.1), m.state if m else -1, brain.state, brain._route.size(), brain._goal.snapped(Vector3.ONE), brain._stuck, r.story.enemies.size(), me.hp, _deaths])
+			print("  %.0f s: at %s, %.1f m to %s, state %s, brain %s route %d goal %s stuck %.1f enemies %d hp %.0f deaths %d way %s vel %s veh %s plane %s" % [t, me.global_position.snapped(Vector3.ONE * 0.1), me.global_position.distance_to(r.story_target), r.story_target.snapped(Vector3.ONE * 0.1), m.state if m else -1, brain.state, brain._route.size(), brain._goal.snapped(Vector3.ONE), brain._stuck, r.story.enemies.size(), me.hp, _deaths, _way.slice(0, 3), me.velocity.snapped(Vector3.ONE * 0.1), me.in_vehicle, me.in_plane])
 		if m and m.index != last:
 			last = m.index
 			print("STORY step %d (%s) at %.0f s" % [m.index, m.step().get("kind", ""), t])

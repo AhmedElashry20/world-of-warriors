@@ -18,7 +18,11 @@ func test_first_mission_data_is_sound() -> void:
 
 
 func test_every_text_is_translated() -> void:
-	var m := StoryMission.load_mission("m1_dirah_sunset")
+	for id: String in StoryMission.order():
+		_translated(StoryMission.load_mission(id))
+
+
+func _translated(m: StoryMission) -> void:
 	var keys: Array[String] = [m.title_key]
 	keys.append_array(Array(m.briefing))
 	for s in m.steps:
@@ -36,7 +40,21 @@ func test_every_text_is_translated() -> void:
 	for k in keys:
 		if not table.has(k) or String(table[k][0]).is_empty() or String(table[k][1]).is_empty():
 			missing.append(k)
-	check_eq(missing, [], "every key has English and Arabic (%d keys)" % keys.size())
+	check_eq(missing, [], "%s: every key has English and Arabic (%d keys)" % [m.id, keys.size()])
+
+
+## The order: Riyadh at sunset, then Cairo at dawn; each is sound; the next one is the first not
+## done, the last once all are.
+func test_order_and_next() -> void:
+	check_eq(StoryMission.order(), ["m1_dirah_sunset", "m2_cairo_dawn"], "two missions, in order")
+	for id: String in StoryMission.order():
+		var m := StoryMission.load_mission(id)
+		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
+	var m2 := StoryMission.load_mission("m2_cairo_dawn")
+	check(m2.map_name == "cairo" and m2.time_name == "morning", "the second is in Cairo, at dawn")
+	check_eq(StoryMission.next_id(PackedStringArray()), "m1_dirah_sunset", "nothing done: the first")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset"])), "m2_cairo_dawn", "the first done: the second")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m2_cairo_dawn", "all done: the last again")
 
 
 func test_a_run_through_the_steps() -> void:

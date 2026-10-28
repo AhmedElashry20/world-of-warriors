@@ -7,7 +7,7 @@ extends SceneTree
 ## the radio lines and the end. The player is moved to each place by the test (it checks the
 ## mission, not walking), and the bots hold their fire. (No class that reads the Settings autoload
 ## is named here: a test script compiles before the autoloads exist.)
-##   godot --headless --path . --script res://tests/run_story_tests.gd
+##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id>]
 
 const RANGE := "res://scenes/range/range.tscn"
 
@@ -20,7 +20,16 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+var _mission_id := "m1_dirah_sunset"
+var _map := "riyadh"
+
+
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		_mission_id = args[0]
+	var plan := StoryMission.load_mission(_mission_id)
+	_map = plan.map_name
 	var port := 20000 + randi() % 20000
 	var server := _make_side("Server", "server", port)
 	await _frames(5)
@@ -34,7 +43,7 @@ func _run() -> void:
 		return
 	var d = server.story
 	var m: StoryMission = d.mission
-	check(m.id == "m1_dirah_sunset" and m.state == StoryMission.State.BRIEFING and client.story_view.state == StoryMission.State.BRIEFING, "on the briefing, on both")
+	check(m.id == _mission_id and m.state == StoryMission.State.BRIEFING and client.story_view.state == StoryMission.State.BRIEFING, "on the briefing, on both")
 	var city: CityMap = server.map
 	var walk := city.walk_length(d.place("start"), d.place("landmark"))
 	check(walk > 90.0 and walk < 180.0, "the start is a %.0f m walk from the gate" % walk)
@@ -54,10 +63,11 @@ func _run() -> void:
 		return m.index == 1, 3.0)
 	check(reached, "at the gate's approach: on to clearing the square")
 	var sent: Array = d.enemies.duplicate()
-	var bots_ok: bool = sent.size() == 5
+	var count: int = int(m.steps[1]["count"])
+	var bots_ok: bool = sent.size() == count
 	for id: int in sent:
 		bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1
-	check(bots_ok, "five enemies sent, bots on the other team (%d)" % sent.size())
+	check(bots_ok, "%d enemies sent, bots on the other team (%d)" % [count, sent.size()])
 	var seen := await _wait_until(func() -> bool: return client.story_view.index == 1, 2.0)
 	check(seen, "the client is on the second step")
 	# Clear: they fall to the player; none comes back.
@@ -106,7 +116,12 @@ func _run() -> void:
 	var says := []
 	for l: Array in _lines:
 		says.append(l[1])
-	check(says == ["story.m1.l1", "story.m1.l3", "story.m1.l5", "story.m1.l8"], "each step's first radio line heard, in order (%s)" % [says])
+	var firsts := []
+	for st: Dictionary in m.steps:
+		var ls: Array = st.get("lines", [])
+		if not ls.is_empty():
+			firsts.append(String(ls[0]["say"]))
+	check(says == firsts, "each step's first radio line heard, in order (%s)" % [says])
 	_finish()
 
 
@@ -120,8 +135,9 @@ func _make_side(side_name: String, mode: String, port: int) -> Node:
 	var r: Node = load(RANGE).instantiate()
 	r.mode = mode
 	r.port = port
-	r.map_name = "riyadh"
+	r.map_name = _map
 	r.match_mode = "story"
+	r.story_id = _mission_id
 	r.ui_enabled = false
 	r.bots_passive = true
 	r.input_source = func() -> NetInput: return NetInput.new()

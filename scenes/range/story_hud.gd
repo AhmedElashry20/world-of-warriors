@@ -124,6 +124,13 @@ func _process(dt: float) -> void:
 		_objective.text = "◆  " + text
 	if m.state != _last_state:
 		_last_state = m.state
+		# Done: remembered, so the lobby's Story goes on to the next mission.
+		if m.state == StoryMission.State.WON:
+			var settings: Node = get_tree().root.get_node_or_null("Settings")
+			if settings and not m.id in String(settings.story_done).split(",", false):
+				var done := String(settings.story_done).split(",", false)
+				done.append(m.id)
+				settings.set_value("story_done", ",".join(done))
 		_banner.visible = m.state in [StoryMission.State.WON, StoryMission.State.FAILED]
 		_banner.text = tr("story.won") if m.state == StoryMission.State.WON else tr("story.failed")
 	_marker.queue_redraw()

@@ -33,6 +33,25 @@ var state := State.BRIEFING
 var said := 0
 
 
+const ORDER := "res://data/story/order.json"
+
+
+## The missions in the order they are played.
+static func order() -> Array:
+	var f := FileAccess.open(ORDER, FileAccess.READ)
+	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
+	return d if d is Array else []
+
+
+## The first mission not yet done (`done`: ids); the last one once all are.
+static func next_id(done: PackedStringArray) -> String:
+	var all := order()
+	for id: Variant in all:
+		if not String(id) in done:
+			return String(id)
+	return String(all.back()) if not all.is_empty() else ""
+
+
 static func load_mission(mission_id: String) -> StoryMission:
 	var f := FileAccess.open(DATA % mission_id, FileAccess.READ)
 	if f == null:
