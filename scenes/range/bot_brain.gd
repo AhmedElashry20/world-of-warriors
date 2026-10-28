@@ -76,6 +76,9 @@ var _strafe := 0.0
 var _strafe_left := 0.0
 var _crouch := false
 var _aim_error := Vector2.ZERO
+## How good a shot (1: as before). Lower: the first aim further off, closing slower, and a slower
+## reaction (a story's mercenaries, as console campaigns make their enemies easier than players).
+var skill := 1.0
 var _yaw := 0.0
 var _pitch := 0.0
 var _look_around := 0.0
@@ -230,7 +233,7 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 		if best != target or state != State.COMBAT:
 			# A new contact: reaction time, and the first aim is off by more the further it is.
 			_seen_for = 0.0
-			var spread := 0.08 + best_d * 0.0025
+			var spread := (0.08 + best_d * 0.0025) / skill
 			_aim_error = Vector2(_rng.randfn(0.0, spread), _rng.randfn(0.0, spread * 0.6))
 			_crouch = best_d > 20.0 and _rng.randf() < 0.4
 		target = best
@@ -330,14 +333,14 @@ func _fight(dt: float) -> int:
 			_set_state(State.SEARCH)
 			return 0
 	# The first aim error closes while the bot keeps the target in view; some shake stays.
-	_aim_error *= exp(-1.0 * dt)
+	_aim_error *= exp(-1.0 * dt * skill)
 	var w := body.weapon
 	var dist := body.global_position.distance_to(last_known)
 	if dist > 14.0:
 		buttons |= NetInput.AIM
 	if w.ammo == 0 or (w.ammo < 8 and (not _visible or _hiding)):
 		return buttons | NetInput.RELOAD
-	if not _visible or _seen_for < REACTION or w.is_reloading() or _hiding:
+	if not _visible or _seen_for < REACTION / skill or w.is_reloading() or _hiding:
 		return buttons
 	# Fire only roughly on target: bursts, then a pause for the recoil to settle.
 	var on_target := absf(wrapf(_yaw - _desired_yaw(), -PI, PI)) < 0.08

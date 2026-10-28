@@ -4099,3 +4099,22 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot: `docs/shots/story_end_screen.png` (the last metres, the banner, the panel).
 - Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — A campaign's enemies shoot worse than a match's bots
+
+- **`BotBrain.skill`** (1.0 by default, unchanged for matches). Lower:
+  - the first aim on a new contact further off (the spread over skill);
+  - the error closing slower (`exp(-dt * skill)`);
+  - a slower reaction (REACTION over skill).
+- A story's mercenaries are at `StoryDirector.ENEMY_SKILL` 0.6. At 1.0 the auto player fell about 20 times in the first mission.
+- The auto player (a bot itself, at 1.0), mission by mission. Runs from the same start repeat exactly, hence two equal ones:
+
+  | | before | at 0.6 |
+  |---|---|---|
+  | first (Riyadh) | won 365–418 s, 19–20 falls | won 592 / 592 / 605 s, 15 / 15 / 13 falls |
+  | second (Cairo) | won 177–184 s | won 151 s, 8 falls |
+
+  - Fewer falls in both. The first is slower: its time goes in walking back to Masmak's gate the long way round the square after each fall (the auto player's way, not the enemies).
+- No shot: it shows in play, not in a still.
+- Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.

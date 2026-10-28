@@ -17,6 +17,9 @@ const HOLD_EVERY := 18.0
 const HOLD_WAVE := 2
 const HOLD_FROM := Vector2(55.0, 85.0)
 const HOLD_MAX := 4
+## The mercenaries' aim (BotBrain.skill): a campaign's enemies are worse shots than a match's
+## bots (the auto player fell about 20 times in the first mission at 1.0).
+const ENEMY_SKILL := 0.6
 ## Friendly bots kept at the landmark (Rashid's section).
 const FRIENDS := 2
 ## Clearing: an enemy further off than this times the step's radius has fled (taken away).
@@ -295,6 +298,8 @@ func _new_bot(team: int, at: Vector3) -> int:
 	session._add_bot(id)
 	var p: NetPlayer = session.players[id]
 	p.global_position = at + Vector3(0, 0.1, 0)
+	if team == 1 and session._bots.has(id):
+		(session._bots[id] as BotBrain).skill = ENEMY_SKILL
 	return id
 
 
