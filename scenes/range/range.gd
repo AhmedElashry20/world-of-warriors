@@ -2551,6 +2551,9 @@ var story_id := ""
 func _story_id() -> String:
 	if not story_id.is_empty():
 		return story_id
+	# The end screen's Next mission names it (before a --wow-story that started the first).
+	if GameState.net_launch.has("story"):
+		return String(GameState.net_launch["story"])
 	if GameState.cli.has("story"):
 		return String(GameState.cli["story"])
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null

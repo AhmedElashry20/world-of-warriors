@@ -447,3 +447,6 @@ story.m2.l4,"Two by the arch, I'm on the right.",اتنين عند البواب�
 story.m2.l5,"I'm in. Give me forty-five seconds, don't let them near the door.",دخلت. ادّيني خمسة وأربعين ثانية، ماتخليش حد يقرب من الباب.
 story.m2.l6,More coming down the street from the north. Hold on.,فيه ناس جاية من الشمال. اصمد.
 story.m2.l7,"Done. Car's at the end of the street, go!",خلصنا. العربية آخر الشارع، يلا!
+story.next,Next mission,المهمة التالية
+story.again,Play again,العب تاني
+story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths},الوقت {time}   ·   الإسقاطات {kills}   ·   السقطات {deaths}

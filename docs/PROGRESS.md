@@ -4083,3 +4083,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The showcase lights its views as by day but turns the windows on, so the change shows: warm, varied, none at the ground.
 - Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — A mission's end: the summary and the way on
+
+- A mission won showed only "Mission complete". `StoryHud` now shows, 3 s after that banner, a panel:
+  - the mission's title;
+  - the time it took, kills and falls (`TdmMatch.stats`);
+  - **Next mission** ("Play again" after the last) and **Back to the menu**.
+- `StoryHud._play_next` starts the next mission as the lobby would, naming it in `GameState.net_launch["story"]`. `Range._story_id` takes that before a `--wow-story`, so the end screen goes on even when the first was started from the command line.
+- `tools/story_play.gd --wow-story-next`: after the win, presses Next mission and waits for it to load.
+  - Run: the first won at 408 s, the panel shown ("Time 6:46 · Kills 3 · Falls 19"), Next → the second mission, on Cairo.
+  - A first run went from m1 to m1 (the `--wow-story` that started it won over the next one); hence net_launch first.
+  - That run writes `story_done` to this Mac's own settings.cfg: backed up before and put back after, MD5 checked (55d22452…).
+- Strings: story.next, story.again, story.end_stats (English, Arabic).
+- Shot: `docs/shots/story_end_screen.png` (the last metres, the banner, the panel).
+- Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.

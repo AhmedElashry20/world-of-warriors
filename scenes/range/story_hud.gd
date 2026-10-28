@@ -18,6 +18,16 @@ var _brief_text: Label
 var _objective: Label
 var _lines: VBoxContainer
 var _banner: Label
+## The end (as the console campaigns close a mission): the mission's name, the time it took, kills
+## and falls, and the way on: the next mission (or the same again after the last) or the lobby.
+## Shown END_AFTER seconds after the banner.
+const END_AFTER := 3.0
+var _end: PanelContainer
+var _end_title: Label
+var _end_stats: Label
+var _end_next: Button
+var _end_t := -1.0
+var _played := 0.0
 var _marker: Control
 ## Lines on screen: [label, seconds left].
 var _shown: Array = []
@@ -81,6 +91,31 @@ func _ready() -> void:
 		session.request_story_begin()))
 	_brief.visible = false
 	add_child(_brief)
+	_end = UIKit.panel()
+	_end.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_end.custom_minimum_size = Vector2(520, 0)
+	_end.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_end.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var ebox := UIKit.vbox(14)
+	var em := UIKit.margin(26, 22)
+	em.add_child(ebox)
+	_end.add_child(em)
+	var done_label := UIKit.label("story.won")
+	done_label.add_theme_color_override("font_color", SPEAKER)
+	ebox.add_child(done_label)
+	_end_title = UIKit.label("", &"", false)
+	_end_title.add_theme_font_size_override("font_size", 30)
+	ebox.add_child(_end_title)
+	_end_stats = UIKit.label("", &"", false)
+	ebox.add_child(_end_stats)
+	var row := UIKit.hbox(12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_end_next = UIKit.button("story.next", _play_next)
+	row.add_child(_end_next)
+	row.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
+	ebox.add_child(row)
+	_end.visible = false
+	add_child(_end)
 	session.story_line.connect(_on_line)
 
 
@@ -109,6 +144,12 @@ func _process(dt: float) -> void:
 			(s[0] as Node).queue_free()
 			_shown.erase(s)
 	var playing := m.state == StoryMission.State.PLAYING
+	if playing:
+		_played += dt
+	if _end_t >= 0.0 and not _end.visible:
+		_end_t -= dt
+		if _end_t < 0.0:
+			_show_end(m)
 	_brief.visible = m.state == StoryMission.State.BRIEFING
 	if _brief.visible:
 		_brief_title.text = tr(m.title_key)
@@ -132,8 +173,36 @@ func _process(dt: float) -> void:
 				done.append(m.id)
 				settings.set_value("story_done", ",".join(done))
 		_banner.visible = m.state in [StoryMission.State.WON, StoryMission.State.FAILED]
+		if m.state == StoryMission.State.WON:
+			_end_t = END_AFTER
 		_banner.text = tr("story.won") if m.state == StoryMission.State.WON else tr("story.failed")
 	_marker.queue_redraw()
+
+
+func _show_end(m: StoryMission) -> void:
+	_banner.visible = false
+	_end_title.text = tr(m.title_key)
+	var me := session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	var tdm: TdmMatch = session.get("tdm")
+	var st: Array = tdm.stats.get(me, [0, 0, 0]) if tdm else [0, 0, 0]
+	_end_stats.text = Loc.fmt("story.end_stats", {"time": "%d:%02d" % [int(_played) / 60, int(_played) % 60], "kills": st[0], "deaths": st[1]})
+	var settings: Node = get_tree().root.get_node_or_null("Settings")
+	var next := StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray())
+	_end_next.text = tr("story.next") if next != m.id else tr("story.again")
+	_end.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## On to the next mission (the next not done, which the session picks on its own).
+func _play_next() -> void:
+	var settings: Node = get_tree().root.get_node_or_null("Settings")
+	var next := StoryMission.load_mission(StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray()))
+	var mp: MultiplayerPeer = session.multiplayer.multiplayer_peer
+	if mp:
+		mp.close()
+		session.multiplayer.multiplayer_peer = null
+	GameState.net_launch = {"mode": "host", "address": "127.0.0.1", "port": 7777, "map": next.map_name if next else "riyadh", "match": "story", "story": next.id if next else ""}
+	GameState.go_loading(GameState.RANGE, {"mode": tr("mode.story"), "place": tr(next.title_key) if next else ""})
 
 
 ## A diamond over the step's place, with its distance; held at the screen's edge when off screen

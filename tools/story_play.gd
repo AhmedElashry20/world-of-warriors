@@ -78,8 +78,26 @@ func _run() -> void:
 			print("STORY step %d (%s) at %.0f s" % [m.index, m.step().get("kind", ""), t])
 		if m and m.state in [StoryMission.State.WON, StoryMission.State.FAILED]:
 			print("STORY %s at %.0f s" % ["WON" if m.state == StoryMission.State.WON else "FAILED", t])
-			for i in 150:
+			var hold := 0.0
+			while hold < 5.0:
 				await get_tree().process_frame
+				hold += get_process_delta_time()
+			var hud: StoryHud = r.find_children("*", "StoryHud", true, false).front() if not r.find_children("*", "StoryHud", true, false).is_empty() else null
+			print("STORY end shown %s: %s" % [hud._end.visible if hud else false, hud._end_stats.text if hud else ""])
+			# --wow-story-next: then Next mission, and wait for it to load.
+			if hud and GameState.cli.has("story-next"):
+				var was := m.id
+				hud._play_next()
+				var w := 0.0
+				var nr: Node = null
+				while w < 90.0:
+					await get_tree().process_frame
+					w += get_process_delta_time()
+					var cur := get_tree().current_scene
+					if cur and cur != r and cur.has_method("ping_ms") and cur.get("story_view") != null:
+						nr = cur
+						break
+				print("STORY next: from %s to %s on %s" % [was, nr.story_view.id if nr else "nothing", nr.map_name if nr else "-"])
 			break
 	print("STORY PLAY DONE")
 	get_tree().quit()
