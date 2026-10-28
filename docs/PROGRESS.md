@@ -4260,3 +4260,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/story_ally_name.png` ("ياسر" over Yasser in Jeddah's lane).
 - Tests: unit 152/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 23/0, STORY m2 23/0, STORY m3 23/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — A mission can be lost: the position overrun
+
+- A mission could not be lost: a fall only put the player back at the last place reached. Now, as the campaigns do, **a hold is lost** if the player is away from the place while `OVERRUN_ENEMIES` (3) or more enemies are in it for `OVERRUN_TIME` (12 s) (`StoryMission.overrun`; it recovers as fast while not).
+  - Two enemies alone never take it; falls still only send the player back.
+  - `to_array` carries it (4th; older arrays read as 0).
+- **HUD:**
+  - while overrun, the objective adds "Get back! It falls in N s";
+  - lost, after the banner, the end panel in red: "Mission failed: the position fell", **Try again** (the same mission, `StoryHud._play(id)`) and Back to the menu.
+- **Tests:**
+  - test_overrun: not lost at 8 s, recovering on return, two never take it, four take it, a client sees it lost;
+  - run_story_tests: away while they take it, it starts to fall, seen by the client. Its radio-line check now allows other lines between each step's first (a longer step says more): 24/0 for each mission.
+- The auto player still wins: the first at 651 s, the third at 93 s.
+- Shot `docs/shots/story_overrun_failed.png` (the warning at the top; the failed panel). A throw-away tool forced it and was deleted after.
+- Tests: unit 153/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 24/0, STORY m3 24/0; autoplay with --wow-touch PASS.

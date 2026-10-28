@@ -87,7 +87,7 @@ func _run() -> void:
 			# --wow-story-next: then Next mission, and wait for it to load.
 			if hud and GameState.cli.has("story-next"):
 				var was := m.id
-				hud._play_next()
+				hud._play(hud._end_play)
 				var w := 0.0
 				var nr: Node = null
 				while w < 90.0:

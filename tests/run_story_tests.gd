@@ -101,6 +101,17 @@ func _run() -> void:
 	var before := m.held
 	await _seconds(1.0)
 	check(is_equal_approx(m.held, before), "away from the gate, the hold pauses")
+	# Away while the enemies take it: it starts falling, and the client sees it.
+	var falling := await _wait_until(func() -> bool:
+		me.global_position = d.place("start")
+		for id: int in d.enemies:
+			var v: Node = server.players.get(id)
+			if v and v.alive:
+				v.global_position = d.place("landmark") + Vector3(randf_range(-3, 3), 0.1, randf_range(-3, 3))
+		return client.story_view.overrun > 1.0, 15.0)
+	check(falling, "away while they take it, it starts to fall (%.1f s), seen by the client" % client.story_view.overrun)
+	me.global_position = d.place("landmark")
+	m.overrun = 0.0
 	# (The rest of the hold, not waited out: the mission's own test counts it.)
 	m.held = float(m.step()["seconds"]) - 0.5
 	var held := await _wait_until(func() -> bool:
@@ -123,7 +134,12 @@ func _run() -> void:
 		var ls: Array = st.get("lines", [])
 		if not ls.is_empty():
 			firsts.append(String(ls[0]["say"]))
-	check(says == firsts, "each step's first radio line heard, in order (%s)" % [says])
+	# (In order, others between them allowed: a step lasting longer says its later lines too.)
+	var k := 0
+	for sy: String in says:
+		if k < firsts.size() and sy == firsts[k]:
+			k += 1
+	check(k == firsts.size(), "each step's first radio line heard, in order (%s)" % [says])
 	_finish()
 
 

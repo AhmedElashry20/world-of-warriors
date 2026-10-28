@@ -33,6 +33,11 @@ var step_time := 0.0
 var state := State.BRIEFING
 ## Lines already said in this step (how many of its `lines`).
 var said := 0
+## Holding: seconds the place has been overrun (OVERRUN_ENEMIES or more enemies in it while the
+## player is away from it); at OVERRUN_TIME the mission is lost. It recovers while it is not.
+const OVERRUN_ENEMIES := 3
+const OVERRUN_TIME := 12.0
+var overrun := 0.0
 
 
 const ORDER := "res://data/story/order.json"
@@ -153,6 +158,13 @@ func tick(dt: float, dist: float, enemies_near: int) -> Dictionary:
 			if inside:
 				held += dt
 			finished = held >= float(step()["seconds"])
+			if not inside and enemies_near >= OVERRUN_ENEMIES:
+				overrun += dt
+			else:
+				overrun = maxf(overrun - dt, 0.0)
+			if overrun >= OVERRUN_TIME and not finished:
+				state = State.FAILED
+				return out
 		"extract":
 			finished = inside
 	if finished:
@@ -167,6 +179,7 @@ func tick(dt: float, dist: float, enemies_near: int) -> Dictionary:
 func _enter(i: int) -> void:
 	index = i
 	held = 0.0
+	overrun = 0.0
 	step_time = 0.0
 	said = 0
 
@@ -176,9 +189,9 @@ func hold_left() -> float:
 	return maxf(float(step().get("seconds", 0.0)) - held, 0.0) if String(step().get("kind", "")) == "hold" else 0.0
 
 
-## [state, step index, seconds held]: what clients need to show it.
+## [state, step index, seconds held, seconds overrun]: what clients need to show it.
 func to_array() -> Array:
-	return [state, index, held]
+	return [state, index, held, overrun]
 
 
 func set_from_array(a: Array) -> void:
@@ -188,3 +201,4 @@ func set_from_array(a: Array) -> void:
 	if int(a[1]) != index:
 		_enter(int(a[1]))
 	held = float(a[2])
+	overrun = float(a[3]) if a.size() > 3 else 0.0

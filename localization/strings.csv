@@ -471,3 +471,6 @@ story.m3.l7,"Got them! Car's past the square, go!",أخذناها! السيار�
 story.map_legend,● start   ◆ objective   ● the car out,● البداية   ◆ الهدف   ● العربية للخروج
 lobby.mission_next,Mission ▸,المهمة ◂
 story.who.rashid_man,Rashid's man,من رجال راشد
+story.retry,Try again,حاول تاني
+story.failed_overrun,Mission failed: the position fell,المهمة فشلت: الموقع وقع
+story.overrun,Get back! It falls in %d s,ارجع! الموقع هيقع خلال %d ث

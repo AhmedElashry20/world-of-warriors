@@ -95,6 +95,31 @@ func test_a_run_through_the_steps() -> void:
 	check(m.tick(1.0, 2.0, 0)["done"] and m.state == StoryMission.State.WON, "in the car: won")
 
 
+## Holding: away from the place while three enemies take it, the mission is lost after
+## OVERRUN_TIME; coming back in time it recovers; two enemies alone never take it.
+func test_overrun() -> void:
+	var m := StoryMission.load_mission("m1_dirah_sunset")
+	m.begin()
+	m.tick(1.0, 3.0, 0)
+	m.tick(1.0, 20.0, 0)
+	check_eq(String(m.step()["kind"]), "hold", "on to holding")
+	for i in 8:
+		m.tick(1.0, 40.0, 3)
+	check(m.state == StoryMission.State.PLAYING and is_equal_approx(m.overrun, 8.0), "8 s away with 3 in it: not lost yet")
+	for i in 5:
+		m.tick(1.0, 5.0, 3)
+	check(is_equal_approx(m.overrun, 3.0), "back at it: it recovers (%.1f)" % m.overrun)
+	for i in 20:
+		m.tick(1.0, 40.0, 2)
+	check(m.state == StoryMission.State.PLAYING, "two enemies alone never take it")
+	for i in 12:
+		m.tick(1.0, 40.0, 4)
+	check_eq(m.state, StoryMission.State.FAILED, "away while four take it: the mission is lost")
+	var copy := StoryMission.load_mission("m1_dirah_sunset")
+	copy.set_from_array(m.to_array())
+	check(copy.state == StoryMission.State.FAILED and copy.overrun >= StoryMission.OVERRUN_TIME, "a client sees it lost")
+
+
 func test_fail_and_to_clients() -> void:
 	var m := StoryMission.load_mission("m1_dirah_sunset")
 	m.begin()

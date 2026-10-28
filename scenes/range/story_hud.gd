@@ -26,6 +26,9 @@ var _end: PanelContainer
 var _end_title: Label
 var _end_stats: Label
 var _end_next: Button
+var _end_head: Label
+## What the end's first button plays: the next mission, or this one again (lost, or the last).
+var _end_play := ""
 var _end_t := -1.0
 var _played := 0.0
 var _marker: Control
@@ -109,9 +112,9 @@ func _ready() -> void:
 	var em := UIKit.margin(26, 22)
 	em.add_child(ebox)
 	_end.add_child(em)
-	var done_label := UIKit.label("story.won")
-	done_label.add_theme_color_override("font_color", SPEAKER)
-	ebox.add_child(done_label)
+	_end_head = UIKit.label("story.won")
+	_end_head.add_theme_color_override("font_color", SPEAKER)
+	ebox.add_child(_end_head)
 	_end_title = UIKit.label("", &"", false)
 	_end_title.add_theme_font_size_override("font_size", 30)
 	ebox.add_child(_end_title)
@@ -119,7 +122,7 @@ func _ready() -> void:
 	ebox.add_child(_end_stats)
 	var row := UIKit.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_end_next = UIKit.button("story.next", _play_next)
+	_end_next = UIKit.button("story.next", func() -> void: _play(_end_play))
 	row.add_child(_end_next)
 	row.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
 	ebox.add_child(row)
@@ -176,6 +179,9 @@ func _process(dt: float) -> void:
 		var text := tr(String(m.step().get("objective", "")))
 		if String(m.step().get("kind", "")) == "hold":
 			text += "   " + tr("story.hold_left") % ceili(m.hold_left())
+			# Being overrun: back to it, with the seconds left before it falls.
+			if m.overrun > 0.5:
+				text += "   " + tr("story.overrun") % ceili(StoryMission.OVERRUN_TIME - m.overrun)
 		_objective.text = "◆  " + text
 	if m.state != _last_state:
 		_last_state = m.state
@@ -187,7 +193,7 @@ func _process(dt: float) -> void:
 				done.append(m.id)
 				settings.set_value("story_done", ",".join(done))
 		_banner.visible = m.state in [StoryMission.State.WON, StoryMission.State.FAILED]
-		if m.state == StoryMission.State.WON:
+		if m.state in [StoryMission.State.WON, StoryMission.State.FAILED]:
 			_end_t = END_AFTER
 		_banner.text = tr("story.won") if m.state == StoryMission.State.WON else tr("story.failed")
 	_marker.queue_redraw()
@@ -202,15 +208,18 @@ func _show_end(m: StoryMission) -> void:
 	_end_stats.text = Loc.fmt("story.end_stats", {"time": "%d:%02d" % [int(_played) / 60, int(_played) % 60], "kills": st[0], "deaths": st[1]})
 	var settings: Node = get_tree().root.get_node_or_null("Settings")
 	var next := StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray())
-	_end_next.text = tr("story.next") if next != m.id else tr("story.again")
+	var lost := m.state == StoryMission.State.FAILED
+	_end_head.text = tr("story.failed_overrun") if lost else tr("story.won")
+	_end_head.add_theme_color_override("font_color", Color("e07a62") if lost else SPEAKER)
+	_end_play = m.id if lost else next
+	_end_next.text = tr("story.retry") if lost else (tr("story.next") if next != m.id else tr("story.again"))
 	_end.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-## On to the next mission (the next not done, which the session picks on its own).
-func _play_next() -> void:
-	var settings: Node = get_tree().root.get_node_or_null("Settings")
-	var next := StoryMission.load_mission(StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray()))
+## Plays story mission `id` (the next one, or this one again), as the lobby would start it.
+func _play(id: String) -> void:
+	var next := StoryMission.load_mission(id)
 	var mp: MultiplayerPeer = session.multiplayer.multiplayer_peer
 	if mp:
 		mp.close()
