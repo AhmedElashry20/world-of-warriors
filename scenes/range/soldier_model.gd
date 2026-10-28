@@ -140,7 +140,9 @@ func _ready() -> void:
 	_tree.advance(randf() * 3.0)
 	if armed:
 		_build_rifle_and_ik(avatar)
-	if armed and NIMR:
+	# (perf_off "nimr": the Rocketbox body, for measuring what NIMR costs.)
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	if armed and NIMR and not (settings and "nimr" in settings.perf_off):
 		_wear_nimr(avatar)
 
 

@@ -4454,3 +4454,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Next for him:** multicam camo, the backpack, a thigh holster, knee pads.
 - Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Phone measure with NIMR; the APK back down; multicam arms in first person
+
+- **Phone, Riyadh team match from the lobby** (the owner's settings, put back after, MD5 checked):
+  - his own settings now (graphics 3, the highest, which he chose): about 10 fps with NIMR and without (9.9 / 10.0 / 11.4), so NIMR costs nothing measurable;
+  - at medium (1), without NIMR: 23.9 fps, as before;
+  - the run with NIMR at medium got no samples: the phone's screen locked during it. Not unlocked, not repeated.
+  - To tell the owner: on graphics 3 the phone cannot keep up; medium plays at ~24.
+- **APK:** 487 MB after the new weapons and NIMR (323 MB on 2026-10-23).
+  - Their maps were larger than the screen needs: the carbine's body stays 2K, its other parts 1K, its sight (ours is drawn there) 512; the Classic pack's colour and normal maps 1K; NIMR's 1K.
+  - The unused Guns & Explosives models are kept out of the export (export_presets.cfg, local).
+  - Now 405.8 MB. The rest of the rise is this week's wall textures.
+  - Shot `docs/shots/texture_shrink_before_after.png`: the AK and carbine close up, before and after; no difference seen.
+- **First-person arms in the owner's look** (his six first-person videos: multicam sleeves, full coyote gloves).
+  - `tools/textures/make_fp_arms_camo.py` remakes the arms' colour map: the sleeve cloth becomes our own multicam in his palette, with the folds kept; the leather and the bare finger tips become coyote, so the gloves are full ones.
+  - Sleeve or glove is told by the colour of the area round a pixel (blurred 24 px). Tried by the pixel, the sleeve's light wrinkles were taken for leather.
+  - Shot `docs/shots/fp_arms_multicam_before_after.png`.
+- **Next:** the weapon held lower and bigger in the frame, as in his videos.
+- Tests (after the texture changes): unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0,
+  MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

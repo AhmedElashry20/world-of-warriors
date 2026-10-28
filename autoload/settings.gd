@@ -25,7 +25,7 @@ var auto_graphics: bool = true
 ## Share of the screen resolution the 3D view is drawn at (0.5..1), on top of the tier's own.
 var render_scale: float = 1.0
 ## For measuring on a device, not in the menus: parts of the graphics tier switched off, from
-## settings.cfg [debug] perf_off = "haze,glow,msaa,shadows,grass,far,lod,scale,atlas,soft,clutter,worn" (any of
+## settings.cfg [debug] perf_off = "haze,glow,msaa,shadows,grass,far,lod,scale,atlas,soft,clutter,worn,nimr" (any of
 ## them; atlas: a 2048 shadow map, soft: the softest shadow filter's cheapest form).
 ## Kept as it was when the settings are saved.
 var perf_off: PackedStringArray = []
