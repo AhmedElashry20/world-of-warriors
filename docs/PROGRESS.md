@@ -4474,3 +4474,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Next:** the weapon held lower and bigger in the frame, as in his videos.
 - Tests (after the texture changes): unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0,
   MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — At the hip: the rifle's own sight, held lower like the owner's videos
+
+- At the hip our red dot (a hood with clear glass, built in code) showed as a black box on top of the rifle, the "weapon's head" the owner complained of.
+  - Now the carbine's own holographic sight is drawn at the hip.
+  - Ours takes its place from `SIGHT_SWAP` (0.55) of the way to the eye, so aiming still looks through clear glass (the model's lens is opaque).
+  - `Viewmodel.show_sight(ads)`, used by the game and by tools/viewmodel_preview.gd; the sights are per kit.
+- The hip pose lower, closer and turned a little more inward, as in the owner's first-person videos: `HIP_OFFSET` (0.19, -0.1, -0.2) → (0.17, -0.155, -0.11), `HIP_ROT` yaw 0.09 → 0.14.
+- Shot `docs/shots/hip_sight_before_after.png` (left before, right after; top at the hip, bottom aimed).
+- Owner: a list of 27 Gemini prompts (camo fabrics, screens, mode cards, icons, walls, signs) written to ~/Downloads/طلبات_جيميناي_عالم_المحاربين.txt, with what Gemini cannot make and where it comes from.
+- Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

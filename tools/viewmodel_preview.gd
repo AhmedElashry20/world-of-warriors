@@ -46,6 +46,7 @@ func _run() -> void:
 		var a: float = poses[name]
 		for i in 4:
 			vm.position = vm._hip_pose.lerp(vm._ads_pose, a)
+			vm.show_sight(a)
 			vm.rotation = vm._hip_rot * (1.0 - a)
 			vm.place_arms()
 			vm._left_target.position = vm._fore
@@ -54,6 +55,7 @@ func _run() -> void:
 		root.get_texture().get_image().save_png(out.path_join("vm_%s%s.png" % [name, tag]))
 	# A wide look from the side at the hands on the rifle.
 	vm.position = vm._hip_pose
+	vm.show_sight(0.0)
 	vm.reparent(world)
 	# Debug markers: grip red, foregrip green, muzzle blue.
 	for pair in [[vm._grip, Color.RED], [vm._fore, Color.GREEN], [vm._muzzle, Color.BLUE]]:

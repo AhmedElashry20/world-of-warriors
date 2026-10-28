@@ -14,10 +14,10 @@ const RIFLE_LENGTH := 0.84
 ## Eye to sight when aiming down sights.
 const SIGHT_DISTANCE := 0.2
 ## Hip pose relative to the aimed pose.
-const HIP_OFFSET := Vector3(0.19, -0.1, -0.2)
+const HIP_OFFSET := Vector3(0.17, -0.155, -0.11)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
-const HIP_ROT := Vector3(0.04, 0.09, 0.07)
+const HIP_ROT := Vector3(0.04, 0.14, 0.08)
 const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
@@ -99,6 +99,11 @@ const CASE_REST := 5.0
 var on_land: Callable
 ## Shotgun stock: against the cheek when aiming, so not drawn then.
 var _stock: Node3D
+## The weapon's own sight shown at the hip, and ours (clear glass) shown while aiming: swapped at
+## SIGHT_SWAP of the way to the eye.
+var _hip_sight: Node3D
+var _ads_sight: Node3D
+const SIGHT_SWAP := 0.55
 ## The magazine's rest transform and centre, in _root space.
 var _mag_rest := Transform3D()
 var _mag_centre := Vector3.ZERO
@@ -149,6 +154,8 @@ func _ready() -> void:
 	# vertical foregrip.
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_ads_tilt = 0.0
+	_hip_sight = null
+	_ads_sight = null
 	_root = Node3D.new()
 	add_child(_root)
 	_build_classic("1911", false, true)
@@ -419,6 +426,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		# The shell is in the hand only while loading.
 		_mag.visible = w.is_reloading()
 		_stock.visible = ads < 0.6
+	show_sight(ads)
 	_left_target.position = fore.lerp(_mag_centre + mag_drop + Vector3(-0.03, -0.04, 0.0), to_mag)
 	place_arms()
 
@@ -575,15 +583,18 @@ func _build_rifle(scoped := false) -> void:
 		# The eye sits a little behind the eyepiece.
 		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
 	else:
-		# The model's red dot has an opaque lens (the owner: "the scope shows nothing of what is in
-		# front"): our own in its place, a hood with clear glass and the red dot on it.
-		(r["scope_mesh"] as Node3D).visible = false
+		# The model's sight has an opaque lens (the owner: "the scope shows nothing of what is in
+		# front"): our own takes its place while aiming, a hood with clear glass and the red dot on
+		# it. At the hip the model's own holographic sight shows (ours drawn there all the time read
+		# as a black box on the rifle: the owner's videos show a real sight).
+		_hip_sight = r["scope_mesh"]
 		# On a riser, as the shooters' red dots and holographic sights sit (the owner: aimed, "the
 		# weapon's head shows and blocks the view"): 12 mm left the rail ahead filling the window up
 		# to the dot; 34 mm puts it low in the window, under the dot.
 		sight.y += RED_DOT_RISE
 		_ads_tilt = RED_DOT_TILT
-		build_red_dot(_root, sc, sight)
+		_ads_sight = build_red_dot(_root, sc, sight)
+		_ads_sight.visible = false
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
 	_fore = Vector3(fo.get_center().x - 0.035, fo.get_center().y - 0.045, fo.get_center().z + 0.03)
@@ -936,7 +947,9 @@ func _kit_index(index: int, data: WeaponData) -> int:
 		return _model_kits[key]
 	if data.model == "carbine":
 		return 2 if data.scope else 0
-	var keep := {"root": _root, "muzzle": _muzzle}
+	var keep := {"root": _root, "muzzle": _muzzle, "hip_sight": _hip_sight, "ads_sight": _ads_sight}
+	_hip_sight = null
+	_ads_sight = null
 	_root = Node3D.new()
 	add_child(_root)
 	var pistol := data.category == "pistol"
@@ -949,8 +962,17 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	_root.visible = false
 	_root = keep["root"]
 	_muzzle = keep["muzzle"]
+	_hip_sight = keep["hip_sight"]
+	_ads_sight = keep["ads_sight"]
 	_model_kits[key] = _kits.size() - 1
 	return _kits.size() - 1
+
+
+## The weapon's own sight at the hip, ours (clear glass) from SIGHT_SWAP of the way to the eye.
+func show_sight(ads: float) -> void:
+	if _ads_sight and _hip_sight:
+		_ads_sight.visible = ads >= SIGHT_SWAP
+		_hip_sight.visible = ads < SIGHT_SWAP
 
 
 ## Everything that differs per weapon, captured after its _build_*: the root, poses, hand places
@@ -959,7 +981,7 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
-		"port": _port, "case": _case_kind, "tilt": _ads_tilt}
+		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "hip_sight": _hip_sight, "ads_sight": _ads_sight}
 
 
 ## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
@@ -983,6 +1005,8 @@ func _use(slot: int) -> void:
 	_pump_rest = k["pump_rest"]
 	_port = k["port"]
 	_case_kind = k["case"]
+	_hip_sight = k.get("hip_sight")
+	_ads_sight = k.get("ads_sight")
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)
