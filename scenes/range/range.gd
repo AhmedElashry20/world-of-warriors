@@ -1644,6 +1644,8 @@ func _pickup_visual(kind: int) -> Node3D:
 		return root
 	if weapon_datas[kind].id == "shotgun":
 		ShotgunModel.build(root)
+	elif ClassicGun.FOR_WEAPON.has(weapon_datas[kind].id):
+		ClassicGun.on_ground(root, weapon_datas[kind].id)
 	else:
 		var built := Viewmodel.build_rifle(root, 0.84)
 		if weapon_datas[kind].scope:

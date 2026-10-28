@@ -4379,3 +4379,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - tools/viewmodel_preview.gd: its debug line no longer breaks on a mesh under the arms' skeleton.
 - Tests: unit 155/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The pistol and the marksman rifle from the owner's weapons pack
+
+- The owner downloaded weapon packs: Classic Weapons Pack (Stein Games, CC0), Ultimate Gun Pack (Quaternius, CC0), and a smaller copy of the first.
+  - Quaternius' is low-poly and cartoon-like: kept out, it does not go with the realistic weapons.
+- `ClassicGun` (new) loads a Classic pack weapon and dresses it from its own maps (the FBX files carry no textures; roughness, metal and occlusion are one map's three channels).
+  - Each is a skinned mesh in metres with bones for its parts. `bone_at` finds the muzzle (FX_FIRE), the front sight (IRONSIGHT), the magazine (MAGAZINE, or the MP5's MAGASINE), the trigger and the scope mount.
+  - `MagDriver`: a node standing at the magazine bone. Moving it moves the skinned magazine, so the reload works as for any weapon.
+- `Viewmodel._build_classic(name, scoped, pistol)` places one in the hands by those bones:
+  - the eye 0.38 m behind the front post (0.15 on a pistol), or behind a scope on the mount;
+  - the right wrist behind and below the trigger (on a pistol, low on the grip: higher, the hands came over the sights);
+  - the left hand under the handguard;
+  - a long gun drawn at most 0.9 m (`LONG_GUN_MAX`): the M14 at its 1.09 m was past the arms' reach.
+- **In the game now:**
+  - the pistol is the pack's (our box-built one before);
+  - the marksman rifle is its wooden-stocked battle rifle with our scope (the carbine with a scope before).
+  - On the ground they show the same (`ClassicGun.on_ground`).
+- `tools/classic_gallery.gd`: renders the seven dressed weapons and prints their bone points.
+- Shots: `docs/shots/pistol_dmr_classic_before_after.png` (aimed and from the side; before above, after below), `docs/shots/classic_weapons_gallery.png`.
+- Tests: unit 155/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

@@ -146,13 +146,13 @@ func _ready() -> void:
 	_ads_tilt = 0.0
 	_root = Node3D.new()
 	add_child(_root)
-	_build_pistol()
+	_build_classic("1911", false, true)
 	# Two hands on the pistol: the left wraps over the right hand's fingers.
 	_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
-	# The marksman rifle: the same rifle with a magnifying scope instead of the red dot.
+	# The marksman rifle: a wooden-stocked battle rifle with a magnifying scope.
 	_root = Node3D.new()
 	add_child(_root)
-	_build_rifle(true)
+	_build_classic("M14", true)
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	# The shotgun: the left hand round the pump, palm up.
 	_root = Node3D.new()
@@ -842,6 +842,59 @@ func _build_shotgun() -> void:
 	_mag = g["shell"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = _mag_rest.origin
+
+
+## A weapon of the Classic Weapons Pack (ClassicGun) in the hands, placed by its own bones: the
+## muzzle (FX_FIRE), the front sight (IRONSIGHT), the magazine and the trigger. Iron sights are
+## looked along from REAR_SIGHT behind the front post; `scoped`, a magnifying scope sits on its
+## scope mount (ATTACH_SCOPE) instead.
+const REAR_SIGHT := 0.38
+const PISTOL_REAR_SIGHT := 0.15
+## A long gun is drawn at most this long, so the arms reach its handguard (the carbine is 0.84).
+const LONG_GUN_MAX := 0.9
+func _build_classic(name: String, scoped := false, pistol := false) -> void:
+	var holder := Node3D.new()
+	_root.add_child(holder)
+	# Its muzzle along +Z; ours along -Z.
+	holder.rotation.y = PI
+	var gun := ClassicGun.instantiate(name)
+	holder.add_child(gun)
+	var length := ClassicGun.length(gun)
+	if not pistol and length > LONG_GUN_MAX:
+		holder.scale = Vector3.ONE * (LONG_GUN_MAX / length)
+	var at := func(bone: String) -> Vector3:
+		var t: Variant = ClassicGun.bone_at(gun, bone, _root)
+		return (t as Transform3D).origin if t != null else Vector3.ZERO
+	var front: Vector3 = at.call("IRONSIGHT")
+	var mag: Vector3 = at.call(ClassicGun.mag_bone(gun))
+	var trigger: Vector3 = at.call("TRIGGER")
+	_muzzle = at.call("FX_FIRE")
+	var sight := Vector3(0.0, front.y, front.z + (PISTOL_REAR_SIGHT if pistol else REAR_SIGHT) * holder.scale.z)
+	if scoped:
+		var axis: Vector3 = at.call("ATTACH_SCOPE") + Vector3(0.0, 0.04, 0.0)
+		build_scope(_root, axis)
+		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
+	_ads_tilt = 0.0
+	if pistol:
+		_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
+		_hip_pose = _ads_pose + PISTOL_HIP_OFFSET
+		# The grip is the magazine's well: the right wrist behind its top, the left lower.
+		# (Low on it: higher, the hands came up over the sights.)
+		_grip = mag + Vector3(0.02, -0.035, 0.07)
+		_fore = mag + Vector3(-0.045, -0.065, 0.05)
+		_case_kind = "pistol"
+	else:
+		_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
+		_hip_pose = _ads_pose + HIP_OFFSET
+		# Behind and below the trigger; the left hand under the handguard, between the magazine
+		# and the muzzle.
+		_grip = trigger + Vector3(0.03, -0.045, 0.075)
+		_fore = Vector3(-0.035, _muzzle.y - 0.075, lerpf(mag.z, _muzzle.z, 0.3) + 0.03)
+		_case_kind = "rifle"
+	_mag = ClassicGun.mag_driver(gun)
+	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
+	_mag_centre = mag
+	_port = Vector3(0.016, front.y - 0.03, mag.z - 0.06)
 
 
 func _build_pistol() -> void:
