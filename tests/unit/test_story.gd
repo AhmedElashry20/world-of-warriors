@@ -58,6 +58,13 @@ func test_order_and_next() -> void:
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m3_jeddah_noon", "all done: the last again")
 
 
+## Open to play: the first at the start; every one done and the next; all once all are done.
+func test_open_missions() -> void:
+	check_eq(StoryMission.open_ids(PackedStringArray()), ["m1_dirah_sunset"], "at the start: the first only")
+	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset"])), ["m1_dirah_sunset", "m2_cairo_dawn"], "the first done: it and the second")
+	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"], "all done: all")
+
+
 func test_a_run_through_the_steps() -> void:
 	var m := StoryMission.load_mission("m1_dirah_sunset")
 	check_eq(m.state, StoryMission.State.BRIEFING, "starts on the briefing")

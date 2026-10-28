@@ -73,7 +73,8 @@ func _build() -> void:
 	_chosen.add_theme_constant_override("outline_size", 5)
 	var pick := UIKit.hbox(8)
 	pick.add_child(_chosen)
-	pick.add_child(UIKit.button("lobby.map_next", _next_map, &"Ghost"))
+	_map_btn = UIKit.button("lobby.map_next", _next_map, &"Ghost")
+	pick.add_child(_map_btn)
 	left.add_child(pick)
 	_go = UIKit.button("lobby.go", _go_now, &"Primary")
 	_go.custom_minimum_size = Vector2(300, 74)
@@ -166,7 +167,15 @@ func _show_loadout() -> void:
 	_content.add_child(p)
 
 
+var _map_btn: Button
+
+
 func _next_map() -> void:
+	# A story: the missions open to play (those done and the next) instead of the maps.
+	if Settings.lobby_mode == "story":
+		var open := StoryMission.open_ids(Settings.story_done.split(",", false))
+		Settings.set_value("lobby_story", open[(open.find(_story_choice()) + 1) % open.size()])
+		return
 	var maps: Array = ["town"] + CityMap.CITIES
 	Settings.set_value("lobby_map", maps[(maps.find(Settings.lobby_map) + 1) % maps.size()])
 
@@ -175,9 +184,16 @@ func _go_now() -> void:
 	_launch_range("host", "", Settings.lobby_map, Settings.lobby_mode)
 
 
-## The next story mission's title (the lobby's Story plays it).
+## The story mission the lobby's Story plays: the one chosen if it is open, else the next not done.
+func _story_choice() -> String:
+	var open := StoryMission.open_ids(Settings.story_done.split(",", false))
+	if Settings.lobby_story in open:
+		return Settings.lobby_story
+	return StoryMission.next_id(Settings.story_done.split(",", false))
+
+
 func _story_title() -> String:
-	var sm := StoryMission.load_mission(StoryMission.next_id(Settings.story_done.split(",", false)))
+	var sm := StoryMission.load_mission(_story_choice())
 	return tr(sm.title_key) if sm else ""
 
 
@@ -198,6 +214,8 @@ func _refresh() -> void:
 			mode_key = pair[1]
 	# A story has its own map (its first mission: Riyadh).
 	_chosen.text = "%s · %s" % [tr(mode_key), _story_title()] if Settings.lobby_mode == "story" else "%s · %s" % [tr(mode_key), _map_name(Settings.lobby_map)]
+	if _map_btn:
+		_map_btn.text = tr("lobby.mission_next") if Settings.lobby_mode == "story" else tr("lobby.map_next")
 	var any_ok := false
 	for s in GameState.saves.list_slots():
 		any_ok = any_ok or s["ok"]
@@ -291,8 +309,10 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 			mode_key = pair[1]
 	var place := _map_name(map) if map != "range" else tr("range.title")
 	if match_mode == "story":
-		var sm := StoryMission.load_mission(StoryMission.next_id(Settings.story_done.split(",", false)))
+		var sm := StoryMission.load_mission(_story_choice())
 		place = _map_name(sm.map_name) if sm else _map_name("riyadh")
+		GameState.net_launch["story"] = sm.id if sm else ""
+		GameState.net_launch["map"] = sm.map_name if sm else map
 	GameState.go_loading(GameState.RANGE, {"mode": tr(mode_key) if mode_key != "" else "", "place": place})
 
 

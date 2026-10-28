@@ -4218,3 +4218,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Quaternius' Universal Animation Library (CC0; its free Standard pack has crawling) is on itch.io behind its "name your own price" purchase flow, even at $0.
 - Not scripted: a purchase flow is the owner's to go through, not mine.
 - Asked the owner to download `Universal Animation Library[Standard].zip` (15 MB) from https://quaternius.itch.io/universal-animation-library into ~/Downloads. The crawl will be fitted to the soldier from there, replacing the code-made `ProneCrawl`.
+
+### Oct 28 — Choosing a mission in the lobby
+
+- With Story chosen, the lobby's map button reads "Mission ▸" and goes round the missions open to play (`StoryMission.open_ids`: every one done, and the next), as a campaign's mission list does. The line shows the one chosen ("Story · Dawn on Al-Muizz Street").
+- `Settings.lobby_story` ([story] chosen); `main_menu._story_choice()`: the one chosen if open, else the next not done.
+- Go passes it on in `GameState.net_launch["story"]` with its map.
+- Unit test test_open_missions.
+- Shot `docs/shots/lobby_story_mission.png`. This Mac's settings.cfg was set for it (story mode, two done, the second chosen) and put back after, MD5 checked (55d22452…).
+- Tests: unit 151/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.

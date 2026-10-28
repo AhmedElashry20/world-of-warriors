@@ -52,6 +52,16 @@ static func next_id(done: PackedStringArray) -> String:
 	return String(all.back()) if not all.is_empty() else ""
 
 
+## The missions open to play: every one done, and the next after them (in order).
+static func open_ids(done: PackedStringArray) -> Array:
+	var out: Array = []
+	for id: Variant in order():
+		out.append(String(id))
+		if not String(id) in done:
+			break
+	return out
+
+
 static func load_mission(mission_id: String) -> StoryMission:
 	var f := FileAccess.open(DATA % mission_id, FileAccess.READ)
 	if f == null:
