@@ -70,6 +70,12 @@ func test_open_missions() -> void:
 	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"], "all done: all")
 
 
+## Companions: Hana and Yasser come along; Rashid's section holds Masmak's gate.
+func test_allies_follow() -> void:
+	check(not StoryMission.load_mission("m1_dirah_sunset").allies_follow, "Riyadh: Rashid's men hold the gate")
+	check(StoryMission.load_mission("m2_cairo_dawn").allies_follow and StoryMission.load_mission("m3_jeddah_noon").allies_follow, "Cairo and Jeddah: Hana and Yasser come along")
+
+
 func test_a_run_through_the_steps() -> void:
 	var m := StoryMission.load_mission("m1_dirah_sunset")
 	check_eq(m.state, StoryMission.State.BRIEFING, "starts on the briefing")

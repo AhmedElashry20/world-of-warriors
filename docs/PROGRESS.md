@@ -4349,3 +4349,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The frame rate since the dressed streets is still not measured on the phone: owed when he leaves it free.
 - Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Hana and Yasser come along
+
+- The companions stood at the place from the start. Now a mission says whether they come with the player (`"allies_follow"`, `StoryMission.allies_follow`):
+  - Cairo's and Jeddah's do: Hana and Yasser wait where the player meets them (the approach) and then keep 3 m beside and behind the player through reaching, clearing and getting out. They hold the place while it is held.
+  - Riyadh's do not: Rashid's section is pinned at Masmak's gate, as the briefing says.
+- **First run: they fell 100 m behind.** A bot on patrol keeps walking its way to its first goal. They now take a new way once the player has moved 6 m on (`FOLLOW_REPLAN`), not every tick.
+- **Measured** (tools/story_play.gd now prints their distance every 10 s), Jeddah:
+  - before: 42 → 53 → 100 → 119 m;
+  - after: 61 m (waiting at the meeting point), then 3–4 m, staying close through the hold.
+- Unit test test_allies_follow. The auto player still wins: Cairo 169 s, Jeddah 91 s.
+- No shot: following shows in motion; the distances above are the measure.
+- Tests: unit 155/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.

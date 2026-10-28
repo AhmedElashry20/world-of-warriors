@@ -27,6 +27,9 @@ var time_name := "noon"
 var briefing: PackedStringArray = []
 ## The names over the friendly soldiers with the player (keys), in the order they join.
 var allies: PackedStringArray = []
+## True when the allies come with the player (Hana, Yasser: they meet the player and go with them);
+## false, they hold the place (Rashid's section, pinned at Masmak's gate).
+var allies_follow := false
 var steps: Array[Dictionary] = []
 ## Where the run is: the step, its progress (seconds held), seconds since it began, state.
 var index := 0
@@ -91,6 +94,7 @@ static func from_dict(d: Dictionary) -> StoryMission:
 		m.briefing.append(String(b))
 	for a: Variant in d.get("allies", []):
 		m.allies.append(String(a))
+	m.allies_follow = bool(d.get("allies_follow", false))
 	for s: Variant in d.get("steps", []):
 		if s is Dictionary and String((s as Dictionary).get("kind", "")) in KINDS:
 			m.steps.append(s)

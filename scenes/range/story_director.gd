@@ -20,6 +20,9 @@ const HOLD_MAX := 4
 ## The mercenaries' aim (BotBrain.skill): a campaign's enemies are worse shots than a match's
 ## bots (the auto player fell about 20 times in the first mission at 1.0).
 const ENEMY_SKILL := 0.6
+## How near a following companion keeps to the player (m).
+const FOLLOW_NEAR := 3.0
+const FOLLOW_REPLAN := 6.0
 ## Friendly bots kept at the landmark (Rashid's section).
 const FRIENDS := 2
 ## Clearing: an enemy further off than this times the step's radius has fled (taken away).
@@ -153,8 +156,10 @@ func begin() -> void:
 	if mission == null or mission.state != StoryMission.State.BRIEFING:
 		return
 	mission.begin()
+	# Those who come along wait where the player meets them; Rashid's section is at the gate.
+	var meet := place("landmark_approach") if mission.allies_follow else place("landmark")
 	for i in FRIENDS:
-		var id := _new_bot(0, place("landmark") + Vector3(1.5 * i - 0.75, 0, 1.0))
+		var id := _new_bot(0, meet + Vector3(1.5 * i - 0.75, 0, 1.0))
 		friends.append(id)
 	_enter_step()
 	_send()
@@ -256,6 +261,20 @@ func is_enemy(id: int) -> bool:
 ## section the gate.
 func steer(id: int, brain: BotBrain) -> PackedVector3Array:
 	var goal := place(String(mission.step().get("at", "landmark"))) if id in enemies else place("landmark")
+	# Companions who come along: with the player, a few metres off, until there is a place to hold.
+	if id in friends and mission.allies_follow and _hero() and String(mission.step().get("kind", "")) in ["goto", "clear", "extract"]:
+		var me := _hero().global_position
+		var side := Vector3(1.6 if friends.find(id) == 0 else -1.6, 0.0, 1.8)
+		goal = me + Basis(Vector3.UP, _hero().yaw) * side
+		brain.objective = goal
+		brain.objective_radius = FOLLOW_NEAR
+		brain.hurry = me.distance_to(brain.body.global_position) > FOLLOW_NEAR * 3.0
+		# A new way once the player has moved on (it kept walking its first way to where the
+		# player had been, and fell 100 m behind); not every tick, the way costs a route.
+		if brain._goal.distance_to(goal) > FOLLOW_REPLAN:
+			brain._route = []
+			brain._goal = goal
+		return PackedVector3Array([goal])
 	# The last of a square to clear come for the player (one hid in a house for minutes).
 	if id in enemies and _stragglers() and _hero():
 		goal = _hero().global_position

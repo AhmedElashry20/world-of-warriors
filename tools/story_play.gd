@@ -79,6 +79,13 @@ func _run() -> void:
 		_was_alive = me.alive
 		if int(t) % 10 == 0 and int(t) != int(t - get_process_delta_time()):
 			print("  %.0f s: at %s, %.1f m to %s, state %s, brain %s route %d goal %s stuck %.1f enemies %d hp %.0f deaths %d way %s vel %s veh %s plane %s" % [t, me.global_position.snapped(Vector3.ONE * 0.1), me.global_position.distance_to(r.story_target), r.story_target.snapped(Vector3.ONE * 0.1), m.state if m else -1, brain.state, brain._route.size(), brain._goal.snapped(Vector3.ONE), brain._stuck, r.story.enemies.size(), me.hp, _deaths, _way.slice(0, 3), me.velocity.snapped(Vector3.ONE * 0.1), me.in_vehicle, me.in_plane])
+		if m and int(t) % 10 == 0 and int(t) != int(t - get_process_delta_time()):
+			var ds := []
+			for fid: int in r.story.friends:
+				var f: Node = r.players.get(fid)
+				if f:
+					ds.append(roundi(f.global_position.distance_to(me.global_position)))
+			print("STORY friends at %s m from the player (step %s)" % [ds, m.step().get("kind", "")])
 		if m and m.index != last:
 			last = m.index
 			print("STORY step %d (%s) at %.0f s" % [m.index, m.step().get("kind", ""), t])
