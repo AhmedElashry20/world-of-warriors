@@ -183,6 +183,14 @@ func _ready() -> void:
 	visible = false
 
 
+## The names' row is kept out of the tree between results (taken off the stage, re-added): if the
+## match is left meanwhile it is freed here (it leaked at every exit, "1 RID of type CanvasItem").
+func _exit_tree() -> void:
+	if _stage_names and not _stage_names.is_inside_tree():
+		_stage_names.free()
+		_stage_names = null
+
+
 func _process(dt: float) -> void:
 	var m: TdmMatch = session.tdm
 	# Not in a story: no scores to show (its own display, StoryHud, has the objective).
