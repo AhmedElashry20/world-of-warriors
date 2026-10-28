@@ -4135,3 +4135,9 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Now: bots out at 43%, all out by 66%, opened 55 m up. OP 44/0.
 - Tests: unit 150/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, OP riyadh 44/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Tried and reverted: greyer, stained roofs (the city washed out seen from the drop)
+
+- Roofs (faces up, over 2–3 m) in the building shader: a greyer, darker plaster with big water stains, and less settled sand on them.
+- Compared with the same deterministic free-fall run (frames 200, 240, 270), the near roofs at most a shade greyer; the far city is drawn simpler and unchanged. PSNR of the aerial shot 34 dB: no clear change to show.
+- Reverted, with the haze try before it. Al-Dirah is one beige from above, as the real old town is. PUBG's colour from the plane is its fields, roads and roofs of many colours, which a mud town does not have.
