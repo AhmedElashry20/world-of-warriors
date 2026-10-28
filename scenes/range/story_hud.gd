@@ -235,7 +235,8 @@ func _play(id: String) -> void:
 		mp.close()
 		session.multiplayer.multiplayer_peer = null
 	GameState.net_launch = {"mode": "host", "address": "127.0.0.1", "port": 7777, "map": next.map_name if next else "riyadh", "match": "story", "story": next.id if next else ""}
-	GameState.go_loading(GameState.RANGE, {"mode": tr("mode.story"), "place": tr(next.title_key) if next else ""})
+	GameState.go_loading(GameState.RANGE, {"mode": tr("mode.story"), "place": tr(next.title_key) if next else "",
+		"art": String(OwnerArt.MISSION.get(next.map_name if next else "", OwnerArt.LOADING))})
 
 
 ## A diamond over the step's place, with its distance; held at the screen's edge when off screen

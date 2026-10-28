@@ -4528,3 +4528,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/two_long_guns_hud.png` (the Falcon, AK-like, picked up with USE and in the hands; the bar: assault rifle, Falcon, pistol).
 - Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The owner's pictures in the game: splash, loading, mode cards
+
+- The owner made his pictures with Gemini to the list of prompts (two batches of 20 and 31): screens, mode cards, missions, radio faces, the logo, the app icon, camo swatches, 26 gear icons, 4 ranks.
+  - Looked at all of them: no flags, logos or writing (but the game's name on the logo).
+  - Each carried Gemini's sparkle mark near its bottom-right corner.
+- `tools/textures/prepare_owner_art.py`:
+  - finds the mark (a solid light-grey spot standing out of its surroundings, thin lines like a swatch's grid blurred away first, three passes from strict to loose) and covers it with the patch beside it, feathered;
+  - the app icon is its middle (the phone rounds an icon itself);
+  - the gear icons become white on clear (assets/ui/icons/).
+  - Checked by eye on every corner. On the way: a fixed corner box missed the mark (it sits 40–130 px in, varies); a grid-blind first pass missed the swatches.
+- `OwnerArt` (ui/owner_art.gd): the paths, `cover()` (a picture cut to fill) and `shade()` (a dark band so letters read).
+- **In the game:**
+  - the splash shows his emblem (the falcon in the shield) over the game's name;
+  - the loading screen and the in-match loading layer show his picture (soldiers and a helicopter at sunset) darkened under the words; a story mission shows its own city's (Masmak, Al-Muizz, Al-Balad), training shows its card's;
+  - the lobby's five cards have their pictures behind their words, dimmed unless chosen, an amber frame on the chosen one, the war greyed.
+- Shot `docs/shots/owner_art_screens.png` (splash, loading, lobby).
+- Owner's question, answered: Gemini cannot sit in this chat, but with his approval it is driven in his own Chrome (his Gemini account). First four wall/ground textures made that way are in ~/Downloads/gemini_wow, not in the game yet.
+- Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 9/10 then 10/0 twice on its own, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+  - The streak miss was "the client sees one (mortar shell) falling above its mark": a timing check. Nothing here touches it; noted as flaky.

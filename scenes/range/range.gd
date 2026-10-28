@@ -521,6 +521,11 @@ func _loading_screen() -> void:
 	bg.color = Color(0.07, 0.06, 0.05)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading.add_child(bg)
+	# The same picture as the loading screen before it (a story mission's city's, else the owner's).
+	var art := OwnerArt.cover(String(GameState.loading_lines.get("art", OwnerArt.LOADING)))
+	if art:
+		_loading.add_child(art)
+		_loading.add_child(OwnerArt.shade(0.75))
 	var label := Label.new()
 	var arabic := TranslationServer.get_locale().begins_with("ar")
 	var place := "%s — %s" % [data.get("city_ar", ""), data.get("district_ar", "")] if arabic else "%s — %s" % [data.get("city", ""), data.get("district", "")]

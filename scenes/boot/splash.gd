@@ -8,6 +8,7 @@ const SHOW := 2.4
 const FADE := 0.6
 var _t := 0.0
 var _done := false
+var _logo: TextureRect
 
 
 func _ready() -> void:
@@ -21,12 +22,21 @@ func _ready() -> void:
 			return
 		_leave.call_deferred()
 		return
+	# The owner's emblem (a falcon in a shield over crossed swords); the drawn one if it is missing.
+	_logo = OwnerArt.cover(OwnerArt.LOGO)
+	if _logo:
+		_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_logo.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		_logo.custom_minimum_size = Vector2(300, 300)
+		_logo.size = Vector2(300, 300)
+		_logo.position -= Vector2(150, 190)
+		add_child(_logo)
 	var name_l := UIKit.label("game.title", &"Title")
 	name_l.add_theme_font_size_override("font_size", 54)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	name_l.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	name_l.offset_top = 90
+	name_l.offset_top = 130 if _logo else 90
 	add_child(name_l)
 
 
@@ -48,6 +58,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0d0f12"))
+	if _logo:
+		return
 	var c := size * 0.5 + Vector2(0, -40)
 	var r := minf(size.x, size.y) * 0.13
 	var gold := Color("c8963e")

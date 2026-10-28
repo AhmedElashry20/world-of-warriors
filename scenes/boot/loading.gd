@@ -13,7 +13,14 @@ var _done := false
 func _ready() -> void:
 	theme = UITheme.get_theme()
 	_target = GameState.loading_target if GameState.loading_target != "" else GameState.MAIN_MENU
-	add_child(UIKit.full_rect(MenuBackdrop.new()))
+	# The owner's picture for it (a story mission's own; else his loading picture), darkened under
+	# the letters; the drawn backdrop if it is missing.
+	var art := OwnerArt.cover(String(GameState.loading_lines.get("art", OwnerArt.LOADING)))
+	if art:
+		add_child(art)
+		add_child(OwnerArt.shade(0.9))
+	else:
+		add_child(UIKit.full_rect(MenuBackdrop.new()))
 	var m := UIKit.full_rect(UIKit.margin(56, 40))
 	add_child(m)
 	var col := UIKit.vbox(10)

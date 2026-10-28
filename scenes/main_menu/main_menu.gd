@@ -210,9 +210,34 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 	var b := Button.new()
 	b.toggle_mode = true
 	b.button_group = group
-	b.custom_minimum_size = Vector2(250, 58)
+	b.custom_minimum_size = Vector2(250, 64)
 	b.button_pressed = _card_of(Settings.lobby_mode) == id
 	b.disabled = id == "war"
+	b.clip_contents = true
+	# The owner's picture for the mode behind its words (its middle band), dimmed unless chosen
+	# (greyed for the war, not built yet), with a dark band from the words' side; an amber frame
+	# on the chosen one.
+	var art := OwnerArt.cover(String(OwnerArt.MODE.get(id, "")))
+	if art:
+		b.add_child(art)
+		var side := OwnerArt.shade(0.85)
+		var g := (side.texture as GradientTexture2D)
+		g.fill_from = Vector2(0 if Loc.is_rtl() else 1, 0)
+		g.fill_to = Vector2(1 if Loc.is_rtl() else 0, 0)
+		b.add_child(side)
+		var frame := Panel.new()
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color("e2b04a")
+		sb.set_border_width_all(2)
+		frame.add_theme_stylebox_override("panel", sb)
+		b.add_child(UIKit.full_rect(frame))
+		var look := func(on: bool) -> void:
+			art.modulate = Color(0.35, 0.35, 0.35) if id == "war" else (Color.WHITE if on else Color(0.62, 0.62, 0.62))
+			frame.visible = on
+		look.call(b.button_pressed)
+		b.toggled.connect(look)
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
@@ -381,7 +406,13 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 		place = _map_name(sm.map_name) if sm else _map_name("riyadh")
 		GameState.net_launch["story"] = sm.id if sm else ""
 		GameState.net_launch["map"] = sm.map_name if sm else map
-	GameState.go_loading(GameState.RANGE, {"mode": tr(mode_key) if mode_key != "" else "", "place": place})
+	# The loading picture: a story mission's city, a mode's card, else the owner's loading picture.
+	var art := OwnerArt.LOADING
+	if match_mode == "story":
+		art = String(OwnerArt.MISSION.get(String(GameState.net_launch["map"]), art))
+	elif map == "range":
+		art = OwnerArt.MODE["training"]
+	GameState.go_loading(GameState.RANGE, {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "art": art})
 
 
 func _show_slots(mode: String) -> void:
