@@ -109,6 +109,16 @@ func test_viewmodel_squeeze() -> void:
 	check(NetPlayer.viewmodel_squeeze(110.0, Vector2(2460, 1080)) > phone, "a wider view, squeezed less")
 
 
+## The free fall (PUBG's): looking level glides, looking down dives; never past straight down.
+func test_freefall_steepness() -> void:
+	check_eq(NetPlayer.fall_steepness(0.0), 0.0, "level: gliding")
+	check_eq(NetPlayer.fall_steepness(0.4), 0.0, "looking up: gliding")
+	check_near(NetPlayer.fall_steepness(-NetPlayer.FALL_DIVE_PITCH), 1.0, "looking down: diving", 0.0001)
+	check_near(NetPlayer.fall_steepness(-1.5), 1.0, "past it: still at most a dive", 0.0001)
+	check(NetPlayer.FALL_FAST > NetPlayer.FALL_SLOW and NetPlayer.FALL_GLIDE > NetPlayer.FALL_GLIDE_DIVING, "diving falls faster and glides less")
+	check(NetPlayer.CHUTE_OPEN < NetPlayer.CHUTE_EARLIEST, "it can be opened early, before it opens by itself")
+
+
 ## Moving: the weapon rolls into a sidestep (clockwise to the right), limited, mostly steady aimed;
 ## it dips landing from a fall, not from a step down, and never more than its limit.
 func test_viewmodel_moving() -> void:

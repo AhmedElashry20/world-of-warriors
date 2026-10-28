@@ -405,6 +405,12 @@ func _process(dt: float) -> void:
 		# Aboard the plane: how to get out.
 		elif p.in_plane:
 			_prompt.text = Loc.fmt("range.plane_jump", {"key": "⬆" if session.touch else "Space"})
+		# Falling free: how high and how fast (as PUBG shows it), and the parachute once it can open.
+		elif p.freefall:
+			var below := p.height_over_ground()
+			_prompt.text = Loc.fmt("range.freefall", {"h": roundi(below), "v": roundi(p.velocity.length() * 3.6)})
+			if below <= NetPlayer.CHUTE_EARLIEST:
+				_prompt.text += "   " + Loc.fmt("range.chute_open", {"key": "⬆" if session.touch else "Space"})
 		elif reach.is_empty():
 			var door: Dictionary = session.door_in_reach()
 			if not door.is_empty():

@@ -35,6 +35,16 @@ const S_ACK := 20
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
 const CHUTE_FALL := 5.5
 const CHUTE_SPEED := 7.0
+## Before it opens, the free fall (PUBG's): looking level it glides across fast and falls slower;
+## looking down it dives (m/s, from level to FALL_DIVE_PITCH down). The parachute opens by itself
+## CHUTE_OPEN metres over whatever is below, or on JUMP once below CHUTE_EARLIEST over it.
+const FALL_SLOW := 22.0
+const FALL_FAST := 48.0
+const FALL_GLIDE := 24.0
+const FALL_GLIDE_DIVING := 10.0
+const FALL_DIVE_PITCH := 1.2
+const CHUTE_OPEN := 55.0
+const CHUTE_EARLIEST := 150.0
 ## An armour vest: the share of each hit it takes off while it lasts, and what each hit costs it
 ## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
 const VEST_SHARE := 0.35
@@ -83,6 +93,8 @@ var armor := 0.0
 var helmet := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
+## Falling free out of the plane, before the parachute opens.
+var freefall := false
 ## Driving a car (its id; 0 on foot) and the car (for the camera behind it).
 var in_vehicle := 0
 var vehicle_node: Node3D
@@ -244,6 +256,22 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if input.has(NetInput.JUMP):
 			leave_plane()
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+	if freefall:
+		var below := height_over_ground()
+		if below <= CHUTE_OPEN or (input.has(NetInput.JUMP) and below <= CHUTE_EARLIEST):
+			freefall = false
+			chute = true
+		else:
+			var steep := fall_steepness(pitch)
+			var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
+			var across := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z) * lerpf(FALL_GLIDE, FALL_GLIDE_DIVING, steep), 12.0 * dt)
+			var down := move_toward(velocity.y, -lerpf(FALL_SLOW, FALL_FAST, steep), 20.0 * dt)
+			velocity = Vector3(across.x, down, across.y)
+			move_and_slide()
+			grounded = is_on_floor()
+			if grounded:
+				freefall = false
+			return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	if chute:
 		# Coming down slowly, steered across with the movement keys; no shooting until landed.
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
@@ -426,7 +454,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else 0), [1 if knocked else 0, revive]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -447,6 +475,7 @@ func set_state(s: Array) -> void:
 	helmet = gear[1]
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
+	freefall = s[S_CHUTE] == 3
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
@@ -472,11 +501,29 @@ func settle_from(before: Vector3) -> void:
 	_smooth = (_smooth + err) if err.length() < 2.0 else Vector3.ZERO
 
 
-## Out of the plane: under a parachute from here, keeping a little of its speed.
+## Out of the plane: falling free from here (the parachute opens lower down), keeping a little of
+## its speed.
 func leave_plane() -> void:
 	in_plane = false
-	chute = true
+	freefall = true
+	chute = false
 	velocity = Vector3(velocity.x, 0.0, velocity.z) * PLANE_CARRY
+
+
+## How steeply the free fall dives for a look `p` (radians, down negative): 0 level, 1 down.
+static func fall_steepness(p: float) -> float:
+	return clampf(-p / FALL_DIVE_PITCH, 0.0, 1.0)
+
+
+## Metres down to whatever is below (the ground, a roof), up to 1 km.
+func height_over_ground() -> float:
+	if not is_inside_tree():
+		return INF
+	var from := global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1000.0)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return from.y - (hit["position"] as Vector3).y if not hit.is_empty() else from.y
 
 
 ## The parachute's canopy over the body while coming down (seen by everyone, and by the player
@@ -532,6 +579,7 @@ func respawn(at: Vector3) -> void:
 	armor = 0.0
 	helmet = 0.0
 	chute = false
+	freefall = false
 	in_plane = false
 	in_vehicle = 0
 	vehicle_node = null

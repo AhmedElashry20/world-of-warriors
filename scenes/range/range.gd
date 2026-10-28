@@ -98,7 +98,8 @@ const AMMO_REACH := 1.2
 const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
-const DROP_HEIGHT := 90.0
+## (220 m: room to fall free first, as in PUBG, before the parachute opens 55 m up.)
+const DROP_HEIGHT := 220.0
 ## The plane a combat operation's round starts in (PUBG's): its speed, how far past the area's
 ## edges its path runs, and where a rider is carried (behind and above it, so a first-person view
 ## sees it and the district below).
@@ -1826,7 +1827,7 @@ func _run_over(car: Vehicle) -> void:
 
 ## Server: `p` pressed USE by a free car: in, as its driver. Returns whether they got in.
 func _server_enter_vehicle(p: NetPlayer) -> bool:
-	if p.knocked or p.in_plane or p.chute:
+	if p.knocked or p.in_plane or p.chute or p.freefall:
 		return false
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]

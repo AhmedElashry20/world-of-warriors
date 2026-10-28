@@ -4118,3 +4118,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - No shot: it shows in play, not in a still.
 - Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The drop: a free fall before the parachute (the owner's note "the drop needs improving")
+
+- Out of the plane the parachute opened at once, 90 m up. Now, as in PUBG:
+  - the plane flies at **220 m** (`DROP_HEIGHT`);
+  - out of it the player **falls free** (`NetPlayer.freefall`, sent as S_CHUTE 3). Looking level, it glides across fast (24 m/s) and falls at 22 m/s; looking down (to 1.2 rad), it dives at up to 48 m/s and glides at 10 (`fall_steepness`). The movement keys steer.
+  - the parachute **opens by itself 55 m over whatever is below** (`height_over_ground`, a ray down, so a roof counts), or on JUMP once below 150 m.
+  - **HUD:** "{h} m · {v} km/h — look down to dive", and "Open the parachute [key]" once it can.
+- OP test: "jump: out of the plane, falling free"; "the parachute opens by itself low down (55 m over the ground)" (new); landing as before. Unit test test_freefall_steepness.
+- `tools/match_showcase.gd --wow-match-jump`: out at 40% of the way, diving, then under the parachute.
+  - Shot `docs/shots/freefall_drop.png` (frames every 2 s: the plane, the dive over Al-Dirah, the parachute, near the street).
+- **Tried and reverted:** thinning the haze with height while in the air (the city looks washed out from above). No difference in the frames: it is the sand and the walls being one bright colour from above, not the haze.
+- **Note:** OP's "bots jump along the way" now reads "0% of it flown". It is checked after the new wait for the parachute, when the plane has gone. It still passes on its own terms; the number is no longer telling.
+- Tests: unit 150/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, OP riyadh 44/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.

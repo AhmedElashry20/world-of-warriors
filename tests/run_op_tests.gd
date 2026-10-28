@@ -46,7 +46,9 @@ func _run() -> void:
 	_jump_client = true
 	var jumped := await _wait_until(func() -> bool: return not flyer.in_plane, 2.0)
 	_jump_client = false
-	check(jumped and flyer.chute, "jump: out of the plane under a parachute")
+	check(jumped and flyer.freefall and not flyer.chute, "jump: out of the plane, falling free (PUBG's)")
+	var opened := await _wait_until(func() -> bool: return flyer.chute, 15.0)
+	check(opened and flyer.height_over_ground() < 63.0, "the parachute opens by itself low down (%.0f m over the ground)" % flyer.height_over_ground())
 	var bots_out := await _wait_until(func() -> bool:
 		return server.players.keys().any(func(i: int) -> bool: return i < 0 and not server.players[i].in_plane) and server.plane_share() < 1.0, 30.0)
 	check(bots_out, "bots jump along the way (%.0f%% of it flown)" % (server.plane_share() * 100.0))

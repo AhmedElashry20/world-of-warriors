@@ -45,11 +45,20 @@ func _run() -> void:
 			idle.yaw = me.yaw
 			return idle
 		# Aboard the plane: looking the way it flies, a little down (the brain would jump).
+		# --wow-match-jump: out at 40% of the way, then diving (looking down) until the parachute.
 		if me.in_plane and not r.plane.is_empty():
 			var ride := NetInput.new()
 			ride.yaw = atan2(-(r.plane[1] as Vector3).x, -(r.plane[1] as Vector3).z)
 			ride.pitch = r.PLANE_LOOK_PITCH
+			if GameState.cli.has("match-jump") and r.plane_share() > 0.4:
+				ride.buttons = NetInput.JUMP
 			return ride
+		if me.freefall or me.chute:
+			var fall := NetInput.new()
+			fall.yaw = me.yaw
+			fall.pitch = -0.9 if me.freefall else -0.35
+			fall.move = Vector2(0.0, -1.0)
+			return fall
 		return brain.think(get_physics_process_delta_time(), r._bot_enemies(1), clear, patrol, route)
 	r.kill_feed.connect(func(k: int, v: int, head: bool) -> void:
 		print("  MATCH kill %d -> %d%s" % [k, v, " (head)" if head else ""]))

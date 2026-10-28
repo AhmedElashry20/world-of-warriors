@@ -450,3 +450,5 @@ story.m2.l7,"Done. Car's at the end of the street, go!",خلصنا. العربي
 story.next,Next mission,المهمة التالية
 story.again,Play again,العب تاني
 story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths},الوقت {time}   ·   الإسقاطات {kills}   ·   السقطات {deaths}
+range.freefall,{h} m · {v} km/h — look down to dive,{h} م · {v} كم/س — بص لتحت عشان تنزل أسرع
+range.chute_open,Open the parachute [{key}],افتح الباراشوت [{key}]
