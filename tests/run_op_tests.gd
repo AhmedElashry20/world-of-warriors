@@ -123,9 +123,10 @@ func _run() -> void:
 	server._damage(-1, null, tester, 10.0, false)
 	var spot: Vector3 = tester.global_position
 	var gun_pid: int = server._next_pickup
-	server._drop_pickup(0, 30, 60, spot + Vector3(0.2, 0, 0))
+	# (Past the walk-over reach, AMMO_REACH: within it the gun and the vest are taken by themselves.)
+	server._drop_pickup(0, 30, 60, spot + Vector3(1.3, 0, 0))
 	var vest_pid: int = server._next_pickup
-	server._drop_pickup(server.KIND_VEST, 0, 0, spot + Vector3(-0.9, 0, 0))
+	server._drop_pickup(server.KIND_VEST, 0, 0, spot + Vector3(-1.8, 0, 0))
 	var listed := await _wait_until(func() -> bool:
 		tester.global_position = spot
 		var l: Array = client.pickups_in_reach()

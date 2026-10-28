@@ -4591,3 +4591,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/radio_faces.png` (Yasser's lines in Jeddah).
 - Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Auto pick-up (the owner's list, as PUBG)
+
+- Walking over things picks them up, as PUBG's auto pick-up (`Range._walk_over_ammo`, now run every server tick in every mode; it ran in the combat operation only):
+  - ammo boxes, as before;
+  - a vest or helmet better than the one worn;
+  - a long gun when a long-gun slot is free (the first has nothing to fire, or there is no second) and it is not the same gun as one carried.
+- Not by themselves:
+  - a gun with both slots full (USE: it would leave one on the ground);
+  - first-aid kits;
+  - a death crate's things (`_by_a_crate`). A teammate kneeling by the fallen emptied the crate without a look; as PUBG, the crate is opened.
+- **Tests:**
+  - run_net_tests 3f: walked over with a free slot, a gun is taken by itself; with both full, walking by does not take it, and it is in reach for F.
+  - **Test set-ups fixed, not the game:**
+    - op: the nearby-list check dropped its gun and vest inside the walk-over reach (taken before the check), now 1.3 and 1.8 m;
+    - net: the first gun at 1.8 m, so the clients see it before A walks onto it (a race);
+    - net: the ground by the car cleared before B's USE (B's own rifle, dropped when run over, was taken instead of the seat; this failed once in three runs);
+    - net: the respawn check clears the ground first.
+  - run_net_tests: three runs in a row 65/0 after the fixes.
+- No shot: picking up shows in motion; the network checks are the measure.
+- Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 65/0 (×3), MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

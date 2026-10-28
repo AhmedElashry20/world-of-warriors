@@ -290,6 +290,11 @@ func _combat_checks() -> void:
 		# the car goes; B's USE gets B out on the right.
 		sb.global_position = car.global_transform * Vector3(2.2, 0.1, 0.0)
 		sb.velocity = Vector3.ZERO
+		# (B's own rifle, dropped when the car ran B over, may lie here: USE takes a weapon in reach
+		# before a seat, as a player picking it up would. Cleared: this is about the seat.)
+		for pid in _server._pickups.keys():
+			_server._remove_pickup(pid)
+			_server._rpc_pickup_remove.rpc(pid)
 		await _seconds(0.3)
 		_use_ticks_b = 2
 		var riding := await _wait_until(func() -> bool: return sb.in_vehicle == car.id and car.seats[1] == _id(_b) and _b.local_player.in_vehicle == car.id and _b.local_player.seat == 1, 2.0)
@@ -354,25 +359,36 @@ func _combat_checks() -> void:
 	for pid in _server._pickups.keys():
 		_server._remove_pickup(pid)
 		_server._rpc_pickup_remove.rpc(pid)
-	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(0.5, 0, 0))
+	# (Past the walk-over reach, so it is still there when the clients are asked; then A walks onto it.)
+	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(1.8, 0, 0))
 	# Wait for this weapon itself (an old one still listed would also make a count of one).
 	var only_kind := func(side: Node, kind: int) -> bool:
 		return side._pickups.size() == 1 and side._pickups.values()[0]["kind"] == kind
 	var seen := await _wait_until(func() -> bool: return only_kind.call(_a, 2) and only_kind.call(_b, 2), 3.0)
-	check(seen and not _a.pickup_in_reach().is_empty(), "A's client shows the weapon on the ground, in reach")
-	_use_ticks_a = 2
-	var taken := await _wait_until(func() -> bool: return sa.loadout.primary2 == 2, 3.0)
+	check(seen, "A's client shows the weapon on the ground")
+	# Walking over it with a free slot takes it (PUBG's auto pick-up), no key.
+	var taken := await _wait_until(func() -> bool:
+		sa.global_position = _server._pickups.values()[0]["pos"] if not _server._pickups.is_empty() else sa.global_position
+		return sa.loadout.primary2 == 2, 3.0)
 	await _seconds(0.4)
 	check(taken and sa.loadout.primary == 0 and sa.weapon.data.id == "dmr" and sa.weapon.ammo == 7 and sa.weapon.reserve == 20,
-		"pressing F takes it as the second long gun, in the hands, with its 7 + 20 rounds; the rifle kept")
+		"walked over, it is taken by itself as the second long gun, in the hands, with its 7 + 20 rounds; the rifle kept")
 	check(_a.local_player.loadout.primary2 == 2 and _a.local_player.loadout.held_index() == 2 and _server._pickups.is_empty(), "A's own client holds it too; nothing was dropped")
 	_server._drop_pickup(3, 2, 10, sa.global_position + Vector3(0.5, 0, 0))
 	seen = await _wait_until(func() -> bool: return only_kind.call(_a, 3) and only_kind.call(_b, 3), 3.0)
+	await _seconds(0.6)
+	check(sa.loadout.primary2 == 2 and _server._pickups.size() == 1, "both slots full: walking by does not take it")
+	check(not _a.pickup_in_reach().is_empty(), "it is in reach for F")
 	_use_ticks_a = 2
 	taken = await _wait_until(func() -> bool: return sa.loadout.primary2 == 3, 3.0)
 	await _seconds(0.4)
 	var left: Array = _server._pickups.values()
 	check(taken and left.size() == 1 and left[0]["kind"] == 2 and _b._pickups.size() == 1, "both full: the shotgun takes the marksman rifle's place, which is left on the ground, and B sees the swap")
+	# (The ground cleared first: the marksman rifle at A's feet would be walked over into the free
+	# slot at once.)
+	for pid in _server._pickups.keys():
+		_server._remove_pickup(pid)
+		_server._rpc_pickup_remove.rpc(pid)
 	sa.respawn(sa.global_position)
 	await _seconds(0.3)
 	check(sa.loadout.primary == 0 and sa.loadout.primary2 == -1, "a respawn hands back the chosen kit")

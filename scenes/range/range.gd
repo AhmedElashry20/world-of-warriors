@@ -1030,6 +1030,8 @@ func _server_tick(dt: float) -> void:
 		if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
 			_remove_pickup(pid)
 			_rpc_pickup_remove.rpc(pid)
+	# (In every mode: it was the combat operation's only.)
+	_walk_over_ammo()
 	if tdm:
 		var started := tdm.tick(dt)
 		_tick_zone(dt, started)
@@ -1456,16 +1458,46 @@ func _take_ammo(p: NetPlayer, pid: int) -> bool:
 
 
 ## Server: anyone standing on an ammo box takes it (as PUBG's walking over ammo), each tick.
+## As PUBG's auto pick-up, also: a vest or helmet better than the one worn, and a long gun when a
+## long-gun slot is free (the first has nothing to fire, or there is no second) and it is not the
+## same gun as one carried. With both slots full a gun is still taken only with USE (it would
+## leave one on the ground); first-aid kits wait for USE too.
 func _walk_over_ammo() -> void:
 	for pid: int in _pickups.keys():
-		if not _pickups.has(pid) or int(_pickups[pid]["kind"]) != KIND_AMMO:
+		if not _pickups.has(pid):
+			continue
+		var kind := int(_pickups[pid]["kind"])
+		var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
+		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and not gun:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
+		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
+		# teammate kneeling by the fallen emptied it without a look.
+		if kind != KIND_AMMO and _by_a_crate(at):
+			continue
 		for id in players:
 			var p: NetPlayer = players[id]
-			if p.alive and not p.knocked and Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() < AMMO_REACH \
-					and absf(at.y - p.global_position.y) < 1.5 and _take_ammo(p, pid):
+			if not p.alive or p.knocked or Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() >= AMMO_REACH \
+					or absf(at.y - p.global_position.y) >= 1.5:
+				continue
+			if kind == KIND_AMMO:
+				if _take_ammo(p, pid):
+					break
+				continue
+			if gun:
+				var lo := p.loadout
+				if kind == lo.primary or kind == lo.primary2 or not (lo.primary_empty() or lo.primary2 < 0):
+					continue
+			if _server_pick_up(p, pid):
 				break
+
+
+## Server: a death crate lies within CRATE_REACH of `at`.
+func _by_a_crate(at: Vector3) -> bool:
+	for cid: int in _pickups:
+		if int(_pickups[cid]["kind"]) == KIND_CRATE and (_pickups[cid]["pos"] as Vector3).distance_to(at) < CRATE_REACH:
+			return true
+	return false
 
 
 ## Server: a death crate near `at` with nothing left round it goes.
@@ -2442,7 +2474,6 @@ func _tick_zone(dt: float, started: int) -> void:
 		plane = []
 		return
 	_tick_plane()
-	_walk_over_ammo()
 	_tick_knocked(dt)
 	# The last team with anyone alive wins the round (nobody left: a draw).
 	var alive := alive_per_team()
