@@ -3,6 +3,7 @@
 	"title": "story.m1.title",
 	"map": "riyadh",
 	"time": "sunset",
+	"allies": ["story.who.rashid", "story.who.rashid_man"],
 	"briefing": ["story.m1.brief1", "story.m1.brief2", "story.m1.brief3"],
 	"steps": [
 		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m1.obj1",

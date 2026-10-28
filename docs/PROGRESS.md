@@ -4249,3 +4249,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/pickup_model.png` (the pickup by the sedan, rendered on their own). In the street-walk run's frames no pickup came into view, so there is no street before/after.
 - Tests: unit 152/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The companions' names over their heads
+
+- Each mission names its two friendly soldiers (`"allies"` in its file; `StoryMission.allies`): Riyadh "Rashid" and "Rashid's man", Cairo "Hana" and "Rashid", Jeddah "Yasser" and "Rashid".
+  - The server sends their ids once the mission begins (`Range._rpc_story_friends`, `story_friends`).
+  - `StoryHud._draw_allies` writes the name over each head in light blue, within 60 m and in front of the camera, as the campaigns name their companions.
+- At first the names looked missing in the shrunk contact sheets. A debug print showed them drawn where the heads are; they were small (15 px), now 18 px.
+- Tests: the translation check covers the allies; run_story_tests checks the client knows who they are: 23/0 for each of the three missions.
+- Shot `docs/shots/story_ally_name.png` ("ياسر" over Yasser in Jeddah's lane).
+- Tests: unit 152/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 23/0, STORY m2 23/0, STORY m3 23/0; autoplay with --wow-touch PASS.

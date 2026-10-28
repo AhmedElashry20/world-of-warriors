@@ -54,6 +54,8 @@ func _run() -> void:
 	var began := await _wait_until(func() -> bool: return m.state == StoryMission.State.PLAYING and client.story_view.state == StoryMission.State.PLAYING, 3.0)
 	check(began, "Start on the client begins it")
 	check(d.friends.size() == 2, "Rashid's section is at the gate (%d)" % d.friends.size())
+	var named := await _wait_until(func() -> bool: return client.story_friends == d.friends, 2.0)
+	check(named and m.allies.size() == 2, "the client knows who they are, to name them (%s)" % [Array(m.allies)])
 	var heard := await _wait_until(func() -> bool: return not _lines.is_empty(), 4.0)
 	check(heard and String(_lines[0][0]) == "story.who.salem", "the client hears the first radio line, from Captain Salem")
 	check(client.story_target.distance_to(d.place("landmark_approach")) < 0.5, "the client's marker is on the way to the gate")

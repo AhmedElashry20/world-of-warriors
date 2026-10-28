@@ -222,6 +222,35 @@ func _play_next() -> void:
 ## A diamond over the step's place, with its distance; held at the screen's edge when off screen
 ## or behind.
 func _draw_marker() -> void:
+	_draw_allies()
+	_draw_place()
+
+
+## The allies' names over their heads (as the campaigns name their companions), within 60 m
+## and in front of the camera.
+const ALLY := Color("8fc4ec")
+func _draw_allies() -> void:
+	var m: StoryMission = session.get("story_view")
+	var p: NetPlayer = session.get("local_player")
+	if m == null or p == null or p.camera == null or m.state != StoryMission.State.PLAYING:
+		return
+	var ids: Array = session.get("story_friends")
+	var font := get_theme_default_font()
+	for i in mini(ids.size(), m.allies.size()):
+		var f: NetPlayer = session.players.get(ids[i])
+		if f == null or not f.alive:
+			continue
+		var at := f.global_position + Vector3(0, 2.15, 0)
+		if p.camera.is_position_behind(at) or at.distance_to(p.camera.global_position) > 60.0:
+			continue
+		var sp := p.camera.unproject_position(at)
+		var txt := tr(m.allies[i])
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18).x
+		_marker.draw_string_outline(font, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.85))
+		_marker.draw_string(font, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ALLY)
+
+
+func _draw_place() -> void:
 	var m: StoryMission = session.get("story_view")
 	var target: Vector3 = session.get("story_target")
 	var p: NetPlayer = session.get("local_player")

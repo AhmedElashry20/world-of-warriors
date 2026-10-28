@@ -3,6 +3,7 @@
 	"title": "story.m2.title",
 	"map": "cairo",
 	"time": "morning",
+	"allies": ["story.who.hana", "story.who.rashid"],
 	"briefing": ["story.m2.brief1", "story.m2.brief2", "story.m2.brief3"],
 	"steps": [
 		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m2.obj1",

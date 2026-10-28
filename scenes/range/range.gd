@@ -232,6 +232,8 @@ var story_target := Vector3.INF
 ## Clients, a story match: its places by name (start, landmark, landmark_approach, extract), for
 ## the briefing's map.
 var story_places := {}
+## Clients, a story match: the friendly soldiers' ids, in the order of the mission's allies.
+var story_friends: Array = []
 signal story_line(who: String, say: String)
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
@@ -2528,6 +2530,11 @@ func _rpc_story(id: String, state: Array, target: Vector3) -> void:
 	if story_view:
 		story_view.set_from_array(state)
 	story_target = target
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_story_friends(ids: Array) -> void:
+	story_friends = ids
 
 
 @rpc("authority", "call_local", "reliable")

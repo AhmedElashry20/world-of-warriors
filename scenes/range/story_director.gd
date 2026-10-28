@@ -158,6 +158,7 @@ func begin() -> void:
 		friends.append(id)
 	_enter_step()
 	_send()
+	session._rpc_story_friends.rpc(friends)
 
 
 func _enter_step() -> void:

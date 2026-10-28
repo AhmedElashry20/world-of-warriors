@@ -23,6 +23,8 @@ var map_name := ""
 ## The light it is played under (a TimeOfDay preset).
 var time_name := "noon"
 var briefing: PackedStringArray = []
+## The names over the friendly soldiers with the player (keys), in the order they join.
+var allies: PackedStringArray = []
 var steps: Array[Dictionary] = []
 ## Where the run is: the step, its progress (seconds held), seconds since it began, state.
 var index := 0
@@ -80,6 +82,8 @@ static func from_dict(d: Dictionary) -> StoryMission:
 	m.time_name = String(d.get("time", "noon"))
 	for b: Variant in d.get("briefing", []):
 		m.briefing.append(String(b))
+	for a: Variant in d.get("allies", []):
+		m.allies.append(String(a))
 	for s: Variant in d.get("steps", []):
 		if s is Dictionary and String((s as Dictionary).get("kind", "")) in KINDS:
 			m.steps.append(s)

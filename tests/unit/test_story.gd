@@ -25,6 +25,7 @@ func test_every_text_is_translated() -> void:
 func _translated(m: StoryMission) -> void:
 	var keys: Array[String] = [m.title_key]
 	keys.append_array(Array(m.briefing))
+	keys.append_array(Array(m.allies))
 	for s in m.steps:
 		keys.append(String(s["objective"]))
 		for l: Dictionary in s.get("lines", []):
