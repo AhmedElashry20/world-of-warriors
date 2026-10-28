@@ -347,6 +347,11 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 	if killer != victim and killer != 0:
 		row.add_child(_feed_name(killer, m.team_of(killer) == mine))
 	var with: String = session.get("last_kill_with") if session.get("last_kill_with") != null else ""
+	# A weapon from the owner's list draws its category's icon.
+	for d: WeaponData in session.get("weapon_datas") if session.get("weapon_datas") != null else []:
+		if d.id == with:
+			with = d.icon_id()
+			break
 	var icon := Control.new()
 	icon.custom_minimum_size = Vector2(46, 20) if WeaponIcon.has(with) else Vector2(14, 20)
 	icon.draw.connect(func() -> void:

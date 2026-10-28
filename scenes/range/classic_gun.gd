@@ -128,13 +128,13 @@ class MagDriver extends Node3D:
 		skeleton.set_bone_pose_scale(bone, Vector3.ONE if is_visible_in_tree() else Vector3.ONE * 0.001)
 
 
-## Weapon `id` (FOR_WEAPON) lying under `root`: its muzzle along -Z, centred, a long gun at most
-## 0.9 m (as in the hands); a marksman's with its scope.
-static func on_ground(root: Node3D, id: String) -> void:
+## Weapon model `model` (NAMES) lying under `root`: its muzzle along -Z, centred, a long gun at
+## most 0.9 m (as in the hands); `scoped`, with its scope.
+static func on_ground(root: Node3D, model: String, scoped := false) -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	holder.rotation.y = PI
-	var gun := instantiate(FOR_WEAPON[id])
+	var gun := instantiate(model)
 	holder.add_child(gun)
 	var length := length(gun)
 	if length > 0.9:
@@ -146,7 +146,7 @@ static func on_ground(root: Node3D, id: String) -> void:
 		box = b if first else box.merge(b)
 		first = false
 	holder.position -= box.get_center()
-	if id == "dmr":
+	if scoped:
 		var mount: Variant = bone_at(gun, "ATTACH_SCOPE", root)
 		if mount != null:
 			Viewmodel.build_scope(root, (mount as Transform3D).origin + Vector3(0.0, 0.04, 0.0))

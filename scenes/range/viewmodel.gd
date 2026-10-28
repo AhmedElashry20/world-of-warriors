@@ -75,6 +75,11 @@ const SPRING_STEP := 1.0 / 120.0
 var _root: Node3D
 var _kits: Array[Dictionary] = []
 var _slot := 0
+## The weapon (catalog index) in the hands: its kit is _slot.
+var _held := 0
+## Kits built for the owner's list, by model (and "|scope"): a weapon's kit is made the first time
+## it is in the hands.
+var _model_kits := {}
 var _hip_rot := HIP_ROT
 var _mag: Node3D
 ## Shotgun: the pump (slides after each shot) and its rest place; null for other weapons.
@@ -160,16 +165,13 @@ func _ready() -> void:
 	_build_shotgun()
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_pump = null
+	_model_kits = {"carbine": 0, "1911": 1, "M14|scope": 2, "Shotgun": 3}
 	_root = _kits[0]["root"]
 	_build_flash()
 	_build_arms()
 	_use(0)
 	position = _hip_pose
-	for mi in find_children("*", "MeshInstance3D", true, false):
-		# The rifle and arms would shadow the view; they cast none.
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# On their own layer too (still seen by the camera), for the fill light below.
-		(mi as MeshInstance3D).layers |= VIEWMODEL_LAYER
+	_dress(self)
 	# A soft fill light from above and to the right that lights only the weapon and hands, as the
 	# console shooters light theirs: in a building's shade the weapon was a black shape.
 	# (A point light close by, short of reach: a directional one kept to their layer lit nothing
@@ -328,8 +330,9 @@ func fire(data: WeaponData, ads: float) -> void:
 func update_pose(player: NetPlayer, dt: float) -> void:
 	_step_cases(dt)
 	var w := player.weapon
-	if player.loadout.held_index() != _slot:
-		_use(player.loadout.held_index())
+	if player.loadout.held_index() != _held:
+		_held = player.loadout.held_index()
+		_use(_kit_index(_held, w.data))
 	# 1 the moment a switch starts, 0 once the weapon is up.
 	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
@@ -913,6 +916,41 @@ func _build_pistol() -> void:
 	# The slide's port, on the right just ahead of the rear sight.
 	_port = sight + Vector3(0.012, -0.012, -0.045)
 	_case_kind = "pistol"
+
+
+## The meshes under `node`: the rifle and arms would shadow the view, so they cast none; and on their
+## own layer too (still seen by the camera), for the fill light.
+func _dress(node: Node) -> void:
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(mi as MeshInstance3D).layers |= VIEWMODEL_LAYER
+
+
+## The kit of weapon `index` (`data`): the four built-in ones are kits 0-3; one from the owner's
+## list uses its model's, made now if it is the first.
+func _kit_index(index: int, data: WeaponData) -> int:
+	if index < 4 or data == null or data.model == "":
+		return index
+	var key := data.model + ("|scope" if data.scope else "")
+	if _model_kits.has(key):
+		return _model_kits[key]
+	if data.model == "carbine":
+		return 2 if data.scope else 0
+	var keep := {"root": _root, "muzzle": _muzzle}
+	_root = Node3D.new()
+	add_child(_root)
+	var pistol := data.category == "pistol"
+	_build_classic(data.model, data.scope, pistol)
+	if pistol:
+		_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
+	else:
+		_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_dress(_root)
+	_root.visible = false
+	_root = keep["root"]
+	_muzzle = keep["muzzle"]
+	_model_kits[key] = _kits.size() - 1
+	return _kits.size() - 1
 
 
 ## Everything that differs per weapon, captured after its _build_*: the root, poses, hand places

@@ -381,6 +381,9 @@ func _ready() -> void:
 	cfg = GameState.config if GameState.config else BalanceConfig.new()
 	for path: String in WEAPONS:
 		weapon_datas.append(load(path))
+	# Then the owner's list (WeaponCatalog): its firearms we have models for, after the four
+	# built-in ones (whose places, 0 the rifle and 1 the pistol, the rest of the game counts on).
+	weapon_datas.append_array(WeaponCatalog.weapons())
 	if mode == "":
 		var l: Dictionary = GameState.net_launch
 		mode = String(l.get("mode", "host"))
@@ -1642,10 +1645,11 @@ func _pickup_visual(kind: int) -> Node3D:
 	if kind in ITEM_KINDS:
 		_kit_visual(root, kind)
 		return root
-	if weapon_datas[kind].id == "shotgun":
+	var data := weapon_datas[kind]
+	if data.id == "shotgun" or data.model == "Shotgun":
 		ShotgunModel.build(root)
-	elif ClassicGun.FOR_WEAPON.has(weapon_datas[kind].id):
-		ClassicGun.on_ground(root, weapon_datas[kind].id)
+	elif ClassicGun.FOR_WEAPON.has(data.id) or data.model in ClassicGun.NAMES:
+		ClassicGun.on_ground(root, String(ClassicGun.FOR_WEAPON.get(data.id, data.model)), data.scope)
 	else:
 		var built := Viewmodel.build_rifle(root, 0.84)
 		if weapon_datas[kind].scope:

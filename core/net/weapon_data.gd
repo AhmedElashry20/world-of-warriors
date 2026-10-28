@@ -6,6 +6,13 @@ extends Resource
 
 @export var id := "rifle"
 @export var name_key := "weapon.rifle"
+## From the owner's weapon list (WeaponCatalog): its category, the level that opens it, the model
+## it is drawn with (ClassicGun's name, "carbine", "Shotgun"; "" the built-in weapon's own), and
+## the icon it shows (a built-in weapon's id; "" its own id).
+@export var category := ""
+@export var unlock_level := 1
+@export var model := ""
+@export var icon := ""
 
 @export_group("Damage")
 @export var damage := 25.0
@@ -67,6 +74,10 @@ extends Resource
 @export var kick_back := 0.045
 @export var kick_rot := 4.0
 @export var camera_punch := 0.6
+
+
+func icon_id() -> String:
+	return icon if icon != "" else id
 
 
 func sound_kind() -> String:

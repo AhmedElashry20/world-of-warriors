@@ -477,3 +477,103 @@ story.overrun,Get back! It falls in %d s,ارجع! الموقع هيقع خلا�
 story.m2.obj_plant,Set the last charge by the door [hold use],حط آخر شحنة جنب الباب [اضغط مطولًا على الاستخدام]
 story.m2.l_plant,"One left, by the door. Hold it there till it's set.",فاضل واحدة، جنب الباب. امسكها هناك لحد ما تتركب.
 story.planting,Setting: %d s,بيتركب: %d ث
+weapon.ar_01,Falcon,صقر
+weapon.ar_02,Tiger,نمر
+weapon.ar_03,Thunder,رعد
+weapon.ar_04,Storm,عاصفة
+weapon.ar_05,Cheetah,فهد
+weapon.ar_06,Wolf,ذئب
+weapon.ar_07,Lightning,برق
+weapon.ar_08,Hurricane,إعصار
+weapon.ar_09,Desert Sword,سيف الصحراء
+weapon.ar_10,The Guard,الحارس
+weapon.ar_11,The Breaker,الكاسر
+weapon.ar_12,Peregrine,الشاهين
+weapon.ar_13,The Mountain,الجبل
+weapon.ar_14,The Valley,الوادي
+weapon.ar_15,The Eagle,النسر
+weapon.ar_16,The Knight,الفارس
+weapon.ar_17,The Lion,الليث
+weapon.ar_18,The Scorpion,العقرب
+weapon.smg_01,Hornet,زنبور
+weapon.smg_02,Wasp,دبور
+weapon.smg_03,Bee,نحلة
+weapon.smg_04,Ghost,شبح
+weapon.smg_05,Shadow,ظل
+weapon.smg_06,Arrow,سهم
+weapon.smg_07,Flash,ومضة
+weapon.smg_08,Bullet,رصاصة
+weapon.smg_09,Cat,قط
+weapon.smg_10,Fox,ثعلب
+weapon.smg_11,Mongoose,نمس
+weapon.smg_12,Mantis,سرعوف
+weapon.smg_13,Spark,شرارة
+weapon.smg_14,Whirl,دوامة
+weapon.snp_01,The Hunter,الصياد
+weapon.snp_02,Hawkeye,عين الصقر
+weapon.snp_03,Horizon,الأفق
+weapon.snp_04,The Summit,الشاهق
+weapon.snp_05,Silence,الصمت
+weapon.snp_06,The Star,النجم
+weapon.snp_07,The Peak,القمة
+weapon.snp_08,The Raven,الغراب
+weapon.snp_09,The Watchtower,المرصد
+weapon.snp_10,Cobra,الكوبرا
+weapon.dmr_01,The Marksman,الرامي
+weapon.dmr_02,The Judge,الحكم
+weapon.dmr_03,The Precise,الدقيق
+weapon.dmr_04,The Lance,الرمح
+weapon.dmr_05,The Ruler,المسطرة
+weapon.dmr_06,The Decider,الفيصل
+weapon.dmr_07,The Blade,المهند
+weapon.dmr_08,The Cleaver,البتار
+weapon.sg_01,Earthquake,الزلزال
+weapon.sg_02,The Cannon,المدفع
+weapon.sg_03,The Roarer,الهادر
+weapon.sg_04,Thunderbolt,الصاعقة
+weapon.sg_05,The Smasher,الكسار
+weapon.sg_06,Volcano,البركان
+weapon.sg_07,The Hauler,الجرار
+weapon.sg_08,The Flood,الطوفان
+weapon.sg_09,The Strike,الضربة
+weapon.sg_10,The Wrecker,الهدام
+weapon.lmg_01,The Wall,الجدار
+weapon.lmg_02,The Tank,الدبابة
+weapon.lmg_03,The Rain,المطر
+weapon.lmg_04,The Fort,الحصن
+weapon.lmg_05,The Giant,العملاق
+weapon.lmg_06,The Mill,الطاحونة
+weapon.lmg_07,The Torrent,السيل
+weapon.lmg_08,The Cliff,الجرف
+weapon.pst_01,The Companion,الرفيق
+weapon.pst_02,The Dagger,الخنجر
+weapon.pst_03,The Loyal,الوفي
+weapon.pst_04,The Little One,الصغير
+weapon.pst_05,The Protector,الحامي
+weapon.pst_06,The Palm,الكف
+weapon.pst_07,The Faithful,الأمين
+weapon.pst_08,The Shield,الدرع
+weapon.pst_09,The Decisive,الحاسم
+weapon.pst_10,The Shot,الطلقة
+weapon.pst_11,The Steady,الثابت
+weapon.pst_12,The Visitor,الزائر
+weapon.lch_01,Inferno,الجحيم
+weapon.lch_02,The Rocket,الصاروخ
+weapon.lch_03,The Launcher,القاذف
+weapon.lch_04,Catapult,المنجنيق
+weapon.mel_01,Combat knife,سكين قتال
+weapon.mel_02,Dagger,خنجر
+weapon.mel_03,Cleaver,ساطور
+weapon.mel_04,Axe,فأس
+weapon.mel_05,Hammer,مطرقة
+weapon.mel_06,Sword,سيف
+weapon.mel_07,Fighting stick,عصا قتال
+weapon.mel_08,Spear,رمح
+weapon.thr_01,Frag grenade,قنبلة شظايا
+weapon.thr_02,Smoke grenade,قنبلة دخان
+weapon.thr_03,Stun grenade,قنبلة صاعقة
+weapon.thr_04,Fire bottle,مولوتوف
+weapon.thr_05,Sticky grenade,قنبلة لاصقة
+weapon.thr_06,Gas grenade,قنبلة غاز
+weapon.thr_07,Land mine,لغم أرضي
+weapon.thr_08,Air-support flare,قنبلة إشارة

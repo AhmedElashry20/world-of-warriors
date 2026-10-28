@@ -4400,3 +4400,32 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots: `docs/shots/pistol_dmr_classic_before_after.png` (aimed and from the side; before above, after below), `docs/shots/classic_weapons_gallery.png`.
 - Tests: unit 155/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The owner's list of 100 weapons in the game
+
+- The owner sent his list of 100 weapons (a spreadsheet): Arabic names, codes, category, damage, range, rounds a minute, magazine, reload, handling, damage a second, the level that opens each, and the free pack suggested for its model.
+- `tools/weapons/import_catalog.py` turns it into `data/weapons/catalog.json`:
+  - each row gets an English name (`EN_NAMES`) and the nearest realistic model we have (`MODEL_FOR`);
+  - the row's "real kind" is kept as a note only, never shown.
+  - 80 rows have a model; the light machine guns, launchers and melee weapons (20) wait for theirs.
+- The 100 names in both languages (`weapon.<code>` in strings.csv).
+- `WeaponCatalog` (core/weapons/, new) makes a weapon of each firearm row we can draw:
+  - the category's built-in weapon is the template (how it kicks, spreads, aims, sounds); the list's numbers are put on it;
+  - its falloff is moved in proportion to the listed range, handling scales spread and aim and draw times, machine pistols fire on their own, sub-machine guns sound as pistols.
+  - **72 in the game:** 18 assault rifles, 14 sub-machine guns, 10 sniper rifles, 8 marksman rifles, 10 shotguns, 12 pistols.
+- `WeaponData`: category, unlock_level, model, icon (`icon_id()`: the category's icon in the weapon bar, nearby list and kill feed).
+- `Range.weapon_datas`: the four built-in weapons first (their places the game counts on), then the list's. Loot draws from them all.
+- **In the hands:** `Viewmodel._kit_index` makes a list weapon's kit from its model the first time it is held, and keeps it per model (and scope), so not all are built at spawn.
+- **On the ground:** `ClassicGun.on_ground(model, scoped)`.
+- `tools/viewmodel_preview.gd` takes a list code (ar_01 ...).
+- Unit tests (test_weapon_catalog):
+  - 100 rows, codes their own, both names, the categories as in the list's summary;
+  - its damage a second matches damage × rate;
+  - the playable ones usable and named; the templates unchanged.
+- Shot `docs/shots/catalog_weapons_in_hands.png`: Falcon (AK), Hornet (MP5-like), Wasp (Mac-like) at the hip, The Hunter (bolt sniper) aimed; and from the side.
+- **Not yet:**
+  - the unlock levels are kept but nothing locks;
+  - the throwables and placed charges (models downloaded: Guns & Explosives, CC0, kept out of the repo until used);
+  - third-person soldiers still show the carbine.
+- Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
