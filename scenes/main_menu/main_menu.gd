@@ -32,7 +32,13 @@ func _ready() -> void:
 ## lit place; the profile top left, settings and language top right; the modes down the right;
 ## the chosen mode and map, and a big "Go", bottom left; the warrior's life (new / continue) and
 ## the full online list on the left. Laid out left to right in both languages, as theirs are.
-const LOBBY_MODES := [["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
+const LOBBY_MODES := [["training", "mode.training"], ["story", "mode.story"], ["tdm", "mode.tdm"], ["op", "mode.op"], ["cp", "mode.cp"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"]]
+## The owner's five modes, as the lobby's cards (id, title, one line under it): training; the
+## battle (PUBG's: the plane, the drop, the circle); team against team (its kinds chosen under it:
+## TEAM_KINDS); the war of armies (not built yet: shown, locked); the story.
+const LOBBY_CARDS := [["training", "mode.training", "mode.training_line"], ["op", "mode.battle", "mode.battle_line"],
+	["team", "mode.team", "mode.team_line"], ["war", "mode.war", "mode.war_line"], ["story", "mode.story", "mode.story_line"]]
+const TEAM_KINDS := [["tdm", "mode.tdm"], ["dom", "mode.dom"], ["kc", "mode.kc"], ["hp", "mode.hp"], ["cp", "mode.cp"]]
 var _chosen: Label
 var _go: Button
 
@@ -86,7 +92,7 @@ func _build() -> void:
 
 	# The right: settings and language at the top, the modes under them, the version at the foot.
 	var right := UIKit.vbox(8)
-	right.custom_minimum_size.x = 250
+	right.custom_minimum_size.x = 310
 	cols.add_child(right)
 	var tools := UIKit.hbox(8)
 	tools.alignment = BoxContainer.ALIGNMENT_END
@@ -102,15 +108,22 @@ func _build() -> void:
 	right.add_child(gap)
 	right.add_child(UIKit.label("lobby.modes", &"Eyebrow"))
 	var group := ButtonGroup.new()
-	for pair: Array in LOBBY_MODES:
-		var mode_id: String = pair[0]
-		var b := UIKit.button(pair[1], func() -> void:
-			Settings.set_value("lobby_mode", mode_id), &"Ghost")
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = Settings.lobby_mode == mode_id
-		b.alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
-		right.add_child(b)
+	# Team against team: which kind, right under its card while it is chosen.
+	_team_kinds = UIKit.hbox(4)
+	var kinds := ButtonGroup.new()
+	for pair: Array in TEAM_KINDS:
+		var kind: String = pair[0]
+		var k := UIKit.button(pair[1], func() -> void: Settings.set_value("lobby_mode", kind), &"Ghost")
+		k.toggle_mode = true
+		k.button_group = kinds
+		k.button_pressed = Settings.lobby_mode == kind
+		k.add_theme_font_size_override("font_size", 13)
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_team_kinds.add_child(k)
+	for card: Array in LOBBY_CARDS:
+		right.add_child(_mode_card(card, group))
+		if card[0] == "team":
+			right.add_child(_team_kinds)
 	right.add_child(UIKit.spacer())
 	right.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")) + " · Milestone B", &"Caption", false))
 	# The open panel (settings, saves, the full list) over everything, in the middle: in the row it
@@ -181,7 +194,56 @@ func _next_map() -> void:
 
 
 func _go_now() -> void:
+	if Settings.lobby_mode == "training":
+		_launch_range("host", "", "range")
+		return
 	_launch_range("host", "", Settings.lobby_map, Settings.lobby_mode)
+
+
+var _team_kinds: HBoxContainer
+
+
+## The card of mode `card` ([id, title, line]): its title big, its line under it; the war's
+## locked ("soon"). Chosen, it sets the lobby's mode (team: its first kind unless one is on).
+func _mode_card(card: Array, group: ButtonGroup) -> Button:
+	var id: String = card[0]
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_group = group
+	b.custom_minimum_size = Vector2(250, 58)
+	b.button_pressed = _card_of(Settings.lobby_mode) == id
+	b.disabled = id == "war"
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 12 if side in ["left", "right"] else 6)
+	b.add_child(UIKit.full_rect(pad))
+	var box := UIKit.vbox(0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(box)
+	var title := UIKit.label(card[1], &"Body")
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_font_size_override("font_size", 19)
+	var line := UIKit.label(tr("mode.soon") if id == "war" else tr(card[2]), &"Caption", false)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for l: Label in [title, line]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(l)
+	b.pressed.connect(func() -> void:
+		if id == "team":
+			if not Settings.lobby_mode in TEAM_KINDS.map(func(p: Array) -> String: return p[0]):
+				Settings.set_value("lobby_mode", "tdm")
+		else:
+			Settings.set_value("lobby_mode", id))
+	return b
+
+
+## The card a lobby mode belongs to.
+static func _card_of(mode: String) -> String:
+	for pair: Array in TEAM_KINDS:
+		if pair[0] == mode:
+			return "team"
+	return mode
 
 
 ## The story mission the lobby's Story plays: the one chosen if it is open, else the next not done.
@@ -216,6 +278,12 @@ func _refresh() -> void:
 	_chosen.text = "%s · %s" % [tr(mode_key), _story_title()] if Settings.lobby_mode == "story" else "%s · %s" % [tr(mode_key), _map_name(Settings.lobby_map)]
 	if _map_btn:
 		_map_btn.text = tr("lobby.mission_next") if Settings.lobby_mode == "story" else tr("lobby.map_next")
+		# Training is on the range: no map to choose.
+		_map_btn.visible = Settings.lobby_mode != "training"
+	if Settings.lobby_mode == "training":
+		_chosen.text = tr("mode.training")
+	if _team_kinds:
+		_team_kinds.visible = _card_of(Settings.lobby_mode) == "team"
 	var any_ok := false
 	for s in GameState.saves.list_slots():
 		any_ok = any_ok or s["ok"]

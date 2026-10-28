@@ -4486,3 +4486,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Owner: a list of 27 Gemini prompts (camo fabrics, screens, mode cards, icons, walls, signs) written to ~/Downloads/طلبات_جيميناي_عالم_المحاربين.txt, with what Gemini cannot make and where it comes from.
 - Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The lobby's five modes (the owner's list)
+
+- The owner asked for five modes: training, a PUBG-like battle, team against team, the war of armies, and one of my own (the story).
+- The lobby's seven-name mode list is now five cards (`LOBBY_CARDS`), each a title with one line under it:
+  - التدريب / Training: the range (Go starts it there; no map button);
+  - معركة البقاء / Battle: the combat operation, with the plane, the drop and the circle;
+  - فريق ضد فريق / Team against team: its kinds in a row right under it while chosen (`TEAM_KINDS`: team match, Domination, Kill Confirmed, Hardpoint, Landmark);
+  - الحرب / War: shown, locked, "Soon" (not built);
+  - القصة / Story.
+- Lobby mode "training" is new; the old mode ids stay as they were (the team card's kinds are them).
+- The column is a fixed 310 px: without the kinds row it was narrower.
+- Shot `docs/shots/lobby_five_modes_before_after.png` (before above, after below; NIMR in the middle).
+- Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

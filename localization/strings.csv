@@ -577,3 +577,13 @@ weapon.thr_05,Sticky grenade,قنبلة لاصقة
 weapon.thr_06,Gas grenade,قنبلة غاز
 weapon.thr_07,Land mine,لغم أرضي
 weapon.thr_08,Air-support flare,قنبلة إشارة
+mode.training,Training,التدريب
+mode.training_line,"The range: targets, weapons, practice",ميدان الرماية: أهداف وأسلحة وتمرين
+mode.battle,Battle,معركة البقاء
+mode.battle_line,"Drop from the plane, loot, the circle closes",انزل من الطيارة، اجمع، والدايرة بتقفل
+mode.team,Team against team,فريق ضد فريق
+mode.team_line,"Team match, Domination, and more",مباراة فرق، سيطرة، وغيرهم
+mode.war,War,الحرب
+mode.war_line,Armies occupy the city,جيوش بتحتل المدينة
+mode.story_line,"The missions: Riyadh, Cairo, Jeddah",المهمات: الرياض، القاهرة، جدة
+mode.soon,Soon,قريبًا
