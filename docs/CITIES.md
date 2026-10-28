@@ -5,7 +5,7 @@ Six real districts, each under its real name, built from open map data:
 | Map key    | City      | District        | Style       |
 |------------|-----------|-----------------|-------------|
 | `riyadh`   | الرياض     | الديرة (Al-Dirah, Al Masmak) | Najdi |
-| `jeddah`   | جدة        | البلد (Al-Balad, Historic Jeddah) | Gulf (for now) |
+| `jeddah`   | جدة        | البلد (Al-Balad, Historic Jeddah) | Hijazi |
 | `cairo`    | القاهرة    | شارع المعز (Al-Muizz Street) | Cairene |
 | `damascus` | دمشق       | دمشق القديمة (Old City)     | Damascene |
 | `dubai`    | دبي        | الفهيدي (Al Fahidi)         | Gulf |
@@ -67,4 +67,5 @@ PBF reader: no library, no network. Then `import_city.py jeddah <dir>/osm.json <
   marks the Al-Shafi'i Mosque, which the data tags only as an attraction.
 - Its landmark is the Matbouli House Museum: historic houses rank after forts, palaces, khans and
   souqs, so the other cities keep theirs.
-- Still "gulf" style: the coral-stone walls and the wooden rawasheen bays are to come.
+- "Hijazi" style: white plaster fallen off in patches over the coral stone, and the rawasheen, wide
+  wooden bays up two floors at a time, each house's painted its own colour.

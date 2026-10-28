@@ -404,6 +404,11 @@ func _style_materials() -> Dictionary:
 		"gulf":
 			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(0.97, 0.93, 0.85)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
+		# Historic Jeddah: white plaster fallen off in patches over the coral stone (manqabi)
+		# under it, paved lanes.
+		"hijazi":
+			return {"wall": MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"),
+				"stone": MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
@@ -1562,7 +1567,7 @@ func _finial(st: SurfaceTool, at: Vector3, size: float) -> void:
 ## shutters; Cairo and Damascus are taller; modern towers get bands of glass.
 const WINDOWS := {
 	"najdi": [0.7, 0.8, 1.5, 3.6], "gulf": [0.9, 1.3, 0.9, 3.2], "cairene": [1.0, 1.7, 0.8, 3.0],
-	"damascene": [0.9, 1.5, 0.9, 3.2], "gulf_modern": [2.6, 2.0, 0.6, 3.0],
+	"damascene": [0.9, 1.5, 0.9, 3.2], "gulf_modern": [2.6, 2.0, 0.6, 3.0], "hijazi": [0.9, 1.6, 0.8, 3.0],
 }
 
 
@@ -1652,6 +1657,14 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				# lattice bay standing out from the wall.
 				if style in ["cairene", "damascene"] and f >= 1 and k % 2 == 0 and floors >= 2:
 					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
+					continue
+				# Jeddah: the rawasheen, wide wooden bays up two floors at a time, each house's
+				# painted its own colour (brown, green, teal, blue), on the floors above the ground.
+				if style == "hijazi" and f >= 1 and f % 2 == 1 and k % 2 == 0 and floors >= 2:
+					var hb := posmod(hash(Vector2i(roundi(poly[0].x), roundi(poly[0].y))), ROSHAN_COLOURS.size())
+					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.4, minf(floor_h * 2.0 - 0.5, h - y0 - 0.2), ROSHAN_COLOURS[hb], 2.0)
+					continue
+				if style == "hijazi" and f >= 2 and f % 2 == 0 and k % 2 == 0:
 					continue
 				# An open upstairs window is a real hole in the wall (see _extrude_open): nothing drawn.
 				if open_upper and f == 1 and i != longest:
@@ -1939,7 +1952,7 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 
 
 ## The direction of Mecca (degrees clockwise from north) from each style's city.
-const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0}
+const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0, "hijazi": 103.0}
 
 ## A great mosque is built on its footprint's rectangle (see _great_rect): the footprint in the
 ## data becomes that rectangle before anything else uses it, so streets, spawns, routes and the
@@ -2258,10 +2271,10 @@ func _wind_tower(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2
 
 ## A mashrabiya: a closed wooden bay `height` tall standing 0.45 m out from the wall, its face a
 ## dark lattice (a darker panel inside a wooden frame).
-func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float) -> void:
-	var wood := Color(0.36, 0.24, 0.14)
+## Jeddah's rawasheen colours: dark wood, green, teal, blue.
+const ROSHAN_COLOURS := [Color(0.36, 0.24, 0.14), Color(0.2, 0.33, 0.24), Color(0.16, 0.36, 0.38), Color(0.2, 0.28, 0.42)]
+func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float, wood := Color(0.36, 0.24, 0.14), width := 1.5) -> void:
 	var depth := 0.45
-	var width := 1.5
 	# Front, then the two sides and the top and bottom of the bay.
 	_opening(st, at + out * depth, dir, out, width, y0, height, wood)
 	_opening(st, at + out * (depth + 0.01), dir, out, width - 0.3, y0 + 0.2, height - 0.4, Color(0.13, 0.09, 0.06))
@@ -2438,7 +2451,7 @@ func _walls() -> void:
 func _streets() -> void:
 	var paved := MapKit.pbr("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72))
 	var road := MapKit.pbr("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42))
-	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf"]
+	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
 	marks.roughness = 0.6
@@ -2531,7 +2544,7 @@ func _water() -> void:
 func _street_props() -> void:
 	_tint = Color.WHITE
 	var style := String(data.get("style", ""))
-	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15}.get(style, 0.4) as float
+	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3}.get(style, 0.4) as float
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var body := StaticBody3D.new()
@@ -2623,7 +2636,7 @@ func _street_props() -> void:
 ## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
 ## fewer tufts on lower graphics settings. Returns where they stand.
 func _grass() -> Array[Transform3D]:
-	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4}.get(String(data.get("style", "")), 0.4) as float
+	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25}.get(String(data.get("style", "")), 0.4) as float
 	# (The Settings autoload looked up when built, not named: a test that names CityMap compiles
 	# this script before the autoloads exist, and the name broke the whole script there.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null

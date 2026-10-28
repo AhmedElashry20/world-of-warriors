@@ -38,9 +38,10 @@ CITIES = {
     "abudhabi": {"city": "Abu Dhabi", "city_ar": "أبوظبي", "district": "Qasr Al Hosn", "district_ar": "قصر الحصن",
                  "bbox": (24.4790, 54.3500, 24.4860, 54.3600), "style": "gulf_modern", "levels": 6},
     # Historic Jeddah: from the owner's own Geofabrik extract (tools/maps/pbf_extract.py), its
-    # OpenStreetMap buildings only (no footprint tile downloaded); tall coral-stone houses.
+    # OpenStreetMap buildings only (no footprint tile downloaded); tall coral-stone houses with
+    # wooden rawasheen bays ("hijazi").
     "jeddah": {"city": "Jeddah", "city_ar": "جدة", "district": "Al-Balad", "district_ar": "البلد",
-               "bbox": (21.4815, 39.1825, 21.4895, 39.1915), "style": "gulf", "levels": 4},
+               "bbox": (21.4815, 39.1825, 21.4895, 39.1915), "style": "hijazi", "levels": 4},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an

@@ -156,3 +156,12 @@ The owner approved CC0 downloads from Poly Haven for one Riyadh street at the be
 | `assets/models/old_tyre/` | Old Tyre (2,880 tris, 1k textures) | MP | https://polyhaven.com/a/old_tyre |
 | `assets/models/trashbag/` | Trashbag (4,482 tris, 1k textures) | Benny Weimer | https://polyhaven.com/a/trashbag |
 | `assets/models/cardboard_box_01/` | Cardboard Box 01 (16,952 tris, 1k textures) | Rahul Chaudhary | https://polyhaven.com/a/cardboard_box_01 |
+
+## Poly Haven, Historic Jeddah's walls (CC0 1.0), downloaded 2026-10-28
+
+Under the owner's CC0 approval for Poly Haven. Used by the "hijazi" style in `CityMap._style_materials`: white plaster fallen off in patches over the coral stone.
+
+| Folder | Asset | Authors | Source |
+|---|---|---|---|
+| `assets/textures/white_rough_plaster/` | White Rough Plaster, 1K/2K PBR (Jeddah's white plaster) | Rob Tuytel | https://polyhaven.com/a/white_rough_plaster |
+| `assets/textures/plaster_stone_wall_02/` | Plaster Stone Wall 02, 1K/2K PBR (the coral stone, manqabi, under it) | Charlotte Baglioni | https://polyhaven.com/a/plaster_stone_wall_02 |

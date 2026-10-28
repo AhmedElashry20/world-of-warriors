@@ -4176,3 +4176,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 150/0, CITY 158/0 (six cities), FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH jeddah 25/0, MATCH riyadh 25/0, OP 44/0, OP jeddah 44/0,
   BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, CP jeddah 10/0, CP riyadh 11/0, STORY 22/0;
   autoplay with --wow-touch PASS.
+
+### Oct 28 — Jeddah's own look: white plaster over coral stone, and the rawasheen
+
+- Style **"hijazi"** (`data/maps/jeddah.json`, `import_city.py`):
+  - **Walls:** white rough plaster fallen off in patches over the coral stone (manqabi), by the same worn-plaster system as the Najdi walls. Two CC0 Poly Haven textures (white_rough_plaster, plaster_stone_wall_02; credited in docs/ASSETS.md). Paved lanes.
+  - **The rawasheen** (`_mashrabiya(..., wood, width)` now takes a colour and a width): wide (2 m) wooden bays up two floors at a time, on the floors above the ground, on every other window. Each house's is painted its own colour (`ROSHAN_COLOURS`: dark wood, green, teal, blue).
+  - Mosques face Makkah from Jeddah (QIBLA 103°); palms and grass a little sparser; lanes as in the other old towns.
+- Shot: `docs/shots/jeddah_hijazi_before_after.png` (same views, gulf look left, hijazi right).
+- Tests: unit 150/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH jeddah 25/0, OP 44/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, CP jeddah 10/0, STORY 22/0; autoplay with --wow-touch PASS.
