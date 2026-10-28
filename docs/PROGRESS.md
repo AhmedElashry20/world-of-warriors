@@ -4212,3 +4212,9 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots: `docs/shots/story_briefing_map.png` (Riyadh's Masmak and its square; Jeddah's lanes round the Matbouli house), `docs/shots/story_briefing_map_unclipped.png` (the first draw).
 - Tests: unit 150/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m3 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The crawl clip: left for the owner to fetch
+
+- Quaternius' Universal Animation Library (CC0; its free Standard pack has crawling) is on itch.io behind its "name your own price" purchase flow, even at $0.
+- Not scripted: a purchase flow is the owner's to go through, not mine.
+- Asked the owner to download `Universal Animation Library[Standard].zip` (15 MB) from https://quaternius.itch.io/universal-animation-library into ~/Downloads. The crawl will be fitted to the soldier from there, replacing the code-made `ProneCrawl`.
