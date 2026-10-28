@@ -103,17 +103,31 @@ func _run() -> void:
 	foe.global_position = server._team_spawn(m.team_of(foe_id))
 	server.bots_passive = false
 	server.bots_hold_fire = true
+	# (The time allowed grows with the walk: a modern district's landmark, a tower at its edge,
+	# is 400 m from a spawn; the old quarters' are 100-200 m. Twice the walk at a run, and more.)
+	var walk := 0.0
+	for t in 2:
+		var spawn_at: Vector3 = server._team_spawn(t)
+		# Along the streets (Al-Olaya's big blocks: 106 m as the crow flies, a long way round).
+		var way: Array = (server.map as CityMap).route(spawn_at, Vector3(zone.x, 0.0, zone.y)) if server.map is CityMap else []
+		var length := 0.0
+		var prev := spawn_at
+		for q: Vector3 in way:
+			length += prev.distance_to(q)
+			prev = q
+		walk = maxf(walk, maxf(length, Vector2(spawn_at.x, spawn_at.z).distance_to(zone)))
+	var allowed := maxf(60.0 if lm.get("balanced", true) else 90.0, walk * 2.0 / 3.6 + 30.0)
 	var reached := await _wait_until(func() -> bool:
 		for id in server.players:
 			var o: Node = server.players[id]
 			if id < 0 and o.alive and Vector2(o.global_position.x, o.global_position.z).distance_to(zone) < Hardpoint.RADIUS:
 				return true
-		return false, 60.0 if lm.get("balanced", true) else 90.0)
+		return false, allowed)
 	var nearest := INF
 	for id in server.players:
 		if id < 0:
 			nearest = minf(nearest, Vector2(server.players[id].global_position.x, server.players[id].global_position.z).distance_to(zone))
-	check(reached, "bots make their way to the landmark (nearest bot %.0f m)" % nearest)
+	check(reached, "bots make their way to the landmark (nearest bot %.0f m; %.0f s allowed for a %.0f m walk)" % [nearest, allowed, walk])
 	if not reached:
 		for id in server.players:
 			if id < 0:

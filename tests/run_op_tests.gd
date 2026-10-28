@@ -115,9 +115,18 @@ func _run() -> void:
 		if int(server._pickups[pid]["kind"]) == server.KIND_MEDKIT:
 			tester.global_position = (server._pickups[pid]["pos"] as Vector3) + Vector3(0, 0.05, 0)
 			break
-	var hp1: float = tester.hp
+	# A first-aid kit is carried (PUBG's), then put on with HEAL: up to 75 after its 6 s.
+	var kits0: int = tester.loadout.kits
 	server._server_pick_up(tester)
-	check(tester.hp > hp1, "a first-aid kit heals (%.0f -> %.0f)" % [hp1, tester.hp])
+	check(tester.loadout.kits == kits0 + 1, "a first-aid kit goes with the player (%d -> %d)" % [kits0, tester.loadout.kits])
+	tester.hp = 30.0
+	var hp1: float = tester.hp
+	tester.loadout.hp_now = tester.hp
+	var heal := NetInput.new()
+	heal.buttons = NetInput.HEAL
+	tester.loadout.step(heal, 0.05, 0.0, true, false, 5.0, 1)
+	var healed := await _wait_until(func() -> bool: return tester.hp >= 74.9, Loadout.KIT_TIME + 2.0)
+	check(healed and tester.loadout.kits == kits0, "HEAL with it: %.0f -> %.0f, the kit used" % [hp1, tester.hp])
 	# PUBG's "nearby" list: two things underfoot, a long gun nearest and a vest a little further;
 	# the client lists both, nearest first, and asking for the vest gets the vest, not the gun.
 	server._damage(-1, null, tester, 10.0, false)

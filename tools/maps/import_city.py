@@ -42,6 +42,15 @@ CITIES = {
     # wooden rawasheen bays ("hijazi").
     "jeddah": {"city": "Jeddah", "city_ar": "جدة", "district": "Al-Balad", "district_ar": "البلد",
                "bbox": (21.4815, 39.1825, 21.4895, 39.1915), "style": "hijazi", "levels": 4},
+    # The owner's downloads (openstreetmap.org exports, 2026-10-28), the modern districts beside
+    # the old ones: Riyadh's Al-Olaya towers, Jeddah's Al-Hamra, Downtown Cairo (Wust El-Balad's
+    # six-to-eight-floor blocks). OpenStreetMap buildings only.
+    "riyadh_olaya": {"city": "Riyadh", "city_ar": "الرياض", "district": "Al-Olaya", "district_ar": "العليا",
+                     "bbox": (24.7060, 46.6700, 24.7150, 46.6810), "style": "gulf_modern", "levels": 5, "strict_names": True},
+    "jeddah_hamra": {"city": "Jeddah", "city_ar": "جدة", "district": "Al-Hamra", "district_ar": "الحمراء",
+                     "bbox": (21.5232, 39.1576, 21.5332, 39.1676), "style": "gulf_modern", "levels": 4, "strict_names": True},
+    "cairo_downtown": {"city": "Cairo", "city_ar": "القاهرة", "district": "Downtown", "district_ar": "وسط البلد",
+                       "bbox": (30.0410, 31.2300, 30.0500, 31.2420), "style": "cairene", "levels": 7, "strict_names": True},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
@@ -212,6 +221,31 @@ def kind_of(tags):
     return "house"
 
 
+# "strict_names" districts (modern ones, full of businesses): a name is kept only for a public,
+# historic, religious or government place, a museum, a theatre or a market, never a business's
+# (no real brand in the game: banks, hotels, companies, shops, cafés, bars).
+PUBLIC_AMENITY = {"place_of_worship", "townhall", "courthouse", "police", "library", "theatre", "marketplace",
+                  "school", "university", "college", "hospital", "fire_station", "post_office", "embassy", "arts_centre"}
+PUBLIC_BUILDING = {"public", "government", "civic", "museum", "mosque", "church", "cathedral", "palace", "school",
+                   "university", "hospital", "train_station", "fort", "castle"}
+BUSINESS_WORDS = ("bank", "بنك", "مصرف", "hotel", "فندق", "hostel", "mall", " مول", "company", "شركة", "مؤسسة",
+                  "holding", "القابضة", " bar", "cafe", "café", "restaurant", "مطعم", "tower", "برج", "تاورز")
+
+
+def public_name(tags):
+    if any(k in tags for k in ("brand", "brand:wikidata", "shop")):
+        return False
+    if tags.get("tourism") in ("hotel", "hostel", "guest_house", "motel", "apartment"):
+        return False
+    if "office" in tags and tags["office"] != "government":
+        return False
+    names = " ".join(tags.get(k, "") for k in ("name", "name:en", "name:ar")).lower()
+    if any(w in names for w in BUSINESS_WORDS):
+        return False
+    return ("historic" in tags or tags.get("tourism") in ("museum", "attraction") or tags.get("amenity") in PUBLIC_AMENITY
+            or tags.get("building") in PUBLIC_BUILDING or tags.get("office") == "government" or "government" in tags)
+
+
 def levels_for(tags, kind, style_levels, foot_area):
     h = number(tags.get("height", ""))
     lv = number(tags.get("building:levels", ""))
@@ -253,6 +287,8 @@ def main():
                 tags = dict(tags, building="fort")
             poly = open_ring(pts)
             kind = kind_of(tags)
+            if meta.get("strict_names") and not public_name(tags):
+                name, name_ar = "", ""
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
                               "name": name, "name_ar": name_ar, "src": "osm"})
@@ -273,6 +309,8 @@ def main():
         if el["type"] != "node" or not (tags.get("name") or tags.get("name:en")):
             continue
         if not (tags.get("tourism") in ("museum", "attraction") or "historic" in tags or tags.get("amenity") == "place_of_worship"):
+            continue
+        if meta.get("strict_names") and not public_name(tags):
             continue
         pt = fr.xz(el["lat"], el["lon"])
         for bd in buildings:
@@ -310,9 +348,26 @@ def main():
             lv, h = levels_for(tags, kind, meta["levels"], area(poly))
             # An OSM way drawn for the same building (inside the monument) gives way to it.
             buildings = [b for b in buildings if not (b["src"] == "osm" and point_in(centre(b["poly"]), poly) and area(b["poly"]) < area(poly))]
+            keep_name = not meta.get("strict_names") or public_name(tags)
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": kind,
-                              "name": tags.get("name:en", ""), "name_ar": tags.get("name:ar", tags.get("name", "")), "src": "osm"})
+                              "name": tags.get("name:en", "") if keep_name else "",
+                              "name_ar": tags.get("name:ar", tags.get("name", "")) if keep_name else "", "src": "osm"})
     osm_polys = [b["poly"] for b in buildings]
+    # Footpaths, service ways and walks mostly inside a building (a mall's passages, a covered
+    # way): not streets one can walk along here.
+    before = len(streets)
+    streets = [st for st in streets if not (st["kind"] in ("footway", "service", "pedestrian", "path", "steps", "corridor")
+               and sum(1 for q in st["pts"] if any(point_in(q, op) for op in osm_polys)) * 2 > len(st["pts"]))]
+    indoor = before - len(streets)
+    # Modern districts: a minor way still running deep through a building (a service lane under
+    # a block, a walk across a plaza drawn as a building) goes; a road through one, the building
+    # goes (it would block the road). The routes ran 100 m through Al-Olaya's blocks otherwise.
+    if meta.get("strict_names"):
+        minor = ("service", "footway", "pedestrian", "path", "track", "living_street", "cycleway")
+        streets = [st for st in streets if not (st["kind"] in minor and any(crossed_by_street(op, [st]) for op in osm_polys))]
+        roads = [st for st in streets if st["kind"] not in minor]
+        buildings = [b for b in buildings if b["kind"] in ("mosque", "worship") or not crossed_by_street(b["poly"], roads)]
+        osm_polys = [b["poly"] for b in buildings]
     kept = dropped = on_road = 0
     with gzip.open(ms_path, "rt", encoding="utf-8") as f:
         for line in f:

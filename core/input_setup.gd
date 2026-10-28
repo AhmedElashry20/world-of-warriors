@@ -24,6 +24,7 @@ const ACTIONS := {
 	"attack": [{"mouse": MOUSE_BUTTON_LEFT}, {"button": JOY_BUTTON_RIGHT_SHOULDER}],
 	"aim": [{"mouse": MOUSE_BUTTON_RIGHT}, {"axis": JOY_AXIS_TRIGGER_LEFT, "dir": 1.0}],
 	"reload": [{"key": KEY_R}],
+	"heal": [{"key": KEY_H}],
 	# Online range: 1 the rifle, 2 the pistol; the wheel or Y swaps between them.
 	"weapon_primary": [{"key": KEY_1}],
 	"weapon_secondary": [{"key": KEY_2}],

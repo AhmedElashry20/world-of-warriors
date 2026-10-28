@@ -40,7 +40,7 @@ signal primary_chosen(index: int, now: bool)
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
 const PROTOCOL := 18
-const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi"]
+const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
 const SNAPSHOT_EVERY := 2
@@ -94,8 +94,12 @@ const CRATE_REACH := 1.5
 const KIND_AMMO := 106
 const AMMO_MAGS := 3
 const AMMO_REACH := 1.2
+## Bandages (PUBG's): BANDAGE_PACK of them, carried (Loadout.bandages) and put on with HEAL. A
+## first-aid kit (KIND_MEDKIT) is carried too now, not used where it lies.
+const KIND_BANDAGE := 107
+const BANDAGE_PACK := 3
 ## Every pickup kind that is not a weapon (weapon kinds are catalog indices).
-const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO]
+const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 ## (220 m: room to fall free first, as in PUBG, before the parachute opens 55 m up.)
@@ -852,6 +856,22 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		else:
 			add_box.call(Vector3(0.45, 0.25, 0.2), Vector3(0, 0.125, 0), Color(0.3, 0.36, 0.22))
 		return
+	if kind == KIND_BANDAGE:
+		# A few rolls of white gauze.
+		for k in BANDAGE_PACK:
+			var roll := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.045
+			cyl.bottom_radius = 0.045
+			cyl.height = 0.09
+			roll.mesh = cyl
+			var gm := StandardMaterial3D.new()
+			gm.albedo_color = Color(0.93, 0.92, 0.88)
+			gm.roughness = 0.95
+			roll.material_override = gm
+			roll.position = Vector3(-0.1 + k * 0.1, 0.045, 0.02 * (k % 2))
+			root.add_child(roll)
+		return
 	if kind == KIND_CRATE:
 		# A wooden crate, its lid's edge darker.
 		add_box.call(Vector3(0.62, 0.36, 0.42), Vector3(0, 0.18, 0), Color(0.45, 0.32, 0.18))
@@ -1411,6 +1431,21 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	if int(pk["kind"]) == KIND_AMMO:
 		return _take_ammo(p, best)
 	# A vest or a helmet is put on (a fresh one; a worn one is left), a first-aid kit used at once.
+	# Bandages and first-aid kits go with the player (up to what can be carried), for HEAL.
+	if int(pk["kind"]) in [KIND_BANDAGE, KIND_MEDKIT]:
+		var lo := p.loadout
+		if int(pk["kind"]) == KIND_BANDAGE:
+			if lo.bandages >= Loadout.MAX_BANDAGES:
+				return false
+			lo.bandages = mini(lo.bandages + BANDAGE_PACK, Loadout.MAX_BANDAGES)
+		else:
+			if lo.kits >= Loadout.MAX_KITS:
+				return false
+			lo.kits += 1
+		_remove_pickup(best)
+		_rpc_pickup_remove.rpc(best)
+		_clear_empty_crates(pk["pos"])
+		return true
 	if int(pk["kind"]) in [KIND_VEST, KIND_HELMET, KIND_MEDKIT]:
 		# (One from a death crate is as worn as it was: its condition rides in "ammo"; 0: new.)
 		var cond: float = float(pk["ammo"]) if int(pk["ammo"]) > 0 else 100.0
@@ -1460,15 +1495,15 @@ func _take_ammo(p: NetPlayer, pid: int) -> bool:
 ## Server: anyone standing on an ammo box takes it (as PUBG's walking over ammo), each tick.
 ## As PUBG's auto pick-up, also: a vest or helmet better than the one worn, and a long gun when a
 ## long-gun slot is free (the first has nothing to fire, or there is no second) and it is not the
-## same gun as one carried. With both slots full a gun is still taken only with USE (it would
-## leave one on the ground); first-aid kits wait for USE too.
+## same gun as one carried; bandages and first-aid kits while there is room for them. With both
+## slots full a gun is still taken only with USE (it would leave one on the ground).
 func _walk_over_ammo() -> void:
 	for pid: int in _pickups.keys():
 		if not _pickups.has(pid):
 			continue
 		var kind := int(_pickups[pid]["kind"])
 		var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
-		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and not gun:
+		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not gun:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
 		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
@@ -1616,7 +1651,7 @@ func _place_loot() -> void:
 			continue
 		# About 15 places in a hundred hold a vest, 15 a helmet, 15 a first-aid kit, the rest a gun.
 		var roll := rng.randf()
-		var kind: int = KIND_VEST if roll < 0.13 else (KIND_HELMET if roll < 0.26 else (KIND_MEDKIT if roll < 0.39 else (KIND_AMMO if roll < 0.52 else kinds[rng.randi() % kinds.size()])))
+		var kind: int = KIND_VEST if roll < 0.13 else (KIND_HELMET if roll < 0.26 else (KIND_MEDKIT if roll < 0.33 else (KIND_BANDAGE if roll < 0.42 else (KIND_AMMO if roll < 0.52 else kinds[rng.randi() % kinds.size()]))))
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
 		var pid := _next_pickup
 		_next_pickup += 1
@@ -1748,6 +1783,8 @@ func pickup_name_key(kind: int) -> String:
 		return "item.crate"
 	if kind == KIND_AMMO:
 		return "item.ammo"
+	if kind == KIND_BANDAGE:
+		return "item.bandages"
 	return weapon_datas[kind].name_key
 
 
@@ -3499,6 +3536,7 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
+		f.buttons |= NetInput.HEAL if Input.is_action_pressed("heal") else 0
 		# 1 the first long gun, 2 the pistol, 3 the second long gun; the switch key goes round them.
 		var carry2 := local_player != null and local_player.loadout.primary2 >= 0
 		if Input.is_action_just_pressed("weapon_primary"):
@@ -3550,7 +3588,7 @@ func _build_world() -> void:
 		# People in its streets, dressed as in that city, walking the street graph.
 		townsfolk = Townsfolk.new()
 		townsfolk.name = "Townsfolk"
-		townsfolk.wardrobe = {"cairo": "cairo", "damascus": "levant"}.get(map_name, "gulf")
+		townsfolk.wardrobe = {"cairo": "cairo", "cairo_downtown": "cairo", "damascus": "levant"}.get(map_name, "gulf")
 		townsfolk.router = district.route
 		add_child(townsfolk)
 		var city_spots: Array[Vector3] = []

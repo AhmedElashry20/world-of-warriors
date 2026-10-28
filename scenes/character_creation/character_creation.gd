@@ -15,7 +15,7 @@ var _attr_err: Label
 var _free: Label
 var _attr_rows := {}
 var _look_values := {}
-var _model: CharacterModel
+var _nimr: Node3D
 var _turntable: Node3D
 var _dragging := false
 
@@ -189,11 +189,17 @@ func _build_preview() -> Control:
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_2X
+	# Over the owner's picture of an old city at dusk (behind the clear viewport), darkened.
+	vp.transparent_bg = true
 	svc.add_child(vp)
+	var art := OwnerArt.cover(OwnerArt.DIR + "menu_background.jpg")
+	if art:
+		frame.add_child(art)
+		frame.move_child(art, 0)
+		art.modulate = Color(0.72, 0.68, 0.64)
 
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1b1f23")
+	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8a8f96")
 	env.ambient_light_energy = 0.6
@@ -220,14 +226,25 @@ func _build_preview() -> Control:
 	floor.mesh = fm
 	floor.position.y = -0.03
 	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color("2c3136")
+	# (Dark worn stone under the rooftop picture; the grey disc stood out of it.)
+	fmat.albedo_color = Color(0.07, 0.065, 0.06)
+	fmat.roughness = 0.95
 	floor.material_override = fmat
 	vp.add_child(floor)
 	_turntable = Node3D.new()
 	_turntable.rotation.y = PI + 0.5
 	vp.add_child(_turntable)
-	_model = CharacterModel.new()
-	_turntable.add_child(_model)
+	# The warrior as the game draws its soldiers (NIMR, the owner's character), in its own idle.
+	_nimr = NimrModel.instantiate()
+	_nimr.rotation.y = PI
+	_turntable.add_child(_nimr)
+	var ap := _nimr.find_children("*", "AnimationPlayer", true, false)
+	for anim: String in (ap[0] as AnimationPlayer).get_animation_list() if not ap.is_empty() else []:
+		if anim.contains("Idle"):
+			(ap[0] as AnimationPlayer).get_animation(anim).loop_mode = Animation.LOOP_LINEAR
+			(ap[0] as AnimationPlayer).play(anim)
+			break
+	_apply_look()
 	var cam := Camera3D.new()
 	cam.fov = 32.0
 	cam.position = Vector3(0, 1.15, 4.6)
@@ -262,8 +279,18 @@ func _adjust(key: String, delta: float) -> void:
 	_refresh()
 
 
+## The look on NIMR: the outfit as the cloth's tint, the build as a little wider or narrower.
+## (Skin and hair are under the helmet, mask and gloves.)
+func _apply_look() -> void:
+	if _nimr == null:
+		return
+	NimrModel.set_tint(_nimr, NimrModel.OUTFIT_TINTS[clampi(int(look.get("outfit_color", 0)), 0, NimrModel.OUTFIT_TINTS.size() - 1)])
+	var w: float = [0.93, 1.0, 1.08][clampi(int(look.get("body_type", 1)), 0, 2)]
+	_nimr.scale = Vector3(w, 1.0, w)
+
+
 func _refresh() -> void:
-	_model.apply_appearance(look)
+	_apply_look()
 	for field in APPEARANCE_FIELDS:
 		var idx := int(look[field])
 		var w: Control = _look_values[field]
@@ -275,7 +302,7 @@ func _refresh() -> void:
 			"hair_color":
 				(w as ColorRect).color = CharacterModel.HAIR_COLORS[idx]
 			"outfit_color":
-				(w as ColorRect).color = CharacterModel.OUTFIT_COLORS[idx]
+				(w as ColorRect).color = NimrModel.OUTFIT_SWATCH[clampi(idx, 0, NimrModel.OUTFIT_SWATCH.size() - 1)]
 	var free := AttributeRules.free_points(attrs, cfg)
 	_free.text = Loc.fmt("create.free_points", {"n": int(free)})
 	_free.add_theme_color_override("font_color", UITheme.ACCENT if free > 0.0 else UITheme.MUTED)

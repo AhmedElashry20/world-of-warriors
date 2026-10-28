@@ -326,7 +326,7 @@ func test_choosing_the_primary() -> void:
 	check(l.held_index() == 1 and l.current().data.id == "pistol", "the pistol is still slot 2")
 	var copy := Loadout.new([_rifle(), _pistol(), dmr])
 	copy.from_array(l.to_array())
-	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 12, "clients get the primary and only the two carried weapons (and the throwables, and no second long gun)")
+	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 16, "clients get the primary and only the two carried weapons (and the throwables, and no second long gun)")
 
 
 func _shotgun() -> WeaponData:
@@ -457,3 +457,42 @@ func test_smoke_grenade() -> void:
 	check_eq(copy.smokes, 0, "clients get the smoke count")
 	l.refill()
 	check_eq(l.smokes, Loadout.SMOKES, "respawn gives the smoke back")
+
+
+## Healing (PUBG's): a bandage gives 15 over 4 s up to 75; a kit brings the player to 75 over 6 s;
+## the weapon cannot fire meanwhile; sprinting stops it with the item kept; not above 75; clients
+## get the counts and the time left.
+func test_healing() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var healed := [0.0]
+	l.on_heal = func(to: float) -> void: healed[0] = to
+	check(l.bandages == Loadout.START_BANDAGES and l.kits == 0, "a respawn gives two bandages")
+	var f := NetInput.new()
+	f.buttons = NetInput.HEAL
+	l.hp_now = 40.0
+	l.step(f, 0.1, 0.0, true, false, 5.0, 1)
+	check(l.heal_kind == "bandage" and l.is_busy(), "HEAL hurt, no kit: a bandage is put on; the weapon waits")
+	var fire := NetInput.new()
+	fire.buttons = NetInput.FIRE
+	check((l.step(fire, 0.1, 0.0, true, false, 5.0, 2)["fired"] as int) == 0, "no shot while bandaging")
+	for i in 40:
+		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 3 + i)
+	check(is_equal_approx(healed[0], 55.0) and l.bandages == Loadout.START_BANDAGES - 1, "4 s later: 40 -> 55, one bandage used")
+	l.kits = 1
+	l.hp_now = 30.0
+	l.step(f, 0.1, 0.0, true, false, 5.0, 50)
+	check(l.heal_kind == "kit", "badly hurt with a kit: the kit")
+	l.step(NetInput.new(), 0.1, 0.0, true, true, 5.0, 51)
+	check(l.heal_left == 0.0 and l.kits == 1, "sprinting stops it, the kit kept")
+	l.step(f, 0.1, 0.0, true, false, 5.0, 52)
+	for i in 70:
+		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 60 + i)
+	check(is_equal_approx(healed[0], Loadout.HEAL_CAP) and l.kits == 0, "the kit: up to 75")
+	l.hp_now = 80.0
+	l.step(f, 0.1, 0.0, true, false, 5.0, 200)
+	check(l.heal_left == 0.0, "above 75: nothing to heal")
+	l.hp_now = 50.0
+	l.step(f, 0.1, 0.0, true, false, 5.0, 201)
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check(copy.bandages == l.bandages and copy.kits == 0 and copy.heal_kind == "bandage" and copy.heal_left > 0.0, "a client gets the counts and the healing under way")

@@ -25,7 +25,9 @@ const USE := 4096
 const SMOKE := 8192
 ## Held weapon: set = the second long gun (PUBG's two primaries), when SECONDARY is not set. A level.
 const WEAPON2 := 16384
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2
+## Held: heal (a first-aid kit when hurt below a kit's mark and one is carried, else a bandage).
+const HEAL := 32768
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

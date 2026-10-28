@@ -4613,3 +4613,48 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - No shot: picking up shows in motion; the network checks are the measure.
 - Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 65/0 (×3), MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Bandages and first-aid kits (PUBG's), carried
+
+- **Bandages and kits are carried** (`Loadout.bandages`, `kits`) and put on with HEAL (`NetInput.HEAL`; H, or the touch "+" button):
+  - a bandage gives 15 over 4 s, a kit brings the player to 75 over 6 s, never above 75;
+  - no firing meanwhile; sprinting or jumping stops it with the item kept;
+  - a respawn gives two bandages (none in a combat operation);
+  - up to 10 bandages and 3 kits.
+- **On the ground:** kits are carried now, not used where they lie, plus bandage packs (`KIND_BANDAGE`, three rolls of gauze); both picked up by walking over them; loot has both.
+- **HUD:** a red cross with the counts beside the throwable; "Healing: N s" and a filling bar over the crosshair.
+- Sent to clients in the loadout's state (16 fields now).
+- **Tests:**
+  - test_healing: bandage 40→55, no shot meanwhile, sprint stops it, kit to 75, nothing above 75, to clients.
+  - op: a kit picked up goes with the player; HEAL with it 30→75.
+  - Measured in a live run without bots: hp 40 at 2 s with 4 s left, 75 at 6.4 s, the kit used. A first try with bots died in it, and its 100 was the respawn: not taken as proof.
+- Shot `docs/shots/healing_kit.png`.
+
+### Oct 29 — Three modern districts from the owner's OpenStreetMap downloads
+
+- `tools/maps/osm_xml_to_json.py`: his openstreetmap.org exports (.osm XML) into what import_city.py reads.
+- **Riyadh Al-Olaya** (530 buildings), **Jeddah Al-Hamra** (122: the map data there is thin), **Downtown Cairo** (485); in the lobby's lists.
+- **`"strict_names"`:** a name is kept only for a public, historic, religious or government place, museum, theatre or market. Their data named banks, hotels and companies (no real brands in the game).
+- Minor ways running deep through a building are dropped; a building on a road goes.
+- **Landmark:**
+  - for a nameless modern district, "the tower" (24 m or more), else "the compound" (900 m² or more), measured from its walls to the street;
+  - never a ministry, council, embassy or place of worship (`_never_fought_in`).
+  - The old cities keep theirs (Masmak, Matbouli, Wekalet Bazar'a, Khan al-Tutun, Al Fahidi).
+- **Tests:**
+  - city: the route check takes a straight two-point route along a street;
+  - cp: the bots' time grows with the walk along the streets (Al-Olaya's tower is 106 m away as the crow flies, 262 m round its blocks).
+- Shot `docs/shots/new_districts.png`.
+
+### Oct 29 — Character creation on the new graphics; the opening scene; signs 3 and 10 Arabic only
+
+- **Creation:**
+  - the preview is NIMR in its own idle over the owner's picture of an old city at dusk (it was boxes on grey);
+  - "outfit" tints the camo (olive, khaki, black, sand, grey, green; `NimrModel.OUTFIT_TINTS`, swatches to match), "build" makes it a little wider or narrower;
+  - `tools/creation_shot.gd`. Shot `docs/shots/creation_nimr_before_after.png`.
+- **The opening scene** (`scenes/boot/intro.gd`), after the splash: the owner's video of soldiers running into line and saluting, with the game's name over its last seconds; a tap or key skips it.
+  - Its corner mark cropped out. No Theora encoder here, so it is 240 pictures at 24 a second plus its sound (vorbis), 6.9 MB.
+  - Shot `docs/shots/intro_scene.png`.
+- The owner's second takes of signs 3 and 10 (Arabic only) replace the first.
+- Tests (all, then cp on the new districts): unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, CP riyadh_olaya 10/0, CP cairo_downtown 10/0,
+  CP jeddah_hamra 10/0 (with the walk-based time), MATCH on each new district 25/0; autoplay with --wow-touch PASS.

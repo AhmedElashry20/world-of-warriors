@@ -9,7 +9,7 @@ extends Node3D
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out).
 
-const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi"]
+const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
@@ -1086,6 +1086,10 @@ const LANDMARK_FAR := 110.0
 const LANDMARK_WALK := 150.0
 var _landmark: Dictionary = {}
 var _landmark_done := false
+## How tall a nameless block must be to stand as a modern district's landmark (m).
+const TOWER_LANDMARK := 24.0
+## ... or how big a nameless block's footprint (m²), where there is no tower.
+const COMPOUND_LANDMARK := 900.0
 func landmark() -> Dictionary:
 	if _landmark_done or waypoints.is_empty():
 		return _landmark
@@ -1095,8 +1099,20 @@ func landmark() -> Dictionary:
 	for b: Dictionary in data["buildings"]:
 		var ar := String(b.get("name_ar", "")).replace("\u200f", "").strip_edges()
 		var en := String(b.get("name", ""))
+		# A modern district with no named landmark (the owner's Al-Olaya, Al-Hamra, their
+		# businesses' names left out): its tall blocks, nameless, as "the tower", ranked last.
 		if ar == "" and en == "":
-			continue
+			if String(b["kind"]) not in ["house", "commercial", "tower"]:
+				continue
+			if float(b["height"]) >= TOWER_LANDMARK:
+				ar = "البرج"
+				en = "The tower"
+			# (Al-Hamra has no tall block: its biggest compound, by its footprint.)
+			elif _area(_poly(b["poly"])) >= COMPOUND_LANDMARK:
+				ar = "المجمّع"
+				en = "The compound"
+			else:
+				continue
 		var kind := String(b["kind"])
 		var all_names := (ar + " " + en).to_lower()
 		if kind in ["mosque", "worship"] or _never_fought_in(all_names):
@@ -1108,6 +1124,10 @@ func landmark() -> Dictionary:
 		# merchants' houses, Naseef, Matbouli, Baeshen; ranked after forts and palaces, so the
 		# other cities keep theirs.)
 		var rank := 0 if kind == "fort" else (1 if _landmark_name(all_names) else (2 if _landmark_house(all_names) else 9))
+		if en == "The tower":
+			rank = 5
+		elif en == "The compound":
+			rank = 6
 		if rank < 9:
 			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar, _poly(b["poly"])])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
@@ -1134,6 +1154,19 @@ func landmark() -> Dictionary:
 				if not Geometry2D.is_point_in_polygon(q, poly) and inside_depth(q) == 0.0 and q.distance_to(c) < spot.distance_to(c):
 					spot = q
 					at_door = true
+		# (A nameless tower or compound is a big block: from its walls, not its middle, 30-40 m
+		# from the street for Al-Olaya's.)
+		if float(f[0]) >= 5000.0:
+			for w in waypoints:
+				var q := Vector2(w.x, w.z)
+				if not Geometry2D.is_point_in_polygon(q, poly):
+					var near := Geometry2D.get_closest_point_to_segment(q, poly[0], poly[1])
+					for k in poly.size():
+						var e := Geometry2D.get_closest_point_to_segment(q, poly[k], poly[(k + 1) % poly.size()])
+						if e.distance_to(q) < near.distance_to(q):
+							near = e
+					if near.distance_to(q) < street:
+						street = near.distance_to(q)
 		if street > LANDMARK_STREET and not at_door:
 			continue
 		var sides := landmark_sides(spot)
@@ -1233,14 +1266,16 @@ func walk_length(a: Vector3, b: Vector3) -> float:
 
 
 static func _never_fought_in(names: String) -> bool:
-	for word in ["مسجد", "جامع", "كنيسة", "مدرسة", "مستشفى", "جامعة", "mosque", "church", "school", "hospital", "university", "masjid"]:
+	# (And a government's own houses: a ministry, a council, an embassy, the Arab League.)
+	for word in ["مسجد", "جامع", "كنيسة", "مدرسة", "مستشفى", "جامعة", "mosque", "church", "school", "hospital", "university", "masjid",
+			"مصلى", "كاتدرائية", "cathedral", "وزارة", "ministry", "مجلس", "council", "سفارة", "embassy", "league"]:
 		if names.contains(word):
 			return true
 	return false
 
 
 static func _landmark_name(names: String) -> bool:
-	for word in ["قصر", "قلعة", "حصن", "خان", "وكالة", "سوق", "palace", "fort", "citadel", "khan", "souq"]:
+	for word in ["قصر", "قلعة", "حصن", "خان", "وكالة", "سوق", "palace", "fort", "citadel", "khan", "souq", "market"]:
 		if names.contains(word):
 			return true
 	return false

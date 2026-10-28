@@ -188,6 +188,27 @@ func _draw() -> void:
 	else:
 		draw_circle(cc + Vector2(-3, -1) * s, 7.0 * s, glyph)
 	draw_string(bold, cc + Vector2(6, 14) * s, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
+	# The meds carried, right of the throwable (PUBG's): bandages and first-aid kits, a cross and
+	# the counts.
+	var mx := x0 + width + 8.0 * s
+	var med := Color(0.86, 0.3, 0.28, 0.95 if l.bandages + l.kits > 0 else 0.35)
+	draw_rect(Rect2(Vector2(mx + 4.0 * s, y0 + slot.y * 0.5 - 9.0 * s), Vector2(6.0 * s, 18.0 * s)), med)
+	draw_rect(Rect2(Vector2(mx - 2.0 * s, y0 + slot.y * 0.5 - 3.0 * s), Vector2(18.0 * s, 6.0 * s)), med)
+	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
+	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7))
+	# Healing under way: its seconds over the crosshair, and a bar filling.
+	if l.heal_left > 0.0:
+		var total := Loadout.KIT_TIME if l.heal_kind == "kit" else Loadout.BANDAGE_TIME
+		var text := tr("hud.healing") % ceili(l.heal_left)
+		var fs := int(17 * s)
+		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+		var hp_at := size * 0.5 + Vector2(-ts.x * 0.5, 90.0 * s)
+		draw_string_outline(bold, hp_at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6))
+		draw_string(bold, hp_at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.6, 0.95, 0.65))
+		var bw := 160.0 * s
+		var br := Rect2(size.x * 0.5 - bw * 0.5, hp_at.y + 8.0 * s, bw, 4.0 * s)
+		draw_rect(br, Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(br.position, Vector2(bw * (1.0 - l.heal_left / total), br.size.y)), Color(0.6, 0.95, 0.65))
 	# Health under the slots, then the vest and the helmet as thinner lines.
 	var hy := y0 + slot.y + 8.0 * s
 	var hw := slot.x * shown.size() + GAP * s * (shown.size() - 1)

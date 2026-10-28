@@ -16,6 +16,17 @@ extends RefCounted
 const GRENADES := 2
 const SMOKES := 1
 const THROW_RECOVER := 0.45
+## Healing (PUBG's): a bandage gives HEAL_BANDAGE over BANDAGE_TIME, a first-aid kit brings the
+## player up to HEAL_CAP over KIT_TIME; neither above HEAL_CAP. While healing the weapon cannot be
+## used; sprinting or jumping stops it (the item is kept). Carried up to the MAX counts; a respawn
+## gives START_BANDAGES (none in a combat operation: found in the houses).
+const HEAL_BANDAGE := 15.0
+const BANDAGE_TIME := 4.0
+const KIT_TIME := 6.0
+const HEAL_CAP := 75.0
+const MAX_BANDAGES := 10
+const MAX_KITS := 3
+const START_BANDAGES := 2
 
 var weapons: Array[WeaponSim] = []
 var slot := 0
@@ -33,6 +44,14 @@ var class_primary := 0
 var equip_left := 0.0
 var grenades := GRENADES
 var smokes := SMOKES
+var bandages := START_BANDAGES
+var kits := 0
+## Seconds left of the healing under way (0: none), and which: "bandage" or "kit".
+var heal_left := 0.0
+var heal_kind := ""
+## The player's health now (set by its body before each step) and what heals it: on_heal.call(hp).
+var hp_now := 100.0
+var on_heal := Callable()
 ## The grenade cooking is a smoke.
 var cook_smoke := false
 ## Seconds the grenade in the hand has been cooking (0: none in the hand; -1: the button must be
@@ -70,9 +89,51 @@ func is_equipping() -> bool:
 	return equip_left > 0.0
 
 
-## The weapon cannot be used: being drawn, or a grenade in the hand or just thrown.
+## The weapon cannot be used: being drawn, a grenade in the hand or just thrown, or healing.
 func is_busy() -> bool:
-	return equip_left > 0.0 or cook > 0.0 or throw_left > 0.0
+	return equip_left > 0.0 or cook > 0.0 or throw_left > 0.0 or heal_left > 0.0
+
+
+## What HEAL would use now ("kit", "bandage" or "" for nothing: not hurt enough, none carried).
+func heal_choice() -> String:
+	if hp_now >= HEAL_CAP:
+		return ""
+	if kits > 0 and hp_now < HEAL_CAP - HEAL_BANDAGE:
+		return "kit"
+	if bandages > 0:
+		return "bandage"
+	return "kit" if kits > 0 else ""
+
+
+## Steps the healing: starts on HEAL, stops on sprint or jump, and on its end uses the item and
+## heals (on_heal). Returns the item used this tick ("" none).
+func _step_heal(input: NetInput, dt: float, sprinting: bool) -> String:
+	if heal_left > 0.0:
+		if sprinting or input.has(NetInput.JUMP):
+			heal_left = 0.0
+			heal_kind = ""
+			return ""
+		heal_left -= dt
+		if heal_left > 0.0:
+			return ""
+		heal_left = 0.0
+		var used := heal_kind
+		heal_kind = ""
+		var to := HEAL_CAP if used == "kit" else minf(hp_now + HEAL_BANDAGE, HEAL_CAP)
+		if used == "kit":
+			kits -= 1
+		else:
+			bandages -= 1
+		if on_heal.is_valid():
+			on_heal.call(maxf(to, hp_now))
+		return used
+	if input.has(NetInput.HEAL) and not sprinting and cook == 0.0 and throw_left <= 0.0:
+		var pick := heal_choice()
+		if pick != "":
+			heal_kind = pick
+			heal_left = KIT_TIME if pick == "kit" else BANDAGE_TIME
+			current().reload_left = 0.0
+	return ""
 
 
 ## Full ammo in every weapon (respawn). The weapon in the hands stays there, ready.
@@ -87,6 +148,10 @@ func refill() -> void:
 	for w in weapons:
 		w.refill()
 	equip_left = 0.0
+	heal_left = 0.0
+	heal_kind = ""
+	bandages = START_BANDAGES
+	kits = 0
 	grenades = GRENADES
 	smokes = SMOKES
 	cook = 0.0
@@ -119,6 +184,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		slot = wanted
 		equip_left = current().data.equip_time
 		switched = true
+	var healed := _step_heal(input, dt, sprinting)
 	var thrown := -1.0
 	var pulled := false
 	throw_left = maxf(throw_left - dt, 0.0)
@@ -157,6 +223,8 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	else:
 		out = current().step(input, dt, speed, grounded, sprinting, run_speed, seed_base)
 	out["switched"] = switched
+	if healed != "":
+		out["healed"] = healed
 	if thrown >= 0.0:
 		out["throw"] = thrown
 		out["throw_smoke"] = cook_smoke
@@ -166,19 +234,19 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 
 
 func to_array() -> Array:
-	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last]
+	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last, bandages, kits, heal_left, heal_kind]
 	for i in _carried():
 		a.append(weapons[i].to_array())
 	return a
 
 
 func from_array(a: Array) -> void:
-	if a.size() < 10:
+	if a.size() < 14:
 		return
 	var second := clampi(int(a[8]), -1, weapons.size() - 1)
 	var keep := primary2
 	primary2 = second
-	if a.size() != 10 + _carried().size():
+	if a.size() != 14 + _carried().size():
 		primary2 = keep
 		return
 	slot = clampi(int(a[0]), 0, 2 if primary2 >= 0 else mini(weapons.size(), 2) - 1)
@@ -191,14 +259,20 @@ func from_array(a: Array) -> void:
 	cook_smoke = a[7]
 	var carried := _carried()
 	for i in carried.size():
-		weapons[carried[i]].from_array(a[10 + i])
+		weapons[carried[i]].from_array(a[14 + i])
 	asked_last = int(a[9])
+	bandages = int(a[10])
+	kits = int(a[11])
+	heal_left = float(a[12])
+	heal_kind = String(a[13])
 
 
 ## Empties the long gun and puts the pistol in the hands (a combat operation starts with the
 ## pistol only: long guns are found in the houses).
 func strip_primary() -> void:
 	primary2 = -1
+	bandages = 0
+	kits = 0
 	weapons[primary].ammo = 0
 	weapons[primary].reserve = 0
 	if weapons.size() > 1:

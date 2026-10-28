@@ -587,3 +587,7 @@ mode.war,War,الحرب
 mode.war_line,Armies occupy the city,جيوش بتحتل المدينة
 mode.story_line,"The missions: Riyadh, Cairo, Jeddah",المهمات: الرياض، القاهرة، جدة
 mode.soon,Soon,قريبًا
+item.bandages,Bandages,ضمادات
+hud.healing,Healing: %d s,بيتعالج: %d ث
+hud.heal,Heal,علاج
+intro.skip,Tap to skip,اضغط للتخطّي

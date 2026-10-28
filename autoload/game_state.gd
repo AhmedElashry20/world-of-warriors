@@ -16,6 +16,7 @@ const CREATION := "res://scenes/character_creation/character_creation.tscn"
 const WORLD := "res://scenes/world/test_world.tscn"
 const RANGE := "res://scenes/range/range.tscn"
 const LOADING := "res://scenes/boot/loading.tscn"
+const INTRO := "res://scenes/boot/intro.tscn"
 ## The loading screen's scene to load and its two lines ({"mode", "place"}).
 var loading_target := ""
 var loading_lines := {}
@@ -51,6 +52,10 @@ func _ready() -> void:
 	saves = SaveService.new(String(cli.get("save-dir", "user://saves")))
 	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
 	InputSetup.ensure()
+	if cli.has("intro-shot"):
+		go_to.call_deferred(INTRO)
+	if cli.has("creation-shot"):
+		add_child.call_deferred(load("res://tools/creation_shot.gd").new())
 	if cli.has("menu-shots"):
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"

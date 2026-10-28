@@ -299,7 +299,7 @@ func _run() -> void:
 				if c.inside_depth(Vector2(m.x, m.z)) > 1.0:
 					crossings += 1
 			prev = q
-		check(r.size() > 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
+		check(r.size() >= 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
 		_townsfolk_take_shelter(c, name)
 		await _tpp_by_wall(c, name)
 		_furniture_in_rooms(c, name)

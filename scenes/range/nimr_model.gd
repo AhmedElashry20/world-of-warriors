@@ -22,6 +22,31 @@ const CLOTH := ["Mark_Kitel_1", "Mark_Pants_1", "Mark_Plate_1", "Mark_Pouches_1"
 static var _materials := {}
 
 
+## The creation screen's "outfit" choices as tints on the cloth: its own olive, our side's khaki,
+## black, desert sand, urban grey, forest green.
+const OUTFIT_TINTS := [Color.WHITE, Color(1.25, 1.15, 0.88), Color(0.45, 0.45, 0.48), Color(1.45, 1.32, 1.05),
+	Color(0.85, 0.87, 0.9), Color(0.8, 1.02, 0.78)]
+## Each tint's swatch on the creation screen (the cloth as it comes out under it).
+const OUTFIT_SWATCH := [Color("5f6244"), Color("8a7d55"), Color("2a2b2c"), Color("b3a079"), Color("5b5e60"), Color("4b6340")]
+
+
+## Dresses NIMR under `node` with the cloth tinted `tint` (white: its own olive).
+static func set_tint(node: Node3D, tint: Color) -> void:
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s)
+			var name := String(src.resource_name) if src else ""
+			if not name in CLOTH or tint == Color.WHITE:
+				mi.set_surface_override_material(s, material(name))
+				continue
+			var key := "%s|%s" % [name, tint]
+			if not _materials.has(key):
+				var m := (material(name) as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m.albedo_color = tint
+				_materials[key] = m
+			mi.set_surface_override_material(s, _materials[key])
+
+
 ## Dresses NIMR under `node` in the colours of team `team` (-1: the cloth's own olive).
 static func set_team(node: Node3D, team: int) -> void:
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):

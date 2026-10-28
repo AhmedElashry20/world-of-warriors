@@ -92,4 +92,5 @@ func _leave() -> void:
 		GameState.net_launch = {"mode": "host", "address": "127.0.0.1", "port": 7777, "map": "riyadh", "match": "tdm"}
 		GameState.go_loading(GameState.RANGE, {"mode": tr("mode.tdm"), "place": "الرياض — الديرة" if Settings.language == "ar" else "Riyadh — Al-Dirah"})
 		return
-	GameState.go_to(GameState.MAIN_MENU)
+	# On to the opening scene (the owner's video), which goes on to the lobby.
+	GameState.go_to(GameState.INTRO)

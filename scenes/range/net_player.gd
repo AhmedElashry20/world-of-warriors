@@ -230,6 +230,10 @@ func _ready() -> void:
 func simulate(input: NetInput, dt: float) -> Dictionary:
 	yaw = input.yaw
 	pitch = input.pitch
+	# (Healing reads the health, and raises it when a bandage or kit is done.)
+	loadout.hp_now = hp
+	if not loadout.on_heal.is_valid():
+		loadout.on_heal = func(to: float) -> void: hp = maxf(hp, to)
 	if not alive:
 		velocity = Vector3.ZERO
 		sprinting = false

@@ -62,6 +62,7 @@ const BUTTONS := [
 	["smoke", Vector2(0.695, 0.6), 22.0],
 	["swap", Vector2(0.78, 0.47), 30.0],
 	["use", Vector2(0.655, 0.72), 30.0],
+	["heal", Vector2(0.6, 0.6), 26.0],
 	["pause", Vector2(0.715, 0.07), 26.0],
 	["map", Vector2(0.785, 0.07), 26.0],
 	["view", Vector2(0.645, 0.07), 26.0],
@@ -109,6 +110,7 @@ var _look := Vector2.ZERO
 var _drag_us := {}
 var _jump := false
 var _reload := false
+var _heal := false
 var _use := false
 var _sprint := false
 
@@ -171,6 +173,9 @@ func buttons() -> int:
 		b |= NetInput.JUMP
 	if _reload:
 		b |= NetInput.RELOAD
+	if _heal:
+		b |= NetInput.HEAL
+	_heal = false
 	if secondary:
 		b |= NetInput.SECONDARY
 	elif weapon2:
@@ -233,6 +238,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					_jump = true
 				"reload":
 					_reload = true
+				"heal":
+					_heal = true
 				"swap":
 					# Round the weapons carried: the first long gun, the second, the pistol.
 					var two: bool = carry2.call() if carry2.is_valid() else false
@@ -431,6 +438,10 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 				draw_line(c + d * r * 0.35, c + d * r * 1.0, col, w * 0.8, true)
 			draw_circle(c, r * 0.1, col)
+		"heal":
+			# A cross, as on a first-aid kit.
+			draw_rect(Rect2(c + Vector2(-r * 0.16, -r * 0.6), Vector2(r * 0.32, r * 1.2)), col)
+			draw_rect(Rect2(c + Vector2(-r * 0.6, -r * 0.16), Vector2(r * 1.2, r * 0.32)), col)
 		"reload":
 			draw_arc(c, r * 0.68, -0.6, PI * 1.45, 28, col, w, true)
 			var head := c + Vector2.from_angle(-0.6) * r * 0.68

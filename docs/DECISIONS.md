@@ -310,3 +310,11 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   sight and sound). Team colours on uniforms are still to do.
 - Free-for-all on the range stays the default mode; the protocol is now 6 (match mode in the
   welcome, match state in snapshots).
+
+## 2026-10-29 — Decisions the owner left to me
+
+- **Graphics on a phone:** medium (tier 1) with auto quality stays the default. On his phone tier 3 gives about 10 fps, medium about 24. His own saved choice is left as it is.
+- **The opening scene:** shown at every launch after the splash, skipped with a tap (as the console games' openings).
+- **Combat operation size:** 20 players with bots on a phone, to come (now 4 against 4). 100 is out of reach on his phone.
+- **New districts:** from the country OpenStreetMap extracts he downloaded. One district of about a square kilometre per city, not his riyadh_pipeline's 60 km cities (tens of GB, terrain downloads, not phone-sized).
+  - Not from the Israel-and-Palestine extract: places of a live war, in a war game.
