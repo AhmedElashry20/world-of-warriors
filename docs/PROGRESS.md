@@ -4068,3 +4068,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - `docs/shots/merc_uniform_textures.png`.
 - Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Lit windows at night: warm rooms, not cream boards
+
+- At night a quarter of the windows glowed as flat cream panels of one strength, the ground floor's large and close to the camera (seen while making the second mission at night).
+- `scenes/maps/lit_windows.gdshader` (new), the lit windows' material:
+  - a warm glow (1.0, 0.62, 0.3), softer towards the frame;
+  - a curtain's fold down one side, a little brighter at the top;
+  - each window at its own strength (0.45–1.0, from a hash, carried in the vertex alpha).
+  - By day it is the same glossy dark glass as the others. `set_night` sets its `night`.
+- No ground-floor window is lit (shops shut at night).
+- UVs across an opening only for the lit windows (`_opening(..., with_uv)`): they are a mesh of their own. Giving all openings UVs broke the facade meshes (678 "format" errors, since a mesh's vertices must all have them or none).
+- Shot: `docs/shots/lit_windows_before_after.png` (Cairo, `--wow-time=night`, same views; before left, after right).
+  - The showcase lights its views as by day but turns the windows on, so the change shows: warm, varied, none at the ground.
+- Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.

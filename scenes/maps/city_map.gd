@@ -104,7 +104,7 @@ const GRID := 20.0
 var _openings: StandardMaterial3D
 ## The vertex colour of plain faces now being built (each building's tint; white otherwise).
 var _tint := Color.WHITE
-var _lit_windows: StandardMaterial3D
+var _lit_windows: ShaderMaterial
 ## Facades to draw, by chunk ("x_z_w" -> [[footprint, height, floors, kind, open, open upper floor,
 ## door wall, draw the facade, wind tower or []], ...]), the worker task drawing them, and what each
 ## chunk's task made (the mesh arrays of the openings and of the lit windows).
@@ -1557,12 +1557,11 @@ const WINDOWS := {
 
 
 ## Windows with a light behind them: dark glass by day, a warm glow when set_night is on.
-func _lit_material() -> StandardMaterial3D:
+func _lit_material() -> ShaderMaterial:
 	if _lit_windows == null:
-		_lit_windows = _openings_material().duplicate() as StandardMaterial3D
-		_lit_windows.emission = Color(1.0, 0.72, 0.42)
-		_lit_windows.emission_energy_multiplier = 1.4
-		_lit_windows.emission_enabled = false
+		_lit_windows = ShaderMaterial.new()
+		_lit_windows.shader = load("res://scenes/maps/lit_windows.gdshader")
+		_lit_windows.set_shader_parameter("night", 1.0 if night else 0.0)
 	return _lit_windows
 
 
@@ -1571,7 +1570,7 @@ func _lit_material() -> StandardMaterial3D:
 func set_night(on: bool) -> void:
 	night = on
 	if _lit_windows:
-		_lit_windows.emission_enabled = on
+		_lit_windows.set_shader_parameter("night", 1.0 if on else 0.0)
 	if _lamp_glow:
 		_lamp_glow.emission_enabled = on
 	for pool in _pools:
@@ -1649,8 +1648,16 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					continue
 				# About one window in four has a light behind it (it glows at night only).
 				var wp := a + dir * t
-				var lit_here := posmod(hash(Vector3i(roundi(wp.x * 4.0), f, roundi(wp.y * 4.0))), 4) == 0
-				_opening(lit if lit_here and lit else st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
+				var wh := hash(Vector3i(roundi(wp.x * 4.0), f, roundi(wp.y * 4.0)))
+				# (Not on the ground floor: its shops are shut at night, and their lit panels next to
+				# the camera read as flat cream boards.)
+				var lit_here := posmod(wh, 4) == 0 and f > 0
+				# How bright this room is (the lit windows' shader reads it from the alpha).
+				var lit_glass := Color(glass.r, glass.g, glass.b, 0.45 + float(posmod(wh / 4, 100)) / 180.0)
+				if lit_here and lit:
+					_opening(lit, wp, dir, out, float(w[0]), y0, float(w[1]), lit_glass, true)
+				else:
+					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 		if i == longest and kind != "mosque" and not open_door:
 			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
@@ -2353,20 +2360,26 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 
 
 ## An upright rectangle facing `out`, centred at `c` (already set out from the wall).
-func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
+func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false) -> void:
 	var l := c - dir * width * 0.5
 	var r := c + dir * width * 0.5
 	var n3 := Vector3(out.x, 0, out.y)
-	for v: Vector3 in [Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(r.x, y0 + height, r.y),
-			Vector3(l.x, y0, l.y), Vector3(r.x, y0 + height, r.y), Vector3(l.x, y0 + height, l.y)]:
+	# (UVs across the opening only for the lit windows' glow, which are a mesh of their own: a
+	# mesh's vertices must all have them or none.)
+	var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, 0)]
+	var vs := [Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(r.x, y0 + height, r.y),
+			Vector3(l.x, y0, l.y), Vector3(r.x, y0 + height, r.y), Vector3(l.x, y0 + height, l.y)]
+	for k in 6:
 		st.set_color(col)
 		st.set_normal(n3)
-		st.add_vertex(v)
+		if with_uv:
+			st.set_uv(uvs[k])
+		st.add_vertex(vs[k])
 
 
 ## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
-func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color) -> void:
-	_opening_at(st, at + out * 0.03, dir, out, width, y0, height, col)
+func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false) -> void:
+	_opening_at(st, at + out * 0.03, dir, out, width, y0, height, col, with_uv)
 
 
 # --- Walls, streets, water ------------------------------------------------------
