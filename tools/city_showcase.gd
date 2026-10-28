@@ -27,6 +27,12 @@ func _run() -> void:
 		print("CITY SHOTS: not a city map")
 		get_tree().quit()
 		return
+	# Until the facades are drawn and the player is in (with more models now, both came after the
+	# first shots: the player's camera, made current when it came, took the view back).
+	var waited := 0.0
+	while (city.facades_pending or r.get("local_player") == null) and waited < 90.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
 	var bot := {"yaw": 0.0, "pitch": 0.0}
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()

@@ -4549,3 +4549,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 9/10 then 10/0 twice on its own, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
   - The streak miss was "the client sees one (mortar shell) falling above its mark": a timing check. Nothing here touches it; noted as flaky.
+
+### Oct 28 — Gemini wall textures tried, not used; the city showcase shot the wrong camera
+
+- With the owner's approval, Gemini was driven in his own Chrome (his account): four textures (Najdi mud brick, Jeddah coral stone, war-damaged concrete, sandy asphalt) into ~/Downloads/gemini_wow.
+- `tools/textures/make_texture_set.py`: one colour picture into a set named as Poly Haven's (diff, nor_gl, rough, ao at 1K/2K):
+  - made tileable by blending with itself shifted half;
+  - relief, roughness and occlusion from its brightness.
+- `tools/wall_preview.gd` (new): walls side by side in the same light and camera.
+- **Compared** (`docs/shots/gemini_walls_compared.png`):
+  - the Gemini coral stone was no better than Poly Haven's scanned plaster_stone_wall_02 under Jeddah's plaster;
+  - the damaged concrete repeats visibly every 2 m.
+  - Not used. The sets are kept out of the repo (scratch), the tools kept.
+- **Found on the way:** tools/city_showcase.gd shot its views before the facades were drawn and the player had come in. With the new models both now come later, and the player's camera, made current when it arrived, took the view back, so every shot was the player facing a wall.
+  - It now waits for both (up to 90 s).
+- The prepared gear icons, ranks and Yasser's picture (assets/ui/) are imported (their .import files).
+- Tests: unit 159/0, CITY 158/0 (tools only otherwise).
