@@ -4363,3 +4363,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - No shot: following shows in motion; the distances above are the measure.
 - Tests: unit 155/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — A new rifle: the carbine
+
+- The owner: the weapons look weak. Approved: better free weapon models with a clear licence. The rifle is now "Assault rifle M4A1" by bobeer (Sketchfab, CC-BY-4.0; credited in CREDITS.md and docs/ASSETS.md). It is a carbine with a vertical foregrip, a tan stock and rails, much finer than the Adaptive Combat Rifle, which is removed (12 MB).
+- **Cleaned before use:** the holographic sight carried its maker's logo; painted out with the housing beside it (checked at full size). The data plates are generic laser-warning text.
+- **Lighter:** textures 4K → 2K (base and normal as JPEG): 247 MB → 35 MB.
+- **Fitted:** the file is cut by material, not by part (`Viewmodel.build_rifle` rewritten).
+  - The sight is the "Spart" meshes; ours is drawn in its place in first person.
+  - The magazine is cut out of the mesh by its triangles inside `MAG_BOX` (cached per mesh), so it still comes out on a reload.
+  - The left hand goes to the vertical foregrip (`FORE_BOX`).
+  - The laser box on the top rail is left off (`LASER_PARTS`): it stood in front of the sight.
+  - The same function feeds the third-person soldiers and the weapons on the ground.
+- Shots: `docs/shots/rifle_carbine_viewmodel.png` (tools/viewmodel_preview.gd: aimed, hip, side; before above, after below), `docs/shots/rifle_carbine_before_after.png` (a range fight, the same frames).
+- tools/viewmodel_preview.gd: its debug line no longer breaks on a mesh under the arms' skeleton.
+- Tests: unit 155/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

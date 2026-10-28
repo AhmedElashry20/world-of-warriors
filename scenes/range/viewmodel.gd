@@ -8,7 +8,7 @@ extends Node3D
 ## CREDITS.md). The rifle is fitted at load time (its file is in centimetres with display copies);
 ## the arms stay at the shoulders and two-bone IK puts the hands on the grip and the foregrip.
 
-const RIFLE_SCENE := "res://assets/weapons/rifle_acr/scene.gltf"
+const RIFLE_SCENE := "res://assets/weapons/rifle_carbine/scene.gltf"
 const ARMS_SCENE := "res://assets/weapons/fp_arms/scene.gltf"
 const RIFLE_LENGTH := 0.84
 ## Eye to sight when aiming down sights.
@@ -455,53 +455,105 @@ func warm_up() -> void:
 	_flash.scale = Vector3.ONE * 0.01
 
 
-## Loads the rifle, keeps one of each part, and turns and scales it so the muzzle points down -Z,
-## the magazine hangs below, and it is `length` long, centred on `parent`'s origin. Returns the
-## parts and their bounds in `parent` space: {"mag": MeshInstance3D, "body", "scope", "fore",
-## "magbox": AABB}. Shared with the third-person soldiers.
+## Loads the rifle and turns and scales it so the muzzle points down -Z, the magazine hangs below,
+## and it is `length` long, centred on `parent`'s origin. Returns its parts and their bounds in
+## `parent` space: {"mag": Node3D, "scope_mesh": Node3D, "body", "scope", "fore", "magbox": AABB}.
+## Shared with the third-person soldiers and the weapons on the ground.
+##
+## The carbine (CC-BY, see CREDITS.md) is cut by material, not by part: its sight is the "Spart"
+## meshes; the magazine is cut out of the others by the triangles inside MAG_BOX (it comes out on a
+## reload); the vertical foregrip, where the left hand goes, is FORE_BOX; the laser box on the top
+## rail (LASER_PARTS) is left off, it stood up in front of the sight.
+const MAG_BOX := AABB(Vector3(-3.6, -18.0, -6.0), Vector3(7.2, 14.8, 11.5))
+const FORE_BOX := AABB(Vector3(-1.5, -9.6, 14.9), Vector3(3.0, 11.9, 4.6))
+const LASER_PARTS := ["part_1_low", "part_7_low"]
+static var _cut_cache := {}
 static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 	var scene: Node3D = (load(RIFLE_SCENE) as PackedScene).instantiate()
 	var holder := Node3D.new()
 	parent.add_child(holder)
 	holder.add_child(scene)
-	var parts := {}
+	var mag := Node3D.new()
+	mag.name = "Mag"
+	holder.add_child(mag)
+	var scope := Node3D.new()
+	scope.name = "Scope"
+	holder.add_child(scope)
+	var body := AABB()
+	var first := true
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
-		var key := ""
-		if n.begins_with("ACRRifle001"):
-			key = "body"
-		elif n.begins_with("Scope_"):
-			key = "scope"
-		elif n.begins_with("Foregrip_"):
-			key = "fore"
-		elif n.begins_with("Pmag_"):
-			key = "mag"
-		# The file also holds display copies, a ground plane and loose rounds; and the vertical
-		# foregrip is not mounted, so it stays hidden too (it only marks the handguard).
-		mi.visible = key != "" and key != "fore"
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if key != "":
-			parts[key] = mi
-	var box := func(mi: MeshInstance3D, space: Node3D) -> AABB:
-		return space.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
-	var body: AABB = box.call(parts["body"], holder)
-	var long_axis := body.get_longest_axis_index()
-	var fore_c: Vector3 = (box.call(parts["fore"], holder) as AABB).get_center()
-	var mag_c: Vector3 = (box.call(parts["mag"], holder) as AABB).get_center()
-	var fwd := Vector3.ZERO
-	fwd[long_axis] = signf(fore_c[long_axis] - body.get_center()[long_axis])
-	var rest := [0, 1, 2]
-	rest.erase(long_axis)
-	var off := mag_c - body.get_center()
-	var up_axis: int = rest[0] if absf(off[rest[0]]) > absf(off[rest[1]]) else rest[1]
-	var up := Vector3.ZERO
-	up[up_axis] = -signf(off[up_axis])
+		if LASER_PARTS.any(func(l: String) -> bool: return n.begins_with(l)):
+			mi.visible = false
+			continue
+		var xf := holder.global_transform.affine_inverse() * mi.global_transform
+		var b := xf * mi.get_aabb()
+		body = b if first else body.merge(b)
+		first = false
+		if n.begins_with("Spart_"):
+			mi.reparent(scope)
+		elif n.begins_with("part_"):
+			var cut := _cut_mag(mi.mesh as ArrayMesh, xf)
+			if cut[1] != null:
+				mi.mesh = cut[0]
+				var piece := MeshInstance3D.new()
+				piece.mesh = cut[1]
+				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mag.add_child(piece)
+				piece.transform = xf
+	var magbox := MAG_BOX.intersection(body)
+	var fwd := Vector3(0, 0, signf(FORE_BOX.get_center().z - body.get_center().z))
+	var up := Vector3(0, -signf(magbox.get_center().y - body.get_center().y), 0)
 	# Model axes -> parent axes: right -> X, up -> Y, forward -> -Z.
 	var to_parent := Basis(fwd.cross(up), up, -fwd).transposed()
-	holder.basis = to_parent.scaled(Vector3.ONE * (length / body.size[long_axis]))
+	holder.basis = to_parent.scaled(Vector3.ONE * (length / body.size.z))
 	holder.position = -(holder.basis * body.get_center())
-	return {"mag": parts["mag"], "scope_mesh": parts["scope"], "body": box.call(parts["body"], parent), "scope": box.call(parts["scope"], parent),
-		"fore": box.call(parts["fore"], parent), "magbox": box.call(parts["mag"], parent)}
+	var to_space := func(box: AABB) -> AABB:
+		return parent.global_transform.affine_inverse() * holder.global_transform * box
+	var scope_box := AABB()
+	var sfirst := true
+	for mi: MeshInstance3D in scope.get_children():
+		var b := mi.transform * mi.get_aabb()
+		scope_box = b if sfirst else scope_box.merge(b)
+		sfirst = false
+	return {"mag": mag, "scope_mesh": scope, "body": to_space.call(body), "scope": to_space.call(scope_box),
+		"fore": to_space.call(FORE_BOX), "magbox": to_space.call(magbox)}
+
+
+## Mesh `mesh` (placed by `xf` in the rifle's space) split into [the rest, the magazine's triangles
+## (or null if none)], cached per mesh.
+static func _cut_mag(mesh: ArrayMesh, xf: Transform3D) -> Array:
+	if _cut_cache.has(mesh):
+		return _cut_cache[mesh]
+	var rest := ArrayMesh.new()
+	var picked := ArrayMesh.new()
+	var any := false
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if idx.is_empty():
+			idx.resize(verts.size())
+			for k in verts.size():
+				idx[k] = k
+		var keep := PackedInt32Array()
+		var take := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var inside := MAG_BOX.has_point(xf * verts[idx[t]]) and MAG_BOX.has_point(xf * verts[idx[t + 1]]) and MAG_BOX.has_point(xf * verts[idx[t + 2]])
+			(take if inside else keep).append_array([idx[t], idx[t + 1], idx[t + 2]])
+		for pair: Array in [[rest, keep], [picked, take]]:
+			var ids: PackedInt32Array = pair[1]
+			if ids.is_empty():
+				continue
+			var a := arrays.duplicate()
+			a[Mesh.ARRAY_INDEX] = ids
+			(pair[0] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			(pair[0] as ArrayMesh).surface_set_material((pair[0] as ArrayMesh).get_surface_count() - 1, mesh.surface_get_material(s))
+		any = any or not take.is_empty()
+	var out := [rest, picked if any else null]
+	_cut_cache[mesh] = out
+	return out
 
 
 ## `scoped`: the red dot is swapped for a magnifying scope (the marksman rifle).

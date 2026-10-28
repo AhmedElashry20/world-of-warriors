@@ -79,6 +79,6 @@ func _run() -> void:
 	var hb := sk.find_bone("hand.R_024")
 	var hand_world := sk.global_transform * sk.get_bone_global_pose(hb)
 	print("hand.R fingers (world) ", hand_world.basis.y.normalized().snapped(Vector3.ONE * 0.01), " target fingers ", vm._right_target.global_basis.y.normalized().snapped(Vector3.ONE * 0.01))
-	print("modifiers on skeleton: ", sk.get_children().map(func(c): return c.get_class() + ":" + str(c.get_script() != null) + ":active=" + str(c.active)))
+	print("modifiers on skeleton: ", sk.get_children().map(func(c): return c.get_class() + ":" + str(c.get_script() != null) + ":active=" + str(c.get("active"))))
 	print("grip ", vm._grip, " fore ", vm._fore, " muzzle ", vm._muzzle, " ads ", vm._ads_pose)
 	quit()
