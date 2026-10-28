@@ -37,7 +37,15 @@ CITIES = {
               "bbox": (25.2610, 55.2950, 25.2660, 55.3020), "style": "gulf", "levels": 2},
     "abudhabi": {"city": "Abu Dhabi", "city_ar": "أبوظبي", "district": "Qasr Al Hosn", "district_ar": "قصر الحصن",
                  "bbox": (24.4790, 54.3500, 24.4860, 54.3600), "style": "gulf_modern", "levels": 6},
+    # Historic Jeddah: from the owner's own Geofabrik extract (tools/maps/pbf_extract.py), its
+    # OpenStreetMap buildings only (no footprint tile downloaded); tall coral-stone houses.
+    "jeddah": {"city": "Jeddah", "city_ar": "جدة", "district": "Al-Balad", "district_ar": "البلد",
+               "bbox": (21.4815, 39.1825, 21.4895, 39.1915), "style": "gulf", "levels": 4},
 }
+
+# Mosques the map data names without saying they are mosques (a point tagged only as an
+# attraction): Jeddah's Al-Shafi'i Mosque, one of its oldest. Never a place to fight in.
+KNOWN_MOSQUES = {"Al-Shafi’i", "Al-Shafi'i", "مسجد الشافعي"}
 
 STREET_WIDTH = {"motorway": 18.0, "trunk": 16.0, "primary": 14.0, "primary_link": 8.0, "secondary": 12.0,
                 "secondary_link": 7.0, "tertiary": 10.0, "tertiary_link": 6.0, "residential": 7.0,
@@ -256,6 +264,27 @@ def main():
             gates.append({"at": centre(open_ring(pts)), "name": name, "name_ar": name_ar})
         elif tags.get("natural") == "water" or tags.get("waterway") in ("riverbank", "canal"):
             water.append({"poly": open_ring(pts)})
+    # Named places mapped as a point on an unnamed building (Historic Jeddah's houses: Naseef
+    # House, the Matbouli and Salloum houses, as museums and attractions): the building takes the
+    # name, so the minimap's place names and the landmark have them.
+    for el in osm.get("elements", []):
+        tags = el.get("tags", {})
+        if el["type"] != "node" or not (tags.get("name") or tags.get("name:en")):
+            continue
+        if not (tags.get("tourism") in ("museum", "attraction") or "historic" in tags or tags.get("amenity") == "place_of_worship"):
+            continue
+        pt = fr.xz(el["lat"], el["lon"])
+        for bd in buildings:
+            if not bd["name"] and not bd["name_ar"] and point_in(pt, bd["poly"]):
+                nm = tags.get("name", "")
+                arabic = any("\u0600" <= ch <= "\u06ff" for ch in nm)
+                bd["name"] = tags.get("name:en", "") or ("" if arabic else nm)
+                bd["name_ar"] = tags.get("name:ar", "") or (nm if arabic else "")
+                # A place of worship's point makes its building a mosque (the Al-Shafi'i Mosque came
+                # in as a house: never a place to fight in).
+                if tags.get("amenity") == "place_of_worship" or nm in KNOWN_MOSQUES:
+                    bd["kind"] = "mosque"
+                break
     # Buildings mapped as multipolygon relations (big monuments: the Qalawun Complex, Al Fahidi
     # Fort, Qasr Al Hosn): the largest outer ring is the footprint.
     if len(sys.argv) > 5:

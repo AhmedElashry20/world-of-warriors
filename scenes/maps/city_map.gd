@@ -9,7 +9,7 @@ extends Node3D
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out).
 
-const CITIES := ["riyadh", "cairo", "damascus", "dubai", "abudhabi"]
+const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
@@ -317,7 +317,7 @@ func crowd_spots() -> Array:
 
 ## How loud the city's distant traffic is (dB): Cairo loudest, old Damascus quietest.
 func traffic_db() -> float:
-	return {"cairo": -6.0, "riyadh": -10.0, "abudhabi": -10.0, "dubai": -13.0, "damascus": -18.0}.get(city, -12.0) as float
+	return {"cairo": -6.0, "riyadh": -10.0, "jeddah": -9.0, "abudhabi": -10.0, "dubai": -13.0, "damascus": -18.0}.get(city, -12.0) as float
 
 
 ## The height of the highest surface over each pixel of a `side` x `side` image whose north-west
@@ -1097,7 +1097,10 @@ func landmark() -> Dictionary:
 		var c := _centroid(_poly(b["poly"]))
 		if absf(c.x - _play_centre.x) > lim.x - 6.0 or absf(c.y - _play_centre.y) > lim.y - 6.0:
 			continue
-		var rank := 0 if kind == "fort" else (1 if _landmark_name(all_names) else 9)
+		# (A named historic house or museum after those: Historic Jeddah's landmarks are its
+		# merchants' houses, Naseef, Matbouli, Baeshen; ranked after forts and palaces, so the
+		# other cities keep theirs.)
+		var rank := 0 if kind == "fort" else (1 if _landmark_name(all_names) else (2 if _landmark_house(all_names) else 9))
 		if rank < 9:
 			found.append([rank * 1000.0 + c.distance_to(_play_centre), c, ar if ar != "" else en, en if en != "" else ar, _poly(b["poly"])])
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
@@ -1231,6 +1234,13 @@ static func _never_fought_in(names: String) -> bool:
 
 static func _landmark_name(names: String) -> bool:
 	for word in ["قصر", "قلعة", "حصن", "خان", "وكالة", "سوق", "palace", "fort", "citadel", "khan", "souq"]:
+		if names.contains(word):
+			return true
+	return false
+
+
+static func _landmark_house(names: String) -> bool:
+	for word in ["بيت", "متحف", "رباط", "house", "museum", "ribat"]:
 		if names.contains(word):
 			return true
 	return false

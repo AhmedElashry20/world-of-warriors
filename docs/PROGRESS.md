@@ -4153,3 +4153,26 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - No shot: it is in the log at exit.
 - Tests: unit 150/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Jeddah (Al-Balad), the owner's third phase-one city, from his own map file
+
+- The GDD's first phase is Riyadh, Jeddah and Cairo; Jeddah was missing. Its data came from the owner's own Geofabrik extract (`gcc-states-261024.osm.pbf`, given on the 25th), with no download.
+- **`tools/maps/pbf_extract.py`** (new): a pure-Python PBF reader, with no library and no network.
+  - It reads the protobuf blocks in one pass: nodes, then ways, then relations.
+  - It writes `osm.json` / `relations.json` in the shape the Overpass fetch gives, so `import_city.py` reads it unchanged.
+  - The GCC file (256 MB) took 3 minutes.
+  - A first cut kept ways with a node anywhere in the 440 m margin: Jeddah's Qishla came in 500 m off, past the ground's edge, and the CITY test's sprinting player fell through below it. Ways now need a node in the box itself, as Overpass's bbox query does.
+- **`import_city.py`:**
+  - `jeddah` (Al-Balad, bbox 21.4815–21.4895 N, 39.1825–39.1915 E, 4 levels, "gulf" style for now). OpenStreetMap only (an empty footprint file), 254 buildings and 170 streets, 932 × 884 m.
+  - Named points (museums, attractions, places of worship) name the unnamed building they stand in: Naseef, Matbouli, Baeshen houses, Ribat Al-Khunji.
+  - A place of worship's point makes its building a mosque. `KNOWN_MOSQUES` marks Jeddah's Al-Shafi'i Mosque, tagged only as an attraction: it came in as a house, a place it could have been fought in.
+- **`CityMap.CITIES` and `Range.MAPS`** include `jeddah`; its traffic sound level.
+- **The landmark:** a named historic house or museum (`_landmark_house`: بيت, متحف, رباط, house, museum, ribat) ranks after forts, palaces, khans and souqs. Jeddah's is the Matbouli House Museum (Bab Jadid's fort lies outside the fighting area); the other five cities keep theirs (checked).
+- **CITY:** Jeddah passes all its checks.
+  - The names under the minimap expect 25% there instead of 40%: the data names 15 of its 170 streets (Riyadh 78 of 158), and names are not made up. 20 of 64 named.
+- Documentation: docs/CITIES.md (Jeddah, how it was cut), docs/ASSETS.md, CREDITS.md (OpenStreetMap through Geofabrik, ODbL 1.0).
+- Shot: `docs/shots/jeddah_albalad.png` (arrival, from the air, its lanes, Al-Maamar Mosque's street; Arabic, phone shape).
+- Known: fewer buildings than stand there (the footprint tile would need a download, not approved); Jeddah's own look (coral stone, rawasheen bays) still to come.
+- Tests: unit 150/0, CITY 158/0 (six cities), FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH jeddah 25/0, MATCH riyadh 25/0, OP 44/0, OP jeddah 44/0,
+  BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, CP jeddah 10/0, CP riyadh 11/0, STORY 22/0;
+  autoplay with --wow-touch PASS.

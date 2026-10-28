@@ -1,10 +1,11 @@
 # Real Arab city districts
 
-Five real districts, each under its real name, built from open map data:
+Six real districts, each under its real name, built from open map data:
 
 | Map key    | City      | District        | Style       |
 |------------|-----------|-----------------|-------------|
 | `riyadh`   | الرياض     | الديرة (Al-Dirah, Al Masmak) | Najdi |
+| `jeddah`   | جدة        | البلد (Al-Balad, Historic Jeddah) | Gulf (for now) |
 | `cairo`    | القاهرة    | شارع المعز (Al-Muizz Street) | Cairene |
 | `damascus` | دمشق       | دمشق القديمة (Old City)     | Damascene |
 | `dubai`    | دبي        | الفهيدي (Al Fahidi)         | Gulf |
@@ -53,3 +54,17 @@ streets, dressed as in that city; crowds and distant traffic are heard.
 4. Check it: `godot --headless --path . --script res://tests/run_city_tests.gd` and
    `godot --headless --path . --script res://tests/run_match_tests.gd -- <key>`; look at it with
    `godot --path . -- --wow-host --wow-map=<key> --wow-city-shots=<dir>`.
+
+## Jeddah (from a local extract, no download)
+
+Historic Jeddah was cut from the owner's own Geofabrik file (`gcc-states-261024.osm.pbf`) with
+`tools/maps/pbf_extract.py <file.osm.pbf> 21.4815 39.1825 21.4895 39.1915 <dir>`. It is a pure-Python
+PBF reader: no library, no network. Then `import_city.py jeddah <dir>/osm.json <empty.csv.gz>
+<out.json> <dir>/relations.json`.
+- OpenStreetMap buildings only: no Microsoft footprint tile was downloaded. 254 buildings (fewer
+  than stand there) and 170 streets, of which 15 are named.
+- Named points (museums, attractions) name the unnamed building they stand in. `KNOWN_MOSQUES`
+  marks the Al-Shafi'i Mosque, which the data tags only as an attraction.
+- Its landmark is the Matbouli House Museum: historic houses rank after forts, palaces, khans and
+  souqs, so the other cities keep theirs.
+- Still "gulf" style: the coral-stone walls and the wooden rawasheen bays are to come.

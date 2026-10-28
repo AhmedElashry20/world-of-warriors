@@ -40,7 +40,7 @@ signal primary_chosen(index: int, now: bool)
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
 const PROTOCOL := 17
-const MAPS := ["range", "town", "riyadh", "cairo", "damascus", "dubai", "abudhabi"]
+const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
 const SNAPSHOT_EVERY := 2
