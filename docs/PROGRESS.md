@@ -4501,3 +4501,30 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/lobby_five_modes_before_after.png` (before above, after below; NIMR in the middle).
 - Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Two long guns and the pistol (PUBG's two primaries)
+
+- A player carried one long gun and the pistol; a gun picked up took the long gun's place. Now there is a second long gun (`Loadout.primary2`, slot 2; none at a respawn).
+- **Picking up** (`Loadout.take`):
+  - into an empty slot: the first if it has nothing to fire, else the second if there is none; nothing is dropped;
+  - with both full, it takes the place of the long gun in the hands (the first when the pistol is), and that one is left on the ground;
+  - the same gun as one carried replaces that one.
+- **Choosing:**
+  - `NetInput.WEAPON2` (a level, as SECONDARY);
+  - keys 1 the first long gun, 2 the pistol, 3 the second (`weapon_third`); the switch key and the touch swap button go round the three;
+  - tapping a weapon in the bar picks it on a phone.
+- **The weapon bar** shows the three (`HudWeaponBar.shown_slots`).
+- **Death** drops both long guns. **Ammo boxes** go to the long gun in the hands.
+- **Found while checking:**
+  - The weapon followed the input level every tick. A gun the server put in the hands on a pickup was pulled straight back out until the client's request caught up (a round trip later). The network test caught it.
+  - Now the weapon changes when the request changes (`asked_last`, sent to clients).
+  - The client's choice also follows a pickup (`Range._follow_pickup`).
+  - A respawn holding the second gun now puts the first in the hands (it gave the pistol).
+- PROTOCOL 18.
+- **Tests:**
+  - test_picking_up_a_weapon (rewritten for two slots), test_two_long_guns (choosing, the latch, an emptied second gun, to clients);
+  - run_net_tests 3f: A takes a marksman rifle as the second gun with the rifle kept and nothing dropped, then a shotgun takes its place with the marksman rifle left on the ground, seen by B.
+  - One run had the movement prediction check fail (a correction while moving). It passed on the next two runs; noted as possibly flaky.
+- Shot `docs/shots/two_long_guns_hud.png` (the Falcon, AK-like, picked up with USE and in the hands; the bar: assault rifle, Falcon, pistol).
+- Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

@@ -23,7 +23,9 @@ const GRENADE := 2048
 const USE := 4096
 ## Held: the throwable chosen is a smoke grenade, not a frag (a level, as SECONDARY).
 const SMOKE := 8192
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE
+## Held weapon: set = the second long gun (PUBG's two primaries), when SECONDARY is not set. A level.
+const WEAPON2 := 16384
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

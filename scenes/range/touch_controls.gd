@@ -87,6 +87,10 @@ var proning := false
 var firing := false
 ## The pistol in the hands (the swap button toggles it).
 var secondary := false
+## The second long gun in the hands (when `secondary` is not set).
+var weapon2 := false
+## Whether a second long gun is carried (set by the HUD).
+var carry2 := Callable()
 ## Cooking a grenade (the fire button held while one is ready); let go, it is thrown.
 var grenade := false
 ## A tap on the grenade button takes one in hand (as the phone shooters do): aim at leisure, then
@@ -169,6 +173,8 @@ func buttons() -> int:
 		b |= NetInput.RELOAD
 	if secondary:
 		b |= NetInput.SECONDARY
+	elif weapon2:
+		b |= NetInput.WEAPON2
 	if grenade:
 		b |= NetInput.GRENADE
 	if _use:
@@ -228,7 +234,16 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 				"reload":
 					_reload = true
 				"swap":
-					secondary = not secondary
+					# Round the weapons carried: the first long gun, the second, the pistol.
+					var two: bool = carry2.call() if carry2.is_valid() else false
+					if secondary:
+						secondary = false
+						weapon2 = false
+					elif weapon2 or not two:
+						weapon2 = false
+						secondary = true
+					else:
+						weapon2 = true
 				"grenade":
 					grenade_ready = not grenade_ready
 				"smoke":

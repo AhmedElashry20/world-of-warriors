@@ -39,7 +39,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 17
+const PROTOCOL := 18
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
@@ -267,7 +267,23 @@ var bot_count := -1
 var cfg: BalanceConfig
 var weapon_datas: Array[WeaponData] = []
 ## Keyboard and pad: the pistol in the hands (1, 2, the wheel and Y set it).
-var _secondary := false
+## The weapon chosen: 0 the first long gun, 1 the pistol, 2 the second long gun.
+var _weapon_slot := 0
+## The long guns carried when last looked at: a gun picked up comes into the hands (the server put
+## it there), so the choice sent from here follows it instead of taking it straight back out.
+var _carry_seen := [-1, -1]
+func _follow_pickup() -> void:
+	if local_player == null:
+		return
+	var lo := local_player.loadout
+	var now := [lo.primary, lo.primary2]
+	if now != _carry_seen:
+		if _carry_seen != [-1, -1]:
+			_weapon_slot = lo.slot
+			if touch:
+				touch.secondary = lo.slot == 1
+				touch.weapon2 = lo.slot == 2
+		_carry_seen = now
 ## The primary weapon last chosen here (catalog index).
 var chosen_primary := 0
 var _loadout_applied := false
@@ -1273,6 +1289,10 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		# (Not an empty gun: everyone starts the round with one.)
 		if gun.ammo + gun.reserve > 0:
 			_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, at + facing * Vector3(0.55, 0, 0))
+		if v.loadout.primary2 >= 0:
+			var gun2: WeaponSim = v.loadout.weapons[v.loadout.primary2]
+			if gun2.ammo + gun2.reserve > 0:
+				_drop_pickup(v.loadout.primary2, gun2.ammo, gun2.reserve, at + facing * Vector3(0.0, 0, -0.55))
 		if v.armor > 0.0:
 			_drop_pickup(KIND_VEST, ceili(v.armor), 0, at + facing * Vector3(-0.55, 0, 0))
 		if v.helmet > 0.0:
@@ -1281,6 +1301,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		v.helmet = 0.0
 	else:
 		_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
+		if v.loadout.primary2 >= 0:
+			var gun2: WeaponSim = v.loadout.weapons[v.loadout.primary2]
+			_drop_pickup(v.loadout.primary2, gun2.ammo, gun2.reserve, v.global_position + Vector3(0.6, 0, 0))
 	# Kill Confirmed (Call of Duty): the fallen drop their tag; an enemy picking it up confirms the
 	# kill (a point), a teammate picking it up denies it.
 	if match_mode == "kc" and tdm and tdm.phase == TdmMatch.Phase.PLAYING and tdm.team_of(v.peer_id) >= 0:
@@ -1413,9 +1436,12 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 ## Server: `p` takes ammo box `pid` into the long gun's spare rounds (not with only a pistol, nor
 ## when it carries all it can). Returns whether it was taken.
 func _take_ammo(p: NetPlayer, pid: int) -> bool:
-	if p.loadout.primary_empty():
+	# (Into the long gun in the hands, the second one if it is that.)
+	var lo := p.loadout
+	var into := lo.primary2 if lo.slot == 2 and lo.primary2 >= 0 else lo.primary
+	if lo._empty(into):
 		return false
-	var gun: WeaponSim = p.loadout.weapons[p.loadout.primary]
+	var gun: WeaponSim = lo.weapons[into]
 	if gun.reserve >= gun.data.reserve:
 		return false
 	gun.reserve = mini(gun.reserve + gun.data.magazine * AMMO_MAGS, gun.data.reserve)
@@ -3391,6 +3417,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _sample_input() -> NetInput:
+	_follow_pickup()
 	if input_source.is_valid():
 		return input_source.call()
 	var f := NetInput.new()
@@ -3436,13 +3463,20 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.FIRE if Input.is_action_pressed("attack") and not _hold_fire else 0
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
+		# 1 the first long gun, 2 the pistol, 3 the second long gun; the switch key goes round them.
+		var carry2 := local_player != null and local_player.loadout.primary2 >= 0
 		if Input.is_action_just_pressed("weapon_primary"):
-			_secondary = false
+			_weapon_slot = 0
 		elif Input.is_action_just_pressed("weapon_secondary"):
-			_secondary = true
+			_weapon_slot = 1
+		elif Input.is_action_just_pressed("weapon_third") and carry2:
+			_weapon_slot = 2
 		elif Input.is_action_just_pressed("weapon_switch"):
-			_secondary = not _secondary
-		f.buttons |= NetInput.SECONDARY if _secondary else 0
+			_weapon_slot = {0: 2 if carry2 else 1, 2: 1, 1: 0}[_weapon_slot]
+		if _weapon_slot == 2 and not carry2:
+			_weapon_slot = 0
+		f.buttons |= NetInput.SECONDARY if _weapon_slot == 1 else 0
+		f.buttons |= NetInput.WEAPON2 if _weapon_slot == 2 else 0
 		f.buttons |= NetInput.GRENADE if Input.is_action_pressed("grenade") else 0
 		if Input.is_action_just_pressed("throwable"):
 			_smoke_chosen = not _smoke_chosen

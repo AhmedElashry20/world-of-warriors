@@ -348,27 +348,34 @@ func _combat_checks() -> void:
 	await _seconds(0.3)
 	check(not _server._pickups.is_empty() and not _a._pickups.is_empty(), "B's weapon lies on the ground for everyone (%d on the server)" % _server._pickups.size())
 
-	# 3f. A marksman rifle with 7 rounds lies at A's feet: A presses F and takes it; A's rifle is
-	# left in its place; B sees the swap.
+	# 3f. A marksman rifle with 7 rounds lies at A's feet: A presses F and takes it as a second long
+	# gun (PUBG's two primaries), keeping the rifle; then a shotgun: both full, it takes the place of
+	# the marksman rifle in the hands, which is left on the ground; B sees the swap.
 	for pid in _server._pickups.keys():
 		_server._remove_pickup(pid)
 		_server._rpc_pickup_remove.rpc(pid)
 	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(0.5, 0, 0))
 	# Wait for this weapon itself (an old one still listed would also make a count of one).
-	var only_dmr := func(side: Node) -> bool:
-		return side._pickups.size() == 1 and side._pickups.values()[0]["kind"] == 2
-	var seen := await _wait_until(func() -> bool: return only_dmr.call(_a) and only_dmr.call(_b), 3.0)
+	var only_kind := func(side: Node, kind: int) -> bool:
+		return side._pickups.size() == 1 and side._pickups.values()[0]["kind"] == kind
+	var seen := await _wait_until(func() -> bool: return only_kind.call(_a, 2) and only_kind.call(_b, 2), 3.0)
 	check(seen and not _a.pickup_in_reach().is_empty(), "A's client shows the weapon on the ground, in reach")
 	_use_ticks_a = 2
-	var taken := await _wait_until(func() -> bool: return sa.loadout.primary == 2, 3.0)
+	var taken := await _wait_until(func() -> bool: return sa.loadout.primary2 == 2, 3.0)
 	await _seconds(0.4)
-	check(taken and sa.weapon.ammo == 7 and sa.weapon.reserve == 20, "pressing F takes it, with its 7 + 20 rounds")
-	check(_a.local_player.loadout.primary == 2, "A's own client holds it too")
+	check(taken and sa.loadout.primary == 0 and sa.weapon.data.id == "dmr" and sa.weapon.ammo == 7 and sa.weapon.reserve == 20,
+		"pressing F takes it as the second long gun, in the hands, with its 7 + 20 rounds; the rifle kept")
+	check(_a.local_player.loadout.primary2 == 2 and _a.local_player.loadout.held_index() == 2 and _server._pickups.is_empty(), "A's own client holds it too; nothing was dropped")
+	_server._drop_pickup(3, 2, 10, sa.global_position + Vector3(0.5, 0, 0))
+	seen = await _wait_until(func() -> bool: return only_kind.call(_a, 3) and only_kind.call(_b, 3), 3.0)
+	_use_ticks_a = 2
+	taken = await _wait_until(func() -> bool: return sa.loadout.primary2 == 3, 3.0)
+	await _seconds(0.4)
 	var left: Array = _server._pickups.values()
-	check(left.size() == 1 and left[0]["kind"] == 0 and _b._pickups.size() == 1, "A's rifle is left on the ground, and B sees the swap")
+	check(taken and left.size() == 1 and left[0]["kind"] == 2 and _b._pickups.size() == 1, "both full: the shotgun takes the marksman rifle's place, which is left on the ground, and B sees the swap")
 	sa.respawn(sa.global_position)
 	await _seconds(0.3)
-	check(sa.loadout.primary == 0, "a respawn hands back the chosen kit")
+	check(sa.loadout.primary == 0 and sa.loadout.primary2 == -1, "a respawn hands back the chosen kit")
 	_ads_a = false
 	_aim_a = Callable()
 

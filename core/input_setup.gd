@@ -27,6 +27,7 @@ const ACTIONS := {
 	# Online range: 1 the rifle, 2 the pistol; the wheel or Y swaps between them.
 	"weapon_primary": [{"key": KEY_1}],
 	"weapon_secondary": [{"key": KEY_2}],
+	"weapon_third": [{"key": KEY_3}],
 	"weapon_switch": [{"mouse": MOUSE_BUTTON_WHEEL_UP}, {"mouse": MOUSE_BUTTON_WHEEL_DOWN}, {"button": JOY_BUTTON_Y}],
 	# Online range: pick up the weapon on the ground (E leans there).
 	"use": [{"key": KEY_F}, {"button": JOY_BUTTON_X}],

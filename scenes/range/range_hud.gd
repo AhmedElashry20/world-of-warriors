@@ -379,6 +379,10 @@ func _process(dt: float) -> void:
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
+		if not session.touch.carry2.is_valid():
+			session.touch.carry2 = func() -> bool: return session.local_player != null and session.local_player.loadout.primary2 >= 0
+		if session.touch.weapon2 and not session.touch.carry2.call():
+			session.touch.weapon2 = false
 	_message_t = maxf(_message_t - dt, 0.0)
 	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
@@ -540,7 +544,9 @@ func touch_tap(at: Vector2) -> bool:
 		t.smoke = not t.smoke
 		return true
 	if hit >= 0:
+		var lo: Loadout = session.local_player.loadout if session.local_player else null
 		t.secondary = hit == 1
+		t.weapon2 = hit != 1 and lo != null and hit == lo.primary2 and lo.primary2 != lo.primary
 		return true
 	return false
 

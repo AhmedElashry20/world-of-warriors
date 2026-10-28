@@ -108,15 +108,24 @@ static func ammo_word(w: WeaponSim) -> Array:
 ## What a tap at `at` (screen pixels) falls on: a carried weapon's catalog index (its slot),
 ## TAP_THROWABLE for the grenade's chip, or -1 for nothing. The same layout as _draw.
 const TAP_THROWABLE := -2
+## The weapons shown, in the bar's order: the first long gun, the second (PUBG's two primaries),
+## the pistol.
+static func shown_slots(l: Loadout) -> Array[int]:
+	var out: Array[int] = [l.primary]
+	if l.primary2 >= 0 and l.primary2 != l.primary:
+		out.append(l.primary2)
+	if l.weapons.size() > 1:
+		out.append(1)
+	return out
+
+
 func tap_at(at: Vector2) -> int:
 	var p: NetPlayer = session.local_player if session else null
 	if p == null or not p.alive or p.loadout == null:
 		return -1
 	var s := size.y / 720.0
 	var l := p.loadout
-	var shown: Array[int] = [l.primary]
-	if l.weapons.size() > 1:
-		shown.append(1)
+	var shown := shown_slots(l)
 	var slot := SLOT * s
 	var width := slot.x * shown.size() + GAP * s * shown.size() + CHIP * s
 	var x0 := (size.x - width) * 0.5
@@ -139,9 +148,7 @@ func _draw() -> void:
 	var font := UITheme.font()
 	var bold := UITheme.font(true)
 	var l := p.loadout
-	var shown: Array[int] = [l.primary]
-	if l.weapons.size() > 1:
-		shown.append(1)
+	var shown := shown_slots(l)
 	var slot := SLOT * s
 	var width := slot.x * shown.size() + GAP * s * shown.size() + CHIP * s
 	var x0 := (size.x - width) * 0.5

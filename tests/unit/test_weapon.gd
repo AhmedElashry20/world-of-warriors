@@ -326,7 +326,7 @@ func test_choosing_the_primary() -> void:
 	check(l.held_index() == 1 and l.current().data.id == "pistol", "the pistol is still slot 2")
 	var copy := Loadout.new([_rifle(), _pistol(), dmr])
 	copy.from_array(l.to_array())
-	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 10, "clients get the primary and only the two carried weapons (and the throwables)")
+	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 12, "clients get the primary and only the two carried weapons (and the throwables, and no second long gun)")
 
 
 func _shotgun() -> WeaponData:
@@ -362,19 +362,61 @@ func test_shotgun() -> void:
 	check(fired == 1 and not w.is_reloading(), "pulling the trigger stops the loading and fires")
 
 
-## Picking a primary up off the ground: it comes into the hands with the ammo it had, the old one
-## is handed back to be dropped, and a respawn returns the chosen kit.
+## Picking long guns up off the ground (PUBG's two primaries): the first goes into the free second
+## slot (nothing dropped); with both full, it takes the place of the one in the hands, which is
+## handed back to be dropped; with the pistol in the hands, of the first; a respawn returns the kit.
 func test_picking_up_a_weapon() -> void:
 	var dmr: WeaponData = load("res://data/weapons/dmr.tres")
 	var shotgun: WeaponData = load("res://data/weapons/shotgun.tres")
 	var l := Loadout.new([_rifle(), _pistol(), dmr, shotgun])
 	l.weapons[0].ammo = 12
 	var dropped := l.take(3, 4, 9)
-	check(dropped == [0, 12, 120], "the rifle is dropped as it was (%s)" % [dropped])
-	check(l.primary == 3 and l.slot == 0 and l.current().ammo == 4 and l.current().reserve == 9, "the shotgun is in the hands with its 4 + 9 shells")
+	check(dropped[0] == -1, "a free second slot: nothing dropped (%s)" % [dropped])
+	check(l.primary == 0 and l.primary2 == 3 and l.slot == 2 and l.held_index() == 3 and l.current().ammo == 4 and l.current().reserve == 9,
+		"the shotgun is in the hands as the second long gun, 4 + 9 shells, the rifle kept")
 	check(l.is_equipping(), "it has to be brought up first")
+	dropped = l.take(2, 10, 20)
+	check(dropped == [3, 4, 9] and l.primary2 == 2 and l.primary == 0, "both full, the shotgun in the hands: it is swapped for the marksman rifle (%s)" % [dropped])
+	l.slot = 1
+	dropped = l.take(3, 2, 2)
+	check(dropped == [0, 12, 120] and l.primary == 3 and l.slot == 0, "with the pistol in the hands: the first long gun is swapped (%s)" % [dropped])
 	l.refill()
-	check(l.primary == 0 and l.current().data.id == "rifle", "after a respawn the chosen kit is back")
+	check(l.primary == 0 and l.primary2 == -1 and l.current().data.id == "rifle", "after a respawn the chosen kit is back, no second gun")
+
+
+## The three weapons are chosen by level (SECONDARY the pistol, WEAPON2 the second long gun), and
+## the state goes to clients and back with the second gun's ammo.
+func test_two_long_guns() -> void:
+	var shotgun: WeaponData = load("res://data/weapons/shotgun.tres")
+	var l := Loadout.new([_rifle(), _pistol(), load("res://data/weapons/dmr.tres"), shotgun])
+	var f := NetInput.new()
+	f.buttons = NetInput.WEAPON2
+	for i in 5:
+		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
+	check_eq(l.slot, 0, "no second gun: asking for it keeps the first")
+	l.take(3, 6, 18)
+	f.buttons = 0
+	for i in 5:
+		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
+	check(l.slot == 2, "picked up: it stays in the hands while the player's request (unchanged) catches up")
+	f.buttons = NetInput.WEAPON2
+	l.slot = 0
+	l.asked_last = 0
+	for i in 5:
+		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
+	check(l.slot == 2 and l.held_index() == 3, "WEAPON2: the second long gun in the hands")
+	f.buttons = NetInput.SECONDARY | NetInput.WEAPON2
+	l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, 9)
+	check_eq(l.held_index(), 1, "SECONDARY wins: the pistol")
+	var copy := Loadout.new([_rifle(), _pistol(), load("res://data/weapons/dmr.tres"), shotgun])
+	copy.from_array(l.to_array())
+	check(copy.primary2 == 3 and copy.weapons[3].ammo == 6 and copy.weapons[3].reserve == 18 and copy.slot == 1, "a client gets the second gun and its shells")
+	l.weapons[3].ammo = 0
+	l.weapons[3].reserve = 0
+	f.buttons = NetInput.WEAPON2
+	for i in 60:
+		l.step(f, 1.0 / 60.0, 0.0, true, false, 5.0, i)
+	check_eq(l.slot, 0, "an emptied second gun: the first long gun instead")
 
 
 ## A combat operation starts with the pistol only: an emptied long gun stays put away (asking for

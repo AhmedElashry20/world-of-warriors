@@ -2,7 +2,8 @@ class_name Loadout
 extends RefCounted
 ## The weapons a player carries and which one is in the hands: slot 0 the primary (one of the
 ## catalog's long guns, chosen by the player, changed at the next respawn), slot 1 the pistol
-## (catalog entry 1). The catalog is every weapon there is (`weapons`, one WeaponSim each); only
+## (catalog entry 1), slot 2 a second long gun picked up off the ground (PUBG's two primaries;
+## none at a respawn). The catalog is every weapon there is (`weapons`, one WeaponSim each); only
 ## the two carried ones are used and sent to clients. Stepped with the same input frames as WeaponSim, on the server and in client
 ## prediction. Switching takes the new weapon's equip_time, during which it cannot fire, aim or
 ## reload; a reload in progress is abandoned (the magazine stays as it was).
@@ -20,6 +21,10 @@ var weapons: Array[WeaponSim] = []
 var slot := 0
 ## Catalog index of the primary weapon, and the one chosen for the next life (-1: no change).
 var primary := 0
+## Catalog index of the second long gun (-1: none).
+var primary2 := -1
+## The slot asked for in the last input (see step).
+var asked_last := 0
 var next_primary := -1
 ## The primary chosen as the player's kit: a respawn hands it back after one picked up off the
 ## ground (server side).
@@ -50,6 +55,8 @@ func current() -> WeaponSim:
 
 ## Catalog index of the weapon in the hands.
 func held_index() -> int:
+	if slot == 2 and primary2 >= 0:
+		return primary2
 	return primary if slot == 0 or weapons.size() < 2 else 1
 
 
@@ -74,6 +81,9 @@ func refill() -> void:
 		class_primary = next_primary
 		next_primary = -1
 	primary = class_primary
+	primary2 = -1
+	if slot == 2:
+		slot = 0
 	for w in weapons:
 		w.refill()
 	equip_left = 0.0
@@ -86,11 +96,20 @@ func refill() -> void:
 ## As WeaponSim.step, plus "switched": true on the tick the weapon changes and "throw": the
 ## seconds the grenade cooked, on the tick one leaves the hand; "pin": true when one is pulled.
 func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: bool, run_speed: float, seed_base: int) -> Dictionary:
-	var wanted := 1 if input.has(NetInput.SECONDARY) and weapons.size() > 1 else 0
-	# A long gun with nothing left to fire stays put away: the pistol is in the hands (a combat
-	# operation starts so; any empty gun does the same).
+	var asked := 1 if input.has(NetInput.SECONDARY) and weapons.size() > 1 else (2 if input.has(NetInput.WEAPON2) and primary2 >= 0 else 0)
+	# The weapon changes when the player changes what they ask for, not every tick it differs: a
+	# gun picked up is put in the hands by the server (take), and the client's request only catches
+	# up a round trip later, it must not pull it straight back out.
+	var wanted := slot
+	if asked != asked_last:
+		wanted = asked
+		asked_last = asked
+	# A long gun with nothing left to fire stays put away: the other long gun, else the pistol, is
+	# in the hands (a combat operation starts so; any empty gun does the same).
 	if wanted == 0 and primary_empty() and weapons.size() > 1:
-		wanted = 1
+		wanted = 2 if primary2 >= 0 and not _empty(primary2) else 1
+	elif wanted == 2 and _empty(primary2) and weapons.size() > 1:
+		wanted = 0 if not primary_empty() else 1
 	var switched := false
 	if wanted != slot:
 		var old := current()
@@ -147,16 +166,22 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 
 
 func to_array() -> Array:
-	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke]
+	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last]
 	for i in _carried():
 		a.append(weapons[i].to_array())
 	return a
 
 
 func from_array(a: Array) -> void:
-	if a.size() != 8 + mini(weapons.size(), 2):
+	if a.size() < 10:
 		return
-	slot = clampi(int(a[0]), 0, mini(weapons.size(), 2) - 1)
+	var second := clampi(int(a[8]), -1, weapons.size() - 1)
+	var keep := primary2
+	primary2 = second
+	if a.size() != 10 + _carried().size():
+		primary2 = keep
+		return
+	slot = clampi(int(a[0]), 0, 2 if primary2 >= 0 else mini(weapons.size(), 2) - 1)
 	equip_left = a[1]
 	grenades = a[2]
 	cook = a[3]
@@ -166,15 +191,14 @@ func from_array(a: Array) -> void:
 	cook_smoke = a[7]
 	var carried := _carried()
 	for i in carried.size():
-		weapons[carried[i]].from_array(a[8 + i])
+		weapons[carried[i]].from_array(a[10 + i])
+	asked_last = int(a[9])
 
 
-## Picks up a primary off the ground: catalog entry `kind` with `ammo` in the magazine and
-## `reserve` spare, into the hands (drawn: equip time). Returns what was dropped for it:
-## [kind, ammo, reserve] (the old primary as it was).
 ## Empties the long gun and puts the pistol in the hands (a combat operation starts with the
 ## pistol only: long guns are found in the houses).
 func strip_primary() -> void:
+	primary2 = -1
 	weapons[primary].ammo = 0
 	weapons[primary].reserve = 0
 	if weapons.size() > 1:
@@ -184,19 +208,45 @@ func strip_primary() -> void:
 
 ## True when the long gun has nothing left to fire.
 func primary_empty() -> bool:
-	return weapons[primary].ammo == 0 and weapons[primary].reserve == 0
+	return _empty(primary)
 
 
+func _empty(index: int) -> bool:
+	return index < 0 or (weapons[index].ammo == 0 and weapons[index].reserve == 0)
+
+
+## Picks up a long gun off the ground: catalog entry `kind` with `ammo` in the magazine and
+## `reserve` spare, into the hands (drawn: equip time). As PUBG: into an empty slot (the first
+## long gun's if it has nothing to fire, else the second's if there is none); with both full, in
+## place of the long gun in the hands (the first when the pistol is). The same gun as one carried
+## takes that one's place. Returns what was dropped for it: [kind, ammo, reserve] (the old gun as
+## it was; kind -1: nothing).
 func take(kind: int, ammo: int, reserve: int) -> Array:
-	var old := current() if slot == 0 else weapons[primary]
-	var dropped := [primary, old.ammo, old.reserve]
-	old.reload_left = 0.0
-	primary = clampi(kind, 0, weapons.size() - 1)
-	var w := weapons[primary]
+	kind = clampi(kind, 0, weapons.size() - 1)
+	var into := 0
+	if kind == primary2:
+		into = 2
+	elif kind == primary or primary_empty():
+		into = 0
+	elif primary2 < 0 and weapons.size() > 1:
+		into = 2
+	elif slot == 2:
+		into = 2
+	var was := primary2 if into == 2 else primary
+	var dropped := [-1, 0, 0]
+	if was >= 0:
+		var old := weapons[was]
+		dropped = [was, old.ammo, old.reserve]
+		old.reload_left = 0.0
+	if into == 2:
+		primary2 = kind
+	else:
+		primary = kind
+	var w := weapons[kind]
 	w.refill()
 	w.ammo = clampi(ammo, 0, w.data.magazine)
 	w.reserve = maxi(reserve, 0)
-	slot = 0
+	slot = into
 	equip_left = w.data.equip_time
 	return dropped
 
@@ -206,4 +256,6 @@ func _carried() -> Array[int]:
 	var out: Array[int] = [primary]
 	if weapons.size() > 1:
 		out.append(1)
+	if primary2 >= 0:
+		out.append(primary2)
 	return out
