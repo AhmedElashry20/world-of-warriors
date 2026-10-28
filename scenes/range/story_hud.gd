@@ -31,6 +31,7 @@ var _end_head: Label
 var _end_play := ""
 var _end_t := -1.0
 var _played := 0.0
+var _hid_touch := false
 var _marker: Control
 ## Lines on screen: [label, seconds left].
 var _shown: Array = []
@@ -168,6 +169,13 @@ func _process(dt: float) -> void:
 		if _end_t < 0.0:
 			_show_end(m)
 	_brief.visible = m.state == StoryMission.State.BRIEFING
+	# The on-screen controls step aside for the briefing and the end, as for the results.
+	# (Only what this hid is shown again: the pause panel and the results hide them too.)
+	var touch: Node = session.get("touch")
+	var hide_touch := _brief.visible or _end.visible
+	if touch and hide_touch != _hid_touch:
+		_hid_touch = hide_touch
+		touch.visible = not hide_touch
 	if _brief.visible:
 		_brief_title.text = tr(m.title_key)
 		var lines := PackedStringArray()

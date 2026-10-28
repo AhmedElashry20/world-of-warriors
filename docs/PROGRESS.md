@@ -4318,3 +4318,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The auto player still wins the first: 662 s.
 - Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The on-screen controls step aside for the briefing and the end
+
+- On a phone the touch buttons were drawn over the briefing and the end panel. `StoryHud` hides them while either is up, as the results screen does.
+  - It shows them again only if it hid them (`_hid_touch`): the pause panel hides them too, and setting them back every frame would have undone that.
+- **Looked into, not confirmed:** `TouchControls._input` marks every screen touch handled, so a panel's buttons might not take a finger.
+  - A probe pushing touch events found no button pressed even with no touch controls at all: a pushed touch does not make the emulated mouse click a real phone sends. The probe proves nothing and was deleted.
+  - Unchanged; the owner has tapped the pause panel on the phone before. To check on the phone.
+- Shot `docs/shots/story_briefing_clean.png` (Jeddah's briefing, no buttons over it).
+- Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
