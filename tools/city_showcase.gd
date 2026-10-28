@@ -70,6 +70,23 @@ func _run() -> void:
 	add_child(cam)
 	# --wow-city-canopy: only the canopies ("roof" buildings: a covered souq, a shade), each from
 	# 14 m off at eye height (canopy_0.png ...), then quit.
+	# --wow-city-signs: the shop signs, three of them from across the street (sign_0.png ...).
+	if GameState.cli.has("city-signs"):
+		cam.near = 0.05
+		cam.environment = null
+		var spots: Array = city.sign_spots
+		for k in mini(3, spots.size()):
+			var sp: Array = spots[(k * spots.size()) / 3]
+			var at: Vector3 = sp[0]
+			var out: Vector2 = sp[1]
+			cam.global_position = Vector3(at.x + out.x * 4.5, 1.7, at.z + out.y * 4.5) + Vector3(out.y, 0, -out.x) * 1.5
+			cam.current = true
+			cam.look_at(at - Vector3(0, 0.6, 0))
+			await _wait(0.8)
+			await _shot("sign_%d" % k)
+		print("CITY SHOTS: %d shop signs" % spots.size())
+		get_tree().quit()
+		return
 	if GameState.cli.has("city-canopy"):
 		cam.near = 0.05
 		cam.environment = null
@@ -313,7 +330,7 @@ func _run() -> void:
 			await _wait(1.0)
 			await _shot("window_out")
 			window_done = true
-	print("CITY SHOTS props: %s, barriers %d" % [city.props, city.barriers])
+	print("CITY SHOTS props: %s, barriers %d, shop signs %d" % [city.props, city.barriers, city.signs_hung])
 	# The edge of the fight: 8 m inside from a barrier row, looking at it.
 	if not city.barrier_spots.is_empty():
 		var bs: Array = city.barrier_spots[0]

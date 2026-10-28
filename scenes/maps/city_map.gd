@@ -155,6 +155,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	_street_props()
 	_parked_cars()
 	_clutter()
+	_shop_signs()
 	if not server_only:
 		_grass()
 	_bounds()
@@ -3422,6 +3423,95 @@ func _room_for_body(p: Vector2) -> bool:
 			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < 0.5:
 				return false
 	return true
+
+
+## Shop signs (the owner's pictures, Arabic names of shops that do not exist: assets/ui/street/
+## sign_NN.jpg) over the shut door of the house fronts on a street, as the
+## old quarters' ground floors are shops (every such front in the fighting area; SIGN_SHARE 2 keeps
+## one in two): centred over the door the facade draws in the middle of
+## the longest wall, its width that of the door and a little more, as tall as the picture is.
+## Not on an open house, nor where the front is not on a street. Drawn only (no collision).
+const SIGN_SHARE := 1
+const SIGN_DIR := "res://assets/ui/street/sign_%02d.jpg"
+const SIGNS := 10
+var signs_hung := 0
+## Where each sign hangs and the way its wall faces ([Vector3, Vector2]), for tools.
+var sign_spots: Array = []
+func _shop_signs() -> void:
+	signs_hung = 0
+	sign_spots.clear()
+	if server_only:
+		return
+	var by_sign := {}
+	for b: Dictionary in data["buildings"]:
+		if String(b["kind"]) not in ["house", "commercial"]:
+			continue
+		var poly := _poly(b["poly"])
+		var h: float = b["height"]
+		if poly.size() < 3 or h < 3.0:
+			continue
+		# As the facades are drawn (their outward side is the left of each edge).
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var n := poly.size()
+		var longest := 0
+		var longest_len := 0.0
+		for k in n:
+			var len_k := poly[k].distance_to(poly[(k + 1) % n])
+			if len_k > longest_len:
+				longest_len = len_k
+				longest = k
+		if longest_len < 3.0:
+			continue
+		var a := poly[longest]
+		var e := poly[(longest + 1) % n] - a
+		var dir := e / longest_len
+		var mid := a + e * 0.5
+		var out := Vector2(dir.y, -dir.x)
+		# (The facade draws the door only on a wall whose outward side is this one: see _facade.)
+		if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
+			continue
+		if absf(mid.x - _play_centre.x) > PLAY_HALF or absf(mid.y - _play_centre.y) > PLAY_HALF:
+			continue
+		var hh := posmod(hash(Vector2i(roundi(mid.x * 10.0), roundi(mid.y * 10.0))), 1000)
+		if hh % SIGN_SHARE != 0:
+			continue
+		# On a street: open ground out to 3 m; not an open house (its doorway is a real hole).
+		if _in_building(mid + out * 1.2) or _in_building(mid + out * 3.0) or _by_a_door(mid + out * 1.2):
+			continue
+		var pick := (hh / SIGN_SHARE) % SIGNS + 1
+		var tex: Texture2D = load(SIGN_DIR % pick)
+		var width := minf(2.6, longest_len - 0.8)
+		var height := minf(width * tex.get_height() / tex.get_width(), 1.1)
+		# Over the door (2.3 m), under the roof.
+		var bottom := minf(2.4, h - height - 0.15)
+		if bottom < 2.32:
+			continue
+		# (Out past the plaster and the door's frame.)
+		var at := Vector3(mid.x + out.x * 0.14, bottom + height * 0.5, mid.y + out.y * 0.14)
+		var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
+		by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
+		sign_spots.append([at, out])
+		signs_hung += 1
+	for pick: int in by_sign:
+		var q := QuadMesh.new()
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(SIGN_DIR % pick)
+		m.roughness = 0.85
+		q.material = m
+		var xs: Array = by_sign[pick]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = q
+		mm.instance_count = xs.size()
+		for k in xs.size():
+			mm.set_instance_transform(k, xs[k])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# (No visibility range: it is measured from this node, at the map's middle, not from each
+		# sign: the far ones were never drawn.)
+		add_child(mi)
 
 
 ## What a lived-in street keeps by its walls (Poly Haven models, CC0): [model, weight, half size

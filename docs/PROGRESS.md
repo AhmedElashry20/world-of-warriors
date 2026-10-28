@@ -4565,3 +4565,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - It now waits for both (up to 90 s).
 - The prepared gear icons, ranks and Yasser's picture (assets/ui/) are imported (their .import files).
 - Tests: unit 159/0, CITY 158/0 (tools only otherwise).
+
+### Oct 28 — Shop signs on the street fronts (the owner's pictures)
+
+- The owner's last batch (83 pictures) adds: ten shop signs, five wall posters, a Najdi and a Hijazi door, a shop shutter, ranks 5–10, and the rest again.
+  - Looked at each. The signs name shops that do not exist (Al-Noor grocery, Al-Shifa pharmacy, Al-Anaqa salon, Al-Asala restaurant…).
+  - Poster 3 is a municipal election poster with a palm emblem like a real government's: political, left out.
+- `tools/textures/crop_signs.py`: the board alone out of each sign picture (boxes by eye; checked on a contact sheet). The first boxes were in the wrong order: the sheet ran down columns.
+- **`CityMap._shop_signs`:** on every house front on a street in the fighting area, over the shut door the facade draws in the middle of the longest wall, a sign (one of ten), its width the door's and more, under the roof. One MultiMesh per sign; drawn only. Riyadh 27, Jeddah 40.
+  - **Found by looking:**
+    1. Signs on walls with no door: the facades take each building's outline counter-clockwise and draw the door only on an edge facing out; the signs now do the same.
+    2. One sunk in the plaster: now 14 cm out.
+    3. Some never drawn: a visibility range on a MultiMesh is measured from the node (the map's middle), not from each sign; removed.
+- `tools/city_showcase.gd --wow-city-signs`: three signs from across the street (sign_N.png); its props line prints the count.
+- Shot `docs/shots/shop_signs.png` (three in Riyadh, three in Jeddah).
+- Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
