@@ -73,3 +73,11 @@ func test_loops_cover_the_whole_file() -> void:
 		# The last sample's index, inside the data: the sample count itself (as it was set at run
 		# time) is one past the end, and an Android phone's mixer crashed reading there.
 		check(w.loop_end == samples - 1 and w.loop_begin == 0, "%s loops over the whole file, its end inside the data (%d of %d samples)" % [path.get_file(), w.loop_end, samples])
+
+
+## The story's radio: its squelch in and out are loaded with the other world sounds, short.
+func test_radio_sounds() -> void:
+	var sounds := RangeFx.load_sounds()
+	for name in ["radio_in", "radio_out"]:
+		var s: AudioStream = sounds.get(name)
+		check(s != null and s.get_length() > 0.1 and s.get_length() < 0.6, "%s loaded, short (%.2f s)" % [name, s.get_length() if s else 0.0])

@@ -4228,3 +4228,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/lobby_story_mission.png`. This Mac's settings.cfg was set for it (story mode, two done, the second chosen) and put back after, MD5 checked (55d22452…).
 - Tests: unit 151/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The story's radio squelch
+
+- A radio line came up in silence. Now each line comes in with a field radio's squelch (`radio_in`: a key click, a burst of band-limited hiss with a weak signal's wobble, the release click) and ends with its tail (`radio_out`) as the line fades.
+- Our own sounds, synthesised by `tools/audio/make_radio_sounds.py` (credited in docs/ASSETS.md). Played on the UI voice (`StoryHud._on_line`).
+- Unit test test_radio_sounds (both loaded, short).
+- "Shot": `docs/shots/radio_squelch_wave.png`, the two sounds' waveform.
+- Tests: unit 152/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.

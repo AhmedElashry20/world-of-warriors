@@ -129,6 +129,8 @@ func _ready() -> void:
 
 
 func _on_line(who: String, say: String) -> void:
+	# The radio's squelch as it comes in (our own sound), and its tail when the line goes.
+	session.ui_sound("radio_in", -6.0)
 	var l := UIKit.label("", &"", false)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -148,7 +150,10 @@ func _process(dt: float) -> void:
 	if m == null:
 		return
 	for s: Array in _shown.duplicate():
-		s[1] = float(s[1]) - dt
+		var was := float(s[1])
+		s[1] = was - dt
+		if was > LINE_TIME - 2.6 and float(s[1]) <= LINE_TIME - 2.6:
+			session.ui_sound("radio_out", -9.0)
 		if float(s[1]) <= 0.0:
 			(s[0] as Node).queue_free()
 			_shown.erase(s)

@@ -79,6 +79,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `assets/audio/world/door_open.wav`, `door_shut.wav` | Synthesised by `tools/audio/make_door_sounds.py` (2026-10-23) |
 | `assets/audio/world/case_tinkle_*.wav`, `shell_drop_*.wav` | Synthesised by `tools/audio/make_case_sounds.py` (2026-10-23) |
 | `assets/audio/world/engine_loop.wav` | Synthesised by `tools/audio/make_engine_sound.py` (2026-10-27) |
+| `assets/audio/world/radio_in.wav`, `radio_out.wav` | Synthesised by `tools/audio/make_radio_sounds.py` (2026-10-28) |
 | `data/maps/*.json` (real districts: Riyadh Al-Dirah, Cairo Al-Muizz, Damascus Old City, Dubai Al Fahidi, Abu Dhabi Qasr Al Hosn) | Made by `tools/maps/import_city.py` from OpenStreetMap (c) OpenStreetMap contributors and Microsoft Global ML Building Footprints, both ODbL 1.0 (2026-10-24); attribution in CREDITS.md |
 | `data/maps/jeddah.json` (Jeddah Al-Balad) | OpenStreetMap (c) OpenStreetMap contributors, ODbL 1.0: cut from the owner's Geofabrik extract `gcc-states-261024.osm.pbf` by `tools/maps/pbf_extract.py` (2026-10-28); no footprint tile; attribution in CREDITS.md |
 | `assets/audio/ambience/wind.wav`, `crowd.wav`, `traffic.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
