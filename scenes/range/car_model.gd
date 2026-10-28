@@ -15,7 +15,101 @@ const WHEEL_Z := 1.42
 const WHEEL_R := 0.33
 
 
+## A pickup, 5.2 m long: the side profile of its nose and the cab's lower half (the bed behind is
+## open, its sides and tailgate boxes, see build_pickup), and the cab's glass above.
+const PICKUP_NOSE := [Vector2(-2.58, 0.36), Vector2(-2.6, 0.75), Vector2(-2.38, 0.98), Vector2(-1.15, 1.08),
+	Vector2(0.15, 1.08), Vector2(0.15, 0.36)]
+const PICKUP_CAB := [Vector2(-1.15, 1.08), Vector2(-0.62, 1.68), Vector2(0.05, 1.7), Vector2(0.15, 1.08)]
+const PICKUP_WHEEL_Z := [-1.62, 1.55]
+const PICKUP_WHEEL_R := 0.38
+
+
 static var _parked: ArrayMesh
+static var _parked_pickup: ArrayMesh
+## The pickup as one mesh for the parked rows, painted by each instance's colour.
+static func parked_pickup_mesh() -> ArrayMesh:
+	if _parked_pickup:
+		return _parked_pickup
+	var holder := Node3D.new()
+	var root := build_pickup(holder, Color.WHITE)
+	_paint_by_instance(root)
+	_parked_pickup = MapKit.merge_nodes(holder)
+	holder.free()
+	return _parked_pickup
+
+
+static func _paint_by_instance(root: Node3D) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi.material_override as StandardMaterial3D
+		if m and m.albedo_color == Color.WHITE and m.metallic < 0.5:
+			m.vertex_color_use_as_albedo = true
+
+
+## A pickup truck (our own, as the sedan): nose and cab in paint, dark glass, an open bed with a
+## floor and sides, big tyres, lights.
+static func build_pickup(parent: Node3D, paint: Color) -> Node3D:
+	var root := Node3D.new()
+	parent.add_child(root)
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = paint
+	body_mat.metallic = 0.35
+	body_mat.roughness = 0.4
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.07, 0.09, 0.11)
+	glass_mat.metallic = 0.8
+	glass_mat.roughness = 0.08
+	var dark_mat := StandardMaterial3D.new()
+	dark_mat.albedo_color = Color(0.05, 0.05, 0.05)
+	dark_mat.roughness = 0.85
+	var chrome := StandardMaterial3D.new()
+	chrome.albedo_color = Color(0.7, 0.71, 0.73)
+	chrome.metallic = 0.9
+	chrome.roughness = 0.25
+	# The nose and the cab's lower half, full width; the bed's two sides and its tailgate.
+	_add(root, _extrude(PackedVector2Array(PICKUP_NOSE), 0.95, -0.95), body_mat)
+	for x: float in [-0.95, 0.83]:
+		_add(root, _box(Vector3(x, 0.5, 0.15), Vector3(x + 0.12, 1.12, 2.58)), body_mat)
+	_add(root, _box(Vector3(-0.95, 0.5, 2.48), Vector3(0.95, 1.1, 2.6)), body_mat)
+	_add(root, _box(Vector3(-0.95, 0.36, 0.15), Vector3(0.95, 0.56, 2.6)), dark_mat)
+	# The cab's glass, a little in from the sides, under a painted roof.
+	var cab := PackedVector2Array(PICKUP_CAB)
+	cab.append(Vector2(0.15, 1.08))
+	_add(root, _extrude(cab, 0.82, -0.82), glass_mat)
+	_add(root, _box(Vector3(-0.8, 1.67, -0.6), Vector3(0.8, 1.72, 0.05)), body_mat)
+	_add(root, _box(Vector3(-0.55, 0.5, -2.62), Vector3(0.55, 0.72, -2.57)), dark_mat)
+	var head := StandardMaterial3D.new()
+	head.albedo_color = Color(1.0, 0.97, 0.88)
+	head.emission_enabled = true
+	head.emission = Color(1.0, 0.95, 0.8)
+	head.emission_energy_multiplier = 0.6
+	var tail := StandardMaterial3D.new()
+	tail.albedo_color = Color(0.6, 0.04, 0.03)
+	tail.emission_enabled = true
+	tail.emission = Color(0.8, 0.05, 0.03)
+	tail.emission_energy_multiplier = 0.5
+	for x: float in [-0.72, 0.72]:
+		_add(root, _box(Vector3(x - 0.17, 0.74, -2.61), Vector3(x + 0.17, 0.88, -2.52)), head)
+		_add(root, _box(Vector3(x * 1.2 - 0.06, 0.8, 2.6), Vector3(x * 1.2 + 0.06, 1.05, 2.64)), tail)
+	var tyre := CylinderMesh.new()
+	tyre.top_radius = PICKUP_WHEEL_R
+	tyre.bottom_radius = PICKUP_WHEEL_R
+	tyre.height = 0.28
+	tyre.radial_segments = 18
+	var rim := CylinderMesh.new()
+	rim.top_radius = PICKUP_WHEEL_R * 0.55
+	rim.bottom_radius = PICKUP_WHEEL_R * 0.55
+	rim.height = 0.29
+	rim.radial_segments = 12
+	for z: float in PICKUP_WHEEL_Z:
+		for x: float in [-0.9, 0.9]:
+			for pair: Array in [[tyre, dark_mat], [rim, chrome]]:
+				var w := MeshInstance3D.new()
+				w.mesh = pair[0]
+				w.material_override = pair[1]
+				w.position = Vector3(x, PICKUP_WHEEL_R, z)
+				w.rotation.z = PI * 0.5
+				root.add_child(w)
+	return root
 ## The same car as one mesh for the parked rows (a MultiMesh each): its paint is white, taken from
 ## each instance's colour instead (the body's material uses it; glass, tyres, lights do not).
 static func parked_mesh() -> ArrayMesh:
@@ -23,12 +117,7 @@ static func parked_mesh() -> ArrayMesh:
 		return _parked
 	var holder := Node3D.new()
 	var root := build(holder, Color.WHITE)
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var m := mi.material_override as StandardMaterial3D
-		if m and m.albedo_color == Color.WHITE and m.metallic < 0.5:
-			if not m.has_meta("paint"):
-				m.vertex_color_use_as_albedo = true
-				m.set_meta("paint", true)
+	_paint_by_instance(root)
 	_parked = MapKit.merge_nodes(holder)
 	holder.free()
 	return _parked

@@ -4237,3 +4237,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - "Shot": `docs/shots/radio_squelch_wave.png`, the two sounds' waveform.
 - Tests: unit 152/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Parked pickups as trucks, not boxes
+
+- The parked pickups in every city were still our first boxes; the sedans had become `CarModel`'s. `CarModel.build_pickup` (new), as the sedan is made:
+  - a 5.2 m pickup: its nose and the cab's lower half from a side profile (`PICKUP_NOSE`), the cab's dark glass (`PICKUP_CAB`) under a painted roof;
+  - an open bed with a floor, sides and tailgate;
+  - bigger tyres with rims, headlights and tail lights.
+- `parked_pickup_mesh()`: merged into one mesh, painted by each instance's colour (`_paint_by_instance`, now shared with the sedan's).
+- `CityMap._car_mesh` and `_frustum`, used by nothing else, removed.
+- Shot `docs/shots/pickup_model.png` (the pickup by the sedan, rendered on their own). In the street-walk run's frames no pickup came into view, so there is no street before/after.
+- Tests: unit 152/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.

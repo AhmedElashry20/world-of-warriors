@@ -3653,10 +3653,10 @@ func _parked_cars() -> void:
 	props["cars"] = cars.size()
 	if server_only:
 		return
-	# The sedans are the drivable car's model (CarModel: glass, wheels, lights), not our first
-	# boxes; the pickups keep theirs for now.
+	# The drivable car's model (CarModel: glass, wheels, lights) and its pickup, not our first
+	# boxes.
 	_instances(CarModel.parked_mesh(), sedans, 160.0, true, 0.0, sedan_cols)
-	_instances(_car_mesh(true), pickups, 160.0, true, 0.0, pickup_cols)
+	_instances(CarModel.parked_pickup_mesh(), pickups, 160.0, true, 0.0, pickup_cols)
 
 
 ## True when `p` is within `margin` of a parked car's footprint.
@@ -3669,60 +3669,6 @@ func _in_a_car(p: Vector2, margin: float) -> bool:
 		if absf(to.dot(along)) < float(c[2]) + margin and absf(to.cross(along)) < float(c[3]) + margin:
 			return true
 	return false
-
-
-## A box whose top (`tlo`..`thi`) is smaller than its bottom (`blo`..`bhi`): four sloped sides and
-## the top (no bottom).
-static func _frustum(st: SurfaceTool, blo: Vector3, bhi: Vector3, tlo: Vector3, thi: Vector3, col: Color) -> void:
-	var b := [Vector3(blo.x, blo.y, blo.z), Vector3(bhi.x, blo.y, blo.z), Vector3(bhi.x, blo.y, bhi.z), Vector3(blo.x, blo.y, bhi.z)]
-	var t := [Vector3(tlo.x, tlo.y, tlo.z), Vector3(thi.x, tlo.y, tlo.z), Vector3(thi.x, tlo.y, thi.z), Vector3(tlo.x, tlo.y, thi.z)]
-	var quads := [[b[0], b[1], t[1], t[0]], [b[1], b[2], t[2], t[1]], [b[2], b[3], t[3], t[2]], [b[3], b[0], t[0], t[3]], [t[0], t[1], t[2], t[3]]]
-	for q: Array in quads:
-		var n := ((q[2] as Vector3) - (q[0] as Vector3)).cross((q[1] as Vector3) - (q[0] as Vector3)).normalized()
-		if n.dot(((q[0] as Vector3) + (q[2] as Vector3)) * 0.5 - Vector3(0, (blo.y + tlo.y) * 0.5, (blo.z + bhi.z) * 0.5)) < 0.0:
-			n = -n
-		for k in [0, 2, 1, 0, 3, 2]:
-			st.set_normal(n)
-			st.set_color(col)
-			st.add_vertex(q[k])
-
-
-## A parked car, facing -Z, its middle at the origin: a lower body, a cabin with dark glass (a
-## sedan's in the middle, a pickup's at the front with an open bed behind), four black wheels.
-## The paint is the instance colour on white vertices; glass, tyres and bumpers keep their dark.
-static func _car_mesh(pickup: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.35
-	mat.metallic = 0.25
-	st.set_material(mat)
-	var l := 2.6 if pickup else 2.3
-	var paint := Color.WHITE
-	var glass := Color(0.12, 0.14, 0.16)
-	var dark := Color(0.08, 0.08, 0.08)
-	_box(st, Vector3(-0.9, 0.32, -l), Vector3(0.9, 0.85, l), paint)
-	if pickup:
-		# The cab: glass all round on sloped front and back, a painted roof.
-		_frustum(st, Vector3(-0.85, 0.85, -l + 0.9), Vector3(0.85, 0.85, -l + 2.4), Vector3(-0.74, 1.42, -l + 1.35), Vector3(0.74, 1.42, -l + 2.3), glass)
-		_box(st, Vector3(-0.75, 1.42, -l + 1.33), Vector3(0.75, 1.48, -l + 2.32), paint)
-		# The bed's sides and tailgate.
-		_box(st, Vector3(-0.9, 0.85, -l + 2.4), Vector3(-0.8, 1.15, l), paint)
-		_box(st, Vector3(0.8, 0.85, -l + 2.4), Vector3(0.9, 1.15, l), paint)
-		_box(st, Vector3(-0.9, 0.85, l - 0.1), Vector3(0.9, 1.15, l), paint)
-	else:
-		# The cabin: a raked windscreen and rear window, glass all round, a painted roof.
-		_frustum(st, Vector3(-0.84, 0.85, -l * 0.42), Vector3(0.84, 0.85, l * 0.62), Vector3(-0.74, 1.38, -l * 0.08), Vector3(0.74, 1.38, l * 0.38), glass)
-		_box(st, Vector3(-0.75, 1.38, -l * 0.1), Vector3(0.75, 1.44, l * 0.4), paint)
-	# Bumpers.
-	_box(st, Vector3(-0.92, 0.3, -l - 0.06), Vector3(0.92, 0.5, -l + 0.04), dark)
-	_box(st, Vector3(-0.92, 0.3, l - 0.04), Vector3(0.92, 0.5, l + 0.06), dark)
-	# Wheels.
-	for z: float in [-l * 0.65, l * 0.65]:
-		for x: float in [-0.92, 0.92]:
-			_box(st, Vector3(x - 0.13, 0.0, z - 0.34), Vector3(x + 0.13, 0.66, z + 0.34), dark)
-	return st.commit()
 
 
 func _in_building(p: Vector2) -> bool:
