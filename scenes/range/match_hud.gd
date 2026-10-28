@@ -115,12 +115,25 @@ func _ready() -> void:
 	_banner.add_child(_banner_text)
 	_banner.visible = false
 	top.add_child(_banner)
+	# Each flag's letter, and under it the name of the place it stands at (a street, a souq, a
+	# landmark: the city's own, as the owner's control points are real places).
 	for letter: String in Domination.LETTERS:
+		var col := UIKit.vbox(0)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		var l := UIKit.label(letter, &"Heading", false)
 		l.add_theme_font_size_override("font_size", 26)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("outline_size", 6)
-		_flags_row.add_child(l)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+		var n := UIKit.label("", &"Caption", false)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		n.add_theme_constant_override("outline_size", 4)
+		n.custom_minimum_size.x = 110
+		n.clip_text = true
+		col.add_child(n)
+		_flags_row.add_child(col)
 
 	# The kill feed at the left under the score (as Call of Duty Mobile), clear of the minimap.
 	_feed = UIKit.vbox(2)
@@ -262,7 +275,14 @@ func _process(dt: float) -> void:
 			if owner < 0 and absf(prog) > 0.05:
 				var taker := 1 if prog > 0.0 else 0
 				col = col.lerp(FRIEND if taker == mine else ENEMY, 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012))
-			(_flags_row.get_child(i) as Label).add_theme_color_override("font_color", col)
+			var cell := _flags_row.get_child(i)
+			(cell.get_child(0) as Label).add_theme_color_override("font_color", col)
+			var name_label := cell.get_child(1) as Label
+			var spot := Vector2(d.flags[i][0], d.flags[i][1])
+			if name_label.get_meta("at", Vector2.INF) != spot:
+				name_label.set_meta("at", spot)
+				var map: Node = session.get("map")
+				name_label.text = (map as CityMap).place_name(spot, TranslationServer.get_locale().begins_with("ar")) if map is CityMap else ""
 	for e in _feed.get_children():
 		var left: float = e.get_meta("left") - dt
 		e.set_meta("left", left)

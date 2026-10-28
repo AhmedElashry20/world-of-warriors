@@ -4338,3 +4338,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - A street-walk comparison was dropped: its two runs did not take the same way.
 - Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Domination's flags named after the places they stand at
+
+- A step towards the owner's control points as real places: each flag's letter in the match HUD has, under it, the name of the place it stands at (`CityMap.place_name`: a street, a souq, a landmark), in the player's language. Cairo: "شارع درب الكاشف", "شارع درب الطبلاوي".
+  - Two flags on one street show the same name: the map's, not made up.
+- Shot `docs/shots/dom_flag_names.png` (a Cairo Domination match, Arabic).
+- **Phone:** connected again (it asked the owner to allow this Mac's USB debugging). Installed the APK built just before this step (everything up to Cairo's red brick; this step's names come with the next build).
+  - The owner's settings.cfg was the same before and after (MD5 6f3e8d60…). It had changed since the last backup from his own play (last lobby: Domination in Dubai); the backup is now his current one.
+  - The frame rate since the dressed streets is still not measured on the phone: owed when he leaves it free.
+- Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
