@@ -4276,3 +4276,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/story_overrun_failed.png` (the warning at the top; the failed panel). A throw-away tool forced it and was deleted after.
 - Tests: unit 153/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 24/0, STORY m3 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Night: shaded walls no longer black
+
+- At night every wall out of the moon's light was black (Cairo's lanes could not be read; seen making the second mission at night).
+- **Why:** ambient light came from the night sky panorama, which is near black, so `ambient` 0.8 lit nothing.
+- **Night preset:** its own ambient colour (`"ambient_color"`, a faint moonlit blue 0.26/0.31/0.44, energy 1.8; `TimeOfDay.environment` sets the source to that colour when a preset has one), and the moon 0.28 → 0.42.
+  - Tried on the way: moon 0.42 with sky ambient 1.25 (no change); the colour at 0.16/0.2/0.3 × 1.0 (no visible change after the tone curve).
+- Shot `docs/shots/night_ambient_before_after.png` (the same Cairo street walk at night, frames 60/150/250; before above, after below): the shaded fronts show their windows, still night.
+- Tests: unit 153/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

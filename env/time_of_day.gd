@@ -36,7 +36,8 @@ const PRESETS := {
 	# and exposure is raised so the night stays playable.
 	"night": {
 		"hdri": "res://assets/hdri/rogland_clear_night_2k.hdr", "sun_uv": Vector2(0.081, 0.232),
-		"sun_color": Color(0.55, 0.66, 1.0), "sun": 0.28, "sky": 0.75, "ambient": 0.8, "exposure": 1.6,
+		"sun_color": Color(0.55, 0.66, 1.0), "sun": 0.42, "sky": 0.75, "ambient": 1.8, "exposure": 1.6,
+		"ambient_color": Color(0.26, 0.31, 0.44),
 		"fog": Color(0.06, 0.07, 0.1), "fog_density": 0.006, "scatter": 0.1, "bounce": 0.0,
 	},
 }
@@ -84,6 +85,11 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	sky_mat.set_shader_parameter("haze_color", p["fog"])
 	env.sky.sky_material = sky_mat
 	env.ambient_light_energy = p["ambient"]
+	# Night: the sky panorama is near black, so ambient light from it left shaded walls black (the
+	# second mission's lanes could not be read); a faint moonlit blue instead.
+	if p.has("ambient_color"):
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = p["ambient_color"]
 	env.tonemap_exposure = p["exposure"]
 	env.fog_light_color = p["fog"]
 	env.fog_density = p["fog_density"]
