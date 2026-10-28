@@ -15,6 +15,8 @@
 		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 45, "objective": "story.m2.obj3",
 			"lines": [{"who": "story.who.hana", "say": "story.m2.l5", "after": 0},
 				{"who": "story.who.salem", "say": "story.m2.l6", "after": 25}]},
+		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 6, "objective": "story.m2.obj_plant",
+			"lines": [{"who": "story.who.hana", "say": "story.m2.l_plant", "after": 0}]},
 		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m2.obj4",
 			"lines": [{"who": "story.who.rashid", "say": "story.m2.l7", "after": 0}]}
 	]

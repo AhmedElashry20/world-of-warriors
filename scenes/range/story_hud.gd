@@ -177,6 +177,8 @@ func _process(dt: float) -> void:
 	_objective.visible = playing
 	if playing:
 		var text := tr(String(m.step().get("objective", "")))
+		if String(m.step().get("kind", "")) == "plant" and m.held > 0.0:
+			text += "   " + tr("story.planting") % ceili(m.hold_left())
 		if String(m.step().get("kind", "")) == "hold":
 			text += "   " + tr("story.hold_left") % ceili(m.hold_left())
 			# Being overrun: back to it, with the seconds left before it falls.

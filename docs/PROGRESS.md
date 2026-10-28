@@ -4286,3 +4286,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/night_ambient_before_after.png` (the same Cairo street walk at night, frames 60/150/250; before above, after below): the shaded fronts show their windows, still night.
 - Tests: unit 153/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — A new kind of objective: set a charge
+
+- Every step was reach, clear, hold or get out. **`"plant"`** (StoryMission.KINDS): at the place (within `radius`), hold USE for `seconds`. What is set stays set when let go.
+  - `tick(dt, dist, enemies, using)`; the director passes the player's held USE (the server's "use_held").
+  - HUD: "Setting: N s".
+- **Cairo's mission**, after covering Hana: "One left, by the door. Hold it there till it's set" (6 s, within 4 m), then the car. When the mission is won, what was planted goes up (the grenade blast at that place, on every client).
+- `tools/story_play.gd`: at a charge, it holds USE.
+- **Tests:**
+  - test_plant: out of reach or not holding sets nothing, kept when let go, done on the rest. Cairo's steps include it.
+  - run_story_tests: at it but not holding, nothing is set; holding use (sent by the client as a player would) sets it: STORY m2 26/0.
+- The auto player won Cairo at 157 s (the charge set from 142 to 154 s). In the recording the blast is behind it as it reaches the car, so it is not in the frames.
+- Shot `docs/shots/story_plant.png` (Hana's line and the objective, setting it, mission complete).
+- Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.

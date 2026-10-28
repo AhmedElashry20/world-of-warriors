@@ -56,6 +56,12 @@ func _run() -> void:
 			_last_move = go.move
 			return go
 		_way = []
+		# A charge to set: stand at it holding use.
+		if String(m.step().get("kind", "")) == "plant" and me.global_position.distance_to(r.story_target) <= m.radius() - 0.5:
+			var hold_use := NetInput.new()
+			hold_use.yaw = me.yaw
+			hold_use.buttons = NetInput.USE
+			return hold_use
 		brain.objective = r.story_target
 		brain.objective_radius = 3.0
 		brain.hurry = true

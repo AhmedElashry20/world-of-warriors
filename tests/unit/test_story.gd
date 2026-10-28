@@ -15,6 +15,10 @@ func test_first_mission_data_is_sound() -> void:
 	for s in m.steps:
 		kinds.append(s["kind"])
 	check_eq(kinds, ["goto", "clear", "hold", "extract"], "reach, clear, hold, extract")
+	var k2 := []
+	for st in StoryMission.load_mission("m2_cairo_dawn").steps:
+		k2.append(st["kind"])
+	check_eq(k2, ["goto", "clear", "hold", "plant", "extract"], "Cairo's: then the last charge to set")
 
 
 func test_every_text_is_translated() -> void:
@@ -118,6 +122,23 @@ func test_overrun() -> void:
 	var copy := StoryMission.load_mission("m1_dirah_sunset")
 	copy.set_from_array(m.to_array())
 	check(copy.state == StoryMission.State.FAILED and copy.overrun >= StoryMission.OVERRUN_TIME, "a client sees it lost")
+
+
+## Planting: only within reach and holding use; what is set stays set when let go.
+func test_plant() -> void:
+	var m := StoryMission.from_dict({"id": "p", "title": "t", "map": "riyadh", "steps": [
+		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 6, "objective": "o"},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "o"}]})
+	check(m.problems().is_empty(), "a plant step is sound data")
+	m.begin()
+	m.tick(3.0, 10.0, 0, true)
+	check(is_equal_approx(m.held, 0.0), "out of reach: nothing set")
+	m.tick(3.0, 2.0, 0, false)
+	check(is_equal_approx(m.held, 0.0), "in reach, not holding use: nothing set")
+	m.tick(4.0, 2.0, 0, true)
+	m.tick(1.0, 2.0, 0, false)
+	check(is_equal_approx(m.held, 4.0) and m.index == 0, "4 s held, let go: kept (%.1f left)" % m.hold_left())
+	check(m.tick(2.5, 2.0, 0, true)["done"] and m.index == 1, "the rest: set, on to the car")
 
 
 func test_fail_and_to_clients() -> void:

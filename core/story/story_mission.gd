@@ -9,12 +9,14 @@ extends RefCounted
 ##   "goto"    reach `at` (within `radius` m)
 ##   "clear"   no enemy left within `radius` m of `at` (after `count` were sent there)
 ##   "hold"    stay within `radius` m of `at` for `seconds` while enemies come (being away pauses it)
+##   "plant"   at `at` (within `radius` m), hold USE for `seconds` (charges, a device); what is done
+##             stays done if let go
 ##   "extract" reach `at` to end the mission (won)
 ## Each step may carry `lines`: [{"who": key, "say": key, "after": seconds}], radio lines shown in
 ## order once the step starts.
 
 const DATA := "res://data/story/%s.json"
-const KINDS := ["goto", "clear", "hold", "extract"]
+const KINDS := ["goto", "clear", "hold", "plant", "extract"]
 enum State { BRIEFING, PLAYING, WON, FAILED }
 
 var id := ""
@@ -108,8 +110,8 @@ func problems() -> PackedStringArray:
 		var s := steps[i]
 		if String(s.get("at", "")).is_empty() or String(s.get("objective", "")).is_empty():
 			out.append("step %d: needs at and objective" % i)
-		if String(s["kind"]) == "hold" and float(s.get("seconds", 0.0)) <= 0.0:
-			out.append("step %d: hold needs seconds" % i)
+		if String(s["kind"]) in ["hold", "plant"] and float(s.get("seconds", 0.0)) <= 0.0:
+			out.append("step %d: %s needs seconds" % [i, s["kind"]])
 		if String(s["kind"]) == "clear" and int(s.get("count", 0)) <= 0:
 			out.append("step %d: clear needs a count" % i)
 	return out
@@ -138,7 +140,7 @@ func fail() -> void:
 ## One server tick. `dist`: the player's distance (m) to the step's place; `enemies_near`: enemies
 ## alive within the step's radius of it (and, for "clear", how many of its count are left in all).
 ## Returns what happened: {"done": the step finished, "lines": line dictionaries to show now}.
-func tick(dt: float, dist: float, enemies_near: int) -> Dictionary:
+func tick(dt: float, dist: float, enemies_near: int, using := false) -> Dictionary:
 	var out := {"done": false, "lines": []}
 	if state != State.PLAYING:
 		return out
@@ -165,6 +167,10 @@ func tick(dt: float, dist: float, enemies_near: int) -> Dictionary:
 			if overrun >= OVERRUN_TIME and not finished:
 				state = State.FAILED
 				return out
+		"plant":
+			if inside and using:
+				held += dt
+			finished = held >= float(step()["seconds"])
 		"extract":
 			finished = inside
 	if finished:
@@ -184,9 +190,9 @@ func _enter(i: int) -> void:
 	said = 0
 
 
-## Seconds left to hold (a "hold" step), else 0.
+## Seconds left to hold (a "hold" or "plant" step), else 0.
 func hold_left() -> float:
-	return maxf(float(step().get("seconds", 0.0)) - held, 0.0) if String(step().get("kind", "")) == "hold" else 0.0
+	return maxf(float(step().get("seconds", 0.0)) - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
 
 
 ## [state, step index, seconds held, seconds overrun]: what clients need to show it.

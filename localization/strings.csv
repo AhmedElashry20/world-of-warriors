@@ -474,3 +474,6 @@ story.who.rashid_man,Rashid's man,من رجال راشد
 story.retry,Try again,حاول تاني
 story.failed_overrun,Mission failed: the position fell,المهمة فشلت: الموقع وقع
 story.overrun,Get back! It falls in %d s,ارجع! الموقع هيقع خلال %d ث
+story.m2.obj_plant,Set the last charge by the door [hold use],حط آخر شحنة جنب الباب [اضغط مطولًا على الاستخدام]
+story.m2.l_plant,"One left, by the door. Hold it there till it's set.",فاضل واحدة، جنب الباب. امسكها هناك لحد ما تتركب.
+story.planting,Setting: %d s,بيتركب: %d ث

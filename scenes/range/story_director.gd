@@ -218,12 +218,18 @@ func tick(dt: float) -> void:
 			enemies.erase(e.peer_id)
 			session._remove_bot(e.peer_id)
 		alive = 0
-	var r := mission.tick(dt, dist, alive)
+	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false))
 	for line: Dictionary in r["lines"]:
 		session._rpc_story_line.rpc(String(line["who"]), String(line["say"]))
 	if r["done"]:
 		if mission.state == StoryMission.State.WON:
 			_send()
+			# What was planted goes up as the car pulls away.
+			for st: Dictionary in mission.steps:
+				if String(st["kind"]) == "plant":
+					var blast := place(String(st["at"]))
+					session._rpc_explode.rpc(-1, blast)
+					session._explode_fx(-1, blast)
 		else:
 			_enter_step()
 	elif Engine.get_physics_frames() % 15 == 0:

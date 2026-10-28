@@ -117,7 +117,23 @@ func _run() -> void:
 	var held := await _wait_until(func() -> bool:
 		me.global_position = d.place("landmark")
 		return m.index == 3, 3.0)
-	check(held, "held: on to the car")
+	check(held, "held: on to the next step")
+	# A charge to set (Cairo's): at the place, holding use, sent by the client as a player would.
+	if String(m.step()["kind"]) == "plant":
+		var idle := await _wait_until(func() -> bool:
+			me.global_position = d.place(String(m.step()["at"]))
+			return m.held == 0.0, 1.0)
+		await _seconds(1.0)
+		check(idle and m.held == 0.0, "the charge: at it, not holding use, nothing is set")
+		client.input_source = func() -> NetInput:
+			var u := NetInput.new()
+			u.buttons = NetInput.USE
+			return u
+		var set_ok := await _wait_until(func() -> bool:
+			me.global_position = d.place(String(m.step()["at"]))
+			return String(m.step().get("kind", "")) == "extract", float(m.step()["seconds"]) + 3.0)
+		client.input_source = func() -> NetInput: return NetInput.new()
+		check(set_ok, "holding use there sets it: on to the car")
 	check(d.place("extract").distance_to(d.place("landmark")) > 20.0, "the car is off the gate (%.0f m)" % d.place("extract").distance_to(d.place("landmark")))
 	var won := await _wait_until(func() -> bool:
 		me.global_position = d.place("extract")
