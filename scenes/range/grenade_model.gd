@@ -7,6 +7,48 @@ static var _body: StandardMaterial3D
 static var _steel: StandardMaterial3D
 
 
+## The real models (Guns & Explosives, 3dmodelscc0, CC0; assets/weapons/grenades/), each dressed
+## from its own maps and sized: a frag grenade 9 cm tall, a smoke can 13 cm. The built one below
+## when a model is missing.
+const MODELS := {"frag": ["FragGrenade", "FragGrenadeModel.fbx", 0.09], "smoke": ["Smoke_Grenade", "Smoke_Grenade.fbx", 0.13]}
+static var _dressed := {}
+
+
+## A grenade of `kind` ("frag" or "smoke") under `parent`, centred on its body, upright.
+static func build_kind(parent: Node3D, kind: String) -> Node3D:
+	var m: Array = MODELS.get(kind, MODELS["frag"])
+	var dir := "res://assets/weapons/grenades/%s/" % m[0]
+	if not ResourceLoader.exists(dir + m[1]):
+		return build(parent)
+	var root := Node3D.new()
+	parent.add_child(root)
+	var model: Node3D = (load(dir + m[1]) as PackedScene).instantiate()
+	root.add_child(model)
+	if not _dressed.has(kind):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = load(dir + "%s_Base_Color.jpg" % m[0])
+		mat.normal_enabled = true
+		mat.normal_texture = load(dir + "%s_Normal.jpg" % m[0])
+		mat.roughness = 1.0
+		mat.roughness_texture = load(dir + "%s_Roughness.png" % m[0])
+		mat.metallic = 1.0
+		mat.metallic_texture = load(dir + "%s_Metallic.png" % m[0])
+		_dressed[kind] = mat
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = _dressed[kind]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var b := model.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb() if model.is_inside_tree() else mi.transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	# Its tallest side upright, at the size of the real thing, its middle on the root.
+	var k := float(m[2]) / maxf(box.get_longest_axis_size(), 0.001)
+	model.scale = Vector3.ONE * k
+	model.position = -box.get_center() * k
+	return root
+
+
 static func build(parent: Node3D) -> Node3D:
 	if _body == null:
 		_body = StandardMaterial3D.new()

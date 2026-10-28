@@ -4668,3 +4668,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - NIMR costs about 1.6 fps.
   - Medium was ~24 on a warm phone before.
 - The APK is 480 MB (406 before the owner's pictures, the opening scene and the new districts): to look at.
+
+### Oct 29 — Real grenade models; a test set-up mended
+
+- Thrown grenades and the one in a soldier's hand are the owner's Guns & Explosives models (3dmodelscc0, CC0): a ribbed egg frag grenade 9 cm tall, a smoke can 13 cm (`GrenadeModel.build_kind`).
+  - Each is dressed from its own maps at 512 px (assets/weapons/grenades/, 1.3 MB); the built ones remain if a model is missing.
+  - The smoke can's real military model number ("M18 SMOKE WHITE") painted out. The frag's generic stencil ("GRENADE FRAG, HAND") kept.
+- `tools/grenade_preview.gd`; shot `docs/shots/grenades_real.png` (the built one, the frag, the smoke).
+- **run_net_tests:** "B's weapon lies on the ground" relied on B's rifle from being run over, which the car's seat check now clears (Oct 29). A rifle is put down 12 m off when the ground is empty. Two runs 65/0.
+- Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0 (×2 after the fix), MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0,
+  KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

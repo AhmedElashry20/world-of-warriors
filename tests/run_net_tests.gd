@@ -351,6 +351,11 @@ func _combat_checks() -> void:
 	_aim_a = Callable()
 	_a.choose_primary(0)
 	await _seconds(0.3)
+	# (B's own rifle, dropped when the car ran B over, was cleared by the car's seat: one put down
+	# here, 12 m from both, as it would lie, so the clients' list of the ground can be checked.)
+	if _server._pickups.is_empty():
+		_server._drop_pickup(0, 30, 60, sa.global_position + Vector3(12, 0, 0))
+	await _seconds(0.3)
 	check(not _server._pickups.is_empty() and not _a._pickups.is_empty(), "B's weapon lies on the ground for everyone (%d on the server)" % _server._pickups.size())
 
 	# 3f. A marksman rifle with 7 rounds lies at A's feet: A presses F and takes it as a second long

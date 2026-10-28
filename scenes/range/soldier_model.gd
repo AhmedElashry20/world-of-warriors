@@ -717,7 +717,7 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_hand_grenade = Node3D.new()
 	_hand_grenade.visible = false
 	right_target.add_child(_hand_grenade)
-	GrenadeModel.build(_hand_grenade).position = Vector3(0.0, 0.075, -0.01)
+	GrenadeModel.build_kind(_hand_grenade, "frag").position = Vector3(0.0, 0.075, -0.01)
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.5, 0.85, 0.15)
 	add_child(right_pole)

@@ -2098,15 +2098,8 @@ func _predict_throw(f: NetInput, cooked: float, smoke := false) -> void:
 func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float, smoke := false) -> void:
 	var node: Node3D = null
 	if not is_server_only():
-		node = GrenadeModel.build(self)
+		node = GrenadeModel.build_kind(self, "smoke" if smoke else "frag")
 		node.global_position = from
-		# A smoke grenade: a pale grey can.
-		if smoke:
-			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-				var m := StandardMaterial3D.new()
-				m.albedo_color = Color(0.72, 0.74, 0.72)
-				m.roughness = 0.6
-				mi.material_override = m
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 	_grenades[gid] = {"sim": GrenadeSim.new(from, vel, fuse, gravity), "owner": owner, "node": node, "smoke": smoke}
 
