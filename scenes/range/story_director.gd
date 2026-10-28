@@ -286,6 +286,9 @@ func _send() -> void:
 				best = d
 				target = e.global_position
 	session._rpc_story.rpc(mission.id, mission.to_array(), target)
+	# The places once in a while (they never change): the briefing's map draws them.
+	if mission.state == StoryMission.State.BRIEFING or Engine.get_physics_frames() % 300 == 0:
+		session._rpc_story_places.rpc(places)
 
 
 func _new_bot(team: int, at: Vector3) -> int:

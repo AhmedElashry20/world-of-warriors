@@ -229,6 +229,9 @@ var story: StoryDirector
 ## step leads to, and the radio lines heard (emitted for the HUD).
 var story_view: StoryMission
 var story_target := Vector3.INF
+## Clients, a story match: its places by name (start, landmark, landmark_approach, extract), for
+## the briefing's map.
+var story_places := {}
 signal story_line(who: String, say: String)
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
@@ -2525,6 +2528,11 @@ func _rpc_story(id: String, state: Array, target: Vector3) -> void:
 	if story_view:
 		story_view.set_from_array(state)
 	story_target = target
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_story_places(places: Dictionary) -> void:
+	story_places = places
 
 
 @rpc("authority", "call_local", "reliable")

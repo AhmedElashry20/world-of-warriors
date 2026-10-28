@@ -70,7 +70,7 @@ func _ready() -> void:
 	add_child(_banner)
 	_brief = UIKit.panel()
 	_brief.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_brief.custom_minimum_size = Vector2(620, 0)
+	_brief.custom_minimum_size = Vector2(760, 0)
 	_brief.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_brief.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var box := UIKit.vbox(14)
@@ -85,8 +85,17 @@ func _ready() -> void:
 	box.add_child(_brief_title)
 	_brief_text = UIKit.label("", &"", false)
 	_brief_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_brief_text.custom_minimum_size = Vector2(560, 0)
-	box.add_child(_brief_text)
+	_brief_text.custom_minimum_size = Vector2(440, 0)
+	_brief_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The map beside the words: where it starts, the place, the way out.
+	var brief_row := UIKit.hbox(18)
+	var bmap := StoryBriefMap.new()
+	bmap.session = session
+	brief_row.add_child(bmap)
+	brief_row.add_child(_brief_text)
+	box.add_child(brief_row)
+	var legend := UIKit.label("story.map_legend", &"Caption")
+	box.add_child(legend)
 	box.add_child(UIKit.button("story.start", func() -> void:
 		session.request_story_begin()))
 	_brief.visible = false

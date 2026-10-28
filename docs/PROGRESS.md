@@ -4201,3 +4201,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot: `docs/shots/story_m3_jeddah.png` (frames every 10 s: the coral-stone lanes and painted rawasheen, a mercenary in black by Rashid's men, the sight, the radio lines).
 - Tests: unit 150/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0, STORY m3 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The briefing's map
+
+- A mission's briefing showed only words. It now has a tactical map beside them, as the console campaigns open a mission (`StoryBriefMap`, scenes/range/story_brief_map.gd).
+  - It shows the district's real streets (at their widths) and buildings round the mission's places, drawn from the city map the client has built.
+  - Markers: the start (blue), the place it is about (a gold diamond), the car out (green); a legend under it.
+- The places reach clients with `Range._rpc_story_places` (sent with the state on the briefing, then once in a while: they never change); `Range.story_places`.
+- The first draw ran its streets right across the screen past the map's frame; drawn inside it now (`clip_contents`).
+- Shots: `docs/shots/story_briefing_map.png` (Riyadh's Masmak and its square; Jeddah's lanes round the Matbouli house), `docs/shots/story_briefing_map_unclipped.png` (the first draw).
+- Tests: unit 150/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m3 22/0; autoplay with --wow-touch PASS.
