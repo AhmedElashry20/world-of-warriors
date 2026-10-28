@@ -20,7 +20,7 @@ func test_every_chosen_sound_exists() -> void:
 	for i in 20:
 		for hard in [false, true]:
 			var name := RangeFx.step_sound(hard)
-			check(sounds.has(name) and name.begins_with("footstep_concrete_" if hard else "footstep_snow_"), "step %s exists" % name)
+			check(sounds.has(name) and name.begins_with("footstep_boots_" if hard else "footstep_gravel_"), "step %s exists" % name)
 
 
 ## The buses: SFX with a room reverb, Ambience with a low-pass, UI apart, a limiter on Master;

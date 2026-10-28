@@ -4692,3 +4692,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - NIMR's stage pictures and the finer camo are prepared (assets/ui/art), not used yet.
 - Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Footsteps from the owner's download: boots on stone, gravel on sand
+
+- His "Footsteps on different surfaces" pack (OpenGameArt, congusbongus; the three zips in Downloads are the same file).
+  - Boots on stone: nine takes, CC-BY 3.0, credited in CREDITS.md and ASSETS.md. Now every hard surface.
+  - Gravel: ten takes, CC0. Now sand and earth, at its own pitch; it was Kenney's snow crunch pitched down.
+  - Kenney's sets stay on disk.
+- `RangeFx.step_sound`; test_audio checks the new names.
+- Waveforms of old (grey, top) and new (amber, bottom): `docs/shots/footsteps_old_new.png`.
+- Grass, metal, wood, water and tile are in the pack, unused for now.
+- Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

@@ -539,8 +539,7 @@ func step(at: Vector3, hard: bool, volume_db: float) -> void:
 	v.stream = s
 	v.global_position = at
 	v.volume_db = volume_db
-	# (Sand is the snow crunch played lower; not so low that a phone's small speaker loses it.)
-	v.pitch_scale = randf_range(0.92, 1.08) if hard else randf_range(0.88, 1.0)
+	v.pitch_scale = randf_range(0.92, 1.08)
 	v.play()
 	played["step_stone" if hard else "step_sand"] = played.get("step_stone" if hard else "step_sand", 0) + 1
 
@@ -563,8 +562,10 @@ static func gunshot_sound(kind: String, distance: float) -> String:
 
 
 ## Which recording a footstep uses: concrete on stone; on sand, the crunch of snow played lower.
+## (The owner's download, "Footsteps on different surfaces": boots on stone, CC-BY 3.0, nine; gravel
+## on sand and earth, CC0, ten. Kenney's concrete and snow before.)
 static func step_sound(hard: bool) -> String:
-	return "footstep_%s_%03d" % ["concrete" if hard else "snow", randi() % 5]
+	return "footstep_boots_%03d" % (randi() % 9) if hard else "footstep_gravel_%03d" % (randi() % 10)
 
 
 ## A gunshot of recording `kind` ("rifle", "pistol") played at `pitch`: our own in 2D, others'
