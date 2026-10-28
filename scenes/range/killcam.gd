@@ -175,7 +175,9 @@ func _begin() -> void:
 	for i in 2:
 		var id: int = [killer, _victim][i]
 		var g := _pool[i]
-		g.set_team(tdm.team_of(id) if tdm else -1)
+		# (Worn as they wear it: a story's mercenaries in their own uniform.)
+		var p: NetPlayer = session.players.get(id)
+		g.set_team(p.look if p and p.look >= 0 else (tdm.team_of(id) if tdm else -1))
 		g.visible = true
 		_ghosts[id] = g
 	_hide_players(true)

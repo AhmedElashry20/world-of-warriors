@@ -4056,3 +4056,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots: `docs/shots/story_m2_dawn.png` (frames every 20 s, phone shape, Arabic).
 - Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH riyadh 25/0, OP 43/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The story's mercenaries in their own dark uniform
+
+- In a story the enemies wore team 1's woodland camouflage, the same soldier as the player's side. They now wear a dark grey urban one, as hired men would.
+  - `_team2` textures made from the grey base uniform with ffmpeg (credited in docs/ASSETS.md).
+- `NetPlayer.look` / `set_look()`: the uniform worn when it is not the team's. Looks only; the team is unchanged.
+- `Range.MERC_LOOK` (2): set on clients for team 1 in a story. The killcam's stand-ins wear what the players wear.
+- Shots:
+  - `docs/shots/story_mercenaries.png` (Cairo, at dawn: a mercenary in black, Rashid's men in desert, the killcam);
+  - `docs/shots/merc_uniform_textures.png`.
+- Tests: unit 149/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 43/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0; autoplay with --wow-touch PASS.

@@ -776,7 +776,18 @@ func set_team(t: int) -> void:
 		return
 	team = t
 	if _soldier:
-		_soldier.set_team(t)
+		_soldier.set_team(t if look < 0 else look)
+
+
+## The uniform worn, when it is not the team's (-1: the team's): a story's mercenaries wear their
+## own dark one (SoldierModel's textures `_team2`). Looks only; the team is unchanged.
+var look := -1
+func set_look(l: int) -> void:
+	if l == look:
+		return
+	look = l
+	if _soldier:
+		_soldier.set_team(team if l < 0 else l)
 
 
 ## World position of the third-person muzzle, for other players' muzzle flashes.

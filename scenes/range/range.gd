@@ -70,6 +70,8 @@ const MATCH_RULES := "res://data/modes/tdm.tres"
 ## player's team and checkpoints; --wow-story=<id> (default STORY_DEFAULT).
 const MATCH_MODES := ["ffa", "tdm", "op", "dom", "kc", "hp", "cp", "story"]
 const STORY_DEFAULT := "m1_dirah_sunset"
+## The mercenaries' uniform in a story (SoldierModel texture set `_team2`).
+const MERC_LOOK := 2
 ## Weapons on the ground: reach to pick one up (metres), how long one lies there (msec), and how
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
@@ -3222,7 +3224,10 @@ func _process(dt: float) -> void:
 		_was_alive = local_player.alive
 	if tdm:
 		for id in players:
-			(players[id] as NetPlayer).set_team(tdm.team_of(id))
+			var np := players[id] as NetPlayer
+			# A story's enemies are the mercenaries, in their own dark uniform.
+			np.set_look(MERC_LOOK if match_mode == "story" and tdm.team_of(id) == 1 else -1)
+			np.set_team(tdm.team_of(id))
 	for t in _targets:
 		var n: Node3D = t[4]
 		if n:
