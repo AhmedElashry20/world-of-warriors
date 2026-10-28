@@ -1,0 +1,149 @@
+class_name RigCopy
+extends Node
+## Poses one skeleton like another every frame: the soldiers' animation, IK, crawl and ragdoll all
+## work on the Rocketbox skeleton (Bip01 ...); a character on another rig (the owner's NIMR, on
+## Character Creator's CC_Base ... bones) is drawn by turning each of its mapped bones as the
+## matching Rocketbox bone turns from its rest, after first lining the two rests up (Rocketbox
+## stands in a T, CC in an A: at rest each CC bone is swung onto the direction of its Rocketbox
+## bone). The hips also move as the Rocketbox hips move, scaled by the legs' lengths. Bones not in
+## MAP (twists, toes, face) keep their rest under their parent.
+
+## Rocketbox bone -> CC bone, parents before children.
+const MAP := [
+	["Bip01 Pelvis", "CC_Base_Hip"], ["Bip01 Spine", "CC_Base_Waist"], ["Bip01 Spine1", "CC_Base_Spine01"],
+	["Bip01 Spine2", "CC_Base_Spine02"], ["Bip01 Neck", "CC_Base_NeckTwist01"], ["Bip01 Head", "CC_Base_Head"],
+	["Bip01 L Thigh", "CC_Base_L_Thigh"], ["Bip01 L Calf", "CC_Base_L_Calf"], ["Bip01 L Foot", "CC_Base_L_Foot"],
+	["Bip01 L Toe0", "CC_Base_L_ToeBase"],
+	["Bip01 R Thigh", "CC_Base_R_Thigh"], ["Bip01 R Calf", "CC_Base_R_Calf"], ["Bip01 R Foot", "CC_Base_R_Foot"],
+	["Bip01 R Toe0", "CC_Base_R_ToeBase"],
+	["Bip01 L Clavicle", "CC_Base_L_Clavicle"], ["Bip01 L UpperArm", "CC_Base_L_Upperarm"],
+	["Bip01 L Forearm", "CC_Base_L_Forearm"], ["Bip01 L Hand", "CC_Base_L_Hand"],
+	["Bip01 R Clavicle", "CC_Base_R_Clavicle"], ["Bip01 R UpperArm", "CC_Base_R_Upperarm"],
+	["Bip01 R Forearm", "CC_Base_R_Forearm"], ["Bip01 R Hand", "CC_Base_R_Hand"],
+	["Bip01 L Finger0", "CC_Base_L_Thumb1"], ["Bip01 L Finger01", "CC_Base_L_Thumb2"], ["Bip01 L Finger02", "CC_Base_L_Thumb3"],
+	["Bip01 L Finger1", "CC_Base_L_Index1"], ["Bip01 L Finger11", "CC_Base_L_Index2"], ["Bip01 L Finger12", "CC_Base_L_Index3"],
+	["Bip01 L Finger2", "CC_Base_L_Mid1"], ["Bip01 L Finger21", "CC_Base_L_Mid2"], ["Bip01 L Finger22", "CC_Base_L_Mid3"],
+	["Bip01 L Finger3", "CC_Base_L_Ring1"], ["Bip01 L Finger31", "CC_Base_L_Ring2"], ["Bip01 L Finger32", "CC_Base_L_Ring3"],
+	["Bip01 L Finger4", "CC_Base_L_Pinky1"], ["Bip01 L Finger41", "CC_Base_L_Pinky2"], ["Bip01 L Finger42", "CC_Base_L_Pinky3"],
+	["Bip01 R Finger0", "CC_Base_R_Thumb1"], ["Bip01 R Finger01", "CC_Base_R_Thumb2"], ["Bip01 R Finger02", "CC_Base_R_Thumb3"],
+	["Bip01 R Finger1", "CC_Base_R_Index1"], ["Bip01 R Finger11", "CC_Base_R_Index2"], ["Bip01 R Finger12", "CC_Base_R_Index3"],
+	["Bip01 R Finger2", "CC_Base_R_Mid1"], ["Bip01 R Finger21", "CC_Base_R_Mid2"], ["Bip01 R Finger22", "CC_Base_R_Mid3"],
+	["Bip01 R Finger3", "CC_Base_R_Ring1"], ["Bip01 R Finger31", "CC_Base_R_Ring2"], ["Bip01 R Finger32", "CC_Base_R_Ring3"],
+	["Bip01 R Finger4", "CC_Base_R_Pinky1"], ["Bip01 R Finger41", "CC_Base_R_Pinky2"], ["Bip01 R Finger42", "CC_Base_R_Pinky3"],
+]
+## A bone's direction is towards this child (for the rest line-up); bones not here keep their own
+## turn (the head, the toes, the finger tips).
+const AIM := {
+	"Bip01 Pelvis": "Bip01 Spine", "Bip01 Spine": "Bip01 Spine1", "Bip01 Spine1": "Bip01 Spine2", "Bip01 Spine2": "Bip01 Neck",
+	"Bip01 Neck": "Bip01 Head", "Bip01 L Thigh": "Bip01 L Calf", "Bip01 L Calf": "Bip01 L Foot", "Bip01 L Foot": "Bip01 L Toe0",
+	"Bip01 R Thigh": "Bip01 R Calf", "Bip01 R Calf": "Bip01 R Foot", "Bip01 R Foot": "Bip01 R Toe0",
+	"Bip01 L Clavicle": "Bip01 L UpperArm", "Bip01 L UpperArm": "Bip01 L Forearm", "Bip01 L Forearm": "Bip01 L Hand",
+	"Bip01 L Hand": "Bip01 L Finger2", "Bip01 R Clavicle": "Bip01 R UpperArm", "Bip01 R UpperArm": "Bip01 R Forearm",
+	"Bip01 R Forearm": "Bip01 R Hand", "Bip01 R Hand": "Bip01 R Finger2",
+	"Bip01 L Finger0": "Bip01 L Finger01", "Bip01 L Finger01": "Bip01 L Finger02", "Bip01 L Finger1": "Bip01 L Finger11",
+	"Bip01 L Finger11": "Bip01 L Finger12", "Bip01 L Finger2": "Bip01 L Finger21", "Bip01 L Finger21": "Bip01 L Finger22",
+	"Bip01 L Finger3": "Bip01 L Finger31", "Bip01 L Finger31": "Bip01 L Finger32", "Bip01 L Finger4": "Bip01 L Finger41",
+	"Bip01 L Finger41": "Bip01 L Finger42",
+	"Bip01 R Finger0": "Bip01 R Finger01", "Bip01 R Finger01": "Bip01 R Finger02", "Bip01 R Finger1": "Bip01 R Finger11",
+	"Bip01 R Finger11": "Bip01 R Finger12", "Bip01 R Finger2": "Bip01 R Finger21", "Bip01 R Finger21": "Bip01 R Finger22",
+	"Bip01 R Finger3": "Bip01 R Finger31", "Bip01 R Finger31": "Bip01 R Finger32", "Bip01 R Finger4": "Bip01 R Finger41",
+	"Bip01 R Finger41": "Bip01 R Finger42",
+}
+
+var src: Skeleton3D
+var dst: Skeleton3D
+## Per mapped pair: [src bone, dst bone, the rest line-up (src space) times the dst rest (src space)].
+var _pairs: Array = []
+var _hip_src := -1
+var _hip_dst := -1
+var _hip_scale := 1.0
+## [src's IK, dst's IK]: dst's is on, and as strong, as src's (the arms on the weapon).
+var follow_ik: Array = []
+## dst skeleton space -> src skeleton space (they move together).
+var _to_src := Transform3D.IDENTITY
+
+
+func setup(from: Skeleton3D, to: Skeleton3D) -> void:
+	src = from
+	dst = to
+	_to_src = src.global_transform.affine_inverse() * dst.global_transform
+	var rot := _to_src.basis.orthonormalized()
+	for pair: Array in MAP:
+		var s := src.find_bone(pair[0])
+		var d := dst.find_bone(pair[1])
+		if s < 0 or d < 0:
+			continue
+		var d_rest := rot * dst.get_bone_global_rest(d).basis.orthonormalized()
+		var align := Basis.IDENTITY
+		if AIM.has(pair[0]):
+			var sc := src.find_bone(AIM[pair[0]])
+			var dc := _dst_child(pair[0], AIM[pair[0]])
+			if sc >= 0 and dc >= 0:
+				var want := src.get_bone_global_rest(sc).origin - src.get_bone_global_rest(s).origin
+				var have := _to_src * dst.get_bone_global_rest(dc).origin - _to_src * dst.get_bone_global_rest(d).origin
+				align = _swing(have, want)
+		_pairs.append([s, d, align * d_rest])
+	_hip_src = src.find_bone("Bip01 Pelvis")
+	_hip_dst = dst.find_bone("CC_Base_Hip")
+	var s_leg := src.get_bone_global_rest(src.find_bone("Bip01 L Thigh")).origin.distance_to(src.get_bone_global_rest(src.find_bone("Bip01 L Foot")).origin)
+	var d_leg := (_to_src * dst.get_bone_global_rest(dst.find_bone("CC_Base_L_Thigh")).origin).distance_to(_to_src * dst.get_bone_global_rest(dst.find_bone("CC_Base_L_Foot")).origin)
+	_hip_scale = d_leg / maxf(s_leg, 0.001)
+	src.skeleton_updated.connect(copy)
+
+
+func _dst_child(src_bone: String, src_child: String) -> int:
+	for pair: Array in MAP:
+		if pair[0] == src_child:
+			return dst.find_bone(pair[1])
+	return -1
+
+
+## The shortest turn taking direction `a` onto `b`.
+static func _swing(a: Vector3, b: Vector3) -> Basis:
+	if a.length() < 1e-6 or b.length() < 1e-6:
+		return Basis.IDENTITY
+	var an := a.normalized()
+	var bn := b.normalized()
+	var axis := an.cross(bn)
+	if axis.length() < 1e-6:
+		return Basis.IDENTITY
+	return Basis(axis.normalized(), an.signed_angle_to(bn, axis.normalized()))
+
+
+## Poses dst like src (each time src's pose is final: after its animation, IK and physics).
+func copy() -> void:
+	if not is_instance_valid(dst) or not dst.is_visible_in_tree():
+		return
+	if follow_ik.size() == 2:
+		var a: SkeletonModifier3D = follow_ik[0]
+		var b: SkeletonModifier3D = follow_ik[1]
+		b.active = a.active
+		b.influence = a.influence
+	var to_dst := _to_src.basis.orthonormalized().inverse()
+	var globals := {}
+	for pair: Array in _pairs:
+		var s: int = pair[0]
+		var d: int = pair[1]
+		var delta := src.get_bone_global_pose(s).basis.orthonormalized() * src.get_bone_global_rest(s).basis.orthonormalized().inverse()
+		var want := to_dst * (delta * (pair[2] as Basis))
+		globals[d] = want
+		var parent := dst.get_bone_parent(d)
+		var parent_rot := _dst_global_rot(parent, globals)
+		dst.set_bone_pose_rotation(d, (parent_rot.inverse() * want).get_rotation_quaternion())
+	if _hip_src >= 0 and _hip_dst >= 0:
+		var moved := src.get_bone_global_pose(_hip_src).origin - src.get_bone_global_rest(_hip_src).origin
+		var parent := dst.get_bone_parent(_hip_dst)
+		var p_global := dst.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
+		var want_pos := dst.get_bone_global_rest(_hip_dst).origin + _to_src.affine_inverse().basis * (moved * _hip_scale)
+		dst.set_bone_pose_position(_hip_dst, p_global.affine_inverse() * want_pos)
+
+
+## A dst bone's global turn this frame: as set above, else its parent's with its own rest.
+func _dst_global_rot(bone: int, set_now: Dictionary) -> Basis:
+	if bone < 0:
+		return Basis.IDENTITY
+	if set_now.has(bone):
+		return set_now[bone]
+	var b := _dst_global_rot(dst.get_bone_parent(bone), set_now) * dst.get_bone_rest(bone).basis.orthonormalized()
+	set_now[bone] = b
+	return b

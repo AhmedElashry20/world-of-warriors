@@ -4429,3 +4429,28 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - third-person soldiers still show the carbine.
 - Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The soldiers are NIMR, the owner's character
+
+- The owner sent his character sheet: "النمر" (NIMR), Character 01, assault fighter.
+  - Gear: combat helmet, goggles and face mask, red dot, 5.56 carbine, backpack, plate carrier with pouches, multi-environment camo, knee pads, desert boots.
+  - Also: a loadout, start stats, a camo palette, three appearance stages, and walk videos.
+  - He downloaded a model close to it: DanlyVostok's "Soldier Full Tactical Gear" (Sketchfab, CC-BY; credited).
+- **Cleaned:** the helmet map carried a real country's flag patch with its name (chest and back) and a skull badge; painted out (checked on the model, front and back). Textures 388 MB → 6 MB.
+- **`NimrModel`** (new): loads it and dresses each material from its maps (the FBX names PNGs that are JPEGs here).
+  - `set_team`: our side in khaki/tan from the owner's palette, the mercenaries in black, no team its own olive. Skin, eyes and lenses untinted.
+- **`RigCopy`** (new): it is on Character Creator's skeleton (CC_Base_*), and every soldier movement (animation, crouch, crawl, arm IK, ragdoll) works on Rocketbox's (Bip01).
+  - The Rocketbox body stays and is hidden. Each frame, after its pose is final, every mapped NIMR bone turns as its Rocketbox bone turns from rest.
+  - The rests are lined up first: T-pose against A-pose, each bone swung onto its Rocketbox bone's direction. The hips move with them, scaled by leg length.
+- **Arms:** its arms are shorter, so copied, the left hand fell short of the handguard. It has its own arm IK to the same hand targets, on and as strong as the body's.
+- `SoldierModel.NIMR` (on) puts it on every armed soldier: bots, other players, the killcam's stand-ins. Townspeople keep their own.
+- `tools/nimr_view.gd`: the model on its own (`close`, `only=<material>` to find what is drawn where).
+- **Shots:**
+  - `docs/shots/nimr_before_after.png`: the Rocketbox soldier in pixel camo, then NIMR, front and side;
+  - `docs/shots/nimr_moves.png`: running, walking at the low ready, crouched;
+  - `docs/shots/nimr_patch_removed.png`: the chest before, after, and the back;
+  - `docs/shots/nimr_teams.png`: the three looks.
+- **Not checked yet:** the frame rate on the phone with it (84k triangles a soldier against Rocketbox's). Owed when the phone is free.
+- **Next for him:** multicam camo, the backpack, a thigh holster, knee pads.
+- Tests: unit 158/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

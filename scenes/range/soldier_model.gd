@@ -140,11 +140,53 @@ func _ready() -> void:
 	_tree.advance(randf() * 3.0)
 	if armed:
 		_build_rifle_and_ik(avatar)
+	if armed and NIMR:
+		_wear_nimr(avatar)
+
+
+## Soldiers are drawn as the owner's character NIMR (NimrModel); the Rocketbox body under it still
+## does all the moving (animation, IK, crawl, ragdoll) and is hidden, and RigCopy poses NIMR like it
+## each frame.
+const NIMR := true
+var nimr: Node3D
+
+
+func _wear_nimr(avatar: Node3D) -> void:
+	for mi: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
+		mi.visible = false
+	nimr = NimrModel.instantiate()
+	add_child(nimr)
+	NimrModel.set_team(nimr, team)
+	# It faces +Z, as the Rocketbox avatar does.
+	nimr.rotation.y = PI
+	for mi: MeshInstance3D in nimr.find_children("*", "MeshInstance3D", true, false):
+		mi.visibility_range_end = get_meta("far", 0.0)
+	var copy := RigCopy.new()
+	add_child(copy)
+	var to: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
+	copy.setup(skeleton, to)
+	# Its arms are a little shorter than the Rocketbox body's: copied, the hands fell short of the
+	# weapon. Its own arm IK reaches for the same hand targets (and goes with the body's).
+	if _ik:
+		var ik := TwoBoneIK3D.new()
+		ik.setting_count = 2
+		for k in 2:
+			var side := "R" if k == 0 else "L"
+			ik.set_root_bone_name(k, "CC_Base_%s_Upperarm" % side)
+			ik.set_middle_bone_name(k, "CC_Base_%s_Forearm" % side)
+			ik.set_end_bone_name(k, "CC_Base_%s_Hand" % side)
+		to.add_child(ik)
+		for k in 2:
+			ik.set_target_node(k, ik.get_path_to(_ik.get_node(_ik.get_target_node(k))))
+			ik.set_pole_node(k, ik.get_path_to(_ik.get_node(_ik.get_pole_node(k))))
+		copy.follow_ik = [_ik, ik]
 
 
 ## Puts on the camo of `t` (0 or 1), or the avatar's own (-1).
 func set_team(t: int) -> void:
 	team = t
+	if nimr:
+		NimrModel.set_team(nimr, t)
 	for part in _uniform:
 		for mat: StandardMaterial3D in _uniform[part]:
 			mat.albedo_texture = _albedo(part)
