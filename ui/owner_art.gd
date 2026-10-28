@@ -9,6 +9,10 @@ const LOADING := DIR + "loading_main.jpg"
 const LOGO := DIR + "logo_emblem.png"
 ## A story mission's picture by its city.
 const MISSION := {"riyadh": DIR + "mission_dirah.jpg", "cairo": DIR + "mission_cairo.jpg", "jeddah": DIR + "mission_jeddah.jpg"}
+## A map's card (the owner's pictures) by the map's name.
+const MAP := {"riyadh": DIR + "map_riyadh_dirah.jpg", "jeddah": DIR + "map_jeddah_balad.jpg", "cairo": DIR + "map_cairo_muizz.jpg",
+	"damascus": DIR + "map_damascus_old.jpg", "dubai": DIR + "map_dubai_fahidi.jpg", "abudhabi": DIR + "map_abudhabi_hosn.jpg",
+	"riyadh_olaya": DIR + "map_riyadh_olaya.jpg", "jeddah_hamra": DIR + "map_jeddah_hamra.jpg", "cairo_downtown": DIR + "map_cairo_downtown.jpg"}
 ## A lobby card's picture by its mode.
 const MODE := {"training": DIR + "mode_training.jpg", "op": DIR + "mode_battle.jpg", "team": DIR + "mode_team.jpg",
 	"war": DIR + "mode_war.jpg", "story": DIR + "mode_story.jpg"}

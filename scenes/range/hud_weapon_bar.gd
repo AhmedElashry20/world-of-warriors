@@ -54,6 +54,7 @@ func _process(_dt: float) -> void:
 ## The scorestreak slots left of the weapons (as Call of Duty Mobile's): the UAV at 3 kills in a
 ## row and the mortar at 5, each a square with its picture and a bar of the kills towards it;
 ## amber when earned on this life.
+var _streak_tex := {}
 func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 	var tdm: Variant = session.get("tdm")
 	if tdm == null:
@@ -70,7 +71,13 @@ func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
 		var icon := r.grow(-side * 0.18)
 		icon.position.y -= side * 0.06
-		if items[k][0] == "mortar":
+		# The owner's icons (assets/ui/icons/streak_*.png); the drawn ones if missing.
+		var pic := "res://assets/ui/icons/streak_%s.png" % items[k][0]
+		if ResourceLoader.exists(pic):
+			if not _streak_tex.has(pic):
+				_streak_tex[pic] = load(pic)
+			draw_texture_rect(_streak_tex[pic], icon, false, col)
+		elif items[k][0] == "mortar":
 			WeaponIcon.draw(self, "mortar", icon, col)
 		else:
 			# A small drone: a body and two wings.

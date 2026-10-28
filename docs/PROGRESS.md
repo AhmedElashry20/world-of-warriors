@@ -4678,3 +4678,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **run_net_tests:** "B's weapon lies on the ground" relied on B's rifle from being run over, which the car's seat check now clears (Oct 29). A rifle is put down 12 m off when the ground is empty. Two runs 65/0.
 - Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0 (×2 after the fix), MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — The owner's second batch: map cards in the lobby and the loading screen; streak icons
+
+- Round two of his pictures (18): nine map cards, finer camo, NIMR's three stages, four streak icons.
+  - Looked at all of them; Gemini's corner mark removed.
+  - The airstrike icon sat in a black square inside a white frame: the square kept.
+- **Map cards** (`OwnerArt.MAP`):
+  - over the chosen map's name in the lobby (a story's mission's city, training's card);
+  - behind the loading screen when a match starts on that map.
+  - Shot `docs/shots/lobby_map_card.png`.
+- **Streak icons:** the UAV and mortar slots by the weapons draw his icons (white on clear, `assets/ui/icons/streak_*.png`) instead of the drawn ones. Shot `docs/shots/streak_icons.png`.
+- NIMR's stage pictures and the finer camo are prepared (assets/ui/art), not used yet.
+- Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

@@ -74,6 +74,13 @@ func _build() -> void:
 	left.add_child(UIKit.button("lobby.all_matches", _show_range, &"Ghost"))
 	left.add_child(UIKit.button("lobby.loadout", _show_loadout, &"Ghost"))
 	left.add_child(UIKit.spacer())
+	# The chosen map's card (the owner's pictures), over its name, as the shooters show the map.
+	_map_card = TextureRect.new()
+	_map_card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_map_card.custom_minimum_size = Vector2(300, 130)
+	_map_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_map_card)
 	_chosen = UIKit.label("", &"Body", false)
 	_chosen.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_chosen.add_theme_constant_override("outline_size", 5)
@@ -181,6 +188,7 @@ func _show_loadout() -> void:
 
 
 var _map_btn: Button
+var _map_card: TextureRect
 
 
 func _next_map() -> void:
@@ -307,6 +315,16 @@ func _refresh() -> void:
 		_map_btn.visible = Settings.lobby_mode != "training"
 	if Settings.lobby_mode == "training":
 		_chosen.text = tr("mode.training")
+	if _map_card:
+		var card_map := Settings.lobby_map
+		if Settings.lobby_mode == "story":
+			var sm := StoryMission.load_mission(_story_choice())
+			card_map = sm.map_name if sm else card_map
+		var card := String(OwnerArt.MISSION.get(card_map, "")) if Settings.lobby_mode == "story" else String(OwnerArt.MAP.get(card_map, ""))
+		if Settings.lobby_mode == "training":
+			card = OwnerArt.MODE["training"]
+		_map_card.texture = load(card) if card != "" and ResourceLoader.exists(card) else null
+		_map_card.visible = _map_card.texture != null
 	if _team_kinds:
 		_team_kinds.visible = _card_of(Settings.lobby_mode) == "team"
 	var any_ok := false
@@ -406,8 +424,9 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 		place = _map_name(sm.map_name) if sm else _map_name("riyadh")
 		GameState.net_launch["story"] = sm.id if sm else ""
 		GameState.net_launch["map"] = sm.map_name if sm else map
-	# The loading picture: a story mission's city, a mode's card, else the owner's loading picture.
-	var art := OwnerArt.LOADING
+	# The loading picture: a story mission's city, the map's own card, training's card, else the
+	# owner's loading picture.
+	var art := String(OwnerArt.MAP.get(map, OwnerArt.LOADING))
 	if match_mode == "story":
 		art = String(OwnerArt.MISSION.get(String(GameState.net_launch["map"]), art))
 	elif map == "range":
