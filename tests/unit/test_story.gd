@@ -46,7 +46,7 @@ func _translated(m: StoryMission) -> void:
 ## The order: Riyadh at sunset, then Cairo at dawn; each is sound; the next one is the first not
 ## done, the last once all are.
 func test_order_and_next() -> void:
-	check_eq(StoryMission.order(), ["m1_dirah_sunset", "m2_cairo_dawn"], "two missions, in order")
+	check_eq(StoryMission.order(), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"], "three missions, in order: Riyadh, Cairo, Jeddah")
 	for id: String in StoryMission.order():
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
@@ -54,7 +54,8 @@ func test_order_and_next() -> void:
 	check(m2.map_name == "cairo" and m2.time_name == "morning", "the second is in Cairo, at dawn")
 	check_eq(StoryMission.next_id(PackedStringArray()), "m1_dirah_sunset", "nothing done: the first")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset"])), "m2_cairo_dawn", "the first done: the second")
-	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m2_cairo_dawn", "all done: the last again")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m3_jeddah_noon", "two done: the third")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m3_jeddah_noon", "all done: the last again")
 
 
 func test_a_run_through_the_steps() -> void:

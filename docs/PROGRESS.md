@@ -4186,3 +4186,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot: `docs/shots/jeddah_hijazi_before_after.png` (same views, gulf look left, hijazi right).
 - Tests: unit 150/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, MATCH jeddah 25/0, OP 44/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, CP jeddah 10/0, STORY 22/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The third mission (Jeddah): the phase-one trilogy, Riyadh → Cairo → Jeddah
+
+- **`m3_jeddah_noon`, "Noon in Al-Balad":**
+  - the Cairo stores' papers show the mercenaries' next shipment comes in through Jeddah, and their paymaster keeps his records in a merchant's house, the Matbouli house (Jeddah's landmark);
+  - reach it with Yasser, a local who grew up in its lanes; clear the lanes round it (6); hold 50 s while he takes the records; get to the car.
+  - A three-line briefing and 7 radio lines (Yasser in Hijazi speech), English and Arabic: 16 new keys.
+- `data/story/order.json`: the three in order; the second's end screen now offers the third.
+- **Tests:**
+  - test_story: three missions in order, the third after two done, the last again after all;
+  - run_story_tests `-- m3_jeddah_noon`: 22/0 (the start a 135 m walk from the house).
+- **Played through by the auto player:** won at 92–93 s, 2 falls.
+- Shot: `docs/shots/story_m3_jeddah.png` (frames every 10 s: the coral-stone lanes and painted rawasheen, a mercenary in black by Rashid's men, the sight, the radio lines).
+- Tests: unit 150/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0, STORY m2 22/0, STORY m3 22/0; autoplay with --wow-touch PASS.

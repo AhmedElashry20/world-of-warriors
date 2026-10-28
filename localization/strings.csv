@@ -452,3 +452,19 @@ story.again,Play again,العب تاني
 story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths},الوقت {time}   ·   الإسقاطات {kills}   ·   السقطات {deaths}
 range.freefall,{h} m · {v} km/h — look down to dive,{h} م · {v} كم/س — بص لتحت عشان تنزل أسرع
 range.chute_open,Open the parachute [{key}],افتح الباراشوت [{key}]
+story.m3.title,Noon in Al-Balad,ظهر في البلد
+story.m3.brief1,"Jeddah, the old town. The stores in Cairo held the mercenaries' papers: their next shipment comes in through Jeddah.",جدة، البلد القديمة. المخازن في القاهرة كان فيها أوراق المرتزقة: الشحنة الجاية داخلة من جدة.
+story.m3.brief2,"Their paymaster keeps his records in one of the merchants' houses, the Matbouli house.",أمين فلوسهم شايل سجلاته في واحد من بيوت التجار، بيت المتبولي.
+story.m3.brief3,"Yasser grew up in these lanes. Reach the house with him, clear it, hold while he takes the records, then out.",ياسر تربى في الحواري دي. وصّل للبيت معاه، نضّفه، اثبت لحد ما ياخد السجلات، وبعدين اطلعوا.
+story.who.yasser,Yasser,ياسر
+story.m3.obj1,Reach the Matbouli house,وصّل لبيت المتبولي
+story.m3.obj2,Clear the lanes round it,نضّف الحواري اللي حواليه
+story.m3.obj3,Hold while Yasser takes the records,اثبت لين ياسر ياخذ السجلات
+story.m3.obj4,Get to the car,اركب السيارة
+story.m3.l1,Yasser is waiting at the house. Keep to the shade of the rawasheen.,ياسر ينتظرك عند البيت. امشِ في ظل الرواشين.
+story.m3.l2,"Over here, by the green roshan. They've got men in the lane behind.",هنا يا خوي، عند الروشن الأخضر. عندهم رجال في الزقاق اللي ورا.
+story.m3.l3,They've seen us! Clear the lanes before they close them.,شافونا! نظّف الحواري قبل ما يسكّروها.
+story.m3.l4,"One on the balcony, top floor!",واحد فوق في الروشن، الدور الأخير!
+story.m3.l5,"I'm inside. The records are upstairs, give me fifty seconds.",أنا جوّا. السجلات فوق، عطني خمسين ثانية.
+story.m3.l6,More of them from the souq. Keep them off the door.,فيه زيادة جايين من السوق. لا تخليهم يقربون من الباب.
+story.m3.l7,"Got them! Car's past the square, go!",أخذناها! السيارة ورا الساحة، يلا!
