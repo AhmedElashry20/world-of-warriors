@@ -4658,3 +4658,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests (all, then cp on the new districts): unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, CP riyadh_olaya 10/0, CP cairo_downtown 10/0,
   CP jeddah_hamra 10/0 (with the walk-based time), MATCH on each new district 25/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Phone: the new build installed and measured
+
+- Installed the build with everything up to the opening scene; the owner's settings the same before and after (MD5 6772302…).
+- **Riyadh team match from the lobby, medium graphics, a cool phone (27–28 °C):**
+  - 29.5 fps as the game is (NIMR on);
+  - 31.1 fps with NIMR off (`perf_off "nimr"`);
+  - NIMR costs about 1.6 fps.
+  - Medium was ~24 on a warm phone before.
+- The APK is 480 MB (406 before the owner's pictures, the opening scene and the new districts): to look at.
