@@ -14,7 +14,7 @@ const MODE := {"training": DIR + "mode_training.jpg", "op": DIR + "mode_battle.j
 	"war": DIR + "mode_war.jpg", "story": DIR + "mode_story.jpg"}
 ## A radio speaker's face by their name key.
 const RADIO := {"story.who.salem": DIR + "radio_salem.jpg", "story.who.rashid": DIR + "radio_rashid.jpg",
-	"story.who.hana": DIR + "radio_hana.jpg"}
+	"story.who.hana": DIR + "radio_hana.jpg", "story.who.yasser": DIR + "radio_yasser.jpg"}
 
 
 ## A picture filling its parent, cut to cover it (no bars), or null if it is missing.

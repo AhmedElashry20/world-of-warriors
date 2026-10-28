@@ -62,6 +62,8 @@ func _ready() -> void:
 	_lines.offset_left = -420
 	_lines.offset_right = 420
 	_lines.alignment = BoxContainer.ALIGNMENT_END
+	# (Grows upwards: a line with its speaker's face is taller, and went down over the weapons.)
+	_lines.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_lines)
 	_banner = UIKit.label("", &"", false)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -142,8 +144,35 @@ func _on_line(who: String, say: String) -> void:
 	l.add_theme_font_size_override("font_size", 19)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	l.add_theme_constant_override("outline_size", 6)
-	_lines.add_child(l)
-	_shown.append([l, LINE_TIME])
+	# The speaker's face beside the line (the owner's pictures; as the campaigns put the radio's
+	# speaker in a small frame), in a thin amber frame; none for a voice without one.
+	var row: Control = l
+	var face_path := String(OwnerArt.RADIO.get(who, ""))
+	if face_path != "" and ResourceLoader.exists(face_path):
+		var box := UIKit.hbox(10)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.layout_direction = Control.LAYOUT_DIRECTION_RTL if Loc.is_rtl() else Control.LAYOUT_DIRECTION_LTR
+		var frame := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0.6)
+		sb.border_color = SPEAKER
+		sb.set_border_width_all(2)
+		frame.add_theme_stylebox_override("panel", sb)
+		var face := TextureRect.new()
+		face.texture = load(face_path)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		face.custom_minimum_size = Vector2(56, 56)
+		frame.add_child(face)
+		box.add_child(frame)
+		# (A wrapping label in a row needs a width of its own, or it is drawn none wide.)
+		l.custom_minimum_size.x = 640
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		box.add_child(l)
+		row = box
+	_lines.add_child(row)
+	_shown.append([row, LINE_TIME])
 	while _shown.size() > 3:
 		(_shown.pop_front()[0] as Node).queue_free()
 

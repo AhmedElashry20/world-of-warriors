@@ -4581,3 +4581,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/shop_signs.png` (three in Riyadh, three in Jeddah).
 - Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — The radio speakers' faces beside their lines
+
+- A story mission's radio lines now carry the speaker's face (the owner's pictures: Salem, Rashid, Hana, Yasser), in a small amber frame beside the line, as the campaigns show who is on the radio (`OwnerArt.RADIO`; a voice without one is the line alone).
+- **Found by looking:**
+  - the taller line grew down over the weapon bar: the lines box now grows upwards;
+  - a wrapping label in a row has no width of its own, so it was drawn none wide (the line vanished): 640 px.
+- Shot `docs/shots/radio_faces.png` (Yasser's lines in Jeddah).
+- Tests: unit 159/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.
