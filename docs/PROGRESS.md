@@ -4307,3 +4307,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - An OmniLight at the muzzle for the flash's 50 ms (warm, no shadows), so a shot lights the walls and ground round the player, as the console shooters do.
 - At 2.2 / 5 m and then 5.0 / 8 m, in a night fight on the range (`--wow-fight-shots`, frames 116–117, before and after), the ground and the walls showed no change you could point to. The weapon's own flash glow (already there) is what shows.
 - Reverted: an extra light per shot for nothing seen.
+
+### Oct 28 — The briefing opens on the scene
+
+- Behind the briefing was only the player's view of the ground. Now, as a campaign opens on its scene, a camera of its own (`Range._brief_cam`) circles slowly over the place the mission is about while the briefing is up.
+  - 38 m out, 22 m up, looking down at it, 0.06 rad/s, starting from the side the player will come from.
+  - The player's camera comes back when the mission starts.
+- The first recordings came out grey: the function and its camera variable shared a name, so range.gd did not compile (the unit test that compiles every script would have caught it). The variable is `_brief_camera` now.
+- Shot `docs/shots/story_briefing_camera.png` (Masmak's square, Al-Muizz's roofs, Al-Balad behind the three briefings).
+- The auto player still wins the first: 662 s.
+- Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0, STORY m3 24/0; autoplay with --wow-touch PASS.

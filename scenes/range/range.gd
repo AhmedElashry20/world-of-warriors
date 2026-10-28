@@ -1689,6 +1689,38 @@ func _notification(what: int) -> void:
 
 
 ## Killed (Call of Duty's death screen): the view turns to face whoever did it, while down.
+## A story's briefing: a camera of its own circling slowly over the place the mission is about,
+## high and looking down at it, as a campaign opens on its scene; the player's own once it starts.
+const BRIEF_CAM_RADIUS := 38.0
+const BRIEF_CAM_HEIGHT := 22.0
+const BRIEF_CAM_TURN := 0.06
+var _brief_camera: Camera3D
+var _brief_angle := 0.0
+func _brief_cam(dt: float) -> void:
+	var on: bool = story_view != null and story_view.state == StoryMission.State.BRIEFING and story_places.has("landmark") and local_player != null
+	if not on:
+		if _brief_camera:
+			_brief_camera.queue_free()
+			_brief_camera = null
+			if local_player and local_player.camera:
+				local_player.camera.current = true
+		return
+	if _brief_camera == null:
+		_brief_camera = Camera3D.new()
+		_brief_camera.fov = 55.0
+		_brief_camera.far = 2000.0
+		add_child(_brief_camera)
+		var start: Vector3 = story_places.get("start", Vector3.ZERO)
+		var lm0: Vector3 = story_places["landmark"]
+		# From the start's side, so the first look is the way the player will come.
+		_brief_angle = atan2(start.x - lm0.x, start.z - lm0.z)
+	_brief_angle += BRIEF_CAM_TURN * dt
+	var lm: Vector3 = story_places["landmark"]
+	_brief_camera.global_position = lm + Vector3(sin(_brief_angle), 0.0, cos(_brief_angle)) * BRIEF_CAM_RADIUS + Vector3(0, BRIEF_CAM_HEIGHT, 0)
+	_brief_camera.look_at(lm + Vector3(0, 3.0, 0))
+	_brief_camera.current = true
+
+
 func _death_cam(dt: float) -> void:
 	if local_player == null or local_player.alive or killed_by == 0 or not players.has(killed_by):
 		return
@@ -3228,6 +3260,7 @@ func _process(dt: float) -> void:
 			_look_pitch = PLANE_LOOK_PITCH
 		_was_in_plane = local_player.in_plane
 	_death_cam(dt)
+	_brief_cam(dt)
 	_shells_falling()
 	if _fx:
 		_footsteps()
