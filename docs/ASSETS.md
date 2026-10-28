@@ -166,3 +166,4 @@ Under the owner's CC0 approval for Poly Haven. Used by the "hijazi" style in `Ci
 |---|---|---|---|
 | `assets/textures/white_rough_plaster/` | White Rough Plaster, 1K/2K PBR (Jeddah's white plaster) | Rob Tuytel | https://polyhaven.com/a/white_rough_plaster |
 | `assets/textures/plaster_stone_wall_02/` | Plaster Stone Wall 02, 1K/2K PBR (the coral stone, manqabi, under it) | Charlotte Baglioni | https://polyhaven.com/a/plaster_stone_wall_02 |
+| `assets/textures/red_brick_plaster_patch_02/` | Red Brick Plaster Patch 02, 1K/2K PBR (the red brick under Cairo's fallen plaster; downloaded 2026-10-28) | Rob Tuytel | https://polyhaven.com/a/red_brick_plaster_patch_02 |

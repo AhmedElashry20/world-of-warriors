@@ -396,7 +396,8 @@ func in_no_combat(at: Vector3) -> bool:
 func _style_materials() -> Dictionary:
 	match String(data.get("style", "najdi")):
 		"cairene":
-			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.84, 0.7)),
+			# (Its plaster fallen off in patches over red brick, as old Cairo's walls are.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.93, 0.84, 0.7), "red_brick_plaster_patch_02"),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "cobblestone_square"}
 		"damascene":
 			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(0.92, 0.86, 0.76)),

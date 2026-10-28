@@ -4329,3 +4329,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/story_briefing_clean.png` (Jeddah's briefing, no buttons over it).
 - Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 28 — Cairo's walls: fallen plaster over red brick
+
+- Cairo's walls were plain grey plaster. They now wear through in patches to red brick, as old Cairo's do, by the same worn-plaster system as Riyadh's mud brick and Jeddah's coral stone. Red Brick Plaster Patch 02, Poly Haven CC0, 9 MB, credited in docs/ASSETS.md.
+- Each of the trilogy's three cities now shows what its walls are made of.
+- Shot `docs/shots/cairo_brick_before_after.png` (the same fixed views from tools/city_showcase.gd, before left, after right).
+  - A street-walk comparison was dropped: its two runs did not take the same way.
+- Tests: unit 154/0, CITY 158/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, STORY m2 26/0; autoplay with --wow-touch PASS.
