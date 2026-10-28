@@ -4130,6 +4130,8 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - `tools/match_showcase.gd --wow-match-jump`: out at 40% of the way, diving, then under the parachute.
   - Shot `docs/shots/freefall_drop.png` (frames every 2 s: the plane, the dive over Al-Dirah, the parachute, near the street).
 - **Tried and reverted:** thinning the haze with height while in the air (the city looks washed out from above). No difference in the frames: it is the sand and the walls being one bright colour from above, not the haze.
-- **Note:** OP's "bots jump along the way" now reads "0% of it flown". It is checked after the new wait for the parachute, when the plane has gone. It still passes on its own terms; the number is no longer telling.
+- **Note:** OP's "bots jump along the way" first read "0% of it flown", checked after the new wait for the parachute, when the plane had gone.
+  - Fixed after: the bots are checked straight after the jump again. The parachute's opening height is noted while waiting on them (the player lands about 18 s after the jump, often before all are out).
+  - Now: bots out at 43%, all out by 66%, opened 55 m up. OP 44/0.
 - Tests: unit 150/0, CITY 135/0, FIRE MODE 11/0, NET 63/0, MATCH 30/0, OP 44/0, OP riyadh 44/0, BOT 9/0, MOVEMENT 31/0,
   KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 22/0; autoplay with --wow-touch PASS.

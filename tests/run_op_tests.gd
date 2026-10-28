@@ -47,13 +47,24 @@ func _run() -> void:
 	var jumped := await _wait_until(func() -> bool: return not flyer.in_plane, 2.0)
 	_jump_client = false
 	check(jumped and flyer.freefall and not flyer.chute, "jump: out of the plane, falling free (PUBG's)")
-	var opened := await _wait_until(func() -> bool: return flyer.chute, 15.0)
-	check(opened and flyer.height_over_ground() < 63.0, "the parachute opens by itself low down (%.0f m over the ground)" % flyer.height_over_ground())
+	# How high over the ground the parachute opened, noted while waiting on the bots below (it lands
+	# some 18 s after the jump, often before they are all out).
+	var open_at := [-1.0]
+	var note_open := func() -> void:
+		if flyer.chute and open_at[0] < 0.0:
+			open_at[0] = flyer.height_over_ground()
 	var bots_out := await _wait_until(func() -> bool:
+		note_open.call()
 		return server.players.keys().any(func(i: int) -> bool: return i < 0 and not server.players[i].in_plane) and server.plane_share() < 1.0, 30.0)
 	check(bots_out, "bots jump along the way (%.0f%% of it flown)" % (server.plane_share() * 100.0))
-	var all_out := await _wait_until(func() -> bool: return server.players.values().all(func(p: Node) -> bool: return not p.in_plane), 30.0)
+	var all_out := await _wait_until(func() -> bool:
+		note_open.call()
+		return server.players.values().all(func(p: Node) -> bool: return not p.in_plane), 30.0)
 	check(all_out and server.plane_share() <= 1.05, "by the time the plane leaves the area nobody is aboard (%.0f%%)" % (server.plane_share() * 100.0))
+	var opened := await _wait_until(func() -> bool:
+		note_open.call()
+		return open_at[0] >= 0.0, 15.0)
+	check(opened and open_at[0] < 63.0, "the parachute opens by itself low down (%.0f m over the ground)" % open_at[0])
 	var landed := await _wait_until(func() -> bool: return not flyer.chute, 40.0)
 	check(landed and flyer.global_position.y < 40.0, "the parachute brings the player down to land (%.1f m)" % flyer.global_position.y)
 	var z: ShrinkingZone = server.zone
