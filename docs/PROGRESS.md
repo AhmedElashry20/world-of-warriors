@@ -5034,3 +5034,10 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Both screenshots in the match, the owner's icons on the buttons (`docs/shots/phone_icons_10v10_4v4.png`).
   - 20 players stays out of reach for now.
 - Tests: unit 165/0, FIRE MODE 11/0, autoplay with --wow-touch PASS. Viewmodel only; the full suite ran on the code before it.
+
+### Oct 29 — The owner's second batch of clear-backed pictures
+
+- 22 more on clear (woww_items_real_transparent_part2): the pistol, the three helmets and vests, the grenades, the scopes and sights, the grip, the extended magazine, the suppressor, the knife, the syringe, the parachute.
+- They replace the grey-backed first batch: all 40 item pictures are now clear-backed (.png); no .jpg left.
+- The backpack's rows with them: `docs/shots/backpack_pictures.png` (updated).
+- Tests: unit 165/0 (pictures only).
