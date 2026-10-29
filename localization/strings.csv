@@ -623,3 +623,19 @@ tutorial.heal_keys,H uses a bandage. Walk over ammunition and armour to pick the
 tutorial.map,The map and your team,الخريطة وفريقك
 tutorial.map_touch,"The map button opens the whole map. Blue marks are your team; red ones are enemies who just fired. In a battle, stay inside the circle.",زرار الخريطة بيفتح الخريطة كاملة. العلامات الزرقا فريقك، والحمرا أعداء لسه ضاربين. وفي المعركة خليك جوه الدايرة.
 tutorial.map_keys,"M opens the whole map. Blue marks are your team; red ones are enemies who just fired. In a battle, stay inside the circle. Tab shows the scores.",M بيفتح الخريطة كاملة. العلامات الزرقا فريقك، والحمرا أعداء لسه ضاربين. وفي المعركة خليك جوه الدايرة. و Tab للنتائج.
+tip.cover,"Sandbags, concrete barriers and parked cars stop bullets: fight from behind them.",أكياس الرمل والحواجز الخرسانة والعربيات المركونة بتوقّف الرصاص: اضرب وانت وراها.
+tip.zone,In the battle the circle closes in; outside it you lose health every second.,في المعركة الدايرة بتضيق، ولو انت برّاها صحتك بتقل كل ثانية.
+tip.flash,A flash grenade blinds whoever looks at it: turn away when one lands near you.,قنبلة الصوت والضوء بتعمي اللي باصص عليها: لف وشك لما تقع جنبك.
+tip.cook,Hold the grenade button before you throw: it bursts sooner after it lands.,دوس مطوّل على زرار القنبلة قبل ما ترميها: هتنفجر أسرع بعد ما توقع.
+tip.bandage,"A bandage takes a few seconds: heal behind cover, not in the open.",الرباط الضاغط بياخد كام ثانية: عالج نفسك وانت مستخبّي، مش في الفاضي.
+tip.draw,"A weapon takes a moment to come to your hands: change it before the fight, not in it.",السلاح بياخد لحظة لحد ما يوصل إيدك: غيّره قبل الاشتباك، مش في نصّه.
+tip.head,A shot to the head does twice the damage.,الطلقة في الراس ضررها الضعف.
+tip.prone,"Lying down steadies your aim more than crouching, and makes you a small target; but you move slowly.",الانبطاح بيثبّت نيشانك أكتر من الانحناء وبيخليك هدف صغير، بس حركتك بتبقى بطيئة.
+tip.gunfire,Every shot you fire shows you on the enemy's map for a moment.,كل طلقة بتضربها بتظهّرك على خريطة العدو لحظة.
+tip.houses,Houses with an open door can be entered; some have stairs to the roof.,البيوت اللي بابها مفتوح تقدر تدخلها، وفيه منها ليها سلم للسطح.
+tip.no_combat,"There is no fighting in mosques, schools, hospitals and embassies.",مفيش ضرب في المساجد والمدارس والمستشفيات والسفارات.
+tip.car,Get into a car with the use button; teammates can ride with you.,اركب العربية بزرار الاستخدام، وزمايلك يقدروا يركبوا معاك.
+tip.bag,Open the bag to see what you carry and drop what you do not need.,افتح الشنطة عشان تشوف معاك إيه وترمي اللي مش محتاجه.
+tip.armour,"A vest and a helmet soak up part of each hit, and wear down as they do.",الدرع والخوذة بيشيلوا جزء من كل ضربة، وبيستهلكوا مع الوقت.
+tip.uav,Three kills in a row call a spy plane: enemies show on your map for 20 seconds.,تلات قتلات ورا بعض بتجيب طيارة استطلاع: الأعداء بيظهروا على خريطتك 20 ثانية.
+tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F7) tell your team where an enemy is.",في أغلب المدن الخريطة الكاملة عليها شبكة: حروفها وأرقامها (D4، F7) بتعرّف فريقك العدو فين.

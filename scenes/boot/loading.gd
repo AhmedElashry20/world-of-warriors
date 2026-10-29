@@ -4,7 +4,11 @@ extends Control
 ## a worker thread; then the match. (The district itself is built once the match starts; the
 ## screen stays up meanwhile.)
 
-const TIPS := ["tip.smoke", "tip.crate", "tip.ammo", "tip.plane", "tip.landmark", "tip.lean", "tip.revive"]
+## (Sixteen more on 2026-10-30, the owner: more loading tips; each about something in the game as
+## it is: cover, the circle, grenades, healing, the weapons' draw, the map, the houses...)
+const TIPS := ["tip.smoke", "tip.crate", "tip.ammo", "tip.plane", "tip.landmark", "tip.lean", "tip.revive",
+	"tip.cover", "tip.zone", "tip.flash", "tip.cook", "tip.bandage", "tip.draw", "tip.head", "tip.prone",
+	"tip.gunfire", "tip.houses", "tip.no_combat", "tip.car", "tip.bag", "tip.armour", "tip.uav", "tip.map"]
 var _bar: ProgressBar
 var _target := ""
 var _done := false

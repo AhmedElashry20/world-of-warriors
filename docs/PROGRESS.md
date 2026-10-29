@@ -5394,3 +5394,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **`tools/tutorial_shot.gd` (`--wow-tutorial-shots`):** each page photographed, then "Let's go" pressed. The run: 6 pages, ended "completed", `tutorial_done` true. The Mac's settings file was put back after (MD5).
 - Shot `docs/shots/tutorial_pages.png`: Arabic on a phone (move, cover), Arabic with keys (weapons), English with keys (the map).
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Loading tips: 7 → 23
+
+- **The owner: more loading tips.** Sixteen more (`scenes/boot/loading.gd` `TIPS`, `tip.*` in `localization/strings.csv`), each about something in the game as it is, its numbers checked in the code:
+  - cover (sandbags, barriers, parked cars stop bullets); the circle; the flash (it blinds whoever looks at it: `flash_strength_at` weighs the facing); cooking a grenade;
+  - healing behind cover; the weapons' draw time; head shots ×2 (`headshot_multiplier`); prone steadier than crouching (`WeaponSim.spread`);
+  - gunfire shows on the enemy's map; open houses and their stairs to the roof; no fighting in mosques, schools, hospitals and embassies;
+  - cars and passengers; the bag; vests and helmets; the spy plane (3 kills, 20 s: `UAV_STREAK`, `UAV_TIME`); the map's grid (in most cities: the match maps).
+- **Checked:** all 23 tips have English and Arabic (`TranslationServer.translate` on each, 0 missing).
+- Shot `docs/shots/loading_tips.png`: two of the new tips on the loading screen. The third shot is the lobby after loading, with How to play showing, as on a first run.
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
