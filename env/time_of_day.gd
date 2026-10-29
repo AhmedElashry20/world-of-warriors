@@ -26,6 +26,15 @@ const PRESETS := {
 		"fog": Color("d9ccb5"), "fog_density": 0.0052, "scatter": 0.35, "bounce": 0.4,
 		"sky_saturation": 0.55, "sky_haze": 0.65,
 	},
+	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
+	# pure sky). The noon panorama above is a South African desert with mountains on its horizon,
+	# which stood behind Dubai and Riyadh, both flat.
+	"noon_city": {
+		"hdri": "res://assets/hdri/qwantani_noon_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.225),
+		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.35, "ambient": 0.7, "exposure": 0.95,
+		"fog": Color("d9ccb5"), "fog_density": 0.0052, "scatter": 0.35, "bounce": 0.4,
+		"sky_saturation": 0.55, "sky_haze": 0.65,
+	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
 		"sun_color": Color(1.0, 0.5, 0.24), "sun": 1.6, "sky": 0.85, "ambient": 0.38, "exposure": 1.0,

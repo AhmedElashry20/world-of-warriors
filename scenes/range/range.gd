@@ -3676,10 +3676,10 @@ func _build_lighting() -> void:
 	_sun.shadow_normal_bias = 1.4
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
-	_env = TimeOfDay.environment(time_of_day, _sun)
+	_env = TimeOfDay.environment(sky_preset(), _sun)
 	var bounce := DirectionalLight3D.new()
 	bounce.name = "Bounce"
-	TimeOfDay.set_bounce(time_of_day, _sun, bounce)
+	TimeOfDay.set_bounce(sky_preset(), _sun, bounce)
 	add_child(bounce)
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -3688,7 +3688,13 @@ func _build_lighting() -> void:
 
 ## Direction towards the sun of the current sky (tools/range_probe.gd aims the camera at it).
 func sun_direction() -> Vector3:
-	return TimeOfDay.panorama_direction(TimeOfDay.PRESETS[time_of_day]["sun_uv"])
+	return TimeOfDay.panorama_direction(TimeOfDay.PRESETS[sky_preset()]["sun_uv"])
+
+
+## The sky for the time of day here: a city's noon has no mountains on its horizon (the range's
+## desert keeps them).
+func sky_preset() -> String:
+	return "noon_city" if time_of_day == "noon" and map_name in CityMap.CITIES else time_of_day
 
 
 ## Quality tiers (env/quality.gd): render scale, shadows, MSAA, glow, haze, LOD, view distance.

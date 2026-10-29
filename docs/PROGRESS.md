@@ -4818,3 +4818,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - **APK 461.3 MB.**
 - Tests for this change: unit 163/0, battle_intro_check (the video then the match after 11.5 s), autoplay with --wow-touch PASS.
   It changes import settings only, so the full suite was not rerun; it ran in full on the code just before.
+
+### Oct 29 — The cities' noon sky has no mountains in it
+
+- Noon's panorama (Poly Haven's Goegap) is a South African desert with rocky mountains on its horizon. They stood behind Riyadh, Dubai and every district, most of them flat. The other times of day are pure skies.
+- **New preset `TimeOfDay.PRESETS["noon_city"]`:**
+  - Poly Haven's "Qwantani Noon (Pure Sky)" (CC0, downloaded: 1k 1.1 MB, 2k 4.2 MB), credited in ASSETS.md;
+  - the same light as noon; its sun measured with tools/hdri_sun.gd at 49.6° up (Goegap's 46.8°).
+  - `Range.sky_preset()` uses it at noon on a city map. The range and the town keep Goegap's hills.
+  - Not one of the times to choose (`NAMES`).
+- **Tests:** unit test_city_noon_sky (a pure sky that is there; its sun within 5° of noon's, high; not listed). test_graphics' "every listed time has a preset" checks names, not counts.
+- **Shot `docs/shots/city_sky_no_mountains.png`:** Riyadh's edge, the same view with the old sky (a rocky mountain behind the houses) and the new (open desert horizon).
+  - Taken at medium with auto quality off: this Mac's auto quality lowers to low (40 fps) and had left it saved at low. Its settings restored after, graphics back at medium.
+- Tests: unit 164/0, CITY 249/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

@@ -4,7 +4,7 @@ extends TestCase
 
 
 func test_every_time_of_day_has_a_sky_and_a_sun() -> void:
-	check(TimeOfDay.NAMES.size() == TimeOfDay.PRESETS.size(), "every listed time has a preset")
+	check(TimeOfDay.NAMES.all(func(t: String) -> bool: return TimeOfDay.PRESETS.has(t)), "every listed time has a preset")
 	for t in TimeOfDay.NAMES:
 		var p: Dictionary = TimeOfDay.PRESETS[t]
 		check(ResourceLoader.exists(p["hdri"]), "%s: sky panorama %s is in the project" % [t, p["hdri"]])
@@ -88,3 +88,13 @@ func test_auto_quality() -> void:
 		f.close()
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+
+
+## A city's noon sky has no land in it; its sun is where the panorama's sun is, as noon's.
+func test_city_noon_sky() -> void:
+	var p: Dictionary = TimeOfDay.PRESETS["noon_city"]
+	check(String(p["hdri"]).contains("puresky") and ResourceLoader.exists(p["hdri"]), "a pure sky that is there")
+	var a := TimeOfDay.panorama_direction(p["sun_uv"])
+	var b := TimeOfDay.panorama_direction(TimeOfDay.PRESETS["noon"]["sun_uv"])
+	check(a.angle_to(b) < deg_to_rad(5.0) and a.y > 0.6, "the sun high, as at noon (%.1f° from noon's)" % rad_to_deg(a.angle_to(b)))
+	check(not "noon_city" in TimeOfDay.NAMES, "not a time of day to choose")

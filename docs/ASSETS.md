@@ -20,6 +20,7 @@ required; credited anyway). Stored with Git LFS. Used by the online range (`scen
 | File(s) | Asset | Author | Source |
 |---|---|---|---|
 | `assets/hdri/goegap_2k.hdr` | Goegap HDRI, 2K (sky and ambient light; sun measured at 46.8° elevation) | Greg Zaal | https://polyhaven.com/a/goegap |
+| `assets/hdri/qwantani_noon_puresky_{1k,2k}.hdr` | Clear noon sky with no land in it, the cities' noon (2026-10-29) | Poly Haven, "Qwantani Noon (Pure Sky)", Greg Zaal and Jarod Guest, CC0, https://polyhaven.com/a/qwantani_noon_puresky |
 | `assets/hdri/kloppenheim_06_puresky_2k.hdr` | Morning sky (CC0; sun at 8.1° elevation, measured with tools/hdri_sun.gd) | Greg Zaal, Jarod Guest | https://polyhaven.com/a/kloppenheim_06_puresky |
 | `assets/hdri/industrial_sunset_puresky_2k.hdr` | Sunset sky (CC0; sun at 4.6°) | Sergej Majboroda, Jarod Guest | https://polyhaven.com/a/industrial_sunset_puresky |
 | `assets/hdri/rogland_clear_night_2k.hdr` | Clear desert night sky with the Milky Way (CC0) | Greg Zaal | https://polyhaven.com/a/rogland_clear_night |
