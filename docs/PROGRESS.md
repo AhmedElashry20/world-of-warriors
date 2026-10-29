@@ -5141,3 +5141,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - 64 s in: alpha 0.00.
   - Shots `docs/shots/hint_after_start.png`, `docs/shots/hint_after_minute.png`.
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Graphics step 1 (light): a blue sky, a third of the haze; a white patch over the sight found and gone
+
+- **The owner's ordered list for the look**, step 1: much less fog, the far walls seen, a sky not the buildings' colour, a clear sun with shadows, light glow.
+  - Branch `stage-12-graphics`.
+  - Pictures from `tools/look_shot.gd`: the same three Riyadh views each time, at the highest tier.
+- **`env/time_of_day.gd`:**
+  - `noon_city` (the cities' noon): sky energy 1.35 → 2.4, saturation 0.55 → 0.95, haze low down 0.65 → 0.25, fog 0.0052 → 0.0016.
+  - `noon`, `morning`, `sunset`: fog to 0.0018 / 0.002 / 0.0025, their skies less greyed.
+- **`env/main_env.tres` and `TimeOfDay.base_environment()`:** height fog 0.04 → 0.015, fog over the sky 0.45 → 0.2, aerial perspective 0.7 → 0.5.
+- **Kept:** AgX, the sun on the panorama's sun (about 50° up at noon) with shadows, glow on High and Highest.
+- **A white patch over the lower right of the view** on High and Highest, where the rifle's sight is. It is in every one of today's "before" pictures, but not on the phone's.
+  - `tools/blob_probe.gd`, brightness of that patch:
+    - Low: 0.23 (none). High and Highest: 0.82.
+    - Hiding the weapon, the HUD or the body: still 0.82.
+    - Heat haze off: 0.23. Glow off: 0.24. MSAA off: 0.82.
+  - The heat haze's screen copy, with glow, under gl_compatibility. The heat haze is now off on every tier (`env/quality.gd`): 0.23 at Highest.
+- **This Mac, highest tier, before → after:** main street 27.0 → 28.0 fps, turned round 41.0 → 45.0, a lane 67.7 → 74.0.
+- **Shots:**
+  - `docs/shots/light_noon_before_after.png` (left before, right after);
+  - `docs/shots/light_after_street|back|lane.png` against `docs/shots/graphics_before_*.png`;
+  - `docs/shots/light_sunset_before_after.png` (top before, bottom after).
+- **Not done:** SSAO (Forward+ only), a per-platform Forward+ path (cannot be tried on this Mac).
+- Tests: unit 165/0 (the sky test updated), NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

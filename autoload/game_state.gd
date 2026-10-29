@@ -206,6 +206,10 @@ func _ready() -> void:
 			var hints: Node = load("res://tools/hint_shot.gd").new()
 			hints.name = "HintShot"
 			add_child.call_deferred(hints)
+		if cli.has("blob-probe"):
+			var blob: Node = load("res://tools/blob_probe.gd").new()
+			blob.name = "BlobProbe"
+			add_child.call_deferred(blob)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

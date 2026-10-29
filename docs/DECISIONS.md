@@ -321,3 +321,16 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - **Amman's Al-Balad** (2026-10-29) is the first district I chose from his extracts: limestone souqs by the Roman theatre, 1.0 × 0.9 km.
 - **Deira, Dubai** (2026-10-29), from his GCC extract: the gold and spice souqs by the creek.
   - Kuwait's Al-Mubarakiya was tried first and not kept: 164 buildings, with the seat of government (Seif Palace), a court and 17 mosques in it.
+
+## 2026-10-29 — Graphics step 1: a clear sky and thin haze; no heat haze
+
+- **The owner's order** (the look): light first, then speed, buildings, ground, screen. He also asked for a before/after picture from the same place at each step.
+- **The skies are now nearly their own colour.** The noon sky had been greyed (saturation 0.55, haze 0.65), and it read as the buildings' colour.
+- **The haze is about a third of what it was**, so far walls show:
+  - fog density 0.0016-0.0025, down from 0.0045-0.0055;
+  - height fog 0.015, down from 0.04;
+  - the fog's share of the sky 0.2, down from 0.45;
+  - aerial perspective 0.5, down from 0.7.
+- `tests/unit/test_graphics.gd` now checks the new look; it checked the old pale sky.
+- **Heat haze: off on every tier.** Under gl_compatibility its screen copy, with glow on, drew a white patch at the lower right on High and Highest. Glow stays; the shimmer was barely seen.
+- **SSAO:** not available under gl_compatibility (Forward+ only, which this Mac cannot run). Still to do.

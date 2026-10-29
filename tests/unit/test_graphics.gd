@@ -22,7 +22,12 @@ func test_presets_build_from_the_main_environment() -> void:
 	check(sky != null and sky.get_shader_parameter("panorama") != null, "sunset sky loaded (through the hazy sky shader)")
 	check(sun.light_color.r > sun.light_color.b * 2.0, "the sunset sun is warm (%s)" % sun.light_color)
 	var noon := TimeOfDay.environment("noon", sun).sky.sky_material as ShaderMaterial
-	check(float(noon.get_shader_parameter("saturation")) < 0.7 and float(noon.get_shader_parameter("haze_amount")) > 0.5, "the noon sky drawn paler and hazy low down")
+	# (The owner, 2026-10-29: far walls must show and the sky must not be the buildings' colour; it
+	# was drawn grey, saturation 0.55 and haze 0.65.) Nearly its own blue, a little haze low down.
+	check(float(noon.get_shader_parameter("saturation")) >= 0.85 and float(noon.get_shader_parameter("haze_amount")) > 0.1 \
+			and float(noon.get_shader_parameter("haze_amount")) < 0.4, "the noon sky its own blue, a little haze low down")
+	for t: String in ["morning", "noon", "noon_city", "sunset"]:
+		check(float(TimeOfDay.PRESETS[t]["fog_density"]) <= 0.0025, "%s: thin haze, far walls seen" % t)
 	# The resource on disk is not changed by a preset.
 	check(is_equal_approx((load(TimeOfDay.MAIN_ENV) as Environment).tonemap_exposure, 0.95), "presets work on a copy")
 	sun.free()
