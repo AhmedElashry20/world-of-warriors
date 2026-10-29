@@ -4807,3 +4807,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: CITY 249/0 (thirteen cities), MATCH on deira 25/0, CP on deira 10/0 (168 s for a 248 m walk), unit 163/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0,
   OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
 - Shot `docs/shots/dubai_deira.png`. The mountains behind it are every map's backdrop: Dubai has none (to do).
+
+### Oct 29 — Phone: tonight's build installed; the opening videos' pictures compressed (−80 MB)
+
+- **Built with everything up to Deira and installed** (the owner's settings MD5 6772302… the same before and after both installs).
+  - Riyadh team match, medium, 26 °C: 29.4 fps, as before.
+- **The APK had grown to 541 MB.** The two opening videos' 480 pictures were imported lossless: 93 MB in the APK against 15 MB of JPEGs.
+  - Now lossy (WebP, quality 0.8): about 33 KB a picture, against about 194 KB.
+  - A frame of the drop compared before and after at 1280×720: no difference to see.
+  - **APK 461.3 MB.**
+- Tests for this change: unit 163/0, battle_intro_check (the video then the match after 11.5 s), autoplay with --wow-touch PASS.
+  It changes import settings only, so the full suite was not rerun; it ran in full on the code just before.
