@@ -5128,3 +5128,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - From outside, every wall is drawn. Inside a shut house its own walls and roof are not, which matches his phone's picture. Two 90 s bot matches: nobody inside a shut building. How he got in is still not found.
 - **`.gitignore`** now also keeps out: `google-services.json`, `GoogleService-Info.plist`, `*.p12`, `*.pem`, `*.key`, provisioning profiles, `secrets/`, anything named password or token. History checked: no blob over 40 MB, no keys, the Sketchfab token in none.
 - Tests: unit 165/0.
+
+### Oct 29 — The keys' help line: over the weapon slots, for the first minute only
+
+- **The owner's request:** the help line only for the first minute (or in the tutorial), and never over the weapon slot.
+- **Before:** on the computer it sat in the bottom row and ran over the weapon slots and the health bar for the whole match (`docs/shots/hint_before.png`). On a phone it was never shown (the buttons stand in for the keys), and that stays.
+- **Now** (`RangeHud._place_hint`):
+  - It is placed each frame with its last line just above the slots (`HudWeaponBar`'s top), at most 1,100 px wide, centred.
+  - It shows for `HINT_TIME` (60 s), then fades over `HINT_FADE` (1.5 s). It still fades while aiming.
+- **Live (`tools/hint_shot.gd`, `--wow-hint-shots`), at 1280x720:**
+  - 6 s in: shown, alpha 1.00, its bottom at 622 px against the slots' top at 630.
+  - 64 s in: alpha 0.00.
+  - Shots `docs/shots/hint_after_start.png`, `docs/shots/hint_after_minute.png`.
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

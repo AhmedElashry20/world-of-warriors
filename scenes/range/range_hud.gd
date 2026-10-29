@@ -15,6 +15,10 @@ const SCOPE_IN := 0.85
 const PLACE_TIME := 6.0
 ## The line of controls along the bottom.
 var _hint: Label
+## How long the keys' help line shows after the match starts, and how long it takes to fade.
+const HINT_TIME := 60.0
+const HINT_FADE := 1.5
+var _hint_t := 0.0
 ## Red at the screen edges: stronger with each hit, and a slow pulse while health is low.
 const VIGNETTE := """
 shader_type canvas_item;
@@ -154,7 +158,13 @@ func _ready() -> void:
 	# Two lines rather than running off the screen.
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 200
-	bottom.add_child(hint)
+	# Not in this row (it ran over the weapon slots): over the slots, placed each frame in
+	# _place_hint, and only for the first HINT_TIME seconds (the owner: the help line for the
+	# first minute only, never over the weapons).
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(spacer)
 	# On a phone, health and ammo sit together at the bottom middle, between the stick and the
 	# buttons (as the phone shooters put them), not under the buttons at the corners.
 	if TouchControls.wanted():
@@ -181,6 +191,7 @@ func _ready() -> void:
 	weapon_bar.session = session
 	_weapon_bar = weapon_bar
 	root.add_child(UIKit.full_rect(weapon_bar))
+	root.add_child(_hint)
 
 	_pause = UIKit.full_rect(UIKit.margin(0))
 	_pause.visible = false
@@ -407,6 +418,18 @@ static func flash_white(strength: float, age: float, length: float) -> float:
 	return strength * clampf((length - age) / (length * 0.6), 0.0, 1.0)
 
 
+## The help line across the bottom, its last line just over the weapon slots (HudWeaponBar's top).
+func _place_hint() -> void:
+	var view := get_viewport().get_visible_rect().size
+	var s := view.y / 720.0
+	var top := view.y - (HudWeaponBar.BOTTOM + HudWeaponBar.HEALTH_H + 10.0 + HudWeaponBar.SLOT.y + 8.0) * s
+	var w := minf(view.x - 40.0, 1100.0 * s)
+	_hint.size = Vector2(w, 0.0)
+	_hint.reset_size()
+	_hint.size.x = w
+	_hint.position = Vector2((view.x - w) * 0.5, top - _hint.size.y)
+
+
 func _process(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
 	var white := flash_white(float(session.get("flash_strength")), (Time.get_ticks_msec() - int(session.get("flash_at"))) / 1000.0, float(session.get("flash_for")))
@@ -425,7 +448,9 @@ func _process(dt: float) -> void:
 	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
 	var aimed: NetPlayer = session.local_player
-	_hint.modulate.a = 1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0)
+	_hint_t += dt
+	_place_hint()
+	_hint.modulate.a = clampf((HINT_TIME - _hint_t) / HINT_FADE, 0.0, 1.0) * (1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0))
 	_damage_t = maxf(_damage_t - dt, 0.0)
 	_notice_t = maxf(_notice_t - dt, 0.0)
 	_show_place(dt)

@@ -202,6 +202,10 @@ func _ready() -> void:
 			var watch: Node = load("res://tools/inside_watch.gd").new()
 			watch.name = "InsideWatch"
 			add_child.call_deferred(watch)
+		if cli.has("hint-shots"):
+			var hints: Node = load("res://tools/hint_shot.gd").new()
+			hints.name = "HintShot"
+			add_child.call_deferred(hints)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
