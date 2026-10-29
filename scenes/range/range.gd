@@ -303,6 +303,9 @@ var local_player: NetPlayer
 ## HUD's damage direction.
 var hurt_from := Vector3.INF
 var hurt_at := 0
+## Every recent hit's source, [where from, when (ms)], one a place (as Call of Duty's: two
+## shooters, two arcs): the HUD draws them for RangeHud.HURT_ARC_TIME.
+var hurt_marks: Array = []
 ## When each player's gunfire was last heard here (msec): the minimap shows them for a moment.
 var shot_seen := {}
 ## Largest prediction correction seen (metres). Near zero means prediction agrees with the server.
@@ -2458,8 +2461,18 @@ func _explode_fx(gid: int, at: Vector3) -> void:
 		if d < 30.0 and Settings.screen_shake:
 			local_player.kick(deg_to_rad(lerpf(7.0, 0.4, d / 30.0)))
 		if d < GrenadeSim.OUTER + 1.0:
-			hurt_from = at
-			hurt_at = Time.get_ticks_msec()
+			_note_hurt(at)
+
+
+## The local player was hurt from `from`: the newest mark, the one from the same place (within
+## 3 m) renewed, the oldest dropped past four.
+func _note_hurt(from: Vector3) -> void:
+	hurt_from = from
+	hurt_at = Time.get_ticks_msec()
+	hurt_marks = hurt_marks.filter(func(m: Array) -> bool: return (m[0] as Vector3).distance_to(from) > 3.0 and hurt_at - int(m[1]) < 3000)
+	hurt_marks.append([from, hurt_at])
+	if hurt_marks.size() > 4:
+		hurt_marks.pop_front()
 
 
 ## {"dist", "normal", "surface"} for the first static surface along the ray (or max range).
@@ -3265,8 +3278,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 			hit.hit_dir = (end - origin).normalized()
 			hit.hit_at = Time.get_ticks_msec()
 	if local_player and end.distance_to(local_player.global_position + Vector3(0, 1.0, 0)) < 1.5:
-		hurt_from = origin
-		hurt_at = Time.get_ticks_msec()
+		_note_hurt(origin)
 		# Hit on our own body: the red at the screen edges says it, not a blood puff in our face.
 		surface = RangeFx.Surface.NONE
 	elif local_player and local_player.alive:

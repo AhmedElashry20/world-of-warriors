@@ -8,7 +8,7 @@ const MESSAGE_TIME := 5.0
 const MULTI_KILL_MS := 4000
 const HITMARK_TIME := 0.28
 ## Seconds the damage direction arc stays.
-const HURT_ARC_TIME := 1.2
+const HURT_ARC_TIME := 1.6
 ## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
 const SCOPE_IN := 0.85
 ## Seconds the district's name shows when a city map first appears.
@@ -586,18 +586,34 @@ func set_results(on: bool) -> void:
 		session.touch.visible = not on and not _pause.visible
 
 
+## Where `from` lies seen from a camera at `cam`, as an angle on the screen: 0 in front (up),
+## growing clockwise (PI / 2 to the right, PI behind).
+static func hurt_angle(cam: Transform3D, from: Vector3) -> float:
+	var to: Vector3 = cam.basis.inverse() * (from - cam.origin)
+	return atan2(to.x, -to.z)
+
+
 func _draw_overlay() -> void:
 	var size := _crosshair.size
 	var c := size * 0.5
 	var p: NetPlayer = session.local_player
-	# Where the last hit came from: an arc round the crosshair, turning with the view.
-	var age := (Time.get_ticks_msec() - int(session.hurt_at)) / 1000.0
-	if p and p.alive and p.camera and session.hurt_from != Vector3.INF and age < HURT_ARC_TIME:
-		var to: Vector3 = p.camera.global_transform.basis.inverse() * (session.hurt_from - p.camera.global_position)
-		# Screen angle: 0 = up (in front), clockwise to the right.
-		var ang := atan2(to.x, -to.z)
-		var a := 1.0 - age / HURT_ARC_TIME
-		_crosshair.draw_arc(c, 130.0, ang - PI * 0.5 - 0.35, ang - PI * 0.5 + 0.35, 24, Color(0.85, 0.1, 0.05, 0.85 * a), 9.0)
+	# Where the hits came from: an arc round the crosshair for each shooter, turning with the view,
+	# with a point outwards (as Call of Duty's), fading.
+	if p and p.alive and p.camera:
+		var s := size.y / 720.0
+		for m: Array in session.hurt_marks:
+			var age := (Time.get_ticks_msec() - int(m[1])) / 1000.0
+			if age >= HURT_ARC_TIME:
+				continue
+			var ang := hurt_angle(p.camera.global_transform, m[0]) - PI * 0.5
+			var a := 1.0 - age / HURT_ARC_TIME
+			var col := Color(0.88, 0.1, 0.05, 0.85 * a)
+			var r := 150.0 * s
+			_crosshair.draw_arc(c, r, ang - 0.32, ang + 0.32, 24, col, 10.0 * s, true)
+			var out := Vector2.from_angle(ang)
+			var side := out.orthogonal()
+			_crosshair.draw_colored_polygon(PackedVector2Array([c + out * (r + 22.0 * s), c + out * (r + 6.0 * s) + side * 11.0 * s,
+				c + out * (r + 6.0 * s) - side * 11.0 * s]), col)
 	# (Nothing of the player's own aim over a killcam's replay.)
 	if p == null or _pause.visible or not p.alive or p.camera_held:
 		return

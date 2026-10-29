@@ -105,6 +105,10 @@ func _ready() -> void:
 			var walk: Node = load("res://tools/street_walk.gd").new()
 			walk.name = "StreetWalk"
 			add_child.call_deferred(walk)
+		if cli.has("hurt-shots"):
+			var hurt: Node = load("res://tools/hurt_shot.gd").new()
+			hurt.name = "HurtShot"
+			add_child.call_deferred(hurt)
 		if cli.has("bag-shots"):
 			var bag: Node = load("res://tools/backpack_check.gd").new()
 			bag.name = "BackpackCheck"

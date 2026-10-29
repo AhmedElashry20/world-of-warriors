@@ -4761,3 +4761,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/backpack_drop.png` (open with the shotgun and 5 bandages; after dropping).
 - Tests: unit 161/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
+
+### Oct 29 — Hit feel: an arc for each shooter, with a point (Call of Duty's)
+
+- Already there: red at the screen's edges, the view's flinch, a blood puff on whoever is hit, hit markers. One arc showed the last hit only, 130 px whatever the screen.
+- **Now** `Range.hurt_marks`, up to four `[from, ms]`:
+  - a hit from the same place (within 3 m) renews its own;
+  - `_note_hurt` for shots and near blasts.
+- **The HUD draws one arc per mark**, 150 px at 720, with a point outwards. It turns with the view and fades over 1.6 s (was 1.2). `RangeHud.hurt_angle` is the screen angle.
+- **Tests:**
+  - unit test_hurt_angle (front up, right, behind down, left, turned);
+  - unit test_hurt_marks (two places two marks, same place renewed, four at most).
+  - Live `tools/hurt_shot.gd` (`--wow-hurt-shots`): standing in the open with 3 bots, a hit from -18° drew its arc there.
+    Only one shooter reached the player in 40 s, so two arcs at once are shown by the unit test, not a picture.
+- Shot `docs/shots/hurt_arcs.png`.
+- Tests: unit 163/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

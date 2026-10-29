@@ -48,3 +48,28 @@ func test_streak_from_the_feed() -> void:
 	check_eq(s, 2, "a kill by our mortar does not add (as the server's streaks)")
 	s = HudWeaponBar.next_streak(s, 1, -2, 1, "rifle")
 	check_eq(s, 0, "our death ends it")
+
+
+## The hurt arcs: a shooter in front is up on the screen, to the right is right, behind is down,
+## to the left is left, turning with the view.
+func test_hurt_angle() -> void:
+	var cam := Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0))
+	check(absf(RangeHud.hurt_angle(cam, Vector3(0, 1.6, -10))) < 0.01, "in front: up")
+	check(absf(RangeHud.hurt_angle(cam, Vector3(10, 1.6, 0)) - PI * 0.5) < 0.01, "to the right: right")
+	check(absf(absf(RangeHud.hurt_angle(cam, Vector3(0, 1.6, 10))) - PI) < 0.01, "behind: down")
+	check(absf(RangeHud.hurt_angle(cam, Vector3(-10, 1.6, 0)) + PI * 0.5) < 0.01, "to the left: left")
+	var turned := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 1.6, 0))
+	check(absf(RangeHud.hurt_angle(turned, Vector3(10, 1.6, 0))) < 0.01, "turned right to face it: up")
+
+
+## Hits from two places make two marks; another from the same place renews its own; four at most.
+func test_hurt_marks() -> void:
+	var r: Node = load("res://scenes/range/range.gd").new()
+	r._note_hurt(Vector3(10, 0, 0))
+	r._note_hurt(Vector3(-10, 0, 0))
+	r._note_hurt(Vector3(10.5, 0, 1))
+	check(r.hurt_marks.size() == 2 and (r.hurt_marks[-1][0] as Vector3).is_equal_approx(Vector3(10.5, 0, 1)), "two shooters, two marks; the same place renewed (%d)" % r.hurt_marks.size())
+	for i in 5:
+		r._note_hurt(Vector3(0, 0, 10.0 * (i + 2)))
+	check_eq(r.hurt_marks.size(), 4, "four at most")
+	r.free()
