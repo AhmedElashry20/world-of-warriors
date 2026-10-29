@@ -4925,3 +4925,46 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - CP 10/11 in the suite: "bots make their way to the landmark", nearest bot 15 m with 152 s for a 220 m walk.
   - Run again alone twice: 11/0 both (7 m with 163 s for 239 m; 7 m with 208 s for 321 m). The walk changes with each run's landmark. Flaky, to watch; not from this change (no bot code touched).
 - Shot `docs/shots/footsteps_stone_tile.png` (boots on stone, amber; on tile, blue).
+
+### Oct 29 — The owner's notes on the drop (plane, jump, parachute, gauge, zone); buttons only at the thing; the team and story openings; his icons and pictures
+
+- **"The plane, the jump, the parachute, the icon, the speed and the zone don't look good."** He then sent eight PUBG Mobile screenshots as reference (kept out of the repo).
+  - **The plane:** a real model now. A four-engined transport, Dave Love on Sketchfab, CC-BY 4.0, credited; downloaded with his key, never printed.
+    - Its tail's emblem and serial ("A97-002", a real air force's), its roundels and a texture credit line painted out (a numpy fill from the edges).
+    - The old texture bytes removed from its .bin too (5.2 → 1.7 MB); 25,500 triangles.
+    - `PlaneModel` loads it, nose to -Z (turned PI, checked from above), 30 m long; the boxes-and-cylinders plane when it is missing.
+  - **The jump:** watched from behind (PUBG's): third person from the jump to the ground, then back to the player's own view. The camera sits 2× further back in the fall, 2.6× under the parachute.
+    - Out of the plane with nothing in the hands (his note), the weapons hidden (`SoldierModel.set_empty_handed`).
+    - Falling free, belly to the ground (the body tipped 1.2 rad, eased), the arms spread out.
+    - Under the canopy, both hands up on the lines. The weapon back in the hands on landing.
+  - **The legs ran in the air** (his note, the drop and every jump): the walk/run clip followed the ground speed off the ground too.
+    - Now in the air (not grounded, falling, under a parachute, aboard) the legs ease into the standing pose (`NetPlayer._air`).
+    - Live (`tools/jump_shot.gd`): running grounded _air 0.00; at the top of a jump 1.00, speed 5.6.
+  - **The parachute:** a square ram-air canopy (`ChuteModel`, ours, in code): 9 cells across an arched 7.4 m span in two colours, an aerofoil section, the cells' mouths dark along the front, 30 lines to the shoulders. It was a dome.
+  - **The gauge (PUBG's):** a bar up the left in the plane, the fall and under the parachute. The marker at the height over the ground with "N م" by it, an amber tick where the parachute opens by itself, the speed in km/h under it.
+  - **The zone:** a blue wall with thin bright stripes rising, a band sweeping down and a glowing foot, strong low and fading high, the stripes 4 m apart whatever the circle's size. It was a faint pale curtain.
+  - Tools: `tools/plane_preview.gd` (plane from above and the side, the parachute), `tools/match_showcase.gd` with --wow-match=op --wow-match-jump.
+  - Shots `docs/shots/drop_before_after.png` (top: the plane level, the fall and the parachute in first person with the pistol; bottom: the real plane, the fall from behind, the parachute with hands on the lines) and `docs/shots/plane_chute_models.png`.
+- **"Icons that are there only when you're at the thing: picking up when there's a weapon or gear, and the car too."**
+  - `Range.use_context()`: "pickup", "car", "exit", "door", "revive" or "", in the server's order. The touch use button shows only when there is one, with his icon (hand, car, revive). It redraws when the context changes; it had kept its first drawing.
+  - Live (`tools/use_button_shot.gd`): in the open hidden; at a rifle on the ground the hand; by the car the car. Shot `docs/shots/use_button_context.png`.
+- **His opening videos for the other modes:**
+  - the team modes (tdm, dom, kc, hp, cp) open with intro_tdm (two teams in a mud-brick lane in smoke), "Team vs team" over its end;
+  - the story with intro_story_v2 (a soldier with a radio on a rooftop at sunset), "The story".
+  - Cropped clear of the maker's mark and the second's letterbox bars; 240 pictures each, lossy-compressed, with their sound.
+  - intro_story.mp4 (20 s) was the lane fight then the rooftop, so v2 was used.
+  - Shot `docs/shots/intro_team_story.png`.
+- **His icons:**
+  - the 18 HUD icons (the second batch without the maker's star), the 61 flat white ones on clear (buttons, vehicle buttons, weapons, ammo), the 7 map icons (the teammate's cut clear of a faint square frame round its circle);
+  - the touch buttons draw them (`TouchControls.BUTTON_ICONS`): fire, aim, jump, crouch, prone, reload, throw, swap, heal, settings, map, backpack; the throwable's shows the one chosen, the use button its context's.
+  - Each is drawn from the part its shape takes (its picture's used rect), fitted to 70% of the button (the fire button's 50%); they had wide empty margins.
+- **His realistic pictures** (`assets/ui/items/`, 256 px):
+  - the backpack's rows show them: weapons by kind (the marksman rifle its own, new), grenades, bandages, the first-aid kit (a heart on it, his change from a red cross), the vest;
+  - the 18 clear-backed ones (.png) where he has sent them so, the grey-backed first batch (.jpg) for the rest until his next batch.
+- **The Sketchfab models he chose** (one link each, in his woww_sketchfab_models.md): the backpack, knee pads, RPG, Mi-24, MG 42 and Ka-Bar downloaded to the scratchpad, all CC-BY 4.0 (each glb's own licence line).
+  - The knife's blade says "USMC"; the helicopter has small red marks to look at. Not in the game yet.
+- Tests (before the icons and pictures): unit 165/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0,
+  KC 9/0, CP 11/0, STORY 24/0, battle_intro_check (video then the match at 12.0 s); autoplay touch PASS, autoplay keyboard PASS.
+  - Run earlier the same round: MATCH failed to load net_player.gd ("ChuteModel" not declared). It started in the moment the new class was named before the project was imported, so the parachute is now loaded by its path. MATCH passed in the run above.
+- After the icons and pictures: unit 165/0, autoplay touch PASS, autoplay keyboard PASS. Shots `docs/shots/touch_icons.png`, `docs/shots/backpack_pictures.png`.
+- Credits: the plane and the six models (when used) in CREDITS.md and ASSETS.md.

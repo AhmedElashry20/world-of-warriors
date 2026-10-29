@@ -4,7 +4,8 @@ extends Control
 ## - "opening", after the splash: soldiers running into line in the desert and saluting, the
 ##   game's name;
 ## - "battle", before a battle royale: the drop from the cargo plane over a desert city, the mode's
-##   name; then GameState.after_intro (the match's loading).
+##   name; then GameState.after_intro (the match's loading);
+## - "tdm" before a team mode, "story" before a story mission, the same way.
 ## Each is a run of pictures (24 a second) and its sound: this engine plays Theora video only, and
 ## no Theora encoder was at hand.
 
@@ -13,6 +14,10 @@ const FPS := 24.0
 const CLIPS := {
 	"opening": {"frames": DIR + "frames/", "sound": DIR + "intro.ogg", "count": 240, "title": "game.title"},
 	"battle": {"frames": DIR + "battle/", "sound": DIR + "battle/battle.ogg", "count": 240, "title": "mode.battle"},
+	# Before a team mode: two teams fighting through a mud-brick lane in smoke; before a story
+	# mission: a soldier with a radio on a rooftop over an old city at sunset (the owner's videos).
+	"tdm": {"frames": DIR + "tdm/", "sound": DIR + "tdm/tdm.ogg", "count": 240, "title": "mode.team"},
+	"story": {"frames": DIR + "story/", "sound": DIR + "story/story.ogg", "count": 240, "title": "mode.story"},
 }
 
 var FRAMES := 240

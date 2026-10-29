@@ -1,13 +1,49 @@
 class_name PlaneModel
 extends Node3D
-## The transport plane a combat operation's round starts in (PUBG's): a grey four-engined
-## high-wing transport built from boxes and cylinders, nose to -Z, about 30 m long.
+## The transport plane a combat operation's round starts in (PUBG's): a four-engined high-wing
+## transport, nose to -Z, about 30 m long (the real model, else one built from boxes and cylinders).
 
 const GREY := Color(0.55, 0.58, 0.6)
 const DARK := Color(0.32, 0.34, 0.36)
 
 
+## The real model: a four-engined transport (Dave Love, Sketchfab, CC-BY 4.0; its tail's emblem and
+## serial and its roundels painted out; assets/vehicles/transport_plane). Turned nose to -Z and
+## sized LENGTH long; the built one below if it is missing.
+const MODEL := "res://assets/vehicles/transport_plane/transport_plane.gltf"
+const LENGTH := 30.0
+## The model's turn about Y to put its nose to -Z (found from a look at it from above).
+const MODEL_YAW := PI
+
+
 func _ready() -> void:
+	if ResourceLoader.exists(MODEL):
+		_real()
+		return
+	_built()
+
+
+func _real() -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	var model: Node3D = (load(MODEL) as PackedScene).instantiate()
+	holder.add_child(model)
+	var box := AABB()
+	var first := true
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var b := holder.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb() if holder.is_inside_tree() else mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	holder.rotation.y = MODEL_YAW
+	# Its length along the fuselage (the shorter of the two level sides: the wings are wider).
+	var along := minf(box.size.x, box.size.z)
+	var k := LENGTH / maxf(along, 0.001)
+	model.scale = Vector3.ONE * k
+	model.position = -box.get_center() * k
+
+
+func _built() -> void:
 	var body := StandardMaterial3D.new()
 	body.albedo_color = GREY
 	body.roughness = 0.55

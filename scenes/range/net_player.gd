@@ -142,6 +142,11 @@ var camera_held := false
 ## view; aiming pulls it into the eyes. Presentation only: shots still leave from the eyes.
 var third_person := false
 var _tpp := 0.0
+## The free fall's dive, eased (0 upright .. 1 belly down, PUBG's spread-out fall).
+var _dive_seen := 0.0
+## In the air (a jump, the fall, the parachute), eased: the legs leave the walk for the standing
+## pose (they ran in the air, "walking on nothing").
+var _air := 0.0
 ## Third person with the camera pulled in to the head by a wall behind: shown as first person
 ## (the own body hidden, the weapon in view) rather than from inside the head.
 var _tpp_close := false
@@ -538,38 +543,8 @@ func _show_canopy() -> void:
 			_canopy.visible = false
 		return
 	if _canopy == null:
-		_canopy = Node3D.new()
-		var dome := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 3.4
-		sm.height = 3.0
-		sm.is_hemisphere = true
-		sm.radial_segments = 20
-		sm.rings = 6
-		dome.mesh = sm
-		dome.scale = Vector3(1.0, 0.55, 0.75)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.55, 0.52, 0.38)
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 0.9
-		dome.material_override = m
-		dome.position = Vector3(0, 5.2, 0)
-		_canopy.add_child(dome)
-		# Four cords from the canopy's edge down to the shoulders.
-		for k in 4:
-			var cord := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.015
-			cm.bottom_radius = 0.015
-			cm.height = 4.0
-			cord.mesh = cm
-			var edge := Vector3(cos(k * TAU / 4.0 + PI / 4.0) * 2.6, 5.2, sin(k * TAU / 4.0 + PI / 4.0) * 2.0)
-			var shoulder := Vector3(0, 1.6, 0)
-			cord.position = (edge + shoulder) * 0.5
-			cord.look_at_from_position(cord.position, edge, Vector3.FORWARD)
-			cord.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-			cord.material_override = m
-			_canopy.add_child(cord)
+		# A square parachute (ChuteModel), as PUBG's: an arched canopy of cells and its lines.
+		_canopy = (load("res://scenes/range/chute_model.gd") as GDScript).build()
 		add_child(_canopy)
 	_canopy.visible = true
 	_canopy.rotation.y = yaw
@@ -613,7 +588,13 @@ func _process(dt: float) -> void:
 		_set_down(not alive)
 	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane and in_vehicle == 0
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
-	var tpp_want := 1.0 if third_person and alive and weapon.ads < 0.4 and not camera_held else 0.0
+	# The drop is always watched from behind (PUBG's): the body falling, then the parachute.
+	var dropping := (freefall or chute) and is_local
+	if dropping and _soldier == null:
+		_soldier = SoldierModel.new()
+		_soldier.team = team
+		_visual.add_child(_soldier)
+	var tpp_want := 1.0 if (third_person or dropping) and alive and weapon.ads < 0.4 and not camera_held else 0.0
 	_tpp = move_toward(_tpp, tpp_want, dt * 5.0)
 	if _down:
 		# The bodies fall in world space; the model's own transform stays where it died.
@@ -625,7 +606,9 @@ func _process(dt: float) -> void:
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
 	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
-	_visual.rotation = Vector3(-1.48 * lie, _yaw_seen, -_lean_seen * 0.21)
+	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
+	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
+	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _yaw_seen, -_lean_seen * 0.21)
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
@@ -633,13 +616,16 @@ func _process(dt: float) -> void:
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
+		_soldier.set_empty_handed(freefall or chute or in_plane, chute)
 		_soldier.set_weapon(loadout.held_index())
 		_soldier.set_action(_arm_action(), _arm_amount())
 		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,
 		# and when sprinting.
 		var up := (weapon.ads > 0.3 or Time.get_ticks_msec() - shot_at < RAISED_FOR_MS) and not sprinting
 		_raised = move_toward(_raised, 1.0 if up or prone else 0.0, dt * (6.0 if up else 2.5))
-		_soldier.animate(_speed, crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
+		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
+		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
@@ -758,7 +744,9 @@ func _set_down(down: bool) -> void:
 ## come between.
 func _place_tpp_camera() -> void:
 	var eye := global_position + camera.position
-	var want := camera.basis * TPP_OFFSET * ease(_tpp, -1.6)
+	# Further back for the drop, so the falling body (and over it the parachute) is in view.
+	var far := 2.6 if chute else (2.0 if freefall else 1.0)
+	var want := camera.basis * TPP_OFFSET * far * ease(_tpp, -1.6)
 	var reach := want.length()
 	if reach < 0.01:
 		return

@@ -432,9 +432,11 @@ func _launch_range(mode: String, address: String, map := "range", match_mode := 
 	elif map == "range":
 		art = OwnerArt.MODE["training"]
 	var lines := {"mode": tr(mode_key) if mode_key != "" else "", "place": place, "art": art}
-	# A battle royale opens with the owner's video of the drop (skippable), then loads.
-	if match_mode == "op":
-		GameState.intro_clip = "battle"
+	# A battle royale opens with the owner's video of the drop, a team mode with his lane fight, a
+	# story mission with his rooftop radio (each skippable), then loads.
+	var clip: String = {"op": "battle", "tdm": "tdm", "dom": "tdm", "kc": "tdm", "hp": "tdm", "cp": "tdm", "story": "story"}.get(match_mode, "")
+	if clip != "" and map != "range":
+		GameState.intro_clip = clip
 		GameState.after_intro = func() -> void: GameState.go_loading(GameState.RANGE, lines)
 		GameState.go_to(GameState.INTRO)
 		return

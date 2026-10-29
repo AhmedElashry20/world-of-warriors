@@ -399,6 +399,7 @@ func _process(dt: float) -> void:
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
 		session.touch.driving = session.local_player != null and session.local_player.in_vehicle != 0
+		session.touch.use_context = session.use_context()
 		if not session.touch.carry2.is_valid():
 			session.touch.carry2 = func() -> bool: return session.local_player != null and session.local_player.loadout.primary2 >= 0
 		if session.touch.weapon2 and not session.touch.carry2.call():
@@ -612,6 +613,31 @@ static func hurt_angle(cam: Transform3D, from: Vector3) -> float:
 	return atan2(to.x, -to.z)
 
 
+## The drop's gauge (PUBG's): a bar up the left side, its marker at the height over the ground
+## (from the plane's height down), the height in metres by it and the speed in km/h under it.
+func _draw_drop(p: NetPlayer, size: Vector2) -> void:
+	var s := size.y / 720.0
+	var top := Vector2(size.x * 0.06, size.y * 0.28)
+	var length := size.y * 0.42
+	var high := float(session.get("DROP_HEIGHT")) if session.get("DROP_HEIGHT") != null else 220.0
+	var over := clampf(p.height_over_ground(), 0.0, high) if not p.in_plane else high
+	var bottom := top + Vector2(0, length)
+	_crosshair.draw_line(top, bottom, Color(1, 1, 1, 0.5), 3.0 * s)
+	for k in 5:
+		var y := top.y + length * k / 4.0
+		_crosshair.draw_line(Vector2(top.x - 6.0 * s, y), Vector2(top.x + 6.0 * s, y), Color(1, 1, 1, 0.5), 2.0 * s)
+	# Where the parachute opens by itself: a small amber tick.
+	var open_y := bottom.y - length * clampf(NetPlayer.CHUTE_OPEN / high, 0.0, 1.0)
+	_crosshair.draw_line(Vector2(top.x - 9.0 * s, open_y), Vector2(top.x + 9.0 * s, open_y), Color(1, 0.75, 0.3, 0.9), 3.0 * s)
+	var at := Vector2(top.x, bottom.y - length * over / high)
+	_crosshair.draw_colored_polygon(PackedVector2Array([at + Vector2(10, 0) * s, at + Vector2(22, -8) * s, at + Vector2(22, 8) * s]), Color.WHITE)
+	var font := UITheme.font(true)
+	var big := int(22 * s)
+	_crosshair.draw_string(font, at + Vector2(28, 8) * s, tr("hud.metres") % roundi(over), HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color.WHITE)
+	var kmh := p.velocity.length() * 3.6
+	_crosshair.draw_string(font, bottom + Vector2(-20, 34) * s, tr("hud.kmh") % roundi(kmh), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s), Color(1, 0.85, 0.55))
+
+
 func _draw_overlay() -> void:
 	var size := _crosshair.size
 	var c := size * 0.5
@@ -636,6 +662,8 @@ func _draw_overlay() -> void:
 	# (Nothing of the player's own aim over a killcam's replay.)
 	if p == null or _pause.visible or not p.alive or p.camera_held:
 		return
+	if p.freefall or p.chute or p.in_plane:
+		_draw_drop(p, size)
 	if p.weapon.data.scope and p.viewmodel and p.viewmodel.aim_shown > SCOPE_IN:
 		_draw_scope(c, size)
 	_draw_grenade_warnings(p, c)

@@ -173,3 +173,8 @@ Under the owner's CC0 approval for Poly Haven. Used by the "hijazi" style in `Ci
 | `assets/textures/white_rough_plaster/` | White Rough Plaster, 1K/2K PBR (Jeddah's white plaster) | Rob Tuytel | https://polyhaven.com/a/white_rough_plaster |
 | `assets/textures/plaster_stone_wall_02/` | Plaster Stone Wall 02, 1K/2K PBR (the coral stone, manqabi, under it) | Charlotte Baglioni | https://polyhaven.com/a/plaster_stone_wall_02 |
 | `assets/textures/red_brick_plaster_patch_02/` | Red Brick Plaster Patch 02, 1K/2K PBR (the red brick under Cairo's fallen plaster; downloaded 2026-10-28) | Rob Tuytel | https://polyhaven.com/a/red_brick_plaster_patch_02 |
+
+| `assets/vehicles/transport_plane/*` | The combat operation's plane: glTF, 25,500 triangles, six 1024 px textures (JPEG); the tail's emblem and serial, the roundels and a texture credit line painted out; the original texture bytes removed from the .bin | Dave Love, "Lockheed C-130 Hercules", Sketchfab, CC BY 4.0 (the real name stays in the credits only) |
+| `assets/ui/icons/btn_*`, `veh_*`, `map_*`, `wpn_*`, `ammo_*`, `hud_*` | The owner's icons (his Gemini pictures, white on clear), 256 px | the owner's own |
+| `assets/ui/items/*` | The owner's realistic pictures of the items and weapons (clear-backed .png, grey-backed .jpg), 256 px | the owner's own |
+| `assets/ui/intro/tdm/`, `assets/ui/intro/story/` | The owner's opening videos for the team modes and the story, as pictures and sound | the owner's own |

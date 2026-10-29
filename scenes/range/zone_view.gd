@@ -1,21 +1,31 @@
 class_name ZoneView
 extends Node3D
-## A combat operation's circle in the world: a tall pale-blue curtain standing on the safe circle
-## (seen from inside and out), following it as it closes. Drawn only; the server decides who is
+## A combat operation's circle in the world: a tall blue wall standing on the safe circle (seen
+## from inside and out), PUBG's, following it as it closes. Drawn only; the server decides who is
 ## outside.
 
 const HEIGHT := 140.0
 const WALL_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+// The circle's radius (m): the stripes keep their spacing (STRIPE m) whatever its size.
+uniform float radius = 100.0;
 varying float h;
 void vertex() {
 	h = VERTEX.y / 140.0 + 0.5;
 }
 void fragment() {
-	float bands = 0.5 + 0.5 * sin(h * 60.0 - TIME * 1.5);
-	ALBEDO = mix(vec3(0.35, 0.62, 1.0), vec3(0.75, 0.88, 1.0), bands * 0.4);
-	ALPHA = (1.0 - smoothstep(0.0, 0.45, h)) * (0.28 + 0.08 * bands);
+	// PUBG's blue wall: thin bright stripes running up it, a slow band sweeping down, a glowing
+	// foot where it meets the ground; strong low down, fading out high up.
+	float around = UV.x * 6.2832 * radius / 4.0;
+	float stripes = smoothstep(0.85, 1.0, 0.5 + 0.5 * sin(around + h * 18.0 - TIME * 2.0));
+	float sweep = smoothstep(0.92, 1.0, 0.5 + 0.5 * sin(h * 40.0 + TIME * 2.6));
+	float foot = 1.0 - smoothstep(0.0, 0.035, h);
+	vec3 deep = vec3(0.08, 0.32, 0.95);
+	vec3 bright = vec3(0.55, 0.85, 1.0);
+	ALBEDO = mix(deep, bright, clamp(stripes * 0.7 + sweep * 0.5 + foot, 0.0, 1.0));
+	float fade = 1.0 - smoothstep(0.05, 0.6, h);
+	ALPHA = clamp(fade * (0.34 + 0.3 * stripes + 0.2 * sweep) + foot * 0.5, 0.0, 0.85);
 }
 """
 
@@ -53,3 +63,4 @@ func _process(_dt: float) -> void:
 		return
 	_wall.position = Vector3(z.centre.x, HEIGHT * 0.5 - 2.0, z.centre.y)
 	_wall.scale = Vector3(z.radius, 1.0, z.radius)
+	(_wall.material_override as ShaderMaterial).set_shader_parameter("radius", z.radius)

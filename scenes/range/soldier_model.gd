@@ -215,9 +215,37 @@ func muzzle_global() -> Vector3:
 
 ## Puts weapon catalog entry `index` in the hands (Loadout.held_index): 1 the pistol, 3 the
 ## shotgun, any other the rifle (2, the marksman rifle, with the scope).
+## The drop (PUBG's): out of the plane with nothing in the hands, the arms spread out to the sides
+## (the hand targets, from the aim pivot); off: the weapon held before back in the hands.
+const SPREAD_RIGHT := Vector3(0.7, 0.1, 0.1)
+const SPREAD_LEFT := Vector3(-0.7, 0.1, 0.1)
+## Under the parachute: both hands up on the steering lines over the shoulders.
+const LINES_RIGHT := Vector3(0.3, 0.55, 0.05)
+const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
+var _empty_handed := false
+var _on_lines := false
+
+
+func set_empty_handed(on: bool, lines := false) -> void:
+	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines):
+		return
+	_empty_handed = on
+	_on_lines = lines
+	if on:
+		for n: Node3D in [_rifle, _pistol, _shotgun]:
+			if n:
+				n.visible = false
+		_right_rest = LINES_RIGHT if lines else SPREAD_RIGHT
+		_left_rest = LINES_LEFT if lines else SPREAD_LEFT
+	else:
+		var keep := _held
+		_held = -99
+		set_weapon(keep)
+
+
 func set_weapon(index: int) -> void:
-	# Not while the weapon lies on the ground (down).
-	if _rifle == null or index == _held or _dropped:
+	# Not while the weapon lies on the ground (down), nor in the drop (empty-handed).
+	if _rifle == null or index == _held or _dropped or _empty_handed:
 		return
 	_held = index
 	_slot = 1 if index == 1 else 0

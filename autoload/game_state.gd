@@ -105,6 +105,14 @@ func _ready() -> void:
 			var walk: Node = load("res://tools/street_walk.gd").new()
 			walk.name = "StreetWalk"
 			add_child.call_deferred(walk)
+		if cli.has("jump-shots"):
+			var jump: Node = load("res://tools/jump_shot.gd").new()
+			jump.name = "JumpShot"
+			add_child.call_deferred(jump)
+		if cli.has("use-shots"):
+			var use: Node = load("res://tools/use_button_shot.gd").new()
+			use.name = "UseShot"
+			add_child.call_deferred(use)
 		if cli.has("step-check"):
 			var steps: Node = load("res://tools/step_check.gd").new()
 			steps.name = "StepCheck"

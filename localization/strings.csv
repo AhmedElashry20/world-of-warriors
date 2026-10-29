@@ -593,3 +593,5 @@ hud.heal,Heal,علاج
 intro.skip,Tap to skip,اضغط للتخطّي
 bag.title,Backpack,الشنطة
 bag.drop,Drop,ارمي
+hud.metres,%d m,%d م
+hud.kmh,%d km/h,%d كم/س

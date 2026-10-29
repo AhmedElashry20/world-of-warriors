@@ -1951,6 +1951,31 @@ func pickups_in_reach() -> Array:
 	return out
 
 
+## What the use button (F) would do for the local player now, as PUBG's buttons that come up only
+## at the thing: "pickup" (something on the ground in reach), "car" (a free seat in reach), "exit"
+## (in a vehicle), "door" (a town door in reach), "revive" (a knocked teammate close by), or ""
+## (nothing: the touch button is not shown). The same order the server takes them in.
+func use_context() -> String:
+	var p := local_player
+	if p == null or not p.alive:
+		return ""
+	if p.in_vehicle != 0:
+		return "exit"
+	if p.in_plane or p.freefall or p.chute or p.knocked:
+		return ""
+	if not pickups_in_reach().is_empty():
+		return "pickup"
+	for vid: int in vehicles:
+		var car: Vehicle = vehicles[vid]
+		if car.free_seat() >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+			return "car"
+	if map is TownMap and (map as TownMap).door_near(p.global_position, DOOR_REACH) >= 0:
+		return "door"
+	if tdm and _knocked_mate_near(p, REVIVE_REACH) != Vector3.INF:
+		return "revive"
+	return ""
+
+
 ## Take pickup `pid` (a row of the nearby list tapped): the server checks it is still in reach.
 func request_pickup(pid: int) -> void:
 	if multiplayer.is_server():

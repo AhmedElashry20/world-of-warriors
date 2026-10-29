@@ -104,7 +104,14 @@ var smoke := false
 ## ... or a stun grenade (the same button, a second tap; a third goes back to the frag).
 var flash := false
 
-var _bag_icon: Texture2D
+## What the use button would do (Range.use_context): it shows only when there is something, with
+## the owner's icon for it ("door": his hand on a handle); "" hides it.
+var use_context := "door":
+	set(v):
+		if v != use_context:
+			use_context = v
+			queue_redraw()
+const USE_ICONS := {"pickup": "hud_pickup", "car": "hud_vehicle_enter", "exit": "hud_vehicle_enter", "revive": "hud_revive"}
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
 var _stick_at := Vector2.ZERO
@@ -378,6 +385,8 @@ func _centre(b: Array) -> Vector2:
 
 
 func _shows(name: String) -> bool:
+	if name == "use" and use_context == "":
+		return false
 	if name == "fire_l" and not Settings.touch_left_fire:
 		return false
 	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
@@ -440,9 +449,49 @@ func next_throwable() -> void:
 		smoke = true
 
 
+## The owner's icons for the buttons (white on clear, assets/ui/icons); a button with none, or
+## whose icon is missing, keeps the shape drawn below. The throwable's button shows the one chosen.
+const BUTTON_ICONS := {"fire": "btn_fire", "fire_l": "btn_fire", "aim": "btn_aim", "jump": "btn_jump", "crouch": "btn_crouch",
+	"prone": "btn_prone", "reload": "hud_reload", "grenade": "btn_throw", "swap": "btn_switch_weapon", "heal": "btn_heal",
+	"pause": "btn_settings", "map": "btn_map", "bag": "btn_inventory"}
+var _button_icons := {}
+var _icon_regions := {}
+
+
+func _icon_name(kind: String) -> String:
+	if kind == "smoke":
+		return "flashbang" if flash else "grenade_smoke"
+	if kind == "use":
+		return String(USE_ICONS.get(use_context, "btn_interact"))
+	return String(BUTTON_ICONS.get(kind, ""))
+
+
+func _icon_for(kind: String) -> Texture2D:
+	var name := _icon_name(kind)
+	if name == "":
+		return null
+	if not _button_icons.has(name):
+		var path := "res://assets/ui/icons/%s.png" % name
+		var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+		_button_icons[name] = tex
+		# The part of it the shape takes (the pictures have wide empty margins): drawn alone.
+		_icon_regions[name] = Rect2(tex.get_image().get_used_rect()) if tex else Rect2()
+	return _button_icons[name]
+
+
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 	var col := Color(1, 1, 1, 0.95 * Settings.touch_opacity)
 	var w := 3.2 * s
+	var icon := _icon_for(kind)
+	if icon:
+		# The shape fitted into 70% of the button across (the big fire button's 50%).
+		var region: Rect2 = _icon_regions.get(_icon_name(kind), Rect2())
+		if region.size.x <= 0.0:
+			region = Rect2(Vector2.ZERO, icon.get_size())
+		var fit := r * 2.0 * (0.5 if kind == "fire" else 0.7) / maxf(region.size.x, region.size.y)
+		var size := region.size * fit
+		draw_texture_rect_region(icon, Rect2(c - size * 0.5, size), region, col)
+		return
 	match kind:
 		"fire", "fire_l":
 			# A cartridge: pointed bullet on a case with a rim.
@@ -508,11 +557,6 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(pts, col, w * 0.8, true)
 			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
 			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
-		"bag":
-			# The owner's backpack icon (white on clear).
-			if _bag_icon == null:
-				_bag_icon = load("res://assets/ui/icons/backpack_m.png")
-			draw_texture_rect(_bag_icon, Rect2(c - Vector2(r, r) * 0.78, Vector2(r, r) * 1.56), false, col)
 		"view":
 			# An eye: the outline and the pupil.
 			draw_arc(c + Vector2(0, r * 0.55), r * 0.95, -PI * 0.78, -PI * 0.22, 20, col, w * 0.8, true)

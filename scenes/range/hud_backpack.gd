@@ -6,6 +6,27 @@ extends PanelContainer
 ## dropping (Range.drop_item). The pistol and the grenades stay.
 
 const ICONS := "res://assets/ui/icons/"
+## The owner's pictures of the real things (PUBG's inventory shows them): items by their icon's
+## name, weapons by their kind; the white icon or the silhouette when one is missing.
+const PICTURES := "res://assets/ui/items/"
+const WEAPON_PICTURES := {"assault_rifle": "wpn_assault_rifle", "rifle": "wpn_assault_rifle", "smg": "wpn_smg", "sniper": "wpn_sniper",
+	"dmr": "wpn_dmr", "shotgun": "wpn_shotgun", "pistol": "wpn_pistol"}
+
+
+## The picture file for a row of contents(), "" for none.
+static func picture_of(it: Dictionary) -> String:
+	var name := ""
+	if it.has("kind"):
+		name = String(WEAPON_PICTURES.get(it["kind"], ""))
+	elif it.has("icon"):
+		name = "item_" + String(it["icon"])
+	if name == "":
+		return ""
+	# Clear-backed (.png) where the owner has sent them so, else the grey-backed (.jpg).
+	for ext in [".png", ".jpg"]:
+		if ResourceLoader.exists(PICTURES + name + ext):
+			return PICTURES + name + ext
+	return ""
 
 var session: Node
 var _rows: VBoxContainer
@@ -58,10 +79,11 @@ static func contents(lo: Loadout, armor: float, helmet: float) -> Array:
 		if index < 0 or (pair[0] == "gun1" and lo.primary_empty()):
 			continue
 		var w: WeaponSim = lo.weapons[index]
-		out.append({"name": w.data.name_key, "gun": w.data.icon_id(), "amount": "%d / %d" % [w.ammo, w.reserve], "drop": pair[0]})
+		out.append({"name": w.data.name_key, "gun": w.data.icon_id(), "kind": w.data.category if w.data.category != "" else w.data.id,
+			"amount": "%d / %d" % [w.ammo, w.reserve], "drop": pair[0]})
 	if lo.weapons.size() > 1:
 		var pistol: WeaponSim = lo.weapons[1]
-		out.append({"name": pistol.data.name_key, "gun": pistol.data.icon_id(), "amount": "%d / %d" % [pistol.ammo, pistol.reserve], "drop": ""})
+		out.append({"name": pistol.data.name_key, "gun": pistol.data.icon_id(), "kind": "pistol", "amount": "%d / %d" % [pistol.ammo, pistol.reserve], "drop": ""})
 	if lo.grenades > 0:
 		out.append({"name": "weapon.thr_01", "icon": "grenade_frag", "amount": "× %d" % lo.grenades, "drop": ""})
 	if lo.smokes > 0:
@@ -86,7 +108,14 @@ func _fill(items: Array) -> void:
 		var row := UIKit.hbox(10)
 		row.custom_minimum_size.y = 46
 		var pic: Control
-		if it.has("gun"):
+		var real := picture_of(it)
+		if real != "":
+			var photo := TextureRect.new()
+			photo.texture = load(real)
+			photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			pic = photo
+		elif it.has("gun"):
 			pic = _GunPicture.new()
 			pic.id = it["gun"]
 		else:
@@ -95,7 +124,7 @@ func _fill(items: Array) -> void:
 			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			pic = tex
-		pic.custom_minimum_size = Vector2(74, 40)
+		pic.custom_minimum_size = Vector2(74, 46)
 		row.add_child(pic)
 		var name := UIKit.label(String(it["name"]), &"Body")
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
