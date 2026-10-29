@@ -5041,3 +5041,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - They replace the grey-backed first batch: all 40 item pictures are now clear-backed (.png); no .jpg left.
 - The backpack's rows with them: `docs/shots/backpack_pictures.png` (updated).
 - Tests: unit 165/0 (pictures only).
+
+### Oct 29 — A backpack and knee pads on every soldier (the owner's chosen models)
+
+- **`Gear.wear(nimr)`:** each piece fixed to one of NIMR's bones (BoneAttachment3D), placed in his frame at rest and sized by its own extent; so it moves with him.
+  - the backpack on `CC_Base_Spine02` (0.6 m, behind the shoulders); the knee pads on the two `CC_Base_*_KneeShareBone`;
+  - worn wherever NIMR is (`SoldierModel._wear_nimr`): the bots, the other players, the local player in third person.
+- **The backpack** (DanlyVostok's, the same artist as NIMR) drew black: its file uses glTF's old specular-glossiness materials. Now dressed in code from its own textures (as Godot extracted them).
+- **The knee pads** came blue and orange and glossy: re-coloured to dark olive and black, matt.
+- `tools/gear_preview.gd` (back, side, front, and NIMR's bones printed); third person in the game (`tools/jump_shot.gd`).
+- Shot `docs/shots/gear_backpack_kneepads.png`. Credits in CREDITS.md and ASSETS.md.
+- Tests: unit 165/0, MATCH 30/0, OP 48/0, KILLCAM 10/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, BOT 9/0, MOVEMENT 31/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
+- Not yet measured on the phone: three more meshes a soldier.

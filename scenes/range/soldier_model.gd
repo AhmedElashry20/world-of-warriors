@@ -164,6 +164,8 @@ func _wear_nimr(avatar: Node3D) -> void:
 	NimrModel.set_team(nimr, team)
 	# It faces +Z, as the Rocketbox avatar does.
 	nimr.rotation.y = PI
+	# His kit over him: the backpack, the knee pads (Gear), fixed to his bones (at rest here).
+	Gear.wear(nimr)
 	for mi: MeshInstance3D in nimr.find_children("*", "MeshInstance3D", true, false):
 		mi.visibility_range_end = get_meta("far", 0.0)
 	var copy := RigCopy.new()

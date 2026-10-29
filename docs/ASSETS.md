@@ -178,3 +178,5 @@ Under the owner's CC0 approval for Poly Haven. Used by the "hijazi" style in `Ci
 | `assets/ui/icons/btn_*`, `veh_*`, `map_*`, `wpn_*`, `ammo_*`, `hud_*` | The owner's icons (his Gemini pictures, white on clear), 256 px | the owner's own |
 | `assets/ui/items/*` | The owner's realistic pictures of the items and weapons (clear-backed .png, grey-backed .jpg), 256 px | the owner's own |
 | `assets/ui/intro/tdm/`, `assets/ui/intro/story/` | The owner's opening videos for the team modes and the story, as pictures and sound | the owner's own |
+| `assets/gear/backpack/*` | The backpack on every soldier's back (2,730 triangles); its textures as Godot extracted them, dressed in code (its file's specular-glossiness materials drew black) | DanlyVostok, Sketchfab, CC BY 4.0 (the owner's chosen link) |
+| `assets/gear/kneepad/*` | Knee pads on every soldier (1,682 triangles); `kneepad_olive.jpg` and `straps_dark.jpg` re-coloured from the blue and orange originals | RivierKlee, Sketchfab, CC BY 4.0 (the owner's chosen link) |
