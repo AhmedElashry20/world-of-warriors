@@ -591,3 +591,5 @@ item.bandages,Bandages,ضمادات
 hud.healing,Healing: %d s,بيتعالج: %d ث
 hud.heal,Heal,علاج
 intro.skip,Tap to skip,اضغط للتخطّي
+bag.title,Backpack,الشنطة
+bag.drop,Drop,ارمي

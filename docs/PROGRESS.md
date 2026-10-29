@@ -4739,3 +4739,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/battle_drop_intro.png` (at 4 s: the free fall over the city; at 10 s: the canopies and the title). The opening clip re-shot after the change, unchanged.
 - Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — The backpack: see what you carry, drop from it (PUBG's)
+
+- **`HudBackpack`**, opened with I or the new bag button at the top (the owner's backpack icon).
+  - A row for each thing carried, with its picture and amount, and "Drop" by what can be left: the two long guns with their rounds, bandages, first-aid kits. The pistol, the grenades, the vest and the helmet are shown and kept.
+  - On a computer it frees the pointer; the gun cannot fire meanwhile.
+  - Numbers read left to right in Arabic too.
+- **`Loadout.drop(what)`:**
+  - a long gun leaves with its rounds and the hands go to the other long gun, else the pistol, drawn;
+  - bandages leave in a roll of up to three, kits one at a time;
+  - nothing leaves while one is being put on.
+- **Server:**
+  - `Range.drop_item` → `_rpc_drop` → `_server_drop`, checked: alive, not knocked, not in a vehicle;
+  - the thing lies 0.9 m in front, marked `left_by`. Walking over it does not take it back for that player (USE still does); anyone else's walk does.
+  - A roll left holds what was left (picked up as that many). `_drop_pickup` returns the new id.
+- **Tests:**
+  - unit test_dropping_from_the_backpack (12 checks);
+  - OP: from the client over ENet, a roll of 3 from 4 bandages on the ground for both, 1 kept, not walked up again (47 checks).
+  - Live `tools/backpack_check.gd` (`--wow-bag-shots`): shotgun and a roll dropped in front, the rifle back in the hands, standing on them a second leaves them there.
+- Shot `docs/shots/backpack_drop.png` (open with the shotgun and 5 bandages; after dropping).
+- Tests: unit 161/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.

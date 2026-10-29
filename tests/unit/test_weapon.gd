@@ -496,3 +496,29 @@ func test_healing() -> void:
 	var copy := Loadout.new([_rifle(), _pistol()])
 	copy.from_array(l.to_array())
 	check(copy.bandages == l.bandages and copy.kits == 0 and copy.heal_kind == "bandage" and copy.heal_left > 0.0, "a client gets the counts and the healing under way")
+
+
+## The backpack: a long gun leaves with its rounds and the hands go to what is left; meds leave a
+## roll (up to three) or one kit; nothing leaves while healing.
+func test_dropping_from_the_backpack() -> void:
+	var shotgun: WeaponData = load("res://data/weapons/shotgun.tres")
+	var l := Loadout.new([_rifle(), _pistol(), load("res://data/weapons/dmr.tres"), shotgun])
+	l.take(3, 6, 18)
+	check(l.slot == 2 and l.primary2 == 3, "set-up: the shotgun in the hands as the second gun")
+	var got := l.drop("gun2")
+	check(got == [3, 6, 18] and l.primary2 == -1 and l.slot == 0 and l.equip_left > 0.0, "the second gun leaves with its rounds; the first comes into the hands, drawn (%s)" % str(got))
+	check(l.drop("gun2").is_empty(), "no second gun: nothing to leave")
+	var rifle_rounds := [l.weapons[0].ammo, l.weapons[0].reserve]
+	got = l.drop("gun1")
+	check(got == [0, rifle_rounds[0], rifle_rounds[1]] and l.primary_empty() and l.slot == 1, "the first gun leaves with its rounds; the pistol comes out (%s)" % str(got))
+	check(l.drop("gun1").is_empty(), "an empty first slot: nothing to leave")
+	l.bandages = 5
+	l.kits = 1
+	check(l.drop("bandage") == ["bandage", 3] and l.bandages == 2, "a roll of three bandages")
+	check(l.drop("bandage") == ["bandage", 2] and l.bandages == 0, "then the last two")
+	check(l.drop("bandage").is_empty(), "none left")
+	l.heal_left = 2.0
+	check(l.drop("kit").is_empty() and l.kits == 1, "not while putting one on")
+	l.heal_left = 0.0
+	check(l.drop("kit") == ["kit", 1] and l.kits == 0, "a kit")
+	check(l.drop("pistol").is_empty(), "the pistol is kept")

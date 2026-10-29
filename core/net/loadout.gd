@@ -280,6 +280,47 @@ func strip_primary() -> void:
 	equip_left = 0.0
 
 
+## Takes something out of the backpack to leave on the ground (as PUBG's inventory): "gun1" or
+## "gun2" (the first or second long gun, with its rounds; the pistol is kept), "bandage" (a roll of
+## up to BANDAGE_DROP) or "kit". Returns [kind, count] for the meds and [catalog index, ammo,
+## reserve] for a gun; [] when there is none, or while a bandage or kit is being put on.
+const BANDAGE_DROP := 3
+func drop(what: String) -> Array:
+	if heal_left > 0.0:
+		return []
+	match what:
+		"gun1", "gun2":
+			var index := primary if what == "gun1" else primary2
+			if _empty(index) and not (what == "gun2" and index >= 0):
+				return []
+			var w := weapons[index]
+			var out := [index, w.ammo, w.reserve]
+			w.reload_left = 0.0
+			var in_hands := (slot == 0) if what == "gun1" else (slot == 2)
+			if what == "gun1":
+				w.ammo = 0
+				w.reserve = 0
+			else:
+				primary2 = -1
+			# Out of the hands: the other long gun if it has rounds, else the pistol.
+			if in_hands:
+				slot = 2 if what == "gun1" and primary2 >= 0 else (0 if what == "gun2" and not _empty(primary) else mini(weapons.size(), 2) - 1)
+				equip_left = current().data.equip_time
+			return out
+		"bandage":
+			if bandages <= 0:
+				return []
+			var n := mini(bandages, BANDAGE_DROP)
+			bandages -= n
+			return ["bandage", n]
+		"kit":
+			if kits <= 0:
+				return []
+			kits -= 1
+			return ["kit", 1]
+	return []
+
+
 ## True when the long gun has nothing left to fire.
 func primary_empty() -> bool:
 	return _empty(primary)

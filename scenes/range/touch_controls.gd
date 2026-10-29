@@ -10,6 +10,7 @@ extends Control
 signal pause_pressed
 signal map_pressed
 signal view_pressed
+signal bag_pressed
 ## The whole map open: a finger dragged on it moves it, two fingers pinched zoom it (the change
 ## in their spread: > 1 apart, < 1 together, about `centre`).
 signal map_drag(relative: Vector2)
@@ -66,6 +67,7 @@ const BUTTONS := [
 	["pause", Vector2(0.715, 0.07), 26.0],
 	["map", Vector2(0.785, 0.07), 26.0],
 	["view", Vector2(0.645, 0.07), 26.0],
+	["bag", Vector2(0.575, 0.07), 26.0],
 ]
 ## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
 ## left takes it from where it lands.
@@ -100,6 +102,7 @@ var grenade_ready := false
 ## The throwable chosen: a smoke grenade (its button lit), else a frag.
 var smoke := false
 
+var _bag_icon: Texture2D
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
 var _stick_at := Vector2.ZERO
@@ -263,6 +266,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					map_pressed.emit()
 				"view":
 					view_pressed.emit()
+				"bag":
+					bag_pressed.emit()
 		elif map_rect.has_point(at):
 			_map_fingers[finger] = at
 		elif tap_handler.is_valid() and tap_handler.call(at):
@@ -490,6 +495,11 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(pts, col, w * 0.8, true)
 			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
 			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
+		"bag":
+			# The owner's backpack icon (white on clear).
+			if _bag_icon == null:
+				_bag_icon = load("res://assets/ui/icons/backpack_m.png")
+			draw_texture_rect(_bag_icon, Rect2(c - Vector2(r, r) * 0.78, Vector2(r, r) * 1.56), false, col)
 		"view":
 			# An eye: the outline and the pupil.
 			draw_arc(c + Vector2(0, r * 0.55), r * 0.95, -PI * 0.78, -PI * 0.22, 20, col, w * 0.8, true)

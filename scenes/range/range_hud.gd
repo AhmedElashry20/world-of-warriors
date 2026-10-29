@@ -46,6 +46,7 @@ var _armor_bar: ProgressBar
 var _helmet_bar: ProgressBar
 var _minimap: HudMinimap
 var _weapon_bar: HudWeaponBar
+var _bag: HudBackpack
 var _center: Label
 var _pause: Control
 var _crosshair: Control
@@ -506,10 +507,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_map()
 	elif event.is_action_pressed("camera_toggle") and not _pause.visible:
 		toggle_view()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_I and not _pause.visible:
+		toggle_bag()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
-			and session.touch == null:
+			and session.touch == null and not (_bag and _bag.visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+
+
+## The backpack (I, or the bag button).
+func toggle_bag() -> void:
+	if _bag == null:
+		_bag = HudBackpack.new()
+		_bag.session = session
+		add_child(_bag)
+	_bag.toggle()
 
 
 ## First or third person (V, or the eye button).

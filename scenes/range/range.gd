@@ -470,6 +470,7 @@ func _ready() -> void:
 			touch.pause_pressed.connect(func() -> void: _hud._set_paused(true))
 			touch.map_pressed.connect(func() -> void: _hud.toggle_map())
 			touch.view_pressed.connect(func() -> void: _hud.toggle_view())
+			touch.bag_pressed.connect(func() -> void: _hud.toggle_bag())
 			# The HUD's own tappable parts, and the whole map moved and zoomed by fingers.
 			touch.tap_handler = _hud.touch_tap
 			touch.map_drag.connect(func(rel: Vector2) -> void: _hud._minimap.drag_map(rel))
@@ -1397,9 +1398,9 @@ func _apply_choice(p: NetPlayer, index: int) -> bool:
 # --- Weapons on the ground ---------------------------------------------------
 
 ## Server: a weapon left on the ground at `at` (catalog `kind`, with its ammo); tells everyone.
-func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
+func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> int:
 	if kind == 1 or kind < 0 or (kind >= weapon_datas.size() and not kind in ITEM_KINDS):
-		return
+		return -1
 	var pid := _next_pickup
 	_next_pickup += 1
 	var yaw := randf() * TAU
@@ -1410,6 +1411,41 @@ func _drop_pickup(kind: int, ammo: int, reserve: int, at: Vector3) -> void:
 		var oldest: int = dropped_ids.min()
 		_remove_pickup(oldest)
 		_rpc_pickup_remove.rpc(oldest)
+	return pid
+
+
+## The backpack: the local player leaves `what` on the ground (see Loadout.drop).
+func drop_item(what: String) -> void:
+	if multiplayer.is_server():
+		_server_drop(local_player, what)
+	else:
+		_rpc_drop.rpc_id(1, what)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_drop(what: Variant) -> void:
+	if not multiplayer.is_server() or typeof(what) != TYPE_STRING:
+		return
+	_server_drop(players.get(multiplayer.get_remote_sender_id()), what)
+
+
+## Server: `p` leaves `what` a step in front of it; it is not taken again by walking over it (by
+## `p`: USE still takes it back). Returns the pickup's id, -1 for nothing.
+func _server_drop(p: NetPlayer, what: String) -> int:
+	if p == null or not p.alive or p.knocked or p.in_vehicle != 0:
+		return -1
+	var got := p.loadout.drop(what)
+	if got.is_empty():
+		return -1
+	var at := p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.0, 0.0, -0.9)
+	var pid := -1
+	if got[0] is String:
+		pid = _drop_pickup(KIND_BANDAGE if got[0] == "bandage" else KIND_MEDKIT, int(got[1]) if got[0] == "bandage" else 0, 0, at)
+	else:
+		pid = _drop_pickup(int(got[0]), int(got[1]), int(got[2]), at)
+	if pid >= 0:
+		_pickups[pid]["left_by"] = p.peer_id
+	return pid
 
 
 ## Server: `p` pressed USE: the nearest weapon on the ground in reach comes into the hands, and
@@ -1437,7 +1473,8 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 		if int(pk["kind"]) == KIND_BANDAGE:
 			if lo.bandages >= Loadout.MAX_BANDAGES:
 				return false
-			lo.bandages = mini(lo.bandages + BANDAGE_PACK, Loadout.MAX_BANDAGES)
+			# (A roll someone left holds what they left; one found, BANDAGE_PACK.)
+			lo.bandages = mini(lo.bandages + (int(pk["ammo"]) if int(pk["ammo"]) > 0 else BANDAGE_PACK), Loadout.MAX_BANDAGES)
 		else:
 			if lo.kits >= Loadout.MAX_KITS:
 				return false
@@ -1513,7 +1550,7 @@ func _walk_over_ammo() -> void:
 		for id in players:
 			var p: NetPlayer = players[id]
 			if not p.alive or p.knocked or Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() >= AMMO_REACH \
-					or absf(at.y - p.global_position.y) >= 1.5:
+					or absf(at.y - p.global_position.y) >= 1.5 or int(_pickups[pid].get("left_by", 0)) == id:
 				continue
 			if kind == KIND_AMMO:
 				if _take_ammo(p, pid):

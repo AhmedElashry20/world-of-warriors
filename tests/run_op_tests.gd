@@ -127,6 +127,22 @@ func _run() -> void:
 	tester.loadout.step(heal, 0.05, 0.0, true, false, 5.0, 1)
 	var healed := await _wait_until(func() -> bool: return tester.hp >= 74.9, Loadout.KIT_TIME + 2.0)
 	check(healed and tester.loadout.kits == kits0, "HEAL with it: %.0f -> %.0f, the kit used" % [hp1, tester.hp])
+	# The backpack from the client: "Drop" on the bandages leaves a roll of three in front, which
+	# the server and the client both have; standing there it is not taken back.
+	tester.loadout.bandages = 4
+	client.drop_item("bandage")
+	var roll := [-1]
+	var left := await _wait_until(func() -> bool:
+		for pid: int in server._pickups:
+			if int(server._pickups[pid].get("left_by", 0)) == tester.peer_id:
+				roll[0] = pid
+		return roll[0] >= 0 and client._pickups.has(roll[0]), 2.0)
+	check(left and tester.loadout.bandages == 1 and int(server._pickups[roll[0]]["ammo"]) == 3, "the client drops a roll of bandages: three on the ground, one kept (%d)" % tester.loadout.bandages)
+	await _seconds(0.5)
+	check(server._pickups.has(roll[0]) and tester.loadout.bandages == 1, "not walked up again by the one who left it")
+	if server._pickups.has(roll[0]):
+		server._remove_pickup(roll[0])
+		server._rpc_pickup_remove.rpc(roll[0])
 	# PUBG's "nearby" list: two things underfoot, a long gun nearest and a vest a little further;
 	# the client lists both, nearest first, and asking for the vest gets the vest, not the gun.
 	server._damage(-1, null, tester, 10.0, false)
