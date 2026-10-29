@@ -5370,3 +5370,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The view through it stays clear: the tint is 6%, the reflections 5-7%.
 - Shot `docs/shots/sniper_scope_before_after.png` (left before, right after).
 - Tests: unit 165/0, FIRE MODE 11/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — How to play: a tutorial for a new player in the lobby
+
+- **The owner:**
+  - a tutorial screen for a new player;
+  - the keys' help line in a match for its first minute only (done earlier today), and the rest in the tutorial.
+- **`ui/tutorial_panel.gd` (`TutorialPanel`):** six pages over the lobby, each with one of the owner's realistic icons, a title, and two or three lines. The text is the phone's buttons or the keys, as the device has them (`TouchControls.wanted()`). The pages:
+  1. move and look;
+  2. shoot and aim;
+  3. reload and change weapons (equip time, grenades);
+  4. cover (crouch, prone, lean, jump; sandbags and cars);
+  5. health and gear (bandages, pick-ups, the bag, doors);
+  6. the map and the team (blue and red marks, the circle, scores).
+- **Controls:** page dots, Skip, Back, and Next ("Let's go" on the last).
+  - Signals `started` and `finished(skipped)`, for the analytics events the owner listed (tutorial_start, tutorial_complete, tutorial_skip) when they come.
+- **Shown once by itself** the first time the lobby opens (`Settings.tutorial_done`, saved under [tutorial]). Not during the autoplay test or the menu showcase. After that, from the lobby's new "How to play" button, by Settings.
+- **The key bindings in the text** are the game's own (`core/input_setup.gd`): W A S D, Shift run, Alt walk, mouse fire/aim, R, 1/2 and the wheel, G (hold to cook), C, Z, Q/E, Space, H bandage, F, I bag, M map, Tab.
+  - The phone's: the stick pushed fully up runs (`TouchControls`), and the heal, bag and map buttons.
+- **Arabic text with key letters in it:**
+  - The label is set right to left: a line starting with "W A S D" or "R" was laid out left to right, its sentences out of order.
+  - A space after "و" before a key's letter ("و Alt").
+- **`tools/tutorial_shot.gd` (`--wow-tutorial-shots`):** each page photographed, then "Let's go" pressed. The run: 6 pages, ended "completed", `tutorial_done` true. The Mac's settings file was put back after (MD5).
+- Shot `docs/shots/tutorial_pages.png`: Arabic on a phone (move, cover), Arabic with keys (weapons), English with keys (the map).
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

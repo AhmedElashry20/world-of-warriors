@@ -142,6 +142,10 @@ func _ready() -> void:
 		go_to.call_deferred(INTRO)
 	if cli.has("creation-shot"):
 		add_child.call_deferred(load("res://tools/creation_shot.gd").new())
+	if cli.has("tutorial-shots"):
+		var tut: Node = load("res://tools/tutorial_shot.gd").new()
+		tut.name = "TutorialShot"
+		add_child.call_deferred(tut)
 	if cli.has("menu-shots"):
 		var menu_shots: Node = load("res://tools/menu_showcase.gd").new()
 		menu_shots.name = "MenuShowcase"

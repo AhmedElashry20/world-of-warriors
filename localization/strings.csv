@@ -599,3 +599,27 @@ settings.touch_real_icons,Realistic button icons,أيقونات أزرار وا�
 range.leave_match,Leave the match,الخروج من الماتش
 range.match_menu,Match,الماتش
 settings.music_volume,Music volume,صوت الموسيقى
+tutorial.title,How to play,طريقة اللعب
+menu.how_to_play,How to play,طريقة اللعب
+tutorial.skip,Skip,تخطّي
+tutorial.back,Back,رجوع
+tutorial.next,Next,التالي
+tutorial.done,Let's go,يلا بينا
+tutorial.move,Move and look,الحركة والنظر
+tutorial.move_touch,The stick on the left moves you; push it right up to run. Drag anywhere on the right of the screen to look round.,العصا على الشمال بتحرّكك، وزقّها لآخرها لفوق عشان تجري. واسحب صباعك في أي حتة على يمين الشاشة عشان تبص حواليك.
+tutorial.move_keys,"W A S D move you and the mouse looks round. Hold Shift to run, Alt to walk slowly.",W A S D للحركة والماوس للنظر. اضغط Shift عشان تجري، و Alt عشان تمشي بالراحة.
+tutorial.shoot,Shoot and aim,الضرب والتصويب
+tutorial.shoot_touch,"The fire button shoots. The aim button brings the sight to your eye: slower, but every shot lands closer.",زرار الضرب بيضرب. وزرار التصويب بيقرّب المنظار لعينك: هتبقى أبطأ بس الطلقات أدق.
+tutorial.shoot_keys,"Left mouse button shoots, the right one aims down the sight: slower, but every shot lands closer.",الزر الشمال في الماوس للضرب، واليمين للتصويب بالمنظار: هتبقى أبطأ بس الطلقات أدق.
+tutorial.weapons,Reload and change weapons,التعمير وتغيير السلاح
+tutorial.weapons_touch,The reload button fills the magazine. Tap a weapon at the bottom of the screen to take it up; it takes a moment to come to your hands.,زرار التعمير بيملا الخزنة. ودوس على السلاح اللي تحت في الشاشة عشان تمسكه، وهياخد لحظة لحد ما يوصل إيدك.
+tutorial.weapons_keys,"R reloads. 1 and 2 or the mouse wheel change weapons, which take a moment to come to your hands. G throws a grenade: hold it to cook.",R للتعمير. 1 و 2 أو عجلة الماوس لتغيير السلاح، وهياخد لحظة لحد ما يوصل إيدك. G للقنبلة: دوس مطوّل عشان تأخّر انفجارها.
+tutorial.cover,Cover,الاستتار
+tutorial.cover_touch,"Crouch and lie down to be a smaller target. Jump to get over low walls. Fight from behind sandbags, cars and walls.",انحني أو انبطح عشان تبقى هدف أصغر. نط عشان تعدّي الحيطان الواطية. واضرب من ورا أكياس الرمل والعربيات والحيطان.
+tutorial.cover_keys,"C crouches (and slides while running), Z lies down, Q and E lean round corners, Space jumps and climbs. Fight from behind cover.",C للانحناء (وللانزلاق وانت بتجري)، Z للانبطاح، Q و E للميل من ورا الحيطة، Space للنط والتسلق. واضرب وانت مستخبّي.
+tutorial.heal,Health and gear,الصحة والعدة
+tutorial.heal_touch,"The heal button uses a bandage. Walk over weapons, ammunition and armour to pick them up; the bag button shows what you carry.",زرار العلاج بيستخدم رباط ضاغط. امشي على السلاح والذخيرة والدروع عشان تلمّها، وزرار الشنطة بيوريك معاك إيه.
+tutorial.heal_keys,H uses a bandage. Walk over ammunition and armour to pick them up; F takes a weapon or opens a door; I opens your bag.,H للرباط الضاغط. امشي على الذخيرة والدروع عشان تلمّها، و F عشان تاخد سلاح أو تفتح باب، و I لفتح الشنطة.
+tutorial.map,The map and your team,الخريطة وفريقك
+tutorial.map_touch,"The map button opens the whole map. Blue marks are your team; red ones are enemies who just fired. In a battle, stay inside the circle.",زرار الخريطة بيفتح الخريطة كاملة. العلامات الزرقا فريقك، والحمرا أعداء لسه ضاربين. وفي المعركة خليك جوه الدايرة.
+tutorial.map_keys,"M opens the whole map. Blue marks are your team; red ones are enemies who just fired. In a battle, stay inside the circle. Tab shows the scores.",M بيفتح الخريطة كاملة. العلامات الزرقا فريقك، والحمرا أعداء لسه ضاربين. وفي المعركة خليك جوه الدايرة. و Tab للنتائج.

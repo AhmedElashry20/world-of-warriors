@@ -27,6 +27,9 @@ func _ready() -> void:
 	_build()
 	Settings.changed.connect(_refresh)
 	_refresh()
+	# A new player is shown how to play once, by itself (after that from "How to play").
+	if not Settings.tutorial_done and not GameState.cli.has("autoplay") and not GameState.cli.has("menu-shots"):
+		show_tutorial.call_deferred()
 
 
 ## The lobby (as Call of Duty Mobile's and PUBG Mobile's): the soldier standing in the middle of a
@@ -105,6 +108,7 @@ func _build() -> void:
 	var tools := UIKit.hbox(8)
 	tools.alignment = BoxContainer.ALIGNMENT_END
 	right.add_child(tools)
+	tools.add_child(UIKit.button("menu.how_to_play", show_tutorial, &"Ghost"))
 	tools.add_child(UIKit.button("menu.settings", _show_settings, &"Ghost"))
 	_lang = UIKit.button("", _toggle_language, &"Ghost")
 	_lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -373,6 +377,12 @@ func _clear() -> VBoxContainer:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
 	return box
+
+
+## The how-to-play pages over the lobby.
+func show_tutorial() -> void:
+	var t := TutorialPanel.new()
+	add_child(UIKit.full_rect(t))
 
 
 func _show_settings() -> void:
