@@ -24,6 +24,7 @@ var _hits_a: Array = []
 var _pistol_a := false
 var _grenade_ticks_a := 0
 var _smoke_a := false
+var _flash_a := false
 var _use_ticks_a := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
@@ -247,6 +248,16 @@ func _combat_checks() -> void:
 		check(across and not beside, "it stands between two points either side of it, not between two clear of it")
 		_server.smokes[0][1] = Time.get_ticks_msec() - 1
 		check(not _server.smoke_between(c + Vector3(-8, 1.2, 0), c + Vector3(8, 1.2, 0)) and _server.smokes.is_empty(), "once it clears it stands nowhere")
+	# 3c''. A stun grenade, thrown the same way from A's own count: it hurts nobody, and B (in
+	# sight of it) is blinded on B's own client.
+	var flashes_before: int = sa.loadout.flashes
+	_b.flash_strength = 0.0
+	_flash_a = true
+	_grenade_ticks_a = int(0.3 * Engine.physics_ticks_per_second)
+	var blinded := await _wait_until(func() -> bool: return _b.flash_strength > 0.0, GrenadeSim.FUSE + 3.0)
+	_flash_a = false
+	check(blinded and sa.loadout.flashes == flashes_before - 1 and _b.flash_for > 0.4, "a stun grenade from A's own count blinds B on B's client (strength %.2f, %.1f s)" % [_b.flash_strength, _b.flash_for])
+	check(is_equal_approx(sb.hp, sb.MAX_HP) and _b._fx.played.get("flashbang", 0) > 0, "it hurts nobody, and B saw and heard it go off (B %.0f)" % sb.hp)
 	_look_a = Vector2.INF
 
 	# 3c''. A car (PUBG's vehicles): A walks up to it and gets in with USE; held forward it drives
@@ -434,6 +445,8 @@ func _bot_a() -> NetInput:
 		_grenade_ticks_a -= 1
 	if _smoke_a:
 		f.buttons |= NetInput.SMOKE
+	if _flash_a:
+		f.buttons |= NetInput.FLASH
 	if _use_ticks_a > 0:
 		f.buttons |= NetInput.USE
 		_use_ticks_a -= 1

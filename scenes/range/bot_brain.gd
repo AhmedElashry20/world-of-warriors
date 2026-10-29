@@ -107,6 +107,12 @@ func _init(bot_body: NetPlayer, seed_value: int) -> void:
 
 
 ## A shot was fired at `from` by someone else: worth a look if it was close enough.
+## Blinded by a stun grenade for `seconds`: sees nobody new, fires at nothing.
+var _blind_left := 0.0
+func blind(seconds: float) -> void:
+	_blind_left = maxf(_blind_left, seconds)
+
+
 func hear_shot(from: Vector3, shooter: NetPlayer) -> void:
 	if state == State.COMBAT or shooter == body or body.global_position.distance_to(from) > HEARING:
 		return
@@ -130,6 +136,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	# Bots never run dry over a long fight.
 	if body.weapon.reserve < body.weapon.data.magazine:
 		body.weapon.reserve = body.weapon.data.reserve
+	_blind_left = maxf(_blind_left - dt, 0.0)
 	if _tick % LOOK_EVERY == 0:
 		_perceive(enemies, clear)
 	_grenade_wait -= dt
@@ -208,6 +215,9 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 # --- Perception ---------------------------------------------------------------
 
 func _perceive(enemies: Array, clear: Callable) -> void:
+	if _blind_left > 0.0:
+		_visible = false
+		return
 	var eye := body.eye_position()
 	var forward := Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 	var best: NetPlayer = null
@@ -340,7 +350,7 @@ func _fight(dt: float) -> int:
 		buttons |= NetInput.AIM
 	if w.ammo == 0 or (w.ammo < 8 and (not _visible or _hiding)):
 		return buttons | NetInput.RELOAD
-	if not _visible or _seen_for < REACTION / skill or w.is_reloading() or _hiding:
+	if not _visible or _seen_for < REACTION / skill or w.is_reloading() or _hiding or _blind_left > 0.0:
 		return buttons
 	# Fire only roughly on target: bursts, then a pause for the recoil to settle.
 	var on_target := absf(wrapf(_yaw - _desired_yaw(), -PI, PI)) < 0.08

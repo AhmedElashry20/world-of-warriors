@@ -101,6 +101,8 @@ var grenade := false
 var grenade_ready := false
 ## The throwable chosen: a smoke grenade (its button lit), else a frag.
 var smoke := false
+## ... or a stun grenade (the same button, a second tap; a third goes back to the frag).
+var flash := false
 
 var _bag_icon: Texture2D
 var _stick_finger := -1
@@ -257,7 +259,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 				"grenade":
 					grenade_ready = not grenade_ready
 				"smoke":
-					smoke = not smoke
+					next_throwable()
 				"use":
 					_use = true
 				"pause":
@@ -416,7 +418,7 @@ func _draw() -> void:
 		if editing and _dragging.values().has(b[0]):
 			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
 		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching) \
-				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and smoke)
+				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash))
 		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on).
 		draw_circle(c, r, Color(1, 0.5, 0.15, 0.45 * a) if on else fill)
 		draw_arc(c, r * 0.82, 0.0, TAU, 48, Color(1, 1, 1, 0.08 * a), r * 0.3, true)
@@ -427,6 +429,17 @@ func _draw() -> void:
 ## The buttons' symbols, drawn smooth (antialiased) and filled where a shape reads better than
 ## a line: a cartridge for fire, a reticle for aim, a curling arrow for reload, an arrow up for
 ## jump, a crouching and a lying figure, an open hand, a grenade, two crossing arrows, two bars.
+## The throwable chosen goes round: frag, smoke, stun grenade, frag.
+func next_throwable() -> void:
+	if flash:
+		flash = false
+	elif smoke:
+		smoke = false
+		flash = true
+	else:
+		smoke = true
+
+
 func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 	var col := Color(1, 1, 1, 0.95 * Settings.touch_opacity)
 	var w := 3.2 * s

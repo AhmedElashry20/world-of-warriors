@@ -47,6 +47,7 @@ var _helmet_bar: ProgressBar
 var _minimap: HudMinimap
 var _weapon_bar: HudWeaponBar
 var _bag: HudBackpack
+var _white: ColorRect
 var _center: Label
 var _pause: Control
 var _crosshair: Control
@@ -275,6 +276,13 @@ func _ready() -> void:
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
 		message(tr("range.mortar_ours") if team == mine else tr("range.mortar_theirs")))
 	session.primary_chosen.connect(_on_primary)
+	# Blinded by a stun grenade: white over everything (the pause panel stays above it).
+	_white = ColorRect.new()
+	_white.color = Color(1, 1, 1, 0)
+	_white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_white.visible = false
+	root.add_child(UIKit.full_rect(_white))
+	root.move_child(_white, _pause.get_index() if _pause.get_parent() == root else root.get_child_count() - 1)
 
 
 ## The district's name, faded in and out over PLACE_TIME once the map is there; its credits
@@ -374,8 +382,19 @@ func _name_of(id: int) -> String:
 	return (mh[0] as MatchHud).display_name(id) if not mh.is_empty() else str(id)
 
 
+## How white the screen is `age` seconds into a blinding of `strength` lasting `length` seconds:
+## the strength for its first 40%, then fading to nothing.
+static func flash_white(strength: float, age: float, length: float) -> float:
+	if length <= 0.0 or age >= length:
+		return 0.0
+	return strength * clampf((length - age) / (length * 0.6), 0.0, 1.0)
+
+
 func _process(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
+	var white := flash_white(float(session.get("flash_strength")), (Time.get_ticks_msec() - int(session.get("flash_at"))) / 1000.0, float(session.get("flash_for")))
+	_white.visible = white > 0.0
+	_white.color.a = white
 	# Fingers on the open map move and zoom it rather than turn the view.
 	if session.touch:
 		session.touch.map_rect = _minimap.get_global_rect() if _minimap and _minimap.full and _minimap.visible else Rect2()
@@ -554,7 +573,7 @@ func touch_tap(at: Vector2) -> bool:
 		return true
 	var hit := _weapon_bar.tap_at(at) if _weapon_bar else -1
 	if hit == HudWeaponBar.TAP_THROWABLE:
-		t.smoke = not t.smoke
+		t.next_throwable()
 		return true
 	if hit >= 0:
 		var lo: Loadout = session.local_player.loadout if session.local_player else null

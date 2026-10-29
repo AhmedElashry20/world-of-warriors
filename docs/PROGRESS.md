@@ -4832,3 +4832,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Taken at medium with auto quality off: this Mac's auto quality lowers to low (40 fps) and had left it saved at low. Its settings restored after, graphics back at medium.
 - Tests: unit 164/0, CITY 249/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Stun grenade (Call of Duty's flashbang)
+
+- **Carried and thrown:** one a life (`Loadout.flashes`, `FLASHES`), thrown with GRENADE + the new `NetInput.FLASH` bit, from its own count.
+  - The throwable goes round frag → smoke → stun: T on a keyboard; the touch smoke button or a tap on the HUD's chip.
+  - The chip shows the owner's stun-grenade icon and count; a row in the backpack.
+  - The model is the owner's Guns & Explosives "Flashbang" (CC0, assets/weapons/grenades/Flashbang, 12 cm; no lettering on it).
+- **Protocol 19:** the grenade's RPC carries a kind (`GRENADE_FRAG / _SMOKE / _FLASH`), not a smoke flag. The loadout's state has two more fields (`Loadout.FIXED` = 16).
+- **Server (`_server_flash`):** nobody is hurt. Everyone alive with a clear line from it to the eyes and no smoke between is blinded, friend or foe:
+  - `flash_strength_at`: 0 beyond 20 m, up to 1 close and facing it, a quarter looking away;
+  - up to 4.5 s (`FLASH_MAX`);
+  - a bot blinded sees nobody and fires at nothing (`BotBrain.blind`);
+  - a player gets `_rpc_flashed`: white over the screen, held then fading (`RangeHud.flash_white`), and a ringing in the ears.
+    `flash_ring.wav` is our own, synthesised: two close high tones beating, a little hiss, 3.6 s.
+- **Everyone sees it go off** (`RangeFx.flashbang`): a sharp high bang, a white flash bigger than a frag's, light thrown round; no fire, smoke or scorch.
+- **Tests:**
+  - unit test_stun_grenade: its own count; the server reads the kind; none left none pulled; clients get the count; respawn gives it back;
+    close-facing 0.75+, far less than half, looking away under 40%, out of range nothing; the white held, fading, gone.
+  - test_net's cheat clamp now sends bits above the 17 known.
+  - NET: thrown by A from A's count, it blinds B on B's own client (strength 0.81, 3.6 s); nobody hurt; B saw and heard it (67 checks).
+  - Live `tools/flash_shot.gd` (`--wow-flash-shots`): thrown 3.5 s before, strength 0.38 for 1.7 s; the white as it went off, clear 2.5 s on.
+- Shots: `docs/shots/stun_grenade.png` (going off; 2.5 s on); `docs/shots/grenades_real.png` now with the stun grenade.
+- Tests: unit 165/0, CITY 249/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.

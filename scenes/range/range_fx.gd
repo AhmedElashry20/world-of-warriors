@@ -366,6 +366,26 @@ static func _pool_material() -> StandardMaterial3D:
 ## A grenade going off at `at`: a flash, a short fireball, a cloud of dust and smoke that rises
 ## and drifts, grit thrown out, the ground lit for a moment, and the sound (far take beyond
 ## FAR_SHOT).
+## A stun grenade going off: a sharp bang (the close blast played high and short), a white flash
+## bigger than a frag's, light thrown round; no fire, smoke or scorch.
+func flashbang(at: Vector3) -> void:
+	play_3d("explosion_close", at, 4.0, 0.02, 1.7)
+	var flash := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(9.0, 9.0)
+	flash.mesh = q
+	flash.material_override = flash_material()
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flash)
+	var cam := get_viewport().get_camera_3d()
+	var look := (cam.global_position - at).normalized() if cam else Vector3.BACK
+	flash.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP if absf(look.y) < 0.95 else Vector3.RIGHT), at + Vector3(0, 0.5, 0))
+	_flashes.append([flash, 0.12])
+	for i in 4:
+		light_pool(at + Vector3(randf_range(-0.6, 0.6), 0.9, randf_range(-0.6, 0.6)))
+	played["flashbang"] = played.get("flashbang", 0) + 1
+
+
 func explosion(at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0

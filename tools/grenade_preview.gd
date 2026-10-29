@@ -21,8 +21,8 @@ func _run() -> void:
 	env.ambient_light_energy = 0.6
 	we.environment = env
 	w.add_child(we)
-	var x := -0.24
-	for pair: Array in [["old", ""], ["frag", "frag"], ["smoke", "smoke"]]:
+	var x := -0.36
+	for pair: Array in [["old", ""], ["frag", "frag"], ["smoke", "smoke"], ["flash", "flash"]]:
 		var holder := Node3D.new()
 		w.add_child(holder)
 		holder.position = Vector3(x, 0, 0)

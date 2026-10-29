@@ -44,6 +44,11 @@ var class_primary := 0
 var equip_left := 0.0
 var grenades := GRENADES
 var smokes := SMOKES
+## Stun grenades (Call of Duty's flashbang), from their own count: FLASH with GRENADE.
+const FLASHES := 1
+var flashes := FLASHES
+## The grenade cooking is a stun grenade.
+var cook_flash := false
 var bandages := START_BANDAGES
 var kits := 0
 ## Seconds left of the healing under way (0: none), and which: "bandage" or "kit".
@@ -154,6 +159,7 @@ func refill() -> void:
 	kits = 0
 	grenades = GRENADES
 	smokes = SMOKES
+	flashes = FLASHES
 	cook = 0.0
 	throw_left = 0.0
 
@@ -194,7 +200,9 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 			thrown = minf(cook, GrenadeSim.FUSE)
 			# Gone off in the hand with the button still down: it must be let go before the next.
 			cook = -1.0 if input.has(NetInput.GRENADE) else 0.0
-			if cook_smoke:
+			if cook_flash:
+				flashes -= 1
+			elif cook_smoke:
 				smokes -= 1
 			else:
 				grenades -= 1
@@ -202,10 +210,12 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	elif cook < 0.0:
 		if not input.has(NetInput.GRENADE):
 			cook = 0.0
-	elif input.has(NetInput.GRENADE) and (smokes if input.has(NetInput.SMOKE) else grenades) > 0 and throw_left <= 0.0 and not sprinting:
+	elif input.has(NetInput.GRENADE) and (flashes if input.has(NetInput.FLASH) else (smokes if input.has(NetInput.SMOKE) else grenades)) > 0 \
+			and throw_left <= 0.0 and not sprinting:
 		# Pin out: a reload in progress is dropped, the aim comes down.
 		cook = dt
-		cook_smoke = input.has(NetInput.SMOKE)
+		cook_flash = input.has(NetInput.FLASH)
+		cook_smoke = input.has(NetInput.SMOKE) and not cook_flash
 		current().reload_left = 0.0
 		pulled = true
 	var out: Dictionary
@@ -228,25 +238,30 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	if thrown >= 0.0:
 		out["throw"] = thrown
 		out["throw_smoke"] = cook_smoke
+		out["throw_flash"] = cook_flash
 	if pulled:
 		out["pin"] = true
 	return out
 
 
+## The fields to_array() sends before the carried weapons.
+const FIXED := 16
+
+
 func to_array() -> Array:
-	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last, bandages, kits, heal_left, heal_kind]
+	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last, bandages, kits, heal_left, heal_kind, flashes, cook_flash]
 	for i in _carried():
 		a.append(weapons[i].to_array())
 	return a
 
 
 func from_array(a: Array) -> void:
-	if a.size() < 14:
+	if a.size() < FIXED:
 		return
 	var second := clampi(int(a[8]), -1, weapons.size() - 1)
 	var keep := primary2
 	primary2 = second
-	if a.size() != 14 + _carried().size():
+	if a.size() != FIXED + _carried().size():
 		primary2 = keep
 		return
 	slot = clampi(int(a[0]), 0, 2 if primary2 >= 0 else mini(weapons.size(), 2) - 1)
@@ -259,12 +274,14 @@ func from_array(a: Array) -> void:
 	cook_smoke = a[7]
 	var carried := _carried()
 	for i in carried.size():
-		weapons[carried[i]].from_array(a[14 + i])
+		weapons[carried[i]].from_array(a[FIXED + i])
 	asked_last = int(a[9])
 	bandages = int(a[10])
 	kits = int(a[11])
 	heal_left = float(a[12])
 	heal_kind = String(a[13])
+	flashes = int(a[14])
+	cook_flash = bool(a[15])
 
 
 ## Empties the long gun and puts the pistol in the hands (a combat operation starts with the

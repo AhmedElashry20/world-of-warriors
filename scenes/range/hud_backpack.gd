@@ -66,6 +66,8 @@ static func contents(lo: Loadout, armor: float, helmet: float) -> Array:
 		out.append({"name": "weapon.thr_01", "icon": "grenade_frag", "amount": "× %d" % lo.grenades, "drop": ""})
 	if lo.smokes > 0:
 		out.append({"name": "weapon.thr_02", "icon": "grenade_smoke", "amount": "× %d" % lo.smokes, "drop": ""})
+	if lo.flashes > 0:
+		out.append({"name": "weapon.thr_03", "icon": "flashbang", "amount": "× %d" % lo.flashes, "drop": ""})
 	if lo.bandages > 0:
 		out.append({"name": "item.bandages", "icon": "bandage", "amount": "× %d" % lo.bandages, "drop": "bandage"})
 	if lo.kits > 0:

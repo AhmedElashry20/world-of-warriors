@@ -28,7 +28,7 @@ func test_input_rejects_malformed() -> void:
 
 
 func test_input_clamps_cheats() -> void:
-	var g := NetInput.from_array([7, 1000.0, -1000.0, 50.0, 9.0, 0xFFFF, 0.0])
+	var g := NetInput.from_array([7, 1000.0, -1000.0, 50.0, 9.0, 0xFFFFFF, 0.0])
 	check_near(g.move.length(), 1.0, "move clamped to unit length")
 	check(g.yaw >= -PI and g.yaw <= PI, "yaw wrapped")
 	check_near(g.pitch, NetInput.PITCH_LIMIT, "pitch clamped")

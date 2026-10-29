@@ -10,7 +10,8 @@ static var _steel: StandardMaterial3D
 ## The real models (Guns & Explosives, 3dmodelscc0, CC0; assets/weapons/grenades/), each dressed
 ## from its own maps and sized: a frag grenade 9 cm tall, a smoke can 13 cm. The built one below
 ## when a model is missing.
-const MODELS := {"frag": ["FragGrenade", "FragGrenadeModel.fbx", 0.09], "smoke": ["Smoke_Grenade", "Smoke_Grenade.fbx", 0.13]}
+const MODELS := {"frag": ["FragGrenade", "FragGrenadeModel.fbx", 0.09], "smoke": ["Smoke_Grenade", "Smoke_Grenade.fbx", 0.13],
+	"flash": ["Flashbang", "Flashbang.fbx", 0.12]}
 static var _dressed := {}
 
 

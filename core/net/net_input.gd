@@ -27,7 +27,9 @@ const SMOKE := 8192
 const WEAPON2 := 16384
 ## Held: heal (a first-aid kit when hurt below a kit's mark and one is carried, else a bandage).
 const HEAL := 32768
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL
+## With GRENADE: the throw is a stun grenade (from its own count).
+const FLASH := 65536
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

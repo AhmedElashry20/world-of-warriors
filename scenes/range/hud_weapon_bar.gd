@@ -55,6 +55,7 @@ func _process(_dt: float) -> void:
 ## row and the mortar at 5, each a square with its picture and a bar of the kills towards it;
 ## amber when earned on this life.
 var _streak_tex := {}
+var _flash_icon: Texture2D
 func _draw_streaks(right_top: Vector2, h: float, s: float) -> void:
 	var tdm: Variant = session.get("tdm")
 	if tdm == null:
@@ -183,13 +184,20 @@ func _draw() -> void:
 		draw_string(font, at, rest, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.7 if held else 0.45))
 	_draw_streaks(Vector2(x0, y0), slot.y, s)
 	# The throwable held ready: a round chip with its count, a grenade or (lit) a smoke's cloud.
-	var smoke: bool = session.has_method("smoke_chosen") and session.smoke_chosen()
-	var count: int = l.smokes if smoke else l.grenades
+	var kind: int = session.throwable() if session.has_method("throwable") else 0
+	var smoke := kind == 1
+	var count: int = l.flashes if kind == 2 else (l.smokes if smoke else l.grenades)
 	var cc := Vector2(x0 + width - CHIP * s * 0.5, y0 + slot.y * 0.5)
 	draw_circle(cc, CHIP * s * 0.42, Color(0.05, 0.06, 0.07, 0.5))
-	draw_arc(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 0.8, 0.45, 0.9) if smoke else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
+	draw_arc(cc, CHIP * s * 0.42, 0, TAU, 32, Color(1, 0.8, 0.45, 0.9) if kind > 0 else Color(1, 1, 1, 0.35), maxf(1.5 * s, 1.0), true)
 	var glyph := Color(0.75, 0.78, 0.72, 0.9 if count > 0 else 0.3)
-	if smoke:
+	if kind == 2:
+		# The owner's stun grenade icon.
+		if _flash_icon == null:
+			_flash_icon = load("res://assets/ui/icons/flashbang.png")
+		var side := CHIP * s * 0.5
+		draw_texture_rect(_flash_icon, Rect2(cc - Vector2(side * 0.75, side * 0.6), Vector2(side, side)), false, glyph)
+	elif smoke:
 		for p3: Vector3 in [Vector3(-7, 0, 5), Vector3(-2, -5, 6), Vector3(3, 0, 5)]:
 			draw_circle(cc + Vector2(p3.x, p3.y) * s, p3.z * s, glyph)
 	else:

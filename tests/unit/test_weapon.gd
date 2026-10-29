@@ -326,7 +326,7 @@ func test_choosing_the_primary() -> void:
 	check(l.held_index() == 1 and l.current().data.id == "pistol", "the pistol is still slot 2")
 	var copy := Loadout.new([_rifle(), _pistol(), dmr])
 	copy.from_array(l.to_array())
-	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == 16, "clients get the primary and only the two carried weapons (and the throwables, and no second long gun)")
+	check(copy.primary == 2 and copy.slot == 1 and l.to_array().size() == Loadout.FIXED + 2, "clients get the primary and only the two carried weapons (and the throwables, and no second long gun)")
 
 
 func _shotgun() -> WeaponData:
@@ -522,3 +522,37 @@ func test_dropping_from_the_backpack() -> void:
 	l.heal_left = 0.0
 	check(l.drop("kit") == ["kit", 1] and l.kits == 0, "a kit")
 	check(l.drop("pistol").is_empty(), "the pistol is kept")
+
+
+const RangeScript := preload("res://scenes/range/range.gd")
+
+
+## A stun grenade: with FLASH held the throw is one, from its own count (not the smokes' or the
+## frags'); clients get the count; a respawn gives it back. Blinding: nearer and facing it is
+## worse, out of range nothing, looking away a little; the white holds then fades.
+func test_stun_grenade() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var out := {}
+	for i in 20:
+		out = l.step(_in(NetInput.GRENADE | NetInput.FLASH, i), DT, 0.0, true, false, 4.6, 7)
+	out = l.step(_in(NetInput.FLASH, 21), DT, 0.0, true, false, 4.6, 7)
+	check(out.has("throw") and out.get("throw_flash", false) and not out.get("throw_smoke", true) and l.flashes == 0
+		and l.smokes == Loadout.SMOKES and l.grenades == Loadout.GRENADES, "with the stun grenade chosen the throw is one, from its own count")
+	check_eq(RangeScript.throw_kind(out), RangeScript.GRENADE_FLASH, "the server reads it as a stun grenade")
+	for i in 30:
+		l.step(_in(0, 22 + i), DT, 0.0, true, false, 4.6, 7)
+	l.step(_in(NetInput.GRENADE | NetInput.FLASH, 60), DT, 0.0, true, false, 4.6, 7)
+	check_eq(l.cook, 0.0, "none left: none is pulled")
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check(copy.flashes == 0 and copy.smokes == Loadout.SMOKES, "clients get the count")
+	l.refill()
+	check_eq(l.flashes, Loadout.FLASHES, "respawn gives it back")
+	var eye := Vector3(0, 1.6, 0)
+	var near_facing: float = RangeScript.flash_strength_at(eye, Vector3.FORWARD, Vector3(0, 1.0, -3))
+	var far_facing: float = RangeScript.flash_strength_at(eye, Vector3.FORWARD, Vector3(0, 1.0, -15))
+	var near_away: float = RangeScript.flash_strength_at(eye, Vector3.BACK, Vector3(0, 1.0, -3))
+	check(near_facing > 0.75 and far_facing < near_facing * 0.5 and near_away > 0.1 and near_away < near_facing * 0.4,
+		"close and facing %.2f, far %.2f, close looking away %.2f" % [near_facing, far_facing, near_away])
+	check_eq(RangeScript.flash_strength_at(eye, Vector3.FORWARD, Vector3(0, 1.0, -25)), 0.0, "out of range: nothing")
+	check(is_equal_approx(RangeHud.flash_white(0.9, 1.0, 4.0), 0.9) and RangeHud.flash_white(0.9, 3.0, 4.0) < 0.5 and RangeHud.flash_white(0.9, 4.0, 4.0) == 0.0, "white held, then fading, then gone")
