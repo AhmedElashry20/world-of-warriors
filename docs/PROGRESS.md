@@ -4886,3 +4886,29 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - So the extra soldiers add hardly any drawing; they add physics time (the server's simulation of every body, every tick).
   - On the phone at ~20 fps each frame runs about three 60 Hz physics ticks, so that cost is paid three times a frame: the likeliest place to look next.
   - This Mac's old GPU makes it a poor stand-in for the phone; the phone decides.
+
+### Oct 29 — The phone's per-soldier cost is the physics ticks; bots now think and move at 30 a second (15 far)
+
+- **On the phone, 10 against 10, one session:**
+  - 13.7 fps;
+  - 21.0 fps with the whole world stepped 30 times a second instead of 60 (`perf_off "tick30"`, for measuring only: a server and clients must agree);
+  - 13.8 fps back at 60.
+  - At ~20 fps every frame runs about three physics ticks, and what each tick costs grows with the players.
+- **Inside a tick** (`--wow-cost-probe` now prints each part of the server's tick, ms a tick, on the Mac):
+
+  | Part | 8 players | 20 players |
+  |---|---|---|
+  | bots | 1.01 (thinking 0.34, bodies 0.52) | 2.69 (thinking 1.16, bodies 1.26) |
+  | the human players | 0.28 | 0.28 |
+  | townsfolk | 0.49 | 0.56 |
+  | snapshots | 0.11 | 0.21 |
+
+  - The bots' thinking grows faster than their number (each one looks at every enemy).
+  - Jolt Physics (built into this Godot) tried for the bodies: 7.9 ms of physics a frame against 7.3; not kept.
+  - The `perf_off "bots"` switch measured earlier still ran the bots' thinking and only threw it away, so it did not show its cost: corrected here.
+- **The fix:** a bot thinks and moves every `BOT_EVERY` = 2 ticks (2 ticks' worth at a time) near a player, every `BOT_EVERY_FAR` = 4 far from every one (was 1 and 2).
+  - Each bot takes its turn by its id, so the cost spreads over the ticks. Its model is drawn between its steps, as the far ones' already were.
+  - Mac, 20 players: bots 2.69 → **1.54 ms** a tick (thinking 0.61, bodies 0.71); 8 players 1.01 → 0.55.
+- **Not yet measured on the phone:** it was unplugged before the measure (adb: no devices). To do when it is back.
+- Tests: unit 165/0, BOT 9/0, CITY 249/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, OP 47/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0,
+  DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, CP amman / deira / riyadh_olaya 10/0 each; autoplay with --wow-touch PASS.

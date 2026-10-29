@@ -413,6 +413,10 @@ class _Peer:
 
 
 func _ready() -> void:
+	# (perf_off "tick30": the world stepped 30 times a second, not 60, for measuring what the
+	# physics ticks cost a phone; one machine alone only, a server and clients must agree.)
+	if "tick30" in Settings.perf_off:
+		Engine.physics_ticks_per_second = 30
 	cfg = GameState.config if GameState.config else BalanceConfig.new()
 	for path: String in WEAPONS:
 		weapon_datas.append(load(path))
@@ -762,13 +766,15 @@ func _run_bots(dt: float) -> void:
 		brain.dangers = dangers
 		brain.hurry = match_mode in ["dom", "op", "hp", "cp"]
 		var ps: _Peer = _peers[id]
-		# A bot far from every player thinks and moves every other tick, two ticks' worth at a
-		# time (half the cost; a city match has its bots far off most of the time).
-		var step := dt
-		if _far_from(brain.body.global_position, humans):
-			if (_tick + id) % 2 != 0:
-				continue
-			step = dt * 2.0
+		# A bot thinks and moves every BOT_EVERY ticks, that many ticks' worth at a time (its model
+		# is drawn between its steps, see NetPlayer._between_steps); far from every player, every
+		# BOT_EVERY_FAR. Each at its own turn (by its id), so their cost is spread over the ticks.
+		# (Every tick it was: 20 players were 13.7 fps on the owner's phone, 21.0 with the whole
+		# world stepped half as often; the bots' thinking and bodies were most of a tick.)
+		var every := BOT_EVERY_FAR if _far_from(brain.body.global_position, humans) else BOT_EVERY
+		if (_tick + id) % every != 0:
+			continue
+		var step := dt * every
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
 		# Kill Confirmed: tags lying within 30 m are worth running over (to confirm or to deny).
 		if match_mode == "kc":
@@ -825,7 +831,9 @@ func _run_bots(dt: float) -> void:
 				var loot := _loot_near(brain.body.global_position, 4)
 				if not loot.is_empty():
 					bot_patrol = loot
+		var t_think := Time.get_ticks_usec()
 		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
+		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		# (perf_off "bots": they stand still, for measuring what their thinking and moving cost.)
 		if "bots" in Settings.perf_off:
 			f = NetInput.new()
@@ -848,7 +856,9 @@ func _run_bots(dt: float) -> void:
 		elif bots_hold_fire:
 			f.buttons &= ~(NetInput.FIRE | NetInput.GRENADE)
 		f.seq = ps.last_done + 1
+		var t_body := Time.get_ticks_usec()
 		_run_server_input(brain.body, f, step, float(_tick))
+		cost["bots: bodies"] = int(cost.get("bots: bodies", 0)) + Time.get_ticks_usec() - t_body
 		ps.last_done = f.seq
 
 
@@ -1045,7 +1055,24 @@ func _rpc_input(frames: Variant) -> void:
 		ps.dropped += 1
 
 
+## How often a bot thinks and moves, in ticks: near a player, and far from every one (FAR_BOT).
+const BOT_EVERY := 2
+const BOT_EVERY_FAR := 4
+## --wow-cost-probe: microseconds spent in each part of the server's tick, summed (cost_probe.gd).
+var cost := {}
+var _cost_at := 0
+
+
+func _lap(part: String) -> void:
+	var now := Time.get_ticks_usec()
+	cost[part] = int(cost.get(part, 0)) + now - _cost_at
+	_cost_at = now
+
+
 func _server_tick(dt: float) -> void:
+	var costing := GameState.cli.has("cost-probe")
+	if costing:
+		_cost_at = Time.get_ticks_usec()
 	for id in _peers:
 		var ps: _Peer = _peers[id]
 		if ps.player == null or id == multiplayer.get_unique_id():
@@ -1063,7 +1090,11 @@ func _server_tick(dt: float) -> void:
 		f.seq = _next_seq
 		_next_seq += 1
 		_local_effects(_run_server_input(local_player, f, dt, float(_tick)))
+	if costing:
+		_lap("players")
 	_run_bots(dt)
+	if costing:
+		_lap("bots")
 	_tick_vehicles(dt)
 	_tick += 1
 	for pid: int in _pickups.keys():
@@ -1072,6 +1103,8 @@ func _server_tick(dt: float) -> void:
 			_rpc_pickup_remove.rpc(pid)
 	# (In every mode: it was the combat operation's only.)
 	_walk_over_ammo()
+	if costing:
+		_lap("vehicles, pickups")
 	if tdm:
 		var started := tdm.tick(dt)
 		_tick_zone(dt, started)
@@ -1104,6 +1137,8 @@ func _server_tick(dt: float) -> void:
 				else:
 					p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
 		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
+	if costing:
+		_lap("match, history")
 	if townsfolk:
 		var bodies := PackedVector3Array()
 		for id in players:
@@ -1111,6 +1146,8 @@ func _server_tick(dt: float) -> void:
 		townsfolk.tick(dt, bodies)
 		if _tick % Townsfolk.SEND_EVERY == 0:
 			_rpc_npcs.rpc(_tick, townsfolk.snapshot())
+	if costing:
+		_lap("townsfolk")
 	for t in _targets:
 		if not t[2]:
 			t[3] -= dt
@@ -1132,6 +1169,9 @@ func _server_tick(dt: float) -> void:
 				cars.append((vehicles[vid] as Vehicle).to_array())
 			_rpc_vehicles.rpc(cars)
 		_update_target_visuals()
+	if costing:
+		_lap("snapshots")
+		cost["ticks"] = int(cost.get("ticks", 0)) + 1
 
 
 ## Simulates one input frame on the server and resolves any shots it fired.

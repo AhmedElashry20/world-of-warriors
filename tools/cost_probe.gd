@@ -15,6 +15,7 @@ func _run() -> void:
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
 	await get_tree().create_timer(20.0).timeout
+	r.cost.clear()
 	var sums := {"process": 0.0, "physics": 0.0, "draws": 0.0, "objects": 0.0, "prims": 0.0}
 	var frames := 0
 	var t := 0.0
@@ -29,4 +30,10 @@ func _run() -> void:
 		sums["prims"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 	print("COST players %d: %.1f fps, process %.2f ms, physics %.2f ms, draw calls %.0f, objects %.0f, primitives %.0fk" % [r.players.size(), frames / t,
 		sums["process"] / frames, sums["physics"] / frames, sums["draws"] / frames, sums["objects"] / frames, sums["prims"] / frames / 1000.0])
+	var ticks := maxi(int(r.cost.get("ticks", 1)), 1)
+	var parts := []
+	for k: String in r.cost:
+		if k != "ticks":
+			parts.append("%s %.2f" % [k, float(r.cost[k]) / ticks / 1000.0])
+	print("COST server tick (ms each, %d ticks): %s" % [ticks, ", ".join(parts)])
 	get_tree().quit()
