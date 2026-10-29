@@ -126,6 +126,17 @@ var _lit_on := false
 static var _glow: StandardMaterial3D
 var _kick := Vector3.ZERO
 var _kick_vel := Vector3.ZERO
+## The hands' slower answer to a shot, on a softer spring that overshoots a little and settles:
+## the muzzle climbing, turning a little aside and the weapon rolling, a little different each
+## shot, building up through a burst (rotation: pitch, yaw, roll) and the weapon pushed a little
+## aside and up (position). The fast kick alone, the same every shot and only up and back, read
+## as "artificial" to the owner.
+var _drift := Vector3.ZERO
+var _drift_vel := Vector3.ZERO
+var _drift_pos := Vector3.ZERO
+var _drift_pos_vel := Vector3.ZERO
+const DRIFT_STIFF := 140.0
+const DRIFT_DAMP := 15.0
 var _sway := Vector2.ZERO
 var _look_delta := Vector2.ZERO
 ## The body's movement in its own frame, smoothed (m/s); the landing spring (metres down, and its
@@ -324,7 +335,10 @@ func add_look(delta: Vector2) -> void:
 ## One of our shots: recoil spring kick plus the muzzle flash.
 func fire(data: WeaponData, ads: float) -> void:
 	var k := lerpf(1.0, 0.45, ads)
-	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * 60.0, data.kick_back * 60.0) * k
+	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0), data.kick_back * randf_range(50.0, 62.0)) * k
+	var r := deg_to_rad(data.kick_rot)
+	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k
+	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	_flash_t = 0.05
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
@@ -378,8 +392,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var left := minf(dt, 0.1)
 	while left > 0.0:
 		var h := minf(left, SPRING_STEP)
-		_kick_vel += (-_kick * 600.0 - _kick_vel * 38.0) * h
+		_kick_vel += (-_kick * 480.0 - _kick_vel * 34.0) * h
 		_kick += _kick_vel * h
+		_drift_vel += (-_drift * DRIFT_STIFF - _drift_vel * DRIFT_DAMP) * h
+		_drift += _drift_vel * h
+		_drift_pos_vel += (-_drift_pos * DRIFT_STIFF - _drift_pos_vel * DRIFT_DAMP) * h
+		_drift_pos += _drift_pos_vel * h
 		_land_vel += (-_land * 260.0 - _land_vel * 24.0) * h
 		_land += _land_vel * h
 		left -= h
@@ -406,6 +424,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
 	rotation.x += _land * 2.5 * steady
+	# The hands' slower answer to the shots (less through the sight, where the eye holds it).
+	rotation += _drift * lerpf(1.0, 0.5, ads)
+	position += _drift_pos * lerpf(1.0, 0.35, ads)
 	# Magazine drops out in the first half of the reload and seats in the second; the left hand
 	# goes with it.
 	var mag_out := clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0

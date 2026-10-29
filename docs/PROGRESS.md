@@ -5018,3 +5018,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - A Riyadh team match each way: "Victory" over the rooftop, "Defeat" over the ruined street (5-1, 1-5). A 0-0 run, a draw, showed none.
 - Shot `docs/shots/results_win_lose.png`.
 - Tests: unit 165/0, MATCH 30/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
+
+### Oct 29 — Firing feels natural: a second, softer recoil; the phone measured again
+
+- **"When I shoot, the hands' movement feels artificial."** The first-person weapon answered each shot with one stiff spring (back and muzzle up, returning in about 0.12 s), identical every shot, nothing sideways and no roll.
+  - `tools/recoil_strip.gd` traced it through the real `Viewmodel.update_pose`: the same 0.023 / 0.036 / 0.037 m back, again and again, the turn only in pitch.
+- **Now two layers:**
+  - **the fast kick**, a little softer (stiffness 480, was 600) and a little different each shot (its strength ±12%);
+  - **the hands' slower answer** (`_drift`, `_drift_pos`), on a softer spring that overshoots a little and settles (stiffness 140, damping 15): the muzzle climbing, turning a little aside and the weapon rolling, each shot's share drawn at random; the weapon pushed a few mm aside and up. Half of it through the sight (a third of the push).
+  - Traced: through a 10-a-second burst the muzzle climbs 0.11 → 0.14 rad, turns 0.13 → 0.146, rolls 0.084 → 0.068, the weapon shifts 1–2 mm; after it, it settles with a small overshoot (pitch 0.038 against 0.040 at rest).
+  - The trace's pictures show the stand-in player's body before the camera, so the numbers are the check. The real check is the owner's hands: on his phone.
+- **Phone** (the owner's Infinix, reconnected; his settings — changed by him since, MD5 c6c3… — backed up and put back the same):
+  - the build with everything to here installed (495 MB: +34 MB for the five new videos, the plane, the icons);
+  - Riyadh team match, medium: 4 against 4 **23.8 fps** (22.5 before the bot changes), 10 against 10 **15.1 fps** (13.1–16.1 before, by the phone's warmth). 29–30 °C.
+  - Both screenshots in the match, the owner's icons on the buttons (`docs/shots/phone_icons_10v10_4v4.png`).
+  - 20 players stays out of reach for now.
+- Tests: unit 165/0, FIRE MODE 11/0, autoplay with --wow-touch PASS. Viewmodel only; the full suite ran on the code before it.
