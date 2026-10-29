@@ -30,6 +30,10 @@ static var _dressed := {}
 ## per piece. Returns the pieces put on.
 static func wear(nimr: Node3D) -> Array[Node3D]:
 	var out: Array[Node3D] = []
+	# (perf_off "gear": none, for measuring what it costs a phone.)
+	var settings: Node = nimr.get_tree().root.get_node_or_null("Settings") if nimr.is_inside_tree() else null
+	if settings and "gear" in settings.perf_off:
+		return out
 	var skel: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
 	for p: Dictionary in PIECES:
 		if not ResourceLoader.exists(p["path"]) or skel.find_bone(p["bone"]) < 0:

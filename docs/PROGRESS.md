@@ -5053,3 +5053,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/gear_backpack_kneepads.png`. Credits in CREDITS.md and ASSETS.md.
 - Tests: unit 165/0, MATCH 30/0, OP 48/0, KILLCAM 10/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, BOT 9/0, MOVEMENT 31/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
 - Not yet measured on the phone: three more meshes a soldier.
+- **Measured on the phone** (`perf_off "gear"` new), 4 against 4, Riyadh, medium, one session, 31–33 °C:
+  - with the gear 20.1 fps, without 20.0, with again 23.6.
+  - The gear's cost is below the run-to-run spread (which here was 3.5 fps). The build is on the phone.
+  - The owner's settings put back the same (MD5 c6c3…).
