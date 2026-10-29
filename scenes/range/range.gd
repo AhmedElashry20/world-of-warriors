@@ -3608,7 +3608,7 @@ func _footsteps() -> void:
 		# Back on the ground after a jump, a drop or a dive: a thump and a cloud of sand.
 		if p.alive and s[2] > LANDING_FALL and moved <= 2.0:
 			var land_hard := _ground_hard(pos)
-			_fx.step(pos, land_hard, 0.0 if p != local_player else -6.0)
+			_fx.step(pos, land_hard, 0.0 if p != local_player else -6.0, _indoors(pos))
 			_fx.dust(pos, clampf(s[2] / 6.0, 0.8, 1.6) * (0.4 if land_hard else 1.0), p.velocity, dust_light(pos))
 		s[2] = 0.0
 		if not p.alive or moved > 2.0:
@@ -3620,6 +3620,7 @@ func _footsteps() -> void:
 			continue
 		s[1] -= stride
 		var hard := _ground_hard(pos)
+		var indoor := _indoors(pos)
 		# Running in sand kicks a little of it up.
 		if not hard and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
 			_fx.dust(pos, 0.75 if p.sprinting else 0.5, p.velocity * 0.5, dust_light(pos))
@@ -3628,7 +3629,12 @@ func _footsteps() -> void:
 		# under the camera, well inside the steps' unit size, where the 3D voice boosts them.)
 		if p == local_player:
 			db -= 18.0
-		_fx.step(pos, hard, db)
+		_fx.step(pos, hard, db, indoor)
+
+
+## Inside a house (CityMap.indoors); only a city district has them.
+func _indoors(pos: Vector3) -> bool:
+	return map is CityMap and (map as CityMap).indoors(pos)
 
 
 ## How brightly sand thrown up at `pos` is lit: the sun's strength, much less where a wall or roof

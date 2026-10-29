@@ -102,3 +102,4 @@ Procedural houses, town wall, stalls, terrain, grass, effects and the synthesise
 effects (reload, hit markers, impacts, near-miss cracks) were made for World of Warriors.
 
 | Footsteps: boots on stone (`assets/audio/footsteps/footstep_boots_*`) | congusbongus, derived from swuing's "footstep-concrete.wav" (https://freesound.org/people/swuing/sounds/38873/) | "Footsteps on different surfaces", OpenGameArt | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) | |
+| Footsteps: boots on tile (`assets/audio/footsteps/footstep_tile_*`) | congusbongus, derived from swuing's "footstep-concrete.wav" and ceberation's "Squeaky footstep.wav" (https://freesound.org/people/ceberation/sounds/235524/) | "Footsteps on different surfaces", OpenGameArt | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) | |

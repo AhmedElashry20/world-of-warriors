@@ -4912,3 +4912,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Not yet measured on the phone:** it was unplugged before the measure (adb: no devices). To do when it is back.
 - Tests: unit 165/0, BOT 9/0, CITY 249/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, OP 47/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0,
   DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, CP amman / deira / riyadh_olaya 10/0 each; autoplay with --wow-touch PASS.
+
+### Oct 29 — Footsteps on tile inside the houses
+
+- **`CityMap.indoors(pos)`:** within a building's footprint with a ceiling over it (a ray up 6 m), so on a roof is outside. `RangeFx.step(..., indoor)` plays "Footsteps on different surfaces" boots on tile there (nine takes, CC-BY 3.0, congusbongus from swuing and ceberation; credited); landings too.
+- **First try wrong:** indoors was asked only on hard ground, and the houses' floors stand on the sand, so a walk in a Riyadh house played sand. Now asked everywhere.
+- **Live `tools/step_check.gd`** (`--wow-step-check`), 4 s walking each:
+  - Riyadh: a house's room 8 tile steps, the street 11 sand;
+  - Cairo: 9 tile, 10 sand.
+- **City test:** indoors in every open house's room, outdoors in the first 60 street points and on every roof spot, in every city with open houses (Riyadh 30/60/17 … Deira 39/60/0); 258 checks.
+- **Tests:** unit 165/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0; autoplay with --wow-touch PASS.
+  - CP 10/11 in the suite: "bots make their way to the landmark", nearest bot 15 m with 152 s for a 220 m walk.
+  - Run again alone twice: 11/0 both (7 m with 163 s for 239 m; 7 m with 208 s for 321 m). The walk changes with each run's landmark. Flaky, to watch; not from this change (no bot code touched).
+- Shot `docs/shots/footsteps_stone_tile.png` (boots on stone, amber; on tile, blue).

@@ -550,8 +550,8 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 
 
 ## One footstep at `at`: sand or stone, at the given loudness.
-func step(at: Vector3, hard: bool, volume_db: float) -> void:
-	var s: AudioStream = _sounds.get(step_sound(hard))
+func step(at: Vector3, hard: bool, volume_db: float, indoor := false) -> void:
+	var s: AudioStream = _sounds.get(step_sound(hard, indoor))
 	if s == null:
 		return
 	var v := _steps[_step_i]
@@ -561,7 +561,8 @@ func step(at: Vector3, hard: bool, volume_db: float) -> void:
 	v.volume_db = volume_db
 	v.pitch_scale = randf_range(0.92, 1.08)
 	v.play()
-	played["step_stone" if hard else "step_sand"] = played.get("step_stone" if hard else "step_sand", 0) + 1
+	var heard := "step_tile" if indoor else ("step_stone" if hard else "step_sand")
+	played[heard] = played.get(heard, 0) + 1
 
 
 ## Every sound in SOUND_DIRS by name (file name without extension).
@@ -584,7 +585,10 @@ static func gunshot_sound(kind: String, distance: float) -> String:
 ## Which recording a footstep uses: concrete on stone; on sand, the crunch of snow played lower.
 ## (The owner's download, "Footsteps on different surfaces": boots on stone, CC-BY 3.0, nine; gravel
 ## on sand and earth, CC0, ten. Kenney's concrete and snow before.)
-static func step_sound(hard: bool) -> String:
+## Indoors (a house's floor, under its ceiling): boots on tile, CC-BY 3.0, nine.
+static func step_sound(hard: bool, indoor := false) -> String:
+	if indoor:
+		return "footstep_tile_%03d" % (randi() % 9)
 	return "footstep_boots_%03d" % (randi() % 9) if hard else "footstep_gravel_%03d" % (randi() % 10)
 
 

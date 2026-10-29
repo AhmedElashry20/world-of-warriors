@@ -93,6 +93,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `assets/audio/footsteps/*.ogg` | Recorded footsteps: concrete, snow (used for sand, pitched down), wood | Kenney "Impact Sounds" 1.0, CC0, https://kenney.nl/assets/impact-sounds (licence file in the folder) |
 | `assets/audio/footsteps/footstep_boots_*.ogg` | Boots on stone (used on every hard surface), from "Footsteps on different surfaces" (OpenGameArt), downloaded by the owner 2026-10-29 | congusbongus, derived from "footstep-concrete.wav" by swuing (freesound 38873); CC-BY 3.0 (LICENSE-boots.txt) |
 | `assets/audio/footsteps/footstep_gravel_*.ogg` | Gravel (used on sand and earth), same pack | congusbongus, derived from Ali_6868's "Gravel Footsteps" pack (freesound); CC0 (LICENSE-gravel.txt) |
+| `assets/audio/footsteps/footstep_tile_*.ogg` | Boots on tile (inside the houses), same pack, 2026-10-29 | congusbongus, derived from "footstep-concrete.wav" by swuing and "Squeaky footstep.wav" by ceberation (freesound 235524); CC-BY 3.0 (LICENSE-tile.txt) |
 | `assets/audio/weapons/*.wav` (the rest) | Dry fire, magazine out/in, bolt, hit markers, kill confirm, impacts, near-miss cracks | Synthesised by `tools/audio/make_weapon_sounds.py` (numpy), our own; to be replaced by recordings |
 | First-person rifle, hands, practice targets, tracers, muzzle flash, bullet holes | Built in code (`scenes/range/viewmodel.gd`, `range_fx.gd`, `range.gd`) | Placeholder geometry; replace with a rigged first-person rifle and arms. |
 

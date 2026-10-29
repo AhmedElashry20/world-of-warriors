@@ -301,6 +301,7 @@ func _run() -> void:
 			prev = q
 		check(r.size() >= 2 and crossings <= 12, "%s: a route across the district follows the streets (%d corners, %.0f m, %d m more than 1 m inside a building)" % [name, r.size(), length, crossings])
 		_townsfolk_take_shelter(c, name)
+		_indoors(c, name)
 		await _tpp_by_wall(c, name)
 		_furniture_in_rooms(c, name)
 		_place_names(c, name)
@@ -710,3 +711,28 @@ func _walk_route(c: Node, spot: Dictionary) -> Vector3:
 	var at: Vector3 = walker2.global_position
 	walker2.queue_free()
 	return at
+
+
+## Indoors (footsteps on tile): in an open house's room, yes; in the street, no; on a roof, no.
+func _indoors(c: Node, name: String) -> void:
+	var rooms := 0
+	var inside := 0
+	var roofs := 0
+	var roof_out := 0
+	for hs: Dictionary in c.house_spots:
+		var at: Vector3 = hs["to"]
+		if hs.get("roof", false):
+			roofs += 1
+			roof_out += 0 if c.indoors(at) else 1
+		elif hs.get("room", false):
+			rooms += 1
+			inside += 1 if c.indoors(at) else 0
+	var streets := mini((c.waypoints as Array).size(), 60)
+	var street_out := 0
+	for i in streets:
+		street_out += 0 if c.indoors(c.waypoints[i]) else 1
+	if rooms == 0:
+		print("  (%s: no open house rooms)" % name)
+		return
+	check(inside == rooms and street_out == streets and roof_out == roofs,
+		"%s: indoors in every house room (%d of %d), outdoors in the streets (%d of %d) and on the roofs (%d of %d)" % [name, inside, rooms, street_out, streets, roof_out, roofs])

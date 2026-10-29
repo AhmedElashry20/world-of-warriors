@@ -3807,6 +3807,15 @@ func _in_a_car(p: Vector2, margin: float) -> bool:
 	return false
 
 
+## Inside a house: within a building's footprint with a ceiling over `pos` (on its roof is
+## outside). Footsteps there sound on tile.
+func indoors(pos: Vector3) -> bool:
+	if not _in_building(Vector2(pos.x, pos.z)):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.4, 0), pos + Vector3(0, 6.0, 0), 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func _in_building(p: Vector2) -> bool:
 	for e: Array in _near(p):
 		if (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
