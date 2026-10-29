@@ -5264,3 +5264,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The air-conditioner units were already on the walls (`_clutter`), drawn within 30 m. Each is about 13 k triangles, so they are left at that range.
 - Highest tier: main street 33.0 fps, unchanged.
 - Tests: unit 165/0, CITY 258/0 (stairs, roofs and doors with the new heights), NET 67/0, OP 48/0, MATCH 30/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Graphics step 4 (ground), first part: the paving's repeat broken up, sand and stains
+
+- **The owner's ground list:**
+  - decals (stains, cracks, sand on the paving);
+  - break up the paving's repeat;
+  - props (cars, barrels, sandbags, lamp posts) spread over the streets and squares, not in one place.
+- **`scenes/maps/ground.gdshader`, through `MapKit.ground()`**, for the ground, the paving and the roads. They were a standard triplanar material repeating every 2-4 m. Now:
+  - **Repeat broken up:** the set is sampled twice, the second time turned 37° and 1.37× larger, and a slow noise (some 12 m patches) chooses between them.
+  - **Colour:** broad patches 12% darker to 8% lighter, some warmer.
+  - **Sand:** in patches and first in the paving's low parts (its joints), from the set's own brightness. Sand smooths the normal map and the shine.
+  - **Stains:** small dark blots. Oil-dark on the roads (0.7), damp on the paving (0.35), few on bare ground (0.2).
+  - Faces are flat, so the normal map is turned into world space with a fixed frame and needs no tangents.
+- **Settings:**
+  - paving: sand 0.55, stains 0.35;
+  - roads: sand 0.3, stains 0.7;
+  - the ground: sand 0.4 where it is paved (none on bare sand), stains 0.2.
+- Shot `docs/shots/ground_before_after.png` (top before, bottom after, the main street's paving).
+- Highest tier: main street 33.0 → 34.7 fps. No extra cost: the two samples replaced the triplanar's three.
+- Tests: unit 165/0, CITY 258/0, NET 67/0, OP 48/0, MATCH 30/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

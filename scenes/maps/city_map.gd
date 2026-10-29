@@ -441,7 +441,9 @@ func _ground() -> void:
 	plane.size = Vector2(_half.x * 2.0 + 40.0, _half.y * 2.0 + 40.0)
 	mi.mesh = plane
 	var ground := _style_materials()["ground"] as String
-	mi.material_override = MapKit.pbr(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k")
+	# (Its repeat broken up and stained here and there: MapKit.ground. Sand on paved ground.)
+	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
+		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
 	add_child(mi)
 
 
@@ -2606,8 +2608,9 @@ func _walls() -> void:
 ## Streets as flat strips at their real widths, a few centimetres over the ground: paving for
 ## main and pedestrian streets, packed earth for lanes in the old styles.
 func _streets() -> void:
-	var paved := MapKit.pbr("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72))
-	var road := MapKit.pbr("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42))
+	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
+	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35)
+	var road := MapKit.ground("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42), 0.3, 0.7, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)

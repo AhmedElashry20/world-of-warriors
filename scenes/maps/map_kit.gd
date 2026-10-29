@@ -123,6 +123,29 @@ static func wear_noise() -> NoiseTexture2D:
 	return _wear
 
 
+## The ground's and streets' material (scenes/maps/ground.gdshader): a Poly Haven set laid flat,
+## its repeat broken up, with `sand` (0-1) drifted over it and `stains` (0-1) of `stain` colour.
+static func ground(set_name: String, metres: float, res := "1k", tint := Color.WHITE, sand := 0.0, stains := 0.0, stain := Color(0.32, 0.29, 0.26)) -> ShaderMaterial:
+	var key := "ground/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, sand, stains, stain]
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/maps/ground.gdshader")
+	for map: String in ["diff", "nor_gl", "rough"]:
+		var path := MobileRes.pick(TEXTURES % [set_name, set_name, map, res])
+		if ResourceLoader.exists(path):
+			m.set_shader_parameter({"diff": "albedo_tex", "nor_gl": "normal_tex", "rough": "rough_tex"}[map], load(path))
+	m.set_shader_parameter("sand_tex", load(MobileRes.pick("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg")))
+	m.set_shader_parameter("noise_tex", wear_noise())
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("metres", metres)
+	m.set_shader_parameter("sand_amount", sand)
+	m.set_shader_parameter("stain_amount", stains)
+	m.set_shader_parameter("stain_color", stain)
+	_material_cache[key] = m
+	return m
+
+
 ## World-aligned PBR material from a Poly Haven texture set (cached).
 static func pbr(set_name: String, metres: float, res := "1k", tint := Color.WHITE) -> StandardMaterial3D:
 	var key := "%s/%s/%s/%s" % [set_name, metres, res, tint]
