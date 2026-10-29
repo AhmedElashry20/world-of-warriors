@@ -1730,7 +1730,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 		if i == longest and kind != "mosque" and not open_door:
-			_opening(st, a + dir * (edge * 0.5), dir, out, 1.3, 0.0, 2.3, Color(0.3, 0.2, 0.12))
+			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
 			_door_leaf(st, mid, dir, out)
 		# Najdi: a row of small triangular vents under the roof.
@@ -2397,11 +2397,61 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 			st.set_color(wood)
 			st.set_normal(n3 * side)
 			st.add_vertex(v)
-	# The frame: two jambs and a lintel, a hand's width wide, on the street face.
-	var frame := Color(0.78, 0.72, 0.6)
-	_opening(st, mid - dir * 0.66, dir, out, 0.12, 0.0, 2.42, frame)
-	_opening(st, mid + dir * 0.66, dir, out, 0.12, 0.0, 2.42, frame)
-	_opening(st, mid, dir, out, 1.44, 2.3, 0.12, frame)
+	_door_frame(st, mid, dir, out, 1.2, 2.3)
+
+
+## Wood for doors: the leaves and frames (old towns' doors are dark, weathered timber).
+const DOOR_WOOD := Color(0.36, 0.24, 0.13)
+const DOOR_FRAME := Color(0.27, 0.18, 0.1)
+
+
+## A doorway's wooden frame: jambs and a head standing DOOR_DEPTH out with their inside faces, and
+## the lintel beam over it running past both sides, as Najdi doors have (the owner asked for wooden
+## doors; the frame was a cream strip on the wall).
+const DOOR_DEPTH := 0.14
+func _door_frame(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, width: float, height: float) -> void:
+	var f := 0.12
+	var d := DOOR_DEPTH
+	var c := mid + out * d
+	_opening_at(st, c - dir * (width * 0.5 + f * 0.5), dir, out, f, 0.0, height, DOOR_FRAME)
+	_opening_at(st, c + dir * (width * 0.5 + f * 0.5), dir, out, f, 0.0, height, DOOR_FRAME)
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var o3 := Vector3(out.x, 0, out.y)
+	var hw := width * 0.5
+	var hh := height * 0.5
+	var inner := Vector3(mid.x, hh, mid.y) + o3 * d * 0.5
+	var shade := DOOR_FRAME.darkened(0.3)
+	_face(st, inner - d3 * hw, d3, Vector3.UP, d * 0.5, hh, shade)
+	_face(st, inner + d3 * hw, -d3, Vector3.UP, d * 0.5, hh, shade)
+	_face(st, inner - d3 * (hw + f), -d3, Vector3.UP, d * 0.5, hh, DOOR_FRAME)
+	_face(st, inner + d3 * (hw + f), d3, Vector3.UP, d * 0.5, hh, DOOR_FRAME)
+	# The lintel: a beam 0.2 m deep over the opening, 0.3 m past it each side, standing out a
+	# little further than the jambs.
+	var beam := Vector3(mid.x, height + 0.1, mid.y) + o3 * (d + 0.04) * 0.5
+	var bw := hw + f + 0.3
+	var bd := (d + 0.04) * 0.5
+	_face(st, beam + o3 * bd, o3, Vector3.UP, bw, 0.1, DOOR_WOOD)
+	_face(st, beam - Vector3.UP * 0.1, Vector3.DOWN, d3, bd, bw, shade)
+	_face(st, beam + Vector3.UP * 0.1, Vector3.UP, d3, bd, bw, DOOR_WOOD.lightened(0.1))
+	_face(st, beam - d3 * bw, -d3, Vector3.UP, bd, 0.1, DOOR_FRAME)
+	_face(st, beam + d3 * bw, d3, Vector3.UP, bd, 0.1, DOOR_FRAME)
+
+
+## A shut wooden door in its frame: upright planks in two tones with dark seams, two cross
+## battens and an iron ring, set back in the doorway.
+func _wood_door(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, width: float, height: float) -> void:
+	var planks := 5
+	var pw := width / planks
+	for k in planks:
+		var at := mid + dir * (-width * 0.5 + pw * (k + 0.5)) + out * 0.03
+		var tone := DOOR_WOOD if k % 2 == 0 else DOOR_WOOD.darkened(0.12)
+		_opening_at(st, at, dir, out, pw - 0.02, 0.0, height, tone)
+		if k > 0:
+			_opening_at(st, mid + dir * (-width * 0.5 + pw * k) + out * 0.025, dir, out, 0.025, 0.0, height, DOOR_WOOD.darkened(0.5))
+	for y: float in [0.45, height - 0.55]:
+		_opening_at(st, mid + out * 0.05, dir, out, width - 0.1, y, 0.1, DOOR_WOOD.darkened(0.25))
+	_opening_at(st, mid + dir * (width * 0.28) + out * 0.06, dir, out, 0.09, 1.05, 0.09, Color(0.12, 0.11, 0.1))
+	_door_frame(st, mid, dir, out, width, height)
 
 
 ## A window's frame: four strips round the opening, standing a little further out than the glass,
@@ -2435,13 +2485,13 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 	var hh := height * 0.5
 	_face(st, mid - d3 * hw, d3, Vector3.UP, deep, hh, reveal)
 	_face(st, mid + d3 * hw, -d3, Vector3.UP, deep, hh, reveal)
-	_face(st, mid + Vector3.UP * hh, Vector3.DOWN, d3, hw, deep, reveal)
-	_face(st, mid - Vector3.UP * hh, Vector3.UP, d3, hw, deep, reveal.lightened(0.15))
+	_face(st, mid + Vector3.UP * hh, Vector3.DOWN, d3, deep, hw, reveal)
+	_face(st, mid - Vector3.UP * hh, Vector3.UP, d3, deep, hw, reveal.lightened(0.15))
 	var edge := Vector3(at.x, y0 + height * 0.5, at.y) + o3 * d * 0.5
 	_face(st, edge - d3 * (hw + f), -d3, Vector3.UP, d * 0.5, hh + f, col)
 	_face(st, edge + d3 * (hw + f), d3, Vector3.UP, d * 0.5, hh + f, col)
-	_face(st, edge + Vector3.UP * (hh + f), Vector3.UP, d3, hw + f, d * 0.5, col)
-	_face(st, edge - Vector3.UP * (hh + f), Vector3.DOWN, d3, hw + f, d * 0.5, col)
+	_face(st, edge + Vector3.UP * (hh + f), Vector3.UP, d3, d * 0.5, hw + f, col)
+	_face(st, edge - Vector3.UP * (hh + f), Vector3.DOWN, d3, d * 0.5, hw + f, col)
 	# The ledge under it: its top face, standing out past the surround.
 	var lo := at - dir * (width * 0.5 + 0.12)
 	var ro := at + dir * (width * 0.5 + 0.12)
@@ -2455,7 +2505,7 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 		st.add_vertex(v)
 
 
-## A rectangle facing `n`, centred at `centre`: `half_u` along `u`, `half_r` across it.
+## A rectangle facing `n`, centred at `centre`: `half_u` along `u`, `half_r` along n x u (across it).
 func _face(st: SurfaceTool, centre: Vector3, n: Vector3, u: Vector3, half_r: float, half_u: float, col: Color) -> void:
 	# Wound to face `n` (as _opening_at's: across = n x u).
 	var across := n.cross(u).normalized() * half_r

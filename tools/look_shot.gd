@@ -3,7 +3,8 @@ extends Node
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-look-shots=<dir>[,name]
 ## look_<name>_street.png down the open street where a Riyadh match first puts you (towards the
 ## old town's walls and the sky), look_<name>_back.png the other way, look_<name>_lane.png into a
-## lane, look_<name>_wall.png 6 m from a house's door wall (windows and door close up).
+## lane, look_<name>_wall.png 6 m from a house's door wall (windows and door close up),
+## look_<name>_door.png 5 m from a shut house's door.
 
 const VIEWS := {"riyadh": [["street", Vector3(-178.9, 0.0, -166.6), -133.0], ["back", Vector3(-178.9, 0.0, -166.6), 47.0],
 	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]]}
@@ -47,6 +48,37 @@ func _run() -> void:
 		var at := (wa + wb) * 0.5 + Vector2(wd.y, -wd.x) * 6.0
 		var to := (wa + wb) * 0.5 - at
 		views.append(["wall", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
+	# A shut house's door (on its longest wall, see CityMap._facade), 5 m out: the first one in
+	# the fighting area whose door wall is free.
+	if city:
+		for b: Dictionary in city.data["buildings"]:
+			if b["kind"] != "house" or float(b["height"]) < 4.0:
+				continue
+			var poly := CityMap._poly(b["poly"])
+			if poly.size() != 4:
+				continue
+			var c := (poly[0] + poly[2]) * 0.5
+			if city.entered.any(func(e: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(c, e)):
+				continue
+			var best := 0
+			for i in 4:
+				if poly[i].distance_to(poly[(i + 1) % 4]) > poly[best].distance_to(poly[(best + 1) % 4]):
+					best = i
+			var wa := poly[best]
+			var wb := poly[(best + 1) % 4]
+			if Geometry2D.is_polygon_clockwise(poly):
+				var t := wa
+				wa = wb
+				wb = t
+			var wd := (wb - wa).normalized()
+			var mid := (wa + wb) * 0.5
+			var at := mid + Vector2(wd.y, -wd.x) * 5.0
+			if city._in_building(at) or city._in_building(mid + Vector2(wd.y, -wd.x) * 1.2) \
+					or at.distance_to(Vector2(-178.9, -166.6)) > 150.0:
+				continue
+			var to := mid - at
+			views.append(["door", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
+			break
 	for v: Array in views:
 		me.global_position = v[1]
 		yaw[0] = deg_to_rad(v[2])

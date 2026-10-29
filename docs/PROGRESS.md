@@ -5240,3 +5240,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - turned round 57.0 → 52.3; lane 88.3 → 83.7; the close wall 55.7 → 52.0.
   - Thousands of windows across the district each have 13 faces now, against 5 before.
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Buildings, second part: wooden doors; the windows' head and sill put right
+
+- **Wooden doors** (the owner's list). The shut houses' door was a flat brown rectangle; the open houses' doorway had a cream strip for a frame.
+  - **`_wood_door`:** five upright planks in two tones with dark seams, two cross battens, an iron ring.
+  - **`_door_frame`:** jambs standing `DOOR_DEPTH` (0.14 m) out with their inside faces, and over the doorway a lintel beam running 0.3 m past both sides, as Najdi doors have. Also round the open houses' doorways (`_door_leaf`).
+  - `DOOR_WOOD` and `DOOR_FRAME` are dark weathered timber.
+- **A mistake in yesterday's recessed windows, found while looking at the door:** the window's head, sill and the top and bottom of its surround had their two sizes swapped. Each was a narrow strip standing about 0.4 m out from the wall instead of a 0.16 m-deep strip along it, seen as a dark slab over some windows. Put right (`_face` arguments), and the same in the door's beam.
+- **`tools/look_shot.gd`, a fifth view `door`:** 5 m from a shut house's door (the first four-cornered house of 4 m or more, near the street view, whose door wall is free).
+- **Shots:** `docs/shots/buildings_doors_before_after.png`. Top: a shut house's door, before | after. Bottom: an open house's doorway, before | after.
+- **Cost, highest tier:** main street 33.0 fps (1,157 k triangles); the shut door's view 31.0 → 30.3.
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
