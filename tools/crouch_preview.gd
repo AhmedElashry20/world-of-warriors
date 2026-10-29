@@ -1,7 +1,8 @@
 extends SceneTree
 ## A soldier (NIMR, armed) walking crouched, from the side at four moments half a second apart, for
 ## the crouch walk (Quaternius's clip baked by tools/bake_ual.gd, or the walk lowered without it):
-##   godot --path . --resolution 1280x480 --script res://tools/crouch_preview.gd -- <out.png> [speed m/s]
+##   godot --path . --resolution 1280x480 --script res://tools/crouch_preview.gd -- <out.png> [speed m/s] [slide]
+## With "slide": sliding (SoldierModel.slide 1) instead of walking crouched.
 
 
 func _initialize() -> void:
@@ -12,6 +13,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0]
 	var speed := float(args[1]) if args.size() > 1 else 1.4
+	var sliding := args.size() > 2 and args[2] == "slide"
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
@@ -44,6 +46,8 @@ func _run() -> void:
 		await process_frame
 		var dt := 1.0 / 60.0
 		t += dt
+		if sliding and "slide" in model:
+			model.slide = 1.0
 		model.animate(speed, 1.0, 0.0)
 		if t > 1.0 and fmod(t - 1.0, 0.5) < dt:
 			await RenderingServer.frame_post_draw

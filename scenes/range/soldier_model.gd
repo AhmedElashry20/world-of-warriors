@@ -22,7 +22,8 @@ const CLIPS := "res://assets/characters/animations/%s.fbx"
 ## download) by tools/bake_ual.gd: name -> file. Their "speed" meta is the ground speed their feet
 ## step at.
 const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res",
-	"drive": "res://assets/characters/animations/ual/drive.res", "sit": "res://assets/characters/animations/ual/sit_idle.res"}
+	"drive": "res://assets/characters/animations/ual/drive.res", "sit": "res://assets/characters/animations/ual/sit_idle.res",
+	"slide": "res://assets/characters/animations/ual/slide.res"}
 ## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
 ## crowd does not move in step.
 const CIVILIAN := {
@@ -115,6 +116,9 @@ var _ik: TwoBoneIK3D
 const CROUCH_DROP := 0.32
 ## The crouch walk clip's own ground speed (0: no such clip; the walk lowered instead).
 var _crouch_walk_speed := 0.0
+## How far into a slide (0..1, eased by the player), and whether the slide clip is there.
+var slide := 0.0
+var _has_slide := false
 var _crouch_step: CrouchStep
 var _leg_ik: TwoBoneIK3D
 ## Physical bones, built on the first death.
@@ -336,11 +340,14 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	else:
 		_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
 		_crouch_walk(crouch * moving * CROUCH_DROP)
+	if _has_slide:
+		_tree.set("parameters/slide/blend_amount", slide)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
 		# The rifle drops with the body when crouching (or the hands reach up to it), and
-		# `counter_tilt` keeps it level when the whole model lies down (prone).
-		var base := Vector3(0.0, lerpf(1.4, 0.98, crouch), 0.0)
+		# `counter_tilt` keeps it level when the whole model lies down (prone). Sliding, the body
+		# leans back near the ground: the rifle comes down to its chest.
+		var base := Vector3(0.0, lerpf(lerpf(1.4, 0.98, crouch), 0.62, slide if _has_slide else 0.0), 0.0)
 		var low := -LOW_READY * (1.0 - ease(raised, -1.8))
 		_aim_pivot.rotation.x = lerpf(-LOW_READY, pitch, ease(raised, -1.8)) + counter_tilt
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
@@ -700,7 +707,18 @@ func _build_tree() -> void:
 		_crouch_walk_speed = float(_player.get_animation("soldier/crouch_walk").get_meta("speed", 0.75))
 	else:
 		bt.connect_node("crouch", 1, "crouch_clip")
-	bt.connect_node("output", 0, "crouch")
+	# Sliding (from a sprint): Quaternius's slide, over everything else.
+	if _player.has_animation("soldier/slide"):
+		var slide_clip := AnimationNodeAnimation.new()
+		slide_clip.animation = "soldier/slide"
+		bt.add_node("slide_clip", slide_clip, Vector2(400, 300))
+		bt.add_node("slide", AnimationNodeBlend2.new(), Vector2(600, 0))
+		bt.connect_node("slide", 0, "crouch")
+		bt.connect_node("slide", 1, "slide_clip")
+		bt.connect_node("output", 0, "slide")
+		_has_slide = true
+	else:
+		bt.connect_node("output", 0, "crouch")
 	_tree = AnimationTree.new()
 	_tree.tree_root = bt
 	_player.get_parent().add_child(_tree)

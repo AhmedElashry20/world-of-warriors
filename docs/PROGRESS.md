@@ -5465,3 +5465,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the local player is drawn too (the car is always watched from behind), their model made if they had none.
 - **`tools/ride_shot.gd` (`--wow-ride-shots`):** the local player gets in as the driver and a bot beside them, then shots from the driving camera and from the side. `docs/shots/riders_in_car.png`.
 - Tests: unit 165/0, NET 67/0 (cars and passengers), OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Sliding seen from outside: Quaternius's slide (library 2 baked too)
+
+- **Before:** a player sliding from a sprint was drawn as the crouch, which now means the crouch walk run at its fastest: legs stepping quickly, not a slide.
+- **`tools/bake_ual.gd` reads library 2 too.** Its Unreal-style bones (`pelvis`, `spine_01`, `thigh_l`, `upperarm_l`, `index_01_l`…) are found by the tool and mapped with their own table (`MAP_UE`, `AIM_UE`).
+- **Baked:**
+  - `slide` (Slide_Loop: on the back, feet forward);
+  - `throw` (OverhandThrow);
+  - `consume` (Consume).
+  - The last two are made for next (the grenade throw and the bandage seen from outside); not yet used.
+  - Checked on the Rocketbox body: `docs/shots/ual2_baked_clips.png`.
+- **`SoldierModel`:**
+  - the slide clip over everything else (the tree's last blend), by `slide` (0..1), which `NetPlayer` eases in and out at ×8 a second while `slide_left` > 0 (sent to every machine);
+  - the rifle's pivot comes down to 0.62 m with it, to the chest of a body lying back.
+- **Shot** `docs/shots/slide_before_after.png` (`tools/crouch_preview.gd ... 5.0 slide`): top before, crouch-walking at speed; bottom after, sliding on the back with the rifle forward.
+- **Not changed:** the hit box while sliding is the crouched one (head 1.0 m) for the slide's 0.5 s. The body drawn is lower (head about 0.6 m). To be lined up later, with a test, as the crouch was.
+- Tests: unit 165/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

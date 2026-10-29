@@ -646,6 +646,7 @@ func _process(dt: float) -> void:
 		var up := (weapon.ads > 0.3 or Time.get_ticks_msec() - shot_at < RAISED_FOR_MS) and not sprinting
 		_raised = move_toward(_raised, 1.0 if up or prone else 0.0, dt * (6.0 if up else 2.5))
 		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
+		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
