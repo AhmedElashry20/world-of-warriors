@@ -5495,3 +5495,28 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - unit (`test_weapon.test_hitboxes`): a shot at the drawn head is a head shot; the legs ahead are hit as the body; nothing where a crouched head would be;
   - MOVEMENT: a slide has its own stance; a snapshot carries it and the copy is drawn crouched, not standing.
 - Tests: unit 165/0 (three new slide checks), NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 33/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay keyboard PASS. Autoplay with --wow-touch: one run FAIL ("player moved 4.7 m", needs 6) while the owner's 1 GB push was uploading and loading the Mac; run again alone twice, PASS both (11.9 m).
+
+### Oct 30 — On main from here (the owner's division of the work); voice chat, step 1: the codec and the routing
+
+- **The work is divided** (`docs/HANDOFF_GRAPHICS.md`, "Who does what"):
+  - A second Claude, in the cloud, owns the look on the branch `graphics-pass`: light, sky, buildings, materials, ground, street props, drawing speed, the HUD and the minimap.
+  - This side owns the rest, on `main`.
+  - `main` was fast-forwarded to `stage-12-graphics` (310 commits, no conflict). The full tests passed on it, and it was pushed: `d68b013` on GitHub, with the handoff, 3,215 LFS files (976 MB at the tip).
+- **Voice chat (the owner: talk to the team and to everyone by voice), step 1: `core/net/voice_codec.gd` (`VoiceCodec`)**, plain code for the server and the tests:
+  - **Sound:** the microphone brought down to 8 kHz mono (`downsample`, a box filter, carrying the fraction between chunks) and coded in G.711 mu-law, a byte a sample: 8 KB/s a speaker, no library on any of the four platforms. Packets of `FRAME` (320 samples, 40 ms).
+  - **Routing (`route`):** the server decides who hears a packet.
+    - `TEAM`: the sender's team only. With no teams (free-for-all) it reaches nobody. A bad channel counts as team.
+    - `ALL`: everyone but the sender.
+    - Those who muted the sender are left out.
+    - `valid_packet` drops empty or over-long packets (no flooding).
+- **`tests/unit/test_voice.gd`, 5 tests:**
+  - mu-law round trip within 4% (sign kept);
+  - a 440 Hz tone at 48 kHz → 8 kHz → coded → decoded keeps its pitch (88 zero crossings in 0.1 s) and its loudness (peak 0.5-0.65);
+  - chunks downsample as one stream;
+  - routing by team, everyone, no teams, a stranger, mutes;
+  - packet sizes.
+- **Next:**
+  - step 2, the server's relay over the network, with a net test: a teammate hears, an enemy does not;
+  - step 3, the microphone. Android needs RECORD_AUDIO; the Mac would ask the owner for permission, so not without him.
+  - step 4, the buttons on the screen. The HUD is the other side's now, so the owner is asked first.
+- Tests: unit 170/0.
