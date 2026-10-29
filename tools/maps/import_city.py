@@ -56,6 +56,11 @@ CITIES = {
     # Levant's stone, as Damascus's).
     "amman": {"city": "Amman", "city_ar": "عمّان", "district": "Al-Balad", "district_ar": "وسط البلد",
               "bbox": (31.9480, 35.9300, 31.9560, 35.9410), "style": "damascene", "levels": 3, "strict_names": True},
+    # Deira, Dubai (2026-10-29, from the owner's GCC extract): the gold and spice souqs by the
+    # creek, close lanes of two- and three-floor Gulf shops and houses. (Kuwait's Al-Mubarakiya was
+    # tried first: 164 buildings only, with the seat of government and a court in it; not kept.)
+    "deira": {"city": "Dubai", "city_ar": "دبي", "district": "Deira", "district_ar": "ديرة",
+              "bbox": (25.2680, 55.2950, 25.2760, 55.3060), "style": "gulf", "levels": 3, "strict_names": True},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
@@ -246,6 +251,9 @@ def public_name(tags):
         return False
     names = " ".join(tags.get(k, "") for k in ("name", "name:en", "name:ar")).lower()
     if any(w in names for w in BUSINESS_WORDS):
+        return False
+    # A shop's advert in the name (Deira: "a mobile charger shop, 30 dirhams"): no prices, no shops.
+    if any(ch.isdigit() for ch in names) or any(w in names for w in ("محل", "درهم", "ريال", "جنيه", "دينار")):
         return False
     return ("historic" in tags or tags.get("tourism") in ("museum", "attraction") or tags.get("amenity") in PUBLIC_AMENITY
             or tags.get("building") in PUBLIC_BUILDING or tags.get("office") == "government" or "government" in tags)

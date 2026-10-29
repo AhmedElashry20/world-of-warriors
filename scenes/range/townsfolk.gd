@@ -74,7 +74,7 @@ func setup(is_server: bool, show: bool, streets: Array[Vector3], stalls: Array, 
 	_stalls = stalls
 	_benches = benches
 	_rng.seed = seed_value
-	if _server:
+	if _server and not streets.is_empty():
 		for i in COUNT:
 			var p: Vector3 = streets[_rng.randi() % streets.size()]
 			_people.append({

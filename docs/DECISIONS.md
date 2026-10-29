@@ -319,3 +319,5 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - **New districts:** from the country OpenStreetMap extracts he downloaded. One district of about a square kilometre per city, not his riyadh_pipeline's 60 km cities (tens of GB, terrain downloads, not phone-sized).
   - Not from the Israel-and-Palestine extract: places of a live war, in a war game.
 - **Amman's Al-Balad** (2026-10-29) is the first district I chose from his extracts: limestone souqs by the Roman theatre, 1.0 × 0.9 km.
+- **Deira, Dubai** (2026-10-29), from his GCC extract: the gold and spice souqs by the creek.
+  - Kuwait's Al-Mubarakiya was tried first and not kept: 164 buildings, with the seat of government (Seif Palace), a court and 17 mosques in it.

@@ -4793,3 +4793,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: CITY 228/0 (twelve cities), MATCH on amman 25/0, CP on amman 10/0 (103 s for a 131 m walk), unit 163/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0,
   OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, CP jeddah_hamra / riyadh_olaya / cairo_downtown 10/0 each; autoplay with --wow-touch PASS.
 - Shot `docs/shots/amman_balad.png` (the entry title "عمّان — وسط البلد"; a street of limestone houses).
+
+### Oct 29 — Deira (Dubai) from the owner's GCC extract; shop adverts kept out of names
+
+- **`deira`:** 753 buildings, 661 streets, 1107 × 884 m, style "gulf", 3 floors by default; cut in about 4 minutes from the 244 MB extract.
+  - The landmark in the fighting area is "the tower".
+  - Mosques never fought in (Al Futtaim, Al Iman, Al Zarooni, Saifee); Naif Market and the Women's museum keep their names.
+- **Kuwait's Al-Mubarakiya was cut and imported first, and not kept:** 164 buildings; Seif Palace (the seat of government) and a family court in the box; 17 of its named buildings mosques.
+- **`import_city.public_name`:** a name with a digit or a price or "محل" is not kept. Deira's map named a building with a phone-charger shop's advert and its price.
+- **run_city_tests:** the townspeople's shelter check took street points within 40 m of the fighting's middle, and Deira's middle is close lanes with none.
+  - Townsfolk.setup took a random one of none (modulo by zero; a script error, the checks still passing).
+  - The test now takes the dozen nearest. Townsfolk.setup places nobody when given no streets (the game gives every street point).
+- Tests: CITY 249/0 (thirteen cities), MATCH on deira 25/0, CP on deira 10/0 (168 s for a 248 m walk), unit 163/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0,
+  OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+- Shot `docs/shots/dubai_deira.png`. The mountains behind it are every map's backdrop: Dubai has none (to do).

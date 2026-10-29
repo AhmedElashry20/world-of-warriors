@@ -591,6 +591,11 @@ func _townsfolk_take_shelter(c: Node, name: String) -> void:
 	for w: Vector3 in c.waypoints:
 		if Vector2(w.x, w.z).distance_to(centre) < 40.0:
 			spots.append(w)
+	# (Deira's middle is a close block of lanes too narrow for street points: the dozen nearest.)
+	if spots.size() < 6:
+		var near: Array = (c.waypoints as Array).duplicate()
+		near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return Vector2(a.x, a.z).distance_to(centre) < Vector2(b.x, b.z).distance_to(centre))
+		spots.assign(near.slice(0, 12))
 	folk.setup(true, false, spots, [], [], 7)
 	folk.shelters = c.shelters()
 	for step in 60 * 5:
