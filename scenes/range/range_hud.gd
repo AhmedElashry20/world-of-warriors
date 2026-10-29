@@ -782,8 +782,19 @@ func _draw_scope(c: Vector2, size: Vector2) -> void:
 		var a1 := TAU * (i + 1) / seg
 		_crosshair.draw_colored_polygon(PackedVector2Array([c + Vector2.from_angle(a0) * r, c + Vector2.from_angle(a0) * wide,
 			c + Vector2.from_angle(a1) * wide, c + Vector2.from_angle(a1) * r]), Color.BLACK)
+	# The tube's rim round the lens: dark metal with its upper edge catching the light (the owner,
+	# against his Call of Duty pictures: the scope was a black mask with a thin cross).
+	for i in 5:
+		_crosshair.draw_arc(c, r + 2.0 + i * 2.5, 0.0, TAU, 96, Color(0.13 - i * 0.025, 0.13 - i * 0.025, 0.14 - i * 0.025), 2.6)
+	_crosshair.draw_arc(c, r + 1.5, PI * 1.08, PI * 1.92, 64, Color(0.42, 0.43, 0.45, 0.55), 1.5)
+	# The glass: a faint cool tint, then the shade inside the tube's edge.
+	_crosshair.draw_circle(c, r, Color(0.16, 0.3, 0.36, 0.06))
 	for i in 6:
 		_crosshair.draw_arc(c, r - 3.0 - i * 4.0, 0.0, TAU, 96, Color(0, 0, 0, 0.32 - i * 0.05), 4.0)
+	# A soft reflection on the lens, upper left, and a thin coloured fringe at its edge.
+	_crosshair.draw_arc(c, r * 0.82, PI * 1.12, PI * 1.38, 48, Color(1, 1, 1, 0.07), r * 0.06)
+	_crosshair.draw_arc(c, r * 0.9, PI * 1.2, PI * 1.3, 24, Color(1, 1, 1, 0.05), r * 0.025)
+	_crosshair.draw_arc(c, r - 1.0, 0.0, TAU, 96, Color(0.3, 0.55, 0.75, 0.18), 2.0)
 	var ink := Color(0.02, 0.02, 0.02, 0.95)
 	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
 		_crosshair.draw_line(c + d * 3.0, c + d * r, ink, 1.2)
@@ -791,3 +802,6 @@ func _draw_scope(c: Vector2, size: Vector2) -> void:
 			_crosshair.draw_line(c + d * r * 0.5, c + d * r, ink, 5.0)
 		for k in range(1, 6):
 			_crosshair.draw_circle(c + d * r * 0.08 * k, 2.0, ink)
+	# The lit centre: a small red dot.
+	_crosshair.draw_circle(c, 2.6, Color(0, 0, 0, 0.6))
+	_crosshair.draw_circle(c, 1.8, Color(1.0, 0.16, 0.1))

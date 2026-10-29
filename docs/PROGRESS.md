@@ -5359,3 +5359,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **The tube sight 50 → 46 mm** (`TUBE_R` 0.023): at the new size it read as a black blob.
 - Shot `docs/shots/weapon_hip_before_after.png` (left before, right after): the assault rifle at the hip, the marksman rifle at the hip, the rifle aimed.
 - Tests: unit 165/0, FIRE MODE 11/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — The marksman's scope view: a metal rim, tinted glass, a reflection, a lit centre
+
+- **Before:** a black mask round a circle, with a thin cross and mil dots (`RangeHud._draw_scope`).
+- **Now:**
+  - the tube's rim round the lens in dark metal, with its upper edge catching the light;
+  - the glass faintly cool-tinted, with a soft reflection at its upper left and a thin blue fringe at its edge, inside the shade there was already;
+  - a small lit red dot at the centre, black-edged.
+- The view through it stays clear: the tint is 6%, the reflections 5-7%.
+- Shot `docs/shots/sniper_scope_before_after.png` (left before, right after).
+- Tests: unit 165/0, FIRE MODE 11/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
