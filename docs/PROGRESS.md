@@ -4981,3 +4981,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/plane_view_no_zone_tint.png` (before: level, blue edges and the warning; after: from above, none).
 - Tests: unit 165/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0,
   STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — The owner's map icons on the minimap and the whole map
+
+- Teammates his helmet-in-a-ring icon in blue (20 px); a knocked-down one his downed icon in amber; enemies (when they fire, or under a UAV) his icon in red.
+- The plane his plane seen from above in amber, turned the way it flies (28 px), along its dashed path.
+- The supply drop his crate under a parachute; the cars his car (they were not on the map at all).
+- Each falls back to the old dot / arrow / square if its icon is missing.
+- Shot `docs/shots/minimap_icons.png` (a battle royale on Riyadh: aboard, the plane's icon over its path; after the jump, teammates' icons).
+- Tests: unit 165/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
+  - CP 10/11: "bots make their way to the landmark", nearest bot 47 m (126 s for 172 m).
+  - The second such failure since bots think and move every 2 ticks (15 m the first time). Being measured: the same test three times each way.

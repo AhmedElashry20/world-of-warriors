@@ -237,6 +237,16 @@ func _outline_row(y: int) -> void:
 			_img.set_pixel(x, y, Color(0.24, 0.19, 0.14))
 
 
+var _icons := {}
+
+
+func _map_icon(name: String) -> Texture2D:
+	if not _icons.has(name):
+		var path := "res://assets/ui/icons/%s.png" % name
+		_icons[name] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[name]
+
+
 func _draw() -> void:
 	var p: Node3D = session.local_player
 	if p == null or _tex == null or p.camera == null:
@@ -256,6 +266,17 @@ func _draw() -> void:
 	draw_set_transform_matrix(xf)
 	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	# The owner's map icons (white on clear, tinted): `angle` turns one from pointing up.
+	var icon := func(name: String, world: Vector3, px: float, col: Color, angle := 0.0) -> bool:
+		var tex := _map_icon(name)
+		var sp := xf * to_pixel(world, _corner, _px)
+		if tex == null or not Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
+			return tex != null
+		draw_set_transform(sp, angle, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(Vector2(-px, -px) * 0.5 + Vector2(1, 1), Vector2(px, px)), false, Color(0, 0, 0, 0.55))
+		draw_texture_rect(tex, Rect2(Vector2(-px, -px) * 0.5, Vector2(px, px)), false, col)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return true
 	var mark := func(world: Vector3, col: Color, r: float) -> void:
 		var sp := xf * to_pixel(world, _corner, _px)
 		if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
@@ -270,10 +291,20 @@ func _draw() -> void:
 		if o == p or not o.alive:
 			continue
 		if tdm and tdm.team_of(id) == tdm.team_of(me) and tdm.team_of(me) >= 0:
-			mark.call(o.global_position, FRIEND, 4.0)
+			# A teammate (the downed one's own icon while knocked down, in amber).
+			if o.knocked:
+				if not icon.call("map_downed_ally", o.global_position, 22.0, Color(1.0, 0.65, 0.25)):
+					mark.call(o.global_position, Color(1.0, 0.65, 0.25), 4.0)
+			elif not icon.call("map_ally", o.global_position, 20.0, FRIEND):
+				mark.call(o.global_position, FRIEND, 4.0)
 		elif now - int(seen.get(id, -100000)) < SHOT_SHOWN or (tdm and session.uav_up(tdm.team_of(me))):
 			# (Firing gives a position away for a moment; a UAV shows every enemy.)
-			mark.call(o.global_position, ENEMY, 4.0)
+			if not icon.call("map_enemy", o.global_position, 20.0, ENEMY):
+				mark.call(o.global_position, ENEMY, 4.0)
+	# The cars (PUBG's map shows them).
+	if session.get("vehicles") != null:
+		for vid: int in session.vehicles:
+			icon.call("map_vehicle", (session.vehicles[vid] as Node3D).global_position, 20.0, Color(0.95, 0.95, 0.9))
 	# A combat operation's circle: the safe one now, and the next one it will close to.
 	var z: ShrinkingZone = session.get("zone")
 	if z:
@@ -295,7 +326,9 @@ func _draw() -> void:
 		var at2 := xf * to_pixel(now3, _corner, _px)
 		var fwd := (b2 - a2).normalized()
 		var side := fwd.orthogonal()
-		draw_colored_polygon(PackedVector2Array([at2 + fwd * 9.0, at2 - fwd * 6.0 + side * 6.0, at2 - fwd * 3.0, at2 - fwd * 6.0 - side * 6.0]), Color(1, 0.86, 0.45))
+		# The owner's plane seen from above, turned the way it flies.
+		if not icon.call("map_plane", now3, 28.0, Color(1, 0.86, 0.45), fwd.angle() + PI * 0.5):
+			draw_colored_polygon(PackedVector2Array([at2 + fwd * 9.0, at2 - fwd * 6.0 + side * 6.0, at2 - fwd * 3.0, at2 - fwd * 6.0 - side * 6.0]), Color(1, 0.86, 0.45))
 	# Domination's flags: a disc in the holder's colour with the letter.
 	var dm: Domination = session.get("dom")
 	if dm:
@@ -329,7 +362,7 @@ func _draw() -> void:
 	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
 	if drop != Vector3.INF and z:
 		var dp := xf * to_pixel(drop, _corner, _px)
-		if Rect2(Vector2.ZERO, size).grow(-4.0).has_point(dp):
+		if not icon.call("map_airdrop", drop, 22.0, Color(1.0, 0.4, 0.3)) and Rect2(Vector2.ZERO, size).grow(-4.0).has_point(dp):
 			draw_rect(Rect2(dp - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
 	# A red zone: a red disc over the area being shelled, while it lasts.
 	var rz: Array = session.get("red_zone") if session.get("red_zone") != null else []
