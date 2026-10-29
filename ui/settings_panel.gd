@@ -75,6 +75,7 @@ func _ready() -> void:
 	_vol = _slider("settings.volume", 0.0, 1.0, 0.05, Settings.master_volume, "master_volume")
 	_slider("settings.sfx_volume", 0.0, 1.0, 0.05, Settings.sfx_volume, "sfx_volume")
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
+	_slider("settings.music_volume", 0.0, 1.0, 0.05, Settings.music_volume, "music_volume")
 	# Phone controls, on touch screens.
 	if TouchControls.wanted():
 		_slider("settings.touch_look", 0.15, 1.5, 0.05, Settings.touch_look_sensitivity, "touch_look_sensitivity")

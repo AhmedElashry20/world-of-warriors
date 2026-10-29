@@ -5086,3 +5086,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The music and the buttons' sounds (from the same download) are prepared in assets/audio/music and assets/audio/ui: next.
 - Shots `docs/shots/match_menu.png`, `docs/shots/match_menu_settings.png`.
 - Tests: unit 165/0 (new: the recordings load), NET 67/0, FIRE MODE 11/0, MATCH 30/0, OP 48/0, CITY 258/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS (after the menu change).
+
+### Oct 29 — Music (a lobby playlist, the loading screen, the plane) and the buttons' sounds; Vulkan tried on the phone
+
+- **A Music bus** and its own volume in the settings (`Settings.music_volume`, 0.6).
+- **`GameState.play_music(track)`**: one player, a fade between tracks; "" for silence. No music in the fighting itself (steps and shots must be heard, PUBG's way).
+  - **The lobby: a playlist** (the owner: one short track looping wears thin). Seven tracks in turn, about 11 minutes before it comes round again; back from a match it goes on where it was (`lobby_next`).
+    - yd's "War on Water" menu theme and chapters 1-3, between Alexander Ehlers's orchestral "Great mission", "Flags", "Waking the devil" (both CC0, the owner's download). His 20 s options track left out: too short.
+    - MP3 80 kbps, 7.5 MB for the seven: this ffmpeg's vorbis encoder ignores the bitrate (158 kbps, 23 MB).
+  - The intro videos: silence (they have their own sound). The loading screen: its loop. Aboard the battle royale's plane: "Battle Theme A" until the jump.
+- **The buttons' sounds** (Kenney Interface Sounds, CC0): `UIKit.button` plays a click, the primary buttons ("Go") a confirm. The first click chosen was 10 ms long, barely heard: now `click_001`, 0.1 s.
+- **Live:**
+  - `tools/music_check.gd`: lobby "menu" → intro "" → loading "loading" → match "" → aboard "plane".
+  - `tools/playlist_check.gd`: each track's end (its position jumped to near the end) brings the next; 1 → 7, then 1 again.
+  - The button check ("a UI player playing" just after a press) read true twice and false once: the 0.1 s click can end before the next frame's look.
+- **Vulkan on the phone ("Mobile" renderer) — no gain, not kept.** Same settings (his, tier 3), a 4v4 Riyadh team match from the lobby's Go:
+  - OpenGL (the build in use): **13.8 fps** (18 samples).
+  - Vulkan: a first reading of 24.4 was not a match. Its screenshot showed the intro video: the slower first launch (shaders compiled) let the taps land early. Measured again with longer waits, in the match (screenshot): **13.6 fps** (19 samples).
+  - The phone put back on the OpenGL build; `project.godot` unchanged. His settings put back the same (MD5 f86c…).
+- **The see-through houses, caught on the phone** (the Vulkan run's screenshot, Riyadh, by "شارع عبيدالله الليثي"): a house's near wall not drawn, its inside walls seen. Next.
+- Tests: unit 165/0 (the Music bus, the recordings load), NET 67/0 (a first run 65/67, the passenger's seat; again alone twice: 67/0), OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0 (a run 6/7, the enemy bots' own flag; again alone twice: 7/0), KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

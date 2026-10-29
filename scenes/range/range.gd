@@ -413,6 +413,9 @@ class _Peer:
 
 
 func _ready() -> void:
+	# No music in a match (the loading screen's fades out); the plane's comes in aboard.
+	if not is_server_only():
+		GameState.play_music("")
 	# (perf_off "tick30": the world stepped 30 times a second, not 60, for measuring what the
 	# physics ticks cost a phone; one machine alone only, a server and clients must agree.)
 	if "tick30" in Settings.perf_off:
@@ -3598,6 +3601,9 @@ func _process(dt: float) -> void:
 	_show_plane()
 	if local_player:
 		local_player.ride_anchor = plane_position() if local_player.in_plane and not plane.is_empty() else Vector3.INF
+		# The plane's music aboard (a battle royale's ride), none once out (the fight is heard).
+		if local_player.in_plane != _was_in_plane and not is_server_only():
+			GameState.play_music("plane" if local_player.in_plane else "")
 		if local_player.in_plane and not _was_in_plane and not plane.is_empty():
 			var pv: Vector3 = plane[1]
 			_look_yaw = atan2(-pv.x, -pv.z)

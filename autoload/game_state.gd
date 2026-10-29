@@ -46,6 +46,87 @@ var net_launch: Dictionary = {}
 var _autosave_timer: float = 0.0
 
 
+## The game's music, on the Music bus, fading from one track to the next: "menu" (the lobby), a
+## playlist of LOBBY_TRACKS in turn (the owner: one short track looping in the lobby wears thin);
+## "loading" and "plane" (the ride before a battle royale's drop) each one track looped; "" none.
+## The owner's CC0 download: yd's "War on Water" tracks, Alexander Ehlers's orchestral pack,
+## HaelDB's loading loop, cynicmusic's "Battle Theme A". No music in the fighting itself (PUBG's):
+## steps and shots must be heard.
+const MUSIC := {"loading": "res://assets/audio/music/loading.ogg", "plane": "res://assets/audio/music/plane.ogg"}
+const LOBBY_TRACKS := ["res://assets/audio/music/lobby_1.mp3", "res://assets/audio/music/lobby_2.mp3",
+	"res://assets/audio/music/lobby_3.mp3", "res://assets/audio/music/lobby_4.mp3", "res://assets/audio/music/lobby_5.mp3",
+	"res://assets/audio/music/lobby_6.mp3", "res://assets/audio/music/lobby_7.mp3"]
+## The lobby's next track (kept: back from a match it goes on where it was).
+var lobby_next := 0
+var music_track := ""
+var _music: AudioStreamPlayer
+var _ui: Array[AudioStreamPlayer] = []
+var _ui_i := 0
+
+
+func play_music(track: String) -> void:
+	if track == music_track or cli.has("no-music"):
+		return
+	music_track = track
+	if _music == null:
+		_music = AudioStreamPlayer.new()
+		_music.bus = &"Music" if AudioServer.get_bus_index(&"Music") >= 0 else &"Master"
+		add_child(_music)
+		_music.finished.connect(_next_lobby_track)
+	var tw := create_tween()
+	if _music.playing:
+		tw.tween_property(_music, "volume_db", -40.0, 0.6)
+	tw.tween_callback(func() -> void:
+		_music.stop()
+		if track == "menu":
+			_next_lobby_track()
+			return
+		if MUSIC.has(track) and ResourceLoader.exists(MUSIC[track]):
+			var s: AudioStream = load(MUSIC[track])
+			if s is AudioStreamOggVorbis:
+				(s as AudioStreamOggVorbis).loop = true
+			_music.stream = s
+			_music.volume_db = -40.0
+			_music.play()
+			create_tween().tween_property(_music, "volume_db", 0.0, 0.8))
+
+
+## The lobby's next track, played once; when it ends (and the lobby's music is still wanted), the
+## one after.
+func _next_lobby_track() -> void:
+	if music_track != "menu":
+		return
+	var path: String = LOBBY_TRACKS[lobby_next % LOBBY_TRACKS.size()]
+	lobby_next = (lobby_next + 1) % LOBBY_TRACKS.size()
+	if not ResourceLoader.exists(path):
+		return
+	var s: AudioStream = load(path)
+	if s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = false
+	_music.stream = s
+	_music.volume_db = -40.0
+	_music.play()
+	create_tween().tween_property(_music, "volume_db", 0.0, 0.8)
+
+
+## A menu sound on the UI bus: "click", "confirm", "back", "toggle" (assets/audio/ui).
+func ui_sound(name: String) -> void:
+	var path := "res://assets/audio/ui/%s.ogg" % name
+	if not ResourceLoader.exists(path):
+		return
+	if _ui.is_empty():
+		for i in 3:
+			var p := AudioStreamPlayer.new()
+			p.bus = &"UI" if AudioServer.get_bus_index(&"UI") >= 0 else &"Master"
+			p.volume_db = -6.0
+			add_child(p)
+			_ui.append(p)
+	var p := _ui[_ui_i]
+	_ui_i = (_ui_i + 1) % _ui.size()
+	p.stream = load(path)
+	p.play()
+
+
 func _ready() -> void:
 	cli = _parse_cli()
 	config = load(BALANCE_PATH) as BalanceConfig

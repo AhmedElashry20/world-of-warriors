@@ -11,6 +11,7 @@ var _done := false
 
 
 func _ready() -> void:
+	GameState.play_music("loading")
 	theme = UITheme.get_theme()
 	_target = GameState.loading_target if GameState.loading_target != "" else GameState.MAIN_MENU
 	# The owner's picture for it (a story mission's own; else his loading picture), darkened under

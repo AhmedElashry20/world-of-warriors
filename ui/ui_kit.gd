@@ -20,6 +20,12 @@ static func button(text: String, on_press: Callable, variation: StringName = &""
 	if variation != &"":
 		b.theme_type_variation = variation
 	b.pressed.connect(on_press)
+	# A click (Kenney's interface sounds, CC0); "Go" and the like (Primary) a confirmation.
+	var sound := "confirm" if variation == &"Primary" else "click"
+	b.pressed.connect(func() -> void:
+		var gs: Node = b.get_tree().root.get_node_or_null("GameState") if b.is_inside_tree() else null
+		if gs:
+			gs.ui_sound(sound))
 	return b
 
 

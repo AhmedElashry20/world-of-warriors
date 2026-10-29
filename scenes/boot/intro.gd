@@ -36,6 +36,8 @@ var _shown := -1
 
 
 func _ready() -> void:
+	# (The videos have their own sound.)
+	GameState.play_music("")
 	_clip = CLIPS.get(GameState.intro_clip, CLIPS["opening"])
 	FRAMES = int(_clip["count"])
 	theme = UITheme.get_theme()

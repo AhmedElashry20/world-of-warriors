@@ -51,7 +51,7 @@ func test_audio_buses() -> void:
 	AudioSetup.set_enclosure(0.0)
 	check(rv.wet == 0.0 and lp.cutoff_hz > 15000.0, "outside: dry, full range")
 	AudioSetup.ensure()
-	check(AudioServer.bus_count == 4, "ensure() twice adds nothing (%d buses)" % AudioServer.bus_count)
+	check(AudioServer.bus_count == 5 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0, "ensure() twice adds nothing (%d buses, Music among them)" % AudioServer.bus_count)
 
 
 ## The ambience loops load and loop over their whole length.

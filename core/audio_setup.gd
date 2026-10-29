@@ -6,11 +6,13 @@ extends RefCounted
 ##   SFX       weapons, impacts, steps: a room reverb that is dry outdoors and opens up indoors
 ##   Ambience  wind and crowd: a low-pass that closes indoors (heard through the walls)
 ##   UI        hit markers and menu sounds, untouched by the room
+##   Music     the lobby's, the loading screen's and the plane's music (GameState.play_music)
 ## Volumes per bus come from Settings.
 
 const SFX := "SFX"
 const AMBIENCE := "Ambience"
 const UI := "UI"
+const MUSIC := "Music"
 ## Effect slots (by index on their bus).
 const SFX_REVERB := 0
 const AMBIENCE_LOWPASS := 0
@@ -23,7 +25,7 @@ static func ensure() -> void:
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = -0.5
 	AudioServer.add_bus_effect(master, limiter)
-	for bus_name in [SFX, AMBIENCE, UI]:
+	for bus_name in [SFX, AMBIENCE, UI, MUSIC]:
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(i, bus_name)

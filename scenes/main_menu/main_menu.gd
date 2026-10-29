@@ -19,6 +19,7 @@ func _notification(what: int) -> void:
 
 
 func _ready() -> void:
+	GameState.play_music("menu")
 	theme = UITheme.get_theme()
 	layout_direction = Control.LAYOUT_DIRECTION_APPLICATION_LOCALE
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
