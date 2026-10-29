@@ -1,0 +1,49 @@
+extends Node
+## The same views every time, for the owner's before/after pictures of the look:
+##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-look-shots=<dir>[,name]
+## look_<name>_street.png down the open street where a Riyadh match first puts you (towards the
+## old town's walls and the sky), look_<name>_back.png the other way, look_<name>_lane.png into a lane.
+
+const VIEWS := {"riyadh": [["street", Vector3(-178.9, 0.0, -166.6), -133.0], ["back", Vector3(-178.9, 0.0, -166.6), 47.0],
+	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]]}
+
+var _dir := ""
+var _name := "now"
+
+
+func _ready() -> void:
+	var arg := String(GameState.cli.get("look-shots", "")).split(",")
+	_dir = arg[0]
+	if arg.size() > 1:
+		_name = arg[1]
+	DirAccess.make_dir_recursive_absolute(_dir)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	# The facades are drawn on worker threads after the match starts.
+	await get_tree().create_timer(6.0).timeout
+	var me: NetPlayer = r.local_player
+	var yaw := [0.0]
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		f.yaw = yaw[0]
+		return f
+	for v: Array in VIEWS.get(r.map_name, []):
+		me.global_position = v[1]
+		yaw[0] = deg_to_rad(v[2])
+		# Frames drawn over 3 s standing there (vsync off for a true count: --disable-vsync).
+		for i in 30:
+			await get_tree().process_frame
+		var f0 := Engine.get_frames_drawn()
+		await get_tree().create_timer(3.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("look_%s_%s.png" % [_name, v[0]]))
+		print("LOOK %s %s: %.1f fps, graphics tier %d" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics])
+	print("LOOK %s done" % _name)
+	get_tree().quit()

@@ -27,3 +27,16 @@ Thumbs.db
 .vscode/
 .idea/
 __pycache__/
+
+# Firebase / store / signing secrets: placed by the owner on his machine, never committed
+google-services.json
+GoogleService-Info.plist
+*.p12
+*.pem
+*.key
+*.mobileprovision
+secrets/
+*.secret
+*password*
+*token*
+!**/*token*.gd

@@ -5106,3 +5106,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The phone put back on the OpenGL build; `project.godot` unchanged. His settings put back the same (MD5 f86c…).
 - **The see-through houses, caught on the phone** (the Vulkan run's screenshot, Riyadh, by "شارع عبيدالله الليثي"): a house's near wall not drawn, its inside walls seen. Next.
 - Tests: unit 165/0 (the Music bus, the recordings load), NET 67/0 (a first run 65/67, the passenger's seat; again alone twice: 67/0), OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0 (a run 6/7, the enemy bots' own flag; again alone twice: 7/0), KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — The project on GitHub (private) for a second Claude on the look; a handoff file
+
+- **The owner's request:** a second Claude works on the buildings, the light and the materials. This side leaves those alone until he says otherwise.
+- **`docs/HANDOFF_GRAPHICS.md`**:
+  - the engine and renderer;
+  - where the OSM buildings, the light, the sky and the materials are built;
+  - how to run every test, and the window-only screenshot tools;
+  - the fps now on this Mac and on his phone, the known problems, his ordered wish list, the project's rules.
+- **`tools/look_shot.gd` (`--wow-look-shots=<dir>,<name>`):** the same three views of Riyadh every time, for before/after pictures, with the fps at each.
+  - **This Mac, 1280x720, vsync off, no bots:**
+    - main street 27.0 fps at the highest tier, 56.7 at Medium;
+    - turned round 41.0 / 71.7;
+    - a lane 67.7 / 121.7.
+  - The settings file only sits under user://. The tier was set there, with `auto_graphics=false`, and the file put back the same (MD5).
+  - "Before" pictures at the highest tier: `docs/shots/graphics_before_street.png`, `…_back.png`, `…_lane.png`.
+- **The see-through houses**, looked for:
+  - `tools/house_shot.gd`: open houses from outside, and standing inside open and shut ones.
+  - `tools/inside_watch.gd`: whether anyone in a bot match ends up inside a shut building.
+  - From outside, every wall is drawn. Inside a shut house its own walls and roof are not, which matches his phone's picture. Two 90 s bot matches: nobody inside a shut building. How he got in is still not found.
+- **`.gitignore`** now also keeps out: `google-services.json`, `GoogleService-Info.plist`, `*.p12`, `*.pem`, `*.key`, provisioning profiles, `secrets/`, anything named password or token. History checked: no blob over 40 MB, no keys, the Sketchfab token in none.
+- Tests: unit 165/0.

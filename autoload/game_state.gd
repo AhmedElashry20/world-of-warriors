@@ -198,6 +198,18 @@ func _ready() -> void:
 			var jump: Node = load("res://tools/jump_shot.gd").new()
 			jump.name = "JumpShot"
 			add_child.call_deferred(jump)
+		if cli.has("inside-watch"):
+			var watch: Node = load("res://tools/inside_watch.gd").new()
+			watch.name = "InsideWatch"
+			add_child.call_deferred(watch)
+		if cli.has("look-shots"):
+			var look: Node = load("res://tools/look_shot.gd").new()
+			look.name = "LookShot"
+			add_child.call_deferred(look)
+		if cli.has("house-shots"):
+			var houses: Node = load("res://tools/house_shot.gd").new()
+			houses.name = "HouseShot"
+			add_child.call_deferred(houses)
 		if cli.has("use-shots"):
 			var use: Node = load("res://tools/use_button_shot.gd").new()
 			use.name = "UseShot"
