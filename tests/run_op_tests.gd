@@ -226,6 +226,10 @@ func _run() -> void:
 	for p: Node in [out_p, in_p]:
 		if not p.alive or p.knocked:
 			p.respawn(p.global_position)
+		# On the ground (still aboard or coming down, the circle does not count yet, as PUBG's).
+		p.in_plane = false
+		p.freefall = false
+		p.chute = false
 	var hp_out: float = out_p.hp
 	var hp_in: float = in_p.hp
 	# (Bots holding their fire meanwhile: this measures the circle, and a stray shot took 6 off the
@@ -244,6 +248,18 @@ func _run() -> void:
 	server.bots_hold_fire = held
 	server._red_left = red_left
 	check(out_p.hp < hp_out - 1.0, "a player outside the circle loses health (%.1f -> %.1f)" % [hp_out, out_p.hp])
+	# Coming down under a parachute out there: nothing yet (it counts from the ground).
+	var hp_chute: float = out_p.hp
+	server.bots_hold_fire = true
+	server._red_left = INF
+	out_p.chute = true
+	for i in 60:
+		out_p.global_position = Vector3(outside.x, 40.0, outside.y)
+		await physics_frame
+	out_p.chute = false
+	server.bots_hold_fire = held
+	server._red_left = red_left
+	check(is_equal_approx(out_p.hp, hp_chute), "under a parachute outside it, nothing is lost yet (%.1f -> %.1f)" % [hp_chute, out_p.hp])
 	check(in_p.hp >= hp_in - 0.01 or not in_p.alive, "one inside does not lose it to the circle (%.1f -> %.1f)%s" % [hp_in, in_p.hp, "" if in_p.hp >= hp_in - 0.01 else " -- last hit by %s with '%s', %d shells, %d grenades" % [str(in_p.get_meta("last_hit_by", "?")), String(server.get("last_kill_with")), server._shells.size(), server._grenades.size()]])
 	# One life a round: a fallen player stays down past the respawn time while play goes on.
 	var m: TdmMatch = server.tdm

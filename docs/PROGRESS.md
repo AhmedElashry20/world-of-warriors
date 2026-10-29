@@ -4968,3 +4968,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Run earlier the same round: MATCH failed to load net_player.gd ("ChuteModel" not declared). It started in the moment the new class was named before the project was imported, so the parachute is now loaded by its path. MATCH passed in the run above.
 - After the icons and pictures: unit 165/0, autoplay touch PASS, autoplay keyboard PASS. Shots `docs/shots/touch_icons.png`, `docs/shots/backpack_pictures.png`.
 - Credits: the plane and the six models (when used) in CREDITS.md and ASSETS.md.
+
+### Oct 29 — The plane watched from above (PUBG's); the circle counts from the ground
+
+- From the owner's PUBG Mobile screenshots: aboard, the view is high over the plane and behind it, looking down on it and the land below.
+  - Ours was level with it. Now `NetPlayer` places the camera `PLANE_VIEW` = 46 m from the plane (`ride_anchor`, set each frame by the session), turned round it by the look (pitch kept between -0.9 and -0.15, 0.2 lower).
+- **The circle hurt and tinted riders:** in the plane (and in the fall, and under the parachute) a player outside the circle got the blue edges, "outside the circle, N m to safety", and lost health on the server.
+  - Now none of that until the feet are on the ground (PUBG's): `_tick_zone` and the HUD skip `in_plane`, `freefall`, `chute`.
+- **OP test:**
+  - the player put outside is put on the ground first (it was teleporting one still aboard; with the change it lost nothing and the check failed: 100.0 -> 100.0);
+  - new check: under a parachute outside the circle nothing is lost (97.0 -> 97.0). OP 48/0, twice 47/0 before the new check.
+- Shot `docs/shots/plane_view_no_zone_tint.png` (before: level, blue edges and the warning; after: from above, none).
+- Tests: unit 165/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0,
+  STORY 24/0; autoplay with --wow-touch PASS.

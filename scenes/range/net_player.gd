@@ -103,6 +103,10 @@ var seat := 0
 ## Riding the plane over a combat operation's area (PUBG's start): carried along at its velocity,
 ## unseen; JUMP leaves it under a parachute.
 var in_plane := false
+## Aboard: where the plane is (set by the session each frame for the local player; INF elsewhere).
+var ride_anchor := Vector3.INF
+## How far from the plane its watching camera sits.
+const PLANE_VIEW := 46.0
 ## How much of the plane's speed is kept on jumping out.
 const PLANE_CARRY := 0.25
 ## Knocked down (a combat operation, with teammates still standing): crawling, unable to shoot,
@@ -658,6 +662,12 @@ func _process(dt: float) -> void:
 			var round_car := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.6, 0.3) - 0.22)
 			camera.global_position = vehicle_node.global_position + Vector3.UP * 1.4 + round_car * Vector3(0.0, 0.0, 6.5)
 			camera.look_at(vehicle_node.global_position + Vector3.UP * 1.2)
+		# Aboard the plane (PUBG's): high over it and behind, looking down on it and the land below,
+		# turned round it by the look.
+		if in_plane and ride_anchor != Vector3.INF:
+			var round_plane := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.9, -0.15) - 0.2)
+			camera.global_position = ride_anchor + round_plane * Vector3(0.0, 0.0, PLANE_VIEW)
+			camera.look_at(ride_anchor + Vector3.DOWN * 3.0)
 
 
 ## How much the weapon in the hands is scaled across the screen (x and y in the camera's space)

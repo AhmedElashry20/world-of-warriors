@@ -2735,7 +2735,8 @@ func _tick_zone(dt: float, started: int) -> void:
 	var hurt := zone.damage_per_second() * dt
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p.alive and not zone.contains(Vector2(p.global_position.x, p.global_position.z)):
+		# (Not aboard, in the fall or under a parachute: the circle counts from the ground, as PUBG's.)
+		if p.alive and not (p.in_plane or p.freefall or p.chute) and not zone.contains(Vector2(p.global_position.x, p.global_position.z)):
 			_damage(ZONE_KILLER, null, p, hurt, false)
 
 
@@ -3570,6 +3571,7 @@ func _process(dt: float) -> void:
 		_interpolate_remotes(dt)
 	_show_plane()
 	if local_player:
+		local_player.ride_anchor = plane_position() if local_player.in_plane and not plane.is_empty() else Vector3.INF
 		if local_player.in_plane and not _was_in_plane and not plane.is_empty():
 			var pv: Vector3 = plane[1]
 			_look_yaw = atan2(-pv.x, -pv.z)

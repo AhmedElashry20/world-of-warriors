@@ -458,7 +458,7 @@ func _process(dt: float) -> void:
 		var beat := low * (0.35 + 0.15 * sin(_pulse))
 		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
 		var z: ShrinkingZone = session.get("zone")
-		var out := z != null and p.alive and not z.contains(Vector2(p.global_position.x, p.global_position.z))
+		var out := z != null and p.alive and not (p.in_plane or p.freefall or p.chute) and not z.contains(Vector2(p.global_position.x, p.global_position.z))
 		_outside_t = move_toward(_outside_t, 1.0 if out else 0.0, dt * 2.0)
 		_vignette.set_shader_parameter("outside", _outside_t)
 		var spec: SpectateCam = session.get("spectate")
