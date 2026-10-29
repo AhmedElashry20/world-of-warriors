@@ -318,3 +318,4 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - **Combat operation size:** 20 players with bots on a phone, to come (now 4 against 4). 100 is out of reach on his phone.
 - **New districts:** from the country OpenStreetMap extracts he downloaded. One district of about a square kilometre per city, not his riyadh_pipeline's 60 km cities (tens of GB, terrain downloads, not phone-sized).
   - Not from the Israel-and-Palestine extract: places of a live war, in a war game.
+- **Amman's Al-Balad** (2026-10-29) is the first district I chose from his extracts: limestone souqs by the Roman theatre, 1.0 × 0.9 km.

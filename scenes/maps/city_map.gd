@@ -9,7 +9,7 @@ extends Node3D
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out).
 
-const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown"]
+const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
@@ -1268,7 +1268,7 @@ func walk_length(a: Vector3, b: Vector3) -> float:
 static func _never_fought_in(names: String) -> bool:
 	# (And a government's own houses: a ministry, a council, an embassy, the Arab League.)
 	for word in ["مسجد", "جامع", "كنيسة", "مدرسة", "مستشفى", "جامعة", "mosque", "church", "school", "hospital", "university", "masjid",
-			"مصلى", "كاتدرائية", "cathedral", "وزارة", "ministry", "مجلس", "council", "سفارة", "embassy", "league"]:
+			"مصلى", "كاتدرائية", "cathedral", "وزارة", "ministry", "مجلس", "council", "سفارة", "embassy", "league", "شرطة", "police"]:
 		if names.contains(word):
 			return true
 	return false
@@ -1353,17 +1353,27 @@ func _keep_reachable_house_spots() -> void:
 
 
 ## True when the straight line from `a` to `b` is at most `longest` metres and crosses no
-## footprint (sampled every half metre).
+## footprint, nor a thing by a wall or a parked car in the way (sampled every half metre): in Amman a
+## crate against a wall stood on a 30 m line across a courtyard to a door, and a walker stuck there.
 func _clear_line(a: Vector2, b: Vector2, longest: float) -> bool:
 	var d := a.distance_to(b)
 	if d >= longest:
 		return false
 	var k := 0.5
 	while k < d:
-		if _in_building(a.lerp(b, k / d)):
+		var p := a.lerp(b, k / d)
+		if _in_building(p) or _by_a_prop(p, 0.75) or _in_a_car(p, 0.4):
 			return false
 		k += 0.5
 	return true
+
+
+## A thing by a wall (or a palm, a lamp) within `r` of `p`.
+func _by_a_prop(p: Vector2, r: float) -> bool:
+	for q: Vector2 in _props_grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+		if q.distance_to(p) < r:
+			return true
+	return false
 
 
 ## A point well inside a footprint (a metre from every wall).

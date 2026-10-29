@@ -51,6 +51,11 @@ CITIES = {
                      "bbox": (21.5232, 39.1576, 21.5332, 39.1676), "style": "gulf_modern", "levels": 4, "strict_names": True},
     "cairo_downtown": {"city": "Cairo", "city_ar": "القاهرة", "district": "Downtown", "district_ar": "وسط البلد",
                        "bbox": (30.0410, 31.2300, 30.0500, 31.2420), "style": "cairene", "levels": 7, "strict_names": True},
+    # Amman's Al-Balad (2026-10-29, chosen by me from the owner's Jordan extract): the old souqs
+    # between the Roman theatre and the hills, limestone houses stepping up the slopes (the
+    # Levant's stone, as Damascus's).
+    "amman": {"city": "Amman", "city_ar": "عمّان", "district": "Al-Balad", "district_ar": "وسط البلد",
+              "bbox": (31.9480, 35.9300, 31.9560, 35.9410), "style": "damascene", "levels": 3, "strict_names": True},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an

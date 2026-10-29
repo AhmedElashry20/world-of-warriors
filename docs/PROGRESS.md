@@ -4777,3 +4777,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/hurt_arcs.png`.
 - Tests: unit 163/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Amman's Al-Balad from the owner's Jordan extract; ways to doors kept clear of props and cars
+
+- **`amman`:** cut from jordan-261024.osm.pbf with `tools/maps/pbf_extract.py` (29 s), imported with strict names.
+  - 1217 buildings, 256 streets, 1039 × 884 m; style "damascene" (the Levant's limestone), 3 floors by default.
+  - In `CityMap.CITIES`, `Range.MAPS` and the Levant wardrobe.
+  - Never fought in: Al-Husseini Mosque and the others, the Byzantine church, the hospital, and now a police station ("شرطة", "police" added to `_never_fought_in`).
+  - The landmark is "the compound".
+  - The ground is flat: the real Al-Balad climbs hills. Every map has flat ground.
+- **Fix for every city:** a house's way in from the street (`_keep_reachable_house_spots`) checked its straight line for buildings only.
+  - In Amman a crate against a wall stood on a 30 m line across a courtyard to a door; a walker stuck 6 m short and the city test failed ("reaches a place upstairs", 6.6 m off).
+  - `_clear_line` now also refuses a line within 0.75 m of a thing by a wall, a palm or a lamp (`_by_a_prop`, on `_props_grid`) or 0.4 m of a parked car.
+  - The same walk reaches 3.4 m up.
+- Tests: CITY 228/0 (twelve cities), MATCH on amman 25/0, CP on amman 10/0 (103 s for a 131 m walk), unit 163/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0,
+  OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0, CP jeddah_hamra / riyadh_olaya / cairo_downtown 10/0 each; autoplay with --wow-touch PASS.
+- Shot `docs/shots/amman_balad.png` (the entry title "عمّان — وسط البلد"; a street of limestone houses).
