@@ -2613,9 +2613,10 @@ func _match_state() -> Array:
 ## score from their objectives, not kills, and have their own limits.
 func _apply_mode_rules() -> void:
 	# Measuring on a device ([debug] team_size): bigger teams, story missions aside.
-	if Settings.debug_team_size > 0 and match_mode != "story":
+	var size := int(GameState.cli.get("team-size", Settings.debug_team_size))
+	if size > 0 and match_mode != "story":
 		tdm.rules = tdm.rules.duplicate()
-		tdm.rules.team_size = Settings.debug_team_size
+		tdm.rules.team_size = size
 	match match_mode:
 		"dom":
 			tdm.kills_score = false

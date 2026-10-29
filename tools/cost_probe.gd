@@ -1,0 +1,32 @@
+extends Node
+## What a team match costs a frame, for comparing team sizes on this machine:
+##   godot --path . -- --wow-host --wow-map=riyadh --wow-match=tdm --wow-team-size=10 --wow-cost-probe=1
+## After 20 s of play, 10 s of the engine's own counters averaged: frames a second, the time in
+## _process and in _physics_process (ms a frame), draw calls, objects and primitives drawn.
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	await get_tree().create_timer(20.0).timeout
+	var sums := {"process": 0.0, "physics": 0.0, "draws": 0.0, "objects": 0.0, "prims": 0.0}
+	var frames := 0
+	var t := 0.0
+	while t < 10.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		frames += 1
+		sums["process"] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		sums["physics"] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		sums["draws"] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		sums["objects"] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+		sums["prims"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	print("COST players %d: %.1f fps, process %.2f ms, physics %.2f ms, draw calls %.0f, objects %.0f, primitives %.0fk" % [r.players.size(), frames / t,
+		sums["process"] / frames, sums["physics"] / frames, sums["draws"] / frames, sums["objects"] / frames, sums["prims"] / frames / 1000.0])
+	get_tree().quit()

@@ -4879,3 +4879,10 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - The numbers drift with the phone's warmth (16.1 → 13.1 for the same thing two sessions apart): only the same session compares. Neither the animation, nor the bots' thinking and walking, nor the shadows is the cost; NIMR's bone copying is a little of it.
 - Left to try: the server's work per player each tick (lag-compensation history, snapshots), the soldiers' draw calls (each one several meshes: body, gear, NIMR), the townsfolk. The phone left to cool; measuring stops here for now.
 - Tests: unit 165/0 (the switches change nothing unless set).
+- **On the Mac** (`tools/cost_probe.gd`, `--wow-cost-probe --wow-team-size=N`, medium graphics, auto quality off for the run then restored):
+  - 8 players 19.2 fps, physics 5.08 ms a frame, 691 draw calls, 781k primitives;
+  - 20 players 17.6 fps, physics 7.27 ms, 700 draw calls, 673k primitives.
+  - The process time read 131 and 53 ms: spikes, not to be trusted.
+  - So the extra soldiers add hardly any drawing; they add physics time (the server's simulation of every body, every tick).
+  - On the phone at ~20 fps each frame runs about three 60 Hz physics ticks, so that cost is paid three times a frame: the likeliest place to look next.
+  - This Mac's old GPU makes it a poor stand-in for the phone; the phone decides.
