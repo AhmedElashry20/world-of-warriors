@@ -1,8 +1,30 @@
 # Handoff: buildings, lighting and materials
 
-For a second Claude working on the look of the cities (buildings, light, materials) while this
-one carries on with the rest. Written 2026-10-29. The owner asked that the building code, the
-lighting and the materials be left alone by this side until he says otherwise: they are yours.
+For a second Claude working on the look of the cities (in a cloud session) while this one carries
+on with the rest. Written 2026-10-29, brought up to date 2026-10-30 with the owner's division of
+the work.
+
+## Who does what (the owner, 2026-10-30)
+
+- **You (the second Claude), on the branch `graphics-pass`**, a Pull Request into `main` at the end of each stage:
+  - the light and the sky;
+  - the buildings (the code that builds them from OSM);
+  - the materials;
+  - the ground's detail and the things in the streets;
+  - drawing speed;
+  - the screen (HUD) and the minimap.
+- **This side, on `main`** (pushed at least daily and after anything big, so you build on the latest): everything else.
+  - The sounds and music; movement and animation; the tutorial; the bots; online play; Firebase.
+- **Neither side edits the other's files.** A small change needed in the other's part is asked of the owner first.
+  - Yours: `env/`, `scenes/maps/`, `tools/maps/`, `assets/textures/`, `assets/hdri/`, `assets/ui/match_maps/`.
+  - Also yours: `scenes/range/range_hud.gd` and the `hud_*.gd` beside it (`hud_minimap.gd`, `hud_weapon_bar.gd`, `hud_compass.gd`, `hud_backpack.gd`).
+  - Also yours: the lighting part of `scenes/range/range.gd` (`_build_world`, `sky_preset`, `_apply_graphics`).
+  - The rest of `range.gd` is this side's.
+- **Reviewing your Pull Requests is this side's job.** You cannot measure real frame rates or try a phone. Each PR is checked out here:
+  - the full tests run;
+  - the game played on the Mac;
+  - the fps measured before and after at the same places (`tools/look_shot.gd`).
+  - Then merged, or the problems written as comments on the PR for you to fix.
 
 Read first: `CLAUDE.md` (project rules), `docs/DECISIONS.md`, the last entries of
 `docs/PROGRESS.md`, `docs/GRAPHICS_AUDIT.md`, `docs/PERFORMANCE_AUDIT.md`, `docs/CHANGELOG_GRAPHICS.md`.
@@ -103,25 +125,31 @@ There is **no headless screenshot**: `--headless` uses a dummy renderer that dra
 
 - **Before/after of the look, same views every time:**
   `$G --path . --resolution 1280x720 --disable-vsync -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-no-music --wow-look-shots=<dir>,<name>`
-  - Saves `look_<name>_street|back|lane.png` and prints the fps at each (`tools/look_shot.gd`).
+  - Saves `look_<name>_street|back|lane|wall|door|cover.png` and the whole map open (`look_<name>_map.png`), and prints the fps, draw calls and triangles at each (`tools/look_shot.gd`).
   - The graphics tier comes from the user settings file `~/Library/Application Support/Godot/app_userdata/World of Warriors/settings.cfg`, `[video] graphics=0..3`. Set `auto_graphics=false` or a slow run lowers it by itself. Back the file up and put it back.
   - Today's pictures at the highest tier: `docs/shots/graphics_before_street.png`, `…_back.png`, `…_lane.png`.
 - Other views:
   - `--wow-city-shots=<dir>` (`tools/city_showcase.gd`): from the air, straight down, and at each landmark.
   - `--wow-house-shots=<dir>` (`tools/house_shot.gd`): open houses from outside, and from inside open and shut houses.
+  - `--wow-scene-cost` (`tools/scene_cost.gd`): the scene's nodes, draw calls, triangles and shadow casters by kind.
+  - `--wow-scope-shots=<dir>,<name>` (`tools/scope_shot.gd`): the weapons at the hip and aimed.
   - `--wow-town-shots=<dir>`: the old town map.
 - Debug switches to measure what a feature costs: settings `[debug] perf_off="haze,glow,msaa,shadows,grass,far,lod,scale,atlas,soft,clutter,worn,…"`.
 
 ## Performance now
 
-**This Mac** is a MacBook Pro 11,5 (2015): i7-4870HQ 2.5 GHz, 16 GB, AMD Radeon R9 M370X 2 GB, Metal 2. Measured at Riyadh at 1280x720 with vsync off and no bots, each view held 3 s (`tools/look_shot.gd`, 2026-10-29):
+**This Mac** is a MacBook Pro 11,5 (2015): i7-4870HQ 2.5 GHz, 16 GB, AMD Radeon R9 M370X 2 GB, Metal 2. Measured at Riyadh at 1280x720 with vsync off and no bots, each view held 3 s (`tools/look_shot.gd`):
 
-| Tier | Main street (`street`) | Turned round (`back`) | Lane (`lane`) |
-|---|---|---|---|
-| Medium (1) | 56.7 fps | 71.7 | 121.7 |
-| Highest (3) | **27.0 fps** | 41.0 | 67.7 |
+| When, tier | Main street (`street`) | Turned round (`back`) | Lane (`lane`) | Close wall (`wall`) | Shut door (`door`) | Cover group (`cover`) |
+|---|---|---|---|---|---|---|
+| 2026-10-29, Medium (1) | 56.7 fps | 71.7 | 121.7 | | | |
+| 2026-10-29, Highest (3) | 27.0 fps | 41.0 | 67.7 | | | |
+| **2026-10-30, Medium (1)** | **54.0 fps** (364 draw calls, 727 k triangles) | 69.7 | 127.3 | 69.3 | 51.0 | 44.7 |
+| **2026-10-30, Highest (3)** | **33.0 fps** (553 draw calls, 1,443 k triangles) | 53.7 | 86.3 | 52.0 | 31.7 | 31.3 |
 
-The owner's "28 fps on the computer" is the highest tier on the main street. With `auto_graphics` on (the default), a slow match lowers the tier by itself.
+The owner's "28 fps on the computer" was the highest tier on the main street. With `auto_graphics` on (the default), a slow match lowers the tier by itself.
+
+What it costs at the highest tier, each part switched off in turn (PROGRESS.md, Oct 29, "speed"): the sun's shadows first (29 → 51 fps), then the view distance (→ 43); the rest 1-3 fps each. Occlusion culling was tried and gave nothing (the city is 100 m chunk meshes).
 
 **The owner's phone** is a TECNO KJ6 (MediaTek mt6789, Mali GPU), at 2460x1080. A Riyadh 4v4 team match with bots, measured over 20 s:
 - 13.8 fps at his tier (3);
@@ -139,19 +167,35 @@ Earlier profiling: `docs/PERFORMANCE_AUDIT.md`. Skinned people are costly on thi
     - From outside, 7 m in front of each wall of four open houses, every wall is drawn. Where that spot fell inside a neighbour, the shot is dark.
     - Two bot matches of 90 s each: no player was ever inside a shut building.
   - **Not yet found:** how the camera gets in. Shut houses are single-sided boxes. From inside one, their walls and roof are not drawn, and you see the neighbours through them.
-- The owner's ordered wish list for the look, his words:
+- **The owner's ordered wish list for the look, his words, and what this side did of it on Oct 29-30** before the work was divided. Details, numbers and before/after pictures are in PROGRESS.md and `docs/shots/`.
   1. **Light:**
      - an HDRI sky per time of day, AgX or Filmic, a sensible exposure, light glow;
      - a clear sun angle with shadows;
-     - SSAO on computers only (not available under gl_compatibility);
+     - SSAO on computers only;
      - much less fog: far walls must show, and the sky must not be the colour of the buildings.
+     - **Done:** skies nearly their own colour, haze cut to about a third (`light_noon_before_after.png`).
+     - **Done:** the heat haze turned off on every tier (with glow its screen copy drew a white patch over the sight).
+     - **Not done:** SSAO is Forward+ only.
   2. **Speed:** profile why 28 fps on the computer. Occlusion culling, LOD for buildings, MultiMesh for grass and repeated things, a draw distance.
+     - **Done:** the cost table; two shadow cascades instead of four, and a 700 m view on the highest tier (27 → 36 fps).
+     - **Done:** merged props one surface per material (a parked car 20 → 7 draw calls).
+     - **Tried, no gain:** occlusion culling.
+     - **Not done:** LOD for buildings.
   3. **Buildings:** prefab pieces instead of extruded footprints:
      - a wall with a Najdi parapet, a recessed window, a wooden door, rain spouts, AC units;
      - each building a little different in colour and height;
      - materials with normal and roughness maps.
+     - **Done:** recessed windows (`CityMap._window_frame`, `WINDOW_DEPTH`); wooden doors with Najdi lintels (`_wood_door`, `_door_frame`); each house −0.5..+0.7 m (`_vary_heights`) and a wider tint.
+     - **Already there before:** the parapets, rain spouts and AC units.
+     - **Not done:** real prefab pieces. The walls are still extruded footprints.
   4. **Ground:** decals (stains, cracks, sand on the paving), a less repetitive paving, props (cars, barrels, sandbags, lamp posts) spread over the streets and squares.
-  5. **Screen** (this side will do it): the help line only for the first minute, and the minimap drawn from his match-map pictures (`woww_match_maps.zip`, OpenStreetMap, credit "Map data © OpenStreetMap contributors").
+     - **Done:** `scenes/maps/ground.gdshader` (the repeat broken by a turned second sample, broad colour patches, sand, stains).
+     - **Done:** cover groups over the open squares (`_square_cover`; our own sandbag and road-barrier meshes, the Poly Haven ones being 61 k triangles or carrying a maker's print).
+     - **Not done:** cracks.
+  5. **Screen:** the help line only for the first minute, and the minimap drawn from his match-map pictures (`woww_match_maps.zip`, OpenStreetMap, credit "Map data © OpenStreetMap contributors").
+     - **Done:** both. `RangeHud._place_hint`; `CityMap.MATCH_MAPS` and `HudMinimap._make_from_picture`, north up with the picture, the credit on the whole map.
+     - Cairo's picture stops about 55 m short of the district's north edge; Amman and Deira have none.
+- Also done on the weapon (this side's part now): a round tube sight, the weapon larger in the hands, the marksman's scope rim and tint.
 - He wants **a before/after picture from the same place after every step.**
 
 ## Project rules to keep
@@ -161,9 +205,9 @@ Earlier profiling: `docs/PERFORMANCE_AUDIT.md`. Skinned people are costly on thi
   - Every step: real test output, before/after screenshots, an entry at the end of `docs/PROGRESS.md`, and a commit.
   - Never claim a result you did not see.
 - **Branches:**
-  - This side works on `stage-11-actions`.
-  - Take your own branch (for example `stage-12-graphics`) off it.
-  - Merging to `main` only when the owner says so («ادمج»).
+  - This side works on `main` and pushes it regularly.
+  - Yours is `graphics-pass`, off `main`, with a Pull Request into `main` at the end of each stage.
+  - This side reviews and merges it after measuring it here (see "Who does what").
 - **Language:**
   - The owner writes Egyptian Arabic; answer him in Egyptian Arabic.
   - Code, identifiers, comments, commits and docs in English.
