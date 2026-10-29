@@ -216,11 +216,13 @@ var _team_kinds: HBoxContainer
 func _mode_card(card: Array, group: ButtonGroup) -> Button:
 	var id: String = card[0]
 	var b := Button.new()
-	b.toggle_mode = true
-	b.button_group = group
+	# (The war, not built yet, is not chosen: a tap plays its video, the owner's column entering a
+	# city, then comes back to the lobby.)
+	b.toggle_mode = id != "war"
+	if id != "war":
+		b.button_group = group
 	b.custom_minimum_size = Vector2(250, 64)
 	b.button_pressed = _card_of(Settings.lobby_mode) == id
-	b.disabled = id == "war"
 	b.clip_contents = true
 	# The owner's picture for the mode behind its words (its middle band), dimmed unless chosen
 	# (greyed for the war, not built yet), with a dark band from the words' side; an amber frame
@@ -263,6 +265,11 @@ func _mode_card(card: Array, group: ButtonGroup) -> Button:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Loc.is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
 		box.add_child(l)
 	b.pressed.connect(func() -> void:
+		if id == "war":
+			GameState.intro_clip = "war"
+			GameState.after_intro = Callable()
+			GameState.go_to(GameState.INTRO)
+			return
 		if id == "team":
 			if not Settings.lobby_mode in TEAM_KINDS.map(func(p: Array) -> String: return p[0]):
 				Settings.set_value("lobby_mode", "tdm")

@@ -18,6 +18,8 @@ const CLIPS := {
 	# mission: a soldier with a radio on a rooftop over an old city at sunset (the owner's videos).
 	"tdm": {"frames": DIR + "tdm/", "sound": DIR + "tdm/tdm.ogg", "count": 240, "title": "mode.team"},
 	"story": {"frames": DIR + "story/", "sound": DIR + "story/story.ogg", "count": 240, "title": "mode.story"},
+	# The war mode's, played from its locked card (a column of armour entering a modern city).
+	"war": {"frames": DIR + "war/", "sound": DIR + "war/war.ogg", "count": 240, "title": "mode.war"},
 }
 
 var FRAMES := 240

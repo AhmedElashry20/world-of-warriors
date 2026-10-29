@@ -4992,3 +4992,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Tests: unit 165/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
   - CP 10/11: "bots make their way to the landmark", nearest bot 47 m (126 s for 172 m).
   - The second such failure since bots think and move every 2 ticks (15 m the first time). Being measured: the same test three times each way.
+
+### Oct 29 — Bots think every 2 ticks but move every tick; the war mode's video from its card
+
+- **The landmark test's bots fell short three times** since bots thought and moved every 2 ticks (15 m, 47 m, 8 m against 7).
+  - Three runs each way: every 2 ticks passed 2 of 3, every tick 3 of 3.
+  - Moving two ticks at a time walked them more clumsily.
+- **Now split:** a bot's body moves every tick near a player (every 2 far, as before the change); it thinks every `BOT_THINKS` = 2 ticks (4 far) and keeps its last decision between.
+  - Held buttons go on; a jump or USE is not pressed twice; nothing while aboard or before play.
+  - `_bot_last` is cleared with the bot.
+  - Landmark test: 4 of 4 then 1 of 1 in the suite, plus Amman and Deira.
+  - Mac tick cost at 20 players: bots 2.67 ms in a run where the human players' part also rose 0.28 → 0.41 (this Mac's readings vary): about 1.8 ms adjusted, against 2.69 thinking and moving every tick and 1.54 doing both every 2. Not yet on the phone.
+- **The owner's intro_war.mp4** (a column of armour and soldiers on a palm boulevard into a modern city at dawn): cropped clear of the mark, 240 pictures, lossy, with its sound (assets/ui/intro/war).
+  - The war mode is not built: its lobby card, greyed and disabled before, now plays the video with "War" over its end and goes back to the lobby.
+  - `tools/war_card_check.gd`: the card found and enabled; the intro scene with clip "war"; back in the lobby after 10.5 s.
+- Shot `docs/shots/intro_war.png`.
+- Tests: unit 165/0, CP 11/0, BOT 9/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0,
+  CP amman 10/0, CP deira 10/0, war card check; autoplay with --wow-touch PASS.

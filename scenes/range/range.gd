@@ -651,6 +651,7 @@ func _balance_bots() -> void:
 		_add_bot(id)
 	for id: int in change["removed"]:
 		_bots.erase(id)
+		_bot_last.erase(id)
 		_peers.erase(id)
 		_despawn(id)
 
@@ -766,15 +767,32 @@ func _run_bots(dt: float) -> void:
 		brain.dangers = dangers
 		brain.hurry = match_mode in ["dom", "op", "hp", "cp"]
 		var ps: _Peer = _peers[id]
-		# A bot thinks and moves every BOT_EVERY ticks, that many ticks' worth at a time (its model
-		# is drawn between its steps, see NetPlayer._between_steps); far from every player, every
-		# BOT_EVERY_FAR. Each at its own turn (by its id), so their cost is spread over the ticks.
-		# (Every tick it was: 20 players were 13.7 fps on the owner's phone, 21.0 with the whole
-		# world stepped half as often; the bots' thinking and bodies were most of a tick.)
-		var every := BOT_EVERY_FAR if _far_from(brain.body.global_position, humans) else BOT_EVERY
+		# A bot's body moves every BOT_MOVES ticks (that many ticks' worth at a time) and it thinks
+		# every BOT_THINKS, keeping its last decision between; far from every player, the _FAR ones
+		# (its model is drawn between its steps, see NetPlayer._between_steps). Each at its own turn
+		# (by its id), so their cost is spread over the ticks. (Thinking and moving every tick: 20
+		# players were 13.7 fps on the owner's phone, 21.0 with the whole world stepped half as often.
+		# Moving every other tick too walked them more clumsily: the landmark test's bots fell short.)
+		var far := _far_from(brain.body.global_position, humans)
+		var every := BOT_MOVES_FAR if far else BOT_MOVES
 		if (_tick + id) % every != 0:
 			continue
 		var step := dt * every
+		if (_tick + id) % (BOT_THINKS_FAR if far else BOT_THINKS) != 0 and _bot_last.has(id) and brain.body.alive:
+			var again := _bot_last[id] as NetInput
+			var kept := NetInput.new()
+			kept.move = again.move
+			kept.yaw = again.yaw
+			kept.pitch = again.pitch
+			# (Held buttons go on; a jump or a USE is not pressed twice.)
+			kept.buttons = again.buttons & ~(NetInput.JUMP | NetInput.USE)
+			if tdm and tdm.phase != TdmMatch.Phase.PLAYING or brain.body.in_plane:
+				kept = NetInput.new()
+				kept.yaw = brain.body.yaw
+			kept.seq = ps.last_done + 1
+			_run_server_input(brain.body, kept, step, float(_tick))
+			ps.last_done = kept.seq
+			continue
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
 		# Kill Confirmed: tags lying within 30 m are worth running over (to confirm or to deny).
 		if match_mode == "kc":
@@ -856,6 +874,7 @@ func _run_bots(dt: float) -> void:
 		elif bots_hold_fire:
 			f.buttons &= ~(NetInput.FIRE | NetInput.GRENADE)
 		f.seq = ps.last_done + 1
+		_bot_last[id] = f
 		var t_body := Time.get_ticks_usec()
 		_run_server_input(brain.body, f, step, float(_tick))
 		cost["bots: bodies"] = int(cost.get("bots: bodies", 0)) + Time.get_ticks_usec() - t_body
@@ -1055,9 +1074,13 @@ func _rpc_input(frames: Variant) -> void:
 		ps.dropped += 1
 
 
-## How often a bot thinks and moves, in ticks: near a player, and far from every one (FAR_BOT).
-const BOT_EVERY := 2
-const BOT_EVERY_FAR := 4
+## How often a bot moves and thinks, in ticks: near a player, and far from every one (FAR_BOT).
+const BOT_MOVES := 1
+const BOT_MOVES_FAR := 2
+const BOT_THINKS := 2
+const BOT_THINKS_FAR := 4
+## Each bot's last decision (its input), kept between its thinking ticks.
+var _bot_last := {}
 ## --wow-cost-probe: microseconds spent in each part of the server's tick, summed (cost_probe.gd).
 var cost := {}
 var _cost_at := 0
