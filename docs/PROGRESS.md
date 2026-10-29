@@ -5331,3 +5331,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - `docs/shots/minimap_corner_before_after.png`: the corner minimap, before, then after in three places.
 - `tools/look_shot.gd` saves the whole map open too (`look_<name>_map.png`).
 - Tests: unit 165/0, CITY 258/0, NET 67/0, OP 48/0, MATCH 30/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — The rifle's sight: a round tube red dot at the hip and aimed
+
+- **The owner: "the weapon's look, the scope's look" against his Call of Duty pictures.** A new `tools/scope_shot.gd` (`--wow-scope-shots`) shows the assault rifle and the marksman rifle at the hip and aimed, down Riyadh's main street.
+- **Before:**
+  - At the hip, the model's holographic sight.
+  - Aimed, ours: a box hood of flat plates with grey glass, swapped in because the model's lens is opaque. It read as a crude square in the middle of the screen.
+  - The model's glass is painted in the same texture as its body (eight parts sharing one material), so it cannot be cleared on its own.
+- **Now `Viewmodel.build_tube_sight`**, shown at the hip and aimed alike, so the rifle looks the same both ways:
+  - a round anodised tube (`TUBE_R` 25 mm, 60 mm long) with a dark matte inside, which rings the view when aimed as a real one does;
+  - a wider lens hood at the front and a ring at the back;
+  - elevation and windage turrets;
+  - a mount and clamp down to the rail;
+  - faintly blue glass, and the red dot with its ring.
+  - `_tube()` builds the tube's faces. The old box sight (`build_red_dot`) is kept but no longer used.
+- Shot `docs/shots/rifle_sight_before_after.png`: top at the hip, bottom aimed; left before, right after.
+- **Next for the weapon:** at the hip it sits small at the screen's edge with barely one hand showing; in his pictures the weapon is large at the bottom with both hands and the sleeves. Also the marksman's scope view, a plain black mask with a thin cross.
+- Tests: unit 165/0, FIRE MODE 11/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

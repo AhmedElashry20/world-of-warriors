@@ -214,6 +214,10 @@ func _ready() -> void:
 			var cost_t: Node = load("res://tools/scene_cost.gd").new()
 			cost_t.name = "SceneCost"
 			add_child.call_deferred(cost_t)
+		if cli.has("scope-shots"):
+			var scope: Node = load("res://tools/scope_shot.gd").new()
+			scope.name = "ScopeShot"
+			add_child.call_deferred(scope)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

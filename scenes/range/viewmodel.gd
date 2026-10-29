@@ -605,17 +605,17 @@ func _build_rifle(scoped := false) -> void:
 		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
 	else:
 		# The model's sight has an opaque lens (the owner: "the scope shows nothing of what is in
-		# front"): our own takes its place while aiming, a hood with clear glass and the red dot on
-		# it. At the hip the model's own holographic sight shows (ours drawn there all the time read
-		# as a black box on the rifle: the owner's videos show a real sight).
-		_hip_sight = r["scope_mesh"]
+		# front"; its glass is painted in the same texture as its body, so it cannot be cleared on
+		# its own). Ours takes its place, at the hip and aimed alike: a round tube sight as in the
+		# owner's Call of Duty pictures (it was a box hood shown only aimed, "the scope's look" he
+		# found poor, and the model's at the hip).
+		(r["scope_mesh"] as Node3D).visible = false
 		# On a riser, as the shooters' red dots and holographic sights sit (the owner: aimed, "the
 		# weapon's head shows and blocks the view"): 12 mm left the rail ahead filling the window up
 		# to the dot; 34 mm puts it low in the window, under the dot.
 		sight.y += RED_DOT_RISE
 		_ads_tilt = RED_DOT_TILT
-		_ads_sight = build_red_dot(_root, sc, sight)
-		_ads_sight.visible = false
+		_ads_sight = build_tube_sight(_root, sc, sight)
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
 	_fore = Vector3(fo.get_center().x - 0.035, fo.get_center().y - 0.045, fo.get_center().z + 0.03)
@@ -705,6 +705,112 @@ static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 	reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(reticle)
 	return root
+
+
+## A tube red-dot sight on a mount over the box `sc` (in `parent` space), its dot at `sight`: a round
+## anodised tube (dark inside, so aimed it rings the view as a real one does), a lens hood at the
+## front, faintly tinted glass and the red dot glowing on it, adjustment turrets on top and right.
+const TUBE_R := 0.025
+const TUBE_WALL := 0.0036
+const TUBE_LENGTH := 0.06
+static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
+	var root := Node3D.new()
+	parent.add_child(root)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.17, 0.175, 0.18)
+	metal.metallic = 0.55
+	metal.roughness = 0.42
+	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var inside := StandardMaterial3D.new()
+	inside.albedo_color = Color(0.03, 0.03, 0.035)
+	inside.roughness = 0.9
+	inside.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cz := sc.get_center().z
+	var axis := Vector3(sight.x, sight.y, cz)
+	var add := func(mesh: Mesh, mat: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = at
+		mi.rotation = turn
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		return mi
+	# The tube: its outside and its dark inside, and rings at both ends.
+	add.call(_tube(TUBE_R, TUBE_R - TUBE_WALL, TUBE_LENGTH, 28, false), metal, axis)
+	add.call(_tube(TUBE_R - TUBE_WALL + 0.0004, TUBE_R - TUBE_WALL, TUBE_LENGTH, 28, true), inside, axis)
+	# A lens hood a little wider at the front, and a thin ring at the back.
+	add.call(_tube(TUBE_R + 0.0025, TUBE_R - 0.0005, 0.012, 28, false), metal, axis + Vector3(0, 0, -TUBE_LENGTH * 0.5 + 0.006))
+	add.call(_tube(TUBE_R + 0.0015, TUBE_R - 0.0008, 0.006, 28, false), metal, axis + Vector3(0, 0, TUBE_LENGTH * 0.5 - 0.003))
+	# Turrets: elevation on top, windage on the right, each a short cylinder with a cap.
+	for t: Array in [[Vector3(0, TUBE_R + 0.005, 0), Vector3.ZERO], [Vector3(TUBE_R + 0.005, 0, 0), Vector3(0, 0, PI * 0.5)]]:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.0075
+		cyl.bottom_radius = 0.0075
+		cyl.height = 0.012
+		cyl.radial_segments = 16
+		add.call(cyl, metal, axis + (t[0] as Vector3), t[1])
+	# The mount: a block down to the rail and a clamp along it.
+	var base_y := sc.position.y
+	var under := axis.y - TUBE_R
+	var mount := BoxMesh.new()
+	mount.size = Vector3(0.016, maxf(under - base_y, 0.004), 0.03)
+	add.call(mount, metal, Vector3(axis.x, (base_y + under) * 0.5, cz))
+	var clamp := BoxMesh.new()
+	clamp.size = Vector3(0.028, 0.008, 0.05)
+	add.call(clamp, metal, Vector3(axis.x, base_y + 0.004, cz))
+	# The glass, faintly blue, near the front.
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.5, 0.72, 0.9, 0.1)
+	glass.metallic = 0.6
+	glass.roughness = 0.04
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var disc := CylinderMesh.new()
+	disc.top_radius = TUBE_R - TUBE_WALL
+	disc.bottom_radius = TUBE_R - TUBE_WALL
+	disc.height = 0.0005
+	disc.radial_segments = 28
+	disc.cap_bottom = false
+	var lens_z := cz - TUBE_LENGTH * 0.2
+	add.call(disc, glass, Vector3(axis.x, axis.y, lens_z), Vector3(PI * 0.5, 0, 0))
+	# The dot on the glass, unshaded and red (the ring round it from the reticle texture).
+	var rq := QuadMesh.new()
+	rq.size = Vector2(0.012, 0.012)
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_texture = _reticle_texture()
+	rm.albedo_color = Color(1.0, 0.18, 0.12)
+	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	add.call(rq, rm, Vector3(axis.x, axis.y, lens_z + 0.001))
+	return root
+
+
+## A tube along z, `length` long round the origin, from radius `r_in` to `r_out`, its ends closed by
+## rings; `inner_only`: just its inside face.
+static func _tube(r_out: float, r_in: float, length: float, segs: int, inner_only: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z0 := -length * 0.5
+	var z1 := length * 0.5
+	for i in segs:
+		var a0 := TAU * i / segs
+		var a1 := TAU * (i + 1) / segs
+		var d0 := Vector3(cos(a0), sin(a0), 0.0)
+		var d1 := Vector3(cos(a1), sin(a1), 0.0)
+		var quad := func(p: Array, n: Array) -> void:
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(n[k])
+				st.add_vertex(p[k])
+		if inner_only:
+			quad.call([d0 * r_in + Vector3(0, 0, z0), d0 * r_in + Vector3(0, 0, z1), d1 * r_in + Vector3(0, 0, z1), d1 * r_in + Vector3(0, 0, z0)], [-d0, -d0, -d1, -d1])
+			continue
+		quad.call([d0 * r_out + Vector3(0, 0, z0), d1 * r_out + Vector3(0, 0, z0), d1 * r_out + Vector3(0, 0, z1), d0 * r_out + Vector3(0, 0, z1)], [d0, d1, d1, d0])
+		for z: float in [z0, z1]:
+			var n := Vector3(0, 0, signf(z))
+			quad.call([d0 * r_in + Vector3(0, 0, z), d0 * r_out + Vector3(0, 0, z), d1 * r_out + Vector3(0, 0, z), d1 * r_in + Vector3(0, 0, z)], [n, n, n, n])
+	return st.commit()
 
 
 static var _reticle_tex: ImageTexture
