@@ -5252,3 +5252,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shots:** `docs/shots/buildings_doors_before_after.png`. Top: a shut house's door, before | after. Bottom: an open house's doorway, before | after.
 - **Cost, highest tier:** main street 33.0 fps (1,157 k triangles); the shut door's view 31.0 → 30.3.
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Buildings, third part: each house a little different in height and colour
+
+- **"A little colour and height difference per building" (the owner).** OpenStreetMap gives most houses only their floors, so 230 of Riyadh's 289 houses were exactly 7.6 m, every roofline level.
+- **`CityMap._vary_heights()`:** once on the map data, before anything is built. Each house gets −0.5 to +0.7 m by its place (`HEIGHT_VARY`), with its floors kept.
+  - The same on every machine, and the look, collision, stairs and roof spots all read the same height.
+  - Marked `varied`, so it is not done twice.
+- **`_building_tint`** widened: warm/cool ±4% → ±7% (red/blue), up to 12% → 20% darker.
+- Shot `docs/shots/buildings_height_tint_before_after.png` (top before, bottom after). Rooflines step a little and the colours repeat less; deliberately slight, as asked.
+- The air-conditioner units were already on the walls (`_clutter`), drawn within 30 m. Each is about 13 k triangles, so they are left at that range.
+- Highest tier: main street 33.0 fps, unchanged.
+- Tests: unit 165/0, CITY 258/0 (stairs, roofs and doors with the new heights), NET 67/0, OP 48/0, MATCH 30/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

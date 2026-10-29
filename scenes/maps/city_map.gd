@@ -143,6 +143,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	var size: Array = data["size"]
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
 	_square_great_mosques()
+	_vary_heights()
 	_play_centre = _densest_square()
 	_ground()
 	_buildings()
@@ -1506,15 +1507,36 @@ func _tinted(col: Color) -> Color:
 	return col
 
 
-## Each building's own tint, by place: a little lighter or darker and warmer or cooler in the old
-## cities, from white through cream to grey in modern Abu Dhabi.
+## Houses' heights a little different from one another (the owner: a little colour and height
+## difference per building). OpenStreetMap gives most houses only a number of floors, so most came
+## out the same: 230 of Riyadh's 289 houses were 7.6 m, every roofline level. Each gets -0.5 to
+## +0.7 m by its place (the same on every machine), its floors kept. Done once on the data, so the
+## look, the collision and everything else reading heights agree.
+const HEIGHT_VARY := Vector2(-0.5, 0.7)
+func _vary_heights() -> void:
+	for b: Dictionary in data["buildings"]:
+		if b["kind"] != "house" or b.get("varied", false):
+			continue
+		var pts: Array = b["poly"]
+		var c := Vector2.ZERO
+		for q: Array in pts:
+			c += Vector2(float(q[0]), float(q[1]))
+		c /= maxf(pts.size(), 1)
+		var t := float(posmod(hash(Vector2i(roundi(c.x * 3.0), roundi(c.y * 3.0))), 1000)) / 1000.0
+		b["height"] = float(b["height"]) + lerpf(HEIGHT_VARY.x, HEIGHT_VARY.y, t)
+		b["varied"] = true
+
+
+## Each building's own tint, by place: lighter or darker and warmer or cooler in the old cities
+## (widened 2026-10-29 at the owner's word: a little colour difference per building), from white
+## through cream to grey in modern Abu Dhabi.
 func _building_tint(c: Vector2) -> Color:
 	var h := hash(Vector2i(roundi(c.x), roundi(c.y)))
 	var v := float(h % 1000) / 1000.0
 	var w := float((h / 1000) % 1000) / 1000.0
 	if String(data.get("style", "")) == "gulf_modern":
 		return Color(1, 1, 1).lerp(Color(0.95, 0.88, 0.74), w * 0.8).darkened(v * 0.28)
-	return Color(1.0 + 0.04 * (w - 0.5), 1.0, 1.0 - 0.08 * (w - 0.5)).darkened(0.12 * v)
+	return Color(1.0 + 0.08 * (w - 0.5), 1.0, 1.0 - 0.14 * (w - 0.5)).darkened(0.2 * v)
 
 
 ## One triangle with its own flat normal (the same handedness as _quad).
