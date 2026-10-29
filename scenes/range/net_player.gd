@@ -181,7 +181,7 @@ var _yaw_seen := 0.0
 var _sprint_fov := 0.0
 ## The weapon in the hands' own field of view (vertical degrees: the one it was laid out at), and
 ## the node between it and the camera that keeps it so.
-const VIEWMODEL_FOV := 75.0
+const VIEWMODEL_FOV := 64.0
 var _vm_holder: Node3D
 var _cam_hp := MAX_HP
 ## Lean and prone as drawn (eased), for the camera and the third-person model.

@@ -14,10 +14,10 @@ const RIFLE_LENGTH := 0.84
 ## Eye to sight when aiming down sights.
 const SIGHT_DISTANCE := 0.2
 ## Hip pose relative to the aimed pose.
-const HIP_OFFSET := Vector3(0.17, -0.155, -0.11)
+const HIP_OFFSET := Vector3(0.12, -0.095, -0.08)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
-const HIP_ROT := Vector3(0.04, 0.14, 0.08)
+const HIP_ROT := Vector3(0.04, 0.19, 0.1)
 const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
@@ -710,7 +710,7 @@ static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 ## A tube red-dot sight on a mount over the box `sc` (in `parent` space), its dot at `sight`: a round
 ## anodised tube (dark inside, so aimed it rings the view as a real one does), a lens hood at the
 ## front, faintly tinted glass and the red dot glowing on it, adjustment turrets on top and right.
-const TUBE_R := 0.025
+const TUBE_R := 0.023
 const TUBE_WALL := 0.0036
 const TUBE_LENGTH := 0.06
 static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:

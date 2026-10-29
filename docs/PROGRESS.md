@@ -5349,3 +5349,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/rifle_sight_before_after.png`: top at the hip, bottom aimed; left before, right after.
 - **Next for the weapon:** at the hip it sits small at the screen's edge with barely one hand showing; in his pictures the weapon is large at the bottom with both hands and the sleeves. Also the marksman's scope view, a plain black mask with a thin cross.
 - Tests: unit 165/0, FIRE MODE 11/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — The weapon larger in the hands, higher and nearer the middle, as in the owner's pictures
+
+- **At the hip the rifle sat small at the screen's lower right edge**, most of it under the screen's bottom, with barely one hand showing. In the owner's Call of Duty pictures the weapon is large: its sight about half way down the screen and 70% across. Ours was at 92% down and 87% across.
+- **`NetPlayer.VIEWMODEL_FOV` 75° → 64°:** the weapon in the hands is drawn as at a narrower view, about 1.25 times larger. The world's own view is unchanged.
+- **`Viewmodel.HIP_OFFSET` (0.17, −0.155, −0.11) → (0.12, −0.095, −0.08):** higher, nearer the middle, a little closer.
+- **`HIP_ROT`** turned and canted a little more (0.14 → 0.19, 0.08 → 0.1), so more of its side and the hands show.
+- **The tube sight 50 → 46 mm** (`TUBE_R` 0.023): at the new size it read as a black blob.
+- Shot `docs/shots/weapon_hip_before_after.png` (left before, right after): the assault rifle at the hip, the marksman rifle at the hip, the rifle aimed.
+- Tests: unit 165/0, FIRE MODE 11/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
