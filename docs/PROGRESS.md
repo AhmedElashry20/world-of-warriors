@@ -5165,3 +5165,35 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - `docs/shots/light_sunset_before_after.png` (top before, bottom after).
 - **Not done:** SSAO (Forward+ only), a per-platform Forward+ path (cannot be tried on this Mac).
 - Tests: unit 165/0 (the sky test updated), NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Graphics step 2 (speed), first part: what costs what at the highest tier; two shadow cascades
+
+- **The owner:** "why only 28 fps on the computer? Profile it and tell me the heaviest thing."
+- **Measured at the highest tier**, each part switched off in turn by `[debug] perf_off`. Riyadh's three fixed views, 1280x720, vsync off, no bots; `tools/look_shot.gd` now prints draw calls and triangles too.
+
+| Off | Main street fps | Draw calls | Triangles | Turned round | Lane |
+|---|---|---|---|---|---|
+| nothing | 29.3 | 934 | 1,169 k | 46.7 | 77.3 |
+| **shadows** | **50.7** | 531 | 736 k | 80.7 | 121.7 |
+| **far** (view distance 260 m) | **43.0** | 747 | 779 k | 46.3 | 78.7 |
+| scale (render ×0.75) | 32.0 | 952 | 1,171 k | 53.3 | 93.7 |
+| msaa | 31.0 | 992 | 1,174 k | 50.7 | 87.0 |
+| atlas, soft, grass, glow, worn, clutter, lod | 29.3-30.7 | | | 47-50 | 77-84 |
+
+- **The heaviest is the sun's shadows:** about 400 draw calls of shadow casters and 430 k triangles. Then the view distance; the rest is 1-3 fps each.
+- **Tried on the highest tier's row:**
+
+| Shadow distance / cascades / view | Street | Back | Lane |
+|---|---|---|---|
+| 160 m / 4 / 900 m (was) | 29.3 | 46.7 | 77.3 |
+| 160 / **2** / 900 | 36.3 | 55.7 | 87.3 |
+| 100 / 4 / 900 | 29.0 | 46.3 | 74.3 |
+| 100 / 2 / 900 | 37.0 | 58.0 | 87.3 |
+| 160 / 4 / 500 | 31.7 | 44.3 | 74.7 |
+| 100 / 2 / 600 | 38.0 | 56.0 | 86.7 |
+
+- **Kept: two cascades, shadows to 160 m, view distance 700 m** (`env/quality.gd`).
+  - Side by side, the near shadows look the same with four cascades or two (`docs/shots/speed_shadow_cascades_4_vs_2.png`).
+  - **Now 36.3 / 56.7 / 88.7 fps (+24% on the street)**, 673 draw calls. Shots `docs/shots/speed_after_*.png`.
+- **Next for speed:** occlusion culling from the buildings' footprints, fewer shadow casters (the chunks' caster copies), LOD for the far buildings.
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

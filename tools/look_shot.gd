@@ -44,6 +44,8 @@ func _run() -> void:
 		await get_tree().create_timer(3.0).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("look_%s_%s.png" % [_name, v[0]]))
-		print("LOOK %s %s: %.1f fps, graphics tier %d" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics])
+		print("LOOK %s %s: %.1f fps, graphics tier %d, %d draw calls, %d k triangles" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	print("LOOK %s done" % _name)
 	get_tree().quit()
