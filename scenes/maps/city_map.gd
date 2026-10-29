@@ -2407,25 +2407,63 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 ## A window's frame: four strips round the opening, standing a little further out than the glass,
 ## wooden in the old towns (painted dark wood) and aluminium in modern Abu Dhabi, with a ledge
 ## under it that catches the light.
+## How far a window's surround stands out from the wall: the glass sits back in it, so the window
+## reads as set into the wall and the sun leaves a shadow in it (the owner: the windows were flat
+## squares painted on the walls; he asked for recessed ones).
+const WINDOW_DEPTH := 0.16
 func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String) -> void:
 	var col := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.32, 0.21, 0.12)
+	# The inside of the surround a little darker than its face (in its own shade).
+	var reveal := col.darkened(0.25)
 	var f := 0.09
-	var c := at + out * 0.06
+	var d := WINDOW_DEPTH
+	var c := at + out * d
 	var l := c - dir * (width * 0.5 + f * 0.5)
 	var r := c + dir * (width * 0.5 + f * 0.5)
+	# The surround's face.
 	_opening_at(st, l, dir, out, f, y0 - f, height + f * 2.0, col)
 	_opening_at(st, r, dir, out, f, y0 - f, height + f * 2.0, col)
 	_opening_at(st, c, dir, out, width + f * 2.0, y0 + height, f, col)
 	_opening_at(st, c, dir, out, width + f * 2.0, y0 - f, f, col)
-	# The ledge: its top face, standing 0.14 m out.
-	var lo := c - dir * (width * 0.5 + 0.12)
-	var ro := c + dir * (width * 0.5 + 0.12)
+	# Its depth: inside (the reveals, the head and the sill, from the glass out to the face) and
+	# outside (its edges against the wall).
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var o3 := Vector3(out.x, 0, out.y)
+	var mid := Vector3(at.x, y0 + height * 0.5, at.y) + o3 * (d + 0.03) * 0.5
+	var deep := (d - 0.03) * 0.5
+	var hw := width * 0.5
+	var hh := height * 0.5
+	_face(st, mid - d3 * hw, d3, Vector3.UP, deep, hh, reveal)
+	_face(st, mid + d3 * hw, -d3, Vector3.UP, deep, hh, reveal)
+	_face(st, mid + Vector3.UP * hh, Vector3.DOWN, d3, hw, deep, reveal)
+	_face(st, mid - Vector3.UP * hh, Vector3.UP, d3, hw, deep, reveal.lightened(0.15))
+	var edge := Vector3(at.x, y0 + height * 0.5, at.y) + o3 * d * 0.5
+	_face(st, edge - d3 * (hw + f), -d3, Vector3.UP, d * 0.5, hh + f, col)
+	_face(st, edge + d3 * (hw + f), d3, Vector3.UP, d * 0.5, hh + f, col)
+	_face(st, edge + Vector3.UP * (hh + f), Vector3.UP, d3, hw + f, d * 0.5, col)
+	_face(st, edge - Vector3.UP * (hh + f), Vector3.DOWN, d3, hw + f, d * 0.5, col)
+	# The ledge under it: its top face, standing out past the surround.
+	var lo := at - dir * (width * 0.5 + 0.12)
+	var ro := at + dir * (width * 0.5 + 0.12)
 	var y := y0 - f
+	var sill := d + 0.08
 	var ledge := Color(0.78, 0.72, 0.62) if style != "gulf_modern" else col
-	for v: Vector3 in [Vector3(lo.x, y, lo.y), Vector3(ro.x + out.x * 0.14, y, ro.y + out.y * 0.14), Vector3(ro.x, y, ro.y),
-			Vector3(lo.x, y, lo.y), Vector3(lo.x + out.x * 0.14, y, lo.y + out.y * 0.14), Vector3(ro.x + out.x * 0.14, y, ro.y + out.y * 0.14)]:
+	for v: Vector3 in [Vector3(lo.x, y, lo.y), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill), Vector3(ro.x, y, ro.y),
+			Vector3(lo.x, y, lo.y), Vector3(lo.x + out.x * sill, y, lo.y + out.y * sill), Vector3(ro.x + out.x * sill, y, ro.y + out.y * sill)]:
 		st.set_color(ledge)
 		st.set_normal(Vector3.UP)
+		st.add_vertex(v)
+
+
+## A rectangle facing `n`, centred at `centre`: `half_u` along `u`, `half_r` across it.
+func _face(st: SurfaceTool, centre: Vector3, n: Vector3, u: Vector3, half_r: float, half_u: float, col: Color) -> void:
+	# Wound to face `n` (as _opening_at's: across = n x u).
+	var across := n.cross(u).normalized() * half_r
+	var up := u.normalized() * half_u
+	var p := centre - across - up
+	for v: Vector3 in [p, p + across * 2.0, p + across * 2.0 + up * 2.0, p, p + across * 2.0 + up * 2.0, p + up * 2.0]:
+		st.set_color(col)
+		st.set_normal(n)
 		st.add_vertex(v)
 
 

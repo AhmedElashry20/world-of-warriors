@@ -5216,3 +5216,27 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - **This Mac, highest tier:** main street 673 → **507 draw calls**, fps the same (36.3). Turned round 227 → 225; lane 189 → 156.
   - The Mac is held up by the GPU, not by draw calls. On phones draw calls weigh more: to be measured on the owner's phone.
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Graphics step 3 (buildings), first part: recessed windows
+
+- **The owner's buildings list:**
+  - a wall with a Najdi parapet (already there: `_crenellate`);
+  - recessed windows;
+  - a wooden door;
+  - rain spouts (already there in Najdi towns: `_najdi_wood`);
+  - air-conditioner units;
+  - a little colour and height difference per building;
+  - materials with normal and roughness maps (the walls have them).
+- **Recessed windows** (`CityMap._window_frame`, `WINDOW_DEPTH` 0.16 m). The window used to be a dark pane with a flat frame 6 cm off the wall. Now:
+  - the surround stands out 0.16 m, with its inside faces (the reveals, the head, the sill: darker, in their own shade) and its outside edges;
+  - the glass sits back at the wall;
+  - the ledge reaches past the surround.
+  - The facade meshes cast shadows, so the head throws one into the window.
+  - New `_face()` draws a rectangle wound to face a given direction.
+- **`tools/look_shot.gd`** has a fourth view, `wall`: 6 m from an open house's door wall.
+  - `docs/shots/buildings_windows_before_after.png`: left before, right after; the reveals show on the side windows.
+- **Cost, highest tier on this Mac:**
+  - main street 34.7 → 33.0 fps (971 k → 1,152 k triangles);
+  - turned round 57.0 → 52.3; lane 88.3 → 83.7; the close wall 55.7 → 52.0.
+  - Thousands of windows across the district each have 13 faces now, against 5 before.
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

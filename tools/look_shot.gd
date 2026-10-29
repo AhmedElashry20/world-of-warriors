@@ -2,7 +2,8 @@ extends Node
 ## The same views every time, for the owner's before/after pictures of the look:
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-look-shots=<dir>[,name]
 ## look_<name>_street.png down the open street where a Riyadh match first puts you (towards the
-## old town's walls and the sky), look_<name>_back.png the other way, look_<name>_lane.png into a lane.
+## old town's walls and the sky), look_<name>_back.png the other way, look_<name>_lane.png into a
+## lane, look_<name>_wall.png 6 m from a house's door wall (windows and door close up).
 
 const VIEWS := {"riyadh": [["street", Vector3(-178.9, 0.0, -166.6), -133.0], ["back", Vector3(-178.9, 0.0, -166.6), 47.0],
 	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]]}
@@ -34,7 +35,19 @@ func _run() -> void:
 		var f := NetInput.new()
 		f.yaw = yaw[0]
 		return f
-	for v: Array in VIEWS.get(r.map_name, []):
+	var views: Array = VIEWS.get(r.map_name, []).duplicate()
+	# Close up: 6 m in front of the second open house's door wall (windows, the door), facing it.
+	var city := r.map as CityMap
+	if city and city.entered.size() > 1:
+		var poly: PackedVector2Array = city.entered[1]
+		var i: int = city.entered_doors[1]
+		var wa := poly[i]
+		var wb := poly[(i + 1) % poly.size()]
+		var wd := (wb - wa).normalized()
+		var at := (wa + wb) * 0.5 + Vector2(wd.y, -wd.x) * 6.0
+		var to := (wa + wb) * 0.5 - at
+		views.append(["wall", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
+	for v: Array in views:
 		me.global_position = v[1]
 		yaw[0] = deg_to_rad(v[2])
 		# Frames drawn over 3 s standing there (vsync off for a true count: --disable-vsync).
