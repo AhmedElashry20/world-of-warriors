@@ -98,6 +98,9 @@ var freefall := false
 ## Driving a car (its id; 0 on foot) and the car (for the camera behind it).
 var in_vehicle := 0
 var vehicle_node: Node3D
+## Seated in a car, the model is lowered by this so its pelvis is on the seat (SoldierModel's
+## seated clips sit about this high).
+const SEAT_DROP := 0.72
 ## Which seat (0 drives).
 var seat := 0
 ## Riding the plane over a combat operation's area (PUBG's start): carried along at its velocity,
@@ -590,7 +593,15 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
-	_visual.visible = (alive or _down) and (not is_local or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane and in_vehicle == 0
+	# In a car the rider is drawn in their seat (seen through its glass), the local one too: the car
+	# is always watched from behind.
+	var riding := in_vehicle != 0 and vehicle_node != null
+	_visual.visible = (alive or _down) and (not is_local or riding or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane \
+			and (in_vehicle == 0 or riding)
+	if riding and _soldier == null:
+		_soldier = SoldierModel.new()
+		_soldier.team = team
+		_visual.add_child(_soldier)
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
 	# The drop is always watched from behind (PUBG's): the body falling, then the parachute.
 	var dropping := (freefall or chute) and is_local
@@ -613,6 +624,10 @@ func _process(dt: float) -> void:
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _yaw_seen, -_lean_seen * 0.21)
+	if riding:
+		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
+		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
+		_visual.position = _smooth + Vector3(0.0, -SEAT_DROP, 0.0)
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
@@ -621,7 +636,9 @@ func _process(dt: float) -> void:
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
-		_soldier.set_empty_handed(freefall or chute or in_plane, chute)
+		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding else "")
+		if not riding:
+			_soldier.set_empty_handed(freefall or chute or in_plane, chute)
 		_soldier.set_weapon(loadout.held_index())
 		_soldier.set_action(_arm_action(), _arm_amount())
 		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,

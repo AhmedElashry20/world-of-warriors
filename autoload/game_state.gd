@@ -222,6 +222,10 @@ func _ready() -> void:
 			var scope: Node = load("res://tools/scope_shot.gd").new()
 			scope.name = "ScopeShot"
 			add_child.call_deferred(scope)
+		if cli.has("ride-shots"):
+			var ride: Node = load("res://tools/ride_shot.gd").new()
+			ride.name = "RideShot"
+			add_child.call_deferred(ride)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

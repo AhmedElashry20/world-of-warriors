@@ -123,7 +123,9 @@ static func parked_mesh() -> ArrayMesh:
 	return _parked
 
 
-static func build(parent: Node3D, paint: Color) -> Node3D:
+## `clear_glass`: tinted glass one sees the people inside through (the cars that are driven; the
+## parked ones, always empty, keep the dark glass, drawn without transparency).
+static func build(parent: Node3D, paint: Color, clear_glass := false) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
 	var body_mat := StandardMaterial3D.new()
@@ -134,6 +136,10 @@ static func build(parent: Node3D, paint: Color) -> Node3D:
 	glass_mat.albedo_color = Color(0.07, 0.09, 0.11)
 	glass_mat.metallic = 0.8
 	glass_mat.roughness = 0.08
+	if clear_glass:
+		glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass_mat.albedo_color = Color(0.1, 0.13, 0.15, 0.38)
+		glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var dark_mat := StandardMaterial3D.new()
 	dark_mat.albedo_color = Color(0.05, 0.05, 0.05)
 	dark_mat.roughness = 0.85

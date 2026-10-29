@@ -65,7 +65,8 @@ func _ready() -> void:
 
 ## The car's look: CarModel's sedan in `paint`.
 func dress(paint: Color) -> void:
-	CarModel.build(self, paint)
+	# (Clear glass: the driver and passengers are seen inside.)
+	CarModel.build(self, paint, true)
 	var wav := (load(ENGINE) as AudioStreamWAV).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0

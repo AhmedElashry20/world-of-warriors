@@ -21,7 +21,8 @@ const CLIPS := "res://assets/characters/animations/%s.fbx"
 ## Clips made for this skeleton from Quaternius's Universal Animation Library (CC0, the owner's
 ## download) by tools/bake_ual.gd: name -> file. Their "speed" meta is the ground speed their feet
 ## step at.
-const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res"}
+const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res",
+	"drive": "res://assets/characters/animations/ual/drive.res", "sit": "res://assets/characters/animations/ual/sit_idle.res"}
 ## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
 ## crowd does not move in step.
 const CIVILIAN := {
@@ -249,6 +250,24 @@ func set_empty_handed(on: bool, lines := false) -> void:
 		var keep := _held
 		_held = -99
 		set_weapon(keep)
+
+
+## In a car: `clip` "drive" (the driver's hands on the wheel) or "sit" (a passenger), "" out again.
+## Seated, the weapon is put away and its IK let go, and the clip plays on its own.
+var seated := ""
+func set_seated(clip: String) -> void:
+	if clip == seated or _tree == null:
+		return
+	seated = clip
+	var on := clip != "" and _player.has_animation("soldier/" + clip)
+	set_empty_handed(on)
+	_tree.active = not on
+	if _ik:
+		_ik.active = not on
+	if on:
+		_player.play("soldier/" + clip)
+	else:
+		_player.stop()
 
 
 func set_weapon(index: int) -> void:

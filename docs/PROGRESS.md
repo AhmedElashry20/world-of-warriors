@@ -5448,3 +5448,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **The bots aim at the chest** (eye height − 0.3 m), not at the head: unchanged.
 - **Left as it was:** their cover test's crouched-head height `BotBrain.HIDDEN_HEIGHT` (1.05 m). It was already below the old head's top (1.27 m); the new head's top is 1.13 m, nearer to it.
 - Tests: unit 165/0 (three new hit-box checks), FIRE MODE 11/0, MOVEMENT 31/0, BOT 9/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Riders seen in the car: the driver at the wheel, passengers seated, through clear glass
+
+- **Before:**
+  - a player in a car was not drawn at all (`_visual` hidden with `in_vehicle`), so the car drove itself;
+  - the glass was opaque, near black.
+- **`CarModel.build(..., clear_glass)`:** tinted see-through glass (alpha 0.38) for the cars that are driven (`Vehicle.dress`). The parked cars, always empty, keep the dark opaque glass, drawn without transparency.
+- **`SoldierModel.set_seated(clip)`** ("drive", "sit", or "" out again):
+  - puts the weapon away and lets its IK go;
+  - stops the animation tree and plays the clip.
+  - Both clips come from Quaternius's library, baked in the last step: `drive` (Driving_Loop, the hands forward on the wheel) and `sit` (Sitting_Idle_Loop).
+- **`NetPlayer`:**
+  - a rider is drawn in their seat, facing the way the car does, lowered by `SEAT_DROP` (0.72 m) so the pelvis is on the seat and the head under the roof (at 0.5 m the helmets stood through it);
+  - the driver's seat (`seat` 0, sent to every machine) drives, the others sit;
+  - the local player is drawn too (the car is always watched from behind), their model made if they had none.
+- **`tools/ride_shot.gd` (`--wow-ride-shots`):** the local player gets in as the driver and a bot beside them, then shots from the driving camera and from the side. `docs/shots/riders_in_car.png`.
+- Tests: unit 165/0, NET 67/0 (cars and passengers), OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
