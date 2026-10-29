@@ -3406,6 +3406,9 @@ func _local_effects(res: Dictionary) -> void:
 			get_tree().create_timer(total * 0.85).timeout.connect(func() -> void: _fx.play_2d("bolt", -3.0))
 	if res.get("dry", false):
 		_fx.play_2d("dry_fire", -6.0)
+	# Another weapon drawn: its handling (a recording, the owner's download).
+	if res.get("switched", false):
+		_fx.play_2d("weapon_draw", -8.0, 0.05)
 	if res.get("pin", false):
 		_fx.play_2d("pin_pull", -6.0)
 	var per: int = maxi(res.get("pellets", 1), 1)
@@ -3703,7 +3706,7 @@ func dust_light(pos: Vector3) -> float:
 func _ground_hard(pos: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.CONCRETE
+	return not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) in [RangeFx.Surface.CONCRETE, RangeFx.Surface.METAL]
 
 
 func _online() -> bool:

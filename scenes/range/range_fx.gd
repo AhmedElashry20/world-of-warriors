@@ -3,7 +3,7 @@ extends Node3D
 ## Bullet presentation for everyone's shots: tracers, impact puffs, bullet holes, muzzle flashes
 ## and positional sound. Pooled so a long burst never allocates. Presentation only.
 
-enum Surface { NONE, SAND, CONCRETE, FLESH }
+enum Surface { NONE, SAND, CONCRETE, FLESH, METAL }
 
 const TRACER_SPEED := 420.0
 const TRACER_LENGTH := 2.2
@@ -304,6 +304,11 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		Surface.FLESH:
 			_setup_puff(p, 10, 0.35, Color(0.45, 0.04, 0.03, 0.9), 0.8, 2.2, 1.0)
 			play_3d("impact_flesh_%d" % (randi() % 2 + 1), at, -2.0)
+		Surface.METAL:
+			# Sparks: few, small, bright, quick, falling (a car's body, a barrel). The clinks and
+			# thuds are recordings (BMacZero's "metal impact sounds", CC0, the owner's download).
+			_setup_puff(p, 8, 0.12, Color(1.0, 0.82, 0.45, 1.0), 3.0, 7.0, 0.35)
+			play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
 	_emit(p)
 	if hit != Surface.FLESH:
 		var h := _holes[_hole_i]
@@ -531,6 +536,7 @@ func play_2d(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, p
 	var s: AudioStream = _sounds.get(sound)
 	if s == null:
 		return
+	played[sound] = played.get(sound, 0) + 1
 	var v := _voices2d[_voice2d_i]
 	_voice2d_i = (_voice2d_i + 1) % _voices2d.size()
 	v.stream = s

@@ -189,21 +189,38 @@ func _ready() -> void:
 	_pause.add_child(center)
 	var panel := UIKit.panel()
 	center.add_child(panel)
+	# (In a scroll as tall as the screen allows: on a phone the list ran off it.)
+	var page := UIKit.vbox(10)
+	panel.add_child(page)
 	var box := UIKit.vbox(10)
-	box.custom_minimum_size.x = 300
-	panel.add_child(box)
-	box.add_child(UIKit.label("range.title", &"Heading"))
+	box.custom_minimum_size.x = 340
+	var in_range: bool = session.get("map_name") == "range"
+	box.add_child(UIKit.label("range.title" if in_range else "range.match_menu", &"Heading"))
 	box.add_child(UIKit.button("range.resume", func() -> void: _set_paused(false), &"Primary"))
+	# The settings in the match too, the same panel as the lobby's; back comes back here.
+	box.add_child(UIKit.button("menu.settings", func() -> void:
+		box.get_parent().visible = false
+		var s := SettingsPanel.new()
+		var sc := SettingsPanel.in_scroll(s, get_viewport().get_visible_rect().size.y * 0.8)
+		sc.custom_minimum_size.x = 520
+		page.add_child(sc)
+		s.closed.connect(func() -> void:
+			sc.queue_free()
+			box.get_parent().visible = true), &"Ghost"))
+	# Leaving: plain to see, in red (the owner looked for it), before the long list of weapons.
+	var leave := UIKit.button("range.leave" if in_range else "range.leave_match", func() -> void: session.leave(), &"Primary")
+	leave.self_modulate = Color(1.0, 0.45, 0.4)
+	box.add_child(leave)
 	# Primary weapon for the next life (or now, just after a spawn): one button per choice.
 	box.add_child(UIKit.label("range.primary", &"Caption"))
 	for index: int in session.primary_choices():
 		var data: WeaponData = session.weapon_datas[index]
 		box.add_child(UIKit.button(data.name_key, func() -> void: session.choose_primary(index), &"Ghost"))
-	box.add_child(UIKit.button("range.leave", func() -> void: session.leave(), &"Ghost"))
 	_credits = UIKit.label("", &"Caption", false)
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_credits.visible = false
 	box.add_child(_credits)
+	page.add_child(SettingsPanel.in_scroll(box, minf(get_viewport().get_visible_rect().size.y * 0.85, 620.0)))
 	# "Pick up" when a weapon on the ground is in reach.
 	_prompt = UIKit.label("", &"Body", false)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

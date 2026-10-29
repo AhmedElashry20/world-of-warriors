@@ -3727,7 +3727,8 @@ static func _weighted(set: Array, n: int) -> Array:
 ## too: cover is the same for everyone), so it is built the same on every machine.
 func _parked_cars() -> void:
 	var body := StaticBody3D.new()
-	body.set_meta("surface", 2)
+	# (The cars' bodies are metal: bullets clink off them with sparks.)
+	body.set_meta("surface", 4)
 	add_child(body)
 	var sedans: Array[Transform3D] = []
 	var pickups: Array[Transform3D] = []

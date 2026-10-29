@@ -5070,3 +5070,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **A stray file removed:** `assets/ui/icons/sheet.png`, a contact sheet of his icons made while looking at them, copied in with them (Oct 29). Every icon and picture is now clear-backed.
 - Tests (before the icons setting): unit 165/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
   - OP 47/48: "a teammate holding USE beside them revives them" (revive 0.00 with USE held, 0.80 m off). Run again alone twice: 48/0 both. Flaky; it passed in the three full runs before.
+
+### Oct 29 — Recorded handling sounds, bullets ringing off metal; the match's menu with settings and a plain "leave"
+
+- **The owner's CC0 audio download** (woww_audio_cc0, every item checked CC0 by him on OpenGameArt). Recordings now in place of our synthesised sounds, cut, levelled to -18 LUFS, mono 48 kHz:
+  - `mag_in` (a clip load), `mag_out` (a pistol reload's first click), `bolt` (an assault-rifle reload's second);
+  - `pump` (a shotgun cock), `shell_in` (a single round), `pin_pull` (a metal interaction: pin and lever), `dry_fire` (a metal button press).
+  - New: `weapon_draw` (played when another weapon comes into the hands: there was no sound) and `impact_metal_1..5` (clinks and thuds).
+- **`RangeFx.Surface.METAL`:** bright sparks and a clink; the drivable car and every parked car's body are metal; metal counts as hard ground for steps.
+- **Live (`tools/metal_check.gd`):** three shots at the range's car, 3 `impact_metal`, 3 `rifle_close`, and `weapon_draw` once on drawing the pistol. Screen sounds are now counted in `RangeFx.played` too.
+- **"The leave button, and the settings should scroll."** The match's own menu (the gear button) had no settings; its title read "Shooting range" and its last button "Leave the range", under a long list of weapons; on a phone it ran off the screen.
+  - Now "Match", then Resume, Settings (the lobby's panel, back to the menu), "Leave the match" in red, then the weapons; all in a scroll.
+  - Any settings scroll takes a finger's drag even started on a slider or button (`scroll_deadzone` 12 px) and has an 18 px bar.
+  - `tools/pause_shot.gd`: the menu, its settings, and scrolled to the bottom (1,379 px of it).
+- The music and the buttons' sounds (from the same download) are prepared in assets/audio/music and assets/audio/ui: next.
+- Shots `docs/shots/match_menu.png`, `docs/shots/match_menu_settings.png`.
+- Tests: unit 165/0 (new: the recordings load), NET 67/0, FIRE MODE 11/0, MATCH 30/0, OP 48/0, CITY 258/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS (after the menu change).

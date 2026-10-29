@@ -12,6 +12,10 @@ signal closed
 static func in_scroll(panel: Control, height: float) -> ScrollContainer:
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# A finger's drag scrolls it even when it starts on a slider or a button (past 12 px), and the
+	# bar is wide enough to take with a thumb.
+	sc.scroll_deadzone = 12
+	sc.get_v_scroll_bar().custom_minimum_size.x = 18
 	sc.custom_minimum_size = Vector2(0, height)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL

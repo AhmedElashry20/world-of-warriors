@@ -59,7 +59,8 @@ func _ready() -> void:
 	col.shape = box
 	col.position.y = HEIGHT * 0.5 + 0.1
 	add_child(col)
-	set_meta("surface", 2)
+	# (Metal: a bullet clinks off it with sparks.)
+	set_meta("surface", 4)
 
 
 ## The car's look: CarModel's sedan in `paint`.

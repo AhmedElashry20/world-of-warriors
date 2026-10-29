@@ -8,6 +8,9 @@ func test_recorded_sounds_load() -> void:
 	for name in ["rifle_close", "rifle_far", "pistol_close", "pistol_far", "footstep_concrete_000", "footstep_snow_004", "crack_1", "mag_in"]:
 		check(sounds.get(name) is AudioStream, "%s is loaded" % name)
 	check(not sounds.has("rifle_shot_1") and not sounds.has("step_sand_1"), "the synthesised gunshots and steps are gone")
+	# The owner's CC0 recordings (Oct 29): metal impacts and drawing a weapon.
+	for name in ["impact_metal_1", "impact_metal_5", "weapon_draw", "mag_out", "mag_in", "bolt", "pump", "shell_in", "pin_pull", "dry_fire"]:
+		check(sounds.get(name) is AudioStream, "%s is loaded" % name)
 
 
 func test_every_chosen_sound_exists() -> void:
