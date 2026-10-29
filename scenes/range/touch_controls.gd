@@ -470,8 +470,13 @@ func _icon_for(kind: String) -> Texture2D:
 	var name := _icon_name(kind)
 	if name == "":
 		return null
+	# The owner's realistic icons when chosen in the settings (and there is one), drawn in their
+	# own colours; else his flat white ones.
+	var real := "res://assets/ui/icons_real/%s.png" % name
+	if Settings.touch_real_icons and ResourceLoader.exists(real):
+		name = "real:" + name
 	if not _button_icons.has(name):
-		var path := "res://assets/ui/icons/%s.png" % name
+		var path := real if name.begins_with("real:") else "res://assets/ui/icons/%s.png" % name
 		var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
 		_button_icons[name] = tex
 		# The part of it the shape takes (the pictures have wide empty margins): drawn alone.
@@ -484,8 +489,11 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 	var w := 3.2 * s
 	var icon := _icon_for(kind)
 	if icon:
+		var real := Settings.touch_real_icons and _button_icons.has("real:" + _icon_name(kind))
+		if real:
+			col = Color(1, 1, 1, Settings.touch_opacity)
 		# The shape fitted into 70% of the button across (the big fire button's 50%).
-		var region: Rect2 = _icon_regions.get(_icon_name(kind), Rect2())
+		var region: Rect2 = _icon_regions.get(("real:" if real else "") + _icon_name(kind), Rect2())
 		if region.size.x <= 0.0:
 			region = Rect2(Vector2.ZERO, icon.get_size())
 		var fit := r * 2.0 * (0.5 if kind == "fire" else 0.7) / maxf(region.size.x, region.size.y)

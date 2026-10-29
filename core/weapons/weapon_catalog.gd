@@ -13,9 +13,12 @@ const TEMPLATE := {
 	"assault_rifle": "res://data/weapons/rifle.tres", "smg": "res://data/weapons/rifle.tres",
 	"dmr": "res://data/weapons/dmr.tres", "sniper": "res://data/weapons/dmr.tres",
 	"shotgun": "res://data/weapons/shotgun.tres", "pistol": "res://data/weapons/pistol.tres",
+	"lmg": "res://data/weapons/rifle.tres",
 }
+## A category's model when the list gives none (the light machine guns: the owner's chosen model).
+const CATEGORY_MODEL := {"lmg": "LMG"}
 ## Models the game can draw in the hands and on the ground.
-const MODELS := ["AK47", "MP5", "M14", "M700", "1911", "Mac10", "Tec9", "carbine", "Shotgun"]
+const MODELS := ["AK47", "MP5", "M14", "M700", "1911", "Mac10", "Tec9", "carbine", "Shotgun", "LMG"]
 ## Handling the templates are tuned for: a weapon handling better aims and steadies faster.
 const HANDLING := 70.0
 
@@ -37,7 +40,13 @@ static func entries() -> Array:
 ## The rows that are firearms of a template category with a model we have, in the list's order.
 static func playable() -> Array:
 	return entries().filter(func(e: Dictionary) -> bool:
-		return TEMPLATE.has(String(e["category"])) and String(e["model"]) in MODELS)
+		return TEMPLATE.has(String(e["category"])) and model_of(e) in MODELS)
+
+
+## Row `e`'s model: its own, else its category's.
+static func model_of(e: Dictionary) -> String:
+	var m := String(e.get("model", ""))
+	return m if m != "" else String(CATEGORY_MODEL.get(String(e["category"]), ""))
 
 
 ## Row `e` as a weapon: its category's template with the list's numbers.
@@ -52,8 +61,8 @@ static func make_data(e: Dictionary) -> WeaponData:
 	t.name_key = "weapon." + t.id
 	t.category = cat
 	t.unlock_level = int(e["level"])
-	t.model = String(e["model"])
-	t.icon = {"assault_rifle": "rifle", "smg": "rifle", "dmr": "dmr", "sniper": "dmr", "shotgun": "shotgun", "pistol": "pistol"}[cat]
+	t.model = model_of(e)
+	t.icon = {"assault_rifle": "rifle", "smg": "rifle", "dmr": "dmr", "sniper": "dmr", "shotgun": "shotgun", "pistol": "pistol", "lmg": "rifle"}[cat]
 	t.damage = float(e["damage"])
 	t.rounds_per_minute = float(e["rpm"])
 	t.magazine = int(e["magazine"])

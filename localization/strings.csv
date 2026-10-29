@@ -595,3 +595,4 @@ bag.title,Backpack,الشنطة
 bag.drop,Drop,ارمي
 hud.metres,%d m,%d م
 hud.kmh,%d km/h,%d كم/س
+settings.touch_real_icons,Realistic button icons,أيقونات أزرار واقعية

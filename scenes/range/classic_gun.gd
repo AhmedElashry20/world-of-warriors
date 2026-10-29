@@ -11,6 +11,19 @@ const NAMES := ["AK47", "MP5", "M14", "M700", "1911", "Mac10", "Tec9"]
 ## The normal map of the pistol is misnamed in the pack.
 const NORMAL_FILE := {"1911": "T_1991_N.jpg"}
 
+## Models from elsewhere (glTF, no bones): their parts' places by hand, in metres in the model's
+## own frame (muzzle along +Z, as the pack's), read off its side view. The light machine gun is
+## DJMaesen's "LMG" (Sketchfab, CC BY 4.0, the owner's chosen link): 1.01 m long.
+const GLB := {
+	# (Measured from its vertices, the top and bottom every 5 cm along it: the barrel 2 cm thick
+	# out to +0.70, the front sight's top 0.146 at 0.475, the feed cover's 0.148 over 0.0-0.25,
+	# the grip down to -0.065 just behind 0, the ammo box down to -0.086 at 0.05-0.20. The eye
+	# goes 1.2 cm over the front sight, clear of the cover.)
+	"LMG": {"path": "res://assets/weapons/lmg/lmg.glb", "points": {"FX_FIRE": Vector3(0.0, 0.084, 0.70),
+		"IRONSIGHT": Vector3(0.0, 0.158, 0.475), "TRIGGER": Vector3(0.0, 0.02, 0.0),
+		"MAGAZINE": Vector3(0.0, -0.02, 0.12), "ATTACH_SCOPE": Vector3(0.0, 0.148, 0.12)}},
+}
+
 ## Which model each of the game's weapons (WeaponData.id) is drawn with.
 const FOR_WEAPON := {"pistol": "1911", "dmr": "M14"}
 
@@ -19,6 +32,12 @@ static var _materials := {}
 
 ## The weapon `name` (one of NAMES), dressed, as a new node tree (not yet in the scene).
 static func instantiate(name: String) -> Node3D:
+	if GLB.has(name):
+		var g: Node3D = (load(GLB[name]["path"]) as PackedScene).instantiate()
+		g.set_meta("points", GLB[name]["points"])
+		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return g
 	var scene: Node3D = (load(DIR + name + "/SKM_" + name + ".fbx") as PackedScene).instantiate()
 	var mat := material(name)
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -64,6 +83,11 @@ static func material(name: String) -> StandardMaterial3D:
 
 ## Where bone `bone` of the weapon under `scene` is, in `space`'s coordinates (null if it has none).
 static func bone_at(scene: Node3D, bone: String, space: Node3D) -> Variant:
+	if scene.has_meta("points"):
+		var pts: Dictionary = scene.get_meta("points")
+		if not pts.has(bone):
+			return null
+		return space.global_transform.affine_inverse() * scene.global_transform * Transform3D(Basis.IDENTITY, pts[bone])
 	for sk: Skeleton3D in scene.find_children("*", "Skeleton3D", true, false):
 		var i := sk.find_bone(bone)
 		if i >= 0:
@@ -84,6 +108,8 @@ static func length(scene: Node3D) -> float:
 
 ## Named bone of the gun's magazine (the MP5's is spelt the other way).
 static func mag_bone(scene: Node3D) -> String:
+	if scene.has_meta("points"):
+		return "MAGAZINE"
 	for sk: Skeleton3D in scene.find_children("*", "Skeleton3D", true, false):
 		for n in ["MAGAZINE", "MAGASINE"]:
 			if sk.find_bone(n) >= 0:
@@ -95,6 +121,12 @@ static func mag_bone(scene: Node3D) -> String:
 ## to the bone, so a reload moves this node, as it moves any weapon's magazine part), and hiding it
 ## folds the magazine away.
 static func mag_driver(scene: Node3D) -> Node3D:
+	# (A model with no bones: a marker where its magazine is, moving nothing.)
+	if scene.has_meta("points"):
+		var marker := Node3D.new()
+		scene.add_child(marker)
+		marker.position = (scene.get_meta("points") as Dictionary)["MAGAZINE"]
+		return marker
 	var bone := mag_bone(scene)
 	for sk: Skeleton3D in scene.find_children("*", "Skeleton3D", true, false):
 		var i := sk.find_bone(bone)

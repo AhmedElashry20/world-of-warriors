@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmaujoisku475"
-path="res://.godot/imported/sheet.png-ec230f01c75c2a4df4eebeb987e5c26f.ctex"
+uid="uid://bhqlr4vbgepc8"
+path="res://.godot/imported/lmg_1.png-e6a07d3d11c6ebc2a57ceb6c9deaf744.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "a42ddfdd85e7c94ca253a9c92bbbb17b"
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/sheet.png"
-dest_files=["res://.godot/imported/sheet.png-ec230f01c75c2a4df4eebeb987e5c26f.ctex"]
+source_file="res://assets/weapons/lmg/lmg_1.png"
+dest_files=["res://.godot/imported/lmg_1.png-e6a07d3d11c6ebc2a57ceb6c9deaf744.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

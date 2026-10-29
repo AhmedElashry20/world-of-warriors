@@ -5057,3 +5057,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - with the gear 20.1 fps, without 20.0, with again 23.6.
   - The gear's cost is below the run-to-run spread (which here was 3.5 fps). The build is on the phone.
   - The owner's settings put back the same (MD5 c6c3…).
+
+### Oct 29 — Light machine guns (the owner's chosen model); the realistic button icons as a setting
+
+- **The light machine gun:** DJMaesen's "LMG" (Sketchfab, CC BY 4.0): his second choice, after the first, a WWII MG 42, came with a broken hierarchy (every part scaled ×68.7 and out of place).
+  - `ClassicGun.GLB`: models with no bones, their parts' places in their own frame. Measured from the vertices (top and bottom every 5 cm): the barrel out to +0.70, the front sight 0.146 high at 0.475, the feed cover 0.148, the grip, the ammo box. The eye 1.2 cm over the front sight.
+  - A first guess from its side view put the eye inside the receiver; a turn added to "fix" it was wrong: removed.
+  - The 8 light machine guns of the owner's list are playable with it (`WeaponCatalog.CATEGORY_MODEL`, the rifle's template, sound and icon).
+  - First person: aiming, the front sight in the middle (`docs/shots/lmg_hip_ads.png`); at the hip it sits as the assault rifle does.
+- **The owner's 38 realistic icons** (woww_icons_real_transparent): in assets/ui/icons_real.
+  - Settings → "Realistic button icons" (`Settings.touch_real_icons`, off by default: the flat white ones are PUBG's look) draws them on the touch buttons in their own colours.
+- **A stray file removed:** `assets/ui/icons/sheet.png`, a contact sheet of his icons made while looking at them, copied in with them (Oct 29). Every icon and picture is now clear-backed.
+- Tests (before the icons setting): unit 165/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+  - OP 47/48: "a teammate holding USE beside them revives them" (revive 0.00 with USE held, 0.80 m off). Run again alone twice: 48/0 both. Flaky; it passed in the three full runs before.
