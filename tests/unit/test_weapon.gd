@@ -152,6 +152,13 @@ func test_hitboxes() -> void:
 	check(Hitscan.hit_player(Vector3(0.6, 1.0, 0), Vector3(0, 0, -1), feet, false, 100.0).is_empty(), "shot past the side misses")
 	check(Hitscan.hit_player(o, Vector3(0, 0, -1), feet, true, 100.0).is_empty(), "crouched target ducks under an eye-level shot")
 	check(Hitscan.hit_player(o, Vector3(0, 0, -1), feet, false, 5.0).is_empty(), "out of range misses")
+	# Crouched, the head is where the model draws it: lower and ahead of the feet (facing -Z here).
+	var at_head := Hitscan.hit_pose(feet + Vector3(3, Hitscan.HEAD_CROUCH, -Hitscan.HEAD_CROUCH_AHEAD), Vector3(-1, 0, 0), feet, FpsMovement.CROUCH, 0.0, 0.0, 100.0)
+	check(not at_head.is_empty() and at_head["head"], "crouched: a shot at the head drawn (1.0 m, ahead of the feet) is a head shot")
+	var over := Hitscan.hit_pose(feet + Vector3(3, 1.25, 0), Vector3(-1, 0, 0), feet, FpsMovement.CROUCH, 0.0, 0.0, 100.0)
+	check(over.is_empty(), "crouched: nothing at 1.25 m over the feet (the head was there before)")
+	var turned := Hitscan.hit_pose(feet + Vector3(-Hitscan.HEAD_CROUCH_AHEAD, Hitscan.HEAD_CROUCH, 3), Vector3(0, 0, -1), feet, FpsMovement.CROUCH, PI * 0.5, 0.0, 100.0)
+	check(not turned.is_empty() and turned["head"], "crouched and facing -X: the head is ahead that way")
 	check(Hitscan.direction(0.0, 0.0).is_equal_approx(Vector3(0, 0, -1)), "yaw 0 looks along -Z")
 
 

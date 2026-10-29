@@ -5433,3 +5433,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Head drawn: crouched still, NIMR's head at 0.90 m and 0.34 m ahead. This was so before today; the crouch walk now matches it (0.90 m, 0.31 m ahead; it was 1.23 m).
   - To be put right next, with its own test (the server's rules).
 - Tests: unit 165/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The crouched head's hit box where the head is drawn
+
+- **Found in the last step.** Crouched, NIMR's head is drawn 0.90 m up (its bone) and 0.31-0.34 m ahead of the feet, still or walking. The hit box's head was a sphere 1.14 m up, straight over the feet: a shot at the head one saw went under it, or through the gap ahead of the chest.
+- **`Hitscan`:**
+  - `HEAD_CROUCH` 1.14 → 1.0 m (the head's middle about 0.1 m over its bone);
+  - new `HEAD_CROUCH_AHEAD` 0.25 m, along the way the player faces (`hit_pose`'s yaw), the same on the server for everyone.
+  - Standing and prone are unchanged.
+- **New unit checks (`test_weapon.test_hitboxes`):**
+  - crouched, a shot at the drawn head (1.0 m, ahead) is a head shot;
+  - nothing at 1.25 m over the feet, where the head was;
+  - crouched facing −X, the head is ahead that way.
+- **The bots aim at the chest** (eye height − 0.3 m), not at the head: unchanged.
+- **Left as it was:** their cover test's crouched-head height `BotBrain.HIDDEN_HEIGHT` (1.05 m). It was already below the old head's top (1.27 m); the new head's top is 1.13 m, nearer to it.
+- Tests: unit 165/0 (three new hit-box checks), FIRE MODE 11/0, MOVEMENT 31/0, BOT 9/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

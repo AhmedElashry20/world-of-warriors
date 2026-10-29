@@ -8,7 +8,11 @@ extends RefCounted
 
 const HEAD_RADIUS := 0.13
 const HEAD_STAND := 1.66
-const HEAD_CROUCH := 1.14
+## Crouched, the head is lower and ahead of the feet, as the model draws it (NIMR crouched, still or
+## walking: his head bone 0.90 m up and 0.31-0.34 m ahead, the head's middle about 0.1 m over its
+## bone). It was 1.14 m straight over the feet: a shot at the head seen went under it (2026-10-30).
+const HEAD_CROUCH := 1.0
+const HEAD_CROUCH_AHEAD := 0.25
 const BODY_RADIUS := 0.27
 const BODY_BOTTOM := 0.12
 const BODY_TOP_STAND := 1.28
@@ -85,6 +89,8 @@ static func hit_pose(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: fl
 		var crouched := stance == FpsMovement.CROUCH
 		var side := FpsMovement.lean_offset(yaw, lean)
 		head_c = feet + Vector3(0.0, HEAD_CROUCH if crouched else HEAD_STAND, 0.0) + side
+		if crouched:
+			head_c += Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -HEAD_CROUCH_AHEAD)
 		bottom = feet + Vector3(0.0, BODY_BOTTOM, 0.0)
 		top = feet + Vector3(0.0, BODY_TOP_CROUCH if crouched else BODY_TOP_STAND, 0.0) + side * 0.7
 	var th := ray_sphere(o, d, head_c, HEAD_RADIUS)
