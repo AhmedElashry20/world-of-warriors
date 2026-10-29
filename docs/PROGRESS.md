@@ -5405,3 +5405,31 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Checked:** all 23 tips have English and Arabic (`TranslationServer.translate` on each, 0 missing).
 - Shot `docs/shots/loading_tips.png`: two of the new tips on the loading screen. The third shot is the lobby after loading, with How to play showing, as on a first run.
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Quaternius's animations on the soldiers: a real crouch walk (and three clips made for next)
+
+- **The owner's download:** Quaternius's Universal Animation Libraries 1 and 2 (CC0), "retarget to NIMR". Library 1 (Rigify `DEF-*` bones, 46 clips) has a crouch walk, crouch idle, sitting, driving, rolls, hits. Library 2 (Unreal-style bones, 43 clips) has the slide, a 1 m climb, an overhand throw, eating and drinking.
+- **The way in:**
+  - The soldiers move a hidden Rocketbox body (Bip01 bones), and `RigCopy` poses NIMR (CC_Base bones) like it.
+  - `RigCopy.setup` now takes any pair of rigs (`map`, `aim`, `hips`, `legs`, and `follow` false for copying on call). Rocketbox → NIMR is unchanged (the defaults).
+- **`tools/bake_ual.gd`:**
+  - Reads the library's glb from where it was unpacked (`GLTFDocument`; not imported into the game, so it adds nothing to the APK).
+  - Each frame, at 30 a second, poses its rig by the clip and copies the pose onto a Rocketbox body (Library 1 → Bip01 table, rests lined up by their bones' directions).
+  - Records the Bip01 bones' turns and the pelvis's place, and saves a clip for the soldiers' skeleton in `assets/characters/animations/ual/`.
+  - Its "speed" meta is the ground speed its feet step at, from the foot's sweep fore and aft of the pelvis.
+- **Made:**
+  - `crouch_walk` (Crouch_Fwd_Loop, 2.0 s, 0.75 m/s);
+  - `crouch_idle`, `sit_idle`, `drive`: made for next (passengers and drivers seated in the car), not yet used.
+  - About 80-130 KB each. Checked on the Rocketbox body (`tools/anim_preview.gd`, `docs/shots/ual_baked_clips.png`).
+- **`SoldierModel`:**
+  - Crouched and moving now plays the crouch walk (`UAL`), its pace the ground speed over its own (0.6-2.2×).
+  - It used to be the walk with the body lowered by `CrouchStep` and the knees bent by leg IK. That stays as the fallback when the clip is missing.
+  - Crouched and still: the Rocketbox crouch as before.
+- **`tools/crouch_preview.gd`:** NIMR, armed, crouch-walking at 1.4 m/s, from the side at four moments. `docs/shots/crouch_walk_before_after.png`:
+  - top before: upright, lowered, the legs bent as if kneeling and running;
+  - bottom after: bent forward behind the rifle, stepping.
+- **Found, not changed in this step: the crouched head's hit box is higher than the head drawn.**
+  - Hit box: `Hitscan.HEAD_CROUCH` 1.14 m, over the feet.
+  - Head drawn: crouched still, NIMR's head at 0.90 m and 0.34 m ahead. This was so before today; the crouch walk now matches it (0.90 m, 0.31 m ahead; it was 1.23 m).
+  - To be put right next, with its own test (the server's rules).
+- Tests: unit 165/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

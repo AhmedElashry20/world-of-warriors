@@ -52,6 +52,9 @@ const AIM := {
 
 var src: Skeleton3D
 var dst: Skeleton3D
+## The pairs and aims used (MAP and AIM, or another rig's: setup's `map` and `aim`).
+var _map: Array = MAP
+var _aim: Dictionary = AIM
 ## Per mapped pair: [src bone, dst bone, the rest line-up (src space) times the dst rest (src space)].
 var _pairs: Array = []
 var _hip_src := -1
@@ -63,36 +66,44 @@ var follow_ik: Array = []
 var _to_src := Transform3D.IDENTITY
 
 
-func setup(from: Skeleton3D, to: Skeleton3D) -> void:
+## Poses `to` like `from` from now on (each time `from` is updated). Another pair of rigs gives its
+## own `map` (src bone -> dst bone, parents first), `aim` (src bone -> the src child it points to),
+## `hips` ([src, dst]) and `legs` ([src thigh, src foot, dst thigh, dst foot], for the hips' scale);
+## `follow` false: copied only when copy() is called (tools/bake_ual.gd).
+func setup(from: Skeleton3D, to: Skeleton3D, map: Array = MAP, aim: Dictionary = AIM,
+		hips := ["Bip01 Pelvis", "CC_Base_Hip"], legs := ["Bip01 L Thigh", "Bip01 L Foot", "CC_Base_L_Thigh", "CC_Base_L_Foot"], follow := true) -> void:
 	src = from
 	dst = to
+	_map = map
+	_aim = aim
 	_to_src = src.global_transform.affine_inverse() * dst.global_transform
 	var rot := _to_src.basis.orthonormalized()
-	for pair: Array in MAP:
+	for pair: Array in _map:
 		var s := src.find_bone(pair[0])
 		var d := dst.find_bone(pair[1])
 		if s < 0 or d < 0:
 			continue
 		var d_rest := rot * dst.get_bone_global_rest(d).basis.orthonormalized()
 		var align := Basis.IDENTITY
-		if AIM.has(pair[0]):
-			var sc := src.find_bone(AIM[pair[0]])
-			var dc := _dst_child(pair[0], AIM[pair[0]])
+		if _aim.has(pair[0]):
+			var sc := src.find_bone(_aim[pair[0]])
+			var dc := _dst_child(pair[0], _aim[pair[0]])
 			if sc >= 0 and dc >= 0:
 				var want := src.get_bone_global_rest(sc).origin - src.get_bone_global_rest(s).origin
 				var have := _to_src * dst.get_bone_global_rest(dc).origin - _to_src * dst.get_bone_global_rest(d).origin
 				align = _swing(have, want)
 		_pairs.append([s, d, align * d_rest])
-	_hip_src = src.find_bone("Bip01 Pelvis")
-	_hip_dst = dst.find_bone("CC_Base_Hip")
-	var s_leg := src.get_bone_global_rest(src.find_bone("Bip01 L Thigh")).origin.distance_to(src.get_bone_global_rest(src.find_bone("Bip01 L Foot")).origin)
-	var d_leg := (_to_src * dst.get_bone_global_rest(dst.find_bone("CC_Base_L_Thigh")).origin).distance_to(_to_src * dst.get_bone_global_rest(dst.find_bone("CC_Base_L_Foot")).origin)
+	_hip_src = src.find_bone(hips[0])
+	_hip_dst = dst.find_bone(hips[1])
+	var s_leg := src.get_bone_global_rest(src.find_bone(legs[0])).origin.distance_to(src.get_bone_global_rest(src.find_bone(legs[1])).origin)
+	var d_leg := (_to_src * dst.get_bone_global_rest(dst.find_bone(legs[2])).origin).distance_to(_to_src * dst.get_bone_global_rest(dst.find_bone(legs[3])).origin)
 	_hip_scale = d_leg / maxf(s_leg, 0.001)
-	src.skeleton_updated.connect(copy)
+	if follow:
+		src.skeleton_updated.connect(copy)
 
 
 func _dst_child(src_bone: String, src_child: String) -> int:
-	for pair: Array in MAP:
+	for pair: Array in _map:
 		if pair[0] == src_child:
 			return dst.find_bone(pair[1])
 	return -1

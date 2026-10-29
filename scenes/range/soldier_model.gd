@@ -18,6 +18,10 @@ const FEMALE_ANIMS := {
 	"walk": "res://assets/characters/animations/f_walk_neutral_01.fbx",
 }
 const CLIPS := "res://assets/characters/animations/%s.fbx"
+## Clips made for this skeleton from Quaternius's Universal Animation Library (CC0, the owner's
+## download) by tools/bake_ual.gd: name -> file. Their "speed" meta is the ground speed their feet
+## step at.
+const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res"}
 ## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
 ## crowd does not move in step.
 const CIVILIAN := {
@@ -108,6 +112,8 @@ var _ik: TwoBoneIK3D
 ## Walking crouched: the body lowered over the walk and the legs bent to keep the feet stepping
 ## (CrouchStep, then the legs' IK), built on the first crouched step.
 const CROUCH_DROP := 0.32
+## The crouch walk clip's own ground speed (0: no such clip; the walk lowered instead).
+var _crouch_walk_speed := 0.0
 var _crouch_step: CrouchStep
 var _leg_ik: TwoBoneIK3D
 ## Physical bones, built on the first death.
@@ -300,11 +306,17 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	var g := gait(0.0 if lying else speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
 	_tree.set("parameters/move/blend_position", g.x)
 	_tree.set("parameters/rate/scale", g.y)
-	# Crouched and still: the crouch clip. Crouched and moving: the walk with the body lowered and
-	# the knees bent over it (the clip held the feet still: "as if sliding").
+	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
+	# the ground speed; without it, the walk with the body lowered and the knees bent over it (the
+	# clip held the feet still: "as if sliding").
 	var moving := smoothstep(0.15, 0.6, speed) if counter_tilt == 0.0 else 0.0
-	_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
-	_crouch_walk(crouch * moving * CROUCH_DROP)
+	if _crouch_walk_speed > 0.0:
+		_tree.set("parameters/crouch/blend_amount", crouch)
+		_tree.set("parameters/crouch_move/blend_amount", moving)
+		_tree.set("parameters/crouch_rate/scale", clampf(speed / _crouch_walk_speed, 0.6, 2.2))
+	else:
+		_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - moving))
+		_crouch_walk(crouch * moving * CROUCH_DROP)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
 		# The rifle drops with the body when crouching (or the hands reach up to it), and
@@ -519,6 +531,11 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 	for role in CIVILIAN[for_female]:
 		for clip: String in CIVILIAN[for_female][role]:
 			paths[clip] = CLIPS % clip
+	for clip: String in UAL:
+		if ResourceLoader.exists(UAL[clip]):
+			var baked: Animation = (load(UAL[clip]) as Animation).duplicate(true)
+			baked.loop_mode = Animation.LOOP_LINEAR
+			lib.add_animation(clip, baked)
 	for clip in paths:
 		var scene: Node = (load(paths[clip]) as PackedScene).instantiate()
 		var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
@@ -649,7 +666,21 @@ func _build_tree() -> void:
 	bt.add_node("crouch", crouch, Vector2(400, 0))
 	bt.connect_node("rate", 0, "move")
 	bt.connect_node("crouch", 0, "rate")
-	bt.connect_node("crouch", 1, "crouch_clip")
+	# Crouched: still, the crouch clip; moving, the crouch walk (Quaternius's, at the pace of the
+	# ground speed), when it is there.
+	if _player.has_animation("soldier/crouch_walk"):
+		var crouch_walk := AnimationNodeAnimation.new()
+		crouch_walk.animation = "soldier/crouch_walk"
+		bt.add_node("crouch_walk", crouch_walk, Vector2(0, 300))
+		bt.add_node("crouch_rate", AnimationNodeTimeScale.new(), Vector2(200, 300))
+		bt.add_node("crouch_move", AnimationNodeBlend2.new(), Vector2(300, 200))
+		bt.connect_node("crouch_rate", 0, "crouch_walk")
+		bt.connect_node("crouch_move", 0, "crouch_clip")
+		bt.connect_node("crouch_move", 1, "crouch_rate")
+		bt.connect_node("crouch", 1, "crouch_move")
+		_crouch_walk_speed = float(_player.get_animation("soldier/crouch_walk").get_meta("speed", 0.75))
+	else:
+		bt.connect_node("crouch", 1, "crouch_clip")
 	bt.connect_node("output", 0, "crouch")
 	_tree = AnimationTree.new()
 	_tree.tree_root = bt
