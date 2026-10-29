@@ -4870,3 +4870,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **So the combat operation stays 4 against 4 for now.** 20 players on this phone needs the cost per soldier brought down first: the bots' thinking, their bodies' simulation, their models. Next: find which.
 - Shot `docs/shots/phone_4v4_10v10.png` (the phone's own screenshots, both in the match). The owner's settings MD5 the same before and after.
 - Tests: unit 165/0 (the debug setting changes nothing unless set). The full suite ran on the code just before (the stun grenade).
+
+### Oct 29 — What a soldier costs on the phone: not the shadows, the animation or the bots' thinking
+
+- 10 against 10, Riyadh, medium graphics, the owner's settings otherwise; one switch off at a time (settings.cfg `[debug] perf_off`):
+  - first session (28–30 °C): nothing off 16.1 fps; NIMR off (the Rocketbox body drawn) 17.8; shadows off 15.9;
+  - second session, a new build (30–31 °C, the phone warmer): nothing off 13.1; animation still (`anim`, new: `_tree.active = false`) 12.8; bots standing still (`bots`, new: no thinking, no moving) 14.2.
+- The numbers drift with the phone's warmth (16.1 → 13.1 for the same thing two sessions apart): only the same session compares. Neither the animation, nor the bots' thinking and walking, nor the shadows is the cost; NIMR's bone copying is a little of it.
+- Left to try: the server's work per player each tick (lag-compensation history, snapshots), the soldiers' draw calls (each one several meshes: body, gear, NIMR), the townsfolk. The phone left to cool; measuring stops here for now.
+- Tests: unit 165/0 (the switches change nothing unless set).

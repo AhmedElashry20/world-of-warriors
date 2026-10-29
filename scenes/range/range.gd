@@ -826,6 +826,10 @@ func _run_bots(dt: float) -> void:
 				if not loot.is_empty():
 					bot_patrol = loot
 		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
+		# (perf_off "bots": they stand still, for measuring what their thinking and moving cost.)
+		if "bots" in Settings.perf_off:
+			f = NetInput.new()
+			f.yaw = brain.body.yaw
 		# Aboard the plane: nothing but sitting (they jump at their point, see _tick_plane).
 		if brain.body.in_plane:
 			f = NetInput.new()

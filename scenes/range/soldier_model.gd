@@ -144,6 +144,9 @@ func _ready() -> void:
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	if armed and NIMR and not (settings and "nimr" in settings.perf_off):
 		_wear_nimr(avatar)
+	# (perf_off "anim": a still pose, for measuring what the animation costs.)
+	if settings and "anim" in settings.perf_off:
+		_tree.active = false
 
 
 ## Soldiers are drawn as the owner's character NIMR (NimrModel); the Rocketbox body under it still
