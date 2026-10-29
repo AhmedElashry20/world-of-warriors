@@ -440,6 +440,9 @@ func _vault_step(dt: float) -> void:
 func stance() -> int:
 	if prone:
 		return FpsMovement.PRONE
+	# (Sliding is crouched for the movement; its own stance only for where it can be hit.)
+	if slide_left > 0.0:
+		return FpsMovement.SLIDE
 	return FpsMovement.CROUCH if crouching else FpsMovement.STAND
 
 
@@ -507,7 +510,7 @@ func set_state(s: Array) -> void:
 
 func set_stance(st: int) -> void:
 	prone = st == FpsMovement.PRONE
-	crouching = st == FpsMovement.CROUCH
+	crouching = st == FpsMovement.CROUCH or st == FpsMovement.SLIDE
 
 
 ## After a prediction correction the visible model keeps its old place and eases into the new

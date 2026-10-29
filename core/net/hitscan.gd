@@ -3,8 +3,8 @@ extends RefCounted
 ## Bullet tests against player hitboxes, as plain geometry so the server can test a player at a
 ## past position (lag compensation) without moving physics bodies. A player is a head sphere on
 ## top of a body capsule (whose rounded top stops at the shoulders); both drop when crouching.
-## Prone, both lie along the facing direction, centred on the body; a lean moves the head and
-## shoulders sideways.
+## Prone, both lie along the facing direction, centred on the body; sliding, they lie back, feet
+## first; a lean moves the head and shoulders sideways.
 
 const HEAD_RADIUS := 0.13
 const HEAD_STAND := 1.66
@@ -22,6 +22,12 @@ const PRONE_HEAD := Vector3(0.0, 0.24, -0.6)
 const PRONE_BODY_BACK := Vector3(0.0, 0.18, 0.85)
 const PRONE_BODY_FRONT := Vector3(0.0, 0.2, -0.4)
 const PRONE_RADIUS := 0.22
+## Sliding: lying back, feet first (as SoldierModel's slide draws it: the head bone 0.61 m up and
+## 0.31 m behind the player's place, the hips 0.12 m up, the feet up to 0.85 m ahead). In the
+## facing's frame (-Z ahead).
+const SLIDE_HEAD := Vector3(0.0, 0.68, 0.3)
+const SLIDE_BODY_FEET := Vector3(0.0, 0.15, -0.72)
+const SLIDE_BODY_BACK := Vector3(0.0, 0.36, 0.12)
 
 
 ## Distance along the unit ray to the sphere, or -1.
@@ -84,6 +90,12 @@ static func hit_pose(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: fl
 		head_c = feet + b * PRONE_HEAD
 		bottom = feet + b * PRONE_BODY_BACK
 		top = feet + b * PRONE_BODY_FRONT
+		radius = PRONE_RADIUS
+	elif stance == FpsMovement.SLIDE:
+		var b := Basis(Vector3.UP, yaw)
+		head_c = feet + b * SLIDE_HEAD
+		bottom = feet + b * SLIDE_BODY_FEET
+		top = feet + b * SLIDE_BODY_BACK
 		radius = PRONE_RADIUS
 	else:
 		var crouched := stance == FpsMovement.CROUCH

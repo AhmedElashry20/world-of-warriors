@@ -11,6 +11,9 @@ const ACCEL_AIR := 2.5
 const STAND := 0
 const CROUCH := 1
 const PRONE := 2
+## Sliding from a sprint (a stance for the hit boxes only: the body lies back, feet first; the
+## movement itself is the crouch's slide).
+const SLIDE := 3
 const PRONE_SPEED := 0.9
 ## Slide (crouch while sprinting): a short burst that bleeds off, then a crouch.
 const SLIDE_TIME := 0.8

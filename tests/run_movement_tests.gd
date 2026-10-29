@@ -37,6 +37,10 @@ func _run() -> void:
 	_hold(p, Vector2(0, -1), NetInput.SPRINT | NetInput.CROUCH, 0.2)
 	check(p.slide_left > 0.0 and _flat(p) > cfg.run_speed, "crouching from a sprint slides (%.1f m/s after 0.2 s, sprint %.1f)" % [_flat(p), sprint_speed])
 	check(p.crouching and p.eye_height() == p.EYE_CROUCH, "a slide is low")
+	check(p.stance() == FpsMovement.SLIDE, "sliding: its own stance, for where it can be hit")
+	var seen := await _player(Vector3(-40, 0.05, 30))
+	seen.set_state(p.snapshot())
+	check(seen.crouching and seen.stance() == FpsMovement.SLIDE, "a snapshot carries the slide, drawn crouched (not standing)")
 	_hold(p, Vector2(0, -1), NetInput.CROUCH, 1.2)
 	check(p.slide_left == 0.0 and _flat(p) <= cfg.crouch_speed + 0.3, "the slide ends in a crouch walk (%.1f m/s)" % _flat(p))
 

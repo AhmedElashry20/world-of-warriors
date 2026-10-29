@@ -159,6 +159,13 @@ func test_hitboxes() -> void:
 	check(over.is_empty(), "crouched: nothing at 1.25 m over the feet (the head was there before)")
 	var turned := Hitscan.hit_pose(feet + Vector3(-Hitscan.HEAD_CROUCH_AHEAD, Hitscan.HEAD_CROUCH, 3), Vector3(0, 0, -1), feet, FpsMovement.CROUCH, PI * 0.5, 0.0, 100.0)
 	check(not turned.is_empty() and turned["head"], "crouched and facing -X: the head is ahead that way")
+	# Sliding: lying back, feet first; the head low and behind the player's place.
+	var slide_head := Hitscan.hit_pose(feet + Vector3(3, Hitscan.SLIDE_HEAD.y, Hitscan.SLIDE_HEAD.z), Vector3(-1, 0, 0), feet, FpsMovement.SLIDE, 0.0, 0.0, 100.0)
+	check(not slide_head.is_empty() and slide_head["head"], "sliding: a shot at the head drawn (low, behind) is a head shot")
+	var slide_feet := Hitscan.hit_pose(feet + Vector3(3, 0.15, -0.6), Vector3(-1, 0, 0), feet, FpsMovement.SLIDE, 0.0, 0.0, 100.0)
+	check(not slide_feet.is_empty() and not slide_feet["head"], "sliding: the legs ahead are hit as the body")
+	check(Hitscan.hit_pose(feet + Vector3(3, Hitscan.HEAD_CROUCH, -Hitscan.HEAD_CROUCH_AHEAD), Vector3(-1, 0, 0), feet, FpsMovement.SLIDE, 0.0, 0.0, 100.0).is_empty(),
+		"sliding: nothing where a crouched head would be")
 	check(Hitscan.direction(0.0, 0.0).is_equal_approx(Vector3(0, 0, -1)), "yaw 0 looks along -Z")
 
 

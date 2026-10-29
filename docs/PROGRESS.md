@@ -5482,3 +5482,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot** `docs/shots/slide_before_after.png` (`tools/crouch_preview.gd ... 5.0 slide`): top before, crouch-walking at speed; bottom after, sliding on the back with the rifle forward.
 - **Not changed:** the hit box while sliding is the crouched one (head 1.0 m) for the slide's 0.5 s. The body drawn is lower (head about 0.6 m). To be lined up later, with a test, as the crouch was.
 - Tests: unit 165/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Sliding has its own hit box, where the slide is drawn
+
+- **The gap left in the last step:** sliding was hit as a crouch (the head 1.0 m up, ahead of the feet), while the body is drawn lying back.
+- **Measured on NIMR sliding:** head bone 0.61 m up and 0.31 m behind the player's place; hips 0.12 m up; feet up to 0.85 m ahead.
+- **`FpsMovement.SLIDE` (3):** a stance for the hit boxes only. The movement is still the crouch's slide.
+  - `NetPlayer.stance()` gives it while `slide_left` > 0.
+  - It goes into the lag-compensation history and the snapshot. `set_stance` takes it as crouched, so the other machines still draw the body low.
+- **`Hitscan`:** `SLIDE_HEAD` (0.68 m up, 0.3 m behind), the body a capsule from `SLIDE_BODY_FEET` (0.15 m up, 0.72 m ahead) to `SLIDE_BODY_BACK` (0.36 m up, 0.12 m behind), prone's radius, all turned by the facing.
+- **New checks:**
+  - unit (`test_weapon.test_hitboxes`): a shot at the drawn head is a head shot; the legs ahead are hit as the body; nothing where a crouched head would be;
+  - MOVEMENT: a slide has its own stance; a snapshot carries it and the copy is drawn crouched, not standing.
+- Tests: unit 165/0 (three new slide checks), NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 33/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay keyboard PASS. Autoplay with --wow-touch: one run FAIL ("player moved 4.7 m", needs 6) while the owner's 1 GB push was uploading and loading the Mac; run again alone twice, PASS both (11.9 m).
