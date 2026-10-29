@@ -308,7 +308,7 @@ func test_marksman_rifle() -> void:
 	var d: WeaponData = load("res://data/weapons/dmr.tres")
 	check(not d.automatic and d.scope and d.magazine == 10, "dmr data: semi-automatic, scoped, 10 rounds")
 	check(d.damage_at(80.0, false) * 2.0 >= 100.0 and d.damage_at(140.0, true) >= 100.0, "two body shots at 80 m or one head shot at 140 m kill")
-	check(d.sound_kind() == "rifle" and d.sound_pitch < 1.0, "it uses the rifle recording, played lower")
+	check(d.sound_kind() == "dmr" and is_equal_approx(d.sound_pitch, 1.0), "it has its own recording (a 7.62 carbine), at its own pitch")
 
 
 ## Choosing a primary: taken at the next refill (respawn), never the pistol; the chosen weapon is

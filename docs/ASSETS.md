@@ -88,7 +88,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 
 | File(s) | What | Source |
 |---|---|---|
-| `assets/audio/weapons/rifle_*.wav`, `pistol_*.wav` | Recorded gunshots, close and far takes (5.56 rifle, 9 mm pistol), trimmed, mono, 48 kHz by `tools/audio/import_firearm_sounds.py` | "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0, https://opengameart.org/content/the-free-firearm-sound-library (no firearm brand names in the game) |
+| `assets/audio/weapons/rifle_*.wav`, `pistol_*.wav`, `shotgun_*`, `smg_*`, `sniper_*`, `dmr_*` | Recorded gunshots, close and far takes (5.56 rifle, 9 mm pistol; from 2026-10-29 also a 12-gauge pump shotgun, a 9 mm sub-machine gun, a .30-06 bolt-action rifle, a 7.62x39 carbine), trimmed, mono, 48 kHz by `tools/audio/import_firearm_sounds.py` | "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, CC0, https://opengameart.org/content/the-free-firearm-sound-library (no firearm brand names in the game) |
 | `assets/audio/footsteps/*.ogg` | Recorded footsteps: concrete, snow (used for sand, pitched down), wood | Kenney "Impact Sounds" 1.0, CC0, https://kenney.nl/assets/impact-sounds (licence file in the folder) |
 | `assets/audio/footsteps/footstep_boots_*.ogg` | Boots on stone (used on every hard surface), from "Footsteps on different surfaces" (OpenGameArt), downloaded by the owner 2026-10-29 | congusbongus, derived from "footstep-concrete.wav" by swuing (freesound 38873); CC-BY 3.0 (LICENSE-boots.txt) |
 | `assets/audio/footsteps/footstep_gravel_*.ogg` | Gravel (used on sand and earth), same pack | congusbongus, derived from Ali_6868's "Gravel Footsteps" pack (freesound); CC0 (LICENSE-gravel.txt) |

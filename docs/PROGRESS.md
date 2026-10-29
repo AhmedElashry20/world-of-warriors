@@ -4704,3 +4704,22 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Grass, metal, wood, water and tile are in the pack, unused for now.
 - Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — A recorded shot for each kind of weapon; the catalog's rifles and pistols had none
+
+- From The Free Firearm Sound Library (CC0; the owner's link, downloaded in full: 194 MB, 56 recordings).
+- `tools/audio/import_firearm_sounds.py` takes four more pairs (close, far): a 12-gauge pump shotgun, a 9 mm sub-machine gun, a .30-06 bolt-action rifle, a 7.62x39 carbine.
+  - Each is checked to hold one shot. 1.6 MB.
+  - Real firearm names stay in the credits only.
+- **Which weapon plays which:**
+  - shotgun: `shotgun` (was the rifle played at 0.68);
+  - marksman rifle: `dmr` (was the rifle at 0.82);
+  - catalog sub-machine guns: `smg` (were the pistol);
+  - catalog sniper rifles: `sniper` (were the marksman's).
+- **Bug found by the new test:** a catalog weapon took its template's `sound` empty, which falls back to the id. So the 18 assault rifles and 12 pistols of the 100-weapon list looked for "ar_01"… and fired silently.
+  - Fixed: `WeaponCatalog.make_data` keeps the template's recording before the id changes.
+  - test_audio: every weapon, built or catalog, comes to one of six kinds, each with both takes.
+- Live: the range fight (3 bots) played 37 far rifle shots. Own shots are 2D and not counted there.
+- Shot `docs/shots/gunshots_by_kind.png` (rifle, pistol, smg, shotgun, dmr, sniper: the close takes' waveforms).
+- Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

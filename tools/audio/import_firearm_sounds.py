@@ -25,6 +25,16 @@ CLIPS = {
     "rifle_far": ("AR-15", "D_24P.wav", 2.5),
     "pistol_close": ("Walther PPQ", "X_39P.wav", 1.4),
     "pistol_far": ("Walther PPQ", "X_31P.wav", 2.3),
+    # 2026-10-29: a sound of its own for each kind of weapon (pump shotgun, 9 mm sub-machine gun,
+    # .30-06 bolt-action rifle, 7.62x39 semi-automatic carbine for the marksman rifle).
+    "shotgun_close": ("Nova", "O_21P.wav", 1.8),
+    "shotgun_far": ("Nova", "O_17P.wav", 2.6),
+    "smg_close": ("Carl Gustav M45", "G_31P.wav", 1.2),
+    "smg_far": ("Carl Gustav M45", "G_20P.wav", 2.2),
+    "sniper_close": ("Tikka", "W_29P.wav", 2.2),
+    "sniper_far": ("Tikka", "W_24P.wav", 3.0),
+    "dmr_close": ("SKS", "U_14P.wav", 1.7),
+    "dmr_far": ("SKS", "U_19P.wav", 2.6),
 }
 LEAD = 0.004
 

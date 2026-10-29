@@ -45,6 +45,9 @@ static func make_data(e: Dictionary) -> WeaponData:
 	var cat := String(e["category"])
 	var t: WeaponData = (load(TEMPLATE[cat]) as WeaponData).duplicate()
 	var range_m := float(e["range"])
+	# The template's recording (its sound falls back to its id, which the row's id replaces: a
+	# catalog rifle or pistol fired without a sound before 2026-10-29).
+	t.sound = t.sound_kind()
 	t.id = String(e["id"])
 	t.name_key = "weapon." + t.id
 	t.category = cat
@@ -70,8 +73,9 @@ static func make_data(e: Dictionary) -> WeaponData:
 	if cat == "pistol" and String(e.get("like", "")).contains("آلي"):
 		t.automatic = true
 	if cat == "smg":
-		t.sound = "pistol"
+		t.sound = "smg"
 	if cat == "sniper":
+		t.sound = "sniper"
 		t.automatic = false
 		t.ads_fov_factor = 0.22
 	return t

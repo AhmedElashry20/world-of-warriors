@@ -14,7 +14,14 @@ func test_every_chosen_sound_exists() -> void:
 	var sounds := RangeFx.load_sounds()
 	check_eq(RangeFx.gunshot_sound("rifle", 0.0), "rifle_close", "our own shot is the close take")
 	check_eq(RangeFx.gunshot_sound("rifle", RangeFx.FAR_SHOT + 10.0), "rifle_far", "a far shot is the far take")
-	for kind in ["rifle", "pistol"]:
+	# Every weapon's kind, the built ones and the catalog's, has both takes.
+	var kinds := {}
+	for p in ["rifle", "pistol", "dmr", "shotgun"]:
+		kinds[(load("res://data/weapons/%s.tres" % p) as WeaponData).sound_kind()] = true
+	for w in WeaponCatalog.weapons():
+		kinds[w.sound_kind()] = true
+	check_eq(kinds.keys().size(), 6, "six kinds of shot: %s" % str(kinds.keys()))
+	for kind: String in kinds:
 		for d in [0.0, 200.0]:
 			check(sounds.has(RangeFx.gunshot_sound(kind, d)), "%s at %.0f m has a recording" % [kind, d])
 	for i in 20:
