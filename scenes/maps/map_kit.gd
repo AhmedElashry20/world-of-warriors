@@ -221,34 +221,29 @@ static func merge_nodes(root: Node3D) -> ArrayMesh:
 	return out
 
 
+## The parts into `out`, one surface per material (parts sharing a material are one draw call: a
+## parked car was 20 surfaces, 20 draw calls each and as many again for its shadow).
 static func _merge_parts(out: ArrayMesh, parts: Array, lift: Transform3D) -> void:
+	var tools := {}
+	var order: Array = []
 	for part: Array in parts:
 		var mi: MeshInstance3D = part[0]
 		var xf: Transform3D = lift * (part[1] as Transform3D)
 		for s in mi.mesh.get_surface_count():
-			var st := SurfaceTool.new()
-			st.create_from(mi.mesh, s)
-			var arrays := st.commit_to_arrays()
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for i in verts.size():
-				verts[i] = xf * verts[i]
-			arrays[Mesh.ARRAY_VERTEX] = verts
-			if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array:
-				var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-				for i in norms.size():
-					norms[i] = (xf.basis * norms[i]).normalized()
-				arrays[Mesh.ARRAY_NORMAL] = norms
-			if arrays[Mesh.ARRAY_TANGENT] is PackedFloat32Array:
-				var tans: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
-				for i in range(0, tans.size(), 4):
-					var t := (xf.basis * Vector3(tans[i], tans[i + 1], tans[i + 2])).normalized()
-					tans[i] = t.x
-					tans[i + 1] = t.y
-					tans[i + 2] = t.z
-				arrays[Mesh.ARRAY_TANGENT] = tans
-			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			var mat := mi.get_active_material(s)
-			out.surface_set_material(out.get_surface_count() - 1, mat)
+			var key := mat.get_instance_id() if mat else 0
+			# Parts with a different set of arrays (one with UVs, one without) are not mixed.
+			var arrays := mi.mesh.surface_get_arrays(s)
+			key = hash([key, arrays[Mesh.ARRAY_TEX_UV] != null, arrays[Mesh.ARRAY_TANGENT] != null, arrays[Mesh.ARRAY_COLOR] != null])
+			var st: SurfaceTool = tools.get(key)
+			if st == null:
+				st = SurfaceTool.new()
+				tools[key] = st
+				order.append([key, mat])
+			st.append_from(mi.mesh, s, xf)
+	for o: Array in order:
+		(tools[o[0]] as SurfaceTool).commit(out)
+		out.surface_set_material(out.get_surface_count() - 1, o[1])
 
 
 static func all_meshes(model: String) -> Array[Mesh]:

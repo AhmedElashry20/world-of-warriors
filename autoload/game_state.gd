@@ -210,6 +210,10 @@ func _ready() -> void:
 			var blob: Node = load("res://tools/blob_probe.gd").new()
 			blob.name = "BlobProbe"
 			add_child.call_deferred(blob)
+		if cli.has("scene-cost"):
+			var cost_t: Node = load("res://tools/scene_cost.gd").new()
+			cost_t.name = "SceneCost"
+			add_child.call_deferred(cost_t)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

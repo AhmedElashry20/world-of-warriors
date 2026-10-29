@@ -5197,3 +5197,22 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - **Now 36.3 / 56.7 / 88.7 fps (+24% on the street)**, 673 draw calls. Shots `docs/shots/speed_after_*.png`.
 - **Next for speed:** occlusion culling from the buildings' footprints, fewer shadow casters (the chunks' caster copies), LOD for the far buildings.
 - Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Speed, second part: occlusion culling tried (no gain, not kept); props and parked cars one surface per material
+
+- **What the scene is made of** (`tools/scene_cost.gd`, `--wow-scene-cost`): per kind, the nodes, surfaces (draw calls), triangles and shadow casters. Riyadh:
+  - **The city's own meshes:** 507 nodes, 1,087 k triangles, 223 casting shadows.
+  - **Parked cars:** 1,608 triangles, **20 surfaces each**, drawn to 160 m with shadows.
+  - **Palms:** 1,080 triangles, to 250 m with shadows.
+  - **Shop clutter** (crates, jerrycans, air conditioners…): drawn to 30 m only, so cheap.
+  - **Grass:** 470 MultiMesh cells of 8 triangles, to 50 m.
+- **Occlusion culling** (an occluder per shut building, a block 0.3 m inside its walls):
+  - 35.0 / 57.0 / 88.3 fps against 36.3 / 56.7 / 88.7 without it, and the same triangles.
+  - The city is drawn in 100 m chunk meshes; occlusion hides whole instances, and a whole chunk is seldom hidden.
+  - Not kept. It would need small per-building meshes, which means more draw calls.
+- **`MapKit._merge_parts`:** one surface per material and set of arrays. Before, it was one per part. Used for the parked cars and for every prop model merged for a MultiMesh.
+  - A parked car: 20 → 7 surfaces. An old crate: 5 → 1. An air conditioner: 2 → 1.
+  - The car looks the same (`docs/shots/speed_parked_car_merge_before_after.png`).
+  - **This Mac, highest tier:** main street 673 → **507 draw calls**, fps the same (36.3). Turned round 227 → 225; lane 189 → 156.
+  - The Mac is held up by the GPU, not by draw calls. On phones draw calls weigh more: to be measured on the owner's phone.
+- Tests: unit 165/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
