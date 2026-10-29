@@ -49,6 +49,53 @@ var cars: Array = []
 var _prop_spots := PackedVector2Array()
 ## The things set down by the walls (_clutter): [spot, solid].
 var clutter_spots: Array = []
+## The owner's match maps (woww_match_maps.zip, drawn from OpenStreetMap: credit "Map data ©
+## OpenStreetMap contributors"), for the minimap: per district, the picture, the bounds it shows
+## (west, south, east, north, degrees, from his README_maps.txt) and where that map lies in the
+## picture (pixels: left, top, right, bottom; it sits in a frame with a title, grid letters, a
+## north arrow and a scale, found from the frame line). With the bounds the district was imported
+## with (tools/maps/import_city.py: south, west, north, east), a world point is placed on it.
+const MATCH_MAPS := {
+	"riyadh": ["riyadh", [46.708, 24.626, 46.719, 24.635], [78, 223, 1969, 1914], [24.6270, 46.7080, 24.6345, 46.7170]],
+	"riyadh_olaya": ["riyadh_olaya", [46.67, 24.706, 46.681, 24.715], [78, 223, 1969, 1914], [24.7060, 46.6700, 24.7150, 46.6810]],
+	"jeddah": ["jeddah", [39.181, 21.481, 39.191, 21.49], [86, 168, 1961, 1969], [21.4815, 39.1825, 21.4895, 39.1915]],
+	"jeddah_hamra": ["jeddah_hamra", [39.1576, 21.5232, 39.1676, 21.5332], [180, 168, 1867, 1969], [21.5232, 39.1576, 21.5332, 39.1676]],
+	"cairo": ["cairo", [31.256, 30.044, 31.267, 30.054], [160, 168, 1887, 1969], [30.0440, 31.2565, 30.0545, 31.2665]],
+	"cairo_downtown": ["cairo_downtown", [31.23, 30.041, 31.242, 30.05], [78, 255, 1969, 1882], [30.0410, 31.2300, 30.0500, 31.2420]],
+	"damascus": ["damascus", [36.301, 33.507, 36.315, 33.514], [78, 505, 1969, 1632], [33.5080, 36.3010, 33.5140, 36.3100]],
+	"dubai": ["dubai", [55.295, 25.259, 55.305, 25.268], [112, 168, 1935, 1969], [25.2610, 55.2950, 25.2660, 55.3020]],
+	"abudhabi": ["abudhabi", [54.349, 24.478, 54.36, 24.487], [78, 224, 1969, 1913], [24.4790, 54.3500, 24.4860, 54.3600]],
+}
+const MATCH_MAP_DIR := "res://assets/ui/match_maps/%s.png"
+
+
+## This district's match map: [picture (an Image), the map's rectangle in it (pixels), the same
+## rectangle in the world (x east, z south, metres)], or [] when there is none.
+func match_map() -> Array:
+	var m: Array = MATCH_MAPS.get(city, [])
+	if m.is_empty() or not ResourceLoader.exists(MATCH_MAP_DIR % m[0]):
+		return []
+	var tex: Texture2D = load(MATCH_MAP_DIR % m[0])
+	var img := tex.get_image() if tex else null
+	if img == null:
+		return []
+	if img.is_compressed():
+		img.decompress()
+	var pic: Array = m[1]
+	var px: Array = m[2]
+	var own: Array = m[3]
+	# The importer's frame: metres round the centre of the district's own bounds.
+	var lat0 := (float(own[0]) + float(own[2])) * 0.5
+	var lon0 := (float(own[1]) + float(own[3])) * 0.5
+	var kx := 111320.0 * cos(deg_to_rad(lat0))
+	var kz := 110540.0
+	var west := (float(pic[0]) - lon0) * kx
+	var east := (float(pic[2]) - lon0) * kx
+	var north := -(float(pic[3]) - lat0) * kz
+	var south := -(float(pic[1]) - lat0) * kz
+	return [img, Rect2(px[0], px[1], float(px[2]) - float(px[0]), float(px[3]) - float(px[1])), Rect2(west, north, east - west, south - north)]
+
+
 ## Where the cover groups in the open squares stand (see _square_cover), for tools and tests.
 var cover_spots: Array[Vector2] = []
 ## The open houses' furniture (clients): floor cushions with back rests along the walls, and the

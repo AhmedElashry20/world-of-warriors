@@ -38,6 +38,10 @@ var _task := -1
 var _made: Image
 var _side := 0
 var _for_map: Node
+## The image is the owner's match map (OpenStreetMap): its credit is shown on the whole map.
+var _osm := false
+## The credit its licence asks for, as the owner's README gives it (not translated).
+const OSM_CREDIT := "Map data © OpenStreetMap contributors"
 ## The whole map, big on the right half of the screen, north up (the map button, or M): where the
 ## player and the teammates are, gunfire heard, the circle, the flags.
 var full := false
@@ -155,7 +159,14 @@ func _process(_dt: float) -> void:
 		# took about 45 s at 3 ms a frame, 10-15% of a frame all that time).
 		if map.has_method("minimap_heights"):
 			_todo.clear()
-			_task = WorkerThreadPool.add_task(_make_from_data.bind(map, _corner, _px, _side), false, "minimap")
+			# The owner's match map of the district, when there is one (its picture read here, on
+			# the main thread; cut and scaled on the worker), else the heights.
+			var mm: Array = map.call("match_map") if map.has_method("match_map") else []
+			_osm = not mm.is_empty()
+			if mm.is_empty():
+				_task = WorkerThreadPool.add_task(_make_from_data.bind(map, _corner, _px, _side), false, "minimap")
+			else:
+				_task = WorkerThreadPool.add_task(_make_from_picture.bind(mm, _corner, _px, _side), false, "minimap")
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -192,6 +203,29 @@ func _make_from_data(map: Node, corner: Vector2, px: float, side: int) -> void:
 			bytes[k * 3 + 1] = col.g8
 			bytes[k * 3 + 2] = col.b8
 	_made = Image.create_from_data(side, side, false, Image.FORMAT_RGB8, bytes)
+
+
+## Worker thread: the image of a district from the owner's match map (`mm`: CityMap.match_map),
+## the part over the imaged area cut out and scaled to it; the ground colour where the picture does
+## not reach.
+func _make_from_picture(mm: Array, corner: Vector2, px: float, side: int) -> void:
+	var pic: Image = mm[0]
+	var in_pic: Rect2 = mm[1]
+	var in_world: Rect2 = mm[2]
+	var out := Image.create(side, side, false, Image.FORMAT_RGB8)
+	out.fill(Color(0.6, 0.5, 0.37))
+	# The imaged area in the picture's pixels, and the part of it the map covers.
+	var scale := in_pic.size / in_world.size
+	var want := Rect2(in_pic.position + (corner - in_world.position) * scale, Vector2(side, side) * px * scale)
+	var have := want.intersection(in_pic)
+	if have.size.x >= 1.0 and have.size.y >= 1.0:
+		var part := pic.get_region(Rect2i(have.position.floor(), have.size.ceil()))
+		part.convert(Image.FORMAT_RGB8)
+		var to_size := (have.size / want.size * side).round()
+		part.resize(maxi(int(to_size.x), 1), maxi(int(to_size.y), 1), Image.INTERPOLATE_CUBIC)
+		var at := ((have.position - want.position) / want.size * side).round()
+		out.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(at))
+	_made = out
 
 
 func _build_rows() -> void:
@@ -254,7 +288,10 @@ func _draw() -> void:
 	var h := deg_to_rad(HudCompass.heading(p.camera.global_basis))
 	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
-	var xf := Transform2D(-h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
+	# North up (the arrow turns instead) when the image is the owner's match map: its names are
+	# written on it and must stay upright, as on PUBG's map. Else the map turns with the view.
+	var upright := full or _osm
+	var xf := Transform2D(0.0 if _osm else -h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
 	if full:
 		# The whole imaged area fills the square, north up; zoomed and moved by the player.
 		var tex_size := Vector2(_tex.get_width(), _tex.get_height())
@@ -266,6 +303,12 @@ func _draw() -> void:
 	draw_set_transform_matrix(xf)
 	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if full and _osm:
+		var font := UITheme.font()
+		var fs := int(maxf(11.0, size.y / 60.0))
+		var at := Vector2(8.0, size.y - 8.0)
+		draw_string(font, at + Vector2(1, 1), OSM_CREDIT, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
+		draw_string(font, at, OSM_CREDIT, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.85))
 	# The owner's map icons (white on clear, tinted): `angle` turns one from pointing up.
 	var icon := func(name: String, world: Vector3, px: float, col: Color, angle := 0.0) -> bool:
 		var tex := _map_icon(name)
@@ -385,9 +428,14 @@ func _draw() -> void:
 			draw_circle(sp, 2.0, Color(1.0, 0.2, 0.12, blink))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
-	# The player: an arrow in the middle, pointing up (the way the view faces); on the whole map,
-	# where the player is, pointing the way the view faces.
-	var turn := Transform2D(h if full else 0.0, centre)
+	# The player: an arrow in the middle, pointing up (the way the view faces); on the whole map, and
+	# on a north-up match map, pointing the way the view faces.
+	var turn := Transform2D(h if upright else 0.0, centre)
 	var k := 1.6 if full else 1.0
-	draw_colored_polygon(PackedVector2Array([turn * (Vector2(0, -9) * k), turn * (Vector2(6, 6) * k), turn * (Vector2(0, 3) * k), turn * (Vector2(-6, 6) * k)]), Color(1, 1, 1))
+	var arrow := PackedVector2Array([turn * (Vector2(0, -9) * k), turn * (Vector2(6, 6) * k), turn * (Vector2(0, 3) * k), turn * (Vector2(-6, 6) * k)])
+	# A dark edge round it, so it shows on the match maps' pale streets and names too.
+	var edge := arrow.duplicate()
+	edge.append(arrow[0])
+	draw_polyline(edge, Color(0, 0, 0, 0.85), 3.0 * k, true)
+	draw_colored_polygon(arrow, Color(1, 1, 1))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.78, 0.65, 0.5), false, 2.0)

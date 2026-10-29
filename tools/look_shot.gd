@@ -4,7 +4,7 @@ extends Node
 ## look_<name>_street.png down the open street where a Riyadh match first puts you (towards the
 ## old town's walls and the sky), look_<name>_back.png the other way, look_<name>_lane.png into a
 ## lane, look_<name>_wall.png 6 m from a house's door wall (windows and door close up),
-## look_<name>_door.png 5 m from a shut house's door, look_<name>_cover.png 5 m from the nearest cover group.
+## look_<name>_door.png 5 m from a shut house's door, look_<name>_cover.png 5 m from the nearest cover group, look_<name>_map.png the whole map open.
 
 const VIEWS := {"riyadh": [["street", Vector3(-178.9, 0.0, -166.6), -133.0], ["back", Vector3(-178.9, 0.0, -166.6), 47.0],
 	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]]}
@@ -102,5 +102,16 @@ func _run() -> void:
 		print("LOOK %s %s: %.1f fps, graphics tier %d, %d draw calls, %d k triangles" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+	# The whole map open (M), from the street view.
+	var mini: HudMinimap = r._hud._minimap if r.get("_hud") and r._hud.get("_minimap") else null
+	if mini and not views.is_empty():
+		me.global_position = views[0][1]
+		yaw[0] = deg_to_rad(views[0][2])
+		mini.full = true
+		for i in 30:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("look_%s_map.png" % _name))
+		mini.full = false
 	print("LOOK %s done" % _name)
 	get_tree().quit()

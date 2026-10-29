@@ -5309,3 +5309,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot `docs/shots/cover_groups_before_after.png`:** the square before, after, and the sandbag wall close up.
 - **Highest tier:** main street 34.7 → 33.0 fps (1,157 k → 1,449 k triangles); the other views the same.
 - Tests: unit 165/0, CITY 258/0, BOT 9/0, CP 11/0, OP 48/0, NET 67/0, MATCH 30/0, FIRE MODE 11/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Graphics step 5 (screen): the minimap drawn from the owner's match maps
+
+- **"The minimap from the match maps (woww_match_maps.zip), not the beige" (the owner).**
+- **Nine pictures** in `assets/ui/match_maps/`, under the game's district names: riyadh, riyadh_olaya, jeddah, jeddah_hamra, cairo, cairo_downtown, damascus, dubai, abudhabi. 14.6 MB, imported lossless.
+- **Where the map lies in each picture.** It sits in a frame inside the 2048 px picture, with a title, A-J / 1-10 grid letters, a north arrow and a scale. Its README's bounds are the inner rectangle's.
+  - Found from the frame line (scratchpad `mmtools/frame.py`, a run of pale pixels down a column and along a row).
+  - Checked against the bounds: Riyadh's rectangle is 1891 x 1691 px, a ratio of 1.118. The bounds in metres give 1.119. Damascus: 1.678 against 1.679.
+- **`CityMap.MATCH_MAPS` and `match_map()`:** per district, the picture, its bounds (degrees), the map's rectangle in it (pixels), and the bounds the district was imported with. From those, the picture's rectangle in the world's metres, by the importer's own frame.
+- **`HudMinimap._make_from_picture`** (worker thread): the imaged area cut from the picture and scaled to it, with the ground colour where the picture does not reach. Without a picture (Amman, Deira, the old town, the range), the heights as before.
+- **Alignment checked:** the old minimap's building outlines laid over the new one in red (`docs/shots/minimap_alignment_check.png`). They fall between the picture's streets, and the four-towered fort sits on its square.
+- **North up, as on PUBG's map, when the image is a match map:** its names are written on it and turned with the view they lay sideways. The player's arrow turns instead, and has a dark edge so it shows on the pale streets and names.
+- **The credit its licence asks for, "Map data © OpenStreetMap contributors"**, on the whole map (as his README gives it, not translated). Also in CREDITS.md and docs/ASSETS.md.
+- **Bounds that differ, for the owner to know:**
+  - Cairo (Al-Muizz): the picture's north edge is 30.054, the district's 30.0545. A strip of about 55 m at the top shows the ground colour.
+  - The other picture bounds are equal to the district's or wider.
+  - Amman and Deira have no picture.
+- **Shots:**
+  - `docs/shots/minimap_match_map_before_after.png`: the whole map, before | after;
+  - `docs/shots/minimap_corner_before_after.png`: the corner minimap, before, then after in three places.
+- `tools/look_shot.gd` saves the whole map open too (`look_<name>_map.png`).
+- Tests: unit 165/0, CITY 258/0, NET 67/0, OP 48/0, MATCH 30/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
