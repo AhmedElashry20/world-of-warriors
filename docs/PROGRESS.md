@@ -5284,3 +5284,28 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/ground_before_after.png` (top before, bottom after, the main street's paving).
 - Highest tier: main street 33.0 → 34.7 fps. No extra cost: the two samples replaced the triplanar's three.
 - Tests: unit 165/0, CITY 258/0, NET 67/0, OP 48/0, MATCH 30/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 29 — Ground, second part: cover groups over the open squares (sandbags, barriers, crates)
+
+- **"Props over the streets and the squares, not in one place" (the owner).**
+  - The fighting area's open squares and yards had only grass.
+  - The clutter (crates, barrels…) stands against house walls only. Palms, lamps and parked cars line the wide streets only.
+- **`CityMap._square_cover`:** on a grid every `COVER_STEP` (13 m) over the fighting area, about one spot in three by its place, where:
+  - nothing is built within `COVER_OPEN` (6 m, eight ways round);
+  - it is at least `COVER_OFF_STREET` (4 m) from every street's line (the bots' routes);
+  - it is clear of doorways, cars, other props and the no-combat buildings.
+- **One of three groups** (`COVER_GROUPS`):
+  - a sandbag wall (12 bags in four staggered rows) with a barrel;
+  - two concrete barriers with a barrel behind;
+  - two crates, one on the other, with a barrel.
+- **Solid** (a box per piece, on the server too), so cover is the same for everyone. Built the same on every machine. Spawns keep off them (`_props_grid`).
+- **Counts:** Riyadh 116 groups, Jeddah 98, Amman 37, Cairo 36, Damascus 19, Deira 8. The dense old towns have few open squares.
+- **Drawn further than the wall clutter** (`COVER_FAR` 70 / 100 / 140 / 160 m by tier, shadows from Medium): cover in the open has to be seen to be used.
+- **Two heavy models replaced with our own:**
+  - Poly Haven's concrete barrier is 61 k triangles. `_jersey_mesh()` is 16: a sloped block with a red and white band.
+  - The cement sack (844 triangles, a maker's print on it) became `_sandbag_mesh()`: a burlap pillow of 36 triangles in Poly Haven's hessian, khaki.
+  - The military crate (10 k) became a lighter wooden crate.
+- **`cover_spots`** lists where they stand. `tools/look_shot.gd` has a sixth view, `cover`: 5 m from the group nearest the street view.
+- **Shot `docs/shots/cover_groups_before_after.png`:** the square before, after, and the sandbag wall close up.
+- **Highest tier:** main street 34.7 → 33.0 fps (1,157 k → 1,449 k triangles); the other views the same.
+- Tests: unit 165/0, CITY 258/0, BOT 9/0, CP 11/0, OP 48/0, NET 67/0, MATCH 30/0, FIRE MODE 11/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

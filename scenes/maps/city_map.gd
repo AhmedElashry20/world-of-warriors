@@ -49,6 +49,8 @@ var cars: Array = []
 var _prop_spots := PackedVector2Array()
 ## The things set down by the walls (_clutter): [spot, solid].
 var clutter_spots: Array = []
+## Where the cover groups in the open squares stand (see _square_cover), for tools and tests.
+var cover_spots: Array[Vector2] = []
 ## The open houses' furniture (clients): floor cushions with back rests along the walls, and the
 ## rugs, as transforms and colours for _instances (see _furnish).
 var _cushions: Array[Transform3D] = []
@@ -3795,6 +3797,10 @@ func _clutter() -> void:
 					col.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, half.y, spot.y))
 					body.add_child(col)
 					solid += 1
+	var cover_picks := {}
+	var cover := _square_cover(cover_picks, body)
+	props["cover"] = cover
+	solid += cover
 	var count := 0
 	for m: String in picks:
 		count += (picks[m][0] as Array).size()
@@ -3812,6 +3818,168 @@ func _clutter() -> void:
 		var xforms: Array[Transform3D] = []
 		xforms.assign(picks[m][0])
 		_instances(mesh, xforms, CLUTTER_FAR[level], picks[m][1] and level >= 2, 0.0, [], GRASS_CELL)
+	# The cover groups seen from further off (they stand in the open: cover must be seen to be used).
+	for m: String in cover_picks:
+		var mesh: Mesh = _jersey_mesh() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, [])))
+		if mesh == null:
+			continue
+		var xforms: Array[Transform3D] = []
+		xforms.assign(cover_picks[m][0])
+		_instances(mesh, xforms, COVER_FAR[level], level >= 1, 0.0, [], GRASS_CELL * 4.0)
+
+
+## Groups set down in the open squares and yards of the fighting area (the owner: props over the
+## streets and the squares, not in one place; the squares had nothing but grass): a sandbag wall,
+## a pair of concrete barriers or a stack of military crates, each with a barrel. On a grid every
+## COVER_STEP metres, about one spot in three by its place, where nothing is built within
+## COVER_OPEN metres, at least COVER_OFF_STREET from every street's line (the bots' routes),
+## clear of doorways, cars, other props and the no-combat buildings. Solid (a box per piece, on
+## the server too): cover is the same for everyone. Returns how many groups.
+const COVER_STEP := 13.0
+const COVER_OPEN := 6.0
+const COVER_OFF_STREET := 4.0
+## How far off they are drawn by graphics level (low, medium, high, ultra), with shadows from medium.
+const COVER_FAR := [70.0, 100.0, 140.0, 160.0]
+## Each group's pieces: [model, x along the group, height, z across it, turn], its solid boxes:
+## [centre x, centre y, centre z, size x, size y, size z].
+const COVER_GROUPS := [
+	{"pieces": [["sandbag", -0.7, 0.0, 0.0, 0.0], ["sandbag", 0.0, 0.0, 0.0, 0.0], ["sandbag", 0.7, 0.0, 0.0, 0.0],
+		["sandbag", -0.35, 0.18, 0.0, 0.0], ["sandbag", 0.35, 0.18, 0.0, 0.0], ["sandbag", 1.05, 0.18, 0.0, 0.0],
+		["sandbag", -0.7, 0.36, 0.0, 0.0], ["sandbag", 0.0, 0.36, 0.0, 0.0], ["sandbag", 0.7, 0.36, 0.0, 0.0],
+		["sandbag", -0.35, 0.54, 0.0, 0.0], ["sandbag", 0.35, 0.54, 0.0, 0.0], ["sandbag", 1.05, 0.54, 0.0, 0.0],
+		["Barrel_01", 1.95, 0.0, 0.1, 0.0]],
+		"boxes": [[0.18, 0.37, 0.0, 2.3, 0.74, 0.48], [1.95, 0.44, 0.1, 0.56, 0.88, 0.56]]},
+	{"pieces": [["jersey", -0.78, 0.0, 0.0, 0.0], ["jersey", 0.78, 0.0, 0.0, 0.0], ["barrel_03", 0.3, 0.0, -0.9, 0.0]],
+		"boxes": [[0.0, 0.55, 0.0, 3.1, 1.1, 0.6], [0.3, 0.47, -0.9, 0.63, 0.93, 0.63]]},
+	{"pieces": [["wooden_crate_01", 0.0, 0.0, 0.0, 0.0], ["wooden_crate_01", 0.05, 0.35, 0.0, 0.1], ["Barrel_01", -0.85, 0.0, 0.15, 0.0]],
+		"boxes": [[0.0, 0.35, 0.0, 0.83, 0.7, 0.41], [-0.85, 0.44, 0.15, 0.56, 0.88, 0.56]]},
+]
+func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
+	var made := 0
+	var half := play_half()
+	var x := _play_centre.x - half.x + COVER_STEP * 0.5
+	while x < _play_centre.x + half.x:
+		var z := _play_centre.y - half.y + COVER_STEP * 0.5
+		while z < _play_centre.y + half.y:
+			var h := hash(Vector2i(roundi(x), roundi(z)))
+			var spot := Vector2(x, z) + Vector2(float(h % 300) / 100.0 - 1.5, float((h / 300) % 300) / 100.0 - 1.5)
+			z += COVER_STEP
+			if posmod(h / 90000, 3) != 0 or not _open_square(spot) or in_no_combat(Vector3(spot.x, 0.0, spot.y)):
+				continue
+			var group: Dictionary = COVER_GROUPS[posmod(h / 7, COVER_GROUPS.size())]
+			var turn := float(posmod(h / 11, 628)) / 100.0
+			var basis := Basis(Vector3.UP, turn)
+			for piece: Array in group["pieces"]:
+				var at := Vector3(spot.x, 0.0, spot.y) + basis * Vector3(piece[1], 0.0, piece[3])
+				_add_pick(picks, piece[0], Transform3D(Basis(Vector3.UP, turn + float(piece[4])), at + Vector3(0.0, piece[2], 0.0)), true)
+			for bx: Array in group["boxes"]:
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(bx[3], bx[4], bx[5])
+				col.shape = box
+				col.transform = Transform3D(basis, Vector3(spot.x, 0.0, spot.y) + basis * Vector3(bx[0], 0.0, bx[2]) + Vector3(0.0, bx[1], 0.0))
+				body.add_child(col)
+			_prop_spots.append(spot)
+			clutter_spots.append([spot, true])
+			cover_spots.append(spot)
+			var key := Vector2i(floori(spot.x / 4.0), floori(spot.y / 4.0))
+			for gx in range(-1, 2):
+				for gz in range(-1, 2):
+					var k2 := key + Vector2i(gx, gz)
+					if not _props_grid.has(k2):
+						_props_grid[k2] = []
+					(_props_grid[k2] as Array).append(spot)
+			made += 1
+		x += COVER_STEP
+	return made
+
+
+## One concrete road barrier, our own (Poly Haven's is 61 k triangles; this is 16): 1.5 m long,
+## 1.1 m high, sloped from a 0.6 m foot to a 0.2 m top, a red and white band on both faces.
+var _jersey: ArrayMesh
+func _jersey_mesh() -> ArrayMesh:
+	if _jersey:
+		return _jersey
+	_tint = Color.WHITE
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bands := SurfaceTool.new()
+	bands.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var l := Vector2(-0.74, 0.0)
+	var r := Vector2(0.74, 0.0)
+	var along := Vector2(0.0, 1.0)
+	for sgn: float in [-1.0, 1.0]:
+		var foot := along * 0.3 * sgn
+		var top := along * 0.1 * sgn
+		var p0 := Vector3(l.x + foot.x, 0, l.y + foot.y)
+		var p1 := Vector3(r.x + foot.x, 0, r.y + foot.y)
+		var p2 := Vector3(r.x + top.x, 1.1, r.y + top.y)
+		var p3 := Vector3(l.x + top.x, 1.1, l.y + top.y)
+		if sgn > 0.0:
+			_quad(st, PackedVector3Array(), p0, p1, p2, p3)
+		else:
+			_quad(st, PackedVector3Array(), p1, p0, p3, p2)
+		var face := along * sgn
+		_opening(bands, face * 0.19, Vector2(-face.y, face.x), face, 1.4, 0.55, 0.2, Color(0.75, 0.12, 0.1) if sgn > 0.0 else Color(0.92, 0.92, 0.9))
+	_quad(st, PackedVector3Array(), Vector3(l.x, 1.1, -0.1), Vector3(r.x, 1.1, -0.1), Vector3(r.x, 1.1, 0.1), Vector3(l.x, 1.1, 0.1))
+	for x: float in [-0.74, 0.74]:
+		var n := Vector3(signf(x), 0, 0)
+		_face(st, Vector3(x, 0.55, 0.0), n, Vector3.UP, 0.2, 0.55, Color.WHITE)
+	_jersey = st.commit()
+	_jersey.surface_set_material(0, MapKit.pbr("concrete_wall_008", 2.0, "1k", Color(0.82, 0.8, 0.76)))
+	var band_mat := StandardMaterial3D.new()
+	band_mat.vertex_color_use_as_albedo = true
+	band_mat.roughness = 0.7
+	bands.set_material(band_mat)
+	bands.commit(_jersey)
+	return _jersey
+
+
+## One sandbag, our own: a burlap pillow 0.7 x 0.42 m and 0.18 m high, fuller at the middle than at
+## its top and bottom (36 triangles; the cement sack it replaced had a maker's print on it).
+var _sandbag: ArrayMesh
+func _sandbag_mesh() -> ArrayMesh:
+	if _sandbag:
+		return _sandbag
+	_tint = Color.WHITE
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Three rings: the foot and the top drawn in, the middle full.
+	var rings := [[0.0, 0.3, 0.17], [0.09, 0.35, 0.21], [0.18, 0.29, 0.15]]
+	for k in 2:
+		var lo: Array = rings[k]
+		var hi: Array = rings[k + 1]
+		var a := [Vector3(-lo[1], lo[0], -lo[2]), Vector3(lo[1], lo[0], -lo[2]), Vector3(lo[1], lo[0], lo[2]), Vector3(-lo[1], lo[0], lo[2])]
+		var b := [Vector3(-hi[1], hi[0], -hi[2]), Vector3(hi[1], hi[0], -hi[2]), Vector3(hi[1], hi[0], hi[2]), Vector3(-hi[1], hi[0], hi[2])]
+		for i in 4:
+			var j := (i + 1) % 4
+			_quad(st, PackedVector3Array(), a[j], a[i], b[i], b[j])
+	for cap: Array in [rings[0], rings[2]]:
+		var y: float = cap[0]
+		var up := y > 0.0
+		var c := [Vector3(-cap[1], y, -cap[2]), Vector3(cap[1], y, -cap[2]), Vector3(cap[1], y, cap[2]), Vector3(-cap[1], y, cap[2])]
+		if up:
+			_quad(st, PackedVector3Array(), c[3], c[2], c[1], c[0])
+		else:
+			_quad(st, PackedVector3Array(), c[0], c[1], c[2], c[3])
+	st.generate_normals()
+	_sandbag = st.commit()
+	_sandbag.surface_set_material(0, MapKit.pbr("hessian_230", 0.5, "1k", Color(0.74, 0.64, 0.47)))
+	return _sandbag
+
+
+## Open ground for a cover group: nothing built within COVER_OPEN metres (eight ways round), off
+## the streets' lines, clear of doorways, cars and the props already set down.
+func _open_square(p: Vector2) -> bool:
+	if _in_building(p) or _near_street_line(p, COVER_OFF_STREET) or _by_a_door(p) or _in_a_car(p, 3.0):
+		return false
+	for k in 8:
+		if _in_building(p + Vector2.from_angle(k * PI / 4.0) * COVER_OPEN):
+			return false
+	for q: Vector2 in _props_grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), []):
+		if q.distance_to(p) < 4.0:
+			return false
+	return true
 
 
 static func _add_pick(picks: Dictionary, model: String, xf: Transform3D, shadows: bool) -> void:

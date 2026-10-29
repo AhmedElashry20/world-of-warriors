@@ -4,7 +4,7 @@ extends Node
 ## look_<name>_street.png down the open street where a Riyadh match first puts you (towards the
 ## old town's walls and the sky), look_<name>_back.png the other way, look_<name>_lane.png into a
 ## lane, look_<name>_wall.png 6 m from a house's door wall (windows and door close up),
-## look_<name>_door.png 5 m from a shut house's door.
+## look_<name>_door.png 5 m from a shut house's door, look_<name>_cover.png 5 m from the nearest cover group.
 
 const VIEWS := {"riyadh": [["street", Vector3(-178.9, 0.0, -166.6), -133.0], ["back", Vector3(-178.9, 0.0, -166.6), 47.0],
 	["lane", Vector3(-132.4, 0.1, -351.4), 0.0]]}
@@ -79,6 +79,16 @@ func _run() -> void:
 			var to := mid - at
 			views.append(["door", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
 			break
+	# The cover group nearest the street view, 5 m off it from the street view's side.
+	if city and not city.cover_spots.is_empty():
+		var from := Vector2(-178.9, -166.6)
+		var near: Vector2 = city.cover_spots[0]
+		for q: Vector2 in city.cover_spots:
+			if q.distance_to(from) < near.distance_to(from):
+				near = q
+		var at := near + (from - near).normalized() * 5.0
+		var to := near - at
+		views.append(["cover", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
 	for v: Array in views:
 		me.global_position = v[1]
 		yaw[0] = deg_to_rad(v[2])
