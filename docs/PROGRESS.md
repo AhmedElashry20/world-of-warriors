@@ -4723,3 +4723,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/gunshots_by_kind.png` (rifle, pistol, smg, shotgun, dmr, sniper: the close takes' waveforms).
 - Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.
+
+### Oct 29 — Battle royale opens with the owner's drop video
+
+- His `intro_battle.mp4`: soldiers jump from a cargo plane's ramp, free-fall and float down under parachutes over a desert city.
+  - Cropped clear of the maker's corner mark (1013×570 from 1280×720), 240 pictures at 24 a second, 768×432, plus its sound (vorbis).
+  - assets/ui/intro/battle/, 8.9 MB.
+- **`scenes/boot/intro.gd` plays any clip of `Intro.CLIPS`:**
+  - "opening" after the splash, as before, under the game's name;
+  - "battle" under "Battle royale".
+  - `GameState.intro_clip` and `after_intro` choose it and what follows.
+- **"Go" on battle royale in the lobby:** the video (a tap skips it), then the match's loading.
+  - `tools/battle_intro_check.gd`: the intro scene with clip "battle" first, then range.tscn after 12.0 s, match "op".
+  - `--wow-intro-clip=battle` with `--wow-intro-shot`.
+- Shot `docs/shots/battle_drop_intro.png` (at 4 s: the free fall over the city; at 10 s: the canopies and the title). The opening clip re-shot after the change, unchanged.
+- Tests: unit 160/0, CITY 205/0, FIRE MODE 11/0, NET 65/0, MATCH 30/0, OP 45/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
+  STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS.

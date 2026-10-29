@@ -20,6 +20,10 @@ const INTRO := "res://scenes/boot/intro.tscn"
 ## The loading screen's scene to load and its two lines ({"mode", "place"}).
 var loading_target := ""
 var loading_lines := {}
+## The clip the intro scene plays next ("opening", "battle"; see Intro.CLIPS) and what follows it
+## (the main menu when empty).
+var intro_clip := "opening"
+var after_intro: Callable
 
 var cli: Dictionary = {}
 var config: BalanceConfig
@@ -53,6 +57,7 @@ func _ready() -> void:
 	time_scale = clampf(float(cli.get("timescale", "1")), 0.0, 100000.0)
 	InputSetup.ensure()
 	if cli.has("intro-shot"):
+		intro_clip = String(cli.get("intro-clip", "opening"))
 		go_to.call_deferred(INTRO)
 	if cli.has("creation-shot"):
 		add_child.call_deferred(load("res://tools/creation_shot.gd").new())
