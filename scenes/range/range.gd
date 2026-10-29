@@ -2608,6 +2608,10 @@ func _match_state() -> Array:
 ## match from snapshots, which carry the score but not the rules): Domination and Kill Confirmed
 ## score from their objectives, not kills, and have their own limits.
 func _apply_mode_rules() -> void:
+	# Measuring on a device ([debug] team_size): bigger teams, story missions aside.
+	if Settings.debug_team_size > 0 and match_mode != "story":
+		tdm.rules = tdm.rules.duplicate()
+		tdm.rules.team_size = Settings.debug_team_size
 	match match_mode:
 		"dom":
 			tdm.kills_score = false

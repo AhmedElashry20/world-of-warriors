@@ -29,6 +29,9 @@ var render_scale: float = 1.0
 ## them; atlas: a 2048 shadow map, soft: the softest shadow filter's cheapest form).
 ## Kept as it was when the settings are saved.
 var perf_off: PackedStringArray = []
+## For measuring on a device: settings.cfg [debug] team_size = N plays team matches N against N
+## (0: the mode's own). Kept as it was when the settings are saved.
+var debug_team_size := 0
 ## As Call of Duty Mobile's graphics page: a frame-rate cap (0: none; 30 or 60 steadies a phone
 ## and saves its battery), real-time shadows (off: faster on a phone) and the view shaken by
 ## explosions.
@@ -108,6 +111,7 @@ func load_settings() -> void:
 	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, 3)
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
 	perf_off = String(cf.get_value("debug", "perf_off", "")).split(",", false)
+	debug_team_size = clampi(int(cf.get_value("debug", "team_size", 0)), 0, 50)
 	auto_graphics = cf.get_value("video", "auto_graphics", auto_graphics) == true
 	max_fps = int(_num(cf.get_value("video", "max_fps", max_fps), max_fps))
 	if not max_fps in FPS_CHOICES:
@@ -145,6 +149,8 @@ func save_settings() -> void:
 	cf.set_value("video", "render_scale", render_scale)
 	if not perf_off.is_empty():
 		cf.set_value("debug", "perf_off", ",".join(perf_off))
+	if debug_team_size > 0:
+		cf.set_value("debug", "team_size", debug_team_size)
 	cf.set_value("video", "auto_graphics", auto_graphics)
 	cf.set_value("video", "max_fps", max_fps)
 	cf.set_value("video", "shadows", shadows)

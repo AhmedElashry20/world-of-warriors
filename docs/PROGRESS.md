@@ -4856,3 +4856,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shots: `docs/shots/stun_grenade.png` (going off; 2.5 s on); `docs/shots/grenades_real.png` now with the stun grenade.
 - Tests: unit 165/0, CITY 249/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, OP 47/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0,
   STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
+
+### Oct 29 — Phone: last night's two measures were of the menu; real numbers, 4v4 and 10v10
+
+- **Correction.** "Riyadh team match, medium: 29.5 fps (31.1 with NIMR off)" (Oct 29, early) and "29.4 fps" (with the APK size fix) were **not** measured in a match.
+  - Since the opening scene plays at every launch (the same night), the measuring script's tap on "Go" came while the video played: it skipped the video and left the phone on the lobby, where the frames were counted.
+  - Found when a 10-against-10 measure gave the same number as 4-against-4 and its screenshot showed the lobby.
+  - The script now taps once to skip the video, then "Go"; its screenshot is checked to show the match.
+- **Real numbers** (Riyadh team match from the lobby, medium graphics, the owner's settings otherwise, phone 28–29 °C):
+  - 4 against 4: **22.5 fps**;
+  - 10 against 10: **16.1 fps**.
+- **`Settings.debug_team_size`** (settings.cfg `[debug] team_size = N`, kept when settings are saved) plays every team mode N against N, the story aside; for measuring.
+- **So the combat operation stays 4 against 4 for now.** 20 players on this phone needs the cost per soldier brought down first: the bots' thinking, their bodies' simulation, their models. Next: find which.
+- Shot `docs/shots/phone_4v4_10v10.png` (the phone's own screenshots, both in the match). The owner's settings MD5 the same before and after.
+- Tests: unit 165/0 (the debug setting changes nothing unless set). The full suite ran on the code just before (the stun grenade).
