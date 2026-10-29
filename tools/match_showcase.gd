@@ -277,6 +277,13 @@ func _run() -> void:
 			Input.action_release("scoreboard")
 		print("  MATCH shot %d  phase %d  clock %.0f  score %d-%d  me hp %.0f at %s" % [shot, r.tdm.phase, r.tdm.clock, r.tdm.scores[0], r.tdm.scores[1], me.hp, me.global_position.snapped(Vector3.ONE * 0.1)])
 		if shot == END_AFTER and r.tdm.phase == TdmMatch.Phase.PLAYING:
+			# --wow-match-end=win / lose: the local player's team ahead / behind when time runs out
+			# (the results' end video).
+			var end := String(GameState.cli.get("match-end", ""))
+			if end != "":
+				var my_team := maxi(r.tdm.team_of(me.peer_id), 0)
+				r.tdm.scores[my_team] = 5 if end == "win" else 1
+				r.tdm.scores[1 - my_team] = 1 if end == "win" else 5
 			r.tdm.clock = 0.2
 		shot += 1
 	var lines: PackedStringArray = []

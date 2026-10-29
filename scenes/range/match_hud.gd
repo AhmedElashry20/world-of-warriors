@@ -23,6 +23,11 @@ var _flags_row: HBoxContainer
 var _hp_line: Label
 var _feed: VBoxContainer
 var _board: Control
+var _ending: TextureRect
+var _ending_sound: AudioStreamPlayer
+var _ending_clip := ""
+var _ending_t := 0.0
+var _ending_shown := -1
 var _board_title: Label
 ## On the results screen: the match's best player and where you finished.
 var _board_sub: Label
@@ -144,6 +149,18 @@ func _ready() -> void:
 	_feed.offset_left = 20
 	add_child(_feed)
 
+	# Behind the results: the owner's video of the end (soldiers raising their rifles on a rooftop
+	# for a win, smoke settling over a ruined street for a defeat), once, then its last picture.
+	_ending = TextureRect.new()
+	_ending.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ending.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_ending.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ending.modulate = Color(0.75, 0.75, 0.75)
+	_ending.visible = false
+	add_child(UIKit.full_rect(_ending))
+	_ending_sound = AudioStreamPlayer.new()
+	_ending_sound.bus = &"UI" if AudioServer.get_bus_index(&"UI") >= 0 else &"Master"
+	add_child(_ending_sound)
 	_board = CenterContainer.new()
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(UIKit.full_rect(_board))
@@ -293,6 +310,7 @@ func _process(dt: float) -> void:
 	var kc: Killcam = session.get("killcam")
 	var final_cam := kc != null and kc.playing and kc.final
 	var results := m.phase == TdmMatch.Phase.RESULTS and not final_cam
+	_show_ending(results, m, mine, dt)
 	var show_board := results or Input.is_action_pressed("scoreboard")
 	_board.visible = show_board
 	# The results screen takes taps and clicks (its button), the on-screen controls step aside.
@@ -305,6 +323,37 @@ func _process(dt: float) -> void:
 		_refresh = 0.5
 		_fill_board(m, mine)
 	_markers.queue_redraw()
+
+
+## The end's video behind the results: "win" or "lose" by the result (none for a draw), from the
+## first picture when the results come up, 24 a second, held on its last.
+const ENDING_DIR := "res://assets/ui/intro/%s/"
+const ENDING_FRAMES := 240
+func _show_ending(results: bool, m: TdmMatch, mine: int, dt: float) -> void:
+	if not results:
+		if _ending.visible:
+			_ending.visible = false
+			_ending_sound.stop()
+		_ending_clip = ""
+		return
+	if _ending_clip == "":
+		_ending_clip = "none" if m.winner == TdmMatch.DRAW else ("win" if m.winner == mine else "lose")
+		_ending_t = 0.0
+		_ending_shown = -1
+		var sound := (ENDING_DIR % _ending_clip) + _ending_clip + ".ogg"
+		if ResourceLoader.exists(sound):
+			_ending_sound.stream = load(sound)
+			_ending_sound.play()
+	if _ending_clip == "none":
+		return
+	_ending_t += dt
+	var frame := mini(int(_ending_t * 24.0), ENDING_FRAMES - 1)
+	if frame != _ending_shown:
+		_ending_shown = frame
+		var path := (ENDING_DIR % _ending_clip) + "f_%03d.jpg" % (frame + 1)
+		if ResourceLoader.exists(path):
+			_ending.texture = load(path)
+			_ending.visible = true
 
 
 ## The name shown for a player: "You", "Player n" (numbered by joining order) or "BOT n".

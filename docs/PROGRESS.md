@@ -5009,3 +5009,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - Shot `docs/shots/intro_war.png`.
 - Tests: unit 165/0, CP 11/0, BOT 9/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, MATCH 30/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, STORY 24/0,
   CP amman 10/0, CP deira 10/0, war card check; autoplay with --wow-touch PASS.
+
+### Oct 29 — The owner's win and defeat videos behind the results
+
+- His win.mp4 (soldiers on a rooftop at dusk raising their rifles) and lose.mp4 (smoke settling over a ruined street): cropped clear of the maker's mark, 240 pictures each, lossy, with their sound (assets/ui/intro/win, lose).
+- `MatchHud._show_ending`: when the results come up, the one for the result plays behind them once (dimmed to 75%), 24 a second, held on its last picture, with its sound. A draw shows none.
+- `tools/match_showcase.gd --wow-match-end=win|lose` puts the local team ahead or behind as time runs out.
+  - A Riyadh team match each way: "Victory" over the rooftop, "Defeat" over the ruined street (5-1, 1-5). A 0-0 run, a draw, showed none.
+- Shot `docs/shots/results_win_lose.png`.
+- Tests: unit 165/0, MATCH 30/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, NET 67/0, BOT 9/0, MOVEMENT 31/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay touch PASS, autoplay keyboard PASS.
