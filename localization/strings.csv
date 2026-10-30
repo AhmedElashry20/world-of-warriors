@@ -642,3 +642,4 @@ tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F
 item.frag,Frag grenade,قنبلة شظايا
 item.smoke,Smoke grenade,قنبلة دخان
 item.flash,Flash grenade,قنبلة صوت وضوء
+settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)",مايك الكلام بالصوت (اضغط Y مع الاستمرار: الفريق، U: الكل)

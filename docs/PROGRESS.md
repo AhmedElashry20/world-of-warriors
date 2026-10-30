@@ -5622,3 +5622,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - `test_audio`: 8 buses, the Mic bus muted with its capture effect.
 - No before/after shot: nothing on the screen changes.
 - Tests: unit 172/0 (the mic test new), OP 54/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Voice chat: the microphone turned on (the owner: «افتحه»)
+
+- **Turned on:**
+  - `project.godot`: `audio/driver/enable_input=true`;
+  - `export_presets.cfg`: `permissions/record_audio=true` in both Android presets (VoiceMic asks for it at runtime the first time). That file is kept out of git (`.gitignore`: it can hold signing passwords), so this lives on the Mac that builds the APK;
+  - settings panel: a "Voice chat microphone (hold Y: team, U: everyone)" switch (`settings.voice_mic`, English and Arabic). Off by default, as PUBG's; the player turns it on, and the device asks for leave the first time they talk.
+- The Mac and iPhone have no export presets yet. Their NSMicrophoneUsageDescription goes in when those presets are made.
+- **Checked for real on this Mac** with `tools/mic_check.gd` (the same muted bus and capture effect, the same downsampling):
+  - 8 s: 380,416 frames, rms 0.0010, peak 0.013, 215 packets;
+  - 20 s: 907,776 frames, rms 0.0007, peak 0.014, 514 packets (20.6 s of voice).
+  - The steady rate between the two runs is 43,947 frames a second, the 44,100 Hz mix rate; the extra in each run is about 0.6 s gathered while starting. The voice is not pitched wrong.
+  - The levels are a quiet room's: no one spoke during the runs, so speech itself was not measured.
+- **Not yet:** the phone's talk buttons on the screen (the HUD is the other side's files).
+- Tests after turning it on: unit 172/0, OP 54/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

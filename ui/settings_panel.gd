@@ -76,6 +76,12 @@ func _ready() -> void:
 	_slider("settings.sfx_volume", 0.0, 1.0, 0.05, Settings.sfx_volume, "sfx_volume")
 	_slider("settings.ambience_volume", 0.0, 1.0, 0.05, Settings.ambience_volume, "ambience_volume")
 	_slider("settings.music_volume", 0.0, 1.0, 0.05, Settings.music_volume, "music_volume")
+	# Voice chat's microphone (hold Y: team, U: everyone); turning it on asks the device for leave.
+	var mic := CheckButton.new()
+	mic.text = tr("settings.voice_mic")
+	mic.button_pressed = Settings.voice_mic
+	mic.toggled.connect(func(on: bool) -> void: Settings.set_value("voice_mic", on))
+	add_child(mic)
 	# Phone controls, on touch screens.
 	if TouchControls.wanted():
 		_slider("settings.touch_look", 0.15, 1.5, 0.05, Settings.touch_look_sensitivity, "touch_look_sensitivity")
