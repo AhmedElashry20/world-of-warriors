@@ -5680,3 +5680,8 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - clang `-Wsign-conversion -Werror`: same;
   - ASan + UBSan: same.
 - **Not verified:** Unreal's own compiler (no machine).
+
+### Oct 30 — Cloud side: Unreal rules, step 2: matches
+
+- **Ported** (`unreal/Source/WorldOfWarriors/Rules/WowMatch.h/.cpp`): the team match (teams filled with bots, scoring, friendly fire, phases, score / time limit, restart, match XP), the combat operation's shrinking circle (seeded, nested circles, damage outside), Domination and Hardpoint.
+- **Tests:** `unreal/RulesTests/match_tests.cpp` (test_tdm, test_zone, test_domination, test_hardpoint). All three builds: "69 tests, 401 checks, 0 failed".
