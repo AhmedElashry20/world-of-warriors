@@ -206,6 +206,16 @@ func _run() -> void:
 	check(absf(up_speed - want_up) < 0.15, "running up a 1-in-6 ramp: %.2f m/s over the ground (about %.2f)" % [up_speed, want_up])
 	check(absf(down_speed - want_down) < 0.2, "and down it: %.2f m/s (about %.2f)" % [down_speed, want_down])
 
+	# Injured (CLAUDE.md): below 30% health a quarter slower; at 40% not.
+	var limping := await _player(Vector3(-60, 0.1, -40))
+	limping.hp = limping.MAX_HP * 0.25
+	_hold(limping, Vector2(0, -1), 0, 1.5)
+	var sound := await _player(Vector3(-56, 0.1, -40))
+	sound.hp = sound.MAX_HP * 0.4
+	_hold(sound, Vector2(0, -1), 0, 1.5)
+	check(limping.injured() and absf(_flat(limping) - cfg.run_speed * (1.0 - cfg.injury_speed_penalty)) < 0.1, "at 25%% health, injured: %.2f m/s" % _flat(limping))
+	check(not sound.injured() and absf(_flat(sound) - cfg.run_speed) < 0.1, "at 40%%, not: %.2f m/s" % _flat(sound))
+
 	# Tactical sprint (Call of Duty's): sprinting with TAC_SPRINT is TAC_SPEED times faster for
 	# TAC_TIME, then a plain sprint; the next has to wait TAC_REST; stopping cuts it short; and a
 	# snapshot carries it.

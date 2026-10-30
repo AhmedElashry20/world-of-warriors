@@ -5944,3 +5944,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the result: it hits (`[-1, "dmr", 52]`). With the old aim the same check fails ("no hit").
 - **No still shot:** the change is in where the bot aims; the check above is the before/after.
 - Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0 (one new), MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Injured: a quarter slower below 30% health (CLAUDE.md's injury rule)
+
+- **Before:** online, a player at 5 health ran as fast as one at 100. `BalanceConfig.injury_health_fraction` (0.3) and `injury_speed_penalty` (0.25) were only used by the old survival world.
+- **`NetPlayer.injured()`:** alive and below the share. The step's speed share takes the penalty with the ground's and the slope's.
+  - Health is in every snapshot, so the client predicts it the same.
+  - No mode heals by itself online: it lasts until a bandage or a first-aid kit brings the player over 30%.
+- **`FpsMovement`'s header** said ground, slope and injury were not applied; it now says what is.
+- **New MOVEMENT checks:** at 25% health, injured, 2.85 m/s; at 40%, not, 3.80 m/s.
+- **Not yet:** a limp to show it (first person and third), and bots weighing it.
+- **No still shot:** the change is in speed; the checks above are the before/after (before, 3.80 m/s at any health).
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

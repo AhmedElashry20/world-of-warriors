@@ -3,7 +3,8 @@ extends RefCounted
 ## Movement rules for the online range, shared by the server simulation and client prediction.
 ## Pure functions: the same state and input give the same velocity on every machine, so the
 ## client's prediction matches the server until something else (a collision, lost input) differs.
-## Survival effects (stamina, needs, injury, terrain, wind) are not applied here yet.
+## The ground's surface and slope and an injury slow it (shares passed in by the body: surface_speed,
+## slope_speed, BalanceConfig's injury); stamina, needs and wind are not applied here yet.
 
 const ACCEL_GROUND := 12.0
 const ACCEL_AIR := 2.5
