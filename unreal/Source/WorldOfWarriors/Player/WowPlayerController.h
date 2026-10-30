@@ -1,0 +1,59 @@
+// The player's keyboard, mouse and gamepad (Enhanced Input) turned into one input frame a tick,
+// as the test bed's (move, look, buttons). The actions and their keys are made here in code, so
+// the project needs no input assets to start; designers can replace them with assets later.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+
+#include "WowPlayerController.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	AWowPlayerController();
+
+	// Mouse look, degrees per unit.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	float LookSensitivity = 0.25f;
+
+	virtual void PlayerTick(float DeltaTime) override;
+
+protected:
+	virtual void SetupInputComponent() override;
+
+private:
+	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D);
+	void OnMove(const FInputActionValue& Value);
+	void OnLook(const FInputActionValue& Value);
+	void OnPrimary();
+	void OnPistol();
+
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> Context;
+
+	// Button actions, by the rules' button bit.
+	UPROPERTY()
+	TMap<TObjectPtr<UInputAction>, int32> Buttons;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> LookAction;
+
+	FVector2D MoveValue = FVector2D::ZeroVector;
+	uint32 Seq = 0;
+	double FrameAccumulator = 0.0;
+	// Buttons pressed since the last weapon tick (a click between ticks still counts).
+	uint32 HeldSinceTick = 0;
+	// The secondary weapon and the grenade kind are levels the player toggles.
+	bool bPistol = false;
+};

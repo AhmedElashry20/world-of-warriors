@@ -5729,3 +5729,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the HTTP routes, including an SQL-injection attempt in an account id (refused).
 - **Not verified:** `PsycopgDatabase`, the production adapter (psycopg not installable here; the tests run it automatically where it is installed, e.g. on the Mac).
 - **Not done:** daily backups and a restore test, the identity service hookup.
+
+### Oct 30 — Cloud side: the Unreal gameplay classes over the rules (`unreal/Source/WorldOfWarriors/`)
+
+- **Written:**
+  - the axis and unit conversion (`Core/WowConvert.h`; its formulas tested in `RulesTests/convert_tests.cpp`);
+  - the balance data asset with every rules number (generated from `Wow::Balance` by `unreal/Tools/gen_balance_asset.py`) and the weapon Data Table row;
+  - the character with the rules' movement: sprint, walk, prone and aim in the saved moves, so Unreal predicts them and the server checks them;
+  - the player controller: Enhanced Input made in code, weapons stepped at a fixed 60 Hz;
+  - the weapon component, server-authoritative: rate-limited frames, world trace, lag-compensated hits from pose logs, damage; owner prediction with the same seeds and a resync;
+  - the vitals component; the game mode, game state and player state (team match, bots filling teams, respawns, team spawns);
+  - the bot controller: the rules' brain making a player's input frames, navigation-mesh paths;
+  - a Slate HUD with every word from the `WowStrings` string table;
+  - `unreal/Tools/make_data.py`: `Content/Data/Weapons.csv` (84 rows: 4 built-in and the owner's 80 playable, the same as the Godot catalog's count and sample rows) and the string table with its Arabic `.po` (644 keys).
+- **Checks:**
+  - the rules: "88 tests, 1481 checks, 0 failed" (g++, clang, ASan + UBSan), and all of them compiled as one unity file;
+  - the generators' `--check` modes: up to date.
+- **Review instead of a compiler:** an independent review against the UE 5.7 API found no definite compile errors and eleven likely or certain problems. All are fixed; `unreal/README.md` lists them.
+- **Not verified:** nothing has been through Unreal's build tool or editor. `unreal/README.md` has the first-run steps for the Windows machine.

@@ -1,0 +1,107 @@
+// A soldier: first-person camera, the rules' movement (UWowMovementComponent), the body's state
+// (UWowVitalsComponent) and the weapons (UWowWeaponComponent). Everything that matters is decided
+// on the server; the owning client predicts movement and shots and is corrected.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "Rules/WowCombat.h"
+#include "Rules/WowRules.h"
+
+#include "WowCharacter.generated.h"
+
+class UCameraComponent;
+class UWowBalanceAsset;
+class UWowVitalsComponent;
+class UWowWeaponComponent;
+struct FWowInputFrame;
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	explicit AWowCharacter(const FObjectInitializer& ObjectInitializer);
+
+	// The rules' numbers (the balance data asset, or the rules' defaults without one).
+	const Wow::Balance& Rules() const { return CachedRules; }
+
+	UFUNCTION(BlueprintPure, Category = "Wow")
+	UWowVitalsComponent* GetVitals() const { return Vitals; }
+
+	UFUNCTION(BlueprintPure, Category = "Wow")
+	UWowWeaponComponent* GetWeapon() const { return Weapon; }
+
+	UFUNCTION(BlueprintPure, Category = "Wow")
+	UCameraComponent* GetCamera() const { return Camera; }
+
+	// The body's speed factor (fatigue, injury, age, load), from the server.
+	float GetSpeedFactor() const { return SpeedFactor; }
+
+	// One tick of input where the pawn is controlled (the player's machine, or the server for a
+	// bot): movement through the movement component, weapons through the weapon component (which
+	// predicts on the client and sends the same frame to the server).
+	void ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds);
+	// One weapon tick (a fixed 1/60 s for players): predicted on the client and sent on, or
+	// decided at once where this machine is the server.
+	void StepWeapon(const FWowInputFrame& Frame, float DeltaSeconds);
+
+	// Leans towards what the input holds (Q / E), not while sprinting.
+	void StepLean(const Wow::Input& In, float DeltaSeconds);
+
+	// The rules' pose now (for lag compensation and the AI's senses).
+	Wow::Pose CurrentPose() const;
+	// The rules' stance: Movement::Stand / Crouch / Prone.
+	int32 Stance() const;
+	// Where the eyes are, in the world.
+	FVector EyeLocation() const;
+
+	// Lag compensation (server): where this character was at a past tick.
+	const Wow::PoseHistory& History() const { return PoseLog; }
+
+	UFUNCTION(BlueprintPure, Category = "Wow")
+	bool IsAlive() const;
+
+	// Server: died (ragdoll, input off); the game mode respawns a new body.
+	void Die();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// Ticks per second of the pose log (and of the server's simulation clock).
+	static constexpr double PoseRate = 60.0;
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UWowVitalsComponent> Vitals;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UWowWeaponComponent> Weapon;
+
+	// The tuning; none: the rules' defaults.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	TObjectPtr<UWowBalanceAsset> Balance;
+
+	UPROPERTY(Replicated)
+	float SpeedFactor = 1.f;
+
+	UPROPERTY(Replicated)
+	float Lean = 0.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Dead)
+	bool bDead = false;
+
+	UFUNCTION()
+	void OnRep_Dead();
+
+private:
+	Wow::Balance CachedRules;
+	Wow::PoseHistory PoseLog;
+	int32 LastLoggedTick = -1;
+	void GoLimp();
+};

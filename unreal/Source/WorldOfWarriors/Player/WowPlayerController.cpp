@@ -1,0 +1,171 @@
+#include "Player/WowPlayerController.h"
+
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedPlayerInput.h"
+#include "Game/WowGameState.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "Player/WowCharacter.h"
+#include "Player/WowInputFrame.h"
+#include "Rules/WowCombat.h"
+
+AWowPlayerController::AWowPlayerController()
+{
+	bShowMouseCursor = false;
+}
+
+UInputAction* AWowPlayerController::MakeAction(const TCHAR* Name, bool bAxis2D)
+{
+	UInputAction* A = NewObject<UInputAction>(this, Name);
+	A->ValueType = bAxis2D ? EInputActionValueType::Axis2D : EInputActionValueType::Boolean;
+	return A;
+}
+
+void AWowPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	Context = NewObject<UInputMappingContext>(this, TEXT("WowDefaultContext"));
+
+	// Move: WASD and the left stick (Enhanced Input's Y is forward).
+	MoveAction = MakeAction(TEXT("Move"), true);
+	{
+		FEnhancedActionKeyMapping& W = Context->MapKey(MoveAction, EKeys::W);
+		W.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
+		FEnhancedActionKeyMapping& S = Context->MapKey(MoveAction, EKeys::S);
+		S.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
+		S.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		FEnhancedActionKeyMapping& A = Context->MapKey(MoveAction, EKeys::A);
+		A.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		Context->MapKey(MoveAction, EKeys::D);
+		Context->MapKey(MoveAction, EKeys::Gamepad_Left2D);
+	}
+	// Look: the mouse and the right stick.
+	LookAction = MakeAction(TEXT("Look"), true);
+	Context->MapKey(LookAction, EKeys::Mouse2D);
+	Context->MapKey(LookAction, EKeys::Gamepad_Right2D);
+
+	// Held buttons, by the rules' bits (the test bed's keys).
+	struct FKeyBit
+	{
+		FKey Key;
+		uint32 Bit;
+	};
+	const FKeyBit Keys[] = {
+		{EKeys::SpaceBar, Wow::Input::Jump}, {EKeys::Gamepad_FaceButton_Bottom, Wow::Input::Jump},
+		{EKeys::LeftShift, Wow::Input::Sprint}, {EKeys::Gamepad_LeftThumbstick, Wow::Input::Sprint},
+		{EKeys::C, Wow::Input::Crouch}, {EKeys::Gamepad_FaceButton_Right, Wow::Input::Crouch},
+		{EKeys::LeftAlt, Wow::Input::Walk},
+		{EKeys::LeftMouseButton, Wow::Input::Fire}, {EKeys::Gamepad_RightTrigger, Wow::Input::Fire},
+		{EKeys::RightMouseButton, Wow::Input::Aim}, {EKeys::Gamepad_LeftTrigger, Wow::Input::Aim},
+		{EKeys::R, Wow::Input::Reload}, {EKeys::Gamepad_FaceButton_Left, Wow::Input::Reload},
+		{EKeys::Z, Wow::Input::Prone},
+		{EKeys::Q, Wow::Input::LeanLeft}, {EKeys::E, Wow::Input::LeanRight},
+		{EKeys::G, Wow::Input::Grenade}, {EKeys::Gamepad_RightShoulder, Wow::Input::Grenade},
+		{EKeys::F, Wow::Input::Use},
+		{EKeys::B, Wow::Input::Heal},
+	};
+	TMap<uint32, UInputAction*> ByBit;
+	for (const FKeyBit& K : Keys)
+	{
+		UInputAction*& Action = ByBit.FindOrAdd(K.Bit);
+		if (!Action)
+		{
+			Action = MakeAction(*FString::Printf(TEXT("Button%u"), K.Bit), false);
+			Buttons.Add(Action, static_cast<int32>(K.Bit));
+		}
+		Context->MapKey(Action, K.Key);
+	}
+	// The pistol: 2 takes it out, 1 the long gun (a level, as the rules want).
+	UInputAction* One = MakeAction(TEXT("Primary"), false);
+	UInputAction* Two = MakeAction(TEXT("Pistol"), false);
+	Context->MapKey(One, EKeys::One);
+	Context->MapKey(Two, EKeys::Two);
+	Context->MapKey(Two, EKeys::Gamepad_FaceButton_Top);
+
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnMove);
+		EIC->BindAction(MoveAction, ETriggerEvent::Completed, this, &AWowPlayerController::OnMove);
+		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnLook);
+		EIC->BindAction(One, ETriggerEvent::Started, this, &AWowPlayerController::OnPrimary);
+		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+	{
+		Sub->AddMappingContext(Context, 0);
+	}
+}
+
+void AWowPlayerController::OnMove(const FInputActionValue& Value)
+{
+	MoveValue = Value.Get<FVector2D>();
+}
+
+void AWowPlayerController::OnPrimary()
+{
+	bPistol = false;
+}
+
+void AWowPlayerController::OnPistol()
+{
+	bPistol = !bPistol;
+}
+
+void AWowPlayerController::OnLook(const FInputActionValue& Value)
+{
+	const FVector2D V = Value.Get<FVector2D>();
+	AddYawInput(V.X * LookSensitivity);
+	AddPitchInput(-V.Y * LookSensitivity);
+}
+
+void AWowPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	AWowCharacter* Soldier = GetPawn<AWowCharacter>();
+	if (!Soldier || !IsLocalController())
+	{
+		return;
+	}
+	FWowInputFrame Frame;
+	// The rules' stick: X right, Y back.
+	Frame.Move = FVector2f(static_cast<float>(MoveValue.X), static_cast<float>(-MoveValue.Y));
+	const FRotator View = GetControlRotation();
+	Frame.Yaw = static_cast<float>(View.Yaw);
+	Frame.Pitch = static_cast<float>(View.Pitch);
+	if (const UEnhancedPlayerInput* EPI = Cast<UEnhancedPlayerInput>(PlayerInput))
+	{
+		for (const TPair<TObjectPtr<UInputAction>, int32>& B : Buttons)
+		{
+			if (EPI->GetActionValue(B.Key).Get<bool>())
+			{
+				Frame.Buttons |= static_cast<uint32>(B.Value);
+			}
+		}
+	}
+	if (bPistol)
+	{
+		Frame.Buttons |= Wow::Input::Secondary;
+	}
+	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
+	{
+		Frame.ViewTick = static_cast<float>(GS->ViewTick());
+	}
+	// Movement every rendered frame (the movement component sends and replays it itself).
+	Soldier->ApplyInput(Frame, DeltaTime);
+	// The weapons at a fixed 60 a second, whatever the frame rate: the server steps each frame it
+	// gets by exactly that much, so a 30 fps client fires as fast as a 144 fps one and a click
+	// shorter than a frame is never lost (it is held into the next weapon tick).
+	FrameAccumulator = FMath::Min(FrameAccumulator + DeltaTime, 4.0 / AWowCharacter::PoseRate);
+	HeldSinceTick |= Frame.Buttons;
+	while (FrameAccumulator >= 1.0 / AWowCharacter::PoseRate)
+	{
+		FrameAccumulator -= 1.0 / AWowCharacter::PoseRate;
+		FWowInputFrame Step = Frame;
+		Step.Seq = ++Seq;
+		Step.Buttons |= HeldSinceTick;
+		HeldSinceTick = 0;
+		Soldier->StepWeapon(Step, static_cast<float>(1.0 / AWowCharacter::PoseRate));
+	}
+}

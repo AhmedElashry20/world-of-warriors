@@ -1,0 +1,175 @@
+"""Makes the Unreal project's text data from the test bed's (one source for both):
+
+- Content/Data/Weapons.csv: a row per firearm for FWowWeaponRow (import as a Data Table). The four
+  built-in weapons (data/weapons/*.tres) and the playable entries of the owner's list
+  (data/weapons/catalog.json), each made the way the test bed's WeaponCatalog.make_data does: its
+  category's built-in weapon as the template, the list's numbers on it.
+- Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
+- Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
+
+    python3 unreal/Tools/make_data.py           # write
+    python3 unreal/Tools/make_data.py --check   # fail if the files are out of date
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT = ROOT / "unreal" / "Content"
+
+# The columns of FWowWeaponRow, in order, with the .tres name each comes from.
+COLUMNS = [
+    ("NameKey", "name_key"), ("Category", "category"), ("UnlockLevel", "unlock_level"), ("Model", "model"),
+    ("Damage", "damage"), ("HeadshotMultiplier", "headshot_multiplier"), ("FalloffStart", "falloff_start"),
+    ("FalloffEnd", "falloff_end"), ("MinDamageFactor", "min_damage_factor"), ("MaxRange", "max_range"),
+    ("Pellets", "pellets"), ("PelletSpread", "pellet_spread"), ("bAutomatic", "automatic"),
+    ("RoundsPerMinute", "rounds_per_minute"), ("Magazine", "magazine"), ("Reserve", "reserve"),
+    ("ReloadTime", "reload_time"), ("ReloadEmptyTime", "reload_empty_time"), ("bReloadPerRound", "reload_per_round"),
+    ("AdsTime", "ads_time"), ("AdsMoveFactor", "ads_move_factor"), ("SprintOutTime", "sprint_out_time"),
+    ("EquipTime", "equip_time"), ("SpreadHip", "spread_hip"), ("SpreadAds", "spread_ads"), ("SpreadMove", "spread_move"),
+    ("SpreadAir", "spread_air"), ("SpreadCrouchFactor", "spread_crouch_factor"), ("SpreadPerShot", "spread_per_shot"),
+    ("SpreadMaxBloom", "spread_max_bloom"), ("SpreadRecovery", "spread_recovery"), ("RecoilUp", "recoil_up"),
+    ("RecoilSide", "recoil_side"), ("RecoilAdsFactor", "recoil_ads_factor"), ("RecoilRecovery", "recoil_recovery"),
+    ("bScope", "scope"), ("AdsFovFactor", "ads_fov_factor"),
+]
+# WeaponData's defaults (core/net/weapon_data.gd): a .tres lists only what differs from them.
+DEFAULTS = {
+    "name_key": "", "category": "", "unlock_level": 1, "model": "", "damage": 25.0, "headshot_multiplier": 2.0,
+    "falloff_start": 30.0, "falloff_end": 70.0, "min_damage_factor": 0.7, "max_range": 300.0, "pellets": 1,
+    "pellet_spread": 0.0, "automatic": True, "rounds_per_minute": 750.0, "magazine": 30, "reserve": 120,
+    "reload_time": 2.1, "reload_empty_time": 2.6, "reload_per_round": False, "ads_time": 0.22, "ads_move_factor": 0.7,
+    "sprint_out_time": 0.15, "equip_time": 0.6, "spread_hip": 2.4, "spread_ads": 0.12, "spread_move": 1.6,
+    "spread_air": 3.0, "spread_crouch_factor": 0.75, "spread_per_shot": 0.18, "spread_max_bloom": 1.8,
+    "spread_recovery": 6.0, "recoil_up": 0.55, "recoil_side": 0.22, "recoil_ads_factor": 0.75, "recoil_recovery": 5.0,
+    "scope": False, "ads_fov_factor": 0.72,
+}
+CATEGORY_OF = {"rifle": "assault_rifle", "dmr": "dmr", "pistol": "pistol", "shotgun": "shotgun"}
+TEMPLATE = {"assault_rifle": "rifle", "smg": "rifle", "dmr": "dmr", "sniper": "dmr", "shotgun": "shotgun",
+            "pistol": "pistol", "lmg": "rifle"}
+CATEGORY_MODEL = {"lmg": "LMG"}
+MODELS = {"AK47", "MP5", "M14", "M700", "1911", "Mac10", "Tec9", "carbine", "Shotgun", "LMG"}
+HANDLING = 70.0
+
+
+def read_tres(path: pathlib.Path) -> dict:
+    out = dict(DEFAULTS)
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r'^(\w+) = (.+)$', line)
+        if not m or m.group(1) not in DEFAULTS:
+            continue
+        raw = m.group(2).strip()
+        if raw in ("true", "false"):
+            out[m.group(1)] = raw == "true"
+        elif raw.startswith('"'):
+            out[m.group(1)] = raw.strip('"')
+        else:
+            out[m.group(1)] = float(raw) if "." in raw else int(raw)
+    return out
+
+
+def builtins() -> dict[str, dict]:
+    out = {}
+    for name in ("rifle", "dmr", "pistol", "shotgun"):
+        w = read_tres(ROOT / "data" / "weapons" / f"{name}.tres")
+        w["category"] = CATEGORY_OF[name]
+        w["name_key"] = f"weapon.{name}"
+        out[name] = w
+    return out
+
+
+def catalog_rows(templates: dict[str, dict]) -> dict[str, dict]:
+    entries = json.loads((ROOT / "data" / "weapons" / "catalog.json").read_text(encoding="utf-8"))["weapons"]
+    out = {}
+    for e in entries:
+        cat = e["category"]
+        model = e.get("model") or CATEGORY_MODEL.get(cat, "")
+        if cat not in TEMPLATE or model not in MODELS:
+            continue
+        t = dict(templates[TEMPLATE[cat]])
+        t.update(category=cat, name_key="weapon." + e["id"], unlock_level=int(e["level"]), model=model,
+                 damage=float(e["damage"]), rounds_per_minute=float(e["rpm"]), magazine=int(e["magazine"]))
+        t["reserve"] = t["magazine"] * (5 if cat in ("sniper", "shotgun") else 4)
+        t["reload_time"] = float(e["reload"])
+        t["reload_empty_time"] = round(float(e["reload"]) * 1.2, 4)
+        k = float(e["range"]) / max(t["max_range"], 1.0)
+        t["max_range"] = float(e["range"])
+        t["falloff_start"] = round(t["falloff_start"] * k, 4)
+        t["falloff_end"] = round(t["falloff_end"] * k, 4)
+        h = HANDLING / min(max(float(e["handling"]), 20.0), 100.0)
+        for key in ("spread_hip", "ads_time", "equip_time"):
+            t[key] = round(t[key] * h, 4)
+        if cat == "pistol" and "آلي" in e.get("like", ""):
+            t["automatic"] = True
+        if cat == "sniper":
+            t["automatic"] = False
+            t["ads_fov_factor"] = 0.22
+        out[e["id"]] = t
+    return out
+
+
+def weapons_csv() -> str:
+    rows = builtins()
+    rows.update(catalog_rows(dict(rows)))
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["Name"] + [c for c, _ in COLUMNS])
+    for name, row in rows.items():
+        cells = []
+        for _, key in COLUMNS:
+            v = row[key]
+            cells.append("True" if v is True else "False" if v is False else v)
+        w.writerow([name] + cells)
+    return buf.getvalue()
+
+
+def strings() -> list[tuple[str, str, str]]:
+    with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
+        return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
+
+
+def string_table_csv() -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["Key", "SourceString"])
+    for key, en, _ in strings():
+        w.writerow([key, en])
+    return buf.getvalue()
+
+
+def _po(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+def arabic_po() -> str:
+    lines = ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', '"Language: ar\\n"', ""]
+    for key, en, ar in strings():
+        lines += [f"msgctxt {_po('WowStrings,' + key)}", f"msgid {_po(en)}", f"msgstr {_po(ar)}", ""]
+    return "\n".join(lines)
+
+
+def outputs() -> dict[pathlib.Path, str]:
+    return {
+        OUT / "Data" / "Weapons.csv": weapons_csv(),
+        OUT / "Localization" / "WowStrings.csv": string_table_csv(),
+        OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
+    }
+
+
+if __name__ == "__main__":
+    files = outputs()
+    if "--check" in sys.argv:
+        stale = [str(p.relative_to(ROOT)) for p, t in files.items() if not p.exists() or p.read_text(encoding="utf-8") != t]
+        if stale:
+            sys.exit(f"out of date: {stale}: run unreal/Tools/make_data.py")
+        print("Unreal data is up to date")
+    else:
+        for p, t in files.items():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(t, encoding="utf-8")
+            print("wrote", p.relative_to(ROOT), f"({t.count(chr(10))} lines)")

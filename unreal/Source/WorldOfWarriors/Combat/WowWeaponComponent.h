@@ -1,0 +1,122 @@
+// The weapons a soldier carries (the rules' Wow::Loadout), stepped with each input frame.
+// The server decides every shot: it steps the loadout with the frames the owner sends, traces the
+// static world, tests the other soldiers where the shooter saw them (lag compensation, the rules'
+// hit geometry over each one's pose log) and hands damage to the victim's vitals. The owning client
+// steps its own copy with the same frames and seeds only to show its shots at once; the server's
+// state, replicated back, is what counts.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Player/WowInputFrame.h"
+#include "Rules/WowCombat.h"
+#include "Templates/UniquePtr.h"
+
+#include "WowWeaponComponent.generated.h"
+
+class UDataTable;
+class AWowCharacter;
+
+USTRUCT(BlueprintType)
+struct FWowWeaponState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	FName WeaponId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Slot = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Ammo = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Reserve = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bReloading = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bEquipping = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Grenades = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Bandages = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Kits = 0;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWowShotEvent, FVector, From, FVector, To);
+
+UCLASS(ClassGroup = (Wow), meta = (BlueprintSpawnableComponent))
+class WORLDOFWARRIORS_API UWowWeaponComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UWowWeaponComponent();
+
+	// Every weapon there is, as rows of FWowWeaponRow (Content/Data/Weapons.csv). Row "rifle" is
+	// the default primary and "pistol" the second slot. None: the rules' built-in four.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	TObjectPtr<UDataTable> WeaponTable;
+
+	// How far back the server rewinds others for a shot (seconds): more ping than this is not
+	// given the benefit of the doubt.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float MaxRewind = 0.25f;
+
+	UFUNCTION(BlueprintPure, Category = "Wow")
+	const FWowWeaponState& GetState() const { return State; }
+
+	// The held weapon's aim-down-sights move factor (slower while aiming).
+	float AdsMoveFactor() const;
+	// The held weapon's ADS amount 0..1 (for the camera's zoom).
+	float AdsAmount() const;
+	// The held weapon's recoil, degrees (added to the view).
+	FVector2D RecoilDegrees() const;
+
+	// One input frame where the pawn is controlled: the server steps for real (a bot); the
+	// owning client predicts and sends the frame on.
+	void StepInput(const FWowInputFrame& Frame, const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting);
+
+	virtual void BeginPlay() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// Shots seen by everyone else (the server sends; each client draws tracers and flashes).
+	UPROPERTY(BlueprintAssignable, Category = "Wow")
+	FWowShotEvent OnShot;
+
+protected:
+	UFUNCTION(Server, Unreliable)
+	void ServerInput(const FWowInputFrame& Frame);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastShots(const TArray<FVector>& Ends, FVector From);
+
+	UPROPERTY(ReplicatedUsing = OnRep_State)
+	FWowWeaponState State;
+
+	// The owner's predicted copy is brought back to the server's ammo, reserve and slot.
+	UFUNCTION()
+	void OnRep_State();
+
+private:
+	AWowCharacter* Soldier() const;
+	uint64 SeedFor(uint32 Seq) const;
+	void StepAuthority(const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting);
+	// Server: the nearest thing a shot from `From` along `Dir` hits; returns its end point.
+	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data);
+	void PublishState();
+
+	TUniquePtr<Wow::Loadout> Loadout;
+	TArray<FName> RowNames;
+	// Input frames the server will still take this second (a client cannot send more than one a tick).
+	double FrameBudget = 15.0;
+	double LastBudgetTime = 0.0;
+	uint32 LastSeq = 0;
+};

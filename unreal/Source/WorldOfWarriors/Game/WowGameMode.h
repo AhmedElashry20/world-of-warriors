@@ -1,0 +1,75 @@
+// The team match on the server (the rules' Wow::TeamMatch): teams filled with bots, who may hurt
+// whom, kills and scores, warm-up / play / results, respawns. Only the server has a game mode;
+// clients see the match through AWowGameState and AWowPlayerState.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "Rules/WowMatch.h"
+#include "Templates/UniquePtr.h"
+
+#include "WowGameMode.generated.h"
+
+class AWowBotController;
+class AWowPlayerState;
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowGameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	AWowGameMode();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 TeamSize = 4;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 ScoreLimit = 30;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float TimeLimit = 480.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float Warmup = 5.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float Results = 10.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float RespawnTime = 3.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bFriendlyFire = false;
+
+	// Fill empty places with bots.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bBots = true;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	TSubclassOf<AWowBotController> BotControllerClass;
+
+	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
+	bool CanDamage(AController* Shooter, AController* Victim) const;
+	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
+	void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
+
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+private:
+	AWowPlayerState* StateOf(AController* C) const;
+	void BalanceBots();
+	void SyncState();
+	void Respawn(AController* C);
+	void OnPhaseStarted(int32 Phase);
+
+	TUniquePtr<Wow::TeamMatch> Match;
+	TMap<int32, TWeakObjectPtr<AController>> ById;
+	int32 NextPlayerId = 1;
+	int32 NextBotId = -1;
+	bool bBalancing = false;
+};

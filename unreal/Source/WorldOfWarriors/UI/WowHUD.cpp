@@ -1,0 +1,176 @@
+#include "UI/WowHUD.h"
+
+#include "Combat/WowWeaponComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "Game/WowGameState.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/WowCharacter.h"
+#include "Styling/CoreStyle.h"
+#include "Survival/WowVitalsComponent.h"
+#include "Widgets/DeclarativeSyntaxSupport.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	FText Str(const TCHAR* Key)
+	{
+		return FText::FromStringTable(FName(TEXT("WowStrings")), Key);
+	}
+
+	FText Clock(float Seconds)
+	{
+		const int32 S = FMath::Max(0, FMath::CeilToInt(Seconds));
+		return FText::FromString(FString::Printf(TEXT("%d:%02d"), S / 60, S % 60));
+	}
+
+	class SWowHud : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWowHud) {}
+			SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Owner)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args)
+		{
+			Owner = Args._Owner;
+			const FSlateFontInfo Big = FCoreStyle::GetDefaultFontStyle("Bold", 26);
+			const FSlateFontInfo Small = FCoreStyle::GetDefaultFontStyle("Regular", 16);
+			ChildSlot
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 16.f)
+				[
+					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::MatchText)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 56.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::PhaseText)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
+				[
+					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::HealthText)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(24.f)
+				[
+					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::AmmoText)
+				]
+			];
+		}
+
+	private:
+		AWowCharacter* Soldier() const
+		{
+			APlayerController* PC = Owner.Get();
+			return PC ? PC->GetPawn<AWowCharacter>() : nullptr;
+		}
+
+		const AWowGameState* Match() const
+		{
+			APlayerController* PC = Owner.Get();
+			return PC && PC->GetWorld() ? PC->GetWorld()->GetGameState<AWowGameState>() : nullptr;
+		}
+
+		FText HealthText() const
+		{
+			const AWowCharacter* S = Soldier();
+			const UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+			if (!V)
+			{
+				return FText::GetEmpty();
+			}
+			FText Line = FText::Format(INVTEXT("{0} {1}"), Str(TEXT("hud.health")), FText::AsNumber(FMath::CeilToInt(V->GetHealth())));
+			if (V->GetVest() > 0.f)
+			{
+				Line = FText::Format(INVTEXT("{0}   {1} {2}%"), Line, Str(TEXT("item.vest")), FText::AsNumber(FMath::RoundToInt(V->GetVest())));
+			}
+			return Line;
+		}
+
+		FText AmmoText() const
+		{
+			const AWowCharacter* S = Soldier();
+			const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+			if (!W)
+			{
+				return FText::GetEmpty();
+			}
+			const FWowWeaponState& St = W->GetState();
+			if (St.bReloading)
+			{
+				return Str(TEXT("range.reloading"));
+			}
+			return FText::Format(INVTEXT("{0} / {1}"), FText::AsNumber(St.Ammo), FText::AsNumber(St.Reserve));
+		}
+
+		FText MatchText() const
+		{
+			const AWowGameState* G = Match();
+			if (!G)
+			{
+				return FText::GetEmpty();
+			}
+			return FText::Format(INVTEXT("{0}  —  {1}   {2}"), FText::AsNumber(G->ScoreTeam0), FText::AsNumber(G->ScoreTeam1), Clock(G->Clock));
+		}
+
+		FText PhaseText() const
+		{
+			const AWowGameState* G = Match();
+			if (!G)
+			{
+				return FText::GetEmpty();
+			}
+			FFormatNamedArguments Args;
+			switch (G->Phase)
+			{
+			case EWowMatchPhase::Warmup:
+				Args.Add(TEXT("s"), FText::AsNumber(FMath::CeilToInt(G->Clock)));
+				return FText::Format(Str(TEXT("match.warmup")), Args);
+			case EWowMatchPhase::Playing:
+				Args.Add(TEXT("n"), FText::AsNumber(G->ScoreLimit));
+				return FText::Format(Str(TEXT("match.first_to")), Args);
+			case EWowMatchPhase::Results:
+			{
+				const APlayerController* PC = Owner.Get();
+				const AWowPlayerState* Me = PC ? PC->GetPlayerState<AWowPlayerState>() : nullptr;
+				if (G->Winner < 0)
+				{
+					return Str(TEXT("match.draw"));
+				}
+				return Str(Me && Me->Team == G->Winner ? TEXT("match.victory") : TEXT("match.defeat"));
+			}
+			}
+			return FText::GetEmpty();
+		}
+
+		TWeakObjectPtr<APlayerController> Owner;
+	};
+}
+
+void AWowHUD::BeginPlay()
+{
+	Super::BeginPlay();
+	APlayerController* PC = GetOwningPlayerController();
+	UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+	if (!PC || !PC->IsLocalController() || !Viewport)
+	{
+		return;
+	}
+	Root = SNew(SWowHud).Owner(PC);
+	Viewport->AddViewportWidgetForPlayer(PC->GetLocalPlayer(), Root.ToSharedRef(), 10);
+}
+
+void AWowHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+	if (Root.IsValid() && Viewport && PC)
+	{
+		Viewport->RemoveViewportWidgetForPlayer(PC->GetLocalPlayer(), Root.ToSharedRef());
+	}
+	Root.Reset();
+	Super::EndPlay(EndPlayReason);
+}

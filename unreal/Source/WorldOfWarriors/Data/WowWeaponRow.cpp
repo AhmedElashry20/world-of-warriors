@@ -1,0 +1,43 @@
+#include "Data/WowWeaponRow.h"
+
+Wow::WeaponData FWowWeaponRow::ToRules(const FName& RowName) const
+{
+	Wow::WeaponData W;
+	W.Id = TCHAR_TO_UTF8(*RowName.ToString());
+	W.Category = TCHAR_TO_UTF8(*Category);
+	W.UnlockLevel = UnlockLevel;
+	W.Damage = Damage;
+	W.HeadshotMultiplier = HeadshotMultiplier;
+	W.FalloffStart = FalloffStart;
+	W.FalloffEnd = FalloffEnd;
+	W.MinDamageFactor = MinDamageFactor;
+	W.MaxRange = MaxRange;
+	W.Pellets = FMath::Max(1, Pellets);
+	W.PelletSpread = PelletSpread;
+	W.bAutomatic = bAutomatic;
+	W.RoundsPerMinute = FMath::Max(1.f, RoundsPerMinute);
+	W.Magazine = FMath::Max(1, Magazine);
+	W.Reserve = FMath::Max(0, Reserve);
+	W.ReloadTime = ReloadTime;
+	W.ReloadEmptyTime = ReloadEmptyTime;
+	W.bReloadPerRound = bReloadPerRound;
+	W.AdsTime = AdsTime;
+	W.AdsMoveFactor = AdsMoveFactor;
+	W.SprintOutTime = SprintOutTime;
+	W.EquipTime = EquipTime;
+	W.SpreadHip = SpreadHip;
+	W.SpreadAds = SpreadAds;
+	W.SpreadMove = SpreadMove;
+	W.SpreadAir = SpreadAir;
+	W.SpreadCrouchFactor = SpreadCrouchFactor;
+	W.SpreadPerShot = SpreadPerShot;
+	W.SpreadMaxBloom = SpreadMaxBloom;
+	W.SpreadRecovery = SpreadRecovery;
+	W.RecoilUp = RecoilUp;
+	W.RecoilSide = RecoilSide;
+	W.RecoilAdsFactor = RecoilAdsFactor;
+	W.RecoilRecovery = RecoilRecovery;
+	W.bScope = bScope;
+	W.AdsFovFactor = AdsFovFactor;
+	return W;
+}
