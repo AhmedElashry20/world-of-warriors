@@ -5516,3 +5516,9 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
 - **Seen:** from above (a roof view) the tanks stand over the parapets; from street level in the old Riyadh quarter the 2-3 storey houses hide most of them, as in a real street. Not measured: fps on the Mac (three extra MultiMesh draws; expected small).
 - Next: wooden shutters and recessed window frames, Hijazi rawasheen, parapet steps on long facades.
+
+### Oct 30 — Graphics side: wooden shutters on house windows
+
+- **Shutters** (`scenes/maps/city_map.gd`: `_shutters()`, `_shutter_paint()`, `SHUTTER_PAINT`, called from `_facade()` after each window's frame): on houses, residential and commercial buildings, about 38% of windows get a pair of louvred wooden leaves folded back flat against the wall either side of the frame, and 17% have them shut over the glass inside the frame's depth (never over a window lit at night). Slats drawn as dark lines 10 cm apart and a rail across the middle; about 70 triangles a window. One colour per house: Riyadh bare dark wood or the old doors' green; the Gulf teal, green, blue or wood; Jeddah the rawasheen colours; Cairo and Damascus dark green or brown; none on modern towers. None within 2.9 m of the front door. Seeded from the window's position (same everywhere).
+- **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
+- **Seen:** look shots `look_shutters_wall` / `_street` (xvfb, software GL; not a speed measure). Not measured: fps on the Mac (the shutters are in the facades' existing merged mesh: no extra draw calls, more triangles).

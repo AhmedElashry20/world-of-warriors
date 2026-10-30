@@ -2022,6 +2022,15 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				# Wooden louvred shutters: some folded back against the wall, some shut over the
+				# glass (never over a lit one), none next to the door.
+				if kind in ["house", "building", "residential", "commercial", "apartments", ""] and not (i == longest and f == 0 and absf(t - edge * 0.5) < 2.9):
+					var roll := posmod(wh / 401, 100)
+					var paint := _shutter_paint(style, poly)
+					if paint.a > 0.0 and roll < 38:
+						_shutters(st, wp, dir, out, float(w[0]), y0, float(w[1]), paint, false)
+					elif paint.a > 0.0 and roll < 55 and not lit_here:
+						_shutters(st, wp, dir, out, float(w[0]), y0, float(w[1]), paint, true)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
@@ -2796,6 +2805,60 @@ func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 		st.set_color(ledge)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(v)
+
+
+## Shutter colours by town (the owner: the houses looked like boxes; real ones have wooden
+## shutters, folded back or shut against the sun). Riyadh: bare dark wood, or the old doors' greens;
+## the Gulf: painted teal, green, blue or wood; Jeddah: the rawasheen's colours; Cairo and
+## Damascus: dark green or brown. Alpha 0: no shutters (modern towers).
+const SHUTTER_PAINT := {
+	"najdi": [Color(0.34, 0.23, 0.14), Color(0.27, 0.19, 0.12), Color(0.2, 0.3, 0.24)],
+	"gulf": [Color(0.16, 0.36, 0.38), Color(0.2, 0.33, 0.24), Color(0.36, 0.24, 0.14), Color(0.22, 0.3, 0.44)],
+	"cairene": [Color(0.18, 0.28, 0.2), Color(0.34, 0.22, 0.13), Color(0.3, 0.3, 0.26)],
+	"damascene": [Color(0.18, 0.28, 0.2), Color(0.34, 0.22, 0.13), Color(0.22, 0.3, 0.4)],
+}
+func _shutter_paint(style: String, poly: PackedVector2Array) -> Color:
+	var pal: Array = ROSHAN_COLOURS if style == "hijazi" else SHUTTER_PAINT.get(style, [])
+	if pal.is_empty():
+		return Color(0, 0, 0, 0)
+	# One colour per house (its first corner), as a house's shutters are painted together.
+	return pal[posmod(hash(Vector2i(roundi(poly[0].x * 3.0), roundi(poly[0].y * 3.0))), pal.size())]
+
+
+## A pair of louvred wooden shutters on a window `width` x `height` from `y0` (centred at `at` on
+## the wall): `shut`, over the glass inside the frame's depth; otherwise folded back flat against
+## the wall either side of the frame. Each leaf a thin board with the slats drawn as dark lines a
+## hand apart (their shadow lines), a rail across the middle. About 70 triangles a window.
+const SHUTTER_SLAT := 0.1
+func _shutters(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, paint: Color, shut: bool) -> void:
+	var d3 := Vector3(dir.x, 0, dir.y)
+	var o3 := Vector3(out.x, 0, out.y)
+	var lw := width * 0.5
+	var thick := 0.022
+	# Where each leaf's centre is along the wall, and how far out its back is.
+	var along: Array[float] = []
+	var back: float
+	if shut:
+		along = [-lw * 0.5, lw * 0.5]
+		back = WINDOW_DEPTH - 0.07
+	else:
+		along = [-(lw + 0.09 + lw * 0.5 + 0.01), lw + 0.09 + lw * 0.5 + 0.01]
+		back = 0.035
+	var line := paint.darkened(0.55)
+	var rail := paint.lightened(0.08)
+	var cy := y0 + height * 0.5
+	for s in along:
+		var c := Vector3(at.x, cy, at.y) + d3 * s + o3 * (back + thick)
+		# A hair narrower than half the opening, so a shut pair shows the line between the leaves.
+		_obox(st, c, d3, o3, Vector3(lw * 0.5 - 0.008, height * 0.5, thick), paint)
+		var front := c + o3 * (thick + 0.002)
+		var slats := floori((height - 0.12) / SHUTTER_SLAT)
+		for k in slats:
+			var y := y0 + 0.06 + (k + 0.5) * (height - 0.12) / slats
+			if absf(y - cy) < 0.05:
+				continue
+			_face(st, Vector3(front.x, y, front.z), o3, Vector3.UP, lw * 0.5 - 0.05, 0.011, line)
+		_face(st, Vector3(front.x, cy, front.z) + o3 * 0.001, o3, Vector3.UP, lw * 0.5 - 0.02, 0.035, rail)
 
 
 ## A rectangle facing `n`, centred at `centre`: `half_u` along `u`, `half_r` along n x u (across it).
