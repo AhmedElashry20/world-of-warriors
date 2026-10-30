@@ -159,6 +159,39 @@ The phone's measuring script and its rules (check the phone is free, back up and
 
 Earlier profiling: `docs/PERFORMANCE_AUDIT.md`. Skinned people are costly on this AMD GL driver, and so are draw calls. Per-chunk meshes and MultiMesh grass are already in.
 
+## The owner's reference clip (2026-10-30): S.T.A.L.K.E.R. 2's look
+
+The owner sent a 27 s phone recording of a top-end Unreal 5 shooter: an abandoned overcast town. He wants "the same graphics and smoothness". The clip stays out of the repository (art direction only). What it shows, measured on two frames rotated upright (854×480):
+
+- **Light:** an overcast sky. Soft light with no hard sun shadows; the shade is in the ambient (contact darkening under kerbs, trees and cars), not cast shadows.
+- **Colour:**
+
+  | Area | Mean colour |
+  | --- | --- |
+  | sky | `#6e7988` (grey-blue) |
+  | facades | `#665a4e` (warm grey) |
+  | ground and asphalt | `#4c3a2e` (brown, wet) |
+  | the far tree line | `#686560` (grey, washed by haze) |
+
+- **Tone:**
+  - mean luminance 0.30-0.33;
+  - darkest twentieth 0.09, brightest twentieth 0.55-0.59;
+  - mean saturation 0.30-0.37.
+  - For comparison, our range at noon (same measure): luminance 0.41, 0.22 to 0.63, saturation 0.43. The clip is darker, with deeper shadows and fewer saturated colours: a desaturated, warm-brown grade with a cool sky.
+- **Depth:** a thick haze. Trees 100 m off are flat grey shapes, and the view ends in mist rather than a horizon.
+- **Detail:** wet, broken asphalt with fallen leaves and puddles; worn kerbs; five-storey panel blocks with balconies; tall bare trees with thin branches; overgrown verges; rusty fences.
+- **Smoothness:**
+  - a steady frame rate;
+  - slow turns, with the weapon trailing the view (done on this side, `Viewmodel.sway_*`, branch `unreal-prep`);
+  - slight motion blur on fast turns;
+  - a calm step bob.
+- **For your side:**
+  - a "grey day" sky preset with soft light and the haze above;
+  - the colour grade (lower saturation, a warmer mid-tone, a darker low end);
+  - wet ground with leaf decals.
+  - Motion blur needs a screen shader under gl_compatibility; it is cheap enough only on High and above. Measure the fps first.
+  - Our cities are Saudi and Egyptian, so take the light, grade, haze and wear from it, not the Soviet blocks.
+
 ## Known problems in your area
 
 - **"The houses look like glass: you see inside"** (the owner, several times).

@@ -115,6 +115,22 @@ func _run() -> void:
 	var fled: float = Vector2(brain.body.global_position.x - spot.x - 1.2, brain.body.global_position.z - spot.z).length()
 	check(fled > GrenadeSim.INNER + 3.0, "a bot runs from a grenade beside it (%.1f m away after 1.6 s)" % fled)
 
+	# Healing: a bot left at 40 health with a bandage and nobody in sight crouches and heals (15,
+	# after BANDAGE_TIME), the bandage used.
+	brain.state = 0
+	brain.target = null
+	brain.body.hp = 40.0
+	brain.body.loadout.bandages = 2
+	brain.body.loadout.kits = 0
+	var began := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 1.0)
+	check(began and brain.body.crouching, "a hurt bot out of sight starts a bandage, crouched (hp %.0f)" % brain.body.hp)
+	var bandaged := await _wait_until(func() -> bool: return brain.body.hp >= 54.9, Loadout.BANDAGE_TIME + 1.5)
+	check(bandaged and brain.body.loadout.bandages <= 1, "and is healed by it: hp %.0f, %d left" % [brain.body.hp, brain.body.loadout.bandages])
+	brain.body.hp = 70.0
+	brain.body.loadout.bandages = 2
+	await _seconds(0.5)
+	check(brain.body.loadout.heal_left <= 0.0, "not below %.0f health: no healing" % brain.HEAL_BELOW)
+
 	# A teammate's report: acted on within REPORT_RANGE when not fighting; not from further off.
 	brain.state = 0
 	brain.target = null

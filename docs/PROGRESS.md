@@ -5649,3 +5649,46 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot:** `docs/shots/heal_pose_before_after.png` (`tools/action_preview.gd <out> <action>`): above, healing before (the rifle up); below, after.
 - **New OP checks:** the server's body shows "heal" as the kit is begun, fully (1.00) half a second in.
 - Tests: unit 172/0, OP 56/0 (two new), NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Movement feel as the owner's S.T.A.L.K.E.R. 2 clip (branch `unreal-prep`)
+
+- **Before** (measured on a fixed course, `tools/feel_clip.gd` under Godot's movie maker at 60 fps):
+  - the weapon's sway answered only mouse and touch movement, per frame (so more at low frame rates); a gamepad or scripted turn of 1.2 rad left it dead still;
+  - nothing moved standing still;
+  - the view rolled only with steps and sidesteps.
+- **`Viewmodel`:**
+  - the sway is taken from the view's own turn rate (yaw, pitch per second), so every input feels it. The weapon is held back `SWAY_LAG` (0.03 s) of the turn, at most `SWAY_MAX` (0.12 rad), on a spring (`SWAY_STIFF` 110, `SWAY_DAMP` 15) stepped at 120 Hz;
+  - breathing when still: `BREATH_AMP` 0.007 rad at `BREATH_RATE` 0.25 a second, with a slower drift to the side; a third of it aimed, none at a walk;
+  - static `sway_target`, `sway_step`, `breath` for the tests.
+  - `add_look` is gone, with its two calls in `Range`.
+- **`NetPlayer`:** the view rolls into a turn, `turn_roll(rate)`: `TURN_ROLL` 0.006 rad per rad/s, at most `TURN_ROLL_MAX` 0.018 (about 1°), eased, mostly gone aimed.
+- **Unchanged:** the step bob. It was already by speed, two steps a second walking to three running, raised to 3.4 cm on the owner's word "flat, as if 2D" (Oct 28).
+- **After, the same course:**
+  - turning right at 2.4 rad/s, the weapon falls behind to 0.071 rad (about 4°) at the end of the half-second turn;
+  - on the stop it catches up in about 0.25 s, swings 0.007 rad past the middle and settles;
+  - the view rolls 0.0135 rad into the turn, level again in about 0.4 s;
+  - standing, the weapon rises and falls 0.0068 rad with the breath;
+  - walking, the camera's roll is as before (±0.0095 rad).
+- **Shots:**
+  - `docs/shots/feel_turn_before_after.png`: the weapon at the peak of the turn, before (left) and after (right);
+  - the side-by-side video is `feel_before_after.mp4` in the session's scratchpad (not in the repo).
+- **New unit tests** (`tests/unit/test_feel.gd`, 4 tests):
+  - the sway trails each way, its limit, at most a fifth past the middle, back within 0.6 s, a quarter aimed;
+  - the same end at 30, 60 and 120 fps;
+  - breathing: its size, none walking, a third aimed;
+  - the turn roll: its direction and limit.
+
+### Oct 30 — Bots heal themselves (PUBG's bots), and the crouched healing pose fixed
+
+- **Before:** a hurt bot stayed hurt until it died or the round ended; it carried bandages but never used them.
+- **`BotBrain`:**
+  - below `HEAL_BELOW` (60) health, carrying a bandage or a kit, and with no enemy in sight for `HEAL_HIDDEN` (3 s) or not fighting, it crouches where it is, faces where the enemy was last seen and heals (`_wants_heal`, `_heal_step`);
+  - an enemy coming into sight sends it back to the fight.
+  - The time out of sight is its own count (`_out_of_sight`). The fight's count stops while the bot hides on purpose, and that is just when it should heal; with that count, a bot behind cover in the game never healed (found on the first in-game try, `tools/bot_shot.gd`).
+- **Found in the game:** crouched, the healing hands stayed at the standing chest's height (1.3 m), above the crouched head, so the bot looked as if it gave itself up. `SoldierModel` now lowers them with the crouch (`HEAL_CROUCH_DROP` 0.5 m, from `animate`'s crouch). `tools/action_preview.gd` takes `crouch` to show it.
+- **New BOT checks:**
+  - a bot at 40 health with a bandage and nobody in sight starts a bandage, crouched;
+  - it reaches 55 with one bandage left;
+  - at 70 health it does not heal.
+- **Shot:** `docs/shots/bot_heal_before_after.png` (`tools/bot_shot.gd`: a bot 4 m off at 40 health, blinded, 8 s). Before, it stands; after, it crouches with the bandage (the log: 2.2 s of it left).
+- Tests (both steps): unit 176/0 (four new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 14/0 (three new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

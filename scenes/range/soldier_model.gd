@@ -108,6 +108,8 @@ var _left_rest := Vector3.ZERO
 ## A move the arms make instead of holding the weapon (see set_action) and how far into it.
 var _arm := ""
 var _arm_amount := 0.0
+## How far crouched the body is drawn (0..1, from animate), for hands placed by height.
+var _crouch_seen := 0.0
 ## A grenade in the right hand while it is cooked (it leaves the hand on the throw).
 var _hand_grenade: Node3D
 var _ik: TwoBoneIK3D
@@ -322,6 +324,7 @@ static func gait(speed: float, clips: Array) -> Vector2:
 ## tilted forward (prone) so the rifle can be kept level.
 ## `raised`: 1 aiming level along the look (aiming or firing), 0 at the low ready.
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
+	_crouch_seen = crouch
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
@@ -375,6 +378,8 @@ const ACTION_HANDS := {
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
 const HEAL_WIND_RATE := 1.6
+## Crouched, the chest is this much lower (the eye drops 1.62 -> 1.1 m): the healing hands with it.
+const HEAL_CROUCH_DROP := 0.5
 
 
 func _apply_action() -> void:
@@ -390,13 +395,17 @@ func _apply_action() -> void:
 	if _arm == "climb" or _arm == "heal":
 		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
 	var right: Vector3 = hands[0]
+	var left: Vector3 = hands[1]
 	if _arm == "heal":
 		var turn := TAU * HEAL_WIND_RATE * Time.get_ticks_msec() / 1000.0
 		right += Vector3(0.0, sin(turn), cos(turn)) * HEAL_WIND
+		var drop := Vector3(0.0, HEAL_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
+		right -= drop
+		left -= drop
 	var to_pivot := _aim_pivot.transform.affine_inverse()
 	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
-		_left_target.position = _left_rest.lerp(to_pivot * (hands[1] as Vector3), _arm_amount)
+		_left_target.position = _left_rest.lerp(to_pivot * left, _arm_amount)
 
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).

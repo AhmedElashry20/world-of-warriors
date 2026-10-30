@@ -2,7 +2,7 @@ extends SceneTree
 ## A soldier (NIMR, armed) standing and making one of the arms' moves (SoldierModel.set_action:
 ## "heal", "cook", "throw", "climb"), seen from the front at an angle at four moments, half a
 ## second apart, as another player sees it:
-##   godot --path . --resolution 1280x480 --script res://tools/action_preview.gd -- <out.png> <action>
+##   godot --path . --resolution 1280x480 --script res://tools/action_preview.gd -- <out.png> <action> [crouch]
 
 
 func _initialize() -> void:
@@ -13,6 +13,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0]
 	var action := args[1] if args.size() > 1 else "heal"
+	var crouched := args.size() > 2 and args[2] == "crouch"
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
@@ -45,7 +46,7 @@ func _run() -> void:
 		await process_frame
 		var dt := 1.0 / 60.0
 		t += dt
-		model.animate(0.0, 0.0, 0.0)
+		model.animate(0.0, 1.0 if crouched else 0.0, 0.0)
 		model.set_action(action, clampf(t * 3.0, 0.0, 1.0))
 		if t > 1.0 and fmod(t - 1.0, 0.5) < dt:
 			await RenderingServer.frame_post_draw

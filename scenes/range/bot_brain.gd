@@ -46,6 +46,11 @@ const GRENADE_NEAR := 8.0
 const GRENADE_FAR := 32.0
 const GRENADE_EVERY := Vector2(9.0, 16.0)
 const GRENADE_FLEE := 7.5
+## Healing (PUBG's bots): below HEAL_BELOW health, with a bandage or a kit, and no enemy in sight
+## for HEAL_HIDDEN seconds (or not fighting), the bot crouches where it is and heals; an enemy
+## coming into sight sends it back to the fight (moving off stops the healing, the item kept).
+const HEAL_BELOW := 60.0
+const HEAL_HIDDEN := 3.0
 
 var body: NetPlayer
 var state := State.PATROL
@@ -70,6 +75,8 @@ var _route_fn := Callable()
 var _wait := 0.0
 var _seen_for := 0.0
 var _unseen_for := 0.0
+## Seconds no enemy has been in sight, hiding on purpose or not (for healing).
+var _out_of_sight := 0.0
 var _fire_left := 0.0
 var _pause := 0.0
 var _strafe := 0.0
@@ -181,6 +188,9 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		return f
 	if _throw_cook >= 0.0 or _wants_grenade():
 		return _throw_step(dt, f)
+	_out_of_sight = 0.0 if _visible else _out_of_sight + dt
+	if (body.loadout.heal_left > 0.0 and not _visible) or _wants_heal():
+		return _heal_step(dt, f)
 	var move_to := Vector3.INF
 	var look_at := Vector3.INF
 	var buttons := 0
@@ -295,6 +305,24 @@ func _flee_from() -> Vector3:
 	if away.length() < 0.1:
 		away = Basis(Vector3.UP, _yaw) * Vector3.BACK
 	return me + away.normalized() * 5.0
+
+
+## Hurt, carrying something to heal with, and not under an enemy's eyes (see HEAL_BELOW).
+func _wants_heal() -> bool:
+	if body.hp >= HEAL_BELOW or body.loadout.heal_choice() == "" or body.loadout.is_busy():
+		return false
+	return state != State.COMBAT or _out_of_sight >= HEAL_HIDDEN
+
+
+## Healing: crouched and still, facing where the enemy was last seen, HEAL held.
+func _heal_step(dt: float, f: NetInput) -> NetInput:
+	_crouch = true
+	if state == State.COMBAT or state == State.SEARCH:
+		_turn_towards(Vector3(last_known.x, body.eye_position().y, last_known.z), dt, false)
+	f.yaw = _yaw
+	f.pitch = _pitch
+	f.buttons = NetInput.HEAL | NetInput.CROUCH
+	return f
 
 
 ## In a fight with the player out of sight for a while, at a throwing distance, with a grenade
