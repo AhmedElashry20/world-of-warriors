@@ -55,6 +55,8 @@ public:
 	bool Has(const std::string& Id) const;
 	// Whether anything of `Lane` is still to be delivered.
 	bool HasLane(const std::string& Lane) const;
+	// Whether an entry of `Lane` whose id starts with `Prefix` is still to be delivered.
+	bool HasInLane(const std::string& Lane, const std::string& Prefix) const;
 	// Drops the entries of `Lane` whose id starts with `Prefix` and are not in flight (a resync
 	// replaces them); how many.
 	int DropLane(const std::string& Lane, const std::string& Prefix);

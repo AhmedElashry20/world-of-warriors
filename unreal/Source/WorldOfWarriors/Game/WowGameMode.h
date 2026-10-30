@@ -7,6 +7,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowMatch.h"
+#include "Rules/WowShop.h"
 #include "Templates/UniquePtr.h"
 
 #include "WowGameMode.generated.h"
@@ -73,6 +74,8 @@ protected:
 	virtual void TickPlay(float /*DeltaSeconds*/) {}
 	virtual void SyncModeState() {}
 public:
+	// Server: `Who` buys `Offer` at a stall; the toast to show now (empty: none). Only Life mode sells.
+	virtual FString OnBuy(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
 	// Server: `Who` handed a parcel over in time: pay it (once, under `Out.Instance`).
 	virtual void OnJobDelivered(AWowCharacter* /*Who*/, const Wow::Jobs::Outcome& /*Out*/) {}
 	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).

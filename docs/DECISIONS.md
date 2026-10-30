@@ -353,3 +353,12 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - Reconnecting within that time takes the same body back, where it stands, as it is.
 - After that, the body goes; its health, hunger, thirst, fatigue and gear are kept and given to the next body (at the base).
 - **Known limit:** this state lives in the memory of the server the player left. Joining another Life server, or the server restarting, gives the starting state (the items are still the backend's). Moving the body's state to the backend comes with the character save (a later milestone).
+
+## 2026-10-30 — Shops in Life mode (Unreal)
+
+- A stall sells one offer (so many of an item for a price: `data/life/shops.json`). The backend's ledger is the bank: a purchase is a `purchase` transaction with its own id (`buy:<guid>`), sent by the game server in the character's money lane (after its pay), retried until the backend has it.
+- The goods are handed over only when the backend has applied it (or answers "duplicate": applied before a lost reply). Refused: not enough money, nothing sold. Given up after the retries: the character's items are read from the backend again.
+- One purchase waiting per character. Its items read waits for its purchases too.
+- The traders' goods come from their stores: no stock is kept in the backend yet (the money goes to the shop's account, `shop:camp`, `shop:village`, `shop:oasis`, made by migration 005). Stock and restocking come with trading between players.
+- The game does not show the money yet (the backend holds it); a refusal says when there is not enough.
+- The ledger checks that a purchase is one (migration 006): its money nets to 0, exactly one shop is paid, and goods go only to the account that pays.

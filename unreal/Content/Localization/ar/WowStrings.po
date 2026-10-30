@@ -2650,3 +2650,27 @@ msgstr "الواحة"
 msgctxt "WowStrings,toast.job_not_paid"
 msgid "No pay: today's deliveries were already paid"
 msgstr "بلا أجر: دُفعت أجور توصيلات اليوم من قبل"
+
+msgctxt "WowStrings,prompt.buy"
+msgid "Buy {n} × {item} for {price}"
+msgstr "اشترِ {n} × {item} بـ {price}"
+
+msgctxt "WowStrings,toast.shop_paying"
+msgid "Paying…"
+msgstr "جارٍ الدفع…"
+
+msgctxt "WowStrings,toast.bought"
+msgid "Bought {n} × {item}"
+msgstr "اشتريت {n} × {item}"
+
+msgctxt "WowStrings,toast.shop_no_money"
+msgid "Not enough money"
+msgstr "المال لا يكفي"
+
+msgctxt "WowStrings,toast.shop_wait"
+msgid "One purchase at a time"
+msgstr "عملية شراء واحدة في كل مرة"
+
+msgctxt "WowStrings,toast.shop_closed"
+msgid "The trader cannot sell to you now"
+msgstr "لا يستطيع التاجر أن يبيعك الآن"

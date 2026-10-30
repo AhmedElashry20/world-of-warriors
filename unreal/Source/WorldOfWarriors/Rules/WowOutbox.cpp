@@ -72,6 +72,12 @@ bool Outbox::HasLane(const std::string& Lane) const
 	return std::any_of(Queue.begin(), Queue.end(), [&Lane](const Pending& P) { return P.Lane == Lane; });
 }
 
+bool Outbox::HasInLane(const std::string& Lane, const std::string& Prefix) const
+{
+	return std::any_of(Queue.begin(), Queue.end(),
+		[&](const Pending& P) { return P.Lane == Lane && P.Id.compare(0, Prefix.size(), Prefix) == 0; });
+}
+
 int Outbox::DropLane(const std::string& Lane, const std::string& Prefix)
 {
 	const size_t Before = Queue.size();

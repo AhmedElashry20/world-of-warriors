@@ -1,0 +1,11 @@
+{
+  "_doc": "Life mode's stalls (the Unreal project's Content/Data/Shops.csv is made from this by unreal/Tools/make_data.py). Each offer: the shop (an account shop:<shop>, made by backend migration 005), the item (Wow::FindItem), how many, and the price in money. A stall in the level sells one offer (AWowShopStall::Offer = the id). Starting values, to tune once played.",
+  "offers": [
+    {"id": "camp_bread", "shop": "camp", "item": "item.bread", "count": 2, "price": 15},
+    {"id": "camp_canned", "shop": "camp", "item": "item.canned", "count": 1, "price": 25},
+    {"id": "village_dates", "shop": "village", "item": "item.dates", "count": 5, "price": 10},
+    {"id": "village_meat", "shop": "village", "item": "item.meat_raw", "count": 2, "price": 30},
+    {"id": "oasis_dates", "shop": "oasis", "item": "item.dates", "count": 4, "price": 10},
+    {"id": "oasis_canned", "shop": "oasis", "item": "item.canned", "count": 1, "price": 30}
+  ]
+}

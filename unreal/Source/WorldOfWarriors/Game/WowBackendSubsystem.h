@@ -84,6 +84,13 @@ public:
 	// event id (a day's gather: an id of its own, so it is taken once a day across servers).
 	bool QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, const FString& Reason);
 
+	// Life mode's stall: the character pays `Price` to "shop:<Shop>" for `Count` of `Item`, once per
+	// id, in the character's money lane (after its pay). Refused when it cannot pay.
+	bool QueuePurchase(const FString& EventId, const FString& CharacterId, const FString& Shop, const FString& Item, int32 Count, int64 Price,
+		const FString& Reason);
+	// Whether one of the character's purchases is still to be delivered (its items read waits for it).
+	bool HasPurchase(const FString& CharacterId) const { return Outbox.HasInLane(TCHAR_TO_UTF8(*(TEXT("char:") + CharacterId)), "buy:"); }
+
 	// Life mode's death: `Percent` of the character's money taken, once per event id (the backend
 	// works the amount out under its lock).
 	bool QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason);

@@ -258,3 +258,45 @@ def test_delivery_job_paid_once(client):
         assert client.post(f"/v1/characters/{cid}/xp", json=xp).status_code == 200
     assert client.get(f"/v1/accounts/{acc}").json()["balance"] == 120
     assert client.get(f"/v1/characters/{cid}").json()["xp"] == 60
+
+
+def test_shop_purchase_as_the_game_sends_it(client):
+    # Life mode's stall: the buyer's money to the shop, the goods to the buyer, one id, retried.
+    _, r = create_character(client, name="Turki")
+    acc = r.json()["account"]
+    assert client.post("/v1/economy/transactions", json={"id": "job:00000000000000aa", "kind": "reward",
+                       "entries": [{"account": acc, "money": 120.0}]}).status_code == 200
+    buy = {"id": "buy:" + "1" * 32, "kind": "purchase", "reason": "life:shop:camp:bread", "entries": [
+        {"account": acc, "money": -15.0}, {"account": "shop:camp", "money": 15.0},
+        {"account": acc, "item": "item.bread", "count": 2.0}]}
+    first = client.post("/v1/economy/transactions", json=buy)
+    assert first.status_code == 200 and first.json()["result"] == "applied"
+    again = client.post("/v1/economy/transactions", json=buy)
+    assert again.status_code == 200 and again.json()["result"] == "duplicate"
+    a = client.get(f"/v1/accounts/{acc}").json()
+    assert a["balance"] == 105 and a["items"]["item.bread"] == rules.STARTER_SUPPLIES["item.bread"] + 2
+    assert client.get("/v1/accounts/shop:camp").json()["balance"] == 15
+    dear = dict(buy, id="buy:" + "2" * 32, entries=[
+        {"account": acc, "money": -500.0}, {"account": "shop:camp", "money": 500.0},
+        {"account": acc, "item": "item.bread", "count": 1.0}])
+    no = client.post("/v1/economy/transactions", json=dear)
+    assert no.status_code == 409 and no.json()["result"] == "insufficient_money"
+    assert client.get(f"/v1/accounts/{acc}").json()["balance"] == 105
+
+
+def test_purchase_must_be_a_purchase(client):
+    # Schema 6: a purchase's money nets to nothing, one shop is paid, goods only to the payer.
+    _, a = create_character(client, name="Majed")
+    _, b = create_character(client, name="Nawaf")
+    acc, other = a.json()["account"], b.json()["account"]
+    client.post("/v1/economy/transactions", json={"id": "seed-majed", "kind": "reward", "entries": [{"account": acc, "money": 100}]})
+    forged = [
+        [{"account": acc, "money": -1}, {"account": "shop:camp", "money": 50}, {"account": acc, "item": "item.bread", "count": 1}],
+        [{"account": acc, "money": -10}, {"account": "shop:camp", "money": 10}, {"account": other, "item": "item.bread", "count": 5}],
+        [{"account": acc, "money": -10}, {"account": other, "money": 10}, {"account": acc, "item": "item.bread", "count": 1}],
+        [{"account": "shop:camp", "item": "item.bread", "count": 3}],
+    ]
+    for i, entries in enumerate(forged):
+        r = client.post("/v1/economy/transactions", json={"id": f"forged-{i}", "kind": "purchase", "entries": entries})
+        assert r.status_code == 422 and r.json()["result"] == "bad_transaction", i
+    assert client.get(f"/v1/accounts/{acc}").json()["balance"] == 100

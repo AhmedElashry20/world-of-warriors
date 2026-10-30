@@ -3,6 +3,7 @@
 //   AWowWaterSource   a well or a river (drink your fill, fill the flask) or the sea (salt)
 //   AWowGatherSpot    a date palm or the camp's rations crate, once a day per character
 //   AWowJobPoint      a place deliveries start and end at (Wow::Jobs): take a parcel, hand it over
+//   AWowShopStall     sells one offer (Wow::Shop): paid through the backend, handed over once applied
 //   AWowTent          sleep until morning (a short lie-down in a shared world, then the night's
 //                     effects), when tired or at night; damage wakes the sleeper
 // The server decides; the owner's machine only shows the prompt (from the replicated state and its
@@ -13,6 +14,7 @@
 #include "GameFramework/Actor.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
+#include "Rules/WowShop.h"
 
 #include "WowInteractable.generated.h"
 
@@ -164,4 +166,26 @@ private:
 	const std::vector<Wow::Jobs::Def>& Defs() const;
 	mutable std::vector<Wow::Jobs::Def> Cached;
 	mutable TWeakObjectPtr<UDataTable> CachedFrom;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowShopStall : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	// The offer it sells: a row name of the Shops table (Content/Data/Shops.csv: "camp_bread" ...).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FName Offer;
+
+	// The offers (rows of FWowShopRow), the same table on the server and the clients.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	TObjectPtr<UDataTable> Offers;
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+
+private:
+	// The offer as the rules see it (invalid: nothing sold here).
+	bool Find(Wow::Shop::Offer& Out) const;
 };

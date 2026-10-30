@@ -661,3 +661,9 @@ place.camp,the camp
 place.village,the village
 place.oasis,the oasis
 toast.job_not_paid,No pay: today's deliveries were already paid
+prompt.buy,Buy {n} × {item} for {price}
+toast.shop_paying,Paying…
+toast.bought,Bought {n} × {item}
+toast.shop_no_money,Not enough money
+toast.shop_wait,One purchase at a time
+toast.shop_closed,The trader cannot sell to you now

@@ -6118,3 +6118,25 @@ Next: independent review of the delivery job.
 Tests: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `145 tests, 7322 checks, 0 failed`, `unity build: clean`; `pytest backend/tests`: `30 passed`; make_data.py --check: up to date. Unreal code not compiled.
 
 Next: the second Life job (or a shop to spend the pay at), after the owner's say.
+
+### 2026-10-30 — Life mode stalls (spend the pay)
+
+Completed:
+- Rules `Wow::Shop` (Rules/WowShop.h/.cpp): `Offer`, `Valid`, `Hand`, `Pending` (one purchase waiting per buyer, handed over once on applied or duplicate, dropped on refusal); `Outbox::HasInLane`. Tests: shop_tests.cpp.
+- Data: `data/life/shops.json` → `Content/Data/Shops.csv` (make_data.py checks shops and items against the backend) → `FWowShopRow`.
+- Unreal: `AWowShopStall` (one offer, prompt with the price), `AWowGameMode::OnBuy`, `AWowLifeGameMode::OnBuy` / `HandOver` (goods on the synced body, alive or dead, and `Written` grown so they are not sent back; between bodies into the kept supplies), settle handling (refused: "not enough money"; given up: the items read again, nothing dropped), `UWowBackendSubsystem::QueuePurchase` (lane `char:<id>`, after the pay), the items read waits for purchases.
+- Backend: migration 005 (shop accounts camp, village, oasis), 006 (a purchase must be one: money nets to 0, one shop paid, goods only to the payer). Tests: a purchase as the game sends it (applied once, duplicate, refused when too dear) and forged purchases refused.
+- Strings (en/ar): prompt.buy, toast.shop_paying, toast.bought, toast.shop_no_money, toast.shop_wait, toast.shop_closed.
+- Review (independent, before commit) fixed: goods answered while the body is dead were taken back by its next sync; a given-up purchase dropped valid item changes.
+
+Tests (real output):
+- `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `148 tests, 7339 checks, 0 failed`; `unity build: clean`.
+- `python3 -m pytest backend/tests -q`: `32 passed`.
+- Godot test bed: `166 tests, 5 failed assertions` (the same voice scripts as before).
+- Unreal code not compiled.
+
+Known: the money is not shown in the game yet. A purchase queued behind a money entry the backend keeps failing holds the body's items read until that entry gives up (about 15 minutes).
+
+Owner: place `AWowShopStall`s (Offer = a row name, Offers = the Shops table imported as FWowShopRow).
+
+Next: show the money on the HUD (read with the items), then more Life jobs.

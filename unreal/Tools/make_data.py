@@ -5,6 +5,7 @@
   (data/weapons/catalog.json), each made the way the test bed's WeaponCatalog.make_data does: its
   category's built-in weapon as the template, the list's numbers on it.
 - Content/Data/Jobs.csv: Life mode's delivery jobs for FWowJobRow (data/life/jobs.json).
+- Content/Data/Shops.csv: Life mode's stall offers for FWowShopRow (data/life/shops.json).
 - Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
 - Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
 
@@ -152,6 +153,26 @@ def jobs_csv() -> str:
     return buf.getvalue()
 
 
+SHOP_COLUMNS = [("Shop", "shop"), ("Item", "item"), ("Count", "count"), ("Price", "price")]
+SHOPS = {"camp", "village", "oasis"}  # the shop accounts backend/db/migrations/005_life_shops.sql makes
+
+
+def shops_csv() -> str:
+    offers = json.loads((ROOT / "data" / "life" / "shops.json").read_text(encoding="utf-8"))["offers"]
+    ids = [o["id"] for o in offers]
+    if len(set(ids)) != len(ids):
+        sys.exit("data/life/shops.json: duplicate offer ids")
+    known = set(re.findall(r"\('(item\.[a-z_]+)'", (ROOT / "backend" / "db" / "migrations" / "004_life_items.sql").read_text(encoding="utf-8")))
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["Name"] + [c for c, _ in SHOP_COLUMNS])
+    for o in offers:
+        if o["shop"] not in SHOPS or o["item"] not in known or not 1 <= o["count"] <= 99 or o["price"] <= 0:
+            sys.exit(f"data/life/shops.json: {o['id']} is not a valid offer")
+        w.writerow([o["id"]] + [o[k] for _, k in SHOP_COLUMNS])
+    return buf.getvalue()
+
+
 def strings() -> list[tuple[str, str, str]]:
     with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
         return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
@@ -181,6 +202,7 @@ def outputs() -> dict[pathlib.Path, str]:
     return {
         OUT / "Data" / "Weapons.csv": weapons_csv(),
         OUT / "Data" / "Jobs.csv": jobs_csv(),
+        OUT / "Data" / "Shops.csv": shops_csv(),
         OUT / "Localization" / "WowStrings.csv": string_table_csv(),
         OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
     }

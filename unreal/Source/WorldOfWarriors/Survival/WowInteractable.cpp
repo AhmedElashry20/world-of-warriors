@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/WowJobRow.h"
+#include "Data/WowShopRow.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -361,4 +362,50 @@ FText AWowJobPoint::Prompt(const AWowCharacter* Who) const
 	Args.Add(TEXT("item"), Str(*(TEXT("place.") + FString(UTF8_TO_TCHAR(Job->To.c_str())))));
 	Args.Add(TEXT("n"), FText::AsNumber(static_cast<int64>(Job->Pay)));
 	return FText::Format(Str(TEXT("prompt.job_take")), Args);
+}
+
+// ---- A stall ----------------------------------------------------------------------------------
+
+bool AWowShopStall::Find(Wow::Shop::Offer& Out) const
+{
+	const FWowShopRow* Row = Offers && !Offer.IsNone() ? Offers->FindRow<FWowShopRow>(Offer, TEXT("WowShop"), false) : nullptr;
+	if (!Row)
+	{
+		return false;
+	}
+	Out = Row->ToRules(Offer);
+	return Wow::Shop::Valid(Out);
+}
+
+bool AWowShopStall::Interact(AWowCharacter* Who)
+{
+	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	Wow::Shop::Offer O;
+	if (!HasAuthority() || !V || !Mode || !V->bNeedsEnabled || !Find(O))
+	{
+		return false;
+	}
+	// The mode pays through the backend; the goods come when it has applied it.
+	const FString Key = Mode->OnBuy(Who, O);
+	if (!Key.IsEmpty())
+	{
+		Toast(Who, Key, FName(UTF8_TO_TCHAR(O.Item.c_str())), O.Count);
+	}
+	return true;
+}
+
+FText AWowShopStall::Prompt(const AWowCharacter* Who) const
+{
+	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	Wow::Shop::Offer O;
+	if (!V || !V->bNeedsEnabled || !Find(O))
+	{
+		return FText::GetEmpty();
+	}
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("n"), FText::AsNumber(O.Count));
+	Args.Add(TEXT("item"), Str(UTF8_TO_TCHAR(O.Item.c_str())));
+	Args.Add(TEXT("price"), FText::AsNumber(static_cast<int64>(O.Price)));
+	return FText::Format(Str(TEXT("prompt.buy")), Args);
 }

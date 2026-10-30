@@ -125,6 +125,7 @@ public:
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
 	virtual void OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out) override;
+	virtual FString OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
@@ -178,6 +179,9 @@ private:
 		bool bReading = false;
 	};
 	TMap<FString, FKeep> Kept;
+	// Purchases sent and not yet answered (lost with a restart: the next body reads the backend's).
+	Wow::Shop::Pending Purchases;
+	void HandOver(const FString& Key, const Wow::Shop::Pending::Order& Order);
 	// Bodies left behind by a logout, by key, and when they go.
 	struct FLinger
 	{

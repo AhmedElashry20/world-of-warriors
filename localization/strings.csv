@@ -661,3 +661,9 @@ place.camp,the camp,المعسكر
 place.village,the village,القرية
 place.oasis,the oasis,الواحة
 toast.job_not_paid,No pay: today's deliveries were already paid,بلا أجر: دُفعت أجور توصيلات اليوم من قبل
+prompt.buy,Buy {n} × {item} for {price},اشترِ {n} × {item} بـ {price}
+toast.shop_paying,Paying…,جارٍ الدفع…
+toast.bought,Bought {n} × {item},اشتريت {n} × {item}
+toast.shop_no_money,Not enough money,المال لا يكفي
+toast.shop_wait,One purchase at a time,عملية شراء واحدة في كل مرة
+toast.shop_closed,The trader cannot sell to you now,لا يستطيع التاجر أن يبيعك الآن

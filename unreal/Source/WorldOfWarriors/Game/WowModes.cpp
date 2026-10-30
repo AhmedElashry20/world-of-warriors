@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
+#include "Player/WowPlayerController.h"
 #include "Rules/WowDrop.h"
 #include "Survival/WowVitalsComponent.h"
 
@@ -655,6 +656,79 @@ void AWowLifeGameMode::OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outco
 	}
 }
 
+FString AWowLifeGameMode::OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offer)
+{
+	const AController* C = Who ? Who->GetController() : nullptr;
+	const FString Id = CharacterIdOf(C);
+	const FString Key = KeyOf(C);
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	const FKeep* K = Kept.Find(Key);
+	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	// Only a character whose items are the backend's (a guest has no money; a body still reading
+	// its items waits).
+	if (Id.IsEmpty() || !Backend || !Backend->IsEnabled() || !K || !K->Written.IsSet() || K->Synced.Get() != Who || !V || V->AreSuppliesLocked())
+	{
+		return TEXT("toast.shop_closed");
+	}
+	const std::string Buyer = TCHAR_TO_UTF8(*Key);
+	if (Purchases.Waiting(Buyer))
+	{
+		return TEXT("toast.shop_wait");
+	}
+	const FString Tx = NewId(TEXT("buy"));
+	if (!Purchases.Add(TCHAR_TO_UTF8(*Tx), Buyer, Offer))
+	{
+		return TEXT("toast.shop_wait");
+	}
+	const FString Item = UTF8_TO_TCHAR(Offer.Item.c_str());
+	if (!Backend->QueuePurchase(Tx, Id, UTF8_TO_TCHAR(Offer.Shop.c_str()), Item, Offer.Count, Offer.Price,
+			TEXT("life:shop:") + FString(UTF8_TO_TCHAR(Offer.Id.c_str()))))
+	{
+		Wow::Shop::Pending::Order Dropped;
+		Purchases.Settle(TCHAR_TO_UTF8(*Tx), false, Dropped);
+		return TEXT("toast.shop_closed");
+	}
+	return TEXT("toast.shop_paying");
+}
+
+void AWowLifeGameMode::HandOver(const FString& Key, const Wow::Shop::Pending::Order& Order)
+{
+	FKeep* K = Kept.Find(Key);
+	if (!K)
+	{
+		return;
+	}
+	const FString Item = UTF8_TO_TCHAR(Order.Item.c_str());
+	AWowCharacter* Body = AnyBodyOf(Key);
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	if (!K->Written.IsSet())
+	{
+		return;  // its items are being read again: the read brings them
+	}
+	// The backend has them now: what it was told grows too (so they are not sent again).
+	K->Written.GetValue()[Order.Item] += Order.Count;
+	// On the body that follows the backend, alive or dead (a dead one still syncs until it goes:
+	// without them there, its next sync would take them back off the backend).
+	if (V && K->Synced.Get() == Body && !V->AreSuppliesLocked())
+	{
+		Wow::Needs::AddItem(V->GetSheet(), Order.Item, Order.Count);
+		V->Changed();
+		if (AWowPlayerController* PC = Cast<AWowPlayerController>(Body->GetController()))
+		{
+			PC->ClientToast(TEXT("toast.bought"), FName(*Item), Order.Count);
+		}
+		if (!Body->IsAlive())
+		{
+			K->Supplies.FindOrAdd(Item) += Order.Count;  // its gear was kept at the death, before these
+		}
+	}
+	else
+	{
+		// No body following the backend (between bodies): the next one takes them with the rest.
+		K->Supplies.FindOrAdd(Item) += Order.Count;
+	}
+}
+
 void AWowLifeGameMode::KeepBody(const FString& Key, const FString& CharacterId, const AWowCharacter* Body)
 {
 	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
@@ -866,6 +940,45 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 	{
 		return;
 	}
+	// A purchase answered: handed over once applied (a duplicate: applied before a lost reply);
+	// refused (not enough money) or given up: nothing sold.
+	if (Id.StartsWith(TEXT("buy:")))
+	{
+		Wow::Shop::Pending::Order Order;
+		const bool bSold = How == EWowSettled::Applied || How == EWowSettled::Duplicate;
+		if (Purchases.Settle(TCHAR_TO_UTF8(*Id), bSold, Order))
+		{
+			HandOver(Key, Order);
+		}
+		else if (!bSold)
+		{
+			if (const AWowCharacter* Body = AnyBodyOf(Key))
+			{
+				if (AWowPlayerController* PC = Cast<AWowPlayerController>(Body->GetController()))
+				{
+					PC->ClientToast(How == EWowSettled::Refused ? TEXT("toast.shop_no_money") : TEXT("toast.shop_closed"), NAME_None, 0);
+				}
+			}
+		}
+		if (How != EWowSettled::GivenUp)
+		{
+			return;
+		}
+		// Given up: whether it was applied is not known, so the backend's items are read again
+		// (once the item changes queued are in: they stand on their own, nothing is dropped).
+		UE_LOG(LogTemp, Warning, TEXT("Life: %s's purchase %s was given up; reading the items again"), *K->CharacterId, *Id);
+		K->Synced.Reset();
+		K->Written.Reset();
+		K->BaselineAt = 0.0;
+		if (const AWowCharacter* Body = AnyBodyOf(Key))
+		{
+			if (UWowVitalsComponent* V = Body->GetVitals())
+			{
+				V->SetSuppliesLocked(true);
+			}
+		}
+		return;
+	}
 	// A delivery's pay the backend already had (the day's slot used on another server): not paid.
 	if (How == EWowSettled::Duplicate && Id.StartsWith(TEXT("job:")))
 	{
@@ -919,8 +1032,8 @@ void AWowLifeGameMode::ReadBaselines()
 		{
 			continue;
 		}
-		// Its queued item changes first: the read must see them.
-		if (Backend->HasLane(ItemsLane(K.CharacterId)))
+		// Its queued item changes and purchases first: the read must see them.
+		if (Backend->HasLane(ItemsLane(K.CharacterId)) || Backend->HasPurchase(K.CharacterId))
 		{
 			K.BaselineAt = Now + 1.0;
 			continue;
@@ -936,7 +1049,7 @@ void AWowLifeGameMode::ReadBaselines()
 			}
 			Keep->bReading = false;
 			UWowBackendSubsystem* B = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
-			if (!Items.IsSet() || (B && B->HasLane(Lane)))
+			if (!Items.IsSet() || (B && (B->HasLane(Lane) || B->HasPurchase(Keep->CharacterId))))
 			{
 				Keep->BaselineAt = GetWorld()->GetTimeSeconds() + (Items.IsSet() ? 1.0 : 5.0);
 				return;

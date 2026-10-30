@@ -219,6 +219,40 @@ bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& 
 	return QueueTransaction(EventId, ToJson(Body), FString(), TEXT("items:") + CharacterId);
 }
 
+bool UWowBackendSubsystem::QueuePurchase(const FString& EventId, const FString& CharacterId, const FString& Shop, const FString& Item, int32 Count,
+	int64 Price, const FString& Reason)
+{
+	if (!IsCharacterId(CharacterId) || Shop.IsEmpty() || Item.IsEmpty() || Count <= 0 || Price <= 0)
+	{
+		return false;
+	}
+	const FString Buyer = TEXT("char:") + CharacterId;
+	auto Entry = [](const FString& Account, double Money, const FString& What, int32 N) {
+		const TSharedRef<FJsonObject> E = MakeShared<FJsonObject>();
+		E->SetStringField(TEXT("account"), Account);
+		if (Money != 0.0)
+		{
+			E->SetNumberField(TEXT("money"), Money);
+		}
+		if (N != 0)
+		{
+			E->SetStringField(TEXT("item"), What);
+			E->SetNumberField(TEXT("count"), N);
+		}
+		return MakeShared<FJsonValueObject>(E);
+	};
+	TArray<TSharedPtr<FJsonValue>> Entries;
+	Entries.Add(Entry(Buyer, -static_cast<double>(Price), FString(), 0));
+	Entries.Add(Entry(TEXT("shop:") + Shop, static_cast<double>(Price), FString(), 0));
+	Entries.Add(Entry(Buyer, 0.0, Item, Count));
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("kind"), TEXT("purchase"));
+	Body->SetStringField(TEXT("reason"), Reason);
+	Body->SetArrayField(TEXT("entries"), Entries);
+	return QueueTransaction(EventId, ToJson(Body), FString(), Buyer);
+}
+
 bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason)
 {
 	if (Percent <= 0 || Percent > 100 || !IsCharacterId(CharacterId))
