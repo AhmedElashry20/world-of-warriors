@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Rules/WowEscort.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowMatch.h"
 #include "Rules/WowShop.h"
@@ -76,6 +77,8 @@ protected:
 public:
 	// Server: `Who` buys `Offer` at a stall; the toast to show now (empty: none). Only Life mode sells.
 	virtual FString OnBuy(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
+	// Server: `Who` takes caravan escort `Def` at its post; the toast to show now. Only Life mode.
+	virtual FString OnEscortStart(AWowCharacter* /*Who*/, const Wow::Escort::Def& /*Def*/) { return TEXT("toast.shop_closed"); }
 	// Server: `Who` sells to a stall that buys `Offer`; the toast to show now.
 	virtual FString OnSell(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
 	// Server: `Who` handed a parcel over in time: pay it (once, under `Out.Instance`).

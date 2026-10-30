@@ -133,6 +133,10 @@ struct Balance
 	double StartHour = 8.0;
 	// Jobs (deliveries): how many a character may finish in one in-game day.
 	double JobsPerDay = 8.0;
+	// Caravan escorts a character may finish in one in-game day.
+	double EscortsPerDay = 3.0;
+	// ... and may start (a lost one counts: raids are not to be called up again and again).
+	double EscortStartsPerDay = 6.0;
 	std::map<std::string, int> DailyRations = {{"item.meat_raw", 2}, {"item.bread", 1}};
 	// Terrain: surface -> {speed, stamina}
 	struct Surface

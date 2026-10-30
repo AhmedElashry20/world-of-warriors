@@ -19,6 +19,8 @@
 
 #include "WowModes.generated.h"
 
+class AWowCaravan;
+class AWowCaravanRoute;
 class AWowCharacter;
 
 UCLASS()
@@ -128,6 +130,14 @@ public:
 	virtual void OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out) override;
 	virtual FString OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
 	virtual FString OnSell(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
+	virtual FString OnEscortStart(AWowCharacter* Who, const Wow::Escort::Def& Def) override;
+	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
+	// Only players come back (raiders do not).
+	virtual bool CanRespawn(AController* C) const override;
+
+	// The caravan an escort moves (a Blueprint child with its look).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	TSubclassOf<AWowCaravan> CaravanClass;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
@@ -162,6 +172,7 @@ private:
 		float Vest = 0.f;
 		float Helmet = 0.f;
 		TOptional<Wow::Loadout::Kit> Kit;
+		Wow::Escort::Run Escort;  // a caravan escorted (and the day's escorts)
 		Wow::Jobs::Run Job;  // a parcel carried (kept through a logout; a death loses it first)
 		// The body's state, kept through a logout (not a death: the evacuated are looked after).
 		bool bVitals = false;
@@ -188,6 +199,23 @@ private:
 		double ClaimAt = -1.0;
 	};
 	TMap<FString, FKeep> Kept;
+	// Caravans on their way, by the escort's key: the caravan, its route, its raiders, and when the
+	// leftovers go once it is over.
+	struct FEscortLive
+	{
+		TWeakObjectPtr<AWowCaravan> Caravan;
+		TWeakObjectPtr<AWowCaravanRoute> Route;
+		TArray<TWeakObjectPtr<AController>> Raiders;
+		double EndAt = -1.0;
+	};
+	TMap<FString, FEscortLive> Escorts;
+	TMap<const AController*, FString> RaiderOf;
+	static constexpr int32 RaiderTeam = 99;
+	static constexpr int32 MaxRaiders = 24;
+	void StepEscorts(float DeltaSeconds);
+	void SpawnRaiders(const FString& Key, int32 Count, int32 Wave);
+	void EndEscort(const FString& Key);
+	void ToastTo(const FString& Key, const TCHAR* Toast, int32 Number = 0) const;
 	// Purchases sent and not yet answered (lost with a restart: the next body reads the backend's).
 	Wow::Shop::Pending Purchases;
 	void HandOver(const FString& Key, const Wow::Shop::Pending::Order& Order, const TCHAR* Toast);

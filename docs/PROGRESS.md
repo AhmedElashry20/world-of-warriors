@@ -6184,3 +6184,16 @@ Known: a listen-server host's own character cannot be kicked (only remote connec
 ### 2026-10-30 (night) — Grenades and animals
 
 - `AWowThrowable::Blast` hurts animals in the blast (the grenade's fall-off, a clear line needed) and counts them for the thrower's hit marker; every detonation is heard by the animals (`AWowAnimal::HeardShot`). Melee is not in the Unreal port yet, so nothing to hook there. Unreal code not compiled.
+
+### 2026-10-30 (night) — Caravan escort (Life mode's second job, with combat)
+
+Completed:
+- Rules `Wow::Escort` (Rules/WowEscort.h/.cpp): `Def` (data), `Valid`, `Run` (start, roll while the escort is within the leash, wait behind it, lost after LeashSeconds away; raids at even points; raiders at the caravan harm it; arrived with day and slot; abandon), `PayId` ("escort:<hex>"), `Balance::EscortsPerDay` 3 and `EscortStartsPerDay` 6. Tests: escort_tests.cpp.
+- Data: `data/life/escorts.json` → `Content/Data/Escorts.csv` → `FWowEscortRow`. Balance asset regenerated (104 fields).
+- Unreal: `AWowCaravanRoute`, `AWowCaravan` (World/WowCaravan.*), `AWowEscortPost`; Life mode: `OnEscortStart`, `StepEscorts`, `SpawnRaiders` (bots on team 99, on the ground ahead, facing the way, at most 24), `BotGoal` (raiders go for their caravan), `EndEscort`, pay on arrival through the outbox, "no pay" told on a duplicate, HUD line (progress, health, waiting). `KeyOf` is empty for non-player controllers (bots keep nothing); only players respawn; dead raiders go.
+- Strings (en/ar): prompt.escort, toast.escort_*, hud.escort, hud.escort_wait.
+- Independent review fixed: a stale escort HUD after a reconnect, the arrival toast promising pay the backend may refuse, unlimited starts calling up raiders, dead raiders piling up, raiders spawned blind or in the ground, "busy" during cleanup, the HUD hiding the parcel line.
+
+Tests (real output): `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `156 tests, 13401 checks, 0 failed`; `unity build: clean`. make_data and balance checks up to date. Unreal code not compiled.
+
+Known: raiders attack any player they meet (and a body left by a logout); they mostly fight the escort rather than reach the caravan (tuning); the caravan's movement is replicated as plain actor movement (steps at the net rate; smoothing on the client is for the PC).

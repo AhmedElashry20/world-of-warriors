@@ -679,3 +679,17 @@ toast.shop_selling,Selling…,جارٍ البيع…
 toast.sold,Sold {n} × {item},بعت {n} × {item}
 toast.shop_wont_buy,The trader won't buy that now,لا يشتري التاجر هذا الآن
 toast.shop_nothing_to_sell,You don't have enough to sell,ليس معك ما يكفي للبيع
+prompt.escort,Escort the caravan (pay {n}),رافق القافلة (الأجر {n})
+toast.escort_started,Escort the caravan: keep near it,رافق القافلة: ابقَ قريبًا منها
+toast.escort_busy,You are already on a job,أنت في مهمة بالفعل
+toast.escort_none_today,No more escorts today,لا مرافقات أخرى اليوم
+toast.escort_raid,Raiders!,غزاة!
+toast.escort_arrived,The caravan arrived: +{n},وصلت القافلة: +{n}
+toast.escort_lost,The escort failed,فشلت المرافقة
+toast.escort_left_behind,You left the caravan behind: the escort failed,تركت القافلة وراءك: فشلت المرافقة
+toast.escort_destroyed,The caravan was destroyed,دُمّرت القافلة
+hud.escort,Caravan {pct}% · {hp},القافلة {pct}% · {hp}
+hud.escort_wait,The caravan waits for you,القافلة تنتظرك
+toast.escort_unavailable,No caravan leaves now,لا قافلة تخرج الآن
+toast.escort_arrived_unpaid,The caravan arrived,وصلت القافلة
+toast.escort_not_paid,No pay: today's escorts were already paid,بلا أجر: دُفعت أجور مرافقات اليوم من قبل

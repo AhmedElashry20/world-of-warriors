@@ -7,6 +7,7 @@
 - Content/Data/Jobs.csv: Life mode's delivery jobs for FWowJobRow (data/life/jobs.json).
 - Content/Data/Shops.csv: Life mode's stall offers for FWowShopRow (data/life/shops.json).
 - Content/Data/Animals.csv: Life mode's game animals for FWowAnimalRow (data/life/animals.json).
+- Content/Data/Escorts.csv: Life mode's caravan escorts for FWowEscortRow (data/life/escorts.json).
 - Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
 - Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
 
@@ -196,6 +197,27 @@ def animals_csv() -> str:
     return buf.getvalue()
 
 
+ESCORT_KEYS = ["route", "pay", "xp", "speed", "health", "waves", "raiders_per_wave", "raid_range", "raid_damage_per_sec", "leash",
+               "leash_seconds"]
+
+
+def escorts_csv() -> str:
+    escorts = json.loads((ROOT / "data" / "life" / "escorts.json").read_text(encoding="utf-8"))["escorts"]
+    ids = [e["id"] for e in escorts]
+    if len(set(ids)) != len(ids):
+        sys.exit("data/life/escorts.json: duplicate ids")
+    camel = lambda k: "".join(w.capitalize() for w in k.split("_"))
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["Name"] + [camel(k) for k in ESCORT_KEYS])
+    for e in escorts:
+        if (not e["route"] or e["pay"] < 0 or e["xp"] < 0 or e["speed"] <= 0 or e["health"] <= 0 or not 0 <= e["waves"] <= 5
+                or not 1 <= e["raiders_per_wave"] <= 8 or e["leash"] <= 0 or e["leash_seconds"] <= 0):
+            sys.exit(f"data/life/escorts.json: {e['id']} is not a valid escort")
+        w.writerow([e["id"]] + [e[k] for k in ESCORT_KEYS])
+    return buf.getvalue()
+
+
 def strings() -> list[tuple[str, str, str]]:
     with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
         return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
@@ -227,6 +249,7 @@ def outputs() -> dict[pathlib.Path, str]:
         OUT / "Data" / "Jobs.csv": jobs_csv(),
         OUT / "Data" / "Shops.csv": shops_csv(),
         OUT / "Data" / "Animals.csv": animals_csv(),
+        OUT / "Data" / "Escorts.csv": escorts_csv(),
         OUT / "Localization" / "WowStrings.csv": string_table_csv(),
         OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
     }

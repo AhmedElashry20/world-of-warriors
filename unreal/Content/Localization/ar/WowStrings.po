@@ -2722,3 +2722,59 @@ msgstr "لا يشتري التاجر هذا الآن"
 msgctxt "WowStrings,toast.shop_nothing_to_sell"
 msgid "You don't have enough to sell"
 msgstr "ليس معك ما يكفي للبيع"
+
+msgctxt "WowStrings,prompt.escort"
+msgid "Escort the caravan (pay {n})"
+msgstr "رافق القافلة (الأجر {n})"
+
+msgctxt "WowStrings,toast.escort_started"
+msgid "Escort the caravan: keep near it"
+msgstr "رافق القافلة: ابقَ قريبًا منها"
+
+msgctxt "WowStrings,toast.escort_busy"
+msgid "You are already on a job"
+msgstr "أنت في مهمة بالفعل"
+
+msgctxt "WowStrings,toast.escort_none_today"
+msgid "No more escorts today"
+msgstr "لا مرافقات أخرى اليوم"
+
+msgctxt "WowStrings,toast.escort_raid"
+msgid "Raiders!"
+msgstr "غزاة!"
+
+msgctxt "WowStrings,toast.escort_arrived"
+msgid "The caravan arrived: +{n}"
+msgstr "وصلت القافلة: +{n}"
+
+msgctxt "WowStrings,toast.escort_lost"
+msgid "The escort failed"
+msgstr "فشلت المرافقة"
+
+msgctxt "WowStrings,toast.escort_left_behind"
+msgid "You left the caravan behind: the escort failed"
+msgstr "تركت القافلة وراءك: فشلت المرافقة"
+
+msgctxt "WowStrings,toast.escort_destroyed"
+msgid "The caravan was destroyed"
+msgstr "دُمّرت القافلة"
+
+msgctxt "WowStrings,hud.escort"
+msgid "Caravan {pct}% · {hp}"
+msgstr "القافلة {pct}% · {hp}"
+
+msgctxt "WowStrings,hud.escort_wait"
+msgid "The caravan waits for you"
+msgstr "القافلة تنتظرك"
+
+msgctxt "WowStrings,toast.escort_unavailable"
+msgid "No caravan leaves now"
+msgstr "لا قافلة تخرج الآن"
+
+msgctxt "WowStrings,toast.escort_arrived_unpaid"
+msgid "The caravan arrived"
+msgstr "وصلت القافلة"
+
+msgctxt "WowStrings,toast.escort_not_paid"
+msgid "No pay: today's escorts were already paid"
+msgstr "بلا أجر: دُفعت أجور مرافقات اليوم من قبل"

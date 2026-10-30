@@ -243,6 +243,15 @@ namespace
 				M.Add(TEXT("n"), FText::AsNumber(V->GetMoney()));
 				Wet = FText::Format(INVTEXT("{0}   {1}"), Wet0, FText::Format(Str(TEXT("hud.money")), M));
 			}
+			// A caravan escorted: how far and its health, or that it waits.
+			if (V->GetEscortProgress() >= 0.f)
+			{
+				FFormatNamedArguments E;
+				E.Add(TEXT("pct"), FText::AsNumber(FMath::FloorToInt(V->GetEscortProgress() * 100.f)));
+				E.Add(TEXT("hp"), FText::AsNumber(FMath::CeilToInt(V->GetEscortHealth())));
+				const FText Line2 = V->IsEscortWaiting() ? Str(TEXT("hud.escort_wait")) : FText::Format(Str(TEXT("hud.escort")), E);
+				Wet = FText::Format(INVTEXT("{0}\n{1}"), Wet, Line2);
+			}
 			// A parcel carried: where to and the in-game hours left.
 			if (V->GetJobTo().IsNone())
 			{

@@ -5,6 +5,7 @@
 //   AWowJobPoint      a place deliveries start and end at (Wow::Jobs): take a parcel, hand it over
 //   AWowShopStall     sells one offer (Wow::Shop): paid through the backend, handed over once applied
 //   AWowCarcass       what a hunted animal leaves: butchered once for raw meat
+//   AWowEscortPost    where a caravan escort starts (Wow::Escort): the caravan, its route, its raids
 //   AWowTent          sleep until morning (a short lie-down in a shared world, then the night's
 //                     effects), when tired or at night; damage wakes the sleeper
 // The server decides; the owner's machine only shows the prompt (from the replicated state and its
@@ -13,6 +14,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Rules/WowEscort.h"
 #include "Rules/WowHunt.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
@@ -222,4 +224,24 @@ private:
 	TOptional<Wow::Hunt::Carcass> Left;
 	// Its own id (each carcass once, across servers: the gather's id is made of it).
 	FName SourceId;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowEscortPost : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	// The escort it starts: a row of the Escorts table (Content/Data/Escorts.csv), and the table.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FName Escort;
+
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	TObjectPtr<UDataTable> Escorts;
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+
+private:
+	bool Find(Wow::Escort::Def& Out) const;
 };

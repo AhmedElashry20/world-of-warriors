@@ -134,6 +134,16 @@ public:
 	FName GetJobTo() const { return JobTo; }
 	float GetJobDeadline() const { return JobDeadline; }
 	int32 JobsDoneOn(int32 Day) const { return Day == JobDay ? JobsDone : 0; }
+	// The caravan it escorts, for its HUD: how far (0..1, < 0: none), its health, whether it waits.
+	void SetEscort(float InProgress, float InHealth, bool bInWaiting)
+	{
+		EscortProgress = InProgress;
+		EscortHealth = InHealth;
+		bEscortWaiting = bInWaiting;
+	}
+	float GetEscortProgress() const { return EscortProgress; }
+	float GetEscortHealth() const { return EscortHealth; }
+	bool IsEscortWaiting() const { return bEscortWaiting; }
 	// The character's money as last read from the backend (-1: not known). Server: SetMoney.
 	int64 GetMoney() const { return Money; }
 	void SetMoney(int64 InMoney) { Money = InMoney; }
@@ -206,6 +216,15 @@ protected:
 
 	UPROPERTY(Replicated)
 	int64 Money = -1;
+
+	UPROPERTY(Replicated)
+	float EscortProgress = -1.f;
+
+	UPROPERTY(Replicated)
+	float EscortHealth = 0.f;
+
+	UPROPERTY(Replicated)
+	bool bEscortWaiting = false;
 
 	UPROPERTY(Replicated)
 	FName JobTo;

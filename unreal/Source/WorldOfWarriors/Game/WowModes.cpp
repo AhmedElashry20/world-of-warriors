@@ -15,6 +15,8 @@
 #include "Player/WowPlayerController.h"
 #include "Rules/WowDrop.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowCaravan.h"
+#include "AI/WowBotController.h"
 
 namespace
 {
@@ -466,6 +468,11 @@ FString AWowLifeGameMode::CharacterIdOf(const AController* C)
 
 FString AWowLifeGameMode::KeyOf(const AController* C)
 {
+	// Only players have a character here (raiders and other bots keep nothing).
+	if (!Cast<APlayerController>(C))
+	{
+		return FString();
+	}
 	const FString Id = CharacterIdOf(C);
 	if (!Id.IsEmpty())
 	{
@@ -575,6 +582,294 @@ void AWowLifeGameMode::PostLogin(APlayerController* NewPlayer)
 	Super::PostLogin(NewPlayer);
 }
 
+bool AWowLifeGameMode::CanRespawn(AController* C) const
+{
+	return Cast<APlayerController>(C) != nullptr;
+}
+
+bool AWowLifeGameMode::BotGoal(const AController* Bot, FVector& Out) const
+{
+	// A raider goes for its caravan.
+	const FString* Key = RaiderOf.Find(Bot);
+	const FEscortLive* Live = Key ? Escorts.Find(*Key) : nullptr;
+	const AWowCaravan* Caravan = Live ? Live->Caravan.Get() : nullptr;
+	if (!Caravan)
+	{
+		return false;
+	}
+	Out = Caravan->GetActorLocation();
+	return true;
+}
+
+void AWowLifeGameMode::ToastTo(const FString& Key, const TCHAR* Toast, int32 Number) const
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (AWowPlayerController* PC = Cast<AWowPlayerController>(It->Get()))
+		{
+			if (KeyOf(PC) == Key)
+			{
+				PC->ClientToast(Toast, NAME_None, Number);
+			}
+		}
+	}
+}
+
+FString AWowLifeGameMode::OnEscortStart(AWowCharacter* Who, const Wow::Escort::Def& Def)
+{
+	const AController* C = Who ? Who->GetController() : nullptr;
+	const FString Key = KeyOf(C);
+	if (Key.IsEmpty() || !Who->IsAlive())
+	{
+		return FString();
+	}
+	FKeep* Had = Kept.Find(Key);
+	if (Had && Had->Escort.Active())
+	{
+		return TEXT("toast.escort_busy");
+	}
+	EndEscort(Key);  // the last one's leftovers (its caravan, its raiders) go now
+	AWowCaravanRoute* Route = AWowCaravanRoute::Find(GetWorld(), FName(UTF8_TO_TCHAR(Def.Route.c_str())));
+	if (!Route || !CaravanClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Life: escort %s has no route '%s' in the level or no CaravanClass"),
+			UTF8_TO_TCHAR(Def.Id.c_str()), UTF8_TO_TCHAR(Def.Route.c_str()));
+		return TEXT("toast.escort_unavailable");
+	}
+	FKeep& K = Kept.FindOrAdd(Key);
+	const UWowVitalsComponent* V = Who->GetVitals();
+	const Wow::Escort::Event E = K.Escort.Start(Def, Route->LengthMetres(), V ? V->GameDay() : 0, Who->Rules());
+	if (E.R != Wow::Escort::Result::Started)
+	{
+		return UTF8_TO_TCHAR(E.Key.c_str());
+	}
+	FVector Forward;
+	const FVector Start = Route->At(0.0, &Forward);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AWowCaravan* Caravan = GetWorld()->SpawnActor<AWowCaravan>(CaravanClass, Start, FRotator(0.0, Forward.Rotation().Yaw, 0.0), Params);
+	if (!Caravan)
+	{
+		K.Escort.Abandon();
+		return TEXT("toast.escort_unavailable");
+	}
+	FEscortLive Live;
+	Live.Caravan = Caravan;
+	Live.Route = Route;
+	Escorts.Add(Key, Live);
+	return UTF8_TO_TCHAR(E.Key.c_str());
+}
+
+void AWowLifeGameMode::SpawnRaiders(const FString& Key, int32 Count, int32 Wave)
+{
+	FEscortLive* Live = Escorts.Find(Key);
+	FKeep* K = Kept.Find(Key);
+	AWowCaravanRoute* Route = Live ? Live->Route.Get() : nullptr;
+	if (!Live || !K || !Route)
+	{
+		return;
+	}
+	// Ahead of the caravan and off to one side of the way (the side changes wave to wave).
+	FVector Forward;
+	const FVector Ahead = Route->At(FMath::Min(K->Escort.Length(), K->Escort.Along() + 45.0), &Forward);
+	const FVector Side = FVector::CrossProduct(Forward, FVector::UpVector).GetSafeNormal() * (Wave % 2 == 0 ? 2500.0 : -2500.0);
+	// Not more than so many raiders on the server at once.
+	Count = FMath::Min(Count, MaxRaiders - RaiderOf.Num());
+	for (int32 I = 0; I < Count; ++I)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AWowBotController* Bot = GetWorld()->SpawnActor<AWowBotController>(BotControllerClass ? *BotControllerClass : AWowBotController::StaticClass(), Params);
+		if (!Bot)
+		{
+			continue;
+		}
+		if (AWowPlayerState* PS = Bot->GetPlayerState<AWowPlayerState>())
+		{
+			PS->Team = RaiderTeam;
+			PS->SetPlayerName(TEXT("RAIDER"));
+		}
+		// On the ground there (traced down from above), facing the way.
+		FVector Spot = Ahead + Side + Forward * (static_cast<double>(I) * 250.0);
+		FHitResult Ground;
+		if (GetWorld()->LineTraceSingleByObjectType(Ground, Spot + FVector(0.0, 0.0, 3000.0), Spot - FVector(0.0, 0.0, 3000.0),
+				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
+		{
+			Spot = Ground.ImpactPoint;
+		}
+		Spot.Z += 100.0;
+		const FRotator Facing(0.0, (-Side).Rotation().Yaw, 0.0);
+		Bot->SetControlRotation(Facing);
+		APawn* Body = SpawnDefaultPawnAtTransform(Bot, FTransform(Facing, Spot));
+		if (!Body)
+		{
+			Bot->Destroy();
+			continue;
+		}
+		Bot->Possess(Body);
+		SetPlayerDefaults(Body);
+		Live->Raiders.Add(Bot);
+		RaiderOf.Add(Bot, Key);
+	}
+}
+
+void AWowLifeGameMode::EndEscort(const FString& Key)
+{
+	FEscortLive Live;
+	if (!Escorts.RemoveAndCopyValue(Key, Live))
+	{
+		return;
+	}
+	if (AWowCharacter* Body = AnyBodyOf(Key))
+	{
+		if (UWowVitalsComponent* Its = Body->GetVitals())
+		{
+			Its->SetEscort(-1.f, 0.f, false);
+		}
+	}
+	if (AWowCaravan* Caravan = Live.Caravan.Get())
+	{
+		Caravan->Destroy();
+	}
+	for (const TWeakObjectPtr<AController>& R : Live.Raiders)
+	{
+		if (AController* Bot = R.Get())
+		{
+			RaiderOf.Remove(Bot);
+			if (APawn* Body = Bot->GetPawn())
+			{
+				Body->Destroy();
+			}
+			Bot->Destroy();
+		}
+	}
+	for (auto It = RaiderOf.CreateIterator(); It; ++It)
+	{
+		if (It.Value() == Key)
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	TArray<FString> Keys;
+	Escorts.GetKeys(Keys);
+	for (const FString& Key : Keys)
+	{
+		FEscortLive* Live = Escorts.Find(Key);
+		FKeep* K = Kept.Find(Key);
+		AWowCaravan* Caravan = Live ? Live->Caravan.Get() : nullptr;
+		AWowCaravanRoute* Route = Live ? Live->Route.Get() : nullptr;
+		AWowCharacter* Body = Cast<AWowCharacter>(BodyOf(Key));  // its player's (a body left behind does not escort)
+		UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+		if (!Live || !K)
+		{
+			EndEscort(Key);
+			continue;
+		}
+		Wow::Escort::Run& Run = K->Escort;
+		if (!Run.Active() || !Caravan || !Route)
+		{
+			if (Run.Active())
+			{
+				Run.Abandon();
+				ToastTo(Key, TEXT("toast.escort_lost"));
+			}
+			// Over: the caravan stands a while, the raiders go with it.
+			if (Live->EndAt < 0.0)
+			{
+				Live->EndAt = Now + 15.0;
+				// (On any body of its: one a logout left behind may be taken back.)
+				if (AWowCharacter* Any = AnyBodyOf(Key))
+				{
+					if (UWowVitalsComponent* Its = Any->GetVitals())
+					{
+						Its->SetEscort(-1.f, 0.f, false);
+					}
+				}
+			}
+			if (Now >= Live->EndAt)
+			{
+				EndEscort(Key);
+			}
+			continue;
+		}
+		const Wow::Escort::Def& D = Run.Definition();
+		const bool bAlive = Body && Body->IsAlive();
+		const double Dist = Body ? FVector::Dist(Body->GetActorLocation(), Caravan->GetActorLocation()) / 100.0 : TNumericLimits<double>::Max();
+		int32 Near = 0;
+		for (const TWeakObjectPtr<AController>& R : Live->Raiders)
+		{
+			const AWowCharacter* Raider = R.IsValid() ? Cast<AWowCharacter>(R->GetPawn()) : nullptr;
+			if (Raider && Raider->IsAlive() && FVector::Dist(Raider->GetActorLocation(), Caravan->GetActorLocation()) <= D.RaidRange * 100.0)
+			{
+				++Near;
+			}
+		}
+		const int32 Day = V ? V->GameDay() : 0;
+		for (const Wow::Escort::Event& E : Run.Step(DeltaSeconds, Dist, Near, bAlive, Day))
+		{
+			switch (E.R)
+			{
+			case Wow::Escort::Result::Wave:
+				SpawnRaiders(Key, E.Raiders, E.Wave);
+				ToastTo(Key, TEXT("toast.escort_raid"));
+				break;
+			case Wow::Escort::Result::Arrived:
+			{
+				// (The pay is told when the backend has it: a slot of the day used on another server pays nothing.)
+				ToastTo(Key, K->CharacterId.IsEmpty() ? TEXT("toast.escort_arrived_unpaid") : TEXT("toast.escort_arrived"), static_cast<int32>(E.Pay));
+				UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+				if (Backend && !K->CharacterId.IsEmpty() && E.Slot >= 0)
+				{
+					// Named by the character, the day and the day's slot: the same on every server.
+					const FString Pay = UTF8_TO_TCHAR(Wow::Escort::PayId(TCHAR_TO_UTF8(*K->CharacterId), E.Day, E.Slot).c_str());
+					const FString Reason = TEXT("life:escort:") + FString(UTF8_TO_TCHAR(D.Id.c_str()));
+					if (E.Pay > 0)
+					{
+						Backend->QueueReward(Pay, TEXT("char:") + K->CharacterId, E.Pay, Reason);
+					}
+					if (E.Xp > 0.0)
+					{
+						Backend->QueueXp(TEXT("xp:") + Pay, K->CharacterId, E.Xp, Reason);
+					}
+				}
+				break;
+			}
+			case Wow::Escort::Result::Lost:
+				ToastTo(Key, UTF8_TO_TCHAR(E.Key.c_str()));
+				break;
+			default:
+				break;
+			}
+		}
+		// The caravan where the rules have it, and its escort's HUD.
+		FVector Forward;
+		const FVector At = Route->At(Run.Along(), &Forward);
+		Caravan->Place(At, Forward);
+		const float Progress = Run.Length() > 0.0 ? static_cast<float>(Run.Along() / Run.Length()) : 0.f;
+		Caravan->SetState(static_cast<float>(Run.CaravanHealth()), static_cast<float>(D.Health), Progress);
+		if (V && Run.Active())
+		{
+			V->SetEscort(Progress, static_cast<float>(Run.CaravanHealth()), !Run.Moving());
+		}
+		else if (AWowCharacter* Any = AnyBodyOf(Key))
+		{
+			if (UWowVitalsComponent* Its = Any->GetVitals())
+			{
+				Its->SetEscort(-1.f, 0.f, false);
+			}
+		}
+		if (!Run.Active() && Live->EndAt < 0.0)
+		{
+			Live->EndAt = Now + 15.0;
+		}
+	}
+}
+
 void AWowLifeGameMode::StartOver(const FString& Key)
 {
 	FKeep* K = Kept.Find(Key);
@@ -582,8 +877,13 @@ void AWowLifeGameMode::StartOver(const FString& Key)
 	{
 		return;
 	}
+	EndEscort(Key);
+	K = Kept.Find(Key);
 	FKeep Fresh;
 	Fresh.CharacterId = K->CharacterId;
+	// The day's counts stay (the run itself is over).
+	K->Escort.Abandon();
+	Fresh.Escort = K->Escort;
 	Fresh.bClaimed = K->bClaimed;
 	Fresh.ClaimAt = K->ClaimAt;
 	Fresh.MoneyAt = 0.0;
@@ -1061,9 +1361,9 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	AWowCharacter* Soldier = Cast<AWowCharacter>(PlayerPawn);
 	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
 	const AController* C = PlayerPawn ? PlayerPawn->GetController() : nullptr;
-	if (!V || !C)
+	if (!V || !C || !Cast<APlayerController>(C))
 	{
-		return;
+		return;  // (a raider: a soldier's body, no life to keep)
 	}
 	V->SetNeedsEnabled(true);
 	const FString Key = KeyOf(C);
@@ -1269,6 +1569,12 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 		}
 		return;
 	}
+	// An escort's pay the backend already had (the day's slot used on another server): not paid.
+	if (How == EWowSettled::Duplicate && Id.StartsWith(TEXT("escort:")))
+	{
+		ToastTo(Key, TEXT("toast.escort_not_paid"));
+		return;
+	}
 	// A delivery's pay the backend already had (the day's slot used on another server): not paid.
 	if (How == EWowSettled::Duplicate && Id.StartsWith(TEXT("job:")))
 	{
@@ -1426,6 +1732,7 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 	ReadBaselines();
 	ReadMoney();
 	KeepClaims();
+	StepEscorts(DeltaSeconds);
 	// Bodies left behind whose time is up.
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<FString> Done;
@@ -1479,6 +1786,22 @@ void AWowLifeGameMode::Logout(AController* Exiting)
 
 void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
+	// A raider: its body lies a while, its controller goes (nothing kept).
+	if (FString* Its = Victim ? RaiderOf.Find(Victim) : nullptr)
+	{
+		if (FEscortLive* Live = Escorts.Find(*Its))
+		{
+			Live->Raiders.RemoveAll([Victim](const TWeakObjectPtr<AController>& R) { return R.Get() == Victim; });
+		}
+		RaiderOf.Remove(Victim);
+		if (APawn* Body = Victim->GetPawn())
+		{
+			Body->SetLifeSpan(10.f);
+		}
+		Victim->SetLifeSpan(1.f);
+		Super::OnSoldierKilled(Victim, Killer, bHead, With);
+		return;
+	}
 	// The gear is kept (CLAUDE.md section 4: Life mode's death), and today's takes with it; not its
 	// state (evacuated, it is looked after at the base).
 	KeepGear(Victim);

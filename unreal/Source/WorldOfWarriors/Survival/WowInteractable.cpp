@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Data/WowEscortRow.h"
 #include "Data/WowJobRow.h"
 #include "Data/WowShopRow.h"
 #include "Engine/DataTable.h"
@@ -469,4 +470,47 @@ FText AWowCarcass::Prompt(const AWowCharacter* Who) const
 {
 	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
 	return V && V->bNeedsEnabled && !bButchered ? Str(TEXT("prompt.butcher")) : FText::GetEmpty();
+}
+
+// ---- An escort post ------------------------------------------------------------------------------
+
+bool AWowEscortPost::Find(Wow::Escort::Def& Out) const
+{
+	const FWowEscortRow* Row = Escorts && !Escort.IsNone() ? Escorts->FindRow<FWowEscortRow>(Escort, TEXT("WowEscorts"), false) : nullptr;
+	if (!Row)
+	{
+		return false;
+	}
+	Out = Row->ToRules(Escort);
+	return Wow::Escort::Valid(Out);
+}
+
+bool AWowEscortPost::Interact(AWowCharacter* Who)
+{
+	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	Wow::Escort::Def D;
+	if (!HasAuthority() || !V || !Mode || !V->bNeedsEnabled || !Find(D))
+	{
+		return false;
+	}
+	const FString Key = Mode->OnEscortStart(Who, D);
+	if (!Key.IsEmpty())
+	{
+		Toast(Who, Key);
+	}
+	return true;
+}
+
+FText AWowEscortPost::Prompt(const AWowCharacter* Who) const
+{
+	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	Wow::Escort::Def D;
+	if (!V || !V->bNeedsEnabled || V->GetEscortProgress() >= 0.f || !Find(D))
+	{
+		return FText::GetEmpty();
+	}
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("n"), FText::AsNumber(static_cast<int64>(D.Pay)));
+	return FText::Format(Str(TEXT("prompt.escort")), Args);
 }

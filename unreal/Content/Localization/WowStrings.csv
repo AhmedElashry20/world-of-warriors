@@ -679,3 +679,17 @@ toast.shop_selling,Selling…
 toast.sold,Sold {n} × {item}
 toast.shop_wont_buy,The trader won't buy that now
 toast.shop_nothing_to_sell,You don't have enough to sell
+prompt.escort,Escort the caravan (pay {n})
+toast.escort_started,Escort the caravan: keep near it
+toast.escort_busy,You are already on a job
+toast.escort_none_today,No more escorts today
+toast.escort_raid,Raiders!
+toast.escort_arrived,The caravan arrived: +{n}
+toast.escort_lost,The escort failed
+toast.escort_left_behind,You left the caravan behind: the escort failed
+toast.escort_destroyed,The caravan was destroyed
+hud.escort,Caravan {pct}% · {hp}
+hud.escort_wait,The caravan waits for you
+toast.escort_unavailable,No caravan leaves now
+toast.escort_arrived_unpaid,The caravan arrived
+toast.escort_not_paid,No pay: today's escorts were already paid
