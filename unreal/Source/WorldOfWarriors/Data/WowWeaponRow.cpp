@@ -43,5 +43,6 @@ Wow::WeaponData FWowWeaponRow::ToRules(const FName& RowName) const
 	W.SoundPitch = SoundPitch;
 	W.WeightKg = FMath::IsFinite(WeightKg) ? FMath::Clamp(static_cast<double>(WeightKg), 0.0, 30.0) : 3.6;
 	W.RoundKg = FMath::IsFinite(RoundKg) ? FMath::Clamp(static_cast<double>(RoundKg), 0.0, 5.0) : 0.012;
+	W.DriftK = FMath::IsFinite(DriftK) ? FMath::Clamp(static_cast<double>(DriftK), 0.0, 1.0e-4) : 1.0e-6;
 	return W;
 }

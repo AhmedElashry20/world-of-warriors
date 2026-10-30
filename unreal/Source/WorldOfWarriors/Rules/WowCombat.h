@@ -140,6 +140,8 @@ struct WeaponData
 	// Weight (data/weapons/weights.json by category): the gun empty, one round.
 	double WeightKg = 3.6;
 	double RoundKg = 0.012;
+	// The wind's push on its bullet (Ballistics::DriftAt; data/weapons/weights.json by category).
+	double DriftK = 1.0e-6;
 
 	const std::string& SoundKind() const { return Sound.empty() ? Id : Sound; }
 

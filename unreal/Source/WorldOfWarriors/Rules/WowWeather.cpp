@@ -188,3 +188,49 @@ Going GoingFor(const std::string& Surface, double Grade, const Vec3& MoveDir, Ve
 }
 
 } // namespace Wow
+
+namespace Wow::Ballistics
+{
+
+namespace
+{
+	// The level right of a way (rules axes: yaw 0 looks along -Z, +X is right), unit; none for straight up.
+	bool LevelRight(const Vec3& Dir, Vec3& Out)
+	{
+		const double Len = std::hypot(Dir.X, Dir.Z);
+		if (!(Len > 1e-6))
+		{
+			return false;
+		}
+		Out = {-Dir.Z / Len, 0.0, Dir.X / Len};
+		return true;
+	}
+}
+
+double DriftAt(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK)
+{
+	Vec3 Right;
+	if (!std::isfinite(Distance) || Distance <= 0.0 || !std::isfinite(DriftK) || DriftK <= 0.0 || !LevelRight(Dir, Right)
+		|| !std::isfinite(Wind.X) || !std::isfinite(Wind.Y))
+	{
+		return 0.0;
+	}
+	const double Cross = Wind.X * Right.X + Wind.Y * Right.Z;
+	return Cross * DriftK * Distance * Distance;
+}
+
+Vec3 Drifted(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK)
+{
+	Vec3 Right;
+	const double Side = DriftAt(Dir, Wind, Distance, DriftK);
+	if (Side == 0.0 || !LevelRight(Dir, Right))
+	{
+		return Dir;
+	}
+	const double Angle = Math::Clamp(Side / Distance, -0.05, 0.05);
+	const Vec3 Turned = Dir + Right * (Angle * Dir.Length());
+	const double Len = Turned.Length();
+	return Len > 0.0 ? Turned * (Dir.Length() / Len) : Dir;
+}
+
+} // namespace Wow::Ballistics

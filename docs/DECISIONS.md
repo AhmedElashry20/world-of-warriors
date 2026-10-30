@@ -428,3 +428,7 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - A bleed-out is credited to whoever last wounded the body (within 3 minutes, cleared by a treatment), so the kill and the score are theirs.
 - Wounds travel with a Life character (`Wow::LifeSave` keys bleed, leg, arm; a text without them reads as none) and through a logout.
 - (Same night) Falls: landing faster than 8 m/s (about a 3 m drop) costs 12 health a m/s more; faster than 10 m/s (about 5 m) also breaks a leg (hurt until a kit). A parachute lands at 5.5 m/s (safe); a jump lands at its own 3.2 m/s.
+
+## 2026-10-31 — The wind carries bullets
+
+- Long-range drift (CLAUDE.md section 3): a bullet drifts `DriftK` × crosswind × distance² metres downwind (Didion's lag-time form, the lag growing with the square of the range): a rifle round (1e-6) about 0.9 m at 300 m in a 10 m/s crosswind, a centimetre at 30 m; pistol and submachine-gun rounds (2.5e-6, 2e-6) and buckshot (3e-6) more, marksman and sniper rounds (0.7e-6, 0.5e-6) less (`data/weapons/weights.json`). The hit test stays a straight line, aimed again so it meets what the drifting bullet would where the straight line first met something. The wind is the clock-made one, so the shooter's machine draws the same drift for its own tracers. No bullet drop yet (the sights are not zeroed).

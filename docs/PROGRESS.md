@@ -6354,3 +6354,10 @@ Unreal code not compiled.
 - Bots following a goal that walks (companions keeping with the player, the mode's objective) ask for a new way once it has gone 6 m on, or when they are there (the test bed's FOLLOW_REPLAN), not on every metre: the "companions re-plan every tick" item is closed.
 - The caravan on clients: no longer plain replicated movement (it stuttered). The server sends its place on the route, its pace and the time (`FWowCaravanTrack`) only when the pace changes, the clients' reckoning would be half a metre off, or every 2 s; each client moves it along the route itself between, eased onto each correction. Closes the "caravan movement without client smoothing" item. Unreal code not compiled.
 - Review of the last four small changes (falls, fragments, followers, the caravan) fixed: a caravan destroyed while moving ran on for 3 s on clients (now halted); fragments never struck a crouched soldier's legs (measured from the feet now) and the vest took a leg's blast; the route looked up by name every frame on a client (now the route actor itself is sent); a big first correction glided (snaps beyond 3 m); a "leg broken" toast for a fall that killed. Known: a raider set down on a tree's canopy could fall far enough to be hurt; a game teleport keeps the body's velocity.
+
+### 2026-10-31 (night) — Bullet drift in the wind
+
+- Rules: `Wow::Ballistics::DriftAt`, `Drifted` (WowWeather.h/.cpp), `WeaponData::DriftK`. Test: drift at 30 and 300 m, head- and tailwinds, the other side, the 3° cap, unit length.
+- Data: `drift_k` per class in `data/weapons/weights.json` → `Weapons.csv` DriftK (written without an exponent) → `FWowWeaponRow`.
+- Unreal: `UWowWeaponComponent::FirstContact` (the straight shot's first contact, no harm done) and `ResolveShot` aiming the hit test by the drift; the shooter's predicted tracers drift the same way. On the PC: reimport `Weapons.csv`. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: each `196 tests, 13794 checks, 0 failed`, unity build clean; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date.

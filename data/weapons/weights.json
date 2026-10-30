@@ -1,13 +1,45 @@
 {
- "about": "What each kind of weapon weighs with its sights, empty (kg), and one round of its ammunition (kg). Typical figures for the class, no real make. The carry load counts them (CLAUDE.md section 4: carry capacity 20 + 1.5 x Strength kg).",
+ "about": "What each kind of weapon weighs with its sights, empty (kg), and one round of its ammunition (kg). Typical figures for the class, no real make. The carry load counts them (CLAUDE.md section 4: carry capacity 20 + 1.5 x Strength kg). drift_k: the wind's sideways push on its bullet, metres per (m/s of crosswind x metre of range squared): 1e-6 is about 0.9 m at 300 m in a 10 m/s crosswind (a rifle round).",
  "categories": {
-  "assault_rifle": {"kg": 3.6, "round_kg": 0.012},
-  "dmr": {"kg": 4.6, "round_kg": 0.025},
-  "sniper": {"kg": 6.0, "round_kg": 0.03},
-  "smg": {"kg": 2.8, "round_kg": 0.008},
-  "shotgun": {"kg": 3.4, "round_kg": 0.045},
-  "lmg": {"kg": 7.8, "round_kg": 0.012},
-  "pistol": {"kg": 0.9, "round_kg": 0.008},
-  "launcher": {"kg": 6.5, "round_kg": 1.8}
+  "assault_rifle": {
+   "kg": 3.6,
+   "round_kg": 0.012,
+   "drift_k": 1e-06
+  },
+  "dmr": {
+   "kg": 4.6,
+   "round_kg": 0.025,
+   "drift_k": 7e-07
+  },
+  "sniper": {
+   "kg": 6.0,
+   "round_kg": 0.03,
+   "drift_k": 5e-07
+  },
+  "smg": {
+   "kg": 2.8,
+   "round_kg": 0.008,
+   "drift_k": 2e-06
+  },
+  "shotgun": {
+   "kg": 3.4,
+   "round_kg": 0.045,
+   "drift_k": 3e-06
+  },
+  "lmg": {
+   "kg": 7.8,
+   "round_kg": 0.012,
+   "drift_k": 1e-06
+  },
+  "pistol": {
+   "kg": 0.9,
+   "round_kg": 0.008,
+   "drift_k": 2.5e-06
+  },
+  "launcher": {
+   "kg": 6.5,
+   "round_kg": 1.8,
+   "drift_k": 4e-06
+  }
  }
 }

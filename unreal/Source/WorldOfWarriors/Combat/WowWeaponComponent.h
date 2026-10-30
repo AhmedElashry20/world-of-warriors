@@ -157,6 +157,8 @@ private:
 		bool bKilled = false;
 	};
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result);
+	// How far (metres) a straight shot goes before it meets the world, a soldier or game (no harm done).
+	double FirstContact(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data) const;
 	void PublishState();
 	// The weapon a shot was fired with, as this machine knows it: the loadout on the server and the
 	// shooter's machine, else the catalog row the shot names (`Weapon`, an index of RowNames).

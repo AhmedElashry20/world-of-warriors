@@ -142,6 +142,10 @@ struct WORLDOFWARRIORS_API FWowWeaponRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
 	float RoundKg = 0.012f;
 
+	// The wind's push on its bullet (Wow::Ballistics::DriftAt).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
+	float DriftK = 0.000001f;
+
 	// The rules' weapon, its id the row's name.
 	Wow::WeaponData ToRules(const FName& RowName) const;
 };

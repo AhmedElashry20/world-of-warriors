@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameMode.h"
+#include "Game/WowGameState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
@@ -125,13 +126,24 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 		TArray<FVector> Ends;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShotPredicted), true, S);
 		const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+		const Wow::WeaponData& Held = Loadout->Current().Data;
+		const Wow::Vec2 Wind = AWowGameState::WindIn(GetWorld(), S->Rules());
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
-			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
+			FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
 			// As far as the static world lets it go (as the server's first trace): the shooter sees
-			// his own holes and dust at once. Soldiers are the server's to say.
-			FVector End = Eye + Dir * Loadout->Current().Data.MaxRange * 100.0;
+			// his own holes and dust at once. Soldiers are the server's to say. The wind's drift as
+			// the server reckons it (the same clock-made wind), from where the straight line meets
+			// the world.
+			const double Reach = Held.MaxRange * 100.0;
 			FHitResult Wall;
+			if (Held.DriftK > 0.0)
+			{
+				const double First = GetWorld()->LineTraceSingleByObjectType(Wall, Eye, Eye + Dir * Reach, Statics, Params) ? Wall.Distance : Reach;
+				const FVector Drifted = WowConvert::DirToUnreal(Wow::Ballistics::Drifted(WowConvert::DirToRules(Dir), Wind, First / 100.0, Held.DriftK)).GetSafeNormal();
+				Dir = Drifted.IsNearlyZero() ? Dir : Drifted;
+			}
+			FVector End = Eye + Dir * Reach;
 			if (GetWorld()->LineTraceSingleByObjectType(Wall, Eye, End, Statics, Params))
 			{
 				End = Wall.ImpactPoint;
@@ -396,11 +408,72 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	PublishState();
 }
 
-FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result)
+double UWowWeaponComponent::FirstContact(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data) const
+{
+	UWorld* World = GetWorld();
+	const AWowCharacter* Shooter = Soldier();
+	const double Range = Data.MaxRange * 100.0;
+	FHitResult WorldHit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShotProbe), true, Shooter);
+	double Limit = Range;
+	if (World->LineTraceSingleByObjectType(WorldHit, From, From + Dir * Range, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+	{
+		Limit = WorldHit.Distance;
+	}
+	double Best = Limit / 100.0;
+	const double Now = World->GetTimeSeconds() * AWowCharacter::PoseRate;
+	const double At = FMath::Clamp(ViewTick, Now - MaxRewind * AWowCharacter::PoseRate, Now);
+	const Wow::Vec3 O = WowConvert::ToRules(From);
+	const Wow::Vec3 D = WowConvert::DirToRules(Dir);
+	for (TActorIterator<AWowCharacter> It(World); It; ++It)
+	{
+		Wow::Pose P;
+		if (*It == Shooter || !It->IsAlive() || It->DropPhase() == Wow::Drop::Phase::Plane || !It->History().Sample(At, P) || !P.bAlive)
+		{
+			continue;
+		}
+		const Wow::Hit H = Wow::Hitscan::HitPose(O, D, P.Feet, P.Stance, P.Yaw, P.Lean, Best);
+		if (H.bHit && H.Dist < Best)
+		{
+			Best = H.Dist;
+		}
+	}
+	for (TActorIterator<AWowAnimal> It(World); It; ++It)
+	{
+		Wow::Vec3 Feet;
+		double Yaw = 0.0;
+		const Wow::Hunt::AnimalDef* Def = It->Def();
+		if (Def && It->SampleAt(At, Feet, Yaw))
+		{
+			const Wow::Hit H = Wow::Hunt::HitAnimal(O, D, Feet, Yaw, *Def, Best);
+			if (H.bHit && H.Dist < Best)
+			{
+				Best = H.Dist;
+			}
+		}
+	}
+	return Best;
+}
+
+FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aimed, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result)
 {
 	UWorld* World = GetWorld();
 	AWowCharacter* Shooter = Soldier();
 	const double Range = Data.MaxRange * 100.0;
+	// The wind carries the bullet sideways, more the farther it goes (Wow::Ballistics): the straight
+	// test is aimed again so it meets what the drifting bullet would where the straight one first met
+	// something. Close in, a hair; at 300 m in a gale, most of a metre.
+	FVector Dir = Aimed;
+	if (Data.DriftK > 0.0 && Shooter)
+	{
+		const Wow::Vec2 Wind = AWowGameState::WindIn(World, Shooter->Rules());
+		const double First = FirstContact(From, Aimed, ViewTick, Data);
+		Dir = WowConvert::DirToUnreal(Wow::Ballistics::Drifted(WowConvert::DirToRules(Aimed), Wind, First, Data.DriftK)).GetSafeNormal();
+		if (Dir.IsNearlyZero())
+		{
+			Dir = Aimed;
+		}
+	}
 	// The static world first: how far the bullet can go.
 	FHitResult WorldHit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShot), true, Shooter);

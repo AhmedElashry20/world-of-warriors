@@ -216,3 +216,23 @@ TEST(weather_sun_across_the_day)
 	}
 	Check(bDimming, "dusk dims smoothly to the night's light (no flash)");
 }
+
+TEST(ballistics_wind_drift)
+{
+	const Vec3 North{0.0, 0.0, -1.0};  // yaw 0
+	const Vec2 FromLeft{10.0, 0.0};     // blowing to +X: across, left to right
+	Near(Ballistics::DriftAt(North, FromLeft, 300.0, 1e-6), 0.9, "a rifle round at 300 m: 0.9 m downwind");
+	Near(Ballistics::DriftAt(North, FromLeft, 30.0, 1e-6), 0.009, "at 30 m: a centimetre");
+	Near(Ballistics::DriftAt(North, Vec2{0.0, 10.0}, 300.0, 1e-6), 0.0, "a head- or tailwind: no drift sideways");
+	Near(Ballistics::DriftAt(North, Vec2{-10.0, 0.0}, 300.0, 1e-6), -0.9, "from the other side: the other way");
+	Near(Ballistics::DriftAt({0.0, 1.0, 0.0}, FromLeft, 300.0, 1e-6), 0.0, "straight up: none");
+	Near(Ballistics::DriftAt(North, FromLeft, std::nan(""), 1e-6), 0.0, "no distance: none");
+	const Vec3 D = Ballistics::Drifted(North, FromLeft, 300.0, 1e-6);
+	Near(D.Length(), 1.0, "still a unit way");
+	Near(D.X * 300.0, 0.9, "aimed to meet it at 300 m", 1e-3);
+	Near(D.Y, 0.0, "level");
+	const Vec3 Big = Ballistics::Drifted(North, Vec2{50.0, 0.0}, 2000.0, 1e-4);
+	Check(std::fabs(std::atan2(Big.X, -Big.Z)) <= 0.0501, "at most 3 degrees");
+	const Vec3 Calm = Ballistics::Drifted(North, Vec2{}, 300.0, 1e-6);
+	Check(Calm.X == North.X && Calm.Z == North.Z, "no wind: as it was");
+}

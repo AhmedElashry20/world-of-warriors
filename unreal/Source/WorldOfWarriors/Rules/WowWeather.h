@@ -81,3 +81,17 @@ struct Going
 Going GoingFor(const std::string& Surface, double Grade, const Vec3& MoveDir, Vec2 W, const Balance& B);
 
 } // namespace Wow
+
+namespace Wow::Ballistics
+{
+
+// The wind's sideways push on a bullet (CLAUDE.md section 3: long-range drift): Didion's lag-time
+// form with the lag growing as the square of the range, so it drifts DriftK x crosswind x d^2
+// metres at d metres (a rifle round, 1e-6: 0.9 m at 300 m in a 10 m/s crosswind; 1 cm at 30 m).
+// The crosswind is the wind across the shot, level; the drift is level too.
+double DriftAt(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK);
+// The way to aim a straight hit test so it meets what the drifting bullet would at `Distance`
+// (the angle that drift is from there; at most 3 degrees).
+Vec3 Drifted(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK);
+
+} // namespace Wow::Ballistics
