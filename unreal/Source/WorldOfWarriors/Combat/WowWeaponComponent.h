@@ -90,6 +90,12 @@ public:
 	float AdsAmount() const;
 	// The held weapon's recoil, degrees (added to the view).
 	FVector2D RecoilDegrees() const;
+	// The held weapon's numbers (none before BeginPlay).
+	const Wow::WeaponData* HeldData() const { return Loadout ? &Loadout->Current().Data : nullptr; }
+	// Shots fired by the player at this machine (predicted, or the host's own): the view's punch.
+	uint32 GetLocalShots() const { return LocalShots; }
+	// Fragmentation grenades left (a bot's brain counts them).
+	int32 GrenadesLeft() const { return Loadout ? Loadout->GrenadeCount : 0; }
 
 	// One input frame where the pawn is controlled: the server steps for real (a bot); the
 	// owning client predicts and sends the frame on.
@@ -133,4 +139,5 @@ private:
 	double LastBudgetTime = 0.0;
 	uint32 LastSeq = 0;
 	bool bUseHeld = false;
+	uint32 LocalShots = 0;
 };

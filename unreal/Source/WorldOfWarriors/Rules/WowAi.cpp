@@ -1,5 +1,6 @@
 // World of Warriors: enemy AI rules (see WowAi.h). Standard C++ only.
 #include "WowAi.h"
+#include "WowCombat.h"
 
 #include <algorithm>
 #include <cmath>
@@ -343,6 +344,75 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 	}
 	Out.Mode = Mode;
 	return Out;
+}
+
+Thrower::Thrower(uint64_t Seed) : Rng(Math::Mix(Seed ^ 0x7468726f77ull)) {}
+
+ThrowPlan Thrower::Aim(const Vec3& Hand, const Vec3& At, const IAiWorld& World, double Skill)
+{
+	const Vec3 Flat{At.X - Hand.X, 0.0, At.Z - Hand.Z};
+	const double Yaw = std::atan2(-Flat.X, -Flat.Z);
+	for (const bool bHigh : {false, true})
+	{
+		const Vec3 Solved = GrenadeSim::AimToLand(Hand, At, 9.8, bHigh);
+		if (Solved.Z == 0.0)
+		{
+			continue;
+		}
+		// The arc must be clear up to its last stretch (the last one falls in behind the cover).
+		const std::vector<Vec3> Arc = GrenadeSim::FlightPoints(Hand, Yaw, Solved.X, Solved.Y, 10);
+		bool bClear = true;
+		for (size_t I = 0; I + 2 < Arc.size() && bClear; ++I)
+		{
+			bClear = World.Clear(Arc[I], Arc[I + 1]);
+		}
+		if (!bClear)
+		{
+			continue;
+		}
+		ThrowPlan P;
+		P.bThrow = true;
+		P.Yaw = Yaw;
+		P.Pitch = Solved.X;
+		P.Flight = Solved.Y;
+		P.At = At;
+		// Cooked so it goes off soon after landing; a less skilled bot cooks less (more time to run).
+		const double Full = Math::Clamp(GrenadeSim::Fuse - Solved.Y - FuseAtLanding, 0.0, MaxCook);
+		P.Cook = Full * Math::Clamp(Skill, 0.0, 1.0);
+		return P;
+	}
+	return {};
+}
+
+ThrowPlan Thrower::Decide(double Dt, const Brain& B, const Vec3& Hand, int Grenades, const std::vector<Vec3>& Friends,
+	const IAiWorld& World)
+{
+	Wait = std::max(0.0, Wait - Dt);
+	if (Grenades <= 0 || Wait > 0.0 || B.Mode != State::Combat || B.Target == 0 || B.IsBlind() || B.UnseenFor() < HiddenFor)
+	{
+		return {};
+	}
+	const double D = std::hypot(B.LastKnown.X - Hand.X, B.LastKnown.Z - Hand.Z);
+	if (D < MinRange || D > MaxRange)
+	{
+		return {};
+	}
+	for (const Vec3& F : Friends)
+	{
+		if ((F - B.LastKnown).Length() < FriendClear)
+		{
+			return {};
+		}
+	}
+	const double Roll = Rng.Unit();
+	if (Roll >= 1.0 - std::exp(-Rate * Dt))
+	{
+		return {};
+	}
+	ThrowPlan P = Aim(Hand, B.LastKnown + Vec3{0.0, 0.1, 0.0}, World, B.Skill);
+	// Thrown or not (nothing clear), the bot waits before thinking of it again.
+	Wait = P.bThrow ? Cooldown : Cooldown * 0.25;
+	return P;
 }
 
 } // namespace Wow::Ai

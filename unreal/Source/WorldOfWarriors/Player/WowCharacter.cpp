@@ -8,6 +8,7 @@
 #include "Core/WowConvert.h"
 #include "Data/WowBalanceAsset.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowMovementComponent.h"
@@ -26,9 +27,10 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(GetCapsuleComponent());
 	// The rules' standing eye: 1.62 m over the feet (the capsule's centre is 0.9 m up).
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, 72.f));
-	Camera->bUsePawnControlRotation = true;
-	Camera->SetFieldOfView(90.f);
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight));
+	// Turned each frame by UpdateView (the look plus recoil, punch and lean).
+	Camera->bUsePawnControlRotation = false;
+	Camera->SetFieldOfView(BaseFov);
 
 	Vitals = CreateDefaultSubobject<UWowVitalsComponent>(TEXT("Vitals"));
 	Weapon = CreateDefaultSubobject<UWowWeaponComponent>(TEXT("Weapon"));
@@ -164,6 +166,7 @@ void AWowCharacter::StepLean(const Wow::Input& In, float DeltaSeconds)
 void AWowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateView(DeltaSeconds);
 	if (!HasAuthority())
 	{
 		return;
@@ -179,6 +182,49 @@ void AWowCharacter::Tick(float DeltaSeconds)
 	{
 		SpeedFactor = Vitals->SpeedFactor();
 	}
+}
+
+void AWowCharacter::UpdateView(float DeltaSeconds)
+{
+	if (!Camera)
+	{
+		return;
+	}
+	// The side step of the lean, on every machine: the server's shots leave from this eye too.
+	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).
+	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
+	Camera->SetRelativeLocation(FVector(-Side.Z * 100.0, Side.X * 100.0, EyeHeight + Side.Y * 100.0));
+
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController())
+	{
+		// Seen from outside (or a bot): the camera just follows the look (replicated aim on proxies).
+		Camera->SetWorldRotation(GetBaseAimRotation());
+		return;
+	}
+	const Wow::WeaponData* Data = Weapon ? Weapon->HeldData() : nullptr;
+	const double Ads = Weapon ? Weapon->AdsAmount() : 0.0;
+	const uint32 Shots = Weapon ? Weapon->GetLocalShots() : SeenShots;
+	if (Data && IsAlive())
+	{
+		for (uint32 N = SeenShots; N != Shots; ++N)
+		{
+			ViewKick.Shot(*Data, Ads, Wow::Math::Mix(static_cast<uint64>(N)));
+		}
+	}
+	SeenShots = Shots;
+	ViewKick.Step(DeltaSeconds);
+
+	// Rules -> Unreal: pitch up is up in both; a positive rules yaw turns left, Unreal's right.
+	// Unreal roll: positive banks the right side down, as the rules' (to confirm on first run).
+	const FVector2D Recoil = Weapon ? Weapon->RecoilDegrees() : FVector2D::ZeroVector;
+	const Wow::Vec3 Kick = ViewKick.Angles();
+	FRotator View = GetControlRotation();
+	View.Pitch += static_cast<float>(Recoil.X + Kick.X);
+	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y);
+	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z);
+	Camera->SetWorldRotation(View);
+	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, Ads)) : BaseFov);
 }
 
 void AWowCharacter::Die()

@@ -66,6 +66,7 @@ A server records what lasts through `backend/` when these are set in its environ
 ## Not done yet
 
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.
-- The Hardpoint game mode (the rules exist), the parachute drop of the combat operation, bots throwing grenades.
-- The recoil kick on the camera, sounds and effects (they hang on the events already there: shots, bursts, pickups).
+- The Hardpoint game mode (the rules exist), the parachute drop of the combat operation.
+- Sounds and effects (they hang on the events already there: shots, bursts, pickups).
+- To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

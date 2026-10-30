@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowRules.h"
+#include "Rules/WowView.h"
 
 #include "WowCharacter.generated.h"
 
@@ -104,4 +105,11 @@ private:
 	Wow::PoseHistory PoseLog;
 	int32 LastLoggedTick = -1;
 	void GoLimp();
+	// The camera: the lean's side step everywhere (the eye shots leave from), and on the player's
+	// own machine the look + recoil + the shots' punch + the lean's roll + the ADS zoom.
+	void UpdateView(float DeltaSeconds);
+	Wow::View::Kick ViewKick;
+	uint32 SeenShots = 0;
+	static constexpr float BaseFov = 90.f;
+	static constexpr float EyeHeight = 72.f;  // cm over the capsule's centre: 1.62 m over the feet
 };

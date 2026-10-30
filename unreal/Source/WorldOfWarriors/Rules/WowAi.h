@@ -124,6 +124,8 @@ public:
 		const std::vector<Contact>& Enemies, const std::vector<Vec3>& Patrol, const IAiWorld& World);
 
 	double SeenFor() const { return Seen; }
+	// Seconds since the target was last in sight (in combat).
+	double UnseenFor() const { return Unseen; }
 
 private:
 	void SetState(State S);
@@ -138,6 +140,44 @@ private:
 	Vec3 RetreatTo;
 	Vec3 SearchAt;
 	double BlindLeft = 0.0;
+};
+
+// When a fighting bot throws a fragmentation grenade where its target was last seen (gone
+// behind cover), and how: the bot then holds the grenade button for `Cook` seconds looking along
+// {Yaw, Pitch} and lets go, so the throw itself obeys a player's rules.
+struct ThrowPlan
+{
+	bool bThrow = false;
+	double Yaw = 0.0;
+	double Pitch = 0.0;
+	double Cook = 0.0;     // seconds to hold before letting go
+	double Flight = 0.0;   // seconds in the air
+	Vec3 At;               // where it should land
+};
+
+class Thrower
+{
+public:
+	static constexpr double MinRange = 9.0;      // beyond its own blast (GrenadeSim::Outer)
+	static constexpr double MaxRange = 26.0;
+	static constexpr double HiddenFor = 1.5;     // seconds the target has been out of sight
+	static constexpr double Cooldown = 15.0;     // seconds between two throws of one bot
+	static constexpr double Rate = 0.35;         // chance per second once everything holds
+	static constexpr double FriendClear = 8.0;   // no teammate this close to where it lands
+	static constexpr double FuseAtLanding = 0.8; // a full cook leaves this much fuse when it lands
+	static constexpr double MaxCook = 2.0;
+
+	explicit Thrower(uint64_t Seed = 1);
+
+	// One decision a tick. `Hand`: where the grenade leaves; `Friends`: teammates' feet.
+	ThrowPlan Decide(double Dt, const Brain& B, const Vec3& Hand, int Grenades, const std::vector<Vec3>& Friends,
+		const IAiWorld& World);
+	// The low arc or, when something is in its way, the high lob; bThrow false when neither is clear.
+	static ThrowPlan Aim(const Vec3& Hand, const Vec3& At, const IAiWorld& World, double Skill);
+
+private:
+	Math::Random Rng;
+	double Wait = 0.0;
 };
 
 } // namespace Wow::Ai

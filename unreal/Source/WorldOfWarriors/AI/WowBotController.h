@@ -44,6 +44,12 @@ protected:
 
 private:
 	TUniquePtr<Wow::Ai::Brain> Brain;
+	TUniquePtr<Wow::Ai::Thrower> Thrower;
+	// A grenade being thrown: held (cooking) for HoldLeft more seconds, aimed along the plan.
+	Wow::Ai::ThrowPlan Throw;
+	double HoldLeft = 0.0;
+	bool bReleasing = false;  // the frame that lets go, still facing the throw
+	static constexpr double ThrowTurnRate = 720.0;  // degrees per second
 	uint32 Seq = 0;
 	FVector LastMoveGoal = FVector(FLT_MAX);
 };

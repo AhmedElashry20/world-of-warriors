@@ -1,6 +1,7 @@
 #include "AI/WowBotController.h"
 
 #include "Combat/WowSmokeSubsystem.h"
+#include "Combat/WowWeaponComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -53,7 +54,11 @@ void AWowBotController::OnPossess(APawn* InPawn)
 	if (!Brain)
 	{
 		Brain = MakeUnique<Wow::Ai::Brain>(static_cast<uint64>(GetUniqueID()));
+		Thrower = MakeUnique<Wow::Ai::Thrower>(static_cast<uint64>(GetUniqueID()));
 	}
+	Throw = Wow::Ai::ThrowPlan();
+	HoldLeft = 0.0;
+	bReleasing = false;
 	Brain->Skill = Skill;
 	Brain->Morale = 1.0;
 	if (PatrolPoints.IsEmpty())
@@ -92,12 +97,18 @@ void AWowBotController::Tick(float DeltaSeconds)
 	const AWowPlayerState* Mine = GetPlayerState<AWowPlayerState>();
 	// What the bot might know about: every living enemy soldier (the senses decide what it does).
 	std::vector<Wow::Ai::Contact> Enemies;
+	std::vector<Wow::Vec3> Friends;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
 		const AWowCharacter* Other = *It;
 		const AWowPlayerState* Theirs = Other->GetPlayerState<AWowPlayerState>();
-		if (Other == Me || !Other->IsAlive() || (Mine && Theirs && Mine->Team == Theirs->Team))
+		if (Other == Me || !Other->IsAlive())
 		{
+			continue;
+		}
+		if (Mine && Theirs && Mine->Team == Theirs->Team)
+		{
+			Friends.push_back(WowConvert::ToRules(Other->GetActorLocation()) - Wow::Vec3{0.0, 0.9, 0.0});
 			continue;
 		}
 		Wow::Ai::Contact C;
@@ -123,15 +134,49 @@ void AWowBotController::Tick(float DeltaSeconds)
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,
 		Enemies, Patrol, Sight);
 
+	// A grenade: where the target went behind cover (the brain decides, a player's throw does it).
+	UWowWeaponComponent* Gun = Me->GetWeapon();
+	if (HoldLeft <= 0.0 && !bReleasing && Thrower && Gun)
+	{
+		const FVector Hand = Me->EyeLocation() - FVector(0.0, 0.0, 15.0);
+		const Wow::Ai::ThrowPlan P = Thrower->Decide(DeltaSeconds, *Brain, WowConvert::ToRules(Hand), Gun->GrenadesLeft(), Friends, Sight);
+		if (P.bThrow)
+		{
+			Throw = P;
+			// On the button for the cook, and at least as long as turning to the throw takes (so it
+			// leaves along the aim). The plan leaves 0.8 s of fuse spare; a turn takes at most 0.25 s.
+			const FRotator Want(static_cast<float>(FMath::RadiansToDegrees(P.Pitch)), static_cast<float>(WowConvert::YawToUnreal(P.Yaw)), 0.f);
+			const FRotator Turn = (Want - GetControlRotation()).GetNormalized();
+			const double TurnTime = FMath::Max(FMath::Abs(Turn.Yaw), FMath::Abs(Turn.Pitch)) / ThrowTurnRate;
+			HoldLeft = FMath::Max(P.Cook, TurnTime + 0.05);
+		}
+	}
+	const bool bHolding = HoldLeft > 0.0;
+	const bool bThrowing = bHolding || bReleasing;
+	if (bThrowing)
+	{
+		// Still, facing the throw (a quick turn: the arm is already up).
+		const FRotator Want(static_cast<float>(FMath::RadiansToDegrees(Throw.Pitch)), static_cast<float>(WowConvert::YawToUnreal(Throw.Yaw)), 0.f);
+		SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, static_cast<float>(ThrowTurnRate)));
+		if (bHolding)
+		{
+			HoldLeft -= DeltaSeconds;
+			bReleasing = HoldLeft <= 0.0;
+		}
+		else
+		{
+			bReleasing = false;
+		}
+	}
 	// Look: turn the view towards the point, at a human's turning speed.
-	if (I.bLook)
+	else if (I.bLook)
 	{
 		const FVector To = WowConvert::ToUnreal(I.LookAt) - Me->EyeLocation();
 		const FRotator Want = To.Rotation();
 		SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, 260.f));
 	}
 	// Move: the navigation mesh finds the way (a new request only when the goal moves).
-	if (I.bMove)
+	if (I.bMove && !bThrowing)
 	{
 		const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
 		if (FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(100.f))
@@ -153,6 +198,11 @@ void AWowBotController::Tick(float DeltaSeconds)
 	Frame.Pitch = static_cast<float>(View.Pitch);
 	Frame.Buttons = (I.bFire ? Wow::Input::Fire : 0u) | (I.bAim ? Wow::Input::Aim : 0u) | (I.bReload ? Wow::Input::Reload : 0u)
 		| (I.bCrouch ? Wow::Input::Crouch : 0u) | (I.bSprint && !I.bFire ? Wow::Input::Sprint : 0u);
+	if (bThrowing)
+	{
+		// Held while cooking; the releasing frame lets go (still aimed), and the grenade flies.
+		Frame.Buttons = (bHolding ? Wow::Input::Grenade : 0u) | (I.bCrouch ? Wow::Input::Crouch : 0u);
+	}
 	// (No stick: the path follower moves the body; ApplyInput takes the sprint button as it is.)
 	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>())
 	{

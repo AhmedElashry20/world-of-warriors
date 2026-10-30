@@ -109,6 +109,7 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	const AWowCharacter* S = Soldier();
 	const double Run = S ? S->Rules().RunSpeed : 3.8;
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, Run, SeedFor(In.Seq));
+	LocalShots += static_cast<uint32>(Out.Fired);
 	if (!Out.Shots.empty() && S)
 	{
 		const FVector Eye = S->EyeLocation();
@@ -163,6 +164,10 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& In, float DeltaSeconds
 		Loadout->HpNow = V->GetHealth();
 	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
+	if (S->IsPlayerControlled() && S->IsLocallyControlled())
+	{
+		LocalShots += static_cast<uint32>(Out.Fired);  // the host's own view
+	}
 	if (!Out.Shots.empty())
 	{
 		const FVector Eye = S->EyeLocation();

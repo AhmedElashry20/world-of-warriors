@@ -5806,3 +5806,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - at the end of a match, queues the match money (one event id per match and character) and saves the experience over the version it read.
   - Not compiled (no machine).
 - **Backend:** the API takes whole numbers sent as `300.0`, as Unreal's JSON writer may send them. A real fraction or a true/false is still refused. Tests: "24 passed".
+
+### Oct 30 — Cloud side: recoil on the camera, bots throw grenades
+
+- **Rules, `Rules/WowView`:** the first-person view.
+  - Each shot punches the view up and springs back with no wobble: a rifle about 0.3°, a pistol 0.6°, a marksman rifle 1.0°, a shotgun 1.8°; less when aiming, by the weapon's ADS factor.
+  - This is only what you see: the bullets follow the weapon's recoil.
+  - The ADS zoom comes from the weapon data; the lean rolls the camera.
+- **Rules, `Ai::Thrower`:** a fighting bot throws a fragmentation grenade where its target went out of sight (hidden at least 1.5 s), when that spot is 9–26 m away.
+  - Never when a teammate is within 8 m of the spot, nor when it is blind, nor when it has no grenades.
+  - One throw per 15 s per bot.
+  - The low arc when it is clear, else the high lob over the cover.
+  - Cooked so it bursts about 0.8 s after landing; easier bots cook less.
+- **Tests:** "109 tests, 6385 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - The camera is turned by `AWowCharacter::UpdateView`: look + recoil (the centre of the screen stays where the bullets go) + punch + lean roll + ADS zoom on the player's machine.
+  - The lean's side step moves the eye on every machine, so the server's shots leave from the leaned eye too.
+  - Bots hold the grenade button for the planned cook while standing still and facing the throw, then let go: a player's throw rules decide the rest.
+  - Not compiled (no machine). The roll direction is to be checked on the first run.
