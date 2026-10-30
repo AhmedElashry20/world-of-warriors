@@ -458,7 +458,7 @@ func _ready() -> void:
 	if mode != "client":
 		await _loading_screen()
 		_build_world()
-		_hide_loading()
+		await _hide_loading()
 	if not is_server_only():
 		voice = Voice.new()
 		voice.name = "Voice"
@@ -592,8 +592,32 @@ func _hide_loading() -> void:
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
 		return
 	if _loading:
+		await _warm_view()
+	if _loading:
 		_loading.queue_free()
 		_loading = null
+
+
+## Behind the loading screen, a look round from where play starts (WARM_TURNS ways, two frames
+## each), so the map's shaders are compiled under the screen, not in the first second of play:
+## that second ran 15 frames of 40-140 ms with nothing new on screen (`--wow-hitch`, Riyadh).
+const WARM_TURNS := 8
+func _warm_view() -> void:
+	if is_server_only() or map == null or not is_inside_tree():
+		return
+	var before := get_viewport().get_camera_3d()
+	var cam := Camera3D.new()
+	cam.far = 1500.0
+	add_child(cam)
+	cam.global_position = (local_player.global_position if local_player else _spawn_point(0)) + Vector3(0.0, 1.6, 0.0)
+	cam.current = true
+	for i in WARM_TURNS:
+		cam.rotation = Vector3(-0.08, TAU * i / WARM_TURNS, 0.0)
+		for f in 2:
+			await RenderingServer.frame_post_draw
+	cam.queue_free()
+	if before and is_instance_valid(before):
+		before.current = true
 
 
 func _set_status(key: String) -> void:
@@ -3371,7 +3395,7 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		match_mode = server_match
 		await _loading_screen()
 		_build_world()
-		_hide_loading()
+		await _hide_loading()
 		_apply_graphics()
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")

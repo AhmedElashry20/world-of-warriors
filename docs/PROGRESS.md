@@ -5723,3 +5723,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **No still shot:** the change is in how evenly the models move from frame to frame, which one picture cannot show; the numbers above are the before/after.
 - **Note:** during the low-fps runs the automatic quality step lowered the saved graphics tier (Medium to Low). The owner's `settings.cfg` was restored from its backup (MD5 checked).
 - Tests: unit 177/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0 (one new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The first seconds of a match without the stutter: shaders compiled under the loading screen
+
+- **Found:** `--wow-hitch` (Riyadh, 6 bots) now prints, for each long frame, what came into the scene the frame before (`node_added`), whether the player is alive, and whether the frame was under the loading screen. The first second of play ran 15 frames of 40-140 ms with nothing new on screen: the map's shaders compiled on its first sight, after the loading screen had gone.
+- **`Range`:**
+  - `_hide_loading` (now awaited, host and client) first runs `_warm_view`: a camera at the start of play looks round `WARM_TURNS` (8) ways, two frames each, while the screen is still up; then the screen goes.
+  - The host's server starts after it, so nobody plays under the screen longer.
+- **Measured** (the first 5 s after the loading screen; two runs each, back to back; the owner's `settings.cfg` restored after each):
+
+  | | Before | After |
+  | --- | --- | --- |
+  | Frames over 40 ms | 40 and 35 | 17 and 9 |
+  | Their total | 2,563 and 2,282 ms | 780 and 480 ms |
+  | Worst frame | 150 and 146 ms | 59 and 67 ms |
+
+  13 long frames moved under the screen, which stays up about a second longer.
+- **Also seen, not fixed yet:**
+  - the moment the player dies, a 150 ms frame: the killer's weapon model (`Spart_*` parts) is drawn the first time;
+  - the first near hit, 142 ms.
+  - On this run the player was killed by a bot 2 s after spawning (spawn too near the bots), a separate fault to look at.
+- **No still shot:** the change is in how long frames take, which a picture does not show; the numbers above are the before/after.
+- Tests: unit 177/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

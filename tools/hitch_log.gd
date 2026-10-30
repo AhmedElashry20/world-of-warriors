@@ -42,9 +42,34 @@ var _stage_shelter: Array = []
 func _ready() -> void:
 	var s := String(GameState.cli.get("hitch", "1"))
 	_for = float(s) if s.is_valid_float() and float(s) > 1.0 else 40.0
+	# What came into the scene in the frame before a long one (its drawing is what took long).
+	get_tree().node_added.connect(func(n: Node) -> void: _added_now.append(n))
+
+
+## Nodes added this frame and the frame before.
+var _added_now: Array[Node] = []
+var _added_before: Array[Node] = []
+
+
+## The nodes added, as "name (class)" with counts, the most common first, at most `limit`.
+func _added_summary(nodes: Array[Node], limit: int) -> String:
+	var counts := {}
+	for n in nodes:
+		if not is_instance_valid(n):
+			continue
+		var key := "%s (%s)" % [String(n.name).rstrip("0123456789@"), n.get_class()]
+		counts[key] = int(counts.get(key, 0)) + 1
+	var keys := counts.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b])
+	var parts: PackedStringArray = []
+	for k: String in keys.slice(0, limit):
+		parts.append("%s x%d" % [k, counts[k]])
+	return ", ".join(parts) if not parts.is_empty() else "nothing new"
 
 
 func _process(dt: float) -> void:
+	_added_before = _added_now
+	_added_now = []
 	if _r == null:
 		var cur := get_tree().current_scene
 		if cur and cur.has_method("ping_ms") and cur.is_node_ready():
@@ -484,6 +509,9 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 			Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		var me: Node = _r.get("local_player") if _r else null
+		var covered := _r != null and _r.get("_loading") != null
+		print("HITCH   player %s%s; new the frame before: %s" % ["alive" if me and me.get("alive") else "down/none", ", under the loading screen" if covered else "", _added_summary(_added_before, 6)])
 	# Motion is sampled just before the frame is drawn, after every node's _process: read in the
 	# middle of them, a body already stepped by physics but not yet given its drawing offset for
 	# this frame looked like a double step (35% "longer steps" that were never on screen).
