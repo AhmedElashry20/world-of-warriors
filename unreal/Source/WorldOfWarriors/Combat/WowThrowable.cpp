@@ -14,6 +14,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 #include "Survival/WowAnimal.h"
+#include "World/WowTownsfolk.h"
 #include "Survival/WowVitalsComponent.h"
 
 namespace
@@ -123,6 +124,7 @@ void AWowThrowable::Burst()
 		It->HearShot(Where);
 	}
 	AWowAnimal::HeardShot(GetWorld(), Where);
+	AWowTownsfolk::HeardShot(GetWorld(), Where);
 	SetActorHiddenInGame(true);
 	SetLifeSpan(Kind == Wow::Throwables::Smoke ? static_cast<float>(Wow::Throwables::SmokeTime) : 2.f);
 }

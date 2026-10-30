@@ -9,6 +9,7 @@
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
 #include "Survival/WowAnimal.h"
+#include "World/WowTownsfolk.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameMode.h"
@@ -310,8 +311,9 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	if (!Out.Shots.empty())
 	{
 		const FVector Eye = S->EyeLocation();
-		// The game around hears it.
+		// The game around hears it, and the town.
 		AWowAnimal::HeardShot(GetWorld(), Eye);
+		AWowTownsfolk::HeardShot(GetWorld(), Eye);
 		TArray<FVector> Ends;
 		int32 Bodies = 0;
 		bool bHurt = false;

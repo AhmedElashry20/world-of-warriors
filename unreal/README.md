@@ -135,6 +135,7 @@ Open a map with `?game=` and a short name, for example `MapName?listen?game=hp`:
 - `op`: the combat operation (a drop from a plane, free fall and parachute; shrinking circle, loot, no respawn).
 - `dom`: Domination (three flags).
 - `hp`: Hardpoint (one zone that moves every minute).
+- **Townspeople (any mode):** place `AWowTownSpot`s (Street, Stall facing the counter, Bench facing the seat) on the navigation mesh and one `AWowTownsfolk` (Count, `ViewClass` = a Blueprint child of `AWowTownspersonView` with the look; its animation reads `Speed` and `Doing`). The server runs their day (`Wow::Town`): shopping, sitting, talking in turns, looking round; they keep clear of each other and the players and run from gunfire and blasts; clients draw them 0.15 s behind, interpolated. They take no hits yet.
 - `life`: Life mode (needs, fires, wells, palms; see above).
 - `story` (`?mission=m1_dirah_sunset`, else the first of `Content/Data/Story/order.txt`): one story mission. Place `AWowStoryPlace` actors named `start`, `landmark`, `landmark_approach` and `extract` (and any place a mission names). The server sends each step's enemies (bots, worse shots than a match's), keeps two friends with the player (Cairo, Jeddah) or at the place (Riyadh), brings a fallen player back at the checkpoint, shows the radio lines and the objective (with the seconds left to hold or set), and blows up what was planted when it is won. 10 s after the end it travels on: the next mission once won, the same once lost (on `/Game/Maps/<map>` if the project has it, else this level).
 

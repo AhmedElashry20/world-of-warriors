@@ -6245,3 +6245,10 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 - Unreal: `LoadStory` / `QueueStoryDone` (through the outbox); Story mode reads each player's missions done at login, records a win for every player's character with its experience (an event id of the mission and the character: given once), and travels on to the first mission the player has not done.
 - A new string's Arabic column must hold Arabic script (the test bed's localization test caught `story.radio`; fixed). Godot test bed: `166 tests, 5 failed assertions` (the same voice scripts as before).
 - Tests: `pytest backend/tests`: `37 passed`; rules quick build `167 tests, 13504 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — Townspeople
+
+- Rules `Wow::Town::Townsfolk` (Rules/WowTown.h/.cpp): the test bed's townsfolk.gd server logic without its shelters (goals at stalls, benches and street spots, talking in turns, steering with personal space, running from a shot to the far side by a way that exists, the height following the way). Tests: town_tests.cpp.
+- Unreal: `AWowTownSpot`, `AWowTownsfolk` (server ticks at 10 Hz on the level's navigation, one timestamped update replicated; clients keep the last few and draw 0.15 s behind), `AWowTownspersonView` (the look, Speed and Doing for its animation); guns and grenade blasts send them running.
+- Independent review fixed before commit: the flee spots picked by distance alone (now a first guess that avoids passing the shot), unreachable spots taken as straight runs, the height frozen at the start, a stale talking flag, interpolation timed by arrival (now by the server's time), the ground trace standing sitters on benches, the update rate, views never destroyed.
+- Tests: rules quick build `171 tests, 13560 checks, 0 failed`. Unreal code not compiled.
