@@ -123,7 +123,9 @@ void AWowPlayerController::PawnLeavingGame()
 {
 	if (AWowLifeGameMode* Life = GetWorld() ? GetWorld()->GetAuthGameMode<AWowLifeGameMode>() : nullptr)
 	{
-		Life->KeepGear(this);
+		// Its gear and state are kept, and a living body stays a while (unpossessed: Super has
+		// nothing left to destroy).
+		Life->Leave(this);
 	}
 	Super::PawnLeavingGame();
 }
@@ -167,7 +169,8 @@ void AWowPlayerController::RefreshPrompt()
 	}
 	PromptAt = Now;
 	const AWowCharacter* S = GetPawn<AWowCharacter>();
-	const AWowInteractable* Thing = S ? AWowInteractable::Nearest(S) : nullptr;
+	// (In deep water or asleep, F does nothing: no prompt.)
+	const AWowInteractable* Thing = S && !S->HandsBusy() ? AWowInteractable::Nearest(S) : nullptr;
 	const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
 	Prompt = P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
 }

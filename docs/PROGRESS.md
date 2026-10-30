@@ -6067,3 +6067,22 @@ A separate review agent read the supplies persistence (not compiled). Fixed:
   - `AWowTent`. HUD: dark while asleep, and a swimming mark.
   - Not compiled.
 - **New strings** (English and Arabic): toast.drowning, hud.swimming, hud.sleeping, toast.woken.
+
+### 2026-10-30 — Review fixes for swimming and the tent (on 1e49894)
+
+Completed (Unreal source, not compiled: no engine in the cloud):
+- Swimming is gated by the measured depth: `UWowMovementComponent::WaterDepth()` (volume top minus a trace to the bed, cached by position), `IsInWater()` and `PhysicsVolumeChanged()` overrides, walk↔swim switches inside one volume, buoyancy 1.15. Asleep: no jump, crouch or prone.
+- Logging out in Life mode: the body stays 30 s, unpossessed and killable (`AWowLifeGameMode::Leave`, `EndLinger`, `OnBodyKilled` via a new `AWowGameMode::OnBodyKilled` hook). Health, hunger, thirst and fatigue are kept and restored on reconnect (not after a death). Killed meanwhile: the death penalty is queued and the player comes back evacuated.
+- Supplies locked (`SetSuppliesLocked`) while the backend's items are read for a new body or after a mismatch: no eat, cook or gather.
+- Item changes in their own outbox lane `items:<id>`; the read-back waits only for it; settled entries map back to the character (`KeyOfLane`).
+- Tent: once a night per character (Daily take "tent" by the wake day), needs must be on; water wakes the sleeper; needs tick at the sleep rate while lying down, the rest of the night at the end.
+- Hands busy (plane, deep water, asleep): weapon levels held as they were (`BusyButtons`), so no gun switch; asleep, the server ignores the stick, lean and buttons.
+- Bots only react to attacks (not drowning, hunger or the circle); swim drain uses horizontal speed; prompts hidden while hands are busy; OnSettled unbound in EndPlay.
+
+Files: Player/WowMovementComponent.h/.cpp, Game/WowModes.h/.cpp, Game/WowGameMode.h, Game/WowBackendSubsystem.h/.cpp, Survival/WowVitalsComponent.h/.cpp, Survival/WowInteractable.cpp, Combat/WowWeaponComponent.h/.cpp, Player/WowCharacter.cpp, Player/WowPlayerController.cpp, unreal/README.md.
+
+Tests: rules quick build (g++ -Werror) `140 tests, 7277 checks, 0 failed`. Rules were not changed in this step. The Unreal code has not been compiled anywhere yet.
+
+Known open: everything Unreal-side needs its first compile and a PIE run (two clients) on the Windows PC.
+
+Next: independent review of this fix, then the next Life-mode slice.

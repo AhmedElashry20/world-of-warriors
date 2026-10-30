@@ -121,6 +121,8 @@ public:
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void Logout(AController* Exiting) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
@@ -129,6 +131,11 @@ public:
 	// Server: `C`'s body is leaving (a death, a logout): its gear is kept for its next body, and
 	// what changed in its supplies is sent.
 	void KeepGear(const AController* C);
+	// Server: `C` is leaving the game. Its gear and its state (health, hunger, thirst, fatigue) are
+	// kept, and a living body stays in the world, uncontrolled and killable, for LingerSeconds (a
+	// logout is no escape from a fight or from thirst). True: the body was kept (unpossessed).
+	bool Leave(AController* C);
+	static constexpr double LingerSeconds = 30.0;
 
 	// Where the evacuated come back.
 	UPROPERTY(EditAnywhere, Category = "Wow")
@@ -150,6 +157,12 @@ private:
 		float Vest = 0.f;
 		float Helmet = 0.f;
 		TOptional<Wow::Loadout::Kit> Kit;
+		// The body's state, kept through a logout (not a death: the evacuated are looked after).
+		bool bVitals = false;
+		double Health = 0.0;
+		double Fatigue = 0.0;
+		double Hunger = 0.0;
+		double Thirst = 0.0;
 		Wow::Life::Daily Daily;
 		TArray<FName> TakenToday;
 		int32 TakenDay = -1;
@@ -162,6 +175,18 @@ private:
 		bool bReading = false;
 	};
 	TMap<FString, FKeep> Kept;
+	// Bodies left behind by a logout, by key, and when they go.
+	struct FLinger
+	{
+		TWeakObjectPtr<AWowCharacter> Body;
+		double Until = 0.0;
+	};
+	TMap<FString, FLinger> Lingering;
+	void KeepBody(const FString& Key, const FString& CharacterId, const AWowCharacter* Body);
+	void EndLinger(const FString& Key);
+	// The keep key of an outbox lane ("char:<id>" and "items:<id>" are both the character's).
+	static FString KeyOfLane(const FString& Lane);
+	static FString ItemsLane(const FString& CharacterId) { return TEXT("items:") + CharacterId; }
 	double SyncLeft = 0.0;
 	static constexpr double SyncEvery = 2.0;
 	// The character's key, "char:<id>" (the backend id named at login: the same through a

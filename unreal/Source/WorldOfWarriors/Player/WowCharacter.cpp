@@ -171,11 +171,8 @@ void AWowCharacter::StepWeapon(const FWowInputFrame& InFrame, float DeltaSeconds
 	}
 	// From the plane to the ground the weapon is put away (the same on the server and the owner).
 	FWowInputFrame Frame = InFrame;
-	if (HandsBusy())
-	{
-		Frame.Buttons &= ~Wow::Drop::HandButtons;
-		In.Buttons &= ~Wow::Drop::HandButtons;
-	}
+	In.Buttons = Weapon->BusyButtons(In.Buttons, HandsBusy());
+	Frame.Buttons = In.Buttons;
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	const bool bGrounded = Move ? Move->IsMovingOnGround() : true;
 	Weapon->StepInput(Frame, In, DeltaSeconds, GetVelocity().Size2D() / 100.f, bGrounded, Move && Move->CanSprintNow());

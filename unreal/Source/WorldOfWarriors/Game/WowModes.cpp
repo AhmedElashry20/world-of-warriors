@@ -493,19 +493,112 @@ APawn* AWowLifeGameMode::BodyOf(const FString& Key) const
 	return nullptr;
 }
 
+FString AWowLifeGameMode::KeyOfLane(const FString& Lane)
+{
+	return Lane.StartsWith(TEXT("items:")) ? TEXT("char:") + Lane.RightChop(6) : Lane;
+}
+
 void AWowLifeGameMode::KeepGear(const AController* C)
 {
 	const AWowCharacter* Body = C ? C->GetPawn<AWowCharacter>() : nullptr;
-	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
 	const FString Key = KeyOf(C);
-	if (!V || Key.IsEmpty())
+	if (!Body || !Body->GetVitals() || Key.IsEmpty())
 	{
 		return;
 	}
 	SyncSupplies(C);
+	KeepBody(Key, CharacterIdOf(C), Body);
+}
+
+bool AWowLifeGameMode::Leave(AController* C)
+{
+	AWowCharacter* Body = C ? C->GetPawn<AWowCharacter>() : nullptr;
+	const FString Key = KeyOf(C);
+	KeepGear(C);
+	FKeep* K = Kept.Find(Key);
+	if (!Body || !K || !Body->IsAlive())
+	{
+		return false;
+	}
+	K->bVitals = true;
+	EndLinger(Key);  // (an older one, should there be)
+	Lingering.Add(Key, FLinger{Body, GetWorld()->GetTimeSeconds() + LingerSeconds});
+	C->UnPossess();
+	return true;
+}
+
+void AWowLifeGameMode::EndLinger(const FString& Key)
+{
+	FLinger Gone;
+	if (!Lingering.RemoveAndCopyValue(Key, Gone))
+	{
+		return;
+	}
+	AWowCharacter* Body = Gone.Body.Get();
+	if (!Body)
+	{
+		return;
+	}
+	if (Body->IsAlive())
+	{
+		// What it carries and how it is now (it went on getting hungry) is what the player comes
+		// back with.
+		FKeep* K = Kept.Find(Key);
+		KeepBody(Key, K ? K->CharacterId : FString(), Body);
+	}
+	Body->Destroy();
+}
+
+void AWowLifeGameMode::OnBodyKilled(AWowCharacter* Body, AController* Killer)
+{
+	FString Key;
+	for (const TPair<FString, FLinger>& L : Lingering)
+	{
+		if (L.Value.Body.Get() == Body)
+		{
+			Key = L.Key;
+			break;
+		}
+	}
+	if (Key.IsEmpty())
+	{
+		return;
+	}
+	// Killed while its player was away: a death like any other (the gear kept, the money taken),
+	// and the player comes back evacuated.
+	Lingering.Remove(Key);
+	FKeep* K = Kept.Find(Key);
+	if (!K)
+	{
+		return;
+	}
+	KeepBody(Key, K->CharacterId, Body);
+	K->bVitals = false;
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (Backend && !K->CharacterId.IsEmpty())
+	{
+		Backend->QueueDeathPenalty(NewId(TEXT("death")), K->CharacterId, Body->Rules().DeathMoneyPercent, TEXT("life:death"));
+	}
+}
+
+void AWowLifeGameMode::KeepBody(const FString& Key, const FString& CharacterId, const AWowCharacter* Body)
+{
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	if (!V || Key.IsEmpty())
+	{
+		return;
+	}
 	FKeep& K = Kept.FindOrAdd(Key);
-	K.CharacterId = CharacterIdOf(C);
+	if (!CharacterId.IsEmpty())
+	{
+		K.CharacterId = CharacterId;
+	}
 	K.bBody = true;
+	const Wow::Character& Now = V->GetSheet();
+	K.Health = Now.Health;
+	K.Fatigue = Now.Fatigue;
+	K.Hunger = Now.Hunger;
+	K.Thirst = Now.Thirst;
 	if (UWowWeaponComponent* W = Body->GetWeapon())
 	{
 		if (const Wow::Loadout* L = W->GetLoadout())
@@ -547,6 +640,14 @@ void AWowLifeGameMode::ApplyKeep(const FKeep& K, AWowCharacter* Soldier)
 		Sheet.Supplies[TCHAR_TO_UTF8(*S.Key)] = S.Value;
 	}
 	Sheet.FlaskMl = K.FlaskMl;
+	if (K.bVitals && K.Health > 0.0)
+	{
+		// Back from a logout: as it left (no free meal or healing by reconnecting).
+		Sheet.Health = FMath::Min(K.Health, Wow::Vitals::MaxHealth(Sheet, Soldier->Rules()));
+		Sheet.Fatigue = K.Fatigue;
+		Sheet.Hunger = K.Hunger;
+		Sheet.Thirst = K.Thirst;
+	}
 	V->SetArmour(K.Vest, K.Helmet);
 	V->SetDaily(K.Daily, K.TakenToday, K.TakenDay);
 	V->Changed();
@@ -564,12 +665,15 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	}
 	V->SetNeedsEnabled(true);
 	const FString Key = KeyOf(C);
+	// The body it left behind goes (its state taken first: this one carries on from it).
+	EndLinger(Key);
 	FKeep* Found = Kept.Find(Key);
 	// Back from an evacuation or a reconnect: the gear the last body carried (fed and watered at
 	// the base), the palms already picked today staying picked.
 	if (Found && Found->bBody)
 	{
 		ApplyKeep(*Found, Soldier);
+		Found->bVitals = false;
 	}
 	const FString Id = CharacterIdOf(C);
 	if (Id.IsEmpty())
@@ -585,8 +689,10 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 		return;
 	}
 	// A first body: it carries what the backend holds (its starter kit was given there, at
-	// creation), read once the character's queued changes are in. Nothing until then.
+	// creation), read once the character's queued changes are in. Nothing until then (and nothing
+	// eaten, cooked or gathered: the read would overwrite it).
 	V->GetSheet().Supplies.clear();
+	V->SetSuppliesLocked(true);
 	V->Changed();
 	K.Synced.Reset();
 	K.Written.Reset();
@@ -660,7 +766,7 @@ void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, c
 	}
 	const std::string Key = TCHAR_TO_UTF8(*FString::Printf(TEXT("%s:%s:%d"), *K->CharacterId, *Source.ToString(), Day));
 	const FString Id = FString::Printf(TEXT("gather:%016llx"), static_cast<unsigned long long>(Wow::Math::HashString(Key)));
-	if (Backend->QueueSupplies(Id, K->CharacterId, Out, TEXT("life:gather")) && K->Written.IsSet())
+	if (Backend->QueueSupplies(Id, K->CharacterId, Out, TEXT("life:gather")) && K->Written.IsSet() && K->Synced.Get() == Who)
 	{
 		for (const auto& G : Gained)
 		{
@@ -671,7 +777,8 @@ void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, c
 
 void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EWowSettled How)
 {
-	FKeep* K = Kept.Find(Lane);
+	const FString Key = KeyOfLane(Lane);
+	FKeep* K = Kept.Find(Key);
 	if (!K)
 	{
 		return;
@@ -688,11 +795,18 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 	UE_LOG(LogTemp, Warning, TEXT("Life: %s's supplies differ from the backend (%s); reading them again"), *K->CharacterId, *Id);
 	if (UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr)
 	{
-		Backend->DropLane(Lane, TEXT("sup:"));
+		Backend->DropLane(ItemsLane(K->CharacterId), TEXT("sup:"));
 	}
 	K->Synced.Reset();
 	K->Written.Reset();
 	K->BaselineAt = 0.0;
+	if (const AWowCharacter* Body = Cast<AWowCharacter>(BodyOf(Key)))
+	{
+		if (UWowVitalsComponent* V = Body->GetVitals())
+		{
+			V->SetSuppliesLocked(true);
+		}
+	}
 }
 
 void AWowLifeGameMode::ReadBaselines()
@@ -710,15 +824,16 @@ void AWowLifeGameMode::ReadBaselines()
 		{
 			continue;
 		}
-		// Its queued changes first: the read must see them.
-		if (Backend->HasLane(Pair.Key))
+		// Its queued item changes first: the read must see them.
+		if (Backend->HasLane(ItemsLane(K.CharacterId)))
 		{
 			K.BaselineAt = Now + 1.0;
 			continue;
 		}
 		K.bReading = true;
 		const FString Key = Pair.Key;
-		Backend->LoadItems(K.CharacterId, FWowItemsLoaded::CreateWeakLambda(this, [this, Key](const TOptional<TMap<FString, int32>>& Items) {
+		const FString Lane = ItemsLane(K.CharacterId);
+		Backend->LoadItems(K.CharacterId, FWowItemsLoaded::CreateWeakLambda(this, [this, Key, Lane](const TOptional<TMap<FString, int32>>& Items) {
 			FKeep* Keep = Kept.Find(Key);
 			if (!Keep)
 			{
@@ -726,7 +841,7 @@ void AWowLifeGameMode::ReadBaselines()
 			}
 			Keep->bReading = false;
 			UWowBackendSubsystem* B = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
-			if (!Items.IsSet() || (B && B->HasLane(Key)))
+			if (!Items.IsSet() || (B && B->HasLane(Lane)))
 			{
 				Keep->BaselineAt = GetWorld()->GetTimeSeconds() + (Items.IsSet() ? 1.0 : 5.0);
 				return;
@@ -743,6 +858,7 @@ void AWowLifeGameMode::ReadBaselines()
 			if (UWowVitalsComponent* V = Soldier && Soldier->IsAlive() ? Soldier->GetVitals() : nullptr)
 			{
 				V->GetSheet().Supplies = Have;
+				V->SetSuppliesLocked(false);
 				V->Changed();
 				Keep->Synced = Body;
 			}
@@ -759,6 +875,20 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 {
 	Super::TickPlay(DeltaSeconds);
 	ReadBaselines();
+	// Bodies left behind whose time is up.
+	const double Now = GetWorld()->GetTimeSeconds();
+	TArray<FString> Done;
+	for (const TPair<FString, FLinger>& L : Lingering)
+	{
+		if (!L.Value.Body.IsValid() || Now >= L.Value.Until)
+		{
+			Done.Add(L.Key);
+		}
+	}
+	for (const FString& Key : Done)
+	{
+		EndLinger(Key);
+	}
 	SyncLeft -= DeltaSeconds;
 	if (SyncLeft > 0.0)
 	{
@@ -771,6 +901,15 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 	}
 }
 
+void AWowLifeGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr)
+	{
+		Backend->OnSettled.RemoveAll(this);
+	}
+	Super::EndPlay(Reason);
+}
+
 void AWowLifeGameMode::Logout(AController* Exiting)
 {
 	// (The controller keeps the gear as its body leaves: AWowPlayerController::PawnLeavingGame.)
@@ -780,8 +919,13 @@ void AWowLifeGameMode::Logout(AController* Exiting)
 
 void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
-	// The gear is kept (CLAUDE.md section 4: Life mode's death), and today's takes with it.
+	// The gear is kept (CLAUDE.md section 4: Life mode's death), and today's takes with it; not its
+	// state (evacuated, it is looked after at the base).
 	KeepGear(Victim);
+	if (FKeep* K = Victim ? Kept.Find(KeyOf(Victim)) : nullptr)
+	{
+		K->bVitals = false;
+	}
 	const FString Id = CharacterIdOf(Victim);
 	const AWowCharacter* Body = Victim ? Victim->GetPawn<AWowCharacter>() : nullptr;
 	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;

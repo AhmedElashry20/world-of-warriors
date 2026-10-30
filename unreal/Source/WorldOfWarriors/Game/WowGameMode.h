@@ -72,6 +72,8 @@ protected:
 	virtual void TickPlay(float /*DeltaSeconds*/) {}
 	virtual void SyncModeState() {}
 public:
+	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).
+	virtual void OnBodyKilled(AWowCharacter* /*Body*/, AController* /*Killer*/) {}
 	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.
 	virtual void OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
 		const std::map<std::string, int>& /*After*/) {}

@@ -45,6 +45,20 @@ public:
 	// Metres down to whatever is under the feet (up to 2 km).
 	double HeightOverGround() const;
 
+	// In water deeper than the rules' SwimDepth over the feet (a Water physics volume's surface less
+	// the ground under the body): only then does it swim. Shallower water is walked through.
+	virtual bool IsInWater() const override;
+	virtual void PhysicsVolumeChanged(class APhysicsVolume* NewVolume) override;
+	// Metres of water over the ground under the body (0: none).
+	double WaterDepth() const;
+
+private:
+	// The last depth read and where (the engine asks often in a tick; a replay asks elsewhere).
+	mutable FVector DepthAt = FVector(TNumericLimits<double>::Max());
+	mutable double DepthCached = 0.0;
+
+public:
+
 	// The look's pitch of the move being replayed on the owner after a correction (the saved
 	// move's; the live control rotation is the newest frame's).
 	float ReplayPitch = 0.f;

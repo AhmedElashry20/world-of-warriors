@@ -115,6 +115,9 @@ public:
 	// owning client predicts and sends the frame on.
 	void StepInput(const FWowInputFrame& Frame, const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting);
 
+	// The buttons a soldier whose hands are busy may use (see the .cpp); keeps the weapon levels.
+	uint32 BusyButtons(uint32 Buttons, bool bBusy);
+
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -168,6 +171,7 @@ private:
 	double FrameBudget = 15.0;
 	double LastBudgetTime = 0.0;
 	uint32 LastSeq = 0;
+	uint32 HeldLevels = 0;
 	bool bUseHeld = false;
 	uint32 LocalShots = 0;
 };

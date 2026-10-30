@@ -117,6 +117,10 @@ public:
 	// Server: lies down to sleep (a tent): `Plan` from Wow::Life::PlanSleep. Damage wakes it.
 	void StartSleep(const Wow::Life::SleepPlan& Plan);
 	bool IsSleeping() const { return bSleeping; }
+	// Server: the supplies are waiting for the backend's items (nothing eaten, cooked or gathered
+	// meanwhile: the read would overwrite it).
+	void SetSuppliesLocked(bool bLocked) { bSuppliesLocked = bLocked; }
+	bool AreSuppliesLocked() const { return bSuppliesLocked; }
 	// Whether the body is in deep water (the movement's swimming), as last ticked.
 	bool IsSwimming() const { return bSwimming; }
 
@@ -193,6 +197,8 @@ private:
 	bool bSuppliesDirty = true;
 	double SleepLeft = 0.0;
 	double SleepHours = 0.0;
+	double SleptHours = 0.0;
+	bool bSuppliesLocked = false;
 	double DrownWarnAt = -100.0;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.

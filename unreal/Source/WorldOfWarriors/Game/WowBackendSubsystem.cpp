@@ -211,7 +211,9 @@ bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& 
 	Body->SetStringField(TEXT("kind"), TEXT("loot"));
 	Body->SetStringField(TEXT("reason"), Reason);
 	Body->SetArrayField(TEXT("entries"), Entries);
-	return QueueTransaction(EventId, ToJson(Body), FString(), TEXT("char:") + CharacterId);
+	// A lane of its own: the items' order matters among themselves, and their read-back waits only
+	// for them (not for the character's XP and money).
+	return QueueTransaction(EventId, ToJson(Body), FString(), TEXT("items:") + CharacterId);
 }
 
 bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason)

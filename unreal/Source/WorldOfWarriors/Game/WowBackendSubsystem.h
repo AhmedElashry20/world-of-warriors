@@ -60,7 +60,8 @@ public:
 	// Queues one economy transaction (its JSON, the backend's format) to be sent until the backend
 	// has it. False when that id is already queued or done. `Route`: another path for it (empty: the
 	// economy's transactions).
-	// `Lane` (a character's account, "char:<id>"): its entries reach the backend in the order queued.
+	// `Lane` (a character's account, "char:<id>", or its items, "items:<id>"): its entries reach the
+	// backend in the order queued.
 	bool QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route = FString(), const FString& Lane = FString());
 
 	// Every entry that ends (applied, duplicate, refused, given up).

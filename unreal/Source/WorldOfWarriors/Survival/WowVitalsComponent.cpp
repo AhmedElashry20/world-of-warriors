@@ -91,8 +91,9 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	const double Through = Armour.Absorb(Amount, bHead, bFromWeapon);
 	Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
 	Publish();
-	// A bot that is hit knows where it came from, and its morale falls.
-	if (const AWowCharacter* Mine = Cast<AWowCharacter>(GetOwner()))
+	// A bot that is hit knows where it came from, and its morale falls (an attack, not the water,
+	// the circle or hunger).
+	if (const AWowCharacter* Mine = (bFromWeapon || Instigator) ? Cast<AWowCharacter>(GetOwner()) : nullptr)
 	{
 		if (AWowBotController* Bot = Cast<AWowBotController>(Mine->GetController()))
 		{
@@ -108,6 +109,10 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
 	{
 		Mode->OnSoldierKilled(Me ? Me->GetController() : nullptr, Instigator, bHead, With);
+		if (Me && !Me->GetController())
+		{
+			Mode->OnBodyKilled(Me, Instigator);
+		}
 	}
 	if (Me)
 	{
@@ -138,14 +143,26 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const bool bSprinting = Move && Move->CanSprintNow() && C->GetVelocity().Size2D() > B.RunSpeed * 100.0;
 	const bool bResting = C && C->GetVelocity().Size2D() < 10.0;
 	bSwimming = Move && Move->IsSwimming();
-	// Asleep in a tent: the night passes for this body when the lie-down is over.
+	// Asleep in a tent: the night passes for this body when the lie-down is over. Water wakes it.
+	if (bSleeping && bSwimming)
+	{
+		bSleeping = false;
+		Toast(TEXT("toast.woken"));
+	}
 	if (bSleeping)
 	{
 		SleepLeft -= DeltaTime;
+		// The needs go on while it lies there (at the sleep rate); the rest of the night at the end.
+		const double Hours = Wow::Life::GameHours(DeltaTime, B);
+		if (bNeedsEnabled)
+		{
+			Wow::Needs::Tick(Sheet, Hours, 1.0, GameHour(), true, B);
+		}
+		SleptHours += Hours;
 		if (SleepLeft <= 0.0)
 		{
 			bSleeping = false;
-			Wow::Needs::Sleep(Sheet, SleepHours, B);
+			Wow::Needs::Sleep(Sheet, FMath::Max(0.0, SleepHours - SleptHours), B);
 			Body.Reset(Sheet, B);
 			Toast(TEXT("toast.slept"), NAME_None, FMath::RoundToInt(SleepHours));
 		}
@@ -159,7 +176,7 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// In deep water: stamina goes, the body tires, and with none left it drowns.
 	if (bSwimming && !bSleeping)
 	{
-		const bool bMoving = C->GetVelocity().Size() > 30.0;
+		const bool bMoving = C->GetVelocity().Size2D() > 30.0;
 		const double Drown = Wow::Life::SwimStep(Sheet, Body, bMoving, DeltaTime, B);
 		if (Drown > 0.0)
 		{
@@ -178,7 +195,7 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (bNeedsEnabled)
 	{
 		const double Activity = bSwimming ? B.SwimNeedsMultiplier : (bSprinting ? B.SprintNeedsMultiplier : 1.0);
-		// (Asleep, the night's needs are counted when it ends: Needs::Sleep.)
+		// (Asleep, they were ticked above at the sleep rate.)
 		if (!bSleeping)
 		{
 			Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), Activity, GameHour(), false, B);
@@ -289,6 +306,7 @@ void UWowVitalsComponent::StartSleep(const Wow::Life::SleepPlan& Plan)
 	bSleeping = true;
 	SleepLeft = Plan.RealSeconds;
 	SleepHours = Plan.Hours;
+	SleptHours = 0.0;
 }
 
 void UWowVitalsComponent::NoteTaken(FName Source)
@@ -305,7 +323,7 @@ bool UWowVitalsComponent::MayAsk()
 		return false;
 	}
 	LastAsked = Now;
-	return bHasSheet && Sheet.Health > 0.0 && bNeedsEnabled;
+	return bHasSheet && Sheet.Health > 0.0 && bNeedsEnabled && !bSuppliesLocked && !bSleeping;
 }
 
 void UWowVitalsComponent::Toast(const FString& Key, FName Item, int32 Number) const

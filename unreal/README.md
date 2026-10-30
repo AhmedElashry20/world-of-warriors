@@ -98,7 +98,10 @@ Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one i
   - `AWowWaterSource`: a Well, River or Sea. The first two let you drink your fill and fill the flask; the sea is salt.
   - `AWowGatherSpot`: a DatePalm (3 dates) or the Rations crate (2 raw meat and a bread), once a day per character.
   - `AWowTent`: sleep until morning, when tired or at night. In a shared world this is a 30 s lie-down; then the night's effects apply (see docs/DECISIONS.md). The screen goes dark, the body stays where it lies, and damage wakes it.
-- **Water deeper than the body:** in a Water physics volume it swims at 42% of the run, with no weapon and no sprint. Stamina goes (4 a second moving, 1.5 still), it tires, and with no stamina left it drowns at 6 health a second. Needs run 1.5 times as fast. (The engine starts swimming at about chest depth; the rules' 1.2 m is `SwimDepth` for when the depth is measured.)
+- **Water deeper than the body:** in a Water physics volume deeper than `SwimDepth` (1.2 m, measured from the volume's top to the ground under the feet) it swims at 42% of the run, with no weapon, no sprint and no Use (loot that sinks into deep water can't be picked up there). Stamina goes (4 a second moving, 1.5 still), it tires, and with no stamina left it drowns at 6 health a second. Needs run 1.5 times as fast. Water wakes a sleeper.
+- **The tent:** once a night per character (lying down again does not make another night). While it lies there the needs go on at the sleep rate; the rest of the night is counted when it wakes.
+- **Logging out:** the body stays in the world, uncontrolled and killable, for 30 s; its health, hunger, thirst and fatigue are kept, so a reconnect is no free meal or healing. Killed meanwhile, it is a death like any other (the 20% money, the player comes back evacuated). Reconnecting removes the body left behind.
+- **While the backend's items are read** for a new body, its supplies are locked (nothing eaten, cooked or gathered: the read would overwrite it). Item changes go in their own outbox lane, `items:<id>`, so the read waits only for them.
 - **Death:**
   - The body comes back at a free start tagged `Base`.
   - It keeps its supplies, flask, armour, weapons and rounds, and today's takes (a reconnect too).

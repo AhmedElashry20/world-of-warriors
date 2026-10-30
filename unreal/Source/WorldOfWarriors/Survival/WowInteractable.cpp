@@ -122,7 +122,7 @@ void AWowCampfire::Tick(float DeltaSeconds)
 bool AWowCampfire::Interact(AWowCharacter* Who)
 {
 	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
-	if (!HasAuthority() || !V)
+	if (!HasAuthority() || !V || V->AreSuppliesLocked())
 	{
 		return false;
 	}
@@ -201,7 +201,7 @@ FText AWowWaterSource::Prompt(const AWowCharacter* /*Who*/) const
 bool AWowGatherSpot::Interact(AWowCharacter* Who)
 {
 	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
-	if (!HasAuthority() || !V)
+	if (!HasAuthority() || !V || V->AreSuppliesLocked())
 	{
 		return false;
 	}
@@ -244,7 +244,7 @@ FText AWowGatherSpot::Prompt(const AWowCharacter* Who) const
 bool AWowTent::Interact(AWowCharacter* Who)
 {
 	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
-	if (!HasAuthority() || !V || V->IsSleeping())
+	if (!HasAuthority() || !V || V->IsSleeping() || !V->bNeedsEnabled)
 	{
 		return false;
 	}
@@ -252,6 +252,14 @@ bool AWowTent::Interact(AWowCharacter* Who)
 	if (!Plan.bOk)
 	{
 		Toast(Who, UTF8_TO_TCHAR(Plan.Key.c_str()));
+		return true;
+	}
+	// Once a night (the night is named by the day it ends on): lying down again does not make
+	// another night.
+	const int32 WakeDay = V->GameDay() + (V->GameHour() + Plan.Hours >= 24.0 ? 1 : 0);
+	if (!V->GetDaily().Take("tent", WakeDay))
+	{
+		Toast(Who, TEXT("toast.not_tired"));
 		return true;
 	}
 	V->StartSleep(Plan);

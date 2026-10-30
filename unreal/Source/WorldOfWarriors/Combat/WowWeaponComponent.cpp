@@ -140,6 +140,19 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	ServerInput(Frame);
 }
 
+uint32 UWowWeaponComponent::BusyButtons(uint32 Buttons, bool bBusy)
+{
+	constexpr uint32 Levels = Wow::Input::Secondary | Wow::Input::Weapon2;
+	if (!bBusy)
+	{
+		HeldLevels = Buttons & Levels;
+		return Buttons;
+	}
+	// Hands busy (the plane, deep water, asleep): no hand buttons, and the gun in the hands stays
+	// the one it was (the weapon levels as they were, not a switch).
+	return (Buttons & ~(Wow::Drop::HandButtons | Levels)) | HeldLevels;
+}
+
 void UWowWeaponComponent::ServerInput_Implementation(const FWowInputFrame& Frame)
 {
 	AWowCharacter* S = Soldier();
@@ -162,6 +175,12 @@ void UWowWeaponComponent::ServerInput_Implementation(const FWowInputFrame& Frame
 	{
 		return;
 	}
+	// Asleep: nothing it sent counts (no lean, no move, no buttons).
+	if (S->IsAsleep())
+	{
+		In.Buttons = 0;
+		In.Move = Wow::Vec2();
+	}
 	// The lean is the server's too (it moves the head and shoulders for hits).
 	S->StepLean(In, static_cast<float>(1.0 / AWowCharacter::PoseRate));
 	const UCharacterMovementComponent* Move = S->GetCharacterMovement();
@@ -179,10 +198,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	}
 	// The server's own check, whatever a client sent: no weapon from the plane to the ground.
 	Wow::Input In = InFrame;
-	if (S->HandsBusy())
-	{
-		In.Buttons &= ~Wow::Drop::HandButtons;
-	}
+	In.Buttons = BusyButtons(In.Buttons, S->HandsBusy());
 	if (UWowVitalsComponent* V = S->GetVitals())
 	{
 		Loadout->HpNow = V->GetHealth();
