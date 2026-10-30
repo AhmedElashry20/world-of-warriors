@@ -5546,3 +5546,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the microphone (step 3): Android needs RECORD_AUDIO; on the Mac it would ask the owner for permission;
   - the buttons (step 4): the HUD is the other side's; the owner to be asked.
 - Tests: unit 170/0, NET 73/0 (six new voice checks), OP 48/0, MATCH 32/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Recoil: each weapon kicks in its own pattern, the same every burst
+
+- **Toward Call of Duty's gunplay:** a player learns a weapon's kick and pulls against it.
+- **Before:** each shot's side kick was random (`randf_range(-1, 1) * recoil_side`) plus a steady drift (`recoil_side_bias`). A long burst went its own way each time and was carried to the side limit (4°).
+- **`WeaponSim.pattern_side(data, burst)`:**
+  - the first `PATTERN_STRAIGHT` (3) shots go straight up;
+  - then a swing to one side and back over about 18 shots;
+  - its side, width and pace come from the weapon's id: each weapon its own, the same on the server and every client.
+  - A shot's side kick is now the pattern plus `PATTERN_JITTER` (25%) of randomness. The steady drift is dropped: the pattern takes its place.
+- **Shown:** `docs/shots/recoil_pattern_before_after.png`, the assault rifle, three held bursts of 30, side across and up upward.
+  - Before: three paths drifting apart to the side limit.
+  - After: straight up, a swing aside and back, the three nearly on top of each other.
+  - Made with `tools/recoil_trace.gd` and `tools/plot_recoil.py`.
+- **New unit check `test_weapon.test_recoil_has_a_pattern`:**
+  - the first shots straight up;
+  - then aside past 0.6 and back past the middle;
+  - the same each burst, each weapon its own;
+  - two bursts of 12 end within the jitter of each other.
+- Tests: unit 171/0 (one new), FIRE MODE 11/0, BOT 9/0, NET 73/0, OP 48/0, MATCH 32/0, CITY 258/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS. DOM 6/7 once (the known flaky "enemy bots take a flag on their own"); run again alone three times: 7/0 each.

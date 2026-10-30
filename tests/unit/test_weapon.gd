@@ -96,6 +96,38 @@ func test_ads_tightens_spread_and_takes_time() -> void:
 	check(still.spread(0.0, true, true, 4.6) < still.spread(0.0, true, false, 4.6), "crouching reduces spread")
 
 
+func test_recoil_has_a_pattern() -> void:
+	var rifle: WeaponData = load("res://data/weapons/rifle.tres")
+	var pistol: WeaponData = load("res://data/weapons/pistol.tres")
+	# The first shots go straight up; then the pattern swings aside and back.
+	for b in range(1, WeaponSim.PATTERN_STRAIGHT + 1):
+		check_eq(WeaponSim.pattern_side(rifle, b), 0.0, "shot %d goes straight up" % b)
+	var seq: Array[float] = []
+	for b in range(1, 30):
+		seq.append(WeaponSim.pattern_side(rifle, b))
+	var lo := seq.min() as float
+	var hi := seq.max() as float
+	check(maxf(absf(lo), absf(hi)) > 0.6, "then it swings aside (%.2f .. %.2f)" % [lo, hi])
+	check(lo < -0.1 and hi > 0.1, "and back past the middle (a swing, not a drift)")
+	# The same every burst, and its own for each weapon.
+	check_eq(WeaponSim.pattern_side(rifle, 9), WeaponSim.pattern_side(rifle, 9), "the same pattern each burst")
+	var differs := false
+	for b in range(4, 20):
+		differs = differs or absf(WeaponSim.pattern_side(rifle, b) - WeaponSim.pattern_side(pistol, b)) > 0.05
+	check(differs, "each weapon has its own")
+	# Two bursts of 12 from the same rifle end within the jitter of each other.
+	var ends: Array[float] = []
+	for run in 2:
+		var w := WeaponSim.new(rifle)
+		var input := NetInput.new()
+		input.buttons = NetInput.FIRE
+		for i in 90:
+			input.seq = run * 1000 + i
+			w.step(input, 1.0 / 60.0, 0.0, true, false, 4.0, run * 7919 + i)
+		ends.append(w.recoil.y)
+	check(absf(ends[0] - ends[1]) < rifle.recoil_side * 12.0 * WeaponSim.PATTERN_JITTER, "two bursts land close together (%.2f and %.2f deg)" % [ends[0], ends[1]])
+
+
 func test_recoil_climbs_and_settles() -> void:
 	var w := WeaponSim.new(_rifle())
 	_hold(w, NetInput.FIRE, 0.5)

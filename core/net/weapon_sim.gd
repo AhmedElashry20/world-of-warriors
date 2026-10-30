@@ -119,7 +119,11 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		bloom = minf(bloom + data.spread_per_shot, data.spread_max_bloom)
 		press_spent = not data.automatic
 		var k := lerpf(1.0, data.recoil_ads_factor, ads)
-		var side := rng.randf_range(-1.0, 1.0) * data.recoil_side + data.recoil_side_bias * minf(burst, 10)
+		# Each weapon kicks in its own pattern, the same every burst (as Call of Duty's: a player
+		# learns to pull against it), with a little randomness on top. It was mostly random.
+		# (The pattern takes the place of recoil_side_bias's steady drift, which carried every long
+		# burst to the side limit.)
+		var side := pattern_side(data, burst) * data.recoil_side + rng.randf_range(-1.0, 1.0) * data.recoil_side * PATTERN_JITTER
 		recoil.x = minf(recoil.x + data.recoil_up * k, MAX_RECOIL_UP)
 		recoil.y = clampf(recoil.y + side * k, -MAX_RECOIL_SIDE, MAX_RECOIL_SIDE)
 	if not trigger or ammo <= 0:
@@ -130,6 +134,26 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 	if not trigger:
 		recoil = recoil.lerp(Vector2.ZERO, 1.0 - exp(-data.recoil_recovery * dt))
 	return out
+
+
+## How much of a shot's side kick is random, the rest the weapon's pattern.
+const PATTERN_JITTER := 0.25
+## Shots that go straight up before a pattern swings aside.
+const PATTERN_STRAIGHT := 3
+
+
+## The side kick (in units of recoil_side) of shot `burst` (1: the first) of a burst: none for the
+## first PATTERN_STRAIGHT, then a swing to one side and back over about 18 shots. The side, and
+## how wide and how fast the swing goes, come from the weapon's id, so each weapon has its own
+## pattern, the same on the server and every client.
+static func pattern_side(data: WeaponData, burst: int) -> float:
+	if burst <= PATTERN_STRAIGHT:
+		return 0.0
+	var h := hash(data.id)
+	var sign := 1.0 if h % 2 == 0 else -1.0
+	var width := 0.7 + float((h / 2) % 50) / 100.0
+	var pace := 0.3 + float((h / 100) % 20) / 100.0
+	return sign * width * sin(float(burst - PATTERN_STRAIGHT) * pace)
 
 
 func to_array() -> Array:
