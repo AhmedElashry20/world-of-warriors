@@ -785,6 +785,8 @@ func _buildings() -> void:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled and not great:
 			_crenellate(st, poly, h + PARAPET)
+		if not enter and not walled and not great and kind in ["house", "residential", "commercial", "building", "apartments"]:
+			_break_long_walls(st, faces, poly, h)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
 		# every machine picks the same).
 		var foot := absf(_area(poly))
@@ -2678,6 +2680,101 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 			var tip := Vector3(c.x, top + 0.55, c.y)
 			_tri(st, Vector3(l.x, top, l.y), Vector3(r.x, top, r.y), tip, Color.WHITE)
 			_tri(st, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip, Color.WHITE)
+
+
+## Long street walls broken into houses (OpenStreetMap often draws a whole row of houses as one
+## footprint, and its 30-60 m walls read as one box: the owner, "boxes"): every WALL_BAY metres or
+## so a broad, shallow pier of plaster from the ground to the parapet's top, standing between two
+## windows (as wide as the gap leaves room for, past their open shutters),
+## and between the piers the parapet raised over some of the bays (Najdi teeth on top of it in
+## Riyadh), as each house in a row has its own roof line. Only on walls of WALL_BREAK_MIN metres or
+## more that face open ground. Solid (into `faces`, so built on the server too). Seeded by place.
+const WALL_BREAK_MIN := 11.0
+const WALL_BAY := 7.5
+const PIER_OUT := 0.2
+const RISES := [0.0, 0.0, 0.45, 0.8]
+func _break_long_walls(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, h: float) -> void:
+	var style := String(data.get("style", ""))
+	if not WINDOWS.has(style) or style == "gulf_modern" or h < 3.0:
+		return
+	var w: Array = WINDOWS[style]
+	var spacing := float(w[3])
+	# The gap between two windows' open shutters (see _shutters), less a hand either side.
+	var pier_w := clampf(spacing - 2.0 * float(w[0]) - 0.5, 0.4, 0.9)
+	var n := poly.size()
+	# The door's wall (the longest): no pier in front of the door.
+	var longest := 0
+	for i in n:
+		if poly[i].distance_to(poly[(i + 1) % n]) > poly[longest].distance_to(poly[(longest + 1) % n]):
+			longest = i
+	var top := h + PARAPET
+	var pier_col := Color(_tint.r * 0.95, _tint.g * 0.94, _tint.b * 0.92)
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var edge := a.distance_to(b)
+		if edge < WALL_BREAK_MIN:
+			continue
+		var dir := (b - a) / edge
+		var out := Vector2(dir.y, -dir.x)
+		if _in_building((a + b) * 0.5 + out * 1.2):
+			continue
+		# The facade's windows sit at (k + 0.5) / count of the wall (see _facade): the piers go in
+		# the gaps between them, every `every` gaps.
+		var count := floori((edge - 1.0) / spacing)
+		if count < 2:
+			continue
+		var every := maxi(1, roundi(WALL_BAY / (edge / count)))
+		var cuts: Array[float] = [0.0]
+		for g in range(every, count, every):
+			var t := float(g) / count * edge
+			if i == longest and absf(t - edge * 0.5) < 1.6:
+				continue
+			cuts.append(t)
+		cuts.append(edge)
+		if cuts.size() < 3:
+			continue
+		# Each bay's parapet rise.
+		var rise: Array[float] = []
+		for s in cuts.size() - 1:
+			var m := a + dir * ((cuts[s] + cuts[s + 1]) * 0.5)
+			rise.append(RISES[posmod(hash(Vector2i(roundi(m.x * 2.0), roundi(m.y * 2.0))), RISES.size())])
+		for s in cuts.size() - 1:
+			if rise[s] <= 0.0:
+				continue
+			# The raised parapet: a cap a little proud of the wall, over the parapet's thickness.
+			var t0 := cuts[s] + (pier_w * 0.5 if s > 0 else 0.0)
+			var t1 := cuts[s + 1] - (pier_w * 0.5 if s < cuts.size() - 2 else 0.0)
+			_wall_box(st, faces, a + dir * t0, a + dir * t1, out, -0.27, 0.04, top - 0.25, top + rise[s], Color.WHITE)
+			if st and style == "najdi":
+				var len := t1 - t0
+				var teeth := floori(len / 0.9)
+				for k in teeth:
+					var c := a + dir * (t0 + (k + 0.5) / teeth * len) + out * 0.04
+					var l := c - dir * 0.28
+					var r := c + dir * 0.28
+					var tip := Vector3(c.x, top + rise[s] + 0.55, c.y)
+					_tri(st, Vector3(l.x, top + rise[s], l.y), Vector3(r.x, top + rise[s], r.y), tip, Color.WHITE)
+					_tri(st, Vector3(r.x, top + rise[s], r.y), Vector3(l.x, top + rise[s], l.y), tip, Color.WHITE)
+		# The piers, up to the top of the higher of the two bays they stand between.
+		for s in range(1, cuts.size() - 1):
+			var c := a + dir * cuts[s]
+			var y1 := top + maxf(rise[s - 1], rise[s])
+			_wall_box(st, faces, c - dir * pier_w * 0.5, c + dir * pier_w * 0.5, out, 0.0, PIER_OUT, 0.0, y1, pier_col)
+
+
+## A box along a wall from `p` to `q` (on the wall's line), from `back` to `front` metres out
+## from it and `y0` to `y1` high: its front, ends and top (the back and bottom are in the wall).
+func _wall_box(st: SurfaceTool, faces: PackedVector3Array, p: Vector2, q: Vector2, out: Vector2, back: float, front: float, y0: float, y1: float, col: Color) -> void:
+	var pf := p + out * front
+	var qf := q + out * front
+	var pb := p + out * back
+	var qb := q + out * back
+	# Wound as _extrude's walls (counter-clockwise footprint, p to q along it, faces out).
+	_quad(st, faces, Vector3(pf.x, y0, pf.y), Vector3(qf.x, y0, qf.y), Vector3(qf.x, y1, qf.y), Vector3(pf.x, y1, pf.y), col)
+	_quad(st, faces, Vector3(qf.x, y0, qf.y), Vector3(qb.x, y0, qb.y), Vector3(qb.x, y1, qb.y), Vector3(qf.x, y1, qf.y), col)
+	_quad(st, faces, Vector3(pb.x, y0, pb.y), Vector3(pf.x, y0, pf.y), Vector3(pf.x, y1, pf.y), Vector3(pb.x, y1, pb.y), col)
+	_quad(st, faces, Vector3(pf.x, y1, pf.y), Vector3(qf.x, y1, qf.y), Vector3(qb.x, y1, qb.y), Vector3(pb.x, y1, pb.y), col)
 
 
 ## An open house's door: its wooden leaf swung back inside against the wall, and a pale frame round
