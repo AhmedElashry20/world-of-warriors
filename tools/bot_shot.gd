@@ -5,6 +5,8 @@ extends Node
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=1 --wow-bot-shots=<dir>
 ## With --wow-bot-smoke: the bot is not blinded, and stands 24 m off at 40 health with a smoke
 ## (the player kept alive): shot once its smoke cloud is up between them, and again 3 s later.
+## With --wow-bot-flash: the player hides behind a wall 12 m from the bot, which has no frag and a
+## stun grenade: shot from above and to the side as it goes off, and 2 s after (the bot coming on).
 
 
 func _ready() -> void:
@@ -32,6 +34,9 @@ func _run() -> void:
 		f.yaw = atan2(-to.x, -to.z)
 		f.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		return f
+	if GameState.cli.has("bot-flash"):
+		await _flash_shots(r, me, brain, dir)
+		return
 	if GameState.cli.has("bot-smoke"):
 		await _smoke_shots(r, me, brain, spot, dir)
 		return
@@ -70,4 +75,61 @@ func _smoke_shots(r: Node, me: NetPlayer, brain: Variant, spot: Vector3, dir: St
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join("bot_smoke_2.png"))
 	print("BOT smoke: cloud %s, %.1f s after the start; the bot healing %.1f s left, hp %.0f" % ["up" if not r.smokes.is_empty() else "none", t, brain.body.loadout.heal_left, brain.body.hp])
+	get_tree().quit()
+
+
+func _flash_shots(r: Node, me: NetPlayer, brain: Variant, dir: String) -> void:
+	# (Past the bots' grace for a player just spawned.)
+	await get_tree().create_timer(4.0).timeout
+	var ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
+	me.global_position = ground.call(-50.0, 45.0)
+	brain.body.global_position = ground.call(-50.0, 33.0)
+	brain.body.loadout.grenades = 0
+	brain.body.loadout.flashes = 1
+	brain._grenade_wait = 0.0
+	var keep := func() -> void: me.hp = me.MAX_HP
+	get_tree().physics_frame.connect(keep)
+	brain.hear_report(me.global_position)
+	var t := 0.0
+	while brain.state != 2 and t < 6.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(8.0, 3.0, 0.4)
+	shape.shape = box
+	wall.add_child(shape)
+	var look := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = box.size
+	look.mesh = bm
+	wall.add_child(look)
+	r.add_child(wall)
+	wall.global_position = me.global_position + Vector3(0, 1.5, -2.5)
+	# A camera over the scene, to the side: the bot, the wall and the player in one view.
+	var cam := Camera3D.new()
+	r.add_child(cam)
+	cam.global_position = Vector3(-36.0, 11.0, 39.0)
+	cam.look_at(Vector3(-50.0, 0.5, 39.0))
+	cam.current = true
+	var thrown := false
+	t = 0.0
+	while t < 10.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var live := false
+		for gid in r._grenades:
+			if r._grenades[gid]["owner"] < 0 and r._grenades[gid]["flash"]:
+				live = true
+		if live:
+			thrown = true
+		elif thrown:
+			break
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join("bot_flash_1.png"))
+	await get_tree().create_timer(2.0).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join("bot_flash_2.png"))
+	print("BOT flash: thrown %s; the bot %.1f m off now, blinded %.1f s" % [thrown, brain.body.global_position.distance_to(me.global_position), brain._blind_left])
 	get_tree().quit()

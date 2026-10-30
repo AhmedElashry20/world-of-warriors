@@ -5813,3 +5813,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **The BOT check:** the bot heals behind the cloud: 4.6 m beyond it from the player, 0.6 m off the line.
 - **Shot:** `docs/shots/smoke_hides_bot_before_after.png`, the bot healing 4.5 s after its cloud. Left, before: the bot plain to see in front of the cloud's gap. Right, after: hidden behind it.
 - Tests: unit 179/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 19/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Bots flash and push (Call of Duty's)
+
+- **Before:** bots carried a stun grenade and never used it.
+- **`BotBrain`:**
+  - when: with the enemy hidden 5-18 m off (`FLASH_NEAR`, `FLASH_FAR`), a bot with a stun grenade throws it there; always with no frag left, else `FLASH_SHARE` (40%) of the time. Cooked like a frag to go off on landing, lobbed over cover if the low way is blocked;
+  - then: it keeps its back to it until it goes off (`_look_away_left`) and rushes, sprinting, where the enemy was for `RUSH` (3 s), fighting as soon as the enemy shows.
+- **What the first tries found:**
+  - the look-away was timed by the flight; a lob over cover flies longer than its fuse (3.7 s against 3.5), so the bot was still looking away 1.5 s after the flash and never rushed. It is now the fuse left after the cooking, plus 0.2 s;
+  - the checks after it had picked up its leftovers. Each part now starts clean: no stun grenade in the frag check, the flash timers reset before the smoke check.
+- **New BOT checks** (the player behind a wall 12 m off, the bot with no frag and one stun grenade):
+  - the stun grenade is thrown;
+  - the bot is blinded only 0.6 s by it (its back turned);
+  - it is 4.9 m closer two seconds after it went off.
+- **Shot:** `docs/shots/bot_flash_push.png` (`tools/bot_shot.gd --wow-bot-flash`, a camera above and to the side). Left, the flash going off over the wall the player hides behind, the bot back at its place. Right, two seconds later, the bot at the wall, 3.1 m from the player.
+- Tests: unit 179/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0 (three new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

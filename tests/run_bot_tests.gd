@@ -78,6 +78,8 @@ func _run() -> void:
 	me.global_position = ground.call(-50.0, 45.0)
 	brain.body.global_position = ground.call(-50.0, 29.0)
 	brain._grenade_wait = 0.0
+	# (A frag, not a stun grenade: see the flash check further on.)
+	brain.body.loadout.flashes = 0
 	var fighting := await _wait_until(func() -> bool: return brain.state == 2, 6.0)
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -134,6 +136,57 @@ func _run() -> void:
 	await _seconds(0.5)
 	check(brain.body.loadout.heal_left <= 0.0, "not below %.0f health: no healing" % brain.HEAL_BELOW)
 
+	# Flash and push: the player hides behind a wall 12 m from a fighting bot that has no frag and
+	# one stun grenade: the bot throws it there, keeps its back to it (barely blinded itself), then
+	# comes on.
+	brain.state = 0
+	brain.target = null
+	brain._blind_left = 0.0
+	brain._grenade_wait = 0.0
+	brain.body.hp = brain.body.MAX_HP
+	brain.body.loadout.heal_left = 0.0
+	brain.body.loadout.grenades = 0
+	brain.body.loadout.flashes = 1
+	brain._look_away_left = 0.0
+	brain._rush_left = 0.0
+	brain._hide_at = Vector3.INF
+	var keep3 := func() -> void:
+		me.hp = me.MAX_HP
+	physics_frame.connect(keep3)
+	me.global_position = ground.call(-50.0, 45.0)
+	brain.body.global_position = ground.call(-50.0, 33.0)
+	# Told where the player is (a teammate's report), so it turns to look.
+	brain.hear_report(me.global_position)
+	var fought := await _wait_until(func() -> bool: return brain.state == 2, 6.0)
+	var wall2 := StaticBody3D.new()
+	var shape2 := CollisionShape3D.new()
+	var box2 := BoxShape3D.new()
+	box2.size = Vector3(8.0, 3.0, 0.4)
+	shape2.shape = box2
+	wall2.add_child(shape2)
+	_server.add_child(wall2)
+	wall2.global_position = me.global_position + Vector3(0, 1.5, -2.5)
+	var flash_at := [Vector3.INF, 0.0]
+	var flashed := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["flash"]:
+				flash_at[1] = brain.body.global_position.distance_to(me.global_position)
+				return true
+		return false, 8.0)
+	check(fought and flashed, "a player hiding behind a wall 12 m off gets a stun grenade from a bot with no frag")
+	var popped := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["flash"]:
+				return false
+		return true, 6.0)
+	check(popped and brain._blind_left < 1.5, "it looks away: blinded %.1f s by its own flash" % brain._blind_left)
+	await _seconds(2.0)
+	var closer: float = float(flash_at[1]) - brain.body.global_position.distance_to(me.global_position)
+	check(closer > 2.5, "then comes on: %.1f m closer two seconds after it went off" % closer)
+	physics_frame.disconnect(keep3)
+	wall2.queue_free()
+	brain.body.loadout.grenades = 2
+
 	# Smoke before healing: a bot at 40 health fighting the player 24 m off, with a smoke and a
 	# bandage, lobs the smoke between them, then heals behind it. (The player is kept on their feet; the bot's own health is held at 40 until the
 	# smoke is out, so its shots' trade does not decide the test.)
@@ -142,6 +195,9 @@ func _run() -> void:
 	brain.state = 0
 	brain.target = null
 	brain._smoke_wait = 0.0
+	brain._look_away_left = 0.0
+	brain._rush_left = 0.0
+	brain.body.loadout.heal_left = 0.0
 	brain.body.loadout.smokes = 1
 	brain.body.loadout.bandages = 2
 	var keep2 := func() -> void:

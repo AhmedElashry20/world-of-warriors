@@ -42,6 +42,14 @@ const PEEK_HEIGHT := 1.55
 ## Grenades: thrown at a player hidden for this long, within this distance band, at most this
 ## often (seconds, random within the range); and the distance a live grenade is fled from.
 const GRENADE_HIDDEN := 1.0
+## Call of Duty's flash and push: with the enemy hidden FLASH_NEAR-FLASH_FAR metres off, a bot with
+## a stun grenade throws it there (always with no frag left, else FLASH_SHARE of the time), turns
+## its back until it goes off (not to blind itself), then rushes where the enemy was for RUSH
+## seconds, while they cannot see.
+const FLASH_NEAR := 5.0
+const FLASH_FAR := 18.0
+const FLASH_SHARE := 0.4
+const RUSH := 3.0
 const GRENADE_NEAR := 8.0
 const GRENADE_FAR := 32.0
 const GRENADE_EVERY := Vector2(9.0, 16.0)
@@ -125,6 +133,11 @@ var _grenade_wait := 0.0
 var _smoke_wait := 0.0
 ## The throw under way is a smoke (SMOKE held with GRENADE).
 var _throw_smoke := false
+## The throw under way is a stun grenade (FLASH held with GRENADE); after it, seconds to look away
+## (until it goes off) and then to rush.
+var _throw_flash := false
+var _look_away_left := 0.0
+var _rush_left := 0.0
 ## Where to hide behind the smoke just thrown (INF: nowhere), and for how much longer.
 var _hide_at := Vector3.INF
 var _hide_left := 0.0
@@ -192,6 +205,9 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		target = null
 		_throw_cook = -1.0
 		_throw_smoke = false
+		_throw_flash = false
+		_look_away_left = 0.0
+		_rush_left = 0.0
 		return f
 	# Bots never run dry over a long fight.
 	if body.weapon.reserve < body.weapon.data.magazine:
@@ -206,6 +222,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	if flee != Vector3.INF:
 		_throw_cook = -1.0
 		_throw_smoke = false
+		_throw_flash = false
 		_crouch = false
 		f.move = _move_towards(flee, dt)
 		_turn_towards(Vector3(flee.x, body.eye_position().y, flee.z), dt, true)
@@ -219,6 +236,25 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	if (body.loadout.heal_left > 0.0 and not _visible) or _wants_heal():
 		_hide_at = Vector3.INF
 		return _heal_step(dt, f)
+	# After a flash: back turned until it goes off, then the rush (fighting if the enemy shows).
+	if _look_away_left > 0.0:
+		_look_away_left -= dt
+		var me := body.eye_position()
+		_turn_towards(me + (me - last_known) * Vector3(1, 0, 1), dt, false)
+		f.yaw = _yaw
+		f.pitch = _pitch
+		return f
+	if _rush_left > 0.0:
+		_rush_left -= dt
+		if state != State.COMBAT or _visible:
+			_rush_left = 0.0
+		else:
+			f.move = _move_towards(last_known, dt)
+			_turn_towards(Vector3(last_known.x, body.eye_position().y, last_known.z), dt, true)
+			f.yaw = _yaw
+			f.pitch = _pitch
+			f.buttons = NetInput.SPRINT
+			return f
 	if _hide_at != Vector3.INF:
 		_hide_left -= dt
 		if _hide_left <= 0.0 or body.hp >= HEAL_BELOW:
@@ -408,10 +444,13 @@ func _heal_step(dt: float, f: NetInput) -> NetInput:
 func _wants_grenade() -> bool:
 	if state != State.COMBAT or _visible or _unseen_for < GRENADE_HIDDEN or _grenade_wait > 0.0:
 		return false
-	if body.loadout.grenades <= 0 or body.loadout.is_busy():
+	if body.loadout.is_busy():
 		return false
 	var d := body.global_position.distance_to(last_known)
-	if d < GRENADE_NEAR or d > GRENADE_FAR:
+	var lo := body.loadout
+	var flash := lo.flashes > 0 and d >= FLASH_NEAR and d <= FLASH_FAR \
+		and (lo.grenades <= 0 or d < GRENADE_NEAR or _rng.randf() < FLASH_SHARE)
+	if not flash and (lo.grenades <= 0 or d < GRENADE_NEAR or d > GRENADE_FAR):
 		return false
 	_grenade_wait = _rng.randf_range(GRENADE_EVERY.x, GRENADE_EVERY.y)
 	var from := body.eye_position()
@@ -431,6 +470,11 @@ func _wants_grenade() -> bool:
 	# Cooked so that it goes off soon after landing (no time to throw it back or run).
 	_throw_cook = clampf(GrenadeSim.FUSE - aim.y - 0.7, 0.05, 2.2)
 	_throw_smoke = false
+	_throw_flash = flash
+	# (Looked away from the throw until it goes off: what is left of its fuse after the cooking,
+	# and a little. Not its flight: a lob over cover flies longer than the fuse, and the bot
+	# turned back 1.5 s after the flash.)
+	_look_away_left = GrenadeSim.FUSE - _throw_cook + 0.2 if flash else 0.0
 	return true
 
 
@@ -459,11 +503,14 @@ func _throw_step(dt: float, f: NetInput) -> NetInput:
 	if facing or body.loadout.cook > 0.0:
 		_throw_cook -= dt
 		if _throw_cook > 0.0:
-			f.buttons = NetInput.GRENADE | (NetInput.SMOKE if _throw_smoke else 0)
+			f.buttons = NetInput.GRENADE | (NetInput.SMOKE if _throw_smoke else 0) | (NetInput.FLASH if _throw_flash else 0)
 		else:
 			# Released: the throw leaves this tick.
 			_throw_cook = -1.0
 			_throw_smoke = false
+			if _throw_flash:
+				_rush_left = RUSH
+			_throw_flash = false
 	return f
 
 
