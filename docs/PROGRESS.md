@@ -5501,3 +5501,11 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Cars** (`scenes/range/car_model.gd`): the sedan's body and glasshouse and the pickup's nose and cab lofted through rounded sections (`_sections`, `_loft`) instead of the side profile drawn straight across: rounded corners in plan, sides curving in towards the top, arches over the wheels with dark wells; wheels with a tyre shoulder, a recessed rim with five spokes and a hub; lights set in from the rounded corners. `tools/car_preview.gd`.
 - **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
 - **Known:** the cars are rounder but still read as toys; procedural shapes have a ceiling. Next: real models (see docs/ASSET_PLAN.md).
+
+### Oct 30 — Graphics side: water and fire made in code
+
+- **Water** (`scenes/maps/water.gdshader`, `MapKit.water()`, used by `CityMap._water()`): two sets of small waves drifting different ways (noise normal maps made in code, no image files), Fresnel sky reflection, deep colour looking down and a lighter greener one across, sun glint. Works under gl_compatibility. Was one flat teal colour.
+- **Fire** (`FX.flame_texture()`, `FX.smoke_texture()`, `FX.flame_mesh()`, `FX.smoke_mesh()`; `Campfire`): flame and smoke flipbooks made in code; flames now play a tongue-of-fire flipbook (faint each, added together, orange with a hot core) instead of soft round glows; smoke billows from a noise flipbook, lit, rotating.
+- `tools/fx_preview.gd`: water and fire alone, far and close up.
+- Tests (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed.
+- The grenade's fireball in `RangeFX` still uses the soft puff (not changed here).

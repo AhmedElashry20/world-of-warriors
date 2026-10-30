@@ -42,20 +42,26 @@ func _ready() -> void:
 		add_child(stick)
 
 	_flames = CPUParticles3D.new()
-	_flames.amount = 48
+	_flames.amount = 30
 	_flames.lifetime = 0.8
 	_flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_flames.emission_sphere_radius = 0.2
+	_flames.emission_sphere_radius = 0.28
 	_flames.direction = Vector3.UP
-	_flames.spread = 12.0
+	_flames.spread = 18.0
 	_flames.initial_velocity_min = 0.5
 	_flames.initial_velocity_max = 1.1
 	_flames.gravity = Vector3(0, 1.0, 0)
 	_flames.scale_amount_min = 0.7
 	_flames.scale_amount_max = 1.2
 	_flames.scale_amount_curve = FX.curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 0.1)])
-	_flames.color_ramp = FX.ramp([Color(1, 0.95, 0.6, 1), Color(1, 0.55, 0.12, 0.9), Color(0.7, 0.12, 0.02, 0.0)])
-	_flames.mesh = FX.sprite_mesh(Vector2(0.45, 0.55), true)
+	# (Drawn added together, so each flame faint: at full strength they piled into a white column.)
+	_flames.color_ramp = FX.ramp([Color(1, 0.78, 0.4, 0.5), Color(1, 0.5, 0.14, 0.42), Color(0.65, 0.12, 0.02, 0.0)])
+	# Licking flames from a flipbook (FX.flame_texture), each playing it once over its life.
+	_flames.mesh = FX.flame_mesh(Vector2(0.38, 0.6))
+	_flames.anim_speed_min = 1.0
+	_flames.anim_speed_max = 1.0
+	_flames.angle_min = -12.0
+	_flames.angle_max = 12.0
 	_flames.position.y = 0.22
 	add_child(_flames)
 
@@ -70,7 +76,12 @@ func _ready() -> void:
 	_smoke.initial_velocity_max = 0.9
 	_smoke.scale_amount_curve = FX.curve([Vector2(0, 0.4), Vector2(1, 2.4)])
 	_smoke.color_ramp = FX.ramp([Color(0.35, 0.33, 0.3, 0.0), Color(0.35, 0.33, 0.31, 0.35), Color(0.5, 0.48, 0.45, 0.0)])
-	_smoke.mesh = FX.sprite_mesh(Vector2(0.7, 0.7), false)
+	_smoke.mesh = FX.smoke_mesh(Vector2(0.8, 0.8))
+	_smoke.anim_offset_max = 1.0
+	_smoke.angle_min = -180.0
+	_smoke.angle_max = 180.0
+	_smoke.angular_velocity_min = -20.0
+	_smoke.angular_velocity_max = 20.0
 	_smoke.position.y = 0.9
 	_smoke.local_coords = false
 	add_child(_smoke)

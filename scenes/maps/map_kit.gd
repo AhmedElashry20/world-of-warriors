@@ -415,3 +415,28 @@ static func _tuft_texture(seed_value: int) -> ImageTexture:
 					img.set_pixel(xx, py, c)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static var _water: ShaderMaterial
+## The water's material (scenes/maps/water.gdshader) with its two wave normal maps made here from
+## noise (seamless, cached): no image files.
+static func water() -> ShaderMaterial:
+	if _water:
+		return _water
+	_water = ShaderMaterial.new()
+	_water.shader = load("res://scenes/maps/water.gdshader")
+	for pair: Array in [["wave_a", 0.03, 31], ["wave_b", 0.06, 47]]:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = pair[1]
+		n.fractal_octaves = 3
+		n.seed = pair[2]
+		var t := NoiseTexture2D.new()
+		t.width = 256
+		t.height = 256
+		t.seamless = true
+		t.as_normal_map = true
+		t.bump_strength = 6.0
+		t.noise = n
+		_water.set_shader_parameter(pair[0], t)
+	return _water
