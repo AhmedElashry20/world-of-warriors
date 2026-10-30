@@ -2598,3 +2598,51 @@ msgstr "قنبلة صوت وضوء"
 msgctxt "WowStrings,settings.voice_mic"
 msgid "Voice chat microphone (hold Y: team, U: everyone)"
 msgstr "مايك الكلام بالصوت (اضغط Y مع الاستمرار: الفريق، U: الكل)"
+
+msgctxt "WowStrings,prompt.job_take"
+msgid "Take a parcel to {item} (pay {n})"
+msgstr "استلم طردًا لتوصيله إلى {item} (الأجر {n})"
+
+msgctxt "WowStrings,prompt.job_deliver"
+msgid "Hand over the parcel"
+msgstr "سلّم الطرد"
+
+msgctxt "WowStrings,toast.job_taken"
+msgid "Take the parcel to {item}: {hours} hours"
+msgstr "وصّل الطرد إلى {item} خلال {hours} ساعات"
+
+msgctxt "WowStrings,toast.job_paid"
+msgid "Delivered: +{n}"
+msgstr "تم التسليم: +{n}"
+
+msgctxt "WowStrings,toast.job_expired"
+msgid "Too late: the delivery is cancelled"
+msgstr "تأخرت: أُلغيت التوصيلة"
+
+msgctxt "WowStrings,toast.job_busy"
+msgid "You are already carrying a parcel"
+msgstr "معك طرد بالفعل"
+
+msgctxt "WowStrings,toast.job_none_today"
+msgid "No more deliveries today"
+msgstr "لا توصيلات أخرى اليوم"
+
+msgctxt "WowStrings,toast.job_lost"
+msgid "The parcel was lost"
+msgstr "ضاع الطرد"
+
+msgctxt "WowStrings,hud.job"
+msgid "Parcel to {item}: {hours} h left"
+msgstr "الطرد إلى {item}: باقٍ {hours} س"
+
+msgctxt "WowStrings,place.camp"
+msgid "the camp"
+msgstr "المعسكر"
+
+msgctxt "WowStrings,place.village"
+msgid "the village"
+msgstr "القرية"
+
+msgctxt "WowStrings,place.oasis"
+msgid "the oasis"
+msgstr "الواحة"

@@ -243,3 +243,18 @@ def test_starter_kit_made_good_once(client, db_url):
     assert client.get(f"/v1/accounts/char:{cid}").json()["items"] == rules.STARTER_SUPPLIES
     client.get(f"/v1/characters/{cid}")
     assert client.get(f"/v1/accounts/char:{cid}").json()["items"] == rules.STARTER_SUPPLIES, "never twice"
+
+
+def test_delivery_job_paid_once(client):
+    # Life mode's delivery: the game sends the pay and the experience under the run's id
+    # ("job:<32 hex>", and "xp:" before it), retried until the backend has them: paid once.
+    _, r = create_character(client, name="Saad")
+    cid, acc = r.json()["id"], r.json()["account"]
+    run = "job:" + "0123456789abcdef" * 2
+    pay = {"id": run, "kind": "reward", "reason": "life:" + run, "entries": [{"account": acc, "money": 120.0}]}
+    xp = {"id": "xp:" + run, "xp": 60.0, "reason": "life:" + run}
+    for _ in range(2):
+        assert client.post("/v1/economy/transactions", json=pay).status_code == 200
+        assert client.post(f"/v1/characters/{cid}/xp", json=xp).status_code == 200
+    assert client.get(f"/v1/accounts/{acc}").json()["balance"] == 120
+    assert client.get(f"/v1/characters/{cid}").json()["xp"] == 60

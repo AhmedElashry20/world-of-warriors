@@ -648,3 +648,15 @@ item.frag,Frag grenade,قنبلة شظايا
 item.smoke,Smoke grenade,قنبلة دخان
 item.flash,Flash grenade,قنبلة صوت وضوء
 settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)",مايك الكلام بالصوت (اضغط Y مع الاستمرار: الفريق، U: الكل)
+prompt.job_take,Take a parcel to {item} (pay {n}),استلم طردًا لتوصيله إلى {item} (الأجر {n})
+prompt.job_deliver,Hand over the parcel,سلّم الطرد
+toast.job_taken,Take the parcel to {item}: {hours} hours,وصّل الطرد إلى {item} خلال {hours} ساعات
+toast.job_paid,Delivered: +{n},تم التسليم: +{n}
+toast.job_expired,Too late: the delivery is cancelled,تأخرت: أُلغيت التوصيلة
+toast.job_busy,You are already carrying a parcel,معك طرد بالفعل
+toast.job_none_today,No more deliveries today,لا توصيلات أخرى اليوم
+toast.job_lost,The parcel was lost,ضاع الطرد
+hud.job,Parcel to {item}: {hours} h left,الطرد إلى {item}: باقٍ {hours} س
+place.camp,the camp,المعسكر
+place.village,the village,القرية
+place.oasis,the oasis,الواحة

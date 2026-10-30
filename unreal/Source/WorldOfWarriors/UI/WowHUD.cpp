@@ -234,7 +234,16 @@ namespace
 				FText::AsNumber(FMath::RoundToInt(V->GetHunger())), Str(TEXT("hud.thirst")), FText::AsNumber(FMath::RoundToInt(V->GetThirst())),
 				Str(TEXT("hud.fatigue")), FText::AsNumber(FMath::RoundToInt(V->GetFatigue())),
 				FText::AsNumber(FMath::RoundToInt(V->GetFlaskMl())), Str(TEXT("unit.ml")));
-			return V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, Str(TEXT("hud.swimming"))) : Line;
+			const FText Wet = V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, Str(TEXT("hud.swimming"))) : Line;
+			// A parcel carried: where to and the in-game hours left.
+			if (V->GetJobTo().IsNone())
+			{
+				return Wet;
+			}
+			FFormatNamedArguments Args;
+			Args.Add(TEXT("item"), Str(*(TEXT("place.") + V->GetJobTo().ToString())));
+			Args.Add(TEXT("hours"), FText::AsNumber(FMath::Max(0, FMath::CeilToInt(V->GetJobDeadline() - V->ClockHours()))));
+			return FText::Format(INVTEXT("{0}\n{1}"), Wet, FText::Format(Str(TEXT("hud.job")), Args));
 		}
 
 		FText PromptText() const

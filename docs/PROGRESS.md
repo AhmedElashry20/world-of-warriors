@@ -6086,3 +6086,24 @@ Tests: rules quick build (g++ -Werror) `140 tests, 7277 checks, 0 failed`. Rules
 Known open: everything Unreal-side needs its first compile and a PIE run (two clients) on the Windows PC.
 
 Next: independent review of this fix, then the next Life-mode slice.
+
+### 2026-10-30 — Review fixes (5c04ae3) and the first Life job: deliveries
+
+Review of 9c8698b fixed in 5c04ae3: kept supplies only from a body holding the backend's items (a locked first body could wipe them through the lingering path); a reconnect within 30 s takes the same body back; falling into deep water swims; the depth uses the new volume and ignores the water; no jump or crouch asleep even from a modified client; the outbox moves an older run's item entries to `items:<id>` (`Outbox::MoveLanes`, tested). DECISIONS: logging out of the shared world, with its single-server limit.
+
+Deliveries (new):
+- Rules `Wow::Jobs` (Rules/WowJobs.h/.cpp): `Def`, `Valid`, `Offer` (a point's jobs in turn by day and done count), `Run` (Take / Deliver / Check / Lose), one parcel at a time, its weight in the load (`Character::JobKg`), late = cancelled, a death loses it, `Balance::JobsPerDay` 8.
+- Data: `data/life/jobs.json` → `Content/Data/Jobs.csv` (make_data.py) → `FWowJobRow` (Data/WowJobRow.h). Balance asset regenerated (102 fields).
+- Unreal: `AWowJobPoint` (take / hand over, prompt worked out on the owner from the same table), the run in `UWowVitalsComponent` (owner-only replication of destination, deadline, done today; deadline checked each tick; lost on death), kept through a logout (`FKeep::Job`), paid by `AWowLifeGameMode::OnJobDelivered`: money `job:<guid>` and XP `xp:job:<guid>`, retried by the outbox, never twice. HUD line: destination and hours left.
+- Strings (en/ar): prompt.job_take, prompt.job_deliver, toast.job_*, hud.job, place.camp/village/oasis.
+
+Tests (real output):
+- `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `144 tests, 7317 checks, 0 failed`; `unity build: clean`.
+- `python3 -m pytest backend/tests -q`: `30 passed` (new: test_delivery_job_paid_once).
+- make_data.py --check and gen_balance_asset.py --check: up to date.
+- Godot test bed: `166 tests, 5 failed assertions`, the same voice scripts as before (not from this work).
+- The Unreal code is still not compiled anywhere.
+
+Owner: in the level, place job points named camp, village and oasis, and import Jobs.csv as a FWowJobRow table.
+
+Next: independent review of the delivery job.

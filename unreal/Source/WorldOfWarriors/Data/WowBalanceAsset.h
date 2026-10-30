@@ -273,6 +273,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "The hour a world starts at")
 	float StartHour = 8.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Jobs")
+	float JobsPerDay = 8.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Terrain")
 	float UphillSpeedPenalty = 1.8f;
 

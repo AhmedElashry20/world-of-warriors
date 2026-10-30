@@ -131,6 +131,8 @@ struct Balance
 	double SleepRealSeconds = 30.0;
 	// The hour a world starts at (the calendar's speed is GameSecondsPerRealSecond above).
 	double StartHour = 8.0;
+	// Jobs (deliveries): how many a character may finish in one in-game day.
+	double JobsPerDay = 8.0;
 	std::map<std::string, int> DailyRations = {{"item.meat_raw", 2}, {"item.bread", 1}};
 	// Terrain: surface -> {speed, stamina}
 	struct Surface
@@ -200,6 +202,8 @@ struct Character
 	std::map<std::string, int> Supplies;
 	// Gear carried (item ids), counted in the load.
 	std::vector<std::string> Inventory;
+	// Goods carried for a job (a parcel: Wow::Jobs), counted in the load; not an item of its own.
+	double JobKg = 0.0;
 	struct Practice
 	{
 		int Day = -1;

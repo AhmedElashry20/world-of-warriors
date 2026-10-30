@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Rules/WowJobs.h"
 #include "Rules/WowMatch.h"
 #include "Templates/UniquePtr.h"
 
@@ -72,6 +73,8 @@ protected:
 	virtual void TickPlay(float /*DeltaSeconds*/) {}
 	virtual void SyncModeState() {}
 public:
+	// Server: `Who` handed a parcel over in time: pay it (once, under `Out.Instance`).
+	virtual void OnJobDelivered(AWowCharacter* /*Who*/, const Wow::Jobs::Outcome& /*Out*/) {}
 	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).
 	virtual void OnBodyKilled(AWowCharacter* /*Body*/, AController* /*Killer*/) {}
 	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.

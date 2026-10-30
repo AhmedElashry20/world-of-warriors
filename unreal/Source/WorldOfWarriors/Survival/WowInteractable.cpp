@@ -2,6 +2,8 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Data/WowJobRow.h"
+#include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameMode.h"
@@ -270,4 +272,93 @@ FText AWowTent::Prompt(const AWowCharacter* Who) const
 {
 	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
 	return V && !V->IsSleeping() && V->bNeedsEnabled ? Str(TEXT("prompt.sleep")) : FText::GetEmpty();
+}
+
+// ---- A job point ------------------------------------------------------------------------------
+
+const std::vector<Wow::Jobs::Def>& AWowJobPoint::Defs() const
+{
+	if (CachedFrom.Get() != Jobs.Get())
+	{
+		Cached.clear();
+		CachedFrom = Jobs.Get();
+		if (Jobs)
+		{
+			Jobs->ForeachRow<FWowJobRow>(TEXT("WowJobs"), [this](const FName& Id, const FWowJobRow& Row) {
+				const Wow::Jobs::Def D = Row.ToRules(Id);
+				if (Wow::Jobs::Valid(D))
+				{
+					Cached.push_back(D);
+				}
+			});
+		}
+	}
+	return Cached;
+}
+
+bool AWowJobPoint::Interact(AWowCharacter* Who)
+{
+	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	if (!HasAuthority() || !V || !Mode || !V->bNeedsEnabled || Point.IsNone())
+	{
+		return false;
+	}
+	const std::string Here = TCHAR_TO_UTF8(*Point.ToString());
+	Wow::Jobs::Run& Run = V->GetJob();
+	const double Now = V->ClockHours();
+	const int32 Day = V->GameDay();
+	if (Run.Active())
+	{
+		if (Run.To() != Here)
+		{
+			return false;  // carrying one for somewhere else: F goes on to whatever else is here
+		}
+		const Wow::Jobs::Outcome Out = Run.Deliver(V->GetSheet(), Here, Now, Day);
+		if (Out.R == Wow::Jobs::Result::Delivered)
+		{
+			Mode->OnJobDelivered(Who, Out);
+		}
+		V->ToastJob(Out);
+		V->JobChanged();
+		return Out.R != Wow::Jobs::Result::None;
+	}
+	const Wow::Jobs::Def* Job = Wow::Jobs::Offer(Defs(), Here, Day, Run.DoneOn(Day));
+	if (!Job)
+	{
+		return false;
+	}
+	// The run's own id: its pay is sent under it (never paid twice).
+	const FString Instance = TEXT("job:") + FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+	const Wow::Jobs::Outcome Out = Run.Take(V->GetSheet(), *Job, Now, Day, TCHAR_TO_UTF8(*Instance), Who->Rules());
+	V->ToastJob(Out);
+	V->JobChanged();
+	return Out.R != Wow::Jobs::Result::None;
+}
+
+FText AWowJobPoint::Prompt(const AWowCharacter* Who) const
+{
+	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	if (!V || !V->bNeedsEnabled || Point.IsNone())
+	{
+		return FText::GetEmpty();
+	}
+	if (!V->GetJobTo().IsNone())
+	{
+		return V->GetJobTo() == Point ? Str(TEXT("prompt.job_deliver")) : FText::GetEmpty();
+	}
+	const int32 Day = V->GameDay();
+	if (V->JobsDoneOn(Day) >= static_cast<int32>(Who->Rules().JobsPerDay))
+	{
+		return FText::GetEmpty();  // the day's jobs are done
+	}
+	const Wow::Jobs::Def* Job = Wow::Jobs::Offer(Defs(), TCHAR_TO_UTF8(*Point.ToString()), Day, V->JobsDoneOn(Day));
+	if (!Job)
+	{
+		return FText::GetEmpty();
+	}
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("item"), Str(*(TEXT("place.") + FString(UTF8_TO_TCHAR(Job->To.c_str())))));
+	Args.Add(TEXT("n"), FText::AsNumber(Job->Pay));
+	return FText::Format(Str(TEXT("prompt.job_take")), Args);
 }

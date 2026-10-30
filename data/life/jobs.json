@@ -1,0 +1,11 @@
+{
+  "_doc": "Life mode's delivery jobs (the Unreal project's Content/Data/Jobs.csv is made from this by unreal/Tools/make_data.py). from/to: a job point's name in the level; pay: money; xp; hours: in-game hours allowed (1 in-game hour = 1 real minute at the default calendar speed); weight_kg: the parcel, counted in the load. Starting values, to tune once played.",
+  "jobs": [
+    {"id": "camp_to_village", "from": "camp", "to": "village", "pay": 120, "xp": 60, "hours": 3, "weight_kg": 8},
+    {"id": "camp_to_oasis", "from": "camp", "to": "oasis", "pay": 200, "xp": 90, "hours": 5, "weight_kg": 12},
+    {"id": "village_to_camp", "from": "village", "to": "camp", "pay": 110, "xp": 55, "hours": 3, "weight_kg": 6},
+    {"id": "village_to_oasis", "from": "village", "to": "oasis", "pay": 150, "xp": 70, "hours": 4, "weight_kg": 10},
+    {"id": "oasis_to_camp", "from": "oasis", "to": "camp", "pay": 190, "xp": 85, "hours": 5, "weight_kg": 12},
+    {"id": "oasis_to_village", "from": "oasis", "to": "village", "pay": 140, "xp": 65, "hours": 4, "weight_kg": 8}
+  ]
+}

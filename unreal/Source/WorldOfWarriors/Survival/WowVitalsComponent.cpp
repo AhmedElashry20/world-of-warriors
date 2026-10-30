@@ -36,6 +36,10 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UWowVitalsComponent, bNeedsEnabled);
 	DOREPLIFETIME(UWowVitalsComponent, bSleeping);
 	DOREPLIFETIME(UWowVitalsComponent, bSwimming);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobTo, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobDeadline, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobsDone, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobDay, COND_OwnerOnly);
 }
 
 const Wow::Balance& UWowVitalsComponent::Rules() const
@@ -104,6 +108,13 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	if (Sheet.Health > 0.0)
 	{
 		return false;
+	}
+	// A death loses the parcel (before the gear is kept for the next body).
+	const Wow::Jobs::Outcome Lost = Job.Lose(Sheet);
+	if (Lost.R != Wow::Jobs::Result::None)
+	{
+		ToastJob(Lost);
+		JobChanged();
 	}
 	AWowCharacter* Me = Cast<AWowCharacter>(GetOwner());
 	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
@@ -199,6 +210,16 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (!bSleeping)
 		{
 			Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), Activity, GameHour(), false, B);
+		}
+		// A job's deadline.
+		if (Job.Active())
+		{
+			const Wow::Jobs::Outcome Late = Job.Check(Sheet, ClockHours());
+			if (Late.R != Wow::Jobs::Result::None)
+			{
+				ToastJob(Late);
+				JobChanged();
+			}
 		}
 		// A new day: the palms and the crate give again.
 		const int32 Day = GameDay();
@@ -324,6 +345,34 @@ bool UWowVitalsComponent::MayAsk()
 	}
 	LastAsked = Now;
 	return bHasSheet && Sheet.Health > 0.0 && bNeedsEnabled && !bSuppliesLocked && !bSleeping;
+}
+
+void UWowVitalsComponent::SetJob(const Wow::Jobs::Run& Run)
+{
+	Job = Run;
+	Sheet.JobKg = Job.Active() ? Job.Weight() : 0.0;
+	JobChanged();
+}
+
+void UWowVitalsComponent::JobChanged()
+{
+	JobTo = Job.Active() ? FName(UTF8_TO_TCHAR(Job.To().c_str())) : NAME_None;
+	JobDeadline = static_cast<float>(Job.Deadline());
+	const int32 Day = GameDay();
+	JobDay = Day;
+	JobsDone = Job.DoneOn(Day);
+	Publish();
+}
+
+void UWowVitalsComponent::ToastJob(const Wow::Jobs::Outcome& Out) const
+{
+	if (Out.Key.empty())
+	{
+		return;
+	}
+	const FName Place = Out.Place.empty() ? NAME_None : FName(*(TEXT("place.") + FString(UTF8_TO_TCHAR(Out.Place.c_str()))));
+	const int32 Number = Out.R == Wow::Jobs::Result::Taken ? FMath::RoundToInt(Out.Hours) : static_cast<int32>(Out.Pay);
+	Toast(UTF8_TO_TCHAR(Out.Key.c_str()), Place, Number);
 }
 
 void UWowVitalsComponent::Toast(const FString& Key, FName Item, int32 Number) const

@@ -4,6 +4,7 @@
   built-in weapons (data/weapons/*.tres) and the playable entries of the owner's list
   (data/weapons/catalog.json), each made the way the test bed's WeaponCatalog.make_data does: its
   category's built-in weapon as the template, the list's numbers on it.
+- Content/Data/Jobs.csv: Life mode's delivery jobs for FWowJobRow (data/life/jobs.json).
 - Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
 - Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
 
@@ -133,6 +134,24 @@ def weapons_csv() -> str:
     return buf.getvalue()
 
 
+JOB_COLUMNS = [("From", "from"), ("To", "to"), ("Pay", "pay"), ("Xp", "xp"), ("Hours", "hours"), ("WeightKg", "weight_kg")]
+
+
+def jobs_csv() -> str:
+    jobs = json.loads((ROOT / "data" / "life" / "jobs.json").read_text(encoding="utf-8"))["jobs"]
+    ids = [j["id"] for j in jobs]
+    if len(set(ids)) != len(ids):
+        sys.exit("data/life/jobs.json: duplicate job ids")
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["Name"] + [c for c, _ in JOB_COLUMNS])
+    for j in jobs:
+        if j["from"] == j["to"] or j["pay"] < 0 or j["xp"] < 0 or j["hours"] <= 0 or j["weight_kg"] < 0:
+            sys.exit(f"data/life/jobs.json: {j['id']} is not a valid delivery")
+        w.writerow([j["id"]] + [j[k] for _, k in JOB_COLUMNS])
+    return buf.getvalue()
+
+
 def strings() -> list[tuple[str, str, str]]:
     with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
         return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
@@ -161,6 +180,7 @@ def arabic_po() -> str:
 def outputs() -> dict[pathlib.Path, str]:
     return {
         OUT / "Data" / "Weapons.csv": weapons_csv(),
+        OUT / "Data" / "Jobs.csv": jobs_csv(),
         OUT / "Localization" / "WowStrings.csv": string_table_csv(),
         OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
     }

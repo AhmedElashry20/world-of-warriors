@@ -627,6 +627,28 @@ void AWowLifeGameMode::OnBodyKilled(AWowCharacter* Body, AController* Killer)
 	}
 }
 
+void AWowLifeGameMode::OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out)
+{
+	const AController* C = Who ? Who->GetController() : nullptr;
+	const FString Id = CharacterIdOf(C);
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (Id.IsEmpty() || !Backend || Out.Instance.empty())
+	{
+		return;  // a guest works for nothing kept
+	}
+	// The run's id names both payments: sent until the backend has them, never twice.
+	const FString Run = UTF8_TO_TCHAR(Out.Instance.c_str());
+	const FString Reason = TEXT("life:") + Run;
+	if (Out.Pay > 0)
+	{
+		Backend->QueueReward(Run, TEXT("char:") + Id, Out.Pay, Reason);
+	}
+	if (Out.Xp > 0.0)
+	{
+		Backend->QueueXp(TEXT("xp:") + Run, Id, Out.Xp, Reason);
+	}
+}
+
 void AWowLifeGameMode::KeepBody(const FString& Key, const FString& CharacterId, const AWowCharacter* Body)
 {
 	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
@@ -666,6 +688,7 @@ void AWowLifeGameMode::KeepBody(const FString& Key, const FString& CharacterId, 
 	K.Vest = V->GetVest();
 	K.Helmet = V->GetHelmet();
 	K.Daily = V->GetDaily();
+	K.Job = V->GetJob();
 	K.TakenToday = V->GetTakenToday();
 	K.TakenDay = V->GetTakenDay();
 }
@@ -703,6 +726,7 @@ void AWowLifeGameMode::ApplyKeep(const FKeep& K, AWowCharacter* Soldier)
 	}
 	V->SetArmour(K.Vest, K.Helmet);
 	V->SetDaily(K.Daily, K.TakenToday, K.TakenDay);
+	V->SetJob(K.Job);
 	V->Changed();
 }
 

@@ -648,3 +648,15 @@ item.frag,Frag grenade
 item.smoke,Smoke grenade
 item.flash,Flash grenade
 settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)"
+prompt.job_take,Take a parcel to {item} (pay {n})
+prompt.job_deliver,Hand over the parcel
+toast.job_taken,Take the parcel to {item}: {hours} hours
+toast.job_paid,Delivered: +{n}
+toast.job_expired,Too late: the delivery is cancelled
+toast.job_busy,You are already carrying a parcel
+toast.job_none_today,No more deliveries today
+toast.job_lost,The parcel was lost
+hud.job,Parcel to {item}: {hours} h left
+place.camp,the camp
+place.village,the village
+place.oasis,the oasis

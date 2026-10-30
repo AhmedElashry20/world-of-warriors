@@ -124,6 +124,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
+	virtual void OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out) override;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
@@ -158,6 +159,7 @@ private:
 		float Vest = 0.f;
 		float Helmet = 0.f;
 		TOptional<Wow::Loadout::Kit> Kit;
+		Wow::Jobs::Run Job;  // a parcel carried (kept through a logout; a death loses it first)
 		// The body's state, kept through a logout (not a death: the evacuated are looked after).
 		bool bVitals = false;
 		double Health = 0.0;

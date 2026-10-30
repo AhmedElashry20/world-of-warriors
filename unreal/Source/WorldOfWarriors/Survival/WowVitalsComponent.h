@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Rules/WowCombat.h"
+#include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
 #include "Rules/WowRules.h"
 
@@ -121,6 +122,21 @@ public:
 	// meanwhile: the read would overwrite it).
 	void SetSuppliesLocked(bool bLocked) { bSuppliesLocked = bLocked; }
 	bool AreSuppliesLocked() const { return bSuppliesLocked; }
+	// The in-game clock in hours since the calendar began (day x 24 + hour).
+	double ClockHours() const { return GameDay() * 24.0 + GameHour(); }
+	// Server: the character's job (a parcel carried); JobChanged() after changing it.
+	Wow::Jobs::Run& GetJob() { return Job; }
+	// Server: a job carried over from the last body (a logout); its parcel goes on the load.
+	void SetJob(const Wow::Jobs::Run& Run);
+	void JobChanged();
+	// Where the parcel goes (none: no job), its deadline (clock hours) and today's done count, as
+	// the owner knows them (for the HUD and the job points' prompts).
+	FName GetJobTo() const { return JobTo; }
+	float GetJobDeadline() const { return JobDeadline; }
+	int32 JobsDoneOn(int32 Day) const { return Day == JobDay ? JobsDone : 0; }
+	// Server: tells the owner about a job (`Out`'s toast, with its place and numbers).
+	void ToastJob(const Wow::Jobs::Outcome& Out) const;
+
 	// Whether the body is in deep water (the movement's swimming), as last ticked.
 	bool IsSwimming() const { return bSwimming; }
 
@@ -185,6 +201,18 @@ protected:
 	UPROPERTY(Replicated)
 	bool bSwimming = false;
 
+	UPROPERTY(Replicated)
+	FName JobTo;
+
+	UPROPERTY(Replicated)
+	float JobDeadline = 0.f;
+
+	UPROPERTY(Replicated)
+	int32 JobsDone = 0;
+
+	UPROPERTY(Replicated)
+	int32 JobDay = -1;
+
 private:
 	const Wow::Balance& Rules() const;
 	void Publish();
@@ -199,6 +227,7 @@ private:
 	double SleepHours = 0.0;
 	double SleptHours = 0.0;
 	bool bSuppliesLocked = false;
+	Wow::Jobs::Run Job;
 	double DrownWarnAt = -100.0;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.

@@ -2,6 +2,7 @@
 //   AWowCampfire      cooks one raw dish (8 s), which burns if left on (15 s more)
 //   AWowWaterSource   a well or a river (drink your fill, fill the flask) or the sea (salt)
 //   AWowGatherSpot    a date palm or the camp's rations crate, once a day per character
+//   AWowJobPoint      a place deliveries start and end at (Wow::Jobs): take a parcel, hand it over
 //   AWowTent          sleep until morning (a short lie-down in a shared world, then the night's
 //                     effects), when tired or at night; damage wakes the sleeper
 // The server decides; the owner's machine only shows the prompt (from the replicated state and its
@@ -10,11 +11,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
 
 #include "WowInteractable.generated.h"
 
 class AWowCharacter;
+class UDataTable;
 class UPointLightComponent;
 class UWowBalanceAsset;
 
@@ -136,4 +139,29 @@ class WORLDOFWARRIORS_API AWowTent : public AWowInteractable
 public:
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowJobPoint : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	// This place's name in the jobs (Content/Data/Jobs.csv's From / To: "camp", "village" ...); its
+	// display name is the string "place.<Point>".
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FName Point;
+
+	// The jobs (rows of FWowJobRow: Content/Data/Jobs.csv), the same table on the server and the
+	// clients (the owner's prompt works out the same offer).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	TObjectPtr<UDataTable> Jobs;
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+
+private:
+	const std::vector<Wow::Jobs::Def>& Defs() const;
+	mutable std::vector<Wow::Jobs::Def> Cached;
+	mutable TWeakObjectPtr<UDataTable> CachedFrom;
 };

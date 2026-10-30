@@ -89,6 +89,7 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.DrownHealthPerSec = static_cast<double>(DrownHealthPerSec);
 	B.SleepRealSeconds = static_cast<double>(SleepRealSeconds);
 	B.StartHour = static_cast<double>(StartHour);
+	B.JobsPerDay = static_cast<double>(JobsPerDay);
 	B.UphillSpeedPenalty = static_cast<double>(UphillSpeedPenalty);
 	B.MaxUphillPenalty = static_cast<double>(MaxUphillPenalty);
 	B.DownhillSpeedPerGrade = static_cast<double>(DownhillSpeedPerGrade);
