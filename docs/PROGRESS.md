@@ -6303,4 +6303,4 @@ Unreal code not compiled.
 - A verification review of the fixes found them in place; on its advice the batching moved into the rules with a test.
 - Tests: see the run below. Unreal code not compiled.
 - Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `182 tests, 13663 checks, 0 failed`, unity build clean; `pytest backend/tests`: `43 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures).
-- Manual step for the owner: none new (the backend applies migration 011 by itself on start, as the others).
+- Manual step for the owner, on a deployed backend: run `python3 backend/db/migrate.py <owner connection>` to apply schema 11 (correction: an earlier draft of this entry said it applies itself on start; it does not).
