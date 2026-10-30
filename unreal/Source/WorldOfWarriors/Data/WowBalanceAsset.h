@@ -237,6 +237,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Needs")
 	float RawFoodFatigue = 25.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "A campfire")
+	float CookSeconds = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "A campfire")
+	float BurnSeconds = 15.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "What the land gives once a day")
+	int32 DatesPerPalm = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Life mode's death")
+	int32 DeathMoneyPercent = 20;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "The hour a world starts at")
+	float StartHour = 8.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Terrain")
 	float UphillSpeedPenalty = 1.8f;
 

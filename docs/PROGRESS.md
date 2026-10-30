@@ -5969,3 +5969,24 @@ A separate review agent read the effects code (not compiled). Fixed:
 - **Lights:** units set explicitly (unitless).
 - **Header:** the forward declaration that was missing.
 - Rules tests unchanged: "128 tests, 7182 checks, 0 failed".
+
+### Oct 30 — Cloud side: Life mode's survival in Unreal (eat, drink, cook, gather, death)
+
+- **Rules, `Rules/WowLife`** (ported from the test bed's campfire.gd and test_world.gd):
+  - Campfire: one dish at a time; raw meat is grilled after 8 s and burnt 15 s later.
+  - Wells and rivers fill you up and refill the flask; the sea is refused.
+  - Once a day per character: 3 dates per palm, or the camp's rations (2 raw meat, a bread).
+  - Quick eat picks the food that fills the most without waste, raw last.
+  - The calendar: one real minute is an in-game hour, starting at 08:00.
+  - New numbers in `Wow::Balance` (and the data asset): CookSeconds, BurnSeconds, DatesPerPalm, DailyRations, DeathMoneyPercent 20, StartHour.
+  - Found in the test bed: its cooked meat has no `burns_to`, so it never burnt. The Unreal rules give it one; the test bed is unchanged.
+- **Tests:** "133 tests, 7220 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `UWowVitalsComponent`: `ServerEatBest` and `ServerDrinkFlask` (rate-limited); supplies, flask and today's takes replicated to the owner; needs switched on by the game mode; days from the server's clock.
+  - `AWowCampfire`, `AWowWaterSource`, `AWowGatherSpot` (`Survival/WowInteractable`), with numbers from the balance asset. F tries them before the pickups.
+  - Keys X (eat) and V (drink). Toasts sent server-to-client from the string table.
+  - HUD: the needs line, the F prompt, toasts.
+  - `AWowLifeGameMode` (`?game=life`): needs on; after a death the body returns to the `Base` start with its supplies; a `death_penalty` of 20% goes through the backend (once per death).
+  - Not compiled.
+- **New string:** `needs.err_sea_water` (English and Arabic) in localization/strings.csv, regenerated for Unreal.
+- **Godot tests:** "166 tests, 5 failed assertions". The same 5 fail without these changes: they are in the voice chat scripts (`tools/mic_check.gd`, `test_voice.gd` do not compile here), from the earlier voice chat commits.

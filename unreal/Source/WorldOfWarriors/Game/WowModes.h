@@ -3,6 +3,9 @@
 //     a parachute), starts with a pistol, loots the houses; a shrinking circle hurts outside, no
 //     coming back, the last team standing wins.
 //   AWowDominationGameMode: Call of Duty's Domination: three flags, held flags earn the points.
+//   AWowLifeGameMode: Life mode's world: hunger, thirst and fatigue on, campfires, wells, palms;
+//     a death evacuates the body to base (a start tagged "Base"), costs 20% of the money (through
+//     the backend, once per death), and keeps the gear.
 //   AWowHardpointGameMode: Call of Duty's Hardpoint: one zone that moves every minute; a team
 //     alone in it earns a point a second.
 #pragma once
@@ -100,4 +103,21 @@ protected:
 private:
 	TUniquePtr<Wow::Hardpoint> Zone;
 	double FloorZ = 0.0;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowLifeGameMode : public AWowGameMode
+{
+	GENERATED_BODY()
+
+public:
+	AWowLifeGameMode();
+
+	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
+	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+	// Where the evacuated come back.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FName BaseTag = FName(TEXT("Base"));
 };

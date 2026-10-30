@@ -871,6 +871,10 @@ msgctxt "WowStrings,needs.err_flask_empty"
 msgid "The flask is empty. Refill it at a well or the oasis."
 msgstr "القربة فارغة. املأها من البئر أو الواحة."
 
+msgctxt "WowStrings,needs.err_sea_water"
+msgid "Sea water is salt: it cannot be drunk."
+msgstr "ماء البحر مالح ولا يصلح للشرب."
+
 msgctxt "WowStrings,history.slept"
 msgid "Slept through the night"
 msgstr "نام حتى الصباح"

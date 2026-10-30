@@ -77,6 +77,11 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.DrinkMl = static_cast<double>(DrinkMl);
 	B.WaterPerMl = static_cast<double>(WaterPerMl);
 	B.RawFoodFatigue = static_cast<double>(RawFoodFatigue);
+	B.CookSeconds = static_cast<double>(CookSeconds);
+	B.BurnSeconds = static_cast<double>(BurnSeconds);
+	B.DatesPerPalm = DatesPerPalm;
+	B.DeathMoneyPercent = DeathMoneyPercent;
+	B.StartHour = static_cast<double>(StartHour);
 	B.UphillSpeedPenalty = static_cast<double>(UphillSpeedPenalty);
 	B.MaxUphillPenalty = static_cast<double>(MaxUphillPenalty);
 	B.DownhillSpeedPerGrade = static_cast<double>(DownhillSpeedPerGrade);

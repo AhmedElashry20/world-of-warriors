@@ -153,6 +153,9 @@ public:
 	// Server: the character from the backend (none: a guest with the default spread).
 	FString CharacterId;
 	TOptional<FWowCharacterRecord> Record;
+	// Server, Life mode: what the body carried when it died (the gear is kept for the next one).
+	TMap<FString, int32> CarriedSupplies;
+	double CarriedFlaskMl = -1.0;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

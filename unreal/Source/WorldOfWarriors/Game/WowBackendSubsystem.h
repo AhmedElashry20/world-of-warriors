@@ -53,6 +53,10 @@ public:
 	// sent until the backend has it, like money.
 	bool QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason);
 
+	// Life mode's death: `Percent` of the character's money taken, once per event id (the backend
+	// works the amount out under its lock).
+	bool QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason);
+
 	void LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done);
 	// Saves attributes, skills and the free points left over `Version` (spending points; level and
 	// xp only change through QueueXp); the new version (0 when not saved).

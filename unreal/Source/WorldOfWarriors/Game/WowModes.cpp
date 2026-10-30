@@ -5,6 +5,7 @@
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/WowBackendSubsystem.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
@@ -402,4 +403,77 @@ bool AWowHardpointGameMode::BotGoal(const AController* Bot, FVector& Out) const
 	const Wow::Vec2 Goal = Wow::Objective::ForHardpoint(*Zone);
 	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Hardpoint::Radius, PS->MatchId), FloorZ);
 	return true;
+}
+
+// ---- Life mode ---------------------------------------------------------------------------------
+
+AWowLifeGameMode::AWowLifeGameMode()
+{
+	// A world, not a match: no score to reach, no clock to run out, no bots filling teams.
+	ScoreLimit = 1000000000;
+	TimeLimit = 1.0e9f;
+	bBots = false;
+}
+
+void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
+{
+	Super::SetPlayerDefaults(PlayerPawn);
+	AWowCharacter* Soldier = Cast<AWowCharacter>(PlayerPawn);
+	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
+	if (!V)
+	{
+		return;
+	}
+	V->SetNeedsEnabled(true);
+	// Back from an evacuation: the gear the last body carried (fed and watered at the base).
+	AWowPlayerState* PS = PlayerPawn->GetPlayerState<AWowPlayerState>();
+	if (PS && PS->CarriedFlaskMl >= 0.0)
+	{
+		Wow::Character& Sheet = V->GetSheet();
+		Sheet.Supplies.clear();
+		for (const TPair<FString, int32>& S : PS->CarriedSupplies)
+		{
+			Sheet.Supplies[TCHAR_TO_UTF8(*S.Key)] = S.Value;
+		}
+		Sheet.FlaskMl = PS->CarriedFlaskMl;
+		V->Changed();
+	}
+}
+
+void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
+{
+	AWowPlayerState* PS = Victim ? Victim->GetPlayerState<AWowPlayerState>() : nullptr;
+	const AWowCharacter* Body = Victim ? Victim->GetPawn<AWowCharacter>() : nullptr;
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	if (PS && V)
+	{
+		// The gear is kept (CLAUDE.md section 4: Life mode's death).
+		PS->CarriedSupplies.Reset();
+		for (const auto& S : V->GetSheet().Supplies)
+		{
+			PS->CarriedSupplies.Add(UTF8_TO_TCHAR(S.first.c_str()), S.second);
+		}
+		PS->CarriedFlaskMl = V->GetSheet().FlaskMl;
+		// The money: once per death (the time of death in the id: a retried send is the same death).
+		UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+		if (Backend && PS->Record.IsSet())
+		{
+			const FString When = FString::Printf(TEXT("%lld"), FDateTime::UtcNow().GetTicks() / ETimespan::TicksPerMillisecond);
+			const FString Id = FString::Printf(TEXT("death:%s:%s:%s"), *GetServerTag(), *PS->Record->Id.Left(8), *When);
+			Backend->QueueDeathPenalty(Id, PS->Record->Id, Body->Rules().DeathMoneyPercent, TEXT("life:death"));
+		}
+	}
+	Super::OnSoldierKilled(Victim, Killer, bHead, With);
+}
+
+AActor* AWowLifeGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag == BaseTag)
+		{
+			return *It;
+		}
+	}
+	return Super::ChoosePlayerStart_Implementation(Player);
 }

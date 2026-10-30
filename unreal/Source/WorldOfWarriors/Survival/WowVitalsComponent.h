@@ -7,11 +7,25 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Rules/WowCombat.h"
+#include "Rules/WowLife.h"
 #include "Rules/WowRules.h"
 
 #include "WowVitalsComponent.generated.h"
 
 class AController;
+
+// One kind of supply carried, as its owner sees it (the server keeps the real ones).
+USTRUCT(BlueprintType)
+struct FWowSupply
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	FName Item;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Count = 0;
+};
 
 UCLASS(ClassGroup = (Wow), meta = (BlueprintSpawnableComponent))
 class WORLDOFWARRIORS_API UWowVitalsComponent : public UActorComponent
@@ -73,13 +87,33 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	// In-game seconds per real second (the calendar: one real minute is one in-game hour).
-	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	float GameSecondsPerRealSecond = 60.f;
-
-	// Whether the needs run (Life mode); off in the arena matches.
-	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	// Whether the needs run (Life mode); off in the arena matches. The game mode sets it.
+	UPROPERTY(EditDefaultsOnly, Replicated, Category = "Wow")
 	bool bNeedsEnabled = false;
+	void SetNeedsEnabled(bool bOn) { bNeedsEnabled = bOn; }
+
+	// Server: the sheet itself (Life mode's world changes it: a fire, a well, a palm); Changed() after.
+	Wow::Character& GetSheet() { return Sheet; }
+	// Server: what this character already took today (palms, rations).
+	Wow::Life::Daily& GetDaily() { return Taken; }
+	// Server: `Source` was taken today (the owner's prompts hide it until tomorrow).
+	void NoteTaken(FName Source);
+	// The in-game day and hour now (the server's clock, the same on every machine).
+	int32 GameDay() const;
+	double GameHour() const;
+
+	// The owner asks: eat the best food carried / drink from the flask (the server decides).
+	UFUNCTION(Server, Reliable)
+	void ServerEatBest();
+	UFUNCTION(Server, Reliable)
+	void ServerDrinkFlask();
+
+	// What the owner carries (for the HUD and the prompts).
+	const TArray<FWowSupply>& GetSupplies() const { return Supplies; }
+	float GetFlaskMl() const { return FlaskMl; }
+	bool TookToday(FName Source) const { return TakenToday.Contains(Source); }
+	// The owner's sheet as far as this machine knows it (supplies and needs), for prompts.
+	Wow::Character KnownSheet() const;
 
 protected:
 	UPROPERTY(Replicated)
@@ -112,6 +146,16 @@ protected:
 	UPROPERTY(Replicated)
 	float Fatigue = 0.f;
 
+	UPROPERTY(Replicated)
+	float FlaskMl = 0.f;
+
+	UPROPERTY(Replicated)
+	TArray<FWowSupply> Supplies;
+
+	// The once-a-day sources taken on the current day.
+	UPROPERTY(Replicated)
+	TArray<FName> TakenToday;
+
 private:
 	const Wow::Balance& Rules() const;
 	void Publish();
@@ -119,4 +163,11 @@ private:
 	Wow::Vitals Body;
 	Wow::Armour Armour;
 	bool bHasSheet = false;
+	Wow::Life::Daily Taken;
+	int32 TakenDay = -1;
+	double LastAsked = -1.0;
+	// A request from the owner at most every this many seconds.
+	static constexpr double AskEvery = 0.4;
+	bool MayAsk();
+	void Toast(const FString& Key, FName Item = NAME_None, int32 Number = 0) const;
 };

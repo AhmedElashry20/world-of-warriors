@@ -12,6 +12,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
+#include "Survival/WowVitalsComponent.h"
 
 AWowPlayerController::AWowPlayerController()
 {
@@ -85,6 +86,13 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(One, EKeys::One);
 	Context->MapKey(Two, EKeys::Two);
 	Context->MapKey(Two, EKeys::Gamepad_FaceButton_Top);
+	// Life mode: X eats the best food carried, V drinks from the flask (asked of the server).
+	UInputAction* Eat = MakeAction(TEXT("Eat"), false);
+	UInputAction* Drink = MakeAction(TEXT("Drink"), false);
+	Context->MapKey(Eat, EKeys::X);
+	Context->MapKey(Drink, EKeys::V);
+	Context->MapKey(Eat, EKeys::Gamepad_DPad_Up);
+	Context->MapKey(Drink, EKeys::Gamepad_DPad_Down);
 
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
 	{
@@ -93,6 +101,8 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWowPlayerController::OnLook);
 		EIC->BindAction(One, ETriggerEvent::Started, this, &AWowPlayerController::OnPrimary);
 		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
+		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
+		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -105,6 +115,40 @@ void AWowPlayerController::ClientFlash_Implementation(float Strength, float Seco
 	FlashStrength = Strength;
 	FlashFor = Seconds;
 	FlashAt = GetWorld()->GetTimeSeconds();
+}
+
+void AWowPlayerController::OnEat()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (UWowVitalsComponent* V = S ? S->GetVitals() : nullptr)
+	{
+		V->ServerEatBest();
+	}
+}
+
+void AWowPlayerController::OnDrink()
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	if (UWowVitalsComponent* V = S ? S->GetVitals() : nullptr)
+	{
+		V->ServerDrinkFlask();
+	}
+}
+
+void AWowPlayerController::ClientToast_Implementation(const FString& Key, FName Item, int32 Number)
+{
+	const FName Table(TEXT("WowStrings"));
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("item"), Item.IsNone() ? FText::GetEmpty() : FText::FromStringTable(Table, Item.ToString()));
+	Args.Add(TEXT("ml"), FText::AsNumber(Number));
+	Args.Add(TEXT("n"), FText::AsNumber(Number));
+	Toast = FText::Format(FText::FromStringTable(Table, Key), Args);
+	ToastAt = GetWorld()->GetTimeSeconds();
+}
+
+FText AWowPlayerController::ToastText() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() - ToastAt < ToastSeconds ? Toast : FText::GetEmpty();
 }
 
 void AWowPlayerController::ClientHitConfirm_Implementation(bool bHead, bool bKilled)

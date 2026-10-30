@@ -1,0 +1,124 @@
+// Things in the world a soldier uses with Use (F), Life mode's survival (the rules' Wow::Life):
+//   AWowCampfire      cooks one raw dish (8 s), which burns if left on (15 s more)
+//   AWowWaterSource   a well or a river (drink your fill, fill the flask) or the sea (salt)
+//   AWowGatherSpot    a date palm or the camp's rations crate, once a day per character
+// The server decides; the owner's machine only shows the prompt (from the replicated state and its
+// own supplies). Place them in a level; their look (meshes, fire) is the level's.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Rules/WowLife.h"
+
+#include "WowInteractable.generated.h"
+
+class AWowCharacter;
+class UPointLightComponent;
+class UWowBalanceAsset;
+
+UCLASS(Abstract)
+class WORLDOFWARRIORS_API AWowInteractable : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AWowInteractable();
+
+	// How close a soldier's feet must be (cm, flat).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	float Reach = 180.f;
+
+	// The tuning (cooking and burning times, dates per palm, rations); none: the rules' defaults.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	TObjectPtr<UWowBalanceAsset> Balance;
+
+	// Server: `Who` used it; false when there was nothing to do (the caller tries the pickups).
+	virtual bool Interact(AWowCharacter* Who) { return false; }
+	// What Use would do for `Who` now, shown on its owner's screen (empty: nothing).
+	virtual FText Prompt(const AWowCharacter* Who) const { return FText::GetEmpty(); }
+
+	// The nearest one in reach of `Who` (none: nullptr).
+	static AWowInteractable* Nearest(const AWowCharacter* Who);
+
+protected:
+	const Wow::Balance& Rules() const;
+	static FText Str(const TCHAR* Key);
+	static void Toast(const AWowCharacter* Who, const FString& Key, FName Item = NAME_None, int32 Number = 0);
+
+private:
+	mutable TOptional<Wow::Balance> Cached;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowCampfire : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	AWowCampfire();
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	// The dish on the fire and how far it has cooked (0..1), for everyone's prompt.
+	UPROPERTY(Replicated)
+	FName Dish;
+
+	UPROPERTY(Replicated)
+	float Cooked = 0.f;
+
+	UPROPERTY(VisibleAnywhere, Category = "Wow")
+	TObjectPtr<UPointLightComponent> Glow;
+
+private:
+	Wow::Life::Campfire Fire;
+	float Flicker = 0.f;
+};
+
+UENUM(BlueprintType)
+enum class EWowWater : uint8
+{
+	Well,
+	River,
+	Sea,
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowWaterSource : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	EWowWater Kind = EWowWater::Well;
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+};
+
+UENUM(BlueprintType)
+enum class EWowGather : uint8
+{
+	DatePalm,
+	Rations,
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowGatherSpot : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	EWowGather Kind = EWowGather::DatePalm;
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+
+private:
+	// The same on every machine and across restarts: the actor's name in the level.
+	FName SourceId() const { return GetFName(); }
+};

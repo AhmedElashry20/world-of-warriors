@@ -81,6 +81,10 @@ protected:
 	TUniquePtr<Wow::TeamMatch> Match;
 	TMap<int32, TWeakObjectPtr<AController>> ById;
 
+protected:
+	// This server process's tag (in the ids of what it records).
+	const FString& GetServerTag() const { return ServerTag; }
+
 private:
 	void BalanceBots();
 	void OnPhaseStarted(int32 Phase);

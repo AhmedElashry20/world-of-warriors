@@ -26,15 +26,17 @@ namespace
 	const std::map<std::string, ItemDef>& Items()
 	{
 		static const std::map<std::string, ItemDef> Table = {
-			{"item.dates", {12.0, 2.0, 0.2, false}},
-			{"item.bread", {22.0, 0.0, 0.4, false}},
-			{"item.canned", {30.0, 6.0, 0.45, false}},
-			{"item.meat_raw", {10.0, 0.0, 0.6, true}},
-			{"item.meat_cooked", {42.0, 2.0, 0.5, false}},
-			{"item.meat_burnt", {8.0, 0.0, 0.4, false}},
-			{"item.clothes_basic", {0.0, 0.0, 1.5, false}},
-			{"item.hand_wraps", {0.0, 0.0, 0.1, false}},
-			{"item.water_flask", {0.0, 0.0, 0.3, false}},
+			{"item.dates", {12.0, 2.0, 0.2, false, "", ""}},
+			{"item.bread", {22.0, 0.0, 0.4, false, "", ""}},
+			{"item.canned", {30.0, 6.0, 0.45, false, "", ""}},
+			{"item.meat_raw", {10.0, 0.0, 0.6, true, "item.meat_cooked", "item.meat_burnt"}},
+			// (Burns when left on the fire: the test bed lists burns_to on the raw meat only, so its
+			// cooked meat never burnt.)
+			{"item.meat_cooked", {42.0, 2.0, 0.5, false, "", "item.meat_burnt"}},
+			{"item.meat_burnt", {8.0, 0.0, 0.4, false, "", ""}},
+			{"item.clothes_basic", {0.0, 0.0, 1.5, false, "", ""}},
+			{"item.hand_wraps", {0.0, 0.0, 0.1, false, "", ""}},
+			{"item.water_flask", {0.0, 0.0, 0.3, false, "", ""}},
 		};
 		return Table;
 	}

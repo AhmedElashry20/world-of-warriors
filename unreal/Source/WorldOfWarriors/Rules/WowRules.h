@@ -110,6 +110,16 @@ struct Balance
 	double DrinkMl = 250.0;
 	double WaterPerMl = 0.1;
 	double RawFoodFatigue = 25.0;
+	// A campfire: raw food cooks in CookSeconds; a cooked dish left on burns after BurnSeconds more.
+	double CookSeconds = 8.0;
+	double BurnSeconds = 15.0;
+	// What the land gives once a day (balance_config.gd).
+	int DatesPerPalm = 3;
+	// Life mode's death: evacuated to base, this share of the money lost, the gear kept.
+	int DeathMoneyPercent = 20;
+	// The hour a world starts at (the calendar's speed is GameSecondsPerRealSecond above).
+	double StartHour = 8.0;
+	std::map<std::string, int> DailyRations = {{"item.meat_raw", 2}, {"item.bread", 1}};
 	// Terrain: surface -> {speed, stamina}
 	struct Surface
 	{
@@ -156,6 +166,8 @@ struct ItemDef
 	double Water = 0.0;
 	double WeightKg = 0.0;
 	bool bRaw = false;
+	std::string CooksTo;  // on a campfire: what it becomes (raw food)
+	std::string BurnsTo;  // left on too long
 };
 const ItemDef* FindItem(const std::string& Id);
 

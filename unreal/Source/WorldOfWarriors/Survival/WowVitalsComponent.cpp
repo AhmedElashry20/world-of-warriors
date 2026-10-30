@@ -4,6 +4,8 @@
 #include "Engine/World.h"
 #include "Game/WowGameMode.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/GameStateBase.h"
+#include "Player/WowPlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
@@ -27,6 +29,10 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Hunger, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Thirst, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Fatigue, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, FlaskMl, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Supplies, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, TakenToday, COND_OwnerOnly);
+	DOREPLIFETIME(UWowVitalsComponent, bNeedsEnabled);
 }
 
 const Wow::Balance& UWowVitalsComponent::Rules() const
@@ -129,9 +135,14 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Body.Tick(Sheet, DeltaTime, bResting, B, Wow::Needs::RegenFactor(Sheet, B));
 	if (bNeedsEnabled)
 	{
-		const double Hours = DeltaTime * GameSecondsPerRealSecond / 3600.0;
-		const double Hour = FMath::Fmod(GetWorld()->GetTimeSeconds() * GameSecondsPerRealSecond / 3600.0 + 8.0, 24.0);
-		Wow::Needs::Tick(Sheet, Hours, bSprinting ? B.SprintNeedsMultiplier : 1.0, Hour, false, B);
+		Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), bSprinting ? B.SprintNeedsMultiplier : 1.0, GameHour(), false, B);
+		// A new day: the palms and the crate give again.
+		const int32 Day = GameDay();
+		if (Day != TakenDay)
+		{
+			TakenDay = Day;
+			TakenToday.Reset();
+		}
 		Wow::Needs::TickHealth(Sheet, DeltaTime, B);
 	}
 	Publish();
@@ -150,4 +161,116 @@ void UWowVitalsComponent::Publish()
 	Vest = static_cast<float>(Armour.Vest);
 	Helmet = static_cast<float>(Armour.Helmet);
 	bInjured = Wow::Vitals::IsInjured(Sheet, B);
+	FlaskMl = static_cast<float>(Sheet.FlaskMl);
+	// Supplies and today's takes change rarely: rebuilt only when they differ (no replication churn).
+	TArray<FWowSupply> Now;
+	for (const auto& S : Sheet.Supplies)
+	{
+		if (S.second > 0)
+		{
+			FWowSupply Item;
+			Item.Item = FName(UTF8_TO_TCHAR(S.first.c_str()));
+			Item.Count = S.second;
+			Now.Add(Item);
+		}
+	}
+	bool bSame = Now.Num() == Supplies.Num();
+	for (int32 I = 0; bSame && I < Now.Num(); ++I)
+	{
+		bSame = Now[I].Item == Supplies[I].Item && Now[I].Count == Supplies[I].Count;
+	}
+	if (!bSame)
+	{
+		Supplies = MoveTemp(Now);
+	}
+}
+
+int32 UWowVitalsComponent::GameDay() const
+{
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	return Wow::Life::DayAt(GS ? GS->GetServerWorldTimeSeconds() : 0.0, Rules());
+}
+
+double UWowVitalsComponent::GameHour() const
+{
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	return Wow::Life::HourAt(GS ? GS->GetServerWorldTimeSeconds() : 0.0, Rules());
+}
+
+Wow::Character UWowVitalsComponent::KnownSheet() const
+{
+	Wow::Character C;
+	C.Hunger = Hunger;
+	C.Thirst = Thirst;
+	C.Fatigue = Fatigue;
+	C.FlaskMl = FlaskMl;
+	for (const FWowSupply& S : Supplies)
+	{
+		C.Supplies[TCHAR_TO_UTF8(*S.Item.ToString())] = S.Count;
+	}
+	return C;
+}
+
+void UWowVitalsComponent::NoteTaken(FName Source)
+{
+	TakenToday.AddUnique(Source);
+	Publish();
+}
+
+bool UWowVitalsComponent::MayAsk()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (LastAsked >= 0.0 && Now - LastAsked < AskEvery)
+	{
+		return false;
+	}
+	LastAsked = Now;
+	return bHasSheet && Sheet.Health > 0.0 && bNeedsEnabled;
+}
+
+void UWowVitalsComponent::Toast(const FString& Key, FName Item, int32 Number) const
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	if (AWowPlayerController* PC = P ? Cast<AWowPlayerController>(P->GetController()) : nullptr)
+	{
+		PC->ClientToast(Key, Item, Number);
+	}
+}
+
+void UWowVitalsComponent::ServerEatBest_Implementation()
+{
+	if (!MayAsk())
+	{
+		return;
+	}
+	const std::string Id = Wow::Life::BestFood(Sheet);
+	if (Id.empty())
+	{
+		Toast(TEXT("supplies.empty"));
+		return;
+	}
+	const Wow::Needs::EatResult R = Wow::Needs::Eat(Sheet, Id, Rules());
+	if (!R.bOk)
+	{
+		Toast(UTF8_TO_TCHAR(R.Error.c_str()));
+		return;
+	}
+	Toast(R.bSick ? TEXT("toast.ate_sick") : TEXT("toast.ate"), FName(UTF8_TO_TCHAR(Id.c_str())));
+	Publish();
+}
+
+void UWowVitalsComponent::ServerDrinkFlask_Implementation()
+{
+	if (!MayAsk())
+	{
+		return;
+	}
+	const double Ml = Wow::Needs::DrinkFlask(Sheet, Rules());
+	if (Ml <= 0.0)
+	{
+		Toast(TEXT("needs.err_flask_empty"));
+		return;
+	}
+	Toast(TEXT("toast.drank"), NAME_None, static_cast<int32>(Ml));
+	Publish();
 }

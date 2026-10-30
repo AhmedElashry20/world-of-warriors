@@ -173,6 +173,22 @@ bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& Charac
 	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"));
 }
 
+bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason)
+{
+	if (Percent <= 0 || Percent > 100 || !IsCharacterId(CharacterId))
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("kind"), TEXT("death_penalty"));
+	Body->SetStringField(TEXT("reason"), Reason);
+	Body->SetNumberField(TEXT("penalty_percent"), Percent);
+	Body->SetStringField(TEXT("penalty_account"), TEXT("char:") + CharacterId);
+	Body->SetArrayField(TEXT("entries"), TArray<TSharedPtr<FJsonValue>>());
+	return QueueTransaction(EventId, ToJson(Body));
+}
+
 bool UWowBackendSubsystem::Tick(float /*DeltaSeconds*/)
 {
 	if (InFlight < MaxInFlight)

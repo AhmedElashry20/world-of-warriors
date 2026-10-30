@@ -216,6 +216,7 @@ toast.dehydrated,Dehydrated. You are losing health.
 needs.err_not_food,That cannot be eaten.
 needs.err_none_left,You have none left.
 needs.err_flask_empty,The flask is empty. Refill it at a well or the oasis.
+needs.err_sea_water,Sea water is salt: it cannot be drunk.
 history.slept,Slept through the night
 help.inventory,I — supplies (food and water)
 help.drink,Q — drink from the flask

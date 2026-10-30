@@ -30,6 +30,13 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientFlash(float Strength, float Seconds);
 
+	// Server: a short message for the player (a string table key; {item} the item's name, {ml} and
+	// {n} the number).
+	UFUNCTION(Client, Reliable)
+	void ClientToast(const FString& Key, FName Item, int32 Number);
+	// The message shown now (empty when none or it has faded).
+	FText ToastText() const;
+
 	// Server: one of our shots hit someone (the hit marker's sound: a body, a head, a kill).
 	UFUNCTION(Client, Unreliable)
 	void ClientHitConfirm(bool bHead, bool bKilled);
@@ -46,6 +53,8 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnPrimary();
 	void OnPistol();
+	void OnEat();
+	void OnDrink();
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Context;
@@ -67,6 +76,9 @@ private:
 	uint32 HeldSinceTick = 0;
 	// The secondary weapon and the grenade kind are levels the player toggles.
 	bool bPistol = false;
+	FText Toast;
+	double ToastAt = -100.0;
+	static constexpr double ToastSeconds = 3.5;
 	float FlashStrength = 0.f;
 	float FlashFor = 0.f;
 	double FlashAt = -100.0;

@@ -8,6 +8,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
+#include "Survival/WowInteractable.h"
+#include "Survival/WowVitalsComponent.h"
 #include "Player/WowPlayerController.h"
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
@@ -58,9 +60,22 @@ namespace
 				[
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::ObjectiveText)
 				]
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f, 24.f, 24.f, 64.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::NeedsText)
+				]
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::HealthText)
+				]
+				// What Use (F) would do here, and the last message, under the crosshair.
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 120.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::PromptText)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 120.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::ToastText)
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(24.f)
 				[
@@ -176,6 +191,35 @@ namespace
 			}
 			}
 			return FText::GetEmpty();
+		}
+
+		// Life mode's body: food, water, fatigue (and the flask).
+		FText NeedsText() const
+		{
+			const AWowCharacter* S = Soldier();
+			const UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+			if (!V || !V->bNeedsEnabled)
+			{
+				return FText::GetEmpty();
+			}
+			return FText::Format(INVTEXT("{0} {1}   {2} {3}   {4} {5}   {6} {7}"), Str(TEXT("hud.hunger")),
+				FText::AsNumber(FMath::RoundToInt(V->GetHunger())), Str(TEXT("hud.thirst")), FText::AsNumber(FMath::RoundToInt(V->GetThirst())),
+				Str(TEXT("hud.fatigue")), FText::AsNumber(FMath::RoundToInt(V->GetFatigue())),
+				FText::AsNumber(FMath::RoundToInt(V->GetFlaskMl())), Str(TEXT("unit.ml")));
+		}
+
+		FText PromptText() const
+		{
+			const AWowCharacter* S = Soldier();
+			const AWowInteractable* Thing = S ? AWowInteractable::Nearest(S) : nullptr;
+			const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
+			return P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
+		}
+
+		FText ToastText() const
+		{
+			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+			return PC ? PC->ToastText() : FText::GetEmpty();
 		}
 
 		// The mode's objective now: the hardpoint's holder and when it moves, or the circle.

@@ -216,6 +216,7 @@ toast.dehydrated,Dehydrated. You are losing health.,جفاف. صحتك بتقل.
 needs.err_not_food,That cannot be eaten.,هذا لا يؤكل.
 needs.err_none_left,You have none left.,لم يتبقَّ منه شيء.
 needs.err_flask_empty,The flask is empty. Refill it at a well or the oasis.,القربة فارغة. املأها من البئر أو الواحة.
+needs.err_sea_water,Sea water is salt: it cannot be drunk.,ماء البحر مالح ولا يصلح للشرب.
 history.slept,Slept through the night,نام حتى الصباح
 help.inventory,I — supplies (food and water),I — التموين (أكل وماء)
 help.drink,Q — drink from the flask,Q — اشرب من القربة

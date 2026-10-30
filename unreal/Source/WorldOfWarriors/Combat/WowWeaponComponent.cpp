@@ -16,6 +16,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
+#include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 #include "WorldOfWarriors.h"
 
@@ -246,9 +247,14 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	const bool bUse = In.Has(Wow::Input::Use);
 	if (bUse && !bUseHeld)
 	{
-		if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
+		// A fire, a well, a palm first (Life mode's world), else what lies on the ground.
+		AWowInteractable* Thing = AWowInteractable::Nearest(S);
+		if (!Thing || !Thing->Interact(S))
 		{
-			Loot->PickUp(S, true);
+			if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
+			{
+				Loot->PickUp(S, true);
+			}
 		}
 	}
 	bUseHeld = bUse;
