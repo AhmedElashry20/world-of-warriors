@@ -6,6 +6,7 @@
   category's built-in weapon as the template, the list's numbers on it.
 - Content/Data/Jobs.csv: Life mode's delivery jobs for FWowJobRow (data/life/jobs.json).
 - Content/Data/Shops.csv: Life mode's stall offers for FWowShopRow (data/life/shops.json).
+- Content/Data/Animals.csv: Life mode's game animals for FWowAnimalRow (data/life/animals.json).
 - Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
 - Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
 
@@ -173,6 +174,28 @@ def shops_csv() -> str:
     return buf.getvalue()
 
 
+ANIMAL_KEYS = ["health", "walk_speed", "run_speed", "sense_range", "crouch_sense", "prone_sense", "hear_shot", "flee_seconds", "roam",
+               "body_height", "body_length", "body_radius", "head_forward", "head_height", "head_radius", "meat_item", "meat",
+               "respawn_seconds"]
+
+
+def animals_csv() -> str:
+    animals = json.loads((ROOT / "data" / "life" / "animals.json").read_text(encoding="utf-8"))["animals"]
+    ids = [a["id"] for a in animals]
+    if len(set(ids)) != len(ids):
+        sys.exit("data/life/animals.json: duplicate ids")
+    camel = lambda k: "".join(w.capitalize() for w in k.split("_"))
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["Name"] + [camel(k) for k in ANIMAL_KEYS])
+    for a in animals:
+        if (not (0 < a["walk_speed"] < a["run_speed"]) or a["health"] <= 0 or not 1 <= a["meat"] <= 20
+                or not 0 < a["prone_sense"] <= a["crouch_sense"] <= 1):
+            sys.exit(f"data/life/animals.json: {a['id']} is not a valid animal")
+        w.writerow([a["id"]] + [a[k] for k in ANIMAL_KEYS])
+    return buf.getvalue()
+
+
 def strings() -> list[tuple[str, str, str]]:
     with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
         return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
@@ -203,6 +226,7 @@ def outputs() -> dict[pathlib.Path, str]:
         OUT / "Data" / "Weapons.csv": weapons_csv(),
         OUT / "Data" / "Jobs.csv": jobs_csv(),
         OUT / "Data" / "Shops.csv": shops_csv(),
+        OUT / "Data" / "Animals.csv": animals_csv(),
         OUT / "Localization" / "WowStrings.csv": string_table_csv(),
         OUT / "Localization" / "ar" / "WowStrings.po": arabic_po(),
     }

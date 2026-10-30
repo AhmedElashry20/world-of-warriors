@@ -2682,3 +2682,11 @@ msgstr "المال {n}"
 msgctxt "WowStrings,prompt.buy_poor"
 msgid "Buy {n} × {item} for {price} (you have {money})"
 msgstr "اشترِ {n} × {item} بـ {price} (معك {money})"
+
+msgctxt "WowStrings,prompt.butcher"
+msgid "Butcher the carcass"
+msgstr "قطّع الذبيحة"
+
+msgctxt "WowStrings,toast.butchered"
+msgid "Butchered: {n} × {item}"
+msgstr "قطّعت الذبيحة: {n} × {item}"

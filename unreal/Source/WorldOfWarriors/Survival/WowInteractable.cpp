@@ -65,7 +65,7 @@ AWowInteractable* AWowInteractable::Nearest(const AWowCharacter* Who)
 	for (const TWeakObjectPtr<AWowInteractable>& W : All())
 	{
 		AWowInteractable* It = W.Get();
-		if (!It || It->GetWorld() != World)
+		if (!It || It->GetWorld() != World || !It->CanInteract())
 		{
 			continue;
 		}
@@ -414,4 +414,54 @@ FText AWowShopStall::Prompt(const AWowCharacter* Who) const
 		return FText::Format(Str(TEXT("prompt.buy_poor")), Args);
 	}
 	return FText::Format(Str(TEXT("prompt.buy")), Args);
+}
+
+// ---- A carcass ---------------------------------------------------------------------------------
+
+AWowCarcass::AWowCarcass()
+{
+	Reach = 200.f;
+}
+
+void AWowCarcass::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AWowCarcass, bButchered);
+}
+
+void AWowCarcass::Setup(const Wow::Hunt::AnimalDef& Def)
+{
+	Left.Emplace(Def);
+	SourceId = FName(*(TEXT("carcass:") + FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower()));
+	SetLifeSpan(LiesFor);
+}
+
+bool AWowCarcass::Interact(AWowCharacter* Who)
+{
+	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	if (!HasAuthority() || !V || !Left.IsSet() || Left->Butchered() || V->AreSuppliesLocked() || !V->bNeedsEnabled)
+	{
+		return false;
+	}
+	const std::map<std::string, int> Before = V->GetSheet().Supplies;
+	const int N = Left->Butcher(V->GetSheet());
+	if (N <= 0)
+	{
+		return false;
+	}
+	bButchered = true;
+	V->Changed();
+	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	{
+		Mode->OnGathered(Who, SourceId, V->GameDay(), Before, V->GetSheet().Supplies);
+	}
+	Toast(Who, TEXT("toast.butchered"), FName(UTF8_TO_TCHAR(Left->Def().MeatItem.c_str())), N);
+	SetLifeSpan(5.f);
+	return true;
+}
+
+FText AWowCarcass::Prompt(const AWowCharacter* Who) const
+{
+	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	return V && V->bNeedsEnabled && !bButchered ? Str(TEXT("prompt.butcher")) : FText::GetEmpty();
 }

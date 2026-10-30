@@ -6149,3 +6149,20 @@ Next: show the money on the HUD (read with the items), then more Life jobs.
 - Tests: only Unreal code changed (not compiled); make_data.py --check up to date. Rules and backend unchanged this step.
 
 Next: more Life jobs (a second kind of work), or the owner's choice.
+
+### 2026-10-30 — Hunting (Life mode)
+
+Completed:
+- Rules `Wow::Hunt` (Rules/WowHunt.h/.cpp): `AnimalDef` (data), `Valid`, `SenseRange` by stance, `HitAnimal` (body capsule along the spine, head sphere, the soldiers' yaw convention), `Animal` (graze / walk near home / flee from a sensed soldier or a heard shot on a steady line, hurt, dead; deterministic by seed), `Carcass` (butchered once). Tests: hunt_tests.cpp.
+- Data: `data/life/animals.json` (gazelle, goat) → `Content/Data/Animals.csv` → `FWowAnimalRow`.
+- Unreal: `AWowAnimal` (an ACharacter with no controller, the server's mind ten times a second, its own pose ring for lag-compensated hits, top speed replicated to clients, death replicated and hidden), `AWowAnimalSpawner` (Count of one kind, respawn timer, refuses without a Blueprint class), `AWowCarcass` (F: raw meat once, reported through OnGathered: a backend loot under its own id), `ResolveShot` tests animals too (the nearest of soldier and animal is struck), every volley is heard. `AWowInteractable::CanInteract` (a butchered carcass no longer blocks F).
+- Strings (en/ar): prompt.butcher, toast.butchered.
+- Independent review before commit fixed: clients held a fleeing animal to walking speed, a zigzag flee, a burst of thinks after a stall, invisible spawns without a Blueprint, an unchecked prone/crouch sense order, a butchered carcass blocking F.
+
+Tests (real output): `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `152 tests, 13368 checks, 0 failed` (see the commit's run), `unity build: clean`. Unreal code not compiled.
+
+Known: hitting a running animal depends on how far behind the clients draw it (the view tick assumes 0.1 s); to measure at real latency on the PC. Grenades and melee do not touch animals yet. No daily cap on hunting (raw meat cannot be sold).
+
+Owner: Blueprint children of AWowAnimal (mesh, animation, CarcassClass) and AWowCarcass (mesh), licensed models recorded in docs/ASSETS.md; spawners in the level.
+
+Next: the owner's choice (a caravan escort job, selling meat at the stalls, or the session work: one login per character).

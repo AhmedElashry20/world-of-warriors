@@ -8,6 +8,7 @@
 #include "Core/WowConvert.h"
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
+#include "Survival/WowAnimal.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameMode.h"
@@ -212,6 +213,8 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	if (!Out.Shots.empty())
 	{
 		const FVector Eye = S->EyeLocation();
+		// The game around hears it.
+		AWowAnimal::HeardShot(GetWorld(), Eye);
 		TArray<FVector> Ends;
 		int32 Bodies = 0;
 		bool bHurt = false;
@@ -318,6 +321,34 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 			Best = H;
 			Victim = Other;
 		}
+	}
+	// The game animals too, where the shooter saw them; the nearest of all is struck.
+	AWowAnimal* Prey = nullptr;
+	Wow::Hit PreyHit;
+	for (TActorIterator<AWowAnimal> It(World); It; ++It)
+	{
+		AWowAnimal* A = *It;
+		Wow::Vec3 Feet;
+		double Yaw = 0.0;
+		const Wow::Hunt::AnimalDef* Def = A->Def();
+		if (!Def || !A->SampleAt(At, Feet, Yaw))
+		{
+			continue;
+		}
+		const Wow::Hit H = Wow::Hunt::HitAnimal(O, D, Feet, Yaw, *Def, Limit / 100.0);
+		if (H.bHit && (!PreyHit.bHit || H.Dist < PreyHit.Dist))
+		{
+			PreyHit = H;
+			Prey = A;
+		}
+	}
+	if (Prey && (!Victim || PreyHit.Dist < Best.Dist))
+	{
+		Result.bBody = true;
+		Result.bHurt = true;
+		Result.bHead = PreyHit.bHead;
+		Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(PreyHit.Dist, PreyHit.bHead)), From);
+		return From + Dir * (PreyHit.Dist * 100.0);
 	}
 	if (!Victim)
 	{

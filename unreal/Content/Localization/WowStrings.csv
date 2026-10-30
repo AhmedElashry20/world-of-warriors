@@ -669,3 +669,5 @@ toast.shop_wait,One purchase at a time
 toast.shop_closed,The trader cannot sell to you now
 hud.money,Money {n}
 prompt.buy_poor,Buy {n} × {item} for {price} (you have {money})
+prompt.butcher,Butcher the carcass
+toast.butchered,Butchered: {n} × {item}

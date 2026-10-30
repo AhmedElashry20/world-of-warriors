@@ -4,6 +4,7 @@
 //   AWowGatherSpot    a date palm or the camp's rations crate, once a day per character
 //   AWowJobPoint      a place deliveries start and end at (Wow::Jobs): take a parcel, hand it over
 //   AWowShopStall     sells one offer (Wow::Shop): paid through the backend, handed over once applied
+//   AWowCarcass       what a hunted animal leaves: butchered once for raw meat
 //   AWowTent          sleep until morning (a short lie-down in a shared world, then the night's
 //                     effects), when tired or at night; damage wakes the sleeper
 // The server decides; the owner's machine only shows the prompt (from the replicated state and its
@@ -12,6 +13,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Rules/WowHunt.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
 #include "Rules/WowShop.h"
@@ -41,6 +43,8 @@ public:
 	// What Use would do for `Who` now, shown on its owner's screen (empty: nothing).
 	virtual FText Prompt(const AWowCharacter* Who) const { return FText::GetEmpty(); }
 
+	// Whether it can be used at all now (a butchered carcass cannot: the next thing nearby is used).
+	virtual bool CanInteract() const { return true; }
 	// The nearest one in reach of `Who` (none: nullptr).
 	static AWowInteractable* Nearest(const AWowCharacter* Who);
 
@@ -188,4 +192,34 @@ public:
 private:
 	// The offer as the rules see it (invalid: nothing sold here).
 	bool Find(Wow::Shop::Offer& Out) const;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowCarcass : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	AWowCarcass();
+
+	// Server: what it was (its meat), right after spawning.
+	void Setup(const Wow::Hunt::AnimalDef& Def);
+
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
+	virtual bool CanInteract() const override { return !bButchered; }
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// How long it lies there (s).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	float LiesFor = 300.f;
+
+protected:
+	UPROPERTY(Replicated)
+	bool bButchered = false;
+
+private:
+	TOptional<Wow::Hunt::Carcass> Left;
+	// Its own id (each carcass once, across servers: the gather's id is made of it).
+	FName SourceId;
 };
