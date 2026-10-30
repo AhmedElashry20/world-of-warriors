@@ -2,6 +2,10 @@
 
 #include "GameFramework/Character.h"
 #include "Combat/WowWeaponComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Core/WowConvert.h"
+#include "Engine/World.h"
+#include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
 
@@ -152,4 +156,103 @@ void FSavedMove_Wow::PrepMoveFor(ACharacter* C)
 FSavedMovePtr FNetworkPredictionData_Client_Wow::AllocateNewMove()
 {
 	return FSavedMovePtr(new FSavedMove_Wow());
+}
+
+// ---- The drop ------------------------------------------------------------------------------
+
+Wow::Drop::Phase UWowMovementComponent::DropPhase() const
+{
+	if (MovementMode != MOVE_Custom || CustomMovementMode < 1 || CustomMovementMode > 3)
+	{
+		return Wow::Drop::Phase::Ground;
+	}
+	return static_cast<Wow::Drop::Phase>(CustomMovementMode);
+}
+
+void UWowMovementComponent::StartDrop(const FVector& At, const FVector& PlaneVelocity)
+{
+	if (!CharacterOwner || !CharacterOwner->HasAuthority())
+	{
+		return;
+	}
+	CharacterOwner->TeleportTo(At, CharacterOwner->GetActorRotation(), false, true);
+	Velocity = PlaneVelocity;
+	SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::Plane));
+}
+
+void UWowMovementComponent::LeavePlane(const FVector& PlaneVelocity)
+{
+	if (!CharacterOwner || !CharacterOwner->HasAuthority() || DropPhase() != Wow::Drop::Phase::Plane)
+	{
+		return;
+	}
+	Velocity = WowConvert::DirToUnreal(Wow::Drop::LeaveVelocity(WowConvert::DirToRules(PlaneVelocity / 100.0))) * 100.0;
+	SetMovementMode(MOVE_Custom, static_cast<uint8>(Wow::Drop::Phase::FreeFall));
+}
+
+double UWowMovementComponent::HeightOverGround() const
+{
+	if (!UpdatedComponent || !CharacterOwner)
+	{
+		return 0.0;
+	}
+	const float Half = CharacterOwner->GetCapsuleComponent() ? CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Feet = UpdatedComponent->GetComponentLocation() - FVector(0.0, 0.0, Half);
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowDropGround), false, CharacterOwner);
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Feet, Feet - FVector(0.0, 0.0, 200000.0),
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+	{
+		return (Feet.Z - Hit.ImpactPoint.Z) / 100.0;
+	}
+	return 2000.0;
+}
+
+void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
+{
+	const Wow::Drop::Phase Now = DropPhase();
+	if (DeltaTime < MIN_TICK_TIME || !CharacterOwner || !UpdatedComponent)
+	{
+		return;
+	}
+	if (Now == Wow::Drop::Phase::Ground)
+	{
+		SetMovementMode(MOVE_Falling);
+		StartNewPhysics(DeltaTime, Iterations);
+		return;
+	}
+	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
+	const FVector PlaneV = GS ? GS->PlaneVelocity : Velocity;
+	// What the owner asks for: the stick (the acceleration, as AddMovementInput set it), the look's
+	// pitch and Jump (both from this move: saved and replayed on the server like the rest).
+	const float MaxA = GetMaxAcceleration();
+	const FVector Stick = MaxA > 0.f ? Acceleration / MaxA : FVector::ZeroVector;
+	const double Pitch = WowConvert::PitchToRules(FRotator::NormalizeAxis(CharacterOwner->GetControlRotation().Pitch));
+	const Wow::Drop::StepResult R = Wow::Drop::Step(Now, WowConvert::DirToRules(Velocity / 100.0), WowConvert::DirToRules(Stick), Pitch,
+		CharacterOwner->bPressedJump, Now == Wow::Drop::Phase::Plane ? 1e9 : HeightOverGround(), -GetGravityZ() / 100.0, DeltaTime,
+		WowConvert::DirToRules(PlaneV / 100.0));
+	Velocity = WowConvert::DirToUnreal(R.Velocity) * 100.0;
+	if (R.Next != Now)
+	{
+		SetMovementMode(MOVE_Custom, static_cast<uint8>(R.Next));
+	}
+	const FVector Delta = Velocity * DeltaTime;
+	if (Now == Wow::Drop::Phase::Plane && R.Next == Wow::Drop::Phase::Plane)
+	{
+		// Aboard: carried with the plane, through nothing.
+		MoveUpdatedComponent(Delta, UpdatedComponent->GetComponentQuat(), false);
+		return;
+	}
+	FHitResult Hit(1.f);
+	SafeMoveUpdatedComponent(Delta, UpdatedComponent->GetComponentQuat(), true, Hit);
+	if (Hit.IsValidBlockingHit())
+	{
+		if (IsValidLandingSpot(UpdatedComponent->GetComponentLocation(), Hit))
+		{
+			// Feet down: walking again (and the weapon back in the hands).
+			ProcessLanded(Hit, DeltaTime * (1.f - Hit.Time), Iterations);
+			return;
+		}
+		SlideAlongSurface(Delta, 1.f - Hit.Time, Hit.Normal, Hit, true);
+	}
 }

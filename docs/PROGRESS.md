@@ -5840,3 +5840,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Mode aliases: `?game=tdm/op/dom/hp`.
   - Domination bots now go for the flags too.
   - Not compiled (no machine).
+
+### Oct 30 — Cloud side: the combat operation's drop (plane, free fall, parachute)
+
+- **Rules, `Rules/WowDrop`** (ported from the test bed's range.gd / net_player.gd, same numbers):
+  - The plane crosses the area 220 m up at 32 m/s, through its middle, in a direction set by the round (every machine agrees).
+  - Jumping keeps a quarter of the plane's speed. Bots jump between 15% and 80% of the path; anyone still aboard at the far edge is put out.
+  - Free fall: looking level falls at 22 m/s and glides at 24 m/s; diving falls at 48 m/s and glides at 10 m/s.
+  - The parachute opens by itself 55 m over the ground, or on Jump once under 150 m. Under it the fall is 5.5 m/s, steered at 7 m/s.
+  - No weapon from the plane until landing. A diving drop takes 12–25 s.
+- **Tests:** "118 tests, 7093 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - The drop is a custom movement mode of `UWowMovementComponent`, with the sub-mode as the phase. Stick, pitch and Jump come from the move itself, so the owner predicts it and the server replays it like walking. Landing goes back to walking.
+  - `AWowCombatOpGameMode` boards everyone, replicates the plane's path in the game state, and puts out bots and late jumpers.
+  - The circle does not hurt anyone in the air.
+  - The weapon is put away on the owner's machine and again on the server, whatever a client sends.
+  - Bots steer for their own spot in the circle.
+  - HUD: "Jump to drop [Space]" and "Open the parachute [Space]" (string table).
+  - Not compiled (no machine). No plane or canopy model yet (licensed models needed).

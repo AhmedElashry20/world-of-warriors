@@ -59,7 +59,7 @@ build/rules/wow_rules_tests
 
 Open a map with `?game=` and a short name, for example `MapName?listen?game=hp`:
 - `tdm`: the team match (the default).
-- `op`: the combat operation (shrinking circle, loot, no respawn).
+- `op`: the combat operation (a drop from a plane, free fall and parachute; shrinking circle, loot, no respawn).
 - `dom`: Domination (three flags).
 - `hp`: Hardpoint (one zone that moves every minute).
 
@@ -76,7 +76,8 @@ A server records what lasts through `backend/` when these are set in its environ
 ## Not done yet
 
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.
-- The parachute drop of the combat operation.
+- A plane model and a parachute canopy (the drop works without them: riders are hidden aboard; licensed models to come).
+- A third-person camera for the drop (the test bed watches the fall from behind; here it stays first-person).
 - Sounds and effects (they hang on the events already there: shots, bursts, pickups).
 - To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

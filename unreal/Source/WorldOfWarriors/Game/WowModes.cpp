@@ -7,6 +7,8 @@
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowMovementComponent.h"
+#include "Rules/WowDrop.h"
 #include "Survival/WowVitalsComponent.h"
 
 // ---- Combat operation ----------------------------------------------------------------------
@@ -35,6 +37,11 @@ void AWowCombatOpGameMode::OnPlayStarted()
 		}
 		Any = Any ? Any : *It;
 	}
+	if (bDropFromPlane && Any)
+	{
+		// The player starts stand on the ground: their feet are the area's ground.
+		StartPlane(Any->GetActorLocation().Z - 90.0);
+	}
 	UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
 	if (!Loot || !Any)
 	{
@@ -57,6 +64,72 @@ void AWowCombatOpGameMode::OnPlayStarted()
 	Loot->FillSpots(Spots, static_cast<uint64>(Match->Round) * 7919u + 1u, Guns, Any);
 }
 
+void AWowCombatOpGameMode::StartPlane(double GroundZ)
+{
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	if (!GS)
+	{
+		return;
+	}
+	const uint64 Seed = static_cast<uint64>(Match->Round) * 15485863u + 3u;
+	const Wow::Drop::Flight F = Wow::Drop::Flight::For(WowConvert::AreaToRules<Wow::Rect>(FightArea), GroundZ / 100.0, Seed);
+	GS->PlaneFrom = WowConvert::ToUnreal(F.From);
+	GS->PlaneVelocity = WowConvert::DirToUnreal(F.Velocity) * 100.0;
+	GS->PlaneStart = GS->GetServerWorldTimeSeconds();
+	GS->PlaneDuration = static_cast<float>(F.Duration);
+	BotJump.Empty();
+	const FVector Across = FVector::CrossProduct(GS->PlaneVelocity.GetSafeNormal(), FVector::UpVector);
+	int32 Seat = 0;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* C = *It;
+		UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement());
+		if (!C->IsAlive() || !Move)
+		{
+			continue;
+		}
+		// Seated two by two along the cabin (the plane carries them through nothing: no overlap).
+		const FVector At = GS->PlaneFrom + Across * ((Seat % 2) * 120.0 - 60.0) - GS->PlaneVelocity.GetSafeNormal() * (Seat / 2) * 90.0;
+		Move->StartDrop(At, GS->PlaneVelocity);
+		++Seat;
+		if (!C->IsPlayerControlled())
+		{
+			const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
+			BotJump.Add(C, Wow::Drop::BotJumpShare(Seed ^ static_cast<uint64>(PS ? PS->MatchId : Seat)));
+		}
+	}
+}
+
+void AWowCombatOpGameMode::TickPlane()
+{
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	if (!GS || GS->PlaneDuration <= 0.f)
+	{
+		return;
+	}
+	const double Share = GS->PlaneShare();
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* C = *It;
+		UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement());
+		if (!Move || Move->DropPhase() != Wow::Drop::Phase::Plane)
+		{
+			continue;
+		}
+		const double* Jump = BotJump.Find(C);
+		if (Share >= 1.0 || (Jump && Share >= *Jump))
+		{
+			Move->LeavePlane(GS->PlaneVelocity);
+		}
+	}
+	// The plane flies off and is gone.
+	if (Share > 1.5)
+	{
+		GS->PlaneDuration = 0.f;
+		BotJump.Empty();
+	}
+}
+
 void AWowCombatOpGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
 	// Loot drops for whoever comes by (CLAUDE.md section 4: combat operations).
@@ -77,7 +150,9 @@ void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
 		return;
 	}
 	Zone->Tick(DeltaSeconds);
+	TickPlane();
 	// Outside the circle hurts (armour does not help); who is left standing on each side.
+	// (Not aboard, falling or under a parachute: the circle counts from the ground, as PUBG's.)
 	int32 Alive[2] = {0, 0};
 	TArray<AWowCharacter*> Outside;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
@@ -92,7 +167,7 @@ void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
 		{
 			++Alive[PS->Team];
 		}
-		if (!Zone->Contains(WowConvert::GroundToRules(C->GetActorLocation())))
+		if (!Wow::Drop::InAir(C->DropPhase()) && !Zone->Contains(WowConvert::GroundToRules(C->GetActorLocation())))
 		{
 			Outside.Add(C);
 		}

@@ -3,10 +3,13 @@
 // body's state (fatigue, injury, age, load: the server's speed factor, replicated). Sprint, walk
 // and prone travel in the saved moves' flags, so the owning client predicts them and the server
 // replays them (Unreal's server-authoritative movement with client prediction).
+// The combat operation's drop (the rules' Wow::Drop: the plane, the free fall, the parachute) is a
+// custom movement mode, predicted and replayed the same way; its sub-mode is the drop's phase.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Rules/WowDrop.h"
 
 #include "WowMovementComponent.generated.h"
 
@@ -32,6 +35,18 @@ public:
 
 	// Whether the sprint the owner asks for is allowed now (mostly forward, standing).
 	bool CanSprintNow() const;
+
+	// The drop's phase (Ground when not in it).
+	Wow::Drop::Phase DropPhase() const;
+	// Server: aboard the plane at `At`, carried at `PlaneVelocity` (cm/s) until Jump.
+	void StartDrop(const FVector& At, const FVector& PlaneVelocity);
+	// Server: out of the plane now (the far edge of the area; a bot's jump point).
+	void LeavePlane(const FVector& PlaneVelocity);
+	// Metres down to whatever is under the feet (up to 2 km).
+	double HeightOverGround() const;
+
+protected:
+	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 };
 
 class FSavedMove_Wow : public FSavedMove_Character

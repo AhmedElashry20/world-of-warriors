@@ -7,7 +7,9 @@
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowMovementComponent.h"
 #include "Player/WowPlayerController.h"
+#include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
 #include "Survival/WowVitalsComponent.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
@@ -185,6 +187,21 @@ namespace
 				return FText::GetEmpty();
 			}
 			FFormatNamedArguments Args;
+			// The drop: when to jump, when the parachute can be opened.
+			if (const AWowCharacter* S = Soldier())
+			{
+				const Wow::Drop::Phase P = S->DropPhase();
+				const UWowMovementComponent* Move = Cast<UWowMovementComponent>(S->GetCharacterMovement());
+				Args.Add(TEXT("key"), EKeys::SpaceBar.GetDisplayName());
+				if (P == Wow::Drop::Phase::Plane)
+				{
+					return FText::Format(Str(TEXT("range.plane_jump")), Args);
+				}
+				if (P == Wow::Drop::Phase::FreeFall && Move && Move->HeightOverGround() <= Wow::Drop::ChuteEarliest)
+				{
+					return FText::Format(Str(TEXT("range.chute_open")), Args);
+				}
+			}
 			if (G->HardpointRadius > 0.f)
 			{
 				const APlayerController* PC = Owner.Get();

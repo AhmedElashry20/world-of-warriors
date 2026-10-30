@@ -11,6 +11,8 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowMovementComponent.h"
+#include "Rules/WowDrop.h"
+#include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
 
 namespace
@@ -146,6 +148,27 @@ void AWowBotController::Tick(float DeltaSeconds)
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,
 		Enemies, Patrol, Sight);
 
+	// The drop: the game mode puts it out of the plane at its point; falling, it steers for a
+	// place in the circle (its own, so the bots spread out), and nothing else.
+	if (Wow::Drop::InAir(Me->DropPhase()))
+	{
+		if (LastMoveGoal.X != FLT_MAX)
+		{
+			StopMovement();
+			LastMoveGoal = FVector(FLT_MAX);
+		}
+		HoldLeft = 0.0;
+		bReleasing = false;
+		const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
+		if (GS && GS->ZoneRadius > 0.f && Me->DropPhase() != Wow::Drop::Phase::Plane)
+		{
+			const double Spread = FMath::Min(GS->ZoneRadius * 0.6, 8000.0) / 100.0;
+			const Wow::Vec2 Spot = Wow::Objective::SpotIn(WowConvert::GroundToRules(GS->ZoneCentre), Spread, Mine ? Mine->MatchId : 0);
+			const FVector To = WowConvert::GroundToUnreal(Spot, Me->GetActorLocation().Z) - Me->GetActorLocation();
+			Me->AddMovementInput(To.GetSafeNormal2D(), FMath::Clamp(static_cast<float>(To.Size2D() / 2000.0), 0.f, 1.f));
+		}
+		return;
+	}
 	// A grenade: where the target went behind cover (the brain decides, a player's throw does it).
 	UWowWeaponComponent* Gun = Me->GetWeapon();
 	if (HoldLeft <= 0.0 && !bReleasing && Thrower && Gun)

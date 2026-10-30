@@ -152,12 +152,18 @@ void UWowWeaponComponent::ServerInput_Implementation(const FWowInputFrame& Frame
 	StepAuthority(In, static_cast<float>(1.0 / AWowCharacter::PoseRate), static_cast<float>(S->GetVelocity().Size2D() / 100.0), bGrounded, bSprinting);
 }
 
-void UWowWeaponComponent::StepAuthority(const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
+void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
 {
 	AWowCharacter* S = Soldier();
 	if (!S || !S->IsAlive())
 	{
 		return;
+	}
+	// The server's own check, whatever a client sent: no weapon from the plane to the ground.
+	Wow::Input In = InFrame;
+	if (Wow::Drop::HandsBusy(S->DropPhase()))
+	{
+		In.Buttons &= ~Wow::Drop::HandButtons;
 	}
 	if (UWowVitalsComponent* V = S->GetVitals())
 	{

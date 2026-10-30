@@ -104,6 +104,24 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	float HardpointClock = 0.f;
 
+	// The combat operation's plane (duration 0: none): where it set off, its velocity (cm/s), the
+	// server time it set off and the seconds it takes across the area.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector PlaneFrom = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector PlaneVelocity = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	double PlaneStart = 0.0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float PlaneDuration = 0.f;
+
+	// 0 at the start of the path, 1 at the far edge of the area (more after); 0 with no plane.
+	double PlaneShare() const;
+	FVector PlanePosition() const;
+
 	// The server's simulation tick as the client draws the world now (for lag compensation): its
 	// clock, less the time other players are drawn behind.
 	double ViewTick(double InterpSeconds = 0.1) const;

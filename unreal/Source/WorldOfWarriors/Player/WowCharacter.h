@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowRules.h"
+#include "Rules/WowDrop.h"
 #include "Rules/WowView.h"
 
 #include "WowCharacter.generated.h"
@@ -36,6 +37,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Wow")
 	UCameraComponent* GetCamera() const { return Camera; }
+
+	// The combat operation's drop: aboard the plane, falling free, under the parachute, or Ground.
+	Wow::Drop::Phase DropPhase() const;
 
 	// The body's speed factor (fatigue, injury, age, load), from the server.
 	float GetSpeedFactor() const { return SpeedFactor; }

@@ -116,7 +116,12 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 		Move->bWantsToProne = In.Has(Wow::Input::Prone);
 		Move->bWantsToAim = In.Has(Wow::Input::Aim);
 	}
-	if (In.Has(Wow::Input::Crouch) || In.Has(Wow::Input::Prone))
+	const bool bInAir = Wow::Drop::InAir(DropPhase());
+	if (bInAir)
+	{
+		// Nothing to crouch on in the air.
+	}
+	else if (In.Has(Wow::Input::Crouch) || In.Has(Wow::Input::Prone))
 	{
 		Crouch();
 	}
@@ -145,12 +150,19 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	}
 }
 
-void AWowCharacter::StepWeapon(const FWowInputFrame& Frame, float DeltaSeconds)
+void AWowCharacter::StepWeapon(const FWowInputFrame& InFrame, float DeltaSeconds)
 {
 	Wow::Input In;
-	if (bDead || !Weapon || !Frame.ToRules(In))
+	if (bDead || !Weapon || !InFrame.ToRules(In))
 	{
 		return;
+	}
+	// From the plane to the ground the weapon is put away (the same on the server and the owner).
+	FWowInputFrame Frame = InFrame;
+	if (Wow::Drop::HandsBusy(DropPhase()))
+	{
+		Frame.Buttons &= ~Wow::Drop::HandButtons;
+		In.Buttons &= ~Wow::Drop::HandButtons;
 	}
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	const bool bGrounded = Move ? Move->IsMovingOnGround() : true;
@@ -184,11 +196,22 @@ void AWowCharacter::Tick(float DeltaSeconds)
 	}
 }
 
+Wow::Drop::Phase AWowCharacter::DropPhase() const
+{
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	return Move ? Move->DropPhase() : Wow::Drop::Phase::Ground;
+}
+
 void AWowCharacter::UpdateView(float DeltaSeconds)
 {
 	if (!Camera)
 	{
 		return;
+	}
+	// Aboard the plane nobody is seen (as PUBG's).
+	if (USkeletalMeshComponent* Body = GetMesh())
+	{
+		Body->SetVisibility(DropPhase() != Wow::Drop::Phase::Plane);
 	}
 	// The side step of the lean, on every machine: the server's shots leave from this eye too.
 	// Capsule space (the body faces the look): rules (x right, z back) -> Unreal (y right, x forward).

@@ -25,6 +25,10 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, HardpointRadius);
 	DOREPLIFETIME(AWowGameState, HardpointHolder);
 	DOREPLIFETIME(AWowGameState, HardpointClock);
+	DOREPLIFETIME(AWowGameState, PlaneFrom);
+	DOREPLIFETIME(AWowGameState, PlaneVelocity);
+	DOREPLIFETIME(AWowGameState, PlaneStart);
+	DOREPLIFETIME(AWowGameState, PlaneDuration);
 }
 
 double AWowGameState::ViewTick(double InterpSeconds) const
@@ -39,4 +43,14 @@ void AWowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AWowPlayerState, Kills);
 	DOREPLIFETIME(AWowPlayerState, Deaths);
 	DOREPLIFETIME(AWowPlayerState, MatchScore);
+}
+
+double AWowGameState::PlaneShare() const
+{
+	return PlaneDuration > 0.f ? (GetServerWorldTimeSeconds() - PlaneStart) / PlaneDuration : 0.0;
+}
+
+FVector AWowGameState::PlanePosition() const
+{
+	return PlaneFrom + PlaneVelocity * FMath::Max(0.0, GetServerWorldTimeSeconds() - PlaneStart);
 }

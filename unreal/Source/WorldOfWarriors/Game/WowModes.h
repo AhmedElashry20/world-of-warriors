@@ -1,6 +1,7 @@
 // The match modes beyond the team match (the rules in WowMatch / WowLoot):
-//   AWowCombatOpGameMode: PUBG's combat operation: start with a pistol, loot the houses, a
-//     shrinking circle that hurts outside, no coming back, the last team standing wins.
+//   AWowCombatOpGameMode: PUBG's combat operation: everyone drops from a plane (free fall, then
+//     a parachute), starts with a pistol, loots the houses; a shrinking circle hurts outside, no
+//     coming back, the last team standing wins.
 //   AWowDominationGameMode: Call of Duty's Domination: three flags, held flags earn the points.
 //   AWowHardpointGameMode: Call of Duty's Hardpoint: one zone that moves every minute; a team
 //     alone in it earns a point a second.
@@ -12,6 +13,8 @@
 #include "Templates/UniquePtr.h"
 
 #include "WowModes.generated.h"
+
+class AWowCharacter;
 
 UCLASS()
 class WORLDOFWARRIORS_API AWowCombatOpGameMode : public AWowGameMode
@@ -33,6 +36,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	TArray<FName> LootGuns;
 
+	// Start each round in the plane over the area (off: on the ground at the player starts).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	bool bDropFromPlane = true;
+
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 
 protected:
@@ -43,6 +50,12 @@ protected:
 
 private:
 	TUniquePtr<Wow::ShrinkingZone> Zone;
+	// Everyone aboard; `GroundZ`: the area's ground height (cm).
+	void StartPlane(double GroundZ);
+	// Bots jump at their own point; anyone still aboard at the far edge is put out.
+	void TickPlane();
+	// Each bot's share of the plane's path where it jumps.
+	TMap<TWeakObjectPtr<AWowCharacter>, double> BotJump;
 };
 
 UCLASS()
