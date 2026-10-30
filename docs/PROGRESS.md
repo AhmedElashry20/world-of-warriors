@@ -5662,3 +5662,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Not verified:** nothing has been compiled by Unreal's build tool or opened in the editor (no machine); the Automation tests and the config are untested.
 - **For the owner:** a Windows PC with an RTX-class GPU or a cloud GPU machine (`docs/UNREAL_SETUP.md`), then open `unreal/WorldOfWarriors.uproject`. The Android package id `com.worldofwarriors.game` is a placeholder: pick the real one before publishing.
 - **Next:** the Unreal adapters (data asset for the balance numbers, data tables), then the first playable slice: first-person character, server-authoritative movement with prediction, one weapon, a Lumen-lit test map, frame rate measured on the target GPU.
+
+### Oct 30 — Cloud side: Unreal rules, step 1: combat and movement (`unreal/`, branch `unreal-start`)
+
+- **Ported to standard C++** (`unreal/Source/WorldOfWarriors/Rules/WowCombat.h/.cpp`, `WowMath.h`):
+  - the input frame and its server-side cleaning;
+  - movement (wish speed, acceleration, jump, sprint rules, slide, lean, vault / climb heights);
+  - weapon data with the four built-in weapons;
+  - the weapon simulation: fire rate, semi / automatic, magazine and reload (shell by shell for the shotgun), ADS, spread, bloom, recoil with a per-weapon pattern;
+  - hit geometry for standing, crouched, prone and sliding bodies; the lag-compensation pose history;
+  - grenades (flight, bounce, roll, fuse, blast, the throw solver);
+  - armour (vest -35% and wear, helmet);
+  - the loadout: slots, equip time, grenade cooking, smoke and stun counts, bandages and kits, picking up and dropping.
+- **Random numbers:** SplitMix64 seeded from (player, input, shot), the same on every machine. The tests pin its first value, so a change that would split server from client fails. Shot directions therefore differ from Godot's (Godot's generator), not the rules.
+- **Tests:** `unreal/RulesTests/combat_tests.cpp` ports test_weapon.gd and test_net.gd check for check. Godot-only parts are left out (the payload arrays, the stun grenade's screen white). `unreal/RulesTests/run.sh` builds three ways:
+  - g++ 13 `-Werror`: "56 tests, 335 checks, 0 failed";
+  - clang `-Wsign-conversion -Werror`: same;
+  - ASan + UBSan: same.
+- **Not verified:** Unreal's own compiler (no machine).

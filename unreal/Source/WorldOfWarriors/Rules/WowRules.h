@@ -8,6 +8,8 @@
 // the server-authoritative components call these functions. Nothing here trusts a client.
 #pragma once
 
+#include "WowMath.h"
+
 #include <array>
 #include <cstdint>
 #include <map>
@@ -294,20 +296,6 @@ private:
 };
 
 // ---- Ground and wind ---------------------------------------------------------------------
-struct Vec2
-{
-	double X = 0.0;
-	double Y = 0.0;
-};
-// Horizontal movement direction: X east, Z south (as the Godot test bed; the Unreal adapter maps
-// its axes onto these).
-struct Vec3
-{
-	double X = 0.0;
-	double Y = 0.0;
-	double Z = 0.0;
-};
-
 namespace Terrain
 {
 	Balance::Surface Spec(const std::string& Surface, const Balance& B);

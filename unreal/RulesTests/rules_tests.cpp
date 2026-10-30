@@ -5,46 +5,11 @@
 #include "../Source/WorldOfWarriors/Rules/WowRules.h"
 
 #include <cmath>
-#include <cstdio>
 #include <string>
 
 using namespace Wow;
 
-static int GChecks = 0;
-static int GFailed = 0;
-static const char* GTest = "";
-
-static void Check(bool bOk, const std::string& What)
-{
-	++GChecks;
-	if (!bOk)
-	{
-		++GFailed;
-		std::printf("FAIL [%s] %s\n", GTest, What.c_str());
-	}
-}
-
-static void Near(double A, double B, const std::string& What, double Eps = 1e-4)
-{
-	char Buf[256];
-	std::snprintf(Buf, sizeof(Buf), "%s (got %.6f, want %.6f)", What.c_str(), A, B);
-	Check(std::fabs(A - B) <= Eps, Buf);
-}
-
-static void Eq(const std::string& A, const std::string& B, const std::string& What)
-{
-	Check(A == B, What + " (got \"" + A + "\", want \"" + B + "\")");
-}
-
-static Character Make(const Balance& B) { return NewCharacter(DefaultAttributes(B), B); }
-
-#define TEST(Name) static void Name(); struct Reg_##Name { Reg_##Name() { Tests()[#Name] = Name; } } GReg_##Name; static void Name()
-#include <map>
-static std::map<std::string, void (*)()>& Tests()
-{
-	static std::map<std::string, void (*)()> T;
-	return T;
-}
+#include "harness.h"
 
 // ---- test_progression.gd ------------------------------------------------------------------
 
@@ -448,13 +413,3 @@ TEST(strain_builds_fatigue)
 	Check(Tough.Fatigue < C.Fatigue, "endurance reduces strain fatigue");
 }
 
-int main()
-{
-	for (const auto& [Name, Fn] : Tests())
-	{
-		GTest = Name.c_str();
-		Fn();
-	}
-	std::printf("%zu tests, %d checks, %d failed\n", Tests().size(), GChecks, GFailed);
-	return GFailed == 0 ? 0 : 1;
-}
