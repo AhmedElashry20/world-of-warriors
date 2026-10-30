@@ -8,6 +8,7 @@ server, which decides and records.
 |---|---|
 | `db/migrations/001_init.sql` | Schema (PostgreSQL 16) and `wow_apply_transaction()`, the ledger: unique transaction ids, all-or-nothing, no negatives, row locks in a fixed order, every attempt audited. Same rules as `unreal/Source/WorldOfWarriors/Rules/WowEconomy`. |
 | `db/migrations/002_roles.sql` | The `wow_app` role: reads everything, opens empty accounts, saves characters; money and items change only through the ledger function; the audit log is append-only. |
+| `db/migrations/003_xp_events.sql` … `010_story.sql` | Experience events (3); Life mode's items (4), shop accounts (5), purchase checks (6), one game server per character (7, claims), stalls that buy and the shops' purses (8), a character's state between servers (9), story missions done (10). |
 | `db/migrate.py` | Applies the migrations in order, each once, each in one transaction (`schema_migrations`). |
 | `app/main.py` | The HTTP API, version 1 (Starlette). Bearer tokens (service, admin) compared in constant time, a rate limit, a 64 KB body limit, strict input checks. |
 | `app/db.py` | Database adapters: `PsqlDatabase` (the psql client, variables only, no SQL built from values) and `PsycopgDatabase` (production, pooled). |
@@ -26,6 +27,12 @@ server, which decides and records.
 | `POST /v1/characters/{id}/xp` `{id, xp, reason}` | service | experience, once per event id (`wow_add_xp`): levels up by the game's rules (round(100 × level^1.5) per level, one point each, level 60 at most); 200 `applied` / `duplicate`, 404 unknown character, 422 malformed |
 | `POST /v1/economy/transactions` | service | one ledger transaction; 200 `applied` / `duplicate`, 409 refused by the state (`insufficient_money`, ...), 422 malformed |
 | `GET /v1/accounts/{id}` | service | balance and items |
+| `POST /v1/characters/{id}/session` `{server, ttl}` | service | claim the character for a game server (or renew): 200 `claimed` (with `previous`, the last holder), 409 `held` by another server |
+| `POST /v1/characters/{id}/session/release` `{server}` | service | release the claim (it lapses now; the row is kept as the last holder) |
+| `GET /v1/characters/{id}/life` | service | a Life character's state between servers (`state` text, `version`; version 0: none yet) |
+| `PUT /v1/characters/{id}/life` `{server, version, state}` | service | save it, only by the claim's holder, over the version read: 200 `saved`, 409 `stale` / `not_holder`, 422 malformed |
+| `GET /v1/characters/{id}/story` | service | the story missions done |
+| `POST /v1/characters/{id}/story` `{mission}` | service | a mission won, once (200 `done` / `already`) |
 | `POST /v1/admin/players/{id}/ban` `{banned, reason}` | admin | ban / unban, with a reason, in the audit log |
 
 ## Run the tests

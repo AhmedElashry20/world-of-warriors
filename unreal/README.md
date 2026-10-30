@@ -46,6 +46,9 @@ An independent review read all the Unreal code against the 5.7 API (no compiler)
 5. Session Frontend → Automation → `WorldOfWarriors.Rules`.
 6. Localization Dashboard: gather the `WowStrings` table, import `ar/WowStrings.po`, compile.
 7. An Arabic font: if the HUD shows boxes for Arabic, add a font with Arabic glyphs (e.g. Noto Naskh Arabic, SIL OFL) as a sub-font of the default composite font, and record it in `docs/ASSETS.md`.
+8. Life and Story data: import as Data Tables `Content/Data/Jobs.csv` (`WowJobRow`), `Shops.csv` (`WowShopRow`), `Animals.csv` (`WowAnimalRow`) and `Escorts.csv` (`WowEscortRow`); the story missions are text (`Content/Data/Story`, staged with the game, nothing to import).
+9. A Life test level (`?game=life`): `PlayerStart`s tagged `Base`, a `NavMeshBoundsVolume`, a campfire, a well, a palm, a tent, job points `camp` / `village` / `oasis` with the Jobs table, stalls with the Shops table (one selling, one buying), an animal spawner (a Blueprint animal and carcass), a caravan route `camp_oasis` with an escort post, the Life game mode's `CaravanClass`, town spots and a townsfolk actor. Then play two clients against a running backend (`backend/README.md`) and check: eat, drink, cook, deliver, buy, sell, hunt, escort, sleep, swim, log out and back within 30 s.
+10. A Story level (`?game=story?mission=m1_dirah_sunset`): `AWowStoryPlace`s named `start`, `landmark`, `landmark_approach`, `extract`, a `NavMeshBoundsVolume`; play the mission through.
 
 ## Run the rules' tests (any machine with a C++17 compiler and CMake)
 
@@ -147,6 +150,7 @@ A server records what lasts through `backend/` when these are set in its environ
 `WOW_BACKEND_URL` (for example `https://api.example/v1`) and `WOW_SERVICE_TOKEN`.
 - At the end of a match each player with a character gets the match's money and experience, each as one event per match and character (`match:<server>:<round>:<character>` and `xp:match:...`). Both go through the outbox, so a lost reply is sent again and nothing is doubled. The backend levels the character up (`wow_add_xp`); the server never writes a level or xp itself.
 - Money goes through an outbox (`Rules/WowOutbox`, tested). It is retried with back-off, refusals are logged and not retried, and anything still pending is written to `Saved/WowOutbox-<instance>.txt` on every change (a crash loses nothing queued; `-WowInstance=<name>`, else the port, keeps servers on one machine apart) and sent after a restart.
+- Life mode also uses: schema 5–6 (shop accounts, purchase checks), 7 (one server per character: claims), 8 (stalls that buy, the shops' purses), 9 (a character's state between servers), 10 (story missions done). Apply them with `python3 backend/db/migrate.py "postgresql://<owner>@<host>/wow"` (see `backend/README.md`).
 - Development builds only: a player joins as a character with `?wow_char=<character id>` in the join options. A shipping server must take the character from the identity service's verified sign-in (not wired yet); it never trusts a client's word for it.
 
 ## Not done yet
