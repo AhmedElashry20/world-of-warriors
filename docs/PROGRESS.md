@@ -5685,3 +5685,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 
 - **Ported** (`unreal/Source/WorldOfWarriors/Rules/WowMatch.h/.cpp`): the team match (teams filled with bots, scoring, friendly fire, phases, score / time limit, restart, match XP), the combat operation's shrinking circle (seeded, nested circles, damage outside), Domination and Hardpoint.
 - **Tests:** `unreal/RulesTests/match_tests.cpp` (test_tdm, test_zone, test_domination, test_hardpoint). All three builds: "69 tests, 401 checks, 0 failed".
+
+### Oct 30 — Cloud side: Unreal rules, step 3: the economy ledger (CLAUDE.md rule 4)
+
+- **New** (`unreal/Source/WorldOfWarriors/Rules/WowEconomy.h/.cpp`): every reward, purchase, sale, trade, loot pickup, drop and death penalty is one transaction with a unique id, applied all-or-nothing:
+  - an id applied twice changes nothing and returns the first outcome; deterministic event ids (`mission:<char>:<mission>`) so a replay cannot pay twice;
+  - no account below zero money or items; money in whole units with a limit (no overflow); stacks limited;
+  - loot moves from the container's account to the player's in one step: never lost, never doubled;
+  - trades swap both sides or nothing; the Life-mode death penalty (20%) is worked out once and recorded;
+  - builders refuse negative counts and prices (a "purchase of -5" would be a sale at the buyer's price); a reward can only give;
+  - an audit log of every attempt, the refused ones too.
+- **A refused transaction is not remembered as done:** the same request can go through later (once), e.g. when the money arrives.
+- **Tests:** `unreal/RulesTests/economy_tests.cpp`. One randomized run: 5,000 transactions between six accounts, a quarter of them sent again; checks that no money or items appear or vanish, no account goes negative, and every done id is refused as a duplicate. All three builds: "78 tests, 1427 checks, 0 failed".
+- **Found and fixed while testing:** g++ and clang ran the randomized test differently, because function arguments were worked out in a different order (each random draw now has its own statement). The rules code was checked for the same pattern; in the weapon and zone code every draw already has its own statement.
+- **Note for later:** floating-point maths (`sin`, `cos`) can differ slightly between Windows, Android and the Linux server. So a predicted tracer may land a hair off the server's. The server's result stands, as designed.
