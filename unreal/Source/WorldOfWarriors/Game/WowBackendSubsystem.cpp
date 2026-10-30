@@ -483,6 +483,63 @@ void UWowBackendSubsystem::ReleaseSession(const FString& CharacterId)
 	R->ProcessRequest();  // best effort: an unreleased claim lapses on its own
 }
 
+void UWowBackendSubsystem::LoadLife(const FString& CharacterId, FWowLifeLoaded Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		Done.ExecuteIfBound(TOptional<FWowLifeState>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/characters/") + CharacterId + TEXT("/life"));
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		TOptional<FWowLifeState> Out;
+		const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;
+		const TSharedPtr<FJsonObject> A = b200 ? FromJson(Reply->GetContentAsString()) : nullptr;
+		double Version = 0.0;
+		if (A.IsValid() && A->TryGetNumberField(TEXT("version"), Version) && Version >= 0.0 && Version < 2.0e9)
+		{
+			FWowLifeState L;
+			L.Version = static_cast<int32>(Version);
+			A->TryGetStringField(TEXT("state"), L.State);  // (null: none yet)
+			Out = L;
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::SaveLife(const FString& CharacterId, int32 Version, const FString& State, FWowLifeSavedDone Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		Done.ExecuteIfBound(EWowLifeSaved::Failed, Version);
+		return;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("server"), ServerName());
+	Body->SetNumberField(TEXT("version"), Version);
+	Body->SetStringField(TEXT("state"), State);
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("PUT"), TEXT("/characters/") + CharacterId + TEXT("/life"));
+	R->SetContentAsString(ToJson(Body));
+	R->OnProcessRequestComplete().BindLambda([Done, Version](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		const int32 Code = bReplied && Reply.IsValid() ? Reply->GetResponseCode() : 0;
+		const TSharedPtr<FJsonObject> A = Code ? FromJson(Reply->GetContentAsString()) : nullptr;
+		FString Result;
+		double Now = static_cast<double>(Version);
+		if (A.IsValid())
+		{
+			A->TryGetStringField(TEXT("result"), Result);
+			A->TryGetNumberField(TEXT("version"), Now);
+		}
+		const EWowLifeSaved How = Code == 200 && Result == TEXT("saved") ? EWowLifeSaved::Saved
+			: (Code == 409 && Result == TEXT("stale") ? EWowLifeSaved::Stale
+			: (Code == 409 && Result == TEXT("not_holder") ? EWowLifeSaved::NotHolder
+			: (Code == 404 || Code == 413 || Code == 422 ? EWowLifeSaved::Refused : EWowLifeSaved::Failed)));
+		Done.ExecuteIfBound(How, static_cast<int32>(Now));
+	});
+	R->ProcessRequest();
+}
+
 void UWowBackendSubsystem::LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done)
 {
 	if (!IsEnabled() || !IsCharacterId(CharacterId))

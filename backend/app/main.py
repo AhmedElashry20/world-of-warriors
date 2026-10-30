@@ -224,6 +224,35 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         return JSONResponse(db.release_session(cid, server))
 
     @guarded("service")
+    def get_life(request: Request, _: None) -> JSONResponse:
+        # A Life character's state between servers (schema 9); none yet: version 0, no state.
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        if db.get_character(cid) is None:
+            return _error(404, "not_found")
+        return JSONResponse(db.get_life(cid) or {"state": None, "version": 0})
+
+    @guarded("service")
+    def save_life(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        server, version, state = body.get("server"), body.get("version"), body.get("state")
+        if (not isinstance(server, str) or not SERVER.match(server) or isinstance(version, bool) or not isinstance(version, int)
+                or not 0 <= version < 2**31 - 1 or not isinstance(state, str) or "\x00" in state):
+            return _error(422, "bad_state")
+        try:
+            if len(state.encode("utf-8")) > 16384:
+                return _error(422, "bad_state")
+        except UnicodeEncodeError:  # (a lone surrogate)
+            return _error(422, "bad_state")
+        out = db.save_life(cid, server, version, state)
+        result = out["result"]
+        status = {"saved": 200, "stale": 409, "not_holder": 409, "unknown_character": 404}.get(result, 422)
+        return JSONResponse(out, status_code=status)
+
+    @guarded("service")
     def add_xp(request: Request, body: dict) -> JSONResponse:
         cid = request.path_params["cid"]
         if not UUID.match(cid):
@@ -292,6 +321,8 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters/{cid}/xp", add_xp, methods=["POST"]),
         Route("/v1/characters/{cid}/session", claim_session, methods=["POST"]),
         Route("/v1/characters/{cid}/session/release", release_session, methods=["POST"]),
+        Route("/v1/characters/{cid}/life", get_life, methods=["GET"]),
+        Route("/v1/characters/{cid}/life", save_life, methods=["PUT"]),
         Route("/v1/economy/transactions", apply_transaction, methods=["POST"]),
         Route("/v1/accounts/{aid}", get_account, methods=["GET"]),
     ]

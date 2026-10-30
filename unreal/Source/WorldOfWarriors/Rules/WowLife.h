@@ -65,6 +65,9 @@ public:
 	bool Available(const std::string& Source, int Day) const;
 	// Marks it taken today; false when it was already.
 	bool Take(const std::string& Source, int Day);
+	// Each source and the day it was last taken (saved with the character).
+	const std::map<std::string, int>& Days() const { return LastDay; }
+	void SetDays(const std::map<std::string, int>& D) { LastDay = D; }
 
 private:
 	std::map<std::string, int> LastDay;

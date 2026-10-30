@@ -6197,3 +6197,15 @@ Completed:
 Tests (real output): `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `156 tests, 13401 checks, 0 failed`; `unity build: clean`. make_data and balance checks up to date. Unreal code not compiled.
 
 Known: raiders attack any player they meet (and a body left by a logout); they mostly fight the escort rather than reach the caravan (tuning); the caravan's movement is replicated as plain actor movement (steps at the net rate; smoothing on the client is for the PC).
+
+### 2026-10-30 (night) — A Life character's state follows it between servers
+
+Completed:
+- Rules `Wow::LifeSave` (Rules/WowLifeState.h/.cpp): `Write` / `Read` of the body's health and needs, flask, armour, kit, the day's takes, the parcel and the day's job and escort counts (versioned text; Write leaves out what would not read back; Read refuses damage whole). `Daily::Days/SetDays`, `Jobs::Run::Save/Restore`, `Escort::Run::GetCounts/SetCounts`. Tests: lifestate_tests.cpp.
+- Backend schema 9: `character_life`, `wow_save_life` (only the claim's holder, over the version it read; audited), `GET/PUT /v1/characters/{id}/life`. Test: saved by the holder only, stale versions, refusals.
+- Unreal: `LoadLife` / `SaveLife` in the backend subsystem; Life mode reads the state once it holds the claim (the items read waits for it), applies it to the living body without touching the supplies, saves every 60 s and at once on a logout, a death or a body's end, keeps the claim until that save is in, and makes a last save at shutdown (claims left to lapse).
+- Independent review fixed before commit: a lost save answer made the server restart a player mid-fight (now the version is adopted and saved again); the day's takes grew without end and could pin a character to a server (only today's are written; a refused save no longer holds the claim); a stale copy was dropped only after a successful read (again at once); an old load's answer could be applied to a newer claim (claim generations); shutdown released claims before saving; a refused second server kept re-claiming; a death or an escort in the load window was overwritten by the older backend state; values Write made that Read refused; a version out of range or a lone surrogate gave a 500.
+
+Tests (real output): rules quick build `159 tests, 13422 checks, 0 failed`; `pytest backend/tests`: `36 passed`. Unreal code not compiled.
+
+Known: a running escort is not saved. Numbers in the state text assume the C locale on the server.

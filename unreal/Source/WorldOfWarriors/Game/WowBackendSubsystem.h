@@ -43,6 +43,24 @@ enum class EWowClaim : uint8
 // (`bWasMine`, when claimed: this server held it last, or nobody ever did; false: another server
 // did since, so whatever this server kept of the character is old.)
 DECLARE_DELEGATE_TwoParams(FWowClaimed, EWowClaim, bool /*bWasMine*/);
+// A Life character's state between servers (backend schema 9): its text and version (0: none
+// yet); unset: not read.
+struct FWowLifeState
+{
+	FString State;
+	int32 Version = 0;
+};
+DECLARE_DELEGATE_OneParam(FWowLifeLoaded, const TOptional<FWowLifeState>&);
+// A save: saved (the new version), stale (another version is there), not the holder, or no answer.
+enum class EWowLifeSaved : uint8
+{
+	Saved,
+	Stale,
+	NotHolder,
+	Refused,  // malformed or no such character: trying again will not help
+	Failed,
+};
+DECLARE_DELEGATE_TwoParams(FWowLifeSavedDone, EWowLifeSaved, int32 /*Version*/);
 // A character's money as the backend holds it (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowMoneyLoaded, const TOptional<int64>&);
 
@@ -89,6 +107,10 @@ public:
 	// (renew before it lapses), or releases it.
 	void ClaimSession(const FString& CharacterId, int32 TtlSeconds, FWowClaimed Done);
 	void ReleaseSession(const FString& CharacterId);
+	// The character's state between servers: read it, or save it over `Version` (this server must
+	// hold the claim).
+	void LoadLife(const FString& CharacterId, FWowLifeLoaded Done);
+	void SaveLife(const FString& CharacterId, int32 Version, const FString& State, FWowLifeSavedDone Done);
 	// This server's name in the claims: the machine and the instance, the same across restarts.
 	FString ServerName() const;
 	// The character's money (its account's balance), for showing it.

@@ -197,6 +197,18 @@ private:
 		bool bClaimed = false;
 		bool bClaiming = false;
 		double ClaimAt = -1.0;
+		// Its state between servers (backend schema 9): the version read (< 0: not read yet: no
+		// save before it is), a read or save out, when to save, a save due (it is leaving), and the
+		// text last saved (nothing new: no save).
+		int32 LifeVersion = -1;
+		int32 ClaimGen = 0;          // bumped on each fresh claim (an older load's answer is ignored)
+		bool bChangedSinceClaim = false;  // died or took an escort before the load came: keep this
+		double LoadRetry = 5.0;
+		bool bLifeLoading = false;
+		bool bLifeSaving = false;
+		bool bSaveDue = false;
+		double SaveAt = -1.0;
+		FString LastSaved;
 	};
 	TMap<FString, FKeep> Kept;
 	// Caravans on their way, by the escort's key: the caravan, its route, its raiders, and when the
@@ -239,7 +251,16 @@ private:
 	// reconnect, before its record has loaded), else the player's net id or name for a guest.
 	static FString KeyOf(const AController* C);
 	static FString CharacterIdOf(const AController* C);
-	void ApplyKeep(const FKeep& K, AWowCharacter* Soldier);
+	// `bSupplies` false: everything but the supplies (those are the backend's items, read apart).
+	void ApplyKeep(const FKeep& K, AWowCharacter* Soldier, bool bSupplies = true);
+	// The state between servers: written from what is kept, read into it; loaded once claimed, saved
+	// every SaveEvery and when the character leaves.
+	static FString LifeText(const FKeep& K, int32 Today);
+	static bool ReadLife(const FString& Text, FKeep& K);
+	void LoadLife(const FString& Key, bool bWasMine, int32 Gen);
+	int32 Today() const;
+	void SaveLives();
+	static constexpr double SaveEvery = 60.0;
 	void SyncSupplies(const AController* C);
 	// Reads the backend's items for the characters that need them (once their queued changes are in).
 	void ReadBaselines();

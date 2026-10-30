@@ -364,3 +364,26 @@ def test_stall_buys_from_players(client):
 def test_shop_purses_once(db_url):
     # Migration 008 paid each shop's purse once, through the ledger.
     assert sql(db_url, "SELECT count(*) FROM transactions WHERE id LIKE 'seed:purse:%';") == ["3"]
+
+
+def test_life_state_saved_by_the_holder_only(client):
+    # Schema 9: the state between servers, saved only by the claim's holder, with its version.
+    _, r = create_character(client, name="Sultan")
+    cid = r.json()["id"]
+    url = f"/v1/characters/{cid}/life"
+    assert client.get(url).json() == {"state": None, "version": 0}
+    save = {"server": "life-a", "version": 0, "state": "v=1\nhealth=70\n"}
+    assert client.put(url, json=save).json()["result"] == "not_holder"  # no claim yet
+    client.post(f"/v1/characters/{cid}/session", json={"server": "life-a", "ttl": 60})
+    first = client.put(url, json=save)
+    assert first.status_code == 200 and first.json() == {"result": "saved", "version": 1}
+    assert client.put(url, json=save).json() == {"result": "stale", "version": 1}  # a replay of version 0
+    assert client.put(url, json=dict(save, version=1, state="v=1\nhealth=60\n")).json()["version"] == 2
+    assert client.get(url).json() == {"state": "v=1\nhealth=60\n", "version": 2}
+    other = client.put(url, json=dict(save, server="life-b", version=2))
+    assert other.status_code == 409 and other.json()["result"] == "not_holder"
+    for bad in ({"server": "life-a", "version": 2, "state": "x" * 20000}, {"server": "life-a", "version": -1, "state": ""},
+                {"server": "life-a", "version": True, "state": ""}, {"server": "life a", "version": 2, "state": ""},
+                {"server": "life-a", "version": 2**31, "state": ""}, {"server": "life-a", "version": 2, "state": "a\x00b"}):
+        assert client.put(url, json=bad).status_code == 422
+    assert client.get("/v1/characters/00000000-0000-0000-0000-000000000000/life").status_code == 404

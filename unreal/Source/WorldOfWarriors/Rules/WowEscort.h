@@ -84,6 +84,23 @@ public:
 	// The escort left (a logout) or died outside a step: lost.
 	Event Abandon();
 
+	// The day's counts, saved with the character (a running escort is not: it ends with the server).
+	struct Counts
+	{
+		int DoneDay = -1;
+		int Done = 0;
+		int StartDay = -1;
+		int Starts = 0;
+	};
+	Counts GetCounts() const { return {DoneDay, Done, StartDay, Starts}; }
+	void SetCounts(const Counts& C)
+	{
+		DoneDay = C.DoneDay;
+		Done = C.Done;
+		StartDay = C.StartDay;
+		Starts = C.Starts;
+	}
+
 private:
 	Event End(Result R, const char* Key);
 	std::string EscortId;

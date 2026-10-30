@@ -372,3 +372,11 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - (Schema 8) The stalls also buy from players (a `sale`: the goods to the shop, the shop's money to the seller, checked like a purchase). The goods leave the body as the sale is sent and come back if the backend refuses it. Each shop has a purse of 50,000 to start, paid in the ledger.
 - (Revised before release) A release leaves the claim as a lapsed row, so the claim answer names the server that held it last (`previous`): a server that was not the last holder drops its kept copy of the character. A server keeps its claim while what the character did there is still on its way to the backend. The service token is trusted with claims (any service can release one by naming its server); releases and refusals are audited.
 - (Revised) A sale sends no goods to the shop (no stock: a stall never fills); the ledger allows goods to arrive only at the paying shop and never more than leave.
+
+## 2026-10-30 — A Life character's state follows it between servers
+
+- What is not money or items (the ledger's) is kept by the backend as the game server writes it (schema 9, `character_life`, text from `Wow::LifeSave`): the body's health and needs, the flask, the armour, the kit, the day's takes, the parcel and the day's job and escort counts.
+- Only the server holding the character's claim may save it, each save over the version it read (a stale one is refused). A server reads it once it holds the claim, before the items are read and before any save; it saves every 60 s while the character is there and at once when it leaves or dies, and keeps the claim until that save is in.
+- The state of a body that died is saved as dead: the next body, on any server, is looked after at the base.
+- A running escort is not saved (it ends with the server). A server that stops loses at most the last minute of state (its claims lapse; the ledger loses nothing).
+- This replaces the single-server limit recorded under "Logging out of the shared world".

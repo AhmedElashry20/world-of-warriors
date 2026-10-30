@@ -135,6 +135,24 @@ Outcome Run::Lose(Character& C)
 	return Out;
 }
 
+Run::Saved Run::Save() const
+{
+	return Saved{JobId, Dest, Inst, Until, Pay, Xp, Kg, DoneDay, Done};
+}
+
+void Run::Restore(const Saved& S)
+{
+	JobId = S.JobId;
+	Dest = S.Dest;
+	Inst = S.Inst;
+	Until = S.Until;
+	Pay = S.Pay;
+	Xp = S.Xp;
+	Kg = S.Kg;
+	DoneDay = S.DoneDay;
+	Done = S.Done;
+}
+
 void Run::Clear(Character& C)
 {
 	C.JobKg = std::max(0.0, C.JobKg - Kg);

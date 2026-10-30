@@ -90,6 +90,21 @@ public:
 	// The body died: the parcel is lost.
 	Outcome Lose(Character& C);
 
+	// Everything of it, to save with the character and restore on another server.
+	struct Saved
+	{
+		std::string JobId, Dest, Inst;
+		double Until = 0.0;
+		std::int64_t Pay = 0;
+		double Xp = 0.0;
+		double Kg = 0.0;
+		int DoneDay = -1;
+		int Done = 0;
+	};
+	Saved Save() const;
+	// (A parcel's weight goes back on the load by the caller: Character::JobKg.)
+	void Restore(const Saved& S);
+
 private:
 	void Clear(Character& C);
 	std::string JobId;

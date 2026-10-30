@@ -31,6 +31,8 @@ class Database(Protocol):
     def get_account(self, account_id: str) -> dict | None: ...
     def claim_session(self, character_id: str, server: str, ttl: int, actor: str) -> dict: ...
     def release_session(self, character_id: str, server: str) -> dict: ...
+    def get_life(self, character_id: str) -> dict | None: ...
+    def save_life(self, character_id: str, server: str, version: int, state: str) -> dict: ...
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None: ...
 
 
@@ -73,6 +75,8 @@ _SQL = {
           FROM accounts a WHERE a.id = :'id';""",
     "claim_session": "SELECT wow_claim_session((:'character')::uuid, :'server', (:'ttl')::integer, :'actor');",
     "release_session": "SELECT wow_release_session((:'character')::uuid, :'server');",
+    "get_life": "SELECT json_build_object('state', state, 'version', version) FROM character_life WHERE character_id = (:'character')::uuid;",
+    "save_life": "SELECT wow_save_life((:'character')::uuid, :'server', (:'version')::integer, :'state');",
     "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
 }
 
@@ -141,6 +145,13 @@ class PsqlDatabase:
 
     def release_session(self, character_id: str, server: str) -> dict:
         return json.loads(self._run("release_session", character=character_id, server=server)[0])
+
+    def get_life(self, character_id: str) -> dict | None:
+        rows = self._run("get_life", character=character_id)
+        return json.loads(rows[0]) if rows else None
+
+    def save_life(self, character_id: str, server: str, version: int, state: str) -> dict:
+        return json.loads(self._run("save_life", character=character_id, server=server, version=str(int(version)), state=state)[0])
 
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
         self._run("audit", actor=actor, action=action, result=result, detail=detail)
@@ -212,6 +223,14 @@ class PsycopgDatabase:
 
     def release_session(self, character_id: str, server: str) -> dict:
         row = self._one(_SQL["release_session"], self._p(character=character_id, server=server))
+        return row if isinstance(row, dict) else json.loads(row)
+
+    def get_life(self, character_id: str) -> dict | None:
+        row = self._one(_SQL["get_life"], self._p(character=character_id))
+        return row if isinstance(row, dict) or row is None else json.loads(row)
+
+    def save_life(self, character_id: str, server: str, version: int, state: str) -> dict:
+        row = self._one(_SQL["save_life"], self._p(character=character_id, server=server, version=str(int(version)), state=state))
         return row if isinstance(row, dict) else json.loads(row)
 
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
