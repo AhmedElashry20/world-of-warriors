@@ -2698,3 +2698,27 @@ msgstr "دخلت هذه الشخصية من مكان آخر"
 msgctxt "WowStrings,kick.elsewhere"
 msgid "This character is playing on another server now"
 msgstr "هذه الشخصية تلعب على خادم آخر الآن"
+
+msgctxt "WowStrings,prompt.sell"
+msgid "Sell {n} × {item} for {price}"
+msgstr "بِع {n} × {item} بـ {price}"
+
+msgctxt "WowStrings,prompt.sell_none"
+msgid "Buys {n} × {item} for {price}"
+msgstr "يشتري {n} × {item} بـ {price}"
+
+msgctxt "WowStrings,toast.shop_selling"
+msgid "Selling…"
+msgstr "جارٍ البيع…"
+
+msgctxt "WowStrings,toast.sold"
+msgid "Sold {n} × {item}"
+msgstr "بعت {n} × {item}"
+
+msgctxt "WowStrings,toast.shop_wont_buy"
+msgid "The trader won't buy that now"
+msgstr "لا يشتري التاجر هذا الآن"
+
+msgctxt "WowStrings,toast.shop_nothing_to_sell"
+msgid "You don't have enough to sell"
+msgstr "ليس معك ما يكفي للبيع"

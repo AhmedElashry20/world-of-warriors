@@ -46,3 +46,23 @@ TEST(outbox_has_in_lane)
 	Ob.Succeeded("buy:1");
 	Check(!Ob.HasInLane("char:a", "buy:") && Ob.HasLane("char:a"), "done: no longer there, the rest stays");
 }
+
+TEST(shop_sale_takes_and_gives_back)
+{
+	const Balance B;
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	C.Supplies.clear();
+	Offer Meat{"camp_meat", "camp", "item.meat_raw", 2, 12};
+	Check(!CanSell(C, Meat), "a selling stall buys nothing");
+	Meat.bBuys = true;
+	Check(!CanSell(C, Meat) && !TakeForSale(C, Meat), "nothing carried: nothing sold");
+	C.Supplies["item.meat_raw"] = 3;
+	Check(TakeForSale(C, Meat) && C.Supplies["item.meat_raw"] == 1, "two taken off as the sale is sent");
+	Check(!TakeForSale(C, Meat) && C.Supplies["item.meat_raw"] == 1, "one left: not enough for another");
+	GiveBack(C, "item.meat_raw", 2);
+	Check(C.Supplies["item.meat_raw"] == 3, "refused: given back");
+	C.Supplies["item.meat_raw"] = 2;
+	Check(TakeForSale(C, Meat) && C.Supplies.count("item.meat_raw") == 0, "the last ones: the stack goes");
+	GiveBack(C, "item.gold_bar", 5);
+	Check(C.Supplies.count("item.gold_bar") == 0, "no unknown items given");
+}

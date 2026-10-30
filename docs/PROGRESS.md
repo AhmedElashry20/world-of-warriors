@@ -6166,3 +6166,17 @@ Known: hitting a running animal depends on how far behind the clients draw it (t
 Owner: Blueprint children of AWowAnimal (mesh, animation, CarcassClass) and AWowCarcass (mesh), licensed models recorded in docs/ASSETS.md; spawners in the level.
 
 Next: the owner's choice (a caravan escort job, selling meat at the stalls, or the session work: one login per character).
+
+### 2026-10-30 (night) — One server per character, and stalls that buy
+
+Completed:
+- 402c565: backend schema 7 (claims: `character_sessions`, `wow_claim_session`, `wow_release_session`, endpoints `POST /v1/characters/{id}/session` and `/session/release`); Unreal `ClaimSession` / `ReleaseSession` / `ServerName`; Life mode: the newest login of a character on a server wins (the older one kicked, its body kept for the new one), claims while the character is here, refuses and kicks when another server holds it.
+- Sales: rules `CanSell` / `TakeForSale` / `GiveBack` (tested); `FWowShopRow::bBuys`; stalls that buy meat and dates (data/life/shops.json); `QueueSale` (items lane, after the item changes); `OnSell` (sends the gathered changes first, the goods off the body and off what the backend was told); settle: refused → given back, given up → items read again; the money read waits for sales; backend schema 8 (sale checks, the shops' purses of 50,000 paid in the ledger, checked).
+- Independent review fixed before commit: a server reused its old copy of a character that had played elsewhere (claims now name the previous holder; such a copy is dropped and the body started over); items were read before the claim was held; a non-ASCII machine name broke every claim; forged sales (no goods, goods made, two paid) got through; a stall could fill up and stop buying; a claim was released while the character's transactions were still queued; a sale could overtake the gather that covered it; a full stack lost items.
+
+Tests (real output):
+- `python3 -m pytest backend/tests -q`: `35 passed` (new: claims with previous holder and lapse, purchase checks, sale checks with six forged sales, purses once).
+- Rules quick build (g++ -Werror): `153 tests, 13375 checks, 0 failed`.
+- Unreal code not compiled.
+
+Known: a listen-server host's own character cannot be kicked (only remote connections are). The shops' purses are finite (refilled only by purchases).

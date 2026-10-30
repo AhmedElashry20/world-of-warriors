@@ -55,9 +55,9 @@ def seeded(db_url):
 
 
 def test_migrations_applied_once(cluster, db_url):
-    assert cluster["template_applied"] == ["001_init.sql", "002_roles.sql", "003_xp_events.sql", "004_life_items.sql", "005_life_shops.sql", "006_purchase_checks.sql", "007_sessions.sql"]
+    assert cluster["template_applied"] == ["001_init.sql", "002_roles.sql", "003_xp_events.sql", "004_life_items.sql", "005_life_shops.sql", "006_purchase_checks.sql", "007_sessions.sql", "008_shop_sales.sql"]
     assert migrate.migrate(db_url) == []
-    assert sql(db_url, "SELECT count(*) FROM schema_migrations;") == ["7"]
+    assert sql(db_url, "SELECT count(*) FROM schema_migrations;") == ["8"]
 
 
 def test_reward_once(seeded):

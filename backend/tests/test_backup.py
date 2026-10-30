@@ -34,8 +34,9 @@ def test_dump_and_restore(db_url, scratch_url, tmp_path):
     path = backup.dump(db_url, tmp_path)
     assert path.exists() and path.with_name(path.name + ".sha256").exists()
     restored = backup.verify(path, scratch_url)
-    # (Accounts: the seed's four and the three shops of migration 005.)
-    assert restored["transactions"] == 3 and restored["accounts"] == 7 and restored["audit_log"] == 3
+    # (Accounts: the seed's four and the three shops of migration 005; transactions and audit: the
+    # seed's three and the shops' purses of migration 008.)
+    assert restored["transactions"] == 6 and restored["accounts"] == 7 and restored["audit_log"] == 6
     # The restored copy holds the same money and stock, and its ledger still refuses a replay.
     assert sql(scratch_url, "SELECT balance FROM accounts WHERE id = 'char:a';") == ["970"]
     assert sql(scratch_url, "SELECT count FROM account_items WHERE account_id = 'char:a';") == ["2"]

@@ -269,13 +269,14 @@ def test_shop_purchase_as_the_game_sends_it(client):
     buy = {"id": "buy:" + "1" * 32, "kind": "purchase", "reason": "life:shop:camp:bread", "entries": [
         {"account": acc, "money": -15.0}, {"account": "shop:camp", "money": 15.0},
         {"account": acc, "item": "item.bread", "count": 2.0}]}
+    purse = client.get("/v1/accounts/shop:camp").json()["balance"]
     first = client.post("/v1/economy/transactions", json=buy)
     assert first.status_code == 200 and first.json()["result"] == "applied"
     again = client.post("/v1/economy/transactions", json=buy)
     assert again.status_code == 200 and again.json()["result"] == "duplicate"
     a = client.get(f"/v1/accounts/{acc}").json()
     assert a["balance"] == 105 and a["items"]["item.bread"] == rules.STARTER_SUPPLIES["item.bread"] + 2
-    assert client.get("/v1/accounts/shop:camp").json()["balance"] == 15
+    assert client.get("/v1/accounts/shop:camp").json()["balance"] == purse + 15
     dear = dict(buy, id="buy:" + "2" * 32, entries=[
         {"account": acc, "money": -500.0}, {"account": "shop:camp", "money": 500.0},
         {"account": acc, "item": "item.bread", "count": 1.0}])
@@ -309,16 +310,57 @@ def test_one_server_per_character(client, db_url):
     cid = r.json()["id"]
     url = f"/v1/characters/{cid}/session"
     first = client.post(url, json={"server": "life-a", "ttl": 60})
-    assert first.status_code == 200 and first.json()["result"] == "claimed"
+    assert first.status_code == 200 and first.json()["result"] == "claimed" and first.json()["previous"] is None
     assert client.post(url, json={"server": "life-a", "ttl": 60}).status_code == 200  # renewed
     other = client.post(url, json={"server": "life-b", "ttl": 60})
     assert other.status_code == 409 and other.json() == {"result": "held", "server": "life-a", "expires_at": other.json()["expires_at"]}
     assert client.post(url + "/release", json={"server": "life-b"}).json()["result"] == "not_held"
     assert client.post(url + "/release", json={"server": "life-a"}).json()["result"] == "released"
-    assert client.post(url, json={"server": "life-b", "ttl": 60}).status_code == 200
+    took = client.post(url, json={"server": "life-b", "ttl": 60})
+    assert took.status_code == 200 and took.json()["previous"] == "life-a"  # life-b's own copy is old
     # Lapsed (a crashed server): taken by another.
     sql(db_url, f"UPDATE character_sessions SET expires_at = now() - interval '1 second' WHERE character_id = '{cid}';")
     assert client.post(url, json={"server": "life-c", "ttl": 60}).json()["result"] == "claimed"
     for bad in ({"server": "bad server!"}, {"server": "x", "ttl": 1}, {"server": "x", "ttl": True}, {}):
         assert client.post(url, json=bad).status_code == 422
     assert client.post("/v1/characters/00000000-0000-0000-0000-000000000000/session", json={"server": "x"}).status_code == 404
+
+
+def test_stall_buys_from_players(client):
+    # Schema 8: the shop pays from its purse, the goods leave the world; forged sales are refused.
+    _, r = create_character(client, name="Hazem")
+    _, r2 = create_character(client, name="Yazeed")
+    acc, other = r.json()["account"], r2.json()["account"]
+    purse = client.get("/v1/accounts/shop:camp").json()["balance"]
+    assert purse >= 50000
+    client.post("/v1/economy/transactions", json={"id": "hunt-seed", "kind": "loot", "entries": [
+        {"account": acc, "item": "item.meat_raw", "count": 3}]})
+    sale = {"id": "sale:" + "3" * 32, "kind": "sale", "reason": "life:shop:camp_buys_meat", "entries": [
+        {"account": acc, "item": "item.meat_raw", "count": -2.0},
+        {"account": acc, "money": 12.0}, {"account": "shop:camp", "money": -12.0}]}
+    assert client.post("/v1/economy/transactions", json=sale).json()["result"] == "applied"
+    assert client.post("/v1/economy/transactions", json=sale).json()["result"] == "duplicate"
+    a = client.get(f"/v1/accounts/{acc}").json()
+    assert a["balance"] == 12 and a["items"]["item.meat_raw"] == 1
+    assert client.get("/v1/accounts/shop:camp").json()["balance"] == purse - 12
+    assert "item.meat_raw" not in client.get("/v1/accounts/shop:camp").json()["items"]
+    short = dict(sale, id="sale:" + "4" * 32)
+    assert client.post("/v1/economy/transactions", json=short).json()["result"] == "insufficient_items"
+    forged = [
+        [{"account": acc, "money": 50}, {"account": "shop:camp", "money": -10}],  # money from nowhere
+        [{"account": acc, "money": 500}, {"account": "shop:camp", "money": -500}],  # no goods
+        [{"account": acc, "money": 10}, {"account": "shop:camp", "money": -10}, {"account": acc, "item": "item.meat_raw", "count": -1},
+         {"account": "shop:camp", "item": "item.meat_cooked", "count": 50}],  # goods arrive
+        [{"account": acc, "money": 1}, {"account": other, "money": 9}, {"account": "shop:camp", "money": -10},
+         {"account": acc, "item": "item.meat_raw", "count": -1}],  # two paid
+        [{"account": acc, "money": 10}, {"account": "container:1", "money": -10}, {"account": acc, "item": "item.meat_raw", "count": -1}],
+        [{"account": acc, "money": 10}, {"account": "shop:camp", "money": -10}, {"account": other, "item": "item.bread", "count": -1}],
+    ]
+    for i, entries in enumerate(forged):
+        assert client.post("/v1/economy/transactions", json={"id": f"fsale-{i}", "kind": "sale", "entries": entries}).status_code == 422, i
+    assert client.get(f"/v1/accounts/{acc}").json()["balance"] == 12
+
+
+def test_shop_purses_once(db_url):
+    # Migration 008 paid each shop's purse once, through the ledger.
+    assert sql(db_url, "SELECT count(*) FROM transactions WHERE id LIKE 'seed:purse:%';") == ["3"]

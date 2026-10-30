@@ -673,3 +673,9 @@ prompt.butcher,Butcher the carcass
 toast.butchered,Butchered: {n} × {item}
 kick.replaced,This character joined again from somewhere else
 kick.elsewhere,This character is playing on another server now
+prompt.sell,Sell {n} × {item} for {price}
+prompt.sell_none,Buys {n} × {item} for {price}
+toast.shop_selling,Selling…
+toast.sold,Sold {n} × {item}
+toast.shop_wont_buy,The trader won't buy that now
+toast.shop_nothing_to_sell,You don't have enough to sell

@@ -19,6 +19,35 @@ void Hand(Character& C, const Offer& O)
 	}
 }
 
+bool CanSell(const Character& C, const Offer& O)
+{
+	const auto It = C.Supplies.find(O.Item);
+	return O.bBuys && Valid(O) && It != C.Supplies.end() && It->second >= O.Count;
+}
+
+bool TakeForSale(Character& C, const Offer& O)
+{
+	if (!CanSell(C, O))
+	{
+		return false;
+	}
+	int& Have = C.Supplies[O.Item];
+	Have -= O.Count;
+	if (Have <= 0)
+	{
+		C.Supplies.erase(O.Item);
+	}
+	return true;
+}
+
+void GiveBack(Character& C, const std::string& Item, int Count)
+{
+	if (Count > 0 && FindItem(Item))
+	{
+		Needs::AddItem(C, Item, Count);
+	}
+}
+
 bool Pending::Add(const std::string& Id, const std::string& Buyer, const Offer& O)
 {
 	if (Id.empty() || Buyer.empty() || !Valid(O) || Waiting(Buyer) || Orders.count(Id) != 0)

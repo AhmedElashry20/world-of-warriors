@@ -76,6 +76,8 @@ protected:
 public:
 	// Server: `Who` buys `Offer` at a stall; the toast to show now (empty: none). Only Life mode sells.
 	virtual FString OnBuy(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
+	// Server: `Who` sells to a stall that buys `Offer`; the toast to show now.
+	virtual FString OnSell(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
 	// Server: `Who` handed a parcel over in time: pay it (once, under `Out.Instance`).
 	virtual void OnJobDelivered(AWowCharacter* /*Who*/, const Wow::Jobs::Outcome& /*Out*/) {}
 	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).

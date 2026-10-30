@@ -673,3 +673,9 @@ prompt.butcher,Butcher the carcass,قطّع الذبيحة
 toast.butchered,Butchered: {n} × {item},قطّعت الذبيحة: {n} × {item}
 kick.replaced,This character joined again from somewhere else,دخلت هذه الشخصية من مكان آخر
 kick.elsewhere,This character is playing on another server now,هذه الشخصية تلعب على خادم آخر الآن
+prompt.sell,Sell {n} × {item} for {price},بِع {n} × {item} بـ {price}
+prompt.sell_none,Buys {n} × {item} for {price},يشتري {n} × {item} بـ {price}
+toast.shop_selling,Selling…,جارٍ البيع…
+toast.sold,Sold {n} × {item},بعت {n} × {item}
+toast.shop_wont_buy,The trader won't buy that now,لا يشتري التاجر هذا الآن
+toast.shop_nothing_to_sell,You don't have enough to sell,ليس معك ما يكفي للبيع

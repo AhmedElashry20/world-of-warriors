@@ -154,7 +154,7 @@ def jobs_csv() -> str:
     return buf.getvalue()
 
 
-SHOP_COLUMNS = [("Shop", "shop"), ("Item", "item"), ("Count", "count"), ("Price", "price")]
+SHOP_COLUMNS = [("Shop", "shop"), ("Item", "item"), ("Count", "count"), ("Price", "price"), ("bBuys", "buys")]
 SHOPS = {"camp", "village", "oasis"}  # the shop accounts backend/db/migrations/005_life_shops.sql makes
 
 
@@ -170,7 +170,7 @@ def shops_csv() -> str:
     for o in offers:
         if o["shop"] not in SHOPS or o["item"] not in known or not 1 <= o["count"] <= 99 or o["price"] <= 0:
             sys.exit(f"data/life/shops.json: {o['id']} is not a valid offer")
-        w.writerow([o["id"]] + [o[k] for _, k in SHOP_COLUMNS])
+        w.writerow([o["id"]] + [("True" if o[k] else "False") if k == "buys" else o[k] for _, k in SHOP_COLUMNS])
     return buf.getvalue()
 
 

@@ -27,6 +27,10 @@ struct WORLDOFWARRIORS_API FWowShopRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop")
 	int32 Price = 1;
 
+	// The stall buys this from players (pays Price for Count) instead of selling it.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop")
+	bool bBuys = false;
+
 	Wow::Shop::Offer ToRules(FName Id) const
 	{
 		Wow::Shop::Offer O;
@@ -35,6 +39,7 @@ struct WORLDOFWARRIORS_API FWowShopRow : public FTableRowBase
 		O.Item = TCHAR_TO_UTF8(*Item.ToString());
 		O.Count = Count;
 		O.Price = Price;
+		O.bBuys = bBuys;
 		return O;
 	}
 };

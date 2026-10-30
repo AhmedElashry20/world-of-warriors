@@ -127,6 +127,7 @@ public:
 	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
 	virtual void OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out) override;
 	virtual FString OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
+	virtual FString OnSell(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
@@ -189,7 +190,7 @@ private:
 	TMap<FString, FKeep> Kept;
 	// Purchases sent and not yet answered (lost with a restart: the next body reads the backend's).
 	Wow::Shop::Pending Purchases;
-	void HandOver(const FString& Key, const Wow::Shop::Pending::Order& Order);
+	void HandOver(const FString& Key, const Wow::Shop::Pending::Order& Order, const TCHAR* Toast);
 	// Bodies left behind by a logout, by key, and when they go.
 	struct FLinger
 	{
@@ -218,6 +219,8 @@ private:
 	void KeepClaims();
 	// `C` may not play this character here (held by another server): its body goes, unkept.
 	void Refuse(APlayerController* C, const TCHAR* Why);
+	// The character played on another server since: drop what is kept here and give it a new body.
+	void StartOver(const FString& Key);
 	static constexpr int32 ClaimTtl = 60;
 	static constexpr double ClaimEvery = 20.0;
 	APawn* BodyOf(const FString& Key) const;

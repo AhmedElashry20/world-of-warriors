@@ -1,11 +1,77 @@
 {
-  "_doc": "Life mode's stalls (the Unreal project's Content/Data/Shops.csv is made from this by unreal/Tools/make_data.py). Each offer: the shop (an account shop:<shop>, made by backend migration 005), the item (Wow::FindItem), how many, and the price in money. A stall in the level sells one offer (AWowShopStall::Offer = the id). Starting values, to tune once played.",
+  "_doc": "Life mode's stalls (the Unreal project's Content/Data/Shops.csv is made from this by unreal/Tools/make_data.py). Each offer: the shop (an account shop:<shop>, made by backend migration 005), the item (Wow::FindItem), how many, and the price in money. A stall in the level sells one offer (AWowShopStall::Offer = the id); with \"buys\": true it buys that from players instead (a sale: the shop pays from its purse). Starting values, to tune once played.",
   "offers": [
-    {"id": "camp_bread", "shop": "camp", "item": "item.bread", "count": 2, "price": 15},
-    {"id": "camp_canned", "shop": "camp", "item": "item.canned", "count": 1, "price": 25},
-    {"id": "village_dates", "shop": "village", "item": "item.dates", "count": 5, "price": 10},
-    {"id": "village_meat", "shop": "village", "item": "item.meat_raw", "count": 2, "price": 30},
-    {"id": "oasis_dates", "shop": "oasis", "item": "item.dates", "count": 4, "price": 10},
-    {"id": "oasis_canned", "shop": "oasis", "item": "item.canned", "count": 1, "price": 30}
+    {
+      "id": "camp_bread",
+      "shop": "camp",
+      "item": "item.bread",
+      "count": 2,
+      "price": 15,
+      "buys": false
+    },
+    {
+      "id": "camp_canned",
+      "shop": "camp",
+      "item": "item.canned",
+      "count": 1,
+      "price": 25,
+      "buys": false
+    },
+    {
+      "id": "village_dates",
+      "shop": "village",
+      "item": "item.dates",
+      "count": 5,
+      "price": 10,
+      "buys": false
+    },
+    {
+      "id": "village_meat",
+      "shop": "village",
+      "item": "item.meat_raw",
+      "count": 2,
+      "price": 30,
+      "buys": false
+    },
+    {
+      "id": "oasis_dates",
+      "shop": "oasis",
+      "item": "item.dates",
+      "count": 4,
+      "price": 10,
+      "buys": false
+    },
+    {
+      "id": "oasis_canned",
+      "shop": "oasis",
+      "item": "item.canned",
+      "count": 1,
+      "price": 30,
+      "buys": false
+    },
+    {
+      "id": "camp_buys_meat",
+      "shop": "camp",
+      "item": "item.meat_raw",
+      "count": 2,
+      "price": 12,
+      "buys": true
+    },
+    {
+      "id": "village_buys_meat",
+      "shop": "village",
+      "item": "item.meat_raw",
+      "count": 2,
+      "price": 14,
+      "buys": true
+    },
+    {
+      "id": "oasis_buys_dates",
+      "shop": "oasis",
+      "item": "item.dates",
+      "count": 5,
+      "price": 6,
+      "buys": true
+    }
   ]
 }

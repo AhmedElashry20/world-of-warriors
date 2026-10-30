@@ -40,7 +40,9 @@ enum class EWowClaim : uint8
 	Held,
 	Failed,
 };
-DECLARE_DELEGATE_OneParam(FWowClaimed, EWowClaim);
+// (`bWasMine`, when claimed: this server held it last, or nobody ever did; false: another server
+// did since, so whatever this server kept of the character is old.)
+DECLARE_DELEGATE_TwoParams(FWowClaimed, EWowClaim, bool /*bWasMine*/);
 // A character's money as the backend holds it (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowMoneyLoaded, const TOptional<int64>&);
 
@@ -110,6 +112,11 @@ public:
 	// id, in the character's money lane (after its pay). Refused when it cannot pay.
 	bool QueuePurchase(const FString& EventId, const FString& CharacterId, const FString& Shop, const FString& Item, int32 Count, int64 Price,
 		const FString& Reason);
+	// Life mode's stall buying from the character: `Count` of `Item` to "shop:<Shop>" for `Price`
+	// from the shop's purse, once per id, in the character's items lane (after its item changes).
+	bool QueueSale(const FString& EventId, const FString& CharacterId, const FString& Shop, const FString& Item, int32 Count, int64 Price,
+		const FString& Reason);
+	bool HasSale(const FString& CharacterId) const { return Outbox.HasInLane(TCHAR_TO_UTF8(*(TEXT("items:") + CharacterId)), "sale:"); }
 	// Whether one of the character's purchases is still to be delivered (its items read waits for it).
 	bool HasPurchase(const FString& CharacterId) const { return Outbox.HasInLane(TCHAR_TO_UTF8(*(TEXT("char:") + CharacterId)), "buy:"); }
 

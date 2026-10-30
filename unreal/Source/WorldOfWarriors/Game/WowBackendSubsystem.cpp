@@ -254,6 +254,42 @@ bool UWowBackendSubsystem::QueuePurchase(const FString& EventId, const FString& 
 	return QueueTransaction(EventId, ToJson(Body), FString(), Buyer);
 }
 
+bool UWowBackendSubsystem::QueueSale(const FString& EventId, const FString& CharacterId, const FString& Shop, const FString& Item, int32 Count,
+	int64 Price, const FString& Reason)
+{
+	if (!IsCharacterId(CharacterId) || Shop.IsEmpty() || Item.IsEmpty() || Count <= 0 || Price <= 0)
+	{
+		return false;
+	}
+	const FString Buyer = TEXT("char:") + CharacterId;
+	auto Entry = [](const FString& Account, double Money, const FString& What, int32 N) {
+		const TSharedRef<FJsonObject> E = MakeShared<FJsonObject>();
+		E->SetStringField(TEXT("account"), Account);
+		if (Money != 0.0)
+		{
+			E->SetNumberField(TEXT("money"), Money);
+		}
+		if (N != 0)
+		{
+			E->SetStringField(TEXT("item"), What);
+			E->SetNumberField(TEXT("count"), N);
+		}
+		return MakeShared<FJsonValueObject>(E);
+	};
+	TArray<TSharedPtr<FJsonValue>> Entries;
+	// The goods off the seller, the shop's money to it.
+	// (The trader takes the goods out of the world: nothing goes to the shop's stock.)
+	Entries.Add(Entry(Buyer, 0.0, Item, -Count));
+	Entries.Add(Entry(Buyer, static_cast<double>(Price), FString(), 0));
+	Entries.Add(Entry(TEXT("shop:") + Shop, -static_cast<double>(Price), FString(), 0));
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("kind"), TEXT("sale"));
+	Body->SetStringField(TEXT("reason"), Reason);
+	Body->SetArrayField(TEXT("entries"), Entries);
+	return QueueTransaction(EventId, ToJson(Body), FString(), TEXT("items:") + CharacterId);
+}
+
 bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason)
 {
 	if (Percent <= 0 || Percent > 100 || !IsCharacterId(CharacterId))
@@ -382,7 +418,9 @@ FString UWowBackendSubsystem::ServerName() const
 	FString Name = FString(FPlatformProcess::ComputerName()).Left(30) + TEXT("-") + Instance;
 	for (TCHAR& Ch : Name)
 	{
-		if (!FChar::IsAlnum(Ch) && Ch != TEXT('-') && Ch != TEXT('_') && Ch != TEXT('.'))
+		// ASCII only (the backend's rule): a machine named in Arabic still gets a valid name.
+		const bool bAscii = (Ch >= TEXT('a') && Ch <= TEXT('z')) || (Ch >= TEXT('A') && Ch <= TEXT('Z')) || (Ch >= TEXT('0') && Ch <= TEXT('9'));
+		if (!bAscii && Ch != TEXT('-') && Ch != TEXT('_') && Ch != TEXT('.'))
 		{
 			Ch = TEXT('_');
 		}
@@ -394,7 +432,7 @@ void UWowBackendSubsystem::ClaimSession(const FString& CharacterId, int32 TtlSec
 {
 	if (!IsEnabled() || !IsCharacterId(CharacterId))
 	{
-		Done.ExecuteIfBound(EWowClaim::Failed);
+		Done.ExecuteIfBound(EWowClaim::Failed, false);
 		return;
 	}
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
@@ -402,16 +440,32 @@ void UWowBackendSubsystem::ClaimSession(const FString& CharacterId, int32 TtlSec
 	Body->SetNumberField(TEXT("ttl"), FMath::Clamp(TtlSeconds, 5, 600));
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), TEXT("/characters/") + CharacterId + TEXT("/session"));
 	R->SetContentAsString(ToJson(Body));
-	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+	const FString Me = ServerName();
+	R->OnProcessRequestComplete().BindLambda([Done, Me](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
 		const int32 Code = bReplied && Reply.IsValid() ? Reply->GetResponseCode() : 0;
 		const TSharedPtr<FJsonObject> A = Code ? FromJson(Reply->GetContentAsString()) : nullptr;
 		FString Result;
+		FString Previous;
 		if (A.IsValid())
 		{
 			A->TryGetStringField(TEXT("result"), Result);
+			A->TryGetStringField(TEXT("previous"), Previous);  // (null: absent, the first claim)
 		}
-		Done.ExecuteIfBound(Code == 200 && Result == TEXT("claimed") ? EWowClaim::Claimed
-			: (Code == 409 && Result == TEXT("held") ? EWowClaim::Held : EWowClaim::Failed));
+		if (Code == 200 && Result == TEXT("claimed"))
+		{
+			Done.ExecuteIfBound(EWowClaim::Claimed, Previous.IsEmpty() || Previous == Me);
+			return;
+		}
+		if (Code == 409 && Result == TEXT("held"))
+		{
+			Done.ExecuteIfBound(EWowClaim::Held, false);
+			return;
+		}
+		if (Code >= 400 && Code < 500)
+		{
+			UE_LOG(LogWow, Error, TEXT("Backend: claim refused as malformed (%d %s): check the server name '%s'"), Code, *Result, *Me);
+		}
+		Done.ExecuteIfBound(EWowClaim::Failed, false);
 	});
 	R->ProcessRequest();
 }

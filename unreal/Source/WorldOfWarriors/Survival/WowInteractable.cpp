@@ -387,7 +387,7 @@ bool AWowShopStall::Interact(AWowCharacter* Who)
 		return false;
 	}
 	// The mode pays through the backend; the goods come when it has applied it.
-	const FString Key = Mode->OnBuy(Who, O);
+	const FString Key = O.bBuys ? Mode->OnSell(Who, O) : Mode->OnBuy(Who, O);
 	if (!Key.IsEmpty())
 	{
 		Toast(Who, Key, FName(UTF8_TO_TCHAR(O.Item.c_str())), O.Count);
@@ -407,6 +407,11 @@ FText AWowShopStall::Prompt(const AWowCharacter* Who) const
 	Args.Add(TEXT("n"), FText::AsNumber(O.Count));
 	Args.Add(TEXT("item"), Str(UTF8_TO_TCHAR(O.Item.c_str())));
 	Args.Add(TEXT("price"), FText::AsNumber(static_cast<int64>(O.Price)));
+	if (O.bBuys)
+	{
+		// What the owner carries says whether it can sell (the server checks again).
+		return FText::Format(Str(Wow::Shop::CanSell(V->KnownSheet(), O) ? TEXT("prompt.sell") : TEXT("prompt.sell_none")), Args);
+	}
 	// Known to be short of it: said before trying (the backend still decides).
 	if (V->GetMoney() >= 0 && V->GetMoney() < O.Price)
 	{
