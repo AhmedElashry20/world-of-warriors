@@ -63,6 +63,12 @@ const SMOKE_CLEAR := 6.0
 const SMOKE_NEAR := 18.0
 const SMOKE_FAR := 45.0
 const SMOKE_EVERY := 20.0
+## After the throw the bot goes SMOKE_BEHIND metres behind where its smoke goes off, on the line from
+## the enemy, and waits there crouched until it can heal (it had sidestepped and walked on through
+## the cloud in the fight, healing beside or past it); at most SMOKE_GO seconds in all (the cloud
+## takes 2.5 s to spread, then 3 s out of sight).
+const SMOKE_BEHIND := 4.0
+const SMOKE_GO := 9.0
 
 var body: NetPlayer
 var state := State.PATROL
@@ -119,6 +125,9 @@ var _grenade_wait := 0.0
 var _smoke_wait := 0.0
 ## The throw under way is a smoke (SMOKE held with GRENADE).
 var _throw_smoke := false
+## Where to hide behind the smoke just thrown (INF: nowhere), and for how much longer.
+var _hide_at := Vector3.INF
+var _hide_left := 0.0
 
 
 func _init(bot_body: NetPlayer, seed_value: int) -> void:
@@ -208,7 +217,22 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		return _throw_step(dt, f)
 	_out_of_sight = 0.0 if _visible else _out_of_sight + dt
 	if (body.loadout.heal_left > 0.0 and not _visible) or _wants_heal():
+		_hide_at = Vector3.INF
 		return _heal_step(dt, f)
+	if _hide_at != Vector3.INF:
+		_hide_left -= dt
+		if _hide_left <= 0.0 or body.hp >= HEAL_BELOW:
+			_hide_at = Vector3.INF
+		else:
+			var flat := Vector2(_hide_at.x - body.global_position.x, _hide_at.z - body.global_position.z)
+			_crouch = flat.length() < 0.8
+			if not _crouch:
+				f.move = _move_towards(_hide_at, dt)
+			_turn_towards(Vector3(last_known.x, body.eye_position().y, last_known.z), dt, false)
+			f.yaw = _yaw
+			f.pitch = _pitch
+			f.buttons = NetInput.CROUCH if _crouch else 0
+			return f
 	var move_to := Vector3.INF
 	var look_at := Vector3.INF
 	var buttons := 0
@@ -353,6 +377,9 @@ func _wants_smoke() -> bool:
 		return false
 	_smoke_wait = SMOKE_EVERY
 	_throw_smoke = true
+	var away := (spot - last_known) * Vector3(1, 0, 1)
+	_hide_at = spot + away.normalized() * SMOKE_BEHIND
+	_hide_left = SMOKE_GO
 	_throw_aim = Vector2(yaw, aim.x)
 	_throw_cook = 0.05
 	return true

@@ -5798,3 +5798,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Right, 3 s later: the bot crouched with its bandage (3.2 s of it left), half beside the cloud: it had sidestepped in the fight before healing. It does not yet move behind its own smoke.
 - **Before:** the bots never threw a smoke (no picture: there was nothing to show).
 - Tests: unit 179/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 19/0 (four new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The bot hides behind its smoke, and the smoke hides it to the ground
+
+- **Seen in the last shot:** the bot healed half beside its cloud.
+  - It reached a point behind the cloud in 2 s, before the cloud had spread (2.5 s), then the fight took it on sideways and forward through the smoke. It healed 3.6 m past the cloud on the player's side (the new check's first run).
+  - The cloud itself was bare at the bottom: every puff drifted 0.8 m up over its life, and a crouched bot behind it showed under it.
+- **`BotBrain`:**
+  - after a smoke throw the bot goes `SMOKE_BEHIND` (4 m) behind where it goes off, on the line from the enemy;
+  - it **waits there crouched**, facing the enemy, until it can heal (at most `SMOKE_GO` 9 s in all);
+  - healing comes first once it may.
+- **`SmokeCloud`:** the first `LOW_PUFFS` (14) keep to 0.35-0.9 m up, nearer the middle (0.55 of the radius) and a quarter bigger, and do not drift; the others as before.
+  - Tried in turn: 10 low puffs across the whole cloud (the bot faint), 14 (much the same), 14 near the middle (hidden).
+- **The BOT check:** the bot heals behind the cloud: 4.6 m beyond it from the player, 0.6 m off the line.
+- **Shot:** `docs/shots/smoke_hides_bot_before_after.png`, the bot healing 4.5 s after its cloud. Left, before: the bot plain to see in front of the cloud's gap. Right, after: hidden behind it.
+- Tests: unit 179/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 19/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

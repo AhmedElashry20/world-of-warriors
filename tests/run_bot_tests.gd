@@ -172,8 +172,15 @@ func _run() -> void:
 	check(cloud and along > 6.0 and along < line.length() - 4.0 and aside < 3.0,
 		"it goes off between them: %.1f m towards the player (of %.1f), %.1f m off the line" % [along, line.length(), aside])
 	check(cloud and puff.y - RangeMap.height_at(puff.x, puff.z) < 0.5, "on the ground, not up in the air (%.1f m up)" % (puff.y - RangeMap.height_at(puff.x, puff.z) if cloud else INF))
-	var healing := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 8.0)
-	check(healing, "and the bot heals behind it")
+	var healing := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 10.0)
+	# Behind it: on the far side of the cloud from the player, near the line through both.
+	var b := Vector2(brain.body.global_position.x, brain.body.global_position.z)
+	var foe := Vector2(me.global_position.x, me.global_position.z)
+	var c := Vector2(puff.x, puff.z)
+	var line2 := (c - foe).normalized()
+	var past := (b - c).dot(line2)
+	var aside2 := absf((b - c).cross(line2))
+	check(healing and past > 0.5 and aside2 < 2.0, "and the bot heals behind it: %.1f m beyond the cloud, %.1f m off the line" % [past, aside2])
 	physics_frame.disconnect(hold)
 	physics_frame.disconnect(keep2)
 	brain.body.loadout.heal_left = 0.0

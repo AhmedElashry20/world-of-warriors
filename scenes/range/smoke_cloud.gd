@@ -5,6 +5,10 @@ extends Node3D
 ## out over the last FADE seconds of `life`, then go.
 
 const PUFFS := 34
+## The first LOW_PUFFS keep to the ground (0.35-0.9 m up), nearer the middle, and do not drift: all
+## of them rising left the bottom bare after a few seconds, and a bot crouched behind the cloud
+## showed under it.
+const LOW_PUFFS := 14
 const FADE := 4.0
 const GREY := Color(0.8, 0.8, 0.78, 0.92)
 
@@ -49,9 +53,12 @@ func _build(radius: float, spread: float, life: float) -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# A dense wall from the ground to about head height and a little over (as PUBG's).
-		var flat := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * radius * 0.85
-		var to := Vector3(flat.x, rng.randf_range(0.5, 2.6), flat.y)
-		var size := rng.randf_range(3.2, 4.8) * radius / 3.2
+		var low := i < LOW_PUFFS
+		# (The low ones nearer the middle and bigger: spread as wide as the rest, few lay on a
+		# line through the middle, and a bot behind still showed faintly.)
+		var flat := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * radius * (0.55 if low else 0.85)
+		var to := Vector3(flat.x, rng.randf_range(0.35, 0.9) if low else rng.randf_range(0.6, 2.6), flat.y)
+		var size := rng.randf_range(3.2, 4.8) * radius / 3.2 * (1.25 if low else 1.0)
 		add_child(mi)
 		mi.position = Vector3.UP * 0.2
 		mi.scale = Vector3.ONE * size * 0.15
@@ -59,7 +66,7 @@ func _build(radius: float, spread: float, life: float) -> void:
 		tw.set_parallel(true)
 		tw.tween_property(mi, "position", to, spread).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(mi, "scale", Vector3.ONE * size, spread).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.chain().tween_property(mi, "position", to + Vector3.UP * 0.8, maxf(life - spread, 0.1))
+		tw.chain().tween_property(mi, "position", to + Vector3.UP * (0.0 if low else 0.8), maxf(life - spread, 0.1))
 	var fade := create_tween()
 	fade.tween_interval(maxf(life - FADE, 0.0))
 	fade.tween_property(mat, "albedo_color", Color(GREY, 0.0), FADE)
