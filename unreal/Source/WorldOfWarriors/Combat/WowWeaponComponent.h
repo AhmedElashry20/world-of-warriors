@@ -134,6 +134,8 @@ private:
 	Wow::WeaponData FiredWith(int32 Weapon = INDEX_NONE) const;
 	// One trigger pull's sounds on this machine (one bang per shot fired, not per pellet; one crack).
 	void SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data) const;
+	// The magazine, the bolt, the pump ... heard by the holder, from its own (predicted) step.
+	void HandlingSounds(const Wow::LoadoutStepResult& Out) const;
 	// Server: a grenade leaves the hand, cooked for `Cooked` seconds.
 	void SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out);
 

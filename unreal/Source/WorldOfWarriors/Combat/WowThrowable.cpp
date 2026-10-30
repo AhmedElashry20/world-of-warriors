@@ -1,6 +1,7 @@
 #include "Combat/WowThrowable.h"
 
 #include "Audio/WowSoundSubsystem.h"
+#include "Fx/WowFxSubsystem.h"
 
 #include "AI/WowBotController.h"
 #include "Combat/WowSmokeSubsystem.h"
@@ -196,6 +197,10 @@ void AWowThrowable::MulticastBurst_Implementation(FVector Where)
 		if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
 		{
 			Sounds->Burst(Kind, Where);
+		}
+		if (UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>())
+		{
+			Fx->Burst(Kind, Where);
 		}
 	}
 }

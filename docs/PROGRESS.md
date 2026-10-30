@@ -5931,3 +5931,27 @@ A separate review agent read the sound and XP changes (not compiled). Fixed:
   - The camera's roll direction when leaning.
   - Whether the engine imports .ogg (the footsteps are .ogg; the script names any it cannot read).
 - Rules tests unchanged: "123 tests, 7134 checks, 0 failed".
+
+### Oct 30 — Cloud side: effects, handling sounds, hit markers
+
+- **Rules, `Rules/WowFx`** (ported from the test bed's range_fx.gd, same numbers):
+  - Tracers: 420 m/s, 2.2 m long, starting 1.5 m out.
+  - Impacts by surface (sand, concrete, metal sparks, blood), each with its sound takes; holes everywhere except flesh, the 64 newest kept.
+  - Dust drifting with the wind (0.8 per m/s), with the test bed's dust numbers.
+  - The blast's four layers (fireball; rising smoke; low rolling dust; falling grit) and the scorch mark (dark for 15 s, then fading over 15).
+- **Rules, `Sound::Handling` and `HitCue`** (range.gd / range_hud.gd):
+  - Magazine out at the start of a reload, in at 55%, the bolt at 85% when empty.
+  - A dry click, a weapon drawn, the pin, a shell in, and the pump 0.28 s after each pump-gun shot.
+  - Hit markers: body, head, kill.
+- **Tests:** "128 tests, 7182 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `UWowFxSet` and `UWowFxSettings`.
+  - `UWowFxSubsystem`, on players' machines only:
+    - one generic Niagara puff driven by the rules' numbers, Niagara tracer beams, and decals for holes and scorch marks;
+    - a pool of 8 flash lights;
+    - impacts found by tracing the shot's end on the client, through the physical surface type.
+  - Hooked into the weapon component (one volley per tick), the throwable's blast and the steps' dust.
+  - Handling sounds come from the holder's own step. Hit markers come through a server-to-client RPC from the damage.
+  - Niagara is in the module and the project.
+  - The asset contract is in unreal/README.md, "Effects"; the four assets are still to be made in the editor.
+  - Not compiled.

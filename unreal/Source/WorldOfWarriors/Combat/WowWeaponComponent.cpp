@@ -2,6 +2,7 @@
 
 #include "AI/WowBotController.h"
 #include "Audio/WowSoundSubsystem.h"
+#include "Fx/WowFxSubsystem.h"
 #include "Combat/WowLootSubsystem.h"
 #include "Combat/WowThrowable.h"
 #include "Core/WowConvert.h"
@@ -111,6 +112,7 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	const double Run = S ? S->Rules().RunSpeed : 3.8;
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, Run, SeedFor(In.Seq));
 	LocalShots += static_cast<uint32>(Out.Fired);
+	HandlingSounds(Out);
 	if (!Out.Shots.empty() && S)
 	{
 		const FVector Eye = S->EyeLocation();
@@ -178,6 +180,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	if (S->IsPlayerControlled() && S->IsLocallyControlled())
 	{
 		LocalShots += static_cast<uint32>(Out.Fired);  // the host's own view
+		HandlingSounds(Out);
 	}
 	if (!Out.Shots.empty())
 	{
@@ -319,6 +322,27 @@ void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>
 	if (UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>())
 	{
 		Sounds->Volley(Soldier(), From, Ends, Data);
+	}
+	if (UWowFxSubsystem* Fx = World->GetSubsystem<UWowFxSubsystem>())
+	{
+		Fx->Volley(Soldier(), From, Ends);
+	}
+}
+
+void UWowWeaponComponent::HandlingSounds(const Wow::LoadoutStepResult& Out) const
+{
+	UWorld* World = GetWorld();
+	if (!Loadout || !World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const std::vector<Wow::Sound::Cue> Cues = Wow::Sound::Handling(Out, Loadout->Current());
+	if (!Cues.empty())
+	{
+		if (UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>())
+		{
+			Sounds->Handling(Cues);
+		}
 	}
 }
 

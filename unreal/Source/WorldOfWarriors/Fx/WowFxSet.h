@@ -1,0 +1,47 @@
+// What the game draws its effects with. Every effect is the rules' Wow::Fx numbers fed to a few
+// assets (the parameters each one must take are in unreal/README.md, "Effects"):
+//   Puff     a Niagara system: a burst of soft cards (impacts, dust, the blast's layers, flashes)
+//   Tracer   a Niagara system: a beam from Tail to Head
+//   Hole     a decal material: a bullet hole
+//   Scorch   a decal material: a blast's mark on the ground
+// A missing one draws nothing (the game runs without them).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "Engine/DeveloperSettings.h"
+
+#include "WowFxSet.generated.h"
+
+class UMaterialInterface;
+class UNiagaraSystem;
+
+UCLASS(BlueprintType)
+class WORLDOFWARRIORS_API UWowFxSet : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UNiagaraSystem> Puff;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UNiagaraSystem> Tracer;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UMaterialInterface> Hole;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UMaterialInterface> Scorch;
+};
+
+// Which effect set the game draws with (Project Settings > Game > World of Warriors Effects).
+UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "World of Warriors Effects"))
+class WORLDOFWARRIORS_API UWowFxSettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(Config, EditAnywhere, Category = "Wow")
+	TSoftObjectPtr<UWowFxSet> FxSet;
+};

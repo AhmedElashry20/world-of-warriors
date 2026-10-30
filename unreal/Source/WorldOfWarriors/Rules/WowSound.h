@@ -10,10 +10,12 @@
 // The names are the sound set's keys (the files under assets/audio/, see docs/ASSETS.md).
 #pragma once
 
+#include "WowCombat.h"
 #include "WowMath.h"
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace Wow::Sound
 {
@@ -68,6 +70,20 @@ std::string CrackKey(int Take);
 
 // Seconds a sound takes to reach an ear `Distance` metres away.
 inline double Delay(double Distance) { return Distance > 0.0 ? Distance / SpeedOfSound : 0.0; }
+
+// The weapon's handling heard by its holder (range.gd _local_effects): the magazine out at the
+// start of a reload and in at 55% of it, the bolt at 85% when it was empty; the click of an empty
+// gun; a weapon drawn; a grenade's pin; a shotgun shell going in; the pump 0.28 s after each shot of
+// a pump gun. `Held` is the weapon after the step (its reload time left, its ammo).
+struct Cue
+{
+	std::string Key;
+	double Delay = 0.0;
+	double VolumeDb = 0.0;
+};
+std::vector<Cue> Handling(const LoadoutStepResult& Step, const WeaponSim& Held);
+// The hit marker's sound for the shooter (range_hud.gd): a kill, else a head, else a body.
+Cue HitCue(bool bHead, bool bKilled);
 
 // Whether a bullet from `From` to `To` passes close to `Ear` (not its own shooter's: it must have
 // travelled a little first, and not end at the ear); `Where` the closest point on its way.

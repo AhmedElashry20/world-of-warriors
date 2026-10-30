@@ -115,6 +115,54 @@ std::string CrackKey(int Take)
 	return "crack_" + std::to_string(Wrapped(Take, CrackTakes) + 1);
 }
 
+std::vector<Cue> Handling(const LoadoutStepResult& Step, const WeaponSim& Held)
+{
+	std::vector<Cue> Out;
+	if (Step.bReloadStarted)
+	{
+		const double Total = Held.ReloadLeft;
+		Out.push_back({"mag_out", 0.0, -4.0});
+		Out.push_back({"mag_in", Total * 0.55, -3.0});
+		if (Held.Ammo == 0)
+		{
+			Out.push_back({"bolt", Total * 0.85, -3.0});
+		}
+	}
+	if (Step.bDry)
+	{
+		Out.push_back({"dry_fire", 0.0, -6.0});
+	}
+	if (Step.bSwitched)
+	{
+		Out.push_back({"weapon_draw", 0.0, -8.0});
+	}
+	if (Step.bPin)
+	{
+		Out.push_back({"pin_pull", 0.0, -6.0});
+	}
+	if (Step.bRoundIn)
+	{
+		Out.push_back({"shell_in", 0.0, -6.0});
+	}
+	if (Held.Data.bReloadPerRound)
+	{
+		for (int I = 0; I < Step.Fired; ++I)
+		{
+			Out.push_back({"pump", 0.28, -5.0});
+		}
+	}
+	return Out;
+}
+
+Cue HitCue(bool bHead, bool bKilled)
+{
+	if (bKilled)
+	{
+		return {"kill", 0.0, -3.0};
+	}
+	return {bHead ? "hit_head" : "hit_body", 0.0, -6.0};
+}
+
 bool NearMiss(const Vec3& From, const Vec3& To, const Vec3& Ear, Vec3& Where)
 {
 	const Vec3 Seg = To - From;

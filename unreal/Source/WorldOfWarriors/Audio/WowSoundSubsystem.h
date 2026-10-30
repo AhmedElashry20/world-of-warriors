@@ -36,6 +36,10 @@ public:
 	void Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data);
 	// A grenade going off (Wow::Throwables kind).
 	void Burst(int32 Kind, const FVector& Where);
+	// A short sound where something happened (an impact), heard near.
+	void PlayNear(const FString& Key, const FVector& At, double VolumeDb);
+	// The held weapon's handling, heard by its holder only (Wow::Sound::Handling).
+	void Handling(const std::vector<Wow::Sound::Cue>& Cues);
 
 	// Times each key was played (diagnostics, tests).
 	const TMap<FName, int32>& Played() const { return Counts; }

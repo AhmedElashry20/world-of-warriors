@@ -68,6 +68,25 @@ On the first run, with the Python Editor Script Plugin on (it is listed in the p
   - Blasts.
 - Walls muffle through the attenuations' occlusion.
 
+## Effects
+
+Drawn from the rules' `Wow::Fx` (ported from the test bed's range_fx.gd, tested) by `UWowFxSubsystem` with four assets in `/Game/Fx/WowFxSet` (a `UWowFxSet`; `Config/DefaultGame.ini` points the game at it). They are to be made in the editor on the first run; until then nothing is drawn and the game runs.
+
+| Asset | What | User parameters it must read (set per spawn) |
+|---|---|---|
+| `Puff` | Niagara system, one burst of soft camera-facing cards (impacts, dust, the blast's four layers, muzzle and blast flashes) | `Count` int, `Life` float s, `ColourFrom` / `ColourTo` linear colours over its life, `SpeedMin` / `SpeedMax` float cm/s, `Size` float cm, `Spread` float degrees around `Direction` vector, `Gravity` vector cm/s², `Additive` bool (sparks, fire), `Flat` float 0..1 (keep it near the ground) |
+| `Tracer` | Niagara system, a thin bright beam | `Tail`, `Head` vectors (world, updated every frame) |
+| `Hole` | deferred decal material | none (a 9 cm bullet hole; the 64 newest kept) |
+| `Scorch` | deferred decal material | none (3.2 m, fades over its last 15 s of 30) |
+
+What drives them:
+- **Shots:** the tracer at 420 m/s, a 2.2 m streak, starting 1.5 m out. Others' muzzle flash card, and a 60 ms light for everyone.
+- **Impacts:** a puff and sound by the surface struck (sand, concrete, metal sparks, blood) and a hole except in flesh.
+- **Dust:** steps and landings in the sand.
+- **A frag:** four layers, a flash, three lights and the scorch mark. A stun grenade: a bright light.
+- **Hit markers:** the shooter hears a body hit, a head hit or a kill.
+- **Handling sounds:** the magazine out and in, the bolt, a dry click, a weapon drawn, the pin, a shell in, the pump.
+
 ## Match modes
 
 Open a map with `?game=` and a short name, for example `MapName?listen?game=hp`:
@@ -91,7 +110,7 @@ A server records what lasts through `backend/` when these are set in its environ
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.
 - A plane model and a parachute canopy (the drop works without them: riders are hidden aboard; licensed models to come).
 - A third-person camera for the drop (the test bed watches the fall from behind; here it stays first-person).
-- Visual effects (muzzle flash, tracers, impacts, dust, the blast): the events are there (`OnShot`, `OnBurst`, the steps' dust strength), the particle systems are not. Impact sounds by surface, reload and pickup sounds.
+- The effect assets (the Niagara puff and tracer, the two decal materials: see Effects), the first-person weapon model and its animations, spent cases.
 - To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
 - To check on the first run: that the editor imports the .ogg footsteps (`Tools/import_sounds.py` names any it cannot read). Tag the houses' roofs `Roof` so steps under them sound indoors.
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

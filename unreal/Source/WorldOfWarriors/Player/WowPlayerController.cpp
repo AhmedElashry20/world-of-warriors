@@ -1,5 +1,7 @@
 #include "Player/WowPlayerController.h"
 
+#include "Audio/WowSoundSubsystem.h"
+
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
@@ -103,6 +105,14 @@ void AWowPlayerController::ClientFlash_Implementation(float Strength, float Seco
 	FlashStrength = Strength;
 	FlashFor = Seconds;
 	FlashAt = GetWorld()->GetTimeSeconds();
+}
+
+void AWowPlayerController::ClientHitConfirm_Implementation(bool bHead, bool bKilled)
+{
+	if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
+	{
+		Sounds->Handling({Wow::Sound::HitCue(bHead, bKilled)});
+	}
 }
 
 float AWowPlayerController::FlashWhite() const

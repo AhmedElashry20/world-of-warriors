@@ -1,6 +1,7 @@
 #include "Audio/WowSoundSubsystem.h"
 
 #include "Audio/WowSoundSet.h"
+#include "Fx/WowFxSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
@@ -99,7 +100,8 @@ Wow::Sound::Ground UWowSoundSubsystem::GroundUnder(const AWowCharacter* C) const
 void UWowSoundSubsystem::Tick(float DeltaTime)
 {
 	UWorld* World = GetWorld();
-	if (!Set || !World || World->GetNetMode() == NM_DedicatedServer)
+	// (Without a sound set the steps still run: their dust is drawn.)
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
@@ -130,6 +132,14 @@ void UWowSoundSubsystem::Tick(float DeltaTime)
 		W.Under = GroundUnder(C);
 		Play(UTF8_TO_TCHAR(Wow::Sound::StepKey(W.Under, NextTake()).c_str()), WowConvert::ToUnreal(P.Feet), Step.VolumeDb,
 			static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
+		// The sand a stride or a landing kicks up (the rules said how much; the ground was just read).
+		if (Step.Dust > 0.0 && W.Under == Wow::Sound::Ground::Soft)
+		{
+			if (UWowFxSubsystem* Fx = World->GetSubsystem<UWowFxSubsystem>())
+			{
+				Fx->Dust(WowConvert::ToUnreal(P.Feet), Step.Dust, C->GetVelocity());
+			}
+		}
 	}
 	// Forget the bodies gone.
 	for (auto It = Striders.CreateIterator(); It; ++It)
@@ -188,6 +198,29 @@ void UWowSoundSubsystem::Volley(const AWowCharacter* Shooter, const FVector& Fro
 	{
 		Play(UTF8_TO_TCHAR(Wow::Sound::CrackKey(NextTake()).c_str()), WowConvert::ToUnreal(Where), 0.0,
 			static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
+	}
+}
+
+void UWowSoundSubsystem::PlayNear(const FString& Key, const FVector& At, double VolumeDb)
+{
+	Play(Key, At, VolumeDb, static_cast<float>(0.94 + 0.12 * Rng.Unit()), false);
+}
+
+void UWowSoundSubsystem::Handling(const std::vector<Wow::Sound::Cue>& Cues)
+{
+	for (const Wow::Sound::Cue& C : Cues)
+	{
+		const FString Key = UTF8_TO_TCHAR(C.Key.c_str());
+		const double VolumeDb = C.VolumeDb;
+		if (C.Delay < 0.02)
+		{
+			Play2D(Key, VolumeDb, static_cast<float>(0.97 + 0.06 * Rng.Unit()));
+			continue;
+		}
+		FTimerHandle Handle;
+		GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Key, VolumeDb]() {
+			Play2D(Key, VolumeDb, 1.f);
+		}), static_cast<float>(C.Delay), false);
 	}
 }
 

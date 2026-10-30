@@ -30,6 +30,10 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientFlash(float Strength, float Seconds);
 
+	// Server: one of our shots hit someone (the hit marker's sound: a body, a head, a kill).
+	UFUNCTION(Client, Unreliable)
+	void ClientHitConfirm(bool bHead, bool bKilled);
+
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
 
