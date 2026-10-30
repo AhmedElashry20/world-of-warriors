@@ -60,6 +60,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression")
 	float XpPerTrainingUnit = 4.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Training units")
+	float SprintTrainingMeters = 25.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Training units")
+	float MarchTrainingUnits = 20.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Time")
 	float GameSecondsPerRealSecond = 60.0f;
 

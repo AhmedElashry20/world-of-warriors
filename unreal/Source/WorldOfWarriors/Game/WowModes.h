@@ -146,6 +146,8 @@ public:
 	TSubclassOf<AWowCaravan> CaravanClass;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
+	// Life mode trains on game and on raiders (bots), never on other players.
+	virtual bool IsTrainingTarget(AController* Attacker, AActor* Target) const override;
 	virtual bool OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
 		const std::map<std::string, int>& After) override;
 

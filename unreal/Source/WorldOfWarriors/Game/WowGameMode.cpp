@@ -13,6 +13,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
+#include "Rules/WowLife.h"
+#include "Survival/WowAnimal.h"
+#include "Rules/WowTraining.h"
 #include "TimerManager.h"
 #include "UI/WowHUD.h"
 #include "WorldOfWarriors.h"
@@ -127,6 +130,7 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Sheet.Level = PS->Record->Sheet.Level;
 	Sheet.Xp = PS->Record->Sheet.Xp;
 	Sheet.FreePoints = PS->Record->Sheet.FreePoints;
+	Sheet.Practices = PS->Record->Sheet.Practices;
 	Soldier->GetVitals()->SetCharacter(Sheet);
 }
 
@@ -178,10 +182,100 @@ void AWowGameMode::RefreshRecords()
 			AWowPlayerState* S = Weak.Get();
 			if (S && Fresh.IsSet())
 			{
-				S->Record = Fresh;
+				// What was trained here and is still on its way to the backend stays.
+				FWowCharacterRecord Merged = Fresh.GetValue();
+				if (S->Record.IsSet())
+				{
+					Wow::Training::Merge(Merged.Sheet, S->Record->Sheet);
+				}
+				S->Record = Merged;
 			}
 		}));
 	}
+}
+
+double AWowGameMode::WorldCalendarNow()
+{
+	static const FDateTime Epoch(2026, 1, 1);
+	return (FDateTime::UtcNow() - Epoch).GetTotalSeconds();
+}
+
+int32 AWowGameMode::WorldDay(const Wow::Balance& B)
+{
+	return Wow::Life::DayAt(WorldCalendarNow(), B);
+}
+
+bool AWowGameMode::IsTrainingTarget(AController* Attacker, AActor* Target) const
+{
+	if (Cast<AWowAnimal>(Target))
+	{
+		return true;
+	}
+	const AWowCharacter* Body = Cast<AWowCharacter>(Target);
+	AController* Victim = Body ? Body->GetController() : nullptr;
+	if (!Body || !Victim || !Body->IsAlive() || Body->IsAsleep())
+	{
+		return false;
+	}
+	const AWowPlayerState* A = StateOf(Attacker);
+	const AWowPlayerState* V = StateOf(Victim);
+	return A && V && A->Team >= 0 && V->Team >= 0 && A->Team != V->Team;
+}
+
+void AWowGameMode::OnTrained(AController* Who, const FString& Activity, double Intensity, int32 Day, const Wow::Progression::TrainResult& R,
+	const Wow::Character& Trained)
+{
+	AWowPlayerState* PS = StateOf(Who);
+	if (!PS || !PS->Record.IsSet() || R.Gains.empty())
+	{
+		return;
+	}
+	// The next body (a respawn) starts from what this one learned.
+	Wow::Training::Merge(PS->Record->Sheet, Trained);
+	const FString Cid = PS->Record->Id;
+	for (const Wow::Training::Batch& Full : PendingTraining.FindOrAdd(Cid).Add(TCHAR_TO_UTF8(*Activity), Intensity, Day, R))
+	{
+		SendTraining(Cid, Full);
+	}
+}
+
+void AWowGameMode::SendTraining(const FString& CharacterId, const Wow::Training::Batch& P)
+{
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Backend->IsEnabled())
+	{
+		return;
+	}
+	// One id for the skills and (prefixed) the experience: each sent until the backend has it, never twice.
+	const FString Id = TEXT("train:") + FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+	const FString Activity = UTF8_TO_TCHAR(P.Activity.c_str());
+	Backend->QueueSkill(Id, CharacterId, Activity, P.Intensity, P.Day, P.Gains);
+	if (P.Xp > 0.0)
+	{
+		Backend->QueueXp(TEXT("xp:") + Id, CharacterId, P.Xp, TEXT("train:") + Activity);
+	}
+}
+
+void AWowGameMode::FlushTraining(const FString& CharacterId)
+{
+	for (auto It = PendingTraining.CreateIterator(); It; ++It)
+	{
+		if (!CharacterId.IsEmpty() && It.Key() != CharacterId)
+		{
+			continue;
+		}
+		for (const Wow::Training::Batch& P : It.Value().TakeAll())
+		{
+			SendTraining(It.Key(), P);
+		}
+		It.RemoveCurrent();
+	}
+}
+
+void AWowGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	FlushTraining();
+	Super::EndPlay(Reason);
 }
 
 AWowPlayerState* AWowGameMode::StateOf(AController* C) const
@@ -205,6 +299,10 @@ void AWowGameMode::PostLogin(APlayerController* NewPlayer)
 void AWowGameMode::Logout(AController* Exiting)
 {
 	const AWowPlayerState* PS = StateOf(Exiting);
+	if (PS && PS->Record.IsSet())
+	{
+		FlushTraining(PS->Record->Id);
+	}
 	// (A bot removed by BalanceBots comes through here too: it has already left the match.)
 	const bool bPlayer = PS && PS->MatchId > 0;
 	if (bPlayer)
@@ -354,6 +452,12 @@ AActor* AWowGameMode::ChoosePlayerStart_Implementation(AController* Player)
 void AWowGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	TrainingFlushLeft -= DeltaSeconds;
+	if (TrainingFlushLeft <= 0.0)
+	{
+		TrainingFlushLeft = TrainingFlushEvery;
+		FlushTraining();
+	}
 	if (!Match)
 	{
 		return;

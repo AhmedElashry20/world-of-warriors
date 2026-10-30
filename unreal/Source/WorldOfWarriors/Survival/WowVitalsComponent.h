@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Rules/WowTraining.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
@@ -144,8 +145,16 @@ public:
 	float GetEscortProgress() const { return EscortProgress; }
 	float GetEscortHealth() const { return EscortHealth; }
 	bool IsEscortWaiting() const { return bEscortWaiting; }
-	// Server: a strike's cost (stamina, a little fatigue); false when there is not the stamina.
+	// Server: a strike's (or a jump's) cost (stamina, a little fatigue); false when there is not
+	// the stamina.
 	bool SpendStrike(double Stamina, double Fatigue);
+	// Server: something that trains a skill happened (an activity of Balance::Activities: "jump",
+	// "strike"; sprinting and marching are counted here as the body moves). The skills grow by the
+	// rules at once and the game mode records it (a player's body only).
+	void Train(const FString& Activity, double Intensity = 1.0);
+	// Server: a shot of this body's landed on an enemy or on game (marksmanship; at most one a
+	// volley, and one in AimedHitEvery seconds).
+	void TrainAimedHit();
 	// The character's money as last read from the backend (-1: not known). Server: SetMoney.
 	int64 GetMoney() const { return Money; }
 	void SetMoney(int64 InMoney) { Money = InMoney; }
@@ -256,6 +265,9 @@ private:
 	bool bSuppliesLocked = false;
 	Wow::Jobs::Run Job;
 	double DrownWarnAt = -100.0;
+	Wow::Training::Meters Meters;
+	double AimedHitAt = -100.0;
+	static constexpr double AimedHitEvery = 0.5;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.
 	static constexpr double AskEvery = 0.4;

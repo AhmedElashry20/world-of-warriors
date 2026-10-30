@@ -18,6 +18,8 @@
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowCaravan.h"
 #include "AI/WowBotController.h"
+#include "Rules/WowTraining.h"
+#include "Survival/WowAnimal.h"
 
 namespace
 {
@@ -417,9 +419,6 @@ bool AWowHardpointGameMode::BotGoal(const AController* Bot, FVector& Out) const
 
 namespace
 {
-	// The world's calendar starts here for every Life server (so a day is the same day on all).
-	const FDateTime CalendarEpoch(2026, 1, 1);
-
 	FString NewId(const TCHAR* Kind)
 	{
 		return FString::Printf(TEXT("%s:%s"), Kind, *FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower());
@@ -442,7 +441,7 @@ void AWowLifeGameMode::InitGameState()
 	if (AWowGameState* GS = GetGameState<AWowGameState>())
 	{
 		GS->bWorld = true;
-		GS->CalendarSeconds = (FDateTime::UtcNow() - CalendarEpoch).GetTotalSeconds() - GS->GetServerWorldTimeSeconds();
+		GS->CalendarSeconds = WorldCalendarNow() - GS->GetServerWorldTimeSeconds();
 	}
 }
 
@@ -459,6 +458,16 @@ bool AWowLifeGameMode::CanDamage(AController* /*Shooter*/, AController* /*Victim
 {
 	const AWowGameState* GS = GetGameState<AWowGameState>();
 	return GS && GS->Phase == EWowMatchPhase::Playing;
+}
+
+bool AWowLifeGameMode::IsTrainingTarget(AController* Attacker, AActor* Target) const
+{
+	if (Cast<AWowAnimal>(Target))
+	{
+		return true;
+	}
+	const AWowCharacter* Body = Cast<AWowCharacter>(Target);
+	return Attacker && Body && Body->IsAlive() && !Body->IsAsleep() && Cast<AWowBotController>(Body->GetController()) != nullptr;
 }
 
 FString AWowLifeGameMode::CharacterIdOf(const AController* C)
@@ -1794,7 +1803,7 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 
 void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
 {
-	const AWowPlayerState* PS = Body ? Body->GetPlayerState<AWowPlayerState>() : nullptr;
+	AWowPlayerState* PS = Body ? Body->GetPlayerState<AWowPlayerState>() : nullptr;
 	AWowCharacter* Soldier = Cast<AWowCharacter>(Body);
 	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
 	if (!PS || !PS->Record.IsSet() || !V)
@@ -1808,7 +1817,11 @@ void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
 	From.Level = PS->Record->Sheet.Level;
 	From.Xp = PS->Record->Sheet.Xp;
 	From.FreePoints = PS->Record->Sheet.FreePoints;
+	From.Practices = PS->Record->Sheet.Practices;
 	V->ApplyProgress(From);
+	// What the body learned that the record read does not have yet (on its way): kept on the
+	// record too, for the next body.
+	Wow::Training::Merge(PS->Record->Sheet, V->GetSheet());
 }
 
 void AWowLifeGameMode::SyncSupplies(const AController* C)

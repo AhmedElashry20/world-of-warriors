@@ -95,7 +95,8 @@ def test_character_lifecycle(client):
     # The same name (any case) cannot be taken twice.
     r2 = client.post("/v1/characters", json={"player_id": pid, "name": "SAIF", "attributes": GOOD_ATTRS})
     assert r2.status_code == 409 and r2.json()["error"] == "create.err_name_taken"
-    # Saves carry the version they read; they change skills and spend free points, nothing else.
+    # Saves carry the version they read; they spend free points, nothing else (skills only grow by
+    # training events: a save's skills are ignored).
     save = {"version": 1, "free_points": 0, "attributes": GOOD_ATTRS, "skills": {k: 51.0 for k in rules.SKILLS}}
     assert client.put(f"/v1/characters/{cid}", json=save).json() == {"version": 2}
     stale = client.put(f"/v1/characters/{cid}", json=save)
@@ -105,7 +106,7 @@ def test_character_lifecycle(client):
     assert cheat.status_code == 422 and cheat.json()["error"] == "bad_points"
     client.put(f"/v1/characters/{cid}", json=dict(save, version=2, level=60, xp=1e9))
     c = client.get(f"/v1/characters/{cid}").json()
-    assert c["level"] == 1 and c["xp"] == 0 and c["attributes"] == GOOD_ATTRS and c["skills"]["melee"] == 51.0
+    assert c["level"] == 1 and c["xp"] == 0 and c["attributes"] == GOOD_ATTRS and c["skills"]["melee"] == 50.0
 
 
 def test_xp_events_once_and_level_up(client, db_url):
@@ -139,6 +140,68 @@ def test_xp_events_once_and_level_up(client, db_url):
     # Audited: one applied, one duplicate.
     rows = sql(db_url, "SELECT result FROM audit_log WHERE action = 'progression:xp' AND transaction_id LIKE 'xp:match:%' ORDER BY seq;")
     assert rows == ["applied", "duplicate"]
+
+
+def test_skill_events_once_and_practice(client, db_url):
+    _, r = create_character(client, name="Sultan")
+    cid = r.json()["id"]
+    assert client.get(f"/v1/characters/{cid}").json()["practice"] == {}
+    ev = {"id": "train:a1", "activity": "sprint", "intensity": 1.0, "day": 300, "gains": {"fitness": 0.12}}
+    first = client.post(f"/v1/characters/{cid}/skill", json=ev)
+    assert first.status_code == 200 and first.json()["result"] == "applied"
+    assert abs(first.json()["skills"]["fitness"] - 50.12) < 1e-9 and first.json()["version"] == 2
+    # The same event again: nothing more.
+    again = client.post(f"/v1/characters/{cid}/skill", json=ev)
+    assert again.status_code == 200 and again.json()["result"] == "duplicate" and abs(again.json()["skills"]["fitness"] - 50.12) < 1e-9
+    # The same day's practice adds up; a later day starts again; an older day's leaves it.
+    client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="train:a2"))
+    c = client.get(f"/v1/characters/{cid}").json()
+    assert c["practice"] == {"sprint": {"day": 300, "amount": 2.0}} and c["version"] == 3
+    client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="train:a3", day=301, intensity=0.5))
+    client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="train:a4", day=299))
+    client.post(f"/v1/characters/{cid}/skill", json={"id": "train:a5", "activity": "strike", "intensity": 1, "day": 301, "gains": {"melee": 1.2}})
+    c = client.get(f"/v1/characters/{cid}").json()
+    assert c["practice"] == {"sprint": {"day": 301, "amount": 0.5}, "strike": {"day": 301, "amount": 1.0}}
+    assert abs(c["skills"]["fitness"] - 50.48) < 1e-9 and abs(c["skills"]["melee"] - 51.2) < 1e-9
+    assert c["skills"]["marksmanship"] == 50 and c["skills"]["tactics"] == 50
+    # Held to 100.
+    for i in range(12):
+        client.post(f"/v1/characters/{cid}/skill", json={"id": f"train:big{i}", "activity": "strike", "intensity": 10, "day": 302, "gains": {"melee": 5}})
+    assert client.get(f"/v1/characters/{cid}").json()["skills"]["melee"] == 100
+    # Refusals.
+    for bad in (dict(ev, id="b1", gains={}), dict(ev, id="b2", gains={"luck": 1}), dict(ev, id="b3", gains={"fitness": 6}),
+                dict(ev, id="b4", gains={"fitness": -1}), dict(ev, id="b5", gains={"fitness": True}), dict(ev, id="b6", intensity=0),
+                dict(ev, id="b7", intensity=11), dict(ev, id="b8", day=-1), dict(ev, id="b9", activity="Sprint!"), dict(ev, id=""),
+                dict(ev, id="b10", day=1.5), dict(ev, id="b11", gains=[1])):
+        assert client.post(f"/v1/characters/{cid}/skill", json=bad).status_code == 422, bad
+    assert client.post("/v1/characters/00000000-0000-0000-0000-000000000000/skill", json=dict(ev, id="b12")).status_code == 404
+    # Only the activity's own skills; a zero gain (a skill at 100) still counts the practice.
+    assert client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="b13", activity="jump", gains={"marksmanship": 1})).status_code == 422
+    assert client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="b14", activity="dance", gains={"fitness": 1})).status_code == 422
+    zero = client.post(f"/v1/characters/{cid}/skill", json={"id": "train:z1", "activity": "strike", "intensity": 1, "day": 302, "gains": {"melee": 0}})
+    assert zero.status_code == 200 and zero.json()["result"] == "applied"
+    assert client.get(f"/v1/characters/{cid}").json()["practice"]["strike"] == {"day": 302, "amount": 121.0}
+    # Another character's event id: refused, and its own outbox does not take it for delivered.
+    _, other = create_character(client, name="Nasser")
+    oid = other.json()["id"]
+    assert client.post(f"/v1/characters/{oid}/skill", json=ev).status_code == 422
+    assert client.post(f"/v1/characters/{oid}/xp", json={"id": "xp:same", "xp": 5}).status_code == 200
+    assert client.post(f"/v1/characters/{cid}/xp", json={"id": "xp:same", "xp": 5}).status_code == 422
+    rows = sql(db_url, "SELECT result FROM audit_log WHERE action = 'progression:skill' AND transaction_id LIKE 'train:a%' ORDER BY seq;")
+    assert rows == ["applied", "duplicate", "applied", "applied", "applied", "applied", "bad_event"]
+
+
+def test_skill_events_refused_by_the_database(client, db_url, app_url):
+    # The function's own checks, past the API (another service, a bug).
+    _, r = create_character(client, name="Rashid")
+    cid = r.json()["id"]
+    for gains in ("'{}'", "'{\"luck\": 1}'", "'{\"melee\": 9}'", "'{\"melee\": \"1\"}'", "'[1]'", "'{\"melee\": 1e-400}'"):
+        out = sql(db_url, f"SELECT wow_add_skill('db:{len(gains)}', '{cid}', 'strike', 1, 3, {gains}::jsonb, 'test');")
+        assert '"bad_event"' in out[0], gains
+    assert '"bad_event"' in sql(db_url, f"SELECT wow_add_skill('db:nan', '{cid}', 'strike', 'NaN', 3, '{{\"melee\": 1}}', 'test');")[0]
+    # The application role cannot write skills itself (only through the events).
+    with pytest.raises(RuntimeError, match="permission denied"):
+        sql(app_url, f"UPDATE characters SET skills = '{{}}' WHERE id = '{cid}';")
 
 
 def test_xp_max_level(client):

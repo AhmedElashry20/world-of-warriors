@@ -305,7 +305,7 @@ Progression::TrainResult Progression::Train(Character& C, const std::string& Act
 {
 	TrainResult Result;
 	const auto Spec = B.Activities.find(Activity);
-	if (Spec == B.Activities.end() || Spec->second.empty() || Intensity <= 0.0)
+	if (Spec == B.Activities.end() || Spec->second.empty() || !(Intensity > 0.0) || !std::isfinite(Intensity))
 	{
 		return Result;
 	}
@@ -326,7 +326,8 @@ Progression::TrainResult Progression::Train(Character& C, const std::string& Act
 	Character::Practice& P = C.Practices[Activity];
 	const double Today = P.Day == Day ? P.Amount : 0.0;
 	P = {Day, Today + Intensity};
-	Result.Levels = AddXp(C, B.XpPerTrainingUnit * Intensity * Mult, B);
+	Result.Xp = B.XpPerTrainingUnit * Intensity * Mult;
+	Result.Levels = AddXp(C, Result.Xp, B);
 	return Result;
 }
 

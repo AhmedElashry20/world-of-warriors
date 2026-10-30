@@ -187,6 +187,36 @@ bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& Charac
 	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"), TEXT("char:") + CharacterId);
 }
 
+bool UWowBackendSubsystem::QueueSkill(const FString& EventId, const FString& CharacterId, const FString& Activity, double Intensity, int32 Day,
+	const std::map<std::string, double>& Gains)
+{
+	if (!IsCharacterId(CharacterId) || !(Intensity > 0.0) || Intensity > 10.0 || Day < 0)
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> G = MakeShared<FJsonObject>();
+	for (const auto& [Key, Amount] : Gains)
+	{
+		// The backend holds a gain to 0 .. 5 (the rules never give more in one event); a skill at
+		// 100 gains 0, and the day's practice still counts.
+		if (FMath::IsFinite(Amount) && Amount >= 0.0)
+		{
+			G->SetNumberField(UTF8_TO_TCHAR(Key.c_str()), Amount < 1e-9 ? 0.0 : FMath::Min(Amount, 5.0));
+		}
+	}
+	if (G->Values.IsEmpty())
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("activity"), Activity);
+	Body->SetNumberField(TEXT("intensity"), Intensity);
+	Body->SetNumberField(TEXT("day"), Day);
+	Body->SetObjectField(TEXT("gains"), G);
+	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/skill"), TEXT("char:") + CharacterId);
+}
+
 bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, const FString& Reason)
 {
 	if (Changes.IsEmpty() || !IsCharacterId(CharacterId))
@@ -639,6 +669,22 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 				for (int32 I = 0; I < 4; ++I)
 				{
 					Rec.Sheet.Skl[static_cast<size_t>(I)] = (*Skills)->GetNumberField(SkillNames[I]);
+				}
+				// Each activity's practice on its latest day (schema 11: the daily soft limit).
+				const TSharedPtr<FJsonObject>* Practice = nullptr;
+				if (J->TryGetObjectField(TEXT("practice"), Practice))
+				{
+					for (const TPair<FString, TSharedPtr<FJsonValue>>& P : (*Practice)->Values)
+					{
+						const TSharedPtr<FJsonObject>* One = nullptr;
+						double Day = -1.0;
+						double Amount = 0.0;
+						if (P.Value.IsValid() && P.Value->TryGetObject(One) && (*One)->TryGetNumberField(TEXT("day"), Day)
+							&& (*One)->TryGetNumberField(TEXT("amount"), Amount) && Day >= 0.0 && Day <= 1e7 && FMath::IsFinite(Amount) && Amount >= 0.0)
+						{
+							Rec.Sheet.Practices[TCHAR_TO_UTF8(*P.Key)] = {static_cast<int>(Day), Amount};
+						}
+					}
 				}
 				Out = Rec;
 			}

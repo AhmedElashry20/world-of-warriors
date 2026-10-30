@@ -131,6 +131,11 @@ public:
 	// Experience for a character, once per event id (the backend levels it up by the game's rules);
 	// sent until the backend has it, like money.
 	bool QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason);
+	// A skill training for a character, once per event id (backend schema 11): the gains the rules
+	// worked out for `Activity` x `Intensity` on calendar day `Day`; the backend keeps that day's
+	// practice too. In the character's lane (after the experience and money before it).
+	bool QueueSkill(const FString& EventId, const FString& CharacterId, const FString& Activity, double Intensity, int32 Day,
+		const std::map<std::string, double>& Gains);
 
 	// Life mode's supplies: what changed (item -> +gained / -used) since last written, once per
 	// event id (a day's gather: an id of its own, so it is taken once a day across servers).

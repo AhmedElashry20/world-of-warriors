@@ -213,6 +213,8 @@ void UWowWeaponComponent::Strike(double Yaw)
 		return;
 	}
 	const double Damage = Wow::Melee::Damage(V->GetSheet(), B);
+	// Asked before the blow lands (a killing blow trains too).
+	const bool bTrains = Mode && Mode->IsTrainingTarget(S->GetController(), Who[Hit]);
 	bool bKilled = false;
 	if (AWowCharacter* Other = Cast<AWowCharacter>(Who[Hit]))
 	{
@@ -224,6 +226,11 @@ void UWowWeaponComponent::Strike(double Yaw)
 	else if (AWowAnimal* A = Cast<AWowAnimal>(Who[Hit]))
 	{
 		bKilled = A->Hurt(static_cast<float>(Damage), S->GetActorLocation());
+	}
+	// A blow that landed on an enemy or on game trains the hands (Godot: a strike on the dummy).
+	if (bTrains)
+	{
+		V->Train(TEXT("strike"));
 	}
 	if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
 	{
@@ -447,6 +454,11 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 		Result.bHurt = true;
 		Result.bHead = PreyHit.bHead;
 		Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(PreyHit.Dist, PreyHit.bHead)), From);
+		// Game trains the eye (in any mode).
+		if (UWowVitalsComponent* Mine = Shooter->GetVitals())
+		{
+			Mine->TrainAimedHit();
+		}
 		return From + Dir * (PreyHit.Dist * 100.0);
 	}
 	if (!Victim)
@@ -459,10 +471,17 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 	{
 		if (UWowVitalsComponent* V = Victim->GetVitals())
 		{
+			// Asked before the shot lands (a killing shot trains too).
+			const bool bTrains = Mode && Mode->IsTrainingTarget(Shooter->GetController(), Victim);
 			Result.bHurt = true;
 			Result.bHead = Best.bHead;
 			Result.bKilled = V->ApplyDamage(static_cast<float>(Data.DamageAt(Best.Dist, Best.bHead)), Best.bHead, true,
 				Shooter->GetController(), FName(UTF8_TO_TCHAR(Data.Id.c_str())));
+			UWowVitalsComponent* Mine = Shooter->GetVitals();
+			if (bTrains && Mine)
+			{
+				Mine->TrainAimedHit();
+			}
 		}
 	}
 	return From + Dir * (Best.Dist * 100.0);

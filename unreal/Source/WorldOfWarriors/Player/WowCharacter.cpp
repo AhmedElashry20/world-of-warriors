@@ -213,7 +213,20 @@ bool AWowCharacter::IsAsleep() const
 
 bool AWowCharacter::CanJumpInternal_Implementation() const
 {
-	return !IsAsleep() && Super::CanJumpInternal_Implementation();
+	// A jump costs stamina (the rules' JumpStaminaCost): with too little, no jump (the owner
+	// predicts by the replicated stamina).
+	const bool bBreath = !Vitals || Vitals->GetStamina() >= static_cast<float>(CachedRules.JumpStaminaCost);
+	return !IsAsleep() && bBreath && Super::CanJumpInternal_Implementation();
+}
+
+void AWowCharacter::OnJumped_Implementation()
+{
+	Super::OnJumped_Implementation();
+	// Paid for on the server; only a jump paid for trains.
+	if (HasAuthority() && Vitals && Vitals->SpendStrike(CachedRules.JumpStaminaCost, 0.0))
+	{
+		Vitals->Train(TEXT("jump"));
+	}
 }
 
 bool AWowCharacter::HandsBusy() const

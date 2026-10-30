@@ -199,6 +199,14 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		Body.Strain(Sheet, Effort, DeltaTime, B);
 	}
 	Body.Tick(Sheet, DeltaTime, bResting || bSleeping, B, Wow::Needs::RegenFactor(Sheet, B) / Effort);
+	// Training as the body goes: metres sprinted, hard going marched (Wow::Training::Meters).
+	if (Move && Move->IsMovingOnGround() && !bSleeping && !bSwimming)
+	{
+		for (const std::string& Due : Meters.Step(C->GetVelocity().Size2D() / 100.0 * DeltaTime, bSprinting, Effort, B))
+		{
+			Train(UTF8_TO_TCHAR(Due.c_str()));
+		}
+	}
 	// In deep water: stamina goes, the body tires, and with none left it drowns.
 	if (bSwimming && !bSleeping)
 	{
@@ -316,13 +324,54 @@ Wow::Character UWowVitalsComponent::KnownSheet() const
 	return C;
 }
 
+void UWowVitalsComponent::Train(const FString& Activity, double Intensity)
+{
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	AController* C = Pawn ? Pawn->GetController() : nullptr;
+	// Players only (a bot's skills are its difficulty, and it keeps nothing); not while the
+	// character's record is still on its way (what this body learned would not be its).
+	const AWowPlayerState* PS = C ? C->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0 || !Cast<APlayerController>(C)
+		|| (PS && !PS->CharacterId.IsEmpty() && !PS->Record.IsSet()))
+	{
+		return;
+	}
+	const Wow::Balance& B = Rules();
+	const int32 Day = AWowGameMode::WorldDay(B);
+	const Wow::Progression::TrainResult R = Wow::Progression::Train(Sheet, TCHAR_TO_UTF8(*Activity), Intensity, Day, B);
+	if (R.Gains.empty())
+	{
+		return;
+	}
+	Publish();
+	if (AWowGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AWowGameMode>() : nullptr)
+	{
+		Mode->OnTrained(C, Activity, Intensity, Day, R, Sheet);
+	}
+}
+
+void UWowVitalsComponent::TrainAimedHit()
+{
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (Now - AimedHitAt < AimedHitEvery)
+	{
+		return;
+	}
+	AimedHitAt = Now;
+	Train(TEXT("aimed_hit"));
+}
+
 void UWowVitalsComponent::ApplyProgress(const Wow::Character& From)
 {
+	// What this body learned and the record does not have yet (still on its way) stays.
+	const Wow::Character Here = Sheet;
 	Sheet.Attrs = From.Attrs;
 	Sheet.Skl = From.Skl;
 	Sheet.Level = From.Level;
 	Sheet.Xp = From.Xp;
 	Sheet.FreePoints = From.FreePoints;
+	Sheet.Practices = From.Practices;
+	Wow::Training::Merge(Sheet, Here);
 	Sheet.Health = FMath::Min(Sheet.Health, Wow::Vitals::MaxHealth(Sheet, Rules()));
 	Publish();
 }

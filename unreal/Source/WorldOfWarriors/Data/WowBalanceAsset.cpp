@@ -18,6 +18,8 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.DiminishingPower = static_cast<double>(DiminishingPower);
 	B.DailySoftLimit = static_cast<double>(DailySoftLimit);
 	B.XpPerTrainingUnit = static_cast<double>(XpPerTrainingUnit);
+	B.SprintTrainingMeters = static_cast<double>(SprintTrainingMeters);
+	B.MarchTrainingUnits = static_cast<double>(MarchTrainingUnits);
 	B.GameSecondsPerRealSecond = static_cast<double>(GameSecondsPerRealSecond);
 	B.DaysPerYear = DaysPerYear;
 	B.PhysicalDeclineAge = PhysicalDeclineAge;

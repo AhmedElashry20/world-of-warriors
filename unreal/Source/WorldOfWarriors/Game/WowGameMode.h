@@ -9,6 +9,7 @@
 #include "Rules/WowJobs.h"
 #include "Rules/WowMatch.h"
 #include "Rules/WowShop.h"
+#include "Rules/WowTraining.h"
 #include "Templates/UniquePtr.h"
 
 #include "WowGameMode.generated.h"
@@ -67,6 +68,7 @@ public:
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void InitGameState() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -97,6 +99,20 @@ public:
 	virtual bool OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
 		const std::map<std::string, int>& /*After*/) { return true; }
 
+	// Server: `Who`'s body trained `Activity` (Wow::Progression::Train already applied to its sheet,
+	// `Trained` after it): recorded once with the backend (the gains, the day's practice, the
+	// experience) and kept on the record the next body starts from. Guests keep nothing.
+	virtual void OnTrained(AController* Who, const FString& Activity, double Intensity, int32 Day, const Wow::Progression::TrainResult& R,
+		const Wow::Character& Trained);
+	// Server: whether a hit by `Attacker` on `Target` (a soldier or a game animal) trains: game, or a
+	// living, awake, controlled soldier of the other side (never a teammate, a friend in Life mode,
+	// a sleeper or a body left behind). Asked before the hit lands.
+	virtual bool IsTrainingTarget(AController* Attacker, AActor* Target) const;
+	// The world's calendar: seconds since its epoch (the same on every server), and its day (training
+	// counts its daily practice by it in every mode).
+	static double WorldCalendarNow();
+	static int32 WorldDay(const Wow::Balance& B);
+
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
 	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
@@ -116,6 +132,16 @@ protected:
 	// A character's record arrived while the body is already in play: the arena waits for the next
 	// body (a fresh sheet mid-fight would heal it); Life mode applies it, keeping the body's state.
 	virtual void ApplyRecordMidPlay(APawn* /*Body*/) {}
+
+	// Training not sent yet, by character id (Wow::Training::Pending: summed per activity, sent
+	// as one event every TrainingFlushEvery seconds, when the day turns, when it would pass one
+	// event's limits, when the player leaves and when the server stops; not one event per unit).
+	TMap<FString, Wow::Training::Pending> PendingTraining;
+	double TrainingFlushLeft = 0.0;
+	static constexpr double TrainingFlushEvery = 30.0;
+	// Sends `CharacterId`'s pending training (empty: everyone's).
+	void FlushTraining(const FString& CharacterId = FString());
+	void SendTraining(const FString& CharacterId, const Wow::Training::Batch& P);
 
 	// This server process's tag (in the ids of what it records).
 	const FString& GetServerTag() const { return ServerTag; }

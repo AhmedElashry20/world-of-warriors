@@ -45,6 +45,8 @@ public:
 	bool IsAsleep() const;
 	// No jump while asleep (on the server too, whatever a client's move says).
 	virtual bool CanJumpInternal_Implementation() const override;
+	// A jump trains fitness a little (the server's body; the owner's prediction of it does not).
+	virtual void OnJumped_Implementation() override;
 
 	// The body's speed factor (fatigue, injury, age, load), from the server.
 	float GetSpeedFactor() const { return SpeedFactor; }

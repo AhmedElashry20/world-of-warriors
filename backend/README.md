@@ -8,7 +8,7 @@ server, which decides and records.
 |---|---|
 | `db/migrations/001_init.sql` | Schema (PostgreSQL 16) and `wow_apply_transaction()`, the ledger: unique transaction ids, all-or-nothing, no negatives, row locks in a fixed order, every attempt audited. Same rules as `unreal/Source/WorldOfWarriors/Rules/WowEconomy`. |
 | `db/migrations/002_roles.sql` | The `wow_app` role: reads everything, opens empty accounts, saves characters; money and items change only through the ledger function; the audit log is append-only. |
-| `db/migrations/003_xp_events.sql` … `010_story.sql` | Experience events (3); Life mode's items (4), shop accounts (5), purchase checks (6), one game server per character (7, claims), stalls that buy and the shops' purses (8), a character's state between servers (9), story missions done (10). |
+| `db/migrations/003_xp_events.sql` … `011_skill_events.sql` | Experience events (3); Life mode's items (4), shop accounts (5), purchase checks (6), one game server per character (7, claims), stalls that buy and the shops' purses (8), a character's state between servers (9), story missions done (10), skills trained and the day's practice (11). |
 | `db/migrate.py` | Applies the migrations in order, each once, each in one transaction (`schema_migrations`). |
 | `app/main.py` | The HTTP API, version 1 (Starlette). Bearer tokens (service, admin) compared in constant time, a rate limit, a 64 KB body limit, strict input checks. |
 | `app/db.py` | Database adapters: `PsqlDatabase` (the psql client, variables only, no SQL built from values) and `PsycopgDatabase` (production, pooled). |
@@ -23,8 +23,9 @@ server, which decides and records.
 | `POST /v1/players` `{external_id}` | service | find or create the player for an identity-service id |
 | `POST /v1/characters` `{player_id, name, attributes}` | service | create a character (rules checked) and its account `char:<id>` |
 | `GET /v1/characters/{id}` | service | read |
-| `PUT /v1/characters/{id}` `{version, free_points, attributes, skills}` | service | save skills and spend free points (attributes only go up, by exactly the points spent: else 422 `bad_points`); 409 `stale_version` if someone saved first. Level and xp are never saved here |
-| `POST /v1/characters/{id}/xp` `{id, xp, reason}` | service | experience, once per event id (`wow_add_xp`): levels up by the game's rules (round(100 × level^1.5) per level, one point each, level 60 at most); 200 `applied` / `duplicate`, 404 unknown character, 422 malformed |
+| `PUT /v1/characters/{id}` `{version, free_points, attributes}` | service | spend free points (attributes only go up, by exactly the points spent: else 422 `bad_points`); 409 `stale_version` if someone saved first. Level, xp and skills are never saved here (a `skills` field is ignored: skills only grow by training events) |
+| `POST /v1/characters/{id}/xp` `{id, xp, reason}` | service | experience, once per event id (`wow_add_xp`): levels up by the game's rules (round(100 × level^1.5) per level, one point each, level 60 at most); 200 `applied` / `duplicate`, 404 unknown character, 422 malformed or an id already used for another character |
+| `POST /v1/characters/{id}/skill` `{id, activity, intensity, day, gains}` | service | a skill training, once per event id (`wow_add_skill`): each gain 0–5 added to its skill (held to 100; only the skills the activity trains, `training_activities`; an id already used for another character: 422), the activity's practice kept for its latest day (read back as `practice` with the character); 200 `applied` / `duplicate`, 404 unknown character, 422 malformed |
 | `POST /v1/economy/transactions` | service | one ledger transaction; 200 `applied` / `duplicate`, 409 refused by the state (`insufficient_money`, ...), 422 malformed |
 | `GET /v1/accounts/{id}` | service | balance and items |
 | `POST /v1/characters/{id}/session` `{server, ttl}` | service | claim the character for a game server (or renew): 200 `claimed` (with `previous`, the last holder), 409 `held` by another server |

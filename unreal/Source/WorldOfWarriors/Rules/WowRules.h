@@ -45,7 +45,14 @@ struct Balance
 		{"jump", {{"fitness", 0.05}}},
 		{"strike", {{"melee", 1.5}}},
 		{"march", {{"fitness", 0.15}}},
+		// A shot that lands on an enemy or on game (not in the Godot test bed: its range had no
+		// marksmanship training).
+		{"aimed_hit", {{"marksmanship", 0.25}}},
 	};
+	// Training units: one sprint's is these metres sprinted (times the effort); one march's, this
+	// much effort over easy going ((effort - 1) x 4 per metre).
+	double SprintTrainingMeters = 25.0;
+	double MarchTrainingUnits = 20.0;
 	// Time
 	double GameSecondsPerRealSecond = 60.0;
 	int DaysPerYear = 365;
@@ -283,6 +290,7 @@ namespace Progression
 	{
 		std::map<std::string, double> Gains;
 		int Levels = 0;
+		double Xp = 0.0;  // the experience the training gave (added to the character)
 	};
 	TrainResult Train(Character& C, const std::string& Activity, double Intensity, int Day, const Balance& B);
 	double PhysicalFactor(const Character& C, const Balance& B);

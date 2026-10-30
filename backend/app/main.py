@@ -181,17 +181,16 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         cid = request.path_params["cid"]
         if not UUID.match(cid):
             return _error(404, "not_found")
-        # Level and xp are not saved here: they only change through experience events (add_xp).
+        # Level and xp are not saved here: they only change through experience events (add_xp); nor
+        # skills, which only grow by training events (add_skill). A `skills` field is ignored.
         version, free_points = _whole(body.get("version")), _whole(body.get("free_points"))
-        attrs, skills = body.get("attributes"), body.get("skills")
+        attrs = body.get("attributes")
         if (version is None or free_points is None or not 0 <= free_points <= 60
                 or not isinstance(attrs, dict) or set(attrs) != set(rules.ATTRIBUTES)
-                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 20 for v in attrs.values())
-                or not isinstance(skills, dict) or set(skills) != set(rules.SKILLS)
-                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 100 for v in skills.values())):
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 20 for v in attrs.values())):
             return _error(422, "bad_character")
         try:
-            new = db.save_character(cid, version, {"attributes": attrs, "skills": skills, "free_points": free_points})
+            new = db.save_character(cid, version, {"attributes": attrs, "free_points": free_points})
         except Conflict:
             # Someone saved first, or the attributes do not add up to the points spent.
             now = db.get_character(cid)
@@ -289,6 +288,25 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         return JSONResponse(out, status_code=status)
 
     @guarded("service")
+    def add_skill(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        eid, activity, intensity, day, gains = body.get("id"), body.get("activity"), body.get("intensity"), _whole(body.get("day")), body.get("gains")
+        if (not isinstance(eid, str) or not 1 <= len(eid) <= 64
+                or not isinstance(activity, str) or not re.fullmatch(r"[a-z_]{1,32}", activity)
+                or isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not math.isfinite(intensity) or not 0 < intensity <= 10
+                or day is None or not 0 <= day <= 10_000_000
+                or not isinstance(gains, dict) or not gains or not set(gains) <= set(rules.SKILLS)
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0 <= v <= 5 for v in gains.values())):
+            return _error(422, "bad_event")
+        out = db.add_skill(eid, cid, activity, float(intensity), day, {k: float(v) for k, v in gains.items()},
+                           actor=f"service:{request.client.host if request.client else '?'}")
+        result = out["result"]
+        status = 200 if result in ("applied", "duplicate") else (404 if result == "unknown_character" else 422)
+        return JSONResponse(out, status_code=status)
+
+    @guarded("service")
     def apply_transaction(request: Request, body: dict) -> JSONResponse:
         tid, kind = body.get("id"), body.get("kind")
         if not isinstance(tid, str) or not 1 <= len(tid) <= 64 or kind not in KINDS:
@@ -340,6 +358,7 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters/{cid}", get_character, methods=["GET"]),
         Route("/v1/characters/{cid}", save_character, methods=["PUT"]),
         Route("/v1/characters/{cid}/xp", add_xp, methods=["POST"]),
+        Route("/v1/characters/{cid}/skill", add_skill, methods=["POST"]),
         Route("/v1/characters/{cid}/session", claim_session, methods=["POST"]),
         Route("/v1/characters/{cid}/session/release", release_session, methods=["POST"]),
         Route("/v1/characters/{cid}/story", get_story, methods=["GET"]),
