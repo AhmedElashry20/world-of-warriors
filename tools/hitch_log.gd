@@ -13,6 +13,8 @@ var _r: Node = null
 ## per group: walking frames, frames where a walking body stood still for one frame (moved before
 ## and after), and frames where it moved more than 1.6 times as far as the frame before.
 var _last := {}
+## Body -> [where it was at its last step, that step's length] (bodies' own steps, per tick).
+var _steps := {}
 var _groups := {}
 var _frames := 0
 var _window_frames := 0
@@ -436,6 +438,11 @@ func _process(dt: float) -> void:
 					elif k6 == 1:
 						_r.call("_damage", _r.ZONE_KILLER, null, o6, 999.0, false)
 					k6 += 1
+	# --wow-hitch-fps=<n>: the whole run held at n frames a second (not saved), as a phone's rate,
+	# for the motion measures (frames and 60 Hz ticks out of step).
+	if GameState.cli.has("hitch-fps") and Engine.max_fps != int(GameState.cli["hitch-fps"]):
+		Settings.auto_graphics = false
+		Engine.max_fps = int(GameState.cli["hitch-fps"])
 	# --wow-hitch-slow=<s>: from that time the game is held at 20 fps with automatic graphics
 	# lowering off (neither saved), as a slow phone on a tier chosen by hand (to see the hint).
 	if GameState.cli.has("hitch-slow"):
@@ -506,6 +513,35 @@ func _sample_motion() -> void:
 		if pl != _r.get("local_player") and pl.get("_soldier") is Node3D:
 			others.append(pl.get("_soldier"))
 	_measure("players and bots", others, _motion_dt)
+
+
+## The same measure on the players' and bots' bodies themselves, tick by tick (not as drawn): what
+## of the drawn unevenness is in the movement itself (stops, starts, changes of pace).
+func _physics_process(dt: float) -> void:
+	if _r == null or not is_instance_valid(_r) or _r.get("players") == null:
+		return
+	var bodies: Array = []
+	for id in _r.players:
+		var pl: Node3D = _r.players[id]
+		if pl != _r.get("local_player"):
+			bodies.append(pl)
+	_measure("players and bots, bodies per tick", bodies, dt)
+	# Bots step every other tick: their steps compared with the step before (still ticks skipped).
+	var c: Array = _groups.get("players and bots, body steps", [0, 0, 0])
+	_groups["players and bots, body steps"] = c
+	for b: Node3D in bodies:
+		if not _steps.has(b):
+			_steps[b] = [b.global_position, 0.0]
+			continue
+		var was: Array = _steps[b]
+		var d := b.global_position.distance_to(was[0])
+		if d > 0.0005 and d < 1.0:
+			c[0] += 1
+			if float(was[1]) > 0.0005 and d > float(was[1]) * 1.6:
+				c[2] += 1
+			_steps[b] = [b.global_position, d]
+		elif d >= 1.0:
+			_steps[b] = [b.global_position, 0.0]
 
 
 func _measure(group: String, bodies: Array, dt: float) -> void:

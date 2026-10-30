@@ -754,17 +754,29 @@ func _camera_feel(dt: float) -> Dictionary:
 	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
 
 
-## Where the model is drawn relative to the body (see _step_prev): a new step is noticed when the
-## body has moved since the last frame; a jump of more than a few metres (a respawn) is not eased.
+## The server's bodies (bots, other players): each step is taken note of in the tick it was made
+## (the Range, this body's parent's parent, moves them earlier in the same tick). Noticed later,
+## in the frame, a step was put a tick late whenever a frame ran two ticks, and the model drawn
+## between steps jumped: 5.7-12.6% of frames (`--wow-hitch`, Riyadh, 6 bots, 50-60 fps) against
+## 0.2% in the bodies' own steps. A jump of more than a few metres (a respawn) is not eased.
+func _physics_process(_dt: float) -> void:
+	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	var pos := global_position
+	if not pos.is_equal_approx(_step_cur[0]):
+		var tick := float(Engine.get_physics_frames())
+		var jump := pos.distance_to(_step_cur[0]) > 3.0
+		_step_prev = [pos, tick - 1.0] if jump else _step_cur
+		_step_cur = [pos, tick]
+
+
+## Where the model is drawn relative to the body: between its last two steps (see
+## _physics_process), by the time since the last tick.
 func _between_steps() -> Vector3:
 	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return Vector3.ZERO
 	var tick := float(Engine.get_physics_frames())
 	var pos := global_position
-	if not pos.is_equal_approx(_step_cur[0]):
-		var jump := pos.distance_to(_step_cur[0]) > 3.0
-		_step_prev = [pos, tick - 1.0] if jump else _step_cur
-		_step_cur = [pos, tick]
 	# (Steps come every tick or every other; a body that stood still for a while and set off
 	# again is eased over one step, not over the whole time it stood.)
 	var span := clampf(float(_step_cur[1]) - float(_step_prev[1]), 1.0, 2.0)

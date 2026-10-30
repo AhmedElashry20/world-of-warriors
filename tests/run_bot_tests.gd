@@ -131,6 +131,36 @@ func _run() -> void:
 	await _seconds(0.5)
 	check(brain.body.loadout.heal_left <= 0.0, "not below %.0f health: no healing" % brain.HEAL_BELOW)
 
+	# Drawn smoothly: at 45 frames a second (a phone's rate, out of step with the 60 Hz ticks; the
+	# bot steps every other tick) the bot's model, walking, covers about the same distance each
+	# frame. Steps noticed late, in the frame, made 17.9% of frames jump (`--wow-hitch`).
+	brain.state = 0
+	brain.target = null
+	brain.body.hp = brain.body.MAX_HP
+	brain.blind(10.0)
+	Engine.max_fps = 45
+	var walked := [0, 0]
+	var last := [Vector3.INF, 0.0]
+	var watch := func() -> void:
+		# (Where the model is drawn: the body plus its place between steps; the test's server
+		# draws nothing, the offset is worked out the same.)
+		var at: Vector3 = brain.body.global_position + brain.body._between_steps()
+		var dt := maxf(_server.get_process_delta_time(), 0.001)
+		if last[0] != Vector3.INF:
+			var v: float = at.distance_to(last[0]) / dt
+			if v > 0.5 and v < 12.0:
+				walked[0] += 1
+				if float(last[1]) > 0.5 and v > float(last[1]) * 1.6:
+					walked[1] += 1
+			last[1] = v
+		last[0] = at
+	process_frame.connect(watch)
+	await _seconds(4.0)
+	process_frame.disconnect(watch)
+	Engine.max_fps = 0
+	var share: float = 100.0 * walked[1] / maxf(walked[0], 1.0)
+	check(walked[0] > 60 and share < 2.0, "at 45 fps the walking bot is drawn evenly: %.1f%% of %d frames jump" % [share, walked[0]])
+
 	# A teammate's report: acted on within REPORT_RANGE when not fighting; not from further off.
 	brain.state = 0
 	brain.target = null

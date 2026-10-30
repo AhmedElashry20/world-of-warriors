@@ -5702,3 +5702,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot:** `docs/shots/grenade_crouch_before_after.png`. Above, before: the cook, with the grenade in the air, and the throw. Below, after: the grenade in the hand behind the head, the throw at head height.
 - **New unit test** `test_arm_moves_reach_crouched`: standing and crouched, the cook's, throw's and heal's hand is within 0.68 m of the shoulder; a climb is not lowered. The old placement fails it (cook crouched 0.81 m).
 - Tests: unit 177/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 14/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Bots and other players drawn smoothly (their judder found and fixed)
+
+- **Found:** measuring smoothness after the owner's clip, `--wow-hitch` (Riyadh, 6 bots, window in front) showed frames where a bot's or player's drawn model moved more than 1.6 times as far as the frame before: 12.6%, 9.7%, 10.7% and 5.7% at 50-60 fps. The townspeople were at 0.1%. The earlier attempt (Oct 24) had been reverted with the cause not found.
+- **Cause:**
+  - two new measures in `tools/hitch_log.gd`: the bodies tick by tick, and each body step against the step before it. The bodies step every other tick (85-95% of ticks still), evenly: 0.0-0.3% jumps step to step, so the movement itself was smooth.
+  - The drawing was not. `NetPlayer._between_steps` noticed a new step in the frame and stamped it with the tick count then; when a frame ran two ticks, a step was put a tick late and the model jumped.
+- **Fix:** `NetPlayer._physics_process` (server's bodies only) takes note of each step in the tick it is made. The Range moves the bodies earlier in the same tick. `_between_steps` only draws between the last two.
+- **Measured** (`--wow-hitch=50`, Riyadh, 6 bots; new `--wow-hitch-fps=<n>` holds the frame rate, not saved; before and after run back to back):
+
+  | Frame rate | Before | After |
+  | --- | --- | --- |
+  | 45 fps (a phone's) | 17.9% | 0.0% |
+  | 30 fps | 1.3% | 0.1% |
+  | about 67 fps | 2.7% | 0.0% |
+
+  Townspeople unchanged (0.1%).
+- **New BOT check:** at 45 fps a walking bot's drawn place (body plus `_between_steps`) moves evenly: 0.0% of 179 frames jump. With the old code the same check fails: 6.4% of 125.
+- **No still shot:** the change is in how evenly the models move from frame to frame, which one picture cannot show; the numbers above are the before/after.
+- **Note:** during the low-fps runs the automatic quality step lowered the saved graphics tier (Medium to Low). The owner's `settings.cfg` was restored from its backup (MD5 checked).
+- Tests: unit 177/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0 (one new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
