@@ -5604,3 +5604,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New OP checks:** each of the three lying underfoot is taken (the count 0 → 1); with the limit carried it stays.
 - Shot `docs/shots/loot_grenades.png` (`tools/loot_shot.gd`): frag, smoke, flash and a bandage roll on the range's ground.
 - Tests: unit 171/0, OP 54/0 (six new), NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Voice chat step 3: the talking side (push to talk), the microphone still off
+
+- **Before:** voice packets could be sent, routed by team and played (steps 1-2), but nothing produced them.
+- **`VoiceMic`** (`scenes/range/voice_mic.gd`, made by `Range` beside `Voice` when not server-only):
+  - held Y talks to the team, held U to everyone (`voice_team`, `voice_all`; `touch_talk(ch)` for a phone button later);
+  - reads the microphone through a capture effect on a new muted **Mic** bus (`AudioSetup.MIC`: one does not hear oneself);
+  - mono, down to 8 kHz with the carried downsampler, cut into 320-sample (40 ms) packets, handed to `Range.send_voice`.
+- **The microphone is not opened** unless `Settings.voice_mic` is on (saved as `[voice] mic`, off by default). Opening it asks the device for leave (a dialog on the Mac, RECORD_AUDIO on Android), which waits for the owner's say-so. Also still off, for the same reason:
+  - `audio/driver/enable_input` in `project.godot`;
+  - RECORD_AUDIO in the Android export preset;
+  - the microphone line on the Mac and iPhone (NSMicrophoneUsageDescription).
+- **Not done here:** the screen's talk buttons and the settings switch (the HUD is the other side's; asked of the owner first).
+- **Checks:**
+  - unit `test_mic_packets`: a generated 300 Hz tone at 48 kHz, fed in ten chunks, makes no packet while not talking, 25 full team packets in a second while talking, none after letting go;
+  - `test_audio`: 8 buses, the Mic bus muted with its capture effect.
+- No before/after shot: nothing on the screen changes.
+- Tests: unit 172/0 (the mic test new), OP 54/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

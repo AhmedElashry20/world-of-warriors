@@ -44,6 +44,9 @@ const ACTIONS := {
 	"help": [{"key": KEY_H}],
 	"inventory": [{"key": KEY_I}, {"key": KEY_TAB}, {"button": JOY_BUTTON_BACK}],
 	"scoreboard": [{"key": KEY_TAB}, {"button": JOY_BUTTON_BACK}],
+	# Voice chat, held to talk: to the team, to everyone (VoiceMic).
+	"voice_team": [{"key": KEY_Y}],
+	"voice_all": [{"key": KEY_U}],
 	"drink": [{"key": KEY_Q}, {"button": JOY_BUTTON_LEFT_SHOULDER}],
 }
 

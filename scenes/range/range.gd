@@ -463,6 +463,10 @@ func _ready() -> void:
 		voice = Voice.new()
 		voice.name = "Voice"
 		add_child(voice)
+		voice_mic = VoiceMic.new()
+		voice_mic.name = "VoiceMic"
+		voice_mic.send = send_voice
+		add_child(voice_mic)
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
@@ -4064,6 +4068,8 @@ func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
 ## comes down (Voice). The server checks every packet and keeps each sender to VOICE_PER_SECOND.
 const VOICE_PER_SECOND := 30
 var voice: Voice
+## This machine's talking side (VoiceMic: push to talk, the microphone when turned on).
+var voice_mic: VoiceMic
 ## Server: peer id -> [the second, packets in it]; peer id -> {peer ids they muted: true}.
 var _voice_count := {}
 var _voice_muted := {}

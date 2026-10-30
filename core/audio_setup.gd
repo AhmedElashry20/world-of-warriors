@@ -9,6 +9,8 @@ extends RefCounted
 ##   Music     the lobby's, the loading screen's and the plane's music (GameState.play_music)
 ##   Voice     the other players' voices (voice chat: Voice), untouched by the room
 ##   Muffled   a world sound heard through a wall (RangeFx.occluded): a low-pass, then into SFX
+##   Mic       the microphone, read by VoiceMic through a capture effect; muted (one does not hear
+##             oneself)
 ## Volumes per bus come from Settings.
 
 const SFX := "SFX"
@@ -17,6 +19,9 @@ const UI := "UI"
 const MUSIC := "Music"
 const VOICE := "Voice"
 const MUFFLED := "Muffled"
+const MIC := "Mic"
+## The capture effect's slot on the Mic bus.
+const MIC_CAPTURE := 0
 ## The low-pass a wall puts on a sound behind it, and how much quieter it is.
 const MUFFLED_CUTOFF := 900.0
 const MUFFLED_DB := -7.0
@@ -58,6 +63,14 @@ static func ensure() -> void:
 	wall.cutoff_hz = MUFFLED_CUTOFF
 	wall.resonance = 0.4
 	AudioServer.add_bus_effect(m, wall)
+	# The microphone: captured for voice chat, never played back.
+	AudioServer.add_bus()
+	var mic := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(mic, MIC)
+	AudioServer.set_bus_mute(mic, true)
+	var capture := AudioEffectCapture.new()
+	capture.buffer_length = 0.5
+	AudioServer.add_bus_effect(mic, capture)
 
 
 ## How the room sounds: 0 open air, 1 inside a house (reverb, ambience muffled); a covered souq

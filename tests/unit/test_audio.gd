@@ -51,11 +51,14 @@ func test_audio_buses() -> void:
 	AudioSetup.set_enclosure(0.0)
 	check(rv.wet == 0.0 and lp.cutoff_hz > 15000.0, "outside: dry, full range")
 	AudioSetup.ensure()
-	check(AudioServer.bus_count == 7 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0 and AudioServer.get_bus_index(AudioSetup.VOICE) > 0,
+	check(AudioServer.bus_count == 8 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0 and AudioServer.get_bus_index(AudioSetup.VOICE) > 0,
 		"ensure() twice adds nothing (%d buses, Music and Voice among them)" % AudioServer.bus_count)
 	var m := AudioServer.get_bus_index(AudioSetup.MUFFLED)
 	check(m > 0 and AudioServer.get_bus_send(m) == AudioSetup.SFX and AudioServer.get_bus_effect(m, 0) is AudioEffectLowPassFilter,
 		"a muffled bus: a low-pass, into SFX")
+	var mic := AudioServer.get_bus_index(AudioSetup.MIC)
+	check(mic > 0 and AudioServer.is_bus_mute(mic) and AudioServer.get_bus_effect(mic, AudioSetup.MIC_CAPTURE) is AudioEffectCapture,
+		"a muted microphone bus with a capture effect (one does not hear oneself)")
 
 
 ## The ambience loops load and loop over their whole length.

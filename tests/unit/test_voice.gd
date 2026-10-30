@@ -58,3 +58,25 @@ func test_packets() -> void:
 	check(VoiceCodec.valid_packet(p), "a frame is passed on")
 	p.resize(VoiceCodec.FRAME + 1)
 	check(not VoiceCodec.valid_packet(p), "a longer one is dropped (no flooding the server)")
+
+
+func test_mic_packets() -> void:
+	var mic := VoiceMic.new()
+	var got: Array = []
+	mic.send = func(ch: int, packet: PackedByteArray) -> void: got.append([ch, packet.size()])
+	# One second of a 300 Hz tone at 48 kHz, in chunks as a microphone gives it.
+	var frames := PackedVector2Array()
+	for i in 48000:
+		var v := 0.4 * sin(TAU * 300.0 * i / 48000.0)
+		frames.append(Vector2(v, v))
+	mic.feed(frames, 48000.0)
+	check(got.is_empty(), "not talking: nothing is sent")
+	mic.talk(VoiceCodec.TEAM)
+	for k in 10:
+		mic.feed(frames.slice(k * 4800, (k + 1) * 4800), 48000.0)
+	check(got.size() == 25, "talking, a second of sound is 25 packets of 40 ms (%d)" % got.size())
+	check(got.all(func(g: Array) -> bool: return g[0] == VoiceCodec.TEAM and g[1] == VoiceCodec.FRAME), "each a full frame, on the team channel")
+	mic.talk(-1)
+	mic.feed(frames, 48000.0)
+	check(got.size() == 25, "let go: nothing more")
+	mic.free()

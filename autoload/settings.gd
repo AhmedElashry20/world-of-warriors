@@ -46,6 +46,8 @@ var ambience_volume: float = 0.8
 var music_volume: float = 0.6
 ## The lobby's how-to-play has been gone through (or skipped) once: not shown by itself again.
 var tutorial_done: bool = false
+## Voice chat's microphone, off until the player turns it on (opening it asks the device for leave).
+var voice_mic: bool = false
 ## Phone controls (as the phone shooters offer): the buttons' size and opacity, the look speed
 ## while aiming as a share of the normal one, and a second fire button on the left.
 var touch_size: float = 1.0
@@ -128,6 +130,7 @@ func load_settings() -> void:
 	ambience_volume = clampf(_num(cf.get_value("audio", "ambience_volume", ambience_volume), ambience_volume), 0.0, 1.0)
 	music_volume = clampf(_num(cf.get_value("audio", "music_volume", music_volume), music_volume), 0.0, 1.0)
 	tutorial_done = cf.get_value("tutorial", "done", tutorial_done) == true
+	voice_mic = cf.get_value("voice", "mic", voice_mic) == true
 	touch_size = clampf(_num(cf.get_value("touch", "size", touch_size), touch_size), 0.7, 1.4)
 	touch_opacity = clampf(_num(cf.get_value("touch", "opacity", touch_opacity), touch_opacity), 0.3, 1.0)
 	touch_aim_sensitivity = clampf(_num(cf.get_value("touch", "aim_sensitivity", touch_aim_sensitivity), touch_aim_sensitivity), 0.2, 1.0)
@@ -168,6 +171,7 @@ func save_settings() -> void:
 	cf.set_value("audio", "ambience_volume", ambience_volume)
 	cf.set_value("audio", "music_volume", music_volume)
 	cf.set_value("tutorial", "done", tutorial_done)
+	cf.set_value("voice", "mic", voice_mic)
 	cf.set_value("touch", "size", touch_size)
 	cf.set_value("touch", "opacity", touch_opacity)
 	cf.set_value("touch", "aim_sensitivity", touch_aim_sensitivity)
@@ -257,6 +261,8 @@ func set_value(key: String, value: Variant) -> void:
 			music_volume = clampf(float(value), 0.0, 1.0)
 		"tutorial_done":
 			tutorial_done = bool(value)
+		"voice_mic":
+			voice_mic = bool(value)
 		"touch_size":
 			touch_size = clampf(float(value), 0.7, 1.4)
 		"touch_opacity":
