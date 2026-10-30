@@ -378,8 +378,18 @@ const ACTION_HANDS := {
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
 const HEAL_WIND_RATE := 1.6
-## Crouched, the chest is this much lower (the eye drops 1.62 -> 1.1 m): the healing hands with it.
-const HEAL_CROUCH_DROP := 0.5
+## Crouched, the body is this much lower (the eye drops 1.62 -> 1.1 m): the hands of a cook, a
+## throw or a heal with it (placed for standing, they were out of the arm's reach crouched: the arm
+## stretched up, the cooked grenade, held at the target, hung in the air over the hand).
+const ARMS_CROUCH_DROP := 0.5
+
+
+## The hands' places for `arm` (one of ACTION_HANDS) crouched `crouch` (0..1), in the model's
+## space: lowered with the body, except for a climb (made standing).
+static func action_hands(arm: String, crouch: float) -> Array:
+	var hands: Array = ACTION_HANDS[arm]
+	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(crouch, 0.0, 1.0), 0.0) if arm != "climb" else Vector3()
+	return [hands[0] - drop, hands[1] - drop if hands[1] != Vector3() else Vector3()]
 
 
 func _apply_action() -> void:
@@ -394,14 +404,12 @@ func _apply_action() -> void:
 	var hands: Array = ACTION_HANDS[_arm]
 	if _arm == "climb" or _arm == "heal":
 		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
-	var right: Vector3 = hands[0]
-	var left: Vector3 = hands[1]
+	var placed := action_hands(_arm, _crouch_seen)
+	var right: Vector3 = placed[0]
+	var left: Vector3 = placed[1]
 	if _arm == "heal":
 		var turn := TAU * HEAL_WIND_RATE * Time.get_ticks_msec() / 1000.0
 		right += Vector3(0.0, sin(turn), cos(turn)) * HEAL_WIND
-		var drop := Vector3(0.0, HEAL_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
-		right -= drop
-		left -= drop
 	var to_pivot := _aim_pivot.transform.affine_inverse()
 	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():

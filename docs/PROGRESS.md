@@ -5685,10 +5685,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - below `HEAL_BELOW` (60) health, carrying a bandage or a kit, and with no enemy in sight for `HEAL_HIDDEN` (3 s) or not fighting, it crouches where it is, faces where the enemy was last seen and heals (`_wants_heal`, `_heal_step`);
   - an enemy coming into sight sends it back to the fight.
   - The time out of sight is its own count (`_out_of_sight`). The fight's count stops while the bot hides on purpose, and that is just when it should heal; with that count, a bot behind cover in the game never healed (found on the first in-game try, `tools/bot_shot.gd`).
-- **Found in the game:** crouched, the healing hands stayed at the standing chest's height (1.3 m), above the crouched head, so the bot looked as if it gave itself up. `SoldierModel` now lowers them with the crouch (`HEAL_CROUCH_DROP` 0.5 m, from `animate`'s crouch). `tools/action_preview.gd` takes `crouch` to show it.
+- **Found in the game:** crouched, the healing hands stayed at the standing chest's height (1.3 m), above the crouched head, so the bot looked as if it gave itself up. `SoldierModel` now lowers them with the crouch (0.5 m, from `animate`'s crouch; `ARMS_CROUCH_DROP` since the next entry). `tools/action_preview.gd` takes `crouch` to show it.
 - **New BOT checks:**
   - a bot at 40 health with a bandage and nobody in sight starts a bandage, crouched;
   - it reaches 55 with one bandage left;
   - at 70 health it does not heal.
 - **Shot:** `docs/shots/bot_heal_before_after.png` (`tools/bot_shot.gd`: a bot 4 m off at 40 health, blinded, 8 s). Before, it stands; after, it crouches with the bandage (the log: 2.2 s of it left).
 - Tests (both steps): unit 176/0 (four new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 14/0 (three new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Crouched grenades: the arm in reach, the grenade in the hand
+
+- **Before** (seen in `tools/action_preview.gd <out> cook crouch`): crouched, a cooked grenade's hand target stayed at the standing height (1.72 m), 0.81 m from the lowered shoulder, out of the arm's reach. The arm stretched straight up and the grenade, carried by the target, hung in the air above the hand. A throw's arm went over the head the same way.
+- **`SoldierModel`:**
+  - every arm move but a climb is lowered with the crouch (`ARMS_CROUCH_DROP` 0.5 m, the healing fix's drop made general);
+  - static `action_hands(arm, crouch)` places the hands.
+- **Shot:** `docs/shots/grenade_crouch_before_after.png`. Above, before: the cook, with the grenade in the air, and the throw. Below, after: the grenade in the hand behind the head, the throw at head height.
+- **New unit test** `test_arm_moves_reach_crouched`: standing and crouched, the cook's, throw's and heal's hand is within 0.68 m of the shoulder; a climb is not lowered. The old placement fails it (cook crouched 0.81 m).
+- Tests: unit 177/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 14/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

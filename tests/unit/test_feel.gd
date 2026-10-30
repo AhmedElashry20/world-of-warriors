@@ -66,3 +66,19 @@ func test_turn_roll() -> void:
 	check(NetPlayer.turn_roll(2.0) > 0.0 and NetPlayer.turn_roll(-2.0) < 0.0, "the view rolls into the turn, each way")
 	check_near(absf(NetPlayer.turn_roll(30.0)), NetPlayer.TURN_ROLL_MAX, "a fast turn: at most its limit (about a degree)", 0.0001)
 	check_eq(NetPlayer.turn_roll(0.0), 0.0, "not turning: level")
+
+
+## Crouched, a cook, a throw or a heal keeps the hands within an arm's reach of the shoulder (placed
+## for standing, the cook's was 0.5 m out of reach: the arm stretched up and the grenade, held at
+## the target, hung over the hand).
+func test_arm_moves_reach_crouched() -> void:
+	# The right shoulder standing (model space, about), the crouch's drop, and an arm's reach.
+	var shoulder := Vector3(0.2, 1.45, 0.0)
+	var reach := 0.68
+	for arm in ["cook", "throw", "heal"]:
+		var standing: Vector3 = SoldierModel.action_hands(arm, 0.0)[0]
+		var crouched: Vector3 = SoldierModel.action_hands(arm, 1.0)[0]
+		var low := shoulder - Vector3(0.0, SoldierModel.ARMS_CROUCH_DROP, 0.0)
+		check(standing.distance_to(shoulder) <= reach, "%s standing: the hand within reach (%.2f m)" % [arm, standing.distance_to(shoulder)])
+		check(crouched.distance_to(low) <= reach, "%s crouched: within reach too (%.2f m)" % [arm, crouched.distance_to(low)])
+	check_eq(SoldierModel.action_hands("climb", 1.0)[0], SoldierModel.ACTION_HANDS["climb"][0], "a climb is not lowered")
