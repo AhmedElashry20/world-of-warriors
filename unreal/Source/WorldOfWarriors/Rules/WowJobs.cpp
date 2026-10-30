@@ -3,9 +3,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace Wow::Jobs
 {
+
+std::string PayId(const std::string& CharacterId, int Day, int Slot)
+{
+	char Buf[24];
+	std::snprintf(Buf, sizeof(Buf), "%016llx",
+		static_cast<unsigned long long>(Math::HashString(CharacterId + ":" + std::to_string(Day) + ":" + std::to_string(Slot))));
+	return std::string("job:") + Buf;
+}
 
 bool Valid(const Def& D)
 {
@@ -91,6 +100,8 @@ Outcome Run::Deliver(Character& C, const std::string& Point, double Now, int Day
 		DoneDay = Day;
 		Done = 0;
 	}
+	Out.Day = Day;
+	Out.Slot = Done;
 	++Done;
 	Clear(C);
 	return Out;

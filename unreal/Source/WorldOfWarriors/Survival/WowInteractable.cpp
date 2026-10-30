@@ -359,6 +359,6 @@ FText AWowJobPoint::Prompt(const AWowCharacter* Who) const
 	}
 	FFormatNamedArguments Args;
 	Args.Add(TEXT("item"), Str(*(TEXT("place.") + FString(UTF8_TO_TCHAR(Job->To.c_str())))));
-	Args.Add(TEXT("n"), FText::AsNumber(Job->Pay));
+	Args.Add(TEXT("n"), FText::AsNumber(static_cast<int64>(Job->Pay)));
 	return FText::Format(Str(TEXT("prompt.job_take")), Args);
 }

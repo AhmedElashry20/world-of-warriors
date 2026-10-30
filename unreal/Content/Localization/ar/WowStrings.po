@@ -2646,3 +2646,7 @@ msgstr "القرية"
 msgctxt "WowStrings,place.oasis"
 msgid "the oasis"
 msgstr "الواحة"
+
+msgctxt "WowStrings,toast.job_not_paid"
+msgid "No pay: today's deliveries were already paid"
+msgstr "بلا أجر: دُفعت أجور توصيلات اليوم من قبل"

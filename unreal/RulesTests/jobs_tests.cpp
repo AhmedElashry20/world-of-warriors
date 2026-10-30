@@ -69,7 +69,8 @@ TEST(jobs_deliver_once_in_time)
 	Check(R.Instance() == "job:aa", "the run keeps its id");
 	Check(R.Deliver(C, "oasis", 11.0, 0).R == Result::None && R.Active(), "the wrong place: nothing");
 	const Outcome D = R.Deliver(C, "village", 12.9, 0);
-	Check(D.R == Result::Delivered && D.Instance == "job:aa" && D.Pay == 120 && Same(D.Xp, 60.0), "handed over: paid under its id");
+	Check(D.R == Result::Delivered && D.Instance == "job:aa" && D.Pay == 120 && Same(D.Xp, 60.0), "handed over: paid");
+	Check(D.Day == 0 && D.Slot == 0, "the day's first delivery");
 	Check(!R.Active() && Same(Vitals::LoadKg(C), Kg0), "nothing carried after");
 	Check(R.Deliver(C, "village", 13.0, 0).R == Result::None, "and not paid twice");
 	Check(R.DoneOn(0) == 1 && R.DoneOn(1) == 0, "counted for the day");
@@ -103,4 +104,21 @@ TEST(jobs_late_lost_and_day_limit)
 	}
 	Check(Day.Take(C, All[0], 3.0, 5, "job:d3", B).R == Result::DoneToday, "the day's jobs done");
 	Check(Day.Take(C, All[0], 30.0, 6, "job:d4", B).R == Result::Taken, "tomorrow again");
+}
+
+TEST(jobs_pay_id_same_everywhere)
+{
+	const std::string A = PayId("c1", 3, 0);
+	Check(A.size() == 20 && A.compare(0, 4, "job:") == 0, "job:<16 hex>");
+	Check(A == PayId("c1", 3, 0), "the same on every server");
+	Check(A != PayId("c1", 3, 1) && A != PayId("c1", 4, 0) && A != PayId("c2", 3, 0), "another slot, day or character: another id");
+	const Balance B;
+	Character C = Fresh();
+	Run R;
+	const auto All = Board();
+	R.Take(C, All[0], 1.0, 3, "job:x", B);
+	R.Deliver(C, "village", 2.0, 3);
+	R.Take(C, All[0], 2.0, 3, "job:y", B);
+	const Outcome Second = R.Deliver(C, "village", 3.0, 3);
+	Check(Second.Slot == 1 && Second.Day == 3, "the second of the day: slot 1");
 }

@@ -238,7 +238,8 @@ void UWowMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSecond
 	bDropJump = CharacterOwner && CharacterOwner->bPressedJump;
 	// Wading deeper or coming out within one water volume: the depth decides (on the owner and in
 	// the server's replay alike, from the position).
-	if ((MovementMode == MOVE_Walking || MovementMode == MOVE_Falling) && CanEverSwim() && IsInWater())
+	// (Falling: only on the way down, so a water jump out at a ledge is not pulled back in.)
+	if ((MovementMode == MOVE_Walking || (MovementMode == MOVE_Falling && Velocity.Z <= 0.f)) && CanEverSwim() && IsInWater())
 	{
 		SetMovementMode(MOVE_Swimming);
 	}

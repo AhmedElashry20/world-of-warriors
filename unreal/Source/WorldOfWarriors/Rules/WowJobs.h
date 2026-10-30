@@ -4,8 +4,9 @@
 // - The jobs are data (Content/Data/Jobs.csv, from data/life/jobs.json): where from, where to,
 //   the pay, the experience, the hours allowed and the parcel's weight.
 // - A character carries one parcel at a time; it counts in the load (Character::JobKg).
-// - Each run has its own instance id, named when it is taken: the pay and the experience are sent
-//   under it, so a retry is a duplicate and a run is never paid twice.
+// - The pay and the experience are sent under PayId (the character, the day, the day's slot), the
+//   same on every server: a retry is a duplicate, a run is never paid twice, and the day's limit
+//   holds across servers.
 // - Late, the run is cancelled (no pay). A death loses the parcel.
 // - At most Balance::JobsPerDay finished per in-game day.
 #pragma once
@@ -58,7 +59,14 @@ struct Outcome
 	std::int64_t Pay = 0;
 	double Xp = 0.0;
 	double Hours = 0.0;    // given on taking
+	int Day = -1;          // delivered: the in-game day and which of its deliveries (0 ..)
+	int Slot = -1;
 };
+
+// The id a delivery is paid under: the character, the day and which of the day's deliveries it is.
+// The same on every server, so the day's limit holds across them (the backend answers "duplicate"
+// to a ninth paid on another server).
+std::string PayId(const std::string& CharacterId, int Day, int Slot);
 
 // One character's job: what it carries, until when, and its day's count.
 class Run

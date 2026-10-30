@@ -6107,3 +6107,14 @@ Tests (real output):
 Owner: in the level, place job points named camp, village and oasis, and import Jobs.csv as a FWowJobRow table.
 
 Next: independent review of the delivery job.
+
+### 2026-10-30 — Review fixes for the delivery job (on 03b21aa)
+
+- A delivery is paid under `Wow::Jobs::PayId(character, day, slot)` (`job:<16 hex>`, and `xp:` before it), the same on every server: the day's limit of 8 holds across servers and restarts (a ninth on another server is a backend duplicate, and the player is told `toast.job_not_paid`).
+- A logout longer than the 30 s loses the parcel with the body (no trip to base with it); a reconnect within 30 s keeps it.
+- Falling into deep water swims only on the way down (a water jump out at a ledge is not pulled back); the prompt's pay is cast to `int64` for Linux and Android builds.
+- Known, not fixed: the same character connected twice at once gets two bodies, each with its own day count (the pay ids still collide, so the money is not doubled). To refuse a second login of one character is for the session work.
+
+Tests: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `145 tests, 7322 checks, 0 failed`, `unity build: clean`; `pytest backend/tests`: `30 passed`; make_data.py --check: up to date. Unreal code not compiled.
+
+Next: the second Life job (or a shop to spend the pay at), after the owner's say.

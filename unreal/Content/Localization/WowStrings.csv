@@ -660,3 +660,4 @@ hud.job,Parcel to {item}: {hours} h left
 place.camp,the camp
 place.village,the village
 place.oasis,the oasis
+toast.job_not_paid,No pay: today's deliveries were already paid

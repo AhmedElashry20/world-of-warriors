@@ -588,7 +588,12 @@ void AWowLifeGameMode::EndLinger(const FString& Key)
 	if (Body->IsAlive())
 	{
 		// What it carries and how it is now (it went on getting hungry) is what the player comes
-		// back with.
+		// back with; not a parcel (it leaves the world with the body: a logout is no trip home).
+		if (UWowVitalsComponent* V = Body->GetVitals())
+		{
+			V->GetJob().Lose(V->GetSheet());
+			V->JobChanged();
+		}
 		FKeep* K = Kept.Find(Key);
 		KeepBody(Key, K ? K->CharacterId : FString(), Body);
 	}
@@ -632,20 +637,21 @@ void AWowLifeGameMode::OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outco
 	const AController* C = Who ? Who->GetController() : nullptr;
 	const FString Id = CharacterIdOf(C);
 	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
-	if (Id.IsEmpty() || !Backend || Out.Instance.empty())
+	if (Id.IsEmpty() || !Backend || Out.Slot < 0)
 	{
 		return;  // a guest works for nothing kept
 	}
-	// The run's id names both payments: sent until the backend has them, never twice.
-	const FString Run = UTF8_TO_TCHAR(Out.Instance.c_str());
-	const FString Reason = TEXT("life:") + Run;
+	// Named by the character, the day and the day's slot (the same on every server): sent until the
+	// backend has them, never twice, and no more than the day's deliveries across servers.
+	const FString Pay = UTF8_TO_TCHAR(Wow::Jobs::PayId(TCHAR_TO_UTF8(*Id), Out.Day, Out.Slot).c_str());
+	const FString Reason = TEXT("life:") + FString(UTF8_TO_TCHAR(Out.Instance.c_str()));
 	if (Out.Pay > 0)
 	{
-		Backend->QueueReward(Run, TEXT("char:") + Id, Out.Pay, Reason);
+		Backend->QueueReward(Pay, TEXT("char:") + Id, Out.Pay, Reason);
 	}
 	if (Out.Xp > 0.0)
 	{
-		Backend->QueueXp(TEXT("xp:") + Run, Id, Out.Xp, Reason);
+		Backend->QueueXp(TEXT("xp:") + Pay, Id, Out.Xp, Reason);
 	}
 }
 
@@ -858,6 +864,18 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 	FKeep* K = Kept.Find(Key);
 	if (!K)
 	{
+		return;
+	}
+	// A delivery's pay the backend already had (the day's slot used on another server): not paid.
+	if (How == EWowSettled::Duplicate && Id.StartsWith(TEXT("job:")))
+	{
+		if (const AWowCharacter* Body = AnyBodyOf(Key))
+		{
+			if (const UWowVitalsComponent* V = Body->GetVitals())
+			{
+				V->ToastJob({Wow::Jobs::Result::None, "toast.job_not_paid"});
+			}
+		}
 		return;
 	}
 	const bool bSupplies = Id.StartsWith(TEXT("sup:")) || Id.StartsWith(TEXT("gather:"));

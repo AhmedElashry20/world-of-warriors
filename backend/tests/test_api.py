@@ -247,10 +247,10 @@ def test_starter_kit_made_good_once(client, db_url):
 
 def test_delivery_job_paid_once(client):
     # Life mode's delivery: the game sends the pay and the experience under the run's id
-    # ("job:<32 hex>", and "xp:" before it), retried until the backend has them: paid once.
+    # ("job:<16 hex>" from the character, the day and the slot; "xp:" before it), retried until the backend has them: paid once.
     _, r = create_character(client, name="Saad")
     cid, acc = r.json()["id"], r.json()["account"]
-    run = "job:" + "0123456789abcdef" * 2
+    run = "job:0123456789abcdef"
     pay = {"id": run, "kind": "reward", "reason": "life:" + run, "entries": [{"account": acc, "money": 120.0}]}
     xp = {"id": "xp:" + run, "xp": 60.0, "reason": "life:" + run}
     for _ in range(2):

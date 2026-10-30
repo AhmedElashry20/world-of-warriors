@@ -660,3 +660,4 @@ hud.job,Parcel to {item}: {hours} h left,الطرد إلى {item}: باقٍ {hou
 place.camp,the camp,المعسكر
 place.village,the village,القرية
 place.oasis,the oasis,الواحة
+toast.job_not_paid,No pay: today's deliveries were already paid,بلا أجر: دُفعت أجور توصيلات اليوم من قبل
