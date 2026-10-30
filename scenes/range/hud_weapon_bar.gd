@@ -170,7 +170,7 @@ func _draw() -> void:
 		if held:
 			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
 		# The weapon's silhouette at the right of the slot, under its name.
-		WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 66.0 * s, 20.0 * s), Vector2(58, 24) * s), Color(1, 1, 1, 0.8 if held else 0.45))
+		WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 78.0 * s, 18.0 * s), Vector2(72, 27) * s), Color(1, 1, 1, 0.8 if held else 0.45))
 		var name := tr(w.data.name_key)
 		draw_string(font, r.position + Vector2(8, 16) * s, name, HORIZONTAL_ALIGNMENT_LEFT, slot.x - 16.0 * s, int(13 * s), Color(1, 1, 1, 0.85 if held else 0.55))
 		var mag := str(w.ammo)

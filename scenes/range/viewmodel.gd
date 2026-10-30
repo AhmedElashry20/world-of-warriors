@@ -14,10 +14,10 @@ const RIFLE_LENGTH := 0.84
 ## Eye to sight when aiming down sights.
 const SIGHT_DISTANCE := 0.2
 ## Hip pose relative to the aimed pose.
-const HIP_OFFSET := Vector3(0.12, -0.095, -0.08)
+const HIP_OFFSET := Vector3(0.12, -0.1, -0.14)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
-const HIP_ROT := Vector3(0.04, 0.19, 0.1)
+const HIP_ROT := Vector3(0.04, 0.16, 0.08)
 const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
@@ -717,9 +717,16 @@ static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D
 	var root := Node3D.new()
 	parent.add_child(root)
 	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.17, 0.175, 0.18)
-	metal.metallic = 0.55
-	metal.roughness = 0.42
+	# Anodised dark grey with a soft sheen along the tube (rim light), so its round shape reads
+	# instead of a flat black silhouette.
+	# (Little metallic: under gl_compatibility there are no reflections close up, and a metallic
+	# surface with nothing to reflect is drawn black.)
+	metal.albedo_color = Color(0.2, 0.205, 0.21)
+	metal.metallic = 0.25
+	metal.roughness = 0.38
+	metal.rim_enabled = true
+	metal.rim = 0.35
+	metal.rim_tint = 0.6
 	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var inside := StandardMaterial3D.new()
 	inside.albedo_color = Color(0.03, 0.03, 0.035)
@@ -774,6 +781,16 @@ static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D
 	disc.cap_bottom = false
 	var lens_z := cz - TUBE_LENGTH * 0.2
 	add.call(disc, glass, Vector3(axis.x, axis.y, lens_z), Vector3(PI * 0.5, 0, 0))
+	# The objective lens's coating, at the front: the amber sheen a red dot's lens shows from the
+	# side, which reads as glass at the hip (the tube was a plain black pipe there, 2026-10-30).
+	# Faint enough to look through.
+	var coat := StandardMaterial3D.new()
+	coat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	coat.albedo_color = Color(0.95, 0.55, 0.22, 0.16)
+	coat.metallic = 0.9
+	coat.roughness = 0.03
+	coat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	add.call(disc, coat, Vector3(axis.x, axis.y, cz - TUBE_LENGTH * 0.5 + 0.004), Vector3(PI * 0.5, 0, 0))
 	# The dot on the glass, unshaded and red (the ring round it from the reticle texture).
 	var rq := QuadMesh.new()
 	rq.size = Vector2(0.012, 0.012)
