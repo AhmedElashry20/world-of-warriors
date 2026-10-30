@@ -86,8 +86,9 @@ public:
 	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).
 	virtual void OnBodyKilled(AWowCharacter* /*Body*/, AController* /*Killer*/) {}
 	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.
-	virtual void OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
-		const std::map<std::string, int>& /*After*/) {}
+	// False: not given after all (taken here already: the supplies are as before).
+	virtual bool OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
+		const std::map<std::string, int>& /*After*/) { return true; }
 
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }

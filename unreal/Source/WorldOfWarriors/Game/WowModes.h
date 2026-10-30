@@ -146,7 +146,7 @@ public:
 	TSubclassOf<AWowCaravan> CaravanClass;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
-	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
+	virtual bool OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
 		const std::map<std::string, int>& After) override;
 
 	// Server: `C`'s body is leaving (a death, a logout): its gear is kept for its next body, and
@@ -209,7 +209,10 @@ private:
 		int32 LifeVersion = -1;
 		int32 ClaimGen = 0;          // bumped on each fresh claim (an older load's answer is ignored)
 		bool bLastWasMine = true;    // the latest fresh claim's answer: this server held it last
-		double ClaimedAt = -1.0;     // the last claim or renewal the backend confirmed
+		double ClaimedAt = -1.0;     // when the last claim the backend confirmed was asked
+		double ClaimAskedAt = -1.0;
+		double RetryAt = -1.0;       // a failed save is not sent again before this
+		FString RefusedText;         // the state the backend refused (not sent again)
 		bool bChangedSinceClaim = false;  // died or took an escort before the load came: keep this
 		double LoadRetry = 5.0;
 		bool bLifeLoading = false;

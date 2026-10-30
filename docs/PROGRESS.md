@@ -6269,3 +6269,4 @@ An independent review of `AWowLifeGameMode` as a whole (how the features interac
 - A purchase handed to a dead body with a full stack kept more than it took; the "changed since the claim" mark was reset even when nothing started over; a death's respawn timer could replace a body started over meanwhile (`AWowGameMode::Respawn` is virtual; Life skips living bodies).
 - Known: two development guests with the same name share a key.
 Unreal code not compiled.
+- A verification review of those fixes found and fixed: a refused save sent again forever (and the claim held), the stale-save reload able to leave a newer claim unread, retry delays skipped while a save was due, an older claim's save answer taken for the newer one, the save text built every tick for characters still here, the claim's time counted from the answer instead of the ask, a "picked" toast for a gather taken back (`OnGathered` now says whether it was given).

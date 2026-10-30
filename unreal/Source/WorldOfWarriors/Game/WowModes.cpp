@@ -1083,7 +1083,7 @@ void AWowLifeGameMode::SaveLives()
 		{
 			continue;
 		}
-		if (!K.bSaveDue && (K.SaveAt < 0.0 || Now < K.SaveAt))
+		if ((!K.bSaveDue && (K.SaveAt < 0.0 || Now < K.SaveAt)) || Now < K.RetryAt)
 		{
 			continue;
 		}
@@ -1104,18 +1104,29 @@ void AWowLifeGameMode::SaveLives()
 		}
 		K.bLifeSaving = true;
 		const FString Key = Pair.Key;
-		Backend->SaveLife(K.CharacterId, K.LifeVersion, Text, FWowLifeSavedDone::CreateWeakLambda(this, [this, Key, Text](EWowLifeSaved How, int32 Version) {
+		if (Text == K.RefusedText)
+		{
+			K.bSaveDue = false;  // refused before: not again (a later change sends again)
+			continue;
+		}
+		const int32 SavedGen = K.ClaimGen;
+		Backend->SaveLife(K.CharacterId, K.LifeVersion, Text, FWowLifeSavedDone::CreateWeakLambda(this, [this, Key, Text, SavedGen](EWowLifeSaved How, int32 Version) {
 			FKeep* Keep = Kept.Find(Key);
 			if (!Keep)
 			{
 				return;
 			}
 			Keep->bLifeSaving = false;
+			if (SavedGen != Keep->ClaimGen)
+			{
+				return;  // an answer for an older claim: the newer one reads and saves for itself
+			}
 			switch (How)
 			{
 			case EWowLifeSaved::Saved:
 				Keep->LifeVersion = Version;
 				Keep->LastSaved = Text;
+				Keep->RefusedText.Reset();
 				// Still due if it changed while this save was out (a death, a body's end).
 				Keep->bSaveDue = LifeText(*Keep, Today()) != Text;
 				break;
@@ -1137,9 +1148,21 @@ void AWowLifeGameMode::SaveLives()
 						return;
 					}
 					K2->bLifeLoading = false;
-					if (!Life.IsSet() || Gen != K2->ClaimGen)
+					if (!K2->bClaimed)
 					{
-						K2->SaveAt = GetWorld()->GetTimeSeconds() + 5.0;
+						return;
+					}
+					if (Gen != K2->ClaimGen)
+					{
+						if (K2->LifeVersion < 0)
+						{
+							LoadLife(Key, K2->bLastWasMine, K2->ClaimGen);
+						}
+						return;
+					}
+					if (!Life.IsSet())
+					{
+						K2->RetryAt = GetWorld()->GetTimeSeconds() + 5.0;
 						return;
 					}
 					if (Life->State == Text)
@@ -1164,14 +1187,15 @@ void AWowLifeGameMode::SaveLives()
 				// Malformed or unknown: trying again will not help (and must not hold the claim).
 				UE_LOG(LogTemp, Error, TEXT("Life: %s's state was refused by the backend; not saved"), *Keep->CharacterId);
 				Keep->bSaveDue = false;
+				Keep->RefusedText = Text;
 				Keep->SaveAt = GetWorld()->GetTimeSeconds() + 300.0;
 				break;
 			case EWowLifeSaved::NotHolder:
 				Keep->ClaimAt = 0.0;  // claim it again, then save
-				Keep->SaveAt = GetWorld()->GetTimeSeconds() + 2.0;
+				Keep->RetryAt = GetWorld()->GetTimeSeconds() + 2.0;
 				break;
 			case EWowLifeSaved::Failed:
-				Keep->SaveAt = GetWorld()->GetTimeSeconds() + 5.0;
+				Keep->RetryAt = GetWorld()->GetTimeSeconds() + 5.0;
 				break;
 			}
 		}));
@@ -1253,7 +1277,10 @@ void AWowLifeGameMode::KeepClaims()
 		}
 		// Here while its player is, or the body a logout left, or while what it did here is still on
 		// its way to the backend (the next server must read it).
-		const bool bUnsaved = K.bClaimed && (K.bSaveDue || K.bLifeSaving || (K.LifeVersion >= 0 && LifeText(K, Today()) != K.LastSaved));
+		// (The text is made only for a character with no body here: one with a body is here anyway.)
+		const bool bBodiless = BodyOf(Pair.Key) == nullptr && !Lingering.Contains(Pair.Key);
+		const FString Unsent = bBodiless && K.bClaimed && K.LifeVersion >= 0 ? LifeText(K, Today()) : K.LastSaved;
+		const bool bUnsaved = K.bClaimed && (K.bSaveDue || K.bLifeSaving || (Unsent != K.LastSaved && Unsent != K.RefusedText));
 		const bool bQueued = K.bClaimed && (Backend->HasMoneyLane(K.CharacterId) || Backend->HasLane(ItemsLane(K.CharacterId)));
 		if (bUnsaved && !K.bSaveDue && !K.bLifeSaving && BodyOf(Pair.Key) == nullptr)
 		{
@@ -1290,6 +1317,7 @@ void AWowLifeGameMode::KeepClaims()
 		}
 		K.bClaiming = true;
 		const FString Key = Pair.Key;
+		K.ClaimAskedAt = Now;
 		Backend->ClaimSession(K.CharacterId, ClaimTtl, FWowClaimed::CreateWeakLambda(this, [this, Key](EWowClaim How, bool bWasMine) {
 			FKeep* Keep = Kept.Find(Key);
 			if (!Keep)
@@ -1304,7 +1332,7 @@ void AWowLifeGameMode::KeepClaims()
 				const bool bFresh = !Keep->bClaimed || !bWasMine;
 				Keep->bClaimed = true;
 				Keep->ClaimAt = At + ClaimEvery;
-				Keep->ClaimedAt = At;
+				Keep->ClaimedAt = Keep->ClaimAskedAt;  // (the claim runs from when it was asked)
 				if (bFresh)
 				{
 					Keep->bLastWasMine = bWasMine;
@@ -1807,7 +1835,7 @@ void AWowLifeGameMode::SyncSupplies(const AController* C)
 	}
 }
 
-void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
+bool AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
 	const std::map<std::string, int>& After)
 {
 	const AController* C = Who ? Who->GetController() : nullptr;
@@ -1815,7 +1843,7 @@ void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, c
 	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
 	if (!K || K->CharacterId.IsEmpty() || !Backend)
 	{
-		return;
+		return true;
 	}
 	// A gather of its own, its id made of the character, the source and the day: taken once a day
 	// across every server (a second one is a duplicate, and the items are read back).
@@ -1836,7 +1864,7 @@ void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, c
 			V->GetSheet().Supplies = Before;
 			V->Changed();
 		}
-		return;
+		return false;
 	}
 	if (K->Written.IsSet() && K->Synced.Get() == Who)
 	{
@@ -1845,6 +1873,7 @@ void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, c
 			K->Written.GetValue()[G.first] += G.second;
 		}
 	}
+	return true;
 }
 
 void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EWowSettled How)

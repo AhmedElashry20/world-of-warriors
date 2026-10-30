@@ -220,7 +220,10 @@ bool AWowGatherSpot::Interact(AWowCharacter* Who)
 	V->NoteTaken(SourceId());
 	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
 	{
-		Mode->OnGathered(Who, SourceId(), V->GameDay(), Before, V->GetSheet().Supplies);
+		if (!Mode->OnGathered(Who, SourceId(), V->GameDay(), Before, V->GetSheet().Supplies))
+		{
+			return true;  // taken here already today: nothing given (and nothing told)
+		}
 	}
 	if (bPalm)
 	{
@@ -459,7 +462,10 @@ bool AWowCarcass::Interact(AWowCharacter* Who)
 	V->Changed();
 	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
 	{
-		Mode->OnGathered(Who, SourceId, V->GameDay(), Before, V->GetSheet().Supplies);
+		if (!Mode->OnGathered(Who, SourceId, V->GameDay(), Before, V->GetSheet().Supplies))
+		{
+			return true;
+		}
 	}
 	Toast(Who, TEXT("toast.butchered"), FName(UTF8_TO_TCHAR(Left->Def().MeatItem.c_str())), N);
 	SetLifeSpan(5.f);
