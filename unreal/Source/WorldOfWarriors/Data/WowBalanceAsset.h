@@ -153,10 +153,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
 	float FistStamina = 7.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
-	float FistFatigue = 0.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fatigue on top of the exertion's")
+	float FistFatigue = 0.25f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fatigue on top of the exertion's")
 	float MeleeConeCos = 0.45f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement")

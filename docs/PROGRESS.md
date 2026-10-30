@@ -6215,3 +6215,10 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 - Rules `Wow::Melee` (Rules/WowMelee.h/.cpp): the prototype's damage (14 × (1 + (Str − 5) × 0.05) × (0.8 + Melee / 250) × the physical factor), the nearest target within reach and a cone ahead, one strike per press and cooldown; the numbers in the balance (`Fist*`, `MeleeConeCos`; asset regenerated, 110 fields). `Input::Melee` (bit 17), part of the hand buttons (none from the plane, in deep water or asleep). Tests: melee_tests.cpp.
 - Unreal: the server strikes in `UWowWeaponComponent::StepAuthority` (stamina and fatigue through `UWowVitalsComponent::SpendStrike`; soldiers it may hurt and animals; the hit marker), bound to the middle mouse button and the right stick press. No swing animation or sound yet (art). Melee skill gain is not wired (the skills are the backend's record).
 - Tests: rules quick build `161 tests, 13434 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — Fist and raider fixes, Life rules in the Unreal automation tests
+
+- Review of cd782d1 fixed: strikes went through walls (now a clear line from the eyes; the next target behind cover is tried), a strike could be added on top of firing, aiming, reloading, healing or throwing (now only with the hands free of the gun), soldiers aboard the plane were not skipped, the extra fatigue doubled the exertion's (now 0.25 on top, about the prototype's 0.8), negative balance values are clamped.
+- Raiders keep to their caravan: `AWowGameMode::BotMayTarget` (raiders take for enemies only the escort, players within 40 m of the caravan and whoever hurt them in the last 20 s: `AWowBotController::NoteAttacker / HurtBy`); bots of other modes unaffected.
+- `Tests/WowRulesTests.cpp`: a third automation test, `WorldOfWarriors.Rules.Life` (a delivery paid once and its pay id's fixed value, buying and selling, a gazelle's senses, a waiting caravan, the state between servers, the fist formula). Syntax-checked here against the real rules with the Unreal test macros stubbed; not run inside Unreal.
+- Tests: rules quick build `161 tests, 13434 checks, 0 failed`. Unreal code not compiled.

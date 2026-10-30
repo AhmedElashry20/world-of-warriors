@@ -603,6 +603,34 @@ bool AWowLifeGameMode::BotGoal(const AController* Bot, FVector& Out) const
 	return true;
 }
 
+bool AWowLifeGameMode::BotMayTarget(const AController* Bot, const AWowCharacter* Other) const
+{
+	const FString* Key = RaiderOf.Find(Bot);
+	if (!Key)
+	{
+		return true;  // not a raider
+	}
+	if (!Other || !Cast<APlayerController>(Other->GetController()))
+	{
+		return false;
+	}
+	if (KeyOf(Other->GetController()) == *Key)
+	{
+		return true;  // the escort
+	}
+	// Whoever shot at it lately, from wherever.
+	if (const AWowBotController* Raider = Cast<AWowBotController>(Bot))
+	{
+		if (Raider->HurtBy(Other->GetController(), 20.0))
+		{
+			return true;
+		}
+	}
+	const FEscortLive* Live = Escorts.Find(*Key);
+	const AWowCaravan* Caravan = Live ? Live->Caravan.Get() : nullptr;
+	return Caravan && FVector::Dist(Caravan->GetActorLocation(), Other->GetActorLocation()) <= RaiderInterest;
+}
+
 void AWowLifeGameMode::ToastTo(const FString& Key, const TCHAR* Toast, int32 Number) const
 {
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)

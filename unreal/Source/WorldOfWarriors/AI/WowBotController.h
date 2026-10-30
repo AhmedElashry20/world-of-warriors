@@ -36,6 +36,9 @@ public:
 	// Server events passed on to the brain.
 	void HearShot(const FVector& From);
 	void Hurt(float Amount, float MaxHealth, const FVector& From);
+	// Who hurt it last, and whether `C` did within `Seconds` (a raider fights back whoever it is).
+	void NoteAttacker(AController* By);
+	bool HurtBy(const AController* C, double Seconds) const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -51,5 +54,7 @@ private:
 	bool bReleasing = false;  // the frame that lets go, still facing the throw
 	static constexpr double ThrowTurnRate = 720.0;  // degrees per second
 	uint32 Seq = 0;
+	TWeakObjectPtr<AController> Attacker;
+	double AttackedAt = -1000.0;
 	FVector LastMoveGoal = FVector(FLT_MAX);
 };

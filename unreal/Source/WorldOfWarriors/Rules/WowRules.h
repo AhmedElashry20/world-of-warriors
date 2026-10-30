@@ -82,7 +82,8 @@ struct Balance
 	double FistReach = 2.2;
 	double FistCooldown = 0.5;
 	double FistStamina = 7.0;
-	double FistFatigue = 0.8;
+	// Fatigue on top of the exertion's (0.08 a stamina point): about the prototype's 0.8 a strike.
+	double FistFatigue = 0.25;
 	double MeleeConeCos = 0.45;
 	// Movement (metres per second)
 	double WalkSpeed = 1.6;

@@ -163,7 +163,8 @@ void UWowWeaponComponent::Strike(double Yaw)
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
 		AWowCharacter* Other = *It;
-		if (Other == S || !Other->IsAlive() || (Mode && !Mode->CanDamage(S->GetController(), Other->GetController())))
+		if (Other == S || !Other->IsAlive() || Other->DropPhase() == Wow::Drop::Phase::Plane
+			|| (Mode && !Mode->CanDamage(S->GetController(), Other->GetController())))
 		{
 			continue;
 		}
@@ -181,7 +182,31 @@ void UWowWeaponComponent::Strike(double Yaw)
 			Who.Add(A);
 		}
 	}
-	const int Hit = Wow::Melee::Pick(Feet, Yaw, At, B);
+	// Nothing through a wall, a door or a tent's side: the nearest with a clear line from the eyes.
+	const FVector Eye = S->EyeLocation();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowStrike), false, S);
+	for (int32 I = 0; I < Who.Num(); ++I)
+	{
+		Params.AddIgnoredActor(Who[I]);
+	}
+	int Hit = -1;
+	std::vector<Wow::Vec3> Left = At;
+	while (true)
+	{
+		const int Next = Wow::Melee::Pick(Feet, Yaw, Left, B);
+		if (Next < 0)
+		{
+			break;
+		}
+		FHitResult Wall;
+		const FVector Chest = Who[Next]->GetActorLocation();
+		if (!GetWorld()->LineTraceSingleByObjectType(Wall, Eye, Chest, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+		{
+			Hit = Next;
+			break;
+		}
+		Left[static_cast<size_t>(Next)] = Wow::Vec3{1e9, 1e9, 1e9};  // behind cover: the next one
+	}
 	if (Hit < 0)
 	{
 		return;
@@ -269,8 +294,11 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		Loadout->HpNow = V->GetHealth();
 	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
-	// A fist strike (the server's alone: no prediction needed for a hit at arm's length).
-	if (Fists.Step(In.Has(Wow::Input::Melee), DeltaSeconds, S->Rules()))
+	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with
+	// the hands free of the gun (not firing, aiming, reloading, healing or throwing).
+	constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Grenade;
+	const bool bFree = Out.Fired == 0 && !In.Has(GunBusy) && !Loadout->Current().IsReloading();
+	if (Fists.Step(In.Has(Wow::Input::Melee) && bFree, DeltaSeconds, S->Rules()))
 	{
 		Strike(In.Yaw);
 	}

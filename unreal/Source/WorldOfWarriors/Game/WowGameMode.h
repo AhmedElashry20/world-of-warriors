@@ -89,6 +89,8 @@ public:
 	virtual void OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
 		const std::map<std::string, int>& /*After*/) {}
 
+	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
+	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
 	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
 	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
 protected:

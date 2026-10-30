@@ -132,6 +132,10 @@ public:
 	virtual FString OnSell(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
 	virtual FString OnEscortStart(AWowCharacter* Who, const Wow::Escort::Def& Def) override;
 	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
+	// A raider fights its caravan's escort, whoever comes near the caravan and whoever shot at it in
+	// the last 20 s, no one else (not a passer-by, not a body a logout left).
+	virtual bool BotMayTarget(const AController* Bot, const AWowCharacter* Other) const override;
+	static constexpr double RaiderInterest = 4000.0;  // cm around the caravan
 	// Only players come back (raiders do not).
 	virtual bool CanRespawn(AController* C) const override;
 

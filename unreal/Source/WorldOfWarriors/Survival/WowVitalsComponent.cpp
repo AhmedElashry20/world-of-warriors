@@ -106,6 +106,7 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		if (AWowBotController* Bot = Cast<AWowBotController>(Mine->GetController()))
 		{
 			const APawn* From = Instigator ? Instigator->GetPawn() : nullptr;
+			Bot->NoteAttacker(Instigator);
 			Bot->Hurt(static_cast<float>(Through), MaxHealth, From ? From->GetActorLocation() : Mine->GetActorLocation());
 		}
 	}
@@ -353,11 +354,11 @@ bool UWowVitalsComponent::MayAsk()
 
 bool UWowVitalsComponent::SpendStrike(double StaminaCost, double FatigueCost)
 {
-	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0 || !Body.Spend(Sheet, StaminaCost, Rules()))
+	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0 || !Body.Spend(Sheet, FMath::Max(0.0, StaminaCost), Rules()))
 	{
 		return false;
 	}
-	Sheet.Fatigue = FMath::Min(100.0, Sheet.Fatigue + FatigueCost);
+	Sheet.Fatigue = FMath::Min(100.0, Sheet.Fatigue + FMath::Max(0.0, FatigueCost));
 	Publish();
 	return true;
 }

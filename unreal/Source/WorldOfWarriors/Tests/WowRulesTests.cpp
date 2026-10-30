@@ -1,11 +1,18 @@
 // The game rules' numbers checked inside Unreal (Session Frontend > Automation, or
 //   UnrealEditor-Cmd WorldOfWarriors.uproject -ExecCmds="Automation RunTests WorldOfWarriors.Rules; Quit" -unattended -nullrhi
 // ). The full set runs outside Unreal in unreal/RulesTests; these are the headline numbers of
-// CLAUDE.md section 4, so a mistake in the Unreal build (wrong file, wrong flags) shows here too.
+// CLAUDE.md section 4 and Life mode's jobs, stalls, hunting, escorts, fists and saved state, so a
+// mistake in the Unreal build (wrong file, wrong flags) shows here too.
 // Not compiled yet: no machine here runs Unreal (docs/UNREAL_SETUP.md).
 
 #include "Misc/AutomationTest.h"
+#include "Rules/WowEscort.h"
+#include "Rules/WowHunt.h"
+#include "Rules/WowJobs.h"
+#include "Rules/WowLifeState.h"
+#include "Rules/WowMelee.h"
 #include "Rules/WowRules.h"
+#include "Rules/WowShop.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -43,6 +50,56 @@ bool FWowRulesWorldTest::RunTest(const FString& Parameters)
 	Wow::Character C = Wow::NewCharacter(Wow::DefaultAttributes(B), B);
 	Wow::Needs::Tick(C, 2.0, 1.0, 13.0, false, B);
 	TestEqual(TEXT("water -4.4 per hour at midday"), C.Thirst, 100.0 - 8.8, 1e-9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWowRulesLifeTest, "WorldOfWarriors.Rules.Life",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ServerContext | EAutomationTestFlags::EngineFilter)
+
+bool FWowRulesLifeTest::RunTest(const FString& Parameters)
+{
+	const Wow::Balance B;
+	Wow::Character C = Wow::NewCharacter(Wow::DefaultAttributes(B), B);
+	C.Supplies.clear();
+	// A delivery: taken, handed over once, paid under an id the same on every server.
+	Wow::Jobs::Run Job;
+	const Wow::Jobs::Def Parcel{"camp_to_village", "camp", "village", 120, 60.0, 3.0, 8.0};
+	TestTrue(TEXT("a parcel taken"), Job.Take(C, Parcel, 10.0, 0, "job:x", B).R == Wow::Jobs::Result::Taken);
+	TestTrue(TEXT("handed over in time"), Job.Deliver(C, "village", 12.0, 0).R == Wow::Jobs::Result::Delivered);
+	TestTrue(TEXT("never twice"), Job.Deliver(C, "village", 12.5, 0).R == Wow::Jobs::Result::None);
+	// (The value the rules outside Unreal give: the same hash on every compiler.)
+	TestEqual(TEXT("the pay id is the same everywhere"), FString(UTF8_TO_TCHAR(Wow::Jobs::PayId("c", 1, 0).c_str())), FString(TEXT("job:cdd4cb01fc597ddf")));
+	// A stall: bread handed over; a sale takes the goods off.
+	Wow::Shop::Offer Bread{"camp_bread", "camp", "item.bread", 2, 15};
+	Wow::Shop::Hand(C, Bread);
+	TestEqual(TEXT("bought: two breads"), C.Supplies["item.bread"], 2);
+	Wow::Shop::Offer Buys{"camp_buys_bread", "camp", "item.bread", 2, 10, true};
+	TestTrue(TEXT("sold: off the body"), Wow::Shop::TakeForSale(C, Buys) && C.Supplies.count("item.bread") == 0);
+	// Hunting: a gazelle runs from a standing soldier at 30 m, not from a crouching one.
+	Wow::Hunt::AnimalDef Gazelle;
+	Gazelle.Id = "gazelle";
+	Wow::Hunt::Animal A(Gazelle, {0.0, 0.0, 0.0}, 1);
+	A.Step(0.1, {0.0, 0.0, 0.0}, {{{30.0, 0.0, 0.0}, Wow::Movement::Crouch}}, false, {});
+	TestTrue(TEXT("a crouching hunter unseen at 30 m"), A.GetMood() != Wow::Hunt::Mood::Flee);
+	A.Step(0.1, {0.0, 0.0, 0.0}, {{{30.0, 0.0, 0.0}, Wow::Movement::Stand}}, false, {});
+	TestTrue(TEXT("a standing one: it runs"), A.GetMood() == Wow::Hunt::Mood::Flee);
+	// An escort waits for its escort.
+	Wow::Escort::Run E;
+	Wow::Escort::Def Caravan;
+	Caravan.Id = "camp_to_oasis";
+	Caravan.Route = "camp_oasis";
+	E.Start(Caravan, 300.0, 0, B);
+	E.Step(1.0, 80.0, 0, true, 0);
+	TestEqual(TEXT("the escort behind: the caravan waits"), E.Along(), 0.0);
+	// The state between servers reads back.
+	Wow::LifeSave::State S;
+	S.Health = 70.0;
+	S.Daily = {{"palm_1", 3}};
+	Wow::LifeSave::State Back;
+	TestTrue(TEXT("life state round trip"), Wow::LifeSave::Read(Wow::LifeSave::Write(S), Back) && Back.Health == 70.0 && Back.Daily.size() == 1);
+	// Fists: the prototype's formula at 18 with skill 50.
+	const double Str = C.Attr(Wow::Attr::Strength);
+	TestEqual(TEXT("fist damage"), Wow::Melee::Damage(C, B), 14.0 * (1.0 + (Str - 5.0) * 0.05) * (0.8 + 50.0 / 250.0), 1e-9);
 	return true;
 }
 

@@ -89,6 +89,20 @@ void AWowBotController::Hurt(float Amount, float MaxHealth, const FVector& From)
 	}
 }
 
+void AWowBotController::NoteAttacker(AController* By)
+{
+	if (By && By != this)
+	{
+		Attacker = By;
+		AttackedAt = GetWorld()->GetTimeSeconds();
+	}
+}
+
+bool AWowBotController::HurtBy(const AController* C, double Seconds) const
+{
+	return C && Attacker.Get() == C && GetWorld()->GetTimeSeconds() - AttackedAt <= Seconds;
+}
+
 void AWowBotController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -113,6 +127,13 @@ void AWowBotController::Tick(float DeltaSeconds)
 		{
 			Friends.push_back(WowConvert::ToRules(Other->GetActorLocation()) - Wow::Vec3{0.0, 0.9, 0.0});
 			continue;
+		}
+		if (const AWowGameMode* Judge = GetWorld()->GetAuthGameMode<AWowGameMode>())
+		{
+			if (!Judge->BotMayTarget(this, Other))
+			{
+				continue;
+			}
 		}
 		Wow::Ai::Contact C;
 		C.Id = Theirs ? Theirs->MatchId : static_cast<int>(Other->GetUniqueID());
