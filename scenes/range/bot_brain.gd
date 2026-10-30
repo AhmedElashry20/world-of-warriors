@@ -663,6 +663,12 @@ func _aim_point() -> Vector3:
 	var chest := target.global_position + Vector3(0, target.eye_height() - 0.3, 0)
 	if not _visible:
 		chest = last_known + Vector3(0, 1.3, 0)
+	# A bullet that flies (WeaponData.bullet_speed): led by where the target will be when it
+	# gets there, and lifted by its fall (as a player has to; the bot's DMR shots fell short).
+	var speed := body.weapon.data.bullet_speed if body.weapon else 0.0
+	if speed > 0.0 and _visible:
+		var flight := chest.distance_to(body.eye_position()) / speed
+		chest += Vector3(target.velocity.x, 0.0, target.velocity.z) * flight + Vector3(0.0, 0.5 * 9.8 * flight * flight, 0.0)
 	var to := chest - body.eye_position()
 	var yaw := atan2(-to.x, -to.z) + _aim_error.x
 	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _aim_error.y

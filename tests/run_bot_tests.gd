@@ -187,6 +187,40 @@ func _run() -> void:
 	wall2.queue_free()
 	brain.body.loadout.grenades = 2
 
+	# A bullet that flies: a bot holding the DMR (slowed to 100 m/s here: 0.6 s, 1.8 m of fall over
+	# 60 m) lifts its aim for the fall and hits the player 60 m off (aimed straight, it fell short).
+	var held: Variant = brain.body.weapon
+	var kept_data: Variant = held.data
+	var slow: Variant = (_server.weapon_datas.filter(func(d: Variant) -> bool: return d.id == "dmr")[0]).duplicate()
+	slow.bullet_speed = 100.0
+	held.data = slow
+	held.ammo = slow.magazine
+	brain.state = 0
+	brain.target = null
+	brain._blind_left = 0.0
+	brain.body.hp = brain.body.MAX_HP
+	brain.body.loadout.heal_left = 0.0
+	brain.body.loadout.grenades = 0
+	brain.body.loadout.flashes = 0
+	brain.body.loadout.smokes = 0
+	me.global_position = ground.call(-50.0, 45.0)
+	var post: Vector3 = ground.call(-50.0, -15.0)
+	brain.body.global_position = post
+	# The bot kept at its post (it closes in to fight, and nearer the fall is small), the player on
+	# their feet; a hit is read from the server's note of who last hurt them.
+	me.remove_meta("last_hit_by")
+	var pin := func() -> void:
+		brain.body.global_position = post
+		brain.body.velocity = Vector3.ZERO
+		me.hp = me.MAX_HP
+	physics_frame.connect(pin)
+	brain.hear_report(me.global_position)
+	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 10.0)
+	check(struck, "a bot with a DMR 60 m off hits the player, its aim lifted for the fall (%s)" % str(me.get_meta("last_hit_by", "no hit")))
+	physics_frame.disconnect(pin)
+	held.data = kept_data
+	held.ammo = kept_data.magazine
+
 	# Smoke before healing: a bot at 40 health fighting the player 24 m off, with a smoke and a
 	# bandage, lobs the smoke between them, then heals behind it. (The player is kept on their feet; the bot's own health is held at 40 until the
 	# smoke is out, so its shots' trade does not decide the test.)

@@ -5934,3 +5934,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - bots leading and lifting their aim for it (their DMR shots fall short at long range).
 - **No still shot:** the flight is in time; the check's numbers above are the before/after (before, B was hit at once wherever the aim was).
 - Tests: unit 183/0, OP 57/0, NET 77/0 (four new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bots lead and lift their aim for bullets that fly
+
+- **Before** (the step above left it open): a bot with a DMR aimed straight at the chest, so at range its bullets fell short and missed a moving target behind.
+- **`BotBrain._aim_point`:** with a weapon whose bullet flies, the bot aims where the target will be when the bullet gets there (its velocity times the flight) and above it by the fall (g t^2 / 2). Only on a target it sees; the aim error and the recoil control are as before.
+- **New BOT check:**
+  - the setup: the bot holds the DMR, slowed to 100 m/s for the check (1.8 m of fall over 60 m), kept at its post 60 m off on the clear lane, the player kept on their feet, a hit read from the server's `last_hit_by`;
+  - the result: it hits (`[-1, "dmr", 52]`). With the old aim the same check fails ("no hit").
+- **No still shot:** the change is in where the bot aims; the check above is the before/after.
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0 (one new), MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
