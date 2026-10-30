@@ -108,3 +108,7 @@ effects (reload, hit markers, impacts, near-miss cracks) were made for World of 
 | Backpack worn by the soldiers (`assets/gear/backpack/`) | DanlyVostok, "Low Poly Game Ready Military Tactical Backpack", Sketchfab | https://sketchfab.com/3d-models/low-poly-game-ready-military-tactical-backpack-95a4fc7300584384b56ce3add58dbc9f | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | |
 | Knee pads worn by the soldiers (`assets/gear/kneepad/`, re-coloured) | RivierKlee, "knee pad", Sketchfab | https://sketchfab.com/3d-models/knee-pad-2fa6ad0bcc434593a0e9b176823813b2 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | |
 | Light machine gun (`assets/weapons/lmg/`) | DJMaesen, "LMG", Sketchfab | https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) | |
+
+## Plants
+
+- "Realistic HD Canary Island date palm (31/40)" (https://sketchfab.com/3d-models/realistic-hd-canary-island-date-palm-3140-622ffb9dc2904166a1b6f58de6cee854) by PlantCatalog (https://sketchfab.com/PlantCatalog), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Simplified for the game (fewer leaflets and triangles, smaller textures): `assets/models/nature/palm_date_01/`.
