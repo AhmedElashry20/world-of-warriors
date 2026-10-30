@@ -5898,3 +5898,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The keyboard's double tap and the phone's mark are not driven by a test (the checks feed the button).
 - **Shot:** `docs/shots/tactical_sprint_before_after.png` (`tools/sprint_shot.gd`). Left, a sprint: the rifle low. Right, a tactical sprint: the rifle up.
 - Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 46/0 (six new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Uphill slower, downhill a little faster (CLAUDE.md's slope rule)
+
+- **Before:** a dune was run up as fast as flat ground.
+- **`FpsMovement.slope_speed(cfg, normal, dir)`** (BalanceConfig's existing values):
+  - uphill: -(grade x 1.8), at most -65%;
+  - downhill: +(grade x 0.5), at most +12%;
+  - across the slope, standing or flat: nothing.
+- **`NetPlayer.floor_normal`:** read with the surface after each move. The share multiplies the ground's share in `step_velocity`.
+- **Natural ground only** (tagged sand: the range's and towns' terrain, a city's ground): the first try counted a house stair's sloped collider as a hill, and the MOVEMENT check of walking up to the upper floor failed (y 1.83). Stone, metal and untagged ground count as flat.
+- **Checks:**
+  - unit `test_slope`: 1 in 10 up 0.82, down 1.05, across 1.0; steep up at most -65%, down at most +12%; flat and standing 1.0;
+  - MOVEMENT, a 1-in-6 sand ramp in the physics world: up 2.29 m/s, down 3.54 m/s (each the expected value, with sand's 0.86). The stair checks pass again.
+- **No still shot:** the change is in speed; the numbers above are the before/after (before, 3.27 m/s either way on that sand).
+- Tests: unit 183/0 (one new), OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 48/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

@@ -68,6 +68,20 @@ static func surface_speed(cfg: BalanceConfig, surface: String) -> float:
 	return float((cfg.surfaces.get(surface, {}) as Dictionary).get("speed", 1.0))
 
 
+## The speed share on ground of normal `n` going along `dir` (flat, any length; CLAUDE.md's slope
+## rule, BalanceConfig): uphill -(grade x uphill_speed_penalty) down to -max_uphill_penalty,
+## downhill +(grade x downhill_speed_per_grade) up to +downhill_speed_bonus; 1 standing or flat.
+static func slope_speed(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.01 or n.y < 0.2:
+		return 1.0
+	flat = flat.normalized()
+	var grade := -(n.x * flat.x + n.z * flat.z) / n.y
+	if grade > 0.0:
+		return 1.0 - minf(grade * cfg.uphill_speed_penalty, cfg.max_uphill_penalty)
+	return 1.0 + minf(-grade * cfg.downhill_speed_per_grade, cfg.downhill_speed_bonus)
+
+
 static func wish_dir(input: NetInput) -> Vector3:
 	var d := Basis(Vector3.UP, input.yaw) * Vector3(input.move.x, 0.0, input.move.y)
 	return d.limit_length(1.0)

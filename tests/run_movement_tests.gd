@@ -186,6 +186,26 @@ func _run() -> void:
 	check(absf(_flat(sand_runner) - cfg.run_speed * 0.86) < 0.1, "on sand: %.2f m/s (0.86 of it)" % _flat(sand_runner))
 	check(absf(_flat(street_runner) - cfg.run_speed) < 0.1, "on a city street over the sand ground: %.2f m/s, road" % _flat(street_runner))
 
+	# The slope (CLAUDE.md, natural ground): up a 1-in-6 sand ramp slower, down it a little faster.
+	# (Its lower half is under the floor: the climber starts on the upper.)
+	var ramp := _box(Vector3(-40, 0.0, 80), Vector3(8, 0.4, 40))
+	ramp.rotation.x = atan(1.0 / 6.0)
+	ramp.set_meta("surface", RangeFx.Surface.SAND)
+	await physics_frame
+	var climber := await _player(Vector3(-40, 2.0, 76))
+	_hold(climber, Vector2.ZERO, 0, 0.3)
+	_hold(climber, Vector2(0, -1), 0, 1.0)
+	var up_speed: float = _flat(climber)
+	var descender := await _player(Vector3(-38, 4.5, 68))
+	_hold_yaw(descender, Vector2.ZERO, 0, 0.3, PI)
+	_hold_yaw(descender, Vector2(0, -1), 0, 1.0, PI)
+	var down_speed: float = _flat(descender)
+	# (On sand too: its share as well.)
+	var want_up: float = cfg.run_speed * 0.86 * FpsMovement.slope_speed(cfg, Vector3(0, 1, 1.0 / 6.0).normalized(), Vector3(0, 0, -1))
+	var want_down: float = cfg.run_speed * 0.86 * FpsMovement.slope_speed(cfg, Vector3(0, 1, 1.0 / 6.0).normalized(), Vector3(0, 0, 1))
+	check(absf(up_speed - want_up) < 0.15, "running up a 1-in-6 ramp: %.2f m/s over the ground (about %.2f)" % [up_speed, want_up])
+	check(absf(down_speed - want_down) < 0.2, "and down it: %.2f m/s (about %.2f)" % [down_speed, want_down])
+
 	# Tactical sprint (Call of Duty's): sprinting with TAC_SPRINT is TAC_SPEED times faster for
 	# TAC_TIME, then a plain sprint; the next has to wait TAC_REST; stopping cuts it short; and a
 	# snapshot carries it.

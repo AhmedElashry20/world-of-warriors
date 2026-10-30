@@ -188,6 +188,10 @@ var _roll := 0.0
 ## The speed share of the ground last stood on (FpsMovement.surface_speed): sand is slower than
 ## stone. Read from the floor's collider after each move, the same on the server and the client.
 var ground_speed := 1.0
+## The floor's normal last stood on, natural ground only (for the slope's share of the speed,
+## FpsMovement.slope_speed): dunes and hills; a stair's sloped collider is not a hill (counted, it
+## left a house's stair unclimbable).
+var floor_normal := Vector3.UP
 ## Seconds of tactical sprint left (0: none), and of rest before the next may start.
 var tac_left := 0.0
 var tac_rest := 0.0
@@ -335,7 +339,8 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	else:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
 		_step_tactical(input, dt)
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed, TAC_SPEED if tac_left > 0.0 else 1.0)
+		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope, TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	move_and_slide()
 	grounded = is_on_floor()
@@ -555,6 +560,7 @@ func _read_ground() -> void:
 			continue
 		var col := c.get_collider() as Node
 		var kind: int = col.get_meta("surface", RangeFx.Surface.CONCRETE) if col else RangeFx.Surface.CONCRETE
+		floor_normal = c.get_normal() if kind == RangeFx.Surface.SAND else Vector3.UP
 		var sand: bool = kind == RangeFx.Surface.SAND and not (road_at.is_valid() and road_at.call(global_position.x, global_position.z))
 		ground_speed = FpsMovement.surface_speed(cfg, "sand" if sand else "road")
 		return
