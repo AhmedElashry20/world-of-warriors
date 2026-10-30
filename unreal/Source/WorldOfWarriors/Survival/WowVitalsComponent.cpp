@@ -471,6 +471,25 @@ void UWowVitalsComponent::Wound(Wow::Wounds::Zone Zone, double Damage, AControll
 	Publish();
 }
 
+void UWowVitalsComponent::Fell(double ImpactSpeed)
+{
+	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0)
+	{
+		return;
+	}
+	const bool bWasHurt = Sheet.bLegWound;
+	const double Damage = Wow::Wounds::Fall(Sheet, ImpactSpeed, Rules());
+	if (Sheet.bLegWound && !bWasHurt)
+	{
+		Toast(TEXT("toast.leg_broken"));
+	}
+	if (Damage > 0.0)
+	{
+		ApplyDamage(static_cast<float>(Damage), false, false, nullptr, FName(TEXT("fall")), false, false);
+	}
+	Publish();
+}
+
 void UWowVitalsComponent::Treated(bool bKit)
 {
 	if (!GetOwner()->HasAuthority() || !bHasSheet)

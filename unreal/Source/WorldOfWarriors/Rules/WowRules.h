@@ -214,6 +214,10 @@ struct Balance
 	double BleedClotPerSec = 0.002;
 	double WoundLegSpeed = 0.8;
 	double WoundArmAim = 1.3;
+	// Falls (Wow::Wounds::Fall, m/s on landing): safe up to, health a m/s past it, a broken leg past.
+	double FallSafeSpeed = 8.0;
+	double FallDamagePerMps = 12.0;
+	double FallFractureSpeed = 10.0;
 	// Aim (Vitals::AimFactor): the cone from Marksmanship 0 to 100 (1.25 .. 0.75), per point of
 	// Reflexes over the base, at full fatigue, the fatigue's steps.
 	double AimSkillSpan = 0.5;

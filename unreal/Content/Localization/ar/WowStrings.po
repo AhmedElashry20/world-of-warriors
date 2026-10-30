@@ -703,6 +703,10 @@ msgctxt "WowStrings,hud.arm_wound"
 msgid "Arm hurt: your aim shakes until a first-aid kit"
 msgstr "ذراع مصابة: تصويبك يرتجف حتى حقيبة الإسعاف"
 
+msgctxt "WowStrings,toast.leg_broken"
+msgid "A hard fall: your leg is broken (a first-aid kit mends it)"
+msgstr "سقطة قوية: ساقك مكسورة (حقيبة الإسعاف تعالجها)"
+
 msgctxt "WowStrings,hud.uphill"
 msgid "uphill"
 msgstr "صعود"

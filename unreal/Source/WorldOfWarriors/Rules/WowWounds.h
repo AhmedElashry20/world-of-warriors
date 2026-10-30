@@ -37,6 +37,11 @@ double Bleed(Character& C, double Dt, const Balance& B);
 void Bandage(Character& C);
 void Mend(Character& C);
 
+// A fall: landing at `ImpactSpeed` m/s (downward). Nothing up to FallSafeSpeed (about a 3 m drop);
+// past it, FallDamagePerMps health for every m/s more; past FallFractureSpeed (about 5 m) a leg is
+// broken (hurt until a kit). Returns the damage (the caller applies it).
+double Fall(Character& C, double ImpactSpeed, const Balance& B);
+
 // On the body's speed (a leg: a limp) and on the aim's cone (an arm).
 double SpeedFactor(const Character& C, const Balance& B);
 double AimFactor(const Character& C, const Balance& B);

@@ -121,6 +121,19 @@ void Mend(Character& C)
 	C.bArmWound = false;
 }
 
+double Fall(Character& C, double ImpactSpeed, const Balance& B)
+{
+	if (!std::isfinite(ImpactSpeed) || ImpactSpeed <= B.FallSafeSpeed)
+	{
+		return 0.0;
+	}
+	if (ImpactSpeed > B.FallFractureSpeed)
+	{
+		C.bLegWound = true;
+	}
+	return (ImpactSpeed - B.FallSafeSpeed) * std::max(0.0, B.FallDamagePerMps);
+}
+
 double SpeedFactor(const Character& C, const Balance& B)
 {
 	return C.bLegWound ? Math::Clamp(B.WoundLegSpeed, 0.3, 1.0) : 1.0;

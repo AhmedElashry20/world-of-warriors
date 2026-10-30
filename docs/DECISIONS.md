@@ -427,3 +427,4 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - A bandage stops the bleeding (and is used for it even at full health); a kit stops it and mends the limbs. Bots treat themselves when not fighting or falling back.
 - A bleed-out is credited to whoever last wounded the body (within 3 minutes, cleared by a treatment), so the kill and the score are theirs.
 - Wounds travel with a Life character (`Wow::LifeSave` keys bleed, leg, arm; a text without them reads as none) and through a logout.
+- (Same night) Falls: landing faster than 8 m/s (about a 3 m drop) costs 12 health a m/s more; faster than 10 m/s (about 5 m) also breaks a leg (hurt until a kit). A parachute lands at 5.5 m/s (safe); a jump lands at its own 3.2 m/s.

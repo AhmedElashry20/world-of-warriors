@@ -138,6 +138,9 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.BleedClotPerSec = static_cast<double>(BleedClotPerSec);
 	B.WoundLegSpeed = static_cast<double>(WoundLegSpeed);
 	B.WoundArmAim = static_cast<double>(WoundArmAim);
+	B.FallSafeSpeed = static_cast<double>(FallSafeSpeed);
+	B.FallDamagePerMps = static_cast<double>(FallDamagePerMps);
+	B.FallFractureSpeed = static_cast<double>(FallFractureSpeed);
 	B.AimSkillSpan = static_cast<double>(AimSkillSpan);
 	B.AimReflexesPerPoint = static_cast<double>(AimReflexesPerPoint);
 	B.AimFatigueMax = static_cast<double>(AimFatigueMax);

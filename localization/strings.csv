@@ -174,6 +174,7 @@ hud.overloaded,Overloaded: you move slower,حمل زائد: حركتك أبطأ
 hud.bleeding,Bleeding: bind it with a bandage,نزيف: اربطه بضمادة
 hud.leg_wound,Leg hurt: a first-aid kit mends it,ساق مصابة: حقيبة الإسعاف تعالجها
 hud.arm_wound,Arm hurt: your aim shakes until a first-aid kit,ذراع مصابة: تصويبك يرتجف حتى حقيبة الإسعاف
+toast.leg_broken,"A hard fall: your leg is broken (a first-aid kit mends it)",سقطة قوية: ساقك مكسورة (حقيبة الإسعاف تعالجها)
 hud.uphill,uphill,صعود
 hud.downhill,downhill,نزول
 unit.kmh,km/h,كم/س

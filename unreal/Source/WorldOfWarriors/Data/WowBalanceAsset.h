@@ -420,6 +420,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
 	float WoundArmAim = 1.3f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Falls")
+	float FallSafeSpeed = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Falls")
+	float FallDamagePerMps = 12.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Falls")
+	float FallFractureSpeed = 10.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reflexes over the base, at full fatigue, the fatigue's steps.")
 	float AimSkillSpan = 0.5f;
 

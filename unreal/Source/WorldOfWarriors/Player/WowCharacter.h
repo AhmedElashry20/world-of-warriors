@@ -47,6 +47,8 @@ public:
 	virtual bool CanJumpInternal_Implementation() const override;
 	// A jump trains fitness a little (the server's body; the owner's prediction of it does not).
 	virtual void OnJumped_Implementation() override;
+	// A landing: a hard one hurts, a fall from about 5 m breaks a leg (Wow::Wounds::Fall; the server's).
+	virtual void Landed(const FHitResult& Hit) override;
 
 	// The body's speed factor (fatigue, injury, age, load), from the server.
 	float GetSpeedFactor() const { return SpeedFactor; }

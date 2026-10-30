@@ -237,6 +237,8 @@ public:
 	// ApplyDamage, the body alive): the bleeding it opens, the limb it hurts (Wow::Wounds); `By`
 	// is credited if the body bleeds out.
 	void Wound(Wow::Wounds::Zone Zone, double Damage, AController* By = nullptr, FName With = NAME_None);
+	// Server: the body landed at `ImpactSpeed` m/s down (Wow::Wounds::Fall).
+	void Fell(double ImpactSpeed);
 	// Server: a bandage (stops the bleeding) or a first-aid kit (stops it, mends the limbs) used.
 	void Treated(bool bKit);
 	// Server: what the guns, rounds, throwables and kits weigh now (Loadout::WeightKg); the armour

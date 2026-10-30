@@ -111,3 +111,18 @@ TEST(wounds_no_natural_healing_while_bleeding)
 	Needs::TickHealth(C, 10.0, B);
 	Check(C.Health > 60.0, "bound: it heals again");
 }
+
+TEST(wounds_falls)
+{
+	const Balance B;
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	const auto From = [](double Metres) { return std::sqrt(2.0 * 9.8 * Metres); };
+	Near(Fall(C, From(1.0), B), 0.0, "a step down: nothing");
+	Near(Fall(C, From(3.0), B), 0.0, "three metres: still nothing");
+	const double Four = Fall(C, From(4.0), B);
+	Check(Four > 5.0 && Four < 15.0 && !C.bLegWound, "four metres: a jolt, the legs hold");
+	const double Six = Fall(C, From(6.0), B);
+	Check(Six > 25.0 && C.bLegWound, "six metres: hurt, and a broken leg");
+	Check(Fall(C, From(15.0), B) > 100.0, "fifteen: deadly");
+	Near(Fall(C, std::nan(""), B), 0.0, "no number: no fall");
+}

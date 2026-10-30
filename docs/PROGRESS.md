@@ -6344,3 +6344,9 @@ Unreal code not compiled.
 - Known: an arm wound or a kit changes the aim's cone on the server a round trip before the owner draws it.
 - Tests: see the next run. Unreal code not compiled. On the PC: run `import_sounds.py` again (the ambience folder).
 - Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `194 tests, 13777 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date.
+
+### 2026-10-31 (night) — Falls and broken legs
+
+- Rules `Wounds::Fall` (+3 balance fields: data asset 146). Test: from 1, 3, 4, 6, 15 m.
+- Unreal: `AWowCharacter::Landed` (the fall's speed before the movement zeroes it) → `UWowVitalsComponent::Fell` (server: the damage, unarmoured; a "leg broken" toast). String toast.leg_broken (en, ar).
+- Not separately reviewed yet (small); in the next review batch.
