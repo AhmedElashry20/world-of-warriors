@@ -5,6 +5,7 @@
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Engine/GameInstance.h"
 #include "Game/WowBackendSubsystem.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerStart.h"
@@ -415,6 +416,59 @@ AWowLifeGameMode::AWowLifeGameMode()
 	bBots = false;
 }
 
+void AWowLifeGameMode::InitGameState()
+{
+	Super::InitGameState();
+	if (AWowGameState* GS = GetGameState<AWowGameState>())
+	{
+		GS->bWorld = true;
+	}
+}
+
+bool AWowLifeGameMode::CanDamage(AController* /*Shooter*/, AController* /*Victim*/) const
+{
+	const AWowGameState* GS = GetGameState<AWowGameState>();
+	return GS && GS->Phase == EWowMatchPhase::Playing;
+}
+
+FString AWowLifeGameMode::KeyOf(const AController* C)
+{
+	const AWowPlayerState* PS = C ? C->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!PS)
+	{
+		return FString();
+	}
+	if (PS->Record.IsSet())
+	{
+		return TEXT("char:") + PS->Record->Id;
+	}
+	const FUniqueNetIdRepl& Net = PS->GetUniqueId();
+	return Net.IsValid() ? TEXT("net:") + Net->ToString() : TEXT("name:") + PS->GetPlayerName();
+}
+
+void AWowLifeGameMode::Store(const AController* C)
+{
+	const AWowCharacter* Body = C ? C->GetPawn<AWowCharacter>() : nullptr;
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	const FString Key = KeyOf(C);
+	if (!V || Key.IsEmpty())
+	{
+		return;
+	}
+	FKeep& K = Kept.FindOrAdd(Key);
+	K.Supplies.Reset();
+	for (const auto& S : V->GetSheet().Supplies)
+	{
+		K.Supplies.Add(UTF8_TO_TCHAR(S.first.c_str()), S.second);
+	}
+	K.FlaskMl = V->GetSheet().FlaskMl;
+	K.Vest = V->GetVest();
+	K.Helmet = V->GetHelmet();
+	K.Daily = V->GetDaily();
+	K.TakenToday = V->GetTakenToday();
+	K.TakenDay = V->GetTakenDay();
+}
+
 void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 {
 	Super::SetPlayerDefaults(PlayerPawn);
@@ -425,55 +479,89 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 		return;
 	}
 	V->SetNeedsEnabled(true);
-	// Back from an evacuation: the gear the last body carried (fed and watered at the base).
-	AWowPlayerState* PS = PlayerPawn->GetPlayerState<AWowPlayerState>();
-	if (PS && PS->CarriedFlaskMl >= 0.0)
+	// Back from an evacuation or a reconnect: the gear the last body carried (fed and watered at
+	// the base), and the palms already picked today stay picked.
+	const FKeep* K = Kept.Find(KeyOf(PlayerPawn->GetController()));
+	if (!K)
 	{
-		Wow::Character& Sheet = V->GetSheet();
-		Sheet.Supplies.clear();
-		for (const TPair<FString, int32>& S : PS->CarriedSupplies)
-		{
-			Sheet.Supplies[TCHAR_TO_UTF8(*S.Key)] = S.Value;
-		}
-		Sheet.FlaskMl = PS->CarriedFlaskMl;
-		V->Changed();
+		return;
 	}
+	Wow::Character& Sheet = V->GetSheet();
+	Sheet.Supplies.clear();
+	for (const TPair<FString, int32>& S : K->Supplies)
+	{
+		Sheet.Supplies[TCHAR_TO_UTF8(*S.Key)] = S.Value;
+	}
+	Sheet.FlaskMl = K->FlaskMl;
+	V->SetArmour(K->Vest, K->Helmet);
+	V->SetDaily(K->Daily, K->TakenToday, K->TakenDay);
+	V->Changed();
+}
+
+void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
+{
+	const AWowPlayerState* PS = Body ? Body->GetPlayerState<AWowPlayerState>() : nullptr;
+	AWowCharacter* Soldier = Cast<AWowCharacter>(Body);
+	UWowVitalsComponent* V = Soldier ? Soldier->GetVitals() : nullptr;
+	if (!PS || !PS->Record.IsSet() || !V)
+	{
+		return;
+	}
+	// The character's attributes, skills and level on the body already living (its health, needs
+	// and supplies stay).
+	Wow::Character From = Wow::NewCharacter(PS->Record->Sheet.Attrs, Soldier->Rules());
+	From.Skl = PS->Record->Sheet.Skl;
+	From.Level = PS->Record->Sheet.Level;
+	From.Xp = PS->Record->Sheet.Xp;
+	From.FreePoints = PS->Record->Sheet.FreePoints;
+	V->ApplyProgress(From);
+}
+
+void AWowLifeGameMode::Logout(AController* Exiting)
+{
+	// Leaving keeps the gear for the next time (a reconnect is not a fresh starter kit).
+	Store(Exiting);
+	Super::Logout(Exiting);
 }
 
 void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
+	// The gear is kept (CLAUDE.md section 4: Life mode's death), and today's takes with it.
+	Store(Victim);
 	AWowPlayerState* PS = Victim ? Victim->GetPlayerState<AWowPlayerState>() : nullptr;
 	const AWowCharacter* Body = Victim ? Victim->GetPawn<AWowCharacter>() : nullptr;
-	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
-	if (PS && V)
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (Backend && PS && Body && PS->Record.IsSet())
 	{
-		// The gear is kept (CLAUDE.md section 4: Life mode's death).
-		PS->CarriedSupplies.Reset();
-		for (const auto& S : V->GetSheet().Supplies)
-		{
-			PS->CarriedSupplies.Add(UTF8_TO_TCHAR(S.first.c_str()), S.second);
-		}
-		PS->CarriedFlaskMl = V->GetSheet().FlaskMl;
-		// The money: once per death (the time of death in the id: a retried send is the same death).
-		UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
-		if (Backend && PS->Record.IsSet())
-		{
-			const FString When = FString::Printf(TEXT("%lld"), FDateTime::UtcNow().GetTicks() / ETimespan::TicksPerMillisecond);
-			const FString Id = FString::Printf(TEXT("death:%s:%s:%s"), *GetServerTag(), *PS->Record->Id.Left(8), *When);
-			Backend->QueueDeathPenalty(Id, PS->Record->Id, Body->Rules().DeathMoneyPercent, TEXT("life:death"));
-		}
+		// The money: once per death (its own id, kept by the outbox through retries).
+		const FString Id = FString::Printf(TEXT("death:%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower());
+		Backend->QueueDeathPenalty(Id, PS->Record->Id, Body->Rules().DeathMoneyPercent, TEXT("life:death"));
 	}
 	Super::OnSoldierKilled(Victim, Killer, bHead, With);
 }
 
 AActor* AWowLifeGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
+	// A base start nobody is standing on, at random; else any base start; else any start.
+	TArray<APlayerStart*> Free;
+	TArray<APlayerStart*> All;
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{
-		if (It->PlayerStartTag == BaseTag)
+		if (It->PlayerStartTag != BaseTag)
 		{
-			return *It;
+			continue;
+		}
+		All.Add(*It);
+		bool bTaken = false;
+		for (TActorIterator<AWowCharacter> C(GetWorld()); C && !bTaken; ++C)
+		{
+			bTaken = C->IsAlive() && FVector::Dist(C->GetActorLocation(), It->GetActorLocation()) < 120.0;
+		}
+		if (!bTaken)
+		{
+			Free.Add(*It);
 		}
 	}
-	return Super::ChoosePlayerStart_Implementation(Player);
+	const TArray<APlayerStart*>& From = Free.IsEmpty() ? All : Free;
+	return From.IsEmpty() ? Super::ChoosePlayerStart_Implementation(Player) : From[FMath::RandRange(0, From.Num() - 1)];
 }

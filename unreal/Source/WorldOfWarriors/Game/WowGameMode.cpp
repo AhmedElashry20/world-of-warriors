@@ -66,17 +66,17 @@ FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, cons
 			State->SetPlayerName(Rec->Name);
 			// The body already in the world takes the sheet at once, unless the match is on (that would
 			// heal it mid-fight): then the next body does.
+			AController* C = Cast<AController>(State->GetOwner());
+			APawn* P = C ? C->GetPawn() : nullptr;
 			const AWowGameState* GS = GetGameState<AWowGameState>();
-			if (GS && GS->Phase == EWowMatchPhase::Playing)
+			if (P && GS && GS->Phase == EWowMatchPhase::Playing)
 			{
+				ApplyRecordMidPlay(P);
 				return;
 			}
-			if (AController* C = Cast<AController>(State->GetOwner()))
+			if (P)
 			{
-				if (APawn* P = C->GetPawn())
-				{
-					SetPlayerDefaults(P);
-				}
+				SetPlayerDefaults(P);
 			}
 		}));
 	}

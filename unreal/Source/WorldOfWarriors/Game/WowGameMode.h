@@ -50,7 +50,7 @@ public:
 	TSubclassOf<AWowBotController> BotControllerClass;
 
 	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
-	bool CanDamage(AController* Shooter, AController* Victim) const;
+	virtual bool CanDamage(AController* Shooter, AController* Victim) const;
 	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
 
@@ -82,6 +82,10 @@ protected:
 	TMap<int32, TWeakObjectPtr<AController>> ById;
 
 protected:
+	// A character's record arrived while the body is already in play: the arena waits for the next
+	// body (a fresh sheet mid-fight would heal it); Life mode applies it, keeping the body's state.
+	virtual void ApplyRecordMidPlay(APawn* /*Body*/) {}
+
 	// This server process's tag (in the ids of what it records).
 	const FString& GetServerTag() const { return ServerTag; }
 

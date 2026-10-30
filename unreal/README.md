@@ -97,10 +97,16 @@ Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one i
   - `AWowCampfire`: put raw meat on; it is grilled in 8 s and burnt 15 s after.
   - `AWowWaterSource`: a Well, River or Sea. The first two let you drink your fill and fill the flask; the sea is salt.
   - `AWowGatherSpot`: a DatePalm (3 dates) or the Rations crate (2 raw meat and a bread), once a day per character.
-- **Death:** the body comes back at a start tagged `Base`, keeps its supplies, and loses 20% of its money (a `death_penalty` through the backend, once per death).
+- **Death:**
+  - The body comes back at a free start tagged `Base`.
+  - It keeps its supplies, flask, armour and today's takes (a reconnect too).
+  - It loses 20% of its money (a `death_penalty` through the backend, once per death).
+- **A world, not a match:** anyone can hurt anyone, and there is no score line on the HUD.
 - **The HUD:** food, water, fatigue and the flask; the prompt of what F would do; a line for each message.
 - **Not yet:**
-  - The supplies are kept for the session only (the backend's items are the next step).
+  - The supplies are kept for the server's session only (the backend's items are the next step).
+  - The weapons and their ammo are a fresh loadout after a death (to be kept like the rest).
+  - A death with under 5 money left is refused by the backend (20% of it rounds to 0). It is logged, not retried; the ledger's function should take it as nothing to do.
   - Swimming and drowning.
   - Sleep in a tent.
   - The world's wind for the dust and the fire's smoke.

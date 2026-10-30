@@ -5990,3 +5990,21 @@ A separate review agent read the effects code (not compiled). Fixed:
   - Not compiled.
 - **New string:** `needs.err_sea_water` (English and Arabic) in localization/strings.csv, regenerated for Unreal.
 - **Godot tests:** "166 tests, 5 failed assertions". The same 5 fail without these changes: they are in the voice chat scripts (`tools/mic_check.gd`, `test_voice.gd` do not compile here), from the earlier voice chat commits.
+
+### Oct 30 — Cloud side: fixes from a fourth independent review (Life mode)
+
+A separate review agent read the Life mode code (not compiled). Fixed:
+- **Unlimited food by dying or reconnecting** (today's takes lived on the body): the game mode now keeps per character, across deaths and reconnects, the supplies, flask, armour and the palms and crate taken today. A reconnect no longer hands out a fresh starter kit.
+- **Backend characters in Life mode** never got their attributes, skills and level (the record arrived while play was on, and the arena waits for the next body). Life mode applies it at once and keeps the body's health, needs and supplies.
+- **One world:** anyone can hurt anyone (no half-and-half teams), and the score line and phase are hidden (`bWorld` in the game state).
+- **The HUD's F prompt** is worked out ten times a second by the controller, from a registry of interactables, not every frame from all the world's actors.
+- **Interactables use the character's balance** (the cook's numbers taken when the dish goes on), not an empty per-actor setting.
+- **The sea** no longer blocks F from picking up what lies on a beach.
+- **Death penalty ids** are GUIDs (no clock or id-prefix collisions).
+- **Base starts:** a free one at random.
+- **Includes:** the missing `Engine/GameInstance.h`.
+- **Supplies:** replicated again only when they change.
+- **Known, in the README:**
+  - After a death the weapons and ammo are a fresh loadout.
+  - A death with under 5 money is refused by the backend (logged, not retried).
+- Rules tests unchanged: "133 tests, 7220 checks, 0 failed".

@@ -113,11 +113,35 @@ class WORLDOFWARRIORS_API AWowLifeGameMode : public AWowGameMode
 public:
 	AWowLifeGameMode();
 
+	virtual void InitGameState() override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	virtual void Logout(AController* Exiting) override;
+	// Anyone can hurt anyone (no teams in the world), once play is on.
+	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 
 	// Where the evacuated come back.
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	FName BaseTag = FName(TEXT("Base"));
+
+protected:
+	virtual void ApplyRecordMidPlay(APawn* Body) override;
+
+private:
+	// What a character keeps between bodies (a death, a reconnect): its gear and today's takes.
+	struct FKeep
+	{
+		TMap<FString, int32> Supplies;
+		double FlaskMl = 0.0;
+		float Vest = 0.f;
+		float Helmet = 0.f;
+		Wow::Life::Daily Daily;
+		TArray<FName> TakenToday;
+		int32 TakenDay = -1;
+	};
+	TMap<FString, FKeep> Kept;
+	// The character's key: its backend id, else the player's net id, else its name.
+	static FString KeyOf(const AController* C);
+	void Store(const AController* C);
 };

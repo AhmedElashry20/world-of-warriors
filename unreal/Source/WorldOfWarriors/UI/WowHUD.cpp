@@ -144,7 +144,7 @@ namespace
 		FText MatchText() const
 		{
 			const AWowGameState* G = Match();
-			if (!G)
+			if (!G || G->bWorld)
 			{
 				return FText::GetEmpty();
 			}
@@ -154,7 +154,7 @@ namespace
 		FText PhaseText() const
 		{
 			const AWowGameState* G = Match();
-			if (!G)
+			if (!G || G->bWorld)
 			{
 				return FText::GetEmpty();
 			}
@@ -210,10 +210,9 @@ namespace
 
 		FText PromptText() const
 		{
-			const AWowCharacter* S = Soldier();
-			const AWowInteractable* Thing = S ? AWowInteractable::Nearest(S) : nullptr;
-			const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
-			return P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
+			// Worked out ten times a second by the controller, not every frame here.
+			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+			return PC ? PC->PromptText() : FText::GetEmpty();
 		}
 
 		FText ToastText() const

@@ -36,6 +36,8 @@ public:
 	void ClientToast(const FString& Key, FName Item, int32 Number);
 	// The message shown now (empty when none or it has faded).
 	FText ToastText() const;
+	// What Use (F) would do here (the nearest interactable's prompt, refreshed ten times a second).
+	const FText& PromptText() const { return Prompt; }
 
 	// Server: one of our shots hit someone (the hit marker's sound: a body, a head, a kill).
 	UFUNCTION(Client, Unreliable)
@@ -55,6 +57,7 @@ private:
 	void OnPistol();
 	void OnEat();
 	void OnDrink();
+	void RefreshPrompt();
 
 	UPROPERTY()
 	TObjectPtr<UInputMappingContext> Context;
@@ -77,6 +80,8 @@ private:
 	// The secondary weapon and the grenade kind are levels the player toggles.
 	bool bPistol = false;
 	FText Toast;
+	FText Prompt;
+	double PromptAt = -1.0;
 	double ToastAt = -100.0;
 	static constexpr double ToastSeconds = 3.5;
 	float FlashStrength = 0.f;

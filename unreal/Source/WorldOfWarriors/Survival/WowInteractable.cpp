@@ -2,7 +2,6 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
-#include "Data/WowBalanceAsset.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
@@ -18,13 +17,22 @@ AWowInteractable::AWowInteractable()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
-const Wow::Balance& AWowInteractable::Rules() const
+TArray<TWeakObjectPtr<AWowInteractable>>& AWowInteractable::All()
 {
-	if (!Cached.IsSet())
-	{
-		Cached = Balance ? Balance->ToRules() : Wow::Balance();
-	}
-	return Cached.GetValue();
+	static TArray<TWeakObjectPtr<AWowInteractable>> List;
+	return List;
+}
+
+void AWowInteractable::BeginPlay()
+{
+	Super::BeginPlay();
+	All().Add(this);
+}
+
+void AWowInteractable::EndPlay(const EEndPlayReason::Type Reason)
+{
+	All().RemoveAllSwap([this](const TWeakObjectPtr<AWowInteractable>& W) { return !W.IsValid() || W.Get() == this; });
+	Super::EndPlay(Reason);
 }
 
 FText AWowInteractable::Str(const TCHAR* Key)
@@ -49,12 +57,18 @@ AWowInteractable* AWowInteractable::Nearest(const AWowCharacter* Who)
 	const FVector At = Who->GetActorLocation();
 	AWowInteractable* Best = nullptr;
 	double BestD = TNumericLimits<double>::Max();
-	for (TActorIterator<AWowInteractable> It(Who->GetWorld()); It; ++It)
+	const UWorld* World = Who->GetWorld();
+	for (const TWeakObjectPtr<AWowInteractable>& W : All())
 	{
+		AWowInteractable* It = W.Get();
+		if (!It || It->GetWorld() != World)
+		{
+			continue;
+		}
 		const double D = FVector::Dist2D(At, It->GetActorLocation());
 		if (D <= It->Reach && D < BestD && FMath::Abs(At.Z - It->GetActorLocation().Z) < 250.0)
 		{
-			Best = *It;
+			Best = It;
 			BestD = D;
 		}
 	}
@@ -88,13 +102,13 @@ void AWowCampfire::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (HasAuthority())
 	{
-		Fire.Step(DeltaSeconds, Rules());
+		Fire.Step(DeltaSeconds, CookRules);
 		const FName Now = Fire.Dish().empty() ? NAME_None : FName(UTF8_TO_TCHAR(Fire.Dish().c_str()));
 		if (Now != Dish)
 		{
 			Dish = Now;
 		}
-		Cooked = static_cast<float>(Fire.Progress(Rules()));
+		Cooked = static_cast<float>(Fire.Progress(CookRules));
 	}
 	if (GetNetMode() != NM_DedicatedServer && Glow)
 	{
@@ -127,6 +141,7 @@ bool AWowCampfire::Interact(AWowCharacter* Who)
 	{
 		return false;
 	}
+	CookRules = Who->Rules();
 	V->Changed();
 	return true;
 }
@@ -168,10 +183,11 @@ bool AWowWaterSource::Interact(AWowCharacter* Who)
 	{
 		return false;
 	}
-	const Wow::Life::DrinkResult R = Wow::Life::DrinkAt(V->GetSheet(), static_cast<Wow::Life::Water>(Kind), Rules());
+	const Wow::Life::DrinkResult R = Wow::Life::DrinkAt(V->GetSheet(), static_cast<Wow::Life::Water>(Kind), Who->Rules());
 	V->Changed();
 	Toast(Who, UTF8_TO_TCHAR(R.Key.c_str()));
-	return true;
+	// The sea refuses: F goes on to whatever lies on the beach.
+	return R.bOk;
 }
 
 FText AWowWaterSource::Prompt(const AWowCharacter* /*Who*/) const
@@ -190,7 +206,7 @@ bool AWowGatherSpot::Interact(AWowCharacter* Who)
 	}
 	const bool bPalm = Kind == EWowGather::DatePalm;
 	const int N = Wow::Life::Gather(V->GetSheet(), V->GetDaily(), TCHAR_TO_UTF8(*SourceId().ToString()), bPalm ? "palm" : "rations",
-		V->GameDay(), Rules());
+		V->GameDay(), Who->Rules());
 	if (N <= 0)
 	{
 		return false;

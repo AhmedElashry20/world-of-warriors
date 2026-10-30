@@ -79,7 +79,11 @@ public:
 	void SetArmour(float InVest, float InHelmet);
 	// Server: the rules' armour (picking a vest up changes it); Changed() after.
 	Wow::Armour& GetArmour() { return Armour; }
-	void Changed() { Publish(); }
+	void Changed()
+	{
+		bSuppliesDirty = true;
+		Publish();
+	}
 	// The movement factor from agility, age, fatigue and injury (the server's).
 	float SpeedFactor() const;
 
@@ -91,6 +95,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, Replicated, Category = "Wow")
 	bool bNeedsEnabled = false;
 	void SetNeedsEnabled(bool bOn) { bNeedsEnabled = bOn; }
+
+	// Server: a character's attributes, skills and progress, keeping this body's health, needs and
+	// supplies (a record that arrived mid-life).
+	void ApplyProgress(const Wow::Character& From);
+	// Server: today's takes, carried from the last body (Life mode: dying does not reset the palms).
+	void SetDaily(const Wow::Life::Daily& D, const TArray<FName>& Today, int32 Day);
+	const TArray<FName>& GetTakenToday() const { return TakenToday; }
+	int32 GetTakenDay() const { return TakenDay; }
 
 	// Server: the sheet itself (Life mode's world changes it: a fire, a well, a palm); Changed() after.
 	Wow::Character& GetSheet() { return Sheet; }
@@ -165,6 +177,7 @@ private:
 	bool bHasSheet = false;
 	Wow::Life::Daily Taken;
 	int32 TakenDay = -1;
+	bool bSuppliesDirty = true;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.
 	static constexpr double AskEvery = 0.4;

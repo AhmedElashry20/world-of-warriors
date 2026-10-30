@@ -55,6 +55,7 @@ void UWowVitalsComponent::SetCharacter(const Wow::Character& InSheet)
 {
 	Sheet = InSheet;
 	bHasSheet = true;
+	bSuppliesDirty = true;
 	Body.Reset(Sheet, Rules());
 	Publish();
 }
@@ -163,25 +164,21 @@ void UWowVitalsComponent::Publish()
 	bInjured = Wow::Vitals::IsInjured(Sheet, B);
 	FlaskMl = static_cast<float>(Sheet.FlaskMl);
 	// Supplies and today's takes change rarely: rebuilt only when they differ (no replication churn).
-	TArray<FWowSupply> Now;
-	for (const auto& S : Sheet.Supplies)
+	// The supplies change only when something is eaten, taken or cooked (each says so).
+	if (bSuppliesDirty)
 	{
-		if (S.second > 0)
+		bSuppliesDirty = false;
+		Supplies.Reset();
+		for (const auto& S : Sheet.Supplies)
 		{
-			FWowSupply Item;
-			Item.Item = FName(UTF8_TO_TCHAR(S.first.c_str()));
-			Item.Count = S.second;
-			Now.Add(Item);
+			if (S.second > 0)
+			{
+				FWowSupply Item;
+				Item.Item = FName(UTF8_TO_TCHAR(S.first.c_str()));
+				Item.Count = S.second;
+				Supplies.Add(Item);
+			}
 		}
-	}
-	bool bSame = Now.Num() == Supplies.Num();
-	for (int32 I = 0; bSame && I < Now.Num(); ++I)
-	{
-		bSame = Now[I].Item == Supplies[I].Item && Now[I].Count == Supplies[I].Count;
-	}
-	if (!bSame)
-	{
-		Supplies = MoveTemp(Now);
 	}
 }
 
@@ -209,6 +206,25 @@ Wow::Character UWowVitalsComponent::KnownSheet() const
 		C.Supplies[TCHAR_TO_UTF8(*S.Item.ToString())] = S.Count;
 	}
 	return C;
+}
+
+void UWowVitalsComponent::ApplyProgress(const Wow::Character& From)
+{
+	Sheet.Attrs = From.Attrs;
+	Sheet.Skl = From.Skl;
+	Sheet.Level = From.Level;
+	Sheet.Xp = From.Xp;
+	Sheet.FreePoints = From.FreePoints;
+	Sheet.Health = FMath::Min(Sheet.Health, Wow::Vitals::MaxHealth(Sheet, Rules()));
+	Publish();
+}
+
+void UWowVitalsComponent::SetDaily(const Wow::Life::Daily& D, const TArray<FName>& Today, int32 Day)
+{
+	Taken = D;
+	TakenToday = Today;
+	TakenDay = Day;
+	Publish();
 }
 
 void UWowVitalsComponent::NoteTaken(FName Source)
@@ -256,7 +272,7 @@ void UWowVitalsComponent::ServerEatBest_Implementation()
 		return;
 	}
 	Toast(R.bSick ? TEXT("toast.ate_sick") : TEXT("toast.ate"), FName(UTF8_TO_TCHAR(Id.c_str())));
-	Publish();
+	Changed();
 }
 
 void UWowVitalsComponent::ServerDrinkFlask_Implementation()

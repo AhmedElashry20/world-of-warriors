@@ -28,9 +28,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	float Reach = 180.f;
 
-	// The tuning (cooking and burning times, dates per palm, rations); none: the rules' defaults.
-	UPROPERTY(EditAnywhere, Category = "Wow")
-	TObjectPtr<UWowBalanceAsset> Balance;
 
 	// Server: `Who` used it; false when there was nothing to do (the caller tries the pickups).
 	virtual bool Interact(AWowCharacter* Who) { return false; }
@@ -40,13 +37,17 @@ public:
 	// The nearest one in reach of `Who` (none: nullptr).
 	static AWowInteractable* Nearest(const AWowCharacter* Who);
 
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
 protected:
-	const Wow::Balance& Rules() const;
 	static FText Str(const TCHAR* Key);
 	static void Toast(const AWowCharacter* Who, const FString& Key, FName Item = NAME_None, int32 Number = 0);
 
 private:
-	mutable TOptional<Wow::Balance> Cached;
+	// Every interactable in play (all worlds; Nearest keeps to the asker's): searched without
+	// walking the world's actors.
+	static TArray<TWeakObjectPtr<AWowInteractable>>& All();
 };
 
 UCLASS()
@@ -75,6 +76,8 @@ protected:
 
 private:
 	Wow::Life::Campfire Fire;
+	// The cook's numbers (its character's balance), taken when the dish goes on.
+	Wow::Balance CookRules;
 	float Flicker = 0.f;
 };
 

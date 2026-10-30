@@ -12,6 +12,7 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
+#include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 
 AWowPlayerController::AWowPlayerController()
@@ -146,6 +147,20 @@ void AWowPlayerController::ClientToast_Implementation(const FString& Key, FName 
 	ToastAt = GetWorld()->GetTimeSeconds();
 }
 
+void AWowPlayerController::RefreshPrompt()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (PromptAt >= 0.0 && Now - PromptAt < 0.1)
+	{
+		return;
+	}
+	PromptAt = Now;
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	const AWowInteractable* Thing = S ? AWowInteractable::Nearest(S) : nullptr;
+	const FText P = Thing ? Thing->Prompt(S) : FText::GetEmpty();
+	Prompt = P.IsEmpty() ? P : FText::Format(INVTEXT("{0}  [F]"), P);
+}
+
 FText AWowPlayerController::ToastText() const
 {
 	return GetWorld() && GetWorld()->GetTimeSeconds() - ToastAt < ToastSeconds ? Toast : FText::GetEmpty();
@@ -201,6 +216,7 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	{
 		return;
 	}
+	RefreshPrompt();
 	FWowInputFrame Frame;
 	// The rules' stick: X right, Y back.
 	Frame.Move = FVector2f(static_cast<float>(MoveValue.X), static_cast<float>(-MoveValue.Y));
