@@ -69,6 +69,19 @@ func _run() -> void:
 	check(_server.players.size() == 8 and m._count(0) == 4 and m._count(1) == 4, "4 v 4 with six bots (%d bodies)" % _server.players.size())
 	check(_a.tdm.team_of(ia) == m.team_of(ia) and _a.tdm.team_of(-1) == m.team_of(-1), "clients get the same teams as the server")
 	check(_closest_pair() > 1.0, "no two players start on the same spot (closest %.2f m)" % _closest_pair())
+	# Voice chat with teams: A's talk "to the team" does not reach B (the other team); "to
+	# everyone" does.
+	var codec: GDScript = load("res://core/net/voice_codec.gd")
+	var pkt := PackedByteArray()
+	pkt.resize(codec.FRAME)
+	var heard: Array = []
+	_b.voice_received.connect(func(sender: int, channel: int, _bytes: PackedByteArray) -> void: heard.append([sender, channel]))
+	_a.send_voice(codec.TEAM, pkt)
+	await _seconds(0.5)
+	check(heard.is_empty(), "voice to the team does not reach the other team")
+	_a.send_voice(codec.ALL, pkt)
+	var got := await _wait_until(func() -> bool: return not heard.is_empty(), 2.0)
+	check(got and heard[0][0] == ia and heard[0][1] == codec.ALL, "voice to everyone reaches the other team")
 	await _frames(2)
 	var dressed := 0
 	for id in _a.players:

@@ -53,6 +53,7 @@ func _run() -> void:
 		_finish()
 		return
 	await _seconds(0.5)
+	await _voice_checks()
 	var a0: Vector3 = _server.players[_id(_a)].global_position
 	var b0: Vector3 = _server.players[_id(_b)].global_position
 
@@ -425,6 +426,45 @@ func _combat_checks() -> void:
 	check(fired <= 16, "rate of fire stays at 750 rpm plus the stall allowance (%d rounds)" % fired)
 	# A's later normal inputs carry older sequence numbers now; resync the bot.
 	_a._next_seq = base_seq + 200
+
+
+## Voice chat over the sockets: the server passes A's voice to B "to everyone", nobody "to the
+## team" with no teams here, not to one who muted A, and keeps a flood to VOICE_PER_SECOND.
+func _voice_checks() -> void:
+	var codec: GDScript = load("res://core/net/voice_codec.gd")
+	var tone := PackedFloat32Array()
+	for i in codec.FRAME:
+		tone.append(0.5 * sin(TAU * 300.0 * i / codec.RATE))
+	var pkt: PackedByteArray = codec.encode(tone)
+	var heard: Array = []
+	_b.voice_received.connect(func(sender: int, channel: int, bytes: PackedByteArray) -> void: heard.append([sender, channel, bytes.size()]))
+	_a.send_voice(codec.ALL, pkt)
+	var got := await _wait_until(func() -> bool: return not heard.is_empty(), 2.0)
+	check(got and heard[0][0] == _id(_a) and heard[0][1] == codec.ALL and heard[0][2] == codec.FRAME,
+		"voice to everyone: B hears A, the sender stamped by the server (%s)" % [heard])
+	check(_b.voice != null and _b.voice.speakers() == 1, "B plays A's voice on a stream of its own")
+	heard.clear()
+	_a.send_voice(codec.TEAM, pkt)
+	await _seconds(0.5)
+	check(heard.is_empty(), "voice to the team: nobody hears it where there are no teams")
+	_b.set_voice_muted(_id(_a), true)
+	await _seconds(0.3)
+	_a.send_voice(codec.ALL, pkt)
+	await _seconds(0.5)
+	check(heard.is_empty(), "B muted A: A's voice no longer comes to B")
+	_b.set_voice_muted(_id(_a), false)
+	await _seconds(1.1)
+	for k in 100:
+		_a.send_voice(codec.ALL, pkt)
+	await _seconds(0.8)
+	check(heard.size() > 0 and heard.size() <= _server.VOICE_PER_SECOND, "a flood of 100 packets: at most %d pass in a second (%d did)" % [_server.VOICE_PER_SECOND, heard.size()])
+	var bad := PackedByteArray()
+	bad.resize(codec.FRAME * 4)
+	heard.clear()
+	await _seconds(1.1)
+	_a.send_voice(codec.ALL, bad)
+	await _seconds(0.5)
+	check(heard.is_empty(), "an over-long packet is dropped by the server")
 
 
 func _tap() -> void:

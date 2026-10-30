@@ -28,6 +28,8 @@ signal tag_taken(confirmed: bool)
 signal match_xp_earned(xp: int, levels: int)
 ## A red zone is up in a combat operation (see start_red_zone).
 signal red_zone_started
+## A voice packet passed down to this machine (voice chat): who spoke, on which channel.
+signal voice_received(sender: int, channel: int, bytes: PackedByteArray)
 ## A team's mortar barrage is on its way (see _call_mortar).
 signal mortar_called(team: int)
 ## A team's UAV went up (see _set_uav).
@@ -452,6 +454,10 @@ func _ready() -> void:
 		await _loading_screen()
 		_build_world()
 		_hide_loading()
+	if not is_server_only():
+		voice = Voice.new()
+		voice.name = "Voice"
+		add_child(voice)
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
@@ -3992,3 +3998,93 @@ func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
 	m.uv1_scale = Vector3.ONE / metres
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
+
+
+# --- Voice chat -----------------------------------------------------------------
+
+## Voice chat (the owner: by voice, to the team and to everyone, as PUBG's). A client sends its
+## microphone's packets up (send_voice); the server passes each only to those VoiceCodec.route
+## says may hear it (its team, or everyone; not who muted the sender); each client plays what
+## comes down (Voice). The server checks every packet and keeps each sender to VOICE_PER_SECOND.
+const VOICE_PER_SECOND := 30
+var voice: Voice
+## Server: peer id -> [the second, packets in it]; peer id -> {peer ids they muted: true}.
+var _voice_count := {}
+var _voice_muted := {}
+
+
+## This machine's player says `bytes` (VoiceCodec packet) on `channel` (VoiceCodec.TEAM / ALL).
+func send_voice(channel: int, bytes: PackedByteArray) -> void:
+	if multiplayer.multiplayer_peer == null:
+		return
+	if multiplayer.is_server():
+		_server_voice(multiplayer.get_unique_id(), channel, bytes)
+	else:
+		_rpc_voice_up.rpc_id(1, channel, bytes)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _rpc_voice_up(channel: Variant, bytes: Variant) -> void:
+	if not multiplayer.is_server() or typeof(channel) != TYPE_INT or typeof(bytes) != TYPE_PACKED_BYTE_ARRAY:
+		return
+	_server_voice(multiplayer.get_remote_sender_id(), channel, bytes)
+
+
+func _server_voice(sender: int, channel: int, bytes: PackedByteArray) -> void:
+	if not players.has(sender) or not VoiceCodec.valid_packet(bytes):
+		return
+	var second := Time.get_ticks_msec() / 1000
+	var count: Array = _voice_count.get(sender, [second, 0])
+	if int(count[0]) != second:
+		count = [second, 0]
+	count[1] = int(count[1]) + 1
+	_voice_count[sender] = count
+	if int(count[1]) > VOICE_PER_SECOND:
+		return
+	# People only (bots have negative ids and no ears); their teams from the match, none outside one.
+	var teams := {}
+	for id: int in players:
+		if id > 0:
+			teams[id] = tdm.team_of(id) if tdm else -1
+	for id: int in VoiceCodec.route(sender, channel, teams, _voice_muted):
+		if id == multiplayer.get_unique_id():
+			_voice_heard(sender, channel, bytes)
+		else:
+			_rpc_voice_down.rpc_id(id, sender, channel, bytes)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_voice_down(sender: int, channel: int, bytes: PackedByteArray) -> void:
+	_voice_heard(sender, channel, bytes)
+
+
+func _voice_heard(sender: int, channel: int, bytes: PackedByteArray) -> void:
+	voice_received.emit(sender, channel, bytes)
+	if voice:
+		voice.play_packet(sender, bytes)
+
+
+## This machine's player stops (or starts again) hearing `peer`.
+func set_voice_muted(peer: int, muted: bool) -> void:
+	if multiplayer.multiplayer_peer == null:
+		return
+	if multiplayer.is_server():
+		_server_mute(multiplayer.get_unique_id(), peer, muted)
+	else:
+		_rpc_voice_mute.rpc_id(1, peer, muted)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_voice_mute(peer: Variant, muted: Variant) -> void:
+	if not multiplayer.is_server() or typeof(peer) != TYPE_INT or typeof(muted) != TYPE_BOOL:
+		return
+	_server_mute(multiplayer.get_remote_sender_id(), peer, muted)
+
+
+func _server_mute(by: int, peer: int, muted: bool) -> void:
+	var set: Dictionary = _voice_muted.get(by, {})
+	if muted:
+		set[peer] = true
+	else:
+		set.erase(peer)
+	_voice_muted[by] = set

@@ -5520,3 +5520,29 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - step 3, the microphone. Android needs RECORD_AUDIO; the Mac would ask the owner for permission, so not without him.
   - step 4, the buttons on the screen. The HUD is the other side's now, so the owner is asked first.
 - Tests: unit 170/0.
+
+### Oct 30 — Voice chat, step 2: the server's relay over the network, playback, mutes
+
+- **`Range` (the network part):**
+  - `send_voice(channel, bytes)`: a client sends up its packet; a host handles its own.
+  - `_server_voice` checks it (`VoiceCodec.valid_packet`, at most `VOICE_PER_SECOND` (30) packets a second from each sender). Then it passes it down to each peer `VoiceCodec.route` names, the teams taken from the match (`tdm.team_of`), people only (bots have no ears).
+    - The sender is the server's stamp, not the client's word.
+  - `set_voice_muted(peer, on)`: a player stops hearing another, kept on the server.
+  - `voice_received(sender, channel, bytes)` is emitted on the hearing machine.
+- **`scenes/range/voice.gd` (`Voice`)**, on every client:
+  - one `AudioStreamGenerator` stream per speaker at 8 kHz (0.4 s buffer), so two people talking at once are both heard;
+  - a speaker quiet for 5 s gives their stream back;
+  - `talking` holds who spoke last and when, for the screen.
+- **A `Voice` bus** (`AudioSetup.VOICE`), untouched by the room's reverb. `test_audio` now expects 6 buses.
+- **New network checks (NET, real ENet sockets):**
+  - "to everyone": B hears A, with A's id as the server stamped it;
+  - B plays it on a stream of its own;
+  - "to the team" with no teams: nobody;
+  - B muted A: nothing;
+  - a flood of 100 packets: 30 pass in the second;
+  - an over-long packet: dropped.
+- **New match checks (MATCH, two teams):** "to the team" does not reach the other team; "to everyone" does.
+- **Not yet:**
+  - the microphone (step 3): Android needs RECORD_AUDIO; on the Mac it would ask the owner for permission;
+  - the buttons (step 4): the HUD is the other side's; the owner to be asked.
+- Tests: unit 170/0, NET 73/0 (six new voice checks), OP 48/0, MATCH 32/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
