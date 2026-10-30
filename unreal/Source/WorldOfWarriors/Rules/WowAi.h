@@ -62,11 +62,13 @@ public:
 	virtual bool Clear(const Vec3& From, const Vec3& To) const = 0;
 };
 
-// How far this observer can see `C` (0: not at all) and hear its footsteps.
-double SightRangeFor(const Contact& C, bool bNight);
+// How far this observer can see `C` (0: not at all) and hear its footsteps. `SightScale`: the
+// share of sight the air leaves (Weather::SightFactor: dust and sandstorms).
+double SightRangeFor(const Contact& C, bool bNight, double SightScale = 1.0);
 double StepsHeardWithin(const Contact& C);
 // Whether an observer at `Eye` facing `Yaw` sees `C` now.
-bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World);
+bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World,
+	double SightScale = 1.0);
 
 struct Intent
 {
@@ -105,6 +107,7 @@ public:
 	State Mode = State::Patrol;
 	double Morale = 1.0;
 	double Skill = 1.0;     // lower: slower reaction (easier enemies)
+	double SightScale = 1.0;  // the share of sight the air leaves (dust, a sandstorm)
 	// The patrol is the mode's objective (a flag, the hardpoint): run there while far.
 	bool bObjective = false;
 	static constexpr double HurryBeyond = 15.0;

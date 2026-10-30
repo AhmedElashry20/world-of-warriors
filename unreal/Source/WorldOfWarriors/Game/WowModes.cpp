@@ -47,6 +47,8 @@ AWowCombatOpGameMode::AWowCombatOpGameMode()
 	// Rounds end by the last team standing (or the circle); the limit is out of reach.
 	ScoreLimit = 1000;
 	TimeLimit = 1200.f;
+	// Each match its own air: now and then a sandstorm.
+	WeatherSeed = -1;
 }
 
 void AWowCombatOpGameMode::OnPlayStarted()
@@ -429,6 +431,8 @@ AWowLifeGameMode::AWowLifeGameMode()
 	// A world, not a match: no score to reach, no clock to run out, no bots filling teams.
 	ScoreLimit = 1000000000;
 	TimeLimit = 1.0e9f;
+	// One world's weather, the same on every server (by the shared calendar).
+	WeatherSeed = 7;
 	bBots = false;
 }
 

@@ -30,7 +30,7 @@ const char* StateName(State S)
 	return "?";
 }
 
-double SightRangeFor(const Contact& C, bool bNight)
+double SightRangeFor(const Contact& C, bool bNight, double SightScale)
 {
 	if (!C.bAlive || C.bSpawnProtected)
 	{
@@ -45,7 +45,8 @@ double SightRangeFor(const Contact& C, bool bNight)
 	{
 		R *= Senses::ProneSight;
 	}
-	return R * TacticalFactor(C.Tactical);
+	const double Air = std::isfinite(SightScale) ? Math::Clamp(SightScale, 0.0, 1.0) : 1.0;
+	return R * TacticalFactor(C.Tactical) * Air;
 }
 
 double StepsHeardWithin(const Contact& C)
@@ -58,9 +59,9 @@ double StepsHeardWithin(const Contact& C)
 	return R * TacticalFactor(C.Tactical);
 }
 
-bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World)
+bool CanSee(const Vec3& Eye, double Yaw, const Contact& C, bool bNight, bool bAlreadyFighting, const IAiWorld& World, double SightScale)
 {
-	const double Range = SightRangeFor(C, bNight);
+	const double Range = SightRangeFor(C, bNight, SightScale);
 	if (Range <= 0.0)
 	{
 		return false;
@@ -152,7 +153,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 	for (const Contact& C : Enemies)
 	{
 		const double D = (C.Position - Me).Length();
-		if (BlindLeft <= 0.0 && D < BestD && CanSee(Eye, Yaw, C, bNight, Mode == State::Combat && C.Id == Target, World))
+		if (BlindLeft <= 0.0 && D < BestD && CanSee(Eye, Yaw, C, bNight, Mode == State::Combat && C.Id == Target, World, SightScale))
 		{
 			Best = &C;
 			BestD = D;

@@ -54,12 +54,19 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	TSubclassOf<AWowBotController> BotControllerClass;
 
+	// The weather (Wow::Weather): 0 always clear (the team modes: the same air for both sides),
+	// above 0 that world's seed (Life mode: one seed, so every server has the same sky), -1 a
+	// fresh one each time the map starts (the combat operation).
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 WeatherSeed = 0;
+
 	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const;
 	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void InitGameState() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;

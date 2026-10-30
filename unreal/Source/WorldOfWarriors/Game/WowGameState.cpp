@@ -31,6 +31,8 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, StoryObjective);
 	DOREPLIFETIME(AWowGameState, StoryTarget);
 	DOREPLIFETIME(AWowGameState, CalendarSeconds);
+	DOREPLIFETIME(AWowGameState, WeatherSeed);
+	DOREPLIFETIME(AWowGameState, WeatherForce);
 	DOREPLIFETIME(AWowGameState, HardpointCentre);
 	DOREPLIFETIME(AWowGameState, HardpointNext);
 	DOREPLIFETIME(AWowGameState, HardpointRadius);
@@ -80,4 +82,46 @@ void AWowGameState::MulticastBlast_Implementation(FVector Where)
 	{
 		Fx->Burst(Wow::Throwables::Frag, Where);
 	}
+}
+
+double AWowGameState::CalendarNow() const
+{
+	return GetServerWorldTimeSeconds() + CalendarSeconds;
+}
+
+Wow::Weather::Sky AWowGameState::SkyAt(double T, const Wow::Balance& B) const
+{
+	if (WeatherForce >= 0 && WeatherForce <= static_cast<int32>(Wow::Weather::Kind::Storm))
+	{
+		Wow::Weather::Sky S;
+		S.Now = S.Was = S.Next = static_cast<Wow::Weather::Kind>(WeatherForce);
+		S.Dust = Wow::Weather::DustOf(S.Now, B);
+		S.NextIn = B.WeatherPeriod;
+		return S;
+	}
+	return Wow::Weather::At(T, static_cast<uint32>(FMath::Max(0, WeatherSeed)), B);
+}
+
+Wow::Vec2 AWowGameState::WindAt(double T, const Wow::Balance& B) const
+{
+	Wow::Wind W;
+	W.Time = T;
+	return Wow::Weather::WindIn(W.Vector(B), SkyAt(T, B).Dust, B);
+}
+
+Wow::Weather::Sky AWowGameState::SkyIn(const UWorld* World, const Wow::Balance& B)
+{
+	const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+	return GS ? GS->SkyNow(B) : Wow::Weather::Sky();
+}
+
+Wow::Vec2 AWowGameState::WindIn(const UWorld* World, const Wow::Balance& B)
+{
+	const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+	if (GS)
+	{
+		return GS->WindNow(B);
+	}
+	const Wow::Wind W;
+	return W.Vector(B);
 }

@@ -5,7 +5,10 @@
 #include "Components/CapsuleComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
+#include "Game/WowGameState.h"
 #include "GameFramework/PhysicsVolume.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "PhysicsEngine/PhysicsSettings.h"
 #include "Rules/WowLife.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
@@ -24,6 +27,47 @@ UWowMovementComponent::UWowMovementComponent()
 	GroundFriction = 8.f;
 	// Floating with the head out (1 would settle the body under the surface).
 	Buoyancy = 1.15f;
+	SetNetworkMoveDataContainer(MoveDataContainer);
+}
+
+FWowNetworkMoveDataContainer::FWowNetworkMoveDataContainer()
+{
+	NewMoveData = &Moves[0];
+	PendingMoveData = &Moves[1];
+	OldMoveData = &Moves[2];
+}
+
+void FWowNetworkMoveData::ClientFillNetworkMoveData(const FSavedMove_Character& ClientMove, ENetworkMoveType MoveType)
+{
+	FCharacterNetworkMoveData::ClientFillNetworkMoveData(ClientMove, MoveType);
+	AirTime = static_cast<const FSavedMove_Wow&>(ClientMove).SavedAirTime;
+}
+
+bool FWowNetworkMoveData::Serialize(UCharacterMovementComponent& CharacterMovement, FArchive& Ar, UPackageMap* PackageMap, ENetworkMoveType MoveType)
+{
+	FCharacterNetworkMoveData::Serialize(CharacterMovement, Ar, PackageMap, MoveType);
+	Ar << AirTime;
+	return !Ar.IsError();
+}
+
+void UWowMovementComponent::MoveAutonomous(float ClientTimeStamp, float DeltaTime, uint8 CompressedFlags, const FVector& NewAccel)
+{
+	// The owner's time for this move's air, held near the server's own (a client cannot pick a
+	// gust from far off).
+	const AWowGameState* GS = GetWorld() ? GetWorld()->GetGameState<AWowGameState>() : nullptr;
+	const double Now = GS ? GS->CalendarNow() : 0.0;
+	const FWowNetworkMoveData* Sent = static_cast<const FWowNetworkMoveData*>(GetCurrentNetworkMoveData());
+	const double Asked = Sent && FMath::IsFinite(Sent->AirTime) && Sent->AirTime != 0.0 ? Sent->AirTime : Now;
+	AirTime = FMath::Clamp(Asked, Now - AirBehind, Now + AirAhead);
+	Super::MoveAutonomous(ClientTimeStamp, DeltaTime, CompressedFlags, NewAccel);
+}
+
+double UWowMovementComponent::AirClock() const
+{
+	const AWowGameState* GS = GetWorld() ? GetWorld()->GetGameState<AWowGameState>() : nullptr;
+	const double Now = GS ? GS->CalendarNow() : 0.0;
+	// A move's own time while it is recent; else (none yet, a body left standing) the clock now.
+	return AirTime != 0.0 && FMath::Abs(AirTime - Now) <= 2.0 ? AirTime : Now;
 }
 
 bool UWowMovementComponent::CanSprintNow() const
@@ -80,7 +124,79 @@ float UWowMovementComponent::GetMaxSpeed() const
 		Speed = B.RunSpeed * AimSlow;
 	}
 	const float BodyFactor = Wc ? Wc->GetSpeedFactor() : 1.f;
-	return static_cast<float>(Speed * 100.0) * BodyFactor;
+	return static_cast<float>(Speed * 100.0 * CurrentGoing().Speed) * BodyFactor;
+}
+
+Wow::Going UWowMovementComponent::CurrentGoing() const
+{
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	if (!Wc || !IsMovingOnGround())
+	{
+		return Wow::Going();
+	}
+	// The way it is pushed (a player's stick), else the way it goes (a bot on its path).
+	const FVector Acc = GetCurrentAcceleration();
+	const FVector Way = Acc.SizeSquared2D() >= 1.0 ? Acc : (Velocity.SizeSquared2D() > 30.0 * 30.0 ? Velocity : FVector::ZeroVector);
+	if (Way.IsNearlyZero())
+	{
+		return Wow::Going();
+	}
+	const Wow::Balance& B = Wc->Rules();
+	const Wow::Vec3 Dir = WowConvert::DirToRules(Way.GetSafeNormal2D());
+	const double Grade = CurrentFloor.IsWalkableFloor() ? Wow::Terrain::Grade(Dir, WowConvert::DirToRules(CurrentFloor.HitResult.ImpactNormal)) : 0.0;
+	const AWowGameState* GS = GetWorld() ? GetWorld()->GetGameState<AWowGameState>() : nullptr;
+	const Wow::Vec2 Wind = GS ? GS->WindAt(AirClock(), B) : AWowGameState::WindIn(GetWorld(), B);
+	return Wow::GoingFor(GroundSurface(), Grade, Dir, Wind, B);
+}
+
+const std::string& UWowMovementComponent::GroundSurface() const
+{
+	static const std::string Water = "water";
+	if (!CharacterOwner || !UpdatedComponent)
+	{
+		return SurfaceCached;
+	}
+	// Wading (shallower than a swim): the water's going, whatever is under it.
+	const APhysicsVolume* Volume = GetPhysicsVolume();
+	if (Volume && Volume->bWaterVolume && WaterDepthIn(Volume) > 0.2)
+	{
+		return Water;
+	}
+	const FVector At = UpdatedComponent->GetComponentLocation();
+	if (At.Equals(SurfaceAt, 0.1))
+	{
+		return SurfaceCached;
+	}
+	SurfaceAt = At;
+	// No physical material (a prop, a floor not yet given one): neutral going, not the sand's.
+	SurfaceCached = "road";
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const double Half = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowGround), true, CharacterOwner);
+	Params.bReturnPhysicalMaterial = true;
+	FHitResult Hit;
+	if (GetWorld()
+		&& GetWorld()->LineTraceSingleByObjectType(Hit, At, At - FVector(0.0, 0.0, Half + 60.0),
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params)
+		&& Hit.PhysMaterial.IsValid())
+	{
+		const EPhysicalSurface Type = Hit.PhysMaterial->SurfaceType;
+		for (const FPhysicalSurfaceName& Named : UPhysicsSettings::Get()->PhysicalSurfaces)
+		{
+			if (Named.Type == Type)
+			{
+				SurfaceCached = TCHAR_TO_UTF8(*Named.Name.ToString().ToLower());
+				break;
+			}
+		}
+	}
+	// A surface the rules give no going (metal, concrete): as a road.
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	if (Wc && Wc->Rules().Surfaces.count(SurfaceCached) == 0)
+	{
+		SurfaceCached = "road";
+	}
+	return SurfaceCached;
 }
 
 void UWowMovementComponent::UpdateFromCompressedFlags(uint8 Flags)
@@ -109,6 +225,7 @@ void FSavedMove_Wow::Clear()
 	bSavedWantsToWalk = false;
 	bSavedWantsToProne = false;
 	bSavedWantsToAim = false;
+	SavedAirTime = 0.0;
 }
 
 uint8 FSavedMove_Wow::GetCompressedFlags() const
@@ -137,7 +254,8 @@ bool FSavedMove_Wow::CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* In
 {
 	const FSavedMove_Wow* Other = static_cast<const FSavedMove_Wow*>(NewMove.Get());
 	if (bSavedWantsToSprint != Other->bSavedWantsToSprint || bSavedWantsToWalk != Other->bSavedWantsToWalk
-		|| bSavedWantsToProne != Other->bSavedWantsToProne || bSavedWantsToAim != Other->bSavedWantsToAim)
+		|| bSavedWantsToProne != Other->bSavedWantsToProne || bSavedWantsToAim != Other->bSavedWantsToAim
+		|| FMath::Abs(SavedAirTime - Other->SavedAirTime) > 0.1)
 	{
 		return false;
 	}
@@ -147,8 +265,12 @@ bool FSavedMove_Wow::CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* In
 void FSavedMove_Wow::SetMoveFor(ACharacter* C, float InDeltaTime, FVector const& NewAccel, FNetworkPredictionData_Client_Character& ClientData)
 {
 	Super::SetMoveFor(C, InDeltaTime, NewAccel, ClientData);
-	if (const UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement()))
+	if (UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement()))
 	{
+		// This move's air: the clock now, kept for the move's replays and sent with it.
+		const AWowGameState* GS = C->GetWorld() ? C->GetWorld()->GetGameState<AWowGameState>() : nullptr;
+		Move->AirTime = GS ? GS->CalendarNow() : 0.0;
+		SavedAirTime = Move->AirTime;
 		bSavedWantsToSprint = Move->bWantsToSprint;
 		bSavedWantsToWalk = Move->bWantsToWalk;
 		bSavedWantsToProne = Move->bWantsToProne;
@@ -166,6 +288,7 @@ void FSavedMove_Wow::PrepMoveFor(ACharacter* C)
 		Move->bWantsToProne = bSavedWantsToProne;
 		Move->bWantsToAim = bSavedWantsToAim;
 		Move->ReplayPitch = static_cast<float>(SavedControlRotation.Pitch);
+		Move->AirTime = SavedAirTime;
 	}
 }
 

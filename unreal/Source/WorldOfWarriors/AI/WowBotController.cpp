@@ -165,6 +165,8 @@ void AWowBotController::Tick(float DeltaSeconds)
 	const UWowVitalsComponent* V = Me->GetVitals();
 	const double HealthShare = V && V->GetMaxHealth() > 0.f ? V->GetHealth() / V->GetMaxHealth() : 1.0;
 	const FWorldSight Sight(GetWorld(), Me);
+	// Dust and a sandstorm shorten its sight as they do a player's (the same clock-made sky).
+	Brain->SightScale = Wow::Weather::SightFactor(AWowGameState::SkyIn(GetWorld(), Me->Rules()).Dust, Me->Rules());
 	const Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->GetActorLocation()),
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,
 		Enemies, Patrol, Sight);

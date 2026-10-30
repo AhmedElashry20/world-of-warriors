@@ -174,6 +174,16 @@ struct Balance
 	double WindHeadwindMaxPenalty = 0.32;
 	double WindTailwindMaxBonus = 0.06;
 	double WindMaxEffort = 0.6;
+	// Weather (Wow::Weather): each period of the calendar is clear, dusty or a sandstorm.
+	double WeatherPeriod = 1800.0;
+	double WeatherBlend = 120.0;
+	double WeatherDustyChance = 0.22;
+	double WeatherStormChance = 0.08;
+	double WeatherDustyDust = 0.35;
+	double WeatherStormSight = 0.3;
+	double WeatherStormWind = 14.0;
+	double WeatherStormThirst = 1.3;
+	double WeatherStormFog = 0.06;
 };
 
 // The six attributes and four skills, in a fixed order (save files and the network use the index).
@@ -283,7 +293,8 @@ namespace Progression
 // ---- Needs -------------------------------------------------------------------------------
 namespace Needs
 {
-	void Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B);
+	// `ThirstScale`: on water's rate alone (Weather::ThirstFactor: the dust).
+	void Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B, double ThirstScale = 1.0);
 	double WaterRate(double Hour, const Balance& B);
 	bool IsNight(double Hour, const Balance& B);
 	void TickHealth(Character& C, double Dt, const Balance& B);

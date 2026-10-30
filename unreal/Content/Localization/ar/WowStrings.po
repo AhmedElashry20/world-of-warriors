@@ -671,6 +671,18 @@ msgctxt "WowStrings,hud.crosswind"
 msgid "crosswind"
 msgstr "ريح جانبية"
 
+msgctxt "WowStrings,weather.dusty"
+msgid "Dust in the air"
+msgstr "غبار في الجو"
+
+msgctxt "WowStrings,weather.storm"
+msgid "Sandstorm: you see less, and so do they"
+msgstr "عاصفة رملية: الرؤية قليلة عندك وعندهم"
+
+msgctxt "WowStrings,weather.storm_coming"
+msgid "A sandstorm in {n} min"
+msgstr "عاصفة رملية بعد {n} دقيقة"
+
 msgctxt "WowStrings,hud.uphill"
 msgid "uphill"
 msgstr "صعود"

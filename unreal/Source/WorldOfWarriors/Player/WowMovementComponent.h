@@ -10,10 +10,29 @@
 #include "CoreMinimal.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Rules/WowDrop.h"
+#include "Rules/WowWeather.h"
+
+#include <string>
 
 #include "WowMovementComponent.generated.h"
 
 class APhysicsVolume;
+
+// A move as sent to the server, with the calendar time the owner made it at (the wind and the
+// weather in its going), so the server simulates the same air the owner predicted.
+struct FWowNetworkMoveData : public FCharacterNetworkMoveData
+{
+	double AirTime = 0.0;
+
+	virtual void ClientFillNetworkMoveData(const FSavedMove_Character& ClientMove, ENetworkMoveType MoveType) override;
+	virtual bool Serialize(UCharacterMovementComponent& CharacterMovement, FArchive& Ar, UPackageMap* PackageMap, ENetworkMoveType MoveType) override;
+};
+
+struct FWowNetworkMoveDataContainer : public FCharacterNetworkMoveDataContainer
+{
+	FWowNetworkMoveDataContainer();
+	FWowNetworkMoveData Moves[3];
+};
 
 UCLASS()
 class WORLDOFWARRIORS_API UWowMovementComponent : public UCharacterMovementComponent
@@ -38,6 +57,24 @@ public:
 	// Whether the sprint the owner asks for is allowed now (mostly forward, standing).
 	bool CanSprintNow() const;
 
+	// The ground and the wind for the move now (Wow::GoingFor: surface, slope, wind): the factor on
+	// the gait's speed and the effort (the server's vitals tire the body by it). Standing, in the
+	// air, swimming: easy going. The owner predicts it and the server replays it from the same
+	// ground and the same clock-made wind.
+	Wow::Going CurrentGoing() const;
+	// The calendar time the air of the move being simulated is taken at: the owner's clock when it
+	// made the move (sent with it, replayed from the saved move; the server holds it to within
+	// AirBehind .. AirAhead of its own clock), else the clock now (a bot, the host's own body).
+	double AirClock() const;
+	double AirTime = 0.0;
+	static constexpr double AirBehind = 1.0;
+	static constexpr double AirAhead = 0.5;
+
+	// The rules' name of the ground under the feet (its physical material's surface type, by the
+	// names in DefaultEngine.ini; "water" wading; "road", neutral, with no material or one the rules
+	// give no going).
+	const std::string& GroundSurface() const;
+
 	// The drop's phase (Ground when not in it).
 	Wow::Drop::Phase DropPhase() const;
 	// Server: aboard the plane at `At`, carried at `PlaneVelocity` (cm/s) until Jump.
@@ -60,6 +97,11 @@ private:
 	mutable FVector DepthAt = FVector(TNumericLimits<double>::Max());
 	mutable double DepthCached = 0.0;
 	mutable TWeakObjectPtr<const APhysicsVolume> DepthVolume;
+	FWowNetworkMoveDataContainer MoveDataContainer;
+	// The last ground read and where (read again anywhere else: the ground is a matter of the
+	// place alone, so the owner and the server read the same at the same place).
+	mutable FVector SurfaceAt = FVector(TNumericLimits<double>::Max());
+	mutable std::string SurfaceCached = "road";
 
 public:
 
@@ -69,6 +111,7 @@ public:
 
 protected:
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
+	virtual void MoveAutonomous(float ClientTimeStamp, float DeltaTime, uint8 CompressedFlags, const FVector& NewAccel) override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
 
 private:
@@ -86,6 +129,7 @@ public:
 	uint8 bSavedWantsToWalk : 1;
 	uint8 bSavedWantsToProne : 1;
 	uint8 bSavedWantsToAim : 1;
+	double SavedAirTime = 0.0;
 
 	virtual void Clear() override;
 	virtual uint8 GetCompressedFlags() const override;

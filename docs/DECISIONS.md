@@ -380,3 +380,11 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - The state of a body that died is saved as dead: the next body, on any server, is looked after at the base.
 - A running escort is not saved (it ends with the server). A server that stops loses at most the last minute of state (its claims lapse; the ledger loses nothing).
 - This replaces the single-server limit recorded under "Logging out of the shared world".
+
+## 2026-10-31 — Weather, and the ground and the wind in Unreal movement
+
+- The weather is made from the clock, as the wind is (`Wow::Weather`, Rules/WowWeather.h): the calendar is cut into 30-minute periods, each clear, dusty (22%) or a sandstorm (8%) by a hash of the world's seed and the period's number, blended over 2 minutes. Nothing is sent but the seed (`AWowGameState::WeatherSeed`).
+- Seeds: Life mode 7 (one world: the same sky on every server, by the shared calendar); the combat operation a fresh seed per map; the team modes, Domination, Hardpoint and Story 0 (always clear: the same air for both sides). `-WowWeather=clear|dusty|storm` (development builds) holds one.
+- The dust shortens the bots' sight (a full storm: 30%), holds the wind up to 14 m/s, makes thirst 1.3 times faster and thickens the map's own height fog (to 0.06). Players' sight is the fog itself.
+- Unreal movement now has the ground and the wind (CLAUDE.md section 4, as the Godot test bed's player): the surface under the feet (its physical material's surface type), the slope along the move and the wind multiply the gait's speed; the effort tires the body, costs a sprint more stamina and slows stamina's return. No material, or a surface the rules give no going (metal, concrete): neutral, as a road.
+- For client prediction each move carries the calendar time its air was taken at (custom network move data, replayed from the saved move); the server takes it within 1 s behind to 0.5 s ahead of its own clock. Without this the gusts (9 s period) made the owner and the server disagree on speed and corrected walkers in the wind every second or two (measured by the review with the rules' wind: 24–149 corrections in 90 s at 50–200 ms clock skew). Known: inside that window a modified client could pick its gust (a few percent of speed for a moment).

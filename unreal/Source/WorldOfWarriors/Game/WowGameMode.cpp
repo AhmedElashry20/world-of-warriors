@@ -5,6 +5,8 @@
 #include "Engine/World.h"
 #include "Game/WowBackendSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Survival/WowVitalsComponent.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
@@ -39,6 +41,32 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	R.bFriendlyFire = bFriendlyFire;
 	Match = MakeUnique<Wow::TeamMatch>(R);
 	ServerTag = FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(8).ToLower();
+}
+
+void AWowGameMode::InitGameState()
+{
+	Super::InitGameState();
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	if (!GS)
+	{
+		return;
+	}
+	GS->WeatherSeed = WeatherSeed >= 0 ? WeatherSeed : FMath::RandRange(1, MAX_int32 - 1);
+#if !UE_BUILD_SHIPPING
+	// Development: -WowWeather=clear|dusty|storm holds that weather, to see it without waiting.
+	FString Forced;
+	if (FParse::Value(FCommandLine::Get(), TEXT("WowWeather="), Forced))
+	{
+		static const TCHAR* Kinds[] = {TEXT("clear"), TEXT("dusty"), TEXT("storm")};
+		for (int32 K = 0; K < UE_ARRAY_COUNT(Kinds); ++K)
+		{
+			if (Forced.Equals(Kinds[K], ESearchCase::IgnoreCase))
+			{
+				GS->WeatherForce = K;
+			}
+		}
+	}
+#endif
 }
 
 FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)

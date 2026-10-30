@@ -37,7 +37,8 @@ public:
 	void Burst(int32 Kind, const FVector& Where);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
 	void Dust(const FVector& At, double Strength, const FVector& Carried);
-	// The wind the dust and smoke drift with (m/s, Unreal axes), when the world has one.
+	// The wind the dust and smoke drift with (m/s, Unreal axes): the clock-made wind each tick
+	// (AWowGameState::WindNow); a world without the game state keeps the one set here.
 	void SetWind(const FVector& MetresPerSecond) { Wind = MetresPerSecond; }
 
 private:
@@ -47,6 +48,8 @@ private:
 	UDecalComponent* Decal(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, double Depth, float LifeSpan,
 		float FadeDelay);
 	bool Ear(FVector& Out) const;
+	// The air each tick: the wind, and the map's height fog thickened by the dust (Wow::Weather).
+	void StepAir(float DeltaTime);
 
 	UPROPERTY()
 	TObjectPtr<UWowFxSet> Set;
@@ -74,5 +77,10 @@ private:
 	static constexpr double MarksWithin = 150.0;
 	static constexpr double LightsWithin = 50.0;
 	FVector Wind = FVector::ZeroVector;
+	// The map's height fog and its own density (the clear air); looked for again now and then.
+	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
+	float ClearFog = 0.f;
+	double FogLookLeft = 0.0;
+	double ShownDust = 0.0;
 	Wow::Math::Random Rng{0x6678ull};
 };

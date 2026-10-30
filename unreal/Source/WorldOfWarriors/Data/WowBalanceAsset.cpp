@@ -114,5 +114,14 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.WindHeadwindMaxPenalty = static_cast<double>(WindHeadwindMaxPenalty);
 	B.WindTailwindMaxBonus = static_cast<double>(WindTailwindMaxBonus);
 	B.WindMaxEffort = static_cast<double>(WindMaxEffort);
+	B.WeatherPeriod = static_cast<double>(WeatherPeriod);
+	B.WeatherBlend = static_cast<double>(WeatherBlend);
+	B.WeatherDustyChance = static_cast<double>(WeatherDustyChance);
+	B.WeatherStormChance = static_cast<double>(WeatherStormChance);
+	B.WeatherDustyDust = static_cast<double>(WeatherDustyDust);
+	B.WeatherStormSight = static_cast<double>(WeatherStormSight);
+	B.WeatherStormWind = static_cast<double>(WeatherStormWind);
+	B.WeatherStormThirst = static_cast<double>(WeatherStormThirst);
+	B.WeatherStormFog = static_cast<double>(WeatherStormFog);
 	return B;
 }

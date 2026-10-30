@@ -1,0 +1,67 @@
+// World of Warriors: the air and the ground under a soldier's feet (CLAUDE.md section 4: wind,
+// surfaces, slopes; section 3: sandstorms), standard C++.
+//
+// Weather: the calendar is cut into periods (Balance::WeatherPeriod seconds); each period is clear,
+// dusty or a sandstorm, picked by a hash of the world's seed and the period's number. So the server
+// and every client know the weather from the clock alone, as they know the wind; the change from
+// one period to the next is blended over WeatherBlend seconds. A seed of 0 is always clear (the
+// team match: the same air for both sides every round).
+//
+// The dust (0 clear .. 1 a full storm) shortens the enemy's sight, holds the wind up to a storm's
+// strength, makes a body thirstier and thickens the fog the client draws.
+//
+// Going: the ground and the wind together for one step: how fast (a factor on the gait's speed)
+// and how hard (the effort: above 1 tires the body and costs a sprint more stamina), as the Godot
+// test bed's player does (scenes/player/player.gd).
+#pragma once
+
+#include "WowRules.h"
+
+#include <cstdint>
+#include <string>
+
+namespace Wow::Weather
+{
+
+enum class Kind : int { Clear, Dusty, Storm };
+const char* KindName(Kind K);
+
+// The period's weather (Seed 0: always clear).
+Kind KindOf(uint32_t Seed, int64_t Period, const Balance& B);
+double DustOf(Kind K, const Balance& B);
+
+struct Sky
+{
+	Kind Now = Kind::Clear;
+	Kind Was = Kind::Clear;    // the period before (still blending in its first WeatherBlend seconds)
+	Kind Next = Kind::Clear;   // the period after
+	double Dust = 0.0;         // 0 .. 1
+	double NextIn = 0.0;       // seconds until the next period
+};
+Sky At(double Seconds, uint32_t Seed, const Balance& B);
+
+// The share of the enemy's sight left in this dust (1 clear, WeatherStormSight in a full storm).
+double SightFactor(double Dust, const Balance& B);
+// The wind in this dust: no weaker than Dust x WeatherStormWind m/s (its direction kept).
+Vec2 WindIn(Vec2 Base, double Dust, const Balance& B);
+// Thirst's rate in this dust (1 clear .. WeatherStormThirst).
+double ThirstFactor(double Dust, const Balance& B);
+// The fog's density the client draws: the map's own (`ClearDensity`, the art's clear air) thickening
+// to WeatherStormFog in a full storm (never thinner than the map's).
+double FogDensity(double Dust, double ClearDensity, const Balance& B);
+
+} // namespace Wow::Weather
+
+namespace Wow
+{
+
+struct Going
+{
+	double Speed = 1.0;   // on the gait's speed
+	double Effort = 1.0;  // 1 easy going
+};
+// One step on `Surface` with `Grade` (Terrain::Grade) moving along `MoveDir` (any length: under
+// 0.05 is standing, which is easy) in wind `W` (m/s).
+Going GoingFor(const std::string& Surface, double Grade, const Vec3& MoveDir, Vec2 W, const Balance& B);
+
+} // namespace Wow

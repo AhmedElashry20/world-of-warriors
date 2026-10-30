@@ -2,6 +2,7 @@
 
 #include "CanvasItem.h"
 #include "Combat/WowWeaponComponent.h"
+#include "Core/WowConvert.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -67,6 +68,11 @@ namespace
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f, 24.f, 24.f, 64.f)
 				[
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::NeedsText)
+				]
+				// The air: the wind against the way the soldier faces, and the weather.
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Justification(ETextJustify::Right).Text(this, &SWowHud::AirText)
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
 				[
@@ -278,6 +284,44 @@ namespace
 		{
 			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
 			return PC ? PC->ToastText() : FText::GetEmpty();
+		}
+
+		// Wind 24 km/h · headwind, and the weather when it is not clear (or a storm on its way).
+		FText AirText() const
+		{
+			const AWowCharacter* S = Soldier();
+			const AWowGameState* G = Match();
+			if (!S || !G || !S->IsAlive())
+			{
+				return FText::GetEmpty();
+			}
+			const Wow::Balance& B = S->Rules();
+			const Wow::Vec2 W = G->WindNow(B);
+			const double Kmh = W.Length() * 3.6;
+			// Against the way it moves, or faces when standing.
+			const FVector Vel = S->GetVelocity();
+			const FVector Way = Vel.SizeSquared2D() > 900.0 ? Vel : S->GetActorForwardVector();
+			const double Along = Wow::Wind::Along(WowConvert::DirToRules(Way.GetSafeNormal2D()), W) / FMath::Max(0.001, W.Length());
+			const TCHAR* WayKey = Along < -0.35 ? TEXT("hud.headwind") : (Along > 0.35 ? TEXT("hud.tailwind") : TEXT("hud.crosswind"));
+			FText Line = FText::Format(INVTEXT("{0} {1} {2}  \u00B7  {3}"), Str(TEXT("hud.wind")), FText::AsNumber(FMath::RoundToInt(Kmh)),
+				Str(TEXT("unit.kmh")), Str(WayKey));
+			const Wow::Weather::Sky Sky = G->SkyNow(B);
+			if (Sky.Dust >= 0.6)
+			{
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.storm")));
+			}
+			// A storm on its way is told first (in dust too).
+			if (Sky.Next == Wow::Weather::Kind::Storm && Sky.Now != Wow::Weather::Kind::Storm && Sky.NextIn <= 300.0)
+			{
+				FFormatNamedArguments Args;
+				Args.Add(TEXT("n"), FText::AsNumber(FMath::Max(1, FMath::CeilToInt(Sky.NextIn / 60.0))));
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, FText::Format(Str(TEXT("weather.storm_coming")), Args));
+			}
+			if (Sky.Dust >= 0.05)
+			{
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.dusty")));
+			}
+			return Line;
 		}
 
 		// The mode's objective now: the hardpoint's holder and when it moves, or the circle.

@@ -347,4 +347,31 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wind")
 	float WindMaxEffort = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherPeriod = 1800.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherBlend = 120.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherDustyChance = 0.22f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherStormChance = 0.08f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherDustyDust = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherStormSight = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherStormWind = 14.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherStormThirst = 1.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
+	float WeatherStormFog = 0.06f;
 };

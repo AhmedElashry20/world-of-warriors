@@ -156,7 +156,9 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const Wow::Balance& B = Rules();
 	const AWowCharacter* C = Cast<AWowCharacter>(GetOwner());
 	const UWowMovementComponent* Move = C ? Cast<UWowMovementComponent>(C->GetCharacterMovement()) : nullptr;
-	const bool bSprinting = Move && Move->CanSprintNow() && C->GetVelocity().Size2D() > B.RunSpeed * 100.0;
+	// Sprinting: asked for, allowed and really going (against the gait's own speed: sand or a
+	// headwind slow a sprint below a run's pace on a road, and it still costs a sprint's stamina).
+	const bool bSprinting = Move && Move->CanSprintNow() && Move->IsMovingOnGround() && C->GetVelocity().Size2D() > 0.5 * Move->GetMaxSpeed();
 	const bool bResting = C && C->GetVelocity().Size2D() < 10.0;
 	bSwimming = Move && Move->IsSwimming();
 	// Asleep in a tent: the night passes for this body when the lie-down is over. Water wakes it.
@@ -183,12 +185,20 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Toast(TEXT("toast.slept"), NAME_None, FMath::RoundToInt(SleepHours));
 		}
 	}
+	// The going (sand, a slope, a headwind: Wow::GoingFor, as the movement has it): hard going
+	// costs a sprint more stamina, tires a walking body and slows stamina's return.
+	const Wow::Going Go = Move && !bSleeping && C->GetVelocity().Size2D() > 30.0 ? Move->CurrentGoing() : Wow::Going();
+	const double Effort = FMath::IsFinite(Go.Effort) ? FMath::Max(1.0, Go.Effort) : 1.0;
 	// Stamina: sprinting drains it (less with Fitness), resting recovers it faster; thirst slows it.
 	if (bSprinting)
 	{
-		Body.Drain(Sheet, B.SprintStaminaPerSec * Wow::Vitals::SprintCostFactor(Sheet) * DeltaTime, B);
+		Body.Drain(Sheet, B.SprintStaminaPerSec * Wow::Vitals::SprintCostFactor(Sheet) * Effort * DeltaTime, B);
 	}
-	Body.Tick(Sheet, DeltaTime, bResting || bSleeping, B, Wow::Needs::RegenFactor(Sheet, B));
+	if (Effort > 1.0)
+	{
+		Body.Strain(Sheet, Effort, DeltaTime, B);
+	}
+	Body.Tick(Sheet, DeltaTime, bResting || bSleeping, B, Wow::Needs::RegenFactor(Sheet, B) / Effort);
 	// In deep water: stamina goes, the body tires, and with none left it drowns.
 	if (bSwimming && !bSleeping)
 	{
@@ -214,7 +224,9 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// (Asleep, they were ticked above at the sleep rate.)
 		if (!bSleeping)
 		{
-			Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), Activity, GameHour(), false, B);
+			// Dust and a sandstorm dry a body out (Wow::Weather::ThirstFactor).
+			const double Dry = Wow::Weather::ThirstFactor(AWowGameState::SkyIn(GetWorld(), B).Dust, B);
+			Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), Activity, GameHour(), false, B, Dry);
 		}
 		// A job's deadline.
 		if (Job.Active())

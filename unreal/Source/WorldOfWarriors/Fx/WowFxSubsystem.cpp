@@ -3,6 +3,10 @@
 #include "Audio/WowSoundSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "EngineUtils.h"
+#include "Game/WowGameState.h"
 #include "Components/PointLightComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
@@ -119,8 +123,58 @@ TStatId UWowFxSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UWowFxSubsystem, STATGROUP_Tickables);
 }
 
+void UWowFxSubsystem::StepAir(float DeltaTime)
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer || !World->GetGameState<AWowGameState>())
+	{
+		return;
+	}
+	static const Wow::Balance Defaults;
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const AWowCharacter* Me = PC ? Cast<AWowCharacter>(PC->GetPawn()) : nullptr;
+	const Wow::Balance& B = Me ? Me->Rules() : Defaults;
+	const Wow::Vec2 W = AWowGameState::WindIn(World, B);
+	Wind = WowConvert::DirToUnreal(Wow::Vec3{W.X, 0.0, W.Y});
+	// The map's fog: found once (looked for again every few seconds while there is none).
+	if (!Fog.IsValid())
+	{
+		FogLookLeft -= DeltaTime;
+		if (FogLookLeft > 0.0)
+		{
+			return;
+		}
+		FogLookLeft = 5.0;
+		for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+		{
+			if (UExponentialHeightFogComponent* F = It->GetComponent())
+			{
+				Fog = F;
+				ClearFog = F->FogDensity;
+				ShownDust = -1.0;
+				break;
+			}
+		}
+		if (!Fog.IsValid())
+		{
+			return;
+		}
+	}
+	// Eased toward the sky's dust (a forced change or a late join does not snap the view).
+	const double Dust = AWowGameState::SkyIn(World, B).Dust;
+	const double Eased = ShownDust < 0.0 || FMath::Abs(Dust - ShownDust) < 0.002
+		? Dust
+		: FMath::FInterpConstantTo(ShownDust, Dust, static_cast<double>(DeltaTime), 0.2);
+	if (Eased != ShownDust)
+	{
+		ShownDust = Eased;
+		Fog->SetFogDensity(static_cast<float>(Wow::Weather::FogDensity(Eased, ClearFog, B)));
+	}
+}
+
 void UWowFxSubsystem::Tick(float DeltaTime)
 {
+	StepAir(DeltaTime);
 	for (int32 I = 0; I < Lights.Num(); ++I)
 	{
 		if (LightLeft[I] > 0.0)

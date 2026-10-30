@@ -6,6 +6,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "Game/WowBackendSubsystem.h"
+#include "Rules/WowWeather.h"
 
 #include "WowGameState.generated.h"
 
@@ -112,6 +113,27 @@ public:
 	// epoch, the same on every server, so a day is the same day everywhere).
 	UPROPERTY(Replicated)
 	double CalendarSeconds = 0.0;
+
+	// The weather's seed (Wow::Weather; 0: always clear). With the calendar it gives every machine
+	// the same sky and wind without sending them. WeatherForce >= 0 holds one kind (a development
+	// option: -WowWeather=storm).
+	UPROPERTY(Replicated)
+	int32 WeatherSeed = 0;
+
+	UPROPERTY(Replicated)
+	int32 WeatherForce = -1;
+
+	// The calendar's seconds now (the server's clock plus CalendarSeconds).
+	double CalendarNow() const;
+	// The air now: the weather, and the wind it blows (m/s, rules axes: X right, Y = rules Z).
+	Wow::Weather::Sky SkyNow(const Wow::Balance& B) const { return SkyAt(CalendarNow(), B); }
+	Wow::Vec2 WindNow(const Wow::Balance& B) const { return WindAt(CalendarNow(), B); }
+	// ... at calendar time `T` (a move's own time: UWowMovementComponent::AirClock).
+	Wow::Weather::Sky SkyAt(double T, const Wow::Balance& B) const;
+	Wow::Vec2 WindAt(double T, const Wow::Balance& B) const;
+	// The same for any world (none, or no game state: clear and the plain wind at time 0).
+	static Wow::Weather::Sky SkyIn(const UWorld* World, const Wow::Balance& B);
+	static Wow::Vec2 WindIn(const UWorld* World, const Wow::Balance& B);
 
 	// Domination's flags (none in other modes).
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")

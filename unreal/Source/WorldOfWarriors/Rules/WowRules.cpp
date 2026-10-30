@@ -352,7 +352,7 @@ void Progression::ApplyBirthday(Character& C, int NewAge, const Balance&)
 
 // ---- Needs -------------------------------------------------------------------------------
 
-void Needs::Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B)
+void Needs::Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B, double ThirstScale)
 {
 	if (GameHours <= 0.0)
 	{
@@ -360,7 +360,8 @@ void Needs::Tick(Character& C, double GameHours, double Activity, double Hour, b
 	}
 	const double K = GameHours * Activity * (bSleeping ? B.SleepNeedsRate : 1.0);
 	C.Hunger = std::max(0.0, C.Hunger - B.FoodPerGameHour * K);
-	C.Thirst = std::max(0.0, C.Thirst - WaterRate(Hour, B) * K);
+	const double Dry = std::isfinite(ThirstScale) ? Clamp(ThirstScale, 1.0, 3.0) : 1.0;
+	C.Thirst = std::max(0.0, C.Thirst - WaterRate(Hour, B) * K * Dry);
 }
 
 double Needs::WaterRate(double Hour, const Balance& B)

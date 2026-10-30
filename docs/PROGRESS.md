@@ -6275,3 +6275,17 @@ Unreal code not compiled.
 
 - backend/tests/test_concurrency.py (as the application role, real concurrent connections): 24 purchases racing on a purse of 100 → exactly 6 applied, 18 refused, never below zero; six servers claiming one character at once, five rounds → one claim each round; eight saves over one life-state version → one saved, seven stale; an outbox's entries replayed three times each in a shuffled order and in parallel → all duplicates, the accounts as if sent once.
 - `pytest backend/tests`: `41 passed` (run three more times for the concurrency file: passed each time).
+
+### 2026-10-31 (night) — Weather; the ground and the wind in Unreal movement
+
+- Found while starting the weather: the Unreal side never applied the surfaces, slopes or wind to movement or stamina (Milestone B item 2), and `UWowFxSubsystem::SetWind` was never called. The rules had them; now they are wired.
+- Rules `Wow::Weather` and `Wow::GoingFor` (Rules/WowWeather.h/.cpp): clear / dusty / sandstorm per calendar period from the clock and a seed, blended; sight, wind, thirst and fog factors; the ground and the wind for one step (speed and effort, as scenes/player/player.gd). `Ai::SightRangeFor` / `CanSee` / `Brain::SightScale`, `Needs::Tick(..., ThirstScale)`. Balance: 9 weather fields (the data asset regenerated: 119 fields). Tests: weather_tests.cpp (7 tests).
+- Unreal:
+  - `AWowGameState`: `WeatherSeed`, `WeatherForce` replicated; `CalendarNow`, `SkyAt/SkyNow`, `WindAt/WindNow`, static `SkyIn/WindIn`. `AWowGameMode::WeatherSeed` and `InitGameState` (Life 7, combat operation fresh, others clear; `-WowWeather=` in development).
+  - `UWowMovementComponent`: `CurrentGoing` (surface by a static-object trace with the physical material at the move's place, slope from the floor, wind at the move's `AirClock`) on the walking gaits; `FWowNetworkMoveData` carries the move's air time; `MoveAutonomous` holds it near the server's clock.
+  - `UWowVitalsComponent`: sprint drain × effort, `Strain`, stamina regen / effort; a sprint counted by the gait's own speed (a slowed sprint still costs); thirst × the dust.
+  - Bots: `Brain->SightScale` from the dust. `UWowFxSubsystem`: the wind for dust and smoke each tick; the map's `ExponentialHeightFog` eased to the dust's density. HUD (top right): "Wind 24 km/h · headwind", and "Dust in the air", "Sandstorm…", "A sandstorm in N min".
+  - Strings: weather.dusty, weather.storm, weather.storm_coming (en, ar).
+- Independent review fixed before commit: the wind read at "now" made the owner and the server simulate different speeds (corrections every second or two in gusts): the move now carries its air time; the ground cache by distance differed between the two (now by the exact place); a sprint slowed by sand or a headwind below run pace cost no stamina; an effort cap the test bed does not have; a storm coming not told during dust.
+- Tests: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `178 tests, 13623 checks, 0 failed`, unity build clean. Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures as before). Unreal code not compiled.
+- To check on the PC: that a landscape's layer physical materials come back from the ground trace; corrections in `p.NetShowCorrections 1` walking into a gust with 100 ms of lag; the fog density that reads as a storm on the real map (balance `WeatherStormFog`).
