@@ -114,6 +114,12 @@ public:
 	int32 GameDay() const;
 	double GameHour() const;
 
+	// Server: lies down to sleep (a tent): `Plan` from Wow::Life::PlanSleep. Damage wakes it.
+	void StartSleep(const Wow::Life::SleepPlan& Plan);
+	bool IsSleeping() const { return bSleeping; }
+	// Whether the body is in deep water (the movement's swimming), as last ticked.
+	bool IsSwimming() const { return bSwimming; }
+
 	// The owner asks: eat the best food carried / drink from the flask (the server decides).
 	UFUNCTION(Server, Reliable)
 	void ServerEatBest();
@@ -168,6 +174,13 @@ protected:
 	UPROPERTY(Replicated)
 	TArray<FName> TakenToday;
 
+	// Lying asleep in a tent (everyone sees it: the body is there to be found).
+	UPROPERTY(Replicated)
+	bool bSleeping = false;
+
+	UPROPERTY(Replicated)
+	bool bSwimming = false;
+
 private:
 	const Wow::Balance& Rules() const;
 	void Publish();
@@ -178,6 +191,9 @@ private:
 	Wow::Life::Daily Taken;
 	int32 TakenDay = -1;
 	bool bSuppliesDirty = true;
+	double SleepLeft = 0.0;
+	double SleepHours = 0.0;
+	double DrownWarnAt = -100.0;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.
 	static constexpr double AskEvery = 0.4;

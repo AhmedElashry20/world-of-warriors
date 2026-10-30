@@ -34,6 +34,8 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Supplies, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, TakenToday, COND_OwnerOnly);
 	DOREPLIFETIME(UWowVitalsComponent, bNeedsEnabled);
+	DOREPLIFETIME(UWowVitalsComponent, bSleeping);
+	DOREPLIFETIME(UWowVitalsComponent, bSwimming);
 }
 
 const Wow::Balance& UWowVitalsComponent::Rules() const
@@ -79,6 +81,12 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	if (!GetOwner()->HasAuthority() || Amount <= 0.f || Sheet.Health <= 0.0)
 	{
 		return false;
+	}
+	// Hurt in your sleep: awake at once, and the night does not count.
+	if (bSleeping)
+	{
+		bSleeping = false;
+		Toast(TEXT("toast.woken"));
 	}
 	const double Through = Armour.Absorb(Amount, bHead, bFromWeapon);
 	Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
@@ -129,15 +137,52 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const UWowMovementComponent* Move = C ? Cast<UWowMovementComponent>(C->GetCharacterMovement()) : nullptr;
 	const bool bSprinting = Move && Move->CanSprintNow() && C->GetVelocity().Size2D() > B.RunSpeed * 100.0;
 	const bool bResting = C && C->GetVelocity().Size2D() < 10.0;
+	bSwimming = Move && Move->IsSwimming();
+	// Asleep in a tent: the night passes for this body when the lie-down is over.
+	if (bSleeping)
+	{
+		SleepLeft -= DeltaTime;
+		if (SleepLeft <= 0.0)
+		{
+			bSleeping = false;
+			Wow::Needs::Sleep(Sheet, SleepHours, B);
+			Body.Reset(Sheet, B);
+			Toast(TEXT("toast.slept"), NAME_None, FMath::RoundToInt(SleepHours));
+		}
+	}
 	// Stamina: sprinting drains it (less with Fitness), resting recovers it faster; thirst slows it.
 	if (bSprinting)
 	{
 		Body.Drain(Sheet, B.SprintStaminaPerSec * Wow::Vitals::SprintCostFactor(Sheet) * DeltaTime, B);
 	}
-	Body.Tick(Sheet, DeltaTime, bResting, B, Wow::Needs::RegenFactor(Sheet, B));
+	Body.Tick(Sheet, DeltaTime, bResting || bSleeping, B, Wow::Needs::RegenFactor(Sheet, B));
+	// In deep water: stamina goes, the body tires, and with none left it drowns.
+	if (bSwimming && !bSleeping)
+	{
+		const bool bMoving = C->GetVelocity().Size() > 30.0;
+		const double Drown = Wow::Life::SwimStep(Sheet, Body, bMoving, DeltaTime, B);
+		if (Drown > 0.0)
+		{
+			const double Now = GetWorld()->GetTimeSeconds();
+			if (Now - DrownWarnAt > 4.0)
+			{
+				DrownWarnAt = Now;
+				Toast(TEXT("toast.drowning"));
+			}
+			if (ApplyDamage(static_cast<float>(Drown), false, false, nullptr, FName(TEXT("drowning"))))
+			{
+				return;
+			}
+		}
+	}
 	if (bNeedsEnabled)
 	{
-		Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), bSprinting ? B.SprintNeedsMultiplier : 1.0, GameHour(), false, B);
+		const double Activity = bSwimming ? B.SwimNeedsMultiplier : (bSprinting ? B.SprintNeedsMultiplier : 1.0);
+		// (Asleep, the night's needs are counted when it ends: Needs::Sleep.)
+		if (!bSleeping)
+		{
+			Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), Activity, GameHour(), false, B);
+		}
 		// A new day: the palms and the crate give again.
 		const int32 Day = GameDay();
 		if (Day != TakenDay)
@@ -233,6 +278,17 @@ void UWowVitalsComponent::SetDaily(const Wow::Life::Daily& D, const TArray<FName
 	TakenToday = Today;
 	TakenDay = Day;
 	Publish();
+}
+
+void UWowVitalsComponent::StartSleep(const Wow::Life::SleepPlan& Plan)
+{
+	if (!GetOwner()->HasAuthority() || !Plan.bOk || bSleeping || Sheet.Health <= 0.0)
+	{
+		return;
+	}
+	bSleeping = true;
+	SleepLeft = Plan.RealSeconds;
+	SleepHours = Plan.Hours;
 }
 
 void UWowVitalsComponent::NoteTaken(FName Source)

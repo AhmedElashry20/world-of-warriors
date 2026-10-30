@@ -153,6 +153,7 @@ void AWowPlayerController::ClientToast_Implementation(const FString& Key, FName 
 	Args.Add(TEXT("item"), Item.IsNone() ? FText::GetEmpty() : FText::FromStringTable(Table, Item.ToString()));
 	Args.Add(TEXT("ml"), FText::AsNumber(Number));
 	Args.Add(TEXT("n"), FText::AsNumber(Number));
+	Args.Add(TEXT("hours"), FText::AsNumber(Number));
 	Toast = FText::Format(FText::FromStringTable(Table, Key), Args);
 	ToastAt = GetWorld()->GetTimeSeconds();
 }

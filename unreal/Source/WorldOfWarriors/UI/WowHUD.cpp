@@ -81,6 +81,16 @@ namespace
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::AmmoText)
 				]
+				// Asleep: the screen goes dark (the body lies in its tent).
+				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+				[
+					SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Visibility(EVisibility::HitTestInvisible)
+						.BorderBackgroundColor(this, &SWowHud::SleepColour)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock).Font(Small).ColorAndOpacity(FLinearColor(0.85f, 0.85f, 0.85f)).Text(this, &SWowHud::SleepText)
+				]
 				// (Last, so drawn on top.) A stun grenade's white, over everything else.
 				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
 				[
@@ -101,6 +111,24 @@ namespace
 		{
 			APlayerController* PC = Owner.Get();
 			return PC && PC->GetWorld() ? PC->GetWorld()->GetGameState<AWowGameState>() : nullptr;
+		}
+
+		const UWowVitalsComponent* MyVitals() const
+		{
+			const AWowCharacter* S = Soldier();
+			return S ? S->GetVitals() : nullptr;
+		}
+
+		FSlateColor SleepColour() const
+		{
+			const UWowVitalsComponent* V = MyVitals();
+			return FSlateColor(FLinearColor(0.f, 0.f, 0.f, V && V->IsSleeping() ? 0.92f : 0.f));
+		}
+
+		FText SleepText() const
+		{
+			const UWowVitalsComponent* V = MyVitals();
+			return V && V->IsSleeping() ? Str(TEXT("hud.sleeping")) : FText::GetEmpty();
 		}
 
 		FSlateColor FlashColour() const
@@ -202,10 +230,11 @@ namespace
 			{
 				return FText::GetEmpty();
 			}
-			return FText::Format(INVTEXT("{0} {1}   {2} {3}   {4} {5}   {6} {7}"), Str(TEXT("hud.hunger")),
+			const FText Line = FText::Format(INVTEXT("{0} {1}   {2} {3}   {4} {5}   {6} {7}"), Str(TEXT("hud.hunger")),
 				FText::AsNumber(FMath::RoundToInt(V->GetHunger())), Str(TEXT("hud.thirst")), FText::AsNumber(FMath::RoundToInt(V->GetThirst())),
 				Str(TEXT("hud.fatigue")), FText::AsNumber(FMath::RoundToInt(V->GetFatigue())),
 				FText::AsNumber(FMath::RoundToInt(V->GetFlaskMl())), Str(TEXT("unit.ml")));
+			return V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, Str(TEXT("hud.swimming"))) : Line;
 		}
 
 		FText PromptText() const

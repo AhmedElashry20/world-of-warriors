@@ -238,3 +238,28 @@ FText AWowGatherSpot::Prompt(const AWowCharacter* Who) const
 	}
 	return Str(Kind == EWowGather::DatePalm ? TEXT("prompt.pick_dates") : TEXT("prompt.take_rations"));
 }
+
+// ---- A tent ------------------------------------------------------------------------------------
+
+bool AWowTent::Interact(AWowCharacter* Who)
+{
+	UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	if (!HasAuthority() || !V || V->IsSleeping())
+	{
+		return false;
+	}
+	const Wow::Life::SleepPlan Plan = Wow::Life::PlanSleep(V->GetSheet(), V->GameHour(), Who->Rules());
+	if (!Plan.bOk)
+	{
+		Toast(Who, UTF8_TO_TCHAR(Plan.Key.c_str()));
+		return true;
+	}
+	V->StartSleep(Plan);
+	return true;
+}
+
+FText AWowTent::Prompt(const AWowCharacter* Who) const
+{
+	const UWowVitalsComponent* V = Who ? Who->GetVitals() : nullptr;
+	return V && !V->IsSleeping() && V->bNeedsEnabled ? Str(TEXT("prompt.sleep")) : FText::GetEmpty();
+}

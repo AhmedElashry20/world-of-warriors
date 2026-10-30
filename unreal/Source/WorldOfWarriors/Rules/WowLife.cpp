@@ -197,6 +197,33 @@ std::map<std::string, int> SupplyChanges(const std::map<std::string, int>& Writt
 	return Out;
 }
 
+bool IsDeep(double WaterDepth, const Balance& B)
+{
+	return WaterDepth > B.SwimDepth;
+}
+
+double SwimStep(Character& C, Vitals& Body, bool bMoving, double Dt, const Balance& B)
+{
+	if (!(Dt > 0.0))
+	{
+		return 0.0;
+	}
+	Body.Stamina = std::max(0.0, Body.Stamina - (bMoving ? B.SwimStaminaMovingPerSec : B.SwimStaminaStillPerSec) * Dt);
+	// No breath back while swimming.
+	Body.RegenCooldown = std::max(Body.RegenCooldown, 1.0);
+	C.Fatigue = std::min(100.0, C.Fatigue + B.SwimFatiguePerSec * Dt);
+	return Body.Stamina <= 0.0 ? B.DrownHealthPerSec * Dt : 0.0;
+}
+
+SleepPlan PlanSleep(const Character& C, double Hour, const Balance& B)
+{
+	if (!Needs::CanSleep(C, Hour, B))
+	{
+		return {false, "toast.not_tired", 0.0, 0.0};
+	}
+	return {true, "", B.SleepRealSeconds, Needs::HoursUntilWake(Hour, B)};
+}
+
 double GameHours(double RealSeconds, const Balance& B)
 {
 	return RealSeconds * B.GameSecondsPerRealSecond / 3600.0;

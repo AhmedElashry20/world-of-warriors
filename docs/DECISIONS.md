@@ -334,3 +334,14 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - `tests/unit/test_graphics.gd` now checks the new look; it checked the old pale sky.
 - **Heat haze: off on every tier.** Under gl_compatibility its screen copy, with glow on, drew a white patch at the lower right on High and Highest. Glow stays; the shimmer was barely seen.
 - **SSAO:** not available under gl_compatibility (Forward+ only, which this Mac cannot run). Still to do.
+
+## 2026-10-30 — Sleep in a shared world (Life mode, Unreal)
+
+The single-player test bed sleeps by moving the world's clock to the morning. In a world shared by many players the clock cannot stop or jump for one of them. Decision:
+- A night's sleep is a short lie-down in a tent: `SleepRealSeconds`, 30 s.
+- The body lies there, visible and vulnerable; damage wakes it, and then the night does not count.
+- When the lie-down ends, the night's effects are applied to that body: `Needs::Sleep` for the hours until the wake hour (fatigue to 0, stamina full, the night's needs at the sleep rate).
+- It is allowed when tired or at night (`Needs::CanSleep`, unchanged).
+- The world's calendar keeps going for everyone.
+
+The numbers are in the balance data asset, to be tuned once it is played.

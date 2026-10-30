@@ -81,6 +81,22 @@ std::string BestFood(const Character& C);
 // -used (none: an empty map). The backend's items follow by one transaction of these.
 std::map<std::string, int> SupplyChanges(const std::map<std::string, int>& Written, const std::map<std::string, int>& Now);
 
+// Swimming: one tick of a body in deep water. Its stamina goes (no regeneration meanwhile), it
+// tires, and with none left it drowns: the health it loses this tick (0 while it can still swim).
+bool IsDeep(double WaterDepth, const Balance& B);
+double SwimStep(Character& C, Vitals& Body, bool bMoving, double Dt, const Balance& B);
+
+// A night's sleep: false (and the refusal's key) when the body is not tired and it is not night;
+// else the real seconds of the lie-down and the in-game hours it counts for (until the wake hour).
+struct SleepPlan
+{
+	bool bOk = false;
+	std::string Key;  // toast.not_tired
+	double RealSeconds = 0.0;
+	double Hours = 0.0;
+};
+SleepPlan PlanSleep(const Character& C, double Hour, const Balance& B);
+
 // The in-game calendar from the world's (server's) clock: the hour (0..24) and the day (from 1).
 double HourAt(double WorldSeconds, const Balance& B);
 int DayAt(double WorldSeconds, const Balance& B);

@@ -106,6 +106,12 @@ void AWowCharacter::ApplyInput(const FWowInputFrame& Frame, float DeltaSeconds)
 	{
 		return;
 	}
+	// Asleep: the body lies still (the frame's buttons and stick count for nothing).
+	if (IsAsleep())
+	{
+		In.Buttons = 0;
+		In.Move = {};
+	}
 	UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	// Movement is only ever driven where the pawn is controlled (the player's own machine, or the
 	// server for a bot); the movement component sends it to the server, which checks and replays it.
@@ -165,7 +171,7 @@ void AWowCharacter::StepWeapon(const FWowInputFrame& InFrame, float DeltaSeconds
 	}
 	// From the plane to the ground the weapon is put away (the same on the server and the owner).
 	FWowInputFrame Frame = InFrame;
-	if (Wow::Drop::HandsBusy(DropPhase()))
+	if (HandsBusy())
 	{
 		Frame.Buttons &= ~Wow::Drop::HandButtons;
 		In.Buttons &= ~Wow::Drop::HandButtons;
@@ -201,6 +207,17 @@ void AWowCharacter::Tick(float DeltaSeconds)
 		SpeedFactor = Vitals->SpeedFactor();
 	}
 	RepStance = static_cast<uint8>(Stance());
+}
+
+bool AWowCharacter::IsAsleep() const
+{
+	return Vitals && Vitals->IsSleeping();
+}
+
+bool AWowCharacter::HandsBusy() const
+{
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	return Wow::Drop::HandsBusy(DropPhase()) || (Move && Move->IsSwimming()) || IsAsleep();
 }
 
 Wow::Drop::Phase AWowCharacter::DropPhase() const

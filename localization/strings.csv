@@ -208,6 +208,10 @@ toast.picked,Picked {n} {item},قطفت {n} {item}
 toast.rations,Rations,التموين
 toast.took,You took {item},أخذت {item}
 toast.slept,You slept {hours} hours,نمت {hours} ساعات
+toast.drowning,You are drowning! Get out of the water,أنت تغرق! اخرج من الماء
+hud.swimming,Swimming,سباحة
+hud.sleeping,Asleep…,نائم…
+toast.woken,You were woken up,أيقظك شيء
 toast.not_tired,You are not tired enough to sleep yet,لست متعبًا بما يكفي للنوم بعد
 toast.hungry,You are hungry. Your stamina is dropping.,أنت جائع. لياقتك تقل.
 toast.thirsty,You are thirsty. You recover more slowly.,أنت عطشان. تستعيد لياقتك أبطأ.

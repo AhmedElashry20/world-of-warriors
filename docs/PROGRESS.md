@@ -6052,3 +6052,18 @@ A separate review agent read the supplies persistence (not compiled). Fixed:
 - **Tests:**
   - Rules: "138 tests, 7266 checks, 0 failed" (strict g++ build), and the unity build is clean. The full sanitizer and clang script was started and stopped part way; not re-run for this step.
   - Backend: "29 passed".
+
+### Oct 30 — Cloud side: swimming, drowning, sleep in a tent
+
+- **Rules (`Rules/WowLife`), with the prototype's numbers:**
+  - In deep water (over 1.2 m): 42% of the run. Stamina goes at 4 a second moving and 1.5 still, with no regeneration; fatigue rises 0.5 a second; with no stamina left the body drowns at 6 health a second.
+  - Sleep: `PlanSleep` allows it when tired or at night, until the wake hour. In a shared world it is a 30 s lie-down (docs/DECISIONS.md), then `Needs::Sleep`.
+  - All of these are in the balance asset (101 fields).
+  - Tests: "140 tests, 7277 checks, 0 failed" (strict g++ build), and the unity build is clean.
+- **Unreal:**
+  - Vitals: swimming from the movement, with drowning damage and a drowning warning every 4 s; needs at 1.5 times while swimming. Sleeping is replicated; damage wakes the sleeper; the night's effects apply when the lie-down ends.
+  - Character: no weapon while swimming or asleep (on the server too). Asleep, the stick and buttons count for nothing, and the server's max speed is 0.
+  - The swim speed comes from the rules; no sprint while swimming.
+  - `AWowTent`. HUD: dark while asleep, and a swimming mark.
+  - Not compiled.
+- **New strings** (English and Arabic): toast.drowning, hud.swimming, hud.sleeping, toast.woken.

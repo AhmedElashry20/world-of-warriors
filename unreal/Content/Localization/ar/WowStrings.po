@@ -839,6 +839,22 @@ msgctxt "WowStrings,toast.slept"
 msgid "You slept {hours} hours"
 msgstr "نمت {hours} ساعات"
 
+msgctxt "WowStrings,toast.drowning"
+msgid "You are drowning! Get out of the water"
+msgstr "أنت تغرق! اخرج من الماء"
+
+msgctxt "WowStrings,hud.swimming"
+msgid "Swimming"
+msgstr "سباحة"
+
+msgctxt "WowStrings,hud.sleeping"
+msgid "Asleep…"
+msgstr "نائم…"
+
+msgctxt "WowStrings,toast.woken"
+msgid "You were woken up"
+msgstr "أيقظك شيء"
+
 msgctxt "WowStrings,toast.not_tired"
 msgid "You are not tired enough to sleep yet"
 msgstr "لست متعبًا بما يكفي للنوم بعد"

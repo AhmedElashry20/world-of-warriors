@@ -208,6 +208,10 @@ toast.picked,Picked {n} {item}
 toast.rations,Rations
 toast.took,You took {item}
 toast.slept,You slept {hours} hours
+toast.drowning,You are drowning! Get out of the water
+hud.swimming,Swimming
+hud.sleeping,Asleep…
+toast.woken,You were woken up
 toast.not_tired,You are not tired enough to sleep yet
 toast.hungry,You are hungry. Your stamina is dropping.
 toast.thirsty,You are thirsty. You recover more slowly.

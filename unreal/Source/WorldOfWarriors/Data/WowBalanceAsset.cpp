@@ -81,6 +81,13 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.BurnSeconds = static_cast<double>(BurnSeconds);
 	B.DatesPerPalm = DatesPerPalm;
 	B.DeathMoneyPercent = DeathMoneyPercent;
+	B.SwimDepth = static_cast<double>(SwimDepth);
+	B.SwimSpeedFactor = static_cast<double>(SwimSpeedFactor);
+	B.SwimStaminaMovingPerSec = static_cast<double>(SwimStaminaMovingPerSec);
+	B.SwimStaminaStillPerSec = static_cast<double>(SwimStaminaStillPerSec);
+	B.SwimFatiguePerSec = static_cast<double>(SwimFatiguePerSec);
+	B.DrownHealthPerSec = static_cast<double>(DrownHealthPerSec);
+	B.SleepRealSeconds = static_cast<double>(SleepRealSeconds);
 	B.StartHour = static_cast<double>(StartHour);
 	B.UphillSpeedPenalty = static_cast<double>(UphillSpeedPenalty);
 	B.MaxUphillPenalty = static_cast<double>(MaxUphillPenalty);

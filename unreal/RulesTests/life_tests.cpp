@@ -128,3 +128,43 @@ TEST(life_supply_changes)
 		"two dates eaten, two meats gained, the bread gone");
 	Check(SupplyChanges({}, {{"item.dates", 0}}).empty(), "a zero count is no change");
 }
+
+TEST(life_swimming_and_drowning)
+{
+	const Balance B;
+	Character C = Fresh();
+	Vitals Body;
+	Body.Reset(C, B);
+	Check(!IsDeep(1.1, B) && IsDeep(1.3, B), "deeper than 1.2 m: swimming");
+	const double Start = Body.Stamina;
+	Check(SwimStep(C, Body, true, 1.0, B) == 0.0, "with stamina: no harm");
+	Near(Start - Body.Stamina, 4.0, "4 stamina a second swimming", 1e-9);
+	SwimStep(C, Body, false, 1.0, B);
+	Near(Start - Body.Stamina, 5.5, "1.5 a second floating", 1e-9);
+	Near(C.Fatigue, 1.0, "tiring 0.5 a second", 1e-9);
+	Body.Tick(C, 0.5, false, B);
+	Near(Start - Body.Stamina, 5.5, "no breath back while swimming", 1e-9);
+	double Lost = 0.0;
+	for (int I = 0; I < 600 && Lost == 0.0; ++I)
+	{
+		Lost = SwimStep(C, Body, true, 0.1, B);
+	}
+	Check(Body.Stamina == 0.0 && std::fabs(Lost - 0.6) < 1e-9, "out of stamina: drowning, 6 health a second");
+	Check(SwimStep(C, Body, true, -1.0, B) == 0.0, "a bad frame does nothing");
+}
+
+TEST(life_sleep_plan)
+{
+	const Balance B;
+	Character C = Fresh();
+	C.Fatigue = 0.0;
+	const SleepPlan Noon = PlanSleep(C, 12.0, B);
+	Check(!Noon.bOk && Noon.Key == "toast.not_tired", "rested at noon: not tired enough");
+	C.Fatigue = 50.0;
+	const SleepPlan Tired = PlanSleep(C, 12.0, B);
+	Check(Tired.bOk && std::fabs(Tired.Hours - 18.0) < 1e-9 && Tired.RealSeconds == B.SleepRealSeconds,
+		"tired at noon: sleeps until 06:00 (18 h), a 30 s lie-down");
+	C.Fatigue = 0.0;
+	const SleepPlan Night = PlanSleep(C, 22.0, B);
+	Check(Night.bOk && std::fabs(Night.Hours - 8.0) < 1e-9, "at 22:00 anyone may sleep: 8 h until 06:00");
+}

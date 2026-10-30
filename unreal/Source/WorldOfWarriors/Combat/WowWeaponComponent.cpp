@@ -179,7 +179,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	}
 	// The server's own check, whatever a client sent: no weapon from the plane to the ground.
 	Wow::Input In = InFrame;
-	if (Wow::Drop::HandsBusy(S->DropPhase()))
+	if (S->HandsBusy())
 	{
 		In.Buttons &= ~Wow::Drop::HandButtons;
 	}

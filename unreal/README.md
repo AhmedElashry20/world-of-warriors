@@ -97,6 +97,8 @@ Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one i
   - `AWowCampfire`: put raw meat on; it is grilled in 8 s and burnt 15 s after.
   - `AWowWaterSource`: a Well, River or Sea. The first two let you drink your fill and fill the flask; the sea is salt.
   - `AWowGatherSpot`: a DatePalm (3 dates) or the Rations crate (2 raw meat and a bread), once a day per character.
+  - `AWowTent`: sleep until morning, when tired or at night. In a shared world this is a 30 s lie-down; then the night's effects apply (see docs/DECISIONS.md). The screen goes dark, the body stays where it lies, and damage wakes it.
+- **Water deeper than the body:** in a Water physics volume it swims at 42% of the run, with no weapon and no sprint. Stamina goes (4 a second moving, 1.5 still), it tires, and with no stamina left it drowns at 6 health a second. Needs run 1.5 times as fast. (The engine starts swimming at about chest depth; the rules' 1.2 m is `SwimDepth` for when the depth is measured.)
 - **Death:**
   - The body comes back at a free start tagged `Base`.
   - It keeps its supplies, flask, armour, weapons and rounds, and today's takes (a reconnect too).
@@ -113,8 +115,6 @@ Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one i
 - **Not yet:**
   - The flask's water, and the weapons and rounds, are kept by the server the player was on. Joining another server (or after a restart) gives a fresh loadout; weapons as backend items are the next step.
   - One character playing on two servers at once is not stopped (a session lease per character in the backend is needed).
-  - Swimming and drowning.
-  - Sleep in a tent.
   - The world's wind for the dust and the fire's smoke.
 
 ## Match modes

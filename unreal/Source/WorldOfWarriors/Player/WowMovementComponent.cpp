@@ -24,7 +24,7 @@ UWowMovementComponent::UWowMovementComponent()
 
 bool UWowMovementComponent::CanSprintNow() const
 {
-	if (!bWantsToSprint || IsCrouching() || bWantsToProne || !CharacterOwner)
+	if (!bWantsToSprint || IsCrouching() || bWantsToProne || !CharacterOwner || IsSwimming())
 	{
 		return false;
 	}
@@ -34,11 +34,23 @@ bool UWowMovementComponent::CanSprintNow() const
 
 float UWowMovementComponent::GetMaxSpeed() const
 {
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	// Asleep: still (the server's word: a client's moves are held to it as well).
+	if (Wc && Wc->IsAsleep())
+	{
+		return 0.f;
+	}
+	if (MovementMode == MOVE_Swimming)
+	{
+		// The rules' swim: a share of the run (CLAUDE.md section 4: 42%).
+		const Wow::Balance Fallback;
+		const Wow::Balance& Swim = Wc ? Wc->Rules() : Fallback;
+		return static_cast<float>(Swim.RunSpeed * Swim.SwimSpeedFactor * 100.0) * (Wc ? Wc->GetSpeedFactor() : 1.f);
+	}
 	if (MovementMode != MOVE_Walking && MovementMode != MOVE_NavWalking)
 	{
 		return Super::GetMaxSpeed();
 	}
-	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
 	const Wow::Balance Defaults;
 	const Wow::Balance& B = Wc ? Wc->Rules() : Defaults;
 	const double AimSlow = bWantsToAim && Wc && Wc->GetWeapon() ? Wc->GetWeapon()->AdsMoveFactor() : 1.0;

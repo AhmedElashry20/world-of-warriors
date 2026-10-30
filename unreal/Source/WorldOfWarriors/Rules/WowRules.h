@@ -117,6 +117,18 @@ struct Balance
 	int DatesPerPalm = 3;
 	// Life mode's death: evacuated to base, this share of the money lost, the gear kept.
 	int DeathMoneyPercent = 20;
+	// Swimming (the prototype's numbers): deeper than SwimDepth metres the body swims, at a share of
+	// its speed, spending stamina (more when moving) and tiring; with no stamina left it drowns.
+	double SwimDepth = 1.2;
+	double SwimSpeedFactor = 0.42;
+	double SwimStaminaMovingPerSec = 4.0;
+	double SwimStaminaStillPerSec = 1.5;
+	double SwimFatiguePerSec = 0.5;
+	double DrownHealthPerSec = 6.0;
+	// Sleep in a shared world: the clock does not stop for one sleeper, so a night's sleep is a
+	// short lie-down in a tent (this many real seconds, lying there for anyone to find), then the
+	// night's effects on the body (Needs::Sleep).
+	double SleepRealSeconds = 30.0;
 	// The hour a world starts at (the calendar's speed is GameSecondsPerRealSecond above).
 	double StartHour = 8.0;
 	std::map<std::string, int> DailyRations = {{"item.meat_raw", 2}, {"item.bread", 1}};

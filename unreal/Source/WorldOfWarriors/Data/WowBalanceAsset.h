@@ -249,6 +249,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Life mode's death")
 	int32 DeathMoneyPercent = 20;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Swimming")
+	float SwimDepth = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Swimming")
+	float SwimSpeedFactor = 0.42f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Swimming")
+	float SwimStaminaMovingPerSec = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Swimming")
+	float SwimStaminaStillPerSec = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Swimming")
+	float SwimFatiguePerSec = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Swimming")
+	float DrownHealthPerSec = 6.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sleep in a shared world")
+	float SleepRealSeconds = 30.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "The hour a world starts at")
 	float StartHour = 8.0f;
 

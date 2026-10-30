@@ -2,6 +2,8 @@
 //   AWowCampfire      cooks one raw dish (8 s), which burns if left on (15 s more)
 //   AWowWaterSource   a well or a river (drink your fill, fill the flask) or the sea (salt)
 //   AWowGatherSpot    a date palm or the camp's rations crate, once a day per character
+//   AWowTent          sleep until morning (a short lie-down in a shared world, then the night's
+//                     effects), when tired or at night; damage wakes the sleeper
 // The server decides; the owner's machine only shows the prompt (from the replicated state and its
 // own supplies). Place them in a level; their look (meshes, fire) is the level's.
 #pragma once
@@ -124,4 +126,14 @@ public:
 private:
 	// The same on every machine and across restarts: the actor's name in the level.
 	FName SourceId() const { return GetFName(); }
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowTent : public AWowInteractable
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool Interact(AWowCharacter* Who) override;
+	virtual FText Prompt(const AWowCharacter* Who) const override;
 };
