@@ -5482,3 +5482,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot** `docs/shots/slide_before_after.png` (`tools/crouch_preview.gd ... 5.0 slide`): top before, crouch-walking at speed; bottom after, sliding on the back with the rifle forward.
 - **Not changed:** the hit box while sliding is the crouched one (head 1.0 m) for the slide's 0.5 s. The body drawn is lower (head about 0.6 m). To be lined up later, with a test, as the crouch was.
 - Tests: unit 165/0, MOVEMENT 31/0, NET 67/0, OP 48/0, MATCH 30/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Graphics side (second Claude, cloud session): Cinematic tier and plaster wear
+
+- **Where:** branch `graphics-pass` (off `stage-12-graphics`), for the owner's review.
+- **Cinematic tier (Forward+):** `env/quality.gd` (`CINEMATIC`, `forward_plus()`, `cinematic_available()`, `write_renderer_override()`, the Forward+ effects in `apply()`), `autoload/settings.gd` (`_check_renderer()`, tier 0..4), `ui/settings_panel.gd` (the tier list and a note under it), `project.godot` (`config/project_settings_override`, `rendering_device/fallback_to_opengl3`), `localization/strings.csv` (3 keys).
+- **Plaster wear:** `scenes/maps/building.gdshader`.
+- **New tool:** `tools/wall_swatch.gd`.
+- **Test results** (Godot 4.7.2 Linux, headless): unit 165 tests, 0 failed; CITY 258 checks, 0 failed. Look shots under xvfb (software GL, about 7 fps: not a measure of speed) at Ultra, before and after.
+- **Fallback test:** settings graphics=4 with the override file present, on a machine without Vulkan: "Your video card drivers seem not to support the required Vulkan version, switching to OpenGL 3", then "[settings] Forward+ could not start on this device: graphics back to Ultra"; settings.cfg graphics=3 and the override file gone.
+- **Not verified:** the Forward+ picture and its frame rate (no machine here can start Forward+). The owner's Mac is an Intel Mac, so the tier is not offered there.
+- **For the owner / the other side:** merge only after the full suite on the Mac; try Cinematic on a device that runs Vulkan or Metal (Windows PC with a GPU, Apple Silicon Mac, a recent phone) and send a screenshot and its fps.

@@ -47,12 +47,26 @@ func _ready() -> void:
 
 	var gfx_row := _row("settings.graphics")
 	var gfx := OptionButton.new()
-	for key in Quality.NAMES:
-		gfx.add_item(key)
+	for i in Quality.NAMES.size():
+		if i == Quality.CINEMATIC and not Quality.cinematic_available():
+			break
+		gfx.add_item(Quality.NAMES[i])
 	gfx.selected = Settings.graphics
-	gfx.item_selected.connect(func(i: int) -> void: Settings.set_value("graphics", i))
 	gfx_row.add_child(gfx)
 	_gfx = gfx
+	# Cinematic changes the renderer, which only happens at launch; and a device that could not
+	# start it has been put back on Ultra. Both said under the row.
+	var gfx_note := Label.new()
+	gfx_note.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	gfx_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(gfx_note)
+	var show_note := func() -> void:
+		gfx_note.text = tr("settings.gfx_restart") if Settings.renderer_restart else (tr("settings.gfx_fell_back") if Settings.renderer_fell_back else "")
+		gfx_note.visible = not gfx_note.text.is_empty()
+	show_note.call()
+	gfx.item_selected.connect(func(i: int) -> void:
+		Settings.set_value("graphics", i)
+		show_note.call())
 	# Frame-rate cap, shadows and explosion shake (as Call of Duty Mobile's graphics page).
 	var fps_row := _row("settings.max_fps")
 	var fps := OptionButton.new()
