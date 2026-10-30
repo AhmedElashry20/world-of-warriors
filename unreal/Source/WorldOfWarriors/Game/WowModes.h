@@ -188,6 +188,9 @@ private:
 		double Fatigue = 0.0;
 		double Hunger = 0.0;
 		double Thirst = 0.0;
+		double BleedRate = 0.0;
+		bool bLegWound = false;
+		bool bArmWound = false;
 		Wow::Life::Daily Daily;
 		TArray<FName> TakenToday;
 		int32 TakenDay = -1;

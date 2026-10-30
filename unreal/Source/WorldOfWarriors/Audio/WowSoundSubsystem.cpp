@@ -3,6 +3,8 @@
 #include "Audio/WowSoundSet.h"
 #include "Fx/WowFxSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/AudioComponent.h"
+#include "Game/WowGameState.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -97,6 +99,73 @@ Wow::Sound::Ground UWowSoundSubsystem::GroundUnder(const AWowCharacter* C) const
 	return Wow::Sound::GroundFor(TCHAR_TO_UTF8(*Surface), bIndoor);
 }
 
+void UWowSoundSubsystem::StepWind(float DeltaTime, const FVector& Ear)
+{
+	UWorld* World = GetWorld();
+	USoundBase* Sound = Set ? Set->Find(FName(TEXT("wind"))) : nullptr;
+	// In a game's world only (not a menu's: no game state there).
+	if (!World || !Sound || !World->GetGameState<AWowGameState>())
+	{
+		return;
+	}
+	if (!WindLoop)
+	{
+		// 2D, looping (the import marks the ambience loops), started anywhere in it; a game sound
+		// (it pauses with the game, as Play2D's).
+		WindLoop = UGameplayStatics::CreateSound2D(World, Sound, 1.f, 1.f, 0.f, nullptr, false, false);
+		if (!WindLoop)
+		{
+			return;
+		}
+		WindLoop->bIsUISound = false;
+		WindLoop->Play(FMath::FRandRange(0.f, 20.f));
+	}
+	else if (!WindLoop->IsPlaying())
+	{
+		WindLoop->Play();  // (a recording imported without its loop ends: started again)
+	}
+	// The place round the ear: a roof over it, walls round it (the test bed's rays).
+	PlaceLeft -= DeltaTime;
+	if (PlaceLeft <= 0.0)
+	{
+		PlaceLeft = Wow::Sound::PlaceEvery;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowPlace), false);
+		const APlayerController* PC = World->GetFirstPlayerController();
+		if (PC && PC->GetPawn())
+		{
+			Params.AddIgnoredActor(PC->GetPawn());
+		}
+		FHitResult Hit;
+		// The buildings only (not the people, a passing vehicle, a tree's leaves).
+		const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+		const bool bRoof = World->LineTraceSingleByObjectType(Hit, Ear, Ear + FVector(0.0, 0.0, Wow::Sound::RoofRay * 100.0), Statics, Params);
+		int32 Walls = 0;
+		for (int32 I = 0; bRoof && I < Wow::Sound::WallRays; ++I)
+		{
+			const double A = 2.0 * PI * I / Wow::Sound::WallRays;
+			const FVector Dir(FMath::Cos(A) * Wow::Sound::WallRay * 100.0, FMath::Sin(A) * Wow::Sound::WallRay * 100.0, 0.0);
+			for (const double Dy : Wow::Sound::WallHeights)
+			{
+				const FVector From = Ear + FVector(0.0, 0.0, Dy * 100.0);
+				if (World->LineTraceSingleByObjectType(Hit, From, From + Dir, Statics, Params))
+				{
+					++Walls;
+					break;
+				}
+			}
+		}
+		PlaceTarget = Wow::Sound::EnclosureOf(bRoof, Walls);
+	}
+	Enclosure = FMath::FInterpConstantTo(Enclosure, PlaceTarget, static_cast<double>(DeltaTime), 2.0);
+	static const Wow::Balance Defaults;
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const AWowCharacter* Me = PC ? Cast<AWowCharacter>(PC->GetPawn()) : nullptr;
+	const Wow::Balance& B = Me ? Me->Rules() : Defaults;
+	const double Strength = Wow::Wind::Strength(AWowGameState::WindIn(World, B), B);
+	const double Db = Wow::Sound::WindDb(Enclosure, Strength, AWowGameState::SkyIn(World, B).Dust);
+	WindLoop->SetVolumeMultiplier(static_cast<float>(FMath::Pow(10.0, Db / 20.0)));
+}
+
 void UWowSoundSubsystem::Tick(float DeltaTime)
 {
 	UWorld* World = GetWorld();
@@ -107,6 +176,10 @@ void UWowSoundSubsystem::Tick(float DeltaTime)
 	}
 	FVector Ear;
 	const bool bEar = Listener(Ear);
+	if (bEar)
+	{
+		StepWind(DeltaTime, Ear);
+	}
 	for (TActorIterator<AWowCharacter> It(World); It; ++It)
 	{
 		const AWowCharacter* C = *It;

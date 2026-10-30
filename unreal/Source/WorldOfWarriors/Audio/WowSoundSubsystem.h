@@ -50,6 +50,9 @@ private:
 	bool Listener(FVector& Ear) const;
 	Wow::Sound::Ground GroundUnder(const AWowCharacter* C) const;
 	int32 NextTake() { return static_cast<int32>(Rng.Next() & 0x7fffffff); }
+	// The wind's loop round the listener (scenes/range/ambience.gd): louder in a gale and a storm,
+	// muffled under a roof and inside walls (looked at four times a second).
+	void StepWind(float DeltaTime, const FVector& Ear);
 
 	UPROPERTY()
 	TObjectPtr<UWowSoundSet> Set;
@@ -64,5 +67,10 @@ private:
 	static constexpr double HearSteps = 35.0;
 
 	TMap<FName, int32> Counts;
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> WindLoop;
+	double PlaceLeft = 0.0;
+	double PlaceTarget = 0.0;
+	double Enclosure = 0.0;
 	Wow::Math::Random Rng{0x736f756e64ull};
 };

@@ -416,6 +416,10 @@ public:
 	double HpNow = 100.0;
 	double HealedTo = -1.0;  // set on the tick a bandage or kit finishes: the new health
 	double AimFactor = 1.0;  // the shooter's steadiness (Vitals::AimFactor), on every weapon's cone
+	// The body's wounds (the server's, each step): a bandage is worth using to stop a bleeding even
+	// at full health, a first-aid kit to mend a hurt limb.
+	bool bBleeding = false;
+	bool bLimbHurt = false;
 	double Cook = 0.0;       // seconds cooking (0 none; -1 the button must be released first)
 	double ThrowLeft = 0.0;
 

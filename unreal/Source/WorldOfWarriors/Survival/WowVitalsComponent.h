@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Rules/WowTraining.h"
+#include "Rules/WowWounds.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowJobs.h"
 #include "Rules/WowLife.h"
@@ -71,11 +72,22 @@ struct FWowProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	bool bOverloaded = false;
 
+	// Wounds (Wow::Wounds): bleeding, a hurt leg (a limp), a hurt arm (the aim shakes).
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bBleeding = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bLegWound = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bArmWound = false;
+
 	bool operator==(const FWowProgress& O) const
 	{
 		return Level == O.Level && Xp == O.Xp && XpNext == O.XpNext && FreePoints == O.FreePoints && Age == O.Age
 			&& Proficiency == O.Proficiency && Attributes == O.Attributes && Skills == O.Skills && LoadKg == O.LoadKg
-			&& CarryKg == O.CarryKg && bOverloaded == O.bOverloaded;
+			&& CarryKg == O.CarryKg && bOverloaded == O.bOverloaded
+			&& bBleeding == O.bBleeding && bLegWound == O.bLegWound && bArmWound == O.bArmWound;
 	}
 };
 
@@ -124,7 +136,12 @@ public:
 	void SetCharacter(const Wow::Character& InSheet);
 	// Server: damage from a weapon (armour takes its share) or not (the zone, falling, hunger).
 	// Returns true when it killed.
-	bool ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With);
+	// `bArmoured` false: the vest and the helmet do not cover where it struck (a limb).
+	// `bReact` false: a bot hurt by it does not take it for a new attack (bleeding: the wound's, not
+	// a shot's, though the one who opened it is credited).
+	bool ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With, bool bArmoured = true, bool bReact = true);
+	// The damage the last ApplyDamage let through (after the armour).
+	double LastThrough() const { return LastDamageThrough; }
 	// Server: a bandage or a kit finished: health up to `To` (never down).
 	void HealTo(float To);
 	// Server: armour put on (condition 0..100).
@@ -216,6 +233,12 @@ public:
 
 	// The character sheet (the owner's copy).
 	const FWowProgress& GetProgress() const { return Progress; }
+	// Server: a bullet's hit of `Damage` (what got through the armour) landed in `Zone` (after
+	// ApplyDamage, the body alive): the bleeding it opens, the limb it hurts (Wow::Wounds); `By`
+	// is credited if the body bleeds out.
+	void Wound(Wow::Wounds::Zone Zone, double Damage, AController* By = nullptr, FName With = NAME_None);
+	// Server: a bandage (stops the bleeding) or a first-aid kit (stops it, mends the limbs) used.
+	void Treated(bool bKit);
 	// Server: what the guns, rounds, throwables and kits weigh now (Loadout::WeightKg); the armour
 	// worn is added here. Counted in the carry load.
 	void SetWeaponsKg(double Kg) { WeaponsKg = FMath::IsFinite(Kg) ? FMath::Max(0.0, Kg) : 0.0; }
@@ -339,6 +362,12 @@ private:
 	Wow::Training::Meters Meters;
 	double AimedHitAt = -100.0;
 	double SpentAt = -100.0;
+	double LastDamageThrough = 0.0;
+	// Who opened the wounds last and when: a bleed-out is theirs (within WoundCredit seconds).
+	TWeakObjectPtr<AController> WoundedBy;
+	FName WoundedWith;
+	double WoundedAt = -1000.0;
+	static constexpr double WoundCredit = 180.0;
 	double WeaponsKg = 0.0;
 	// The world day the body's age was last brought up to.
 	int32 AgedDay = -1;

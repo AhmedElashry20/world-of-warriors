@@ -946,6 +946,9 @@ FString AWowLifeGameMode::LifeText(const FKeep& K, int32 Today)
 	S.FlaskMl = FMath::Max(0.0, K.FlaskMl);
 	S.Vest = FMath::Max(0.f, K.Vest);
 	S.Helmet = FMath::Max(0.f, K.Helmet);
+	S.BleedRate = FMath::IsFinite(K.BleedRate) ? FMath::Max(0.0, K.BleedRate) : 0.0;
+	S.bLegWound = K.bLegWound;
+	S.bArmWound = K.bArmWound;
 	S.bKit = K.Kit.IsSet();
 	if (S.bKit)
 	{
@@ -994,6 +997,9 @@ bool AWowLifeGameMode::ReadLife(const FString& Text, FKeep& K)
 	K.FlaskMl = S.FlaskMl;
 	K.Vest = static_cast<float>(S.Vest);
 	K.Helmet = static_cast<float>(S.Helmet);
+	K.BleedRate = S.BleedRate;
+	K.bLegWound = S.bLegWound;
+	K.bArmWound = S.bArmWound;
 	K.Kit.Reset();
 	if (S.bKit)
 	{
@@ -1692,6 +1698,9 @@ void AWowLifeGameMode::KeepBody(const FString& Key, const FString& CharacterId, 
 	K.Fatigue = Now.Fatigue;
 	K.Hunger = Now.Hunger;
 	K.Thirst = Now.Thirst;
+	K.BleedRate = Now.BleedRate;
+	K.bLegWound = Now.bLegWound;
+	K.bArmWound = Now.bArmWound;
 	if (UWowWeaponComponent* W = Body->GetWeapon())
 	{
 		if (const Wow::Loadout* L = W->GetLoadout())
@@ -1751,6 +1760,10 @@ void AWowLifeGameMode::ApplyKeep(const FKeep& K, AWowCharacter* Soldier, bool bS
 		Sheet.Fatigue = K.Fatigue;
 		Sheet.Hunger = K.Hunger;
 		Sheet.Thirst = K.Thirst;
+		// Its wounds too (no healing by reconnecting).
+		Sheet.BleedRate = FMath::Clamp(K.BleedRate, 0.0, Soldier->Rules().BleedMax);
+		Sheet.bLegWound = K.bLegWound;
+		Sheet.bArmWound = K.bArmWound;
 	}
 	V->SetArmour(K.Vest, K.Helmet);
 	V->SetDaily(K.Daily, K.TakenToday, K.TakenDay);

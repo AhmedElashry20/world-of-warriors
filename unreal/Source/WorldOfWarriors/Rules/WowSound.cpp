@@ -172,4 +172,21 @@ bool NearMiss(const Vec3& From, const Vec3& To, const Vec3& Ear, Vec3& Where)
 	return T > 0.05 && T < 0.999 && (Where - Ear).Length() < CrackWithin;
 }
 
+double EnclosureOf(bool bRoof, int WallsHit)
+{
+	if (!bRoof)
+	{
+		return 0.0;
+	}
+	return WallsHit >= WallsRound ? 1.0 : 0.35;
+}
+
+double WindDb(double Enclosure, double Strength, double Dust)
+{
+	const double E = std::isfinite(Enclosure) ? std::min(std::max(Enclosure, 0.0), 1.0) : 0.0;
+	const double S = std::isfinite(Strength) ? std::min(std::max(Strength, 0.0), 1.0) : 0.0;
+	const double D = std::isfinite(Dust) ? std::min(std::max(Dust, 0.0), 1.0) : 0.0;
+	return (-8.0 + (-20.0 + 8.0) * E) + (-6.0 + 8.0 * S) + 4.0 * D;
+}
+
 }  // namespace Wow::Sound

@@ -310,6 +310,16 @@ void AWowBotController::Tick(float DeltaSeconds)
 	Frame.Pitch = static_cast<float>(View.Pitch);
 	Frame.Buttons = (I.bFire ? Wow::Input::Fire : 0u) | (I.bAim ? Wow::Input::Aim : 0u) | (I.bReload ? Wow::Input::Reload : 0u)
 		| (I.bCrouch ? Wow::Input::Crouch : 0u) | (I.bSprint && !I.bFire ? Wow::Input::Sprint : 0u);
+	// Bleeding or a limb hurt, and not in a fight: it treats itself (a player's button; the
+	// loadout picks the bandage or the kit). Sprinting would stop it.
+	// (Only when a bandage or a kit would be used, or one is in use; never fighting or falling back.)
+	const UWowWeaponComponent* Kitbag = Me->GetWeapon();
+	const Wow::Loadout* Meds = Kitbag ? Kitbag->GetLoadout() : nullptr;
+	if (Meds && I.Mode != Wow::Ai::State::Combat && I.Mode != Wow::Ai::State::Retreat && !I.bFire
+		&& (Meds->HealLeft > 0.0 || !Meds->HealChoice().empty()))
+	{
+		Frame.Buttons = (Frame.Buttons & ~(Wow::Input::Sprint | Wow::Input::Fire | Wow::Input::Aim)) | Wow::Input::Heal;
+	}
 	if (bThrowing)
 	{
 		// Held while cooking; the releasing frame lets go (still aimed), and the grenade flies.

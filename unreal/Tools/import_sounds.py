@@ -3,7 +3,7 @@
 Run it once inside the Unreal editor (Tools > Execute Python Script..., or the Output Log's Python
 console: `py "<repo>/unreal/Tools/import_sounds.py"`), with the Python Editor Script Plugin on.
 
-- Reads assets/audio/{weapons,footsteps,world} at the repository's root (the same files the test bed
+- Reads assets/audio/{weapons,footsteps,world,ambience} at the repository's root (the same files the test bed
   plays, with their licences in docs/ASSETS.md and the LICENSE files in each folder). Nothing is
   downloaded; no new sound comes in here.
 - Imports each one as a Sound Wave under /Game/Audio/<folder>/ with the name the rules use
@@ -25,7 +25,9 @@ import pathlib
 import unreal
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FOLDERS = {"weapons": "Weapons", "footsteps": "Footsteps", "world": "World"}
+FOLDERS = {"weapons": "Weapons", "footsteps": "Footsteps", "world": "World", "ambience": "Ambience"}
+# Loops (played over and over, seamless: made so by tools/audio/make_ambience.py).
+LOOPING = {"ambience"}
 DEST = "/Game/Audio"
 EXTENSIONS = (".wav", ".ogg")
 # Metres (the attenuation works in cm) out to which each kind is heard.
@@ -53,6 +55,9 @@ def import_folder(sub: str, target: str) -> tuple[dict[str, unreal.Object], list
     for name in names:
         asset = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem).load_asset(f"{DEST}/{target}/{name}")
         if asset:
+            if sub in LOOPING:
+                asset.set_editor_property("looping", True)
+                unreal.get_editor_subsystem(unreal.EditorAssetSubsystem).save_loaded_asset(asset)
             found[name] = asset
         else:
             failed.append(f"{sub}/{name}")

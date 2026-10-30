@@ -89,4 +89,18 @@ Cue HitCue(bool bHead, bool bKilled);
 // travelled a little first, and not end at the ear); `Where` the closest point on its way.
 bool NearMiss(const Vec3& From, const Vec3& To, const Vec3& Ear, Vec3& Where);
 
+// The place round the listener (scenes/range/ambience.gd): open (no roof over it), covered (a
+// roof, open sides: a souq), inside (a roof and walls nearly all round: WallsRound of WallRays rays
+// meet a wall). Its enclosure: 0, 0.35, 1.
+constexpr double RoofRay = 10.0;       // metres up for a roof
+constexpr double WallRay = 12.5;       // metres round for a wall
+constexpr int WallRays = 8;
+constexpr int WallsRound = 7;
+constexpr double WallHeights[2] = {-0.7, 1.0};  // from the eye: under sills, over lintels
+constexpr double PlaceEvery = 0.25;    // seconds between looks
+double EnclosureOf(bool bRoof, int WallsHit);
+// The wind's loop (dB): -8 in the open as the test bed, -20 heard through walls; quieter in a calm
+// (-6 dB), louder in a gale (+2 dB) and a sandstorm (+4 dB more). `Strength` Wind::Strength 0..1.
+double WindDb(double Enclosure, double Strength, double Dust);
+
 }  // namespace Wow::Sound

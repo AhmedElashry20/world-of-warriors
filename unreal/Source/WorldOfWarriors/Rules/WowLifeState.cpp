@@ -132,6 +132,7 @@ std::string Write(const State& S)
 	O << "v=" << Version << "\n";
 	O << "health=" << Num(S.Health) << "\nfatigue=" << Num(S.Fatigue) << "\nhunger=" << Num(S.Hunger) << "\nthirst=" << Num(S.Thirst)
 	  << "\nflask=" << Num(S.FlaskMl) << "\nvest=" << Num(S.Vest) << "\nhelmet=" << Num(S.Helmet) << "\n";
+	O << "bleed=" << Num(S.BleedRate) << "\nleg=" << (S.bLegWound ? 1 : 0) << "\narm=" << (S.bArmWound ? 1 : 0) << "\n";
 	if (S.bKit)
 	{
 		const Loadout::Kit& K = S.Kit;
@@ -216,6 +217,28 @@ bool Read(const std::string& Text, State& Out)
 		{
 			return false;
 		}
+	}
+	// Wounds: optional (an older text has none); present, they must read.
+	if (Get("bleed", V) && !ToDouble(V, 0.0, 100.0, S.BleedRate))
+	{
+		return false;
+	}
+	int Flag = 0;
+	if (Get("leg", V))
+	{
+		if (!ToInt(V, 0, 1, Flag))
+		{
+			return false;
+		}
+		S.bLegWound = Flag == 1;
+	}
+	if (Get("arm", V))
+	{
+		if (!ToInt(V, 0, 1, Flag))
+		{
+			return false;
+		}
+		S.bArmWound = Flag == 1;
 	}
 	if (Get("kit", V))
 	{

@@ -171,6 +171,9 @@ weather.dusty,Dust in the air
 weather.storm,"Sandstorm: you see less, and so do they"
 weather.storm_coming,A sandstorm in {n} min
 hud.overloaded,Overloaded: you move slower
+hud.bleeding,Bleeding: bind it with a bandage
+hud.leg_wound,Leg hurt: a first-aid kit mends it
+hud.arm_wound,Arm hurt: your aim shakes until a first-aid kit
 hud.uphill,uphill
 hud.downhill,downhill
 unit.kmh,km/h

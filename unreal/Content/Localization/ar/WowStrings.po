@@ -691,6 +691,18 @@ msgctxt "WowStrings,hud.overloaded"
 msgid "Overloaded: you move slower"
 msgstr "حمل زائد: حركتك أبطأ"
 
+msgctxt "WowStrings,hud.bleeding"
+msgid "Bleeding: bind it with a bandage"
+msgstr "نزيف: اربطه بضمادة"
+
+msgctxt "WowStrings,hud.leg_wound"
+msgid "Leg hurt: a first-aid kit mends it"
+msgstr "ساق مصابة: حقيبة الإسعاف تعالجها"
+
+msgctxt "WowStrings,hud.arm_wound"
+msgid "Arm hurt: your aim shakes until a first-aid kit"
+msgstr "ذراع مصابة: تصويبك يرتجف حتى حقيبة الإسعاف"
+
 msgctxt "WowStrings,hud.uphill"
 msgid "uphill"
 msgstr "صعود"

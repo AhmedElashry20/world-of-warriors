@@ -30,6 +30,10 @@ struct State
 	double FlaskMl = 0.0;
 	double Vest = 0.0;
 	double Helmet = 0.0;
+	// Wounds (optional keys: a text without them reads as none).
+	double BleedRate = 0.0;
+	bool bLegWound = false;
+	bool bArmWound = false;
 	bool bKit = false;
 	Loadout::Kit Kit;
 	std::map<std::string, int> Daily;   // source -> day last taken

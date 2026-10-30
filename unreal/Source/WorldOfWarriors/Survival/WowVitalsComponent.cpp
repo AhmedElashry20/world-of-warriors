@@ -116,7 +116,7 @@ double UWowVitalsComponent::AimFactor() const
 	{
 		// From the same float numbers the owner is sent (Publish), so both land on the same step.
 		return bHasSheet ? Wow::Vitals::AimFactor(static_cast<float>(Sheet.Skill(Wow::Skill::Marksmanship)),
-			static_cast<float>(Sheet.Attr(Wow::Attr::Reflexes)), static_cast<float>(Sheet.Fatigue), B) : 1.0;
+			static_cast<float>(Sheet.Attr(Wow::Attr::Reflexes)), static_cast<float>(Sheet.Fatigue), B) * Wow::Wounds::AimFactor(Sheet, B) : 1.0;
 	}
 	const int32 Marks = static_cast<int32>(Wow::Skill::Marksmanship);
 	const int32 Quick = static_cast<int32>(Wow::Attr::Reflexes);
@@ -124,7 +124,9 @@ double UWowVitalsComponent::AimFactor() const
 	{
 		return 1.0;
 	}
-	return Wow::Vitals::AimFactor(Progress.Skills[Marks], Progress.Attributes[Quick], Fatigue, B);
+	Wow::Character Arm;
+	Arm.bArmWound = Progress.bArmWound;
+	return Wow::Vitals::AimFactor(Progress.Skills[Marks], Progress.Attributes[Quick], Fatigue, B) * Wow::Wounds::AimFactor(Arm, B);
 }
 
 float UWowVitalsComponent::SpeedFactor() const
@@ -133,8 +135,9 @@ float UWowVitalsComponent::SpeedFactor() const
 		* (Wow::Vitals::IsOverloaded(Sheet, Rules()) ? 1.0 - Rules().OverloadSpeedPenalty : 1.0)) : 1.f;
 }
 
-bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With)
+bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With, bool bArmoured, bool bReact)
 {
+	LastDamageThrough = 0.0;
 	if (!GetOwner()->HasAuthority() || Amount <= 0.f || Sheet.Health <= 0.0)
 	{
 		return false;
@@ -145,12 +148,13 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		bSleeping = false;
 		Toast(TEXT("toast.woken"));
 	}
-	const double Through = Armour.Absorb(Amount, bHead, bFromWeapon);
+	const double Through = bArmoured ? Armour.Absorb(Amount, bHead, bFromWeapon) : static_cast<double>(Amount);
+	LastDamageThrough = Through;
 	Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
 	Publish();
 	// A bot that is hit knows where it came from, and its morale falls (an attack, not the water,
 	// the circle or hunger).
-	if (const AWowCharacter* Mine = (bFromWeapon || Instigator) ? Cast<AWowCharacter>(GetOwner()) : nullptr)
+	if (const AWowCharacter* Mine = bReact && (bFromWeapon || Instigator) ? Cast<AWowCharacter>(GetOwner()) : nullptr)
 	{
 		if (AWowBotController* Bot = Cast<AWowBotController>(Mine->GetController()))
 		{
@@ -261,6 +265,18 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		Body.Strain(Sheet, Effort, DeltaTime, B);
 	}
 	Body.Tick(Sheet, DeltaTime, bResting || bSleeping, B, Wow::Needs::RegenFactor(Sheet, B) / Effort);
+	// Bleeding: health lost until a bandage or a kit (it can kill).
+	// A bleed-out is the one who opened the wound's (recently), with their weapon.
+	const double Lost = Wow::Wounds::Bleed(Sheet, DeltaTime, B);
+	if (Lost > 0.0)
+	{
+		const bool bCredit = WoundedBy.IsValid() && GetWorld()->GetTimeSeconds() - WoundedAt <= WoundCredit;
+		if (ApplyDamage(static_cast<float>(Lost), false, false, bCredit ? WoundedBy.Get() : nullptr,
+				bCredit && !WoundedWith.IsNone() ? WoundedWith : FName(TEXT("bleeding")), false, false))
+		{
+			return;
+		}
+	}
 	// Training as the body goes: metres sprinted, hard going marched (Wow::Training::Meters).
 	if (Move && Move->IsMovingOnGround() && !bSleeping && !bSwimming)
 	{
@@ -347,6 +363,9 @@ void UWowVitalsComponent::Publish()
 	Progress.LoadKg = FMath::RoundToFloat(static_cast<float>(Wow::Vitals::LoadKg(Sheet)) * 10.f) / 10.f;
 	Progress.CarryKg = static_cast<float>(Wow::Vitals::CarryCapacity(Sheet, B));
 	Progress.bOverloaded = Wow::Vitals::IsOverloaded(Sheet, B);
+	Progress.bBleeding = Sheet.BleedRate > 0.0;
+	Progress.bLegWound = Sheet.bLegWound;
+	Progress.bArmWound = Sheet.bArmWound;
 	Progress.Attributes.SetNum(static_cast<int32>(Sheet.Attrs.size()));
 	for (int32 I = 0; I < Progress.Attributes.Num(); ++I)
 	{
@@ -433,6 +452,42 @@ void UWowVitalsComponent::Train(const FString& Activity, double Intensity)
 	{
 		Mode->OnTrained(C, Activity, Intensity, Day, R, Sheet);
 	}
+}
+
+void UWowVitalsComponent::Wound(Wow::Wounds::Zone Zone, double Damage, AController* By, FName With)
+{
+	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0)
+	{
+		return;
+	}
+	Wow::Wounds::OnHit(Sheet, Zone, Damage, Rules());
+	// A hit that wounds (even at the most a body bleeds) makes its shooter the one credited.
+	if (Sheet.BleedRate > 0.0 && Zone != Wow::Wounds::Zone::Head && Damage >= Rules().BleedFrom)
+	{
+		WoundedBy = By;
+		WoundedWith = With;
+		WoundedAt = GetWorld()->GetTimeSeconds();
+	}
+	Publish();
+}
+
+void UWowVitalsComponent::Treated(bool bKit)
+{
+	if (!GetOwner()->HasAuthority() || !bHasSheet)
+	{
+		return;
+	}
+	if (bKit)
+	{
+		Wow::Wounds::Mend(Sheet);
+	}
+	else
+	{
+		Wow::Wounds::Bandage(Sheet);
+	}
+	WoundedBy.Reset();
+	WoundedWith = NAME_None;
+	Publish();
 }
 
 void UWowVitalsComponent::TrainAimedHit()

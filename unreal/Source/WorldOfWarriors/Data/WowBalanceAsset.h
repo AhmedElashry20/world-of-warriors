@@ -387,6 +387,39 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
 	float WeatherStormFog = 0.06f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float WoundArmDamage = 0.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float WoundLegDamage = 0.85f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float BleedFrom = 10.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float LimbFrom = 15.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float BleedTorso = 0.25f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float BleedLimb = 0.18f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float BleedMax = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float BleedClotsBelow = 0.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float BleedClotPerSec = 0.002f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float WoundLegSpeed = 0.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
+	float WoundArmAim = 1.3f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reflexes over the base, at full fatigue, the fatigue's steps.")
 	float AimSkillSpan = 0.5f;
 

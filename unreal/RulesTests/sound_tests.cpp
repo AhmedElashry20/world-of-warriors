@@ -105,3 +105,15 @@ TEST(sound_shots_and_cracks)
 	Eq(CrackKey(0), "crack_1", "cracks 1-3");
 	Eq(CrackKey(5), "crack_3", "wrapped");
 }
+
+TEST(sound_wind_and_the_place)
+{
+	Near(EnclosureOf(false, 8), 0.0, "no roof: open, whatever the walls");
+	Near(EnclosureOf(true, 3), 0.35, "a roof and open sides: covered");
+	Near(EnclosureOf(true, WallsRound), 1.0, "a roof and walls round: inside");
+	Near(WindDb(0.0, 0.75, 0.0), -8.0, "the open in a fair wind: the test bed's -8 dB");
+	Check(WindDb(1.0, 0.75, 0.0) < WindDb(0.35, 0.75, 0.0) && WindDb(0.35, 0.75, 0.0) < WindDb(0.0, 0.75, 0.0), "walls muffle it");
+	Check(WindDb(0.0, 0.0, 0.0) < WindDb(0.0, 1.0, 0.0), "a gale is louder than a calm");
+	Near(WindDb(0.0, 1.0, 1.0) - WindDb(0.0, 1.0, 0.0), 4.0, "a sandstorm louder still");
+	Check(std::isfinite(WindDb(std::nan(""), std::nan(""), std::nan(""))), "no numbers: a number");
+}

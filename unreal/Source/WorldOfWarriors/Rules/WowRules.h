@@ -200,6 +200,20 @@ struct Balance
 	double WeatherStormWind = 14.0;
 	double WeatherStormThirst = 1.3;
 	double WeatherStormFog = 0.06;
+	// Wounds (Wow::Wounds): the share of damage an arm, a leg takes; a hit this hard opens a wound
+	// that bleeds (health a second: the torso's, a limb's; at most), one this hard hurts the limb;
+	// a wound bleeding this little or less clots, this fast; a hurt leg's speed, a hurt arm's cone.
+	double WoundArmDamage = 0.8;
+	double WoundLegDamage = 0.85;
+	double BleedFrom = 10.0;
+	double LimbFrom = 15.0;
+	double BleedTorso = 0.25;
+	double BleedLimb = 0.18;
+	double BleedMax = 1.5;
+	double BleedClotsBelow = 0.2;
+	double BleedClotPerSec = 0.002;
+	double WoundLegSpeed = 0.8;
+	double WoundArmAim = 1.3;
 	// Aim (Vitals::AimFactor): the cone from Marksmanship 0 to 100 (1.25 .. 0.75), per point of
 	// Reflexes over the base, at full fatigue, the fatigue's steps.
 	double AimSkillSpan = 0.5;
@@ -261,6 +275,10 @@ struct Character
 	// The guns, rounds, throwables, kits and armour carried (Loadout::WeightKg, Armour::WeightKg),
 	// counted in the load.
 	double GearKg = 0.0;
+	// Wounds (Wow::Wounds): health lost a second to bleeding; a hurt leg (a limp), a hurt arm.
+	double BleedRate = 0.0;
+	bool bLegWound = false;
+	bool bArmWound = false;
 	struct Practice
 	{
 		int Day = -1;

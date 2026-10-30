@@ -419,3 +419,11 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - The carry load counts the gear (CLAUDE.md section 4: capacity 20 + 1.5 × Strength kg, −35% speed over it): each weapon by its class and its rounds (`data/weapons/weights.json`: an assault rifle 3.6 kg and 12 g a round, a light machine gun 7.8 kg, a pistol 0.9 kg ...), grenades 0.45, a smoke 0.5, a flash 0.4, a bandage 0.05, a first-aid kit 0.4, a vest 6 (a carrier with light plates), a helmet 1.4. A usual start (rifle, pistol, throwables, bandages, vest and helmet, clothes, flask, food) is about 20 kg against 27.5–29 kg: a heavy parcel or a second big gun now slows a soldier. The first long gun with no rounds left is not counted (a stripped start carries none); a second one always is.
 - Walking over loot takes nothing that would overload the body (USE still takes it). The HUD says when the body is overloaded; the sheet shows load / capacity.
 - Reflexes shorten the fist's cooldown (`Vitals::StrikeTimeFactor`), Agility sets the jump's height (`Vitals::JumpFactor`), as the test bed's numbers.
+
+## 2026-10-31 — Wounds: limbs, bleeding, a limp, a shaking arm
+
+- A body hit is in the torso, an arm or a leg (the head stays the weapon's headshot): below the hips a leg; round the side within 35° of it an arm (the outer edges from the front, most of the flank from the side, as a real body); else the torso. An arm takes 80% of the damage, a leg 85%; only the torso and head are armoured (vest, helmet).
+- A hit of 10 or more (through the armour) opens a bleeding wound: 0.25 health a second in the torso, 0.18 in a limb, at most 1.5; one bleeding 0.2 or less clots slowly (0.002 a second), a worse one bleeds until bound. A bleeding body does not heal by itself. A hit of 15 or more in a leg hurts the leg (80% speed: a limp), in an arm the arm (a 30% wider cone), until a first-aid kit.
+- A bandage stops the bleeding (and is used for it even at full health); a kit stops it and mends the limbs. Bots treat themselves when not fighting or falling back.
+- A bleed-out is credited to whoever last wounded the body (within 3 minutes, cleared by a treatment), so the kill and the score are theirs.
+- Wounds travel with a Life character (`Wow::LifeSave` keys bleed, leg, arm; a text without them reads as none) and through a logout.

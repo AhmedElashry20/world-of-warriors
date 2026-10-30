@@ -168,6 +168,17 @@ namespace
 			{
 				Line = FText::Format(INVTEXT("{0}   {1} {2}%"), Line, Str(TEXT("item.vest")), FText::AsNumber(FMath::RoundToInt(V->GetVest())));
 			}
+			// Wounds (the owner's sheet): what to treat and with what.
+			const FWowProgress& P = V->GetProgress();
+			const TCHAR* Wounds[] = {P.bBleeding ? TEXT("hud.bleeding") : nullptr, P.bLegWound ? TEXT("hud.leg_wound") : nullptr,
+				P.bArmWound ? TEXT("hud.arm_wound") : nullptr};
+			for (const TCHAR* Key : Wounds)
+			{
+				if (Key)
+				{
+					Line = FText::Format(INVTEXT("{0}\n{1}"), Line, Str(Key));
+				}
+			}
 			return Line;
 		}
 

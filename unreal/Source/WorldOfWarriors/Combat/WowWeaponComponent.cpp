@@ -8,6 +8,7 @@
 #include "Core/WowConvert.h"
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
+#include "Rules/WowWounds.h"
 #include "Survival/WowAnimal.h"
 #include "World/WowTownsfolk.h"
 #include "Engine/World.h"
@@ -303,6 +304,8 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		Loadout->HpNow = V->GetHealth();
 		Loadout->AimFactor = V->AimFactor();
 		V->SetWeaponsKg(Loadout->WeightKg());
+		Loadout->bBleeding = V->GetSheet().BleedRate > 0.0;
+		Loadout->bLimbHurt = V->GetSheet().bLegWound || V->GetSheet().bArmWound;
 	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
 	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with
@@ -367,6 +370,8 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		if (UWowVitalsComponent* V = S->GetVitals())
 		{
 			V->HealTo(static_cast<float>(Loadout->HealedTo));
+			// A bandage stops a bleeding; a kit mends the limbs too.
+			V->Treated(Out.Healed == "kit");
 		}
 	}
 	if (Out.Throw >= 0.0)
@@ -413,6 +418,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 	const Wow::Vec3 D = WowConvert::DirToRules(Dir);
 	AWowCharacter* Victim = nullptr;
 	Wow::Hit Best;
+	Wow::Pose BestPose;
 	for (TActorIterator<AWowCharacter> It(World); It; ++It)
 	{
 		AWowCharacter* Other = *It;
@@ -430,6 +436,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 		if (H.bHit && (!Best.bHit || H.Dist < Best.Dist))
 		{
 			Best = H;
+			BestPose = P;
 			Victim = Other;
 		}
 	}
@@ -478,10 +485,19 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 		{
 			// Asked before the shot lands (a killing shot trains too).
 			const bool bTrains = Mode && Mode->IsTrainingTarget(Shooter->GetController(), Victim);
+			// Where on the body (Wow::Wounds): a limb takes less; a hard hit bleeds or hurts the limb.
+			const Wow::Wounds::Zone Zone = Wow::Wounds::ZoneOf(O + D * Best.Dist, BestPose.Feet, BestPose.Stance, BestPose.Yaw, BestPose.Lean, Best.bHead);
+			const double Damage = Data.DamageAt(Best.Dist, Best.bHead) * Wow::Wounds::DamageFactor(Zone, Victim->Rules());
 			Result.bHurt = true;
 			Result.bHead = Best.bHead;
-			Result.bKilled = V->ApplyDamage(static_cast<float>(Data.DamageAt(Best.Dist, Best.bHead)), Best.bHead, true,
-				Shooter->GetController(), FName(UTF8_TO_TCHAR(Data.Id.c_str())));
+			// The vest covers the torso, the helmet the head; a limb is bare.
+			const bool bArmoured = Zone == Wow::Wounds::Zone::Torso || Zone == Wow::Wounds::Zone::Head;
+			const FName With(UTF8_TO_TCHAR(Data.Id.c_str()));
+			Result.bKilled = V->ApplyDamage(static_cast<float>(Damage), Best.bHead, true, Shooter->GetController(), With, bArmoured);
+			if (!Result.bKilled)
+			{
+				V->Wound(Zone, V->LastThrough(), Shooter->GetController(), With);
+			}
 			UWowVitalsComponent* Mine = Shooter->GetVitals();
 			if (bTrains && Mine)
 			{

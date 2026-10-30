@@ -737,15 +737,17 @@ void Loadout::ChoosePrimary(int Index)
 
 std::string Loadout::HealChoice() const
 {
-	if (HpNow >= HealCap)
+	const bool bHurt = HpNow < HealCap;
+	if (!bHurt && !bBleeding && !bLimbHurt)
 	{
 		return "";
 	}
-	if (Kits > 0 && HpNow < HealCap - HealBandage)
+	// A kit for a hurt limb or a deep loss; a bandage for the rest (it stops a bleeding too).
+	if (Kits > 0 && (bLimbHurt || HpNow < HealCap - HealBandage))
 	{
 		return "kit";
 	}
-	if (Bandages > 0)
+	if (Bandages > 0 && (bHurt || bBleeding))
 	{
 		return "bandage";
 	}

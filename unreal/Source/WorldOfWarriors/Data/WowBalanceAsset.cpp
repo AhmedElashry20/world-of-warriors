@@ -127,6 +127,17 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.WeatherStormWind = static_cast<double>(WeatherStormWind);
 	B.WeatherStormThirst = static_cast<double>(WeatherStormThirst);
 	B.WeatherStormFog = static_cast<double>(WeatherStormFog);
+	B.WoundArmDamage = static_cast<double>(WoundArmDamage);
+	B.WoundLegDamage = static_cast<double>(WoundLegDamage);
+	B.BleedFrom = static_cast<double>(BleedFrom);
+	B.LimbFrom = static_cast<double>(LimbFrom);
+	B.BleedTorso = static_cast<double>(BleedTorso);
+	B.BleedLimb = static_cast<double>(BleedLimb);
+	B.BleedMax = static_cast<double>(BleedMax);
+	B.BleedClotsBelow = static_cast<double>(BleedClotsBelow);
+	B.BleedClotPerSec = static_cast<double>(BleedClotPerSec);
+	B.WoundLegSpeed = static_cast<double>(WoundLegSpeed);
+	B.WoundArmAim = static_cast<double>(WoundArmAim);
 	B.AimSkillSpan = static_cast<double>(AimSkillSpan);
 	B.AimReflexesPerPoint = static_cast<double>(AimReflexesPerPoint);
 	B.AimFatigueMax = static_cast<double>(AimFatigueMax);

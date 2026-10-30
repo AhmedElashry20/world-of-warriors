@@ -1,5 +1,6 @@
 // World of Warriors: the game rules (see WowRules.h). Standard C++ only.
 #include "WowRules.h"
+#include "WowWounds.h"
 
 #include <algorithm>
 #include <cmath>
@@ -420,7 +421,8 @@ void Needs::TickHealth(Character& C, double Dt, const Balance& B)
 	{
 		C.Health = std::max(1.0, C.Health - Drain * Dt);
 	}
-	else if (C.Hunger > B.NeedsLowThreshold && C.Thirst > B.NeedsLowThreshold)
+	// (A bleeding body does not heal by itself: Wow::Wounds.)
+	else if (C.Hunger > B.NeedsLowThreshold && C.Thirst > B.NeedsLowThreshold && !(C.BleedRate > 0.0))
 	{
 		// Injured (at or below the threshold): natural healing stops there until a medkit (CLAUDE.md
 		// section 4). At it, not only below it: else the next tick would heal on past it.
@@ -599,7 +601,8 @@ double Vitals::SpeedFactor(const Character& C, const Balance& B)
 	{
 		F *= 1.0 - B.InjurySpeedPenalty;
 	}
-	return F;
+	// A hurt leg: a limp until a first-aid kit.
+	return F * Wounds::SpeedFactor(C, B);
 }
 
 double Vitals::InjuryThreshold(const Character& C, const Balance& B)
