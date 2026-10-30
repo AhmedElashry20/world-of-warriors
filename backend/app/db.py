@@ -1,0 +1,183 @@
+"""Database access for the API.
+
+`PsqlDatabase` runs each statement through the psql client with psql variables (`:'name'`, which
+psql quotes as a literal), so no value is ever pasted into SQL text. It needs no Python driver,
+which is why it is the one tested in the cloud session (no package index reachable there). It
+starts a process per call: fine for the first slice, too slow for load; `PsycopgDatabase` is the
+production adapter (same interface, parameterized queries, a connection pool) and the tests run it
+too wherever psycopg is installed.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from typing import Any, Protocol
+
+
+class Conflict(Exception):
+    """A save carried a stale version (someone else saved first)."""
+
+
+class Database(Protocol):
+    def ping(self) -> bool: ...
+    def create_player(self, external_id: str) -> str: ...
+    def set_banned(self, player_id: str, banned: bool, actor: str, reason: str = "") -> bool: ...
+    def create_character(self, player_id: str, name: str, attributes: dict, skills: dict) -> str | None: ...
+    def get_character(self, character_id: str) -> dict | None: ...
+    def save_character(self, character_id: str, version: int, fields: dict) -> int: ...
+    def apply_transaction(self, payload: dict, actor: str) -> dict: ...
+    def get_account(self, account_id: str) -> dict | None: ...
+    def audit(self, actor: str, action: str, result: str, detail: dict) -> None: ...
+
+
+# Each statement is a psql script; values arrive as psql variables only.
+_SQL = {
+    "ping": "SELECT 1;",
+    # (Insert-or-find without UPDATE rights: a no-op upsert would need them.)
+    "create_player": "WITH n AS (INSERT INTO players (external_id) VALUES (:'external_id') "
+                     "ON CONFLICT (external_id) DO NOTHING RETURNING id) "
+                     "SELECT id FROM n UNION ALL SELECT id FROM players WHERE external_id = :'external_id' LIMIT 1;",
+    "set_banned": "UPDATE players SET banned = (:'banned')::boolean WHERE id = (:'player_id')::uuid RETURNING id;",
+    # A character and its account, together.
+    "create_character": """
+        WITH c AS (
+            INSERT INTO characters (player_id, name, attributes, skills)
+            SELECT (:'player_id')::uuid, :'name', (:'attributes')::jsonb, (:'skills')::jsonb
+            WHERE NOT EXISTS (SELECT 1 FROM characters WHERE lower(name) = lower(:'name'))
+            RETURNING id)
+        INSERT INTO accounts (id, character_id) SELECT 'char:' || id, id FROM c RETURNING character_id;""",
+    "get_character": "SELECT row_to_json(c) FROM (SELECT id, player_id, name, attributes, skills, level, xp, version "
+                     "FROM characters WHERE id = (:'id')::uuid) c;",
+    # Optimistic lock: only the version read can be saved over.
+    "save_character": """
+        UPDATE characters SET attributes = (:'attributes')::jsonb, skills = (:'skills')::jsonb,
+               level = (:'level')::integer, xp = (:'xp')::double precision, version = version + 1, updated_at = now()
+         WHERE id = (:'id')::uuid AND version = (:'version')::integer RETURNING version;""",
+    "apply_transaction": "SELECT wow_apply_transaction((:'payload')::jsonb, :'actor');",
+    "get_account": """
+        SELECT json_build_object('id', a.id, 'balance', a.balance,
+               'items', coalesce((SELECT json_object_agg(item_id, count) FROM account_items WHERE account_id = a.id), '{}'))
+          FROM accounts a WHERE a.id = :'id';""",
+    "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
+}
+
+
+class PsqlDatabase:
+    def __init__(self, url: str, psql: str = "psql") -> None:
+        self.url = url
+        self.psql = psql
+
+    def _run(self, statement: str, /, **values: Any) -> list[str]:
+        args = [self.psql, self.url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"]
+        for key, value in values.items():
+            text = value if isinstance(value, str) else json.dumps(value)
+            if "\x00" in text:
+                raise ValueError("NUL in a value")
+            args += ["-v", f"{key}={text}"]
+        out = subprocess.run(args, input=_SQL[statement], capture_output=True, text=True, check=False)
+        if out.returncode != 0:
+            raise RuntimeError(out.stderr.strip())
+        return [line for line in out.stdout.splitlines() if line]
+
+    def ping(self) -> bool:
+        return self._run("ping") == ["1"]
+
+    def create_player(self, external_id: str) -> str:
+        return self._run("create_player", external_id=external_id)[0]
+
+    def set_banned(self, player_id: str, banned: bool, actor: str, reason: str = "") -> bool:
+        done = bool(self._run("set_banned", player_id=player_id, banned="true" if banned else "false"))
+        self.audit(actor, "admin:ban" if banned else "admin:unban", "done" if done else "not_found", {"player": player_id, "reason": reason})
+        return done
+
+    def create_character(self, player_id: str, name: str, attributes: dict, skills: dict) -> str | None:
+        try:
+            rows = self._run("create_character", player_id=player_id, name=name, attributes=attributes, skills=skills)
+        except RuntimeError as e:
+            # Two creations of one name at the same moment: the unique index stops the second.
+            if "characters_name_unique" in str(e):
+                return None
+            raise
+        return rows[0] if rows else None
+
+    def get_character(self, character_id: str) -> dict | None:
+        rows = self._run("get_character", id=character_id)
+        return json.loads(rows[0]) if rows else None
+
+    def save_character(self, character_id: str, version: int, fields: dict) -> int:
+        rows = self._run("save_character", id=character_id, version=str(version), attributes=fields["attributes"],
+                         skills=fields["skills"], level=str(fields["level"]), xp=str(fields["xp"]))
+        if not rows:
+            raise Conflict(character_id)
+        return int(rows[0])
+
+    def apply_transaction(self, payload: dict, actor: str) -> dict:
+        return json.loads(self._run("apply_transaction", payload=payload, actor=actor)[0])
+
+    def get_account(self, account_id: str) -> dict | None:
+        rows = self._run("get_account", id=account_id)
+        return json.loads(rows[0]) if rows else None
+
+    def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
+        self._run("audit", actor=actor, action=action, result=result, detail=detail)
+
+
+class PsycopgDatabase:
+    """The production adapter: psycopg 3 with a connection pool and parameterized queries."""
+
+    def __init__(self, url: str) -> None:
+        import psycopg_pool  # noqa: PLC0415 (only where installed)
+
+        self.pool = psycopg_pool.ConnectionPool(url, min_size=1, max_size=10, open=True)
+
+    def _one(self, sql: str, params: dict) -> Any:
+        import re
+
+        # The same statements: psql's :'name' becomes psycopg's %(name)s.
+        query = re.sub(r":'([a-z_]+)'", r"%(\1)s", sql)
+        with self.pool.connection() as conn, conn.cursor() as cur:
+            cur.execute(query, params)
+            row = cur.fetchone() if cur.description else None
+            return row[0] if row else None
+
+    @staticmethod
+    def _p(**values: Any) -> dict:
+        return {k: v if isinstance(v, str) else json.dumps(v) for k, v in values.items()}
+
+    def ping(self) -> bool:
+        return self._one(_SQL["ping"], {}) == 1
+
+    def create_player(self, external_id: str) -> str:
+        return str(self._one(_SQL["create_player"], self._p(external_id=external_id)))
+
+    def set_banned(self, player_id: str, banned: bool, actor: str, reason: str = "") -> bool:
+        done = self._one(_SQL["set_banned"], self._p(player_id=player_id, banned="true" if banned else "false")) is not None
+        self.audit(actor, "admin:ban" if banned else "admin:unban", "done" if done else "not_found", {"player": player_id, "reason": reason})
+        return done
+
+    def create_character(self, player_id: str, name: str, attributes: dict, skills: dict) -> str | None:
+        row = self._one(_SQL["create_character"], self._p(player_id=player_id, name=name, attributes=attributes, skills=skills))
+        return str(row) if row else None
+
+    def get_character(self, character_id: str) -> dict | None:
+        row = self._one(_SQL["get_character"], self._p(id=character_id))
+        return row if isinstance(row, dict) or row is None else json.loads(row)
+
+    def save_character(self, character_id: str, version: int, fields: dict) -> int:
+        row = self._one(_SQL["save_character"], self._p(id=character_id, version=str(version), attributes=fields["attributes"],
+                                                        skills=fields["skills"], level=str(fields["level"]), xp=str(fields["xp"])))
+        if row is None:
+            raise Conflict(character_id)
+        return int(row)
+
+    def apply_transaction(self, payload: dict, actor: str) -> dict:
+        row = self._one(_SQL["apply_transaction"], self._p(payload=payload, actor=actor))
+        return row if isinstance(row, dict) else json.loads(row)
+
+    def get_account(self, account_id: str) -> dict | None:
+        row = self._one(_SQL["get_account"], self._p(id=account_id))
+        return row if isinstance(row, dict) or row is None else json.loads(row)
+
+    def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
+        self._one(_SQL["audit"], self._p(actor=actor, action=action, result=result, detail=detail))

@@ -5708,3 +5708,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - **Combat:** reaction time and burst fire from the test bed's bot. Morale (new) falls with wounds and fallen friends and recovers slowly; low morale and under half health send the bot back.
   - **Output:** an intent (go, look, fire, aim, crouch, sprint), which the Unreal side turns into the same input frames a player sends.
 - **Tests:** `unreal/RulesTests/ai_tests.cpp`. All three builds: "87 tests, 1470 checks, 0 failed".
+
+### Oct 30 — Cloud side: the backend (`backend/`)
+
+- **Database (PostgreSQL 16):**
+  - `db/migrations/001_init.sql`: players, characters (optimistic-lock version), items, accounts, stacks, transactions and their entries, an append-only audit log;
+  - `wow_apply_transaction()`: the ledger as in WowEconomy. Unique ids with a per-id lock (two requests with one id at once: one applies, the other is a duplicate). Accounts locked in a fixed order. Totals per account applied together. CHECK constraints behind it;
+  - `002_roles.sql`: the `wow_app` role cannot change money, items, transactions or the audit log except through that function, and opens accounts only empty;
+  - `db/migrate.py`: each migration once, in one transaction.
+- **API (`app/`):**
+  - Starlette, because FastAPI could not be installed here (no package index in the cloud session); Starlette is what FastAPI runs on;
+  - v1 routes: players, characters (the game's name and attribute rules), saves with stale-version refusal, economy transactions, accounts, an admin ban with a reason (audited);
+  - bearer tokens compared in constant time, a rate limit, a 64 KB body limit, strict input checks;
+  - secrets only from the environment.
+- **Tests:** `python3 -m pytest backend/tests -q` → "20 passed in 30.77s", on a real PostgreSQL 16.15 cluster the tests start and remove. They cover:
+  - duplicates, refusals that change nothing, a refused id going through later once;
+  - 8 simultaneous requests with one id (1 applied, 7 duplicates); two players grabbing the last vest at once (one gets it);
+  - the app role denied direct UPDATE / INSERT / DELETE on money, items, transactions and the audit log;
+  - a 300-transaction randomized run that conserves money and items;
+  - the HTTP routes, including an SQL-injection attempt in an account id (refused).
+- **Not verified:** `PsycopgDatabase`, the production adapter (psycopg not installable here; the tests run it automatically where it is installed, e.g. on the Mac).
+- **Not done:** daily backups and a restore test, the identity service hookup.

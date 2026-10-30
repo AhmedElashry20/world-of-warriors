@@ -1,0 +1,247 @@
+"""World of Warriors backend API, version 1 (CLAUDE.md section 5).
+
+Who calls it: the dedicated game servers (a service token), and admins (an admin token) for the
+few audited admin actions. Game clients never call it: they talk to a game server, which decides
+everything and records it here. Money and items only ever change through
+POST /v1/economy/transactions, which applies one ledger transaction (unique id, all-or-nothing).
+
+Built on Starlette (FastAPI, the candidate in CLAUDE.md, could not be installed in the cloud
+session: no package index there; Starlette is what FastAPI runs on, so moving over later is
+mechanical). Secrets come from the environment only:
+    WOW_DATABASE_URL     the database (connect as wow_app, see db/migrations/002_roles.sql)
+    WOW_SERVICE_TOKEN    the game servers' token (32+ characters)
+    WOW_ADMIN_TOKEN      the admins' token (32+ characters; optional: no admin routes without it)
+Run: uvicorn backend.app.main:app --host 0.0.0.0 --port 8080 (behind HTTPS termination).
+"""
+
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import re
+import time
+from collections import defaultdict
+from typing import Callable
+
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from . import rules
+from .db import Conflict, Database, PsqlDatabase
+
+MAX_BODY = 64 * 1024
+MIN_TOKEN = 32
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+ACCOUNT = re.compile(r"^(char|container|shop):[A-Za-z0-9_.-]{1,60}$")
+EXTERNAL = re.compile(r"^[A-Za-z0-9_.:@|-]{1,128}$")
+KINDS = {"reward", "purchase", "sale", "trade", "loot", "drop", "death_penalty"}
+# Refusals that are the request's own fault (422) versus the state of the world (409).
+MALFORMED = {"bad_transaction", "unknown_item", "unknown_account"}
+
+
+def _error(status: int, code: str) -> JSONResponse:
+    return JSONResponse({"error": code}, status_code=status)
+
+
+class RateLimit:
+    """A token bucket per caller: `rate` requests a second, bursts up to `burst`."""
+
+    def __init__(self, rate: float, burst: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self.rate, self.burst, self.clock = rate, burst, clock
+        self.buckets: dict[str, list[float]] = defaultdict(lambda: [float(burst), clock()])
+
+    def allow(self, key: str) -> bool:
+        b = self.buckets[key]
+        now = self.clock()
+        b[0] = min(self.burst, b[0] + (now - b[1]) * self.rate)
+        b[1] = now
+        if b[0] >= 1.0:
+            b[0] -= 1.0
+            return True
+        return False
+
+
+def create_app(db: Database, service_token: str, admin_token: str = "",
+               limit: RateLimit | None = None) -> Starlette:
+    if len(service_token) < MIN_TOKEN or (admin_token and len(admin_token) < MIN_TOKEN):
+        raise ValueError("tokens must be at least 32 characters")
+    limiter = limit or RateLimit(rate=200.0, burst=400)
+
+    def caller(request: Request) -> str:
+        """'service', 'admin' or '' (refused), by the bearer token, compared in constant time."""
+        auth = request.headers.get("authorization", "")
+        token = auth[7:] if auth.startswith("Bearer ") else ""
+        if token and hmac.compare_digest(token.encode(), service_token.encode()):
+            return "service"
+        if token and admin_token and hmac.compare_digest(token.encode(), admin_token.encode()):
+            return "admin"
+        return ""
+
+    def guarded(role: str):
+        def wrap(handler):
+            async def endpoint(request: Request):
+                who = caller(request)
+                if who != role:
+                    return _error(401, "unauthorized")
+                if not limiter.allow(f"{who}:{request.client.host if request.client else '?'}"):
+                    return _error(429, "rate_limited")
+                body = None
+                if request.method in ("POST", "PUT"):
+                    raw = await request.body()
+                    if len(raw) > MAX_BODY:
+                        return _error(413, "too_large")
+                    try:
+                        body = json.loads(raw or b"null")
+                    except ValueError:
+                        return _error(400, "bad_json")
+                    if not isinstance(body, dict):
+                        return _error(400, "bad_json")
+                # The database calls block: off the event loop.
+                return await run_in_threadpool(handler, request, body)
+            return endpoint
+        return wrap
+
+    async def health(_: Request) -> JSONResponse:
+        try:
+            ok = await run_in_threadpool(db.ping)
+        except Exception:  # noqa: BLE001 (the database being down is the answer here)
+            ok = False
+        return JSONResponse({"ok": ok, "version": 1}, status_code=200 if ok else 503)
+
+    @guarded("service")
+    def create_player(_: Request, body: dict) -> JSONResponse:
+        external = body.get("external_id")
+        if not isinstance(external, str) or not EXTERNAL.match(external):
+            return _error(422, "bad_external_id")
+        return JSONResponse({"id": db.create_player(external)}, status_code=201)
+
+    @guarded("service")
+    def create_character(_: Request, body: dict) -> JSONResponse:
+        player = body.get("player_id")
+        name = body.get("name")
+        attrs = body.get("attributes")
+        if not isinstance(player, str) or not UUID.match(player):
+            return _error(422, "bad_player_id")
+        if not isinstance(name, str):
+            return _error(422, "create.err_name_chars")
+        problem = rules.validate_name(name) or rules.validate_attributes(attrs)
+        if problem:
+            return _error(422, problem)
+        attributes = {k: int(attrs[k]) for k in rules.ATTRIBUTES}
+        skills = {k: rules.SKILL_START for k in rules.SKILLS}
+        cid = db.create_character(player, rules.normalize_name(name), attributes, skills)
+        if cid is None:
+            return _error(409, "create.err_name_taken")
+        return JSONResponse({"id": cid, "account": f"char:{cid}"}, status_code=201)
+
+    @guarded("service")
+    def get_character(request: Request, _: None) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        c = db.get_character(cid)
+        return JSONResponse(c) if c else _error(404, "not_found")
+
+    @guarded("service")
+    def save_character(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        version, level, xp = body.get("version"), body.get("level"), body.get("xp")
+        attrs, skills = body.get("attributes"), body.get("skills")
+        if (not isinstance(version, int) or isinstance(version, bool) or not isinstance(level, int) or isinstance(level, bool)
+                or not 1 <= level <= 60 or not isinstance(xp, (int, float)) or isinstance(xp, bool) or not 0 <= xp < 1e12
+                or not isinstance(attrs, dict) or set(attrs) != set(rules.ATTRIBUTES)
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 20 for v in attrs.values())
+                or not isinstance(skills, dict) or set(skills) != set(rules.SKILLS)
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 100 for v in skills.values())):
+            return _error(422, "bad_character")
+        try:
+            new = db.save_character(cid, version, {"attributes": attrs, "skills": skills, "level": level, "xp": xp})
+        except Conflict:
+            return _error(409, "stale_version")
+        return JSONResponse({"version": new})
+
+    @guarded("service")
+    def apply_transaction(request: Request, body: dict) -> JSONResponse:
+        tid, kind = body.get("id"), body.get("kind")
+        if not isinstance(tid, str) or not 1 <= len(tid) <= 64 or kind not in KINDS:
+            return _error(422, "bad_transaction")
+        entries = body.get("entries", [])
+        if not isinstance(entries, list) or len(entries) > 64:
+            return _error(422, "bad_transaction")
+        clean = []
+        for e in entries:
+            if not isinstance(e, dict) or not isinstance(e.get("account"), str) or not ACCOUNT.match(e["account"]):
+                return _error(422, "bad_transaction")
+            money, count, item = e.get("money", 0), e.get("count", 0), e.get("item")
+            if (not isinstance(money, int) or isinstance(money, bool) or not isinstance(count, int) or isinstance(count, bool)
+                    or (item is not None and not isinstance(item, str))):
+                return _error(422, "bad_transaction")
+            clean.append({"account": e["account"], "money": money, "item": item, "count": count})
+        payload = {"id": tid, "kind": kind, "reason": str(body.get("reason", ""))[:200], "entries": clean}
+        if kind == "death_penalty":
+            pct, acc = body.get("penalty_percent"), body.get("penalty_account")
+            if not isinstance(pct, int) or isinstance(pct, bool) or not isinstance(acc, str) or not ACCOUNT.match(acc):
+                return _error(422, "bad_transaction")
+            payload.update(penalty_percent=pct, penalty_account=acc)
+        out = db.apply_transaction(payload, actor=f"service:{request.client.host if request.client else '?'}")
+        result = out["result"]
+        status = 200 if result in ("applied", "duplicate") else (422 if result in MALFORMED else 409)
+        return JSONResponse(out, status_code=status)
+
+    @guarded("service")
+    def get_account(request: Request, _: None) -> JSONResponse:
+        aid = request.path_params["aid"]
+        if not ACCOUNT.match(aid):
+            return _error(404, "not_found")
+        a = db.get_account(aid)
+        return JSONResponse(a) if a else _error(404, "not_found")
+
+    @guarded("admin")
+    def ban(request: Request, body: dict) -> JSONResponse:
+        pid = request.path_params["pid"]
+        banned = body.get("banned")
+        reason = body.get("reason")
+        if not UUID.match(pid) or not isinstance(banned, bool) or not isinstance(reason, str) or not reason.strip():
+            return _error(422, "bad_request")
+        done = db.set_banned(pid, banned, actor=f"admin:{request.client.host if request.client else '?'}", reason=reason.strip()[:200])
+        return JSONResponse({"done": done}, status_code=200 if done else 404)
+
+    routes = [
+        Route("/v1/health", health, methods=["GET"]),
+        Route("/v1/players", create_player, methods=["POST"]),
+        Route("/v1/characters", create_character, methods=["POST"]),
+        Route("/v1/characters/{cid}", get_character, methods=["GET"]),
+        Route("/v1/characters/{cid}", save_character, methods=["PUT"]),
+        Route("/v1/economy/transactions", apply_transaction, methods=["POST"]),
+        Route("/v1/accounts/{aid}", get_account, methods=["GET"]),
+    ]
+    if admin_token:
+        routes.append(Route("/v1/admin/players/{pid}/ban", ban, methods=["POST"]))
+    return Starlette(routes=routes)
+
+
+def _from_environment() -> Starlette:
+    url = os.environ.get("WOW_DATABASE_URL", "")
+    if not url:
+        raise RuntimeError("WOW_DATABASE_URL is not set")
+    try:
+        from .db import PsycopgDatabase
+
+        db: Database = PsycopgDatabase(url)
+    except ImportError:
+        db = PsqlDatabase(url)
+    return create_app(db, os.environ.get("WOW_SERVICE_TOKEN", ""), os.environ.get("WOW_ADMIN_TOKEN", ""))
+
+
+def __getattr__(name: str):
+    # `uvicorn backend.app.main:app` builds the app from the environment on first use (importing
+    # this module for tests needs no environment).
+    if name == "app":
+        return _from_environment()
+    raise AttributeError(name)

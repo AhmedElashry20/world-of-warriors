@@ -1,0 +1,54 @@
+# World of Warriors — backend
+
+The service the dedicated game servers record lasting things in (CLAUDE.md section 5): players,
+characters, the economy ledger, the audit log. Game clients never call it; they talk to a game
+server, which decides and records.
+
+| Path | What |
+|---|---|
+| `db/migrations/001_init.sql` | Schema (PostgreSQL 16) and `wow_apply_transaction()`, the ledger: unique transaction ids, all-or-nothing, no negatives, row locks in a fixed order, every attempt audited. Same rules as `unreal/Source/WorldOfWarriors/Rules/WowEconomy`. |
+| `db/migrations/002_roles.sql` | The `wow_app` role: reads everything, opens empty accounts, saves characters; money and items change only through the ledger function; the audit log is append-only. |
+| `db/migrate.py` | Applies the migrations in order, each once, each in one transaction (`schema_migrations`). |
+| `app/main.py` | The HTTP API, version 1 (Starlette). Bearer tokens (service, admin) compared in constant time, a rate limit, a 64 KB body limit, strict input checks. |
+| `app/db.py` | Database adapters: `PsqlDatabase` (the psql client, variables only, no SQL built from values) and `PsycopgDatabase` (production, pooled). |
+| `app/rules.py` | Name and attribute rules, the same as the game's. |
+| `tests/` | pytest over a throwaway PostgreSQL cluster (started and removed by the tests). |
+
+## API (v1)
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /v1/health` | anyone | `{"ok": true}` when the database answers |
+| `POST /v1/players` `{external_id}` | service | find or create the player for an identity-service id |
+| `POST /v1/characters` `{player_id, name, attributes}` | service | create a character (rules checked) and its account `char:<id>` |
+| `GET /v1/characters/{id}` | service | read |
+| `PUT /v1/characters/{id}` `{version, level, xp, attributes, skills}` | service | save; 409 `stale_version` if someone saved first |
+| `POST /v1/economy/transactions` | service | one ledger transaction; 200 `applied` / `duplicate`, 409 refused by the state (`insufficient_money`, ...), 422 malformed |
+| `GET /v1/accounts/{id}` | service | balance and items |
+| `POST /v1/admin/players/{id}/ban` `{banned, reason}` | admin | ban / unban, with a reason, in the audit log |
+
+## Run the tests
+
+Needs PostgreSQL 16's server programs (`initdb`, `pg_ctl`) and `psql`, Python 3.11+, and the
+requirements. The tests make their own cluster in a temporary folder on port 55433.
+
+```
+pip install -r backend/requirements.txt
+python3 -m pytest backend/tests -q
+```
+
+## Run it
+
+```
+python3 backend/db/migrate.py "postgresql://<owner>@<host>/wow"      # as the database owner
+export WOW_DATABASE_URL="postgresql://wow_app@<host>/wow"            # password via PGPASSWORD / secret manager
+export WOW_SERVICE_TOKEN=...   WOW_ADMIN_TOKEN=...                   # 32+ characters each, from the secret manager
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8080              # behind HTTPS termination
+```
+
+## Not done yet
+
+- Daily backups (`pg_dump` on a schedule, kept off the database host) and their restore test.
+- Signing in players through the identity service (Epic Online Services or equivalent): the game
+  server verifies the player's token and passes the identity id here.
+- Redis: not needed yet (CLAUDE.md: only if needed).
