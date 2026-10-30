@@ -1,24 +1,26 @@
 #include "UI/WowHUD.h"
 
-#include "Rules/WowStory.h"
-
+#include "CanvasItem.h"
 #include "Combat/WowWeaponComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
+#include "Player/WowPlayerController.h"
+#include "Rules/WowStory.h"
+#include "Styling/CoreStyle.h"
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
-#include "Player/WowPlayerController.h"
-#include "InputCoreTypes.h"
-#include "Styling/CoreStyle.h"
-#include "Survival/WowVitalsComponent.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
-#include "Widgets/SCompoundWidget.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -372,4 +374,48 @@ void AWowHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	Root.Reset();
 	Super::EndPlay(EndPlayReason);
+}
+
+void AWowHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	APlayerController* PC = PlayerOwner;
+	const APawn* Me = PC ? PC->GetPawn() : nullptr;
+	const UWorld* World = GetWorld();
+	if (!Canvas || !Me || !World)
+	{
+		return;
+	}
+	// What to point at: the story's step, else the parcel's destination.
+	TOptional<FVector> Target;
+	const AWowGameState* G = World->GetGameState<AWowGameState>();
+	if (G && G->StoryState == static_cast<int32>(Wow::Story::State::Playing) && !G->StoryObjective.IsNone())
+	{
+		Target = G->StoryTarget;
+	}
+	else if (const AWowCharacter* S = Cast<AWowCharacter>(Me))
+	{
+		const UWowVitalsComponent* V = S->GetVitals();
+		if (V && !V->GetJobTo().IsNone())
+		{
+			for (TActorIterator<AWowJobPoint> It(GetWorld()); It; ++It)
+			{
+				if (It->Point == V->GetJobTo())
+				{
+					Target = It->GetActorLocation();
+					break;
+				}
+			}
+		}
+	}
+	FVector2D Screen;
+	if (!Target.IsSet() || !PC->ProjectWorldLocationToScreen(Target.GetValue() + FVector(0.0, 0.0, 150.0), Screen, true))
+	{
+		return;
+	}
+	const int32 Metres = FMath::RoundToInt(FVector::Dist(Me->GetActorLocation(), Target.GetValue()) / 100.0);
+	FCanvasTextItem Item(Screen, FText::FromString(FString::Printf(TEXT("[ %d ]"), Metres)), GEngine->GetMediumFont(), FLinearColor(1.f, 0.85f, 0.35f));
+	Item.bCentreX = true;
+	Item.bOutlined = true;
+	Canvas->DrawItem(Item);
 }

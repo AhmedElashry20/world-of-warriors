@@ -18,6 +18,10 @@ class WORLDOFWARRIORS_API AWowHUD : public AHUD
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	// The objective's marker in the world (a story step's place, a parcel's destination): the
+	// bracketed number of metres to it, drawn on the canvas (digits only: nothing to translate; the
+	// engine font has no other glyph for sure).
+	virtual void DrawHUD() override;
 
 private:
 	TSharedPtr<SWidget> Root;

@@ -6252,3 +6252,7 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 - Unreal: `AWowTownSpot`, `AWowTownsfolk` (server ticks at 10 Hz on the level's navigation, one timestamped update replicated; clients keep the last few and draw 0.15 s behind), `AWowTownspersonView` (the look, Speed and Doing for its animation); guns and grenade blasts send them running.
 - Independent review fixed before commit: the flee spots picked by distance alone (now a first guess that avoids passing the shot), unreachable spots taken as straight runs, the height frozen at the start, a stale talking flag, interpolation timed by arrival (now by the server's time), the ground trace standing sitters on benches, the update rate, views never destroyed.
 - Tests: rules quick build `171 tests, 13560 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — An objective marker
+
+- `AWowHUD::DrawHUD`: "[ metres ]" over the story step's place (or the nearest straggler) and over a carried parcel's destination job point, when on screen. Digits only (nothing to translate; the engine font draws it). Unreal code not compiled.
