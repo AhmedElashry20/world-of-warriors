@@ -4,6 +4,7 @@ title=story.m1.title
 map=riyadh
 time=sunset
 follow=0
+xp=200
 briefing=story.m1.brief1
 briefing=story.m1.brief2
 briefing=story.m1.brief3

@@ -32,6 +32,8 @@ class Database(Protocol):
     def claim_session(self, character_id: str, server: str, ttl: int, actor: str) -> dict: ...
     def release_session(self, character_id: str, server: str) -> dict: ...
     def get_life(self, character_id: str) -> dict | None: ...
+    def story_done(self, character_id: str, mission: str, actor: str) -> dict: ...
+    def get_story(self, character_id: str) -> list: ...
     def save_life(self, character_id: str, server: str, version: int, state: str) -> dict: ...
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None: ...
 
@@ -77,6 +79,8 @@ _SQL = {
     "release_session": "SELECT wow_release_session((:'character')::uuid, :'server');",
     "get_life": "SELECT json_build_object('state', state, 'version', version) FROM character_life WHERE character_id = (:'character')::uuid;",
     "save_life": "SELECT wow_save_life((:'character')::uuid, :'server', (:'version')::integer, :'state');",
+    "story_done": "SELECT wow_story_done((:'character')::uuid, :'mission', :'actor');",
+    "get_story": "SELECT coalesce(json_agg(mission ORDER BY done_at, mission), '[]') FROM character_story WHERE character_id = (:'character')::uuid;",
     "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
 }
 
@@ -149,6 +153,13 @@ class PsqlDatabase:
     def get_life(self, character_id: str) -> dict | None:
         rows = self._run("get_life", character=character_id)
         return json.loads(rows[0]) if rows else None
+
+    def story_done(self, character_id: str, mission: str, actor: str) -> dict:
+        return json.loads(self._run("story_done", character=character_id, mission=mission, actor=actor)[0])
+
+    def get_story(self, character_id: str) -> list:
+        rows = self._run("get_story", character=character_id)
+        return json.loads(rows[0]) if rows else []
 
     def save_life(self, character_id: str, server: str, version: int, state: str) -> dict:
         return json.loads(self._run("save_life", character=character_id, server=server, version=str(int(version)), state=state)[0])
@@ -228,6 +239,14 @@ class PsycopgDatabase:
     def get_life(self, character_id: str) -> dict | None:
         row = self._one(_SQL["get_life"], self._p(character=character_id))
         return row if isinstance(row, dict) or row is None else json.loads(row)
+
+    def story_done(self, character_id: str, mission: str, actor: str) -> dict:
+        row = self._one(_SQL["story_done"], self._p(character=character_id, mission=mission, actor=actor))
+        return row if isinstance(row, dict) else json.loads(row)
+
+    def get_story(self, character_id: str) -> list:
+        row = self._one(_SQL["get_story"], {"character": character_id})
+        return row if isinstance(row, list) else json.loads(row or "[]")
 
     def save_life(self, character_id: str, server: str, version: int, state: str) -> dict:
         row = self._one(_SQL["save_life"], self._p(character=character_id, server=server, version=str(int(version)), state=state))

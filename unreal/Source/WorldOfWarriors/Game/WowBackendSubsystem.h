@@ -61,6 +61,8 @@ enum class EWowLifeSaved : uint8
 	Failed,
 };
 DECLARE_DELEGATE_TwoParams(FWowLifeSavedDone, EWowLifeSaved, int32 /*Version*/);
+// The story missions a character has done (unset: not read).
+DECLARE_DELEGATE_OneParam(FWowStoryLoaded, const TOptional<TArray<FString>>&);
 // A character's money as the backend holds it (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowMoneyLoaded, const TOptional<int64>&);
 
@@ -113,6 +115,10 @@ public:
 	void SaveLife(const FString& CharacterId, int32 Version, const FString& State, FWowLifeSavedDone Done);
 	// This server's name in the claims: the machine and the instance, the same across restarts.
 	FString ServerName() const;
+	// The story missions the character has done (backend schema 10), and recording one won (sent
+	// until the backend has it; a second time changes nothing).
+	void LoadStory(const FString& CharacterId, FWowStoryLoaded Done);
+	bool QueueStoryDone(const FString& CharacterId, const FString& Mission);
 	// The character's money (its account's balance), for showing it.
 	void LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done);
 	// Whether anything of the character's money lane is still to be delivered (its pay, purchases,

@@ -236,7 +236,8 @@ def story_files() -> dict[pathlib.Path, str]:
     for mid in order:
         d = json.loads((folder / f"{mid}.json").read_text(encoding="utf-8"))
         lines = [f"# Made by unreal/Tools/make_data.py from data/story/{mid}.json", f"id={d['id']}", f"title={d['title']}",
-                 f"map={d['map']}", f"time={d.get('time', 'noon')}", f"follow={1 if d.get('allies_follow') else 0}"]
+                 f"map={d['map']}", f"time={d.get('time', 'noon')}", f"follow={1 if d.get('allies_follow') else 0}",
+                 f"xp={d.get('xp', 0)}"]
         lines += [f"briefing={_plain(b, 'key')}" for b in d.get("briefing", [])]
         lines += [f"ally={_plain(a, 'key')}" for a in d.get("allies", [])]
         for st in d.get("steps", []):

@@ -694,4 +694,4 @@ toast.escort_unavailable,No caravan leaves now
 toast.escort_arrived_unpaid,The caravan arrived
 toast.escort_not_paid,No pay: today's escorts were already paid
 story.seconds_left,{n} s left
-story.radio,{who}: {say}
+story.radio,Radio · {who}: {say}

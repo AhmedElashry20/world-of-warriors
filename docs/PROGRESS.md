@@ -6237,3 +6237,11 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 - Independent review fixed before commit: SyncState undid the players' side every tick, story bots shared one contact id, a 5 s warmup and late place-finding put the player at a random start, the mission never ended (now it travels on), planted charges never went up, the straggler marker, an unstable hero, the score line showing, the radio's separator not localized, magic state numbers, a CRLF order file, the hold's room counting the fled.
 - Tests: rules quick build `167 tests, 13503 checks, 0 failed`. Unreal code not compiled.
 - Known: companions re-plan their way every tick while following (the test bed throttles it); a loss by overrun shows the general "Mission failed"; no story progress is saved per character yet.
+
+### 2026-10-30 (night) — Story progress and experience per character
+
+- Backend schema 10: `character_story`, `wow_story_done` (once per character, audited), `GET/POST /v1/characters/{id}/story`. Test: done once, the list in order, refusals.
+- Data: each mission has its experience (`xp` in data/story/*.json: 200, 300, 400; the `.story` text carries it; `Wow::Story::Mission::Xp`).
+- Unreal: `LoadStory` / `QueueStoryDone` (through the outbox); Story mode reads each player's missions done at login, records a win for every player's character with its experience (an event id of the mission and the character: given once), and travels on to the first mission the player has not done.
+- A new string's Arabic column must hold Arabic script (the test bed's localization test caught `story.radio`; fixed). Godot test bed: `166 tests, 5 failed assertions` (the same voice scripts as before).
+- Tests: `pytest backend/tests`: `37 passed`; rules quick build `167 tests, 13504 checks, 0 failed`. Unreal code not compiled.

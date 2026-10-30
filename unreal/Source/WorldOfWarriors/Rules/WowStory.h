@@ -74,6 +74,7 @@ public:
 	std::vector<std::string> Briefing;
 	std::vector<std::string> Allies;
 	bool bAlliesFollow = false;
+	double Xp = 0.0;  // given once per character, the first time it is won
 	std::vector<Step> Steps;
 
 	// Problems with the data (empty: sound).

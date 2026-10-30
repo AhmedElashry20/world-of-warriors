@@ -4,6 +4,7 @@ title=story.m3.title
 map=jeddah
 time=noon
 follow=1
+xp=400
 briefing=story.m3.brief1
 briefing=story.m3.brief2
 briefing=story.m3.brief3

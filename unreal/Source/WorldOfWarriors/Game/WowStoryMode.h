@@ -74,4 +74,7 @@ private:
 	// The mission's player: the first who joined (the next, once it has left).
 	TWeakObjectPtr<APlayerController> First;
 	void Finish();
+	// The missions each player's character has done (read at login), for the next mission.
+	TMap<TWeakObjectPtr<APlayerController>, TArray<FString>> DoneBy;
+	void RecordWin();
 };

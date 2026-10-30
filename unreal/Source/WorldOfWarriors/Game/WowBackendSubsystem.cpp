@@ -540,6 +540,50 @@ void UWowBackendSubsystem::SaveLife(const FString& CharacterId, int32 Version, c
 	R->ProcessRequest();
 }
 
+void UWowBackendSubsystem::LoadStory(const FString& CharacterId, FWowStoryLoaded Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		Done.ExecuteIfBound(TOptional<TArray<FString>>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/characters/") + CharacterId + TEXT("/story"));
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		TOptional<TArray<FString>> Out;
+		const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;
+		const TSharedPtr<FJsonObject> A = b200 ? FromJson(Reply->GetContentAsString()) : nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (A.IsValid() && A->TryGetArrayField(TEXT("done"), List))
+		{
+			TArray<FString> Ids;
+			for (const TSharedPtr<FJsonValue>& V : *List)
+			{
+				FString Id;
+				if (V.IsValid() && V->TryGetString(Id))
+				{
+					Ids.Add(Id);
+				}
+			}
+			Out = Ids;
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
+bool UWowBackendSubsystem::QueueStoryDone(const FString& CharacterId, const FString& Mission)
+{
+	if (!IsCharacterId(CharacterId) || Mission.IsEmpty())
+	{
+		return false;
+	}
+	const FString Id = TEXT("story:") + Mission + TEXT(":") + CharacterId;
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), Id);
+	Body->SetStringField(TEXT("mission"), Mission);
+	return QueueTransaction(Id.Left(64), ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/story"), TEXT("char:") + CharacterId);
+}
+
 void UWowBackendSubsystem::LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done)
 {
 	if (!IsEnabled() || !IsCharacterId(CharacterId))

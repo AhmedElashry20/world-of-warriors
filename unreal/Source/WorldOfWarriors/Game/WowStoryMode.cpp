@@ -2,6 +2,8 @@
 
 #include "AI/WowBotController.h"
 #include "Combat/WowWeaponComponent.h"
+#include "Engine/GameInstance.h"
+#include "Game/WowBackendSubsystem.h"
 #include "Components/SceneComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
@@ -130,6 +132,49 @@ void AWowStoryGameMode::PostLogin(APlayerController* NewPlayer)
 	if (!First.IsValid())
 	{
 		First = NewPlayer;
+	}
+	// What its character has done (the next mission is chosen from it).
+	const AWowPlayerState* PS = NewPlayer ? NewPlayer->GetPlayerState<AWowPlayerState>() : nullptr;
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (PS && Backend && !PS->CharacterId.IsEmpty())
+	{
+		TWeakObjectPtr<APlayerController> Who(NewPlayer);
+		Backend->LoadStory(PS->CharacterId, FWowStoryLoaded::CreateWeakLambda(this, [this, Who](const TOptional<TArray<FString>>& Done) {
+			if (Done.IsSet() && Who.IsValid())
+			{
+				DoneBy.Add(Who, Done.GetValue());
+			}
+		}));
+	}
+}
+
+void AWowStoryGameMode::RecordWin()
+{
+	// Each player's character: the mission done (once), and its experience (once: the event's id
+	// is the mission and the character).
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Story)
+	{
+		return;
+	}
+	const Wow::Story::Mission& M = Story->GetMission();
+	const FString Mission = UTF8_TO_TCHAR(M.Id.c_str());
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		const AWowPlayerState* PS = It->Get() ? It->Get()->GetPlayerState<AWowPlayerState>() : nullptr;
+		if (!PS || PS->CharacterId.IsEmpty())
+		{
+			continue;
+		}
+		Backend->QueueStoryDone(PS->CharacterId, Mission);
+		if (M.Xp > 0.0)
+		{
+			Backend->QueueXp((TEXT("xp:story:") + Mission + TEXT(":") + PS->CharacterId).Left(64), PS->CharacterId, M.Xp, TEXT("story:") + Mission);
+		}
+		if (TArray<FString>* Done = DoneBy.Find(It->Get()))
+		{
+			Done->AddUnique(Mission);
+		}
 	}
 }
 
@@ -348,6 +393,10 @@ void AWowStoryGameMode::Carry(const Wow::Story::Orders& O)
 		UE_LOG(LogWow, Log, TEXT("Story: %s %s"), UTF8_TO_TCHAR(Story ? Story->GetMission().Id.c_str() : ""), O.bWon ? TEXT("won") : TEXT("failed"));
 		bWon = O.bWon;
 		EndAt = GetWorld()->GetTimeSeconds() + 10.0;
+		if (bWon)
+		{
+			RecordWin();
+		}
 	}
 }
 
@@ -369,8 +418,21 @@ void AWowStoryGameMode::Finish()
 	std::string Next = M.Id;
 	if (bWon)
 	{
-		const auto It = std::find(Ids.begin(), Ids.end(), M.Id);
-		Next = It != Ids.end() && It + 1 != Ids.end() ? *(It + 1) : M.Id;
+		// The first the mission's player has not done yet (by the order), else the one after this.
+		std::vector<std::string> Done = {M.Id};
+		if (const TArray<FString>* Had = DoneBy.Find(First))
+		{
+			for (const FString& D : *Had)
+			{
+				Done.push_back(TCHAR_TO_UTF8(*D));
+			}
+			Next = Wow::Story::NextId(Ids, Done);
+		}
+		else
+		{
+			const auto It = std::find(Ids.begin(), Ids.end(), M.Id);
+			Next = It != Ids.end() && It + 1 != Ids.end() ? *(It + 1) : M.Id;
+		}
 	}
 	FString MapName = UGameplayStatics::GetCurrentLevelName(this);
 	Wow::Story::Mission NextM;

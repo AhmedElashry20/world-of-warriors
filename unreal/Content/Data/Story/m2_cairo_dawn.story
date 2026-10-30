@@ -4,6 +4,7 @@ title=story.m2.title
 map=cairo
 time=morning
 follow=1
+xp=300
 briefing=story.m2.brief1
 briefing=story.m2.brief2
 briefing=story.m2.brief3

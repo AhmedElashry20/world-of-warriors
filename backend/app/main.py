@@ -38,6 +38,7 @@ MAX_BODY = 64 * 1024
 MIN_TOKEN = 32
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 ACCOUNT = re.compile(r"^(char|container|shop):[A-Za-z0-9_.-]{1,60}$")
+MISSION = re.compile(r"^[a-z0-9_]{1,64}$")
 SERVER = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 EXTERNAL = re.compile(r"^[A-Za-z0-9_.:@|-]{1,128}$")
 KINDS = {"reward", "purchase", "sale", "trade", "loot", "drop", "death_penalty"}
@@ -224,6 +225,26 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         return JSONResponse(db.release_session(cid, server))
 
     @guarded("service")
+    def get_story(request: Request, _: None) -> JSONResponse:
+        # The story missions a character has done (schema 10).
+        cid = request.path_params["cid"]
+        if not UUID.match(cid) or db.get_character(cid) is None:
+            return _error(404, "not_found")
+        return JSONResponse({"done": db.get_story(cid)})
+
+    @guarded("service")
+    def story_done(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        mission = body.get("mission")
+        if not isinstance(mission, str) or not MISSION.match(mission):
+            return _error(422, "bad_mission")
+        out = db.story_done(cid, mission, actor=f"service:{request.client.host if request.client else '?'}")
+        status = {"done": 200, "already": 200, "unknown_character": 404}.get(out["result"], 422)
+        return JSONResponse(out, status_code=status)
+
+    @guarded("service")
     def get_life(request: Request, _: None) -> JSONResponse:
         # A Life character's state between servers (schema 9); none yet: version 0, no state.
         cid = request.path_params["cid"]
@@ -321,6 +342,8 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters/{cid}/xp", add_xp, methods=["POST"]),
         Route("/v1/characters/{cid}/session", claim_session, methods=["POST"]),
         Route("/v1/characters/{cid}/session/release", release_session, methods=["POST"]),
+        Route("/v1/characters/{cid}/story", get_story, methods=["GET"]),
+        Route("/v1/characters/{cid}/story", story_done, methods=["POST"]),
         Route("/v1/characters/{cid}/life", get_life, methods=["GET"]),
         Route("/v1/characters/{cid}/life", save_life, methods=["PUT"]),
         Route("/v1/economy/transactions", apply_transaction, methods=["POST"]),

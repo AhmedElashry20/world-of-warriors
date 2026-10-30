@@ -2784,5 +2784,5 @@ msgid "{n} s left"
 msgstr "باقٍ {n} ث"
 
 msgctxt "WowStrings,story.radio"
-msgid "{who}: {say}"
-msgstr "{who}: {say}"
+msgid "Radio · {who}: {say}"
+msgstr "لاسلكي · {who}: {say}"

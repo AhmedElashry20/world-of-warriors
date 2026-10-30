@@ -302,6 +302,14 @@ bool Parse(const std::string& Text, Mission& Out, std::string& Error)
 		{
 			M.bAlliesFollow = Val == "1";
 		}
+		else if (Key == "xp")
+		{
+			if (!Number(Val, N) || N < 0.0 || N > 100000.0)
+			{
+				return Bad("'xp' needs a number 0..100000");
+			}
+			M.Xp = N;
+		}
 		else
 		{
 			return Bad("unknown key '" + Key + "'");

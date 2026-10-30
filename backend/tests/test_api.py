@@ -387,3 +387,18 @@ def test_life_state_saved_by_the_holder_only(client):
                 {"server": "life-a", "version": 2**31, "state": ""}, {"server": "life-a", "version": 2, "state": "a\x00b"}):
         assert client.put(url, json=bad).status_code == 422
     assert client.get("/v1/characters/00000000-0000-0000-0000-000000000000/life").status_code == 404
+
+
+def test_story_missions_done_once(client):
+    # Schema 10: a mission won is recorded once; the list comes back in the order they were done.
+    _, r = create_character(client, name="Fawaz")
+    cid = r.json()["id"]
+    url = f"/v1/characters/{cid}/story"
+    assert client.get(url).json() == {"done": []}
+    assert client.post(url, json={"mission": "m1_dirah_sunset"}).json() == {"result": "done"}
+    assert client.post(url, json={"mission": "m1_dirah_sunset"}).json() == {"result": "already"}
+    assert client.post(url, json={"id": "story:m2_cairo_dawn:" + cid, "mission": "m2_cairo_dawn"}).json() == {"result": "done"}
+    assert client.get(url).json() == {"done": ["m1_dirah_sunset", "m2_cairo_dawn"]}
+    for bad in ({"mission": "../x"}, {"mission": ""}, {"mission": "M1"}, {}):
+        assert client.post(url, json=bad).status_code == 422
+    assert client.get("/v1/characters/00000000-0000-0000-0000-000000000000/story").status_code == 404

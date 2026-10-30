@@ -76,6 +76,7 @@ TEST(story_data_order_and_open)
 	Check(K == std::vector<Kind>{Kind::Goto, Kind::Clear, Kind::Hold, Kind::Extract} && M1.Map == "riyadh" && !M1.bAlliesFollow,
 		"Riyadh: reach, clear, hold, extract; Rashid's men hold the gate");
 	const Mission M2 = Load("m2_cairo_dawn");
+	Check(M1.Xp == 200.0, "the first mission's experience");
 	Check(M2.Map == "cairo" && M2.Time == "morning" && M2.bAlliesFollow && M2.Steps.size() == 5 && M2.Steps[3].K == Kind::Plant, "Cairo at dawn, a charge to set");
 	Check(NextId(O, {}) == "m1_dirah_sunset" && NextId(O, {"m1_dirah_sunset"}) == "m2_cairo_dawn" && NextId(O, O) == "m3_jeddah_noon", "the next one");
 	Check(OpenIds(O, {}) == std::vector<std::string>{"m1_dirah_sunset"} && OpenIds(O, {"m1_dirah_sunset"}).size() == 2 && OpenIds(O, O) == O, "open ones");
