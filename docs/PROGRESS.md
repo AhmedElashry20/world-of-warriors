@@ -6256,3 +6256,16 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 ### 2026-10-30 (night) — An objective marker
 
 - `AWowHUD::DrawHUD`: "[ metres ]" over the story step's place (or the nearest straggler) and over a carried parcel's destination job point, when on screen. Digits only (nothing to translate; the engine font draws it). Unreal code not compiled.
+
+### 2026-10-30 (night) — A whole-mode review of Life mode
+
+An independent review of `AWowLifeGameMode` as a whole (how the features interact), fixed:
+- A save in flight cleared a newer "save due" (a death of the body left behind after the logout's save went out): the due stays while the state differs from what was sent, and the claim is held until the latest state is saved.
+- A server whose claim lapsed while the backend was unreachable played on and, when it came back, wrote over the other server's state: past the claim's time the supplies wait and nothing is saved; a renewal that names another holder starts over like a fresh claim; a stale save is checked against the backend's text (ours: adopted; another server's: taken).
+- A gather whose id was already used here was sent again as a plain supply change: the items are taken back.
+- An older load's answer could leave a newer claim never read (the character locked, the claim held forever): the current claim is read then.
+- A rejoining character played its old kept copy before the claim answered: the kept path only while this server holds it and has read it.
+- After a refusal the claim was asked again every round trip while lanes were pending: it waits, and lanes keep a claim only while held.
+- A purchase handed to a dead body with a full stack kept more than it took; the "changed since the claim" mark was reset even when nothing started over; a death's respawn timer could replace a body started over meanwhile (`AWowGameMode::Respawn` is virtual; Life skips living bodies).
+- Known: two development guests with the same name share a key.
+Unreal code not compiled.

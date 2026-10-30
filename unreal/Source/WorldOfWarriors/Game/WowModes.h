@@ -126,6 +126,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	// A death's respawn timer: not for a body that lives again already (started over meanwhile).
+	virtual void Respawn(AController* C) override;
 	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
 	virtual void OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out) override;
 	virtual FString OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
@@ -206,6 +208,8 @@ private:
 		// text last saved (nothing new: no save).
 		int32 LifeVersion = -1;
 		int32 ClaimGen = 0;          // bumped on each fresh claim (an older load's answer is ignored)
+		bool bLastWasMine = true;    // the latest fresh claim's answer: this server held it last
+		double ClaimedAt = -1.0;     // the last claim or renewal the backend confirmed
 		bool bChangedSinceClaim = false;  // died or took an escort before the load came: keep this
 		double LoadRetry = 5.0;
 		bool bLifeLoading = false;

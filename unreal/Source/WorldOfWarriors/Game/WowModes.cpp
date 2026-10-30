@@ -584,6 +584,16 @@ void AWowLifeGameMode::PostLogin(APlayerController* NewPlayer)
 	Super::PostLogin(NewPlayer);
 }
 
+void AWowLifeGameMode::Respawn(AController* C)
+{
+	const AWowCharacter* Body = C ? Cast<AWowCharacter>(C->GetPawn()) : nullptr;
+	if (Body && Body->IsAlive())
+	{
+		return;
+	}
+	Super::Respawn(C);
+}
+
 bool AWowLifeGameMode::CanRespawn(AController* C) const
 {
 	return Cast<APlayerController>(C) != nullptr;
@@ -1000,9 +1010,18 @@ void AWowLifeGameMode::LoadLife(const FString& Key, bool bWasMine, int32 Gen)
 			return;
 		}
 		Keep->bLifeLoading = false;
-		if (!Keep->bClaimed || Gen != Keep->ClaimGen)
+		if (!Keep->bClaimed)
 		{
-			return;  // released, or claimed again since: that claim reads for itself
+			return;  // released meanwhile
+		}
+		if (Gen != Keep->ClaimGen)
+		{
+			// Claimed again since: that claim's read was held back by this one; ask it now.
+			if (Keep->LifeVersion < 0)
+			{
+				LoadLife(Key, Keep->bLastWasMine, Keep->ClaimGen);
+			}
+			return;
 		}
 		if (!Life.IsSet())
 		{
@@ -1097,17 +1116,50 @@ void AWowLifeGameMode::SaveLives()
 			case EWowLifeSaved::Saved:
 				Keep->LifeVersion = Version;
 				Keep->LastSaved = Text;
-				Keep->bSaveDue = false;
+				// Still due if it changed while this save was out (a death, a body's end).
+				Keep->bSaveDue = LifeText(*Keep, Today()) != Text;
 				break;
 			case EWowLifeSaved::Stale:
-				// A save of ours whose answer was lost (this server holds the claim: no one else saves).
-				// What is here is the newest: saved again over the version there now.
-				UE_LOG(LogTemp, Log, TEXT("Life: %s's state is at version %d (an answer lost); saving over it"), *Keep->CharacterId, Version);
-				Keep->LifeVersion = Version;
-				Keep->LastSaved.Reset();
-				Keep->SaveAt = GetWorld()->GetTimeSeconds() + 1.0;
-				Keep->bSaveDue = true;
+			{
+				// Another version there: ours whose answer was lost (then it is this very text), or
+				// another server's (this one's claim lapsed meanwhile): then that one is the newer.
+				UWowBackendSubsystem* B = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+				if (!B)
+				{
+					break;
+				}
+				Keep->bLifeLoading = true;
+				const int32 Gen = Keep->ClaimGen;
+				B->LoadLife(Keep->CharacterId, FWowLifeLoaded::CreateWeakLambda(this, [this, Key, Text, Gen](const TOptional<FWowLifeState>& Life) {
+					FKeep* K2 = Kept.Find(Key);
+					if (!K2)
+					{
+						return;
+					}
+					K2->bLifeLoading = false;
+					if (!Life.IsSet() || Gen != K2->ClaimGen)
+					{
+						K2->SaveAt = GetWorld()->GetTimeSeconds() + 5.0;
+						return;
+					}
+					if (Life->State == Text)
+					{
+						K2->LifeVersion = Life->Version;  // ours: adopted
+						K2->LastSaved = Text;
+						K2->bSaveDue = LifeText(*K2, Today()) != Text;
+						return;
+					}
+					UE_LOG(LogTemp, Warning, TEXT("Life: %s was saved by another server meanwhile; taking that"), *K2->CharacterId);
+					StartOver(Key);
+					if (FKeep* K3 = Kept.Find(Key))
+					{
+						K3->ClaimGen += 1;
+						K3->bLastWasMine = false;
+						LoadLife(Key, false, K3->ClaimGen);
+					}
+				}));
 				break;
+			}
 			case EWowLifeSaved::Refused:
 				// Malformed or unknown: trying again will not help (and must not hold the claim).
 				UE_LOG(LogTemp, Error, TEXT("Life: %s's state was refused by the backend; not saved"), *Keep->CharacterId);
@@ -1201,8 +1253,13 @@ void AWowLifeGameMode::KeepClaims()
 		}
 		// Here while its player is, or the body a logout left, or while what it did here is still on
 		// its way to the backend (the next server must read it).
-		const bool bHere = BodyOf(Pair.Key) != nullptr || Lingering.Contains(Pair.Key) || K.bSaveDue || K.bLifeSaving || Backend->HasMoneyLane(K.CharacterId)
-			|| Backend->HasLane(ItemsLane(K.CharacterId)) || [&]() {
+		const bool bUnsaved = K.bClaimed && (K.bSaveDue || K.bLifeSaving || (K.LifeVersion >= 0 && LifeText(K, Today()) != K.LastSaved));
+		const bool bQueued = K.bClaimed && (Backend->HasMoneyLane(K.CharacterId) || Backend->HasLane(ItemsLane(K.CharacterId)));
+		if (bUnsaved && !K.bSaveDue && !K.bLifeSaving && BodyOf(Pair.Key) == nullptr)
+		{
+			K.bSaveDue = true;  // gone, with something not yet saved: saved now, then released
+		}
+		const bool bHere = BodyOf(Pair.Key) != nullptr || Lingering.Contains(Pair.Key) || bUnsaved || bQueued || [&]() {
 			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 			{
 				if (It->Get() && KeyOf(It->Get()) == Pair.Key)
@@ -1243,11 +1300,14 @@ void AWowLifeGameMode::KeepClaims()
 			const double At = GetWorld()->GetTimeSeconds();
 			if (How == EWowClaim::Claimed)
 			{
-				const bool bFresh = !Keep->bClaimed;
+				// (Not mine on a renewal: this server's claim lapsed and another held it meanwhile.)
+				const bool bFresh = !Keep->bClaimed || !bWasMine;
 				Keep->bClaimed = true;
 				Keep->ClaimAt = At + ClaimEvery;
+				Keep->ClaimedAt = At;
 				if (bFresh)
 				{
+					Keep->bLastWasMine = bWasMine;
 					if (!bWasMine && Keep->bBody)
 					{
 						// Played on another server since this one kept it: what is kept here is old. Its
@@ -1257,21 +1317,42 @@ void AWowLifeGameMode::KeepClaims()
 						Keep = Kept.Find(Key);
 					}
 					Keep->ClaimGen += 1;
-					Keep->bChangedSinceClaim = false;
+					if (!bWasMine && Keep->bBody)
+					{
+						Keep->bChangedSinceClaim = false;  // (started over: nothing here is newer)
+					}
+					Keep->LifeVersion = -1;
 					LoadLife(Key, bWasMine, Keep->ClaimGen);
 				}
 				return;
 			}
 			if (How == EWowClaim::Failed)
 			{
-				// The backend unreachable: play on (the claim, if any, lasts its time), ask again soon.
+				// The backend unreachable: play on while the claim lasts, ask again soon. Past its time
+				// this server no longer holds it: the supplies wait and nothing is saved until it does.
 				Keep->ClaimAt = At + 5.0;
+				if (Keep->bClaimed && Keep->ClaimedAt >= 0.0 && At - Keep->ClaimedAt > ClaimTtl - 5)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("Life: %s's claim lapsed (backend unreachable); its supplies wait"), *Keep->CharacterId);
+					Keep->bClaimed = false;
+					Keep->LifeVersion = -1;
+					if (AWowCharacter* Body = AnyBodyOf(Key))
+					{
+						if (UWowVitalsComponent* V = Body->GetVitals())
+						{
+							V->SetSuppliesLocked(true);
+						}
+					}
+					Keep->Synced.Reset();
+					Keep->Written.Reset();
+					Keep->BaselineAt = 0.0;
+				}
 				return;
 			}
 			// Held by another server: this one may not play it.
 			UE_LOG(LogTemp, Warning, TEXT("Life: %s is playing on another server; refused here"), *Keep->CharacterId);
 			Keep->bClaimed = false;
-			Keep->ClaimAt = -1.0;
+			Keep->ClaimAt = At + ClaimEvery;  // (not again at once)
 			Keep->bSaveDue = false;  // superseded: the other server's is the newer
 			Keep->LifeVersion = -1;
 			FLinger Left;
@@ -1536,7 +1617,7 @@ void AWowLifeGameMode::HandOver(const FString& Key, const Wow::Shop::Pending::Or
 		}
 		if (!Body->IsAlive())
 		{
-			K->Supplies.FindOrAdd(Item) += Order.Count;  // its gear was kept at the death, before these
+			K->Supplies.FindOrAdd(Item) += Took;  // its gear was kept at the death, before these
 		}
 	}
 	else
@@ -1661,9 +1742,10 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	FKeep& K = Kept.FindOrAdd(Key);
 	K.CharacterId = Id;
 	K.MoneyAt = 0.0;  // its money on the HUD
-	if (K.bBody && K.Written.IsSet())
+	if (K.bBody && K.Written.IsSet() && K.bClaimed && K.LifeVersion >= 0)
 	{
-		// The kept supplies are what the backend was last told: this body goes on from there.
+		// The kept supplies are what the backend was last told (and this server holds the
+		// character): this body goes on from there.
 		K.Synced = PlayerPawn;
 		return;
 	}
@@ -1745,7 +1827,18 @@ void AWowLifeGameMode::OnGathered(AWowCharacter* Who, FName Source, int32 Day, c
 	}
 	const std::string Key = TCHAR_TO_UTF8(*FString::Printf(TEXT("%s:%s:%d"), *K->CharacterId, *Source.ToString(), Day));
 	const FString Id = FString::Printf(TEXT("gather:%016llx"), static_cast<unsigned long long>(Wow::Math::HashString(Key)));
-	if (Backend->QueueSupplies(Id, K->CharacterId, Out, TEXT("life:gather")) && K->Written.IsSet() && K->Synced.Get() == Who)
+	if (!Backend->QueueSupplies(Id, K->CharacterId, Out, TEXT("life:gather")))
+	{
+		// Taken here already today (the same id done or queued): not given again, not sent as a
+		// plain change either.
+		if (UWowVitalsComponent* V = Who->GetVitals())
+		{
+			V->GetSheet().Supplies = Before;
+			V->Changed();
+		}
+		return;
+	}
+	if (K->Written.IsSet() && K->Synced.Get() == Who)
 	{
 		for (const auto& G : Gained)
 		{
