@@ -1,5 +1,7 @@
 #include "UI/WowHUD.h"
 
+#include "Rules/WowStory.h"
+
 #include "Combat/WowWeaponComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -285,6 +287,27 @@ namespace
 				return FText::GetEmpty();
 			}
 			FFormatNamedArguments Args;
+			// A story mission: its objective (and the seconds left to hold or set), won or lost.
+			if (G->StoryState >= 0)
+			{
+				const int32 Won = static_cast<int32>(Wow::Story::State::Won);
+				const int32 Failed = static_cast<int32>(Wow::Story::State::Failed);
+				if (G->StoryState == Won || G->StoryState == Failed)
+				{
+					return Str(G->StoryState == Won ? TEXT("story.won") : TEXT("story.failed"));
+				}
+				if (G->StoryObjective.IsNone())
+				{
+					return FText::GetEmpty();
+				}
+				const FText Obj = Str(*G->StoryObjective.ToString());
+				if (G->StoryHoldLeft > 0.f)
+				{
+					Args.Add(TEXT("n"), FText::AsNumber(FMath::CeilToInt(G->StoryHoldLeft)));
+					return FText::Format(INVTEXT("{0}  ({1})"), Obj, FText::Format(Str(TEXT("story.seconds_left")), Args));
+				}
+				return Obj;
+			}
 			// The drop: when to jump, when the parachute can be opened.
 			if (const AWowCharacter* S = Soldier())
 			{

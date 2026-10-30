@@ -116,6 +116,8 @@ public:
 	// owning client predicts and sends the frame on.
 	void StepInput(const FWowInputFrame& Frame, const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting);
 
+	// Whether Use is held now (the server's: a story's charge is set while it is).
+	bool IsUseHeld() const { return bUseHeld; }
 	// The buttons a soldier whose hands are busy may use (see the .cpp); keeps the weapon levels.
 	uint32 BusyButtons(uint32 Buttons, bool bBusy);
 

@@ -6229,3 +6229,11 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 - Data: `make_data.py` writes `Content/Data/Story/<id>.story` and `order.txt` from `data/story/*.json` (one source for the test bed and Unreal).
 - Tests: story_tests.cpp, the test bed's test_story.gd cases against the same three missions, plus every text key found in strings.csv. Rules quick build `165 tests, 13482 checks, 0 failed`.
 - Not yet: the Unreal story mode that drives it (places in the level, the enemies for clear and hold, the allies, the radio lines on the HUD).
+
+### 2026-10-30 (night) — Story mode in Unreal
+
+- Rules `Wow::Story::Director` (Rules/WowStoryDirector.h/.cpp): the test bed's story_director.gd without the map (each step's enemies and where from, the hold's waves capped at four alive, the fled and the fallen taken away, the stragglers who come for the player, the checkpoint, the friends, the blasts when won). Tests: story_director_tests.cpp.
+- Unreal: `AWowStoryGameMode` and `AWowStoryPlace` (Game/WowStoryMode.*), `?game=story` alias, the missions staged with the game (`Data/Story`), `AWowGameState` story fields and `MulticastBlast`, `AWowPlayerController::ClientRadio`, the HUD's objective line, `AWowGameMode::TeamOf` (Story keeps every player on one side).
+- Independent review fixed before commit: SyncState undid the players' side every tick, story bots shared one contact id, a 5 s warmup and late place-finding put the player at a random start, the mission never ended (now it travels on), planted charges never went up, the straggler marker, an unstable hero, the score line showing, the radio's separator not localized, magic state numbers, a CRLF order file, the hold's room counting the fled.
+- Tests: rules quick build `167 tests, 13503 checks, 0 failed`. Unreal code not compiled.
+- Known: companions re-plan their way every tick while following (the test bed throttles it); a loss by overrun shows the general "Mission failed"; no story progress is saved per character yet.

@@ -2778,3 +2778,11 @@ msgstr "وصلت القافلة"
 msgctxt "WowStrings,toast.escort_not_paid"
 msgid "No pay: today's escorts were already paid"
 msgstr "بلا أجر: دُفعت أجور مرافقات اليوم من قبل"
+
+msgctxt "WowStrings,story.seconds_left"
+msgid "{n} s left"
+msgstr "باقٍ {n} ث"
+
+msgctxt "WowStrings,story.radio"
+msgid "{who}: {say}"
+msgstr "{who}: {say}"

@@ -1,5 +1,9 @@
 #include "Game/WowGameState.h"
 
+#include "Audio/WowSoundSubsystem.h"
+#include "Fx/WowFxSubsystem.h"
+#include "Rules/WowCombat.h"
+
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
 
@@ -21,6 +25,11 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, ZoneNextRadius);
 	DOREPLIFETIME(AWowGameState, Flags);
 	DOREPLIFETIME(AWowGameState, bWorld);
+	DOREPLIFETIME(AWowGameState, StoryState);
+	DOREPLIFETIME(AWowGameState, StoryStep);
+	DOREPLIFETIME(AWowGameState, StoryHoldLeft);
+	DOREPLIFETIME(AWowGameState, StoryObjective);
+	DOREPLIFETIME(AWowGameState, StoryTarget);
 	DOREPLIFETIME(AWowGameState, CalendarSeconds);
 	DOREPLIFETIME(AWowGameState, HardpointCentre);
 	DOREPLIFETIME(AWowGameState, HardpointNext);
@@ -55,4 +64,20 @@ double AWowGameState::PlaneShare() const
 FVector AWowGameState::PlanePosition() const
 {
 	return PlaneFrom + PlaneVelocity * FMath::Max(0.0, GetServerWorldTimeSeconds() - PlaneStart);
+}
+
+void AWowGameState::MulticastBlast_Implementation(FVector Where)
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
+	{
+		Sounds->Burst(Wow::Throwables::Frag, Where);
+	}
+	if (UWowFxSubsystem* Fx = GetWorld()->GetSubsystem<UWowFxSubsystem>())
+	{
+		Fx->Burst(Wow::Throwables::Frag, Where);
+	}
 }

@@ -97,6 +97,8 @@ protected:
 
 	AWowPlayerState* StateOf(AController* C) const;
 	void SyncState();
+	// A player's side as SyncState sets it (the match's team; Story mode: all on the player's side).
+	virtual int32 TeamOf(int32 MatchId) const;
 	void Respawn(AController* C);
 
 	TUniquePtr<Wow::TeamMatch> Match;

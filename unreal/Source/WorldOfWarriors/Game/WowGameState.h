@@ -83,6 +83,27 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	float ZoneNextRadius = 0.f;
 
+	// A story mission's blast (what was planted going up): the grenade's burst on every screen.
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastBlast(FVector Where);
+
+	// A story mission (Story mode; StoryState < 0: none): its state (Wow::Story::State), the step,
+	// the seconds left to hold or set, the step's objective (a string key) and where it points.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 StoryState = -1;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 StoryStep = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float StoryHoldLeft = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FName StoryObjective;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector StoryTarget = FVector::ZeroVector;
+
 	// Life mode: a world, not a match (no teams to score, no clock): the HUD shows no score line.
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	bool bWorld = false;

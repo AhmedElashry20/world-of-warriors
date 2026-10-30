@@ -36,6 +36,10 @@ public:
 	// {n} the number).
 	UFUNCTION(Client, Reliable)
 	void ClientToast(const FString& Key, FName Item, int32 Number);
+
+	// A story mission's radio line: who speaks and what (string keys), shown as a toast.
+	UFUNCTION(Client, Reliable)
+	void ClientRadio(FName Who, FName Say);
 	// The message shown now (empty when none or it has faded).
 	FText ToastText() const;
 	// What Use (F) would do here (the nearest interactable's prompt, refreshed ten times a second).

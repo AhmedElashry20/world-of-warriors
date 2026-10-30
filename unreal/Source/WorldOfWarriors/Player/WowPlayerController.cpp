@@ -149,6 +149,16 @@ void AWowPlayerController::OnDrink()
 	}
 }
 
+void AWowPlayerController::ClientRadio_Implementation(FName Who, FName Say)
+{
+	const FName Table(TEXT("WowStrings"));
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("who"), FText::FromStringTable(Table, Who.ToString()));
+	Args.Add(TEXT("say"), FText::FromStringTable(Table, Say.ToString()));
+	Toast = FText::Format(FText::FromStringTable(Table, TEXT("story.radio")), Args);
+	ToastAt = GetWorld()->GetTimeSeconds();
+}
+
 void AWowPlayerController::ClientToast_Implementation(const FString& Key, FName Item, int32 Number)
 {
 	const FName Table(TEXT("WowStrings"));

@@ -389,7 +389,12 @@ void AWowGameMode::SyncState()
 			PS->Kills = Stats->second.Kills;
 			PS->Deaths = Stats->second.Deaths;
 			PS->MatchScore = Stats->second.Score;
-			PS->Team = Match->TeamFor(Pair.Key);
+			PS->Team = TeamOf(Pair.Key);
 		}
 	}
+}
+
+int32 AWowGameMode::TeamOf(int32 MatchId) const
+{
+	return Match ? Match->TeamFor(MatchId) : -1;
 }

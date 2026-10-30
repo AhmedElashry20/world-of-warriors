@@ -136,6 +136,7 @@ Open a map with `?game=` and a short name, for example `MapName?listen?game=hp`:
 - `dom`: Domination (three flags).
 - `hp`: Hardpoint (one zone that moves every minute).
 - `life`: Life mode (needs, fires, wells, palms; see above).
+- `story` (`?mission=m1_dirah_sunset`, else the first of `Content/Data/Story/order.txt`): one story mission. Place `AWowStoryPlace` actors named `start`, `landmark`, `landmark_approach` and `extract` (and any place a mission names). The server sends each step's enemies (bots, worse shots than a match's), keeps two friends with the player (Cairo, Jeddah) or at the place (Riyadh), brings a fallen player back at the checkpoint, shows the radio lines and the objective (with the seconds left to hold or set), and blows up what was planted when it is won. 10 s after the end it travels on: the next mission once won, the same once lost (on `/Game/Maps/<map>` if the project has it, else this level).
 
 In Domination and Hardpoint, bots that are not fighting go for the objective, and run while it is far.
 
