@@ -906,9 +906,7 @@ void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
 			}
 		}
 		// The caravan where the rules have it, and its escort's HUD.
-		FVector Forward;
-		const FVector At = Route->At(Run.Along(), &Forward);
-		Caravan->Place(At, Forward);
+		Caravan->Track(Route->Route, Run.Along());
 		const float Progress = Run.Length() > 0.0 ? static_cast<float>(Run.Along() / Run.Length()) : 0.f;
 		Caravan->SetState(static_cast<float>(Run.CaravanHealth()), static_cast<float>(D.Health), Progress);
 		if (V && Run.Active())

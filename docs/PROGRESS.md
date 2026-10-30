@@ -6352,3 +6352,4 @@ Unreal code not compiled.
 - Not separately reviewed yet (small); in the next review batch.
 - Grenades too: what a blast's fragments put through the armour opens a wound (a leg when it went off below the waist), credited to the thrower.
 - Bots following a goal that walks (companions keeping with the player, the mode's objective) ask for a new way once it has gone 6 m on, or when they are there (the test bed's FOLLOW_REPLAN), not on every metre: the "companions re-plan every tick" item is closed.
+- The caravan on clients: no longer plain replicated movement (it stuttered). The server sends its place on the route, its pace and the time (`FWowCaravanTrack`) only when the pace changes, the clients' reckoning would be half a metre off, or every 2 s; each client moves it along the route itself between, eased onto each correction. Closes the "caravan movement without client smoothing" item. Unreal code not compiled.

@@ -35,6 +35,27 @@ private:
 	TArray<FVector> WorldPoints() const;
 };
 
+// Where a caravan is on its route as clients draw it: how far along, how fast, as of when (the
+// server's clock). Sent when its pace changes or drifts, not every tick; between, each client moves
+// it along the route itself (no stutter of plain replicated movement).
+USTRUCT()
+struct FWowCaravanTrack
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Route;
+
+	UPROPERTY()
+	float Along = 0.f;   // metres
+
+	UPROPERTY()
+	float Speed = 0.f;   // m/s
+
+	UPROPERTY()
+	double At = 0.0;     // server time
+};
+
 UCLASS()
 class WORLDOFWARRIORS_API AWowCaravan : public AActor
 {
@@ -47,6 +68,10 @@ public:
 
 	// Server: its place on the route and its state (shown to everyone; the HUD shows its escort).
 	void Place(const FVector& Where, const FVector& Forward);
+	// Server: where it is along `Route` now (metres): moves it there and tells the clients when its
+	// pace changed or their reckoning would be off.
+	void Track(FName Route, double Along);
+	virtual void Tick(float DeltaSeconds) override;
 	void SetState(float InHealth, float InMaxHealth, float InProgress);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
@@ -57,4 +82,13 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	float Progress = 0.f;
+
+private:
+	UPROPERTY(Replicated)
+	FWowCaravanTrack Path;
+
+	double LastAlong = -1.0;
+	double LastAt = 0.0;
+	double Pace = 0.0;
+	TWeakObjectPtr<AWowCaravanRoute> RouteActor;
 };
