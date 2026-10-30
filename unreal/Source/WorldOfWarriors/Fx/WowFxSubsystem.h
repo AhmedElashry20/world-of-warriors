@@ -14,6 +14,7 @@
 
 class AWowCharacter;
 class UDecalComponent;
+class UMaterialInterface;
 class UNiagaraComponent;
 class UPointLightComponent;
 class UWowFxSet;
@@ -29,8 +30,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	// One tick's shots from `Shooter` (its muzzle `From`, each pellet's end).
-	void Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends);
+	// One tick's shots from `Shooter` (its muzzle `From`, each pellet's end; bit i of `Bodies`: pellet
+	// i struck a soldier, as the server says).
+	void Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, int32 Bodies = 0);
 	// A grenade going off (Wow::Throwables kind).
 	void Burst(int32 Kind, const FVector& Where);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
@@ -41,8 +43,10 @@ public:
 private:
 	void Puff(const Wow::Fx::Puff& Look, const FVector& At, const FVector& Direction);
 	void Light(const FVector& At, float Intensity, double Seconds);
-	void Impact(const FVector& From, const FVector& End);
-	void Hole(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, float LifeSpan, float FadeDelay);
+	void Impact(const FVector& From, const FVector& End, bool bBody, bool bSound);
+	UDecalComponent* Decal(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, double Depth, float LifeSpan,
+		float FadeDelay);
+	bool Ear(FVector& Out) const;
 
 	UPROPERTY()
 	TObjectPtr<UWowFxSet> Set;
@@ -64,6 +68,11 @@ private:
 
 	TArray<TWeakObjectPtr<UDecalComponent>> Holes;
 	Wow::Fx::Ring HoleRing{Wow::Fx::MaxHoles};
+	TArray<TWeakObjectPtr<UDecalComponent>> Scorches;
+	Wow::Fx::Ring ScorchRing{8};
+	// Beyond these (metres from the camera) shots leave no marks and flashes no light.
+	static constexpr double MarksWithin = 150.0;
+	static constexpr double LightsWithin = 50.0;
 	FVector Wind = FVector::ZeroVector;
 	Wow::Math::Random Rng{0x6678ull};
 };

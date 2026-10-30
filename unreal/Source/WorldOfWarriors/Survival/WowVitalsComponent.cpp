@@ -1,7 +1,5 @@
 #include "Survival/WowVitalsComponent.h"
 
-#include "Player/WowPlayerController.h"
-
 #include "AI/WowBotController.h"
 #include "Engine/World.h"
 #include "Game/WowGameMode.h"
@@ -84,16 +82,6 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		{
 			const APawn* From = Instigator ? Instigator->GetPawn() : nullptr;
 			Bot->Hurt(static_cast<float>(Through), MaxHealth, From ? From->GetActorLocation() : Mine->GetActorLocation());
-		}
-	}
-	// The shooter hears the hit (a weapon's, on someone else): a body, a head, a kill.
-	if (bFromWeapon)
-	{
-		AWowPlayerController* Shooter = Cast<AWowPlayerController>(Instigator);
-		const AWowCharacter* Victim = Cast<AWowCharacter>(GetOwner());
-		if (Shooter && Victim && Victim->GetController() != Instigator)
-		{
-			Shooter->ClientHitConfirm(bHead, Sheet.Health <= 0.0);
 		}
 	}
 	if (Sheet.Health > 0.0)

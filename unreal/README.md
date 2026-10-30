@@ -75,8 +75,10 @@ Drawn from the rules' `Wow::Fx` (ported from the test bed's range_fx.gd, tested)
 | Asset | What | User parameters it must read (set per spawn) |
 |---|---|---|
 | `Puff` | Niagara system, one burst of soft camera-facing cards (impacts, dust, the blast's four layers, muzzle and blast flashes) | `Count` int, `Life` float s, `ColourFrom` / `ColourTo` linear colours over its life, `SpeedMin` / `SpeedMax` float cm/s, `Size` float cm, `Spread` float degrees around `Direction` vector, `Gravity` vector cm/s², `Additive` bool (sparks, fire), `Flat` float 0..1 (keep it near the ground) |
-| `Tracer` | Niagara system, a thin bright beam | `Tail`, `Head` vectors (world, updated every frame) |
+| `Tracer` | Niagara system, a thin bright beam | `Tail`, `Head` of the Position type (world, updated every frame) |
 | `Hole` | deferred decal material | none (a 9 cm bullet hole; the 64 newest kept) |
+
+Give `Puff` an Effect Type with distance and instance-count culling. Effects are spawned only near the camera (marks within 150 m, flash lights within 50 m), and puffs are pooled.
 | `Scorch` | deferred decal material | none (3.2 m, fades over its last 15 s of 30) |
 
 What drives them:

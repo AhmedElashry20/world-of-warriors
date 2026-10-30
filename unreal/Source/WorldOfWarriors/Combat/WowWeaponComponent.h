@@ -113,7 +113,8 @@ protected:
 	void ServerInput(const FWowInputFrame& Frame);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastShots(const TArray<FVector>& Ends, FVector From, int32 Weapon);
+	// `Bodies`: bit i set when pellet i struck a soldier (the server knows; the clients' trace may not).
+	void MulticastShots(const TArray<FVector>& Ends, FVector From, int32 Weapon, int32 Bodies);
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	FWowWeaponState State;
@@ -127,13 +128,21 @@ private:
 	uint64 SeedFor(uint32 Seq) const;
 	void StepAuthority(const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting);
 	// Server: the nearest thing a shot from `From` along `Dir` hits; returns its end point.
-	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data);
+	// `bBody`: a soldier was struck; `bHead` / `bKilled` / `bHurt`: what it did to them.
+	struct FShotResult
+	{
+		bool bBody = false;
+		bool bHurt = false;
+		bool bHead = false;
+		bool bKilled = false;
+	};
+	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result);
 	void PublishState();
 	// The weapon a shot was fired with, as this machine knows it: the loadout on the server and the
 	// shooter's machine, else the catalog row the shot names (`Weapon`, an index of RowNames).
 	Wow::WeaponData FiredWith(int32 Weapon = INDEX_NONE) const;
 	// One trigger pull's sounds on this machine (one bang per shot fired, not per pellet; one crack).
-	void SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data) const;
+	void SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data, int32 Bodies = 0) const;
 	// The magazine, the bolt, the pump ... heard by the holder, from its own (predicted) step.
 	void HandlingSounds(const Wow::LoadoutStepResult& Out) const;
 	// Server: a grenade leaves the hand, cooked for `Cooked` seconds.

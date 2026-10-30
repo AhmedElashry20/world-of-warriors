@@ -21,6 +21,22 @@ namespace
 {
 	constexpr int32 LightPool = 8;
 
+	// The effect assets' user parameters (README, "Effects").
+	const FName PCount(TEXT("Count"));
+	const FName PLife(TEXT("Life"));
+	const FName PColourFrom(TEXT("ColourFrom"));
+	const FName PColourTo(TEXT("ColourTo"));
+	const FName PSpeedMin(TEXT("SpeedMin"));
+	const FName PSpeedMax(TEXT("SpeedMax"));
+	const FName PSize(TEXT("Size"));
+	const FName PSpread(TEXT("Spread"));
+	const FName PGravity(TEXT("Gravity"));
+	const FName PDirection(TEXT("Direction"));
+	const FName PAdditive(TEXT("Additive"));
+	const FName PFlat(TEXT("Flat"));
+	const FName PHead(TEXT("Head"));
+	const FName PTail(TEXT("Tail"));
+
 	FLinearColor ToColour(const Wow::Fx::Colour& C)
 	{
 		return FLinearColor(static_cast<float>(C.R), static_cast<float>(C.G), static_cast<float>(C.B), static_cast<float>(C.A));
@@ -83,6 +99,7 @@ void UWowFxSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			L->SetupAttachment(Root);
 			L->SetMobility(EComponentMobility::Movable);
 			L->SetCastShadows(false);
+			L->SetIntensityUnits(ELightUnits::Unitless);
 			L->SetLightColor(FLinearColor(1.f, 0.78f, 0.45f));
 			L->SetAttenuationRadius(static_cast<float>(Wow::Fx::FlashLightRange * 100.0));
 			L->SetIntensity(0.f);
@@ -94,6 +111,7 @@ void UWowFxSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	Tracers.SetNum(Wow::Fx::MaxTracers);
 	Holes.SetNum(Wow::Fx::MaxHoles);
+	Scorches.SetNum(8);
 }
 
 TStatId UWowFxSubsystem::GetStatId() const
@@ -132,8 +150,8 @@ void UWowFxSubsystem::Tick(float DeltaTime)
 			T.Beam.Reset();
 			continue;
 		}
-		Beam->SetVariableVec3(TEXT("Head"), WowConvert::ToUnreal(Head));
-		Beam->SetVariableVec3(TEXT("Tail"), WowConvert::ToUnreal(Tail));
+		Beam->SetVariablePosition(PHead, WowConvert::ToUnreal(Head));
+		Beam->SetVariablePosition(PTail, WowConvert::ToUnreal(Tail));
 	}
 }
 
@@ -143,70 +161,101 @@ void UWowFxSubsystem::Puff(const Wow::Fx::Puff& Look, const FVector& At, const F
 	{
 		return;
 	}
-	UNiagaraComponent* P = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Set->Puff, At, Direction.Rotation());
+	// Pooled, and not started until its numbers are in.
+	UNiagaraComponent* P = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Set->Puff, At, Direction.Rotation(), FVector(1.f), true,
+		false, ENCPoolMethod::AutoRelease);
 	if (!P)
 	{
 		return;
 	}
 	// The rules' numbers, in Unreal's units (cm, cm/s, cm/s²).
-	P->SetVariableInt(TEXT("Count"), Look.Count);
-	P->SetVariableFloat(TEXT("Life"), static_cast<float>(Look.Life));
-	P->SetVariableLinearColor(TEXT("ColourFrom"), ToColour(Look.From));
-	P->SetVariableLinearColor(TEXT("ColourTo"), ToColour(Look.To));
-	P->SetVariableFloat(TEXT("SpeedMin"), static_cast<float>(Look.SpeedMin * 100.0));
-	P->SetVariableFloat(TEXT("SpeedMax"), static_cast<float>(Look.SpeedMax * 100.0));
-	P->SetVariableFloat(TEXT("Size"), static_cast<float>(Look.Size * 100.0));
-	P->SetVariableFloat(TEXT("Spread"), static_cast<float>(Look.Spread));
-	P->SetVariableVec3(TEXT("Gravity"), WowConvert::DirToUnreal(Look.Gravity) * 100.0);
-	P->SetVariableVec3(TEXT("Direction"), Direction.GetSafeNormal());
-	P->SetVariableBool(TEXT("Additive"), Look.bAdditive);
-	P->SetVariableFloat(TEXT("Flat"), static_cast<float>(Look.Flat));
+	P->SetVariableInt(PCount, Look.Count);
+	P->SetVariableFloat(PLife, static_cast<float>(Look.Life));
+	P->SetVariableLinearColor(PColourFrom, ToColour(Look.From));
+	P->SetVariableLinearColor(PColourTo, ToColour(Look.To));
+	P->SetVariableFloat(PSpeedMin, static_cast<float>(Look.SpeedMin * 100.0));
+	P->SetVariableFloat(PSpeedMax, static_cast<float>(Look.SpeedMax * 100.0));
+	P->SetVariableFloat(PSize, static_cast<float>(Look.Size * 100.0));
+	P->SetVariableFloat(PSpread, static_cast<float>(Look.Spread));
+	P->SetVariableVec3(PGravity, WowConvert::DirToUnreal(Look.Gravity) * 100.0);
+	P->SetVariableVec3(PDirection, Direction.GetSafeNormal());
+	P->SetVariableBool(PAdditive, Look.bAdditive);
+	P->SetVariableFloat(PFlat, static_cast<float>(Look.Flat));
+	P->Activate(true);
+}
+
+bool UWowFxSubsystem::Ear(FVector& Out) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return false;
+	}
+	Out = PC->PlayerCameraManager->GetCameraLocation();
+	return true;
 }
 
 void UWowFxSubsystem::Light(const FVector& At, float Intensity, double Seconds)
 {
+	FVector Camera;
+	const bool bCamera = Ear(Camera);
+	if (bCamera && FVector::Dist(Camera, At) > LightsWithin * 100.0)
+	{
+		return;
+	}
+	// A free light, else the one farthest from the camera (a near flash matters more).
+	int32 Pick = INDEX_NONE;
+	double Farthest = -1.0;
 	for (int32 I = 0; I < Lights.Num(); ++I)
 	{
-		if (LightLeft[I] <= 0.0 && Lights[I])
+		if (!Lights[I])
 		{
-			Lights[I]->SetWorldLocation(At);
-			Lights[I]->SetIntensity(Intensity);
-			Lights[I]->SetVisibility(true);
-			LightLeft[I] = Seconds;
-			return;
+			continue;
+		}
+		if (LightLeft[I] <= 0.0)
+		{
+			Pick = I;
+			break;
+		}
+		const double D = bCamera ? FVector::Dist(Camera, Lights[I]->GetComponentLocation()) : 0.0;
+		if (D > Farthest)
+		{
+			Farthest = D;
+			Pick = I;
 		}
 	}
+	if (Pick == INDEX_NONE)
+	{
+		return;
+	}
+	Lights[Pick]->SetWorldLocation(At);
+	Lights[Pick]->SetIntensity(Intensity);
+	Lights[Pick]->SetVisibility(true);
+	LightLeft[Pick] = Seconds;
 }
 
-void UWowFxSubsystem::Hole(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, float LifeSpan, float FadeDelay)
+UDecalComponent* UWowFxSubsystem::Decal(UMaterialInterface* Material, const FVector& At, const FVector& Normal, double Size, double Depth,
+	float LifeSpan, float FadeDelay)
 {
 	if (!Material)
 	{
-		return;
+		return nullptr;
 	}
-	// Facing out of the surface, turned at random about it (no two holes alike).
+	// Facing out of the surface, turned at random about it (no two alike). The decal's X is its
+	// depth (kept thin: it paints the surface, not what stands on it).
 	FRotator Facing = (-Normal).Rotation();
 	Facing.Roll = static_cast<float>(Rng.Unit() * 360.0);
-	const float Cm = static_cast<float>(Size * 100.0);
-	UDecalComponent* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), Material, FVector(Cm * 0.5f, Cm * 0.5f, Cm * 0.5f), At, Facing, LifeSpan);
-	if (!D)
+	const float Half = static_cast<float>(Size * 50.0);
+	UDecalComponent* D = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), Material, FVector(static_cast<float>(Depth * 50.0), Half, Half), At,
+		Facing, LifeSpan);
+	if (D && FadeDelay > 0.f)
 	{
-		return;
+		D->SetFadeOut(FadeDelay, LifeSpan - FadeDelay, false);
 	}
-	if (FadeDelay > 0.f)
-	{
-		D->SetFadeOut(FadeDelay, LifeSpan - FadeDelay, true);
-	}
-	// The oldest hole goes when a new one needs its place.
-	TWeakObjectPtr<UDecalComponent>& Slot = Holes[HoleRing.Next()];
-	if (UDecalComponent* Old = Slot.Get())
-	{
-		Old->DestroyComponent();
-	}
-	Slot = D;
+	return D;
 }
 
-void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends)
+void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, int32 Bodies)
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer || Ends.IsEmpty())
@@ -230,8 +279,9 @@ void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, 
 		Puff(Flash, From + Facing * 40.0, Facing);
 	}
 	Light(From + Facing * 60.0, 5000.f, Wow::Fx::FlashLightTime);
-	for (const FVector& End : Ends)
+	for (int32 I = 0; I < Ends.Num(); ++I)
 	{
+		const FVector& End = Ends[I];
 		if (Set && Set->Tracer)
 		{
 			for (FTracerSlot& T : Tracers)
@@ -240,32 +290,67 @@ void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, 
 				{
 					continue;
 				}
-				if (T.Rules.Start(WowConvert::ToRules(From), WowConvert::ToRules(End)))
+				Wow::Vec3 Head;
+				Wow::Vec3 Tail;
+				if (T.Rules.Start(WowConvert::ToRules(From), WowConvert::ToRules(End)) && T.Rules.Step(0.0, Head, Tail))
 				{
-					T.Beam = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Set->Tracer, From, Facing.Rotation(), FVector(1.f), false);
+					// Placed before it is started (never drawn for a frame where the asset's defaults are).
+					UNiagaraComponent* Beam = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Set->Tracer, From, Facing.Rotation(),
+						FVector(1.f), false, false);
+					if (Beam)
+					{
+						Beam->SetVariablePosition(PHead, WowConvert::ToUnreal(Head));
+						Beam->SetVariablePosition(PTail, WowConvert::ToUnreal(Tail));
+						Beam->Activate(true);
+					}
+					T.Beam = Beam;
 				}
 				break;
 			}
 		}
-		Impact(From, End);
+		// One impact sound per volley (a shotgun's pellets strike together).
+		const bool bBody = I < 31 && (Bodies & (1 << I)) != 0;
+		Impact(From, End, bBody, I == 0);
 	}
 }
 
-void UWowFxSubsystem::Impact(const FVector& From, const FVector& End)
+void UWowFxSubsystem::Impact(const FVector& From, const FVector& End, bool bBody, bool bSound)
 {
-	// What the bullet struck where it ended: traced a little past the end on this machine (the
-	// server sends where, not what).
+	FVector Camera;
+	if (Ear(Camera) && FVector::Dist(Camera, End) > MarksWithin * 100.0)
+	{
+		return;
+	}
 	const FVector Dir = (End - From).GetSafeNormal();
+	// A soldier struck (the server says so: its hit capsules are not this machine's collision): blood
+	// where the bullet stopped, facing back along it, and no hole.
+	if (bBody)
+	{
+		const Wow::Fx::Impact Blood = Wow::Fx::ImpactFor(Wow::Fx::Surface::Flesh);
+		Puff(Blood.Look, End, -Dir);
+		if (bSound)
+		{
+			if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
+			{
+				Sounds->PlayNear(UTF8_TO_TCHAR(Wow::Fx::ImpactSoundKey(Blood, static_cast<int>(Rng.Next() & 0xffff)).c_str()), End,
+					Blood.VolumeDb);
+			}
+		}
+		return;
+	}
+	// Else what the static world has there: traced a little either side of the end on this machine
+	// (the server sends where, not what).
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowImpactFx), true);
 	Params.bReturnPhysicalMaterial = true;
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, End - Dir * 30.0, End + Dir * 30.0, ECC_Visibility, Params))
+	if (!GetWorld()->LineTraceSingleByObjectType(Hit, End - Dir * 30.0, End + Dir * 30.0,
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
 	{
 		return;
 	}
 	const Wow::Fx::Impact I = Wow::Fx::ImpactFor(Wow::Fx::SurfaceFor(SurfaceName(Hit)));
 	Puff(I.Look, Hit.ImpactPoint + Hit.ImpactNormal * 2.0, Hit.ImpactNormal);
-	const std::string Key = Wow::Fx::ImpactSoundKey(I, static_cast<int>(Rng.Next() & 0xffff));
+	const std::string Key = bSound ? Wow::Fx::ImpactSoundKey(I, static_cast<int>(Rng.Next() & 0xffff)) : std::string();
 	if (!Key.empty())
 	{
 		if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
@@ -275,7 +360,13 @@ void UWowFxSubsystem::Impact(const FVector& From, const FVector& End)
 	}
 	if (I.bHole && Set)
 	{
-		Hole(Set->Hole, Hit.ImpactPoint, Hit.ImpactNormal, Wow::Fx::HoleSize, 0.f, 0.f);
+		// The oldest hole goes when a new one needs its place.
+		TWeakObjectPtr<UDecalComponent>& Slot = Holes[HoleRing.Next()];
+		if (UDecalComponent* Old = Slot.Get())
+		{
+			Old->DestroyComponent();
+		}
+		Slot = Decal(Set->Hole, Hit.ImpactPoint, Hit.ImpactNormal, Wow::Fx::HoleSize, 0.05, 0.f, 0.f);
 	}
 }
 
@@ -318,7 +409,12 @@ void UWowFxSubsystem::Burst(int32 Kind, const FVector& Where)
 	if (Set && World->LineTraceSingleByChannel(Hit, Where + FVector(0.0, 0.0, 50.0), Where - FVector(0.0, 0.0, 150.0), ECC_Visibility))
 	{
 		const float Life = static_cast<float>(Wow::Fx::ScorchTime);
-		Hole(Set->Scorch, Hit.ImpactPoint, Hit.ImpactNormal, Wow::Fx::ScorchSize, Life, Life * 0.5f);
+		TWeakObjectPtr<UDecalComponent>& Slot = Scorches[ScorchRing.Next()];
+		if (UDecalComponent* Old = Slot.Get())
+		{
+			Old->DestroyComponent();
+		}
+		Slot = Decal(Set->Scorch, Hit.ImpactPoint, Hit.ImpactNormal, Wow::Fx::ScorchSize, 0.25, Life, Life * 0.5f);
 	}
 }
 

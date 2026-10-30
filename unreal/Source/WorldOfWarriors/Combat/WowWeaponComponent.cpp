@@ -15,6 +15,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowPlayerController.h"
 #include "Survival/WowVitalsComponent.h"
 #include "WorldOfWarriors.h"
 
@@ -117,10 +118,19 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	{
 		const FVector Eye = S->EyeLocation();
 		TArray<FVector> Ends;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShotPredicted), true, S);
+		const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
-			const FVector End = Eye + Dir * Loadout->Current().Data.MaxRange * 100.0;
+			// As far as the static world lets it go (as the server's first trace): the shooter sees
+			// his own holes and dust at once. Soldiers are the server's to say.
+			FVector End = Eye + Dir * Loadout->Current().Data.MaxRange * 100.0;
+			FHitResult Wall;
+			if (GetWorld()->LineTraceSingleByObjectType(Wall, Eye, End, Statics, Params))
+			{
+				End = Wall.ImpactPoint;
+			}
 			OnShot.Broadcast(Eye, End);
 			Ends.Add(End);
 		}
@@ -186,12 +196,32 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	{
 		const FVector Eye = S->EyeLocation();
 		TArray<FVector> Ends;
+		int32 Bodies = 0;
+		bool bHurt = false;
+		bool bHead = false;
+		bool bKilled = false;
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
-			Ends.Add(ResolveShot(Eye, Dir, In.ViewTick, Loadout->Current().Data));
+			FShotResult R;
+			Ends.Add(ResolveShot(Eye, Dir, In.ViewTick, Loadout->Current().Data, R));
+			if (R.bBody && Ends.Num() <= 31)
+			{
+				Bodies |= 1 << (Ends.Num() - 1);
+			}
+			bHurt |= R.bHurt;
+			bHead |= R.bHead;
+			bKilled |= R.bKilled;
 		}
-		MulticastShots(Ends, Eye, IndexOf(FName(UTF8_TO_TCHAR(Loadout->Current().Data.Id.c_str()))));
+		MulticastShots(Ends, Eye, IndexOf(FName(UTF8_TO_TCHAR(Loadout->Current().Data.Id.c_str()))), Bodies);
+		// The shooter hears what the volley did, once (a shotgun's eight pellets: one marker).
+		if (bHurt)
+		{
+			if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
+			{
+				PC->ClientHitConfirm(bHead, bKilled);
+			}
+		}
 		// Every bot in earshot hears it (the brain decides whether it is close enough to matter).
 		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
 		{
@@ -225,7 +255,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	PublishState();
 }
 
-FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data)
+FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result)
 {
 	UWorld* World = GetWorld();
 	AWowCharacter* Shooter = Soldier();
@@ -271,19 +301,22 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 	{
 		return From + Dir * Limit;
 	}
+	Result.bBody = true;
 	AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
 	if (!Mode || Mode->CanDamage(Shooter->GetController(), Victim->GetController()))
 	{
 		if (UWowVitalsComponent* V = Victim->GetVitals())
 		{
-			V->ApplyDamage(static_cast<float>(Data.DamageAt(Best.Dist, Best.bHead)), Best.bHead, true, Shooter->GetController(),
-				FName(UTF8_TO_TCHAR(Data.Id.c_str())));
+			Result.bHurt = true;
+			Result.bHead = Best.bHead;
+			Result.bKilled = V->ApplyDamage(static_cast<float>(Data.DamageAt(Best.Dist, Best.bHead)), Best.bHead, true,
+				Shooter->GetController(), FName(UTF8_TO_TCHAR(Data.Id.c_str())));
 		}
 	}
 	return From + Dir * (Best.Dist * 100.0);
 }
 
-void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From, int32 Weapon)
+void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From, int32 Weapon, int32 Bodies)
 {
 	// The shooter's own machine already drew its predicted shots.
 	const AWowCharacter* S = Soldier();
@@ -295,7 +328,7 @@ void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& E
 	{
 		OnShot.Broadcast(From, End);
 	}
-	SoundVolley(From, Ends, FiredWith(Weapon));
+	SoundVolley(From, Ends, FiredWith(Weapon), Bodies);
 }
 
 Wow::WeaponData UWowWeaponComponent::FiredWith(int32 Weapon) const
@@ -312,7 +345,7 @@ Wow::WeaponData UWowWeaponComponent::FiredWith(int32 Weapon) const
 	return Found ? Found->ToRules(Row) : (Loadout ? Loadout->Current().Data : Wow::WeaponData());
 }
 
-void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data) const
+void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data, int32 Bodies) const
 {
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer || Ends.IsEmpty())
@@ -325,7 +358,7 @@ void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>
 	}
 	if (UWowFxSubsystem* Fx = World->GetSubsystem<UWowFxSubsystem>())
 	{
-		Fx->Volley(Soldier(), From, Ends);
+		Fx->Volley(Soldier(), From, Ends, Bodies);
 	}
 }
 

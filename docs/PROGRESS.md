@@ -5955,3 +5955,17 @@ A separate review agent read the sound and XP changes (not compiled). Fixed:
   - Niagara is in the module and the project.
   - The asset contract is in unreal/README.md, "Effects"; the four assets are still to be made in the editor.
   - Not compiled.
+
+### Oct 30 — Cloud side: fixes from a third independent review (effects)
+
+A separate review agent read the effects code (not compiled). Fixed:
+- **The shooter's own impacts:** predicted shots now stop at the static world (as the server's first trace), so the shooter sees his own holes and dust, and his tracers stop at the wall.
+- **Blood:** the server tells, per pellet, which shots struck a soldier (a bitmask in the shot multicast). Clients draw blood there and no hole. Before, the client's trace missed the body and put a hole in the wall behind.
+- **One hit marker per volley and per blast** (a shotgun sent eight), and one impact sound per volley.
+- **Tracers** are placed before they start (no frame at the asset's defaults); `Head`/`Tail` are Position parameters.
+- **Puffs** are pooled and started only after their numbers are set.
+- **Distance limits:** marks only within 150 m of the camera, flash lights within 50 m. A busy pool reuses the farthest light.
+- **Scorch marks:** thin, no longer painting the legs of whoever stands on them; their own ring of 8, so bullets do not evict them early; the fade no longer asks to destroy its owner.
+- **Lights:** units set explicitly (unitless).
+- **Header:** the forward declaration that was missing.
+- Rules tests unchanged: "128 tests, 7182 checks, 0 failed".

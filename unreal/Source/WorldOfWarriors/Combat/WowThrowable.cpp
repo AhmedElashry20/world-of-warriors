@@ -129,6 +129,8 @@ void AWowThrowable::Blast(const FVector& Where)
 {
 	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
 	AController* By = Thrower.Get();
+	bool bHurt = false;
+	bool bKilled = false;
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
 		AWowCharacter* C = *It;
@@ -144,8 +146,21 @@ void AWowThrowable::Blast(const FVector& Where)
 		{
 			if (UWowVitalsComponent* V = C->GetVitals())
 			{
-				V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")));
+				const bool bDied = V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")));
+				// The thrower hears a marker for others hit (not for himself).
+				if (C->GetController() != By)
+				{
+					bHurt = true;
+					bKilled |= bDied;
+				}
 			}
+		}
+	}
+	if (bHurt)
+	{
+		if (AWowPlayerController* PC = Cast<AWowPlayerController>(By))
+		{
+			PC->ClientHitConfirm(false, bKilled);
 		}
 	}
 }
