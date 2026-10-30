@@ -414,7 +414,15 @@ void UWowWeaponComponent::OnRep_State()
 	{
 		return;
 	}
+	const int32 N = static_cast<int32>(Loadout->Weapons.size());
+	if (State.Primary >= 0 && State.Primary < N)
+	{
+		Loadout->Primary = State.Primary;
+	}
+	Loadout->Primary2 = State.Primary2 >= 0 && State.Primary2 < N ? State.Primary2 : -1;
 	Loadout->Slot = State.Slot;
+	Loadout->SmokeCount = State.Smokes;
+	Loadout->FlashCount = State.Flashes;
 	Wow::WeaponSim& W = Loadout->Current();
 	// Only when the copy has drifted (a dropped frame, a refused shot): otherwise the prediction,
 	// a moment ahead of the server, is left alone.
@@ -445,4 +453,8 @@ void UWowWeaponComponent::PublishState()
 	State.Grenades = Loadout->GrenadeCount;
 	State.Bandages = Loadout->Bandages;
 	State.Kits = Loadout->Kits;
+	State.Primary = Loadout->Primary;
+	State.Primary2 = Loadout->Primary2;
+	State.Smokes = Loadout->SmokeCount;
+	State.Flashes = Loadout->FlashCount;
 }

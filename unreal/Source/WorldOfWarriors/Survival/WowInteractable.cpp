@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/WowGameMode.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
@@ -205,6 +206,7 @@ bool AWowGatherSpot::Interact(AWowCharacter* Who)
 		return false;
 	}
 	const bool bPalm = Kind == EWowGather::DatePalm;
+	const std::map<std::string, int> Before = V->GetSheet().Supplies;
 	const int N = Wow::Life::Gather(V->GetSheet(), V->GetDaily(), TCHAR_TO_UTF8(*SourceId().ToString()), bPalm ? "palm" : "rations",
 		V->GameDay(), Who->Rules());
 	if (N <= 0)
@@ -212,6 +214,10 @@ bool AWowGatherSpot::Interact(AWowCharacter* Who)
 		return false;
 	}
 	V->NoteTaken(SourceId());
+	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	{
+		Mode->OnGathered(Who, SourceId(), V->GameDay(), Before, V->GetSheet().Supplies);
+	}
 	if (bPalm)
 	{
 		Toast(Who, TEXT("toast.picked"), FName(TEXT("item.dates")), N);

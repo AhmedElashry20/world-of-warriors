@@ -10,6 +10,8 @@
 
 #include "WowGameMode.generated.h"
 
+class AWowCharacter;
+
 class AWowBotController;
 class AWowPlayerState;
 
@@ -70,6 +72,10 @@ protected:
 	virtual void TickPlay(float /*DeltaSeconds*/) {}
 	virtual void SyncModeState() {}
 public:
+	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.
+	virtual void OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
+		const std::map<std::string, int>& /*After*/) {}
+
 	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
 	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
 protected:

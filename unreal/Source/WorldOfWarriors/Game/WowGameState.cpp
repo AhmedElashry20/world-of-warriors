@@ -21,6 +21,7 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, ZoneNextRadius);
 	DOREPLIFETIME(AWowGameState, Flags);
 	DOREPLIFETIME(AWowGameState, bWorld);
+	DOREPLIFETIME(AWowGameState, CalendarSeconds);
 	DOREPLIFETIME(AWowGameState, HardpointCentre);
 	DOREPLIFETIME(AWowGameState, HardpointNext);
 	DOREPLIFETIME(AWowGameState, HardpointRadius);

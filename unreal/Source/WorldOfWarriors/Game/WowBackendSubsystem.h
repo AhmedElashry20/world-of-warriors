@@ -30,6 +30,19 @@ struct FWowCharacterRecord
 };
 
 DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
+// A character's account items (unset: not read).
+DECLARE_DELEGATE_OneParam(FWowItemsLoaded, const TOptional<TMap<FString, int32>>&);
+
+// How a queued entry ended.
+enum class EWowSettled : uint8
+{
+	Applied,
+	Duplicate,  // the backend had it already (this send changed nothing)
+	Refused,
+	GivenUp,    // too many failures: in the dead letters
+};
+// An entry ended (its id and lane).
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FWowEntrySettled, const FString& /*Id*/, const FString& /*Lane*/, EWowSettled);
 // The character's new version once saved; 0: not saved (stale, refused or unreachable).
 DECLARE_DELEGATE_OneParam(FWowSaved, int32);
 
@@ -47,7 +60,17 @@ public:
 	// Queues one economy transaction (its JSON, the backend's format) to be sent until the backend
 	// has it. False when that id is already queued or done. `Route`: another path for it (empty: the
 	// economy's transactions).
-	bool QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route = FString());
+	// `Lane` (a character's account, "char:<id>"): its entries reach the backend in the order queued.
+	bool QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route = FString(), const FString& Lane = FString());
+
+	// Every entry that ends (applied, duplicate, refused, given up).
+	FWowEntrySettled OnSettled;
+	// Whether a character's entries are all delivered; drops its waiting entries whose id starts
+	// with `Prefix` (a resync replaces them).
+	bool HasLane(const FString& Lane) const { return Outbox.HasLane(TCHAR_TO_UTF8(*Lane)); }
+	int32 DropLane(const FString& Lane, const FString& Prefix);
+	// The items in a character's account.
+	void LoadItems(const FString& CharacterId, FWowItemsLoaded Done);
 
 	// A reward of money (and the event id that keeps it from being paid twice).
 	bool QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason);
@@ -57,8 +80,8 @@ public:
 	bool QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason);
 
 	// Life mode's supplies: what changed (item -> +gained / -used) since last written, once per
-	// event id. `bGift`: a gift only (the starter kit), sent as a reward.
-	bool QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, bool bGift = false);
+	// event id (a day's gather: an id of its own, so it is taken once a day across servers).
+	bool QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, const FString& Reason);
 
 	// Life mode's death: `Percent` of the character's money taken, once per event id (the backend
 	// works the amount out under its lock).

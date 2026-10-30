@@ -6027,3 +6027,28 @@ A separate review agent read the Life mode code (not compiled). Fixed:
   - Life mode takes the backend's items as the supplies, sends each change every 2 s, and syncs before a death or a logout.
   - Weapons and rounds are kept through a death and a reconnect.
   - Not compiled.
+
+### Oct 30 — Cloud side: fixes from a fifth independent review (supplies and gear)
+
+A separate review agent read the supplies persistence (not compiled). Fixed:
+- **Compile:** `WowModes.h` now includes the rules it uses (`WowCombat.h`, `WowLife.h`).
+- **Reconnects** handed out free supplies and ammo and lost the vest. The keep was looked up by a key that changed when the record loaded.
+  - The key is now the character id named at login, the same before and after the record loads.
+  - Only the body baselined from the backend sends changes. A first body carries nothing until it has taken the backend's items, which are read once that character's queued changes are in.
+- **Logout:** the gear is kept as the body leaves (`AWowPlayerController::PawnLeavingGame`), before the pawn is destroyed.
+- **Outbox:**
+  - Order is kept per character (a lane), not for the whole server.
+  - 400 and 413 are refusals.
+  - After 20 failed tries an entry goes to `Saved/WowOutbox-dead-<instance>.txt` with an error log, and the lane goes on.
+  - Each entry's end (applied, duplicate, refused, given up) is told to the game mode.
+- **Refused supply changes:** that character's later changes are dropped and its items read back from the backend.
+- **Gathers:** each is its own transaction (character, source and day in the id). The calendar is the same on every Life server (counted from 2026-01-01 UTC), so a palm is once a day across servers. A duplicate reads the items back.
+- **Item reads:** retried until they come; a body is never left syncing from nothing.
+- **Starter kit:** if its creation is lost, the backend gives it at the character's next read, once (tested).
+- **Weapons on the owner's machine:** the carried guns, smokes and flashes are replicated, so the prediction holds the same guns as the server. A gun carried no longer becomes the class's default.
+- **Known, in the README:**
+  - Weapons and the flask are kept by the server the player was on.
+  - A character on two servers at once is not stopped (it needs a session lease in the backend).
+- **Tests:**
+  - Rules: "138 tests, 7266 checks, 0 failed" (strict g++ build), and the unity build is clean. The full sanitizer and clang script was started and stopped part way; not re-run for this step.
+  - Backend: "29 passed".

@@ -149,10 +149,18 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         if cid is None:
             return _error(409, "create.err_name_taken")
         # Its starter supplies, once (the id is the character's: never given twice).
-        db.apply_transaction({"id": f"starter:{cid}", "kind": "reward", "reason": "starter", "entries": [
-            {"account": f"char:{cid}", "money": 0, "item": item, "count": n} for item, n in rules.STARTER_SUPPLIES.items()]},
-            actor="service:create")
+        _give_starter(cid)
         return JSONResponse({"id": cid, "account": f"char:{cid}"}, status_code=201)
+
+    def _give_starter(cid: str) -> None:
+        # Applied, or a duplicate (given before): either way the character has had it. Anything else
+        # (the database briefly away) is tried again at the character's next read.
+        try:
+            db.apply_transaction({"id": f"starter:{cid}", "kind": "reward", "reason": "starter", "entries": [
+                {"account": f"char:{cid}", "money": 0, "item": item, "count": n} for item, n in rules.STARTER_SUPPLIES.items()]},
+                actor="service:starter")
+        except Exception:  # noqa: BLE001 (made good at the next read)
+            pass
 
     @guarded("service")
     def get_character(request: Request, _: None) -> JSONResponse:
@@ -160,7 +168,11 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         if not UUID.match(cid):
             return _error(404, "not_found")
         c = db.get_character(cid)
-        return JSONResponse(c) if c else _error(404, "not_found")
+        if not c:
+            return _error(404, "not_found")
+        # A character whose creation lost its starter kit gets it now (a duplicate otherwise).
+        _give_starter(cid)
+        return JSONResponse(c)
 
     @guarded("service")
     def save_character(request: Request, body: dict) -> JSONResponse:

@@ -6,6 +6,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "Game/WowGameState.h"
+#include "Game/WowModes.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -116,6 +117,15 @@ void AWowPlayerController::ClientFlash_Implementation(float Strength, float Seco
 	FlashStrength = Strength;
 	FlashFor = Seconds;
 	FlashAt = GetWorld()->GetTimeSeconds();
+}
+
+void AWowPlayerController::PawnLeavingGame()
+{
+	if (AWowLifeGameMode* Life = GetWorld() ? GetWorld()->GetAuthGameMode<AWowLifeGameMode>() : nullptr)
+	{
+		Life->KeepGear(this);
+	}
+	Super::PawnLeavingGame();
 }
 
 void AWowPlayerController::OnEat()

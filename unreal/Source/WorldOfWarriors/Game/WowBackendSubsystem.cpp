@@ -42,9 +42,6 @@ void UWowBackendSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	BaseUrl = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_BACKEND_URL"));
 	Token = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_SERVICE_TOKEN"));
 	BaseUrl.RemoveFromEnd(TEXT("/"));
-	// Sent one at a time in the order made: an item used never reaches the backend before the
-	// item gained (a refusal would lose it).
-	Outbox.bInOrder = true;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("WowInstance="), Instance))
 	{
 		int32 Port = 7777;
@@ -136,9 +133,19 @@ TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UWowBackendSubsystem::Request(cons
 	return R;
 }
 
-bool UWowBackendSubsystem::QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route)
+int32 UWowBackendSubsystem::DropLane(const FString& Lane, const FString& Prefix)
 {
-	if (!IsEnabled() || !Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now(), TCHAR_TO_UTF8(*Route)))
+	const int32 N = Outbox.DropLane(TCHAR_TO_UTF8(*Lane), TCHAR_TO_UTF8(*Prefix));
+	if (N > 0)
+	{
+		SaveOutbox();
+	}
+	return N;
+}
+
+bool UWowBackendSubsystem::QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route, const FString& Lane)
+{
+	if (!IsEnabled() || !Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now(), TCHAR_TO_UTF8(*Route), TCHAR_TO_UTF8(*Lane)))
 	{
 		return false;
 	}
@@ -160,7 +167,7 @@ bool UWowBackendSubsystem::QueueReward(const FString& EventId, const FString& Ac
 	Entry->SetStringField(TEXT("account"), Account);
 	Entry->SetNumberField(TEXT("money"), static_cast<double>(Money));
 	Body->SetArrayField(TEXT("entries"), {MakeShared<FJsonValueObject>(Entry)});
-	return QueueTransaction(EventId, ToJson(Body));
+	return QueueTransaction(EventId, ToJson(Body), FString(), Account);
 }
 
 bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason)
@@ -173,10 +180,10 @@ bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& Charac
 	Body->SetStringField(TEXT("id"), EventId);
 	Body->SetNumberField(TEXT("xp"), Xp);
 	Body->SetStringField(TEXT("reason"), Reason);
-	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"));
+	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"), TEXT("char:") + CharacterId);
 }
 
-bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, bool bGift)
+bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, const FString& Reason)
 {
 	if (Changes.IsEmpty() || !IsCharacterId(CharacterId))
 	{
@@ -185,7 +192,7 @@ bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& 
 	TArray<TSharedPtr<FJsonValue>> Entries;
 	for (const TPair<FString, int32>& C : Changes)
 	{
-		if (C.Value == 0 || (bGift && C.Value < 0))
+		if (C.Value == 0)
 		{
 			continue;
 		}
@@ -201,10 +208,10 @@ bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& 
 	}
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
 	Body->SetStringField(TEXT("id"), EventId);
-	Body->SetStringField(TEXT("kind"), bGift ? TEXT("reward") : TEXT("loot"));
-	Body->SetStringField(TEXT("reason"), bGift ? TEXT("life:starter") : TEXT("life:supplies"));
+	Body->SetStringField(TEXT("kind"), TEXT("loot"));
+	Body->SetStringField(TEXT("reason"), Reason);
 	Body->SetArrayField(TEXT("entries"), Entries);
-	return QueueTransaction(EventId, ToJson(Body));
+	return QueueTransaction(EventId, ToJson(Body), FString(), TEXT("char:") + CharacterId);
 }
 
 bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason)
@@ -220,11 +227,29 @@ bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FStri
 	Body->SetNumberField(TEXT("penalty_percent"), Percent);
 	Body->SetStringField(TEXT("penalty_account"), TEXT("char:") + CharacterId);
 	Body->SetArrayField(TEXT("entries"), TArray<TSharedPtr<FJsonValue>>());
-	return QueueTransaction(EventId, ToJson(Body));
+	return QueueTransaction(EventId, ToJson(Body), FString(), TEXT("char:") + CharacterId);
 }
 
 bool UWowBackendSubsystem::Tick(float /*DeltaSeconds*/)
 {
+	// Given up after too many failures: kept for a person (a file of their own), and said.
+	const std::vector<Wow::Backend::Pending> Dead = Outbox.TakeDead();
+	if (!Dead.empty())
+	{
+		FString Lines;
+		for (const Wow::Backend::Pending& P : Dead)
+		{
+			UE_LOG(LogWow, Error, TEXT("Backend: gave up on %s after %d tries"), UTF8_TO_TCHAR(P.Id.c_str()), P.Attempts);
+			Lines += FString::Printf(TEXT("%s\t%s\t%s\n"), UTF8_TO_TCHAR(P.Id.c_str()), UTF8_TO_TCHAR(P.Lane.c_str()), UTF8_TO_TCHAR(P.Body.c_str()));
+		}
+		FFileHelper::SaveStringToFile(Lines, *(FPaths::ProjectSavedDir() / FString::Printf(TEXT("WowOutbox-dead-%s.txt"), *Instance)),
+			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+		SaveOutbox();
+		for (const Wow::Backend::Pending& P : Dead)
+		{
+			OnSettled.Broadcast(UTF8_TO_TCHAR(P.Id.c_str()), UTF8_TO_TCHAR(P.Lane.c_str()), EWowSettled::GivenUp);
+		}
+	}
 	if (InFlight < MaxInFlight)
 	{
 		for (const Wow::Backend::Pending& P : Outbox.Due(Now(), static_cast<size_t>(MaxInFlight - InFlight)))
@@ -242,8 +267,9 @@ void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 	R->SetContentAsString(UTF8_TO_TCHAR(P.Body.c_str()));
 	++InFlight;
 	const std::string Id = P.Id;
+	const FString Lane = UTF8_TO_TCHAR(P.Lane.c_str());
 	TWeakObjectPtr<UWowBackendSubsystem> Weak(this);
-	R->OnProcessRequestComplete().BindLambda([Weak, Id](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
+	R->OnProcessRequestComplete().BindLambda([Weak, Id, Lane](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
 		UWowBackendSubsystem* Self = Weak.Get();
 		if (!Self)
 		{
@@ -251,24 +277,62 @@ void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 		}
 		--Self->InFlight;
 		const int32 Code = bOk && Response.IsValid() ? Response->GetResponseCode() : 0;
+		const FString IdText = UTF8_TO_TCHAR(Id.c_str());
 		if (Code == 200)
 		{
+			const TSharedPtr<FJsonObject> J = FromJson(Response->GetContentAsString());
+			FString Result;
+			const bool bDuplicate = J.IsValid() && J->TryGetStringField(TEXT("result"), Result) && Result == TEXT("duplicate");
 			Self->Outbox.Succeeded(Id);
 			Self->SaveOutbox();
+			Self->OnSettled.Broadcast(IdText, Lane, bDuplicate ? EWowSettled::Duplicate : EWowSettled::Applied);
 		}
-		// A 404 is the backend's answer only when it says so in its JSON (an unknown character); a
-		// plain one is a wrong address or an older backend: kept and tried again.
-		else if (Code == 409 || Code == 422 || (Code == 404 && Response.IsValid() && IsBackendAnswer(Response->GetContentAsString())))
+		// Refused for good: what the backend says no to (409, 422; a 404 when its JSON says so: an
+		// unknown character) and what it cannot read (400 bad JSON, 413 too large). A plain 404 is a
+		// wrong address or an older backend: kept and tried again, like a 5xx or no answer.
+		else if (Code == 400 || Code == 409 || Code == 413 || Code == 422
+			|| (Code == 404 && Response.IsValid() && IsBackendAnswer(Response->GetContentAsString())))
 		{
-			// Refused by the backend: not retried (it would be refused again). Logged for a look.
-			UE_LOG(LogWow, Warning, TEXT("Backend refused %s: %s"), UTF8_TO_TCHAR(Id.c_str()), Response.IsValid() ? *Response->GetContentAsString() : TEXT(""));
+			UE_LOG(LogWow, Warning, TEXT("Backend refused %s: %s"), *IdText, Response.IsValid() ? *Response->GetContentAsString() : TEXT(""));
 			Self->Outbox.Refused(Id);
 			Self->SaveOutbox();
+			Self->OnSettled.Broadcast(IdText, Lane, EWowSettled::Refused);
 		}
 		else
 		{
 			Self->Outbox.Failed(Id, Self->Now());
 		}
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::LoadItems(const FString& CharacterId, FWowItemsLoaded Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		Done.ExecuteIfBound(TOptional<TMap<FString, int32>>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/accounts/char:") + CharacterId);
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		TOptional<TMap<FString, int32>> Out;
+		const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;
+		const TSharedPtr<FJsonObject> A = b200 ? FromJson(Reply->GetContentAsString()) : nullptr;
+		const TSharedPtr<FJsonObject>* List = nullptr;
+		if (A.IsValid() && A->TryGetObjectField(TEXT("items"), List))
+		{
+			TMap<FString, int32> Items;
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*List)->Values)
+			{
+				double N = 0.0;
+				if (It.Value.IsValid() && It.Value->TryGetNumber(N) && N > 0.0)
+				{
+					Items.Add(It.Key, static_cast<int32>(N));
+				}
+			}
+			Out = Items;
+		}
+		Done.ExecuteIfBound(Out);
 	});
 	R->ProcessRequest();
 }

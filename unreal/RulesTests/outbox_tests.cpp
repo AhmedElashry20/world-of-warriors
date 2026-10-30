@@ -83,22 +83,54 @@ TEST(outbox_routes)
 	Check(!Bad.Load("x\t1\t{}\t/r\\q\n", 0.0), "a damaged route is reported");
 }
 
-TEST(outbox_in_order)
+TEST(outbox_lanes_in_order)
 {
 	Outbox O;
-	O.bInOrder = true;
-	O.Add("pick", "{}", 0.0);
-	O.Add("eat", "{}", 0.0);
+	O.Add("pick", "{}", 0.0, "", "char:a");
+	O.Add("eat", "{}", 0.0, "", "char:a");
+	O.Add("other", "{}", 0.0, "", "char:b");
+	O.Add("free", "{}", 0.0);
 	auto D = O.Due(0.0, 8);
-	Check(D.size() == 1 && D[0].Id == "pick", "one at a time, the oldest first");
-	Check(O.Due(0.0, 8).empty(), "nothing more while it is in flight");
+	Check(D.size() == 3 && D[0].Id == "pick" && D[1].Id == "other" && D[2].Id == "free", "one per lane, the oldest first; other lanes go too");
+	Check(O.Due(0.0, 8).empty(), "nothing more of a lane while its entry is in flight");
 	O.Failed("pick", 0.0);
-	Check(O.Due(0.5, 8).empty(), "the next one does not overtake a retry");
+	O.Succeeded("other");
+	Check(O.Due(0.5, 8).empty(), "the next of the lane does not overtake its retry");
 	D = O.Due(1.0, 8);
 	Check(D.size() == 1 && D[0].Id == "pick", "the retry first");
 	O.Succeeded("pick");
 	D = O.Due(1.0, 8);
 	Check(D.size() == 1 && D[0].Id == "eat", "then the next");
 	O.Refused("eat");
-	Check(O.Size() == 0 && O.Due(2.0, 8).empty(), "a refusal does not block");
+	Check(!O.HasLane("char:a") && O.HasLane("") == true, "a refusal does not block; the free one is still pending");
+}
+
+TEST(outbox_dead_letters_and_drop)
+{
+	Outbox O;
+	O.Add("poison", "{}", 0.0, "", "char:a");
+	O.Add("behind", "{}", 0.0, "", "char:a");
+	double T = 0.0;
+	for (int I = 0; I < Outbox::MaxAttempts; ++I)
+	{
+		T += 100.0;
+		const auto D = O.Due(T, 1);
+		Check(D.size() == 1 && D[0].Id == "poison", "the failing one is retried");
+		O.Failed("poison", T);
+	}
+	const auto Dead = O.TakeDead();
+	Check(Dead.size() == 1 && Dead[0].Id == "poison" && O.TakeDead().empty(), "given up after the limit, handed out once");
+	Check(!O.Add("poison", "{}", T, "", "char:a"), "and not queued again");
+	const auto Next = O.Due(T + 100.0, 1);
+	Check(Next.size() == 1 && Next[0].Id == "behind", "the lane goes on");
+	O.Add("sup:1", "{}", T, "", "char:b");
+	O.Add("sup:2", "{}", T, "", "char:b");
+	O.Add("match:1", "{}", T, "", "char:b");
+	O.Due(T + 200.0, 8);  // sup:1 in flight
+	Check(O.DropLane("char:b", "sup:") == 1 && O.Has("sup:1") && !O.Has("sup:2") && O.Has("match:1"),
+		"a resync drops the lane's later supply changes, not the one in flight, not the money");
+	// Saved and loaded with lanes and routes.
+	const std::string Saved = O.Save();
+	Outbox Back;
+	Check(Back.Load(Saved, 0.0) && Back.HasLane("char:b"), "lanes kept through a restart");
 }

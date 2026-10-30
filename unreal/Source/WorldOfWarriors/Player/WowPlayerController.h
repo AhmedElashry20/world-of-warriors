@@ -25,6 +25,8 @@ public:
 	float LookSensitivity = 0.25f;
 
 	virtual void PlayerTick(float DeltaTime) override;
+	// Server: the body leaves with the player (a logout): Life mode keeps its gear first.
+	virtual void PawnLeavingGame() override;
 
 	// A stun grenade went off in view: the screen goes white, holds, then fades (the HUD draws it).
 	UFUNCTION(Client, Reliable)

@@ -49,6 +49,20 @@ struct FWowWeaponState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	int32 Kits = 0;
+
+	// Which guns are carried (catalog indices: the primary, a second long gun or -1) and the
+	// other throwables: the owner's prediction holds the same guns as the server.
+	UPROPERTY()
+	int32 Primary = 0;
+
+	UPROPERTY()
+	int32 Primary2 = -1;
+
+	UPROPERTY()
+	int32 Smokes = 0;
+
+	UPROPERTY()
+	int32 Flashes = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWowShotEvent, FVector, From, FVector, To);

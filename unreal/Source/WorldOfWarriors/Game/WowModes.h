@@ -12,6 +12,8 @@
 
 #include "CoreMinimal.h"
 #include "Game/WowGameMode.h"
+#include "Rules/WowCombat.h"
+#include "Rules/WowLife.h"
 #include "Rules/WowMatch.h"
 #include "Templates/UniquePtr.h"
 
@@ -114,12 +116,19 @@ public:
 	AWowLifeGameMode();
 
 	virtual void InitGameState() override;
+	virtual void BeginPlay() override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void Logout(AController* Exiting) override;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
+	virtual void OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
+		const std::map<std::string, int>& After) override;
+
+	// Server: `C`'s body is leaving (a death, a logout): its gear is kept for its next body, and
+	// what changed in its supplies is sent.
+	void KeepGear(const AController* C);
 
 	// Where the evacuated come back.
 	UPROPERTY(EditAnywhere, Category = "Wow")
@@ -130,11 +139,12 @@ protected:
 	virtual void TickPlay(float DeltaSeconds) override;
 
 private:
-	// What a character keeps between bodies (a death, a reconnect): its gear and today's takes,
-	// and what of its supplies the backend has been told (the next changes are sent from there).
+	// What a character keeps between bodies (a death, a reconnect) and how its supplies follow
+	// the backend's items (the backend is the truth: a body takes its items, then sends its changes).
 	struct FKeep
 	{
-		bool bBody = false;          // a body's gear is stored (not only what was written)
+		FString CharacterId;           // empty: a guest (nothing in the backend)
+		bool bBody = false;            // a body's gear is stored
 		TMap<FString, int32> Supplies;
 		double FlaskMl = 0.0;
 		float Vest = 0.f;
@@ -143,16 +153,25 @@ private:
 		Wow::Life::Daily Daily;
 		TArray<FName> TakenToday;
 		int32 TakenDay = -1;
+		// What the backend has been told of its items, and the body whose supplies follow it
+		// (only that body's changes are sent).
 		TOptional<std::map<std::string, int>> Written;
+		TWeakObjectPtr<APawn> Synced;
+		// When to read the backend's items again (< 0: not needed), and whether a read is out.
+		double BaselineAt = -1.0;
+		bool bReading = false;
 	};
 	TMap<FString, FKeep> Kept;
 	double SyncLeft = 0.0;
 	static constexpr double SyncEvery = 2.0;
-	// The character's key: its backend id, else the player's net id, else its name.
+	// The character's key, "char:<id>" (the backend id named at login: the same through a
+	// reconnect, before its record has loaded), else the player's net id or name for a guest.
 	static FString KeyOf(const AController* C);
-	void Store(const AController* C);
-	// The body's supplies as the backend has them (from its record), the baseline of later changes.
-	void TakeRecordSupplies(AWowCharacter* Body);
-	// Sends what changed in `C`'s supplies since last written.
+	static FString CharacterIdOf(const AController* C);
+	void ApplyKeep(const FKeep& K, AWowCharacter* Soldier);
 	void SyncSupplies(const AController* C);
+	// Reads the backend's items for the characters that need them (once their queued changes are in).
+	void ReadBaselines();
+	APawn* BodyOf(const FString& Key) const;
+	void OnEntrySettled(const FString& Id, const FString& Lane, EWowSettled How);
 };

@@ -229,3 +229,17 @@ def test_rate_limit():
     t[0] += 1.0
     assert [limit.allow("k") for _ in range(3)] == [True, True, False]
     assert limit.allow("other")
+
+
+def test_starter_kit_made_good_once(client, db_url):
+    _, r = create_character(client, name="Majed")
+    cid = r.json()["id"]
+    # As if its creation had lost the kit: taken out by hand, the transaction forgotten.
+    sql(db_url, "DELETE FROM account_items WHERE account_id = :'a';", a=f"char:{cid}")
+    sql(db_url, "DELETE FROM transaction_entries WHERE transaction_id = :'t';", t=f"starter:{cid}")
+    sql(db_url, "DELETE FROM transactions WHERE id = :'t';", t=f"starter:{cid}")
+    assert client.get(f"/v1/accounts/char:{cid}").json()["items"] == {}
+    client.get(f"/v1/characters/{cid}")
+    assert client.get(f"/v1/accounts/char:{cid}").json()["items"] == rules.STARTER_SUPPLIES
+    client.get(f"/v1/characters/{cid}")
+    assert client.get(f"/v1/accounts/char:{cid}").json()["items"] == rules.STARTER_SUPPLIES, "never twice"

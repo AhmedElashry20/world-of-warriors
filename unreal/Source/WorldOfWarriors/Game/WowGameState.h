@@ -87,6 +87,11 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	bool bWorld = false;
 
+	// Added to the server's clock for the in-game calendar (Life mode: seconds since the world's
+	// epoch, the same on every server, so a day is the same day everywhere).
+	UPROPERTY(Replicated)
+	double CalendarSeconds = 0.0;
+
 	// Domination's flags (none in other modes).
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	TArray<FWowFlagState> Flags;

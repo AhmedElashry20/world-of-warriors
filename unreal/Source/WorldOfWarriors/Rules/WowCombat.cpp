@@ -1000,10 +1000,10 @@ bool Loadout::Unpack(const Kit& K)
 		return I;
 	};
 	const int P = Put(K.Primary);
+	// (The class's own primary stays: a gun carried is not the class's choice.)
 	if (P >= 0 && (P != 1 || Weapons.size() == 1))
 	{
 		Primary = P;
-		ClassPrimary = P;
 	}
 	Put(K.Pistol);
 	const int P2 = Put(K.Primary2);

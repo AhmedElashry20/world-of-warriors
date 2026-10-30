@@ -102,14 +102,17 @@ Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one i
   - It keeps its supplies, flask, armour, weapons and rounds, and today's takes (a reconnect too).
 - **The supplies are the character's items in the backend:**
   - Read with the character.
-  - Each change (picked, eaten, cooked) is sent every 2 s as one transaction with its own id, in order through the outbox.
+  - A body takes what the backend holds once that character's queued changes are in. Until then it carries nothing.
+  - Each change (eaten, cooked) is then sent every 2 s as one transaction with its own id, in order per character through the outbox.
+  - A palm or the rations crate is a transaction of its own, with an id made of the character, the source and the day. The world's calendar is the same on every Life server, so it is taken once a day across all of them.
+  - If the backend refuses a change, or says a gather was already taken, the items are read back from the backend (the backend is the truth).
   - The starter kit (3 dates, a bread) is given by the backend once, when the character is made.
   - It loses 20% of its money (a `death_penalty` through the backend, once per death).
 - **A world, not a match:** anyone can hurt anyone, and there is no score line on the HUD.
 - **The HUD:** food, water, fatigue and the flask; the prompt of what F would do; a line for each message.
 - **Not yet:**
-  - The flask's water is kept for the server's session only.
-  - A change still on its way when the player joins again can be missed by the next load. The outbox sends in order and retries, but the load does not wait for it.
+  - The flask's water, and the weapons and rounds, are kept by the server the player was on. Joining another server (or after a restart) gives a fresh loadout; weapons as backend items are the next step.
+  - One character playing on two servers at once is not stopped (a session lease per character in the backend is needed).
   - Swimming and drowning.
   - Sleep in a tent.
   - The world's wind for the dust and the fire's smoke.

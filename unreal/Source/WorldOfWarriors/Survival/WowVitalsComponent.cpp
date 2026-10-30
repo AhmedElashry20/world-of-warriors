@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "Game/WowGameMode.h"
 #include "GameFramework/Controller.h"
+#include "Game/WowGameState.h"
 #include "GameFramework/GameStateBase.h"
 #include "Player/WowPlayerController.h"
 #include "Net/UnrealNetwork.h"
@@ -182,16 +183,23 @@ void UWowVitalsComponent::Publish()
 	}
 }
 
+namespace
+{
+	double CalendarNow(const UWorld* World)
+	{
+		const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+		return GS ? GS->GetServerWorldTimeSeconds() + GS->CalendarSeconds : 0.0;
+	}
+}
+
 int32 UWowVitalsComponent::GameDay() const
 {
-	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
-	return Wow::Life::DayAt(GS ? GS->GetServerWorldTimeSeconds() : 0.0, Rules());
+	return Wow::Life::DayAt(CalendarNow(GetWorld()), Rules());
 }
 
 double UWowVitalsComponent::GameHour() const
 {
-	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
-	return Wow::Life::HourAt(GS ? GS->GetServerWorldTimeSeconds() : 0.0, Rules());
+	return Wow::Life::HourAt(CalendarNow(GetWorld()), Rules());
 }
 
 Wow::Character UWowVitalsComponent::KnownSheet() const
