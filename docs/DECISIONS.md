@@ -334,3 +334,17 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - `tests/unit/test_graphics.gd` now checks the new look; it checked the old pale sky.
 - **Heat haze: off on every tier.** Under gl_compatibility its screen copy, with glow on, drew a white patch at the lower right on High and Highest. Glow stays; the shimmer was barely seen.
 - **SSAO:** not available under gl_compatibility (Forward+ only, which this Mac cannot run). Still to do.
+
+## 2026-10-30 — The Unreal Engine 5 client starts now; it cannot run on this Mac (re-checked)
+
+- **The owner's decision:** start the Unreal Engine 5 version for real, aiming at S.T.A.L.K.E.R. 2's look and movement.
+- **The split:**
+  - the cloud Claude builds `unreal/` on branch `unreal-start` (the project, graphics config, the rules in engine-neutral C++ tested with g++);
+  - this side: this check, `docs/UNREAL_SETUP.md`, Git LFS for Unreal's files, and the movement feel in Godot until a machine is ready.
+  - Nothing is merged into `main` until the owner says «ادمج».
+- **Checked again, 2026-10-30. Nothing installed for it; Unreal 5.8 was already on the Mac** (`/Users/Shared/Epic Games/UE_5.8`, 43 GB):
+  - The Mac: MacBookPro11,5, Intel Core i7-4870HQ, AMD Radeon R9 M370X 2 GB (Metal 2), Intel Iris Pro, 16 GB, macOS 15.6.1 (24G90).
+  - The editor's log of a launch today (`~/Library/Logs/Unreal Engine/Editor/Unreal.log`, 2026-10-30 03:35 UTC) ends at the start of the Metal renderer: `LogMac: FPlatformMisc::RequestExit(1, FMetalDynamicRHI::FMetalDynamicRHI.UnsupportedIntelMac)`. The launch of 2026-10-19 ended the same way.
+  - Epic's macOS requirements page (Unreal Engine 5.8 documentation) gives Apple Silicon as the processor: M3 recommended, "M1 or M2 depending on rendering features" the minimum, 16 GB (32 GB recommended), macOS Sonoma 14.0 for 5.6-5.7 and Sonoma 14.5 for 5.8.
+  - The page does not name Metal 3. The refusal is of Intel Macs as such, whatever the GPU's Metal version.
+- **So:** Unreal (5.7 or 5.8) needs a Windows PC with an RTX 3060-class GPU or better, or a cloud GPU machine. The ways and the owner's own steps are in `docs/UNREAL_SETUP.md`. The Godot test bed keeps going here meanwhile.

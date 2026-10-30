@@ -40,3 +40,13 @@ secrets/
 *password*
 *token*
 !**/*token*.gd
+
+# Unreal Engine 5 project (unreal/): built and cached files, never committed.
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/
+unreal/Plugins/*/Binaries/
+unreal/Plugins/*/Intermediate/
+unreal/.vs/
+unreal/*.sln
