@@ -74,6 +74,8 @@ const BUTTONS := [
 const STICK_HOME := Vector2(0.15, 0.72)
 ## How far past the ring's top (in ring radii) the thumb must be for running.
 const SPRINT_PAST := 1.35
+## Pushed this far past the ring (beyond the run mark): tactical sprint (Call of Duty Mobile's).
+const TAC_PAST := 2.1
 
 ## The buttons drawn and answering (empty: all of them); life mode shows fewer.
 var shown: Array = []
@@ -125,6 +127,7 @@ var _reload := false
 var _heal := false
 var _use := false
 var _sprint := false
+var _tactical := false
 
 
 func _ready() -> void:
@@ -199,6 +202,7 @@ func buttons() -> int:
 	_use = false
 	if _sprint and _stick_finger >= 0 and not aiming and not crouching and not proning:
 		b |= NetInput.SPRINT
+		b |= NetInput.TAC_SPRINT if _tactical else 0
 	_jump = false
 	_reload = false
 	return b
@@ -292,6 +296,7 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 			_stick_finger = -1
 			move = Vector2.ZERO
 			_sprint = false
+			_tactical = false
 		elif _fingers.get(finger, "") in ["fire", "fire_l"]:
 			firing = false
 			if grenade:
@@ -330,6 +335,7 @@ func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 		# Running needs the thumb well past the top of the ring (as in PUBG), not just the stick
 		# pushed all the way: a full push is a jog.
 		_sprint = raw.y < -SPRINT_PAST
+		_tactical = raw.y < -TAC_PAST
 		queue_redraw()
 	elif _fingers.get(finger, null) in ["", "fire", "fire_l"]:
 		# (It used the mouse setting / 10: a whole screen's drag turned the view about 10 degrees,
@@ -419,6 +425,12 @@ func _draw() -> void:
 	draw_arc(run_at, 16.0 * s, 0.0, TAU, 24, Color(1, 0.75, 0.3, 0.9 * a) if _sprint else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
 	if _sprint:
 		draw_circle(run_at, 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
+	# Further on, the tactical sprint's mark: shown while running.
+	if _sprint:
+		var tac_at := origin + Vector2(0, -STICK_RADIUS * s * (TAC_PAST + 0.2))
+		draw_arc(tac_at, 13.0 * s, 0.0, TAU, 24, Color(1, 0.45, 0.2, 0.95 * a) if _tactical else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
+		if _tactical:
+			draw_circle(tac_at, 7.0 * s, Color(1, 0.45, 0.2, 0.95 * a))
 	for b: Array in BUTTONS:
 		if not _shows(b[0]):
 			continue

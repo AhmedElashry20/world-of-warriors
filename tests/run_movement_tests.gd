@@ -186,6 +186,29 @@ func _run() -> void:
 	check(absf(_flat(sand_runner) - cfg.run_speed * 0.86) < 0.1, "on sand: %.2f m/s (0.86 of it)" % _flat(sand_runner))
 	check(absf(_flat(street_runner) - cfg.run_speed) < 0.1, "on a city street over the sand ground: %.2f m/s, road" % _flat(street_runner))
 
+	# Tactical sprint (Call of Duty's): sprinting with TAC_SPRINT is TAC_SPEED times faster for
+	# TAC_TIME, then a plain sprint; the next has to wait TAC_REST; stopping cuts it short; and a
+	# snapshot carries it.
+	var tac := await _player(Vector3(-80, 0.1, 40))
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT, 1.0)
+	var plain: float = _flat(tac)
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, 1.0)
+	var fast: float = _flat(tac)
+	check(tac.tac_left > 0.0 and absf(fast - plain * tac.TAC_SPEED) < 0.15, "tactical sprint: %.2f m/s against %.2f" % [fast, plain])
+	var snap: Array = tac.snapshot()
+	var tac_copy := await _player(Vector3(-85, 0.1, 40))
+	tac_copy.set_state(snap)
+	check(absf(tac_copy.tac_left - tac.tac_left) < 0.001 and tac_copy.tac_rest == tac.tac_rest, "a snapshot carries it (%.2f s left)" % tac_copy.tac_left)
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, tac.TAC_TIME)
+	check(tac.tac_left == 0.0 and tac.tac_rest > 0.0 and absf(_flat(tac) - plain) < 0.15, "after %.0f s back to a sprint (%.2f m/s), resting %.1f s" % [tac.TAC_TIME, _flat(tac), tac.tac_rest])
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, 1.0)
+	check(tac.tac_left == 0.0, "not again while resting")
+	_hold(tac, Vector2.ZERO, 0, tac.TAC_REST)
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, 0.5)
+	check(tac.tac_left > 0.0, "rested, again")
+	_hold(tac, Vector2(0, -1), 0, 0.1)
+	check(tac.tac_left == 0.0 and tac.tac_rest > 0.0, "stopping the sprint cuts it short, and it rests")
+
 	# A bot's attention: fighting A in front, it is shot by B from behind and turns to B (it kept on
 	# A); shot by its own target, or by someone further than the A it can see, it stays on A.
 	var bot := await _player(Vector3(-70, 0.1, -60))

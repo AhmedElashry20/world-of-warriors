@@ -29,7 +29,10 @@ const WEAPON2 := 16384
 const HEAL := 32768
 ## With GRENADE: the throw is a stun grenade (from its own count).
 const FLASH := 65536
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH
+## Call of Duty's tactical sprint: held with SPRINT (Shift tapped twice; on a phone, the thumb
+## pushed past the run mark), a faster run for a short while (NetPlayer.TAC_TIME).
+const TAC_SPRINT := 131072
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

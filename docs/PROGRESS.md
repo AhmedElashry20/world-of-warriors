@@ -5876,3 +5876,25 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - hit by B 10 m behind: turns to B (0.01 rad off) and fights B.
 - **No still shot:** an in-game picture needs a second enemy for the bot, which the range with one player does not have; the checks above are the before/after (before, the bot stayed on A).
 - Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 40/0 (four new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Tactical sprint (Call of Duty's)
+
+- **Before:** one sprint speed (5.6 m/s).
+- **`NetInput.TAC_SPRINT`:**
+  - keyboard: Shift tapped twice within 300 ms, held on the second (`Range._tac_held`);
+  - phone: the thumb pushed past the run mark to a second mark above it (`TouchControls.TAC_PAST`, 2.1 rings; the mark shows while running and lights up when in it).
+- **`NetPlayer`** (server-decided, predicted the same way):
+  - `TAC_SPEED` (1.25) times the sprint for `TAC_TIME` (3 s), then a plain sprint; `TAC_REST` (6 s) before the next;
+  - stopping the sprint cuts it short and it rests all the same (`_step_tactical`);
+  - its state (`tac_left`, `tac_rest`) rides in the snapshot as `S_TAC` (the ack moved to 21).
+  - `FpsMovement.step_velocity(..., tactical)` applies it to the sprint only. On sand it is 0.86 of that too: 6.02 m/s measured on the range.
+- **`Viewmodel`:** the rifle comes up before the face, muzzle up, while it lasts (`TAC_OFFSET`, `TAC_ROT`).
+- **New MOVEMENT checks:**
+  - 7.00 m/s against 5.60;
+  - a snapshot carries it;
+  - back to 5.60 after 3 s, resting;
+  - not again while resting; again once rested;
+  - stopping cuts it short.
+  - The keyboard's double tap and the phone's mark are not driven by a test (the checks feed the button).
+- **Shot:** `docs/shots/tactical_sprint_before_after.png` (`tools/sprint_shot.gd`). Left, a sprint: the rifle low. Right, a tactical sprint: the rifle up.
+- Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 46/0 (six new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

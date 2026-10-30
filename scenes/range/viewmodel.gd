@@ -20,6 +20,9 @@ const HIP_OFFSET := Vector3(0.12, -0.095, -0.08)
 const HIP_ROT := Vector3(0.04, 0.19, 0.1)
 const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
 const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
+## Tactical sprint (Call of Duty's): on top of the sprint, the rifle up before the face, muzzle up.
+const TAC_OFFSET := Vector3(-0.03, 0.09, 0.04)
+const TAC_ROT := Vector3(1.05, -0.1, -0.15)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
 const WALL_OFFSET := Vector3(-0.04, -0.06, 0.22)
 const WALL_ROT := Vector3(-0.75, 0.35, 0.2)
@@ -163,6 +166,8 @@ var _fall := 0.0
 var _was_grounded := true
 var _bob_phase := 0.0
 var _sprint := 0.0
+## 0..1: how far into the tactical sprint's pose.
+var _tac := 0.0
 ## 0..1: how close a wall is in front of the rifle (it is pulled back and lowered, instead of
 ## poking through the wall).
 var _wall := 0.0
@@ -404,6 +409,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var ads := ease(w.ads, -1.8) * (1.0 - wall)
 	aim_shown = w.ads * (1.0 - wall)
 	_sprint = move_toward(_sprint, 1.0 if player.sprinting and speed > 1.0 else 0.0, dt * 6.0)
+	_tac = move_toward(_tac, 1.0 if player.tac_left > 0.0 and player.sprinting else 0.0, dt * 5.0)
 
 	# Sway lags behind the view's turn and settles (sway_target, sway_step).
 	var view := Vector2(player.yaw, player.pitch)
@@ -452,6 +458,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var dip := sin(clampf(reload, 0.0, 1.0) * PI)
 
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
+	pose += TAC_OFFSET * _tac
 	pose += WALL_OFFSET * wall
 	pose += EQUIP_OFFSET * draw
 	# The aimed dip turns about the sight, which stays where the eye looks through it.
@@ -464,6 +471,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
+	rotation += TAC_ROT * _tac
 	rotation.x += _land * 2.5 * steady + breathing.x
 	rotation.y += breathing.y
 	# The hands' slower answer to the shots (less through the sight, where the eye holds it).

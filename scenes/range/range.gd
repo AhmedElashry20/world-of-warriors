@@ -3904,6 +3904,14 @@ func _sample_input() -> NetInput:
 		f.move = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		f.buttons |= NetInput.JUMP if Input.is_action_just_pressed("jump") else 0
 		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") else 0
+		# Tactical sprint: Shift tapped twice within TAC_TAP_MS, held on the second.
+		if Input.is_action_just_pressed("sprint"):
+			var now := Time.get_ticks_msec()
+			_tac_held = now - _sprint_tapped_at < TAC_TAP_MS
+			_sprint_tapped_at = now
+		if not Input.is_action_pressed("sprint"):
+			_tac_held = false
+		f.buttons |= NetInput.TAC_SPRINT if _tac_held else 0
 		f.buttons |= NetInput.CROUCH if Input.is_action_pressed("crouch") else 0
 		# Prone is a toggle (Z); crouching or jumping gets up from it.
 		if Input.is_action_just_pressed("prone"):
@@ -4131,6 +4139,10 @@ func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
 ## comes down (Voice). The server checks every packet and keeps each sender to VOICE_PER_SECOND.
 const VOICE_PER_SECOND := 30
 var voice: Voice
+## Keyboard tactical sprint: the second tap of Shift within TAC_TAP_MS of the first, held.
+const TAC_TAP_MS := 300
+var _sprint_tapped_at := -10000
+var _tac_held := false
 ## Where a city's streets are, for the ground's speed underfoot (built under the loading screen).
 var roads: RoadGrid
 ## This machine's talking side (VoiceMic: push to talk, the microphone when turned on).

@@ -230,6 +230,10 @@ func _ready() -> void:
 			var ws: Node = load("res://tools/wall_sound_check.gd").new()
 			ws.name = "WallSoundCheck"
 			add_child.call_deferred(ws)
+		if cli.has("sprint-shots"):
+			var sprint: Node = load("res://tools/sprint_shot.gd").new()
+			sprint.name = "SprintShot"
+			add_child.call_deferred(sprint)
 		if cli.has("road-shot"):
 			var roads: Node = load("res://tools/road_grid_shot.gd").new()
 			roads.name = "RoadGridShot"

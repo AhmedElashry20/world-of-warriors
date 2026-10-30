@@ -31,7 +31,13 @@ const S_VAULT := 16
 const S_ARMOR := 17
 const S_CHUTE := 18
 const S_KNOCK := 19
-const S_ACK := 20
+const S_TAC := 20
+const S_ACK := 21
+## Tactical sprint (Call of Duty's): TAC_SPEED times the sprint for TAC_TIME seconds, then
+## TAC_REST seconds before the next.
+const TAC_SPEED := 1.25
+const TAC_TIME := 3.0
+const TAC_REST := 6.0
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
 const CHUTE_FALL := 5.5
 const CHUTE_SPEED := 7.0
@@ -182,6 +188,9 @@ var _roll := 0.0
 ## The speed share of the ground last stood on (FpsMovement.surface_speed): sand is slower than
 ## stone. Read from the floor's collider after each move, the same on the server and the client.
 var ground_speed := 1.0
+## Seconds of tactical sprint left (0: none), and of rest before the next may start.
+var tac_left := 0.0
+var tac_rest := 0.0
 ## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
 ## ground is one collider tagged sand under its streets.
 var road_at: Callable
@@ -325,7 +334,8 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	else:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed)
+		_step_tactical(input, dt)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed, TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	move_and_slide()
 	grounded = is_on_floor()
@@ -483,7 +493,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -505,6 +515,9 @@ func set_state(s: Array) -> void:
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
 	freefall = s[S_CHUTE] == 3
+	var tac: Array = s[S_TAC]
+	tac_left = tac[0]
+	tac_rest = tac[1]
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
@@ -516,6 +529,19 @@ func set_state(s: Array) -> void:
 		vault_peak = v[3]
 		vault_dive = v[4] == 1
 		vault_total = v[5]
+
+
+## Starts a tactical sprint (asked for while sprinting, rested), runs it down, and rests after it
+## (cut short by stopping the sprint, it rests all the same).
+func _step_tactical(input: NetInput, dt: float) -> void:
+	if tac_left > 0.0:
+		tac_left = maxf(tac_left - dt, 0.0) if sprinting else 0.0
+		if tac_left == 0.0:
+			tac_rest = TAC_REST
+		return
+	tac_rest = maxf(tac_rest - dt, 0.0)
+	if sprinting and input.has(NetInput.TAC_SPRINT) and tac_rest == 0.0:
+		tac_left = TAC_TIME
 
 
 ## The floor just stood on: its collider's surface (RangeFx.Surface, "surface" meta) as a speed

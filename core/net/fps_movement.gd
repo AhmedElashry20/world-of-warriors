@@ -74,8 +74,9 @@ static func wish_dir(input: NetInput) -> Vector3:
 
 
 ## `ground`: the ground's speed share (BalanceConfig.surfaces, see surface_speed): sand is slower.
-static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: float, cfg: BalanceConfig, gravity: float, ads_factor: float = 1.0, ground: float = 1.0) -> Vector3:
-	var target := wish_dir(input) * wish_speed(input, cfg, ads_factor) * ground
+## `tactical`: a tactical sprint's share of the sprint (1 when there is none).
+static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: float, cfg: BalanceConfig, gravity: float, ads_factor: float = 1.0, ground: float = 1.0, tactical: float = 1.0) -> Vector3:
+	var target := wish_dir(input) * wish_speed(input, cfg, ads_factor) * ground * (tactical if is_sprinting(input) else 1.0)
 	var k := 1.0 - exp(-(ACCEL_GROUND if on_floor else ACCEL_AIR) * dt)
 	var out := Vector3(lerpf(vel.x, target.x, k), vel.y, lerpf(vel.z, target.z, k))
 	if on_floor:
