@@ -817,3 +817,34 @@ TEST(loadout_kit_checked)
 	M.Unpack(Pistol);
 	Check(M.Primary == 0, "the pistol is never the primary");
 }
+
+TEST(combat_aim_factor)
+{
+	const Balance B;
+	Near(Vitals::AimFactor(50.0, 5.0, 0.0, B), 1.0, "average and rested: the weapon's own cone");
+	Near(Vitals::AimFactor(100.0, 5.0, 0.0, B), 0.75, "a master marksman: three quarters");
+	Near(Vitals::AimFactor(0.0, 5.0, 0.0, B), 1.25, "untrained: a quarter wider");
+	Check(Vitals::AimFactor(50.0, 12.0, 0.0, B) < 1.0, "quick reflexes steady it");
+	Near(Vitals::AimFactor(50.0, 5.0, 100.0, B), 1.3, "worn out: 30% wider");
+	Near(Vitals::AimFactor(50.0, 5.0, 4.9, B), 1.0, "fatigue counts in steps (both machines agree as it creeps)");
+	Check(Vitals::AimFactor(100.0, 20.0, 0.0, B) >= 0.5 && Vitals::AimFactor(0.0, 1.0, 100.0, B) <= 1.6, "held to 0.5 .. 1.6");
+	Near(Vitals::AimFactor(std::nan(""), std::nan(""), std::nan(""), B), 1.0, "no numbers: average");
+	// On the loadout: a steadier shooter's shots land closer to the aim, with the same seed.
+	const auto Spread = [](double Factor) {
+		Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+		L.AimFactor = Factor;
+		Input In;
+		In.Buttons = Input::Fire;
+		double Worst = 0.0;
+		for (int I = 0; I < 30; ++I)
+		{
+			const LoadoutStepResult Out = L.Step(In, 1.0 / 60.0, 0.0, true, false, 3.8, 77u + static_cast<uint64_t>(I));
+			for (const ShotDir& D : Out.Shots)
+			{
+				Worst = std::max(Worst, std::hypot(D.Yaw, D.Pitch));
+			}
+		}
+		return Worst;
+	};
+	Check(Spread(0.75) < Spread(1.25), "a master's cone is tighter than a beginner's");
+}

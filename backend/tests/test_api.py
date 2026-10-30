@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from starlette.testclient import TestClient
 
@@ -145,7 +147,10 @@ def test_xp_events_once_and_level_up(client, db_url):
 def test_skill_events_once_and_practice(client, db_url):
     _, r = create_character(client, name="Sultan")
     cid = r.json()["id"]
-    assert client.get(f"/v1/characters/{cid}").json()["practice"] == {}
+    fresh = client.get(f"/v1/characters/{cid}").json()
+    assert fresh["practice"] == {}
+    # When it was made (unix seconds): the game counts its age from that day.
+    assert abs(fresh["created"] - time.time()) < 120
     ev = {"id": "train:a1", "activity": "sprint", "intensity": 1.0, "day": 300, "gains": {"fitness": 0.12}}
     first = client.post(f"/v1/characters/{cid}/skill", json=ev)
     assert first.status_code == 200 and first.json()["result"] == "applied"
@@ -178,6 +183,7 @@ def test_skill_events_once_and_practice(client, db_url):
     # Only the activity's own skills; a zero gain (a skill at 100) still counts the practice.
     assert client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="b13", activity="jump", gains={"marksmanship": 1})).status_code == 422
     assert client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="b14", activity="dance", gains={"fitness": 1})).status_code == 422
+    assert client.post(f"/v1/characters/{cid}/skill", json=dict(ev, id="op1", activity="operation", gains={"tactics": 1.4})).status_code == 200
     zero = client.post(f"/v1/characters/{cid}/skill", json={"id": "train:z1", "activity": "strike", "intensity": 1, "day": 302, "gains": {"melee": 0}})
     assert zero.status_code == 200 and zero.json()["result"] == "applied"
     assert client.get(f"/v1/characters/{cid}").json()["practice"]["strike"] == {"day": 302, "amount": 121.0}

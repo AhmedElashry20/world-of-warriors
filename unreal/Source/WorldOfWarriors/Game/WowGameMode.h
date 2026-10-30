@@ -116,6 +116,8 @@ public:
 	// counts its daily practice by it in every mode).
 	static double WorldCalendarNow();
 	static int32 WorldDay(const Wow::Balance& B);
+	// The world day of a moment (unix seconds), -1 for 0 (not known).
+	static int32 WorldDayAt(double UnixSeconds, const Wow::Balance& B);
 
 	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
 	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }

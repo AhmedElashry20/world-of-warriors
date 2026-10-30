@@ -143,3 +143,22 @@ TEST(training_merge_keeps_levels_not_attributes)
 	Training::Merge(Newer, Body, B);
 	Check(Newer.Level == 2 && Newer.FreePoints == 3 && Newer.Xp == 50.0, "a copy further on keeps its own");
 }
+
+TEST(aging_by_the_world_calendar)
+{
+	const Balance B;
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	Check(Progression::AgeOnDay(C, 9000, B) == B.StartAge, "a day not known: no aging");
+	Check(Progression::CatchUpBirthdays(C, 9000, B).empty() && C.LastBirthdayAge == B.StartAge, "and no birthdays");
+	C.StartDay = 7000;
+	Check(Progression::AgeOnDay(C, 7000, B) == B.StartAge, "made today: StartAge");
+	Check(Progression::AgeOnDay(C, 6000, B) == B.StartAge, "before it: never younger");
+	Check(Progression::AgeOnDay(C, 7000 + B.WorldDaysPerYear - 1, B) == B.StartAge, "a day short of a year");
+	Check(Progression::AgeOnDay(C, 7000 + B.WorldDaysPerYear, B) == B.StartAge + 1, "a year on: a birthday");
+	const std::vector<int> Had = Progression::CatchUpBirthdays(C, 7000 + 11 * B.WorldDaysPerYear, B);
+	Check(Had.size() == 11 && Had.front() == 19 && Had.back() == 29 && C.LastBirthdayAge == 29, "eleven years away: each birthday had");
+	Check(Progression::CatchUpBirthdays(C, 7000 + 11 * B.WorldDaysPerYear + 3, B).empty(), "none twice");
+	Near(Progression::PhysicalFactor(C, B), 0.99, "at 29 the body starts to slow (1% a year past 28)");
+	Check(Progression::WisdomBonus(C, B) > 0.0, "and wisdom has grown");
+	Check(Progression::CatchUpBirthdays(C, 2000000000, B).size() <= 150, "a broken clock never loops for ever");
+}

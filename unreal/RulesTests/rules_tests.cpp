@@ -265,6 +265,15 @@ TEST(healing_and_injury)
 	Near(Vitals::SpeedFactor(C, B), Vitals::SpeedFactor(Fine, B) * 0.75, "injured: -25% speed");
 	Needs::TickHealth(C, 1000.0, B);
 	Near(C.Health, Vitals::InjuryThreshold(C, B), "natural healing stops at the injury threshold");
+	for (int I = 0; I < 100; ++I)
+	{
+		Needs::TickHealth(C, 1.0, B);
+	}
+	Near(C.Health, Vitals::InjuryThreshold(C, B), "and stays there, tick after tick, until a medkit");
+	Character Grazed = Make(B);
+	Grazed.Health = Vitals::InjuryThreshold(Grazed, B) + 1.0;
+	Needs::TickHealth(Grazed, 1000.0, B);
+	Near(Grazed.Health, Vitals::MaxHealth(Grazed, B), "above the threshold: heals all the way");
 }
 
 TEST(eating_and_raw_food)

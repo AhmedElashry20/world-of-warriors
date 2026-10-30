@@ -874,6 +874,11 @@ void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
 				break;
 			case Wow::Escort::Result::Arrived:
 			{
+				// A caravan brought through raids trains the head (Tactics: an operation carried out).
+				if (V && E.Slot >= 0)
+				{
+					V->Train(TEXT("operation"));
+				}
 				// (The pay is told when the backend has it: a slot of the day used on another server pays nothing.)
 				ToastTo(Key, K->CharacterId.IsEmpty() ? TEXT("toast.escort_arrived_unpaid") : TEXT("toast.escort_arrived"), static_cast<int32>(E.Pay));
 				UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
@@ -1818,6 +1823,7 @@ void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
 	From.Xp = PS->Record->Sheet.Xp;
 	From.FreePoints = PS->Record->Sheet.FreePoints;
 	From.Practices = PS->Record->Sheet.Practices;
+	From.StartDay = WorldDayAt(PS->Record->CreatedAt, Soldier->Rules());
 	V->ApplyProgress(From);
 	// What the body learned that the record read does not have yet (on its way): kept on the
 	// record too, for the next body.

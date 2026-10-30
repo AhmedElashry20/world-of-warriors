@@ -114,6 +114,7 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	// Prediction: the same rules with the same frame and seed, to show the shots at once.
 	const AWowCharacter* S = Soldier();
 	const double Run = S ? S->Rules().RunSpeed : 3.8;
+	Loadout->AimFactor = S && S->GetVitals() ? S->GetVitals()->AimFactor() : 1.0;
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, Run, SeedFor(In.Seq));
 	LocalShots += static_cast<uint32>(Out.Fired);
 	HandlingSounds(Out);
@@ -300,6 +301,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	if (UWowVitalsComponent* V = S->GetVitals())
 	{
 		Loadout->HpNow = V->GetHealth();
+		Loadout->AimFactor = V->AimFactor();
 	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
 	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with

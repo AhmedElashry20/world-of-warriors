@@ -23,6 +23,7 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.MarchTrainingUnits = static_cast<double>(MarchTrainingUnits);
 	B.GameSecondsPerRealSecond = static_cast<double>(GameSecondsPerRealSecond);
 	B.DaysPerYear = DaysPerYear;
+	B.WorldDaysPerYear = WorldDaysPerYear;
 	B.PhysicalDeclineAge = PhysicalDeclineAge;
 	B.PhysicalDeclinePerYear = static_cast<double>(PhysicalDeclinePerYear);
 	B.PhysicalFactorFloor = static_cast<double>(PhysicalFactorFloor);
@@ -126,5 +127,14 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.WeatherStormWind = static_cast<double>(WeatherStormWind);
 	B.WeatherStormThirst = static_cast<double>(WeatherStormThirst);
 	B.WeatherStormFog = static_cast<double>(WeatherStormFog);
+	B.AimSkillSpan = static_cast<double>(AimSkillSpan);
+	B.AimReflexesPerPoint = static_cast<double>(AimReflexesPerPoint);
+	B.AimFatigueMax = static_cast<double>(AimFatigueMax);
+	B.AimFatigueStep = static_cast<double>(AimFatigueStep);
+	B.SunHighest = static_cast<double>(SunHighest);
+	B.SunLowest = static_cast<double>(SunLowest);
+	B.SunFullAbove = static_cast<double>(SunFullAbove);
+	B.SunNightLight = static_cast<double>(SunNightLight);
+	B.SunMoonHeight = static_cast<double>(SunMoonHeight);
 	return B;
 }

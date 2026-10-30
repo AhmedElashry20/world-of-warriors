@@ -131,6 +131,7 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Sheet.Xp = PS->Record->Sheet.Xp;
 	Sheet.FreePoints = PS->Record->Sheet.FreePoints;
 	Sheet.Practices = PS->Record->Sheet.Practices;
+	Sheet.StartDay = WorldDayAt(PS->Record->CreatedAt, Soldier->Rules());
 	Soldier->GetVitals()->SetCharacter(Sheet);
 }
 
@@ -240,6 +241,16 @@ double AWowGameMode::WorldCalendarNow()
 int32 AWowGameMode::WorldDay(const Wow::Balance& B)
 {
 	return Wow::Life::DayAt(WorldCalendarNow(), B);
+}
+
+int32 AWowGameMode::WorldDayAt(double UnixSeconds, const Wow::Balance& B)
+{
+	if (!(UnixSeconds > 0.0))
+	{
+		return -1;
+	}
+	static const double EpochUnix = (FDateTime(2026, 1, 1) - FDateTime(1970, 1, 1)).GetTotalSeconds();
+	return FMath::Max(0, Wow::Life::DayAt(UnixSeconds - EpochUnix, B));
 }
 
 bool AWowGameMode::IsTrainingTarget(AController* Attacker, AActor* Target) const
@@ -436,6 +447,11 @@ bool AWowGameMode::CanDamage(AController* Shooter, AController* Victim) const
 
 void AWowGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
+	// Its side's bots nearby lose heart (Wow::Ai::Brain::FriendDown: they may fall back).
+	if (const APawn* Body = Victim ? Victim->GetPawn() : nullptr)
+	{
+		AWowBotController::TellFriendDown(GetWorld(), Victim, Body->GetActorLocation());
+	}
 	AWowPlayerState* V = StateOf(Victim);
 	AWowPlayerState* K = StateOf(Killer);
 	if (Match && V)

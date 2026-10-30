@@ -4,7 +4,10 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Components/LightComponent.h"
+#include "Rules/WowLife.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "Components/PointLightComponent.h"
@@ -136,6 +139,17 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	const Wow::Balance& B = Me ? Me->Rules() : Defaults;
 	const Wow::Vec2 W = AWowGameState::WindIn(World, B);
 	Wind = WowConvert::DirToUnreal(Wow::Vec3{W.X, 0.0, W.Y});
+	// The dust as shown, eased toward the sky's (a forced change or a late join does not snap the view).
+	const double Dust = AWowGameState::SkyIn(World, B).Dust;
+	const double Eased = ShownDust < 0.0 || FMath::Abs(Dust - ShownDust) < 0.002
+		? Dust
+		: FMath::FInterpConstantTo(ShownDust, Dust, static_cast<double>(DeltaTime), 0.2);
+	const bool bDustMoved = Eased != ShownDust;
+	ShownDust = Eased;
+	if (const AWowGameState* GS = World->GetGameState<AWowGameState>(); GS && GS->bWorld)
+	{
+		StepSun(*GS, B, ShownDust);
+	}
 	// The map's fog: found once (looked for again every few seconds while there is none).
 	if (!Fog.IsValid())
 	{
@@ -151,7 +165,7 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 			{
 				Fog = F;
 				ClearFog = F->FogDensity;
-				ShownDust = -1.0;
+				F->SetFogDensity(static_cast<float>(Wow::Weather::FogDensity(ShownDust, ClearFog, B)));
 				break;
 			}
 		}
@@ -160,15 +174,52 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 			return;
 		}
 	}
-	// Eased toward the sky's dust (a forced change or a late join does not snap the view).
-	const double Dust = AWowGameState::SkyIn(World, B).Dust;
-	const double Eased = ShownDust < 0.0 || FMath::Abs(Dust - ShownDust) < 0.002
-		? Dust
-		: FMath::FInterpConstantTo(ShownDust, Dust, static_cast<double>(DeltaTime), 0.2);
-	if (Eased != ShownDust)
+	if (bDustMoved)
 	{
-		ShownDust = Eased;
-		Fog->SetFogDensity(static_cast<float>(Wow::Weather::FogDensity(Eased, ClearFog, B)));
+		Fog->SetFogDensity(static_cast<float>(Wow::Weather::FogDensity(ShownDust, ClearFog, B)));
+	}
+}
+
+void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, double Dust)
+{
+	if (!SunLight.IsValid())
+	{
+		SunLookLeft -= GetWorld()->GetDeltaSeconds();
+		if (SunLookLeft > 0.0)
+		{
+			return;
+		}
+		SunLookLeft = 5.0;
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+		{
+			if (It->GetLightComponent() && It->GetLightComponent()->Mobility == EComponentMobility::Movable)
+			{
+				SunLight = *It;
+				SunIntensity = It->GetLightComponent()->Intensity;
+				SunYaw = It->GetActorRotation().Yaw;
+				break;
+			}
+		}
+		if (!SunLight.IsValid())
+		{
+			return;
+		}
+	}
+	const Wow::Weather::SunAt S = Wow::Weather::Sun(Wow::Life::HourAt(GS.CalendarNow(), B), Dust, B);
+	// A directional light shines along its forward vector: pitched down by the light's height (the
+	// sun's, or the moon's at night). Moved only when it has moved enough to see (a moved light
+	// throws its cached shadows away).
+	const FRotator Aim(-S.Elevation, SunYaw + S.Azimuth, 0.0);
+	if (!Aim.Equals(SunLight->GetActorRotation(), 0.1f))
+	{
+		SunLight->SetActorRotation(Aim);
+	}
+	const float Intensity = SunIntensity * static_cast<float>(S.Light);
+	ULightComponent* L = SunLight->GetLightComponent();
+	if ((Intensity == 0.f && L->Intensity != 0.f)
+		|| !FMath::IsNearlyEqual(L->Intensity, Intensity, FMath::Max(0.001f, 0.02f * FMath::Max(Intensity, L->Intensity))))
+	{
+		L->SetIntensity(Intensity);
 	}
 }
 

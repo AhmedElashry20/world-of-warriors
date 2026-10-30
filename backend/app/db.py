@@ -57,6 +57,7 @@ _SQL = {
             RETURNING id)
         INSERT INTO accounts (id, character_id) SELECT 'char:' || id, id FROM c RETURNING character_id;""",
     "get_character": "SELECT row_to_json(c) FROM (SELECT id, player_id, name, attributes, skills, level, xp, free_points, version, "
+                     "extract(epoch FROM created_at)::double precision AS created, "
                      "(SELECT coalesce(json_object_agg(p.activity, json_build_object('day', p.day, 'amount', p.amount)), '{}') "
                      "FROM character_practice p WHERE p.character_id = ch.id) AS practice "
                      "FROM characters ch WHERE ch.id = (:'id')::uuid) c;",

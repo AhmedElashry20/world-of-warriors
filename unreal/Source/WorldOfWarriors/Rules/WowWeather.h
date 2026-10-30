@@ -50,6 +50,22 @@ double ThirstFactor(double Dust, const Balance& B);
 // to WeatherStormFog in a full storm (never thinner than the map's).
 double FogDensity(double Dust, double ClearDensity, const Balance& B);
 
+// The light of the sky at an hour of the day: the sun, up from NightEndHour to NightStartHour (the
+// needs' night), at most SunHighest degrees at midday, across the sky from the east (-90 degrees
+// from its midday bearing) to the west (+90); full light from SunFullAbove degrees up, none on the
+// horizon. In the twilight (the sun less than 6 degrees down) the light is out; deeper in the night
+// the light is the moon's, SunMoonHeight up, opposite the sun, at SunNightLight (rising to it as the
+// twilight ends). Dust halves it in a full storm.
+struct SunAt
+{
+	double Elevation = 0.0;  // where the light comes from: degrees above the horizon
+	double Azimuth = 0.0;    // degrees from the sun's midday bearing
+	double Light = 1.0;      // the share of the map's sunlight, 0 .. 1
+	bool bMoon = false;      // the night's light, not the sun's
+	double SunElevation = 0.0;  // the sun itself (below the horizon at night)
+};
+SunAt Sun(double Hour, double Dust, const Balance& B);
+
 } // namespace Wow::Weather
 
 namespace Wow

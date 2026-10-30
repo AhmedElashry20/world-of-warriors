@@ -50,6 +50,9 @@ private:
 	bool Ear(FVector& Out) const;
 	// The air each tick: the wind, and the map's height fog thickened by the dust (Wow::Weather).
 	void StepAir(float DeltaTime);
+	// Life mode: the map's sun (its first directional light) moved by the world's hour
+	// (Wow::Weather::Sun): day and night. The light must be Movable.
+	void StepSun(const class AWowGameState& GS, const Wow::Balance& B, double Dust);
 
 	UPROPERTY()
 	TObjectPtr<UWowFxSet> Set;
@@ -81,6 +84,10 @@ private:
 	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
 	float ClearFog = 0.f;
 	double FogLookLeft = 0.0;
-	double ShownDust = 0.0;
+	double ShownDust = -1.0;  // (-1: none shown yet)
+	TWeakObjectPtr<class ADirectionalLight> SunLight;
+	float SunIntensity = 0.f;
+	double SunYaw = 0.0;
+	double SunLookLeft = 0.0;
 	Wow::Math::Random Rng{0x6678ull};
 };

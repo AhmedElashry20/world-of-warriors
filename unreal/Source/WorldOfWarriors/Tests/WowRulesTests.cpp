@@ -6,6 +6,7 @@
 // Not compiled yet: no machine here runs Unreal (see unreal/README.md, "First run").
 
 #include "Misc/AutomationTest.h"
+#include "Rules/WowWeather.h"
 #include "Rules/WowEscort.h"
 #include "Rules/WowHunt.h"
 #include "Rules/WowJobs.h"
@@ -100,6 +101,19 @@ bool FWowRulesLifeTest::RunTest(const FString& Parameters)
 	// Fists: the prototype's formula at 18 with skill 50.
 	const double Str = C.Attr(Wow::Attr::Strength);
 	TestEqual(TEXT("fist damage"), Wow::Melee::Damage(C, B), 14.0 * (1.0 + (Str - 5.0) * 0.05) * (0.8 + 50.0 / 250.0), 1e-9);
+	// The aim: a master marksman's cone is three quarters of the weapon's.
+	TestEqual(TEXT("aim factor at Marksmanship 100"), Wow::Vitals::AimFactor(100.0, 5.0, 0.0, B), 0.75, 1e-9);
+	// The sun at midday, the moon's light at midnight (from above).
+	const Wow::Weather::SunAt Noon = Wow::Weather::Sun((B.NightEndHour + B.NightStartHour) * 0.5, 0.0, B);
+	const Wow::Weather::SunAt Night = Wow::Weather::Sun(0.25, 0.0, B);
+	TestTrue(TEXT("the sun high at midday, the moon above at midnight"), Noon.Elevation > 60.0 && Night.bMoon && Night.Elevation > 0.0);
+	// Aging by the world calendar: a year in WorldDaysPerYear days.
+	Wow::Character Old = C;
+	Old.StartDay = 1000;
+	TestEqual(TEXT("a year on"), Wow::Progression::AgeOnDay(Old, 1000 + B.WorldDaysPerYear, B), B.StartAge + 1);
+	// The ground and the wind: sand into a full gale.
+	const Wow::Going G = Wow::GoingFor("sand", 0.0, {0.0, 0.0, -1.0}, {0.0, B.WindMaxSpeed}, B);
+	TestEqual(TEXT("sand into a gale"), G.Speed, 0.86 * (1.0 - B.WindHeadwindMaxPenalty), 1e-9);
 	return true;
 }
 

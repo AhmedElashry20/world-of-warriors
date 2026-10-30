@@ -50,6 +50,9 @@ struct Balance
 		// A shot that lands on an enemy or on game (not in the Godot test bed: its range had no
 		// marksmanship training).
 		{"aimed_hit", {{"marksmanship", 0.25}}},
+		// An operation carried out: a caravan brought through a raid, a story mission won (Tactics
+		// had no activity in the test bed).
+		{"operation", {{"tactics", 1.5}}},
 	};
 	// Training units: one sprint's is these metres sprinted (times the effort); one march's, this
 	// much effort over easy going ((effort - 1) x 4 per metre).
@@ -58,6 +61,10 @@ struct Balance
 	// Time
 	double GameSecondsPerRealSecond = 60.0;
 	int DaysPerYear = 365;
+	// Life mode's world ages everyone by its calendar, whether they play or not: a year every so
+	// many world days (1800: 30 real days at 24 minutes a day), slower than DaysPerYear (the test
+	// bed's, which counts only played time).
+	int WorldDaysPerYear = 1800;
 	// Aging
 	int PhysicalDeclineAge = 28;
 	double PhysicalDeclinePerYear = 0.01;
@@ -193,6 +200,19 @@ struct Balance
 	double WeatherStormWind = 14.0;
 	double WeatherStormThirst = 1.3;
 	double WeatherStormFog = 0.06;
+	// Aim (Vitals::AimFactor): the cone from Marksmanship 0 to 100 (1.25 .. 0.75), per point of
+	// Reflexes over the base, at full fatigue, the fatigue's steps.
+	double AimSkillSpan = 0.5;
+	double AimReflexesPerPoint = 0.015;
+	double AimFatigueMax = 0.3;
+	double AimFatigueStep = 5.0;
+	// Sun (Wow::Weather::Sun): degrees at midday, below the horizon at midnight, full light from;
+	// the night's (the moon's) share of the sunlight and its height.
+	double SunHighest = 70.0;
+	double SunLowest = 30.0;
+	double SunFullAbove = 12.0;
+	double SunNightLight = 0.04;
+	double SunMoonHeight = 25.0;
 };
 
 // The six attributes and four skills, in a fixed order (save files and the network use the index).
@@ -221,6 +241,8 @@ const ItemDef* FindItem(const std::string& Id);
 struct Character
 {
 	int LastBirthdayAge = 18;
+	// The world calendar's day the character was made on, at StartAge (-1: not known; no aging).
+	int StartDay = -1;
 	Attributes Attrs{};
 	Skills Skl{};
 	double Xp = 0.0;
@@ -298,6 +320,11 @@ namespace Progression
 	double PhysicalFactor(const Character& C, const Balance& B);
 	double WisdomBonus(const Character& C, const Balance& B);
 	void ApplyBirthday(Character& C, int NewAge, const Balance& B);
+	// The age on world day `Day` (StartAge on its first day, a year more each DaysPerYear days; never
+	// below StartAge; StartAge when StartDay is not known).
+	int AgeOnDay(const Character& C, int Day, const Balance& B);
+	// Every birthday up to `Day` not yet had: the ages reached (ApplyBirthday for each).
+	std::vector<int> CatchUpBirthdays(Character& C, int Day, const Balance& B);
 }
 
 // ---- Needs -------------------------------------------------------------------------------
@@ -346,6 +373,10 @@ struct Vitals
 	static bool IsInjured(const Character& C, const Balance& B);
 	static double JumpFactor(const Character& C, const Balance& B);
 	static double StrikeTimeFactor(const Character& C, const Balance& B);
+	// The cone a shooter holds a gun in (on every weapon's spread; 1 at Marksmanship 50, Reflexes 5,
+	// rested): steadier with Marksmanship and Reflexes, wider with fatigue (counted in steps of
+	// AimFatigueStep, so the shooter's machine and the server agree as it changes).
+	static double AimFactor(double Marksmanship, double Reflexes, double Fatigue, const Balance& B);
 
 	void Reset(const Character& C, const Balance& B);
 	bool Spend(Character& C, double Amount, const Balance& B);

@@ -173,3 +173,46 @@ TEST(weather_reaches_the_enemy_and_the_body)
 	Needs::Tick(Odd, 2.0, 1.0, 20.0, false, B, -4.0);
 	Near(Odd.Thirst, Dry.Thirst, "a scale under 1 never slows thirst");
 }
+
+TEST(weather_sun_across_the_day)
+{
+	const Balance B;
+	const double Noon = (B.NightEndHour + B.NightStartHour) * 0.5;
+	Near(Sun(Noon, 0.0, B).Elevation, B.SunHighest, "highest at midday");
+	Near(Sun(Noon, 0.0, B).Azimuth, 0.0, "on its midday bearing");
+	Near(Sun(Noon, 0.0, B).Light, 1.0, "full light");
+	Near(Sun(B.NightEndHour, 0.0, B).Elevation, 0.0, "on the horizon at dawn");
+	Near(Sun(B.NightEndHour, 0.0, B).Light, 0.0, "no light yet");
+	Near(Sun(B.NightEndHour, 0.0, B).Azimuth, -90.0, "in the east");
+	Near(Sun(B.NightStartHour, 0.0, B).Azimuth, 90.0, "setting in the west");
+	Check(Sun(B.NightEndHour + 0.5, 0.0, B).Elevation > 0.0 && Sun(B.NightEndHour + 0.5, 0.0, B).Light < 1.0, "just risen: up, still dim");
+	const SunAt Dusk = Sun(B.NightStartHour + 0.3, 0.0, B);
+	Check(!Dusk.bMoon && Dusk.SunElevation < 0.0 && Dusk.Light == 0.0, "the twilight: the sun just down, no light");
+	const SunAt Midnight = Sun(0.25, 0.0, B);
+	Check(Midnight.bMoon && Midnight.SunElevation < -B.SunLowest * 0.9, "midnight: the sun deep below, the moon's light");
+	Near(Midnight.Elevation, B.SunMoonHeight, "the moon up in the sky (light from above, never from under the ground)");
+	Near(Midnight.Light, B.SunNightLight, "the night's light");
+	Check(Midnight.Azimuth > -180.0 && Midnight.Azimuth <= 180.0, "a bearing in range");
+	Near(Sun(Noon, 1.0, B).Light, 0.5, "a sandstorm halves the sunlight");
+	Near(Sun(Noon + 24.0, 0.0, B).Elevation, B.SunHighest, "the hour wraps");
+	Near(Sun(Noon - 48.0, 0.0, B).Elevation, B.SunHighest, "backwards too");
+	Check(std::isfinite(Sun(std::nan(""), 0.0, B).Elevation), "no hour: midday");
+	double Last = -1000.0;
+	bool bRising = true;
+	for (double H = B.NightEndHour; H < Noon; H += 0.25)
+	{
+		const double E = Sun(H, 0.0, B).Elevation;
+		bRising = bRising && E > Last;
+		Last = E;
+	}
+	Check(bRising, "rising all morning");
+	double LightLast = 1.0;
+	bool bDimming = true;
+	for (double H = B.NightStartHour; H < B.NightStartHour + 2.5; H += 0.05)
+	{
+		const double L = Sun(H, 0.0, B).Light;
+		bDimming = bDimming && (L <= LightLast + 1e-9 || L <= B.SunNightLight + 1e-9);
+		LightLast = L;
+	}
+	Check(bDimming, "dusk dims smoothly to the night's light (no flash)");
+}

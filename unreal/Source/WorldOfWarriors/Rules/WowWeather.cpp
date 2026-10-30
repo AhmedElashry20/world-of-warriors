@@ -123,6 +123,53 @@ double FogDensity(double Dust, double ClearDensity, const Balance& B)
 	return Math::Lerp(Clear, std::max(Clear, B.WeatherStormFog), Math::Clamp(Dust, 0.0, 1.0));
 }
 
+SunAt Sun(double Hour, double Dust, const Balance& B)
+{
+	SunAt S;
+	const double H = std::isfinite(Hour) ? std::fmod(std::fmod(Hour, 24.0) + 24.0, 24.0) : 12.0;
+	const double Rise = Math::Clamp(B.NightEndHour, 0.0, 23.0);
+	const double Set = Math::Clamp(B.NightStartHour, Rise + 1.0, 24.0);
+	const double Day = Set - Rise;
+	double SunAzimuth = 0.0;
+	if (H >= Rise && H <= Set)
+	{
+		const double F = (H - Rise) / Day;
+		S.SunElevation = B.SunHighest * std::sin(Math::Pi * F);
+		SunAzimuth = (F - 0.5) * 180.0;
+	}
+	else
+	{
+		const double F = (H > Set ? H - Set : H + 24.0 - Set) / (24.0 - Day);
+		S.SunElevation = -B.SunLowest * std::sin(Math::Pi * F);
+		SunAzimuth = 90.0 + F * 180.0;  // round under the world, east again by morning
+	}
+	const double Air = 1.0 - 0.5 * Math::Clamp(Dust, 0.0, 1.0);
+	if (S.SunElevation >= -6.0)
+	{
+		S.Elevation = S.SunElevation;
+		S.Azimuth = SunAzimuth;
+		S.Light = Math::Clamp(S.SunElevation / std::max(0.1, B.SunFullAbove), 0.0, 1.0) * Air;
+	}
+	else
+	{
+		S.bMoon = true;
+		S.Elevation = Math::Clamp(B.SunMoonHeight, 5.0, 90.0);
+		S.Azimuth = SunAzimuth - 180.0;
+		S.Light = Math::Clamp(B.SunNightLight, 0.0, 1.0) * Math::Clamp((-6.0 - S.SunElevation) / 6.0, 0.0, 1.0) * Air;
+	}
+	// Never straight up (a light pointing straight down has no bearing to compare).
+	S.Elevation = std::min(S.Elevation, 89.0);
+	while (S.Azimuth > 180.0)
+	{
+		S.Azimuth -= 360.0;
+	}
+	while (S.Azimuth <= -180.0)
+	{
+		S.Azimuth += 360.0;
+	}
+	return S;
+}
+
 } // namespace Wow::Weather
 
 namespace Wow

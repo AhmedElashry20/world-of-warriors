@@ -329,7 +329,8 @@ WeaponStepResult WeaponSim::Step(const Input& In, double Dt, double Speed, bool 
 	{
 		// Prone steadies the aim a little more than crouching.
 		const bool bLow = In.Has(Input::Crouch) || In.Has(Input::Prone);
-		const double Cone = Math::Radians(Spread(Speed, bGrounded, bLow, RunSpeed, In.Has(Input::Prone) ? 0.7 : 1.0));
+		const double Steady = std::isfinite(AimScale) ? Math::Clamp(AimScale, 0.5, 1.6) : 1.0;
+		const double Cone = Math::Radians(Spread(Speed, bGrounded, bLow, RunSpeed, (In.Has(Input::Prone) ? 0.7 : 1.0) * Steady));
 		Math::Random Rng(Math::Mix(SeedBase ^ Math::Mix(static_cast<uint64_t>(Burst) + 0x51ED27ull)));
 		const double Ang = Rng.Unit() * Math::Tau;
 		const double R = std::sqrt(Rng.Unit()) * Cone;
@@ -916,6 +917,7 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 		// Drawing, throwing or healing: the weapon only settles; trigger, aim and reload wait.
 		Input Held = In;
 		Held.Buttons = In.Buttons & ~(Input::Fire | Input::Aim | Input::Reload);
+		Current().AimScale = AimFactor;
 		static_cast<WeaponStepResult&>(Out) = Current().Step(Held, Dt, Speed, bGrounded, bSprinting, RunSpeed, SeedBase);
 		// A trigger held through the draw does not fire a semi-automatic the moment it is ready.
 		if (In.Has(Input::Fire))
@@ -925,6 +927,7 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 	}
 	else
 	{
+		Current().AimScale = AimFactor;
 		static_cast<WeaponStepResult&>(Out) = Current().Step(In, Dt, Speed, bGrounded, bSprinting, RunSpeed, SeedBase);
 	}
 	Out.bSwitched = bSwitched;

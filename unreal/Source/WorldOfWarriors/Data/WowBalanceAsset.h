@@ -75,6 +75,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Time")
 	int32 DaysPerYear = 365;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Life mode's world ages everyone by its calendar, whether they play or not")
+	int32 WorldDaysPerYear = 1800;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Aging")
 	int32 PhysicalDeclineAge = 28;
 
@@ -383,4 +386,31 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
 	float WeatherStormFog = 0.06f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reflexes over the base, at full fatigue, the fatigue's steps.")
+	float AimSkillSpan = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reflexes over the base, at full fatigue, the fatigue's steps.")
+	float AimReflexesPerPoint = 0.015f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reflexes over the base, at full fatigue, the fatigue's steps.")
+	float AimFatigueMax = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reflexes over the base, at full fatigue, the fatigue's steps.")
+	float AimFatigueStep = 5.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
+	float SunHighest = 70.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
+	float SunLowest = 30.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
+	float SunFullAbove = 12.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
+	float SunNightLight = 0.04f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
+	float SunMoonHeight = 25.0f;
 };

@@ -100,7 +100,9 @@ static func injury_threshold(ch: CharacterData, cfg: BalanceConfig) -> float:
 
 
 static func is_injured(ch: CharacterData, cfg: BalanceConfig) -> bool:
-	return ch.health < injury_threshold(ch, cfg)
+	# At the threshold too: natural healing stops there, so a body healed back to it stays
+	# injured until a medkit.
+	return ch.health <= injury_threshold(ch, cfg)
 
 
 static func jump_factor(ch: CharacterData, cfg: BalanceConfig) -> float:

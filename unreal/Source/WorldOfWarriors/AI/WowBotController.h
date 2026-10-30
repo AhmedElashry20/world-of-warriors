@@ -23,7 +23,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	float Skill = 1.f;
 
-	// Night lowers sight (CLAUDE.md section 4); set by the level's time of day.
+	// Night lowers sight (CLAUDE.md section 4): Life mode sets it each tick by the world's hour;
+	// elsewhere (no hours) as the level sets it.
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	bool bNight = false;
 
@@ -42,6 +43,12 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	// A teammate's report: an enemy seen at `At` (CLAUDE.md section 4: a bot knows of a player by
+	// sight, sound or a teammate's report).
+	void HearReport(const FVector& At);
+	// Server: a soldier of `Victim`'s side fell at `Where`: its bots near enough lose heart.
+	static void TellFriendDown(UWorld* World, const AController* Victim, const FVector& Where);
+
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 
@@ -57,4 +64,7 @@ private:
 	TWeakObjectPtr<AController> Attacker;
 	double AttackedAt = -1000.0;
 	FVector LastMoveGoal = FVector(FLT_MAX);
+	// The last sighting passed to teammates (one every ReportEvery seconds at most).
+	double ReportedAt = -100.0;
+	static constexpr double ReportEvery = 2.0;
 };

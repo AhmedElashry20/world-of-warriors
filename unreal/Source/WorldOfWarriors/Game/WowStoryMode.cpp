@@ -166,6 +166,14 @@ void AWowStoryGameMode::RecordWin()
 		{
 			continue;
 		}
+		// A mission carried out trains the head (Tactics), once a mission: only when the missions it
+		// has done were read (unread, a replay could not be told from a first time).
+		const AWowCharacter* Body = It->Get()->GetPawn<AWowCharacter>();
+		const TArray<FString>* Before = DoneBy.Find(It->Get());
+		if (Body && Body->GetVitals() && Before && !Before->Contains(Mission))
+		{
+			Body->GetVitals()->Train(TEXT("operation"), 2.0);
+		}
 		Backend->QueueStoryDone(PS->CharacterId, Mission);
 		if (M.Xp > 0.0)
 		{

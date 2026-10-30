@@ -188,6 +188,9 @@ struct WeaponSim
 	Vec2 Recoil;  // degrees: X up, Y side (positive turns left)
 	int Burst = 0;
 	double SprintOut = 0.0;
+	// The shooter's own steadiness on the cone (Vitals::AimFactor: Marksmanship, Reflexes,
+	// fatigue; 1 average). Set by the loadout each step.
+	double AimScale = 1.0;
 
 	explicit WeaponSim(const WeaponData& D = WeaponData());
 	void Refill();
@@ -403,6 +406,7 @@ public:
 	std::string HealKind;
 	double HpNow = 100.0;
 	double HealedTo = -1.0;  // set on the tick a bandage or kit finishes: the new health
+	double AimFactor = 1.0;  // the shooter's steadiness (Vitals::AimFactor), on every weapon's cone
 	double Cook = 0.0;       // seconds cooking (0 none; -1 the button must be released first)
 	double ThrowLeft = 0.0;
 

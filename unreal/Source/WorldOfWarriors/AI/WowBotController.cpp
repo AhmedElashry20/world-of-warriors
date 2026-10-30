@@ -12,6 +12,7 @@
 #include "Player/WowInputFrame.h"
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowDrop.h"
+#include "Rules/WowLife.h"
 #include "Rules/WowMatch.h"
 #include "Survival/WowVitalsComponent.h"
 
@@ -89,6 +90,33 @@ void AWowBotController::Hurt(float Amount, float MaxHealth, const FVector& From)
 	}
 }
 
+void AWowBotController::HearReport(const FVector& At)
+{
+	const AWowCharacter* Me = GetPawn<AWowCharacter>();
+	if (Brain && Me && Me->IsAlive())
+	{
+		Brain->HearReport(WowConvert::ToRules(At), WowConvert::ToRules(Me->GetActorLocation()));
+	}
+}
+
+void AWowBotController::TellFriendDown(UWorld* World, const AController* Victim, const FVector& Where)
+{
+	const AWowPlayerState* Fallen = Victim ? Victim->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!World || !Fallen)
+	{
+		return;
+	}
+	for (TActorIterator<AWowBotController> It(World); It; ++It)
+	{
+		const AWowPlayerState* Theirs = It->GetPlayerState<AWowPlayerState>();
+		const AWowCharacter* Body = It->GetPawn<AWowCharacter>();
+		if (*It != Victim && Theirs && Theirs->Team == Fallen->Team && Body && Body->IsAlive() && It->Brain)
+		{
+			It->Brain->FriendDown(WowConvert::ToRules(Where), WowConvert::ToRules(Body->GetActorLocation()));
+		}
+	}
+}
+
 void AWowBotController::NoteAttacker(AController* By)
 {
 	if (By && By != this)
@@ -115,6 +143,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 	// What the bot might know about: every living enemy soldier (the senses decide what it does).
 	std::vector<Wow::Ai::Contact> Enemies;
 	std::vector<Wow::Vec3> Friends;
+	TMap<int32, const AWowCharacter*> Seen;  // the contacts' bodies by their id
 	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
 	{
 		const AWowCharacter* Other = *It;
@@ -137,6 +166,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 		}
 		Wow::Ai::Contact C;
 		C.Id = Theirs ? Theirs->MatchId : static_cast<int>(Other->GetUniqueID());
+		Seen.Add(C.Id, Other);
 		const Wow::Pose P = Other->CurrentPose();
 		C.Position = P.Feet;
 		C.Stance = P.Stance;
@@ -167,9 +197,33 @@ void AWowBotController::Tick(float DeltaSeconds)
 	const FWorldSight Sight(GetWorld(), Me);
 	// Dust and a sandstorm shorten its sight as they do a player's (the same clock-made sky).
 	Brain->SightScale = Wow::Weather::SightFactor(AWowGameState::SkyIn(GetWorld(), Me->Rules()).Dust, Me->Rules());
+	// Life mode's world has its hours (the sun follows them): at night it sees less.
+	if (const AWowGameState* Clock = GetWorld()->GetGameState<AWowGameState>(); Clock && Clock->bWorld)
+	{
+		bNight = Wow::Needs::IsNight(Wow::Life::HourAt(Clock->CalendarNow(), Me->Rules()), Me->Rules());
+	}
 	const Wow::Ai::Intent I = Brain->Think(DeltaSeconds, WowConvert::ToRules(Me->GetActorLocation()),
 		WowConvert::ToRules(Me->EyeLocation()), WowConvert::YawToRules(GetControlRotation().Yaw), HealthShare, bNight,
 		Enemies, Patrol, Sight);
+
+	// In a fight and seeing its target: the teammates near enough hear where (every few seconds).
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (I.Mode == Wow::Ai::State::Combat && I.Target != 0 && Brain->UnseenFor() < 0.5 && Now - ReportedAt >= ReportEvery)
+	{
+		ReportedAt = Now;
+		const FVector At = WowConvert::ToUnreal(Brain->LastKnown);
+		const AWowCharacter* Foe = Seen.FindRef(I.Target);
+		const AWowGameMode* Judge = GetWorld()->GetAuthGameMode<AWowGameMode>();
+		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
+		{
+			const AWowPlayerState* Theirs = It->GetPlayerState<AWowPlayerState>();
+			// Only to those who may fight that enemy (Life mode: another caravan's raiders keep to theirs).
+			if (*It != this && Mine && Theirs && Mine->Team == Theirs->Team && Foe && (!Judge || Judge->BotMayTarget(*It, Foe)))
+			{
+				It->HearReport(At);
+			}
+		}
+	}
 
 	// The drop: the game mode puts it out of the plane at its point; falling, it steers for a
 	// place in the circle (its own, so the bots spread out), and nothing else.

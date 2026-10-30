@@ -670,6 +670,8 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 			Rec.Sheet.Xp = J->GetNumberField(TEXT("xp"));
 			double Free = 0.0;
 			Rec.Sheet.FreePoints = J->TryGetNumberField(TEXT("free_points"), Free) ? static_cast<int>(Free) : 0;
+			double Created = 0.0;
+			Rec.CreatedAt = J->TryGetNumberField(TEXT("created"), Created) && FMath::IsFinite(Created) && Created > 0.0 ? Created : 0.0;
 			const TSharedPtr<FJsonObject>* Attrs = nullptr;
 			const TSharedPtr<FJsonObject>* Skills = nullptr;
 			if (J->TryGetObjectField(TEXT("attributes"), Attrs) && J->TryGetObjectField(TEXT("skills"), Skills))

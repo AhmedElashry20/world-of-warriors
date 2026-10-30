@@ -204,6 +204,9 @@ public:
 
 	// The character sheet (the owner's copy).
 	const FWowProgress& GetProgress() const { return Progress; }
+	// How steadily this body holds a gun (Wow::Vitals::AimFactor): the server's sheet, or on the
+	// owner's machine its copy of it (the same numbers, so its predicted shots match the server's).
+	double AimFactor() const;
 	// The owner asks: one free point into attribute `Attribute` (Wow::Attr's index; the server
 	// decides, by the rules: a point to spend, at most AttributeCap).
 	UFUNCTION(Server, Reliable)
@@ -316,6 +319,8 @@ private:
 	Wow::Training::Meters Meters;
 	double AimedHitAt = -100.0;
 	double SpentAt = -100.0;
+	// The world day the body's age was last brought up to.
+	int32 AgedDay = -1;
 	static constexpr double AimedHitEvery = 0.5;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.

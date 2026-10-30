@@ -351,6 +351,28 @@ void Progression::ApplyBirthday(Character& C, int NewAge, const Balance&)
 	C.LastBirthdayAge = NewAge;
 }
 
+int Progression::AgeOnDay(const Character& C, int Day, const Balance& B)
+{
+	if (C.StartDay < 0 || Day <= C.StartDay)
+	{
+		return B.StartAge;
+	}
+	const int PerYear = std::max(1, B.WorldDaysPerYear);
+	return B.StartAge + (Day - C.StartDay) / PerYear;
+}
+
+std::vector<int> Progression::CatchUpBirthdays(Character& C, int Day, const Balance& B)
+{
+	std::vector<int> Had;
+	const int Age = std::min(AgeOnDay(C, Day, B), 150);
+	while (C.LastBirthdayAge < Age)
+	{
+		ApplyBirthday(C, C.LastBirthdayAge + 1, B);
+		Had.push_back(C.LastBirthdayAge);
+	}
+	return Had;
+}
+
 // ---- Needs -------------------------------------------------------------------------------
 
 void Needs::Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B, double ThirstScale)
@@ -400,7 +422,10 @@ void Needs::TickHealth(Character& C, double Dt, const Balance& B)
 	}
 	else if (C.Hunger > B.NeedsLowThreshold && C.Thirst > B.NeedsLowThreshold)
 	{
-		const double Cap = Vitals::IsInjured(C, B) ? Vitals::InjuryThreshold(C, B) : Vitals::MaxHealth(C, B);
+		// Injured (at or below the threshold): natural healing stops there until a medkit (CLAUDE.md
+		// section 4). At it, not only below it: else the next tick would heal on past it.
+		const double Limit = Vitals::InjuryThreshold(C, B);
+		const double Cap = C.Health <= Limit ? Limit : Vitals::MaxHealth(C, B);
 		if (C.Health < Cap)
 		{
 			C.Health = std::min(Cap, C.Health + B.HealthRegenPerSec * Dt);
@@ -584,7 +609,21 @@ double Vitals::InjuryThreshold(const Character& C, const Balance& B)
 
 bool Vitals::IsInjured(const Character& C, const Balance& B)
 {
-	return C.Health < InjuryThreshold(C, B);
+	// At the threshold too: natural healing stops there (Needs::TickHealth), and so the body that
+	// healed back to it stays injured until a medkit.
+	return C.Health <= InjuryThreshold(C, B);
+}
+
+double Vitals::AimFactor(double Marksmanship, double Reflexes, double Fatigue, const Balance& B)
+{
+	const double M = std::isfinite(Marksmanship) ? Clamp(Marksmanship, 0.0, B.SkillCap) / std::max(1.0, B.SkillCap) : 0.5;
+	const double Skill = 1.0 + B.AimSkillSpan * (0.5 - M);
+	const double R = std::isfinite(Reflexes) ? Reflexes : static_cast<double>(B.AttributeBase);
+	const double Quick = Clamp(1.0 - (R - B.AttributeBase) * B.AimReflexesPerPoint, 0.85, 1.1);
+	const double Step = std::max(1.0, B.AimFatigueStep);
+	const double F = std::isfinite(Fatigue) ? std::floor(Clamp(Fatigue, 0.0, 100.0) / Step) * Step : 0.0;
+	const double Tired = 1.0 + F / 100.0 * B.AimFatigueMax;
+	return Clamp(Skill * Quick * Tired, 0.5, 1.6);
 }
 
 double Vitals::JumpFactor(const Character& C, const Balance& B)

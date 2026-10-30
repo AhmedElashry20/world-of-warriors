@@ -68,6 +68,9 @@ void UWowVitalsComponent::SetCharacter(const Wow::Character& InSheet)
 	Sheet = InSheet;
 	bHasSheet = true;
 	bSuppliesDirty = true;
+	// Its age by the world calendar (quietly: these birthdays were had while away).
+	AgedDay = AWowGameMode::WorldDay(Rules());
+	Wow::Progression::CatchUpBirthdays(Sheet, AgedDay, Rules());
 	Body.Reset(Sheet, Rules());
 	Publish();
 }
@@ -77,6 +80,24 @@ void UWowVitalsComponent::SetArmour(float InVest, float InHelmet)
 	Armour.Vest = FMath::Clamp(InVest, 0.f, 100.f);
 	Armour.Helmet = FMath::Clamp(InHelmet, 0.f, 100.f);
 	Publish();
+}
+
+double UWowVitalsComponent::AimFactor() const
+{
+	const Wow::Balance& B = Rules();
+	if (GetOwner()->HasAuthority())
+	{
+		// From the same float numbers the owner is sent (Publish), so both land on the same step.
+		return bHasSheet ? Wow::Vitals::AimFactor(static_cast<float>(Sheet.Skill(Wow::Skill::Marksmanship)),
+			static_cast<float>(Sheet.Attr(Wow::Attr::Reflexes)), static_cast<float>(Sheet.Fatigue), B) : 1.0;
+	}
+	const int32 Marks = static_cast<int32>(Wow::Skill::Marksmanship);
+	const int32 Quick = static_cast<int32>(Wow::Attr::Reflexes);
+	if (!Progress.Skills.IsValidIndex(Marks) || !Progress.Attributes.IsValidIndex(Quick))
+	{
+		return 1.0;
+	}
+	return Wow::Vitals::AimFactor(Progress.Skills[Marks], Progress.Attributes[Quick], Fatigue, B);
 }
 
 float UWowVitalsComponent::SpeedFactor() const
@@ -184,6 +205,19 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Wow::Needs::Sleep(Sheet, FMath::Max(0.0, SleepHours - SleptHours), B);
 			Body.Reset(Sheet, B);
 			Toast(TEXT("toast.slept"), NAME_None, FMath::RoundToInt(SleepHours));
+		}
+	}
+	// A new day of the world's calendar: a birthday, now and then (the body ages: CLAUDE.md
+	// section 4, a shift in play style, never a punishment).
+	const int32 Today = AWowGameMode::WorldDay(B);
+	if (Today != AgedDay)
+	{
+		AgedDay = Today;
+		const std::vector<int> Had = Wow::Progression::CatchUpBirthdays(Sheet, Today, B);
+		if (!Had.empty())
+		{
+			Toast(TEXT("toast.birthday"), NAME_None, Had.back());
+			Publish();
 		}
 	}
 	// The going (sand, a slope, a headwind: Wow::GoingFor, as the movement has it): hard going
@@ -389,7 +423,10 @@ void UWowVitalsComponent::ApplyProgress(const Wow::Character& From)
 	Sheet.Xp = From.Xp;
 	Sheet.FreePoints = From.FreePoints;
 	Sheet.Practices = From.Practices;
+	Sheet.StartDay = From.StartDay;
 	Wow::Training::Merge(Sheet, Here, Rules());
+	AgedDay = AWowGameMode::WorldDay(Rules());
+	Wow::Progression::CatchUpBirthdays(Sheet, AgedDay, Rules());
 	Sheet.Health = FMath::Min(Sheet.Health, Wow::Vitals::MaxHealth(Sheet, Rules()));
 	Publish();
 }

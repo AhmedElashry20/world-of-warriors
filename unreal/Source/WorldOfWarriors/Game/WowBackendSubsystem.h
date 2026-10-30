@@ -24,6 +24,8 @@ struct FWowCharacterRecord
 	FString Name;
 	Wow::Character Sheet;
 	int32 Version = 0;
+	// When the character was made (unix seconds; 0 not known): its age counts from that day.
+	double CreatedAt = 0.0;
 	// The items in the character's account (its supplies; read with it). bItems false: not read.
 	TMap<FString, int32> Items;
 	bool bItems = false;
