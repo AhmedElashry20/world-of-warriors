@@ -37,7 +37,8 @@ struct Input
 	static constexpr uint32_t Weapon2 = 16384;   // a level: the second long gun
 	static constexpr uint32_t Heal = 32768;
 	static constexpr uint32_t Flash = 65536;     // with Grenade: a stun grenade
-	static constexpr uint32_t AllButtons = 131071;
+	static constexpr uint32_t Melee = 131072;    // a strike with the fists (pressed)
+	static constexpr uint32_t AllButtons = 262143;
 	static constexpr double PitchLimit = 1.45;
 
 	uint32_t Seq = 0;

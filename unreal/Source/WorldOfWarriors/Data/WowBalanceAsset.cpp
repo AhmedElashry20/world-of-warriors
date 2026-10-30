@@ -45,6 +45,12 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.CarryBase = static_cast<double>(CarryBase);
 	B.CarryPerStrength = static_cast<double>(CarryPerStrength);
 	B.OverloadSpeedPenalty = static_cast<double>(OverloadSpeedPenalty);
+	B.FistDamage = static_cast<double>(FistDamage);
+	B.FistReach = static_cast<double>(FistReach);
+	B.FistCooldown = static_cast<double>(FistCooldown);
+	B.FistStamina = static_cast<double>(FistStamina);
+	B.FistFatigue = static_cast<double>(FistFatigue);
+	B.MeleeConeCos = static_cast<double>(MeleeConeCos);
 	B.WalkSpeed = static_cast<double>(WalkSpeed);
 	B.RunSpeed = static_cast<double>(RunSpeed);
 	B.SprintSpeed = static_cast<double>(SprintSpeed);

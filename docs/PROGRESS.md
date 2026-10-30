@@ -6209,3 +6209,9 @@ Completed:
 Tests (real output): rules quick build `159 tests, 13422 checks, 0 failed`; `pytest backend/tests`: `36 passed`. Unreal code not compiled.
 
 Known: a running escort is not saved. Numbers in the state text assume the C locale on the server.
+
+### 2026-10-30 (night) — Fists (melee)
+
+- Rules `Wow::Melee` (Rules/WowMelee.h/.cpp): the prototype's damage (14 × (1 + (Str − 5) × 0.05) × (0.8 + Melee / 250) × the physical factor), the nearest target within reach and a cone ahead, one strike per press and cooldown; the numbers in the balance (`Fist*`, `MeleeConeCos`; asset regenerated, 110 fields). `Input::Melee` (bit 17), part of the hand buttons (none from the plane, in deep water or asleep). Tests: melee_tests.cpp.
+- Unreal: the server strikes in `UWowWeaponComponent::StepAuthority` (stamina and fatigue through `UWowVitalsComponent::SpendStrike`; soldiers it may hurt and animals; the hit marker), bound to the middle mouse button and the right stick press. No swing animation or sound yet (art). Melee skill gain is not wired (the skills are the backend's record).
+- Tests: rules quick build `161 tests, 13434 checks, 0 failed`. Unreal code not compiled.

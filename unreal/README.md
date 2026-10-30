@@ -92,7 +92,7 @@ What drives them:
 ## Life mode (`?game=life`)
 
 Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one in-game hour, the world starting at 08:00).
-- **Keys:** X eats the best food carried (raw only when nothing else is left), V drinks from the flask, F uses what is near.
+- **Keys:** X eats the best food carried (raw only when nothing else is left), V drinks from the flask, F uses what is near. The middle mouse button (right stick press) strikes with the fists: the nearest soldier or animal within 2.2 m ahead, damage by Strength, the Melee skill and age; it costs stamina and a little fatigue (the server's, in every mode).
 - **In the level (`Survival/WowInteractable`, placed by hand):**
   - `AWowCampfire`: put raw meat on; it is grilled in 8 s and burnt 15 s after.
   - `AWowWaterSource`: a Well, River or Sea. The first two let you drink your fill and fill the flask; the sea is salt.

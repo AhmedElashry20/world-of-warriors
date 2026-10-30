@@ -76,6 +76,14 @@ struct Balance
 	double CarryBase = 20.0;
 	double CarryPerStrength = 1.5;
 	double OverloadSpeedPenalty = 0.35;
+	// Melee with the fists (the prototype's): damage x (1 + (Strength - 5) x 0.05) x (0.8 + Melee /
+	// 250) x the physical factor; within reach (m) and a cone ahead (cos of its half angle).
+	double FistDamage = 14.0;
+	double FistReach = 2.2;
+	double FistCooldown = 0.5;
+	double FistStamina = 7.0;
+	double FistFatigue = 0.8;
+	double MeleeConeCos = 0.45;
 	// Movement (metres per second)
 	double WalkSpeed = 1.6;
 	double RunSpeed = 3.8;

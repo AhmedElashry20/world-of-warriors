@@ -141,6 +141,70 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	ServerInput(Frame);
 }
 
+void UWowWeaponComponent::Strike(double Yaw)
+{
+	AWowCharacter* S = Soldier();
+	UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+	if (!S || !V)
+	{
+		return;
+	}
+	const Wow::Balance& B = S->Rules();
+	if (!V->SpendStrike(B.FistStamina, B.FistFatigue))
+	{
+		Fists.Refused(B);
+		return;
+	}
+	// Who is there: soldiers it may hurt, and the game animals.
+	const Wow::Vec3 Feet = S->CurrentPose().Feet;
+	std::vector<Wow::Vec3> At;
+	TArray<AActor*> Who;
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* Other = *It;
+		if (Other == S || !Other->IsAlive() || (Mode && !Mode->CanDamage(S->GetController(), Other->GetController())))
+		{
+			continue;
+		}
+		At.push_back(Other->CurrentPose().Feet);
+		Who.Add(Other);
+	}
+	for (TActorIterator<AWowAnimal> It(GetWorld()); It; ++It)
+	{
+		AWowAnimal* A = *It;
+		Wow::Vec3 F;
+		double AYaw = 0.0;
+		if (A->IsAlive() && A->SampleAt(GetWorld()->GetTimeSeconds() * AWowCharacter::PoseRate, F, AYaw))
+		{
+			At.push_back(F);
+			Who.Add(A);
+		}
+	}
+	const int Hit = Wow::Melee::Pick(Feet, Yaw, At, B);
+	if (Hit < 0)
+	{
+		return;
+	}
+	const double Damage = Wow::Melee::Damage(V->GetSheet(), B);
+	bool bKilled = false;
+	if (AWowCharacter* Other = Cast<AWowCharacter>(Who[Hit]))
+	{
+		if (UWowVitalsComponent* Its = Other->GetVitals())
+		{
+			bKilled = Its->ApplyDamage(static_cast<float>(Damage), false, true, S->GetController(), FName(TEXT("fists")));
+		}
+	}
+	else if (AWowAnimal* A = Cast<AWowAnimal>(Who[Hit]))
+	{
+		bKilled = A->Hurt(static_cast<float>(Damage), S->GetActorLocation());
+	}
+	if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
+	{
+		PC->ClientHitConfirm(false, bKilled);
+	}
+}
+
 uint32 UWowWeaponComponent::BusyButtons(uint32 Buttons, bool bBusy)
 {
 	constexpr uint32 Levels = Wow::Input::Secondary | Wow::Input::Weapon2;
@@ -205,6 +269,11 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 		Loadout->HpNow = V->GetHealth();
 	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
+	// A fist strike (the server's alone: no prediction needed for a hit at arm's length).
+	if (Fists.Step(In.Has(Wow::Input::Melee), DeltaSeconds, S->Rules()))
+	{
+		Strike(In.Yaw);
+	}
 	if (S->IsPlayerControlled() && S->IsLocallyControlled())
 	{
 		LocalShots += static_cast<uint32>(Out.Fired);  // the host's own view

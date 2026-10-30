@@ -10,6 +10,7 @@
 #include "Components/ActorComponent.h"
 #include "Player/WowInputFrame.h"
 #include "Rules/WowCombat.h"
+#include "Rules/WowMelee.h"
 #include "Templates/UniquePtr.h"
 
 #include "WowWeaponComponent.generated.h"
@@ -172,6 +173,9 @@ private:
 	double LastBudgetTime = 0.0;
 	uint32 LastSeq = 0;
 	uint32 HeldLevels = 0;
+	// Fist strikes (server): one per press and cooldown.
+	Wow::Melee::Striker Fists;
+	void Strike(double Yaw);
 	bool bUseHeld = false;
 	uint32 LocalShots = 0;
 };

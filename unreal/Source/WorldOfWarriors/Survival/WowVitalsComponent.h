@@ -144,6 +144,8 @@ public:
 	float GetEscortProgress() const { return EscortProgress; }
 	float GetEscortHealth() const { return EscortHealth; }
 	bool IsEscortWaiting() const { return bEscortWaiting; }
+	// Server: a strike's cost (stamina, a little fatigue); false when there is not the stamina.
+	bool SpendStrike(double Stamina, double Fatigue);
 	// The character's money as last read from the backend (-1: not known). Server: SetMoney.
 	int64 GetMoney() const { return Money; }
 	void SetMoney(int64 InMoney) { Money = InMoney; }

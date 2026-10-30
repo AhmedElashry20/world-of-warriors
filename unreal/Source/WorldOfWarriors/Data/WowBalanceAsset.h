@@ -141,6 +141,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
 	float OverloadSpeedPenalty = 0.35f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	float FistDamage = 14.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	float FistReach = 2.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	float FistCooldown = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	float FistStamina = 7.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	float FistFatigue = 0.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Melee with the fists")
+	float MeleeConeCos = 0.45f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement")
 	float WalkSpeed = 1.6f;
 

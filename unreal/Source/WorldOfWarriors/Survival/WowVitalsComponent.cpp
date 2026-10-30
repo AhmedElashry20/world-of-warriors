@@ -351,6 +351,17 @@ bool UWowVitalsComponent::MayAsk()
 	return bHasSheet && Sheet.Health > 0.0 && bNeedsEnabled && !bSuppliesLocked && !bSleeping;
 }
 
+bool UWowVitalsComponent::SpendStrike(double StaminaCost, double FatigueCost)
+{
+	if (!GetOwner()->HasAuthority() || !bHasSheet || Sheet.Health <= 0.0 || !Body.Spend(Sheet, StaminaCost, Rules()))
+	{
+		return false;
+	}
+	Sheet.Fatigue = FMath::Min(100.0, Sheet.Fatigue + FatigueCost);
+	Publish();
+	return true;
+}
+
 void UWowVitalsComponent::SetJob(const Wow::Jobs::Run& Run)
 {
 	Job = Run;

@@ -81,7 +81,7 @@ inline bool InAir(Phase P) { return P != Phase::Ground; }
 // The weapon is put away (no firing, aiming or throwing) until the feet are down.
 inline bool HandsBusy(Phase P) { return P != Phase::Ground; }
 // The buttons dropped from every frame while the hands are busy (the server does it too).
-constexpr uint32_t HandButtons = Input::Fire | Input::Aim | Input::Reload | Input::Grenade | Input::Heal | Input::Use
+constexpr uint32_t HandButtons = Input::Fire | Input::Aim | Input::Reload | Input::Grenade | Input::Heal | Input::Use | Input::Melee
 	| Input::Smoke | Input::Flash;
 
 }  // namespace Wow::Drop
