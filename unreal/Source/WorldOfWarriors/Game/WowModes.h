@@ -177,6 +177,9 @@ private:
 		// When to read the backend's items again (< 0: not needed), and whether a read is out.
 		double BaselineAt = -1.0;
 		bool bReading = false;
+		// When to read its money for the HUD (< 0: not needed; it waits for the money lane).
+		double MoneyAt = -1.0;
+		bool bMoneyReading = false;
 	};
 	TMap<FString, FKeep> Kept;
 	// Purchases sent and not yet answered (lost with a restart: the next body reads the backend's).
@@ -206,6 +209,7 @@ private:
 	void SyncSupplies(const AController* C);
 	// Reads the backend's items for the characters that need them (once their queued changes are in).
 	void ReadBaselines();
+	void ReadMoney();
 	APawn* BodyOf(const FString& Key) const;
 	void OnEntrySettled(const FString& Id, const FString& Lane, EWowSettled How);
 };

@@ -376,6 +376,28 @@ void UWowBackendSubsystem::LoadItems(const FString& CharacterId, FWowItemsLoaded
 	R->ProcessRequest();
 }
 
+void UWowBackendSubsystem::LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		Done.ExecuteIfBound(TOptional<int64>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/accounts/char:") + CharacterId);
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		TOptional<int64> Out;
+		const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;
+		const TSharedPtr<FJsonObject> A = b200 ? FromJson(Reply->GetContentAsString()) : nullptr;
+		double Balance = 0.0;
+		if (A.IsValid() && A->TryGetNumberField(TEXT("balance"), Balance) && Balance >= 0.0 && Balance <= 1e12)
+		{
+			Out = static_cast<int64>(Balance);
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
 void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done)
 {
 	if (!IsEnabled() || !IsCharacterId(CharacterId))

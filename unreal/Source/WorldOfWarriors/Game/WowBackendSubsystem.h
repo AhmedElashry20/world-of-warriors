@@ -32,6 +32,8 @@ struct FWowCharacterRecord
 DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
 // A character's account items (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowItemsLoaded, const TOptional<TMap<FString, int32>>&);
+// A character's money as the backend holds it (unset: not read).
+DECLARE_DELEGATE_OneParam(FWowMoneyLoaded, const TOptional<int64>&);
 
 // How a queued entry ended.
 enum class EWowSettled : uint8
@@ -72,6 +74,11 @@ public:
 	int32 DropLane(const FString& Lane, const FString& Prefix);
 	// The items in a character's account.
 	void LoadItems(const FString& CharacterId, FWowItemsLoaded Done);
+	// The character's money (its account's balance), for showing it.
+	void LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done);
+	// Whether anything of the character's money lane is still to be delivered (its pay, purchases,
+	// death penalties, XP): the money read waits for them.
+	bool HasMoneyLane(const FString& CharacterId) const { return Outbox.HasLane(TCHAR_TO_UTF8(*(TEXT("char:") + CharacterId))); }
 
 	// A reward of money (and the event id that keeps it from being paid twice).
 	bool QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason);

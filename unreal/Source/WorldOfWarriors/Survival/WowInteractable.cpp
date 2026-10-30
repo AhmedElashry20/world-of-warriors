@@ -407,5 +407,11 @@ FText AWowShopStall::Prompt(const AWowCharacter* Who) const
 	Args.Add(TEXT("n"), FText::AsNumber(O.Count));
 	Args.Add(TEXT("item"), Str(UTF8_TO_TCHAR(O.Item.c_str())));
 	Args.Add(TEXT("price"), FText::AsNumber(static_cast<int64>(O.Price)));
+	// Known to be short of it: said before trying (the backend still decides).
+	if (V->GetMoney() >= 0 && V->GetMoney() < O.Price)
+	{
+		Args.Add(TEXT("money"), FText::AsNumber(V->GetMoney()));
+		return FText::Format(Str(TEXT("prompt.buy_poor")), Args);
+	}
 	return FText::Format(Str(TEXT("prompt.buy")), Args);
 }

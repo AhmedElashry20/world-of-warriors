@@ -2674,3 +2674,11 @@ msgstr "عملية شراء واحدة في كل مرة"
 msgctxt "WowStrings,toast.shop_closed"
 msgid "The trader cannot sell to you now"
 msgstr "لا يستطيع التاجر أن يبيعك الآن"
+
+msgctxt "WowStrings,hud.money"
+msgid "Money {n}"
+msgstr "المال {n}"
+
+msgctxt "WowStrings,prompt.buy_poor"
+msgid "Buy {n} × {item} for {price} (you have {money})"
+msgstr "اشترِ {n} × {item} بـ {price} (معك {money})"

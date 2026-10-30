@@ -6140,3 +6140,12 @@ Known: the money is not shown in the game yet. A purchase queued behind a money 
 Owner: place `AWowShopStall`s (Offer = a row name, Offers = the Shops table imported as FWowShopRow).
 
 Next: show the money on the HUD (read with the items), then more Life jobs.
+
+### 2026-10-30 — Money on the HUD
+
+- `UWowBackendSubsystem::LoadMoney` (the account's balance) and `HasMoneyLane`; `AWowLifeGameMode::ReadMoney` reads it when a body starts or is taken back, and after any answer on the character's money lane, once the lane is through (retry in 5 s on a failed read); `UWowVitalsComponent::Money` replicated to the owner (-1: unknown).
+- HUD: "Money N" on the needs line. Stall prompt: "(you have N)" when the known money is short of the price.
+- Strings (en/ar): hud.money, prompt.buy_poor.
+- Tests: only Unreal code changed (not compiled); make_data.py --check up to date. Rules and backend unchanged this step.
+
+Next: more Life jobs (a second kind of work), or the owner's choice.

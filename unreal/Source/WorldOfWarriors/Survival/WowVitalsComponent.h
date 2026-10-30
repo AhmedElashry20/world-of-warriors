@@ -134,6 +134,9 @@ public:
 	FName GetJobTo() const { return JobTo; }
 	float GetJobDeadline() const { return JobDeadline; }
 	int32 JobsDoneOn(int32 Day) const { return Day == JobDay ? JobsDone : 0; }
+	// The character's money as last read from the backend (-1: not known). Server: SetMoney.
+	int64 GetMoney() const { return Money; }
+	void SetMoney(int64 InMoney) { Money = InMoney; }
 	// Server: tells the owner about a job (`Out`'s toast, with its place and numbers).
 	void ToastJob(const Wow::Jobs::Outcome& Out) const;
 
@@ -200,6 +203,9 @@ protected:
 
 	UPROPERTY(Replicated)
 	bool bSwimming = false;
+
+	UPROPERTY(Replicated)
+	int64 Money = -1;
 
 	UPROPERTY(Replicated)
 	FName JobTo;

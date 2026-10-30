@@ -667,3 +667,5 @@ toast.bought,Bought {n} × {item}
 toast.shop_no_money,Not enough money
 toast.shop_wait,One purchase at a time
 toast.shop_closed,The trader cannot sell to you now
+hud.money,Money {n}
+prompt.buy_poor,Buy {n} × {item} for {price} (you have {money})

@@ -563,6 +563,7 @@ void AWowLifeGameMode::RestartPlayer(AController* NewPlayer)
 			if (FKeep* K = Kept.Find(Key))
 			{
 				K->bVitals = false;
+				K->MoneyAt = 0.0;
 			}
 			return;
 		}
@@ -839,6 +840,7 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	}
 	FKeep& K = Kept.FindOrAdd(Key);
 	K.CharacterId = Id;
+	K.MoneyAt = 0.0;  // its money on the HUD
 	if (K.bBody && K.Written.IsSet())
 	{
 		// The kept supplies are what the backend was last told: this body goes on from there.
@@ -940,6 +942,11 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 	{
 		return;
 	}
+	// Its money changed (or may have): read again once the lane is through.
+	if (Lane.StartsWith(TEXT("char:")))
+	{
+		K->MoneyAt = 0.0;
+	}
 	// A purchase answered: handed over once applied (a duplicate: applied before a lost reply);
 	// refused (not enough money) or given up: nothing sold.
 	if (Id.StartsWith(TEXT("buy:")))
@@ -1017,6 +1024,52 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 	}
 }
 
+void AWowLifeGameMode::ReadMoney()
+{
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Backend->IsEnabled())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (TPair<FString, FKeep>& Pair : Kept)
+	{
+		FKeep& K = Pair.Value;
+		if (K.MoneyAt < 0.0 || K.bMoneyReading || Now < K.MoneyAt || K.CharacterId.IsEmpty())
+		{
+			continue;
+		}
+		if (Backend->HasMoneyLane(K.CharacterId))
+		{
+			K.MoneyAt = Now + 1.0;  // what is on its way first
+			continue;
+		}
+		K.bMoneyReading = true;
+		K.MoneyAt = -1.0;
+		const FString Key = Pair.Key;
+		Backend->LoadMoney(K.CharacterId, FWowMoneyLoaded::CreateWeakLambda(this, [this, Key](const TOptional<int64>& Money) {
+			FKeep* Keep = Kept.Find(Key);
+			if (!Keep)
+			{
+				return;
+			}
+			Keep->bMoneyReading = false;
+			if (!Money.IsSet())
+			{
+				Keep->MoneyAt = FMath::Max(Keep->MoneyAt, GetWorld()->GetTimeSeconds() + 5.0);
+				return;
+			}
+			if (AWowCharacter* Body = AnyBodyOf(Key))
+			{
+				if (UWowVitalsComponent* V = Body->GetVitals())
+				{
+					V->SetMoney(Money.GetValue());
+				}
+			}
+		}));
+	}
+}
+
 void AWowLifeGameMode::ReadBaselines()
 {
 	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
@@ -1082,6 +1135,7 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 {
 	Super::TickPlay(DeltaSeconds);
 	ReadBaselines();
+	ReadMoney();
 	// Bodies left behind whose time is up.
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<FString> Done;

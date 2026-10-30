@@ -234,7 +234,15 @@ namespace
 				FText::AsNumber(FMath::RoundToInt(V->GetHunger())), Str(TEXT("hud.thirst")), FText::AsNumber(FMath::RoundToInt(V->GetThirst())),
 				Str(TEXT("hud.fatigue")), FText::AsNumber(FMath::RoundToInt(V->GetFatigue())),
 				FText::AsNumber(FMath::RoundToInt(V->GetFlaskMl())), Str(TEXT("unit.ml")));
-			const FText Wet = V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, Str(TEXT("hud.swimming"))) : Line;
+			const FText Wet0 = V->IsSwimming() ? FText::Format(INVTEXT("{0}   [{1}]"), Line, Str(TEXT("hud.swimming"))) : Line;
+			// The money, once the backend's is known (Life mode).
+			FText Wet = Wet0;
+			if (V->GetMoney() >= 0)
+			{
+				FFormatNamedArguments M;
+				M.Add(TEXT("n"), FText::AsNumber(V->GetMoney()));
+				Wet = FText::Format(INVTEXT("{0}   {1}"), Wet0, FText::Format(Str(TEXT("hud.money")), M));
+			}
 			// A parcel carried: where to and the in-game hours left.
 			if (V->GetJobTo().IsNone())
 			{
