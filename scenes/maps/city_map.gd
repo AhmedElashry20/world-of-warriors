@@ -150,7 +150,7 @@ var _boxes: Array = []
 ## Grid cells (Vector2i) -> the _boxes entries touching them (see _near).
 var _grid := {}
 const GRID := 20.0
-var _openings: StandardMaterial3D
+var _openings: ShaderMaterial
 ## The vertex colour of plain faces now being built (each building's tint; white otherwise).
 var _tint := Color.WHITE
 var _lit_windows: ShaderMaterial
@@ -1934,12 +1934,11 @@ func set_night(on: bool) -> void:
 		pool.visible = on
 
 
-func _openings_material() -> StandardMaterial3D:
+## Glass a little glossy, wood and paint matte (see openings.gdshader).
+func _openings_material() -> ShaderMaterial:
 	if _openings == null:
-		_openings = StandardMaterial3D.new()
-		_openings.vertex_color_use_as_albedo = true
-		_openings.roughness = 0.35
-		_openings.metallic_specular = 0.7
+		_openings = ShaderMaterial.new()
+		_openings.shader = load("res://scenes/maps/openings.gdshader")
 	return _openings
 
 
