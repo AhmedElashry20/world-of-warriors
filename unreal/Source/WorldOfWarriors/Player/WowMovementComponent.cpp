@@ -5,7 +5,6 @@
 #include "Components/CapsuleComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
-#include "Game/WowGameState.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
 
@@ -150,6 +149,7 @@ void FSavedMove_Wow::PrepMoveFor(ACharacter* C)
 		Move->bWantsToWalk = bSavedWantsToWalk;
 		Move->bWantsToProne = bSavedWantsToProne;
 		Move->bWantsToAim = bSavedWantsToAim;
+		Move->ReplayPitch = static_cast<float>(SavedControlRotation.Pitch);
 	}
 }
 
@@ -208,6 +208,12 @@ double UWowMovementComponent::HeightOverGround() const
 	return 2000.0;
 }
 
+void UWowMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
+{
+	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	bDropJump = CharacterOwner && CharacterOwner->bPressedJump;
+}
+
 void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 {
 	const Wow::Drop::Phase Now = DropPhase();
@@ -215,22 +221,24 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 	{
 		return;
 	}
+	++Iterations;
 	if (Now == Wow::Drop::Phase::Ground)
 	{
 		SetMovementMode(MOVE_Falling);
 		StartNewPhysics(DeltaTime, Iterations);
 		return;
 	}
-	const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>();
-	const FVector PlaneV = GS ? GS->PlaneVelocity : Velocity;
 	// What the owner asks for: the stick (the acceleration, as AddMovementInput set it), the look's
-	// pitch and Jump (both from this move: saved and replayed on the server like the rest).
+	// pitch and Jump, all as this move had them (saved and replayed like the rest of the move).
 	const float MaxA = GetMaxAcceleration();
 	const FVector Stick = MaxA > 0.f ? Acceleration / MaxA : FVector::ZeroVector;
-	const double Pitch = WowConvert::PitchToRules(FRotator::NormalizeAxis(CharacterOwner->GetControlRotation().Pitch));
-	const Wow::Drop::StepResult R = Wow::Drop::Step(Now, WowConvert::DirToRules(Velocity / 100.0), WowConvert::DirToRules(Stick), Pitch,
-		CharacterOwner->bPressedJump, Now == Wow::Drop::Phase::Plane ? 1e9 : HeightOverGround(), -GetGravityZ() / 100.0, DeltaTime,
-		WowConvert::DirToRules(PlaneV / 100.0));
+	const double PitchDeg = CharacterOwner->bClientUpdating ? ReplayPitch : CharacterOwner->GetControlRotation().Pitch;
+	const double Pitch = WowConvert::PitchToRules(PitchDeg);
+	// Aboard, the body's own velocity is the plane's (StartDrop set it; the server's corrections
+	// carry it), not the game state's copy, which may not have arrived yet.
+	const Wow::Vec3 Mine = WowConvert::DirToRules(Velocity / 100.0);
+	const Wow::Drop::StepResult R = Wow::Drop::Step(Now, Mine, WowConvert::DirToRules(Stick), Pitch, bDropJump,
+		Now == Wow::Drop::Phase::Plane ? 1e9 : HeightOverGround(), -GetGravityZ() / 100.0, DeltaTime, Mine);
 	Velocity = WowConvert::DirToUnreal(R.Velocity) * 100.0;
 	if (R.Next != Now)
 	{
@@ -249,7 +257,9 @@ void UWowMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
 	{
 		if (IsValidLandingSpot(UpdatedComponent->GetComponentLocation(), Hit))
 		{
-			// Feet down: walking again (and the weapon back in the hands).
+			// Feet down: walking again (and the weapon back in the hands). ProcessLanded only
+			// switches to walking from falling, so fall first (else it would land again and again).
+			SetMovementMode(MOVE_Falling);
 			ProcessLanded(Hit, DeltaTime * (1.f - Hit.Time), Iterations);
 			return;
 		}

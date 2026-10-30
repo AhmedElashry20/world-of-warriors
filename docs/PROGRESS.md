@@ -5858,3 +5858,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Bots steer for their own spot in the circle.
   - HUD: "Jump to drop [Space]" and "Open the parachute [Space]" (string table).
   - Not compiled (no machine). No plane or canopy model yet (licensed models needed).
+
+### Oct 30 — Cloud side: fixes from an independent review of today's Unreal code
+
+A separate review agent read the Unreal changes since `ee6f996`; nothing here is compiled. Fixed:
+- **Drop, landing:** `ProcessLanded` only switches to walking from falling. Landing in the custom mode would have landed again and again (effectively endless) and kept the soldier in Chute. Now it falls first, then lands, and the iterations are counted.
+- **Drop, Jump:** the engine clears the jump input before the physics runs. Jump is now latched in `UpdateCharacterStateBeforeMovement`, so leaving the plane and opening the parachute early work on the owner, in replays and on the server.
+- **Drop, prediction:**
+  - Aboard, the body's own velocity is the plane's (not the game state's copy, which may arrive late).
+  - Replays after a correction use each saved move's pitch (the fall speed depends on it).
+- **Drop, targets:** riders aboard the plane are no longer bot contacts or hitscan targets.
+- **Ground height:** the flags, the hardpoint and the plane are placed from a trace under a player start, not from the first pawn found.
+- **Backend:**
+  - The outbox is written to disk (new file, then moved over the old) on every change, so a crash loses nothing queued. Each server on a machine has its own file (`-WowInstance=`, else the port).
+  - Character ids are checked to be UUIDs before any request (no client text in the URL).
+  - Saves take the version the backend returns; a refused save reads the record again.
+  - A character loaded mid-match no longer heals the body in the fight.
+- **Known defect, recorded in the README:** a save refused as stale still loses that match's experience. It should become an idempotent event like money.
+- Rules tests unchanged: "118 tests, 7093 checks, 0 failed".

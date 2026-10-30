@@ -242,7 +242,8 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 	for (TActorIterator<AWowCharacter> It(World); It; ++It)
 	{
 		AWowCharacter* Other = *It;
-		if (Other == Shooter || !Other->IsAlive())
+		// Riders aboard the plane are not in the world yet (unseen, unhittable).
+		if (Other == Shooter || !Other->IsAlive() || Other->DropPhase() == Wow::Drop::Phase::Plane)
 		{
 			continue;
 		}

@@ -27,7 +27,8 @@ struct FWowCharacterRecord
 };
 
 DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
-DECLARE_DELEGATE_OneParam(FWowSaved, bool);
+// The character's new version once saved; 0: not saved (stale, refused or unreachable).
+DECLARE_DELEGATE_OneParam(FWowSaved, int32);
 
 UCLASS()
 class WORLDOFWARRIORS_API UWowBackendSubsystem : public UGameInstanceSubsystem
@@ -48,8 +49,11 @@ public:
 	bool QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason);
 
 	void LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done);
-	// Saves level, xp, attributes and skills over `Version`; false on a stale version.
+	// Saves level, xp, attributes and skills over `Version`; the new version (0 when not saved).
 	void SaveCharacter(const FWowCharacterRecord& Record, FWowSaved Done);
+
+	// A character id as the backend makes them (a UUID); anything else is never sent.
+	static bool IsCharacterId(const FString& Id);
 
 	int32 PendingCount() const { return static_cast<int32>(Outbox.Size()); }
 
@@ -58,6 +62,11 @@ private:
 	void Send(const Wow::Backend::Pending& P);
 	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request(const FString& Verb, const FString& Path) const;
 	FString OutboxFile() const;
+	// Writes what is pending now (to a new file, then moved over the old one): a crash loses nothing
+	// that was queued.
+	void SaveOutbox() const;
+	// Several servers on one machine each keep their own (-WowInstance=<name>, else the port).
+	FString Instance;
 	double Now() const;
 
 	FString BaseUrl;

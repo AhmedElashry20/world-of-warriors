@@ -1,7 +1,11 @@
 #include "Game/WowBackendSubsystem.h"
 
 #include "Dom/JsonObject.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Guid.h"
+#include "Misc/Parse.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Misc/FileHelper.h"
@@ -38,6 +42,21 @@ void UWowBackendSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	BaseUrl = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_BACKEND_URL"));
 	Token = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_SERVICE_TOKEN"));
 	BaseUrl.RemoveFromEnd(TEXT("/"));
+	if (!FParse::Value(FCommandLine::Get(), TEXT("WowInstance="), Instance))
+	{
+		int32 Port = 7777;
+		FParse::Value(FCommandLine::Get(), TEXT("Port="), Port);
+		Instance = FString::FromInt(Port);
+	}
+	// Letters, digits, - and _ only: it names a file.
+	Instance = Instance.Left(32);
+	for (TCHAR& Ch : Instance)
+	{
+		if (!FChar::IsAlnum(Ch) && Ch != TEXT('-') && Ch != TEXT('_'))
+		{
+			Ch = TEXT('_');
+		}
+	}
 	if (!IsEnabled())
 	{
 		UE_LOG(LogWow, Log, TEXT("Backend: off (WOW_BACKEND_URL / WOW_SERVICE_TOKEN not set)"));
@@ -62,14 +81,34 @@ void UWowBackendSubsystem::Deinitialize()
 	if (IsEnabled())
 	{
 		// Pending (in flight too: the backend may not have it) for the next run.
-		FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(Outbox.Save().c_str()), *OutboxFile(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		SaveOutbox();
 	}
 	Super::Deinitialize();
 }
 
 FString UWowBackendSubsystem::OutboxFile() const
 {
-	return FPaths::ProjectSavedDir() / TEXT("WowOutbox.txt");
+	return FPaths::ProjectSavedDir() / FString::Printf(TEXT("WowOutbox-%s.txt"), *Instance);
+}
+
+void UWowBackendSubsystem::SaveOutbox() const
+{
+	const FString File = OutboxFile();
+	const FString Temp = File + TEXT(".new");
+	if (FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(Outbox.Save().c_str()), *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		IFileManager::Get().Move(*File, *Temp, true, true);
+	}
+	else
+	{
+		UE_LOG(LogWow, Error, TEXT("Backend: could not write %s"), *Temp);
+	}
+}
+
+bool UWowBackendSubsystem::IsCharacterId(const FString& Id)
+{
+	FGuid Parsed;
+	return Id.Len() == 36 && FGuid::ParseExact(Id, EGuidFormats::DigitsWithHyphens, Parsed);
 }
 
 double UWowBackendSubsystem::Now() const
@@ -90,7 +129,12 @@ TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UWowBackendSubsystem::Request(cons
 
 bool UWowBackendSubsystem::QueueTransaction(const FString& Id, const FString& JsonBody)
 {
-	return IsEnabled() && Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now());
+	if (!IsEnabled() || !Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now()))
+	{
+		return false;
+	}
+	SaveOutbox();
+	return true;
 }
 
 bool UWowBackendSubsystem::QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason)
@@ -140,12 +184,14 @@ void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 		if (Code == 200)
 		{
 			Self->Outbox.Succeeded(Id);
+			Self->SaveOutbox();
 		}
 		else if (Code == 409 || Code == 422)
 		{
 			// Refused by the backend: not retried (it would be refused again). Logged for a look.
 			UE_LOG(LogWow, Warning, TEXT("Backend refused %s: %s"), UTF8_TO_TCHAR(Id.c_str()), Response.IsValid() ? *Response->GetContentAsString() : TEXT(""));
 			Self->Outbox.Refused(Id);
+			Self->SaveOutbox();
 		}
 		else
 		{
@@ -157,7 +203,7 @@ void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 
 void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done)
 {
-	if (!IsEnabled())
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
 	{
 		Done.ExecuteIfBound(TOptional<FWowCharacterRecord>());
 		return;
@@ -196,9 +242,9 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 
 void UWowBackendSubsystem::SaveCharacter(const FWowCharacterRecord& Record, FWowSaved Done)
 {
-	if (!IsEnabled())
+	if (!IsEnabled() || !IsCharacterId(Record.Id))
 	{
-		Done.ExecuteIfBound(false);
+		Done.ExecuteIfBound(0);
 		return;
 	}
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
@@ -220,7 +266,17 @@ void UWowBackendSubsystem::SaveCharacter(const FWowCharacterRecord& Record, FWow
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("PUT"), TEXT("/characters/") + Record.Id);
 	R->SetContentAsString(ToJson(Body));
 	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
-		Done.ExecuteIfBound(bOk && Response.IsValid() && Response->GetResponseCode() == 200);
+		int32 Version = 0;
+		if (bOk && Response.IsValid() && Response->GetResponseCode() == 200)
+		{
+			const TSharedPtr<FJsonObject> J = FromJson(Response->GetContentAsString());
+			double V = 0.0;
+			if (J.IsValid() && J->TryGetNumberField(TEXT("version"), V) && V >= 1.0)
+			{
+				Version = static_cast<int32>(V);
+			}
+		}
+		Done.ExecuteIfBound(Version);
 	});
 	R->ProcessRequest();
 }

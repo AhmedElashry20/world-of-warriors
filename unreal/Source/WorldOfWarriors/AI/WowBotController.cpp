@@ -105,7 +105,7 @@ void AWowBotController::Tick(float DeltaSeconds)
 	{
 		const AWowCharacter* Other = *It;
 		const AWowPlayerState* Theirs = Other->GetPlayerState<AWowPlayerState>();
-		if (Other == Me || !Other->IsAlive())
+		if (Other == Me || !Other->IsAlive() || Other->DropPhase() == Wow::Drop::Phase::Plane)
 		{
 			continue;
 		}

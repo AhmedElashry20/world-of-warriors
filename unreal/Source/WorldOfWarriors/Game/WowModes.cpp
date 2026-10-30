@@ -6,10 +6,32 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
+#include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
 #include "Rules/WowDrop.h"
 #include "Survival/WowVitalsComponent.h"
+
+namespace
+{
+	// The ground's height (cm) where the match is played: under the first player start (a trace
+	// down to the static world; without one, a capsule's half height under the start).
+	double GroundHeight(UWorld* World)
+	{
+		for (TActorIterator<APlayerStart> It(World); It; ++It)
+		{
+			const FVector From = It->GetActorLocation();
+			FHitResult Hit;
+			if (World->LineTraceSingleByObjectType(Hit, From, From - FVector(0.0, 0.0, 1000.0),
+					FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
+			{
+				return Hit.ImpactPoint.Z;
+			}
+			return From.Z - 90.0;
+		}
+		return 0.0;
+	}
+}
 
 // ---- Combat operation ----------------------------------------------------------------------
 
@@ -39,8 +61,7 @@ void AWowCombatOpGameMode::OnPlayStarted()
 	}
 	if (bDropFromPlane && Any)
 	{
-		// The player starts stand on the ground: their feet are the area's ground.
-		StartPlane(Any->GetActorLocation().Z - 90.0);
+		StartPlane(GroundHeight(GetWorld()));
 	}
 	UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
 	if (!Loot || !Any)
@@ -213,15 +234,8 @@ void AWowDominationGameMode::OnPlayStarted()
 	Flags = MakeUnique<Wow::Domination>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
 	// Flags earn the points; kills only add to the players' own scores.
 	Match->bKillsScore = false;
-	// The flags stand on the ground: the height of the first player start found.
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-	{
-		if (It->IsA(APawn::StaticClass()))
-		{
-			FloorZ = It->GetActorLocation().Z - 90.0;
-			break;
-		}
-	}
+	// The flags stand on the ground.
+	FloorZ = GroundHeight(GetWorld());
 }
 
 void AWowDominationGameMode::TickPlay(float DeltaSeconds)
@@ -319,11 +333,7 @@ void AWowHardpointGameMode::OnPlayStarted()
 	Zone = MakeUnique<Wow::Hardpoint>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
 	// The zone earns the points; kills only add to the players' own scores.
 	Match->bKillsScore = false;
-	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
-	{
-		FloorZ = It->GetActorLocation().Z - 90.0;
-		break;
-	}
+	FloorZ = GroundHeight(GetWorld());
 }
 
 void AWowHardpointGameMode::TickPlay(float DeltaSeconds)

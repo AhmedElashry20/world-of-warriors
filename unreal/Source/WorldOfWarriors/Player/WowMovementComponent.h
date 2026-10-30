@@ -45,8 +45,18 @@ public:
 	// Metres down to whatever is under the feet (up to 2 km).
 	double HeightOverGround() const;
 
+	// The look's pitch of the move being replayed on the owner after a correction (the saved
+	// move's; the live control rotation is the newest frame's).
+	float ReplayPitch = 0.f;
+
 protected:
 	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
+	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+
+private:
+	// Jump as this move had it: latched before the engine clears the jump input (which it does
+	// before the physics runs), so the drop sees it on the owner, in replays and on the server.
+	bool bDropJump = false;
 };
 
 class FSavedMove_Wow : public FSavedMove_Character

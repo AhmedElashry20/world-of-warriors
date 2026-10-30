@@ -70,7 +70,7 @@ In Domination and Hardpoint, bots that are not fighting go for the objective, an
 A server records what lasts through `backend/` when these are set in its environment (never in the build):
 `WOW_BACKEND_URL` (for example `https://api.example/v1`) and `WOW_SERVICE_TOKEN`.
 - At the end of a match each player with a character gets the match's money (one reward per match and character: the event id `match:<server>:<round>:<character>`) and experience (the character saved over the version it read).
-- Money goes through an outbox (`Rules/WowOutbox`, tested). It is retried with back-off, refusals are logged and not retried, and anything still pending is saved to `Saved/WowOutbox.txt` on shutdown and sent after a restart.
+- Money goes through an outbox (`Rules/WowOutbox`, tested). It is retried with back-off, refusals are logged and not retried, and anything still pending is written to `Saved/WowOutbox-<instance>.txt` on every change (a crash loses nothing queued; `-WowInstance=<name>`, else the port, keeps servers on one machine apart) and sent after a restart.
 - Development builds only: a player joins as a character with `?wow_char=<character id>` in the join options. A shipping server must take the character from the identity service's verified sign-in (not wired yet); it never trusts a client's word for it.
 
 ## Not done yet
@@ -80,4 +80,5 @@ A server records what lasts through `backend/` when these are set in its environ
 - A third-person camera for the drop (the test bed watches the fall from behind; here it stays first-person).
 - Sounds and effects (they hang on the events already there: shots, bursts, pickups).
 - To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
+- Experience is saved over the version read: when a save is refused as stale, that match's experience is lost (logged, and the record read again). It should become an idempotent event like money.
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.
