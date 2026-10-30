@@ -6222,3 +6222,10 @@ Known: a running escort is not saved. Numbers in the state text assume the C loc
 - Raiders keep to their caravan: `AWowGameMode::BotMayTarget` (raiders take for enemies only the escort, players within 40 m of the caravan and whoever hurt them in the last 20 s: `AWowBotController::NoteAttacker / HurtBy`); bots of other modes unaffected.
 - `Tests/WowRulesTests.cpp`: a third automation test, `WorldOfWarriors.Rules.Life` (a delivery paid once and its pay id's fixed value, buying and selling, a gazelle's senses, a waiting caravan, the state between servers, the fist formula). Syntax-checked here against the real rules with the Unreal test macros stubbed; not run inside Unreal.
 - Tests: rules quick build `161 tests, 13434 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — Story missions in the rules
+
+- Rules `Wow::Story` (Rules/WowStory.h/.cpp): the test bed's `StoryMission` ported (goto, clear, hold with the overrun, plant, extract; radio lines at their times; what clients get; problems in the data; the order, the next and the open missions) and a reader for the generated `.story` text.
+- Data: `make_data.py` writes `Content/Data/Story/<id>.story` and `order.txt` from `data/story/*.json` (one source for the test bed and Unreal).
+- Tests: story_tests.cpp, the test bed's test_story.gd cases against the same three missions, plus every text key found in strings.csv. Rules quick build `165 tests, 13482 checks, 0 failed`.
+- Not yet: the Unreal story mode that drives it (places in the level, the enemies for clear and hold, the allies, the radio lines on the HUD).

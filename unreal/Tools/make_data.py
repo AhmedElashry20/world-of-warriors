@@ -8,6 +8,8 @@
 - Content/Data/Shops.csv: Life mode's stall offers for FWowShopRow (data/life/shops.json).
 - Content/Data/Animals.csv: Life mode's game animals for FWowAnimalRow (data/life/animals.json).
 - Content/Data/Escorts.csv: Life mode's caravan escorts for FWowEscortRow (data/life/escorts.json).
+- Content/Data/Story/<id>.story and order.txt: the story missions (data/story/*.json) as the
+  rules' Wow::Story::Parse reads them.
 - Content/Localization/WowStrings.csv: the string table (key, English source) for LOCTABLE.
 - Content/Localization/ar/WowStrings.po: the Arabic for it (msgctxt "WowStrings,<key>").
 
@@ -218,6 +220,40 @@ def escorts_csv() -> str:
     return buf.getvalue()
 
 
+STORY_KINDS = {"goto", "clear", "hold", "plant", "extract"}
+
+
+def _plain(v: str, what: str) -> str:
+    if "\n" in v or "|" in v or "=" in v and what != "value":
+        sys.exit(f"data/story: {what} {v!r} cannot be written")
+    return v
+
+
+def story_files() -> dict[pathlib.Path, str]:
+    folder = ROOT / "data" / "story"
+    order = json.loads((folder / "order.json").read_text(encoding="utf-8"))
+    out = {OUT / "Data" / "Story" / "order.txt": "".join(f"{i}\n" for i in order)}
+    for mid in order:
+        d = json.loads((folder / f"{mid}.json").read_text(encoding="utf-8"))
+        lines = [f"# Made by unreal/Tools/make_data.py from data/story/{mid}.json", f"id={d['id']}", f"title={d['title']}",
+                 f"map={d['map']}", f"time={d.get('time', 'noon')}", f"follow={1 if d.get('allies_follow') else 0}"]
+        lines += [f"briefing={_plain(b, 'key')}" for b in d.get("briefing", [])]
+        lines += [f"ally={_plain(a, 'key')}" for a in d.get("allies", [])]
+        for st in d.get("steps", []):
+            if st.get("kind") not in STORY_KINDS:
+                sys.exit(f"data/story/{mid}.json: unknown step kind {st.get('kind')!r}")
+            lines.append(f"step={st['kind']}")
+            lines.append(f"at={_plain(st.get('at', ''), 'key')}")
+            lines.append(f"objective={_plain(st.get('objective', ''), 'key')}")
+            for k in ("radius", "seconds", "count"):
+                if k in st:
+                    lines.append(f"{k}={st[k]}")
+            for ln in st.get("lines", []):
+                lines.append(f"line={_plain(ln['who'], 'key')}|{_plain(ln['say'], 'key')}|{ln.get('after', 0)}")
+        out[OUT / "Data" / "Story" / f"{mid}.story"] = "\n".join(lines) + "\n"
+    return out
+
+
 def strings() -> list[tuple[str, str, str]]:
     with open(ROOT / "localization" / "strings.csv", encoding="utf-8", newline="") as f:
         return [(r["keys"], r["en"], r["ar"]) for r in csv.DictReader(f) if r["keys"]]
@@ -245,6 +281,7 @@ def arabic_po() -> str:
 
 def outputs() -> dict[pathlib.Path, str]:
     return {
+        **story_files(),
         OUT / "Data" / "Weapons.csv": weapons_csv(),
         OUT / "Data" / "Jobs.csv": jobs_csv(),
         OUT / "Data" / "Shops.csv": shops_csv(),
