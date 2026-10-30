@@ -23,7 +23,8 @@ class Striker
 public:
 	// The button's state this step, `Dt` s on; true when a strike starts now (the caller checks the
 	// stamina and spends it).
-	bool Step(bool bDown, double Dt, const Balance& B);
+	// `TimeFactor`: on the cooldown (Vitals::StrikeTimeFactor: quicker with Reflexes).
+	bool Step(bool bDown, double Dt, const Balance& B, double TimeFactor = 1.0);
 	// A strike refused (no stamina): a short wait all the same.
 	void Refused(const Balance& B) { Wait = B.FistCooldown * 0.6; }
 

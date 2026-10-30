@@ -41,5 +41,7 @@ Wow::WeaponData FWowWeaponRow::ToRules(const FName& RowName) const
 	W.AdsFovFactor = AdsFovFactor;
 	W.Sound = TCHAR_TO_UTF8(*Sound);
 	W.SoundPitch = SoundPitch;
+	W.WeightKg = FMath::IsFinite(WeightKg) ? FMath::Clamp(static_cast<double>(WeightKg), 0.0, 30.0) : 3.6;
+	W.RoundKg = FMath::IsFinite(RoundKg) ? FMath::Clamp(static_cast<double>(RoundKg), 0.0, 5.0) : 0.012;
 	return W;
 }

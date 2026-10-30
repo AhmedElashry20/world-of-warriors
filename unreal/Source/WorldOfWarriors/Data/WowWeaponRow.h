@@ -135,6 +135,13 @@ struct WORLDOFWARRIORS_API FWowWeaponRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	float SoundPitch = 1.f;
 
+	// Weight (kg): the gun empty, one round (data/weapons/weights.json by category).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
+	float WeightKg = 3.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
+	float RoundKg = 0.012f;
+
 	// The rules' weapon, its id the row's name.
 	Wow::WeaponData ToRules(const FName& RowName) const;
 };

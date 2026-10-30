@@ -188,6 +188,11 @@ void AWowCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateView(DeltaSeconds);
+	// The jump by Agility (the server and the owner alike: the owner predicts it).
+	if (UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement()); Move && Vitals)
+	{
+		Move->JumpZVelocity = static_cast<float>(CachedRules.JumpVelocity * 100.0 * Vitals->JumpFactor());
+	}
 	if (!HasAuthority())
 	{
 		return;

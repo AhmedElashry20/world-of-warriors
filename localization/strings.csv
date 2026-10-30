@@ -170,6 +170,7 @@ hud.crosswind,crosswind,ريح جانبية
 weather.dusty,Dust in the air,غبار في الجو
 weather.storm,"Sandstorm: you see less, and so do they",عاصفة رملية: الرؤية قليلة عندك وعندهم
 weather.storm_coming,A sandstorm in {n} min,عاصفة رملية بعد {n} دقيقة
+hud.overloaded,Overloaded: you move slower,حمل زائد: حركتك أبطأ
 hud.uphill,uphill,صعود
 hud.downhill,downhill,نزول
 unit.kmh,km/h,كم/س

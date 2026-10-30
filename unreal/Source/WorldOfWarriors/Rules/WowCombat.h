@@ -137,6 +137,9 @@ struct WeaponData
 	double AdsFovFactor = 0.72;
 	std::string Sound;        // the recording its shots use (empty: the id)
 	double SoundPitch = 1.0;
+	// Weight (data/weapons/weights.json by category): the gun empty, one round.
+	double WeightKg = 3.6;
+	double RoundKg = 0.012;
 
 	const std::string& SoundKind() const { return Sound.empty() ? Id : Sound; }
 
@@ -272,8 +275,14 @@ struct Armour
 	static constexpr double HelmetShare = 0.3;
 	static constexpr double HelmetWear = 25.0;
 
+	static constexpr double VestKg = 6.0;  // a carrier with light plates (it stops 35%)
+	static constexpr double HelmetKg = 1.4;
+
 	double Vest = 0.0;    // condition 0..100 (0: none)
 	double Helmet = 0.0;
+
+	// What is worn weighs (a vest or a helmet with any condition left).
+	double WeightKg() const { return (Vest > 0.0 ? VestKg : 0.0) + (Helmet > 0.0 ? HelmetKg : 0.0); }
 
 	// The damage that gets through a hit from a weapon, wearing what took it. The vest does not
 	// cover the head; the shrinking zone ignores both (bFromWeapon false).
@@ -445,6 +454,15 @@ public:
 		int Kits = 0;
 	};
 	Kit Pack() const;
+	// What it all weighs (the carry load): the guns carried (the pistol and a second long gun
+	// always; the first long gun while it has rounds: a stripped one is not carried) with their
+	// rounds, the throwables, the bandages and kits.
+	static constexpr double GrenadeKg = 0.45;
+	static constexpr double SmokeKg = 0.5;
+	static constexpr double FlashKg = 0.4;
+	static constexpr double BandageKg = 0.05;
+	static constexpr double KitKg = 0.4;
+	double WeightKg() const;
 	// Puts `K` back (a weapon the catalog lacks is skipped; rounds and counts kept within the
 	// weapon's and the loadout's limits). False when something had to be dropped or cut.
 	bool Unpack(const Kit& K);

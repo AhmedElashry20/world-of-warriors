@@ -38,8 +38,10 @@ struct TakeResult
 
 // What taking `I` does (`bUse`: the player pressed USE, which also swaps a gun into a full slot).
 TakeResult Take(Loadout& L, Armour& A, const Item& I, bool bUse);
-// Whether walking over `I` picks it up (no swap that leaves something behind, nothing useless).
-bool WantsAuto(const Loadout& L, const Armour& A, const Item& I);
+// Whether walking over `I` picks it up (no swap that leaves something behind, nothing useless,
+// nothing heavy that would overload the body: `RoomKg` left before the carry capacity; USE still
+// takes it).
+bool WantsAuto(const Loadout& L, const Armour& A, const Item& I, double RoomKg = 1e9);
 // Everything a fallen soldier carried that is worth leaving (guns with rounds, armour, meds, throwables).
 std::vector<Item> DeathDrop(const Loadout& L, const Armour& A);
 // One place's loot at the start of a round: about 13 in 100 a vest, 13 a helmet, 7 a first-aid kit,

@@ -129,6 +129,8 @@ WeaponData WeaponData::Rifle()
 WeaponData WeaponData::Marksman()
 {
 	WeaponData W;
+	W.WeightKg = 4.6;
+	W.RoundKg = 0.025;
 	W.Id = "dmr";
 	W.Category = "dmr";
 	W.Damage = 52.0;
@@ -167,6 +169,8 @@ WeaponData WeaponData::Marksman()
 WeaponData WeaponData::Pistol()
 {
 	WeaponData W;
+	W.WeightKg = 0.9;
+	W.RoundKg = 0.008;
 	W.Id = "pistol";
 	W.Category = "pistol";
 	W.Damage = 21.0;
@@ -203,6 +207,8 @@ WeaponData WeaponData::Pistol()
 WeaponData WeaponData::Shotgun()
 {
 	WeaponData W;
+	W.WeightKg = 3.4;
+	W.RoundKg = 0.045;
 	W.Id = "shotgun";
 	W.Category = "shotgun";
 	W.Damage = 14.0;
@@ -955,6 +961,27 @@ namespace
 
 	// The reserve a gun can hold: what it is issued with, twice over (picked-up rounds).
 	int MaxReserve(const WeaponData& D) { return std::max(D.Reserve * 2, D.Magazine * 2); }
+}
+
+double Loadout::WeightKg() const
+{
+	double Kg = 0.0;
+	auto Gun = [this, &Kg](int Index, bool bAlways) {
+		if (Index < 0 || Index >= static_cast<int>(Weapons.size()) || (!bAlways && Empty(Index)))
+		{
+			return;
+		}
+		const WeaponSim& W = Weapons[static_cast<size_t>(Index)];
+		Kg += std::max(0.0, W.Data.WeightKg) + std::max(0.0, W.Data.RoundKg) * static_cast<double>(std::max(0, W.Ammo) + std::max(0, W.Reserve));
+	};
+	Gun(Primary, false);
+	Gun(Weapons.size() > 1 ? 1 : -1, true);
+	if (Primary2 != Primary)
+	{
+		Gun(Primary2, true);  // a second long gun is carried even with no rounds left (it can be dropped)
+	}
+	Kg += GrenadeCount * GrenadeKg + SmokeCount * SmokeKg + FlashCount * FlashKg + Bandages * BandageKg + Kits * KitKg;
+	return Kg;
 }
 
 Loadout::Kit Loadout::Pack() const

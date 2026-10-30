@@ -302,13 +302,16 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	{
 		Loadout->HpNow = V->GetHealth();
 		Loadout->AimFactor = V->AimFactor();
+		V->SetWeaponsKg(Loadout->WeightKg());
 	}
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
 	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with
 	// the hands free of the gun (not firing, aiming, reloading, healing or throwing).
 	constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Grenade;
 	const bool bFree = Out.Fired == 0 && !In.Has(GunBusy) && !Loadout->Current().IsReloading();
-	if (Fists.Step(In.Has(Wow::Input::Melee) && bFree, DeltaSeconds, S->Rules()))
+	UWowVitalsComponent* Hands = S->GetVitals();
+	const double Quick = Hands && Hands->HasSheet() ? Wow::Vitals::StrikeTimeFactor(Hands->GetSheet(), S->Rules()) : 1.0;
+	if (Fists.Step(In.Has(Wow::Input::Melee) && bFree, DeltaSeconds, S->Rules(), Quick))
 	{
 		Strike(In.Yaw);
 	}

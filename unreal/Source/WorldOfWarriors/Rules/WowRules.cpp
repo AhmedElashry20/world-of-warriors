@@ -567,7 +567,7 @@ double Vitals::CarryCapacity(const Character& C, const Balance& B)
 
 double Vitals::LoadKg(const Character& C)
 {
-	double Kg = C.FlaskMl / 1000.0 + std::max(0.0, C.JobKg);
+	double Kg = C.FlaskMl / 1000.0 + std::max(0.0, C.JobKg) + (std::isfinite(C.GearKg) ? std::max(0.0, C.GearKg) : 0.0);
 	for (const std::string& Id : C.Inventory)
 	{
 		if (const ItemDef* D = FindItem(Id))

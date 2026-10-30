@@ -43,7 +43,7 @@ int Pick(const Vec3& Feet, double Yaw, const std::vector<Vec3>& Targets, const B
 	return Best;
 }
 
-bool Striker::Step(bool bDown, double Dt, const Balance& B)
+bool Striker::Step(bool bDown, double Dt, const Balance& B, double TimeFactor)
 {
 	if (std::isfinite(Dt) && Dt > 0.0)
 	{
@@ -55,7 +55,7 @@ bool Striker::Step(bool bDown, double Dt, const Balance& B)
 	{
 		return false;
 	}
-	Wait = B.FistCooldown;
+	Wait = B.FistCooldown * (std::isfinite(TimeFactor) ? std::clamp(TimeFactor, 0.5, 1.5) : 1.0);
 	return true;
 }
 

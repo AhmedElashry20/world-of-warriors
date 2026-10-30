@@ -6326,3 +6326,12 @@ Unreal code not compiled.
 - Tests: see the next run. Unreal code not compiled.
 - Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `186 tests, 13711 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures); `gen_balance_asset.py --check` and `make_data.py --check` up to date.
 - For the owner on the PC: the map's sun must be a Movable directional light for day and night (and Lumen needs it so anyway); a deployed backend needs `migrate.py` (schema 13).
+
+### 2026-10-31 (night) — The audit's next items: gear weight, Reflexes, Agility
+
+- Data: `data/weapons/weights.json` → `make_data.py` → `Weapons.csv` columns WeightKg, RoundKg → `FWowWeaponRow` → `WeaponData`.
+- Rules: `Loadout::WeightKg`, `Armour::WeightKg`, `Character::GearKg` in `Vitals::LoadKg`; `Loot::WantsAuto(..., RoomKg)`; `Melee::Striker::Step(..., TimeFactor)`. Tests: gear weight and overload, auto pickup by room, Reflexes and the fist.
+- Unreal: the server's weapon step gives the vitals the weapons' weight (the armour added there); `FWowProgress` LoadKg, CarryKg, bOverloaded (the sheet's "Carried load: x / y kg", the HUD's "Overloaded"); the loot subsystem passes the room left; the fist's cooldown by Reflexes; `UWowVitalsComponent::JumpFactor` sets the jump each tick (server and owner). String `hud.overloaded` (en, ar).
+- Independent review fixed before commit: an auto-picked heavy gun could overload a body unasked; an empty second long gun weighed nothing though carried; the overload not shown anywhere; a NaN row weighing 30 kg; the vest's weight for what it stops. Known: crossing the capacity changes the replicated speed factor, so the owner is corrected once per crossing (as an injury already does).
+- Tests: see the next run. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `189 tests, 13729 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date. On the PC: reimport `Content/Data/Weapons.csv` (two new columns).

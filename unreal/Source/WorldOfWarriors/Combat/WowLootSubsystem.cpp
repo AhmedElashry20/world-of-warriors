@@ -74,6 +74,9 @@ bool UWowLootSubsystem::PickUp(AWowCharacter* Soldier, bool bUse)
 		return false;
 	}
 	const FVector Feet = Soldier->GetActorLocation() - FVector(0, 0, Soldier->GetSimpleCollisionHalfHeight());
+	// What can still be carried before the body is overloaded (walking over takes nothing heavier).
+	const Wow::Balance& Rules = Soldier->Rules();
+	const double Room = Wow::Vitals::CarryCapacity(V->GetSheet(), Rules) - Wow::Vitals::LoadKg(V->GetSheet());
 	// The nearest in reach (USE), or each one underfoot worth taking (walking over).
 	AWowPickup* Best = nullptr;
 	double BestD = 1e30;
@@ -84,7 +87,7 @@ bool UWowLootSubsystem::PickUp(AWowCharacter* Soldier, bool bUse)
 		{
 			continue;
 		}
-		if (!bUse && (P->LeftBy.Get() == Soldier || !Wow::Loot::WantsAuto(*L, V->GetArmour(), ToRules(P->GetItem(), *W))))
+		if (!bUse && (P->LeftBy.Get() == Soldier || !Wow::Loot::WantsAuto(*L, V->GetArmour(), ToRules(P->GetItem(), *W), Room)))
 		{
 			continue;
 		}

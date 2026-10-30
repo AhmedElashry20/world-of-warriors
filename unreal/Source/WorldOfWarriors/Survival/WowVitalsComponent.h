@@ -60,10 +60,22 @@ struct FWowProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	TArray<float> Skills;
 
+	// What is carried, and what can be carried before it slows (kg).
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float LoadKg = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float CarryKg = 27.5f;
+
+	// Over the capacity (the rules' own answer, not the rounded numbers): slower.
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	bool bOverloaded = false;
+
 	bool operator==(const FWowProgress& O) const
 	{
 		return Level == O.Level && Xp == O.Xp && XpNext == O.XpNext && FreePoints == O.FreePoints && Age == O.Age
-			&& Proficiency == O.Proficiency && Attributes == O.Attributes && Skills == O.Skills;
+			&& Proficiency == O.Proficiency && Attributes == O.Attributes && Skills == O.Skills && LoadKg == O.LoadKg
+			&& CarryKg == O.CarryKg && bOverloaded == O.bOverloaded;
 	}
 };
 
@@ -204,6 +216,14 @@ public:
 
 	// The character sheet (the owner's copy).
 	const FWowProgress& GetProgress() const { return Progress; }
+	// Server: what the guns, rounds, throwables and kits weigh now (Loadout::WeightKg); the armour
+	// worn is added here. Counted in the carry load.
+	void SetWeaponsKg(double Kg) { WeaponsKg = FMath::IsFinite(Kg) ? FMath::Max(0.0, Kg) : 0.0; }
+	// Whether the server's sheet is set yet.
+	bool HasSheet() const { return bHasSheet; }
+	// How high this body jumps (Wow::Vitals::JumpFactor: Agility), on the server's sheet or the
+	// owner's copy of it, so the owner predicts the same jump.
+	double JumpFactor() const;
 	// How steadily this body holds a gun (Wow::Vitals::AimFactor): the server's sheet, or on the
 	// owner's machine its copy of it (the same numbers, so its predicted shots match the server's).
 	double AimFactor() const;
@@ -319,6 +339,7 @@ private:
 	Wow::Training::Meters Meters;
 	double AimedHitAt = -100.0;
 	double SpentAt = -100.0;
+	double WeaponsKg = 0.0;
 	// The world day the body's age was last brought up to.
 	int32 AgedDay = -1;
 	static constexpr double AimedHitEvery = 0.5;

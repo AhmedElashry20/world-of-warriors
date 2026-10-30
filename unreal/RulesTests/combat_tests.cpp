@@ -848,3 +848,30 @@ TEST(combat_aim_factor)
 	};
 	Check(Spread(0.75) < Spread(1.25), "a master's cone is tighter than a beginner's");
 }
+
+TEST(combat_gear_weighs)
+{
+	const Balance B;
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+	const WeaponSim& Rifle = L.Weapons[0];
+	const WeaponSim& Pistol = L.Weapons[1];
+	const double Guns = 3.6 + 0.012 * (Rifle.Ammo + Rifle.Reserve) + 0.9 + 0.008 * (Pistol.Ammo + Pistol.Reserve);
+	const double Throw = L.GrenadeCount * Loadout::GrenadeKg + L.SmokeCount * Loadout::SmokeKg + L.FlashCount * Loadout::FlashKg;
+	Near(L.WeightKg(), Guns + Throw + L.Bandages * Loadout::BandageKg, "a rifle, a pistol, their rounds, the throwables and bandages");
+	L.StripPrimary();
+	Check(L.WeightKg() < Guns + Throw - 3.6, "a stripped long gun is not carried");
+	Armour A;
+	Near(A.WeightKg(), 0.0, "nothing worn");
+	A.Vest = 40.0;
+	A.Helmet = 5.0;
+	Near(A.WeightKg(), Armour::VestKg + Armour::HelmetKg, "a vest and a helmet");
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	const double Bare = Vitals::LoadKg(C);
+	C.GearKg = 12.0;
+	Near(Vitals::LoadKg(C), Bare + 12.0, "the gear counts in the load");
+	C.GearKg = 40.0;
+	Check(Vitals::IsOverloaded(C, B), "too much gear: overloaded (-35% speed)");
+	C.GearKg = std::nan("");
+	Near(Vitals::LoadKg(C), Bare, "no number: nothing");
+}
+

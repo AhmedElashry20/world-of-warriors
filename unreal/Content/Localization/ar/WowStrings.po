@@ -687,6 +687,10 @@ msgctxt "WowStrings,weather.storm_coming"
 msgid "A sandstorm in {n} min"
 msgstr "عاصفة رملية بعد {n} دقيقة"
 
+msgctxt "WowStrings,hud.overloaded"
+msgid "Overloaded: you move slower"
+msgstr "حمل زائد: حركتك أبطأ"
+
 msgctxt "WowStrings,hud.uphill"
 msgid "uphill"
 msgstr "صعود"

@@ -127,3 +127,24 @@ TEST(loot_roll_spread)
 	Near(Share(Kind::Ammo), 0.10, "10% ammo", 0.02);
 	Near(Share(Kind::Gun), 0.48, "the rest guns", 0.02);
 }
+
+TEST(loot_auto_pickup_keeps_the_load)
+{
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol(), WeaponData::Marksman()});
+	Armour A;
+	Loot::Item Gun;
+	Gun.What = Loot::Kind::Gun;
+	Gun.Index = 2;
+	Gun.Ammo = 10;
+	Gun.Reserve = 30;
+	Check(Loot::WantsAuto(L, A, Gun), "room enough: walked over, taken");
+	Check(!Loot::WantsAuto(L, A, Gun, 4.0), "it would overload: left (USE still takes it)");
+	Check(Loot::WantsAuto(L, A, Gun, 4.6 + 0.025 * 40 + 0.01), "just fits");
+	Loot::Item Vest;
+	Vest.What = Loot::Kind::Vest;
+	Vest.Condition = 80.0;
+	Check(!Loot::WantsAuto(L, A, Vest, 2.0) && Loot::WantsAuto(L, A, Vest, 7.0), "a first vest only with room for it");
+	A.Vest = 20.0;
+	Check(Loot::WantsAuto(L, A, Vest, 0.0), "a better one for the one worn: no heavier");
+	Check(!Loot::WantsAuto(L, A, Gun, std::nan("")), "no number: nothing heavy");
+}

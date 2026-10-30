@@ -82,6 +82,33 @@ void UWowVitalsComponent::SetArmour(float InVest, float InHelmet)
 	Publish();
 }
 
+double UWowVitalsComponent::JumpFactor() const
+{
+	const Wow::Balance& B = Rules();
+	const int32 Agility = static_cast<int32>(Wow::Attr::Agility);
+	// (The same float the owner is sent, on both machines.)
+	double A = B.AttributeBase;
+	if (GetOwner()->HasAuthority())
+	{
+		if (!bHasSheet)
+		{
+			return 1.0;
+		}
+		A = static_cast<float>(Sheet.Attr(Wow::Attr::Agility));
+	}
+	else if (Progress.Attributes.IsValidIndex(Agility))
+	{
+		A = Progress.Attributes[Agility];
+	}
+	else
+	{
+		return 1.0;
+	}
+	Wow::Character C;
+	C.Attr(Wow::Attr::Agility) = A;
+	return FMath::Clamp(Wow::Vitals::JumpFactor(C, B), 0.7, 1.4);
+}
+
 double UWowVitalsComponent::AimFactor() const
 {
 	const Wow::Balance& B = Rules();
@@ -307,6 +334,8 @@ void UWowVitalsComponent::Publish()
 	Helmet = static_cast<float>(Armour.Helmet);
 	bInjured = Wow::Vitals::IsInjured(Sheet, B);
 	FlaskMl = static_cast<float>(Sheet.FlaskMl);
+	// The gear carried: the weapons' (the weapon component's) and the armour worn.
+	Sheet.GearKg = WeaponsKg + Armour.WeightKg();
 	// The character sheet, written in place (no allocation a tick; replication sends what changed).
 	Progress.Level = Sheet.Level;
 	Progress.Xp = static_cast<float>(Sheet.Xp);
@@ -314,6 +343,10 @@ void UWowVitalsComponent::Publish()
 	Progress.FreePoints = Sheet.FreePoints;
 	Progress.Age = Sheet.LastBirthdayAge;
 	Progress.Proficiency = static_cast<float>(Sheet.CombatProficiency());
+	// (Tenths of a kilo: the rounds fired do not resend it with every shot.)
+	Progress.LoadKg = FMath::RoundToFloat(static_cast<float>(Wow::Vitals::LoadKg(Sheet)) * 10.f) / 10.f;
+	Progress.CarryKg = static_cast<float>(Wow::Vitals::CarryCapacity(Sheet, B));
+	Progress.bOverloaded = Wow::Vitals::IsOverloaded(Sheet, B);
 	Progress.Attributes.SetNum(static_cast<int32>(Sheet.Attrs.size()));
 	for (int32 I = 0; I < Progress.Attributes.Num(); ++I)
 	{

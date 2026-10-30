@@ -43,6 +43,7 @@ COLUMNS = [
     ("SpreadMaxBloom", "spread_max_bloom"), ("SpreadRecovery", "spread_recovery"), ("RecoilUp", "recoil_up"),
     ("RecoilSide", "recoil_side"), ("RecoilAdsFactor", "recoil_ads_factor"), ("RecoilRecovery", "recoil_recovery"),
     ("bScope", "scope"), ("AdsFovFactor", "ads_fov_factor"), ("Sound", "sound"), ("SoundPitch", "sound_pitch"),
+    ("WeightKg", "weight_kg"), ("RoundKg", "round_kg"),
 ]
 # WeaponData's defaults (core/net/weapon_data.gd): a .tres lists only what differs from them.
 DEFAULTS = {
@@ -124,9 +125,24 @@ def catalog_rows(templates: dict[str, dict]) -> dict[str, dict]:
     return out
 
 
+def weights() -> dict[str, dict]:
+    """data/weapons/weights.json: each category's weight and its round's."""
+    table = json.loads((ROOT / "data" / "weapons" / "weights.json").read_text(encoding="utf-8"))["categories"]
+    for cat, w in table.items():
+        if not (0 < w["kg"] <= 30 and 0 < w["round_kg"] <= 5):
+            sys.exit(f"data/weapons/weights.json: {cat} has an impossible weight")
+    return table
+
+
 def weapons_csv() -> str:
     rows = builtins()
     rows.update(catalog_rows(dict(rows)))
+    table = weights()
+    for name, row in rows.items():
+        if row["category"] not in table:
+            sys.exit(f"data/weapons/weights.json: no weight for {row['category']} ({name})")
+        row["weight_kg"] = table[row["category"]]["kg"]
+        row["round_kg"] = table[row["category"]]["round_kg"]
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["Name"] + [c for c, _ in COLUMNS])

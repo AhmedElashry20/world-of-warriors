@@ -335,6 +335,13 @@ namespace
 				A.Add(TEXT("n"), FText::AsNumber(Progress() ? Progress()->FreePoints : 0));
 				return FText::Format(Str(TEXT("sheet.free_points")), A);
 			});
+			Line([this]() {
+				const FWowProgress* P = Progress();
+				FNumberFormattingOptions One;
+				One.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
+				return FText::Format(INVTEXT("{0}: {1} / {2} {3}"), Str(TEXT("sheet.load")), FText::AsNumber(P ? P->LoadKg : 0.f, &One),
+					FText::AsNumber(P ? P->CarryKg : 0.f, &One), Str(TEXT("unit.kg")));
+			});
 			Line([]() { return Str(TEXT("sheet.attributes")); }, 10.f);
 			for (int32 I = 0; I < static_cast<int32>(Wow::Attr::Count); ++I)
 			{
@@ -418,6 +425,11 @@ namespace
 			const TCHAR* WayKey = Along < -0.35 ? TEXT("hud.headwind") : (Along > 0.35 ? TEXT("hud.tailwind") : TEXT("hud.crosswind"));
 			FText Line = FText::Format(INVTEXT("{0} {1} {2}  \u00B7  {3}"), Str(TEXT("hud.wind")), FText::AsNumber(FMath::RoundToInt(Kmh)),
 				Str(TEXT("unit.kmh")), Str(WayKey));
+			// Carrying too much: slower (CLAUDE.md section 4: -35%), in every mode.
+			if (const UWowVitalsComponent* V = S->GetVitals(); V && V->GetProgress().bOverloaded)
+			{
+				Line = FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("hud.overloaded")));
+			}
 			const Wow::Weather::Sky Sky = G->SkyNow(B);
 			if (Sky.Dust >= 0.6)
 			{

@@ -1,6 +1,8 @@
 // World of Warriors: loot rules (see WowLoot.h). Standard C++ only.
 #include "WowLoot.h"
 
+#include <cmath>
+
 #include <algorithm>
 
 namespace Wow::Loot
@@ -50,20 +52,28 @@ namespace
 	}
 }
 
-bool WantsAuto(const Loadout& L, const Armour& A, const Item& I)
+bool WantsAuto(const Loadout& L, const Armour& A, const Item& I, double RoomKg)
 {
+	const double Room = std::isfinite(RoomKg) ? RoomKg : 0.0;
 	switch (I.What)
 	{
 	case Kind::Ammo:
 		return AmmoFits(L);
 	case Kind::Vest:
-		return I.Condition > A.Vest;
+		return I.Condition > A.Vest && (A.Vest > 0.0 || Armour::VestKg <= Room);
 	case Kind::Helmet:
-		return I.Condition > A.Helmet;
+		return I.Condition > A.Helmet && (A.Helmet > 0.0 || Armour::HelmetKg <= Room);
 	case Kind::Gun:
+	{
 		// Only into a free slot (the first has nothing to fire, or there is no second), and not the
-		// same gun as one carried: with both full, a swap needs USE.
-		return IsLongGun(L, I.Index) && I.Index != L.Primary && I.Index != L.Primary2 && (L.PrimaryEmpty() || L.Primary2 < 0);
+		// same gun as one carried: with both full, a swap needs USE. Not one that would overload.
+		if (!IsLongGun(L, I.Index) || I.Index == L.Primary || I.Index == L.Primary2 || !(L.PrimaryEmpty() || L.Primary2 < 0))
+		{
+			return false;
+		}
+		const WeaponData& D = L.Weapons[static_cast<size_t>(I.Index)].Data;
+		return D.WeightKg + D.RoundKg * static_cast<double>(std::max(0, I.Ammo) + std::max(0, I.Reserve)) <= Room;
+	}
 	default:
 	{
 		int Max = 0;

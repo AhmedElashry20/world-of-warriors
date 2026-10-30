@@ -35,3 +35,18 @@ TEST(melee_pick_and_strikes)
 	Check(!S.Step(false, 0.016, B) && !S.Step(true, 0.016, B), "pressed again within the cooldown: no");
 	Check(!S.Step(false, B.FistCooldown, B) && S.Step(true, 0.016, B), "after it: yes");
 }
+
+TEST(melee_reflexes_quicken_the_hands)
+{
+	const Balance B;
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	C.Attr(Attr::Reflexes) = 15.0;
+	const double Quick = Vitals::StrikeTimeFactor(C, B);
+	Check(Quick < 1.0, "quick reflexes: a shorter cooldown");
+	Striker S;
+	Check(S.Step(true, 0.016, B, Quick), "a press strikes");
+	Check(!S.Step(false, B.FistCooldown * Quick - 0.01, B, Quick) && !S.Step(true, 0.0, B, Quick), "not before the shorter cooldown");
+	Check(!S.Step(false, 0.02, B, Quick) && S.Step(true, 0.0, B, Quick), "and again right after it");
+	Striker Odd;
+	Check(Odd.Step(true, 0.016, B, std::nan("")) && !Odd.Step(false, B.FistCooldown - 0.01, B) && !Odd.Step(true, 0.0, B), "no number: the plain cooldown");
+}

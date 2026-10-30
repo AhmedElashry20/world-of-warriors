@@ -258,6 +258,9 @@ struct Character
 	std::vector<std::string> Inventory;
 	// Goods carried for a job (a parcel: Wow::Jobs), counted in the load; not an item of its own.
 	double JobKg = 0.0;
+	// The guns, rounds, throwables, kits and armour carried (Loadout::WeightKg, Armour::WeightKg),
+	// counted in the load.
+	double GearKg = 0.0;
 	struct Practice
 	{
 		int Day = -1;
