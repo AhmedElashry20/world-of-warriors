@@ -57,13 +57,13 @@ bool Outbox::Has(const std::string& Id) const
 	return std::any_of(Queue.begin(), Queue.end(), [&Id](const Pending& P) { return P.Id == Id; });
 }
 
-bool Outbox::Add(const std::string& Id, const std::string& Body, double Now)
+bool Outbox::Add(const std::string& Id, const std::string& Body, double Now, const std::string& Route)
 {
 	if (Id.empty() || Done.count(Id) != 0 || Has(Id))
 	{
 		return false;
 	}
-	Queue.push_back({Id, Body, 0, Now, false});
+	Queue.push_back({Id, Body, Route, 0, Now, false});
 	return true;
 }
 
@@ -129,7 +129,12 @@ std::string Outbox::Save() const
 	std::string Out;
 	for (const Pending& P : Queue)
 	{
-		Out += Escape(P.Id) + "\t" + std::to_string(P.Attempts) + "\t" + Escape(P.Body) + "\n";
+		Out += Escape(P.Id) + "\t" + std::to_string(P.Attempts) + "\t" + Escape(P.Body);
+		if (!P.Route.empty())
+		{
+			Out += "\t" + Escape(P.Route);
+		}
+		Out += "\n";
 	}
 	return Out;
 }
@@ -153,15 +158,19 @@ bool Outbox::Load(const std::string& Text, double Now)
 		}
 		const size_t A = Line.find('\t');
 		const size_t B = A == std::string::npos ? std::string::npos : Line.find('\t', A + 1);
+		const size_t C = B == std::string::npos ? std::string::npos : Line.find('\t', B + 1);
 		std::string Id;
 		std::string Body;
-		if (B == std::string::npos || !Unescape(Line.substr(0, A), Id) || !Unescape(Line.substr(B + 1), Body))
+		std::string Route;
+		const std::string BodyText = C == std::string::npos ? Line.substr(B == std::string::npos ? 0 : B + 1) : Line.substr(B + 1, C - B - 1);
+		if (B == std::string::npos || !Unescape(Line.substr(0, A), Id) || !Unescape(BodyText, Body)
+			|| (C != std::string::npos && (!Unescape(Line.substr(C + 1), Route) || Route.find('\t') != std::string::npos)))
 		{
 			bOk = false;
 			continue;
 		}
 		const int Attempts = std::atoi(Line.substr(A + 1, B - A - 1).c_str());
-		if (Add(Id, Body, Now))
+		if (Add(Id, Body, Now, Route))
 		{
 			Queue.back().Attempts = std::max(0, Attempts);
 		}

@@ -42,14 +42,20 @@ public:
 	bool IsEnabled() const { return !BaseUrl.IsEmpty() && !Token.IsEmpty(); }
 
 	// Queues one economy transaction (its JSON, the backend's format) to be sent until the backend
-	// has it. False when that id is already queued or done.
-	bool QueueTransaction(const FString& Id, const FString& JsonBody);
+	// has it. False when that id is already queued or done. `Route`: another path for it (empty: the
+	// economy's transactions).
+	bool QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route = FString());
 
 	// A reward of money (and the event id that keeps it from being paid twice).
 	bool QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason);
 
+	// Experience for a character, once per event id (the backend levels it up by the game's rules);
+	// sent until the backend has it, like money.
+	bool QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason);
+
 	void LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done);
-	// Saves level, xp, attributes and skills over `Version`; the new version (0 when not saved).
+	// Saves attributes, skills and the free points left over `Version` (spending points; level and
+	// xp only change through QueueXp); the new version (0 when not saved).
 	void SaveCharacter(const FWowCharacterRecord& Record, FWowSaved Done);
 
 	// A character id as the backend makes them (a UUID); anything else is never sent.

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import math
 import os
 import re
 import time
@@ -162,19 +163,39 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         cid = request.path_params["cid"]
         if not UUID.match(cid):
             return _error(404, "not_found")
-        version, level, xp = _whole(body.get("version")), _whole(body.get("level")), body.get("xp")
+        # Level and xp are not saved here: they only change through experience events (add_xp).
+        version, free_points = _whole(body.get("version")), _whole(body.get("free_points"))
         attrs, skills = body.get("attributes"), body.get("skills")
-        if (version is None or level is None or not 1 <= level <= 60 or not isinstance(xp, (int, float)) or isinstance(xp, bool) or not 0 <= xp < 1e12
+        if (version is None or free_points is None or not 0 <= free_points <= 60
                 or not isinstance(attrs, dict) or set(attrs) != set(rules.ATTRIBUTES)
                 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 20 for v in attrs.values())
                 or not isinstance(skills, dict) or set(skills) != set(rules.SKILLS)
                 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 100 for v in skills.values())):
             return _error(422, "bad_character")
         try:
-            new = db.save_character(cid, version, {"attributes": attrs, "skills": skills, "level": level, "xp": xp})
+            new = db.save_character(cid, version, {"attributes": attrs, "skills": skills, "free_points": free_points})
         except Conflict:
-            return _error(409, "stale_version")
+            # Someone saved first, or the attributes do not add up to the points spent.
+            now = db.get_character(cid)
+            if now is None:
+                return _error(404, "not_found")
+            return _error(409, "stale_version") if now["version"] != version else _error(422, "bad_points")
         return JSONResponse({"version": new})
+
+    @guarded("service")
+    def add_xp(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        eid, amount = body.get("id"), body.get("xp")
+        if (not isinstance(eid, str) or not 1 <= len(eid) <= 64 or isinstance(amount, bool) or not isinstance(amount, (int, float))
+                or not math.isfinite(amount) or not 0 < amount <= 100000):
+            return _error(422, "bad_event")
+        out = db.add_xp(eid, cid, float(amount), str(body.get("reason", ""))[:200],
+                        actor=f"service:{request.client.host if request.client else '?'}")
+        result = out["result"]
+        status = 200 if result in ("applied", "duplicate") else (404 if result == "unknown_character" else 422)
+        return JSONResponse(out, status_code=status)
 
     @guarded("service")
     def apply_transaction(request: Request, body: dict) -> JSONResponse:
@@ -227,6 +248,7 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters", create_character, methods=["POST"]),
         Route("/v1/characters/{cid}", get_character, methods=["GET"]),
         Route("/v1/characters/{cid}", save_character, methods=["PUT"]),
+        Route("/v1/characters/{cid}/xp", add_xp, methods=["POST"]),
         Route("/v1/economy/transactions", apply_transaction, methods=["POST"]),
         Route("/v1/accounts/{aid}", get_account, methods=["GET"]),
     ]

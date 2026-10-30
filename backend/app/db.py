@@ -26,6 +26,7 @@ class Database(Protocol):
     def create_character(self, player_id: str, name: str, attributes: dict, skills: dict) -> str | None: ...
     def get_character(self, character_id: str) -> dict | None: ...
     def save_character(self, character_id: str, version: int, fields: dict) -> int: ...
+    def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict: ...
     def apply_transaction(self, payload: dict, actor: str) -> dict: ...
     def get_account(self, account_id: str) -> dict | None: ...
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None: ...
@@ -47,13 +48,22 @@ _SQL = {
             WHERE NOT EXISTS (SELECT 1 FROM characters WHERE lower(name) = lower(:'name'))
             RETURNING id)
         INSERT INTO accounts (id, character_id) SELECT 'char:' || id, id FROM c RETURNING character_id;""",
-    "get_character": "SELECT row_to_json(c) FROM (SELECT id, player_id, name, attributes, skills, level, xp, version "
+    "get_character": "SELECT row_to_json(c) FROM (SELECT id, player_id, name, attributes, skills, level, xp, free_points, version "
                      "FROM characters WHERE id = (:'id')::uuid) c;",
-    # Optimistic lock: only the version read can be saved over.
+    # Optimistic lock: only the version read can be saved over. Level and xp only change through
+    # experience events (wow_add_xp); attributes only go up, by the free points spent.
     "save_character": """
-        UPDATE characters SET attributes = (:'attributes')::jsonb, skills = (:'skills')::jsonb,
-               level = (:'level')::integer, xp = (:'xp')::double precision, version = version + 1, updated_at = now()
-         WHERE id = (:'id')::uuid AND version = (:'version')::integer RETURNING version;""",
+        UPDATE characters c SET attributes = n.a, skills = (:'skills')::jsonb,
+               free_points = (:'free_points')::integer, version = c.version + 1, updated_at = now()
+          FROM (SELECT (:'attributes')::jsonb AS a) n
+         WHERE c.id = (:'id')::uuid AND c.version = (:'version')::integer
+           AND (:'free_points')::integer BETWEEN 0 AND c.free_points
+           AND NOT EXISTS (SELECT 1 FROM jsonb_each_text(c.attributes) o
+                            WHERE coalesce((n.a->>o.key)::numeric, -1) < o.value::numeric)
+           AND (SELECT sum(value::numeric) FROM jsonb_each_text(n.a))
+             - (SELECT sum(value::numeric) FROM jsonb_each_text(c.attributes)) = c.free_points - (:'free_points')::integer
+        RETURNING c.version;""",
+    "add_xp": "SELECT wow_add_xp(:'id', (:'character')::uuid, (:'amount')::double precision, :'reason', :'actor');",
     "apply_transaction": "SELECT wow_apply_transaction((:'payload')::jsonb, :'actor');",
     "get_account": """
         SELECT json_build_object('id', a.id, 'balance', a.balance,
@@ -107,10 +117,13 @@ class PsqlDatabase:
 
     def save_character(self, character_id: str, version: int, fields: dict) -> int:
         rows = self._run("save_character", id=character_id, version=str(version), attributes=fields["attributes"],
-                         skills=fields["skills"], level=str(fields["level"]), xp=str(fields["xp"]))
+                         skills=fields["skills"], free_points=str(fields["free_points"]))
         if not rows:
             raise Conflict(character_id)
         return int(rows[0])
+
+    def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict:
+        return json.loads(self._run("add_xp", id=event_id, character=character_id, amount=repr(float(amount)), reason=reason, actor=actor)[0])
 
     def apply_transaction(self, payload: dict, actor: str) -> dict:
         return json.loads(self._run("apply_transaction", payload=payload, actor=actor)[0])
@@ -166,10 +179,14 @@ class PsycopgDatabase:
 
     def save_character(self, character_id: str, version: int, fields: dict) -> int:
         row = self._one(_SQL["save_character"], self._p(id=character_id, version=str(version), attributes=fields["attributes"],
-                                                        skills=fields["skills"], level=str(fields["level"]), xp=str(fields["xp"])))
+                                                        skills=fields["skills"], free_points=str(fields["free_points"])))
         if row is None:
             raise Conflict(character_id)
         return int(row)
+
+    def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict:
+        row = self._one(_SQL["add_xp"], self._p(id=event_id, character=character_id, amount=repr(float(amount)), reason=reason, actor=actor))
+        return row if isinstance(row, dict) else json.loads(row)
 
     def apply_transaction(self, payload: dict, actor: str) -> dict:
         row = self._one(_SQL["apply_transaction"], self._p(payload=payload, actor=actor))

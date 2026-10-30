@@ -5876,3 +5876,20 @@ A separate review agent read the Unreal changes since `ee6f996`; nothing here is
   - A character loaded mid-match no longer heals the body in the fight.
 - **Known defect, recorded in the README:** a save refused as stale still loses that match's experience. It should become an idempotent event like money.
 - Rules tests unchanged: "118 tests, 7093 checks, 0 failed".
+
+### Oct 30 — Cloud side: experience as an idempotent event, like money
+
+- **Backend migration `003_xp_events.sql`:**
+  - `xp_events` table and `wow_add_xp()`: one event per id, with an advisory lock per id and the character row locked.
+  - It levels up by the game's rules: round(100 × level^1.5), one free point per level, level 60 at most.
+  - The same id twice changes nothing; every attempt goes in the audit log.
+  - New column `characters.free_points`.
+  - The application role can no longer write `level` or `xp`.
+- **API:**
+  - `POST /v1/characters/{id}/xp`.
+  - A save now carries skills and the points spent. Attributes only go up, by exactly the points spent (else 422 `bad_points`), and level and xp are not saved. Before this, any attributes 1–20 and any level could be saved.
+- **Rules:** outbox entries carry their route. Files written earlier, without one, still load as economy entries (tested).
+- **Unreal:** the match end queues the experience through the outbox next to the money (`xp:match:<server>:<round>:<character>`). The save over the version read is gone, so the known defect noted earlier is fixed. Free points are loaded and saved. Not compiled.
+- **Tests:**
+  - Backend "26 passed": XP once and level-up (400 xp from level 1 = level 3, 17 over, 2 points), the duplicate, refusals, the cap at 60, spending points, and the app role refused direct level/xp/xp_events writes.
+  - Rules "119 tests, 7099 checks, 0 failed", and the unity build is clean.

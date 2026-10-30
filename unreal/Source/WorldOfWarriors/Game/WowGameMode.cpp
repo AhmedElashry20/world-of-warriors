@@ -98,6 +98,7 @@ void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	Sheet.Skl = PS->Record->Sheet.Skl;
 	Sheet.Level = PS->Record->Sheet.Level;
 	Sheet.Xp = PS->Record->Sheet.Xp;
+	Sheet.FreePoints = PS->Record->Sheet.FreePoints;
 	Soldier->GetVitals()->SetCharacter(Sheet);
 }
 
@@ -121,37 +122,11 @@ void AWowGameMode::RecordResults()
 		// Money: as much as the experience, paid once per match and character (the event id).
 		const FString EventId = FString::Printf(TEXT("match:%s:%d:%s"), *ServerTag, Match->Round, *PS->Record->Id);
 		Backend->QueueReward(EventId, TEXT("char:") + PS->Record->Id, Xp, FString::Printf(TEXT("match:%s:%d"), *ServerTag, Match->Round));
-		// Experience on the sheet, saved over the version read. Not saved (stale, or the reply lost):
-		// the record is read again, so the next save starts from what the backend really has.
-		FWowCharacterRecord Rec = PS->Record.GetValue();
-		Wow::Progression::AddXp(Rec.Sheet, Xp, Rules);
-		TWeakObjectPtr<AWowPlayerState> Weak(PS);
-		TWeakObjectPtr<UWowBackendSubsystem> WeakBackend(Backend);
-		Backend->SaveCharacter(Rec, FWowSaved::CreateWeakLambda(this, [Weak, WeakBackend, Rec](int32 NewVersion) {
-			AWowPlayerState* State = Weak.Get();
-			if (!State)
-			{
-				return;
-			}
-			if (NewVersion > 0)
-			{
-				FWowCharacterRecord Next = Rec;
-				Next.Version = NewVersion;
-				State->Record = Next;
-				return;
-			}
-			UE_LOG(LogWow, Warning, TEXT("Backend: %s not saved (stale or unreachable); reading it again"), *Rec.Id);
-			if (UWowBackendSubsystem* B = WeakBackend.Get())
-			{
-				B->LoadCharacter(Rec.Id, FWowCharacterLoaded::CreateWeakLambda(State, [Weak](const TOptional<FWowCharacterRecord>& Fresh) {
-					AWowPlayerState* S = Weak.Get();
-					if (S && Fresh.IsSet())
-					{
-						S->Record = Fresh;
-					}
-				}));
-			}
-		}));
+		// Experience: one event per match and character too, levelled up by the backend (never doubled,
+		// never lost on a lost reply). The sheet here follows at once for the next life in this match;
+		// the next load brings the backend's (and its version).
+		Backend->QueueXp(TEXT("xp:") + EventId, PS->Record->Id, Xp, FString::Printf(TEXT("match:%s:%d"), *ServerTag, Match->Round));
+		Wow::Progression::AddXp(PS->Record->Sheet, Xp, Rules);
 	}
 }
 

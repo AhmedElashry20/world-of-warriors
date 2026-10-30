@@ -127,9 +127,9 @@ TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UWowBackendSubsystem::Request(cons
 	return R;
 }
 
-bool UWowBackendSubsystem::QueueTransaction(const FString& Id, const FString& JsonBody)
+bool UWowBackendSubsystem::QueueTransaction(const FString& Id, const FString& JsonBody, const FString& Route)
 {
-	if (!IsEnabled() || !Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now()))
+	if (!IsEnabled() || !Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now(), TCHAR_TO_UTF8(*Route)))
 	{
 		return false;
 	}
@@ -154,6 +154,19 @@ bool UWowBackendSubsystem::QueueReward(const FString& EventId, const FString& Ac
 	return QueueTransaction(EventId, ToJson(Body));
 }
 
+bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason)
+{
+	if (Xp <= 0.0 || !IsCharacterId(CharacterId))
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetNumberField(TEXT("xp"), Xp);
+	Body->SetStringField(TEXT("reason"), Reason);
+	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"));
+}
+
 bool UWowBackendSubsystem::Tick(float /*DeltaSeconds*/)
 {
 	if (InFlight < MaxInFlight)
@@ -168,7 +181,8 @@ bool UWowBackendSubsystem::Tick(float /*DeltaSeconds*/)
 
 void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 {
-	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), TEXT("/economy/transactions"));
+	const FString Route = P.Route.empty() ? FString(TEXT("/economy/transactions")) : FString(UTF8_TO_TCHAR(P.Route.c_str()));
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), Route);
 	R->SetContentAsString(UTF8_TO_TCHAR(P.Body.c_str()));
 	++InFlight;
 	const std::string Id = P.Id;
@@ -186,7 +200,7 @@ void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 			Self->Outbox.Succeeded(Id);
 			Self->SaveOutbox();
 		}
-		else if (Code == 409 || Code == 422)
+		else if (Code == 404 || Code == 409 || Code == 422)
 		{
 			// Refused by the backend: not retried (it would be refused again). Logged for a look.
 			UE_LOG(LogWow, Warning, TEXT("Backend refused %s: %s"), UTF8_TO_TCHAR(Id.c_str()), Response.IsValid() ? *Response->GetContentAsString() : TEXT(""));
@@ -220,6 +234,8 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 			Rec.Version = static_cast<int32>(J->GetNumberField(TEXT("version")));
 			Rec.Sheet.Level = static_cast<int>(J->GetNumberField(TEXT("level")));
 			Rec.Sheet.Xp = J->GetNumberField(TEXT("xp"));
+			double Free = 0.0;
+			Rec.Sheet.FreePoints = J->TryGetNumberField(TEXT("free_points"), Free) ? static_cast<int>(Free) : 0;
 			const TSharedPtr<FJsonObject>* Attrs = nullptr;
 			const TSharedPtr<FJsonObject>* Skills = nullptr;
 			if (J->TryGetObjectField(TEXT("attributes"), Attrs) && J->TryGetObjectField(TEXT("skills"), Skills))
@@ -249,8 +265,7 @@ void UWowBackendSubsystem::SaveCharacter(const FWowCharacterRecord& Record, FWow
 	}
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
 	Body->SetNumberField(TEXT("version"), Record.Version);
-	Body->SetNumberField(TEXT("level"), Record.Sheet.Level);
-	Body->SetNumberField(TEXT("xp"), Record.Sheet.Xp);
+	Body->SetNumberField(TEXT("free_points"), Record.Sheet.FreePoints);
 	const TSharedRef<FJsonObject> Attrs = MakeShared<FJsonObject>();
 	for (int32 I = 0; I < 6; ++I)
 	{

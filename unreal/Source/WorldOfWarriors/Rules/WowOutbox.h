@@ -21,6 +21,7 @@ struct Pending
 {
 	std::string Id;
 	std::string Body;   // the JSON the backend takes
+	std::string Route;  // where it goes (empty: the economy's transactions)
 	int Attempts = 0;
 	double NextTry = 0.0;
 	bool bInFlight = false;
@@ -33,8 +34,9 @@ public:
 	static constexpr double MaxDelay = 60.0;
 	static constexpr size_t RememberDone = 4096;
 
-	// Queues a transaction; false when the same id is already queued or was done.
-	bool Add(const std::string& Id, const std::string& Body, double Now);
+	// Queues a transaction; false when the same id is already queued or was done. `Route`: the
+	// backend path it goes to (empty: the economy's transactions).
+	bool Add(const std::string& Id, const std::string& Body, double Now, const std::string& Route = "");
 	// The entries due now, at most `Max` (marked in flight until Succeeded / Failed).
 	std::vector<Pending> Due(double Now, size_t Max);
 	// The backend has it (applied or duplicate).
@@ -47,7 +49,8 @@ public:
 	size_t Size() const { return Queue.size(); }
 	bool Has(const std::string& Id) const;
 
-	// One line per entry: id, attempts, body (tabs and newlines escaped). In flight counts as pending.
+	// One line per entry: id, attempts, body, route (tabs and newlines escaped; lines without a
+	// route, as earlier versions wrote them, are the economy's). In flight counts as pending.
 	std::string Save() const;
 	// Adds what Save wrote (entries already queued or done are skipped); false on a damaged line.
 	bool Load(const std::string& Text, double Now);

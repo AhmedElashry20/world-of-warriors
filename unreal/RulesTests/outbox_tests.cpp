@@ -63,3 +63,22 @@ TEST(outbox_save_and_load)
 	Outbox Damaged;
 	Check(!Damaged.Load("no tabs here\n" + Saved, 0.0) && Damaged.Size() == 2, "a damaged line is reported, the good ones kept");
 }
+
+TEST(outbox_routes)
+{
+	Outbox O;
+	O.Add("m1", "{\"kind\":\"reward\"}", 0.0);
+	O.Add("xp:match:a:1:c", "{\"xp\":120}", 0.0, "/characters/c/xp");
+	const std::string Saved = O.Save();
+	Outbox Back;
+	Check(Back.Load(Saved, 0.0), "loads");
+	auto Due = Back.Due(0.0, 10);
+	Check(Due.size() == 2 && Due[0].Route.empty() && Due[1].Route == "/characters/c/xp", "each keeps where it goes");
+	Check(Due[1].Body == "{\"xp\":120}", "and its body");
+	// A file written before routes existed: three fields, the economy's.
+	Outbox Old;
+	Check(Old.Load("old1\t2\t{\"a\":1}\n", 0.0) && Old.Has("old1"), "an old line loads");
+	Check(Old.Due(0.0, 1)[0].Route.empty(), "as an economy transaction");
+	Outbox Bad;
+	Check(!Bad.Load("x\t1\t{}\t/r\\q\n", 0.0), "a damaged route is reported");
+}

@@ -94,14 +94,65 @@ def test_character_lifecycle(client):
     # The same name (any case) cannot be taken twice.
     r2 = client.post("/v1/characters", json={"player_id": pid, "name": "SAIF", "attributes": GOOD_ATTRS})
     assert r2.status_code == 409 and r2.json()["error"] == "create.err_name_taken"
-    # Saves carry the version they read.
-    save = {"version": 1, "level": 2, "xp": 12.5, "attributes": dict(GOOD_ATTRS, strength=7),
-            "skills": {k: 51.0 for k in rules.SKILLS}}
+    # Saves carry the version they read; they change skills and spend free points, nothing else.
+    save = {"version": 1, "free_points": 0, "attributes": GOOD_ATTRS, "skills": {k: 51.0 for k in rules.SKILLS}}
     assert client.put(f"/v1/characters/{cid}", json=save).json() == {"version": 2}
     stale = client.put(f"/v1/characters/{cid}", json=save)
     assert stale.status_code == 409 and stale.json()["error"] == "stale_version"
-    assert client.put(f"/v1/characters/{cid}", json=dict(save, version=2, level=61)).status_code == 422
-    assert client.get(f"/v1/characters/{cid}").json()["level"] == 2
+    # A save cannot raise an attribute without points to spend, nor set the level.
+    cheat = client.put(f"/v1/characters/{cid}", json=dict(save, version=2, attributes=dict(GOOD_ATTRS, strength=9)))
+    assert cheat.status_code == 422 and cheat.json()["error"] == "bad_points"
+    client.put(f"/v1/characters/{cid}", json=dict(save, version=2, level=60, xp=1e9))
+    c = client.get(f"/v1/characters/{cid}").json()
+    assert c["level"] == 1 and c["xp"] == 0 and c["attributes"] == GOOD_ATTRS and c["skills"]["melee"] == 51.0
+
+
+def test_xp_events_once_and_level_up(client, db_url):
+    _, r = create_character(client, name="Fahad")
+    cid = r.json()["id"]
+    # Level 1 needs 100, level 2 needs round(100 * 2^1.5) = 283: 400 xp is two levels, 17 over.
+    first = client.post(f"/v1/characters/{cid}/xp", json={"id": "xp:match:a1:1:" + cid[:8], "xp": 400.0, "reason": "match"})
+    assert first.status_code == 200
+    body = first.json()
+    assert body["result"] == "applied" and body["level"] == 3 and body["xp"] == 17 and body["free_points"] == 2
+    assert body["levels_gained"] == 2 and body["version"] == 2
+    # The same event again (a lost reply, a replayed match end): nothing more.
+    again = client.post(f"/v1/characters/{cid}/xp", json={"id": "xp:match:a1:1:" + cid[:8], "xp": 400.0})
+    assert again.status_code == 200 and again.json()["result"] == "duplicate" and again.json()["level"] == 3
+    c = client.get(f"/v1/characters/{cid}").json()
+    assert (c["level"], c["xp"], c["free_points"], c["version"]) == (3, 17, 2, 2)
+    # The two points spent on a save: attributes up by exactly what was spent.
+    spend = {"version": 2, "free_points": 0, "attributes": dict(GOOD_ATTRS, strength=7, agility=7),
+             "skills": {k: 50.0 for k in rules.SKILLS}}
+    assert client.put(f"/v1/characters/{cid}", json=spend).status_code == 200
+    over = dict(spend, version=3, free_points=0, attributes=dict(GOOD_ATTRS, strength=8, agility=7))
+    assert client.put(f"/v1/characters/{cid}", json=over).json()["error"] == "bad_points"
+    lower = dict(spend, version=3, free_points=0, attributes=dict(GOOD_ATTRS, strength=8, agility=6))
+    assert client.put(f"/v1/characters/{cid}", json=lower).json()["error"] == "bad_points"
+    # Refusals.
+    for bad in ({"id": "x1", "xp": 0}, {"id": "x2", "xp": -5}, {"id": "x3", "xp": True}, {"id": "", "xp": 5},
+                {"id": "x4", "xp": 1e9}, {"xp": 5}):
+        assert client.post(f"/v1/characters/{cid}/xp", json=bad).status_code == 422
+    assert client.post("/v1/characters/00000000-0000-0000-0000-000000000000/xp", json={"id": "x5", "xp": 5}).status_code == 404
+    assert client.post("/v1/characters/not-a-uuid/xp", json={"id": "x6", "xp": 5}).status_code == 404
+    # Audited: one applied, one duplicate.
+    rows = sql(db_url, "SELECT result FROM audit_log WHERE action = 'progression:xp' AND transaction_id LIKE 'xp:match:%' ORDER BY seq;")
+    assert rows == ["applied", "duplicate"]
+
+
+def test_xp_max_level(client):
+    _, r = create_character(client, name="Badr")
+    cid = r.json()["id"]
+    total = 0
+    for i in range(80):
+        out = client.post(f"/v1/characters/{cid}/xp", json={"id": f"big{i}", "xp": 100000})
+        assert out.status_code == 200
+        total = out.json()
+        if total["level"] == 60:
+            break
+    assert total["level"] == 60 and total["xp"] == 0 and total["free_points"] == 59
+    capped = client.post(f"/v1/characters/{cid}/xp", json={"id": "after", "xp": 500})
+    assert capped.json()["level"] == 60 and capped.json()["xp"] == 0
 
 
 def test_character_rules_enforced(client):

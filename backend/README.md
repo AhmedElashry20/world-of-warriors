@@ -22,7 +22,8 @@ server, which decides and records.
 | `POST /v1/players` `{external_id}` | service | find or create the player for an identity-service id |
 | `POST /v1/characters` `{player_id, name, attributes}` | service | create a character (rules checked) and its account `char:<id>` |
 | `GET /v1/characters/{id}` | service | read |
-| `PUT /v1/characters/{id}` `{version, level, xp, attributes, skills}` | service | save; 409 `stale_version` if someone saved first |
+| `PUT /v1/characters/{id}` `{version, free_points, attributes, skills}` | service | save skills and spend free points (attributes only go up, by exactly the points spent: else 422 `bad_points`); 409 `stale_version` if someone saved first. Level and xp are never saved here |
+| `POST /v1/characters/{id}/xp` `{id, xp, reason}` | service | experience, once per event id (`wow_add_xp`): levels up by the game's rules (round(100 × level^1.5) per level, one point each, level 60 at most); 200 `applied` / `duplicate`, 404 unknown character, 422 malformed |
 | `POST /v1/economy/transactions` | service | one ledger transaction; 200 `applied` / `duplicate`, 409 refused by the state (`insufficient_money`, ...), 422 malformed |
 | `GET /v1/accounts/{id}` | service | balance and items |
 | `POST /v1/admin/players/{id}/ban` `{banned, reason}` | admin | ban / unban, with a reason, in the audit log |

@@ -55,9 +55,9 @@ def seeded(db_url):
 
 
 def test_migrations_applied_once(cluster, db_url):
-    assert cluster["template_applied"] == ["001_init.sql", "002_roles.sql"]
+    assert cluster["template_applied"] == ["001_init.sql", "002_roles.sql", "003_xp_events.sql"]
     assert migrate.migrate(db_url) == []
-    assert sql(db_url, "SELECT count(*) FROM schema_migrations;") == ["2"]
+    assert sql(db_url, "SELECT count(*) FROM schema_migrations;") == ["3"]
 
 
 def test_reward_once(seeded):
@@ -145,7 +145,11 @@ def test_app_role_cannot_touch_money_directly(seeded, app_url):
                  "INSERT INTO account_items (account_id, item_id, count) VALUES ('char:b', 'item.vest', 5);",
                  "DELETE FROM audit_log;",
                  "UPDATE audit_log SET result = 'applied';",
-                 "DELETE FROM transactions;"):
+                 "DELETE FROM transactions;",
+                 "UPDATE characters SET level = 60;",
+                 "UPDATE characters SET xp = 1e9;",
+                 "INSERT INTO xp_events (id, character_id, amount, level_after) SELECT 'fake', id, 5, 60 FROM characters;",
+                 "DELETE FROM xp_events;"):
         with pytest.raises(RuntimeError, match="permission denied"):
             sql(app_url, stmt)
     # What it may do: open an empty account, and move money through the ledger function.
