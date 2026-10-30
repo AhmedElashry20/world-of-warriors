@@ -84,16 +84,12 @@ AWowCaravan::AWowCaravan()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
-void AWowCaravan::Track(FName Route, double Along)
+void AWowCaravan::Track(AWowCaravanRoute* Route, double Along)
 {
 	UWorld* World = GetWorld();
-	if (!World || !HasAuthority())
+	if (!World || !HasAuthority() || !Route)
 	{
 		return;
-	}
-	if (!RouteActor.IsValid() || RouteActor->Route != Route)
-	{
-		RouteActor = AWowCaravanRoute::Find(World, Route);
 	}
 	const AGameStateBase* GS = World->GetGameState();
 	const double Now = GS ? GS->GetServerWorldTimeSeconds() : World->GetTimeSeconds();
@@ -101,20 +97,13 @@ void AWowCaravan::Track(FName Route, double Along)
 	if (LastAlong >= 0.0 && Now > LastAt)
 	{
 		const double Step = (Along - LastAlong) / (Now - LastAt);
-		Pace = FMath::Lerp(Pace, FMath::Max(0.0, Step), 0.3);
-		if (Step <= 0.0)
-		{
-			Pace = 0.0;
-		}
+		Pace = Step <= 0.0 ? 0.0 : FMath::Lerp(Pace, Step, 0.3);
 	}
 	LastAlong = Along;
 	LastAt = Now;
-	if (AWowCaravanRoute* R = RouteActor.Get())
-	{
-		FVector Forward;
-		const FVector Where = R->At(Along, &Forward);
-		Place(Where, Forward);
-	}
+	FVector Forward;
+	const FVector Where = Route->At(Along, &Forward);
+	Place(Where, Forward);
 	// Told again when the clients' reckoning would be half a metre off, its pace changed, or every 2 s.
 	const double Reckoned = Path.Along + Path.Speed * (Now - Path.At);
 	if (Path.Route != Route || FMath::Abs(Reckoned - Along) > 0.5 || FMath::Abs(Path.Speed - Pace) > 0.1 || Now - Path.At > 2.0)
@@ -126,21 +115,27 @@ void AWowCaravan::Track(FName Route, double Along)
 	}
 }
 
+void AWowCaravan::Halt()
+{
+	UWorld* World = GetWorld();
+	if (!World || !HasAuthority() || !Path.Route)
+	{
+		return;
+	}
+	const AGameStateBase* GS = World->GetGameState();
+	Pace = 0.0;
+	Path.Along = static_cast<float>(LastAlong >= 0.0 ? LastAlong : Path.Along);
+	Path.Speed = 0.f;
+	Path.At = GS ? GS->GetServerWorldTimeSeconds() : World->GetTimeSeconds();
+}
+
 void AWowCaravan::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UWorld* World = GetWorld();
-	if (!World || HasAuthority() || Path.Route.IsNone())
-	{
-		return;
-	}
-	if (!RouteActor.IsValid() || RouteActor->Route != Path.Route)
-	{
-		RouteActor = AWowCaravanRoute::Find(World, Path.Route);
-	}
-	const AWowCaravanRoute* R = RouteActor.Get();
-	const AGameStateBase* GS = World->GetGameState();
-	if (!R || !GS)
+	const AWowCaravanRoute* R = Path.Route.Get();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	if (!World || HasAuthority() || !R || !GS)
 	{
 		return;
 	}
@@ -149,8 +144,9 @@ void AWowCaravan::Tick(float DeltaSeconds)
 	const double Along = FMath::Clamp(Path.Along + Path.Speed * Since, 0.0, R->LengthMetres());
 	FVector Forward;
 	const FVector Want = R->At(Along, &Forward);
-	// Eased onto the reckoning (a correction does not jump).
-	const FVector Now = FMath::VInterpTo(GetActorLocation(), Want, DeltaSeconds, 8.f);
+	// Eased onto the reckoning (a small correction does not jump; a big one, the first, snaps).
+	const FVector Now = FVector::DistSquared(GetActorLocation(), Want) > FMath::Square(300.0) ? Want
+		: FMath::VInterpTo(GetActorLocation(), Want, DeltaSeconds, 8.f);
 	SetActorLocationAndRotation(Now, FMath::RInterpTo(GetActorRotation(), FRotator(0.0, Forward.Rotation().Yaw, 0.0), DeltaSeconds, 6.f));
 }
 

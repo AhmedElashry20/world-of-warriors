@@ -479,13 +479,13 @@ void UWowVitalsComponent::Fell(double ImpactSpeed)
 	}
 	const bool bWasHurt = Sheet.bLegWound;
 	const double Damage = Wow::Wounds::Fall(Sheet, ImpactSpeed, Rules());
+	if (Damage > 0.0 && ApplyDamage(static_cast<float>(Damage), false, false, nullptr, FName(TEXT("fall")), false, false))
+	{
+		return;  // (a death needs no word on the leg)
+	}
 	if (Sheet.bLegWound && !bWasHurt)
 	{
 		Toast(TEXT("toast.leg_broken"));
-	}
-	if (Damage > 0.0)
-	{
-		ApplyDamage(static_cast<float>(Damage), false, false, nullptr, FName(TEXT("fall")), false, false);
 	}
 	Publish();
 }

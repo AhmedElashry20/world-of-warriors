@@ -836,6 +836,11 @@ void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
 			if (Live->EndAt < 0.0)
 			{
 				Live->EndAt = Now + 15.0;
+				// Stopped where it is (the clients' reckoning must not run it on).
+				if (Caravan)
+				{
+					Caravan->Halt();
+				}
 				// (On any body of its: one a logout left behind may be taken back.)
 				if (AWowCharacter* Any = AnyBodyOf(Key))
 				{
@@ -906,7 +911,7 @@ void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
 			}
 		}
 		// The caravan where the rules have it, and its escort's HUD.
-		Caravan->Track(Route->Route, Run.Along());
+		Caravan->Track(Route, Run.Along());
 		const float Progress = Run.Length() > 0.0 ? static_cast<float>(Run.Along() / Run.Length()) : 0.f;
 		Caravan->SetState(static_cast<float>(Run.CaravanHealth()), static_cast<float>(D.Health), Progress);
 		if (V && Run.Active())

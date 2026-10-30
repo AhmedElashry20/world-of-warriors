@@ -43,8 +43,9 @@ struct FWowCaravanTrack
 {
 	GENERATED_BODY()
 
+	// (The route in the level: a placed actor, referred to across the network.)
 	UPROPERTY()
-	FName Route;
+	TObjectPtr<AWowCaravanRoute> Route;
 
 	UPROPERTY()
 	float Along = 0.f;   // metres
@@ -70,7 +71,9 @@ public:
 	void Place(const FVector& Where, const FVector& Forward);
 	// Server: where it is along `Route` now (metres): moves it there and tells the clients when its
 	// pace changed or their reckoning would be off.
-	void Track(FName Route, double Along);
+	void Track(AWowCaravanRoute* Route, double Along);
+	// Server: it stands where it is (an escort over).
+	void Halt();
 	virtual void Tick(float DeltaSeconds) override;
 	void SetState(float InHealth, float InMaxHealth, float InProgress);
 
@@ -90,5 +93,4 @@ private:
 	double LastAlong = -1.0;
 	double LastAt = 0.0;
 	double Pace = 0.0;
-	TWeakObjectPtr<AWowCaravanRoute> RouteActor;
 };
