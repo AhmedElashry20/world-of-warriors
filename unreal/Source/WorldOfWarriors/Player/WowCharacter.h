@@ -98,6 +98,10 @@ protected:
 	UPROPERTY(Replicated)
 	float Lean = 0.f;
 
+	// The stance, for the other machines (prone travels only in the owner's moves to the server).
+	UPROPERTY(Replicated)
+	uint8 RepStance = 0;
+
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;
 

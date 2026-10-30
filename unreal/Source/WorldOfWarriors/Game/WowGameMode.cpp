@@ -109,7 +109,6 @@ void AWowGameMode::RecordResults()
 	{
 		return;
 	}
-	const Wow::Balance Rules;
 	for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
 	{
 		AWowPlayerState* PS = StateOf(Pair.Value.Get());
@@ -126,7 +125,34 @@ void AWowGameMode::RecordResults()
 		// never lost on a lost reply). The sheet here follows at once for the next life in this match;
 		// the next load brings the backend's (and its version).
 		Backend->QueueXp(TEXT("xp:") + EventId, PS->Record->Id, Xp, FString::Printf(TEXT("match:%s:%d"), *ServerTag, Match->Round));
-		Wow::Progression::AddXp(PS->Record->Sheet, Xp, Rules);
+	}
+	// The records read again once the backend has had time to level them up (the version, level
+	// and free points are the backend's; nothing is worked out here that it has not confirmed).
+	GetWorldTimerManager().SetTimer(RefreshTimer, this, &AWowGameMode::RefreshRecords, 10.f, false);
+}
+
+void AWowGameMode::RefreshRecords()
+{
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Backend->IsEnabled())
+	{
+		return;
+	}
+	for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
+	{
+		AWowPlayerState* PS = StateOf(Pair.Value.Get());
+		if (!PS || !PS->Record.IsSet())
+		{
+			continue;
+		}
+		TWeakObjectPtr<AWowPlayerState> Weak(PS);
+		Backend->LoadCharacter(PS->Record->Id, FWowCharacterLoaded::CreateWeakLambda(this, [Weak](const TOptional<FWowCharacterRecord>& Fresh) {
+			AWowPlayerState* S = Weak.Get();
+			if (S && Fresh.IsSet())
+			{
+				S->Record = Fresh;
+			}
+		}));
 	}
 }
 

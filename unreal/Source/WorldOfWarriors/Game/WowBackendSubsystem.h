@@ -60,6 +60,8 @@ public:
 
 	// A character id as the backend makes them (a UUID); anything else is never sent.
 	static bool IsCharacterId(const FString& Id);
+	// A reply body written by the backend (its JSON with a result or an error), not by a proxy.
+	static bool IsBackendAnswer(const FString& Body);
 
 	int32 PendingCount() const { return static_cast<int32>(Outbox.Size()); }
 

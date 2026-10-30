@@ -113,7 +113,7 @@ protected:
 	void ServerInput(const FWowInputFrame& Frame);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastShots(const TArray<FVector>& Ends, FVector From);
+	void MulticastShots(const TArray<FVector>& Ends, FVector From, int32 Weapon);
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	FWowWeaponState State;
@@ -129,11 +129,11 @@ private:
 	// Server: the nearest thing a shot from `From` along `Dir` hits; returns its end point.
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data);
 	void PublishState();
-	// The weapon a shot was fired with, as this machine knows it: its own loadout where the pawn is
-	// controlled, else the replicated state's weapon (its row in the table).
-	Wow::WeaponData FiredWith() const;
-	// The shot's sounds (cracks, the bang, its echo) on this machine.
-	void SoundShot(const FVector& From, const FVector& End) const;
+	// The weapon a shot was fired with, as this machine knows it: the loadout on the server and the
+	// shooter's machine, else the catalog row the shot names (`Weapon`, an index of RowNames).
+	Wow::WeaponData FiredWith(int32 Weapon = INDEX_NONE) const;
+	// One trigger pull's sounds on this machine (one bang per shot fired, not per pellet; one crack).
+	void SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data) const;
 	// Server: a grenade leaves the hand, cooked for `Cooked` seconds.
 	void SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out);
 

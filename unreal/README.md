@@ -93,4 +93,5 @@ A server records what lasts through `backend/` when these are set in its environ
 - A third-person camera for the drop (the test bed watches the fall from behind; here it stays first-person).
 - Visual effects (muzzle flash, tracers, impacts, dust, the blast): the events are there (`OnShot`, `OnBurst`, the steps' dust strength), the particle systems are not. Impact sounds by surface, reload and pickup sounds.
 - To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
+- To check on the first run: that the editor imports the .ogg footsteps (`Tools/import_sounds.py` names any it cannot read). Tag the houses' roofs `Roof` so steps under them sound indoors.
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

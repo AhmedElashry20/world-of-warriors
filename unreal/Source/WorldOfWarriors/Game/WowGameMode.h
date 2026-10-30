@@ -86,6 +86,9 @@ private:
 	void OnPhaseStarted(int32 Phase);
 	// Results: each player's match money and experience to the backend (once per match).
 	void RecordResults();
+	// Reads every player's character again from the backend (after the match's events).
+	void RefreshRecords();
+	FTimerHandle RefreshTimer;
 
 	// This server process, in the ids of what it records (so two servers' matches never collide).
 	FString ServerTag;

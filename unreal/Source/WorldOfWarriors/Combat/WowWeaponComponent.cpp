@@ -114,13 +114,15 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 	if (!Out.Shots.empty() && S)
 	{
 		const FVector Eye = S->EyeLocation();
+		TArray<FVector> Ends;
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
 			const FVector End = Eye + Dir * Loadout->Current().Data.MaxRange * 100.0;
 			OnShot.Broadcast(Eye, End);
-			SoundShot(Eye, End);
+			Ends.Add(End);
 		}
+		SoundVolley(Eye, Ends, Loadout->Current().Data);
 	}
 	ServerInput(Frame);
 }
@@ -186,7 +188,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
 			Ends.Add(ResolveShot(Eye, Dir, In.ViewTick, Loadout->Current().Data));
 		}
-		MulticastShots(Ends, Eye);
+		MulticastShots(Ends, Eye, IndexOf(FName(UTF8_TO_TCHAR(Loadout->Current().Data.Id.c_str()))));
 		// Every bot in earshot hears it (the brain decides whether it is close enough to matter).
 		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
 		{
@@ -278,7 +280,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Dir
 	return From + Dir * (Best.Dist * 100.0);
 }
 
-void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From)
+void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From, int32 Weapon)
 {
 	// The shooter's own machine already drew its predicted shots.
 	const AWowCharacter* S = Soldier();
@@ -289,31 +291,34 @@ void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& E
 	for (const FVector& End : Ends)
 	{
 		OnShot.Broadcast(From, End);
-		SoundShot(From, End);
 	}
+	SoundVolley(From, Ends, FiredWith(Weapon));
 }
 
-Wow::WeaponData UWowWeaponComponent::FiredWith() const
+Wow::WeaponData UWowWeaponComponent::FiredWith(int32 Weapon) const
 {
+	// The server and the shooter's own machine know the weapon in the hands.
 	const AWowCharacter* S = Soldier();
-	if (Loadout && S && S->IsLocallyControlled())
+	if (Loadout && (GetOwner()->HasAuthority() || (S && S->IsLocallyControlled())))
 	{
 		return Loadout->Current().Data;
 	}
-	const FWowWeaponRow* Row = WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(State.WeaponId, TEXT("WowShotSound"), false) : nullptr;
-	return Row ? Row->ToRules(State.WeaponId) : (Loadout ? Loadout->Current().Data : Wow::WeaponData());
+	// Elsewhere: the one the shot names (the replicated state may not have caught up after a switch).
+	const FName Row = RowNames.IsValidIndex(Weapon) ? RowNames[Weapon] : State.WeaponId;
+	const FWowWeaponRow* Found = WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(Row, TEXT("WowShotSound"), false) : nullptr;
+	return Found ? Found->ToRules(Row) : (Loadout ? Loadout->Current().Data : Wow::WeaponData());
 }
 
-void UWowWeaponComponent::SoundShot(const FVector& From, const FVector& End) const
+void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data) const
 {
 	UWorld* World = GetWorld();
-	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	if (!World || World->GetNetMode() == NM_DedicatedServer || Ends.IsEmpty())
 	{
 		return;
 	}
 	if (UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>())
 	{
-		Sounds->Shot(Soldier(), From, End, FiredWith());
+		Sounds->Volley(Soldier(), From, Ends, Data);
 	}
 }
 

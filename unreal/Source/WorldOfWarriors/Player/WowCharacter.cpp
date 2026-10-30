@@ -53,6 +53,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWowCharacter, SpeedFactor);
 	DOREPLIFETIME_CONDITION(AWowCharacter, Lean, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(AWowCharacter, RepStance, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bDead);
 }
 
@@ -63,6 +64,11 @@ bool AWowCharacter::IsAlive() const
 
 int32 AWowCharacter::Stance() const
 {
+	// Seen from another machine: as the server sends it.
+	if (!HasAuthority() && !IsLocallyControlled())
+	{
+		return RepStance;
+	}
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	if (Move && Move->bWantsToProne)
 	{
@@ -194,6 +200,7 @@ void AWowCharacter::Tick(float DeltaSeconds)
 	{
 		SpeedFactor = Vitals->SpeedFactor();
 	}
+	RepStance = static_cast<uint8>(Stance());
 }
 
 Wow::Drop::Phase AWowCharacter::DropPhase() const

@@ -105,6 +105,12 @@ void UWowBackendSubsystem::SaveOutbox() const
 	}
 }
 
+bool UWowBackendSubsystem::IsBackendAnswer(const FString& Body)
+{
+	const TSharedPtr<FJsonObject> J = FromJson(Body);
+	return J.IsValid() && (J->HasField(TEXT("result")) || J->HasField(TEXT("error")));
+}
+
 bool UWowBackendSubsystem::IsCharacterId(const FString& Id)
 {
 	FGuid Parsed;
@@ -200,7 +206,9 @@ void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
 			Self->Outbox.Succeeded(Id);
 			Self->SaveOutbox();
 		}
-		else if (Code == 404 || Code == 409 || Code == 422)
+		// A 404 is the backend's answer only when it says so in its JSON (an unknown character); a
+		// plain one is a wrong address or an older backend: kept and tried again.
+		else if (Code == 409 || Code == 422 || (Code == 404 && Response.IsValid() && IsBackendAnswer(Response->GetContentAsString())))
 		{
 			// Refused by the backend: not retried (it would be refused again). Logged for a look.
 			UE_LOG(LogWow, Warning, TEXT("Backend refused %s: %s"), UTF8_TO_TCHAR(Id.c_str()), Response.IsValid() ? *Response->GetContentAsString() : TEXT(""));

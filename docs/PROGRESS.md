@@ -5910,3 +5910,24 @@ A separate review agent read the Unreal changes since `ee6f996`; nothing here is
   - `UWowSoundSubsystem` (players' machines only): steps for every soldier by the ground's physical surface type; shots from the weapon component's prediction and multicast (the weapon from the replicated state); blasts from the throwable's multicast.
   - `Tools/import_sounds.py`: imports the licensed recordings already in `assets/audio/` (no new downloads; licences in docs/ASSETS.md and CREDITS.md) and builds the set. The editor's Python plugin is listed in the project.
   - Not compiled, and the import script is not run (no machine). If the engine cannot read a .ogg, the script says which.
+
+### Oct 30 — Cloud side: fixes from a second independent review (sounds, XP)
+
+A separate review agent read the sound and XP changes (not compiled). Fixed:
+- **Gunshots:** one bang per shot fired, not per pellet (a shotgun played its recording 8 times), and one crack per volley, for the pellet passing nearest.
+- **Weapon in the multicast:** the shot multicast now names the weapon. Other machines no longer play the previous weapon's sound right after a switch; the server and the shooter use the loadout.
+- **Footsteps on other machines:**
+  - Prone now reaches them (a replicated stance; before, a crawling enemy sounded 11 dB too loud there).
+  - Sprinting is told by speed.
+  - The ground is traced only when a step is heard, within 35 m (before: two traces per soldier every frame).
+  - "Indoors" needs a roof tagged `Roof` (a tree or a bridge overhead played tile).
+- **Your own gunshot** is a game sound, not a UI one: it stops on pause.
+- **Backend:**
+  - A 404 is a refusal only when the backend's JSON says so. A plain 404 (wrong address, older backend) is retried, not dropped.
+  - After a match the records are read again (10 s later) instead of being levelled up locally, so a later save carries the backend's version and points.
+- **Editor script:** uses `EditorAssetSubsystem` (always there) instead of `EditorAssetLibrary` (a plugin).
+- **Packaging:** `/Game/Audio` is always cooked (the set is reached through a setting).
+- **Still to check on the first real run:**
+  - The camera's roll direction when leaning.
+  - Whether the engine imports .ogg (the footsteps are .ogg; the script names any it cannot read).
+- Rules tests unchanged: "123 tests, 7134 checks, 0 failed".

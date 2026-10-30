@@ -31,8 +31,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	// A shot from `Shooter` (its muzzle `From`, the bullet's end `To`), as drawn on this machine.
-	void Shot(const AWowCharacter* Shooter, const FVector& From, const FVector& To, const Wow::WeaponData& Data);
+	// The shots of one tick from `Shooter` (its muzzle `From`; each pellet's end in `Ends`): a bang
+	// per shot fired (Ends / the weapon's pellets), and one crack for the pellet passing nearest.
+	void Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data);
 	// A grenade going off (Wow::Throwables kind).
 	void Burst(int32 Kind, const FVector& Where);
 
@@ -49,7 +50,15 @@ private:
 	UPROPERTY()
 	TObjectPtr<UWowSoundSet> Set;
 
-	TMap<TWeakObjectPtr<const AWowCharacter>, Wow::Sound::Strider> Striders;
+	struct FWalker
+	{
+		Wow::Sound::Strider Strider;
+		Wow::Sound::Ground Under = Wow::Sound::Ground::Soft;
+	};
+	TMap<TWeakObjectPtr<const AWowCharacter>, FWalker> Striders;
+	// Steps farther than this (metres) are not heard (the near attenuation's reach).
+	static constexpr double HearSteps = 35.0;
+
 	TMap<FName, int32> Counts;
 	Wow::Math::Random Rng{0x736f756e64ull};
 };

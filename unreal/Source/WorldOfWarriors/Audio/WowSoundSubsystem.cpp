@@ -17,6 +17,9 @@
 
 namespace
 {
+	// Actors or components tagged so are roofs (under one: indoors).
+	const FName RoofTag(TEXT("Roof"));
+
 	float Linear(double Db)
 	{
 		return static_cast<float>(FMath::Pow(10.0, Db / 20.0));
@@ -67,9 +70,12 @@ Wow::Sound::Ground UWowSoundSubsystem::GroundUnder(const AWowCharacter* C) const
 	const FVector At = C->GetActorLocation();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowStepGround), false, C);
 	Params.bReturnPhysicalMaterial = true;
-	// Under a roof (something solid within 6 m overhead): indoors, tile.
-	const bool bIndoor = World->LineTraceTestByObjectType(At, At + FVector(0.0, 0.0, 600.0),
-		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
+	// Under a roof (within 6 m overhead, tagged "Roof" on its actor or component: a tree, a bridge
+	// or an awning is not a house): indoors, tile.
+	FHitResult Up;
+	const bool bIndoor = World->LineTraceSingleByObjectType(Up, At, At + FVector(0.0, 0.0, 600.0),
+							 FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params)
+		&& ((Up.GetActor() && Up.GetActor()->ActorHasTag(RoofTag)) || (Up.GetComponent() && Up.GetComponent()->ComponentHasTag(RoofTag)));
 	FHitResult Hit;
 	FString Surface = TEXT("sand");
 	if (World->LineTraceSingleByObjectType(Hit, At, At - FVector(0.0, 0.0, 150.0),
@@ -97,6 +103,8 @@ void UWowSoundSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
+	FVector Ear;
+	const bool bEar = Listener(Ear);
 	for (TActorIterator<AWowCharacter> It(World); It; ++It)
 	{
 		const AWowCharacter* C = *It;
@@ -107,15 +115,21 @@ void UWowSoundSubsystem::Tick(float DeltaTime)
 		}
 		const Wow::Pose P = C->CurrentPose();
 		const bool bOwn = C->IsLocallyControlled() && C->IsPlayerControlled();
-		const Wow::Sound::Ground Under = GroundUnder(C);
-		Wow::Sound::Strider& S = Striders.FindOrAdd(C);
-		const Wow::Sound::Step Step = S.Update(P.Feet, WowConvert::DirToRules(C->GetVelocity() / 100.0), Move->IsMovingOnGround(),
-			C->IsAlive(), P.Stance, Move->CanSprintNow(), Under, bOwn);
-		if (Step.bStep)
+		// Sprinting as every machine can tell (the sprint button only reaches the server): faster than a run.
+		const double Speed = C->GetVelocity().Size2D() / 100.0;
+		const bool bSprinting = Speed > C->Rules().RunSpeed * 1.05;
+		FWalker& W = Striders.FindOrAdd(C);
+		// The ground last stepped on (traced again on each step heard): the stride only needs it for dust.
+		const Wow::Sound::Step Step = W.Strider.Update(P.Feet, WowConvert::DirToRules(C->GetVelocity() / 100.0), Move->IsMovingOnGround(),
+			C->IsAlive(), P.Stance, bSprinting, W.Under, bOwn);
+		// Out of earshot: kept in step, nothing traced or played.
+		if (!Step.bStep || !bEar || FVector::Dist(Ear, C->GetActorLocation()) > HearSteps * 100.0)
 		{
-			Play(UTF8_TO_TCHAR(Wow::Sound::StepKey(Under, NextTake()).c_str()), WowConvert::ToUnreal(P.Feet), Step.VolumeDb,
-				static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
+			continue;
 		}
+		W.Under = GroundUnder(C);
+		Play(UTF8_TO_TCHAR(Wow::Sound::StepKey(W.Under, NextTake()).c_str()), WowConvert::ToUnreal(P.Feet), Step.VolumeDb,
+			static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
 	}
 	// Forget the bodies gone.
 	for (auto It = Striders.CreateIterator(); It; ++It)
@@ -127,30 +141,50 @@ void UWowSoundSubsystem::Tick(float DeltaTime)
 	}
 }
 
-void UWowSoundSubsystem::Shot(const AWowCharacter* Shooter, const FVector& From, const FVector& To, const Wow::WeaponData& Data)
+void UWowSoundSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data)
 {
-	if (!Set)
+	if (!Set || Ends.IsEmpty())
 	{
 		return;
 	}
+	const int32 Bangs = FMath::Max(1, Ends.Num() / FMath::Max(Data.Pellets, 1));
 	const bool bOwn = Shooter && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();
-	const float Pitch = static_cast<float>(Data.SoundPitch * (0.96 + 0.08 * Rng.Unit()));
-	if (bOwn)
-	{
-		Play2D(UTF8_TO_TCHAR(Wow::Sound::GunshotKey(Data.SoundKind(), 0.0, true).c_str()), -1.0, Pitch);
-		return;
-	}
 	FVector Ear;
-	if (!Listener(Ear))
+	const bool bEar = Listener(Ear);
+	const double Distance = bEar ? FVector::Dist(Ear, From) / 100.0 : 0.0;
+	for (int32 I = 0; I < Bangs; ++I)
+	{
+		const float Pitch = static_cast<float>(Data.SoundPitch * (0.96 + 0.08 * Rng.Unit()));
+		if (bOwn)
+		{
+			Play2D(UTF8_TO_TCHAR(Wow::Sound::GunshotKey(Data.SoundKind(), 0.0, true).c_str()), -1.0, Pitch);
+		}
+		else if (bEar)
+		{
+			Play(UTF8_TO_TCHAR(Wow::Sound::GunshotKey(Data.SoundKind(), Distance, false).c_str()), From,
+				Distance > Wow::Sound::FarShot ? 4.0 : 2.0, Pitch, true, Wow::Sound::Delay(Distance));
+		}
+	}
+	if (bOwn || !bEar)
 	{
 		return;
 	}
-	const double Distance = FVector::Dist(Ear, From) / 100.0;
-	Play(UTF8_TO_TCHAR(Wow::Sound::GunshotKey(Data.SoundKind(), Distance, false).c_str()), From,
-		Distance > Wow::Sound::FarShot ? 4.0 : 2.0, Pitch, true, Wow::Sound::Delay(Distance));
-	// Passing our head: the crack where it went by (the bullet is faster than its sound: no delay).
+	// Passing our head: one crack where the nearest pellet went by (the bullet outruns its sound).
+	const Wow::Vec3 EarR = WowConvert::ToRules(Ear);
+	double Best = Wow::Sound::CrackWithin;
+	bool bCrack = false;
 	Wow::Vec3 Where;
-	if (Wow::Sound::NearMiss(WowConvert::ToRules(From), WowConvert::ToRules(To), WowConvert::ToRules(Ear), Where))
+	for (const FVector& End : Ends)
+	{
+		Wow::Vec3 W;
+		if (Wow::Sound::NearMiss(WowConvert::ToRules(From), WowConvert::ToRules(End), EarR, W) && (W - EarR).Length() < Best)
+		{
+			Best = (W - EarR).Length();
+			Where = W;
+			bCrack = true;
+		}
+	}
+	if (bCrack)
 	{
 		Play(UTF8_TO_TCHAR(Wow::Sound::CrackKey(NextTake()).c_str()), WowConvert::ToUnreal(Where), 0.0,
 			static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
@@ -215,5 +249,6 @@ void UWowSoundSubsystem::Play2D(const FString& Key, double VolumeDb, float Pitch
 		return;
 	}
 	Counts.FindOrAdd(Name) += 1;
-	UGameplayStatics::PlaySound2D(GetWorld(), Sound, Linear(VolumeDb), Pitch);
+	// A game sound (not a UI one: it stops when the game is paused).
+	UGameplayStatics::PlaySound2D(GetWorld(), Sound, Linear(VolumeDb), Pitch, 0.f, nullptr, nullptr, false);
 }
