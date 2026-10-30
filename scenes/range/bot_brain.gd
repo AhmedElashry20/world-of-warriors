@@ -51,6 +51,18 @@ const GRENADE_FLEE := 7.5
 ## coming into sight sends it back to the fight (moving off stops the healing, the item kept).
 const HEAL_BELOW := 60.0
 const HEAL_HIDDEN := 3.0
+## Hurt that badly in a fight with the enemy still about (seen within HEAL_HIDDEN, so no healing
+## yet), a bot with a smoke lobs it between itself and where the enemy was (PUBG's bots do, to heal
+## behind it): halfway, but at least SMOKE_MIN_THROW out and SMOKE_CLEAR short of the enemy; not
+## with the enemy within SMOKE_NEAR (it fights instead) or beyond SMOKE_FAR; at most once in
+## SMOKE_EVERY seconds. From standing still: on the move its own speed carries the smoke on.
+## (A throw leaves at most 1.4 rad up, GrenadeSim.throw_velocity: the shortest lob is about 10.5 m;
+## a short low throw rolls on for the whole fuse.)
+const SMOKE_MIN_THROW := 10.5
+const SMOKE_CLEAR := 6.0
+const SMOKE_NEAR := 18.0
+const SMOKE_FAR := 45.0
+const SMOKE_EVERY := 20.0
 
 var body: NetPlayer
 var state := State.PATROL
@@ -104,6 +116,9 @@ var _hiding := false
 var _throw_cook := -1.0
 var _throw_aim := Vector2.ZERO
 var _grenade_wait := 0.0
+var _smoke_wait := 0.0
+## The throw under way is a smoke (SMOKE held with GRENADE).
+var _throw_smoke := false
 
 
 func _init(bot_body: NetPlayer, seed_value: int) -> void:
@@ -167,6 +182,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		_set_state(State.PATROL)
 		target = null
 		_throw_cook = -1.0
+		_throw_smoke = false
 		return f
 	# Bots never run dry over a long fight.
 	if body.weapon.reserve < body.weapon.data.magazine:
@@ -175,10 +191,12 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	if _tick % LOOK_EVERY == 0:
 		_perceive(enemies, clear)
 	_grenade_wait -= dt
+	_smoke_wait -= dt
 	# A grenade close by: run from it, nothing else matters.
 	var flee := _flee_from()
 	if flee != Vector3.INF:
 		_throw_cook = -1.0
+		_throw_smoke = false
 		_crouch = false
 		f.move = _move_towards(flee, dt)
 		_turn_towards(Vector3(flee.x, body.eye_position().y, flee.z), dt, true)
@@ -186,7 +204,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		f.pitch = _pitch
 		f.buttons = NetInput.SPRINT if f.move.y < -0.5 else 0
 		return f
-	if _throw_cook >= 0.0 or _wants_grenade():
+	if _throw_cook >= 0.0 or _wants_smoke() or _wants_grenade():
 		return _throw_step(dt, f)
 	_out_of_sight = 0.0 if _visible else _out_of_sight + dt
 	if (body.loadout.heal_left > 0.0 and not _visible) or _wants_heal():
@@ -307,6 +325,39 @@ func _flee_from() -> Vector3:
 	return me + away.normalized() * 5.0
 
 
+## Hurt in a fight that is still on, with a smoke and something to heal with: start throwing the
+## smoke between itself and the enemy (sets the aim and a short cook; see SMOKE_AHEAD).
+func _wants_smoke() -> bool:
+	if state != State.COMBAT or _smoke_wait > 0.0 or _out_of_sight >= HEAL_HIDDEN:
+		return false
+	if body.hp >= HEAL_BELOW or body.loadout.smokes <= 0 or body.loadout.heal_choice() == "" or body.loadout.is_busy():
+		return false
+	var me := body.global_position
+	var d := me.distance_to(last_known)
+	if d < SMOKE_NEAR or d > SMOKE_FAR:
+		return false
+	var to := (last_known - me) * Vector3(1, 0, 1)
+	var spot := me + to.normalized() * clampf(d * 0.5, SMOKE_MIN_THROW, d - SMOKE_CLEAR)
+	var from := body.eye_position()
+	var yaw := atan2(-to.x, -to.z)
+	# Lobbed high: it comes down steeply and stays near where it lands. Thrown flat at the throw's
+	# speed it hit the ground at 18 m/s and rolled on for its whole fuse, to the enemy's feet. The
+	# low arc only under a roof.
+	var aim := Vector3.ZERO
+	for high in [true, false]:
+		var a := GrenadeSim.aim_to_land(from, spot + Vector3(0, 0.1, 0), 9.8, high)
+		if a != Vector3.ZERO and _arc_clear(from, yaw, a):
+			aim = a
+			break
+	if aim == Vector3.ZERO:
+		return false
+	_smoke_wait = SMOKE_EVERY
+	_throw_smoke = true
+	_throw_aim = Vector2(yaw, aim.x)
+	_throw_cook = 0.05
+	return true
+
+
 ## Hurt, carrying something to heal with, and not under an enemy's eyes (see HEAL_BELOW).
 func _wants_heal() -> bool:
 	if body.hp >= HEAL_BELOW or body.loadout.heal_choice() == "" or body.loadout.is_busy():
@@ -352,6 +403,7 @@ func _wants_grenade() -> bool:
 	_throw_aim = Vector2(yaw + _rng.randfn(0.0, 0.03), aim.x + _rng.randfn(0.0, 0.01 + d * 0.0006))
 	# Cooked so that it goes off soon after landing (no time to throw it back or run).
 	_throw_cook = clampf(GrenadeSim.FUSE - aim.y - 0.7, 0.05, 2.2)
+	_throw_smoke = false
 	return true
 
 
@@ -374,13 +426,17 @@ func _throw_step(dt: float, f: NetInput) -> NetInput:
 	f.yaw = _yaw
 	f.pitch = _pitch
 	var facing := absf(dy) < 0.05 and absf(_throw_aim.y - _pitch) < 0.03
+	# (A smoke leaves the hand only once the bot has stopped: see SMOKE_MIN_THROW.)
+	if _throw_smoke and Vector2(body.velocity.x, body.velocity.z).length() > 0.3:
+		facing = false
 	if facing or body.loadout.cook > 0.0:
 		_throw_cook -= dt
 		if _throw_cook > 0.0:
-			f.buttons = NetInput.GRENADE
+			f.buttons = NetInput.GRENADE | (NetInput.SMOKE if _throw_smoke else 0)
 		else:
 			# Released: the throw leaves this tick.
 			_throw_cook = -1.0
+			_throw_smoke = false
 	return f
 
 

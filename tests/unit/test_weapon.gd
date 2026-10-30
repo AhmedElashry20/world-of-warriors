@@ -602,3 +602,25 @@ func test_stun_grenade() -> void:
 		"close and facing %.2f, far %.2f, close looking away %.2f" % [near_facing, far_facing, near_away])
 	check_eq(RangeScript.flash_strength_at(eye, Vector3.FORWARD, Vector3(0, 1.0, -25)), 0.0, "out of range: nothing")
 	check(is_equal_approx(RangeHud.flash_white(0.9, 1.0, 4.0), 0.9) and RangeHud.flash_white(0.9, 3.0, 4.0) < 0.5 and RangeHud.flash_white(0.9, 4.0, 4.0) == 0.0, "white held, then fading, then gone")
+
+
+## A smoke lobbed high is still up when its fuse runs out: it goes off on touching the ground, not
+## in the air (a frag thrown the same way goes off up there).
+func test_smoke_goes_off_on_the_ground() -> void:
+	var ground := func(from: Vector3, to: Vector3) -> Dictionary:
+		if to.y >= 0.0:
+			return {}
+		var t := from.y / maxf(from.y - to.y, 0.0001)
+		return {"position": from.lerp(to, t), "normal": Vector3.UP}
+	for smoke in [false, true]:
+		var g := GrenadeSim.new(Vector3(0, 1.55, 0), GrenadeSim.throw_velocity(0.0, 1.38, Vector3.ZERO))
+		g.waits_to_land = smoke
+		var t := 0.0
+		var off := false
+		while not off and t < 20.0:
+			off = g.step(DT, ground)
+			t += DT
+		if smoke:
+			check(off and g.position.y < 0.2 and t > GrenadeSim.FUSE, "the smoke goes off on the ground (%.2f m up, at %.2f s)" % [g.position.y, t])
+		else:
+			check(off and g.position.y > 2.0 and absf(t - GrenadeSim.FUSE) < DT * 1.5, "a frag goes off where the fuse ends, up in the air (%.1f m)" % g.position.y)

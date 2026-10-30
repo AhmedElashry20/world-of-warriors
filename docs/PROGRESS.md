@@ -5773,3 +5773,28 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **The machine's load:** the 1-minute load average was 14.4 on four cores. Unreal's ZenDashboard (started with the engine) took 93% of a core, and a virtual machine (`com.apple.Virtualization`, 3 GB) about 20%.
   - Frame-time numbers taken today vary with that load; before and after were always run back to back.
   - Left to the owner whether to close them (not this side's processes).
+
+### Oct 30 — Bots smoke before healing; smoke goes off on the ground; the bots' clocks ran at half speed
+
+- **Bots' smoke** (`BotBrain._wants_smoke`, as PUBG's bots):
+  - when: hurt below 60, in a fight seen within the last 3 s (so no healing yet), with a smoke and a bandage or kit, the enemy 18-45 m off;
+  - what: the bot stops and lobs the smoke between them, halfway, at least `SMOKE_MIN_THROW` (10.5 m) out and 6 m short of the enemy; at most once in 20 s;
+  - then: it heals behind the cloud. The bots could not see through smoke before this; now they make use of it.
+- **What the first tries found:**
+  1. A low throw 5 m out hit the ground at 18 m/s and rolled on its whole fuse, to the enemy's feet (13.7 m of 16).
+  2. A throw leaves at most 1.4 rad up (`GrenadeSim.throw_velocity`), so the shortest lob is about 10.5 m.
+  3. Thrown on the move, the bot's own speed carried it 10 m on, so the bot stops first.
+  4. A high lob is in the air about its whole 3.5 s fuse, so **every smoke lobbed high went off 4-5 m up**, hiding nobody (players' lobs too).
+- **`GrenadeSim.waits_to_land`** (smoke only): a fuse spent in the air waits for the first touch of the ground (at most `LAND_WAIT` 10 s late); `landed` is set on a ground hit. Frags and flashes go off where their fuse ends, as before. Server and clients step the same sim.
+- **The bots' clocks** (`Range`):
+  - the bug: a near bot thinks every `BOT_THINKS` (2) ticks but was given one tick's time, a far one every 4 given 2. So every clock in the brain ran at half speed: its turning (`TURN_SPEED`), the 3 s before healing (6 s), the grenade waits, a flash's blindness, losing the enemy (`LOSE_AFTER`).
+  - the fix: the brain is given the time since it last thought.
+  - The side effect: bots turn at their intended speed, twice what they did, and see a player sooner. They are harder. The out-of-sight healing check now blinds its bot, as its words always said; it had only passed because the slow bot had not turned to the player yet.
+- **New checks:**
+  - unit: a smoke lobbed high goes off on the ground after its fuse, a frag thrown the same way up in the air;
+  - BOT: a hurt bot fighting the player 24 m off throws a smoke; it goes off between them (12.2 m towards the player of 24, 0.4 m off the line) on the ground (0.1 m up), and the bot heals behind it.
+- **Shot:** `docs/shots/bot_smoke_heal.png` (`tools/bot_shot.gd --wow-bot-smoke`: the bot 24 m off at 40 health with a smoke).
+  - Left, 1.5 s after the cloud: the cloud on the ground between them, the bot behind it.
+  - Right, 3 s later: the bot crouched with its bandage (3.2 s of it left), half beside the cloud: it had sidestepped in the fight before healing. It does not yet move behind its own smoke.
+- **Before:** the bots never threw a smoke (no picture: there was nothing to show).
+- Tests: unit 179/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 19/0 (four new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

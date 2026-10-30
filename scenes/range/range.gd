@@ -934,7 +934,10 @@ func _run_bots(dt: float) -> void:
 				if not loot.is_empty():
 					bot_patrol = loot
 		var t_think := Time.get_ticks_usec()
-		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
+		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
+		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
+		var thought := dt * (BOT_THINKS_FAR if far else BOT_THINKS)
+		var f := brain.think(thought, _bot_enemies(id), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		if brain.report_due():
 			_bot_report(id, brain.last_known)
@@ -2372,7 +2375,9 @@ func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float
 		node = GrenadeModel.build_kind(self, ["frag", "smoke", "flash"][clampi(kind, 0, 2)])
 		node.global_position = from
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-	_grenades[gid] = {"sim": GrenadeSim.new(from, vel, fuse, gravity), "owner": owner, "node": node, "smoke": kind == GRENADE_SMOKE, "flash": kind == GRENADE_FLASH}
+	var sim := GrenadeSim.new(from, vel, fuse, gravity)
+	sim.waits_to_land = kind == GRENADE_SMOKE
+	_grenades[gid] = {"sim": sim, "owner": owner, "node": node, "smoke": kind == GRENADE_SMOKE, "flash": kind == GRENADE_FLASH}
 
 
 @rpc("authority", "call_remote", "reliable")

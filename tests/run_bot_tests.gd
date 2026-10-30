@@ -122,6 +122,9 @@ func _run() -> void:
 	brain.body.hp = 40.0
 	brain.body.loadout.bandages = 2
 	brain.body.loadout.kits = 0
+	brain.body.loadout.heal_left = 0.0
+	# (Nobody in sight: blinded, so the player standing in the open is not seen.)
+	brain.blind(12.0)
 	var began := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 1.0)
 	check(began and brain.body.crouching, "a hurt bot out of sight starts a bandage, crouched (hp %.0f)" % brain.body.hp)
 	var bandaged := await _wait_until(func() -> bool: return brain.body.hp >= 54.9, Loadout.BANDAGE_TIME + 1.5)
@@ -130,6 +133,50 @@ func _run() -> void:
 	brain.body.loadout.bandages = 2
 	await _seconds(0.5)
 	check(brain.body.loadout.heal_left <= 0.0, "not below %.0f health: no healing" % brain.HEAL_BELOW)
+
+	# Smoke before healing: a bot at 40 health fighting the player 24 m off, with a smoke and a
+	# bandage, lobs the smoke between them, then heals behind it. (The player is kept on their feet; the bot's own health is held at 40 until the
+	# smoke is out, so its shots' trade does not decide the test.)
+	brain.blind(0.0)
+	brain._blind_left = 0.0
+	brain.state = 0
+	brain.target = null
+	brain._smoke_wait = 0.0
+	brain.body.loadout.smokes = 1
+	brain.body.loadout.bandages = 2
+	var keep2 := func() -> void:
+		me.hp = me.MAX_HP
+	physics_frame.connect(keep2)
+	me.global_position = ground.call(-50.0, 53.0)
+	brain.body.global_position = ground.call(-50.0, 29.0)
+	var hold := func() -> void:
+		if brain.body.loadout.heal_left <= 0.0:
+			brain.body.hp = 40.0
+	physics_frame.connect(hold)
+	var thrower := [Vector3.INF]
+	var smoked := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["smoke"]:
+				thrower[0] = brain.body.global_position
+				return true
+		return false, 6.0)
+	check(smoked, "a hurt bot in a fight throws a smoke (state %d)" % brain.state)
+	var cloud := await _wait_until(func() -> bool: return not _server.smokes.is_empty(), 4.0)
+	# Between them: nearer the bot (where it threw from) than the player, and near the line
+	# between the two.
+	var puff: Vector3 = _server.smokes[0][0] if cloud else Vector3.INF
+	var from_bot := Vector2(puff.x - thrower[0].x, puff.z - thrower[0].z)
+	var line := Vector2(me.global_position.x - thrower[0].x, me.global_position.z - thrower[0].z)
+	var along := from_bot.dot(line.normalized()) if cloud else INF
+	var aside := absf(from_bot.cross(line.normalized())) if cloud else INF
+	check(cloud and along > 6.0 and along < line.length() - 4.0 and aside < 3.0,
+		"it goes off between them: %.1f m towards the player (of %.1f), %.1f m off the line" % [along, line.length(), aside])
+	check(cloud and puff.y - RangeMap.height_at(puff.x, puff.z) < 0.5, "on the ground, not up in the air (%.1f m up)" % (puff.y - RangeMap.height_at(puff.x, puff.z) if cloud else INF))
+	var healing := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 8.0)
+	check(healing, "and the bot heals behind it")
+	physics_frame.disconnect(hold)
+	physics_frame.disconnect(keep2)
+	brain.body.loadout.heal_left = 0.0
 
 	# Drawn smoothly: at 45 frames a second (a phone's rate, out of step with the 60 Hz ticks; the
 	# bot steps every other tick) the bot's model, walking, covers about the same distance each

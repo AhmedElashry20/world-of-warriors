@@ -28,6 +28,12 @@ var position := Vector3.ZERO
 var velocity := Vector3.ZERO
 var fuse := FUSE
 var resting := false
+## A smoke grenade's canister lets its smoke out on the ground: with the fuse spent in the air (a
+## high lob is up about its whole fuse; one went off 5 m up, hiding nobody), it goes off on first
+## touching the ground (at most LAND_WAIT seconds late). Off for the others.
+var waits_to_land := false
+var landed := false
+const LAND_WAIT := 10.0
 var _gravity := 9.8
 
 
@@ -96,6 +102,8 @@ func step(dt: float, ray: Callable) -> bool:
 			var along := velocity - n * into
 			velocity = along * SURFACE_KEEP - n * into * RESTITUTION
 			position = hit["position"] + n * RADIUS
+			if n.y > 0.7:
+				landed = true
 			# On the ground and slow: it rolls, then stops.
 			if n.y > 0.7 and absf(velocity.y) < 1.2:
 				velocity.y = 0.0
@@ -111,4 +119,6 @@ func step(dt: float, ray: Callable) -> bool:
 			elif velocity.length() < 0.2:
 				resting = true
 				velocity = Vector3.ZERO
+	if waits_to_land and not landed and not resting and fuse > -LAND_WAIT:
+		return false
 	return fuse <= 0.0
