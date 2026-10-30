@@ -123,6 +123,7 @@ public:
 	virtual void Logout(AController* Exiting) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
 	virtual void OnJobDelivered(AWowCharacter* Who, const Wow::Jobs::Outcome& Out) override;
 	virtual FString OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offer) override;
@@ -180,6 +181,10 @@ private:
 		// When to read its money for the HUD (< 0: not needed; it waits for the money lane).
 		double MoneyAt = -1.0;
 		bool bMoneyReading = false;
+		// This server's claim on the character (one server at a time): held, being asked, next renewal.
+		bool bClaimed = false;
+		bool bClaiming = false;
+		double ClaimAt = -1.0;
 	};
 	TMap<FString, FKeep> Kept;
 	// Purchases sent and not yet answered (lost with a restart: the next body reads the backend's).
@@ -210,6 +215,11 @@ private:
 	// Reads the backend's items for the characters that need them (once their queued changes are in).
 	void ReadBaselines();
 	void ReadMoney();
+	void KeepClaims();
+	// `C` may not play this character here (held by another server): its body goes, unkept.
+	void Refuse(APlayerController* C, const TCHAR* Why);
+	static constexpr int32 ClaimTtl = 60;
+	static constexpr double ClaimEvery = 20.0;
 	APawn* BodyOf(const FString& Key) const;
 	void OnEntrySettled(const FString& Id, const FString& Lane, EWowSettled How);
 };

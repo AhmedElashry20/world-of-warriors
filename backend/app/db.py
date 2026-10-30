@@ -29,6 +29,8 @@ class Database(Protocol):
     def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict: ...
     def apply_transaction(self, payload: dict, actor: str) -> dict: ...
     def get_account(self, account_id: str) -> dict | None: ...
+    def claim_session(self, character_id: str, server: str, ttl: int, actor: str) -> dict: ...
+    def release_session(self, character_id: str, server: str) -> dict: ...
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None: ...
 
 
@@ -69,6 +71,8 @@ _SQL = {
         SELECT json_build_object('id', a.id, 'balance', a.balance,
                'items', coalesce((SELECT json_object_agg(item_id, count) FROM account_items WHERE account_id = a.id), '{}'))
           FROM accounts a WHERE a.id = :'id';""",
+    "claim_session": "SELECT wow_claim_session((:'character')::uuid, :'server', (:'ttl')::integer, :'actor');",
+    "release_session": "SELECT wow_release_session((:'character')::uuid, :'server');",
     "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
 }
 
@@ -131,6 +135,12 @@ class PsqlDatabase:
     def get_account(self, account_id: str) -> dict | None:
         rows = self._run("get_account", id=account_id)
         return json.loads(rows[0]) if rows else None
+
+    def claim_session(self, character_id: str, server: str, ttl: int, actor: str) -> dict:
+        return json.loads(self._run("claim_session", character=character_id, server=server, ttl=str(int(ttl)), actor=actor)[0])
+
+    def release_session(self, character_id: str, server: str) -> dict:
+        return json.loads(self._run("release_session", character=character_id, server=server)[0])
 
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
         self._run("audit", actor=actor, action=action, result=result, detail=detail)
@@ -195,6 +205,14 @@ class PsycopgDatabase:
     def get_account(self, account_id: str) -> dict | None:
         row = self._one(_SQL["get_account"], self._p(id=account_id))
         return row if isinstance(row, dict) or row is None else json.loads(row)
+
+    def claim_session(self, character_id: str, server: str, ttl: int, actor: str) -> dict:
+        row = self._one(_SQL["claim_session"], self._p(character=character_id, server=server, ttl=str(int(ttl)), actor=actor))
+        return row if isinstance(row, dict) else json.loads(row)
+
+    def release_session(self, character_id: str, server: str) -> dict:
+        row = self._one(_SQL["release_session"], self._p(character=character_id, server=server))
+        return row if isinstance(row, dict) else json.loads(row)
 
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
         self._one(_SQL["audit"], self._p(actor=actor, action=action, result=result, detail=detail))

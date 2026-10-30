@@ -300,3 +300,25 @@ def test_purchase_must_be_a_purchase(client):
         r = client.post("/v1/economy/transactions", json={"id": f"forged-{i}", "kind": "purchase", "entries": entries})
         assert r.status_code == 422 and r.json()["result"] == "bad_transaction", i
     assert client.get(f"/v1/accounts/{acc}").json()["balance"] == 100
+
+
+def test_one_server_per_character(client, db_url):
+    # Schema 7: a game server claims a character; another is refused while the claim holds; the
+    # holder renews or releases it; a lapsed claim can be taken.
+    _, r = create_character(client, name="Rakan")
+    cid = r.json()["id"]
+    url = f"/v1/characters/{cid}/session"
+    first = client.post(url, json={"server": "life-a", "ttl": 60})
+    assert first.status_code == 200 and first.json()["result"] == "claimed"
+    assert client.post(url, json={"server": "life-a", "ttl": 60}).status_code == 200  # renewed
+    other = client.post(url, json={"server": "life-b", "ttl": 60})
+    assert other.status_code == 409 and other.json() == {"result": "held", "server": "life-a", "expires_at": other.json()["expires_at"]}
+    assert client.post(url + "/release", json={"server": "life-b"}).json()["result"] == "not_held"
+    assert client.post(url + "/release", json={"server": "life-a"}).json()["result"] == "released"
+    assert client.post(url, json={"server": "life-b", "ttl": 60}).status_code == 200
+    # Lapsed (a crashed server): taken by another.
+    sql(db_url, f"UPDATE character_sessions SET expires_at = now() - interval '1 second' WHERE character_id = '{cid}';")
+    assert client.post(url, json={"server": "life-c", "ttl": 60}).json()["result"] == "claimed"
+    for bad in ({"server": "bad server!"}, {"server": "x", "ttl": 1}, {"server": "x", "ttl": True}, {}):
+        assert client.post(url, json=bad).status_code == 422
+    assert client.post("/v1/characters/00000000-0000-0000-0000-000000000000/session", json={"server": "x"}).status_code == 404

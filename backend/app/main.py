@@ -38,6 +38,7 @@ MAX_BODY = 64 * 1024
 MIN_TOKEN = 32
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 ACCOUNT = re.compile(r"^(char|container|shop):[A-Za-z0-9_.-]{1,60}$")
+SERVER = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 EXTERNAL = re.compile(r"^[A-Za-z0-9_.:@|-]{1,128}$")
 KINDS = {"reward", "purchase", "sale", "trade", "loot", "drop", "death_penalty"}
 # Refusals that are the request's own fault (422) versus the state of the world (409).
@@ -199,6 +200,30 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         return JSONResponse({"version": new})
 
     @guarded("service")
+    def claim_session(request: Request, body: dict) -> JSONResponse:
+        # One game server at a time per character (schema 7): claimed / renewed, or held elsewhere.
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        server, ttl = body.get("server"), body.get("ttl", 60)
+        if not isinstance(server, str) or not SERVER.match(server) or isinstance(ttl, bool) or not isinstance(ttl, int) or not 5 <= ttl <= 600:
+            return _error(422, "bad_claim")
+        out = db.claim_session(cid, server, ttl, actor=f"service:{request.client.host if request.client else '?'}")
+        result = out["result"]
+        status = {"claimed": 200, "held": 409, "unknown_character": 404}.get(result, 422)
+        return JSONResponse({k: (str(v) if k == "expires_at" else v) for k, v in out.items()}, status_code=status)
+
+    @guarded("service")
+    def release_session(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        server = body.get("server")
+        if not isinstance(server, str) or not SERVER.match(server):
+            return _error(422, "bad_claim")
+        return JSONResponse(db.release_session(cid, server))
+
+    @guarded("service")
     def add_xp(request: Request, body: dict) -> JSONResponse:
         cid = request.path_params["cid"]
         if not UUID.match(cid):
@@ -265,6 +290,8 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters/{cid}", get_character, methods=["GET"]),
         Route("/v1/characters/{cid}", save_character, methods=["PUT"]),
         Route("/v1/characters/{cid}/xp", add_xp, methods=["POST"]),
+        Route("/v1/characters/{cid}/session", claim_session, methods=["POST"]),
+        Route("/v1/characters/{cid}/session/release", release_session, methods=["POST"]),
         Route("/v1/economy/transactions", apply_transaction, methods=["POST"]),
         Route("/v1/accounts/{aid}", get_account, methods=["GET"]),
     ]

@@ -2690,3 +2690,11 @@ msgstr "قطّع الذبيحة"
 msgctxt "WowStrings,toast.butchered"
 msgid "Butchered: {n} × {item}"
 msgstr "قطّعت الذبيحة: {n} × {item}"
+
+msgctxt "WowStrings,kick.replaced"
+msgid "This character joined again from somewhere else"
+msgstr "دخلت هذه الشخصية من مكان آخر"
+
+msgctxt "WowStrings,kick.elsewhere"
+msgid "This character is playing on another server now"
+msgstr "هذه الشخصية تلعب على خادم آخر الآن"

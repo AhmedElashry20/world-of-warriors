@@ -671,3 +671,5 @@ hud.money,Money {n}
 prompt.buy_poor,Buy {n} × {item} for {price} (you have {money})
 prompt.butcher,Butcher the carcass
 toast.butchered,Butchered: {n} × {item}
+kick.replaced,This character joined again from somewhere else
+kick.elsewhere,This character is playing on another server now

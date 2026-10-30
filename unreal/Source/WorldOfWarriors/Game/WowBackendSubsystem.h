@@ -32,6 +32,15 @@ struct FWowCharacterRecord
 DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
 // A character's account items (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowItemsLoaded, const TOptional<TMap<FString, int32>>&);
+// A claim on a character for this server: claimed (or renewed), held by another server, or no
+// answer (the backend unreachable: not a refusal).
+enum class EWowClaim : uint8
+{
+	Claimed,
+	Held,
+	Failed,
+};
+DECLARE_DELEGATE_OneParam(FWowClaimed, EWowClaim);
 // A character's money as the backend holds it (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowMoneyLoaded, const TOptional<int64>&);
 
@@ -74,6 +83,12 @@ public:
 	int32 DropLane(const FString& Lane, const FString& Prefix);
 	// The items in a character's account.
 	void LoadItems(const FString& CharacterId, FWowItemsLoaded Done);
+	// One game server at a time per character (backend schema 7): claims it for `TtlSeconds`
+	// (renew before it lapses), or releases it.
+	void ClaimSession(const FString& CharacterId, int32 TtlSeconds, FWowClaimed Done);
+	void ReleaseSession(const FString& CharacterId);
+	// This server's name in the claims: the machine and the instance, the same across restarts.
+	FString ServerName() const;
 	// The character's money (its account's balance), for showing it.
 	void LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done);
 	// Whether anything of the character's money lane is still to be delivered (its pay, purchases,

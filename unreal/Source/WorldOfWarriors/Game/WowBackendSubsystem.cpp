@@ -3,6 +3,7 @@
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformProcess.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Guid.h"
 #include "Misc/Parse.h"
@@ -374,6 +375,58 @@ void UWowBackendSubsystem::LoadItems(const FString& CharacterId, FWowItemsLoaded
 		Done.ExecuteIfBound(Out);
 	});
 	R->ProcessRequest();
+}
+
+FString UWowBackendSubsystem::ServerName() const
+{
+	FString Name = FString(FPlatformProcess::ComputerName()).Left(30) + TEXT("-") + Instance;
+	for (TCHAR& Ch : Name)
+	{
+		if (!FChar::IsAlnum(Ch) && Ch != TEXT('-') && Ch != TEXT('_') && Ch != TEXT('.'))
+		{
+			Ch = TEXT('_');
+		}
+	}
+	return Name.Left(64);
+}
+
+void UWowBackendSubsystem::ClaimSession(const FString& CharacterId, int32 TtlSeconds, FWowClaimed Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		Done.ExecuteIfBound(EWowClaim::Failed);
+		return;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("server"), ServerName());
+	Body->SetNumberField(TEXT("ttl"), FMath::Clamp(TtlSeconds, 5, 600));
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), TEXT("/characters/") + CharacterId + TEXT("/session"));
+	R->SetContentAsString(ToJson(Body));
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		const int32 Code = bReplied && Reply.IsValid() ? Reply->GetResponseCode() : 0;
+		const TSharedPtr<FJsonObject> A = Code ? FromJson(Reply->GetContentAsString()) : nullptr;
+		FString Result;
+		if (A.IsValid())
+		{
+			A->TryGetStringField(TEXT("result"), Result);
+		}
+		Done.ExecuteIfBound(Code == 200 && Result == TEXT("claimed") ? EWowClaim::Claimed
+			: (Code == 409 && Result == TEXT("held") ? EWowClaim::Held : EWowClaim::Failed));
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::ReleaseSession(const FString& CharacterId)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId))
+	{
+		return;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("server"), ServerName());
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), TEXT("/characters/") + CharacterId + TEXT("/session/release"));
+	R->SetContentAsString(ToJson(Body));
+	R->ProcessRequest();  // best effort: an unreleased claim lapses on its own
 }
 
 void UWowBackendSubsystem::LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done)

@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Game/WowBackendSubsystem.h"
 #include "Game/WowGameState.h"
+#include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
@@ -541,6 +542,146 @@ AWowCharacter* AWowLifeGameMode::AnyBodyOf(const FString& Key) const
 	}
 	const FLinger* L = Lingering.Find(Key);
 	return L ? L->Body.Get() : nullptr;
+}
+
+void AWowLifeGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	// The same character joining again here (a dropped connection not yet timed out, a second
+	// client): the newest wins. The old one leaves first, its body kept for this one to take back.
+	const FString Key = KeyOf(NewPlayer);
+	if (!CharacterIdOf(NewPlayer).IsEmpty())
+	{
+		TArray<APlayerController*> Older;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* Other = It->Get();
+			if (Other && Other != NewPlayer && KeyOf(Other) == Key)
+			{
+				Older.Add(Other);
+			}
+		}
+		for (APlayerController* Old : Older)
+		{
+			Leave(Old);
+			if (GameSession)
+			{
+				GameSession->KickPlayer(Old, FText::FromStringTable(FName(TEXT("WowStrings")), TEXT("kick.replaced")));
+			}
+		}
+		FKeep& K = Kept.FindOrAdd(Key);
+		K.CharacterId = CharacterIdOf(NewPlayer);
+		K.ClaimAt = 0.0;  // claim it for this server now
+	}
+	Super::PostLogin(NewPlayer);
+}
+
+void AWowLifeGameMode::Refuse(APlayerController* C, const TCHAR* Why)
+{
+	if (!C)
+	{
+		return;
+	}
+	// Its body goes without being kept or left behind (nothing it did here counts).
+	if (APawn* Body = C->GetPawn())
+	{
+		C->UnPossess();
+		Body->Destroy();
+	}
+	if (GameSession)
+	{
+		GameSession->KickPlayer(C, FText::FromStringTable(FName(TEXT("WowStrings")), Why));
+	}
+}
+
+void AWowLifeGameMode::KeepClaims()
+{
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Backend->IsEnabled())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (TPair<FString, FKeep>& Pair : Kept)
+	{
+		FKeep& K = Pair.Value;
+		if (K.CharacterId.IsEmpty())
+		{
+			continue;
+		}
+		// Here while its player is, or the body a logout left.
+		const bool bHere = BodyOf(Pair.Key) != nullptr || Lingering.Contains(Pair.Key) || [&]() {
+			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			{
+				if (It->Get() && KeyOf(It->Get()) == Pair.Key)
+				{
+					return true;
+				}
+			}
+			return false;
+		}();
+		if (!bHere)
+		{
+			if (K.bClaimed)
+			{
+				Backend->ReleaseSession(K.CharacterId);
+				K.bClaimed = false;
+			}
+			K.ClaimAt = -1.0;
+			continue;
+		}
+		if (K.ClaimAt < 0.0)
+		{
+			K.ClaimAt = Now;  // (back after a release)
+		}
+		if (K.bClaiming || Now < K.ClaimAt)
+		{
+			continue;
+		}
+		K.bClaiming = true;
+		const FString Key = Pair.Key;
+		Backend->ClaimSession(K.CharacterId, ClaimTtl, FWowClaimed::CreateWeakLambda(this, [this, Key](EWowClaim How) {
+			FKeep* Keep = Kept.Find(Key);
+			if (!Keep)
+			{
+				return;
+			}
+			Keep->bClaiming = false;
+			const double At = GetWorld()->GetTimeSeconds();
+			if (How == EWowClaim::Claimed)
+			{
+				Keep->bClaimed = true;
+				Keep->ClaimAt = At + ClaimEvery;
+				return;
+			}
+			if (How == EWowClaim::Failed)
+			{
+				// The backend unreachable: play on (the claim, if any, lasts its time), ask again soon.
+				Keep->ClaimAt = At + 5.0;
+				return;
+			}
+			// Held by another server: this one may not play it.
+			UE_LOG(LogTemp, Warning, TEXT("Life: %s is playing on another server; refused here"), *Keep->CharacterId);
+			Keep->bClaimed = false;
+			Keep->ClaimAt = -1.0;
+			FLinger Left;
+			if (Lingering.RemoveAndCopyValue(Key, Left) && Left.Body.IsValid())
+			{
+				Left.Body->Destroy();
+			}
+			TArray<APlayerController*> Here;
+			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			{
+				if (It->Get() && KeyOf(It->Get()) == Key)
+				{
+					Here.Add(It->Get());
+				}
+			}
+			for (APlayerController* C : Here)
+			{
+				Refuse(C, TEXT("kick.elsewhere"));
+			}
+		}));
+	}
 }
 
 void AWowLifeGameMode::RestartPlayer(AController* NewPlayer)
@@ -1136,6 +1277,7 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 	Super::TickPlay(DeltaSeconds);
 	ReadBaselines();
 	ReadMoney();
+	KeepClaims();
 	// Bodies left behind whose time is up.
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<FString> Done;
@@ -1167,6 +1309,15 @@ void AWowLifeGameMode::EndPlay(const EEndPlayReason::Type Reason)
 	if (UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr)
 	{
 		Backend->OnSettled.RemoveAll(this);
+		// The claims go with the server (best effort: they lapse on their own anyway).
+		for (TPair<FString, FKeep>& Pair : Kept)
+		{
+			if (Pair.Value.bClaimed)
+			{
+				Backend->ReleaseSession(Pair.Value.CharacterId);
+				Pair.Value.bClaimed = false;
+			}
+		}
 	}
 	Super::EndPlay(Reason);
 }

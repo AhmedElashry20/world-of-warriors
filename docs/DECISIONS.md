@@ -362,3 +362,10 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - The traders' goods come from their stores: no stock is kept in the backend yet (the money goes to the shop's account, `shop:camp`, `shop:village`, `shop:oasis`, made by migration 005). Stock and restocking come with trading between players.
 - The game does not show the money yet (the backend holds it); a refusal says when there is not enough.
 - The ledger checks that a purchase is one (migration 006): its money nets to 0, exactly one shop is paid, and goods go only to the account that pays.
+
+## 2026-10-30 — One server at a time per character
+
+- On one server, the newest connection of a character wins: the older one leaves (its body kept for the new one to take back) and is kicked ("joined again from somewhere else").
+- Across servers, the backend holds a claim (schema 7, `character_sessions`): a Life server claims the character when its player joins (60 s, renewed every 20 s while the player or the body a logout left is there) and releases it when the character is gone. Another server's claim is refused while it holds: that server removes the new body without keeping anything and kicks the player ("playing on another server").
+- A crashed server's claims lapse on their own after 60 s. The backend unreachable is not a refusal: play goes on and the claim is asked again.
+- The server's name in the claims is the machine and the instance (`-WowInstance=`, else the port), the same across restarts.

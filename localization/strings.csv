@@ -671,3 +671,5 @@ hud.money,Money {n},المال {n}
 prompt.buy_poor,Buy {n} × {item} for {price} (you have {money}),اشترِ {n} × {item} بـ {price} (معك {money})
 prompt.butcher,Butcher the carcass,قطّع الذبيحة
 toast.butchered,Butchered: {n} × {item},قطّعت الذبيحة: {n} × {item}
+kick.replaced,This character joined again from somewhere else,دخلت هذه الشخصية من مكان آخر
+kick.elsewhere,This character is playing on another server now,هذه الشخصية تلعب على خادم آخر الآن
