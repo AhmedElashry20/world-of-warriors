@@ -5649,3 +5649,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot:** `docs/shots/heal_pose_before_after.png` (`tools/action_preview.gd <out> <action>`): above, healing before (the rifle up); below, after.
 - **New OP checks:** the server's body shows "heal" as the kit is begun, fully (1.00) half a second in.
 - Tests: unit 172/0, OP 56/0 (two new), NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Cloud side: the Unreal Engine 5 client started (`unreal/`, branch `unreal-start`)
+
+- **The owner:** start Unreal 5 for real, aiming at S.T.A.L.K.E.R. 2's look and movement. No machine in hand runs Unreal (the Mac is Intel, refused; the cloud session has no GPU): see `docs/UNREAL_SETUP.md` (the Mac side, branch `unreal-prep`).
+- **Done here:**
+  - the game rules in standard C++, no Unreal types (`unreal/Source/WorldOfWarriors/Rules/WowRules.h/.cpp`): attributes and point-buy, names (Arabic and Latin, UTF-8, letters not bytes), XP and levels, training with diminishing returns and the daily soft limit, aging and wisdom, needs (food, water by hour, sleep, eating, flask), health drain and healing, injury, stamina and fatigue, carry load, surfaces and slopes, deterministic wind. Same numbers as `core/` and CLAUDE.md section 4;
+  - `unreal/RulesTests/`: the Godot tests test_progression, test_rules (names, point-buy, vitals, carry), test_needs and test_environment (wind, surfaces, slopes, strain) ported check for check;
+  - the project: `WorldOfWarriors.uproject` (engine 5.7), the game module, game / editor / dedicated server targets, Unreal Automation tests of the headline numbers;
+  - `Config/`: Lumen GI and reflections with hardware ray tracing where the GPU has it, Nanite, virtual shadow maps, TSR, DirectX 12 SM6; the mobile renderer for phones; Android SDK 26-35 arm64 Vulkan; Arabic and English cultures; Enhanced Input.
+- **Test results:** `wow_rules_tests` (g++ 13.3, `-Wall -Wextra -Wshadow -Wconversion -Werror`): "23 tests, 159 checks, 0 failed". The same under AddressSanitizer + UndefinedBehaviorSanitizer: 0 failed. clang `-fsyntax-only` with `-Wsign-conversion -Werror`: clean.
+- **Not verified:** nothing has been compiled by Unreal's build tool or opened in the editor (no machine); the Automation tests and the config are untested.
+- **For the owner:** a Windows PC with an RTX-class GPU or a cloud GPU machine (`docs/UNREAL_SETUP.md`), then open `unreal/WorldOfWarriors.uproject`. The Android package id `com.worldofwarriors.game` is a placeholder: pick the real one before publishing.
+- **Next:** the Unreal adapters (data asset for the balance numbers, data tables), then the first playable slice: first-person character, server-authoritative movement with prediction, one weapon, a Lumen-lit test map, frame rate measured on the target GPU.
