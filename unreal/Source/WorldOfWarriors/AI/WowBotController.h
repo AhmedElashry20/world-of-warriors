@@ -67,4 +67,6 @@ private:
 	// The last sighting passed to teammates (one every ReportEvery seconds at most).
 	double ReportedAt = -100.0;
 	static constexpr double ReportEvery = 2.0;
+	// cm a walking goal moves before a new way is asked for (once there, any move over a metre).
+	static constexpr double ReplanFollow = 600.0;
 };

@@ -291,7 +291,12 @@ void AWowBotController::Tick(float DeltaSeconds)
 	if (I.bMove && !bThrowing)
 	{
 		const FVector Goal = WowConvert::ToUnreal(I.MoveTo);
-		if (FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(100.f))
+		// A goal that walks (keeping with the player, the mode's objective) is followed loosely: a new
+		// way once it has gone ReplanFollow on (the test bed's FOLLOW_REPLAN), not every step it takes.
+		const bool bLoose = I.Mode == Wow::Ai::State::Patrol && Brain->bObjective;
+		const double Replan = bLoose ? ReplanFollow : 100.0;
+		const bool bThere = Me->GetActorLocation().Equals(LastMoveGoal, 150.0);
+		if (FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(Replan) || (bLoose && bThere && FVector::DistSquared(Goal, LastMoveGoal) > FMath::Square(100.0)))
 		{
 			MoveToLocation(Goal, 80.f);
 			LastMoveGoal = Goal;
