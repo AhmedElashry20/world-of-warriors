@@ -230,6 +230,10 @@ func _ready() -> void:
 			var ws: Node = load("res://tools/wall_sound_check.gd").new()
 			ws.name = "WallSoundCheck"
 			add_child.call_deferred(ws)
+		if cli.has("death-probe"):
+			var death: Node = load("res://tools/death_probe.gd").new()
+			death.name = "DeathProbe"
+			add_child.call_deferred(death)
 		if cli.has("feel-clip"):
 			var feel: Node = load("res://tools/feel_clip.gd").new()
 			feel.name = "FeelClip"

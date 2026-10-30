@@ -531,8 +531,12 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var me: Node = _r.get("local_player") if _r else null
+		var lit := 0
+		for l: Node in get_tree().root.find_children("*", "Light3D", true, false):
+			if (l as Light3D).is_visible_in_tree() and not l is DirectionalLight3D:
+				lit += 1
 		var covered := _r != null and _r.get("_loading") != null
-		print("HITCH   player %s%s; new the frame before: %s" % ["alive" if me and me.get("alive") else "down/none", ", under the loading screen" if covered else "", _added_summary(_added_before, 6)])
+		print("HITCH   player %s%s; %d point/spot lights on; new the frame before: %s" % ["alive" if me and me.get("alive") else "down/none", ", under the loading screen" if covered else "", lit, _added_summary(_added_before, 6)])
 	# Motion is sampled just before the frame is drawn, after every node's _process: read in the
 	# middle of them, a body already stepped by physics but not yet given its drawing offset for
 	# this frame looked like a double step (35% "longer steps" that were never on screen).

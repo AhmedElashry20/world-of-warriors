@@ -5760,3 +5760,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New unit test** `test_spawn.gd`: the place farthest from one enemy; with two, the nearest enemy decides, not the average; with nobody else, the first place.
 - **No still shot:** this is where bodies start, not how anything looks; the distances above are the before/after.
 - Tests: unit 178/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The death stall and the late stalls looked into (no game change)
+
+- **`tools/death_probe.gd`** (`--wow-death-probe`):
+  - a bot model's fall the first time (the ragdoll built) is 0.9-2.5 ms, again 0.2-0.3 ms;
+  - after the player is killed, the longest of the next 30 frames is 32 ms on the range and 15-17 ms in Riyadh (two runs).
+  - The 150 ms frame seen at a death in the first-seconds run (at 1.95 s) is not there any more: it was in the first seconds' shader compiling, which the loading screen covers now.
+- **`--wow-hitch`** now also counts the point and spot lights on at each long frame.
+  - The late stalls of a minute in Riyadh (90-150 ms at 10.9, 15.5, 33.6 and 46 s; one stretch of 120-150 ms frames from 40 to 46 s) had nothing new in the scene and the same one light on.
+  - The worst frames had 128-133 ms of processing and 55-194 ms of physics: the whole machine was slow, not the drawing.
+- **The machine's load:** the 1-minute load average was 14.4 on four cores. Unreal's ZenDashboard (started with the engine) took 93% of a core, and a virtual machine (`com.apple.Virtualization`, 3 GB) about 20%.
+  - Frame-time numbers taken today vary with that load; before and after were always run back to back.
+  - Left to the owner whether to close them (not this side's processes).
