@@ -17,6 +17,10 @@ const BODY_RADIUS := 0.27
 const BODY_BOTTOM := 0.12
 const BODY_TOP_STAND := 1.28
 const BODY_TOP_CROUCH := 0.8
+## Below these heights over the feet a body hit is on the legs (the hips standing; crouched, the
+## thighs are about level and the knees lower).
+const LEGS_TOP_STAND := 0.82
+const LEGS_TOP_CROUCH := 0.45
 ## Prone: head ahead of the body centre, body from the feet behind to the chest ahead.
 const PRONE_HEAD := Vector3(0.0, 0.24, -0.6)
 const PRONE_BODY_BACK := Vector3(0.0, 0.18, 0.85)
@@ -111,7 +115,11 @@ static func hit_pose(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: fl
 	if th >= 0.0 and th <= max_dist:
 		best = {"dist": th, "head": true}
 	if tb >= 0.0 and tb <= max_dist and (best.is_empty() or tb < best["dist"]):
-		best = {"dist": tb, "head": false}
+		best = {"dist": tb, "head": false, "legs": false}
+		# Standing or crouched, a hit low on the body is on the legs (lying or sliding, none).
+		if stance == FpsMovement.STAND or stance == FpsMovement.CROUCH:
+			var height := (o + d * tb).y - feet.y
+			best["legs"] = height < (LEGS_TOP_CROUCH if stance == FpsMovement.CROUCH else LEGS_TOP_STAND)
 	return best
 
 

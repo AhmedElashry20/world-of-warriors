@@ -5829,3 +5829,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - it is 4.9 m closer two seconds after it went off.
 - **Shot:** `docs/shots/bot_flash_push.png` (`tools/bot_shot.gd --wow-bot-flash`, a camera above and to the side). Left, the flash going off over the wall the player hides behind, the bot back at its place. Right, two seconds later, the bot at the wall, 3.1 m from the player.
 - Tests: unit 179/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0 (three new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Leg hits do less (PUBG's and Call of Duty's limb damage)
+
+- **Before:** a shot was a headshot (x2) or a body shot; a hit on the shins did what a hit on the chest did, and a vest took its share off it.
+- **What else was looked at first:**
+  - a bot shot from behind turns and fights in 1.0-1.2 s (three tries; the one that did not had the smoke of an earlier check in between), so no change there;
+  - a bot already fighting one enemy still ignores being shot by another (`hear_shot` returns in combat). That is left for a check with two enemies.
+- **`Hitscan.hit_pose`:** a body hit standing or crouched below `LEGS_TOP_STAND` (0.82 m over the feet, the hips) or `LEGS_TOP_CROUCH` (0.45 m) is `"legs": true`. Lying or sliding counts no legs.
+- **`WeaponData.leg_multiplier`** (exported, 0.75 for every weapon now): `damage_at(distance, headshot, legs)`.
+- **`Range._damage(..., legs)`:** the vest does not cover the legs (as PUBG's): a leg hit is taken whole and leaves the vest as it was.
+- **Checks:**
+  - unit `test_leg_hits`: 0.5 m standing is the legs, 1.2 m the body; crouched 0.6 m the body, 0.3 m the legs; lying none; a leg hit does 0.75; a headshot stays a headshot;
+  - OP: with a vest, a 15-point leg hit takes 15 and leaves the vest at 88.
+- **Shot:** `docs/shots/leg_hits_before_after.png` (`tools/hit_zones_shot.gd`): the zones drawn over the soldier standing and crouched. Left, before: head and one body. Right, after: the legs in blue, up to the belt; crouched, lower.
+- **The first full run found two NET checks aiming at 0.8 m over the feet:** the lag compensation's three shots and the pistol's damage. That is the legs now (25 + 18.75 + 18.75 taken, and 15.75 for the pistol's 21). They mean body shots, so both now aim at the chest (1.05 m).
+- Tests: unit 180/0 (one new), OP 57/0 (one new), NET 73/0 (two runs after the aim change), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

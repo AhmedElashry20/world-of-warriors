@@ -143,7 +143,8 @@ func _combat_checks() -> void:
 	# the past). Without rewinding, B's body would already be out of the line of fire.
 	_hits_a.clear()
 	var view_b: Node3D = _a.players[_id(_b)]
-	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 0.8, 0)
+	# (At the chest: 0.8 m over the feet is the legs since leg hits do less, Hitscan.LEGS_TOP_STAND.)
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.05, 0)
 	_move_b = Vector2(1, 0)
 	await _seconds(0.6)
 	var max_lag := 0.0
@@ -186,7 +187,8 @@ func _combat_checks() -> void:
 	var remote_a: Node3D = _b.players[_id(_a)]
 	check(remote_a.loadout.slot == 1 and not sa.loadout.is_equipping(), "B sees A holding the pistol, drawn")
 	var hp_before: float = sb.hp
-	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 0.8, 0)
+	# (At the chest, as the lag check above: 0.8 m is the legs.)
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.05, 0)
 	await _seconds(0.3)
 	_fire_ticks_a = 20
 	await _seconds(0.5)
@@ -194,7 +196,7 @@ func _combat_checks() -> void:
 	# The pistol's damage at the range it was shot from (21 up close, a little less past its
 	# falloff start: with the bodies drifting a little under load it once took 20.6, shown as 79).
 	var pistol: WeaponData = sa.loadout.weapons[1].data
-	var range_m: float = sa.eye_position().distance_to(sb.global_position + Vector3(0, 0.8, 0))
+	var range_m: float = sa.eye_position().distance_to(sb.global_position + Vector3(0, 1.05, 0))
 	var expect: float = pistol.damage_at(range_m, false)
 	check(absf((hp_before - sb.hp) - expect) < 0.5 and expect > 18.0, "the pistol hit takes its damage at %.1f m (%.2f; %.2f -> %.2f)" % [range_m, expect, hp_before, sb.hp])
 	check(_a.local_player.loadout.weapons[1].ammo == 14 and _a.local_player.loadout.slot == 1, "A's prediction agrees on the pistol's ammo")

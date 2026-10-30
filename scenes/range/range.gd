@@ -1373,10 +1373,10 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 	if not best.is_empty():
 		dist = best["dist"]
 		normal = -dir
-		var dmg := data.damage_at(dist, best["head"])
+		var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
 		var killed := false
 		if best.has("player"):
-			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id)
+			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false))
 			surface = RangeFx.Surface.FLESH
 		else:
 			var t: Array = _targets[best["target"]]
@@ -1436,16 +1436,16 @@ func crosshair_on_enemy() -> bool:
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
-func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "") -> bool:
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false) -> bool:
 	# (Who last hurt whom, with what: read by tests tracing an unexpected hit.)
 	v.set_meta("last_hit_by", [attacker_id, with, snappedf(dmg, 0.1)])
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
-	# headshot, each wearing with it (as in PUBG: the vest does not cover the head).
+	# headshot, each wearing with it (as in PUBG: the vest covers neither the head nor the legs).
 	if attacker_id != ZONE_KILLER:
 		if head and v.helmet > 0.0:
 			dmg *= 1.0 - NetPlayer.HELMET_SHARE
 			v.helmet = maxf(v.helmet - NetPlayer.HELMET_WEAR, 0.0)
-		elif not head and v.armor > 0.0:
+		elif not head and not legs and v.armor > 0.0:
 			dmg *= 1.0 - NetPlayer.VEST_SHARE
 			v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
 	v.hp = maxf(v.hp - dmg, 0.0)

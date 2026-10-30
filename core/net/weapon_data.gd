@@ -17,6 +17,9 @@ extends Resource
 @export_group("Damage")
 @export var damage := 25.0
 @export var headshot_multiplier := 2.0
+## A hit on the legs (below the hips; Hitscan's "legs") does this share (as PUBG's and Call of
+## Duty's limb damage).
+@export var leg_multiplier := 0.75
 ## Full damage up to falloff_start, then linear down to min_damage_factor at falloff_end (metres).
 @export var falloff_start := 30.0
 @export var falloff_end := 70.0
@@ -88,7 +91,7 @@ func fire_interval() -> float:
 	return 60.0 / rounds_per_minute
 
 
-func damage_at(distance: float, headshot: bool) -> float:
+func damage_at(distance: float, headshot: bool, legs := false) -> float:
 	var t := clampf((distance - falloff_start) / maxf(falloff_end - falloff_start, 0.001), 0.0, 1.0)
 	var d := damage * lerpf(1.0, min_damage_factor, t)
-	return d * (headshot_multiplier if headshot else 1.0)
+	return d * (headshot_multiplier if headshot else (leg_multiplier if legs else 1.0))

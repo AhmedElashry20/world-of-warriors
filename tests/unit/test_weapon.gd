@@ -624,3 +624,23 @@ func test_smoke_goes_off_on_the_ground() -> void:
 			check(off and g.position.y < 0.2 and t > GrenadeSim.FUSE, "the smoke goes off on the ground (%.2f m up, at %.2f s)" % [g.position.y, t])
 		else:
 			check(off and g.position.y > 2.0 and absf(t - GrenadeSim.FUSE) < DT * 1.5, "a frag goes off where the fuse ends, up in the air (%.1f m)" % g.position.y)
+
+
+## Legs (PUBG's and Call of Duty's limb damage): a shot at the knees is on the legs and does three
+## quarters; at the chest it is not; crouched the line is lower; lying down there are none.
+func test_leg_hits() -> void:
+	var feet := Vector3(0, 0, -10)
+	var at := func(h: float, stance: int) -> Dictionary:
+		return Hitscan.hit_pose(Vector3(0, h, 0), Vector3(0, 0, -1), feet, stance, 0.0, 0.0, 50.0)
+	var knee: Dictionary = at.call(0.5, FpsMovement.STAND)
+	var chest: Dictionary = at.call(1.2, FpsMovement.STAND)
+	check(not knee.is_empty() and knee["legs"] and not knee["head"], "standing, a shot at 0.5 m is on the legs")
+	check(not chest.is_empty() and not chest["legs"], "at 1.2 m it is on the body")
+	check(not at.call(0.6, FpsMovement.CROUCH).is_empty() and not at.call(0.6, FpsMovement.CROUCH)["legs"], "crouched, 0.6 m is the body already")
+	check(at.call(0.3, FpsMovement.CROUCH)["legs"], "and 0.3 m the legs")
+	var prone: Dictionary = Hitscan.hit_pose(Vector3(0, 0.2, 0), Vector3(0, 0, -1), Vector3(0, 0, -10), FpsMovement.PRONE, PI * 0.5, 0.0, 50.0)
+	check(prone.is_empty() or not prone.get("legs", false), "lying down: no legs counted")
+	var r: WeaponData = load("res://data/weapons/rifle.tres")
+	check_near(r.damage_at(10.0, false, true), r.damage_at(10.0, false) * r.leg_multiplier, "a leg hit does the leg share")
+	check(r.leg_multiplier < 1.0 and r.leg_multiplier >= 0.6, "less than a body hit (%.2f)" % r.leg_multiplier)
+	check_near(r.damage_at(10.0, true, true), r.damage_at(10.0, true), "a headshot is a headshot")
