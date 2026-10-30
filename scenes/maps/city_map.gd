@@ -205,6 +205,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	_street_props()
 	_parked_cars()
 	_clutter()
+	_roof_tops()
 	_shop_signs()
 	if not server_only:
 		_grass()
@@ -470,6 +471,225 @@ func _style_materials() -> Dictionary:
 	return {"wall": MapKit.building("clay_plaster", 2.2, "2k", Color.WHITE, worn),
 		"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "gravelly_sand"}
 
+
+
+# --- Roof tops --------------------------------------------------------------------
+
+## Water tanks and satellite dishes on the flat roofs, as nearly every roof in these cities has
+## (the owner: the houses read as plain boxes). A tank on about half the houses, a second on big
+## ones, a dish on one in six; plastic tanks in the usual white, beige, black and blue, on a steel
+## stand 1.3 m high (lower, they hid behind the Najdi parapets). Kept 1 m in from the roof's edge and off the roofs players climb onto (`entered`). The
+## tanks are solid (a box each, on the server too); dishes are not. Visual-only machines skip the
+## meshes, never the boxes.
+const TANK_RADIUS := 0.55
+const TANK_HEIGHT := 1.15
+const TANK_STAND := 1.3
+const TANK_COLOURS: Array[Color] = [Color(0.92, 0.91, 0.88), Color(0.86, 0.8, 0.68), Color(0.12, 0.12, 0.13), Color(0.22, 0.4, 0.62)]
+
+
+func _roof_tops() -> void:
+	var tanks: Array[Transform3D] = []
+	var tank_cols: Array[Color] = []
+	var dishes: Array[Transform3D] = []
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 2)
+	add_child(body)
+	for b: Dictionary in data["buildings"]:
+		var kind: String = b["kind"]
+		if kind in ["mosque", "worship", "fort", "roof", "public"]:
+			continue
+		var h: float = b["height"]
+		if h < 3.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var c := _centroid(poly)
+		if absf(c.x) > _half.x or absf(c.y) > _half.y:
+			continue
+		var climbed := false
+		for e: PackedVector2Array in entered:
+			if Geometry2D.is_point_in_polygon(c, e):
+				climbed = true
+				break
+		if climbed:
+			continue
+		var inner := Geometry2D.offset_polygon(poly, -1.0)
+		if inner.is_empty():
+			continue
+		var room: PackedVector2Array = inner[0]
+		var area := absf(_area(poly))
+		if area < 30.0:
+			continue
+		var hh := hash(Vector2i(roundi(c.x * 10.0), roundi(c.y * 10.0)))
+		var count := 0
+		if hh % 100 < 55:
+			count = 2 if area > 160.0 and (hh / 100) % 100 < 40 else 1
+		for k in count:
+			# Towards one of the corners, so tanks stand to a side as they do, not dead centre.
+			var corner := poly[(hh / (7 + k * 13)) % poly.size()]
+			var spot := c.lerp(corner, 0.55 + 0.1 * k)
+			if not Geometry2D.is_point_in_polygon(spot, room):
+				spot = c.lerp(corner, 0.25)
+				if not Geometry2D.is_point_in_polygon(spot, room):
+					continue
+			var xf := Transform3D(Basis(Vector3.UP, float((hh / 3) % 628) / 100.0), Vector3(spot.x, h, spot.y))
+			tanks.append(xf)
+			tank_cols.append(TANK_COLOURS[(hh / (11 + k)) % TANK_COLOURS.size()])
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(TANK_RADIUS * 2.0, TANK_STAND + TANK_HEIGHT, TANK_RADIUS * 2.0)
+			col.shape = box
+			col.position = Vector3(spot.x, h + (TANK_STAND + TANK_HEIGHT) * 0.5, spot.y)
+			body.add_child(col)
+		if (hh / 1000) % 100 < 16:
+			# A dish at an edge, facing south-ish (the satellites these cities watch).
+			var corner := poly[(hh / 5) % poly.size()]
+			var spot := c.lerp(corner, 0.8)
+			if Geometry2D.is_point_in_polygon(spot, room):
+				dishes.append(Transform3D(Basis(Vector3.UP, PI + float((hh / 9) % 60 - 30) * 0.01), Vector3(spot.x, h, spot.y)))
+	if server_only:
+		return
+	_instances(_tank_mesh(), tanks, 220.0, true, 0.0, tank_cols)
+	_instances(_tank_stand_mesh(), tanks, 120.0, false)
+	_instances(_dish_mesh(), dishes, 120.0, false)
+
+
+static var _tank: ArrayMesh
+## A ribbed plastic water tank on its stand's top (y = TANK_STAND), coloured by its instance.
+static func _tank_mesh() -> ArrayMesh:
+	if _tank:
+		return _tank
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 20
+	var y0 := TANK_STAND
+	var y1 := TANK_STAND + TANK_HEIGHT
+	# Ribs: the radius swells a little at four bands up the side.
+	var ring := func(y: float, r: float) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		for i in segs:
+			var a := TAU * i / segs
+			out.append(Vector3(cos(a) * r, y, sin(a) * r))
+		return out
+	var rows := []
+	for k in 9:
+		var t := float(k) / 8.0
+		var rib := 1.0 + (0.03 if k % 2 == 1 else 0.0)
+		rows.append(ring.call(lerpf(y0, y1 - 0.1, t), TANK_RADIUS * rib))
+	# The domed top and its lid.
+	rows.append(ring.call(y1, TANK_RADIUS * 0.82))
+	rows.append(ring.call(y1 + 0.06, TANK_RADIUS * 0.3))
+	for r in rows.size() - 1:
+		var a: PackedVector3Array = rows[r]
+		var b: PackedVector3Array = rows[r + 1]
+		for i in segs:
+			var j := (i + 1) % segs
+			for v: Vector3 in [a[i], b[j], a[j], a[i], b[i], b[j]]:
+				st.add_vertex(v)
+	var top: PackedVector3Array = rows[rows.size() - 1]
+	for i in segs:
+		for v: Vector3 in [Vector3(0, y1 + 0.08, 0), top[(i + 1) % segs], top[i]]:
+			st.add_vertex(v)
+	st.generate_normals()
+	_tank = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.55
+	_tank.surface_set_material(0, m)
+	return _tank
+
+
+static var _stand: ArrayMesh
+## The tank's stand: four angle-iron legs and a frame under it, rusty grey.
+static func _tank_stand_mesh() -> ArrayMesh:
+	if _stand:
+		return _stand
+	var holder := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.32, 0.28, 0.25)
+	m.metallic = 0.4
+	m.roughness = 0.7
+	var d := TANK_RADIUS * 0.75
+	# A cross-brace on two sides, as welded stands have.
+	for z: float in [-d, d]:
+		var brace := MeshInstance3D.new()
+		var bb := BoxMesh.new()
+		bb.size = Vector3(0.035, 0.035, sqrt(4.0 * d * d + TANK_STAND * TANK_STAND))
+		brace.mesh = bb
+		brace.material_override = m
+		brace.position = Vector3(0, TANK_STAND * 0.5, z)
+		brace.rotation = Vector3(0, PI * 0.5, 0)
+		brace.rotate_object_local(Vector3.RIGHT, atan2(TANK_STAND, 2.0 * d))
+		holder.add_child(brace)
+	for x: float in [-d, d]:
+		for z: float in [-d, d]:
+			var leg := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.05, TANK_STAND, 0.05)
+			leg.mesh = bm
+			leg.material_override = m
+			leg.position = Vector3(x, TANK_STAND * 0.5, z)
+			holder.add_child(leg)
+	for z: float in [-d, d]:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(d * 2.0 + 0.05, 0.05, 0.05)
+		bar.mesh = bm
+		bar.material_override = m
+		bar.position = Vector3(0, TANK_STAND - 0.025, z)
+		holder.add_child(bar)
+	_stand = MapKit.merge_nodes(holder)
+	holder.free()
+	return _stand
+
+
+static var _dish: ArrayMesh
+## A satellite dish on a short pole: a shallow white bowl tilted up, an arm and the receiver.
+static func _dish_mesh() -> ArrayMesh:
+	if _dish:
+		return _dish
+	var holder := Node3D.new()
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.85, 0.85, 0.83)
+	white.roughness = 0.5
+	white.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.35, 0.35, 0.36)
+	grey.roughness = 0.6
+	var pole := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.025
+	pm.bottom_radius = 0.025
+	pm.height = 0.9
+	pole.mesh = pm
+	pole.material_override = grey
+	pole.position = Vector3(0, 0.45, 0)
+	holder.add_child(pole)
+	var bowl := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.4
+	sm.height = 0.22
+	sm.is_hemisphere = true
+	bowl.mesh = sm
+	bowl.material_override = white
+	bowl.position = Vector3(0, 0.95, 0.05)
+	# Facing forward (+z) and up at the sky.
+	bowl.rotation = Vector3(deg_to_rad(-55.0), 0, 0)
+	holder.add_child(bowl)
+	var arm := MeshInstance3D.new()
+	var am := BoxMesh.new()
+	am.size = Vector3(0.02, 0.02, 0.45)
+	arm.mesh = am
+	arm.material_override = grey
+	arm.position = Vector3(0, 0.88, 0.3)
+	arm.rotation = Vector3(deg_to_rad(-20.0), 0, 0)
+	holder.add_child(arm)
+	_dish = MapKit.merge_nodes(holder)
+	holder.free()
+	return _dish
 
 # --- Ground -------------------------------------------------------------------
 

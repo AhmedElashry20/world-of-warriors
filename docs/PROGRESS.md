@@ -5509,3 +5509,10 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - `tools/fx_preview.gd`: water and fire alone, far and close up.
 - Tests (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed.
 - The grenade's fireball in `RangeFX` still uses the soft puff (not changed here).
+
+### Oct 30 — Graphics side: water tanks and dishes on the roofs
+
+- **Roof tops** (`scenes/maps/city_map.gd`: `_roof_tops()`, `_tank_mesh()`, `_tank_stand_mesh()`, `_dish_mesh()`, called from `build()` after `_clutter()`): on flat house roofs of 30 m² or more (1 m in from the edge; not mosques, forts, public buildings or open houses), a ribbed water tank (white, beige, black or blue) on a braced steel stand 1.3 m high (so it shows over Najdi parapets) on 55% of them, a second one on large roofs, and a satellite dish on 16%. Seeded per building (same on server and clients); each tank has a box collision built on the server too. MultiMesh: three meshes for the whole map. Riyadh: 129 tanks, 18 dishes.
+- **Tests** (Godot 4.7.2 Linux, headless): unit 165, 0 failed; CITY 258 checks, 0 failed; NET 67 checks, 0 failed.
+- **Seen:** from above (a roof view) the tanks stand over the parapets; from street level in the old Riyadh quarter the 2-3 storey houses hide most of them, as in a real street. Not measured: fps on the Mac (three extra MultiMesh draws; expected small).
+- Next: wooden shutters and recessed window frames, Hijazi rawasheen, parapet steps on long facades.
