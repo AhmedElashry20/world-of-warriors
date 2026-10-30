@@ -3802,8 +3802,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var d := Vector2(-event.relative.x * s, -event.relative.y * s * (-1.0 if Settings.invert_y else 1.0))
 		_look_yaw += d.x
 		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
-		if local_player and local_player.viewmodel:
-			local_player.viewmodel.add_look(d)
 
 
 func _sample_input() -> NetInput:
@@ -3816,8 +3814,6 @@ func _sample_input() -> NetInput:
 			var look := touch.take_look()
 			_look_yaw += look.x
 			_look_pitch = clampf(_look_pitch + look.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
-			if local_player and local_player.viewmodel:
-				local_player.viewmodel.add_look(look)
 			f.move = touch.move
 			f.buttons = touch.buttons()
 			f.buttons |= NetInput.SMOKE if touch.smoke else 0

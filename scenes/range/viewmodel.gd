@@ -70,6 +70,18 @@ const FILL_AT := Vector3(0.4, 0.45, 0.45)
 const FILL_RANGE := 1.8
 ## Springs are integrated in small steps so a long frame cannot make them blow up.
 const SPRING_STEP := 1.0 / 120.0
+## Turning (the owner's S.T.A.L.K.E.R. 2 clip): the weapon is held back from the view's turn by
+## SWAY_LAG seconds' worth of it (radians, up to SWAY_MAX), on a spring a little under critical
+## damping, so it trails the turn, catches up when the turn stops and settles with a small swing.
+## Measured from the view itself, so mouse, touch, gamepad and scripted turns all feel it.
+const SWAY_LAG := 0.03
+const SWAY_MAX := 0.12
+const SWAY_STIFF := 110.0
+const SWAY_DAMP := 15.0
+## Breathing when still: a slow rise and fall (BREATH_RATE breaths a second) with a slower drift
+## to the side, BREATH_AMP radians; a third of it aimed, none of it on the move.
+const BREATH_AMP := 0.007
+const BREATH_RATE := 0.25
 
 ## The weapon in the hands (its root); each weapon slot has a kit (see _kit) and one is in use.
 var _root: Node3D
@@ -138,7 +150,10 @@ var _drift_pos_vel := Vector3.ZERO
 const DRIFT_STIFF := 140.0
 const DRIFT_DAMP := 15.0
 var _sway := Vector2.ZERO
-var _look_delta := Vector2.ZERO
+var _sway_vel := Vector2.ZERO
+## The view's facing last frame (yaw, pitch), for how fast it turns; seconds breathed.
+var _view_was := Vector2(INF, INF)
+var _breath_t := 0.0
 ## The body's movement in its own frame, smoothed (m/s); the landing spring (metres down, and its
 ## speed); falling speed so far and whether on the ground last frame.
 var _lean := Vector3.ZERO
@@ -327,9 +342,28 @@ static func land_dip(fall_speed: float) -> float:
 	return minf(maxf(fall_speed - 2.0, 0.0) * LAND_DIP, LAND_DIP_MAX)
 
 
-## Mouse movement this frame (radians), for sway.
-func add_look(delta: Vector2) -> void:
-	_look_delta += delta
+## Where the weapon is held back to while the view turns at `rate` (rad/s: yaw, pitch): against
+## the turn, limited, less aimed (`ads` 0..1).
+static func sway_target(rate: Vector2, ads: float) -> Vector2:
+	return (-rate * SWAY_LAG * lerpf(1.0, 0.25, ads)).limit_length(SWAY_MAX)
+
+
+## One step of the sway spring towards `target` (sway, its speed), in small steps.
+static func sway_step(sway: Vector2, vel: Vector2, target: Vector2, dt: float) -> Array:
+	var left := minf(dt, 0.1)
+	while left > 0.0:
+		var h := minf(left, SPRING_STEP)
+		vel += ((target - sway) * SWAY_STIFF - vel * SWAY_DAMP) * h
+		sway += vel * h
+		left -= h
+	return [sway, vel]
+
+
+## The breathing's turn of the weapon (pitch, yaw) at `t` seconds, aimed `ads` (0..1), moving at
+## `speed` m/s: full standing still, gone by a walk.
+static func breath(t: float, ads: float, speed: float) -> Vector2:
+	var amp := BREATH_AMP * lerpf(1.0, 0.33, ads) * (1.0 - clampf(speed / 1.2, 0.0, 1.0))
+	return Vector2(sin(TAU * BREATH_RATE * t), sin(TAU * BREATH_RATE * 0.5 * t + 1.0) * 0.6) * amp
 
 
 ## One of our shots: recoil spring kick plus the muzzle flash.
@@ -371,10 +405,17 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	aim_shown = w.ads * (1.0 - wall)
 	_sprint = move_toward(_sprint, 1.0 if player.sprinting and speed > 1.0 else 0.0, dt * 6.0)
 
-	# Sway lags behind the view and settles.
-	_sway = _sway.lerp(-_look_delta * lerpf(1.0, 0.2, ads) * 1.6, 1.0 - exp(-10.0 * dt))
-	_sway = _sway.limit_length(0.12)
-	_look_delta = Vector2.ZERO
+	# Sway lags behind the view's turn and settles (sway_target, sway_step).
+	var view := Vector2(player.yaw, player.pitch)
+	var rate := Vector2.ZERO
+	if _view_was.x != INF and dt > 0.0:
+		rate = Vector2(wrapf(view.x - _view_was.x, -PI, PI), view.y - _view_was.y) / dt
+	_view_was = view
+	var sw := sway_step(_sway, _sway_vel, sway_target(rate, ads), dt)
+	_sway = sw[0]
+	_sway_vel = sw[1]
+	_breath_t += dt
+	var breathing := breath(_breath_t, ads, speed)
 	if player.grounded:
 		_bob_phase += dt * speed * 1.9
 	var bob_amt := clampf(speed / 4.6, 0.0, 1.6) * lerpf(1.0, 0.12, ads) * (1.0 if player.grounded else 0.3)
@@ -423,7 +464,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
-	rotation.x += _land * 2.5 * steady
+	rotation.x += _land * 2.5 * steady + breathing.x
+	rotation.y += breathing.y
 	# The hands' slower answer to the shots (less through the sight, where the eye holds it).
 	rotation += _drift * lerpf(1.0, 0.5, ads)
 	position += _drift_pos * lerpf(1.0, 0.35, ads)

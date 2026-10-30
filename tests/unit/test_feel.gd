@@ -1,0 +1,68 @@
+extends TestCase
+## The movement's feel (the owner's S.T.A.L.K.E.R. 2 clip, 2026-10-30): the weapon trails the
+## view's turn on a spring and settles, breathes standing still, and the view rolls into a turn.
+
+
+## Runs the sway spring at `fps` through a turn at `rate` rad/s for `turn` seconds, then still
+## for `rest` seconds. Returns [sway at the end of the turn, the most it swung past rest after].
+func _sway_run(fps: float, rate: float, turn: float, rest: float) -> Array:
+	var dt := 1.0 / fps
+	var s := Vector2.ZERO
+	var v := Vector2.ZERO
+	var t := 0.0
+	while t < turn:
+		var r := Viewmodel.sway_step(s, v, Viewmodel.sway_target(Vector2(rate, 0.0), 0.0), dt)
+		s = r[0]
+		v = r[1]
+		t += dt
+	var at_stop := s
+	var past := 0.0
+	t = 0.0
+	while t < rest:
+		var r := Viewmodel.sway_step(s, v, Viewmodel.sway_target(Vector2.ZERO, 0.0), dt)
+		s = r[0]
+		v = r[1]
+		past = maxf(past, -s.x * signf(at_stop.x))
+		t += dt
+	return [at_stop, past, s]
+
+
+func test_sway_trails_the_turn() -> void:
+	# Turning right (yaw falling) at 2.4 rad/s for half a second.
+	var r := _sway_run(60.0, -2.4, 0.5, 0.6)
+	var at_stop: Vector2 = r[0]
+	check(at_stop.x > 0.05, "turning right, the weapon is held back to the left (%.3f rad)" % at_stop.x)
+	check(at_stop.x <= Viewmodel.SWAY_MAX + 0.0001, "never past its limit")
+	check(float(r[1]) < at_stop.x * 0.2, "stopping, it swings past the middle a little (%.3f), no more than a fifth" % float(r[1]))
+	check(absf((r[2] as Vector2).x) < 0.003, "and is back within 0.6 s (%.4f rad)" % (r[2] as Vector2).x)
+	var left := _sway_run(60.0, 2.4, 0.5, 0.0)
+	check((left[0] as Vector2).x < -0.05, "turning left, the other way")
+	check_near(Viewmodel.sway_target(Vector2(100.0, 0.0), 0.0).length(), Viewmodel.SWAY_MAX, "a flick: at most its limit", 0.0001)
+	check(Viewmodel.sway_target(Vector2(-2.4, 0.0), 1.0).x < Viewmodel.sway_target(Vector2(-2.4, 0.0), 0.0).x * 0.3, "aimed, a quarter of it")
+
+
+func test_sway_same_at_any_frame_rate() -> void:
+	# The same turn at 30, 60 and 120 frames a second ends in the same place (the spring steps).
+	var a: Vector2 = _sway_run(30.0, -2.4, 0.5, 0.0)[0]
+	var b: Vector2 = _sway_run(60.0, -2.4, 0.5, 0.0)[0]
+	var c: Vector2 = _sway_run(120.0, -2.4, 0.5, 0.0)[0]
+	check(absf(a.x - b.x) < 0.004 and absf(c.x - b.x) < 0.004, "30/60/120 fps: %.4f / %.4f / %.4f rad" % [a.x, b.x, c.x])
+
+
+func test_breathing() -> void:
+	var lo := 1.0
+	var hi := -1.0
+	for i in 400:
+		var b := Viewmodel.breath(i * 0.01, 0.0, 0.0)
+		lo = minf(lo, b.x)
+		hi = maxf(hi, b.x)
+	check(hi - lo > Viewmodel.BREATH_AMP * 1.8, "standing, the weapon rises and falls with each breath (%.4f rad)" % (hi - lo))
+	check(hi - lo < 0.02, "gently (under 0.02 rad, about a degree)")
+	check(absf(Viewmodel.breath(1.0, 0.0, 2.0).x) == 0.0, "walking: no breathing sway")
+	check(absf(Viewmodel.breath(1.0, 1.0, 0.0).x) < absf(Viewmodel.breath(1.0, 0.0, 0.0).x) * 0.4, "aimed, a third of it")
+
+
+func test_turn_roll() -> void:
+	check(NetPlayer.turn_roll(2.0) > 0.0 and NetPlayer.turn_roll(-2.0) < 0.0, "the view rolls into the turn, each way")
+	check_near(absf(NetPlayer.turn_roll(30.0)), NetPlayer.TURN_ROLL_MAX, "a fast turn: at most its limit (about a degree)", 0.0001)
+	check_eq(NetPlayer.turn_roll(0.0), 0.0, "not turning: level")

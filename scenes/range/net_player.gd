@@ -179,6 +179,9 @@ var _land_vel := 0.0
 var _was_grounded := true
 var _fall_speed := 0.0
 var _roll := 0.0
+## The view's roll into a turn (radians) and the yaw last frame.
+var _turn_roll := 0.0
+var _yaw_was := INF
 ## The body's facing as drawn (eased towards yaw).
 var _yaw_seen := 0.0
 var _sprint_fov := 0.0
@@ -699,8 +702,19 @@ static func viewmodel_squeeze(fov: float, screen: Vector2) -> float:
 	return (tan(deg_to_rad(fov) * 0.5) / aspect) / tan(deg_to_rad(VIEWMODEL_FOV) * 0.5)
 
 
-## Head bob with the steps, a dip on landing, a lean into strafes, a wider view when sprinting
-## and a flinch when hit. Returns {"offset": camera offset in the body's yaw frame}.
+## Turning: the view rolls a little into the turn (TURN_ROLL radians per rad/s, at most
+## TURN_ROLL_MAX), as a body leans into it; eased in and out, mostly gone aimed.
+const TURN_ROLL := 0.006
+const TURN_ROLL_MAX := 0.018
+
+
+## The roll the view takes turning at `rate` rad/s (left positive): into the turn, limited.
+static func turn_roll(rate: float) -> float:
+	return clampf(rate * TURN_ROLL, -TURN_ROLL_MAX, TURN_ROLL_MAX)
+
+
+## Head bob with the steps, a dip on landing, a lean into strafes and turns, a wider view when
+## sprinting and a flinch when hit. Returns {"offset": camera offset in the body's yaw frame}.
 func _camera_feel(dt: float) -> Dictionary:
 	var flat := Vector2(velocity.x, velocity.z).length()
 	var steady := 1.0 - weapon.ads * 0.85
@@ -730,11 +744,14 @@ func _camera_feel(dt: float) -> Dictionary:
 	# Lean a little into a strafe.
 	var side := velocity.dot(Basis(Vector3.UP, yaw) * Vector3.RIGHT)
 	_roll = lerpf(_roll, clampf(-side * 0.006, -0.03, 0.03) * steady, 1.0 - exp(-8.0 * dt))
+	var turn_rate := wrapf(yaw - _yaw_was, -PI, PI) / dt if _yaw_was != INF and dt > 0.0 else 0.0
+	_yaw_was = yaw
+	_turn_roll = lerpf(_turn_roll, turn_roll(turn_rate) * steady, 1.0 - exp(-6.0 * dt))
 	_sprint_fov = move_toward(_sprint_fov, 1.0 if sprinting else 0.0, dt * 4.0)
 	if hp < _cam_hp - 0.5 and alive:
 		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
 	_cam_hp = hp
-	return {"offset": offset, "pitch": step_pitch, "roll": step_roll}
+	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
 
 
 ## Where the model is drawn relative to the body (see _step_prev): a new step is noticed when the
