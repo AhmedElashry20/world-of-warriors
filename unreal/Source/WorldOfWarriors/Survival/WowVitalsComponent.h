@@ -29,6 +29,44 @@ struct FWowSupply
 	int32 Count = 0;
 };
 
+// The character's progress as its owner sees it (the character sheet): level, experience,
+// points to spend, attributes and skills in the rules' order (Wow::Attr, Wow::Skill).
+USTRUCT(BlueprintType)
+struct FWowProgress
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Level = 1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float Xp = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float XpNext = 100.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 FreePoints = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Age = 18;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float Proficiency = 50.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	TArray<float> Attributes;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	TArray<float> Skills;
+
+	bool operator==(const FWowProgress& O) const
+	{
+		return Level == O.Level && Xp == O.Xp && XpNext == O.XpNext && FreePoints == O.FreePoints && Age == O.Age
+			&& Proficiency == O.Proficiency && Attributes == O.Attributes && Skills == O.Skills;
+	}
+};
+
 UCLASS(ClassGroup = (Wow), meta = (BlueprintSpawnableComponent))
 class WORLDOFWARRIORS_API UWowVitalsComponent : public UActorComponent
 {
@@ -164,6 +202,13 @@ public:
 	// Whether the body is in deep water (the movement's swimming), as last ticked.
 	bool IsSwimming() const { return bSwimming; }
 
+	// The character sheet (the owner's copy).
+	const FWowProgress& GetProgress() const { return Progress; }
+	// The owner asks: one free point into attribute `Attribute` (Wow::Attr's index; the server
+	// decides, by the rules: a point to spend, at most AttributeCap).
+	UFUNCTION(Server, Reliable)
+	void ServerSpendPoint(uint8 Attribute);
+
 	// The owner asks: eat the best food carried / drink from the flask (the server decides).
 	UFUNCTION(Server, Reliable)
 	void ServerEatBest();
@@ -229,6 +274,9 @@ protected:
 	int64 Money = -1;
 
 	UPROPERTY(Replicated)
+	FWowProgress Progress;
+
+	UPROPERTY(Replicated)
 	float EscortProgress = -1.f;
 
 	UPROPERTY(Replicated)
@@ -267,6 +315,7 @@ private:
 	double DrownWarnAt = -100.0;
 	Wow::Training::Meters Meters;
 	double AimedHitAt = -100.0;
+	double SpentAt = -100.0;
 	static constexpr double AimedHitEvery = 0.5;
 	double LastAsked = -1.0;
 	// A request from the owner at most every this many seconds.

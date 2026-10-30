@@ -52,9 +52,11 @@ struct Pending
 	bool Empty() const { return Batches.empty(); }
 };
 
-// What `Trained` learned kept in `Into` (an older copy of the same character: a record read before
-// the training reached the backend): each skill the higher (skills only grow), each activity's
-// practice the later day's, or the larger on the same day.
-void Merge(Character& Into, const Character& Trained);
+// What `Trained` (the body) learned kept in `Into` (an older copy of the same character: a record
+// read before the training reached the backend): each skill the higher (skills only grow), each
+// activity's practice the later day's (or the larger on the same day), and the further level and
+// experience with the points the extra levels gave. Attributes are not inferred from the body (a
+// body may not have been built from this character yet): spent points are applied by name.
+void Merge(Character& Into, const Character& Trained, const Balance& B);
 
 } // namespace Wow::Training

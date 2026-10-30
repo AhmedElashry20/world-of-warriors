@@ -6304,3 +6304,14 @@ Unreal code not compiled.
 - Tests: see the run below. Unreal code not compiled.
 - Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `182 tests, 13663 checks, 0 failed`, unity build clean; `pytest backend/tests`: `43 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures).
 - Manual step for the owner, on a deployed backend: run `python3 backend/db/migrate.py <owner connection>` to apply schema 11 (correction: an earlier draft of this entry said it applies itself on start; it does not).
+
+### 2026-10-31 (night) — The character sheet; points spent as events
+
+- Unreal: `FWowProgress` (owner-only, on the vitals: level, experience, next level, points, age, proficiency, attributes, skills), `UWowVitalsComponent::ServerSpendPoint`, `AWowGameMode::OnPointSpent` (the record by name, the training held sent first), `UWowBackendSubsystem::QueuePoint`; the controller's Tab / view button (`IsSheetOpen`, `SpendPoint`); the HUD's sheet (`SWowHud::MakeSheet`). String `sheet.close_hint` (en, ar).
+- Rules: `Wow::Training::Merge` keeps levels and their points and no longer touches attributes; `Balance::MaxFreePoints` (AddXp holds to it; data asset: 122 fields). Test `training_merge_keeps_levels_not_attributes`.
+- Backend schema 12 (`012_point_events.sql`): `point_events`, `wow_spend_point` (once per id, never below 0 points or past 20, an id of another character refused, audited); `POST /v1/characters/{id}/points`. Test `test_points_spent_once`.
+- After a match, `RefreshRecords` reads a character again only once its `char:` lane is empty, again if something was sent meanwhile, every 5 s and then every 30 s until read (a warning after a minute).
+- Independent review fixed before commit: a default (guest) body's attributes merged into the character as if spent; level-ups earned on the body not on the record (the same point given twice); a refused point kept on the record; "+" kept focus (Space pressed it again); clipped text; the cap typed in the HUD; a click swallowed by the eat/drink pace, and spending while dead or asleep; a progress copy built every tick. A verification review then found and fixed: a point spent while the record was being read lost from it; the refresh giving up after a minute and reading everyone again each try; the free-points bound named by the level cap; a spend sent though the record had no such point.
+- Tests: see the next run. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `183 tests, 13670 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures).
+- Manual step for the owner, on a deployed backend: `python3 backend/db/migrate.py <owner connection>` (schemas 11 and 12).

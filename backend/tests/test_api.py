@@ -204,6 +204,34 @@ def test_skill_events_refused_by_the_database(client, db_url, app_url):
         sql(app_url, f"UPDATE characters SET skills = '{{}}' WHERE id = '{cid}';")
 
 
+def test_points_spent_once(client, db_url):
+    _, r = create_character(client, name="Hilal")
+    cid = r.json()["id"]
+    one = {"id": "points:p1", "attribute": "strength"}
+    assert client.post(f"/v1/characters/{cid}/points", json=one).json()["result"] == "no_points"
+    client.post(f"/v1/characters/{cid}/xp", json={"id": "xp:p", "xp": 400.0})  # two levels: two points
+    first = client.post(f"/v1/characters/{cid}/points", json=dict(one, id="points:p2"))
+    assert first.status_code == 200 and first.json()["result"] == "applied" and first.json()["free_points"] == 1
+    assert first.json()["attributes"]["strength"] == GOOD_ATTRS["strength"] + 1
+    again = client.post(f"/v1/characters/{cid}/points", json=dict(one, id="points:p2"))
+    assert again.status_code == 200 and again.json()["result"] == "duplicate" and again.json()["free_points"] == 1
+    client.post(f"/v1/characters/{cid}/points", json={"id": "points:p3", "attribute": "agility"})
+    none = client.post(f"/v1/characters/{cid}/points", json={"id": "points:p4", "attribute": "agility"})
+    assert none.status_code == 409 and none.json()["result"] == "no_points"
+    c = client.get(f"/v1/characters/{cid}").json()
+    assert c["free_points"] == 0 and c["attributes"]["agility"] == GOOD_ATTRS["agility"] + 1
+    # Never past 20.
+    sql(db_url, f"UPDATE characters SET free_points = 5, attributes = jsonb_set(attributes, '{{tactical}}', '20') WHERE id = '{cid}';")
+    cap = client.post(f"/v1/characters/{cid}/points", json={"id": "points:p5", "attribute": "tactical"})
+    assert cap.status_code == 409 and cap.json()["result"] == "at_cap"
+    for bad in ({"id": "points:b1", "attribute": "luck"}, {"id": "", "attribute": "strength"}, {"attribute": "strength"}):
+        assert client.post(f"/v1/characters/{cid}/points", json=bad).status_code == 422
+    _, other = create_character(client, name="Majid")
+    assert client.post(f"/v1/characters/{other.json()['id']}/points", json=dict(one, id="points:p2")).status_code == 422
+    rows = sql(db_url, "SELECT result FROM audit_log WHERE action = 'progression:point' ORDER BY seq;")
+    assert rows == ["no_points", "applied", "duplicate", "applied", "no_points", "at_cap", "bad_event"]  # (the malformed never reach it)
+
+
 def test_xp_max_level(client):
     _, r = create_character(client, name="Badr")
     cid = r.json()["id"]

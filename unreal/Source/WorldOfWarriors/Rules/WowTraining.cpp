@@ -88,7 +88,7 @@ std::vector<Batch> Pending::TakeAll()
 	return All;
 }
 
-void Merge(Character& Into, const Character& Trained)
+void Merge(Character& Into, const Character& Trained, const Balance& B)
 {
 	for (size_t I = 0; I < Into.Skl.size(); ++I)
 	{
@@ -96,6 +96,14 @@ void Merge(Character& Into, const Character& Trained)
 		{
 			Into.Skl[I] = Trained.Skl[I];
 		}
+	}
+	// Further on: its level and experience, and a point for each level the older copy lacks.
+	if (std::isfinite(Trained.Xp) && (Trained.Level > Into.Level || (Trained.Level == Into.Level && Trained.Xp > Into.Xp)))
+	{
+		const int Levels = std::max(0, Trained.Level - Into.Level);
+		Into.FreePoints = std::min(B.MaxFreePoints, Into.FreePoints + Levels * B.AttributePointsPerLevel);
+		Into.Level = Trained.Level;
+		Into.Xp = Trained.Xp;
 	}
 	for (const auto& [Activity, P] : Trained.Practices)
 	{

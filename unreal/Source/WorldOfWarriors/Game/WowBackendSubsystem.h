@@ -134,6 +134,8 @@ public:
 	// A skill training for a character, once per event id (backend schema 11): the gains the rules
 	// worked out for `Activity` x `Intensity` on calendar day `Day`; the backend keeps that day's
 	// practice too. In the character's lane (after the experience and money before it).
+	// A free point spent on `Attribute` ("strength" ...), once per event id (backend schema 12).
+	bool QueuePoint(const FString& EventId, const FString& CharacterId, const FString& Attribute);
 	bool QueueSkill(const FString& EventId, const FString& CharacterId, const FString& Activity, double Intensity, int32 Day,
 		const std::map<std::string, double>& Gains);
 

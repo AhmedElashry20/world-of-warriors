@@ -160,6 +160,16 @@ void AWowGameMode::RecordResults()
 	}
 	// The records read again once the backend has had time to level them up (the version, level
 	// and free points are the backend's; nothing is worked out here that it has not confirmed).
+	RefreshTries = 0;
+	ToRefresh.Reset();
+	for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
+	{
+		const AWowPlayerState* PS = StateOf(Pair.Value.Get());
+		if (PS && PS->Record.IsSet())
+		{
+			ToRefresh.Add(PS->Record->Id);
+		}
+	}
 	GetWorldTimerManager().SetTimer(RefreshTimer, this, &AWowGameMode::RefreshRecords, 10.f, false);
 }
 
@@ -173,25 +183,52 @@ void AWowGameMode::RefreshRecords()
 	for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
 	{
 		AWowPlayerState* PS = StateOf(Pair.Value.Get());
-		if (!PS || !PS->Record.IsSet())
+		if (!PS || !PS->Record.IsSet() || !ToRefresh.Contains(PS->Record->Id))
+		{
+			continue;
+		}
+		// Read once what this server sent for the character has been answered (the match's
+		// experience, a spent point, training): the backend's copy then has all of it, and a point
+		// it refused is gone from it too.
+		if (Backend->HasMoneyLane(PS->Record->Id))
 		{
 			continue;
 		}
 		TWeakObjectPtr<AWowPlayerState> Weak(PS);
-		Backend->LoadCharacter(PS->Record->Id, FWowCharacterLoaded::CreateWeakLambda(this, [Weak](const TOptional<FWowCharacterRecord>& Fresh) {
+		TWeakObjectPtr<UWowBackendSubsystem> WeakBackend(Backend);
+		const FString Id = PS->Record->Id;
+		Backend->LoadCharacter(Id, FWowCharacterLoaded::CreateWeakLambda(this, [this, Weak, WeakBackend, Id](const TOptional<FWowCharacterRecord>& Fresh) {
 			AWowPlayerState* S = Weak.Get();
-			if (S && Fresh.IsSet())
+			const UWowBackendSubsystem* B = WeakBackend.Get();
+			// Something sent while it was read (a point spent meanwhile): this copy may lack it; read again.
+			if (!S || !Fresh.IsSet() || !B || B->HasMoneyLane(Id) || !S->Record.IsSet() || S->Record->Id != Id)
 			{
-				// What was trained here and is still on its way to the backend stays.
-				FWowCharacterRecord Merged = Fresh.GetValue();
-				if (S->Record.IsSet())
-				{
-					Wow::Training::Merge(Merged.Sheet, S->Record->Sheet);
-				}
-				S->Record = Merged;
+				return;
 			}
+			// Training still held here (not sent yet) stays.
+			FWowCharacterRecord Merged = Fresh.GetValue();
+			Wow::Training::Merge(Merged.Sheet, S->Record->Sheet, RulesFor(Cast<AController>(S->GetOwner())));
+			S->Record = Merged;
+			ToRefresh.Remove(Id);
 		}));
 	}
+	// Those still to read: again shortly (a backend away: on and on, more slowly; said once).
+	if (!ToRefresh.IsEmpty())
+	{
+		++RefreshTries;
+		if (RefreshTries == 12)
+		{
+			UE_LOG(LogWow, Warning, TEXT("Backend: %d character(s) not read again after the match yet; still trying"), ToRefresh.Num());
+		}
+		GetWorldTimerManager().SetTimer(RefreshTimer, this, &AWowGameMode::RefreshRecords, RefreshTries < 12 ? 5.f : 30.f, false);
+	}
+}
+
+const Wow::Balance& AWowGameMode::RulesFor(const AController* C)
+{
+	static const Wow::Balance Defaults;
+	const AWowCharacter* Body = C ? Cast<AWowCharacter>(C->GetPawn()) : nullptr;
+	return Body ? Body->Rules() : Defaults;
 }
 
 double AWowGameMode::WorldCalendarNow()
@@ -231,11 +268,36 @@ void AWowGameMode::OnTrained(AController* Who, const FString& Activity, double I
 		return;
 	}
 	// The next body (a respawn) starts from what this one learned.
-	Wow::Training::Merge(PS->Record->Sheet, Trained);
+	Wow::Training::Merge(PS->Record->Sheet, Trained, RulesFor(Who));
 	const FString Cid = PS->Record->Id;
 	for (const Wow::Training::Batch& Full : PendingTraining.FindOrAdd(Cid).Add(TCHAR_TO_UTF8(*Activity), Intensity, Day, R))
 	{
 		SendTraining(Cid, Full);
+	}
+}
+
+void AWowGameMode::OnPointSpent(AController* Who, Wow::Attr Key, const Wow::Character& Sheet)
+{
+	AWowPlayerState* PS = StateOf(Who);
+	if (!PS || !PS->Record.IsSet())
+	{
+		return;
+	}
+	// The record follows the body's level (training's experience may have given the point), then
+	// takes the point by name (never inferred from a body's attributes).
+	const Wow::Balance& B = RulesFor(Who);
+	Wow::Training::Merge(PS->Record->Sheet, Sheet, B);
+	if (!Wow::Progression::SpendPoint(PS->Record->Sheet, Key, B))
+	{
+		return;  // the character has no such point (a body not built from it): nothing to send
+	}
+	// The training held goes first: its experience may be what gave this point.
+	FlushTraining(PS->Record->Id);
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (Backend && Backend->IsEnabled())
+	{
+		Backend->QueuePoint(TEXT("points:") + FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower(), PS->Record->Id,
+			UTF8_TO_TCHAR(Wow::AttrKey(Key)));
 	}
 }
 

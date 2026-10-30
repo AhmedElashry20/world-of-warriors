@@ -531,6 +531,10 @@ msgctxt "WowStrings,sheet.history"
 msgid "Journey log"
 msgstr "سجل الرحلة"
 
+msgctxt "WowStrings,sheet.close_hint"
+msgid "Tab: close · +: raise an attribute with a free point"
+msgstr "Tab: إغلاق · +: ارفع قدرة بنقطة متاحة"
+
 msgctxt "WowStrings,sheet.day"
 msgid "Day {day}"
 msgstr "اليوم {day}"

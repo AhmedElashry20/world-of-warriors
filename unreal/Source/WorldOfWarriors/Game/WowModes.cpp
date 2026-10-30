@@ -1821,7 +1821,7 @@ void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
 	V->ApplyProgress(From);
 	// What the body learned that the record read does not have yet (on its way): kept on the
 	// record too, for the next body.
-	Wow::Training::Merge(PS->Record->Sheet, V->GetSheet());
+	Wow::Training::Merge(PS->Record->Sheet, V->GetSheet(), Soldier->Rules());
 }
 
 void AWowLifeGameMode::SyncSupplies(const AController* C)

@@ -104,6 +104,10 @@ public:
 	// experience) and kept on the record the next body starts from. Guests keep nothing.
 	virtual void OnTrained(AController* Who, const FString& Activity, double Intensity, int32 Day, const Wow::Progression::TrainResult& R,
 		const Wow::Character& Trained);
+	// Server: `Who` spent a free point on `Key` (Wow::Progression::SpendPoint already applied to the
+	// body's sheet, `Sheet` after it): sent once to the backend, after the training still held
+	// (whose experience may have given the point), and kept on the record.
+	virtual void OnPointSpent(AController* Who, Wow::Attr Key, const Wow::Character& Sheet);
 	// Server: whether a hit by `Attacker` on `Target` (a soldier or a game animal) trains: game, or a
 	// living, awake, controlled soldier of the other side (never a teammate, a friend in Life mode,
 	// a sleeper or a body left behind). Asked before the hit lands.
@@ -154,6 +158,11 @@ private:
 	// Reads every player's character again from the backend (after the match's events).
 	void RefreshRecords();
 	FTimerHandle RefreshTimer;
+	int32 RefreshTries = 0;
+	// The characters still to read again after the match (by id).
+	TSet<FString> ToRefresh;
+	// The balance a controller's body plays by (the defaults with no body).
+	static const Wow::Balance& RulesFor(const AController* C);
 
 	// This server process, in the ids of what it records (so two servers' matches never collide).
 	FString ServerTag;

@@ -71,7 +71,7 @@ TEST(training_merge_keeps_what_was_learned)
 	Body.Practices["strike"] = {4, 9.0};
 	Body.Practices["jump"] = {6, 1.0};
 	Old.Skill(Skill::Melee) = 52.0;
-	Training::Merge(Old, Body);
+	Training::Merge(Old, Body, B);
 	Near(Old.Skill(Skill::Fitness), 51.0, "the body's newer fitness");
 	Near(Old.Skill(Skill::Melee), 52.0, "the record's higher melee stays");
 	Check(Old.Practices["sprint"].Amount == 4.0, "the same day: the larger practice");
@@ -79,7 +79,7 @@ TEST(training_merge_keeps_what_was_learned)
 	Check(Old.Practices["jump"].Day == 6, "a new activity is taken");
 	Character Bad = Body;
 	Bad.Skl[0] = std::nan("");
-	Training::Merge(Old, Bad);
+	Training::Merge(Old, Bad, B);
 	Check(std::isfinite(Old.Skl[0]), "no number never replaces one");
 }
 
@@ -115,4 +115,31 @@ TEST(training_pending_batches)
 	Progression::TrainResult None;
 	Check(P.Add("sprint", 1.0, 8, None).empty() && P.Empty(), "no gains: nothing held");
 	Check(P.Add("sprint", std::nan(""), 8, Sprint).empty() && P.Empty(), "no number: nothing held");
+}
+
+TEST(training_merge_keeps_levels_not_attributes)
+{
+	const Balance B;
+	Character Record = NewCharacter(DefaultAttributes(B), B);
+	Record.Attr(Attr::Strength) = 8.0;
+	Record.FreePoints = 2;
+	// A body not yet built from this character (the defaults): its attributes are not taken.
+	Character Guest = NewCharacter(DefaultAttributes(B), B);
+	Character Kept = Record;
+	Training::Merge(Kept, Guest, B);
+	Near(Kept.Attr(Attr::Strength), 8.0, "the record's attribute");
+	Near(Kept.Attr(Attr::Agility), Record.Attr(Attr::Agility), "none invented");
+	Check(Kept.FreePoints == 2 && Kept.Level == Record.Level, "points and level as they were");
+	// The body levelled up by training: the record follows, with the level's point.
+	Character Body = Record;
+	Progression::AddXp(Body, Progression::XpForLevel(1, B) + 5.0, B);
+	Check(Body.Level == 2 && Body.FreePoints == 3, "a level up on the body");
+	Character Old = Record;
+	Training::Merge(Old, Body, B);
+	Check(Old.Level == 2 && Old.FreePoints == 3, "the record keeps the level and its point");
+	Near(Old.Xp, 5.0, "and the experience");
+	Character Newer = Old;
+	Newer.Xp = 50.0;
+	Training::Merge(Newer, Body, B);
+	Check(Newer.Level == 2 && Newer.FreePoints == 3 && Newer.Xp == 50.0, "a copy further on keeps its own");
 }

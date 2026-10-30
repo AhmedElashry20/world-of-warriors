@@ -28,6 +28,7 @@ class Database(Protocol):
     def save_character(self, character_id: str, version: int, fields: dict) -> int: ...
     def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict: ...
     def add_skill(self, event_id: str, character_id: str, activity: str, intensity: float, day: int, gains: dict, actor: str) -> dict: ...
+    def spend_point(self, event_id: str, character_id: str, attribute: str, actor: str) -> dict: ...
     def apply_transaction(self, payload: dict, actor: str) -> dict: ...
     def get_account(self, account_id: str) -> dict | None: ...
     def claim_session(self, character_id: str, server: str, ttl: int, actor: str) -> dict: ...
@@ -74,6 +75,7 @@ _SQL = {
              - (SELECT sum(value::numeric) FROM jsonb_each_text(c.attributes)) = c.free_points - (:'free_points')::integer
         RETURNING c.version;""",
     "add_xp": "SELECT wow_add_xp(:'id', (:'character')::uuid, (:'amount')::double precision, :'reason', :'actor');",
+    "spend_point": "SELECT wow_spend_point(:'id', (:'character')::uuid, :'attribute', :'actor');",
     "add_skill": "SELECT wow_add_skill(:'id', (:'character')::uuid, :'activity', (:'intensity')::double precision, "
                  "(:'day')::integer, (:'gains')::jsonb, :'actor');",
     "apply_transaction": "SELECT wow_apply_transaction((:'payload')::jsonb, :'actor');",
@@ -142,6 +144,9 @@ class PsqlDatabase:
 
     def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict:
         return json.loads(self._run("add_xp", id=event_id, character=character_id, amount=repr(float(amount)), reason=reason, actor=actor)[0])
+
+    def spend_point(self, event_id: str, character_id: str, attribute: str, actor: str) -> dict:
+        return json.loads(self._run("spend_point", id=event_id, character=character_id, attribute=attribute, actor=actor)[0])
 
     def add_skill(self, event_id: str, character_id: str, activity: str, intensity: float, day: int, gains: dict, actor: str) -> dict:
         return json.loads(self._run("add_skill", id=event_id, character=character_id, activity=activity, intensity=repr(float(intensity)),
@@ -228,6 +233,10 @@ class PsycopgDatabase:
 
     def add_xp(self, event_id: str, character_id: str, amount: float, reason: str, actor: str) -> dict:
         row = self._one(_SQL["add_xp"], self._p(id=event_id, character=character_id, amount=repr(float(amount)), reason=reason, actor=actor))
+        return row if isinstance(row, dict) else json.loads(row)
+
+    def spend_point(self, event_id: str, character_id: str, attribute: str, actor: str) -> dict:
+        row = self._one(_SQL["spend_point"], self._p(id=event_id, character=character_id, attribute=attribute, actor=actor))
         return row if isinstance(row, dict) else json.loads(row)
 
     def add_skill(self, event_id: str, character_id: str, activity: str, intensity: float, day: int, gains: dict, actor: str) -> dict:

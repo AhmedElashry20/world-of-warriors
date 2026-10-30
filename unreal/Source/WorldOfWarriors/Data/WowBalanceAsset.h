@@ -51,13 +51,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression")
 	int32 AttributePointsPerLevel = 1;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unspent points held at most")
+	int32 MaxFreePoints = 60;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unspent points held at most")
 	float DiminishingPower = 1.3f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unspent points held at most")
 	float DailySoftLimit = 8.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unspent points held at most")
 	float XpPerTrainingUnit = 4.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Training units")

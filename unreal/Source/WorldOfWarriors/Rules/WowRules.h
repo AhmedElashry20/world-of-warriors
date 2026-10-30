@@ -36,6 +36,8 @@ struct Balance
 	double XpLevelExponent = 1.5;
 	int MaxLevel = 60;
 	int AttributePointsPerLevel = 1;
+	// Unspent points held at most (the backend's free_points 0..60 mirrors it).
+	int MaxFreePoints = 60;
 	double DiminishingPower = 1.3;
 	double DailySoftLimit = 8.0;
 	double XpPerTrainingUnit = 4.0;

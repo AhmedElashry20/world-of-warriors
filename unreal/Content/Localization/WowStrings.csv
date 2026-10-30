@@ -131,6 +131,7 @@ sheet.proficiency,Combat proficiency
 sheet.stats,Statistics
 sheet.inventory,Inventory
 sheet.history,Journey log
+sheet.close_hint,Tab: close · +: raise an attribute with a free point
 sheet.day,Day {day}
 stat.distance_walked,Distance travelled
 stat.distance_sprinted,Distance sprinted

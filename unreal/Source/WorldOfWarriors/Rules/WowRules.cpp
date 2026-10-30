@@ -269,7 +269,7 @@ int Progression::AddXp(Character& C, double Amount, const Balance& B)
 	{
 		C.Xp = 0.0;
 	}
-	C.FreePoints += Gained * B.AttributePointsPerLevel;
+	C.FreePoints = std::min(B.MaxFreePoints, C.FreePoints + Gained * B.AttributePointsPerLevel);
 	return Gained;
 }
 

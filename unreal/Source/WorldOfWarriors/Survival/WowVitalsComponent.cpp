@@ -37,6 +37,7 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UWowVitalsComponent, bSleeping);
 	DOREPLIFETIME(UWowVitalsComponent, bSwimming);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Money, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, Progress, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, EscortProgress, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, EscortHealth, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, bEscortWaiting, COND_OwnerOnly);
@@ -272,6 +273,23 @@ void UWowVitalsComponent::Publish()
 	Helmet = static_cast<float>(Armour.Helmet);
 	bInjured = Wow::Vitals::IsInjured(Sheet, B);
 	FlaskMl = static_cast<float>(Sheet.FlaskMl);
+	// The character sheet, written in place (no allocation a tick; replication sends what changed).
+	Progress.Level = Sheet.Level;
+	Progress.Xp = static_cast<float>(Sheet.Xp);
+	Progress.XpNext = static_cast<float>(Wow::Progression::XpForLevel(Sheet.Level, B));
+	Progress.FreePoints = Sheet.FreePoints;
+	Progress.Age = Sheet.LastBirthdayAge;
+	Progress.Proficiency = static_cast<float>(Sheet.CombatProficiency());
+	Progress.Attributes.SetNum(static_cast<int32>(Sheet.Attrs.size()));
+	for (int32 I = 0; I < Progress.Attributes.Num(); ++I)
+	{
+		Progress.Attributes[I] = static_cast<float>(Sheet.Attrs[static_cast<size_t>(I)]);
+	}
+	Progress.Skills.SetNum(static_cast<int32>(Sheet.Skl.size()));
+	for (int32 I = 0; I < Progress.Skills.Num(); ++I)
+	{
+		Progress.Skills[I] = static_cast<float>(Sheet.Skl[static_cast<size_t>(I)]);
+	}
 	// Supplies and today's takes change rarely: rebuilt only when they differ (no replication churn).
 	// The supplies change only when something is eaten, taken or cooked (each says so).
 	if (bSuppliesDirty)
@@ -371,7 +389,7 @@ void UWowVitalsComponent::ApplyProgress(const Wow::Character& From)
 	Sheet.Xp = From.Xp;
 	Sheet.FreePoints = From.FreePoints;
 	Sheet.Practices = From.Practices;
-	Wow::Training::Merge(Sheet, Here);
+	Wow::Training::Merge(Sheet, Here, Rules());
 	Sheet.Health = FMath::Min(Sheet.Health, Wow::Vitals::MaxHealth(Sheet, Rules()));
 	Publish();
 }
@@ -458,6 +476,36 @@ void UWowVitalsComponent::Toast(const FString& Key, FName Item, int32 Number) co
 	if (AWowPlayerController* PC = P ? Cast<AWowPlayerController>(P->GetController()) : nullptr)
 	{
 		PC->ClientToast(Key, Item, Number);
+	}
+}
+
+void UWowVitalsComponent::ServerSpendPoint_Implementation(uint8 Attribute)
+{
+	// Its own pace (eating or drinking just before does not swallow the click); a living, awake body.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!bHasSheet || Sheet.Health <= 0.0 || bSleeping || Attribute >= static_cast<uint8>(Wow::Attr::Count) || Now - SpentAt < 0.15)
+	{
+		return;
+	}
+	SpentAt = Now;
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	AController* C = Pawn ? Pawn->GetController() : nullptr;
+	// Not while the character's record is on its way (the points would not be its).
+	const AWowPlayerState* PS = C ? C->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (PS && !PS->CharacterId.IsEmpty() && !PS->Record.IsSet())
+	{
+		return;
+	}
+	const Wow::Attr Key = static_cast<Wow::Attr>(Attribute);
+	if (!Wow::Progression::SpendPoint(Sheet, Key, Rules()))
+	{
+		return;
+	}
+	// Endurance raises the maximum health, Stamina the stamina: the body's numbers follow.
+	Publish();
+	if (AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>())
+	{
+		Mode->OnPointSpent(C, Key, Sheet);
 	}
 }
 

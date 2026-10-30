@@ -15,6 +15,7 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.XpLevelExponent = static_cast<double>(XpLevelExponent);
 	B.MaxLevel = MaxLevel;
 	B.AttributePointsPerLevel = AttributePointsPerLevel;
+	B.MaxFreePoints = MaxFreePoints;
 	B.DiminishingPower = static_cast<double>(DiminishingPower);
 	B.DailySoftLimit = static_cast<double>(DailySoftLimit);
 	B.XpPerTrainingUnit = static_cast<double>(XpPerTrainingUnit);

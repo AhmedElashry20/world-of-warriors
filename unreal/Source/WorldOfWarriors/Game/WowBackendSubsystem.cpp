@@ -187,6 +187,18 @@ bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& Charac
 	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"), TEXT("char:") + CharacterId);
 }
 
+bool UWowBackendSubsystem::QueuePoint(const FString& EventId, const FString& CharacterId, const FString& Attribute)
+{
+	if (!IsCharacterId(CharacterId) || Attribute.IsEmpty())
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("attribute"), Attribute);
+	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/points"), TEXT("char:") + CharacterId);
+}
+
 bool UWowBackendSubsystem::QueueSkill(const FString& EventId, const FString& CharacterId, const FString& Activity, double Intensity, int32 Day,
 	const std::map<std::string, double>& Gains)
 {

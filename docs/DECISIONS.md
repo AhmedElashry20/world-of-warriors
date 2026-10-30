@@ -397,3 +397,11 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - The day's practice (the daily soft limit) is kept by the backend per activity for its latest day and read back with the character, so it holds across servers; training counts the world calendar's day in every mode (`AWowGameMode::WorldDay`, the Life calendar's epoch moved there). A day is a game day (24 real minutes), as in the test bed.
 - An event id used for one character is refused for another (skills and, from this schema, experience): its outbox must not take another's event for its own.
 - Known: training held for the 30 s flush is lost if the server crashes.
+
+## 2026-10-31 — The character sheet; spending points as events
+
+- Tab (the pad's view button) opens the character sheet in the Unreal client: level and age, experience, points to spend, attributes with "+", skills, combat proficiency (with the note that it is not a chance of winning). The mouse is freed, the look holds and the weapons rest while it is open; the legs still walk.
+- A point is spent on the server (`Wow::Progression::SpendPoint`) and sent as an idempotent event (schema 12, `wow_spend_point`), not as a versioned character save: training changes the version every few seconds and would make such saves stale.
+- The record a server keeps of a character follows the body by name only: skills (the higher), the day's practice, the further level and experience with the points those levels gave (`Wow::Training::Merge`), and each point spent applied to it by its attribute. Attributes are never inferred from a body (a body may still be the default one). After a match the records are read again only once everything the server sent for that character has been answered, and a copy read while something new was sent is read again.
+- `Balance::MaxFreePoints` (60) bounds unspent points in the rules, as the backend's column does.
+- Known: a gamepad cannot press the sheet's buttons yet (no focus navigation); a point the backend refused stays on the body until its next body.

@@ -52,6 +52,11 @@ public:
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
 
+	// The character sheet (Tab): open, the mouse is free, the weapons rest and the look holds.
+	bool IsSheetOpen() const { return bSheetOpen; }
+	// From the sheet: a free point into attribute `Attribute` (asked of the server).
+	void SpendPoint(int32 Attribute);
+
 protected:
 	virtual void SetupInputComponent() override;
 
@@ -63,6 +68,7 @@ private:
 	void OnPistol();
 	void OnEat();
 	void OnDrink();
+	void OnSheet();
 	void RefreshPrompt();
 
 	UPROPERTY()
@@ -93,4 +99,5 @@ private:
 	float FlashStrength = 0.f;
 	float FlashFor = 0.f;
 	double FlashAt = -100.0;
+	bool bSheetOpen = false;
 };

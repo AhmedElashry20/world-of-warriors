@@ -96,6 +96,10 @@ void AWowPlayerController::SetupInputComponent()
 	Context->MapKey(Drink, EKeys::V);
 	Context->MapKey(Eat, EKeys::Gamepad_DPad_Up);
 	Context->MapKey(Drink, EKeys::Gamepad_DPad_Down);
+	// Tab (the gamepad's view button) opens and closes the character sheet.
+	UInputAction* Sheet = MakeAction(TEXT("Sheet"), false);
+	Context->MapKey(Sheet, EKeys::Tab);
+	Context->MapKey(Sheet, EKeys::Gamepad_Special_Left);
 
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
 	{
@@ -106,6 +110,7 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(Two, ETriggerEvent::Started, this, &AWowPlayerController::OnPistol);
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
+		EIC->BindAction(Sheet, ETriggerEvent::Started, this, &AWowPlayerController::OnSheet);
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -129,6 +134,33 @@ void AWowPlayerController::PawnLeavingGame()
 		Life->Leave(this);
 	}
 	Super::PawnLeavingGame();
+}
+
+void AWowPlayerController::OnSheet()
+{
+	bSheetOpen = !bSheetOpen;
+	SetShowMouseCursor(bSheetOpen);
+	if (bSheetOpen)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void AWowPlayerController::SpendPoint(int32 Attribute)
+{
+	const AWowCharacter* S = GetPawn<AWowCharacter>();
+	UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+	if (V && Attribute >= 0 && Attribute < static_cast<int32>(Wow::Attr::Count))
+	{
+		V->ServerSpendPoint(static_cast<uint8>(Attribute));
+	}
 }
 
 void AWowPlayerController::OnEat()
@@ -228,6 +260,10 @@ void AWowPlayerController::OnPistol()
 
 void AWowPlayerController::OnLook(const FInputActionValue& Value)
 {
+	if (bSheetOpen)
+	{
+		return;  // the mouse is the sheet's
+	}
 	const FVector2D V = Value.Get<FVector2D>();
 	AddYawInput(V.X * LookSensitivity);
 	AddPitchInput(-V.Y * LookSensitivity);
@@ -257,6 +293,11 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 				Frame.Buttons |= static_cast<uint32>(B.Value);
 			}
 		}
+	}
+	// The sheet open: the hands rest (a click on its buttons is not a shot); the legs still walk.
+	if (bSheetOpen)
+	{
+		Frame.Buttons = 0;
 	}
 	if (bPistol)
 	{

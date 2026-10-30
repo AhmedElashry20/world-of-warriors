@@ -21,6 +21,9 @@
 #include "Survival/WowVitalsComponent.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -77,6 +80,11 @@ namespace
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::HealthText)
+				]
+				// The character sheet (Tab).
+				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(24.f)
+				[
+					MakeSheet(Small)
 				]
 				// What Use (F) would do here, and the last message, under the crosshair.
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 120.f, 0.f, 0.f)
@@ -284,6 +292,111 @@ namespace
 		{
 			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
 			return PC ? PC->ToastText() : FText::GetEmpty();
+		}
+
+		const FWowProgress* Progress() const
+		{
+			const AWowCharacter* S = Soldier();
+			const UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+			return V ? &V->GetProgress() : nullptr;
+		}
+
+		bool SheetOpen() const
+		{
+			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+			return PC && PC->IsSheetOpen() && Progress();
+		}
+
+		// Level and age, experience, points to spend; each attribute with a "+" while a point is
+		// there to spend; the skills; the combat proficiency (not a chance of winning).
+		TSharedRef<SWidget> MakeSheet(const FSlateFontInfo& Font)
+		{
+			TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+			auto Line = [&Box, &Font](TFunction<FText()> Get, float Top = 2.f) {
+				Box->AddSlot().AutoHeight().Padding(0.f, Top, 0.f, 0.f)
+				[
+					SNew(STextBlock).Font(Font).AutoWrapText(true).Text_Lambda(MoveTemp(Get))
+				];
+			};
+			Line([this]() {
+				const FWowProgress* P = Progress();
+				FFormatNamedArguments A;
+				A.Add(TEXT("level"), FText::AsNumber(P ? P->Level : 1));
+				A.Add(TEXT("age"), FText::AsNumber(P ? P->Age : 18));
+				return FText::Format(Str(TEXT("sheet.summary")), A);
+			}, 0.f);
+			Line([this]() {
+				const FWowProgress* P = Progress();
+				return FText::Format(INVTEXT("{0}: {1} / {2}"), Str(TEXT("sheet.xp")), FText::AsNumber(FMath::FloorToInt(P ? P->Xp : 0.f)),
+					FText::AsNumber(FMath::RoundToInt(P ? P->XpNext : 0.f)));
+			});
+			Line([this]() {
+				FFormatNamedArguments A;
+				A.Add(TEXT("n"), FText::AsNumber(Progress() ? Progress()->FreePoints : 0));
+				return FText::Format(Str(TEXT("sheet.free_points")), A);
+			});
+			Line([]() { return Str(TEXT("sheet.attributes")); }, 10.f);
+			for (int32 I = 0; I < static_cast<int32>(Wow::Attr::Count); ++I)
+			{
+				const FString Key = FString(TEXT("attr.")) + UTF8_TO_TCHAR(Wow::AttrKey(static_cast<Wow::Attr>(I)));
+				Box->AddSlot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Font(Font).Text_Lambda([this, I, Key]() {
+							const FWowProgress* P = Progress();
+							const float V = P && P->Attributes.IsValidIndex(I) ? P->Attributes[I] : 0.f;
+							return FText::Format(INVTEXT("{0}  {1}"), Str(*Key), FText::AsNumber(FMath::RoundToInt(V)));
+						})
+					]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
+					[
+						// Not focusable: a click must not leave Space or the pad's A pressing it again.
+						SNew(SButton).Text(INVTEXT("+")).IsFocusable(false).IsEnabled_Lambda([this, I]() {
+							const FWowProgress* P = Progress();
+							const AWowCharacter* S = Soldier();
+							const double Cap = S ? S->Rules().AttributeCap : 20.0;
+							return P && P->FreePoints > 0 && P->Attributes.IsValidIndex(I) && P->Attributes[I] + 1.0 <= Cap;
+						}).OnClicked_Lambda([this, I]() {
+							if (AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get()))
+							{
+								PC->SpendPoint(I);
+							}
+							return FReply::Handled();
+						})
+					]
+				];
+			}
+			Line([]() { return Str(TEXT("sheet.skills")); }, 10.f);
+			for (int32 I = 0; I < static_cast<int32>(Wow::Skill::Count); ++I)
+			{
+				const FString Key = FString(TEXT("skill.")) + UTF8_TO_TCHAR(Wow::SkillKey(static_cast<Wow::Skill>(I)));
+				Line([this, I, Key]() {
+					const FWowProgress* P = Progress();
+					const float V = P && P->Skills.IsValidIndex(I) ? P->Skills[I] : 0.f;
+					FNumberFormattingOptions One;
+					One.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
+					return FText::Format(INVTEXT("{0}  {1}"), Str(*Key), FText::AsNumber(V, &One));
+				});
+			}
+			Line([this]() {
+				const FWowProgress* P = Progress();
+				return FText::Format(INVTEXT("{0}  {1}%"), Str(TEXT("sheet.proficiency")), FText::AsNumber(FMath::RoundToInt(P ? P->Proficiency : 0.f)));
+			}, 10.f);
+			Line([]() { return Str(TEXT("create.prof_note")); });
+			Line([]() { return Str(TEXT("sheet.close_hint")); }, 10.f);
+			return SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.7f))
+				.Padding(16.f)
+				.Visibility_Lambda([this]() { return SheetOpen() ? EVisibility::Visible : EVisibility::Collapsed; })
+				[
+					SNew(SBox).MaxDesiredWidth(420.f)
+					[
+						Box
+					]
+				];
 		}
 
 		// Wind 24 km/h · headwind, and the weather when it is not clear (or a storm on its way).

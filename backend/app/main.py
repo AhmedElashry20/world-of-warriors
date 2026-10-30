@@ -307,6 +307,19 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         return JSONResponse(out, status_code=status)
 
     @guarded("service")
+    def spend_point(request: Request, body: dict) -> JSONResponse:
+        cid = request.path_params["cid"]
+        if not UUID.match(cid):
+            return _error(404, "not_found")
+        eid, attribute = body.get("id"), body.get("attribute")
+        if not isinstance(eid, str) or not 1 <= len(eid) <= 64 or attribute not in rules.ATTRIBUTES:
+            return _error(422, "bad_event")
+        out = db.spend_point(eid, cid, attribute, actor=f"service:{request.client.host if request.client else '?'}")
+        result = out["result"]
+        status = {"applied": 200, "duplicate": 200, "no_points": 409, "at_cap": 409, "unknown_character": 404}.get(result, 422)
+        return JSONResponse(out, status_code=status)
+
+    @guarded("service")
     def apply_transaction(request: Request, body: dict) -> JSONResponse:
         tid, kind = body.get("id"), body.get("kind")
         if not isinstance(tid, str) or not 1 <= len(tid) <= 64 or kind not in KINDS:
@@ -359,6 +372,7 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters/{cid}", save_character, methods=["PUT"]),
         Route("/v1/characters/{cid}/xp", add_xp, methods=["POST"]),
         Route("/v1/characters/{cid}/skill", add_skill, methods=["POST"]),
+        Route("/v1/characters/{cid}/points", spend_point, methods=["POST"]),
         Route("/v1/characters/{cid}/session", claim_session, methods=["POST"]),
         Route("/v1/characters/{cid}/session/release", release_session, methods=["POST"]),
         Route("/v1/characters/{cid}/story", get_story, methods=["GET"]),
