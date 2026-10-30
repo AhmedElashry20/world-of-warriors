@@ -1,0 +1,341 @@
+// World of Warriors: the game rules, engine-neutral (standard C++ only, no Unreal types), so the
+// same code runs on the dedicated server, in the client and in plain unit tests
+// (unreal/RulesTests, built with any C++17 compiler). Ported from the Godot test bed's core/
+// (attribute_rules, progression, needs, vitals, wind, terrain, name_rules) with the same numbers
+// (CLAUDE.md section 4) and the same tests.
+//
+// The Unreal side wraps these: a UPrimaryDataAsset fills Wow::Balance (data-driven, rule 5) and
+// the server-authoritative components call these functions. Nothing here trusts a client.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <string>
+
+namespace Wow
+{
+
+// Every tunable number, with the starting values of CLAUDE.md section 4 (core/balance_config.gd).
+struct Balance
+{
+	// Character start
+	int StartAge = 18;
+	double AttributeBase = 5.0;
+	int CreationPoints = 6;
+	double AttributeMaxAtCreation = 9.0;
+	double SkillStart = 50.0;
+	// Caps
+	double AttributeCap = 20.0;
+	double SkillCap = 100.0;
+	// Progression: XP to next level = round(XpLevelBase * level ^ XpLevelExponent).
+	double XpLevelBase = 100.0;
+	double XpLevelExponent = 1.5;
+	int MaxLevel = 60;
+	int AttributePointsPerLevel = 1;
+	double DiminishingPower = 1.3;
+	double DailySoftLimit = 8.0;
+	double XpPerTrainingUnit = 4.0;
+	// Activity -> {skill -> base gain}. Skills only grow from their own activity.
+	std::map<std::string, std::map<std::string, double>> Activities = {
+		{"sprint", {{"fitness", 0.3}}},
+		{"jump", {{"fitness", 0.05}}},
+		{"strike", {{"melee", 1.5}}},
+		{"march", {{"fitness", 0.15}}},
+	};
+	// Time
+	double GameSecondsPerRealSecond = 60.0;
+	int DaysPerYear = 365;
+	// Aging
+	int PhysicalDeclineAge = 28;
+	double PhysicalDeclinePerYear = 0.01;
+	double PhysicalFactorFloor = 0.8;
+	double WisdomPerYear = 0.008;
+	double WisdomMax = 0.15;
+	// Vitals
+	double HealthBase = 80.0;
+	double HealthPerEndurance = 4.0;
+	double StaminaBase = 70.0;
+	double StaminaPerAttribute = 6.0;
+	double SprintStaminaPerSec = 16.0;
+	double JumpStaminaCost = 8.0;
+	double StrikeStaminaCost = 7.0;
+	double StaminaRegenPerSec = 12.0;
+	double StaminaRegenDelay = 1.0;
+	double FatiguePerExertion = 0.08;
+	double EnduranceFatigueReduction = 0.03;
+	double FatigueRecoveryPerSec = 0.25;
+	double RestingFatigueRecoveryPerSec = 3.0;
+	double FatigueStaminaPerPoint = 0.004;
+	double FatigueSpeedPenalty = 0.25;
+	double InjuryHealthFraction = 0.3;
+	double InjurySpeedPenalty = 0.25;
+	double CarryBase = 20.0;
+	double CarryPerStrength = 1.5;
+	double OverloadSpeedPenalty = 0.35;
+	// Movement (metres per second)
+	double WalkSpeed = 1.6;
+	double RunSpeed = 3.8;
+	double SprintSpeed = 5.6;
+	double CrouchSpeed = 1.6;
+	double JumpVelocity = 3.2;
+	double AgilitySpeedPerPoint = 0.03;
+	double AgilityJumpPerPoint = 0.02;
+	double ReflexesStrikePerPoint = 0.02;
+	// Needs (0..100, per in-game hour)
+	double FoodPerGameHour = 1.6;
+	double WaterPerGameHour = 3.2;
+	double WaterPerGameHourHot = 4.4;
+	double WaterPerGameHourNight = 2.0;
+	double HotStartHour = 10.0;
+	double HotEndHour = 17.0;
+	double NightStartHour = 19.0;
+	double NightEndHour = 5.5;
+	double SprintNeedsMultiplier = 1.8;
+	double SwimNeedsMultiplier = 1.5;
+	double NeedsLowThreshold = 25.0;
+	double LowFoodStaminaPenalty = 0.2;
+	double LowWaterRegenPenalty = 0.4;
+	double NeedsCriticalThreshold = 5.0;
+	double CriticalWaterHealthPerSec = 0.6;
+	double CriticalFoodHealthPerSec = 0.35;
+	double HealthRegenPerSec = 0.8;
+	double SleepNeedsRate = 0.5;
+	double WakeHour = 6.0;
+	double SleepMinFatigue = 35.0;
+	double FlaskCapacityMl = 1000.0;
+	double DrinkMl = 250.0;
+	double WaterPerMl = 0.1;
+	double RawFoodFatigue = 25.0;
+	// Terrain: surface -> {speed, stamina}
+	struct Surface
+	{
+		double Speed;
+		double Stamina;
+	};
+	std::map<std::string, Surface> Surfaces = {
+		{"road", {1.0, 1.0}}, {"gravel", {0.95, 1.05}}, {"grass", {0.95, 1.0}},
+		{"rock", {0.9, 1.15}}, {"sand", {0.86, 1.25}}, {"water", {0.7, 1.3}},
+	};
+	double UphillSpeedPenalty = 1.8;
+	double MaxUphillPenalty = 0.65;
+	double DownhillSpeedPerGrade = 0.5;
+	double DownhillSpeedBonus = 0.12;
+	double UphillStamina = 2.0;
+	double MaxUphillEffort = 1.2;
+	double StrainFatiguePerSec = 0.5;
+	// Wind (m/s)
+	double WindMinSpeed = 3.0;
+	double WindMaxSpeed = 17.0;
+	double WindCalmStrength = 0.12;
+	double WindGustStrength = 0.6;
+	double WindGustPeriod = 9.0;
+	double WindDirectionDrift = 0.015;
+	double WindHeadwindMaxPenalty = 0.32;
+	double WindTailwindMaxBonus = 0.06;
+	double WindMaxEffort = 0.6;
+};
+
+// The six attributes and four skills, in a fixed order (save files and the network use the index).
+enum class Attr : uint8_t { Strength, Endurance, Agility, Reflexes, Stamina, Tactical, Count };
+enum class Skill : uint8_t { Melee, Marksmanship, Tactics, Fitness, Count };
+using Attributes = std::array<double, static_cast<size_t>(Attr::Count)>;
+using Skills = std::array<double, static_cast<size_t>(Skill::Count)>;
+
+const char* AttrKey(Attr A);
+const char* SkillKey(Skill S);
+bool SkillFromKey(const std::string& Key, Skill& Out);
+
+// One item definition (core/item_catalog.gd).
+struct ItemDef
+{
+	double Food = 0.0;
+	double Water = 0.0;
+	double WeightKg = 0.0;
+	bool bRaw = false;
+};
+const ItemDef* FindItem(const std::string& Id);
+
+// The persistent state of one character (core/character_data.gd), owned by the server.
+struct Character
+{
+	int LastBirthdayAge = 18;
+	Attributes Attrs{};
+	Skills Skl{};
+	double Xp = 0.0;
+	int Level = 1;
+	int FreePoints = 0;
+	double Health = 100.0;
+	double Fatigue = 0.0;
+	double Hunger = 100.0;  // 100 = fed
+	double Thirst = 100.0;  // 100 = hydrated
+	double FlaskMl = 0.0;
+	std::map<std::string, int> Supplies;
+	struct Practice
+	{
+		int Day = -1;
+		double Amount = 0.0;
+	};
+	std::map<std::string, Practice> Practices;
+	double Meals = 0.0;
+	double NightsSlept = 0.0;
+
+	double Attr(Wow::Attr A) const { return Attrs[static_cast<size_t>(A)]; }
+	double& Attr(Wow::Attr A) { return Attrs[static_cast<size_t>(A)]; }
+	double Skill(Wow::Skill S) const { return Skl[static_cast<size_t>(S)]; }
+	double& Skill(Wow::Skill S) { return Skl[static_cast<size_t>(S)]; }
+
+	// 0.35 Melee + 0.40 Marksmanship + 0.25 Tactics. A measure of training, not a win chance.
+	double CombatProficiency() const;
+};
+
+// The base everywhere, the creation points dealt out in attribute order (a valid spread).
+Attributes DefaultAttributes(const Balance& B);
+// A new character from valid inputs: full health, skills at the start value, starter supplies.
+Character NewCharacter(const Attributes& A, const Balance& B);
+
+// ---- Character creation ------------------------------------------------------------------
+namespace AttributeRules
+{
+	double TotalBudget(const Balance& B);
+	double FreePoints(const Attributes& A, const Balance& B);
+	bool CanAdjust(const Attributes& A, Attr Key, double Delta, const Balance& B);
+	// "" when valid, otherwise a localization key.
+	std::string Validate(const Attributes& A, const Balance& B);
+}
+
+namespace NameRules
+{
+	constexpr int MinLen = 2;
+	constexpr int MaxLen = 16;
+	// Trims spaces; `Utf8` in, UTF-8 out.
+	std::string Normalize(const std::string& Utf8);
+	// "" when acceptable, otherwise a localization key. Arabic and Latin letters, Arabic-Indic and
+	// Latin digits, space, "_" and "-"; at least one letter; no double spaces; no tatweel.
+	std::string Validate(const std::string& Utf8);
+}
+
+// ---- Progression and aging ---------------------------------------------------------------
+namespace Progression
+{
+	double XpForLevel(int Level, const Balance& B);
+	int AddXp(Character& C, double Amount, const Balance& B);
+	bool SpendPoint(Character& C, Attr Key, const Balance& B);
+	double PracticeMultiplier(const Character& C, const std::string& Activity, int Day, const Balance& B);
+	double GainFor(double Value, double Base, double Intensity, double Multiplier, double Cap, const Balance& B);
+	struct TrainResult
+	{
+		std::map<std::string, double> Gains;
+		int Levels = 0;
+	};
+	TrainResult Train(Character& C, const std::string& Activity, double Intensity, int Day, const Balance& B);
+	double PhysicalFactor(const Character& C, const Balance& B);
+	double WisdomBonus(const Character& C, const Balance& B);
+	void ApplyBirthday(Character& C, int NewAge, const Balance& B);
+}
+
+// ---- Needs -------------------------------------------------------------------------------
+namespace Needs
+{
+	void Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B);
+	double WaterRate(double Hour, const Balance& B);
+	bool IsNight(double Hour, const Balance& B);
+	void TickHealth(Character& C, double Dt, const Balance& B);
+	double StaminaFactor(const Character& C, const Balance& B);
+	double RegenFactor(const Character& C, const Balance& B);
+	void AddItem(Character& C, const std::string& Id, int Count = 1);
+	bool TakeItem(Character& C, const std::string& Id, int Count = 1);
+	struct EatResult
+	{
+		bool bOk = false;
+		std::string Error;
+		bool bSick = false;
+	};
+	EatResult Eat(Character& C, const std::string& Id, const Balance& B);
+	double DrinkFlask(Character& C, const Balance& B);
+	void DrinkFromSource(Character& C);
+	double RefillFlask(Character& C, const Balance& B);
+	bool CanSleep(const Character& C, double Hour, const Balance& B);
+	double HoursUntilWake(double Hour, const Balance& B);
+	void Sleep(Character& C, double Hours, const Balance& B);
+}
+
+// ---- Vitals ------------------------------------------------------------------------------
+struct Vitals
+{
+	double Stamina = 0.0;
+	double RegenCooldown = 0.0;
+
+	static double MaxStamina(const Character& C, const Balance& B);
+	static double MaxHealth(const Character& C, const Balance& B);
+	static double EnduranceFactor(const Character& C, const Balance& B);
+	static double FatigueRate(const Character& C, const Balance& B);
+	static double SprintCostFactor(const Character& C);
+	static double CarryCapacity(const Character& C, const Balance& B);
+	static double LoadKg(const Character& C);
+	static bool IsOverloaded(const Character& C, const Balance& B);
+	static double SpeedFactor(const Character& C, const Balance& B);
+	static double InjuryThreshold(const Character& C, const Balance& B);
+	static bool IsInjured(const Character& C, const Balance& B);
+	static double JumpFactor(const Character& C, const Balance& B);
+	static double StrikeTimeFactor(const Character& C, const Balance& B);
+
+	void Reset(const Character& C, const Balance& B);
+	bool Spend(Character& C, double Amount, const Balance& B);
+	bool Drain(Character& C, double Amount, const Balance& B);
+	void Strain(Character& C, double Effort, double Dt, const Balance& B);
+	void Tick(Character& C, double Dt, bool bResting, const Balance& B, double RegenScale = 1.0);
+
+private:
+	void Exert(Character& C, double Amount, const Balance& B);
+};
+
+// ---- Ground and wind ---------------------------------------------------------------------
+struct Vec2
+{
+	double X = 0.0;
+	double Y = 0.0;
+};
+// Horizontal movement direction: X east, Z south (as the Godot test bed; the Unreal adapter maps
+// its axes onto these).
+struct Vec3
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Z = 0.0;
+};
+
+namespace Terrain
+{
+	Balance::Surface Spec(const std::string& Surface, const Balance& B);
+	double Grade(const Vec3& MoveDir, const Vec3& FloorNormal);
+	double SpeedFactor(const std::string& Surface, double Grade, const Balance& B);
+	double Effort(const std::string& Surface, double Grade, const Balance& B);
+}
+
+// Deterministic: the same time gives the same wind, so server and clients agree without syncing.
+struct Wind
+{
+	double Time = 0.0;
+	double Seed = 0.37;
+
+	void Advance(double Dt);
+	void SetFixed(Vec2 BlowingTo);
+	void Release();
+	double Angle(const Balance& B) const;
+	double Gust(const Balance& B) const;
+	double Speed(const Balance& B) const;
+	Vec2 Vector(const Balance& B) const;
+
+	static double Along(const Vec3& MoveDir, Vec2 W);
+	static double Strength(Vec2 W, const Balance& B);
+	static double AlongStrength(const Vec3& MoveDir, Vec2 W, const Balance& B);
+	static double MoveFactor(const Vec3& MoveDir, Vec2 W, const Balance& B);
+	static double Effort(const Vec3& MoveDir, Vec2 W, const Balance& B);
+
+private:
+	bool bOverride = false;
+	Vec2 Fixed;
+};
+
+} // namespace Wow
