@@ -49,7 +49,8 @@ Lumen, Nanite, virtual shadow maps and TSR (the S.T.A.L.K.E.R. 2 look) need Dire
    - in the installer's "Individual components": a Windows 10/11 SDK and the MSVC v143 build tools.
 6. **For the phone (Android), later:**
    - Android Studio;
-   - from its SDK Manager: Android SDK Platform 34 and NDK r25b (the versions Epic names for UE 5.7; check the "Android development requirements" page for 5.7 before installing);
+   - Android Studio Koala (2024.1.2), with OpenJDK 21;
+   - from its SDK Manager: Android SDK Platform 35, Build-tools 35.0.1 and NDK r27c (27.2.12479018). These are Epic's versions for UE 5.7; the engine's own `SetupAndroid.bat` is the final word;
    - then run `SetupAndroid.bat` from `Engine/Extras/Android` in the engine folder.
 7. **Git, with Git LFS:** `git lfs install`, then clone `AhmedElashry20/world-of-warriors`. The `.uasset` and `.umap` files come through LFS.
 8. **Then:**
@@ -69,6 +70,7 @@ Lumen, Nanite, virtual shadow maps and TSR (the S.T.A.L.K.E.R. 2 look) need Dire
 - AWS g5.xlarge price: https://calculator.holori.com/aws/ec2/g5.xlarge/us-east-1
 - DCV at no extra cost on EC2: https://aws.amazon.com/marketplace/pp/prodview-3k22gxh7x7kdy
 - Azure NV36ads A10 v5 price: https://cloudprice.net/vm/Standard_NV36ads_A10_v5
+- Android requirements (UE 5.7: SDK 35, NDK r27c): https://dev.epicgames.com/documentation/unreal-engine/android-development-requirements-for-unreal-engine
 - Shadow offers: https://shadow.tech/us/shadowpc/offers/
 - Shadow countries: https://support.shadow.tech/hc/en-us/articles/33563634214161-Frequently-Asked-Questions-FAQ
 - Vagon, Paperspace prices: https://vagon.io/blog/best-cloud-pc-services
