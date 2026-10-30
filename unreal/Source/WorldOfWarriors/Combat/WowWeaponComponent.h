@@ -16,6 +16,7 @@
 
 class UDataTable;
 class AWowCharacter;
+class AWowThrowable;
 
 USTRUCT(BlueprintType)
 struct FWowWeaponState
@@ -70,6 +71,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	float MaxRewind = 0.25f;
 
+	// What a thrown grenade is in the world (a Blueprint child with the art; none: the C++ class).
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	TSubclassOf<AWowThrowable> ThrowableClass;
+
 	UFUNCTION(BlueprintPure, Category = "Wow")
 	const FWowWeaponState& GetState() const { return State; }
 
@@ -112,6 +117,8 @@ private:
 	// Server: the nearest thing a shot from `From` along `Dir` hits; returns its end point.
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data);
 	void PublishState();
+	// Server: a grenade leaves the hand, cooked for `Cooked` seconds.
+	void SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out);
 
 	TUniquePtr<Wow::Loadout> Loadout;
 	TArray<FName> RowNames;

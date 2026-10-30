@@ -1,5 +1,6 @@
 // Enemy AI rules (CLAUDE.md section 4): senses, the state machine, retreat by morale.
 #include "../Source/WorldOfWarriors/Rules/WowAi.h"
+#include "../Source/WorldOfWarriors/Rules/WowCombat.h"
 #include "harness.h"
 
 using namespace Wow;
@@ -193,4 +194,27 @@ TEST(ai_easier_enemies_react_slower)
 		return 99.0;
 	};
 	Check(FirstShot(0.5) > FirstShot(1.0) + 0.5, "a skill of 0.5 takes twice as long to open fire");
+}
+
+TEST(ai_blinded_by_a_stun_grenade)
+{
+	const Open O;
+	Brain B(6);
+	for (int K = 0; K < 20; ++K)
+	{
+		B.Think(0.1, Me, Eye, 0.0, 1.0, false, {At(0, -30, 7)}, {}, O);
+	}
+	Check(B.Mode == State::Combat, "fighting");
+	B.Blind(Throwables::FlashMax);
+	bool bFired = false;
+	for (int K = 0; K < 40; ++K)
+	{
+		bFired = bFired || B.Think(0.1, Me, Eye, 0.0, 1.0, false, {At(0, -30, 7)}, {}, O).bFire;
+	}
+	Check(!bFired && B.Mode == State::Search, "blinded: it stops firing and loses the player");
+	for (int K = 0; K < 10; ++K)
+	{
+		B.Think(0.1, Me, Eye, 0.0, 1.0, false, {At(0, -30, 7)}, {}, O);
+	}
+	Check(!B.IsBlind() && B.Mode == State::Combat, "its sight back, it sees the player again");
 }

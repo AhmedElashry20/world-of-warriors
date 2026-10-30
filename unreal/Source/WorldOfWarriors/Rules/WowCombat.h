@@ -317,6 +317,27 @@ struct GrenadeSim
 	bool Step(double Dt, const IRayWorld& World);
 };
 
+// ---- Smoke and stun grenades (the test bed's range.gd) ----------------------------------
+namespace Throwables
+{
+	enum Kind : int { Frag = 0, Smoke = 1, Flash = 2 };
+	constexpr double SmokeTime = 25.0;    // seconds a cloud stands
+	constexpr double SmokeRadius = 3.2;   // metres, once spread
+	constexpr double SmokeSpread = 2.5;   // seconds to spread to it
+	constexpr double SmokeHeight = 1.2;   // the cloud's middle over the ground
+	constexpr double FlashRange = 20.0;
+	constexpr double FlashMax = 4.5;      // seconds blinded at full strength
+
+	// The cloud's radius `Age` seconds after it went off (0 once it has cleared).
+	double SmokeRadiusAt(double Age);
+	// Whether the cloud (on the ground at `At`, `Age` seconds old) stands between A and B.
+	bool SmokeBlocks(const Vec3& At, double Age, const Vec3& A, const Vec3& B);
+	// How blinding a stun grenade at `At` is for eyes at `Eye` looking along `Forward`: 0 beyond
+	// FlashRange, up to 1 close and looking at it; looking away still takes a quarter. (The line
+	// of sight is the caller's to check.)
+	double FlashStrength(const Vec3& Eye, const Vec3& Forward, const Vec3& At);
+}
+
 // ---- The weapons a player carries -------------------------------------------------------
 struct LoadoutStepResult : WeaponStepResult
 {

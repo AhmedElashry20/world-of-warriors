@@ -741,3 +741,32 @@ TEST(dropping_from_the_backpack)
 	Check(Got.Kind == "kit" && L.Kits == 0, "a kit");
 	Check(L.Drop("pistol").Kind.empty(), "the pistol is kept");
 }
+
+// ---- Smoke and stun grenades (range.gd's numbers) -----------------------------------------
+
+TEST(smoke_cloud)
+{
+	using namespace Throwables;
+	Near(SmokeRadiusAt(0.0), SmokeRadius * 0.15, "a puff at first");
+	Near(SmokeRadiusAt(SmokeSpread), SmokeRadius, "spread after 2.5 s");
+	Check(SmokeRadiusAt(SmokeTime + 0.1) == 0.0, "gone after 25 s");
+	const Vec3 At{0, 0, -10};
+	const Vec3 Eye{0, 1.6, 0};
+	Check(SmokeBlocks(At, 5.0, Eye, {0, 1.3, -20}), "a cloud between two soldiers hides them from each other");
+	Check(!SmokeBlocks(At, 5.0, Eye, {6, 1.3, -10}), "a line passing 6 m to its side is clear");
+	Check(!SmokeBlocks(At, 5.0, Eye, {0, 1.3, -4}), "a target in front of the cloud is not behind it");
+	Check(!SmokeBlocks(At, 30.0, Eye, {0, 1.3, -20}), "a cleared cloud hides nothing");
+}
+
+TEST(stun_grenade_strength)
+{
+	using namespace Throwables;
+	const Vec3 Eye{0, 1.6, 0};
+	const Vec3 Ahead{0, 0, -1};
+	const double NearFacing = FlashStrength(Eye, Ahead, {0, 1.0, -3});
+	const double FarFacing = FlashStrength(Eye, Ahead, {0, 1.0, -15});
+	const double NearAway = FlashStrength(Eye, {0, 0, 1}, {0, 1.0, -3});
+	Check(NearFacing > 0.75 && FarFacing < NearFacing * 0.5, "nearer and facing it is worse");
+	Check(NearAway > 0.1 && NearAway < NearFacing * 0.4, "looking away still takes some");
+	Check(FlashStrength(Eye, Ahead, {0, 1.0, -25}) == 0.0, "out of range: nothing");
+}

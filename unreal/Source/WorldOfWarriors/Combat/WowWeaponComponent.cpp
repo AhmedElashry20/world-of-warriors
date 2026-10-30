@@ -1,6 +1,7 @@
 #include "Combat/WowWeaponComponent.h"
 
 #include "AI/WowBotController.h"
+#include "Combat/WowThrowable.h"
 #include "Core/WowConvert.h"
 #include "Data/WowWeaponRow.h"
 #include "Engine/DataTable.h"
@@ -187,7 +188,10 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& In, float DeltaSeconds
 			V->HealTo(static_cast<float>(Loadout->HealedTo));
 		}
 	}
-	// (Grenade throws, Out.Throw: the grenade actor is the next step; the count is already spent.)
+	if (Out.Throw >= 0.0)
+	{
+		SpawnThrow(In, Out);
+	}
 	PublishState();
 }
 
@@ -259,6 +263,29 @@ void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& E
 	for (const FVector& End : Ends)
 	{
 		OnShot.Broadcast(From, End);
+	}
+}
+
+void UWowWeaponComponent::SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out)
+{
+	AWowCharacter* S = Soldier();
+	if (!S)
+	{
+		return;
+	}
+	const int32 Kind = Out.bThrowFlash ? Wow::Throwables::Flash : (Out.bThrowSmoke ? Wow::Throwables::Smoke : Wow::Throwables::Frag);
+	// From the hand: a little ahead of and below the eye, with half the body's speed.
+	const FVector Look = WowConvert::DirToUnreal(Wow::Math::Direction(In.Yaw, In.Pitch));
+	const FVector From = S->EyeLocation() + Look * 40.0 - FVector(0, 0, 15.0);
+	const Wow::Vec3 V = Wow::GrenadeSim::ThrowVelocity(In.Yaw, In.Pitch, WowConvert::DirToRules(S->GetVelocity() / 100.0));
+	FActorSpawnParameters Params;
+	Params.Owner = S;
+	Params.Instigator = S;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	UClass* Class = ThrowableClass ? *ThrowableClass : AWowThrowable::StaticClass();
+	if (AWowThrowable* G = GetWorld()->SpawnActor<AWowThrowable>(Class, From, FRotator::ZeroRotator, Params))
+	{
+		G->Launch(Kind, WowConvert::DirToUnreal(V) * 100.0, Wow::GrenadeSim::Fuse - Out.Throw, S->GetController());
 	}
 }
 

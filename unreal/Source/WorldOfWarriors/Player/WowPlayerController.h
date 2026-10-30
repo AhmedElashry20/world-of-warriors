@@ -26,6 +26,13 @@ public:
 
 	virtual void PlayerTick(float DeltaTime) override;
 
+	// A stun grenade went off in view: the screen goes white, holds, then fades (the HUD draws it).
+	UFUNCTION(Client, Reliable)
+	void ClientFlash(float Strength, float Seconds);
+
+	// The white over the screen now, 0..1.
+	float FlashWhite() const;
+
 protected:
 	virtual void SetupInputComponent() override;
 
@@ -56,4 +63,7 @@ private:
 	uint32 HeldSinceTick = 0;
 	// The secondary weapon and the grenade kind are levels the player toggles.
 	bool bPistol = false;
+	float FlashStrength = 0.f;
+	float FlashFor = 0.f;
+	double FlashAt = -100.0;
 };

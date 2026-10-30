@@ -7,10 +7,12 @@
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/WowCharacter.h"
+#include "Player/WowPlayerController.h"
 #include "Styling/CoreStyle.h"
 #include "Survival/WowVitalsComponent.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -58,6 +60,12 @@ namespace
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::AmmoText)
 				]
+				// (Last, so drawn on top.) A stun grenade's white, over everything else.
+				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+				[
+					SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Visibility(EVisibility::HitTestInvisible)
+						.BorderBackgroundColor(this, &SWowHud::FlashColour)
+				]
 			];
 		}
 
@@ -72,6 +80,12 @@ namespace
 		{
 			APlayerController* PC = Owner.Get();
 			return PC && PC->GetWorld() ? PC->GetWorld()->GetGameState<AWowGameState>() : nullptr;
+		}
+
+		FSlateColor FlashColour() const
+		{
+			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+			return FSlateColor(FLinearColor(1.f, 1.f, 1.f, PC ? PC->FlashWhite() : 0.f));
 		}
 
 		FText HealthText() const

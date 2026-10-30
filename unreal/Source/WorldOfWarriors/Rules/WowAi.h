@@ -13,6 +13,7 @@
 
 #include "WowMath.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace Wow::Ai
@@ -114,6 +115,9 @@ public:
 	bool HearReport(const Vec3& At, const Vec3& Me);
 	void TakeDamage(double Amount, double MaxHealth, const Vec3& From);
 	void FriendDown(const Vec3& Where, const Vec3& Me);
+	// A stun grenade: sees nobody new and fires at nothing for `Seconds`.
+	void Blind(double Seconds) { BlindLeft = std::max(BlindLeft, Seconds); }
+	bool IsBlind() const { return BlindLeft > 0.0; }
 
 	// One decision. `Patrol`: places to walk between (empty: stand guard).
 	Intent Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, double HealthShare, bool bNight,
@@ -133,6 +137,7 @@ private:
 	double Wait = 0.0;
 	Vec3 RetreatTo;
 	Vec3 SearchAt;
+	double BlindLeft = 0.0;
 };
 
 } // namespace Wow::Ai

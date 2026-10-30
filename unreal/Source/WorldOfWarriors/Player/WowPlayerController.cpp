@@ -98,6 +98,25 @@ void AWowPlayerController::SetupInputComponent()
 	}
 }
 
+void AWowPlayerController::ClientFlash_Implementation(float Strength, float Seconds)
+{
+	FlashStrength = Strength;
+	FlashFor = Seconds;
+	FlashAt = GetWorld()->GetTimeSeconds();
+}
+
+float AWowPlayerController::FlashWhite() const
+{
+	// Held for the first third, then fading (the test bed's RangeHud.flash_white).
+	const double Since = GetWorld()->GetTimeSeconds() - FlashAt;
+	if (FlashFor <= 0.f || Since >= FlashFor)
+	{
+		return 0.f;
+	}
+	const double Hold = FlashFor / 3.0;
+	return static_cast<float>(Since < Hold ? FlashStrength : FlashStrength * (1.0 - (Since - Hold) / (FlashFor - Hold)));
+}
+
 void AWowPlayerController::OnMove(const FInputActionValue& Value)
 {
 	MoveValue = Value.Get<FVector2D>();

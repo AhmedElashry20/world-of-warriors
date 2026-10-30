@@ -1,0 +1,192 @@
+#include "Combat/WowThrowable.h"
+
+#include "AI/WowBotController.h"
+#include "Combat/WowSmokeSubsystem.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/WowConvert.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/WowGameMode.h"
+#include "Net/UnrealNetwork.h"
+#include "Player/WowCharacter.h"
+#include "Player/WowPlayerController.h"
+#include "Survival/WowVitalsComponent.h"
+
+namespace
+{
+	// The static world as the rules' grenade sees it.
+	class FGrenadeWorld final : public Wow::IRayWorld
+	{
+	public:
+		FGrenadeWorld(UWorld* InWorld, const AActor* InSelf) : World(InWorld), Self(InSelf) {}
+
+		virtual Wow::RayHit Ray(const Wow::Vec3& From, const Wow::Vec3& To) const override
+		{
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(WowGrenade), false, Self);
+			if (!World->LineTraceSingleByObjectType(Hit, WowConvert::ToUnreal(From), WowConvert::ToUnreal(To),
+					FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+			{
+				return {};
+			}
+			return {true, WowConvert::ToRules(Hit.ImpactPoint), WowConvert::DirToRules(Hit.ImpactNormal)};
+		}
+
+	private:
+		UWorld* World;
+		const AActor* Self;
+	};
+
+	bool ClearLine(UWorld* World, const FVector& A, const FVector& B, const AActor* Ignore)
+	{
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowBlastLine), false, Ignore);
+		return !World->LineTraceTestByObjectType(A, B, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
+	}
+}
+
+AWowThrowable::AWowThrowable()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	SetReplicateMovement(true);
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// The rules' grenade is a 5 cm ball; the art is set on a Blueprint child.
+	RootComponent = Body;
+}
+
+void AWowThrowable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AWowThrowable, Kind);
+}
+
+void AWowThrowable::Launch(int32 InKind, const FVector& Velocity, double FuseLeft, AController* InThrower)
+{
+	Kind = InKind;
+	Thrower = InThrower;
+	Sim.Position = WowConvert::ToRules(GetActorLocation());
+	Sim.Velocity = WowConvert::DirToRules(Velocity / 100.0);
+	Sim.FuseLeft = FuseLeft;
+	Sim.Gravity = FMath::Abs(GetWorld()->GetGravityZ()) / 100.0;
+	bFlying = true;
+	// Held for the whole fuse: it goes off in the hand.
+	if (FuseLeft <= 0.0)
+	{
+		Burst();
+	}
+}
+
+void AWowThrowable::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!HasAuthority() || !bFlying)
+	{
+		return;
+	}
+	const FGrenadeWorld World(GetWorld(), this);
+	const bool bGone = Sim.Step(DeltaSeconds, World);
+	SetActorLocation(WowConvert::ToUnreal(Sim.Position));
+	if (bGone)
+	{
+		Burst();
+	}
+}
+
+void AWowThrowable::Burst()
+{
+	bFlying = false;
+	const FVector Where = GetActorLocation();
+	switch (Kind)
+	{
+	case Wow::Throwables::Smoke:
+		if (UWowSmokeSubsystem* Smoke = GetWorld()->GetSubsystem<UWowSmokeSubsystem>())
+		{
+			Smoke->AddCloud(Where);
+		}
+		break;
+	case Wow::Throwables::Flash:
+		Stun(Where);
+		break;
+	default:
+		Blast(Where);
+		break;
+	}
+	MulticastBurst(Where);
+	// Every bot in earshot hears it.
+	for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
+	{
+		It->HearShot(Where);
+	}
+	SetActorHiddenInGame(true);
+	SetLifeSpan(Kind == Wow::Throwables::Smoke ? static_cast<float>(Wow::Throwables::SmokeTime) : 2.f);
+}
+
+void AWowThrowable::Blast(const FVector& Where)
+{
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	AController* By = Thrower.Get();
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* C = *It;
+		if (!C->IsAlive())
+		{
+			continue;
+		}
+		const FVector Chest = C->GetActorLocation();
+		const double Damage = Wow::GrenadeSim::DamageAt(FVector::Dist(Where, Chest) / 100.0);
+		// The thrower is hurt by his own grenade; teammates only with friendly fire on.
+		const bool bAllowed = !Mode || C->GetController() == By || Mode->CanDamage(By, C->GetController());
+		if (Damage > 0.0 && bAllowed && ClearLine(GetWorld(), Where + FVector(0, 0, 10), Chest, this))
+		{
+			if (UWowVitalsComponent* V = C->GetVitals())
+			{
+				V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")));
+			}
+		}
+	}
+}
+
+void AWowThrowable::Stun(const FVector& Where)
+{
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* C = *It;
+		if (!C->IsAlive() || !C->GetController())
+		{
+			continue;
+		}
+		const FVector Eye = C->EyeLocation();
+		const FVector Forward = C->GetController()->GetControlRotation().Vector();
+		const double Strength = Wow::Throwables::FlashStrength(WowConvert::ToRules(Eye), WowConvert::DirToRules(Forward), WowConvert::ToRules(Where));
+		if (Strength <= 0.0 || !ClearLine(GetWorld(), Where + FVector(0, 0, 10), Eye, this))
+		{
+			continue;
+		}
+		const double Seconds = Wow::Throwables::FlashMax * Strength;
+		if (AWowBotController* Bot = Cast<AWowBotController>(C->GetController()))
+		{
+			if (Bot->GetBrain())
+			{
+				Bot->GetBrain()->Blind(Seconds);
+			}
+		}
+		else if (AWowPlayerController* PC = Cast<AWowPlayerController>(C->GetController()))
+		{
+			PC->ClientFlash(static_cast<float>(Strength), static_cast<float>(Seconds));
+		}
+	}
+}
+
+void AWowThrowable::MulticastBurst_Implementation(FVector Where)
+{
+	if (!HasAuthority() && Kind == Wow::Throwables::Smoke)
+	{
+		// Clients keep the clouds too (their own view is hidden by them; the AI's is on the server).
+		if (UWowSmokeSubsystem* Smoke = GetWorld()->GetSubsystem<UWowSmokeSubsystem>())
+		{
+			Smoke->AddCloud(Where);
+		}
+	}
+	OnBurst.Broadcast(Kind, Where);
+}

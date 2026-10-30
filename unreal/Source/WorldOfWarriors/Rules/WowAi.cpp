@@ -142,6 +142,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 {
 	InState += Dt;
 	Morale = std::min(1.0, Morale + MoraleRecovery * Dt);
+	BlindLeft = std::max(0.0, BlindLeft - Dt);
 
 	// Perception: the nearest enemy in sight; else footsteps close enough to hear.
 	const Contact* Best = nullptr;
@@ -150,7 +151,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 	for (const Contact& C : Enemies)
 	{
 		const double D = (C.Position - Me).Length();
-		if (D < BestD && CanSee(Eye, Yaw, C, bNight, Mode == State::Combat && C.Id == Target, World))
+		if (BlindLeft <= 0.0 && D < BestD && CanSee(Eye, Yaw, C, bNight, Mode == State::Combat && C.Id == Target, World))
 		{
 			Best = &C;
 			BestD = D;
@@ -271,7 +272,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 			Out.MoveTo = Me + Vec3{Me.X - LastKnown.X, 0.0, Me.Z - LastKnown.Z}.Normalized() * 4.0;
 		}
 		// Fire in bursts once the reaction time has passed, a pause between for the recoil.
-		if (bVisible && Seen >= Reaction / std::max(Skill, 0.1))
+		if (bVisible && BlindLeft <= 0.0 && Seen >= Reaction / std::max(Skill, 0.1))
 		{
 			if (Pause > 0.0)
 			{

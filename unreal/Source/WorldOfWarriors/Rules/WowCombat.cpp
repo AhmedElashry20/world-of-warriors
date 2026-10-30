@@ -658,6 +658,44 @@ bool GrenadeSim::Step(double Dt, const IRayWorld& World)
 	return FuseLeft <= 0.0;
 }
 
+// ---- Smoke and stun grenades -------------------------------------------------------------
+
+double Throwables::SmokeRadiusAt(double Age)
+{
+	if (Age < 0.0 || Age > SmokeTime)
+	{
+		return 0.0;
+	}
+	return SmokeRadius * Math::Clamp(Age / SmokeSpread, 0.15, 1.0);
+}
+
+bool Throwables::SmokeBlocks(const Vec3& At, double Age, const Vec3& A, const Vec3& B)
+{
+	const double R = SmokeRadiusAt(Age);
+	if (R <= 0.0)
+	{
+		return false;
+	}
+	const Vec3 C = At + Vec3{0.0, SmokeHeight, 0.0};
+	// The point of the segment A-B nearest the cloud's middle.
+	const Vec3 Ab = B - A;
+	const double Len2 = Ab.Dot(Ab);
+	const double T = Len2 > 0.0 ? Math::Clamp((C - A).Dot(Ab) / Len2, 0.0, 1.0) : 0.0;
+	return (C - (A + Ab * T)).Length() < R;
+}
+
+double Throwables::FlashStrength(const Vec3& Eye, const Vec3& Forward, const Vec3& At)
+{
+	const Vec3 To = At - Eye;
+	const double D = To.Length();
+	if (D >= FlashRange)
+	{
+		return 0.0;
+	}
+	const double Facing = Forward.Normalized().Dot(To * (1.0 / std::max(D, 0.001)));
+	return std::pow(1.0 - D / FlashRange, 0.7) * Math::Lerp(0.25, 1.0, Math::Clamp((Facing + 0.2) / 1.2, 0.0, 1.0));
+}
+
 // ---- Loadout -----------------------------------------------------------------------------
 
 Loadout::Loadout(const std::vector<WeaponData>& Catalog)

@@ -5747,3 +5747,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the generators' `--check` modes: up to date.
 - **Review instead of a compiler:** an independent review against the UE 5.7 API found no definite compile errors and eleven likely or certain problems. All are fixed; `unreal/README.md` lists them.
 - **Not verified:** nothing has been through Unreal's build tool or editor. `unreal/README.md` has the first-run steps for the Windows machine.
+
+### Oct 30 — Cloud side: grenades in the world (Unreal)
+
+- **Rules** (`WowCombat`, `WowAi`):
+  - smoke clouds: the radius spreads, the cloud clears after 25 s, and a test says whether it stands between two points;
+  - stun strength by distance and facing (the test bed's numbers);
+  - a brain can be blinded: it sees nobody new and fires at nothing.
+  - Tests: "91 tests, 1494 checks, 0 failed" on all three builds.
+- **Unreal:**
+  - `AWowThrowable` is flown by the rules' grenade on the server (static-world traces) and goes off when the fuse runs out:
+    - frag: falloff damage to whoever has a clear line (armour takes its share; teammates only with friendly fire);
+    - smoke: a cloud kept in `UWowSmokeSubsystem`, which hides soldiers from the bots;
+    - stun: blinds the bots (their brain) and whitens players' screens (`ClientFlash`, drawn by the HUD).
+  - The weapon component throws when the loadout says a grenade left the hand, cooked as long as it was held.
+- Not compiled (no machine).

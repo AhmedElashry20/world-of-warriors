@@ -1,5 +1,6 @@
 #include "AI/WowBotController.h"
 
+#include "Combat/WowSmokeSubsystem.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -20,9 +21,16 @@ namespace
 
 		virtual bool Clear(const Wow::Vec3& From, const Wow::Vec3& To) const override
 		{
+			const FVector A = WowConvert::ToUnreal(From);
+			const FVector B = WowConvert::ToUnreal(To);
+			// Smoke hides as a wall does.
+			UWowSmokeSubsystem* Smoke = World->GetSubsystem<UWowSmokeSubsystem>();
+			if (Smoke && Smoke->Blocks(A, B))
+			{
+				return false;
+			}
 			FCollisionQueryParams Params(SCENE_QUERY_STAT(WowBotSight), false, Self);
-			return !World->LineTraceTestByObjectType(WowConvert::ToUnreal(From), WowConvert::ToUnreal(To),
-				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
+			return !World->LineTraceTestByObjectType(A, B, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
 		}
 
 	private:
