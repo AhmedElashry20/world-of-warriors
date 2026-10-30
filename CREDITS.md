@@ -112,3 +112,7 @@ effects (reload, hit markers, impacts, near-miss cracks) were made for World of 
 ## Plants
 
 - "Realistic HD Canary Island date palm (31/40)" (https://sketchfab.com/3d-models/realistic-hd-canary-island-date-palm-3140-622ffb9dc2904166a1b6f58de6cee854) by PlantCatalog (https://sketchfab.com/PlantCatalog), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Simplified for the game (fewer leaflets and triangles, smaller textures): `assets/models/nature/palm_date_01/`.
+
+## Vehicles
+
+- "Generic passenger car pack" (https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280 (https://sketchfab.com/comrade1280), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Its sedan and its pickup, each taken out on its own with smaller textures: `assets/vehicles/sedan_01/`, `assets/vehicles/pickup_01/`.
