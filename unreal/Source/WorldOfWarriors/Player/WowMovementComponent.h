@@ -13,6 +13,8 @@
 
 #include "WowMovementComponent.generated.h"
 
+class APhysicsVolume;
+
 UCLASS()
 class WORLDOFWARRIORS_API UWowMovementComponent : public UCharacterMovementComponent
 {
@@ -51,11 +53,13 @@ public:
 	virtual void PhysicsVolumeChanged(class APhysicsVolume* NewVolume) override;
 	// Metres of water over the ground under the body (0: none).
 	double WaterDepth() const;
+	double WaterDepthIn(const class APhysicsVolume* Volume) const;
 
 private:
 	// The last depth read and where (the engine asks often in a tick; a replay asks elsewhere).
 	mutable FVector DepthAt = FVector(TNumericLimits<double>::Max());
 	mutable double DepthCached = 0.0;
+	mutable TWeakObjectPtr<const APhysicsVolume> DepthVolume;
 
 public:
 

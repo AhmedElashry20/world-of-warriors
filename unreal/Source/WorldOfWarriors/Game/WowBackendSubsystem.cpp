@@ -67,6 +67,9 @@ void UWowBackendSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (FFileHelper::LoadFileToString(Saved, *OutboxFile()))
 	{
 		const bool bClean = Outbox.Load(TCHAR_TO_UTF8(*Saved), Now());
+		// Item changes saved by a run from before they had a lane of their own.
+		Outbox.MoveLanes("sup:", "char:", "items:");
+		Outbox.MoveLanes("gather:", "char:", "items:");
 		UE_LOG(LogWow, Log, TEXT("Backend: %d transactions from the last run%s"), PendingCount(), bClean ? TEXT("") : TEXT(" (some lines damaged)"));
 	}
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UWowBackendSubsystem::Tick), 0.25f);

@@ -514,6 +514,7 @@ bool AWowLifeGameMode::Leave(AController* C)
 {
 	AWowCharacter* Body = C ? C->GetPawn<AWowCharacter>() : nullptr;
 	const FString Key = KeyOf(C);
+	EndLinger(Key);  // an older one, should there be (before this body is kept: this one is newer)
 	KeepGear(C);
 	FKeep* K = Kept.Find(Key);
 	if (!Body || !K || !Body->IsAlive())
@@ -521,10 +522,55 @@ bool AWowLifeGameMode::Leave(AController* C)
 		return false;
 	}
 	K->bVitals = true;
-	EndLinger(Key);  // (an older one, should there be)
 	Lingering.Add(Key, FLinger{Body, GetWorld()->GetTimeSeconds() + LingerSeconds});
 	C->UnPossess();
+	// Unpossessed, it still falls, sinks and swims.
+	if (UCharacterMovementComponent* Move = Body->GetCharacterMovement())
+	{
+		Move->bRunPhysicsWithNoController = true;
+	}
 	return true;
+}
+
+AWowCharacter* AWowLifeGameMode::AnyBodyOf(const FString& Key) const
+{
+	if (AWowCharacter* Controlled = Cast<AWowCharacter>(BodyOf(Key)))
+	{
+		return Controlled;
+	}
+	const FLinger* L = Lingering.Find(Key);
+	return L ? L->Body.Get() : nullptr;
+}
+
+void AWowLifeGameMode::RestartPlayer(AController* NewPlayer)
+{
+	// Back while the body it left is still in the world: that body, where it stands, as it is (a
+	// reconnect is no way out of a fight, nor a trip home).
+	FLinger Left;
+	const FString Key = NewPlayer && !NewPlayer->GetPawn() ? KeyOf(NewPlayer) : FString();
+	if (!Key.IsEmpty() && Lingering.RemoveAndCopyValue(Key, Left))
+	{
+		AWowCharacter* Body = Left.Body.Get();
+		if (Body && Body->IsAlive() && !Body->GetController())
+		{
+			if (UCharacterMovementComponent* Move = Body->GetCharacterMovement())
+			{
+				Move->bRunPhysicsWithNoController = false;
+			}
+			NewPlayer->SetControlRotation(Body->GetActorRotation());
+			NewPlayer->Possess(Body);
+			if (FKeep* K = Kept.Find(Key))
+			{
+				K->bVitals = false;
+			}
+			return;
+		}
+		if (Body)
+		{
+			Body->Destroy();
+		}
+	}
+	Super::RestartPlayer(NewPlayer);
 }
 
 void AWowLifeGameMode::EndLinger(const FString& Key)
@@ -606,10 +652,15 @@ void AWowLifeGameMode::KeepBody(const FString& Key, const FString& CharacterId, 
 			K.Kit = L->Pack();
 		}
 	}
-	K.Supplies.Reset();
-	for (const auto& S : V->GetSheet().Supplies)
+	// The supplies only from a body that holds the backend's items (a guest's always): a body still
+	// waiting for them carries nothing real, and would wipe what was read.
+	if (K.CharacterId.IsEmpty() || (K.Synced.Get() == Body && !V->AreSuppliesLocked()))
 	{
-		K.Supplies.Add(UTF8_TO_TCHAR(S.first.c_str()), S.second);
+		K.Supplies.Reset();
+		for (const auto& S : V->GetSheet().Supplies)
+		{
+			K.Supplies.Add(UTF8_TO_TCHAR(S.first.c_str()), S.second);
+		}
 	}
 	K.FlaskMl = V->GetSheet().FlaskMl;
 	K.Vest = V->GetVest();
@@ -642,8 +693,10 @@ void AWowLifeGameMode::ApplyKeep(const FKeep& K, AWowCharacter* Soldier)
 	Sheet.FlaskMl = K.FlaskMl;
 	if (K.bVitals && K.Health > 0.0)
 	{
-		// Back from a logout: as it left (no free meal or healing by reconnecting).
-		Sheet.Health = FMath::Min(K.Health, Wow::Vitals::MaxHealth(Sheet, Soldier->Rules()));
+		// Back from a logout: as it left (no free meal or healing by reconnecting). The cap waits for
+		// the character's record (its Endurance; ApplyRecordMidPlay clamps once it is in).
+		const AWowPlayerState* PS = Soldier->GetPlayerState<AWowPlayerState>();
+		Sheet.Health = PS && PS->Record.IsSet() ? FMath::Min(K.Health, Wow::Vitals::MaxHealth(Sheet, Soldier->Rules())) : K.Health;
 		Sheet.Fatigue = K.Fatigue;
 		Sheet.Hunger = K.Hunger;
 		Sheet.Thirst = K.Thirst;
@@ -800,7 +853,7 @@ void AWowLifeGameMode::OnEntrySettled(const FString& Id, const FString& Lane, EW
 	K->Synced.Reset();
 	K->Written.Reset();
 	K->BaselineAt = 0.0;
-	if (const AWowCharacter* Body = Cast<AWowCharacter>(BodyOf(Key)))
+	if (const AWowCharacter* Body = AnyBodyOf(Key))
 	{
 		if (UWowVitalsComponent* V = Body->GetVitals())
 		{
@@ -853,14 +906,13 @@ void AWowLifeGameMode::ReadBaselines()
 			}
 			Keep->Written = Have;
 			Keep->BaselineAt = -1.0;
-			APawn* Body = BodyOf(Key);
-			AWowCharacter* Soldier = Cast<AWowCharacter>(Body);
+			AWowCharacter* Soldier = AnyBodyOf(Key);  // its player's, or the one it left behind
 			if (UWowVitalsComponent* V = Soldier && Soldier->IsAlive() ? Soldier->GetVitals() : nullptr)
 			{
 				V->GetSheet().Supplies = Have;
 				V->SetSuppliesLocked(false);
 				V->Changed();
-				Keep->Synced = Body;
+				Keep->Synced = Soldier;
 			}
 			Keep->Supplies.Reset();
 			for (const TPair<FString, int32>& I : Items.GetValue())

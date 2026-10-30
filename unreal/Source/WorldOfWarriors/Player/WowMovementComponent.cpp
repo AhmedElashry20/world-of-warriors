@@ -226,19 +226,19 @@ double UWowMovementComponent::HeightOverGround() const
 
 void UWowMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
 {
-	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
+	// Asleep: no crouch or prone (before Super crouches; the server replays the moves' flags: held
+	// to it). The jump is refused by AWowCharacter::CanJumpInternal_Implementation.
 	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
-	// Asleep: no hop, crouch or prone either (the server replays the moves' flags: held to it).
 	if (Wc && Wc->IsAsleep())
 	{
-		CharacterOwner->bPressedJump = false;
 		bWantsToCrouch = false;
 		bWantsToProne = false;
 	}
+	Super::UpdateCharacterStateBeforeMovement(DeltaSeconds);
 	bDropJump = CharacterOwner && CharacterOwner->bPressedJump;
 	// Wading deeper or coming out within one water volume: the depth decides (on the owner and in
 	// the server's replay alike, from the position).
-	if (MovementMode == MOVE_Walking && CanEverSwim() && IsInWater())
+	if ((MovementMode == MOVE_Walking || MovementMode == MOVE_Falling) && CanEverSwim() && IsInWater())
 	{
 		SetMovementMode(MOVE_Swimming);
 	}
@@ -250,7 +250,11 @@ void UWowMovementComponent::UpdateCharacterStateBeforeMovement(float DeltaSecond
 
 double UWowMovementComponent::WaterDepth() const
 {
-	const APhysicsVolume* Volume = GetPhysicsVolume();
+	return WaterDepthIn(GetPhysicsVolume());
+}
+
+double UWowMovementComponent::WaterDepthIn(const APhysicsVolume* Volume) const
+{
 	if (!Volume || !Volume->bWaterVolume || !UpdatedComponent || !CharacterOwner)
 	{
 		return 0.0;
@@ -258,16 +262,18 @@ double UWowMovementComponent::WaterDepth() const
 	// The water's surface: the top of the volume's bounds.
 	const double Surface = Volume->GetComponentsBoundingBox(true).Max.Z;
 	const FVector Here = UpdatedComponent->GetComponentLocation();
-	if (Here.Equals(DepthAt, 1.0))
+	if (Here.Equals(DepthAt, 1.0) && DepthVolume.Get() == Volume)
 	{
 		return DepthCached;
 	}
 	DepthAt = Here;
+	DepthVolume = Volume;
 	const float Half = CharacterOwner->GetCapsuleComponent() ? CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
 	const FVector Feet = Here - FVector(0.0, 0.0, Half);
 	// The ground under the body (the bed of the river, the sea floor), up to 20 m down.
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowWaterDepth), false, CharacterOwner);
+	Params.AddIgnoredActor(Volume);  // the water itself is not the bed
 	const double Floor = GetWorld()->LineTraceSingleByObjectType(Hit, Feet + FVector(0.0, 0.0, 50.0), Feet - FVector(0.0, 0.0, 2000.0),
 							 FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params)
 		? Hit.ImpactPoint.Z
@@ -290,7 +296,10 @@ bool UWowMovementComponent::IsInWater() const
 void UWowMovementComponent::PhysicsVolumeChanged(APhysicsVolume* NewVolume)
 {
 	// Into water too shallow to swim: walked through (the engine would start swimming at once).
-	if (NewVolume && NewVolume->bWaterVolume && !IsInWater())
+	// (The new volume is passed in: the component may not have taken it yet.)
+	static const Wow::Balance Defaults;
+	const AWowCharacter* Wc = Cast<AWowCharacter>(CharacterOwner);
+	if (NewVolume && NewVolume->bWaterVolume && !Wow::Life::IsDeep(WaterDepthIn(NewVolume), Wc ? Wc->Rules() : Defaults))
 	{
 		return;
 	}

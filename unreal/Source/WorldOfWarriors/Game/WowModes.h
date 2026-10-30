@@ -122,6 +122,7 @@ public:
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual void OnBodyKilled(AWowCharacter* Body, AController* Killer) override;
 	// Anyone can hurt anyone (no teams in the world), once play is on.
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
@@ -184,6 +185,8 @@ private:
 	TMap<FString, FLinger> Lingering;
 	void KeepBody(const FString& Key, const FString& CharacterId, const AWowCharacter* Body);
 	void EndLinger(const FString& Key);
+	// The character's body: its player's, else the one a logout left behind.
+	AWowCharacter* AnyBodyOf(const FString& Key) const;
 	// The keep key of an outbox lane ("char:<id>" and "items:<id>" are both the character's).
 	static FString KeyOfLane(const FString& Lane);
 	static FString ItemsLane(const FString& CharacterId) { return TEXT("items:") + CharacterId; }

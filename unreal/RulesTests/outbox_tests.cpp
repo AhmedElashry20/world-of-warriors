@@ -134,3 +134,23 @@ TEST(outbox_dead_letters_and_drop)
 	Outbox Back;
 	Check(Back.Load(Saved, 0.0) && Back.HasLane("char:b"), "lanes kept through a restart");
 }
+
+TEST(outbox_move_lanes)
+{
+	Outbox O;
+	O.Add("sup:1", "{}", 0.0, "", "char:a");
+	O.Add("xp:1", "{}", 0.0, "/x", "char:a");
+	O.Add("sup:2", "{}", 0.0, "", "char:a");
+	O.Add("sup:3", "{}", 0.0, "", "char:b");
+	Check(O.MoveLanes("sup:", "char:", "items:") == 3, "every supply change moves");
+	Check(O.HasLane("items:a") && O.HasLane("items:b") && O.HasLane("char:a") && !O.HasLane("char:b"), "the money and XP stay");
+	const auto D = O.Due(1.0, 8);
+	bool bFirst = false;
+	for (const auto& P : D)
+	{
+		bFirst = bFirst || (P.Id == "sup:1" && P.Lane == "items:a");
+		Check(P.Id != "sup:2", "order kept in the new lane: sup:2 waits for sup:1");
+	}
+	Check(bFirst, "the oldest of the new lane goes first");
+	Check(O.MoveLanes("sup:", "char:", "items:") == 0, "nothing left to move");
+}

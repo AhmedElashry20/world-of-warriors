@@ -81,6 +81,20 @@ int Outbox::DropLane(const std::string& Lane, const std::string& Prefix)
 	return static_cast<int>(Before - Queue.size());
 }
 
+int Outbox::MoveLanes(const std::string& IdPrefix, const std::string& FromPrefix, const std::string& ToPrefix)
+{
+	int N = 0;
+	for (Pending& P : Queue)
+	{
+		if (!P.bInFlight && P.Id.compare(0, IdPrefix.size(), IdPrefix) == 0 && P.Lane.compare(0, FromPrefix.size(), FromPrefix) == 0)
+		{
+			P.Lane = ToPrefix + P.Lane.substr(FromPrefix.size());
+			++N;
+		}
+	}
+	return N;
+}
+
 std::vector<Pending> Outbox::TakeDead()
 {
 	std::vector<Pending> Out;

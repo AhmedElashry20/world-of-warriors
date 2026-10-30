@@ -211,6 +211,11 @@ bool AWowCharacter::IsAsleep() const
 	return Vitals && Vitals->IsSleeping();
 }
 
+bool AWowCharacter::CanJumpInternal_Implementation() const
+{
+	return !IsAsleep() && Super::CanJumpInternal_Implementation();
+}
+
 bool AWowCharacter::HandsBusy() const
 {
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());

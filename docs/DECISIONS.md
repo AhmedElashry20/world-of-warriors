@@ -345,3 +345,11 @@ The single-player test bed sleeps by moving the world's clock to the morning. In
 - The world's calendar keeps going for everyone.
 
 The numbers are in the balance data asset, to be tuned once it is played.
+
+## 2026-10-30 — Logging out of the shared world (Life mode, Unreal)
+
+A logout must not be a way out of a fight, of thirst or of a long walk. Decision:
+- The body stays in the world for 30 s (`LingerSeconds`), uncontrolled and killable. Killed meanwhile, it is an ordinary death: the 20% money penalty, and the player comes back evacuated.
+- Reconnecting within that time takes the same body back, where it stands, as it is.
+- After that, the body goes; its health, hunger, thirst, fatigue and gear are kept and given to the next body (at the base).
+- **Known limit:** this state lives in the memory of the server the player left. Joining another Life server, or the server restarting, gives the starting state (the items are still the backend's). Moving the body's state to the backend comes with the character save (a later milestone).

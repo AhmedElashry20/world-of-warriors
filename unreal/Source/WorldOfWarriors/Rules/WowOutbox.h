@@ -58,6 +58,9 @@ public:
 	// Drops the entries of `Lane` whose id starts with `Prefix` and are not in flight (a resync
 	// replaces them); how many.
 	int DropLane(const std::string& Lane, const std::string& Prefix);
+	// Moves the entries whose id starts with `IdPrefix` from lanes starting `FromPrefix` to the same
+	// lane under `ToPrefix` (an older run's lanes, renamed), keeping their order; how many.
+	int MoveLanes(const std::string& IdPrefix, const std::string& FromPrefix, const std::string& ToPrefix);
 	// The entries given up since last asked.
 	std::vector<Pending> TakeDead();
 

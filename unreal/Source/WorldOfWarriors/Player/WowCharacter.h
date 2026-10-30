@@ -43,6 +43,8 @@ public:
 	// No weapon in the hands: from the plane to the ground, in deep water, asleep.
 	bool HandsBusy() const;
 	bool IsAsleep() const;
+	// No jump while asleep (on the server too, whatever a client's move says).
+	virtual bool CanJumpInternal_Implementation() const override;
 
 	// The body's speed factor (fatigue, injury, age, load), from the server.
 	float GetSpeedFactor() const { return SpeedFactor; }
