@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace Wow
 {
@@ -171,6 +172,8 @@ struct Character
 	double Thirst = 100.0;  // 100 = hydrated
 	double FlaskMl = 0.0;
 	std::map<std::string, int> Supplies;
+	// Gear carried (item ids), counted in the load.
+	std::vector<std::string> Inventory;
 	struct Practice
 	{
 		int Day = -1;
