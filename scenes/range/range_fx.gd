@@ -564,6 +564,7 @@ func step(at: Vector3, hard: bool, volume_db: float, indoor := false) -> void:
 	_step_i = (_step_i + 1) % _steps.size()
 	v.stream = s
 	v.global_position = at
+	_through_walls(v, at)
 	v.volume_db = volume_db
 	v.pitch_scale = randf_range(0.92, 1.08)
 	v.play()
@@ -619,9 +620,31 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 	played[kind] = played.get(kind, 0) + 1
 	v.stream = s
 	v.global_position = at
+	_through_walls(v, at)
 	v.volume_db = volume_db
 	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
+
+
+## Heard through a wall (the owner wants PUBG's and Call of Duty's sound: a shot or a step behind a
+## wall comes muffled, so one knows it is behind the wall and not in the open): `v` goes through
+## the Muffled bus when something solid stands between the listener and `at`, else straight to SFX.
+func _through_walls(v: AudioStreamPlayer3D, at: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	v.bus = AudioSetup.MUFFLED if cam and occluded(get_world_3d().direct_space_state, cam.global_position, at) else AudioSetup.SFX
+	if v.bus == AudioSetup.MUFFLED:
+		played["muffled"] = played.get("muffled", 0) + 1
+
+
+## Whether the world (layer 1: buildings, walls, cars; not people) stands between `ear` and a sound
+## at `at` (its source taken a little up from the ground, as a step's or a muzzle's is).
+static func occluded(space: PhysicsDirectSpaceState3D, ear: Vector3, at: Vector3) -> bool:
+	var from := at + Vector3.UP * 0.4
+	if ear.distance_to(from) < 1.0:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(ear, from, 1)
+	var hit := space.intersect_ray(q)
+	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(from) > 0.6
 
 
 func _process(dt: float) -> void:

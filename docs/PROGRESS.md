@@ -5566,3 +5566,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - the same each burst, each weapon its own;
   - two bursts of 12 end within the jitter of each other.
 - Tests: unit 171/0 (one new), FIRE MODE 11/0, BOT 9/0, NET 73/0, OP 48/0, MATCH 32/0, CITY 258/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS. DOM 6/7 once (the known flaky "enemy bots take a flag on their own"); run again alone three times: 7/0 each.
+
+### Oct 30 — Sounds behind walls come muffled
+
+- **Toward PUBG's and Call of Duty's sound:** a shot or a footstep behind a wall comes through muffled, so one knows it is behind the wall and not in the open. Before, it sounded the same as one in the open, only its direction and distance told.
+- **A `Muffled` audio bus** (`AudioSetup.MUFFLED`): a low-pass at 900 Hz (`MUFFLED_CUTOFF`), 7 dB down (`MUFFLED_DB`), then into SFX, so the room's reverb still applies.
+- **`RangeFx.occluded(space, ear, at)`:** a ray from the listener to the sound, its source taken 0.4 m up, on layer 1 (buildings, walls, cars; not people). Within 1 m, never.
+- **`_through_walls`:** each 3D gunshot, impact and footstep goes through Muffled when occluded, else SFX. `played["muffled"]` counts them.
+- **Live (`tools/wall_sound_check.gd`, `--wow-wall-sound-check`), Riyadh's main street:**
+  - a shot and a step in the open 23 m ahead: SFX;
+  - behind the first building the view meets (50 m): Muffled.
+- `test_audio`: 7 buses; the muffled one is a low-pass into SFX.
+- Tests: unit 171/0, NET 73/0, OP 48/0, MATCH 32/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

@@ -226,6 +226,10 @@ func _ready() -> void:
 			var ride: Node = load("res://tools/ride_shot.gd").new()
 			ride.name = "RideShot"
 			add_child.call_deferred(ride)
+		if cli.has("wall-sound-check"):
+			var ws: Node = load("res://tools/wall_sound_check.gd").new()
+			ws.name = "WallSoundCheck"
+			add_child.call_deferred(ws)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

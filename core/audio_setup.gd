@@ -8,6 +8,7 @@ extends RefCounted
 ##   UI        hit markers and menu sounds, untouched by the room
 ##   Music     the lobby's, the loading screen's and the plane's music (GameState.play_music)
 ##   Voice     the other players' voices (voice chat: Voice), untouched by the room
+##   Muffled   a world sound heard through a wall (RangeFx.occluded): a low-pass, then into SFX
 ## Volumes per bus come from Settings.
 
 const SFX := "SFX"
@@ -15,6 +16,10 @@ const AMBIENCE := "Ambience"
 const UI := "UI"
 const MUSIC := "Music"
 const VOICE := "Voice"
+const MUFFLED := "Muffled"
+## The low-pass a wall puts on a sound behind it, and how much quieter it is.
+const MUFFLED_CUTOFF := 900.0
+const MUFFLED_DB := -7.0
 ## Effect slots (by index on their bus).
 const SFX_REVERB := 0
 const AMBIENCE_LOWPASS := 0
@@ -43,6 +48,16 @@ static func ensure() -> void:
 	var lowpass := AudioEffectLowPassFilter.new()
 	lowpass.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(AMBIENCE), lowpass)
+	# Through a wall: muffled, then into SFX (its room as everything else's).
+	AudioServer.add_bus()
+	var m := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(m, MUFFLED)
+	AudioServer.set_bus_send(m, SFX)
+	AudioServer.set_bus_volume_db(m, MUFFLED_DB)
+	var wall := AudioEffectLowPassFilter.new()
+	wall.cutoff_hz = MUFFLED_CUTOFF
+	wall.resonance = 0.4
+	AudioServer.add_bus_effect(m, wall)
 
 
 ## How the room sounds: 0 open air, 1 inside a house (reverb, ambience muffled); a covered souq
