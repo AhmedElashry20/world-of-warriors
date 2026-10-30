@@ -137,6 +137,18 @@ def test_economy_over_http(client):
     assert client.get(f"/v1/accounts/{acc}").json() == {"id": acc, "balance": 300, "items": {}}
 
 
+def test_numbers_as_unreal_sends_them(client):
+    # Unreal's JSON writer sends whole numbers as 300.0: taken as whole numbers; a real fraction is not.
+    _, r = create_character(client, name="Nasser")
+    acc = r.json()["account"]
+    ok = client.post("/v1/economy/transactions", json={"id": "f1", "kind": "reward", "entries": [{"account": acc, "money": 300.0}]})
+    assert ok.status_code == 200 and client.get(f"/v1/accounts/{acc}").json()["balance"] == 300
+    half = client.post("/v1/economy/transactions", json={"id": "f2", "kind": "reward", "entries": [{"account": acc, "money": 0.5}]})
+    assert half.status_code == 422
+    flag = client.post("/v1/economy/transactions", json={"id": "f3", "kind": "reward", "entries": [{"account": acc, "money": True}]})
+    assert flag.status_code == 422
+
+
 def test_request_limits(client):
     assert client.post("/v1/players", content=b"{" + b" " * (70 * 1024) + b"}",
                        headers={"content-type": "application/json"}).status_code == 413

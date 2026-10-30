@@ -1,0 +1,65 @@
+// The game server's outbox to the backend: nothing sent twice at once, retries back off, refusals
+// are not retried, a restart loses nothing.
+#include "../Source/WorldOfWarriors/Rules/WowOutbox.h"
+#include "harness.h"
+
+using namespace Wow::Backend;
+
+TEST(outbox_queue_and_dedupe)
+{
+	Outbox O;
+	Check(O.Add("match:eu1:7:c1", "{\"a\":1}", 0.0), "queued");
+	Check(!O.Add("match:eu1:7:c1", "{\"a\":1}", 0.0), "the same id is not queued twice");
+	auto Due = O.Due(0.0, 10);
+	Check(Due.size() == 1 && Due[0].Attempts == 1, "due at once, first attempt");
+	Check(O.Due(0.0, 10).empty(), "in flight: not handed out again");
+	O.Succeeded("match:eu1:7:c1");
+	Check(O.Size() == 0, "done: gone");
+	Check(!O.Add("match:eu1:7:c1", "{\"a\":1}", 5.0), "and not queued again (the match end replayed)");
+}
+
+TEST(outbox_backoff_exact)
+{
+	Outbox O;
+	O.Add("t", "{}", 0.0);
+	O.Due(0.0, 1);
+	O.Failed("t", 0.0);
+	Check(O.Due(0.9, 1).empty() && O.Due(1.0, 1).size() == 1, "first retry after 1 s");
+	O.Failed("t", 1.0);
+	Check(O.Due(2.9, 1).empty() && O.Due(3.0, 1).size() == 1, "then 2 s");
+	O.Failed("t", 3.0);
+	Check(O.Due(6.9, 1).empty() && O.Due(7.0, 1).size() == 1, "then 4 s");
+	for (int K = 0; K < 10; ++K)
+	{
+		O.Failed("t", 100.0);
+		O.Due(1000.0, 1);
+	}
+	O.Failed("t", 2000.0);
+	Check(O.Due(2000.0 + Outbox::MaxDelay - 0.1, 1).empty() && O.Due(2000.0 + Outbox::MaxDelay, 1).size() == 1, "never more than a minute");
+}
+
+TEST(outbox_refused_not_retried)
+{
+	Outbox O;
+	O.Add("bad", "{}", 0.0);
+	O.Due(0.0, 1);
+	O.Refused("bad");
+	Check(O.Size() == 0 && !O.Add("bad", "{}", 1.0), "a refusal is dropped and not queued again");
+}
+
+TEST(outbox_save_and_load)
+{
+	Outbox O;
+	O.Add("a\tb", "{\"reason\":\"line1\\nline2\"}", 0.0);
+	O.Add("c", "{\"x\":\"tab\there\"}", 0.0);
+	O.Due(0.0, 1);  // one in flight when the server stops: still pending
+	const std::string Saved = O.Save();
+	Outbox Back;
+	Check(Back.Load(Saved, 100.0), "loads");
+	Check(Back.Size() == 2 && Back.Has("a\tb") && Back.Has("c"), "both back, ids with tabs intact");
+	auto Due = Back.Due(100.0, 10);
+	Check(Due.size() == 2 && Due[0].Body == "{\"reason\":\"line1\\nline2\"}" && Due[1].Body == "{\"x\":\"tab\there\"}", "bodies intact");
+	Check(Due[0].Attempts == 2, "the attempt count kept");
+	Outbox Damaged;
+	Check(!Damaged.Load("no tabs here\n" + Saved, 0.0) && Damaged.Size() == 2, "a damaged line is reported, the good ones kept");
+}

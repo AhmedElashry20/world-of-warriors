@@ -55,10 +55,17 @@ cmake --build build/rules
 build/rules/wow_rules_tests
 ```
 
+## The game server and the backend
+
+A server records what lasts through `backend/` when these are set in its environment (never in the build):
+`WOW_BACKEND_URL` (for example `https://api.example/v1`) and `WOW_SERVICE_TOKEN`.
+- At the end of a match each player with a character gets the match's money (one reward per match and character: the event id `match:<server>:<round>:<character>`) and experience (the character saved over the version it read).
+- Money goes through an outbox (`Rules/WowOutbox`, tested). It is retried with back-off, refusals are logged and not retried, and anything still pending is saved to `Saved/WowOutbox.txt` on shutdown and sent after a restart.
+- Development builds only: a player joins as a character with `?wow_char=<character id>` in the join options. A shipping server must take the character from the identity service's verified sign-in (not wired yet); it never trusts a client's word for it.
+
 ## Not done yet
 
-- Grenade actors (the rules' grenade is ready; the throw is counted, nothing flies yet), weapon
-  pick-ups and loot containers in the world, the recoil kick on the camera, sounds and effects.
-- The combat operation mode (shrinking zone), Domination and Hardpoint game modes (the rules exist).
-- Saving characters and money through the backend (`backend/`), sign-in through the identity service.
+- Sign-in through the identity service (Epic Online Services or equivalent) on the server.
+- The Hardpoint game mode (the rules exist), the parachute drop of the combat operation, bots throwing grenades.
+- The recoil kick on the camera, sounds and effects (they hang on the events already there: shots, bursts, pickups).
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

@@ -59,6 +59,8 @@ public:
 	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
+	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 
 protected:
 	// The modes' own parts (the combat operation, Domination): whether a fallen soldier comes
@@ -78,6 +80,11 @@ protected:
 private:
 	void BalanceBots();
 	void OnPhaseStarted(int32 Phase);
+	// Results: each player's match money and experience to the backend (once per match).
+	void RecordResults();
+
+	// This server process, in the ids of what it records (so two servers' matches never collide).
+	FString ServerTag;
 
 	int32 NextPlayerId = 1;
 	int32 NextBotId = -1;

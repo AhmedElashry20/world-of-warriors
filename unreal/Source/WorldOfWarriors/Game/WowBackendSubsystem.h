@@ -1,0 +1,69 @@
+// The game server's link to the backend (backend/: the API v1). Only dedicated or listen servers
+// use it; game clients never talk to the backend.
+//   WOW_BACKEND_URL     e.g. https://api.example/v1   (from the environment, never in the build)
+//   WOW_SERVICE_TOKEN   the service token              (from the environment / secret manager)
+// Without them it does nothing (a local test match keeps working).
+// Economy transactions go through an outbox (the rules' Wow::Backend::Outbox): sent until the
+// backend has them, retried with back-off, saved on shutdown and reloaded at start, never doubled
+// (each carries its unique id).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Rules/WowOutbox.h"
+#include "Rules/WowRules.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+
+#include "WowBackendSubsystem.generated.h"
+
+// A character as the backend keeps it.
+struct FWowCharacterRecord
+{
+	FString Id;
+	FString Name;
+	Wow::Character Sheet;
+	int32 Version = 0;
+};
+
+DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
+DECLARE_DELEGATE_OneParam(FWowSaved, bool);
+
+UCLASS()
+class WORLDOFWARRIORS_API UWowBackendSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	bool IsEnabled() const { return !BaseUrl.IsEmpty() && !Token.IsEmpty(); }
+
+	// Queues one economy transaction (its JSON, the backend's format) to be sent until the backend
+	// has it. False when that id is already queued or done.
+	bool QueueTransaction(const FString& Id, const FString& JsonBody);
+
+	// A reward of money (and the event id that keeps it from being paid twice).
+	bool QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason);
+
+	void LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done);
+	// Saves level, xp, attributes and skills over `Version`; false on a stale version.
+	void SaveCharacter(const FWowCharacterRecord& Record, FWowSaved Done);
+
+	int32 PendingCount() const { return static_cast<int32>(Outbox.Size()); }
+
+private:
+	bool Tick(float DeltaSeconds);
+	void Send(const Wow::Backend::Pending& P);
+	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request(const FString& Verb, const FString& Path) const;
+	FString OutboxFile() const;
+	double Now() const;
+
+	FString BaseUrl;
+	FString Token;
+	Wow::Backend::Outbox Outbox;
+	FTSTicker::FDelegateHandle TickHandle;
+	int32 InFlight = 0;
+	static constexpr int32 MaxInFlight = 8;
+};

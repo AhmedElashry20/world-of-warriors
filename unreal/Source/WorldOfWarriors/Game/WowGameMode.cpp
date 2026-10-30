@@ -1,7 +1,11 @@
 #include "Game/WowGameMode.h"
 
 #include "AI/WowBotController.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Game/WowBackendSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Survival/WowVitalsComponent.h"
 #include "EngineUtils.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerStart.h"
@@ -34,6 +38,103 @@ void AWowGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	R.RespawnTime = RespawnTime;
 	R.bFriendlyFire = bFriendlyFire;
 	Match = MakeUnique<Wow::TeamMatch>(R);
+	ServerTag = FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(8).ToLower();
+}
+
+FString AWowGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
+{
+	const FString Error = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
+#if !UE_BUILD_SHIPPING
+	// Development only: the character to play is named in the join options (?wow_char=<id>).
+	// A shipping server takes it from the identity service's verified token instead (not wired
+	// yet: CLAUDE.md section 5), never from what a client says.
+	AWowPlayerState* PS = StateOf(NewPlayerController);
+	const FString Char = UGameplayStatics::ParseOption(Options, TEXT("wow_char"));
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (PS && !Char.IsEmpty() && Backend && Backend->IsEnabled())
+	{
+		PS->CharacterId = Char;
+		TWeakObjectPtr<AWowPlayerState> Weak(PS);
+		Backend->LoadCharacter(Char, FWowCharacterLoaded::CreateWeakLambda(this, [this, Weak](const TOptional<FWowCharacterRecord>& Rec) {
+			AWowPlayerState* State = Weak.Get();
+			if (!State || !Rec.IsSet())
+			{
+				UE_LOG(LogWow, Warning, TEXT("Backend: character not loaded; playing as a guest"));
+				return;
+			}
+			State->Record = Rec;
+			State->SetPlayerName(Rec->Name);
+			// The body already in the world takes the sheet at once.
+			if (AController* C = Cast<AController>(State->GetOwner()))
+			{
+				if (APawn* P = C->GetPawn())
+				{
+					SetPlayerDefaults(P);
+				}
+			}
+		}));
+	}
+#endif
+	return Error;
+}
+
+void AWowGameMode::SetPlayerDefaults(APawn* PlayerPawn)
+{
+	Super::SetPlayerDefaults(PlayerPawn);
+	const AWowPlayerState* PS = PlayerPawn ? PlayerPawn->GetPlayerState<AWowPlayerState>() : nullptr;
+	AWowCharacter* Soldier = Cast<AWowCharacter>(PlayerPawn);
+	if (!PS || !PS->Record.IsSet() || !Soldier || !Soldier->GetVitals())
+	{
+		return;
+	}
+	// The character's own body: attributes, skills, level; full health and supplies for this life.
+	Wow::Character Sheet = Wow::NewCharacter(PS->Record->Sheet.Attrs, Soldier->Rules());
+	Sheet.Skl = PS->Record->Sheet.Skl;
+	Sheet.Level = PS->Record->Sheet.Level;
+	Sheet.Xp = PS->Record->Sheet.Xp;
+	Soldier->GetVitals()->SetCharacter(Sheet);
+}
+
+void AWowGameMode::RecordResults()
+{
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!Backend || !Backend->IsEnabled() || !Match)
+	{
+		return;
+	}
+	const Wow::Balance Rules;
+	for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
+	{
+		AWowPlayerState* PS = StateOf(Pair.Value.Get());
+		const auto Stats = Match->PlayerStats.find(Pair.Key);
+		if (!PS || Pair.Key <= 0 || !PS->Record.IsSet() || Stats == Match->PlayerStats.end())
+		{
+			continue;
+		}
+		const int32 Xp = Wow::TeamMatch::MatchXp(Stats->second.Score, Match->Winner, Match->TeamFor(Pair.Key));
+		// Money: as much as the experience, paid once per match and character (the event id).
+		const FString EventId = FString::Printf(TEXT("match:%s:%d:%s"), *ServerTag, Match->Round, *PS->Record->Id);
+		Backend->QueueReward(EventId, TEXT("char:") + PS->Record->Id, Xp, FString::Printf(TEXT("match:%s:%d"), *ServerTag, Match->Round));
+		// Experience on the sheet, saved over the version read (a stale save is reloaded next time).
+		FWowCharacterRecord Rec = PS->Record.GetValue();
+		Wow::Progression::AddXp(Rec.Sheet, Xp, Rules);
+		TWeakObjectPtr<AWowPlayerState> Weak(PS);
+		Backend->SaveCharacter(Rec, FWowSaved::CreateWeakLambda(this, [Weak, Rec](bool bSaved) {
+			if (AWowPlayerState* State = Weak.Get())
+			{
+				if (bSaved)
+				{
+					FWowCharacterRecord Next = Rec;
+					++Next.Version;
+					State->Record = Next;
+				}
+				else
+				{
+					UE_LOG(LogWow, Warning, TEXT("Backend: %s not saved (stale or unreachable)"), *Rec.Id);
+				}
+			}
+		}));
+	}
 }
 
 AWowPlayerState* AWowGameMode::StateOf(AController* C) const
@@ -224,6 +325,10 @@ void AWowGameMode::Tick(float DeltaSeconds)
 
 void AWowGameMode::OnPhaseStarted(int32 Phase)
 {
+	if (Phase == static_cast<int32>(Wow::TeamMatch::Phase::Results))
+	{
+		RecordResults();
+	}
 	if (Phase == static_cast<int32>(Wow::TeamMatch::Phase::Playing))
 	{
 		OnPlayStarted();

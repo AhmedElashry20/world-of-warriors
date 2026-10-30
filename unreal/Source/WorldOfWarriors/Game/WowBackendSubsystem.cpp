@@ -1,0 +1,226 @@
+#include "Game/WowBackendSubsystem.h"
+
+#include "Dom/JsonObject.h"
+#include "HAL/PlatformMisc.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "WorldOfWarriors.h"
+
+namespace
+{
+	FString ToJson(const TSharedRef<FJsonObject>& Obj)
+	{
+		FString Out;
+		const TSharedRef<TJsonWriter<>> W = TJsonWriterFactory<>::Create(&Out);
+		FJsonSerializer::Serialize(Obj, W);
+		return Out;
+	}
+
+	TSharedPtr<FJsonObject> FromJson(const FString& Text)
+	{
+		TSharedPtr<FJsonObject> Obj;
+		const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text);
+		return FJsonSerializer::Deserialize(R, Obj) ? Obj : nullptr;
+	}
+
+	const TCHAR* const AttrNames[] = {TEXT("strength"), TEXT("endurance"), TEXT("agility"), TEXT("reflexes"), TEXT("stamina"), TEXT("tactical")};
+	const TCHAR* const SkillNames[] = {TEXT("melee"), TEXT("marksmanship"), TEXT("tactics"), TEXT("fitness")};
+}
+
+void UWowBackendSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	BaseUrl = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_BACKEND_URL"));
+	Token = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_SERVICE_TOKEN"));
+	BaseUrl.RemoveFromEnd(TEXT("/"));
+	if (!IsEnabled())
+	{
+		UE_LOG(LogWow, Log, TEXT("Backend: off (WOW_BACKEND_URL / WOW_SERVICE_TOKEN not set)"));
+		return;
+	}
+	// What a previous run had not delivered.
+	FString Saved;
+	if (FFileHelper::LoadFileToString(Saved, *OutboxFile()))
+	{
+		const bool bClean = Outbox.Load(TCHAR_TO_UTF8(*Saved), Now());
+		UE_LOG(LogWow, Log, TEXT("Backend: %d transactions from the last run%s"), PendingCount(), bClean ? TEXT("") : TEXT(" (some lines damaged)"));
+	}
+	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UWowBackendSubsystem::Tick), 0.25f);
+}
+
+void UWowBackendSubsystem::Deinitialize()
+{
+	if (TickHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+	}
+	if (IsEnabled())
+	{
+		// Pending (in flight too: the backend may not have it) for the next run.
+		FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(Outbox.Save().c_str()), *OutboxFile(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+	Super::Deinitialize();
+}
+
+FString UWowBackendSubsystem::OutboxFile() const
+{
+	return FPaths::ProjectSavedDir() / TEXT("WowOutbox.txt");
+}
+
+double UWowBackendSubsystem::Now() const
+{
+	return FPlatformTime::Seconds();
+}
+
+TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UWowBackendSubsystem::Request(const FString& Verb, const FString& Path) const
+{
+	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = FHttpModule::Get().CreateRequest();
+	R->SetVerb(Verb);
+	R->SetURL(BaseUrl + Path);
+	R->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
+	R->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	R->SetTimeout(10.f);
+	return R;
+}
+
+bool UWowBackendSubsystem::QueueTransaction(const FString& Id, const FString& JsonBody)
+{
+	return IsEnabled() && Outbox.Add(TCHAR_TO_UTF8(*Id), TCHAR_TO_UTF8(*JsonBody), Now());
+}
+
+bool UWowBackendSubsystem::QueueReward(const FString& EventId, const FString& Account, int64 Money, const FString& Reason)
+{
+	if (Money <= 0)
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("kind"), TEXT("reward"));
+	Body->SetStringField(TEXT("reason"), Reason);
+	const TSharedRef<FJsonObject> Entry = MakeShared<FJsonObject>();
+	Entry->SetStringField(TEXT("account"), Account);
+	Entry->SetNumberField(TEXT("money"), static_cast<double>(Money));
+	Body->SetArrayField(TEXT("entries"), {MakeShared<FJsonValueObject>(Entry)});
+	return QueueTransaction(EventId, ToJson(Body));
+}
+
+bool UWowBackendSubsystem::Tick(float /*DeltaSeconds*/)
+{
+	if (InFlight < MaxInFlight)
+	{
+		for (const Wow::Backend::Pending& P : Outbox.Due(Now(), static_cast<size_t>(MaxInFlight - InFlight)))
+		{
+			Send(P);
+		}
+	}
+	return true;
+}
+
+void UWowBackendSubsystem::Send(const Wow::Backend::Pending& P)
+{
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), TEXT("/economy/transactions"));
+	R->SetContentAsString(UTF8_TO_TCHAR(P.Body.c_str()));
+	++InFlight;
+	const std::string Id = P.Id;
+	TWeakObjectPtr<UWowBackendSubsystem> Weak(this);
+	R->OnProcessRequestComplete().BindLambda([Weak, Id](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
+		UWowBackendSubsystem* Self = Weak.Get();
+		if (!Self)
+		{
+			return;
+		}
+		--Self->InFlight;
+		const int32 Code = bOk && Response.IsValid() ? Response->GetResponseCode() : 0;
+		if (Code == 200)
+		{
+			Self->Outbox.Succeeded(Id);
+		}
+		else if (Code == 409 || Code == 422)
+		{
+			// Refused by the backend: not retried (it would be refused again). Logged for a look.
+			UE_LOG(LogWow, Warning, TEXT("Backend refused %s: %s"), UTF8_TO_TCHAR(Id.c_str()), Response.IsValid() ? *Response->GetContentAsString() : TEXT(""));
+			Self->Outbox.Refused(Id);
+		}
+		else
+		{
+			Self->Outbox.Failed(Id, Self->Now());
+		}
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done)
+{
+	if (!IsEnabled())
+	{
+		Done.ExecuteIfBound(TOptional<FWowCharacterRecord>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/characters/") + CharacterId);
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
+		TOptional<FWowCharacterRecord> Out;
+		const TSharedPtr<FJsonObject> J = bOk && Response.IsValid() && Response->GetResponseCode() == 200 ? FromJson(Response->GetContentAsString()) : nullptr;
+		if (J.IsValid())
+		{
+			FWowCharacterRecord Rec;
+			Rec.Id = J->GetStringField(TEXT("id"));
+			Rec.Name = J->GetStringField(TEXT("name"));
+			Rec.Version = static_cast<int32>(J->GetNumberField(TEXT("version")));
+			Rec.Sheet.Level = static_cast<int>(J->GetNumberField(TEXT("level")));
+			Rec.Sheet.Xp = J->GetNumberField(TEXT("xp"));
+			const TSharedPtr<FJsonObject>* Attrs = nullptr;
+			const TSharedPtr<FJsonObject>* Skills = nullptr;
+			if (J->TryGetObjectField(TEXT("attributes"), Attrs) && J->TryGetObjectField(TEXT("skills"), Skills))
+			{
+				for (int32 I = 0; I < 6; ++I)
+				{
+					Rec.Sheet.Attrs[static_cast<size_t>(I)] = (*Attrs)->GetNumberField(AttrNames[I]);
+				}
+				for (int32 I = 0; I < 4; ++I)
+				{
+					Rec.Sheet.Skl[static_cast<size_t>(I)] = (*Skills)->GetNumberField(SkillNames[I]);
+				}
+				Out = Rec;
+			}
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::SaveCharacter(const FWowCharacterRecord& Record, FWowSaved Done)
+{
+	if (!IsEnabled())
+	{
+		Done.ExecuteIfBound(false);
+		return;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetNumberField(TEXT("version"), Record.Version);
+	Body->SetNumberField(TEXT("level"), Record.Sheet.Level);
+	Body->SetNumberField(TEXT("xp"), Record.Sheet.Xp);
+	const TSharedRef<FJsonObject> Attrs = MakeShared<FJsonObject>();
+	for (int32 I = 0; I < 6; ++I)
+	{
+		Attrs->SetNumberField(AttrNames[I], Record.Sheet.Attrs[static_cast<size_t>(I)]);
+	}
+	const TSharedRef<FJsonObject> Skills = MakeShared<FJsonObject>();
+	for (int32 I = 0; I < 4; ++I)
+	{
+		Skills->SetNumberField(SkillNames[I], Record.Sheet.Skl[static_cast<size_t>(I)]);
+	}
+	Body->SetObjectField(TEXT("attributes"), Attrs);
+	Body->SetObjectField(TEXT("skills"), Skills);
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("PUT"), TEXT("/characters/") + Record.Id);
+	R->SetContentAsString(ToJson(Body));
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
+		Done.ExecuteIfBound(bOk && Response.IsValid() && Response->GetResponseCode() == 200);
+	});
+	R->ProcessRequest();
+}

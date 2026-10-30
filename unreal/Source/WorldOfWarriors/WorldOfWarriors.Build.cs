@@ -9,7 +9,7 @@ public class WorldOfWarriors : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "NetCore",
-			"AIModule", "NavigationSystem", "GameplayTasks",
+			"AIModule", "NavigationSystem", "GameplayTasks", "HTTP", "Json", "JsonUtilities",
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]

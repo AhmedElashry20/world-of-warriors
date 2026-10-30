@@ -43,6 +43,17 @@ KINDS = {"reward", "purchase", "sale", "trade", "loot", "drop", "death_penalty"}
 MALFORMED = {"bad_transaction", "unknown_item", "unknown_account"}
 
 
+def _whole(v: object) -> int | None:
+    """An integer, or a float with no fraction (Unreal's JSON writer sends 300 as 300.0); else None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float) and v.is_integer() and abs(v) <= 2 ** 53:
+        return int(v)
+    return None
+
+
 def _error(status: int, code: str) -> JSONResponse:
     return JSONResponse({"error": code}, status_code=status)
 
@@ -151,10 +162,9 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         cid = request.path_params["cid"]
         if not UUID.match(cid):
             return _error(404, "not_found")
-        version, level, xp = body.get("version"), body.get("level"), body.get("xp")
+        version, level, xp = _whole(body.get("version")), _whole(body.get("level")), body.get("xp")
         attrs, skills = body.get("attributes"), body.get("skills")
-        if (not isinstance(version, int) or isinstance(version, bool) or not isinstance(level, int) or isinstance(level, bool)
-                or not 1 <= level <= 60 or not isinstance(xp, (int, float)) or isinstance(xp, bool) or not 0 <= xp < 1e12
+        if (version is None or level is None or not 1 <= level <= 60 or not isinstance(xp, (int, float)) or isinstance(xp, bool) or not 0 <= xp < 1e12
                 or not isinstance(attrs, dict) or set(attrs) != set(rules.ATTRIBUTES)
                 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 20 for v in attrs.values())
                 or not isinstance(skills, dict) or set(skills) != set(rules.SKILLS)
@@ -178,15 +188,14 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         for e in entries:
             if not isinstance(e, dict) or not isinstance(e.get("account"), str) or not ACCOUNT.match(e["account"]):
                 return _error(422, "bad_transaction")
-            money, count, item = e.get("money", 0), e.get("count", 0), e.get("item")
-            if (not isinstance(money, int) or isinstance(money, bool) or not isinstance(count, int) or isinstance(count, bool)
-                    or (item is not None and not isinstance(item, str))):
+            money, count, item = _whole(e.get("money", 0)), _whole(e.get("count", 0)), e.get("item")
+            if money is None or count is None or (item is not None and not isinstance(item, str)):
                 return _error(422, "bad_transaction")
             clean.append({"account": e["account"], "money": money, "item": item, "count": count})
         payload = {"id": tid, "kind": kind, "reason": str(body.get("reason", ""))[:200], "entries": clean}
         if kind == "death_penalty":
-            pct, acc = body.get("penalty_percent"), body.get("penalty_account")
-            if not isinstance(pct, int) or isinstance(pct, bool) or not isinstance(acc, str) or not ACCOUNT.match(acc):
+            pct, acc = _whole(body.get("penalty_percent")), body.get("penalty_account")
+            if pct is None or not isinstance(acc, str) or not ACCOUNT.match(acc):
                 return _error(422, "bad_transaction")
             payload.update(penalty_percent=pct, penalty_account=acc)
         out = db.apply_transaction(payload, actor=f"service:{request.client.host if request.client else '?'}")

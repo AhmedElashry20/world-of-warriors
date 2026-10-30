@@ -5792,3 +5792,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - pruning keeps the newest.
   - All backend tests: "23 passed in 34.68s".
 - For the owner: schedule `dump` daily and `verify` weekly on the database host, and copy the folder off it.
+
+### Oct 30 — Cloud side: the game server records to the backend
+
+- **Rules:** `Rules/WowOutbox`, the server's outbox:
+  - transactions are queued once per id and handed out once until answered;
+  - back-off 1, 2, 4 … 60 s; refusals are dropped and remembered;
+  - what is pending is saved and reloaded, with escaping tested.
+  - Tests: "102 tests, 6342 checks, 0 failed", and the unity build is clean.
+- **Unreal:** `UWowBackendSubsystem` (HTTP plus JSON; the URL and token from the environment only). The game mode now:
+  - loads a player's character on joining (development builds: `?wow_char=`; a shipping server waits for the identity service);
+  - applies it to each new body;
+  - at the end of a match, queues the match money (one event id per match and character) and saves the experience over the version it read.
+  - Not compiled (no machine).
+- **Backend:** the API takes whole numbers sent as `300.0`, as Unreal's JSON writer may send them. A real fraction or a true/false is still refused. Tests: "24 passed".

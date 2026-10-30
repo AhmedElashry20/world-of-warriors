@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "Game/WowBackendSubsystem.h"
 
 #include "WowGameState.generated.h"
 
@@ -113,6 +114,10 @@ public:
 
 	// The id the rules' match knows this player by (players positive, bots negative).
 	int32 MatchId = 0;
+
+	// Server: the character from the backend (none: a guest with the default spread).
+	FString CharacterId;
+	TOptional<FWowCharacterRecord> Record;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };
