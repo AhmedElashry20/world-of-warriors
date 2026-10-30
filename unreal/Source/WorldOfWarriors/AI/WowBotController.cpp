@@ -5,6 +5,7 @@
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/WowGameMode.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerStart.h"
 #include "Player/WowCharacter.h"
@@ -122,10 +123,21 @@ void AWowBotController::Tick(float DeltaSeconds)
 		C.Tactical = Other->GetVitals() ? Other->GetVitals()->GetTactical() : 5.0;
 		Enemies.push_back(C);
 	}
+	// Nothing going on: the mode's objective (a flag, the hardpoint), else its own patrol.
 	std::vector<Wow::Vec3> Patrol;
-	for (const FVector& P : PatrolPoints)
+	const AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	FVector Goal;
+	Brain->bObjective = Mode && Mode->BotGoal(this, Goal);
+	if (Brain->bObjective)
 	{
-		Patrol.push_back(WowConvert::ToRules(P));
+		Patrol.push_back(WowConvert::ToRules(Goal));
+	}
+	else
+	{
+		for (const FVector& P : PatrolPoints)
+		{
+			Patrol.push_back(WowConvert::ToRules(P));
+		}
 	}
 	const UWowVitalsComponent* V = Me->GetVitals();
 	const double HealthShare = V && V->GetMaxHealth() > 0.f ? V->GetHealth() / V->GetMaxHealth() : 1.0;

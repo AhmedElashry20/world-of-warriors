@@ -217,3 +217,104 @@ void AWowDominationGameMode::SyncModeState()
 		GS->Flags[I].Progress = static_cast<float>(F.Progress);
 	}
 }
+
+bool AWowDominationGameMode::BotGoal(const AController* Bot, FVector& Out) const
+{
+	const AWowPlayerState* PS = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
+	const APawn* Body = Bot ? Bot->GetPawn() : nullptr;
+	if (!Flags || !PS || !Body || PS->Team < 0 || PS->Team > 1)
+	{
+		return false;
+	}
+	const Wow::Vec2 Goal = Wow::Objective::ForDomination(*Flags, PS->Team, WowConvert::GroundToRules(Body->GetActorLocation()));
+	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Domination::Radius, PS->MatchId), FloorZ);
+	return true;
+}
+
+// ---- Hardpoint -----------------------------------------------------------------------------
+
+AWowHardpointGameMode::AWowHardpointGameMode()
+{
+	ScoreLimit = 250;
+	TimeLimit = 600.f;
+}
+
+void AWowHardpointGameMode::OnPlayStarted()
+{
+	Zone = MakeUnique<Wow::Hardpoint>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
+	// The zone earns the points; kills only add to the players' own scores.
+	Match->bKillsScore = false;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		FloorZ = It->GetActorLocation().Z - 90.0;
+		break;
+	}
+}
+
+void AWowHardpointGameMode::TickPlay(float DeltaSeconds)
+{
+	if (!Zone)
+	{
+		return;
+	}
+	const Wow::Vec2 Centre = Zone->Position();
+	std::array<int, 2> Count{0, 0};
+	TArray<int32> Inside;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		const AWowCharacter* C = *It;
+		const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
+		if (!C->IsAlive() || !PS || PS->Team < 0 || PS->Team > 1)
+		{
+			continue;
+		}
+		if ((WowConvert::GroundToRules(C->GetActorLocation()) - Centre).Length() <= Wow::Hardpoint::Radius)
+		{
+			++Count[static_cast<size_t>(PS->Team)];
+			Inside.Add(PS->MatchId);
+		}
+	}
+	const std::array<int, 2> Earned = Zone->Tick(DeltaSeconds, Count[0], Count[1]);
+	// Each point the zone earns gives every holder standing in it their share of the score.
+	for (int Team = 0; Team < 2; ++Team)
+	{
+		if (Earned[static_cast<size_t>(Team)] <= 0)
+		{
+			continue;
+		}
+		for (const int32 Id : Inside)
+		{
+			if (Match->TeamFor(Id) == Team)
+			{
+				Match->AddScore(Id, Wow::TeamMatch::HoldPoints * Earned[static_cast<size_t>(Team)]);
+			}
+		}
+	}
+	Match->AddPoints(Earned);
+}
+
+void AWowHardpointGameMode::SyncModeState()
+{
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	if (!GS || !Zone)
+	{
+		return;
+	}
+	GS->HardpointCentre = WowConvert::GroundToUnreal(Zone->Position(), FloorZ);
+	GS->HardpointNext = WowConvert::GroundToUnreal(Zone->NextPosition(), FloorZ);
+	GS->HardpointRadius = static_cast<float>(Wow::Hardpoint::Radius * 100.0);
+	GS->HardpointHolder = Zone->Holder;
+	GS->HardpointClock = static_cast<float>(Zone->Clock);
+}
+
+bool AWowHardpointGameMode::BotGoal(const AController* Bot, FVector& Out) const
+{
+	const AWowPlayerState* PS = Bot ? Bot->GetPlayerState<AWowPlayerState>() : nullptr;
+	if (!Zone || !PS)
+	{
+		return false;
+	}
+	const Wow::Vec2 Goal = Wow::Objective::ForHardpoint(*Zone);
+	Out = WowConvert::GroundToUnreal(Wow::Objective::SpotIn(Goal, Wow::Hardpoint::Radius, PS->MatchId), FloorZ);
+	return true;
+}

@@ -190,4 +190,18 @@ private:
 	std::array<double, 2> Points{0.0, 0.0};
 };
 
+// Where a bot goes when nothing else is going on, in the objective modes (the brain's patrol).
+namespace Objective
+{
+	// Domination: the nearest flag its team does not hold; all held: the nearest one being taken
+	// back (progress against it), else the nearest.
+	Vec2 ForDomination(const Domination& D, int Team, const Vec2& Me);
+	// Hardpoint: the zone; in its last `Soon` seconds, the next one (to be there first).
+	constexpr double HardpointSoon = 10.0;
+	Vec2 ForHardpoint(const Hardpoint& H);
+	// A place to stand inside a circle of `Radius` round `Centre`, spread by `Id` (bots do not
+	// stack on one spot), within 60% of the radius.
+	Vec2 SpotIn(const Vec2& Centre, double Radius, int Id);
+}
+
 } // namespace Wow

@@ -105,6 +105,9 @@ public:
 	State Mode = State::Patrol;
 	double Morale = 1.0;
 	double Skill = 1.0;     // lower: slower reaction (easier enemies)
+	// The patrol is the mode's objective (a flag, the hardpoint): run there while far.
+	bool bObjective = false;
+	static constexpr double HurryBeyond = 15.0;
 	Vec3 LastKnown;
 	int Target = 0;
 

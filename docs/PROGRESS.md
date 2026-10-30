@@ -5824,3 +5824,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The lean's side step moves the eye on every machine, so the server's shots leave from the leaned eye too.
   - Bots hold the grenade button for the planned cook while standing still and facing the throw, then let go: a player's throw rules decide the rest.
   - Not compiled (no machine). The roll direction is to be checked on the first run.
+
+### Oct 30 — Cloud side: the Hardpoint mode, bots play the objective
+
+- **Rules, `Wow::Objective`:** where a bot goes when nothing is going on.
+  - Domination: the nearest flag its team lacks; with all of them held, the one being taken back.
+  - Hardpoint: the zone, and in its last 10 s the next one.
+  - Spots inside the zone are spread by player id, so bots do not stack on one spot.
+  - The brain runs to an objective more than 15 m away (a plain patrol still walks).
+- **Tests:** "113 tests, 6418 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `AWowHardpointGameMode`: one zone of 7 m, moving every 60 s. A team alone in it earns a point a second (first to 250, 10 minutes). Each holder in it gets 5 score per point.
+  - The zone, the next one, the holder and the clock are replicated in the game state.
+  - HUD: the mode's goal line, plus the hardpoint's state ("Zone ours — moves in 0:42", from the string table, Arabic included) or the circle's.
+  - Mode aliases: `?game=tdm/op/dom/hp`.
+  - Domination bots now go for the flags too.
+  - Not compiled (no machine).

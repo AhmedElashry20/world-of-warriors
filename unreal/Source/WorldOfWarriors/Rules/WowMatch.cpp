@@ -409,4 +409,39 @@ std::array<int, 2> Hardpoint::Tick(double Dt, int N0, int N1)
 	return Earned;
 }
 
+Vec2 Objective::ForDomination(const Domination& D, int Team, const Vec2& Me)
+{
+	const Domination::Flag* Best = nullptr;
+	int BestRank = 3;
+	double BestD = 1e300;
+	// Against `Team`: progress towards the other side (-1 is team 0's, +1 team 1's).
+	const double Toward = Team == 0 ? -1.0 : 1.0;
+	for (const Domination::Flag& F : D.Flags)
+	{
+		const int Rank = F.Owner != Team ? 0 : (F.Progress * Toward < 1.0 - 1e-9 ? 1 : 2);
+		const double Dist = (F.Position - Me).Length();
+		if (Rank < BestRank || (Rank == BestRank && Dist < BestD))
+		{
+			Best = &F;
+			BestRank = Rank;
+			BestD = Dist;
+		}
+	}
+	return Best ? Best->Position : Me;
+}
+
+Vec2 Objective::ForHardpoint(const Hardpoint& H)
+{
+	return H.Clock <= HardpointSoon ? H.NextPosition() : H.Position();
+}
+
+Vec2 Objective::SpotIn(const Vec2& Centre, double Radius, int Id)
+{
+	// The golden angle and a square-root radius: evenly spread, the same spot for the same id.
+	const unsigned K = static_cast<unsigned>(Id) % 16u;
+	const double Angle = static_cast<double>(K) * 2.399963229728653;
+	const double R = Radius * 0.6 * std::sqrt((static_cast<double>(K) + 0.5) / 16.0);
+	return {Centre.X + std::cos(Angle) * R, Centre.Y + std::sin(Angle) * R};
+}
+
 } // namespace Wow

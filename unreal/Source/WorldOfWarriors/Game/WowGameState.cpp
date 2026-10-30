@@ -20,6 +20,11 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, ZoneNextCentre);
 	DOREPLIFETIME(AWowGameState, ZoneNextRadius);
 	DOREPLIFETIME(AWowGameState, Flags);
+	DOREPLIFETIME(AWowGameState, HardpointCentre);
+	DOREPLIFETIME(AWowGameState, HardpointNext);
+	DOREPLIFETIME(AWowGameState, HardpointRadius);
+	DOREPLIFETIME(AWowGameState, HardpointHolder);
+	DOREPLIFETIME(AWowGameState, HardpointClock);
 }
 
 double AWowGameState::ViewTick(double InterpSeconds) const

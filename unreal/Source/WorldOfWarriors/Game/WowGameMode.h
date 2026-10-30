@@ -69,6 +69,10 @@ protected:
 	virtual void OnPlayStarted() {}
 	virtual void TickPlay(float /*DeltaSeconds*/) {}
 	virtual void SyncModeState() {}
+public:
+	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
+	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
+protected:
 
 	AWowPlayerState* StateOf(AController* C) const;
 	void SyncState();

@@ -52,6 +52,10 @@ namespace
 				[
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::PhaseText)
 				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 84.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::ObjectiveText)
+				]
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::HealthText)
@@ -145,6 +149,18 @@ namespace
 				return FText::Format(Str(TEXT("match.warmup")), Args);
 			case EWowMatchPhase::Playing:
 				Args.Add(TEXT("n"), FText::AsNumber(G->ScoreLimit));
+				if (G->HardpointRadius > 0.f)
+				{
+					return FText::Format(Str(TEXT("match.hp_goal")), Args);
+				}
+				if (!G->Flags.IsEmpty())
+				{
+					return FText::Format(Str(TEXT("match.dom_goal")), Args);
+				}
+				if (G->ZoneRadius > 0.f)
+				{
+					return Str(TEXT("match.last_standing"));
+				}
 				return FText::Format(Str(TEXT("match.first_to")), Args);
 			case EWowMatchPhase::Results:
 			{
@@ -156,6 +172,37 @@ namespace
 				}
 				return Str(Me && Me->Team == G->Winner ? TEXT("match.victory") : TEXT("match.defeat"));
 			}
+			}
+			return FText::GetEmpty();
+		}
+
+		// The mode's objective now: the hardpoint's holder and when it moves, or the circle.
+		FText ObjectiveText() const
+		{
+			const AWowGameState* G = Match();
+			if (!G || G->Phase != EWowMatchPhase::Playing)
+			{
+				return FText::GetEmpty();
+			}
+			FFormatNamedArguments Args;
+			if (G->HardpointRadius > 0.f)
+			{
+				const APlayerController* PC = Owner.Get();
+				const AWowPlayerState* Me = PC ? PC->GetPlayerState<AWowPlayerState>() : nullptr;
+				const int32 H = G->HardpointHolder;
+				const TCHAR* Key = H == 2 ? TEXT("match.hp_contested")
+					: (H < 0 ? TEXT("match.hp_nobody") : (Me && Me->Team == H ? TEXT("match.hp_ours") : TEXT("match.hp_theirs")));
+				Args.Add(TEXT("t"), Clock(G->HardpointClock));
+				return FText::Format(Str(Key), Args);
+			}
+			if (G->ZoneRadius > 0.f)
+			{
+				if (G->ZoneState == 0)
+				{
+					Args.Add(TEXT("s"), FText::AsNumber(FMath::CeilToInt(G->ZoneClock)));
+					return FText::Format(Str(TEXT("match.zone_wait")), Args);
+				}
+				return G->ZoneState == 1 ? Str(TEXT("match.zone_closing")) : FText::GetEmpty();
 			}
 			return FText::GetEmpty();
 		}

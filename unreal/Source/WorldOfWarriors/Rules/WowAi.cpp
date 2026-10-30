@@ -223,6 +223,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 		{
 			Out.bMove = true;
 			Out.MoveTo = Goal;
+			Out.bSprint = bObjective && Flat(Me, Goal) > HurryBeyond;
 		}
 		break;
 	}

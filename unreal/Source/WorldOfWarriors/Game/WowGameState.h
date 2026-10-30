@@ -87,6 +87,23 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	TArray<FWowFlagState> Flags;
 
+	// Hardpoint: the zone (radius 0: not this mode), the next one, who holds it (-1 nobody, 0 or
+	// 1, 2 contested) and the seconds until it moves.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector HardpointCentre = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector HardpointNext = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float HardpointRadius = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 HardpointHolder = -1;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float HardpointClock = 0.f;
+
 	// The server's simulation tick as the client draws the world now (for lag compensation): its
 	// clock, less the time other players are drawn behind.
 	double ViewTick(double InterpSeconds = 0.1) const;

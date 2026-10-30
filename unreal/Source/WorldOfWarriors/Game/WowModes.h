@@ -2,6 +2,8 @@
 //   AWowCombatOpGameMode: PUBG's combat operation: start with a pistol, loot the houses, a
 //     shrinking circle that hurts outside, no coming back, the last team standing wins.
 //   AWowDominationGameMode: Call of Duty's Domination: three flags, held flags earn the points.
+//   AWowHardpointGameMode: Call of Duty's Hardpoint: one zone that moves every minute; a team
+//     alone in it earns a point a second.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -58,8 +60,31 @@ protected:
 	virtual void OnPlayStarted() override;
 	virtual void TickPlay(float DeltaSeconds) override;
 	virtual void SyncModeState() override;
+	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
 
 private:
 	TUniquePtr<Wow::Domination> Flags;
+	double FloorZ = 0.0;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowHardpointGameMode : public AWowGameMode
+{
+	GENERATED_BODY()
+
+public:
+	AWowHardpointGameMode();
+
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FBox2D FightArea = FBox2D(FVector2D(-9000.0, -6000.0), FVector2D(9000.0, 6000.0));
+
+protected:
+	virtual void OnPlayStarted() override;
+	virtual void TickPlay(float DeltaSeconds) override;
+	virtual void SyncModeState() override;
+	virtual bool BotGoal(const AController* Bot, FVector& Out) const override;
+
+private:
+	TUniquePtr<Wow::Hardpoint> Zone;
 	double FloorZ = 0.0;
 };
