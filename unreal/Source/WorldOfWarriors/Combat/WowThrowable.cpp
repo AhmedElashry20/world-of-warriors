@@ -13,6 +13,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
+#include "Survival/WowAnimal.h"
 #include "Survival/WowVitalsComponent.h"
 
 namespace
@@ -116,11 +117,12 @@ void AWowThrowable::Burst()
 		break;
 	}
 	MulticastBurst(Where);
-	// Every bot in earshot hears it.
+	// Every bot in earshot hears it, and the game around.
 	for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
 	{
 		It->HearShot(Where);
 	}
+	AWowAnimal::HeardShot(GetWorld(), Where);
 	SetActorHiddenInGame(true);
 	SetLifeSpan(Kind == Wow::Throwables::Smoke ? static_cast<float>(Wow::Throwables::SmokeTime) : 2.f);
 }
@@ -154,6 +156,22 @@ void AWowThrowable::Blast(const FVector& Where)
 					bKilled |= bDied;
 				}
 			}
+		}
+	}
+	// The game animals in the blast (the same fall-off, behind cover safe).
+	for (TActorIterator<AWowAnimal> It(GetWorld()); It; ++It)
+	{
+		AWowAnimal* A = *It;
+		if (!A->IsAlive())
+		{
+			continue;
+		}
+		const FVector Body = A->GetActorLocation();
+		const double Damage = Wow::GrenadeSim::DamageAt(FVector::Dist(Where, Body) / 100.0);
+		if (Damage > 0.0 && ClearLine(GetWorld(), Where + FVector(0, 0, 10), Body, this))
+		{
+			bHurt = true;
+			bKilled |= A->Hurt(static_cast<float>(Damage), Where);
 		}
 	}
 	if (bHurt)

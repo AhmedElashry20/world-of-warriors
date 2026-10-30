@@ -6180,3 +6180,7 @@ Tests (real output):
 - Unreal code not compiled.
 
 Known: a listen-server host's own character cannot be kicked (only remote connections are). The shops' purses are finite (refilled only by purchases).
+
+### 2026-10-30 (night) — Grenades and animals
+
+- `AWowThrowable::Blast` hurts animals in the blast (the grenade's fall-off, a clear line needed) and counts them for the thrower's hit marker; every detonation is heard by the animals (`AWowAnimal::HeardShot`). Melee is not in the Unreal port yet, so nothing to hook there. Unreal code not compiled.
