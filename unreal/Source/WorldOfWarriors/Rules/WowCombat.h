@@ -418,6 +418,31 @@ public:
 	void StripPrimary();
 	Dropped Drop(const std::string& What);
 	bool PrimaryEmpty() const { return Empty(Primary); }
+
+	// What a soldier carries, by weapon id, to be given back to a new body (Life mode keeps the
+	// gear through a death): the guns and their rounds, the throwables, the bandages and kits.
+	struct Kit
+	{
+		struct Gun
+		{
+			std::string Id;
+			int Ammo = 0;
+			int Reserve = 0;
+		};
+		Gun Primary;
+		Gun Pistol;
+		Gun Primary2;  // Id empty: none
+		int Slot = 0;
+		int Grenades = 0;
+		int Smokes = 0;
+		int Flashes = 0;
+		int Bandages = 0;
+		int Kits = 0;
+	};
+	Kit Pack() const;
+	// Puts `K` back (a weapon the catalog lacks is skipped; rounds and counts kept within the
+	// weapon's and the loadout's limits). False when something had to be dropped or cut.
+	bool Unpack(const Kit& K);
 	// Picks up catalog weapon `Kind` with `Ammo` / `Reserve`; returns the gun it replaced.
 	Dropped Take(int Kind, int Ammo, int Reserve);
 

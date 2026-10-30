@@ -82,3 +82,23 @@ TEST(outbox_routes)
 	Outbox Bad;
 	Check(!Bad.Load("x\t1\t{}\t/r\\q\n", 0.0), "a damaged route is reported");
 }
+
+TEST(outbox_in_order)
+{
+	Outbox O;
+	O.bInOrder = true;
+	O.Add("pick", "{}", 0.0);
+	O.Add("eat", "{}", 0.0);
+	auto D = O.Due(0.0, 8);
+	Check(D.size() == 1 && D[0].Id == "pick", "one at a time, the oldest first");
+	Check(O.Due(0.0, 8).empty(), "nothing more while it is in flight");
+	O.Failed("pick", 0.0);
+	Check(O.Due(0.5, 8).empty(), "the next one does not overtake a retry");
+	D = O.Due(1.0, 8);
+	Check(D.size() == 1 && D[0].Id == "pick", "the retry first");
+	O.Succeeded("pick");
+	D = O.Due(1.0, 8);
+	Check(D.size() == 1 && D[0].Id == "eat", "then the next");
+	O.Refused("eat");
+	Check(O.Size() == 0 && O.Due(2.0, 8).empty(), "a refusal does not block");
+}

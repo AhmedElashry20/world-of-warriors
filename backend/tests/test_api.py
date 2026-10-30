@@ -30,7 +30,7 @@ def adapters():
 
 @pytest.fixture(params=adapters(), ids=lambda a: a.__name__)
 def client(request, db_url, app_url):
-    sql(db_url, "INSERT INTO items (id) VALUES ('item.bread'), ('item.vest');"
+    sql(db_url, "INSERT INTO items (id) VALUES ('item.bread'), ('item.vest') ON CONFLICT (id) DO NOTHING;"
                 "INSERT INTO accounts (id) VALUES ('shop:souq'), ('container:1');")
     app = create_app(request.param(app_url), SERVICE, ADMIN)
     with TestClient(app) as c:
@@ -90,7 +90,8 @@ def test_character_lifecycle(client):
     c = client.get(f"/v1/characters/{cid}").json()
     assert c["name"] == "Saif" and c["level"] == 1 and c["version"] == 1
     assert c["skills"] == {k: 50.0 for k in rules.SKILLS}
-    assert client.get(f"/v1/accounts/char:{cid}").json() == {"id": f"char:{cid}", "balance": 0, "items": {}}
+    # Its starter supplies, given at creation (3 dates, a bread), once.
+    assert client.get(f"/v1/accounts/char:{cid}").json() == {"id": f"char:{cid}", "balance": 0, "items": rules.STARTER_SUPPLIES}
     # The same name (any case) cannot be taken twice.
     r2 = client.post("/v1/characters", json={"player_id": pid, "name": "SAIF", "attributes": GOOD_ATTRS})
     assert r2.status_code == 409 and r2.json()["error"] == "create.err_name_taken"
@@ -185,7 +186,8 @@ def test_economy_over_http(client):
     sneaky = client.post("/v1/economy/transactions", json={"id": "y", "kind": "reward", "entries": [
         {"account": "shop:souq'; DROP TABLE accounts; --", "money": 5}]})
     assert sneaky.status_code == 422
-    assert client.get(f"/v1/accounts/{acc}").json() == {"id": acc, "balance": 300, "items": {}}
+    # (Only its starter supplies: the refused purchase moved nothing.)
+    assert client.get(f"/v1/accounts/{acc}").json() == {"id": acc, "balance": 300, "items": rules.STARTER_SUPPLIES}
 
 
 def test_numbers_as_unreal_sends_them(client):

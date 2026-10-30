@@ -770,3 +770,50 @@ TEST(stun_grenade_strength)
 	Check(NearAway > 0.1 && NearAway < NearFacing * 0.4, "looking away still takes some");
 	Check(FlashStrength(Eye, Ahead, {0, 1.0, -25}) == 0.0, "out of range: nothing");
 }
+
+TEST(loadout_kit_round_trip)
+{
+	const std::vector<WeaponData> Catalog{WeaponData::Rifle(), WeaponData::Pistol(), WeaponData::Shotgun(), WeaponData::Marksman()};
+	Loadout A(Catalog);
+	A.Primary = 2;
+	A.Primary2 = 3;
+	A.Slot = 2;
+	A.Weapons[2].Ammo = 3;
+	A.Weapons[2].Reserve = 11;
+	A.Weapons[1].Ammo = 4;
+	A.Weapons[3].Reserve = 7;
+	A.GrenadeCount = 3;
+	A.Bandages = 5;
+	A.Kits = 1;
+	A.Cook = 1.2;
+	const Loadout::Kit K = A.Pack();
+	Check(K.Primary.Id == "shotgun" && K.Pistol.Id == "pistol" && K.Primary2.Id == "dmr", "packed by weapon id");
+	Loadout B(Catalog);
+	Check(B.Unpack(K), "a whole kit goes back whole");
+	Check(B.Primary == 2 && B.Primary2 == 3 && B.Slot == 2, "the same guns, the same one in the hands");
+	Check(B.Weapons[2].Ammo == 3 && B.Weapons[2].Reserve == 11 && B.Weapons[1].Ammo == 4 && B.Weapons[3].Reserve == 7, "the same rounds");
+	Check(B.GrenadeCount == 3 && B.Bandages == 5 && B.Kits == 1, "the same throwables and dressings");
+	Check(B.Cook == 0.0 && B.EquipLeft == 0.0 && B.HealLeft == 0.0, "nothing half done carried over");
+	Check(B.Current().Data.Id == "dmr", "the second long gun in the hands");
+}
+
+TEST(loadout_kit_checked)
+{
+	const std::vector<WeaponData> Catalog{WeaponData::Rifle(), WeaponData::Pistol()};
+	Loadout L(Catalog);
+	Loadout::Kit K = L.Pack();
+	K.Primary.Ammo = 999;
+	K.Primary.Reserve = -4;
+	K.Grenades = 40;
+	K.Primary2.Id = "laser";  // not in this catalog
+	K.Slot = 2;
+	Check(!L.Unpack(K), "a kit out of bounds is cut, and says so");
+	Check(L.Weapons[0].Ammo == WeaponData::Rifle().Magazine && L.Weapons[0].Reserve == 0, "rounds within the magazine, none below 0");
+	Check(L.GrenadeCount == Loadout::MaxGrenades, "throwables within the loadout's limit");
+	Check(L.Primary2 == -1 && L.Slot == 0, "an unknown gun is dropped (and not held)");
+	Loadout::Kit Pistol = L.Pack();
+	Pistol.Primary.Id = "pistol";
+	Loadout M(Catalog);
+	M.Unpack(Pistol);
+	Check(M.Primary == 0, "the pistol is never the primary");
+}

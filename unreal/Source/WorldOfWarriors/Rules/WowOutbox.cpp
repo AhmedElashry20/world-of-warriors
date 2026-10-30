@@ -70,6 +70,17 @@ bool Outbox::Add(const std::string& Id, const std::string& Body, double Now, con
 std::vector<Pending> Outbox::Due(double Now, size_t Max)
 {
 	std::vector<Pending> Out;
+	if (bInOrder)
+	{
+		if (!Queue.empty() && Max > 0 && !Queue.front().bInFlight && Queue.front().NextTry <= Now)
+		{
+			Pending& P = Queue.front();
+			P.bInFlight = true;
+			++P.Attempts;
+			Out.push_back(P);
+		}
+		return Out;
+	}
 	for (Pending& P : Queue)
 	{
 		if (Out.size() >= Max)

@@ -175,6 +175,28 @@ std::string BestFood(const Character& C)
 	return Best;
 }
 
+std::map<std::string, int> SupplyChanges(const std::map<std::string, int>& Written, const std::map<std::string, int>& Now)
+{
+	std::map<std::string, int> Out;
+	for (const auto& N : Now)
+	{
+		const auto W = Written.find(N.first);
+		const int Delta = N.second - (W == Written.end() ? 0 : W->second);
+		if (Delta != 0)
+		{
+			Out[N.first] = Delta;
+		}
+	}
+	for (const auto& W : Written)
+	{
+		if (Now.find(W.first) == Now.end() && W.second != 0)
+		{
+			Out[W.first] = -W.second;
+		}
+	}
+	return Out;
+}
+
 double GameHours(double RealSeconds, const Balance& B)
 {
 	return RealSeconds * B.GameSecondsPerRealSecond / 3600.0;

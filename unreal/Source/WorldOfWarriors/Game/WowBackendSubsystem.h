@@ -24,6 +24,9 @@ struct FWowCharacterRecord
 	FString Name;
 	Wow::Character Sheet;
 	int32 Version = 0;
+	// The items in the character's account (its supplies; read with it). bItems false: not read.
+	TMap<FString, int32> Items;
+	bool bItems = false;
 };
 
 DECLARE_DELEGATE_OneParam(FWowCharacterLoaded, const TOptional<FWowCharacterRecord>&);
@@ -52,6 +55,10 @@ public:
 	// Experience for a character, once per event id (the backend levels it up by the game's rules);
 	// sent until the backend has it, like money.
 	bool QueueXp(const FString& EventId, const FString& CharacterId, double Xp, const FString& Reason);
+
+	// Life mode's supplies: what changed (item -> +gained / -used) since last written, once per
+	// event id. `bGift`: a gift only (the starter kit), sent as a reward.
+	bool QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, bool bGift = false);
 
 	// Life mode's death: `Percent` of the character's money taken, once per event id (the backend
 	// works the amount out under its lock).

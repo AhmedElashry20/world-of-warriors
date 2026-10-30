@@ -118,3 +118,13 @@ TEST(life_calendar)
 	Near(GameHours(30.0, B), 0.5, "half an hour in 30 s", 1e-12);
 	Check(DayAt(-5.0, B) == 1, "never before day 1");
 }
+
+TEST(life_supply_changes)
+{
+	const std::map<std::string, int> Written{{"item.dates", 3}, {"item.bread", 1}};
+	Check(SupplyChanges(Written, Written).empty(), "nothing changed: nothing to write");
+	const auto D = SupplyChanges(Written, {{"item.dates", 1}, {"item.meat_raw", 2}});
+	Check(D.size() == 3 && D.at("item.dates") == -2 && D.at("item.meat_raw") == 2 && D.at("item.bread") == -1,
+		"two dates eaten, two meats gained, the bread gone");
+	Check(SupplyChanges({}, {{"item.dates", 0}}).empty(), "a zero count is no change");
+}

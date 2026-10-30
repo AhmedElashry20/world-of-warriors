@@ -16,7 +16,7 @@ from .conftest import sql
 
 SEED = """
 INSERT INTO items (id, max_stack) VALUES ('item.bread', 999), ('item.medkit', 999), ('item.vest', 999),
-    ('item.canned', 999), ('item.rifle_ammo', 999);
+    ('item.canned', 999), ('item.rifle_ammo', 999) ON CONFLICT (id) DO NOTHING;
 INSERT INTO accounts (id) VALUES ('char:a'), ('char:b'), ('shop:souq'), ('container:7');
 """
 
@@ -55,9 +55,9 @@ def seeded(db_url):
 
 
 def test_migrations_applied_once(cluster, db_url):
-    assert cluster["template_applied"] == ["001_init.sql", "002_roles.sql", "003_xp_events.sql"]
+    assert cluster["template_applied"] == ["001_init.sql", "002_roles.sql", "003_xp_events.sql", "004_life_items.sql"]
     assert migrate.migrate(db_url) == []
-    assert sql(db_url, "SELECT count(*) FROM schema_migrations;") == ["3"]
+    assert sql(db_url, "SELECT count(*) FROM schema_migrations;") == ["4"]
 
 
 def test_reward_once(seeded):
@@ -189,3 +189,33 @@ def test_randomized_conservation(seeded):
     assert sql(seeded, "SELECT item_id || '=' || sum(count) FROM account_items GROUP BY item_id ORDER BY 1;") == items_before
     assert sql(seeded, "SELECT count(*) FROM accounts WHERE balance < 0;") == ["0"]
     assert applied > 100
+
+
+def test_death_with_nothing_to_take(seeded, app_url):
+    # 4 money at 20% is 0: applied as nothing to take (not refused), once.
+    sql(seeded, "INSERT INTO accounts (id) VALUES ('char:poor');")
+    assert apply(seeded, {"id": "r-poor", "kind": "reward", "entries": [{"account": "char:poor", "money": 4}]})["result"] == "applied"
+    tx = {"id": "death-poor", "kind": "death_penalty", "penalty_percent": 20, "penalty_account": "char:poor"}
+    assert apply(app_url, tx)["result"] == "applied"
+    assert account(seeded, "char:poor")[0] == 4
+    assert apply(app_url, tx)["result"] == "duplicate"
+    # Enough money: 20% taken as before.
+    apply(seeded, {"id": "r-rich", "kind": "reward", "entries": [{"account": "char:poor", "money": 96}]})
+    assert apply(app_url, {"id": "death-2", "kind": "death_penalty", "penalty_percent": 20, "penalty_account": "char:poor"})["result"] == "applied"
+    assert account(seeded, "char:poor")[0] == 80
+
+
+def test_life_supplies_as_items(seeded, app_url):
+    # The game server's supply changes: gained and used in one transaction, never below zero.
+    sql(seeded, "INSERT INTO accounts (id) VALUES ('char:life');")
+    give = {"id": "sup-1", "kind": "loot", "reason": "life:supplies",
+            "entries": [{"account": "char:life", "item": "item.dates", "count": 3}, {"account": "char:life", "item": "item.meat_raw", "count": 2}]}
+    assert apply(app_url, give)["result"] == "applied"
+    use = {"id": "sup-2", "kind": "loot", "reason": "life:supplies",
+           "entries": [{"account": "char:life", "item": "item.dates", "count": -1}, {"account": "char:life", "item": "item.meat_raw", "count": -1},
+                       {"account": "char:life", "item": "item.meat_cooked", "count": 1}]}
+    assert apply(app_url, use)["result"] == "applied"
+    assert account(seeded, "char:life")[1] == {"item.dates": 2, "item.meat_cooked": 1, "item.meat_raw": 1}
+    over = {"id": "sup-3", "kind": "loot", "entries": [{"account": "char:life", "item": "item.dates", "count": -5}]}
+    assert apply(app_url, over)["result"] == "insufficient_items"
+    assert account(seeded, "char:life")[1]["item.dates"] == 2

@@ -455,7 +455,16 @@ void AWowLifeGameMode::Store(const AController* C)
 	{
 		return;
 	}
+	SyncSupplies(C);
 	FKeep& K = Kept.FindOrAdd(Key);
+	K.bBody = true;
+	if (UWowWeaponComponent* W = Body->GetWeapon())
+	{
+		if (const Wow::Loadout* L = W->GetLoadout())
+		{
+			K.Kit = L->Pack();
+		}
+	}
 	K.Supplies.Reset();
 	for (const auto& S : V->GetSheet().Supplies)
 	{
@@ -482,9 +491,23 @@ void AWowLifeGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	// Back from an evacuation or a reconnect: the gear the last body carried (fed and watered at
 	// the base), and the palms already picked today stay picked.
 	const FKeep* K = Kept.Find(KeyOf(PlayerPawn->GetController()));
-	if (!K)
+	if (!K || !K->bBody)
 	{
+		// A first body: the supplies the backend has for this character (when it has a record).
+		TakeRecordSupplies(Soldier);
 		return;
+	}
+	// The weapons and rounds the last body carried.
+	if (K->Kit.IsSet())
+	{
+		if (UWowWeaponComponent* W = Soldier->GetWeapon())
+		{
+			if (Wow::Loadout* L = W->GetLoadout())
+			{
+				L->Unpack(K->Kit.GetValue());
+				W->Changed();
+			}
+		}
 	}
 	Wow::Character& Sheet = V->GetSheet();
 	Sheet.Supplies.clear();
@@ -515,6 +538,76 @@ void AWowLifeGameMode::ApplyRecordMidPlay(APawn* Body)
 	From.Xp = PS->Record->Sheet.Xp;
 	From.FreePoints = PS->Record->Sheet.FreePoints;
 	V->ApplyProgress(From);
+	TakeRecordSupplies(Soldier);
+}
+
+void AWowLifeGameMode::TakeRecordSupplies(AWowCharacter* Body)
+{
+	const AWowPlayerState* PS = Body ? Body->GetPlayerState<AWowPlayerState>() : nullptr;
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	if (!PS || !V || !PS->Record.IsSet() || !PS->Record->bItems)
+	{
+		return;
+	}
+	FKeep& K = Kept.FindOrAdd(KeyOf(Body->GetController()));
+	if (K.Written.IsSet())
+	{
+		return;  // already following the backend (this is a later body)
+	}
+	// What the backend holds is what the character carries (its starter kit was given there, at
+	// creation); the changes from here on are sent.
+	std::map<std::string, int> Items;
+	for (const TPair<FString, int32>& I : PS->Record->Items)
+	{
+		Items[TCHAR_TO_UTF8(*I.Key)] = I.Value;
+	}
+	V->GetSheet().Supplies = Items;
+	K.Written = Items;
+	V->Changed();
+}
+
+void AWowLifeGameMode::SyncSupplies(const AController* C)
+{
+	const AWowPlayerState* PS = C ? C->GetPlayerState<AWowPlayerState>() : nullptr;
+	const AWowCharacter* Body = C ? C->GetPawn<AWowCharacter>() : nullptr;
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	FKeep* K = Kept.Find(KeyOf(C));
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	// (A body that has just died is still synced: what it carried is kept.)
+	if (!PS || !V || !K || !K->Written.IsSet() || !PS->Record.IsSet() || !Backend)
+	{
+		return;
+	}
+	const std::map<std::string, int> Changes = Wow::Life::SupplyChanges(K->Written.GetValue(), V->GetSheet().Supplies);
+	if (Changes.empty())
+	{
+		return;
+	}
+	TMap<FString, int32> Out;
+	for (const auto& Ch : Changes)
+	{
+		Out.Add(UTF8_TO_TCHAR(Ch.first.c_str()), Ch.second);
+	}
+	const FString Id = FString::Printf(TEXT("sup:%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower());
+	if (Backend->QueueSupplies(Id, PS->Record->Id, Out))
+	{
+		K->Written = V->GetSheet().Supplies;
+	}
+}
+
+void AWowLifeGameMode::TickPlay(float DeltaSeconds)
+{
+	Super::TickPlay(DeltaSeconds);
+	SyncLeft -= DeltaSeconds;
+	if (SyncLeft > 0.0)
+	{
+		return;
+	}
+	SyncLeft = SyncEvery;
+	for (FConstControllerIterator It = GetWorld()->GetControllerIterator(); It; ++It)
+	{
+		SyncSupplies(It->Get());
+	}
 }
 
 void AWowLifeGameMode::Logout(AController* Exiting)

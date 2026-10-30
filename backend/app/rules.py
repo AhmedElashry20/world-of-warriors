@@ -15,6 +15,8 @@ ATTRIBUTE_BASE = 5
 CREATION_POINTS = 6
 ATTRIBUTE_MAX_AT_CREATION = 9
 SKILL_START = 50.0
+# What a new character carries (Wow::NewCharacter in the rules): given once, at creation.
+STARTER_SUPPLIES = {"item.dates": 3, "item.bread": 1}
 NAME_MIN = 2
 NAME_MAX = 16
 

@@ -6008,3 +6008,22 @@ A separate review agent read the Life mode code (not compiled). Fixed:
   - After a death the weapons and ammo are a fresh loadout.
   - A death with under 5 money is refused by the backend (logged, not retried).
 - Rules tests unchanged: "133 tests, 7220 checks, 0 failed".
+
+### Oct 30 — Cloud side: supplies kept in the backend, weapons kept through a death
+
+- **Backend migration `004_life_items.sql`:**
+  - The food and kit items exist in `items`.
+  - `wow_apply_transaction()`: a death penalty that comes to 0 is applied as nothing to take, not refused. The function is otherwise copied unchanged from 001, and SECURITY DEFINER is set again.
+- **API:** a new character is given its starter supplies (3 dates, a bread) once, in the ledger (`starter:<id>`).
+- **Backend tests:** "28 passed". They cover the zero-money death (applied, then a duplicate), supplies gained and used in one transaction, a use beyond what is held refused, and the starter kit.
+- **Rules:**
+  - `Loadout::Pack` / `Unpack`: the guns by id with their rounds, the throwables, bandages and kits. Values are put back within the limits; unknown guns are dropped; nothing half done carries over.
+  - `Life::SupplyChanges`: the difference since last written.
+  - `Outbox::bInOrder`: one at a time, oldest first, nothing overtakes a retry.
+  - Tests: "137 tests, 7241 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - The game server's outbox sends in order.
+  - The character's account items are read with the record.
+  - Life mode takes the backend's items as the supplies, sends each change every 2 s, and syncs before a death or a logout.
+  - Weapons and rounds are kept through a death and a reconnect.
+  - Not compiled.

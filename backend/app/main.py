@@ -148,6 +148,10 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         cid = db.create_character(player, rules.normalize_name(name), attributes, skills)
         if cid is None:
             return _error(409, "create.err_name_taken")
+        # Its starter supplies, once (the id is the character's: never given twice).
+        db.apply_transaction({"id": f"starter:{cid}", "kind": "reward", "reason": "starter", "entries": [
+            {"account": f"char:{cid}", "money": 0, "item": item, "count": n} for item, n in rules.STARTER_SUPPLIES.items()]},
+            actor="service:create")
         return JSONResponse({"id": cid, "account": f"char:{cid}"}, status_code=201)
 
     @guarded("service")

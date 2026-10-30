@@ -77,6 +77,10 @@ int Gather(Character& C, Daily& D, const std::string& Source, const std::string&
 // The supply to eat now (empty: nothing edible).
 std::string BestFood(const Character& C);
 
+// What changed in the supplies since they were last written to the backend: item -> +gained /
+// -used (none: an empty map). The backend's items follow by one transaction of these.
+std::map<std::string, int> SupplyChanges(const std::map<std::string, int>& Written, const std::map<std::string, int>& Now);
+
 // The in-game calendar from the world's (server's) clock: the hour (0..24) and the day (from 1).
 double HourAt(double WorldSeconds, const Balance& B);
 int DayAt(double WorldSeconds, const Balance& B);

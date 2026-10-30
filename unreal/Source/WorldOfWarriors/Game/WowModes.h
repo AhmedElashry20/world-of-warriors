@@ -127,21 +127,32 @@ public:
 
 protected:
 	virtual void ApplyRecordMidPlay(APawn* Body) override;
+	virtual void TickPlay(float DeltaSeconds) override;
 
 private:
-	// What a character keeps between bodies (a death, a reconnect): its gear and today's takes.
+	// What a character keeps between bodies (a death, a reconnect): its gear and today's takes,
+	// and what of its supplies the backend has been told (the next changes are sent from there).
 	struct FKeep
 	{
+		bool bBody = false;          // a body's gear is stored (not only what was written)
 		TMap<FString, int32> Supplies;
 		double FlaskMl = 0.0;
 		float Vest = 0.f;
 		float Helmet = 0.f;
+		TOptional<Wow::Loadout::Kit> Kit;
 		Wow::Life::Daily Daily;
 		TArray<FName> TakenToday;
 		int32 TakenDay = -1;
+		TOptional<std::map<std::string, int>> Written;
 	};
 	TMap<FString, FKeep> Kept;
+	double SyncLeft = 0.0;
+	static constexpr double SyncEvery = 2.0;
 	// The character's key: its backend id, else the player's net id, else its name.
 	static FString KeyOf(const AController* C);
 	void Store(const AController* C);
+	// The body's supplies as the backend has them (from its record), the baseline of later changes.
+	void TakeRecordSupplies(AWowCharacter* Body);
+	// Sends what changed in `C`'s supplies since last written.
+	void SyncSupplies(const AController* C);
 };

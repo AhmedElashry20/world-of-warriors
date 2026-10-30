@@ -99,14 +99,17 @@ Hunger, thirst and fatigue run (the rules' `Wow::Needs`, one real minute = one i
   - `AWowGatherSpot`: a DatePalm (3 dates) or the Rations crate (2 raw meat and a bread), once a day per character.
 - **Death:**
   - The body comes back at a free start tagged `Base`.
-  - It keeps its supplies, flask, armour and today's takes (a reconnect too).
+  - It keeps its supplies, flask, armour, weapons and rounds, and today's takes (a reconnect too).
+- **The supplies are the character's items in the backend:**
+  - Read with the character.
+  - Each change (picked, eaten, cooked) is sent every 2 s as one transaction with its own id, in order through the outbox.
+  - The starter kit (3 dates, a bread) is given by the backend once, when the character is made.
   - It loses 20% of its money (a `death_penalty` through the backend, once per death).
 - **A world, not a match:** anyone can hurt anyone, and there is no score line on the HUD.
 - **The HUD:** food, water, fatigue and the flask; the prompt of what F would do; a line for each message.
 - **Not yet:**
-  - The supplies are kept for the server's session only (the backend's items are the next step).
-  - The weapons and their ammo are a fresh loadout after a death (to be kept like the rest).
-  - A death with under 5 money left is refused by the backend (20% of it rounds to 0). It is logged, not retried; the ledger's function should take it as nothing to do.
+  - The flask's water is kept for the server's session only.
+  - A change still on its way when the player joins again can be missed by the next load. The outbox sends in order and retries, but the load does not wait for it.
   - Swimming and drowning.
   - Sleep in a tent.
   - The world's wind for the dust and the fire's smoke.

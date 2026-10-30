@@ -936,6 +936,98 @@ LoadoutStepResult Loadout::Step(const Input& In, double Dt, double Speed, bool b
 	return Out;
 }
 
+namespace
+{
+	int IndexOfId(const std::vector<WeaponSim>& Weapons, const std::string& Id)
+	{
+		for (size_t I = 0; I < Weapons.size(); ++I)
+		{
+			if (Weapons[I].Data.Id == Id)
+			{
+				return static_cast<int>(I);
+			}
+		}
+		return -1;
+	}
+
+	// The reserve a gun can hold: what it is issued with, twice over (picked-up rounds).
+	int MaxReserve(const WeaponData& D) { return std::max(D.Reserve * 2, D.Magazine * 2); }
+}
+
+Loadout::Kit Loadout::Pack() const
+{
+	Kit K;
+	auto GunOf = [this](int Index) {
+		Kit::Gun G;
+		if (Index >= 0 && Index < static_cast<int>(Weapons.size()))
+		{
+			const WeaponSim& W = Weapons[static_cast<size_t>(Index)];
+			G.Id = W.Data.Id;
+			G.Ammo = W.Ammo;
+			G.Reserve = W.Reserve;
+		}
+		return G;
+	};
+	K.Primary = GunOf(Primary);
+	K.Pistol = GunOf(Weapons.size() > 1 ? 1 : -1);
+	K.Primary2 = GunOf(Primary2);
+	K.Slot = Slot;
+	K.Grenades = GrenadeCount;
+	K.Smokes = SmokeCount;
+	K.Flashes = FlashCount;
+	K.Bandages = Bandages;
+	K.Kits = Kits;
+	return K;
+}
+
+bool Loadout::Unpack(const Kit& K)
+{
+	bool bWhole = true;
+	auto Put = [this, &bWhole](const Kit::Gun& G) {
+		const int I = IndexOfId(Weapons, G.Id);
+		if (I < 0)
+		{
+			bWhole = bWhole && G.Id.empty();
+			return -1;
+		}
+		WeaponSim& W = Weapons[static_cast<size_t>(I)];
+		const int Ammo = std::clamp(G.Ammo, 0, W.Data.Magazine);
+		const int Reserve = std::clamp(G.Reserve, 0, MaxReserve(W.Data));
+		bWhole = bWhole && Ammo == G.Ammo && Reserve == G.Reserve;
+		W.Ammo = Ammo;
+		W.Reserve = Reserve;
+		W.ReloadLeft = 0.0;
+		return I;
+	};
+	const int P = Put(K.Primary);
+	if (P >= 0 && (P != 1 || Weapons.size() == 1))
+	{
+		Primary = P;
+		ClassPrimary = P;
+	}
+	Put(K.Pistol);
+	const int P2 = Put(K.Primary2);
+	Primary2 = P2 >= 0 && P2 != 1 && P2 != Primary ? P2 : -1;
+	Slot = K.Slot == 2 && Primary2 < 0 ? 0 : std::clamp(K.Slot, 0, 2);
+	auto Count = [&bWhole](int Want, int Max) {
+		const int Got = std::clamp(Want, 0, Max);
+		bWhole = bWhole && Got == Want;
+		return Got;
+	};
+	GrenadeCount = Count(K.Grenades, MaxGrenades);
+	SmokeCount = Count(K.Smokes, MaxSmokes);
+	FlashCount = Count(K.Flashes, MaxFlashes);
+	Bandages = Count(K.Bandages, MaxBandages);
+	Kits = Count(K.Kits, MaxKits);
+	// Nothing half done carries over (a cook, a heal, a weapon coming up).
+	EquipLeft = 0.0;
+	Cook = 0.0;
+	ThrowLeft = 0.0;
+	HealLeft = 0.0;
+	HealKind.clear();
+	return bWhole;
+}
+
 void Loadout::StripPrimary()
 {
 	Primary2 = -1;

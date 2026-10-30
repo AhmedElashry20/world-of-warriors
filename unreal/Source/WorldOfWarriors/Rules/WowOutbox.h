@@ -34,6 +34,10 @@ public:
 	static constexpr double MaxDelay = 60.0;
 	static constexpr size_t RememberDone = 4096;
 
+	// In order: one at a time, the oldest first, and nothing overtakes one waiting for its retry
+	// (a date eaten never reaches the backend before the date picked).
+	bool bInOrder = false;
+
 	// Queues a transaction; false when the same id is already queued or was done. `Route`: the
 	// backend path it goes to (empty: the economy's transactions).
 	bool Add(const std::string& Id, const std::string& Body, double Now, const std::string& Route = "");

@@ -42,6 +42,9 @@ void UWowBackendSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	BaseUrl = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_BACKEND_URL"));
 	Token = FPlatformMisc::GetEnvironmentVariable(TEXT("WOW_SERVICE_TOKEN"));
 	BaseUrl.RemoveFromEnd(TEXT("/"));
+	// Sent one at a time in the order made: an item used never reaches the backend before the
+	// item gained (a refusal would lose it).
+	Outbox.bInOrder = true;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("WowInstance="), Instance))
 	{
 		int32 Port = 7777;
@@ -173,6 +176,37 @@ bool UWowBackendSubsystem::QueueXp(const FString& EventId, const FString& Charac
 	return QueueTransaction(EventId, ToJson(Body), TEXT("/characters/") + CharacterId + TEXT("/xp"));
 }
 
+bool UWowBackendSubsystem::QueueSupplies(const FString& EventId, const FString& CharacterId, const TMap<FString, int32>& Changes, bool bGift)
+{
+	if (Changes.IsEmpty() || !IsCharacterId(CharacterId))
+	{
+		return false;
+	}
+	TArray<TSharedPtr<FJsonValue>> Entries;
+	for (const TPair<FString, int32>& C : Changes)
+	{
+		if (C.Value == 0 || (bGift && C.Value < 0))
+		{
+			continue;
+		}
+		const TSharedRef<FJsonObject> E = MakeShared<FJsonObject>();
+		E->SetStringField(TEXT("account"), TEXT("char:") + CharacterId);
+		E->SetStringField(TEXT("item"), C.Key);
+		E->SetNumberField(TEXT("count"), C.Value);
+		Entries.Add(MakeShared<FJsonValueObject>(E));
+	}
+	if (Entries.IsEmpty())
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("id"), EventId);
+	Body->SetStringField(TEXT("kind"), bGift ? TEXT("reward") : TEXT("loot"));
+	Body->SetStringField(TEXT("reason"), bGift ? TEXT("life:starter") : TEXT("life:supplies"));
+	Body->SetArrayField(TEXT("entries"), Entries);
+	return QueueTransaction(EventId, ToJson(Body));
+}
+
 bool UWowBackendSubsystem::QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason)
 {
 	if (Percent <= 0 || Percent > 100 || !IsCharacterId(CharacterId))
@@ -247,7 +281,8 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 		return;
 	}
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/characters/") + CharacterId);
-	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
+	TWeakObjectPtr<UWowBackendSubsystem> Weak(this);
+	R->OnProcessRequestComplete().BindLambda([Done, Weak](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk) {
 		TOptional<FWowCharacterRecord> Out;
 		const TSharedPtr<FJsonObject> J = bOk && Response.IsValid() && Response->GetResponseCode() == 200 ? FromJson(Response->GetContentAsString()) : nullptr;
 		if (J.IsValid())
@@ -275,7 +310,33 @@ void UWowBackendSubsystem::LoadCharacter(const FString& CharacterId, FWowCharact
 				Out = Rec;
 			}
 		}
-		Done.ExecuteIfBound(Out);
+		UWowBackendSubsystem* Self = Weak.Get();
+		if (!Out.IsSet() || !Self)
+		{
+			Done.ExecuteIfBound(Out);
+			return;
+		}
+		// Then its account's items (the supplies). Unread, the record still comes, without them.
+		const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Items = Self->Request(TEXT("GET"), TEXT("/accounts/char:") + Out->Id);
+		Items->OnProcessRequestComplete().BindLambda([Done, Out](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) mutable {
+			const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;
+			const TSharedPtr<FJsonObject> A = b200 ? FromJson(Reply->GetContentAsString()) : nullptr;
+			const TSharedPtr<FJsonObject>* List = nullptr;
+			if (A.IsValid() && A->TryGetObjectField(TEXT("items"), List))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*List)->Values)
+				{
+					double N = 0.0;
+					if (It.Value.IsValid() && It.Value->TryGetNumber(N) && N > 0.0)
+					{
+						Out->Items.Add(It.Key, static_cast<int32>(N));
+					}
+				}
+				Out->bItems = true;
+			}
+			Done.ExecuteIfBound(Out);
+		});
+		Items->ProcessRequest();
 	});
 	R->ProcessRequest();
 }
