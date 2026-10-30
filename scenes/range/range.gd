@@ -706,6 +706,19 @@ func _cp_spawns() -> Array:
 
 
 ## Who a bot fights: the other team in a team match, the humans otherwise.
+## Server: bot `from_id` tells its teammates (other bots on its team; none without teams) that an
+## enemy is at `at`. Counts the teammates who went to see (bot_reports).
+var bot_reports := 0
+func _bot_report(from_id: int, at: Vector3) -> void:
+	if tdm == null:
+		return
+	for id: int in _bots:
+		if id == from_id or tdm.enemies(from_id, id):
+			continue
+		if (_bots[id] as BotBrain).hear_report(at):
+			bot_reports += 1
+
+
 func _bot_enemies(bot_id: int) -> Array:
 	var out := []
 	for id in players:
@@ -861,6 +874,8 @@ func _run_bots(dt: float) -> void:
 		var t_think := Time.get_ticks_usec()
 		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
+		if brain.report_due():
+			_bot_report(id, brain.last_known)
 		# (perf_off "bots": they stand still, for measuring what their thinking and moving cost.)
 		if "bots" in Settings.perf_off:
 			f = NetInput.new()

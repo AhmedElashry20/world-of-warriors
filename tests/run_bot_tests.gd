@@ -114,6 +114,15 @@ func _run() -> void:
 	await _seconds(1.6)
 	var fled: float = Vector2(brain.body.global_position.x - spot.x - 1.2, brain.body.global_position.z - spot.z).length()
 	check(fled > GrenadeSim.INNER + 3.0, "a bot runs from a grenade beside it (%.1f m away after 1.6 s)" % fled)
+
+	# A teammate's report: acted on within REPORT_RANGE when not fighting; not from further off.
+	brain.state = 0
+	brain.target = null
+	var told: Vector3 = brain.body.global_position + Vector3(30.0, 0.0, 0.0)
+	check(brain.hear_report(told) and brain.state == 1 and brain.last_known.is_equal_approx(told), "a report 30 m off sends the bot to see")
+	brain.state = 0
+	var far_off: Vector3 = brain.body.global_position + Vector3(brain.REPORT_RANGE + 40.0, 0.0, 0.0)
+	check(not brain.hear_report(far_off) and brain.state == 0, "one beyond %.0f m does not" % brain.REPORT_RANGE)
 	_finish()
 
 

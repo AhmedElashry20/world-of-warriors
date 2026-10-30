@@ -218,6 +218,38 @@ func _run() -> void:
 	# And the kill feed at A knows what with (the server sends it with the kill).
 	check(_a.last_kill_with == "shotgun", "the kill feed at A shows what the kill was made with (%s)" % _a.last_kill_with)
 
+	# Bots play as a team: one that sees an enemy tells its teammates, who go to see; the other
+	# team's bots are not told.
+	# (This test took the bots' brains away above, to keep them still: three are given brains of
+	# their own for this, and taken away again after.)
+	var team_t: int = m.team_of(ia)
+	var bot_ids: Array = _server.players.keys().filter(func(i: int) -> bool: return i < 0)
+	var mates: Array = bot_ids.filter(func(i: int) -> bool: return m.team_of(i) == team_t)
+	var others: Array = bot_ids.filter(func(i: int) -> bool: return m.team_of(i) != team_t)
+	var brain_script: GDScript = load("res://scenes/range/bot_brain.gd")
+	for id: int in [mates[0] if mates.size() > 0 else 0, mates[1] if mates.size() > 1 else 0, others[0] if others.size() > 0 else 0]:
+		if id != 0:
+			_server.players[id].respawn(_server.players[id].global_position)
+			_server._bots[id] = brain_script.new(_server.players[id], 9100 - id)
+	if mates.size() >= 2 and others.size() >= 1:
+		var spot: Vector3 = _server.players[mates[1]].global_position + Vector3(20.0, 0.0, 0.0)
+		var mate_brain: Variant = _server._bots[mates[1]]
+		var foe_brain: Variant = _server._bots[others[0]]
+		_server.players[others[0]].global_position = spot + Vector3(-25.0, 0.0, 5.0)
+		for brain: Variant in [mate_brain, foe_brain]:
+			brain.state = 0
+			brain.target = null
+		var foe_known: Vector3 = foe_brain.last_known
+		var before: int = _server.bot_reports
+		_server._bot_report(mates[0], spot)
+		check(mate_brain.state == 1 and mate_brain.last_known.is_equal_approx(spot) and _server.bot_reports > before,
+			"a bot's report sends its teammate to see (state %d)" % mate_brain.state)
+		check(foe_brain.state == 0 and foe_brain.last_known == foe_known, "the other team's bots are not told")
+	else:
+		check(false, "two bots on A's team and one on the other for the report check (%d, %d)" % [mates.size(), others.size()])
+	for id: int in _server._bots.keys():
+		_server._bots.erase(id)
+
 	# Leaving: a bot takes the place.
 	_b.multiplayer.multiplayer_peer.close()
 	var filled := await _wait_until(func() -> bool:

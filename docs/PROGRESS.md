@@ -5578,3 +5578,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - behind the first building the view meets (50 m): Muffled.
 - `test_audio`: 7 buses; the muffled one is a low-pass into SFX.
 - Tests: unit 171/0, NET 73/0, OP 48/0, MATCH 32/0, CITY 258/0, FIRE MODE 11/0, BOT 9/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Bots play as a team: one that sees an enemy tells its teammates
+
+- **Before:** the bots heard shots, took cover and peeked, threw grenades at a player hiding, ran from grenades and searched the last place they saw someone. But each fought alone: one in a fight told nobody.
+- **`BotBrain`:**
+  - `report_due()`: a bot fighting an enemy it can see reports at most every `REPORT_EVERY` (2 s).
+  - `hear_report(at)`: a bot not already fighting, alive, within `REPORT_RANGE` (60 m) goes to see (investigate), as it would to a shot heard there.
+- **`Range._bot_report`** (server, each bot tick): the report goes to the other bots on its team (`tdm.enemies`); none without teams. `bot_reports` counts the teammates who went.
+- **New checks:**
+  - BOT: a report 30 m off sends the bot to see; one beyond 60 m does not.
+  - MATCH, 4 v 4: a bot's report sends its teammate to see; the other team's bots are not told. This test takes the bots' brains away earlier to keep them still, so the check gives three bots brains of their own for it, then takes them away again.
+- Tests: unit 171/0, BOT 11/0 (two new), MATCH 34/0 (two new), NET 73/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

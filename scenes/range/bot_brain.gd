@@ -113,6 +113,34 @@ func blind(seconds: float) -> void:
 	_blind_left = maxf(_blind_left, seconds)
 
 
+## Metres within which a teammate's report of an enemy is acted on, and how often a bot reports
+## the enemy it is fighting (msec).
+const REPORT_RANGE := 60.0
+const REPORT_EVERY := 2000
+## When this bot last told its team where an enemy is (Time msec), for the server's reports.
+var reported_at := -100000
+
+
+## A teammate saw an enemy at `at` (the server passes it on, see Range._bot_reports): a bot not
+## already fighting goes to see, as it would to a shot heard there (the owner: the bots should play
+## as a team; each fought alone).
+func hear_report(at: Vector3) -> bool:
+	if state == State.COMBAT or not body.alive or body.global_position.distance_to(at) > REPORT_RANGE:
+		return false
+	last_known = at
+	_set_state(State.INVESTIGATE)
+	return true
+
+
+## Whether this bot has an enemy in sight it should tell the team about now (and notes it did).
+func report_due() -> bool:
+	var now := Time.get_ticks_msec()
+	if state != State.COMBAT or not _visible or target == null or now - reported_at < REPORT_EVERY:
+		return false
+	reported_at = now
+	return true
+
+
 func hear_shot(from: Vector3, shooter: NetPlayer) -> void:
 	if state == State.COMBAT or shooter == body or body.global_position.distance_to(from) > HEARING:
 		return
