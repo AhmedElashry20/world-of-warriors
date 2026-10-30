@@ -3,6 +3,26 @@
 Visible changes, newest first, with the screenshots that show them. Measurements are on this
 Mac (see PERFORMANCE_AUDIT.md for conditions).
 
+## 2026-10-30 (graphics side, branch graphics-pass)
+
+- **Cinematic tier (Forward+), for strong devices.** A fifth graphics tier. Picking it writes
+  `user://renderer_override.cfg` (read at start-up through `application/config/project_settings_override`),
+  so it takes effect on the next launch. Under Forward+: SSAO from High, SSIL and SSR from Ultra,
+  SDFGI, volumetric fog, four shadow cascades to 220 m, PCSS-soft sun shadows and TAA at Cinematic.
+  Not offered on the web or on Intel Macs. A device that cannot start Forward+ falls back to
+  gl_compatibility (`rendering_device/fallback_to_opengl3`); `Settings._check_renderer()` sees that on
+  boot, goes back to Ultra and removes the override, and the settings page says why.
+  - **Verified:** the fallback path, on a machine with no Vulkan (Linux, Mesa llvmpipe): the
+    override was read, Vulkan refused, the engine started in OpenGL, the setting went back to 3 and
+    the override was removed.
+  - **Not verified:** the Forward+ look itself. No machine here starts Forward+ (no GPU, no
+    software Vulkan); it needs a Windows PC with a GPU, an Apple Silicon Mac or a recent phone.
+- **Plaster wear:** the patches where plaster has fallen off the mud walls were spread evenly and
+  read as camouflage paint. Now mostly low on the wall (rain splash, passers-by), rare above
+  1.8-4.5 m, smaller (noise repeat 11 → 7 m), and the bricks pulled a third of the way to the
+  plaster colour. Before/after shots sent to the owner in chat (the LFS upload is blocked from the cloud session).
+  `tools/wall_swatch.gd` draws a wall material alone in seconds, for tuning without a match.
+
 ## 2026-10-22
 
 - Stances seen by others: prone (lying, rifle level), lean (tilt), crouch with the rifle at the

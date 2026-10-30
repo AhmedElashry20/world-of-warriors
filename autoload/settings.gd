@@ -17,8 +17,13 @@ const FOV_MIN := 70.0
 const FOV_MAX := 110.0
 var fov: float = 90.0
 var invert_y: bool = false
-## 0 = low, 1 = medium, 2 = high, 3 = ultra (see env/quality.gd). Medium is the default.
+## 0 = low, 1 = medium, 2 = high, 3 = ultra, 4 = cinematic (Forward+, see env/quality.gd).
+## Medium is the default.
 var graphics: int = 1
+## Cinematic was chosen (or left) this session: the renderer changes at the next launch.
+var renderer_restart := false
+## The last launch asked for Forward+ and this device could not start it: back on Ultra.
+var renderer_fell_back := false
 ## Lower the graphics tier by itself when a match runs too slowly (see AutoQuality); choosing a
 ## tier by hand turns it off.
 var auto_graphics: bool = true
@@ -92,6 +97,7 @@ func _ready() -> void:
 	AudioSetup.ensure()
 	_ensure_translations()
 	load_settings()
+	_check_renderer()
 	var forced := String(GameState.cli.get("lang", ""))
 	if forced in LANGUAGES:
 		language = forced
@@ -113,7 +119,7 @@ func load_settings() -> void:
 	mouse_sensitivity = clampf(_num(cf.get_value("controls", "mouse_sensitivity", mouse_sensitivity), mouse_sensitivity), 0.05, 1.0)
 	fov = clampf(_num(cf.get_value("video", "fov", fov), fov), FOV_MIN, FOV_MAX)
 	invert_y = cf.get_value("controls", "invert_y", invert_y) == true
-	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, 3)
+	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, Quality.CINEMATIC)
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
 	perf_off = String(cf.get_value("debug", "perf_off", "")).split(",", false)
 	debug_team_size = clampi(int(cf.get_value("debug", "team_size", 0)), 0, 50)
@@ -145,6 +151,27 @@ func load_settings() -> void:
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
+
+
+## On launch: Cinematic chosen but Forward+ not running means the device refused it and the
+## engine fell back to gl_compatibility (or the override file was lost). Back to Ultra and no
+## override, so later launches start straight in the renderer that works; the settings page says
+## why. Without an override the setting keeps Cinematic off: the effects need the renderer.
+func _check_renderer() -> void:
+	if graphics < Quality.CINEMATIC:
+		if FileAccess.file_exists(Quality.RENDERER_OVERRIDE):
+			Quality.write_renderer_override(graphics)
+		return
+	if Quality.forward_plus():
+		return
+	if FileAccess.file_exists(Quality.RENDERER_OVERRIDE) or not Quality.cinematic_available():
+		renderer_fell_back = true
+		graphics = Quality.ULTRA
+		Quality.write_renderer_override(graphics)
+		save_settings()
+		print("[settings] Forward+ could not start on this device: graphics back to Ultra")
+	else:
+		renderer_restart = Quality.write_renderer_override(graphics)
 
 
 func save_settings() -> void:
@@ -235,8 +262,9 @@ func set_value(key: String, value: Variant) -> void:
 		"invert_y":
 			invert_y = bool(value)
 		"graphics":
-			graphics = clampi(int(value), 0, 3)
+			graphics = clampi(int(value), 0, Quality.CINEMATIC if Quality.cinematic_available() else Quality.ULTRA)
 			auto_graphics = false
+			renderer_restart = Quality.write_renderer_override(graphics)
 		"auto_graphics":
 			auto_graphics = bool(value)
 		"max_fps":
