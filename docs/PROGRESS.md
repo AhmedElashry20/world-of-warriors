@@ -5699,3 +5699,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Tests:** `unreal/RulesTests/economy_tests.cpp`. One randomized run: 5,000 transactions between six accounts, a quarter of them sent again; checks that no money or items appear or vanish, no account goes negative, and every done id is refused as a duplicate. All three builds: "78 tests, 1427 checks, 0 failed".
 - **Found and fixed while testing:** g++ and clang ran the randomized test differently, because function arguments were worked out in a different order (each random draw now has its own statement). The rules code was checked for the same pattern; in the weapon and zone code every draw already has its own statement.
 - **Note for later:** floating-point maths (`sin`, `cos`) can differ slightly between Windows, Android and the Linux server. So a predicted tracer may land a hair off the server's. The server's result stands, as designed.
+
+### Oct 30 — Cloud side: Unreal rules, step 4: enemy AI
+
+- **New** (`unreal/Source/WorldOfWarriors/Rules/WowAi.h/.cpp`), following CLAUDE.md section 4:
+  - **States:** patrol → investigate (a shot, footsteps, a teammate's report, being shot) → combat → retreat by morale → search the last known place → patrol.
+  - **Senses:** a sight cone and range that shrink at night, against a crouched or prone player, and with the player's Tactical awareness; footsteps heard by how the player moves; nothing known without sight, sound or a report.
+  - **Combat:** reaction time and burst fire from the test bed's bot. Morale (new) falls with wounds and fallen friends and recovers slowly; low morale and under half health send the bot back.
+  - **Output:** an intent (go, look, fire, aim, crouch, sprint), which the Unreal side turns into the same input frames a player sends.
+- **Tests:** `unreal/RulesTests/ai_tests.cpp`. All three builds: "87 tests, 1470 checks, 0 failed".
