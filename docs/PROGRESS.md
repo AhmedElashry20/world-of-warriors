@@ -5861,3 +5861,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - MOVEMENT (a real body in a physics world): running on the untagged floor 3.80 m/s; on a patch tagged sand 3.27; on that sand where a street runs 3.80.
 - **Shot:** `docs/shots/riyadh_road_grid.png`, the middle of Riyadh's grid (road grey, sand tan; tool `--wow-road-shot`). Speed itself does not show in a picture; the before is the same map with no ground counting anywhere.
 - Tests: unit 182/0 (two new), OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 36/0 (three new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A bot shot by a second enemy turns to them
+
+- **Before:** a bot fighting one enemy ignored being shot by another (`hear_shot` returns in combat). Shot from behind while fighting someone in front, it kept on the one in front.
+- **`BotBrain.was_hit(from, shooter)`** (called by `Range._damage` for a bot that is hit):
+  - not fighting: as a heard shot;
+  - fighting: the shooter takes its attention when its target is out of sight or the shooter is nearer. The shooter then counts as its target, in view out of the cone when near (as a target is), so the bot turns and sees them.
+  - Hit by its own target, or by someone further than the target it sees: no change.
+- **New MOVEMENT checks** (real bodies and a real `BotBrain` in the test's physics world):
+  - fighting A 15 m in front;
+  - hit by A: still on A;
+  - hit by one 40 m behind while A is seen: still on A;
+  - hit by B 10 m behind: turns to B (0.01 rad off) and fights B.
+- **No still shot:** an in-game picture needs a second enemy for the bot, which the range with one player does not have; the checks above are the before/after (before, the bot stayed on A).
+- Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 40/0 (four new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

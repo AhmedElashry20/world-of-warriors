@@ -1453,8 +1453,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
 	v.hp = maxf(v.hp - dmg, 0.0)
 	if _bots.has(v.peer_id) and attacker:
-		# A bot that is hit knows where it came from.
-		_bots[v.peer_id].hear_shot(attacker.global_position, attacker)
+		# A bot that is hit knows where it came from (and may turn to it from another fight).
+		_bots[v.peer_id].was_hit(attacker.global_position, attacker)
 	if v.hp > 0.0:
 		return false
 	# A combat operation: the first fall knocks down instead of killing, while a teammate still

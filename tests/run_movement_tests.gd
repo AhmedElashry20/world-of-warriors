@@ -185,6 +185,39 @@ func _run() -> void:
 	check(absf(_flat(road_runner) - cfg.run_speed) < 0.1, "running on road: %.2f m/s" % _flat(road_runner))
 	check(absf(_flat(sand_runner) - cfg.run_speed * 0.86) < 0.1, "on sand: %.2f m/s (0.86 of it)" % _flat(sand_runner))
 	check(absf(_flat(street_runner) - cfg.run_speed) < 0.1, "on a city street over the sand ground: %.2f m/s, road" % _flat(street_runner))
+
+	# A bot's attention: fighting A in front, it is shot by B from behind and turns to B (it kept on
+	# A); shot by its own target, or by someone further than the A it can see, it stays on A.
+	var bot := await _player(Vector3(-70, 0.1, -60))
+	var foe_a := await _player(Vector3(-70, 0.1, -75))
+	# (B and the far one kept out of the way until the fight with A is on: patrolling, the bot
+	# takes the nearest it sees.)
+	var foe_b := await _player(Vector3(-95, 0.1, 95))
+	var foe_far := await _player(Vector3(-90, 0.1, 95))
+	var brain: RefCounted = load("res://scenes/range/bot_brain.gd").new(bot, 7)
+	var bot_space: PhysicsDirectSpaceState3D = bot.get_world_3d().direct_space_state
+	var clear := func(from: Vector3, to: Vector3) -> bool:
+		return bot_space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty()
+	var foes := [foe_a, foe_b, foe_far]
+	var tick := func(seconds: float) -> void:
+		for i in int(round(seconds / DT)):
+			var f: NetInput = brain.think(DT, foes, clear, PackedVector3Array(), Callable())
+			f.buttons &= ~NetInput.FIRE
+			bot.simulate(f, DT)
+	tick.call(1.5)
+	check(brain.state == 2 and brain.target == foe_a, "fighting A, the one in front")
+	foe_b.global_position = bot.global_position + Vector3(0, 0, 10)
+	foe_far.global_position = bot.global_position + Vector3(0, 0, 40)
+	await physics_frame
+	brain.was_hit(foe_a.global_position, foe_a)
+	check(brain.target == foe_a, "hit by A itself: still on A")
+	brain.was_hit(foe_far.global_position, foe_far)
+	check(brain.target == foe_a, "hit by one 40 m behind while A is seen 15 m off: still on A")
+	brain.was_hit(foe_b.global_position, foe_b)
+	tick.call(1.2)
+	var to_b: Vector3 = foe_b.global_position - bot.global_position
+	var off := absf(wrapf(brain._yaw - atan2(-to_b.x, -to_b.z), -PI, PI))
+	check(brain.target == foe_b and off < 0.4, "hit by B 10 m behind: it turns to B (%.2f rad off it) and fights B" % off)
 	_finish()
 
 

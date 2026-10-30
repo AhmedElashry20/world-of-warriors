@@ -185,6 +185,27 @@ func report_due() -> bool:
 	return true
 
 
+## Hit by `shooter` from `from`. Not fighting: as a shot heard. Fighting someone else: the one who
+## hit it takes its attention when its target is out of sight or the shooter is nearer (it had kept
+## on the one in front while another shot it from behind); the shooter is then in view out of the
+## cone too (as a target is, near), so it turns and sees them.
+func was_hit(from: Vector3, shooter: NetPlayer) -> void:
+	if shooter == null or shooter == body:
+		return
+	if state != State.COMBAT:
+		hear_shot(from, shooter)
+		return
+	if shooter == target:
+		return
+	var me := body.global_position
+	if _visible and target and me.distance_to(target.global_position) <= me.distance_to(from):
+		return
+	target = shooter
+	last_known = from
+	_unseen_for = 0.0
+	_seen_for = 0.0
+
+
 func hear_shot(from: Vector3, shooter: NetPlayer) -> void:
 	if state == State.COMBAT or shooter == body or body.global_position.distance_to(from) > HEARING:
 		return
