@@ -25,6 +25,9 @@ extends Resource
 @export var falloff_end := 70.0
 @export var min_damage_factor := 0.7
 @export var max_range := 300.0
+## Metres a second its bullet flies, falling under gravity on the way (PUBG's); 0: it hits at once
+## (Call of Duty's, the near-range weapons).
+@export var bullet_speed := 0.0
 ## Pellets per shot (shotgun: damage is per pellet), spread round the aim in degrees.
 @export var pellets := 1
 @export var pellet_spread := 0.0

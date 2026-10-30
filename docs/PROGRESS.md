@@ -5913,3 +5913,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - MOVEMENT, a 1-in-6 sand ramp in the physics world: up 2.29 m/s, down 3.54 m/s (each the expected value, with sand's 0.86). The stair checks pass again.
 - **No still shot:** the change is in speed; the numbers above are the before/after (before, 3.27 m/s either way on that sand).
 - Tests: unit 183/0 (one new), OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 48/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bullets that fly and fall (PUBG's long-range shooting): the DMRs and snipers
+
+- **Before:** every weapon hit at once, in a straight line, at any range.
+- **`WeaponData.bullet_speed`** (0: at once, as Call of Duty's): the DMR 850 m/s (`dmr.tres`), the catalogue's DMRs the same (their template), its snipers 900. The rifles, SMGs, shotguns and pistols stay instant.
+- **`Range` (server):**
+  - such a shot becomes a bullet in `_bullets`. The shot's sound, flash and the first stretch of its tracer go out at once (`_fire_bullet`);
+  - each tick (`_step_bullets`) it flies a tick's stretch, falling (9.8 m/s^2). On the way it meets a wall, or a player **as they stood at that moment of its flight** (its view tick plus its age: a moving player has to be led);
+  - it hurts by the distance flown (the weapon's fall-off), and its impact goes to every machine where it landed (`_rpc_bullet_lands`). At most 2 s or the weapon's range.
+  - The hit test and the damage are now shared with the instant shots (`_bullet_best`, `_apply_bullet`, `_heard_shot`): the same rules for both.
+- **The shooter's own client** draws only the shot and the start of its tracer for such a weapon (no predicted hit); the server says where it lands.
+- **New NET checks** (on a clear 60 m lane of the range, the bullet slowed to 100 m/s for the check: 0.60 s of flight, 1.8 m of drop):
+  - the shot does nothing at once;
+  - aimed at B's chest it falls short (B still 100);
+  - aimed above by the drop it hits, 0.61 s after the shot.
+- **Not yet:**
+  - the tracer drawn along the fall (it is drawn straight for its first stretch);
+  - the scope's range marks for the drop;
+  - bots leading and lifting their aim for it (their DMR shots fall short at long range).
+- **No still shot:** the flight is in time; the check's numbers above are the before/after (before, B was hit at once wherever the aim was).
+- Tests: unit 183/0, OP 57/0, NET 77/0 (four new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

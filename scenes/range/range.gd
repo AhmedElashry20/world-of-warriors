@@ -1341,11 +1341,46 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 ## {"head", "killed"} when it hit a player or a target, else {}.
 func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := true, notify := true) -> Dictionary:
 	var data := shooter.weapon.data
+	if data.bullet_speed > 0.0:
+		_fire_bullet(shooter, aim, view_tick, loud)
+		return {}
 	var origin := shooter.eye_position()
 	var dir := Hitscan.direction(aim.x, aim.y)
 	var world := _world_ray(origin, dir, data.max_range)
 	var max_d: float = world["dist"]
 	var vt := clampf(view_tick, float(_tick - MAX_REWIND_TICKS), float(_tick))
+	var best := _bullet_best(shooter, origin, dir, max_d, vt)
+	var surface: int = world["surface"]
+	var normal: Vector3 = world["normal"]
+	var dist := max_d
+	var result := {}
+	if not best.is_empty():
+		dist = best["dist"]
+		normal = -dir
+		var applied := _apply_bullet(shooter, data, best, dist, notify)
+		surface = applied["surface"]
+		result = applied["result"]
+	var end := origin + dir * dist
+	_heard_shot(shooter)
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	if mode == "host" and shooter != local_player:
+		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	return result
+
+
+## The bots and the townspeople who hear `shooter` fire.
+func _heard_shot(shooter: NetPlayer) -> void:
+	for id in _bots:
+		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
+			_bots[id].hear_shot(shooter.global_position, shooter)
+	if townsfolk:
+		townsfolk.hear_shot(shooter.global_position)
+
+
+## The nearest player or practice target a bullet from `origin` along `dir` meets within `max_d`,
+## the players as they stood at `vt` (lag compensation): {"dist", "head", "legs", "player" or
+## "target"}, or {}.
+func _bullet_best(shooter: NetPlayer, origin: Vector3, dir: Vector3, max_d: float, vt: float) -> Dictionary:
 	var best := {}
 	for id in players:
 		var p: NetPlayer = players[id]
@@ -1369,39 +1404,105 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 		if not h.is_empty() and (best.is_empty() or h["dist"] < best["dist"]):
 			best = h
 			best["target"] = i
-	var surface: int = world["surface"]
-	var normal: Vector3 = world["normal"]
-	var dist := max_d
-	var result := {}
-	if not best.is_empty():
-		dist = best["dist"]
-		normal = -dir
-		var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
-		var killed := false
-		if best.has("player"):
-			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false))
-			surface = RangeFx.Surface.FLESH
-		else:
-			var t: Array = _targets[best["target"]]
-			t[1] = maxf(t[1] - dmg, 0.0)
-			killed = t[1] <= 0.0
-			if killed:
-				t[2] = false
-				t[3] = RESPAWN_TIME
-			surface = RangeFx.Surface.CONCRETE
-		if notify:
-			_notify_hit(shooter.peer_id, best["head"], killed)
-		result = {"head": best["head"], "killed": killed}
-	var end := origin + dir * dist
-	for id in _bots:
-		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
-			_bots[id].hear_shot(shooter.global_position, shooter)
-	if townsfolk:
-		townsfolk.hear_shot(shooter.global_position)
-	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	return best
+
+
+## A bullet's hit on `best` (from _bullet_best) after `dist` metres: the damage done (by the
+## weapon's fall-off) and the hit marker. Returns {"result": {"head", "killed"}, "surface"}.
+func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist: float, notify: bool) -> Dictionary:
+	var surface: int
+	var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
+	var killed := false
+	if best.has("player"):
+		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false))
+		surface = RangeFx.Surface.FLESH
+	else:
+		var t: Array = _targets[best["target"]]
+		t[1] = maxf(t[1] - dmg, 0.0)
+		killed = t[1] <= 0.0
+		if killed:
+			t[2] = false
+			t[3] = RESPAWN_TIME
+		surface = RangeFx.Surface.CONCRETE
+	if notify:
+		_notify_hit(shooter.peer_id, best["head"], killed)
+	return {"result": {"head": best["head"], "killed": killed}, "surface": surface}
+
+
+# --- Bullets in flight (a weapon with a bullet_speed) ------------------------------
+
+## Gravity on a bullet (m/s^2) and the most it flies (seconds).
+const BULLET_GRAVITY := 9.8
+const BULLET_LIFE := 2.0
+## Server: bullets in flight, each {"shooter", "data", "pos", "vel", "vt" (the view tick it was
+## fired at), "age" (ticks), "run" (metres flown)}.
+var _bullets: Array = []
+
+
+## Server: a bullet leaves `shooter`'s eye along `aim`. Its sound, flash and the first stretch of
+## its tracer now; where it lands, and what it does there, when it gets there (_step_bullets).
+func _fire_bullet(shooter: NetPlayer, aim: Vector2, view_tick: float, loud: bool) -> void:
+	var data := shooter.weapon.data
+	var origin := shooter.eye_position()
+	var dir := Hitscan.direction(aim.x, aim.y)
+	_bullets.append({"shooter": shooter, "data": data, "pos": origin, "vel": dir * data.bullet_speed,
+		"vt": clampf(view_tick, float(_tick - MAX_REWIND_TICKS), float(_tick)), "age": 0, "run": 0.0})
+	var first: float = _world_ray(origin, dir, minf(data.bullet_speed * 0.08, data.max_range))["dist"]
+	var end := origin + dir * first
+	_heard_shot(shooter)
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, RangeFx.Surface.NONE, -dir, shooter.loadout.held_index(), loud)
 	if mode == "host" and shooter != local_player:
-		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
-	return result
+		_show_remote_shot(shooter.peer_id, origin, end, RangeFx.Surface.NONE, -dir, shooter.loadout.held_index(), loud)
+
+
+## Server, each tick: every bullet flies one tick's stretch, falling; on the way it meets a wall or
+## a player as they stood that moment of its flight (its view tick plus its age: a player who moves
+## while it flies has to be led), hurts them by the distance flown, and is gone.
+func _step_bullets(dt: float) -> void:
+	for b: Dictionary in _bullets.duplicate():
+		var shooter: NetPlayer = b["shooter"]
+		var data: WeaponData = b["data"]
+		var from: Vector3 = b["pos"]
+		var vel: Vector3 = b["vel"]
+		var to := from + vel * dt + Vector3(0.0, -0.5 * BULLET_GRAVITY * dt * dt, 0.0)
+		b["vel"] = vel + Vector3(0.0, -BULLET_GRAVITY * dt, 0.0)
+		var seg := to - from
+		var length := seg.length()
+		var dir := seg / maxf(length, 0.0001)
+		var world := _world_ray(from, dir, length)
+		var best := {}
+		if is_instance_valid(shooter):
+			best = _bullet_best(shooter, from, dir, world["dist"], minf(float(b["vt"]) + float(b["age"]), float(_tick)))
+		if not best.is_empty() or float(world["dist"]) < length:
+			var d: float = best["dist"] if not best.is_empty() else world["dist"]
+			var surface: int = world["surface"]
+			var normal: Vector3 = world["normal"]
+			if not best.is_empty():
+				var applied := _apply_bullet(shooter, data, best, float(b["run"]) + d, true)
+				surface = applied["surface"]
+				normal = -dir
+			var at := from + dir * d
+			_rpc_bullet_lands.rpc(at, surface, normal)
+			if mode == "host":
+				_bullet_lands(at, surface, normal)
+			_bullets.erase(b)
+			continue
+		b["pos"] = to
+		b["age"] = int(b["age"]) + 1
+		b["run"] = float(b["run"]) + length
+		if float(b["run"]) > data.max_range or float(b["age"]) * dt > BULLET_LIFE or not is_instance_valid(shooter):
+			_bullets.erase(b)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_bullet_lands(at: Vector3, surface: int, normal: Vector3) -> void:
+	_bullet_lands(at, surface, normal)
+
+
+## Where a bullet in flight landed: its impact (dust, sparks or blood).
+func _bullet_lands(at: Vector3, surface: int, normal: Vector3) -> void:
+	if _fx and surface != RangeFx.Surface.NONE:
+		_fx.impact(at, normal, surface)
 
 
 ## Simple fire: the trigger pulls itself while the crosshair is on an enemy. Only the trigger:
@@ -3559,8 +3660,14 @@ func _local_effects(res: Dictionary) -> void:
 		var dist: float = world["dist"]
 		var surface: int = world["surface"]
 		var normal: Vector3 = world["normal"]
+		# A bullet that flies: its first stretch only; the server says where it lands.
+		if w.data.bullet_speed > 0.0:
+			dist = minf(dist, w.data.bullet_speed * 0.08)
+			surface = RangeFx.Surface.NONE
 		# Predicted against what we see; the server's answer decides damage and the hit marker.
 		for id in players:
+			if w.data.bullet_speed > 0.0:
+				break
 			var p: NetPlayer = players[id]
 			if p == local_player or not p.alive:
 				continue
@@ -3722,6 +3829,7 @@ func _physics_process(_dt: float) -> void:
 	if multiplayer.is_server():
 		var t0 := Time.get_ticks_usec()
 		_server_tick(_tick_dt())
+		_step_bullets(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		_client_tick(_tick_dt())
