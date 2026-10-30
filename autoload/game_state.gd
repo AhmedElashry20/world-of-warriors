@@ -230,6 +230,10 @@ func _ready() -> void:
 			var ws: Node = load("res://tools/wall_sound_check.gd").new()
 			ws.name = "WallSoundCheck"
 			add_child.call_deferred(ws)
+		if cli.has("loot-shots"):
+			var loot: Node = load("res://tools/loot_shot.gd").new()
+			loot.name = "LootShot"
+			add_child.call_deferred(loot)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

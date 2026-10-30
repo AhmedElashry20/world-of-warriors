@@ -143,6 +143,29 @@ func _run() -> void:
 	if server._pickups.has(roll[0]):
 		server._remove_pickup(roll[0])
 		server._rpc_pickup_remove.rpc(roll[0])
+	# Grenades found as loot: walked over, one more of their kind (the client sees it go); none
+	# taken when the carrying limit is reached.
+	var throws := {server.KIND_FRAG: "grenades", server.KIND_SMOKE: "smokes", server.KIND_FLASH: "flashes"}
+	var limits := {server.KIND_FRAG: Loadout.MAX_GRENADES, server.KIND_SMOKE: Loadout.MAX_SMOKES, server.KIND_FLASH: Loadout.MAX_FLASHES}
+	for kind: int in throws:
+		var field: String = throws[kind]
+		tester.loadout.set(field, 0)
+		var gpid: int = server._next_pickup
+		server._next_pickup += 1
+		var at: Vector3 = tester.global_position + Vector3(0.3, 0.0, 0.0)
+		server._add_pickup(gpid, kind, 0, 0, at, 0.0)
+		server._rpc_pickup_add.rpc(gpid, kind, 0, 0, at, 0.0)
+		var took := await _wait_until(func() -> bool: return not server._pickups.has(gpid) and int(tester.loadout.get(field)) == 1, 2.0)
+		check(took, "%s lying underfoot is taken: %d carried" % [server.pickup_name_key(kind), int(tester.loadout.get(field))])
+		tester.loadout.set(field, limits[kind])
+		var full_pid: int = server._next_pickup
+		server._next_pickup += 1
+		server._add_pickup(full_pid, kind, 0, 0, at, 0.0)
+		server._rpc_pickup_add.rpc(full_pid, kind, 0, 0, at, 0.0)
+		await _seconds(0.5)
+		check(server._pickups.has(full_pid) and int(tester.loadout.get(field)) == limits[kind], "with %d already carried it stays on the ground" % limits[kind])
+		server._remove_pickup(full_pid)
+		server._rpc_pickup_remove.rpc(full_pid)
 	# PUBG's "nearby" list: two things underfoot, a long gun nearest and a vest a little further;
 	# the client lists both, nearest first, and asking for the vest gets the vest, not the gun.
 	server._damage(-1, null, tester, 10.0, false)

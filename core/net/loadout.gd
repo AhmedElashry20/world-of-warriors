@@ -25,6 +25,10 @@ const BANDAGE_TIME := 4.0
 const KIT_TIME := 6.0
 const HEAL_CAP := 75.0
 const MAX_BANDAGES := 10
+## Grenades one can carry of each kind (picked up as loot in a combat operation, as PUBG's).
+const MAX_GRENADES := 4
+const MAX_SMOKES := 3
+const MAX_FLASHES := 3
 const MAX_KITS := 3
 const START_BANDAGES := 2
 

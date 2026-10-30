@@ -639,3 +639,6 @@ tip.bag,Open the bag to see what you carry and drop what you do not need.,افت
 tip.armour,"A vest and a helmet soak up part of each hit, and wear down as they do.",الدرع والخوذة بيشيلوا جزء من كل ضربة، وبيستهلكوا مع الوقت.
 tip.uav,Three kills in a row call a spy plane: enemies show on your map for 20 seconds.,تلات قتلات ورا بعض بتجيب طيارة استطلاع: الأعداء بيظهروا على خريطتك 20 ثانية.
 tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F7) tell your team where an enemy is.",في أغلب المدن الخريطة الكاملة عليها شبكة: حروفها وأرقامها (D4، F7) بتعرّف فريقك العدو فين.
+item.frag,Frag grenade,قنبلة شظايا
+item.smoke,Smoke grenade,قنبلة دخان
+item.flash,Flash grenade,قنبلة صوت وضوء

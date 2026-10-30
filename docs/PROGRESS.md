@@ -5590,3 +5590,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - BOT: a report 30 m off sends the bot to see; one beyond 60 m does not.
   - MATCH, 4 v 4: a bot's report sends its teammate to see; the other team's bots are not told. This test takes the bots' brains away earlier to keep them still, so the check gives three bots brains of their own for it, then takes them away again.
 - Tests: unit 171/0, BOT 11/0 (two new), MATCH 34/0 (two new), NET 73/0, OP 48/0, CITY 258/0, FIRE MODE 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Battle royale: grenades found as loot
+
+- **F8 (the exit leak) re-checked:** fixed since Oct 23. A Riyadh match quit with no leak lines today. The loop's list being done, the work follows the owner's "better than PUBG and Call of Duty" plan (PROGRESS, Oct 30).
+- **Before:** a combat operation's loot was vests, helmets, first-aid kits, bandages, ammunition and guns. The three grenades (frag, smoke, flash) were only carried from the start, never found.
+- **`Range`:**
+  - `KIND_FRAG`, `KIND_SMOKE`, `KIND_FLASH` (`THROWABLE_KINDS`), in `ITEM_KINDS`;
+  - about 12 places in a hundred hold one (`_place_loot`: 5 frag, 3.5 smoke, 3.5 flash);
+  - walked over, one more of its kind, up to `Loadout.MAX_GRENADES` (4), `MAX_SMOKES` (3), `MAX_FLASHES` (3). At the limit it stays on the ground;
+  - on the ground, the grenade model the hands throw (`GrenadeModel.build_kind`), lying on its side;
+  - its name through `pickup_name_key` (`item.frag`, `item.smoke`, `item.flash`; English and Arabic), so the screen's prompts and nearby list (the other side's files) show it with no change there.
+- **New OP checks:** each of the three lying underfoot is taken (the count 0 → 1); with the limit carried it stays.
+- Shot `docs/shots/loot_grenades.png` (`tools/loot_shot.gd`): frag, smoke, flash and a bandage roll on the range's ground.
+- Tests: unit 171/0, OP 54/0 (six new), NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

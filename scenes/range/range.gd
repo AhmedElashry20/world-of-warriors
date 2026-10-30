@@ -101,7 +101,12 @@ const AMMO_REACH := 1.2
 const KIND_BANDAGE := 107
 const BANDAGE_PACK := 3
 ## Every pickup kind that is not a weapon (weapon kinds are catalog indices).
-const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE]
+## Grenades lying as loot (a combat operation's, as PUBG's): a frag, a smoke, a flash, one each.
+const KIND_FRAG := 108
+const KIND_SMOKE := 109
+const KIND_FLASH := 110
+const THROWABLE_KINDS := [KIND_FRAG, KIND_SMOKE, KIND_FLASH]
+const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 ## (220 m: room to fall free first, as in PUBG, before the parachute opens 55 m up.)
@@ -919,6 +924,13 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		mi.material_override = m
 		mi.position = at
 		root.add_child(mi)
+	if kind in THROWABLE_KINDS:
+		# The grenade itself, lying on its side (the models the hands throw: GrenadeModel).
+		var g := GrenadeModel.build_kind(root, {KIND_FRAG: "frag", KIND_SMOKE: "smoke", KIND_FLASH: "flash"}[kind])
+		if g:
+			g.rotation.z = PI * 0.5
+			g.position.y = 0.04
+		return
 	if kind == KIND_AMMO:
 		# Poly Haven's ammo box (CC0, see docs/ASSETS.md).
 		var m := MapKit.mesh("ammo_box", "ammo_box")
@@ -1589,6 +1601,26 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 		_rpc_pickup_remove.rpc(best)
 		_clear_empty_crates(pk["pos"])
 		return true
+	# A grenade: one more of its kind, up to what can be carried.
+	if int(pk["kind"]) in THROWABLE_KINDS:
+		var lo := p.loadout
+		match int(pk["kind"]):
+			KIND_FRAG:
+				if lo.grenades >= Loadout.MAX_GRENADES:
+					return false
+				lo.grenades += 1
+			KIND_SMOKE:
+				if lo.smokes >= Loadout.MAX_SMOKES:
+					return false
+				lo.smokes += 1
+			KIND_FLASH:
+				if lo.flashes >= Loadout.MAX_FLASHES:
+					return false
+				lo.flashes += 1
+		_remove_pickup(best)
+		_rpc_pickup_remove.rpc(best)
+		_clear_empty_crates(pk["pos"])
+		return true
 	if int(pk["kind"]) in [KIND_VEST, KIND_HELMET, KIND_MEDKIT]:
 		# (One from a death crate is as worn as it was: its condition rides in "ammo"; 0: new.)
 		var cond: float = float(pk["ammo"]) if int(pk["ammo"]) > 0 else 100.0
@@ -1646,7 +1678,7 @@ func _walk_over_ammo() -> void:
 			continue
 		var kind := int(_pickups[pid]["kind"])
 		var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
-		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not gun:
+		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not kind in THROWABLE_KINDS and not gun:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
 		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
@@ -1792,9 +1824,12 @@ func _place_loot() -> void:
 	for at in spots:
 		if placed >= LOOT_MAX or not area.has_point(Vector2(at.x, at.z)):
 			continue
-		# About 15 places in a hundred hold a vest, 15 a helmet, 15 a first-aid kit, the rest a gun.
+		# Of a hundred places about 13 hold a vest, 13 a helmet, 7 a first-aid kit, 9 bandages, 10
+		# ammunition, 12 a grenade (frag, smoke or flash: they were never found, only carried from
+		# the start), the rest a gun.
 		var roll := rng.randf()
-		var kind: int = KIND_VEST if roll < 0.13 else (KIND_HELMET if roll < 0.26 else (KIND_MEDKIT if roll < 0.33 else (KIND_BANDAGE if roll < 0.42 else (KIND_AMMO if roll < 0.52 else kinds[rng.randi() % kinds.size()]))))
+		var kind: int = KIND_VEST if roll < 0.13 else (KIND_HELMET if roll < 0.26 else (KIND_MEDKIT if roll < 0.33 else (KIND_BANDAGE if roll < 0.42 else (KIND_AMMO if roll < 0.52 else \
+			(KIND_FRAG if roll < 0.57 else (KIND_SMOKE if roll < 0.605 else (KIND_FLASH if roll < 0.64 else kinds[rng.randi() % kinds.size()])))))))
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
 		var pid := _next_pickup
 		_next_pickup += 1
@@ -1928,6 +1963,12 @@ func pickup_name_key(kind: int) -> String:
 		return "item.ammo"
 	if kind == KIND_BANDAGE:
 		return "item.bandages"
+	if kind == KIND_FRAG:
+		return "item.frag"
+	if kind == KIND_SMOKE:
+		return "item.smoke"
+	if kind == KIND_FLASH:
+		return "item.flash"
 	return weapon_datas[kind].name_key
 
 
