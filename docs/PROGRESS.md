@@ -5780,3 +5780,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - ground and area conversions (`WowConvert`), tested.
 - **Tests:** "98 tests, 6326 checks, 0 failed" (g++, clang, ASan + UBSan). `run.sh` now also compiles all the rules as one unity file, as Unreal does: clean.
 - Not compiled by Unreal (no machine).
+
+### Oct 30 — Cloud side: backups
+
+- `backend/ops/backup.py`:
+  - `dump`: a compressed `pg_dump` with its SHA-256 and the row counts; dumps older than 14 days removed, never the newest;
+  - `verify`: checks the checksum, restores into an emptied scratch database and compares the counts.
+- Tests (`backend/tests/test_backup.py`, real PostgreSQL 16):
+  - a database with money, stock and history restores with every row, and its ledger still refuses a replayed transaction;
+  - a damaged dump is caught;
+  - pruning keeps the newest.
+  - All backend tests: "23 passed in 34.68s".
+- For the owner: schedule `dump` daily and `verify` weekly on the database host, and copy the folder off it.

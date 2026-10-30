@@ -46,9 +46,22 @@ export WOW_SERVICE_TOKEN=...   WOW_ADMIN_TOKEN=...                   # 32+ chara
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8080              # behind HTTPS termination
 ```
 
+## Backups
+
+```
+python3 backend/ops/backup.py dump   "postgresql://<owner>@<host>/wow" /var/backups/wow --keep-days 14   # daily
+python3 backend/ops/backup.py verify /var/backups/wow/wow-<newest>.dump "postgresql://<owner>@<host>/wow_scratch"  # weekly
+```
+
+- `dump` writes a compressed `pg_dump`, its SHA-256 and the row counts at that moment, and removes dumps older than 14 days (never the newest).
+- Copy the folder off the database host (object storage with versioning).
+- `verify` checks the checksum, restores into an emptied scratch database and compares the row counts.
+- After restoring onto a new server, run `psql -f backend/db/migrations/002_roles.sql` there: dumps carry no roles or grants.
+- Tested: a dump of a database with money, stock and history restores with every row, and the restored ledger still refuses a replayed transaction. A damaged file is caught. Pruning keeps the newest.
+
 ## Not done yet
 
-- Daily backups (`pg_dump` on a schedule, kept off the database host) and their restore test.
+- Scheduling the backups on the real host (cron or a systemd timer) and the off-host copy: that needs the server.
 - Signing in players through the identity service (Epic Online Services or equivalent): the game
   server verifies the player's token and passes the identity id here.
 - Redis: not needed yet (CLAUDE.md: only if needed).
