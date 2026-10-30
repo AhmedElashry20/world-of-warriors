@@ -5845,3 +5845,19 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot:** `docs/shots/leg_hits_before_after.png` (`tools/hit_zones_shot.gd`): the zones drawn over the soldier standing and crouched. Left, before: head and one body. Right, after: the legs in blue, up to the belt; crouched, lower.
 - **The first full run found two NET checks aiming at 0.8 m over the feet:** the lag compensation's three shots and the pistol's damage. That is the legs now (25 + 18.75 + 18.75 taken, and 15.75 for the pistol's 21). They mean body shots, so both now aim at the chest (1.05 m).
 - Tests: unit 180/0 (one new), OP 57/0 (one new), NET 73/0 (two runs after the aim change), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The ground underfoot: sand is slower than road (CLAUDE.md's surfaces)
+
+- **Before:** online, every ground was the same. The surfaces table (`BalanceConfig.surfaces`: road 1.0, sand 0.86, rock 0.9, ...) was only used by the old survival world.
+- **`FpsMovement`:** `step_velocity(..., ground)` scales the wanted speed (walk, run, sprint, crouch; not a slide); `surface_speed(cfg, name)` reads the table.
+- **`NetPlayer._read_ground`:** after each move, the floor's collider's `surface` tag gives the share. Sand is sand; stone, metal and untagged ground are road. It is the same on the server and the client, so prediction holds.
+- **A city's ground is one collider tagged sand under its streets** (`CityMap._ground`; the streets are drawn on it). Going by the tag alone, Riyadh's asphalt would be as slow as sand. So:
+  - **`RoadGrid`** (`scenes/range/road_grid.gd`): the streets' cells (1 m) from the map's street data (points and width), asphalt and paving alike;
+  - `NetPlayer.road_at` asks it;
+  - Riyadh: 158 streets, a 2,209 x 2,831 m grid, 4% road. It takes 302 ms to build, so it is built under the loading screen (`_hide_loading`); the first 5 s after it showed 6 frames over 40 ms, the worst 54 ms.
+  - The map's files (the other side's) are not touched.
+- **Checks:**
+  - unit `test_ground.gd`: the grid on a street, 3 m from its middle, off it at 6 m, round a bend, nowhere without streets; sand 0.86, road 1.0, an unknown ground 1.0; running reaches 3.80 m/s on road, 3.27 on sand;
+  - MOVEMENT (a real body in a physics world): running on the untagged floor 3.80 m/s; on a patch tagged sand 3.27; on that sand where a street runs 3.80.
+- **Shot:** `docs/shots/riyadh_road_grid.png`, the middle of Riyadh's grid (road grey, sand tan; tool `--wow-road-shot`). Speed itself does not show in a picture; the before is the same map with no ground counting anywhere.
+- Tests: unit 182/0 (two new), OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 36/0 (three new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

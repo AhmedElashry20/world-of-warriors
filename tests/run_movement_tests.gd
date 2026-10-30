@@ -167,6 +167,24 @@ func _run() -> void:
 	check(Ambience.classify(space, house_at + Vector3(2.0, NajdiHouse.FLOOR_H + 1.6, -3.0)) == "inside", "upstairs sounds inside")
 	check(Ambience.classify(space, Vector3(-60, 1.6, 60)) == "covered", "under a roof with open sides sounds covered")
 	check(Ambience.classify(space, Vector3(-60, 1.6, -60)) == "open", "the open field sounds open")
+
+	# The ground underfoot: running on road (the untagged floor), on a patch tagged sand, and on
+	# that sand where a city street runs (RoadGrid: the city's ground is one sand collider).
+	var sand := _box(Vector3(70, 0.01, 70), Vector3(40, 0.02, 40))
+	sand.set_meta("surface", RangeFx.Surface.SAND)
+	await physics_frame
+	var road_runner := await _player(Vector3(70, 0.1, -40))
+	_hold(road_runner, Vector2(0, -1), 0, 2.0)
+	var sand_runner := await _player(Vector3(60, 0.1, 85))
+	_hold(sand_runner, Vector2(0, -1), 0, 2.0)
+	var street_runner := await _player(Vector3(80, 0.1, 85))
+	# (The grid kept: a Callable does not keep its object alive, as the Range keeps its `roads`.)
+	var grid := RoadGrid.from_streets([{"pts": [[80.0, 90.0], [80.0, 50.0]], "width": 8.0}])
+	street_runner.road_at = grid.is_road
+	_hold(street_runner, Vector2(0, -1), 0, 2.0)
+	check(absf(_flat(road_runner) - cfg.run_speed) < 0.1, "running on road: %.2f m/s" % _flat(road_runner))
+	check(absf(_flat(sand_runner) - cfg.run_speed * 0.86) < 0.1, "on sand: %.2f m/s (0.86 of it)" % _flat(sand_runner))
+	check(absf(_flat(street_runner) - cfg.run_speed) < 0.1, "on a city street over the sand ground: %.2f m/s, road" % _flat(street_runner))
 	_finish()
 
 
@@ -204,7 +222,7 @@ func _flat(p: Node) -> float:
 	return Vector2(p.velocity.x, p.velocity.z).length()
 
 
-func _box(centre: Vector3, size: Vector3) -> void:
+func _box(centre: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -213,6 +231,7 @@ func _box(centre: Vector3, size: Vector3) -> void:
 	body.add_child(col)
 	body.position = centre
 	_world.add_child(body)
+	return body
 
 
 func check(cond: bool, msg: String) -> void:

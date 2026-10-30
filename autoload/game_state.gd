@@ -230,6 +230,10 @@ func _ready() -> void:
 			var ws: Node = load("res://tools/wall_sound_check.gd").new()
 			ws.name = "WallSoundCheck"
 			add_child.call_deferred(ws)
+		if cli.has("road-shot"):
+			var roads: Node = load("res://tools/road_grid_shot.gd").new()
+			roads.name = "RoadGridShot"
+			add_child.call_deferred(roads)
 		if cli.has("death-probe"):
 			var death: Node = load("res://tools/death_probe.gd").new()
 			death.name = "DeathProbe"

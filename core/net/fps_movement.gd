@@ -62,13 +62,20 @@ static func wish_speed(input: NetInput, cfg: BalanceConfig, ads_factor: float = 
 	return cfg.run_speed * aim
 
 
+## The speed share of ground named `surface` ("road", "sand", ...; CLAUDE.md's numbers, in
+## BalanceConfig.surfaces); 1 for one it does not know.
+static func surface_speed(cfg: BalanceConfig, surface: String) -> float:
+	return float((cfg.surfaces.get(surface, {}) as Dictionary).get("speed", 1.0))
+
+
 static func wish_dir(input: NetInput) -> Vector3:
 	var d := Basis(Vector3.UP, input.yaw) * Vector3(input.move.x, 0.0, input.move.y)
 	return d.limit_length(1.0)
 
 
-static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: float, cfg: BalanceConfig, gravity: float, ads_factor: float = 1.0) -> Vector3:
-	var target := wish_dir(input) * wish_speed(input, cfg, ads_factor)
+## `ground`: the ground's speed share (BalanceConfig.surfaces, see surface_speed): sand is slower.
+static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: float, cfg: BalanceConfig, gravity: float, ads_factor: float = 1.0, ground: float = 1.0) -> Vector3:
+	var target := wish_dir(input) * wish_speed(input, cfg, ads_factor) * ground
 	var k := 1.0 - exp(-(ACCEL_GROUND if on_floor else ACCEL_AIR) * dt)
 	var out := Vector3(lerpf(vel.x, target.x, k), vel.y, lerpf(vel.z, target.z, k))
 	if on_floor:

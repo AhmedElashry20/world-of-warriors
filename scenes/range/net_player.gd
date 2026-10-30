@@ -179,6 +179,12 @@ var _land_vel := 0.0
 var _was_grounded := true
 var _fall_speed := 0.0
 var _roll := 0.0
+## The speed share of the ground last stood on (FpsMovement.surface_speed): sand is slower than
+## stone. Read from the floor's collider after each move, the same on the server and the client.
+var ground_speed := 1.0
+## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
+## ground is one collider tagged sand under its streets.
+var road_at: Callable
 ## The view's roll into a turn (radians) and the yaw last frame.
 var _turn_roll := 0.0
 var _yaw_was := INF
@@ -319,10 +325,11 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	else:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	move_and_slide()
 	grounded = is_on_floor()
+	_read_ground()
 	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	return loadout.step(input, dt, speed, grounded, sprinting, cfg.run_speed, peer_id * 1000003 + input.seq)
@@ -509,6 +516,22 @@ func set_state(s: Array) -> void:
 		vault_peak = v[3]
 		vault_dive = v[4] == 1
 		vault_total = v[5]
+
+
+## The floor just stood on: its collider's surface (RangeFx.Surface, "surface" meta) as a speed
+## share. Sand is sand; stone and metal (and anything untagged) are road.
+func _read_ground() -> void:
+	if not grounded:
+		return
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y < 0.7:
+			continue
+		var col := c.get_collider() as Node
+		var kind: int = col.get_meta("surface", RangeFx.Surface.CONCRETE) if col else RangeFx.Surface.CONCRETE
+		var sand: bool = kind == RangeFx.Surface.SAND and not (road_at.is_valid() and road_at.call(global_position.x, global_position.z))
+		ground_speed = FpsMovement.surface_speed(cfg, "sand" if sand else "road")
+		return
 
 
 func set_stance(st: int) -> void:

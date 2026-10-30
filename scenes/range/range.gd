@@ -592,6 +592,9 @@ func _hide_loading() -> void:
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
 		return
 	if _loading:
+		# The street grid for the ground underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
+		if map is CityMap and roads == null:
+			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
 		await _warm_view()
 	if _loading:
 		_loading.queue_free()
@@ -3371,6 +3374,12 @@ func _target_states() -> Array:
 func _spawn(id: int, local: bool) -> NetPlayer:
 	var p := NetPlayer.new()
 	p.setup(id, cfg, weapon_datas, local)
+	# A city's streets are road underfoot, its other ground sand (see RoadGrid; built under the
+	# loading screen, here only if there was none).
+	if map is CityMap:
+		if roads == null:
+			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
+		p.road_at = roads.is_road
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
@@ -4122,6 +4131,8 @@ func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
 ## comes down (Voice). The server checks every packet and keeps each sender to VOICE_PER_SECOND.
 const VOICE_PER_SECOND := 30
 var voice: Voice
+## Where a city's streets are, for the ground's speed underfoot (built under the loading screen).
+var roads: RoadGrid
 ## This machine's talking side (VoiceMic: push to talk, the microphone when turned on).
 var voice_mic: VoiceMic
 ## Server: peer id -> [the second, packets in it]; peer id -> {peer ids they muted: true}.
