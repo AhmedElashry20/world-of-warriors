@@ -358,7 +358,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 
 ## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
 ## (the arm come over and forward), "climb" (both hands up on a ledge, the weapon hanging muzzle
-## down); "" holds the weapon. `amount` 0..1 blends the move in.
+## down), "heal" (the weapon let down, the right hand winding a bandage round the left forearm
+## held across the chest, as PUBG's); "" holds the weapon. `amount` 0..1 blends the move in.
 func set_action(action: String, amount: float) -> void:
 	_arm = action
 	_arm_amount = clampf(amount, 0.0, 1.0) if action != "" else 0.0
@@ -369,7 +370,11 @@ const ACTION_HANDS := {
 	"cook": [Vector3(0.24, 1.72, 0.24), Vector3()],
 	"throw": [Vector3(0.12, 1.45, -0.6), Vector3()],
 	"climb": [Vector3(0.24, 1.98, -0.38), Vector3(-0.24, 1.98, -0.38)],
+	"heal": [Vector3(0.02, 1.32, -0.32), Vector3(-0.1, 1.28, -0.28)],
 }
+## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
+const HEAL_WIND := 0.06
+const HEAL_WIND_RATE := 1.6
 
 
 func _apply_action() -> void:
@@ -382,10 +387,14 @@ func _apply_action() -> void:
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
-	if _arm == "climb":
+	if _arm == "climb" or _arm == "heal":
 		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
+	var right: Vector3 = hands[0]
+	if _arm == "heal":
+		var turn := TAU * HEAL_WIND_RATE * Time.get_ticks_msec() / 1000.0
+		right += Vector3(0.0, sin(turn), cos(turn)) * HEAL_WIND
 	var to_pivot := _aim_pivot.transform.affine_inverse()
-	_right_target.position = _right_rest.lerp(to_pivot * (hands[0] as Vector3), _arm_amount)
+	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
 		_left_target.position = _left_rest.lerp(to_pivot * (hands[1] as Vector3), _arm_amount)
 

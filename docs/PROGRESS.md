@@ -5637,3 +5637,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The levels are a quiet room's: no one spoke during the runs, so speech itself was not measured.
 - **Not yet:** the phone's talk buttons on the screen (the HUD is the other side's files).
 - Tests after turning it on: unit 172/0, OP 54/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Healing seen from outside (third person)
+
+- **Before:** a player using a bandage or a first-aid kit looked to everyone else as if they still held the weapon up.
+- **`SoldierModel`:** a "heal" arm move (`set_action`, `ACTION_HANDS`):
+  - the weapon let down muzzle-first as for a climb;
+  - the left forearm across the chest;
+  - the right hand winding round it (`HEAL_WIND` 6 cm, `HEAL_WIND_RATE` 1.6 turns a second).
+- **`NetPlayer._arm_action`:** "heal" while `loadout.heal_left > 0`. It comes in over the first quarter second and goes out over the last. Healing time and kind were already in every snapshot, so there is no network change.
+- **Shot:** `docs/shots/heal_pose_before_after.png` (`tools/action_preview.gd <out> <action>`): above, healing before (the rifle up); below, after.
+- **New OP checks:** the server's body shows "heal" as the kit is begun, fully (1.00) half a second in.
+- Tests: unit 172/0, OP 56/0 (two new), NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

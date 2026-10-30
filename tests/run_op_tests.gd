@@ -125,6 +125,10 @@ func _run() -> void:
 	var heal := NetInput.new()
 	heal.buttons = NetInput.HEAL
 	tester.loadout.step(heal, 0.05, 0.0, true, false, 5.0, 1)
+	# Seen by others healing (the weapon let down, a bandage wound), in over the first quarter second.
+	check(tester._arm_action() == "heal", "while healing the body shows it (%s)" % tester._arm_action())
+	await _seconds(0.5)
+	check(tester._arm_amount() > 0.9, "fully, once begun (%.2f)" % tester._arm_amount())
 	var healed := await _wait_until(func() -> bool: return tester.hp >= 74.9, Loadout.KIT_TIME + 2.0)
 	check(healed and tester.loadout.kits == kits0, "HEAL with it: %.0f -> %.0f, the kit used" % [hp1, tester.hp])
 	# The backpack from the client: "Drop" on the bandages leaves a roll of three in front, which
