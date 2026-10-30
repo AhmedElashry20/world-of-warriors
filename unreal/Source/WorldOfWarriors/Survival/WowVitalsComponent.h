@@ -63,6 +63,9 @@ public:
 	void HealTo(float To);
 	// Server: armour put on (condition 0..100).
 	void SetArmour(float InVest, float InHelmet);
+	// Server: the rules' armour (picking a vest up changes it); Changed() after.
+	Wow::Armour& GetArmour() { return Armour; }
+	void Changed() { Publish(); }
 	// The movement factor from agility, age, fatigue and injury (the server's).
 	float SpeedFactor() const;
 

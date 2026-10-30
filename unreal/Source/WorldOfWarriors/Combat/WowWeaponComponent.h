@@ -80,6 +80,12 @@ public:
 
 	// The held weapon's aim-down-sights move factor (slower while aiming).
 	float AdsMoveFactor() const;
+	// Server: the rules' loadout (picking things up changes it), and publishing it after.
+	Wow::Loadout* GetLoadout() const { return Loadout.Get(); }
+	void Changed() { PublishState(); }
+	// The catalog index of a weapon row (-1: not carried in this catalog).
+	int32 IndexOf(FName Row) const { return RowNames.IndexOfByKey(Row); }
+	const TArray<FName>& GetRowNames() const { return RowNames; }
 	// The held weapon's ADS amount 0..1 (for the camera's zoom).
 	float AdsAmount() const;
 	// The held weapon's recoil, degrees (added to the view).
@@ -126,4 +132,5 @@ private:
 	double FrameBudget = 15.0;
 	double LastBudgetTime = 0.0;
 	uint32 LastSeq = 0;
+	bool bUseHeld = false;
 };

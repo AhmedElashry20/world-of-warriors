@@ -13,6 +13,13 @@ void AWowGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWowGameState, ScoreLimit);
 	DOREPLIFETIME(AWowGameState, Winner);
 	DOREPLIFETIME(AWowGameState, Round);
+	DOREPLIFETIME(AWowGameState, ZoneState);
+	DOREPLIFETIME(AWowGameState, ZoneClock);
+	DOREPLIFETIME(AWowGameState, ZoneCentre);
+	DOREPLIFETIME(AWowGameState, ZoneRadius);
+	DOREPLIFETIME(AWowGameState, ZoneNextCentre);
+	DOREPLIFETIME(AWowGameState, ZoneNextRadius);
+	DOREPLIFETIME(AWowGameState, Flags);
 }
 
 double AWowGameState::ViewTick(double InterpSeconds) const

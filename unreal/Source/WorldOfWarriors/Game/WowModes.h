@@ -1,0 +1,65 @@
+// The match modes beyond the team match (the rules in WowMatch / WowLoot):
+//   AWowCombatOpGameMode: PUBG's combat operation: start with a pistol, loot the houses, a
+//     shrinking circle that hurts outside, no coming back, the last team standing wins.
+//   AWowDominationGameMode: Call of Duty's Domination: three flags, held flags earn the points.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Game/WowGameMode.h"
+#include "Rules/WowMatch.h"
+#include "Templates/UniquePtr.h"
+
+#include "WowModes.generated.h"
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowCombatOpGameMode : public AWowGameMode
+{
+	GENERATED_BODY()
+
+public:
+	AWowCombatOpGameMode();
+
+	// The fighting area on the ground (Unreal X/Y, cm): the first circle holds all of it.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FBox2D FightArea = FBox2D(FVector2D(-18000.0, -18000.0), FVector2D(18000.0, 18000.0));
+
+	// Actors with this tag are where the loot lies at the start of a round.
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FName LootSpotTag = FName(TEXT("LootSpot"));
+
+	// The long guns found in the houses (weapon rows; none: every long gun in the table).
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	TArray<FName> LootGuns;
+
+	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With) override;
+
+protected:
+	virtual bool CanRespawn(AController* /*C*/) const override { return false; }
+	virtual void OnPlayStarted() override;
+	virtual void TickPlay(float DeltaSeconds) override;
+	virtual void SyncModeState() override;
+
+private:
+	TUniquePtr<Wow::ShrinkingZone> Zone;
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowDominationGameMode : public AWowGameMode
+{
+	GENERATED_BODY()
+
+public:
+	AWowDominationGameMode();
+
+	UPROPERTY(EditAnywhere, Category = "Wow")
+	FBox2D FightArea = FBox2D(FVector2D(-9000.0, -6000.0), FVector2D(9000.0, 6000.0));
+
+protected:
+	virtual void OnPlayStarted() override;
+	virtual void TickPlay(float DeltaSeconds) override;
+	virtual void SyncModeState() override;
+
+private:
+	TUniquePtr<Wow::Domination> Flags;
+	double FloorZ = 0.0;
+};

@@ -1,0 +1,219 @@
+#include "Game/WowModes.h"
+
+#include "Combat/WowLootSubsystem.h"
+#include "Combat/WowWeaponComponent.h"
+#include "Core/WowConvert.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/WowGameState.h"
+#include "Player/WowCharacter.h"
+#include "Survival/WowVitalsComponent.h"
+
+// ---- Combat operation ----------------------------------------------------------------------
+
+AWowCombatOpGameMode::AWowCombatOpGameMode()
+{
+	// Rounds end by the last team standing (or the circle); the limit is out of reach.
+	ScoreLimit = 1000;
+	TimeLimit = 1200.f;
+}
+
+void AWowCombatOpGameMode::OnPlayStarted()
+{
+	Zone = MakeUnique<Wow::ShrinkingZone>(WowConvert::AreaToRules<Wow::Rect>(FightArea), static_cast<uint64>(Match->Round) * 104729u + 7u);
+	// Everyone starts with the pistol only; long guns are found.
+	AWowCharacter* Any = nullptr;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		if (UWowWeaponComponent* W = It->GetWeapon())
+		{
+			if (Wow::Loadout* L = W->GetLoadout())
+			{
+				L->StripPrimary();
+				W->Changed();
+			}
+		}
+		Any = Any ? Any : *It;
+	}
+	UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>();
+	if (!Loot || !Any)
+	{
+		return;
+	}
+	Loot->Clear();
+	TArray<FVector> Spots;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(LootSpotTag))
+		{
+			Spots.Add(It->GetActorLocation());
+		}
+	}
+	TArray<FName> Guns = LootGuns;
+	if (Guns.IsEmpty() && Any->GetWeapon())
+	{
+		Guns = Any->GetWeapon()->GetRowNames();
+	}
+	Loot->FillSpots(Spots, static_cast<uint64>(Match->Round) * 7919u + 1u, Guns, Any);
+}
+
+void AWowCombatOpGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
+{
+	// Loot drops for whoever comes by (CLAUDE.md section 4: combat operations).
+	if (AWowCharacter* Fallen = Victim ? Victim->GetPawn<AWowCharacter>() : nullptr)
+	{
+		if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
+		{
+			Loot->DropAll(Fallen);
+		}
+	}
+	Super::OnSoldierKilled(Victim, Killer, bHead, With);
+}
+
+void AWowCombatOpGameMode::TickPlay(float DeltaSeconds)
+{
+	if (!Zone)
+	{
+		return;
+	}
+	Zone->Tick(DeltaSeconds);
+	// Outside the circle hurts (armour does not help); who is left standing on each side.
+	int32 Alive[2] = {0, 0};
+	TArray<AWowCharacter*> Outside;
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* C = *It;
+		if (!C->IsAlive())
+		{
+			continue;
+		}
+		const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
+		if (PS && PS->Team >= 0 && PS->Team < 2)
+		{
+			++Alive[PS->Team];
+		}
+		if (!Zone->Contains(WowConvert::GroundToRules(C->GetActorLocation())))
+		{
+			Outside.Add(C);
+		}
+	}
+	for (AWowCharacter* C : Outside)
+	{
+		if (UWowVitalsComponent* V = C->GetVitals())
+		{
+			V->ApplyDamage(static_cast<float>(Zone->DamagePerSecond() * DeltaSeconds), false, false, nullptr, FName(TEXT("zone")));
+		}
+	}
+	if (Alive[0] == 0 || Alive[1] == 0)
+	{
+		Match->EndRound(Alive[0] > 0 ? 0 : (Alive[1] > 0 ? 1 : Wow::TeamMatch::Draw));
+	}
+}
+
+void AWowCombatOpGameMode::SyncModeState()
+{
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	if (!GS || !Zone)
+	{
+		return;
+	}
+	GS->ZoneState = static_cast<int32>(Zone->CurrentState);
+	GS->ZoneClock = static_cast<float>(Zone->Clock);
+	GS->ZoneCentre = WowConvert::GroundToUnreal(Zone->Centre);
+	GS->ZoneRadius = static_cast<float>(Zone->Radius * 100.0);
+	GS->ZoneNextCentre = WowConvert::GroundToUnreal(Zone->NextCentre);
+	GS->ZoneNextRadius = static_cast<float>(Zone->NextRadius * 100.0);
+}
+
+// ---- Domination ----------------------------------------------------------------------------
+
+AWowDominationGameMode::AWowDominationGameMode()
+{
+	ScoreLimit = 200;
+	TimeLimit = 600.f;
+}
+
+void AWowDominationGameMode::OnPlayStarted()
+{
+	Flags = MakeUnique<Wow::Domination>(WowConvert::AreaToRules<Wow::Rect>(FightArea));
+	// Flags earn the points; kills only add to the players' own scores.
+	Match->bKillsScore = false;
+	// The flags stand on the ground: the height of the first player start found.
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsA(APawn::StaticClass()))
+		{
+			FloorZ = It->GetActorLocation().Z - 90.0;
+			break;
+		}
+	}
+}
+
+void AWowDominationGameMode::TickPlay(float DeltaSeconds)
+{
+	if (!Flags)
+	{
+		return;
+	}
+	const size_t N = Flags->Flags.size();
+	std::vector<std::array<int, 2>> At(N, {0, 0});
+	TArray<TArray<int32>> Standing;
+	Standing.SetNum(static_cast<int32>(N));
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		const AWowCharacter* C = *It;
+		const AWowPlayerState* PS = C->GetPlayerState<AWowPlayerState>();
+		if (!C->IsAlive() || !PS || PS->Team < 0 || PS->Team > 1)
+		{
+			continue;
+		}
+		const Wow::Vec2 G = WowConvert::GroundToRules(C->GetActorLocation());
+		for (size_t I = 0; I < N; ++I)
+		{
+			if ((G - Flags->Flags[I].Position).Length() <= Wow::Domination::Radius)
+			{
+				++At[I][static_cast<size_t>(PS->Team)];
+				Standing[static_cast<int32>(I)].Add(PS->MatchId);
+			}
+		}
+	}
+	std::vector<int> Before;
+	for (const Wow::Domination::Flag& F : Flags->Flags)
+	{
+		Before.push_back(F.Owner);
+	}
+	const std::array<int, 2> Earned = Flags->Tick(DeltaSeconds, At);
+	// A capture: points to each player of the team standing at it.
+	for (size_t I = 0; I < N; ++I)
+	{
+		const int Owner = Flags->Flags[I].Owner;
+		if (Owner >= 0 && Owner != Before[I])
+		{
+			for (const int32 Id : Standing[static_cast<int32>(I)])
+			{
+				if (Match->TeamFor(Id) == Owner)
+				{
+					Match->AddScore(Id, Wow::TeamMatch::CapturePoints);
+				}
+			}
+		}
+	}
+	Match->AddPoints(Earned);
+}
+
+void AWowDominationGameMode::SyncModeState()
+{
+	AWowGameState* GS = GetGameState<AWowGameState>();
+	if (!GS || !Flags)
+	{
+		return;
+	}
+	GS->Flags.SetNum(static_cast<int32>(Flags->Flags.size()));
+	for (int32 I = 0; I < GS->Flags.Num(); ++I)
+	{
+		const Wow::Domination::Flag& F = Flags->Flags[static_cast<size_t>(I)];
+		GS->Flags[I].Position = WowConvert::GroundToUnreal(F.Position, FloorZ);
+		GS->Flags[I].Owner = F.Owner;
+		GS->Flags[I].Progress = static_cast<float>(F.Progress);
+	}
+}

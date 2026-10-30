@@ -5762,3 +5762,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
     - stun: blinds the bots (their brain) and whitens players' screens (`ClientFlash`, drawn by the HUD).
   - The weapon component throws when the loadout says a grenade left the hand, cooked as long as it was held.
 - Not compiled (no machine).
+
+### Oct 30 — Cloud side: loot, the combat operation and Domination (Unreal)
+
+- **Rules** (`Rules/WowLoot`), the test bed's pickups:
+  - taking a gun (into a free slot by walking over it; a swap with USE, the old gun left with its rounds, an empty one not left);
+  - ammo boxes (three magazines into the gun in the hands);
+  - armour (a better vest or helmet goes on, the worn one stays on the ground);
+  - meds and throwables (as many as fit, the rest stays);
+  - what a fallen soldier leaves;
+  - the start-of-round spread (13% vests, 13% helmets, 7% kits, 9% bandages, 10% ammo, the rest guns).
+- **Unreal:**
+  - `AWowPickup` (one thing on the ground, replicated) and `UWowLootSubsystem` (walking over and USE, death drops, filling the loot spots);
+  - `AWowCombatOpGameMode`: start with a pistol; loot at actors tagged `LootSpot`; the shrinking circle replicated and hurting outside; no coming back; the last team standing wins;
+  - `AWowDominationGameMode`: three flags; capture points to the players at a flag; held flags score;
+  - the base game mode now has hooks for the modes; the game state carries the circle and the flags;
+  - ground and area conversions (`WowConvert`), tested.
+- **Tests:** "98 tests, 6326 checks, 0 failed" (g++, clang, ASan + UBSan). `run.sh` now also compiles all the rules as one unity file, as Unreal does: clean.
+- Not compiled by Unreal (no machine).

@@ -35,3 +35,26 @@ TEST(convert_axes)
 	const Wow::Vec3 Back = ToRules(ToUnreal(P));
 	Check(std::fabs(Back.X - P.X) < 1e-12 && std::fabs(Back.Y - P.Y) < 1e-12 && std::fabs(Back.Z - P.Z) < 1e-12, "a round trip is exact");
 }
+
+TEST(convert_ground_and_areas)
+{
+	// A point on the ground: Unreal (X forward, Y right) cm -> the rules' {x, z} m and back.
+	const UVec U{300.0, -150.0, 0.0};
+	const Wow::Vec3 R = ToRules(U);
+	const Wow::Vec2 G{U.Y / 100.0, -U.X / 100.0};
+	Near(G.X, R.X, "ground x is the rules' x");
+	Near(G.Y, R.Z, "ground y is the rules' z");
+	// An Unreal box X 100..500, Y -200..600 -> a rectangle x -2..6, z -5..-1.
+	const double MinX = 100, MaxX = 500, MinY = -200, MaxY = 600;
+	const double RX = MinY / 100.0, RY = -MaxX / 100.0, RW = (MaxY - MinY) / 100.0, RH = (MaxX - MinX) / 100.0;
+	Near(RX, -2.0, "left edge");
+	Near(RY, -5.0, "far edge");
+	Near(RX + RW, 6.0, "right edge");
+	Near(RY + RH, -1.0, "near edge");
+	// Every corner of the box lands inside the rectangle.
+	for (const UVec C : {UVec{MinX, MinY, 0}, UVec{MaxX, MaxY, 0}, UVec{MinX, MaxY, 0}, UVec{MaxX, MinY, 0}})
+	{
+		const Wow::Vec3 P = ToRules(C);
+		Check(P.X >= RX - 1e-9 && P.X <= RX + RW + 1e-9 && P.Z >= RY - 1e-9 && P.Z <= RY + RH + 1e-9, "a corner is inside");
+	}
+}

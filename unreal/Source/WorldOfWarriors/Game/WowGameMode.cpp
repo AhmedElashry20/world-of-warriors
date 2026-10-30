@@ -137,7 +137,7 @@ void AWowGameMode::OnSoldierKilled(AController* Victim, AController* Killer, boo
 			*With.ToString(), bHead ? TEXT(" (head)") : TEXT(""));
 	}
 	SyncState();
-	if (Victim)
+	if (Victim && CanRespawn(Victim))
 	{
 		FTimerHandle Handle;
 		TWeakObjectPtr<AController> Weak = Victim;
@@ -215,11 +215,19 @@ void AWowGameMode::Tick(float DeltaSeconds)
 	{
 		OnPhaseStarted(Started);
 	}
+	if (Match->CurrentPhase == Wow::TeamMatch::Phase::Playing)
+	{
+		TickPlay(DeltaSeconds);
+	}
 	SyncState();
 }
 
 void AWowGameMode::OnPhaseStarted(int32 Phase)
 {
+	if (Phase == static_cast<int32>(Wow::TeamMatch::Phase::Playing))
+	{
+		OnPlayStarted();
+	}
 	// A new match: everyone back to a start with full kit.
 	if (Phase == static_cast<int32>(Wow::TeamMatch::Phase::Warmup))
 	{
@@ -247,6 +255,7 @@ void AWowGameMode::SyncState()
 	GS->ScoreLimit = Match->Limit();
 	GS->Winner = Match->Winner;
 	GS->Round = Match->Round;
+	SyncModeState();
 	for (const TPair<int32, TWeakObjectPtr<AController>>& Pair : ById)
 	{
 		AWowPlayerState* PS = StateOf(Pair.Value.Get());

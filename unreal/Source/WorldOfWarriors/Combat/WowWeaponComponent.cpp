@@ -1,6 +1,7 @@
 #include "Combat/WowWeaponComponent.h"
 
 #include "AI/WowBotController.h"
+#include "Combat/WowLootSubsystem.h"
 #include "Combat/WowThrowable.h"
 #include "Core/WowConvert.h"
 #include "Data/WowWeaponRow.h"
@@ -192,6 +193,16 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& In, float DeltaSeconds
 	{
 		SpawnThrow(In, Out);
 	}
+	// USE pressed (not held): the nearest thing in reach is taken.
+	const bool bUse = In.Has(Wow::Input::Use);
+	if (bUse && !bUseHeld)
+	{
+		if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
+		{
+			Loot->PickUp(S, true);
+		}
+	}
+	bUseHeld = bUse;
 	PublishState();
 }
 

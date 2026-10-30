@@ -52,7 +52,7 @@ public:
 	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
 	bool CanDamage(AController* Shooter, AController* Victim) const;
 	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
-	void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
+	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
 
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
@@ -60,15 +60,25 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 
-private:
+protected:
+	// The modes' own parts (the combat operation, Domination): whether a fallen soldier comes
+	// back, what happens when play starts, each tick of play.
+	virtual bool CanRespawn(AController* /*C*/) const { return true; }
+	virtual void OnPlayStarted() {}
+	virtual void TickPlay(float /*DeltaSeconds*/) {}
+	virtual void SyncModeState() {}
+
 	AWowPlayerState* StateOf(AController* C) const;
-	void BalanceBots();
 	void SyncState();
 	void Respawn(AController* C);
-	void OnPhaseStarted(int32 Phase);
 
 	TUniquePtr<Wow::TeamMatch> Match;
 	TMap<int32, TWeakObjectPtr<AController>> ById;
+
+private:
+	void BalanceBots();
+	void OnPhaseStarted(int32 Phase);
+
 	int32 NextPlayerId = 1;
 	int32 NextBotId = -1;
 	bool bBalancing = false;

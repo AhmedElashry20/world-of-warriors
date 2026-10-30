@@ -16,6 +16,24 @@ enum class EWowMatchPhase : uint8
 	Results,
 };
 
+// A Domination flag as clients see it.
+USTRUCT(BlueprintType)
+struct FWowFlagState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	FVector Position = FVector::ZeroVector;
+
+	// -1 nobody, 0 or 1.
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Owner = -1;
+
+	// -1 (team 0) .. +1 (team 1).
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float Progress = 0.f;
+};
+
 UCLASS()
 class WORLDOFWARRIORS_API AWowGameState : public AGameStateBase
 {
@@ -44,6 +62,29 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	int32 Round = 1;
+
+	// The combat operation's circle (no circle: radius 0). State: 0 waiting, 1 closing, 2 done.
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	int32 ZoneState = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float ZoneClock = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector ZoneCentre = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float ZoneRadius = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	FVector ZoneNextCentre = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	float ZoneNextRadius = 0.f;
+
+	// Domination's flags (none in other modes).
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	TArray<FWowFlagState> Flags;
 
 	// The server's simulation tick as the client draws the world now (for lag compensation): its
 	// clock, less the time other players are drawn behind.
