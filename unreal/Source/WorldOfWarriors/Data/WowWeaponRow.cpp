@@ -39,5 +39,7 @@ Wow::WeaponData FWowWeaponRow::ToRules(const FName& RowName) const
 	W.RecoilRecovery = RecoilRecovery;
 	W.bScope = bScope;
 	W.AdsFovFactor = AdsFovFactor;
+	W.Sound = TCHAR_TO_UTF8(*Sound);
+	W.SoundPitch = SoundPitch;
 	return W;
 }

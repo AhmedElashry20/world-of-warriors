@@ -1,5 +1,7 @@
 #include "Combat/WowThrowable.h"
 
+#include "Audio/WowSoundSubsystem.h"
+
 #include "AI/WowBotController.h"
 #include "Combat/WowSmokeSubsystem.h"
 #include "Components/StaticMeshComponent.h"
@@ -189,4 +191,11 @@ void AWowThrowable::MulticastBurst_Implementation(FVector Where)
 		}
 	}
 	OnBurst.Broadcast(Kind, Where);
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		if (UWowSoundSubsystem* Sounds = GetWorld()->GetSubsystem<UWowSoundSubsystem>())
+		{
+			Sounds->Burst(Kind, Where);
+		}
+	}
 }

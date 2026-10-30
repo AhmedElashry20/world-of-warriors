@@ -1,0 +1,55 @@
+// Sounds on a player's machine (never on a dedicated server): the rules' Wow::Sound decides which
+// and when, this plays them from the sound set (UWowSoundSet).
+// - Footsteps of every soldier, by stride, on the ground under them (its physical material's
+//   surface: Config/DefaultEngine.ini names them as the rules do), tile under a roof.
+// - Gunshots: our own close; others' close or far by distance, arriving after the flash at the
+//   speed of sound; a crack where a bullet passed close by our ear.
+// - Grenades: the blast (close or far, delayed the same way), the stun grenade's ring.
+// Walls muffle through the attenuation's occlusion (the sound set's attenuations).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Rules/WowCombat.h"
+#include "Rules/WowSound.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Tickable.h"
+
+#include "WowSoundSubsystem.generated.h"
+
+class AWowCharacter;
+class UWowSoundSet;
+class USoundAttenuation;
+
+UCLASS()
+class WORLDOFWARRIORS_API UWowSoundSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	// A shot from `Shooter` (its muzzle `From`, the bullet's end `To`), as drawn on this machine.
+	void Shot(const AWowCharacter* Shooter, const FVector& From, const FVector& To, const Wow::WeaponData& Data);
+	// A grenade going off (Wow::Throwables kind).
+	void Burst(int32 Kind, const FVector& Where);
+
+	// Times each key was played (diagnostics, tests).
+	const TMap<FName, int32>& Played() const { return Counts; }
+
+private:
+	void Play(const FString& Key, const FVector& At, double VolumeDb, float Pitch, bool bLoud, double DelaySeconds = 0.0);
+	void Play2D(const FString& Key, double VolumeDb, float Pitch);
+	bool Listener(FVector& Ear) const;
+	Wow::Sound::Ground GroundUnder(const AWowCharacter* C) const;
+	int32 NextTake() { return static_cast<int32>(Rng.Next() & 0x7fffffff); }
+
+	UPROPERTY()
+	TObjectPtr<UWowSoundSet> Set;
+
+	TMap<TWeakObjectPtr<const AWowCharacter>, Wow::Sound::Strider> Striders;
+	TMap<FName, int32> Counts;
+	Wow::Math::Random Rng{0x736f756e64ull};
+};

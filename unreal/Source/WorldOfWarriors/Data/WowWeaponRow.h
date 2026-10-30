@@ -127,6 +127,14 @@ struct WORLDOFWARRIORS_API FWowWeaponRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	float AdsFovFactor = 0.72f;
 
+	// The recording its shots use ("rifle", "pistol", "smg" ...: the sound set's "<sound>_close" and
+	// "<sound>_far") and the pitch it is played at.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	FString Sound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	float SoundPitch = 1.f;
+
 	// The rules' weapon, its id the row's name.
 	Wow::WeaponData ToRules(const FName& RowName) const;
 };

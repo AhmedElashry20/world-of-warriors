@@ -55,6 +55,19 @@ cmake --build build/rules
 build/rules/wow_rules_tests
 ```
 
+## Sounds
+
+On the first run, with the Python Editor Script Plugin on (it is listed in the project), run
+`unreal/Tools/import_sounds.py` in the editor (Tools > Execute Python Script).
+- It imports the licensed recordings the test bed plays (`assets/audio/`, credits in `docs/ASSETS.md`) and makes `/Game/Audio/WowSoundSet`, which the game already points at (`Config/DefaultGame.ini`).
+- What it plays: the rules' `Wow::Sound`, tested.
+  - Footsteps each stride, by the ground's surface (give the ground's physical materials a Surface Type: road, sand, rock, gravel, grass, water, metal) and tile under a roof.
+  - Landing thumps.
+  - Gunshots: close, or far beyond 45 m, heard after the flash at 343 m/s.
+  - A crack where a bullet passes your head.
+  - Blasts.
+- Walls muffle through the attenuations' occlusion.
+
 ## Match modes
 
 Open a map with `?game=` and a short name, for example `MapName?listen?game=hp`:
@@ -78,6 +91,6 @@ A server records what lasts through `backend/` when these are set in its environ
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.
 - A plane model and a parachute canopy (the drop works without them: riders are hidden aboard; licensed models to come).
 - A third-person camera for the drop (the test bed watches the fall from behind; here it stays first-person).
-- Sounds and effects (they hang on the events already there: shots, bursts, pickups).
+- Visual effects (muzzle flash, tracers, impacts, dust, the blast): the events are there (`OnShot`, `OnBurst`, the steps' dust strength), the particle systems are not. Impact sounds by surface, reload and pickup sounds.
 - To check on the first run: the camera's roll direction when leaning (`AWowCharacter::UpdateView`).
 - Art: MetaHuman soldiers, weapons, Megascans, the maps; frame rate measured on the target GPU first.

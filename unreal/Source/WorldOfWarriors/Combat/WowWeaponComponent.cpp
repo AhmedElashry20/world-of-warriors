@@ -1,6 +1,7 @@
 #include "Combat/WowWeaponComponent.h"
 
 #include "AI/WowBotController.h"
+#include "Audio/WowSoundSubsystem.h"
 #include "Combat/WowLootSubsystem.h"
 #include "Combat/WowThrowable.h"
 #include "Core/WowConvert.h"
@@ -116,7 +117,9 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
 			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
-			OnShot.Broadcast(Eye, Eye + Dir * Loadout->Current().Data.MaxRange * 100.0);
+			const FVector End = Eye + Dir * Loadout->Current().Data.MaxRange * 100.0;
+			OnShot.Broadcast(Eye, End);
+			SoundShot(Eye, End);
 		}
 	}
 	ServerInput(Frame);
@@ -286,6 +289,31 @@ void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& E
 	for (const FVector& End : Ends)
 	{
 		OnShot.Broadcast(From, End);
+		SoundShot(From, End);
+	}
+}
+
+Wow::WeaponData UWowWeaponComponent::FiredWith() const
+{
+	const AWowCharacter* S = Soldier();
+	if (Loadout && S && S->IsLocallyControlled())
+	{
+		return Loadout->Current().Data;
+	}
+	const FWowWeaponRow* Row = WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(State.WeaponId, TEXT("WowShotSound"), false) : nullptr;
+	return Row ? Row->ToRules(State.WeaponId) : (Loadout ? Loadout->Current().Data : Wow::WeaponData());
+}
+
+void UWowWeaponComponent::SoundShot(const FVector& From, const FVector& End) const
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>())
+	{
+		Sounds->Shot(Soldier(), From, End, FiredWith());
 	}
 }
 

@@ -1,0 +1,76 @@
+// World of Warriors: which sound plays when (client presentation only), standard C++. Ported from
+// the Godot test bed (scenes/range/range.gd _footsteps / near misses, range_fx.gd), same numbers,
+// plus the time sound takes to arrive (a far shot is heard after its flash).
+// - Footsteps: one each stride (0.7 m + 0.08 m per m/s of speed), louder sprinting, quieter
+//   walking, crouched and prone; our own well under the others' (an enemy's are what matter).
+//   Boots on hard ground (road, rock, gravel, metal), gravel crunch on sand and grass, tile
+//   indoors; a landing after a fall of more than 3 m/s thumps and throws up dust in the sand.
+// - Gunshots: our own close; others' close within 45 m, the far recording beyond it.
+// - A near miss: a bullet passing within 2.5 m of the ear cracks where it passed closest.
+// The names are the sound set's keys (the files under assets/audio/, see docs/ASSETS.md).
+#pragma once
+
+#include "WowMath.h"
+
+#include <cstdint>
+#include <string>
+
+namespace Wow::Sound
+{
+
+constexpr double FarShot = 45.0;          // metres: beyond, the far recording
+constexpr double SpeedOfSound = 343.0;    // m/s, dry air at 20 °C
+constexpr double CrackWithin = 2.5;       // metres from the ear
+constexpr double LandingFall = 3.0;       // m/s down on touching the ground: a landing thump
+constexpr double RunDustSpeed = 4.0;      // m/s: running in sand kicks some up
+constexpr double TeleportStep = 2.0;      // metres in one update: moved, not walked (no step)
+constexpr int BootTakes = 9;
+constexpr int GravelTakes = 10;
+constexpr int TileTakes = 9;
+constexpr int CrackTakes = 3;
+
+enum class Ground : int { Soft = 0, Hard = 1, Indoor = 2 };
+
+// Hard under the boots: the rules' surface names ("road", "rock" ...; "metal" too).
+Ground GroundFor(const std::string& Surface, bool bIndoor);
+
+struct Step
+{
+	bool bStep = false;
+	bool bLanding = false;
+	double VolumeDb = 0.0;
+	double Dust = 0.0;   // 0 none; else the strength of the cloud (sand only)
+};
+
+// One walker's footsteps, updated as it moves (any rate).
+class Strider
+{
+public:
+	// `Feet` metres; `Velocity` m/s; `Stance` Movement's (0 stand, 1 crouch, 2 prone); `bOwn`: the
+	// listener's own body.
+	Step Update(const Vec3& Feet, const Vec3& Velocity, bool bGrounded, bool bAlive, int Stance, bool bSprinting, Ground Under,
+		bool bOwn);
+
+private:
+	bool bStarted = false;
+	Vec3 Last;
+	double Walked = 0.0;
+	double Fall = 0.0;
+};
+
+double StrideLength(double Speed);
+double StepVolumeDb(int Stance, bool bSprinting, bool bOwn);
+
+// Sound set keys. `Take` picks among the recordings (any number; wrapped).
+std::string StepKey(Ground Under, int Take);
+std::string GunshotKey(const std::string& Kind, double Distance, bool bOwn);
+std::string CrackKey(int Take);
+
+// Seconds a sound takes to reach an ear `Distance` metres away.
+inline double Delay(double Distance) { return Distance > 0.0 ? Distance / SpeedOfSound : 0.0; }
+
+// Whether a bullet from `From` to `To` passes close to `Ear` (not its own shooter's: it must have
+// travelled a little first, and not end at the ear); `Where` the closest point on its way.
+bool NearMiss(const Vec3& From, const Vec3& To, const Vec3& Ear, Vec3& Where);
+
+}  // namespace Wow::Sound

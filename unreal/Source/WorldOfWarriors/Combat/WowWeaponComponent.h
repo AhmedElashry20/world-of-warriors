@@ -129,6 +129,11 @@ private:
 	// Server: the nearest thing a shot from `From` along `Dir` hits; returns its end point.
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data);
 	void PublishState();
+	// The weapon a shot was fired with, as this machine knows it: its own loadout where the pawn is
+	// controlled, else the replicated state's weapon (its row in the table).
+	Wow::WeaponData FiredWith() const;
+	// The shot's sounds (cracks, the bang, its echo) on this machine.
+	void SoundShot(const FVector& From, const FVector& End) const;
 	// Server: a grenade leaves the hand, cooked for `Cooked` seconds.
 	void SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out);
 

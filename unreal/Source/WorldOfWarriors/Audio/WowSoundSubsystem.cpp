@@ -1,0 +1,219 @@
+#include "Audio/WowSoundSubsystem.h"
+
+#include "Audio/WowSoundSet.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Core/WowConvert.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "PhysicsEngine/PhysicsSettings.h"
+#include "Player/WowCharacter.h"
+#include "Player/WowMovementComponent.h"
+#include "Rules/WowCombat.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+namespace
+{
+	float Linear(double Db)
+	{
+		return static_cast<float>(FMath::Pow(10.0, Db / 20.0));
+	}
+}
+
+bool UWowSoundSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	// Game worlds only (not the editor's preview worlds); a dedicated server stops in OnWorldBeginPlay.
+	const UWorld* World = Cast<UWorld>(Outer);
+	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
+}
+
+void UWowSoundSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (InWorld.GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const UWowAudioSettings* Settings = GetDefault<UWowAudioSettings>();
+	Set = Settings ? Settings->SoundSet.LoadSynchronous() : nullptr;
+	if (!Set)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Wow sounds: no sound set (Project Settings > World of Warriors Audio); playing none"));
+	}
+}
+
+TStatId UWowSoundSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UWowSoundSubsystem, STATGROUP_Tickables);
+}
+
+bool UWowSoundSubsystem::Listener(FVector& Ear) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return false;
+	}
+	Ear = PC->PlayerCameraManager->GetCameraLocation();
+	return true;
+}
+
+Wow::Sound::Ground UWowSoundSubsystem::GroundUnder(const AWowCharacter* C) const
+{
+	UWorld* World = GetWorld();
+	const FVector At = C->GetActorLocation();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowStepGround), false, C);
+	Params.bReturnPhysicalMaterial = true;
+	// Under a roof (something solid within 6 m overhead): indoors, tile.
+	const bool bIndoor = World->LineTraceTestByObjectType(At, At + FVector(0.0, 0.0, 600.0),
+		FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params);
+	FHitResult Hit;
+	FString Surface = TEXT("sand");
+	if (World->LineTraceSingleByObjectType(Hit, At, At - FVector(0.0, 0.0, 150.0),
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params)
+		&& Hit.PhysMaterial.IsValid())
+	{
+		// The physical material's surface type, by the name the project gives it (the rules' names).
+		const EPhysicalSurface Type = Hit.PhysMaterial->SurfaceType;
+		for (const FPhysicalSurfaceName& Named : UPhysicsSettings::Get()->PhysicalSurfaces)
+		{
+			if (Named.Type == Type)
+			{
+				Surface = Named.Name.ToString().ToLower();
+				break;
+			}
+		}
+	}
+	return Wow::Sound::GroundFor(TCHAR_TO_UTF8(*Surface), bIndoor);
+}
+
+void UWowSoundSubsystem::Tick(float DeltaTime)
+{
+	UWorld* World = GetWorld();
+	if (!Set || !World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	for (TActorIterator<AWowCharacter> It(World); It; ++It)
+	{
+		const AWowCharacter* C = *It;
+		const UWowMovementComponent* Move = Cast<UWowMovementComponent>(C->GetCharacterMovement());
+		if (!Move)
+		{
+			continue;
+		}
+		const Wow::Pose P = C->CurrentPose();
+		const bool bOwn = C->IsLocallyControlled() && C->IsPlayerControlled();
+		const Wow::Sound::Ground Under = GroundUnder(C);
+		Wow::Sound::Strider& S = Striders.FindOrAdd(C);
+		const Wow::Sound::Step Step = S.Update(P.Feet, WowConvert::DirToRules(C->GetVelocity() / 100.0), Move->IsMovingOnGround(),
+			C->IsAlive(), P.Stance, Move->CanSprintNow(), Under, bOwn);
+		if (Step.bStep)
+		{
+			Play(UTF8_TO_TCHAR(Wow::Sound::StepKey(Under, NextTake()).c_str()), WowConvert::ToUnreal(P.Feet), Step.VolumeDb,
+				static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
+		}
+	}
+	// Forget the bodies gone.
+	for (auto It = Striders.CreateIterator(); It; ++It)
+	{
+		if (!It->Key.IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void UWowSoundSubsystem::Shot(const AWowCharacter* Shooter, const FVector& From, const FVector& To, const Wow::WeaponData& Data)
+{
+	if (!Set)
+	{
+		return;
+	}
+	const bool bOwn = Shooter && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();
+	const float Pitch = static_cast<float>(Data.SoundPitch * (0.96 + 0.08 * Rng.Unit()));
+	if (bOwn)
+	{
+		Play2D(UTF8_TO_TCHAR(Wow::Sound::GunshotKey(Data.SoundKind(), 0.0, true).c_str()), -1.0, Pitch);
+		return;
+	}
+	FVector Ear;
+	if (!Listener(Ear))
+	{
+		return;
+	}
+	const double Distance = FVector::Dist(Ear, From) / 100.0;
+	Play(UTF8_TO_TCHAR(Wow::Sound::GunshotKey(Data.SoundKind(), Distance, false).c_str()), From,
+		Distance > Wow::Sound::FarShot ? 4.0 : 2.0, Pitch, true, Wow::Sound::Delay(Distance));
+	// Passing our head: the crack where it went by (the bullet is faster than its sound: no delay).
+	Wow::Vec3 Where;
+	if (Wow::Sound::NearMiss(WowConvert::ToRules(From), WowConvert::ToRules(To), WowConvert::ToRules(Ear), Where))
+	{
+		Play(UTF8_TO_TCHAR(Wow::Sound::CrackKey(NextTake()).c_str()), WowConvert::ToUnreal(Where), 0.0,
+			static_cast<float>(0.92 + 0.16 * Rng.Unit()), false);
+	}
+}
+
+void UWowSoundSubsystem::Burst(int32 Kind, const FVector& Where)
+{
+	FVector Ear;
+	if (!Set || !Listener(Ear))
+	{
+		return;
+	}
+	const double Distance = FVector::Dist(Ear, Where) / 100.0;
+	if (Kind == Wow::Throwables::Frag)
+	{
+		Play(Distance > Wow::Sound::FarShot ? TEXT("explosion_far") : TEXT("explosion_close"), Where, 4.0, 1.f, true,
+			Wow::Sound::Delay(Distance));
+	}
+	else if (Kind == Wow::Throwables::Flash)
+	{
+		Play(TEXT("flash_ring"), Where, 2.0, 1.f, true, Wow::Sound::Delay(Distance));
+	}
+}
+
+void UWowSoundSubsystem::Play(const FString& Key, const FVector& At, double VolumeDb, float Pitch, bool bLoud, double DelaySeconds)
+{
+	const FName Name(*Key);
+	USoundBase* Sound = Set ? Set->Find(Name) : nullptr;
+	if (!Sound)
+	{
+		return;
+	}
+	Counts.FindOrAdd(Name) += 1;
+	USoundAttenuation* Attenuation = bLoud ? Set->LoudAttenuation.Get() : Set->NearAttenuation.Get();
+	UWorld* World = GetWorld();
+	if (DelaySeconds < 0.02)
+	{
+		UGameplayStatics::PlaySoundAtLocation(World, Sound, At, Linear(VolumeDb), Pitch, 0.f, Attenuation);
+		return;
+	}
+	// Heard when the sound gets here.
+	FTimerHandle Handle;
+	TWeakObjectPtr<UWorld> WeakWorld(World);
+	TWeakObjectPtr<USoundBase> WeakSound(Sound);
+	TWeakObjectPtr<USoundAttenuation> WeakAtt(Attenuation);
+	const float Volume = Linear(VolumeDb);
+	World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [WeakWorld, WeakSound, WeakAtt, At, Volume, Pitch]() {
+		if (WeakWorld.IsValid() && WeakSound.IsValid())
+		{
+			UGameplayStatics::PlaySoundAtLocation(WeakWorld.Get(), WeakSound.Get(), At, Volume, Pitch, 0.f, WeakAtt.Get());
+		}
+	}), static_cast<float>(DelaySeconds), false);
+}
+
+void UWowSoundSubsystem::Play2D(const FString& Key, double VolumeDb, float Pitch)
+{
+	const FName Name(*Key);
+	USoundBase* Sound = Set ? Set->Find(Name) : nullptr;
+	if (!Sound)
+	{
+		return;
+	}
+	Counts.FindOrAdd(Name) += 1;
+	UGameplayStatics::PlaySound2D(GetWorld(), Sound, Linear(VolumeDb), Pitch);
+}

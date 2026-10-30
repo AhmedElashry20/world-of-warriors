@@ -36,7 +36,7 @@ COLUMNS = [
     ("SpreadAir", "spread_air"), ("SpreadCrouchFactor", "spread_crouch_factor"), ("SpreadPerShot", "spread_per_shot"),
     ("SpreadMaxBloom", "spread_max_bloom"), ("SpreadRecovery", "spread_recovery"), ("RecoilUp", "recoil_up"),
     ("RecoilSide", "recoil_side"), ("RecoilAdsFactor", "recoil_ads_factor"), ("RecoilRecovery", "recoil_recovery"),
-    ("bScope", "scope"), ("AdsFovFactor", "ads_fov_factor"),
+    ("bScope", "scope"), ("AdsFovFactor", "ads_fov_factor"), ("Sound", "sound"), ("SoundPitch", "sound_pitch"),
 ]
 # WeaponData's defaults (core/net/weapon_data.gd): a .tres lists only what differs from them.
 DEFAULTS = {
@@ -47,7 +47,7 @@ DEFAULTS = {
     "sprint_out_time": 0.15, "equip_time": 0.6, "spread_hip": 2.4, "spread_ads": 0.12, "spread_move": 1.6,
     "spread_air": 3.0, "spread_crouch_factor": 0.75, "spread_per_shot": 0.18, "spread_max_bloom": 1.8,
     "spread_recovery": 6.0, "recoil_up": 0.55, "recoil_side": 0.22, "recoil_ads_factor": 0.75, "recoil_recovery": 5.0,
-    "scope": False, "ads_fov_factor": 0.72,
+    "scope": False, "ads_fov_factor": 0.72, "sound": "", "sound_pitch": 1.0,
 }
 CATEGORY_OF = {"rifle": "assault_rifle", "dmr": "dmr", "pistol": "pistol", "shotgun": "shotgun"}
 TEMPLATE = {"assault_rifle": "rifle", "smg": "rifle", "dmr": "dmr", "sniper": "dmr", "shotgun": "shotgun",
@@ -79,6 +79,8 @@ def builtins() -> dict[str, dict]:
         w = read_tres(ROOT / "data" / "weapons" / f"{name}.tres")
         w["category"] = CATEGORY_OF[name]
         w["name_key"] = f"weapon.{name}"
+        # The recording its shots use (WeaponData.sound_kind(): empty means the id).
+        w["sound"] = w["sound"] or name
         out[name] = w
     return out
 
@@ -106,7 +108,10 @@ def catalog_rows(templates: dict[str, dict]) -> dict[str, dict]:
             t[key] = round(t[key] * h, 4)
         if cat == "pistol" and "آلي" in e.get("like", ""):
             t["automatic"] = True
+        if cat == "smg":
+            t["sound"] = "smg"
         if cat == "sniper":
+            t["sound"] = "sniper"
             t["automatic"] = False
             t["ads_fov_factor"] = 0.22
         out[e["id"]] = t

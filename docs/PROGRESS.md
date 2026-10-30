@@ -5893,3 +5893,20 @@ A separate review agent read the Unreal changes since `ee6f996`; nothing here is
 - **Tests:**
   - Backend "26 passed": XP once and level-up (400 xp from level 1 = level 3, 17 over, 2 points), the duplicate, refusals, the cap at 60, spending points, and the app role refused direct level/xp/xp_events writes.
   - Rules "119 tests, 7099 checks, 0 failed", and the unity build is clean.
+
+### Oct 30 — Cloud side: sounds (footsteps, gunshots near and far, cracks, blasts)
+
+- **Rules, `Rules/WowSound`** (ported from the test bed's range.gd / range_fx.gd, same numbers):
+  - A step each stride (0.7 m + 0.08 m per m/s). Loudness by stance: sprint +2 dB, run −3, crouched −8, prone −14; our own 18 dB under.
+  - Boots on hard ground, a gravel crunch on sand and grass, tile under a roof.
+  - A landing thump after a fall faster than 3 m/s; dust in the sand.
+  - Gunshots: close, or the far recording beyond 45 m; our own always close.
+  - A crack where a bullet passes within 2.5 m of the ear.
+  - New: sound arrives at 343 m/s, so a far shot is heard after its flash.
+- **Weapon data:** each weapon carries its recording and pitch (`Sound`, `SoundPitch`, from the test bed's `sound_kind()`). All 84 match the test bed (compared by running Godot: 0 mismatches).
+- **Tests:** "123 tests, 7134 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `UWowSoundSet` (names to sounds plus two attenuations with occlusion) and `UWowAudioSettings` (which set to play).
+  - `UWowSoundSubsystem` (players' machines only): steps for every soldier by the ground's physical surface type; shots from the weapon component's prediction and multicast (the weapon from the replicated state); blasts from the throwable's multicast.
+  - `Tools/import_sounds.py`: imports the licensed recordings already in `assets/audio/` (no new downloads; licences in docs/ASSETS.md and CREDITS.md) and builds the set. The editor's Python plugin is listed in the project.
+  - Not compiled, and the import script is not run (no machine). If the engine cannot read a .ogg, the script says which.

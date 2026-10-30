@@ -134,6 +134,10 @@ struct WeaponData
 	// Presentation (client only)
 	bool bScope = false;
 	double AdsFovFactor = 0.72;
+	std::string Sound;        // the recording its shots use (empty: the id)
+	double SoundPitch = 1.0;
+
+	const std::string& SoundKind() const { return Sound.empty() ? Id : Sound; }
 
 	double FireInterval() const { return 60.0 / RoundsPerMinute; }
 	double DamageAt(double Distance, bool bHeadshot) const;

@@ -186,3 +186,10 @@ Under the owner's CC0 approval for Poly Haven. Used by the "hijazi" style in `Ci
 | `assets/audio/ui/click, confirm, back, toggle` | Buttons' sounds | Kenney "Interface Sounds" (CC0; LICENSE-kenney.txt) |
 | `assets/ui/match_maps/*.png` (riyadh, riyadh_olaya, jeddah, jeddah_hamra, cairo, cairo_downtown, damascus, dubai, abudhabi) | The minimap and the whole map: the owner's match maps, 2048 px, the map in a frame with a title, an A-J / 1-10 grid, a north arrow and a 200 m scale | Rendered by the owner (woww_match_maps.zip, 2026-10-29) from OpenStreetMap data, (c) OpenStreetMap contributors, ODbL 1.0; the credit "Map data © OpenStreetMap contributors" is shown on the whole map |
 | `assets/characters/animations/ual/*.res` (crouch_walk, crouch_idle, sit_idle, drive) | Clips for the soldiers' Rocketbox skeleton, baked by `tools/bake_ual.gd` | Quaternius, Universal Animation Library [Standard] (CC0 1.0; the owner's download, 2026-10-29) |
+
+## The Unreal project's sounds (2026-10-30)
+
+The Unreal project brings in no sound of its own. `unreal/Tools/import_sounds.py`, run once in the
+editor, imports the same files listed above from `assets/audio/{weapons,footsteps,world}` (same
+licences; the CC-BY 3.0 footsteps keep their credit in CREDITS.md) into `/Game/Audio/` and fills
+`/Game/Audio/WowSoundSet`.
