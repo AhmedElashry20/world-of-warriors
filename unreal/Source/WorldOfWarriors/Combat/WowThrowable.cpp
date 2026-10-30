@@ -1,4 +1,5 @@
 #include "Combat/WowThrowable.h"
+#include "Rules/WowWounds.h"
 
 #include "Audio/WowSoundSubsystem.h"
 #include "Fx/WowFxSubsystem.h"
@@ -151,6 +152,12 @@ void AWowThrowable::Blast(const FVector& Where)
 			if (UWowVitalsComponent* V = C->GetVitals())
 			{
 				const bool bDied = V->ApplyDamage(static_cast<float>(Damage), false, true, By, FName(TEXT("grenade")));
+				// Fragments open wounds (what got through the vest), in the body or a leg.
+				if (!bDied)
+				{
+					const Wow::Wounds::Zone Where2 = Where.Z < C->GetActorLocation().Z - 40.0 ? Wow::Wounds::Zone::Leg : Wow::Wounds::Zone::Torso;
+					V->Wound(Where2, V->LastThrough(), By, FName(TEXT("grenade")));
+				}
 				// The thrower hears a marker for others hit (not for himself).
 				if (C->GetController() != By)
 				{

@@ -6350,3 +6350,4 @@ Unreal code not compiled.
 - Rules `Wounds::Fall` (+3 balance fields: data asset 146). Test: from 1, 3, 4, 6, 15 m.
 - Unreal: `AWowCharacter::Landed` (the fall's speed before the movement zeroes it) → `UWowVitalsComponent::Fell` (server: the damage, unarmoured; a "leg broken" toast). String toast.leg_broken (en, ar).
 - Not separately reviewed yet (small); in the next review batch.
+- Grenades too: what a blast's fragments put through the armour opens a wound (a leg when it went off below the waist), credited to the thrower.
