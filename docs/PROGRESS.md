@@ -5745,3 +5745,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - On this run the player was killed by a bot 2 s after spawning (spawn too near the bots), a separate fault to look at.
 - **No still shot:** the change is in how long frames take, which a picture does not show; the numbers above are the before/after.
 - Tests: unit 177/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Free-for-all spawns away from enemies
+
+- **Found:**
+  - the first-seconds run above had the player killed 2 s after spawning;
+  - `--wow-hitch` now prints the nearest living enemy at each of the player's spawns;
+  - in free-for-all (the default mode) on a city map, players and bots respawned at a place picked by number alone (`randi() % 8`). The first bot started at street points 0-4, next to the player's 0-1.
+- **Before** (Riyadh, 6 bots, 60 s, two runs):
+  - nearest enemy at spawn 36.0, 7.2, 8.1, 3.7, 5.1, 10.0, 34.8 and 17.3 m: 7 deaths in a minute;
+  - then 12.0, 5.9, **0.0**, **0.1**, 60.0 and 15.3 m: twice on top of a bot.
+- **`Range._ffa_spawn`** (as Call of Duty's): of `SPAWN_TRIES` (12) places, the one farthest from the nearest living other body (static `farthest`). It is used for every free-for-all respawn and a bot's first spawn; team modes keep their team ends.
+- **After**, the same runs: 84.0 and 65.7 m (one death in the minute), then 84.0 and 51.6 m.
+- **New unit test** `test_spawn.gd`: the place farthest from one enemy; with two, the nearest enemy decides, not the average; with nobody else, the first place.
+- **No still shot:** this is where bodies start, not how anything looks; the distances above are the before/after.
+- Tests: unit 178/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

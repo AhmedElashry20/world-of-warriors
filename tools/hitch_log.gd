@@ -46,6 +46,22 @@ func _ready() -> void:
 	get_tree().node_added.connect(func(n: Node) -> void: _added_now.append(n))
 
 
+## At each (re)spawn of the player: how far the nearest living other player or bot is.
+func _spawn_report() -> void:
+	var me: Node3D = _r.get("local_player") if _r and is_instance_valid(_r) else null
+	if me == null:
+		return
+	var alive := bool(me.get("alive"))
+	if alive and not _was_alive:
+		var nearest := INF
+		for id in _r.players:
+			var o: Node3D = _r.players[id]
+			if o != me and bool(o.get("alive")):
+				nearest = minf(nearest, o.global_position.distance_to(me.global_position))
+		print("HITCH spawn t=%.2f: nearest enemy %.1f m" % [_t, nearest])
+	_was_alive = alive
+
+
 ## Nodes added this frame and the frame before.
 var _added_now: Array[Node] = []
 var _added_before: Array[Node] = []
@@ -67,9 +83,14 @@ func _added_summary(nodes: Array[Node], limit: int) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "nothing new"
 
 
+## The player's alive state last frame, to report how far the nearest enemy is at each spawn.
+var _was_alive := false
+
+
 func _process(dt: float) -> void:
 	_added_before = _added_now
 	_added_now = []
+	_spawn_report()
 	if _r == null:
 		var cur := get_tree().current_scene
 		if cur and cur.has_method("ping_ms") and cur.is_node_ready():

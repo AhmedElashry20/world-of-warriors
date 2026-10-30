@@ -662,7 +662,7 @@ func _start_server() -> void:
 
 func _add_bot(id: int) -> void:
 	var p := _spawn(id, false)
-	p.global_position = _team_spawn(tdm.team_of(id)) if tdm else _bot_spawn(-id - 1)
+	p.global_position = _team_spawn(tdm.team_of(id)) if tdm else _ffa_spawn(id)
 	p.yaw = PI
 	_peers[id] = _Peer.new()
 	_peers[id].player = p
@@ -671,6 +671,35 @@ func _add_bot(id: int) -> void:
 	if -id % 4 == 3 and weapon_datas.size() > 2:
 		p.loadout.choose_primary(2)
 		p.loadout.refill()
+
+
+## Free for all (as Call of Duty's): of SPAWN_TRIES places a player or bot could start at, the one
+## farthest from the nearest living other body. Picked by number alone, a respawn in a city came
+## 3.7-10 m from a bot five times in eight (`--wow-hitch`, Riyadh, 6 bots): killed every 7 s.
+const SPAWN_TRIES := 12
+func _ffa_spawn(id: int) -> Vector3:
+	var places := PackedVector3Array()
+	for k in SPAWN_TRIES:
+		places.append(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 64))
+	var others := PackedVector3Array()
+	for o in players:
+		if o != id and (players[o] as NetPlayer).alive:
+			others.append((players[o] as Node3D).global_position)
+	return farthest(places, others)
+
+
+## Of `places`, the one whose nearest of `others` is farthest (the first, with no others).
+static func farthest(places: PackedVector3Array, others: PackedVector3Array) -> Vector3:
+	var best := places[0]
+	var best_gap := -1.0
+	for at in places:
+		var gap := INF
+		for o in others:
+			gap = minf(gap, at.distance_to(o))
+		if gap > best_gap:
+			best_gap = gap
+			best = at
+	return best
 
 
 func _bot_spawn(i: int) -> Vector3:
@@ -1222,7 +1251,7 @@ func _server_tick(dt: float) -> void:
 				if tdm:
 					p.respawn(_team_spawn(tdm.team_of(id)))
 				else:
-					p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
+					p.respawn(_ffa_spawn(id))
 		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
 	if costing:
 		_lap("match, history")
