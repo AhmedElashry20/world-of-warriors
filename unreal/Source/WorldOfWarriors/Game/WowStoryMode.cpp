@@ -17,10 +17,24 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 #include "Survival/WowVitalsComponent.h"
+#include "GameFramework/PawnMovementComponent.h"
+
 #include "TimerManager.h"
 #include "WorldOfWarriors.h"
 
 #include <algorithm>
+
+namespace
+{
+	// A body put somewhere else keeps no speed from where it was (a fall would hurt it on landing).
+	void StopAfterTeleport(APawn* P)
+	{
+		if (UPawnMovementComponent* Move = P ? P->GetMovementComponent() : nullptr)
+		{
+			Move->StopMovementImmediately();
+		}
+	}
+}
 
 // ---- A place ----------------------------------------------------------------------------------
 
@@ -211,6 +225,7 @@ void AWowStoryGameMode::RestartPlayer(AController* NewPlayer)
 	if (Story && Cast<APlayerController>(NewPlayer) && NewPlayer->GetPawn() && !Places.empty())
 	{
 		NewPlayer->GetPawn()->TeleportTo(PlaceAt(Story->Checkpoint()) + FVector(0.0, 0.0, 100.0), NewPlayer->GetPawn()->GetActorRotation());
+		StopAfterTeleport(NewPlayer->GetPawn());
 	}
 }
 
@@ -256,6 +271,7 @@ void AWowStoryGameMode::OnSoldierKilled(AController* Victim, AController* Killer
 							if (APawn* P = Bot->GetPawn())
 							{
 								P->TeleportTo(PlaceAt("landmark") + FVector(0.0, 0.0, 100.0), P->GetActorRotation());
+								StopAfterTeleport(P);
 							}
 						}
 					}
@@ -280,6 +296,7 @@ void AWowStoryGameMode::OnPlayStarted()
 			if (APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr)
 			{
 				P->TeleportTo(PlaceAt("start") + FVector(0.0, 0.0, 100.0), P->GetActorRotation());
+				StopAfterTeleport(P);
 			}
 		}
 	}

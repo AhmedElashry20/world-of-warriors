@@ -18,6 +18,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowCaravan.h"
 #include "AI/WowBotController.h"
+#include "NavigationSystem.h"
 #include "Rules/WowTraining.h"
 #include "Survival/WowAnimal.h"
 
@@ -743,11 +744,18 @@ void AWowLifeGameMode::SpawnRaiders(const FString& Key, int32 Count, int32 Wave)
 			PS->Team = RaiderTeam;
 			PS->SetPlayerName(TEXT("RAIDER"));
 		}
-		// On the ground there (traced down from above), facing the way.
+		// On walkable ground there (the navigation mesh: never a tree's crown or a roof's ridge to fall
+		// from), else traced down from above; facing the way.
 		FVector Spot = Ahead + Side + Forward * (static_cast<double>(I) * 250.0);
+		FNavLocation OnNav;
+		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 		FHitResult Ground;
-		if (GetWorld()->LineTraceSingleByObjectType(Ground, Spot + FVector(0.0, 0.0, 3000.0), Spot - FVector(0.0, 0.0, 3000.0),
-				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
+		if (Nav && Nav->ProjectPointToNavigation(Spot, OnNav, FVector(600.0, 600.0, 3000.0)))
+		{
+			Spot = OnNav.Location;
+		}
+		else if (GetWorld()->LineTraceSingleByObjectType(Ground, Spot + FVector(0.0, 0.0, 3000.0), Spot - FVector(0.0, 0.0, 3000.0),
+					 FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
 		{
 			Spot = Ground.ImpactPoint;
 		}
