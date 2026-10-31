@@ -47,7 +47,9 @@ func _run() -> void:
 		var dt := 1.0 / 60.0
 		t += dt
 		model.animate(0.0, 1.0 if crouched else 0.0, 0.0)
-		model.set_action(action, clampf(t * 3.0, 0.0, 1.0))
+		# (A reload's amount is how far into it: swept across the four shots, about 0.3, 0.6, 0.9
+		# and the end.)
+		model.set_action(action, clampf((t - 0.5) / 1.6, 0.0, 1.0) if action == "reload" else clampf(t * 3.0, 0.0, 1.0))
 		if t > 1.0 and fmod(t - 1.0, 0.5) < dt:
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())

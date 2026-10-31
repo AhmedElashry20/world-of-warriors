@@ -216,6 +216,14 @@ func _run() -> void:
 	check(limping.injured() and absf(_flat(limping) - cfg.run_speed * (1.0 - cfg.injury_speed_penalty)) < 0.1, "at 25%% health, injured: %.2f m/s" % _flat(limping))
 	check(not sound.injured() and absf(_flat(sound) - cfg.run_speed) < 0.1, "at 40%%, not: %.2f m/s" % _flat(sound))
 
+	# A reload shows on the body (others see it, a cue to push): the arm move "reload", by how far
+	# into it the weapon is.
+	var reloader := await _player(Vector3(-52, 0.1, -40))
+	reloader.weapon.reload_left = reloader.weapon.data.reload_time * 0.75
+	check(reloader._arm_action() == "reload" and absf(reloader._arm_amount() - 0.25) < 0.01, "reloading, the body shows it (%s, %.2f of the way)" % [reloader._arm_action(), reloader._arm_amount()])
+	reloader.weapon.reload_left = 0.0
+	check(reloader._arm_action() == "", "done: back to holding the weapon")
+
 	# Tactical sprint (Call of Duty's): sprinting with TAC_SPRINT is TAC_SPEED times faster for
 	# TAC_TIME, then a plain sprint; the next has to wait TAC_REST; stopping cuts it short; and a
 	# snapshot carries it.

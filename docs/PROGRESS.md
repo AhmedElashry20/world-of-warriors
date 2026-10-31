@@ -6027,3 +6027,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New OP check** (two runs, both passed): a bot wearing a vest and a helmet, with nothing to heal with, goes for bandages lying 6 m off and takes them (3 bandages).
 - **No still shot:** the check is the before/after.
 - Tests: unit 184/0, OP 60/0 (one new), NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A reload seen from outside (third person)
+
+- **Before:** a soldier reloading looked to everyone else as if they held the weapon ready: no cue to push on them, as Call of Duty and PUBG give.
+- **`SoldierModel`:**
+  - a "reload" arm move (`_reload_hands`, its amount how far into it): the left hand leaves the foregrip for a magazine pouch on the vest (`RELOAD_POUCH`), brings it up to the magazine well under the rifle (`RELOAD_WELL`) and goes back;
+  - the rifle tips over a little meanwhile (`RELOAD_TIP`);
+  - lowered when crouched as the other moves.
+  - The rifle's roll is set afresh each frame (it would have built up).
+- **`NetPlayer._arm_action`:** "reload" while the weapon reloads, at 1 minus its time left over the weapon's reload time. The time left already rides in every snapshot (the weapon's state), so no network change.
+- **New MOVEMENT checks:** reloading, the body shows it (0.25 of the way at a quarter in); done, back to holding the weapon.
+- **Shot:** `docs/shots/reload_third_person.png` (`tools/action_preview.gd`, the reload swept over four frames). Above, before: the hand on the foregrip throughout. Below: at the pouch with the rifle tipped, up at the well, back.
+- Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 52/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
