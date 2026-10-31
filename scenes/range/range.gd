@@ -486,6 +486,7 @@ func _ready() -> void:
 	_players_root.name = "Players"
 	add_child(_players_root)
 	if ui_enabled and not is_server_only():
+		add_child(FilmLayer.new())
 		_hud = RangeHud.new()
 		_hud.session = self
 		add_child(_hud)

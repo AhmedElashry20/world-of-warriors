@@ -7506,3 +7506,24 @@ Unreal code not compiled.
 - **Run:**
   - `sh unreal/RulesTests/run.sh`: `218 tests, 14024 checks, 0 failed` (g++, clang++, ASan + UBSan), unity build clean;
   - `gen_balance_asset.py --check`: up to date (184 fields).
+
+### Nov 1 — A film grade and a film layer (from the owner's clips)
+
+- **`Grade` (`env/grade.gd`):** Godot's tonemap adjustments.
+  - Contrast 1.04, plus per-channel curves (a 1D colour correction): a quarter grey comes out a little darker and cooler, three quarters a little brighter.
+  - Moods "day", "dusk" (warmer highlights), "night" (cool, less saturated).
+  - Applied by `TimeOfDay.environment` (the combat maps, by preset) and the Life world ("day").
+- **Tried and seen:**
+  - first, the curve's points the wrong way round: lifted shadows, lowered highlights, a flat grey picture;
+  - then warm highlights: the desert sky lost its blue, grey;
+  - now a near-neutral S in daylight.
+- **Measured** (`life_shots`, before → after):
+  - contrast (the image's standard deviation): camp 40.8 → 45.0, village 64.3 → 66.3, oasis 66.3 → 69.4;
+  - the sky's blue over red: 22.3 → 20.7 (kept).
+- **`FilmLayer` (`ui/film_layer.gd`):** under the HUD, the corners a little darker (0.28) and a faint moving grain (0.022). An overlay without a screen read (cheap); in the Life world and the combat maps.
+- **Seen:** the Life world's six views; Riyadh's street shot (deeper sky, a little more contrast, darker corners).
+- **Honest note:** this is a small step. The clips' look comes mostly from their lighting, assets and engine (see the owner talk of Nov 1: Unreal 5 on capable hardware).
+- **Run:**
+  - Godot unit `198 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`.

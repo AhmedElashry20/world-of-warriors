@@ -64,6 +64,7 @@ func _ready() -> void:
 	add_child(player)
 	player.restore(GameState.world_state)
 
+	add_child(FilmLayer.new())
 	night_vision = NightVisionView.new()
 	add_child(night_vision)
 	hud = HUD.new()
@@ -351,6 +352,7 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color("b4bccb")  # (the moonlit share at night, see _update_sky)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	Grade.apply(env, "day")
 	env.tonemap_exposure = 0.9
 	env.fog_enabled = true
 	env.fog_density = 0.0035
