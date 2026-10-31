@@ -7382,3 +7382,13 @@ Unreal code not compiled.
 - **Not done:**
   - the Unreal client still asks for the whole answer;
   - the real model's stream is untested here (no key; the event format is read as documented).
+
+### Oct 31 (night) — Round 5: the Arabic menus
+
+- **Character sheet:** in Arabic its scroll bar sits on the left, over the ends of the left column. The experience value ("٨ / ١٠٠") and the statistics' values were cut. The content now has 16 px on both sides. Rendered the pause menu's sheet at 1280×720 before (autoplay shot) and after: the value shows whole.
+- **Opening video:** the pale "اضغط للتخطّي" caption was lost on the desert sky. It now has a dark outline, as the title's.
+- **Files:** `ui/character_sheet.gd`, `scenes/boot/intro.gd`.
+- **Run:**
+  - Godot unit `193 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`.

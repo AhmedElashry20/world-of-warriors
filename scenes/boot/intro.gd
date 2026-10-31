@@ -67,7 +67,10 @@ func _ready() -> void:
 	skip.offset_top = 18
 	skip.offset_right = -24
 	skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	skip.modulate.a = 0.7
+	# (an outline, as the title's: the pale caption was lost on the desert sky of the opening)
+	skip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	skip.add_theme_constant_override("outline_size", 6)
+	skip.modulate.a = 0.85
 	add_child(skip)
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = load(String(_clip["sound"]))
