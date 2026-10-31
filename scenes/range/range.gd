@@ -2564,6 +2564,88 @@ func _server_throw(p: NetPlayer, f: NetInput, cooked: float, kind := GRENADE_FRA
 	_rpc_grenade.rpc(gid, p.peer_id, start[0], start[1], fuse, kind)
 
 
+## The throw's way drawn while a grenade is in hand (PUBG's line and landing ring): from where the
+## throw would leave the hand at the look now, stepped as the grenade itself is (bounces, rolling),
+## until it rests or its fuse would run out, by the same ticks as the grenade (by 1/30 s it came
+## to rest up to 1.8 m from where the thrown one did). Ours only, never others'.
+var _arc: MeshInstance3D
+const ARC_WIDTH := 0.05
+const ARC_CLEAR := 2.5
+
+
+func _show_throw_arc() -> void:
+	var p := local_player
+	var holding: bool = p != null and p.alive and not p.in_plane and not p.freefall and not p.chute \
+			and (p.loadout.cook > 0.0 or (touch != null and touch.visible and touch.grenade_ready))
+	if not holding:
+		if _arc:
+			_arc.visible = false
+		return
+	if _arc == null:
+		_arc = MeshInstance3D.new()
+		_arc.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_arc.material_override = m
+		_arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_arc)
+	_arc.visible = true
+	var f := NetInput.new()
+	f.yaw = wrapf(_look_yaw, -PI, PI)
+	f.pitch = _look_pitch
+	var start := _throw_start(p, f)
+	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var sim := GrenadeSim.new(start[0], start[1], GrenadeSim.FUSE - p.loadout.cook, gravity)
+	var pts := PackedVector3Array([sim.position])
+	var steps := 0
+	while not sim.resting and steps < 400:
+		if sim.step(_tick_dt(), _grenade_ray):
+			break
+		steps += 1
+		# Every other tick is enough for the line.
+		if steps % 2 == 0:
+			pts.append(sim.position)
+	pts.append(sim.position)
+	var im := _arc.mesh as ImmediateMesh
+	im.clear_surfaces()
+	# Dashes along the way, a ribbon ARC_WIDTH wide turned to the camera (lines are one pixel:
+	# lost on a phone), fading out along it.
+	var cam := get_viewport().get_camera_3d()
+	var eye: Vector3 = cam.global_position if cam else pts[0]
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, pts.size() - 1, 2):
+		var a := pts[i]
+		var b := pts[i + 1]
+		# Not the first stretch out of the hand: right by the lens it filled the view.
+		if a.distance_to(eye) < ARC_CLEAR:
+			continue
+		var side := (b - a).cross(eye - a).normalized() * ARC_WIDTH * 0.5
+		im.surface_set_color(Color(1.0, 0.85, 0.35, 0.9 * (1.0 - 0.5 * float(i) / pts.size())))
+		for v: Vector3 in [a - side, b - side, b + side, a - side, b + side, a + side]:
+			im.surface_add_vertex(v)
+	# Where it comes to rest (or would go off): a ring on the ground.
+	var end := pts[pts.size() - 1]
+	im.surface_set_color(Color(1.0, 0.4, 0.2, 0.95))
+	for k in 24:
+		var a0 := TAU * k / 24.0
+		var a1 := TAU * (k + 1) / 24.0
+		var i0 := end + Vector3(cos(a0), 0.0, sin(a0)) * 0.5 + Vector3.UP * 0.05
+		var i1 := end + Vector3(cos(a1), 0.0, sin(a1)) * 0.5 + Vector3.UP * 0.05
+		var o0 := end + Vector3(cos(a0), 0.0, sin(a0)) * 0.65 + Vector3.UP * 0.05
+		var o1 := end + Vector3(cos(a1), 0.0, sin(a1)) * 0.65 + Vector3.UP * 0.05
+		for v: Vector3 in [i0, o0, o1, i0, o1, i1]:
+			im.surface_add_vertex(v)
+	im.surface_end()
+	throw_arc_end = end
+
+
+## Where the throw drawn now would end (for tools and tests).
+var throw_arc_end := Vector3.INF
+
+
 ## Where and how fast a grenade leaves `p`'s hand for input `f`: [from, velocity]. From the
 ## throwing hand, a little ahead and to the right; from the eye if a wall is there.
 func _throw_start(p: NetPlayer, f: NetInput) -> Array:
@@ -3966,6 +4048,7 @@ func _process(dt: float) -> void:
 			_look_pitch = PLANE_LOOK_PITCH
 		_was_in_plane = local_player.in_plane
 	_step_free_look(dt)
+	_show_throw_arc()
 	_death_cam(dt)
 	_brief_cam(dt)
 	_shells_falling()
