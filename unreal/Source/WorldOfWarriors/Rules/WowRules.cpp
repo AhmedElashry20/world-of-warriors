@@ -39,7 +39,7 @@ namespace
 			{"item.hand_wraps", {0.0, 0.0, 0.1, false, "", ""}},
 			{"item.water_flask", {0.0, 0.0, 0.3, false, "", ""}},
 			// Night-vision goggles (Wow::NightVision): worn on the helmet's mount, 0.6 kg.
-			{"item.nvg", {0.0, 0.0, 0.6, false, "", ""}},
+			{"item.nvg", {0.0, 0.0, 0.6, false, "", "", 1}},
 		};
 		return Table;
 	}
@@ -452,7 +452,8 @@ void Needs::AddItem(Character& C, const std::string& Id, int Count)
 {
 	if (Count > 0)
 	{
-		C.Supplies[Id] = std::min(C.Supplies[Id] + Count, 999);
+		const ItemDef* D = FindItem(Id);
+		C.Supplies[Id] = std::min(C.Supplies[Id] + Count, D ? std::max(1, D->MaxCarry) : 999);
 	}
 }
 

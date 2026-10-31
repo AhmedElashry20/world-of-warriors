@@ -680,6 +680,7 @@ toast.shop_paying,Paying…,جارٍ الدفع…
 toast.bought,Bought {n} × {item},اشتريت {n} × {item}
 toast.shop_no_money,Not enough money,المال لا يكفي
 toast.shop_wait,One purchase at a time,عملية شراء واحدة في كل مرة
+toast.shop_have,You already carry one,معاك واحدة بالفعل
 toast.shop_closed,The trader cannot sell to you now,لا يستطيع التاجر أن يبيعك الآن
 hud.money,Money {n},المال {n}
 prompt.buy_poor,Buy {n} × {item} for {price} (you have {money}),اشترِ {n} × {item} بـ {price} (معك {money})

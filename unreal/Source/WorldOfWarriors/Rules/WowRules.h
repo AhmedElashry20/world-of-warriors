@@ -288,6 +288,7 @@ struct ItemDef
 	bool bRaw = false;
 	std::string CooksTo;  // on a campfire: what it becomes (raw food)
 	std::string BurnsTo;  // left on too long
+	int MaxCarry = 999;   // the most one body carries (gear worn: one)
 };
 const ItemDef* FindItem(const std::string& Id);
 

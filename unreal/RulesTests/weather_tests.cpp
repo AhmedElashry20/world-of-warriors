@@ -395,6 +395,16 @@ TEST(ballistics_scope_hold)
 	Near(AtZero.ElevationMil, 0.0, "at the zero: none", 1e-9);
 	const Hold Head = HoldFor(North, {0.0, 10.0}, 300.0, 1.0e-6, 900.0, 100.0);
 	Near(Head.WindMil, 0.0, "a headwind or tailwind: no wind hold", 1e-9);
+	// Up a 30 degree slope gravity pulls across the line less: hold less than level, and the
+	// bullet's way (the server's Path) lands where the hold says.
+	const Vec3 Up30{0.0, std::sin(Math::Radians(30.0)), -std::cos(Math::Radians(30.0))};
+	const Hold Slope = HoldFor(Up30, {0.0, 0.0}, 300.0, 1.0e-6, 900.0, 100.0);
+	Check(Slope.ElevationMil > 0.0 && Slope.ElevationMil < H.ElevationMil, "up a slope: less hold than level");
+	const auto Way = Path({}, Up30, {0.0, 0.0}, 300.0, 1.0e-6, 900.0, 100.0, 1);
+	const Vec3 Aim = Up30 * 300.0;
+	Vec3 Across = Vec3{0.0, 1.0, 0.0} - Up30 * Up30.Y;
+	Across = Across * (1.0 / Across.Length());
+	Near(-(Way.back() - Aim).Dot(Across), Slope.DropM, "the same drop as the server's way", 1e-9);
 	const Hold None = HoldFor(North, {10.0, 0.0}, std::nan(""), 1.0e-6, 900.0, 100.0);
 	Check(None.Range == 0.0 && None.ElevationMil == 0.0 && None.WindMil == 0.0, "no range: no reading");
 }

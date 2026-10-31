@@ -103,12 +103,12 @@ namespace
 				{
 					Box(X - 1.f, 2.f, 2.f, 10.f, FLinearColor(1.f, 1.f, 1.f, 0.9f * A));
 					const FLinearColor C = T.Degrees == 0 ? FLinearColor(1.f, 0.82f, 0.45f, A) : FLinearColor(1.f, 1.f, 1.f, 0.9f * A);
-					Text(Str(UTF8_TO_TCHAR(T.WindKey)), X, 12.f, T.Kind == Wow::Compass::TickKind::Cardinal ? Cardinal : Wind, C);
+					Text(WindLabel(T.Degrees, T.WindKey), X, 12.f, T.Kind == Wow::Compass::TickKind::Cardinal ? Cardinal : Wind, C);
 					break;
 				}
 				case Wow::Compass::TickKind::Number:
 					Box(X - 0.75f, 2.f, 1.5f, 7.f, FLinearColor(1.f, 1.f, 1.f, 0.9f * A));
-					Text(FText::AsNumber(T.Degrees), X, 13.f, Number, FLinearColor(1.f, 1.f, 1.f, 0.6f * A));
+					Text(NumberLabel(T.Degrees), X, 13.f, Number, FLinearColor(1.f, 1.f, 1.f, 0.6f * A));
 					break;
 				case Wow::Compass::TickKind::Minor:
 				default:
@@ -158,6 +158,24 @@ namespace
 
 	private:
 		TWeakObjectPtr<APlayerController> Owner;
+		// The labels, looked up once (string tables and number formatting each paint add up).
+		mutable TMap<int32, FText> Labels;
+		const FText& WindLabel(int32 Degrees, const char* Key) const
+		{
+			if (const FText* Have = Labels.Find(Degrees))
+			{
+				return *Have;
+			}
+			return Labels.Add(Degrees, Str(UTF8_TO_TCHAR(Key)));
+		}
+		const FText& NumberLabel(int32 Degrees) const
+		{
+			if (const FText* Have = Labels.Find(Degrees))
+			{
+				return *Have;
+			}
+			return Labels.Add(Degrees, FText::AsNumber(Degrees));
+		}
 	};
 
 	class SWowHud : public SCompoundWidget
@@ -223,7 +241,7 @@ namespace
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::AmmoText)
 				]
 				// A scope's reading, under its centre (the rangefinder, the hold over and into the wind).
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 150.f, 0.f, 0.f)
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 210.f, 0.f, 0.f)
 				[
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.45f))
 						.Text(this, &SWowHud::ScopeText)
@@ -341,6 +359,13 @@ namespace
 			{
 				return FText::GetEmpty();
 			}
+			// Worked out ten times a second (a trace), as the prompts are.
+			const double Now = S->GetWorld()->GetTimeSeconds();
+			if (Now < ScopeNext && Now >= ScopeNext - 0.2)
+			{
+				return ScopeShown;
+			}
+			ScopeNext = Now + 0.1;
 			const FVector Eye = S->EyeLocation();
 			const FVector Dir = PC->GetControlRotation().Vector();
 			const double Reach = FMath::Max(1.0, Data->MaxRange) * 100.0;
@@ -348,11 +373,15 @@ namespace
 			FHitResult Hit;
 			if (!S->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * Reach, ECC_Visibility, Q))
 			{
-				return Str(TEXT("hud.scope_far"));
+				ScopeShown = Str(TEXT("hud.scope_far"));
+				return ScopeShown;
 			}
 			// The rangefinder rounds to 5 m, as a real one shows it.
 			const double Range = FMath::Max(5.0, FMath::RoundToDouble(Hit.Distance / 100.0 / 5.0) * 5.0);
-			const Wow::Vec2 Wind = AWowGameState::WindIn(S->GetWorld(), S->Rules());
+			// The wind as the server will take it for a shot fired now (BulletWay: the frame's view tick).
+			const AWowGameState* GS = S->GetWorld()->GetGameState<AWowGameState>();
+			const Wow::Vec2 Wind = GS ? GS->WindAt(GS->ViewTick() / AWowCharacter::PoseRate + GS->CalendarSeconds, S->Rules())
+									  : AWowGameState::WindIn(S->GetWorld(), S->Rules());
 			const Wow::Ballistics::Hold H =
 				Wow::Ballistics::HoldFor(WowConvert::DirToRules(Dir), Wind, Range, Data->DriftK, Data->MuzzleSpeed, Data->ZeroRange);
 			FNumberFormattingOptions One;
@@ -367,8 +396,11 @@ namespace
 			Args.Add(TEXT("range"), FText::AsNumber(FMath::RoundToInt(Range)));
 			Args.Add(TEXT("elev"), Signed(H.ElevationMil, TEXT("\u2191"), TEXT("\u2193")));
 			Args.Add(TEXT("wind"), Signed(H.WindMil, TEXT("\u2192"), TEXT("\u2190")));
-			return FText::Format(Str(TEXT("hud.scope")), Args);
+			ScopeShown = FText::Format(Str(TEXT("hud.scope")), Args);
+			return ScopeShown;
 		}
+		mutable double ScopeNext = 0.0;
+		mutable FText ScopeShown;
 
 		FText MatchText() const
 		{

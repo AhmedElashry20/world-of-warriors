@@ -134,8 +134,8 @@ Vec3 AimFor(const Vec3& Eye, const Vec3& Target, Vec2 Wind, double DriftK, doubl
 // The scope's reading for a shot along `Dir` at something `Range` metres off (its rangefinder):
 // how far to hold over and into the wind, in milliradians (a metre at 1000 m), as a marksman's
 // scope shows it. Elevation positive: hold high (beyond the zero); negative: low (before it, where
-// the bullet still rises). Wind positive: hold right (the wind pushes left). The drop is taken
-// level (the rifleman's rule is applied to the shot itself, see Path).
+// the bullet still rises). Wind positive: hold right (the wind pushes left). Taken as the server
+// takes the shot (Path: gravity across the line by the slope's cosine), so it holds on a slope too.
 struct Hold
 {
 	double Range = 0.0;     // metres

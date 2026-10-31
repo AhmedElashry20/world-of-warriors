@@ -2727,6 +2727,10 @@ msgctxt "WowStrings,toast.shop_wait"
 msgid "One purchase at a time"
 msgstr "عملية شراء واحدة في كل مرة"
 
+msgctxt "WowStrings,toast.shop_have"
+msgid "You already carry one"
+msgstr "معاك واحدة بالفعل"
+
 msgctxt "WowStrings,toast.shop_closed"
 msgid "The trader cannot sell to you now"
 msgstr "لا يستطيع التاجر أن يبيعك الآن"

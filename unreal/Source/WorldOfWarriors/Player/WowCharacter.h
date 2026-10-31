@@ -40,6 +40,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Wow")
 	UCameraComponent* GetCamera() const { return Camera; }
 
+	// The night-vision goggles: worn now (as the server says), and the owner's request to put them
+	// down or up (the server refuses without them or when dead).
+	bool IsNightVisionOn() const { return bNightVision; }
+	UFUNCTION(Server, Reliable)
+	void ServerNightVision(bool bOn);
+
 	// The combat operation's drop: aboard the plane, falling free, under the parachute, or Ground.
 	Wow::Drop::Phase DropPhase() const;
 	// No weapon in the hands: from the plane to the ground, in deep water, asleep.
@@ -131,10 +137,6 @@ protected:
 	// the body is alive and carries the goggles; every machine knows (others could see them worn).
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	bool bNightVision = false;
-
-	// The owner asks to put the goggles down or up (refused without them or when dead).
-	UFUNCTION(Server, Reliable)
-	void ServerNightVision(bool bOn);
 
 	UFUNCTION()
 	void OnRep_Dead();

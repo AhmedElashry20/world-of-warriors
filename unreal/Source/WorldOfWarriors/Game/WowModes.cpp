@@ -1578,6 +1578,11 @@ FString AWowLifeGameMode::OnBuy(AWowCharacter* Who, const Wow::Shop::Offer& Offe
 	{
 		return TEXT("toast.shop_closed");
 	}
+	// No more than one carries (a second pair of goggles: refused before it is paid for).
+	if (!Wow::Shop::CanBuy(V->GetSheet(), Offer))
+	{
+		return TEXT("toast.shop_have");
+	}
 	const std::string Buyer = TCHAR_TO_UTF8(*Key);
 	if (Purchases.Waiting(Buyer))
 	{

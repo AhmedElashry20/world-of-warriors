@@ -181,7 +181,7 @@ void AWowPlayerController::OnNightVision()
 {
 	if (AWowCharacter* S = GetPawn<AWowCharacter>())
 	{
-		S->ServerNightVision(!S->bNightVision);
+		S->ServerNightVision(!S->IsNightVisionOn());
 	}
 }
 

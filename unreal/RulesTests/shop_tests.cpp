@@ -66,3 +66,27 @@ TEST(shop_sale_takes_and_gives_back)
 	GiveBack(C, "item.gold_bar", 5);
 	Check(C.Supplies.count("item.gold_bar") == 0, "no unknown items given");
 }
+
+TEST(shop_one_pair_of_goggles)
+{
+	const Balance B;
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	Shop::Offer Goggles;
+	Goggles.Id = "camp_nvg";
+	Goggles.Shop = "camp";
+	Goggles.Item = "item.nvg";
+	Goggles.Count = 1;
+	Goggles.Price = 900;
+	Check(Shop::CanBuy(C, Goggles), "none carried: may buy a pair");
+	Shop::Hand(C, Goggles);
+	Check(!Shop::CanBuy(C, Goggles), "one carried: a second is refused before it is paid for");
+	Needs::AddItem(C, "item.nvg", 3);
+	Check(C.Supplies["item.nvg"] == 1, "never more than one carried");
+	Shop::Offer Bread = Goggles;
+	Bread.Item = "item.bread";
+	Bread.Count = 2;
+	Check(Shop::CanBuy(C, Bread), "food is bought as before");
+	Shop::Offer Sale = Bread;
+	Sale.bBuys = true;
+	Check(!Shop::CanBuy(C, Sale), "a stall's buying offer is not a purchase");
+}

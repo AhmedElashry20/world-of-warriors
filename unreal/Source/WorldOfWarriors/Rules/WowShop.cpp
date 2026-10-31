@@ -19,6 +19,17 @@ void Hand(Character& C, const Offer& O)
 	}
 }
 
+bool CanBuy(const Character& C, const Offer& O)
+{
+	if (O.bBuys || !Valid(O))
+	{
+		return false;
+	}
+	const auto It = C.Supplies.find(O.Item);
+	const int Have = It == C.Supplies.end() ? 0 : It->second;
+	return Have + O.Count <= FindItem(O.Item)->MaxCarry;
+}
+
 bool CanSell(const Character& C, const Offer& O)
 {
 	const auto It = C.Supplies.find(O.Item);

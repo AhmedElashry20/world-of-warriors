@@ -191,7 +191,8 @@ def shops_csv() -> str:
     # The items the backend knows (every migration's INSERT INTO items).
     known = set()
     for m in sorted((ROOT / "backend" / "db" / "migrations").glob("*.sql")):
-        known |= set(re.findall(r"\('(item\.[a-z_]+)'", m.read_text(encoding="utf-8")))
+        for stmt in re.findall(r"INSERT INTO items\b[^;]*;", m.read_text(encoding="utf-8"), re.S):
+            known |= set(re.findall(r"\('(item\.[a-z_]+)'", stmt))
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["Name"] + [c for c, _ in SHOP_COLUMNS])

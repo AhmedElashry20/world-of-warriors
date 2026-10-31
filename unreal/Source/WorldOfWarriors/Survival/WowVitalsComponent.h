@@ -175,6 +175,7 @@ public:
 
 	// Server: the sheet itself (Life mode's world changes it: a fire, a well, a palm); Changed() after.
 	Wow::Character& GetSheet() { return Sheet; }
+	const Wow::Character& GetSheet() const { return Sheet; }
 	// Server: what this character already took today (palms, rations).
 	Wow::Life::Daily& GetDaily() { return Taken; }
 	// Server: `Source` was taken today (the owner's prompts hide it until tomorrow).

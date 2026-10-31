@@ -409,8 +409,23 @@ Hold HoldFor(const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double Muz
 		return H;
 	}
 	H.Range = Range;
-	H.DropM = DropAt(Range, MuzzleSpeed, ZeroRange);
-	H.DriftM = DriftAt(Dir, Wind, Range, DriftK);
+	// Where the bullet is at that range against where the line of sight is (the same way the
+	// server's hit test takes it, Path: the slope's cosine on gravity, the zero's lift).
+	const double Len = Dir.Length();
+	Vec3 Right;
+	if (!(Len > 0.0) || !LevelRight(Dir, Right))
+	{
+		H.DropM = DropAt(Range, MuzzleSpeed, ZeroRange);
+		H.ElevationMil = H.DropM / Range * 1000.0;
+		return H;  // straight up or down: no level, no drift
+	}
+	const Vec3 U = Dir * (1.0 / Len);
+	const Vec3 Off = BulletAt({}, U, Wind, Range, DriftK, MuzzleSpeed, ZeroRange) - U * Range;
+	Vec3 Across = Vec3{0.0, 1.0, 0.0} - U * U.Y;
+	const double AcrossLen = Across.Length();
+	Across = AcrossLen > 1e-9 ? Across * (1.0 / AcrossLen) : Vec3{0.0, 1.0, 0.0};
+	H.DropM = -Off.Dot(Across);
+	H.DriftM = Off.Dot(Right);
 	H.ElevationMil = H.DropM / Range * 1000.0;
 	H.WindMil = -H.DriftM / Range * 1000.0;
 	return H;

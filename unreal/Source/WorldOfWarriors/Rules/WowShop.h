@@ -38,6 +38,9 @@ void Hand(Character& C, const Offer& O);
 // A sale: whether `C` carries what the stall buys, and taking it off `C` (as the sale is sent:
 // it cannot be eaten meanwhile; given back if the backend refuses the sale).
 bool CanSell(const Character& C, const Offer& O);
+// A purchase: whether `C` may take what the stall sells (no more than the item's MaxCarry: a
+// second pair of goggles is refused rather than paid for and wasted).
+bool CanBuy(const Character& C, const Offer& O);
 bool TakeForSale(Character& C, const Offer& O);
 void GiveBack(Character& C, const std::string& Item, int Count);
 
