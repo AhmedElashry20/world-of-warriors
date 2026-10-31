@@ -57,6 +57,8 @@ func _ready() -> void:
 	_flames.color_ramp = FX.ramp([Color(1, 0.95, 0.6, 1), Color(1, 0.55, 0.12, 0.9), Color(0.7, 0.12, 0.02, 0.0)])
 	_flames.mesh = FX.sprite_mesh(Vector2(0.45, 0.55), true)
 	_flames.position.y = 0.22
+	_flames.gravity = Vector3(0, 1.0, 0)  # (as _process sets it, for the preprocess)
+	_flames.preprocess = _flames.lifetime  # (already burning when the world loads)
 	add_child(_flames)
 
 	_smoke = CPUParticles3D.new()
@@ -73,6 +75,8 @@ func _ready() -> void:
 	_smoke.mesh = FX.sprite_mesh(Vector2(0.7, 0.7), false)
 	_smoke.position.y = 0.9
 	_smoke.local_coords = false
+	_smoke.gravity = Vector3(0, 0.35, 0)  # (as _process sets it, for the preprocess)
+	_smoke.preprocess = _smoke.lifetime  # (already burning when the world loads)
 	add_child(_smoke)
 
 	_embers = CPUParticles3D.new()
@@ -88,6 +92,8 @@ func _ready() -> void:
 	_embers.mesh = FX.sprite_mesh(Vector2(0.05, 0.05), true)
 	_embers.position.y = 0.3
 	_embers.local_coords = false
+	_embers.gravity = Vector3(0, -1.0, 0)  # (as _process sets it, for the preprocess)
+	_embers.preprocess = _embers.lifetime  # (already burning when the world loads)
 	add_child(_embers)
 
 	light = OmniLight3D.new()

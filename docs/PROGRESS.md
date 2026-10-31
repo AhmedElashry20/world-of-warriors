@@ -7195,3 +7195,36 @@ Unreal code not compiled.
 - **Not done:** no voice heard (no TTS key here); escort/hunt/clear steps are Unreal-only.
 - **Owner:** to hear them, set `WOW_TTS_PROVIDER=google` (or `elevenlabs`) and `WOW_TTS_KEY` before `sh tools/living_try.sh`.
 - **Next:** on the Mac, `sh tools/living_try.sh` and talk to Saeed.
+
+### Oct 31 — Graphics pass on the Life world: the campfire, the village, the oasis, draw calls
+
+- **Campfire (found in the shots):** for the first seconds after the world loads, a black disc hung over the fire. On this renderer, particles not yet emitted show as black discs (already noted in `range_fx`). The flames, smoke and embers now start already burning (`preprocess` one lifetime), with their gravity set first so the preprocessed smoke rises and doesn't sink. The same fix was applied to the desert dust and to the air-drop's signal smoke (`range.gd`; local coordinates, so the plume stays at the drop point).
+- **Village houses (Najdi mud):**
+  - a darker footing of the same plaster;
+  - a gypsum band under the parapet;
+  - palm-trunk beam ends (marazim) along the roof line;
+  - triangular vents;
+  - windows with a white surround and half-open wooden shutters;
+  - the door in a deep frame with a white surround, a step;
+  - a second-floor window on the tall house.
+- **Draw calls:**
+  - Each house was about 40 separate meshes (the crenellations alone) before these details. Everything but each house's solid wall box is now merged into one mesh per material (`_detail`, `_flush_details`).
+  - Autoplay's counts: camp 948 → 344, oasis 693 → 299, night campfire 443 → 156.
+- **Oasis:**
+  - `scenes/world/water.gdshader`: two layers of ripples drifting with the wind, deep teal looking down and some sky at a glancing angle. The normals are built in world space, so it needs no tangents.
+  - `scenes/world/ground_patch.gdshader`: a round patch with a noise-frayed edge. The hard green disc became a patchy green fraying into the sand, with a ring of wet dark mud round the pond.
+  - `FX.water_material()` / `FX.ground_patch()`; the world feeds the wind to the water.
+  - City maps' water uses the same material (`city_map.gd`).
+- **Files:**
+  - new: `scenes/world/water.gdshader`, `scenes/world/ground_patch.gdshader`;
+  - changed: `scenes/world/campfire.gd`, `scenes/world/fx.gd`, `scenes/world/test_world.gd`, `scenes/maps/city_map.gd`, `scenes/range/range.gd`.
+- **Run:**
+  - Godot unit `190 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - autoplay shots looked at: camp (smoke plume, no disc), village, oasis.
+  - The water and patch shaders were also rendered alone (no shader errors).
+  - Cairo city shots were rendered with no shader errors, but none of them showed its water.
+- **Autoplay in this cloud session:** it runs at 1.2 fps here (software renderer), so its timed steps fall short: "player moved", "slept until morning", "sleep cleared fatigue". The first-person shot is taken while the sleep fade is still black. Not the game; the Mac's runs pass.
+- **Owner:** on the Mac, run autoplay once and look at the village and oasis shots at full speed. The draw-call drop should show in the fps line.
+- **Next:** the same merging for the camp's tents, crates and fence posts; more life in the village (doorway rugs, palm-frond shades, a few people).

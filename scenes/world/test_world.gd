@@ -30,6 +30,7 @@ var _fade: ColorRect
 var _sleeping := false
 var _rng := RandomNumberGenerator.new()
 var _mats := {}
+var _details := {}  # Material -> SurfaceTool (see _detail)
 ## Ground drawn on top of the sand: {"a", "b", "width", "surface"} segments and {"center", "half", "surface"} boxes.
 var _surface_paths: Array = []
 var _surface_areas: Array = []
@@ -251,6 +252,7 @@ func _update_wind_visuals() -> void:
 	var d := w / maxf(spd, 0.001)
 	var t := Time.get_ticks_msec() / 1000.0
 	var axis := Vector3(d.y, 0.0, -d.x)
+	FX.water_material().set_shader_parameter("wind", w)
 	if axis.length() > 0.01:
 		for i in _palm_sways.size():
 			var node: Node3D = _palm_sways[i]
@@ -508,6 +510,7 @@ func _build_village(at: Vector3) -> void:
 	]
 	for i in layout.size():
 		_house(at + layout[i][0], layout[i][1], walls[i % walls.size()], i)
+	_flush_details()
 	var well := StaticBody3D.new()
 	var wc := CollisionShape3D.new()
 	var ws := CylinderShape3D.new()
@@ -568,21 +571,24 @@ func _build_rock_hills() -> void:
 
 func _build_oasis(at: Vector3) -> void:
 	_sign(at + Vector3(-9, 0, -9), "zone.oasis")
+	# The pond: rippled water drifting with the wind, sunk a little below a ring of wet, dark mud.
 	var water := MeshInstance3D.new()
 	var wm := CylinderMesh.new()
 	wm.top_radius = 7.0
-	wm.bottom_radius = 7.0
-	wm.height = 0.05
-	wm.radial_segments = 32
+	wm.bottom_radius = 6.6
+	wm.height = 0.3
+	wm.radial_segments = 48
 	water.mesh = wm
-	water.position = at + Vector3(0, 0.03, 0)
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.16, 0.34, 0.36, 0.82)
-	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wmat.roughness = 0.08
-	wmat.metallic = 0.3
-	water.material_override = wmat
+	water.position = at + Vector3(0, -0.115, 0)  # (its top 3.5 cm above the sand)
+	water.material_override = FX.water_material()
 	add_child(water)
+	var mud := MeshInstance3D.new()
+	var mm := PlaneMesh.new()
+	mm.size = Vector2(17.5, 17.5)
+	mud.mesh = mm
+	mud.position = at + Vector3(0, 0.025, 0)
+	mud.material_override = FX.ground_patch(Color("4a4130"), Color("3a3326"), 0.78, 2)
+	add_child(mud)
 	var pool := CylinderShape3D.new()
 	pool.radius = 7.2
 	pool.height = 0.8
@@ -594,15 +600,13 @@ func _build_oasis(at: Vector3) -> void:
 			GameState.notify(tr("toast.drank_full")))
 	spring.position = at + Vector3(0, 0.2, 0)
 	add_child(spring)
+	# The green: patchy, fraying into the sand instead of ending in a circle.
 	var grass := MeshInstance3D.new()
-	var gm := CylinderMesh.new()
-	gm.top_radius = 12.0
-	gm.bottom_radius = 12.0
-	gm.height = 0.02
-	gm.radial_segments = 32
+	var gm := PlaneMesh.new()
+	gm.size = Vector2(28.0, 28.0)
 	grass.mesh = gm
-	grass.position = at + Vector3(0, 0.012, 0)
-	grass.material_override = _mat("oasis_ground", Color("6b6a3e"), 1.0)
+	grass.position = at + Vector3(0, 0.015, 0)
+	grass.material_override = FX.ground_patch(Color("77733f"), Color("575a2e"), 0.55, 1)
 	add_child(grass)
 	for i in 9:
 		var a := TAU * float(i) / 9.0 + _rng.randf_range(-0.25, 0.25)
@@ -684,6 +688,7 @@ func _build_dust() -> void:
 	_dust = CPUParticles3D.new()
 	_dust.amount = 420
 	_dust.lifetime = 2.6
+	_dust.preprocess = 2.6  # (particles not yet emitted show as black discs on this renderer)
 	_dust.local_coords = false
 	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_dust.emission_box_extents = Vector3(16.0, 1.0, 16.0)
@@ -851,6 +856,8 @@ static func _tent_weave() -> ImageTexture:
 ## districts' clay plaster (its dust band at the foot, each house's own tint), a low parapet round
 ## the flat roof with a row of triangular crenellations on it, a wooden door in a frame and small
 ## dark windows. It was a coloured box with an overhanging slab on top.
+## One house of the village. Everything but the walls' solid box goes into `_details` (merged
+## per material by `_flush_details`: a house was about 60 draw calls, the village is now ~10).
 func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
 	var m := MapKit.building("clay_plaster", 2.2, "2k", wall.lightened(0.15))
 	_solid_box(pos + Vector3(0, size.y / 2.0, 0), size, m)
@@ -858,7 +865,7 @@ func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
 	var t := 0.18
 	for side: Array in [[Vector3(0, 0, size.z / 2.0 - t / 2.0), Vector3(size.x, parapet, t)], [Vector3(0, 0, -size.z / 2.0 + t / 2.0), Vector3(size.x, parapet, t)],
 			[Vector3(size.x / 2.0 - t / 2.0, 0, 0), Vector3(t, parapet, size.z)], [Vector3(-size.x / 2.0 + t / 2.0, 0, 0), Vector3(t, parapet, size.z)]]:
-		_solid_box(pos + Vector3(0, size.y + parapet / 2.0, 0) + side[0], side[1], m, 0.0, false)
+		_detail_box(pos + Vector3(0, size.y + parapet / 2.0, 0) + side[0], side[1], m)
 	# The crenellations: small triangles along the parapet, 0.7 m apart.
 	var tri := PrismMesh.new()
 	tri.size = Vector3(0.42, 0.38, t)
@@ -867,22 +874,79 @@ func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
 		var n := int(float(along[0]) / 0.7)
 		for k in n:
 			var off := -float(along[0]) / 2.0 + (float(k) + 0.5) * float(along[0]) / n
-			var mi := MeshInstance3D.new()
-			mi.mesh = tri
-			mi.material_override = m
 			var dir := Vector3(1, 0, 0) if along[2] == 0.0 else Vector3(0, 0, 1)
-			mi.position = pos + Vector3(0, size.y + parapet + 0.19, 0) + along[1] + dir * off
-			mi.rotation.y = along[2]
-			add_child(mi)
+			_detail(tri, Transform3D(Basis(Vector3.UP, along[2]), pos + Vector3(0, size.y + parapet + 0.19, 0) + along[1] + dir * off), m)
 	var wood := _mat("door_wood", Color("5a3d24"), 0.85)
 	var frame := _mat("door_frame", Color("3a2717"), 0.9)
 	var dark := _mat("window", Color("221811"), 0.9)
+	var gypsum := _mat("gypsum", Color("d9cfbd"), 0.95)
+	# (the same plaster as the wall, darker: a flat colour read lighter than the textured wall)
+	var plinth := MapKit.building("clay_plaster", 2.2, "2k", wall.darkened(0.3))
 	var face := 1.0 if idx % 2 == 0 else -1.0
 	var front := face * (size.z / 2.0 + 0.02)
-	_solid_box(pos + Vector3(0, 1.08, front), Vector3(1.25, 2.16, 0.07), frame, 0.0, false)
-	_solid_box(pos + Vector3(0, 1.0, front + face * 0.02), Vector3(1.0, 2.0, 0.06), wood, 0.0, false)
+	# A Najdi mud house: a darker footing where the rain and the sand wear the wall, a band of
+	# gypsum under the parapet, palm-trunk beam ends (marazim) along the roof line, triangular
+	# vents high up and shuttered windows with a white surround, a door in a deep frame.
+	_detail_box(pos + Vector3(0, 0.3, 0), Vector3(size.x + 0.08, 0.6, size.z + 0.08), plinth)
+	for side: Array in [[Vector3(0, 0, size.z / 2.0 + 0.015), Vector3(size.x, 0.14, 0.03)], [Vector3(0, 0, -size.z / 2.0 - 0.015), Vector3(size.x, 0.14, 0.03)],
+			[Vector3(size.x / 2.0 + 0.015, 0, 0), Vector3(0.03, 0.14, size.z)], [Vector3(-size.x / 2.0 - 0.015, 0, 0), Vector3(0.03, 0.14, size.z)]]:
+		_detail_box(pos + Vector3(0, size.y - 0.12, 0) + side[0], side[1], gypsum)
+	var beam := CylinderMesh.new()
+	beam.top_radius = 0.07
+	beam.bottom_radius = 0.07
+	beam.height = 0.45
+	beam.radial_segments = 6
+	var beam_mat := _mat("beam", Color("4a3523"), 0.95)
+	var n_beams := int(size.x / 1.1)
+	for k in n_beams:
+		var bx := -size.x / 2.0 + (float(k) + 0.5) * size.x / n_beams
+		_detail(beam, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), pos + Vector3(bx, size.y - 0.38, front + face * 0.12)), beam_mat)
+	var vent := PrismMesh.new()
+	vent.size = Vector3(0.28, 0.3, 0.05)
+	for k in int(size.x / 1.6):
+		var vx := -size.x / 2.0 + (float(k) + 0.5) * size.x / int(size.x / 1.6)
+		if absf(vx) < 0.8:
+			continue
+		_detail(vent, Transform3D(Basis(), pos + Vector3(vx, size.y - 0.75, front)), dark)
+	_detail_box(pos + Vector3(0, 1.2, front), Vector3(1.55, 2.4, 0.08), gypsum)
+	_detail_box(pos + Vector3(0, 1.1, front + face * 0.02), Vector3(1.3, 2.2, 0.08), frame)
+	_detail_box(pos + Vector3(0, 1.0, front + face * 0.045), Vector3(1.0, 2.0, 0.06), wood)
+	for x in [-0.25, 0.25]:
+		_detail_box(pos + Vector3(x, 1.0, front + face * 0.08), Vector3(0.04, 1.9, 0.02), frame)
+	_detail_box(pos + Vector3(0, 0.06, front + face * 0.3), Vector3(1.6, 0.12, 0.5), plinth)
 	for x in [-size.x / 3.0, size.x / 3.0]:
-		_solid_box(pos + Vector3(x, size.y * 0.62, front), Vector3(0.5, 0.6, 0.05), dark, 0.0, false)
+		var wy := minf(size.y * 0.5, 2.0)
+		_detail_box(pos + Vector3(x, wy, front), Vector3(0.95, 1.05, 0.05), gypsum)
+		_detail_box(pos + Vector3(x, wy, front + face * 0.02), Vector3(0.7, 0.8, 0.05), dark)
+		for sx in [-0.17, 0.17]:
+			# (shutters half open, swung out from the window's sides)
+			_detail_box(pos + Vector3(x + sx * 2.25, wy, front + face * 0.11), Vector3(0.32, 0.76, 0.04), wood, -face * signf(sx) * 0.5)
+		if size.y > 5.0:
+			_detail_box(pos + Vector3(x, wy + 2.4, front), Vector3(0.6, 0.75, 0.05), dark)
+
+
+## A mesh added to the merged details (drawn once per material; no collision).
+func _detail(mesh: Mesh, xf: Transform3D, mat: Material) -> void:
+	if not _details.has(mat):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_details[mat] = st
+	(_details[mat] as SurfaceTool).append_from(mesh, 0, xf)
+
+
+func _detail_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	_detail(box, Transform3D(Basis(Vector3.UP, yaw), pos), mat)
+
+
+func _flush_details() -> void:
+	for mat: Material in _details:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (_details[mat] as SurfaceTool).commit()
+		mi.material_override = mat
+		add_child(mi)
+	_details.clear()
 
 
 func _bench(pos: Vector3, yaw: float) -> void:

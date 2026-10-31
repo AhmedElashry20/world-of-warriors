@@ -2729,10 +2729,7 @@ func _streets() -> void:
 
 
 func _water() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.16, 0.36, 0.42)
-	mat.metallic = 0.3
-	mat.roughness = 0.08
+	var mat := FX.water_material()
 	for w: Dictionary in data["water"]:
 		var poly := _poly(w["poly"])
 		if poly.size() < 3:

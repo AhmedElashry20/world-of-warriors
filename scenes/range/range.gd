@@ -3191,6 +3191,8 @@ func _show_airdrop(at: Vector3, fall: float) -> void:
 	smoke.initial_velocity_min = 1.5
 	smoke.initial_velocity_max = 3.0
 	smoke.gravity = Vector3(0.4, 0.3, 0)
+	smoke.preprocess = 6.0  # (particles not yet emitted show as black discs on this renderer)
+	smoke.local_coords = true  # (it stands still; the preprocessed plume comes with it to the drop point)
 	smoke.scale_amount_min = 1.5
 	smoke.scale_amount_max = 3.0
 	var puff := QuadMesh.new()
