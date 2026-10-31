@@ -7228,3 +7228,13 @@ Unreal code not compiled.
 - **Autoplay in this cloud session:** it runs at 1.2 fps here (software renderer), so its timed steps fall short: "player moved", "slept until morning", "sleep cleared fatigue". The first-person shot is taken while the sleep fade is still black. Not the game; the Mac's runs pass.
 - **Owner:** on the Mac, run autoplay once and look at the village and oasis shots at full speed. The draw-call drop should show in the fps line.
 - **Next:** the same merging for the camp's tents, crates and fence posts; more life in the village (doorway rugs, palm-frond shades, a few people).
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
+### Oct 31 — Tried and not kept: far soldiers animated every 2nd or 4th frame
+
+- **The idea, as the townsfolk do:** other players' and bots' bodies animated every frame within 35 m of the camera, every 2nd frame to 70 m, every 4th beyond (`SoldierModel.manual_animation`, `step_animation`).
+- **Measured** (`--wow-cost-probe`, Riyadh 10 against 10, the two ways in turn, 3 rounds):
+  - every frame (as before): 30.9, 29.2, 28.0 fps; process 34.2, 30.5, 31.5 ms;
+  - thinned: 25.4, 26.2, 22.6 fps; process 34.0, 36.5, 41.1 ms.
+- **No gain to be seen** (if anything the other way). The bodies' IK and the bone copy still run every frame, so the animation tree is a small share. Taken back out; nothing committed but this note.
