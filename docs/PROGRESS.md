@@ -6264,3 +6264,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Shot: `docs/shots/run_lock.png` (left: the thumb over the lit padlock; right: let go, running on, the padlock over the stick).
 - **New unit test** (`test_touch_turn.test_run_lock`): let go in the run zone, it stops; over the lock, it runs on forward; the stick touched again, the lock is off.
 - **Tests:** unit 187; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 — Peek buttons on the touch screen (PUBG's)
+
+- **`TouchControls`:** "lean_l" and "lean_r", left of the middle above the stick (0.22, 0.4) and (0.3, 0.4).
+  - Tapped, the soldier leans that way (`lean`: NetInput.LEAN_LEFT or LEAN_RIGHT each tick) and the button is lit. Tapped again, upright; the other one leans the other way at once.
+  - The icon: a body leaning out from behind a wall's edge.
+  - On the computer Q and E did this already; the phone had no way to lean.
+- **Checked** (`tools/peek_shot.gd`, `--wow-peek-shots`, the touch controls):
+  - none: lean 0, camera roll 0°;
+  - left tapped: lean −1, roll 8°;
+  - right tapped: lean 1, roll −8°.
+  - Shot: `docs/shots/peek_buttons.png`.
+- **New unit test** (`test_touch_turn.test_peek_buttons`).
+- **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.

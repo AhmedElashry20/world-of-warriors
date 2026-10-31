@@ -68,6 +68,8 @@ const BUTTONS := [
 	["map", Vector2(0.785, 0.07), 26.0],
 	["view", Vector2(0.645, 0.07), 26.0],
 	["look", Vector2(0.79, 0.24), 28.0],
+	["lean_l", Vector2(0.22, 0.4), 26.0],
+	["lean_r", Vector2(0.3, 0.4), 26.0],
 	["bag", Vector2(0.575, 0.07), 26.0],
 ]
 ## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
@@ -137,6 +139,8 @@ var _use := false
 var _sprint := false
 ## Running on by itself (see LOCK_PAST), and whether the thumb is over the lock now.
 var run_locked := false
+## Peeking round a corner (PUBG's peek buttons, tapped on and off): -1 left, 1 right, 0 upright.
+var lean := 0
 var _over_lock := false
 var _tactical := false
 
@@ -215,6 +219,10 @@ func buttons() -> int:
 		b |= NetInput.WEAPON2
 	if grenade:
 		b |= NetInput.GRENADE
+	if lean < 0:
+		b |= NetInput.LEAN_LEFT
+	elif lean > 0:
+		b |= NetInput.LEAN_RIGHT
 	if _use:
 		b |= NetInput.USE
 	_use = false
@@ -299,6 +307,10 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					view_pressed.emit()
 				"look":
 					free_looking = true
+				"lean_l":
+					lean = 0 if lean < 0 else -1
+				"lean_r":
+					lean = 0 if lean > 0 else 1
 				"bag":
 					bag_pressed.emit()
 		elif map_rect.has_point(at):
@@ -475,7 +487,7 @@ func _draw() -> void:
 		var r: float = b[2] * s * Settings.touch_size
 		if editing and _dragging.values().has(b[0]):
 			draw_arc(c, r + 6.0 * s, 0.0, TAU, 40, Color(1, 0.75, 0.3, 0.9), 3.0 * s)
-		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "crouch" and crouching) \
+		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) or (b[0] == "crouch" and crouching) \
 				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash))
 		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on).
 		draw_circle(c, r, Color(1, 0.5, 0.15, 0.45 * a) if on else fill)
@@ -614,6 +626,12 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(pts, col, w * 0.8, true)
 			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
 			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
+		"lean_l", "lean_r":
+			# A body leaning out from behind a wall edge.
+			var k := -1.0 if kind == "lean_l" else 1.0
+			draw_line(c + Vector2(-k * r * 0.55, -r * 0.7), c + Vector2(-k * r * 0.55, r * 0.7), col, w * 0.8, true)
+			draw_line(c + Vector2(-k * r * 0.1, r * 0.6), c + Vector2(k * r * 0.25, -r * 0.25), col, w, true)
+			draw_circle(c + Vector2(k * r * 0.4, -r * 0.5), r * 0.2, col)
 		"look":
 			# An eye with a turning arrow round it (look round without turning).
 			draw_arc(c + Vector2(0, r * 0.4), r * 0.7, -PI * 0.78, -PI * 0.22, 16, col, w * 0.7, true)
