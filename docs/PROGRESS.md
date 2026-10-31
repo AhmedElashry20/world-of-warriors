@@ -6226,3 +6226,11 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **After:** the town's and Cairo's parachutes open 80 m up, 16 s after leaving; down in 39 s.
 - **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 - (No picture: the fault was in the timings and is shown by the tool's lines above.)
+
+### Oct 31 — Tried and not kept: far soldiers animated every 2nd or 4th frame
+
+- **The idea, as the townsfolk do:** other players' and bots' bodies animated every frame within 35 m of the camera, every 2nd frame to 70 m, every 4th beyond (`SoldierModel.manual_animation`, `step_animation`).
+- **Measured** (`--wow-cost-probe`, Riyadh 10 against 10, the two ways in turn, 3 rounds):
+  - every frame (as before): 30.9, 29.2, 28.0 fps; process 34.2, 30.5, 31.5 ms;
+  - thinned: 25.4, 26.2, 22.6 fps; process 34.0, 36.5, 41.1 ms.
+- **No gain to be seen** (if anything the other way). The bodies' IK and the bone copy still run every frame, so the animation tree is a small share. Taken back out; nothing committed but this note.
