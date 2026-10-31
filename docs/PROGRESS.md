@@ -7181,3 +7181,17 @@ Unreal code not compiled.
 - **After:** the town's and Cairo's parachutes open 80 m up, 16 s after leaving; down in 39 s.
 - **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 - (No picture: the fault was in the timings and is shown by the tool's lines above.)
+
+### Oct 31 — The Living World's people in Godot: real bodies and their voices
+
+- **The people:** Saeed, Mansour and Dhafer are now the test bed's Rocketbox avatars (`SoldierModel`, unarmed, manual animation) in a thobe and bisht or a shemagh, with a 3D sound at the mouth. They turn to the player and talk with their hands. Facing fixed to the model's convention (`atan2(-x, -z)`, as the townsfolk).
+- **Voices:** `core/living/living_voice.gd` decodes the backend's WVA1 (IMA ADPCM) stream into an `AudioStreamWAV`; `LivingLink.voice(id)` fetches `/v1/living/voice/{id}`; the person speaks the line when the answer has a voice id.
+- **Files:** `core/living/living_voice.gd`, `tests/unit/test_living_voice.gd`, `tools/living_people_shot.gd`; changed `core/living/living_link.gd`, `scenes/world/living_world.gd`, `docs/LIVING_WORLD.md`.
+- **Run:**
+  - Godot `190 tests, 0 failed assertions` (the decoder against `unreal/RulesTests/data/voice_fixture.wva`, the backend's own file);
+  - `pytest backend/tests`: `72 passed` (with the Godot end to end);
+  - `make_data.py --check`: up to date;
+  - `tools/living_people_shot.gd` renders the three people standing, dressed and facing the camera.
+- **Not done:** no voice heard (no TTS key here); escort/hunt/clear steps are Unreal-only.
+- **Owner:** to hear them, set `WOW_TTS_PROVIDER=google` (or `elevenlabs`) and `WOW_TTS_KEY` before `sh tools/living_try.sh`.
+- **Next:** on the Mac, `sh tools/living_try.sh` and talk to Saeed.

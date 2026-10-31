@@ -8,11 +8,15 @@ extends Node3D
 ## This machine is the test bed's game server, so it decides what the backend is told, as the
 ## Unreal Life mode does (AWowLifeGameMode::LivingSay).
 
-## The people and where they stand (from their home's middle).
+## The people, where they stand (from their home's middle), who they look like (a Rocketbox avatar,
+## as the townspeople) and what they wear (Townsfolk.look's dress: thobe, headwear, bisht).
 const PEOPLE := [
-	{"id": "trader_saeed", "home": "village", "offset": Vector3(3.5, 0, 4.0), "robe": Color("6b4a2b")},
-	{"id": "elder_mansour", "home": "oasis", "offset": Vector3(-9.0, 0, -2.0), "robe": Color("e8e2d4")},
-	{"id": "hunter_dhafer", "home": "camp", "offset": Vector3(7.0, 0, 4.0), "robe": Color("8a7a55")},
+	{"id": "trader_saeed", "home": "village", "offset": Vector3(3.5, 0, 4.0), "avatar": "male_adult_03",
+		"dress": {"robe": Color(0.42, 0.33, 0.25), "head": "ghutra", "bisht": Color(0.22, 0.14, 0.08)}},
+	{"id": "elder_mansour", "home": "oasis", "offset": Vector3(-9.0, 0, -2.0), "avatar": "male_adult_05",
+		"dress": {"robe": Color(0.86, 0.86, 0.84), "head": "ghutra", "bisht": Color(0.035, 0.03, 0.028)}},
+	{"id": "hunter_dhafer", "home": "camp", "offset": Vector3(7.0, 0, 4.0), "avatar": "male_adult_02",
+		"dress": {"robe": Color(0.62, 0.57, 0.48), "head": "shemagh"}},
 ]
 ## The kinds of steps this world can play (no animals, raiders or caravans here yet).
 const CAN := ["delivery", "goto", "talk"]
@@ -100,27 +104,21 @@ func _place_person(p: Dictionary) -> void:
 	var body := Node3D.new()
 	body.name = String(p["id"])
 	body.position = places[p["home"]] + p["offset"]
-	var robe := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.32
-	cap.height = 1.75
-	robe.mesh = cap
-	robe.position.y = 0.88
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = p["robe"]
-	mat.roughness = 0.9
-	robe.material_override = mat
-	body.add_child(robe)
-	var head := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.14
-	sph.height = 0.28
-	head.mesh = sph
-	head.position.y = 1.86
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color("9b6b4a")
-	head.material_override = skin
-	body.add_child(head)
+	# A real person (a Rocketbox avatar in the townspeople's dress), standing and, when talked to,
+	# talking (SoldierModel's civilian actions, stepped here).
+	var model := SoldierModel.new()
+	model.avatar_name = String(p["avatar"])
+	model.female = false
+	model.dress = p["dress"]
+	model.armed = false
+	model.manual_animation = true
+	body.add_child(model)
+	body.set_meta("model", model)
+	var mouth := AudioStreamPlayer3D.new()
+	mouth.position.y = 1.6
+	mouth.unit_size = 4.0
+	body.add_child(mouth)
+	body.set_meta("mouth", mouth)
 	var tag := Label3D.new()
 	tag.text = tr("living.npc." + String(p["id"]))
 	tag.font = UITheme.font(true)
@@ -208,6 +206,20 @@ func _say(text: String) -> void:
 	if m is Dictionary and LivingRun.valid_card(m):
 		_offer = m
 		panel.show_card(m)
+	# The line spoken, when the people are voiced (the backend's text-to-speech service).
+	var line_id: Variant = reply.get("voice")
+	if line_id is String and (line_id as String) != "":
+		_speak(npc, await link.voice(line_id))
+
+
+func _speak(npc: String, audio: PackedByteArray) -> void:
+	var body: Node3D = people.get(npc)
+	var sound := LivingVoice.stream(audio) if not audio.is_empty() else null
+	if body == null or sound == null:
+		return
+	var mouth: AudioStreamPlayer3D = body.get_meta("mouth")
+	mouth.stream = sound
+	mouth.play()
 
 
 func _answer(accept: bool) -> void:
@@ -276,6 +288,16 @@ func _publish() -> void:
 
 
 func _process(dt: float) -> void:
+	for id: String in people:
+		var body: Node3D = people[id]
+		var model: SoldierModel = body.get_meta("model")
+		if model and model.is_inside_tree():
+			var talking := id == _talking
+			model.act(0.0, "talk" if talking else "wait")
+			if talking and _player:
+				var to := _player.global_position - body.global_position
+				body.rotation.y = lerp_angle(body.rotation.y, atan2(-to.x, -to.z), minf(1.0, dt * 4.0))
+			model.step_animation(dt)
 	_tick -= dt
 	if _tick > 0.0 or _player == null:
 		return

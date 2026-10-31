@@ -7,8 +7,8 @@ said. The server decides everything that matters: whether the mission is possibl
 what it pays. The model only writes words and fills in a proposal form.
 
 Status: the **backend prototype** exists (schema 15, `backend/app/living.py`, the `/v1/living/*`
-routes, tests with a stand-in model). There is no in-game talk window yet, in either Godot or Unreal,
-and a real model has not been called from here: the cloud session has no API key and no route to the
+routes, tests with a stand-in model). The Godot test bed plays it end to end in its Life world (see
+"Trying it in Godot"); the Unreal client code is written but not compiled. A real model has not been called from here: the cloud session has no API key and no route to the
 provider. See "What is not done" below.
 
 ## What the player gets
@@ -181,10 +181,17 @@ A mission a person offers is a small story of **1 to 5 steps**, each with a line
 - **Paid by the backend:** the server queues `accepted`, `done` or `failed` through the outbox, in order. The backend pays `done` once, by the mission's id.
 - **Trying without a model:** set `WOW_LIVING_DEV=1` on the backend with no `WOW_LLM_API_KEY`. A stand-in greets the player and offers each person's first kind of job when asked for work. Everything after it (checks, caps, payment) is the real path. Never use it in production.
 
+## Trying it in Godot (2026-10-31)
+
+- One command on the Mac: `sh tools/living_try.sh` (its own PostgreSQL, the backend with the stand-in model unless `WOW_LLM_API_KEY` is set, then the game). In Life mode, walk to Saeed in the village, E, and type.
+- **The people:** Saeed (village), Mansour (oasis), Dhafer (camp) are the test bed's Rocketbox avatars (`SoldierModel`, unarmed) in their dress: Saeed a brown bisht over a thobe with a ghutra, Mansour a black bisht over a white thobe, Dhafer a shemagh. They turn to the player and move their hands while talking. Picture: `tools/living_people_shot.gd`.
+- **Voices:** when the backend has `WOW_TTS_PROVIDER` and `WOW_TTS_KEY`, each answer carries a line id; the game fetches `/v1/living/voice/{id}`, decodes the WVA1 stream (`core/living/living_voice.gd`, tested against the same fixture as the Unreal rules) and plays it from the person (a 3D sound). With no voice service the people only write.
+- **The steps the test bed plays:** delivery, goto and talk (walking to the place, E at the person). Escort, hunt and clear need the Unreal client.
+
 ## What is not done
 
 1. The Unreal code has not been compiled (no Unreal here). Its first build on the Mac is the test. An independent review found compile errors and logic mistakes, all fixed before the commit.
-2. The Godot test bed has no voices yet; the people only write there.
+2. The Godot test bed's voice playback has not been heard: the decoder is tested, the service is not reachable here.
 3. A real model call has not been made from here. The owner needs `WOW_LLM_API_KEY` in the server's environment, never in the client.
 4. The voices have not been heard yet: no service key here. The services' answers are read as documented (Google's WAV header; ElevenLabs' raw 16-bit PCM, with a WAV header also understood).
 5. Store purchases and receipt checks: a blocker until the stores are set up.

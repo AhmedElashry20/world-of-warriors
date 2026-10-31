@@ -118,6 +118,22 @@ func mission_state(id: String, state: String) -> bool:
 	return false
 
 
+## A person's line spoken (the backend's WVA1 stream; empty when not voiced or not reachable).
+func voice(line_id: String) -> PackedByteArray:
+	if line_id.length() != 40 or not connected():
+		return PackedByteArray()
+	var req := HTTPRequest.new()
+	req.timeout = 30.0
+	add_child(req)
+	var err := req.request(base + "/living/voice/" + line_id, PackedStringArray(["Authorization: Bearer " + token]))
+	if err != OK:
+		req.queue_free()
+		return PackedByteArray()
+	var out: Array = await req.request_completed
+	req.queue_free()
+	return out[3] if int(out[0]) == HTTPRequest.RESULT_SUCCESS and int(out[1]) == 200 else PackedByteArray()
+
+
 ## The character's money as the backend holds it (-1: unknown).
 func money() -> int:
 	var r := await call_api(HTTPClient.METHOD_GET, "/accounts/char:" + character_id)
