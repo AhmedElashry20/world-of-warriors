@@ -37,6 +37,7 @@ var _surface_areas: Array = []
 var _palm_sways: Array = []
 var _flag_pivot: Node3D
 var _dust: CPUParticles3D
+var _daylight := 1.0
 
 
 func _ready() -> void:
@@ -163,6 +164,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	GameState.time_running = false
+	RenderingServer.global_shader_parameter_set("daylight", 1.0)  # (the cities and the menu are lit by day)
 	if GameState.world_state_provider.is_valid() and GameState.world_state_provider.get_object() == self:
 		GameState.world_state_provider = Callable()
 
@@ -268,7 +270,7 @@ func _update_wind_visuals() -> void:
 		_dust.initial_velocity_max = spd * 1.1
 		_dust.gravity = Vector3(w.x * 0.15, -0.15, w.y * 0.15)
 		# Dust in the air glows with the light round it: the horizon's colour, with some sand in it.
-		var tone := sky_mat.sky_horizon_color.lerp(Color(0.66, 0.54, 0.4), 0.45)
+		var tone := sky_mat.sky_horizon_color.lerp(Color(0.66, 0.54, 0.4) * lerpf(0.12, 1.0, _daylight), 0.45)
 		_dust.color = Color(tone, clampf((spd - 2.0) / 10.0, 0.0, 0.75))
 
 
@@ -289,7 +291,12 @@ func _update_sky(_dt: float) -> void:
 	sky_mat.sky_horizon_color = Color("1a1c2a").lerp(Color("c9b59a"), day).lerp(Color("e08a52"), dusk * 0.6)
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
 	sky_mat.ground_bottom_color = Color("2a2118").darkened(1.0 - day * 0.7)
-	env.ambient_light_energy = lerpf(0.18, 0.55, day)
+	# At night part of the ambient is the moonlit blue, not only the near-black sky: walls showed
+	# as pure black shapes while the ground beside them could still be seen.
+	env.ambient_light_energy = lerpf(0.45, 0.55, day)
+	env.ambient_light_sky_contribution = lerpf(0.35, 1.0, day)
+	_daylight = day
+	RenderingServer.global_shader_parameter_set("daylight", day)
 	env.fog_light_color = sky_mat.sky_horizon_color
 	campfire.set_daylight(day)
 
@@ -312,6 +319,7 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color("b4bccb")  # (the moonlit share at night, see _update_sky)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.9
 	env.fog_enabled = true
@@ -1125,6 +1133,7 @@ func _sign(pos: Vector3, key: String) -> void:
 		l.pixel_size = 0.0045
 		l.modulate = Color("ebdfc8")
 		l.outline_size = 0
+		l.shaded = true  # (painted on the board: dark at night like the board, not glowing)
 		l.position = pos + Vector3(0, 2.1, 0.05 * side)
 		l.rotation.y = 0.0 if side > 0.0 else PI
 		add_child(l)

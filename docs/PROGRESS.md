@@ -7313,3 +7313,26 @@ Unreal code not compiled.
   - Shot: `docs/shots/run_lock.png` (left: the thumb over the lit padlock; right: let go, running on, the padlock over the stick).
 - **New unit test** (`test_touch_turn.test_run_lock`): let go in the run zone, it stops; over the lock, it runs on forward; the stick touched again, the lock is off.
 - **Tests:** unit 187; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 (night) — Life world graphics, round 3: night and dusk light
+
+- **Found with `life_shots --wow-hour=17.6` and `--wow-hour=22`:**
+  - the rugs glowed bright red at night;
+  - the mud houses were pure black shapes while the ground beside them showed;
+  - the dust shone as light dots in the night sky;
+  - the signs' text glowed white.
+- **Shader global `daylight`** (project setting `shader_globals`, 1 by default):
+  - The furniture shader's bounce light (standing in for light from the sunlit street) is scaled by it, so cushions and rugs no longer glow at night.
+  - The Life world sets it from the sun every frame and puts it back to 1 when it leaves, so the cities and the menu stay lit by day.
+- **Night ambient:**
+  - Part of the ambient is a neutral moonlit grey (`ambient_light_color` b4bccb; the sky's share `lerpf(0.35, 1, day)`; energy 0.45 at night).
+  - Measured alone: the building shader does take ambient, but the near-black night sky, or a blue light, on brown mud gave about nothing.
+  - The walls now read as dark mud at night, the gypsum catches the moon.
+- **Dust:** its sand share is darkened with the daylight.
+- **Signs:** the painted text is shaded (dark at night like its board).
+- **Files:** `project.godot`, `scenes/maps/furniture.gdshader`, `scenes/world/test_world.gd`.
+- **Run:**
+  - Godot unit `192 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - `life_shots` at 9.5, 17.6 and 22 h looked at; the day's draw calls unchanged (181/108/98/69/109/6).
