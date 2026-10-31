@@ -2010,9 +2010,10 @@ func _drop_in() -> void:
 		p.velocity = vel
 		p.chute = false
 		p.in_plane = true
-		# Bots jump somewhere along the middle of the path, each at its own point.
+		# Bots jump somewhere along the middle of the path, each at its own point, before the last
+		# one out (over the small town the path is short: they were all put out together).
 		if id < 0:
-			_bot_jump[id] = rng.randf_range(0.15, 0.8)
+			_bot_jump[id] = rng.randf_range(0.15, 0.8) * minf(1.0, _plane_last_out(half * 2.0) / 0.85)
 
 
 ## Server: the plane's riders: bots jump at their point, and anyone still aboard is put out
@@ -2022,14 +2023,18 @@ func _tick_plane() -> void:
 	if plane.is_empty():
 		return
 	var share := plane_share()
-	var path := (int(plane[3]) - int(plane[2])) / float(Engine.physics_ticks_per_second) * PLANE_SPEED
-	var last_out := (path - PLANE_OVERRUN - PLANE_LAST_OUT) / maxf(path, 1.0)
+	var last_out := _plane_last_out((int(plane[3]) - int(plane[2])) / float(Engine.physics_ticks_per_second) * PLANE_SPEED)
 	for id in players:
 		var p: NetPlayer = players[id]
 		if p.in_plane and (share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5)))):
 			p.leave_plane()
 	if share > 1.5:
 		plane = []
+
+
+## The share of the plane's path (`path` metres) at which anyone still aboard is put out.
+static func _plane_last_out(path: float) -> float:
+	return clampf((path - PLANE_OVERRUN - PLANE_LAST_OUT) / maxf(path, 1.0), 0.05, 1.0)
 
 
 ## Draws the plane where it is now (and takes it away when it has gone).
