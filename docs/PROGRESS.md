@@ -6278,3 +6278,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Shot: `docs/shots/peek_buttons.png`.
 - **New unit test** (`test_touch_turn.test_peek_buttons`).
 - **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 — The grenade throw's way drawn while one is in hand (PUBG's line and ring)
+
+- **`Range._show_throw_arc`:** a grenade in hand means cooking (`loadout.cook`), or the touch grenade button readied. The throw is then stepped as the grenade itself is, from where it would leave the hand at the look now:
+  - `GrenadeSim` with the same start (`_throw_start`), the same ray and the same physics ticks, bounces and rolling included;
+  - it stops where the grenade would rest, or where its fuse would run out.
+- **Drawn:** yellow dashes, a ribbon 5 cm wide turned to the camera (one-pixel lines were lost), fading along the way, none within 2.5 m of the eye (by the lens it filled the view). An orange ring marks where the grenade would end. Ours only.
+- **Checked** (`tools/throw_arc_shot.gd`, `--wow-throw-arc-shots`, the touch controls; two frags thrown with a tap):
+  - stepped by 1/30 s, the drawn end was 0.42 and 1.78 m from where the thrown grenade came to rest;
+  - stepped by the game's ticks, 0.00 and 0.00 m.
+  - Shot: `docs/shots/throw_arc.png`.
+- **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
