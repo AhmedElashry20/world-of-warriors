@@ -5,7 +5,8 @@ extends Node
 ## stops. Run under Godot's movie maker, so time steps are fixed and every frame is kept:
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --write-movie <dir>/f.png -- --wow-host --wow-bots=0 --wow-feel-clip=<dir>
 ## Writes <dir>/feel.csv: per frame the time, the view's yaw, the weapon's turn and lift off its
-## rest (radians) and the camera's roll.
+## rest (radians), the camera's roll and its height over the body. With --wow-feel-hurt the player
+## is at 25 health (injured).
 
 const START := 1.5
 const TURN := 0.5
@@ -31,6 +32,7 @@ func _run() -> void:
 		r = cur if cur and cur.has_method("ping_ms") else null
 	var me: NetPlayer = r.local_player
 	me.global_position = Vector3(-50, RangeMap.height_at(-50, 45) + 0.1, 45)
+	var hurt := GameState.cli.has("feel-hurt")
 	var yaw0 := 0.0
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()
@@ -43,15 +45,17 @@ func _run() -> void:
 	for i in 30:
 		await get_tree().process_frame
 	var csv := FileAccess.open(dir.path_join("feel.csv"), FileAccess.WRITE)
-	csv.store_line("t,yaw,weapon_turn,weapon_lift,camera_roll")
+	csv.store_line("t,yaw,weapon_turn,weapon_lift,camera_roll,camera_y")
 	_t = 0.0
 	while _t < END:
 		await get_tree().process_frame
 		_t += get_process_delta_time()
+		if hurt:
+			me.hp = 25.0
 		var vm: Node3D = me.viewmodel
 		if _rest == Vector3.INF:
 			_rest = vm.rotation
-		csv.store_line("%.4f,%.5f,%.5f,%.5f,%.5f" % [_t, me.yaw, vm.rotation.y - _rest.y, vm.rotation.x - _rest.x, me.camera.rotation.z])
+		csv.store_line("%.4f,%.5f,%.5f,%.5f,%.5f,%.5f" % [_t, me.yaw, vm.rotation.y - _rest.y, vm.rotation.x - _rest.x, me.camera.rotation.z, me.camera.position.y])
 	csv.close()
 	print("FEEL clip done: %.1f s" % _t)
 	get_tree().quit()

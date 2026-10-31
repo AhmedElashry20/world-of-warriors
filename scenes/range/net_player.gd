@@ -38,6 +38,9 @@ const S_ACK := 21
 const TAC_SPEED := 1.25
 const TAC_TIME := 3.0
 const TAC_REST := 6.0
+## Injured, walking: the head drops this much (metres) on the hurt leg's step and leans to it.
+const LIMP_DIP := 0.05
+const LIMP_ROLL := 0.035
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
 const CHUTE_FALL := 5.5
 const CHUTE_SPEED := 7.0
@@ -790,6 +793,13 @@ func _camera_feel(dt: float) -> Dictionary:
 	# walking better than moving the eye).
 	var step_pitch := sin(_bob_t * 2.0) * amp * 0.32
 	var step_roll := cos(_bob_t) * amp * 0.28
+	# Injured: a limp, the head dropping on the hurt leg's step and leaning to it (LIMP_DIP, LIMP_ROLL
+	# at a run, by the speed as the bob).
+	if injured() and grounded and flat > 0.3:
+		var hurt_step := maxf(cos(_bob_t), 0.0)
+		var k := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.2)
+		offset.y -= hurt_step * LIMP_DIP * k
+		step_roll += hurt_step * LIMP_ROLL * k
 	# Landing: the harder the fall, the deeper the dip; it springs back.
 	if not grounded:
 		_fall_speed = maxf(-velocity.y, 0.0)

@@ -5956,3 +5956,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Not yet:** a limp to show it (first person and third), and bots weighing it.
 - **No still shot:** the change is in speed; the checks above are the before/after (before, 3.80 m/s at any health).
 - Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — The injury felt: a limp in the first-person view
+
+- **Before:** an injured player was slower (the step above) but the view walked as a sound one's.
+- **`NetPlayer._camera_feel`:** injured and walking, the head drops `LIMP_DIP` (5 cm) on the hurt leg's step and leans to it (`LIMP_ROLL`, 0.035 rad), by the speed as the bob. Presentation only, on this machine.
+- **Measured** with `tools/feel_clip.gd` (new `--wow-feel-hurt`: the player held at 25 health; new camera height column), the same fixed course, the 1.4 s of walking:
+  - sound: camera 1.590-1.651 m, roll -0.0078 to 0.0086 (even);
+  - injured: 1.571-1.643 m, roll -0.0063 to **0.0300** (to one side, each hurt step).
+- **Shot:** `docs/shots/limp_well_hurt.png`, the same moment of the walk, sound (left) and injured (right: the horizon tipped to the hurt side). The video `limp_well_hurt.mp4` is in the session's scratchpad.
+- **Not yet:** the limp on the third-person model.
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
