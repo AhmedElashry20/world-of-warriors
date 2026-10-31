@@ -271,3 +271,12 @@ Everything, including the large files through Git LFS (about 1.0 GB of LFS objec
 - and secrets (`google-services.json`, keystores, `.env`, tokens), never committed.
 
 GitHub Free gives 10 GiB of LFS storage and 10 GiB of download a month: a full clone takes about 1 GB of that.
+
+## Oct 31 — changed in your file, at the owner's word: `CityMap._extrude`'s winding
+
+Every wall `_extrude` made faced inwards, so from outside a building's near walls were not drawn. The owner saw it on his phone, mosques and a 41-floor tower in Abu Dhabi, as "the houses seen from inside".
+
+- The walls are now wound from b to a, and the parapet's inner face from a to b.
+- Nothing else in the file changed.
+- Measured with `tools/house_shot.gd --wow-house-faces=<kind>` (which way each wall's triangles face), and looked at with `--wow-house-kind=<kind or #index>`.
+- If you build walls with `_quad` elsewhere, they may face inwards the same way.

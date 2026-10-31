@@ -613,10 +613,14 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 	for i in n:
 		var a := poly[i]
 		var b := poly[(i + 1) % n]
-		var p0 := Vector3(a.x, y0, a.y)
-		var p1 := Vector3(b.x, y0, b.y)
-		var p2 := Vector3(b.x, top, b.y)
-		var p3 := Vector3(a.x, top, a.y)
+		# Wound from b to a: from a to b (as it was) the walls faced inwards, so from outside a
+		# building's near walls were not drawn and its far walls and ceiling were seen through, the
+		# windows standing in the air (the owner's phone, Oct 31: a mosque and a 41-floor tower in
+		# Abu Dhabi; a small house's far wall a few metres behind its windows passed for its front).
+		var p0 := Vector3(b.x, y0, b.y)
+		var p1 := Vector3(a.x, y0, a.y)
+		var p2 := Vector3(a.x, top, a.y)
+		var p3 := Vector3(b.x, top, b.y)
 		_quad(st, faces, p0, p1, p2, p3)
 	var tris := Geometry2D.triangulate_polygon(poly)
 	for k in range(0, tris.size(), 3):
@@ -636,7 +640,8 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 			for i in ip.size():
 				var a := ip[i]
 				var b := ip[(i + 1) % ip.size()]
-				_quad(st, PackedVector3Array(), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(a.x, top, a.y), Vector3(b.x, top, b.y))
+				# (Wound from a to b, the other way from the walls above: it faces in, over the roof.)
+				_quad(st, PackedVector3Array(), Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y))
 
 
 ## Houses in the fighting area that can be entered: middling footprints (30-250 m², at most 8

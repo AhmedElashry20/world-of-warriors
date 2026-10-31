@@ -6149,3 +6149,59 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Tests:**
   - unit 185 (with the new merge test); op 60, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
   - In the full run, dom had "the enemy bots take a flag on their own" fail once. Run again on its own twice, it was 7/7 both times.
+
+### Oct 31 — From the owner's phone: the spectator's camera inside houses; the last one out of the plane falling forever
+
+- **The owner, playing the new APK on his phone:**
+  - "I still see the houses from inside";
+  - "and the windows and doors in the air";
+  - "in front of the wall, the house's inside shows".
+  - His screencap: a combat operation in Cairo, "watching bot 3", the near houses' outer walls not drawn and their window and door surrounds standing in the air.
+- **Looked for first in the houses** (the owner said to fix it here; the buildings are the other Claude's):
+  - `tools/house_shot.gd --wow-house-roofs` (new): standing on the 6 house roofs nearest the start, looking round.
+  - On this Mac with his phone's settings, every wall was drawn.
+  - The same on his phone itself (a diagnostic APK: the tool scripts kept, its own start arguments; then the normal APK put back and the shots deleted from the phone): every wall drawn.
+  - So not the buildings.
+- **Found: `SpectateCam`.** After falling in a combat operation, the view follows a teammate from 2.4 m behind and 0.55 m to the side, with no check for walls. With the teammate's back to a house it stood inside it: its walls are drawn from outside only, and its windows' surrounds are.
+  - `NetPlayer.clear_reach` (the third-person camera's five rays, 0.3 m short of the nearest wall, taken out of `_place_tpp_camera`) now places it too.
+  - The eased spot is used only where the teammate's eyes see it clear as well.
+- **Checked with `tools/spectate_shot.gd`** (`--wow-spectate-shots=<dir>`, new): Cairo, a combat operation, the watched teammate set back to the wall of each of the first 4 open houses.
+  - Before: the camera 2.49-2.52 m from the eyes with a wall between, all 4.
+  - After: 0.39-0.45 m, clear, all 4.
+  - Shot: `docs/shots/spectate_wall_before_after.png` (left before, inside a house; right after).
+- **The owner: "why, when he drops at the end of the plane, does he keep falling and not come down to the ground".**
+  - `tools/plane_end.gd` (new), a host who never jumps, Cairo: put out at the end of the plane's path, 49 m past the fight area's edge, beyond the map's ground. After 120 s he was still falling, at y −559.
+  - **`Range._tick_plane`:** anyone still aboard is put out `PLANE_LAST_OUT` (60 m) before the plane crosses the area's far edge. It was 40 m past it, `PLANE_OVERRUN`.
+  - **`NetPlayer.drop_home`** (the fight area's middle, set for every player): falling or under the parachute with nothing below, the body drifts back towards it at full speed (`_drop_steer`).
+  - After:
+    - Cairo, Riyadh: landed 18 s after being put out, inside the area.
+    - The town: landed after 39 s, inside the area.
+    - With the old put-out point (the drift alone): landed 17 s after, inside the area (on a roof).
+  - **New OP check:** "everyone lands on the ground inside the area", the last bots out included.
+
+- **The owner: "when I move the camera round during the drop it goes back to where it was, and the coming down is very fast".**
+  - **Found: `Range._face_after_spawn`.** It takes a move of over 4 m in one frame for a respawn and turns the view to the map's middle. Falling free on his phone (13 fps, up to 48 m/s) moved that far in a frame, so the view was turned back again and again. It now leaves the view alone aboard, falling, under the parachute and in a vehicle.
+  - **The drop slowed:**
+    - free fall 22-48 → 12-30 m/s;
+    - under the parachute 5.5 → 3.5 m/s;
+    - the parachute opens by itself at 80 m (was 55), on JUMP from 170 m (was 150);
+    - the plane at 260 m (was 220).
+    - `tools/plane_end.gd`: put out over Cairo, down in 39 s (was 18). The OP checks wait accordingly.
+- **The owner, again: "I still see the houses from inside".** His screencap, standing in front of a tower in Abu Dhabi ("The 1971 Residences", 41 floors): its big windows standing alone, no wall between them.
+  - Then on this Mac (`tools/house_shot.gd`; new: `--wow-house-kind=<kind or #index>`, `--wow-house-faces=<kind>`): every mosque the same, in Abu Dhabi and in Cairo.
+  - **Found by measuring:** the triangles lying on each wall, and the way they face. Hiding the meshes in turn showed which one held the walls.
+    - **Every `CityMap._extrude` wall faced inwards.** From outside, a building's near walls were not drawn: its far walls' insides and its ceiling were seen, and its windows stood in the air.
+    - A small house's far wall, a few metres behind the windows, passed for its front, so it was seldom noticed. A mosque's (65 m across) or a tower's could not pass.
+  - **`_extrude`:** the walls are now wound from b to a. The parapet's inner face is wound the other way (it faces in, over the roof).
+  - **Checked:**
+    - every wall triangle of Abu Dhabi's mosques now faces out (0 of 2 before, 2 of 2 after, each wall);
+    - the tower from each side: its walls drawn behind its windows;
+    - Cairo's streets and roofs: the windows on the walls, and the parapets seen from the roofs.
+  - **Shot:** `docs/shots/walls_inside_out_before_after.png`. Top: the tower's side before (through to the neighbours) and after (a wall). Bottom: a mosque before (its ceiling and far walls through the windows) and after.
+- **The first circle waits 150 s** (`ShrinkingZone.PHASES[0]`, was 40): with the slower drop the circle was closing on players still in the air.
+  - The OP suite's player now jumps once the plane is over the area (30% of its path). Jumping at once, before the area, the slower drop landed it outside the circle, and the health it lost there failed the vest, kit and pick-up checks after.
+  - OP 61/61.
+- **Tests:**
+  - unit 185; OP 61; net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+  - The OP suite on Cairo (`-- cairo`) did not start play within its 70 s, before these changes too; it is not part of the usual run.
+- **`scenes/maps/city_map.gd` is the other Claude's (the buildings).** The owner said to fix it here: only `_extrude`'s wall and parapet winding changed. A note for it is in `docs/HANDOFF_GRAPHICS.md`.

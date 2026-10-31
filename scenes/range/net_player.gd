@@ -47,18 +47,21 @@ const LIMP_BODY_DIP := 0.06
 const LIMP_BODY_ROLL := 0.07
 const LIMP_STRIDE := 1.6
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
-const CHUTE_FALL := 5.5
+## (The drop slowed on Oct 31, the owner: "the coming down is very fast": 5.5 → 3.5 m/s under the
+## parachute, the free fall 22-48 → 12-30, the parachute opening at 80 m, not 55; from the plane to
+## the ground about 21-38 s, from 15-18.)
+const CHUTE_FALL := 3.5
 const CHUTE_SPEED := 7.0
 ## Before it opens, the free fall (PUBG's): looking level it glides across fast and falls slower;
 ## looking down it dives (m/s, from level to FALL_DIVE_PITCH down). The parachute opens by itself
 ## CHUTE_OPEN metres over whatever is below, or on JUMP once below CHUTE_EARLIEST over it.
-const FALL_SLOW := 22.0
-const FALL_FAST := 48.0
+const FALL_SLOW := 12.0
+const FALL_FAST := 30.0
 const FALL_GLIDE := 24.0
 const FALL_GLIDE_DIVING := 10.0
 const FALL_DIVE_PITCH := 1.2
-const CHUTE_OPEN := 55.0
-const CHUTE_EARLIEST := 150.0
+const CHUTE_OPEN := 80.0
+const CHUTE_EARLIEST := 170.0
 ## An armour vest: the share of each hit it takes off while it lasts, and what each hit costs it
 ## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
 const VEST_SHARE := 0.35
@@ -208,6 +211,10 @@ var tac_rest := 0.0
 ## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
 ## ground is one collider tagged sand under its streets.
 var road_at: Callable
+## Set by the Range: the fighting area's middle (x, z). Falling or under the parachute with no
+## ground below (past the map's edge), the body drifts back towards it at full glide (the owner,
+## Oct 31: the last one put out of the plane fell past the ground's edge and never landed).
+var drop_home := Vector2.INF
 ## The view's roll into a turn (radians) and the yaw last frame.
 var _turn_roll := 0.0
 var _yaw_was := INF
@@ -312,7 +319,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		else:
 			var steep := fall_steepness(pitch)
 			var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
-			var across := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z) * lerpf(FALL_GLIDE, FALL_GLIDE_DIVING, steep), 12.0 * dt)
+			var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, lerpf(FALL_GLIDE, FALL_GLIDE_DIVING, steep)), 12.0 * dt)
 			var down := move_toward(velocity.y, -lerpf(FALL_SLOW, FALL_FAST, steep), 20.0 * dt)
 			velocity = Vector3(across.x, down, across.y)
 			move_and_slide()
@@ -323,7 +330,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	if chute:
 		# Coming down slowly, steered across with the movement keys; no shooting until landed.
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
-		var across := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z) * CHUTE_SPEED, 6.0 * dt)
+		var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, CHUTE_SPEED), 6.0 * dt)
 		velocity = Vector3(across.x, maxf(velocity.y - _gravity * dt, -CHUTE_FALL), across.y)
 		move_and_slide()
 		grounded = is_on_floor()
@@ -607,6 +614,25 @@ func leave_plane() -> void:
 ## How steeply the free fall dives for a look `p` (radians, down negative): 0 level, 1 down.
 static func fall_steepness(p: float) -> float:
 	return clampf(-p / FALL_DIVE_PITCH, 0.0, 1.0)
+
+
+## Whether anything (the ground, a roof) is under the body, within 1 km.
+func ground_below() -> bool:
+	if not is_inside_tree():
+		return true
+	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3.DOWN * 1000.0)
+	q.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## The way across a fall or a parachute takes: the steering `dir` (x, z) at `speed`, or, with no
+## ground below, back towards drop_home at that speed.
+func _drop_steer(dir: Vector3, speed: float) -> Vector2:
+	if drop_home != Vector2.INF and not ground_below():
+		var home := drop_home - Vector2(global_position.x, global_position.z)
+		if home.length() > 0.01:
+			return home.normalized() * speed
+	return Vector2(dir.x, dir.z) * speed
 
 
 ## Metres down to whatever is below (the ground, a roof), up to 1 km.
@@ -896,24 +922,28 @@ func _place_tpp_camera() -> void:
 	var reach := want.length()
 	if reach < 0.01:
 		return
-	# Five rays from the eyes towards the spot over the shoulder (the middle and four 0.15 m round
-	# it, so the view does not graze a wall beside the line); the camera stops 0.3 m short of
-	# the nearest wall they meet. (It was one ray, and then at least 0.2 m out whatever the wall's
-	# distance; a ball swept instead slipped through the houses' thin walls into the rooms.)
 	var dir := want / reach
+	var out := clear_reach(get_world_3d().direct_space_state, eye, dir, reach, [get_rid()])
+	_tpp_close = _tpp > 0.5 and out < 0.6
+	camera.position += dir * out
+
+
+## How far a camera may go from `eye` along `dir` (up to `reach`) without entering a wall: five
+## rays (the middle and four 0.15 m round it, so the view does not graze a wall beside the line);
+## it stops 0.3 m short of the nearest wall they meet. (It was one ray, and then at least 0.2 m out
+## whatever the wall's distance; a ball swept instead slipped through the houses' thin walls into
+## the rooms.) Also the spectator's camera (SpectateCam).
+static func clear_reach(space: PhysicsDirectSpaceState3D, eye: Vector3, dir: Vector3, reach: float, exclude: Array[RID]) -> float:
 	var side := dir.cross(Vector3.UP).normalized() if absf(dir.y) < 0.95 else Vector3.RIGHT
 	var up := side.cross(dir)
-	var space := get_world_3d().direct_space_state
 	var nearest := reach + 0.3
 	for off: Vector3 in [Vector3.ZERO, side * 0.15, -side * 0.15, up * 0.15, -up * 0.15]:
 		var q := PhysicsRayQueryParameters3D.create(eye + off, eye + off + dir * (reach + 0.3), 1)
-		q.exclude = [get_rid()]
+		q.exclude = exclude
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			nearest = minf(nearest, (eye + off).distance_to(hit["position"]))
-	var out := clampf(nearest - 0.3, 0.0, reach)
-	_tpp_close = _tpp > 0.5 and out < 0.6
-	camera.position += dir * out
+	return clampf(nearest - 0.3, 0.0, reach)
 
 
 func set_third_person(on: bool) -> void:
