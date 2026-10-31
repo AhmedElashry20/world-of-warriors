@@ -937,10 +937,13 @@ func _run_bots(dt: float) -> void:
 			var wear := _armour_near(brain.body)
 			if wear != Vector3.INF:
 				bot_patrol = PackedVector3Array([wear])
-				# (Dropping a way to somewhere else it was still following, as Domination's.)
-				if brain._goal.distance_to(wear) > 1.0:
-					brain._route = []
-					brain._goal = wear
+				# Straight there and a metre past, so it walks over it (it is near and in clear
+				# view, see _armour_near), set every tick: the map's way between two points ended
+				# elsewhere, round the circle's middle; and a way's point counts as reached 1.2 m
+				# short, just out of reach of taking it.
+				var flat := Vector3(wear.x - brain.body.global_position.x, 0.0, wear.z - brain.body.global_position.z)
+				brain._route = [wear + flat.normalized() * 1.0 if flat.length() > 0.01 else wear]
+				brain._goal = wear
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
 			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
 			if not _server_pick_up(brain.body, -1, true):
@@ -1086,8 +1089,8 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 const ARMOUR_REACH := 25.0
 
 
-## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear (INF: none), inside
-## the circle.
+## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear, inside the circle
+## and in clear view (INF: none).
 func _armour_near(p: NetPlayer) -> Vector3:
 	var best := Vector3.INF
 	for pid: int in _pickups:
@@ -1100,7 +1103,11 @@ func _armour_near(p: NetPlayer) -> Vector3:
 			continue
 		var d := at.distance_to(p.global_position)
 		if d < ARMOUR_REACH and (best == Vector3.INF or d < best.distance_to(p.global_position)):
-			best = at
+			# In clear view from the chest (it walks straight there).
+			var from := p.global_position + Vector3(0.0, 1.0, 0.0)
+			var to := at + Vector3(0.0, 0.3, 0.0)
+			if _world_ray(from, (to - from).normalized(), from.distance_to(to))["dist"] >= from.distance_to(to) - 0.2:
+				best = at
 	return best
 
 

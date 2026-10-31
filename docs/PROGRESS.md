@@ -6001,3 +6001,21 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New unit test** `test_sound_delay`: 10 m at once, 200 m 0.58 s, 400 m over a second.
 - **No still shot:** it is sound.
 - Tests: unit 184/0 (one new), OP 57/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bots kit themselves out in a combat operation (vests and helmets)
+
+- **Worked in a separate worktree** of `unreal-prep` (the owner's checkout was left on `unreal-start`, as he had asked to test it).
+- **Before:** an operation's bots went only for a gun, when unarmed. A vest or a helmet on the floor beside them stayed there.
+- **`Range`:**
+  - **when:** an armed bot, not fighting, without a vest or helmet;
+  - **what:** it goes for the nearest one it lacks within `ARMOUR_REACH` (25 m), inside the circle, not a dead player's (those are taken from the crate), in clear view (`_armour_near`);
+  - **how:** straight there and a metre past, set every tick, and walking over it takes it, as a player's walk does.
+- **Found on the way** (each from a failing check):
+  - the map's way between two points ended elsewhere, round the circle's middle, so it goes straight;
+  - a way's point counts as reached 1.2 m short, exactly the reach for taking something, so the bot stopped at the edge and was sent off again. It now aims a metre past;
+  - the OP checks' bots are kept standing (`bots_passive`); this check lets them move, holding their fire, and keeps its bot on patrol (a teammate's report sends a bot to see first);
+  - the check's lambda had assigned to an outer variable, which GDScript does not carry out, so the check had not run at all.
+- **The death crate's check** looked for "the first vest near where they fell". A bot that fell beside a loot vest it was going for made it find that one (condition 100, not their 60). It now looks only at what appeared with the death.
+- **New OP check** (three runs, all passed): an armed bot without a vest goes for the nearest and wears it (100).
+- **No still shot:** the change is in where bots walk; the check is the before/after.
+- Tests: unit 184/0, OP 59/0 (two new), NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
