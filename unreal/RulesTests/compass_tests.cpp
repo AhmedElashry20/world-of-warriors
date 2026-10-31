@@ -50,3 +50,14 @@ TEST(compass_ticks)
 	Check(Compass::Place(60.0, 440.0, X) && X == 440.0, "the right edge");
 	Check(!Compass::Place(61.0, 440.0, X), "beyond: not drawn");
 }
+
+TEST(compass_gunfire)
+{
+	Near(Compass::GunfireStrength(0.0, 10.0), 1.0, "a shot just now, near: full", 1e-9);
+	Near(Compass::GunfireStrength(1.25, 10.0), 0.5, "half its time later: half", 1e-9);
+	Check(Compass::GunfireStrength(2.6, 10.0) == 0.0, "after 2.5 s: gone");
+	Check(Compass::GunfireStrength(0.0, 91.0) == 0.0, "beyond 90 m: not heard");
+	Near(Compass::GunfireStrength(0.0, 90.0), 0.35, "at the edge of hearing: faint, not gone", 1e-9);
+	Check(Compass::GunfireStrength(0.0, 30.0) > Compass::GunfireStrength(0.0, 60.0), "nearer: stronger");
+	Check(Compass::GunfireStrength(-1.0, 10.0) == 0.0 && Compass::GunfireStrength(std::nan(""), 10.0) == 0.0, "nonsense: nothing");
+}

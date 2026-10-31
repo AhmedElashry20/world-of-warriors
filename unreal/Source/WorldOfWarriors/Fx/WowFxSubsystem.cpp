@@ -25,6 +25,7 @@
 #include "PhysicsEngine/PhysicsSettings.h"
 #include "Player/WowCharacter.h"
 #include "Rules/WowCombat.h"
+#include "Rules/WowCompass.h"
 
 namespace
 {
@@ -452,6 +453,15 @@ void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, 
 		Puff(Flash, From + Facing * 40.0, Facing);
 	}
 	Light(From + Facing * 60.0, 5000.f, Wow::Fx::FlashLightTime);
+	// Heard: the compass marks where others fire from (the latest per shooter, kept a few seconds).
+	if (!bOwn && Shooter)
+	{
+		const double Now = World->GetTimeSeconds();
+		Heard.RemoveAll([Now, Shooter](const FHeardShot& H) {
+			return !H.Who.IsValid() || H.Who.Get() == Shooter || Now - H.Time > Wow::Compass::GunfireShown;
+		});
+		Heard.Add({Shooter, From, Now});
+	}
 	for (int32 I = 0; I < Ends.Num(); ++I)
 	{
 		const FVector& End = Ends[I];

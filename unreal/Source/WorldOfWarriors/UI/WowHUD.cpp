@@ -9,6 +9,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fx/WowFxSubsystem.h"
 #include "Game/WowGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -148,6 +149,43 @@ namespace
 				if (G->StoryState >= 0 && !G->StoryObjective.IsNone())
 				{
 					Mark(G->StoryTarget, FText::FromString(TEXT("\u25C6")), FLinearColor(1.f, 0.82f, 0.45f));
+				}
+			}
+			// Enemies heard firing: a red bar at their bearing along the strip's foot, a red edge
+			// when they are beyond it; stronger the nearer and the newer (Wow::Compass::GunfireStrength).
+			if (const UWowFxSubsystem* Fx = Me->GetWorld()->GetSubsystem<UWowFxSubsystem>())
+			{
+				const double Now = Me->GetWorld()->GetTimeSeconds();
+				const bool bAllFoes = G && G->bWorld;  // Life mode: anyone can hurt anyone
+				for (const UWowFxSubsystem::FHeardShot& Shot : Fx->HeardShots())
+				{
+					const AWowCharacter* Who = Shot.Who.Get();
+					if (!Who || Who == Me || !Who->IsAlive())
+					{
+						continue;
+					}
+					const AWowPlayerState* Theirs = Who->GetPlayerState<AWowPlayerState>();
+					if (!bAllFoes && Theirs && MyTeam >= 0 && Theirs->Team == MyTeam)
+					{
+						continue;  // a teammate
+					}
+					const Wow::Vec3 At = WowConvert::ToRules(Shot.At);
+					const double Strength = Wow::Compass::GunfireStrength(Now - Shot.Time, std::hypot(At.X - From.X, At.Z - From.Z));
+					if (Strength <= 0.0)
+					{
+						continue;
+					}
+					const FLinearColor Red(1.f, 0.22f, 0.15f, 0.95f * static_cast<float>(Strength));
+					const double Off = Wow::Compass::OffHeading(H, Wow::Compass::BearingTo(From, At));
+					double X = 0.0;
+					if (Wow::Compass::Place(Off, Width, X))
+					{
+						Box(static_cast<float>(X) - 9.f, Height - 5.f, 18.f, 5.f, Red);
+					}
+					else
+					{
+						Box(Off > 0.0 ? Width - 4.f : 0.f, 4.f, 4.f, Height - 8.f, Red);
+					}
 				}
 			}
 			// The heading itself, under a marker in the middle.

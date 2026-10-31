@@ -84,6 +84,15 @@ std::vector<Tick> Ticks(double H)
 	return Out;
 }
 
+double GunfireStrength(double AgeSeconds, double Distance)
+{
+	if (!std::isfinite(AgeSeconds) || !std::isfinite(Distance) || AgeSeconds < 0.0 || AgeSeconds > GunfireShown || Distance > GunfireHeard)
+	{
+		return 0.0;
+	}
+	return (1.0 - AgeSeconds / GunfireShown) * Math::Clamp(1.2 - std::max(0.0, Distance) / GunfireHeard, 0.35, 1.0);
+}
+
 bool Place(double Offset, double Width, double& OutX)
 {
 	if (!std::isfinite(Offset) || std::fabs(Offset) > Span * 0.5)

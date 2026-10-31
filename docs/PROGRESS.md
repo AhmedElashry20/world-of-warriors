@@ -6907,3 +6907,9 @@ Unreal code not compiled.
 - Fixed from the independent review: the goggles' request and state were protected on the character, so the controller's call would not have compiled (`IsNightVisionOn`, `ServerNightVision` public now); the scope's line sat on the use prompt (moved down); on a slope the hold disagreed with the server's shot (taken from the same bullet's way now; test on a 30 degree slope against `Path`) and the wind was taken a tenth of a second off the server's (the view tick now); a second pair of goggles could be bought and wasted (`ItemDef::MaxCarry`, `Shop::CanBuy`, `AWowLifeGameMode::OnBuy` refuses with toast.shop_have; the backend's max_stack 1; test `shop_one_pair_of_goggles`); the scope's trace ran every frame (ten times a second now) and the compass looked its labels up every paint (cached); `make_data.py` counted any quoted item id in a migration (only `INSERT INTO items` now). Docs: DECISIONS (compass, scope reading, goggles), README HUD line.
 - Known: through the goggles the gain follows the sky's light as it is, while the drawn sun eases into a weather change (a short mismatch); auto exposure and the goggles' bias both brighten at night, to tune on the first run.
 - Run: `sh unreal/RulesTests/run.sh`: each `205 tests, 13913 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `185 tests, 0 failed assertions`; generators up to date. Unreal code not compiled.
+
+### 2026-10-31 (afternoon) — Gunfire on the compass
+
+- Rules: `Wow::Compass::GunfireStrength` (the test bed's: 2.5 s, 90 m, stronger nearer and newer). Test `compass_gunfire`.
+- Unreal: `UWowFxSubsystem` keeps the latest shot heard from each other soldier (`HeardShots`, from the volleys it draws); `SWowCompass` draws enemies' (anyone's in Life mode, not teammates') as red bars at their bearing, a red edge when beyond the strip. Unreal code not compiled.
+- Run: rules `206 tests, 13920 checks, 0 failed` (g++ -Werror).

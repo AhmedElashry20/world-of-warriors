@@ -38,6 +38,14 @@ public:
 	void Burst(int32 Kind, const FVector& Where);
 	// Dust at the feet (a step or a landing in the sand), `Carried` the walker's velocity (cm/s).
 	void Dust(const FVector& At, double Strength, const FVector& Carried);
+	// Others heard firing lately (where from, when, by the world's clock): the compass shows them.
+	struct FHeardShot
+	{
+		TWeakObjectPtr<const AWowCharacter> Who;
+		FVector At = FVector::ZeroVector;
+		double Time = 0.0;
+	};
+	const TArray<FHeardShot>& HeardShots() const { return Heard; }
 	// The wind the dust and smoke drift with (m/s, Unreal axes): the clock-made wind each tick
 	// (AWowGameState::WindNow); a world without the game state keeps the one set here.
 	void SetWind(const FVector& MetresPerSecond) { Wind = MetresPerSecond; }
@@ -100,4 +108,5 @@ private:
 	double SunYaw = 0.0;
 	double SunLookLeft = 0.0;
 	Wow::Math::Random Rng{0x6678ull};
+	TArray<FHeardShot> Heard;  // one per shooter, the latest
 };

@@ -34,6 +34,13 @@ struct Tick
 // The strip's ticks at heading `H`, left to right.
 std::vector<Tick> Ticks(double H);
 
+// Gunfire on the strip (as CoD Mobile marks it): an enemy heard firing `AgeSeconds` ago,
+// `Distance` metres off, shows at its bearing this strongly (0: not at all; beyond GunfireShown
+// seconds or GunfireHeard metres), stronger the nearer and the newer.
+constexpr double GunfireShown = 2.5;
+constexpr double GunfireHeard = 90.0;
+double GunfireStrength(double AgeSeconds, double Distance);
+
 // Where a mark at `Offset` degrees sits along a strip `Width` wide (0 at the left edge), or
 // whether it is beyond the strip (then it is not drawn).
 bool Place(double Offset, double Width, double& OutX);
