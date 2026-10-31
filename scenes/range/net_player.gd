@@ -127,6 +127,9 @@ var seat := 0
 var in_plane := false
 ## Aboard: where the plane is (set by the session each frame for the local player; INF elsewhere).
 var ride_anchor := Vector3.INF
+## Free look (PUBG's eye): the view turned this far (x yaw, y pitch, radians) from where the player
+## faces, without turning the player; set by the Range for the local player.
+var look_free := Vector2.ZERO
 ## How far from the plane its watching camera sits.
 const PLANE_VIEW := 46.0
 ## How much of the plane's speed is kept on jumping out.
@@ -792,7 +795,7 @@ func _process(dt: float) -> void:
 		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + aside + b * feel["offset"]
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
-		camera.rotation = Vector3(pitch + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
+		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)

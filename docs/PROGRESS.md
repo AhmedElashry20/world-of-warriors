@@ -7238,3 +7238,22 @@ Unreal code not compiled.
   - every frame (as before): 30.9, 29.2, 28.0 fps; process 34.2, 30.5, 31.5 ms;
   - thinned: 25.4, 26.2, 22.6 fps; process 34.0, 36.5, 41.1 ms.
 - **No gain to be seen** (if anything the other way). The bodies' IK and the bone copy still run every frame, so the animation tree is a small share. Taken back out; nothing committed but this note.
+
+### Oct 31 — Free look (PUBG's eye): look round without turning
+
+- **Asked for in effect by the owner** ("when I move the camera during the drop..."). PUBG's free look: hold, turn the view round the soldier, let go and it comes back.
+- **`TouchControls`:** a new "look" button, an eye with a turning arrow round it, left of the small map (0.79, 0.24; it first sat on the map).
+  - Held, the thumb's drag goes to `take_free_look()`, not the view.
+- **On the computer:** Alt held, the mouse does the same.
+- **`Range.free_look`:**
+  - while held: in third person, aboard, falling, under the parachute, in a car;
+  - at most 2.4 rad round each way and 1.0 up or down (`FREE_LOOK_MOST`);
+  - let go, it eases back (about a third of a second).
+  - `NetPlayer.look_free` adds it to the camera only. The player's facing (sent to the server) is untouched, and the third-person camera orbits with it.
+- **Checked** (`tools/free_look_shot.gd`, `--wow-free-look-shots`, the touch controls, Abu Dhabi):
+  - before: the player faces 0°, the camera 0°;
+  - eye held and dragged: the player 0°, the camera 48°;
+  - let go: 0°, 0°.
+  - Shot: `docs/shots/free_look.png` (before, held, after).
+- **New unit test** (`test_touch_turn.test_free_look_button`): the button is where it is drawn; held and dragged it turns the free look, not the view; let go, it stops.
+- **Tests:** unit 186; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.

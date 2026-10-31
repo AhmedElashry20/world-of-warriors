@@ -3961,6 +3961,7 @@ func _process(dt: float) -> void:
 			_look_yaw = atan2(-pv.x, -pv.z)
 			_look_pitch = PLANE_LOOK_PITCH
 		_was_in_plane = local_player.in_plane
+	_step_free_look(dt)
 	_death_cam(dt)
 	_brief_cam(dt)
 	_shells_falling()
@@ -4082,6 +4083,33 @@ func _tick_dt() -> float:
 	return 1.0 / Engine.physics_ticks_per_second
 
 
+## Free look (PUBG's eye button, Alt on the computer): while held, the view turns round without
+## turning the player (in third person, aboard, falling and under the parachute, in a car); let
+## go, it comes back in about a third of a second. At most FREE_LOOK_MOST round each way.
+var free_look := Vector2.ZERO
+const FREE_LOOK_MOST := Vector2(2.4, 1.0)
+
+
+func _free_look_allowed() -> bool:
+	var p := local_player
+	return p != null and p.alive and (p.third_person or p.in_plane or p.freefall or p.chute or p.in_vehicle != 0)
+
+
+func _free_look_held() -> bool:
+	return (touch != null and touch.visible and touch.free_looking) or Input.is_key_pressed(KEY_ALT)
+
+
+func _step_free_look(dt: float) -> void:
+	if local_player == null:
+		return
+	if not (_free_look_held() and _free_look_allowed()):
+		free_look = free_look.lerp(Vector2.ZERO, 1.0 - exp(-12.0 * dt))
+		if free_look.length() < 0.001:
+			free_look = Vector2.ZERO
+	free_look = free_look.clamp(-FREE_LOOK_MOST, FREE_LOOK_MOST)
+	local_player.look_free = free_look
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("loadout_next") and local_player:
 		var choices := primary_choices()
@@ -4092,6 +4120,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Zoomed in, the same hand movement turns the view less (matches the FOV change).
 			s *= lerpf(1.0, local_player.weapon.data.ads_fov_factor, local_player.weapon.ads)
 		var d := Vector2(-event.relative.x * s, -event.relative.y * s * (-1.0 if Settings.invert_y else 1.0))
+		# Alt held: free look (the view turns, the player does not).
+		if Input.is_key_pressed(KEY_ALT) and _free_look_allowed():
+			free_look += d
+			return
 		_look_yaw += d.x
 		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 
@@ -4103,6 +4135,7 @@ func _sample_input() -> NetInput:
 	var f := NetInput.new()
 	if touch:
 		if touch.visible:
+			free_look += touch.take_free_look() if _free_look_allowed() else Vector2.ZERO
 			var look := touch.take_look()
 			_look_yaw += look.x
 			_look_pitch = clampf(_look_pitch + look.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)

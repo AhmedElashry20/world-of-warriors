@@ -67,6 +67,7 @@ const BUTTONS := [
 	["pause", Vector2(0.715, 0.07), 26.0],
 	["map", Vector2(0.785, 0.07), 26.0],
 	["view", Vector2(0.645, 0.07), 26.0],
+	["look", Vector2(0.79, 0.24), 28.0],
 	["bag", Vector2(0.575, 0.07), 26.0],
 ]
 ## Where the stick rests when no thumb is on it (a share of the screen); a thumb anywhere on the
@@ -120,6 +121,10 @@ var _stick_at := Vector2.ZERO
 ## Finger index -> button name it went down on ("" for a look drag).
 var _fingers := {}
 var _look := Vector2.ZERO
+## Free look (PUBG's eye): held, the thumb on it turns the view round without turning the player
+## (see take_free_look); let go, the view comes back.
+var free_looking := false
+var _free_look := Vector2.ZERO
 ## Look finger -> when its last drag came (microseconds), for the swipe speed.
 var _drag_us := {}
 var _jump := false
@@ -169,6 +174,13 @@ static func gyro_turn(rate: Vector3, dt: float, mode: int, is_aiming: bool, sens
 func take_look() -> Vector2:
 	var l := _look
 	_look = Vector2.ZERO
+	return l
+
+
+## The free-look turn since the last call (radians: x yaw, y pitch), then cleared.
+func take_free_look() -> Vector2:
+	var l := _free_look
+	_free_look = Vector2.ZERO
 	return l
 
 
@@ -279,6 +291,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					map_pressed.emit()
 				"view":
 					view_pressed.emit()
+				"look":
+					free_looking = true
 				"bag":
 					bag_pressed.emit()
 		elif map_rect.has_point(at):
@@ -297,6 +311,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 			move = Vector2.ZERO
 			_sprint = false
 			_tactical = false
+		elif _fingers.get(finger, "") == "look":
+			free_looking = false
 		elif _fingers.get(finger, "") in ["fire", "fire_l"]:
 			firing = false
 			if grenade:
@@ -337,6 +353,8 @@ func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 		_sprint = raw.y < -SPRINT_PAST
 		_tactical = raw.y < -TAC_PAST
 		queue_redraw()
+	elif _fingers.get(finger, null) == "look":
+		_free_look += Vector2(-relative.x, -relative.y) * LOOK_PER_PIXEL / _scale() * Settings.touch_look_sensitivity
 	elif _fingers.get(finger, null) in ["", "fire", "fire_l"]:
 		# (It used the mouse setting / 10: a whole screen's drag turned the view about 10 degrees,
 		# "weak" on the phone. Its own setting now: about 170 degrees a screen at the default.)
@@ -577,6 +595,13 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			draw_polyline(pts, col, w * 0.8, true)
 			draw_line(c + Vector2(-r * 0.25, -r * 0.65), c + Vector2(-r * 0.25, r * 0.55), col, w * 0.7, true)
 			draw_line(c + Vector2(r * 0.25, -r * 0.5), c + Vector2(r * 0.25, r * 0.7), col, w * 0.7, true)
+		"look":
+			# An eye with a turning arrow round it (look round without turning).
+			draw_arc(c + Vector2(0, r * 0.4), r * 0.7, -PI * 0.78, -PI * 0.22, 16, col, w * 0.7, true)
+			draw_arc(c - Vector2(0, r * 0.4), r * 0.7, PI * 0.22, PI * 0.78, 16, col, w * 0.7, true)
+			draw_circle(c, r * 0.18, col)
+			draw_arc(c, r * 0.95, -PI * 0.15, PI * 1.15, 24, col, w * 0.6, true)
+			draw_line(c + Vector2(r * 0.95, 0).rotated(-PI * 0.15), c + Vector2(r * 0.95, 0).rotated(-PI * 0.15) + Vector2(-r * 0.3, -r * 0.1), col, w * 0.6, true)
 		"view":
 			# An eye: the outline and the pupil.
 			draw_arc(c + Vector2(0, r * 0.55), r * 0.95, -PI * 0.78, -PI * 0.22, 20, col, w * 0.8, true)
