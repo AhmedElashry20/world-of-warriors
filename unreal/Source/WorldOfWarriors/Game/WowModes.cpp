@@ -498,8 +498,11 @@ FString AWowLifeGameMode::KeyOf(const AController* C)
 	{
 		return FString();
 	}
+	// A guest with no online identity (development without an online subsystem): this connection's
+	// own number, never its name (two guests called the same must not share a body); such a guest is
+	// a stranger again after a reconnect.
 	const FUniqueNetIdRepl& Net = PS->GetUniqueId();
-	return Net.IsValid() ? TEXT("net:") + Net->ToString() : TEXT("name:") + PS->GetPlayerName();
+	return Net.IsValid() ? TEXT("net:") + Net->ToString() : FString::Printf(TEXT("conn:%d"), PS->GetPlayerId());
 }
 
 APawn* AWowLifeGameMode::BodyOf(const FString& Key) const
