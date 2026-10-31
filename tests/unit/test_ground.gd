@@ -44,3 +44,9 @@ func test_slope() -> void:
 	check_near(FpsMovement.slope_speed(cfg, steep, Vector3(0, 0, 1)), 1.0 + cfg.downhill_speed_bonus, "steep downhill: at most +%.0f%%" % (cfg.downhill_speed_bonus * 100.0), 0.005)
 	check_near(FpsMovement.slope_speed(cfg, Vector3.UP, Vector3(0, 0, -1)), 1.0, "flat: all of it", 0.0001)
 	check_near(FpsMovement.slope_speed(cfg, n, Vector3.ZERO), 1.0, "standing: nothing", 0.0001)
+
+
+func test_healing_walks() -> void:
+	var cfg: BalanceConfig = load("res://data/balance.tres")
+	check_near(NetPlayer.heal_slow(cfg, false), 1.0, "not healing: full pace", 0.001)
+	check_near(NetPlayer.heal_slow(cfg, true) * cfg.run_speed, cfg.walk_speed, "healing: a walk at most (%.2f m/s)" % (NetPlayer.heal_slow(cfg, true) * cfg.run_speed), 0.001)
