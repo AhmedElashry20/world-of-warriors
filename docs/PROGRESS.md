@@ -7106,3 +7106,35 @@ Unreal code not compiled.
   - **After:** 1.87, 1.37, 1.37 and 1.37 m over the feet, 2.57 m from the eyes. The towers and the sky are in view, and the soldier is low in the frame.
 - **Shots:** `docs/shots/look_up_before.png`, `docs/shots/look_up_after.png` (0, 30, 55, 75 degrees).
 - **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### 2026-10-31 (evening) — Missions from a conversation in steps (1 to 5)
+
+- **Rules** (tested):
+  - `Wow::Living::Step`; `Card::Steps` / `Title`; kinds `Goto`, `Talk`; `Run::Now()`, `Talked`, `StepIndex`, `Result::StepDone`;
+  - the deadline is the steps' hours (`HoursFor`, `LivingStepHours`, 179 fields);
+  - LifeSave `living` plus `living_steps`;
+  - test `living_a_whole_story`: talk → goto → clear → delivery → talk.
+- **Backend:**
+  - the prompt lists the step kinds;
+  - `validate_mission` checks each step, drops what cannot be played, allows one escort, and caps money and xp at the steps' sum;
+  - the DevTalker offers three steps;
+  - blocked words are taken out of the title, brief and lines;
+  - `max_tokens` 800;
+  - tests `test_a_mission_in_steps` and `test_blocked_words_out_of_a_mission`.
+- **Unreal** (not compiled):
+  - steps parsed (the older one-step form too);
+  - the talk card shows the title and steps;
+  - each step starts as it comes (a clear's raiders, or giving up when the level lacks its place, post or person);
+  - `OnPersonUsed` for talk steps, with who sent the player and why told to that person;
+  - the HUD shows the step counter and points the marker by kind.
+- **Review:** an independent review found no compile errors. Its logic findings are fixed:
+  - the talk step was done before the person heard why;
+  - a missing target stuck until the deadline;
+  - two toasts on a failed start;
+  - string lookups each frame;
+  - an authority check.
+- **Run:**
+  - rules `217 tests, 14016 checks, 0 failed` (g++ -Werror, clang, ASan+UBSan);
+  - `pytest backend/tests`: `69 passed`;
+  - Godot `185 tests, 0 failed assertions`;
+  - generators up to date.

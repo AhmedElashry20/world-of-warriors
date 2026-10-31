@@ -357,6 +357,10 @@ FText AWowJobPoint::Prompt(const AWowCharacter* Who) const
 	{
 		return Str(V->GetLivingGot() > 0 ? TEXT("prompt.living_deliver") : TEXT("prompt.living_pick"));
 	}
+	if (V->GetLivingKind() == TEXT("goto") && V->GetLivingTarget() == Point)
+	{
+		return Str(TEXT("prompt.living_arrive"));
+	}
 	if (!V->GetJobTo().IsNone())
 	{
 		return V->GetJobTo() == Point ? Str(TEXT("prompt.job_deliver")) : FText::GetEmpty();

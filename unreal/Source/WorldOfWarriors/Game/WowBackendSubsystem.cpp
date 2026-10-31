@@ -647,18 +647,43 @@ void UWowBackendSubsystem::LivingTalk(const FString& CharacterId, const FString&
 			{
 				C.Xp = Number;
 			}
+			// One step's fields (the spec's steps, or the spec itself in the older one-step form).
+			auto StepOf = [&Str](const TSharedPtr<FJsonObject>& O) {
+				Wow::Living::Step S;
+				double N = 0.0;
+				S.K = Wow::Living::KindOf(Str(O, TEXT("kind")));
+				S.From = Str(O, TEXT("from"));
+				S.To = Str(O, TEXT("to"));
+				S.Escort = Str(O, TEXT("escort"));
+				S.Animal = Str(O, TEXT("animal"));
+				S.Place = Str(O, TEXT("place"));
+				S.Npc = Str(O, TEXT("npc"));
+				S.Line = Str(O, TEXT("line"));
+				if (O.IsValid() && O->TryGetNumberField(TEXT("count"), N))
+				{
+					S.Count = static_cast<int>(N);
+				}
+				return S;
+			};
 			if ((*M)->TryGetObjectField(TEXT("spec"), Spec) && Spec)
 			{
-				C.K = Wow::Living::KindOf(Str(*Spec, TEXT("kind")));
-				C.From = Str(*Spec, TEXT("from"));
-				C.To = Str(*Spec, TEXT("to"));
-				C.Escort = Str(*Spec, TEXT("escort"));
-				C.Animal = Str(*Spec, TEXT("animal"));
-				C.Place = Str(*Spec, TEXT("place"));
+				C.Title = Str(*Spec, TEXT("title"));
 				C.Brief = Str(*Spec, TEXT("brief"));
-				if ((*Spec)->TryGetNumberField(TEXT("count"), Number))
+				const TArray<TSharedPtr<FJsonValue>>* Steps = nullptr;
+				if ((*Spec)->TryGetArrayField(TEXT("steps"), Steps) && Steps)
 				{
-					C.Count = static_cast<int>(Number);
+					for (const TSharedPtr<FJsonValue>& V : *Steps)
+					{
+						const TSharedPtr<FJsonObject>* One = nullptr;
+						if (V.IsValid() && V->TryGetObject(One) && One)
+						{
+							C.Steps.push_back(StepOf(*One));
+						}
+					}
+				}
+				else
+				{
+					C.Steps.push_back(StepOf(*Spec));
 				}
 			}
 			if (Wow::Living::Valid(C))

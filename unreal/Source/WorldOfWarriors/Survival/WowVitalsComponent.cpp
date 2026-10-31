@@ -47,6 +47,8 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingGot, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingNeed, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingDeadline, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingStep, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingSteps, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobDeadline, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobsDone, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobDay, COND_OwnerOnly);

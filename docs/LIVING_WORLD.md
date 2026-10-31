@@ -126,6 +126,30 @@ The owner chose real cloud voices: a natural Arabic voice, different for each pe
 
   Making accounts and entering keys is the owner's to do.
 
+## Missions in steps (2026-10-31)
+
+A mission a person offers is a small story of **1 to 5 steps**, each with a line of the story, built from the game's pieces. Example: ask Mansour what he saw → go to the oasis → clear the raiders there → bring the spice back to the village → tell Saeed.
+
+- **Step kinds:**
+  - `delivery`, `escort`, `hunt`, `clear`: only those the person offers;
+  - `goto`: a job point, F there;
+  - `talk`: a person, Use at them.
+- **The person sent to:** they know who sent the player and why (`player_sent_by`, `why_sent`, given to the model with the player's next line to them).
+- **The backend** (`validate_mission`):
+  - keeps only known fields;
+  - leaves out a step it cannot play, as well as an escort past the first and steps past `max_steps` (5);
+  - the reward cap is the kept steps' caps added up (`caps.goto`, `caps.talk` are small), and the experience likewise.
+  - The older one-step form still reads.
+- **The game server** (`Wow::Living::Run`, tested):
+  - plays the steps in order;
+  - the deadline is their in-game hours added up (`LivingStepHours` for goto and talk);
+  - a step whose job point, post or person is not in the level gives the mission up at once, nothing paid;
+  - the steps are saved between servers (`living_steps`).
+- **The HUD:**
+  - the mission line shows the step, for example «(2/5)»;
+  - the marker points at the job point, the post or the person;
+  - the offered card shows the title, the brief, each step with its line, and the reward.
+
 ## In the game (Unreal, 2026-10-31; not compiled yet)
 
 - **The person:** `AWowLivingNpc` (World/WowLivingNpc.*), placed in a Life level with `Npc` (the backend id) and `Home` (a job point). Use (F) near them opens the talk window.

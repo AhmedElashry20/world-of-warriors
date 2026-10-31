@@ -507,3 +507,14 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - Built for both; the owner picks one with his own account.
 - **Each line is spoken once and kept** (schema 16), so a repeated line is free.
 - **On the way to the player, IMA ADPCM** (a quarter of the size, a few lines of code at each end, tested across Python and C++), one small part a tick, so neither the RPC size limit nor the reliable buffer is reached.
+
+## 2026-10-31 — Missions from a conversation come in steps
+
+- **The owner asked for it:** talking to a person should build a whole mission. A mission is now 1 to 5 steps, each from the pieces the game runs, plus `goto` (a place) and `talk` (a person), each with a line of the story.
+- **What the model may write:** the title, the brief and the lines; any order of steps.
+- **What the server decides:**
+  - each step is checked on its own, and a step it cannot play is left out rather than throwing away the whole story;
+  - one escort at most;
+  - the reward cap is the kept steps' caps added up;
+  - the steps' hours, added up, are the deadline.
+- **A talk step** is done by coming to the person (Use), and that person is told who sent the player and why.

@@ -213,14 +213,19 @@ public:
 	int32 JobsDoneOn(int32 Day) const { return Day == JobDay ? JobsDone : 0; }
 	// Server: the mission from a conversation (Living World), as its owner's HUD shows it: its kind
 	// ("" none), the job point to head for (none: no place), how many of how many, the deadline.
-	void SetLiving(const FString& Kind, FName Target, int32 Got, int32 Need, float Deadline)
+	void SetLiving(const FString& Kind, FName Target, int32 Got, int32 Need, float Deadline, int32 Step, int32 Steps)
 	{
 		LivingKind = Kind;
 		LivingTarget = Target;
 		LivingGot = Got;
 		LivingNeed = Need;
 		LivingDeadline = Deadline;
+		LivingStep = Step;
+		LivingSteps = Steps;
 	}
+	// Which step of how many (0 ..; 0 steps: none).
+	int32 GetLivingStep() const { return LivingStep; }
+	int32 GetLivingSteps() const { return LivingSteps; }
 	const FString& GetLivingKind() const { return LivingKind; }
 	FName GetLivingTarget() const { return LivingTarget; }
 	int32 GetLivingGot() const { return LivingGot; }
@@ -370,6 +375,10 @@ protected:
 	int32 LivingNeed = 0;
 	UPROPERTY(Replicated)
 	float LivingDeadline = 0.f;
+	UPROPERTY(Replicated)
+	int32 LivingStep = 0;
+	UPROPERTY(Replicated)
+	int32 LivingSteps = 0;
 
 	UPROPERTY(Replicated)
 	float JobDeadline = 0.f;

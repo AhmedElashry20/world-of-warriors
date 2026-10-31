@@ -740,7 +740,6 @@ living.accept,Take it
 living.decline,No thanks
 living.say_hint,"Say something, then press Enter"
 living.paid_note,Living World is a paid feature with a daily limit of conversations.
-living.offer,"{kind}: {brief}  Reward: {money}, {xp} XP"
 living.kind.delivery,Delivery
 living.kind.escort,Escort
 living.kind.hunt,Hunt
@@ -752,3 +751,10 @@ living.hud_clear,Mission: raiders at {place}: {got} of {need} down ({hours} h le
 living.hud_escort,Mission: start the caravan escort at its post and bring it in ({hours} h left)
 prompt.living_pick,Take the parcel
 prompt.living_deliver,Hand over the parcel
+living.reward,"Reward: {money}, {xp} XP"
+living.step,Step done. On to the next.
+living.kind.goto,Go
+living.kind.talk,Talk
+living.hud_goto,Mission: go to {place} and press F there ({hours} h left)
+living.hud_talk,Mission: talk to {name} ({hours} h left)
+prompt.living_arrive,Arrive (mission)

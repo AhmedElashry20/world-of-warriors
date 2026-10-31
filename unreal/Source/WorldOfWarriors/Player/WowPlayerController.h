@@ -24,25 +24,19 @@ struct FWowTalkCard
 	UPROPERTY()
 	FString Id;
 	UPROPERTY()
-	FString Kind;   // delivery, escort, hunt, clear
+	FString Title;
 	UPROPERTY()
 	FString Brief;  // one sentence in the player's language
 	UPROPERTY()
 	int64 Money = 0;
 	UPROPERTY()
 	int32 Xp = 0;
+	// The steps, in order: each one's kind (delivery, escort, hunt, clear, goto, talk) and its line
+	// of the story.
 	UPROPERTY()
-	FName From;
+	TArray<FString> StepKinds;
 	UPROPERTY()
-	FName To;
-	UPROPERTY()
-	FName Place;
-	UPROPERTY()
-	FName Animal;
-	UPROPERTY()
-	FName Escort;
-	UPROPERTY()
-	int32 Count = 0;
+	TArray<FString> StepLines;
 };
 
 // One line of a conversation on screen: the player's or the person's.

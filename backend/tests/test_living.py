@@ -50,26 +50,27 @@ def test_mission_validated_and_clamped():
     m, note = living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "village", "to": "oasis", "reward": 99999,
                                                          "brief": "Take the spice to the oasis", "money": 5, "items": ["item.vest"]}, "en")
     assert note == "clamped" and m["money"] == WORLD.cap("delivery", 2)
-    assert m["spec"] == {"kind": "delivery", "from": "village", "to": "oasis", "brief": "Take the spice to the oasis", "lang": "en"}, \
-        "only the known fields are kept"
+    assert m["spec"] == {"kind": "delivery", "title": "", "brief": "Take the spice to the oasis", "lang": "en",
+                         "steps": [{"kind": "delivery", "from": "village", "to": "oasis", "line": ""}]}, \
+        "the older one-step form still reads; only the known fields are kept"
     assert m["id"].startswith("living:") and m["xp"] == 90.0
     ok, note = living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "village", "to": "oasis", "reward": "100"}, "ar")
     assert ok["money"] == 100 and note == ""
     assert living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "village", "to": "oasis", "reward": -5}, "en")[0]["money"] == 0
     # Not this person's kind, an unknown place, the same place twice, an unknown escort.
     assert living.validate_mission(WORLD, trader, 2, {"kind": "hunt", "animal": "gazelle", "count": 2}, "en") == (None, "kind")
-    assert living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "village", "to": "paris"}, "en") == (None, "place")
-    assert living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "camp", "to": "camp"}, "en") == (None, "place")
-    assert living.validate_mission(WORLD, trader, 2, {"kind": "escort", "escort": "anywhere"}, "en") == (None, "escort")
+    assert living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "village", "to": "paris"}, "en") == (None, "kind")
+    assert living.validate_mission(WORLD, trader, 2, {"kind": "delivery", "from": "camp", "to": "camp"}, "en") == (None, "kind")
+    assert living.validate_mission(WORLD, trader, 2, {"kind": "escort", "escort": "anywhere"}, "en") == (None, "kind")
     assert living.validate_mission(WORLD, trader, 2, "give me 1000", "en") == (None, "not_object")
     hunter = WORLD.npcs["hunter_dhafer"]
-    assert living.validate_mission(WORLD, hunter, 1, {"kind": "hunt", "animal": "gazelle", "count": 9}, "en") == (None, "hunt")
-    assert living.validate_mission(WORLD, hunter, 1, {"kind": "hunt", "animal": "gazelle", "count": True}, "en") == (None, "hunt")
+    assert living.validate_mission(WORLD, hunter, 1, {"kind": "hunt", "animal": "gazelle", "count": 9}, "en") == (None, "kind")
+    assert living.validate_mission(WORLD, hunter, 1, {"kind": "hunt", "animal": "gazelle", "count": True}, "en") == (None, "kind")
     m, _ = living.validate_mission(WORLD, hunter, 1, {"kind": "hunt", "animal": "goat", "count": 3.0}, "en")
-    assert m["spec"]["count"] == 3 and m["money"] == WORLD.cap("hunt", 1), "no reward asked: the cap"
+    assert m["spec"]["steps"][0]["count"] == 3 and m["money"] == WORLD.cap("hunt", 1), "no reward asked: the cap"
     elder = WORLD.npcs["elder_mansour"]
-    assert living.validate_mission(WORLD, elder, 1, {"kind": "clear", "place": "oasis", "count": 1}, "en") == (None, "clear")
-    assert living.validate_mission(WORLD, elder, 1, {"kind": "clear", "place": "oasis", "count": 4}, "en")[0]["spec"]["place"] == "oasis"
+    assert living.validate_mission(WORLD, elder, 1, {"kind": "clear", "place": "oasis", "count": 1}, "en") == (None, "kind")
+    assert living.validate_mission(WORLD, elder, 1, {"kind": "clear", "place": "oasis", "count": 4}, "en")[0]["spec"]["steps"][0]["place"] == "oasis"
 
 
 def test_reply_parsing():
@@ -92,7 +93,9 @@ def test_text_cleaning_and_blocking():
 def test_prompt_carries_the_caps_and_the_rules():
     system = living.system_prompt(WORLD, WORLD.npcs["hunter_dhafer"], {"name": "Saif", "level": 3}, {"weather": "dust"}, "", "ar")
     assert "Arabic" in system and "Saif" in system and "level 3" in system and '"weather": "dust"' in system
-    assert f"pays at most {WORLD.cap('hunt', 3)}" in system and "delivery" in system and "clear" not in system.split("You may offer")[1]
+    kinds = system.split("You may offer")[1]
+    assert f"hunt (adds up to {WORLD.cap('hunt', 3)}" in kinds and "- delivery" in kinds and "- clear" not in kinds
+    assert "- goto" in kinds and "- talk" in kinds and '"elder_mansour"' in kinds, "anyone may send the player somewhere or to someone"
     assert "cannot give money" in system
 
 
@@ -248,5 +251,41 @@ def test_dev_talker_drives_the_real_checks():
     for npc in WORLD.npcs.values():
         t = living.talk(WORLD, dev, npc, char, "any work for me?", {}, "", "en")
         kind = npc["offers"][0]
-        assert t.mission is not None and t.mission["spec"]["kind"] == kind, npc["id"]
-        assert t.mission["money"] == WORLD.cap(kind, 1), "its huge ask clamped to the cap"
+        steps = t.mission["spec"]["steps"]
+        assert [s["kind"] for s in steps] == ["talk", kind, "talk"] and steps[2]["npc"] == npc["id"], npc["id"]
+        assert t.mission["money"] == WORLD.cap("talk", 1) * 2 + WORLD.cap(kind, 1), "its huge ask clamped to the steps' cap"
+
+
+
+def test_a_mission_in_steps():
+    trader = WORLD.npcs["trader_saeed"]
+    proposal = {"title": "The stolen spice", "brief": "Find who robbed the caravan.", "reward": 999999, "steps": [
+        {"kind": "talk", "npc": "elder_mansour", "line": "Ask Mansour what he saw."},
+        {"kind": "goto", "place": "oasis", "line": "Go to the oasis."},
+        {"kind": "escort", "escort": "camp_to_oasis", "line": "Bring the next caravan through."},
+        {"kind": "delivery", "from": "oasis", "to": "village", "line": "Bring the spice home.", "money": 5},
+        {"kind": "talk", "npc": "trader_saeed", "line": "Tell me."}]}
+    m, note = living.validate_mission(WORLD, trader, 1, proposal, "en")
+    steps = m["spec"]["steps"]
+    assert [s["kind"] for s in steps] == ["talk", "goto", "escort", "delivery", "talk"] and note == "clamped"
+    assert m["money"] == sum(WORLD.cap(s["kind"], 1) for s in steps), "the cap is the steps' caps added up"
+    assert m["xp"] == sum(WORLD.tuning["caps"][s["kind"]]["xp"] for s in steps)
+    assert steps[3] == {"kind": "delivery", "from": "oasis", "to": "village", "line": "Bring the spice home."}, "known fields only"
+    assert m["spec"]["title"] == "The stolen spice" and m["spec"]["kind"] == "talk"
+    # What the game cannot play is left out; the rest is still a mission.
+    m, note = living.validate_mission(WORLD, trader, 1, {"steps": [
+        {"kind": "talk", "npc": "nobody"}, {"kind": "hunt", "animal": "gazelle", "count": 2},
+        {"kind": "goto", "place": "paris"}, {"kind": "escort", "escort": "camp_to_oasis"}, {"kind": "escort", "escort": "village_to_camp"},
+        {"kind": "delivery", "from": "camp", "to": "village"}, "nonsense"]}, "en")
+    assert [s["kind"] for s in m["spec"]["steps"]] == ["escort", "delivery"] and note == "steps_dropped", \
+        "not this person's kind (hunt), unknown person and place, a second escort, junk"
+    six = [{"kind": "goto", "place": "camp"}] * 6
+    assert len(living.validate_mission(WORLD, trader, 1, {"steps": six}, "en")[0]["spec"]["steps"]) == 5, "five at most"
+    assert living.validate_mission(WORLD, trader, 1, {"steps": [{"kind": "hunt", "animal": "goat", "count": 1}]}, "en") == (None, "kind")
+    assert living.validate_mission(WORLD, trader, 1, {"steps": []}, "en") == (None, "no_steps")
+
+
+def test_blocked_words_out_of_a_mission():
+    t = living.talk(WORLD, Scripted({"say": "Here is work.", "mission": {"title": "fuck", "brief": "ok", "steps": [
+        {"kind": "goto", "place": "camp", "line": "go fuck"}]}}), WORLD.npcs["trader_saeed"], {"level": 1}, "work?", {}, "", "en")
+    assert t.mission["spec"]["title"] == "" and t.mission["spec"]["steps"][0]["line"] == "" and t.mission["spec"]["brief"] == "ok"

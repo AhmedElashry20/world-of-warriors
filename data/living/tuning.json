@@ -1,17 +1,54 @@
 {
-  "_doc": "Living World tuning (docs/LIVING_WORLD.md). The server enforces every number here; the model is only told them. caps: the most a mission of that kind may pay, base + per_level x the character's level, and the experience; counts: the ranges the model may pick. Starting values, to tune once played.",
-  "feature": "living_world",
-  "daily_messages": 60,
-  "max_input_chars": 300,
-  "max_reply_chars": 600,
-  "max_memory_chars": 600,
-  "max_tokens": 400,
-  "max_open_offers": 3,
-  "caps": {
-    "delivery": {"base": 150, "per_level": 15, "xp": 90},
-    "escort": {"base": 400, "per_level": 30, "xp": 160},
-    "hunt": {"base": 120, "per_level": 10, "xp": 80, "count_min": 1, "count_max": 5},
-    "clear": {"base": 300, "per_level": 25, "xp": 150, "count_min": 2, "count_max": 8}
+ "_doc": "Living World tuning (docs/LIVING_WORLD.md). The server enforces every number here; the model is only told them. caps: what each step of a kind adds to the most a mission may pay, base + per_level x the character's level, and the experience; counts: the ranges the model may pick. Starting values, to tune once played. max_steps: the most steps a mission has.",
+ "feature": "living_world",
+ "daily_messages": 60,
+ "max_input_chars": 300,
+ "max_reply_chars": 600,
+ "max_memory_chars": 600,
+ "max_tokens": 800,
+ "max_open_offers": 3,
+ "caps": {
+  "delivery": {
+   "base": 150,
+   "per_level": 15,
+   "xp": 90
   },
-  "blocked_words": ["كس", "شرموط", "fuck", "nigger", "faggot"]
+  "escort": {
+   "base": 400,
+   "per_level": 30,
+   "xp": 160
+  },
+  "hunt": {
+   "base": 120,
+   "per_level": 10,
+   "xp": 80,
+   "count_min": 1,
+   "count_max": 5
+  },
+  "clear": {
+   "base": 300,
+   "per_level": 25,
+   "xp": 150,
+   "count_min": 2,
+   "count_max": 8
+  },
+  "goto": {
+   "base": 40,
+   "per_level": 4,
+   "xp": 20
+  },
+  "talk": {
+   "base": 30,
+   "per_level": 3,
+   "xp": 15
+  }
+ },
+ "blocked_words": [
+  "كس",
+  "شرموط",
+  "fuck",
+  "nigger",
+  "faggot"
+ ],
+ "max_steps": 5
 }

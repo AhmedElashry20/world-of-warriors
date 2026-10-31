@@ -7,21 +7,18 @@ namespace Wow::Living
 
 Kind KindOf(const std::string& Key)
 {
-	if (Key == "delivery")
+	static const struct
 	{
-		return Kind::Delivery;
-	}
-	if (Key == "escort")
+		const char* Name;
+		Kind K;
+	} Names[] = {{"delivery", Kind::Delivery}, {"escort", Kind::Escort}, {"hunt", Kind::Hunt}, {"clear", Kind::Clear}, {"goto", Kind::Goto},
+		{"talk", Kind::Talk}};
+	for (const auto& N : Names)
 	{
-		return Kind::Escort;
-	}
-	if (Key == "hunt")
-	{
-		return Kind::Hunt;
-	}
-	if (Key == "clear")
-	{
-		return Kind::Clear;
+		if (Key == N.Name)
+		{
+			return N.K;
+		}
 	}
 	return Kind::None;
 }
@@ -38,6 +35,10 @@ const char* KindKey(Kind K)
 		return "hunt";
 	case Kind::Clear:
 		return "clear";
+	case Kind::Goto:
+		return "goto";
+	case Kind::Talk:
+		return "talk";
 	default:
 		return "";
 	}
@@ -65,24 +66,63 @@ bool IsMissionId(const std::string& Id)
 }
 } // namespace
 
+bool Valid(const Step& S)
+{
+	switch (S.K)
+	{
+	case Kind::Delivery:
+		return !S.From.empty() && !S.To.empty() && S.From != S.To;
+	case Kind::Escort:
+		return !S.Escort.empty();
+	case Kind::Hunt:
+		return !S.Animal.empty() && S.Count >= 1 && S.Count <= 20;
+	case Kind::Clear:
+		return !S.Place.empty() && S.Count >= 1 && S.Count <= 20;
+	case Kind::Goto:
+		return !S.Place.empty();
+	case Kind::Talk:
+		return !S.Npc.empty();
+	default:
+		return false;
+	}
+}
+
 bool Valid(const Card& C)
 {
-	if (!IsMissionId(C.Id) || C.Npc.empty() || C.Money < 0 || !std::isfinite(C.Xp) || C.Xp < 0.0)
+	if (!IsMissionId(C.Id) || C.Npc.empty() || C.Money < 0 || !std::isfinite(C.Xp) || C.Xp < 0.0 || C.Steps.empty()
+		|| C.Steps.size() > MaxSteps)
 	{
 		return false;
 	}
-	switch (C.K)
+	int Escorts = 0;
+	for (const Step& S : C.Steps)
+	{
+		if (!Valid(S))
+		{
+			return false;
+		}
+		Escorts += S.K == Kind::Escort ? 1 : 0;
+	}
+	return Escorts <= 1;
+}
+
+double HoursFor(Kind K, const Balance& B)
+{
+	switch (K)
 	{
 	case Kind::Delivery:
-		return !C.From.empty() && !C.To.empty() && C.From != C.To;
-	case Kind::Escort:
-		return !C.Escort.empty();
+		return B.LivingDeliveryHours;
 	case Kind::Hunt:
-		return !C.Animal.empty() && C.Count >= 1 && C.Count <= 20;
+		return B.LivingHuntHours;
 	case Kind::Clear:
-		return !C.Place.empty() && C.Count >= 1 && C.Count <= 20;
+		return B.LivingClearHours;
+	case Kind::Escort:
+		return B.LivingEscortHours;
+	case Kind::Goto:
+	case Kind::Talk:
+		return B.LivingStepHours;
 	default:
-		return false;
+		return 0.0;
 	}
 }
 
@@ -176,17 +216,39 @@ std::string ClampLine(const std::string& Utf8, int MaxChars)
 	return Out;
 }
 
+const Step& Run::Now() const
+{
+	static const Step None;
+	return Active() && Index >= 0 && Index < static_cast<int>(Mission.Steps.size()) ? Mission.Steps[static_cast<size_t>(Index)] : None;
+}
+
 std::string Run::Target() const
 {
-	switch (Mission.K)
+	const Step& S = Now();
+	switch (S.K)
 	{
 	case Kind::Delivery:
-		return bPicked ? Mission.To : Mission.From;
+		return bPicked ? S.To : S.From;
 	case Kind::Clear:
-		return Mission.Place;
+	case Kind::Goto:
+		return S.Place;
+	case Kind::Escort:
+		return S.Escort;
+	case Kind::Talk:
+		return S.Npc;
 	default:
 		return std::string();
 	}
+}
+
+Outcome Run::Here(Result R, const char* Key) const
+{
+	Outcome O{R, Key, Mission.Id};
+	O.Got = Count;
+	O.Need = Now().K == Kind::Delivery ? 1 : Now().Count;
+	O.Step = Index;
+	O.Steps = static_cast<int>(Mission.Steps.size());
+	return O;
 }
 
 Outcome Run::Accept(const Card& C, double NowHours, const Balance& B)
@@ -200,39 +262,36 @@ Outcome Run::Accept(const Card& C, double NowHours, const Balance& B)
 		return {Result::Invalid, "living.npc_confused", C.Id};
 	}
 	Mission = C;
+	Index = 0;
 	bPicked = false;
 	Count = 0;
-	double Hours = -1.0;
-	switch (C.K)
+	double Hours = 0.0;
+	for (const Step& S : C.Steps)
 	{
-	case Kind::Delivery:
-		Hours = B.LivingDeliveryHours;
-		break;
-	case Kind::Hunt:
-		Hours = B.LivingHuntHours;
-		break;
-	case Kind::Clear:
-		Hours = B.LivingClearHours;
-		break;
-	case Kind::Escort:
-		Hours = B.LivingEscortHours;
-		break;
-	default:
-		break;
+		Hours += HoursFor(S.K, B);
 	}
 	Until = Hours > 0.0 ? NowHours + Hours : -1.0;
-	Outcome O{Result::Accepted, "living.accepted", C.Id};
-	O.Need = C.K == Kind::Hunt || C.K == Kind::Clear ? C.Count : 0;
-	return O;
+	return Here(Result::Accepted, "living.accepted");
+}
+
+Outcome Run::Advance()
+{
+	if (Index + 1 >= static_cast<int>(Mission.Steps.size()))
+	{
+		return End(Result::Done, "living.done");
+	}
+	++Index;
+	bPicked = false;
+	Count = 0;
+	return Here(Result::StepDone, "living.step");
 }
 
 Outcome Run::End(Result R, const char* Key)
 {
-	Outcome O{R, Key, Mission.Id};
-	O.Got = Count;
-	O.Need = Mission.Count;
+	Outcome O = Here(R, Key);
 	Mission = Card();
 	Until = -1.0;
+	Index = 0;
 	bPicked = false;
 	Count = 0;
 	return O;
@@ -240,61 +299,73 @@ Outcome Run::End(Result R, const char* Key)
 
 Outcome Run::Arrive(const std::string& Point)
 {
-	if (!Active() || Mission.K != Kind::Delivery || Point.empty())
+	const Step& S = Now();
+	if (!Active() || Point.empty())
 	{
 		return {};
 	}
-	if (!bPicked && Point == Mission.From)
+	if (S.K == Kind::Goto && Point == S.Place)
+	{
+		return Advance();
+	}
+	if (S.K != Kind::Delivery)
+	{
+		return {};
+	}
+	if (!bPicked && Point == S.From)
 	{
 		bPicked = true;
-		return {Result::Picked, "living.picked", Mission.Id};
+		return Here(Result::Picked, "living.picked");
 	}
-	if (bPicked && Point == Mission.To)
+	if (bPicked && Point == S.To)
 	{
-		return End(Result::Done, "living.done");
+		return Advance();
 	}
 	return {};
 }
 
-Outcome Run::Killed(const std::string& Animal)
+Outcome Run::Talked(const std::string& Npc)
 {
-	if (!Active() || Mission.K != Kind::Hunt || Animal != Mission.Animal)
+	if (!Active() || Now().K != Kind::Talk || Npc.empty() || Npc != Now().Npc)
 	{
 		return {};
 	}
-	if (++Count >= Mission.Count)
+	return Advance();
+}
+
+Outcome Run::Killed(const std::string& Animal)
+{
+	if (!Active() || Now().K != Kind::Hunt || Animal != Now().Animal)
 	{
-		return End(Result::Done, "living.done");
+		return {};
 	}
-	Outcome O{Result::Progress, "living.progress", Mission.Id};
-	O.Got = Count;
-	O.Need = Mission.Count;
-	return O;
+	if (++Count >= Now().Count)
+	{
+		return Advance();
+	}
+	return Here(Result::Progress, "living.progress");
 }
 
 Outcome Run::RaiderDown(double DistanceM, const Balance& B)
 {
-	if (!Active() || Mission.K != Kind::Clear || !(DistanceM <= B.LivingClearRadius))
+	if (!Active() || Now().K != Kind::Clear || !(DistanceM <= B.LivingClearRadius))
 	{
 		return {};
 	}
-	if (++Count >= Mission.Count)
+	if (++Count >= Now().Count)
 	{
-		return End(Result::Done, "living.done");
+		return Advance();
 	}
-	Outcome O{Result::Progress, "living.progress", Mission.Id};
-	O.Got = Count;
-	O.Need = Mission.Count;
-	return O;
+	return Here(Result::Progress, "living.progress");
 }
 
 Outcome Run::EscortEnded(const std::string& EscortId, bool bArrived)
 {
-	if (!Active() || Mission.K != Kind::Escort || EscortId != Mission.Escort)
+	if (!Active() || Now().K != Kind::Escort || EscortId != Now().Escort)
 	{
 		return {};
 	}
-	return bArrived ? End(Result::Done, "living.done") : End(Result::Failed, "living.failed");
+	return bArrived ? Advance() : End(Result::Failed, "living.failed");
 }
 
 Outcome Run::Check(double NowHours)
@@ -308,7 +379,7 @@ Outcome Run::Check(double NowHours)
 
 Outcome Run::Lose()
 {
-	if (!Active() || Mission.K != Kind::Delivery || !bPicked)
+	if (!Active() || Now().K != Kind::Delivery || !bPicked)
 	{
 		return {};
 	}
@@ -326,15 +397,17 @@ Outcome Run::Abandon()
 
 void Run::Restore(const Saved& S)
 {
-	if (!Valid(S.Mission))
+	if (!Valid(S.Mission) || S.Index < 0 || S.Index >= static_cast<int>(S.Mission.Steps.size()))
 	{
 		*this = Run();
 		return;
 	}
 	Mission = S.Mission;
+	Index = S.Index;
 	Until = std::isfinite(S.Until) ? S.Until : -1.0;
-	bPicked = S.Mission.K == Kind::Delivery && S.bPicked;
-	Count = S.Count < 0 ? 0 : (S.Count > S.Mission.Count ? S.Mission.Count : S.Count);
+	const Step& Cur = Mission.Steps[static_cast<size_t>(Index)];
+	bPicked = Cur.K == Kind::Delivery && S.bPicked;
+	Count = S.Count < 0 ? 0 : (S.Count > Cur.Count ? Cur.Count : S.Count);
 }
 
 } // namespace Wow::Living

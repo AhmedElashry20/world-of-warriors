@@ -535,14 +535,22 @@ namespace
 			{
 				FFormatNamedArguments L;
 				const FName Target = V->GetLivingTarget();
-				L.Add(TEXT("place"), Target.IsNone() ? FText::GetEmpty() : Str(*(TEXT("place.") + Target.ToString())));
+				// (Only the name the step's kind has: a person's, or a place's.)
+				const bool bPerson = V->GetLivingKind() == TEXT("talk");
+				const bool bPlace = !bPerson && V->GetLivingKind() != TEXT("escort") && V->GetLivingKind() != TEXT("hunt");
+				L.Add(TEXT("place"), bPlace && !Target.IsNone() ? Str(*(TEXT("place.") + Target.ToString())) : FText::GetEmpty());
+				L.Add(TEXT("name"), bPerson && !Target.IsNone() ? AWowLivingNpc::NameOf(Target) : FText::GetEmpty());
 				L.Add(TEXT("got"), FText::AsNumber(V->GetLivingGot()));
 				L.Add(TEXT("need"), FText::AsNumber(V->GetLivingNeed()));
 				L.Add(TEXT("hours"), FText::AsNumber(FMath::Max(0, FMath::CeilToInt(V->GetLivingDeadline() - V->ClockHours()))));
 				const FString& Kind = V->GetLivingKind();
 				const FString LineKey = Kind == TEXT("delivery") ? (V->GetLivingGot() > 0 ? TEXT("living.hud_deliver") : TEXT("living.hud_pick"))
 					: FString(TEXT("living.hud_")) + Kind;
-				Wet = FText::Format(INVTEXT("{0}\n{1}"), Wet, FText::Format(Str(*LineKey), L));
+				// (Which step of how many, when there are several.)
+				const FText Step = V->GetLivingSteps() > 1
+					? FText::Format(INVTEXT(" ({0}/{1})"), FText::AsNumber(V->GetLivingStep() + 1), FText::AsNumber(V->GetLivingSteps()))
+					: FText::GetEmpty();
+				Wet = FText::Format(INVTEXT("{0}\n{1}{2}"), Wet, FText::Format(Str(*LineKey), L), Step);
 			}
 			// A parcel carried: where to and the in-game hours left.
 			if (V->GetJobTo().IsNone())
@@ -765,13 +773,27 @@ namespace
 									{
 										return FText::GetEmpty();
 									}
+									// The title and brief, each step (its kind and its line of the story), the reward.
 									const FWowTalkCard& C = PC->TalkOffer().GetValue();
+									FTextBuilder Card;
+									if (!C.Title.IsEmpty())
+									{
+										Card.AppendLine(FText::FromString(C.Title));
+									}
+									if (!C.Brief.IsEmpty())
+									{
+										Card.AppendLine(FText::FromString(C.Brief));
+									}
+									for (int32 I = 0; I < C.StepKinds.Num(); ++I)
+									{
+										const FText Line = C.StepLines.IsValidIndex(I) && !C.StepLines[I].IsEmpty() ? FText::FromString(C.StepLines[I]) : FText::GetEmpty();
+										Card.AppendLine(FText::Format(INVTEXT("{0}. {1}  {2}"), FText::AsNumber(I + 1), Str(*(TEXT("living.kind.") + C.StepKinds[I])), Line));
+									}
 									FFormatNamedArguments A;
-									A.Add(TEXT("brief"), FText::FromString(C.Brief));
-									A.Add(TEXT("kind"), Str(*(TEXT("living.kind.") + C.Kind)));
 									A.Add(TEXT("money"), FText::AsNumber(C.Money));
 									A.Add(TEXT("xp"), FText::AsNumber(C.Xp));
-									return FText::Format(Str(TEXT("living.offer")), A);
+									Card.AppendLine(FText::Format(Str(TEXT("living.reward")), A));
+									return Card.ToText();
 								})
 							]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
@@ -1007,16 +1029,24 @@ void AWowHUD::DrawHUD()
 	{
 		// A mission from a conversation: its job point, or its escort's post.
 		const FName Want = S->GetVitals()->GetLivingTarget();
-		for (TActorIterator<AWowJobPoint> It(GetWorld()); It && !Target.IsSet(); ++It)
+		const FString& WantKind = S->GetVitals()->GetLivingKind();
+		for (TActorIterator<AWowJobPoint> It(GetWorld()); It && !Target.IsSet() && WantKind != TEXT("escort") && WantKind != TEXT("talk"); ++It)
 		{
 			if (It->Point == Want)
 			{
 				Target = It->GetActorLocation();
 			}
 		}
-		for (TActorIterator<AWowEscortPost> It(GetWorld()); It && !Target.IsSet(); ++It)
+		for (TActorIterator<AWowEscortPost> It(GetWorld()); It && !Target.IsSet() && WantKind == TEXT("escort"); ++It)
 		{
 			if (It->Escort == Want)
+			{
+				Target = It->GetActorLocation();
+			}
+		}
+		for (TActorIterator<AWowLivingNpc> It(GetWorld()); It && !Target.IsSet() && WantKind == TEXT("talk"); ++It)
+		{
+			if (It->Npc == Want)
 			{
 				Target = It->GetActorLocation();
 			}

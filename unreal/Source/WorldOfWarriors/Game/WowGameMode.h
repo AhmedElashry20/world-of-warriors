@@ -97,6 +97,8 @@ public:
 	// `Who` used job point `Point`; true when that was taken (a Living World delivery's parcel taken
 	// or handed over there: the point's own job waits).
 	virtual bool OnJobPointUsed(AWowCharacter* /*Who*/, FName /*Point*/) { return false; }
+	// `Who` came to talk to Living World person `Npc` (Use at them).
+	virtual void OnPersonUsed(AWowCharacter* /*Who*/, FName /*Npc*/) {}
 	// A game animal of kind `Animal` died, by `Killer` (may be null: unknown).
 	virtual void OnAnimalKilled(AController* /*Killer*/, FName /*Animal*/) {}
 	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.

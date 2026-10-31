@@ -2,6 +2,7 @@
 
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
+#include "Game/WowGameMode.h"
 #include "Player/WowCharacter.h"
 #include "Player/WowPlayerController.h"
 
@@ -15,9 +16,14 @@ AWowLivingNpc::AWowLivingNpc()
 bool AWowLivingNpc::Interact(AWowCharacter* Who)
 {
 	AWowPlayerController* PC = Who ? Cast<AWowPlayerController>(Who->GetController()) : nullptr;
-	if (!PC || Npc.IsNone())
+	if (!HasAuthority() || !PC || Npc.IsNone())
 	{
 		return false;
+	}
+	// A mission's step to talk to this person is done by coming to them (the server's to say).
+	if (AWowGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AWowGameMode>() : nullptr)
+	{
+		Mode->OnPersonUsed(Who, Npc);
 	}
 	PC->ClientOpenTalk(Npc);
 	return true;

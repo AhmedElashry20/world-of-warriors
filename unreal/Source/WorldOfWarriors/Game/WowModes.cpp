@@ -2473,16 +2473,15 @@ FWowTalkCard ToTalkCard(const Wow::Living::Card& C)
 {
 	FWowTalkCard Out;
 	Out.Id = UTF8_TO_TCHAR(C.Id.c_str());
-	Out.Kind = UTF8_TO_TCHAR(Wow::Living::KindKey(C.K));
+	Out.Title = UTF8_TO_TCHAR(C.Title.c_str());
 	Out.Brief = UTF8_TO_TCHAR(C.Brief.c_str());
 	Out.Money = C.Money;
 	Out.Xp = FMath::RoundToInt(C.Xp);
-	Out.From = FName(UTF8_TO_TCHAR(C.From.c_str()));
-	Out.To = FName(UTF8_TO_TCHAR(C.To.c_str()));
-	Out.Place = FName(UTF8_TO_TCHAR(C.Place.c_str()));
-	Out.Animal = FName(UTF8_TO_TCHAR(C.Animal.c_str()));
-	Out.Escort = FName(UTF8_TO_TCHAR(C.Escort.c_str()));
-	Out.Count = C.Count;
+	for (const Wow::Living::Step& S : C.Steps)
+	{
+		Out.StepKinds.Add(UTF8_TO_TCHAR(Wow::Living::KindKey(S.K)));
+		Out.StepLines.Add(UTF8_TO_TCHAR(S.Line.c_str()));
+	}
 	return Out;
 }
 
@@ -2568,8 +2567,24 @@ void AWowLifeGameMode::LivingSay(AWowPlayerController* PC, FName Npc, const FStr
 	}
 	if (K->Living.Active())
 	{
-		Facts.Add(TEXT("players_mission"), UTF8_TO_TCHAR(Wow::Living::KindKey(K->Living.Current().K)));
+		// (The step now: a person sent to talk to this one knows why the player has come.)
+		const Wow::Living::Step& Now0 = K->Living.Now();
+		Facts.Add(TEXT("players_mission_step"), UTF8_TO_TCHAR(Wow::Living::KindKey(Now0.K)));
 		Facts.Add(TEXT("mission_from"), UTF8_TO_TCHAR(K->Living.Current().Npc.c_str()));
+		if (!Now0.Line.empty())
+		{
+			Facts.Add(TEXT("step_story"), UTF8_TO_TCHAR(Now0.Line.c_str()));
+		}
+	}
+	// Sent here by someone (a talk step just done at this person): they know who and why.
+	if (K->VisitNpc == Npc)
+	{
+		Facts.Add(TEXT("player_sent_by"), K->VisitFrom);
+		if (!K->VisitWhy.IsEmpty())
+		{
+			Facts.Add(TEXT("why_sent"), K->VisitWhy);
+		}
+		K->VisitNpc = NAME_None;
 	}
 	const FString Said = UTF8_TO_TCHAR(Line.c_str());
 	Backend->LivingTalk(K->CharacterId, Npc.ToString(), Said, LanguageOf(Said), Facts,
@@ -2653,13 +2668,6 @@ void AWowLifeGameMode::LivingAnswer(AWowPlayerController* PC, const FString& Mis
 	K->bChangedSinceClaim = true;
 	K->bSaveDue = true;
 	Backend->QueueLivingState(MissionId, K->CharacterId, TEXT("accepted"));
-	if (Card.K == Wow::Living::Kind::Clear && StartClear(Key, Card) < 0)
-	{
-		// No such place in this level: given up at once (nothing paid). (None spawned yet, the
-		// server's raiders all out: StepLiving tries again.)
-		LivingOutcome(Key, K->Living.Abandon());
-		return;
-	}
 	LivingOutcome(Key, O);
 }
 
@@ -2669,6 +2677,21 @@ void AWowLifeGameMode::LivingOutcome(const FString& Key, const Wow::Living::Outc
 	if (!K || O.R == Wow::Living::Result::None)
 	{
 		return;
+	}
+	// A step begins (the first, or the next): one this level cannot play (its place, post or person
+	// is not here) gives the mission up at once, nothing paid; a clear's raiders come out at its
+	// place (none yet, the server's raiders all out: StepLiving tries again).
+	if (O.R == Wow::Living::Result::Accepted || O.R == Wow::Living::Result::StepDone)
+	{
+		EndClear(Key);
+		K->bChangedSinceClaim = true;
+		K->bSaveDue = true;
+		const Wow::Living::Step& Next = K->Living.Now();
+		if (!StepPlayable(Next) || (Next.K == Wow::Living::Kind::Clear && StartClear(Key, Next) < 0))
+		{
+			LivingOutcome(Key, K->Living.Abandon());
+			return;
+		}
 	}
 	if (!O.Key.empty())
 	{
@@ -2703,15 +2726,14 @@ void AWowLifeGameMode::PublishLiving(const FString& Key)
 	const Wow::Living::Run& R = K->Living;
 	if (!R.Active())
 	{
-		V->SetLiving(FString(), NAME_None, 0, 0, 0.f);
+		V->SetLiving(FString(), NAME_None, 0, 0, 0.f, 0, 0);
 		return;
 	}
-	const Wow::Living::Card& C = R.Current();
-	// Where to go: the job point, or the escort's post (its id), or nowhere (a hunt: anywhere).
-	const std::string Target = C.K == Wow::Living::Kind::Escort ? C.Escort : R.Target();
-	const bool bDelivery = C.K == Wow::Living::Kind::Delivery;
-	V->SetLiving(UTF8_TO_TCHAR(Wow::Living::KindKey(C.K)), FName(UTF8_TO_TCHAR(Target.c_str())), bDelivery ? (R.HasParcel() ? 1 : 0) : R.Got(),
-		bDelivery ? 1 : C.Count, static_cast<float>(R.Deadline()));
+	const Wow::Living::Step& S = R.Now();
+	// Where to go: a job point, an escort's post (its id), a person (theirs), or nowhere (a hunt).
+	const bool bDelivery = S.K == Wow::Living::Kind::Delivery;
+	V->SetLiving(UTF8_TO_TCHAR(Wow::Living::KindKey(S.K)), FName(UTF8_TO_TCHAR(R.Target().c_str())), bDelivery ? (R.HasParcel() ? 1 : 0) : R.Got(),
+		bDelivery ? 1 : S.Count, static_cast<float>(R.Deadline()), R.StepIndex(), static_cast<int32>(R.Current().Steps.size()));
 }
 
 void AWowLifeGameMode::StepLiving()
@@ -2742,9 +2764,9 @@ void AWowLifeGameMode::StepLiving()
 		const FClearLive* Live = Clears.Find(Key);
 		const bool bNoRaiders =
 			!Live || !Live->Raiders.ContainsByPredicate([](const TWeakObjectPtr<AController>& R) { return R.IsValid() && R->GetPawn() != nullptr; });
-		if (K->Living.Active() && K->Living.Current().K == Wow::Living::Kind::Clear && bNoRaiders)
+		if (K->Living.Active() && K->Living.Now().K == Wow::Living::Kind::Clear && bNoRaiders)
 		{
-			Wow::Living::Card Left = K->Living.Current();
+			Wow::Living::Step Left = K->Living.Now();
 			Left.Count = FMath::Max(1, Left.Count - K->Living.Got());
 			if (StartClear(Key, Left) < 0)
 			{
@@ -2760,7 +2782,8 @@ bool AWowLifeGameMode::OnJobPointUsed(AWowCharacter* Who, FName Point)
 {
 	const FString Key = Who ? KeyOf(Who->GetController()) : FString();
 	FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key);
-	if (!K || !K->Living.Active() || K->Living.Current().K != Wow::Living::Kind::Delivery)
+	const Wow::Living::Kind Step = K && K->Living.Active() ? K->Living.Now().K : Wow::Living::Kind::None;
+	if (Step != Wow::Living::Kind::Delivery && Step != Wow::Living::Kind::Goto)
 	{
 		return false;
 	}
@@ -2773,6 +2796,63 @@ bool AWowLifeGameMode::OnJobPointUsed(AWowCharacter* Who, FName Point)
 	return true;
 }
 
+void AWowLifeGameMode::OnPersonUsed(AWowCharacter* Who, FName Npc)
+{
+	const FString Key = Who ? KeyOf(Who->GetController()) : FString();
+	FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key);
+	if (!K || !K->Living.Active())
+	{
+		return;
+	}
+	// The person sent to: they know who sent the player and why (told with the player's next line).
+	const Wow::Living::Step& Now0 = K->Living.Now();
+	const std::string Who0 = TCHAR_TO_UTF8(*Npc.ToString());
+	if (Now0.K == Wow::Living::Kind::Talk && Now0.Npc == Who0)
+	{
+		K->VisitNpc = Npc;
+		K->VisitFrom = UTF8_TO_TCHAR(K->Living.Current().Npc.c_str());
+		K->VisitWhy = UTF8_TO_TCHAR(Now0.Line.c_str());
+	}
+	LivingOutcome(Key, K->Living.Talked(Who0));
+}
+
+bool AWowLifeGameMode::StepPlayable(const Wow::Living::Step& S) const
+{
+	auto Point = [this](const std::string& Name) {
+		for (TActorIterator<AWowJobPoint> It(GetWorld()); It; ++It)
+		{
+			if (It->Point == FName(UTF8_TO_TCHAR(Name.c_str())))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	switch (S.K)
+	{
+	case Wow::Living::Kind::Delivery:
+		return Point(S.From) && Point(S.To);
+	case Wow::Living::Kind::Goto:
+	case Wow::Living::Kind::Clear:
+		return Point(S.Place);
+	case Wow::Living::Kind::Talk:
+		return AWowLivingNpc::Find(GetWorld(), FName(UTF8_TO_TCHAR(S.Npc.c_str()))) != nullptr;
+	case Wow::Living::Kind::Escort:
+		for (TActorIterator<AWowEscortPost> It(GetWorld()); It; ++It)
+		{
+			if (It->Escort == FName(UTF8_TO_TCHAR(S.Escort.c_str())))
+			{
+				return true;
+			}
+		}
+		return false;
+	case Wow::Living::Kind::Hunt:
+		return true;  // (anywhere the animal lives)
+	default:
+		return false;
+	}
+}
+
 void AWowLifeGameMode::OnAnimalKilled(AController* Killer, FName Animal)
 {
 	const FString Key = KeyOf(Killer);
@@ -2783,7 +2863,7 @@ void AWowLifeGameMode::OnAnimalKilled(AController* Killer, FName Animal)
 	}
 }
 
-int32 AWowLifeGameMode::StartClear(const FString& Key, const Wow::Living::Card& Card)
+int32 AWowLifeGameMode::StartClear(const FString& Key, const Wow::Living::Step& Card)
 {
 	// The place: the job point of that name in this level.
 	const AWowJobPoint* At = nullptr;

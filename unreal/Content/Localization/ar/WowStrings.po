@@ -2967,10 +2967,6 @@ msgctxt "WowStrings,living.paid_note"
 msgid "Living World is a paid feature with a daily limit of conversations."
 msgstr "العالم الحي ميزة مدفوعة ولها حد يومي من المحادثات."
 
-msgctxt "WowStrings,living.offer"
-msgid "{kind}: {brief}  Reward: {money}, {xp} XP"
-msgstr "{kind}: {brief}  المكافأة: {money}، {xp} خبرة"
-
 msgctxt "WowStrings,living.kind.delivery"
 msgid "Delivery"
 msgstr "توصيل"
@@ -3014,3 +3010,31 @@ msgstr "خذ الطرد"
 msgctxt "WowStrings,prompt.living_deliver"
 msgid "Hand over the parcel"
 msgstr "سلّم الطرد"
+
+msgctxt "WowStrings,living.reward"
+msgid "Reward: {money}, {xp} XP"
+msgstr "المكافأة: {money}، {xp} خبرة"
+
+msgctxt "WowStrings,living.step"
+msgid "Step done. On to the next."
+msgstr "اكتملت خطوة. إلى التالية."
+
+msgctxt "WowStrings,living.kind.goto"
+msgid "Go"
+msgstr "اذهب"
+
+msgctxt "WowStrings,living.kind.talk"
+msgid "Talk"
+msgstr "تحدّث"
+
+msgctxt "WowStrings,living.hud_goto"
+msgid "Mission: go to {place} and press F there ({hours} h left)"
+msgstr "المهمة: اذهب إلى {place} واضغط F هناك (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,living.hud_talk"
+msgid "Mission: talk to {name} ({hours} h left)"
+msgstr "المهمة: تحدّث مع {name} (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,prompt.living_arrive"
+msgid "Arrive (mission)"
+msgstr "الوصول (مهمة)"

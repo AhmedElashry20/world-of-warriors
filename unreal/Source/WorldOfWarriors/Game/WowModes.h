@@ -171,6 +171,7 @@ public:
 	void LivingAnswer(AWowPlayerController* PC, const FString& MissionId, bool bAccept);
 	virtual void OnAnimalKilled(AController* Killer, FName Animal) override;
 	virtual bool OnJobPointUsed(AWowCharacter* Who, FName Point) override;
+	virtual void OnPersonUsed(AWowCharacter* Who, FName Npc) override;
 
 	// Server: `C`'s body is leaving (a death, a logout): its gear is kept for its next body, and
 	// what changed in its supplies is sent.
@@ -209,6 +210,11 @@ private:
 		TOptional<Wow::Living::Card> LivingOffer;
 		double LivingLineAt = -100.0;
 		bool bLivingWaiting = false;
+		// A talk step just done at a person: who, who sent the player, and the step's line (told to
+		// that person with the player's next line to them).
+		FName VisitNpc;
+		FString VisitFrom;
+		FString VisitWhy;
 		int32 LivingVoiceLine = 0;  // the spoken lines sent (the player puts each one's parts together)
 		// The spoken line on its way to the player: its parts, the next to send, the person, the line.
 		TArray<TArray<uint8>> VoiceOut;
@@ -282,6 +288,8 @@ private:
 	void LivingOutcome(const FString& Key, const Wow::Living::Outcome& O);
 	AWowPlayerController* PlayerOf(const FString& Key) const;
 	void PublishLiving(const FString& Key);
+	// Whether this level has what the step needs (its job points, its escort's post, its person).
+	bool StepPlayable(const Wow::Living::Step& S) const;
 	void StepLiving();
 	// A spoken line goes to its player a part a tick (an RPC's array may hold 2048 bytes, and a
 	// burst would fill the channel's reliable buffer and drop the connection).
@@ -289,7 +297,7 @@ private:
 	static constexpr int32 VoicePartBytes = 1536;
 	static constexpr int32 VoiceMaxBytes = 400000;
 	// 1: its raiders are out; 0: none could be spawned now (the cap: try again); -1: no such place.
-	int32 StartClear(const FString& Key, const Wow::Living::Card& Card);
+	int32 StartClear(const FString& Key, const Wow::Living::Step& Card);
 	void EndClear(const FString& Key);
 	struct FClearLive
 	{

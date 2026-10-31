@@ -550,5 +550,8 @@ public:
 	float LivingEscortHours = 8.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingStepHours = 2.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
 	float LivingClearRadius = 60.0f;
 };

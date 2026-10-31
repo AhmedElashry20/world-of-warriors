@@ -270,7 +270,7 @@ struct Balance
 	// Living World (Wow::Living, docs/LIVING_WORLD.md): how near to talk (m), how long after being
 	// hurt or firing before talking (s), the least time between lines (s), the most characters of
 	// a line sent; the in-game hours a mission from a conversation has (delivery, hunt, clear, and an
-	// escort to be started at its post and brought in), and
+	// escort to be started at its post and brought in; going somewhere or talking to someone), and
 	// how near the place a raider must fall to count for a clear (m).
 	double LivingTalkRange = 3.0;
 	double LivingCalmSeconds = 10.0;
@@ -280,6 +280,7 @@ struct Balance
 	double LivingHuntHours = 8.0;
 	double LivingClearHours = 4.0;
 	double LivingEscortHours = 8.0;
+	double LivingStepHours = 2.0;
 	double LivingClearRadius = 60.0;
 };
 

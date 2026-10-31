@@ -181,6 +181,7 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.LivingHuntHours = static_cast<double>(LivingHuntHours);
 	B.LivingClearHours = static_cast<double>(LivingClearHours);
 	B.LivingEscortHours = static_cast<double>(LivingEscortHours);
+	B.LivingStepHours = static_cast<double>(LivingStepHours);
 	B.LivingClearRadius = static_cast<double>(LivingClearRadius);
 	return B;
 }

@@ -170,15 +170,27 @@ std::string Write(const State& S)
 	  << "," << J.DoneDay << "," << J.Done << "\n";
 	const Escort::Run::Counts& E = S.Escorts;
 	O << "escorts=" << E.DoneDay << "," << E.Done << "," << E.StartDay << "," << E.Starts << "\n";
-	// A Living World mission, whole or not at all (ids plain, the card one the game can play).
+	// A Living World mission, whole or not at all (ids plain, the card one the game can play):
+	// "living" its id, person, money, xp, deadline, step, parcel, count; "living_steps" the steps,
+	// ';' between them, '|' between a step's fields (kind, from, to, escort, animal, place, person, count).
 	const Living::Card& L = S.Living.Mission;
-	auto PlainOrNone = [](const std::string& Id) { return Id.empty() || PlainId(Id); };
-	if (S.bLiving && Living::Valid(L) && PlainId(L.Id) && PlainId(L.Npc) && PlainOrNone(L.From) && PlainOrNone(L.To) && PlainOrNone(L.Escort)
-		&& PlainOrNone(L.Animal) && PlainOrNone(L.Place))
+	bool bPlain = S.bLiving && Living::Valid(L) && PlainId(L.Id) && PlainId(L.Npc);
+	std::ostringstream Steps;
+	for (size_t I = 0; bPlain && I < L.Steps.size(); ++I)
 	{
-		O << "living=" << L.Id << "," << L.Npc << "," << Living::KindKey(L.K) << "," << L.From << "," << L.To << "," << L.Escort << "," << L.Animal
-		  << "," << L.Place << "," << L.Count << "," << L.Money << "," << Num(L.Xp) << "," << Num(S.Living.Until) << ","
+		const Living::Step& T = L.Steps[I];
+		for (const std::string* F : {&T.From, &T.To, &T.Escort, &T.Animal, &T.Place, &T.Npc})
+		{
+			bPlain = bPlain && (F->empty() || PlainId(*F));
+		}
+		Steps << (I ? ";" : "") << Living::KindKey(T.K) << "|" << T.From << "|" << T.To << "|" << T.Escort << "|" << T.Animal << "|" << T.Place
+			  << "|" << T.Npc << "|" << T.Count;
+	}
+	if (bPlain)
+	{
+		O << "living=" << L.Id << "," << L.Npc << "," << L.Money << "," << Num(L.Xp) << "," << Num(S.Living.Until) << "," << S.Living.Index << ","
 		  << (S.Living.bPicked ? 1 : 0) << "," << S.Living.Count << "\n";
+		O << "living_steps=" << Steps.str() << "\n";
 	}
 	return O.str();
 }
@@ -332,33 +344,46 @@ bool Read(const std::string& Text, State& Out)
 		Living::Card& L = S.Living.Mission;
 		long long Money = 0;
 		int Picked = 0;
-		if (P.size() != 14)
+		std::string Steps;
+		if (P.size() != 8 || !PlainId(P[0]) || !PlainId(P[1]) || !ToInt(P[2], 0LL, 1000000LL, Money) || !ToDouble(P[3], 0.0, 100000.0, L.Xp)
+			|| !ToDouble(P[4], -1e9, 1e9, S.Living.Until) || !ToInt(P[5], 0, static_cast<int>(Living::MaxSteps) - 1, S.Living.Index)
+			|| !ToInt(P[6], 0, 1, Picked) || !ToInt(P[7], 0, 20, S.Living.Count) || !Get("living_steps", Steps))
 		{
 			return false;
-		}
-		for (size_t I : {size_t(0), size_t(1), size_t(3), size_t(4), size_t(5), size_t(6), size_t(7)})
-		{
-			if (!P[I].empty() && !PlainId(P[I]))
-			{
-				return false;
-			}
 		}
 		L.Id = P[0];
 		L.Npc = P[1];
-		L.K = Living::KindOf(P[2]);
-		L.From = P[3];
-		L.To = P[4];
-		L.Escort = P[5];
-		L.Animal = P[6];
-		L.Place = P[7];
-		if (!ToInt(P[8], 0, 20, L.Count) || !ToInt(P[9], 0LL, 1000000LL, Money) || !ToDouble(P[10], 0.0, 100000.0, L.Xp)
-			|| !ToDouble(P[11], -1e9, 1e9, S.Living.Until) || !ToInt(P[12], 0, 1, Picked) || !ToInt(P[13], 0, 20, S.Living.Count))
-		{
-			return false;
-		}
 		L.Money = Money;
 		S.Living.bPicked = Picked == 1;
-		if (!Living::Valid(L))
+		for (const std::string& One : Split(Steps, ';'))
+		{
+			const std::vector<std::string> F = Split(One, '|');
+			if (F.size() != 8)
+			{
+				return false;
+			}
+			for (size_t I = 1; I < 7; ++I)
+			{
+				if (!F[I].empty() && !PlainId(F[I]))
+				{
+					return false;
+				}
+			}
+			Living::Step T;
+			T.K = Living::KindOf(F[0]);
+			T.From = F[1];
+			T.To = F[2];
+			T.Escort = F[3];
+			T.Animal = F[4];
+			T.Place = F[5];
+			T.Npc = F[6];
+			if (!ToInt(F[7], 0, 20, T.Count))
+			{
+				return false;
+			}
+			L.Steps.push_back(T);
+		}
+		if (!Living::Valid(L) || S.Living.Index >= static_cast<int>(L.Steps.size()))
 		{
 			return false;
 		}
