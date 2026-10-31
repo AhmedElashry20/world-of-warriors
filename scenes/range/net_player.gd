@@ -364,7 +364,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
 		# Injured (CLAUDE.md: below injury_health_fraction of full health): injury_speed_penalty slower.
 		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt, TAC_SPEED if tac_left > 0.0 else 1.0)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	move_and_slide()
 	grounded = is_on_floor()
@@ -558,6 +558,12 @@ func set_state(s: Array) -> void:
 		vault_peak = v[3]
 		vault_dive = v[4] == 1
 		vault_total = v[5]
+
+
+## Healing (a bandage or a kit under way), at most a walk (PUBG's): the share of the speed kept.
+## (Sprinting or jumping stops the healing; walking and crouching kept their full pace before.)
+static func heal_slow(cfg: BalanceConfig, healing: bool) -> float:
+	return cfg.walk_speed / cfg.run_speed if healing else 1.0
 
 
 ## Below the injury share of full health (BalanceConfig.injury_health_fraction, 30%).

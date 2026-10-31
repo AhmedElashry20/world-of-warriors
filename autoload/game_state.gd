@@ -258,6 +258,10 @@ func _ready() -> void:
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
 			add_child.call_deferred(look)
+		if cli.has("heal-walk-shots"):
+			var hw: Node = load("res://tools/heal_walk_shot.gd").new()
+			hw.name = "HealWalkShot"
+			add_child.call_deferred(hw)
 		if cli.has("throw-arc-shots"):
 			var ta: Node = load("res://tools/throw_arc_shot.gd").new()
 			ta.name = "ThrowArcShot"

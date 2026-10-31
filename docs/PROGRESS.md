@@ -7527,3 +7527,16 @@ Unreal code not compiled.
   - Godot unit `198 tests, 0 failed assertions`;
   - city `258 checks, 0 failed`;
   - net `78 checks, 0 failed`.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
+
+### Nov 1 — Healing at a walk (PUBG's)
+
+- **Before:** healing (a bandage or a kit) stopped on sprinting or jumping, but a jog went on at full pace.
+- **`NetPlayer.heal_slow`:** while healing, the speed is at most a walk (`walk_speed` / `run_speed`: 1.6 of 3.8 m/s). It is applied in the movement step that the server and the owner's prediction share.
+- **Checked** (`tools/heal_walk_shot.gd`, `--wow-heal-walk-shots`, held forward 2 s, then the same with a bandage under way):
+  - before: 3.63 m/s plain, 3.59 healing;
+  - after: 3.59 plain, 1.49 healing.
+  - No picture: the change is in the pace, shown by the numbers.
+- **New unit test** (`test_ground.test_healing_walks`).
+- **Tests:** unit 189; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
