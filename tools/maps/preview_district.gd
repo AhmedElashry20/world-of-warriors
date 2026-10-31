@@ -1,7 +1,7 @@
 extends SceneTree
 ## Loads a district's glTF tiles (unreal/Tools/district_to_gltf.py) the way any glTF importer would,
 ## and saves pictures of it from above at an angle: a check that the files open, and of what they hold.
-##   Godot --path . --rendering-driver opengl3 --script res://tools/maps/preview_district.gd -- <tiles dir> <out.png> [zoom: 1 = all, 0.3 = closer]
+##   Godot --path . --rendering-driver opengl3 --script res://tools/maps/preview_district.gd -- <tiles dir> <out.png> [zoom: 1 = all, 0.3 = closer] [centre x z]
 
 var _dir := ""
 var _out := ""
@@ -40,6 +40,14 @@ func _initialize() -> void:
 			return
 		var scene := doc.generate_scene(state)
 		root.add_child(scene)
+		# Materials coloured by their vertices (export_city_gltf.gd names them *vertex_colour*), as
+		# the Unreal side will draw them.
+		for q in scene.find_children("*", "MeshInstance3D", true, false):
+			var qm: Mesh = (q as MeshInstance3D).mesh
+			for k in qm.get_surface_count():
+				var mat := qm.surface_get_material(k)
+				if mat is StandardMaterial3D and "vertex_colour" in mat.resource_name:
+					(mat as StandardMaterial3D).vertex_color_use_as_albedo = true
 		files += 1
 		for mi in scene.find_children("*", "MeshInstance3D", true, false):
 			var m: Mesh = (mi as MeshInstance3D).mesh
@@ -70,6 +78,8 @@ func _initialize() -> void:
 	cam.far = 6000.0
 	root.add_child(cam)
 	var mid := (lo + hi) * 0.5
+	if args.size() > 4:
+		mid = Vector3(float(args[3]), 0.0, float(args[4]))
 	var span := maxf(hi.x - lo.x, hi.z - lo.z) * (float(args[2]) if args.size() > 2 else 1.0)
 	cam.look_at_from_position(mid + Vector3(0.0, span * 0.5, span * 0.55), Vector3(mid.x, 0.0, mid.z + span * 0.05))
 	cam.make_current()

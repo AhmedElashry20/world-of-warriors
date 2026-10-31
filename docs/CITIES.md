@@ -87,3 +87,15 @@ As in the reference videos, the real neighbourhood is laid out first (the blocko
 `tools/maps/preview_district.gd` opens the tiles with Godot's glTF reader and saves a picture.
 
 The map data stays © OpenStreetMap contributors (and the Microsoft footprints), ODbL 1.0, and its credit goes in the game's credits.
+
+### The styled districts: the test bed's own drawing, as glTF (2026-10-31)
+
+`sh tools/maps/export_cities.sh [name ...]` builds each district exactly as the Godot test bed draws it and writes `unreal/Import/Cities/<name>.glb`. That covers facades with windows and doors, Najdi forts with round towers and crenellations, domes, minarets, mashrabiya, palms, lamps, cars and street furniture. In the editor, `unreal/Tools/import_district.py --full <name>` imports it as a scene.
+
+What the export changes on the way (`tools/maps/export_city_gltf.gd`, then `gltf_compact.py`):
+- **Dropped:** collision (Unreal makes its own), grass (Unreal's foliage), and hidden or shadow-only nodes (the boundary walls).
+- **Materials:** shader materials become plain ones named `M_<style>_<texture set>` (for example `M_najdi_clay_plaster`), with their textures as JPEG.
+  - Glass, wood and openings take their colour from the vertices (`*vertex_colour*`); in Unreal they need a material that uses the vertex colour.
+- **UVs:** surfaces without UVs get box-projected ones at the shader's own `metres`.
+- **Winding:** surfaces wound against their normals are turned round. The walls were like that; Godot's shaders drew them anyway, while any other viewer showed them black.
+- **Size:** tangents are dropped, colours stored as 8-bit, and loose triangles share their corners. Riyadh comes to 134 MB and Cairo to 172 MB.

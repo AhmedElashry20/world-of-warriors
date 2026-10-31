@@ -481,3 +481,10 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 
 - Like the reference video (a real neighbourhood laid out first, art over it), the 11 districts already made from OpenStreetMap (`data/maps/`) are turned into glTF 2.0 tiles. Unreal imports glTF itself (Interchange), so there is no custom importer to keep in C++, and the same file opens anywhere (Godot, Blender) for checking. The tiles are 256 m, one per World Partition cell. Material names are stable keys, mapped to real materials in one table.
 - Google's 3D tiles and imagery stay a look-only reference: their terms do not allow putting them in a game. The geometry comes only from ODbL data.
+
+## 2026-10-31 — The Unreal city starts from the test bed's styled drawing
+
+- Two ways into Unreal, kept both:
+  - the plain blockout tiles (`district_to_gltf.py`: fast, small, the layout only);
+  - the full styled district (`export_cities.sh`): the Godot test bed's 4,200-line city builder already draws each style (Najdi forts, Cairene domes and minarets, Hijazi rawasheen, Gulf wind towers), so its output is exported as is rather than rebuilt.
+- Both are a starting point: the photoreal art (MetaHuman-era materials, Megascans, modular kits) replaces their surfaces in Unreal by material name. The data is ODbL, and the geometry is our own code's.

@@ -6,7 +6,13 @@ Run it inside the Unreal Editor (Tools > Execute Python Script, or the Output Lo
 or from a shell on the Mac:  UnrealEditor-Cmd <project>.uproject -run=pythonscript
     -script="<repo>/unreal/Tools/import_district.py riyadh"
 
-What it does:
+Two kinds of district:
+- `riyadh`: the blockout tiles of district_to_gltf.py (plain boxes on the real footprints), as below;
+- `--full riyadh`: the whole district as the Godot test bed draws it, styled (facades, forts,
+  domes, minarets, palms, lamps, street furniture), from tools/maps/export_cities.sh
+  (unreal/Import/Cities/<name>.glb), imported as one scene (Interchange: an actor per glTF node).
+
+What it does for the tiles:
 1. Imports every tile_<i>_<j>.glb of unreal/Import/Districts/<name>/ (run district_to_gltf.py first)
    into /Game/Districts/<name>/<tile>/, one folder per tile so the meshes' names do not collide.
 2. Places them in the open level, in an outliner folder Districts/<name>. In a World Partition level
@@ -139,9 +145,27 @@ def main(name):
         % (info.get("name"), info.get("city"), name))
 
 
+def import_full(name):
+    """The styled district as one glTF scene: an actor per node, under /Game/Cities/<name>.
+    North: the map data's (and glTF's) -Z; check it on the first import (WowConvert: north is +X)."""
+    path = os.path.join(REPO, "unreal", "Import", "Cities", name + ".glb")
+    if not os.path.exists(path):
+        unreal.log_error("[district] no %s: run tools/maps/export_cities.sh %s first" % (path, name))
+        return
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    source = unreal.InterchangeManager.create_source_data(path)
+    params = unreal.ImportAssetParameters()
+    params.is_automated = True
+    ok = manager.import_scene("/Game/Cities/%s" % name, source, params)
+    log("full district %s: import_scene %s. Check north (+X) and the scale (a door is about 2 m)." % (name, "started" if ok else "FAILED"))
+    log("Materials: M_<style>_<set> carry their textures; *vertex_colour* ones need a material that uses the vertex colour "
+        "(windows, doors, wood); swap them via unreal/Tools/district_materials.json.")
+
+
 ARGS = [a for a in sys.argv[1:] if not a.startswith("-")]
+FULL = "--full" in sys.argv[1:]
 if not ARGS:
     unreal.log_error("[district] name a district, e.g. riyadh (see data/maps/)")
 else:
     for n in ARGS:
-        main(n)
+        import_full(n) if FULL else main(n)

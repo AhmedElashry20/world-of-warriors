@@ -6952,3 +6952,29 @@ Unreal code not compiled.
   2. in the editor, run `import_district.py riyadh` in an empty World Partition level;
   3. check north and the scale on the first run.
 - **Next:** modular building kits per style over the blockout, and street names on the minimap from `district.json`.
+
+### 2026-10-31 (evening) — The styled districts to Unreal (the test bed's drawing as glTF)
+
+- **`tools/maps/export_city_gltf.gd`:** builds CityMap and writes glTF, with these changes:
+  - drops collision, grass, and hidden or shadow-only nodes;
+  - turns shader materials into named plain materials with their textures (JPEG);
+  - adds box UVs where there were none;
+  - turns round surfaces wound against their normals;
+  - shares corners and drops tangents.
+- **`tools/maps/gltf_compact.py`:** drops tangents and stores colours as 8-bit.
+- **`tools/maps/export_cities.sh`:** runs both for every district.
+- **`unreal/Tools/import_district.py --full <name>`:** imports the whole scene through Interchange. **Not run: no editor here.**
+- **Found on the way:**
+  - At first the walls drew black in any glTF viewer. They had no UVs, and they were wound against their normals (54,251 of 54,308 triangles of `M_najdi_clay_plaster`). Both are fixed in the export.
+  - The windows' colour is in the vertices, so the preview applies it to `*vertex_colour*` materials, as Unreal will.
+- **Run:**
+  - Riyadh: built in 4.9 s, exported in 67 s. 507 meshes and 637 instanced sets, 53 materials; dropped 1,356 collision shapes, 470 grass sets and 41 hidden nodes. 213.8 MB, then 134.4 MB compacted.
+  - Cairo: built in 13.8 s, exported in 156 s. 282.9 MB, then 172.1 MB.
+  - Both opened with Godot's glTF reader and were looked at from above. Riyadh shows its forts, towers, crenellations, windows, palms and cars; Cairo its domes, minarets and multi-storey houses.
+  - `pytest tools/maps/test_gltf_compact.py unreal/Tools/test_district_to_gltf.py`: `5 passed`.
+  - Godot: `185 tests, 0 failed assertions`.
+- **Owner, on the Mac:**
+  1. run `sh tools/maps/export_cities.sh riyadh`;
+  2. in the editor, run `import_district.py --full riyadh`;
+  3. check north (+X), the scale, and the vertex-colour materials.
+- **Known:** the instanced props come out as a node each, about 4,300 actors for Riyadh. If the editor is slow with that, the next step is EXT_mesh_gpu_instancing or merging per tile.
