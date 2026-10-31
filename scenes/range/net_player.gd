@@ -622,9 +622,23 @@ static func fall_steepness(p: float) -> float:
 func ground_below() -> bool:
 	if not is_inside_tree():
 		return true
-	var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3.DOWN * 1000.0)
-	q.exclude = [get_rid()]
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return not _below().is_empty()
+
+
+## The ray straight down from the body to the ground or a roof, up to 1 km, through other players
+## (everyone put out of the plane at once fell in a stack: the one above opened its parachute
+## at 260 m over the one under it, and hung there 75 s).
+func _below() -> Dictionary:
+	var exclude: Array[RID] = [get_rid()]
+	var space := get_world_3d().direct_space_state
+	for k in 8:
+		var q := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3.DOWN * 1000.0)
+		q.exclude = exclude
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or not hit["collider"] is NetPlayer:
+			return hit
+		exclude.append(hit["rid"])
+	return {}
 
 
 ## The way across a fall or a parachute takes: the steering `dir` (x, z) at `speed`, or, with no
@@ -641,11 +655,8 @@ func _drop_steer(dir: Vector3, speed: float) -> Vector2:
 func height_over_ground() -> float:
 	if not is_inside_tree():
 		return INF
-	var from := global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1000.0)
-	q.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return from.y - (hit["position"] as Vector3).y if not hit.is_empty() else from.y
+	var hit := _below()
+	return global_position.y - (hit["position"] as Vector3).y if not hit.is_empty() else global_position.y
 
 
 ## The parachute's canopy over the body while coming down (seen by everyone, and by the player

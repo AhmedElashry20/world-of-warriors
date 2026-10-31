@@ -6215,3 +6215,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - **After:** 1.87, 1.37, 1.37 and 1.37 m over the feet, 2.57 m from the eyes. The towers and the sky are in view, and the soldier is low in the frame.
 - **Shots:** `docs/shots/look_up_before.png`, `docs/shots/look_up_after.png` (0, 30, 55, 75 degrees).
 - **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 — Parachutes opened over other players (a stack falling at 260 m over the town)
+
+- **Found with `tools/plane_end.gd`:** a host who never jumps, over the town, was put out at 269 m. The parachute opened 1 s later at 260 m, "0 m over what is below", and he came down only after 75 s (Cairo's: 39 s).
+  - The ray down met another player, `P-5`.
+  - Over the small town the plane's path is short: the last-out point came before most bots' own jump points, so everyone was put out together at the same seat and fell in a stack.
+- **`NetPlayer._below`:** the ray down passes through other players (up to 8), for `height_over_ground` and `ground_below`.
+- **`Range._plane_last_out`** (shared by the put-out and the bots' jump points): the bots' jump points are scaled to come before it, so they leave one by one.
+- **After:** the town's and Cairo's parachutes open 80 m up, 16 s after leaving; down in 39 s.
+- **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+- (No picture: the fault was in the timings and is shown by the tool's lines above.)

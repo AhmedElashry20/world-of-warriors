@@ -46,10 +46,20 @@ func _one(map: String, seed: int) -> void:
 	var area: Rect2 = r.fight_area()
 	var t := 0.0
 	var lowest := out.y
+	var opened := -1.0
 	while (me.freefall or me.chute) and t < 120.0:
 		await physics_frame
 		t += 1.0 / Engine.physics_ticks_per_second
 		lowest = minf(lowest, me.global_position.y)
+		if me.chute and opened < 0.0:
+			opened = t
+			var q := PhysicsRayQueryParameters3D.create(me.global_position + Vector3.UP * 2.0, me.global_position + Vector3.DOWN * 1000.0)
+			q.exclude = [me.get_rid()]
+			var hit: Dictionary = me.get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				var col: Object = hit["collider"]
+				print("PLANE %s %d: the ray down meets %s (%s) at y %.1f" % [map, seed, col, (col as Node).get_path() if col is Node else "", (hit["position"] as Vector3).y])
+			print("PLANE %s %d: the parachute opened after %.0f s, %.0f m up, %.0f m over what is below (ground under: %s)" % [map, seed, t, me.global_position.y, me.height_over_ground(), me.ground_below()])
 	var at: Vector3 = me.global_position
 	var flat := Vector2(at.x, at.z)
 	var past := 0.0
