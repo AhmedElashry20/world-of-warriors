@@ -132,6 +132,7 @@ sheet.stats,Statistics,الإحصائيات
 sheet.inventory,Inventory,المعدات
 sheet.history,Journey log,سجل الرحلة
 sheet.close_hint,Tab: close · +: raise an attribute with a free point,Tab: إغلاق · +: ارفع قدرة بنقطة متاحة
+sheet.pad_hint,"Gamepad: up/down choose, right raises it","يد التحكم: فوق/تحت للاختيار، يمين للرفع"
 sheet.day,Day {day},اليوم {day}
 stat.distance_walked,Distance travelled,المسافة المقطوعة
 stat.distance_sprinted,Distance sprinted,مسافة الركض السريع

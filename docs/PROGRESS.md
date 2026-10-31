@@ -6913,3 +6913,8 @@ Unreal code not compiled.
 - Rules: `Wow::Compass::GunfireStrength` (the test bed's: 2.5 s, 90 m, stronger nearer and newer). Test `compass_gunfire`.
 - Unreal: `UWowFxSubsystem` keeps the latest shot heard from each other soldier (`HeardShots`, from the volleys it draws); `SWowCompass` draws enemies' (anyone's in Life mode, not teammates') as red bars at their bearing, a red edge when beyond the strip. Unreal code not compiled.
 - Run: rules `206 tests, 13920 checks, 0 failed` (g++ -Werror).
+
+### 2026-10-31 (afternoon) — The character sheet with a gamepad
+
+- While the sheet is open, the d-pad's up and down choose an attribute (marked on the sheet; eating and drinking on those buttons wait meanwhile) and right spends a free point on it (`AWowPlayerController::OnSheetUp/OnSheetDown/OnSheetSpend`, `SheetPick`). String sheet.pad_hint. Closes the "a gamepad cannot press the sheet's buttons" item. Unreal code not compiled.
+- Run: Godot `185 tests, 0 failed assertions` (strings); generators up to date.

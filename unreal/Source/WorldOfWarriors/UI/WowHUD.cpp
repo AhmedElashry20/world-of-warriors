@@ -607,7 +607,10 @@ namespace
 						SNew(STextBlock).Font(Font).Text_Lambda([this, I, Key]() {
 							const FWowProgress* P = Progress();
 							const float V = P && P->Attributes.IsValidIndex(I) ? P->Attributes[I] : 0.f;
-							return FText::Format(INVTEXT("{0}  {1}"), Str(*Key), FText::AsNumber(FMath::RoundToInt(V)));
+							// The gamepad's choice is marked (the d-pad moves it, right spends).
+							const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+							const FText Mark = FText::FromString(PC && PC->SheetPick() == I ? TEXT("\u25B8 ") : TEXT("   "));
+							return FText::Format(INVTEXT("{0}{1}  {2}"), Mark, Str(*Key), FText::AsNumber(FMath::RoundToInt(V)));
 						})
 					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
@@ -646,6 +649,7 @@ namespace
 			}, 10.f);
 			Line([]() { return Str(TEXT("create.prof_note")); });
 			Line([]() { return Str(TEXT("sheet.close_hint")); }, 10.f);
+			Line([]() { return Str(TEXT("sheet.pad_hint")); });
 			return SNew(SBorder)
 				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.7f))

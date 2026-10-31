@@ -100,6 +100,14 @@ void AWowPlayerController::SetupInputComponent()
 	UInputAction* Sheet = MakeAction(TEXT("Sheet"), false);
 	Context->MapKey(Sheet, EKeys::Tab);
 	Context->MapKey(Sheet, EKeys::Gamepad_Special_Left);
+	// The sheet with a gamepad (its "+" buttons are for the mouse): while it is open the d-pad's up
+	// and down choose an attribute (eating and drinking wait) and right spends a free point on it.
+	UInputAction* SheetUp = MakeAction(TEXT("SheetUp"), false);
+	UInputAction* SheetDown = MakeAction(TEXT("SheetDown"), false);
+	UInputAction* SheetSpend = MakeAction(TEXT("SheetSpend"), false);
+	Context->MapKey(SheetUp, EKeys::Gamepad_DPad_Up);
+	Context->MapKey(SheetDown, EKeys::Gamepad_DPad_Down);
+	Context->MapKey(SheetSpend, EKeys::Gamepad_DPad_Right);
 	// N (the gamepad's d-pad left) puts the night-vision goggles down or up, when carried.
 	UInputAction* Nvg = MakeAction(TEXT("NightVision"), false);
 	Context->MapKey(Nvg, EKeys::N);
@@ -116,6 +124,9 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 		EIC->BindAction(Sheet, ETriggerEvent::Started, this, &AWowPlayerController::OnSheet);
 		EIC->BindAction(Nvg, ETriggerEvent::Started, this, &AWowPlayerController::OnNightVision);
+		EIC->BindAction(SheetUp, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetUp);
+		EIC->BindAction(SheetDown, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetDown);
+		EIC->BindAction(SheetSpend, ETriggerEvent::Started, this, &AWowPlayerController::OnSheetSpend);
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -168,8 +179,37 @@ void AWowPlayerController::SpendPoint(int32 Attribute)
 	}
 }
 
+void AWowPlayerController::OnSheetUp()
+{
+	if (bSheetOpen)
+	{
+		const int32 N = static_cast<int32>(Wow::Attr::Count);
+		SheetChoice = (SheetChoice + N - 1) % N;
+	}
+}
+
+void AWowPlayerController::OnSheetDown()
+{
+	if (bSheetOpen)
+	{
+		SheetChoice = (SheetChoice + 1) % static_cast<int32>(Wow::Attr::Count);
+	}
+}
+
+void AWowPlayerController::OnSheetSpend()
+{
+	if (bSheetOpen)
+	{
+		SpendPoint(SheetChoice);
+	}
+}
+
 void AWowPlayerController::OnEat()
 {
+	if (bSheetOpen)
+	{
+		return;  // (the d-pad is choosing on the sheet)
+	}
 	const AWowCharacter* S = GetPawn<AWowCharacter>();
 	if (UWowVitalsComponent* V = S ? S->GetVitals() : nullptr)
 	{
@@ -187,6 +227,10 @@ void AWowPlayerController::OnNightVision()
 
 void AWowPlayerController::OnDrink()
 {
+	if (bSheetOpen)
+	{
+		return;
+	}
 	const AWowCharacter* S = GetPawn<AWowCharacter>();
 	if (UWowVitalsComponent* V = S ? S->GetVitals() : nullptr)
 	{

@@ -56,6 +56,8 @@ public:
 	bool IsSheetOpen() const { return bSheetOpen; }
 	// From the sheet: a free point into attribute `Attribute` (asked of the server).
 	void SpendPoint(int32 Attribute);
+	// The attribute the gamepad has chosen on the open sheet (the d-pad moves it, right spends).
+	int32 SheetPick() const { return SheetChoice; }
 
 protected:
 	virtual void SetupInputComponent() override;
@@ -70,6 +72,10 @@ private:
 	void OnDrink();
 	void OnSheet();
 	void OnNightVision();
+	void OnSheetUp();
+	void OnSheetDown();
+	void OnSheetSpend();
+	int32 SheetChoice = 0;
 	void RefreshPrompt();
 
 	UPROPERTY()
