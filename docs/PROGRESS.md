@@ -7579,3 +7579,14 @@ Unreal code not compiled.
   - Enhanced Input (`MapKey`, the swizzle and negate modifiers, `EKeys::Mouse2D`, the input config's classes).
 - **Unreal HUD:** under the scope's reading, the breath: "اثبت مكانك ودوس Shift عشان تثبّت التصويب", "حابس نفسك", "نفَسك اتقطع" (red). The test bed's strings, already in the Unreal string table. `AWowCharacter::GetBreathState`. Not compiled here.
 - **Run:** `make_data --check` up to date.
+
+### Nov 1 — The first playable on 4.27, written down for the owner
+
+- **unreal/README.md, "The first playable on 4.27":** nine steps from an empty level to two players shooting on a floor, with bots.
+  - Checked against the code: the defaults are C++ (`AWowGameMode` sets the pawn, controller, HUD and game state; `GlobalDefaultGameMode` in DefaultEngine.ini).
+  - The rules' four weapons stand in without a weapons table.
+  - The starts are tagged `Team0` / `Team1` (`ChoosePlayerStart`).
+  - The bots need a navigation mesh.
+  - The story mode looks for maps under `/Game/Maps`.
+  - The sun and the height fog are what the effects code drives.
+- **Next steps after it, in order:** the weapons table, the Arabic strings, the Life level.

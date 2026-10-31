@@ -58,6 +58,32 @@ What changed for 4.27 (and still builds on 5.x): plain `UObject*` members instea
 platforms, the glTF importer plugin for the district tiles, and render settings 4.27 has
 (distance-field AO, temporal AA; the 5.x ones are kept in a comment in DefaultEngine.ini).
 
+### The first playable on 4.27 (the smallest slice: two players shooting on a floor)
+
+Nothing to import for it: the game mode, character, controller, HUD and game state are C++ and set
+as the project's defaults (`GlobalDefaultGameMode`), and without a weapons table the rules' four
+built-in weapons are used. The bodies are capsules until a mesh is set (a later step).
+
+1. File > New Level > Empty Level. Save it as `Content/Maps/Test` (the folder the story mode looks in).
+2. From Place Actors: a `Directional Light` (the sun: the effects code turns it with the time of
+   day), a `Sky Light`, a `Sky Atmosphere`, an `Exponential Height Fog` (the dust and haze drive
+   it), and a floor: Basic > `Plane` (or a `Cube`) scaled to about 100 x 100 x 1.
+3. Place four `Player Start`s on the floor; select two and add the tag `Team0` (Details > Actor >
+   Tags), the other two `Team1`.
+4. Place a `Nav Mesh Bounds Volume` covering the floor (the bots walk on the navigation mesh; press P
+   to see it green).
+5. A few cubes as walls to hide behind.
+6. Edit > Project Settings > Maps & Modes: Editor Startup Map and Game Default Map = `Test`.
+7. The play options (the arrow next to Play): Number of Players 2, Net Mode "Play As Listen
+   Server". Play.
+8. Check: move, sprint (Shift), crouch (C), aim (right mouse), shoot (left), reload (R), die,
+   respawn; the bots fill the teams.
+9. Window > Developer Tools > Output Log: copy any red line to Claude.
+
+Then, in order: the weapons table (`Content/Data/Weapons.csv` as a Data Table of `WowWeaponRow`,
+set on a Blueprint child of `WowCharacter`'s weapon component), the Arabic strings (step 6 below),
+and the Life level (step 9 below).
+
 ## First run on the Windows machine (the owner or the Mac-side Claude)
 
 1. Open `unreal/WorldOfWarriors.uproject` with UE 5.7 (or 5.8: let it convert), build in Visual Studio, and fix what the compiler finds (expected: some API details).
