@@ -82,12 +82,16 @@ struct FWowProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	bool bArmWound = false;
 
+	// The money as last read from the backend (-1: not known yet, or a guest's: none).
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int64 Money = -1;
+
 	bool operator==(const FWowProgress& O) const
 	{
 		return Level == O.Level && Xp == O.Xp && XpNext == O.XpNext && FreePoints == O.FreePoints && Age == O.Age
 			&& Proficiency == O.Proficiency && Attributes == O.Attributes && Skills == O.Skills && LoadKg == O.LoadKg
 			&& CarryKg == O.CarryKg && bOverloaded == O.bOverloaded
-			&& bBleeding == O.bBleeding && bLegWound == O.bLegWound && bArmWound == O.bArmWound;
+			&& bBleeding == O.bBleeding && bLegWound == O.bLegWound && bArmWound == O.bArmWound && Money == O.Money;
 	}
 };
 

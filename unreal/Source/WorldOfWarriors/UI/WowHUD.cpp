@@ -590,6 +590,10 @@ namespace
 			});
 			Line([this]() {
 				const FWowProgress* P = Progress();
+				return P && P->Money >= 0 ? FText::Format(INVTEXT("{0}: {1}"), Str(TEXT("sheet.money")), FText::AsNumber(P->Money)) : FText::GetEmpty();
+			});
+			Line([this]() {
+				const FWowProgress* P = Progress();
 				FNumberFormattingOptions One;
 				One.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
 				return FText::Format(INVTEXT("{0}: {1} / {2} {3}"), Str(TEXT("sheet.load")), FText::AsNumber(P ? P->LoadKg : 0.f, &One),

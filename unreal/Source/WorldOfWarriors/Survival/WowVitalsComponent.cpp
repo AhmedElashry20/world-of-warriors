@@ -366,6 +366,7 @@ void UWowVitalsComponent::Publish()
 	Progress.bBleeding = Sheet.BleedRate > 0.0;
 	Progress.bLegWound = Sheet.bLegWound;
 	Progress.bArmWound = Sheet.bArmWound;
+	Progress.Money = Money;
 	Progress.Attributes.SetNum(static_cast<int32>(Sheet.Attrs.size()));
 	for (int32 I = 0; I < Progress.Attributes.Num(); ++I)
 	{

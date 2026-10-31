@@ -133,6 +133,7 @@ sheet.inventory,Inventory
 sheet.history,Journey log
 sheet.close_hint,Tab: close · +: raise an attribute with a free point
 sheet.pad_hint,"Gamepad: up/down choose, right raises it"
+sheet.money,Money
 sheet.day,Day {day}
 stat.distance_walked,Distance travelled
 stat.distance_sprinted,Distance sprinted

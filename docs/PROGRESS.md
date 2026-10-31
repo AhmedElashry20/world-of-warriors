@@ -6918,3 +6918,8 @@ Unreal code not compiled.
 
 - While the sheet is open, the d-pad's up and down choose an attribute (marked on the sheet; eating and drinking on those buttons wait meanwhile) and right spends a free point on it (`AWowPlayerController::OnSheetUp/OnSheetDown/OnSheetSpend`, `SheetPick`). String sheet.pad_hint. Closes the "a gamepad cannot press the sheet's buttons" item. Unreal code not compiled.
 - Run: Godot `185 tests, 0 failed assertions` (strings); generators up to date.
+
+### 2026-10-31 (afternoon) — Money on the character sheet
+
+- `FWowProgress::Money` (replicated to the owner with the sheet): the money as last read from the backend; the sheet shows it (string sheet.money), nothing for a guest or before the first read. Closes "the money is not shown in the game yet". Unreal code not compiled.
+- Run: Godot `185 tests, 0 failed assertions`; generators up to date.

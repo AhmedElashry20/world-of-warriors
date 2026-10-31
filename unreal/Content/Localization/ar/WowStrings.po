@@ -539,6 +539,10 @@ msgctxt "WowStrings,sheet.pad_hint"
 msgid "Gamepad: up/down choose, right raises it"
 msgstr "يد التحكم: فوق/تحت للاختيار، يمين للرفع"
 
+msgctxt "WowStrings,sheet.money"
+msgid "Money"
+msgstr "المال"
+
 msgctxt "WowStrings,sheet.day"
 msgid "Day {day}"
 msgstr "اليوم {day}"
