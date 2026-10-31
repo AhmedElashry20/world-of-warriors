@@ -7672,3 +7672,19 @@ Known defects:
 Next:
 - Port the gear levels, syringe and pills to the Unreal rules (Wow:: Loadout) with tests.
 - Then the owner's other asks: natural gunshot and spent-case sounds; the overnight tracer round.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
+### Nov 1 — NIMR's merged mesh measured on the owner's phone
+
+- **With his OK, on his Tecno phone:** a measuring APK (the tools kept, its own start arguments: Riyadh, 10 against 10, `--wow-cost-probe`). His settings were saved and put back after (MD5 1530c8…, the same), and the normal APK was installed again.
+- **`tools/cost_probe.gd`** now also keeps its lines in `user://cost_probe.txt`; a phone's log may not show prints.
+- **Merged NIMR (as the game is now) against the file's 23 parts** (`perf_off "nimr_parts"`), taken in turn, 3 rounds:
+
+  | Round | Merged: fps, process | File's parts: fps, process |
+  |---|---|---|
+  | 1 | 16.5, 36.4 ms | 15.1, 41.3 ms |
+  | 2 | 13.3, 38.9 ms | 12.3, 47.7 ms |
+  | 3 | 8.4, 53.0 ms | 8.3, 67.4 ms |
+
+- **Reading:** the processing a frame is 12-21% less with the merged mesh in every round. The phone grew hotter round by round and slowed both alike (16 → 8 fps); a 10-against-10 match is still well under 30 fps on it.
+- Unit 189.
