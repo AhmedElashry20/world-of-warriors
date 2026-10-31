@@ -7553,3 +7553,20 @@ Unreal code not compiled.
 - **Run:**
   - Godot unit `199 tests, 0 failed assertions`;
   - city and net checks: 0 failed.
+
+### Nov 1 — Unreal 4.27.2: the owner's engine (two passes, not compiled here)
+
+- **Pass 1** (commit f4a01ed): the project, build files, render settings and editor Python tools; see docs/DECISIONS.md and unreal/README.md, "First run on the owner's Mac".
+- **Pass 2, a read of all 17,400 lines of glue for what 4.27 lacks:**
+  - `SetVariablePosition` (5.1's large-world Niagara positions, 4 uses) becomes `WowSetNiagaraPosition` (WowCompat.h: `SetVariableVec3` on 4.27);
+  - a `double` shown to Blueprints (`AWowGameState::PlaneStart`) is now replicated only;
+  - `FMath::Max(0.0, -GetVelocity().Z)` mixed double and float (4.27's vectors are float): cast.
+- **Checked and fine on 4.27:**
+  - every engine header included;
+  - Blueprint functions: none take a double;
+  - the other `FMath` calls with double literals: their members are doubles;
+  - the `.Length()` and `.Dot()` calls are the rules' `Wow::Vec3`. One was wrongly changed to `FVector::DotProduct` and put back.
+- **Run:**
+  - `sh unreal/RulesTests/run.sh`: `218 tests, 14024 checks, 0 failed`;
+  - `gen_balance_asset --check` and `make_data --check`: up to date.
+- **The owner:** build on the Mac (unreal/README.md) and send the log of the first error.

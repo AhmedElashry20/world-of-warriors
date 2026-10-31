@@ -1,4 +1,5 @@
 #include "Fx/WowFxSubsystem.h"
+#include "WowCompat.h"
 
 #include "Audio/WowSoundSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
@@ -324,8 +325,8 @@ void UWowFxSubsystem::Tick(float DeltaTime)
 			T.Beam.Reset();
 			continue;
 		}
-		Beam->SetVariablePosition(PHead, WowConvert::ToUnreal(Head));
-		Beam->SetVariablePosition(PTail, WowConvert::ToUnreal(Tail));
+		WowSetNiagaraPosition(Beam, PHead, WowConvert::ToUnreal(Head));
+		WowSetNiagaraPosition(Beam, PTail, WowConvert::ToUnreal(Tail));
 	}
 }
 
@@ -482,8 +483,8 @@ void UWowFxSubsystem::Volley(const AWowCharacter* Shooter, const FVector& From, 
 						FVector(1.f), false, false);
 					if (Beam)
 					{
-						Beam->SetVariablePosition(PHead, WowConvert::ToUnreal(Head));
-						Beam->SetVariablePosition(PTail, WowConvert::ToUnreal(Tail));
+						WowSetNiagaraPosition(Beam, PHead, WowConvert::ToUnreal(Head));
+						WowSetNiagaraPosition(Beam, PTail, WowConvert::ToUnreal(Tail));
 						Beam->Activate(true);
 					}
 					T.Beam = Beam;
