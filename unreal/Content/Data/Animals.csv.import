@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://qnphk7i5lvqx"
+
+[deps]
+
+files=["res://unreal/Content/Data/Animals.Health.translation", "res://unreal/Content/Data/Animals.WalkSpeed.translation", "res://unreal/Content/Data/Animals.RunSpeed.translation", "res://unreal/Content/Data/Animals.SenseRange.translation", "res://unreal/Content/Data/Animals.CrouchSense.translation", "res://unreal/Content/Data/Animals.ProneSense.translation", "res://unreal/Content/Data/Animals.HearShot.translation", "res://unreal/Content/Data/Animals.FleeSeconds.translation", "res://unreal/Content/Data/Animals.Roam.translation", "res://unreal/Content/Data/Animals.BodyHeight.translation", "res://unreal/Content/Data/Animals.BodyLength.translation", "res://unreal/Content/Data/Animals.BodyRadius.translation", "res://unreal/Content/Data/Animals.HeadForward.translation", "res://unreal/Content/Data/Animals.HeadHeight.translation", "res://unreal/Content/Data/Animals.HeadRadius.translation", "res://unreal/Content/Data/Animals.MeatItem.translation", "res://unreal/Content/Data/Animals.Meat.translation", "res://unreal/Content/Data/Animals.RespawnSeconds.translation"]
+
+source_file="res://unreal/Content/Data/Animals.csv"
+dest_files=["res://unreal/Content/Data/Animals.Health.translation", "res://unreal/Content/Data/Animals.WalkSpeed.translation", "res://unreal/Content/Data/Animals.RunSpeed.translation", "res://unreal/Content/Data/Animals.SenseRange.translation", "res://unreal/Content/Data/Animals.CrouchSense.translation", "res://unreal/Content/Data/Animals.ProneSense.translation", "res://unreal/Content/Data/Animals.HearShot.translation", "res://unreal/Content/Data/Animals.FleeSeconds.translation", "res://unreal/Content/Data/Animals.Roam.translation", "res://unreal/Content/Data/Animals.BodyHeight.translation", "res://unreal/Content/Data/Animals.BodyLength.translation", "res://unreal/Content/Data/Animals.BodyRadius.translation", "res://unreal/Content/Data/Animals.HeadForward.translation", "res://unreal/Content/Data/Animals.HeadHeight.translation", "res://unreal/Content/Data/Animals.HeadRadius.translation", "res://unreal/Content/Data/Animals.MeatItem.translation", "res://unreal/Content/Data/Animals.Meat.translation", "res://unreal/Content/Data/Animals.RespawnSeconds.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

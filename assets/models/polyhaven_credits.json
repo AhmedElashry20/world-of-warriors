@@ -29,6 +29,17 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/WoodenTable_02"
   },
+  "aerial_asphalt_01": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Aerial Asphalt 01",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/aerial_asphalt_01"
+  },
   "ammo_box": {
     "authors": [
       "DanKit"
@@ -70,6 +81,17 @@
     "polycount": 3760,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/brass_pot_01"
+  },
+  "broken_wall": {
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Broken Wall",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/broken_wall"
   },
   "brown_mud_dry": {
     "authors": [
@@ -205,6 +227,18 @@
     "polycount": null,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/corrugated_iron"
+  },
+  "cracked_concrete_wall": {
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Cracked Concrete Wall",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/cracked_concrete_wall"
   },
   "dead_quiver_trunk": {
     "authors": [
@@ -474,6 +508,18 @@
     "resolution": "1k",
     "source": "https://polyhaven.com/a/quiver_tree_01"
   },
+  "rock_face_03": {
+    "authors": [
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Rock Face 03",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/rock_face_03"
+  },
   "rogland_clear_night": {
     "authors": [
       "Greg Zaal"
@@ -537,6 +583,18 @@
     "polycount": 4404,
     "resolution": "1k",
     "source": "https://polyhaven.com/a/utility_box_01"
+  },
+  "weathered_brown_planks": {
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "kind": "texture",
+    "license": "CC0 1.0",
+    "name": "Weathered Brown Planks",
+    "polycount": null,
+    "resolution": "2k",
+    "source": "https://polyhaven.com/a/weathered_brown_planks"
   },
   "wild_rooibos_bush": {
     "authors": [

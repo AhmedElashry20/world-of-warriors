@@ -193,3 +193,20 @@ The Unreal project brings in no sound of its own. `unreal/Tools/import_sounds.py
 editor, imports the same files listed above from `assets/audio/{weapons,footsteps,world}` (same
 licences; the CC-BY 3.0 footsteps keep their credit in CREDITS.md) into `/Game/Audio/` and fills
 `/Game/Audio/WowSoundSet`.
+
+## Poly Haven textures (CC0 1.0), downloaded 2026-10-31 (owner-approved)
+
+Fetched with `tools/assets/fetch_polyhaven.py --textures 2k` (MD5-checked; credits in
+`assets/models/polyhaven_credits.json` and CREDITS.md). Import settings set by
+`tools/assets/fix_texture_imports.py` (VRAM-compressed, mipmaps, normal maps flagged), which also
+fixed earlier sets that had been imported lossless without mipmaps.
+
+| Folder | Asset | Authors | Source | Used by |
+|---|---|---|---|---|
+| `assets/textures/aerial_asphalt_01` | Aerial Asphalt 01 (30 m scan) | Rob Tuytel | https://polyhaven.com/a/aerial_asphalt_01 | city roads (`city_map.gd` `_streets`) |
+| `assets/textures/cracked_concrete_wall` | Cracked Concrete Wall | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/cracked_concrete_wall | not yet (war damage) |
+| `assets/textures/broken_wall` | Broken Wall | Rob Tuytel | https://polyhaven.com/a/broken_wall | not yet (war damage) |
+| `assets/textures/rock_face_03` | Rock Face 03 | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 | not yet (cliffs) |
+| `assets/textures/weathered_brown_planks` | Weathered Brown Planks | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/weathered_brown_planks | not yet (doors, shacks) |
+
+The same files serve the Unreal project later (CC0 imports into any engine).

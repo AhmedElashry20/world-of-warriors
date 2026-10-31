@@ -2659,7 +2659,8 @@ func _walls() -> void:
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
 	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35)
-	var road := MapKit.ground("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42), 0.3, 0.7, Color(0.12, 0.11, 0.1))
+	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
+	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
