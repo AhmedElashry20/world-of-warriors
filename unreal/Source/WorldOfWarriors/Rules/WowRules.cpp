@@ -384,7 +384,8 @@ void Needs::Tick(Character& C, double GameHours, double Activity, double Hour, b
 	}
 	const double K = GameHours * Activity * (bSleeping ? B.SleepNeedsRate : 1.0);
 	C.Hunger = std::max(0.0, C.Hunger - B.FoodPerGameHour * K);
-	const double Dry = std::isfinite(ThirstScale) ? Clamp(ThirstScale, 1.0, 3.0) : 1.0;
+	// Half (the cool of rain) to three times (a sandstorm); no number or none at all: as it is.
+	const double Dry = std::isfinite(ThirstScale) && ThirstScale > 0.0 ? Clamp(ThirstScale, 0.5, 3.0) : 1.0;
 	C.Thirst = std::max(0.0, C.Thirst - WaterRate(Hour, B) * K * Dry);
 }
 

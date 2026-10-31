@@ -310,8 +310,8 @@ void UWowVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// (Asleep, they were ticked above at the sleep rate.)
 		if (!bSleeping)
 		{
-			// Dust and a sandstorm dry a body out (Wow::Weather::ThirstFactor).
-			const double Dry = Wow::Weather::ThirstFactor(AWowGameState::SkyIn(GetWorld(), B).Dust, B);
+			// Dust and a sandstorm dry a body out, the cool of rain less (Wow::Weather::ThirstIn).
+			const double Dry = Wow::Weather::ThirstIn(AWowGameState::SkyIn(GetWorld(), B), B);
 			Wow::Needs::Tick(Sheet, Wow::Life::GameHours(DeltaTime, B), Activity, GameHour(), false, B, Dry);
 		}
 		// A job's deadline.

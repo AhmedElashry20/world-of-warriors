@@ -390,6 +390,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
 	float WeatherStormFog = 0.06f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherRainChance = 0.06f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherRainSight = 0.65f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherRainThirst = 0.75f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherRainFog = 0.03f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherRainHearing = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherWetTime = 300.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rain")
+	float WeatherDryTime = 1200.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wounds")
 	float WoundArmDamage = 0.8f;
 
@@ -458,4 +479,37 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sun")
 	float SunMoonHeight = 25.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewSwayPerDegSec = 0.012f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewSwayMax = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewBobM = 0.012f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewStrideM = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewStepRoll = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewStrafeRoll = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewBreathDeg = 0.06f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewBreathTiredDeg = 0.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewBreathRestHz = 0.22f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewBreathTiredHz = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	float ViewSprintTilt = 22.0f;
 };

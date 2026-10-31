@@ -14,8 +14,10 @@
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
 #include "Fx/WowFxSet.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -139,16 +141,24 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 	const Wow::Balance& B = Me ? Me->Rules() : Defaults;
 	const Wow::Vec2 W = AWowGameState::WindIn(World, B);
 	Wind = WowConvert::DirToUnreal(Wow::Vec3{W.X, 0.0, W.Y});
-	// The dust as shown, eased toward the sky's (a forced change or a late join does not snap the view).
-	const double Dust = AWowGameState::SkyIn(World, B).Dust;
-	const double Eased = ShownDust < 0.0 || FMath::Abs(Dust - ShownDust) < 0.002
-		? Dust
-		: FMath::FInterpConstantTo(ShownDust, Dust, static_cast<double>(DeltaTime), 0.2);
-	const bool bDustMoved = Eased != ShownDust;
-	ShownDust = Eased;
+	// The dust and the rain as shown, eased toward the sky's (a forced change or a late join does
+	// not snap the view).
+	const Wow::Weather::Sky Sky = AWowGameState::SkyIn(World, B);
+	const auto Ease = [DeltaTime](double Shown, double To, double PerSec) {
+		return Shown < 0.0 || FMath::Abs(To - Shown) < 0.002 ? To : FMath::FInterpConstantTo(Shown, To, static_cast<double>(DeltaTime), PerSec);
+	};
+	ShownDust = Ease(ShownDust, Sky.Dust, 0.2);
+	ShownRain = Ease(ShownRain, Sky.Rain, 0.2);
+	ShownWet = Ease(ShownWet, Sky.Wet, 0.05);
+	Wow::Weather::Sky Shown = Sky;
+	Shown.Dust = ShownDust;
+	Shown.Rain = ShownRain;
+	Shown.Wet = ShownWet;
+	StepRain(DeltaTime, Shown);
 	if (const AWowGameState* GS = World->GetGameState<AWowGameState>(); GS && GS->bWorld)
 	{
-		StepSun(*GS, B, ShownDust);
+		// Rain clouds dim the sun as dust does.
+		StepSun(*GS, B, FMath::Max(ShownDust, 0.8 * ShownRain));
 	}
 	// The map's fog: found once (looked for again every few seconds while there is none).
 	if (!Fog.IsValid())
@@ -165,7 +175,7 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 			{
 				Fog = F;
 				ClearFog = F->FogDensity;
-				F->SetFogDensity(static_cast<float>(Wow::Weather::FogDensity(ShownDust, ClearFog, B)));
+				ShownFog = -1.0;
 				break;
 			}
 		}
@@ -174,10 +184,61 @@ void UWowFxSubsystem::StepAir(float DeltaTime)
 			return;
 		}
 	}
-	if (bDustMoved)
+	const double Density = Wow::Weather::FogIn(Shown, ClearFog, B);
+	if (Density != ShownFog)
 	{
-		Fog->SetFogDensity(static_cast<float>(Wow::Weather::FogDensity(ShownDust, ClearFog, B)));
+		ShownFog = Density;
+		Fog->SetFogDensity(static_cast<float>(Density));
 	}
+}
+
+void UWowFxSubsystem::StepRain(float DeltaTime, const Wow::Weather::Sky& Sky)
+{
+	UWorld* World = GetWorld();
+	if (Set && Set->Weather)
+	{
+		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Wet"), static_cast<float>(Sky.Wet));
+		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Rain"), static_cast<float>(Sky.Rain));
+		UKismetMaterialLibrary::SetScalarParameterValue(World, Set->Weather, TEXT("Dust"), static_cast<float>(Sky.Dust));
+	}
+	if (!Set || !Set->Rain)
+	{
+		return;
+	}
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const APlayerCameraManager* Cam = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	if (!Cam)
+	{
+		return;
+	}
+	UNiagaraComponent* R = RainNow.Get();
+	if (Sky.Rain < 0.01)
+	{
+		if (R && R->IsActive())
+		{
+			R->Deactivate();  // the streaks in the air fall out
+		}
+		return;
+	}
+	if (!R)
+	{
+		R = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Set->Rain, Cam->GetCameraLocation(), FRotator::ZeroRotator, FVector::OneVector,
+			false, true, ENCPoolMethod::None);
+		RainNow = R;
+		if (!R)
+		{
+			return;
+		}
+	}
+	else if (!R->IsActive())
+	{
+		R->Activate();
+	}
+	// Round the eye (the system spawns in a box about it and its streaks collide with the depth:
+	// none under a roof); slanted by the wind.
+	R->SetWorldLocation(Cam->GetCameraLocation());
+	R->SetVariableFloat(TEXT("Rate"), RainMostPerSec * static_cast<float>(Sky.Rain));
+	R->SetVariableVec3(TEXT("Wind"), Wind * 100.0);
 }
 
 void UWowFxSubsystem::StepSun(const AWowGameState& GS, const Wow::Balance& B, double Dust)

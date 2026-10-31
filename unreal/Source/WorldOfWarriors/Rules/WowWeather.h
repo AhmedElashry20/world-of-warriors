@@ -24,10 +24,11 @@
 namespace Wow::Weather
 {
 
-enum class Kind : int { Clear, Dusty, Storm };
+enum class Kind : int { Clear, Dusty, Storm, Rain };
 const char* KindName(Kind K);
 
-// The period's weather (Seed 0: always clear).
+// The period's weather (Seed 0: always clear). Rain comes out of the clear share, so the storms and
+// the dust of a seed are where they always were.
 Kind KindOf(uint32_t Seed, int64_t Period, const Balance& B);
 double DustOf(Kind K, const Balance& B);
 
@@ -37,6 +38,8 @@ struct Sky
 	Kind Was = Kind::Clear;    // the period before (still blending in its first WeatherBlend seconds)
 	Kind Next = Kind::Clear;   // the period after
 	double Dust = 0.0;         // 0 .. 1
+	double Rain = 0.0;         // 0 .. 1 (how hard it rains: blended as the dust)
+	double Wet = 0.0;          // 0 .. 1 (how wet the ground is: soaks in the rain, dries after)
 	double NextIn = 0.0;       // seconds until the next period
 };
 Sky At(double Seconds, uint32_t Seed, const Balance& B);
@@ -66,6 +69,18 @@ struct SunAt
 	double SunElevation = 0.0;  // the sun itself (below the horizon at night)
 };
 SunAt Sun(double Hour, double Dust, const Balance& B);
+
+// The whole sky's air together (dust and rain): the sight left, thirst's rate, the fog's density
+// (the thicker of the dust's and the rain's), the share of footsteps heard.
+double SightIn(const Sky& S, const Balance& B);
+double ThirstIn(const Sky& S, const Balance& B);
+double FogIn(const Sky& S, double ClearDensity, const Balance& B);
+double HearingIn(const Sky& S, const Balance& B);
+// The rain of a kind (1 for rain, else 0).
+double RainOf(Kind K);
+// A sky that is always `K` (the development option -WowWeather=): no blending, the ground as wet as
+// the weather leaves it.
+Sky Held(Kind K, const Balance& B);
 
 } // namespace Wow::Weather
 

@@ -195,8 +195,11 @@ void AWowBotController::Tick(float DeltaSeconds)
 	const UWowVitalsComponent* V = Me->GetVitals();
 	const double HealthShare = V && V->GetMaxHealth() > 0.f ? V->GetHealth() / V->GetMaxHealth() : 1.0;
 	const FWorldSight Sight(GetWorld(), Me);
-	// Dust and a sandstorm shorten its sight as they do a player's (the same clock-made sky).
-	Brain->SightScale = Wow::Weather::SightFactor(AWowGameState::SkyIn(GetWorld(), Me->Rules()).Dust, Me->Rules());
+	// Dust, a sandstorm and rain shorten its sight as they do a player's (the same clock-made sky);
+	// the rain's noise covers footsteps.
+	const Wow::Weather::Sky Sky = AWowGameState::SkyIn(GetWorld(), Me->Rules());
+	Brain->SightScale = Wow::Weather::SightIn(Sky, Me->Rules());
+	Brain->HearScale = Wow::Weather::HearingIn(Sky, Me->Rules());
 	// Life mode's world has its hours (the sun follows them): at night it sees less.
 	if (const AWowGameState* Clock = GetWorld()->GetGameState<AWowGameState>(); Clock && Clock->bWorld)
 	{

@@ -33,6 +33,8 @@ const char* KindName(Kind K)
 		return "dusty";
 	case Kind::Storm:
 		return "storm";
+	case Kind::Rain:
+		return "rain";
 	case Kind::Clear:
 	default:
 		return "clear";
@@ -48,11 +50,32 @@ Kind KindOf(uint32_t Seed, int64_t Period, const Balance& B)
 	const double H = WeatherHash01(Seed, Period);
 	const double Storm = Math::Clamp(B.WeatherStormChance, 0.0, 1.0);
 	const double Dusty = Math::Clamp(B.WeatherDustyChance, 0.0, 1.0 - Storm);
+	const double Rain = Math::Clamp(B.WeatherRainChance, 0.0, 1.0 - Storm - Dusty);
 	if (H < Storm)
 	{
 		return Kind::Storm;
 	}
-	return H < Storm + Dusty ? Kind::Dusty : Kind::Clear;
+	if (H < Storm + Dusty)
+	{
+		return Kind::Dusty;
+	}
+	return H < Storm + Dusty + Rain ? Kind::Rain : Kind::Clear;
+}
+
+double RainOf(Kind K)
+{
+	return K == Kind::Rain ? 1.0 : 0.0;
+}
+
+Sky Held(Kind K, const Balance& B)
+{
+	Sky S;
+	S.Now = S.Was = S.Next = K;
+	S.Dust = DustOf(K, B);
+	S.Rain = RainOf(K);
+	S.Wet = S.Rain;
+	S.NextIn = std::max(60.0, B.WeatherPeriod);
+	return S;
 }
 
 double DustOf(Kind K, const Balance& B)
@@ -91,7 +114,23 @@ Sky At(double Seconds, uint32_t Seed, const Balance& B)
 	S.Next = KindOf(Seed, Period + 1, B);
 	S.NextIn = Length - Into;
 	const double Blend = std::min(std::max(1.0, B.WeatherBlend), Length);
-	S.Dust = Math::Lerp(DustOf(S.Was, B), DustOf(S.Now, B), Smooth(Into / Blend));
+	const double Mix = Smooth(Into / Blend);
+	S.Dust = Math::Lerp(DustOf(S.Was, B), DustOf(S.Now, B), Mix);
+	S.Rain = Math::Lerp(RainOf(S.Was), RainOf(S.Now), Mix);
+	// The ground: soaking while it rains (from as wet as the period before left it), drying after.
+	// The drying is held to one period, so only the period before matters.
+	const double WetTime = std::max(1.0, B.WeatherWetTime);
+	const double DryTime = Math::Clamp(B.WeatherDryTime, 1.0, std::max(1.0, Length - Blend * 0.5));
+	if (S.Now == Kind::Rain)
+	{
+		const double Carried = S.Was == Kind::Rain ? 1.0 : 0.0;
+		S.Wet = std::min(1.0, Carried + Into / WetTime);
+	}
+	else if (S.Was == Kind::Rain)
+	{
+		// The rain fades over the blend: the drying starts as it stops.
+		S.Wet = std::max(0.0, 1.0 - std::max(0.0, Into - Blend * 0.5) / DryTime);
+	}
 	return S;
 }
 
@@ -121,6 +160,31 @@ double FogDensity(double Dust, double ClearDensity, const Balance& B)
 {
 	const double Clear = std::isfinite(ClearDensity) ? std::max(0.0, ClearDensity) : 0.0;
 	return Math::Lerp(Clear, std::max(Clear, B.WeatherStormFog), Math::Clamp(Dust, 0.0, 1.0));
+}
+
+double SightIn(const Sky& S, const Balance& B)
+{
+	const double R = Math::Clamp(S.Rain, 0.0, 1.0);
+	return SightFactor(S.Dust, B) * Math::Lerp(1.0, Math::Clamp(B.WeatherRainSight, 0.0, 1.0), R);
+}
+
+double ThirstIn(const Sky& S, const Balance& B)
+{
+	const double R = Math::Clamp(S.Rain, 0.0, 1.0);
+	return ThirstFactor(S.Dust, B) * Math::Lerp(1.0, Math::Clamp(B.WeatherRainThirst, 0.1, 1.0), R);
+}
+
+double FogIn(const Sky& S, double ClearDensity, const Balance& B)
+{
+	const double Dust = FogDensity(S.Dust, ClearDensity, B);
+	const double Clear = std::isfinite(ClearDensity) ? std::max(0.0, ClearDensity) : 0.0;
+	const double Rain = Math::Lerp(Clear, std::max(Clear, B.WeatherRainFog), Math::Clamp(S.Rain, 0.0, 1.0));
+	return std::max(Dust, Rain);
+}
+
+double HearingIn(const Sky& S, const Balance& B)
+{
+	return Math::Lerp(1.0, Math::Clamp(B.WeatherRainHearing, 0.0, 1.0), Math::Clamp(S.Rain, 0.0, 1.0));
 }
 
 SunAt Sun(double Hour, double Dust, const Balance& B)

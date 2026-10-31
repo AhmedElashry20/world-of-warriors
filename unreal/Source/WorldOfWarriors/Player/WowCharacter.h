@@ -12,7 +12,9 @@
 
 #include "WowCharacter.generated.h"
 
+class APlayerController;
 class UCameraComponent;
+class USkeletalMeshComponent;
 class UWowBalanceAsset;
 class UWowVitalsComponent;
 class UWowWeaponComponent;
@@ -97,6 +99,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
 	TObjectPtr<UWowWeaponComponent> Weapon;
 
+	// The first-person arms and weapon (the art sets the mesh: licensed arms, docs/ASSETS.md): on
+	// the camera, seen only by the owner, moved each frame by the view's feel (Wow::View::Hands).
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<USkeletalMeshComponent> Arms;
+
+	// Where the arms rest in front of the eye (cm, degrees), before the feel moves them.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	FVector ArmsRest = FVector(0.f, 0.f, -12.f);
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	FRotator ArmsRestRotation = FRotator::ZeroRotator;
+
 	// The tuning; none: the rules' defaults.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
 	TObjectPtr<UWowBalanceAsset> Balance;
@@ -127,6 +140,12 @@ private:
 	void UpdateView(float DeltaSeconds);
 	Wow::View::Kick ViewKick;
 	uint32 SeenShots = 0;
+	// The feel: the hands' sway, bob and sprint pose, the camera's roll, the aimed breath.
+	Wow::View::Hands ViewHands;
+	FRotator LastLook = FRotator::ZeroRotator;
+	bool bHasLastLook = false;
+	FVector2D LastBreath = FVector2D::ZeroVector;  // the breath's sway already in the look
+	void StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll);
 	static constexpr float BaseFov = 90.f;
 	static constexpr float EyeHeight = 72.f;  // cm over the capsule's centre: 1.62 m over the feet
 };

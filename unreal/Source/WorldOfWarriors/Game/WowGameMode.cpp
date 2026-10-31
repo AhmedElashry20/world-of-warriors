@@ -56,11 +56,11 @@ void AWowGameMode::InitGameState()
 	}
 	GS->WeatherSeed = WeatherSeed >= 0 ? WeatherSeed : FMath::RandRange(1, MAX_int32 - 1);
 #if !UE_BUILD_SHIPPING
-	// Development: -WowWeather=clear|dusty|storm holds that weather, to see it without waiting.
+	// Development: -WowWeather=clear|dusty|storm|rain holds that weather, to see it without waiting.
 	FString Forced;
 	if (FParse::Value(FCommandLine::Get(), TEXT("WowWeather="), Forced))
 	{
-		static const TCHAR* Kinds[] = {TEXT("clear"), TEXT("dusty"), TEXT("storm")};
+		static const TCHAR* Kinds[] = {TEXT("clear"), TEXT("dusty"), TEXT("storm"), TEXT("rain")};
 		for (int32 K = 0; K < UE_ARRAY_COUNT(Kinds); ++K)
 		{
 			if (Forced.Equals(Kinds[K], ESearchCase::IgnoreCase))

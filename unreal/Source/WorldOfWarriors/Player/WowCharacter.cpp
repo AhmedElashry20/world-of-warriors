@@ -32,6 +32,13 @@ AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
 	Camera->bUsePawnControlRotation = false;
 	Camera->SetFieldOfView(BaseFov);
 
+	Arms = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Arms"));
+	Arms->SetupAttachment(Camera);
+	Arms->SetOnlyOwnerSee(true);
+	Arms->SetCastShadow(false);
+	Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Arms->SetRelativeLocation(ArmsRest);
+
 	Vitals = CreateDefaultSubobject<UWowVitalsComponent>(TEXT("Vitals"));
 	Weapon = CreateDefaultSubobject<UWowWeaponComponent>(TEXT("Weapon"));
 }
@@ -273,11 +280,12 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	const Wow::Vec3 Side = Wow::Movement::LeanOffsetFor(0.0, Lean);
 	Camera->SetRelativeLocation(FVector(-Side.Z * 100.0, Side.X * 100.0, EyeHeight + Side.Y * 100.0));
 
-	const APlayerController* PC = Cast<APlayerController>(GetController());
+	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC || !PC->IsLocalController())
 	{
 		// Seen from outside (or a bot): the camera just follows the look (replicated aim on proxies).
 		Camera->SetWorldRotation(GetBaseAimRotation());
+		bHasLastLook = false;
 		return;
 	}
 	const Wow::WeaponData* Data = Weapon ? Weapon->HeldData() : nullptr;
@@ -292,6 +300,8 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	}
 	SeenShots = Shots;
 	ViewKick.Step(DeltaSeconds);
+	double FeelRoll = 0.0;
+	StepFeel(PC, DeltaSeconds, Ads, FeelRoll);
 
 	// Rules -> Unreal: pitch up is up in both; a positive rules yaw turns left, Unreal's right.
 	// Unreal roll: positive banks the right side down, as the rules' (to confirm on first run).
@@ -300,9 +310,60 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	FRotator View = GetControlRotation();
 	View.Pitch += static_cast<float>(Recoil.X + Kick.X);
 	View.Yaw -= static_cast<float>(Recoil.Y + Kick.Y);
-	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z);
+	View.Roll = static_cast<float>(Wow::View::LeanRoll(Lean) + Kick.Z + FeelRoll);
 	Camera->SetWorldRotation(View);
 	Camera->SetFieldOfView(Data ? static_cast<float>(Wow::View::Fov(BaseFov, *Data, Ads)) : BaseFov);
+}
+
+void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll)
+{
+	OutRoll = 0.0;
+	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
+	// The look's own turn this frame (the player's mouse or stick): the control rotation since the
+	// last frame, after the breath was added to it.
+	const FRotator Look = PC->GetControlRotation();
+	Wow::View::HandsIn In;
+	In.Dt = DeltaSeconds;
+	if (bHasLastLook)
+	{
+		In.LookPitch = FRotator::NormalizeAxis(Look.Pitch - LastLook.Pitch);
+		In.LookYaw = -FRotator::NormalizeAxis(Look.Yaw - LastLook.Yaw);  // rules: left positive
+	}
+	const FVector Vel = GetVelocity();
+	In.Speed = Vel.Size2D() / 100.0;
+	In.Strafe = In.Speed > 0.1 ? FVector::DotProduct(Vel.GetSafeNormal2D(), GetActorRightVector()) : 0.0;
+	In.bGrounded = !Move || Move->IsMovingOnGround();
+	In.bSprinting = Move && Move->bWantsToSprint && Move->CanSprintNow();
+	In.bCrouched = bIsCrouched;
+	In.Ads = IsAlive() && !HandsBusy() ? Ads : 0.0;
+	if (Vitals && Vitals->GetMaxStamina() > 0.f)
+	{
+		In.StaminaShare = Vitals->GetStamina() / Vitals->GetMaxStamina();
+		In.Fatigue = Vitals->GetFatigue();
+	}
+	const double BreathPitchWas = LastBreath.X;
+	const double BreathYawWas = LastBreath.Y;
+	const Wow::View::HandsOut Out = ViewHands.Step(In, CachedRules);
+	// The aimed breath moves the look itself, by its change since the last frame (the player's
+	// own aim, sent as any look: the server never adds it).
+	FRotator Breathed = Look;
+	if (IsAlive())
+	{
+		Breathed.Pitch = FMath::ClampAngle(Breathed.Pitch + static_cast<float>(Out.BreathPitch - BreathPitchWas), -89.f, 89.f);
+		Breathed.Yaw -= static_cast<float>(Out.BreathYaw - BreathYawWas);
+		PC->SetControlRotation(Breathed);
+	}
+	LastBreath = FVector2D(Out.BreathPitch, Out.BreathYaw);
+	LastLook = Breathed;
+	bHasLastLook = true;
+	OutRoll = Out.CameraRoll;
+	if (Arms)
+	{
+		// Rules view space (x right, y up, z back) -> the camera's (x forward, y right, z up), cm.
+		const FVector Offset(-Out.Offset.Z * 100.0, Out.Offset.X * 100.0, Out.Offset.Y * 100.0);
+		const FRotator Turn(static_cast<float>(Out.Angles.X), static_cast<float>(-Out.Angles.Y), static_cast<float>(Out.Angles.Z));
+		Arms->SetRelativeLocationAndRotation(ArmsRest + Offset, ArmsRestRotation + Turn);
+	}
 }
 
 void AWowCharacter::Die()

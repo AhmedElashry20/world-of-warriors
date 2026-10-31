@@ -128,6 +128,13 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.WeatherStormWind = static_cast<double>(WeatherStormWind);
 	B.WeatherStormThirst = static_cast<double>(WeatherStormThirst);
 	B.WeatherStormFog = static_cast<double>(WeatherStormFog);
+	B.WeatherRainChance = static_cast<double>(WeatherRainChance);
+	B.WeatherRainSight = static_cast<double>(WeatherRainSight);
+	B.WeatherRainThirst = static_cast<double>(WeatherRainThirst);
+	B.WeatherRainFog = static_cast<double>(WeatherRainFog);
+	B.WeatherRainHearing = static_cast<double>(WeatherRainHearing);
+	B.WeatherWetTime = static_cast<double>(WeatherWetTime);
+	B.WeatherDryTime = static_cast<double>(WeatherDryTime);
 	B.WoundArmDamage = static_cast<double>(WoundArmDamage);
 	B.WoundLegDamage = static_cast<double>(WoundLegDamage);
 	B.BleedFrom = static_cast<double>(BleedFrom);
@@ -151,5 +158,16 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.SunFullAbove = static_cast<double>(SunFullAbove);
 	B.SunNightLight = static_cast<double>(SunNightLight);
 	B.SunMoonHeight = static_cast<double>(SunMoonHeight);
+	B.ViewSwayPerDegSec = static_cast<double>(ViewSwayPerDegSec);
+	B.ViewSwayMax = static_cast<double>(ViewSwayMax);
+	B.ViewBobM = static_cast<double>(ViewBobM);
+	B.ViewStrideM = static_cast<double>(ViewStrideM);
+	B.ViewStepRoll = static_cast<double>(ViewStepRoll);
+	B.ViewStrafeRoll = static_cast<double>(ViewStrafeRoll);
+	B.ViewBreathDeg = static_cast<double>(ViewBreathDeg);
+	B.ViewBreathTiredDeg = static_cast<double>(ViewBreathTiredDeg);
+	B.ViewBreathRestHz = static_cast<double>(ViewBreathRestHz);
+	B.ViewBreathTiredHz = static_cast<double>(ViewBreathTiredHz);
+	B.ViewSprintTilt = static_cast<double>(ViewSprintTilt);
 	return B;
 }

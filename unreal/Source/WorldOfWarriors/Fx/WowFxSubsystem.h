@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowFx.h"
+#include "Rules/WowWeather.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Tickable.h"
 
@@ -53,6 +54,9 @@ private:
 	// Life mode: the map's sun (its first directional light) moved by the world's hour
 	// (Wow::Weather::Sun): day and night. The light must be Movable.
 	void StepSun(const class AWowGameState& GS, const Wow::Balance& B, double Dust);
+	// The rain round the camera (the set's Rain, its rate by the sky's rain) and the weather's
+	// parameters for the materials (the set's Weather: Wet, Rain, Dust).
+	void StepRain(float DeltaTime, const Wow::Weather::Sky& Sky);
 
 	UPROPERTY()
 	TObjectPtr<UWowFxSet> Set;
@@ -85,6 +89,11 @@ private:
 	float ClearFog = 0.f;
 	double FogLookLeft = 0.0;
 	double ShownDust = -1.0;  // (-1: none shown yet)
+	double ShownRain = -1.0;
+	double ShownWet = -1.0;
+	double ShownFog = -1.0;
+	TWeakObjectPtr<UNiagaraComponent> RainNow;
+	static constexpr float RainMostPerSec = 12000.f;  // streaks a second in the heaviest rain
 	TWeakObjectPtr<class ADirectionalLight> SunLight;
 	float SunIntensity = 0.f;
 	double SunYaw = 0.0;

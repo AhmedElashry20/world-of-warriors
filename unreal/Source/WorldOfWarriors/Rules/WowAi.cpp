@@ -158,7 +158,7 @@ Intent Brain::Think(double Dt, const Vec3& Me, const Vec3& Eye, double Yaw, doub
 			Best = &C;
 			BestD = D;
 		}
-		if (Heard == nullptr && D < StepsHeardWithin(C))
+		if (Heard == nullptr && D < StepsHeardWithin(C) * (std::isfinite(HearScale) ? Math::Clamp(HearScale, 0.0, 1.0) : 1.0))
 		{
 			Heard = &C;
 		}

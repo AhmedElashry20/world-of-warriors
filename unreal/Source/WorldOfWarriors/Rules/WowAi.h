@@ -107,7 +107,8 @@ public:
 	State Mode = State::Patrol;
 	double Morale = 1.0;
 	double Skill = 1.0;     // lower: slower reaction (easier enemies)
-	double SightScale = 1.0;  // the share of sight the air leaves (dust, a sandstorm)
+	double SightScale = 1.0;  // the share of sight the air leaves (dust, a sandstorm, rain)
+	double HearScale = 1.0;   // the share of footsteps' range heard (rain covers them)
 	// The patrol is the mode's objective (a flag, the hardpoint): run there while far.
 	bool bObjective = false;
 	static constexpr double HurryBeyond = 15.0;

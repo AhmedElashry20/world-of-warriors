@@ -168,6 +168,7 @@ hud.headwind,headwind
 hud.tailwind,tailwind
 hud.crosswind,crosswind
 weather.dusty,Dust in the air
+weather.rain,Rain: the ground is wet
 weather.storm,"Sandstorm: you see less, and so do they"
 weather.storm_coming,A sandstorm in {n} min
 hud.overloaded,Overloaded: you move slower

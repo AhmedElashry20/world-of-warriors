@@ -4,6 +4,7 @@
 #include "harness.h"
 
 #include <cmath>
+#include <limits>
 
 using namespace Wow;
 
@@ -89,4 +90,124 @@ TEST(view_fov_and_lean)
 	Near(View::LeanRoll(1.0), View::LeanRollMax, "full lean right: full roll", 1e-9);
 	Near(View::LeanRoll(-0.5), -View::LeanRollMax * 0.5, "half left: half the other way", 1e-9);
 	Near(View::LeanRoll(4.0), View::LeanRollMax, "clamped", 1e-9);
+}
+
+TEST(view_hands_sway_bob_breath)
+{
+	const Balance B;
+	// Standing still, rested, at the hip: almost nothing moves.
+	{
+		View::Hands H;
+		View::HandsOut O;
+		View::HandsIn In;
+		In.Dt = 1.0 / 60.0;
+		for (int I = 0; I < 120; ++I)
+		{
+			O = H.Step(In, B);
+		}
+		Check(O.Offset.Length() < 1e-9, "still: no bob");
+		Check(std::fabs(O.CameraRoll) < 1e-9, "still: no roll");
+		Check(O.BreathPitch == 0.0 && O.BreathYaw == 0.0, "at the hip the look carries no breath");
+	}
+	// A quick turn right: the hands lag to the left, then come back when the turn stops.
+	{
+		View::Hands H;
+		View::HandsIn In;
+		In.Dt = 1.0 / 60.0;
+		In.LookYaw = -3.0;  // 180 deg/s to the right
+		View::HandsOut O;
+		for (int I = 0; I < 30; ++I)
+		{
+			O = H.Step(In, B);
+		}
+		Check(O.Angles.Y > 1.0, "a turn right leaves the hands turned left");
+		Check(O.Angles.Y <= B.ViewSwayMax + 1e-9, "at most the sway's limit");
+		In.LookYaw = 0.0;
+		for (int I = 0; I < 60; ++I)
+		{
+			O = H.Step(In, B);
+		}
+		Check(std::fabs(O.Angles.Y) < 0.05, "the turn over: back in a second");
+	}
+	// Walking: the hands bob and the camera rolls a little, both within their sizes; less aimed.
+	{
+		View::Hands Hip;
+		View::Hands Aimed;
+		View::HandsIn In;
+		In.Dt = 1.0 / 60.0;
+		In.Speed = 4.0;
+		double HipMost = 0.0;
+		double AimMost = 0.0;
+		double RollMost = 0.0;
+		for (int I = 0; I < 240; ++I)
+		{
+			In.Ads = 0.0;
+			const View::HandsOut A = Hip.Step(In, B);
+			In.Ads = 1.0;
+			const View::HandsOut C = Aimed.Step(In, B);
+			if (I > 60)
+			{
+				HipMost = std::max(HipMost, A.Offset.Length());
+				AimMost = std::max(AimMost, C.Offset.Length());
+				RollMost = std::max(RollMost, std::fabs(A.CameraRoll));
+			}
+		}
+		Check(HipMost > B.ViewBobM * 0.5 && HipMost < B.ViewBobM * 1.5, "walking: a bob of about ViewBobM");
+		Check(AimMost < HipMost * 0.3, "aimed: the bob almost gone");
+		Check(RollMost > 0.0 && RollMost <= B.ViewStepRoll + 1e-9, "a small roll with the steps");
+	}
+	// Aimed: the breath sways the look, more when winded and tired, and faster.
+	{
+		const auto Sway = [&B](double Stamina, double Fatigue, int& Crossings) {
+			View::Hands H;
+			View::HandsIn In;
+			In.Dt = 1.0 / 60.0;
+			In.Ads = 1.0;
+			In.StaminaShare = Stamina;
+			In.Fatigue = Fatigue;
+			double Most = 0.0;
+			double Was = 0.0;
+			Crossings = 0;
+			for (int I = 0; I < 600; ++I)  // ten seconds
+			{
+				const View::HandsOut O = H.Step(In, B);
+				Most = std::max(Most, std::fabs(O.BreathPitch));
+				if (I > 0 && (O.BreathPitch > 0.0) != (Was > 0.0))
+				{
+					++Crossings;
+				}
+				Was = O.BreathPitch;
+			}
+			return Most;
+		};
+		int Calm = 0;
+		int Winded = 0;
+		const double Rested = Sway(1.0, 0.0, Calm);
+		const double Spent = Sway(0.0, 100.0, Winded);
+		Near(Rested, B.ViewBreathDeg, "rested: a sway of ViewBreathDeg", B.ViewBreathDeg * 0.05);
+		Near(Spent, B.ViewBreathTiredDeg, "winded: ViewBreathTiredDeg", B.ViewBreathTiredDeg * 0.05);
+		Check(Winded > Calm * 2, "winded: the breath comes faster");
+	}
+	// The sprint lowers the weapon; a stall or nonsense is safe.
+	{
+		View::Hands H;
+		View::HandsIn In;
+		In.Dt = 1.0 / 60.0;
+		In.Speed = 6.0;
+		In.bSprinting = true;
+		View::HandsOut O;
+		for (int I = 0; I < 60; ++I)
+		{
+			O = H.Step(In, B);
+		}
+		Check(O.Angles.Y > B.ViewSprintTilt * 0.9, "sprinting: the weapon turned in");
+		In.Dt = 5.0;
+		O = H.Step(In, B);
+		Check(O.Offset.Length() == 0.0 && O.Angles.Length() == 0.0, "a stall: from rest");
+		In.Dt = 1.0 / 60.0;
+		In.Speed = std::nan("");
+		In.LookYaw = std::numeric_limits<double>::infinity();
+		O = H.Step(In, B);
+		Check(std::isfinite(O.Offset.Length()) && std::isfinite(O.Angles.Length()) && std::isfinite(O.CameraRoll), "nonsense in, sane out");
+	}
 }

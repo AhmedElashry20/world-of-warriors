@@ -168,6 +168,7 @@ hud.headwind,headwind,عكس الريح
 hud.tailwind,tailwind,مع الريح
 hud.crosswind,crosswind,ريح جانبية
 weather.dusty,Dust in the air,غبار في الجو
+weather.rain,Rain: the ground is wet,مطر: الأرض مبلولة
 weather.storm,"Sandstorm: you see less, and so do they",عاصفة رملية: الرؤية قليلة عندك وعندهم
 weather.storm_coming,A sandstorm in {n} min,عاصفة رملية بعد {n} دقيقة
 hud.overloaded,Overloaded: you move slower,حمل زائد: حركتك أبطأ

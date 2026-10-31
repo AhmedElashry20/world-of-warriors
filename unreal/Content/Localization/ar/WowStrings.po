@@ -679,6 +679,10 @@ msgctxt "WowStrings,weather.dusty"
 msgid "Dust in the air"
 msgstr "غبار في الجو"
 
+msgctxt "WowStrings,weather.rain"
+msgid "Rain: the ground is wet"
+msgstr "مطر: الأرض مبلولة"
+
 msgctxt "WowStrings,weather.storm"
 msgid "Sandstorm: you see less, and so do they"
 msgstr "عاصفة رملية: الرؤية قليلة عندك وعندهم"

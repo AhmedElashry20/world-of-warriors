@@ -46,6 +46,7 @@ TEST(weather_shares_and_determinism)
 	Balance None = B;
 	None.WeatherStormChance = 0.0;
 	None.WeatherDustyChance = 0.0;
+	None.WeatherRainChance = 0.0;
 	bool bClear = true;
 	for (int64_t P = 0; P < 500; ++P)
 	{
@@ -171,7 +172,10 @@ TEST(weather_reaches_the_enemy_and_the_body)
 	Near(Storm.Hunger, Dry.Hunger, "but hunger is as before");
 	Character Odd = NewCharacter(DefaultAttributes(B), B);
 	Needs::Tick(Odd, 2.0, 1.0, 20.0, false, B, -4.0);
-	Near(Odd.Thirst, Dry.Thirst, "a scale under 1 never slows thirst");
+	Near(Odd.Thirst, Dry.Thirst, "a scale of no sense (under 0) counts as none");
+	Character Rainy = NewCharacter(DefaultAttributes(B), B);
+	Needs::Tick(Rainy, 2.0, 1.0, 20.0, false, B, ThirstIn(Held(Kind::Rain, B), B));
+	Near(100.0 - Rainy.Thirst, (100.0 - Dry.Thirst) * B.WeatherRainThirst, "rain: thirst slower");
 }
 
 TEST(weather_sun_across_the_day)
@@ -287,4 +291,89 @@ TEST(ballistics_path)
 	Check(Ballistics::MostStray(North, Vec2{17.0, 0.0}, 44.0, 3e-6, 400.0, 25.0) > 0.05, "a shotgun's stray at its range, in a gale");
 	Near(Ballistics::MostStray(North, Vec2{}, 0.0, 1e-6, 900.0, 100.0), 0.0, "no range: none");
 	Check(Ballistics::Path(Eye, Vec3{}, Gale, 300.0, 1e-6, 900.0, 100.0, 6).size() == 1, "no way: the eye only");
+}
+
+TEST(weather_rain)
+{
+	const Balance B;
+	// As often as the balance says, out of the clear share: the storms and the dust where they were.
+	Balance Dry = B;
+	Dry.WeatherRainChance = 0.0;
+	int Rains = 0;
+	bool bSame = true;
+	const int N = 40000;
+	for (int64_t P = 0; P < N; ++P)
+	{
+		const Kind K = KindOf(7, P, B);
+		Rains += K == Kind::Rain ? 1 : 0;
+		const Kind W = KindOf(7, P, Dry);
+		bSame = bSame && (K == Kind::Rain ? W == Kind::Clear : W == K);
+	}
+	Near(Rains / static_cast<double>(N), B.WeatherRainChance, "rain as often as the balance says", 0.01);
+	Check(bSame, "rain only where it was clear");
+	Check(std::string(KindName(Kind::Rain)) == "rain", "its name");
+
+	// A rain after a clear period: it comes in over the blend, the ground soaks, then dries after.
+	int64_t P = 1;
+	while (!(KindOf(7, P, B) == Kind::Rain && KindOf(7, P - 1, B) == Kind::Clear && KindOf(7, P + 1, B) != Kind::Rain) && P < 200000)
+	{
+		++P;
+	}
+	Check(P < 200000, "a lone rain found");
+	const double L = B.WeatherPeriod;
+	const double T0 = static_cast<double>(P) * L;
+	const Sky Start = At(T0 + 1.0, 7, B);
+	Check(Start.Rain < 0.05 && Start.Wet < 0.01, "a second in: hardly raining, dry ground");
+	const Sky Half = At(T0 + B.WeatherWetTime * 0.5, 7, B);
+	Check(Half.Rain > 0.99, "past the blend: full rain");
+	Near(Half.Wet, 0.5, "half the soaking time: half wet", 1e-6);
+	const Sky Late = At(T0 + L - 1.0, 7, B);
+	Check(Late.Wet == 1.0 && Late.Dust == 0.0, "late in the rain: soaked, no dust");
+	const Sky After = At(T0 + L + B.WeatherBlend * 0.5 + B.WeatherDryTime * 0.5, 7, B);
+	Check(After.Rain < 0.01, "the next period: stopped");
+	Near(After.Wet, 0.5, "half the drying time: half dry", 1e-6);
+	const Sky Long = At(T0 + 2.0 * L - 1.0, 7, B);
+	Check(Long.Wet == 0.0, "by the period's end: dry");
+	const Sky Next = At(T0 + 2.0 * L + 1.0, 7, B);
+	Check(KindOf(7, P + 2, B) == Kind::Rain || Next.Wet == 0.0, "and dry in the period after (no jump)");
+	// The drying is held inside one period whatever the balance says.
+	Balance Slow = B;
+	Slow.WeatherDryTime = 1e9;
+	Check(At(T0 + 2.0 * L - 1.0, 7, Slow).Wet < 0.1, "a drying longer than a period is held to it");
+
+	// Its effects: less sight, a cooler body, a thicker fog, footsteps covered.
+	const Sky Wet = Held(Kind::Rain, B);
+	const Sky Clear = Held(Kind::Clear, B);
+	Check(Wet.Now == Kind::Rain && Wet.Rain == 1.0 && Wet.Wet == 1.0 && Wet.Dust == 0.0, "a held rain");
+	Near(SightIn(Wet, B), B.WeatherRainSight, "rain: the sight left", 1e-9);
+	Near(SightIn(Clear, B), 1.0, "clear: all of it", 1e-9);
+	Near(ThirstIn(Wet, B), B.WeatherRainThirst, "rain: thirst slower", 1e-9);
+	Near(FogIn(Wet, 0.01, B), B.WeatherRainFog, "rain: its fog", 1e-9);
+	Near(FogIn(Clear, 0.01, B), 0.01, "clear: the map's own", 1e-9);
+	Near(FogIn(Held(Kind::Storm, B), 0.01, B), B.WeatherStormFog, "a storm: its own fog as before", 1e-9);
+	Near(HearingIn(Wet, B), B.WeatherRainHearing, "rain: steps heard nearer", 1e-9);
+	Near(SightIn(Held(Kind::Storm, B), B), SightFactor(1.0, B), "a storm: as before", 1e-9);
+
+	// The enemy hears a runner 12 m behind a wall in the clear, not in the rain (15 m x 0.6 = 9 m).
+	struct Wall : Ai::IAiWorld
+	{
+		bool Clear(const Vec3&, const Vec3&) const override { return false; }
+	};
+	const Wall W;
+	Ai::Contact Runner;
+	Runner.Id = 2;
+	Runner.Position = {0.0, 0.0, 12.0};
+	Runner.Speed = 5.6;
+	Runner.bSprinting = true;
+	Ai::Brain InClear(3);
+	InClear.Think(0.1, {}, {0.0, 1.6, 0.0}, 0.0, 1.0, false, {Runner}, {}, W);
+	Check(InClear.Mode == Ai::State::Investigate, "clear: a sprinter 12 m off is heard");
+	Ai::Brain InRain(3);
+	InRain.HearScale = HearingIn(Wet, B);
+	InRain.Think(0.1, {}, {0.0, 1.6, 0.0}, 0.0, 1.0, false, {Runner}, {}, W);
+	Check(InRain.Mode == Ai::State::Patrol, "rain: not heard");
+	Ai::Brain Odd(3);
+	Odd.HearScale = std::nan("");
+	Odd.Think(0.1, {}, {0.0, 1.6, 0.0}, 0.0, 1.0, false, {Runner}, {}, W);
+	Check(Odd.Mode == Ai::State::Investigate, "no number: hears as in the clear");
 }

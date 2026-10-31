@@ -4,6 +4,9 @@
 //   Tracer   a Niagara system: a beam from Tail to Head
 //   Hole     a decal material: a bullet hole
 //   Scorch   a decal material: a blast's mark on the ground
+//   Rain     a Niagara system round the camera: falling streaks (Rate, Wind)
+//   Weather  a material parameter collection the materials read: Wet, Rain, Dust (0 .. 1), so the
+//            ground darkens and shines in the rain and dries after (README, "Weather")
 // A missing one draws nothing (the game runs without them).
 #pragma once
 
@@ -14,6 +17,7 @@
 #include "WowFxSet.generated.h"
 
 class UMaterialInterface;
+class UMaterialParameterCollection;
 class UNiagaraSystem;
 
 UCLASS(BlueprintType)
@@ -33,6 +37,12 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
 	TObjectPtr<UMaterialInterface> Scorch;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UNiagaraSystem> Rain;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
+	TObjectPtr<UMaterialParameterCollection> Weather;
 };
 
 // Which effect set the game draws with (Project Settings > Game > World of Warriors Effects).

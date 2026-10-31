@@ -46,4 +46,83 @@ double Fov(double BaseFov, const WeaponData& Data, double Ads)
 	return BaseFov * Math::Lerp(1.0, Data.AdsFovFactor, Math::Clamp(Ads, 0.0, 1.0));
 }
 
+void Hands::Reset()
+{
+	*this = Hands();
+}
+
+HandsOut Hands::Step(const HandsIn& In, const Balance& B)
+{
+	HandsOut Out;
+	if (!(In.Dt > 0.0) || !std::isfinite(In.Dt))
+	{
+		return Out;
+	}
+	if (In.Dt > 1.0)
+	{
+		Reset();
+		return Out;
+	}
+	const auto Finite = [](double V) { return std::isfinite(V) ? V : 0.0; };
+	const double Ads = Math::Clamp(Finite(In.Ads), 0.0, 1.0);
+	const double Speed = std::max(0.0, Finite(In.Speed));
+	const double Dt = In.Dt;
+
+	// The sway: the hands are pushed against the turn (its speed) and spring back.
+	const double SwayMax = std::max(0.0, B.ViewSwayMax) * Math::Lerp(1.0, 0.3, Ads);
+	const double PerDegSec = std::max(0.0, B.ViewSwayPerDegSec) * Math::Lerp(1.0, 0.3, Ads);
+	const Vec3 Target{Math::Clamp(-Finite(In.LookPitch) / Dt * PerDegSec, -SwayMax, SwayMax),
+		Math::Clamp(-Finite(In.LookYaw) / Dt * PerDegSec, -SwayMax, SwayMax), 0.0};
+	double Left = Dt;
+	while (Left > 0.0)
+	{
+		const double H = std::min(Left, MaxStep);
+		Left -= H;
+		SwayVel = SwayVel + ((Target - SwayPos) * (Stiffness * Stiffness) - SwayVel * (2.0 * Stiffness)) * H;
+		SwayPos = SwayPos + SwayVel * H;
+	}
+	SwayPos = {Math::Clamp(SwayPos.X, -SwayMax, SwayMax), Math::Clamp(SwayPos.Y, -SwayMax, SwayMax), 0.0};
+
+	// The steps: their pace from the speed and the stride, their size eased (none in the air).
+	const double Stride = std::max(0.3, B.ViewStrideM);
+	const double Walking = In.bGrounded ? std::min(1.5, Speed / 4.0) : 0.0;
+	BobAmount = Math::MoveToward(BobAmount, Walking, 4.0 * Dt);
+	if (In.bGrounded)
+	{
+		StepPhase = std::fmod(StepPhase + Math::Tau * Speed / Stride * Dt, Math::Tau);
+	}
+	const double Bob = std::max(0.0, B.ViewBobM) * BobAmount * (In.bCrouched ? 0.6 : 1.0) * Math::Lerp(1.0, 0.15, Ads);
+	Out.Offset = {Bob * std::sin(StepPhase), -Bob * 0.5 * (1.0 - std::cos(2.0 * StepPhase)), 0.0};
+
+	// The sprint: the weapon down and turned in, eased.
+	SprintAmount = Math::MoveToward(SprintAmount, In.bSprinting && Ads < 0.05 ? 1.0 : 0.0, 5.0 * Dt);
+	const double Tilt = std::max(0.0, B.ViewSprintTilt) * SprintAmount;
+
+	// The camera's roll: a little with each step and leaning into a sidestep.
+	const double StepRoll = std::max(0.0, B.ViewStepRoll) * BobAmount * std::sin(StepPhase) * Math::Lerp(1.0, 0.2, Ads);
+	const double StrafeTarget = -std::max(0.0, B.ViewStrafeRoll) * Math::Clamp(Finite(In.Strafe), -1.0, 1.0) * std::min(1.0, Speed / 4.0)
+		* (In.bGrounded ? 1.0 : 0.0);
+	RollNow = Math::Lerp(RollNow, StrafeTarget, std::min(1.0, 6.0 * Dt));
+	Out.CameraRoll = StepRoll + RollNow;
+
+	// The breath: faster and wider the more winded (stamina spent) and tired (fatigue).
+	const double Winded = Math::Clamp(1.0 - Finite(In.StaminaShare), 0.0, 1.0);
+	const double Tired = Math::Clamp(Finite(In.Fatigue) / 100.0, 0.0, 1.0);
+	const double Need = std::max(Winded, 0.6 * Tired);
+	const double Hz = Math::Lerp(std::max(0.05, B.ViewBreathRestHz), std::max(0.05, B.ViewBreathTiredHz), Need);
+	BreathPhase = std::fmod(BreathPhase + Math::Tau * Hz * Dt, Math::Tau * 2.0);
+	const double Breath = Math::Lerp(std::max(0.0, B.ViewBreathDeg), std::max(0.0, B.ViewBreathTiredDeg), Need);
+	// A figure of eight: up and down with each breath, side to side once in two.
+	const double BPitch = Breath * std::sin(BreathPhase);
+	const double BYaw = Breath * 0.5 * std::sin(0.5 * BreathPhase);
+	Out.BreathPitch = BPitch * Ads;
+	Out.BreathYaw = BYaw * Ads;
+
+	// The hands: the sway, the steps' nod, the hip's breath (aimed, the look carries it), the sprint.
+	Out.Angles = {SwayPos.X - Bob * 40.0 * std::sin(2.0 * StepPhase) * 0.25 + BPitch * (1.0 - Ads) * 2.0 - Tilt * 0.4,
+		SwayPos.Y + Tilt, -SwayPos.Y * 0.5 + Tilt * 0.3};
+	Out.Offset = Out.Offset + Vec3{Tilt * 0.002, -Tilt * 0.003, 0.0};
+	return Out;
+}
+
 }  // namespace Wow::View

@@ -457,6 +457,10 @@ namespace
 			{
 				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.dusty")));
 			}
+			if (Sky.Rain >= 0.3)
+			{
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.rain")));
+			}
 			return Line;
 		}
 

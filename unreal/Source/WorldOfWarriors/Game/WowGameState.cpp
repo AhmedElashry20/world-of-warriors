@@ -91,13 +91,9 @@ double AWowGameState::CalendarNow() const
 
 Wow::Weather::Sky AWowGameState::SkyAt(double T, const Wow::Balance& B) const
 {
-	if (WeatherForce >= 0 && WeatherForce <= static_cast<int32>(Wow::Weather::Kind::Storm))
+	if (WeatherForce >= 0 && WeatherForce <= static_cast<int32>(Wow::Weather::Kind::Rain))
 	{
-		Wow::Weather::Sky S;
-		S.Now = S.Was = S.Next = static_cast<Wow::Weather::Kind>(WeatherForce);
-		S.Dust = Wow::Weather::DustOf(S.Now, B);
-		S.NextIn = B.WeatherPeriod;
-		return S;
+		return Wow::Weather::Held(static_cast<Wow::Weather::Kind>(WeatherForce), B);
 	}
 	return Wow::Weather::At(T, static_cast<uint32>(FMath::Max(0, WeatherSeed)), B);
 }

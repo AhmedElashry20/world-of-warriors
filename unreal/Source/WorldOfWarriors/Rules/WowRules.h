@@ -202,6 +202,16 @@ struct Balance
 	double WeatherStormWind = 14.0;
 	double WeatherStormThirst = 1.3;
 	double WeatherStormFog = 0.06;
+	// Rain (Wow::Weather: a period of rain, from the clear share): its chance; the sight left in a
+	// full rain, the thirst's rate (cool air), the fog, the share of footsteps heard (the rain's noise
+	// covers them); seconds to soak the ground, seconds to dry it after.
+	double WeatherRainChance = 0.06;
+	double WeatherRainSight = 0.65;
+	double WeatherRainThirst = 0.75;
+	double WeatherRainFog = 0.03;
+	double WeatherRainHearing = 0.6;
+	double WeatherWetTime = 300.0;
+	double WeatherDryTime = 1200.0;
 	// Wounds (Wow::Wounds): the share of damage an arm, a leg takes; a hit this hard opens a wound
 	// that bleeds (health a second: the torso's, a limb's; at most), one this hard hurts the limb;
 	// a wound bleeding this little or less clots, this fast; a hurt leg's speed, a hurt arm's cone.
@@ -233,6 +243,22 @@ struct Balance
 	double SunFullAbove = 12.0;
 	double SunNightLight = 0.04;
 	double SunMoonHeight = 25.0;
+	// View feel (Wow::View::Hands, presentation only: never where a bullet goes, except the aimed
+	// breath, which moves the owner's own look): the hands' lag behind a turn (degrees per degree a
+	// second, at most), the step's bob (metres, metres a cycle of two steps), the camera's roll with
+	// a step and with a sidestep (degrees), the aimed breath's sway rested and winded (degrees) and
+	// its pace rested and winded (breaths a second), the sprint's lowered weapon (degrees).
+	double ViewSwayPerDegSec = 0.012;
+	double ViewSwayMax = 4.0;
+	double ViewBobM = 0.012;
+	double ViewStrideM = 1.5;
+	double ViewStepRoll = 0.35;
+	double ViewStrafeRoll = 1.2;
+	double ViewBreathDeg = 0.06;
+	double ViewBreathTiredDeg = 0.4;
+	double ViewBreathRestHz = 0.22;
+	double ViewBreathTiredHz = 0.6;
+	double ViewSprintTilt = 22.0;
 };
 
 // The six attributes and four skills, in a fixed order (save files and the network use the index).
@@ -357,7 +383,7 @@ namespace Progression
 // ---- Needs -------------------------------------------------------------------------------
 namespace Needs
 {
-	// `ThirstScale`: on water's rate alone (Weather::ThirstFactor: the dust).
+	// `ThirstScale`: on water's rate alone (Weather::ThirstIn: the dust faster, rain slower; 0.5 .. 3).
 	void Tick(Character& C, double GameHours, double Activity, double Hour, bool bSleeping, const Balance& B, double ThirstScale = 1.0);
 	double WaterRate(double Hour, const Balance& B);
 	bool IsNight(double Hour, const Balance& B);
