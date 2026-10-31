@@ -18,6 +18,7 @@
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowCaravan.h"
 #include "AI/WowBotController.h"
+#include "Survival/WowInteractable.h"
 #include "NavigationSystem.h"
 #include "Rules/WowTraining.h"
 #include "Survival/WowAnimal.h"
@@ -2175,6 +2176,53 @@ void AWowLifeGameMode::ReadBaselines()
 	}
 }
 
+void AWowLifeGameMode::TopUpPurses()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < PurseLookAt)
+	{
+		return;
+	}
+	PurseLookAt = Now + 60.0;
+	// The balance the world plays by (any body's: they all read the same asset).
+	static const Wow::Balance Defaults;
+	TActorIterator<AWowCharacter> AnyBody(GetWorld());
+	const Wow::Balance& Rules = AnyBody ? AnyBody->Rules() : Defaults;
+	const int32 Day = WorldDay(Rules);
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (Day == PurseDay || !Backend || !Backend->IsEnabled())
+	{
+		return;
+	}
+	PurseDay = Day;
+	// The shops of this world: those its stalls name.
+	TSet<FString> Shops;
+	for (TActorIterator<AWowShopStall> It(GetWorld()); It; ++It)
+	{
+		Wow::Shop::Offer O;
+		if (It->Find(O) && !O.Shop.empty())
+		{
+			Shops.Add(UTF8_TO_TCHAR(O.Shop.c_str()));
+		}
+	}
+	const double Floor = FMath::Max(0.0, Rules.ShopPurseFloor);
+	TWeakObjectPtr<UWowBackendSubsystem> WeakBackend(Backend);
+	for (const FString& Shop : Shops)
+	{
+		const FString Account = TEXT("shop:") + Shop;
+		Backend->LoadAccountMoney(Account, FWowMoneyLoaded::CreateWeakLambda(this, [WeakBackend, Account, Shop, Day, Floor](const TOptional<int64>& Has) {
+			UWowBackendSubsystem* B = WeakBackend.Get();
+			if (!B || !Has.IsSet() || static_cast<double>(Has.GetValue()) >= Floor)
+			{
+				return;
+			}
+			// Once a shop and a day, whichever server sends it first (the same id from every server).
+			B->QueueReward(FString::Printf(TEXT("purse:%s:%d"), *Shop, Day).Left(64), Account, static_cast<int64>(Floor) - Has.GetValue(),
+				TEXT("shop purse"));
+		}));
+	}
+}
+
 void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 {
 	Super::TickPlay(DeltaSeconds);
@@ -2182,6 +2230,7 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 	ReadMoney();
 	KeepClaims();
 	SaveLives();
+	TopUpPurses();
 	StepEscorts(DeltaSeconds);
 	// Bodies left behind whose time is up.
 	const double Now = GetWorld()->GetTimeSeconds();

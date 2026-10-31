@@ -123,6 +123,8 @@ public:
 	bool QueueStoryDone(const FString& CharacterId, const FString& Mission);
 	// The character's money (its account's balance), for showing it.
 	void LoadMoney(const FString& CharacterId, FWowMoneyLoaded Done);
+	// Any account's money ("shop:<name>" ...; unset: not read).
+	void LoadAccountMoney(const FString& Account, FWowMoneyLoaded Done);
 	// Whether anything of the character's money lane is still to be delivered (its pay, purchases,
 	// death penalties, XP): the money read waits for them.
 	bool HasMoneyLane(const FString& CharacterId) const { return Outbox.HasLane(TCHAR_TO_UTF8(*(TEXT("char:") + CharacterId))); }

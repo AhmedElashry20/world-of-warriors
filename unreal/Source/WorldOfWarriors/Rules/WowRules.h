@@ -162,6 +162,8 @@ struct Balance
 	double EscortsPerDay = 3.0;
 	// ... and may start (a lost one counts: raids are not to be called up again and again).
 	double EscortStartsPerDay = 6.0;
+	// A shop's purse (what it pays players for goods) is brought back up to this each world day.
+	double ShopPurseFloor = 20000.0;
 	std::map<std::string, int> DailyRations = {{"item.meat_raw", 2}, {"item.bread", 1}};
 	// Terrain: surface -> {speed, stamina}
 	struct Surface

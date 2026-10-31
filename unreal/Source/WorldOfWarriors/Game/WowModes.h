@@ -148,6 +148,13 @@ public:
 	virtual bool CanDamage(AController* Shooter, AController* Victim) const override;
 	// Life mode trains on game and on raiders (bots), never on other players.
 	virtual bool IsTrainingTarget(AController* Attacker, AActor* Target) const override;
+private:
+	// Each world day, every shop's purse is brought back up to the balance's floor (once a day and
+	// shop across all servers: the reward's id is the shop and the day).
+	void TopUpPurses();
+	int32 PurseDay = -1;
+	double PurseLookAt = 0.0;
+public:
 	virtual bool OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
 		const std::map<std::string, int>& After) override;
 

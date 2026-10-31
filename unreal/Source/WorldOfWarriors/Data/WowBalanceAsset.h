@@ -312,6 +312,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Caravan escorts a character may finish in one in-game day.")
 	float EscortStartsPerDay = 6.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "A shop's purse")
+	float ShopPurseFloor = 20000.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Terrain")
 	float UphillSpeedPenalty = 1.8f;
 

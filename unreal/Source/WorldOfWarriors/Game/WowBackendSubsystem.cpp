@@ -1,5 +1,7 @@
 #include "Game/WowBackendSubsystem.h"
 
+#include "Algo/AllOf.h"
+
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -634,6 +636,31 @@ void UWowBackendSubsystem::LoadMoney(const FString& CharacterId, FWowMoneyLoaded
 		return;
 	}
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/accounts/char:") + CharacterId);
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		TOptional<int64> Out;
+		const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;
+		const TSharedPtr<FJsonObject> A = b200 ? FromJson(Reply->GetContentAsString()) : nullptr;
+		double Balance = 0.0;
+		if (A.IsValid() && A->TryGetNumberField(TEXT("balance"), Balance) && Balance >= 0.0 && Balance <= 1e12)
+		{
+			Out = static_cast<int64>(Balance);
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::LoadAccountMoney(const FString& Account, FWowMoneyLoaded Done)
+{
+	// Plain account names only (letters, digits, ':', '_', '-').
+	const bool bPlain = !Account.IsEmpty() && Account.Len() <= 80
+		&& Algo::AllOf(Account, [](TCHAR Ch) { return FChar::IsAlnum(Ch) || Ch == TEXT(':') || Ch == TEXT('_') || Ch == TEXT('-'); });
+	if (!IsEnabled() || !bPlain)
+	{
+		Done.ExecuteIfBound(TOptional<int64>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/accounts/") + Account);
 	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
 		TOptional<int64> Out;
 		const bool b200 = bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200;

@@ -102,6 +102,7 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.JobsPerDay = static_cast<double>(JobsPerDay);
 	B.EscortsPerDay = static_cast<double>(EscortsPerDay);
 	B.EscortStartsPerDay = static_cast<double>(EscortStartsPerDay);
+	B.ShopPurseFloor = static_cast<double>(ShopPurseFloor);
 	B.UphillSpeedPenalty = static_cast<double>(UphillSpeedPenalty);
 	B.MaxUphillPenalty = static_cast<double>(MaxUphillPenalty);
 	B.DownhillSpeedPerGrade = static_cast<double>(DownhillSpeedPerGrade);
