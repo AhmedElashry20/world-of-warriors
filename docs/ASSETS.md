@@ -209,4 +209,7 @@ fixed earlier sets that had been imported lossless without mipmaps.
 | `assets/textures/rock_face_03` | Rock Face 03 | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 | not yet (cliffs) |
 | `assets/textures/weathered_brown_planks` | Weathered Brown Planks | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/weathered_brown_planks | not yet (doors, shacks) |
 
+The phones' 1K copies of these five sets are the 2K files halved (Lanczos, JPEG quality 90), made here
+2026-10-31 (CC0 allows it); the unit test `test_every_2k_file_has_a_phone_copy` needs them.
+
 The same files serve the Unreal project later (CC0 imports into any engine).

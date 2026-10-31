@@ -6721,3 +6721,4 @@ Unreal code not compiled.
 - **Seen once:** two voice checks failed in one NET run ("voice to everyone: B hears A ... ([])") with the machine's load average at 7-8; the next two runs passed 78/78. Logged as intermittent under load, with the others.
 - **No still shot:** a tracer lasts a few frames; the check above is the before/after.
 - Tests: unit 183/0, OP 57/0, NET 78/0 (one new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+- The five new sets' 1K phone copies (the 2K halved; the owner's Mac found the missing copies): Godot unit tests `183 tests, 0 failed assertions` (here, headless).
