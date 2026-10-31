@@ -7,6 +7,8 @@ extends Node
 ## (the player kept alive): shot once its smoke cloud is up between them, and again 3 s later.
 ## With --wow-bot-flash: the player hides behind a wall 12 m from the bot, which has no frag and a
 ## stun grenade: shot from above and to the side as it goes off, and 2 s after (the bot coming on).
+## With --wow-bot-limp=<health>: the bot, blinded, walks across 8 m off at that health; four frames
+## a quarter second apart, side by side (bot_limp.png).
 
 
 func _ready() -> void:
@@ -34,6 +36,9 @@ func _run() -> void:
 		f.yaw = atan2(-to.x, -to.z)
 		f.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		return f
+	if GameState.cli.has("bot-limp"):
+		await _limp_shots(r, me, brain, spot, dir)
+		return
 	if GameState.cli.has("bot-flash"):
 		await _flash_shots(r, me, brain, dir)
 		return
@@ -132,4 +137,35 @@ func _flash_shots(r: Node, me: NetPlayer, brain: Variant, dir: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join("bot_flash_2.png"))
 	print("BOT flash: thrown %s; the bot %.1f m off now, blinded %.1f s" % [thrown, brain.body.global_position.distance_to(me.global_position), brain._blind_left])
+	get_tree().quit()
+
+
+func _limp_shots(r: Node, me: NetPlayer, brain: Variant, spot: Vector3, dir: String) -> void:
+	var health := float(GameState.cli["bot-limp"])
+	brain.blind(30.0)
+	r._bots.erase(brain.body.peer_id)
+	var body: NetPlayer = brain.body
+	var start := spot + Vector3(-6.0, 0.0, -8.0)
+	body.global_position = Vector3(start.x, RangeMap.height_at(start.x, start.z) + 0.1, start.z)
+	var walk := func() -> void:
+		body.hp = health
+		var f := NetInput.new()
+		f.move = Vector2(0, -1)
+		f.yaw = -PI * 0.5
+		f.buttons = NetInput.WALK
+		body.simulate(f, get_physics_process_delta_time())
+	get_tree().physics_frame.connect(walk)
+	await get_tree().create_timer(1.0).timeout
+	var frames: Array[Image] = []
+	for k in 4:
+		await RenderingServer.frame_post_draw
+		frames.append(get_viewport().get_texture().get_image())
+		await get_tree().create_timer(0.25).timeout
+	var w := 320
+	var h := 420
+	var sheet := Image.create(w * 4, h, false, frames[0].get_format())
+	for k in 4:
+		sheet.blit_rect(frames[k], Rect2i(frames[k].get_width() / 2 - w / 2, frames[k].get_height() / 2 - h / 2 + 40, w, h), Vector2i(w * k, 0))
+	sheet.save_png(dir.path_join("bot_limp.png"))
+	print("BOT limp: health %.0f, injured %s, %.2f m/s" % [body.hp, body.injured(), Vector2(body.velocity.x, body.velocity.z).length()])
 	get_tree().quit()

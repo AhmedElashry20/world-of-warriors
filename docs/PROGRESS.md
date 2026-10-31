@@ -5967,3 +5967,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot:** `docs/shots/limp_well_hurt.png`, the same moment of the walk, sound (left) and injured (right: the horizon tipped to the hurt side). The video `limp_well_hurt.mp4` is in the session's scratchpad.
 - **Not yet:** the limp on the third-person model.
 - Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — The limp seen from outside (third person)
+
+- **Before:** an injured soldier walked as a sound one, to everyone else (and in the third-person view).
+- **`NetPlayer`, drawing:** injured (health rides in every snapshot, so every machine knows), walking, not riding or lying, the body dips `LIMP_BODY_DIP` (6 cm) and leans `LIMP_BODY_ROLL` (0.07 rad) on the hurt leg's step. The step phase is its own (`_limp_t`, a stride of `LIMP_STRIDE` 1.6 m), by the speed drawn.
+- **Shot:** `docs/shots/limp_third_person.png` (`tools/bot_shot.gd --wow-bot-limp=<health>`: a bot walking across 8 m off, four frames a quarter second apart).
+  - Above, at 100 health: upright, 1.38 m/s.
+  - Below, at 25: leaning on the hurt steps, 1.04 m/s.
+  - The first try put the bot at the player's height on rising ground, under the terrain; it stands on the ground's height now.
+- No check of its own: it is drawing only (the injury itself is checked in MOVEMENT).
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

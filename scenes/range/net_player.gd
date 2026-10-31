@@ -41,6 +41,11 @@ const TAC_REST := 6.0
 ## Injured, walking: the head drops this much (metres) on the hurt leg's step and leans to it.
 const LIMP_DIP := 0.05
 const LIMP_ROLL := 0.035
+## The same seen from outside: the body's dip (metres) and lean (radians) on the hurt leg's step,
+## and the length of a stride (two steps, metres).
+const LIMP_BODY_DIP := 0.06
+const LIMP_BODY_ROLL := 0.07
+const LIMP_STRIDE := 1.6
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
 const CHUTE_FALL := 5.5
 const CHUTE_SPEED := 7.0
@@ -195,6 +200,8 @@ var ground_speed := 1.0
 ## FpsMovement.slope_speed): dunes and hills; a stair's sloped collider is not a hill (counted, it
 ## left a house's stair unclimbable).
 var floor_normal := Vector3.UP
+## The third-person limp's step phase (radians).
+var _limp_t := 0.0
 ## Seconds of tactical sprint left (0: none), and of rest before the next may start.
 var tac_left := 0.0
 var tac_rest := 0.0
@@ -719,6 +726,13 @@ func _process(dt: float) -> void:
 		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
 		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
+		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
+		# hurt leg's step, a step about every LIMP_STRIDE metres.
+		if injured() and not riding and lie < 0.1 and _speed > 0.3:
+			_limp_t += _speed * dt * TAU / LIMP_STRIDE
+			var hurt_step := maxf(sin(_limp_t), 0.0) * clampf(_speed / maxf(cfg.run_speed, 0.1), 0.3, 1.2)
+			_visual.position.y -= hurt_step * LIMP_BODY_DIP
+			_visual.rotation.z += hurt_step * LIMP_BODY_ROLL
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
