@@ -7590,3 +7590,14 @@ Unreal code not compiled.
   - The story mode looks for maps under `/Game/Maps`.
   - The sun and the height fog are what the effects code drives.
 - **Next steps after it, in order:** the weapons table, the Arabic strings, the Life level.
+
+### Nov 1 — Realistic weapon icons in the HUD (the owner: "like PUBG and Free Fire")
+
+- **`tools/weapon_icons.gd`:** each weapon's own model (the ones the player holds) photographed side-on, muzzle to the right, in a three-light studio, on a transparent ground; cropped. Rifle (the carbine), dmr (the scoped M14), pistol (the 1911), shotgun (our procedural one: flat shapes, it reads plainer than the others).
+- **`assets/ui/weapons/<id>.png`:** a light-grey shaded copy for the HUD, as PUBG's slots draw theirs: the colour renders were dark on the dark slots. The first map (0.5-1) washed the shading out; now 0.27-1. Colour originals in `assets/ui/weapons/color/`. Provenance in docs/ASSETS.md.
+- **`WeaponIcon.draw_picture`:** the picture fitted to a rect, the drawn silhouette when there is none. Used by the weapon slots (now 176 × 54, the picture 98 × 36) and the nearby list. The kill feed keeps its silhouettes.
+- **Seen:** Riyadh with the touch controls in Arabic: the rifle, the scoped rifle and the pistol read in their slots.
+- **Run:**
+  - Godot unit `199 tests, 0 failed assertions`;
+  - net `78`, match `36` checks, 0 failed.
+- **Note:** the on-screen buttons are already round and see-through (PUBG's way). The owner's realistic button pictures are a setting ("touch real icons"), off by default.

@@ -59,6 +59,23 @@ static func has(id: String) -> bool:
 
 ## Draws `id` filling `rect` on `canvas`, mirrored (muzzle to the left) when `flip`; nothing for
 ## an unknown id.
+## The weapon's picture (assets/ui/weapons/<id>.png: our own models photographed side-on,
+## tools/weapon_icons.gd), fitted into `rect` keeping its shape; `alpha` fades it (a slot not held).
+## False when there is no picture for `id` (then `draw` gives the silhouette).
+static var _pictures := {}
+static func draw_picture(canvas: CanvasItem, id: String, rect: Rect2, alpha := 1.0) -> bool:
+	if not _pictures.has(id):
+		var path := "res://assets/ui/weapons/%s.png" % id
+		_pictures[id] = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = _pictures[id]
+	if tex == null:
+		return false
+	var k := minf(rect.size.x / tex.get_width(), rect.size.y / tex.get_height())
+	var sz := Vector2(tex.get_width(), tex.get_height()) * k
+	canvas.draw_texture_rect(tex, Rect2(rect.get_center() - sz * 0.5, sz), false, Color(1, 1, 1, alpha))
+	return true
+
+
 static func draw(canvas: CanvasItem, id: String, rect: Rect2, color: Color, flip := false) -> void:
 	for poly: Array in SHAPES.get(id, []):
 		var pts := PackedVector2Array()

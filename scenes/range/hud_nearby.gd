@@ -63,7 +63,8 @@ func _draw() -> void:
 		var datas: Array = session.weapon_datas
 		var icon_r := Rect2(row.position + Vector2(6.0 * s, 5.0 * s), Vector2(56.0 * s, row.size.y - 10.0 * s))
 		if kind >= 0 and kind < datas.size() and WeaponIcon.has(datas[kind].icon_id()):
-			WeaponIcon.draw(self, datas[kind].icon_id(), icon_r, Color(1, 1, 1, 0.9))
+			if not WeaponIcon.draw_picture(self, datas[kind].icon_id(), icon_r):
+				WeaponIcon.draw(self, datas[kind].icon_id(), icon_r, Color(1, 1, 1, 0.9))
 			var ammo := "%d" % (int(it["ammo"]) + int(it["reserve"]))
 			draw_string(font, Vector2(row.end.x - 6.0 * s, top + ROW_H * s * 0.66), ammo, HORIZONTAL_ALIGNMENT_RIGHT, -1, int(13 * s), Color(1, 0.86, 0.45))
 		var name := tr(session.pickup_name_key(kind))
