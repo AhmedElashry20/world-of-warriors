@@ -119,7 +119,7 @@ Sky At(double Seconds, uint32_t Seed, const Balance& B)
 	S.Rain = Math::Lerp(RainOf(S.Was), RainOf(S.Now), Mix);
 	// The ground: soaking while it rains (from as wet as the period before left it), drying after.
 	// The drying is held to one period, so only the period before matters.
-	const double WetTime = std::max(1.0, B.WeatherWetTime);
+	const double WetTime = Math::Clamp(B.WeatherWetTime, 1.0, Length);  // soaked within its period
 	const double DryTime = Math::Clamp(B.WeatherDryTime, 1.0, std::max(1.0, Length - Blend * 0.5));
 	if (S.Now == Kind::Rain)
 	{
@@ -171,7 +171,7 @@ double SightIn(const Sky& S, const Balance& B)
 double ThirstIn(const Sky& S, const Balance& B)
 {
 	const double R = Math::Clamp(S.Rain, 0.0, 1.0);
-	return ThirstFactor(S.Dust, B) * Math::Lerp(1.0, Math::Clamp(B.WeatherRainThirst, 0.1, 1.0), R);
+	return ThirstFactor(S.Dust, B) * Math::Lerp(1.0, Math::Clamp(B.WeatherRainThirst, 0.5, 1.0), R);
 }
 
 double FogIn(const Sky& S, double ClearDensity, const Balance& B)

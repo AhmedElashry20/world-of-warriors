@@ -93,6 +93,7 @@ private:
 	double ShownWet = -1.0;
 	double ShownFog = -1.0;
 	TWeakObjectPtr<UNiagaraComponent> RainNow;
+	double RainRetryLeft = 0.0;
 	static constexpr float RainMostPerSec = 12000.f;  // streaks a second in the heaviest rain
 	TWeakObjectPtr<class ADirectionalLight> SunLight;
 	float SunIntensity = 0.f;

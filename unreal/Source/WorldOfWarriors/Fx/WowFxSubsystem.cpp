@@ -222,6 +222,13 @@ void UWowFxSubsystem::StepRain(float DeltaTime, const Wow::Weather::Sky& Sky)
 	}
 	if (!R)
 	{
+		// (A system that would not start, culled or broken, is tried again only now and then.)
+		RainRetryLeft -= DeltaTime;
+		if (RainRetryLeft > 0.0)
+		{
+			return;
+		}
+		RainRetryLeft = 5.0;
 		R = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Set->Rain, Cam->GetCameraLocation(), FRotator::ZeroRotator, FVector::OneVector,
 			false, true, ENCPoolMethod::None);
 		RainNow = R;

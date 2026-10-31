@@ -4,9 +4,11 @@
 //   Tracer   a Niagara system: a beam from Tail to Head
 //   Hole     a decal material: a bullet hole
 //   Scorch   a decal material: a blast's mark on the ground
-//   Rain     a Niagara system round the camera: falling streaks (Rate, Wind)
+//   Rain     a Niagara system round the camera: falling streaks (Rate, Wind); it simulates in
+//            world space (the component follows the eye each frame) and its streaks collide
+//            with the depth buffer, so none fall under a roof
 //   Weather  a material parameter collection the materials read: Wet, Rain, Dust (0 .. 1), so the
-//            ground darkens and shines in the rain and dries after (README, "Weather")
+//            ground darkens and shines in the rain and dries after (README, "Effects")
 // A missing one draws nothing (the game runs without them).
 #pragma once
 

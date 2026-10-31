@@ -188,6 +188,32 @@ TEST(view_hands_sway_bob_breath)
 		Near(Spent, B.ViewBreathTiredDeg, "winded: ViewBreathTiredDeg", B.ViewBreathTiredDeg * 0.05);
 		Check(Winded > Calm * 2, "winded: the breath comes faster");
 	}
+	// A sidestep right leans the camera into it: right side down (positive, as LeanRoll); left, the other way.
+	{
+		View::Hands Right;
+		View::Hands Left;
+		View::HandsIn In;
+		In.Dt = 1.0 / 60.0;
+		In.Speed = 4.0;
+		View::HandsOut R;
+		View::HandsOut L;
+		double RightSum = 0.0;
+		double LeftSum = 0.0;
+		for (int I = 0; I < 240; ++I)
+		{
+			In.Strafe = 1.0;
+			R = Right.Step(In, B);
+			In.Strafe = -1.0;
+			L = Left.Step(In, B);
+			if (I >= 120)
+			{
+				RightSum += R.CameraRoll;
+				LeftSum += L.CameraRoll;
+			}
+		}
+		Check(RightSum / 120.0 > B.ViewStrafeRoll * 0.8, "stepping right: rolled right side down on average");
+		Check(LeftSum / 120.0 < -B.ViewStrafeRoll * 0.8, "stepping left: the other way");
+	}
 	// The sprint lowers the weapon; a stall or nonsense is safe.
 	{
 		View::Hands H;

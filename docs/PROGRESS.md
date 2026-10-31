@@ -6817,3 +6817,9 @@ Unreal code not compiled.
   - The check first asked for the enemy put 80 m off; another enemy was nearer, and the bot rightly went to that one.
 - **No still shot:** the check is the before/after (before, no UAV report existed).
 - Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 36/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### 2026-10-31 (afternoon) — Review of the view's feel and rain
+
+- Full run of the 18c32a0 work: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `200 tests, 13858 checks, 0 failed`, unity build clean; generators up to date; Godot `184 tests, 0 failed assertions`.
+- Independent review fixed: a game-set turn of the look (teleport, respawn, server correction) swung the arms to their limit (a jump over 30° in a frame is ignored now); the breath left in the look on death or after a change of pawn (taken back out; the feel reset off this machine's body); a frame of no time snapped the arms to rest; the sidestep's roll leaned away from the step (into it now, test added); rain's thirst floor disagreed with the needs' (both 0.5); a soaking longer than a period could jump (held to the period); a rain effect that would not start was tried every frame (every 5 s); after the rain the HUD said nothing while the ground was wet (string weather.wet; weather.rain reworded). Docs: the effect set's Rain and Weather assets in unreal/README.md ("Effects"); the rain and feel decisions in DECISIONS.md.
+- Run after the fixes: rules `200 tests, 13860 checks, 0 failed`; Godot `184 tests, 0 failed assertions`. Unreal code not compiled.

@@ -247,7 +247,8 @@ struct Balance
 	// breath, which moves the owner's own look): the hands' lag behind a turn (degrees per degree a
 	// second, at most), the step's bob (metres, metres a cycle of two steps), the camera's roll with
 	// a step and with a sidestep (degrees), the aimed breath's sway rested and winded (degrees) and
-	// its pace rested and winded (breaths a second), the sprint's lowered weapon (degrees).
+	// its pace rested and winded (breaths a second), the sprint's lowered weapon (degrees). The bob
+	// and the step's roll are at a walk (4 m/s); faster they grow, to 1.5 times at 6 m/s.
 	double ViewSwayPerDegSec = 0.012;
 	double ViewSwayMax = 4.0;
 	double ViewBobM = 0.012;

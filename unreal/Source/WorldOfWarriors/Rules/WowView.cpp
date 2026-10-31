@@ -100,7 +100,8 @@ HandsOut Hands::Step(const HandsIn& In, const Balance& B)
 
 	// The camera's roll: a little with each step and leaning into a sidestep.
 	const double StepRoll = std::max(0.0, B.ViewStepRoll) * BobAmount * std::sin(StepPhase) * Math::Lerp(1.0, 0.2, Ads);
-	const double StrafeTarget = -std::max(0.0, B.ViewStrafeRoll) * Math::Clamp(Finite(In.Strafe), -1.0, 1.0) * std::min(1.0, Speed / 4.0)
+	// Into the sidestep: stepping right, the right side down (positive, as LeanRoll).
+	const double StrafeTarget = std::max(0.0, B.ViewStrafeRoll) * Math::Clamp(Finite(In.Strafe), -1.0, 1.0) * std::min(1.0, Speed / 4.0)
 		* (In.bGrounded ? 1.0 : 0.0);
 	RollNow = Math::Lerp(RollNow, StrafeTarget, std::min(1.0, 6.0 * Dt));
 	Out.CameraRoll = StepRoll + RollNow;

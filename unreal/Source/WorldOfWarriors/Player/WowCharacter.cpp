@@ -285,7 +285,10 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	{
 		// Seen from outside (or a bot): the camera just follows the look (replicated aim on proxies).
 		Camera->SetWorldRotation(GetBaseAimRotation());
+		// The feel starts again from rest when it is next this machine's own body.
 		bHasLastLook = false;
+		LastBreath = FVector2D::ZeroVector;
+		ViewHands.Reset();
 		return;
 	}
 	const Wow::WeaponData* Data = Weapon ? Weapon->HeldData() : nullptr;
@@ -318,6 +321,10 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll)
 {
 	OutRoll = 0.0;
+	if (!(DeltaSeconds > 0.f))
+	{
+		return;  // (no time: nothing moves, the arms stay where they are)
+	}
 	const UWowMovementComponent* Move = Cast<UWowMovementComponent>(GetCharacterMovement());
 	// The look's own turn this frame (the player's mouse or stick): the control rotation since the
 	// last frame, after the breath was added to it.
@@ -328,6 +335,13 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 	{
 		In.LookPitch = FRotator::NormalizeAxis(Look.Pitch - LastLook.Pitch);
 		In.LookYaw = -FRotator::NormalizeAxis(Look.Yaw - LastLook.Yaw);  // rules: left positive
+		// A jump of the look in one frame is the game setting it (a teleport, a respawn, the
+		// server's correction), not a turn: the hands do not swing for it.
+		if (FMath::Abs(In.LookPitch) > 30.0 || FMath::Abs(In.LookYaw) > 30.0)
+		{
+			In.LookPitch = 0.0;
+			In.LookYaw = 0.0;
+		}
 	}
 	const FVector Vel = GetVelocity();
 	In.Speed = Vel.Size2D() / 100.0;
@@ -345,12 +359,15 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 	const double BreathYawWas = LastBreath.Y;
 	const Wow::View::HandsOut Out = ViewHands.Step(In, CachedRules);
 	// The aimed breath moves the look itself, by its change since the last frame (the player's
-	// own aim, sent as any look: the server never adds it).
+	// own aim, sent as any look: the server never adds it). Dead or not aiming its target is none,
+	// so what is still in the look is taken back out.
 	FRotator Breathed = Look;
-	if (IsAlive())
+	const double DPitch = Out.BreathPitch - BreathPitchWas;
+	const double DYaw = Out.BreathYaw - BreathYawWas;
+	if (DPitch != 0.0 || DYaw != 0.0)
 	{
-		Breathed.Pitch = FMath::ClampAngle(Breathed.Pitch + static_cast<float>(Out.BreathPitch - BreathPitchWas), -89.f, 89.f);
-		Breathed.Yaw -= static_cast<float>(Out.BreathYaw - BreathYawWas);
+		Breathed.Pitch = FMath::ClampAngle(Breathed.Pitch + static_cast<float>(DPitch), -89.f, 89.f);
+		Breathed.Yaw -= static_cast<float>(DYaw);
 		PC->SetControlRotation(Breathed);
 	}
 	LastBreath = FVector2D(Out.BreathPitch, Out.BreathYaw);

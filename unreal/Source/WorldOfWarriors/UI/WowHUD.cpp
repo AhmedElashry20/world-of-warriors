@@ -461,6 +461,11 @@ namespace
 			{
 				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.rain")));
 			}
+			// After the rain, while the ground dries.
+			if (Sky.Wet >= 0.3)
+			{
+				return FText::Format(INVTEXT("{0}\n{1}"), Line, Str(TEXT("weather.wet")));
+			}
 			return Line;
 		}
 

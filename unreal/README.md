@@ -80,9 +80,11 @@ Drawn from the rules' `Wow::Fx` (ported from the test bed's range_fx.gd, tested)
 | `Puff` | Niagara system, one burst of soft camera-facing cards (impacts, dust, the blast's four layers, muzzle and blast flashes) | `Count` int, `Life` float s, `ColourFrom` / `ColourTo` linear colours over its life, `SpeedMin` / `SpeedMax` float cm/s, `Size` float cm, `Spread` float degrees around `Direction` vector, `Gravity` vector cm/s², `Additive` bool (sparks, fire), `Flat` float 0..1 (keep it near the ground) |
 | `Tracer` | Niagara system, a thin bright beam | `Tail`, `Head` of the Position type (world, updated every frame) |
 | `Hole` | deferred decal material | none (a 9 cm bullet hole; the 64 newest kept) |
-
-Give `Puff` an Effect Type with distance and instance-count culling. Effects are spawned only near the camera (marks within 150 m, flash lights within 50 m), and puffs are pooled.
 | `Scorch` | deferred decal material | none (3.2 m, fades over its last 15 s of 30) |
+| `Rain` | Niagara system, falling streaks in a box round the camera (about 20 m), simulated in **world space** (the component follows the eye every frame), the streaks colliding with the depth buffer (none under a roof) and a small splash where they land | `Rate` float streaks a second (0 .. 12000 by the sky's rain), `Wind` vector cm/s (the clock-made wind: the slant) |
+| `Weather` | Material Parameter Collection | scalars `Wet`, `Rain`, `Dust` (0 .. 1, set every frame from the sky). The ground and wall materials read `Wet`: darker albedo, lower roughness, puddles in their low parts (a height or a mask); dries as `Wet` falls |
+
+Give `Puff` an Effect Type with distance and instance-count culling. Effects are spawned only near the camera (marks within 150 m, flash lights within 50 m), and puffs are pooled. The fog of the map's Exponential Height Fog thickens in dust and rain (`Wow::Weather::FogIn`) and the sun dims under rain clouds as in dust; test with `-WowWeather=rain` (or clear, dusty, storm).
 
 What drives them:
 - **Shots:** the tracer at 420 m/s, a 2.2 m streak, starting 1.5 m out. Others' muzzle flash card, and a 60 ms light for everyone.
