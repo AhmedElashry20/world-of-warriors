@@ -114,3 +114,24 @@ func test_run_lock() -> void:
 	tc._touch(2, home, true)
 	check(not tc.run_locked, "the stick touched again: the lock is off")
 	tc.free()
+
+
+## The peek buttons (PUBG's): tapped, the soldier leans that way; tapped again, upright; the other
+## one leans the other way at once.
+func test_peek_buttons() -> void:
+	var tc := TouchControls.new()
+	tc.size = Vector2(1280, 720)
+	var where := func(n: String) -> Vector2: return tc._centre(["", TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == n)[0][1]])
+	var l: Vector2 = where.call("lean_l")
+	var r: Vector2 = where.call("lean_r")
+	check(tc._button_at(l) == "lean_l" and tc._button_at(r) == "lean_r", "both peek buttons are where they are drawn")
+	tc._touch(4, l, true)
+	tc._touch(4, l, false)
+	check(tc.buttons() & NetInput.LEAN_LEFT != 0 and tc.buttons() & NetInput.LEAN_RIGHT == 0, "left tapped: leaning left")
+	tc._touch(4, r, true)
+	tc._touch(4, r, false)
+	check(tc.buttons() & NetInput.LEAN_RIGHT != 0 and tc.buttons() & NetInput.LEAN_LEFT == 0, "right tapped: leaning right at once")
+	tc._touch(4, r, true)
+	tc._touch(4, r, false)
+	check(tc.buttons() & (NetInput.LEAN_LEFT | NetInput.LEAN_RIGHT) == 0, "right tapped again: upright")
+	tc.free()
