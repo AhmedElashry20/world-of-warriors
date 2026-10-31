@@ -4,6 +4,7 @@
 #include "Combat/WowWeaponComponent.h"
 #include "Core/WowConvert.h"
 #include "Engine/World.h"
+#include "Misc/Crc.h"
 #include "EngineUtils.h"
 #include "Engine/GameInstance.h"
 #include "Game/WowBackendSubsystem.h"
@@ -2184,17 +2185,16 @@ void AWowLifeGameMode::TopUpPurses()
 		return;
 	}
 	PurseLookAt = Now + 60.0;
-	// The balance the world plays by (any body's: they all read the same asset).
-	static const Wow::Balance Defaults;
+	// The balance the world plays by: a body's (they all read the same asset). With nobody in the
+	// world there is nobody to buy from the shops, so no day is counted on the defaults.
 	TActorIterator<AWowCharacter> AnyBody(GetWorld());
-	const Wow::Balance& Rules = AnyBody ? AnyBody->Rules() : Defaults;
-	const int32 Day = WorldDay(Rules);
 	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
-	if (Day == PurseDay || !Backend || !Backend->IsEnabled())
+	if (!AnyBody || !Backend || !Backend->IsEnabled())
 	{
 		return;
 	}
-	PurseDay = Day;
+	const Wow::Balance& Rules = AnyBody->Rules();
+	const int32 Day = WorldDay(Rules);
 	// The shops of this world: those its stalls name.
 	TSet<FString> Shops;
 	for (TActorIterator<AWowShopStall> It(GetWorld()); It; ++It)
@@ -2207,18 +2207,40 @@ void AWowLifeGameMode::TopUpPurses()
 	}
 	const double Floor = FMath::Max(0.0, Rules.ShopPurseFloor);
 	TWeakObjectPtr<UWowBackendSubsystem> WeakBackend(Backend);
+	TWeakObjectPtr<AWowLifeGameMode> WeakThis(this);
 	for (const FString& Shop : Shops)
 	{
 		const FString Account = TEXT("shop:") + Shop;
-		Backend->LoadAccountMoney(Account, FWowMoneyLoaded::CreateWeakLambda(this, [WeakBackend, Account, Shop, Day, Floor](const TOptional<int64>& Has) {
-			UWowBackendSubsystem* B = WeakBackend.Get();
-			if (!B || !Has.IsSet() || static_cast<double>(Has.GetValue()) >= Floor)
+		const int32* Done = PurseDays.Find(Shop);
+		if ((Done && *Done == Day) || PurseReading.Contains(Shop) || Backend->HasLane(Account))
+		{
+			continue;  // seen to today, being read, or a sale of its still on its way: next minute
+		}
+		// The reward's id fits the outbox's 64 characters whatever the shop's name: a long name is
+		// replaced by its checksum (the same on every server).
+		FString Id = FString::Printf(TEXT("purse:%s:%d"), *Shop, Day);
+		if (Id.Len() > 64)
+		{
+			Id = FString::Printf(TEXT("purse:#%08x:%d"), FCrc::StrCrc32(*Shop), Day);
+		}
+		PurseReading.Add(Shop);
+		Backend->LoadAccountMoney(Account, FWowMoneyLoaded::CreateLambda([WeakThis, WeakBackend, Account, Shop, Day, Floor, Id](const TOptional<int64>& Has) {
+			AWowLifeGameMode* Self = WeakThis.Get();
+			if (Self)
 			{
-				return;
+				Self->PurseReading.Remove(Shop);
 			}
-			// Once a shop and a day, whichever server sends it first (the same id from every server).
-			B->QueueReward(FString::Printf(TEXT("purse:%s:%d"), *Shop, Day).Left(64), Account, static_cast<int64>(Floor) - Has.GetValue(),
-				TEXT("shop purse"));
+			UWowBackendSubsystem* B = WeakBackend.Get();
+			if (!Self || !B || !Has.IsSet() || B->HasLane(Account))
+			{
+				return;  // a failed read (or a sale queued meanwhile) is tried again next minute
+			}
+			Self->PurseDays.Add(Shop, Day);
+			if (static_cast<double>(Has.GetValue()) < Floor)
+			{
+				// Once a shop and a day, whichever server sends it first (the same id from every server).
+				B->QueueReward(Id, Account, static_cast<int64>(Floor) - Has.GetValue(), TEXT("shop purse"));
+			}
 		}));
 	}
 }

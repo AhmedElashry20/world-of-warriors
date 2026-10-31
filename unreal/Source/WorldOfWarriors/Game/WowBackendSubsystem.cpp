@@ -652,9 +652,17 @@ void UWowBackendSubsystem::LoadMoney(const FString& CharacterId, FWowMoneyLoaded
 
 void UWowBackendSubsystem::LoadAccountMoney(const FString& Account, FWowMoneyLoaded Done)
 {
-	// Plain account names only (letters, digits, ':', '_', '-').
-	const bool bPlain = !Account.IsEmpty() && Account.Len() <= 80
-		&& Algo::AllOf(Account, [](TCHAR Ch) { return FChar::IsAlnum(Ch) || Ch == TEXT(':') || Ch == TEXT('_') || Ch == TEXT('-'); });
+	// The backend's own account names only (main.py ACCOUNT): char:, container: or shop:, then 1 to
+	// 60 of ASCII letters, digits, '_', '.', '-'.
+	int32 Colon = INDEX_NONE;
+	Account.FindChar(TEXT(':'), Colon);
+	const FString Kind = Colon == INDEX_NONE ? FString() : Account.Left(Colon);
+	const FString Name = Colon == INDEX_NONE ? FString() : Account.Mid(Colon + 1);
+	const bool bPlain = (Kind == TEXT("char") || Kind == TEXT("container") || Kind == TEXT("shop")) && Name.Len() >= 1 && Name.Len() <= 60
+		&& Algo::AllOf(Name, [](TCHAR Ch) {
+			   return (Ch >= TEXT('a') && Ch <= TEXT('z')) || (Ch >= TEXT('A') && Ch <= TEXT('Z')) || (Ch >= TEXT('0') && Ch <= TEXT('9'))
+				   || Ch == TEXT('_') || Ch == TEXT('.') || Ch == TEXT('-');
+		   });
 	if (!IsEnabled() || !bPlain)
 	{
 		Done.ExecuteIfBound(TOptional<int64>());

@@ -270,6 +270,8 @@ void AWowStoryGameMode::OnSoldierKilled(AController* Victim, AController* Killer
 							Respawn(Bot);
 							if (APawn* P = Bot->GetPawn())
 							{
+								// Its old path led from where it fell: forgotten, so it does not walk back there.
+								Bot->StopMovement();
 								P->TeleportTo(PlaceAt("landmark") + FVector(0.0, 0.0, 100.0), P->GetActorRotation());
 								StopAfterTeleport(P);
 							}

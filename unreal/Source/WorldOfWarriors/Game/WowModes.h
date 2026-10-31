@@ -149,10 +149,13 @@ public:
 	// Life mode trains on game and on raiders (bots), never on other players.
 	virtual bool IsTrainingTarget(AController* Attacker, AActor* Target) const override;
 private:
-	// Each world day, every shop's purse is brought back up to the balance's floor (once a day and
-	// shop across all servers: the reward's id is the shop and the day).
+	// Each world day (24 real minutes at the default time scale), every shop's purse is brought back
+	// up to the balance's floor (once a day and shop across all servers: the reward's id is the shop
+	// and the day). A shop is done for the day only once its balance was read and nothing of its was
+	// still waiting to be sent (a sale queued but not yet written would read as too little: an overpay).
 	void TopUpPurses();
-	int32 PurseDay = -1;
+	TMap<FString, int32> PurseDays;  // shop -> the day it was last seen to
+	TSet<FString> PurseReading;      // shops with a read in flight
 	double PurseLookAt = 0.0;
 public:
 	virtual bool OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
