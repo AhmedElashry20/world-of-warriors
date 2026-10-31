@@ -494,6 +494,9 @@ func _ground() -> void:
 	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
 		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
 	add_child(mi)
+	# The desert round the district, out to the horizon (it floated in a void from the air).
+	MapKit.apron(self, _half + Vector2(20.0, 20.0), func(_x: float, _z: float) -> float: return 0.0,
+		MapKit.ground("gravelly_sand", 3.0, "1k", Color.WHITE, 0.0, 0.25))
 
 
 # --- Buildings ----------------------------------------------------------------

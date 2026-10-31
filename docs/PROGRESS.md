@@ -7336,3 +7336,20 @@ Unreal code not compiled.
   - city `258 checks, 0 failed`;
   - net `78 checks, 0 failed`;
   - `life_shots` at 9.5, 17.6 and 22 h looked at; the day's draw calls unchanged (181/108/98/69/109/6).
+
+### Oct 31 (night) — Round 4: the combat maps no longer float in a void
+
+- **Found with `--wow-city-shots` (Riyadh):** from the air, the view players get from the plane before the drop, the district sat on a slab with a dark blue void round it. Its ground reached only 20 m past the map. The town and the range (terrain maps) end the same way.
+- **`MapKit.apron(parent, half, height_fn, material)`:**
+  - the desert round a map out to 3 km, drawn only (the play area's walls stop people first);
+  - two rings: the inner one meets the map's edge at `height_fn`'s heights sampled every 4 m (no seam with the terrain) and settles to the edge's mean height 40 m out; the outer one lies flat to the horizon;
+  - all normals point up: the first try, with the edge's own normals on long thin triangles, drew streaks fanning to the horizon (seen in a picture, fixed);
+  - one draw call.
+- **Used by:** `CityMap._ground` (sand), `TownMap` and `RangeMap` (the terrain material).
+- **Files:** `scenes/maps/map_kit.gd`, `scenes/maps/city_map.gd`, `scenes/maps/town_map.gd`, `scenes/range/range_map.gd`.
+- **Run:**
+  - Godot unit `192 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - Riyadh city shots (air, edge);
+  - the town and the range from 370 m up, rendered alone.
