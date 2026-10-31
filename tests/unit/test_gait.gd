@@ -41,3 +41,13 @@ func test_no_jumps() -> void:
 	check(biggest.x < 0.05 and biggest.y < 0.05, "the blend and the rate move smoothly with the speed (largest steps %.3f, %.3f)" % [biggest.x, biggest.y])
 	check(SoldierModel.gait(0.0, clips) == Vector2(0.0, 1.0), "standing: the idle at its own rate")
 	check(SoldierModel.gait(7.5, clips).y <= 1.4, "faster than a sprint: the sprint sped up, at most x1.4")
+
+
+func test_the_soldiers_own_clip_speeds() -> void:
+	# Measured from the clips themselves (the root's travel over a loop), not the old fixed numbers.
+	for female: bool in [false, true]:
+		var sp := SoldierModel.gait_speeds(SoldierModel._load_library(female))
+		check(sp[0] < sp[1] and sp[1] < sp[2], "walk < run < sprint (%s)" % [sp])
+		check(absf(float(sp[1]) - 2.88) < 0.1 and absf(float(sp[2]) - 5.83) < 0.1, "the run and sprint clips' own speeds (%s)" % [sp])
+		check(absf(float(sp[0]) - (1.21 if female else 1.01)) < 0.1, "the walk clip's own speed (%s)" % [sp])
+

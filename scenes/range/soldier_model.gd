@@ -44,6 +44,10 @@ const CIVILIAN := {
 ## Actions a townsperson can be doing (sent by the server as an index into this list).
 const ACTIONS := ["move", "look", "wait", "talk", "listen", "shop", "sit"]
 ## Ground speed (m/s) at which each clip plays at its natural rate.
+## What the walk, run and sprint were taken to travel (m/s) when a clip's own could not be measured.
+## Measured (the root's travel over the loop, `_strip_root_motion`), the default soldier's are
+## 1.01, 2.88 and 5.83: with these fixed numbers the feet slid by a quarter walking and a fifth
+## running (`gait_speeds`).
 const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
 ## The hold, in the model's space (metres, facing -Z): stock at the right shoulder, right hand on
 ## the grip, left hand on the handguard.
@@ -63,6 +67,8 @@ const PISTOL_LEFT_HAND := Vector3(-0.04, -0.09, 0.09)
 static var _libraries := {}
 
 var _walk_speed := 1.3
+## The armed body's walk, run and sprint speeds (gait_speeds of its own clips).
+var _gait := [1.4, 3.6, 6.0]
 var _run_speed := 3.6
 var _action := "move"
 
@@ -145,6 +151,7 @@ func _ready() -> void:
 		mi.visibility_range_end = get_meta("far", 0.0)
 	_player = avatar.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("soldier", _load_library(female))
+	_gait = gait_speeds(_load_library(female))
 	if armed:
 		_build_tree()
 	else:
@@ -329,7 +336,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
 	_prone_crawl(lying, speed)
-	var g := gait(0.0 if lying else speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
+	var g := gait(0.0 if lying else speed, _gait)
 	_tree.set("parameters/move/blend_position", g.x)
 	_tree.set("parameters/rate/scale", g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
@@ -627,6 +634,19 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 		lib.add_animation(clip, anim)
 		scene.free()
 	return lib
+
+
+## The walk, run and sprint speeds of a library's clips, as measured when loaded (each clip's meta
+## "speed"), so the feet keep to the ground; CLIP_SPEED's where one is missing or out of order.
+static func gait_speeds(lib: AnimationLibrary) -> Array:
+	var out := []
+	for clip: String in ["walk", "run", "sprint"]:
+		var anim := lib.get_animation(clip) if lib.has_animation(clip) else null
+		var v := float(anim.get_meta("speed", 0.0)) if anim else 0.0
+		out.append(v if v > 0.3 else float(CLIP_SPEED[clip]))
+	if not (out[0] < out[1] and out[1] < out[2]):
+		return [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]]
+	return out
 
 
 static func _strip_root_motion(anim: Animation) -> void:

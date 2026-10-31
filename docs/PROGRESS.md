@@ -7469,3 +7469,25 @@ Unreal code not compiled.
 - **Run:**
   - Godot unit `197 tests, 0 failed assertions`;
   - city, story and net checks: 0 failed.
+
+### Nov 1 — The soldiers' feet no longer slide (the owner: "the player's movement")
+
+- **Measured** (a script reading each Rocketbox clip's root travel over a loop):
+
+  | Clip | m/s |
+  |---|---|
+  | `m_walk_neutral_01` | 1.01 |
+  | `m_walk_neutral_02` | 1.35 |
+  | `m_walk_slow_01` | 0.82 |
+  | `m_walk_stroll_01` | 0.69 |
+  | `m_run_neutral_01` | 2.88 |
+  | `m_run_fast_01` | 5.83 |
+  | `f_walk_neutral_01` | 1.21 |
+
+  The armed body's gait still used the fixed `CLIP_SPEED` (1.4, 3.6, 6.0). The townsfolk already used each clip's measured speed.
+- **Effect:** at the game's speeds (walk 1.6, run 3.8, sprint 5.6 m/s) the feet travelled slower than the body: 0.39 m/s off at 1.4, 0.72 at 3.6, 0.40 at 5.0 (a fifth to a quarter of the speed), "sliding".
+- **Fix:** `SoldierModel.gait_speeds(lib)`: the walk, run and sprint speeds measured when the clips load (the meta `_strip_root_motion` already wrote), `CLIP_SPEED` only where one is missing or out of order. `animate` uses them. The same `gait` mapping now gives 0.00 m/s off at every speed.
+- **Test:** `test_gait.test_the_soldiers_own_clip_speeds`: male and female libraries, walk < run < sprint, the clips' own speeds.
+- **Run:**
+  - Godot unit `198 tests, 0 failed assertions`;
+  - bot `23`, movement `56`, net `78`, city `258` checks, 0 failed.
