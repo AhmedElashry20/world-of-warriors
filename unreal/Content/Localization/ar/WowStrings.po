@@ -3062,3 +3062,27 @@ msgstr "الرؤية الليلية مطفأة"
 msgctxt "WowStrings,toast.nvg_none"
 msgid "You have no night-vision goggles"
 msgstr "ليس معك نظارة رؤية ليلية"
+
+msgctxt "WowStrings,story.card_time.dawn"
+msgid "Dawn"
+msgstr "الفجر"
+
+msgctxt "WowStrings,story.card_time.morning"
+msgid "Morning"
+msgstr "الصباح"
+
+msgctxt "WowStrings,story.card_time.noon"
+msgid "Noon"
+msgstr "الظهيرة"
+
+msgctxt "WowStrings,story.card_time.afternoon"
+msgid "Afternoon"
+msgstr "العصر"
+
+msgctxt "WowStrings,story.card_time.sunset"
+msgid "Sunset"
+msgstr "الغروب"
+
+msgctxt "WowStrings,story.card_time.night"
+msgid "Night"
+msgstr "الليل"

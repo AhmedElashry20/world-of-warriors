@@ -764,3 +764,9 @@ living.err_offline,"Living World is not connected here: start the backend and se
 toast.nvg_on,Night vision on,الرؤية الليلية تعمل
 toast.nvg_off,Night vision off,الرؤية الليلية مطفأة
 toast.nvg_none,You have no night-vision goggles,ليس معك نظارة رؤية ليلية
+story.card_time.dawn,Dawn,الفجر
+story.card_time.morning,Morning,الصباح
+story.card_time.noon,Noon,الظهيرة
+story.card_time.afternoon,Afternoon,العصر
+story.card_time.sunset,Sunset,الغروب
+story.card_time.night,Night,الليل

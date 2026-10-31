@@ -7415,3 +7415,17 @@ Unreal code not compiled.
   - net `78 checks, 0 failed`;
   - `make_data --check` up to date.
 - **Not done:** on the combat maps (no clock there yet, as in Unreal).
+
+### Oct 31 (night) — A story mission opens with its card
+
+- **Why:** the owner sent clips of Call of Duty missions. They open with a caption typed letter by letter: the mission's name, the place, the time.
+- **`StoryHud`:**
+  - when the briefing's Start is pressed, a card types out the mission's title (gold), the place (the map's own name, e.g. "الرياض — الديرة") and the time of day (`story.card_time.*`: dawn, morning, noon, afternoon, sunset, night, en and ar);
+  - line after line (0.045 s a letter), held 4 s, faded in 1.2 s;
+  - at the start side above the radio lines (the first try sat on the speaker's picture: moved);
+  - shaped Arabic types correctly (`VC_CHARS_AFTER_SHAPING`).
+- **Seen:** a 10 fps recording of the Riyadh mission in Arabic: "غروب الديرة / الرياض — الديرة / الغروب".
+- **Run:**
+  - Godot unit `195 tests, 0 failed assertions`;
+  - story checks passed;
+  - `make_data --check` up to date.
