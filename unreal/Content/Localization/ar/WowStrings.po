@@ -2886,3 +2886,131 @@ msgstr "الشيخ منصور"
 msgctxt "WowStrings,living.npc.hunter_dhafer"
 msgid "Dhafer the hunter"
 msgstr "ظافر الصياد"
+
+msgctxt "WowStrings,living.talk_prompt"
+msgid "Talk to {name}"
+msgstr "تحدّث مع {name}"
+
+msgctxt "WowStrings,living.err_far"
+msgid "Come closer to talk."
+msgstr "اقترب لتتحدث."
+
+msgctxt "WowStrings,living.err_fighting"
+msgid "Not now: you are in a fight."
+msgstr "ليس الآن: أنت في قتال."
+
+msgctxt "WowStrings,living.err_wait"
+msgid "One moment."
+msgstr "لحظة."
+
+msgctxt "WowStrings,living.err_guest"
+msgid "Only a saved character can talk with the people here."
+msgstr "وحدها الشخصية المحفوظة تستطيع التحدث مع الناس هنا."
+
+msgctxt "WowStrings,living.busy"
+msgid "You already have a job from someone. Finish it first."
+msgstr "لديك مهمة من شخص آخر. أنهِها أولاً."
+
+msgctxt "WowStrings,living.accepted"
+msgid "Mission taken."
+msgstr "قبلت المهمة."
+
+msgctxt "WowStrings,living.picked"
+msgid "Parcel taken. Now deliver it."
+msgstr "أخذت الطرد. سلّمه الآن."
+
+msgctxt "WowStrings,living.progress"
+msgid "Progress: {n}"
+msgstr "التقدم: {n}"
+
+msgctxt "WowStrings,living.done"
+msgid "Mission done. The reward is on its way."
+msgstr "اكتملت المهمة. المكافأة في الطريق."
+
+msgctxt "WowStrings,living.failed"
+msgid "Mission failed."
+msgstr "فشلت المهمة."
+
+msgctxt "WowStrings,living.late"
+msgid "Too late: the mission is lost."
+msgstr "تأخرت: ضاعت المهمة."
+
+msgctxt "WowStrings,living.lost"
+msgid "The parcel is lost: the mission failed."
+msgstr "ضاع الطرد: فشلت المهمة."
+
+msgctxt "WowStrings,living.abandoned"
+msgid "Mission given up."
+msgstr "تركت المهمة."
+
+msgctxt "WowStrings,living.declined"
+msgid "You turned the job down."
+msgstr "رفضت المهمة."
+
+msgctxt "WowStrings,living.close"
+msgid "Close"
+msgstr "إغلاق"
+
+msgctxt "WowStrings,living.accept"
+msgid "Take it"
+msgstr "قبول"
+
+msgctxt "WowStrings,living.decline"
+msgid "No thanks"
+msgstr "لا، شكراً"
+
+msgctxt "WowStrings,living.say_hint"
+msgid "Say something, then press Enter"
+msgstr "اكتب ما تريد قوله ثم اضغط Enter"
+
+msgctxt "WowStrings,living.paid_note"
+msgid "Living World is a paid feature with a daily limit of conversations."
+msgstr "العالم الحي ميزة مدفوعة ولها حد يومي من المحادثات."
+
+msgctxt "WowStrings,living.offer"
+msgid "{kind}: {brief}  Reward: {money}, {xp} XP"
+msgstr "{kind}: {brief}  المكافأة: {money}، {xp} خبرة"
+
+msgctxt "WowStrings,living.kind.delivery"
+msgid "Delivery"
+msgstr "توصيل"
+
+msgctxt "WowStrings,living.kind.escort"
+msgid "Escort"
+msgstr "حراسة قافلة"
+
+msgctxt "WowStrings,living.kind.hunt"
+msgid "Hunt"
+msgstr "صيد"
+
+msgctxt "WowStrings,living.kind.clear"
+msgid "Clear the raiders"
+msgstr "تطهير من الغزاة"
+
+msgctxt "WowStrings,living.hud_pick"
+msgid "Mission: take the parcel at {place} ({hours} h left)"
+msgstr "المهمة: خذ الطرد من {place} (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,living.hud_deliver"
+msgid "Mission: deliver the parcel to {place} ({hours} h left)"
+msgstr "المهمة: سلّم الطرد في {place} (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,living.hud_hunt"
+msgid "Mission: hunt {got} of {need} ({hours} h left)"
+msgstr "المهمة: صيد {got} من {need} (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,living.hud_clear"
+msgid "Mission: raiders at {place}: {got} of {need} down ({hours} h left)"
+msgstr "المهمة: الغزاة في {place}: سقط {got} من {need} (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,living.hud_escort"
+msgid "Mission: start the caravan escort at its post and bring it in ({hours} h left)"
+msgstr "المهمة: ابدأ حراسة القافلة من نقطتها وأوصلها (باقٍ {hours} ساعة)"
+
+msgctxt "WowStrings,prompt.living_pick"
+msgid "Take the parcel"
+msgstr "خذ الطرد"
+
+msgctxt "WowStrings,prompt.living_deliver"
+msgid "Hand over the parcel"
+msgstr "سلّم الطرد"

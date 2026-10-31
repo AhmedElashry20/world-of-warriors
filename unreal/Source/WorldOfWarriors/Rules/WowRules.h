@@ -267,6 +267,20 @@ struct Balance
 	double NvgTargetLight = 0.4;
 	double NvgGrainMax = 0.6;
 	double NvgWashAbove = 0.35;
+	// Living World (Wow::Living, docs/LIVING_WORLD.md): how near to talk (m), how long after being
+	// hurt or firing before talking (s), the least time between lines (s), the most characters of
+	// a line sent; the in-game hours a mission from a conversation has (delivery, hunt, clear, and an
+	// escort to be started at its post and brought in), and
+	// how near the place a raider must fall to count for a clear (m).
+	double LivingTalkRange = 3.0;
+	double LivingCalmSeconds = 10.0;
+	double LivingTalkCooldown = 2.0;
+	int LivingMaxChars = 300;
+	double LivingDeliveryHours = 6.0;
+	double LivingHuntHours = 8.0;
+	double LivingClearHours = 4.0;
+	double LivingEscortHours = 8.0;
+	double LivingClearRadius = 60.0;
 };
 
 // The six attributes and four skills, in a fixed order (save files and the network use the index).

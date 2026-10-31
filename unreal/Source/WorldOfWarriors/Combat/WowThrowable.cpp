@@ -183,7 +183,7 @@ void AWowThrowable::Blast(const FVector& Where)
 		if (Damage > 0.0 && ClearLine(GetWorld(), Where + FVector(0, 0, 10), Body, this))
 		{
 			bHurt = true;
-			bKilled |= A->Hurt(static_cast<float>(Damage), Where);
+			bKilled |= A->Hurt(static_cast<float>(Damage), Where, Thrower.Get());
 		}
 	}
 	if (bHurt)

@@ -98,14 +98,38 @@ The model sees the caps (tuning: `data/living/tuning.json`). The server still:
   - `POST /v1/admin/players/{pid}/entitlements`
 - `data/living/npcs.json`, `data/living/tuning.json`; strings `living.*` in `localization/strings.csv`.
 
+## In the game (Unreal, 2026-10-31; not compiled yet)
+
+- **The person:** `AWowLivingNpc` (World/WowLivingNpc.*), placed in a Life level with `Npc` (the backend id) and `Home` (a job point). Use (F) near them opens the talk window.
+- **The talk window** (UI/WowHUD.cpp `MakeTalk`):
+  - the person's name and the last lines;
+  - "..." while waiting;
+  - the mission offered with **Take it / No thanks**;
+  - a line to type (Enter sends, Escape closes);
+  - a note that the mode is paid.
+- **The server** (`AWowLifeGameMode::LivingSay`) checks the rules' `Wow::Living::CanTalk`:
+  - near the person (3 m);
+  - not in a fight (10 s since firing or being hurt);
+  - not too fast (2 s between lines);
+  - a saved character, not a guest.
+
+  It cuts the line (`ClampLine`, 300 characters) and sends it with facts: the place, the hour, the weather, and the player's current mission. The answer goes back to the player.
+- **The mission** (`Wow::Living::Run`, tested) is played with the game's own pieces, one at a time, with a deadline in in-game hours:
+  - **delivery:** take the parcel at one job point and hand it over at another (F at the point);
+  - **hunt:** so many of an animal (a kill now names its hunter);
+  - **clear:** raiders spawned at a place hold it, and the player brings them down there;
+  - **escort:** the player starts that caravan at its post and brings it in. The caravan's own pay comes on top of the person's reward.
+- **Saved between servers** with the character (`LifeSave` key `living`).
+- **On the HUD:** a line with the mission's step and the hours left, and a marker to the job point or post.
+- **Paid by the backend:** the server queues `accepted`, `done` or `failed` through the outbox, in order. The backend pays `done` once, by the mission's id.
+- **Trying without a model:** set `WOW_LIVING_DEV=1` on the backend with no `WOW_LLM_API_KEY`. A stand-in greets the player and offers each person's first kind of job when asked for work. Everything after it (checks, caps, payment) is the real path. Never use it in production.
+
 ## What is not done
 
-1. No in-game talk window: a Godot window, so it can be tried now, and Unreal UMG later.
-2. No game-server side: sending talk requests, running an offered mission with the existing
-   delivery, escort, hunt and raider code, and reporting `done`.
-3. A real model call has not been made from here. The client is written against the provider's
-   Messages API, but only the stand-in was tested. The owner needs an API key in the server
-   environment (`WOW_LLM_API_KEY`), never in the client.
+1. The Unreal code has not been compiled (no Unreal here). Its first build on the Mac is the test. An independent review found compile errors and logic mistakes, all fixed before the commit.
+2. No talk window in the Godot test bed: the test bed has no backend connection.
+3. A real model call has not been made from here. The owner needs `WOW_LLM_API_KEY` in the server's environment, never in the client.
 4. Voice (speech to text and text to speech, Arabic) is a later step.
-5. Store purchases and receipt checks, as above.
+5. Store purchases and receipt checks: a blocker until the stores are set up.
 6. A retried talk request is counted again. Its reply is not cached by request id yet.
+7. There is no button to give up a running mission; it fails at its deadline.

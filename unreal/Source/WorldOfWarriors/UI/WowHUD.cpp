@@ -31,6 +31,8 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "World/WowLivingNpc.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -264,6 +266,11 @@ namespace
 				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(24.f)
 				[
 					MakeSheet(Small)
+				]
+				// A conversation with a person of the Living World.
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(24.f)
+				[
+					MakeTalk(Small)
 				]
 				// What Use (F) would do here, and the last message, under the crosshair.
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 120.f, 0.f, 0.f)
@@ -523,6 +530,20 @@ namespace
 				const FText Line2 = V->IsEscortWaiting() ? Str(TEXT("hud.escort_wait")) : FText::Format(Str(TEXT("hud.escort")), E);
 				Wet = FText::Format(INVTEXT("{0}\n{1}"), Wet, Line2);
 			}
+			// A mission from a conversation (Living World): what to do, how far along, the hours left.
+			if (!V->GetLivingKind().IsEmpty())
+			{
+				FFormatNamedArguments L;
+				const FName Target = V->GetLivingTarget();
+				L.Add(TEXT("place"), Target.IsNone() ? FText::GetEmpty() : Str(*(TEXT("place.") + Target.ToString())));
+				L.Add(TEXT("got"), FText::AsNumber(V->GetLivingGot()));
+				L.Add(TEXT("need"), FText::AsNumber(V->GetLivingNeed()));
+				L.Add(TEXT("hours"), FText::AsNumber(FMath::Max(0, FMath::CeilToInt(V->GetLivingDeadline() - V->ClockHours()))));
+				const FString& Kind = V->GetLivingKind();
+				const FString LineKey = Kind == TEXT("delivery") ? (V->GetLivingGot() > 0 ? TEXT("living.hud_deliver") : TEXT("living.hud_pick"))
+					: FString(TEXT("living.hud_")) + Kind;
+				Wet = FText::Format(INVTEXT("{0}\n{1}"), Wet, FText::Format(Str(*LineKey), L));
+			}
 			// A parcel carried: where to and the in-game hours left.
 			if (V->GetJobTo().IsNone())
 			{
@@ -666,6 +687,156 @@ namespace
 					]
 				];
 		}
+
+		const AWowPlayerController* Talker() const
+		{
+			const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+			return PC && PC->IsTalkOpen() ? PC : nullptr;
+		}
+
+		// The talk window: the person's name, the last lines, "...", a mission offered (take it or
+		// not), the line being typed (Enter sends, Escape closes).
+		TSharedRef<SWidget> MakeTalk(const FSlateFontInfo& Font)
+		{
+			const FSlateFontInfo Title = FCoreStyle::GetDefaultFontStyle("Bold", 18);
+			auto Button = [this, &Font](const TCHAR* Key, TFunction<void(AWowPlayerController*)> Do) {
+				return SNew(SButton).IsFocusable(false).OnClicked_Lambda([this, Do]() {
+					if (AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get()))
+					{
+						Do(PC);
+					}
+					return FReply::Handled();
+				})[SNew(STextBlock).Font(Font).Text(Str(Key))];
+			};
+			return SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.75f))
+				.Padding(16.f)
+				.Visibility_Lambda([this]() { return Talker() ? EVisibility::Visible : EVisibility::Collapsed; })
+				[
+					SNew(SBox).WidthOverride(460.f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock).Font(Title).Text_Lambda([this]() {
+									const AWowPlayerController* PC = Talker();
+									return PC ? AWowLivingNpc::NameOf(PC->TalkNpc()) : FText::GetEmpty();
+								})
+							]
+							+ SHorizontalBox::Slot().AutoWidth()
+							[
+								Button(TEXT("living.close"), [](AWowPlayerController* PC) { PC->CloseTalk(); })
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						[
+							SNew(STextBlock).Font(Font).AutoWrapText(true).Text_Lambda([this]() {
+								const AWowPlayerController* PC = Talker();
+								if (!PC)
+								{
+									return FText::GetEmpty();
+								}
+								FTextBuilder All;
+								for (const FWowTalkLine& L : PC->TalkLines())
+								{
+									All.AppendLine(L.bMine ? FText::Format(INVTEXT("\u25B8 {0}"), L.Text) : L.Text);
+								}
+								if (PC->IsTalkWaiting())
+								{
+									All.AppendLine(INVTEXT("..."));
+								}
+								return All.ToText();
+							})
+						]
+						// A mission offered.
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						[
+							SNew(SVerticalBox)
+							.Visibility_Lambda([this]() { return Talker() && Talker()->TalkOffer().IsSet() ? EVisibility::Visible : EVisibility::Collapsed; })
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock).Font(Font).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.45f)).Text_Lambda([this]() {
+									const AWowPlayerController* PC = Talker();
+									if (!PC || !PC->TalkOffer().IsSet())
+									{
+										return FText::GetEmpty();
+									}
+									const FWowTalkCard& C = PC->TalkOffer().GetValue();
+									FFormatNamedArguments A;
+									A.Add(TEXT("brief"), FText::FromString(C.Brief));
+									A.Add(TEXT("kind"), Str(*(TEXT("living.kind.") + C.Kind)));
+									A.Add(TEXT("money"), FText::AsNumber(C.Money));
+									A.Add(TEXT("xp"), FText::AsNumber(C.Xp));
+									return FText::Format(Str(TEXT("living.offer")), A);
+								})
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth()
+								[
+									Button(TEXT("living.accept"), [](AWowPlayerController* PC) { PC->AnswerOffer(true); })
+								]
+								+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+								[
+									Button(TEXT("living.decline"), [](AWowPlayerController* PC) { PC->AnswerOffer(false); })
+								]
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+						[
+							SAssignNew(TalkInput, SEditableTextBox)
+							.Font(Font)
+							.HintText(Str(TEXT("living.say_hint")))
+							.ClearKeyboardFocusOnCommit(false)
+							.OnTextCommitted_Lambda([this](const FText& Said, ETextCommit::Type How) {
+								AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+								if (!PC)
+								{
+									return;
+								}
+								if (How == ETextCommit::OnCleared)
+								{
+									PC->CloseTalk();  // Escape
+								}
+								else if (How == ETextCommit::OnEnter)
+								{
+									PC->SayLine(Said.ToString());
+									if (TalkInput.IsValid())
+									{
+										TalkInput->SetText(FText::GetEmpty());
+									}
+								}
+							})
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+						[
+							SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FLinearColor(0.7f, 0.7f, 0.7f))
+								.AutoWrapText(true).Text(Str(TEXT("living.paid_note")))
+						]
+					]
+				];
+		}
+
+	public:
+		// The typing line takes the keyboard when the window opens.
+		virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override
+		{
+			SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+			const bool bOpen = Talker() != nullptr;
+			if (bOpen && TalkInput.IsValid() && !TalkInput->HasKeyboardFocus())
+			{
+				// (Kept while open: a click on a button or the answer arriving does not lose the line.)
+				FSlateApplication::Get().SetKeyboardFocus(TalkInput, EFocusCause::SetDirectly);
+			}
+		}
+
+	private:
+		TSharedPtr<SEditableTextBox> TalkInput;
 
 		// Wind 24 km/h · headwind, and the weather when it is not clear (or a storm on its way).
 		FText AirText() const
@@ -832,9 +1003,28 @@ void AWowHUD::DrawHUD()
 	{
 		Target = G->StoryTarget;
 	}
-	else if (const AWowCharacter* S = Cast<AWowCharacter>(Me))
+	else if (const AWowCharacter* S = Cast<AWowCharacter>(Me); S && S->GetVitals() && !S->GetVitals()->GetLivingTarget().IsNone())
 	{
-		const UWowVitalsComponent* V = S->GetVitals();
+		// A mission from a conversation: its job point, or its escort's post.
+		const FName Want = S->GetVitals()->GetLivingTarget();
+		for (TActorIterator<AWowJobPoint> It(GetWorld()); It && !Target.IsSet(); ++It)
+		{
+			if (It->Point == Want)
+			{
+				Target = It->GetActorLocation();
+			}
+		}
+		for (TActorIterator<AWowEscortPost> It(GetWorld()); It && !Target.IsSet(); ++It)
+		{
+			if (It->Escort == Want)
+			{
+				Target = It->GetActorLocation();
+			}
+		}
+	}
+	else if (const AWowCharacter* S2 = Cast<AWowCharacter>(Me))
+	{
+		const UWowVitalsComponent* V = S2->GetVitals();
 		if (V && !V->GetJobTo().IsNone())
 		{
 			for (TActorIterator<AWowJobPoint> It(GetWorld()); It; ++It)

@@ -39,7 +39,9 @@ public:
 	// (rules units). False when it was not there then.
 	bool SampleAt(double Tick, Wow::Vec3& Feet, double& Yaw) const;
 	// Server: hit for `Damage` by a shot from `From` (world); true when it killed it.
-	bool Hurt(float Damage, const FVector& From);
+	// Server: hurt by `Damage` from `From`; true when it died. `By`: who did it (the game mode is
+	// told of a kill: a hunt from a conversation counts it).
+	bool Hurt(float Damage, const FVector& From, AController* By = nullptr);
 	// Server: a shot fired at `From` (world): the animals in earshot hear it.
 	static void HeardShot(UWorld* World, const FVector& From);
 

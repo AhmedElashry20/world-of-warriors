@@ -238,3 +238,15 @@ def test_bad_talk_requests(api):
     assert say(api, facts={"k": {"nested": 1}}).status_code == 422
     assert api["c"].post("/v1/living/talk", json={"character_id": api["cid"], "npc": "trader_saeed", "text": "hi", "lang": "fr"}).status_code == 422
     assert api["model"].seen == []
+
+
+def test_dev_talker_drives_the_real_checks():
+    dev = living.DevTalker(WORLD)
+    char = {"name": "Saif", "level": 1}
+    hello = living.talk(WORLD, dev, WORLD.npcs["trader_saeed"], char, "مرحبا", {}, "", "ar")
+    assert not hello.canned and hello.mission is None and "أهلاً" in hello.say
+    for npc in WORLD.npcs.values():
+        t = living.talk(WORLD, dev, npc, char, "any work for me?", {}, "", "en")
+        kind = npc["offers"][0]
+        assert t.mission is not None and t.mission["spec"]["kind"] == kind, npc["id"]
+        assert t.mission["money"] == WORLD.cap(kind, 1), "its huge ask clamped to the cap"

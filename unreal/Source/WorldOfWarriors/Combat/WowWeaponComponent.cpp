@@ -235,7 +235,7 @@ void UWowWeaponComponent::Strike(double Yaw)
 	}
 	else if (AWowAnimal* A = Cast<AWowAnimal>(Who[Hit]))
 	{
-		bKilled = A->Hurt(static_cast<float>(Damage), S->GetActorLocation());
+		bKilled = A->Hurt(static_cast<float>(Damage), S->GetActorLocation(), S->GetController());
 	}
 	// A blow that landed on an enemy or on game trains the hands (Godot: a strike on the dummy).
 	if (bTrains)
@@ -334,6 +334,10 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	if (!Out.Shots.empty())
 	{
 		const FVector Eye = S->EyeLocation();
+		if (UWowVitalsComponent* Mine = S->GetVitals())
+		{
+			Mine->MarkCombat();
+		}
 		// The game around hears it, and the town.
 		AWowAnimal::HeardShot(GetWorld(), Eye);
 		AWowTownsfolk::HeardShot(GetWorld(), Eye);
@@ -544,7 +548,7 @@ FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aim
 			Result.bBody = true;
 			Result.bHurt = true;
 			Result.bHead = PreyHit.bHead;
-			Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(Travelled + PreyHit.Dist, PreyHit.bHead)), From);
+			Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(Travelled + PreyHit.Dist, PreyHit.bHead)), From, Shooter ? Shooter->GetController() : nullptr);
 			// Game trains the eye (in any mode).
 			if (UWowVitalsComponent* Mine = Shooter->GetVitals())
 			{

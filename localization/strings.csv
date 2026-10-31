@@ -720,3 +720,35 @@ living.err_limit,You have used today's conversations. Come back tomorrow.,انت
 living.npc.trader_saeed,Saeed the trader,سعيد التاجر
 living.npc.elder_mansour,Elder Mansour,الشيخ منصور
 living.npc.hunter_dhafer,Dhafer the hunter,ظافر الصياد
+living.talk_prompt,Talk to {name},تحدّث مع {name}
+living.err_far,Come closer to talk.,اقترب لتتحدث.
+living.err_fighting,Not now: you are in a fight.,ليس الآن: أنت في قتال.
+living.err_wait,One moment.,لحظة.
+living.err_guest,Only a saved character can talk with the people here.,وحدها الشخصية المحفوظة تستطيع التحدث مع الناس هنا.
+living.busy,You already have a job from someone. Finish it first.,لديك مهمة من شخص آخر. أنهِها أولاً.
+living.accepted,Mission taken.,قبلت المهمة.
+living.picked,Parcel taken. Now deliver it.,أخذت الطرد. سلّمه الآن.
+living.progress,Progress: {n},التقدم: {n}
+living.done,Mission done. The reward is on its way.,اكتملت المهمة. المكافأة في الطريق.
+living.failed,Mission failed.,فشلت المهمة.
+living.late,Too late: the mission is lost.,تأخرت: ضاعت المهمة.
+living.lost,The parcel is lost: the mission failed.,ضاع الطرد: فشلت المهمة.
+living.abandoned,Mission given up.,تركت المهمة.
+living.declined,You turned the job down.,رفضت المهمة.
+living.close,Close,إغلاق
+living.accept,Take it,قبول
+living.decline,No thanks,لا، شكراً
+living.say_hint,"Say something, then press Enter",اكتب ما تريد قوله ثم اضغط Enter
+living.paid_note,Living World is a paid feature with a daily limit of conversations.,العالم الحي ميزة مدفوعة ولها حد يومي من المحادثات.
+living.offer,"{kind}: {brief}  Reward: {money}, {xp} XP","{kind}: {brief}  المكافأة: {money}، {xp} خبرة"
+living.kind.delivery,Delivery,توصيل
+living.kind.escort,Escort,حراسة قافلة
+living.kind.hunt,Hunt,صيد
+living.kind.clear,Clear the raiders,تطهير من الغزاة
+living.hud_pick,Mission: take the parcel at {place} ({hours} h left),المهمة: خذ الطرد من {place} (باقٍ {hours} ساعة)
+living.hud_deliver,Mission: deliver the parcel to {place} ({hours} h left),المهمة: سلّم الطرد في {place} (باقٍ {hours} ساعة)
+living.hud_hunt,Mission: hunt {got} of {need} ({hours} h left),المهمة: صيد {got} من {need} (باقٍ {hours} ساعة)
+living.hud_clear,Mission: raiders at {place}: {got} of {need} down ({hours} h left),المهمة: الغزاة في {place}: سقط {got} من {need} (باقٍ {hours} ساعة)
+living.hud_escort,Mission: start the caravan escort at its post and bring it in ({hours} h left),المهمة: ابدأ حراسة القافلة من نقطتها وأوصلها (باقٍ {hours} ساعة)
+prompt.living_pick,Take the parcel,خذ الطرد
+prompt.living_deliver,Hand over the parcel,سلّم الطرد

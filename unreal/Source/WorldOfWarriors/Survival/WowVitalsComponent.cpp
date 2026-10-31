@@ -42,6 +42,11 @@ void UWowVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, EscortHealth, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, bEscortWaiting, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobTo, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingKind, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingTarget, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingGot, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingNeed, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UWowVitalsComponent, LivingDeadline, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobDeadline, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobsDone, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UWowVitalsComponent, JobDay, COND_OwnerOnly);
@@ -150,6 +155,10 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 	}
 	const double Through = bArmoured ? Armour.Absorb(Amount, bHead, bFromWeapon) : static_cast<double>(Amount);
 	LastDamageThrough = Through;
+	if (bFromWeapon)
+	{
+		MarkCombat();
+	}
 	Sheet.Health = FMath::Max(0.0, Sheet.Health - Through);
 	Publish();
 	// A bot that is hit knows where it came from, and its morale falls (an attack, not the water,
@@ -188,6 +197,11 @@ bool UWowVitalsComponent::ApplyDamage(float Amount, bool bHead, bool bFromWeapon
 		Me->Die();
 	}
 	return true;
+}
+
+void UWowVitalsComponent::MarkCombat()
+{
+	CombatAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 }
 
 void UWowVitalsComponent::HealTo(float To)

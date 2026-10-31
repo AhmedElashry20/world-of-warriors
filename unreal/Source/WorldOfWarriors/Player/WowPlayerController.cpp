@@ -15,6 +15,7 @@
 #include "Rules/WowCombat.h"
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
+#include "World/WowLivingNpc.h"
 
 AWowPlayerController::AWowPlayerController()
 {
@@ -154,6 +155,10 @@ void AWowPlayerController::PawnLeavingGame()
 
 void AWowPlayerController::OnSheet()
 {
+	if (IsTalkOpen())
+	{
+		return;
+	}
 	bSheetOpen = !bSheetOpen;
 	SetShowMouseCursor(bSheetOpen);
 	if (bSheetOpen)
@@ -166,6 +171,124 @@ void AWowPlayerController::OnSheet()
 	else
 	{
 		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void AWowPlayerController::UiMode(bool bUi)
+{
+	SetShowMouseCursor(bUi);
+	if (bUi)
+	{
+		// The keys go to the window (typing W does not walk); nothing stays held from before.
+		FlushPressedKeys();
+		SetInputMode(FInputModeUIOnly());
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void AWowPlayerController::ClientOpenTalk_Implementation(FName Npc)
+{
+	if (bSheetOpen)
+	{
+		OnSheet();  // one window at a time
+	}
+	if (TalkWith != Npc)
+	{
+		Talk.Reset();
+		Offer.Reset();
+	}
+	TalkWith = Npc;
+	bTalkWaiting = false;
+	UiMode(true);
+}
+
+void AWowPlayerController::CloseTalk()
+{
+	if (TalkWith.IsNone())
+	{
+		return;
+	}
+	TalkWith = NAME_None;
+	bTalkWaiting = false;
+	UiMode(false);
+}
+
+void AWowPlayerController::SayLine(const FString& Text)
+{
+	const FString Line = Text.TrimStartAndEnd();
+	if (TalkWith.IsNone() || bTalkWaiting || Line.IsEmpty())
+	{
+		return;
+	}
+	Talk.Add({true, FText::FromString(Line)});
+	if (Talk.Num() > TalkKeep)
+	{
+		Talk.RemoveAt(0, Talk.Num() - TalkKeep);
+	}
+	bTalkWaiting = true;
+	ServerLivingSay(TalkWith, Line);
+}
+
+void AWowPlayerController::AnswerOffer(bool bAccept)
+{
+	if (!Offer.IsSet())
+	{
+		return;
+	}
+	ServerLivingAnswer(Offer->Id, bAccept);
+	Offer.Reset();
+}
+
+void AWowPlayerController::ClientLivingReply_Implementation(FName Npc, const FString& Say, bool bCanned, const FString& Error, const FWowTalkCard& Card,
+	bool bCard)
+{
+	bTalkWaiting = false;
+	if (Npc != TalkWith)
+	{
+		return;  // closed or another person meanwhile
+	}
+	const FName Table(TEXT("WowStrings"));
+	FText Line;
+	if (!Error.IsEmpty())
+	{
+		Line = FText::FromStringTable(Table, Error);
+	}
+	else
+	{
+		Line = bCanned ? FText::FromStringTable(Table, Say) : FText::FromString(Say);
+		Line = FText::Format(INVTEXT("{0}: {1}"), AWowLivingNpc::NameOf(Npc), Line);
+	}
+	Talk.Add({false, Line});
+	if (Talk.Num() > TalkKeep)
+	{
+		Talk.RemoveAt(0, Talk.Num() - TalkKeep);
+	}
+	if (bCard)
+	{
+		Offer = Card;
+	}
+}
+
+void AWowPlayerController::ServerLivingSay_Implementation(FName Npc, const FString& Text)
+{
+	if (AWowLifeGameMode* Life = GetWorld() ? GetWorld()->GetAuthGameMode<AWowLifeGameMode>() : nullptr)
+	{
+		Life->LivingSay(this, Npc, Text);
+	}
+	else
+	{
+		ClientLivingReply(Npc, FString(), false, TEXT("living.npc_busy"), FWowTalkCard(), false);
+	}
+}
+
+void AWowPlayerController::ServerLivingAnswer_Implementation(const FString& MissionId, bool bAccept)
+{
+	if (AWowLifeGameMode* Life = GetWorld() ? GetWorld()->GetAuthGameMode<AWowLifeGameMode>() : nullptr)
+	{
+		Life->LivingAnswer(this, MissionId, bAccept);
 	}
 }
 
@@ -318,9 +441,9 @@ void AWowPlayerController::OnPistol()
 
 void AWowPlayerController::OnLook(const FInputActionValue& Value)
 {
-	if (bSheetOpen)
+	if (bSheetOpen || IsTalkOpen())
 	{
-		return;  // the mouse is the sheet's
+		return;  // the mouse is the sheet's (or the talk window's)
 	}
 	const FVector2D V = Value.Get<FVector2D>();
 	AddYawInput(V.X * LookSensitivity);

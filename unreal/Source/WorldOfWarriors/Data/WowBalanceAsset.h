@@ -524,4 +524,31 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night vision")
 	float NvgWashAbove = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingTalkRange = 3.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingCalmSeconds = 10.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingTalkCooldown = 2.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	int32 LivingMaxChars = 300;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingDeliveryHours = 6.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingHuntHours = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingClearHours = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingEscortHours = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Living World")
+	float LivingClearRadius = 60.0f;
 };

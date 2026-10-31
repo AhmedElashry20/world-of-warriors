@@ -242,6 +242,6 @@ public:
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;
 
-private:
+	// Its escort as the rules see it (false: none, or not playable).
 	bool Find(Wow::Escort::Def& Out) const;
 };

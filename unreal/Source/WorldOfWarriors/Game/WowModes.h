@@ -14,6 +14,7 @@
 #include "Game/WowGameMode.h"
 #include "Rules/WowCombat.h"
 #include "Rules/WowLife.h"
+#include "Rules/WowLiving.h"
 #include "Rules/WowMatch.h"
 #include "Templates/UniquePtr.h"
 
@@ -22,6 +23,7 @@
 class AWowCaravan;
 class AWowCaravanRoute;
 class AWowCharacter;
+class AWowPlayerController;
 
 UCLASS()
 class WORLDOFWARRIORS_API AWowCombatOpGameMode : public AWowGameMode
@@ -161,6 +163,15 @@ public:
 	virtual bool OnGathered(AWowCharacter* Who, FName Source, int32 Day, const std::map<std::string, int>& Before,
 		const std::map<std::string, int>& After) override;
 
+	// Living World (docs/LIVING_WORLD.md): `PC` said `Text` to person `Npc`. Checked here (near
+	// them, not fighting, not too fast, a character the backend knows), sent to the backend, and
+	// the answer (and any mission card) sent back to the player.
+	void LivingSay(AWowPlayerController* PC, FName Npc, const FString& Text);
+	// `PC` took (or turned down) the mission card last offered.
+	void LivingAnswer(AWowPlayerController* PC, const FString& MissionId, bool bAccept);
+	virtual void OnAnimalKilled(AController* Killer, FName Animal) override;
+	virtual bool OnJobPointUsed(AWowCharacter* Who, FName Point) override;
+
 	// Server: `C`'s body is leaving (a death, a logout): its gear is kept for its next body, and
 	// what changed in its supplies is sent.
 	void KeepGear(const AController* C);
@@ -192,6 +203,12 @@ private:
 		TOptional<Wow::Loadout::Kit> Kit;
 		Wow::Escort::Run Escort;  // a caravan escorted (and the day's escorts)
 		Wow::Jobs::Run Job;  // a parcel carried (kept through a logout; a death loses it first)
+		// Living World: the mission from a conversation, the card last offered (not taken yet), when
+		// the last line was sent, and whether its answer is still awaited.
+		Wow::Living::Run Living;
+		TOptional<Wow::Living::Card> LivingOffer;
+		double LivingLineAt = -100.0;
+		bool bLivingWaiting = false;
 		// The body's state, kept through a logout (not a death: the evacuated are looked after).
 		bool bVitals = false;
 		double Health = 0.0;
@@ -254,6 +271,23 @@ private:
 	void SpawnRaiders(const FString& Key, int32 Count, int32 Wave);
 	void EndEscort(const FString& Key);
 	void ToastTo(const FString& Key, const TCHAR* Toast, int32 Number = 0) const;
+	// Living World: what a mission's step means (the backend told, the toast, the HUD), the HUD's
+	// copy of the mission, the deadlines, and a clear's raiders (held at the place, theirs to fight).
+	void LivingOutcome(const FString& Key, const Wow::Living::Outcome& O);
+	AWowPlayerController* PlayerOf(const FString& Key) const;
+	void PublishLiving(const FString& Key);
+	void StepLiving();
+	// 1: its raiders are out; 0: none could be spawned now (the cap: try again); -1: no such place.
+	int32 StartClear(const FString& Key, const Wow::Living::Card& Card);
+	void EndClear(const FString& Key);
+	struct FClearLive
+	{
+		FVector Place = FVector::ZeroVector;
+		TArray<TWeakObjectPtr<AController>> Raiders;
+	};
+	TMap<FString, FClearLive> Clears;
+	TMap<const AController*, FString> ClearRaiderOf;
+	double LivingCheckAt = 0.0;
 	// Purchases sent and not yet answered (lost with a restart: the next body reads the backend's).
 	Wow::Shop::Pending Purchases;
 	void HandOver(const FString& Key, const Wow::Shop::Pending::Order& Order, const TCHAR* Toast);

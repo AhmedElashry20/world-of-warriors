@@ -309,6 +309,10 @@ bool AWowJobPoint::Interact(AWowCharacter* Who)
 	{
 		return false;
 	}
+	if (Mode->OnJobPointUsed(Who, Point))
+	{
+		return true;
+	}
 	const std::string Here = TCHAR_TO_UTF8(*Point.ToString());
 	Wow::Jobs::Run& Run = V->GetJob();
 	const double Now = V->ClockHours();
@@ -347,6 +351,11 @@ FText AWowJobPoint::Prompt(const AWowCharacter* Who) const
 	if (!V || !V->bNeedsEnabled || Point.IsNone())
 	{
 		return FText::GetEmpty();
+	}
+	// A Living World delivery takes its parcel here, or hands it over (the server decides which).
+	if (V->GetLivingKind() == TEXT("delivery") && V->GetLivingTarget() == Point)
+	{
+		return Str(V->GetLivingGot() > 0 ? TEXT("prompt.living_deliver") : TEXT("prompt.living_pick"));
 	}
 	if (!V->GetJobTo().IsNone())
 	{

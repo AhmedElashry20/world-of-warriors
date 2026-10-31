@@ -12,6 +12,44 @@
 class UInputAction;
 class UInputMappingContext;
 
+// A mission a person of the Living World offers, as the owner's screen shows it (the server keeps
+// the card itself: Wow::Living::Card).
+USTRUCT()
+struct FWowTalkCard
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Id;
+	UPROPERTY()
+	FString Kind;   // delivery, escort, hunt, clear
+	UPROPERTY()
+	FString Brief;  // one sentence in the player's language
+	UPROPERTY()
+	int64 Money = 0;
+	UPROPERTY()
+	int32 Xp = 0;
+	UPROPERTY()
+	FName From;
+	UPROPERTY()
+	FName To;
+	UPROPERTY()
+	FName Place;
+	UPROPERTY()
+	FName Animal;
+	UPROPERTY()
+	FName Escort;
+	UPROPERTY()
+	int32 Count = 0;
+};
+
+// One line of a conversation on screen: the player's or the person's.
+struct FWowTalkLine
+{
+	bool bMine = false;
+	FText Text;
+};
+
 UCLASS()
 class WORLDOFWARRIORS_API AWowPlayerController : public APlayerController
 {
@@ -52,6 +90,23 @@ public:
 	// The white over the screen now, 0..1.
 	float FlashWhite() const;
 
+	// Living World: the talk window with person `Npc` (opened by the server when Use reached them).
+	UFUNCTION(Client, Reliable)
+	void ClientOpenTalk(FName Npc);
+	// Server: the person's answer to the last line. `Error`: a refusal's string key (empty: they
+	// answered); `Say`: their words, or a string key when `bCanned`; a mission card when `bCard`.
+	UFUNCTION(Client, Reliable)
+	void ClientLivingReply(FName Npc, const FString& Say, bool bCanned, const FString& Error, const FWowTalkCard& Card, bool bCard);
+	bool IsTalkOpen() const { return !TalkWith.IsNone(); }
+	FName TalkNpc() const { return TalkWith; }
+	const TArray<FWowTalkLine>& TalkLines() const { return Talk; }
+	bool IsTalkWaiting() const { return bTalkWaiting; }
+	const TOptional<FWowTalkCard>& TalkOffer() const { return Offer; }
+	// From the talk window: say a line; take or turn down the offered mission; close.
+	void SayLine(const FString& Text);
+	void AnswerOffer(bool bAccept);
+	void CloseTalk();
+
 	// The character sheet (Tab): open, the mouse is free, the weapons rest and the look holds.
 	bool IsSheetOpen() const { return bSheetOpen; }
 	// From the sheet: a free point into attribute `Attribute` (asked of the server).
@@ -61,6 +116,11 @@ public:
 
 protected:
 	virtual void SetupInputComponent() override;
+
+	UFUNCTION(Server, Reliable)
+	void ServerLivingSay(FName Npc, const FString& Text);
+	UFUNCTION(Server, Reliable)
+	void ServerLivingAnswer(const FString& MissionId, bool bAccept);
 
 private:
 	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D);
@@ -107,4 +167,11 @@ private:
 	float FlashFor = 0.f;
 	double FlashAt = -100.0;
 	bool bSheetOpen = false;
+	// The conversation on screen (the owner's machine).
+	FName TalkWith;
+	TArray<FWowTalkLine> Talk;
+	bool bTalkWaiting = false;
+	TOptional<FWowTalkCard> Offer;
+	static constexpr int32 TalkKeep = 12;  // lines kept on screen
+	void UiMode(bool bUi);
 };

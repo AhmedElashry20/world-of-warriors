@@ -215,6 +215,32 @@ class AnthropicTalker:
         return "".join(parts)
 
 
+class DevTalker:
+    """A stand-in for the model, for trying the whole path without a key or a bill (WOW_LIVING_DEV=1,
+    never in production): a fixed greeting in the player's language, and, when the line asks for
+    work, a proposal of the person's first kind built from the game's own pieces. It answers in the
+    model's format, so everything after it (parsing, checks, caps, offers, payment) is the real one."""
+
+    WORK = ("شغل", "مهمة", "مهمه", "عمل", "work", "job", "mission", "task")
+
+    def __init__(self, world: World) -> None:
+        self.world = world
+
+    def reply(self, system: str, text: str, max_tokens: int) -> str:
+        arabic = any("\u0600" <= ch <= "\u06ff" for ch in text)
+        npc = next((n for n in self.world.npcs.values() if n["persona"] in system), None)
+        out: dict = {"say": "أهلاً بك. كيف أقدر أساعدك؟" if arabic else "Welcome. How can I help you?", "mission": None,
+                     "memory": "Spoke with the player."}
+        if npc and any(w in text.lower() for w in self.WORK):
+            kind = npc["offers"][0]
+            other = next(p for p in self.world.points if p != npc["home"])
+            spec = {"delivery": {"from": npc["home"], "to": other}, "escort": {"escort": sorted(self.world.escorts)[0]},
+                    "hunt": {"animal": self.world.animals[0], "count": 2}, "clear": {"place": npc["home"], "count": 3}}[kind]
+            out["say"] = "عندي شغل لك." if arabic else "I have work for you."
+            out["mission"] = {"kind": kind, **spec, "reward": 10 ** 9, "brief": "مهمة تجريبية" if arabic else "A trial job"}
+        return json.dumps(out, ensure_ascii=False)
+
+
 @dataclass
 class Turn:
     say: str          # the person's words, or a localization key when `canned`

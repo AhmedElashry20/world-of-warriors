@@ -146,6 +146,10 @@ public:
 	bool ApplyDamage(float Amount, bool bHead, bool bFromWeapon, AController* Instigator, FName With, bool bArmoured = true, bool bReact = true);
 	// The damage the last ApplyDamage let through (after the armour).
 	double LastThrough() const { return LastDamageThrough; }
+	// Server: when the body last fired or was hurt by a weapon (world seconds), and marking it: the
+	// Living World's people do not talk to someone in a fight (Wow::Living::CanTalk).
+	double LastCombatAt() const { return CombatAt; }
+	void MarkCombat();
 	// Server: a bandage or a kit finished: health up to `To` (never down).
 	void HealTo(float To);
 	// Server: armour put on (condition 0..100).
@@ -207,6 +211,21 @@ public:
 	FName GetJobTo() const { return JobTo; }
 	float GetJobDeadline() const { return JobDeadline; }
 	int32 JobsDoneOn(int32 Day) const { return Day == JobDay ? JobsDone : 0; }
+	// Server: the mission from a conversation (Living World), as its owner's HUD shows it: its kind
+	// ("" none), the job point to head for (none: no place), how many of how many, the deadline.
+	void SetLiving(const FString& Kind, FName Target, int32 Got, int32 Need, float Deadline)
+	{
+		LivingKind = Kind;
+		LivingTarget = Target;
+		LivingGot = Got;
+		LivingNeed = Need;
+		LivingDeadline = Deadline;
+	}
+	const FString& GetLivingKind() const { return LivingKind; }
+	FName GetLivingTarget() const { return LivingTarget; }
+	int32 GetLivingGot() const { return LivingGot; }
+	int32 GetLivingNeed() const { return LivingNeed; }
+	float GetLivingDeadline() const { return LivingDeadline; }
 	// The caravan it escorts, for its HUD: how far (0..1, < 0: none), its health, whether it waits.
 	void SetEscort(float InProgress, float InHealth, bool bInWaiting)
 	{
@@ -342,6 +361,17 @@ protected:
 	FName JobTo;
 
 	UPROPERTY(Replicated)
+	FString LivingKind;
+	UPROPERTY(Replicated)
+	FName LivingTarget;
+	UPROPERTY(Replicated)
+	int32 LivingGot = 0;
+	UPROPERTY(Replicated)
+	int32 LivingNeed = 0;
+	UPROPERTY(Replicated)
+	float LivingDeadline = 0.f;
+
+	UPROPERTY(Replicated)
 	float JobDeadline = 0.f;
 
 	UPROPERTY(Replicated)
@@ -370,6 +400,7 @@ private:
 	double AimedHitAt = -100.0;
 	double SpentAt = -100.0;
 	double LastDamageThrough = 0.0;
+	double CombatAt = -1.0e9;
 	// Who opened the wounds last and when: a bleed-out is theirs (within WoundCredit seconds).
 	TWeakObjectPtr<AController> WoundedBy;
 	FName WoundedWith;

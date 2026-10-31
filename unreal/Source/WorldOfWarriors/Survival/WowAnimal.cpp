@@ -1,5 +1,7 @@
 #include "Survival/WowAnimal.h"
 
+#include "Game/WowGameMode.h"
+
 #include "Components/CapsuleComponent.h"
 #include "Core/WowConvert.h"
 #include "Data/WowAnimalRow.h"
@@ -177,7 +179,7 @@ bool AWowAnimal::SampleAt(double Tick, Wow::Vec3& OutFeet, double& OutYaw) const
 	return true;
 }
 
-bool AWowAnimal::Hurt(float Damage, const FVector& From)
+bool AWowAnimal::Hurt(float Damage, const FVector& From, AController* By)
 {
 	if (!HasAuthority() || !IsAlive())
 	{
@@ -187,7 +189,12 @@ bool AWowAnimal::Hurt(float Damage, const FVector& From)
 	{
 		return false;
 	}
+	const FName Killed = Def() ? FName(UTF8_TO_TCHAR(Def()->Id.c_str())) : NAME_None;
 	Die();
+	if (AWowGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AWowGameMode>() : nullptr)
+	{
+		Mode->OnAnimalKilled(By, Killed);
+	}
 	return true;
 }
 

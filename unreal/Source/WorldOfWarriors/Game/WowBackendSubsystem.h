@@ -11,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Interfaces/IHttpRequest.h"
+#include "Rules/WowLiving.h"
 #include "Rules/WowOutbox.h"
 #include "Rules/WowRules.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -67,6 +68,20 @@ DECLARE_DELEGATE_TwoParams(FWowLifeSavedDone, EWowLifeSaved, int32 /*Version*/);
 DECLARE_DELEGATE_OneParam(FWowStoryLoaded, const TOptional<TArray<FString>>&);
 // A character's money as the backend holds it (unset: not read).
 DECLARE_DELEGATE_OneParam(FWowMoneyLoaded, const TOptional<int64>&);
+
+// The Living World mode (backend schema 15, docs/LIVING_WORLD.md): a person's answer to one line.
+// `Error` is the backend's refusal key (living.err_locked: not paid; living.err_limit: the day's
+// lines used; living.npc_busy: the model or the backend did not answer); empty when it answered.
+struct FWowLivingReply
+{
+	FString Error;
+	FString Say;           // the person's words, or a string key when `bCanned`
+	bool bCanned = false;
+	TOptional<Wow::Living::Card> Card;  // a mission the backend accepted from the conversation
+	int32 Used = 0;
+	int32 Limit = 0;
+};
+DECLARE_DELEGATE_OneParam(FWowLivingTalked, const FWowLivingReply&);
 
 // How a queued entry ended.
 enum class EWowSettled : uint8
@@ -162,6 +177,15 @@ public:
 	// Life mode's death: `Percent` of the character's money taken, once per event id (the backend
 	// works the amount out under its lock).
 	bool QueueDeathPenalty(const FString& EventId, const FString& CharacterId, int32 Percent, const FString& Reason);
+
+	// Living World: one line to person `Npc` (a paid feature: the backend checks the player's
+	// entitlement and the day's limit). `Facts`: short facts about the world now (time, weather)
+	// the person may know. Not queued: a line is said once, now, or not at all.
+	void LivingTalk(const FString& CharacterId, const FString& Npc, const FString& Text, const FString& Lang,
+		const TMap<FString, FString>& Facts, FWowLivingTalked Done);
+	// A mission from a conversation: "accepted", "done" (the backend pays its money and experience,
+	// once) or "failed"; sent until the backend has it, in the character's money lane (in order).
+	bool QueueLivingState(const FString& MissionId, const FString& CharacterId, const FString& State);
 
 	void LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done);
 	// Saves attributes, skills and the free points left over `Version` (spending points; level and

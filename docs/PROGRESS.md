@@ -6978,3 +6978,41 @@ Unreal code not compiled.
   2. in the editor, run `import_district.py --full riyadh`;
   3. check north (+X), the scale, and the vertex-colour materials.
 - **Known:** the instanced props come out as a node each, about 4,300 actors for Riyadh. If the editor is slow with that, the next step is EXT_mesh_gpu_instancing or merging per tile.
+
+### 2026-10-31 (evening) — Living World in the game: people to talk to and missions from a conversation (Unreal)
+
+- **Rules** (`Rules/WowLiving.*`, tested):
+  - `CanTalk`: distance, combat, cooldown;
+  - `ClampLine`: UTF-8 safe, control and direction-override characters out;
+  - `Run`: delivery, escort, hunt and clear, with a deadline, death, giving up, and save/restore.
+  - `LifeSave` key `living` (optional; damaged means refused).
+  - Balance: `LivingTalkRange`, `LivingCalmSeconds`, `LivingTalkCooldown`, `LivingMaxChars`, and `Living{Delivery,Hunt,Clear,Escort}Hours`, `LivingClearRadius` (178 fields).
+- **Unreal** (not compiled):
+  - `AWowLivingNpc`;
+  - the controller's talk RPCs and `FWowTalkCard`;
+  - `UWowBackendSubsystem::LivingTalk` and `QueueLivingState` (outbox, char lane);
+  - `AWowLifeGameMode::LivingSay` / `LivingAnswer` and the hooks: job points (`OnJobPointUsed`), animal kills (`AWowAnimal::Hurt` takes the killer, `OnAnimalKilled`), clear raiders (spawn, goal, targets, kills, cleanup, respawn), escorts, deadlines and saving;
+  - vitals: `LastCombatAt` / `MarkCombat`, and the replicated mission for the HUD;
+  - HUD: the talk window, the mission line and the marker.
+- **Review:** an independent review of the uncompiled code found the following, all fixed:
+  - a certain compile error: a local `Kind` shadowed `AWowAnimal::Kind`;
+  - two likely ones: parameters named like a member; `MarkCombat` inline without `UWorld`;
+  - logic mistakes:
+    - a clear stuck on pawnless raiders;
+    - stale raider keys left behind;
+    - the raider cap failing a clear;
+    - a line dropped while waiting;
+    - a busy accept stranding the backend's offer;
+    - keyboard focus lost;
+    - the person's root component replaced.
+- **Backend:** `living.DevTalker` (`WOW_LIVING_DEV=1`), so the mode can be tried without a model. Test `test_dev_talker_drives_the_real_checks`.
+- **Strings:** 31 new `living.*` / `prompt.living_*` (en/ar).
+- **Run:**
+  - rules (`sh unreal/RulesTests/run.sh`): `215 tests, 13982 checks, 0 failed` (g++ -Werror, clang, ASan+UBSan);
+  - `pytest backend/tests`: `60 passed`;
+  - Godot `185 tests, 0 failed assertions`;
+  - generators up to date.
+- **Owner, on the Mac:**
+  1. build the project;
+  2. place an `AWowLivingNpc` (`Npc` trader_saeed, `Home` village) in the Life level;
+  3. run the backend with `WOW_LIVING_DEV=1` (or a real key) and grant yourself `living_world` with the admin route.

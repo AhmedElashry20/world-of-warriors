@@ -12,7 +12,9 @@ mechanical). Secrets come from the environment only:
     WOW_SERVICE_TOKEN    the game servers' token (32+ characters)
     WOW_ADMIN_TOKEN      the admins' token (32+ characters; optional: no admin routes without it)
     WOW_LLM_API_KEY      the language model's key for the Living World mode (optional: without it,
-                         talking answers living.npc_busy); WOW_LLM_MODEL, WOW_LLM_TIMEOUT
+                         talking answers living.npc_busy); WOW_LLM_MODEL, WOW_LLM_TIMEOUT;
+                         WOW_LIVING_DEV=1 without a key: a stand-in that never calls a model
+                         (for trying the mode; never in production)
 Run: uvicorn backend.app.main:app --host 0.0.0.0 --port 8080 (behind HTTPS termination).
 """
 
@@ -492,8 +494,13 @@ def _from_environment() -> Starlette:
         db: Database = PsycopgDatabase(url)
     except ImportError:
         db = PsqlDatabase(url)
+    talker: living.Talker | None = living.AnthropicTalker.from_environment()
+    world = living.load()
+    if talker is None and os.environ.get("WOW_LIVING_DEV") == "1":
+        # Trying the Living World without a model (never in production: see living.DevTalker).
+        talker = living.DevTalker(world)
     return create_app(db, os.environ.get("WOW_SERVICE_TOKEN", ""), os.environ.get("WOW_ADMIN_TOKEN", ""),
-                      talker=living.AnthropicTalker.from_environment())
+                      talker=talker, world=world)
 
 
 def __getattr__(name: str):

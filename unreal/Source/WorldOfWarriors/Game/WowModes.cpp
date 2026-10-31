@@ -23,6 +23,7 @@
 #include "NavigationSystem.h"
 #include "Rules/WowTraining.h"
 #include "Survival/WowAnimal.h"
+#include "World/WowLivingNpc.h"
 
 namespace
 {
@@ -620,6 +621,17 @@ bool AWowLifeGameMode::CanRespawn(AController* C) const
 
 bool AWowLifeGameMode::BotGoal(const AController* Bot, FVector& Out) const
 {
+	// A clear's raider holds its place.
+	if (const FString* Holder = ClearRaiderOf.Find(Bot))
+	{
+		const FClearLive* Live = Clears.Find(*Holder);
+		if (Live)
+		{
+			Out = Live->Place;
+			return true;
+		}
+		return false;
+	}
 	// A raider goes for its caravan.
 	const FString* Key = RaiderOf.Find(Bot);
 	const FEscortLive* Live = Key ? Escorts.Find(*Key) : nullptr;
@@ -634,6 +646,24 @@ bool AWowLifeGameMode::BotGoal(const AController* Bot, FVector& Out) const
 
 bool AWowLifeGameMode::BotMayTarget(const AController* Bot, const AWowCharacter* Other) const
 {
+	// A clear's raider fights the one sent for it, whoever shot at it, and whoever comes near its place.
+	if (const FString* Holder = ClearRaiderOf.Find(Bot))
+	{
+		if (!Other || !Cast<APlayerController>(Other->GetController()))
+		{
+			return false;
+		}
+		if (KeyOf(Other->GetController()) == *Holder)
+		{
+			return true;
+		}
+		if (const AWowBotController* Raider = Cast<AWowBotController>(Bot); Raider && Raider->HurtBy(Other->GetController(), 20.0))
+		{
+			return true;
+		}
+		const FClearLive* Live = Clears.Find(*Holder);
+		return Live && FVector::Dist(Live->Place, Other->GetActorLocation()) <= RaiderInterest;
+	}
 	const FString* Key = RaiderOf.Find(Bot);
 	if (!Key)
 	{
@@ -734,7 +764,7 @@ void AWowLifeGameMode::SpawnRaiders(const FString& Key, int32 Count, int32 Wave)
 	const FVector Ahead = Route->At(FMath::Min(K->Escort.Length(), K->Escort.Along() + 45.0), &Forward);
 	const FVector Side = FVector::CrossProduct(Forward, FVector::UpVector).GetSafeNormal() * (Wave % 2 == 0 ? 2500.0 : -2500.0);
 	// Not more than so many raiders on the server at once.
-	Count = FMath::Min(Count, MaxRaiders - RaiderOf.Num());
+	Count = FMath::Min(Count, MaxRaiders - RaiderOf.Num() - ClearRaiderOf.Num());
 	for (int32 I = 0; I < Count; ++I)
 	{
 		FActorSpawnParameters Params;
@@ -842,8 +872,10 @@ void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
 		{
 			if (Run.Active())
 			{
+				const std::string Was = Run.Definition().Id;
 				Run.Abandon();
 				ToastTo(Key, TEXT("toast.escort_lost"));
+				LivingOutcome(Key, K->Living.EscortEnded(Was, false));
 			}
 			// Over: the caravan stands a while, the raiders go with it.
 			if (Live->EndAt < 0.0)
@@ -914,10 +946,13 @@ void AWowLifeGameMode::StepEscorts(float DeltaSeconds)
 						Backend->QueueXp(TEXT("xp:") + Pay, K->CharacterId, E.Xp, Reason);
 					}
 				}
+				// A Living World escort brought in: the person's own reward too.
+				LivingOutcome(Key, K->Living.EscortEnded(D.Id, true));
 				break;
 			}
 			case Wow::Escort::Result::Lost:
 				ToastTo(Key, UTF8_TO_TCHAR(E.Key.c_str()));
+				LivingOutcome(Key, K->Living.EscortEnded(D.Id, false));
 				break;
 			default:
 				break;
@@ -985,6 +1020,11 @@ FString AWowLifeGameMode::LifeText(const FKeep& K, int32 Today)
 	S.TakenDay = K.TakenDay;
 	S.Job = K.Job.Save();
 	S.Escorts = K.Escort.GetCounts();
+	S.bLiving = K.Living.Active();
+	if (S.bLiving)
+	{
+		S.Living = K.Living.Save();
+	}
 	std::string Text = Wow::LifeSave::Write(S);
 	if (Text.size() > 15000)
 	{
@@ -1030,6 +1070,11 @@ bool AWowLifeGameMode::ReadLife(const FString& Text, FKeep& K)
 	K.TakenDay = S.TakenDay;
 	K.Job.Restore(S.Job);
 	K.Escort.SetCounts(S.Escorts);
+	K.Living = Wow::Living::Run();
+	if (S.bLiving)
+	{
+		K.Living.Restore(S.Living);
+	}
 	return true;
 }
 
@@ -2259,6 +2304,7 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 	SaveLives();
 	TopUpPurses();
 	StepEscorts(DeltaSeconds);
+	StepLiving();
 	// Bodies left behind whose time is up.
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<FString> Done;
@@ -2320,11 +2366,39 @@ void AWowLifeGameMode::Logout(AController* Exiting)
 {
 	// (The controller keeps the gear as its body leaves: AWowPlayerController::PawnLeavingGame.)
 	KeepGear(Exiting);
+	// A clear's raiders go with the player (they come back with it: StepLiving).
+	EndClear(KeyOf(Exiting));
 	Super::Logout(Exiting);
 }
 
 void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With)
 {
+	// A clear's raider (Living World): one more down for the one who was asked, near the place.
+	if (FString* Holder = Victim ? ClearRaiderOf.Find(Victim) : nullptr)
+	{
+		const FString Key = *Holder;
+		ClearRaiderOf.Remove(Victim);
+		FClearLive* Live = Clears.Find(Key);
+		FKeep* K = Kept.Find(Key);
+		const APawn* Fell = Victim->GetPawn();
+		if (Live)
+		{
+			Live->Raiders.RemoveAll([Victim](const TWeakObjectPtr<AController>& R) { return R.Get() == Victim; });
+		}
+		if (K && Live && Fell && Killer && KeyOf(Killer) == Key)
+		{
+			const AWowCharacter* By = Killer->GetPawn<AWowCharacter>();
+			static const Wow::Balance Defaults;
+			LivingOutcome(Key, K->Living.RaiderDown(FVector::Dist(Fell->GetActorLocation(), Live->Place) / 100.0, By ? By->Rules() : Defaults));
+		}
+		if (APawn* Body = Victim->GetPawn())
+		{
+			Body->SetLifeSpan(10.f);
+		}
+		Victim->SetLifeSpan(1.f);
+		Super::OnSoldierKilled(Victim, Killer, bHead, With);
+		return;
+	}
 	// A raider: its body lies a while, its controller goes (nothing kept).
 	if (FString* Its = Victim ? RaiderOf.Find(Victim) : nullptr)
 	{
@@ -2346,6 +2420,8 @@ void AWowLifeGameMode::OnSoldierKilled(AController* Victim, AController* Killer,
 	KeepGear(Victim);
 	if (FKeep* K = Victim ? Kept.Find(KeyOf(Victim)) : nullptr)
 	{
+		// A Living World parcel carried is lost with the body (the other missions go on).
+		LivingOutcome(KeyOf(Victim), K->Living.Lose());
 		K->bVitals = false;
 		K->bSaveDue = true;
 		K->bChangedSinceClaim = true;
@@ -2385,4 +2461,401 @@ AActor* AWowLifeGameMode::ChoosePlayerStart_Implementation(AController* Player)
 	}
 	const TArray<APlayerStart*>& From = Free.IsEmpty() ? All : Free;
 	return From.IsEmpty() ? Super::ChoosePlayerStart_Implementation(Player) : From[FMath::RandRange(0, From.Num() - 1)];
+}
+
+
+// --- Living World (docs/LIVING_WORLD.md) ------------------------------------------------------
+
+namespace
+{
+FWowTalkCard ToTalkCard(const Wow::Living::Card& C)
+{
+	FWowTalkCard Out;
+	Out.Id = UTF8_TO_TCHAR(C.Id.c_str());
+	Out.Kind = UTF8_TO_TCHAR(Wow::Living::KindKey(C.K));
+	Out.Brief = UTF8_TO_TCHAR(C.Brief.c_str());
+	Out.Money = C.Money;
+	Out.Xp = FMath::RoundToInt(C.Xp);
+	Out.From = FName(UTF8_TO_TCHAR(C.From.c_str()));
+	Out.To = FName(UTF8_TO_TCHAR(C.To.c_str()));
+	Out.Place = FName(UTF8_TO_TCHAR(C.Place.c_str()));
+	Out.Animal = FName(UTF8_TO_TCHAR(C.Animal.c_str()));
+	Out.Escort = FName(UTF8_TO_TCHAR(C.Escort.c_str()));
+	Out.Count = C.Count;
+	return Out;
+}
+
+// "ar" when the line has Arabic letters, else "en": the person answers in the player's language.
+FString LanguageOf(const FString& Text)
+{
+	for (const TCHAR Ch : Text)
+	{
+		if (Ch >= 0x0600 && Ch <= 0x06FF)
+		{
+			return TEXT("ar");
+		}
+	}
+	return TEXT("en");
+}
+} // namespace
+
+AWowPlayerController* AWowLifeGameMode::PlayerOf(const FString& Key) const
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		AWowPlayerController* PC = Cast<AWowPlayerController>(It->Get());
+		if (PC && KeyOf(PC) == Key)
+		{
+			return PC;
+		}
+	}
+	return nullptr;
+}
+
+void AWowLifeGameMode::LivingSay(AWowPlayerController* PC, FName Npc, const FString& Text)
+{
+	if (!PC)
+	{
+		return;
+	}
+	auto Refuse = [PC, Npc](const TCHAR* Why) { PC->ClientLivingReply(Npc, FString(), false, Why, FWowTalkCard(), false); };
+	AWowCharacter* Body = PC->GetPawn<AWowCharacter>();
+	const FString Key = KeyOf(PC);
+	FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key);
+	const AWowLivingNpc* Person = AWowLivingNpc::Find(GetWorld(), Npc);
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	const UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	if (!Body || !Body->IsAlive() || !K || !Person || !V || !Backend || !Backend->IsEnabled())
+	{
+		Refuse(TEXT("living.npc_busy"));
+		return;
+	}
+	if (K->CharacterId.IsEmpty())
+	{
+		Refuse(TEXT("living.err_guest"));  // the people know characters the backend keeps
+		return;
+	}
+	if (K->bLivingWaiting)
+	{
+		Refuse(TEXT("living.err_wait"));  // one line at a time
+		return;
+	}
+	const Wow::Balance& B = Body->Rules();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double Dist = FVector::Dist(Body->GetActorLocation(), Person->GetActorLocation()) / 100.0;
+	if (const char* Why = Wow::Living::CanTalk(Dist, Now - V->LastCombatAt(), Now - K->LivingLineAt, B))
+	{
+		Refuse(UTF8_TO_TCHAR(Why));
+		return;
+	}
+	const std::string Line = Wow::Living::ClampLine(TCHAR_TO_UTF8(*Text), B.LivingMaxChars);
+	if (Line.empty())
+	{
+		Refuse(TEXT("living.npc_confused"));
+		return;
+	}
+	K->LivingLineAt = Now;
+	K->bLivingWaiting = true;
+	// What the person may know: where they are, the hour, the weather, the player's mission with them.
+	TMap<FString, FString> Facts;
+	Facts.Add(TEXT("place"), Person->Home.IsNone() ? FString(TEXT("unknown")) : Person->Home.ToString());
+	Facts.Add(TEXT("hour"), FString::FromInt(FMath::FloorToInt(V->GameHour())));
+	if (const AWowGameState* GS = GetGameState<AWowGameState>())
+	{
+		const Wow::Weather::Sky Sky = GS->SkyNow(B);
+		Facts.Add(TEXT("weather"), UTF8_TO_TCHAR(Wow::Weather::KindName(Sky.Now)));
+	}
+	if (K->Living.Active())
+	{
+		Facts.Add(TEXT("players_mission"), UTF8_TO_TCHAR(Wow::Living::KindKey(K->Living.Current().K)));
+		Facts.Add(TEXT("mission_from"), UTF8_TO_TCHAR(K->Living.Current().Npc.c_str()));
+	}
+	const FString Said = UTF8_TO_TCHAR(Line.c_str());
+	Backend->LivingTalk(K->CharacterId, Npc.ToString(), Said, LanguageOf(Said), Facts,
+		FWowLivingTalked::CreateWeakLambda(this, [this, Key, Npc](const FWowLivingReply& R) {
+			FKeep* Keep = Kept.Find(Key);
+			if (Keep)
+			{
+				Keep->bLivingWaiting = false;
+			}
+			AWowPlayerController* To = PlayerOf(Key);
+			if (!To)
+			{
+				return;
+			}
+			FWowTalkCard Card;
+			bool bCard = false;
+			if (Keep && R.Card.IsSet())
+			{
+				Keep->LivingOffer = R.Card;
+				Card = ToTalkCard(R.Card.GetValue());
+				bCard = true;
+			}
+			To->ClientLivingReply(Npc, R.Say, R.bCanned, R.Error, Card, bCard);
+		}));
+}
+
+void AWowLifeGameMode::LivingAnswer(AWowPlayerController* PC, const FString& MissionId, bool bAccept)
+{
+	const FString Key = KeyOf(PC);
+	FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key);
+	AWowCharacter* Body = PC ? PC->GetPawn<AWowCharacter>() : nullptr;
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+	if (!K || !Backend || !K->LivingOffer.IsSet() || MissionId != UTF8_TO_TCHAR(K->LivingOffer->Id.c_str()))
+	{
+		return;  // not the card this player was offered
+	}
+	const Wow::Living::Card Card = K->LivingOffer.GetValue();
+	K->LivingOffer.Reset();
+	if (!bAccept)
+	{
+		Backend->QueueLivingState(MissionId, K->CharacterId, TEXT("failed"));
+		ToastTo(Key, TEXT("living.declined"));
+		return;
+	}
+	if (!Body || !Body->IsAlive() || !V)
+	{
+		return;
+	}
+	const Wow::Living::Outcome O = K->Living.Accept(Card, V->ClockHours(), Body->Rules());
+	if (O.R != Wow::Living::Result::Accepted)
+	{
+		// (Busy with another, or not playable: the backend's offer is closed too.)
+		Backend->QueueLivingState(MissionId, K->CharacterId, TEXT("failed"));
+		ToastTo(Key, UTF8_TO_TCHAR(O.Key.c_str()));
+		return;
+	}
+	K->bChangedSinceClaim = true;
+	K->bSaveDue = true;
+	Backend->QueueLivingState(MissionId, K->CharacterId, TEXT("accepted"));
+	if (Card.K == Wow::Living::Kind::Clear && StartClear(Key, Card) < 0)
+	{
+		// No such place in this level: given up at once (nothing paid). (None spawned yet, the
+		// server's raiders all out: StepLiving tries again.)
+		LivingOutcome(Key, K->Living.Abandon());
+		return;
+	}
+	LivingOutcome(Key, O);
+}
+
+void AWowLifeGameMode::LivingOutcome(const FString& Key, const Wow::Living::Outcome& O)
+{
+	FKeep* K = Kept.Find(Key);
+	if (!K || O.R == Wow::Living::Result::None)
+	{
+		return;
+	}
+	if (!O.Key.empty())
+	{
+		ToastTo(Key, UTF8_TO_TCHAR(O.Key.c_str()), O.Need > 0 ? O.Got : 0);
+	}
+	if (O.R == Wow::Living::Result::Done || O.R == Wow::Living::Result::Failed)
+	{
+		// The backend pays a done mission's money and experience, once, by its id.
+		if (UWowBackendSubsystem* Backend = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr)
+		{
+			Backend->QueueLivingState(UTF8_TO_TCHAR(O.Mission.c_str()), K->CharacterId,
+				O.R == Wow::Living::Result::Done ? TEXT("done") : TEXT("failed"));
+		}
+		EndClear(Key);
+		K->bChangedSinceClaim = true;
+		K->bSaveDue = true;
+		// Its money shows once the backend has paid it.
+		K->MoneyAt = 0.0;
+	}
+	PublishLiving(Key);
+}
+
+void AWowLifeGameMode::PublishLiving(const FString& Key)
+{
+	const FKeep* K = Kept.Find(Key);
+	AWowCharacter* Body = Cast<AWowCharacter>(BodyOf(Key));
+	UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+	if (!K || !V)
+	{
+		return;
+	}
+	const Wow::Living::Run& R = K->Living;
+	if (!R.Active())
+	{
+		V->SetLiving(FString(), NAME_None, 0, 0, 0.f);
+		return;
+	}
+	const Wow::Living::Card& C = R.Current();
+	// Where to go: the job point, or the escort's post (its id), or nowhere (a hunt: anywhere).
+	const std::string Target = C.K == Wow::Living::Kind::Escort ? C.Escort : R.Target();
+	const bool bDelivery = C.K == Wow::Living::Kind::Delivery;
+	V->SetLiving(UTF8_TO_TCHAR(Wow::Living::KindKey(C.K)), FName(UTF8_TO_TCHAR(Target.c_str())), bDelivery ? (R.HasParcel() ? 1 : 0) : R.Got(),
+		bDelivery ? 1 : C.Count, static_cast<float>(R.Deadline()));
+}
+
+void AWowLifeGameMode::StepLiving()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < LivingCheckAt)
+	{
+		return;
+	}
+	LivingCheckAt = Now + 1.0;
+	TArray<FString> Keys;
+	Kept.GetKeys(Keys);
+	for (const FString& Key : Keys)
+	{
+		FKeep* K = Kept.Find(Key);
+		const AWowCharacter* Body = Cast<AWowCharacter>(BodyOf(Key));
+		const UWowVitalsComponent* V = Body ? Body->GetVitals() : nullptr;
+		if (!K || !V)
+		{
+			continue;
+		}
+		if (K->Living.Active())
+		{
+			LivingOutcome(Key, K->Living.Check(V->ClockHours()));
+		}
+		// A clear whose raiders are gone (a restart, a logout; or brought down by someone else) comes
+		// back with those still to bring down.
+		const FClearLive* Live = Clears.Find(Key);
+		const bool bNoRaiders =
+			!Live || !Live->Raiders.ContainsByPredicate([](const TWeakObjectPtr<AController>& R) { return R.IsValid() && R->GetPawn() != nullptr; });
+		if (K->Living.Active() && K->Living.Current().K == Wow::Living::Kind::Clear && bNoRaiders)
+		{
+			Wow::Living::Card Left = K->Living.Current();
+			Left.Count = FMath::Max(1, Left.Count - K->Living.Got());
+			if (StartClear(Key, Left) < 0)
+			{
+				LivingOutcome(Key, K->Living.Abandon());
+			}
+		}
+		// (The HUD's copy: replicated only when it changes.)
+		PublishLiving(Key);
+	}
+}
+
+bool AWowLifeGameMode::OnJobPointUsed(AWowCharacter* Who, FName Point)
+{
+	const FString Key = Who ? KeyOf(Who->GetController()) : FString();
+	FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key);
+	if (!K || !K->Living.Active() || K->Living.Current().K != Wow::Living::Kind::Delivery)
+	{
+		return false;
+	}
+	const Wow::Living::Outcome O = K->Living.Arrive(TCHAR_TO_UTF8(*Point.ToString()));
+	if (O.R == Wow::Living::Result::None)
+	{
+		return false;
+	}
+	LivingOutcome(Key, O);
+	return true;
+}
+
+void AWowLifeGameMode::OnAnimalKilled(AController* Killer, FName Animal)
+{
+	const FString Key = KeyOf(Killer);
+	FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key);
+	if (K && K->Living.Active())
+	{
+		LivingOutcome(Key, K->Living.Killed(TCHAR_TO_UTF8(*Animal.ToString())));
+	}
+}
+
+int32 AWowLifeGameMode::StartClear(const FString& Key, const Wow::Living::Card& Card)
+{
+	// The place: the job point of that name in this level.
+	const AWowJobPoint* At = nullptr;
+	for (TActorIterator<AWowJobPoint> It(GetWorld()); It; ++It)
+	{
+		if (It->Point == FName(UTF8_TO_TCHAR(Card.Place.c_str())))
+		{
+			At = *It;
+			break;
+		}
+	}
+	if (!At)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Life: a clear at '%s', but no such job point in the level"), UTF8_TO_TCHAR(Card.Place.c_str()));
+		return -1;
+	}
+	EndClear(Key);
+	FClearLive Live;
+	Live.Place = At->GetActorLocation();
+	const int32 Count = FMath::Min(Card.Count, MaxRaiders - RaiderOf.Num() - ClearRaiderOf.Num());
+	for (int32 I = 0; I < Count; ++I)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AWowBotController* Bot = GetWorld()->SpawnActor<AWowBotController>(BotControllerClass ? *BotControllerClass : AWowBotController::StaticClass(), Params);
+		if (!Bot)
+		{
+			continue;
+		}
+		if (AWowPlayerState* PS = Bot->GetPlayerState<AWowPlayerState>())
+		{
+			PS->Team = RaiderTeam;
+			PS->SetPlayerName(TEXT("RAIDER"));
+		}
+		// Around the place, on walkable ground (the navigation mesh), else traced down.
+		const double Angle = 2.0 * PI * static_cast<double>(I) / FMath::Max(1, Count);
+		FVector Spot = Live.Place + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0) * 1500.0;
+		FNavLocation OnNav;
+		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		FHitResult Ground;
+		if (Nav && Nav->ProjectPointToNavigation(Spot, OnNav, FVector(600.0, 600.0, 3000.0)))
+		{
+			Spot = OnNav.Location;
+		}
+		else if (GetWorld()->LineTraceSingleByObjectType(Ground, Spot + FVector(0.0, 0.0, 3000.0), Spot - FVector(0.0, 0.0, 3000.0),
+					 FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects)))
+		{
+			Spot = Ground.ImpactPoint;
+		}
+		Spot.Z += 100.0;
+		const FRotator Facing(0.0, (Live.Place - Spot).Rotation().Yaw, 0.0);
+		Bot->SetControlRotation(Facing);
+		APawn* Raider = SpawnDefaultPawnAtTransform(Bot, FTransform(Facing, Spot));
+		if (!Raider)
+		{
+			Bot->Destroy();
+			continue;
+		}
+		Bot->Possess(Raider);
+		SetPlayerDefaults(Raider);
+		Live.Raiders.Add(Bot);
+		ClearRaiderOf.Add(Bot, Key);
+	}
+	if (Live.Raiders.Num() == 0)
+	{
+		return 0;  // the server's raiders are all out (escorts' raids): tried again in a second
+	}
+	Clears.Add(Key, Live);
+	return 1;
+}
+
+void AWowLifeGameMode::EndClear(const FString& Key)
+{
+	FClearLive Live;
+	if (!Clears.RemoveAndCopyValue(Key, Live))
+	{
+		return;
+	}
+	for (const TWeakObjectPtr<AController>& R : Live.Raiders)
+	{
+		if (AController* Bot = R.Get())
+		{
+			ClearRaiderOf.Remove(Bot);
+			if (APawn* Raider = Bot->GetPawn())
+			{
+				Raider->Destroy();
+			}
+			Bot->Destroy();
+		}
+	}
+	// (And any entry whose controller is already gone: a stale address must never match another.)
+	for (auto It = ClearRaiderOf.CreateIterator(); It; ++It)
+	{
+		if (It.Value() == Key)
+		{
+			It.RemoveCurrent();
+		}
+	}
 }

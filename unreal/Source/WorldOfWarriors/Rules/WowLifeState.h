@@ -13,6 +13,7 @@
 #include "WowEscort.h"
 #include "WowJobs.h"
 #include "WowLife.h"
+#include "WowLiving.h"
 
 #include <map>
 #include <string>
@@ -41,6 +42,10 @@ struct State
 	int TakenDay = -1;
 	Jobs::Run::Saved Job;
 	Escort::Run::Counts Escorts;
+	// A mission from a Living World conversation (optional key "living": a text without it reads
+	// as none). Its one-sentence brief is not kept (the HUD shows the kind and the place).
+	bool bLiving = false;
+	Living::Run::Saved Living;
 };
 
 std::string Write(const State& S);

@@ -94,6 +94,11 @@ public:
 	virtual void OnJobDelivered(AWowCharacter* /*Who*/, const Wow::Jobs::Outcome& /*Out*/) {}
 	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).
 	virtual void OnBodyKilled(AWowCharacter* /*Body*/, AController* /*Killer*/) {}
+	// `Who` used job point `Point`; true when that was taken (a Living World delivery's parcel taken
+	// or handed over there: the point's own job waits).
+	virtual bool OnJobPointUsed(AWowCharacter* /*Who*/, FName /*Point*/) { return false; }
+	// A game animal of kind `Animal` died, by `Killer` (may be null: unknown).
+	virtual void OnAnimalKilled(AController* /*Killer*/, FName /*Animal*/) {}
 	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.
 	// False: not given after all (taken here already: the supplies are as before).
 	virtual bool OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,

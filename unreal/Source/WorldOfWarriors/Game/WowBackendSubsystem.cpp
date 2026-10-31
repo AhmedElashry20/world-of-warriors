@@ -584,6 +584,107 @@ void UWowBackendSubsystem::SaveLife(const FString& CharacterId, int32 Version, c
 	R->ProcessRequest();
 }
 
+void UWowBackendSubsystem::LivingTalk(const FString& CharacterId, const FString& Npc, const FString& Text, const FString& Lang,
+	const TMap<FString, FString>& Facts, FWowLivingTalked Done)
+{
+	if (!IsEnabled() || !IsCharacterId(CharacterId) || Npc.IsEmpty() || Text.IsEmpty())
+	{
+		FWowLivingReply Out;
+		Out.Error = TEXT("living.npc_busy");
+		Done.ExecuteIfBound(Out);
+		return;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("character_id"), CharacterId);
+	Body->SetStringField(TEXT("npc"), Npc);
+	Body->SetStringField(TEXT("text"), Text);
+	Body->SetStringField(TEXT("lang"), Lang == TEXT("ar") ? TEXT("ar") : TEXT("en"));
+	const TSharedRef<FJsonObject> F = MakeShared<FJsonObject>();
+	for (const TPair<FString, FString>& Fact : Facts)
+	{
+		F->SetStringField(Fact.Key, Fact.Value.Left(120));
+	}
+	Body->SetObjectField(TEXT("facts"), F);
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("POST"), TEXT("/living/talk"));
+	// (The model takes a second or two; the backend's own call to it gives up at 20 s.)
+	R->SetTimeout(25.f);
+	R->SetContentAsString(ToJson(Body));
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		FWowLivingReply Out;
+		const int32 Code = bReplied && Reply.IsValid() ? Reply->GetResponseCode() : 0;
+		const TSharedPtr<FJsonObject> J = Code ? FromJson(Reply->GetContentAsString()) : nullptr;
+		if (Code != 200 || !J.IsValid())
+		{
+			FString Error;
+			// Only the backend's own refusals are shown as such (anything else: busy).
+			Out.Error = J.IsValid() && J->TryGetStringField(TEXT("error"), Error) && Error.StartsWith(TEXT("living.")) ? Error
+																									  : FString(TEXT("living.npc_busy"));
+			Done.ExecuteIfBound(Out);
+			return;
+		}
+		J->TryGetStringField(TEXT("say"), Out.Say);
+		J->TryGetBoolField(TEXT("canned"), Out.bCanned);
+		J->TryGetNumberField(TEXT("used"), Out.Used);
+		J->TryGetNumberField(TEXT("limit"), Out.Limit);
+		const TSharedPtr<FJsonObject>* M = nullptr;
+		if (J->TryGetObjectField(TEXT("mission"), M) && M && M->IsValid())
+		{
+			Wow::Living::Card C;
+			const TSharedPtr<FJsonObject>* Spec = nullptr;
+			double Number = 0.0;
+			auto Str = [](const TSharedPtr<FJsonObject>& O, const TCHAR* Name) {
+				FString V;
+				return O.IsValid() && O->TryGetStringField(Name, V) ? std::string(TCHAR_TO_UTF8(*V)) : std::string();
+			};
+			C.Id = Str(*M, TEXT("id"));
+			C.Npc = Str(*M, TEXT("npc"));
+			if ((*M)->TryGetNumberField(TEXT("money"), Number))
+			{
+				C.Money = static_cast<std::int64_t>(Number);
+			}
+			if ((*M)->TryGetNumberField(TEXT("xp"), Number))
+			{
+				C.Xp = Number;
+			}
+			if ((*M)->TryGetObjectField(TEXT("spec"), Spec) && Spec)
+			{
+				C.K = Wow::Living::KindOf(Str(*Spec, TEXT("kind")));
+				C.From = Str(*Spec, TEXT("from"));
+				C.To = Str(*Spec, TEXT("to"));
+				C.Escort = Str(*Spec, TEXT("escort"));
+				C.Animal = Str(*Spec, TEXT("animal"));
+				C.Place = Str(*Spec, TEXT("place"));
+				C.Brief = Str(*Spec, TEXT("brief"));
+				if ((*Spec)->TryGetNumberField(TEXT("count"), Number))
+				{
+					C.Count = static_cast<int>(Number);
+				}
+			}
+			if (Wow::Living::Valid(C))
+			{
+				Out.Card = C;
+			}
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
+bool UWowBackendSubsystem::QueueLivingState(const FString& MissionId, const FString& CharacterId, const FString& State)
+{
+	if (!IsCharacterId(CharacterId) || !MissionId.StartsWith(TEXT("living:")) || MissionId.Len() > 64
+		|| !(State == TEXT("accepted") || State == TEXT("done") || State == TEXT("failed")))
+	{
+		return false;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("character_id"), CharacterId);
+	Body->SetStringField(TEXT("state"), State);
+	// (The outbox's id: the mission and the state, so accepted and done are two entries; the lane
+	// keeps them in that order.)
+	return QueueTransaction(MissionId + TEXT(":") + State, ToJson(Body), TEXT("/living/missions/") + MissionId, TEXT("char:") + CharacterId);
+}
+
 void UWowBackendSubsystem::LoadStory(const FString& CharacterId, FWowStoryLoaded Done)
 {
 	if (!IsEnabled() || !IsCharacterId(CharacterId))

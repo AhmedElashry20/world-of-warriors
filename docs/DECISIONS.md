@@ -488,3 +488,11 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - the plain blockout tiles (`district_to_gltf.py`: fast, small, the layout only);
   - the full styled district (`export_cities.sh`): the Godot test bed's 4,200-line city builder already draws each style (Najdi forts, Cairene domes and minarets, Hijazi rawasheen, Gulf wind towers), so its output is exported as is rather than rebuilt.
 - Both are a starting point: the photoreal art (MetaHuman-era materials, Megascans, modular kits) replaces their surfaces in Unreal by material name. The data is ODbL, and the geometry is our own code's.
+
+## 2026-10-31 — Living World in the game server: how missions from a conversation are played
+
+- **Pieces:** a mission from a conversation uses the game's own pieces (job points, the animals, raiders, the caravan escorts). The rules are engine-neutral and tested (`Wow::Living`), so the same logic can be checked without the engine.
+- **Escort:** accepting does not start the caravan, because the player may be far from its route and would lose it in seconds. The player starts that escort at its post within `LivingEscortHours`. The caravan's own pay is kept; the person's reward comes on top, since the escort counts against the day's starts anyway.
+- **Clear:** raiders are spawned at the place and hold it. Only the player who was asked counts their kills. If they are gone (a restart, a logout, someone else killed them), the ones still to bring down come back. If the server's raider cap is full, the server tries again a second later rather than failing.
+- **Language:** the person answers in the language of the player's line (Arabic letters mean Arabic).
+- **Trial stand-in:** `WOW_LIVING_DEV=1` makes the backend use one for trying the mode without a model. It never pays more than the real caps, because its proposals go through the same checks.

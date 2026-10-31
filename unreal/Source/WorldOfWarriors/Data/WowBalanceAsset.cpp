@@ -173,5 +173,14 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.NvgTargetLight = static_cast<double>(NvgTargetLight);
 	B.NvgGrainMax = static_cast<double>(NvgGrainMax);
 	B.NvgWashAbove = static_cast<double>(NvgWashAbove);
+	B.LivingTalkRange = static_cast<double>(LivingTalkRange);
+	B.LivingCalmSeconds = static_cast<double>(LivingCalmSeconds);
+	B.LivingTalkCooldown = static_cast<double>(LivingTalkCooldown);
+	B.LivingMaxChars = LivingMaxChars;
+	B.LivingDeliveryHours = static_cast<double>(LivingDeliveryHours);
+	B.LivingHuntHours = static_cast<double>(LivingHuntHours);
+	B.LivingClearHours = static_cast<double>(LivingClearHours);
+	B.LivingEscortHours = static_cast<double>(LivingEscortHours);
+	B.LivingClearRadius = static_cast<double>(LivingClearRadius);
 	return B;
 }

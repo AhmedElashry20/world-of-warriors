@@ -720,3 +720,35 @@ living.err_limit,You have used today's conversations. Come back tomorrow.
 living.npc.trader_saeed,Saeed the trader
 living.npc.elder_mansour,Elder Mansour
 living.npc.hunter_dhafer,Dhafer the hunter
+living.talk_prompt,Talk to {name}
+living.err_far,Come closer to talk.
+living.err_fighting,Not now: you are in a fight.
+living.err_wait,One moment.
+living.err_guest,Only a saved character can talk with the people here.
+living.busy,You already have a job from someone. Finish it first.
+living.accepted,Mission taken.
+living.picked,Parcel taken. Now deliver it.
+living.progress,Progress: {n}
+living.done,Mission done. The reward is on its way.
+living.failed,Mission failed.
+living.late,Too late: the mission is lost.
+living.lost,The parcel is lost: the mission failed.
+living.abandoned,Mission given up.
+living.declined,You turned the job down.
+living.close,Close
+living.accept,Take it
+living.decline,No thanks
+living.say_hint,"Say something, then press Enter"
+living.paid_note,Living World is a paid feature with a daily limit of conversations.
+living.offer,"{kind}: {brief}  Reward: {money}, {xp} XP"
+living.kind.delivery,Delivery
+living.kind.escort,Escort
+living.kind.hunt,Hunt
+living.kind.clear,Clear the raiders
+living.hud_pick,Mission: take the parcel at {place} ({hours} h left)
+living.hud_deliver,Mission: deliver the parcel to {place} ({hours} h left)
+living.hud_hunt,Mission: hunt {got} of {need} ({hours} h left)
+living.hud_clear,Mission: raiders at {place}: {got} of {need} down ({hours} h left)
+living.hud_escort,Mission: start the caravan escort at its post and bring it in ({hours} h left)
+prompt.living_pick,Take the parcel
+prompt.living_deliver,Hand over the parcel
