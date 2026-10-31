@@ -10,8 +10,10 @@ enum State { WAITING, SHRINKING, DONE }
 
 ## Each phase: seconds waiting (the next circle shown), seconds closing to it, the next circle's
 ## radius as a share of the current one, and the health lost per second outside during it.
+## (The first wait 40 → 150 s on Oct 31: the drop slowed to 21-38 s and the plane takes its own
+## time across, so the first circle was closing on players still in the air, as PUBG's does not.)
 const PHASES := [
-	[40.0, 30.0, 0.6, 2.0],
+	[150.0, 30.0, 0.6, 2.0],
 	[30.0, 25.0, 0.6, 4.0],
 	[25.0, 20.0, 0.55, 6.0],
 	[20.0, 15.0, 0.5, 9.0],

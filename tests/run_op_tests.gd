@@ -43,6 +43,9 @@ func _run() -> void:
 	await _seconds(1.0)
 	var moved: float = Vector2(flyer.global_position.x - p0.x, flyer.global_position.z - p0.z).length()
 	check(flyer.in_plane and moved > server.PLANE_SPEED * 0.7 and moved < server.PLANE_SPEED * 1.3, "it carries the riders along (%.0f m in a second)" % moved)
+	# Out over the area, not before it (the plane starts outside: jumped at once, the slower drop
+	# since Oct 31 landed the player outside the circle, losing health to it for the checks below).
+	await _wait_until(func() -> bool: return server.plane_share() >= 0.3, 30.0)
 	_jump_client = true
 	var jumped := await _wait_until(func() -> bool: return not flyer.in_plane, 2.0)
 	_jump_client = false
@@ -63,12 +66,21 @@ func _run() -> void:
 	check(all_out and server.plane_share() <= 1.05, "by the time the plane leaves the area nobody is aboard (%.0f%%)" % (server.plane_share() * 100.0))
 	var opened := await _wait_until(func() -> bool:
 		note_open.call()
-		return open_at[0] >= 0.0, 15.0)
-	check(opened and open_at[0] < 63.0, "the parachute opens by itself low down (%.0f m over the ground)" % open_at[0])
-	var landed := await _wait_until(func() -> bool: return not flyer.chute, 40.0)
+		return open_at[0] >= 0.0, 30.0)
+	check(opened and open_at[0] < float(flyer.get_script().get_script_constant_map()["CHUTE_OPEN"]) + 8.0, "the parachute opens by itself low down (%.0f m over the ground)" % open_at[0])
+	var landed := await _wait_until(func() -> bool: return not flyer.chute, 60.0)
 	check(landed and flyer.global_position.y < 40.0, "the parachute brings the player down to land (%.1f m)" % flyer.global_position.y)
 	var z: ShrinkingZone = server.zone
 	var area: Rect2 = server.fight_area()
+	# Everyone (the last bots put out too) comes down on the ground: the last one out was put out
+	# past the area's edge and fell beyond the map's ground (the owner, Oct 31). (Landing outside
+	# the area is allowed: the town's ground goes on past it, and a glide may end there.)
+	var all_down := await _wait_until(func() -> bool:
+		return server.players.values().all(func(p: Node) -> bool: return not p.freefall and not p.chute and not p.in_plane), 70.0)
+	var below: Array = server.players.values().filter(func(p: Node) -> bool: return p.global_position.y < -1.0)
+	var landed_out: Array = server.players.values().filter(func(p: Node) -> bool:
+		return not area.has_point(Vector2(p.global_position.x, p.global_position.z)))
+	check(all_down and below.is_empty(), "everyone lands on the ground (%d still coming down, %d below the ground; %d outside the area)" % [server.players.values().filter(func(p: Node) -> bool: return p.freefall or p.chute).size(), below.size(), landed_out.size()])
 	# Everyone starts with the pistol only; long guns lie about the area.
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	check(me.loadout.primary_empty() and me.loadout.slot == 1, "the player starts with the pistol in hand and an empty long gun (slot %d, ammo %d + %d)" % [me.loadout.slot, me.loadout.weapons[me.loadout.primary].ammo, me.loadout.weapons[me.loadout.primary].reserve])

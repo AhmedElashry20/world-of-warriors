@@ -109,13 +109,15 @@ const THROWABLE_KINDS := [KIND_FRAG, KIND_SMOKE, KIND_FLASH]
 const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
-## (220 m: room to fall free first, as in PUBG, before the parachute opens 55 m up.)
-const DROP_HEIGHT := 220.0
+## (260 m: room to fall free first, as in PUBG, before the parachute opens 80 m up.)
+const DROP_HEIGHT := 260.0
 ## The plane a combat operation's round starts in (PUBG's): its speed, how far past the area's
 ## edges its path runs, and where a rider is carried (behind and above it, so a first-person view
 ## sees it and the district below).
 const PLANE_SPEED := 32.0
 const PLANE_OVERRUN := 40.0
+## Anyone still aboard is put out this far before the plane crosses the area's far edge.
+const PLANE_LAST_OUT := 60.0
 const PLANE_SEAT := Vector3(0.0, 9.0, 38.0)
 ## The operation's supply drop: seconds into play before it comes, and how long it falls.
 const AIRDROP_AFTER := 50.0
@@ -2013,15 +2015,18 @@ func _drop_in() -> void:
 			_bot_jump[id] = rng.randf_range(0.15, 0.8)
 
 
-## Server: the plane's riders: bots jump at their point, and anyone still aboard as it leaves the
-## area is put out; the plane is gone a while after.
+## Server: the plane's riders: bots jump at their point, and anyone still aboard is put out
+## PLANE_LAST_OUT metres before the plane crosses the area's far edge (at the end of its path,
+## PLANE_OVERRUN past the edge, they fell beyond the map's ground); the plane is gone a while after.
 func _tick_plane() -> void:
 	if plane.is_empty():
 		return
 	var share := plane_share()
+	var path := (int(plane[3]) - int(plane[2])) / float(Engine.physics_ticks_per_second) * PLANE_SPEED
+	var last_out := (path - PLANE_OVERRUN - PLANE_LAST_OUT) / maxf(path, 1.0)
 	for id in players:
 		var p: NetPlayer = players[id]
-		if p.in_plane and (share >= 1.0 or (id < 0 and share >= float(_bot_jump.get(id, 0.5)))):
+		if p.in_plane and (share >= last_out or (id < 0 and share >= float(_bot_jump.get(id, 0.5)))):
 			p.leave_plane()
 	if share > 1.5:
 		plane = []
@@ -3577,6 +3582,7 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 		if roads == null:
 			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
 		p.road_at = roads.is_road
+	p.drop_home = fight_area().get_center()
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
@@ -3982,6 +3988,12 @@ func _face_after_spawn() -> void:
 	if tdm == null or p == null:
 		return
 	var at := p.global_position if p.alive else Vector3.INF
+	# Not on the way down, aboard or driving: falling free on the phone (13 fps) went over 4 m a
+	# frame, was taken for a respawn, and turned the view back to the map's middle each time the
+	# owner looked round (Oct 31: "the camera goes back to where it was").
+	if p.in_plane or p.freefall or p.chute or p.in_vehicle != 0:
+		_spawn_seen = at
+		return
 	if p.alive and (_spawn_seen == Vector3.INF or at.distance_to(_spawn_seen) > 4.0):
 		var to := Vector3(-at.x, 0.0, -at.z)
 		if to.length() > 1.0:

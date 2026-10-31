@@ -36,6 +36,21 @@ func _run() -> void:
 		var f := NetInput.new()
 		f.yaw = yaw[0]
 		return f
+	if GameState.cli.has("house-faces"):
+		_faces_of(city, String(GameState.cli["house-faces"]))
+		await _toggle_shots(me, city, yaw, String(GameState.cli["house-faces"]))
+		get_tree().quit()
+		return
+	if GameState.cli.has("house-kind"):
+		await _of_kind(me, city, yaw, String(GameState.cli["house-kind"]))
+		print("HOUSE DONE")
+		get_tree().quit()
+		return
+	if GameState.cli.has("house-roofs"):
+		await _roofs(me, city, yaw)
+		print("HOUSE DONE")
+		get_tree().quit()
+		return
 	# The places a player comes back at after dying (range._spawn_point(randi() % 8)), each
 	# looked round in four directions.
 	for k in 8:
@@ -97,3 +112,176 @@ func _shot(name: String) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("house_%s.png" % name))
+
+
+## --wow-house-roofs: standing on the roofs of the shut houses nearest the start, looking round
+## (the owner's phone, Oct 31: from a roof, the houses' outer walls not drawn, their windows and
+## doors in the air): house_roof_<k>_<dir>.png.
+func _roofs(me: NetPlayer, city: CityMap, yaw: Array) -> void:
+	var start := Vector2(me.global_position.x, me.global_position.z)
+	var houses: Array = []
+	for b: Dictionary in city.data["buildings"]:
+		if b["kind"] != "house":
+			continue
+		var poly := CityMap._poly(b["poly"])
+		var c := Vector2.ZERO
+		for v in poly:
+			c += v
+		c /= poly.size()
+		if absf(city._area(poly)) > 60.0:
+			houses.append([c.distance_to(start), c])
+	houses.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var space := me.get_world_3d().direct_space_state
+	for k in mini(6, houses.size()):
+		var c: Vector2 = houses[k][1]
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c.x, 80.0, c.y), Vector3(c.x, -1.0, c.y)))
+		if hit.is_empty():
+			continue
+		me.global_position = (hit["position"] as Vector3) + Vector3.UP * 0.1
+		for d in 4:
+			yaw[0] = d * PI * 0.5
+			await _shot("roof_%d_%d" % [k, d])
+		print("HOUSE roof %d at %s" % [k, me.global_position])
+
+
+## --wow-house-kind=<kind>: every building of that kind (a fort, a mosque) from 7 m out in front of
+## each wall, looking at it, and from 25 m out (house_<kind>_<n>_<wall>[_far].png).
+func _of_kind(me: NetPlayer, city: CityMap, yaw: Array, kind: String) -> void:
+	var n := 0
+	var bi := -1
+	for b: Dictionary in city.data["buildings"]:
+		bi += 1
+		# ("#151": the building with that index in the map's data.)
+		if (kind.begins_with("#") and bi != int(kind.substr(1))) or (not kind.begins_with("#") and b["kind"] != kind):
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		for i in poly.size():
+			var a := poly[i]
+			var c := poly[(i + 1) % poly.size()]
+			var mid := (a + c) * 0.5
+			var dir := (c - a).normalized()
+			var out := Vector2(dir.y, -dir.x)
+			for far: float in [7.0, 25.0]:
+				var at := mid + out * far
+				me.global_position = Vector3(at.x, 0.3, at.y)
+				var to := mid - at
+				yaw[0] = atan2(-to.x, -to.y)
+				await _shot("%s_%d_%d%s" % [kind.replace("#", "n"), n, i, "_far" if far > 10.0 else ""])
+		print("HOUSE %s %d: %d walls" % [kind, n, poly.size()])
+		n += 1
+
+
+## --wow-house-faces=<kind>: for each building of that kind, each wall: the drawn triangles lying
+## on it (within 0.3 m, between 1 m up and 1 m under its top), and how many face out and in.
+func _faces_of(city: CityMap, kind: String) -> void:
+	var tris: Array = []
+	for mi: MeshInstance3D in city.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.visible:
+			continue
+		for si in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx = arr[Mesh.ARRAY_INDEX]
+			var order: PackedInt32Array = idx if idx != null else PackedInt32Array(range(v.size()))
+			var xf := mi.global_transform
+			var mat := mi.get_active_material(si)
+			var what := mat.get_class()
+			if mat is ShaderMaterial and (mat as ShaderMaterial).shader:
+				var code := (mat as ShaderMaterial).shader.code
+				what = "%s %s" % [(mat as ShaderMaterial).shader.resource_path.get_file(), code.substr(code.find("render_mode"), 60).replace("\n", " ")]
+			elif mat is BaseMaterial3D:
+				what += " cull %d" % (mat as BaseMaterial3D).cull_mode
+			var label := "%s[%d] %s xf.det %.2f" % [mi.name, si, what, xf.basis.determinant()]
+			for t in range(0, order.size() - 2, 3):
+				tris.append([xf * v[order[t]], xf * v[order[t + 1]], xf * v[order[t + 2]], label])
+	var n := 0
+	for b: Dictionary in city.data["buildings"]:
+		if b["kind"] != kind:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var h: float = b["height"]
+		var cen := Vector2.ZERO
+		for q in poly:
+			cen += q
+		cen /= poly.size()
+		# The roof over the middle: its triangles' facing (front = up when seen from above).
+		var up := 0
+		var down := 0
+		for tr: Array in tris:
+			var m: Vector3 = (tr[0] + tr[1] + tr[2]) / 3.0
+			if Vector2(m.x, m.z).distance_to(cen) > 3.0 or absf(m.y - h) > 0.6:
+				continue
+			var rn: Vector3 = -((tr[1] as Vector3) - (tr[0] as Vector3)).cross((tr[2] as Vector3) - (tr[0] as Vector3))
+			if rn.y > 0.0:
+				up += 1
+			else:
+				down += 1
+		print("FACES %s %d: height %.1f, roof triangles over the middle %d up %d down; first edge out = %s" % [kind, n, h, up, down, Vector2((poly[1] - poly[0]).normalized().y, -(poly[1] - poly[0]).normalized().x)])
+		for i in poly.size():
+			var a := poly[i]
+			var c := poly[(i + 1) % poly.size()]
+			var dir := (c - a).normalized()
+			var out := Vector2(dir.y, -dir.x)
+			# (Pointing away from the middle: out of the building.)
+			if out.dot((a + c) * 0.5 - cen) < 0.0:
+				out = -out
+			var on := 0
+			var facing_out := 0
+			var names := {}
+			for tr: Array in tris:
+				var m: Vector3 = (tr[0] + tr[1] + tr[2]) / 3.0
+				var q := Vector2(m.x, m.z)
+				var along := (q - a).dot(dir)
+				if absf((q - a).dot(out)) > 0.3 or along < 0.0 or along > a.distance_to(c) or m.y < 1.0 or m.y > h - 1.0:
+					continue
+				# Godot's front faces wind clockwise seen from the front: the cross product points away.
+				var nrm: Vector3 = -((tr[1] as Vector3) - (tr[0] as Vector3)).cross((tr[2] as Vector3) - (tr[0] as Vector3))
+				# Only the big ones (the wall itself, not its windows' surrounds).
+				if absf(nrm.y) > 0.5 * nrm.length() or nrm.length() * 0.5 < 4.0:
+					continue
+				on += 1
+				if Vector2(nrm.x, nrm.z).dot(out) > 0.0:
+					facing_out += 1
+				names[tr[3]] = true
+			print("FACES %s %d wall %d: %d triangles on it, %d facing out (%s)" % [kind, n, i, on, facing_out, ", ".join(names.keys().slice(0, 3))])
+		n += 1
+		if n >= 3:
+			break
+
+
+## With --wow-house-faces: the first building of that kind (under 20 m tall) from 25 m out in front of its first wall, as it is,
+## then with each mesh that has a face on that wall hidden in turn (house_toggle_<k>.png).
+func _toggle_shots(me: NetPlayer, city: CityMap, yaw: Array, kind: String) -> void:
+	for b: Dictionary in city.data["buildings"]:
+		if b["kind"] != kind or float(b["height"]) > 20.0:
+			continue
+		var poly := CityMap._poly(b["poly"])
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var a := poly[0]
+		var c := poly[1]
+		var mid := (a + c) * 0.5
+		var dir := (c - a).normalized()
+		var out := Vector2(dir.y, -dir.x)
+		var at := mid + out * 25.0
+		me.global_position = Vector3(at.x, 0.3, at.y)
+		var to := mid - at
+		yaw[0] = atan2(-to.x, -to.y)
+		await _shot("toggle_all")
+		var k := 0
+		for mi: MeshInstance3D in city.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or not mi.visible:
+				continue
+			var box := mi.global_transform * mi.get_aabb()
+			if not box.has_point(Vector3(mid.x, 2.0, mid.y)):
+				continue
+			mi.visible = false
+			await _shot("toggle_%d" % k)
+			print("TOGGLE %d: hid %s (%d surfaces, %s)" % [k, mi.name, mi.mesh.get_surface_count(), box])
+			mi.visible = true
+			k += 1
+		return
