@@ -168,6 +168,11 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.ViewBreathTiredDeg = static_cast<double>(ViewBreathTiredDeg);
 	B.ViewBreathRestHz = static_cast<double>(ViewBreathRestHz);
 	B.ViewBreathTiredHz = static_cast<double>(ViewBreathTiredHz);
+	B.ViewBreathHeldShare = static_cast<double>(ViewBreathHeldShare);
+	B.ViewBreathHoldSeconds = static_cast<double>(ViewBreathHoldSeconds);
+	B.ViewBreathGaspScale = static_cast<double>(ViewBreathGaspScale);
+	B.ViewBreathGaspSeconds = static_cast<double>(ViewBreathGaspSeconds);
+	B.ViewBreathRefill = static_cast<double>(ViewBreathRefill);
 	B.ViewSprintTilt = static_cast<double>(ViewSprintTilt);
 	B.NvgGainMax = static_cast<double>(NvgGainMax);
 	B.NvgTargetLight = static_cast<double>(NvgTargetLight);

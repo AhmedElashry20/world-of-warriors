@@ -265,3 +265,55 @@ TEST(night_vision)
 	Check(std::isfinite(Odd.ExposureStops) && std::isfinite(Odd.Grain) && std::isfinite(Odd.Wash), "no number: sane");
 	Near(NightVision::For(0.0, B).ExposureStops, std::log2(B.NvgGainMax), "pitch dark: held to the most gain", 1e-9);
 }
+
+TEST(view_hold_breath)
+{
+	// Aimed, the sprint key held standing still holds the breath: steadier for
+	// ViewBreathHoldSeconds, then a gasp (wider), then the key must be let go (as the test bed's
+	// ScopeBreath).
+	const Balance B;
+	auto Most = [&](View::Hands& H, View::HandsIn In, double Seconds, int* LastState) {
+		double M = 0.0;
+		const int N = static_cast<int>(Seconds * 60.0);
+		for (int I = 0; I < N; ++I)
+		{
+			const View::HandsOut O = H.Step(In, B);
+			if (I > N / 2)
+				M = std::max(M, std::hypot(O.BreathPitch, O.BreathYaw));
+			if (LastState)
+				*LastState = O.BreathState;
+		}
+		return M;
+	};
+	View::HandsIn In;
+	In.Dt = 1.0 / 60.0;
+	In.Ads = 1.0;
+	View::Hands Rested;
+	const double Free = Most(Rested, In, 12.0, nullptr);
+	Check(Free > 0.0, "aimed: the breath sways the look");
+	View::Hands H;
+	Most(H, In, 6.0, nullptr);
+	In.bHoldBreath = true;
+	int State = -1;
+	const double Held = Most(H, In, 3.0, &State);
+	Check(State == 1, "held: the state says so");
+	Check(Held < Free * 0.5, "held: steadier");
+	Most(H, In, 1.2, &State);
+	Check(State == 2, "past the breath's seconds: a gasp");
+	const double Gasping = Most(H, In, 1.0, &State);
+	Check(Gasping > Free * 0.9, "gasping: wider again");
+	Most(H, In, 2.0, &State);
+	Check(State == 0, "after the gasp, the key still held: not held again until let go");
+	In.bHoldBreath = false;
+	Most(H, In, 4.0, &State);
+	In.bHoldBreath = true;
+	Most(H, In, 0.5, &State);
+	Check(State == 1, "let go and pressed again: held");
+	View::Hands Hip;
+	View::HandsIn HipIn;
+	HipIn.Dt = 1.0 / 60.0;
+	HipIn.bHoldBreath = true;
+	int HipState = -1;
+	Most(Hip, HipIn, 2.0, &HipState);
+	Check(HipState == 0, "at the hip the key holds nothing");
+}

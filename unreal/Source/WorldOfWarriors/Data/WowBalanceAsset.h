@@ -510,7 +510,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
 	float ViewBreathTiredHz = 0.6f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Holding the breath aimed")
+	float ViewBreathHeldShare = 0.12f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Holding the breath aimed")
+	float ViewBreathHoldSeconds = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Holding the breath aimed")
+	float ViewBreathGaspScale = 2.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Holding the breath aimed")
+	float ViewBreathGaspSeconds = 2.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Holding the breath aimed")
+	float ViewBreathRefill = 0.7f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Holding the breath aimed")
 	float ViewSprintTilt = 22.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night vision")

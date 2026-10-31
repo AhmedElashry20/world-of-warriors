@@ -61,6 +61,7 @@ struct HandsIn
 	double Ads = 0.0;        // 0 .. 1
 	double StaminaShare = 1.0;  // stamina over its most, 0 .. 1
 	double Fatigue = 0.0;    // 0 .. 100
+	bool bHoldBreath = false;  // the key to hold the breath is held (counts only aimed)
 };
 
 struct HandsOut
@@ -70,6 +71,7 @@ struct HandsOut
 	double CameraRoll = 0.0;   // degrees
 	double BreathPitch = 0.0;  // degrees: the aimed breath's sway of the look, now
 	double BreathYaw = 0.0;
+	int BreathState = 0;       // 0 breathing, 1 held, 2 gasping (for the HUD)
 };
 
 class Hands
@@ -88,6 +90,10 @@ private:
 	double StepPhase = 0.0;    // radians: one cycle is two steps
 	double BobAmount = 0.0;    // 0 .. 1.5, eased
 	double BreathPhase = 0.0;  // radians
+	double BreathLeft = -1.0;  // seconds of held breath left (-1: not yet set, full)
+	double Gasp = 0.0;         // seconds of gasping left
+	bool bLetGo = false;       // after a gasp, the key must be let go first
+	double BreathSize = 1.0;   // the sway's size, eased
 	double SprintAmount = 0.0; // 0 .. 1, eased
 	double RollNow = 0.0;      // the sidestep's roll, eased
 };

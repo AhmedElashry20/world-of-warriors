@@ -156,6 +156,8 @@ private:
 	FRotator LastLook = FRotator::ZeroRotator;
 	bool bHasLastLook = false;
 	FVector2D LastBreath = FVector2D::ZeroVector;  // the breath's sway already in the look
+	// The aimed breath: 0 breathing, 1 held, 2 gasping (Wow::View::HandsOut::BreathState), for the HUD.
+	int32 BreathState = 0;
 	void StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll);
 	// The owner's view through the goggles (the camera's post-process): the exposure for the
 	// scene's light, green, grain, bloom; cleared when they come off.

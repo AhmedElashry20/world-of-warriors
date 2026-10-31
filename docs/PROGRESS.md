@@ -7491,3 +7491,18 @@ Unreal code not compiled.
 - **Run:**
   - Godot unit `198 tests, 0 failed assertions`;
   - bot `23`, movement `56`, net `78`, city `258` checks, 0 failed.
+
+### Nov 1 — Holding the breath in the Unreal rules (as the test bed's scope)
+
+- **`Wow::View::Hands`:**
+  - `HandsIn::bHoldBreath`: the aimed breath's sway is held to `ViewBreathHeldShare` (0.12) for `ViewBreathHoldSeconds` (4);
+  - then a gasp of `ViewBreathGaspSeconds` (2) at `ViewBreathGaspScale` (2.4), and the key must be let go before the next;
+  - the breath comes back at `ViewBreathRefill` (0.7 s a second);
+  - `HandsOut::BreathState` (0 breathing, 1 held, 2 gasping) for the HUD;
+  - the same numbers as `ScopeBreath` in the test bed.
+- **Balance:** 5 new fields; `WowBalanceAsset` regenerated (184 fields).
+- **Glue (not compiled):** `AWowCharacter` feeds the sprint key standing still (`bWantsToSprint`, under 0.3 m/s) and keeps `BreathState` for a HUD line, not drawn yet.
+- **Test:** `view_hold_breath`: sways aimed, steadier held, gasp after the seconds, not held again until let go, held again after, nothing at the hip.
+- **Run:**
+  - `sh unreal/RulesTests/run.sh`: `218 tests, 14024 checks, 0 failed` (g++, clang++, ASan + UBSan), unity build clean;
+  - `gen_balance_asset.py --check`: up to date (184 fields).

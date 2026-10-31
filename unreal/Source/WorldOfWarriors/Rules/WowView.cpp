@@ -116,8 +116,30 @@ HandsOut Hands::Step(const HandsIn& In, const Balance& B)
 	// A figure of eight: up and down with each breath, side to side once in two.
 	const double BPitch = Breath * std::sin(BreathPhase);
 	const double BYaw = Breath * 0.5 * std::sin(0.5 * BreathPhase);
-	Out.BreathPitch = BPitch * Ads;
-	Out.BreathYaw = BYaw * Ads;
+	// Held breath, aimed: steadier for a while, then a gasp, wider, and the key let go before the next.
+	const double Most = std::max(0.1, B.ViewBreathHoldSeconds);
+	if (BreathLeft < 0.0)
+		BreathLeft = Most;
+	if (!In.bHoldBreath)
+		bLetGo = false;
+	const bool bHolding = In.bHoldBreath && Ads > 0.9 && Gasp <= 0.0 && BreathLeft > 0.0 && !bLetGo;
+	if (bHolding)
+	{
+		BreathLeft = std::max(0.0, BreathLeft - Dt);
+		if (BreathLeft <= 0.0)
+		{
+			Gasp = std::max(0.0, B.ViewBreathGaspSeconds);
+			bLetGo = true;
+		}
+	}
+	else
+		BreathLeft = std::min(Most, BreathLeft + Dt * std::max(0.0, B.ViewBreathRefill));
+	Gasp = std::max(0.0, Gasp - Dt);
+	const double Want = bHolding ? Math::Clamp(B.ViewBreathHeldShare, 0.0, 1.0) : (Gasp > 0.0 ? std::max(1.0, B.ViewBreathGaspScale) : 1.0);
+	BreathSize = Math::MoveToward(BreathSize, Want, 3.0 * Dt);
+	Out.BreathState = Gasp > 0.0 ? 2 : (bHolding ? 1 : 0);
+	Out.BreathPitch = BPitch * Ads * BreathSize;
+	Out.BreathYaw = BYaw * Ads * BreathSize;
 
 	// The hands: the sway, the steps' nod, the hip's breath (aimed, the look carries it), the sprint.
 	Out.Angles = {SwayPos.X - Bob * 40.0 * std::sin(2.0 * StepPhase) * 0.25 + BPitch * (1.0 - Ads) * 2.0 - Tilt * 0.4,

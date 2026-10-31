@@ -259,6 +259,14 @@ struct Balance
 	double ViewBreathTiredDeg = 0.4;
 	double ViewBreathRestHz = 0.22;
 	double ViewBreathTiredHz = 0.6;
+	// Holding the breath aimed (the sprint key, standing still): the sway's share while held, how
+	// long it holds, the gasp after it (its sway times this, for this long; the key let go before the
+	// next), and the breath back (seconds a second while not held). The test bed's ScopeBreath.
+	double ViewBreathHeldShare = 0.12;
+	double ViewBreathHoldSeconds = 4.0;
+	double ViewBreathGaspScale = 2.4;
+	double ViewBreathGaspSeconds = 2.0;
+	double ViewBreathRefill = 0.7;
 	double ViewSprintTilt = 22.0;
 	// Night vision (Wow::NightVision, presentation of the light; owning the goggles is the server's):
 	// the most the tube amplifies, the light it aims to show, the grain at the most gain, the

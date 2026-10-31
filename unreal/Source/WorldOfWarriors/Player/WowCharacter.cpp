@@ -415,6 +415,8 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 		In.StaminaShare = Vitals->GetStamina() / Vitals->GetMaxStamina();
 		In.Fatigue = Vitals->GetFatigue();
 	}
+	// Held breath: the sprint key, aimed and standing still (as the test bed's ScopeBreath).
+	In.bHoldBreath = Move && Move->bWantsToSprint && In.Speed < 0.3;
 	const double BreathPitchWas = LastBreath.X;
 	const double BreathYawWas = LastBreath.Y;
 	const Wow::View::HandsOut Out = ViewHands.Step(In, CachedRules);
@@ -431,6 +433,7 @@ void AWowCharacter::StepFeel(APlayerController* PC, float DeltaSeconds, double A
 		PC->SetControlRotation(Breathed);
 	}
 	LastBreath = FVector2D(Out.BreathPitch, Out.BreathYaw);
+	BreathState = Out.BreathState;
 	LastLook = Breathed;
 	bHasLastLook = true;
 	OutRoll = Out.CameraRoll;
