@@ -30,13 +30,22 @@ func _run() -> void:
 		sums["draws"] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		sums["objects"] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 		sums["prims"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-	print("COST players %d: %.1f fps, process %.2f ms, physics %.2f ms, draw calls %.0f, objects %.0f, primitives %.0fk" % [r.players.size(), frames / t,
+	_say("COST players %d: %.1f fps, process %.2f ms, physics %.2f ms, draw calls %.0f, objects %.0f, primitives %.0fk" % [r.players.size(), frames / t,
 		sums["process"] / frames, sums["physics"] / frames, sums["draws"] / frames, sums["objects"] / frames, sums["prims"] / frames / 1000.0])
 	var ticks := maxi(int(r.cost.get("ticks", 1)), 1)
 	var parts := []
 	for k: String in r.cost:
 		if k != "ticks":
 			parts.append("%s %.2f" % [k, float(r.cost[k]) / ticks / 1000.0])
-	print("COST server tick (ms each, %d ticks): %s" % [ticks, ", ".join(parts)])
-	print("COST NIMR bone copies: %.2f ms a frame (%d copies, %.3f ms each)" % [RigCopy.spent_usec / 1000.0 / maxf(frames, 1.0), RigCopy.copies, RigCopy.spent_usec / 1000.0 / maxf(RigCopy.copies, 1.0)])
+	_say("COST server tick (ms each, %d ticks): %s" % [ticks, ", ".join(parts)])
+	_say("COST NIMR bone copies: %.2f ms a frame (%d copies, %.3f ms each)" % [RigCopy.spent_usec / 1000.0 / maxf(frames, 1.0), RigCopy.copies, RigCopy.spent_usec / 1000.0 / maxf(RigCopy.copies, 1.0)])
 	get_tree().quit()
+
+
+## Printed, and kept in user://cost_probe.txt (a phone's log may not show prints).
+func _say(line: String) -> void:
+	print(line)
+	var f := FileAccess.open("user://cost_probe.txt", FileAccess.READ_WRITE if FileAccess.file_exists("user://cost_probe.txt") else FileAccess.WRITE)
+	if f:
+		f.seek_end()
+		f.store_line("%s %s" % [Time.get_datetime_string_from_system(), line])
