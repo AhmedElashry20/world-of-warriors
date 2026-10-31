@@ -157,8 +157,9 @@ private:
 		bool bKilled = false;
 	};
 	FVector ResolveShot(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result);
-	// How far (metres) a straight shot goes before it meets the world, a soldier or game (no harm done).
-	double FirstContact(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data) const;
+	// The bullet's way from `From` aimed along `Aimed` (Wow::Ballistics::Path, in the world's units):
+	// the wind at the frame's view tick, segments where it strays, a straight line where it would not.
+	TArray<FVector> BulletWay(const FVector& From, const FVector& Aimed, double ViewTick, const Wow::WeaponData& Data) const;
 	void PublishState();
 	// The weapon a shot was fired with, as this machine knows it: the loadout on the server and the
 	// shooter's machine, else the catalog row the shot names (`Weapon`, an index of RowNames).

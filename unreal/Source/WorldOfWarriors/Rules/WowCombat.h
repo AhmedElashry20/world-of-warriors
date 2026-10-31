@@ -142,6 +142,9 @@ struct WeaponData
 	double RoundKg = 0.012;
 	// The wind's push on its bullet (Ballistics::DriftAt; data/weapons/weights.json by category).
 	double DriftK = 1.0e-6;
+	// Its round's speed leaving the barrel (m/s) and the range the sights are set for (Ballistics::DropAt).
+	double MuzzleSpeed = 900.0;
+	double ZeroRange = 100.0;
 
 	const std::string& SoundKind() const { return Sound.empty() ? Id : Sound; }
 

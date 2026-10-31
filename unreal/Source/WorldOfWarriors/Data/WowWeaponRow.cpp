@@ -44,5 +44,7 @@ Wow::WeaponData FWowWeaponRow::ToRules(const FName& RowName) const
 	W.WeightKg = FMath::IsFinite(WeightKg) ? FMath::Clamp(static_cast<double>(WeightKg), 0.0, 30.0) : 3.6;
 	W.RoundKg = FMath::IsFinite(RoundKg) ? FMath::Clamp(static_cast<double>(RoundKg), 0.0, 5.0) : 0.012;
 	W.DriftK = FMath::IsFinite(DriftK) ? FMath::Clamp(static_cast<double>(DriftK), 0.0, 1.0e-4) : 1.0e-6;
+	W.MuzzleSpeed = FMath::IsFinite(MuzzleSpeed) ? FMath::Clamp(static_cast<double>(MuzzleSpeed), 50.0, 2000.0) : 900.0;
+	W.ZeroRange = FMath::IsFinite(ZeroRange) ? FMath::Clamp(static_cast<double>(ZeroRange), 5.0, 1000.0) : 100.0;
 	return W;
 }

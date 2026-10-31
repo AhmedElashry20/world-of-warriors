@@ -1,45 +1,61 @@
 {
- "about": "What each kind of weapon weighs with its sights, empty (kg), and one round of its ammunition (kg). Typical figures for the class, no real make. The carry load counts them (CLAUDE.md section 4: carry capacity 20 + 1.5 x Strength kg). drift_k: the wind's sideways push on its bullet, metres per (m/s of crosswind x metre of range squared): 1e-6 is about 0.9 m at 300 m in a 10 m/s crosswind (a rifle round).",
+ "about": "What each kind of weapon weighs with its sights, empty (kg), and one round of its ammunition (kg). Typical figures for the class, no real make. The carry load counts them (CLAUDE.md section 4: carry capacity 20 + 1.5 x Strength kg). drift_k: the wind's sideways push on its bullet, metres per (m/s of crosswind x metre of range squared): 1e-6 is about 0.9 m at 300 m in a 10 m/s crosswind (a rifle round). muzzle_mps and zero_m: the round's speed leaving the barrel (m/s) and the range the sights are set for (m): it drops 0.5 g (d/v)^2 below the barrel's line, the sights lifting it to meet the line of sight at zero_m.",
  "categories": {
   "assault_rifle": {
    "kg": 3.6,
    "round_kg": 0.012,
-   "drift_k": 1e-06
+   "drift_k": 1e-06,
+   "muzzle_mps": 900,
+   "zero_m": 100
   },
   "dmr": {
    "kg": 4.6,
    "round_kg": 0.025,
-   "drift_k": 7e-07
+   "drift_k": 7e-07,
+   "muzzle_mps": 850,
+   "zero_m": 100
   },
   "sniper": {
    "kg": 6.0,
    "round_kg": 0.03,
-   "drift_k": 5e-07
+   "drift_k": 5e-07,
+   "muzzle_mps": 880,
+   "zero_m": 100
   },
   "smg": {
    "kg": 2.8,
    "round_kg": 0.008,
-   "drift_k": 2e-06
+   "drift_k": 2e-06,
+   "muzzle_mps": 400,
+   "zero_m": 50
   },
   "shotgun": {
    "kg": 3.4,
    "round_kg": 0.045,
-   "drift_k": 3e-06
+   "drift_k": 3e-06,
+   "muzzle_mps": 400,
+   "zero_m": 25
   },
   "lmg": {
    "kg": 7.8,
    "round_kg": 0.012,
-   "drift_k": 1e-06
+   "drift_k": 1e-06,
+   "muzzle_mps": 900,
+   "zero_m": 100
   },
   "pistol": {
    "kg": 0.9,
    "round_kg": 0.008,
-   "drift_k": 2.5e-06
+   "drift_k": 2.5e-06,
+   "muzzle_mps": 360,
+   "zero_m": 25
   },
   "launcher": {
    "kg": 6.5,
    "round_kg": 1.8,
-   "drift_k": 4e-06
+   "drift_k": 4e-06,
+   "muzzle_mps": 120,
+   "zero_m": 50
   }
  }
 }

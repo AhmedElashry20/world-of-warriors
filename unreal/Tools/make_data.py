@@ -44,6 +44,7 @@ COLUMNS = [
     ("RecoilSide", "recoil_side"), ("RecoilAdsFactor", "recoil_ads_factor"), ("RecoilRecovery", "recoil_recovery"),
     ("bScope", "scope"), ("AdsFovFactor", "ads_fov_factor"), ("Sound", "sound"), ("SoundPitch", "sound_pitch"),
     ("WeightKg", "weight_kg"), ("RoundKg", "round_kg"), ("DriftK", "drift_k"),
+    ("MuzzleSpeed", "muzzle_mps"), ("ZeroRange", "zero_m"),
 ]
 # WeaponData's defaults (core/net/weapon_data.gd): a .tres lists only what differs from them.
 DEFAULTS = {
@@ -129,7 +130,8 @@ def weights() -> dict[str, dict]:
     """data/weapons/weights.json: each category's weight and its round's."""
     table = json.loads((ROOT / "data" / "weapons" / "weights.json").read_text(encoding="utf-8"))["categories"]
     for cat, w in table.items():
-        if not (0 < w["kg"] <= 30 and 0 < w["round_kg"] <= 5 and 0 <= w.get("drift_k", -1) <= 1e-4):
+        if not (0 < w["kg"] <= 30 and 0 < w["round_kg"] <= 5 and 0 <= w.get("drift_k", -1) <= 1e-4
+                and 50 <= w.get("muzzle_mps", 0) <= 2000 and 5 <= w.get("zero_m", 0) <= 1000):
             sys.exit(f"data/weapons/weights.json: {cat} has an impossible weight")
     return table
 
@@ -145,6 +147,8 @@ def weapons_csv() -> str:
         row["round_kg"] = table[row["category"]]["round_kg"]
         # (Written out in full: no exponent for the engine's CSV reader to misread.)
         row["drift_k"] = f'{table[row["category"]]["drift_k"]:.9f}'.rstrip("0")
+        row["muzzle_mps"] = float(table[row["category"]]["muzzle_mps"])
+        row["zero_m"] = float(table[row["category"]]["zero_m"])
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["Name"] + [c for c, _ in COLUMNS])

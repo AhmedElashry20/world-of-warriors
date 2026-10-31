@@ -146,6 +146,13 @@ struct WORLDOFWARRIORS_API FWowWeaponRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
 	float DriftK = 0.000001f;
 
+	// Its round's speed leaving the barrel (m/s) and the range its sights are set for (m).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
+	float MuzzleSpeed = 900.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weight")
+	float ZeroRange = 100.f;
+
 	// The rules' weapon, its id the row's name.
 	Wow::WeaponData ToRules(const FName& RowName) const;
 };

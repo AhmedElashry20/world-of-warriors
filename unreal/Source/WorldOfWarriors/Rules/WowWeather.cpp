@@ -233,4 +233,108 @@ Vec3 Drifted(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK)
 	return Len > 0.0 ? Turned * (Dir.Length() / Len) : Dir;
 }
 
+double DropAt(double Distance, double MuzzleSpeed, double ZeroRange, double G)
+{
+	if (!std::isfinite(Distance) || Distance <= 0.0 || !std::isfinite(MuzzleSpeed) || MuzzleSpeed < 1.0 || !std::isfinite(ZeroRange)
+		|| ZeroRange < 0.0 || !std::isfinite(G))
+	{
+		return 0.0;
+	}
+	return 0.5 * G / (MuzzleSpeed * MuzzleSpeed) * (Distance * Distance - Distance * ZeroRange);
+}
+
+Vec3 Dropped(const Vec3& Dir, double Distance, double MuzzleSpeed, double ZeroRange, double G)
+{
+	const double Drop = DropAt(Distance, MuzzleSpeed, ZeroRange, G);
+	const double Len = Dir.Length();
+	if (Drop == 0.0 || !(Len > 0.0))
+	{
+		return Dir;
+	}
+	// Turned down (a drop) or up (high before the zero) about the level right: the pitch less the angle.
+	const double Angle = Math::Clamp(Drop / Distance, -0.05, 0.05);
+	const double Level = std::hypot(Dir.X, Dir.Z);
+	const double Pitch = std::atan2(Dir.Y, Level) - Angle;
+	if (!(Level > 1e-6))
+	{
+		return Dir;  // straight up or down: no level to fall from
+	}
+	const double C = std::cos(Pitch);
+	return Vec3{Dir.X / Level * C, std::sin(Pitch), Dir.Z / Level * C} * Len;
+}
+
+namespace
+{
+	// Where the bullet is at `D` metres along the aimed unit line `U` from `Eye`.
+	Vec3 BulletAt(const Vec3& Eye, const Vec3& U, Vec2 Wind, double D, double DriftK, double MuzzleSpeed, double ZeroRange)
+	{
+		Vec3 P = Eye + U * D;
+		Vec3 Right;
+		if (LevelRight(U, Right))
+		{
+			P = P + Right * DriftAt(U, Wind, D, DriftK);
+			// Down across the line: the world's up less its share along the line, unit.
+			const Vec3 Up{0.0, 1.0, 0.0};
+			Vec3 Across = Up - U * U.Dot(Up);
+			const double Len = Across.Length();
+			if (Len > 1e-6)
+			{
+				Across = Across * (1.0 / Len);
+				// Gravity across the line is cos(pitch) of it; the sights' lift (the zero) is not gravity's.
+				const double CosPitch = std::hypot(U.X, U.Z);
+				const double Lift = DropAt(D, MuzzleSpeed, ZeroRange) - DropAt(D, MuzzleSpeed, 0.0);  // the zero's term, negative
+				P = P - Across * (DropAt(D, MuzzleSpeed, 0.0) * CosPitch + Lift);
+			}
+		}
+		return P;
+	}
+}
+
+std::vector<Vec3> Path(const Vec3& Eye, const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double MuzzleSpeed, double ZeroRange,
+	int Segments)
+{
+	std::vector<Vec3> Out;
+	const double Len = Dir.Length();
+	if (!(Len > 0.0) || !std::isfinite(Range) || Range <= 0.0)
+	{
+		Out.push_back(Eye);
+		return Out;
+	}
+	const Vec3 U = Dir * (1.0 / Len);
+	const int N = std::max(1, std::min(Segments, 32));
+	Out.reserve(static_cast<size_t>(N) + 1);
+	Out.push_back(Eye);
+	for (int I = 1; I <= N; ++I)
+	{
+		const double D = Range * static_cast<double>(I) / static_cast<double>(N);
+		Out.push_back(Segments <= 0 ? Eye + U * D : BulletAt(Eye, U, Wind, D, DriftK, MuzzleSpeed, ZeroRange));
+	}
+	return Out;
+}
+
+double MostStray(const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double MuzzleSpeed, double ZeroRange)
+{
+	if (!std::isfinite(Range) || Range <= 0.0)
+	{
+		return 0.0;
+	}
+	const double Side = std::fabs(DriftAt(Dir, Wind, Range, DriftK));
+	// The drop's largest either way: at the far end, or the rise's top at half the zero.
+	const double Fall = std::max(std::fabs(DropAt(Range, MuzzleSpeed, ZeroRange)), std::fabs(DropAt(std::min(Range, ZeroRange * 0.5), MuzzleSpeed, ZeroRange)));
+	return Side + Fall;
+}
+
+Vec3 AimFor(const Vec3& Eye, const Vec3& Target, Vec2 Wind, double DriftK, double MuzzleSpeed, double ZeroRange)
+{
+	const Vec3 To = Target - Eye;
+	const double D = To.Length();
+	if (!(D > 0.0))
+	{
+		return Target;
+	}
+	// Where a bullet aimed straight at it would go, and the target moved the other way by as much.
+	const Vec3 Lands = BulletAt(Eye, To * (1.0 / D), Wind, D, DriftK, MuzzleSpeed, ZeroRange);
+	return Target + (Target - Lands);
+}
+
 } // namespace Wow::Ballistics

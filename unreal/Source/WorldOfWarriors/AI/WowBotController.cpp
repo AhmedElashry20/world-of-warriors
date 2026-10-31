@@ -283,7 +283,20 @@ void AWowBotController::Tick(float DeltaSeconds)
 	// Look: turn the view towards the point, at a human's turning speed.
 	else if (I.bLook)
 	{
-		const FVector To = WowConvert::ToUnreal(I.LookAt) - Me->EyeLocation();
+		// A trained shot allows for the drop and the wind at the target's distance (Wow::Ballistics::
+		// AimFor), as well as its skill lets it judge them.
+		FVector Look = WowConvert::ToUnreal(I.LookAt);
+		const UWowWeaponComponent* Weapon = Me->GetWeapon();
+		const Wow::Loadout* Held = Weapon ? Weapon->GetLoadout() : nullptr;
+		if (I.bAim && Held)
+		{
+			const Wow::WeaponData& Data = Held->Current().Data;
+			const Wow::Vec3 Eye = WowConvert::ToRules(Me->EyeLocation());
+			const Wow::Vec3 Spot = Wow::Ballistics::AimFor(Eye, I.LookAt, AWowGameState::WindIn(GetWorld(), Me->Rules()), Data.DriftK,
+				Data.MuzzleSpeed, Data.ZeroRange);
+			Look = WowConvert::ToUnreal(I.LookAt + (Spot - I.LookAt) * FMath::Clamp(static_cast<double>(Skill), 0.5, 1.0));
+		}
+		const FVector To = Look - Me->EyeLocation();
 		const FRotator Want = To.Rotation();
 		SetControlRotation(FMath::RInterpConstantTo(GetControlRotation(), Want, DeltaSeconds, 260.f));
 	}

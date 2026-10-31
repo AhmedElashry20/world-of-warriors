@@ -236,3 +236,55 @@ TEST(ballistics_wind_drift)
 	const Vec3 Calm = Ballistics::Drifted(North, Vec2{}, 300.0, 1e-6);
 	Check(Calm.X == North.X && Calm.Z == North.Z, "no wind: as it was");
 }
+
+TEST(ballistics_drop)
+{
+	Near(Ballistics::DropAt(100.0, 900.0, 100.0), 0.0, "on the line at the zero");
+	Check(Ballistics::DropAt(50.0, 900.0, 100.0) < 0.0, "a little high before it");
+	Near(Ballistics::DropAt(300.0, 900.0, 100.0), 0.5 * 9.8 / 810000.0 * 60000.0, "36 cm low at 300 m");
+	Check(Ballistics::DropAt(300.0, 360.0, 25.0) > 3.0, "a pistol at 300 m: metres low");
+	Near(Ballistics::DropAt(std::nan(""), 900.0, 100.0), 0.0, "no distance: none");
+	Near(Ballistics::DropAt(300.0, 0.0, 100.0), 0.0, "no speed: none");
+	const Vec3 North{0.0, 0.0, -1.0};
+	const Vec3 D = Ballistics::Dropped(North, 300.0, 900.0, 100.0);
+	Near(D.Length(), 1.0, "a unit way");
+	Near(-D.Y * 300.0, Ballistics::DropAt(300.0, 900.0, 100.0), "aimed down to meet it", 1e-3);
+	Near(D.X, 0.0, "the same bearing");
+	const Vec3 Up = Ballistics::Dropped(Vec3{0.0, 0.5, -0.8660254}, 300.0, 900.0, 100.0);
+	Check(Up.Y < 0.5 && Up.Z < 0.0, "aimed up a slope: a little lower");
+	const Vec3 Straight = Ballistics::Dropped({0.0, 1.0, 0.0}, 300.0, 900.0, 100.0);
+	Check(Straight.Y == 1.0, "straight up: as it was");
+	const Vec3 Far = Ballistics::Dropped(North, 5000.0, 100.0, 25.0);
+	Check(std::fabs(std::atan2(Far.Y, -Far.Z)) <= 0.0501, "at most 3 degrees");
+}
+
+TEST(ballistics_path)
+{
+	const Vec3 Eye{0.0, 1.6, 0.0};
+	const Vec3 North{0.0, 0.0, -1.0};
+	const Vec2 Gale{10.0, 0.0};
+	const std::vector<Vec3> P = Ballistics::Path(Eye, North, Gale, 300.0, 1e-6, 900.0, 100.0, 6);
+	Check(P.size() == 7, "six segments: seven points");
+	Near(P.back().X, 0.9, "300 m: 0.9 m downwind");
+	Near(Eye.Y - P.back().Y, Ballistics::DropAt(300.0, 900.0, 100.0), "and dropped");
+	Near(-P.back().Z, 300.0, "along the line");
+	Check(P[1].Y > Eye.Y, "a little high before the zero (50 m)");
+	const std::vector<Vec3> Straight = Ballistics::Path(Eye, North, Gale, 300.0, 1e-6, 900.0, 100.0, 0);
+	Check(Straight.size() == 2 && Straight[1].X == 0.0 && Straight[1].Y == Eye.Y, "no segments: the straight line");
+	// Up a 30 degree slope the drop across the line is the rifleman's rule's: cos 30 of the level one.
+	const double C30 = std::cos(Math::Radians(30.0));
+	const Vec3 Up30{0.0, std::sin(Math::Radians(30.0)), -C30};
+	const std::vector<Vec3> Slope = Ballistics::Path(Eye, Up30, Vec2{}, 300.0, 1e-6, 900.0, 100.0, 4);
+	const Vec3 Line = Eye + Up30 * 300.0;
+	Near((Line - Slope.back()).Length(), Ballistics::DropAt(300.0, 900.0, 0.0) * C30 - (Ballistics::DropAt(300.0, 900.0, 0.0) - Ballistics::DropAt(300.0, 900.0, 100.0)),
+		"up a slope: gravity's part less (the sights' lift as on the level)", 1e-6);
+	// The bot's inverse: aiming there, the bullet meets the target.
+	const Vec3 Target{5.0, 1.2, -400.0};
+	const Vec3 Aim = Ballistics::AimFor(Eye, Target, Gale, 1e-6, 900.0, 100.0);
+	const Vec3 U = (Aim - Eye) * (1.0 / (Aim - Eye).Length());
+	const std::vector<Vec3> Shot = Ballistics::Path(Eye, U, Gale, (Target - Eye).Length(), 1e-6, 900.0, 100.0, 1);
+	Check((Shot.back() - Target).Length() < 0.05, "held over and into the wind: on target (within 5 cm)");
+	Check(Ballistics::MostStray(North, Vec2{17.0, 0.0}, 44.0, 3e-6, 400.0, 25.0) > 0.05, "a shotgun's stray at its range, in a gale");
+	Near(Ballistics::MostStray(North, Vec2{}, 0.0, 1e-6, 900.0, 100.0), 0.0, "no range: none");
+	Check(Ballistics::Path(Eye, Vec3{}, Gale, 300.0, 1e-6, 900.0, 100.0, 6).size() == 1, "no way: the eye only");
+}

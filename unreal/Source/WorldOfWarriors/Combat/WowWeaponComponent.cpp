@@ -127,26 +127,22 @@ void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Inpu
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShotPredicted), true, S);
 		const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
 		const Wow::WeaponData& Held = Loadout->Current().Data;
-		const Wow::Vec2 Wind = AWowGameState::WindIn(GetWorld(), S->Rules());
 		for (const Wow::ShotDir& Shot : Out.Shots)
 		{
-			FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
-			// As far as the static world lets it go (as the server's first trace): the shooter sees
-			// his own holes and dust at once. Soldiers are the server's to say. The wind's drift as
-			// the server reckons it (the same clock-made wind), from where the straight line meets
-			// the world.
-			const double Reach = Held.MaxRange * 100.0;
+			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
+			// As far as the static world lets it go along the bullet's own way (the server's way, the
+			// same clock-made wind): the shooter sees his own holes and dust at once. Soldiers are the
+			// server's to say.
+			const TArray<FVector> Way = BulletWay(Eye, Dir, In.ViewTick, Held);
+			FVector End = Way.Num() > 0 ? Way.Last() : Eye;
 			FHitResult Wall;
-			if (Held.DriftK > 0.0)
+			for (int32 Seg = 0; Seg + 1 < Way.Num(); ++Seg)
 			{
-				const double First = GetWorld()->LineTraceSingleByObjectType(Wall, Eye, Eye + Dir * Reach, Statics, Params) ? Wall.Distance : Reach;
-				const FVector Drifted = WowConvert::DirToUnreal(Wow::Ballistics::Drifted(WowConvert::DirToRules(Dir), Wind, First / 100.0, Held.DriftK)).GetSafeNormal();
-				Dir = Drifted.IsNearlyZero() ? Dir : Drifted;
-			}
-			FVector End = Eye + Dir * Reach;
-			if (GetWorld()->LineTraceSingleByObjectType(Wall, Eye, End, Statics, Params))
-			{
-				End = Wall.ImpactPoint;
+				if (GetWorld()->LineTraceSingleByObjectType(Wall, Way[Seg], Way[Seg + 1], Statics, Params))
+				{
+					End = Wall.ImpactPoint;
+					break;
+				}
 			}
 			OnShot.Broadcast(Eye, End);
 			Ends.Add(End);
@@ -408,177 +404,194 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	PublishState();
 }
 
-double UWowWeaponComponent::FirstContact(const FVector& From, const FVector& Dir, double ViewTick, const Wow::WeaponData& Data) const
+TArray<FVector> UWowWeaponComponent::BulletWay(const FVector& From, const FVector& Aimed, double ViewTick, const Wow::WeaponData& Data) const
 {
 	UWorld* World = GetWorld();
 	const AWowCharacter* Shooter = Soldier();
-	const double Range = Data.MaxRange * 100.0;
-	FHitResult WorldHit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShotProbe), true, Shooter);
-	double Limit = Range;
-	if (World->LineTraceSingleByObjectType(WorldHit, From, From + Dir * Range, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+	static const Wow::Balance Defaults;
+	const Wow::Balance& B = Shooter ? Shooter->Rules() : Defaults;
+	// The wind as it blew when the shot was fired (the frame's view tick on the world's calendar),
+	// the same on the shooter's machine and the server.
+	const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+	const Wow::Vec2 Wind = GS ? GS->WindAt(ViewTick / AWowCharacter::PoseRate + GS->CalendarSeconds, B) : AWowGameState::WindIn(World, B);
+	const Wow::Vec3 D = WowConvert::DirToRules(Aimed);
+	// A straight line when the bullet would never stray a hand's breadth over the weapon's range
+	// (a shotgun's pellets, a pistol in calm air); else segments of about 150 m.
+	const double Range = FMath::Max(1.0, Data.MaxRange);
+	// (Decided by the strongest crosswind there can be, so a weapon's shots do not change kind with the gusts.)
+	const double Level = FMath::Max(1e-6, FMath::Sqrt(D.X * D.X + D.Z * D.Z));
+	const Wow::Vec2 Worst{-D.Z / Level * B.WindMaxSpeed, D.X / Level * B.WindMaxSpeed};
+	const bool bStraight = Wow::Ballistics::MostStray(D, Worst, Range, Data.DriftK, Data.MuzzleSpeed, Data.ZeroRange) < 0.15;
+	const int Segments = bStraight ? 0 : FMath::Clamp(static_cast<int>(FMath::CeilToDouble(Range / 150.0)), 2, 8);
+	TArray<FVector> Way;
+	for (const Wow::Vec3& P : Wow::Ballistics::Path(WowConvert::ToRules(From), D, Wind, Range, Data.DriftK, Data.MuzzleSpeed, Data.ZeroRange, Segments))
 	{
-		Limit = WorldHit.Distance;
+		Way.Add(WowConvert::ToUnreal(P));
 	}
-	double Best = Limit / 100.0;
-	const double Now = World->GetTimeSeconds() * AWowCharacter::PoseRate;
-	const double At = FMath::Clamp(ViewTick, Now - MaxRewind * AWowCharacter::PoseRate, Now);
-	const Wow::Vec3 O = WowConvert::ToRules(From);
-	const Wow::Vec3 D = WowConvert::DirToRules(Dir);
-	for (TActorIterator<AWowCharacter> It(World); It; ++It)
-	{
-		Wow::Pose P;
-		if (*It == Shooter || !It->IsAlive() || It->DropPhase() == Wow::Drop::Phase::Plane || !It->History().Sample(At, P) || !P.bAlive)
-		{
-			continue;
-		}
-		const Wow::Hit H = Wow::Hitscan::HitPose(O, D, P.Feet, P.Stance, P.Yaw, P.Lean, Best);
-		if (H.bHit && H.Dist < Best)
-		{
-			Best = H.Dist;
-		}
-	}
-	for (TActorIterator<AWowAnimal> It(World); It; ++It)
-	{
-		Wow::Vec3 Feet;
-		double Yaw = 0.0;
-		const Wow::Hunt::AnimalDef* Def = It->Def();
-		if (Def && It->SampleAt(At, Feet, Yaw))
-		{
-			const Wow::Hit H = Wow::Hunt::HitAnimal(O, D, Feet, Yaw, *Def, Best);
-			if (H.bHit && H.Dist < Best)
-			{
-				Best = H.Dist;
-			}
-		}
-	}
-	return Best;
+	return Way;
 }
 
 FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aimed, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result)
 {
 	UWorld* World = GetWorld();
 	AWowCharacter* Shooter = Soldier();
-	const double Range = Data.MaxRange * 100.0;
-	// The wind carries the bullet sideways, more the farther it goes (Wow::Ballistics): the straight
-	// test is aimed again so it meets what the drifting bullet would where the straight one first met
-	// something. Close in, a hair; at 300 m in a gale, most of a metre.
-	FVector Dir = Aimed;
-	if (Data.DriftK > 0.0 && Shooter)
-	{
-		const Wow::Vec2 Wind = AWowGameState::WindIn(World, Shooter->Rules());
-		const double First = FirstContact(From, Aimed, ViewTick, Data);
-		Dir = WowConvert::DirToUnreal(Wow::Ballistics::Drifted(WowConvert::DirToRules(Aimed), Wind, First, Data.DriftK)).GetSafeNormal();
-		if (Dir.IsNearlyZero())
-		{
-			Dir = Aimed;
-		}
-	}
-	// The static world first: how far the bullet can go.
-	FHitResult WorldHit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShot), true, Shooter);
-	FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
-	double Limit = Range;
-	if (World->LineTraceSingleByObjectType(WorldHit, From, From + Dir * Range, Statics, Params))
-	{
-		Limit = WorldHit.Distance;
-	}
-	// Then the soldiers, where the shooter saw them (their pose log at the frame's view tick,
-	// never further back than MaxRewind).
+	// The soldiers where the shooter saw them (their pose log at the frame's view tick, never
+	// further back than MaxRewind).
 	const double Now = World->GetTimeSeconds() * AWowCharacter::PoseRate;
 	const double At = FMath::Clamp(ViewTick, Now - MaxRewind * AWowCharacter::PoseRate, Now);
-	const Wow::Vec3 O = WowConvert::ToRules(From);
-	const Wow::Vec3 D = WowConvert::DirToRules(Dir);
-	AWowCharacter* Victim = nullptr;
-	Wow::Hit Best;
-	Wow::Pose BestPose;
+	// The bullet's own way (Wow::Ballistics::Path: the wind's drift, the fall past the sights' zero),
+	// tested segment by segment: it meets what the curved bullet meets, whatever lies behind.
+	const TArray<FVector> Way = BulletWay(From, Aimed, At, Data);  // (the wind at the clamped tick: none picked from far off)
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShot), true, Shooter);
+	FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+	// Who could be struck, sampled once for the whole way (not per segment).
+	struct FCandidate
+	{
+		AWowCharacter* Body;
+		Wow::Pose P;
+	};
+	TArray<FCandidate> Soldiers;
 	for (TActorIterator<AWowCharacter> It(World); It; ++It)
 	{
 		AWowCharacter* Other = *It;
 		// Riders aboard the plane are not in the world yet (unseen, unhittable).
-		if (Other == Shooter || !Other->IsAlive() || Other->DropPhase() == Wow::Drop::Phase::Plane)
-		{
-			continue;
-		}
 		Wow::Pose P;
-		if (!Other->History().Sample(At, P) || !P.bAlive)
+		if (Other != Shooter && Other->IsAlive() && Other->DropPhase() != Wow::Drop::Phase::Plane && Other->History().Sample(At, P) && P.bAlive)
 		{
-			continue;
-		}
-		const Wow::Hit H = Wow::Hitscan::HitPose(O, D, P.Feet, P.Stance, P.Yaw, P.Lean, Limit / 100.0);
-		if (H.bHit && (!Best.bHit || H.Dist < Best.Dist))
-		{
-			Best = H;
-			BestPose = P;
-			Victim = Other;
+			Soldiers.Add({Other, P});
 		}
 	}
-	// The game animals too, where the shooter saw them; the nearest of all is struck.
-	AWowAnimal* Prey = nullptr;
-	Wow::Hit PreyHit;
+	struct FPrey
+	{
+		AWowAnimal* Animal;
+		Wow::Vec3 Feet;
+		double Yaw;
+		const Wow::Hunt::AnimalDef* Def;
+	};
+	TArray<FPrey> Animals;
 	for (TActorIterator<AWowAnimal> It(World); It; ++It)
 	{
-		AWowAnimal* A = *It;
-		Wow::Vec3 Feet;
-		double Yaw = 0.0;
-		const Wow::Hunt::AnimalDef* Def = A->Def();
-		if (!Def || !A->SampleAt(At, Feet, Yaw))
+		FPrey G{*It, Wow::Vec3{}, 0.0, It->Def()};
+		if (G.Def && It->SampleAt(At, G.Feet, G.Yaw))
+		{
+			Animals.Add(G);
+		}
+	}
+	// Whether a body at `Feet` is near enough the segment to be worth a test (3 m: any pose's reach).
+	auto Close = [](const Wow::Vec3& Feet, const Wow::Vec3& O, const Wow::Vec3& D, double Len) {
+		const Wow::Vec3 Mid = Feet + Wow::Vec3{0.0, 0.9, 0.0};
+		const double T = FMath::Clamp((Mid - O).Dot(D), 0.0, Len);
+		return (O + D * T - Mid).Length() < 3.0;
+	};
+	double Travelled = 0.0;  // metres flown before this segment
+	for (int32 Seg = 0; Seg + 1 < Way.Num(); ++Seg)
+	{
+		const FVector Start = Way[Seg];
+		const FVector Span = Way[Seg + 1] - Start;
+		const double SpanLen = Span.Size();
+		if (SpanLen <= 0.0)
 		{
 			continue;
 		}
-		const Wow::Hit H = Wow::Hunt::HitAnimal(O, D, Feet, Yaw, *Def, Limit / 100.0);
-		if (H.bHit && (!PreyHit.bHit || H.Dist < PreyHit.Dist))
+		const FVector Dir = Span / SpanLen;
+		// The static world first: how far the bullet goes in this segment.
+		FHitResult WorldHit;
+		double Limit = SpanLen;
+		const bool bWall = World->LineTraceSingleByObjectType(WorldHit, Start, Start + Span, Statics, Params);
+		if (bWall)
 		{
-			PreyHit = H;
-			Prey = A;
+			Limit = WorldHit.Distance;
 		}
-	}
-	if (Prey && (!Victim || PreyHit.Dist < Best.Dist))
-	{
-		Result.bBody = true;
-		Result.bHurt = true;
-		Result.bHead = PreyHit.bHead;
-		Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(PreyHit.Dist, PreyHit.bHead)), From);
-		// Game trains the eye (in any mode).
-		if (UWowVitalsComponent* Mine = Shooter->GetVitals())
+		const Wow::Vec3 O = WowConvert::ToRules(Start);
+		const Wow::Vec3 D = WowConvert::DirToRules(Dir);
+		AWowCharacter* Victim = nullptr;
+		Wow::Hit Best;
+		Wow::Pose BestPose;
+		// (A little past the segment's end: a body entered right at the joint is not lost between two.)
+		const double Reach = Limit / 100.0 + (bWall ? 0.0 : 0.05);
+		for (const FCandidate& C : Soldiers)
 		{
-			Mine->TrainAimedHit();
-		}
-		return From + Dir * (PreyHit.Dist * 100.0);
-	}
-	if (!Victim)
-	{
-		return From + Dir * Limit;
-	}
-	Result.bBody = true;
-	AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
-	if (!Mode || Mode->CanDamage(Shooter->GetController(), Victim->GetController()))
-	{
-		if (UWowVitalsComponent* V = Victim->GetVitals())
-		{
-			// Asked before the shot lands (a killing shot trains too).
-			const bool bTrains = Mode && Mode->IsTrainingTarget(Shooter->GetController(), Victim);
-			// Where on the body (Wow::Wounds): a limb takes less; a hard hit bleeds or hurts the limb.
-			const Wow::Wounds::Zone Zone = Wow::Wounds::ZoneOf(O + D * Best.Dist, BestPose.Feet, BestPose.Stance, BestPose.Yaw, BestPose.Lean, Best.bHead);
-			const double Damage = Data.DamageAt(Best.Dist, Best.bHead) * Wow::Wounds::DamageFactor(Zone, Victim->Rules());
-			Result.bHurt = true;
-			Result.bHead = Best.bHead;
-			// The vest covers the torso, the helmet the head; a limb is bare.
-			const bool bArmoured = Zone == Wow::Wounds::Zone::Torso || Zone == Wow::Wounds::Zone::Head;
-			const FName With(UTF8_TO_TCHAR(Data.Id.c_str()));
-			Result.bKilled = V->ApplyDamage(static_cast<float>(Damage), Best.bHead, true, Shooter->GetController(), With, bArmoured);
-			if (!Result.bKilled)
+			if (!Close(C.P.Feet, O, D, Reach))
 			{
-				V->Wound(Zone, V->LastThrough(), Shooter->GetController(), With);
+				continue;
 			}
-			UWowVitalsComponent* Mine = Shooter->GetVitals();
-			if (bTrains && Mine)
+			const Wow::Hit H = Wow::Hitscan::HitPose(O, D, C.P.Feet, C.P.Stance, C.P.Yaw, C.P.Lean, Reach);
+			if (H.bHit && (!Best.bHit || H.Dist < Best.Dist))
+			{
+				Best = H;
+				BestPose = C.P;
+				Victim = C.Body;
+			}
+		}
+		// The game animals too, where the shooter saw them; the nearest of all is struck.
+		AWowAnimal* Prey = nullptr;
+		Wow::Hit PreyHit;
+		for (const FPrey& G : Animals)
+		{
+			if (!Close(G.Feet, O, D, Reach))
+			{
+				continue;
+			}
+			const Wow::Hit H = Wow::Hunt::HitAnimal(O, D, G.Feet, G.Yaw, *G.Def, Reach);
+			if (H.bHit && (!PreyHit.bHit || H.Dist < PreyHit.Dist))
+			{
+				PreyHit = H;
+				Prey = G.Animal;
+			}
+		}
+		if (Prey && (!Victim || PreyHit.Dist < Best.Dist))
+		{
+			Result.bBody = true;
+			Result.bHurt = true;
+			Result.bHead = PreyHit.bHead;
+			Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(Travelled + PreyHit.Dist, PreyHit.bHead)), From);
+			// Game trains the eye (in any mode).
+			if (UWowVitalsComponent* Mine = Shooter->GetVitals())
 			{
 				Mine->TrainAimedHit();
 			}
+			return Start + Dir * (PreyHit.Dist * 100.0);
 		}
+		if (Victim)
+		{
+			Result.bBody = true;
+			const double Flown = Travelled + Best.Dist;
+			AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
+			if (!Mode || Mode->CanDamage(Shooter->GetController(), Victim->GetController()))
+			{
+				if (UWowVitalsComponent* V = Victim->GetVitals())
+				{
+					// Asked before the shot lands (a killing shot trains too).
+					const bool bTrains = Mode && Mode->IsTrainingTarget(Shooter->GetController(), Victim);
+					// Where on the body (Wow::Wounds): a limb takes less; a hard hit bleeds or hurts the limb.
+					const Wow::Wounds::Zone Zone = Wow::Wounds::ZoneOf(O + D * Best.Dist, BestPose.Feet, BestPose.Stance, BestPose.Yaw, BestPose.Lean, Best.bHead);
+					const double Damage = Data.DamageAt(Flown, Best.bHead) * Wow::Wounds::DamageFactor(Zone, Victim->Rules());
+					Result.bHurt = true;
+					Result.bHead = Best.bHead;
+					// The vest covers the torso, the helmet the head; a limb is bare.
+					const bool bArmoured = Zone == Wow::Wounds::Zone::Torso || Zone == Wow::Wounds::Zone::Head;
+					const FName With(UTF8_TO_TCHAR(Data.Id.c_str()));
+					Result.bKilled = V->ApplyDamage(static_cast<float>(Damage), Best.bHead, true, Shooter->GetController(), With, bArmoured);
+					if (!Result.bKilled)
+					{
+						V->Wound(Zone, V->LastThrough(), Shooter->GetController(), With);
+					}
+					UWowVitalsComponent* Mine = Shooter->GetVitals();
+					if (bTrains && Mine)
+					{
+						Mine->TrainAimedHit();
+					}
+				}
+			}
+			return Start + Dir * (Best.Dist * 100.0);
+		}
+		if (bWall)
+		{
+			return Start + Dir * Limit;
+		}
+		Travelled += SpanLen / 100.0;
 	}
-	return From + Dir * (Best.Dist * 100.0);
+	return Way.Num() > 0 ? Way.Last() : From;
 }
 
 void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From, int32 Weapon, int32 Bodies)

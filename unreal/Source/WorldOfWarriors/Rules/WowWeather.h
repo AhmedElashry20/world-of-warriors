@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace Wow::Weather
 {
@@ -93,5 +94,26 @@ double DriftAt(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK);
 // The way to aim a straight hit test so it meets what the drifting bullet would at `Distance`
 // (the angle that drift is from there; at most 3 degrees).
 Vec3 Drifted(const Vec3& Dir, Vec2 Wind, double Distance, double DriftK);
+
+// The drop at `Distance` below the line of sight, for a round leaving at `MuzzleSpeed` from sights
+// set for `ZeroRange` (gravity `G`): 0.5 G / v^2 x (d^2 - d x zero), so a little high before the
+// zero, on it at the zero, below after (a rifle at 900 m/s set for 100 m: 36 cm low at 300 m).
+// (Flight at the muzzle's speed: no drag, so a long shot drops a little less than a real one.)
+double DropAt(double Distance, double MuzzleSpeed, double ZeroRange, double G = 9.8);
+// The way to aim a straight hit test so it meets what the falling bullet would at `Distance`
+// (at most 3 degrees).
+Vec3 Dropped(const Vec3& Dir, double Distance, double MuzzleSpeed, double ZeroRange, double G = 9.8);
+// The bullet's way itself, as points from the eye: at distance d along the aimed line, pushed
+// DriftAt(d) downwind and DropAt(d) x cos(pitch) below the line (the rifleman's rule: gravity across
+// the line of sight). `Segments`+1 points out to `Range` (0 a straight line: two points). A shot is
+// tested segment by segment, so it meets what the curved bullet meets whatever is behind it, and a
+// hold-over or a hold into the wind works.
+std::vector<Vec3> Path(const Vec3& Eye, const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double MuzzleSpeed, double ZeroRange,
+	int Segments);
+// How far the bullet strays from the aimed line at most over `Range` (to tell whether to bother).
+double MostStray(const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double MuzzleSpeed, double ZeroRange);
+// Where to aim so the bullet meets `Target` from `Eye` (the inverse, for bots): the target raised by
+// the drop and moved against the drift at its distance.
+Vec3 AimFor(const Vec3& Eye, const Vec3& Target, Vec2 Wind, double DriftK, double MuzzleSpeed, double ZeroRange);
 
 } // namespace Wow::Ballistics
