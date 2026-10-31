@@ -69,3 +69,21 @@ PBF reader: no library, no network. Then `import_city.py jeddah <dir>/osm.json <
   souqs, so the other cities keep theirs.
 - "Hijazi" style: white plaster fallen off in patches over the coral stone, and the rawasheen, wide
   wooden bays up two floors at a time, each house's painted its own colour.
+
+## Into Unreal: the districts as glTF tiles (2026-10-31)
+
+As in the reference videos, the real neighbourhood is laid out first (the blockout) and dressed with art after:
+
+1. `python3 unreal/Tools/district_to_gltf.py <name>` (or `--all`): `data/maps/<name>.json` becomes `unreal/Import/Districts/<name>/`:
+   - `tile_<i>_<j>.glb`: buildings with walls and flat roofs on their real footprints and heights, streets at their real widths cut at the district's edge, and the ground. One tile per World Partition cell, 256 m.
+   - `district.json`: street names (en/ar) with their middle and direction, named buildings, the box, and the credits.
+   - The output is generated, not kept in the repository.
+2. In the Unreal Editor, `unreal/Tools/import_district.py <name>`:
+   - imports the tiles and places them in the open level;
+   - checks north against WowConvert's axes (north is +X) and turns them if the importer did otherwise;
+   - swaps the blockout materials for real ones named in `unreal/Tools/district_materials.json`.
+3. Then the art goes over the blockout: modular buildings in each style (najdi, cairene, hijazi, gulf, damascene), Megascans ground, and props.
+
+`tools/maps/preview_district.gd` opens the tiles with Godot's glTF reader and saves a picture.
+
+The map data stays © OpenStreetMap contributors (and the Microsoft footprints), ODbL 1.0, and its credit goes in the game's credits.

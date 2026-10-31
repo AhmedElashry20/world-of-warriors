@@ -6935,3 +6935,20 @@ Unreal code not compiled.
 - **Run:** `pytest backend/tests`: `59 passed in 68.40s`; Godot `185 tests, 0 failed assertions`; `make_data.py` rerun (strings), `--check` clean.
 - **Not done:** no real model call made (no key here; the client is untested against the provider); no talk window in Godot or Unreal; no game-server side to run an offered mission; no store purchase; a retried talk is counted again.
 - **Owner:** run `python3 backend/db/migrate.py` (schema 15). To try it with a real model, put `WOW_LLM_API_KEY` in the server's environment, never in the client, and grant yourself the feature with the admin route.
+
+### 2026-10-31 (evening) — Real districts into Unreal (glTF blockout)
+
+- **`unreal/Tools/district_to_gltf.py`** (standard library): `data/maps/<name>.json` → 256 m glTF tiles and a `district.json`. Each tile holds buildings (walls and roofs on the real footprints and heights), streets (real widths, cut at the district's box) and ground. UVs are in world metres; materials are `M_<style>_<kind>`, `M_Road_<kind>` and `M_Ground_<style>`. Output goes to `unreal/Import/Districts/` (gitignored).
+- **`unreal/Tools/import_district.py`** (Unreal Editor Python): imports the tiles, places them, checks north against WowConvert and turns them if needed, and swaps materials from `unreal/Tools/district_materials.json` (57 names, all empty for now). **Not run: no Unreal Editor here.**
+- **`tools/maps/preview_district.gd`:** opens the tiles with Godot's glTF reader and saves a picture.
+- **Run:**
+  - `python3 unreal/Tools/district_to_gltf.py --all`: all 11 districts, 0 buildings skipped, for example riyadh 36 tiles and 7,215 triangles, cairo 36 tiles and 38,807, riyadh_olaya 36 tiles and 9,790, 14 MB in all.
+  - `pytest unreal/Tools/test_district_to_gltf.py`: `4 passed`. The tests cover triangulation, street clipping, reading the GLB back (indices, bounds, front faces), roofs adding up to the footprint area, and every district converting.
+  - The first test run caught bounds written in double precision instead of the stored 32-bit values (fixed).
+  - Godot's glTF reader opened every riyadh, riyadh_olaya and cairo tile, with the same triangle counts.
+  - The Khronos validator could not be installed (npm not reachable here).
+- **Owner, on the new Mac:**
+  1. run `district_to_gltf.py --all`;
+  2. in the editor, run `import_district.py riyadh` in an empty World Partition level;
+  3. check north and the scale on the first run.
+- **Next:** modular building kits per style over the blockout, and street names on the minimap from `district.json`.

@@ -50,3 +50,4 @@ unreal/Plugins/*/Binaries/
 unreal/Plugins/*/Intermediate/
 unreal/.vs/
 unreal/*.sln
+unreal/Import/
