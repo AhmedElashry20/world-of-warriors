@@ -512,4 +512,16 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "View feel")
 	float ViewSprintTilt = 22.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night vision")
+	float NvgGainMax = 12.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night vision")
+	float NvgTargetLight = 0.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night vision")
+	float NvgGrainMax = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Night vision")
+	float NvgWashAbove = 0.35f;
 };

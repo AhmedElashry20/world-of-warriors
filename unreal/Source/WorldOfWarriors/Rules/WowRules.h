@@ -260,6 +260,13 @@ struct Balance
 	double ViewBreathRestHz = 0.22;
 	double ViewBreathTiredHz = 0.6;
 	double ViewSprintTilt = 22.0;
+	// Night vision (Wow::NightVision, presentation of the light; owning the goggles is the server's):
+	// the most the tube amplifies, the light it aims to show, the grain at the most gain, the
+	// daylight above which it washes out.
+	double NvgGainMax = 12.0;
+	double NvgTargetLight = 0.4;
+	double NvgGrainMax = 0.6;
+	double NvgWashAbove = 0.35;
 };
 
 // The six attributes and four skills, in a fixed order (save files and the network use the index).

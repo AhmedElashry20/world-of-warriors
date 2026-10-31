@@ -7,11 +7,14 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/WowConvert.h"
 #include "Data/WowBalanceAsset.h"
+#include "Game/WowGameState.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/WowInputFrame.h"
 #include "Player/WowMovementComponent.h"
+#include "Rules/WowLife.h"
+#include "Rules/WowWeather.h"
 #include "Survival/WowVitalsComponent.h"
 
 AWowCharacter::AWowCharacter(const FObjectInitializer& ObjectInitializer)
@@ -62,6 +65,7 @@ void AWowCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(AWowCharacter, Lean, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AWowCharacter, RepStance, COND_SimulatedOnly);
 	DOREPLIFETIME(AWowCharacter, bDead);
+	DOREPLIFETIME(AWowCharacter, bNightVision);
 }
 
 bool AWowCharacter::IsAlive() const
@@ -216,6 +220,61 @@ void AWowCharacter::Tick(float DeltaSeconds)
 		SpeedFactor = Vitals->SpeedFactor();
 	}
 	RepStance = static_cast<uint8>(Stance());
+	// The goggles come off when they are no longer carried (sold, dropped) or the body dies.
+	if (bNightVision && (bDead || !Vitals || !Wow::NightVision::Owns(Vitals->GetSheet())))
+	{
+		bNightVision = false;
+	}
+}
+
+void AWowCharacter::ServerNightVision_Implementation(bool bOn)
+{
+	bNightVision = bOn && !bDead && Vitals && Wow::NightVision::Owns(Vitals->GetSheet());
+}
+
+void AWowCharacter::StepNightVision()
+{
+	if (!Camera)
+	{
+		return;
+	}
+	FPostProcessSettings& P = Camera->PostProcessSettings;
+	if (!bNightVision || !IsAlive())
+	{
+		if (bNightVisionShown)
+		{
+			P.bOverride_AutoExposureBias = false;
+			P.bOverride_ColorSaturation = false;
+			P.bOverride_ColorGain = false;
+			P.bOverride_FilmGrainIntensity = false;
+			P.bOverride_BloomIntensity = false;
+			P.bOverride_VignetteIntensity = false;
+			bNightVisionShown = false;
+		}
+		return;
+	}
+	// The scene's light: the sun's or the moon's (Life mode's clock); other modes are by day.
+	double Light = 1.0;
+	if (const AWowGameState* GS = GetWorld()->GetGameState<AWowGameState>(); GS && GS->bWorld)
+	{
+		const Wow::Weather::Sky Sky = GS->SkyNow(CachedRules);
+		Light = Wow::Weather::Sun(Wow::Life::HourAt(GS->CalendarNow(), CachedRules), FMath::Max(Sky.Dust, 0.8 * Sky.Rain), CachedRules).Light;
+	}
+	const Wow::NightVision::Look L = Wow::NightVision::For(Light, CachedRules);
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = static_cast<float>(L.ExposureStops);
+	P.bOverride_ColorSaturation = true;
+	P.ColorSaturation = FVector4(0.0, 0.0, 0.0, 1.0);
+	P.bOverride_ColorGain = true;
+	P.ColorGain = FVector4(0.35, 1.0, 0.4, 1.0);
+	P.bOverride_FilmGrainIntensity = true;
+	P.FilmGrainIntensity = static_cast<float>(L.Grain);
+	P.bOverride_BloomIntensity = true;
+	P.BloomIntensity = static_cast<float>(1.0 + 4.0 * L.Wash);
+	P.bOverride_VignetteIntensity = true;
+	P.VignetteIntensity = 0.9f;
+	Camera->PostProcessBlendWeight = 1.f;
+	bNightVisionShown = true;
 }
 
 bool AWowCharacter::IsAsleep() const
@@ -305,6 +364,7 @@ void AWowCharacter::UpdateView(float DeltaSeconds)
 	ViewKick.Step(DeltaSeconds);
 	double FeelRoll = 0.0;
 	StepFeel(PC, DeltaSeconds, Ads, FeelRoll);
+	StepNightVision();
 
 	// Rules -> Unreal: pitch up is up in both; a positive rules yaw turns left, Unreal's right.
 	// Unreal roll: positive banks the right side down, as the rules' (to confirm on first run).

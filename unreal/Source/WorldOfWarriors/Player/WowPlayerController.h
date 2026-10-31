@@ -69,6 +69,7 @@ private:
 	void OnEat();
 	void OnDrink();
 	void OnSheet();
+	void OnNightVision();
 	void RefreshPrompt();
 
 	UPROPERTY()

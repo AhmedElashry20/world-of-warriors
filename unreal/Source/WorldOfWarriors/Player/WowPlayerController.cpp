@@ -100,6 +100,10 @@ void AWowPlayerController::SetupInputComponent()
 	UInputAction* Sheet = MakeAction(TEXT("Sheet"), false);
 	Context->MapKey(Sheet, EKeys::Tab);
 	Context->MapKey(Sheet, EKeys::Gamepad_Special_Left);
+	// N (the gamepad's d-pad left) puts the night-vision goggles down or up, when carried.
+	UInputAction* Nvg = MakeAction(TEXT("NightVision"), false);
+	Context->MapKey(Nvg, EKeys::N);
+	Context->MapKey(Nvg, EKeys::Gamepad_DPad_Left);
 
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(InputComponent))
 	{
@@ -111,6 +115,7 @@ void AWowPlayerController::SetupInputComponent()
 		EIC->BindAction(Eat, ETriggerEvent::Started, this, &AWowPlayerController::OnEat);
 		EIC->BindAction(Drink, ETriggerEvent::Started, this, &AWowPlayerController::OnDrink);
 		EIC->BindAction(Sheet, ETriggerEvent::Started, this, &AWowPlayerController::OnSheet);
+		EIC->BindAction(Nvg, ETriggerEvent::Started, this, &AWowPlayerController::OnNightVision);
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
@@ -169,6 +174,14 @@ void AWowPlayerController::OnEat()
 	if (UWowVitalsComponent* V = S ? S->GetVitals() : nullptr)
 	{
 		V->ServerEatBest();
+	}
+}
+
+void AWowPlayerController::OnNightVision()
+{
+	if (AWowCharacter* S = GetPawn<AWowCharacter>())
+	{
+		S->ServerNightVision(!S->bNightVision);
 	}
 }
 

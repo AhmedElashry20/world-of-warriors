@@ -188,7 +188,10 @@ def shops_csv() -> str:
     ids = [o["id"] for o in offers]
     if len(set(ids)) != len(ids):
         sys.exit("data/life/shops.json: duplicate offer ids")
-    known = set(re.findall(r"\('(item\.[a-z_]+)'", (ROOT / "backend" / "db" / "migrations" / "004_life_items.sql").read_text(encoding="utf-8")))
+    # The items the backend knows (every migration's INSERT INTO items).
+    known = set()
+    for m in sorted((ROOT / "backend" / "db" / "migrations").glob("*.sql")):
+        known |= set(re.findall(r"\('(item\.[a-z_]+)'", m.read_text(encoding="utf-8")))
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(["Name"] + [c for c, _ in SHOP_COLUMNS])

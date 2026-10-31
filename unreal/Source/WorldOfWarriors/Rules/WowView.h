@@ -5,6 +5,7 @@
 #pragma once
 
 #include "WowCombat.h"
+#include "WowRules.h"
 #include "WowMath.h"
 
 #include <cstdint>
@@ -92,3 +93,23 @@ private:
 };
 
 }  // namespace Wow::View
+
+namespace Wow::NightVision
+{
+
+// The goggles' item id (in the character's supplies: bought, carried, saved as any supply).
+constexpr const char* Item = "item.nvg";
+bool Owns(const Character& C);
+
+// How the view looks through the tube in a scene lit `Light` (the share of the map's sunlight,
+// Weather::Sun's Light: about 0.04 under the moon): the exposure added in stops (the gain), the
+// film grain (more the harder it works) and how washed out it is (daylight floods the tube).
+struct Look
+{
+	double ExposureStops = 0.0;
+	double Grain = 0.0;   // 0 .. 1
+	double Wash = 0.0;    // 0 .. 1
+};
+Look For(double Light, const Balance& B);
+
+}  // namespace Wow::NightVision

@@ -38,6 +38,8 @@ namespace
 			{"item.clothes_basic", {0.0, 0.0, 1.5, false, "", ""}},
 			{"item.hand_wraps", {0.0, 0.0, 0.1, false, "", ""}},
 			{"item.water_flask", {0.0, 0.0, 0.3, false, "", ""}},
+			// Night-vision goggles (Wow::NightVision): worn on the helmet's mount, 0.6 kg.
+			{"item.nvg", {0.0, 0.0, 0.6, false, "", ""}},
 		};
 		return Table;
 	}

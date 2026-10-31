@@ -6834,3 +6834,10 @@ Unreal code not compiled.
 - Rules: `Wow::Ballistics::HoldFor` (Rules/WowWeather.h/.cpp): for a shot at a range, the drop past the zero and the drift in the wind, as the hold in milliradians (elevation up/down, wind left/right). Test `ballistics_scope_hold` (a rifle at 300 m in a 10 m/s crosswind: about 1.2 mil high, 3 mil left; low before the zero; none at it; none for a head or tail wind).
 - Unreal HUD: aiming down a scope (`bScope`, raised), a line under the centre: the range to what is under the cross (a trace, rounded to 5 m, "Out of range" beyond the weapon's reach) and the hold for it in the wind now (strings hud.scope, hud.scope_far). The reference was the owner's video of a scope showing windage and elevation. Unreal code not compiled.
 - Run: rules `203 tests, 13892 checks, 0 failed`; Godot `184 tests, 0 failed assertions`.
+
+### 2026-10-31 (afternoon) — Night-vision goggles
+
+- An item `item.nvg` (0.6 kg) in the rules' table, the test bed's catalog and the backend (migration 014; `make_data.py` now reads the items of every migration); the camp's stall sells one at 900 (data/life/shops.json). String item.nvg.
+- Rules: `Wow::NightVision` (Rules/WowView.h/.cpp): `Owns`, `For(light)` (the gain to bring the scene to NvgTargetLight, at most NvgGainMax, as exposure stops; grain by the gain; wash in daylight). 4 balance fields (data asset 169). Test `night_vision`.
+- Unreal: `AWowCharacter::bNightVision` (replicated), `ServerNightVision` (the server allows it only carried and alive, and takes them off when they are no longer carried or the body dies); N / d-pad left (`AWowPlayerController::OnNightVision`); the owner's camera post-process (exposure for the Life clock's sun or moon, green, grain, bloom, vignette), cleared when off. README "Life mode". Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: each `204 tests, 13906 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed` (the migration list updated); Godot `184 tests, 0 failed assertions`; generators up to date.

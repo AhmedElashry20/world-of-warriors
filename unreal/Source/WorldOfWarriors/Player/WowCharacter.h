@@ -127,6 +127,15 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Dead)
 	bool bDead = false;
 
+	// Night-vision goggles worn down over the eyes (Wow::NightVision): set by the server only while
+	// the body is alive and carries the goggles; every machine knows (others could see them worn).
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	bool bNightVision = false;
+
+	// The owner asks to put the goggles down or up (refused without them or when dead).
+	UFUNCTION(Server, Reliable)
+	void ServerNightVision(bool bOn);
+
 	UFUNCTION()
 	void OnRep_Dead();
 
@@ -146,6 +155,10 @@ private:
 	bool bHasLastLook = false;
 	FVector2D LastBreath = FVector2D::ZeroVector;  // the breath's sway already in the look
 	void StepFeel(APlayerController* PC, float DeltaSeconds, double Ads, double& OutRoll);
+	// The owner's view through the goggles (the camera's post-process): the exposure for the
+	// scene's light, green, grain, bloom; cleared when they come off.
+	void StepNightVision();
+	bool bNightVisionShown = false;
 	static constexpr float BaseFov = 90.f;
 	static constexpr float EyeHeight = 72.f;  // cm over the capsule's centre: 1.62 m over the feet
 };

@@ -779,6 +779,10 @@ msgctxt "WowStrings,item.dates"
 msgid "Dates"
 msgstr "بلح"
 
+msgctxt "WowStrings,item.nvg"
+msgid "Night-vision goggles"
+msgstr "نظارة رؤية ليلية"
+
 msgctxt "WowStrings,item.bread"
 msgid "Flatbread"
 msgstr "عيش"

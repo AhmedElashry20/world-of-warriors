@@ -72,6 +72,14 @@
       "count": 5,
       "price": 6,
       "buys": true
+    },
+    {
+      "id": "camp_nvg",
+      "shop": "camp",
+      "item": "item.nvg",
+      "count": 1,
+      "price": 900,
+      "buys": false
     }
   ]
 }

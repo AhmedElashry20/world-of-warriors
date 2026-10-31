@@ -8,3 +8,4 @@ oasis_canned,oasis,item.canned,1,30,False
 camp_buys_meat,camp,item.meat_raw,2,12,True
 village_buys_meat,village,item.meat_raw,2,14,True
 oasis_buys_dates,oasis,item.dates,5,6,True
+camp_nvg,camp,item.nvg,1,900,False

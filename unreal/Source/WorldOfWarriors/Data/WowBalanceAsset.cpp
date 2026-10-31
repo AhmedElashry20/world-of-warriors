@@ -169,5 +169,9 @@ Wow::Balance UWowBalanceAsset::ToRules() const
 	B.ViewBreathRestHz = static_cast<double>(ViewBreathRestHz);
 	B.ViewBreathTiredHz = static_cast<double>(ViewBreathTiredHz);
 	B.ViewSprintTilt = static_cast<double>(ViewSprintTilt);
+	B.NvgGainMax = static_cast<double>(NvgGainMax);
+	B.NvgTargetLight = static_cast<double>(NvgTargetLight);
+	B.NvgGrainMax = static_cast<double>(NvgGrainMax);
+	B.NvgWashAbove = static_cast<double>(NvgWashAbove);
 	return B;
 }

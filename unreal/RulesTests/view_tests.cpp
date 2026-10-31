@@ -237,3 +237,31 @@ TEST(view_hands_sway_bob_breath)
 		Check(std::isfinite(O.Offset.Length()) && std::isfinite(O.Angles.Length()) && std::isfinite(O.CameraRoll), "nonsense in, sane out");
 	}
 }
+
+TEST(night_vision)
+{
+	const Balance B;
+	Character C = NewCharacter(DefaultAttributes(B), B);
+	Check(!NightVision::Owns(C), "a new character has no goggles");
+	const double Before = Vitals::LoadKg(C);
+	Needs::AddItem(C, NightVision::Item, 1);
+	Check(NightVision::Owns(C), "bought: owned");
+	Near(Vitals::LoadKg(C) - Before, 0.6, "and carried: 0.6 kg", 1e-9);
+	C.Supplies[NightVision::Item] = 0;
+	Check(!NightVision::Owns(C), "none left: not owned");
+
+	const NightVision::Look Moon = NightVision::For(B.SunNightLight, B);
+	Near(Moon.ExposureStops, std::log2(B.NvgTargetLight / B.SunNightLight), "under the moon: lifted to the light it aims at (x10)", 1e-9);
+	Check(Moon.Grain > 0.5 && Moon.Grain <= B.NvgGrainMax, "and grainy");
+	Check(Moon.Wash == 0.0, "no wash at night");
+	const NightVision::Look Dusk = NightVision::For(0.1, B);
+	Near(Dusk.ExposureStops, 2.0, "a tenth of daylight: two stops (x4)", 1e-9);
+	Check(Dusk.Grain > 0.0 && Dusk.Grain < Moon.Grain, "less grain than at night");
+	const NightVision::Look Noon = NightVision::For(1.0, B);
+	Near(Noon.ExposureStops, 0.0, "daylight: no gain", 1e-9);
+	Near(Noon.Grain, 0.0, "no grain", 1e-9);
+	Near(Noon.Wash, 1.0, "washed out in full day", 1e-9);
+	const NightVision::Look Odd = NightVision::For(std::nan(""), B);
+	Check(std::isfinite(Odd.ExposureStops) && std::isfinite(Odd.Grain) && std::isfinite(Odd.Wash), "no number: sane");
+	Near(NightVision::For(0.0, B).ExposureStops, std::log2(B.NvgGainMax), "pitch dark: held to the most gain", 1e-9);
+}

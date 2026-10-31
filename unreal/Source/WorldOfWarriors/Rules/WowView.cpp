@@ -127,3 +127,27 @@ HandsOut Hands::Step(const HandsIn& In, const Balance& B)
 }
 
 }  // namespace Wow::View
+
+namespace Wow::NightVision
+{
+
+bool Owns(const Character& C)
+{
+	const auto It = C.Supplies.find(Item);
+	return It != C.Supplies.end() && It->second > 0;
+}
+
+Look For(double Light, const Balance& B)
+{
+	Look L;
+	const double Lit = std::isfinite(Light) ? Math::Clamp(Light, 0.0, 1.0) : 1.0;
+	const double Most = std::max(1.0, B.NvgGainMax);
+	const double Gain = Math::Clamp(std::max(0.0, B.NvgTargetLight) / std::max(Lit, 1e-3), 1.0, Most);
+	L.ExposureStops = std::log2(Gain);
+	L.Grain = Most > 1.0 ? Math::Clamp(B.NvgGrainMax, 0.0, 1.0) * std::log(Gain) / std::log(Most) : 0.0;
+	const double Above = Math::Clamp(B.NvgWashAbove, 0.0, 0.99);
+	L.Wash = Math::Clamp((Lit - Above) / (1.0 - Above), 0.0, 1.0);
+	return L;
+}
+
+}  // namespace Wow::NightVision
