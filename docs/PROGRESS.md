@@ -6841,3 +6841,63 @@ Unreal code not compiled.
 - Rules: `Wow::NightVision` (Rules/WowView.h/.cpp): `Owns`, `For(light)` (the gain to bring the scene to NvgTargetLight, at most NvgGainMax, as exposure stops; grain by the gain; wash in daylight). 4 balance fields (data asset 169). Test `night_vision`.
 - Unreal: `AWowCharacter::bNightVision` (replicated), `ServerNightVision` (the server allows it only carried and alive, and takes them off when they are no longer carried or the body dies); N / d-pad left (`AWowPlayerController::OnNightVision`); the owner's camera post-process (exposure for the Life clock's sun or moon, green, grain, bloom, vignette), cleared when off. README "Life mode". Unreal code not compiled.
 - Run: `sh unreal/RulesTests/run.sh`: each `204 tests, 13906 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed` (the migration list updated); Godot `184 tests, 0 failed assertions`; generators up to date.
+### Oct 31 — NIMR's bone copy three times cheaper (a 10-against-10 match's soldiers)
+
+- **Where a match's time goes**, first: the `--wow-cost-probe` run (Riyadh, 10 against 10, after ZenDashboard was closed: see below) had `process` at 39-48 ms a frame against 21-24 ms with NIMR switched off (`perf_off "nimr"`, the Rocketbox body drawn instead). NIMR, drawn for every soldier, was about half the frame's processing.
+- **Its bone copy measured on its own** (new: `RigCopy.spent_usec`/`copies`, printed by the cost probe; a `perf_off "nimr_copy"` switch for measuring): 3.8-4.5 ms a frame, 0.20-0.24 ms a soldier.
+- **`RigCopy`:** what does not change between frames is worked out once at setup (`_prepare`):
+  - each pair's rest turned back with its line-up (`_k`);
+  - dst space's turn (`_to_dst`);
+  - each dst bone's nearest mapped ancestor and the rest turns of the unmapped bones between (`_anc`, `_between`).
+  - A frame's copy is then a product and a set per bone, into a fixed array; the old one recomputed the rests and searched each bone's parents recursively in a new Dictionary every frame.
+- **Checked against the old copy** (a walking soldier, both copies on the same pose each frame, 120 frames, a check tool since removed):
+  - the largest difference in any of the 52 bones' turns 0.056 degrees;
+  - the old 0.408 ms a copy, the new 0.171.
+  - In the game: **0.060-0.081 ms a soldier, 1.15-1.53 ms a frame** (from 3.8-4.5).
+- **Shot:** `docs/shots/rig_copy_before_after.png`, the healing pose with the old copy (above) and the new (below): the same (the winding hand moves with time).
+- **Still:** the rest of NIMR's cost (its skeleton, arm IK and gear) is to measure. A headless tool tried for it gave processing times that did not agree with its frame times, so it was removed rather than trusted.
+- **ZenDashboard** (Unreal's, running since Oct 22 at 94% of a core) was quit and moved to the Trash at the owner's word; whole-frame numbers taken today still swing with the machine's load (5-25).
+
+### Oct 31 — NIMR's 23 parts on one Skin (was 11)
+
+- **What else NIMR costs:**
+  - In the match (10 against 10, two runs each), the gear switched off (`perf_off "gear"`) was no clear change: `process` 49-53 ms against 45-54.
+  - NIMR switched off was 26-28 ms.
+  - So the cost is the model itself: 113 bones and 23 skinned parts (56,826 vertices).
+- **Found:** the parts come on 11 Skins, and all 11 have the same binds (checked: names, bones and poses, at most 2.5e-7 apart). Each Skin is posed apart every frame, all 113 bones, so each soldier was posed 11 times.
+- **`NimrModel.instantiate`:** all the parts now share the first Skin.
+  - `perf_off "nimr_skins"` (`NimrModel.own_skins`) puts them back on their own, for measuring.
+- **Measured** with the new `tools/soldier_cost.gd`: soldiers walking before a fixed camera, a window, the two ways in turn in one run.
+  - **20 soldiers, 8 rounds:** one Skin 7.00 ms a frame on average, 11 Skins 7.86. One Skin held the screen's 144 Hz cap in 6 rounds, 11 Skins in 2.
+  - **60 soldiers, 4 rounds:** 21.1 against 27.1 ms. One Skin was ahead by 8-17 ms in two rounds and behind by under 1 ms in the other two.
+  - In the match (3 rounds each), fps went up in all three: 19.7 → 24.9, 18.3 → 28.9, 22.1 → 50.6.
+  - **This Mac swings by up to 2x between rounds, so these are a lean, not a size:** fewer posings for certain, and the timings lean to it.
+  - The engine's `TIME_PROCESS` read from a `--script` tool gave times longer than the frames themselves, so it is not used.
+- **Shot:** `docs/shots/nimr_one_skin_before_after.png`, the healing pose on 11 Skins (above) and one (below): the same.
+- **Next for NIMR:** the 23 parts merged into one mesh per material (9) would also cut its draw calls; the phone would show it best.
+- **Tests:**
+  - unit 184; op 60, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+  - The first run had 2 voice checks (net) and the UAV check (match) fail, under load. Run again on their own, net was 78/78 and match 36/36.
+
+### Oct 31 — NIMR drawn as one mesh (its 23 parts merged, a surface per material)
+
+- **`NimrModel._merge`:** the file's 23 skinned parts become one `MeshInstance3D` ("NimrBody") on the shared Skin.
+  - There is a surface per material (10): the 11 pouch parts, the 2 helmet, the 2 jacket and the 2 eye parts each become one.
+  - Parts weighing 4 bones a vertex are padded to 8 where their material's other parts use 8.
+  - The merged mesh is built once and shared by every NIMR.
+  - The team tints and the creation screen's outfit tints still find each surface's material by its name.
+- **`perf_off "nimr_parts"`** (`NimrModel.as_file`) draws the file's parts as they come, for measuring. It replaces last entry's `nimr_skins`.
+- **Test:** `tests/unit/test_nimr_merge.gd`:
+  - one mesh;
+  - a surface per material;
+  - every vertex (56,826), triangle and material kept;
+  - on the skeleton with a Skin;
+  - the mesh built once.
+- **Measured** with `tools/soldier_cost.gd`, 60 soldiers, 4 rounds, the two ways in turn:
+  - **merged 12.48 ms a frame, the file's parts 17.96**;
+  - merged was ahead in all four rounds (11.8/15.2, 11.8/17.4, 12.1/17.2, 14.2/22.0).
+  - The match runs (3 each) did not settle anything: the machine's load went 4 to 26, and two probes caught a screen with 4 draw calls (not the street).
+- **Shot:** `docs/shots/nimr_merged_before_after.png`, the healing pose on the file's parts (above) and merged (below): the same.
+- **Tests:**
+  - unit 185 (with the new merge test); op 60, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+  - In the full run, dom had "the enemy bots take a flag on their own" fail once. Run again on its own twice, it was 7/7 both times.

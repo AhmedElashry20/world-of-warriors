@@ -55,14 +55,105 @@ static func set_team(node: Node3D, team: int) -> void:
 			mi.set_surface_override_material(s, material(String(src.resource_name) if src else "", team))
 
 
+## For measuring only (Settings.perf_off "nimr_parts"): the 23 parts on their 11 Skins, as in the file.
+static var as_file := false
+## The parts merged (built once, shared by every NIMR).
+static var _merged: ArrayMesh
+
+
 static func instantiate() -> Node3D:
 	var scene: Node3D = (load(SCENE) as PackedScene).instantiate()
+	if not as_file:
+		_merge(scene)
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src else ""
 			mi.set_surface_override_material(s, material(name))
 	return scene
+
+
+## The file's 23 skinned parts as one, a surface per material (10): each part was a draw of its own,
+## and its 11 Skins (all the same binds: checked, names, bones and poses alike) were each posed
+## apart every frame, all 113 bones. The parts all sit at the skeleton's origin, unmoved.
+static func _merge(scene: Node3D) -> void:
+	var parts: Array[MeshInstance3D] = []
+	parts.assign(scene.find_children("*", "MeshInstance3D", true, false))
+	if parts.is_empty():
+		return
+	if _merged == null:
+		_merged = _merged_mesh(parts)
+	var one := MeshInstance3D.new()
+	one.name = "NimrBody"
+	one.mesh = _merged
+	one.skin = parts[0].skin
+	parts[0].get_parent().add_child(one)
+	one.skeleton = one.get_path_to(parts[0].get_node(parts[0].skeleton))
+	for mi in parts:
+		mi.get_parent().remove_child(mi)
+		mi.free()
+
+
+static func _merged_mesh(parts: Array[MeshInstance3D]) -> ArrayMesh:
+	# Material name -> [the material, its parts' arrays].
+	var groups := {}
+	for mi in parts:
+		var m := mi.mesh
+		for s in m.get_surface_count():
+			var mat := m.surface_get_material(s)
+			var key := String(mat.resource_name) if mat else ""
+			if not groups.has(key):
+				groups[key] = [mat, []]
+			(groups[key][1] as Array).append(m.surface_get_arrays(s))
+	var out := ArrayMesh.new()
+	for key: String in groups:
+		var lists: Array = groups[key][1]
+		# Some parts weigh 8 bones a vertex, some 4: all 8 if any is (the other 4 weighed nothing).
+		var eight := false
+		for a: Array in lists:
+			eight = eight or (a[Mesh.ARRAY_BONES] as PackedInt32Array).size() == (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 8
+		var verts := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var tangents := PackedFloat32Array()
+		var uvs := PackedVector2Array()
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var index := PackedInt32Array()
+		for a: Array in lists:
+			var base := verts.size()
+			var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			verts.append_array(a[Mesh.ARRAY_VERTEX])
+			normals.append_array(a[Mesh.ARRAY_NORMAL])
+			tangents.append_array(a[Mesh.ARRAY_TANGENT])
+			uvs.append_array(a[Mesh.ARRAY_TEX_UV])
+			var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			if eight and b.size() == n * 4:
+				for v in n:
+					for k in 4:
+						bones.append(b[v * 4 + k])
+						weights.append(w[v * 4 + k])
+					for k in 4:
+						bones.append(0)
+						weights.append(0.0)
+			else:
+				bones.append_array(b)
+				weights.append_array(w)
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				index.append(base + i)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TANGENT] = tangents
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
+		arrays[Mesh.ARRAY_INDEX] = index
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+			Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if eight else 0)
+		out.surface_set_material(out.get_surface_count() - 1, groups[key][0])
+	return out
 
 
 static func material(name: String, team := -1) -> Material:
