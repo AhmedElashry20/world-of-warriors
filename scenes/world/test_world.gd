@@ -54,6 +54,7 @@ func _ready() -> void:
 	_build_oasis(OASIS)
 	_build_rock_hills()
 	_build_dunes()
+	_build_ground_cover()
 	_build_bounds()
 	_build_dust()
 
@@ -679,6 +680,27 @@ func _build_dunes() -> void:
 			col.shape = hull
 			body.add_child(col)
 	_flush_details()
+
+
+## Dry grass over the open desert (it was bare sand round the camp, village and oasis): clumps
+## where a slow noise says (as desert grass gathers in hollows and lee sides), none on the steep dune
+## faces, the areas or the paths; one multimesh (one draw call), swaying with the wind.
+func _build_ground_cover() -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = 913
+	noise.frequency = 0.035
+	var keep := func(x: float, z: float) -> float:
+		var p := Vector3(x, 0, z)
+		if p.distance_to(Vector3.ZERO) < 13.0 or p.distance_to(TRAINING) < 15.0 or p.distance_to(VILLAGE) < 21.0 or p.distance_to(OASIS) < 13.0:
+			return 0.0
+		if _near_path(p, 1.0):
+			return 0.0
+		var slope := absf(ground_height(x + 1.0, z) - ground_height(x - 1.0, z)) + absf(ground_height(x, z + 1.0) - ground_height(x, z - 1.0))
+		if slope > 0.9:
+			return 0.0
+		return clampf(noise.get_noise_2d(x, z) * 2.4 + 0.1, 0.0, 1.0)
+	# (bigger clumps than the maps': at 0.45 m they read as specks across open sand; fewer on Low)
+	MapKit.grass(self, 77, 16000 if Settings.graphics >= 1 else 6000, HALF_SIZE - 6.0, ground_height, keep, 1.9)
 
 
 ## Whether `p` is within `margin` metres of a path's side.

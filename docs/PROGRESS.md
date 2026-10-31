@@ -7540,3 +7540,16 @@ Unreal code not compiled.
   - No picture: the change is in the pace, shown by the numbers.
 - **New unit test** (`test_ground.test_healing_walks`).
 - **Tests:** unit 189; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Nov 1 — Dry grass across the Life world's desert
+
+- **Why:** the owner's World at War clip: ground thick with plants. The Life world's open desert was bare sand; only the oasis had grass.
+- **Change:** `_build_ground_cover`: dry grass clumps (`MapKit.grass`, now with a `size`, here 1.9).
+  - Where a slow noise gathers them, none near the areas, on the paths, or on steep dune faces.
+  - 16000 tried, 6000 on Low.
+  - One multimesh.
+  - The first try (0.45 m clumps, 9000) read as specks: made bigger and more clumped.
+- **Seen:** `life_shots` before and after (camp, open desert, training ground). Draw calls +2 (camp 181 → 183, open desert 6 → 8).
+- **Run:**
+  - Godot unit `199 tests, 0 failed assertions`;
+  - city and net checks: 0 failed.

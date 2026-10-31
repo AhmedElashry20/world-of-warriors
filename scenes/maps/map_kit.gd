@@ -381,7 +381,8 @@ static func place_prop(parent: Node3D, model: String, node_name: String, pos: Ve
 
 
 ## Dry grass tufts as one MultiMesh. `keep_fn(x, z) -> float` gives the chance to keep a tuft.
-static func grass(parent: Node3D, seed_value: int, count: int, extent: float, height_fn: Callable, keep_fn: Callable) -> void:
+## `size` scales every tuft (1: the 0.45 m clumps of the maps).
+static func grass(parent: Node3D, seed_value: int, count: int, extent: float, height_fn: Callable, keep_fn: Callable, size := 1.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var mm := MultiMesh.new()
@@ -393,7 +394,7 @@ static func grass(parent: Node3D, seed_value: int, count: int, extent: float, he
 		var z := rng.randf_range(-extent, extent)
 		if rng.randf() > keep_fn.call(x, z):
 			continue
-		var s := rng.randf_range(0.6, 1.3)
+		var s := rng.randf_range(0.6, 1.3) * size
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
 		xforms.append(Transform3D(b, Vector3(x, height_fn.call(x, z) - 0.02, z)))
 	mm.instance_count = xforms.size()
