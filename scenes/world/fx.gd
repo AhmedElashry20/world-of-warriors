@@ -30,6 +30,29 @@ static func water_material() -> ShaderMaterial:
 ## A round patch on the ground with a frayed edge (on a PlaneMesh as wide as the patch); `priority`
 ## orders patches laid over each other (higher on top).
 static func ground_patch(a: Color, b: Color, solid: float, priority: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/world/ground_patch.gdshader")
+	m.set_shader_parameter("color_a", a)
+	m.set_shader_parameter("color_b", b)
+	m.set_shader_parameter("solid", solid)
+	m.set_shader_parameter("noise", soft_noise())
+	m.render_priority = priority
+	return m
+
+
+## A dirt track on a PlaneMesh (track.gdshader): `texture` a diffuse map, `ruts` 1 for wheel ruts.
+static func track(texture: String, tint: Color, ruts: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scenes/world/track.gdshader")
+	m.set_shader_parameter("dirt", load(texture))
+	m.set_shader_parameter("noise", soft_noise())
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("ruts", ruts)
+	return m
+
+
+## A seamless soft noise (shared).
+static func soft_noise() -> Texture2D:
 	if _noise == null:
 		var tex := NoiseTexture2D.new()
 		tex.width = 256
@@ -40,14 +63,7 @@ static func ground_patch(a: Color, b: Color, solid: float, priority: int) -> Sha
 		n.fractal_octaves = 4
 		tex.noise = n
 		_noise = tex
-	var m := ShaderMaterial.new()
-	m.shader = load("res://scenes/world/ground_patch.gdshader")
-	m.set_shader_parameter("color_a", a)
-	m.set_shader_parameter("color_b", b)
-	m.set_shader_parameter("solid", solid)
-	m.set_shader_parameter("noise", _noise)
-	m.render_priority = priority
-	return m
+	return _noise
 
 
 static func soft_texture() -> Texture2D:

@@ -981,7 +981,8 @@ static func _rug_mesh() -> ArrayMesh:
 	mat.set_shader_parameter("weave", _rug_texture())
 	st.set_material(mat)
 	var q := [[Vector3(-0.5, 0.012, -0.5), Vector2(0, 0)], [Vector3(0.5, 0.012, -0.5), Vector2(1, 0)], [Vector3(0.5, 0.012, 0.5), Vector2(1, 1)], [Vector3(-0.5, 0.012, 0.5), Vector2(0, 1)]]
-	for idx in [0, 2, 1, 0, 3, 2]:
+	# (clockwise seen from above, as _box's tops: the old order faced down, so no rug ever showed)
+	for idx in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
 		st.set_color(Color.WHITE)
 		st.set_uv(q[idx][1])

@@ -267,7 +267,9 @@ func _update_wind_visuals() -> void:
 		_dust.initial_velocity_min = spd * 0.6
 		_dust.initial_velocity_max = spd * 1.1
 		_dust.gravity = Vector3(w.x * 0.15, -0.15, w.y * 0.15)
-		_dust.color = Color(0.62, 0.5, 0.36, clampf((spd - 2.0) / 10.0, 0.0, 0.75))
+		# Dust in the air glows with the light round it: the horizon's colour, with some sand in it.
+		var tone := sky_mat.sky_horizon_color.lerp(Color(0.66, 0.54, 0.4), 0.45)
+		_dust.color = Color(tone, clampf((spd - 2.0) / 10.0, 0.0, 0.75))
 
 
 ## Sun position, light colour and sky follow the in-game hour.
@@ -460,18 +462,18 @@ func _build_training_ground(at: Vector3) -> void:
 		for z in [-d / 2.0, d / 2.0]:
 			if z > 0.0 and absf(i - w / 2.0) < 2.5:
 				continue  # entrance facing the camp
-			_solid_box(at + Vector3(i - w / 2.0, 0.55, z), Vector3(0.14, 1.1, 0.14), wood)
+			_merged_solid_box(at + Vector3(i - w / 2.0, 0.55, z), Vector3(0.14, 1.1, 0.14), wood)
 	for j in range(0, int(d) + 1, 2):
 		for x in [-w / 2.0, w / 2.0]:
-			_solid_box(at + Vector3(x, 0.55, j - d / 2.0), Vector3(0.14, 1.1, 0.14), wood)
+			_merged_solid_box(at + Vector3(x, 0.55, j - d / 2.0), Vector3(0.14, 1.1, 0.14), wood)
 	for z in [-d / 2.0, d / 2.0]:
-		_solid_box(at + Vector3(-w / 4.0 - 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
+		_merged_solid_box(at + Vector3(-w / 4.0 - 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
 		if z < 0.0:
-			_solid_box(at + Vector3(w / 4.0 + 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
+			_merged_solid_box(at + Vector3(w / 4.0 + 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
 		else:
-			_solid_box(at + Vector3(w / 4.0 + 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
+			_merged_solid_box(at + Vector3(w / 4.0 + 1.2, 0.9, z), Vector3(w / 2.0 - 2.4, 0.08, 0.06), wood)
 	for x in [-w / 2.0, w / 2.0]:
-		_solid_box(at + Vector3(x, 0.9, 0), Vector3(0.06, 0.08, d), wood)
+		_merged_solid_box(at + Vector3(x, 0.9, 0), Vector3(0.06, 0.08, d), wood)
 	var ground := MeshInstance3D.new()
 	var gm := PlaneMesh.new()
 	gm.size = Vector2(w, d)
@@ -488,15 +490,12 @@ func _build_training_ground(at: Vector3) -> void:
 	# Sprint track markers around the yard.
 	for i in 16:
 		var a := TAU * float(i) / 16.0
-		var cone := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.02
 		cm.bottom_radius = 0.18
 		cm.height = 0.45
-		cone.mesh = cm
-		cone.position = at + Vector3(cos(a) * 19.0, 0.22, sin(a) * 14.0)
-		cone.material_override = _mat("cone", Color("d9783a"), 0.7)
-		add_child(cone)
+		_detail(cm, Transform3D(Basis(), at + Vector3(cos(a) * 19.0, 0.22, sin(a) * 14.0)), _mat("cone", Color("d9783a"), 0.7))
+	_flush_details()
 
 
 func _build_village(at: Vector3) -> void:
@@ -526,8 +525,24 @@ func _build_village(at: Vector3) -> void:
 	wmesh.height = 0.9
 	wm.mesh = wmesh
 	wm.position.y = 0.45
-	wm.material_override = _mat("stone", Color("6d6458"), 1.0)
+	wm.material_override = MapKit.pbr("large_sandstone_blocks_01", 1.4, "1k", Color(0.95, 0.85, 0.72))
 	well.add_child(wm)
+	# The well's frame: two posts, a beam with its pulley, a rope down and a leather bucket on the rim.
+	var post := _mat("beam", Color("4a3523"), 0.95)
+	for x in [-0.95, 0.95]:
+		_detail_box(at + Vector3(x, 1.25, 0), Vector3(0.14, 2.5, 0.14), post)
+	_detail_box(at + Vector3(0, 2.45, 0), Vector3(2.2, 0.14, 0.16), post)
+	var pulley := CylinderMesh.new()
+	pulley.top_radius = 0.16
+	pulley.bottom_radius = 0.16
+	pulley.height = 0.08
+	_detail(pulley, Transform3D(Basis(Vector3.FORWARD, PI / 2.0), at + Vector3(0, 2.25, 0)), post)
+	_detail_box(at + Vector3(0.16, 1.6, 0), Vector3(0.02, 1.3, 0.02), _mat("rope", Color("a08660"), 1.0))
+	var pail := CylinderMesh.new()
+	pail.top_radius = 0.17
+	pail.bottom_radius = 0.12
+	pail.height = 0.26
+	_detail(pail, Transform3D(Basis(), at + Vector3(0.55, 1.03, 0.62)), _mat("leather", Color("5b3a22"), 0.8))
 	well.position = at
 	add_child(well)
 	var ring := CylinderShape3D.new()
@@ -549,18 +564,121 @@ func _build_village(at: Vector3) -> void:
 	_solid_box(stall + Vector3(0, 0.85, 0), Vector3(3.0, 0.1, 1.7), _mat("crate", Color("8b6a42"), 0.9))
 	var cloth := _mat("cloth", Color("8f3b2c"), 0.8)
 	_solid_box(stall + Vector3(0, 2.25, 0), Vector3(3.2, 0.06, 2.0), cloth, 0.0, false)
+	_village_life(at)
+
+
+## What makes the village lived in: an areesh (a shade of palm fronds on poles) by the well with a
+## mat under it, two palms between the houses, clay water jars by the doors (`_house` adds those).
+func _village_life(at: Vector3) -> void:
+	var pole := _mat("beam", Color("4a3523"), 0.95)
+	var shade := at + Vector3(-3.5, 0, 2.5)
+	for x in [-1.6, 1.6]:
+		for z in [-1.2, 1.2]:
+			_merged_solid_box(shade + Vector3(x, 1.2, z), Vector3(0.12, 2.4, 0.12), pole)
+	for z in [-1.2, 1.2]:
+		_detail_box(shade + Vector3(0, 2.42, z), Vector3(3.5, 0.1, 0.1), pole)
+	var fronds := MapKit.pbr("ThatchedRoof001A", 1.6, "1k", Color(0.85, 0.75, 0.58))
+	_detail_box(shade + Vector3(0, 2.52, 0), Vector3(3.9, 0.08, 3.0), fronds, 0.04)
+	var rug := MeshInstance3D.new()  # (the tents' sadu rug)
+	rug.mesh = _shared_rug()
+	rug.scale = Vector3(2.4, 1.0, 1.7)
+	rug.position = shade + Vector3(0, 0.01, 0)
+	add_child(rug)
+	for p: Vector3 in [Vector3(4.5, 0, -2.5), Vector3(-5.5, 0, -1.0)]:
+		var palm := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var cs := CylinderShape3D.new()
+		cs.radius = 0.25
+		cs.height = 6.0
+		col.shape = cs
+		col.position.y = 3.0
+		palm.add_child(col)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _shared_palm()
+		mi.rotation.y = _rng.randf() * TAU
+		mi.scale = Vector3.ONE * (_rng.randf_range(5.5, 7.0) / 6.8)
+		palm.add_child(mi)
+		palm.position = at + p
+		add_child(palm)
+	_flush_details()
 
 
 ## Loose rocks about the open desert, sitting on the ground (the dunes themselves are the
-## terrain's).
+## terrain's): weathered lumps of four shapes (_rock_meshes), sunk a little, sand settled on their
+## tops (the building shader), all drawn as one mesh; each collides as its own lump.
 func _build_dunes() -> void:
-	for i in 40:
-		var pos := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
-		if pos.distance_to(Vector3.ZERO) < 12.0 or pos.distance_to(TRAINING) < 16.0 or pos.distance_to(VILLAGE) < 22.0 or pos.distance_to(OASIS) < 16.0:
+	var shapes := _rock_meshes()
+	var mat := MapKit.building("rock_face_03", 2.4, "1k", Color("b49a80"))
+	var body := StaticBody3D.new()
+	body.set_meta("surface", Terrain.ROCK)
+	add_child(body)
+	# Outcrops: a big boulder with smaller ones fallen round it, and a few loose stones between.
+	var placed := 0
+	for i in 60:
+		var at := Vector3(_rng.randf_range(-HALF_SIZE, HALF_SIZE), 0, _rng.randf_range(-HALF_SIZE, HALF_SIZE))
+		if at.distance_to(Vector3.ZERO) < 14.0 or at.distance_to(TRAINING) < 18.0 or at.distance_to(VILLAGE) < 24.0 or at.distance_to(OASIS) < 18.0 or _near_path(at, 4.0):
 			continue
-		var s := _rng.randf_range(0.6, 2.4)
-		var rock := _solid_box(pos + Vector3(0, ground_height(pos.x, pos.z) + s * 0.25, 0), Vector3(s * 1.4, s, s * 1.1), _mat("rock", Color("7d6650"), 1.0), _rng.randf() * TAU)
-		rock.set_meta("surface", Terrain.ROCK)
+		var outcrop := placed % 3 != 2
+		placed += 1
+		var n := _rng.randi_range(3, 6) if outcrop else 1
+		for k in n:
+			var s := _rng.randf_range(1.6, 3.2) if k == 0 and outcrop else _rng.randf_range(0.35, 1.3)
+			var off := Vector3.ZERO if k == 0 else Vector3(_rng.randf_range(-1.0, 1.0), 0, _rng.randf_range(-1.0, 1.0)).normalized() * _rng.randf_range(1.2, 2.6)
+			var pos := at + off
+			var basis := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2))
+			basis = basis.scaled(Vector3(s * 1.3, s * _rng.randf_range(0.6, 0.95), s * 1.05) * 0.5)
+			var xf := Transform3D(basis, pos + Vector3(0, ground_height(pos.x, pos.z) + s * 0.12, 0))
+			var mesh: ArrayMesh = shapes[(i + k) % shapes.size()]
+			_detail(mesh, xf, mat)
+			var col := CollisionShape3D.new()
+			var hull := ConvexPolygonShape3D.new()
+			var pts := PackedVector3Array()
+			for v: Vector3 in mesh.get_faces():
+				pts.append(xf * v)
+			hull.points = pts
+			col.shape = hull
+			body.add_child(col)
+	_flush_details()
+
+
+## Whether `p` is within `margin` metres of a path's side.
+func _near_path(p: Vector3, margin: float) -> bool:
+	for path: Dictionary in _surface_paths:
+		var a := Vector2(path["a"].x, path["a"].z)
+		var b := Vector2(path["b"].x, path["b"].z)
+		var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), a, b)
+		if q.distance_to(Vector2(p.x, p.z)) < float(path["width"]) / 2.0 + margin:
+			return true
+	return false
+
+
+## Four rock shapes: a low-poly ball pushed in and out by noise, its underside flattened.
+func _rock_meshes() -> Array[ArrayMesh]:
+	var out: Array[ArrayMesh] = []
+	var noise := FastNoiseLite.new()
+	noise.frequency = 1.6
+	noise.fractal_octaves = 2
+	for k in 4:
+		noise.seed = 77 + k
+		var sphere := SphereMesh.new()
+		sphere.radial_segments = 12
+		sphere.rings = 7
+		var arrays := sphere.get_mesh_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for j in verts.size():
+			var v := verts[j]
+			var d := v.normalized() if v.length() > 0.001 else Vector3.UP
+			v = d * (1.0 + noise.get_noise_3dv(d * 1.3) * 0.38)
+			v.y = maxf(v.y, -0.35)  # (a flat underside, sunk into the sand)
+			verts[j] = v
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for j in idx:
+			st.add_vertex(verts[j])
+		st.generate_normals()
+		out.append(st.commit())
+	return out
 
 
 ## The rock hills are rises of the terrain now (see ground_height); its shader turns their steep
@@ -695,7 +813,9 @@ func _build_dust() -> void:
 	_dust.spread = 12.0
 	_dust.scale_amount_min = 0.6
 	_dust.scale_amount_max = 1.8
-	_dust.mesh = FX.sprite_mesh(Vector2(0.6, 0.35), false, true)
+	# (unlit: lit billboards turned dark grey with the sun behind them, smudges on the sky; the colour
+	# follows the sky's horizon instead, see _update_wind_visuals)
+	_dust.mesh = FX.sprite_mesh(Vector2(0.6, 0.35), false, false)
 	_dust.position.y = 0.6
 	add_child(_dust)
 	_dust.top_level = true
@@ -897,10 +1017,17 @@ func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
 	beam.height = 0.45
 	beam.radial_segments = 6
 	var beam_mat := _mat("beam", Color("4a3523"), 0.95)
-	var n_beams := int(size.x / 1.1)
-	for k in n_beams:
-		var bx := -size.x / 2.0 + (float(k) + 0.5) * size.x / n_beams
-		_detail(beam, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), pos + Vector3(bx, size.y - 0.38, front + face * 0.12)), beam_mat)
+	# (on all four walls: the roof's beams run through them)
+	for side in 4:
+		var along := size.x if side < 2 else size.z
+		var out := (size.z if side < 2 else size.x) / 2.0 + 0.12
+		var sgn := 1.0 if side % 2 == 0 else -1.0
+		var n_beams := int(along / 1.1)
+		for k in n_beams:
+			var a := -along / 2.0 + (float(k) + 0.5) * along / n_beams
+			var at := Vector3(a, size.y - 0.38, sgn * out) if side < 2 else Vector3(sgn * out, size.y - 0.38, a)
+			var turn := Basis(Vector3.RIGHT, PI / 2.0) if side < 2 else Basis(Vector3.FORWARD, PI / 2.0)
+			_detail(beam, Transform3D(turn, pos + at), beam_mat)
 	var vent := PrismMesh.new()
 	vent.size = Vector3(0.28, 0.3, 0.05)
 	for k in int(size.x / 1.6):
@@ -914,6 +1041,18 @@ func _house(pos: Vector3, size: Vector3, wall: Color, idx: int) -> void:
 	for x in [-0.25, 0.25]:
 		_detail_box(pos + Vector3(x, 1.0, front + face * 0.08), Vector3(0.04, 1.9, 0.02), frame)
 	_detail_box(pos + Vector3(0, 0.06, front + face * 0.3), Vector3(1.6, 0.12, 0.5), plinth)
+	if idx % 3 != 1:
+		var jar := SphereMesh.new()
+		jar.radius = 0.24
+		jar.height = 0.62
+		var neck := CylinderMesh.new()
+		neck.top_radius = 0.1
+		neck.bottom_radius = 0.08
+		neck.height = 0.12
+		var clay := _mat("jar", Color("9a5a38"), 0.9)
+		var jx := 1.05 if idx % 2 == 0 else -1.05
+		_detail(jar, Transform3D(Basis(), pos + Vector3(jx, 0.3, front + face * 0.32)), clay)
+		_detail(neck, Transform3D(Basis(), pos + Vector3(jx, 0.66, front + face * 0.32)), clay)
 	for x in [-size.x / 3.0, size.x / 3.0]:
 		var wy := minf(size.y * 0.5, 2.0)
 		_detail_box(pos + Vector3(x, wy, front), Vector3(0.95, 1.05, 0.05), gypsum)
@@ -938,6 +1077,19 @@ func _detail_box(pos: Vector3, size: Vector3, mat: Material, yaw: float = 0.0) -
 	var box := BoxMesh.new()
 	box.size = size
 	_detail(box, Transform3D(Basis(Vector3.UP, yaw), pos), mat)
+
+
+## A solid box whose look goes into the merged details (its collision stays its own).
+func _merged_solid_box(pos: Vector3, size: Vector3, mat: Material) -> void:
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	body.position = pos
+	add_child(body)
+	_detail_box(pos, size, mat)
 
 
 func _flush_details() -> void:
@@ -983,11 +1135,15 @@ func _path(a: Vector3, b: Vector3, width: float, surface: String) -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	var len := a.distance_to(b)
-	pm.size = Vector2(width, len)
+	pm.size = Vector2(width * 1.5, len)  # (the frayed edges take the extra half)
 	mi.mesh = pm
 	mi.position = (a + b) / 2.0 + Vector3(0, 0.005, 0)
 	mi.rotation.y = atan2(b.x - a.x, b.z - a.z)
-	mi.material_override = _mat("asphalt", Color("4d4a46"), 0.85) if surface == Terrain.ROAD else _mat("packed", Color("a7845a"), 1.0)
+	# (graded dirt with wheel ruts for the road, trodden earth for the footpaths; both fray into the sand)
+	if surface == Terrain.ROAD:
+		mi.material_override = FX.track(MobileRes.pick("res://assets/textures/dirt/dirt_diff_1k.jpg"), Color(1.0, 0.92, 0.82), 1.0)
+	else:
+		mi.material_override = FX.track(MobileRes.pick("res://assets/textures/brown_mud_dry/brown_mud_dry_diff_1k.jpg"), Color(1.05, 0.95, 0.82), 0.0)
 	add_child(mi)
 
 

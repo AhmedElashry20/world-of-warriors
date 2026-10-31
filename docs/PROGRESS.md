@@ -7257,3 +7257,46 @@ Unreal code not compiled.
   - Shot: `docs/shots/free_look.png` (before, held, after).
 - **New unit test** (`test_touch_turn.test_free_look_button`): the button is where it is drawn; held and dragged it turns the free look, not the view; let go, it stops.
 - **Tests:** unit 186; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 (night) — Life world graphics, round 2: tracks, rocks, the village well, rugs
+
+- **`tools/life_shots.gd` (new):** the Life world from six fixed points (camp, village street, village well, oasis, training ground, open desert) with the HUD hidden, plus the draw calls of each view. It makes its own character under `--wow-save-dir`. 2 min 45 s here against autoplay's 4+, and it needs no playing through: `Godot --path . --resolution 1280x720 --script res://tools/life_shots.gd -- --wow-save-dir=<tmp> --wow-shots=<dir> [--wow-hour=17.5]`.
+- **Rugs never showed (bug, also in the cities):**
+  - The sadu rug quad (`CityMap._rug_mesh`) was wound the other way from `_box`'s tops, so it faced down and was culled from above.
+  - Every rug in the tents and the city houses was invisible. Fixed; seen under the village shade.
+- **Paths:**
+  - The road to the village was a grey "asphalt" strip and the footpaths flat brown strips with ruler edges.
+  - `scenes/world/track.gdshader` (`FX.track`): dirt from a texture in world space (`dirt`, `brown_mud_dry`), edges frayed by noise into the sand, two wheel ruts on the road.
+- **Rocks:**
+  - 40 boxes became outcrops: a boulder (1.6-3.2 m) with 2-5 fallen stones round it, and single stones between. They are kept clear of the areas and the paths.
+  - The shapes are four noise-pushed low-poly lumps with flat undersides, in the rock texture through the building shader (sand settles on their tops).
+  - All drawn as one mesh; each collides as its own convex hull; the surface stays rock.
+- **Village:**
+  - an areesh (palm-frond shade on poles) with a sadu rug by the well;
+  - the well in sandstone with a frame, pulley, rope and bucket;
+  - two palms between the houses;
+  - clay jars by most doors;
+  - beam ends on all four walls.
+- **Training ground:** its fence and cones are merged meshes; each post keeps its collision.
+- **Campfire smoke:** few thick dark puffs read as grey blobs on the sky. Now 48 thin, lighter puffs: a wisp.
+- **Desert dust:** unlit and coloured from the sky's horizon. Lit billboards went dark with the sun behind them.
+- **Draw calls** (`life_shots`, before this round → after):
+
+  | View | Before | After |
+  |---|---|---|
+  | camp | 269 | 181 |
+  | training | 231 | 109 |
+  | open desert | 16 | 6 |
+  | oasis | 78 | 69 |
+  | village street | 130 | 108 |
+  | village well | 82 | 98 (the new shade, palms and well frame) |
+
+- **Files:**
+  - new: `scenes/world/track.gdshader`, `tools/life_shots.gd`;
+  - changed: `scenes/world/test_world.gd`, `scenes/world/fx.gd`, `scenes/world/campfire.gd`, `scenes/maps/city_map.gd`.
+- **Run:**
+  - Godot unit `191 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - `life_shots` views looked at after each change.
+- **Next:** the dunes' shading and the far mountain ring, the late-afternoon and night light, the tents' look.
