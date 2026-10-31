@@ -784,6 +784,35 @@ func _bot_report(from_id: int, at: Vector3) -> void:
 			bot_reports += 1
 
 
+## A team's UAV (Call of Duty's: its sweep shows the enemy on the team's map) tells its bots too:
+## every UAV_PING seconds while it is up, each of them not fighting goes to see its nearest enemy
+## within UAV_REACH (further than a teammate's report carries).
+const UAV_PING := 2.0
+const UAV_REACH := 100.0
+var _uav_ping_left := 0.0
+var uav_reports := 0
+
+
+func _uav_sweep(dt: float) -> void:
+	_uav_ping_left -= dt
+	if tdm == null or _uav_ping_left > 0.0:
+		return
+	_uav_ping_left = UAV_PING
+	for id: int in _bots:
+		var brain: BotBrain = _bots[id]
+		if brain.target or not brain.body.alive or not uav_up(tdm.team_of(id)):
+			continue
+		var best := Vector3.INF
+		for o in players:
+			var p: NetPlayer = players[o]
+			if not p.alive or not tdm.enemies(id, o):
+				continue
+			if best == Vector3.INF or p.global_position.distance_to(brain.body.global_position) < best.distance_to(brain.body.global_position):
+				best = p.global_position
+		if best != Vector3.INF and brain.hear_report(best, UAV_REACH):
+			uav_reports += 1
+
+
 func _bot_enemies(bot_id: int) -> Array:
 	var out := []
 	for id in players:
@@ -3898,6 +3927,7 @@ func _physics_process(_dt: float) -> void:
 		var t0 := Time.get_ticks_usec()
 		_server_tick(_tick_dt())
 		_step_bullets(_tick_dt())
+		_uav_sweep(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		_client_tick(_tick_dt())

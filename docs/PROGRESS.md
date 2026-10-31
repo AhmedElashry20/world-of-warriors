@@ -6074,3 +6074,17 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Left: hidden behind the wall's edge (a sliver of a shoulder shows: hidden is judged at the eye).
   - Right: leaning out and firing (the player's hit marker above).
 - Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0 (four new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A team's UAV tells its bots too
+
+- **Before:** a team's UAV (3 kills in a row) showed the enemy on its players' minimaps only. Its bots went on patrolling as if it were not up.
+- **`Range._uav_sweep`** (server, each tick):
+  - every `UAV_PING` (2 s) while a team's UAV is up, each of its bots not fighting goes to see its nearest living enemy within `UAV_REACH` (100 m);
+  - that is further than a teammate's report carries (60 m): `BotBrain.hear_report(at, reach)` takes the reach now;
+  - `uav_reports` counts them.
+- **New MATCH checks** (two runs, both passed):
+  - with A's team's UAV up, its bot goes to see its nearest enemy (2 UAV reports in the wait);
+  - the other team, without one, is not told.
+  - The check first asked for the enemy put 80 m off; another enemy was nearer, and the bot rightly went to that one.
+- **No still shot:** the check is the before/after (before, no UAV report existed).
+- Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 36/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

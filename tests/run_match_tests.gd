@@ -245,6 +245,26 @@ func _run() -> void:
 		check(mate_brain.state == 1 and mate_brain.last_known.is_equal_approx(spot) and _server.bot_reports > before,
 			"a bot's report sends its teammate to see (state %d)" % mate_brain.state)
 		check(foe_brain.state == 0 and foe_brain.last_known == foe_known, "the other team's bots are not told")
+		# A team's UAV (Call of Duty's) tells its bots where the enemy is, beyond a report's reach:
+		# the enemy 80 m off (a report carries 60), the UAV up for A's team: its bot goes to see.
+		mate_brain.state = 0
+		mate_brain.target = null
+		mate_brain.blind(6.0)
+		foe_brain.state = 0
+		foe_brain.target = null
+		var far_foe: Vector3 = _server.players[mates[1]].global_position + Vector3(80.0, 0.0, 0.0)
+		_server.players[others[0]].global_position = far_foe
+		_server._set_uav(team_t, 8.0)
+		# (To its nearest enemy: the one put 80 m off, or another nearer.)
+		var at_an_enemy := func() -> bool:
+			for o: int in _server.players:
+				if m.enemies(mates[1], o) and _server.players[o].alive and _server.players[o].global_position.distance_to(mate_brain.last_known) < 3.0:
+					return true
+			return false
+		var swept := await _wait_until(func() -> bool: return mate_brain.state == 1 and at_an_enemy.call(), 3.0)
+		check(swept and _server.uav_reports > 0, "a team's UAV sends its bot to see its nearest enemy (state %d, %d UAV reports)" % [mate_brain.state, _server.uav_reports])
+		check(foe_brain.state == 0, "the other team, without one, is not told")
+		_server._set_uav(team_t, 0.0)
 	else:
 		check(false, "two bots on A's team and one on the other for the report check (%d, %d)" % [mates.size(), others.size()])
 	for id: int in _server._bots.keys():

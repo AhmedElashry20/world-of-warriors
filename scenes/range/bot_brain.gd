@@ -173,8 +173,8 @@ var reported_at := -100000
 ## A teammate saw an enemy at `at` (the server passes it on, see Range._bot_reports): a bot not
 ## already fighting goes to see, as it would to a shot heard there (the owner: the bots should play
 ## as a team; each fought alone).
-func hear_report(at: Vector3) -> bool:
-	if state == State.COMBAT or not body.alive or body.global_position.distance_to(at) > REPORT_RANGE:
+func hear_report(at: Vector3, reach := REPORT_RANGE) -> bool:
+	if state == State.COMBAT or not body.alive or body.global_position.distance_to(at) > reach:
 		return false
 	last_known = at
 	_set_state(State.INVESTIGATE)
