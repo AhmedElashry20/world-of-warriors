@@ -77,3 +77,20 @@ func test_gyro_turn() -> void:
 	check(is_equal_approx(up.y, 0.1) and is_zero_approx(up.x), "always: top tilted towards you looks up, twice as far at 2 (%s)" % up)
 	check_eq(TouchControls.gyro_turn(Vector3(0.01, 0.02, 0.0), 0.1, 2, true, 1.0), Vector2.ZERO, "a still hand's drift: no turn")
 	check_eq(TouchControls.gyro_turn(Vector3(0, 0, 3.0), 0.1, 2, true, 1.0), Vector2.ZERO, "turning about the screen's own axis (a tilt sideways): no turn")
+
+
+## Free look (PUBG's eye): a thumb held on the eye button and dragged turns the free look, not the
+## player's view; let go, it stops.
+func test_free_look_button() -> void:
+	var tc := TouchControls.new()
+	tc.size = Vector2(1280, 720)
+	var at := tc._centre(["look", TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == "look")[0][1]])
+	check_eq(tc._button_at(at), "look", "the eye button is where it is drawn, clear of the others")
+	tc._touch(3, at, true)
+	check(tc.free_looking, "held: free looking")
+	tc._drag(3, at + Vector2(-100, 0), Vector2(-100, 0))
+	var free := tc.take_free_look()
+	check(free.x > 0.1 and tc.take_look() == Vector2.ZERO, "dragged left: the free look turns left (%.2f rad), the view itself not" % free.x)
+	tc._touch(3, at, false)
+	check(not tc.free_looking, "let go: no longer free looking")
+	tc.free()
