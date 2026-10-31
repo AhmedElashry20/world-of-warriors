@@ -94,3 +94,23 @@ func test_free_look_button() -> void:
 	tc._touch(3, at, false)
 	check(not tc.free_looking, "let go: no longer free looking")
 	tc.free()
+
+
+## The run lock (PUBG's): the stick pushed past LOCK_PAST and let go keeps running forward; the
+## stick touched again ends it. Let go short of it, the soldier stops.
+func test_run_lock() -> void:
+	var tc := TouchControls.new()
+	tc.size = Vector2(1280, 720)
+	var home := Vector2(200, 520)
+	var r := TouchControls.STICK_RADIUS * tc._scale()
+	tc._touch(1, home, true)
+	tc._drag(1, home + Vector2(0, -r * 1.6), Vector2(0, -r * 1.6))
+	tc._touch(1, home + Vector2(0, -r * 1.6), false)
+	check(not tc.run_locked and tc.move == Vector2.ZERO and tc.buttons() & NetInput.SPRINT == 0, "let go in the run zone: it stops")
+	tc._touch(1, home, true)
+	tc._drag(1, home + Vector2(0, -r * 3.1), Vector2(0, -r * 3.1))
+	tc._touch(1, home + Vector2(0, -r * 3.1), false)
+	check(tc.run_locked and tc.move == Vector2(0, -1) and tc.buttons() & NetInput.SPRINT != 0, "let go over the lock: running on, forward")
+	tc._touch(2, home, true)
+	check(not tc.run_locked, "the stick touched again: the lock is off")
+	tc.free()

@@ -77,6 +77,9 @@ const STICK_HOME := Vector2(0.15, 0.72)
 const SPRINT_PAST := 1.35
 ## Pushed this far past the ring (beyond the run mark): tactical sprint (Call of Duty Mobile's).
 const TAC_PAST := 2.1
+## Further on, the run lock (PUBG's): let go there and the soldier keeps running forward until the
+## stick is touched again.
+const LOCK_PAST := 2.9
 
 ## The buttons drawn and answering (empty: all of them); life mode shows fewer.
 var shown: Array = []
@@ -132,6 +135,9 @@ var _reload := false
 var _heal := false
 var _use := false
 var _sprint := false
+## Running on by itself (see LOCK_PAST), and whether the thumb is over the lock now.
+var run_locked := false
+var _over_lock := false
 var _tactical := false
 
 
@@ -212,7 +218,7 @@ func buttons() -> int:
 	if _use:
 		b |= NetInput.USE
 	_use = false
-	if _sprint and _stick_finger >= 0 and not aiming and not crouching and not proning:
+	if _sprint and (_stick_finger >= 0 or run_locked) and not aiming and not crouching and not proning:
 		b |= NetInput.SPRINT
 		b |= NetInput.TAC_SPRINT if _tactical else 0
 	_jump = false
@@ -300,6 +306,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 		elif tap_handler.is_valid() and tap_handler.call(at):
 			pass
 		elif at.x < size.x * 0.45 and _stick_finger < 0:
+			# Touching the stick again ends a run lock.
+			run_locked = false
 			_stick_finger = finger
 			_stick_origin = at
 			_stick_at = at
@@ -308,8 +316,11 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 	else:
 		if finger == _stick_finger:
 			_stick_finger = -1
-			move = Vector2.ZERO
-			_sprint = false
+			# Let go over the lock: running on, straight ahead.
+			run_locked = _over_lock
+			_over_lock = false
+			move = Vector2(0, -1) if run_locked else Vector2.ZERO
+			_sprint = run_locked
 			_tactical = false
 		elif _fingers.get(finger, "") == "look":
 			free_looking = false
@@ -352,6 +363,7 @@ func _drag(finger: int, at: Vector2, relative: Vector2, now_us := -1) -> void:
 		# pushed all the way: a full push is a jog.
 		_sprint = raw.y < -SPRINT_PAST
 		_tactical = raw.y < -TAC_PAST
+		_over_lock = raw.y < -LOCK_PAST
 		queue_redraw()
 	elif _fingers.get(finger, null) == "look":
 		_free_look += Vector2(-relative.x, -relative.y) * LOOK_PER_PIXEL / _scale() * Settings.touch_look_sensitivity
@@ -443,8 +455,15 @@ func _draw() -> void:
 	draw_arc(run_at, 16.0 * s, 0.0, TAU, 24, Color(1, 0.75, 0.3, 0.9 * a) if _sprint else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
 	if _sprint:
 		draw_circle(run_at, 9.0 * s, Color(1, 0.75, 0.3, 0.9 * a))
+	# The run lock, furthest on: a padlock shown while running, lit with the thumb over it; locked,
+	# it sits lit over the resting stick.
+	if _sprint or run_locked:
+		var lock_at := origin + Vector2(0, -STICK_RADIUS * s * (LOCK_PAST + 0.2)) if not run_locked else origin + Vector2(0, -STICK_RADIUS * s * 1.35)
+		var lc := Color(1, 0.75, 0.3, 0.95 * a) if _over_lock or run_locked else Color(1, 1, 1, 0.45 * a)
+		draw_rect(Rect2(lock_at + Vector2(-9, -2) * s, Vector2(18, 14) * s), lc)
+		draw_arc(lock_at + Vector2(0, -2) * s, 6.0 * s, PI, TAU, 12, lc, 2.4 * s, true)
 	# Further on, the tactical sprint's mark: shown while running.
-	if _sprint:
+	if _sprint and not run_locked:
 		var tac_at := origin + Vector2(0, -STICK_RADIUS * s * (TAC_PAST + 0.2))
 		draw_arc(tac_at, 13.0 * s, 0.0, TAU, 24, Color(1, 0.45, 0.2, 0.95 * a) if _tactical else Color(1, 1, 1, 0.35 * a), 2.0 * s, true)
 		if _tactical:
