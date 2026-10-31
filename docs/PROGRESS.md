@@ -6253,3 +6253,14 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Shot: `docs/shots/free_look.png` (before, held, after).
 - **New unit test** (`test_touch_turn.test_free_look_button`): the button is where it is drawn; held and dragged it turns the free look, not the view; let go, it stops.
 - **Tests:** unit 186; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 — The run lock on the touch stick (PUBG's)
+
+- **`TouchControls`:**
+  - Pushed past `LOCK_PAST` (2.9 ring radii, beyond the tactical sprint's mark), a padlock lights. Let go there and the soldier runs on forward by itself (`run_locked`: the move held forward, sprinting).
+  - Touching the stick again ends it. Let go short of it, the soldier stops as before.
+  - The padlock is drawn while running, lit with the thumb over it; locked, it sits lit over the resting stick.
+- **Checked** (`tools/run_lock_shot.gd`, `--wow-run-lock-shots`, the touch controls, Abu Dhabi): in the 3 s after letting go, 21.0 m run (7.0 m/s), sprinting.
+  - Shot: `docs/shots/run_lock.png` (left: the thumb over the lit padlock; right: let go, running on, the padlock over the stick).
+- **New unit test** (`test_touch_turn.test_run_lock`): let go in the run zone, it stops; over the lock, it runs on forward; the stick touched again, the lock is off.
+- **Tests:** unit 187; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.

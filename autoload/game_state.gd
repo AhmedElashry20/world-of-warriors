@@ -258,6 +258,10 @@ func _ready() -> void:
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
 			add_child.call_deferred(look)
+		if cli.has("run-lock-shots"):
+			var rl: Node = load("res://tools/run_lock_shot.gd").new()
+			rl.name = "RunLockShot"
+			add_child.call_deferred(rl)
 		if cli.has("free-look-shots"):
 			var fl: Node = load("res://tools/free_look_shot.gd").new()
 			fl.name = "FreeLookShot"
