@@ -12,6 +12,7 @@ falloff_start = 60.0
 falloff_end = 150.0
 min_damage_factor = 0.85
 max_range = 500.0
+bullet_speed = 850.0
 automatic = false
 rounds_per_minute = 280.0
 magazine = 10

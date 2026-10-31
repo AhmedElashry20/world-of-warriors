@@ -458,7 +458,7 @@ func _ready() -> void:
 	if mode != "client":
 		await _loading_screen()
 		_build_world()
-		_hide_loading()
+		await _hide_loading()
 	if not is_server_only():
 		voice = Voice.new()
 		voice.name = "Voice"
@@ -592,8 +592,35 @@ func _hide_loading() -> void:
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
 		return
 	if _loading:
+		# The street grid for the ground underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
+		if map is CityMap and roads == null:
+			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
+		await _warm_view()
+	if _loading:
 		_loading.queue_free()
 		_loading = null
+
+
+## Behind the loading screen, a look round from where play starts (WARM_TURNS ways, two frames
+## each), so the map's shaders are compiled under the screen, not in the first second of play:
+## that second ran 15 frames of 40-140 ms with nothing new on screen (`--wow-hitch`, Riyadh).
+const WARM_TURNS := 8
+func _warm_view() -> void:
+	if is_server_only() or map == null or not is_inside_tree():
+		return
+	var before := get_viewport().get_camera_3d()
+	var cam := Camera3D.new()
+	cam.far = 1500.0
+	add_child(cam)
+	cam.global_position = (local_player.global_position if local_player else _spawn_point(0)) + Vector3(0.0, 1.6, 0.0)
+	cam.current = true
+	for i in WARM_TURNS:
+		cam.rotation = Vector3(-0.08, TAU * i / WARM_TURNS, 0.0)
+		for f in 2:
+			await RenderingServer.frame_post_draw
+	cam.queue_free()
+	if before and is_instance_valid(before):
+		before.current = true
 
 
 func _set_status(key: String) -> void:
@@ -638,7 +665,7 @@ func _start_server() -> void:
 
 func _add_bot(id: int) -> void:
 	var p := _spawn(id, false)
-	p.global_position = _team_spawn(tdm.team_of(id)) if tdm else _bot_spawn(-id - 1)
+	p.global_position = _team_spawn(tdm.team_of(id)) if tdm else _ffa_spawn(id)
 	p.yaw = PI
 	_peers[id] = _Peer.new()
 	_peers[id].player = p
@@ -647,6 +674,35 @@ func _add_bot(id: int) -> void:
 	if -id % 4 == 3 and weapon_datas.size() > 2:
 		p.loadout.choose_primary(2)
 		p.loadout.refill()
+
+
+## Free for all (as Call of Duty's): of SPAWN_TRIES places a player or bot could start at, the one
+## farthest from the nearest living other body. Picked by number alone, a respawn in a city came
+## 3.7-10 m from a bot five times in eight (`--wow-hitch`, Riyadh, 6 bots): killed every 7 s.
+const SPAWN_TRIES := 12
+func _ffa_spawn(id: int) -> Vector3:
+	var places := PackedVector3Array()
+	for k in SPAWN_TRIES:
+		places.append(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 64))
+	var others := PackedVector3Array()
+	for o in players:
+		if o != id and (players[o] as NetPlayer).alive:
+			others.append((players[o] as Node3D).global_position)
+	return farthest(places, others)
+
+
+## Of `places`, the one whose nearest of `others` is farthest (the first, with no others).
+static func farthest(places: PackedVector3Array, others: PackedVector3Array) -> Vector3:
+	var best := places[0]
+	var best_gap := -1.0
+	for at in places:
+		var gap := INF
+		for o in others:
+			gap = minf(gap, at.distance_to(o))
+		if gap > best_gap:
+			best_gap = gap
+			best = at
+	return best
 
 
 func _bot_spawn(i: int) -> Vector3:
@@ -881,7 +937,10 @@ func _run_bots(dt: float) -> void:
 				if not loot.is_empty():
 					bot_patrol = loot
 		var t_think := Time.get_ticks_usec()
-		var f := brain.think(step, _bot_enemies(id), clear, bot_patrol, route)
+		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
+		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
+		var thought := dt * (BOT_THINKS_FAR if far else BOT_THINKS)
+		var f := brain.think(thought, _bot_enemies(id), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		if brain.report_due():
 			_bot_report(id, brain.last_known)
@@ -1198,7 +1257,7 @@ func _server_tick(dt: float) -> void:
 				if tdm:
 					p.respawn(_team_spawn(tdm.team_of(id)))
 				else:
-					p.respawn(_bot_spawn(randi() % 8) if id < 0 else _spawn_point(randi() % 8))
+					p.respawn(_ffa_spawn(id))
 		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
 	if costing:
 		_lap("match, history")
@@ -1282,11 +1341,46 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 ## {"head", "killed"} when it hit a player or a target, else {}.
 func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := true, notify := true) -> Dictionary:
 	var data := shooter.weapon.data
+	if data.bullet_speed > 0.0:
+		_fire_bullet(shooter, aim, view_tick, loud)
+		return {}
 	var origin := shooter.eye_position()
 	var dir := Hitscan.direction(aim.x, aim.y)
 	var world := _world_ray(origin, dir, data.max_range)
 	var max_d: float = world["dist"]
 	var vt := clampf(view_tick, float(_tick - MAX_REWIND_TICKS), float(_tick))
+	var best := _bullet_best(shooter, origin, dir, max_d, vt)
+	var surface: int = world["surface"]
+	var normal: Vector3 = world["normal"]
+	var dist := max_d
+	var result := {}
+	if not best.is_empty():
+		dist = best["dist"]
+		normal = -dir
+		var applied := _apply_bullet(shooter, data, best, dist, notify)
+		surface = applied["surface"]
+		result = applied["result"]
+	var end := origin + dir * dist
+	_heard_shot(shooter)
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	if mode == "host" and shooter != local_player:
+		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	return result
+
+
+## The bots and the townspeople who hear `shooter` fire.
+func _heard_shot(shooter: NetPlayer) -> void:
+	for id in _bots:
+		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
+			_bots[id].hear_shot(shooter.global_position, shooter)
+	if townsfolk:
+		townsfolk.hear_shot(shooter.global_position)
+
+
+## The nearest player or practice target a bullet from `origin` along `dir` meets within `max_d`,
+## the players as they stood at `vt` (lag compensation): {"dist", "head", "legs", "player" or
+## "target"}, or {}.
+func _bullet_best(shooter: NetPlayer, origin: Vector3, dir: Vector3, max_d: float, vt: float) -> Dictionary:
 	var best := {}
 	for id in players:
 		var p: NetPlayer = players[id]
@@ -1310,39 +1404,128 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 		if not h.is_empty() and (best.is_empty() or h["dist"] < best["dist"]):
 			best = h
 			best["target"] = i
-	var surface: int = world["surface"]
-	var normal: Vector3 = world["normal"]
-	var dist := max_d
-	var result := {}
-	if not best.is_empty():
-		dist = best["dist"]
-		normal = -dir
-		var dmg := data.damage_at(dist, best["head"])
-		var killed := false
-		if best.has("player"):
-			killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id)
-			surface = RangeFx.Surface.FLESH
-		else:
-			var t: Array = _targets[best["target"]]
-			t[1] = maxf(t[1] - dmg, 0.0)
-			killed = t[1] <= 0.0
-			if killed:
-				t[2] = false
-				t[3] = RESPAWN_TIME
-			surface = RangeFx.Surface.CONCRETE
-		if notify:
-			_notify_hit(shooter.peer_id, best["head"], killed)
-		result = {"head": best["head"], "killed": killed}
-	var end := origin + dir * dist
-	for id in _bots:
-		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
-			_bots[id].hear_shot(shooter.global_position, shooter)
-	if townsfolk:
-		townsfolk.hear_shot(shooter.global_position)
-	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
+	return best
+
+
+## A bullet's hit on `best` (from _bullet_best) after `dist` metres: the damage done (by the
+## weapon's fall-off) and the hit marker. Returns {"result": {"head", "killed"}, "surface"}.
+func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist: float, notify: bool) -> Dictionary:
+	var surface: int
+	var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
+	var killed := false
+	if best.has("player"):
+		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false))
+		surface = RangeFx.Surface.FLESH
+	else:
+		var t: Array = _targets[best["target"]]
+		t[1] = maxf(t[1] - dmg, 0.0)
+		killed = t[1] <= 0.0
+		if killed:
+			t[2] = false
+			t[3] = RESPAWN_TIME
+		surface = RangeFx.Surface.CONCRETE
+	if notify:
+		_notify_hit(shooter.peer_id, best["head"], killed)
+	return {"result": {"head": best["head"], "killed": killed}, "surface": surface}
+
+
+# --- Bullets in flight (a weapon with a bullet_speed) ------------------------------
+
+## Gravity on a bullet (m/s^2) and the most it flies (seconds).
+const BULLET_GRAVITY := 9.8
+const BULLET_LIFE := 2.0
+## Server: bullets in flight, each {"shooter", "data", "pos", "vel", "vt" (the view tick it was
+## fired at), "age" (ticks), "run" (metres flown)}.
+var _bullets: Array = []
+
+
+## Server: a bullet leaves `shooter`'s eye along `aim`. Its sound, flash and the first stretch of
+## its tracer now; where it lands, and what it does there, when it gets there (_step_bullets).
+func _fire_bullet(shooter: NetPlayer, aim: Vector2, view_tick: float, loud: bool) -> void:
+	var data := shooter.weapon.data
+	var origin := shooter.eye_position()
+	var dir := Hitscan.direction(aim.x, aim.y)
+	_bullets.append({"shooter": shooter, "data": data, "pos": origin, "vel": dir * data.bullet_speed,
+		"vt": clampf(view_tick, float(_tick - MAX_REWIND_TICKS), float(_tick)), "age": 0, "run": 0.0})
+	# The tracer to where the bullet comes down on the world (players aside: the landing says those).
+	var end: Vector3 = bullet_path(origin, dir, data)["end"]
+	_heard_shot(shooter)
+	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, RangeFx.Surface.NONE, -dir, shooter.loadout.held_index(), loud)
 	if mode == "host" and shooter != local_player:
-		_show_remote_shot(shooter.peer_id, origin, end, surface, normal, shooter.loadout.held_index(), loud)
-	return result
+		_show_remote_shot(shooter.peer_id, origin, end, RangeFx.Surface.NONE, -dir, shooter.loadout.held_index(), loud)
+
+
+## Where a bullet fired from `origin` along `dir` comes down on the world (walls and ground, not
+## players), falling as _step_bullets flies it: {"end", "surface", "normal"}. For its tracer, the
+## same on every machine.
+func bullet_path(origin: Vector3, dir: Vector3, data: WeaponData) -> Dictionary:
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var pos := origin
+	var vel := dir * data.bullet_speed
+	var run := 0.0
+	var t := 0.0
+	while run < data.max_range and t < BULLET_LIFE:
+		var to := pos + vel * dt + Vector3(0.0, -0.5 * BULLET_GRAVITY * dt * dt, 0.0)
+		vel.y -= BULLET_GRAVITY * dt
+		var seg := to - pos
+		var length := seg.length()
+		var hit := _world_ray(pos, seg / maxf(length, 0.0001), length)
+		if float(hit["dist"]) < length:
+			return {"end": pos + seg / maxf(length, 0.0001) * float(hit["dist"]), "surface": hit["surface"], "normal": hit["normal"]}
+		pos = to
+		run += length
+		t += dt
+	return {"end": pos, "surface": RangeFx.Surface.NONE, "normal": -dir}
+
+
+## Server, each tick: every bullet flies one tick's stretch, falling; on the way it meets a wall or
+## a player as they stood that moment of its flight (its view tick plus its age: a player who moves
+## while it flies has to be led), hurts them by the distance flown, and is gone.
+func _step_bullets(dt: float) -> void:
+	for b: Dictionary in _bullets.duplicate():
+		var shooter: NetPlayer = b["shooter"]
+		var data: WeaponData = b["data"]
+		var from: Vector3 = b["pos"]
+		var vel: Vector3 = b["vel"]
+		var to := from + vel * dt + Vector3(0.0, -0.5 * BULLET_GRAVITY * dt * dt, 0.0)
+		b["vel"] = vel + Vector3(0.0, -BULLET_GRAVITY * dt, 0.0)
+		var seg := to - from
+		var length := seg.length()
+		var dir := seg / maxf(length, 0.0001)
+		var world := _world_ray(from, dir, length)
+		var best := {}
+		if is_instance_valid(shooter):
+			best = _bullet_best(shooter, from, dir, world["dist"], minf(float(b["vt"]) + float(b["age"]), float(_tick)))
+		if not best.is_empty() or float(world["dist"]) < length:
+			var d: float = best["dist"] if not best.is_empty() else world["dist"]
+			var surface: int = world["surface"]
+			var normal: Vector3 = world["normal"]
+			if not best.is_empty():
+				var applied := _apply_bullet(shooter, data, best, float(b["run"]) + d, true)
+				surface = applied["surface"]
+				normal = -dir
+			var at := from + dir * d
+			_rpc_bullet_lands.rpc(at, surface, normal)
+			if mode == "host":
+				_bullet_lands(at, surface, normal)
+			_bullets.erase(b)
+			continue
+		b["pos"] = to
+		b["age"] = int(b["age"]) + 1
+		b["run"] = float(b["run"]) + length
+		if float(b["run"]) > data.max_range or float(b["age"]) * dt > BULLET_LIFE or not is_instance_valid(shooter):
+			_bullets.erase(b)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_bullet_lands(at: Vector3, surface: int, normal: Vector3) -> void:
+	_bullet_lands(at, surface, normal)
+
+
+## Where a bullet in flight landed: its impact (dust, sparks or blood).
+func _bullet_lands(at: Vector3, surface: int, normal: Vector3) -> void:
+	if _fx and surface != RangeFx.Surface.NONE:
+		_fx.impact(at, normal, surface)
 
 
 ## Simple fire: the trigger pulls itself while the crosshair is on an enemy. Only the trigger:
@@ -1380,22 +1563,22 @@ func crosshair_on_enemy() -> bool:
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
-func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "") -> bool:
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false) -> bool:
 	# (Who last hurt whom, with what: read by tests tracing an unexpected hit.)
 	v.set_meta("last_hit_by", [attacker_id, with, snappedf(dmg, 0.1)])
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
-	# headshot, each wearing with it (as in PUBG: the vest does not cover the head).
+	# headshot, each wearing with it (as in PUBG: the vest covers neither the head nor the legs).
 	if attacker_id != ZONE_KILLER:
 		if head and v.helmet > 0.0:
 			dmg *= 1.0 - NetPlayer.HELMET_SHARE
 			v.helmet = maxf(v.helmet - NetPlayer.HELMET_WEAR, 0.0)
-		elif not head and v.armor > 0.0:
+		elif not head and not legs and v.armor > 0.0:
 			dmg *= 1.0 - NetPlayer.VEST_SHARE
 			v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
 	v.hp = maxf(v.hp - dmg, 0.0)
 	if _bots.has(v.peer_id) and attacker:
-		# A bot that is hit knows where it came from.
-		_bots[v.peer_id].hear_shot(attacker.global_position, attacker)
+		# A bot that is hit knows where it came from (and may turn to it from another fight).
+		_bots[v.peer_id].was_hit(attacker.global_position, attacker)
 	if v.hp > 0.0:
 		return false
 	# A combat operation: the first fall knocks down instead of killing, while a teammate still
@@ -2319,7 +2502,9 @@ func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float
 		node = GrenadeModel.build_kind(self, ["frag", "smoke", "flash"][clampi(kind, 0, 2)])
 		node.global_position = from
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-	_grenades[gid] = {"sim": GrenadeSim.new(from, vel, fuse, gravity), "owner": owner, "node": node, "smoke": kind == GRENADE_SMOKE, "flash": kind == GRENADE_FLASH}
+	var sim := GrenadeSim.new(from, vel, fuse, gravity)
+	sim.waits_to_land = kind == GRENADE_SMOKE
+	_grenades[gid] = {"sim": sim, "owner": owner, "node": node, "smoke": kind == GRENADE_SMOKE, "flash": kind == GRENADE_FLASH}
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -3313,6 +3498,12 @@ func _target_states() -> Array:
 func _spawn(id: int, local: bool) -> NetPlayer:
 	var p := NetPlayer.new()
 	p.setup(id, cfg, weapon_datas, local)
+	# A city's streets are road underfoot, its other ground sand (see RoadGrid; built under the
+	# loading screen, here only if there was none).
+	if map is CityMap:
+		if roads == null:
+			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
+		p.road_at = roads.is_road
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
@@ -3371,7 +3562,7 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		match_mode = server_match
 		await _loading_screen()
 		_build_world()
-		_hide_loading()
+		await _hide_loading()
 		_apply_graphics()
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
@@ -3492,8 +3683,15 @@ func _local_effects(res: Dictionary) -> void:
 		var dist: float = world["dist"]
 		var surface: int = world["surface"]
 		var normal: Vector3 = world["normal"]
+		# A bullet that flies: its tracer to where it comes down on the world; the server says what
+		# it hit and where (its impact comes from there).
+		if w.data.bullet_speed > 0.0:
+			dist = origin.distance_to(bullet_path(origin, dir, w.data)["end"])
+			surface = RangeFx.Surface.NONE
 		# Predicted against what we see; the server's answer decides damage and the hit marker.
 		for id in players:
+			if w.data.bullet_speed > 0.0:
+				break
 			var p: NetPlayer = players[id]
 			if p == local_player or not p.alive:
 				continue
@@ -3655,6 +3853,7 @@ func _physics_process(_dt: float) -> void:
 	if multiplayer.is_server():
 		var t0 := Time.get_ticks_usec()
 		_server_tick(_tick_dt())
+		_step_bullets(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		_client_tick(_tick_dt())
@@ -3802,8 +4001,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var d := Vector2(-event.relative.x * s, -event.relative.y * s * (-1.0 if Settings.invert_y else 1.0))
 		_look_yaw += d.x
 		_look_pitch = clampf(_look_pitch + d.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
-		if local_player and local_player.viewmodel:
-			local_player.viewmodel.add_look(d)
 
 
 func _sample_input() -> NetInput:
@@ -3816,8 +4013,6 @@ func _sample_input() -> NetInput:
 			var look := touch.take_look()
 			_look_yaw += look.x
 			_look_pitch = clampf(_look_pitch + look.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
-			if local_player and local_player.viewmodel:
-				local_player.viewmodel.add_look(look)
 			f.move = touch.move
 			f.buttons = touch.buttons()
 			f.buttons |= NetInput.SMOKE if touch.smoke else 0
@@ -3841,6 +4036,14 @@ func _sample_input() -> NetInput:
 		f.move = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		f.buttons |= NetInput.JUMP if Input.is_action_just_pressed("jump") else 0
 		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") else 0
+		# Tactical sprint: Shift tapped twice within TAC_TAP_MS, held on the second.
+		if Input.is_action_just_pressed("sprint"):
+			var now := Time.get_ticks_msec()
+			_tac_held = now - _sprint_tapped_at < TAC_TAP_MS
+			_sprint_tapped_at = now
+		if not Input.is_action_pressed("sprint"):
+			_tac_held = false
+		f.buttons |= NetInput.TAC_SPRINT if _tac_held else 0
 		f.buttons |= NetInput.CROUCH if Input.is_action_pressed("crouch") else 0
 		# Prone is a toggle (Z); crouching or jumping gets up from it.
 		if Input.is_action_just_pressed("prone"):
@@ -4068,6 +4271,12 @@ func _pbr_material(set_name: String, metres: float) -> StandardMaterial3D:
 ## comes down (Voice). The server checks every packet and keeps each sender to VOICE_PER_SECOND.
 const VOICE_PER_SECOND := 30
 var voice: Voice
+## Keyboard tactical sprint: the second tap of Shift within TAC_TAP_MS of the first, held.
+const TAC_TAP_MS := 300
+var _sprint_tapped_at := -10000
+var _tac_held := false
+## Where a city's streets are, for the ground's speed underfoot (built under the loading screen).
+var roads: RoadGrid
 ## This machine's talking side (VoiceMic: push to talk, the microphone when turned on).
 var voice_mic: VoiceMic
 ## Server: peer id -> [the second, packets in it]; peer id -> {peer ids they muted: true}.

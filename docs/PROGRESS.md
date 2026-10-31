@@ -6375,3 +6375,349 @@ Unreal code not compiled.
 - Rain: `Weather::Kind::Rain` (out of the clear share: storms and dust unchanged), `Sky::Rain` and `Sky::Wet` (the ground soaks and dries), `SightIn`, `ThirstIn` (thirst may now go down to half), `FogIn`, `HearingIn`, `Held`; `Ai::Brain::HearScale` (rain covers footsteps); 7 balance fields (data asset: 165). Unreal: the effect set's `Rain` (Niagara round the camera) and `Weather` (a parameter collection: Wet, Rain, Dust), fog and sun from the whole sky, the HUD's rain line (string weather.rain), `-WowWeather=rain`.
 - Run: the quick rules build (g++ -Werror): `200 tests, 13858 checks, 0 failed`. Not run yet (the run was stopped): the full `run.sh`, the generators' check, Godot. Not independently reviewed yet. Unreal code not compiled.
 - Five CC0 Poly Haven texture sets (docs/ASSETS.md, 2026-10-31); city roads now real asphalt. Not yet seen in a render (the comparison run was stopped). Texture imports of seven earlier sets corrected to VRAM compression with mipmaps. Note: the branch `unreal-prep` (the owner's Mac, 24 commits of Godot work today) and `unreal-start` (this branch) have diverged from main; a merge between them awaits the owner's yes.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
+### Oct 30 — Movement feel as the owner's S.T.A.L.K.E.R. 2 clip (branch `unreal-prep`)
+
+- **Before** (measured on a fixed course, `tools/feel_clip.gd` under Godot's movie maker at 60 fps):
+  - the weapon's sway answered only mouse and touch movement, per frame (so more at low frame rates); a gamepad or scripted turn of 1.2 rad left it dead still;
+  - nothing moved standing still;
+  - the view rolled only with steps and sidesteps.
+- **`Viewmodel`:**
+  - the sway is taken from the view's own turn rate (yaw, pitch per second), so every input feels it. The weapon is held back `SWAY_LAG` (0.03 s) of the turn, at most `SWAY_MAX` (0.12 rad), on a spring (`SWAY_STIFF` 110, `SWAY_DAMP` 15) stepped at 120 Hz;
+  - breathing when still: `BREATH_AMP` 0.007 rad at `BREATH_RATE` 0.25 a second, with a slower drift to the side; a third of it aimed, none at a walk;
+  - static `sway_target`, `sway_step`, `breath` for the tests.
+  - `add_look` is gone, with its two calls in `Range`.
+- **`NetPlayer`:** the view rolls into a turn, `turn_roll(rate)`: `TURN_ROLL` 0.006 rad per rad/s, at most `TURN_ROLL_MAX` 0.018 (about 1°), eased, mostly gone aimed.
+- **Unchanged:** the step bob. It was already by speed, two steps a second walking to three running, raised to 3.4 cm on the owner's word "flat, as if 2D" (Oct 28).
+- **After, the same course:**
+  - turning right at 2.4 rad/s, the weapon falls behind to 0.071 rad (about 4°) at the end of the half-second turn;
+  - on the stop it catches up in about 0.25 s, swings 0.007 rad past the middle and settles;
+  - the view rolls 0.0135 rad into the turn, level again in about 0.4 s;
+  - standing, the weapon rises and falls 0.0068 rad with the breath;
+  - walking, the camera's roll is as before (±0.0095 rad).
+- **Shots:**
+  - `docs/shots/feel_turn_before_after.png`: the weapon at the peak of the turn, before (left) and after (right);
+  - the side-by-side video is `feel_before_after.mp4` in the session's scratchpad (not in the repo).
+- **New unit tests** (`tests/unit/test_feel.gd`, 4 tests):
+  - the sway trails each way, its limit, at most a fifth past the middle, back within 0.6 s, a quarter aimed;
+  - the same end at 30, 60 and 120 fps;
+  - breathing: its size, none walking, a third aimed;
+  - the turn roll: its direction and limit.
+
+### Oct 30 — Bots heal themselves (PUBG's bots), and the crouched healing pose fixed
+
+- **Before:** a hurt bot stayed hurt until it died or the round ended; it carried bandages but never used them.
+- **`BotBrain`:**
+  - below `HEAL_BELOW` (60) health, carrying a bandage or a kit, and with no enemy in sight for `HEAL_HIDDEN` (3 s) or not fighting, it crouches where it is, faces where the enemy was last seen and heals (`_wants_heal`, `_heal_step`);
+  - an enemy coming into sight sends it back to the fight.
+  - The time out of sight is its own count (`_out_of_sight`). The fight's count stops while the bot hides on purpose, and that is just when it should heal; with that count, a bot behind cover in the game never healed (found on the first in-game try, `tools/bot_shot.gd`).
+- **Found in the game:** crouched, the healing hands stayed at the standing chest's height (1.3 m), above the crouched head, so the bot looked as if it gave itself up. `SoldierModel` now lowers them with the crouch (0.5 m, from `animate`'s crouch; `ARMS_CROUCH_DROP` since the next entry). `tools/action_preview.gd` takes `crouch` to show it.
+- **New BOT checks:**
+  - a bot at 40 health with a bandage and nobody in sight starts a bandage, crouched;
+  - it reaches 55 with one bandage left;
+  - at 70 health it does not heal.
+- **Shot:** `docs/shots/bot_heal_before_after.png` (`tools/bot_shot.gd`: a bot 4 m off at 40 health, blinded, 8 s). Before, it stands; after, it crouches with the bandage (the log: 2.2 s of it left).
+- Tests (both steps): unit 176/0 (four new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 14/0 (three new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Crouched grenades: the arm in reach, the grenade in the hand
+
+- **Before** (seen in `tools/action_preview.gd <out> cook crouch`): crouched, a cooked grenade's hand target stayed at the standing height (1.72 m), 0.81 m from the lowered shoulder, out of the arm's reach. The arm stretched straight up and the grenade, carried by the target, hung in the air above the hand. A throw's arm went over the head the same way.
+- **`SoldierModel`:**
+  - every arm move but a climb is lowered with the crouch (`ARMS_CROUCH_DROP` 0.5 m, the healing fix's drop made general);
+  - static `action_hands(arm, crouch)` places the hands.
+- **Shot:** `docs/shots/grenade_crouch_before_after.png`. Above, before: the cook, with the grenade in the air, and the throw. Below, after: the grenade in the hand behind the head, the throw at head height.
+- **New unit test** `test_arm_moves_reach_crouched`: standing and crouched, the cook's, throw's and heal's hand is within 0.68 m of the shoulder; a climb is not lowered. The old placement fails it (cook crouched 0.81 m).
+- Tests: unit 177/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 14/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Bots and other players drawn smoothly (their judder found and fixed)
+
+- **Found:** measuring smoothness after the owner's clip, `--wow-hitch` (Riyadh, 6 bots, window in front) showed frames where a bot's or player's drawn model moved more than 1.6 times as far as the frame before: 12.6%, 9.7%, 10.7% and 5.7% at 50-60 fps. The townspeople were at 0.1%. The earlier attempt (Oct 24) had been reverted with the cause not found.
+- **Cause:**
+  - two new measures in `tools/hitch_log.gd`: the bodies tick by tick, and each body step against the step before it. The bodies step every other tick (85-95% of ticks still), evenly: 0.0-0.3% jumps step to step, so the movement itself was smooth.
+  - The drawing was not. `NetPlayer._between_steps` noticed a new step in the frame and stamped it with the tick count then; when a frame ran two ticks, a step was put a tick late and the model jumped.
+- **Fix:** `NetPlayer._physics_process` (server's bodies only) takes note of each step in the tick it is made. The Range moves the bodies earlier in the same tick. `_between_steps` only draws between the last two.
+- **Measured** (`--wow-hitch=50`, Riyadh, 6 bots; new `--wow-hitch-fps=<n>` holds the frame rate, not saved; before and after run back to back):
+
+  | Frame rate | Before | After |
+  | --- | --- | --- |
+  | 45 fps (a phone's) | 17.9% | 0.0% |
+  | 30 fps | 1.3% | 0.1% |
+  | about 67 fps | 2.7% | 0.0% |
+
+  Townspeople unchanged (0.1%).
+- **New BOT check:** at 45 fps a walking bot's drawn place (body plus `_between_steps`) moves evenly: 0.0% of 179 frames jump. With the old code the same check fails: 6.4% of 125.
+- **No still shot:** the change is in how evenly the models move from frame to frame, which one picture cannot show; the numbers above are the before/after.
+- **Note:** during the low-fps runs the automatic quality step lowered the saved graphics tier (Medium to Low). The owner's `settings.cfg` was restored from its backup (MD5 checked).
+- Tests: unit 177/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0 (one new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The first seconds of a match without the stutter: shaders compiled under the loading screen
+
+- **Found:** `--wow-hitch` (Riyadh, 6 bots) now prints, for each long frame, what came into the scene the frame before (`node_added`), whether the player is alive, and whether the frame was under the loading screen. The first second of play ran 15 frames of 40-140 ms with nothing new on screen: the map's shaders compiled on its first sight, after the loading screen had gone.
+- **`Range`:**
+  - `_hide_loading` (now awaited, host and client) first runs `_warm_view`: a camera at the start of play looks round `WARM_TURNS` (8) ways, two frames each, while the screen is still up; then the screen goes.
+  - The host's server starts after it, so nobody plays under the screen longer.
+- **Measured** (the first 5 s after the loading screen; two runs each, back to back; the owner's `settings.cfg` restored after each):
+
+  | | Before | After |
+  | --- | --- | --- |
+  | Frames over 40 ms | 40 and 35 | 17 and 9 |
+  | Their total | 2,563 and 2,282 ms | 780 and 480 ms |
+  | Worst frame | 150 and 146 ms | 59 and 67 ms |
+
+  13 long frames moved under the screen, which stays up about a second longer.
+- **Also seen, not fixed yet:**
+  - the moment the player dies, a 150 ms frame: the killer's weapon model (`Spart_*` parts) is drawn the first time;
+  - the first near hit, 142 ms.
+  - On this run the player was killed by a bot 2 s after spawning (spawn too near the bots), a separate fault to look at.
+- **No still shot:** the change is in how long frames take, which a picture does not show; the numbers above are the before/after.
+- Tests: unit 177/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Free-for-all spawns away from enemies
+
+- **Found:**
+  - the first-seconds run above had the player killed 2 s after spawning;
+  - `--wow-hitch` now prints the nearest living enemy at each of the player's spawns;
+  - in free-for-all (the default mode) on a city map, players and bots respawned at a place picked by number alone (`randi() % 8`). The first bot started at street points 0-4, next to the player's 0-1.
+- **Before** (Riyadh, 6 bots, 60 s, two runs):
+  - nearest enemy at spawn 36.0, 7.2, 8.1, 3.7, 5.1, 10.0, 34.8 and 17.3 m: 7 deaths in a minute;
+  - then 12.0, 5.9, **0.0**, **0.1**, 60.0 and 15.3 m: twice on top of a bot.
+- **`Range._ffa_spawn`** (as Call of Duty's): of `SPAWN_TRIES` (12) places, the one farthest from the nearest living other body (static `farthest`). It is used for every free-for-all respawn and a bot's first spawn; team modes keep their team ends.
+- **After**, the same runs: 84.0 and 65.7 m (one death in the minute), then 84.0 and 51.6 m.
+- **New unit test** `test_spawn.gd`: the place farthest from one enemy; with two, the nearest enemy decides, not the average; with nobody else, the first place.
+- **No still shot:** this is where bodies start, not how anything looks; the distances above are the before/after.
+- Tests: unit 178/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 15/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The death stall and the late stalls looked into (no game change)
+
+- **`tools/death_probe.gd`** (`--wow-death-probe`):
+  - a bot model's fall the first time (the ragdoll built) is 0.9-2.5 ms, again 0.2-0.3 ms;
+  - after the player is killed, the longest of the next 30 frames is 32 ms on the range and 15-17 ms in Riyadh (two runs).
+  - The 150 ms frame seen at a death in the first-seconds run (at 1.95 s) is not there any more: it was in the first seconds' shader compiling, which the loading screen covers now.
+- **`--wow-hitch`** now also counts the point and spot lights on at each long frame.
+  - The late stalls of a minute in Riyadh (90-150 ms at 10.9, 15.5, 33.6 and 46 s; one stretch of 120-150 ms frames from 40 to 46 s) had nothing new in the scene and the same one light on.
+  - The worst frames had 128-133 ms of processing and 55-194 ms of physics: the whole machine was slow, not the drawing.
+- **The machine's load:** the 1-minute load average was 14.4 on four cores. Unreal's ZenDashboard (started with the engine) took 93% of a core, and a virtual machine (`com.apple.Virtualization`, 3 GB) about 20%.
+  - Frame-time numbers taken today vary with that load; before and after were always run back to back.
+  - Left to the owner whether to close them (not this side's processes).
+
+### Oct 30 — Bots smoke before healing; smoke goes off on the ground; the bots' clocks ran at half speed
+
+- **Bots' smoke** (`BotBrain._wants_smoke`, as PUBG's bots):
+  - when: hurt below 60, in a fight seen within the last 3 s (so no healing yet), with a smoke and a bandage or kit, the enemy 18-45 m off;
+  - what: the bot stops and lobs the smoke between them, halfway, at least `SMOKE_MIN_THROW` (10.5 m) out and 6 m short of the enemy; at most once in 20 s;
+  - then: it heals behind the cloud. The bots could not see through smoke before this; now they make use of it.
+- **What the first tries found:**
+  1. A low throw 5 m out hit the ground at 18 m/s and rolled on its whole fuse, to the enemy's feet (13.7 m of 16).
+  2. A throw leaves at most 1.4 rad up (`GrenadeSim.throw_velocity`), so the shortest lob is about 10.5 m.
+  3. Thrown on the move, the bot's own speed carried it 10 m on, so the bot stops first.
+  4. A high lob is in the air about its whole 3.5 s fuse, so **every smoke lobbed high went off 4-5 m up**, hiding nobody (players' lobs too).
+- **`GrenadeSim.waits_to_land`** (smoke only): a fuse spent in the air waits for the first touch of the ground (at most `LAND_WAIT` 10 s late); `landed` is set on a ground hit. Frags and flashes go off where their fuse ends, as before. Server and clients step the same sim.
+- **The bots' clocks** (`Range`):
+  - the bug: a near bot thinks every `BOT_THINKS` (2) ticks but was given one tick's time, a far one every 4 given 2. So every clock in the brain ran at half speed: its turning (`TURN_SPEED`), the 3 s before healing (6 s), the grenade waits, a flash's blindness, losing the enemy (`LOSE_AFTER`).
+  - the fix: the brain is given the time since it last thought.
+  - The side effect: bots turn at their intended speed, twice what they did, and see a player sooner. They are harder. The out-of-sight healing check now blinds its bot, as its words always said; it had only passed because the slow bot had not turned to the player yet.
+- **New checks:**
+  - unit: a smoke lobbed high goes off on the ground after its fuse, a frag thrown the same way up in the air;
+  - BOT: a hurt bot fighting the player 24 m off throws a smoke; it goes off between them (12.2 m towards the player of 24, 0.4 m off the line) on the ground (0.1 m up), and the bot heals behind it.
+- **Shot:** `docs/shots/bot_smoke_heal.png` (`tools/bot_shot.gd --wow-bot-smoke`: the bot 24 m off at 40 health with a smoke).
+  - Left, 1.5 s after the cloud: the cloud on the ground between them, the bot behind it.
+  - Right, 3 s later: the bot crouched with its bandage (3.2 s of it left), half beside the cloud: it had sidestepped in the fight before healing. It does not yet move behind its own smoke.
+- **Before:** the bots never threw a smoke (no picture: there was nothing to show).
+- Tests: unit 179/0 (one new), OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 19/0 (four new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The bot hides behind its smoke, and the smoke hides it to the ground
+
+- **Seen in the last shot:** the bot healed half beside its cloud.
+  - It reached a point behind the cloud in 2 s, before the cloud had spread (2.5 s), then the fight took it on sideways and forward through the smoke. It healed 3.6 m past the cloud on the player's side (the new check's first run).
+  - The cloud itself was bare at the bottom: every puff drifted 0.8 m up over its life, and a crouched bot behind it showed under it.
+- **`BotBrain`:**
+  - after a smoke throw the bot goes `SMOKE_BEHIND` (4 m) behind where it goes off, on the line from the enemy;
+  - it **waits there crouched**, facing the enemy, until it can heal (at most `SMOKE_GO` 9 s in all);
+  - healing comes first once it may.
+- **`SmokeCloud`:** the first `LOW_PUFFS` (14) keep to 0.35-0.9 m up, nearer the middle (0.55 of the radius) and a quarter bigger, and do not drift; the others as before.
+  - Tried in turn: 10 low puffs across the whole cloud (the bot faint), 14 (much the same), 14 near the middle (hidden).
+- **The BOT check:** the bot heals behind the cloud: 4.6 m beyond it from the player, 0.6 m off the line.
+- **Shot:** `docs/shots/smoke_hides_bot_before_after.png`, the bot healing 4.5 s after its cloud. Left, before: the bot plain to see in front of the cloud's gap. Right, after: hidden behind it.
+- Tests: unit 179/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 19/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Bots flash and push (Call of Duty's)
+
+- **Before:** bots carried a stun grenade and never used it.
+- **`BotBrain`:**
+  - when: with the enemy hidden 5-18 m off (`FLASH_NEAR`, `FLASH_FAR`), a bot with a stun grenade throws it there; always with no frag left, else `FLASH_SHARE` (40%) of the time. Cooked like a frag to go off on landing, lobbed over cover if the low way is blocked;
+  - then: it keeps its back to it until it goes off (`_look_away_left`) and rushes, sprinting, where the enemy was for `RUSH` (3 s), fighting as soon as the enemy shows.
+- **What the first tries found:**
+  - the look-away was timed by the flight; a lob over cover flies longer than its fuse (3.7 s against 3.5), so the bot was still looking away 1.5 s after the flash and never rushed. It is now the fuse left after the cooking, plus 0.2 s;
+  - the checks after it had picked up its leftovers. Each part now starts clean: no stun grenade in the frag check, the flash timers reset before the smoke check.
+- **New BOT checks** (the player behind a wall 12 m off, the bot with no frag and one stun grenade):
+  - the stun grenade is thrown;
+  - the bot is blinded only 0.6 s by it (its back turned);
+  - it is 4.9 m closer two seconds after it went off.
+- **Shot:** `docs/shots/bot_flash_push.png` (`tools/bot_shot.gd --wow-bot-flash`, a camera above and to the side). Left, the flash going off over the wall the player hides behind, the bot back at its place. Right, two seconds later, the bot at the wall, 3.1 m from the player.
+- Tests: unit 179/0, OP 56/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0 (three new), MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — Leg hits do less (PUBG's and Call of Duty's limb damage)
+
+- **Before:** a shot was a headshot (x2) or a body shot; a hit on the shins did what a hit on the chest did, and a vest took its share off it.
+- **What else was looked at first:**
+  - a bot shot from behind turns and fights in 1.0-1.2 s (three tries; the one that did not had the smoke of an earlier check in between), so no change there;
+  - a bot already fighting one enemy still ignores being shot by another (`hear_shot` returns in combat). That is left for a check with two enemies.
+- **`Hitscan.hit_pose`:** a body hit standing or crouched below `LEGS_TOP_STAND` (0.82 m over the feet, the hips) or `LEGS_TOP_CROUCH` (0.45 m) is `"legs": true`. Lying or sliding counts no legs.
+- **`WeaponData.leg_multiplier`** (exported, 0.75 for every weapon now): `damage_at(distance, headshot, legs)`.
+- **`Range._damage(..., legs)`:** the vest does not cover the legs (as PUBG's): a leg hit is taken whole and leaves the vest as it was.
+- **Checks:**
+  - unit `test_leg_hits`: 0.5 m standing is the legs, 1.2 m the body; crouched 0.6 m the body, 0.3 m the legs; lying none; a leg hit does 0.75; a headshot stays a headshot;
+  - OP: with a vest, a 15-point leg hit takes 15 and leaves the vest at 88.
+- **Shot:** `docs/shots/leg_hits_before_after.png` (`tools/hit_zones_shot.gd`): the zones drawn over the soldier standing and crouched. Left, before: head and one body. Right, after: the legs in blue, up to the belt; crouched, lower.
+- **The first full run found two NET checks aiming at 0.8 m over the feet:** the lag compensation's three shots and the pistol's damage. That is the legs now (25 + 18.75 + 18.75 taken, and 15.75 for the pistol's 21). They mean body shots, so both now aim at the chest (1.05 m).
+- Tests: unit 180/0 (one new), OP 57/0 (one new), NET 73/0 (two runs after the aim change), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 30 — The ground underfoot: sand is slower than road (CLAUDE.md's surfaces)
+
+- **Before:** online, every ground was the same. The surfaces table (`BalanceConfig.surfaces`: road 1.0, sand 0.86, rock 0.9, ...) was only used by the old survival world.
+- **`FpsMovement`:** `step_velocity(..., ground)` scales the wanted speed (walk, run, sprint, crouch; not a slide); `surface_speed(cfg, name)` reads the table.
+- **`NetPlayer._read_ground`:** after each move, the floor's collider's `surface` tag gives the share. Sand is sand; stone, metal and untagged ground are road. It is the same on the server and the client, so prediction holds.
+- **A city's ground is one collider tagged sand under its streets** (`CityMap._ground`; the streets are drawn on it). Going by the tag alone, Riyadh's asphalt would be as slow as sand. So:
+  - **`RoadGrid`** (`scenes/range/road_grid.gd`): the streets' cells (1 m) from the map's street data (points and width), asphalt and paving alike;
+  - `NetPlayer.road_at` asks it;
+  - Riyadh: 158 streets, a 2,209 x 2,831 m grid, 4% road. It takes 302 ms to build, so it is built under the loading screen (`_hide_loading`); the first 5 s after it showed 6 frames over 40 ms, the worst 54 ms.
+  - The map's files (the other side's) are not touched.
+- **Checks:**
+  - unit `test_ground.gd`: the grid on a street, 3 m from its middle, off it at 6 m, round a bend, nowhere without streets; sand 0.86, road 1.0, an unknown ground 1.0; running reaches 3.80 m/s on road, 3.27 on sand;
+  - MOVEMENT (a real body in a physics world): running on the untagged floor 3.80 m/s; on a patch tagged sand 3.27; on that sand where a street runs 3.80.
+- **Shot:** `docs/shots/riyadh_road_grid.png`, the middle of Riyadh's grid (road grey, sand tan; tool `--wow-road-shot`). Speed itself does not show in a picture; the before is the same map with no ground counting anywhere.
+- Tests: unit 182/0 (two new), OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 36/0 (three new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A bot shot by a second enemy turns to them
+
+- **Before:** a bot fighting one enemy ignored being shot by another (`hear_shot` returns in combat). Shot from behind while fighting someone in front, it kept on the one in front.
+- **`BotBrain.was_hit(from, shooter)`** (called by `Range._damage` for a bot that is hit):
+  - not fighting: as a heard shot;
+  - fighting: the shooter takes its attention when its target is out of sight or the shooter is nearer. The shooter then counts as its target, in view out of the cone when near (as a target is), so the bot turns and sees them.
+  - Hit by its own target, or by someone further than the target it sees: no change.
+- **New MOVEMENT checks** (real bodies and a real `BotBrain` in the test's physics world):
+  - fighting A 15 m in front;
+  - hit by A: still on A;
+  - hit by one 40 m behind while A is seen: still on A;
+  - hit by B 10 m behind: turns to B (0.01 rad off) and fights B.
+- **No still shot:** an in-game picture needs a second enemy for the bot, which the range with one player does not have; the checks above are the before/after (before, the bot stayed on A).
+- Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 40/0 (four new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Tactical sprint (Call of Duty's)
+
+- **Before:** one sprint speed (5.6 m/s).
+- **`NetInput.TAC_SPRINT`:**
+  - keyboard: Shift tapped twice within 300 ms, held on the second (`Range._tac_held`);
+  - phone: the thumb pushed past the run mark to a second mark above it (`TouchControls.TAC_PAST`, 2.1 rings; the mark shows while running and lights up when in it).
+- **`NetPlayer`** (server-decided, predicted the same way):
+  - `TAC_SPEED` (1.25) times the sprint for `TAC_TIME` (3 s), then a plain sprint; `TAC_REST` (6 s) before the next;
+  - stopping the sprint cuts it short and it rests all the same (`_step_tactical`);
+  - its state (`tac_left`, `tac_rest`) rides in the snapshot as `S_TAC` (the ack moved to 21).
+  - `FpsMovement.step_velocity(..., tactical)` applies it to the sprint only. On sand it is 0.86 of that too: 6.02 m/s measured on the range.
+- **`Viewmodel`:** the rifle comes up before the face, muzzle up, while it lasts (`TAC_OFFSET`, `TAC_ROT`).
+- **New MOVEMENT checks:**
+  - 7.00 m/s against 5.60;
+  - a snapshot carries it;
+  - back to 5.60 after 3 s, resting;
+  - not again while resting; again once rested;
+  - stopping cuts it short.
+  - The keyboard's double tap and the phone's mark are not driven by a test (the checks feed the button).
+- **Shot:** `docs/shots/tactical_sprint_before_after.png` (`tools/sprint_shot.gd`). Left, a sprint: the rifle low. Right, a tactical sprint: the rifle up.
+- Tests: unit 182/0, OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 46/0 (six new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Uphill slower, downhill a little faster (CLAUDE.md's slope rule)
+
+- **Before:** a dune was run up as fast as flat ground.
+- **`FpsMovement.slope_speed(cfg, normal, dir)`** (BalanceConfig's existing values):
+  - uphill: -(grade x 1.8), at most -65%;
+  - downhill: +(grade x 0.5), at most +12%;
+  - across the slope, standing or flat: nothing.
+- **`NetPlayer.floor_normal`:** read with the surface after each move. The share multiplies the ground's share in `step_velocity`.
+- **Natural ground only** (tagged sand: the range's and towns' terrain, a city's ground): the first try counted a house stair's sloped collider as a hill, and the MOVEMENT check of walking up to the upper floor failed (y 1.83). Stone, metal and untagged ground count as flat.
+- **Checks:**
+  - unit `test_slope`: 1 in 10 up 0.82, down 1.05, across 1.0; steep up at most -65%, down at most +12%; flat and standing 1.0;
+  - MOVEMENT, a 1-in-6 sand ramp in the physics world: up 2.29 m/s, down 3.54 m/s (each the expected value, with sand's 0.86). The stair checks pass again.
+- **No still shot:** the change is in speed; the numbers above are the before/after (before, 3.27 m/s either way on that sand).
+- Tests: unit 183/0 (one new), OP 57/0, NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 48/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bullets that fly and fall (PUBG's long-range shooting): the DMRs and snipers
+
+- **Before:** every weapon hit at once, in a straight line, at any range.
+- **`WeaponData.bullet_speed`** (0: at once, as Call of Duty's): the DMR 850 m/s (`dmr.tres`), the catalogue's DMRs the same (their template), its snipers 900. The rifles, SMGs, shotguns and pistols stay instant.
+- **`Range` (server):**
+  - such a shot becomes a bullet in `_bullets`. The shot's sound, flash and the first stretch of its tracer go out at once (`_fire_bullet`);
+  - each tick (`_step_bullets`) it flies a tick's stretch, falling (9.8 m/s^2). On the way it meets a wall, or a player **as they stood at that moment of its flight** (its view tick plus its age: a moving player has to be led);
+  - it hurts by the distance flown (the weapon's fall-off), and its impact goes to every machine where it landed (`_rpc_bullet_lands`). At most 2 s or the weapon's range.
+  - The hit test and the damage are now shared with the instant shots (`_bullet_best`, `_apply_bullet`, `_heard_shot`): the same rules for both.
+- **The shooter's own client** draws only the shot and the start of its tracer for such a weapon (no predicted hit); the server says where it lands.
+- **New NET checks** (on a clear 60 m lane of the range, the bullet slowed to 100 m/s for the check: 0.60 s of flight, 1.8 m of drop):
+  - the shot does nothing at once;
+  - aimed at B's chest it falls short (B still 100);
+  - aimed above by the drop it hits, 0.61 s after the shot.
+- **Not yet:**
+  - the tracer drawn along the fall (it is drawn straight for its first stretch);
+  - the scope's range marks for the drop;
+  - bots leading and lifting their aim for it (their DMR shots fall short at long range).
+- **No still shot:** the flight is in time; the check's numbers above are the before/after (before, B was hit at once wherever the aim was).
+- Tests: unit 183/0, OP 57/0, NET 77/0 (four new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 22/0, MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bots lead and lift their aim for bullets that fly
+
+- **Before** (the step above left it open): a bot with a DMR aimed straight at the chest, so at range its bullets fell short and missed a moving target behind.
+- **`BotBrain._aim_point`:** with a weapon whose bullet flies, the bot aims where the target will be when the bullet gets there (its velocity times the flight) and above it by the fall (g t^2 / 2). Only on a target it sees; the aim error and the recoil control are as before.
+- **New BOT check:**
+  - the setup: the bot holds the DMR, slowed to 100 m/s for the check (1.8 m of fall over 60 m), kept at its post 60 m off on the clear lane, the player kept on their feet, a hit read from the server's `last_hit_by`;
+  - the result: it hits (`[-1, "dmr", 52]`). With the old aim the same check fails ("no hit").
+- **No still shot:** the change is in where the bot aims; the check above is the before/after.
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0 (one new), MOVEMENT 48/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Injured: a quarter slower below 30% health (CLAUDE.md's injury rule)
+
+- **Before:** online, a player at 5 health ran as fast as one at 100. `BalanceConfig.injury_health_fraction` (0.3) and `injury_speed_penalty` (0.25) were only used by the old survival world.
+- **`NetPlayer.injured()`:** alive and below the share. The step's speed share takes the penalty with the ground's and the slope's.
+  - Health is in every snapshot, so the client predicts it the same.
+  - No mode heals by itself online: it lasts until a bandage or a first-aid kit brings the player over 30%.
+- **`FpsMovement`'s header** said ground, slope and injury were not applied; it now says what is.
+- **New MOVEMENT checks:** at 25% health, injured, 2.85 m/s; at 40%, not, 3.80 m/s.
+- **Not yet:** a limp to show it (first person and third), and bots weighing it.
+- **No still shot:** the change is in speed; the checks above are the before/after (before, 3.80 m/s at any health).
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — The injury felt: a limp in the first-person view
+
+- **Before:** an injured player was slower (the step above) but the view walked as a sound one's.
+- **`NetPlayer._camera_feel`:** injured and walking, the head drops `LIMP_DIP` (5 cm) on the hurt leg's step and leans to it (`LIMP_ROLL`, 0.035 rad), by the speed as the bob. Presentation only, on this machine.
+- **Measured** with `tools/feel_clip.gd` (new `--wow-feel-hurt`: the player held at 25 health; new camera height column), the same fixed course, the 1.4 s of walking:
+  - sound: camera 1.590-1.651 m, roll -0.0078 to 0.0086 (even);
+  - injured: 1.571-1.643 m, roll -0.0063 to **0.0300** (to one side, each hurt step).
+- **Shot:** `docs/shots/limp_well_hurt.png`, the same moment of the walk, sound (left) and injured (right: the horizon tipped to the hurt side). The video `limp_well_hurt.mp4` is in the session's scratchpad.
+- **Not yet:** the limp on the third-person model.
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — The limp seen from outside (third person)
+
+- **Before:** an injured soldier walked as a sound one, to everyone else (and in the third-person view).
+- **`NetPlayer`, drawing:** injured (health rides in every snapshot, so every machine knows), walking, not riding or lying, the body dips `LIMP_BODY_DIP` (6 cm) and leans `LIMP_BODY_ROLL` (0.07 rad) on the hurt leg's step. The step phase is its own (`_limp_t`, a stride of `LIMP_STRIDE` 1.6 m), by the speed drawn.
+- **Shot:** `docs/shots/limp_third_person.png` (`tools/bot_shot.gd --wow-bot-limp=<health>`: a bot walking across 8 m off, four frames a quarter second apart).
+  - Above, at 100 health: upright, 1.38 m/s.
+  - Below, at 25: leaning on the hurt steps, 1.04 m/s.
+  - The first try put the bot at the player's height on rising ground, under the terrain; it stands on the ground's height now.
+- No check of its own: it is drawing only (the injury itself is checked in MOVEMENT).
+- Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — The phone APK still builds, with the microphone permission
+
+- `Godot --headless --export-debug "Android Phone" builds/android/world_of_warriors_phone.apk` (the branch `unreal-prep` as of 5300279): done, signed (debug) and verified, **558 MB** (551 MB on Oct 29).
+- `aapt dump`: package `org.worldofwarriors.testbed` 0.1.0, min SDK 24, arm64-v8a; permissions INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE and **RECORD_AUDIO** (the voice chat's, from the local export preset).
+- Not installed on the owner's phone: that waits for his word that the phone is free. The APK is not in git (`builds/` is ignored).
+
+### Oct 31 — A flying bullet's tracer goes where it comes down
+
+- **Before:** a DMR's or sniper's tracer was drawn straight for its first 68 m only (0.08 s of flight). A far shot's tracer stopped short of the target and never fell.
+- **`Range.bullet_path(origin, dir, data)`:** the bullet's flight against the world (walls and ground; players aside), falling, tick by tick as the server flies it. The tracer is drawn to where it comes down, by the server for everyone (`_fire_bullet`) and by the shooter's own client for its predicted shot. What it hit, and its impact, still come from the server.
+- **New NET check:** the slow bullet aimed at B's chest 60 m off: its path comes down on the ground 44.1 m out, short of B (as the bullet itself does).
+- **Seen once:** two voice checks failed in one NET run ("voice to everyone: B hears A ... ([])") with the machine's load average at 7-8; the next two runs passed 78/78. Logged as intermittent under load, with the others.
+- **No still shot:** a tracer lasts a few frames; the check above is the before/after.
+- Tests: unit 183/0, OP 57/0, NET 78/0 (one new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

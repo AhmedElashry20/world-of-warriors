@@ -31,7 +31,21 @@ const S_VAULT := 16
 const S_ARMOR := 17
 const S_CHUTE := 18
 const S_KNOCK := 19
-const S_ACK := 20
+const S_TAC := 20
+const S_ACK := 21
+## Tactical sprint (Call of Duty's): TAC_SPEED times the sprint for TAC_TIME seconds, then
+## TAC_REST seconds before the next.
+const TAC_SPEED := 1.25
+const TAC_TIME := 3.0
+const TAC_REST := 6.0
+## Injured, walking: the head drops this much (metres) on the hurt leg's step and leans to it.
+const LIMP_DIP := 0.05
+const LIMP_ROLL := 0.035
+## The same seen from outside: the body's dip (metres) and lean (radians) on the hurt leg's step,
+## and the length of a stride (two steps, metres).
+const LIMP_BODY_DIP := 0.06
+const LIMP_BODY_ROLL := 0.07
+const LIMP_STRIDE := 1.6
 ## Under a parachute (a combat operation's drop): falling speed, and the speed steered across.
 const CHUTE_FALL := 5.5
 const CHUTE_SPEED := 7.0
@@ -179,6 +193,24 @@ var _land_vel := 0.0
 var _was_grounded := true
 var _fall_speed := 0.0
 var _roll := 0.0
+## The speed share of the ground last stood on (FpsMovement.surface_speed): sand is slower than
+## stone. Read from the floor's collider after each move, the same on the server and the client.
+var ground_speed := 1.0
+## The floor's normal last stood on, natural ground only (for the slope's share of the speed,
+## FpsMovement.slope_speed): dunes and hills; a stair's sloped collider is not a hill (counted, it
+## left a house's stair unclimbable).
+var floor_normal := Vector3.UP
+## The third-person limp's step phase (radians).
+var _limp_t := 0.0
+## Seconds of tactical sprint left (0: none), and of rest before the next may start.
+var tac_left := 0.0
+var tac_rest := 0.0
+## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
+## ground is one collider tagged sand under its streets.
+var road_at: Callable
+## The view's roll into a turn (radians) and the yaw last frame.
+var _turn_roll := 0.0
+var _yaw_was := INF
 ## The body's facing as drawn (eased towards yaw).
 var _yaw_seen := 0.0
 var _sprint_fov := 0.0
@@ -316,10 +348,15 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	else:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor)
+		_step_tactical(input, dt)
+		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
+		# Injured (CLAUDE.md: below injury_health_fraction of full health): injury_speed_penalty slower.
+		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt, TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	move_and_slide()
 	grounded = is_on_floor()
+	_read_ground()
 	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	return loadout.step(input, dt, speed, grounded, sprinting, cfg.run_speed, peer_id * 1000003 + input.seq)
@@ -473,7 +510,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -495,6 +532,9 @@ func set_state(s: Array) -> void:
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
 	freefall = s[S_CHUTE] == 3
+	var tac: Array = s[S_TAC]
+	tac_left = tac[0]
+	tac_rest = tac[1]
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
@@ -506,6 +546,41 @@ func set_state(s: Array) -> void:
 		vault_peak = v[3]
 		vault_dive = v[4] == 1
 		vault_total = v[5]
+
+
+## Below the injury share of full health (BalanceConfig.injury_health_fraction, 30%).
+func injured() -> bool:
+	return alive and hp < MAX_HP * cfg.injury_health_fraction
+
+
+## Starts a tactical sprint (asked for while sprinting, rested), runs it down, and rests after it
+## (cut short by stopping the sprint, it rests all the same).
+func _step_tactical(input: NetInput, dt: float) -> void:
+	if tac_left > 0.0:
+		tac_left = maxf(tac_left - dt, 0.0) if sprinting else 0.0
+		if tac_left == 0.0:
+			tac_rest = TAC_REST
+		return
+	tac_rest = maxf(tac_rest - dt, 0.0)
+	if sprinting and input.has(NetInput.TAC_SPRINT) and tac_rest == 0.0:
+		tac_left = TAC_TIME
+
+
+## The floor just stood on: its collider's surface (RangeFx.Surface, "surface" meta) as a speed
+## share. Sand is sand; stone and metal (and anything untagged) are road.
+func _read_ground() -> void:
+	if not grounded:
+		return
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y < 0.7:
+			continue
+		var col := c.get_collider() as Node
+		var kind: int = col.get_meta("surface", RangeFx.Surface.CONCRETE) if col else RangeFx.Surface.CONCRETE
+		floor_normal = c.get_normal() if kind == RangeFx.Surface.SAND else Vector3.UP
+		var sand: bool = kind == RangeFx.Surface.SAND and not (road_at.is_valid() and road_at.call(global_position.x, global_position.z))
+		ground_speed = FpsMovement.surface_speed(cfg, "sand" if sand else "road")
+		return
 
 
 func set_stance(st: int) -> void:
@@ -651,6 +726,13 @@ func _process(dt: float) -> void:
 		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
 		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
+		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
+		# hurt leg's step, a step about every LIMP_STRIDE metres.
+		if injured() and not riding and lie < 0.1 and _speed > 0.3:
+			_limp_t += _speed * dt * TAU / LIMP_STRIDE
+			var hurt_step := maxf(sin(_limp_t), 0.0) * clampf(_speed / maxf(cfg.run_speed, 0.1), 0.3, 1.2)
+			_visual.position.y -= hurt_step * LIMP_BODY_DIP
+			_visual.rotation.z += hurt_step * LIMP_BODY_ROLL
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
@@ -699,8 +781,19 @@ static func viewmodel_squeeze(fov: float, screen: Vector2) -> float:
 	return (tan(deg_to_rad(fov) * 0.5) / aspect) / tan(deg_to_rad(VIEWMODEL_FOV) * 0.5)
 
 
-## Head bob with the steps, a dip on landing, a lean into strafes, a wider view when sprinting
-## and a flinch when hit. Returns {"offset": camera offset in the body's yaw frame}.
+## Turning: the view rolls a little into the turn (TURN_ROLL radians per rad/s, at most
+## TURN_ROLL_MAX), as a body leans into it; eased in and out, mostly gone aimed.
+const TURN_ROLL := 0.006
+const TURN_ROLL_MAX := 0.018
+
+
+## The roll the view takes turning at `rate` rad/s (left positive): into the turn, limited.
+static func turn_roll(rate: float) -> float:
+	return clampf(rate * TURN_ROLL, -TURN_ROLL_MAX, TURN_ROLL_MAX)
+
+
+## Head bob with the steps, a dip on landing, a lean into strafes and turns, a wider view when
+## sprinting and a flinch when hit. Returns {"offset": camera offset in the body's yaw frame}.
 func _camera_feel(dt: float) -> Dictionary:
 	var flat := Vector2(velocity.x, velocity.z).length()
 	var steady := 1.0 - weapon.ads * 0.85
@@ -714,6 +807,13 @@ func _camera_feel(dt: float) -> Dictionary:
 	# walking better than moving the eye).
 	var step_pitch := sin(_bob_t * 2.0) * amp * 0.32
 	var step_roll := cos(_bob_t) * amp * 0.28
+	# Injured: a limp, the head dropping on the hurt leg's step and leaning to it (LIMP_DIP, LIMP_ROLL
+	# at a run, by the speed as the bob).
+	if injured() and grounded and flat > 0.3:
+		var hurt_step := maxf(cos(_bob_t), 0.0)
+		var k := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.2)
+		offset.y -= hurt_step * LIMP_DIP * k
+		step_roll += hurt_step * LIMP_ROLL * k
 	# Landing: the harder the fall, the deeper the dip; it springs back.
 	if not grounded:
 		_fall_speed = maxf(-velocity.y, 0.0)
@@ -730,24 +830,39 @@ func _camera_feel(dt: float) -> Dictionary:
 	# Lean a little into a strafe.
 	var side := velocity.dot(Basis(Vector3.UP, yaw) * Vector3.RIGHT)
 	_roll = lerpf(_roll, clampf(-side * 0.006, -0.03, 0.03) * steady, 1.0 - exp(-8.0 * dt))
+	var turn_rate := wrapf(yaw - _yaw_was, -PI, PI) / dt if _yaw_was != INF and dt > 0.0 else 0.0
+	_yaw_was = yaw
+	_turn_roll = lerpf(_turn_roll, turn_roll(turn_rate) * steady, 1.0 - exp(-6.0 * dt))
 	_sprint_fov = move_toward(_sprint_fov, 1.0 if sprinting else 0.0, dt * 4.0)
 	if hp < _cam_hp - 0.5 and alive:
 		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
 	_cam_hp = hp
-	return {"offset": offset, "pitch": step_pitch, "roll": step_roll}
+	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
 
 
-## Where the model is drawn relative to the body (see _step_prev): a new step is noticed when the
-## body has moved since the last frame; a jump of more than a few metres (a respawn) is not eased.
+## The server's bodies (bots, other players): each step is taken note of in the tick it was made
+## (the Range, this body's parent's parent, moves them earlier in the same tick). Noticed later,
+## in the frame, a step was put a tick late whenever a frame ran two ticks, and the model drawn
+## between steps jumped: 5.7-12.6% of frames (`--wow-hitch`, Riyadh, 6 bots, 50-60 fps) against
+## 0.2% in the bodies' own steps. A jump of more than a few metres (a respawn) is not eased.
+func _physics_process(_dt: float) -> void:
+	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+		return
+	var pos := global_position
+	if not pos.is_equal_approx(_step_cur[0]):
+		var tick := float(Engine.get_physics_frames())
+		var jump := pos.distance_to(_step_cur[0]) > 3.0
+		_step_prev = [pos, tick - 1.0] if jump else _step_cur
+		_step_cur = [pos, tick]
+
+
+## Where the model is drawn relative to the body: between its last two steps (see
+## _physics_process), by the time since the last tick.
 func _between_steps() -> Vector3:
 	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
 		return Vector3.ZERO
 	var tick := float(Engine.get_physics_frames())
 	var pos := global_position
-	if not pos.is_equal_approx(_step_cur[0]):
-		var jump := pos.distance_to(_step_cur[0]) > 3.0
-		_step_prev = [pos, tick - 1.0] if jump else _step_cur
-		_step_cur = [pos, tick]
 	# (Steps come every tick or every other; a body that stood still for a while and set off
 	# again is eased over one step, not over the whole time it stood.)
 	var span := clampf(float(_step_cur[1]) - float(_step_prev[1]), 1.0, 2.0)

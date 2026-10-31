@@ -60,6 +60,9 @@ static func make_data(e: Dictionary) -> WeaponData:
 	t.id = String(e["id"])
 	t.name_key = "weapon." + t.id
 	t.category = cat
+	# (Its bullet flies as its template's, the DMR's; a sniper's faster.)
+	if cat == "sniper":
+		t.bullet_speed = 900.0
 	t.unlock_level = int(e["level"])
 	t.model = model_of(e)
 	t.icon = {"assault_rifle": "rifle", "smg": "rifle", "dmr": "dmr", "sniper": "dmr", "shotgun": "shotgun", "pistol": "pistol", "lmg": "rifle"}[cat]

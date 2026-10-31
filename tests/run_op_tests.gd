@@ -100,6 +100,10 @@ func _run() -> void:
 	var hp_h: float = tester.hp
 	server._damage(-1, null, tester, 20.0, true)
 	check(absf((hp_h - tester.hp) - 20.0) < 0.01 and tester.armor == armor_before, "the vest does not stop a headshot (20 taken, vest still %.0f)" % tester.armor)
+	# Nor the legs (as PUBG's): a leg hit is taken whole and leaves the vest as it was.
+	var hp_l: float = tester.hp
+	server._damage(-1, null, tester, 15.0, false, "", true)
+	check(absf((hp_l - tester.hp) - 15.0) < 0.01 and tester.armor == armor_before, "nor a hit on the legs (15 taken, vest still %.0f)" % tester.armor)
 	check(kinds.has(server.KIND_HELMET), "helmets lie about the area too")
 	for pid: int in server._pickups.keys():
 		if int(server._pickups[pid]["kind"]) == server.KIND_HELMET:

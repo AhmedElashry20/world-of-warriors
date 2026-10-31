@@ -3,7 +3,8 @@ extends RefCounted
 ## Movement rules for the online range, shared by the server simulation and client prediction.
 ## Pure functions: the same state and input give the same velocity on every machine, so the
 ## client's prediction matches the server until something else (a collision, lost input) differs.
-## Survival effects (stamina, needs, injury, terrain, wind) are not applied here yet.
+## The ground's surface and slope and an injury slow it (shares passed in by the body: surface_speed,
+## slope_speed, BalanceConfig's injury); stamina, needs and wind are not applied here yet.
 
 const ACCEL_GROUND := 12.0
 const ACCEL_AIR := 2.5
@@ -62,13 +63,35 @@ static func wish_speed(input: NetInput, cfg: BalanceConfig, ads_factor: float = 
 	return cfg.run_speed * aim
 
 
+## The speed share of ground named `surface` ("road", "sand", ...; CLAUDE.md's numbers, in
+## BalanceConfig.surfaces); 1 for one it does not know.
+static func surface_speed(cfg: BalanceConfig, surface: String) -> float:
+	return float((cfg.surfaces.get(surface, {}) as Dictionary).get("speed", 1.0))
+
+
+## The speed share on ground of normal `n` going along `dir` (flat, any length; CLAUDE.md's slope
+## rule, BalanceConfig): uphill -(grade x uphill_speed_penalty) down to -max_uphill_penalty,
+## downhill +(grade x downhill_speed_per_grade) up to +downhill_speed_bonus; 1 standing or flat.
+static func slope_speed(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.01 or n.y < 0.2:
+		return 1.0
+	flat = flat.normalized()
+	var grade := -(n.x * flat.x + n.z * flat.z) / n.y
+	if grade > 0.0:
+		return 1.0 - minf(grade * cfg.uphill_speed_penalty, cfg.max_uphill_penalty)
+	return 1.0 + minf(-grade * cfg.downhill_speed_per_grade, cfg.downhill_speed_bonus)
+
+
 static func wish_dir(input: NetInput) -> Vector3:
 	var d := Basis(Vector3.UP, input.yaw) * Vector3(input.move.x, 0.0, input.move.y)
 	return d.limit_length(1.0)
 
 
-static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: float, cfg: BalanceConfig, gravity: float, ads_factor: float = 1.0) -> Vector3:
-	var target := wish_dir(input) * wish_speed(input, cfg, ads_factor)
+## `ground`: the ground's speed share (BalanceConfig.surfaces, see surface_speed): sand is slower.
+## `tactical`: a tactical sprint's share of the sprint (1 when there is none).
+static func step_velocity(vel: Vector3, input: NetInput, on_floor: bool, dt: float, cfg: BalanceConfig, gravity: float, ads_factor: float = 1.0, ground: float = 1.0, tactical: float = 1.0) -> Vector3:
+	var target := wish_dir(input) * wish_speed(input, cfg, ads_factor) * ground * (tactical if is_sprinting(input) else 1.0)
 	var k := 1.0 - exp(-(ACCEL_GROUND if on_floor else ACCEL_AIR) * dt)
 	var out := Vector3(lerpf(vel.x, target.x, k), vel.y, lerpf(vel.z, target.z, k))
 	if on_floor:

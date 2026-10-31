@@ -95,6 +95,7 @@ func _run() -> void:
 		check(ea < 0.2, "B sees A where the server has A (%.3f m)" % ea)
 
 	await _combat_checks()
+	await _bullet_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -120,6 +121,64 @@ func _run() -> void:
 	_finish()
 
 
+## A weapon whose bullet flies (the DMR): fired by the server along a clear 60 m lane at B standing
+## still, slowed to 100 m/s for the check (0.6 s of flight, 1.8 m of drop): the hit comes after the
+## flight, not at once; aimed at the chest it falls short; aimed above by the drop it hits.
+func _bullet_checks() -> void:
+	var sa: Node3D = _server.players[_id(_a)]
+	var sb: Node3D = _server.players[_id(_b)]
+	var ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
+	var lane := INF
+	for x in [-50.0, -60.0, -40.0, -70.0, -30.0, -80.0, 10.0, 30.0]:
+		var from: Vector3 = ground.call(x, 45.0) + Vector3(0, 1.62, 0)
+		var to: Vector3 = ground.call(x, -15.0) + Vector3(0, 1.0, 0)
+		var dir := (to - from).normalized()
+		if _server._world_ray(from, dir, from.distance_to(to))["dist"] >= from.distance_to(to) - 0.1 \
+				and _server._world_ray(from + Vector3(0, 3, 0), dir, from.distance_to(to))["dist"] >= from.distance_to(to) - 0.1:
+			lane = x
+			break
+	check(lane != INF, "a clear 60 m lane on the range (x %.0f)" % lane)
+	if lane == INF:
+		return
+	var held: Variant = sa.weapon
+	var kept: WeaponData = held.data
+	var slow: WeaponData = (_server.weapon_datas.filter(func(d: WeaponData) -> bool: return d.id == "dmr")[0] as WeaponData).duplicate()
+	slow.bullet_speed = 100.0
+	held.data = slow
+	_move_b = Vector2.ZERO
+	sa.global_position = ground.call(lane, 45.0)
+	sb.global_position = ground.call(lane, -15.0)
+	sb.hp = sb.MAX_HP
+	await _seconds(0.5)
+	var eye: Vector3 = sa.eye_position()
+	var chest := sb.global_position + Vector3(0, 1.05, 0)
+	var to := chest - eye
+	var straight := Vector2(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	# Aimed at the chest: nothing at once; nothing when it gets there either (it falls short).
+	var hp0: float = sb.hp
+	_server._server_shot(sa, straight, float(_server._tick))
+	await physics_frame
+	check(is_equal_approx(sb.hp, hp0), "the shot does nothing at once: it is still flying")
+	await _seconds(1.0)
+	check(is_equal_approx(sb.hp, hp0), "aimed at the chest 60 m off, it falls short (1.8 m of drop): B still %.0f" % sb.hp)
+	# Its tracer's path (bullet_path, the same fall) comes down on the ground short of B.
+	var path: Dictionary = _server.bullet_path(eye, Hitscan.direction(straight.x, straight.y), slow)
+	var landed: Vector3 = path["end"]
+	var short := Vector2(landed.x - eye.x, landed.z - eye.z).length()
+	check(short < Vector2(to.x, to.z).length() - 3.0 and absf(landed.y - RangeMap.height_at(landed.x, landed.z)) < 0.5,
+		"its tracer comes down on the ground %.1f m out, short of B (%.1f m)" % [short, Vector2(to.x, to.z).length()])
+	# Aimed above by the drop (flight 0.6 s, drop g t^2 / 2): it hits, about 0.6 s later.
+	var flight: float = to.length() / slow.bullet_speed
+	var lifted := Vector2(straight.x, straight.y + atan(0.5 * 9.8 * flight * flight / Vector2(to.x, to.z).length()))
+	var fired_at := Time.get_ticks_msec()
+	_server._server_shot(sa, lifted, float(_server._tick))
+	var hit := await _wait_until(func() -> bool: return sb.hp < hp0, 2.0)
+	var took := (Time.get_ticks_msec() - fired_at) / 1000.0
+	check(hit and took > flight * 0.7, "aimed above by the drop it hits B, %.2f s after the shot (flight %.2f s)" % [took, flight])
+	held.data = kept
+	sb.hp = sb.MAX_HP
+
+
 func _combat_checks() -> void:
 	_a.hit_confirmed.connect(func(head: bool, killed: bool) -> void: _hits_a.append([head, killed]))
 	var sa: Node3D = _server.players[_id(_a)]
@@ -143,7 +202,8 @@ func _combat_checks() -> void:
 	# the past). Without rewinding, B's body would already be out of the line of fire.
 	_hits_a.clear()
 	var view_b: Node3D = _a.players[_id(_b)]
-	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 0.8, 0)
+	# (At the chest: 0.8 m over the feet is the legs since leg hits do less, Hitscan.LEGS_TOP_STAND.)
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.05, 0)
 	_move_b = Vector2(1, 0)
 	await _seconds(0.6)
 	var max_lag := 0.0
@@ -186,7 +246,8 @@ func _combat_checks() -> void:
 	var remote_a: Node3D = _b.players[_id(_a)]
 	check(remote_a.loadout.slot == 1 and not sa.loadout.is_equipping(), "B sees A holding the pistol, drawn")
 	var hp_before: float = sb.hp
-	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 0.8, 0)
+	# (At the chest, as the lag check above: 0.8 m is the legs.)
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.05, 0)
 	await _seconds(0.3)
 	_fire_ticks_a = 20
 	await _seconds(0.5)
@@ -194,7 +255,7 @@ func _combat_checks() -> void:
 	# The pistol's damage at the range it was shot from (21 up close, a little less past its
 	# falloff start: with the bodies drifting a little under load it once took 20.6, shown as 79).
 	var pistol: WeaponData = sa.loadout.weapons[1].data
-	var range_m: float = sa.eye_position().distance_to(sb.global_position + Vector3(0, 0.8, 0))
+	var range_m: float = sa.eye_position().distance_to(sb.global_position + Vector3(0, 1.05, 0))
 	var expect: float = pistol.damage_at(range_m, false)
 	check(absf((hp_before - sb.hp) - expect) < 0.5 and expect > 18.0, "the pistol hit takes its damage at %.1f m (%.2f; %.2f -> %.2f)" % [range_m, expect, hp_before, sb.hp])
 	check(_a.local_player.loadout.weapons[1].ammo == 14 and _a.local_player.loadout.slot == 1, "A's prediction agrees on the pistol's ammo")

@@ -167,6 +167,110 @@ func _run() -> void:
 	check(Ambience.classify(space, house_at + Vector3(2.0, NajdiHouse.FLOOR_H + 1.6, -3.0)) == "inside", "upstairs sounds inside")
 	check(Ambience.classify(space, Vector3(-60, 1.6, 60)) == "covered", "under a roof with open sides sounds covered")
 	check(Ambience.classify(space, Vector3(-60, 1.6, -60)) == "open", "the open field sounds open")
+
+	# The ground underfoot: running on road (the untagged floor), on a patch tagged sand, and on
+	# that sand where a city street runs (RoadGrid: the city's ground is one sand collider).
+	var sand := _box(Vector3(70, 0.01, 70), Vector3(40, 0.02, 40))
+	sand.set_meta("surface", RangeFx.Surface.SAND)
+	await physics_frame
+	var road_runner := await _player(Vector3(70, 0.1, -40))
+	_hold(road_runner, Vector2(0, -1), 0, 2.0)
+	var sand_runner := await _player(Vector3(60, 0.1, 85))
+	_hold(sand_runner, Vector2(0, -1), 0, 2.0)
+	var street_runner := await _player(Vector3(80, 0.1, 85))
+	# (The grid kept: a Callable does not keep its object alive, as the Range keeps its `roads`.)
+	var grid := RoadGrid.from_streets([{"pts": [[80.0, 90.0], [80.0, 50.0]], "width": 8.0}])
+	street_runner.road_at = grid.is_road
+	_hold(street_runner, Vector2(0, -1), 0, 2.0)
+	check(absf(_flat(road_runner) - cfg.run_speed) < 0.1, "running on road: %.2f m/s" % _flat(road_runner))
+	check(absf(_flat(sand_runner) - cfg.run_speed * 0.86) < 0.1, "on sand: %.2f m/s (0.86 of it)" % _flat(sand_runner))
+	check(absf(_flat(street_runner) - cfg.run_speed) < 0.1, "on a city street over the sand ground: %.2f m/s, road" % _flat(street_runner))
+
+	# The slope (CLAUDE.md, natural ground): up a 1-in-6 sand ramp slower, down it a little faster.
+	# (Its lower half is under the floor: the climber starts on the upper.)
+	var ramp := _box(Vector3(-40, 0.0, 80), Vector3(8, 0.4, 40))
+	ramp.rotation.x = atan(1.0 / 6.0)
+	ramp.set_meta("surface", RangeFx.Surface.SAND)
+	await physics_frame
+	var climber := await _player(Vector3(-40, 2.0, 76))
+	_hold(climber, Vector2.ZERO, 0, 0.3)
+	_hold(climber, Vector2(0, -1), 0, 1.0)
+	var up_speed: float = _flat(climber)
+	var descender := await _player(Vector3(-38, 4.5, 68))
+	_hold_yaw(descender, Vector2.ZERO, 0, 0.3, PI)
+	_hold_yaw(descender, Vector2(0, -1), 0, 1.0, PI)
+	var down_speed: float = _flat(descender)
+	# (On sand too: its share as well.)
+	var want_up: float = cfg.run_speed * 0.86 * FpsMovement.slope_speed(cfg, Vector3(0, 1, 1.0 / 6.0).normalized(), Vector3(0, 0, -1))
+	var want_down: float = cfg.run_speed * 0.86 * FpsMovement.slope_speed(cfg, Vector3(0, 1, 1.0 / 6.0).normalized(), Vector3(0, 0, 1))
+	check(absf(up_speed - want_up) < 0.15, "running up a 1-in-6 ramp: %.2f m/s over the ground (about %.2f)" % [up_speed, want_up])
+	check(absf(down_speed - want_down) < 0.2, "and down it: %.2f m/s (about %.2f)" % [down_speed, want_down])
+
+	# Injured (CLAUDE.md): below 30% health a quarter slower; at 40% not.
+	var limping := await _player(Vector3(-60, 0.1, -40))
+	limping.hp = limping.MAX_HP * 0.25
+	_hold(limping, Vector2(0, -1), 0, 1.5)
+	var sound := await _player(Vector3(-56, 0.1, -40))
+	sound.hp = sound.MAX_HP * 0.4
+	_hold(sound, Vector2(0, -1), 0, 1.5)
+	check(limping.injured() and absf(_flat(limping) - cfg.run_speed * (1.0 - cfg.injury_speed_penalty)) < 0.1, "at 25%% health, injured: %.2f m/s" % _flat(limping))
+	check(not sound.injured() and absf(_flat(sound) - cfg.run_speed) < 0.1, "at 40%%, not: %.2f m/s" % _flat(sound))
+
+	# Tactical sprint (Call of Duty's): sprinting with TAC_SPRINT is TAC_SPEED times faster for
+	# TAC_TIME, then a plain sprint; the next has to wait TAC_REST; stopping cuts it short; and a
+	# snapshot carries it.
+	var tac := await _player(Vector3(-80, 0.1, 40))
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT, 1.0)
+	var plain: float = _flat(tac)
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, 1.0)
+	var fast: float = _flat(tac)
+	check(tac.tac_left > 0.0 and absf(fast - plain * tac.TAC_SPEED) < 0.15, "tactical sprint: %.2f m/s against %.2f" % [fast, plain])
+	var snap: Array = tac.snapshot()
+	var tac_copy := await _player(Vector3(-85, 0.1, 40))
+	tac_copy.set_state(snap)
+	check(absf(tac_copy.tac_left - tac.tac_left) < 0.001 and tac_copy.tac_rest == tac.tac_rest, "a snapshot carries it (%.2f s left)" % tac_copy.tac_left)
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, tac.TAC_TIME)
+	check(tac.tac_left == 0.0 and tac.tac_rest > 0.0 and absf(_flat(tac) - plain) < 0.15, "after %.0f s back to a sprint (%.2f m/s), resting %.1f s" % [tac.TAC_TIME, _flat(tac), tac.tac_rest])
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, 1.0)
+	check(tac.tac_left == 0.0, "not again while resting")
+	_hold(tac, Vector2.ZERO, 0, tac.TAC_REST)
+	_hold(tac, Vector2(0, -1), NetInput.SPRINT | NetInput.TAC_SPRINT, 0.5)
+	check(tac.tac_left > 0.0, "rested, again")
+	_hold(tac, Vector2(0, -1), 0, 0.1)
+	check(tac.tac_left == 0.0 and tac.tac_rest > 0.0, "stopping the sprint cuts it short, and it rests")
+
+	# A bot's attention: fighting A in front, it is shot by B from behind and turns to B (it kept on
+	# A); shot by its own target, or by someone further than the A it can see, it stays on A.
+	var bot := await _player(Vector3(-70, 0.1, -60))
+	var foe_a := await _player(Vector3(-70, 0.1, -75))
+	# (B and the far one kept out of the way until the fight with A is on: patrolling, the bot
+	# takes the nearest it sees.)
+	var foe_b := await _player(Vector3(-95, 0.1, 95))
+	var foe_far := await _player(Vector3(-90, 0.1, 95))
+	var brain: RefCounted = load("res://scenes/range/bot_brain.gd").new(bot, 7)
+	var bot_space: PhysicsDirectSpaceState3D = bot.get_world_3d().direct_space_state
+	var clear := func(from: Vector3, to: Vector3) -> bool:
+		return bot_space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty()
+	var foes := [foe_a, foe_b, foe_far]
+	var tick := func(seconds: float) -> void:
+		for i in int(round(seconds / DT)):
+			var f: NetInput = brain.think(DT, foes, clear, PackedVector3Array(), Callable())
+			f.buttons &= ~NetInput.FIRE
+			bot.simulate(f, DT)
+	tick.call(1.5)
+	check(brain.state == 2 and brain.target == foe_a, "fighting A, the one in front")
+	foe_b.global_position = bot.global_position + Vector3(0, 0, 10)
+	foe_far.global_position = bot.global_position + Vector3(0, 0, 40)
+	await physics_frame
+	brain.was_hit(foe_a.global_position, foe_a)
+	check(brain.target == foe_a, "hit by A itself: still on A")
+	brain.was_hit(foe_far.global_position, foe_far)
+	check(brain.target == foe_a, "hit by one 40 m behind while A is seen 15 m off: still on A")
+	brain.was_hit(foe_b.global_position, foe_b)
+	tick.call(1.2)
+	var to_b: Vector3 = foe_b.global_position - bot.global_position
+	var off := absf(wrapf(brain._yaw - atan2(-to_b.x, -to_b.z), -PI, PI))
+	check(brain.target == foe_b and off < 0.4, "hit by B 10 m behind: it turns to B (%.2f rad off it) and fights B" % off)
 	_finish()
 
 
@@ -204,7 +308,7 @@ func _flat(p: Node) -> float:
 	return Vector2(p.velocity.x, p.velocity.z).length()
 
 
-func _box(centre: Vector3, size: Vector3) -> void:
+func _box(centre: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -213,6 +317,7 @@ func _box(centre: Vector3, size: Vector3) -> void:
 	body.add_child(col)
 	body.position = centre
 	_world.add_child(body)
+	return body
 
 
 func check(cond: bool, msg: String) -> void:

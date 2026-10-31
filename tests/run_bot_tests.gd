@@ -78,6 +78,8 @@ func _run() -> void:
 	me.global_position = ground.call(-50.0, 45.0)
 	brain.body.global_position = ground.call(-50.0, 29.0)
 	brain._grenade_wait = 0.0
+	# (A frag, not a stun grenade: see the flash check further on.)
+	brain.body.loadout.flashes = 0
 	var fighting := await _wait_until(func() -> bool: return brain.state == 2, 6.0)
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -114,6 +116,194 @@ func _run() -> void:
 	await _seconds(1.6)
 	var fled: float = Vector2(brain.body.global_position.x - spot.x - 1.2, brain.body.global_position.z - spot.z).length()
 	check(fled > GrenadeSim.INNER + 3.0, "a bot runs from a grenade beside it (%.1f m away after 1.6 s)" % fled)
+
+	# Healing: a bot left at 40 health with a bandage and nobody in sight crouches and heals (15,
+	# after BANDAGE_TIME), the bandage used.
+	brain.state = 0
+	brain.target = null
+	brain.body.hp = 40.0
+	brain.body.loadout.bandages = 2
+	brain.body.loadout.kits = 0
+	brain.body.loadout.heal_left = 0.0
+	# (Nobody in sight: blinded, so the player standing in the open is not seen.)
+	brain.blind(12.0)
+	var began := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 1.0)
+	check(began and brain.body.crouching, "a hurt bot out of sight starts a bandage, crouched (hp %.0f)" % brain.body.hp)
+	var bandaged := await _wait_until(func() -> bool: return brain.body.hp >= 54.9, Loadout.BANDAGE_TIME + 1.5)
+	check(bandaged and brain.body.loadout.bandages <= 1, "and is healed by it: hp %.0f, %d left" % [brain.body.hp, brain.body.loadout.bandages])
+	brain.body.hp = 70.0
+	brain.body.loadout.bandages = 2
+	await _seconds(0.5)
+	check(brain.body.loadout.heal_left <= 0.0, "not below %.0f health: no healing" % brain.HEAL_BELOW)
+
+	# Flash and push: the player hides behind a wall 12 m from a fighting bot that has no frag and
+	# one stun grenade: the bot throws it there, keeps its back to it (barely blinded itself), then
+	# comes on.
+	brain.state = 0
+	brain.target = null
+	brain._blind_left = 0.0
+	brain._grenade_wait = 0.0
+	brain.body.hp = brain.body.MAX_HP
+	brain.body.loadout.heal_left = 0.0
+	brain.body.loadout.grenades = 0
+	brain.body.loadout.flashes = 1
+	brain._look_away_left = 0.0
+	brain._rush_left = 0.0
+	brain._hide_at = Vector3.INF
+	var keep3 := func() -> void:
+		me.hp = me.MAX_HP
+	physics_frame.connect(keep3)
+	me.global_position = ground.call(-50.0, 45.0)
+	brain.body.global_position = ground.call(-50.0, 33.0)
+	# Told where the player is (a teammate's report), so it turns to look.
+	brain.hear_report(me.global_position)
+	var fought := await _wait_until(func() -> bool: return brain.state == 2, 6.0)
+	var wall2 := StaticBody3D.new()
+	var shape2 := CollisionShape3D.new()
+	var box2 := BoxShape3D.new()
+	box2.size = Vector3(8.0, 3.0, 0.4)
+	shape2.shape = box2
+	wall2.add_child(shape2)
+	_server.add_child(wall2)
+	wall2.global_position = me.global_position + Vector3(0, 1.5, -2.5)
+	var flash_at := [Vector3.INF, 0.0]
+	var flashed := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["flash"]:
+				flash_at[1] = brain.body.global_position.distance_to(me.global_position)
+				return true
+		return false, 8.0)
+	check(fought and flashed, "a player hiding behind a wall 12 m off gets a stun grenade from a bot with no frag")
+	var popped := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["flash"]:
+				return false
+		return true, 6.0)
+	check(popped and brain._blind_left < 1.5, "it looks away: blinded %.1f s by its own flash" % brain._blind_left)
+	await _seconds(2.0)
+	var closer: float = float(flash_at[1]) - brain.body.global_position.distance_to(me.global_position)
+	check(closer > 2.5, "then comes on: %.1f m closer two seconds after it went off" % closer)
+	physics_frame.disconnect(keep3)
+	wall2.queue_free()
+	brain.body.loadout.grenades = 2
+
+	# A bullet that flies: a bot holding the DMR (slowed to 100 m/s here: 0.6 s, 1.8 m of fall over
+	# 60 m) lifts its aim for the fall and hits the player 60 m off (aimed straight, it fell short).
+	var held: Variant = brain.body.weapon
+	var kept_data: Variant = held.data
+	var slow: Variant = (_server.weapon_datas.filter(func(d: Variant) -> bool: return d.id == "dmr")[0]).duplicate()
+	slow.bullet_speed = 100.0
+	held.data = slow
+	held.ammo = slow.magazine
+	brain.state = 0
+	brain.target = null
+	brain._blind_left = 0.0
+	brain.body.hp = brain.body.MAX_HP
+	brain.body.loadout.heal_left = 0.0
+	brain.body.loadout.grenades = 0
+	brain.body.loadout.flashes = 0
+	brain.body.loadout.smokes = 0
+	me.global_position = ground.call(-50.0, 45.0)
+	var post: Vector3 = ground.call(-50.0, -15.0)
+	brain.body.global_position = post
+	# The bot kept at its post (it closes in to fight, and nearer the fall is small), the player on
+	# their feet; a hit is read from the server's note of who last hurt them.
+	me.remove_meta("last_hit_by")
+	var pin := func() -> void:
+		brain.body.global_position = post
+		brain.body.velocity = Vector3.ZERO
+		me.hp = me.MAX_HP
+	physics_frame.connect(pin)
+	brain.hear_report(me.global_position)
+	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 10.0)
+	check(struck, "a bot with a DMR 60 m off hits the player, its aim lifted for the fall (%s)" % str(me.get_meta("last_hit_by", "no hit")))
+	physics_frame.disconnect(pin)
+	held.data = kept_data
+	held.ammo = kept_data.magazine
+
+	# Smoke before healing: a bot at 40 health fighting the player 24 m off, with a smoke and a
+	# bandage, lobs the smoke between them, then heals behind it. (The player is kept on their feet; the bot's own health is held at 40 until the
+	# smoke is out, so its shots' trade does not decide the test.)
+	brain.blind(0.0)
+	brain._blind_left = 0.0
+	brain.state = 0
+	brain.target = null
+	brain._smoke_wait = 0.0
+	brain._look_away_left = 0.0
+	brain._rush_left = 0.0
+	brain.body.loadout.heal_left = 0.0
+	brain.body.loadout.smokes = 1
+	brain.body.loadout.bandages = 2
+	var keep2 := func() -> void:
+		me.hp = me.MAX_HP
+	physics_frame.connect(keep2)
+	me.global_position = ground.call(-50.0, 53.0)
+	brain.body.global_position = ground.call(-50.0, 29.0)
+	var hold := func() -> void:
+		if brain.body.loadout.heal_left <= 0.0:
+			brain.body.hp = 40.0
+	physics_frame.connect(hold)
+	var thrower := [Vector3.INF]
+	var smoked := await _wait_until(func() -> bool:
+		for gid in _server._grenades:
+			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["smoke"]:
+				thrower[0] = brain.body.global_position
+				return true
+		return false, 6.0)
+	check(smoked, "a hurt bot in a fight throws a smoke (state %d)" % brain.state)
+	var cloud := await _wait_until(func() -> bool: return not _server.smokes.is_empty(), 4.0)
+	# Between them: nearer the bot (where it threw from) than the player, and near the line
+	# between the two.
+	var puff: Vector3 = _server.smokes[0][0] if cloud else Vector3.INF
+	var from_bot := Vector2(puff.x - thrower[0].x, puff.z - thrower[0].z)
+	var line := Vector2(me.global_position.x - thrower[0].x, me.global_position.z - thrower[0].z)
+	var along := from_bot.dot(line.normalized()) if cloud else INF
+	var aside := absf(from_bot.cross(line.normalized())) if cloud else INF
+	check(cloud and along > 6.0 and along < line.length() - 4.0 and aside < 3.0,
+		"it goes off between them: %.1f m towards the player (of %.1f), %.1f m off the line" % [along, line.length(), aside])
+	check(cloud and puff.y - RangeMap.height_at(puff.x, puff.z) < 0.5, "on the ground, not up in the air (%.1f m up)" % (puff.y - RangeMap.height_at(puff.x, puff.z) if cloud else INF))
+	var healing := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 10.0)
+	# Behind it: on the far side of the cloud from the player, near the line through both.
+	var b := Vector2(brain.body.global_position.x, brain.body.global_position.z)
+	var foe := Vector2(me.global_position.x, me.global_position.z)
+	var c := Vector2(puff.x, puff.z)
+	var line2 := (c - foe).normalized()
+	var past := (b - c).dot(line2)
+	var aside2 := absf((b - c).cross(line2))
+	check(healing and past > 0.5 and aside2 < 2.0, "and the bot heals behind it: %.1f m beyond the cloud, %.1f m off the line" % [past, aside2])
+	physics_frame.disconnect(hold)
+	physics_frame.disconnect(keep2)
+	brain.body.loadout.heal_left = 0.0
+
+	# Drawn smoothly: at 45 frames a second (a phone's rate, out of step with the 60 Hz ticks; the
+	# bot steps every other tick) the bot's model, walking, covers about the same distance each
+	# frame. Steps noticed late, in the frame, made 17.9% of frames jump (`--wow-hitch`).
+	brain.state = 0
+	brain.target = null
+	brain.body.hp = brain.body.MAX_HP
+	brain.blind(10.0)
+	Engine.max_fps = 45
+	var walked := [0, 0]
+	var last := [Vector3.INF, 0.0]
+	var watch := func() -> void:
+		# (Where the model is drawn: the body plus its place between steps; the test's server
+		# draws nothing, the offset is worked out the same.)
+		var at: Vector3 = brain.body.global_position + brain.body._between_steps()
+		var dt := maxf(_server.get_process_delta_time(), 0.001)
+		if last[0] != Vector3.INF:
+			var v: float = at.distance_to(last[0]) / dt
+			if v > 0.5 and v < 12.0:
+				walked[0] += 1
+				if float(last[1]) > 0.5 and v > float(last[1]) * 1.6:
+					walked[1] += 1
+			last[1] = v
+		last[0] = at
+	process_frame.connect(watch)
+	await _seconds(4.0)
+	process_frame.disconnect(watch)
+	Engine.max_fps = 0
+	var share: float = 100.0 * walked[1] / maxf(walked[0], 1.0)
+	check(walked[0] > 60 and share < 2.0, "at 45 fps the walking bot is drawn evenly: %.1f%% of %d frames jump" % [share, walked[0]])
 
 	# A teammate's report: acted on within REPORT_RANGE when not fighting; not from further off.
 	brain.state = 0

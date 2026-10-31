@@ -13,6 +13,8 @@ var _r: Node = null
 ## per group: walking frames, frames where a walking body stood still for one frame (moved before
 ## and after), and frames where it moved more than 1.6 times as far as the frame before.
 var _last := {}
+## Body -> [where it was at its last step, that step's length] (bodies' own steps, per tick).
+var _steps := {}
 var _groups := {}
 var _frames := 0
 var _window_frames := 0
@@ -40,9 +42,55 @@ var _stage_shelter: Array = []
 func _ready() -> void:
 	var s := String(GameState.cli.get("hitch", "1"))
 	_for = float(s) if s.is_valid_float() and float(s) > 1.0 else 40.0
+	# What came into the scene in the frame before a long one (its drawing is what took long).
+	get_tree().node_added.connect(func(n: Node) -> void: _added_now.append(n))
+
+
+## At each (re)spawn of the player: how far the nearest living other player or bot is.
+func _spawn_report() -> void:
+	var me: Node3D = _r.get("local_player") if _r and is_instance_valid(_r) else null
+	if me == null:
+		return
+	var alive := bool(me.get("alive"))
+	if alive and not _was_alive:
+		var nearest := INF
+		for id in _r.players:
+			var o: Node3D = _r.players[id]
+			if o != me and bool(o.get("alive")):
+				nearest = minf(nearest, o.global_position.distance_to(me.global_position))
+		print("HITCH spawn t=%.2f: nearest enemy %.1f m" % [_t, nearest])
+	_was_alive = alive
+
+
+## Nodes added this frame and the frame before.
+var _added_now: Array[Node] = []
+var _added_before: Array[Node] = []
+
+
+## The nodes added, as "name (class)" with counts, the most common first, at most `limit`.
+func _added_summary(nodes: Array[Node], limit: int) -> String:
+	var counts := {}
+	for n in nodes:
+		if not is_instance_valid(n):
+			continue
+		var key := "%s (%s)" % [String(n.name).rstrip("0123456789@"), n.get_class()]
+		counts[key] = int(counts.get(key, 0)) + 1
+	var keys := counts.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b])
+	var parts: PackedStringArray = []
+	for k: String in keys.slice(0, limit):
+		parts.append("%s x%d" % [k, counts[k]])
+	return ", ".join(parts) if not parts.is_empty() else "nothing new"
+
+
+## The player's alive state last frame, to report how far the nearest enemy is at each spawn.
+var _was_alive := false
 
 
 func _process(dt: float) -> void:
+	_added_before = _added_now
+	_added_now = []
+	_spawn_report()
 	if _r == null:
 		var cur := get_tree().current_scene
 		if cur and cur.has_method("ping_ms") and cur.is_node_ready():
@@ -436,6 +484,11 @@ func _process(dt: float) -> void:
 					elif k6 == 1:
 						_r.call("_damage", _r.ZONE_KILLER, null, o6, 999.0, false)
 					k6 += 1
+	# --wow-hitch-fps=<n>: the whole run held at n frames a second (not saved), as a phone's rate,
+	# for the motion measures (frames and 60 Hz ticks out of step).
+	if GameState.cli.has("hitch-fps") and Engine.max_fps != int(GameState.cli["hitch-fps"]):
+		Settings.auto_graphics = false
+		Engine.max_fps = int(GameState.cli["hitch-fps"])
 	# --wow-hitch-slow=<s>: from that time the game is held at 20 fps with automatic graphics
 	# lowering off (neither saved), as a slow phone on a tier chosen by hand (to see the hint).
 	if GameState.cli.has("hitch-slow"):
@@ -477,6 +530,13 @@ func _process(dt: float) -> void:
 			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 			Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		var me: Node = _r.get("local_player") if _r else null
+		var lit := 0
+		for l: Node in get_tree().root.find_children("*", "Light3D", true, false):
+			if (l as Light3D).is_visible_in_tree() and not l is DirectionalLight3D:
+				lit += 1
+		var covered := _r != null and _r.get("_loading") != null
+		print("HITCH   player %s%s; %d point/spot lights on; new the frame before: %s" % ["alive" if me and me.get("alive") else "down/none", ", under the loading screen" if covered else "", lit, _added_summary(_added_before, 6)])
 	# Motion is sampled just before the frame is drawn, after every node's _process: read in the
 	# middle of them, a body already stepped by physics but not yet given its drawing offset for
 	# this frame looked like a double step (35% "longer steps" that were never on screen).
@@ -506,6 +566,35 @@ func _sample_motion() -> void:
 		if pl != _r.get("local_player") and pl.get("_soldier") is Node3D:
 			others.append(pl.get("_soldier"))
 	_measure("players and bots", others, _motion_dt)
+
+
+## The same measure on the players' and bots' bodies themselves, tick by tick (not as drawn): what
+## of the drawn unevenness is in the movement itself (stops, starts, changes of pace).
+func _physics_process(dt: float) -> void:
+	if _r == null or not is_instance_valid(_r) or _r.get("players") == null:
+		return
+	var bodies: Array = []
+	for id in _r.players:
+		var pl: Node3D = _r.players[id]
+		if pl != _r.get("local_player"):
+			bodies.append(pl)
+	_measure("players and bots, bodies per tick", bodies, dt)
+	# Bots step every other tick: their steps compared with the step before (still ticks skipped).
+	var c: Array = _groups.get("players and bots, body steps", [0, 0, 0])
+	_groups["players and bots, body steps"] = c
+	for b: Node3D in bodies:
+		if not _steps.has(b):
+			_steps[b] = [b.global_position, 0.0]
+			continue
+		var was: Array = _steps[b]
+		var d := b.global_position.distance_to(was[0])
+		if d > 0.0005 and d < 1.0:
+			c[0] += 1
+			if float(was[1]) > 0.0005 and d > float(was[1]) * 1.6:
+				c[2] += 1
+			_steps[b] = [b.global_position, d]
+		elif d >= 1.0:
+			_steps[b] = [b.global_position, 0.0]
 
 
 func _measure(group: String, bodies: Array, dt: float) -> void:
