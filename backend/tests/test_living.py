@@ -313,3 +313,15 @@ def test_the_story_goes_on(api):
     say(api, npc="hunter_dhafer")
     assert "none yet" in model.seen[-1][0], "another person's missions are theirs"
     assert living.history_text([{"title": "<x>", "state": "done", "steps": 3}, {"state": "offered"}, "junk"]) == "<x> (3 steps): done"
+
+
+
+def test_only_what_the_game_can_run(api):
+    grant(api)
+    api["model"].replies.append({"say": "Work.", "mission": {"steps": [
+        {"kind": "escort", "escort": "camp_to_oasis"}, {"kind": "delivery", "from": "camp", "to": "village"}, {"kind": "talk", "npc": "elder_mansour"}]}})
+    r = say(api, can=["delivery", "goto", "talk"])
+    system = api["model"].seen[-1][0].split("You may offer")[1]
+    assert "- escort" not in system and "- delivery" in system, "the person is not told of what cannot be played here"
+    assert [s["kind"] for s in r.json()["mission"]["spec"]["steps"]] == ["delivery", "talk"], "nor can it be given"
+    assert say(api, can=["fly"]).status_code == 422 and say(api, can=[]).status_code == 422

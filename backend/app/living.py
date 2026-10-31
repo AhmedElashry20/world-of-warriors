@@ -83,12 +83,19 @@ def history_text(history: list | None) -> str:
     return "; ".join(out)
 
 
-def system_prompt(world: World, npc: dict, character: dict, facts: dict, memory: str, lang: str, history: list | None = None) -> str:
+def offered(npc: dict, can: list | None) -> list[str]:
+    """The step kinds this person may give here: theirs and goto/talk, within what the game can run."""
+    kinds = list(npc["offers"]) + ["goto", "talk"]
+    return [k for k in kinds if can is None or k in can]
+
+
+def system_prompt(world: World, npc: dict, character: dict, facts: dict, memory: str, lang: str, history: list | None = None,
+                  can: list | None = None) -> str:
     level = int(character.get("level", 1))
     caps = world.tuning["caps"]
     people = ", ".join(f'"{k}" ({v["persona"].split(",")[0]})' for k, v in world.npcs.items())
     kinds = []
-    for k in list(npc["offers"]) + ["goto", "talk"]:
+    for k in offered(npc, can):
         c = caps[k]
         line = f"- {k} (adds up to {world.cap(k, level)} to the most it may pay)"
         if k == "delivery":
@@ -197,7 +204,7 @@ def _step(world: World, raw: object, allowed: set[str], lang: str) -> dict | Non
     return out
 
 
-def validate_mission(world: World, npc: dict, level: int, proposal: object, lang: str) -> tuple[dict | None, str]:
+def validate_mission(world: World, npc: dict, level: int, proposal: object, lang: str, can: list | None = None) -> tuple[dict | None, str]:
     """The proposal as a mission the game can run, or (None, why). Only known fields are kept; a
     step the game cannot play is left out (the rest still make a mission), as are an escort past the
     first and steps past the most; the reward is clamped to the cap of the steps kept (the second
@@ -209,7 +216,7 @@ def validate_mission(world: World, npc: dict, level: int, proposal: object, lang
         raw_steps = [proposal]  # one step, the older form
     if not isinstance(raw_steps, list) or not raw_steps:
         return None, "no_steps"
-    allowed = set(npc["offers"]) | {"goto", "talk"}
+    allowed = set(offered(npc, can))
     most = int(world.tuning.get("max_steps", 5))
     steps: list[dict] = []
     dropped = False
@@ -316,13 +323,14 @@ class Turn:
 
 
 def talk(world: World, talker: Talker, npc: dict, character: dict, text: str, facts: dict, memory: str, lang: str,
-         history: list | None = None) -> Turn:
+         history: list | None = None, can: list | None = None) -> Turn:
+    """(`can`: the step kinds the game server can run here; None: all.)"""
     """One exchange. Raises TalkerError when the model fails (the caller gives the count back)."""
     t = world.tuning
     words = t.get("blocked_words", [])
     if blocked(text, words):
         return Turn("living.npc_refuses", True, None, None, "input_blocked")
-    raw = talker.reply(system_prompt(world, npc, character, facts, memory, lang, history), text, int(t["max_tokens"]))
+    raw = talker.reply(system_prompt(world, npc, character, facts, memory, lang, history, can), text, int(t["max_tokens"]))
     out = parse_reply(raw)
     if out is None:
         return Turn("living.npc_confused", True, None, None, "unparsed")
@@ -331,7 +339,7 @@ def talk(world: World, talker: Talker, npc: dict, character: dict, text: str, fa
         return Turn("living.npc_refuses", True, None, None, "output_blocked")
     mission, note = (None, "")
     if out.get("mission") is not None:
-        mission, note = validate_mission(world, npc, int(character.get("level", 1)), out["mission"], lang)
+        mission, note = validate_mission(world, npc, int(character.get("level", 1)), out["mission"], lang, can)
         if mission:
             spec = mission["spec"]
             for field in ("title", "brief"):

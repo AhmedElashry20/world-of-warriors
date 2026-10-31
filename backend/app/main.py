@@ -403,6 +403,9 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         # before the model is called, given back if the call fails.
         cid, npc_id, text, lang = body.get("character_id"), body.get("npc"), body.get("text"), body.get("lang", "en")
         facts = _facts(body.get("facts"))
+        can = body.get("can")  # the step kinds this game server can run (none given: all)
+        if can is not None and (not isinstance(can, list) or not can or not all(k in living.STEPS for k in can)):
+            return _error(422, "bad_talk")
         t = living_world.tuning
         if (not isinstance(cid, str) or not UUID.match(cid) or not isinstance(npc_id, str) or npc_id not in living_world.npcs
                 or not isinstance(text, str) or lang not in living.LANGS or facts is None):
@@ -423,7 +426,7 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         npc = living_world.npcs[npc_id]
         try:
             turn = living.talk(living_world, talker, npc, character, text, facts, db.living_memory(cid, npc_id), lang,
-                               db.living_history(cid, npc_id))
+                               db.living_history(cid, npc_id), can)
         except living.TalkerError as e:
             db.living_refund(cid)
             db.audit(actor, "living:talk", "model_failed", {"character": cid, "npc": npc_id, "error": str(e)[:80]})

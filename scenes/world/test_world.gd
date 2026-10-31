@@ -68,6 +68,10 @@ func _ready() -> void:
 	add_child(pause_menu)
 	supplies = SuppliesPanel.new()
 	add_child(supplies)
+	# The Living World's people (docs/LIVING_WORLD.md): talking needs the backend (LivingLink).
+	var living := LivingWorld.new()
+	living.setup({"camp": Vector3.ZERO, "village": VILLAGE, "oasis": OASIS}, player)
+	add_child(living)
 
 	var fire_state: Variant = GameState.world_flags.get("campfire", {})
 	if fire_state is Dictionary:

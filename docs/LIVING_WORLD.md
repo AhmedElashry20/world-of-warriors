@@ -184,7 +184,7 @@ A mission a person offers is a small story of **1 to 5 steps**, each with a line
 ## What is not done
 
 1. The Unreal code has not been compiled (no Unreal here). Its first build on the Mac is the test. An independent review found compile errors and logic mistakes, all fixed before the commit.
-2. No talk window in the Godot test bed: the test bed has no backend connection.
+2. The Godot test bed has no voices yet; the people only write there.
 3. A real model call has not been made from here. The owner needs `WOW_LLM_API_KEY` in the server's environment, never in the client.
 4. The voices have not been heard yet: no service key here. The services' answers are read as documented (Google's WAV header; ElevenLabs' raw 16-bit PCM, with a WAV header also understood).
 5. Store purchases and receipt checks: a blocker until the stores are set up.

@@ -3046,3 +3046,7 @@ msgstr "اترك المهمة"
 msgctxt "WowStrings,living.abandon_confirm"
 msgid "Press again to give it up (nothing is paid)"
 msgstr "اضغط مرة أخرى لترك المهمة (لن تُدفع مكافأة)"
+
+msgctxt "WowStrings,living.err_offline"
+msgid "Living World is not connected here: start the backend and set WOW_BACKEND_URL and WOW_SERVICE_TOKEN."
+msgstr "العالم الحي غير متصل هنا: شغّل الخادم وحدد WOW_BACKEND_URL وWOW_SERVICE_TOKEN."

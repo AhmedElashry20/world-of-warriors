@@ -7147,3 +7147,24 @@ Unreal code not compiled.
   - test `test_the_story_goes_on`: offered only → none; accepted → under way; done → done; another person's are their own.
 - **Unreal** (not compiled): `AWowPlayerController::AbandonMission` (pressed twice), `ServerLivingAbandon`, `AWowLifeGameMode::LivingAbandon`, and the sheet's button. Strings `living.abandon`, `living.abandon_confirm`.
 - **Run:** `pytest backend/tests`: `70 passed`; Godot `185 tests, 0 failed assertions`; generators up to date.
+
+### 2026-10-31 (night) — The Living World in the Godot test bed (try it on the current Mac)
+
+- **Godot:**
+  - `core/living/living_run.gd` (the Unreal rules' Run in GDScript; `tests/unit/test_living_run.gd`, 4 tests);
+  - `core/living/living_link.gd` (the backend: character, trial grant, talk, mission state, money; tokens from the environment);
+  - `ui/living_talk_panel.gd` (the window);
+  - `scenes/world/living_world.gd` (the three people, talking, the mission played by walking to places and E at people, the HUD line, the marker, saving in world_flags);
+  - four lines in `test_world.gd`.
+- **Backend:** `can` in the talk request, the step kinds the game server can play (the prompt and the checks keep to them); test `test_only_what_the_game_can_run`.
+- **End to end:** `backend/tests/test_godot_living.py` starts uvicorn on the test database with the stand-in model and runs `tests/living_e2e.gd`:
+  `E2E {"accepted":"accepted","connected":true,"money":231,"ok":true,"paid":231,"result":"done","say":"عندي شغل لك.","steps":["talk","delivery","talk"],"told_accepted":true,"told_done":true}`.
+- **`tools/living_try.sh`:** one command for the Mac (its own PostgreSQL cluster, the backend, the game). `--check` gave the same E2E line twice here. `tools/living_panel_shot.gd` draws the window; the Arabic shapes and runs right to left.
+- **Run:**
+  - `pytest backend/tests`: `72 passed`;
+  - Godot `189 tests, 0 failed assertions`.
+- **Autoplay here:** `player moved (3.0 m)`, `slept until morning` and `sleep cleared fatigue` FAIL in this cloud session. They fail the same without this change, and on the commit before the Mac merge (ac6be25), so this machine's software renderer is the likely cause. The Mac's runs pass. The people do appear in its shots (Mansour by the oasis).
+- **Owner, on the Mac:**
+  1. `brew install postgresql@16` (once) and `pip3 install -r backend/requirements.txt`;
+  2. `sh tools/living_try.sh`;
+  3. in the game, Life mode: walk to Saeed in the village, E, «عندك شغل؟».
