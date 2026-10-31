@@ -3102,3 +3102,27 @@ msgstr "نفَسك اتقطع"
 msgctxt "WowStrings,range.place_caption"
 msgid "Area of operations"
 msgstr "منطقة العمليات"
+
+msgctxt "WowStrings,item.backpack"
+msgid "backpack"
+msgstr "شنطة ظهر"
+
+msgctxt "WowStrings,item.syringe"
+msgid "syringe"
+msgstr "حقنة"
+
+msgctxt "WowStrings,item.pills"
+msgid "pills"
+msgstr "حبوب مقوية"
+
+msgctxt "WowStrings,item.level"
+msgid "Lv. {n}"
+msgstr "مستوى {n}"
+
+msgctxt "WowStrings,hud.injecting"
+msgid "Injecting: %d s"
+msgstr "بياخد الحقنة: %d ث"
+
+msgctxt "WowStrings,hud.boosting"
+msgid "Taking pills: %d s"
+msgstr "بياخد الحبوب: %d ث"

@@ -149,3 +149,18 @@ func test_engine_sound() -> void:
 	check_near(Vehicle.engine_pitch(-4.0), Vehicle.engine_pitch(4.0), "reversing sounds as going ahead at the speed")
 	var wav := load(Vehicle.ENGINE) as AudioStreamWAV
 	check(wav != null and absf(wav.get_length() - 1.8) < 0.01, "the engine loop is there, 1.8 s (%.2f)" % (wav.get_length() if wav else 0.0))
+
+
+## The nearby list shows each thing's picture (the owner: "so I know what I put in the bag"): a
+## level's own for the vest, the helmet and the backpack.
+func test_nearby_pictures() -> void:
+	for kind in [100, 104, 111]:
+		var seen := {}
+		for lv in [1, 2, 3]:
+			var f := HudNearby.picture_file(kind, lv)
+			check(f != "" and ResourceLoader.exists(f), "kind %d level %d has a picture (%s)" % [kind, lv, f])
+			seen[f] = true
+		check_eq(seen.size(), 3, "kind %d: three different pictures" % kind)
+	for kind in [101, 106, 107, 108, 109, 110, 112, 113]:
+		check(HudNearby.picture_file(kind, 0) != "", "kind %d has a picture" % kind)
+	check_eq(HudNearby.picture_file(0, 0), "", "a gun: its own model's picture instead")

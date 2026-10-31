@@ -106,7 +106,13 @@ func _run() -> void:
 	server._server_pick_up(tester)
 	var hp0: float = tester.hp
 	server._damage(-1, null, tester, 20.0, false)
-	check(tester.armor > 0.0 and tester.armor < 100.0 and absf((hp0 - tester.hp) - 13.0) < 0.01, "with a vest on, a 20-point hit takes 13 and wears the vest (%.0f left)" % tester.armor)
+	# (Each level its own share: NetPlayer.VEST_SHARES; level 2 the 35% of CLAUDE.md.)
+	# (NetPlayer's numbers through its script: named here, it would compile before the autoloads.)
+	var np_consts: Dictionary = tester.get_script().get_script_constant_map()
+	var vest_lv: int = tester.armor_level
+	var vest_takes := 20.0 * (1.0 - float(np_consts["VEST_SHARES"][maxi(vest_lv, 1) - 1]))
+	check(vest_lv >= 1 and tester.armor > 0.0 and tester.armor < 100.0 and absf((hp0 - tester.hp) - vest_takes) < 0.01,
+		"with a level-%d vest on, a 20-point hit takes %.0f and wears the vest (%.0f left)" % [vest_lv, vest_takes, tester.armor])
 	# The vest does not cover the head; a helmet does: 30% off a headshot, worn by 25 a hit.
 	var armor_before: float = tester.armor
 	var hp_h: float = tester.hp
@@ -124,8 +130,12 @@ func _run() -> void:
 	server._server_pick_up(tester)
 	var hp_h2: float = tester.hp
 	server._damage(-1, null, tester, 20.0, true)
-	check(tester.helmet == 75.0 and absf((hp_h2 - tester.hp) - 14.0) < 0.01, "with a helmet on, a 20-point headshot takes 14 and wears it to 75 (%.0f)" % tester.helmet)
-	var seen_helmet := await _wait_until(func() -> bool: return is_equal_approx(float(client.local_player.helmet), 75.0), 2.0)
+	var helm_lv: int = tester.helmet_level
+	var helm_takes := 20.0 * (1.0 - float(np_consts["HELMET_SHARES"][maxi(helm_lv, 1) - 1]))
+	var helm_left := 100.0 - float(np_consts["HELMET_WEARS"][maxi(helm_lv, 1) - 1])
+	check(helm_lv >= 1 and tester.helmet == helm_left and absf((hp_h2 - tester.hp) - helm_takes) < 0.01,
+		"with a level-%d helmet on, a 20-point headshot takes %.0f and wears it to %.0f (%.0f)" % [helm_lv, helm_takes, helm_left, tester.helmet])
+	var seen_helmet := await _wait_until(func() -> bool: return is_equal_approx(float(client.local_player.helmet), helm_left), 2.0)
 	check(seen_helmet, "the client sees its helmet's condition (%.0f)" % client.local_player.helmet)
 	for pid: int in server._pickups.keys():
 		if int(server._pickups[pid]["kind"]) == server.KIND_MEDKIT:
@@ -166,7 +176,8 @@ func _run() -> void:
 	# Grenades found as loot: walked over, one more of their kind (the client sees it go); none
 	# taken when the carrying limit is reached.
 	var throws := {server.KIND_FRAG: "grenades", server.KIND_SMOKE: "smokes", server.KIND_FLASH: "flashes"}
-	var limits := {server.KIND_FRAG: Loadout.MAX_GRENADES, server.KIND_SMOKE: Loadout.MAX_SMOKES, server.KIND_FLASH: Loadout.MAX_FLASHES}
+	# (With the backpack worn, if one was walked over: Loadout.max_of.)
+	var limits := {server.KIND_FRAG: tester.loadout.max_of("grenades"), server.KIND_SMOKE: tester.loadout.max_of("smokes"), server.KIND_FLASH: tester.loadout.max_of("flashes")}
 	for kind: int in throws:
 		var field: String = throws[kind]
 		tester.loadout.set(field, 0)
@@ -194,7 +205,8 @@ func _run() -> void:
 	# (Past the walk-over reach, AMMO_REACH: within it the gun and the vest are taken by themselves.)
 	server._drop_pickup(0, 30, 60, spot + Vector3(1.3, 0, 0))
 	var vest_pid: int = server._next_pickup
-	server._drop_pickup(server.KIND_VEST, 0, 0, spot + Vector3(-1.8, 0, 0))
+	# (A level-3 one, new: better than whatever the tester wears.)
+	server._drop_pickup(server.KIND_VEST, 0, 3, spot + Vector3(-1.8, 0, 0))
 	var listed := await _wait_until(func() -> bool:
 		tester.global_position = spot
 		var l: Array = client.pickups_in_reach()

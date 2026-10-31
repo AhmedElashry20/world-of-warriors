@@ -63,7 +63,7 @@ func _process(_dt: float) -> void:
 	var vs := get_viewport_rect().size
 	position = Vector2(vs.x * 0.27, vs.y * 0.13)
 	custom_minimum_size = Vector2(maxf(vs.x * 0.3, 380.0), 0)
-	var items := contents(p.loadout, p.armor, p.helmet)
+	var items := contents(p.loadout, p.armor, p.helmet, p.armor_level, p.helmet_level)
 	var sig := str(items)
 	if sig != _seen:
 		_seen = sig
@@ -72,7 +72,7 @@ func _process(_dt: float) -> void:
 
 ## What `lo` holds, row by row: {name (a translation key), icon (a weapon icon id or a picture),
 ## amount (text), drop (what Range.drop_item takes, "" for kept)}.
-static func contents(lo: Loadout, armor: float, helmet: float) -> Array:
+static func contents(lo: Loadout, armor: float, helmet: float, armor_level := 0, helmet_level := 0) -> Array:
 	var out := []
 	for pair: Array in [["gun1", lo.primary], ["gun2", lo.primary2]]:
 		var index: int = pair[1]
@@ -94,10 +94,19 @@ static func contents(lo: Loadout, armor: float, helmet: float) -> Array:
 		out.append({"name": "item.bandages", "icon": "bandage", "amount": "× %d" % lo.bandages, "drop": "bandage"})
 	if lo.kits > 0:
 		out.append({"name": "item.medkit", "icon": "first_aid", "amount": "× %d" % lo.kits, "drop": "kit"})
+	if lo.syringes > 0:
+		out.append({"name": "item.syringe", "icon": "syringe", "amount": "× %d" % lo.syringes, "drop": "syringe"})
+	if lo.pills > 0:
+		out.append({"name": "item.pills", "icon": "pills", "amount": "× %d" % lo.pills, "drop": "pills"})
+	# The gear worn, each with its level (1 the weakest, 3 the strongest) and its condition.
 	if armor > 0.0:
-		out.append({"name": "item.vest", "icon": "vest_2", "amount": "%d%%" % roundi(armor), "drop": ""})
+		var al := clampi(armor_level, 1, 3)
+		out.append({"name": "item.vest", "icon": "vest_%d" % al, "level": al, "amount": "%s  %d%%" % [Loc.fmt("item.level", {"n": al}), roundi(armor)], "drop": ""})
 	if helmet > 0.0:
-		out.append({"name": "item.helmet", "icon": "helmet_2", "amount": "%d%%" % roundi(helmet), "drop": ""})
+		var hl := clampi(helmet_level, 1, 3)
+		out.append({"name": "item.helmet", "icon": "helmet_%d" % hl, "level": hl, "amount": "%s  %d%%" % [Loc.fmt("item.level", {"n": hl}), roundi(helmet)], "drop": ""})
+	if lo.pack > 0:
+		out.append({"name": "item.backpack", "icon": "backpack_%s" % ["s", "m", "l"][clampi(lo.pack, 1, 3) - 1], "level": lo.pack, "amount": Loc.fmt("item.level", {"n": lo.pack}), "drop": ""})
 	return out
 
 
@@ -120,7 +129,8 @@ func _fill(items: Array) -> void:
 			pic.id = it["gun"]
 		else:
 			var tex := TextureRect.new()
-			tex.texture = load(ICONS + String(it["icon"]) + ".png")
+			var icon_file := ICONS + String(it["icon"]) + ".png"
+			tex.texture = load(icon_file) if ResourceLoader.exists(icon_file) else null
 			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			pic = tex

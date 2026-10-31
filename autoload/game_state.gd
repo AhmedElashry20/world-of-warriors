@@ -310,6 +310,10 @@ func _ready() -> void:
 			var hurt: Node = load("res://tools/hurt_shot.gd").new()
 			hurt.name = "HurtShot"
 			add_child.call_deferred(hurt)
+		if cli.has("med-shots"):
+			var med: Node = load("res://tools/med_shot.gd").new()
+			med.name = "MedShot"
+			add_child.call_deferred(med)
 		if cli.has("bag-shots"):
 			var bag: Node = load("res://tools/backpack_check.gd").new()
 			bag.name = "BackpackCheck"

@@ -100,13 +100,26 @@ const AMMO_REACH := 1.2
 ## first-aid kit (KIND_MEDKIT) is carried too now, not used where it lies.
 const KIND_BANDAGE := 107
 const BANDAGE_PACK := 3
+## Pills found in a bottle.
+const PILL_PACK := 2
 ## Every pickup kind that is not a weapon (weapon kinds are catalog indices).
 ## Grenades lying as loot (a combat operation's, as PUBG's): a frag, a smoke, a flash, one each.
 const KIND_FRAG := 108
 const KIND_SMOKE := 109
 const KIND_FLASH := 110
 const THROWABLE_KINDS := [KIND_FRAG, KIND_SMOKE, KIND_FLASH]
-const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH]
+## A backpack (three levels: carries more, Loadout.PACK_EXTRA), a syringe (HEAL: up to full
+## health) and pills (BOOST: energy). A vest's, a helmet's and a backpack's level rides in the
+## pickup's "reserve" (1..3; 0 read as 1), a vest's or helmet's condition in "ammo" (0: new).
+const KIND_BACKPACK := 111
+const KIND_SYRINGE := 112
+const KIND_PILLS := 113
+const LEVELED_KINDS := [KIND_VEST, KIND_HELMET, KIND_BACKPACK]
+## The share of each level among the vests, helmets and backpacks found: level 1 below the first,
+## level 2 below the second, the rest level 3 (PUBG's: the strongest are rare).
+const LEVEL_ODDS := [0.55, 0.88]
+const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH,
+	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 ## (260 m: room to fall free first, as in PUBG, before the parachute opens 80 m up.)
@@ -1133,7 +1146,9 @@ func _armour_near(p: NetPlayer) -> Vector3:
 		var kind := int(_pickups[pid]["kind"])
 		# (Bandages and first-aid kits too, with none of them: an operation starts without, and a
 		# bot with none could not heal behind its smoke.)
-		var lacks := (kind == KIND_VEST and p.armor <= 0.0) or (kind == KIND_HELMET and p.helmet <= 0.0) \
+		var lv := pickup_level(_pickups[pid])
+		var lacks := (kind == KIND_VEST and gear_better(lv, 100.0, p.armor_level, p.armor) and p.armor_level < lv) \
+			or (kind == KIND_HELMET and gear_better(lv, 100.0, p.helmet_level, p.helmet) and p.helmet_level < lv) \
 			or ((kind == KIND_BANDAGE or kind == KIND_MEDKIT) and p.loadout.bandages == 0 and p.loadout.kits == 0)
 		if not lacks:
 			continue
@@ -1649,12 +1664,19 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
 	# headshot, each wearing with it (as in PUBG: the vest covers neither the head nor the legs).
 	if attacker_id != ZONE_KILLER:
+		# (Each level its own share and wear: NetPlayer.VEST_SHARES; worn out, it is gone.)
 		if head and v.helmet > 0.0:
-			dmg *= 1.0 - NetPlayer.HELMET_SHARE
-			v.helmet = maxf(v.helmet - NetPlayer.HELMET_WEAR, 0.0)
+			var hl := clampi(v.helmet_level, 1, NetPlayer.GEAR_LEVELS) - 1
+			dmg *= 1.0 - float(NetPlayer.HELMET_SHARES[hl])
+			v.helmet = maxf(v.helmet - float(NetPlayer.HELMET_WEARS[hl]), 0.0)
+			if v.helmet <= 0.0:
+				v.helmet_level = 0
 		elif not head and not legs and v.armor > 0.0:
-			dmg *= 1.0 - NetPlayer.VEST_SHARE
-			v.armor = maxf(v.armor - NetPlayer.VEST_WEAR, 0.0)
+			var al := clampi(v.armor_level, 1, NetPlayer.GEAR_LEVELS) - 1
+			dmg *= 1.0 - float(NetPlayer.VEST_SHARES[al])
+			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
+			if v.armor <= 0.0:
+				v.armor_level = 0
 	v.hp = maxf(v.hp - dmg, 0.0)
 	if _bots.has(v.peer_id) and attacker:
 		# A bot that is hit knows where it came from (and may turn to it from another fight).
@@ -1707,11 +1729,23 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			if gun2.ammo + gun2.reserve > 0:
 				_drop_pickup(v.loadout.primary2, gun2.ammo, gun2.reserve, at + facing * Vector3(0.0, 0, -0.55))
 		if v.armor > 0.0:
-			_drop_pickup(KIND_VEST, ceili(v.armor), 0, at + facing * Vector3(-0.55, 0, 0))
+			_drop_pickup(KIND_VEST, ceili(v.armor), maxi(v.armor_level, 1), at + facing * Vector3(-0.55, 0, 0))
 		if v.helmet > 0.0:
-			_drop_pickup(KIND_HELMET, ceili(v.helmet), 0, at + facing * Vector3(0, 0, 0.55))
+			_drop_pickup(KIND_HELMET, ceili(v.helmet), maxi(v.helmet_level, 1), at + facing * Vector3(0, 0, 0.55))
+		if v.loadout.pack > 0:
+			_drop_pickup(KIND_BACKPACK, 0, v.loadout.pack, at + facing * Vector3(0.4, 0, 0.45))
+		# (Their syringes and pills lie there too.)
+		if v.loadout.syringes > 0:
+			_drop_pickup(KIND_SYRINGE, v.loadout.syringes, 0, at + facing * Vector3(-0.4, 0, 0.45))
+		if v.loadout.pills > 0:
+			_drop_pickup(KIND_PILLS, v.loadout.pills, 0, at + facing * Vector3(-0.4, 0, -0.45))
+		v.loadout.syringes = 0
+		v.loadout.pills = 0
+		v.loadout.pack = 0
 		v.armor = 0.0
 		v.helmet = 0.0
+		v.armor_level = 0
+		v.helmet_level = 0
 	else:
 		_drop_pickup(v.loadout.primary, gun.ammo, gun.reserve, v.global_position)
 		if v.loadout.primary2 >= 0:
@@ -1825,7 +1859,8 @@ func _server_drop(p: NetPlayer, what: String) -> int:
 	var at := p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.0, 0.0, -0.9)
 	var pid := -1
 	if got[0] is String:
-		pid = _drop_pickup(KIND_BANDAGE if got[0] == "bandage" else KIND_MEDKIT, int(got[1]) if got[0] == "bandage" else 0, 0, at)
+		var as_kind: int = {"bandage": KIND_BANDAGE, "kit": KIND_MEDKIT, "syringe": KIND_SYRINGE, "pills": KIND_PILLS}[got[0]]
+		pid = _drop_pickup(as_kind, int(got[1]) if got[0] != "kit" else 0, 0, at)
 	else:
 		pid = _drop_pickup(int(got[0]), int(got[1]), int(got[2]), at)
 	if pid >= 0:
@@ -1853,15 +1888,27 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 		return _take_ammo(p, best)
 	# A vest or a helmet is put on (a fresh one; a worn one is left), a first-aid kit used at once.
 	# Bandages and first-aid kits go with the player (up to what can be carried), for HEAL.
-	if int(pk["kind"]) in [KIND_BANDAGE, KIND_MEDKIT]:
+	if int(pk["kind"]) in [KIND_BANDAGE, KIND_MEDKIT, KIND_SYRINGE, KIND_PILLS]:
 		var lo := p.loadout
-		if int(pk["kind"]) == KIND_BANDAGE:
-			if lo.bandages >= Loadout.MAX_BANDAGES:
+		if int(pk["kind"]) == KIND_SYRINGE or int(pk["kind"]) == KIND_PILLS:
+			# (One someone left holds what they left; one found: a syringe, or PILL_PACK pills.)
+			var pills := int(pk["kind"]) == KIND_PILLS
+			var have := lo.pills if pills else lo.syringes
+			var most := lo.max_of("pills" if pills else "syringes")
+			if have >= most:
+				return false
+			var n := mini(have + (int(pk["ammo"]) if int(pk["ammo"]) > 0 else (PILL_PACK if pills else 1)), most)
+			if pills:
+				lo.pills = n
+			else:
+				lo.syringes = n
+		elif int(pk["kind"]) == KIND_BANDAGE:
+			if lo.bandages >= lo.max_of("bandages"):
 				return false
 			# (A roll someone left holds what they left; one found, BANDAGE_PACK.)
-			lo.bandages = mini(lo.bandages + (int(pk["ammo"]) if int(pk["ammo"]) > 0 else BANDAGE_PACK), Loadout.MAX_BANDAGES)
+			lo.bandages = mini(lo.bandages + (int(pk["ammo"]) if int(pk["ammo"]) > 0 else BANDAGE_PACK), lo.max_of("bandages"))
 		else:
-			if lo.kits >= Loadout.MAX_KITS:
+			if lo.kits >= lo.max_of("kits"):
 				return false
 			lo.kits += 1
 		_remove_pickup(best)
@@ -1873,32 +1920,54 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 		var lo := p.loadout
 		match int(pk["kind"]):
 			KIND_FRAG:
-				if lo.grenades >= Loadout.MAX_GRENADES:
+				if lo.grenades >= lo.max_of("grenades"):
 					return false
 				lo.grenades += 1
 			KIND_SMOKE:
-				if lo.smokes >= Loadout.MAX_SMOKES:
+				if lo.smokes >= lo.max_of("smokes"):
 					return false
 				lo.smokes += 1
 			KIND_FLASH:
-				if lo.flashes >= Loadout.MAX_FLASHES:
+				if lo.flashes >= lo.max_of("flashes"):
 					return false
 				lo.flashes += 1
 		_remove_pickup(best)
 		_rpc_pickup_remove.rpc(best)
 		_clear_empty_crates(pk["pos"])
 		return true
+	if int(pk["kind"]) == KIND_BACKPACK:
+		# A bigger one only; the one worn is left where it was (PUBG's).
+		var lv := pickup_level(pk)
+		if lv <= p.loadout.pack:
+			return false
+		var old := p.loadout.pack
+		p.loadout.pack = lv
+		_remove_pickup(best)
+		_rpc_pickup_remove.rpc(best)
+		_clear_empty_crates(pk["pos"])
+		if old > 0:
+			_drop_left(p, KIND_BACKPACK, 0, old)
+		return true
 	if int(pk["kind"]) in [KIND_VEST, KIND_HELMET, KIND_MEDKIT]:
 		# (One from a death crate is as worn as it was: its condition rides in "ammo"; 0: new.)
 		var cond: float = float(pk["ammo"]) if int(pk["ammo"]) > 0 else 100.0
+		# A higher level is better however worn; the same level only in better condition. The
+		# one worn is left on the ground (PUBG's).
+		var lv := pickup_level(pk)
 		if int(pk["kind"]) == KIND_VEST:
-			if p.armor >= cond:
+			if not gear_better(lv, cond, p.armor_level, p.armor):
 				return false
+			if p.armor > 0.0:
+				_drop_left(p, KIND_VEST, ceili(p.armor), maxi(p.armor_level, 1))
 			p.armor = cond
+			p.armor_level = lv
 		elif int(pk["kind"]) == KIND_HELMET:
-			if p.helmet >= cond:
+			if not gear_better(lv, cond, p.helmet_level, p.helmet):
 				return false
+			if p.helmet > 0.0:
+				_drop_left(p, KIND_HELMET, ceili(p.helmet), maxi(p.helmet_level, 1))
 			p.helmet = cond
+			p.helmet_level = lv
 		else:
 			if p.hp >= NetPlayer.MAX_HP:
 				return false
@@ -1915,6 +1984,22 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	if int(dropped[1]) + int(dropped[2]) > 0:
 		_drop_pickup(dropped[0], dropped[1], dropped[2], p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0.3, 0.0, -0.5))
 	return true
+
+
+## Whether a vest or helmet of `level` in `cond` is better than the one worn (`worn_level`,
+## `worn`; 0: none): a higher level, or the same in better condition.
+static func gear_better(level: int, cond: float, worn_level: int, worn: float) -> bool:
+	if worn <= 0.0:
+		return true
+	return level > worn_level or (level == worn_level and cond > worn)
+
+
+## Server: the gear `p` took another in place of is left at its feet, not taken again by walking
+## over it (USE still takes it back).
+func _drop_left(p: NetPlayer, kind: int, ammo: int, level: int) -> void:
+	var pid := _drop_pickup(kind, ammo, level, p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(-0.35, 0.0, -0.35))
+	if pid >= 0:
+		_pickups[pid]["left_by"] = p.peer_id
 
 
 ## Server: `p` takes ammo box `pid` into the long gun's spare rounds (not with only a pistol, nor
@@ -1945,7 +2030,8 @@ func _walk_over_ammo() -> void:
 			continue
 		var kind := int(_pickups[pid]["kind"])
 		var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
-		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not kind in THROWABLE_KINDS and not gun:
+		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not kind in THROWABLE_KINDS and not gun \
+				and kind != KIND_BACKPACK and kind != KIND_SYRINGE and kind != KIND_PILLS:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
 		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
@@ -2099,13 +2185,29 @@ func _place_loot() -> void:
 	for at in spots:
 		if placed >= LOOT_MAX or not area.has_point(Vector2(at.x, at.z)):
 			continue
-		# Of a hundred places about 13 hold a vest, 13 a helmet, 7 a first-aid kit, 9 bandages, 10
-		# ammunition, 12 a grenade (frag, smoke or flash: they were never found, only carried from
-		# the start), the rest a gun.
+		# Of a hundred places about 10 hold a vest, 10 a helmet, 6 a backpack (each of the three
+		# levels, LEVEL_ODDS), 4 a first-aid kit, 2 a syringe, 4 pills, 6 bandages, 9 ammunition,
+		# 10 a grenade (frag, smoke or flash), the rest (39) a gun.
 		var roll := rng.randf()
-		var kind: int = KIND_VEST if roll < 0.13 else (KIND_HELMET if roll < 0.26 else (KIND_MEDKIT if roll < 0.33 else (KIND_BANDAGE if roll < 0.42 else (KIND_AMMO if roll < 0.52 else \
-			(KIND_FRAG if roll < 0.57 else (KIND_SMOKE if roll < 0.605 else (KIND_FLASH if roll < 0.64 else kinds[rng.randi() % kinds.size()])))))))
+		var kind: int = kinds[rng.randi() % kinds.size()]
+		for pair: Array in [[0.10, KIND_VEST], [0.20, KIND_HELMET], [0.26, KIND_BACKPACK], [0.30, KIND_MEDKIT], [0.32, KIND_SYRINGE],
+				[0.36, KIND_PILLS], [0.42, KIND_BANDAGE], [0.51, KIND_AMMO], [0.55, KIND_FRAG], [0.58, KIND_SMOKE], [0.61, KIND_FLASH]]:
+			if roll < float(pair[0]):
+				kind = pair[1]
+				break
 		var mag: int = weapon_datas[kind].magazine if kind < weapon_datas.size() else 0
+		if kind in LEVELED_KINDS:
+			var lr := rng.randf()
+			var lv := 1 if lr < float(LEVEL_ODDS[0]) else (2 if lr < float(LEVEL_ODDS[1]) else 3)
+			var lpid := _next_pickup
+			_next_pickup += 1
+			var lyaw := rng.randf() * TAU
+			var lpos := Vector3(at.x, at.y - 0.05, at.z)
+			_add_pickup(lpid, kind, 0, lv, lpos, lyaw)
+			_pickups[lpid]["loot"] = true
+			_rpc_pickup_add.rpc(lpid, kind, 0, lv, lpos, lyaw)
+			placed += 1
+			continue
 		var pid := _next_pickup
 		_next_pickup += 1
 		var yaw := rng.randf() * TAU
@@ -2168,7 +2270,7 @@ func door_in_reach() -> Dictionary:
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
 	var node: Node3D = null
 	if not is_server_only():
-		node = _pickup_visual(kind)
+		node = _pickup_visual(kind, reserve if kind in LEVELED_KINDS else 0)
 		# Falls from the hands to the ground, turning over.
 		var rest := at + Vector3(0, 0.05, 0)
 		# (A weapon lies on its side; a vest, a helmet, a kit or a tag the right way up: turned on
@@ -2189,10 +2291,12 @@ func _remove_pickup(pid: int) -> void:
 
 ## The weapon model as it lies on the ground: the rifle (the marksman rifle with its scope) or
 ## the shotgun, on its side.
-func _pickup_visual(kind: int) -> Node3D:
+func _pickup_visual(kind: int, level := 0) -> Node3D:
 	var root := Node3D.new()
 	# In the tree before it is built: the rifle's parts are measured in world space.
 	add_child(root)
+	if GearModel.build_pickup(root, kind, level):
+		return root
 	if kind in ITEM_KINDS:
 		_kit_visual(root, kind)
 		return root
@@ -2244,7 +2348,21 @@ func pickup_name_key(kind: int) -> String:
 		return "item.smoke"
 	if kind == KIND_FLASH:
 		return "item.flash"
+	if kind == KIND_BACKPACK:
+		return "item.backpack"
+	if kind == KIND_SYRINGE:
+		return "item.syringe"
+	if kind == KIND_PILLS:
+		return "item.pills"
 	return weapon_datas[kind].name_key
+
+
+## The level of a pickup (a row of pickups_in_reach or a _pickups entry): 1..3 for a vest, a
+## helmet or a backpack, 0 for anything else.
+func pickup_level(it: Dictionary) -> int:
+	if not int(it.get("kind", -1)) in LEVELED_KINDS:
+		return 0
+	return clampi(int(it.get("reserve", 0)), 1, NetPlayer.GEAR_LEVELS)
 
 
 ## A phone's Back button: the pause menu (or back out of it), not leaving the game.
@@ -3828,6 +3946,8 @@ func _local_effects(res: Dictionary) -> void:
 	if _fx == null or local_player == null:
 		return
 	# Our spent cases are heard where they land.
+	if local_player.med_view and not local_player.med_view.on_sound.is_valid():
+		local_player.med_view.on_sound = func(sound: String) -> void: _fx.play_2d(sound, -3.0)
 	if local_player.viewmodel and not local_player.viewmodel.on_land.is_valid():
 		local_player.viewmodel.on_land = func(sound: String, at: Vector3, db: float) -> void: _fx.play_3d(sound, at, db, 0.05)
 	var w := local_player.weapon
@@ -4282,6 +4402,7 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.AIM if Input.is_action_pressed("aim") else 0
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
 		f.buttons |= NetInput.HEAL if Input.is_action_pressed("heal") else 0
+		f.buttons |= NetInput.BOOST if Input.is_action_pressed("boost") else 0
 		# 1 the first long gun, 2 the pistol, 3 the second long gun; the switch key goes round them.
 		var carry2 := local_player != null and local_player.loadout.primary2 >= 0
 		if Input.is_action_just_pressed("weapon_primary"):

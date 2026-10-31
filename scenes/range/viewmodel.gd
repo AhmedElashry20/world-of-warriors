@@ -398,6 +398,11 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
 	var lo := player.loadout
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)
+	# Healing (a bandage, a kit, a syringe, pills): the weapon goes down out of the way, in over a
+	# quarter second and back up over the last quarter (the hands are busy: MedView).
+	if lo.heal_left > 0.0:
+		var heal_total := Loadout.use_time(lo.heal_kind)
+		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)

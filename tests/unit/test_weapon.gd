@@ -544,6 +544,79 @@ func test_healing() -> void:
 	check(copy.bandages == l.bandages and copy.kits == 0 and copy.heal_kind == "bandage" and copy.heal_left > 0.0, "a client gets the counts and the healing under way")
 
 
+## The syringe (the owner: "the cure when the blood is low is a syringe"): HEAL takes it first,
+## over SYRINGE_TIME, up to full health (above a kit's 75); none carried: as before.
+func test_syringe() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var healed := [0.0]
+	l.on_heal = func(to: float) -> void: healed[0] = to
+	l.syringes = 1
+	l.kits = 1
+	l.hp_now = 30.0
+	var f := NetInput.new()
+	f.buttons = NetInput.HEAL
+	l.step(f, 0.1, 0.0, true, false, 5.0, 1)
+	check(l.heal_kind == "syringe" and is_equal_approx(l.heal_left, Loadout.SYRINGE_TIME - 0.0), "HEAL with a syringe and a kit: the syringe")
+	for i in int(Loadout.SYRINGE_TIME * 10.0) + 1:
+		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 2 + i)
+	check(is_equal_approx(healed[0], Loadout.SYRINGE_TO) and l.syringes == 0 and l.kits == 1, "5 s later: 30 -> 100, the syringe used, the kit kept")
+	l.hp_now = 90.0
+	l.step(f, 0.1, 0.0, true, false, 5.0, 100)
+	check(l.heal_left == 0.0, "at 90 with no syringe left: nothing (bandages and kits stop at 75)")
+	l.syringes = 1
+	l.step(f, 0.1, 0.0, true, false, 5.0, 101)
+	check(l.heal_kind == "syringe", "at 90 with a syringe: the syringe (it goes to 100)")
+
+
+## Pills (the owner: "boosters he takes any time, that raise his energy"): BOOST at full health
+## too, PILL_BOOST energy each, up to BOOST_MAX; the energy runs down, gives a little health back
+## and above BOOST_FAST a faster run; clients get it.
+func test_pills_and_energy() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.pills = 3
+	l.hp_now = 100.0
+	var f := NetInput.new()
+	f.buttons = NetInput.BOOST
+	l.step(f, 0.1, 0.0, true, false, 5.0, 1)
+	check(l.heal_kind == "pills", "BOOST at full health: the pills are taken")
+	for i in int(Loadout.PILL_TIME * 10.0) + 1:
+		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 2 + i)
+	check(is_equal_approx(l.boost, Loadout.PILL_BOOST) and l.pills == 2, "2 s later: energy 40, two pills left")
+	check(is_equal_approx(l.boost_speed(), 1.0), "40: no faster run yet")
+	l.boost = 90.0
+	check(is_equal_approx(l.boost_speed(), Loadout.BOOST_SPEED), "above 60: the faster run")
+	var back := 0.0
+	for i in 100:
+		back += l.step_boost(0.1)
+	check(absf(back - Loadout.BOOST_REGEN * 10.0) < 1e-6 and absf(l.boost - (90.0 - Loadout.BOOST_DRAIN * 10.0)) < 1e-6, "10 s: 5 health back, the energy down by 6")
+	l.boost = 0.05
+	check(l.step_boost(1.0) <= Loadout.BOOST_REGEN * 1.0 and l.boost == 0.0, "running out: no more than it had")
+	check(is_equal_approx(l.step_boost(1.0), 0.0), "none: nothing")
+	l.boost = 70.0
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check(copy.pills == 2 and is_equal_approx(copy.boost, 70.0), "a client gets the pills and the energy")
+	l.boost = Loadout.BOOST_MAX
+	l.step(f, 0.1, 0.0, true, false, 5.0, 200)
+	check(l.heal_left == 0.0, "full of energy: none taken")
+
+
+## The backpack's three levels (the owner: "from the weakest to the strongest"): each carries more.
+func test_backpack_levels() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	check_eq(l.max_of("bandages"), Loadout.MAX_BANDAGES, "no backpack: the counts as before")
+	var was := l.max_of("bandages")
+	for lv in [1, 2, 3]:
+		l.pack = lv
+		check(l.max_of("bandages") > was and l.max_of("pills") > Loadout.MAX_PILLS, "level %d carries more (%d bandages)" % [lv, l.max_of("bandages")])
+		was = l.max_of("bandages")
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check_eq(copy.pack, 3, "a client gets the backpack's level")
+	l.refill()
+	check_eq(l.pack, 0, "a respawn: none")
+
+
 ## The backpack: a long gun leaves with its rounds and the hands go to what is left; meds leave a
 ## roll (up to three) or one kit; nothing leaves while healing.
 func test_dropping_from_the_backpack() -> void:

@@ -774,3 +774,9 @@ range.breath_hint,Stand still and hold Shift to steady
 range.breath_hold,Holding breath
 range.breath_gasp,Out of breath
 range.place_caption,Area of operations
+item.backpack,backpack
+item.syringe,syringe
+item.pills,pills
+item.level,Lv. {n}
+hud.injecting,Injecting: %d s
+hud.boosting,Taking pills: %d s

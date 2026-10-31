@@ -7601,3 +7601,74 @@ Unreal code not compiled.
   - Godot unit `199 tests, 0 failed assertions`;
   - net `78`, match `36` checks, 0 failed.
 - **Note:** the on-screen buttons are already round and see-through (PUBG's way). The owner's realistic button pictures are a setting ("touch real icons"), off by default.
+
+## 2026-11-01 (night) — Gear levels, syringe, pills, pictures before pickup, steadier run camera (test bed)
+
+The owner, in order:
+- «عند عرض الاسلحه والمعدات قبل التقاتها تظهر بصورتها»: show each thing's picture before it is picked up.
+- «الخوزه والدرع والشنطه يكون من ٣ مستويات»: helmet, vest and backpack in three levels.
+- «حقنه بتزود الدم ... الجرافك ... وصوتها»: a syringe that raises health, shown and heard.
+- «حبوب ... مقويات ... بتزود الطاقه»: pills, boosters that raise energy.
+- «الكامريه اثناء الجري تكون ثابته»: the camera steady while running.
+
+Completed:
+- **The nearby list:** each row shows the thing's picture: the owner's pictures in assets/ui/items, a level's own for the vest, helmet and backpack, and our own model's picture for a gun. The level and a gun's rounds are shown too. The list is now shown with the keyboard and mouse as well, not only on a phone.
+- **Vests and helmets in 3 levels:** each level has its own share of a hit and its own wear (DECISIONS 2026-11-01). The level rides in the pickup and in the snapshot.
+  - Each level has its own model on the ground (GearModel): a soft black vest, an olive carrier, a heavy tan plate carrier; a steel pot, a combat helmet, a ballistic helmet with a visor.
+  - A better one is taken over the one worn, which is left at the feet. A dead player's crate holds them with their levels.
+  - Bots go for a higher level.
+- **Backpacks in 3 levels** (new pickup): small, medium and large models. A bigger one carries more bandages, kits, grenades, syringes and pills.
+- **Syringe** (new pickup, HEAL takes it first): 5 s, up to full health.
+  - In first person: the weapon goes down, the left forearm comes across, the right hand brings up the auto-injector, the safety cap comes off, the needle goes in, the red medicine drains in the window, then it comes out.
+  - Sounds: syringe_cap, then syringe_inject.
+- **Pills** (new pickup, J / the capsule button): 2 s, at any health.
+  - +40 energy, shown as an orange bar under the health. The energy heals slowly, and above 60 the run is 6% faster.
+  - In first person: the bottle is shaken, the cap pops, the bottle is tipped to the mouth. Sounds: pills_shake, then pills_swallow.
+- **Backpack screen and weapon bar:** the backpack screen lists syringes and pills (they can be dropped) and the gear worn with its level. The weapon bar shows the syringe and pill counts with their pictures.
+- **Camera:** the eye's bob is smaller running than walking, and least sprinting; the sprint's wider view is halved (DECISIONS).
+
+Files:
+- New:
+  - scenes/range/gear_model.gd
+  - scenes/range/med_view.gd
+  - tools/item_pictures.gd
+  - tools/med_shot.gd (`--wow-med-shots=<dir>`)
+  - tools/audio/make_med_sounds.py
+  - assets/ui/items/item_pills.png
+  - assets/audio/world/{syringe_cap,syringe_inject,pills_shake,pills_swallow}.wav
+- Changed:
+  - core/net/loadout.gd (syringes, pills, boost, pack, max_of, use_time; to_array is 4 longer)
+  - core/net/net_input.gd (BOOST)
+  - core/input_setup.gd (boost: J)
+  - scenes/range/net_player.gd
+  - scenes/range/range.gd
+  - scenes/range/hud_nearby.gd
+  - scenes/range/hud_backpack.gd
+  - scenes/range/hud_weapon_bar.gd
+  - scenes/range/touch_controls.gd
+  - scenes/range/viewmodel.gd
+  - autoload/game_state.gd
+  - localization/strings.csv (+6 keys) and the Unreal string tables (make_data.py)
+- Tests:
+  - tests/unit/test_weapon.gd: test_syringe, test_pills_and_energy, test_backpack_levels
+  - tests/unit/test_hud.gd: test_nearby_pictures
+  - tests/run_op_tests.gd: the vest and helmet checks are now by level
+
+Results (this cloud machine, Godot 4.7.2):
+- Unit: `203 tests, 0 failed assertions`.
+- Net suite: `78 checks, 0 failed`. Op suite: `61 checks, 0 failed`.
+- `--wow-med-shots`:
+  - all seven shots saved;
+  - `MED after the syringe: health 100, syringes 1`;
+  - `MED after the pills: energy 40, pills 2`;
+  - all four med sounds played.
+- The nearby list showed five rows with pictures and levels.
+
+Known defects:
+- The first-person hands are simple shapes, readable but not realistic. Real hands and animations come with Unreal.
+- Loot: guns are 39% of the finds (were 36%); the other kinds share the rest.
+- Not ported to the Unreal rules yet.
+
+Next:
+- Port the gear levels, syringe and pills to the Unreal rules (Wow:: Loadout) with tests.
+- Then the owner's other asks: natural gunshot and spent-case sounds; the overnight tracer round.

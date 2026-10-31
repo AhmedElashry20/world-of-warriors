@@ -539,3 +539,21 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - Chaos vehicles: the 4.27 binary is PhysX, so vehicles are PhysX's or a later step.
 - One code base for both: the code is kept readable by 4.27 and 5.x (unreal/README.md, "First run on the owner's Mac"); the 5.x render settings are kept in a comment.
 - Not compiled here: the first build on the Mac is the test. Its errors come back as logs to fix.
+
+## 2026-11-01 — Gear in three levels, a syringe and pills (the test bed)
+
+- The owner: the helmet, the vest and the backpack "from 3 levels, from the weakest to the strongest"; "if the blood is low, the cure is a syringe that raises it, with its picture and its sound"; "pills, boosters he takes any time, that raise his energy".
+- **Vest and helmet levels:** each level takes a bigger share of a hit and wears more slowly.
+  - Vest: 25 / 35 / 50% off a body hit, worn by 15 / 12 / 9 a hit.
+  - Helmet: 20 / 30 / 45% off a headshot, worn by 30 / 25 / 18.
+  - Level 2 keeps the numbers the vest and helmet had: the vest's 35% of CLAUDE.md.
+  - A higher level is always taken over a lower one, however worn. At the same level, only one in better condition is taken. The one worn is left at the player's feet (PUBG's).
+- **Backpack levels:** a bigger one carries more of each thing (Loadout.PACK_EXTRA); without one the counts are as before.
+- **Finding them:** about 55% of the vests, helmets and backpacks found are level 1, 33% level 2 and 12% level 3.
+- **Syringe:** HEAL takes a syringe first. It takes 5 s and brings the player up to full health (bandages and kits stop at 75). It is the rarest find.
+- **Pills:** BOOST (J, or the capsule button on a phone) takes them at any health, in 2 s. Each one adds 40 energy (0-100, PUBG's boost bar).
+  - The energy runs down at 0.6 a second.
+  - While there is any, it heals 0.5 a second.
+  - Above 60 the run is 6% faster.
+- **Where the rules live:** all of it is the server's, in Loadout and NetPlayer, and is sent to the clients in the snapshot. The numbers sit with the vest's and the bandage's, as constants there; they move to Data Tables in the Unreal port.
+- **Camera while running:** the eye's bob now peaks at a walk (3 cm) and falls to 1.2 cm running and less sprinting. The sprint's wider view is 3.5%, not 7%. The owner: "the camera steady while running"; the eyes keep the view still on a running body, and the weapon in the hands still shows the run.

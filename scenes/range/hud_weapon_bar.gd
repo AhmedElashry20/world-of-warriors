@@ -214,10 +214,20 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(mx - 2.0 * s, y0 + slot.y * 0.5 - 3.0 * s), Vector2(18.0 * s, 6.0 * s)), med)
 	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
 	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7))
+	# Syringes and pills, when carried: their pictures, small, with the count.
+	var sx := mx + 44.0 * s
+	for pair: Array in [[112, l.syringes], [113, l.pills]]:
+		if int(pair[1]) <= 0:
+			continue
+		var file := HudNearby.picture_file(pair[0], 1)
+		if file != "":
+			draw_texture_rect(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false)
+		draw_string(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color.WHITE)
+		sx += 40.0 * s
 	# Healing under way: its seconds over the crosshair, and a bar filling.
 	if l.heal_left > 0.0:
-		var total := Loadout.KIT_TIME if l.heal_kind == "kit" else Loadout.BANDAGE_TIME
-		var text := tr("hud.healing") % ceili(l.heal_left)
+		var total := Loadout.use_time(l.heal_kind)
+		var text := tr("hud.boosting" if l.heal_kind == "pills" else ("hud.injecting" if l.heal_kind == "syringe" else "hud.healing")) % ceili(l.heal_left)
 		var fs := int(17 * s)
 		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		var hp_at := size * 0.5 + Vector2(-ts.x * 0.5, 90.0 * s)
@@ -235,6 +245,9 @@ func _draw() -> void:
 		bars.append([p.armor / 100.0, Color("7f9fb8"), 3.0])
 	if p.helmet > 0.0:
 		bars.append([p.helmet / 100.0, Color("a8a070"), 3.0])
+	# The pills' energy (PUBG's boost bar), orange.
+	if l.boost > 0.0:
+		bars.append([l.boost / Loadout.BOOST_MAX, Color("e8a33a"), 3.0])
 	for b: Array in bars:
 		var h: float = b[2] * s
 		draw_rect(Rect2(x0, hy, hw, h), Color(0, 0, 0, 0.45))
