@@ -6040,3 +6040,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New MOVEMENT checks:** reloading, the body shows it (0.25 of the way at a quarter in); done, back to holding the weapon.
 - **Shot:** `docs/shots/reload_third_person.png` (`tools/action_preview.gd`, the reload swept over four frames). Above, before: the hand on the foregrip throughout. Below: at the pouch with the rifle tipped, up at the well, back.
 - Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 52/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — unreal-start's new textures cost nothing measurable (checked against unreal-prep)
+
+- **The question:** the owner's look-shot run on `unreal-start` (6c95d4b) gave the lane view 80 fps, against 127.3 in the handoff's figures of Oct 30. Was it the other side's new texture sets and asphalt roads?
+- **Measured** back to back, the same command (`--wow-host --wow-bots=0 --wow-map=riyadh --wow-look-shots=...,mac`, Medium, 1280x720), `unreal-prep` (4d9eb84, a separate worktree) and `unreal-start` (6c95d4b, the owner's checkout), two rounds each, the owner's `settings.cfg` restored after each; the machine's load average 4.5-7:
+
+  | View | unreal-prep (1st / 2nd) | unreal-start (1st / 2nd) |
+  | --- | --- | --- |
+  | street | 54.7 / 52.7 | 54.0 / 55.0 |
+  | back | 71.3 / 70.3 | 69.3 / 71.7 |
+  | lane | 83.3 / 98.3 | 110.3 / 86.0 |
+  | wall | 71.7 / 67.0 | 74.3 / 71.7 |
+  | door | 53.0 / 52.7 | 55.7 / 56.0 |
+  | cover | 45.3 / 45.3 | 45.3 / 46.3 |
+
+- **Result:** no difference between the branches beyond the noise. The lane view swings 83-110 within one build with the machine's load. The 127.3 of Oct 30 was taken on a quieter machine.
+- **Still on unreal-start:** its unit test `test_every_2k_file_has_a_phone_copy` fails: the five new texture sets have no 1K copies for the phones (the other side's files; told to the owner).
