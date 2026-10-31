@@ -5993,3 +5993,11 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Seen once:** two voice checks failed in one NET run ("voice to everyone: B hears A ... ([])") with the machine's load average at 7-8; the next two runs passed 78/78. Logged as intermittent under load, with the others.
 - **No still shot:** a tracer lasts a few frames; the check above is the before/after.
 - Tests: unit 183/0, OP 57/0, NET 78/0 (one new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A far shot is heard late, by the speed of sound
+
+- **Before:** another's shot was heard the instant its flash was seen, however far: the "far" recording past 45 m, muffled behind walls, filtered by distance (Godot's own), but never late.
+- **`RangeFx.gunshot`:** beyond `SOUND_DELAY_FROM` (25 m) the sound plays `sound_delay` = distance / 343 m/s later. A shot 200 m off is seen 0.58 s before it is heard, after its bullet's crack goes by, as PUBG's. One's own shots are at once.
+- **New unit test** `test_sound_delay`: 10 m at once, 200 m 0.58 s, 400 m over a second.
+- **No still shot:** it is sound.
+- Tests: unit 184/0 (one new), OP 57/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

@@ -100,3 +100,10 @@ func test_radio_sounds() -> void:
 	for name in ["radio_in", "radio_out"]:
 		var s: AudioStream = sounds.get(name)
 		check(s != null and s.get_length() > 0.1 and s.get_length() < 0.6, "%s loaded, short (%.2f s)" % [name, s.get_length() if s else 0.0])
+
+
+## A far shot is heard late, by the speed of sound (PUBG's): none near, 0.58 s at 200 m.
+func test_sound_delay() -> void:
+	check_eq(RangeFx.sound_delay(10.0), 0.0, "10 m off: at once")
+	check_near(RangeFx.sound_delay(200.0), 200.0 / 343.0, "200 m off: %.2f s late" % RangeFx.sound_delay(200.0), 0.001)
+	check(RangeFx.sound_delay(400.0) > 1.1, "400 m off: over a second (%.2f s)" % RangeFx.sound_delay(400.0))
