@@ -496,3 +496,14 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **Clear:** raiders are spawned at the place and hold it. Only the player who was asked counts their kills. If they are gone (a restart, a logout, someone else killed them), the ones still to bring down come back. If the server's raider cap is full, the server tries again a second later rather than failing.
 - **Language:** the person answers in the language of the player's line (Arabic letters mean Arabic).
 - **Trial stand-in:** `WOW_LIVING_DEV=1` makes the backend use one for trying the mode without a model. It never pays more than the real caps, because its proposals go through the same checks.
+
+## 2026-10-31 — The Living World's people speak with cloud voices
+
+- **The owner's choice:** real cloud voices («أصوات سحابية واقعية»), rather than the device's voice (Unreal's experimental TextToSpeech plugin has no language or voice choice) or no voice.
+- **Speech to text:** the device's own dictation into the talk window (Win+H, a phone keyboard's microphone): free, with Arabic, nothing to build.
+- **Text to speech, on the backend, one service at a time:**
+  - Google Cloud Text-to-Speech (Chirp 3 HD: 30 Arabic voices, $30 a million characters, a million a month free);
+  - ElevenLabs (Saudi, Egyptian and Gulf voices, the most natural, dearer).
+  - Built for both; the owner picks one with his own account.
+- **Each line is spoken once and kept** (schema 16), so a repeated line is free.
+- **On the way to the player, IMA ADPCM** (a quarter of the size, a few lines of code at each end, tested across Python and C++), one small part a tick, so neither the RPC size limit nor the reliable buffer is reached.

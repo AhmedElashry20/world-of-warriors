@@ -316,6 +316,11 @@ void UWowSoundSubsystem::Burst(int32 Kind, const FVector& Where)
 	}
 }
 
+USoundAttenuation* UWowSoundSubsystem::NearFade() const
+{
+	return Set ? Set->NearAttenuation.Get() : nullptr;
+}
+
 void UWowSoundSubsystem::Play(const FString& Key, const FVector& At, double VolumeDb, float Pitch, bool bLoud, double DelaySeconds)
 {
 	const FName Name(*Key);

@@ -6,9 +6,11 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
+#include "Rules/WowVoice.h"
 
 #include "WowPlayerController.generated.h"
 
+class UAudioComponent;
 class UInputAction;
 class UInputMappingContext;
 
@@ -97,6 +99,10 @@ public:
 	// answered); `Say`: their words, or a string key when `bCanned`; a mission card when `bCard`.
 	UFUNCTION(Client, Reliable)
 	void ClientLivingReply(FName Npc, const FString& Say, bool bCanned, const FString& Error, const FWowTalkCard& Card, bool bCard);
+	// Server: a part of person `Npc`'s spoken line `Line` (a WVA1 stream cut in parts); once whole,
+	// it is decoded and played at the person.
+	UFUNCTION(Client, Reliable)
+	void ClientLivingVoice(FName Npc, int32 Line, int32 Part, int32 Parts, const TArray<uint8>& Bytes);
 	bool IsTalkOpen() const { return !TalkWith.IsNone(); }
 	FName TalkNpc() const { return TalkWith; }
 	const TArray<FWowTalkLine>& TalkLines() const { return Talk; }
@@ -173,5 +179,9 @@ private:
 	bool bTalkWaiting = false;
 	TOptional<FWowTalkCard> Offer;
 	static constexpr int32 TalkKeep = 12;  // lines kept on screen
+	Wow::Voice::Gather VoiceParts;
+	int32 VoiceLineDone = 0;  // the last spoken line played
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> VoicePlaying;
 	void UiMode(bool bUi);
 };

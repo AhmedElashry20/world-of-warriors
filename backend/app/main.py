@@ -15,6 +15,8 @@ mechanical). Secrets come from the environment only:
                          talking answers living.npc_busy); WOW_LLM_MODEL, WOW_LLM_TIMEOUT;
                          WOW_LIVING_DEV=1 without a key: a stand-in that never calls a model
                          (for trying the mode; never in production)
+    WOW_TTS_PROVIDER     the Living World's voices: "google" or "elevenlabs" (optional: without
+    WOW_TTS_KEY          them the people only write); WOW_TTS_TIMEOUT
 Run: uvicorn backend.app.main:app --host 0.0.0.0 --port 8080 (behind HTTPS termination).
 """
 
@@ -32,10 +34,10 @@ from typing import Callable
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from . import living, rules
+from . import living, rules, voice
 from .db import Conflict, Database, PsqlDatabase
 
 MAX_BODY = 64 * 1024
@@ -110,7 +112,7 @@ def _facts(v: object) -> dict | None:
 
 def create_app(db: Database, service_token: str, admin_token: str = "",
                limit: RateLimit | None = None, talker: "living.Talker | None" = None,
-               world: "living.World | None" = None) -> Starlette:
+               world: "living.World | None" = None, speaker: "voice.Speaker | None" = None) -> Starlette:
     if len(service_token) < MIN_TOKEN or (admin_token and len(admin_token) < MIN_TOKEN):
         raise ValueError("tokens must be at least 32 characters")
     limiter = limit or RateLimit(rate=200.0, burst=400)
@@ -432,9 +434,41 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
                 mission = turn.mission
         if turn.memory:
             db.living_remember(cid, npc_id, turn.memory)
+        # The person's words, to be spoken (the recording is made when the game server asks for it).
+        line = None
+        voice_name = voice.voice_for(npc, speaker.name, lang) if speaker and not turn.canned else ""
+        if voice_name:
+            line = voice.line_id(speaker.name, voice_name, lang, turn.say)
+            db.voice_want(line, speaker.name, voice_name, lang, turn.say)
         # (The player's own words are not kept: only the person's short memory.)
         db.audit(actor, "living:talk", turn.note or "ok", {"character": cid, "npc": npc_id, "mission": mission["id"] if mission else None})
-        return JSONResponse({"say": turn.say, "canned": turn.canned, "mission": mission, "used": spent["used"], "limit": spent["limit"]})
+        return JSONResponse({"say": turn.say, "canned": turn.canned, "mission": mission, "used": spent["used"], "limit": spent["limit"],
+                             "voice": line})
+
+    @guarded("service")
+    def living_voice(request: Request, _: None) -> Response:
+        # A line's recording (IMA ADPCM, "WVA1"): made by the text-to-speech service the first time,
+        # then kept. Only lines the backend itself noted when they were said can be asked for.
+        lid = request.path_params["vid"]
+        if not re.fullmatch(r"[0-9a-f]{40}", lid):
+            return _error(404, "not_found")
+        row = db.voice_get(lid)
+        if row is None:
+            return _error(404, "not_found")
+        if row.get("audio"):
+            data = bytes.fromhex(row["audio"])
+        else:
+            if speaker is None or speaker.name != row["provider"]:
+                return _error(503, "living.voice_off")
+            try:
+                data = voice.pack(speaker.speak(row["line"], row["voice"], row["lang"]))
+            except voice.VoiceError as e:
+                db.audit("service", "living:voice", "failed", {"id": lid, "error": str(e)[:80]})
+                return _error(503, "living.voice_off")
+            if len(data) > 2_000_000:
+                return _error(503, "living.voice_off")
+            db.voice_put(lid, data)
+        return Response(data, media_type="application/octet-stream", headers={"x-wow-codec": "ima-adpcm-wva1"})
 
     @guarded("service")
     def living_mission(request: Request, body: dict) -> JSONResponse:
@@ -477,6 +511,7 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/accounts/{aid}", get_account, methods=["GET"]),
         Route("/v1/living/talk", living_talk, methods=["POST"]),
         Route("/v1/living/missions/{mid}", living_mission, methods=["POST"]),
+        Route("/v1/living/voice/{vid}", living_voice, methods=["GET"]),
     ]
     if admin_token:
         routes.append(Route("/v1/admin/players/{pid}/ban", ban, methods=["POST"]))
@@ -500,7 +535,7 @@ def _from_environment() -> Starlette:
         # Trying the Living World without a model (never in production: see living.DevTalker).
         talker = living.DevTalker(world)
     return create_app(db, os.environ.get("WOW_SERVICE_TOKEN", ""), os.environ.get("WOW_ADMIN_TOKEN", ""),
-                      talker=talker, world=world)
+                      talker=talker, world=world, speaker=voice.from_environment())
 
 
 def __getattr__(name: str):

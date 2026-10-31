@@ -213,3 +213,9 @@ The phones' 1K copies of these five sets are the 2K files halved (Lanczos, JPEG 
 2026-10-31 (CC0 allows it); the unit test `test_every_2k_file_has_a_phone_copy` needs them.
 
 The same files serve the Unreal project later (CC0 imports into any engine).
+
+## Generated at run time (not in the repository)
+
+| What | Made by | Terms |
+| --- | --- | --- |
+| The Living World's spoken lines (`living_voice`, schema 16) | The owner's text-to-speech service account (Google Cloud Text-to-Speech or ElevenLabs), from the people's own lines | The service's terms for the owner's account. ElevenLabs voices from its library: check each voice's commercial-use terms before choosing it. |

@@ -626,6 +626,7 @@ void UWowBackendSubsystem::LivingTalk(const FString& CharacterId, const FString&
 		J->TryGetBoolField(TEXT("canned"), Out.bCanned);
 		J->TryGetNumberField(TEXT("used"), Out.Used);
 		J->TryGetNumberField(TEXT("limit"), Out.Limit);
+		J->TryGetStringField(TEXT("voice"), Out.Voice);
 		const TSharedPtr<FJsonObject>* M = nullptr;
 		if (J->TryGetObjectField(TEXT("mission"), M) && M && M->IsValid())
 		{
@@ -664,6 +665,31 @@ void UWowBackendSubsystem::LivingTalk(const FString& CharacterId, const FString&
 			{
 				Out.Card = C;
 			}
+		}
+		Done.ExecuteIfBound(Out);
+	});
+	R->ProcessRequest();
+}
+
+void UWowBackendSubsystem::LivingVoice(const FString& LineId, FWowVoiceLoaded Done)
+{
+	bool bHex = LineId.Len() == 40;
+	for (const TCHAR Ch : LineId)
+	{
+		bHex = bHex && ((Ch >= '0' && Ch <= '9') || (Ch >= 'a' && Ch <= 'f'));
+	}
+	if (!IsEnabled() || !bHex)
+	{
+		Done.ExecuteIfBound(TOptional<TArray<uint8>>());
+		return;
+	}
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> R = Request(TEXT("GET"), TEXT("/living/voice/") + LineId);
+	R->SetTimeout(25.f);  // (the first time, the service speaks it)
+	R->OnProcessRequestComplete().BindLambda([Done](FHttpRequestPtr, FHttpResponsePtr Reply, bool bReplied) {
+		TOptional<TArray<uint8>> Out;
+		if (bReplied && Reply.IsValid() && Reply->GetResponseCode() == 200 && Reply->GetContent().Num() <= 2000000)
+		{
+			Out = Reply->GetContent();
 		}
 		Done.ExecuteIfBound(Out);
 	});

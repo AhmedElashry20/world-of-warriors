@@ -98,6 +98,34 @@ The model sees the caps (tuning: `data/living/tuning.json`). The server still:
   - `POST /v1/admin/players/{pid}/entitlements`
 - `data/living/npcs.json`, `data/living/tuning.json`; strings `living.*` in `localization/strings.csv`.
 
+## Voices (2026-10-31)
+
+The owner chose real cloud voices: a natural Arabic voice, different for each person.
+
+- **Typing by voice:** the device's own dictation, free, with Arabic, into the talk window: Win+H on Windows, the microphone key on a phone's keyboard. Nothing to build for it.
+- **The person speaks:** the backend has their line spoken by a text-to-speech service once and keeps the recording. The same line in the same voice is never paid for twice. The services are set in the environment:
+  - `WOW_TTS_PROVIDER` = `google` (Cloud Text-to-Speech) or `elevenlabs`;
+  - `WOW_TTS_KEY`;
+  - `WOW_TTS_TIMEOUT`.
+
+  Without them the people only write.
+- **The voices** are data: `data/living/npcs.json` `voices`.
+  - Google: per language, for example `ar-XA-Chirp3-HD-Charon` / `en-US-Chirp3-HD-Charon` (Saeed), `-Iapetus` (Mansour), `-Fenrir` (Dhafer). Google lists 30 Arabic Chirp 3 HD voices.
+  - ElevenLabs: a voice id from the owner's voice library, empty until chosen. It has Saudi, Egyptian and Gulf voices, the most natural, and the dearest.
+- **The path:**
+  1. The talk reply carries a line id.
+  2. The game server asks `GET /v1/living/voice/{id}`. The first time, the backend has it spoken at 16 kHz and packs it as IMA ADPCM, a quarter of 16-bit PCM (`backend/app/adpcm.py`, stream "WVA1").
+  3. The game server sends it to the player alone, one part of 1,536 bytes a tick. An RPC's array may hold 2,048, and a burst would fill the reliable buffer.
+  4. The player's machine puts the parts in order (`Wow::Voice::Gather`), decodes them (`Wow::Voice::Decode`, tested against a file the backend made), and plays the line at the person, fading like any near sound.
+- **Privacy:** only the person's words go to the voice service, never the player's.
+- **Cost** at Google's Chirp 3 HD price ($30 a million characters, the first million a month free): a reply is about 150 characters, so 60 lines a day by one player is at most about 9,000 characters, about 27 cents. Repeated lines are free.
+- **What the owner does:**
+  1. make an account with Google Cloud (enable Text-to-Speech, make an API key restricted to it) or with ElevenLabs (choose a voice per person and put its id in `npcs.json`);
+  2. put the key in the server's environment, never in the game;
+  3. run `python3 backend/db/migrate.py` (schema 16).
+
+  Making accounts and entering keys is the owner's to do.
+
 ## In the game (Unreal, 2026-10-31; not compiled yet)
 
 - **The person:** `AWowLivingNpc` (World/WowLivingNpc.*), placed in a Life level with `Npc` (the backend id) and `Home` (a job point). Use (F) near them opens the talk window.
@@ -129,7 +157,7 @@ The model sees the caps (tuning: `data/living/tuning.json`). The server still:
 1. The Unreal code has not been compiled (no Unreal here). Its first build on the Mac is the test. An independent review found compile errors and logic mistakes, all fixed before the commit.
 2. No talk window in the Godot test bed: the test bed has no backend connection.
 3. A real model call has not been made from here. The owner needs `WOW_LLM_API_KEY` in the server's environment, never in the client.
-4. Voice (speech to text and text to speech, Arabic) is a later step.
+4. The voices have not been heard yet: no service key here. The services' answers are read as documented (Google's WAV header; ElevenLabs' raw 16-bit PCM, with a WAV header also understood).
 5. Store purchases and receipt checks: a blocker until the stores are set up.
 6. A retried talk request is counted again. Its reply is not cached by request id yet.
 7. There is no button to give up a running mission; it fails at its deadline.

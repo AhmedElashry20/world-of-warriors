@@ -7016,3 +7016,25 @@ Unreal code not compiled.
   1. build the project;
   2. place an `AWowLivingNpc` (`Npc` trader_saeed, `Home` village) in the Life level;
   3. run the backend with `WOW_LIVING_DEV=1` (or a real key) and grant yourself `living_world` with the admin route.
+
+### 2026-10-31 (evening) — The Living World's people speak (cloud voices)
+
+- **Backend:**
+  - `backend/app/voice.py`: Google Cloud Text-to-Speech and ElevenLabs, from `WOW_TTS_PROVIDER` / `WOW_TTS_KEY`; a WAV's data chunk read past other chunks.
+  - `backend/app/adpcm.py`: IMA ADPCM, stream "WVA1"; the first step fits the opening, so a line does not start muffled (the test caught that).
+  - Schema 16 `living_voice` (each line once, by a hash of service, voice, language and text).
+  - The talk reply's `voice`; `GET /v1/living/voice/{id}`.
+  - The psql adapter passes a recording in the script (`\set`), not the command line (Linux caps an argument at 128 KB; tested with a 12 s line).
+  - Voices per person in `npcs.json`.
+- **Rules** (tested): `Wow::Voice::Decode` against `unreal/RulesTests/data/voice_fixture.wva`, made by the backend's encoder and kept equal by a backend test; `Wow::Voice::Gather`.
+- **Unreal** (not compiled):
+  - `UWowBackendSubsystem::LivingVoice`;
+  - the Life mode sends a line's parts one a tick (`StepVoices`, 1,536 bytes, at most 400 KB, a newer line replacing an older);
+  - `AWowPlayerController::ClientLivingVoice` gathers, decodes, and plays at the person with the near fade, stopped when it ends; an older line arriving late is dropped.
+  - `UWowSoundSubsystem::NearFade`.
+- **Review:** an independent review found two runtime faults that would have stopped most lines: parts past `net.MaxRepArraySize` (2,048), and all parts in one frame (the reliable buffer). Also no fade, the wave never ending, a late older line, and the buffer kept. All fixed.
+- **Run:**
+  - `pytest backend/tests`: `67 passed`;
+  - rules `217 tests, 13999 checks, 0 failed` (g++ -Werror, clang, ASan+UBSan);
+  - generators up to date.
+- **Owner:** a Google Cloud or ElevenLabs account and key in the server's environment; migration 016.

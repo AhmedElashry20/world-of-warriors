@@ -209,6 +209,12 @@ private:
 		TOptional<Wow::Living::Card> LivingOffer;
 		double LivingLineAt = -100.0;
 		bool bLivingWaiting = false;
+		int32 LivingVoiceLine = 0;  // the spoken lines sent (the player puts each one's parts together)
+		// The spoken line on its way to the player: its parts, the next to send, the person, the line.
+		TArray<TArray<uint8>> VoiceOut;
+		int32 VoiceNext = 0;
+		FName VoiceNpc;
+		int32 VoiceOutLine = 0;
 		// The body's state, kept through a logout (not a death: the evacuated are looked after).
 		bool bVitals = false;
 		double Health = 0.0;
@@ -277,6 +283,11 @@ private:
 	AWowPlayerController* PlayerOf(const FString& Key) const;
 	void PublishLiving(const FString& Key);
 	void StepLiving();
+	// A spoken line goes to its player a part a tick (an RPC's array may hold 2048 bytes, and a
+	// burst would fill the channel's reliable buffer and drop the connection).
+	void StepVoices();
+	static constexpr int32 VoicePartBytes = 1536;
+	static constexpr int32 VoiceMaxBytes = 400000;
 	// 1: its raiders are out; 0: none could be spawned now (the cap: try again); -1: no such place.
 	int32 StartClear(const FString& Key, const Wow::Living::Card& Card);
 	void EndClear(const FString& Key);

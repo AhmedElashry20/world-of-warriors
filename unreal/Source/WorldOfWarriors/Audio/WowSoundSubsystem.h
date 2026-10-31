@@ -41,6 +41,10 @@ public:
 	// The held weapon's handling, heard by its holder only (Wow::Sound::Handling).
 	void Handling(const std::vector<Wow::Sound::Cue>& Cues);
 
+	// How a near sound fades with distance (the sound set's; null when none is set): a person's
+	// spoken line uses it too.
+	USoundAttenuation* NearFade() const;
+
 	// Times each key was played (diagnostics, tests).
 	const TMap<FName, int32>& Played() const { return Counts; }
 

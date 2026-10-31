@@ -80,8 +80,12 @@ struct FWowLivingReply
 	TOptional<Wow::Living::Card> Card;  // a mission the backend accepted from the conversation
 	int32 Used = 0;
 	int32 Limit = 0;
+	// The line's recording to ask for (LivingVoice), when the people are voiced (empty: not).
+	FString Voice;
 };
 DECLARE_DELEGATE_OneParam(FWowLivingTalked, const FWowLivingReply&);
+// A spoken line as the backend sends it (a WVA1 stream: Wow::Voice::Decode); unset: none.
+DECLARE_DELEGATE_OneParam(FWowVoiceLoaded, const TOptional<TArray<uint8>>&);
 
 // How a queued entry ended.
 enum class EWowSettled : uint8
@@ -186,6 +190,8 @@ public:
 	// A mission from a conversation: "accepted", "done" (the backend pays its money and experience,
 	// once) or "failed"; sent until the backend has it, in the character's money lane (in order).
 	bool QueueLivingState(const FString& MissionId, const FString& CharacterId, const FString& State);
+	// A person's line spoken (made by the backend's text-to-speech service the first time, then kept).
+	void LivingVoice(const FString& LineId, FWowVoiceLoaded Done);
 
 	void LoadCharacter(const FString& CharacterId, FWowCharacterLoaded Done);
 	// Saves attributes, skills and the free points left over `Version` (spending points; level and

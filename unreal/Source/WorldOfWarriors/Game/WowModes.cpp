@@ -2305,6 +2305,7 @@ void AWowLifeGameMode::TickPlay(float DeltaSeconds)
 	TopUpPurses();
 	StepEscorts(DeltaSeconds);
 	StepLiving();
+	StepVoices();
 	// Bodies left behind whose time is up.
 	const double Now = GetWorld()->GetTimeSeconds();
 	TArray<FString> Done;
@@ -2592,6 +2593,29 @@ void AWowLifeGameMode::LivingSay(AWowPlayerController* PC, FName Npc, const FStr
 				bCard = true;
 			}
 			To->ClientLivingReply(Npc, R.Say, R.bCanned, R.Error, Card, bCard);
+			// The line spoken (when the people are voiced): fetched, then passed to the player in parts.
+			UWowBackendSubsystem* Voices = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWowBackendSubsystem>() : nullptr;
+			if (Voices && !R.Voice.IsEmpty() && Keep)
+			{
+				const int32 Spoken = ++Keep->LivingVoiceLine;
+				Voices->LivingVoice(R.Voice, FWowVoiceLoaded::CreateWeakLambda(this, [this, Key, Npc, Spoken](const TOptional<TArray<uint8>>& Audio) {
+					FKeep* Hear = Kept.Find(Key);
+					// (A newer line said meanwhile: this one is not sent.)
+					if (!Audio.IsSet() || Audio->Num() == 0 || Audio->Num() > VoiceMaxBytes || !Hear || Spoken != Hear->LivingVoiceLine)
+					{
+						return;  // the people only write this time
+					}
+					const TArray<uint8>& All = Audio.GetValue();
+					Hear->VoiceOut.Reset();
+					for (int32 From = 0; From < All.Num(); From += VoicePartBytes)
+					{
+						Hear->VoiceOut.Emplace(All.GetData() + From, FMath::Min(VoicePartBytes, All.Num() - From));
+					}
+					Hear->VoiceNext = 0;
+					Hear->VoiceNpc = Npc;
+					Hear->VoiceOutLine = Spoken;
+				}));
+			}
 		}));
 }
 
@@ -2856,6 +2880,31 @@ void AWowLifeGameMode::EndClear(const FString& Key)
 		if (It.Value() == Key)
 		{
 			It.RemoveCurrent();
+		}
+	}
+}
+
+void AWowLifeGameMode::StepVoices()
+{
+	for (TPair<FString, FKeep>& Pair : Kept)
+	{
+		FKeep& K = Pair.Value;
+		if (K.VoiceNext >= K.VoiceOut.Num())
+		{
+			continue;
+		}
+		AWowPlayerController* Hearer = PlayerOf(Pair.Key);
+		if (!Hearer)
+		{
+			K.VoiceOut.Reset();  // gone: the line with it
+			K.VoiceNext = 0;
+			continue;
+		}
+		Hearer->ClientLivingVoice(K.VoiceNpc, K.VoiceOutLine, K.VoiceNext, K.VoiceOut.Num(), K.VoiceOut[K.VoiceNext]);
+		if (++K.VoiceNext >= K.VoiceOut.Num())
+		{
+			K.VoiceOut.Reset();
+			K.VoiceNext = 0;
 		}
 	}
 }

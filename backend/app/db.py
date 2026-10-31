@@ -45,6 +45,9 @@ class Database(Protocol):
     def living_remember(self, character_id: str, npc: str, summary: str) -> None: ...
     def living_offer(self, mission: dict, character_id: str, max_open: int, actor: str) -> dict: ...
     def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict: ...
+    def voice_want(self, line_id: str, provider: str, voice: str, lang: str, line: str) -> None: ...
+    def voice_get(self, line_id: str) -> dict | None: ...
+    def voice_put(self, line_id: str, audio: bytes) -> None: ...
 
 
 # Each statement is a psql script; values arrive as psql variables only.
@@ -106,6 +109,10 @@ _SQL = {
     "living_offer": "SELECT wow_living_offer(:'id', (:'character')::uuid, :'npc', (:'spec')::jsonb, (:'money')::bigint, "
                     "(:'xp')::double precision, (:'max_open')::integer, :'actor');",
     "living_finish": "SELECT wow_living_finish(:'id', (:'character')::uuid, :'state', :'actor');",
+    "voice_want": "SELECT wow_living_voice_want(:'id', :'provider', :'voice', :'lang', :'line');",
+    "voice_get": "SELECT json_build_object('provider', provider, 'voice', voice, 'lang', lang, 'line', line, "
+                 "'audio', encode(audio, 'hex')) FROM living_voice WHERE id = :'id';",
+    "voice_put": "SELECT wow_living_voice_put(:'id', decode(:'audio', 'hex'));",
     "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
 }
 
@@ -224,6 +231,24 @@ class PsqlDatabase:
 
     def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict:
         return json.loads(self._run("living_finish", id=mission_id, character=character_id, state=state, actor=actor)[0])
+
+    def voice_want(self, line_id: str, provider: str, voice: str, lang: str, line: str) -> None:
+        self._run("voice_want", id=line_id, provider=provider, voice=voice, lang=lang, line=line)
+
+    def voice_get(self, line_id: str) -> dict | None:
+        rows = self._run("voice_get", id=line_id)
+        return json.loads(rows[0]) if rows else None
+
+    def voice_put(self, line_id: str, audio: bytes) -> None:
+        # A recording runs to hundreds of KB as hex, past what one command-line argument may hold
+        # (128 KB on Linux): it goes in the script as a psql \set instead. Hex digits only, so
+        # nothing in it can be read as anything but the value.
+        text = audio.hex()
+        args = [self.psql, self.url, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-v", f"id={line_id}"]
+        script = "\\set audio " + text + "\n" + _SQL["voice_put"]
+        out = subprocess.run(args, input=script, capture_output=True, text=True, check=False)
+        if out.returncode != 0:
+            raise RuntimeError(out.stderr.strip())
 
 
 class PsycopgDatabase:
@@ -347,3 +372,13 @@ class PsycopgDatabase:
 
     def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict:
         return self._json("living_finish", id=mission_id, character=character_id, state=state, actor=actor)
+
+    def voice_want(self, line_id: str, provider: str, voice: str, lang: str, line: str) -> None:
+        self._one(_SQL["voice_want"], self._p(id=line_id, provider=provider, voice=voice, lang=lang, line=line))
+
+    def voice_get(self, line_id: str) -> dict | None:
+        row = self._one(_SQL["voice_get"], self._p(id=line_id))
+        return row if isinstance(row, dict) or row is None else json.loads(row)
+
+    def voice_put(self, line_id: str, audio: bytes) -> None:
+        self._one(_SQL["voice_put"], self._p(id=line_id, audio=audio.hex()))

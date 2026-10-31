@@ -16,6 +16,10 @@
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 #include "World/WowLivingNpc.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "TimerManager.h"
 
 AWowPlayerController::AWowPlayerController()
 {
@@ -270,6 +274,57 @@ void AWowPlayerController::ClientLivingReply_Implementation(FName Npc, const FSt
 	{
 		Offer = Card;
 	}
+}
+
+void AWowPlayerController::ClientLivingVoice_Implementation(FName Npc, int32 Line, int32 Part, int32 Parts, const TArray<uint8>& Bytes)
+{
+	// (An older line arriving after a newer one has played: dropped.)
+	if (Line <= VoiceLineDone || !VoiceParts.Add(Line, Part, Parts, Bytes.GetData(), static_cast<std::size_t>(Bytes.Num())))
+	{
+		return;  // more to come (or a broken line: dropped)
+	}
+	VoiceLineDone = Line;
+	int Rate = 0;
+	std::vector<std::int16_t> Samples;
+	const std::vector<std::uint8_t>& Whole = VoiceParts.Bytes();
+	const bool bDecoded = Wow::Voice::Decode(Whole.data(), Whole.size(), Rate, Samples);
+	VoiceParts.Reset();
+	if (!bDecoded || Samples.empty())
+	{
+		return;
+	}
+	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);
+	Wave->SetSampleRate(Rate);
+	Wave->NumChannels = 1;
+	Wave->Duration = static_cast<float>(Samples.size()) / static_cast<float>(Rate);
+	Wave->SoundGroup = SOUNDGROUP_Voice;
+	Wave->bLooping = false;
+	Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.data()), static_cast<int32>(Samples.size() * sizeof(std::int16_t)));
+	// One line at a time: the last one stops.
+	if (IsValid(VoicePlaying))
+	{
+		VoicePlaying->Stop();
+	}
+	// From the person (heard where they stand, fading like any near sound), else as a plain sound.
+	const UWowSoundSubsystem* Sounds = GetWorld() ? GetWorld()->GetSubsystem<UWowSoundSubsystem>() : nullptr;
+	if (const AWowLivingNpc* Person = AWowLivingNpc::Find(GetWorld(), Npc))
+	{
+		VoicePlaying = UGameplayStatics::SpawnSoundAtLocation(this, Wave, Person->GetActorLocation() + FVector(0.0, 0.0, 160.0), FRotator::ZeroRotator,
+			1.f, 1.f, 0.f, Sounds ? Sounds->NearFade() : nullptr);
+	}
+	else
+	{
+		VoicePlaying = UGameplayStatics::SpawnSound2D(this, Wave);
+	}
+	// A procedural wave plays silence once its queue is spent: stopped when the line is over.
+	TWeakObjectPtr<UAudioComponent> Playing = VoicePlaying;
+	FTimerHandle Stop;
+	GetWorldTimerManager().SetTimer(Stop, FTimerDelegate::CreateWeakLambda(this, [Playing]() {
+		if (UAudioComponent* C = Playing.Get())
+		{
+			C->Stop();
+		}
+	}), Wave->Duration + 0.2f, false);
 }
 
 void AWowPlayerController::ServerLivingSay_Implementation(FName Npc, const FString& Text)
