@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures of the Life world (the test bed's open world) from fixed points, without playing it
 ## through (autoplay takes minutes on a slow machine):
-##   Godot --path . --resolution 1280x720 --script res://tools/life_shots.gd -- --wow-save-dir=<tmp> --wow-shots=<dir> [--wow-hour=17.5]
+##   Godot --path . --resolution 1280x720 --script res://tools/life_shots.gd -- --wow-save-dir=<tmp> --wow-shots=<dir> [--wow-hour=17.5] [--wow-nvg]
 ## A new character is made (saved under --wow-save-dir, never the player's own saves); the HUD is
 ## hidden; each view is a camera of its own: camp, village street, village well, oasis, training
 ## ground, open desert rocks.
@@ -17,6 +17,7 @@ const VIEWS := [
 
 var _dir := ""
 var _hour := 9.5
+var _nvg := false  # (--wow-nvg: the goggles carried and worn)
 var _frame := 0
 var _step := 0
 var _cam: Camera3D
@@ -26,6 +27,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wow-shots="):
 			_dir = a.get_slice("=", 1)
+		elif a == "--wow-nvg":
+			_nvg = true
 		elif a.begins_with("--wow-hour="):
 			_hour = float(a.get_slice("=", 1))
 	DirAccess.make_dir_recursive_absolute(_dir)
@@ -47,6 +50,9 @@ func _process(_dt: float) -> bool:
 		var world := current_scene
 		if world.get("hud"):
 			world.hud.visible = false
+		if _nvg:
+			gs.character.supplies["item.nvg"] = 1
+			world.call("set_night_vision", true)
 		_cam = Camera3D.new()
 		_cam.far = 900.0
 		world.add_child(_cam)

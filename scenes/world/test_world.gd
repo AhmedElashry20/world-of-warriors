@@ -38,6 +38,7 @@ var _palm_sways: Array = []
 var _flag_pivot: Node3D
 var _dust: CPUParticles3D
 var _daylight := 1.0
+var night_vision: NightVisionView
 
 
 func _ready() -> void:
@@ -63,6 +64,8 @@ func _ready() -> void:
 	add_child(player)
 	player.restore(GameState.world_state)
 
+	night_vision = NightVisionView.new()
+	add_child(night_vision)
 	hud = HUD.new()
 	add_child(hud)
 	hud.bind(player)
@@ -217,15 +220,42 @@ func _build_fade() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("night_vision") and not get_tree().paused:
+		set_night_vision(not night_vision.visible)
+		get_viewport().set_input_as_handled()
+		return
 	# Clicking the game view recaptures the mouse after it was released (e.g. alt-tab).
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not get_tree().paused:
 		if not GameState.cli.has("no-capture"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Puts the goggles on or off (only when carried; NightVision). Off by themselves when gone.
+func set_night_vision(on: bool) -> void:
+	if on and not NightVision.owns(GameState.character):
+		GameState.notify(tr("toast.nvg_none"))
+		return
+	if on == night_vision.visible:
+		return
+	night_vision.visible = on
+	GameState.notify(tr("toast.nvg_on" if on else "toast.nvg_off"))
+
+
+func _update_night_vision() -> void:
+	if not night_vision.visible:
+		return
+	if not NightVision.owns(GameState.character):
+		set_night_vision(false)
+		return
+	# The scene's light: the moon's at night, rising to daylight with the sun.
+	var cfg := GameState.config
+	night_vision.apply(NightVision.look(lerpf(cfg.sun_night_light, 1.0, _daylight), cfg))
+
+
 func _process(dt: float) -> void:
 	_update_sky(dt)
 	_update_wind_visuals()
+	_update_night_vision()
 	_process_touch()
 
 

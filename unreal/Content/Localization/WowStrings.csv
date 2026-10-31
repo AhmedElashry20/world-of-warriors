@@ -761,3 +761,6 @@ prompt.living_arrive,Arrive (mission)
 living.abandon,Give up the mission
 living.abandon_confirm,Press again to give it up (nothing is paid)
 living.err_offline,Living World is not connected here: start the backend and set WOW_BACKEND_URL and WOW_SERVICE_TOKEN.
+toast.nvg_on,Night vision on
+toast.nvg_off,Night vision off
+toast.nvg_none,You have no night-vision goggles

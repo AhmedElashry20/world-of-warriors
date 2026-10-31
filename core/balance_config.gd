@@ -176,3 +176,14 @@ extends Resource
 @export var wind_tailwind_max_bonus: float = 0.06
 ## Extra effort at full strength straight into the wind.
 @export var wind_max_effort: float = 0.6
+
+@export_group("Night vision")
+## The scene's light under the moon (0..1 of daylight): what the goggles lift from (as Unreal's
+## SunNightLight).
+@export var sun_night_light: float = 0.04
+## The goggles (Wow::NightVision in the Unreal rules, the same numbers): the most gain, the light
+## they lift the scene to, the most grain (at the most gain), and the light above which they wash out.
+@export var nvg_gain_max: float = 12.0
+@export var nvg_target_light: float = 0.4
+@export var nvg_grain_max: float = 0.6
+@export var nvg_wash_above: float = 0.35

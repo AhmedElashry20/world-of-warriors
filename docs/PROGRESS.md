@@ -7392,3 +7392,26 @@ Unreal code not compiled.
   - Godot unit `193 tests, 0 failed assertions`;
   - city `258 checks, 0 failed`;
   - net `78 checks, 0 failed`.
+
+### Oct 31 (night) — Night-vision goggles in the Godot test bed
+
+- **Why:** the owner sent a clip of a night raid with goggles (blue-green white-phosphor picture). The goggles existed in the Unreal rules and as an item sold at the camp, but the test bed could not wear them.
+- **Rules port:**
+  - `NightVision` (`core/night_vision.gd`) is `Wow::NightVision`: worn only while carried (`item.nvg`); the gain lifts the scene to `nvg_target_light` (at most `nvg_gain_max`); grain grows with the gain; washed out in daylight.
+  - The same numbers in `BalanceConfig` (new group "Night vision": `sun_night_light` 0.04, `nvg_gain_max` 12, `nvg_target_light` 0.4, `nvg_grain_max` 0.6, `nvg_wash_above` 0.35).
+  - `tests/unit/test_night_vision.gd` checks the Unreal test's cases: x10 under the moon, two stops at a tenth of daylight, none and washed out at noon, a NaN, pitch dark held to the most gain.
+- **Picture:** `ui/night_vision.gdshader` + `NightVisionView` (a layer under the HUD):
+  - the light lifted with a soft ceiling, white-phosphor tint;
+  - grain, whitening by day;
+  - the corners darker. The first try was a round tube; it hid too much for a shooter, and the clip shows the whole screen.
+- **Playing it:**
+  - N (`night_vision` in `InputSetup`) puts them on or off, only when carried. They come off by themselves when gone.
+  - Strings `toast.nvg_on`, `toast.nvg_off`, `toast.nvg_none` (en, ar).
+  - Only the wearer's picture changes: no rule, no bot's sight.
+- **`tools/life_shots.gd --wow-nvg`:** the goggles carried and worn. Rendered at 22 h: camp, village, well, oasis readable.
+- **Run:**
+  - Godot unit `195 tests, 0 failed assertions` (2 new);
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - `make_data --check` up to date.
+- **Not done:** on the combat maps (no clock there yet, as in Unreal).

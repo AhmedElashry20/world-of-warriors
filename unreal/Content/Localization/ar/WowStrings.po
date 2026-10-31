@@ -3050,3 +3050,15 @@ msgstr "اضغط مرة أخرى لترك المهمة (لن تُدفع مكاف
 msgctxt "WowStrings,living.err_offline"
 msgid "Living World is not connected here: start the backend and set WOW_BACKEND_URL and WOW_SERVICE_TOKEN."
 msgstr "العالم الحي غير متصل هنا: شغّل الخادم وحدد WOW_BACKEND_URL وWOW_SERVICE_TOKEN."
+
+msgctxt "WowStrings,toast.nvg_on"
+msgid "Night vision on"
+msgstr "الرؤية الليلية تعمل"
+
+msgctxt "WowStrings,toast.nvg_off"
+msgid "Night vision off"
+msgstr "الرؤية الليلية مطفأة"
+
+msgctxt "WowStrings,toast.nvg_none"
+msgid "You have no night-vision goggles"
+msgstr "ليس معك نظارة رؤية ليلية"

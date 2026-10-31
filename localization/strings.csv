@@ -761,3 +761,6 @@ prompt.living_arrive,Arrive (mission),الوصول (مهمة)
 living.abandon,Give up the mission,اترك المهمة
 living.abandon_confirm,Press again to give it up (nothing is paid),اضغط مرة أخرى لترك المهمة (لن تُدفع مكافأة)
 living.err_offline,"Living World is not connected here: start the backend and set WOW_BACKEND_URL and WOW_SERVICE_TOKEN.",العالم الحي غير متصل هنا: شغّل الخادم وحدد WOW_BACKEND_URL وWOW_SERVICE_TOKEN.
+toast.nvg_on,Night vision on,الرؤية الليلية تعمل
+toast.nvg_off,Night vision off,الرؤية الليلية مطفأة
+toast.nvg_none,You have no night-vision goggles,ليس معك نظارة رؤية ليلية

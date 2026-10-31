@@ -40,6 +40,8 @@ const ACTIONS := {
 	"throwable": [{"key": KEY_T}],
 	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],
 	"camera_toggle": [{"key": KEY_V}, {"button": JOY_BUTTON_Y}],
+	# Night-vision goggles on and off (when carried: NightVision).
+	"night_vision": [{"key": KEY_N}],
 	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],
 	"help": [{"key": KEY_H}],
 	"inventory": [{"key": KEY_I}, {"key": KEY_TAB}, {"button": JOY_BUTTON_BACK}],
