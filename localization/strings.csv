@@ -770,3 +770,6 @@ story.card_time.noon,Noon,الظهيرة
 story.card_time.afternoon,Afternoon,العصر
 story.card_time.sunset,Sunset,الغروب
 story.card_time.night,Night,الليل
+range.breath_hint,Stand still and hold Shift to steady,اثبت مكانك ودوس Shift عشان تثبّت التصويب
+range.breath_hold,Holding breath,حابس نفسك
+range.breath_gasp,Out of breath,نفَسك اتقطع

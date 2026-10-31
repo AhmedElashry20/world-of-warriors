@@ -7429,3 +7429,16 @@ Unreal code not compiled.
   - Godot unit `195 tests, 0 failed assertions`;
   - story checks passed;
   - `make_data --check` up to date.
+
+### Oct 31 (night) — Holding the breath through a scope
+
+- **Why:** from the owner's clips ("Hold Shift to steady").
+- **`ScopeBreath` (`core/net/scope_breath.gd`):** the drift, holding, the gasp, the breath coming back; see docs/DECISIONS.md. `tests/unit/test_scope_breath.gd`: drifts when scoped, steadier held, gasp after 4 s, rested after it (the key let go), refills, no drift unscoped.
+- **`Range._sample_input`:** the drift applied to the owner's look as a change from the last frame. Held standing still, Shift is not a sprint.
+- **`RangeHud`:** in the scope, "اثبت مكانك ودوس Shift عشان تثبّت التصويب", then "حابس نفسك", then "نفَسك اتقطع" (red). Strings `range.breath_*` (en, ar).
+- **Seen:** `tools/scope_shot.gd` in Riyadh, Arabic: the hint under the cross in the marksman's scope.
+- **Run:**
+  - Godot unit `197 tests, 0 failed assertions` (2 new);
+  - net `78 checks, 0 failed`;
+  - movement `56`, op `61`, match `36` checks, 0 failed.
+- **Not done:** a touch button for it.

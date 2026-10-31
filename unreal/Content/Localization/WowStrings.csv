@@ -770,3 +770,6 @@ story.card_time.noon,Noon
 story.card_time.afternoon,Afternoon
 story.card_time.sunset,Sunset
 story.card_time.night,Night
+range.breath_hint,Stand still and hold Shift to steady
+range.breath_hold,Holding breath
+range.breath_gasp,Out of breath

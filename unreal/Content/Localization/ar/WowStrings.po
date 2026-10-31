@@ -3086,3 +3086,15 @@ msgstr "الغروب"
 msgctxt "WowStrings,story.card_time.night"
 msgid "Night"
 msgstr "الليل"
+
+msgctxt "WowStrings,range.breath_hint"
+msgid "Stand still and hold Shift to steady"
+msgstr "اثبت مكانك ودوس Shift عشان تثبّت التصويب"
+
+msgctxt "WowStrings,range.breath_hold"
+msgid "Holding breath"
+msgstr "حابس نفسك"
+
+msgctxt "WowStrings,range.breath_gasp"
+msgid "Out of breath"
+msgstr "نفَسك اتقطع"

@@ -518,3 +518,9 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - the reward cap is the kept steps' caps added up;
   - the steps' hours, added up, are the deadline.
 - **A talk step** is done by coming to the person (Use), and that person is told who sent the player and why.
+
+## 2026-10-31 — Holding the breath through a scope (the test bed)
+
+- Through a scope the owner's aim drifts in a slow figure of eight. The sprint key held while standing still holds the breath: steadier (12% of the drift) for 4 s. Then a 2 s gasp, wider (2.4x), and the key must be let go before the breath is held again. The breath comes back at 0.7 s a second.
+- Like Unreal's breath sway, it moves only this machine's look: the server takes it as any look, so no rule and no hit test changes, and faking it gains nothing a mouse could not.
+- Held, the sprint key is not sent as a sprint. The phone has no key for it yet: there the scope drifts without the hint.

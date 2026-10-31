@@ -341,6 +341,10 @@ var _pending: Array[NetInput] = []
 var _own_state: Array = []
 var _sent: Array[NetInput] = []
 var _look_yaw := 0.0
+## Breathing through a scope (ScopeBreath): the owner's own look drifts; Shift standing still steadies it.
+var _breath := ScopeBreath.new()
+var _breath_off := Vector2.ZERO
+var breath_state := ""
 var _was_capturing := false
 var _prone_on := false
 var _hold_fire := false
@@ -4160,8 +4164,18 @@ func _sample_input() -> NetInput:
 		_look_yaw -= look.x * Settings.stick_sensitivity * _tick_dt()
 		_look_pitch = clampf(_look_pitch - look.y * Settings.stick_sensitivity * _tick_dt() * (-1.0 if Settings.invert_y else 1.0), -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 		f.move = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		# Through a scope the aim drifts with the breath; the sprint key held standing still holds it
+		# (and is then not a sprint). Only this machine's look moves: the server takes it as any look.
+		var lp := local_player
+		var scoped := lp != null and lp.alive and lp.weapon.data.scope and lp.viewmodel != null and lp.viewmodel.aim_shown > RangeHud.SCOPE_IN
+		var hold := scoped and f.move.length() < 0.1 and Input.is_action_pressed("sprint")
+		var off := _breath.step(_tick_dt(), scoped, hold, 0.0)
+		_look_yaw += off.x - _breath_off.x
+		_look_pitch = clampf(_look_pitch + off.y - _breath_off.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+		_breath_off = off
+		breath_state = _breath.state()
 		f.buttons |= NetInput.JUMP if Input.is_action_just_pressed("jump") else 0
-		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") else 0
+		f.buttons |= NetInput.SPRINT if Input.is_action_pressed("sprint") and not hold else 0
 		# Tactical sprint: Shift tapped twice within TAC_TAP_MS, held on the second.
 		if Input.is_action_just_pressed("sprint"):
 			var now := Time.get_ticks_msec()
