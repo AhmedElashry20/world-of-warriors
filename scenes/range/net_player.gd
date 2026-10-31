@@ -21,6 +21,8 @@ const MAX_HP := 100.0
 ## [knocked, revive], ack]
 ## Third person: where the camera sits from the eyes (right, up, back), in the view's frame.
 const TPP_OFFSET := Vector3(0.55, 0.25, 2.5)
+## Radians up the third-person camera's spot follows the look (see _place_tpp_camera).
+const TPP_UP_SWING := 0.2
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -918,7 +920,12 @@ func _place_tpp_camera() -> void:
 	var eye := global_position + camera.position
 	# Further back for the drop, so the falling body (and over it the parachute) is in view.
 	var far := 2.6 if chute else (2.0 if freefall else 1.0)
-	var want := camera.basis * TPP_OFFSET * far * ease(_tpp, -1.6)
+	# Looking up, the spot over the shoulder swings down only as far as TPP_UP_SWING; the view still
+	# turns up (it swung with the whole look: at 55 degrees up the camera was 0.3 m off the ground,
+	# the pack filling the screen; the owner's phone, Oct 31). Looking down it swings all the way.
+	var r := camera.rotation
+	var swing := Basis.from_euler(Vector3(minf(r.x, TPP_UP_SWING), r.y, r.z), camera.rotation_order)
+	var want := swing * TPP_OFFSET * far * ease(_tpp, -1.6)
 	var reach := want.length()
 	if reach < 0.01:
 		return

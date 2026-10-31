@@ -258,6 +258,10 @@ func _ready() -> void:
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
 			add_child.call_deferred(look)
+		if cli.has("look-up-shots"):
+			var up: Node = load("res://tools/look_up_shot.gd").new()
+			up.name = "LookUpShot"
+			add_child.call_deferred(up)
 		if cli.has("spectate-shots"):
 			var spec: Node = load("res://tools/spectate_shot.gd").new()
 			spec.name = "SpectateShot"

@@ -6205,3 +6205,13 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - unit 185; OP 61; net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
   - The OP suite on Cairo (`-- cairo`) did not start play within its 70 s, before these changes too; it is not part of the usual run.
 - **`scenes/maps/city_map.gd` is the other Claude's (the buildings).** The owner said to fix it here: only `_extrude`'s wall and parapet winding changed. A note for it is in `docs/HANDOFF_GRAPHICS.md`.
+
+### Oct 31 — Looking up in third person: the camera stays up behind the shoulder
+
+- **Seen in the owner's phone screencap (Abu Dhabi):** looking up in third person, the view sank to the ground and the pack filled the screen.
+- **`tools/look_up_shot.gd`** (`--wow-look-up-shots=<dir>`, new): third person, looking up 0, 30, 55 and 75 degrees.
+  - **Before:** the camera 1.87, 0.59, 0.32 and 0.33 m over the feet. The spot over the shoulder swung down with the whole look, into the ground, which held it 0.3 m short.
+- **`NetPlayer._place_tpp_camera`:** looking up, the spot swings down only as far as `TPP_UP_SWING` (0.2 rad). The view itself still turns all the way up; looking down it swings as before.
+  - **After:** 1.87, 1.37, 1.37 and 1.37 m over the feet, 2.57 m from the eyes. The towers and the sky are in view, and the soldier is low in the frame.
+- **Shots:** `docs/shots/look_up_before.png`, `docs/shots/look_up_after.png` (0, 30, 55, 75 degrees).
+- **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
