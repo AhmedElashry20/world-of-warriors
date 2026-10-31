@@ -46,6 +46,7 @@ class Database(Protocol):
     def living_offer(self, mission: dict, character_id: str, max_open: int, actor: str) -> dict: ...
     def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict: ...
     def voice_want(self, line_id: str, provider: str, voice: str, lang: str, line: str) -> None: ...
+    def living_history(self, character_id: str, npc: str) -> list: ...
     def voice_get(self, line_id: str) -> dict | None: ...
     def voice_put(self, line_id: str, audio: bytes) -> None: ...
 
@@ -109,6 +110,12 @@ _SQL = {
     "living_offer": "SELECT wow_living_offer(:'id', (:'character')::uuid, :'npc', (:'spec')::jsonb, (:'money')::bigint, "
                     "(:'xp')::double precision, (:'max_open')::integer, :'actor');",
     "living_finish": "SELECT wow_living_finish(:'id', (:'character')::uuid, :'state', :'actor');",
+    # The last missions a person gave a character (not the ones only offered), newest first.
+    "living_history": "SELECT coalesce(json_agg(t), '[]') FROM (SELECT spec->>'title' AS title, state, "
+                      "(SELECT count(*) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(spec->'steps') = 'array' "
+                      "THEN spec->'steps' ELSE '[]'::jsonb END)) AS steps FROM living_missions "
+                      "WHERE character_id = (:'character')::uuid AND npc = :'npc' AND state IN ('accepted', 'done', 'failed') "
+                      "ORDER BY updated_at DESC, id LIMIT 3) t;",
     "voice_want": "SELECT wow_living_voice_want(:'id', :'provider', :'voice', :'lang', :'line');",
     "voice_get": "SELECT json_build_object('provider', provider, 'voice', voice, 'lang', lang, 'line', line, "
                  "'audio', encode(audio, 'hex')) FROM living_voice WHERE id = :'id';",
@@ -234,6 +241,10 @@ class PsqlDatabase:
 
     def voice_want(self, line_id: str, provider: str, voice: str, lang: str, line: str) -> None:
         self._run("voice_want", id=line_id, provider=provider, voice=voice, lang=lang, line=line)
+
+    def living_history(self, character_id: str, npc: str) -> list:
+        rows = self._run("living_history", character=character_id, npc=npc)
+        return json.loads(rows[0]) if rows else []
 
     def voice_get(self, line_id: str) -> dict | None:
         rows = self._run("voice_get", id=line_id)
@@ -375,6 +386,10 @@ class PsycopgDatabase:
 
     def voice_want(self, line_id: str, provider: str, voice: str, lang: str, line: str) -> None:
         self._one(_SQL["voice_want"], self._p(id=line_id, provider=provider, voice=voice, lang=lang, line=line))
+
+    def living_history(self, character_id: str, npc: str) -> list:
+        row = self._one(_SQL["living_history"], self._p(character=character_id, npc=npc))
+        return row if isinstance(row, list) else json.loads(row or "[]")
 
     def voice_get(self, line_id: str) -> dict | None:
         row = self._one(_SQL["voice_get"], self._p(id=line_id))

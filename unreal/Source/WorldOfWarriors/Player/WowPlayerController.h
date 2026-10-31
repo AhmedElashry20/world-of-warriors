@@ -106,6 +106,10 @@ public:
 	void SayLine(const FString& Text);
 	void AnswerOffer(bool bAccept);
 	void CloseTalk();
+	// From the sheet: give up the mission from a conversation. The first press arms it (the button
+	// asks again), a second within a few seconds sends it.
+	void AbandonMission();
+	bool IsAbandonArmed() const;
 
 	// The character sheet (Tab): open, the mouse is free, the weapons rest and the look holds.
 	bool IsSheetOpen() const { return bSheetOpen; }
@@ -121,6 +125,8 @@ protected:
 	void ServerLivingSay(FName Npc, const FString& Text);
 	UFUNCTION(Server, Reliable)
 	void ServerLivingAnswer(const FString& MissionId, bool bAccept);
+	UFUNCTION(Server, Reliable)
+	void ServerLivingAbandon();
 
 private:
 	UInputAction* MakeAction(const TCHAR* Name, bool bAxis2D);
@@ -175,6 +181,8 @@ private:
 	static constexpr int32 TalkKeep = 12;  // lines kept on screen
 	Wow::Voice::Gather VoiceParts;
 	int32 VoiceLineDone = 0;  // the last spoken line played
+	double AbandonArmedAt = -100.0;
+	static constexpr double AbandonConfirmSeconds = 4.0;
 	UPROPERTY()
 	TObjectPtr<UAudioComponent> VoicePlaying;
 	void UiMode(bool bUi);

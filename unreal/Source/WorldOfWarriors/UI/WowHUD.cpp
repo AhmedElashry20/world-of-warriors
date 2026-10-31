@@ -681,6 +681,29 @@ namespace
 				return FText::Format(INVTEXT("{0}  {1}%"), Str(TEXT("sheet.proficiency")), FText::AsNumber(FMath::RoundToInt(P ? P->Proficiency : 0.f)));
 			}, 10.f);
 			Line([]() { return Str(TEXT("create.prof_note")); });
+			// A mission from a conversation: given up here (pressed twice).
+			Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+			[
+				SNew(SButton).IsFocusable(false)
+				.Visibility_Lambda([this]() {
+					const AWowCharacter* S = Soldier();
+					const UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+					return V && !V->GetLivingKind().IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed;
+				})
+				.OnClicked_Lambda([this]() {
+					if (AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get()))
+					{
+						PC->AbandonMission();
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Font(Font).Text_Lambda([this]() {
+						const AWowPlayerController* PC = Cast<AWowPlayerController>(Owner.Get());
+						return Str(PC && PC->IsAbandonArmed() ? TEXT("living.abandon_confirm") : TEXT("living.abandon"));
+					})
+				]
+			];
 			Line([]() { return Str(TEXT("sheet.close_hint")); }, 10.f);
 			Line([]() { return Str(TEXT("sheet.pad_hint")); });
 			return SNew(SBorder)

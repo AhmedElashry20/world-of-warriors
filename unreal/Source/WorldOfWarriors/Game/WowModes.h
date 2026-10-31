@@ -169,6 +169,8 @@ public:
 	void LivingSay(AWowPlayerController* PC, FName Npc, const FString& Text);
 	// `PC` took (or turned down) the mission card last offered.
 	void LivingAnswer(AWowPlayerController* PC, const FString& MissionId, bool bAccept);
+	// `PC` gave up its mission from a conversation (nothing paid; the backend is told).
+	void LivingAbandon(AWowPlayerController* PC);
 	virtual void OnAnimalKilled(AController* Killer, FName Animal) override;
 	virtual bool OnJobPointUsed(AWowCharacter* Who, FName Point) override;
 	virtual void OnPersonUsed(AWowCharacter* Who, FName Npc) override;

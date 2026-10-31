@@ -289,3 +289,27 @@ def test_blocked_words_out_of_a_mission():
     t = living.talk(WORLD, Scripted({"say": "Here is work.", "mission": {"title": "fuck", "brief": "ok", "steps": [
         {"kind": "goto", "place": "camp", "line": "go fuck"}]}}), WORLD.npcs["trader_saeed"], {"level": 1}, "work?", {}, "", "en")
     assert t.mission["spec"]["title"] == "" and t.mission["spec"]["steps"][0]["line"] == "" and t.mission["spec"]["brief"] == "ok"
+
+
+
+def test_the_story_goes_on(api):
+    grant(api)
+    c, cid, model = api["c"], api["cid"], api["model"]
+    model.replies.append({"say": "Find the thieves.", "mission": {"title": "The stolen spice", "steps": [
+        {"kind": "goto", "place": "oasis"}, {"kind": "delivery", "from": "oasis", "to": "village"}]}})
+    m = say(api).json()["mission"]
+    model.replies.append({"say": "Hm."})
+    say(api)
+    assert "Missions you gave this player, newest first: none yet" in model.seen[-1][0], "only offered: not a mission given"
+    c.post(f"/v1/living/missions/{m['id']}", json={"character_id": cid, "state": "accepted"})
+    model.replies.append({"say": "Well?"})
+    say(api)
+    assert "The stolen spice (2 steps): under way" in model.seen[-1][0]
+    c.post(f"/v1/living/missions/{m['id']}", json={"character_id": cid, "state": "done"})
+    model.replies.append({"say": "You did it."})
+    say(api)
+    assert "The stolen spice (2 steps): done" in model.seen[-1][0], "the person knows how it ended"
+    model.replies.append({"say": "Hello."})
+    say(api, npc="hunter_dhafer")
+    assert "none yet" in model.seen[-1][0], "another person's missions are theirs"
+    assert living.history_text([{"title": "<x>", "state": "done", "steps": 3}, {"state": "offered"}, "junk"]) == "<x> (3 steps): done"

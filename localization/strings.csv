@@ -758,3 +758,5 @@ living.kind.talk,Talk,تحدّث
 living.hud_goto,Mission: go to {place} and press F there ({hours} h left),المهمة: اذهب إلى {place} واضغط F هناك (باقٍ {hours} ساعة)
 living.hud_talk,Mission: talk to {name} ({hours} h left),المهمة: تحدّث مع {name} (باقٍ {hours} ساعة)
 prompt.living_arrive,Arrive (mission),الوصول (مهمة)
+living.abandon,Give up the mission,اترك المهمة
+living.abandon_confirm,Press again to give it up (nothing is paid),اضغط مرة أخرى لترك المهمة (لن تُدفع مكافأة)

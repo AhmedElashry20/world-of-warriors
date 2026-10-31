@@ -327,6 +327,30 @@ void AWowPlayerController::ClientLivingVoice_Implementation(FName Npc, int32 Lin
 	}), Wave->Duration + 0.2f, false);
 }
 
+bool AWowPlayerController::IsAbandonArmed() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() - AbandonArmedAt < AbandonConfirmSeconds;
+}
+
+void AWowPlayerController::AbandonMission()
+{
+	if (!IsAbandonArmed())
+	{
+		AbandonArmedAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		return;
+	}
+	AbandonArmedAt = -100.0;
+	ServerLivingAbandon();
+}
+
+void AWowPlayerController::ServerLivingAbandon_Implementation()
+{
+	if (AWowLifeGameMode* Life = GetWorld() ? GetWorld()->GetAuthGameMode<AWowLifeGameMode>() : nullptr)
+	{
+		Life->LivingAbandon(this);
+	}
+}
+
 void AWowPlayerController::ServerLivingSay_Implementation(FName Npc, const FString& Text)
 {
 	if (AWowLifeGameMode* Life = GetWorld() ? GetWorld()->GetAuthGameMode<AWowLifeGameMode>() : nullptr)

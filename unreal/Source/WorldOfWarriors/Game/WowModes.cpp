@@ -2671,6 +2671,15 @@ void AWowLifeGameMode::LivingAnswer(AWowPlayerController* PC, const FString& Mis
 	LivingOutcome(Key, O);
 }
 
+void AWowLifeGameMode::LivingAbandon(AWowPlayerController* PC)
+{
+	const FString Key = KeyOf(PC);
+	if (FKeep* K = Key.IsEmpty() ? nullptr : Kept.Find(Key))
+	{
+		LivingOutcome(Key, K->Living.Abandon());
+	}
+}
+
 void AWowLifeGameMode::LivingOutcome(const FString& Key, const Wow::Living::Outcome& O)
 {
 	FKeep* K = Kept.Find(Key);

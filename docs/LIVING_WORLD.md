@@ -150,7 +150,12 @@ A mission a person offers is a small story of **1 to 5 steps**, each with a line
   - the marker points at the job point, the post or the person;
   - the offered card shows the title, the brief, each step with its line, and the reward.
 
-## In the game (Unreal, 2026-10-31; not compiled yet)
+## The story goes on, and giving a mission up (2026-10-31)
+
+- **The story goes on:** each person is told the last three missions they gave this player (title, number of steps, under way, done or failed; `living_history`). So a story can go on from one the player finished (what came of it, who was behind it). A failed one may be held against the player. While one of theirs is under way, they do not offer another.
+- **Giving a mission up:** a button on the character sheet (Tab), shown only while there is a mission. The first press asks again; a second within 4 s gives it up. Nothing is paid, and the backend is told `failed`.
+- **A talk request is never sent twice by the game server** (it is not queued). A line the player says again is a new line and counts as one.
+, 2026-10-31; not compiled yet)
 
 - **The person:** `AWowLivingNpc` (World/WowLivingNpc.*), placed in a Life level with `Npc` (the backend id) and `Home` (a job point). Use (F) near them opens the talk window.
 - **The talk window** (UI/WowHUD.cpp `MakeTalk`):
@@ -183,5 +188,3 @@ A mission a person offers is a small story of **1 to 5 steps**, each with a line
 3. A real model call has not been made from here. The owner needs `WOW_LLM_API_KEY` in the server's environment, never in the client.
 4. The voices have not been heard yet: no service key here. The services' answers are read as documented (Google's WAV header; ElevenLabs' raw 16-bit PCM, with a WAV header also understood).
 5. Store purchases and receipt checks: a blocker until the stores are set up.
-6. A retried talk request is counted again. Its reply is not cached by request id yet.
-7. There is no button to give up a running mission; it fails at its deadline.

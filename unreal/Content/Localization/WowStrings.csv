@@ -758,3 +758,5 @@ living.kind.talk,Talk
 living.hud_goto,Mission: go to {place} and press F there ({hours} h left)
 living.hud_talk,Mission: talk to {name} ({hours} h left)
 prompt.living_arrive,Arrive (mission)
+living.abandon,Give up the mission
+living.abandon_confirm,Press again to give it up (nothing is paid)

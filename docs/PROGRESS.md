@@ -7138,3 +7138,12 @@ Unreal code not compiled.
   - `pytest backend/tests`: `69 passed`;
   - Godot `185 tests, 0 failed assertions`;
   - generators up to date.
+
+### 2026-10-31 (evening) — The story goes on; giving a mission up
+
+- **Backend:**
+  - `living_history`: the last three missions a person gave a character (title, steps, state);
+  - the prompt tells the person, and how a story may go on from them;
+  - test `test_the_story_goes_on`: offered only → none; accepted → under way; done → done; another person's are their own.
+- **Unreal** (not compiled): `AWowPlayerController::AbandonMission` (pressed twice), `ServerLivingAbandon`, `AWowLifeGameMode::LivingAbandon`, and the sheet's button. Strings `living.abandon`, `living.abandon_confirm`.
+- **Run:** `pytest backend/tests`: `70 passed`; Godot `185 tests, 0 failed assertions`; generators up to date.

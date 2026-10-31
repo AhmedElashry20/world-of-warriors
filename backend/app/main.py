@@ -422,7 +422,8 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         actor = f"service:{request.client.host if request.client else '?'}"
         npc = living_world.npcs[npc_id]
         try:
-            turn = living.talk(living_world, talker, npc, character, text, facts, db.living_memory(cid, npc_id), lang)
+            turn = living.talk(living_world, talker, npc, character, text, facts, db.living_memory(cid, npc_id), lang,
+                               db.living_history(cid, npc_id))
         except living.TalkerError as e:
             db.living_refund(cid)
             db.audit(actor, "living:talk", "model_failed", {"character": cid, "npc": npc_id, "error": str(e)[:80]})

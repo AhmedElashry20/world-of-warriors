@@ -3038,3 +3038,11 @@ msgstr "المهمة: تحدّث مع {name} (باقٍ {hours} ساعة)"
 msgctxt "WowStrings,prompt.living_arrive"
 msgid "Arrive (mission)"
 msgstr "الوصول (مهمة)"
+
+msgctxt "WowStrings,living.abandon"
+msgid "Give up the mission"
+msgstr "اترك المهمة"
+
+msgctxt "WowStrings,living.abandon_confirm"
+msgid "Press again to give it up (nothing is paid)"
+msgstr "اضغط مرة أخرى لترك المهمة (لن تُدفع مكافأة)"
