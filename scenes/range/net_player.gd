@@ -944,6 +944,8 @@ func _arm_action() -> String:
 		return "throw"
 	if loadout.heal_left > 0.0:
 		return "heal"
+	if weapon and weapon.is_reloading():
+		return "reload"
 	return ""
 
 
@@ -956,6 +958,9 @@ func _arm_amount() -> float:
 			return clampf(loadout.cook * 6.0, 0.0, 1.0)
 		"throw":
 			return clampf(loadout.throw_left / Loadout.THROW_RECOVER * 1.5, 0.0, 1.0)
+		"reload":
+			# How far into it (its time left, of the weapon's reload time).
+			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
 		"heal":
 			# In over a quarter second from the start, out over the last quarter.
 			var total := Loadout.BANDAGE_TIME if loadout.heal_kind == "bandage" else Loadout.KIT_TIME

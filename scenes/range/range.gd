@@ -784,6 +784,35 @@ func _bot_report(from_id: int, at: Vector3) -> void:
 			bot_reports += 1
 
 
+## A team's UAV (Call of Duty's: its sweep shows the enemy on the team's map) tells its bots too:
+## every UAV_PING seconds while it is up, each of them not fighting goes to see its nearest enemy
+## within UAV_REACH (further than a teammate's report carries).
+const UAV_PING := 2.0
+const UAV_REACH := 100.0
+var _uav_ping_left := 0.0
+var uav_reports := 0
+
+
+func _uav_sweep(dt: float) -> void:
+	_uav_ping_left -= dt
+	if tdm == null or _uav_ping_left > 0.0:
+		return
+	_uav_ping_left = UAV_PING
+	for id: int in _bots:
+		var brain: BotBrain = _bots[id]
+		if brain.target or not brain.body.alive or not uav_up(tdm.team_of(id)):
+			continue
+		var best := Vector3.INF
+		for o in players:
+			var p: NetPlayer = players[o]
+			if not p.alive or not tdm.enemies(id, o):
+				continue
+			if best == Vector3.INF or p.global_position.distance_to(brain.body.global_position) < best.distance_to(brain.body.global_position):
+				best = p.global_position
+		if best != Vector3.INF and brain.hear_report(best, UAV_REACH):
+			uav_reports += 1
+
+
 func _bot_enemies(bot_id: int) -> Array:
 	var out := []
 	for id in players:
@@ -930,6 +959,20 @@ func _run_bots(dt: float) -> void:
 			var downed := _knocked_mate_near(brain.body, 40.0)
 			if downed != Vector3.INF:
 				bot_patrol = PackedVector3Array([downed])
+		# A combat operation, armed but without a vest, a helmet or anything to heal with, and not
+		# fighting: the nearest of the missing ones lying within ARMOUR_REACH (PUBG's bots kit
+		# themselves out; walking over it takes it, as a player's walk does).
+		if match_mode == "op" and brain.body.alive and not brain.target and not brain.body.loadout.primary_empty():
+			var wear := _armour_near(brain.body)
+			if wear != Vector3.INF:
+				bot_patrol = PackedVector3Array([wear])
+				# Straight there and a metre past, so it walks over it (it is near and in clear
+				# view, see _armour_near), set every tick: the map's way between two points ended
+				# elsewhere, round the circle's middle; and a way's point counts as reached 1.2 m
+				# short, just out of reach of taking it.
+				var flat := Vector3(wear.x - brain.body.global_position.x, 0.0, wear.z - brain.body.global_position.z)
+				brain._route = [wear + flat.normalized() * 1.0 if flat.length() > 0.01 else wear]
+				brain._goal = wear
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
 			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
 			if not _server_pick_up(brain.body, -1, true):
@@ -1071,6 +1114,36 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 
 
 ## The `n` guns lying nearest `at` (their places), inside the circle if there is one.
+## How far a bot goes for a vest or a helmet it does not wear (metres).
+const ARMOUR_REACH := 25.0
+
+
+## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear, or bandages or a
+## first-aid kit when it has none, inside the circle and in clear view (INF: none).
+func _armour_near(p: NetPlayer) -> Vector3:
+	var best := Vector3.INF
+	for pid: int in _pickups:
+		var kind := int(_pickups[pid]["kind"])
+		# (Bandages and first-aid kits too, with none of them: an operation starts without, and a
+		# bot with none could not heal behind its smoke.)
+		var lacks := (kind == KIND_VEST and p.armor <= 0.0) or (kind == KIND_HELMET and p.helmet <= 0.0) \
+			or ((kind == KIND_BANDAGE or kind == KIND_MEDKIT) and p.loadout.bandages == 0 and p.loadout.kits == 0)
+		if not lacks:
+			continue
+		var at: Vector3 = _pickups[pid]["pos"]
+		# (Not a dead player's, round their crate: those are taken from the crate, not walked over.)
+		if (zone and not zone.contains(Vector2(at.x, at.z))) or _by_a_crate(at):
+			continue
+		var d := at.distance_to(p.global_position)
+		if d < ARMOUR_REACH and (best == Vector3.INF or d < best.distance_to(p.global_position)):
+			# In clear view from the chest (it walks straight there).
+			var from := p.global_position + Vector3(0.0, 1.0, 0.0)
+			var to := at + Vector3(0.0, 0.3, 0.0)
+			if _world_ray(from, (to - from).normalized(), from.distance_to(to))["dist"] >= from.distance_to(to) - 0.2:
+				best = at
+	return best
+
+
 func _loot_near(at: Vector3, n: int) -> PackedVector3Array:
 	var all: Array = []
 	for pid: int in _pickups:
@@ -3854,6 +3927,7 @@ func _physics_process(_dt: float) -> void:
 		var t0 := Time.get_ticks_usec()
 		_server_tick(_tick_dt())
 		_step_bullets(_tick_dt())
+		_uav_sweep(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		_client_tick(_tick_dt())

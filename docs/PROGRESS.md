@@ -6722,3 +6722,98 @@ Unreal code not compiled.
 - **No still shot:** a tracer lasts a few frames; the check above is the before/after.
 - Tests: unit 183/0, OP 57/0, NET 78/0 (one new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
 - The five new sets' 1K phone copies (the 2K halved; the owner's Mac found the missing copies): Godot unit tests `183 tests, 0 failed assertions` (here, headless).
+
+### Oct 31 — A far shot is heard late, by the speed of sound
+
+- **Before:** another's shot was heard the instant its flash was seen, however far: the "far" recording past 45 m, muffled behind walls, filtered by distance (Godot's own), but never late.
+- **`RangeFx.gunshot`:** beyond `SOUND_DELAY_FROM` (25 m) the sound plays `sound_delay` = distance / 343 m/s later. A shot 200 m off is seen 0.58 s before it is heard, after its bullet's crack goes by, as PUBG's. One's own shots are at once.
+- **New unit test** `test_sound_delay`: 10 m at once, 200 m 0.58 s, 400 m over a second.
+- **No still shot:** it is sound.
+- Tests: unit 184/0 (one new), OP 57/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bots kit themselves out in a combat operation (vests and helmets)
+
+- **Worked in a separate worktree** of `unreal-prep` (the owner's checkout was left on `unreal-start`, as he had asked to test it).
+- **Before:** an operation's bots went only for a gun, when unarmed. A vest or a helmet on the floor beside them stayed there.
+- **`Range`:**
+  - **when:** an armed bot, not fighting, without a vest or helmet;
+  - **what:** it goes for the nearest one it lacks within `ARMOUR_REACH` (25 m), inside the circle, not a dead player's (those are taken from the crate), in clear view (`_armour_near`);
+  - **how:** straight there and a metre past, set every tick, and walking over it takes it, as a player's walk does.
+- **Found on the way** (each from a failing check):
+  - the map's way between two points ended elsewhere, round the circle's middle, so it goes straight;
+  - a way's point counts as reached 1.2 m short, exactly the reach for taking something, so the bot stopped at the edge and was sent off again. It now aims a metre past;
+  - the OP checks' bots are kept standing (`bots_passive`); this check lets them move, holding their fire, and keeps its bot on patrol (a teammate's report sends a bot to see first);
+  - the check's lambda had assigned to an outer variable, which GDScript does not carry out, so the check had not run at all.
+- **The death crate's check** looked for "the first vest near where they fell". A bot that fell beside a loot vest it was going for made it find that one (condition 100, not their 60). It now looks only at what appeared with the death.
+- **New OP check** (three runs, all passed): an armed bot without a vest goes for the nearest and wears it (100).
+- **No still shot:** the change is in where bots walk; the check is the before/after.
+- Tests: unit 184/0, OP 59/0 (two new), NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bots fetch bandages or a first-aid kit when they have none
+
+- **Before:** an operation starts everyone without bandages (found in the houses). So the bots' healing (and their smoke before healing) never happened there: they never had anything to heal with.
+- **`Range._armour_near`:** also bandages or a first-aid kit, when the bot has neither (within the same 25 m, in clear view, inside the circle), walked over as the vest and helmet are.
+- **New OP check** (two runs, both passed): a bot wearing a vest and a helmet, with nothing to heal with, goes for bandages lying 6 m off and takes them (3 bandages).
+- **No still shot:** the check is the before/after.
+- Tests: unit 184/0, OP 60/0 (one new), NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A reload seen from outside (third person)
+
+- **Before:** a soldier reloading looked to everyone else as if they held the weapon ready: no cue to push on them, as Call of Duty and PUBG give.
+- **`SoldierModel`:**
+  - a "reload" arm move (`_reload_hands`, its amount how far into it): the left hand leaves the foregrip for a magazine pouch on the vest (`RELOAD_POUCH`), brings it up to the magazine well under the rifle (`RELOAD_WELL`) and goes back;
+  - the rifle tips over a little meanwhile (`RELOAD_TIP`);
+  - lowered when crouched as the other moves.
+  - The rifle's roll is set afresh each frame (it would have built up).
+- **`NetPlayer._arm_action`:** "reload" while the weapon reloads, at 1 minus its time left over the weapon's reload time. The time left already rides in every snapshot (the weapon's state), so no network change.
+- **New MOVEMENT checks:** reloading, the body shows it (0.25 of the way at a quarter in); done, back to holding the weapon.
+- **Shot:** `docs/shots/reload_third_person.png` (`tools/action_preview.gd`, the reload swept over four frames). Above, before: the hand on the foregrip throughout. Below: at the pouch with the rifle tipped, up at the well, back.
+- Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 52/0 (two new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — unreal-start's new textures cost nothing measurable (checked against unreal-prep)
+
+- **The question:** the owner's look-shot run on `unreal-start` (6c95d4b) gave the lane view 80 fps, against 127.3 in the handoff's figures of Oct 30. Was it the other side's new texture sets and asphalt roads?
+- **Measured** back to back, the same command (`--wow-host --wow-bots=0 --wow-map=riyadh --wow-look-shots=...,mac`, Medium, 1280x720), `unreal-prep` (4d9eb84, a separate worktree) and `unreal-start` (6c95d4b, the owner's checkout), two rounds each, the owner's `settings.cfg` restored after each; the machine's load average 4.5-7:
+
+  | View | unreal-prep (1st / 2nd) | unreal-start (1st / 2nd) |
+  | --- | --- | --- |
+  | street | 54.7 / 52.7 | 54.0 / 55.0 |
+  | back | 71.3 / 70.3 | 69.3 / 71.7 |
+  | lane | 83.3 / 98.3 | 110.3 / 86.0 |
+  | wall | 71.7 / 67.0 | 74.3 / 71.7 |
+  | door | 53.0 / 52.7 | 55.7 / 56.0 |
+  | cover | 45.3 / 45.3 | 45.3 / 46.3 |
+
+- **Result:** no difference between the branches beyond the noise. The lane view swings 83-110 within one build with the machine's load. The 127.3 of Oct 30 was taken on a quieter machine.
+- **Still on unreal-start:** its unit test `test_every_2k_file_has_a_phone_copy` fails: the five new texture sets have no 1K copies for the phones (the other side's files; told to the owner).
+
+### Oct 31 — Bots use corners: hidden standing, leaning out to shoot
+
+- **Before:** a bot took only low cover (crouched behind it, standing up to shoot). A wall's edge was no cover to it, and it never leaned.
+- **`BotBrain`:**
+  - `_cover_kind(spot)`: low cover (2); a corner (-1 or 1: standing hidden from where the enemy was, the eye leaned out to that side seen: `FpsMovement.lean_offset`); or none;
+  - the cover search takes either. At a corner the bot hides standing and peeks leaning out (`_lean_now`: LEAN_LEFT or LEAN_RIGHT, in a fight only) instead of crouching and standing up.
+  - The server's hitbox already leans with the body, so what shows can be hit.
+- **New MOVEMENT checks** (a 3 m wall just in front of a bot, to its left as it faces an enemy 20 m off):
+  - the spot is a corner, leaning right;
+  - open ground is no cover;
+  - the middle behind the wall (hidden even leaning) is no use;
+  - fighting at the corner the bot leans out right (lean 1.00).
+- **Shot:** `docs/shots/bot_corner_lean.png` (`tools/bot_shot.gd --wow-bot-corner`, from the player 12 m off).
+  - Left: hidden behind the wall's edge (a sliver of a shoulder shows: hidden is judged at the eye).
+  - Right: leaning out and firing (the player's hit marker above).
+- Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0 (four new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — A team's UAV tells its bots too
+
+- **Before:** a team's UAV (3 kills in a row) showed the enemy on its players' minimaps only. Its bots went on patrolling as if it were not up.
+- **`Range._uav_sweep`** (server, each tick):
+  - every `UAV_PING` (2 s) while a team's UAV is up, each of its bots not fighting goes to see its nearest living enemy within `UAV_REACH` (100 m);
+  - that is further than a teammate's report carries (60 m): `BotBrain.hear_report(at, reach)` takes the reach now;
+  - `uav_reports` counts them.
+- **New MATCH checks** (two runs, both passed):
+  - with A's team's UAV up, its bot goes to see its nearest enemy (2 UAV reports in the wait);
+  - the other team, without one, is not told.
+  - The check first asked for the enemy put 80 m off; another enemy was nearer, and the bot rightly went to that one.
+- **No still shot:** the check is the before/after (before, no UAV report existed).
+- Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 36/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

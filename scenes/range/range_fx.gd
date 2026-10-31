@@ -599,14 +599,31 @@ static func step_sound(hard: bool, indoor := false) -> String:
 	return "footstep_boots_%03d" % (randi() % 9) if hard else "footstep_gravel_%03d" % (randi() % 10)
 
 
+## Sound's speed in air (m/s), and the distance from which its delay is played (nearer, it is under
+## a frame or two and not worth a timer).
+const SPEED_OF_SOUND := 343.0
+const SOUND_DELAY_FROM := 25.0
+
+
+## Seconds a shot's sound takes to cover `distance` metres (0 near: see SOUND_DELAY_FROM).
+static func sound_delay(distance: float) -> float:
+	return distance / SPEED_OF_SOUND if distance > SOUND_DELAY_FROM else 0.0
+
+
 ## A gunshot of recording `kind` ("rifle", "pistol") played at `pitch`: our own in 2D, others'
-## at the muzzle, with the far recording when the listener is beyond FAR_SHOT.
+## at the muzzle, with the far recording when the listener is beyond FAR_SHOT, and heard late by
+## the time the sound takes to get here (PUBG's: a shot 200 m off is seen 0.6 s before it is heard,
+## after the crack of its bullet going by).
 func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
 	if own:
 		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04, pitch)
 		return
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0
+	var late := sound_delay(d)
+	if late > 0.0 and is_inside_tree():
+		get_tree().create_timer(late).timeout.connect(play_3d.bind(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch))
+		return
 	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch)
 
 

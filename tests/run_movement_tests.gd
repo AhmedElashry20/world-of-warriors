@@ -216,6 +216,14 @@ func _run() -> void:
 	check(limping.injured() and absf(_flat(limping) - cfg.run_speed * (1.0 - cfg.injury_speed_penalty)) < 0.1, "at 25%% health, injured: %.2f m/s" % _flat(limping))
 	check(not sound.injured() and absf(_flat(sound) - cfg.run_speed) < 0.1, "at 40%%, not: %.2f m/s" % _flat(sound))
 
+	# A reload shows on the body (others see it, a cue to push): the arm move "reload", by how far
+	# into it the weapon is.
+	var reloader := await _player(Vector3(-52, 0.1, -40))
+	reloader.weapon.reload_left = reloader.weapon.data.reload_time * 0.75
+	check(reloader._arm_action() == "reload" and absf(reloader._arm_amount() - 0.25) < 0.01, "reloading, the body shows it (%s, %.2f of the way)" % [reloader._arm_action(), reloader._arm_amount()])
+	reloader.weapon.reload_left = 0.0
+	check(reloader._arm_action() == "", "done: back to holding the weapon")
+
 	# Tactical sprint (Call of Duty's): sprinting with TAC_SPRINT is TAC_SPEED times faster for
 	# TAC_TIME, then a plain sprint; the next has to wait TAC_REST; stopping cuts it short; and a
 	# snapshot carries it.
@@ -238,6 +246,37 @@ func _run() -> void:
 	check(tac.tac_left > 0.0, "rested, again")
 	_hold(tac, Vector2(0, -1), 0, 0.1)
 	check(tac.tac_left == 0.0 and tac.tac_rest > 0.0, "stopping the sprint cuts it short, and it rests")
+
+	# A corner (Call of Duty's and PUBG's lean): a 3 m wall just in front of a bot, to its left as
+	# it faces an enemy 20 m off. Standing there hides it, leaning right shows the enemy: a corner,
+	# leaning right. Open ground is no cover; the middle behind the wall hides even leaning: none.
+	# In a fight at that corner, the bot leans out right to shoot.
+	var corner_bot := await _player(Vector3(-85, 0.1, 60))
+	var corner_foe := await _player(Vector3(-85, 0.1, 40))
+	_box(Vector3(-85.6, 1.5, 58.5), Vector3(1.4, 3.0, 0.4))
+	await physics_frame
+	var cb: RefCounted = load("res://scenes/range/bot_brain.gd").new(corner_bot, 11)
+	var cb_space: PhysicsDirectSpaceState3D = corner_bot.get_world_3d().direct_space_state
+	var cb_clear := func(from: Vector3, to: Vector3) -> bool:
+		return cb_space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty()
+	cb._clear = cb_clear
+	cb.last_known = corner_foe.global_position
+	check(cb._cover_kind(corner_bot.global_position) == 1, "a wall's edge is a corner, leaning right (%d)" % cb._cover_kind(corner_bot.global_position))
+	check(cb._cover_kind(Vector3(-80, 0.1, 60)) == 0, "open ground is no cover")
+	check(cb._cover_kind(Vector3(-85.6, 0.1, 60)) == 0, "the middle behind the wall hides even leaning: no use")
+	cb.state = 2
+	cb.target = corner_foe
+	cb._cover = corner_bot.global_position
+	cb._cover_lean = 1
+	cb._cover_check = 100.0
+	var leaned := 0.0
+	for i in int(round(4.0 / DT)):
+		var f: NetInput = cb.think(DT, [corner_foe], cb_clear, PackedVector3Array(), Callable())
+		f.buttons &= ~NetInput.FIRE
+		corner_bot.simulate(f, DT)
+		corner_foe.hp = corner_foe.MAX_HP
+		leaned = maxf(leaned, corner_bot.lean)
+	check(leaned > 0.8, "fighting at that corner the bot leans out right to shoot (lean %.2f)" % leaned)
 
 	# A bot's attention: fighting A in front, it is shot by B from behind and turns to B (it kept on
 	# A); shot by its own target, or by someone further than the A it can see, it stays on A.

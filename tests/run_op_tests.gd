@@ -345,13 +345,15 @@ func _run() -> void:
 	fallen_gun.reserve = 40
 	var had_gun: bool = true
 	var fell_at: Vector3 = fallen.global_position
-	var crates_before: Array = server._pickups.keys().filter(func(i: int) -> bool: return int(server._pickups[i]["kind"]) == server.KIND_CRATE)
+	# (What lay there before the death is not theirs: a bot that fell may have stood by a vest of
+	# the loot it was going for.)
+	var lying_before: Array = server._pickups.keys()
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	server._damage(server.ZONE_KILLER, null, fallen, 999.0, false)
 	# PUBG's death crate: a crate where they fell, their gun, vest (60) and helmet (40) round it.
 	var near_fall := func(kind: int) -> int:
 		for pid: int in server._pickups:
-			if int(server._pickups[pid]["kind"]) == kind and (server._pickups[pid]["pos"] as Vector3).distance_to(fell_at) < server.CRATE_REACH and not pid in crates_before:
+			if int(server._pickups[pid]["kind"]) == kind and (server._pickups[pid]["pos"] as Vector3).distance_to(fell_at) < server.CRATE_REACH and not pid in lying_before:
 				return pid
 		return -1
 	var crate: int = near_fall.call(server.KIND_CRATE)
@@ -405,6 +407,79 @@ func _run() -> void:
 				return true
 		return false, server.AIRDROP_FALL + 5.0)
 	check(landed_gear, "where it lands there is a scoped rifle")
+
+	# Bots kit themselves out (PUBG's): an armed bot with no vest, on the ground and not fighting,
+	# goes for a vest lying 8 m off inside the circle and wears it. (A new round may be dropping:
+	# waited for a bot on the ground.)
+	# (Found through an array: a lambda's assignment to an outer variable does not reach it.)
+	var found := [null]
+	var on_ground := await _wait_until(func() -> bool:
+		for id: int in server._bots:
+			var b: Node = server.players[id]
+			if b.alive and not b.knocked and not b.chute and not b.in_plane and not b.freefall and b.grounded:
+				found[0] = b
+				return true
+		return false, 40.0)
+	check(on_ground, "a bot on the ground to watch")
+	var kitter: Node = found[0]
+	if kitter:
+		# Armed (everyone starts a round with an empty gun, and an unarmed bot goes for guns).
+		if kitter.loadout.primary_empty():
+			var g: WeaponSim = kitter.loadout.weapons[kitter.loadout.primary]
+			g.ammo = g.data.magazine
+			g.reserve = g.data.magazine * 2
+		var brain: Variant = server._bots[kitter.peer_id]
+		brain.blind(15.0)
+		brain.target = null
+		brain.state = 0
+		kitter.armor = 0.0
+		kitter.helmet = 100.0
+		var mid: Vector2 = server.zone.centre if server.zone else Vector2(kitter.global_position.x, kitter.global_position.z)
+		var put := func(x: float, z: float) -> Vector3:
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 200.0, z), Vector3(x, -50.0, z), 1)
+			var hit: Dictionary = server.get_world_3d().direct_space_state.intersect_ray(q)
+			return (hit["position"] as Vector3) if not hit.is_empty() else Vector3(x, 0.0, z)
+		# Off the circle's middle (an operation's bots head there when on the move: one put on it
+		# stood still), the vest towards it; the bots holding their fire meanwhile (a shot heard
+		# sends a bot to see, not to dress).
+		kitter.global_position = put.call(mid.x - 6.0, mid.y) + Vector3(0, 0.1, 0)
+		var vest_at: Vector3 = put.call(mid.x + 2.0, mid.y) + Vector3(0, -0.05, 0)
+		# (This check's bots move, holding their fire; the others' stand: bots_passive.)
+		var held_fire: bool = server.bots_hold_fire
+		var passive: bool = server.bots_passive
+		server.bots_hold_fire = true
+		server.bots_passive = false
+		var vpid: int = server._next_pickup
+		server._next_pickup += 1
+		server._add_pickup(vpid, server.KIND_VEST, 0, 0, vest_at, 0.0)
+		server._rpc_pickup_add.rpc(vpid, server.KIND_VEST, 0, 0, vest_at, 0.0)
+		# Kept on patrol (not fighting, nor going to see a teammate's report: those come first).
+		var calm := func() -> void:
+			if brain.state != 0:
+				brain.state = 0
+				brain.target = null
+		physics_frame.connect(calm)
+		var kitted := await _wait_until(func() -> bool: return kitter.armor > 0.0, 12.0)
+		physics_frame.disconnect(calm)
+		# (The nearest vest it lacks: this one, or one of the loot nearer it.)
+		var near_now: Vector3 = server._armour_near(kitter)
+		check(kitted, "an armed bot with no vest goes for the nearest one and wears it (%.0f)%s" % [kitter.armor, "" if kitted else " -- at %s, nearest %s, route %s, state %d, alive %s, our vest there %s" % [kitter.global_position, near_now, brain._route, brain.state, kitter.alive, server._pickups.has(vpid)]])
+		# Then with a vest and a helmet on but nothing to heal with: bandages lying 6 m off.
+		kitter.armor = 100.0
+		kitter.helmet = 100.0
+		kitter.loadout.bandages = 0
+		kitter.loadout.kits = 0
+		var roll_at: Vector3 = put.call(kitter.global_position.x + 6.0, kitter.global_position.z) + Vector3(0, -0.05, 0)
+		var rpid: int = server._next_pickup
+		server._next_pickup += 1
+		server._add_pickup(rpid, server.KIND_BANDAGE, 0, 0, roll_at, 0.0)
+		server._rpc_pickup_add.rpc(rpid, server.KIND_BANDAGE, 0, 0, roll_at, 0.0)
+		physics_frame.connect(calm)
+		var stocked := await _wait_until(func() -> bool: return kitter.loadout.bandages > 0 or kitter.loadout.kits > 0, 12.0)
+		physics_frame.disconnect(calm)
+		check(stocked, "with nothing to heal with, it goes for the nearest bandages or first-aid kit (%d bandages, %d kits)" % [kitter.loadout.bandages, kitter.loadout.kits])
+		server.bots_hold_fire = held_fire
+		server.bots_passive = passive
 	_finish()
 
 

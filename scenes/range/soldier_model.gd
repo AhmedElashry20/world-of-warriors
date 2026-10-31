@@ -362,7 +362,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 ## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
 ## (the arm come over and forward), "climb" (both hands up on a ledge, the weapon hanging muzzle
 ## down), "heal" (the weapon let down, the right hand winding a bandage round the left forearm
-## held across the chest, as PUBG's); "" holds the weapon. `amount` 0..1 blends the move in.
+## held across the chest, as PUBG's), "reload" (`amount` is how far into it: _reload_hands); ""
+## holds the weapon. `amount` 0..1 blends the move in.
 func set_action(action: String, amount: float) -> void:
 	_arm = action
 	_arm_amount = clampf(amount, 0.0, 1.0) if action != "" else 0.0
@@ -397,8 +398,13 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest
+	# (Only a reload tips the rifle over; set afresh each frame, it does not build up.)
+	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:
 		_hand_grenade.visible = _arm == "cook" and _arm_amount > 0.3
+	if _arm == "reload":
+		_reload_hands(_arm_amount)
+		return
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
@@ -414,6 +420,30 @@ func _apply_action() -> void:
 	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
 		_left_target.position = _left_rest.lerp(to_pivot * left, _arm_amount)
+
+
+## A reload seen from outside, `progress` 0..1 of it (as Call of Duty's and PUBG's bodies show it,
+## a cue to push): the left hand leaves the foregrip for a magazine pouch on the vest, brings it up
+## to the magazine well under the rifle and goes back; the rifle tips over a little meanwhile.
+## The places in the model's space (facing -Z, feet at the origin), lowered when crouched.
+const RELOAD_POUCH := Vector3(-0.1, 1.02, -0.14)
+const RELOAD_WELL := Vector3(0.03, 1.2, -0.3)
+const RELOAD_TIP := 0.35
+
+
+func _reload_hands(progress: float) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
+	var rest := _aim_pivot.transform * _left_rest
+	var at: Vector3
+	if p < 0.35:
+		at = rest.lerp(RELOAD_POUCH - drop, smoothstep(0.0, 0.35, p))
+	elif p < 0.65:
+		at = (RELOAD_POUCH - drop).lerp(RELOAD_WELL - drop, smoothstep(0.35, 0.65, p))
+	else:
+		at = (RELOAD_WELL - drop).lerp(rest, smoothstep(0.65, 1.0, p))
+	_aim_pivot.rotation.z = sin(p * PI) * RELOAD_TIP
+	_left_target.position = _aim_pivot.transform.affine_inverse() * at
 
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).

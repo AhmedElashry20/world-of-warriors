@@ -7,6 +7,8 @@ extends Node
 ## (the player kept alive): shot once its smoke cloud is up between them, and again 3 s later.
 ## With --wow-bot-flash: the player hides behind a wall 12 m from the bot, which has no frag and a
 ## stun grenade: shot from above and to the side as it goes off, and 2 s after (the bot coming on).
+## With --wow-bot-corner: the bot 12 m off behind the edge of a 3 m wall, fighting the player (kept
+## on their feet): shot hidden and leaning out (bot_corner_hidden.png, bot_corner_lean.png).
 ## With --wow-bot-limp=<health>: the bot, blinded, walks across 8 m off at that health; four frames
 ## a quarter second apart, side by side (bot_limp.png).
 
@@ -36,6 +38,9 @@ func _run() -> void:
 		f.yaw = atan2(-to.x, -to.z)
 		f.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		return f
+	if GameState.cli.has("bot-corner"):
+		await _corner_shots(r, me, brain, dir)
+		return
 	if GameState.cli.has("bot-limp"):
 		await _limp_shots(r, me, brain, spot, dir)
 		return
@@ -168,4 +173,50 @@ func _limp_shots(r: Node, me: NetPlayer, brain: Variant, spot: Vector3, dir: Str
 		sheet.blit_rect(frames[k], Rect2i(frames[k].get_width() / 2 - w / 2, frames[k].get_height() / 2 - h / 2 + 40, w, h), Vector2i(w * k, 0))
 	sheet.save_png(dir.path_join("bot_limp.png"))
 	print("BOT limp: health %.0f, injured %s, %.2f m/s" % [body.hp, body.injured(), Vector2(body.velocity.x, body.velocity.z).length()])
+	get_tree().quit()
+
+
+func _corner_shots(r: Node, me: NetPlayer, brain: Variant, dir: String) -> void:
+	await get_tree().create_timer(3.0).timeout
+	var ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
+	me.global_position = ground.call(-50.0, 45.0)
+	var post: Vector3 = ground.call(-50.0, 33.0)
+	brain.body.global_position = post
+	# The wall on the bot's left as it faces the player (+Z): its right is -X.
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.4, 3.0, 0.4)
+	shape.shape = box
+	wall.add_child(shape)
+	var look := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = box.size
+	look.mesh = bm
+	wall.add_child(look)
+	r.add_child(wall)
+	wall.global_position = post + Vector3(0.6, 1.5, 1.5)
+	var keep := func() -> void:
+		me.hp = me.MAX_HP
+		brain.body.global_position = Vector3(post.x, brain.body.global_position.y, post.z)
+		brain.state = 2
+		brain.target = me
+		brain.last_known = me.global_position
+		brain._cover = post
+		brain._cover_lean = brain._cover_kind(post) if brain._clear.is_valid() else 1
+		brain._cover_check = 100.0
+	get_tree().physics_frame.connect(keep)
+	var saw := {"hidden": false, "lean": false}
+	var t := 0.0
+	while t < 12.0 and not (saw["hidden"] and saw["lean"]):
+		await RenderingServer.frame_post_draw
+		t += get_process_delta_time()
+		var lean: float = brain.body.lean
+		if not saw["hidden"] and absf(lean) < 0.05 and brain._hiding and t > 1.0:
+			get_viewport().get_texture().get_image().save_png(dir.path_join("bot_corner_hidden.png"))
+			saw["hidden"] = true
+		elif not saw["lean"] and absf(lean) > 0.95:
+			get_viewport().get_texture().get_image().save_png(dir.path_join("bot_corner_lean.png"))
+			saw["lean"] = true
+	print("BOT corner: kind %d, hidden shot %s, leaning shot %s" % [brain._cover_lean, saw["hidden"], saw["lean"]])
 	get_tree().quit()
