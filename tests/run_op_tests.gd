@@ -405,6 +405,41 @@ func _run() -> void:
 				return true
 		return false, server.AIRDROP_FALL + 5.0)
 	check(landed_gear, "where it lands there is a scoped rifle")
+
+	# Bots kit themselves out (PUBG's): an armed bot with no vest, on the ground and not fighting,
+	# goes for a vest lying 8 m off inside the circle and wears it. (A new round may be dropping:
+	# waited for a bot on the ground.)
+	var kitter: Node = null
+	var on_ground := await _wait_until(func() -> bool:
+		for id: int in server._bots:
+			var b: Node = server.players[id]
+			if b.alive and not b.knocked and not b.chute and not b.in_plane and not b.freefall and b.grounded:
+				kitter = b
+				return true
+		return false, 40.0)
+	check(on_ground, "a bot on the ground to watch")
+	if kitter:
+		if kitter.loadout.primary_empty():
+			kitter.loadout.primary = 0
+		var brain: Variant = server._bots[kitter.peer_id]
+		brain.blind(15.0)
+		brain.target = null
+		brain.state = 0
+		kitter.armor = 0.0
+		kitter.helmet = 100.0
+		var mid: Vector2 = server.zone.centre if server.zone else Vector2(kitter.global_position.x, kitter.global_position.z)
+		var put := func(x: float, z: float) -> Vector3:
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 200.0, z), Vector3(x, -50.0, z), 1)
+			var hit: Dictionary = server.get_world_3d().direct_space_state.intersect_ray(q)
+			return (hit["position"] as Vector3) if not hit.is_empty() else Vector3(x, 0.0, z)
+		kitter.global_position = put.call(mid.x, mid.y) + Vector3(0, 0.1, 0)
+		var vest_at: Vector3 = put.call(mid.x + 8.0, mid.y) + Vector3(0, -0.05, 0)
+		var vpid: int = server._next_pickup
+		server._next_pickup += 1
+		server._add_pickup(vpid, server.KIND_VEST, 0, 0, vest_at, 0.0)
+		server._rpc_pickup_add.rpc(vpid, server.KIND_VEST, 0, 0, vest_at, 0.0)
+		var kitted := await _wait_until(func() -> bool: return kitter.armor > 0.0, 12.0)
+		check(kitted and not server._pickups.has(vpid), "an armed bot with no vest goes 8 m for one and wears it (%.0f)" % kitter.armor)
 	_finish()
 
 

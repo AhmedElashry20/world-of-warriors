@@ -930,6 +930,17 @@ func _run_bots(dt: float) -> void:
 			var downed := _knocked_mate_near(brain.body, 40.0)
 			if downed != Vector3.INF:
 				bot_patrol = PackedVector3Array([downed])
+		# A combat operation, armed but without a vest or a helmet, and not fighting: the nearest of
+		# the missing ones lying within ARMOUR_REACH (PUBG's bots kit themselves out; walking over
+		# it takes it, as a player's walk does).
+		if match_mode == "op" and brain.body.alive and not brain.target and not brain.body.loadout.primary_empty():
+			var wear := _armour_near(brain.body)
+			if wear != Vector3.INF:
+				bot_patrol = PackedVector3Array([wear])
+				# (Dropping a way to somewhere else it was still following, as Domination's.)
+				if brain._goal.distance_to(wear) > 1.0:
+					brain._route = []
+					brain._goal = wear
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
 			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
 			if not _server_pick_up(brain.body, -1, true):
@@ -1071,6 +1082,28 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 
 
 ## The `n` guns lying nearest `at` (their places), inside the circle if there is one.
+## How far a bot goes for a vest or a helmet it does not wear (metres).
+const ARMOUR_REACH := 25.0
+
+
+## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear (INF: none), inside
+## the circle.
+func _armour_near(p: NetPlayer) -> Vector3:
+	var best := Vector3.INF
+	for pid: int in _pickups:
+		var kind := int(_pickups[pid]["kind"])
+		if not ((kind == KIND_VEST and p.armor <= 0.0) or (kind == KIND_HELMET and p.helmet <= 0.0)):
+			continue
+		var at: Vector3 = _pickups[pid]["pos"]
+		# (Not a dead player's, round their crate: those are taken from the crate, not walked over.)
+		if (zone and not zone.contains(Vector2(at.x, at.z))) or _by_a_crate(at):
+			continue
+		var d := at.distance_to(p.global_position)
+		if d < ARMOUR_REACH and (best == Vector3.INF or d < best.distance_to(p.global_position)):
+			best = at
+	return best
+
+
 func _loot_near(at: Vector3, n: int) -> PackedVector3Array:
 	var all: Array = []
 	for pid: int in _pickups:
