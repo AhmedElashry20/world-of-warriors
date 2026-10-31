@@ -7369,3 +7369,16 @@ Unreal code not compiled.
   - Shot: `docs/shots/peek_buttons.png`.
 - **New unit test** (`test_touch_turn.test_peek_buttons`).
 - **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 (night) — The Living World's words as they are written (streaming)
+
+- **Asked by the owner** («وضيف», after the Firebase AI Logic post). See docs/LIVING_WORLD.md, "The words as they are written".
+- **Backend:** `/v1/living/talk` with `"stream": true` answers in NDJSON. Only whole words that pass the blocked-word check go out; the final `done` line is the same checked answer as before. `living.SayReader`, `talk_stream`, `finish` (`talk`'s checks split out); `AnthropicTalker.stream` (server-sent events); `DevTalker.stream`.
+- **Godot:** `LivingLink.talk_stream` (`HTTPClient`, NDJSON piece by piece), `LivingTalkPanel.set_live`; `LivingWorld._say` uses them.
+- **Run:**
+  - `pytest backend/tests`: `77 passed` (5 new);
+  - the Godot end to end, streamed: `E2E {"accepted":"accepted","connected":true,"money":231,"ok":true,"paid":231,"result":"done","say":"عندي شغل لك.","steps":["talk","delivery","talk"],"streamed":3,"streamed_last":"عندي شغل لك.","told_accepted":true,"told_done":true}`;
+  - Godot unit `193 tests, 0 failed assertions`.
+- **Not done:**
+  - the Unreal client still asks for the whole answer;
+  - the real model's stream is untested here (no key; the event format is read as documented).

@@ -34,7 +34,7 @@ from typing import Callable
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from . import living, rules, voice
@@ -424,30 +424,54 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
                           {"locked": "living.err_locked", "limit": "living.err_limit"}.get(spent["result"], "not_found"))
         actor = f"service:{request.client.host if request.client else '?'}"
         npc = living_world.npcs[npc_id]
-        try:
-            turn = living.talk(living_world, talker, npc, character, text, facts, db.living_memory(cid, npc_id), lang,
-                               db.living_history(cid, npc_id), can)
-        except living.TalkerError as e:
+        args = (living_world, talker, npc, character, text, facts, db.living_memory(cid, npc_id), lang,
+                db.living_history(cid, npc_id), can)
+
+        def settle(turn: living.Turn) -> dict:
+            # The checked answer: the offer kept, the memory, the line to be spoken, the audit.
+            mission = None
+            if turn.mission is not None:
+                off = db.living_offer(turn.mission, cid, int(t["max_open_offers"]), actor)
+                if off["result"] == "offered":
+                    mission = turn.mission
+            if turn.memory:
+                db.living_remember(cid, npc_id, turn.memory)
+            # The person's words, to be spoken (the recording is made when the game server asks for it).
+            line = None
+            voice_name = voice.voice_for(npc, speaker.name, lang) if speaker and not turn.canned else ""
+            if voice_name:
+                line = voice.line_id(speaker.name, voice_name, lang, turn.say)
+                db.voice_want(line, speaker.name, voice_name, lang, turn.say)
+            # (The player's own words are not kept: only the person's short memory.)
+            db.audit(actor, "living:talk", turn.note or "ok", {"character": cid, "npc": npc_id, "mission": mission["id"] if mission else None})
+            return {"say": turn.say, "canned": turn.canned, "mission": mission, "used": spent["used"], "limit": spent["limit"],
+                    "voice": line}
+
+        def failed(e: living.TalkerError) -> None:
             db.living_refund(cid)
             db.audit(actor, "living:talk", "model_failed", {"character": cid, "npc": npc_id, "error": str(e)[:80]})
+
+        if body.get("stream") is True:
+            # The person's words as the model writes them, one JSON object a line (NDJSON):
+            # {"say": words so far} ..., then {"done": the same answer as without streaming}, or
+            # {"error": "living.npc_busy"} (the count given back). Only "done" counts.
+            def lines():
+                try:
+                    for kind, value in living.talk_stream(*args):
+                        if kind == "say":
+                            yield json.dumps({"say": value}, ensure_ascii=False).encode() + b"\n"
+                        else:
+                            yield json.dumps({"done": settle(value)}, ensure_ascii=False).encode() + b"\n"
+                except living.TalkerError as e:
+                    failed(e)
+                    yield json.dumps({"error": "living.npc_busy"}).encode() + b"\n"
+            return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"cache-control": "no-store"})
+        try:
+            turn = living.talk(*args)
+        except living.TalkerError as e:
+            failed(e)
             return _error(503, "living.npc_busy")
-        mission = None
-        if turn.mission is not None:
-            off = db.living_offer(turn.mission, cid, int(t["max_open_offers"]), actor)
-            if off["result"] == "offered":
-                mission = turn.mission
-        if turn.memory:
-            db.living_remember(cid, npc_id, turn.memory)
-        # The person's words, to be spoken (the recording is made when the game server asks for it).
-        line = None
-        voice_name = voice.voice_for(npc, speaker.name, lang) if speaker and not turn.canned else ""
-        if voice_name:
-            line = voice.line_id(speaker.name, voice_name, lang, turn.say)
-            db.voice_want(line, speaker.name, voice_name, lang, turn.say)
-        # (The player's own words are not kept: only the person's short memory.)
-        db.audit(actor, "living:talk", turn.note or "ok", {"character": cid, "npc": npc_id, "mission": mission["id"] if mission else None})
-        return JSONResponse({"say": turn.say, "canned": turn.canned, "mission": mission, "used": spent["used"], "limit": spent["limit"],
-                             "voice": line})
+        return JSONResponse(settle(turn))
 
     @guarded("service")
     def living_voice(request: Request, _: None) -> Response:

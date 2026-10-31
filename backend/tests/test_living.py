@@ -34,6 +34,11 @@ class Scripted:
             raise r
         return r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
 
+    def stream(self, system: str, text: str, max_tokens: int):
+        raw = self.reply(system, text, max_tokens)
+        for i in range(0, len(raw), 5):
+            yield raw[i:i + 5]
+
 
 # ---- the rules ----
 
@@ -325,3 +330,59 @@ def test_only_what_the_game_can_run(api):
     assert "- escort" not in system and "- delivery" in system, "the person is not told of what cannot be played here"
     assert [s["kind"] for s in r.json()["mission"]["spec"]["steps"]] == ["delivery", "talk"], "nor can it be given"
     assert say(api, can=["fly"]).status_code == 422 and say(api, can=[]).status_code == 422
+
+
+# ---- the person's words as they are written (streaming) ----
+
+def test_say_reader_reads_the_words_as_they_come():
+    raw = '```json\n{"memory": "x", "say": "He said \\"go\\" \\u0627\\nnow", "mission": null}```'
+    r = living.SayReader()
+    seen = [r.feed(raw[i:i + 3]) for i in range(0, len(raw), 3)]
+    assert seen[-1] == 'He said "go" \u0627\nnow' and r.done
+    assert all(seen[-1].startswith(x) for x in seen), "each read only grows"
+    assert living.SayReader().feed('{"mission": null}') == ""
+
+
+def test_dev_talker_streams_the_same_answer():
+    dev = living.DevTalker(WORLD)
+    npc = WORLD.npcs["trader_saeed"]
+    system = living.system_prompt(WORLD, npc, {"name": "Saif", "level": 1}, {}, "", "ar")
+    assert "".join(dev.stream(system, "عندك شغل؟", 800)) == dev.reply(system, "عندك شغل؟", 800)
+
+
+def talk_lines(api, **extra):
+    r = say(api, stream=True, **extra)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-ndjson")
+    return [json.loads(line) for line in r.text.splitlines() if line]
+
+
+def test_stream_gives_words_then_the_checked_answer(api):
+    grant(api)
+    api["model"].replies.append({"say": "Take this spice to the oasis before the sun goes down.",
+                                 "mission": {"title": "Spice", "steps": [{"kind": "delivery", "from": "village", "to": "oasis"}],
+                                             "reward": 10 ** 9}})
+    lines = talk_lines(api)
+    words = [x["say"] for x in lines if "say" in x]
+    assert len(words) >= 3 and words[-1] == "Take this spice to the oasis before the sun goes down."
+    assert all(words[i + 1].startswith(words[i]) for i in range(len(words) - 1)), "the words only grow"
+    assert all(w == words[-1] or not w.endswith(("Ta", "spi", "oas")) for w in words), "whole words only"
+    done = lines[-1]["done"]
+    assert done["say"] == words[-1] and done["used"] == 1 and done["canned"] is False
+    assert done["mission"]["money"] == WORLD.cap("delivery", 1), "checked and capped as without streaming"
+    assert sql(api["db"], "SELECT count(*) FROM living_missions;") == ["1"]
+
+
+def test_stream_never_sends_a_blocked_word(api):
+    grant(api)
+    api["model"].replies.append({"say": "You are a fuck idiot and nobody likes you."})
+    lines = talk_lines(api)
+    assert not any("fuck" in x.get("say", "") for x in lines)
+    assert lines[-1]["done"]["say"] == "living.npc_refuses" and lines[-1]["done"]["canned"] is True
+
+
+def test_stream_failure_given_back(api):
+    grant(api)
+    api["model"].replies += [living.TalkerError("timeout"), {"say": "Back again."}]
+    assert talk_lines(api) == [{"error": "living.npc_busy"}]
+    assert say(api).json()["used"] == 1, "the failed call was not counted"
+

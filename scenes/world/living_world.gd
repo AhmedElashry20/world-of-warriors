@@ -192,8 +192,13 @@ func _say(text: String) -> void:
 		if String(_visit["why"]) != "":
 			facts["why_sent"] = String(_visit["why"]).left(120)
 		_visit = {}
-	var reply := await link.talk(npc, text, _language_of(text), facts, CAN)
+	# The words show as they are written; the checked answer replaces them at the end.
+	var who := tr("living.npc." + npc)
+	var reply := await link.talk_stream(npc, text, _language_of(text), facts, CAN, func(words: String) -> void:
+		if _talking == npc:
+			panel.set_live("%s: %s" % [who, words]))
 	_waiting = false
+	panel.set_live("")
 	panel.set_waiting(false)
 	if _talking != npc:
 		return  # closed or another person meanwhile

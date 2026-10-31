@@ -20,8 +20,13 @@ func _run() -> void:
 	ch.display_name = "Godot Tester"
 	out["connected"] = await link.connect_character(ch)
 	var before := await link.money()
-	var reply := await link.talk("trader_saeed", "عندك شغل لي؟", "ar", {"place": "village"}, LivingWorld.CAN)
+	# Streamed, as the world talks: the words so far each time, then the checked answer.
+	var pieces: Array[String] = []
+	var reply := await link.talk_stream("trader_saeed", "عندك شغل لي؟", "ar", {"place": "village"}, LivingWorld.CAN,
+		func(words: String) -> void: pieces.append(words))
 	out["say"] = reply.get("say", reply.get("error", ""))
+	out["streamed"] = pieces.size()
+	out["streamed_last"] = pieces[-1] if not pieces.is_empty() else ""
 	var card: Variant = reply.get("mission")
 	if not card is Dictionary or not LivingRun.valid_card(card):
 		print("E2E " + JSON.stringify(out))

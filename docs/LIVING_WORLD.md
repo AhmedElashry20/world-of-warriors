@@ -188,6 +188,27 @@ A mission a person offers is a small story of **1 to 5 steps**, each with a line
 - **Voices:** when the backend has `WOW_TTS_PROVIDER` and `WOW_TTS_KEY`, each answer carries a line id; the game fetches `/v1/living/voice/{id}`, decodes the WVA1 stream (`core/living/living_voice.gd`, tested against the same fixture as the Unreal rules) and plays it from the person (a 3D sound). With no voice service the people only write.
 - **The steps the test bed plays:** delivery, goto and talk (walking to the place, E at the person). Escort, hunt and clear need the Unreal client.
 
+## The words as they are written (2026-10-31)
+
+- **Why:** a person's answer took the whole model call (one to a few seconds) before anything showed. Now the words start showing while the model is still writing. The idea came from the owner (a post on Firebase AI Logic's streaming). Calling the model from the client, as that product does, is not used: the server must stay the one that checks missions and pays.
+- **Backend:** `/v1/living/talk` with `"stream": true` answers in NDJSON lines:
+  - `{"say": words so far}` as often as whole new words come;
+  - then `{"done": ...}`: the same answer as without streaming, the one that counts;
+  - or `{"error": "living.npc_busy"}`, with the count given back.
+- **How the words are read:** `living.SayReader` reads the `say` field out of the model's JSON as it arrives (escapes included). `living.talk_stream` gives out only whole words, cut at the reply's length, and only while they pass the blocked-word check; after a failure nothing more goes out. `living.finish` checks the whole answer exactly as before (mission, caps, memory).
+- **Model:** `AnthropicTalker.stream` reads the Messages API's server-sent events. `DevTalker` streams its fixed answer in small pieces.
+- **Godot:**
+  - `LivingLink.talk_stream` reads the stream with `HTTPClient`, piece by piece (`HTTPRequest` waits for the whole body);
+  - the talk window shows the words live (`LivingTalkPanel.set_live`), then the checked answer as its line.
+- **Tests:**
+  - `test_say_reader_reads_the_words_as_they_come`;
+  - `test_dev_talker_streams_the_same_answer`;
+  - `test_stream_gives_words_then_the_checked_answer`;
+  - `test_stream_never_sends_a_blocked_word`;
+  - `test_stream_failure_given_back`;
+  - the Godot end to end now talks streamed: `"streamed":3,"streamed_last":"عندي شغل لك."`.
+- **Unreal:** not yet. Its client still asks without `stream` and gets the whole answer, as before.
+
 ## What is not done
 
 1. The Unreal code has not been compiled (no Unreal here). Its first build on the Mac is the test. An independent review found compile errors and logic mistakes, all fixed before the commit.

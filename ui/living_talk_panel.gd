@@ -21,6 +21,7 @@ var _input: LineEdit
 var _abandon: Button
 var _lines: Array[String] = []
 var _waiting := false
+var _live := ""  # (the person's words while they are still coming: not kept)
 
 
 func _ready() -> void:
@@ -88,6 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open(person_name: String) -> void:
 	if not visible:
 		_lines.clear()
+		_live = ""
 		_card_box.visible = false
 	_name.text = person_name
 	_refresh()
@@ -107,6 +109,13 @@ func add_line(text: String, mine: bool) -> void:
 	_lines.append(("▸ " if mine else "") + text)
 	while _lines.size() > KEEP:
 		_lines.pop_front()
+	_refresh()
+
+
+## The person's words while they are still being written ("" ends it; the checked answer then
+## comes as a line of its own).
+func set_live(text: String) -> void:
+	_live = text
 	_refresh()
 
 
@@ -144,4 +153,5 @@ func lines() -> Array[String]:
 
 
 func _refresh() -> void:
-	_log.text = "\n".join(_lines) + ("\n..." if _waiting else "")
+	var live := ("\n" + _live) if _live != "" else ("\n..." if _waiting else "")
+	_log.text = "\n".join(_lines) + live

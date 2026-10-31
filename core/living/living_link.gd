@@ -106,6 +106,78 @@ func talk(npc: String, text: String, lang: String, facts: Dictionary, can: Array
 	return {"error": String(e) if String(e).begins_with("living.") else "living.npc_busy"}
 
 
+## `talk` with the person's words as they are written: `on_words` gets the words so far (whole words,
+## already through the blocked-word check) each time more come; the return is `talk`'s answer, the
+## checked one that counts. The backend's NDJSON stream read piece by piece (HTTPRequest waits for
+## the whole body). Falls back to `talk` when the connection cannot be opened.
+func talk_stream(npc: String, text: String, lang: String, facts: Dictionary, can: Array, on_words: Callable) -> Dictionary:
+	if not connected():
+		return {"error": "living.err_offline"}
+	var u := _split(base + "/living/talk")
+	var http := HTTPClient.new()
+	if u.is_empty() or http.connect_to_host(String(u["host"]), int(u["port"]), TLSOptions.client() if bool(u["tls"]) else null) != OK:
+		return await talk(npc, text, lang, facts, can)
+	var deadline := Time.get_ticks_msec() + 45000
+	while http.get_status() in [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING] and Time.get_ticks_msec() < deadline:
+		http.poll()
+		await get_tree().process_frame
+	if http.get_status() != HTTPClient.STATUS_CONNECTED:
+		return {"error": "living.npc_busy"}
+	var body := JSON.stringify({"character_id": character_id, "npc": npc, "text": text, "lang": lang, "facts": facts, "can": can, "stream": true})
+	http.request(HTTPClient.METHOD_POST, String(u["path"]), PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + token]), body)
+	while http.get_status() == HTTPClient.STATUS_REQUESTING and Time.get_ticks_msec() < deadline:
+		http.poll()
+		await get_tree().process_frame
+	if not http.has_response():
+		return {"error": "living.npc_busy"}
+	var code := http.get_response_code()
+	var buf := PackedByteArray()
+	var answer := {}
+	while http.get_status() == HTTPClient.STATUS_BODY and Time.get_ticks_msec() < deadline:
+		http.poll()
+		var piece := http.read_response_body_chunk()
+		if piece.is_empty():
+			await get_tree().process_frame
+			continue
+		buf.append_array(piece)
+		if code != 200:
+			continue
+		var nl := buf.find(10)
+		while nl >= 0:
+			var line: Variant = JSON.parse_string(buf.slice(0, nl).get_string_from_utf8())
+			buf = buf.slice(nl + 1)
+			nl = buf.find(10)
+			if not line is Dictionary:
+				continue
+			if line.get("say") is String:
+				on_words.call(String(line["say"]))
+			elif line.get("done") is Dictionary:
+				answer = line["done"]
+			elif line.has("error"):
+				answer = {"error": "living.npc_busy"}
+	http.close()
+	if code != 200:
+		var e: Variant = JSON.parse_string(buf.get_string_from_utf8())
+		var key := String(e.get("error", "")) if e is Dictionary else ""
+		return {"error": key if key.begins_with("living.") else "living.npc_busy"}
+	return answer if not answer.is_empty() else {"error": "living.npc_busy"}
+
+
+## "http(s)://host[:port]/path" in parts ({} when it is not such a URL).
+static func _split(url: String) -> Dictionary:
+	var tls := url.begins_with("https://")
+	if not tls and not url.begins_with("http://"):
+		return {}
+	var rest := url.substr(8 if tls else 7)
+	var slash := rest.find("/")
+	var hostport := rest if slash < 0 else rest.left(slash)
+	var path := "/" if slash < 0 else rest.substr(slash)
+	var colon := hostport.rfind(":")
+	var port := (443 if tls else 80) if colon < 0 else int(hostport.substr(colon + 1))
+	var host := hostport if colon < 0 else hostport.left(colon)
+	return {} if host == "" or port <= 0 else {"tls": tls, "host": host, "port": port, "path": path}
+
+
 ## A mission's state for the backend ("accepted", "done": it pays, "failed"), tried a few times.
 func mission_state(id: String, state: String) -> bool:
 	for attempt in 3:

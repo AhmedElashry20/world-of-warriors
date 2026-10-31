@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Iterator, Protocol
 
 DATA = pathlib.Path(__file__).resolve().parents[2] / "data"
 NPC_ID = re.compile(r"^[a-z0-9_]{1,32}$")
@@ -243,6 +243,10 @@ def validate_mission(world: World, npc: dict, level: int, proposal: object, lang
 class Talker(Protocol):
     def reply(self, system: str, text: str, max_tokens: int) -> str: ...
 
+    def stream(self, system: str, text: str, max_tokens: int) -> Iterator[str]:
+        """The same answer in pieces as the model writes it (raw text, joined they are `reply`'s)."""
+        ...
+
 
 class TalkerError(Exception):
     """The model could not be reached or answered with an error."""
@@ -281,6 +285,33 @@ class AnthropicTalker:
             raise TalkerError("empty")
         return "".join(parts)
 
+    def stream(self, system: str, text: str, max_tokens: int) -> Iterator[str]:
+        """The Messages API's server-sent events: the text of each `content_block_delta`."""
+        body = json.dumps({"model": self.model, "max_tokens": max_tokens, "system": system, "stream": True,
+                           "messages": [{"role": "user", "content": text}]}).encode()
+        req = urllib.request.Request(self.URL, data=body, method="POST", headers={
+            "content-type": "application/json", "x-api-key": self.key, "anthropic-version": "2023-06-01"})
+        got = False
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                for line in r:
+                    if not line.startswith(b"data:"):
+                        continue
+                    try:
+                        ev = json.loads(line[5:])
+                    except ValueError:
+                        continue
+                    if ev.get("type") == "error":
+                        raise TalkerError("stream_error")
+                    delta = ev.get("delta") if ev.get("type") == "content_block_delta" else None
+                    if isinstance(delta, dict) and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+                        got = True
+                        yield delta["text"]
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
+            raise TalkerError(type(e).__name__) from e
+        if not got:
+            raise TalkerError("empty")
+
 
 class DevTalker:
     """A stand-in for the model, for trying the whole path without a key or a bill (WOW_LIVING_DEV=1,
@@ -312,6 +343,11 @@ class DevTalker:
                               "reward": 10 ** 9}
         return json.dumps(out, ensure_ascii=False)
 
+    def stream(self, system: str, text: str, max_tokens: int) -> Iterator[str]:
+        raw = self.reply(system, text, max_tokens)
+        for i in range(0, len(raw), 7):  # (small pieces, as a model sends them)
+            yield raw[i:i + 7]
+
 
 @dataclass
 class Turn:
@@ -324,13 +360,19 @@ class Turn:
 
 def talk(world: World, talker: Talker, npc: dict, character: dict, text: str, facts: dict, memory: str, lang: str,
          history: list | None = None, can: list | None = None) -> Turn:
-    """(`can`: the step kinds the game server can run here; None: all.)"""
-    """One exchange. Raises TalkerError when the model fails (the caller gives the count back)."""
-    t = world.tuning
-    words = t.get("blocked_words", [])
+    """One exchange. Raises TalkerError when the model fails (the caller gives the count back).
+    (`can`: the step kinds the game server can run here; None: all.)"""
+    words = world.tuning.get("blocked_words", [])
     if blocked(text, words):
         return Turn("living.npc_refuses", True, None, None, "input_blocked")
-    raw = talker.reply(system_prompt(world, npc, character, facts, memory, lang, history, can), text, int(t["max_tokens"]))
+    raw = talker.reply(system_prompt(world, npc, character, facts, memory, lang, history, can), text, int(world.tuning["max_tokens"]))
+    return finish(world, npc, character, raw, lang, can)
+
+
+def finish(world: World, npc: dict, character: dict, raw: str, lang: str, can: list | None) -> Turn:
+    """The model's whole answer checked: its words, the mission it proposes, its memory."""
+    t = world.tuning
+    words = t.get("blocked_words", [])
     out = parse_reply(raw)
     if out is None:
         return Turn("living.npc_confused", True, None, None, "unparsed")
@@ -351,3 +393,82 @@ def talk(world: World, talker: Talker, npc: dict, character: dict, text: str, fa
     mem = out.get("memory")
     mem = clean_text(mem, int(t["max_memory_chars"])) if isinstance(mem, str) else None
     return Turn(say, False, mission, mem or None, note)
+
+
+class SayReader:
+    """The value of the answer's "say" field, read as the raw JSON arrives in pieces: `feed` gives
+    back the field's text decoded so far (escapes included), the rest of the answer is ignored."""
+
+    KEY = re.compile(r'"say"\s*:\s*"')
+
+    def __init__(self) -> None:
+        self.raw = ""
+        self.pos = -1       # (where the value starts in `raw`; -1: not found yet)
+        self.text = ""
+        self.done = False
+
+    def feed(self, piece: str) -> str:
+        self.raw += piece
+        if self.done:
+            return self.text
+        if self.pos < 0:
+            m = self.KEY.search(self.raw)
+            if not m:
+                return self.text
+            self.pos = m.end()
+        out, i = [], self.pos
+        while i < len(self.raw):
+            ch = self.raw[i]
+            if ch == '"':
+                self.done = True
+                break
+            if ch == "\\":
+                if i + 1 >= len(self.raw):
+                    break
+                nxt = self.raw[i + 1]
+                if nxt == "u":
+                    if i + 6 > len(self.raw):
+                        break
+                    try:
+                        out.append(chr(int(self.raw[i + 2:i + 6], 16)))
+                    except ValueError:
+                        pass
+                    i += 6
+                    continue
+                out.append({"n": "\n", "t": " ", "r": "", "b": "", "f": ""}.get(nxt, nxt))
+                i += 2
+                continue
+            out.append(ch)
+            i += 1
+        self.text = "".join(out)
+        return self.text
+
+
+def talk_stream(world: World, talker: Talker, npc: dict, character: dict, text: str, facts: dict, memory: str, lang: str,
+                history: list | None = None, can: list | None = None) -> Iterator[tuple[str, object]]:
+    """`talk` with the person's words given out as the model writes them: ("say", words so far) as
+    often as whole new words have come, then ("done", Turn), which is the checked answer and the one
+    that counts (the game shows its `say` in the end). Only whole words go out, and only while the
+    words so far pass the blocked-word check, cut at the reply's length; once one fails nothing more
+    goes out. Raises TalkerError like `talk`."""
+    t = world.tuning
+    words = t.get("blocked_words", [])
+    if blocked(text, words):
+        yield "done", Turn("living.npc_refuses", True, None, None, "input_blocked")
+        return
+    reader = SayReader()
+    sent, stopped = "", False
+    limit = int(t["max_reply_chars"])
+    for piece in talker.stream(system_prompt(world, npc, character, facts, memory, lang, history, can), text, int(t["max_tokens"])):
+        so_far = reader.feed(piece)
+        if stopped:
+            continue
+        cut = so_far if reader.done else so_far[:max(so_far.rfind(" "), so_far.rfind("\n"), 0)]
+        cut = clean_text(cut, limit) if cut else ""
+        if len(cut) > len(sent):
+            if blocked(cut, words):
+                stopped = True
+                continue
+            sent = cut
+            yield "say", sent
+    yield "done", finish(world, npc, character, reader.raw, lang, can)

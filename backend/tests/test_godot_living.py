@@ -56,10 +56,10 @@ def test_godot_plays_a_living_mission(app_url):
                              env=dict(env, WOW_BACKEND_URL=f"http://127.0.0.1:{port}/v1"), capture_output=True, text=True, timeout=180)
         line = next((l for l in run.stdout.splitlines() if l.startswith("E2E ")), None)
         assert line, run.stdout[-3000:] + run.stderr[-3000:]
-        print(line)
         out = json.loads(line[4:])
         assert out["connected"] and out["accepted"] == "accepted" and out["told_accepted"], out
         assert out["steps"] == ["talk", "delivery", "talk"], out
+        assert out["streamed"] >= 2 and out["streamed_last"] == out["say"], "the words came in pieces, the last one whole"
         assert out["result"] == "done" and out["told_done"], out
         assert out["paid"] == out["money"] > 0, "paid once, the mission's money"
         assert run.returncode == 0
