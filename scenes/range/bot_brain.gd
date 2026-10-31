@@ -108,6 +108,11 @@ var _pause := 0.0
 var _strafe := 0.0
 var _strafe_left := 0.0
 var _crouch := false
+## The cover held is a corner (Call of Duty's and PUBG's lean): -1 or 1, the side to lean out to
+## shoot (standing behind it hides the bot); 0: low cover, crouched behind it and standing up.
+var _cover_lean := 0
+## Leaning out now (-1 left, 1 right, 0 not).
+var _lean_now := 0
 var _aim_error := Vector2.ZERO
 ## How good a shot (1: as before). Lower: the first aim further off, closing slower, and a slower
 ## reaction (a story's mercenaries, as console campaigns make their enemies easier than players).
@@ -338,6 +343,8 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		buttons |= NetInput.WALK
 	if _crouch:
 		buttons |= NetInput.CROUCH
+	if _lean_now != 0 and state == State.COMBAT:
+		buttons |= NetInput.LEAN_RIGHT if _lean_now > 0 else NetInput.LEAN_LEFT
 	# Sprinting needs forward movement and no aiming or crouching.
 	if buttons & NetInput.SPRINT and (f.move.y > -0.5 or buttons & (NetInput.AIM | NetInput.CROUCH)):
 		buttons &= ~NetInput.SPRINT
@@ -592,18 +599,22 @@ func _combat_step(dt: float) -> Vector3:
 		# Keep the cover while it still hides us from where the player is; else look again.
 		if _cover == Vector3.INF or not _covers(_cover):
 			_cover = _find_cover() if d > NEAR else Vector3.INF
+			_cover_lean = _cover_kind(_cover) if _cover != Vector3.INF and _cover_kind(_cover) != 2 else 0
+	_lean_now = 0
 	if _cover != Vector3.INF:
 		var at := Vector2(_cover.x - me.x, _cover.z - me.z).length()
 		if at > 0.7:
 			_hiding = false
 			_crouch = false
 			return _cover
-		# In cover: hide (crouched, reloading) and peek (standing, shooting) in turn.
+		# In cover: hide (crouched, reloading) and peek (standing, shooting) in turn; at a corner,
+		# hide standing and peek leaning out.
 		_peek -= dt
 		if _peek <= 0.0:
 			_hiding = not _hiding or body.weapon.ammo < 8
 			_peek = _rng.randf_range(1.0, 2.0) if _hiding else _rng.randf_range(1.5, 3.0)
-		_crouch = _hiding
+		_crouch = _hiding and _cover_lean == 0
+		_lean_now = _cover_lean if not _hiding else 0
 		return Vector3.INF
 	_hiding = false
 	if not _visible:
@@ -650,11 +661,25 @@ func _find_cover() -> Vector3:
 	return best
 
 
-## True when, seen from the player, a crouched head at `spot` is behind something and a standing
-## eye is not.
+## True when `spot` is cover from the player (_cover_kind).
 func _covers(spot: Vector3) -> bool:
+	return _cover_kind(spot) != 0
+
+
+## What `spot` is as cover from where the player was: 2, low cover (a crouched head behind
+## something, a standing eye not); -1 or 1, a corner (a standing eye behind something, the eye leaned
+## out to that side not); 0, none.
+func _cover_kind(spot: Vector3) -> int:
 	var eye := last_known + Vector3(0, 1.5, 0)
-	return not _clear.call(eye, spot + Vector3(0, HIDDEN_HEIGHT, 0)) and _clear.call(eye, spot + Vector3(0, PEEK_HEIGHT, 0))
+	var stand := spot + Vector3(0, PEEK_HEIGHT, 0)
+	if _clear.call(eye, stand):
+		return 2 if not _clear.call(eye, spot + Vector3(0, HIDDEN_HEIGHT, 0)) else 0
+	var to := last_known - spot
+	var yaw := atan2(-to.x, -to.z)
+	for side: int in [1, -1]:
+		if _clear.call(eye, stand + FpsMovement.lean_offset(yaw, float(side))):
+			return side
+	return 0
 
 
 func _aim_point() -> Vector3:

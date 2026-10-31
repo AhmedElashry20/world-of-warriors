@@ -6057,3 +6057,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 
 - **Result:** no difference between the branches beyond the noise. The lane view swings 83-110 within one build with the machine's load. The 127.3 of Oct 30 was taken on a quieter machine.
 - **Still on unreal-start:** its unit test `test_every_2k_file_has_a_phone_copy` fails: the five new texture sets have no 1K copies for the phones (the other side's files; told to the owner).
+
+### Oct 31 — Bots use corners: hidden standing, leaning out to shoot
+
+- **Before:** a bot took only low cover (crouched behind it, standing up to shoot). A wall's edge was no cover to it, and it never leaned.
+- **`BotBrain`:**
+  - `_cover_kind(spot)`: low cover (2); a corner (-1 or 1: standing hidden from where the enemy was, the eye leaned out to that side seen: `FpsMovement.lean_offset`); or none;
+  - the cover search takes either. At a corner the bot hides standing and peeks leaning out (`_lean_now`: LEAN_LEFT or LEAN_RIGHT, in a fight only) instead of crouching and standing up.
+  - The server's hitbox already leans with the body, so what shows can be hit.
+- **New MOVEMENT checks** (a 3 m wall just in front of a bot, to its left as it faces an enemy 20 m off):
+  - the spot is a corner, leaning right;
+  - open ground is no cover;
+  - the middle behind the wall (hidden even leaning) is no use;
+  - fighting at the corner the bot leans out right (lean 1.00).
+- **Shot:** `docs/shots/bot_corner_lean.png` (`tools/bot_shot.gd --wow-bot-corner`, from the player 12 m off).
+  - Left: hidden behind the wall's edge (a sliver of a shoulder shows: hidden is judged at the eye).
+  - Right: leaning out and firing (the player's hit marker above).
+- Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0 (four new), KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
