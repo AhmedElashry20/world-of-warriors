@@ -5984,3 +5984,12 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - `Godot --headless --export-debug "Android Phone" builds/android/world_of_warriors_phone.apk` (the branch `unreal-prep` as of 5300279): done, signed (debug) and verified, **558 MB** (551 MB on Oct 29).
 - `aapt dump`: package `org.worldofwarriors.testbed` 0.1.0, min SDK 24, arm64-v8a; permissions INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE and **RECORD_AUDIO** (the voice chat's, from the local export preset).
 - Not installed on the owner's phone: that waits for his word that the phone is free. The APK is not in git (`builds/` is ignored).
+
+### Oct 31 — A flying bullet's tracer goes where it comes down
+
+- **Before:** a DMR's or sniper's tracer was drawn straight for its first 68 m only (0.08 s of flight). A far shot's tracer stopped short of the target and never fell.
+- **`Range.bullet_path(origin, dir, data)`:** the bullet's flight against the world (walls and ground; players aside), falling, tick by tick as the server flies it. The tracer is drawn to where it comes down, by the server for everyone (`_fire_bullet`) and by the shooter's own client for its predicted shot. What it hit, and its impact, still come from the server.
+- **New NET check:** the slow bullet aimed at B's chest 60 m off: its path comes down on the ground 44.1 m out, short of B (as the bullet itself does).
+- **Seen once:** two voice checks failed in one NET run ("voice to everyone: B hears A ... ([])") with the machine's load average at 7-8; the next two runs passed 78/78. Logged as intermittent under load, with the others.
+- **No still shot:** a tracer lasts a few frames; the check above is the before/after.
+- Tests: unit 183/0, OP 57/0, NET 78/0 (one new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

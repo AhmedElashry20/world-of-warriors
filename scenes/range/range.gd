@@ -1447,12 +1447,35 @@ func _fire_bullet(shooter: NetPlayer, aim: Vector2, view_tick: float, loud: bool
 	var dir := Hitscan.direction(aim.x, aim.y)
 	_bullets.append({"shooter": shooter, "data": data, "pos": origin, "vel": dir * data.bullet_speed,
 		"vt": clampf(view_tick, float(_tick - MAX_REWIND_TICKS), float(_tick)), "age": 0, "run": 0.0})
-	var first: float = _world_ray(origin, dir, minf(data.bullet_speed * 0.08, data.max_range))["dist"]
-	var end := origin + dir * first
+	# The tracer to where the bullet comes down on the world (players aside: the landing says those).
+	var end: Vector3 = bullet_path(origin, dir, data)["end"]
 	_heard_shot(shooter)
 	_rpc_shot_fx.rpc(shooter.peer_id, origin, end, RangeFx.Surface.NONE, -dir, shooter.loadout.held_index(), loud)
 	if mode == "host" and shooter != local_player:
 		_show_remote_shot(shooter.peer_id, origin, end, RangeFx.Surface.NONE, -dir, shooter.loadout.held_index(), loud)
+
+
+## Where a bullet fired from `origin` along `dir` comes down on the world (walls and ground, not
+## players), falling as _step_bullets flies it: {"end", "surface", "normal"}. For its tracer, the
+## same on every machine.
+func bullet_path(origin: Vector3, dir: Vector3, data: WeaponData) -> Dictionary:
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var pos := origin
+	var vel := dir * data.bullet_speed
+	var run := 0.0
+	var t := 0.0
+	while run < data.max_range and t < BULLET_LIFE:
+		var to := pos + vel * dt + Vector3(0.0, -0.5 * BULLET_GRAVITY * dt * dt, 0.0)
+		vel.y -= BULLET_GRAVITY * dt
+		var seg := to - pos
+		var length := seg.length()
+		var hit := _world_ray(pos, seg / maxf(length, 0.0001), length)
+		if float(hit["dist"]) < length:
+			return {"end": pos + seg / maxf(length, 0.0001) * float(hit["dist"]), "surface": hit["surface"], "normal": hit["normal"]}
+		pos = to
+		run += length
+		t += dt
+	return {"end": pos, "surface": RangeFx.Surface.NONE, "normal": -dir}
 
 
 ## Server, each tick: every bullet flies one tick's stretch, falling; on the way it meets a wall or
@@ -3660,9 +3683,10 @@ func _local_effects(res: Dictionary) -> void:
 		var dist: float = world["dist"]
 		var surface: int = world["surface"]
 		var normal: Vector3 = world["normal"]
-		# A bullet that flies: its first stretch only; the server says where it lands.
+		# A bullet that flies: its tracer to where it comes down on the world; the server says what
+		# it hit and where (its impact comes from there).
 		if w.data.bullet_speed > 0.0:
-			dist = minf(dist, w.data.bullet_speed * 0.08)
+			dist = origin.distance_to(bullet_path(origin, dir, w.data)["end"])
 			surface = RangeFx.Surface.NONE
 		# Predicted against what we see; the server's answer decides damage and the hit marker.
 		for id in players:

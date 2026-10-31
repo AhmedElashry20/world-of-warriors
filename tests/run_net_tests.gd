@@ -161,6 +161,12 @@ func _bullet_checks() -> void:
 	check(is_equal_approx(sb.hp, hp0), "the shot does nothing at once: it is still flying")
 	await _seconds(1.0)
 	check(is_equal_approx(sb.hp, hp0), "aimed at the chest 60 m off, it falls short (1.8 m of drop): B still %.0f" % sb.hp)
+	# Its tracer's path (bullet_path, the same fall) comes down on the ground short of B.
+	var path: Dictionary = _server.bullet_path(eye, Hitscan.direction(straight.x, straight.y), slow)
+	var landed: Vector3 = path["end"]
+	var short := Vector2(landed.x - eye.x, landed.z - eye.z).length()
+	check(short < Vector2(to.x, to.z).length() - 3.0 and absf(landed.y - RangeMap.height_at(landed.x, landed.z)) < 0.5,
+		"its tracer comes down on the ground %.1f m out, short of B (%.1f m)" % [short, Vector2(to.x, to.z).length()])
 	# Aimed above by the drop (flight 0.6 s, drop g t^2 / 2): it hits, about 0.6 s later.
 	var flight: float = to.length() / slow.bullet_speed
 	var lifted := Vector2(straight.x, straight.y + atan(0.5 * 9.8 * flight * flight / Vector2(to.x, to.z).length()))
