@@ -303,7 +303,7 @@ void AWowCharacter::OnJumped_Implementation()
 void AWowCharacter::Landed(const FHitResult& Hit)
 {
 	// (The fall's speed is still the body's here: the movement zeroes it after this.)
-	const double Down = FMath::Max(0.0, -GetVelocity().Z) / 100.0;
+	const double Down = FMath::Max(0.0, static_cast<double>(-GetVelocity().Z)) / 100.0;  // (4.27: the velocity is float)
 	Super::Landed(Hit);
 	if (HasAuthority() && Vitals)
 	{

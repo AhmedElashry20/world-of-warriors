@@ -19,15 +19,15 @@ class WORLDOFWARRIORS_API UWowSoundSet : public UPrimaryDataAsset
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TMap<FName, TObjectPtr<USoundBase>> Sounds;
+	TMap<FName, USoundBase*> Sounds;
 
 	// Gunshots and blasts: heard far, muffled behind walls (occlusion on).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<USoundAttenuation> LoudAttenuation;
+	USoundAttenuation* LoudAttenuation = nullptr;
 
 	// Footsteps, cracks, impacts: heard near, muffled behind walls.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<USoundAttenuation> NearAttenuation;
+	USoundAttenuation* NearAttenuation = nullptr;
 
 	USoundBase* Find(const FName& Key) const;
 };

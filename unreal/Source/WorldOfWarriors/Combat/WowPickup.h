@@ -62,7 +62,7 @@ public:
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Wow")
-	TObjectPtr<UStaticMeshComponent> Body;
+	UStaticMeshComponent* Body = nullptr;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Item)
 	FWowLootItem Item;

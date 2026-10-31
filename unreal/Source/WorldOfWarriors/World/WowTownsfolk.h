@@ -129,5 +129,5 @@ private:
 	double Render = 0.0;
 	static constexpr double Behind = 0.15;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<AWowTownspersonView>> Views;
+	TArray<AWowTownspersonView*> Views;
 };

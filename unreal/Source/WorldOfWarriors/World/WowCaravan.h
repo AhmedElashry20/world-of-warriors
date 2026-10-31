@@ -45,7 +45,7 @@ struct FWowCaravanTrack
 
 	// (The route in the level: a placed actor, referred to across the network.)
 	UPROPERTY()
-	TObjectPtr<AWowCaravanRoute> Route;
+	AWowCaravanRoute* Route = nullptr;
 
 	UPROPERTY()
 	float Along = 0.f;   // metres

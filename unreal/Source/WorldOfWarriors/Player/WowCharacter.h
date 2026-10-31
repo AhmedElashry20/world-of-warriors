@@ -97,18 +97,18 @@ public:
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UCameraComponent> Camera;
+	UCameraComponent* Camera = nullptr;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UWowVitalsComponent> Vitals;
+	UWowVitalsComponent* Vitals = nullptr;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UWowWeaponComponent> Weapon;
+	UWowWeaponComponent* Weapon = nullptr;
 
 	// The first-person arms and weapon (the art sets the mesh: licensed arms, docs/ASSETS.md): on
 	// the camera, seen only by the owner, moved each frame by the view's feel (Wow::View::Hands).
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<USkeletalMeshComponent> Arms;
+	USkeletalMeshComponent* Arms = nullptr;
 
 	// Where the arms rest in front of the eye (cm, degrees), before the feel moves them.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
@@ -118,7 +118,7 @@ protected:
 
 	// The tuning; none: the rules' defaults.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	TObjectPtr<UWowBalanceAsset> Balance;
+	UWowBalanceAsset* Balance = nullptr;
 
 	UPROPERTY(Replicated)
 	float SpeedFactor = 1.f;

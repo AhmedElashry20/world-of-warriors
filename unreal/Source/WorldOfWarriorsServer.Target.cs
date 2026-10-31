@@ -8,7 +8,6 @@ public class WorldOfWarriorsServerTarget : TargetRules
 	{
 		Type = TargetType.Server;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
-		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
 		ExtraModuleNames.Add("WorldOfWarriors");
 	}
 }

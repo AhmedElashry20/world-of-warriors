@@ -19,7 +19,7 @@ struct WORLDOFWARRIORS_API FWowInputFrame
 
 	// Rules' convention: X right, Y back (-1 forward).
 	UPROPERTY()
-	FVector2f Move = FVector2f::ZeroVector;
+	FVector2D Move = FVector2D::ZeroVector;
 
 	// Unreal degrees (the control rotation).
 	UPROPERTY()

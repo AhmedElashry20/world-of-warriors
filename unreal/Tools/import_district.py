@@ -44,6 +44,13 @@ def log(msg):
     unreal.log("[district] " + msg)
 
 
+def actor_tools():
+    """Spawning actors: EditorActorSubsystem on 5.x, EditorLevelLibrary on 4.27 (the owner's Mac)."""
+    if hasattr(unreal, "EditorActorSubsystem"):
+        return unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    return unreal.EditorLevelLibrary
+
+
 def import_tile(path, dest):
     task = unreal.AssetImportTask()
     task.filename = path
@@ -94,7 +101,7 @@ def main(name):
         with open(MATERIALS, encoding="utf-8") as f:
             swaps = {k: v for k, v in json.load(f).get("materials", {}).items() if v}
     tile = float(info["tile"])
-    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    actors = actor_tools()
     placed = []   # (actor, tile record, mesh)
     for t in info["tiles"]:
         dest = "/Game/Districts/%s/%s" % (name, t["file"][:-4].replace("-", "m"))
@@ -152,11 +159,17 @@ def import_full(name):
     if not os.path.exists(path):
         unreal.log_error("[district] no %s: run tools/maps/export_cities.sh %s first" % (path, name))
         return
-    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
-    source = unreal.InterchangeManager.create_source_data(path)
-    params = unreal.ImportAssetParameters()
-    params.is_automated = True
-    ok = manager.import_scene("/Game/Cities/%s" % name, source, params)
+    if hasattr(unreal, "InterchangeManager"):
+        manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+        source = unreal.InterchangeManager.create_source_data(path)
+        params = unreal.ImportAssetParameters()
+        params.is_automated = True
+        ok = manager.import_scene("/Game/Cities/%s" % name, source, params)
+    else:
+        # 4.27 has no Interchange: the glTF importer plugin brings the meshes in as assets; place them
+        # with the tile import (without --full), which positions each tile.
+        ok = bool(import_tile(path, "/Game/Cities/%s" % name))
+        unreal.log_warning("[district] Unreal 4.27: meshes imported, not placed as a scene; prefer the tiles (no --full)")
     log("full district %s: import_scene %s. Check north (+X) and the scale (a door is about 2 m)." % (name, "started" if ok else "FAILED"))
     log("Materials: M_<style>_<set> carry their textures; *vertex_colour* ones need a material that uses the vertex colour "
         "(windows, doors, wood); swap them via unreal/Tools/district_materials.json.")

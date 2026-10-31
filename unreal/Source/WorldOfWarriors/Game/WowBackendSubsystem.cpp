@@ -75,14 +75,14 @@ void UWowBackendSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		Outbox.MoveLanes("gather:", "char:", "items:");
 		UE_LOG(LogWow, Log, TEXT("Backend: %d transactions from the last run%s"), PendingCount(), bClean ? TEXT("") : TEXT(" (some lines damaged)"));
 	}
-	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UWowBackendSubsystem::Tick), 0.25f);
+	TickHandle = FWowTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UWowBackendSubsystem::Tick), 0.25f);
 }
 
 void UWowBackendSubsystem::Deinitialize()
 {
 	if (TickHandle.IsValid())
 	{
-		FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+		FWowTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	}
 	if (IsEnabled())
 	{

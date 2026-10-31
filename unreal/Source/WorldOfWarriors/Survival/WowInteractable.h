@@ -85,7 +85,7 @@ protected:
 	float Cooked = 0.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Wow")
-	TObjectPtr<UPointLightComponent> Glow;
+	UPointLightComponent* Glow = nullptr;
 
 private:
 	Wow::Life::Campfire Fire;
@@ -163,7 +163,7 @@ public:
 	// The jobs (rows of FWowJobRow: Content/Data/Jobs.csv), the same table on the server and the
 	// clients (the owner's prompt works out the same offer).
 	UPROPERTY(EditAnywhere, Category = "Wow")
-	TObjectPtr<UDataTable> Jobs;
+	UDataTable* Jobs = nullptr;
 
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;
@@ -186,7 +186,7 @@ public:
 
 	// The offers (rows of FWowShopRow), the same table on the server and the clients.
 	UPROPERTY(EditAnywhere, Category = "Wow")
-	TObjectPtr<UDataTable> Offers;
+	UDataTable* Offers = nullptr;
 
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;
@@ -237,7 +237,7 @@ public:
 	FName Escort;
 
 	UPROPERTY(EditAnywhere, Category = "Wow")
-	TObjectPtr<UDataTable> Escorts;
+	UDataTable* Escorts = nullptr;
 
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;

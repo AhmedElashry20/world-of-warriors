@@ -95,7 +95,7 @@ public:
 
 	// The kinds (rows of FWowAnimalRow: Content/Data/Animals.csv) and which one lives here.
 	UPROPERTY(EditAnywhere, Category = "Wow")
-	TObjectPtr<UDataTable> Animals;
+	UDataTable* Animals = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Wow")
 	FName Kind = FName(TEXT("gazelle"));

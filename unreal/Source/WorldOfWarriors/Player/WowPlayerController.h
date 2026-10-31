@@ -145,17 +145,17 @@ private:
 	void RefreshPrompt();
 
 	UPROPERTY()
-	TObjectPtr<UInputMappingContext> Context;
+	UInputMappingContext* Context = nullptr;
 
 	// Button actions, by the rules' button bit.
 	UPROPERTY()
-	TMap<TObjectPtr<UInputAction>, int32> Buttons;
+	TMap<UInputAction*, int32> Buttons;
 
 	UPROPERTY()
-	TObjectPtr<UInputAction> MoveAction;
+	UInputAction* MoveAction = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<UInputAction> LookAction;
+	UInputAction* LookAction = nullptr;
 
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	uint32 Seq = 0;
@@ -184,6 +184,6 @@ private:
 	double AbandonArmedAt = -100.0;
 	static constexpr double AbandonConfirmSeconds = 4.0;
 	UPROPERTY()
-	TObjectPtr<UAudioComponent> VoicePlaying;
+	UAudioComponent* VoicePlaying = nullptr;
 	void UiMode(bool bUi);
 };

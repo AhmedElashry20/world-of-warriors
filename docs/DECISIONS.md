@@ -524,3 +524,18 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - Through a scope the owner's aim drifts in a slow figure of eight. The sprint key held while standing still holds the breath: steadier (12% of the drift) for 4 s. Then a 2 s gasp, wider (2.4x), and the key must be let go before the breath is held again. The breath comes back at 0.7 s a second.
 - Like Unreal's breath sway, it moves only this machine's look: the server takes it as any look, so no rule and no hit test changes, and faking it gains nothing a mouse could not.
 - Held, the sprint key is not sent as a sprint. The phone has no key for it yet: there the scope drifts without the hint.
+
+
+## 2026-11-01 — Unreal Engine 4.27.2 on the owner's Mac
+
+- The owner: «انا بنزل النسخه ٤.٢٧.٢ دي الي هنشتغل عليها». Unreal Engine 4.27.2 runs on his Mac's Metal 2 GPU, where Unreal 5 does not run well. Work moves there now instead of waiting for a new machine.
+- What 4.27 lacks against the 5.x plan (CLAUDE.md section 3):
+  - no Lumen: dynamic shading from distance-field ambient occlusion and shadows, a recaptured sky light, screen-space reflections;
+  - no Nanite or virtual shadow maps: LODs and cascaded shadows;
+  - no TSR: temporal AA;
+  - no World Partition: level streaming / World Composition for the big map;
+  - no Interchange: the glTF importer plugin;
+  - MetaHuman: only the versions made for 4.26/4.27, if still offered;
+  - Chaos vehicles: the 4.27 binary is PhysX, so vehicles are PhysX's or a later step.
+- One code base for both: the code is kept readable by 4.27 and 5.x (unreal/README.md, "First run on the owner's Mac"); the 5.x render settings are kept in a comment.
+- Not compiled here: the first build on the Mac is the test. Its errors come back as logs to fix.

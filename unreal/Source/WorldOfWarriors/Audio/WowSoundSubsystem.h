@@ -59,7 +59,7 @@ private:
 	void StepWind(float DeltaTime, const FVector& Ear);
 
 	UPROPERTY()
-	TObjectPtr<UWowSoundSet> Set;
+	UWowSoundSet* Set = nullptr;
 
 	struct FWalker
 	{
@@ -72,7 +72,7 @@ private:
 
 	TMap<FName, int32> Counts;
 	UPROPERTY()
-	TObjectPtr<class UAudioComponent> WindLoop;
+	class UAudioComponent* WindLoop = nullptr;
 	double PlaceLeft = 0.0;
 	double PlaceTarget = 0.0;
 	double Enclosure = 0.0;

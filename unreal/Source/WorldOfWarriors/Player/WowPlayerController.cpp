@@ -540,13 +540,13 @@ void AWowPlayerController::PlayerTick(float DeltaTime)
 	RefreshPrompt();
 	FWowInputFrame Frame;
 	// The rules' stick: X right, Y back.
-	Frame.Move = FVector2f(static_cast<float>(MoveValue.X), static_cast<float>(-MoveValue.Y));
+	Frame.Move = FVector2D(static_cast<float>(MoveValue.X), static_cast<float>(-MoveValue.Y));
 	const FRotator View = GetControlRotation();
 	Frame.Yaw = static_cast<float>(View.Yaw);
 	Frame.Pitch = static_cast<float>(View.Pitch);
 	if (const UEnhancedPlayerInput* EPI = Cast<UEnhancedPlayerInput>(PlayerInput))
 	{
-		for (const TPair<TObjectPtr<UInputAction>, int32>& B : Buttons)
+		for (const TPair<UInputAction*, int32>& B : Buttons)
 		{
 			if (EPI->GetActionValue(B.Key).Get<bool>())
 			{

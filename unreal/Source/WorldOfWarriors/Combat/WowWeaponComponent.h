@@ -79,7 +79,7 @@ public:
 	// Every weapon there is, as rows of FWowWeaponRow (Content/Data/Weapons.csv). Row "rifle" is
 	// the default primary and "pistol" the second slot. None: the rules' built-in four.
 	UPROPERTY(EditDefaultsOnly, Category = "Wow")
-	TObjectPtr<UDataTable> WeaponTable;
+	UDataTable* WeaponTable = nullptr;
 
 	// How far back the server rewinds others for a shot (seconds): more ping than this is not
 	// given the benefit of the doubt.

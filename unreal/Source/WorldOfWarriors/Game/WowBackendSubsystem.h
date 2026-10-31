@@ -9,6 +9,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WowCompat.h"
 #include "Containers/Ticker.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Rules/WowLiving.h"
@@ -220,7 +221,7 @@ private:
 	FString BaseUrl;
 	FString Token;
 	Wow::Backend::Outbox Outbox;
-	FTSTicker::FDelegateHandle TickHandle;
+	FWowTickHandle TickHandle;  // (WowCompat.h: the ticker differs between 4.27 and 5.x)
 	int32 InFlight = 0;
 	static constexpr int32 MaxInFlight = 8;
 };

@@ -39,7 +39,7 @@ public:
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Wow")
-	TObjectPtr<UStaticMeshComponent> Body;
+	UStaticMeshComponent* Body = nullptr;
 
 	UPROPERTY(Replicated)
 	int32 Kind = Wow::Throwables::Frag;

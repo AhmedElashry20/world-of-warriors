@@ -29,7 +29,7 @@ public:
 	FName Home;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<USkeletalMeshComponent> Body;
+	USkeletalMeshComponent* Body = nullptr;
 
 	virtual bool Interact(AWowCharacter* Who) override;
 	virtual FText Prompt(const AWowCharacter* Who) const override;

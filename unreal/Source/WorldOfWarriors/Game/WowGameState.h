@@ -164,7 +164,7 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
 	FVector PlaneVelocity = FVector::ZeroVector;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")
+	UPROPERTY(Replicated)  // (a double cannot be shown to Blueprints in 4.27)
 	double PlaneStart = 0.0;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Wow")

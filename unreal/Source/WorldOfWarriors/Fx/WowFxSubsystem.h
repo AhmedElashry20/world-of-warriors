@@ -67,14 +67,14 @@ private:
 	void StepRain(float DeltaTime, const Wow::Weather::Sky& Sky);
 
 	UPROPERTY()
-	TObjectPtr<UWowFxSet> Set;
+	UWowFxSet* Set = nullptr;
 
 	// The actor holding the flash lights (components need an owner).
 	UPROPERTY()
-	TObjectPtr<AActor> Host;
+	AActor* Host = nullptr;
 
 	UPROPERTY()
-	TArray<TObjectPtr<UPointLightComponent>> Lights;
+	TArray<UPointLightComponent*> Lights;
 	TArray<double> LightLeft;
 
 	struct FTracerSlot

@@ -29,22 +29,22 @@ class WORLDOFWARRIORS_API UWowFxSet : public UPrimaryDataAsset
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UNiagaraSystem> Puff;
+	UNiagaraSystem* Puff = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UNiagaraSystem> Tracer;
+	UNiagaraSystem* Tracer = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UMaterialInterface> Hole;
+	UMaterialInterface* Hole = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UMaterialInterface> Scorch;
+	UMaterialInterface* Scorch = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UNiagaraSystem> Rain;
+	UNiagaraSystem* Rain = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wow")
-	TObjectPtr<UMaterialParameterCollection> Weather;
+	UMaterialParameterCollection* Weather = nullptr;
 };
 
 // Which effect set the game draws with (Project Settings > Game > World of Warriors Effects).

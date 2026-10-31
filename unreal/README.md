@@ -37,6 +37,27 @@ An independent review read all the Unreal code against the 5.7 API (no compiler)
 - the string table ships with packaged builds;
 - three API details.
 
+## First run on the owner's Mac with Unreal Engine 4.27.2 (2026-11-01)
+
+The owner chose 4.27.2 for the Mac he has now (its Metal 2 GPU; Unreal 5 does not run well there).
+The project was moved to it without a build here (no Unreal in the cloud), so the first build is the
+test: send Claude the log of any error.
+
+1. Xcode: Unreal 4.27 builds C++ with Xcode (12 or 13; 13.2.1 is the one most known to work with
+   4.27; a newer Xcode may stop on new compiler warnings in the engine's headers). Open it once and
+   accept its licence.
+2. Right-click `unreal/WorldOfWarriors.uproject` > Services > "Generate Xcode project" (or Unreal's
+   `GenerateProjectFiles.sh -project=.../WorldOfWarriors.uproject -game`).
+3. Open `WorldOfWarriors.xcworkspace`, scheme `WorldOfWarriorsEditor - Mac`, Product > Build.
+4. Open the `.uproject` (double-click). It asks to build the module if step 3 was skipped.
+5. The rules' tests run on any machine: `sh unreal/RulesTests/run.sh`.
+
+What changed for 4.27 (and still builds on 5.x): plain `UObject*` members instead of `TObjectPtr`,
+`FVector2D` instead of `FVector2f`, `WowCompat.h` for the ticker, C++17 in the Build file, no
+`IncludeOrderVersion` in the targets, `WhitelistTargets` in the project file, the Mac in its
+platforms, the glTF importer plugin for the district tiles, and render settings 4.27 has
+(distance-field AO, temporal AA; the 5.x ones are kept in a comment in DefaultEngine.ini).
+
 ## First run on the Windows machine (the owner or the Mac-side Claude)
 
 1. Open `unreal/WorldOfWarriors.uproject` with UE 5.7 (or 5.8: let it convert), build in Visual Studio, and fix what the compiler finds (expected: some API details).
