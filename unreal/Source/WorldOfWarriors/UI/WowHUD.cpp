@@ -291,6 +291,12 @@ namespace
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.45f))
 						.Text(this, &SWowHud::ScopeText)
 				]
+				// Under it, the breath: how to steady it, held, out of breath (red).
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 250.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).ColorAndOpacity(this, &SWowHud::BreathColour)
+						.Text(this, &SWowHud::BreathText)
+				]
 				// Asleep: the screen goes dark (the body lies in its tent).
 				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
 				[
@@ -394,6 +400,31 @@ namespace
 		// centre (a trace from the eye, to the weapon's reach), and the hold for it
 		// (Wow::Ballistics::HoldFor: the drop past the zero and the drift in the wind now), in
 		// milliradians. Arrows: up/down the elevation, left/right the wind (where to hold).
+		// The breath through a scope (Wow::View::Hands, the character's BreathState): the same lines
+		// as the test bed's scope.
+		bool Scoped() const
+		{
+			const AWowCharacter* S = Soldier();
+			const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+			const Wow::WeaponData* Data = W ? W->HeldData() : nullptr;
+			return S && S->IsAlive() && Data && Data->bScope && W->AdsAmount() >= 0.9;
+		}
+
+		FText BreathText() const
+		{
+			if (!Scoped())
+			{
+				return FText::GetEmpty();
+			}
+			const int32 State = Soldier()->GetBreathState();
+			return Str(State == 2 ? TEXT("range.breath_gasp") : (State == 1 ? TEXT("range.breath_hold") : TEXT("range.breath_hint")));
+		}
+
+		FSlateColor BreathColour() const
+		{
+			return Scoped() && Soldier()->GetBreathState() == 2 ? FLinearColor(1.f, 0.55f, 0.45f) : FLinearColor(0.92f, 0.9f, 0.85f);
+		}
+
 		FText ScopeText() const
 		{
 			const AWowCharacter* S = Soldier();

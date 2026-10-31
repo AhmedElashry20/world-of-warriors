@@ -31,6 +31,9 @@ public:
 	// The rules' numbers (the balance data asset, or the rules' defaults without one).
 	const Wow::Balance& Rules() const { return CachedRules; }
 
+	// The aimed breath now: 0 breathing, 1 held, 2 gasping (for the HUD's line in a scope).
+	int32 GetBreathState() const { return BreathState; }
+
 	UFUNCTION(BlueprintPure, Category = "Wow")
 	UWowVitalsComponent* GetVitals() const { return Vitals; }
 

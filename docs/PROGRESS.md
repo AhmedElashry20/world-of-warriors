@@ -7570,3 +7570,12 @@ Unreal code not compiled.
   - `sh unreal/RulesTests/run.sh`: `218 tests, 14024 checks, 0 failed`;
   - `gen_balance_asset --check` and `make_data --check`: up to date.
 - **The owner:** build on the Mac (unreal/README.md) and send the log of the first error.
+
+### Nov 1 — Unreal 4.27, pass 3: the risky APIs read, and the breath line in the Unreal HUD
+
+- **Read for 4.27, unchanged because the same there:**
+  - the movement component's network moves (`FCharacterNetworkMoveData` and its container, `FSavedMove_Character` overrides, `MoveAutonomous`, `UpdateCharacterStateBeforeMovement`: all since 4.26);
+  - HTTP (`TSharedRef<IHttpRequest, ESPMode::ThreadSafe>`, `SetTimeout`: 4.26);
+  - Enhanced Input (`MapKey`, the swizzle and negate modifiers, `EKeys::Mouse2D`, the input config's classes).
+- **Unreal HUD:** under the scope's reading, the breath: "اثبت مكانك ودوس Shift عشان تثبّت التصويب", "حابس نفسك", "نفَسك اتقطع" (red). The test bed's strings, already in the Unreal string table. `AWowCharacter::GetBreathState`. Not compiled here.
+- **Run:** `make_data --check` up to date.
