@@ -4,7 +4,7 @@ extends SceneTree
 ## mean frame time (wall clock; 60 soldiers, as fewer stay under the screen's 144 Hz cap). This Mac
 ## swings by 2x between rounds: read the means over several runs, not one round.
 ##   godot --path . --resolution 1280x720 --disable-vsync --max-fps 0 --script res://tools/soldier_cost.gd
-## Variants: "one skin" (as in the game), "own skins" (NIMR's 23 parts on their file's 11 Skins).
+## Variants: "merged" (as in the game: NIMR's parts as one), "as file" (its 23 parts on 11 Skins).
 
 const COUNT := 60
 const FRAMES := 300
@@ -26,13 +26,13 @@ func _run() -> void:
 	world.add_child(cam)
 	cam.position = Vector3(6, 3, 16)
 	cam.look_at(Vector3(6, 1, 4))
-	var variants := ["one skin", "own skins"]
+	var variants := ["merged", "as file"]
 	var wall := {}
 	for v: String in variants:
 		wall[v] = 0.0
 	for round in ROUNDS:
 		for v: String in variants:
-			NimrModel.own_skins = v == "own skins"
+			NimrModel.as_file = v == "as file"
 			var models: Array[SoldierModel] = []
 			for i in COUNT:
 				var m := SoldierModel.new()
