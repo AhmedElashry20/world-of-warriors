@@ -712,3 +712,11 @@ toast.escort_arrived_unpaid,The caravan arrived
 toast.escort_not_paid,No pay: today's escorts were already paid
 story.seconds_left,{n} s left
 story.radio,Radio · {who}: {say}
+living.npc_refuses,I won't talk about that. Ask me something else.
+living.npc_confused,"Hm? Say that again, I didn't follow you."
+living.npc_busy,"Not now, I'm busy. Come back in a moment."
+living.err_locked,Living World is a paid feature. Unlock it to talk with people.
+living.err_limit,You have used today's conversations. Come back tomorrow.
+living.npc.trader_saeed,Saeed the trader
+living.npc.elder_mansour,Elder Mansour
+living.npc.hunter_dhafer,Dhafer the hunter

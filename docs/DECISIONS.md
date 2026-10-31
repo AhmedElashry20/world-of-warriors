@@ -469,3 +469,10 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 ## 2026-10-31 — Two branches until the new Mac
 
 - The owner's Mac session works on `unreal-prep` (the Godot test bed, in a loop); the cloud session works on `unreal-start` (the Unreal rules and code). Until the owner has the new Mac (Apple silicon, able to run Unreal), the cloud session merges `unreal-prep` into `unreal-start` at the start of each step, keeping both work logs whole. `main` is untouched until the owner says to merge.
+
+## 2026-10-31 — Living World: a paid mode where people talk and build missions
+
+- **The owner's decision:** people in the world the player talks to freely, through a language model, who can build a mission from the conversation; its own mode, and **a paid feature** («خليها ميزة مدفوعة»). Design: `docs/LIVING_WORLD.md`.
+- **The model writes, the server decides:** the model runs on the backend only (key `WOW_LLM_API_KEY` from the environment; default model `claude-haiku-5-5`, small and fast, configurable). It answers with words and, at most, a proposal in a fixed form of four kinds the game already runs (delivery, escort, hunt, clear). The server keeps only the known fields, checks the places, routes and animals against game data, and clamps the reward to a cap per kind and level (`data/living/tuning.json`). Money and experience are paid once, on `done`, by the mission's id, through the ledger. The model has no way to give anything.
+- **Paid:** an entitlement per player with an expiry, granted by a one-use id (an audited admin grant now; store receipts later, a blocker until the stores exist). Paying players still have a daily message limit per character (60 to start), which caps the model cost. The count is taken before the model call and given back when the call fails.
+- **Not kept:** the player's raw words. Only a short memory per character and person, which the model writes and which is cut to 600 characters.

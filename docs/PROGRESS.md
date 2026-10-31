@@ -6923,3 +6923,15 @@ Unreal code not compiled.
 
 - `FWowProgress::Money` (replicated to the owner with the sheet): the money as last read from the backend; the sheet shows it (string sheet.money), nothing for a guest or before the first read. Closes "the money is not shown in the game yet". Unreal code not compiled.
 - Run: Godot `185 tests, 0 failed assertions`; generators up to date.
+
+### 2026-10-31 (evening) — Living World: backend prototype (paid)
+
+- **Design:** `docs/LIVING_WORLD.md`; decision in DECISIONS.
+- **Schema 15** (`backend/db/migrations/015_living_world.sql`): `entitlements`, `entitlement_grants`, `living_usage`, `living_missions` and `living_memory`; the functions `wow_grant_entitlement` (once per id, extends), `wow_living_spend` (atomic daily count; refuses a banned player or one with no live entitlement), `wow_living_refund`, `wow_living_offer` (at most 3 open offers; older ones expire), `wow_living_finish` (offered → accepted/failed, accepted → done/failed; done pays the ledger reward and the experience by the mission id, once) and `wow_living_remember`. All audited.
+- **`backend/app/living.py`:** loads `data/living/npcs.json` (3 fictional people) and `data/living/tuning.json`, with the mission pieces from `data/life/*.json`; builds the system prompt; parses the reply; validates and clamps the proposal; checks for blocked words as whole words; holds the model client (`AnthropicTalker`, standard-library HTTPS).
+- **Routes:** `POST /v1/living/talk` and `POST /v1/living/missions/{id}` (service token); `POST /v1/admin/players/{pid}/entitlements` (admin).
+- **Strings:** `living.*` (en/ar).
+- **Tests:** `backend/tests/test_living.py`, 15 tests with a stand-in model. They cover locked until paid; a grant once per id that extends; the daily limit; a failed call given back; a banned player locked; a mission from talk clamped and paid once, including a second done and another character; open offers capped; bad requests; validation, parsing, blocking and the prompt.
+- **Run:** `pytest backend/tests`: `59 passed in 68.40s`; Godot `185 tests, 0 failed assertions`; `make_data.py` rerun (strings), `--check` clean.
+- **Not done:** no real model call made (no key here; the client is untested against the provider); no talk window in Godot or Unreal; no game-server side to run an offered mission; no store purchase; a retried talk is counted again.
+- **Owner:** run `python3 backend/db/migrate.py` (schema 15). To try it with a real model, put `WOW_LLM_API_KEY` in the server's environment, never in the client, and grant yourself the feature with the admin route.

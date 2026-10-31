@@ -38,6 +38,13 @@ class Database(Protocol):
     def get_story(self, character_id: str) -> list: ...
     def save_life(self, character_id: str, server: str, version: int, state: str) -> dict: ...
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None: ...
+    def grant_entitlement(self, grant_id: str, player_id: str, feature: str, days: int, source: str, actor: str) -> dict: ...
+    def living_spend(self, character_id: str, feature: str, limit: int) -> dict: ...
+    def living_refund(self, character_id: str) -> None: ...
+    def living_memory(self, character_id: str, npc: str) -> str: ...
+    def living_remember(self, character_id: str, npc: str, summary: str) -> None: ...
+    def living_offer(self, mission: dict, character_id: str, max_open: int, actor: str) -> dict: ...
+    def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict: ...
 
 
 # Each statement is a psql script; values arrive as psql variables only.
@@ -90,6 +97,15 @@ _SQL = {
     "save_life": "SELECT wow_save_life((:'character')::uuid, :'server', (:'version')::integer, :'state');",
     "story_done": "SELECT wow_story_done((:'character')::uuid, :'mission', :'actor');",
     "get_story": "SELECT coalesce(json_agg(mission ORDER BY done_at, mission), '[]') FROM character_story WHERE character_id = (:'character')::uuid;",
+    # The Living World mode (schema 15).
+    "grant_entitlement": "SELECT wow_grant_entitlement(:'id', (:'player')::uuid, :'feature', (:'days')::integer, :'source', :'actor');",
+    "living_spend": "SELECT wow_living_spend((:'character')::uuid, :'feature', (:'limit')::integer);",
+    "living_refund": "SELECT wow_living_refund((:'character')::uuid);",
+    "living_memory": "SELECT summary FROM living_memory WHERE character_id = (:'character')::uuid AND npc = :'npc';",
+    "living_remember": "SELECT wow_living_remember((:'character')::uuid, :'npc', :'summary');",
+    "living_offer": "SELECT wow_living_offer(:'id', (:'character')::uuid, :'npc', (:'spec')::jsonb, (:'money')::bigint, "
+                    "(:'xp')::double precision, (:'max_open')::integer, :'actor');",
+    "living_finish": "SELECT wow_living_finish(:'id', (:'character')::uuid, :'state', :'actor');",
     "audit": "INSERT INTO audit_log (actor, action, result, detail) VALUES (:'actor', :'action', :'result', (:'detail')::jsonb);",
 }
 
@@ -182,6 +198,32 @@ class PsqlDatabase:
 
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
         self._run("audit", actor=actor, action=action, result=result, detail=detail)
+
+    def grant_entitlement(self, grant_id: str, player_id: str, feature: str, days: int, source: str, actor: str) -> dict:
+        return json.loads(self._run("grant_entitlement", id=grant_id, player=player_id, feature=feature, days=str(int(days)),
+                                    source=source, actor=actor)[0])
+
+    def living_spend(self, character_id: str, feature: str, limit: int) -> dict:
+        return json.loads(self._run("living_spend", character=character_id, feature=feature, limit=str(int(limit)))[0])
+
+    def living_refund(self, character_id: str) -> None:
+        self._run("living_refund", character=character_id)
+
+    def living_memory(self, character_id: str, npc: str) -> str:
+        # (psql prints one line per row; a summary has no newlines: clean_text folds them.)
+        rows = self._run("living_memory", character=character_id, npc=npc)
+        return rows[0] if rows else ""
+
+    def living_remember(self, character_id: str, npc: str, summary: str) -> None:
+        self._run("living_remember", character=character_id, npc=npc, summary=summary)
+
+    def living_offer(self, mission: dict, character_id: str, max_open: int, actor: str) -> dict:
+        return json.loads(self._run("living_offer", id=mission["id"], character=character_id, npc=mission["npc"], spec=mission["spec"],
+                                    money=str(int(mission["money"])), xp=repr(float(mission["xp"])), max_open=str(int(max_open)),
+                                    actor=actor)[0])
+
+    def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict:
+        return json.loads(self._run("living_finish", id=mission_id, character=character_id, state=state, actor=actor)[0])
 
 
 class PsycopgDatabase:
@@ -279,3 +321,29 @@ class PsycopgDatabase:
 
     def audit(self, actor: str, action: str, result: str, detail: dict) -> None:
         self._one(_SQL["audit"], self._p(actor=actor, action=action, result=result, detail=detail))
+
+    def _json(self, statement: str, **values: Any) -> dict:
+        row = self._one(_SQL[statement], self._p(**values))
+        return row if isinstance(row, dict) else json.loads(row)
+
+    def grant_entitlement(self, grant_id: str, player_id: str, feature: str, days: int, source: str, actor: str) -> dict:
+        return self._json("grant_entitlement", id=grant_id, player=player_id, feature=feature, days=str(int(days)), source=source, actor=actor)
+
+    def living_spend(self, character_id: str, feature: str, limit: int) -> dict:
+        return self._json("living_spend", character=character_id, feature=feature, limit=str(int(limit)))
+
+    def living_refund(self, character_id: str) -> None:
+        self._one(_SQL["living_refund"], self._p(character=character_id))
+
+    def living_memory(self, character_id: str, npc: str) -> str:
+        return self._one(_SQL["living_memory"], self._p(character=character_id, npc=npc)) or ""
+
+    def living_remember(self, character_id: str, npc: str, summary: str) -> None:
+        self._one(_SQL["living_remember"], self._p(character=character_id, npc=npc, summary=summary))
+
+    def living_offer(self, mission: dict, character_id: str, max_open: int, actor: str) -> dict:
+        return self._json("living_offer", id=mission["id"], character=character_id, npc=mission["npc"], spec=mission["spec"],
+                          money=str(int(mission["money"])), xp=repr(float(mission["xp"])), max_open=str(int(max_open)), actor=actor)
+
+    def living_finish(self, mission_id: str, character_id: str, state: str, actor: str) -> dict:
+        return self._json("living_finish", id=mission_id, character=character_id, state=state, actor=actor)

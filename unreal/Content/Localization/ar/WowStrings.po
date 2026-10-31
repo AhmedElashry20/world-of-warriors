@@ -2854,3 +2854,35 @@ msgstr "باقٍ {n} ث"
 msgctxt "WowStrings,story.radio"
 msgid "Radio · {who}: {say}"
 msgstr "لاسلكي · {who}: {say}"
+
+msgctxt "WowStrings,living.npc_refuses"
+msgid "I won't talk about that. Ask me something else."
+msgstr "مش هتكلم في الموضوع ده. اسألني حاجة تانية."
+
+msgctxt "WowStrings,living.npc_confused"
+msgid "Hm? Say that again, I didn't follow you."
+msgstr "هاه؟ قول تاني، ما فهمتكش."
+
+msgctxt "WowStrings,living.npc_busy"
+msgid "Not now, I'm busy. Come back in a moment."
+msgstr "مش دلوقتي، أنا مشغول. ارجعلي كمان شوية."
+
+msgctxt "WowStrings,living.err_locked"
+msgid "Living World is a paid feature. Unlock it to talk with people."
+msgstr "العالم الحي ميزة مدفوعة. افتحها لتتحدث مع الناس."
+
+msgctxt "WowStrings,living.err_limit"
+msgid "You have used today's conversations. Come back tomorrow."
+msgstr "انتهت محادثات اليوم. عُد غداً."
+
+msgctxt "WowStrings,living.npc.trader_saeed"
+msgid "Saeed the trader"
+msgstr "سعيد التاجر"
+
+msgctxt "WowStrings,living.npc.elder_mansour"
+msgid "Elder Mansour"
+msgstr "الشيخ منصور"
+
+msgctxt "WowStrings,living.npc.hunter_dhafer"
+msgid "Dhafer the hunter"
+msgstr "ظافر الصياد"

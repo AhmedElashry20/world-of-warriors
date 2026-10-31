@@ -11,6 +11,8 @@ mechanical). Secrets come from the environment only:
     WOW_DATABASE_URL     the database (connect as wow_app, see db/migrations/002_roles.sql)
     WOW_SERVICE_TOKEN    the game servers' token (32+ characters)
     WOW_ADMIN_TOKEN      the admins' token (32+ characters; optional: no admin routes without it)
+    WOW_LLM_API_KEY      the language model's key for the Living World mode (optional: without it,
+                         talking answers living.npc_busy); WOW_LLM_MODEL, WOW_LLM_TIMEOUT
 Run: uvicorn backend.app.main:app --host 0.0.0.0 --port 8080 (behind HTTPS termination).
 """
 
@@ -31,7 +33,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import rules
+from . import living, rules
 from .db import Conflict, Database, PsqlDatabase
 
 MAX_BODY = 64 * 1024
@@ -79,11 +81,38 @@ class RateLimit:
         return False
 
 
+FACT_KEY = re.compile(r"^[a-z_]{1,32}$")
+FEATURE = re.compile(r"^[a-z_]{1,32}$")
+LIVING_STATES = {"accepted", "done", "failed"}
+LIVING_MISSION = re.compile(r"^living:[0-9a-f-]{36}$")
+
+
+def _facts(v: object) -> dict | None:
+    """What the game server tells the people about the world now: up to 12 short scalar facts."""
+    if v is None:
+        return {}
+    if not isinstance(v, dict) or len(v) > 12:
+        return None
+    out = {}
+    for k, x in v.items():
+        if not isinstance(k, str) or not FACT_KEY.match(k):
+            return None
+        if isinstance(x, str):
+            out[k] = living.clean_text(x, 120)
+        elif isinstance(x, bool) or (isinstance(x, (int, float)) and math.isfinite(x)):
+            out[k] = x
+        else:
+            return None
+    return out
+
+
 def create_app(db: Database, service_token: str, admin_token: str = "",
-               limit: RateLimit | None = None) -> Starlette:
+               limit: RateLimit | None = None, talker: "living.Talker | None" = None,
+               world: "living.World | None" = None) -> Starlette:
     if len(service_token) < MIN_TOKEN or (admin_token and len(admin_token) < MIN_TOKEN):
         raise ValueError("tokens must be at least 32 characters")
     limiter = limit or RateLimit(rate=200.0, burst=400)
+    living_world = world or living.load()
 
     def caller(request: Request) -> str:
         """'service', 'admin' or '' (refused), by the bearer token, compared in constant time."""
@@ -364,6 +393,69 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         done = db.set_banned(pid, banned, actor=f"admin:{request.client.host if request.client else '?'}", reason=reason.strip()[:200])
         return JSONResponse({"done": done}, status_code=200 if done else 404)
 
+    @guarded("service")
+    def living_talk(request: Request, body: dict) -> JSONResponse:
+        # One line said to a person (docs/LIVING_WORLD.md). Paid: counted against the day's limit
+        # before the model is called, given back if the call fails.
+        cid, npc_id, text, lang = body.get("character_id"), body.get("npc"), body.get("text"), body.get("lang", "en")
+        facts = _facts(body.get("facts"))
+        t = living_world.tuning
+        if (not isinstance(cid, str) or not UUID.match(cid) or not isinstance(npc_id, str) or npc_id not in living_world.npcs
+                or not isinstance(text, str) or lang not in living.LANGS or facts is None):
+            return _error(422, "bad_talk")
+        text = living.clean_text(text, int(t["max_input_chars"]))
+        if not text:
+            return _error(422, "bad_talk")
+        character = db.get_character(cid)
+        if character is None:
+            return _error(404, "not_found")
+        if talker is None:
+            return _error(503, "living.npc_busy")
+        spent = db.living_spend(cid, t["feature"], int(t["daily_messages"]))
+        if spent["result"] != "ok":
+            return _error({"locked": 403, "limit": 429}.get(spent["result"], 404),
+                          {"locked": "living.err_locked", "limit": "living.err_limit"}.get(spent["result"], "not_found"))
+        actor = f"service:{request.client.host if request.client else '?'}"
+        npc = living_world.npcs[npc_id]
+        try:
+            turn = living.talk(living_world, talker, npc, character, text, facts, db.living_memory(cid, npc_id), lang)
+        except living.TalkerError as e:
+            db.living_refund(cid)
+            db.audit(actor, "living:talk", "model_failed", {"character": cid, "npc": npc_id, "error": str(e)[:80]})
+            return _error(503, "living.npc_busy")
+        mission = None
+        if turn.mission is not None:
+            off = db.living_offer(turn.mission, cid, int(t["max_open_offers"]), actor)
+            if off["result"] == "offered":
+                mission = turn.mission
+        if turn.memory:
+            db.living_remember(cid, npc_id, turn.memory)
+        # (The player's own words are not kept: only the person's short memory.)
+        db.audit(actor, "living:talk", turn.note or "ok", {"character": cid, "npc": npc_id, "mission": mission["id"] if mission else None})
+        return JSONResponse({"say": turn.say, "canned": turn.canned, "mission": mission, "used": spent["used"], "limit": spent["limit"]})
+
+    @guarded("service")
+    def living_mission(request: Request, body: dict) -> JSONResponse:
+        mid, cid, state = request.path_params["mid"], body.get("character_id"), body.get("state")
+        if not LIVING_MISSION.match(mid) or not isinstance(cid, str) or not UUID.match(cid) or state not in LIVING_STATES:
+            return _error(422, "bad_state")
+        out = db.living_finish(mid, cid, state, actor=f"service:{request.client.host if request.client else '?'}")
+        status = {"accepted": 200, "done": 200, "failed": 200, "already": 200, "unknown_mission": 404}.get(out["result"], 409)
+        return JSONResponse(out, status_code=status)
+
+    @guarded("admin")
+    def grant_entitlement(request: Request, body: dict) -> JSONResponse:
+        pid = request.path_params["pid"]
+        gid, feature, days, reason = body.get("id"), body.get("feature"), _whole(body.get("days")), body.get("reason")
+        if (not UUID.match(pid) or not isinstance(gid, str) or not EXTERNAL.match(gid) or not isinstance(feature, str)
+                or not FEATURE.match(feature) or days is None or not 1 <= days <= 3660
+                or not isinstance(reason, str) or not reason.strip()):
+            return _error(422, "bad_request")
+        out = db.grant_entitlement(gid, pid, feature, days, reason.strip()[:200],
+                                   actor=f"admin:{request.client.host if request.client else '?'}")
+        status = {"granted": 200, "duplicate": 200, "unknown_player": 404}.get(out["result"], 422)
+        return JSONResponse({k: (str(v) if k == "expires_at" and v is not None else v) for k, v in out.items()}, status_code=status)
+
     routes = [
         Route("/v1/health", health, methods=["GET"]),
         Route("/v1/players", create_player, methods=["POST"]),
@@ -381,9 +473,12 @@ def create_app(db: Database, service_token: str, admin_token: str = "",
         Route("/v1/characters/{cid}/life", save_life, methods=["PUT"]),
         Route("/v1/economy/transactions", apply_transaction, methods=["POST"]),
         Route("/v1/accounts/{aid}", get_account, methods=["GET"]),
+        Route("/v1/living/talk", living_talk, methods=["POST"]),
+        Route("/v1/living/missions/{mid}", living_mission, methods=["POST"]),
     ]
     if admin_token:
         routes.append(Route("/v1/admin/players/{pid}/ban", ban, methods=["POST"]))
+        routes.append(Route("/v1/admin/players/{pid}/entitlements", grant_entitlement, methods=["POST"]))
     return Starlette(routes=routes)
 
 
@@ -397,7 +492,8 @@ def _from_environment() -> Starlette:
         db: Database = PsycopgDatabase(url)
     except ImportError:
         db = PsqlDatabase(url)
-    return create_app(db, os.environ.get("WOW_SERVICE_TOKEN", ""), os.environ.get("WOW_ADMIN_TOKEN", ""))
+    return create_app(db, os.environ.get("WOW_SERVICE_TOKEN", ""), os.environ.get("WOW_ADMIN_TOKEN", ""),
+                      talker=living.AnthropicTalker.from_environment())
 
 
 def __getattr__(name: str):

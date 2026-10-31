@@ -712,3 +712,11 @@ toast.escort_arrived_unpaid,The caravan arrived,وصلت القافلة
 toast.escort_not_paid,No pay: today's escorts were already paid,بلا أجر: دُفعت أجور مرافقات اليوم من قبل
 story.seconds_left,{n} s left,باقٍ {n} ث
 story.radio,Radio · {who}: {say},لاسلكي · {who}: {say}
+living.npc_refuses,"I won't talk about that. Ask me something else.",مش هتكلم في الموضوع ده. اسألني حاجة تانية.
+living.npc_confused,"Hm? Say that again, I didn't follow you.",هاه؟ قول تاني، ما فهمتكش.
+living.npc_busy,"Not now, I'm busy. Come back in a moment.",مش دلوقتي، أنا مشغول. ارجعلي كمان شوية.
+living.err_locked,Living World is a paid feature. Unlock it to talk with people.,العالم الحي ميزة مدفوعة. افتحها لتتحدث مع الناس.
+living.err_limit,You have used today's conversations. Come back tomorrow.,انتهت محادثات اليوم. عُد غداً.
+living.npc.trader_saeed,Saeed the trader,سعيد التاجر
+living.npc.elder_mansour,Elder Mansour,الشيخ منصور
+living.npc.hunter_dhafer,Dhafer the hunter,ظافر الصياد
