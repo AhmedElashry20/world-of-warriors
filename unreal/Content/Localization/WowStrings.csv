@@ -170,6 +170,8 @@ hud.crosswind,crosswind
 weather.dusty,Dust in the air
 weather.rain,Rain: you see less and are heard less
 weather.wet,The ground is wet
+hud.scope,{range} m   elevation {elev} mil   wind {wind} mil
+hud.scope_far,Out of range
 weather.storm,"Sandstorm: you see less, and so do they"
 weather.storm_coming,A sandstorm in {n} min
 hud.overloaded,Overloaded: you move slower

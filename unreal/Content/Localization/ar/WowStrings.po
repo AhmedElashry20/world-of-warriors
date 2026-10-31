@@ -687,6 +687,14 @@ msgctxt "WowStrings,weather.wet"
 msgid "The ground is wet"
 msgstr "الأرض مبلولة"
 
+msgctxt "WowStrings,hud.scope"
+msgid "{range} m   elevation {elev} mil   wind {wind} mil"
+msgstr "{range} م   الارتفاع {elev} ملّي   الريح {wind} ملّي"
+
+msgctxt "WowStrings,hud.scope_far"
+msgid "Out of range"
+msgstr "خارج المدى"
+
 msgctxt "WowStrings,weather.storm"
 msgid "Sandstorm: you see less, and so do they"
 msgstr "عاصفة رملية: الرؤية قليلة عندك وعندهم"

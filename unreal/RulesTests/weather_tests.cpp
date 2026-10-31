@@ -377,3 +377,24 @@ TEST(weather_rain)
 	Odd.Think(0.1, {}, {0.0, 1.6, 0.0}, 0.0, 1.0, false, {Runner}, {}, W);
 	Check(Odd.Mode == Ai::State::Investigate, "no number: hears as in the clear");
 }
+
+TEST(ballistics_scope_hold)
+{
+	using namespace Wow::Ballistics;
+	const Vec3 North{0.0, 0.0, -1.0};
+	// A rifle at 900 m/s set for 100 m, 300 m off in a 10 m/s wind blowing to the right (+X).
+	const Hold H = HoldFor(North, {10.0, 0.0}, 300.0, 1.0e-6, 900.0, 100.0);
+	Near(H.DropM, DropAt(300.0, 900.0, 100.0), "the drop at the range");
+	Near(H.ElevationMil, H.DropM / 300.0 * 1000.0, "hold over: the drop over the range, in mils", 1e-9);
+	Check(H.ElevationMil > 1.0 && H.ElevationMil < 1.4, "about 1.2 mil high at 300 m");
+	Near(H.DriftM, 0.9, "pushed 0.9 m right", 1e-9);
+	Near(H.WindMil, -3.0, "so hold 3 mil left", 1e-9);
+	const Hold Near50 = HoldFor(North, {0.0, 0.0}, 50.0, 1.0e-6, 900.0, 100.0);
+	Check(Near50.ElevationMil < 0.0, "before the zero the bullet is still rising: hold low");
+	const Hold AtZero = HoldFor(North, {0.0, 0.0}, 100.0, 1.0e-6, 900.0, 100.0);
+	Near(AtZero.ElevationMil, 0.0, "at the zero: none", 1e-9);
+	const Hold Head = HoldFor(North, {0.0, 10.0}, 300.0, 1.0e-6, 900.0, 100.0);
+	Near(Head.WindMil, 0.0, "a headwind or tailwind: no wind hold", 1e-9);
+	const Hold None = HoldFor(North, {10.0, 0.0}, std::nan(""), 1.0e-6, 900.0, 100.0);
+	Check(None.Range == 0.0 && None.ElevationMil == 0.0 && None.WindMil == 0.0, "no range: no reading");
+}

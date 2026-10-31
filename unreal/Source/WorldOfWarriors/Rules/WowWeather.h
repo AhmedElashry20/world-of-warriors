@@ -131,4 +131,19 @@ double MostStray(const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double
 // the drop and moved against the drift at its distance.
 Vec3 AimFor(const Vec3& Eye, const Vec3& Target, Vec2 Wind, double DriftK, double MuzzleSpeed, double ZeroRange);
 
+// The scope's reading for a shot along `Dir` at something `Range` metres off (its rangefinder):
+// how far to hold over and into the wind, in milliradians (a metre at 1000 m), as a marksman's
+// scope shows it. Elevation positive: hold high (beyond the zero); negative: low (before it, where
+// the bullet still rises). Wind positive: hold right (the wind pushes left). The drop is taken
+// level (the rifleman's rule is applied to the shot itself, see Path).
+struct Hold
+{
+	double Range = 0.0;     // metres
+	double DropM = 0.0;     // below the line of sight, metres (negative: above)
+	double DriftM = 0.0;    // to the right, metres
+	double ElevationMil = 0.0;
+	double WindMil = 0.0;
+};
+Hold HoldFor(const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double MuzzleSpeed, double ZeroRange);
+
 } // namespace Wow::Ballistics

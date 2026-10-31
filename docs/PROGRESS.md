@@ -6828,3 +6828,9 @@ Unreal code not compiled.
 
 - Rules: `Wow::Compass` (Rules/WowCompass.h/.cpp: HeadingOf, BearingTo, OffHeading, Ticks, Place), the test bed's hud_compass.gd in standard C++. Tests compass_tests.cpp (2).
 - Unreal: `SWowCompass` (UI/WowHUD.cpp), a Slate leaf widget at the top centre: ticks every 5 degrees, numbers every 15, the winds named (strings compass.*), fading to the ends, the heading under a marker; Domination's flags (A, B, C in their holders' colours), the hardpoint and a story's target at their bearing. The score line and the texts under it moved down to make room. Not yet: gunfire on the strip (the test bed's red bars). Unreal code not compiled.
+
+### 2026-10-31 (afternoon) — A marksman's scope reading
+
+- Rules: `Wow::Ballistics::HoldFor` (Rules/WowWeather.h/.cpp): for a shot at a range, the drop past the zero and the drift in the wind, as the hold in milliradians (elevation up/down, wind left/right). Test `ballistics_scope_hold` (a rifle at 300 m in a 10 m/s crosswind: about 1.2 mil high, 3 mil left; low before the zero; none at it; none for a head or tail wind).
+- Unreal HUD: aiming down a scope (`bScope`, raised), a line under the centre: the range to what is under the cross (a trace, rounded to 5 m, "Out of range" beyond the weapon's reach) and the hold for it in the wind now (strings hud.scope, hud.scope_far). The reference was the owner's video of a scope showing windage and elevation. Unreal code not compiled.
+- Run: rules `203 tests, 13892 checks, 0 failed`; Godot `184 tests, 0 failed assertions`.

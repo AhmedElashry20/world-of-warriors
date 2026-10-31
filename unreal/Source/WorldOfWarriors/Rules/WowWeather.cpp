@@ -401,4 +401,19 @@ Vec3 AimFor(const Vec3& Eye, const Vec3& Target, Vec2 Wind, double DriftK, doubl
 	return Target + (Target - Lands);
 }
 
+Hold HoldFor(const Vec3& Dir, Vec2 Wind, double Range, double DriftK, double MuzzleSpeed, double ZeroRange)
+{
+	Hold H;
+	if (!std::isfinite(Range) || Range <= 0.0)
+	{
+		return H;
+	}
+	H.Range = Range;
+	H.DropM = DropAt(Range, MuzzleSpeed, ZeroRange);
+	H.DriftM = DriftAt(Dir, Wind, Range, DriftK);
+	H.ElevationMil = H.DropM / Range * 1000.0;
+	H.WindMil = -H.DriftM / Range * 1000.0;
+	return H;
+}
+
 } // namespace Wow::Ballistics

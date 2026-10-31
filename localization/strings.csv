@@ -170,6 +170,8 @@ hud.crosswind,crosswind,ريح جانبية
 weather.dusty,Dust in the air,غبار في الجو
 weather.rain,Rain: you see less and are heard less,مطر: الرؤية أقل وصوت خطواتك أخفى
 weather.wet,The ground is wet,الأرض مبلولة
+hud.scope,"{range} m   elevation {elev} mil   wind {wind} mil","{range} م   الارتفاع {elev} ملّي   الريح {wind} ملّي"
+hud.scope_far,Out of range,خارج المدى
 weather.storm,"Sandstorm: you see less, and so do they",عاصفة رملية: الرؤية قليلة عندك وعندهم
 weather.storm_coming,A sandstorm in {n} min,عاصفة رملية بعد {n} دقيقة
 hud.overloaded,Overloaded: you move slower,حمل زائد: حركتك أبطأ

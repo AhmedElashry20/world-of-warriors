@@ -17,6 +17,7 @@
 #include "Player/WowPlayerController.h"
 #include "Rules/WowCompass.h"
 #include "Rules/WowStory.h"
+#include "Rules/WowWeather.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
@@ -221,6 +222,12 @@ namespace
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::AmmoText)
 				]
+				// A scope's reading, under its centre (the rangefinder, the hold over and into the wind).
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 150.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).ColorAndOpacity(FLinearColor(1.f, 0.82f, 0.45f))
+						.Text(this, &SWowHud::ScopeText)
+				]
 				// Asleep: the screen goes dark (the body lies in its tent).
 				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
 				[
@@ -318,6 +325,49 @@ namespace
 				return Str(TEXT("range.reloading"));
 			}
 			return FText::Format(INVTEXT("{0} / {1}"), FText::AsNumber(St.Ammo), FText::AsNumber(St.Reserve));
+		}
+
+		// Aiming down a scope (the weapon's bScope, fully raised): the range to what is under the
+		// centre (a trace from the eye, to the weapon's reach), and the hold for it
+		// (Wow::Ballistics::HoldFor: the drop past the zero and the drift in the wind now), in
+		// milliradians. Arrows: up/down the elevation, left/right the wind (where to hold).
+		FText ScopeText() const
+		{
+			const AWowCharacter* S = Soldier();
+			const UWowWeaponComponent* W = S ? S->GetWeapon() : nullptr;
+			const Wow::WeaponData* Data = W ? W->HeldData() : nullptr;
+			const APlayerController* PC = Owner.Get();
+			if (!S || !S->IsAlive() || !Data || !Data->bScope || W->AdsAmount() < 0.9 || !PC)
+			{
+				return FText::GetEmpty();
+			}
+			const FVector Eye = S->EyeLocation();
+			const FVector Dir = PC->GetControlRotation().Vector();
+			const double Reach = FMath::Max(1.0, Data->MaxRange) * 100.0;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(WowScopeRange), false, S);
+			FHitResult Hit;
+			if (!S->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * Reach, ECC_Visibility, Q))
+			{
+				return Str(TEXT("hud.scope_far"));
+			}
+			// The rangefinder rounds to 5 m, as a real one shows it.
+			const double Range = FMath::Max(5.0, FMath::RoundToDouble(Hit.Distance / 100.0 / 5.0) * 5.0);
+			const Wow::Vec2 Wind = AWowGameState::WindIn(S->GetWorld(), S->Rules());
+			const Wow::Ballistics::Hold H =
+				Wow::Ballistics::HoldFor(WowConvert::DirToRules(Dir), Wind, Range, Data->DriftK, Data->MuzzleSpeed, Data->ZeroRange);
+			FNumberFormattingOptions One;
+			One.MinimumFractionalDigits = 1;
+			One.MaximumFractionalDigits = 1;
+			const auto Signed = [&One](double V, const TCHAR* Plus, const TCHAR* Minus) {
+				const double R = FMath::RoundToDouble(V * 10.0) / 10.0;
+				return FText::Format(INVTEXT("{0}{1}"), FText::FromString(R > 0.0 ? Plus : (R < 0.0 ? Minus : TEXT(""))),
+					FText::AsNumber(FMath::Abs(R), &One));
+			};
+			FFormatNamedArguments Args;
+			Args.Add(TEXT("range"), FText::AsNumber(FMath::RoundToInt(Range)));
+			Args.Add(TEXT("elev"), Signed(H.ElevationMil, TEXT("\u2191"), TEXT("\u2193")));
+			Args.Add(TEXT("wind"), Signed(H.WindMil, TEXT("\u2192"), TEXT("\u2190")));
+			return FText::Format(Str(TEXT("hud.scope")), Args);
 		}
 
 		FText MatchText() const
