@@ -15,8 +15,13 @@
 #include "Player/WowCharacter.h"
 #include "Player/WowMovementComponent.h"
 #include "Player/WowPlayerController.h"
+#include "Rules/WowCompass.h"
 #include "Rules/WowStory.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/SLeafWidget.h"
 #include "Survival/WowInteractable.h"
 #include "Survival/WowVitalsComponent.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
@@ -41,6 +46,119 @@ namespace
 		return FText::FromString(FString::Printf(TEXT("%d:%02d"), S / 60, S % 60));
 	}
 
+	// The compass strip across the top (Wow::Compass; the test bed's hud_compass.gd): the heading
+	// the view faces in the middle, ticks every 5 degrees, numbers every 15, the winds named,
+	// fading to the ends; the mode's objectives at their bearing (Domination's flags in their
+	// holders' colours, the hardpoint, a story's target).
+	class SWowCompass : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SWowCompass) {}
+			SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Owner)
+		SLATE_END_ARGS()
+
+		static constexpr float Width = 440.f;
+		static constexpr float Height = 30.f;
+
+		void Construct(const FArguments& Args) { Owner = Args._Owner; }
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(Width, Height + 20.f); }
+
+		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Culling, FSlateWindowElementList& Out,
+			int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override
+		{
+			const APlayerController* PC = Owner.Get();
+			const AWowCharacter* Me = PC ? Cast<AWowCharacter>(PC->GetPawn()) : nullptr;
+			if (!Me || !Me->IsAlive())
+			{
+				return Layer;
+			}
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+			const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+			const auto Box = [&](float X, float Y, float W, float H, const FLinearColor& C) {
+				FSlateDrawElement::MakeBox(Out, Layer, Geo.ToPaintGeometry(FVector2D(W, H), FSlateLayoutTransform(FVector2D(X, Y))), White,
+					ESlateDrawEffect::None, C);
+			};
+			const auto Text = [&](const FText& T, float CentreX, float Y, const FSlateFontInfo& Font, const FLinearColor& C) {
+				const FVector2D Size = Measure->Measure(T, Font);
+				FSlateDrawElement::MakeText(Out, Layer + 1, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2D(CentreX - Size.X * 0.5, Y))), T,
+					Font, ESlateDrawEffect::None, C);
+			};
+			const double H = Wow::Compass::HeadingOf(WowConvert::DirToRules(PC->GetControlRotation().Vector()));
+			const float Mid = Width * 0.5f;
+			const float PerDeg = static_cast<float>(Width / Wow::Compass::Span);
+			Box(0.f, 0.f, Width, Height, FLinearColor(0.f, 0.f, 0.f, 0.22f));
+			const FSlateFontInfo Cardinal = FCoreStyle::GetDefaultFontStyle("Bold", 13);
+			const FSlateFontInfo Wind = FCoreStyle::GetDefaultFontStyle("Bold", 10);
+			const FSlateFontInfo Number = FCoreStyle::GetDefaultFontStyle("Regular", 9);
+			for (const Wow::Compass::Tick& T : Wow::Compass::Ticks(H))
+			{
+				const float X = Mid + static_cast<float>(T.Offset) * PerDeg;
+				const float A = static_cast<float>(T.Alpha);
+				switch (T.Kind)
+				{
+				case Wow::Compass::TickKind::Cardinal:
+				case Wow::Compass::TickKind::Wind:
+				{
+					Box(X - 1.f, 2.f, 2.f, 10.f, FLinearColor(1.f, 1.f, 1.f, 0.9f * A));
+					const FLinearColor C = T.Degrees == 0 ? FLinearColor(1.f, 0.82f, 0.45f, A) : FLinearColor(1.f, 1.f, 1.f, 0.9f * A);
+					Text(Str(UTF8_TO_TCHAR(T.WindKey)), X, 12.f, T.Kind == Wow::Compass::TickKind::Cardinal ? Cardinal : Wind, C);
+					break;
+				}
+				case Wow::Compass::TickKind::Number:
+					Box(X - 0.75f, 2.f, 1.5f, 7.f, FLinearColor(1.f, 1.f, 1.f, 0.9f * A));
+					Text(FText::AsNumber(T.Degrees), X, 13.f, Number, FLinearColor(1.f, 1.f, 1.f, 0.6f * A));
+					break;
+				case Wow::Compass::TickKind::Minor:
+				default:
+					Box(X - 0.5f, 2.f, 1.f, 4.f, FLinearColor(1.f, 1.f, 1.f, 0.5f * A));
+					break;
+				}
+			}
+			// The objectives at their bearing.
+			const AWowGameState* G = Me->GetWorld() ? Me->GetWorld()->GetGameState<AWowGameState>() : nullptr;
+			const AWowPlayerState* Mine = PC->GetPlayerState<AWowPlayerState>();
+			const int32 MyTeam = Mine ? Mine->Team : -1;
+			const Wow::Vec3 From = WowConvert::ToRules(Me->GetActorLocation());
+			const auto Mark = [&](const FVector& At, const FText& Label, const FLinearColor& C) {
+				double X = 0.0;
+				if (Wow::Compass::Place(Wow::Compass::OffHeading(H, Wow::Compass::BearingTo(From, WowConvert::ToRules(At))), Width, X))
+				{
+					Text(Label, static_cast<float>(X), 11.f, Cardinal, C);
+				}
+			};
+			const FLinearColor Neutral(0.92f, 0.92f, 0.9f);
+			const FLinearColor Ours = FLinearColor::FromSRGBColor(FColor(0x5a, 0xa0, 0xd8));
+			const FLinearColor Theirs = FLinearColor::FromSRGBColor(FColor(0xd0, 0x61, 0x4b));
+			if (G)
+			{
+				static const TCHAR* Letters[] = {TEXT("A"), TEXT("B"), TEXT("C"), TEXT("D"), TEXT("E")};
+				for (int32 I = 0; I < G->Flags.Num() && I < UE_ARRAY_COUNT(Letters); ++I)
+				{
+					const int32 O = G->Flags[I].Owner;
+					Mark(G->Flags[I].Position, FText::FromString(Letters[I]), O < 0 ? Neutral : (O == MyTeam ? Ours : Theirs));
+				}
+				if (G->HardpointRadius > 0.f)
+				{
+					const int32 Hd = G->HardpointHolder;
+					const FLinearColor C = Hd == 2 ? FLinearColor(1.f, 0.8f, 0.3f) : (Hd < 0 ? Neutral : (Hd == MyTeam ? Ours : Theirs));
+					Mark(G->HardpointCentre, FText::FromString(TEXT("\u25CE")), C);
+				}
+				if (G->StoryState >= 0 && !G->StoryObjective.IsNone())
+				{
+					Mark(G->StoryTarget, FText::FromString(TEXT("\u25C6")), FLinearColor(1.f, 0.82f, 0.45f));
+				}
+			}
+			// The heading itself, under a marker in the middle.
+			Box(Mid - 1.f, Height, 2.f, 5.f, FLinearColor(1.f, 0.82f, 0.45f));
+			Text(FText::AsNumber(FMath::RoundToInt(H) % 360), Mid, Height + 5.f, Number, FLinearColor(1.f, 1.f, 1.f, 0.85f));
+			return Layer + 1;
+		}
+
+	private:
+		TWeakObjectPtr<APlayerController> Owner;
+	};
+
 	class SWowHud : public SCompoundWidget
 	{
 	public:
@@ -56,15 +174,19 @@ namespace
 			ChildSlot
 			[
 				SNew(SOverlay)
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 16.f)
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 6.f)
+				[
+					SNew(SWowCompass).Owner(Owner)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 60.f)
 				[
 					SNew(STextBlock).Font(Big).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::MatchText)
 				]
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 56.f)
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 100.f)
 				[
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::PhaseText)
 				]
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 84.f)
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 128.f)
 				[
 					SNew(STextBlock).Font(Small).ShadowOffset(FVector2D(1.f, 1.f)).Text(this, &SWowHud::ObjectiveText)
 				]
