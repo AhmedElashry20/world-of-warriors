@@ -64,6 +64,16 @@ var _hip_scale := 1.0
 var follow_ik: Array = []
 ## dst skeleton space -> src skeleton space (they move together).
 var _to_src := Transform3D.IDENTITY
+## Worked out once at setup, so a frame's copy is a product and a set per bone (it was 0.2 ms a
+## soldier a frame, recomputing the rests and searching each bone's parents in a new Dictionary):
+## per pair, src's rest turned back and the line-up (`_k`), the nearest mapped dst ancestor's pair
+## (`_anc`, -1: none) and the rest turns of the unmapped bones between it and the bone's parent
+## (`_between`); dst space's turn into src's, undone (`_to_dst`); and this frame's global turns.
+var _k: Array[Basis] = []
+var _anc := PackedInt32Array()
+var _between: Array[Basis] = []
+var _to_dst := Basis.IDENTITY
+var _now: Array[Basis] = []
 
 
 ## Poses `to` like `from` from now on (each time `from` is updated). Another pair of rigs gives its
@@ -93,6 +103,7 @@ func setup(from: Skeleton3D, to: Skeleton3D, map: Array = MAP, aim: Dictionary =
 				var have := _to_src * dst.get_bone_global_rest(dc).origin - _to_src * dst.get_bone_global_rest(d).origin
 				align = _swing(have, want)
 		_pairs.append([s, d, align * d_rest])
+	_prepare()
 	_hip_src = src.find_bone(hips[0])
 	_hip_dst = dst.find_bone(hips[1])
 	var s_leg := src.get_bone_global_rest(src.find_bone(legs[0])).origin.distance_to(src.get_bone_global_rest(src.find_bone(legs[1])).origin)
@@ -100,6 +111,28 @@ func setup(from: Skeleton3D, to: Skeleton3D, map: Array = MAP, aim: Dictionary =
 	_hip_scale = d_leg / maxf(s_leg, 0.001)
 	if follow:
 		src.skeleton_updated.connect(copy)
+
+
+func _prepare() -> void:
+	_to_dst = _to_src.basis.orthonormalized().inverse()
+	var pair_of := {}
+	for i in _pairs.size():
+		pair_of[int(_pairs[i][1])] = i
+	_k.clear()
+	_between.clear()
+	_anc.resize(_pairs.size())
+	_now.resize(_pairs.size())
+	for i in _pairs.size():
+		var pair: Array = _pairs[i]
+		_k.append(src.get_bone_global_rest(pair[0]).basis.orthonormalized().inverse() * (pair[2] as Basis))
+		# Up from the bone's parent through unmapped bones (they keep their rest) to a mapped one.
+		var between := Basis.IDENTITY
+		var b := dst.get_bone_parent(pair[1])
+		while b >= 0 and not pair_of.has(b):
+			between = dst.get_bone_rest(b).basis.orthonormalized() * between
+			b = dst.get_bone_parent(b)
+		_anc[i] = pair_of[b] if b >= 0 else -1
+		_between.append(between)
 
 
 func _dst_child(src_bone: String, src_child: String) -> int:
@@ -121,40 +154,42 @@ static func _swing(a: Vector3, b: Vector3) -> Basis:
 	return Basis(axis.normalized(), an.signed_angle_to(bn, axis.normalized()))
 
 
+## For measuring only (Settings.perf_off "nimr_copy"): no copying at all, dst left at rest.
+static var skip_all := false
+## Time spent copying, all copies (microseconds), and how many: for tools/cost_probe.gd.
+static var spent_usec := 0
+static var copies := 0
+
+
 ## Poses dst like src (each time src's pose is final: after its animation, IK and physics).
 func copy() -> void:
-	if not is_instance_valid(dst) or not dst.is_visible_in_tree():
+	if not is_instance_valid(dst) or not dst.is_visible_in_tree() or skip_all:
 		return
+	var t0 := Time.get_ticks_usec()
+	_copy_now()
+	spent_usec += Time.get_ticks_usec() - t0
+	copies += 1
+
+
+func _copy_now() -> void:
 	if follow_ik.size() == 2:
 		var a: SkeletonModifier3D = follow_ik[0]
 		var b: SkeletonModifier3D = follow_ik[1]
 		b.active = a.active
 		b.influence = a.influence
-	var to_dst := _to_src.basis.orthonormalized().inverse()
-	var globals := {}
-	for pair: Array in _pairs:
-		var s: int = pair[0]
-		var d: int = pair[1]
-		var delta := src.get_bone_global_pose(s).basis.orthonormalized() * src.get_bone_global_rest(s).basis.orthonormalized().inverse()
-		var want := to_dst * (delta * (pair[2] as Basis))
-		globals[d] = want
-		var parent := dst.get_bone_parent(d)
-		var parent_rot := _dst_global_rot(parent, globals)
-		dst.set_bone_pose_rotation(d, (parent_rot.inverse() * want).get_rotation_quaternion())
+	for i in _pairs.size():
+		var pair: Array = _pairs[i]
+		var want := _to_dst * (src.get_bone_global_pose(pair[0]).basis.orthonormalized() * _k[i])
+		_now[i] = want
+		var parent_rot: Basis = _now[_anc[i]] * _between[i] if _anc[i] >= 0 else _between[i]
+		dst.set_bone_pose_rotation(pair[1], (parent_rot.inverse() * want).get_rotation_quaternion())
+	_copy_hips()
+
+
+func _copy_hips() -> void:
 	if _hip_src >= 0 and _hip_dst >= 0:
 		var moved := src.get_bone_global_pose(_hip_src).origin - src.get_bone_global_rest(_hip_src).origin
 		var parent := dst.get_bone_parent(_hip_dst)
 		var p_global := dst.get_bone_global_pose(parent) if parent >= 0 else Transform3D.IDENTITY
 		var want_pos := dst.get_bone_global_rest(_hip_dst).origin + _to_src.affine_inverse().basis * (moved * _hip_scale)
 		dst.set_bone_pose_position(_hip_dst, p_global.affine_inverse() * want_pos)
-
-
-## A dst bone's global turn this frame: as set above, else its parent's with its own rest.
-func _dst_global_rot(bone: int, set_now: Dictionary) -> Basis:
-	if bone < 0:
-		return Basis.IDENTITY
-	if set_now.has(bone):
-		return set_now[bone]
-	var b := _dst_global_rot(dst.get_bone_parent(bone), set_now) * dst.get_bone_rest(bone).basis.orthonormalized()
-	set_now[bone] = b
-	return b

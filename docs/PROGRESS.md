@@ -6088,3 +6088,20 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The check first asked for the enemy put 80 m off; another enemy was nearer, and the bot rightly went to that one.
 - **No still shot:** the check is the before/after (before, no UAV report existed).
 - Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 36/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — NIMR's bone copy three times cheaper (a 10-against-10 match's soldiers)
+
+- **Where a match's time goes**, first: the `--wow-cost-probe` run (Riyadh, 10 against 10, after ZenDashboard was closed: see below) had `process` at 39-48 ms a frame against 21-24 ms with NIMR switched off (`perf_off "nimr"`, the Rocketbox body drawn instead). NIMR, drawn for every soldier, was about half the frame's processing.
+- **Its bone copy measured on its own** (new: `RigCopy.spent_usec`/`copies`, printed by the cost probe; a `perf_off "nimr_copy"` switch for measuring): 3.8-4.5 ms a frame, 0.20-0.24 ms a soldier.
+- **`RigCopy`:** what does not change between frames is worked out once at setup (`_prepare`):
+  - each pair's rest turned back with its line-up (`_k`);
+  - dst space's turn (`_to_dst`);
+  - each dst bone's nearest mapped ancestor and the rest turns of the unmapped bones between (`_anc`, `_between`).
+  - A frame's copy is then a product and a set per bone, into a fixed array; the old one recomputed the rests and searched each bone's parents recursively in a new Dictionary every frame.
+- **Checked against the old copy** (a walking soldier, both copies on the same pose each frame, 120 frames, a check tool since removed):
+  - the largest difference in any of the 52 bones' turns 0.056 degrees;
+  - the old 0.408 ms a copy, the new 0.171.
+  - In the game: **0.060-0.081 ms a soldier, 1.15-1.53 ms a frame** (from 3.8-4.5).
+- **Shot:** `docs/shots/rig_copy_before_after.png`, the healing pose with the old copy (above) and the new (below): the same (the winding hand moves with time).
+- **Still:** the rest of NIMR's cost (its skeleton, arm IK and gear) is to measure. A headless tool tried for it gave processing times that did not agree with its frame times, so it was removed rather than trusted.
+- **ZenDashboard** (Unreal's, running since Oct 22 at 94% of a core) was quit and moved to the Trash at the owner's word; whole-frame numbers taken today still swing with the machine's load (5-25).
