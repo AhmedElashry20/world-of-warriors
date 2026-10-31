@@ -25,7 +25,7 @@ var auto_graphics: bool = true
 ## Share of the screen resolution the 3D view is drawn at (0.5..1), on top of the tier's own.
 var render_scale: float = 1.0
 ## For measuring on a device, not in the menus: parts of the graphics tier switched off, from
-## settings.cfg [debug] perf_off = "haze,glow,msaa,shadows,grass,far,lod,scale,atlas,soft,clutter,worn,nimr,nimr_copy,anim,bots" (any of
+## settings.cfg [debug] perf_off = "haze,glow,msaa,shadows,grass,far,lod,scale,atlas,soft,clutter,worn,nimr,nimr_copy,nimr_skins,anim,bots" (any of
 ## them; atlas: a 2048 shadow map, soft: the softest shadow filter's cheapest form).
 ## Kept as it was when the settings are saved.
 var perf_off: PackedStringArray = []
@@ -119,6 +119,7 @@ func load_settings() -> void:
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
 	perf_off = String(cf.get_value("debug", "perf_off", "")).split(",", false)
 	RigCopy.skip_all = "nimr_copy" in perf_off
+	NimrModel.own_skins = "nimr_skins" in perf_off
 	debug_team_size = clampi(int(cf.get_value("debug", "team_size", 0)), 0, 50)
 	auto_graphics = cf.get_value("video", "auto_graphics", auto_graphics) == true
 	max_fps = int(_num(cf.get_value("video", "max_fps", max_fps), max_fps))

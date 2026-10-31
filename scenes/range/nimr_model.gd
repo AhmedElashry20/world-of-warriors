@@ -55,8 +55,22 @@ static func set_team(node: Node3D, team: int) -> void:
 			mi.set_surface_override_material(s, material(String(src.resource_name) if src else "", team))
 
 
+## For measuring only (Settings.perf_off "nimr_skins"): each part on its own Skin, as in the file.
+static var own_skins := false
+
+
 static func instantiate() -> Node3D:
 	var scene: Node3D = (load(SCENE) as PackedScene).instantiate()
+	# Its 23 parts come on 11 Skins, all the same binds (checked: names, bones and poses alike):
+	# each Skin is posed apart every frame (113 bones each), so all share the first.
+	var skin: Skin = null
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if own_skins:
+			break
+		if skin == null:
+			skin = mi.skin
+		elif mi.skin and mi.skin.get_bind_count() == skin.get_bind_count():
+			mi.skin = skin
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)

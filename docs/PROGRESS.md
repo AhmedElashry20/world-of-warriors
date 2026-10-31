@@ -6105,3 +6105,24 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shot:** `docs/shots/rig_copy_before_after.png`, the healing pose with the old copy (above) and the new (below): the same (the winding hand moves with time).
 - **Still:** the rest of NIMR's cost (its skeleton, arm IK and gear) is to measure. A headless tool tried for it gave processing times that did not agree with its frame times, so it was removed rather than trusted.
 - **ZenDashboard** (Unreal's, running since Oct 22 at 94% of a core) was quit and moved to the Trash at the owner's word; whole-frame numbers taken today still swing with the machine's load (5-25).
+
+### Oct 31 — NIMR's 23 parts on one Skin (was 11)
+
+- **What else NIMR costs:**
+  - In the match (10 against 10, two runs each), the gear switched off (`perf_off "gear"`) was no clear change: `process` 49-53 ms against 45-54.
+  - NIMR switched off was 26-28 ms.
+  - So the cost is the model itself: 113 bones and 23 skinned parts (56,826 vertices).
+- **Found:** the parts come on 11 Skins, and all 11 have the same binds (checked: names, bones and poses, at most 2.5e-7 apart). Each Skin is posed apart every frame, all 113 bones, so each soldier was posed 11 times.
+- **`NimrModel.instantiate`:** all the parts now share the first Skin.
+  - `perf_off "nimr_skins"` (`NimrModel.own_skins`) puts them back on their own, for measuring.
+- **Measured** with the new `tools/soldier_cost.gd`: soldiers walking before a fixed camera, a window, the two ways in turn in one run.
+  - **20 soldiers, 8 rounds:** one Skin 7.00 ms a frame on average, 11 Skins 7.86. One Skin held the screen's 144 Hz cap in 6 rounds, 11 Skins in 2.
+  - **60 soldiers, 4 rounds:** 21.1 against 27.1 ms. One Skin was ahead by 8-17 ms in two rounds and behind by under 1 ms in the other two.
+  - In the match (3 rounds each), fps went up in all three: 19.7 → 24.9, 18.3 → 28.9, 22.1 → 50.6.
+  - **This Mac swings by up to 2x between rounds, so these are a lean, not a size:** fewer posings for certain, and the timings lean to it.
+  - The engine's `TIME_PROCESS` read from a `--script` tool gave times longer than the frames themselves, so it is not used.
+- **Shot:** `docs/shots/nimr_one_skin_before_after.png`, the healing pose on 11 Skins (above) and one (below): the same.
+- **Next for NIMR:** the 23 parts merged into one mesh per material (9) would also cut its draw calls; the phone would show it best.
+- **Tests:**
+  - unit 184; op 60, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+  - The first run had 2 voice checks (net) and the UAV check (match) fail, under load. Run again on their own, net was 78/78 and match 36/36.
