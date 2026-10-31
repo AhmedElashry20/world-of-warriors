@@ -5978,3 +5978,9 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - The first try put the bot at the player's height on rising ground, under the terrain; it stands on the ground's height now.
 - No check of its own: it is drawing only (the injury itself is checked in MOVEMENT).
 - Tests: unit 183/0, OP 57/0, NET 77/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — The phone APK still builds, with the microphone permission
+
+- `Godot --headless --export-debug "Android Phone" builds/android/world_of_warriors_phone.apk` (the branch `unreal-prep` as of 5300279): done, signed (debug) and verified, **558 MB** (551 MB on Oct 29).
+- `aapt dump`: package `org.worldofwarriors.testbed` 0.1.0, min SDK 24, arm64-v8a; permissions INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE and **RECORD_AUDIO** (the voice chat's, from the local export preset).
+- Not installed on the owner's phone: that waits for his word that the phone is free. The APK is not in git (`builds/` is ignored).
