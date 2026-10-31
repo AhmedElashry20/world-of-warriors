@@ -930,9 +930,9 @@ func _run_bots(dt: float) -> void:
 			var downed := _knocked_mate_near(brain.body, 40.0)
 			if downed != Vector3.INF:
 				bot_patrol = PackedVector3Array([downed])
-		# A combat operation, armed but without a vest or a helmet, and not fighting: the nearest of
-		# the missing ones lying within ARMOUR_REACH (PUBG's bots kit themselves out; walking over
-		# it takes it, as a player's walk does).
+		# A combat operation, armed but without a vest, a helmet or anything to heal with, and not
+		# fighting: the nearest of the missing ones lying within ARMOUR_REACH (PUBG's bots kit
+		# themselves out; walking over it takes it, as a player's walk does).
 		if match_mode == "op" and brain.body.alive and not brain.target and not brain.body.loadout.primary_empty():
 			var wear := _armour_near(brain.body)
 			if wear != Vector3.INF:
@@ -1089,13 +1089,17 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 const ARMOUR_REACH := 25.0
 
 
-## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear, inside the circle
-## and in clear view (INF: none).
+## The nearest vest or helmet within ARMOUR_REACH of `p` that it does not wear, or bandages or a
+## first-aid kit when it has none, inside the circle and in clear view (INF: none).
 func _armour_near(p: NetPlayer) -> Vector3:
 	var best := Vector3.INF
 	for pid: int in _pickups:
 		var kind := int(_pickups[pid]["kind"])
-		if not ((kind == KIND_VEST and p.armor <= 0.0) or (kind == KIND_HELMET and p.helmet <= 0.0)):
+		# (Bandages and first-aid kits too, with none of them: an operation starts without, and a
+		# bot with none could not heal behind its smoke.)
+		var lacks := (kind == KIND_VEST and p.armor <= 0.0) or (kind == KIND_HELMET and p.helmet <= 0.0) \
+			or ((kind == KIND_BANDAGE or kind == KIND_MEDKIT) and p.loadout.bandages == 0 and p.loadout.kits == 0)
+		if not lacks:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
 		# (Not a dead player's, round their crate: those are taken from the crate, not walked over.)

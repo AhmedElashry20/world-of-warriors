@@ -6019,3 +6019,11 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New OP check** (three runs, all passed): an armed bot without a vest goes for the nearest and wears it (100).
 - **No still shot:** the change is in where bots walk; the check is the before/after.
 - Tests: unit 184/0, OP 59/0 (two new), NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+
+### Oct 31 — Bots fetch bandages or a first-aid kit when they have none
+
+- **Before:** an operation starts everyone without bandages (found in the houses). So the bots' healing (and their smoke before healing) never happened there: they never had anything to heal with.
+- **`Range._armour_near`:** also bandages or a first-aid kit, when the bot has neither (within the same 25 m, in clear view, inside the circle), walked over as the vest and helmet are.
+- **New OP check** (two runs, both passed): a bot wearing a vest and a helmet, with nothing to heal with, goes for bandages lying 6 m off and takes them (3 bandages).
+- **No still shot:** the check is the before/after.
+- Tests: unit 184/0, OP 60/0 (one new), NET 78/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.

@@ -464,6 +464,20 @@ func _run() -> void:
 		# (The nearest vest it lacks: this one, or one of the loot nearer it.)
 		var near_now: Vector3 = server._armour_near(kitter)
 		check(kitted, "an armed bot with no vest goes for the nearest one and wears it (%.0f)%s" % [kitter.armor, "" if kitted else " -- at %s, nearest %s, route %s, state %d, alive %s, our vest there %s" % [kitter.global_position, near_now, brain._route, brain.state, kitter.alive, server._pickups.has(vpid)]])
+		# Then with a vest and a helmet on but nothing to heal with: bandages lying 6 m off.
+		kitter.armor = 100.0
+		kitter.helmet = 100.0
+		kitter.loadout.bandages = 0
+		kitter.loadout.kits = 0
+		var roll_at: Vector3 = put.call(kitter.global_position.x + 6.0, kitter.global_position.z) + Vector3(0, -0.05, 0)
+		var rpid: int = server._next_pickup
+		server._next_pickup += 1
+		server._add_pickup(rpid, server.KIND_BANDAGE, 0, 0, roll_at, 0.0)
+		server._rpc_pickup_add.rpc(rpid, server.KIND_BANDAGE, 0, 0, roll_at, 0.0)
+		physics_frame.connect(calm)
+		var stocked := await _wait_until(func() -> bool: return kitter.loadout.bandages > 0 or kitter.loadout.kits > 0, 12.0)
+		physics_frame.disconnect(calm)
+		check(stocked, "with nothing to heal with, it goes for the nearest bandages or first-aid kit (%d bandages, %d kits)" % [kitter.loadout.bandages, kitter.loadout.kits])
 		server.bots_hold_fire = held_fire
 		server.bots_passive = passive
 	_finish()
