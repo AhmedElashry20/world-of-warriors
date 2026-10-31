@@ -12,7 +12,6 @@ const HURT_ARC_TIME := 1.6
 ## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
 const SCOPE_IN := 0.85
 ## Seconds the district's name shows when a city map first appears.
-const PLACE_TIME := 6.0
 ## The line of controls along the bottom.
 var _hint: Label
 ## How long the keys' help line shows after the match starts, and how long it takes to fade.
@@ -74,7 +73,7 @@ var _prompt: Label
 var _breath: Label  # (through a scope: how to steady it, steadied, out of breath)
 ## A real city district: its name shown for a while when it first appears, and the map data's
 ## credits in the pause panel (the data's licence asks for them where the map is seen).
-var _place: Label
+var _place: CornerCaption
 ## A short message under the place title (such as the graphics being lowered), faded out.
 var _message: Label
 var _message_t := 0.0
@@ -254,14 +253,13 @@ func _ready() -> void:
 	var nearby := HudNearby.new()
 	nearby.session = session
 	root.add_child(nearby)
-	_place = UIKit.label("", &"Title", false)
-	_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_place.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_place.offset_top = 96
-	_place.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	_place.add_theme_constant_override("outline_size", 8)
-	_place.modulate.a = 0.0
+	# The district's name on arrival: a caption in the bottom corner on the start side (it was big
+	# in the middle at the top: the owner wanted it smaller, in a corner).
+	_place = CornerCaption.new()
+	_place.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_place.offset_left = 32
+	_place.offset_bottom = -300
+	_place.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_place)
 	_message = UIKit.label("", &"Caption", false)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -322,22 +320,28 @@ func _ready() -> void:
 	root.move_child(_white, _pause.get_index() if _pause.get_parent() == root else root.get_child_count() - 1)
 
 
-## The district's name, faded in and out over PLACE_TIME once the map is there; its credits
-## kept in the pause panel.
+## The district's name once the map is there, in a corner caption (CornerCaption: typed, held,
+## faded); its credits kept in the pause panel.
 func _show_place(dt: float) -> void:
 	var city := session.get("map") as CityMap
 	if city == null:
 		return
 	if _place_t < 0.0:
 		var arabic := TranslationServer.get_locale().begins_with("ar")
-		_place.text = city.title(arabic)
+		# (A story mission's own card says where it is, in the same corner.)
+		if session.get("story_view") != null:
+			_place_t = 0.0
+			_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
+			_credits.visible = true
+			return
+		# (the city as the name, the district under it: "الرياض" / "الديرة")
+		var parts := city.title(arabic).split(" — ")
+		_place.play([parts[0], parts[1] if parts.size() > 1 else "", tr("range.place_caption")])
 		_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
 		_credits.visible = true
 		_place_t = 0.0
-	_place_t += dt
-	_place.modulate.a = clampf(minf(_place_t / 0.8, (PLACE_TIME - _place_t) / 1.2), 0.0, 1.0)
 	# Not over the pause panel.
-	_place.visible = not _pause.visible
+	_place.suppressed = _pause.visible
 
 
 func _on_primary(index: int, now: bool) -> void:

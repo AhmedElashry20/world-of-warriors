@@ -37,13 +37,8 @@ var _marker: Control
 var _shown: Array = []
 var _last_state := -1
 ## The card as the mission begins (as a film's opening caption): the title, the place, the time of
-## day, typed out one line after another, held, then faded.
-const CARD_TYPE := 0.045   # seconds a letter
-const CARD_HOLD := 4.0
-const CARD_FADE := 1.2
-var _card: VBoxContainer
-var _card_lines: Array[Label] = []
-var _card_t := -1.0
+## day, in a corner (CornerCaption).
+var _card: CornerCaption
 
 
 func _ready() -> void:
@@ -73,24 +68,12 @@ func _ready() -> void:
 	# (Grows upwards: a line with its speaker's face is taller, and went down over the weapons.)
 	_lines.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_lines)
-	_card = UIKit.vbox(2)
-	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card = CornerCaption.new()
 	_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_card.offset_left = 48
 	# (above the radio lines and their speaker's picture at the bottom)
-	_card.offset_top = -380
+	_card.offset_left = 32
 	_card.offset_bottom = -300
 	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for i in 3:
-		var l := UIKit.label("", &"", false)
-		l.add_theme_font_size_override("font_size", [30, 20, 17][i])
-		l.add_theme_color_override("font_color", [UITheme.ACCENT, Color(0.92, 0.9, 0.85), Color(0.75, 0.73, 0.68)][i])
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		l.add_theme_constant_override("outline_size", 6)
-		l.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
-		_card.add_child(l)
-		_card_lines.append(l)
-	_card.visible = false
 	add_child(_card)
 	_banner = UIKit.label("", &"", false)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -249,7 +232,6 @@ func _process(dt: float) -> void:
 			if m.overrun > 0.5:
 				text += "   " + tr("story.overrun") % ceili(StoryMission.OVERRUN_TIME - m.overrun)
 		_objective.text = "◆  " + text
-	_step_card(dt)
 	if m.state != _last_state:
 		if m.state == StoryMission.State.PLAYING and _last_state == StoryMission.State.BRIEFING:
 			_start_card(m)
@@ -272,33 +254,7 @@ func _start_card(m: StoryMission) -> void:
 	var arabic := TranslationServer.get_locale().begins_with("ar")
 	var map: Node = session.get("map")
 	var place := String(map.call("title", arabic)) if map != null and map.has_method("title") else ""
-	var texts := [tr(m.title_key), place, tr("story.card_time." + m.time_name)]
-	for i in 3:
-		_card_lines[i].text = texts[i]
-		_card_lines[i].visible_characters = 0
-	_card.modulate.a = 1.0
-	_card.visible = true
-	_card_t = 0.0
-
-
-## The card's letters by the time since it began: line after line, then held, then faded.
-func _step_card(dt: float) -> void:
-	if _card_t < 0.0:
-		return
-	_card_t += dt
-	var left := _card_t / CARD_TYPE
-	var typed := 0
-	for l in _card_lines:
-		var n := l.get_total_character_count()
-		l.visible_characters = clampi(int(left), 0, n)
-		left -= n
-		typed += n
-	var shown := typed * CARD_TYPE
-	if _card_t > shown + CARD_HOLD:
-		_card.modulate.a = clampf(1.0 - (_card_t - shown - CARD_HOLD) / CARD_FADE, 0.0, 1.0)
-		if _card.modulate.a <= 0.0:
-			_card.visible = false
-			_card_t = -1.0
+	_card.play([tr(m.title_key), place, tr("story.card_time." + m.time_name)])
 
 
 func _show_end(m: StoryMission) -> void:

@@ -7456,3 +7456,16 @@ Unreal code not compiled.
   - stepped by the game's ticks, 0.00 and 0.00 m.
   - Shot: `docs/shots/throw_arc.png`.
 - **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Nov 1 — The writing on screen in a corner (the owner: "better, and not big in the middle")
+
+- **`CornerCaption` (`ui/corner_caption.gd`):** a caption in a corner.
+  - Look: a gold strip on the reading side (right in Arabic) and a dark see-through ground; a gold first line (24), a lighter second (17) and a small third (14).
+  - Behaviour: typed letter by letter after shaping, held 4 s, faded in 1 s.
+  - Kept out of sight under the pause panel without stopping (`suppressed`). The first name, `hidden`, clashed with CanvasItem's signal.
+- **The district's name on arrival** was a big title at the top middle. It is now the caption at the bottom corner, above the weapon bar: "الرياض / الديرة / منطقة العمليات" (string `range.place_caption`). In a story mission it is left out: the mission's own card, in the same corner, says where.
+- **A story mission's opening card** uses the same caption.
+- **Seen:** Riyadh's arrival shot in Arabic.
+- **Run:**
+  - Godot unit `197 tests, 0 failed assertions`;
+  - city, story and net checks: 0 failed.

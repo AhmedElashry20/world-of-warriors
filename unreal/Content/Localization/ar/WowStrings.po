@@ -3098,3 +3098,7 @@ msgstr "حابس نفسك"
 msgctxt "WowStrings,range.breath_gasp"
 msgid "Out of breath"
 msgstr "نفَسك اتقطع"
+
+msgctxt "WowStrings,range.place_caption"
+msgid "Area of operations"
+msgstr "منطقة العمليات"
