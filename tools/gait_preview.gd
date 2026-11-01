@@ -1,7 +1,7 @@
 extends SceneTree
 ## A soldier (NIMR, armed) walking or running in place, seen from the side at eight moments through
 ## its stride, as another player sees it (for how the rifle and the arms move with the body):
-##   godot --path . --resolution 1280x480 --script res://tools/gait_preview.gd -- <out.png> [speed m/s] [front] [twist=<radians>]
+##   godot --path . --resolution 1280x480 --script res://tools/gait_preview.gd -- <out.png> [speed m/s] [front] [twist=<radians>] [raised] [quarter]
 ## Prints the rifle's height and the chest's height at each moment (how much each moves).
 
 
@@ -40,6 +40,12 @@ func _run() -> void:
 	cam.current = true
 	cam.position = Vector3(0, 1.2, 3.2) if front else Vector3(0, 1.2, 3.2)
 	cam.look_at(Vector3(0, 1.0, 0))
+	if args.has("quarter"):
+		# Three-quarters from the front, closer (facing -Z: the camera ahead of him and to his right).
+		model.rotation.y = 0.0
+		cam.fov = 45
+		cam.position = Vector3(1.3, 1.45, -2.6)
+		cam.look_at(Vector3(0, 1.1, 0))
 	var chest := model.skeleton.find_bone("Bip01 Spine2")
 	var shots: Array[Image] = []
 	var t := 0.0
@@ -48,7 +54,7 @@ func _run() -> void:
 		await process_frame
 		t += dt
 		model.twist = twist
-		model.animate(speed, 0.0, 0.0, 0.0, 0.0)
+		model.animate(speed, 0.0, 0.0, 0.0, 1.0 if args.has("raised") else 0.0)
 		if t > 1.5 and fmod(t - 1.5, 0.09) < dt:
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())

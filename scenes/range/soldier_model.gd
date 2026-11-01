@@ -366,7 +366,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
 	_head = head_turn(pitch, ease(raised, -1.8), lying_now or not bend_with_look or not armed)
 	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
-	_blade = BLADE * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide)
+	_blade = BLADE * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
@@ -403,7 +403,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		var below := Vector3(0.0, BEND_BELOW, 0.0)
 		_aim_pivot.position += Basis(Vector3.RIGHT, _bend) * below - below
 		_aim_pivot.position += SHOULDERED * ease(raised, -1.8) * (0.0 if lying else 1.0) * (1.0 - slide)
-		var carry := _body_carry(0.0 if lying else 1.0)
+		# Aimed, the rifle is held steady against the steps (the knees take them, the sight stays
+		# on the target: a rifleman's walk), only AIM_FOLLOW of the chest's bob reaching it.
+		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
 		_aim_pivot.rotation.y = twist
@@ -453,6 +455,10 @@ var _head := Vector2.ZERO
 ## the left arm was stretched straight out to the handguard (80% of its reach) and the right one
 ## folded tight (30%). The left hand also comes back along the handguard (LEFT_SLIDE, model space).
 const BLADE := 0.32
+## Moving, the chest squarer (BLADE_MOVING of it from a walk on): the hips and legs face the way.
+const BLADE_MOVING := 0.6
+## Aimed, how much of the chest's bob reaches the rifle (BODY_FOLLOW at the low ready).
+const AIM_FOLLOW := 0.3
 const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
 var _blade := 0.0
 var _raised_seen := 0.0

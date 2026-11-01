@@ -8345,3 +8345,14 @@ Waiting on the owner:
   0 failed` (the first bot run stopped early and was rerun; the log's only backtrace is the existing
   ENet MTU warning in range.gd _server_tick). Shot `docs/shots/prone_hand_before_after.png`. In the
   frames the hand reaches the ground in one frame and stops a little short of it in the other.
+
+## 2026-11-01 — Third person: walking aimed, the rifle held steady
+
+- Checked the bladed stance in motion (`gait_preview.gd` now takes `raised` and `quarter`): the feet walk
+  ahead and the chest turn reads right, but the aimed rifle bobbed with the chest at every step.
+  Now, aimed, only `AIM_FOLLOW` (0.3) of the chest's bob reaches the rifle (0.9 at the low ready), and
+  the chest is squarer when moving (`BLADE_MOVING` 0.6 of the blade from a walk on).
+- Measured at 1.4 m/s over 8 frames: the rifle's height ranged 2.7 cm before (1.428–1.455 m), 0.8 cm
+  after (1.437–1.445 m), the chest 2.2 cm.
+- Evidence: unit `234 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/aimed_walk_before_after.png` (the difference is in the numbers more than the frames).
