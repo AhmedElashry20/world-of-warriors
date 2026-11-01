@@ -8590,3 +8590,12 @@ Waiting on the owner:
   Measured in the preview: the rifle's height 1.172–1.177 m over 0.6 s.
 - Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Chart `docs/shots/tp_idle_breath.png` (from the formula).
+
+## 2026-11-02 — Third person: the rifle let down for a crouched heal stays in front
+
+- The weapon is let down muzzle first (−1.2 rad) for a heal, a syringe or pills; crouched, the hunched
+  back tipped it further, and its stock stood up behind the shoulder. Now crouched it goes down less
+  far (`LET_DOWN_CROUCHED` −0.65 rad, by how crouched), in front of the body; standing and the climb
+  are unchanged.
+- Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/crouch_heal_rifle_before_after.png`.

@@ -584,6 +584,8 @@ func set_action(action: String, amount: float) -> void:
 	_arm_amount = clampf(amount, 0.0, 1.0) if action != "" else 0.0
 
 
+## The weapon let down for a heal, crouched: its muzzle this far down (radians; -1.2 standing).
+const LET_DOWN_CROUCHED := -0.65
 ## Hand places of each move, in the model's space (facing -Z, feet at the origin).
 const ACTION_HANDS := {
 	"cook": [Vector3(0.24, 1.72, 0.24), Vector3()],
@@ -645,7 +647,10 @@ func _apply_action() -> void:
 		return
 	var hands: Array = ACTION_HANDS[_arm]
 	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills":
-		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
+		# Let down muzzle first; crouched, less far (the hunched back tipped it until its stock stood up
+		# behind the shoulder).
+		var down := -1.2 if _arm == "climb" else lerpf(-1.2, LET_DOWN_CROUCHED, clampf(_crouch_seen, 0.0, 1.0))
+		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, down, _arm_amount)
 	var placed := action_hands(_arm, _crouch_seen)
 	var right: Vector3 = placed[0]
 	var left: Vector3 = placed[1]
