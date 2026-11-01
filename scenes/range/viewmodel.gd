@@ -393,12 +393,12 @@ static func strafe_roll(side: float, ads: float) -> float:
 ## it really is, would be out of their reach and out of sight.
 const VAULT_PLANT := Vector2(0.03, 0.24)
 const VAULT_LIFT := Vector2(0.6, 0.82)
-const VAULT_PLANT_AT := Vector3(-0.19, -0.2, -0.42)
-const VAULT_PRESS := Vector3(0.0, -0.07, 0.12)
+const VAULT_PLANT_AT := Vector3(-0.17, -0.12, -0.46)
+const VAULT_PRESS := Vector3(0.0, -0.08, 0.1)
 ## The shoulders lean in over the wall (eye space, m) while the hand is down.
-const VAULT_LEAN := Vector3(0.0, -0.04, -0.24)
+const VAULT_LEAN := Vector3(0.0, -0.02, -0.32)
 ## The hand on the edge (eye space): fingers ahead and down over it, the back of the hand up.
-const VAULT_FINGERS := Vector3(0.1, -0.45, -1.0)
+const VAULT_FINGERS := Vector3(0.15, -0.3, -1.0)
 const VAULT_PALM_UP := Vector3(0.0, 1.0, 0.0)
 static func vault_hand(t: float, dive: bool) -> Dictionary:
 	if dive or t <= 0.0 or t >= 1.0:

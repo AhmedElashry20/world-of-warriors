@@ -8356,3 +8356,13 @@ Waiting on the owner:
   after (1.437–1.445 m), the chest 2.2 cm.
 - Evidence: unit `234 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/aimed_walk_before_after.png` (the difference is in the numbers more than the frames).
+
+## 2026-11-01 — First person: the vault hand higher in the frame
+
+- The hand put down on the edge in a vault sat at the very bottom of the frame. Now it is placed higher
+  and further in (`VAULT_PLANT_AT` (-0.17, -0.12, -0.46)), the fingers less steeply down, and the
+  shoulders lean in further over the wall (`VAULT_LEAN` z -0.32) so the arm reaches it; the press as the
+  body rises is a little deeper. In the preview the hand and forearm show in three of the four frames
+  through the vault instead of two, lower in the last.
+- Evidence: unit `234 tests, 0 failed assertions`; movement `62 checks, 0 failed`.
+  Shot `docs/shots/vault_hand_higher.png` (before rendered from the previous commit, stashed).
