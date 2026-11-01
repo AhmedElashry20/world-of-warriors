@@ -222,6 +222,10 @@ var _air := 0.0
 ## (the own body hidden, the weapon in view) rather than from inside the head.
 var _tpp_close := false
 var _last_pos := Vector3.ZERO
+## The body's own ground motion seen (m/s, x and z), for the legs' turn (StrafeLegs).
+var _leg_pos := Vector3.ZERO
+var _move_seen := Vector2.ZERO
+var _backward := false
 var _speed := 0.0
 var _smooth := Vector3.ZERO
 ## Bodies simulated on this machine but not ours (the host's bots and remote players) move only
@@ -957,8 +961,22 @@ func _process(dt: float) -> void:
 	var twist := wrapf(_yaw_seen - _leg_yaw, -PI, PI)
 	if not still or absf(twist) > TURN_FEET_AT:
 		_feet_turning = true
+	# Which way the body is going, off its facing (from its own motion: remote bodies are moved by
+	# interpolation): sideways or backwards, the legs turn towards it (StrafeLegs).
+	var went := global_position - _leg_pos
+	_leg_pos = global_position
+	if dt > 0.0:
+		_move_seen = _move_seen.lerp(Vector2(went.x, went.z) / dt, 1.0 - exp(-10.0 * dt))
+	var leg_turn := 0.0
+	_backward = false
+	if _move_seen.length() > 0.4 and lie < 0.1 and not riding:
+		var facing := Basis(Vector3.UP, _yaw_seen) * Vector3.FORWARD
+		var off := atan2(-(facing.x * _move_seen.y - facing.z * _move_seen.x), facing.x * _move_seen.x + facing.z * _move_seen.y)
+		var st := StrafeLegs.legs(off)
+		leg_turn = float(st["turn"])
+		_backward = bool(st["backward"])
 	if _feet_turning:
-		_leg_yaw = lerp_angle(_leg_yaw, _yaw_seen, 1.0 - exp(-(9.0 if still else 16.0) * dt))
+		_leg_yaw = lerp_angle(_leg_yaw, _yaw_seen + leg_turn, 1.0 - exp(-(9.0 if still else 10.0) * dt))
 		if still and absf(wrapf(_yaw_seen - _leg_yaw, -PI, PI)) < 0.06:
 			_feet_turning = false
 	if _soldier:
@@ -992,6 +1010,7 @@ func _process(dt: float) -> void:
 		# Going down to lie (or getting up): the left hand on the ground ahead, taking the weight.
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
 		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
+		_soldier.backward = _backward
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.

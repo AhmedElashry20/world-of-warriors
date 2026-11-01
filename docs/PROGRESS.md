@@ -8379,3 +8379,17 @@ Waiting on the owner:
   grenade test (a hurt bot throwing smoke: distances came out inf/nan), the rerun `28 checks, 0 failed`.
   That test is flaky; it does not touch the soldier model's pose. Shot
   `docs/shots/crouch_walk_aimed_before_after.png`.
+
+## 2026-11-01 — Third person: sidestepping and walking backwards
+
+- There are no sidestep or backpedal clips, only forward walks and runs: another player moving sideways
+  walked straight ahead while his body slid sideways under him, and walking backwards stepped forwards.
+  New `core/net/strafe_legs.gd` (StrafeLegs, presentation only): the legs and hips turn towards the way
+  the body is going, up to 1.3 rad (`LEG_MAX`), the chest turning back to the aim through the existing
+  spine twist; more than 1.95 rad off the facing, the legs face ahead and the walk plays backwards
+  (`SoldierModel.backward`, a negative rate). `net_player.gd` takes the direction from the body's own
+  motion (`_move_seen`), so remote bodies moved by interpolation get it too.
+- New `tools/strafe_preview.gd` (right, left, back; four frames each). `tests/unit/test_strafe_legs.gd`.
+- Evidence: unit `235 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/strafe_legs_before_after.png`. The backward walk is not in the shot (stills do not
+  show the direction a clip plays); seen only as frames in the preview.

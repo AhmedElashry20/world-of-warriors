@@ -381,7 +381,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_prone_crawl(lying, speed)
 	var g := gait(0.0 if lying else speed, _gait)
 	_tree.set("parameters/move/blend_position", g.x)
-	_tree.set("parameters/rate/scale", g.y)
+	# Going backwards (StrafeLegs): the walk played backwards.
+	_tree.set("parameters/rate/scale", -g.y if backward and g.x > 0.5 else g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
 	# the ground speed; without it, the walk with the body lowered and the knees bent over it (the
 	# clip held the feet still: "as if sliding").
@@ -442,6 +443,8 @@ var _port := 0.0
 ## The chest turned from the hips (radians, positive left), set by the body each frame: turning on
 ## the spot, the feet stay and the chest turns (TurnTwist).
 var twist := 0.0
+## Moving backwards: the legs' clip plays backwards (set by the body each frame).
+var backward := false
 var _twist_mod: TurnTwist
 ## The look's pitch taken by the spine (the rest by the arms and the rifle): BEND_SHARE of it,
 ## within BEND_MAX, about a point BEND_BELOW under the shoulder (where the bent bones turn on
