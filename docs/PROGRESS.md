@@ -8023,3 +8023,15 @@ Waiting on the owner:
   indexed an empty stream (reproduced here under ASan: SEGV at voice_tests.cpp:48). The test now stops
   after its failed check, and the workflow runs from the repository root.
 - **Results:** unit `212 tests, 0 failed assertions`; bot `28 checks, 0 failed`; city `267 checks, 0 failed` (6 cities, the new through-floor check in each); net `93 checks, 0 failed`.
+
+## 2026-11-01 — Out of breath in the Life world
+
+- **Completed:** the Life world's player (scenes/player/player.gd) gets out of breath as the online
+  game's soldier does: under 20% of the stamina it is winded until the stamina is back over 45%;
+  meanwhile the player hears their own hard breathing (the range's breath_heavy recordings, one breath
+  every 1.35 s) and the HUD's stamina bar turns red (ui/hud.gd).
+- **Results:** unit `213 tests, 0 failed assertions` (test_rules.test_out_of_breath_in_the_life_world).
+  The windowed autoplay run here fails its "player moved" check (3.0 m; and 1.2 m in a run without
+  this change): it renders at 1.2 fps in software here, so physics steps are cut; not from this change.
+- **Not pushed at once:** the owner's Mac is merging unreal-start into unreal-prep; this goes on
+  unreal-prep after that merge.
