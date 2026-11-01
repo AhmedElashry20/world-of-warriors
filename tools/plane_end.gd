@@ -8,16 +8,23 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# (A word "forward" or "back" among the maps: the stick held so all the way down.)
 	var maps := OS.get_cmdline_user_args()
+	var stick := 0.0
+	if "forward" in maps:
+		stick = -1.0
+	if "back" in maps:
+		stick = 1.0
+	maps = PackedStringArray(Array(maps).filter(func(m: String) -> bool: return m != "forward" and m != "back"))
 	if maps.is_empty():
 		maps = PackedStringArray(["town"])
 	for map in maps:
-		for round in 2:
-			await _one(map, round)
+		for round in (1 if stick != 0.0 else 2):
+			await _one(map, round, stick)
 	quit()
 
 
-func _one(map: String, seed: int) -> void:
+func _one(map: String, seed: int, stick := 0.0) -> void:
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -30,7 +37,10 @@ func _one(map: String, seed: int) -> void:
 	r.match_mode = "op"
 	r.bots_passive = true
 	r.ui_enabled = false
-	r.input_source = func() -> NetInput: return NetInput.new()
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		f.move = Vector2(0.0, stick)
+		return f
 	vp.add_child(r)
 	var t0 := Time.get_ticks_msec()
 	while (r.get("local_player") == null or r.plane.is_empty()) and Time.get_ticks_msec() - t0 < 90000:

@@ -22,6 +22,8 @@ var bloom := 0.0
 var recoil := Vector2.ZERO
 var burst := 0
 var sprint_out := 0.0
+## Its attachments (Attachments bits).
+var mods := 0
 
 
 func _init(weapon: WeaponData = null) -> void:
@@ -29,8 +31,13 @@ func _init(weapon: WeaponData = null) -> void:
 	refill()
 
 
+## Rounds a full magazine holds (with an extended magazine, more).
+func magazine() -> int:
+	return Attachments.magazine(data.magazine, mods)
+
+
 func refill() -> void:
-	ammo = data.magazine
+	ammo = magazine()
 	reserve = data.reserve
 	cooldown = 0.0
 	reload_left = 0.0
@@ -73,17 +80,17 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		reload_left -= dt
 		if reload_left <= 0.0:
 			reload_left = 0.0
-			var take := mini(data.magazine - ammo, reserve)
+			var take := mini(magazine() - ammo, reserve)
 			if data.reload_per_round:
 				take = mini(take, 1)
 				out["round_in"] = true
 			ammo += take
 			reserve -= take
-			if data.reload_per_round and ammo < data.magazine and reserve > 0:
+			if data.reload_per_round and ammo < magazine() and reserve > 0:
 				reload_left = data.reload_time
 			else:
 				out["reload_done"] = true
-	elif reserve > 0 and ammo < data.magazine and (input.has(NetInput.RELOAD) or (ammo == 0 and input.has(NetInput.FIRE))):
+	elif reserve > 0 and ammo < magazine() and (input.has(NetInput.RELOAD) or (ammo == 0 and input.has(NetInput.FIRE))):
 		reload_left = data.reload_empty_time if ammo == 0 else data.reload_time
 		burst = 0
 		out["reload_started"] = true
@@ -124,8 +131,8 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		# (The pattern takes the place of recoil_side_bias's steady drift, which carried every long
 		# burst to the side limit.)
 		var side := pattern_side(data, burst) * data.recoil_side + rng.randf_range(-1.0, 1.0) * data.recoil_side * PATTERN_JITTER
-		recoil.x = minf(recoil.x + data.recoil_up * k, MAX_RECOIL_UP)
-		recoil.y = clampf(recoil.y + side * k, -MAX_RECOIL_SIDE, MAX_RECOIL_SIDE)
+		recoil.x = minf(recoil.x + data.recoil_up * k * Attachments.kick_up(mods), MAX_RECOIL_UP)
+		recoil.y = clampf(recoil.y + side * k * Attachments.kick_side(mods), -MAX_RECOIL_SIDE, MAX_RECOIL_SIDE)
 	if not trigger or ammo <= 0:
 		cooldown = maxf(cooldown, 0.0)
 	if not input.has(NetInput.FIRE):
@@ -157,7 +164,7 @@ static func pattern_side(data: WeaponData, burst: int) -> float:
 
 
 func to_array() -> Array:
-	return [ammo, reserve, cooldown, reload_left, ads, bloom, recoil.x, recoil.y, burst, sprint_out]
+	return [ammo, reserve, cooldown, reload_left, ads, bloom, recoil.x, recoil.y, burst, sprint_out, mods]
 
 
 func from_array(a: Array) -> void:
@@ -170,3 +177,4 @@ func from_array(a: Array) -> void:
 	recoil = Vector2(a[6], a[7])
 	burst = a[8]
 	sprint_out = a[9]
+	mods = a[10] if a.size() > 10 else 0

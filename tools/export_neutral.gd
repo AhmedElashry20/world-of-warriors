@@ -31,6 +31,7 @@ static func documents() -> Dictionary:
 		"balance": fields(load("res://data/balance.tres")),
 		"items": fields(load("res://data/items.tres")),
 		"match_rules": fields(load("res://data/modes/tdm.tres")),
+		"attachments": Attachments.table(),
 	}
 
 

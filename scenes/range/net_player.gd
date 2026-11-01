@@ -54,6 +54,9 @@ const LIMP_STRIDE := 1.6
 ## the ground about 21-38 s, from 15-18.)
 const CHUTE_FALL := 3.5
 const CHUTE_SPEED := 7.0
+## Under the parachute with the stick forward (full) and back: coming down faster, and slower.
+const CHUTE_FALL_FAST := 7.0
+const CHUTE_FALL_SLOW := 2.4
 ## Before it opens, the free fall (PUBG's): looking level it glides across fast and falls slower;
 ## looking down it dives (m/s, from level to FALL_DIVE_PITCH down). The parachute opens by itself
 ## CHUTE_OPEN metres over whatever is below, or on JUMP once below CHUTE_EARLIEST over it.
@@ -322,7 +325,9 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 			freefall = false
 			chute = true
 		else:
-			var steep := fall_steepness(pitch)
+			# Diving: looking down, or the stick pushed forward (PUBG's; the owner, Nov 1: "I cannot
+			# control how fast I come down").
+			var steep := maxf(fall_steepness(pitch), clampf(-input.move.y, 0.0, 1.0))
 			var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
 			var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, lerpf(FALL_GLIDE, FALL_GLIDE_DIVING, steep)), 12.0 * dt)
 			var down := move_toward(velocity.y, -lerpf(FALL_SLOW, FALL_FAST, steep), 20.0 * dt)
@@ -336,7 +341,9 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		# Coming down slowly, steered across with the movement keys; no shooting until landed.
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
 		var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, CHUTE_SPEED), 6.0 * dt)
-		velocity = Vector3(across.x, maxf(velocity.y - _gravity * dt, -CHUTE_FALL), across.y)
+		# The stick forward comes down faster (CHUTE_FALL_FAST), back slower (CHUTE_FALL_SLOW).
+		var sink := lerpf(CHUTE_FALL, CHUTE_FALL_FAST, clampf(-input.move.y, 0.0, 1.0)) if input.move.y < 0.0 else lerpf(CHUTE_FALL, CHUTE_FALL_SLOW, clampf(input.move.y, 0.0, 1.0))
+		velocity = Vector3(across.x, move_toward(velocity.y, -sink, 4.0 * dt) if velocity.y < -sink else maxf(velocity.y - _gravity * dt, -sink), across.y)
 		move_and_slide()
 		grounded = is_on_floor()
 		if grounded:
@@ -391,8 +398,12 @@ func _try_vault() -> bool:
 	var probe: Vector3 = face["position"] + fwd * 0.35
 	probe.y = base.y + FpsMovement.CLIMB_MAX + 0.3
 	var top: Dictionary = ray.call(probe, Vector3(probe.x, base.y + 0.1, probe.z))
-	if top.is_empty():
-		return false
+	if top.is_empty() or (top["position"] as Vector3).y - base.y < FpsMovement.VAULT_MIN:
+		# Nothing to stand on just past it at that height: a thin low wall with a drop or the
+		# same ground beyond (a roof's parapet, a garden wall). Over it (PUBG's): the wall's top
+		# found by rays ahead going up, the body set down just beyond it, falling from there (the
+		# owner, Nov 1: "I cannot jump off the roof": the 0.7 m parapet is above a jump's 0.52 m).
+		return _vault_over(base, fwd, face["position"], ray)
 	var at: Vector3 = top["position"]
 	var h := at.y - base.y
 	if h < FpsMovement.VAULT_MIN or h > FpsMovement.CLIMB_MAX:
@@ -406,6 +417,33 @@ func _try_vault() -> bool:
 	vault_to = at + Vector3(0, 0.02, 0)
 	# Above VAULT_MAX it is a climb: hands on the edge, pulled up.
 	vault_total = FpsMovement.VAULT_TIME if h <= FpsMovement.VAULT_MAX else FpsMovement.CLIMB_TIME
+	vault_left = vault_total
+	vault_peak = 0.12
+	vault_dive = false
+	velocity = Vector3.ZERO
+	return true
+
+
+func _vault_over(base: Vector3, fwd: Vector3, face: Vector3, ray: Callable) -> bool:
+	var wall_top := -1.0
+	var y := FpsMovement.VAULT_MIN
+	while y <= FpsMovement.VAULT_MAX + 0.05:
+		var at := base + Vector3(0, y, 0)
+		if (ray.call(at, at + fwd * FpsMovement.VAULT_REACH) as Dictionary).is_empty():
+			wall_top = y
+			break
+		y += 0.1
+	if wall_top < 0.0:
+		return false
+	# Clear over the top and beyond, a body's height up.
+	var over := Vector3(face.x, base.y + wall_top + 0.1, face.z) + fwd * 0.55
+	if not (ray.call(base + Vector3(0, wall_top + 0.1, 0), over) as Dictionary).is_empty():
+		return false
+	if not (ray.call(over, over + Vector3(0, HEIGHT, 0)) as Dictionary).is_empty():
+		return false
+	vault_from = base
+	vault_to = over
+	vault_total = FpsMovement.VAULT_TIME
 	vault_left = vault_total
 	vault_peak = 0.12
 	vault_dive = false

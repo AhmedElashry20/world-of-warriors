@@ -50,3 +50,9 @@ func test_healing_walks() -> void:
 	var cfg: BalanceConfig = load("res://data/balance.tres")
 	check_near(NetPlayer.heal_slow(cfg, false), 1.0, "not healing: full pace", 0.001)
 	check_near(NetPlayer.heal_slow(cfg, true) * cfg.run_speed, cfg.walk_speed, "healing: a walk at most (%.2f m/s)" % (NetPlayer.heal_slow(cfg, true) * cfg.run_speed), 0.001)
+
+
+## The drop's speed is steered (PUBG's): falling free, the stick forward dives as looking down
+## does; under the parachute, forward comes down faster and back slower.
+func test_drop_speed_control() -> void:
+	check(NetPlayer.CHUTE_FALL_FAST > NetPlayer.CHUTE_FALL and NetPlayer.CHUTE_FALL_SLOW < NetPlayer.CHUTE_FALL, "the parachute: forward faster (%.1f), back slower (%.1f) than %.1f m/s" % [NetPlayer.CHUTE_FALL_FAST, NetPlayer.CHUTE_FALL_SLOW, NetPlayer.CHUTE_FALL])

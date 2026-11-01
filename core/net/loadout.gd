@@ -380,7 +380,7 @@ func take(kind: int, ammo: int, reserve: int) -> Array:
 		primary = kind
 	var w := weapons[kind]
 	w.refill()
-	w.ammo = clampi(ammo, 0, w.data.magazine)
+	w.ammo = clampi(ammo, 0, w.magazine())
 	w.reserve = maxi(reserve, 0)
 	slot = into
 	equip_left = w.data.equip_time

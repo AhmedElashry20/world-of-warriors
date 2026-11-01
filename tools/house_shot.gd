@@ -7,6 +7,8 @@ extends Node
 ## wall, looking at it (where that spot is inside a neighbour, the shot is dark).
 
 var _dir := ""
+var _pitch := [0.0]
+var _run_jump := [false]
 
 
 func _ready() -> void:
@@ -35,6 +37,10 @@ func _run() -> void:
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()
 		f.yaw = yaw[0]
+		f.pitch = _pitch[0]
+		if _run_jump[0]:
+			f.move = Vector2(0, -1)
+			f.buttons = NetInput.SPRINT | (NetInput.JUMP if Engine.get_physics_frames() % 20 == 0 else 0)
 		return f
 	if GameState.cli.has("house-faces"):
 		_faces_of(city, String(GameState.cli["house-faces"]))
@@ -120,7 +126,9 @@ func _shot(name: String) -> void:
 func _roofs(me: NetPlayer, city: CityMap, yaw: Array) -> void:
 	var start := Vector2(me.global_position.x, me.global_position.z)
 	var houses: Array = []
+	var bi := -1
 	for b: Dictionary in city.data["buildings"]:
+		bi += 1
 		if b["kind"] != "house":
 			continue
 		var poly := CityMap._poly(b["poly"])
@@ -129,7 +137,7 @@ func _roofs(me: NetPlayer, city: CityMap, yaw: Array) -> void:
 			c += v
 		c /= poly.size()
 		if absf(city._area(poly)) > 60.0:
-			houses.append([c.distance_to(start), c])
+			houses.append([c.distance_to(start), c, bi])
 	houses.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	var space := me.get_world_3d().direct_space_state
 	for k in mini(6, houses.size()):
@@ -141,7 +149,25 @@ func _roofs(me: NetPlayer, city: CityMap, yaw: Array) -> void:
 		for d in 4:
 			yaw[0] = d * PI * 0.5
 			await _shot("roof_%d_%d" % [k, d])
-		print("HOUSE roof %d at %s" % [k, me.global_position])
+		# Looking down at the roof underfoot (the owner, Nov 1: "it is empty under me").
+		_pitch[0] = -1.2
+		await _shot("roof_%d_down" % k)
+		_pitch[0] = 0.0
+		var stood := me.global_position.y
+		# Off the edge: running at the nearest wall and jumping (the owner: "I cannot jump off").
+		var poly := CityMap._poly(city.data["buildings"][houses[k][2]]["poly"])
+		var best := Vector2.INF
+		for i in poly.size():
+			var mid := (poly[i] + poly[(i + 1) % poly.size()]) * 0.5
+			if best == Vector2.INF or mid.distance_to(c) < best.distance_to(c):
+				best = mid
+		var to := best - c
+		yaw[0] = atan2(-to.x, -to.y)
+		_run_jump[0] = true
+		for i in 150:
+			await get_tree().physics_frame
+		_run_jump[0] = false
+		print("HOUSE roof %d at %s; floor seen below: %s; ran and jumped at the edge for 2.5 s: from y %.1f to %.1f (%s)" % [k, me.global_position, _floor_under(me, stood), stood, me.global_position.y, "off the roof" if me.global_position.y < stood - 2.0 else "still on it"])
 
 
 ## --wow-house-kind=<kind>: every building of that kind (a fort, a mosque) from 7 m out in front of
@@ -213,14 +239,14 @@ func _faces_of(city: CityMap, kind: String) -> void:
 		var down := 0
 		for tr: Array in tris:
 			var m: Vector3 = (tr[0] + tr[1] + tr[2]) / 3.0
-			if Vector2(m.x, m.z).distance_to(cen) > 3.0 or absf(m.y - h) > 0.6:
+			if not Geometry2D.is_point_in_polygon(Vector2(m.x, m.z), poly) or absf(m.y - h) > 1.0 or absf((tr[0] as Vector3).y - (tr[1] as Vector3).y) > 0.01 or absf((tr[0] as Vector3).y - (tr[2] as Vector3).y) > 0.01:
 				continue
 			var rn: Vector3 = -((tr[1] as Vector3) - (tr[0] as Vector3)).cross((tr[2] as Vector3) - (tr[0] as Vector3))
 			if rn.y > 0.0:
 				up += 1
 			else:
 				down += 1
-		print("FACES %s %d: height %.1f, roof triangles over the middle %d up %d down; first edge out = %s" % [kind, n, h, up, down, Vector2((poly[1] - poly[0]).normalized().y, -(poly[1] - poly[0]).normalized().x)])
+		print("FACES %s %d: height %.1f, flat triangles inside the outline near the top: %d facing up, %d facing down" % [kind, n, h, up, down])
 		for i in poly.size():
 			var a := poly[i]
 			var c := poly[(i + 1) % poly.size()]
@@ -285,3 +311,11 @@ func _toggle_shots(me: NetPlayer, city: CityMap, yaw: Array, kind: String) -> vo
 			mi.visible = true
 			k += 1
 		return
+
+
+## Whether a ray down from the eyes meets something drawn and solid right under the feet.
+func _floor_under(me: NetPlayer, y: float) -> String:
+	var q := PhysicsRayQueryParameters3D.create(me.global_position + Vector3.UP, me.global_position + Vector3.DOWN * 3.0)
+	q.exclude = [me.get_rid()]
+	var hit := me.get_world_3d().direct_space_state.intersect_ray(q)
+	return "solid at y %.1f" % (hit["position"] as Vector3).y if not hit.is_empty() else "nothing solid"

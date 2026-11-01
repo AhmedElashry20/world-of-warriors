@@ -624,7 +624,9 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 		_quad(st, faces, p0, p1, p2, p3)
 	var tris := Geometry2D.triangulate_polygon(poly)
 	for k in range(0, tris.size(), 3):
-		var t := [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]]
+		# (Wound to face up: it faced down, so standing on a roof the owner saw the street 15 m
+		# under his feet, Nov 1; measured: every roof triangle of Deira's houses faced down.)
+		var t := [poly[tris[k]], poly[tris[k + 1]], poly[tris[k + 2]]]
 		var roof := PackedVector3Array([Vector3(t[0].x, y1, t[0].y), Vector3(t[1].x, y1, t[1].y), Vector3(t[2].x, y1, t[2].y)])
 		faces.append_array(roof)
 		if st:

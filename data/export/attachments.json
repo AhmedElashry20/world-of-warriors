@@ -1,0 +1,23 @@
+{
+	"compensator": {
+		"bit": 2,
+		"kick_side": 0.75,
+		"kick_up": 0.75,
+		"slot": "muzzle"
+	},
+	"extended_mag": {
+		"bit": 4,
+		"extra_share": 0.333333333333333,
+		"slot": "magazine"
+	},
+	"suppressor": {
+		"bit": 1,
+		"heard_share": 0.4,
+		"slot": "muzzle"
+	},
+	"vertical_grip": {
+		"bit": 8,
+		"kick_up": 0.85,
+		"slot": "grip"
+	}
+}
