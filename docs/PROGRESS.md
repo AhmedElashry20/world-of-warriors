@@ -8134,3 +8134,16 @@ Waiting on the owner:
   none.
 - **Results:** unit `224 tests, 0 failed assertions` (test_weapon_bob: on the footsteps, each step its
   own, smooth, still when still, the feet to opposite sides).
+
+## 2026-11-01 — The other weapons' hands (pistol, marksman rifle, shotgun)
+
+- **Pistol:** both hands were fists under the pistol (under the new finger curl, the old hand turns
+  pointed the fingers down). Now the right palm is on the grip with the fingers round its front and
+  the left hand cups them from the left: a two-handed pistol grip. Shot
+  `docs/shots/pistol_hands_before_after.png` (before above, after below).
+- **Out of reach:** the left arm is 0.58 m from shoulder to wrist; the marksman rifle's and the
+  shotgun's handguards were 0.8 m from the left shoulder, so the hand hung short of them under the
+  receiver. `Viewmodel.within_reach` slides the left hand's target back along the barrel until it is
+  within LEFT_REACH (0.55 m): the hand is on the gun, further back. (The shotgun's hand then no longer
+  rides the pump all the way forward; better long-gun poses to follow.)
+- **Results:** unit `224 tests, 0 failed assertions`.

@@ -51,7 +51,7 @@ func _run() -> void:
 			vm.show_sight(a)
 			vm.rotation = vm._hip_rot * (1.0 - a)
 			vm.place_arms()
-			vm._left_target.position = vm._fore
+			vm._left_target.position = vm.within_reach(vm._fore)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out.path_join("vm_%s%s.png" % [name, tag]))

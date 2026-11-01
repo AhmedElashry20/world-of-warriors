@@ -201,8 +201,10 @@ func _ready() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_build_classic("1911", false, true)
-	# Two hands on the pistol: the left wraps over the right hand's fingers.
-	_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
+	# Two hands on the pistol: the right palm on the grip's side, the hand forward and up so the
+	# fingers wrap its front; the left palm against the right's fingers from the left (it faces
+	# +X), the fingers round under them.
+	_kits.append(_kit(Vector3(-0.1, 0.3, -0.95), Vector3(-1.0, 0.0, 0.1), Vector3(0.45, 0.15, -0.88), Vector3(-1.0, 0.0, 0.0), PISTOL_HIP_ROT))
 	# The marksman rifle: a wooden-stocked battle rifle with a magnifying scope.
 	_root = Node3D.new()
 	add_child(_root)
@@ -549,7 +551,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_mag.visible = w.is_reloading()
 		_stock.visible = ads < 0.6
 	show_sight(ads)
-	_left_target.position = fore.lerp(hand_spots.get("away", fore), to_mag)
+	_left_target.position = within_reach(fore.lerp(hand_spots.get("away", fore), to_mag))
 	place_arms()
 
 	_flash_t -= dt
@@ -575,6 +577,28 @@ func _wall_ahead(player: NetPlayer) -> float:
 	if hit.is_empty():
 		return 0.0
 	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.3) / (WALL_REACH - 0.3), 0.0, 1.0)
+
+
+## The left hand's arm reaches LEFT_REACH from its shoulder (the arms' bones are 0.58 m from
+## shoulder to wrist; a little short of straight, so the elbow keeps a bend). A target past it (the
+## long marksman rifle's and the shotgun's handguards were 0.8 m off: the hand hung short of them,
+## under the receiver) slides back along the barrel until it is in reach, so the hand stays on the
+## handguard, further back.
+const LEFT_REACH := 0.55
+var _skel: Skeleton3D
+var _left_shoulder_bone := -1
+func within_reach(target: Vector3) -> Vector3:
+	if _skel == null or _left_shoulder_bone < 0 or not _skel.is_inside_tree():
+		return target
+	# Both in this node's space (the targets are its children).
+	var shoulder := global_transform.affine_inverse() * (_skel.global_transform * _skel.get_bone_global_rest(_left_shoulder_bone).origin)
+	var w := target - shoulder
+	if w.length() <= LEFT_REACH:
+		return target
+	var b := w.z
+	var disc := b * b - w.length_squared() + LEFT_REACH * LEFT_REACH
+	var t := -b - sqrt(disc) if disc >= 0.0 else -b
+	return target + Vector3(0.0, 0.0, maxf(t, 0.0))
 
 
 ## The shoulders stay put under the camera while the rifle moves in front of them.
@@ -1026,6 +1050,9 @@ func _build_arms() -> void:
 	add_child(_arms)
 	_arms.rotation.y = PI
 	var skel: Skeleton3D = _arms.find_children("*", "Skeleton3D", true, false)[0]
+	# The left shoulder (for within_reach).
+	_skel = skel
+	_left_shoulder_bone = skel.find_bone("arm.L_01")
 	_right_target = Marker3D.new()
 	# The hand targets and the flash belong to the view, not to a weapon: every weapon root sits
 	# at the view's origin, so their places are the same in both (and the IK keeps its paths).

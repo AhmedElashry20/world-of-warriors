@@ -1,7 +1,7 @@
 extends SceneTree
 ## The first-person hands on the rifle, close: the view at the hip, and from the right and the left
 ## side at the hands (with markers: wrist targets red/green, grip and foregrip centres yellow).
-##   godot --path . --resolution 960x540 --script res://tools/hands_preview.gd -- <out_dir> [pistol]
+##   godot --path . --resolution 960x540 --script res://tools/hands_preview.gd -- <out_dir> [pistol|dmr|shotgun]
 
 
 func _initialize() -> void:
@@ -40,14 +40,23 @@ func _run() -> void:
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
 	cam.add_child(vm)
 	await process_frame
-	if OS.get_cmdline_user_args().has("pistol"):
-		vm._use(1)
+	var args := OS.get_cmdline_user_args()
+	var slot := 1 if args.has("pistol") else (2 if args.has("dmr") else (3 if args.has("shotgun") else 0))
+	vm._use(slot)
 	vm.position = vm._hip_pose
 	vm.rotation = vm._hip_rot
 	vm.show_sight(0.0)
 	vm.place_arms()
-	vm._left_target.position = vm._fore
+	vm._left_target.position = vm.within_reach(vm._fore)
 	await _shot(out, "hands_hip.png")
+	# Reach: each arm's length (shoulder to elbow to wrist) against the distance to its target.
+	var sk: Skeleton3D = vm._arms.find_children("*", "Skeleton3D", true, false)[0]
+	for side in [["R", "arm.R_021", "elbow.R_022", "hand.R_024", vm._right_target], ["L", "arm.L_01", "elbow.L_02", "hand.L_04", vm._left_target]]:
+		var a := sk.global_transform * sk.get_bone_global_rest(sk.find_bone(side[1])).origin
+		var e := sk.global_transform * sk.get_bone_global_rest(sk.find_bone(side[2])).origin
+		var h := sk.global_transform * sk.get_bone_global_rest(sk.find_bone(side[3])).origin
+		var hand_now := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(side[3])).origin
+		print("  arm %s  length %.3f  to target %.3f  hand off target %.3f" % [side[0], a.distance_to(e) + e.distance_to(h), a.distance_to((side[4] as Node3D).global_position), hand_now.distance_to((side[4] as Node3D).global_position)])
 	# Markers in the weapon's space.
 	for pair in [[vm._right_target.position, Color.RED], [vm._left_target.position, Color.GREEN]]:
 		var m := MeshInstance3D.new()
