@@ -8489,3 +8489,14 @@ Waiting on the owner:
 - `aim_pitch_preview.gd` gained `pump` (the pump held back). `tests/unit/test_look_bend.gd` + 1 test.
 - Evidence: unit `238 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
   Shot `docs/shots/tp_shotgun_pump.png`.
+
+## 2026-11-02 — Third person: a shot's kick seen from outside
+
+- Another player firing showed nothing moving: no kick at all. Now each shot drives the weapon back into
+  the shoulder and its muzzle up, the shoulders rocking back with it (`SoldierModel.kick_back`,
+  `kick_rot`, `kick_curve`: in over 25 ms, out over about 0.1 s), as hard as the weapon kicks: 0.7 of its
+  `kick_back` and 0.6 of its `kick_rot` (`NetPlayer.TP_KICK_BACK`, `TP_KICK_ROT`), so a shotgun or a DMR
+  kicks harder than the carbine. At the rifle's peak the muzzle rises 3 cm (1.47 → 1.50 m).
+- `aim_pitch_preview.gd` gained `kick`. `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `239 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_shot_kick.png` (a still; the kick shows as movement in play).

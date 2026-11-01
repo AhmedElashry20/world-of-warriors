@@ -11,6 +11,9 @@ const EYE_CROUCH := 1.1
 const EYE_PRONE := 0.42
 ## Prone, the eye sits ahead of the body centre, where the head lies.
 const PRONE_EYE_AHEAD := 0.6
+## Others' shots seen in third person: this much of the weapon's own kick back (m) and up (its kick_rot).
+const TP_KICK_BACK := 0.7
+const TP_KICK_ROT := 0.6
 ## Where the left hand goes down on the ground going prone (from the feet, facing -Z; metres).
 const PRONE_HAND := Vector3(-0.18, 0.04, -0.75)
 ## Players block the world but not each other for now; bullets use Hitscan, not physics.
@@ -1011,6 +1014,11 @@ func _process(dt: float) -> void:
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
 		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
+		# A shot's kick seen from outside (SoldierModel.kick_curve), as hard as the weapon kicks.
+		var since := float(Time.get_ticks_msec() - shot_at) / 1000.0
+		var kc := SoldierModel.kick_curve(since) if since < 0.6 else 0.0
+		_soldier.kick_back = weapon.data.kick_back * TP_KICK_BACK * kc
+		_soldier.kick_rot = deg_to_rad(weapon.data.kick_rot) * TP_KICK_ROT * kc
 		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
 		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)

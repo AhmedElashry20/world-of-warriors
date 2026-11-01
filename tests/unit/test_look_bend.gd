@@ -48,3 +48,9 @@ func test_the_pump_is_worked_after_a_shot() -> void:
 	check_near(SoldierModel.pump_stroke(0.0), 0.0, "the shot: pump forward")
 	check(SoldierModel.pump_stroke(0.47) > 0.95, "then racked back")
 	check_near(SoldierModel.pump_stroke(1.0), 0.0, "and forward again before the next")
+
+
+func test_a_shot_kicks_seen_from_outside() -> void:
+	check_near(SoldierModel.kick_curve(-0.1), 0.0, "before the shot: still")
+	check_near(SoldierModel.kick_curve(SoldierModel.KICK_IN), 1.0, "at once to the full kick")
+	check(SoldierModel.kick_curve(0.3) < 0.1, "settled within a third of a second (%.2f)" % SoldierModel.kick_curve(0.3))

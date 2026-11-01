@@ -371,6 +371,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_shell_down = move_toward(_shell_down, 1.0 if _arm == "reload_shell" else 0.0, sdt * 4.0)
 	raised *= 1.0 - RELOAD_LOWER * ease(_shell_down, -1.6)
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
+	# A shot rocks the shoulders back with the kick.
+	_bend += kick_rot * 0.35 * (0.0 if lying_now else 1.0)
 	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
 	# no cheek on a stock, and the body square to the target, not bladed.
 	var long_gun := _slot != 1
@@ -423,6 +425,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_aim_pivot.position += SHOULDERED * ease(raised, -1.8) * (0.0 if lying else 1.0) * (1.0 - slide)
 		# Aimed, the rifle is held steady against the steps (the knees take them, the sight stays
 		# on the target: a rifleman's walk), only AIM_FOLLOW of the chest's bob reaching it.
+		# A shot's kick: back into the shoulder and the muzzle up, the shoulders rocking back.
+		_aim_pivot.position.z += kick_back
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
@@ -438,6 +442,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, PORT_ROT.x, k)
 			_aim_pivot.rotation.y += PORT_ROT.y * k
 			_aim_pivot.position += PORT_OFFSET * k
+		_aim_pivot.rotation.x += kick_rot
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
 		_aim_pivot.rotation.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
@@ -655,6 +660,24 @@ const RELOAD_TIP := 0.35
 const SHELL_PORT := Vector3(-0.03, -0.07, -0.12)
 const SHELL_BELT := Vector3(-0.12, 1.0, -0.1)
 var _shell_down := 0.0
+## A shot's kick, seen from outside (set by the body each frame): the weapon driven back into the
+## shoulder `kick_back` m and its muzzle up `kick_rot` radians, the shoulders rocking back with it;
+## it fired with nothing moving at all.
+var kick_back := 0.0
+var kick_rot := 0.0
+
+
+## How much of a shot's kick shows `t` seconds after it: in at once (KICK_IN), out over KICK_OUT.
+const KICK_IN := 0.025
+const KICK_OUT := 0.09
+static func kick_curve(t: float) -> float:
+	if t < 0.0:
+		return 0.0
+	if t < KICK_IN:
+		return t / KICK_IN
+	return exp(-(t - KICK_IN) / KICK_OUT)
+
+
 ## The shotgun's pump worked after each shot (0 forward .. 1 back), set by the body: it stayed still,
 ## the left hand on it, as the gun fired again.
 var pump := 0.0

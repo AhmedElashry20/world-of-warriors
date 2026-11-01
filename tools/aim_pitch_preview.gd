@@ -1,7 +1,7 @@
 extends SceneTree
 ## A soldier aiming down, level and up, seen from the side, as another player sees him (for how
 ## the body bends with the look):
-##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close] [pistol] [shotgun] [pump]
+##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close] [pistol] [shotgun] [pump] [kick]
 ## `nobend`: the spine and head stay upright (the look before); `low`: at the low ready instead of
 ## aimed; `close`: the head and shoulders, three-quarters from the front (for the cheek on the stock).
 ## Prints the spine's bend and the muzzle's height for each.
@@ -39,6 +39,10 @@ func _run() -> void:
 		model.set_weapon(3)
 	if args.has("pump"):
 		model.pump = 1.0
+	if args.has("kick"):
+		# The rifle's kick at its height (NetPlayer: TP_KICK_BACK x 0.045 m, TP_KICK_ROT x 4 degrees).
+		model.kick_back = 0.7 * 0.045
+		model.kick_rot = deg_to_rad(4.0) * 0.6
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.current = true
