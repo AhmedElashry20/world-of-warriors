@@ -7761,3 +7761,22 @@ Results:
 - Godot unit: `206 tests, 0 failed assertions`.
 - Tracer shot at night: `TRACER darkness 1.00; eye: tracer=3 ball=0 muzzle_light=8; side: tracer=3 ball=0`. The side picture shows two red-orange tracer streaks across the range.
 - Net: `78 checks, 0 failed`. Op: `61 checks, 0 failed`.
+
+## 2026-11-01 (round 16) — Rounded gloved hands for the syringe and pills; 4.27 glue read; Unreal HUD energy
+
+Completed:
+- **MedView hands:** rounded gloved hands instead of boxes. The fist wraps the auto-injector: the back of the hand, four curled fingers, and the thumb along the top. The left hand lies open with fingers and a thumb. The pills bottle now comes up to the mouth, higher in view.
+- **4.27 compile read** of the round-14 glue (WowWeaponComponent, WowCharacter, WowLootSubsystem, WowPickup, WowPlayerController). Nothing found:
+  - the C++17 if-initialiser is fine with CppStandard Cpp17;
+  - the headers are already included;
+  - no switch over Loot::Kind outside the rules (new kinds cannot hit a missing case).
+- **Unreal HUD:** the health line now shows the syringes and pills carried and the energy (`hud.energy`, en + ar). make_data.py was run.
+
+Results:
+- Godot unit: `206 tests, 0 failed assertions`.
+- `--wow-med-shots`:
+  - `MED after the syringe: health 100, syringes 1`;
+  - `MED after the pills: energy 40, pills 2`;
+  - all four med sounds played.
+- Net and op suites were not re-run: only first-person presentation, a string and the Unreal HUD changed. Both passed this round's earlier code in round 15.
+- Unreal: still not compiled anywhere.

@@ -3126,3 +3126,7 @@ msgstr "بياخد الحقنة: %d ث"
 msgctxt "WowStrings,hud.boosting"
 msgid "Taking pills: %d s"
 msgstr "بياخد الحبوب: %d ث"
+
+msgctxt "WowStrings,hud.energy"
+msgid "Energy"
+msgstr "الطاقة"

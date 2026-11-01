@@ -19,7 +19,7 @@ var _kind := ""
 var _played := {}
 
 const SLEEVE := Color(0.3, 0.31, 0.24)
-const GLOVE := Color(0.13, 0.13, 0.12)
+const GLOVE := Color(0.17, 0.16, 0.14)
 
 ## Where the needle goes in (camera space): the left forearm lying across the bottom of the view.
 const STAB := Vector3(-0.06, -0.215, -0.46)
@@ -38,23 +38,43 @@ func _ready() -> void:
 	var cuff := _cyl(_arm, 0.038, 0.038, 0.03, SLEEVE.darkened(0.25))
 	cuff.rotation.z = PI * 0.5
 	cuff.position.x = -0.005
-	var back := _box(_arm, Vector3(0.08, 0.03, 0.07), GLOVE)
-	back.position = Vector3(0.04, 0.0, 0.0)
-	var fingers := _box(_arm, Vector3(0.06, 0.022, 0.064), GLOVE)
-	fingers.position = Vector3(0.105, -0.008, 0.002)
-	fingers.rotation.z = -0.35
+	# The gloved hand, rounded: the back of the hand, four fingers lying together, the thumb.
+	var back := _capsule(_arm, 0.026, 0.1, GLOVE)
+	back.rotation.z = PI * 0.5
+	back.scale = Vector3(1.0, 1.0, 0.55)
+	back.position = Vector3(0.045, 0.0, 0.0)
+	for k in 4:
+		var finger := _capsule(_arm, 0.0085, 0.07 - absf(k - 1.5) * 0.008, GLOVE)
+		finger.rotation.z = PI * 0.5 - 0.25
+		finger.position = Vector3(0.11, -0.012, -0.022 + k * 0.0145)
+	var thumb_l := _capsule(_arm, 0.01, 0.055, GLOVE)
+	thumb_l.rotation = Vector3(0.0, 0.9, PI * 0.5)
+	thumb_l.position = Vector3(0.06, -0.005, -0.035)
 	_arm.visible = false
-	# The right hand: a fist round the syringe or the bottle.
+	# The right hand: a gloved fist round the syringe or the bottle (its axis along -Z): the back
+	# of the hand on the outer side, four fingers curled round the front, the thumb along the top.
 	_hand = Node3D.new()
 	add_child(_hand)
-	var palm := _box(_hand, Vector3(0.045, 0.075, 0.07), GLOVE)
-	palm.position = Vector3(0.022, -0.005, 0.0)
-	var thumb := _cyl(_hand, 0.011, 0.012, 0.05, GLOVE)
+	var palm := _capsule(_hand, 0.03, 0.085, GLOVE)
+	palm.rotation.x = PI * 0.5
+	palm.scale = Vector3(0.75, 1.0, 1.0)
+	palm.position = Vector3(0.026, -0.004, 0.0)
+	for k in 4:
+		var curl := _capsule(_hand, 0.0095, 0.05, GLOVE)
+		curl.rotation.z = 0.15
+		curl.position = Vector3(0.0, -0.012, -0.026 + k * 0.0175)
+		var tip := _capsule(_hand, 0.009, 0.03, GLOVE)
+		tip.rotation.z = PI * 0.5
+		tip.position = Vector3(-0.018, -0.03, -0.026 + k * 0.0175)
+	var thumb := _capsule(_hand, 0.011, 0.055, GLOVE)
 	thumb.rotation.x = PI * 0.5
-	thumb.position = Vector3(-0.008, 0.02, -0.015)
-	var wrist := _cyl(_hand, 0.03, 0.034, 0.2, SLEEVE)
+	thumb.position = Vector3(-0.004, 0.02, -0.012)
+	var cuff_r := _cyl(_hand, 0.033, 0.033, 0.03, GLOVE.lightened(0.08))
+	cuff_r.rotation.z = PI * 0.5
+	cuff_r.position = Vector3(0.06, -0.006, 0.0)
+	var wrist := _cyl(_hand, 0.034, 0.04, 0.22, SLEEVE)
 	wrist.rotation.z = PI * 0.5
-	wrist.position = Vector3(0.14, -0.01, 0.0)
+	wrist.position = Vector3(0.18, -0.01, 0.0)
 	_syringe = GearModel.syringe(_hand)
 	# (Held in the fist, the needle forward.)
 	_syringe.position = Vector3(0.0, 0.0, -0.02)
@@ -65,6 +85,22 @@ func _ready() -> void:
 	_hand.scale = Vector3.ONE * SIZE
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _capsule(parent: Node3D, radius: float, height: float, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = radius
+	cm.height = maxf(height, radius * 2.0)
+	cm.radial_segments = 12
+	cm.rings = 4
+	mi.mesh = cm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.8
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
 
 
 func _box(parent: Node3D, size: Vector3, col: Color) -> MeshInstance3D:
@@ -166,8 +202,8 @@ func _place_pills(t: float, total: float) -> void:
 	var out := clampf((total - t) / 0.35, 0.0, 1.0)
 	var come := ease(clampf(t / 0.3, 0.0, 1.0), -2.0) * out
 	var low := Vector3(0.2, -0.46, -0.38)
-	var held := Vector3(0.1, -0.14, -0.36)
-	var mouth := Vector3(0.03, -0.12, -0.2)
+	var held := Vector3(0.09, -0.1, -0.36)
+	var mouth := Vector3(0.02, -0.07, -0.22)
 	var pos := low.lerp(held, come)
 	var tilt := 0.0
 	_sound("pills_shake", 0.05, t)

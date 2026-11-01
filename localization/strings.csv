@@ -780,3 +780,4 @@ item.pills,pills,حبوب مقوية
 item.level,Lv. {n},مستوى {n}
 hud.injecting,Injecting: %d s,بياخد الحقنة: %d ث
 hud.boosting,Taking pills: %d s,بياخد الحبوب: %d ث
+hud.energy,Energy,الطاقة

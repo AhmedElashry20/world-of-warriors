@@ -780,3 +780,4 @@ item.pills,pills
 item.level,Lv. {n}
 hud.injecting,Injecting: %d s
 hud.boosting,Taking pills: %d s
+hud.energy,Energy

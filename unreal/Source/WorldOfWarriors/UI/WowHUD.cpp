@@ -366,6 +366,23 @@ namespace
 			{
 				Line = FText::Format(INVTEXT("{0}   {1} {2}%"), Line, Str(TEXT("item.vest")), FText::AsNumber(FMath::RoundToInt(V->GetVest())));
 			}
+			// The syringes and pills carried and the pills' energy (Wow::Loadout; the owner, Nov 1).
+			if (const UWowWeaponComponent* W = S->GetWeapon())
+			{
+				const FWowWeaponState& St = W->GetState();
+				if (St.Syringes > 0)
+				{
+					Line = FText::Format(INVTEXT("{0}   {1} {2}"), Line, Str(TEXT("item.syringe")), FText::AsNumber(St.Syringes));
+				}
+				if (St.Pills > 0)
+				{
+					Line = FText::Format(INVTEXT("{0}   {1} {2}"), Line, Str(TEXT("item.pills")), FText::AsNumber(St.Pills));
+				}
+				if (St.Boost > 0.f)
+				{
+					Line = FText::Format(INVTEXT("{0}\n{1} {2}"), Line, Str(TEXT("hud.energy")), FText::AsNumber(FMath::RoundToInt(St.Boost)));
+				}
+			}
 			// Wounds (the owner's sheet): what to treat and with what.
 			const FWowProgress& P = V->GetProgress();
 			const TCHAR* Wounds[] = {P.bBleeding ? TEXT("hud.bleeding") : nullptr, P.bLegWound ? TEXT("hud.leg_wound") : nullptr,
