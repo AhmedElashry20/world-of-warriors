@@ -1410,6 +1410,13 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		p.set_meta("use_held", use_now)
 		return {"shots": []}
 	var res := p.simulate(f, dt)
+	# A hard landing hurts (a jump off a roof): the circle's way, past any armour, its own name
+	# in the kill feed.
+	if p.alive and p.landed_at > 0.0 and not p.chute:
+		var hurt: float = (p.cfg if p.cfg else cfg).fall_damage(p.landed_at)
+		if hurt > 0.0:
+			_damage(ZONE_KILLER, null, p, hurt, false, "fall", true)
+			_rpc_hard_landing.rpc(p.peer_id, hurt)
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
 		# A weapon in reach first, else a door.
@@ -2323,6 +2330,19 @@ func _rpc_pickup_add(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, 
 	# (Weapons, and the kinds that are not: vests and kits were left off clients before.)
 	if (kind >= 0 and kind < weapon_datas.size()) or kind in ITEM_KINDS:
 		_add_pickup(pid, kind, ammo, reserve, at, yaw)
+
+
+## Everyone: player `id` landed hard and lost `hurt` health: a heavy thud where it landed; our
+## own landing jolts the view too.
+@rpc("authority", "call_local", "reliable")
+func _rpc_hard_landing(id: int, hurt: float) -> void:
+	var p: NetPlayer = players.get(id)
+	if p == null or _fx == null:
+		return
+	_fx.play_3d("impact_flesh_%d" % (randi() % 2 + 1), p.global_position, clampf(-8.0 + hurt * 0.15, -8.0, 2.0), 0.05, 0.7)
+	_fx.play_3d(RangeFx.step_sound(_ground_hard(p.global_position + Vector3.UP * 0.2), _indoors(p.global_position)), p.global_position, 0.0, 0.05, 0.8)
+	if p == local_player:
+		local_player.kick(deg_to_rad(clampf(hurt * 0.25, 2.0, 12.0)))
 
 
 @rpc("authority", "call_remote", "reliable")

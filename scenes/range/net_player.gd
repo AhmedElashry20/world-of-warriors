@@ -126,6 +126,9 @@ var helmet := 0.0
 ## Their levels (1..GEAR_LEVELS; 0: none worn).
 var armor_level := 0
 var helmet_level := 0
+## The speed (m/s down) it landed at in the last simulated step, 0 when it did not land (the server
+## reads it for a fall's damage).
+var landed_at := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
 ## Falling free out of the plane, before the parachute opens.
@@ -390,8 +393,11 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
 		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
+	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
+	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
 	move_and_slide()
 	grounded = is_on_floor()
+	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
 	_read_ground()
 	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()

@@ -97,6 +97,8 @@ func _run() -> void:
 	await _combat_checks()
 	await _bullet_checks()
 
+	await _fall_checks()
+
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
 	_a._rpc_input.rpc_id(1, [["x"], null, [1, 2]])
@@ -119,6 +121,40 @@ func _run() -> void:
 	var gone := await _wait_until(func() -> bool: return _server.players.size() == 1 and _a.players.size() == 1, 3.0)
 	check(gone, "a client that leaves disappears from the server and the other client")
 	_finish()
+
+
+## A hard landing hurts (BalanceConfig.fall_damage, the Unreal rules' numbers): A dropped from 10 m
+## on the server lands at about 14 m/s and loses (v - 8) x 12 health, past any armour; a drop of 2 m
+## costs nothing; A's own client sees its health go down.
+func _fall_checks() -> void:
+	# (Untyped: NetPlayer named here would compile before the autoloads. 100: its MAX_HP.)
+	var cfg := BalanceConfig.new()
+	var full := 100.0
+	var sa: Node3D = _server.players[_id(_a)]
+	sa.hp = full
+	sa.armor = 100.0
+	var ground: Vector3 = sa.global_position
+	sa.global_position = ground + Vector3(0, 2.0, 0)
+	sa.velocity = Vector3.ZERO
+	await _wait_until(func() -> bool: return sa.grounded and sa.global_position.y < ground.y + 0.3, 3.0)
+	await _seconds(0.2)
+	check(sa.hp == full, "a 2 m drop costs nothing (%.0f)" % sa.hp)
+	var hits := [0.0]
+	sa.global_position = ground + Vector3(0, 10.0, 0)
+	sa.velocity = Vector3.ZERO
+	sa.grounded = false
+	await _wait_until(func() -> bool:
+		if sa.landed_at > 0.0:
+			hits[0] = sa.landed_at
+		return sa.grounded and sa.global_position.y < ground.y + 0.3, 4.0)
+	await _seconds(0.1)
+	var want: float = (float(hits[0]) - cfg.fall_safe_speed) * cfg.fall_damage_per_mps
+	print("  a 10 m drop landed at %.1f m/s: %.1f health lost (want %.1f)" % [hits[0], full - sa.hp, want])
+	check(hits[0] > 12.0 and absf((full - sa.hp) - want) < 0.5 and sa.armor == 100.0, "a 10 m drop hurts by the landing's speed, past the vest (%.0f left, vest %.0f)" % [sa.hp, sa.armor])
+	var seen := await _wait_until(func() -> bool: return absf(float(_a.local_player.hp) - sa.hp) < 0.5, 2.0)
+	check(seen, "A sees its own health go down")
+	sa.hp = full
+	sa.armor = 0.0
 
 
 ## A weapon whose bullet flies (the DMR): fired by the server along a clear 60 m lane at B standing

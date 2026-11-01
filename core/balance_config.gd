@@ -78,6 +78,18 @@ extends Resource
 ## stops at the threshold.
 @export var injury_health_fraction: float = 0.3
 @export var injury_speed_penalty: float = 0.25
+## Falls (the Unreal rules' Wow::Wounds::Fall, the same numbers): landing faster than
+## fall_safe_speed m/s down (a drop of about 3.3 m) costs fall_damage_per_mps health for each m/s
+## past it: a drop from a first floor's roof (about 6 m) some 34, from a second's (9 m) some 64.
+@export var fall_safe_speed: float = 8.0
+@export var fall_damage_per_mps: float = 12.0
+
+
+## The health a landing at `impact_speed` m/s down costs.
+func fall_damage(impact_speed: float) -> float:
+	if not is_finite(impact_speed) or impact_speed <= fall_safe_speed:
+		return 0.0
+	return (impact_speed - fall_safe_speed) * maxf(0.0, fall_damage_per_mps)
 ## Carry capacity = carry_base + carry_per_strength * Strength kg; over it, speed falls.
 @export var carry_base: float = 20.0
 @export var carry_per_strength: float = 1.5

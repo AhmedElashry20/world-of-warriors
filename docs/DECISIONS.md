@@ -585,3 +585,15 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **Muzzle light at night:** the flash's light on the ground spreads 1.8 times as wide and fully bright. The flash seen from other players' guns is 1.6 times bigger. Still no real light: one stalls this GPU.
 - **How dark:** each time of day has a darkness (RangeFx.DARKNESS: night 1, sunset 0.45, morning 0.1, noon 0), set by the session.
 - **Presentation only:** no rule changes, so nothing to port to the Unreal rules. In Unreal, tracers belong to Niagara (WowFxSubsystem), with a real light on the muzzle.
+
+## 2026-11-01 — Falls hurt in the test bed (the Unreal rules' numbers)
+
+- Now that the houses have upper floors and roofs to jump from, a hard landing hurts in the test bed's online game. It uses the same numbers as the Unreal rules' Wow::Wounds::Fall (Balance FallSafeSpeed 8 m/s, FallDamagePerMps 12):
+  - safe up to about a 3.3 m drop;
+  - a 6 m drop costs about 34;
+  - a 10 m drop about 73;
+  - 15 m kills.
+- The server applies it from NetPlayer.landed_at, past any armour, named "fall" in the kill feed (its own icon).
+- Everyone hears a heavy thud; the one who fell feels a jolt.
+- The parachute's landings are slow and never reach the safe speed.
+- The Unreal rules also break a leg past FallFractureSpeed. The test bed has no limb wounds yet, so that part is Unreal's only.

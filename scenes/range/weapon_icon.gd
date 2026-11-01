@@ -40,6 +40,12 @@ const SHAPES := {
 		[Vector2(0.44, 0.16), Vector2(0.56, 0.16), Vector2(0.56, 0.3), Vector2(0.44, 0.3)],
 		[Vector2(0.56, 0.18), Vector2(0.78, 0.26), Vector2(0.76, 0.32), Vector2(0.56, 0.26)],
 	],
+	# A fall (a jump off a roof): a ledge and an arrow down from it.
+	"fall": [
+		[Vector2(0.06, 0.16), Vector2(0.46, 0.16), Vector2(0.46, 0.28), Vector2(0.06, 0.28)],
+		[Vector2(0.6, 0.12), Vector2(0.72, 0.12), Vector2(0.72, 0.58), Vector2(0.84, 0.58), Vector2(0.66, 0.88), Vector2(0.48, 0.58), Vector2(0.6, 0.58)],
+		[Vector2(0.06, 0.88), Vector2(0.94, 0.88), Vector2(0.94, 0.94), Vector2(0.06, 0.94)],
+	],
 	"mortar": [
 		# A shell, nose to the right, with fins.
 		[Vector2(0.18, 0.4), Vector2(0.7, 0.36), Vector2(0.88, 0.5), Vector2(0.7, 0.64), Vector2(0.18, 0.6)],

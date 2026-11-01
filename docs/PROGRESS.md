@@ -7814,3 +7814,15 @@ Waiting on the owner:
 
 - **Nothing gained:** each tick costs more at 30 (bots 5.1-5.5 ms against 3.3-3.5; their work follows the time stepped), and the physics a frame went up, not down. The frame on the phone is not held back by the server's ticks.
 - **What is left is likely the drawing:** 1,000-1,300 draw calls and about 2 million primitives a frame. The city's buildings are drawn by the other Claude's code, so this goes into `docs/HANDOFF_GRAPHICS.md`.
+
+## 2026-11-01 (morning, «كمل تطوير في اللعبه») — Falls hurt (test bed)
+
+- Done:
+  - BalanceConfig.fall_safe_speed, fall_damage_per_mps, fall_damage();
+  - NetPlayer.landed_at;
+  - the server's damage and `_rpc_hard_landing` (a thud for everyone, a jolt for the one who fell);
+  - WeaponIcon "fall".
+- Tests:
+  - unit test_rules.test_fall_damage;
+  - net `_fall_checks`: a 2 m drop costs nothing; a 10 m drop lands at 14.0 m/s and costs 72.6, past the vest; the player's own client sees it.
+- Results: unit `207 tests, 0 failed assertions`; net `81 checks, 0 failed`; op `61 checks, 0 failed`.

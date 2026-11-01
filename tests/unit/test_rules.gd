@@ -84,3 +84,15 @@ func test_calendar() -> void:
 	check_eq(cal.date(c)["year"], 2, "year rolls over")
 	cal.advance_real(-50.0, c)
 	check_eq(cal.date(c)["year"], 2, "negative time ignored")
+
+
+## Falls (the Unreal rules' Wow::Wounds::Fall, the same numbers): safe up to 8 m/s, then 12 health
+## a m/s past it.
+func test_fall_damage() -> void:
+	var cfg := BalanceConfig.new()
+	check_eq(cfg.fall_damage(7.9), 0.0, "a drop of about 3 m: nothing")
+	check_eq(cfg.fall_damage(8.0), 0.0, "at the safe speed: nothing")
+	var six := sqrt(2.0 * 9.8 * 6.0)
+	check(absf(cfg.fall_damage(six) - (six - 8.0) * 12.0) < 1e-6 and cfg.fall_damage(six) > 25.0 and cfg.fall_damage(six) < 45.0, "off a first floor's roof (6 m): hurt, not killed (%.0f)" % cfg.fall_damage(six))
+	check(cfg.fall_damage(sqrt(2.0 * 9.8 * 15.0)) >= 100.0 and cfg.fall_damage(sqrt(2.0 * 9.8 * 12.0)) < 100.0, "from 15 m: deadly; 12 m: nearly")
+	check_eq(cfg.fall_damage(NAN), 0.0, "no number: nothing")
