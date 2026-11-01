@@ -69,6 +69,15 @@ var _vignette: ShaderMaterial
 ## How much the screen shows being outside the circle (eased 0..1).
 var _outside_t := 0.0
 var _pulse := 0.0
+## Seconds the view stays narrowed after a near miss (suppressed()), and how long that lasts.
+const SUPPRESS_TIME := 1.6
+var _suppress_t := 0.0
+
+
+## A bullet cracked past the local player's head: the view narrows for a moment (as Call of
+## Duty's and Arma's suppression; presentation only, nothing in the rules).
+func suppressed() -> void:
+	_suppress_t = SUPPRESS_TIME
 var _prompt: Label
 ## The hurt leg's note.
 var _wound: Label
@@ -540,6 +549,12 @@ func _process(dt: float) -> void:
 		_pulse += dt * 5.0
 		var low := clampf(remap(p.hp, 40.0, 10.0, 0.0, 1.0), 0.0, 1.0) if p.alive else 0.0
 		var beat := low * (0.35 + 0.15 * sin(_pulse))
+		# Bleeding: a faint red pulse at the edges while it lasts, stronger the faster it runs.
+		if p.alive and p.bleed_rate > 0.0:
+			beat = maxf(beat, clampf(p.bleed_rate / 0.5, 0.5, 1.0) * (0.3 + 0.12 * sin(_pulse * 1.4)))
+		# Under fire (a bullet cracking past): the view narrows for a moment, the edges dark.
+		_suppress_t = maxf(_suppress_t - dt, 0.0)
+		_vignette.set_shader_parameter("lens", 0.3 + 1.1 * clampf(_suppress_t / SUPPRESS_TIME, 0.0, 1.0))
 		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
 		var z: ShrinkingZone = session.get("zone")
 		var out := z != null and p.alive and not (p.in_plane or p.freefall or p.chute) and not z.contains(Vector2(p.global_position.x, p.global_position.z))

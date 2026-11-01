@@ -93,6 +93,10 @@ func _run() -> void:
 	for i in 20:
 		await get_tree().physics_frame
 	await _shot(dir.path_join("med_leg.png"))
+	# Under fire as well: the view narrowed (RangeHud.suppressed).
+	r._hud.suppressed()
+	await get_tree().process_frame
+	await _shot(dir.path_join("med_suppressed.png"))
 	buttons[0] = NetInput.HEAL
 	for i in 6:
 		await get_tree().physics_frame

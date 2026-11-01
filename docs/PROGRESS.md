@@ -7930,3 +7930,11 @@ Waiting on the owner:
   3. The Metal shader language lowered (`MaxShaderLanguageVersion` 4 → 2, put back after): earlier still. macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window.
 - **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
 - **UE 4.26** (30 GB, downloaded in 23 min) crashed twice, 8 s after opening: macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window, as in 4.27's third try. **No Unreal version runs on this Mac's patched graphics stack.** Unreal waits for newer hardware (an Apple-silicon Mac, an RTX PC, or a cloud PC); the game goes on in Godot.
+
+## 2026-11-01 (morning) — Under fire and bleeding, felt on the screen (test bed)
+
+- **Under fire:** a bullet cracking past the head narrows the view for 1.6 s, with the lens's dark edge drawn in, and flinches it a little (RangeHud.suppressed; Call of Duty's and Arma's suppression). Presentation only.
+- **Bleeding:** a faint red pulse at the screen's edges while it lasts, stronger the faster it runs.
+- **Checked:** `--wow-med-shots` now also writes med_suppressed.png; the narrowed view shows.
+- **Results:** unit `211 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+- **News from the owner's Mac (merged from unreal-prep):** Unreal 4.27 and 4.26 both crash on start in OCLP's patched Metal stack on his 2015 MacBook Pro. Unreal waits for newer hardware; the game goes on in Godot.

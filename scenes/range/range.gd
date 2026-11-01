@@ -4102,6 +4102,10 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		var closest := origin + seg * t
 		if t > 0.05 and t < 0.999 and closest.distance_to(eye) < 2.5:
 			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
+			# Under fire: the view narrows a moment and flinches a little.
+			if _hud:
+				_hud.suppressed()
+			local_player.kick(deg_to_rad(0.6))
 	_fx.shot(muzzle, end, surface, normal, shooter)
 	if loud:
 		_fx.muzzle_flash(muzzle, (end - origin).normalized())
