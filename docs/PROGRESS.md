@@ -6316,3 +6316,16 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 
 - **Reading:** the processing a frame is 12-21% less with the merged mesh in every round. The phone grew hotter round by round and slowed both alike (16 → 8 fps); a 10-against-10 match is still well under 30 fps on it.
 - Unit 189.
+
+### Nov 1 — The phone: 30 physics ticks a second instead of 60 gives nothing (not kept)
+
+- **The idea:** on the phone in a 10-against-10 match, the server tick (bots 3.3-3.5 ms, players, townsfolk, snapshots) ran about 4 times a frame. Half the ticks should halve that.
+- **Measured on his phone** (with his OK; the measuring APK, his settings put back the same, the normal APK again after), `perf_off "tick30"` against 60, 2 rounds in turn:
+
+  | Round | 30 ticks: fps, process, physics a frame | 60 ticks: fps, process, physics a frame |
+  |---|---|---|
+  | 1 | 15.3, 37.9 ms, 14.4 ms | 14.3, 35.2 ms, 10.0 ms |
+  | 2 | 15.3, 36.7 ms, 13.8 ms | 17.1, 32.5 ms, 9.0 ms |
+
+- **Nothing gained:** each tick costs more at 30 (bots 5.1-5.5 ms against 3.3-3.5; their work follows the time stepped), and the physics a frame went up, not down. The frame on the phone is not held back by the server's ticks.
+- **What is left is likely the drawing:** 1,000-1,300 draw calls and about 2 million primitives a frame. The city's buildings are drawn by the other Claude's code, so this goes into `docs/HANDOFF_GRAPHICS.md`.
