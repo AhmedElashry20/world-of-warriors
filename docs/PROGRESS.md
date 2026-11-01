@@ -7854,3 +7854,20 @@ Waiting on the owner:
   - unit `208 tests, 0 failed assertions`;
   - op `61 checks, 0 failed`;
   - net `83 checks, 0 failed`. One earlier net run failed the bullet-drop check, because B was already at 0 health from an earlier check (flaky, not this change); the next run passed.
+
+## 2026-11-01 (morning) — Others seen and heard taking a syringe or pills (test bed)
+
+- **What others see:**
+  - SoldierModel has two new arm moves:
+    - "inject": the weapon down, the left forearm across the chest, the right fist with the syringe pushed in;
+    - "pills": the right hand tips the bottle to the mouth.
+  - The props are GearModel's syringe and bottle in the fist.
+  - NetPlayer._arm_action picks them from the healing's kind.
+- **What others hear:** the syringe's or the bottle's sound at the player (NetPlayer.on_sound, set by the session). This runs before the drawn-body check, so a headless test hears it too.
+- **Net test fix:** the bullet-drop check now waits for B to be up first. B could still be down from the combat checks, and was then hit only after its respawn, 2 s late. Seen in 2 runs of 6; passes since.
+- New net `_pills_checks`:
+  - BOOST swallows the pills: energy 40 on the server;
+  - B sees A's arms take them and hears the bottle;
+  - A's own client holds the energy.
+- Pictures: tools/soldier_preview.gd with the `inject` and `pills` actions, front and side.
+- Results: unit `208 tests, 0 failed assertions`; net `87 checks, 0 failed`; op `61 checks, 0 failed`.

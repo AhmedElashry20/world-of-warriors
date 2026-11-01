@@ -26,6 +26,7 @@ var _grenade_ticks_a := 0
 var _smoke_a := false
 var _flash_a := false
 var _use_ticks_a := 0
+var _boost_ticks_a := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
 
@@ -98,6 +99,7 @@ func _run() -> void:
 	await _bullet_checks()
 
 	await _fall_checks()
+	await _pills_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -121,6 +123,30 @@ func _run() -> void:
 	var gone := await _wait_until(func() -> bool: return _server.players.size() == 1 and _a.players.size() == 1, 3.0)
 	check(gone, "a client that leaves disappears from the server and the other client")
 	_finish()
+
+
+## Pills (the owner: "boosters he takes any time"): A presses BOOST with a bottle carried; the server
+## gives the energy when they are swallowed, A's own client holds it, and B sees A taking them (the
+## arms' "pills") and hears the bottle (its own 3D sound).
+func _pills_checks() -> void:
+	var sa: Node3D = _server.players[_id(_a)]
+	sa.loadout.pills = 1
+	sa.loadout.boost = 0.0
+	var a_on_b: Node3D = _b.players.get(_id(_a))
+	var heard_before := int(_b._fx.played.get("pills_shake", 0)) if _b._fx else 0
+	var seen := [false]
+	_boost_ticks_a = 20
+	var took := await _wait_until(func() -> bool:
+		if a_on_b and a_on_b.loadout.heal_kind == "pills" and a_on_b.call("_arm_action") == "pills":
+			seen[0] = true
+		return sa.loadout.boost > 0.0, 5.0)
+	check(took and sa.loadout.pills == 0 and absf(sa.loadout.boost - 40.0) < 1.0, "BOOST: the pills are swallowed, energy %.0f on the server" % sa.loadout.boost)
+	check(seen[0], "B sees A taking them (its arms)")
+	if _b._fx:
+		check(int(_b._fx.played.get("pills_shake", 0)) > heard_before, "B hears the bottle")
+	var held := await _wait_until(func() -> bool: return float(_a.local_player.loadout.boost) > 30.0, 2.0)
+	check(held, "A's own client holds the energy")
+	sa.loadout.boost = 0.0
 
 
 ## A hard landing hurts (BalanceConfig.fall_damage, the Unreal rules' numbers): A dropped from 10 m
@@ -187,6 +213,9 @@ func _bullet_checks() -> void:
 	slow.bullet_speed = 100.0
 	held.data = slow
 	_move_b = Vector2.ZERO
+	# (B may still be down from the combat checks before: back up first, or it reads 0 and is hit
+	# only after its respawn, seconds late; seen in 2 runs of 6.)
+	await _wait_until(func() -> bool: return sb.alive, 8.0)
 	sa.global_position = ground.call(lane, 45.0)
 	sb.global_position = ground.call(lane, -15.0)
 	sb.hp = sb.MAX_HP
@@ -592,6 +621,9 @@ func _bot_a() -> NetInput:
 	if _use_ticks_a > 0:
 		f.buttons |= NetInput.USE
 		_use_ticks_a -= 1
+	if _boost_ticks_a > 0:
+		f.buttons |= NetInput.BOOST
+		_boost_ticks_a -= 1
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1

@@ -118,6 +118,8 @@ var _arm_amount := 0.0
 var _crouch_seen := 0.0
 ## A grenade in the right hand while it is cooked (it leaves the hand on the throw).
 var _hand_grenade: Node3D
+var _hand_syringe: Node3D
+var _hand_pills: Node3D
 var _ik: TwoBoneIK3D
 ## Walking crouched: the body lowered over the walk and the legs bent to keep the feet stepping
 ## (CrouchStep, then the legs' IK), built on the first crouched step.
@@ -392,7 +394,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 ## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
 ## (the arm come over and forward), "climb" (both hands up on a ledge, the weapon hanging muzzle
 ## down), "heal" (the weapon let down, the right hand winding a bandage round the left forearm
-## held across the chest, as PUBG's), "reload" (`amount` is how far into it: _reload_hands); ""
+## held across the chest, as PUBG's), "inject" (the same arms, the right hand pushing a syringe into
+## the left forearm), "pills" (the weapon let down, the right hand tipping a bottle to the mouth),
+## "reload" (`amount` is how far into it: _reload_hands); ""
 ## holds the weapon. `amount` 0..1 blends the move in.
 func set_action(action: String, amount: float) -> void:
 	_arm = action
@@ -405,6 +409,8 @@ const ACTION_HANDS := {
 	"throw": [Vector3(0.12, 1.45, -0.6), Vector3()],
 	"climb": [Vector3(0.24, 1.98, -0.38), Vector3(-0.24, 1.98, -0.38)],
 	"heal": [Vector3(0.02, 1.32, -0.32), Vector3(-0.1, 1.28, -0.28)],
+	"inject": [Vector3(0.04, 1.36, -0.3), Vector3(-0.1, 1.28, -0.28)],
+	"pills": [Vector3(0.06, 1.6, -0.2), Vector3()],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -432,13 +438,17 @@ func _apply_action() -> void:
 	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:
 		_hand_grenade.visible = _arm == "cook" and _arm_amount > 0.3
+	if _hand_syringe:
+		_hand_syringe.visible = _arm == "inject" and _arm_amount > 0.3
+	if _hand_pills:
+		_hand_pills.visible = _arm == "pills" and _arm_amount > 0.3
 	if _arm == "reload":
 		_reload_hands(_arm_amount)
 		return
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
-	if _arm == "climb" or _arm == "heal":
+	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills":
 		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
 	var placed := action_hands(_arm, _crouch_seen)
 	var right: Vector3 = placed[0]
@@ -446,6 +456,10 @@ func _apply_action() -> void:
 	if _arm == "heal":
 		var turn := TAU * HEAL_WIND_RATE * Time.get_ticks_msec() / 1000.0
 		right += Vector3(0.0, sin(turn), cos(turn)) * HEAL_WIND
+	elif _arm == "inject":
+		# Pushed in and held: a short stab toward the forearm, then still.
+		var stab := minf(fmod(Time.get_ticks_msec() / 1000.0, 5.0), 1.0)
+		right += Vector3(-0.03, -0.05, 0.02) * stab
 	var to_pivot := _aim_pivot.transform.affine_inverse()
 	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
@@ -918,6 +932,19 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_hand_grenade.visible = false
 	right_target.add_child(_hand_grenade)
 	GrenadeModel.build_kind(_hand_grenade, "frag").position = Vector3(0.0, 0.075, -0.01)
+	# The syringe (its needle toward the left forearm) and the pills' bottle, in the same fist.
+	_hand_syringe = Node3D.new()
+	_hand_syringe.visible = false
+	right_target.add_child(_hand_syringe)
+	var syr := GearModel.syringe(_hand_syringe)
+	syr.rotation = Vector3(0.0, -1.2, 0.0)
+	syr.position = Vector3(0.0, 0.06, 0.0)
+	_hand_pills = Node3D.new()
+	_hand_pills.visible = false
+	right_target.add_child(_hand_pills)
+	var bottle := GearModel.pills(_hand_pills)
+	bottle.position = Vector3(0.0, 0.03, 0.0)
+	bottle.rotation = Vector3(0.9, 0.0, 0.0)
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.5, 0.85, 0.15)
 	add_child(right_pole)

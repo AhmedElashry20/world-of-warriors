@@ -129,6 +129,9 @@ var helmet_level := 0
 ## The body shows the helmet, vest and backpack worn by their levels (a combat operation: the
 ## session sets it); otherwise its full kit as drawn.
 var show_kit := false
+## Plays a sound at a place (the session's 3D sounds), for what others are heard doing.
+var on_sound := Callable()
+var _heard_kind := ""
 ## A hurt or broken leg (a hard landing, a bullet in the leg): a limp, slower (BalanceConfig.
 ## wound_leg_speed), until a first-aid kit mends it. The server's; sent in the snapshot.
 var leg_wound := false
@@ -761,6 +764,15 @@ func kick(strength: float) -> void:
 
 
 func _process(dt: float) -> void:
+	# Others heard (even with no body drawn: a headless test listens too) taking a syringe or pills (our own are heard through MedView).
+	if not is_local and on_sound.is_valid():
+		var kind := loadout.heal_kind if loadout.heal_left > 0.0 else ""
+		if kind != _heard_kind:
+			_heard_kind = kind
+			if kind == "syringe":
+				on_sound.call("syringe_inject", global_position + Vector3(0, 1.2, 0))
+			elif kind == "pills":
+				on_sound.call("pills_shake", global_position + Vector3(0, 1.4, 0))
 	if _visual == null:
 		return
 	_show_canopy()
@@ -1067,7 +1079,8 @@ func _arm_action() -> String:
 	if loadout.throw_left > 0.0:
 		return "throw"
 	if loadout.heal_left > 0.0:
-		return "heal"
+		# (A syringe and pills are seen as themselves: SoldierModel's "inject" and "pills".)
+		return {"syringe": "inject", "pills": "pills"}.get(loadout.heal_kind, "heal")
 	if weapon and weapon.is_reloading():
 		return "reload"
 	return ""
@@ -1085,7 +1098,7 @@ func _arm_amount() -> float:
 		"reload":
 			# How far into it (its time left, of the weapon's reload time).
 			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
-		"heal":
+		"heal", "inject", "pills":
 			# In over a quarter second from the start, out over the last quarter.
 			var total := Loadout.use_time(loadout.heal_kind)
 			return clampf(minf(total - loadout.heal_left, loadout.heal_left) * 4.0, 0.0, 1.0)

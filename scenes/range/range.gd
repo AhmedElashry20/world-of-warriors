@@ -3831,6 +3831,8 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 		p.road_at = roads.is_road
 	p.drop_home = fight_area().get_center()
 	p.show_kit = match_mode == "op"
+	if _fx:
+		p.on_sound = func(sound: String, at: Vector3) -> void: _fx.play_3d(sound, at, -4.0)
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p
