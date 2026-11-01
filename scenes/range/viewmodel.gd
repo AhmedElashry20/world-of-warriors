@@ -399,6 +399,7 @@ func fire(data: WeaponData, ads: float) -> void:
 	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	_flash_t = 0.05
+	_smoke_t = SMOKE_AFTER
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
 	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads)
@@ -563,6 +564,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 
 	_flash_t -= dt
 	_flash.visible = _flash_t > 0.0
+	_smoke_t -= dt
+	if _smoke:
+		_smoke.global_position = _root.global_transform * (_muzzle + Vector3(0, 0, -0.03))
+		_smoke.emitting = _smoke_t > 0.0
 	if _flash.visible != _lit_on:
 		_lit_on = _flash.visible
 		if _lit.is_empty():
@@ -1049,6 +1054,89 @@ func _build_flash() -> void:
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_flash.visible = false
 	add_child(_flash)
+	# Seen from behind and beside the barrel (as the shooter does), a flash is flames thrown forward
+	# out of the muzzle, not only a star: two long quads along the barrel, crossed, turning with
+	# the star (the owner's console clips).
+	var side := StandardMaterial3D.new()
+	side.albedo_texture = _flame_texture()
+	side.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	side.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	side.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	side.cull_mode = BaseMaterial3D.CULL_DISABLED
+	side.albedo_color = Color(3.0, 1.9, 1.0)
+	for k in 2:
+		var f := MeshInstance3D.new()
+		var fq := QuadMesh.new()
+		fq.size = Vector2(FLAME_WIDTH, FLAME_LENGTH)
+		f.mesh = fq
+		f.material_override = side
+		# Along the barrel: the quad's length (its Y) turned onto -Z, its middle ahead of the muzzle.
+		f.rotation = Vector3(-PI * 0.5, 0.0, PI * 0.5 * k)
+		f.position = Vector3(0.0, 0.0, -FLAME_LENGTH * 0.5 + 0.06)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.layers |= VIEWMODEL_LAYER
+		_flash.add_child(f)
+	_smoke = _muzzle_smoke()
+	add_child(_smoke)
+
+
+## The flames' length and width along the barrel (metres, at the flash's scale 1).
+const FLAME_LENGTH := 0.42
+const FLAME_WIDTH := 0.2
+## Smoke drifting off the muzzle after shots: seconds it is made for after each shot.
+const SMOKE_AFTER := 0.18
+var _smoke: CPUParticles3D
+var _smoke_t := 0.0
+
+
+## A flame thrown forward: bright and narrow at the muzzle (the texture's bottom), flaring and
+## breaking up towards its tip, ragged at the edges.
+static func _flame_texture() -> Texture2D:
+	var img := Image.create(32, 96, false, Image.FORMAT_RGBA8)
+	var n := FastNoiseLite.new()
+	n.seed = 11
+	n.frequency = 0.12
+	for y in 96:
+		var along := 1.0 - float(y) / 95.0  # 0 at the muzzle (bottom), 1 at the tip
+		var width := lerpf(0.25, 0.9, sqrt(along)) * (1.0 - along * 0.35)
+		for x in 32:
+			var across := absf((x - 15.5) / 15.5)
+			var ragged := 0.75 + 0.35 * n.get_noise_2d(x, y * 0.6)
+			var v := clampf((width * ragged - across) * 3.0, 0.0, 1.0) * pow(1.0 - along, 1.3)
+			img.set_pixel(x, y, Color(1.0, 0.75 + 0.25 * v, 0.4 + 0.5 * v * v, v))
+	return ImageTexture.create_from_image(img)
+
+
+## Grey smoke at the muzzle, left behind in the air as the weapon moves, rising and spreading.
+func _muzzle_smoke() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = 28
+	p.lifetime = 1.6
+	p.local_coords = false
+	p.direction = Vector3(0.0, 0.3, -1.0)
+	p.spread = 25.0
+	p.initial_velocity_min = 0.15
+	p.initial_velocity_max = 0.45
+	p.gravity = Vector3(0.0, 0.18, 0.0)
+	p.damping_min = 0.6
+	p.damping_max = 1.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.25))
+	grow.add_point(Vector2(1.0, 1.6))
+	p.scale_amount_curve = grow
+	var g := Gradient.new()
+	g.set_color(0, Color(0.75, 0.74, 0.72, 0.0))
+	g.add_point(0.1, Color(0.7, 0.69, 0.67, 0.28))
+	g.set_color(g.get_point_count() - 1, Color(0.8, 0.79, 0.77, 0.0))
+	p.color_ramp = g
+	p.mesh = WarDressing._quad(0.09, WarDressing._soft_texture(), false)
+	(p.mesh.material as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.layers |= VIEWMODEL_LAYER
+	return p
 
 
 ## The arms at the shoulders, with two-bone IK from shoulder to hand onto the rifle.

@@ -49,6 +49,12 @@ func _run() -> void:
 	vm.place_arms()
 	vm._left_target.position = vm.within_reach(vm._fore)
 	await _shot(out, "hands_hip.png")
+	# A shot's flash, from the hip view.
+	vm.fire(load("res://data/weapons/rifle.tres"), 0.0)
+	vm._flash.visible = true
+	vm._flash.scale = Vector3.ONE
+	await _shot(out, "hands_flash.png")
+	vm._flash.visible = false
 	# Reach: each arm's length (shoulder to elbow to wrist) against the distance to its target.
 	var sk: Skeleton3D = vm._arms.find_children("*", "Skeleton3D", true, false)[0]
 	for side in [["R", "arm.R_021", "elbow.R_022", "hand.R_024", vm._right_target], ["L", "arm.L_01", "elbow.L_02", "hand.L_04", vm._left_target]]:

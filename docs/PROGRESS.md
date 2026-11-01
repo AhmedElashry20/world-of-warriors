@@ -8168,3 +8168,12 @@ Waiting on the owner:
   already has), and the rifle rolls a little with the chest's sway. Measured: the rifle now goes
   1.143 to 1.194 m with the steps. Lying down, none.
 - **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+
+## 2026-11-01 — Muzzle flames and barrel smoke in first person
+
+- The flash was one star facing the eye; from behind and beside the barrel a real one is flames
+  thrown forward. Two long crossed flame quads along the barrel (ragged, bright at the muzzle,
+  breaking up at the tip) now turn with the star each shot; grey smoke is left in the air at the
+  muzzle for a moment after shots (it stays where it was made as the weapon moves, rises and
+  spreads). Shot `docs/shots/muzzle_flames.png` (tools/hands_preview.gd's new hands_flash.png).
+- **Results:** unit `224 tests, 0 failed assertions`.
