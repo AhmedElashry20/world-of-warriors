@@ -8442,7 +8442,8 @@ Waiting on the owner:
 ## 2026-11-02 — The shotgun: walnut furniture; its shell reload checked
 
 - `tools/reload_preview.gd` gained `shotgun` (one shell's cycle: the left hand down to the loading port
-  and back, the pump hand leaving and returning; looked right, not changed).
+  and back, the left hand's target going down 0.19 m and back over the cycle; the strip was
+  rendered small and not yet examined closely: the next round looks at it).
 - The shotgun (our own placeholder made of simple shapes; the Classic Weapons Pack has no shotgun and
   no other licensed one is in the repo) was black all over and read as one dark block in the hands. Its
   pump, pistol grip and stock are now walnut (`ShotgunModel._wood`, a grain made in code: dark lines
