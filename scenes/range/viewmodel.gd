@@ -51,6 +51,11 @@ const WALL_REACH := 0.95
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
 ## Like most shooters, the shoulders sit a little ahead of the eye so both hands reach the rifle.
 const SHOULDERS := Vector3(0.0, -0.27, -0.1)
+## A long gun (the marksman rifle, the shotgun) is held with the shoulders further into it, the
+## body leaning in behind a long barrel, so the left hand reaches its handguard (and the pump).
+const LONG_GUN_LEAN := Vector3(0.0, -0.01, -0.2)
+## The shoulders for the weapon in the hands (SHOULDERS, or leaned in for a long gun).
+var _shoulders := SHOULDERS
 const CHEST_REST := Vector3(0.0, 0.221, 0.022)
 ## Finger and thumb curl round the grips (radians per joint).
 const FINGER_CURL := 0.9
@@ -209,11 +214,13 @@ func _ready() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_build_classic("M14", true)
+	_shoulders = SHOULDERS + LONG_GUN_LEAN
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	# The shotgun: the left hand round the pump, palm up.
 	_root = Node3D.new()
 	add_child(_root)
 	_build_shotgun()
+	_shoulders = SHOULDERS + LONG_GUN_LEAN
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_pump = null
 	_model_kits = {"carbine": 0, "1911": 1, "M14|scope": 2, "Shotgun": 3}
@@ -603,7 +610,7 @@ func within_reach(target: Vector3) -> Vector3:
 
 ## The shoulders stay put under the camera while the rifle moves in front of them.
 func place_arms() -> void:
-	_arms.position = transform.affine_inverse() * SHOULDERS - Basis(Vector3.UP, PI) * CHEST_REST
+	_arms.position = transform.affine_inverse() * _shoulders - Basis(Vector3.UP, PI) * CHEST_REST
 
 
 ## Draws the flash once at spawn so its shader compiles then, not on the first shot.
@@ -1209,6 +1216,8 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	add_child(_root)
 	var pistol := data.category == "pistol"
 	_build_classic(data.model, data.scope, pistol)
+	var keep_shoulders := _shoulders
+	_shoulders = SHOULDERS if pistol else SHOULDERS + LONG_GUN_LEAN * 0.5
 	if pistol:
 		_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
 	else:
@@ -1219,6 +1228,7 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	_muzzle = keep["muzzle"]
 	_hip_sight = keep["hip_sight"]
 	_ads_sight = keep["ads_sight"]
+	_shoulders = keep_shoulders
 	_model_kits[key] = _kits.size() - 1
 	return _kits.size() - 1
 
@@ -1237,7 +1247,7 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
 		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "hip_sight": _hip_sight, "ads_sight": _ads_sight,
-		"handle": _handle_spot()}
+		"handle": _handle_spot(), "shoulders": _shoulders}
 
 
 ## The charging handle, from the magazine's centre: a rifle's at the back of the receiver's top,
@@ -1272,6 +1282,7 @@ func _use(slot: int) -> void:
 	_hip_sight = k.get("hip_sight")
 	_ads_sight = k.get("ads_sight")
 	_handle = k.get("handle", _mag_centre)
+	_shoulders = k.get("shoulders", SHOULDERS)
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)

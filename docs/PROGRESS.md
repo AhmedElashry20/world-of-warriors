@@ -8147,3 +8147,12 @@ Waiting on the owner:
   within LEFT_REACH (0.55 m): the hand is on the gun, further back. (The shotgun's hand then no longer
   rides the pump all the way forward; better long-gun poses to follow.)
 - **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — Long guns: the body leans in, the left hand on the handguard and the pump
+
+- The marksman rifle and the shotgun are held with the shoulders 0.2 m further into the gun
+  (LONG_GUN_LEAN, per weapon kit; half of it for the owner's catalog long guns): the left hand now
+  reaches the rifle's handguard and the shotgun's pump (it rides the pump again) instead of being
+  slid back to the receiver. Shot `docs/shots/long_gun_left_hand_before_after.png` (before above,
+  after below).
+- **Results:** unit `224 tests, 0 failed assertions`.
