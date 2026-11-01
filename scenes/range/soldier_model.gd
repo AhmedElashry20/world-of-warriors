@@ -364,9 +364,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_crouch_seen = crouch
 	var lying_now := counter_tilt > 0.5
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
-	_head = head_turn(pitch, ease(raised, -1.8), lying_now or not bend_with_look or not armed)
+	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
+	# no cheek on a stock, and the body square to the target, not bladed.
+	var long_gun := _slot != 1
+	_head = head_turn(pitch, ease(raised, -1.8) if long_gun else 0.0, lying_now or not bend_with_look or not armed)
 	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
-	_blade = BLADE * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
+	_blade = (BLADE if long_gun else 0.0) * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
 	# Crouch-walking aimed: the crouch walk's clip hunches the back right over, and with the rifle
 	# held level the head went down under it, the eyes on the ground. A rifleman's crouched walk keeps
 	# the back straighter and the head up behind the sight.

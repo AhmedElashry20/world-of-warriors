@@ -8393,3 +8393,12 @@ Waiting on the owner:
 - Evidence: unit `235 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/strafe_legs_before_after.png`. The backward walk is not in the shot (stills do not
   show the direction a clip plays); seen only as frames in the preview.
+
+## 2026-11-01 — Third person: the pistol aimed square, head up
+
+- Checked the aimed pistol (`aim_pitch_preview.gd` gained `pistol`): it took the rifle's cheek-down,
+  rolled head and the bladed chest. Now, with the pistol (slot 1), the head only follows the look's pitch
+  (no cheek dip or roll) and the body stays square to the target, the isosceles stance; the pistol still
+  comes up to the eye line (`SHOULDERED`, muzzle 1.58 m level).
+- Evidence: unit `235 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/pistol_stance_before_after.png`.
