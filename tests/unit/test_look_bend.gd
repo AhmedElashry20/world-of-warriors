@@ -20,3 +20,18 @@ func test_the_head_follows_the_aim() -> void:
 	check(aimed.x < -0.1 and aimed.y > 0.1, "aimed: the cheek down (%.2f) and over to the right (%.2f), onto the stock" % [aimed.x, aimed.y])
 	check(SoldierModel.head_turn(0.6, 1.0, false).x > SoldierModel.head_turn(-0.6, 1.0, false).x, "it looks up with an aim up")
 	check(SoldierModel.head_turn(0.6, 1.0, true).is_zero_approx(), "lying down or unarmed: left alone")
+
+
+func test_others_reload_off_the_shoulder() -> void:
+	check_near(SoldierModel.reload_down(0.0) + SoldierModel.reload_down(1.0), 0.0, "before and after: at the shoulder")
+	check(SoldierModel.reload_down(0.5) > 0.99, "in the middle: down at the chest")
+	var seen: Array[String] = []
+	var p := 0.0
+	while p <= 1.0:
+		var w := SoldierModel.reload_mag(p)
+		if seen.is_empty() or seen[-1] != w:
+			seen.append(w)
+		p += 0.01
+	var want: Array[String] = []
+	want.assign(["in", "hand", "gone", "hand", "in"])
+	check(seen == want, "the magazine: in, out in the hand, stowed, a new one in the hand, in (%s)" % [seen])

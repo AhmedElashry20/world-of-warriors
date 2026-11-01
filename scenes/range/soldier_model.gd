@@ -363,6 +363,9 @@ static func gait(speed: float, clips: Array) -> Vector2:
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
 	_crouch_seen = crouch
 	var lying_now := counter_tilt > 0.5
+	# Reloading: the rifle comes down off the shoulder to the chest, where the hands can work on it.
+	if _arm == "reload":
+		raised *= 1.0 - RELOAD_LOWER * reload_down(_arm_amount)
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
 	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
 	# no cheek on a stock, and the body square to the target, not bladed.
@@ -590,6 +593,9 @@ func _apply_action() -> void:
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
 	if _brace > 0.0 and _aim_pivot.is_inside_tree():
 		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
+	if _rifle_mag and _arm != "reload":
+		_rifle_mag.transform = _rifle_mag_rest
+		_rifle_mag.visible = true
 	# (Only a reload tips the rifle over; set afresh each frame, it does not build up.)
 	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:
@@ -629,6 +635,36 @@ func _apply_action() -> void:
 const RELOAD_POUCH := Vector3(-0.1, 1.02, -0.14)
 const RELOAD_WELL := Vector3(0.03, 1.2, -0.3)
 const RELOAD_TIP := 0.35
+## Reloading, the rifle tipped this much further muzzle-down (radians) at the chest.
+const RELOAD_DIP := 0.05
+## How much of the way down to the low ready the rifle comes for a reload (all the way, it pointed at
+## the feet): off the shoulder, in front of the chest, about level.
+const RELOAD_LOWER := 0.5
+## The magazine through a reload (progress 0..1): out in the left hand until MAG_STOWED, gone (in
+## the pouch, the new one taken) until MAG_NEW, the new one in the hand until MAG_SEATED, then in.
+const MAG_OUT := 0.12
+const MAG_STOWED := 0.3
+const MAG_NEW := 0.42
+const MAG_SEATED := 0.62
+var _rifle_mag: Node3D
+var _rifle_mag_rest := Transform3D.IDENTITY
+
+
+## How far down off the shoulder the rifle is, `progress` 0..1 into a reload: down quickly at the
+## start, up again at the end.
+static func reload_down(progress: float) -> float:
+	var p := clampf(progress, 0.0, 1.0)
+	return smoothstep(0.0, 0.12, p) * (1.0 - smoothstep(0.88, 1.0, p))
+
+
+## Where the magazine is, `progress` 0..1 into a reload: "in", "hand" or "gone".
+static func reload_mag(progress: float) -> String:
+	var p := clampf(progress, 0.0, 1.0)
+	if p < MAG_OUT or p >= MAG_SEATED:
+		return "in"
+	if p < MAG_STOWED or p >= MAG_NEW:
+		return "hand"
+	return "gone"
 
 
 func _reload_hands(progress: float) -> void:
@@ -643,7 +679,16 @@ func _reload_hands(progress: float) -> void:
 	else:
 		at = (RELOAD_WELL - drop).lerp(rest, smoothstep(0.65, 1.0, p))
 	_aim_pivot.rotation.z = sin(p * PI) * RELOAD_TIP
+	_aim_pivot.rotation.x -= RELOAD_DIP * reload_down(p)
 	_left_target.position = _aim_pivot.transform.affine_inverse() * at
+	# The magazine: out in the hand, stowed, a new one brought up and pushed in.
+	if _rifle_mag:
+		var where := reload_mag(p)
+		_rifle_mag.transform = _rifle_mag_rest
+		_rifle_mag.visible = where != "gone"
+		if where == "hand" and _left_target.is_inside_tree():
+			var seated := _rifle_mag.global_transform
+			_rifle_mag.global_transform = Transform3D(seated.basis, _left_target.global_position + Vector3(0.0, 0.06, 0.0))
 
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
@@ -1058,6 +1103,8 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# The same rifle as the first-person view (CC-BY, see CREDITS.md).
 	_rifle.position = RIFLE_CENTRE - _aim_pivot.position
 	var built := Viewmodel.build_rifle(_rifle, 0.84)
+	_rifle_mag = built["mag"]
+	_rifle_mag_rest = _rifle_mag.transform
 	_red_dot = built["scope_mesh"]
 	var sc: AABB = built["scope"]
 	_scope = Viewmodel.build_scope(_rifle, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))

@@ -8402,3 +8402,16 @@ Waiting on the owner:
   comes up to the eye line (`SHOULDERED`, muzzle 1.58 m level).
 - Evidence: unit `235 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/pistol_stance_before_after.png`.
+
+## 2026-11-01 — Third person: another player's reload, and checks of running aimed and sidestep at a run
+
+- Checked running aimed (`gait_preview.gd 3.6 raised quarter`): rifle at the face, its height ranging
+  2 cm against the chest's 7 cm; sidestep at a run (`strafe_preview.gd 3.6`): legs turned the right way.
+  Both left as they are.
+- Another player's reload (`action_preview.gd reload`): the rifle stayed up at the shoulder, now that it
+  is shouldered when aimed, and the magazine never moved while the left hand went to the pouch and back.
+  Now the rifle comes half way down to the chest for it (`RELOAD_LOWER`, `reload_down`), and the
+  magazine goes out in the left hand, is stowed, a new one comes up in the hand and goes in
+  (`reload_mag`: in → hand → gone → hand → in), then the rifle goes back up.
+- Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_reload_before_after.png`.
