@@ -7916,3 +7916,17 @@ Waiting on the owner:
   - op `61 checks, 0 failed`;
   - bot `23 checks, 0 failed`;
   - match `36 checks, 0 failed`.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
+### Nov 1 — Unreal Engine 4.27 on this Mac: installed, crashes on start (the owner's choice: the version that suits the Mac)
+
+- **The owner asked for "Unreal Engine 4.27"**, then "the version that suits my Mac" (UE 5.8 refuses this Intel Mac, see DECISIONS).
+- **The Epic Games Launcher** (20.3.3, Epic-signed and Apple-notarized) was installed in /Applications. He signed in himself and asked for 4.27.2.
+- **The first download failed** with MD-DL-200, and the launcher gives no message for it. Its `HttpTotalTimeout=30` in `Contents/UE/EpicGamesLauncher/Config/DefaultEngine.ini` cut the big manifest download; it was raised to 1800 (the original kept) and the launcher restarted. The download then ran: 33 GB in about 4 hours.
+- **First start:** "missing Metal Toolchain". Xcode 26 ships it apart; `xcodebuild -downloadComponent MetalToolchain` fetched it (metal 32023.864).
+- **Then three starts, three crashes:**
+  1. The normal renderer: it compiled about 2,000 shaders over about 20 min. Then, 2 s after "Engine is initialized", SIGSEGV in `MetalOld.dylib!MTLInputStageReflectionReader::deserialize` on a compute pipeline. MetalOld is OpenCore Legacy Patcher's old Metal stack, which keeps macOS 15 running on this 2015 MacBook Pro (AMD R9 M370X).
+  2. `-FeatureLevelES31` (the mobile renderer): the same crash, at the same point.
+  3. The Metal shader language lowered (`MaxShaderLanguageVersion` 4 → 2, put back after): earlier still. macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window.
+- **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
+- **UE 4.26** (30 GB, downloaded in 23 min) crashed twice, 8 s after opening: macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window, as in 4.27's third try. **No Unreal version runs on this Mac's patched graphics stack.** Unreal waits for newer hardware (an Apple-silicon Mac, an RTX PC, or a cloud PC); the game goes on in Godot.
