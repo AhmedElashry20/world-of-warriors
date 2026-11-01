@@ -62,3 +62,10 @@ static func tip(p: float) -> float:
 static func kneel(p: float) -> float:
 	p = clampf(p, 0.0, 1.0)
 	return smoothstep(0.05, KNEES_AT, p) * (1.0 - smoothstep(0.8, 1.0, p))
+
+
+## The left hand put down on the ground ahead to take the body's weight as it tips forward (and to
+## push off getting up), back on the weapon once flat (0..1): down before the chest, up after it.
+const BRACE_FROM := 0.3
+static func brace(p: float) -> float:
+	return _bump(p, BRACE_FROM, 1.0)

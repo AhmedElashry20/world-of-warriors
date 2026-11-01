@@ -34,3 +34,10 @@ func test_the_body_seen_by_others() -> void:
 	check_near(ProneDrop.tip(1.0), 1.0, "then flat")
 	check_near(ProneDrop.kneel(1.0), 0.0, "lying flat: the legs out straight, not crouched")
 	check_near(ProneDrop.kneel(0.0) + ProneDrop.tip(0.0), 0.0, "upright: neither")
+
+
+func test_a_hand_down_first() -> void:
+	check_near(ProneDrop.brace(0.1), 0.0, "on the way to the knees: both hands on the weapon")
+	check(ProneDrop.brace(0.6) > 0.8, "tipping forward: the left hand down on the ground")
+	check(ProneDrop.brace(0.6) > ProneDrop.tip(0.6), "down before the chest is")
+	check_near(ProneDrop.brace(1.0), 0.0, "flat: back on the weapon")

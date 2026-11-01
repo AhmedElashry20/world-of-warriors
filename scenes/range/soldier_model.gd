@@ -456,6 +456,15 @@ const BLADE := 0.32
 const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
 var _blade := 0.0
 var _raised_seen := 0.0
+## Going down to lie: the left hand on the ground at `_brace_at` (world) by `_brace` (0..1).
+var _brace := 0.0
+var _brace_at := Vector3.ZERO
+
+
+## Puts the left hand down on the ground at `at` (world), by `amount` 0..1 (0: on the weapon).
+func set_brace(amount: float, at: Vector3) -> void:
+	_brace = clampf(amount, 0.0, 1.0)
+	_brace_at = at
 
 
 ## The head's turn (pitch up +, roll to the right +) for a look `pitch` with the weapon `raised` 0..1.
@@ -557,6 +566,8 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
+	if _brace > 0.0 and _aim_pivot.is_inside_tree():
+		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
 	# (Only a reload tips the rifle over; set afresh each frame, it does not build up.)
 	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:

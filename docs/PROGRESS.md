@@ -8334,3 +8334,14 @@ Waiting on the owner:
   which the skeleton modifier applies after they are read).
 - Evidence: unit `233 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/bladed_stance_before_after.png` (before rendered from the previous commit, stashed).
+
+## 2026-11-01 — Third person: a hand down on the ground going prone
+
+- Tipping forward from the knees, both hands stayed on the rifle. Now `ProneDrop.brace` puts the left
+  hand down on the ground 0.75 m ahead of the feet (`NetPlayer.PRONE_HAND`, `SoldierModel.set_brace`)
+  before the chest comes down, taking the weight, and back on the handguard once flat; getting up it
+  pushes off the same way.
+- Evidence: unit `234 tests, 0 failed assertions`; movement `62 checks, 0 failed`; bots `28 checks,
+  0 failed` (the first bot run stopped early and was rerun; the log's only backtrace is the existing
+  ENet MTU warning in range.gd _server_tick). Shot `docs/shots/prone_hand_before_after.png`. In the
+  frames the hand reaches the ground in one frame and stops a little short of it in the other.

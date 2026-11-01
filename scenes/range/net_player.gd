@@ -11,6 +11,8 @@ const EYE_CROUCH := 1.1
 const EYE_PRONE := 0.42
 ## Prone, the eye sits ahead of the body centre, where the head lies.
 const PRONE_EYE_AHEAD := 0.6
+## Where the left hand goes down on the ground going prone (from the feet, facing -Z; metres).
+const PRONE_HAND := Vector3(-0.18, 0.04, -0.75)
 ## Players block the world but not each other for now; bullets use Hitscan, not physics.
 const LAYER_PLAYERS := 2
 ## 80 + 4 x Endurance; range players have the default Endurance 5 (CLAUDE.md section 4).
@@ -987,6 +989,9 @@ func _process(dt: float) -> void:
 		_raised = move_toward(_raised, 1.0 if up or prone else 0.0, dt * (6.0 if up else 2.5))
 		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
 		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
+		# Going down to lie (or getting up): the left hand on the ground ahead, taking the weight.
+		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
+		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.
