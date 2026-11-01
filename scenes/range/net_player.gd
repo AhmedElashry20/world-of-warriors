@@ -236,6 +236,8 @@ var _down := false
 ## Local camera feel (presentation only): step bob phase, landing dip spring, strafe roll,
 ## sprint widening, and the health seen last frame (a hit makes the view flinch).
 var _bob_t := 0.0
+## The own body drawn only into the shadows (first person).
+var _shadow_only := false
 ## The legs' facing (turning on the spot: the chest turns first, TurnTwist) and whether they are
 ## stepping round to the chest; past TURN_FEET_AT radians of twist the feet follow.
 const TURN_FEET_AT := 0.85
@@ -892,6 +894,31 @@ func _process(dt: float) -> void:
 	var riding := in_vehicle != 0 and vehicle_node != null
 	_visual.visible = (alive or _down) and (not is_local or riding or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane \
 			and (in_vehicle == 0 or riding)
+	# Seen from the eyes, the own body is not drawn (the camera is inside the head), but it still
+	# throws its shadow on the ground and the walls, walking, crouching and turning with the player
+	# (it had none: a body with no shadow in the sun).
+	# (From the medium graphics tier up, with shadows on: the body is animated for its shadow, a
+	# cost the lowest tier is spared.)
+	var shadow_only := is_local and alive and not _visual.visible and not replay_hidden and not in_plane and in_vehicle == 0 \
+			and Settings.graphics >= Quality.MEDIUM and Settings.shadows
+	if shadow_only:
+		_visual.visible = true
+		if _soldier == null:
+			_soldier = SoldierModel.new()
+			_soldier.team = team
+			_visual.add_child(_soldier)
+	# (Again every half second while so: a helmet or a vest put on adds meshes.)
+	if shadow_only != _shadow_only or (shadow_only and Engine.get_process_frames() % 30 == 0):
+		_shadow_only = shadow_only
+		for mi in _visual.find_children("*", "GeometryInstance3D", true, false):
+			var g := mi as GeometryInstance3D
+			if shadow_only:
+				if not g.has_meta("cast_was"):
+					g.set_meta("cast_was", g.cast_shadow)
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			elif g.has_meta("cast_was"):
+				g.cast_shadow = g.get_meta("cast_was")
+				g.remove_meta("cast_was")
 	if riding and _soldier == null:
 		_soldier = SoldierModel.new()
 		_soldier.team = team

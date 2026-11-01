@@ -8199,3 +8199,14 @@ Waiting on the owner:
   `tools/gait_preview.gd` takes twist=<radians>.
 - **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`; the range fight
   showcase with 4 bots ran with no script error.
+
+## 2026-11-01 — The own body's shadow in first person
+
+- Seen from the eyes the own body is not drawn (the camera is inside the head), so the player had no
+  shadow at all: a man standing in the sun with none. Now the body is drawn into the shadows only
+  (SHADOWS_ONLY on all its meshes, again every half second for a helmet or vest put on) in first
+  person, from the medium graphics tier up with shadows on (the lowest tier is spared animating it).
+  It walks, crouches and turns with the player. `tools/shadow_shot.gd` (`--wow-shadow-shot=<dir>`):
+  the sun behind, looking down, standing then crouched. Shot `docs/shots/own_shadow.png`.
+- **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`; movement `62 checks,
+  0 failed`.
