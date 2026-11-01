@@ -8309,3 +8309,14 @@ Waiting on the owner:
   meeting the head's cheek dip; none lying down, less sliding. The low ready is unchanged.
 - Evidence: unit `232 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/rifle_shouldered_before_after.png` (side view; both rows have the head turn).
+
+## 2026-11-01 — Third person: another player goes prone in two moves too
+
+- Seen by others, a body going prone fell straight over from standing like a plank in 0.4 s. It now
+  follows the same `prone_view` (0.8 s) as the first-person eye: `ProneDrop.kneel` crouches it onto the
+  knees on the first move, `ProneDrop.tip` tips it forward onto the chest only on the second, the legs
+  straightening as it lies flat. Getting up is the same backwards. `_prone_seen` removed (no other users).
+- New `tools/prone_preview.gd` (side view, a frame every 0.12 s). `tests/unit/test_prone_drop.gd` + 1 test.
+- Evidence: unit `233 tests, 0 failed assertions`; movement `62 checks, 0 failed`; net `93 checks, 0
+  failed`; bots `28 checks, 0 failed`. Shot `docs/shots/prone_body_before_after.png` (before rendered
+  from the previous commit with the changes stashed).

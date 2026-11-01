@@ -50,3 +50,15 @@ static func roll(p: float) -> float:
 ## How far the weapon is put out of the way (the viewmodel's draw, 0..1).
 static func away(p: float) -> float:
 	return AWAY * _bump(p, 0.0, 1.0)
+
+
+## The body seen by others (third person): how far it is tipped forward from kneeling to lying
+## (0..1), only on the second move: it used to fall straight over from standing like a plank.
+static func tip(p: float) -> float:
+	return smoothstep(KNEES_AT - 0.05, 1.0, clampf(p, 0.0, 1.0))
+
+
+## How far down onto the knees it is (the crouch, 0..1): in on the first move, out as it lies flat.
+static func kneel(p: float) -> float:
+	p = clampf(p, 0.0, 1.0)
+	return smoothstep(0.05, KNEES_AT, p) * (1.0 - smoothstep(0.8, 1.0, p))

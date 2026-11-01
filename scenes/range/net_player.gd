@@ -289,7 +289,6 @@ var _vm_holder: Node3D
 var _cam_hp := MAX_HP
 ## Lean and prone as drawn (eased), for the camera and the third-person model.
 var _lean_seen := 0.0
-var _prone_seen := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -891,7 +890,6 @@ func _process(dt: float) -> void:
 	prone_view = move_toward(prone_view, 1.0 if prone else 0.0, dt / (ProneDrop.DOWN_TIME if prone else ProneDrop.UP_TIME))
 	_eye = lerpf(_eye_up, EYE_PRONE, ProneDrop.height(prone_view))
 	_lean_seen = lerpf(_lean_seen, lean, 1.0 - exp(-14.0 * dt))
-	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
 	# The kit worn shown on the body by its level (a combat operation, where gear is found).
@@ -945,7 +943,8 @@ func _process(dt: float) -> void:
 		return
 	# Prone, the model lies forward along its facing and slides back so the body is centred on
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
-	var lie := ease(_prone_seen, -1.6)
+	# Down onto the knees, then tipped forward onto the chest (ProneDrop, the same move the eye makes).
+	var lie := ProneDrop.tip(prone_view)
 	_visual.position = _smooth + _between_steps() + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
@@ -975,7 +974,7 @@ func _process(dt: float) -> void:
 		_last_pos = global_position
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
-		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		var crouch := ProneDrop.kneel(prone_view) if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding else "")
 		if not riding:
@@ -988,7 +987,7 @@ func _process(dt: float) -> void:
 		_raised = move_toward(_raised, 1.0 if up or prone else 0.0, dt * (6.0 if up else 2.5))
 		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
 		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
-		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
+		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.
 		if limping() and not riding and lie < 0.1 and _speed > 0.3:
