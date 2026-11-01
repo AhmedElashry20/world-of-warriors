@@ -870,7 +870,11 @@ func _process(dt: float) -> void:
 		return
 	_show_canopy()
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
-	_eye = move_toward(_eye, eye_height(), dt * 4.0)
+	# Down into a crouch and back up eased (quick to start, settling in), as a body does: it moved
+	# at a steady 4 m/s and stopped dead.
+	_eye = lerpf(_eye, eye_height(), 1.0 - exp(-12.0 * dt))
+	if absf(_eye - eye_height()) < 0.002:
+		_eye = eye_height()
 	_lean_seen = lerpf(_lean_seen, lean, 1.0 - exp(-14.0 * dt))
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
@@ -1019,8 +1023,10 @@ func _camera_feel(dt: float) -> Dictionary:
 	var flat := Vector2(velocity.x, velocity.z).length()
 	var steady := 1.0 - weapon.ads * 0.85
 	if grounded and flat > 0.3:
-		# About two steps a second walking, three running.
-		_bob_t += dt * lerpf(6.5, 10.0, clampf((flat - 1.5) / 4.5, 0.0, 1.0))
+		# On the footsteps (WeaponBob's stride, the footsteps' sounds' own): half a turn a step, so
+		# the head dips as each foot is heard and the weapon in the hands dips with it. (It ran on
+		# its own clock, two steps a second walking, three running, off the footsteps.)
+		_bob_t += dt * flat / WeaponBob.stride(flat) * PI
 	var amp := bob_amount(flat, cfg.run_speed) * steady
 	var offset := Vector3(cos(_bob_t) * amp * 0.5, sin(_bob_t * 2.0) * amp, 0.0)
 	# The head nods a little with each step and rolls from foot to foot, less as it runs (the eyes

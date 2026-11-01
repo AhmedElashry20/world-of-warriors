@@ -8177,3 +8177,14 @@ Waiting on the owner:
   muzzle for a moment after shots (it stays where it was made as the weapon moves, rises and
   spreads). Shot `docs/shots/muzzle_flames.png` (tools/hands_preview.gd's new hands_flash.png).
 - **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — The head on the footsteps; crouching eased
+
+- **Camera bob on the steps:** the head's bob ran on its own clock (two steps a second walking,
+  three running), off the footsteps and the weapon's new step bob. It now turns half a cycle per
+  step of the footsteps' stride (WeaponBob.stride): the head dips as each foot is heard, together
+  with the weapon in the hands; the limp's hurt step follows the same steps.
+- **Crouch and stand eased:** the eye went down and up at a steady 4 m/s and stopped dead; it now
+  eases (quick to start, settling in, 1 - e^(-12 t)). Presentation only: shots and the hitbox use the
+  stance's eye height at once, as before.
+- **Results:** unit `224 tests, 0 failed assertions`; movement suite passes.
