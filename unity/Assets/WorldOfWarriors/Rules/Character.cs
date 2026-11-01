@@ -118,6 +118,22 @@ namespace Wow
         public double Meals;
         public double NightsSlept;
 
+        // A copy of its own (the C++ Character is copied by value).
+        public Character Clone()
+        {
+            var c = (Character)MemberwiseClone();
+            c.Attrs = (double[])Attrs.Clone();
+            c.Skl = (double[])Skl.Clone();
+            c.Supplies = new Dictionary<string, int>(Supplies);
+            c.Inventory = new List<string>(Inventory);
+            c.Practices = new Dictionary<string, Practice>();
+            foreach (var kv in Practices)
+            {
+                c.Practices[kv.Key] = new Practice { Day = kv.Value.Day, Amount = kv.Value.Amount };
+            }
+            return c;
+        }
+
         public double Get(Attr a) => Attrs[(int)a];
         public void Set(Attr a, double v) => Attrs[(int)a] = v;
         public double Get(Skill s) => Skl[(int)s];
