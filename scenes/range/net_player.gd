@@ -1014,6 +1014,8 @@ func _process(dt: float) -> void:
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
 		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
+		# The weapon just switched to comes up over its draw (Loadout.equip_left).
+		_soldier.draw = clampf(loadout.equip_left / maxf(weapon.data.equip_time, 0.01), 0.0, 1.0)
 		# A shot's kick seen from outside (SoldierModel.kick_curve), as hard as the weapon kicks.
 		var since := float(Time.get_ticks_msec() - shot_at) / 1000.0
 		var kc := SoldierModel.kick_curve(since) if since < 0.6 else 0.0

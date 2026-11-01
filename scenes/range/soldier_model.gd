@@ -446,6 +446,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.y += PORT_ROT.y * k
 			_aim_pivot.position += PORT_OFFSET * k
 		_aim_pivot.rotation.x += kick_rot
+		# Just switched weapons: the new one comes up from the side (a long gun) or the hip
+		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
+		if draw > 0.0:
+			var dk := ease(draw, 0.6)
+			_aim_pivot.rotation.x -= DRAW_DIP * dk
+			_aim_pivot.position += (DRAW_FROM_PISTOL if _slot == 1 else DRAW_FROM) * dk
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
 		_aim_pivot.rotation.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
@@ -668,6 +674,11 @@ var _shell_down := 0.0
 ## it fired with nothing moving at all.
 var kick_back := 0.0
 var kick_rot := 0.0
+## Switching weapons: 1 the moment the switch starts, 0 once the new one is up (set by the body).
+var draw := 0.0
+const DRAW_DIP := 1.0
+const DRAW_FROM := Vector3(0.12, -0.3, 0.12)
+const DRAW_FROM_PISTOL := Vector3(0.18, -0.45, 0.35)
 ## Hit: the body jerked by the bullet (set by the body each frame): x the push across it (+ to its
 ## right), y along it (+ backwards), already scaled by how long ago (flinch_curve). A body that was
 ## shot showed nothing until it died.

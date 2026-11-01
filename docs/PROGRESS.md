@@ -8524,3 +8524,13 @@ Waiting on the owner:
   head going back and up when shot from in front and turning away when shot from the side (from
   `hit_dir` when it is fresh, under 0.3 s); a fall or a blast keeps the nudge.
 - Evidence: unit `241 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-02 — Third person: switching weapons drawn, not popped
+
+- Another player switching weapons: the new one popped into his hands in one frame. Now, over the new
+  weapon's `equip_time` (`Loadout.equip_left`, passed as `SoldierModel.draw`), it comes up muzzle down
+  from his side (a long gun, `DRAW_FROM`) or from the hip holster (a pistol, `DRAW_FROM_PISTOL`),
+  `DRAW_DIP` 1 rad down at the start, the hands with it, eased up to the aim.
+- `aim_pitch_preview.gd` gained `draw=<0..1>`.
+- Evidence: unit `241 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_weapon_draw.png` (rifle and pistol at draw 1, 0.6, 0.3, 0).
