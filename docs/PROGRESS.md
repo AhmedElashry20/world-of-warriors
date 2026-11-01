@@ -7886,3 +7886,16 @@ Waiting on the owner:
   - net `_bleed_checks`: 0.25 a second, 0.50 lost in 2 s, the client knows it, a bandage stops it;
   - `--wow-med-shots`: both notes shown, then `after the kit: leg hurt false, bleeding 0.00`.
 - Results: unit `210 tests, 0 failed assertions`; net `91 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — A hurt arm: shaky aim until a first-aid kit (test bed)
+
+- Done:
+  - Hitscan.on_arm, with `arm` in hit_pose's result;
+  - WeaponSim.aim_factor and Loadout.aim_factor;
+  - NetPlayer.arm_wound (snapshot);
+  - the server hurts the arm, a kit mends it;
+  - the HUD note `hud.arm_wound`.
+- Tests:
+  - unit test_arm_hits_and_shaky_aim (the chest is not the arm, the sides are, a side shot hits the arm, the cone is 1.3x, a kit is chosen);
+  - net: a 20-point arm hit hurts it, A's client cone is 1.3x.
+- Results: unit `211 tests, 0 failed assertions`; net `93 checks, 0 failed`; op `61 checks, 0 failed`.

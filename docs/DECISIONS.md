@@ -638,3 +638,13 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **Where it lives:** the server owns it and sends it in the snapshot.
 - **What the player sees:** a red note says it ("نزيف: اربطه بضمادة"). A death from it shows a drop in the kill feed.
 - **Tests:** the net and op suites switch bleeding off (bleed_from = INF) for their checks that count health exactly. `_bleed_checks` turns it on to check it.
+
+## 2026-11-01 — A hurt arm in the test bed (Wow::Wounds's arm)
+
+- **Arm zone:** a body hit above the legs and at the side of the body is on an arm. Hitscan.on_arm uses Wow::Wounds::ZoneOf's test: within 35° of the side, round the leaning axis.
+- **What an arm hit does:**
+  - it bleeds at a limb's rate;
+  - one of 15 or more hurts the arm: every weapon's cone is 1.3 times as wide (wound_arm_aim, WoundArmAim) until a first-aid kit mends it;
+  - HEAL takes the kit even at full health.
+- **Where it lives:** in the snapshot. Each body's loadout carries the aim factor, so client prediction aims the same.
+- **Left as it was:** the damage itself. The Unreal glue's 0.8 arm and 0.85 leg damage factors are not in the test bed's damage_at.

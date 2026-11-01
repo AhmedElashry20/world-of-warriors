@@ -1425,6 +1425,7 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	var healed := String(res.get("healed", ""))
 	if healed == "kit":
 		p.leg_wound = false
+		p.arm_wound = false
 	if healed in ["kit", "bandage", "syringe"]:
 		p.bleed_rate = 0.0
 	# An open wound bleeds (not while knocked down: that has its own bleeding out).
@@ -1534,7 +1535,7 @@ func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist:
 	var dmg := data.damage_at(dist, best["head"], best.get("legs", false))
 	var killed := false
 	if best.has("player"):
-		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false))
+		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false), best.get("arm", false))
 		surface = RangeFx.Surface.FLESH
 	else:
 		var t: Array = _targets[best["target"]]
@@ -1683,7 +1684,7 @@ func crosshair_on_enemy() -> bool:
 ## Server: `dmg` to `v` from `attacker_id` (`attacker` may be gone: null), made `with` a weapon
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
-func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false) -> bool:
+func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
 	# (Who last hurt whom, with what: read by tests tracing an unexpected hit.)
 	v.set_meta("last_hit_by", [attacker_id, with, snappedf(dmg, 0.1)])
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
@@ -1705,10 +1706,13 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	v.hp = maxf(v.hp - dmg, 0.0)
 	# A hard hit from a weapon (not the head) opens a wound that bleeds (Wow::Wounds::OnHit).
 	if attacker_id != ZONE_KILLER and v.hp > 0.0:
-		v.bleed_rate = (v.cfg if v.cfg else cfg).bleed_after_hit(v.bleed_rate, dmg, head, legs)
+		v.bleed_rate = (v.cfg if v.cfg else cfg).bleed_after_hit(v.bleed_rate, dmg, head, legs or arm)
 	# A hard hit in the leg from a weapon hurts it (a limp until a kit mends it: Wow::Wounds's LimbFrom).
 	if legs and attacker_id != ZONE_KILLER and dmg >= (v.cfg.limb_from if v.cfg else cfg.limb_from):
 		v.leg_wound = true
+	# One in an arm: the aim shakes until a kit mends it.
+	if arm and attacker_id != ZONE_KILLER and dmg >= (v.cfg.limb_from if v.cfg else cfg.limb_from):
+		v.arm_wound = true
 	if _bots.has(v.peer_id) and attacker:
 		# A bot that is hit knows where it came from (and may turn to it from another fight).
 		_bots[v.peer_id].was_hit(attacker.global_position, attacker)

@@ -118,9 +118,28 @@ static func hit_pose(o: Vector3, d: Vector3, feet: Vector3, stance: int, yaw: fl
 		best = {"dist": tb, "head": false, "legs": false}
 		# Standing or crouched, a hit low on the body is on the legs (lying or sliding, none).
 		if stance == FpsMovement.STAND or stance == FpsMovement.CROUCH:
-			var height := (o + d * tb).y - feet.y
+			var at := o + d * tb
+			var height := at.y - feet.y
 			best["legs"] = height < (LEGS_TOP_CROUCH if stance == FpsMovement.CROUCH else LEGS_TOP_STAND)
+			best["arm"] = not best["legs"] and on_arm(at, feet, stance == FpsMovement.CROUCH, yaw, lean)
 	return best
+
+
+## Whether a hit at `at` on the body (above the legs) is on an arm (Wow::Wounds::ZoneOf, the same
+## test): the arms hang at the sides, so round the body's axis (leaning with it: none at the hips,
+## 0.7 of the lean at the shoulders) within ARM_ANGLE of the side. Seen from the front that is the
+## outer edges; from the side most of what shows, as on a real body.
+const ARM_ANGLE := 35.0
+static func on_arm(at: Vector3, feet: Vector3, crouched: bool, yaw: float, lean: float) -> bool:
+	var forward := Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -1.0)
+	var right := Basis(Vector3.UP, yaw) * Vector3(1.0, 0.0, 0.0)
+	var top := BODY_TOP_CROUCH if crouched else BODY_TOP_STAND
+	var up := clampf((at.y - feet.y - BODY_BOTTOM) / maxf(0.1, top - BODY_BOTTOM), 0.0, 1.0)
+	var axis := feet + FpsMovement.lean_offset(yaw, lean) * (0.7 * up)
+	var off := at - axis
+	var side := absf(off.dot(right))
+	var front := absf(off.dot(forward))
+	return side > 0.05 and atan2(front, side) < deg_to_rad(ARM_ANGLE)
 
 
 static func direction(yaw: float, pitch: float) -> Vector3:

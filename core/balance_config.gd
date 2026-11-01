@@ -89,6 +89,9 @@ extends Resource
 @export var fall_fracture_speed: float = 10.0
 @export var limb_from: float = 15.0
 @export var wound_leg_speed: float = 0.8
+## A hurt arm (a weapon's hit on it of limb_from or more): every weapon's cone this much wider (the
+## aim shakes) until a first-aid kit mends it (Wow::Wounds's WoundArmAim).
+@export var wound_arm_aim: float = 1.3
 ## Bleeding (Wow::Wounds, the same numbers): a weapon's hit of bleed_from or more (not the head)
 ## opens a wound that bleeds health a second, the torso's or a limb's, adding up to bleed_max; one
 ## bleeding bleed_clots_below or less clots by itself, bleed_clot_per_sec a second; a bandage, a

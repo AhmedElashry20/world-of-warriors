@@ -486,6 +486,8 @@ func _process(dt: float) -> void:
 		notes.append(tr("hud.bleeding"))
 	if aimed != null and aimed.alive and aimed.leg_wound:
 		notes.append(tr("hud.leg_wound"))
+	if aimed != null and aimed.alive and aimed.arm_wound:
+		notes.append(tr("hud.arm_wound"))
 	_wound.text = "\n".join(notes)
 	_wound.visible = not notes.is_empty() and not scoped
 	_hint_t += dt

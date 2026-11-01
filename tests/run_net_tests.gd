@@ -150,6 +150,14 @@ func _bleed_checks() -> void:
 	var bound := await _wait_until(func() -> bool: return sa.bleed_rate == 0.0, 2.0)
 	check(bound, "a bandage used stops it")
 	sa.hp = 100.0
+	# A hard hit on the arm: the aim shakes (the cone 1.3 times as wide) until a kit; A knows it.
+	_server._damage(_id(_b), null, sa, 20.0, false, "rifle", false, true)
+	check(sa.arm_wound, "a 20-point hit on the arm hurts it")
+	var shaky := await _wait_until(func() -> bool: return bool(_a.local_player.arm_wound) and is_equal_approx(float(_a.local_player.loadout.aim_factor), 1.3), 2.0)
+	check(shaky, "A's own aim shakes (its client's cone 1.3 times as wide)")
+	sa.arm_wound = false
+	sa.bleed_rate = 0.0
+	sa.hp = 100.0
 	_server.cfg.bleed_from = INF
 
 

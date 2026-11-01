@@ -744,3 +744,26 @@ func test_bandage_for_a_bleeding() -> void:
 	check_eq(l.heal_choice(), "kit", "a kit instead")
 	l.bleeding = false
 	check_eq(l.heal_choice(), "", "not bleeding, above 75: nothing")
+
+
+## A hurt arm (Wow::Wounds's arm): a hit at the side of a standing body is on the arm, one in the
+## chest is not; the arm's wound widens every weapon's cone by its factor.
+func test_arm_hits_and_shaky_aim() -> void:
+	var feet := Vector3.ZERO
+	# Facing -Z (yaw 0): the chest is ahead (-Z), the arms at the sides (+-X).
+	check(not Hitscan.on_arm(Vector3(0.0, 1.0, -0.25), feet, false, 0.0, 0.0), "the chest: not the arm")
+	check(Hitscan.on_arm(Vector3(0.25, 1.0, -0.05), feet, false, 0.0, 0.0), "the side: the arm")
+	check(Hitscan.on_arm(Vector3(-0.25, 1.0, 0.05), feet, false, 0.0, 0.0), "the other side too")
+	var front := Hitscan.hit_pose(Vector3(0, 1.0, -10.0), Vector3(0, 0, 1), feet, FpsMovement.STAND, 0.0, 0.0, 50.0)
+	check(not front.is_empty() and not front["head"] and not front["legs"] and not front["arm"], "shot from the front at the chest: the torso")
+	var side := Hitscan.hit_pose(Vector3(10.0, 1.0, 0.0), Vector3(-1, 0, 0), feet, FpsMovement.STAND, 0.0, 0.0, 50.0)
+	check(not side.is_empty() and side["arm"], "shot from the side at chest height: the arm")
+	var l := Loadout.new([_rifle(), _pistol()])
+	var calm := l.current().spread(0.0, true, false, 5.0)
+	l.aim_factor = 1.3
+	l.step(NetInput.new(), 0.016, 0.0, true, false, 5.0, 1)
+	check(absf(l.current().spread(0.0, true, false, 5.0) - calm * 1.3) < 1e-6, "a hurt arm: the cone 1.3 times as wide")
+	l.limb_hurt = true
+	l.kits = 1
+	l.hp_now = 100.0
+	check_eq(l.heal_choice(), "kit", "a kit mends it, at full health")

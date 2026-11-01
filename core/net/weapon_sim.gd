@@ -45,6 +45,10 @@ func is_reloading() -> bool:
 	return reload_left > 0.0
 
 
+## The shooter's steadiness on the cone (a hurt arm: BalanceConfig.wound_arm_aim), set by the loadout.
+var aim_factor := 1.0
+
+
 ## Current cone half-angle in degrees.
 func spread(speed: float, grounded: bool, crouching: bool, run_speed: float, skill_factor: float = 1.0) -> float:
 	var s := lerpf(data.spread_hip, data.spread_ads, ads)
@@ -54,7 +58,7 @@ func spread(speed: float, grounded: bool, crouching: bool, run_speed: float, ski
 	s += bloom * (1.0 - ads * 0.6)
 	if crouching:
 		s *= data.spread_crouch_factor
-	return s * skill_factor
+	return s * skill_factor * aim_factor
 
 
 ## Advances one tick. Returns {"shots": [Vector2(yaw, pitch) radians, one per pellet], "fired":
