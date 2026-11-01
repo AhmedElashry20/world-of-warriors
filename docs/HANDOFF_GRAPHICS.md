@@ -280,3 +280,8 @@ Every wall `_extrude` made faced inwards, so from outside a building's near wall
 - Nothing else in the file changed.
 - Measured with `tools/house_shot.gd --wow-house-faces=<kind>` (which way each wall's triangles face), and looked at with `--wow-house-kind=<kind or #index>`.
 - If you build walls with `_quad` elsewhere, they may face inwards the same way.
+
+## Nov 1 — The phone's frame: likely the drawing (for the buildings' side)
+
+- On the owner's Tecno phone, 10 against 10 in Riyadh: 14-17 fps, 1,000-1,300 draw calls and 1.8-2.8 million primitives a frame.
+- Halving the physics ticks gained nothing, and the soldiers' bodies are already merged (PROGRESS, Nov 1). So the buildings' and props' draw calls are the next place to look for the phone, e.g. fewer chunks or materials per chunk far off, or lower-detail far facades.
