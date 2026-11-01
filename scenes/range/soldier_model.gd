@@ -373,6 +373,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
 	# A shot rocks the shoulders back with the kick.
 	_bend += kick_rot * 0.35 * (0.0 if lying_now else 1.0)
+	# Hit: the chest knocked back and turned away from the bullet, the head thrown with it.
+	if not lying_now:
+		_bend += flinch.y * FLINCH_BEND
 	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
 	# no cheek on a stock, and the body square to the target, not bladed.
 	var long_gun := _slot != 1
@@ -520,15 +523,15 @@ func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001:
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx():
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
 		skeleton.move_child(_twist_mod, 0)
-	_twist_mod.twist = twist - _blade
+	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST
 	_twist_mod.head_yaw = _blade
 	_twist_mod.bend = _bend
-	_twist_mod.head_pitch = _head.x
+	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD
 	_twist_mod.head_roll = _head.y
 
 
@@ -665,6 +668,22 @@ var _shell_down := 0.0
 ## it fired with nothing moving at all.
 var kick_back := 0.0
 var kick_rot := 0.0
+## Hit: the body jerked by the bullet (set by the body each frame): x the push across it (+ to its
+## right), y along it (+ backwards), already scaled by how long ago (flinch_curve). A body that was
+## shot showed nothing until it died.
+var flinch := Vector2.ZERO
+const FLINCH_BEND := 0.3
+const FLINCH_TWIST := 0.35
+const FLINCH_HEAD := 0.25
+
+
+## How much of a hit's jerk shows `t` seconds after it: at once, gone over about a quarter second.
+static func flinch_curve(t: float) -> float:
+	if t < 0.0:
+		return 0.0
+	if t < 0.04:
+		return t / 0.04
+	return exp(-(t - 0.04) / 0.12)
 
 
 ## How much of a shot's kick shows `t` seconds after it: in at once (KICK_IN), out over KICK_OUT.

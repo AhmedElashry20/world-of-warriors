@@ -1019,6 +1019,13 @@ func _process(dt: float) -> void:
 		var kc := SoldierModel.kick_curve(since) if since < 0.6 else 0.0
 		_soldier.kick_back = weapon.data.kick_back * TP_KICK_BACK * kc
 		_soldier.kick_rot = deg_to_rad(weapon.data.kick_rot) * TP_KICK_ROT * kc
+		# Hit: the bullet's push in the body's own frame, as much as is left of the jerk.
+		var hit_since := float(Time.get_ticks_msec() - hit_at) / 1000.0
+		if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO:
+			var along := Basis(Vector3.UP, _yaw_seen).inverse() * hit_dir.normalized()
+			_soldier.flinch = Vector2(along.x, along.z) * SoldierModel.flinch_curve(hit_since)
+		else:
+			_soldier.flinch = Vector2.ZERO
 		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
 		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)

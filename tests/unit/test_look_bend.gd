@@ -54,3 +54,9 @@ func test_a_shot_kicks_seen_from_outside() -> void:
 	check_near(SoldierModel.kick_curve(-0.1), 0.0, "before the shot: still")
 	check_near(SoldierModel.kick_curve(SoldierModel.KICK_IN), 1.0, "at once to the full kick")
 	check(SoldierModel.kick_curve(0.3) < 0.1, "settled within a third of a second (%.2f)" % SoldierModel.kick_curve(0.3))
+
+
+func test_a_hit_jerks_the_body() -> void:
+	check_near(SoldierModel.flinch_curve(-0.01), 0.0, "before the hit: nothing")
+	check_near(SoldierModel.flinch_curve(0.04), 1.0, "at once, the whole jerk")
+	check(SoldierModel.flinch_curve(0.5) < 0.05, "gone within half a second (%.3f)" % SoldierModel.flinch_curve(0.5))

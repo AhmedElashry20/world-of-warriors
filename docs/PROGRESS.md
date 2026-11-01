@@ -8500,3 +8500,14 @@ Waiting on the owner:
 - `aim_pitch_preview.gd` gained `kick`. `tests/unit/test_look_bend.gd` + 1 test.
 - Evidence: unit `239 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
   Shot `docs/shots/tp_shot_kick.png` (a still; the kick shows as movement in play).
+
+## 2026-11-02 — Third person: a body jerks when hit
+
+- A body that was shot showed nothing until it died (the client already noted the bullet's direction
+  and time, `hit_dir`/`hit_at`, but only the ragdoll used them). Now, for 0.04 s in and about 0.25 s
+  out (`SoldierModel.flinch_curve`), the chest is knocked back along the bullet (`FLINCH_BEND`), turned
+  away from it (`FLINCH_TWIST`), and the head thrown with it (`FLINCH_HEAD`); not lying down.
+  Presentation only, from what each client sees.
+- `aim_pitch_preview.gd` gained `hit`. `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `240 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_hit_flinch.png` (the peak of the jerk; in play it lasts a quarter second).
