@@ -8577,3 +8577,16 @@ Waiting on the owner:
   whether moving or still (it was only from a walking pace up).
 - Evidence: unit `241 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/crouch_aim_still_before_after.png`.
+
+## 2026-11-02 — Third person: a body standing still breathes; crouched reload and heal checked
+
+- Checked crouched reload and heal (`action_preview.gd reload crouch`, `heal crouch`): the hands go to
+  the lowered pouch and chest and the rifle down and back. In the crouched heal the stock shows above the
+  shoulder at the back; left for now.
+- Standing still, the weapon in the hands did not move at all (`gait_preview.gd` at 0 m/s: the rifle's
+  height the same to the millimetre in every frame, low or aimed). Now it breathes with the chest
+  (`SoldierModel.idle_breath`): ±5 mm up and down and 0.012 rad at the muzzle, 15 breaths a minute, with
+  a slower drift across; half that aimed; each body on its own phase; gone as the steps take over.
+  Measured in the preview: the rifle's height 1.172–1.177 m over 0.6 s.
+- Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Chart `docs/shots/tp_idle_breath.png` (from the formula).

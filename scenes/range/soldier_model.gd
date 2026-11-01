@@ -446,6 +446,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.y += PORT_ROT.y * k
 			_aim_pivot.position += PORT_OFFSET * k
 		_aim_pivot.rotation.x += kick_rot
+		# Standing still: breathing (gone as the steps take over).
+		var still := (1.0 - smoothstep(0.1, 0.6, speed)) * (0.0 if lying else 1.0)
+		if still > 0.0:
+			var br := idle_breath(Time.get_ticks_msec() / 1000.0, _breath_phase, _raised_seen) * still
+			_aim_pivot.position += Vector3(br.z, br.x, 0.0)
+			_aim_pivot.rotation.x += br.y
 		# Just switched weapons: the new one comes up from the side (a long gun) or the hip
 		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
 		if draw > 0.0:
@@ -674,6 +680,24 @@ var _shell_down := 0.0
 ## it fired with nothing moving at all.
 var kick_back := 0.0
 var kick_rot := 0.0
+## Standing still, the weapon breathes with the chest (it hung in the air dead still, a statue):
+## up and down BREATH_RISE m and its muzzle BREATH_PITCH rad at BREATH_RATE breaths a second, with a
+## slower drift across, half of it when aimed; each body on its own phase.
+const BREATH_RATE := 0.25
+const BREATH_RISE := 0.005
+const BREATH_PITCH := 0.012
+const BREATH_DRIFT := 0.004
+var _breath_phase := randf() * TAU
+
+
+## The breath's (rise m, pitch rad, drift m) at `t` seconds on `phase`, `aimed` 0..1.
+static func idle_breath(t: float, phase: float, aimed: float) -> Vector3:
+	var k := lerpf(1.0, 0.5, clampf(aimed, 0.0, 1.0))
+	var b := sin(t * TAU * BREATH_RATE + phase)
+	var d := sin(t * TAU * BREATH_RATE * 0.37 + phase * 1.7)
+	return Vector3(b * BREATH_RISE, b * BREATH_PITCH, d * BREATH_DRIFT) * k
+
+
 ## Switching weapons: 1 the moment the switch starts, 0 once the new one is up (set by the body).
 var draw := 0.0
 const DRAW_DIP := 1.0

@@ -69,3 +69,16 @@ func test_own_view_snaps_with_the_hit() -> void:
 	check(round_.x > graze.x * 2.0, "a heavy hit snaps the head harder than a graze (%.1f vs %.1f)" % [round_.x, graze.x])
 	var from_left: Vector2 = nr.hurt_punch(25.0, Vector3(1, 0, 0))
 	check(from_left.y < 0.0, "shot from the left, the head turns right, away from it")
+
+
+func test_a_still_body_breathes() -> void:
+	var lo := 0.0
+	var hi := 0.0
+	var t := 0.0
+	while t < 8.0:
+		var b := SoldierModel.idle_breath(t, 0.0, 0.0)
+		lo = minf(lo, b.x)
+		hi = maxf(hi, b.x)
+		t += 0.05
+	check(hi - lo > 0.008, "standing still the weapon rises and falls with the breath (%.1f mm)" % ((hi - lo) * 1000.0))
+	check(SoldierModel.idle_breath(1.0, 0.0, 1.0).length() < SoldierModel.idle_breath(1.0, 0.0, 0.0).length(), "aimed, steadier")
