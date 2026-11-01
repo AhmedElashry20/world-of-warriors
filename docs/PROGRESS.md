@@ -8156,3 +8156,15 @@ Waiting on the owner:
   slid back to the receiver. Shot `docs/shots/long_gun_left_hand_before_after.png` (before above,
   after below).
 - **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — Other soldiers: the rifle rides the body (not nailed in the air)
+
+- **Seen:** `tools/gait_preview.gd` (a soldier running in place at 3.6 m/s, eight moments, the
+  rifle's and the chest's heights printed): the chest rose and fell 1.27 to 1.31 m with each step;
+  the rifle stayed at 1.169 m every frame. The arms and the rifle floated still in front of a
+  bouncing body: the "robot" the owner saw.
+- **Now (SoldierModel._body_carry):** the aim pivot follows the chest bone's movement about its own
+  average over 0.8 s (90% of it; the average takes in a clip's lean and the crouch, which the pivot
+  already has), and the rifle rolls a little with the chest's sway. Measured: the rifle now goes
+  1.143 to 1.194 m with the steps. Lying down, none.
+- **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`.

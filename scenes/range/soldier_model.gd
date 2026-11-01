@@ -388,7 +388,36 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
 		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
 		_aim_pivot.position = shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
+		var carry := _body_carry(0.0 if lying else 1.0)
+		_aim_pivot.position += carry
 		_apply_action()
+		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
+		_aim_pivot.rotation.z += -carry.x * BODY_ROLL
+
+
+## The rifle and the arms on it ride the body (the owner, Nov 1: "natural, not like a robot"): the
+## legs' clips move the chest up and down and side to side with each step, and the rifle stayed
+## nailed in the air in front of it. Now the pivot follows the chest's movement about its own
+## average (BODY_FOLLOW of it; the average, over BODY_AVERAGE seconds, takes in a clip's lean
+## and a crouch, which the pivot's own height already has), and rolls a little with the sway.
+const BODY_FOLLOW := 0.9
+const BODY_AVERAGE := 0.8
+const BODY_ROLL := 2.2
+var _chest_bone := -2
+var _chest_mean := Vector3.INF
+func _body_carry(weight: float) -> Vector3:
+	if skeleton == null:
+		return Vector3.ZERO
+	if _chest_bone == -2:
+		_chest_bone = skeleton.find_bone("Bip01 Spine2")
+	if _chest_bone < 0 or not skeleton.is_inside_tree():
+		return Vector3.ZERO
+	var at := to_local(skeleton.global_transform * skeleton.get_bone_global_pose(_chest_bone).origin)
+	var dt := get_process_delta_time() if is_inside_tree() else 1.0 / 60.0
+	if _chest_mean == Vector3.INF:
+		_chest_mean = at
+	_chest_mean = _chest_mean.lerp(at, 1.0 - exp(-dt / BODY_AVERAGE))
+	return (at - _chest_mean) * BODY_FOLLOW * weight
 
 
 ## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
