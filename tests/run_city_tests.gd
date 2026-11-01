@@ -23,7 +23,10 @@ func _run() -> void:
 		check(false, "city_map.gd compiles")
 		_finish()
 		return
+	var only := OS.get_environment("WOW_CITY")
 	for name: String in city_script.CITIES:
+		if only != "" and name != only:
+			continue
 		if (city_script.load_data(name) as Dictionary).is_empty():
 			continue
 		var c: Node3D = city_script.new()
@@ -190,6 +193,26 @@ func _run() -> void:
 				climber.simulate(f, DT)
 			var top: float = s0["top"]
 			check(climber.global_position.y > top - 0.3, "%s: a player walks up a house's stair to the floor above (%d houses with one, ended %.2f m up, floor at %.1f m)" % [name, c.upper_floors, climber.global_position.y, top])
+			# Steps up there are heard muffled from the room below (through the floor), and plainly
+			# from beside them on the same floor.
+			var upf: Vector3 = climber.global_position
+			var below := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(upf.x, top - 0.2, upf.z), Vector3(upf.x, -1.0, upf.z), 1))
+			if not below.is_empty() and (below["position"] as Vector3).y < 0.5:
+				var ear_below := Vector3(upf.x, (below["position"] as Vector3).y + 1.6, upf.z)
+				# (Beside: 1.5 m off on the same floor, the first way round with the room open to it.)
+				var eye := upf + Vector3(0, 1.6, 0)
+				var ear_beside := eye
+				for k in 8:
+					var to := eye + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.5
+					if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, to, 1)).is_empty():
+						ear_beside = to
+						break
+				var from_below: bool = RangeFx.occluded(space, ear_below, upf)
+				var from_beside: bool = RangeFx.occluded(space, ear_beside, upf)
+				check(from_below and not from_beside,
+					"%s: steps on the upper floor are muffled from the room below (%s), not from beside them (%s; at %s, ear below %s, beside %s)" % [name, from_below, from_beside, upf, ear_below, ear_beside])
+			else:
+				print("  note  %s: no open room under the stair's top" % name)
 			climber.queue_free()
 		# A flight up to the roof: a player starting on its first step, on the upper floor, ends on
 		# the roof.

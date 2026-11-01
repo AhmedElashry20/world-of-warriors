@@ -1,0 +1,9 @@
+{
+  "_doc": "Life mode's caravan escorts (the Unreal project's Content/Data/Escorts.csv is made from this by unreal/Tools/make_data.py; the rules are Wow::Escort::Def). route: an AWowCaravanRoute's name in the level; speed m/s; health: the caravan's; waves of raiders_per_wave raiders (bots) evenly along the way; a raider within raid_range m harms it raid_damage_per_sec; the escort keeps within leash m or the job is lost after leash_seconds. Starting values, to tune once played.",
+  "escorts": [
+    {"id": "camp_to_oasis", "route": "camp_oasis", "pay": 400, "xp": 150, "speed": 1.6, "health": 400, "waves": 2, "raiders_per_wave": 3,
+     "raid_range": 6, "raid_damage_per_sec": 4, "leash": 35, "leash_seconds": 45},
+    {"id": "village_to_camp", "route": "village_camp", "pay": 300, "xp": 120, "speed": 1.8, "health": 350, "waves": 1, "raiders_per_wave": 4,
+     "raid_range": 6, "raid_damage_per_sec": 4, "leash": 35, "leash_seconds": 45}
+  ]
+}

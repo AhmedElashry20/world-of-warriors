@@ -1,0 +1,148 @@
+// Character movement with the rules' speeds (Wow::Movement::WishSpeed): walk, run, sprint (only
+// mostly forward, not while firing or aiming), crouch, prone, slowed while aiming and by the
+// body's state (fatigue, injury, age, load: the server's speed factor, replicated). Sprint, walk
+// and prone travel in the saved moves' flags, so the owning client predicts them and the server
+// replays them (Unreal's server-authoritative movement with client prediction).
+// The combat operation's drop (the rules' Wow::Drop: the plane, the free fall, the parachute) is a
+// custom movement mode, predicted and replayed the same way; its sub-mode is the drop's phase.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Rules/WowDrop.h"
+#include "Rules/WowWeather.h"
+
+#include <string>
+
+#include "WowMovementComponent.generated.h"
+
+class APhysicsVolume;
+
+// A move as sent to the server, with the calendar time the owner made it at (the wind and the
+// weather in its going), so the server simulates the same air the owner predicted.
+struct FWowNetworkMoveData : public FCharacterNetworkMoveData
+{
+	double AirTime = 0.0;
+
+	virtual void ClientFillNetworkMoveData(const FSavedMove_Character& ClientMove, ENetworkMoveType MoveType) override;
+	virtual bool Serialize(UCharacterMovementComponent& CharacterMovement, FArchive& Ar, UPackageMap* PackageMap, ENetworkMoveType MoveType) override;
+};
+
+struct FWowNetworkMoveDataContainer : public FCharacterNetworkMoveDataContainer
+{
+	FWowNetworkMoveDataContainer();
+	FWowNetworkMoveData Moves[3];
+};
+
+UCLASS()
+class WORLDOFWARRIORS_API UWowMovementComponent : public UCharacterMovementComponent
+{
+	GENERATED_BODY()
+
+public:
+	UWowMovementComponent();
+
+	// Held by the owner's input each frame (and replayed from the saved moves on the server).
+	uint8 bWantsToSprint : 1;
+	uint8 bWantsToWalk : 1;
+	uint8 bWantsToProne : 1;
+	// Aiming down sights slows the walk (the held weapon's factor). In the saved moves too, so the
+	// server simulates the same speed as the client and does not correct it.
+	uint8 bWantsToAim : 1;
+
+	virtual float GetMaxSpeed() const override;
+	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
+	virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
+
+	// Whether the sprint the owner asks for is allowed now (mostly forward, standing).
+	bool CanSprintNow() const;
+
+	// The ground and the wind for the move now (Wow::GoingFor: surface, slope, wind): the factor on
+	// the gait's speed and the effort (the server's vitals tire the body by it). Standing, in the
+	// air, swimming: easy going. The owner predicts it and the server replays it from the same
+	// ground and the same clock-made wind.
+	Wow::Going CurrentGoing() const;
+	// The calendar time the air of the move being simulated is taken at: the owner's clock when it
+	// made the move (sent with it, replayed from the saved move; the server holds it to within
+	// AirBehind .. AirAhead of its own clock), else the clock now (a bot, the host's own body).
+	double AirClock() const;
+	double AirTime = 0.0;
+	static constexpr double AirBehind = 1.0;
+	static constexpr double AirAhead = 0.5;
+
+	// The rules' name of the ground under the feet (its physical material's surface type, by the
+	// names in DefaultEngine.ini; "water" wading; "road", neutral, with no material or one the rules
+	// give no going).
+	const std::string& GroundSurface() const;
+
+	// The drop's phase (Ground when not in it).
+	Wow::Drop::Phase DropPhase() const;
+	// Server: aboard the plane at `At`, carried at `PlaneVelocity` (cm/s) until Jump.
+	void StartDrop(const FVector& At, const FVector& PlaneVelocity);
+	// Server: out of the plane now (the far edge of the area; a bot's jump point).
+	void LeavePlane(const FVector& PlaneVelocity);
+	// Metres down to whatever is under the feet (up to 2 km).
+	double HeightOverGround() const;
+
+	// In water deeper than the rules' SwimDepth over the feet (a Water physics volume's surface less
+	// the ground under the body): only then does it swim. Shallower water is walked through.
+	virtual bool IsInWater() const override;
+	virtual void PhysicsVolumeChanged(class APhysicsVolume* NewVolume) override;
+	// Metres of water over the ground under the body (0: none).
+	double WaterDepth() const;
+	double WaterDepthIn(const class APhysicsVolume* Volume) const;
+
+private:
+	// The last depth read and where (the engine asks often in a tick; a replay asks elsewhere).
+	mutable FVector DepthAt = FVector(TNumericLimits<double>::Max());
+	mutable double DepthCached = 0.0;
+	mutable TWeakObjectPtr<const APhysicsVolume> DepthVolume;
+	FWowNetworkMoveDataContainer MoveDataContainer;
+	// The last ground read and where (read again anywhere else: the ground is a matter of the
+	// place alone, so the owner and the server read the same at the same place).
+	mutable FVector SurfaceAt = FVector(TNumericLimits<double>::Max());
+	mutable std::string SurfaceCached = "road";
+
+public:
+
+	// The look's pitch of the move being replayed on the owner after a correction (the saved
+	// move's; the live control rotation is the newest frame's).
+	float ReplayPitch = 0.f;
+
+protected:
+	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
+	virtual void MoveAutonomous(float ClientTimeStamp, float DeltaTime, uint8 CompressedFlags, const FVector& NewAccel) override;
+	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
+
+private:
+	// Jump as this move had it: latched before the engine clears the jump input (which it does
+	// before the physics runs), so the drop sees it on the owner, in replays and on the server.
+	bool bDropJump = false;
+};
+
+class FSavedMove_Wow : public FSavedMove_Character
+{
+public:
+	typedef FSavedMove_Character Super;
+
+	uint8 bSavedWantsToSprint : 1;
+	uint8 bSavedWantsToWalk : 1;
+	uint8 bSavedWantsToProne : 1;
+	uint8 bSavedWantsToAim : 1;
+	double SavedAirTime = 0.0;
+
+	virtual void Clear() override;
+	virtual uint8 GetCompressedFlags() const override;
+	virtual bool CanCombineWith(const FSavedMovePtr& NewMove, ACharacter* InCharacter, float MaxDelta) const override;
+	virtual void SetMoveFor(ACharacter* C, float InDeltaTime, FVector const& NewAccel, FNetworkPredictionData_Client_Character& ClientData) override;
+	virtual void PrepMoveFor(ACharacter* C) override;
+};
+
+class FNetworkPredictionData_Client_Wow : public FNetworkPredictionData_Client_Character
+{
+public:
+	typedef FNetworkPredictionData_Client_Character Super;
+
+	explicit FNetworkPredictionData_Client_Wow(const UCharacterMovementComponent& ClientMovement) : Super(ClientMovement) {}
+	virtual FSavedMovePtr AllocateNewMove() override;
+};

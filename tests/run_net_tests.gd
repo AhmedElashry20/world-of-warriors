@@ -26,6 +26,7 @@ var _grenade_ticks_a := 0
 var _smoke_a := false
 var _flash_a := false
 var _use_ticks_a := 0
+var _boost_ticks_a := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
 
@@ -52,6 +53,8 @@ func _run() -> void:
 	if not joined:
 		_finish()
 		return
+	# (Wounds do not bleed in these checks, which count health exactly; _bleed_checks turns it on.)
+	_server.cfg.bleed_from = INF
 	await _seconds(0.5)
 	await _voice_checks()
 	var a0: Vector3 = _server.players[_id(_a)].global_position
@@ -97,6 +100,10 @@ func _run() -> void:
 	await _combat_checks()
 	await _bullet_checks()
 
+	await _fall_checks()
+	await _pills_checks()
+	await _bleed_checks()
+
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
 	_a._rpc_input.rpc_id(1, [["x"], null, [1, 2]])
@@ -119,6 +126,102 @@ func _run() -> void:
 	var gone := await _wait_until(func() -> bool: return _server.players.size() == 1 and _a.players.size() == 1, 3.0)
 	check(gone, "a client that leaves disappears from the server and the other client")
 	_finish()
+
+
+## Bleeding (Wow::Wounds's numbers): a 20-point hit on the body opens a wound that bleeds 0.25 a
+## second (the server's); A's own client knows it is bleeding; a bandage used stops it.
+func _bleed_checks() -> void:
+	_server.cfg.bleed_from = BalanceConfig.new().bleed_from
+	var sa: Node3D = _server.players[_id(_a)]
+	sa.hp = 100.0
+	sa.armor = 0.0
+	sa.bleed_rate = 0.0
+	_server._damage(_id(_b), null, sa, 20.0, false, "rifle")
+	check(is_equal_approx(sa.bleed_rate, 0.25), "a 20-point hit on the body bleeds 0.25 a second (%.2f)" % sa.bleed_rate)
+	var hp0: float = sa.hp
+	await _seconds(2.0)
+	var lost: float = hp0 - sa.hp
+	check(lost > 0.3 and lost < 0.8, "2 s later about 0.5 more is lost (%.2f)" % lost)
+	var known := await _wait_until(func() -> bool: return float(_a.local_player.bleed_rate) > 0.0, 2.0)
+	check(known, "A's client knows it is bleeding (the note on its screen)")
+	sa.loadout.bandages = 1
+	sa.loadout.heal_left = 0.01
+	sa.loadout.heal_kind = "bandage"
+	var bound := await _wait_until(func() -> bool: return sa.bleed_rate == 0.0, 2.0)
+	check(bound, "a bandage used stops it")
+	sa.hp = 100.0
+	# A hard hit on the arm: the aim shakes (the cone 1.3 times as wide) until a kit; A knows it.
+	_server._damage(_id(_b), null, sa, 20.0, false, "rifle", false, true)
+	check(sa.arm_wound, "a 20-point hit on the arm hurts it")
+	var shaky := await _wait_until(func() -> bool: return bool(_a.local_player.arm_wound) and is_equal_approx(float(_a.local_player.loadout.aim_factor), 1.3), 2.0)
+	check(shaky, "A's own aim shakes (its client's cone 1.3 times as wide)")
+	sa.arm_wound = false
+	sa.bleed_rate = 0.0
+	sa.hp = 100.0
+	_server.cfg.bleed_from = INF
+
+
+## Pills (the owner: "boosters he takes any time"): A presses BOOST with a bottle carried; the server
+## gives the energy when they are swallowed, A's own client holds it, and B sees A taking them (the
+## arms' "pills") and hears the bottle (its own 3D sound).
+func _pills_checks() -> void:
+	var sa: Node3D = _server.players[_id(_a)]
+	sa.loadout.pills = 1
+	sa.loadout.boost = 0.0
+	var a_on_b: Node3D = _b.players.get(_id(_a))
+	var heard_before := int(_b._fx.played.get("pills_shake", 0)) if _b._fx else 0
+	var seen := [false]
+	_boost_ticks_a = 20
+	var took := await _wait_until(func() -> bool:
+		if a_on_b and a_on_b.loadout.heal_kind == "pills" and a_on_b.call("_arm_action") == "pills":
+			seen[0] = true
+		return sa.loadout.boost > 0.0, 5.0)
+	check(took and sa.loadout.pills == 0 and absf(sa.loadout.boost - 40.0) < 1.0, "BOOST: the pills are swallowed, energy %.0f on the server" % sa.loadout.boost)
+	check(seen[0], "B sees A taking them (its arms)")
+	if _b._fx:
+		check(int(_b._fx.played.get("pills_shake", 0)) > heard_before, "B hears the bottle")
+	var held := await _wait_until(func() -> bool: return float(_a.local_player.loadout.boost) > 30.0, 2.0)
+	check(held, "A's own client holds the energy")
+	sa.loadout.boost = 0.0
+
+
+## A hard landing hurts (BalanceConfig.fall_damage, the Unreal rules' numbers): A dropped from 10 m
+## on the server lands at about 14 m/s and loses (v - 8) x 12 health, past any armour; a drop of 2 m
+## costs nothing; A's own client sees its health go down.
+func _fall_checks() -> void:
+	# (Untyped: NetPlayer named here would compile before the autoloads. 100: its MAX_HP.)
+	var cfg := BalanceConfig.new()
+	var full := 100.0
+	var sa: Node3D = _server.players[_id(_a)]
+	sa.hp = full
+	sa.armor = 100.0
+	var ground: Vector3 = sa.global_position
+	sa.global_position = ground + Vector3(0, 2.0, 0)
+	sa.velocity = Vector3.ZERO
+	await _wait_until(func() -> bool: return sa.grounded and sa.global_position.y < ground.y + 0.3, 3.0)
+	await _seconds(0.2)
+	check(sa.hp == full, "a 2 m drop costs nothing (%.0f)" % sa.hp)
+	var hits := [0.0]
+	sa.global_position = ground + Vector3(0, 10.0, 0)
+	sa.velocity = Vector3.ZERO
+	sa.grounded = false
+	await _wait_until(func() -> bool:
+		if sa.landed_at > 0.0:
+			hits[0] = sa.landed_at
+		return sa.grounded and sa.global_position.y < ground.y + 0.3, 4.0)
+	await _seconds(0.1)
+	var want: float = (float(hits[0]) - cfg.fall_safe_speed) * cfg.fall_damage_per_mps
+	print("  a 10 m drop landed at %.1f m/s: %.1f health lost (want %.1f)" % [hits[0], full - sa.hp, want])
+	check(hits[0] > 12.0 and absf((full - sa.hp) - want) < 0.5 and sa.armor == 100.0, "a 10 m drop hurts by the landing's speed, past the vest (%.0f left, vest %.0f)" % [sa.hp, sa.armor])
+	var seen := await _wait_until(func() -> bool: return absf(float(_a.local_player.hp) - sa.hp) < 0.5, 2.0)
+	check(seen, "A sees its own health go down")
+	# Past 10 m/s the leg breaks (Wow::Wounds::Fall): a limp, slower, until a kit mends it.
+	check(sa.leg_wound and sa.limping(), "landing at 14 m/s breaks the leg")
+	var leg_seen := await _wait_until(func() -> bool: return bool(_a.local_player.leg_wound), 2.0)
+	check(leg_seen, "A knows its leg is hurt (the note on its screen)")
+	sa.leg_wound = false
+	sa.hp = full
+	sa.armor = 0.0
 
 
 ## A weapon whose bullet flies (the DMR): fired by the server along a clear 60 m lane at B standing
@@ -146,6 +249,9 @@ func _bullet_checks() -> void:
 	slow.bullet_speed = 100.0
 	held.data = slow
 	_move_b = Vector2.ZERO
+	# (B may still be down from the combat checks before: back up first, or it reads 0 and is hit
+	# only after its respawn, seconds late; seen in 2 runs of 6.)
+	await _wait_until(func() -> bool: return sb.alive, 8.0)
 	sa.global_position = ground.call(lane, 45.0)
 	sb.global_position = ground.call(lane, -15.0)
 	sb.hp = sb.MAX_HP
@@ -551,6 +657,9 @@ func _bot_a() -> NetInput:
 	if _use_ticks_a > 0:
 		f.buttons |= NetInput.USE
 		_use_ticks_a -= 1
+	if _boost_ticks_a > 0:
+		f.buttons |= NetInput.BOOST
+		_boost_ticks_a -= 1
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1

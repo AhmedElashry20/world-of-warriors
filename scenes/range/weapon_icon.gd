@@ -40,6 +40,16 @@ const SHAPES := {
 		[Vector2(0.44, 0.16), Vector2(0.56, 0.16), Vector2(0.56, 0.3), Vector2(0.44, 0.3)],
 		[Vector2(0.56, 0.18), Vector2(0.78, 0.26), Vector2(0.76, 0.32), Vector2(0.56, 0.26)],
 	],
+	# Bleeding out from a wound: a drop.
+	"bleeding": [
+		[Vector2(0.5, 0.08), Vector2(0.66, 0.4), Vector2(0.72, 0.6), Vector2(0.66, 0.78), Vector2(0.5, 0.88), Vector2(0.34, 0.78), Vector2(0.28, 0.6), Vector2(0.34, 0.4)],
+	],
+	# A fall (a jump off a roof): a ledge and an arrow down from it.
+	"fall": [
+		[Vector2(0.06, 0.16), Vector2(0.46, 0.16), Vector2(0.46, 0.28), Vector2(0.06, 0.28)],
+		[Vector2(0.6, 0.12), Vector2(0.72, 0.12), Vector2(0.72, 0.58), Vector2(0.84, 0.58), Vector2(0.66, 0.88), Vector2(0.48, 0.58), Vector2(0.6, 0.58)],
+		[Vector2(0.06, 0.88), Vector2(0.94, 0.88), Vector2(0.94, 0.94), Vector2(0.06, 0.94)],
+	],
 	"mortar": [
 		# A shell, nose to the right, with fins.
 		[Vector2(0.18, 0.4), Vector2(0.7, 0.36), Vector2(0.88, 0.5), Vector2(0.7, 0.64), Vector2(0.18, 0.6)],
@@ -59,6 +69,23 @@ static func has(id: String) -> bool:
 
 ## Draws `id` filling `rect` on `canvas`, mirrored (muzzle to the left) when `flip`; nothing for
 ## an unknown id.
+## The weapon's picture (assets/ui/weapons/<id>.png: our own models photographed side-on,
+## tools/weapon_icons.gd), fitted into `rect` keeping its shape; `alpha` fades it (a slot not held).
+## False when there is no picture for `id` (then `draw` gives the silhouette).
+static var _pictures := {}
+static func draw_picture(canvas: CanvasItem, id: String, rect: Rect2, alpha := 1.0) -> bool:
+	if not _pictures.has(id):
+		var path := "res://assets/ui/weapons/%s.png" % id
+		_pictures[id] = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = _pictures[id]
+	if tex == null:
+		return false
+	var k := minf(rect.size.x / tex.get_width(), rect.size.y / tex.get_height())
+	var sz := Vector2(tex.get_width(), tex.get_height()) * k
+	canvas.draw_texture_rect(tex, Rect2(rect.get_center() - sz * 0.5, sz), false, Color(1, 1, 1, alpha))
+	return true
+
+
 static func draw(canvas: CanvasItem, id: String, rect: Rect2, color: Color, flip := false) -> void:
 	for poly: Array in SHAPES.get(id, []):
 		var pts := PackedVector2Array()

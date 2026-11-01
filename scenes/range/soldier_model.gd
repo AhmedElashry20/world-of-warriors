@@ -44,6 +44,10 @@ const CIVILIAN := {
 ## Actions a townsperson can be doing (sent by the server as an index into this list).
 const ACTIONS := ["move", "look", "wait", "talk", "listen", "shop", "sit"]
 ## Ground speed (m/s) at which each clip plays at its natural rate.
+## What the walk, run and sprint were taken to travel (m/s) when a clip's own could not be measured.
+## Measured (the root's travel over the loop, `_strip_root_motion`), the default soldier's are
+## 1.01, 2.88 and 5.83: with these fixed numbers the feet slid by a quarter walking and a fifth
+## running (`gait_speeds`).
 const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
 ## The hold, in the model's space (metres, facing -Z): stock at the right shoulder, right hand on
 ## the grip, left hand on the handguard.
@@ -63,6 +67,8 @@ const PISTOL_LEFT_HAND := Vector3(-0.04, -0.09, 0.09)
 static var _libraries := {}
 
 var _walk_speed := 1.3
+## The armed body's walk, run and sprint speeds (gait_speeds of its own clips).
+var _gait := [1.4, 3.6, 6.0]
 var _run_speed := 3.6
 var _action := "move"
 
@@ -112,6 +118,8 @@ var _arm_amount := 0.0
 var _crouch_seen := 0.0
 ## A grenade in the right hand while it is cooked (it leaves the hand on the throw).
 var _hand_grenade: Node3D
+var _hand_syringe: Node3D
+var _hand_pills: Node3D
 var _ik: TwoBoneIK3D
 ## Walking crouched: the body lowered over the walk and the legs bent to keep the feet stepping
 ## (CrouchStep, then the legs' IK), built on the first crouched step.
@@ -145,6 +153,7 @@ func _ready() -> void:
 		mi.visibility_range_end = get_meta("far", 0.0)
 	_player = avatar.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("soldier", _load_library(female))
+	_gait = gait_speeds(_load_library(female))
 	if armed:
 		_build_tree()
 	else:
@@ -203,10 +212,33 @@ func _wear_nimr(avatar: Node3D) -> void:
 
 
 ## Puts on the camo of `t` (0 or 1), or the avatar's own (-1).
+## The kit worn by level (NimrModel.set_kit): helmet and vest 0 none .. 3, the backpack 0 none ..
+## 3 (its size). -1 for each: his full kit as he was drawn (the matches that hand out no gear).
+var _kit := [-1, -1, -1]
+
+
+func set_kit(helmet: int, vest: int, pack: int) -> void:
+	if _kit == [helmet, vest, pack]:
+		return
+	_kit = [helmet, vest, pack]
+	if nimr == null:
+		return
+	if helmet < 0:
+		NimrModel.set_team(nimr, team)
+	else:
+		NimrModel.set_kit(nimr, team, helmet, vest)
+	for piece: Node3D in nimr.find_children("backpack", "Node3D", true, false):
+		piece.visible = pack != 0
+		# (A bigger pack for each level: about 0.5, 0.6 and 0.72 m.)
+		piece.scale = Vector3.ONE * ({1: 0.82, 2: 1.0, 3: 1.2}.get(pack, 1.0) as float)
+
+
 func set_team(t: int) -> void:
 	team = t
 	if nimr:
 		NimrModel.set_team(nimr, t)
+		if _kit[0] >= 0:
+			NimrModel.set_kit(nimr, t, _kit[0], _kit[1])
 	for part in _uniform:
 		for mat: StandardMaterial3D in _uniform[part]:
 			mat.albedo_texture = _albedo(part)
@@ -329,7 +361,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
 	_prone_crawl(lying, speed)
-	var g := gait(0.0 if lying else speed, [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]])
+	var g := gait(0.0 if lying else speed, _gait)
 	_tree.set("parameters/move/blend_position", g.x)
 	_tree.set("parameters/rate/scale", g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
@@ -362,7 +394,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 ## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
 ## (the arm come over and forward), "climb" (both hands up on a ledge, the weapon hanging muzzle
 ## down), "heal" (the weapon let down, the right hand winding a bandage round the left forearm
-## held across the chest, as PUBG's), "reload" (`amount` is how far into it: _reload_hands); ""
+## held across the chest, as PUBG's), "inject" (the same arms, the right hand pushing a syringe into
+## the left forearm), "pills" (the weapon let down, the right hand tipping a bottle to the mouth),
+## "reload" (`amount` is how far into it: _reload_hands); ""
 ## holds the weapon. `amount` 0..1 blends the move in.
 func set_action(action: String, amount: float) -> void:
 	_arm = action
@@ -375,6 +409,8 @@ const ACTION_HANDS := {
 	"throw": [Vector3(0.12, 1.45, -0.6), Vector3()],
 	"climb": [Vector3(0.24, 1.98, -0.38), Vector3(-0.24, 1.98, -0.38)],
 	"heal": [Vector3(0.02, 1.32, -0.32), Vector3(-0.1, 1.28, -0.28)],
+	"inject": [Vector3(0.04, 1.36, -0.3), Vector3(-0.1, 1.28, -0.28)],
+	"pills": [Vector3(0.06, 1.6, -0.2), Vector3()],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -402,13 +438,17 @@ func _apply_action() -> void:
 	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:
 		_hand_grenade.visible = _arm == "cook" and _arm_amount > 0.3
+	if _hand_syringe:
+		_hand_syringe.visible = _arm == "inject" and _arm_amount > 0.3
+	if _hand_pills:
+		_hand_pills.visible = _arm == "pills" and _arm_amount > 0.3
 	if _arm == "reload":
 		_reload_hands(_arm_amount)
 		return
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
-	if _arm == "climb" or _arm == "heal":
+	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills":
 		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
 	var placed := action_hands(_arm, _crouch_seen)
 	var right: Vector3 = placed[0]
@@ -416,6 +456,10 @@ func _apply_action() -> void:
 	if _arm == "heal":
 		var turn := TAU * HEAL_WIND_RATE * Time.get_ticks_msec() / 1000.0
 		right += Vector3(0.0, sin(turn), cos(turn)) * HEAL_WIND
+	elif _arm == "inject":
+		# Pushed in and held: a short stab toward the forearm, then still.
+		var stab := minf(fmod(Time.get_ticks_msec() / 1000.0, 5.0), 1.0)
+		right += Vector3(-0.03, -0.05, 0.02) * stab
 	var to_pivot := _aim_pivot.transform.affine_inverse()
 	_right_target.position = _right_rest.lerp(to_pivot * right, _arm_amount)
 	if hands[1] != Vector3():
@@ -627,6 +671,19 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 		lib.add_animation(clip, anim)
 		scene.free()
 	return lib
+
+
+## The walk, run and sprint speeds of a library's clips, as measured when loaded (each clip's meta
+## "speed"), so the feet keep to the ground; CLIP_SPEED's where one is missing or out of order.
+static func gait_speeds(lib: AnimationLibrary) -> Array:
+	var out := []
+	for clip: String in ["walk", "run", "sprint"]:
+		var anim := lib.get_animation(clip) if lib.has_animation(clip) else null
+		var v := float(anim.get_meta("speed", 0.0)) if anim else 0.0
+		out.append(v if v > 0.3 else float(CLIP_SPEED[clip]))
+	if not (out[0] < out[1] and out[1] < out[2]):
+		return [CLIP_SPEED["walk"], CLIP_SPEED["run"], CLIP_SPEED["sprint"]]
+	return out
 
 
 static func _strip_root_motion(anim: Animation) -> void:
@@ -875,6 +932,19 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_hand_grenade.visible = false
 	right_target.add_child(_hand_grenade)
 	GrenadeModel.build_kind(_hand_grenade, "frag").position = Vector3(0.0, 0.075, -0.01)
+	# The syringe (its needle toward the left forearm) and the pills' bottle, in the same fist.
+	_hand_syringe = Node3D.new()
+	_hand_syringe.visible = false
+	right_target.add_child(_hand_syringe)
+	var syr := GearModel.syringe(_hand_syringe)
+	syr.rotation = Vector3(0.0, -1.2, 0.0)
+	syr.position = Vector3(0.0, 0.06, 0.0)
+	_hand_pills = Node3D.new()
+	_hand_pills.visible = false
+	right_target.add_child(_hand_pills)
+	var bottle := GearModel.pills(_hand_pills)
+	bottle.position = Vector3(0.0, 0.03, 0.0)
+	bottle.rotation = Vector3(0.9, 0.0, 0.0)
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.5, 0.85, 0.15)
 	add_child(right_pole)

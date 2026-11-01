@@ -1,0 +1,11 @@
+{
+  "_doc": "Life mode's game animals (the Unreal project's Content/Data/Animals.csv is made from this by unreal/Tools/make_data.py; the rules are Wow::Hunt::AnimalDef). Speeds in m/s, ranges in m, the body in m from the feet. Generic, fictional animals; their look is the art set's. Starting values, to tune once played.",
+  "animals": [
+    {"id": "gazelle", "health": 60, "walk_speed": 1.2, "run_speed": 11, "sense_range": 45, "crouch_sense": 0.55, "prone_sense": 0.3,
+     "hear_shot": 150, "flee_seconds": 8, "roam": 40, "body_height": 0.8, "body_length": 1.1, "body_radius": 0.28,
+     "head_forward": 0.7, "head_height": 1.1, "head_radius": 0.13, "meat_item": "item.meat_raw", "meat": 3, "respawn_seconds": 600},
+    {"id": "goat", "health": 70, "walk_speed": 1.0, "run_speed": 7, "sense_range": 30, "crouch_sense": 0.6, "prone_sense": 0.35,
+     "hear_shot": 120, "flee_seconds": 6, "roam": 30, "body_height": 0.65, "body_length": 1.0, "body_radius": 0.25,
+     "head_forward": 0.6, "head_height": 0.9, "head_radius": 0.12, "meat_item": "item.meat_raw", "meat": 4, "respawn_seconds": 480}
+  ]
+}

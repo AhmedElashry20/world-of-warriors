@@ -2,7 +2,7 @@
 	"id": "m2_cairo_dawn",
 	"title": "story.m2.title",
 	"map": "cairo",
-	"time": "morning",
+	"time": "morning", "xp": 300,
 	"allies_follow": true,
 	"allies": ["story.who.hana", "story.who.rashid"],
 	"briefing": ["story.m2.brief1", "story.m2.brief2", "story.m2.brief3"],

@@ -1,0 +1,753 @@
+#include "Combat/WowWeaponComponent.h"
+
+#include "AI/WowBotController.h"
+#include "Audio/WowSoundSubsystem.h"
+#include "Fx/WowFxSubsystem.h"
+#include "Combat/WowLootSubsystem.h"
+#include "Combat/WowThrowable.h"
+#include "Core/WowConvert.h"
+#include "Data/WowWeaponRow.h"
+#include "Engine/DataTable.h"
+#include "Rules/WowWounds.h"
+#include "Survival/WowAnimal.h"
+#include "World/WowTownsfolk.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Game/WowGameMode.h"
+#include "Game/WowGameState.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
+#include "Net/UnrealNetwork.h"
+#include "Player/WowCharacter.h"
+#include "Player/WowPlayerController.h"
+#include "Survival/WowInteractable.h"
+#include "Survival/WowVitalsComponent.h"
+#include "WorldOfWarriors.h"
+
+UWowWeaponComponent::UWowWeaponComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void UWowWeaponComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(UWowWeaponComponent, State);
+}
+
+AWowCharacter* UWowWeaponComponent::Soldier() const
+{
+	return Cast<AWowCharacter>(GetOwner());
+}
+
+void UWowWeaponComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	// The catalog: rifle first, pistol second (the loadout's slots), then the rest in table order.
+	std::vector<Wow::WeaponData> Catalog;
+	RowNames.Reset();
+	if (WeaponTable)
+	{
+		TArray<FName> Names = WeaponTable->GetRowNames();
+		Names.Remove(FName("rifle"));
+		Names.Remove(FName("pistol"));
+		Names.Insert(FName("pistol"), 0);
+		Names.Insert(FName("rifle"), 0);
+		for (const FName& Name : Names)
+		{
+			if (const FWowWeaponRow* Row = WeaponTable->FindRow<FWowWeaponRow>(Name, TEXT("WowWeaponComponent")))
+			{
+				Catalog.push_back(Row->ToRules(Name));
+				RowNames.Add(Name);
+			}
+		}
+	}
+	if (Catalog.size() < 2)
+	{
+		UE_LOG(LogWow, Warning, TEXT("No weapon table (or no rifle and pistol rows): using the rules' built-in weapons"));
+		Catalog = {Wow::WeaponData::Rifle(), Wow::WeaponData::Pistol(), Wow::WeaponData::Marksman(), Wow::WeaponData::Shotgun()};
+		RowNames = {FName("rifle"), FName("pistol"), FName("dmr"), FName("shotgun")};
+	}
+	Loadout = MakeUnique<Wow::Loadout>(Catalog);
+	PublishState();
+}
+
+float UWowWeaponComponent::AdsMoveFactor() const
+{
+	return Loadout ? static_cast<float>(Loadout->Current().Data.AdsMoveFactor) : 1.f;
+}
+
+float UWowWeaponComponent::AdsAmount() const
+{
+	return Loadout ? static_cast<float>(Loadout->Current().Ads) : 0.f;
+}
+
+FVector2D UWowWeaponComponent::RecoilDegrees() const
+{
+	if (!Loadout)
+	{
+		return FVector2D::ZeroVector;
+	}
+	const Wow::Vec2 R = Loadout->Current().Recoil;
+	return FVector2D(R.X, R.Y);
+}
+
+uint64 UWowWeaponComponent::SeedFor(uint32 Seq) const
+{
+	// The same on the server and the shooter's machine: the player's id and the frame.
+	const AWowCharacter* S = Soldier();
+	const APlayerState* PS = S ? S->GetPlayerState() : nullptr;
+	const uint64 Player = PS ? static_cast<uint64>(static_cast<uint32>(PS->GetPlayerId())) : 0;
+	return Wow::Math::Mix((Player << 32) ^ Seq);
+}
+
+void UWowWeaponComponent::StepInput(const FWowInputFrame& Frame, const Wow::Input& In, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
+{
+	if (!Loadout)
+	{
+		return;
+	}
+	if (GetOwner()->HasAuthority())
+	{
+		StepAuthority(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting);
+		return;
+	}
+	// Prediction: the same rules with the same frame and seed, to show the shots at once.
+	const AWowCharacter* S = Soldier();
+	const double Run = S ? S->Rules().RunSpeed : 3.8;
+	Loadout->AimFactor = S && S->GetVitals() ? S->GetVitals()->AimFactor() : 1.0;
+	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, Run, SeedFor(In.Seq));
+	LocalShots += static_cast<uint32>(Out.Fired);
+	HandlingSounds(Out);
+	if (!Out.Shots.empty() && S)
+	{
+		const FVector Eye = S->EyeLocation();
+		TArray<FVector> Ends;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShotPredicted), true, S);
+		const FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+		const Wow::WeaponData& Held = Loadout->Current().Data;
+		for (const Wow::ShotDir& Shot : Out.Shots)
+		{
+			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
+			// As far as the static world lets it go along the bullet's own way (the server's way, the
+			// same clock-made wind): the shooter sees his own holes and dust at once. Soldiers are the
+			// server's to say.
+			const TArray<FVector> Way = BulletWay(Eye, Dir, In.ViewTick, Held);
+			FVector End = Way.Num() > 0 ? Way.Last() : Eye;
+			FHitResult Wall;
+			for (int32 Seg = 0; Seg + 1 < Way.Num(); ++Seg)
+			{
+				if (GetWorld()->LineTraceSingleByObjectType(Wall, Way[Seg], Way[Seg + 1], Statics, Params))
+				{
+					End = Wall.ImpactPoint;
+					break;
+				}
+			}
+			OnShot.Broadcast(Eye, End);
+			Ends.Add(End);
+		}
+		SoundVolley(Eye, Ends, Loadout->Current().Data);
+	}
+	ServerInput(Frame);
+}
+
+void UWowWeaponComponent::Strike(double Yaw)
+{
+	AWowCharacter* S = Soldier();
+	UWowVitalsComponent* V = S ? S->GetVitals() : nullptr;
+	if (!S || !V)
+	{
+		return;
+	}
+	const Wow::Balance& B = S->Rules();
+	if (!V->SpendStrike(B.FistStamina, B.FistFatigue))
+	{
+		Fists.Refused(B);
+		return;
+	}
+	// Who is there: soldiers it may hurt, and the game animals.
+	const Wow::Vec3 Feet = S->CurrentPose().Feet;
+	std::vector<Wow::Vec3> At;
+	TArray<AActor*> Who;
+	AWowGameMode* Mode = GetWorld()->GetAuthGameMode<AWowGameMode>();
+	for (TActorIterator<AWowCharacter> It(GetWorld()); It; ++It)
+	{
+		AWowCharacter* Other = *It;
+		if (Other == S || !Other->IsAlive() || Other->DropPhase() == Wow::Drop::Phase::Plane
+			|| (Mode && !Mode->CanDamage(S->GetController(), Other->GetController())))
+		{
+			continue;
+		}
+		At.push_back(Other->CurrentPose().Feet);
+		Who.Add(Other);
+	}
+	for (TActorIterator<AWowAnimal> It(GetWorld()); It; ++It)
+	{
+		AWowAnimal* A = *It;
+		Wow::Vec3 F;
+		double AYaw = 0.0;
+		if (A->IsAlive() && A->SampleAt(GetWorld()->GetTimeSeconds() * AWowCharacter::PoseRate, F, AYaw))
+		{
+			At.push_back(F);
+			Who.Add(A);
+		}
+	}
+	// Nothing through a wall, a door or a tent's side: the nearest with a clear line from the eyes.
+	const FVector Eye = S->EyeLocation();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowStrike), false, S);
+	for (int32 I = 0; I < Who.Num(); ++I)
+	{
+		Params.AddIgnoredActor(Who[I]);
+	}
+	int Hit = -1;
+	std::vector<Wow::Vec3> Left = At;
+	while (true)
+	{
+		const int Next = Wow::Melee::Pick(Feet, Yaw, Left, B);
+		if (Next < 0)
+		{
+			break;
+		}
+		FHitResult Wall;
+		const FVector Chest = Who[Next]->GetActorLocation();
+		if (!GetWorld()->LineTraceSingleByObjectType(Wall, Eye, Chest, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), Params))
+		{
+			Hit = Next;
+			break;
+		}
+		Left[static_cast<size_t>(Next)] = Wow::Vec3{1e9, 1e9, 1e9};  // behind cover: the next one
+	}
+	if (Hit < 0)
+	{
+		return;
+	}
+	const double Damage = Wow::Melee::Damage(V->GetSheet(), B);
+	// Asked before the blow lands (a killing blow trains too).
+	const bool bTrains = Mode && Mode->IsTrainingTarget(S->GetController(), Who[Hit]);
+	bool bKilled = false;
+	if (AWowCharacter* Other = Cast<AWowCharacter>(Who[Hit]))
+	{
+		if (UWowVitalsComponent* Its = Other->GetVitals())
+		{
+			bKilled = Its->ApplyDamage(static_cast<float>(Damage), false, true, S->GetController(), FName(TEXT("fists")));
+		}
+	}
+	else if (AWowAnimal* A = Cast<AWowAnimal>(Who[Hit]))
+	{
+		bKilled = A->Hurt(static_cast<float>(Damage), S->GetActorLocation(), S->GetController());
+	}
+	// A blow that landed on an enemy or on game trains the hands (Godot: a strike on the dummy).
+	if (bTrains)
+	{
+		V->Train(TEXT("strike"));
+	}
+	if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
+	{
+		PC->ClientHitConfirm(false, bKilled);
+	}
+}
+
+uint32 UWowWeaponComponent::BusyButtons(uint32 Buttons, bool bBusy)
+{
+	constexpr uint32 Levels = Wow::Input::Secondary | Wow::Input::Weapon2;
+	if (!bBusy)
+	{
+		HeldLevels = Buttons & Levels;
+		return Buttons;
+	}
+	// Hands busy (the plane, deep water, asleep): no hand buttons, and the gun in the hands stays
+	// the one it was (the weapon levels as they were, not a switch).
+	return (Buttons & ~(Wow::Drop::HandButtons | Levels)) | HeldLevels;
+}
+
+void UWowWeaponComponent::ServerInput_Implementation(const FWowInputFrame& Frame)
+{
+	AWowCharacter* S = Soldier();
+	if (!S || !S->IsAlive() || !Loadout)
+	{
+		return;
+	}
+	// At most one frame a tick on average (15 may be banked after a stall), and never one twice.
+	const double Now = GetWorld()->GetTimeSeconds();
+	FrameBudget = FMath::Min(15.0, FrameBudget + (Now - LastBudgetTime) * AWowCharacter::PoseRate);
+	LastBudgetTime = Now;
+	if (FrameBudget < 1.0 || (Frame.Seq <= LastSeq && LastSeq != 0))
+	{
+		return;
+	}
+	FrameBudget -= 1.0;
+	LastSeq = Frame.Seq;
+	Wow::Input In;
+	if (!Frame.ToRules(In))
+	{
+		return;
+	}
+	// Asleep: nothing it sent counts (no lean, no move, no buttons).
+	if (S->IsAsleep())
+	{
+		In.Buttons = 0;
+		In.Move = Wow::Vec2();
+	}
+	// The lean is the server's too (it moves the head and shoulders for hits).
+	S->StepLean(In, static_cast<float>(1.0 / AWowCharacter::PoseRate));
+	const UCharacterMovementComponent* Move = S->GetCharacterMovement();
+	const bool bGrounded = Move ? Move->IsMovingOnGround() : true;
+	const bool bSprinting = Wow::Movement::IsSprinting(In) && S->GetVelocity().Size2D() > S->Rules().RunSpeed * 100.0 * 1.05;
+	StepAuthority(In, static_cast<float>(1.0 / AWowCharacter::PoseRate), static_cast<float>(S->GetVelocity().Size2D() / 100.0), bGrounded, bSprinting);
+}
+
+void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSeconds, float SpeedMps, bool bGrounded, bool bSprinting)
+{
+	AWowCharacter* S = Soldier();
+	if (!S || !S->IsAlive())
+	{
+		return;
+	}
+	// The server's own check, whatever a client sent: no weapon from the plane to the ground.
+	Wow::Input In = InFrame;
+	In.Buttons = BusyButtons(In.Buttons, S->HandsBusy());
+	if (UWowVitalsComponent* V = S->GetVitals())
+	{
+		Loadout->HpNow = V->GetHealth();
+		Loadout->HpMax = V->GetMaxHealth();
+		Loadout->AimFactor = V->AimFactor();
+		V->SetWeaponsKg(Loadout->WeightKg());
+		Loadout->bBleeding = V->GetSheet().BleedRate > 0.0;
+		Loadout->bLimbHurt = V->GetSheet().bLegWound || V->GetSheet().bArmWound;
+	}
+	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
+	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with
+	// the hands free of the gun (not firing, aiming, reloading, healing or throwing).
+	constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Boost | Wow::Input::Grenade;
+	const bool bFree = Out.Fired == 0 && !In.Has(GunBusy) && !Loadout->Current().IsReloading();
+	UWowVitalsComponent* Hands = S->GetVitals();
+	const double Quick = Hands && Hands->HasSheet() ? Wow::Vitals::StrikeTimeFactor(Hands->GetSheet(), S->Rules()) : 1.0;
+	if (Fists.Step(In.Has(Wow::Input::Melee) && bFree, DeltaSeconds, S->Rules(), Quick))
+	{
+		Strike(In.Yaw);
+	}
+	if (S->IsPlayerControlled() && S->IsLocallyControlled())
+	{
+		LocalShots += static_cast<uint32>(Out.Fired);  // the host's own view
+		HandlingSounds(Out);
+	}
+	if (!Out.Shots.empty())
+	{
+		const FVector Eye = S->EyeLocation();
+		if (UWowVitalsComponent* Mine = S->GetVitals())
+		{
+			Mine->MarkCombat();
+		}
+		// The game around hears it, and the town.
+		AWowAnimal::HeardShot(GetWorld(), Eye);
+		AWowTownsfolk::HeardShot(GetWorld(), Eye);
+		TArray<FVector> Ends;
+		int32 Bodies = 0;
+		bool bHurt = false;
+		bool bHead = false;
+		bool bKilled = false;
+		for (const Wow::ShotDir& Shot : Out.Shots)
+		{
+			const FVector Dir = WowConvert::DirToUnreal(Wow::Math::Direction(Shot.Yaw, Shot.Pitch));
+			FShotResult R;
+			Ends.Add(ResolveShot(Eye, Dir, In.ViewTick, Loadout->Current().Data, R));
+			if (R.bBody && Ends.Num() <= 31)
+			{
+				Bodies |= 1 << (Ends.Num() - 1);
+			}
+			bHurt |= R.bHurt;
+			bHead |= R.bHead;
+			bKilled |= R.bKilled;
+		}
+		MulticastShots(Ends, Eye, IndexOf(FName(UTF8_TO_TCHAR(Loadout->Current().Data.Id.c_str()))), Bodies);
+		// The shooter hears what the volley did, once (a shotgun's eight pellets: one marker).
+		if (bHurt)
+		{
+			if (AWowPlayerController* PC = Cast<AWowPlayerController>(S->GetController()))
+			{
+				PC->ClientHitConfirm(bHead, bKilled);
+			}
+		}
+		// Every bot in earshot hears it (the brain decides whether it is close enough to matter).
+		for (TActorIterator<AWowBotController> It(GetWorld()); It; ++It)
+		{
+			if (It->GetPawn() != S)
+			{
+				It->HearShot(Eye);
+			}
+		}
+	}
+	// The pills' energy runs down and gives a little health back (the rules' StepBoost).
+	if (const double Back = Loadout->StepBoost(DeltaSeconds); Back > 0.0)
+	{
+		if (UWowVitalsComponent* V = S->GetVitals())
+		{
+			V->HealTo(V->GetHealth() + static_cast<float>(Back));
+		}
+	}
+	if (Loadout->HealedTo >= 0.0)
+	{
+		if (UWowVitalsComponent* V = S->GetVitals())
+		{
+			V->HealTo(static_cast<float>(Loadout->HealedTo));
+			// A bandage stops a bleeding; a kit mends the limbs too.
+			V->Treated(Out.Healed == "kit");
+		}
+	}
+	if (Out.Throw >= 0.0)
+	{
+		SpawnThrow(In, Out);
+	}
+	// USE pressed (not held): the nearest thing in reach is taken.
+	const bool bUse = In.Has(Wow::Input::Use);
+	if (bUse && !bUseHeld)
+	{
+		// A fire, a well, a palm first (Life mode's world), else what lies on the ground.
+		AWowInteractable* Thing = AWowInteractable::Nearest(S);
+		if (!Thing || !Thing->Interact(S))
+		{
+			if (UWowLootSubsystem* Loot = GetWorld()->GetSubsystem<UWowLootSubsystem>())
+			{
+				Loot->PickUp(S, true);
+			}
+		}
+	}
+	bUseHeld = bUse;
+	PublishState();
+}
+
+TArray<FVector> UWowWeaponComponent::BulletWay(const FVector& From, const FVector& Aimed, double ViewTick, const Wow::WeaponData& Data) const
+{
+	UWorld* World = GetWorld();
+	const AWowCharacter* Shooter = Soldier();
+	static const Wow::Balance Defaults;
+	const Wow::Balance& B = Shooter ? Shooter->Rules() : Defaults;
+	// The wind as it blew when the shot was fired (the frame's view tick on the world's calendar),
+	// the same on the shooter's machine and the server.
+	const AWowGameState* GS = World ? World->GetGameState<AWowGameState>() : nullptr;
+	const Wow::Vec2 Wind = GS ? GS->WindAt(ViewTick / AWowCharacter::PoseRate + GS->CalendarSeconds, B) : AWowGameState::WindIn(World, B);
+	const Wow::Vec3 D = WowConvert::DirToRules(Aimed);
+	// A straight line when the bullet would never stray a hand's breadth over the weapon's range
+	// (a shotgun's pellets, a pistol in calm air); else segments of about 150 m.
+	const double Range = FMath::Max(1.0, Data.MaxRange);
+	// (Decided by the strongest crosswind there can be, so a weapon's shots do not change kind with the gusts.)
+	const double Level = FMath::Max(1e-6, FMath::Sqrt(D.X * D.X + D.Z * D.Z));
+	const Wow::Vec2 Worst{-D.Z / Level * B.WindMaxSpeed, D.X / Level * B.WindMaxSpeed};
+	const bool bStraight = Wow::Ballistics::MostStray(D, Worst, Range, Data.DriftK, Data.MuzzleSpeed, Data.ZeroRange) < 0.15;
+	const int Segments = bStraight ? 0 : FMath::Clamp(static_cast<int>(FMath::CeilToDouble(Range / 150.0)), 2, 8);
+	TArray<FVector> Way;
+	for (const Wow::Vec3& P : Wow::Ballistics::Path(WowConvert::ToRules(From), D, Wind, Range, Data.DriftK, Data.MuzzleSpeed, Data.ZeroRange, Segments))
+	{
+		Way.Add(WowConvert::ToUnreal(P));
+	}
+	return Way;
+}
+
+FVector UWowWeaponComponent::ResolveShot(const FVector& From, const FVector& Aimed, double ViewTick, const Wow::WeaponData& Data, FShotResult& Result)
+{
+	UWorld* World = GetWorld();
+	AWowCharacter* Shooter = Soldier();
+	// The soldiers where the shooter saw them (their pose log at the frame's view tick, never
+	// further back than MaxRewind).
+	const double Now = World->GetTimeSeconds() * AWowCharacter::PoseRate;
+	const double At = FMath::Clamp(ViewTick, Now - MaxRewind * AWowCharacter::PoseRate, Now);
+	// The bullet's own way (Wow::Ballistics::Path: the wind's drift, the fall past the sights' zero),
+	// tested segment by segment: it meets what the curved bullet meets, whatever lies behind.
+	const TArray<FVector> Way = BulletWay(From, Aimed, At, Data);  // (the wind at the clamped tick: none picked from far off)
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WowShot), true, Shooter);
+	FCollisionObjectQueryParams Statics(FCollisionObjectQueryParams::AllStaticObjects);
+	// Who could be struck, sampled once for the whole way (not per segment).
+	struct FCandidate
+	{
+		AWowCharacter* Body;
+		Wow::Pose P;
+	};
+	TArray<FCandidate> Soldiers;
+	for (TActorIterator<AWowCharacter> It(World); It; ++It)
+	{
+		AWowCharacter* Other = *It;
+		// Riders aboard the plane are not in the world yet (unseen, unhittable).
+		Wow::Pose P;
+		if (Other != Shooter && Other->IsAlive() && Other->DropPhase() != Wow::Drop::Phase::Plane && Other->History().Sample(At, P) && P.bAlive)
+		{
+			Soldiers.Add({Other, P});
+		}
+	}
+	struct FPrey
+	{
+		AWowAnimal* Animal;
+		Wow::Vec3 Feet;
+		double Yaw;
+		const Wow::Hunt::AnimalDef* Def;
+	};
+	TArray<FPrey> Animals;
+	for (TActorIterator<AWowAnimal> It(World); It; ++It)
+	{
+		FPrey G{*It, Wow::Vec3{}, 0.0, It->Def()};
+		if (G.Def && It->SampleAt(At, G.Feet, G.Yaw))
+		{
+			Animals.Add(G);
+		}
+	}
+	// Whether a body at `Feet` is near enough the segment to be worth a test (3 m: any pose's reach).
+	auto Close = [](const Wow::Vec3& Feet, const Wow::Vec3& O, const Wow::Vec3& D, double Len) {
+		const Wow::Vec3 Mid = Feet + Wow::Vec3{0.0, 0.9, 0.0};
+		const double T = FMath::Clamp((Mid - O).Dot(D), 0.0, Len);
+		return (O + D * T - Mid).Length() < 3.0;
+	};
+	double Travelled = 0.0;  // metres flown before this segment
+	for (int32 Seg = 0; Seg + 1 < Way.Num(); ++Seg)
+	{
+		const FVector Start = Way[Seg];
+		const FVector Span = Way[Seg + 1] - Start;
+		const double SpanLen = Span.Size();
+		if (SpanLen <= 0.0)
+		{
+			continue;
+		}
+		const FVector Dir = Span / SpanLen;
+		// The static world first: how far the bullet goes in this segment.
+		FHitResult WorldHit;
+		double Limit = SpanLen;
+		const bool bWall = World->LineTraceSingleByObjectType(WorldHit, Start, Start + Span, Statics, Params);
+		if (bWall)
+		{
+			Limit = WorldHit.Distance;
+		}
+		const Wow::Vec3 O = WowConvert::ToRules(Start);
+		const Wow::Vec3 D = WowConvert::DirToRules(Dir);
+		AWowCharacter* Victim = nullptr;
+		Wow::Hit Best;
+		Wow::Pose BestPose;
+		// (A little past the segment's end: a body entered right at the joint is not lost between two.)
+		const double Reach = Limit / 100.0 + (bWall ? 0.0 : 0.05);
+		for (const FCandidate& C : Soldiers)
+		{
+			if (!Close(C.P.Feet, O, D, Reach))
+			{
+				continue;
+			}
+			const Wow::Hit H = Wow::Hitscan::HitPose(O, D, C.P.Feet, C.P.Stance, C.P.Yaw, C.P.Lean, Reach);
+			if (H.bHit && (!Best.bHit || H.Dist < Best.Dist))
+			{
+				Best = H;
+				BestPose = C.P;
+				Victim = C.Body;
+			}
+		}
+		// The game animals too, where the shooter saw them; the nearest of all is struck.
+		AWowAnimal* Prey = nullptr;
+		Wow::Hit PreyHit;
+		for (const FPrey& G : Animals)
+		{
+			if (!Close(G.Feet, O, D, Reach))
+			{
+				continue;
+			}
+			const Wow::Hit H = Wow::Hunt::HitAnimal(O, D, G.Feet, G.Yaw, *G.Def, Reach);
+			if (H.bHit && (!PreyHit.bHit || H.Dist < PreyHit.Dist))
+			{
+				PreyHit = H;
+				Prey = G.Animal;
+			}
+		}
+		if (Prey && (!Victim || PreyHit.Dist < Best.Dist))
+		{
+			Result.bBody = true;
+			Result.bHurt = true;
+			Result.bHead = PreyHit.bHead;
+			Result.bKilled = Prey->Hurt(static_cast<float>(Data.DamageAt(Travelled + PreyHit.Dist, PreyHit.bHead)), From, Shooter ? Shooter->GetController() : nullptr);
+			// Game trains the eye (in any mode).
+			if (UWowVitalsComponent* Mine = Shooter->GetVitals())
+			{
+				Mine->TrainAimedHit();
+			}
+			return Start + Dir * (PreyHit.Dist * 100.0);
+		}
+		if (Victim)
+		{
+			Result.bBody = true;
+			const double Flown = Travelled + Best.Dist;
+			AWowGameMode* Mode = World->GetAuthGameMode<AWowGameMode>();
+			if (!Mode || Mode->CanDamage(Shooter->GetController(), Victim->GetController()))
+			{
+				if (UWowVitalsComponent* V = Victim->GetVitals())
+				{
+					// Asked before the shot lands (a killing shot trains too).
+					const bool bTrains = Mode && Mode->IsTrainingTarget(Shooter->GetController(), Victim);
+					// Where on the body (Wow::Wounds): a limb takes less; a hard hit bleeds or hurts the limb.
+					const Wow::Wounds::Zone Zone = Wow::Wounds::ZoneOf(O + D * Best.Dist, BestPose.Feet, BestPose.Stance, BestPose.Yaw, BestPose.Lean, Best.bHead);
+					const double Damage = Data.DamageAt(Flown, Best.bHead) * Wow::Wounds::DamageFactor(Zone, Victim->Rules());
+					Result.bHurt = true;
+					Result.bHead = Best.bHead;
+					// The vest covers the torso, the helmet the head; a limb is bare.
+					const bool bArmoured = Zone == Wow::Wounds::Zone::Torso || Zone == Wow::Wounds::Zone::Head;
+					const FName With(UTF8_TO_TCHAR(Data.Id.c_str()));
+					Result.bKilled = V->ApplyDamage(static_cast<float>(Damage), Best.bHead, true, Shooter->GetController(), With, bArmoured);
+					if (!Result.bKilled)
+					{
+						V->Wound(Zone, V->LastThrough(), Shooter->GetController(), With);
+					}
+					UWowVitalsComponent* Mine = Shooter->GetVitals();
+					if (bTrains && Mine)
+					{
+						Mine->TrainAimedHit();
+					}
+				}
+			}
+			return Start + Dir * (Best.Dist * 100.0);
+		}
+		if (bWall)
+		{
+			return Start + Dir * Limit;
+		}
+		Travelled += SpanLen / 100.0;
+	}
+	return Way.Num() > 0 ? Way.Last() : From;
+}
+
+void UWowWeaponComponent::MulticastShots_Implementation(const TArray<FVector>& Ends, FVector From, int32 Weapon, int32 Bodies)
+{
+	// The shooter's own machine already drew its predicted shots.
+	const AWowCharacter* S = Soldier();
+	if (S && S->IsLocallyControlled() && !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	for (const FVector& End : Ends)
+	{
+		OnShot.Broadcast(From, End);
+	}
+	SoundVolley(From, Ends, FiredWith(Weapon), Bodies);
+}
+
+Wow::WeaponData UWowWeaponComponent::FiredWith(int32 Weapon) const
+{
+	// The server and the shooter's own machine know the weapon in the hands.
+	const AWowCharacter* S = Soldier();
+	if (Loadout && (GetOwner()->HasAuthority() || (S && S->IsLocallyControlled())))
+	{
+		return Loadout->Current().Data;
+	}
+	// Elsewhere: the one the shot names (the replicated state may not have caught up after a switch).
+	const FName Row = RowNames.IsValidIndex(Weapon) ? RowNames[Weapon] : State.WeaponId;
+	const FWowWeaponRow* Found = WeaponTable ? WeaponTable->FindRow<FWowWeaponRow>(Row, TEXT("WowShotSound"), false) : nullptr;
+	return Found ? Found->ToRules(Row) : (Loadout ? Loadout->Current().Data : Wow::WeaponData());
+}
+
+void UWowWeaponComponent::SoundVolley(const FVector& From, const TArray<FVector>& Ends, const Wow::WeaponData& Data, int32 Bodies) const
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_DedicatedServer || Ends.IsEmpty())
+	{
+		return;
+	}
+	if (UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>())
+	{
+		Sounds->Volley(Soldier(), From, Ends, Data);
+	}
+	if (UWowFxSubsystem* Fx = World->GetSubsystem<UWowFxSubsystem>())
+	{
+		Fx->Volley(Soldier(), From, Ends, Bodies);
+	}
+}
+
+void UWowWeaponComponent::HandlingSounds(const Wow::LoadoutStepResult& Out) const
+{
+	UWorld* World = GetWorld();
+	if (!Loadout || !World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const std::vector<Wow::Sound::Cue> Cues = Wow::Sound::Handling(Out, Loadout->Current());
+	if (!Cues.empty())
+	{
+		if (UWowSoundSubsystem* Sounds = World->GetSubsystem<UWowSoundSubsystem>())
+		{
+			Sounds->Handling(Cues);
+		}
+	}
+}
+
+void UWowWeaponComponent::SpawnThrow(const Wow::Input& In, const Wow::LoadoutStepResult& Out)
+{
+	AWowCharacter* S = Soldier();
+	if (!S)
+	{
+		return;
+	}
+	const int32 Kind = Out.bThrowFlash ? Wow::Throwables::Flash : (Out.bThrowSmoke ? Wow::Throwables::Smoke : Wow::Throwables::Frag);
+	// From the hand: a little ahead of and below the eye, with half the body's speed.
+	const FVector Look = WowConvert::DirToUnreal(Wow::Math::Direction(In.Yaw, In.Pitch));
+	const FVector From = S->EyeLocation() + Look * 40.0 - FVector(0, 0, 15.0);
+	const Wow::Vec3 V = Wow::GrenadeSim::ThrowVelocity(In.Yaw, In.Pitch, WowConvert::DirToRules(S->GetVelocity() / 100.0));
+	FActorSpawnParameters Params;
+	Params.Owner = S;
+	Params.Instigator = S;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	UClass* Class = ThrowableClass ? *ThrowableClass : AWowThrowable::StaticClass();
+	if (AWowThrowable* G = GetWorld()->SpawnActor<AWowThrowable>(Class, From, FRotator::ZeroRotator, Params))
+	{
+		G->Launch(Kind, WowConvert::DirToUnreal(V) * 100.0, Wow::GrenadeSim::Fuse - Out.Throw, S->GetController());
+	}
+}
+
+void UWowWeaponComponent::OnRep_State()
+{
+	if (!Loadout || GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	const int32 N = static_cast<int32>(Loadout->Weapons.size());
+	if (State.Primary >= 0 && State.Primary < N)
+	{
+		Loadout->Primary = State.Primary;
+	}
+	Loadout->Primary2 = State.Primary2 >= 0 && State.Primary2 < N ? State.Primary2 : -1;
+	Loadout->Slot = State.Slot;
+	Loadout->SmokeCount = State.Smokes;
+	Loadout->FlashCount = State.Flashes;
+	Wow::WeaponSim& W = Loadout->Current();
+	// Only when the copy has drifted (a dropped frame, a refused shot): otherwise the prediction,
+	// a moment ahead of the server, is left alone.
+	if (!W.IsReloading() && !State.bReloading && (W.Ammo != State.Ammo || W.Reserve != State.Reserve))
+	{
+		W.Ammo = State.Ammo;
+		W.Reserve = State.Reserve;
+	}
+	Loadout->GrenadeCount = State.Grenades;
+	Loadout->Bandages = State.Bandages;
+	Loadout->Kits = State.Kits;
+	Loadout->Syringes = State.Syringes;
+	Loadout->Pills = State.Pills;
+	Loadout->Boost = State.Boost;
+	Loadout->Backpack = State.Backpack;
+}
+
+void UWowWeaponComponent::PublishState()
+{
+	if (!Loadout || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	const Wow::WeaponSim& W = Loadout->Current();
+	const int32 Held = Loadout->HeldIndex();
+	State.WeaponId = RowNames.IsValidIndex(Held) ? RowNames[Held] : NAME_None;
+	State.Slot = Loadout->Slot;
+	State.Ammo = W.Ammo;
+	State.Reserve = W.Reserve;
+	State.bReloading = W.IsReloading();
+	State.bEquipping = Loadout->IsEquipping();
+	State.Grenades = Loadout->GrenadeCount;
+	State.Bandages = Loadout->Bandages;
+	State.Kits = Loadout->Kits;
+	State.Primary = Loadout->Primary;
+	State.Primary2 = Loadout->Primary2;
+	State.Smokes = Loadout->SmokeCount;
+	State.Flashes = Loadout->FlashCount;
+	State.Syringes = Loadout->Syringes;
+	State.Pills = Loadout->Pills;
+	State.Boost = static_cast<float>(Loadout->Boost);
+	State.Backpack = Loadout->Backpack;
+}

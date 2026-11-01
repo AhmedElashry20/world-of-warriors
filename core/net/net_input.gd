@@ -32,7 +32,9 @@ const FLASH := 65536
 ## Call of Duty's tactical sprint: held with SPRINT (Shift tapped twice; on a phone, the thumb
 ## pushed past the run mark), a faster run for a short while (NetPlayer.TAC_TIME).
 const TAC_SPRINT := 131072
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT
+## Held: take pills (Loadout.PILL_BOOST energy), at any health.
+const BOOST := 262144
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

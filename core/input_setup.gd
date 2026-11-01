@@ -25,6 +25,8 @@ const ACTIONS := {
 	"aim": [{"mouse": MOUSE_BUTTON_RIGHT}, {"axis": JOY_AXIS_TRIGGER_LEFT, "dir": 1.0}],
 	"reload": [{"key": KEY_R}],
 	"heal": [{"key": KEY_H}],
+	# Online range: take pills (energy) at any health.
+	"boost": [{"key": KEY_J}],
 	# Online range: 1 the rifle, 2 the pistol; the wheel or Y swaps between them.
 	"weapon_primary": [{"key": KEY_1}],
 	"weapon_secondary": [{"key": KEY_2}],
@@ -40,6 +42,8 @@ const ACTIONS := {
 	"throwable": [{"key": KEY_T}],
 	"interact": [{"key": KEY_E}, {"button": JOY_BUTTON_X}],
 	"camera_toggle": [{"key": KEY_V}, {"button": JOY_BUTTON_Y}],
+	# Night-vision goggles on and off (when carried: NightVision).
+	"night_vision": [{"key": KEY_N}],
 	"pause": [{"key": KEY_ESCAPE}, {"button": JOY_BUTTON_START}],
 	"help": [{"key": KEY_H}],
 	"inventory": [{"key": KEY_I}, {"key": KEY_TAB}, {"button": JOY_BUTTON_BACK}],

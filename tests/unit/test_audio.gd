@@ -107,3 +107,41 @@ func test_sound_delay() -> void:
 	check_eq(RangeFx.sound_delay(10.0), 0.0, "10 m off: at once")
 	check_near(RangeFx.sound_delay(200.0), 200.0 / 343.0, "200 m off: %.2f s late" % RangeFx.sound_delay(200.0), 0.001)
 	check(RangeFx.sound_delay(400.0) > 1.1, "400 m off: over a second (%.2f s)" % RangeFx.sound_delay(400.0))
+
+
+## Spent cases (the owner: the cases falling on the ground should sound natural): one strike per
+## bounce, a ring on hard ground and a dull tick in sand; every name is a sound that exists.
+func test_case_sounds_by_ground() -> void:
+	var sounds := RangeFx.load_sounds()
+	for i in 40:
+		var hard := RangeFx.case_sound("case", true)
+		var soft := RangeFx.case_sound("case", false)
+		check(hard.begins_with("case_hit_hard_") and sounds.has(hard), "a brass case on stone rings (%s)" % hard)
+		check(soft.begins_with("case_hit_soft_") and sounds.has(soft), "in sand, a dull tick (%s)" % soft)
+		check(sounds.has(RangeFx.case_sound("shell", true)) and sounds.has(RangeFx.case_sound("shell", false)), "a shotgun's hull both ways")
+	var ring: AudioStreamWAV = sounds["case_hit_hard_1"]
+	var tick: AudioStreamWAV = sounds["case_hit_soft_1"]
+	check(tick.get_length() < ring.get_length(), "the tick in sand is shorter than the ring")
+
+
+## A shot in the open echoes back; indoors the room's reverb does it; a far shot carries its own tail.
+func test_gunshot_echo() -> void:
+	check(RangeFx.echoes(0.0, 0.0), "our own shot in the open: an echo")
+	check(RangeFx.echoes(0.1, RangeFx.FAR_SHOT - 1.0), "a near shot in the open: an echo")
+	check(not RangeFx.echoes(1.0, 0.0), "inside: none (the reverb)")
+	check(not RangeFx.echoes(0.0, RangeFx.FAR_SHOT + 1.0), "a far shot: none")
+	check(RangeFx.ECHO_DB < -10.0 and RangeFx.ECHO_DELAY.x >= 0.25, "quieter and late enough to be heard apart")
+
+
+## Tracer rounds (the owner's night clip): one round in four of each shooter's, starting with the
+## first; bright day and night; the ball rounds' faint streak gone at night.
+func test_tracer_rounds() -> void:
+	var tracers := []
+	for n in range(1, 13):
+		if RangeFx.is_tracer_round(n):
+			tracers.append(n)
+	check_eq(tracers, [1, 5, 9], "one in four, the first among them")
+	check(not RangeFx.is_tracer_round(0), "no round: none")
+	check(RangeFx.streak_alpha(true, 1.0) >= RangeFx.streak_alpha(true, 0.0) and RangeFx.streak_alpha(true, 0.0) > 0.5, "a tracer burns bright, brightest at night")
+	check(RangeFx.streak_alpha(false, 0.0) > 0.0 and RangeFx.streak_alpha(false, 1.0) == 0.0, "a ball round: a faint streak by day, none at night")
+	check(RangeFx.DARKNESS["night"] == 1.0 and RangeFx.DARKNESS["noon"] == 0.0, "night dark, noon not")

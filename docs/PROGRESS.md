@@ -5650,6 +5650,734 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New OP checks:** the server's body shows "heal" as the kit is begun, fully (1.00) half a second in.
 - Tests: unit 172/0, OP 56/0 (two new), NET 73/0, MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 11/0, MOVEMENT 33/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
 
+### Oct 30 — Cloud side: the Unreal Engine 5 client started (`unreal/`, branch `unreal-start`)
+
+- **The owner:** start Unreal 5 for real, aiming at S.T.A.L.K.E.R. 2's look and movement. No machine in hand runs Unreal (the Mac is Intel, refused; the cloud session has no GPU): see `docs/UNREAL_SETUP.md` (the Mac side, branch `unreal-prep`).
+- **Done here:**
+  - the game rules in standard C++, no Unreal types (`unreal/Source/WorldOfWarriors/Rules/WowRules.h/.cpp`): attributes and point-buy, names (Arabic and Latin, UTF-8, letters not bytes), XP and levels, training with diminishing returns and the daily soft limit, aging and wisdom, needs (food, water by hour, sleep, eating, flask), health drain and healing, injury, stamina and fatigue, carry load, surfaces and slopes, deterministic wind. Same numbers as `core/` and CLAUDE.md section 4;
+  - `unreal/RulesTests/`: the Godot tests test_progression, test_rules (names, point-buy, vitals, carry), test_needs and test_environment (wind, surfaces, slopes, strain) ported check for check;
+  - the project: `WorldOfWarriors.uproject` (engine 5.7), the game module, game / editor / dedicated server targets, Unreal Automation tests of the headline numbers;
+  - `Config/`: Lumen GI and reflections with hardware ray tracing where the GPU has it, Nanite, virtual shadow maps, TSR, DirectX 12 SM6; the mobile renderer for phones; Android SDK 26-35 arm64 Vulkan; Arabic and English cultures; Enhanced Input.
+- **Test results:** `wow_rules_tests` (g++ 13.3, `-Wall -Wextra -Wshadow -Wconversion -Werror`): "23 tests, 159 checks, 0 failed". The same under AddressSanitizer + UndefinedBehaviorSanitizer: 0 failed. clang `-fsyntax-only` with `-Wsign-conversion -Werror`: clean.
+- **Not verified:** nothing has been compiled by Unreal's build tool or opened in the editor (no machine); the Automation tests and the config are untested.
+- **For the owner:** a Windows PC with an RTX-class GPU or a cloud GPU machine (`docs/UNREAL_SETUP.md`), then open `unreal/WorldOfWarriors.uproject`. The Android package id `com.worldofwarriors.game` is a placeholder: pick the real one before publishing.
+- **Next:** the Unreal adapters (data asset for the balance numbers, data tables), then the first playable slice: first-person character, server-authoritative movement with prediction, one weapon, a Lumen-lit test map, frame rate measured on the target GPU.
+
+### Oct 30 — Cloud side: Unreal rules, step 1: combat and movement (`unreal/`, branch `unreal-start`)
+
+- **Ported to standard C++** (`unreal/Source/WorldOfWarriors/Rules/WowCombat.h/.cpp`, `WowMath.h`):
+  - the input frame and its server-side cleaning;
+  - movement (wish speed, acceleration, jump, sprint rules, slide, lean, vault / climb heights);
+  - weapon data with the four built-in weapons;
+  - the weapon simulation: fire rate, semi / automatic, magazine and reload (shell by shell for the shotgun), ADS, spread, bloom, recoil with a per-weapon pattern;
+  - hit geometry for standing, crouched, prone and sliding bodies; the lag-compensation pose history;
+  - grenades (flight, bounce, roll, fuse, blast, the throw solver);
+  - armour (vest -35% and wear, helmet);
+  - the loadout: slots, equip time, grenade cooking, smoke and stun counts, bandages and kits, picking up and dropping.
+- **Random numbers:** SplitMix64 seeded from (player, input, shot), the same on every machine. The tests pin its first value, so a change that would split server from client fails. Shot directions therefore differ from Godot's (Godot's generator), not the rules.
+- **Tests:** `unreal/RulesTests/combat_tests.cpp` ports test_weapon.gd and test_net.gd check for check. Godot-only parts are left out (the payload arrays, the stun grenade's screen white). `unreal/RulesTests/run.sh` builds three ways:
+  - g++ 13 `-Werror`: "56 tests, 335 checks, 0 failed";
+  - clang `-Wsign-conversion -Werror`: same;
+  - ASan + UBSan: same.
+- **Not verified:** Unreal's own compiler (no machine).
+
+### Oct 30 — Cloud side: Unreal rules, step 2: matches
+
+- **Ported** (`unreal/Source/WorldOfWarriors/Rules/WowMatch.h/.cpp`): the team match (teams filled with bots, scoring, friendly fire, phases, score / time limit, restart, match XP), the combat operation's shrinking circle (seeded, nested circles, damage outside), Domination and Hardpoint.
+- **Tests:** `unreal/RulesTests/match_tests.cpp` (test_tdm, test_zone, test_domination, test_hardpoint). All three builds: "69 tests, 401 checks, 0 failed".
+
+### Oct 30 — Cloud side: Unreal rules, step 3: the economy ledger (CLAUDE.md rule 4)
+
+- **New** (`unreal/Source/WorldOfWarriors/Rules/WowEconomy.h/.cpp`): every reward, purchase, sale, trade, loot pickup, drop and death penalty is one transaction with a unique id, applied all-or-nothing:
+  - an id applied twice changes nothing and returns the first outcome; deterministic event ids (`mission:<char>:<mission>`) so a replay cannot pay twice;
+  - no account below zero money or items; money in whole units with a limit (no overflow); stacks limited;
+  - loot moves from the container's account to the player's in one step: never lost, never doubled;
+  - trades swap both sides or nothing; the Life-mode death penalty (20%) is worked out once and recorded;
+  - builders refuse negative counts and prices (a "purchase of -5" would be a sale at the buyer's price); a reward can only give;
+  - an audit log of every attempt, the refused ones too.
+- **A refused transaction is not remembered as done:** the same request can go through later (once), e.g. when the money arrives.
+- **Tests:** `unreal/RulesTests/economy_tests.cpp`. One randomized run: 5,000 transactions between six accounts, a quarter of them sent again; checks that no money or items appear or vanish, no account goes negative, and every done id is refused as a duplicate. All three builds: "78 tests, 1427 checks, 0 failed".
+- **Found and fixed while testing:** g++ and clang ran the randomized test differently, because function arguments were worked out in a different order (each random draw now has its own statement). The rules code was checked for the same pattern; in the weapon and zone code every draw already has its own statement.
+- **Note for later:** floating-point maths (`sin`, `cos`) can differ slightly between Windows, Android and the Linux server. So a predicted tracer may land a hair off the server's. The server's result stands, as designed.
+
+### Oct 30 — Cloud side: Unreal rules, step 4: enemy AI
+
+- **New** (`unreal/Source/WorldOfWarriors/Rules/WowAi.h/.cpp`), following CLAUDE.md section 4:
+  - **States:** patrol → investigate (a shot, footsteps, a teammate's report, being shot) → combat → retreat by morale → search the last known place → patrol.
+  - **Senses:** a sight cone and range that shrink at night, against a crouched or prone player, and with the player's Tactical awareness; footsteps heard by how the player moves; nothing known without sight, sound or a report.
+  - **Combat:** reaction time and burst fire from the test bed's bot. Morale (new) falls with wounds and fallen friends and recovers slowly; low morale and under half health send the bot back.
+  - **Output:** an intent (go, look, fire, aim, crouch, sprint), which the Unreal side turns into the same input frames a player sends.
+- **Tests:** `unreal/RulesTests/ai_tests.cpp`. All three builds: "87 tests, 1470 checks, 0 failed".
+
+### Oct 30 — Cloud side: the backend (`backend/`)
+
+- **Database (PostgreSQL 16):**
+  - `db/migrations/001_init.sql`: players, characters (optimistic-lock version), items, accounts, stacks, transactions and their entries, an append-only audit log;
+  - `wow_apply_transaction()`: the ledger as in WowEconomy. Unique ids with a per-id lock (two requests with one id at once: one applies, the other is a duplicate). Accounts locked in a fixed order. Totals per account applied together. CHECK constraints behind it;
+  - `002_roles.sql`: the `wow_app` role cannot change money, items, transactions or the audit log except through that function, and opens accounts only empty;
+  - `db/migrate.py`: each migration once, in one transaction.
+- **API (`app/`):**
+  - Starlette, because FastAPI could not be installed here (no package index in the cloud session); Starlette is what FastAPI runs on;
+  - v1 routes: players, characters (the game's name and attribute rules), saves with stale-version refusal, economy transactions, accounts, an admin ban with a reason (audited);
+  - bearer tokens compared in constant time, a rate limit, a 64 KB body limit, strict input checks;
+  - secrets only from the environment.
+- **Tests:** `python3 -m pytest backend/tests -q` → "20 passed in 30.77s", on a real PostgreSQL 16.15 cluster the tests start and remove. They cover:
+  - duplicates, refusals that change nothing, a refused id going through later once;
+  - 8 simultaneous requests with one id (1 applied, 7 duplicates); two players grabbing the last vest at once (one gets it);
+  - the app role denied direct UPDATE / INSERT / DELETE on money, items, transactions and the audit log;
+  - a 300-transaction randomized run that conserves money and items;
+  - the HTTP routes, including an SQL-injection attempt in an account id (refused).
+- **Not verified:** `PsycopgDatabase`, the production adapter (psycopg not installable here; the tests run it automatically where it is installed, e.g. on the Mac).
+- **Not done:** daily backups and a restore test, the identity service hookup.
+
+### Oct 30 — Cloud side: the Unreal gameplay classes over the rules (`unreal/Source/WorldOfWarriors/`)
+
+- **Written:**
+  - the axis and unit conversion (`Core/WowConvert.h`; its formulas tested in `RulesTests/convert_tests.cpp`);
+  - the balance data asset with every rules number (generated from `Wow::Balance` by `unreal/Tools/gen_balance_asset.py`) and the weapon Data Table row;
+  - the character with the rules' movement: sprint, walk, prone and aim in the saved moves, so Unreal predicts them and the server checks them;
+  - the player controller: Enhanced Input made in code, weapons stepped at a fixed 60 Hz;
+  - the weapon component, server-authoritative: rate-limited frames, world trace, lag-compensated hits from pose logs, damage; owner prediction with the same seeds and a resync;
+  - the vitals component; the game mode, game state and player state (team match, bots filling teams, respawns, team spawns);
+  - the bot controller: the rules' brain making a player's input frames, navigation-mesh paths;
+  - a Slate HUD with every word from the `WowStrings` string table;
+  - `unreal/Tools/make_data.py`: `Content/Data/Weapons.csv` (84 rows: 4 built-in and the owner's 80 playable, the same as the Godot catalog's count and sample rows) and the string table with its Arabic `.po` (644 keys).
+- **Checks:**
+  - the rules: "88 tests, 1481 checks, 0 failed" (g++, clang, ASan + UBSan), and all of them compiled as one unity file;
+  - the generators' `--check` modes: up to date.
+- **Review instead of a compiler:** an independent review against the UE 5.7 API found no definite compile errors and eleven likely or certain problems. All are fixed; `unreal/README.md` lists them.
+- **Not verified:** nothing has been through Unreal's build tool or editor. `unreal/README.md` has the first-run steps for the Windows machine.
+
+### Oct 30 — Cloud side: grenades in the world (Unreal)
+
+- **Rules** (`WowCombat`, `WowAi`):
+  - smoke clouds: the radius spreads, the cloud clears after 25 s, and a test says whether it stands between two points;
+  - stun strength by distance and facing (the test bed's numbers);
+  - a brain can be blinded: it sees nobody new and fires at nothing.
+  - Tests: "91 tests, 1494 checks, 0 failed" on all three builds.
+- **Unreal:**
+  - `AWowThrowable` is flown by the rules' grenade on the server (static-world traces) and goes off when the fuse runs out:
+    - frag: falloff damage to whoever has a clear line (armour takes its share; teammates only with friendly fire);
+    - smoke: a cloud kept in `UWowSmokeSubsystem`, which hides soldiers from the bots;
+    - stun: blinds the bots (their brain) and whitens players' screens (`ClientFlash`, drawn by the HUD).
+  - The weapon component throws when the loadout says a grenade left the hand, cooked as long as it was held.
+- Not compiled (no machine).
+
+### Oct 30 — Cloud side: loot, the combat operation and Domination (Unreal)
+
+- **Rules** (`Rules/WowLoot`), the test bed's pickups:
+  - taking a gun (into a free slot by walking over it; a swap with USE, the old gun left with its rounds, an empty one not left);
+  - ammo boxes (three magazines into the gun in the hands);
+  - armour (a better vest or helmet goes on, the worn one stays on the ground);
+  - meds and throwables (as many as fit, the rest stays);
+  - what a fallen soldier leaves;
+  - the start-of-round spread (13% vests, 13% helmets, 7% kits, 9% bandages, 10% ammo, the rest guns).
+- **Unreal:**
+  - `AWowPickup` (one thing on the ground, replicated) and `UWowLootSubsystem` (walking over and USE, death drops, filling the loot spots);
+  - `AWowCombatOpGameMode`: start with a pistol; loot at actors tagged `LootSpot`; the shrinking circle replicated and hurting outside; no coming back; the last team standing wins;
+  - `AWowDominationGameMode`: three flags; capture points to the players at a flag; held flags score;
+  - the base game mode now has hooks for the modes; the game state carries the circle and the flags;
+  - ground and area conversions (`WowConvert`), tested.
+- **Tests:** "98 tests, 6326 checks, 0 failed" (g++, clang, ASan + UBSan). `run.sh` now also compiles all the rules as one unity file, as Unreal does: clean.
+- Not compiled by Unreal (no machine).
+
+### Oct 30 — Cloud side: backups
+
+- `backend/ops/backup.py`:
+  - `dump`: a compressed `pg_dump` with its SHA-256 and the row counts; dumps older than 14 days removed, never the newest;
+  - `verify`: checks the checksum, restores into an emptied scratch database and compares the counts.
+- Tests (`backend/tests/test_backup.py`, real PostgreSQL 16):
+  - a database with money, stock and history restores with every row, and its ledger still refuses a replayed transaction;
+  - a damaged dump is caught;
+  - pruning keeps the newest.
+  - All backend tests: "23 passed in 34.68s".
+- For the owner: schedule `dump` daily and `verify` weekly on the database host, and copy the folder off it.
+
+### Oct 30 — Cloud side: the game server records to the backend
+
+- **Rules:** `Rules/WowOutbox`, the server's outbox:
+  - transactions are queued once per id and handed out once until answered;
+  - back-off 1, 2, 4 … 60 s; refusals are dropped and remembered;
+  - what is pending is saved and reloaded, with escaping tested.
+  - Tests: "102 tests, 6342 checks, 0 failed", and the unity build is clean.
+- **Unreal:** `UWowBackendSubsystem` (HTTP plus JSON; the URL and token from the environment only). The game mode now:
+  - loads a player's character on joining (development builds: `?wow_char=`; a shipping server waits for the identity service);
+  - applies it to each new body;
+  - at the end of a match, queues the match money (one event id per match and character) and saves the experience over the version it read.
+  - Not compiled (no machine).
+- **Backend:** the API takes whole numbers sent as `300.0`, as Unreal's JSON writer may send them. A real fraction or a true/false is still refused. Tests: "24 passed".
+
+### Oct 30 — Cloud side: recoil on the camera, bots throw grenades
+
+- **Rules, `Rules/WowView`:** the first-person view.
+  - Each shot punches the view up and springs back with no wobble: a rifle about 0.3°, a pistol 0.6°, a marksman rifle 1.0°, a shotgun 1.8°; less when aiming, by the weapon's ADS factor.
+  - This is only what you see: the bullets follow the weapon's recoil.
+  - The ADS zoom comes from the weapon data; the lean rolls the camera.
+- **Rules, `Ai::Thrower`:** a fighting bot throws a fragmentation grenade where its target went out of sight (hidden at least 1.5 s), when that spot is 9–26 m away.
+  - Never when a teammate is within 8 m of the spot, nor when it is blind, nor when it has no grenades.
+  - One throw per 15 s per bot.
+  - The low arc when it is clear, else the high lob over the cover.
+  - Cooked so it bursts about 0.8 s after landing; easier bots cook less.
+- **Tests:** "109 tests, 6385 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - The camera is turned by `AWowCharacter::UpdateView`: look + recoil (the centre of the screen stays where the bullets go) + punch + lean roll + ADS zoom on the player's machine.
+  - The lean's side step moves the eye on every machine, so the server's shots leave from the leaned eye too.
+  - Bots hold the grenade button for the planned cook while standing still and facing the throw, then let go: a player's throw rules decide the rest.
+  - Not compiled (no machine). The roll direction is to be checked on the first run.
+
+### Oct 30 — Cloud side: the Hardpoint mode, bots play the objective
+
+- **Rules, `Wow::Objective`:** where a bot goes when nothing is going on.
+  - Domination: the nearest flag its team lacks; with all of them held, the one being taken back.
+  - Hardpoint: the zone, and in its last 10 s the next one.
+  - Spots inside the zone are spread by player id, so bots do not stack on one spot.
+  - The brain runs to an objective more than 15 m away (a plain patrol still walks).
+- **Tests:** "113 tests, 6418 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `AWowHardpointGameMode`: one zone of 7 m, moving every 60 s. A team alone in it earns a point a second (first to 250, 10 minutes). Each holder in it gets 5 score per point.
+  - The zone, the next one, the holder and the clock are replicated in the game state.
+  - HUD: the mode's goal line, plus the hardpoint's state ("Zone ours — moves in 0:42", from the string table, Arabic included) or the circle's.
+  - Mode aliases: `?game=tdm/op/dom/hp`.
+  - Domination bots now go for the flags too.
+  - Not compiled (no machine).
+
+### Oct 30 — Cloud side: the combat operation's drop (plane, free fall, parachute)
+
+- **Rules, `Rules/WowDrop`** (ported from the test bed's range.gd / net_player.gd, same numbers):
+  - The plane crosses the area 220 m up at 32 m/s, through its middle, in a direction set by the round (every machine agrees).
+  - Jumping keeps a quarter of the plane's speed. Bots jump between 15% and 80% of the path; anyone still aboard at the far edge is put out.
+  - Free fall: looking level falls at 22 m/s and glides at 24 m/s; diving falls at 48 m/s and glides at 10 m/s.
+  - The parachute opens by itself 55 m over the ground, or on Jump once under 150 m. Under it the fall is 5.5 m/s, steered at 7 m/s.
+  - No weapon from the plane until landing. A diving drop takes 12–25 s.
+- **Tests:** "118 tests, 7093 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - The drop is a custom movement mode of `UWowMovementComponent`, with the sub-mode as the phase. Stick, pitch and Jump come from the move itself, so the owner predicts it and the server replays it like walking. Landing goes back to walking.
+  - `AWowCombatOpGameMode` boards everyone, replicates the plane's path in the game state, and puts out bots and late jumpers.
+  - The circle does not hurt anyone in the air.
+  - The weapon is put away on the owner's machine and again on the server, whatever a client sends.
+  - Bots steer for their own spot in the circle.
+  - HUD: "Jump to drop [Space]" and "Open the parachute [Space]" (string table).
+  - Not compiled (no machine). No plane or canopy model yet (licensed models needed).
+
+### Oct 30 — Cloud side: fixes from an independent review of today's Unreal code
+
+A separate review agent read the Unreal changes since `ee6f996`; nothing here is compiled. Fixed:
+- **Drop, landing:** `ProcessLanded` only switches to walking from falling. Landing in the custom mode would have landed again and again (effectively endless) and kept the soldier in Chute. Now it falls first, then lands, and the iterations are counted.
+- **Drop, Jump:** the engine clears the jump input before the physics runs. Jump is now latched in `UpdateCharacterStateBeforeMovement`, so leaving the plane and opening the parachute early work on the owner, in replays and on the server.
+- **Drop, prediction:**
+  - Aboard, the body's own velocity is the plane's (not the game state's copy, which may arrive late).
+  - Replays after a correction use each saved move's pitch (the fall speed depends on it).
+- **Drop, targets:** riders aboard the plane are no longer bot contacts or hitscan targets.
+- **Ground height:** the flags, the hardpoint and the plane are placed from a trace under a player start, not from the first pawn found.
+- **Backend:**
+  - The outbox is written to disk (new file, then moved over the old) on every change, so a crash loses nothing queued. Each server on a machine has its own file (`-WowInstance=`, else the port).
+  - Character ids are checked to be UUIDs before any request (no client text in the URL).
+  - Saves take the version the backend returns; a refused save reads the record again.
+  - A character loaded mid-match no longer heals the body in the fight.
+- **Known defect, recorded in the README:** a save refused as stale still loses that match's experience. It should become an idempotent event like money.
+- Rules tests unchanged: "118 tests, 7093 checks, 0 failed".
+
+### Oct 30 — Cloud side: experience as an idempotent event, like money
+
+- **Backend migration `003_xp_events.sql`:**
+  - `xp_events` table and `wow_add_xp()`: one event per id, with an advisory lock per id and the character row locked.
+  - It levels up by the game's rules: round(100 × level^1.5), one free point per level, level 60 at most.
+  - The same id twice changes nothing; every attempt goes in the audit log.
+  - New column `characters.free_points`.
+  - The application role can no longer write `level` or `xp`.
+- **API:**
+  - `POST /v1/characters/{id}/xp`.
+  - A save now carries skills and the points spent. Attributes only go up, by exactly the points spent (else 422 `bad_points`), and level and xp are not saved. Before this, any attributes 1–20 and any level could be saved.
+- **Rules:** outbox entries carry their route. Files written earlier, without one, still load as economy entries (tested).
+- **Unreal:** the match end queues the experience through the outbox next to the money (`xp:match:<server>:<round>:<character>`). The save over the version read is gone, so the known defect noted earlier is fixed. Free points are loaded and saved. Not compiled.
+- **Tests:**
+  - Backend "26 passed": XP once and level-up (400 xp from level 1 = level 3, 17 over, 2 points), the duplicate, refusals, the cap at 60, spending points, and the app role refused direct level/xp/xp_events writes.
+  - Rules "119 tests, 7099 checks, 0 failed", and the unity build is clean.
+
+### Oct 30 — Cloud side: sounds (footsteps, gunshots near and far, cracks, blasts)
+
+- **Rules, `Rules/WowSound`** (ported from the test bed's range.gd / range_fx.gd, same numbers):
+  - A step each stride (0.7 m + 0.08 m per m/s). Loudness by stance: sprint +2 dB, run −3, crouched −8, prone −14; our own 18 dB under.
+  - Boots on hard ground, a gravel crunch on sand and grass, tile under a roof.
+  - A landing thump after a fall faster than 3 m/s; dust in the sand.
+  - Gunshots: close, or the far recording beyond 45 m; our own always close.
+  - A crack where a bullet passes within 2.5 m of the ear.
+  - New: sound arrives at 343 m/s, so a far shot is heard after its flash.
+- **Weapon data:** each weapon carries its recording and pitch (`Sound`, `SoundPitch`, from the test bed's `sound_kind()`). All 84 match the test bed (compared by running Godot: 0 mismatches).
+- **Tests:** "123 tests, 7134 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `UWowSoundSet` (names to sounds plus two attenuations with occlusion) and `UWowAudioSettings` (which set to play).
+  - `UWowSoundSubsystem` (players' machines only): steps for every soldier by the ground's physical surface type; shots from the weapon component's prediction and multicast (the weapon from the replicated state); blasts from the throwable's multicast.
+  - `Tools/import_sounds.py`: imports the licensed recordings already in `assets/audio/` (no new downloads; licences in docs/ASSETS.md and CREDITS.md) and builds the set. The editor's Python plugin is listed in the project.
+  - Not compiled, and the import script is not run (no machine). If the engine cannot read a .ogg, the script says which.
+
+### Oct 30 — Cloud side: fixes from a second independent review (sounds, XP)
+
+A separate review agent read the sound and XP changes (not compiled). Fixed:
+- **Gunshots:** one bang per shot fired, not per pellet (a shotgun played its recording 8 times), and one crack per volley, for the pellet passing nearest.
+- **Weapon in the multicast:** the shot multicast now names the weapon. Other machines no longer play the previous weapon's sound right after a switch; the server and the shooter use the loadout.
+- **Footsteps on other machines:**
+  - Prone now reaches them (a replicated stance; before, a crawling enemy sounded 11 dB too loud there).
+  - Sprinting is told by speed.
+  - The ground is traced only when a step is heard, within 35 m (before: two traces per soldier every frame).
+  - "Indoors" needs a roof tagged `Roof` (a tree or a bridge overhead played tile).
+- **Your own gunshot** is a game sound, not a UI one: it stops on pause.
+- **Backend:**
+  - A 404 is a refusal only when the backend's JSON says so. A plain 404 (wrong address, older backend) is retried, not dropped.
+  - After a match the records are read again (10 s later) instead of being levelled up locally, so a later save carries the backend's version and points.
+- **Editor script:** uses `EditorAssetSubsystem` (always there) instead of `EditorAssetLibrary` (a plugin).
+- **Packaging:** `/Game/Audio` is always cooked (the set is reached through a setting).
+- **Still to check on the first real run:**
+  - The camera's roll direction when leaning.
+  - Whether the engine imports .ogg (the footsteps are .ogg; the script names any it cannot read).
+- Rules tests unchanged: "123 tests, 7134 checks, 0 failed".
+
+### Oct 30 — Cloud side: effects, handling sounds, hit markers
+
+- **Rules, `Rules/WowFx`** (ported from the test bed's range_fx.gd, same numbers):
+  - Tracers: 420 m/s, 2.2 m long, starting 1.5 m out.
+  - Impacts by surface (sand, concrete, metal sparks, blood), each with its sound takes; holes everywhere except flesh, the 64 newest kept.
+  - Dust drifting with the wind (0.8 per m/s), with the test bed's dust numbers.
+  - The blast's four layers (fireball; rising smoke; low rolling dust; falling grit) and the scorch mark (dark for 15 s, then fading over 15).
+- **Rules, `Sound::Handling` and `HitCue`** (range.gd / range_hud.gd):
+  - Magazine out at the start of a reload, in at 55%, the bolt at 85% when empty.
+  - A dry click, a weapon drawn, the pin, a shell in, and the pump 0.28 s after each pump-gun shot.
+  - Hit markers: body, head, kill.
+- **Tests:** "128 tests, 7182 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `UWowFxSet` and `UWowFxSettings`.
+  - `UWowFxSubsystem`, on players' machines only:
+    - one generic Niagara puff driven by the rules' numbers, Niagara tracer beams, and decals for holes and scorch marks;
+    - a pool of 8 flash lights;
+    - impacts found by tracing the shot's end on the client, through the physical surface type.
+  - Hooked into the weapon component (one volley per tick), the throwable's blast and the steps' dust.
+  - Handling sounds come from the holder's own step. Hit markers come through a server-to-client RPC from the damage.
+  - Niagara is in the module and the project.
+  - The asset contract is in unreal/README.md, "Effects"; the four assets are still to be made in the editor.
+  - Not compiled.
+
+### Oct 30 — Cloud side: fixes from a third independent review (effects)
+
+A separate review agent read the effects code (not compiled). Fixed:
+- **The shooter's own impacts:** predicted shots now stop at the static world (as the server's first trace), so the shooter sees his own holes and dust, and his tracers stop at the wall.
+- **Blood:** the server tells, per pellet, which shots struck a soldier (a bitmask in the shot multicast). Clients draw blood there and no hole. Before, the client's trace missed the body and put a hole in the wall behind.
+- **One hit marker per volley and per blast** (a shotgun sent eight), and one impact sound per volley.
+- **Tracers** are placed before they start (no frame at the asset's defaults); `Head`/`Tail` are Position parameters.
+- **Puffs** are pooled and started only after their numbers are set.
+- **Distance limits:** marks only within 150 m of the camera, flash lights within 50 m. A busy pool reuses the farthest light.
+- **Scorch marks:** thin, no longer painting the legs of whoever stands on them; their own ring of 8, so bullets do not evict them early; the fade no longer asks to destroy its owner.
+- **Lights:** units set explicitly (unitless).
+- **Header:** the forward declaration that was missing.
+- Rules tests unchanged: "128 tests, 7182 checks, 0 failed".
+
+### Oct 30 — Cloud side: Life mode's survival in Unreal (eat, drink, cook, gather, death)
+
+- **Rules, `Rules/WowLife`** (ported from the test bed's campfire.gd and test_world.gd):
+  - Campfire: one dish at a time; raw meat is grilled after 8 s and burnt 15 s later.
+  - Wells and rivers fill you up and refill the flask; the sea is refused.
+  - Once a day per character: 3 dates per palm, or the camp's rations (2 raw meat, a bread).
+  - Quick eat picks the food that fills the most without waste, raw last.
+  - The calendar: one real minute is an in-game hour, starting at 08:00.
+  - New numbers in `Wow::Balance` (and the data asset): CookSeconds, BurnSeconds, DatesPerPalm, DailyRations, DeathMoneyPercent 20, StartHour.
+  - Found in the test bed: its cooked meat has no `burns_to`, so it never burnt. The Unreal rules give it one; the test bed is unchanged.
+- **Tests:** "133 tests, 7220 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - `UWowVitalsComponent`: `ServerEatBest` and `ServerDrinkFlask` (rate-limited); supplies, flask and today's takes replicated to the owner; needs switched on by the game mode; days from the server's clock.
+  - `AWowCampfire`, `AWowWaterSource`, `AWowGatherSpot` (`Survival/WowInteractable`), with numbers from the balance asset. F tries them before the pickups.
+  - Keys X (eat) and V (drink). Toasts sent server-to-client from the string table.
+  - HUD: the needs line, the F prompt, toasts.
+  - `AWowLifeGameMode` (`?game=life`): needs on; after a death the body returns to the `Base` start with its supplies; a `death_penalty` of 20% goes through the backend (once per death).
+  - Not compiled.
+- **New string:** `needs.err_sea_water` (English and Arabic) in localization/strings.csv, regenerated for Unreal.
+- **Godot tests:** "166 tests, 5 failed assertions". The same 5 fail without these changes: they are in the voice chat scripts (`tools/mic_check.gd`, `test_voice.gd` do not compile here), from the earlier voice chat commits.
+
+### Oct 30 — Cloud side: fixes from a fourth independent review (Life mode)
+
+A separate review agent read the Life mode code (not compiled). Fixed:
+- **Unlimited food by dying or reconnecting** (today's takes lived on the body): the game mode now keeps per character, across deaths and reconnects, the supplies, flask, armour and the palms and crate taken today. A reconnect no longer hands out a fresh starter kit.
+- **Backend characters in Life mode** never got their attributes, skills and level (the record arrived while play was on, and the arena waits for the next body). Life mode applies it at once and keeps the body's health, needs and supplies.
+- **One world:** anyone can hurt anyone (no half-and-half teams), and the score line and phase are hidden (`bWorld` in the game state).
+- **The HUD's F prompt** is worked out ten times a second by the controller, from a registry of interactables, not every frame from all the world's actors.
+- **Interactables use the character's balance** (the cook's numbers taken when the dish goes on), not an empty per-actor setting.
+- **The sea** no longer blocks F from picking up what lies on a beach.
+- **Death penalty ids** are GUIDs (no clock or id-prefix collisions).
+- **Base starts:** a free one at random.
+- **Includes:** the missing `Engine/GameInstance.h`.
+- **Supplies:** replicated again only when they change.
+- **Known, in the README:**
+  - After a death the weapons and ammo are a fresh loadout.
+  - A death with under 5 money is refused by the backend (logged, not retried).
+- Rules tests unchanged: "133 tests, 7220 checks, 0 failed".
+
+### Oct 30 — Cloud side: supplies kept in the backend, weapons kept through a death
+
+- **Backend migration `004_life_items.sql`:**
+  - The food and kit items exist in `items`.
+  - `wow_apply_transaction()`: a death penalty that comes to 0 is applied as nothing to take, not refused. The function is otherwise copied unchanged from 001, and SECURITY DEFINER is set again.
+- **API:** a new character is given its starter supplies (3 dates, a bread) once, in the ledger (`starter:<id>`).
+- **Backend tests:** "28 passed". They cover the zero-money death (applied, then a duplicate), supplies gained and used in one transaction, a use beyond what is held refused, and the starter kit.
+- **Rules:**
+  - `Loadout::Pack` / `Unpack`: the guns by id with their rounds, the throwables, bandages and kits. Values are put back within the limits; unknown guns are dropped; nothing half done carries over.
+  - `Life::SupplyChanges`: the difference since last written.
+  - `Outbox::bInOrder`: one at a time, oldest first, nothing overtakes a retry.
+  - Tests: "137 tests, 7241 checks, 0 failed", and the unity build is clean.
+- **Unreal:**
+  - The game server's outbox sends in order.
+  - The character's account items are read with the record.
+  - Life mode takes the backend's items as the supplies, sends each change every 2 s, and syncs before a death or a logout.
+  - Weapons and rounds are kept through a death and a reconnect.
+  - Not compiled.
+
+### Oct 30 — Cloud side: fixes from a fifth independent review (supplies and gear)
+
+A separate review agent read the supplies persistence (not compiled). Fixed:
+- **Compile:** `WowModes.h` now includes the rules it uses (`WowCombat.h`, `WowLife.h`).
+- **Reconnects** handed out free supplies and ammo and lost the vest. The keep was looked up by a key that changed when the record loaded.
+  - The key is now the character id named at login, the same before and after the record loads.
+  - Only the body baselined from the backend sends changes. A first body carries nothing until it has taken the backend's items, which are read once that character's queued changes are in.
+- **Logout:** the gear is kept as the body leaves (`AWowPlayerController::PawnLeavingGame`), before the pawn is destroyed.
+- **Outbox:**
+  - Order is kept per character (a lane), not for the whole server.
+  - 400 and 413 are refusals.
+  - After 20 failed tries an entry goes to `Saved/WowOutbox-dead-<instance>.txt` with an error log, and the lane goes on.
+  - Each entry's end (applied, duplicate, refused, given up) is told to the game mode.
+- **Refused supply changes:** that character's later changes are dropped and its items read back from the backend.
+- **Gathers:** each is its own transaction (character, source and day in the id). The calendar is the same on every Life server (counted from 2026-01-01 UTC), so a palm is once a day across servers. A duplicate reads the items back.
+- **Item reads:** retried until they come; a body is never left syncing from nothing.
+- **Starter kit:** if its creation is lost, the backend gives it at the character's next read, once (tested).
+- **Weapons on the owner's machine:** the carried guns, smokes and flashes are replicated, so the prediction holds the same guns as the server. A gun carried no longer becomes the class's default.
+- **Known, in the README:**
+  - Weapons and the flask are kept by the server the player was on.
+  - A character on two servers at once is not stopped (it needs a session lease in the backend).
+- **Tests:**
+  - Rules: "138 tests, 7266 checks, 0 failed" (strict g++ build), and the unity build is clean. The full sanitizer and clang script was started and stopped part way; not re-run for this step.
+  - Backend: "29 passed".
+
+### Oct 30 — Cloud side: swimming, drowning, sleep in a tent
+
+- **Rules (`Rules/WowLife`), with the prototype's numbers:**
+  - In deep water (over 1.2 m): 42% of the run. Stamina goes at 4 a second moving and 1.5 still, with no regeneration; fatigue rises 0.5 a second; with no stamina left the body drowns at 6 health a second.
+  - Sleep: `PlanSleep` allows it when tired or at night, until the wake hour. In a shared world it is a 30 s lie-down (docs/DECISIONS.md), then `Needs::Sleep`.
+  - All of these are in the balance asset (101 fields).
+  - Tests: "140 tests, 7277 checks, 0 failed" (strict g++ build), and the unity build is clean.
+- **Unreal:**
+  - Vitals: swimming from the movement, with drowning damage and a drowning warning every 4 s; needs at 1.5 times while swimming. Sleeping is replicated; damage wakes the sleeper; the night's effects apply when the lie-down ends.
+  - Character: no weapon while swimming or asleep (on the server too). Asleep, the stick and buttons count for nothing, and the server's max speed is 0.
+  - The swim speed comes from the rules; no sprint while swimming.
+  - `AWowTent`. HUD: dark while asleep, and a swimming mark.
+  - Not compiled.
+- **New strings** (English and Arabic): toast.drowning, hud.swimming, hud.sleeping, toast.woken.
+
+### 2026-10-30 — Review fixes for swimming and the tent (on 1e49894)
+
+Completed (Unreal source, not compiled: no engine in the cloud):
+- Swimming is gated by the measured depth: `UWowMovementComponent::WaterDepth()` (volume top minus a trace to the bed, cached by position), `IsInWater()` and `PhysicsVolumeChanged()` overrides, walk↔swim switches inside one volume, buoyancy 1.15. Asleep: no jump, crouch or prone.
+- Logging out in Life mode: the body stays 30 s, unpossessed and killable (`AWowLifeGameMode::Leave`, `EndLinger`, `OnBodyKilled` via a new `AWowGameMode::OnBodyKilled` hook). Health, hunger, thirst and fatigue are kept and restored on reconnect (not after a death). Killed meanwhile: the death penalty is queued and the player comes back evacuated.
+- Supplies locked (`SetSuppliesLocked`) while the backend's items are read for a new body or after a mismatch: no eat, cook or gather.
+- Item changes in their own outbox lane `items:<id>`; the read-back waits only for it; settled entries map back to the character (`KeyOfLane`).
+- Tent: once a night per character (Daily take "tent" by the wake day), needs must be on; water wakes the sleeper; needs tick at the sleep rate while lying down, the rest of the night at the end.
+- Hands busy (plane, deep water, asleep): weapon levels held as they were (`BusyButtons`), so no gun switch; asleep, the server ignores the stick, lean and buttons.
+- Bots only react to attacks (not drowning, hunger or the circle); swim drain uses horizontal speed; prompts hidden while hands are busy; OnSettled unbound in EndPlay.
+
+Files: Player/WowMovementComponent.h/.cpp, Game/WowModes.h/.cpp, Game/WowGameMode.h, Game/WowBackendSubsystem.h/.cpp, Survival/WowVitalsComponent.h/.cpp, Survival/WowInteractable.cpp, Combat/WowWeaponComponent.h/.cpp, Player/WowCharacter.cpp, Player/WowPlayerController.cpp, unreal/README.md.
+
+Tests: rules quick build (g++ -Werror) `140 tests, 7277 checks, 0 failed`. Rules were not changed in this step. The Unreal code has not been compiled anywhere yet.
+
+Known open: everything Unreal-side needs its first compile and a PIE run (two clients) on the Windows PC.
+
+Next: independent review of this fix, then the next Life-mode slice.
+
+### 2026-10-30 — Review fixes (5c04ae3) and the first Life job: deliveries
+
+Review of 9c8698b fixed in 5c04ae3: kept supplies only from a body holding the backend's items (a locked first body could wipe them through the lingering path); a reconnect within 30 s takes the same body back; falling into deep water swims; the depth uses the new volume and ignores the water; no jump or crouch asleep even from a modified client; the outbox moves an older run's item entries to `items:<id>` (`Outbox::MoveLanes`, tested). DECISIONS: logging out of the shared world, with its single-server limit.
+
+Deliveries (new):
+- Rules `Wow::Jobs` (Rules/WowJobs.h/.cpp): `Def`, `Valid`, `Offer` (a point's jobs in turn by day and done count), `Run` (Take / Deliver / Check / Lose), one parcel at a time, its weight in the load (`Character::JobKg`), late = cancelled, a death loses it, `Balance::JobsPerDay` 8.
+- Data: `data/life/jobs.json` → `Content/Data/Jobs.csv` (make_data.py) → `FWowJobRow` (Data/WowJobRow.h). Balance asset regenerated (102 fields).
+- Unreal: `AWowJobPoint` (take / hand over, prompt worked out on the owner from the same table), the run in `UWowVitalsComponent` (owner-only replication of destination, deadline, done today; deadline checked each tick; lost on death), kept through a logout (`FKeep::Job`), paid by `AWowLifeGameMode::OnJobDelivered`: money `job:<guid>` and XP `xp:job:<guid>`, retried by the outbox, never twice. HUD line: destination and hours left.
+- Strings (en/ar): prompt.job_take, prompt.job_deliver, toast.job_*, hud.job, place.camp/village/oasis.
+
+Tests (real output):
+- `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `144 tests, 7317 checks, 0 failed`; `unity build: clean`.
+- `python3 -m pytest backend/tests -q`: `30 passed` (new: test_delivery_job_paid_once).
+- make_data.py --check and gen_balance_asset.py --check: up to date.
+- Godot test bed: `166 tests, 5 failed assertions`, the same voice scripts as before (not from this work).
+- The Unreal code is still not compiled anywhere.
+
+Owner: in the level, place job points named camp, village and oasis, and import Jobs.csv as a FWowJobRow table.
+
+Next: independent review of the delivery job.
+
+### 2026-10-30 — Review fixes for the delivery job (on 03b21aa)
+
+- A delivery is paid under `Wow::Jobs::PayId(character, day, slot)` (`job:<16 hex>`, and `xp:` before it), the same on every server: the day's limit of 8 holds across servers and restarts (a ninth on another server is a backend duplicate, and the player is told `toast.job_not_paid`).
+- A logout longer than the 30 s loses the parcel with the body (no trip to base with it); a reconnect within 30 s keeps it.
+- Falling into deep water swims only on the way down (a water jump out at a ledge is not pulled back); the prompt's pay is cast to `int64` for Linux and Android builds.
+- Known, not fixed: the same character connected twice at once gets two bodies, each with its own day count (the pay ids still collide, so the money is not doubled). To refuse a second login of one character is for the session work.
+
+Tests: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `145 tests, 7322 checks, 0 failed`, `unity build: clean`; `pytest backend/tests`: `30 passed`; make_data.py --check: up to date. Unreal code not compiled.
+
+Next: the second Life job (or a shop to spend the pay at), after the owner's say.
+
+### 2026-10-30 — Life mode stalls (spend the pay)
+
+Completed:
+- Rules `Wow::Shop` (Rules/WowShop.h/.cpp): `Offer`, `Valid`, `Hand`, `Pending` (one purchase waiting per buyer, handed over once on applied or duplicate, dropped on refusal); `Outbox::HasInLane`. Tests: shop_tests.cpp.
+- Data: `data/life/shops.json` → `Content/Data/Shops.csv` (make_data.py checks shops and items against the backend) → `FWowShopRow`.
+- Unreal: `AWowShopStall` (one offer, prompt with the price), `AWowGameMode::OnBuy`, `AWowLifeGameMode::OnBuy` / `HandOver` (goods on the synced body, alive or dead, and `Written` grown so they are not sent back; between bodies into the kept supplies), settle handling (refused: "not enough money"; given up: the items read again, nothing dropped), `UWowBackendSubsystem::QueuePurchase` (lane `char:<id>`, after the pay), the items read waits for purchases.
+- Backend: migration 005 (shop accounts camp, village, oasis), 006 (a purchase must be one: money nets to 0, one shop paid, goods only to the payer). Tests: a purchase as the game sends it (applied once, duplicate, refused when too dear) and forged purchases refused.
+- Strings (en/ar): prompt.buy, toast.shop_paying, toast.bought, toast.shop_no_money, toast.shop_wait, toast.shop_closed.
+- Review (independent, before commit) fixed: goods answered while the body is dead were taken back by its next sync; a given-up purchase dropped valid item changes.
+
+Tests (real output):
+- `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `148 tests, 7339 checks, 0 failed`; `unity build: clean`.
+- `python3 -m pytest backend/tests -q`: `32 passed`.
+- Godot test bed: `166 tests, 5 failed assertions` (the same voice scripts as before).
+- Unreal code not compiled.
+
+Known: the money is not shown in the game yet. A purchase queued behind a money entry the backend keeps failing holds the body's items read until that entry gives up (about 15 minutes).
+
+Owner: place `AWowShopStall`s (Offer = a row name, Offers = the Shops table imported as FWowShopRow).
+
+Next: show the money on the HUD (read with the items), then more Life jobs.
+
+### 2026-10-30 — Money on the HUD
+
+- `UWowBackendSubsystem::LoadMoney` (the account's balance) and `HasMoneyLane`; `AWowLifeGameMode::ReadMoney` reads it when a body starts or is taken back, and after any answer on the character's money lane, once the lane is through (retry in 5 s on a failed read); `UWowVitalsComponent::Money` replicated to the owner (-1: unknown).
+- HUD: "Money N" on the needs line. Stall prompt: "(you have N)" when the known money is short of the price.
+- Strings (en/ar): hud.money, prompt.buy_poor.
+- Tests: only Unreal code changed (not compiled); make_data.py --check up to date. Rules and backend unchanged this step.
+
+Next: more Life jobs (a second kind of work), or the owner's choice.
+
+### 2026-10-30 — Hunting (Life mode)
+
+Completed:
+- Rules `Wow::Hunt` (Rules/WowHunt.h/.cpp): `AnimalDef` (data), `Valid`, `SenseRange` by stance, `HitAnimal` (body capsule along the spine, head sphere, the soldiers' yaw convention), `Animal` (graze / walk near home / flee from a sensed soldier or a heard shot on a steady line, hurt, dead; deterministic by seed), `Carcass` (butchered once). Tests: hunt_tests.cpp.
+- Data: `data/life/animals.json` (gazelle, goat) → `Content/Data/Animals.csv` → `FWowAnimalRow`.
+- Unreal: `AWowAnimal` (an ACharacter with no controller, the server's mind ten times a second, its own pose ring for lag-compensated hits, top speed replicated to clients, death replicated and hidden), `AWowAnimalSpawner` (Count of one kind, respawn timer, refuses without a Blueprint class), `AWowCarcass` (F: raw meat once, reported through OnGathered: a backend loot under its own id), `ResolveShot` tests animals too (the nearest of soldier and animal is struck), every volley is heard. `AWowInteractable::CanInteract` (a butchered carcass no longer blocks F).
+- Strings (en/ar): prompt.butcher, toast.butchered.
+- Independent review before commit fixed: clients held a fleeing animal to walking speed, a zigzag flee, a burst of thinks after a stall, invisible spawns without a Blueprint, an unchecked prone/crouch sense order, a butchered carcass blocking F.
+
+Tests (real output): `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `152 tests, 13368 checks, 0 failed` (see the commit's run), `unity build: clean`. Unreal code not compiled.
+
+Known: hitting a running animal depends on how far behind the clients draw it (the view tick assumes 0.1 s); to measure at real latency on the PC. Grenades and melee do not touch animals yet. No daily cap on hunting (raw meat cannot be sold).
+
+Owner: Blueprint children of AWowAnimal (mesh, animation, CarcassClass) and AWowCarcass (mesh), licensed models recorded in docs/ASSETS.md; spawners in the level.
+
+Next: the owner's choice (a caravan escort job, selling meat at the stalls, or the session work: one login per character).
+
+### 2026-10-30 (night) — One server per character, and stalls that buy
+
+Completed:
+- 402c565: backend schema 7 (claims: `character_sessions`, `wow_claim_session`, `wow_release_session`, endpoints `POST /v1/characters/{id}/session` and `/session/release`); Unreal `ClaimSession` / `ReleaseSession` / `ServerName`; Life mode: the newest login of a character on a server wins (the older one kicked, its body kept for the new one), claims while the character is here, refuses and kicks when another server holds it.
+- Sales: rules `CanSell` / `TakeForSale` / `GiveBack` (tested); `FWowShopRow::bBuys`; stalls that buy meat and dates (data/life/shops.json); `QueueSale` (items lane, after the item changes); `OnSell` (sends the gathered changes first, the goods off the body and off what the backend was told); settle: refused → given back, given up → items read again; the money read waits for sales; backend schema 8 (sale checks, the shops' purses of 50,000 paid in the ledger, checked).
+- Independent review fixed before commit: a server reused its old copy of a character that had played elsewhere (claims now name the previous holder; such a copy is dropped and the body started over); items were read before the claim was held; a non-ASCII machine name broke every claim; forged sales (no goods, goods made, two paid) got through; a stall could fill up and stop buying; a claim was released while the character's transactions were still queued; a sale could overtake the gather that covered it; a full stack lost items.
+
+Tests (real output):
+- `python3 -m pytest backend/tests -q`: `35 passed` (new: claims with previous holder and lapse, purchase checks, sale checks with six forged sales, purses once).
+- Rules quick build (g++ -Werror): `153 tests, 13375 checks, 0 failed`.
+- Unreal code not compiled.
+
+Known: a listen-server host's own character cannot be kicked (only remote connections are). The shops' purses are finite (refilled only by purchases).
+
+### 2026-10-30 (night) — Grenades and animals
+
+- `AWowThrowable::Blast` hurts animals in the blast (the grenade's fall-off, a clear line needed) and counts them for the thrower's hit marker; every detonation is heard by the animals (`AWowAnimal::HeardShot`). Melee is not in the Unreal port yet, so nothing to hook there. Unreal code not compiled.
+
+### 2026-10-30 (night) — Caravan escort (Life mode's second job, with combat)
+
+Completed:
+- Rules `Wow::Escort` (Rules/WowEscort.h/.cpp): `Def` (data), `Valid`, `Run` (start, roll while the escort is within the leash, wait behind it, lost after LeashSeconds away; raids at even points; raiders at the caravan harm it; arrived with day and slot; abandon), `PayId` ("escort:<hex>"), `Balance::EscortsPerDay` 3 and `EscortStartsPerDay` 6. Tests: escort_tests.cpp.
+- Data: `data/life/escorts.json` → `Content/Data/Escorts.csv` → `FWowEscortRow`. Balance asset regenerated (104 fields).
+- Unreal: `AWowCaravanRoute`, `AWowCaravan` (World/WowCaravan.*), `AWowEscortPost`; Life mode: `OnEscortStart`, `StepEscorts`, `SpawnRaiders` (bots on team 99, on the ground ahead, facing the way, at most 24), `BotGoal` (raiders go for their caravan), `EndEscort`, pay on arrival through the outbox, "no pay" told on a duplicate, HUD line (progress, health, waiting). `KeyOf` is empty for non-player controllers (bots keep nothing); only players respawn; dead raiders go.
+- Strings (en/ar): prompt.escort, toast.escort_*, hud.escort, hud.escort_wait.
+- Independent review fixed: a stale escort HUD after a reconnect, the arrival toast promising pay the backend may refuse, unlimited starts calling up raiders, dead raiders piling up, raiders spawned blind or in the ground, "busy" during cleanup, the HUD hiding the parcel line.
+
+Tests (real output): `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `156 tests, 13401 checks, 0 failed`; `unity build: clean`. make_data and balance checks up to date. Unreal code not compiled.
+
+Known: raiders attack any player they meet (and a body left by a logout); they mostly fight the escort rather than reach the caravan (tuning); the caravan's movement is replicated as plain actor movement (steps at the net rate; smoothing on the client is for the PC).
+
+### 2026-10-30 (night) — A Life character's state follows it between servers
+
+Completed:
+- Rules `Wow::LifeSave` (Rules/WowLifeState.h/.cpp): `Write` / `Read` of the body's health and needs, flask, armour, kit, the day's takes, the parcel and the day's job and escort counts (versioned text; Write leaves out what would not read back; Read refuses damage whole). `Daily::Days/SetDays`, `Jobs::Run::Save/Restore`, `Escort::Run::GetCounts/SetCounts`. Tests: lifestate_tests.cpp.
+- Backend schema 9: `character_life`, `wow_save_life` (only the claim's holder, over the version it read; audited), `GET/PUT /v1/characters/{id}/life`. Test: saved by the holder only, stale versions, refusals.
+- Unreal: `LoadLife` / `SaveLife` in the backend subsystem; Life mode reads the state once it holds the claim (the items read waits for it), applies it to the living body without touching the supplies, saves every 60 s and at once on a logout, a death or a body's end, keeps the claim until that save is in, and makes a last save at shutdown (claims left to lapse).
+- Independent review fixed before commit: a lost save answer made the server restart a player mid-fight (now the version is adopted and saved again); the day's takes grew without end and could pin a character to a server (only today's are written; a refused save no longer holds the claim); a stale copy was dropped only after a successful read (again at once); an old load's answer could be applied to a newer claim (claim generations); shutdown released claims before saving; a refused second server kept re-claiming; a death or an escort in the load window was overwritten by the older backend state; values Write made that Read refused; a version out of range or a lone surrogate gave a 500.
+
+Tests (real output): rules quick build `159 tests, 13422 checks, 0 failed`; `pytest backend/tests`: `36 passed`. Unreal code not compiled.
+
+Known: a running escort is not saved. Numbers in the state text assume the C locale on the server.
+
+### 2026-10-30 (night) — Fists (melee)
+
+- Rules `Wow::Melee` (Rules/WowMelee.h/.cpp): the prototype's damage (14 × (1 + (Str − 5) × 0.05) × (0.8 + Melee / 250) × the physical factor), the nearest target within reach and a cone ahead, one strike per press and cooldown; the numbers in the balance (`Fist*`, `MeleeConeCos`; asset regenerated, 110 fields). `Input::Melee` (bit 17), part of the hand buttons (none from the plane, in deep water or asleep). Tests: melee_tests.cpp.
+- Unreal: the server strikes in `UWowWeaponComponent::StepAuthority` (stamina and fatigue through `UWowVitalsComponent::SpendStrike`; soldiers it may hurt and animals; the hit marker), bound to the middle mouse button and the right stick press. No swing animation or sound yet (art). Melee skill gain is not wired (the skills are the backend's record).
+- Tests: rules quick build `161 tests, 13434 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — Fist and raider fixes, Life rules in the Unreal automation tests
+
+- Review of cd782d1 fixed: strikes went through walls (now a clear line from the eyes; the next target behind cover is tried), a strike could be added on top of firing, aiming, reloading, healing or throwing (now only with the hands free of the gun), soldiers aboard the plane were not skipped, the extra fatigue doubled the exertion's (now 0.25 on top, about the prototype's 0.8), negative balance values are clamped.
+- Raiders keep to their caravan: `AWowGameMode::BotMayTarget` (raiders take for enemies only the escort, players within 40 m of the caravan and whoever hurt them in the last 20 s: `AWowBotController::NoteAttacker / HurtBy`); bots of other modes unaffected.
+- `Tests/WowRulesTests.cpp`: a third automation test, `WorldOfWarriors.Rules.Life` (a delivery paid once and its pay id's fixed value, buying and selling, a gazelle's senses, a waiting caravan, the state between servers, the fist formula). Syntax-checked here against the real rules with the Unreal test macros stubbed; not run inside Unreal.
+- Tests: rules quick build `161 tests, 13434 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — Story missions in the rules
+
+- Rules `Wow::Story` (Rules/WowStory.h/.cpp): the test bed's `StoryMission` ported (goto, clear, hold with the overrun, plant, extract; radio lines at their times; what clients get; problems in the data; the order, the next and the open missions) and a reader for the generated `.story` text.
+- Data: `make_data.py` writes `Content/Data/Story/<id>.story` and `order.txt` from `data/story/*.json` (one source for the test bed and Unreal).
+- Tests: story_tests.cpp, the test bed's test_story.gd cases against the same three missions, plus every text key found in strings.csv. Rules quick build `165 tests, 13482 checks, 0 failed`.
+- Not yet: the Unreal story mode that drives it (places in the level, the enemies for clear and hold, the allies, the radio lines on the HUD).
+
+### 2026-10-30 (night) — Story mode in Unreal
+
+- Rules `Wow::Story::Director` (Rules/WowStoryDirector.h/.cpp): the test bed's story_director.gd without the map (each step's enemies and where from, the hold's waves capped at four alive, the fled and the fallen taken away, the stragglers who come for the player, the checkpoint, the friends, the blasts when won). Tests: story_director_tests.cpp.
+- Unreal: `AWowStoryGameMode` and `AWowStoryPlace` (Game/WowStoryMode.*), `?game=story` alias, the missions staged with the game (`Data/Story`), `AWowGameState` story fields and `MulticastBlast`, `AWowPlayerController::ClientRadio`, the HUD's objective line, `AWowGameMode::TeamOf` (Story keeps every player on one side).
+- Independent review fixed before commit: SyncState undid the players' side every tick, story bots shared one contact id, a 5 s warmup and late place-finding put the player at a random start, the mission never ended (now it travels on), planted charges never went up, the straggler marker, an unstable hero, the score line showing, the radio's separator not localized, magic state numbers, a CRLF order file, the hold's room counting the fled.
+- Tests: rules quick build `167 tests, 13503 checks, 0 failed`. Unreal code not compiled.
+- Known: companions re-plan their way every tick while following (the test bed throttles it); a loss by overrun shows the general "Mission failed"; no story progress is saved per character yet.
+
+### 2026-10-30 (night) — Story progress and experience per character
+
+- Backend schema 10: `character_story`, `wow_story_done` (once per character, audited), `GET/POST /v1/characters/{id}/story`. Test: done once, the list in order, refusals.
+- Data: each mission has its experience (`xp` in data/story/*.json: 200, 300, 400; the `.story` text carries it; `Wow::Story::Mission::Xp`).
+- Unreal: `LoadStory` / `QueueStoryDone` (through the outbox); Story mode reads each player's missions done at login, records a win for every player's character with its experience (an event id of the mission and the character: given once), and travels on to the first mission the player has not done.
+- A new string's Arabic column must hold Arabic script (the test bed's localization test caught `story.radio`; fixed). Godot test bed: `166 tests, 5 failed assertions` (the same voice scripts as before).
+- Tests: `pytest backend/tests`: `37 passed`; rules quick build `167 tests, 13504 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — Townspeople
+
+- Rules `Wow::Town::Townsfolk` (Rules/WowTown.h/.cpp): the test bed's townsfolk.gd server logic without its shelters (goals at stalls, benches and street spots, talking in turns, steering with personal space, running from a shot to the far side by a way that exists, the height following the way). Tests: town_tests.cpp.
+- Unreal: `AWowTownSpot`, `AWowTownsfolk` (server ticks at 10 Hz on the level's navigation, one timestamped update replicated; clients keep the last few and draw 0.15 s behind), `AWowTownspersonView` (the look, Speed and Doing for its animation); guns and grenade blasts send them running.
+- Independent review fixed before commit: the flee spots picked by distance alone (now a first guess that avoids passing the shot), unreachable spots taken as straight runs, the height frozen at the start, a stale talking flag, interpolation timed by arrival (now by the server's time), the ground trace standing sitters on benches, the update rate, views never destroyed.
+- Tests: rules quick build `171 tests, 13560 checks, 0 failed`. Unreal code not compiled.
+
+### 2026-10-30 (night) — An objective marker
+
+- `AWowHUD::DrawHUD`: "[ metres ]" over the story step's place (or the nearest straggler) and over a carried parcel's destination job point, when on screen. Digits only (nothing to translate; the engine font draws it). Unreal code not compiled.
+
+### 2026-10-30 (night) — A whole-mode review of Life mode
+
+An independent review of `AWowLifeGameMode` as a whole (how the features interact), fixed:
+- A save in flight cleared a newer "save due" (a death of the body left behind after the logout's save went out): the due stays while the state differs from what was sent, and the claim is held until the latest state is saved.
+- A server whose claim lapsed while the backend was unreachable played on and, when it came back, wrote over the other server's state: past the claim's time the supplies wait and nothing is saved; a renewal that names another holder starts over like a fresh claim; a stale save is checked against the backend's text (ours: adopted; another server's: taken).
+- A gather whose id was already used here was sent again as a plain supply change: the items are taken back.
+- An older load's answer could leave a newer claim never read (the character locked, the claim held forever): the current claim is read then.
+- A rejoining character played its old kept copy before the claim answered: the kept path only while this server holds it and has read it.
+- After a refusal the claim was asked again every round trip while lanes were pending: it waits, and lanes keep a claim only while held.
+- A purchase handed to a dead body with a full stack kept more than it took; the "changed since the claim" mark was reset even when nothing started over; a death's respawn timer could replace a body started over meanwhile (`AWowGameMode::Respawn` is virtual; Life skips living bodies).
+- Known: two development guests with the same name share a key.
+Unreal code not compiled.
+- A verification review of those fixes found and fixed: a refused save sent again forever (and the claim held), the stale-save reload able to leave a newer claim unread, retry delays skipped while a save was due, an older claim's save answer taken for the newer one, the save text built every tick for characters still here, the claim's time counted from the answer instead of the ask, a "picked" toast for a gather taken back (`OnGathered` now says whether it was given).
+
+### 2026-10-30 (night) — Several game servers at once, against the real database
+
+- backend/tests/test_concurrency.py (as the application role, real concurrent connections): 24 purchases racing on a purse of 100 → exactly 6 applied, 18 refused, never below zero; six servers claiming one character at once, five rounds → one claim each round; eight saves over one life-state version → one saved, seven stale; an outbox's entries replayed three times each in a shuffled order and in parallel → all duplicates, the accounts as if sent once.
+- `pytest backend/tests`: `41 passed` (run three more times for the concurrency file: passed each time).
+
+### 2026-10-31 (night) — Weather; the ground and the wind in Unreal movement
+
+- Found while starting the weather: the Unreal side never applied the surfaces, slopes or wind to movement or stamina (Milestone B item 2), and `UWowFxSubsystem::SetWind` was never called. The rules had them; now they are wired.
+- Rules `Wow::Weather` and `Wow::GoingFor` (Rules/WowWeather.h/.cpp): clear / dusty / sandstorm per calendar period from the clock and a seed, blended; sight, wind, thirst and fog factors; the ground and the wind for one step (speed and effort, as scenes/player/player.gd). `Ai::SightRangeFor` / `CanSee` / `Brain::SightScale`, `Needs::Tick(..., ThirstScale)`. Balance: 9 weather fields (the data asset regenerated: 119 fields). Tests: weather_tests.cpp (7 tests).
+- Unreal:
+  - `AWowGameState`: `WeatherSeed`, `WeatherForce` replicated; `CalendarNow`, `SkyAt/SkyNow`, `WindAt/WindNow`, static `SkyIn/WindIn`. `AWowGameMode::WeatherSeed` and `InitGameState` (Life 7, combat operation fresh, others clear; `-WowWeather=` in development).
+  - `UWowMovementComponent`: `CurrentGoing` (surface by a static-object trace with the physical material at the move's place, slope from the floor, wind at the move's `AirClock`) on the walking gaits; `FWowNetworkMoveData` carries the move's air time; `MoveAutonomous` holds it near the server's clock.
+  - `UWowVitalsComponent`: sprint drain × effort, `Strain`, stamina regen / effort; a sprint counted by the gait's own speed (a slowed sprint still costs); thirst × the dust.
+  - Bots: `Brain->SightScale` from the dust. `UWowFxSubsystem`: the wind for dust and smoke each tick; the map's `ExponentialHeightFog` eased to the dust's density. HUD (top right): "Wind 24 km/h · headwind", and "Dust in the air", "Sandstorm…", "A sandstorm in N min".
+  - Strings: weather.dusty, weather.storm, weather.storm_coming (en, ar).
+- Independent review fixed before commit: the wind read at "now" made the owner and the server simulate different speeds (corrections every second or two in gusts): the move now carries its air time; the ground cache by distance differed between the two (now by the exact place); a sprint slowed by sand or a headwind below run pace cost no stamina; an effort cap the test bed does not have; a storm coming not told during dust.
+- Tests: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `178 tests, 13623 checks, 0 failed`, unity build clean. Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures as before). Unreal code not compiled.
+- To check on the PC: that a landscape's layer physical materials come back from the ground trace; corrections in `p.NetShowCorrections 1` walking into a gust with 100 ms of lag; the fog density that reads as a storm on the real map (balance `WeatherStormFog`).
+
+### 2026-10-31 (night) — Skills train in Unreal (server), recorded by the backend
+
+- Found: `Wow::Progression::Train` was never called on the Unreal side, so skills never grew there (CLAUDE.md section 4: start at 50, grow only from the relevant activity).
+- Rules: `Wow::Training::Meters` (sprint and march units as the test bed's player), `Wow::Training::Pending` (the batches: one event per activity within one event's limits and one day), `Wow::Training::Merge` (keep what was learned over an older copy), `TrainResult::Xp`, a NaN intensity refused, activity `aimed_hit`, balance `SprintTrainingMeters`, `MarchTrainingUnits` (data asset regenerated: 121 fields). Tests: training_tests.cpp (4).
+- Backend schema 11 (`011_skill_events.sql`): `skill_events`, `character_practice`, `training_activities`, `wow_add_skill` (audited; gains 0–5; skills held to 100; the activity's own skills only; the day's practice); `wow_add_xp` refuses an id reused for another character; skills revoked from the application role; `POST /v1/characters/{id}/skill`; the character's `practice` in its GET; a save ignores skills.
+- Unreal:
+  - `UWowVitalsComponent::Train` / `TrainAimedHit` (players only, not before the record arrives); the meters in the tick; a jump costs `JumpStaminaCost` (it was free) and trains when paid; a landed blow or shot on a training target trains.
+  - `AWowGameMode::IsTrainingTarget` (Life: game and raiders), `OnTrained` (the record keeps it; summed per character and activity), `FlushTraining` (30 s, the day, the limits, logout, EndPlay), `WorldCalendarNow`, `WorldDay`.
+  - `UWowBackendSubsystem::QueueSkill` (lane `char:`), the record's `practice` parsed; respawns and record refreshes keep what was trained (`Merge`).
+- Independent review fixed before commit: free jumps farmed fitness and experience; hits on friends, sleepers and bodies left behind trained; skills still writable by a save (double counting); a skill at 100 dropped the training's experience; one event per unit would have flooded the outbox and the database (now summed); a reconnect then a death could lose training (merged back into the record); training before the record arrived; a reused id answered with another character's data; a tiny number raised an error in the database; any activity could raise any skill.
+- A verification review of the fixes found them in place; on its advice the batching moved into the rules with a test.
+- Tests: see the run below. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `182 tests, 13663 checks, 0 failed`, unity build clean; `pytest backend/tests`: `43 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures).
+- Manual step for the owner, on a deployed backend: run `python3 backend/db/migrate.py <owner connection>` to apply schema 11 (correction: an earlier draft of this entry said it applies itself on start; it does not).
+
+### 2026-10-31 (night) — The character sheet; points spent as events
+
+- Unreal: `FWowProgress` (owner-only, on the vitals: level, experience, next level, points, age, proficiency, attributes, skills), `UWowVitalsComponent::ServerSpendPoint`, `AWowGameMode::OnPointSpent` (the record by name, the training held sent first), `UWowBackendSubsystem::QueuePoint`; the controller's Tab / view button (`IsSheetOpen`, `SpendPoint`); the HUD's sheet (`SWowHud::MakeSheet`). String `sheet.close_hint` (en, ar).
+- Rules: `Wow::Training::Merge` keeps levels and their points and no longer touches attributes; `Balance::MaxFreePoints` (AddXp holds to it; data asset: 122 fields). Test `training_merge_keeps_levels_not_attributes`.
+- Backend schema 12 (`012_point_events.sql`): `point_events`, `wow_spend_point` (once per id, never below 0 points or past 20, an id of another character refused, audited); `POST /v1/characters/{id}/points`. Test `test_points_spent_once`.
+- After a match, `RefreshRecords` reads a character again only once its `char:` lane is empty, again if something was sent meanwhile, every 5 s and then every 30 s until read (a warning after a minute).
+- Independent review fixed before commit: a default (guest) body's attributes merged into the character as if spent; level-ups earned on the body not on the record (the same point given twice); a refused point kept on the record; "+" kept focus (Space pressed it again); clipped text; the cap typed in the HUD; a click swallowed by the eat/drink pace, and spending while dead or asleep; a progress copy built every tick. A verification review then found and fixed: a point spent while the record was being read lost from it; the refresh giving up after a minute and reading everyone again each try; the free-points bound named by the level cap; a spend sent though the record had no such point.
+- Tests: see the next run. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `183 tests, 13670 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures).
+- Manual step for the owner, on a deployed backend: `python3 backend/db/migrate.py <owner connection>` (schemas 11 and 12).
+
+### 2026-10-31 (night) — Section 4 audit: rules that were not applied in Unreal
+
+- An audit (every item of CLAUDE.md section 4 against the Unreal call sites) found, besides the two fixed earlier tonight (the ground and wind; training): aging never happened; Tactics had no activity; bots never had night, never shared sightings, never lost heart for a fallen friend; the spread ignored Marksmanship, Reflexes and fatigue; natural healing went past the injury threshold after one tick (also in the test bed). All closed, see DECISIONS. Still open from the audit: guns, ammunition and armour weigh nothing in the carry load; Reflexes do not touch the fist's cooldown or the jump; loot in a combat operation lies for anyone, not "for the killer"; no wind ambience sound or bullet drift.
+- Rules: `Progression::AgeOnDay`, `CatchUpBirthdays`, `Character::StartDay`, `Balance::WorldDaysPerYear`; `Vitals::AimFactor` (+ 4 balance fields), `Loadout::AimFactor`, `WeaponSim::AimScale`; `Wow::Weather::Sun` (+ 5 balance fields); activity `operation`; `Vitals::IsInjured` and the heal cap inclusive (also `core/vitals.gd`, `core/needs.gd`). Data asset: 132 fields. Tests: aging, aim factor (and a tighter cone on the loadout), the sun and moon across the day, the injury cap over 100 ticks (C++ and Godot).
+- Backend: GET character gives `created` (unix seconds: the age counts from that day); schema 13 (`013_training_operation.sql`).
+- Unreal: the vitals catch up birthdays (quietly on a new body, a toast on the day); bots report the foe they see to the bots that may fight it, every 2 s, and `TellFriendDown` from `OnSoldierKilled`; Life bots' night by the world's hour; `UWowFxSubsystem::StepSun` (moved only when it changed); escorts and first-time story wins train Tactics; the weapon steps take the body's `AimFactor` (the owner from its replicated sheet). Unreal automation checks for the aim, the sun, aging and the going.
+- Independent review fixed before commit: a body healed to exactly 30% was capped but not injured; raiders heard about another caravan's player; a replayed story mission trained when the done-list had not been read; the night light shone from under the ground (now the moon's, from above, the light out in the twilight); the sun moved every frame; dust did not dim maps without fog; aging at the test bed's rate would have aged every account by real time in weeks (now 30 real days a year); the aim's float rounding. A verification review checked the sun's light with a 1 ms sweep over the day (no flash at the sun/moon switch).
+- Tests: see the next run. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `186 tests, 13711 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5 voice-script failures); `gen_balance_asset.py --check` and `make_data.py --check` up to date.
+- For the owner on the PC: the map's sun must be a Movable directional light for day and night (and Lumen needs it so anyway); a deployed backend needs `migrate.py` (schema 13).
+
+### 2026-10-31 (night) — The audit's next items: gear weight, Reflexes, Agility
+
+- Data: `data/weapons/weights.json` → `make_data.py` → `Weapons.csv` columns WeightKg, RoundKg → `FWowWeaponRow` → `WeaponData`.
+- Rules: `Loadout::WeightKg`, `Armour::WeightKg`, `Character::GearKg` in `Vitals::LoadKg`; `Loot::WantsAuto(..., RoomKg)`; `Melee::Striker::Step(..., TimeFactor)`. Tests: gear weight and overload, auto pickup by room, Reflexes and the fist.
+- Unreal: the server's weapon step gives the vitals the weapons' weight (the armour added there); `FWowProgress` LoadKg, CarryKg, bOverloaded (the sheet's "Carried load: x / y kg", the HUD's "Overloaded"); the loot subsystem passes the room left; the fist's cooldown by Reflexes; `UWowVitalsComponent::JumpFactor` sets the jump each tick (server and owner). String `hud.overloaded` (en, ar).
+- Independent review fixed before commit: an auto-picked heavy gun could overload a body unasked; an empty second long gun weighed nothing though carried; the overload not shown anywhere; a NaN row weighing 30 kg; the vest's weight for what it stops. Known: crossing the capacity changes the replicated speed factor, so the owner is corrected once per crossing (as an injury already does).
+- Tests: see the next run. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `189 tests, 13729 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date. On the PC: reimport `Content/Data/Weapons.csv` (two new columns).
+
+### 2026-10-31 (night) — Wounds; the wind's sound
+
+- Rules: `Wow::Wounds` (Rules/WowWounds.h/.cpp: ZoneOf, DamageFactor, OnHit, Bleed, Bandage, Mend, SpeedFactor, AimFactor); `Character` BleedRate, bLegWound, bArmWound; `Vitals::SpeedFactor` limps; `Needs::TickHealth` does not heal a bleeding body; `Loadout::HealChoice` with `bBleeding`/`bLimbHurt`; `LifeSave` keys; 11 balance fields (data asset: 143). `Wow::Sound::EnclosureOf`, `WindDb` (the test bed's ambience). Tests: wounds_tests.cpp (4), the wind's loudness.
+- Unreal: the shot's zone from the victim's pose at the shot's view tick, the zone's damage, armour only on torso and head, `UWowVitalsComponent::Wound` / `Treated` / the bleed tick (credited, no bot reaction), `ApplyDamage(..., bArmoured, bReact)`, `LastThrough`; FWowProgress bleeding/leg/arm (the HUD's "Bleeding", "Leg hurt", "Arm hurt"); an arm wound on the aim (server and owner); bots bandage themselves out of a fight; Life keeps wounds through a logout and between servers. `UWowSoundSubsystem::StepWind` (a looping 2D wind, louder in a gale and a storm, muffled under roofs and inside walls); `import_sounds.py` imports `assets/audio/ambience` as loops. Strings hud.bleeding, hud.leg_wound, hud.arm_wound.
+- Independent review fixed before commit: bleed-outs credited to nobody; bots never treated wounds (and then held the button for nothing); the vest covered limbs and was judged after it wore; flank shots nearly all arms (then nearly none: now by the angle round the body); the wind as a UI sound playing in a pause and in menus, its rays meeting people and trees; the credit kept after a treatment or lost at the most bleeding; a kept bleed not held to its most; a key name in a hint.
+- Known: an arm wound or a kit changes the aim's cone on the server a round trip before the owner draws it.
+- Tests: see the next run. Unreal code not compiled. On the PC: run `import_sounds.py` again (the ambience folder).
+- Run: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `194 tests, 13777 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date.
+
+### 2026-10-31 (night) — Falls and broken legs
+
+- Rules `Wounds::Fall` (+3 balance fields: data asset 146). Test: from 1, 3, 4, 6, 15 m.
+- Unreal: `AWowCharacter::Landed` (the fall's speed before the movement zeroes it) → `UWowVitalsComponent::Fell` (server: the damage, unarmoured; a "leg broken" toast). String toast.leg_broken (en, ar).
+- Not separately reviewed yet (small); in the next review batch.
+- Grenades too: what a blast's fragments put through the armour opens a wound (a leg when it went off below the waist), credited to the thrower.
+- Bots following a goal that walks (companions keeping with the player, the mode's objective) ask for a new way once it has gone 6 m on, or when they are there (the test bed's FOLLOW_REPLAN), not on every metre: the "companions re-plan every tick" item is closed.
+- The caravan on clients: no longer plain replicated movement (it stuttered). The server sends its place on the route, its pace and the time (`FWowCaravanTrack`) only when the pace changes, the clients' reckoning would be half a metre off, or every 2 s; each client moves it along the route itself between, eased onto each correction. Closes the "caravan movement without client smoothing" item. Unreal code not compiled.
+- Review of the last four small changes (falls, fragments, followers, the caravan) fixed: a caravan destroyed while moving ran on for 3 s on clients (now halted); fragments never struck a crouched soldier's legs (measured from the feet now) and the vest took a leg's blast; the route looked up by name every frame on a client (now the route actor itself is sent); a big first correction glided (snaps beyond 3 m); a "leg broken" toast for a fall that killed. Known: a raider set down on a tree's canopy could fall far enough to be hurt; a game teleport keeps the body's velocity.
+
+### 2026-10-31 (night) — Bullet drift in the wind
+
+- Rules: `Wow::Ballistics::DriftAt`, `Drifted` (WowWeather.h/.cpp), `WeaponData::DriftK`. Test: drift at 30 and 300 m, head- and tailwinds, the other side, the 3° cap, unit length.
+- Data: `drift_k` per class in `data/weapons/weights.json` → `Weapons.csv` DriftK (written without an exponent) → `FWowWeaponRow`.
+- Unreal: the hit test follows the bullet's way (see the drop entry below: `BulletWay`, `ResolveShot` by segments; the first version's single bend from `FirstContact` was replaced before release). On the PC: reimport `Weapons.csv`. Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: each `196 tests, 13794 checks, 0 failed`, unity build clean; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date.
+- Bullet drop too: `Ballistics::DropAt`, `Dropped`; the bullet's way `Ballistics::Path` (drift and drop, the slope's cosine), `MostStray`, `AimFor` (bots); `WeaponData` MuzzleSpeed, ZeroRange from `weights.json` → Weapons.csv columns MuzzleSpeed, ZeroRange → `FWowWeaponRow`; the server's hit test (`UWowWeaponComponent::BulletWay`, `ResolveShot` segment by segment) and the owner's tracers follow it; bots allow for it. Tests `ballistics_drop`, `ballistics_path`.
+- Independent review fixed before commit: one bend aimed by the straight line's first contact made a hold-over or a hold into the wind miss (and a soldier the bullet passes over could be hit): now the curved way itself is tested; the server and the shooter took the wind at different moments (now at the shot's view tick, clamped); bots never allowed for either; every pellet paid twice for a correction smaller than its spread (now straight when it would stray under 15 cm even in the strongest wind, decided per weapon); slopes dropped as much as level ground. A verification review (a probe of the server's segment test: hold-overs at 500 m and into the wind at 300 m now hit; no miss across a segment's joint) then had the soldiers and game sampled once per shot (not per segment) and only those near a segment tested, the joints overlapped 5 cm, and only gravity's part scaled on a slope. Known: other machines draw a long shot's tracer and its crack along the straight line to its end.
+- Run: `sh unreal/RulesTests/run.sh`: each `198 tests, 13817 checks, 0 failed`, unity build clean; Godot `166 tests, 5 failed assertions` (the same 5); generators up to date.
+- Raiders are set down on the navigation mesh (walkable ground, never a tree's crown), the trace from above only where there is none; a story teleport stops the body (it kept its speed). Both known items closed. Unreal code not compiled.
+- Life mode's key for a guest without an online identity is its connection's number, not its name: two development guests called the same no longer share a body (such a guest is a stranger after a reconnect). Item closed. Unreal code not compiled.
+- Shops' purses: `AWowLifeGameMode::TopUpPurses` (checked every minute; once a world day: each shop its stalls name, read with `UWowBackendSubsystem::LoadAccountMoney`, topped up to `ShopPurseFloor` by a reward `purse:<shop>:<day>`). Data asset: 147 fields. The "purses are finite" item closed. Unreal code not compiled.
+- Review of the purse top-up fixed: a sale still queued for a shop read as too little money (an overpay): a shop with anything waiting to be sent is skipped until the next minute; the day was marked before the reads, so one failed read lost the shop its day (now kept per shop, marked only after a good read); the day came from the defaults when nobody was in the world (now skipped); a long shop name cut the reward's id (now its checksum); the account filter for reads now matches the backend's own names (`char:`/`container:`/`shop:` and 1 to 60 of `A-Za-z0-9_.-`). A story bot brought back after falling forgets its old path. A world day is 24 real minutes at the default time scale. Unreal code not compiled.
+
+### 2026-10-31 (early morning) — The view's feel and rain (work in progress)
+
+- View feel: `Wow::View::Hands` (the hands' sway behind a turn, the steps' bob, the sprint's lowered weapon, the camera's roll with steps and a sidestep, the aimed breath on the owner's look, faster and wider winded and tired); 11 balance fields. Unreal: `AWowCharacter::Arms` (first-person arms on the camera, owner only; the mesh is set by the art), `StepFeel`.
+- Rain: `Weather::Kind::Rain` (out of the clear share: storms and dust unchanged), `Sky::Rain` and `Sky::Wet` (the ground soaks and dries), `SightIn`, `ThirstIn` (thirst may now go down to half), `FogIn`, `HearingIn`, `Held`; `Ai::Brain::HearScale` (rain covers footsteps); 7 balance fields (data asset: 165). Unreal: the effect set's `Rain` (Niagara round the camera) and `Weather` (a parameter collection: Wet, Rain, Dust), fog and sun from the whole sky, the HUD's rain line (string weather.rain), `-WowWeather=rain`.
+- Run: the quick rules build (g++ -Werror): `200 tests, 13858 checks, 0 failed`. Not run yet (the run was stopped): the full `run.sh`, the generators' check, Godot. Not independently reviewed yet. Unreal code not compiled.
+- Five CC0 Poly Haven texture sets (docs/ASSETS.md, 2026-10-31); city roads now real asphalt. Not yet seen in a render (the comparison run was stopped). Texture imports of seven earlier sets corrected to VRAM compression with mipmaps. Note: the branch `unreal-prep` (the owner's Mac, 24 commits of Godot work today) and `unreal-start` (this branch) have diverged from main; a merge between them awaits the owner's yes.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
 ### Oct 30 — Movement feel as the owner's S.T.A.L.K.E.R. 2 clip (branch `unreal-prep`)
 
 - **Before** (measured on a fixed course, `tools/feel_clip.gd` under Godot's movie maker at 60 fps):
@@ -5993,6 +6721,7 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Seen once:** two voice checks failed in one NET run ("voice to everyone: B hears A ... ([])") with the machine's load average at 7-8; the next two runs passed 78/78. Logged as intermittent under load, with the others.
 - **No still shot:** a tracer lasts a few frames; the check above is the before/after.
 - Tests: unit 183/0, OP 57/0, NET 78/0 (one new), MATCH 34/0, CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 50/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
+- The five new sets' 1K phone copies (the 2K halved; the owner's Mac found the missing copies): Godot unit tests `183 tests, 0 failed assertions` (here, headless).
 
 ### Oct 31 — A far shot is heard late, by the speed of sound
 
@@ -6089,6 +6818,29 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **No still shot:** the check is the before/after (before, no UAV report existed).
 - Tests: unit 184/0, OP 60/0, NET 78/0, MATCH 36/0 (two new), CITY 258/0, FIRE MODE 11/0, BOT 23/0, MOVEMENT 56/0, KILLCAM 10/0, STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0, CP 11/0, STORY 24/0; autoplay with --wow-touch PASS, keyboard PASS.
 
+### 2026-10-31 (afternoon) — Review of the view's feel and rain
+
+- Full run of the 18c32a0 work: `sh unreal/RulesTests/run.sh`: g++, clang++, ASan+UBSan each `200 tests, 13858 checks, 0 failed`, unity build clean; generators up to date; Godot `184 tests, 0 failed assertions`.
+- Independent review fixed: a game-set turn of the look (teleport, respawn, server correction) swung the arms to their limit (a jump over 30° in a frame is ignored now); the breath left in the look on death or after a change of pawn (taken back out; the feel reset off this machine's body); a frame of no time snapped the arms to rest; the sidestep's roll leaned away from the step (into it now, test added); rain's thirst floor disagreed with the needs' (both 0.5); a soaking longer than a period could jump (held to the period); a rain effect that would not start was tried every frame (every 5 s); after the rain the HUD said nothing while the ground was wet (string weather.wet; weather.rain reworded). Docs: the effect set's Rain and Weather assets in unreal/README.md ("Effects"); the rain and feel decisions in DECISIONS.md.
+- Run after the fixes: rules `200 tests, 13860 checks, 0 failed`; Godot `184 tests, 0 failed assertions`. Unreal code not compiled.
+
+### 2026-10-31 (afternoon) — A compass strip in the Unreal HUD
+
+- Rules: `Wow::Compass` (Rules/WowCompass.h/.cpp: HeadingOf, BearingTo, OffHeading, Ticks, Place), the test bed's hud_compass.gd in standard C++. Tests compass_tests.cpp (2).
+- Unreal: `SWowCompass` (UI/WowHUD.cpp), a Slate leaf widget at the top centre: ticks every 5 degrees, numbers every 15, the winds named (strings compass.*), fading to the ends, the heading under a marker; Domination's flags (A, B, C in their holders' colours), the hardpoint and a story's target at their bearing. The score line and the texts under it moved down to make room. Not yet: gunfire on the strip (the test bed's red bars). Unreal code not compiled.
+
+### 2026-10-31 (afternoon) — A marksman's scope reading
+
+- Rules: `Wow::Ballistics::HoldFor` (Rules/WowWeather.h/.cpp): for a shot at a range, the drop past the zero and the drift in the wind, as the hold in milliradians (elevation up/down, wind left/right). Test `ballistics_scope_hold` (a rifle at 300 m in a 10 m/s crosswind: about 1.2 mil high, 3 mil left; low before the zero; none at it; none for a head or tail wind).
+- Unreal HUD: aiming down a scope (`bScope`, raised), a line under the centre: the range to what is under the cross (a trace, rounded to 5 m, "Out of range" beyond the weapon's reach) and the hold for it in the wind now (strings hud.scope, hud.scope_far). The reference was the owner's video of a scope showing windage and elevation. Unreal code not compiled.
+- Run: rules `203 tests, 13892 checks, 0 failed`; Godot `184 tests, 0 failed assertions`.
+
+### 2026-10-31 (afternoon) — Night-vision goggles
+
+- An item `item.nvg` (0.6 kg) in the rules' table, the test bed's catalog and the backend (migration 014; `make_data.py` now reads the items of every migration); the camp's stall sells one at 900 (data/life/shops.json). String item.nvg.
+- Rules: `Wow::NightVision` (Rules/WowView.h/.cpp): `Owns`, `For(light)` (the gain to bring the scene to NvgTargetLight, at most NvgGainMax, as exposure stops; grain by the gain; wash in daylight). 4 balance fields (data asset 169). Test `night_vision`.
+- Unreal: `AWowCharacter::bNightVision` (replicated), `ServerNightVision` (the server allows it only carried and alive, and takes them off when they are no longer carried or the body dies); N / d-pad left (`AWowPlayerController::OnNightVision`); the owner's camera post-process (exposure for the Life clock's sun or moon, green, grain, bloom, vignette), cleared when off. README "Life mode". Unreal code not compiled.
+- Run: `sh unreal/RulesTests/run.sh`: each `204 tests, 13906 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed` (the migration list updated); Godot `184 tests, 0 failed assertions`; generators up to date.
 ### Oct 31 — NIMR's bone copy three times cheaper (a 10-against-10 match's soldiers)
 
 - **Where a match's time goes**, first: the `--wow-cost-probe` run (Riyadh, 10 against 10, after ZenDashboard was closed: see below) had `process` at 39-48 ms a frame against 21-24 ms with NIMR switched off (`perf_off "nimr"`, the Rocketbox body drawn instead). NIMR, drawn for every soldier, was about half the frame's processing.
@@ -6149,6 +6901,145 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Tests:**
   - unit 185 (with the new merge test); op 60, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
   - In the full run, dom had "the enemy bots take a flag on their own" fail once. Run again on its own twice, it was 7/7 both times.
+
+### 2026-10-31 (afternoon) — Review of the compass, the scope's reading and the goggles
+
+- Fixed from the independent review: the goggles' request and state were protected on the character, so the controller's call would not have compiled (`IsNightVisionOn`, `ServerNightVision` public now); the scope's line sat on the use prompt (moved down); on a slope the hold disagreed with the server's shot (taken from the same bullet's way now; test on a 30 degree slope against `Path`) and the wind was taken a tenth of a second off the server's (the view tick now); a second pair of goggles could be bought and wasted (`ItemDef::MaxCarry`, `Shop::CanBuy`, `AWowLifeGameMode::OnBuy` refuses with toast.shop_have; the backend's max_stack 1; test `shop_one_pair_of_goggles`); the scope's trace ran every frame (ten times a second now) and the compass looked its labels up every paint (cached); `make_data.py` counted any quoted item id in a migration (only `INSERT INTO items` now). Docs: DECISIONS (compass, scope reading, goggles), README HUD line.
+- Known: through the goggles the gain follows the sky's light as it is, while the drawn sun eases into a weather change (a short mismatch); auto exposure and the goggles' bias both brighten at night, to tune on the first run.
+- Run: `sh unreal/RulesTests/run.sh`: each `205 tests, 13913 checks, 0 failed`, unity build clean; `pytest backend/tests`: `44 passed`; Godot `185 tests, 0 failed assertions`; generators up to date. Unreal code not compiled.
+
+### 2026-10-31 (afternoon) — Gunfire on the compass
+
+- Rules: `Wow::Compass::GunfireStrength` (the test bed's: 2.5 s, 90 m, stronger nearer and newer). Test `compass_gunfire`.
+- Unreal: `UWowFxSubsystem` keeps the latest shot heard from each other soldier (`HeardShots`, from the volleys it draws); `SWowCompass` draws enemies' (anyone's in Life mode, not teammates') as red bars at their bearing, a red edge when beyond the strip. Unreal code not compiled.
+- Run: rules `206 tests, 13920 checks, 0 failed` (g++ -Werror).
+
+### 2026-10-31 (afternoon) — The character sheet with a gamepad
+
+- While the sheet is open, the d-pad's up and down choose an attribute (marked on the sheet; eating and drinking on those buttons wait meanwhile) and right spends a free point on it (`AWowPlayerController::OnSheetUp/OnSheetDown/OnSheetSpend`, `SheetPick`). String sheet.pad_hint. Closes the "a gamepad cannot press the sheet's buttons" item. Unreal code not compiled.
+- Run: Godot `185 tests, 0 failed assertions` (strings); generators up to date.
+
+### 2026-10-31 (afternoon) — Money on the character sheet
+
+- `FWowProgress::Money` (replicated to the owner with the sheet): the money as last read from the backend; the sheet shows it (string sheet.money), nothing for a guest or before the first read. Closes "the money is not shown in the game yet". Unreal code not compiled.
+- Run: Godot `185 tests, 0 failed assertions`; generators up to date.
+
+### 2026-10-31 (evening) — Living World: backend prototype (paid)
+
+- **Design:** `docs/LIVING_WORLD.md`; decision in DECISIONS.
+- **Schema 15** (`backend/db/migrations/015_living_world.sql`): `entitlements`, `entitlement_grants`, `living_usage`, `living_missions` and `living_memory`; the functions `wow_grant_entitlement` (once per id, extends), `wow_living_spend` (atomic daily count; refuses a banned player or one with no live entitlement), `wow_living_refund`, `wow_living_offer` (at most 3 open offers; older ones expire), `wow_living_finish` (offered → accepted/failed, accepted → done/failed; done pays the ledger reward and the experience by the mission id, once) and `wow_living_remember`. All audited.
+- **`backend/app/living.py`:** loads `data/living/npcs.json` (3 fictional people) and `data/living/tuning.json`, with the mission pieces from `data/life/*.json`; builds the system prompt; parses the reply; validates and clamps the proposal; checks for blocked words as whole words; holds the model client (`AnthropicTalker`, standard-library HTTPS).
+- **Routes:** `POST /v1/living/talk` and `POST /v1/living/missions/{id}` (service token); `POST /v1/admin/players/{pid}/entitlements` (admin).
+- **Strings:** `living.*` (en/ar).
+- **Tests:** `backend/tests/test_living.py`, 15 tests with a stand-in model. They cover locked until paid; a grant once per id that extends; the daily limit; a failed call given back; a banned player locked; a mission from talk clamped and paid once, including a second done and another character; open offers capped; bad requests; validation, parsing, blocking and the prompt.
+- **Run:** `pytest backend/tests`: `59 passed in 68.40s`; Godot `185 tests, 0 failed assertions`; `make_data.py` rerun (strings), `--check` clean.
+- **Not done:** no real model call made (no key here; the client is untested against the provider); no talk window in Godot or Unreal; no game-server side to run an offered mission; no store purchase; a retried talk is counted again.
+- **Owner:** run `python3 backend/db/migrate.py` (schema 15). To try it with a real model, put `WOW_LLM_API_KEY` in the server's environment, never in the client, and grant yourself the feature with the admin route.
+
+### 2026-10-31 (evening) — Real districts into Unreal (glTF blockout)
+
+- **`unreal/Tools/district_to_gltf.py`** (standard library): `data/maps/<name>.json` → 256 m glTF tiles and a `district.json`. Each tile holds buildings (walls and roofs on the real footprints and heights), streets (real widths, cut at the district's box) and ground. UVs are in world metres; materials are `M_<style>_<kind>`, `M_Road_<kind>` and `M_Ground_<style>`. Output goes to `unreal/Import/Districts/` (gitignored).
+- **`unreal/Tools/import_district.py`** (Unreal Editor Python): imports the tiles, places them, checks north against WowConvert and turns them if needed, and swaps materials from `unreal/Tools/district_materials.json` (57 names, all empty for now). **Not run: no Unreal Editor here.**
+- **`tools/maps/preview_district.gd`:** opens the tiles with Godot's glTF reader and saves a picture.
+- **Run:**
+  - `python3 unreal/Tools/district_to_gltf.py --all`: all 11 districts, 0 buildings skipped, for example riyadh 36 tiles and 7,215 triangles, cairo 36 tiles and 38,807, riyadh_olaya 36 tiles and 9,790, 14 MB in all.
+  - `pytest unreal/Tools/test_district_to_gltf.py`: `4 passed`. The tests cover triangulation, street clipping, reading the GLB back (indices, bounds, front faces), roofs adding up to the footprint area, and every district converting.
+  - The first test run caught bounds written in double precision instead of the stored 32-bit values (fixed).
+  - Godot's glTF reader opened every riyadh, riyadh_olaya and cairo tile, with the same triangle counts.
+  - The Khronos validator could not be installed (npm not reachable here).
+- **Owner, on the new Mac:**
+  1. run `district_to_gltf.py --all`;
+  2. in the editor, run `import_district.py riyadh` in an empty World Partition level;
+  3. check north and the scale on the first run.
+- **Next:** modular building kits per style over the blockout, and street names on the minimap from `district.json`.
+
+### 2026-10-31 (evening) — The styled districts to Unreal (the test bed's drawing as glTF)
+
+- **`tools/maps/export_city_gltf.gd`:** builds CityMap and writes glTF, with these changes:
+  - drops collision, grass, and hidden or shadow-only nodes;
+  - turns shader materials into named plain materials with their textures (JPEG);
+  - adds box UVs where there were none;
+  - turns round surfaces wound against their normals;
+  - shares corners and drops tangents.
+- **`tools/maps/gltf_compact.py`:** drops tangents and stores colours as 8-bit.
+- **`tools/maps/export_cities.sh`:** runs both for every district.
+- **`unreal/Tools/import_district.py --full <name>`:** imports the whole scene through Interchange. **Not run: no editor here.**
+- **Found on the way:**
+  - At first the walls drew black in any glTF viewer. They had no UVs, and they were wound against their normals (54,251 of 54,308 triangles of `M_najdi_clay_plaster`). Both are fixed in the export.
+  - The windows' colour is in the vertices, so the preview applies it to `*vertex_colour*` materials, as Unreal will.
+- **Run:**
+  - Riyadh: built in 4.9 s, exported in 67 s. 507 meshes and 637 instanced sets, 53 materials; dropped 1,356 collision shapes, 470 grass sets and 41 hidden nodes. 213.8 MB, then 134.4 MB compacted.
+  - Cairo: built in 13.8 s, exported in 156 s. 282.9 MB, then 172.1 MB.
+  - Both opened with Godot's glTF reader and were looked at from above. Riyadh shows its forts, towers, crenellations, windows, palms and cars; Cairo its domes, minarets and multi-storey houses.
+  - `pytest tools/maps/test_gltf_compact.py unreal/Tools/test_district_to_gltf.py`: `5 passed`.
+  - Godot: `185 tests, 0 failed assertions`.
+- **Owner, on the Mac:**
+  1. run `sh tools/maps/export_cities.sh riyadh`;
+  2. in the editor, run `import_district.py --full riyadh`;
+  3. check north (+X), the scale, and the vertex-colour materials.
+- **Known:** the instanced props come out as a node each, about 4,300 actors for Riyadh. If the editor is slow with that, the next step is EXT_mesh_gpu_instancing or merging per tile.
+
+### 2026-10-31 (evening) — Living World in the game: people to talk to and missions from a conversation (Unreal)
+
+- **Rules** (`Rules/WowLiving.*`, tested):
+  - `CanTalk`: distance, combat, cooldown;
+  - `ClampLine`: UTF-8 safe, control and direction-override characters out;
+  - `Run`: delivery, escort, hunt and clear, with a deadline, death, giving up, and save/restore.
+  - `LifeSave` key `living` (optional; damaged means refused).
+  - Balance: `LivingTalkRange`, `LivingCalmSeconds`, `LivingTalkCooldown`, `LivingMaxChars`, and `Living{Delivery,Hunt,Clear,Escort}Hours`, `LivingClearRadius` (178 fields).
+- **Unreal** (not compiled):
+  - `AWowLivingNpc`;
+  - the controller's talk RPCs and `FWowTalkCard`;
+  - `UWowBackendSubsystem::LivingTalk` and `QueueLivingState` (outbox, char lane);
+  - `AWowLifeGameMode::LivingSay` / `LivingAnswer` and the hooks: job points (`OnJobPointUsed`), animal kills (`AWowAnimal::Hurt` takes the killer, `OnAnimalKilled`), clear raiders (spawn, goal, targets, kills, cleanup, respawn), escorts, deadlines and saving;
+  - vitals: `LastCombatAt` / `MarkCombat`, and the replicated mission for the HUD;
+  - HUD: the talk window, the mission line and the marker.
+- **Review:** an independent review of the uncompiled code found the following, all fixed:
+  - a certain compile error: a local `Kind` shadowed `AWowAnimal::Kind`;
+  - two likely ones: parameters named like a member; `MarkCombat` inline without `UWorld`;
+  - logic mistakes:
+    - a clear stuck on pawnless raiders;
+    - stale raider keys left behind;
+    - the raider cap failing a clear;
+    - a line dropped while waiting;
+    - a busy accept stranding the backend's offer;
+    - keyboard focus lost;
+    - the person's root component replaced.
+- **Backend:** `living.DevTalker` (`WOW_LIVING_DEV=1`), so the mode can be tried without a model. Test `test_dev_talker_drives_the_real_checks`.
+- **Strings:** 31 new `living.*` / `prompt.living_*` (en/ar).
+- **Run:**
+  - rules (`sh unreal/RulesTests/run.sh`): `215 tests, 13982 checks, 0 failed` (g++ -Werror, clang, ASan+UBSan);
+  - `pytest backend/tests`: `60 passed`;
+  - Godot `185 tests, 0 failed assertions`;
+  - generators up to date.
+- **Owner, on the Mac:**
+  1. build the project;
+  2. place an `AWowLivingNpc` (`Npc` trader_saeed, `Home` village) in the Life level;
+  3. run the backend with `WOW_LIVING_DEV=1` (or a real key) and grant yourself `living_world` with the admin route.
+
+### 2026-10-31 (evening) — The Living World's people speak (cloud voices)
+
+- **Backend:**
+  - `backend/app/voice.py`: Google Cloud Text-to-Speech and ElevenLabs, from `WOW_TTS_PROVIDER` / `WOW_TTS_KEY`; a WAV's data chunk read past other chunks.
+  - `backend/app/adpcm.py`: IMA ADPCM, stream "WVA1"; the first step fits the opening, so a line does not start muffled (the test caught that).
+  - Schema 16 `living_voice` (each line once, by a hash of service, voice, language and text).
+  - The talk reply's `voice`; `GET /v1/living/voice/{id}`.
+  - The psql adapter passes a recording in the script (`\set`), not the command line (Linux caps an argument at 128 KB; tested with a 12 s line).
+  - Voices per person in `npcs.json`.
+- **Rules** (tested): `Wow::Voice::Decode` against `unreal/RulesTests/data/voice_fixture.wva`, made by the backend's encoder and kept equal by a backend test; `Wow::Voice::Gather`.
+- **Unreal** (not compiled):
+  - `UWowBackendSubsystem::LivingVoice`;
+  - the Life mode sends a line's parts one a tick (`StepVoices`, 1,536 bytes, at most 400 KB, a newer line replacing an older);
+  - `AWowPlayerController::ClientLivingVoice` gathers, decodes, and plays at the person with the near fade, stopped when it ends; an older line arriving late is dropped.
+  - `UWowSoundSubsystem::NearFade`.
+- **Review:** an independent review found two runtime faults that would have stopped most lines: parts past `net.MaxRepArraySize` (2,048), and all parts in one frame (the reliable buffer). Also no fade, the wave never ending, a late older line, and the buffer kept. All fixed.
+- **Run:**
+  - `pytest backend/tests`: `67 passed`;
+  - rules `217 tests, 13999 checks, 0 failed` (g++ -Werror, clang, ASan+UBSan);
+  - generators up to date.
+- **Owner:** a Google Cloud or ElevenLabs account and key in the server's environment; migration 016.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
 
 ### Oct 31 — From the owner's phone: the spectator's camera inside houses; the last one out of the plane falling forever
 
@@ -6216,6 +7107,70 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Shots:** `docs/shots/look_up_before.png`, `docs/shots/look_up_after.png` (0, 30, 55, 75 degrees).
 - **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 
+### 2026-10-31 (evening) — Missions from a conversation in steps (1 to 5)
+
+- **Rules** (tested):
+  - `Wow::Living::Step`; `Card::Steps` / `Title`; kinds `Goto`, `Talk`; `Run::Now()`, `Talked`, `StepIndex`, `Result::StepDone`;
+  - the deadline is the steps' hours (`HoursFor`, `LivingStepHours`, 179 fields);
+  - LifeSave `living` plus `living_steps`;
+  - test `living_a_whole_story`: talk → goto → clear → delivery → talk.
+- **Backend:**
+  - the prompt lists the step kinds;
+  - `validate_mission` checks each step, drops what cannot be played, allows one escort, and caps money and xp at the steps' sum;
+  - the DevTalker offers three steps;
+  - blocked words are taken out of the title, brief and lines;
+  - `max_tokens` 800;
+  - tests `test_a_mission_in_steps` and `test_blocked_words_out_of_a_mission`.
+- **Unreal** (not compiled):
+  - steps parsed (the older one-step form too);
+  - the talk card shows the title and steps;
+  - each step starts as it comes (a clear's raiders, or giving up when the level lacks its place, post or person);
+  - `OnPersonUsed` for talk steps, with who sent the player and why told to that person;
+  - the HUD shows the step counter and points the marker by kind.
+- **Review:** an independent review found no compile errors. Its logic findings are fixed:
+  - the talk step was done before the person heard why;
+  - a missing target stuck until the deadline;
+  - two toasts on a failed start;
+  - string lookups each frame;
+  - an authority check.
+- **Run:**
+  - rules `217 tests, 14016 checks, 0 failed` (g++ -Werror, clang, ASan+UBSan);
+  - `pytest backend/tests`: `69 passed`;
+  - Godot `185 tests, 0 failed assertions`;
+  - generators up to date.
+
+### 2026-10-31 (evening) — The story goes on; giving a mission up
+
+- **Backend:**
+  - `living_history`: the last three missions a person gave a character (title, steps, state);
+  - the prompt tells the person, and how a story may go on from them;
+  - test `test_the_story_goes_on`: offered only → none; accepted → under way; done → done; another person's are their own.
+- **Unreal** (not compiled): `AWowPlayerController::AbandonMission` (pressed twice), `ServerLivingAbandon`, `AWowLifeGameMode::LivingAbandon`, and the sheet's button. Strings `living.abandon`, `living.abandon_confirm`.
+- **Run:** `pytest backend/tests`: `70 passed`; Godot `185 tests, 0 failed assertions`; generators up to date.
+
+### 2026-10-31 (night) — The Living World in the Godot test bed (try it on the current Mac)
+
+- **Godot:**
+  - `core/living/living_run.gd` (the Unreal rules' Run in GDScript; `tests/unit/test_living_run.gd`, 4 tests);
+  - `core/living/living_link.gd` (the backend: character, trial grant, talk, mission state, money; tokens from the environment);
+  - `ui/living_talk_panel.gd` (the window);
+  - `scenes/world/living_world.gd` (the three people, talking, the mission played by walking to places and E at people, the HUD line, the marker, saving in world_flags);
+  - four lines in `test_world.gd`.
+- **Backend:** `can` in the talk request, the step kinds the game server can play (the prompt and the checks keep to them); test `test_only_what_the_game_can_run`.
+- **End to end:** `backend/tests/test_godot_living.py` starts uvicorn on the test database with the stand-in model and runs `tests/living_e2e.gd`:
+  `E2E {"accepted":"accepted","connected":true,"money":231,"ok":true,"paid":231,"result":"done","say":"عندي شغل لك.","steps":["talk","delivery","talk"],"told_accepted":true,"told_done":true}`.
+- **`tools/living_try.sh`:** one command for the Mac (its own PostgreSQL cluster, the backend, the game). `--check` gave the same E2E line twice here. `tools/living_panel_shot.gd` draws the window; the Arabic shapes and runs right to left.
+- **Run:**
+  - `pytest backend/tests`: `72 passed`;
+  - Godot `189 tests, 0 failed assertions`.
+- **Autoplay here:** `player moved (3.0 m)`, `slept until morning` and `sleep cleared fatigue` FAIL in this cloud session. They fail the same without this change, and on the commit before the Mac merge (ac6be25), so this machine's software renderer is the likely cause. The Mac's runs pass. The people do appear in its shots (Mansour by the oasis).
+- **Owner, on the Mac:**
+  1. `brew install postgresql@16` (once) and `pip3 install -r backend/requirements.txt`;
+  2. `sh tools/living_try.sh`;
+  3. in the game, Life mode: walk to Saeed in the village, E, «عندك شغل؟».
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
 ### Oct 31 — Parachutes opened over other players (a stack falling at 260 m over the town)
 
 - **Found with `tools/plane_end.gd`:** a host who never jumps, over the town, was put out at 269 m. The parachute opened 1 s later at 260 m, "0 m over what is below", and he came down only after 75 s (Cairo's: 39 s).
@@ -6226,6 +7181,55 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **After:** the town's and Cairo's parachutes open 80 m up, 16 s after leaving; down in 39 s.
 - **Tests:** unit 185; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 - (No picture: the fault was in the timings and is shown by the tool's lines above.)
+
+### Oct 31 — The Living World's people in Godot: real bodies and their voices
+
+- **The people:** Saeed, Mansour and Dhafer are now the test bed's Rocketbox avatars (`SoldierModel`, unarmed, manual animation) in a thobe and bisht or a shemagh, with a 3D sound at the mouth. They turn to the player and talk with their hands. Facing fixed to the model's convention (`atan2(-x, -z)`, as the townsfolk).
+- **Voices:** `core/living/living_voice.gd` decodes the backend's WVA1 (IMA ADPCM) stream into an `AudioStreamWAV`; `LivingLink.voice(id)` fetches `/v1/living/voice/{id}`; the person speaks the line when the answer has a voice id.
+- **Files:** `core/living/living_voice.gd`, `tests/unit/test_living_voice.gd`, `tools/living_people_shot.gd`; changed `core/living/living_link.gd`, `scenes/world/living_world.gd`, `docs/LIVING_WORLD.md`.
+- **Run:**
+  - Godot `190 tests, 0 failed assertions` (the decoder against `unreal/RulesTests/data/voice_fixture.wva`, the backend's own file);
+  - `pytest backend/tests`: `72 passed` (with the Godot end to end);
+  - `make_data.py --check`: up to date;
+  - `tools/living_people_shot.gd` renders the three people standing, dressed and facing the camera.
+- **Not done:** no voice heard (no TTS key here); escort/hunt/clear steps are Unreal-only.
+- **Owner:** to hear them, set `WOW_TTS_PROVIDER=google` (or `elevenlabs`) and `WOW_TTS_KEY` before `sh tools/living_try.sh`.
+- **Next:** on the Mac, `sh tools/living_try.sh` and talk to Saeed.
+
+### Oct 31 — Graphics pass on the Life world: the campfire, the village, the oasis, draw calls
+
+- **Campfire (found in the shots):** for the first seconds after the world loads, a black disc hung over the fire. On this renderer, particles not yet emitted show as black discs (already noted in `range_fx`). The flames, smoke and embers now start already burning (`preprocess` one lifetime), with their gravity set first so the preprocessed smoke rises and doesn't sink. The same fix was applied to the desert dust and to the air-drop's signal smoke (`range.gd`; local coordinates, so the plume stays at the drop point).
+- **Village houses (Najdi mud):**
+  - a darker footing of the same plaster;
+  - a gypsum band under the parapet;
+  - palm-trunk beam ends (marazim) along the roof line;
+  - triangular vents;
+  - windows with a white surround and half-open wooden shutters;
+  - the door in a deep frame with a white surround, a step;
+  - a second-floor window on the tall house.
+- **Draw calls:**
+  - Each house was about 40 separate meshes (the crenellations alone) before these details. Everything but each house's solid wall box is now merged into one mesh per material (`_detail`, `_flush_details`).
+  - Autoplay's counts: camp 948 → 344, oasis 693 → 299, night campfire 443 → 156.
+- **Oasis:**
+  - `scenes/world/water.gdshader`: two layers of ripples drifting with the wind, deep teal looking down and some sky at a glancing angle. The normals are built in world space, so it needs no tangents.
+  - `scenes/world/ground_patch.gdshader`: a round patch with a noise-frayed edge. The hard green disc became a patchy green fraying into the sand, with a ring of wet dark mud round the pond.
+  - `FX.water_material()` / `FX.ground_patch()`; the world feeds the wind to the water.
+  - City maps' water uses the same material (`city_map.gd`).
+- **Files:**
+  - new: `scenes/world/water.gdshader`, `scenes/world/ground_patch.gdshader`;
+  - changed: `scenes/world/campfire.gd`, `scenes/world/fx.gd`, `scenes/world/test_world.gd`, `scenes/maps/city_map.gd`, `scenes/range/range.gd`.
+- **Run:**
+  - Godot unit `190 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - autoplay shots looked at: camp (smoke plume, no disc), village, oasis.
+  - The water and patch shaders were also rendered alone (no shader errors).
+  - Cairo city shots were rendered with no shader errors, but none of them showed its water.
+- **Autoplay in this cloud session:** it runs at 1.2 fps here (software renderer), so its timed steps fall short: "player moved", "slept until morning", "sleep cleared fatigue". The first-person shot is taken while the sleep fade is still black. Not the game; the Mac's runs pass.
+- **Owner:** on the Mac, run autoplay once and look at the village and oasis shots at full speed. The draw-call drop should show in the fps line.
+- **Next:** the same merging for the camp's tents, crates and fence posts; more life in the village (doorway rugs, palm-frond shades, a few people).
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
 
 ### Oct 31 — Tried and not kept: far soldiers animated every 2nd or 4th frame
 
@@ -6254,6 +7258,51 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New unit test** (`test_touch_turn.test_free_look_button`): the button is where it is drawn; held and dragged it turns the free look, not the view; let go, it stops.
 - **Tests:** unit 186; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 
+### Oct 31 (night) — Life world graphics, round 2: tracks, rocks, the village well, rugs
+
+- **`tools/life_shots.gd` (new):** the Life world from six fixed points (camp, village street, village well, oasis, training ground, open desert) with the HUD hidden, plus the draw calls of each view. It makes its own character under `--wow-save-dir`. 2 min 45 s here against autoplay's 4+, and it needs no playing through: `Godot --path . --resolution 1280x720 --script res://tools/life_shots.gd -- --wow-save-dir=<tmp> --wow-shots=<dir> [--wow-hour=17.5]`.
+- **Rugs never showed (bug, also in the cities):**
+  - The sadu rug quad (`CityMap._rug_mesh`) was wound the other way from `_box`'s tops, so it faced down and was culled from above.
+  - Every rug in the tents and the city houses was invisible. Fixed; seen under the village shade.
+- **Paths:**
+  - The road to the village was a grey "asphalt" strip and the footpaths flat brown strips with ruler edges.
+  - `scenes/world/track.gdshader` (`FX.track`): dirt from a texture in world space (`dirt`, `brown_mud_dry`), edges frayed by noise into the sand, two wheel ruts on the road.
+- **Rocks:**
+  - 40 boxes became outcrops: a boulder (1.6-3.2 m) with 2-5 fallen stones round it, and single stones between. They are kept clear of the areas and the paths.
+  - The shapes are four noise-pushed low-poly lumps with flat undersides, in the rock texture through the building shader (sand settles on their tops).
+  - All drawn as one mesh; each collides as its own convex hull; the surface stays rock.
+- **Village:**
+  - an areesh (palm-frond shade on poles) with a sadu rug by the well;
+  - the well in sandstone with a frame, pulley, rope and bucket;
+  - two palms between the houses;
+  - clay jars by most doors;
+  - beam ends on all four walls.
+- **Training ground:** its fence and cones are merged meshes; each post keeps its collision.
+- **Campfire smoke:** few thick dark puffs read as grey blobs on the sky. Now 48 thin, lighter puffs: a wisp.
+- **Desert dust:** unlit and coloured from the sky's horizon. Lit billboards went dark with the sun behind them.
+- **Draw calls** (`life_shots`, before this round → after):
+
+  | View | Before | After |
+  |---|---|---|
+  | camp | 269 | 181 |
+  | training | 231 | 109 |
+  | open desert | 16 | 6 |
+  | oasis | 78 | 69 |
+  | village street | 130 | 108 |
+  | village well | 82 | 98 (the new shade, palms and well frame) |
+
+- **Files:**
+  - new: `scenes/world/track.gdshader`, `tools/life_shots.gd`;
+  - changed: `scenes/world/test_world.gd`, `scenes/world/fx.gd`, `scenes/world/campfire.gd`, `scenes/maps/city_map.gd`.
+- **Run:**
+  - Godot unit `191 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - `life_shots` views looked at after each change.
+- **Next:** the dunes' shading and the far mountain ring, the late-afternoon and night light, the tents' look.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
 ### Oct 31 — The run lock on the touch stick (PUBG's)
 
 - **`TouchControls`:**
@@ -6264,6 +7313,48 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Shot: `docs/shots/run_lock.png` (left: the thumb over the lit padlock; right: let go, running on, the padlock over the stick).
 - **New unit test** (`test_touch_turn.test_run_lock`): let go in the run zone, it stops; over the lock, it runs on forward; the stick touched again, the lock is off.
 - **Tests:** unit 187; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
+
+### Oct 31 (night) — Life world graphics, round 3: night and dusk light
+
+- **Found with `life_shots --wow-hour=17.6` and `--wow-hour=22`:**
+  - the rugs glowed bright red at night;
+  - the mud houses were pure black shapes while the ground beside them showed;
+  - the dust shone as light dots in the night sky;
+  - the signs' text glowed white.
+- **Shader global `daylight`** (project setting `shader_globals`, 1 by default):
+  - The furniture shader's bounce light (standing in for light from the sunlit street) is scaled by it, so cushions and rugs no longer glow at night.
+  - The Life world sets it from the sun every frame and puts it back to 1 when it leaves, so the cities and the menu stay lit by day.
+- **Night ambient:**
+  - Part of the ambient is a neutral moonlit grey (`ambient_light_color` b4bccb; the sky's share `lerpf(0.35, 1, day)`; energy 0.45 at night).
+  - Measured alone: the building shader does take ambient, but the near-black night sky, or a blue light, on brown mud gave about nothing.
+  - The walls now read as dark mud at night, the gypsum catches the moon.
+- **Dust:** its sand share is darkened with the daylight.
+- **Signs:** the painted text is shaded (dark at night like its board).
+- **Files:** `project.godot`, `scenes/maps/furniture.gdshader`, `scenes/world/test_world.gd`.
+- **Run:**
+  - Godot unit `192 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - `life_shots` at 9.5, 17.6 and 22 h looked at; the day's draw calls unchanged (181/108/98/69/109/6).
+
+### Oct 31 (night) — Round 4: the combat maps no longer float in a void
+
+- **Found with `--wow-city-shots` (Riyadh):** from the air, the view players get from the plane before the drop, the district sat on a slab with a dark blue void round it. Its ground reached only 20 m past the map. The town and the range (terrain maps) end the same way.
+- **`MapKit.apron(parent, half, height_fn, material)`:**
+  - the desert round a map out to 3 km, drawn only (the play area's walls stop people first);
+  - two rings: the inner one meets the map's edge at `height_fn`'s heights sampled every 4 m (no seam with the terrain) and settles to the edge's mean height 40 m out; the outer one lies flat to the horizon;
+  - all normals point up: the first try, with the edge's own normals on long thin triangles, drew streaks fanning to the horizon (seen in a picture, fixed);
+  - one draw call.
+- **Used by:** `CityMap._ground` (sand), `TownMap` and `RangeMap` (the terrain material).
+- **Files:** `scenes/maps/map_kit.gd`, `scenes/maps/city_map.gd`, `scenes/maps/town_map.gd`, `scenes/range/range_map.gd`.
+- **Run:**
+  - Godot unit `192 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - Riyadh city shots (air, edge);
+  - the town and the range from 370 m up, rendered alone.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
 
 ### Oct 31 — Peek buttons on the touch screen (PUBG's)
 
@@ -6279,6 +7370,81 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New unit test** (`test_touch_turn.test_peek_buttons`).
 - **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 
+### Oct 31 (night) — The Living World's words as they are written (streaming)
+
+- **Asked by the owner** («وضيف», after the Firebase AI Logic post). See docs/LIVING_WORLD.md, "The words as they are written".
+- **Backend:** `/v1/living/talk` with `"stream": true` answers in NDJSON. Only whole words that pass the blocked-word check go out; the final `done` line is the same checked answer as before. `living.SayReader`, `talk_stream`, `finish` (`talk`'s checks split out); `AnthropicTalker.stream` (server-sent events); `DevTalker.stream`.
+- **Godot:** `LivingLink.talk_stream` (`HTTPClient`, NDJSON piece by piece), `LivingTalkPanel.set_live`; `LivingWorld._say` uses them.
+- **Run:**
+  - `pytest backend/tests`: `77 passed` (5 new);
+  - the Godot end to end, streamed: `E2E {"accepted":"accepted","connected":true,"money":231,"ok":true,"paid":231,"result":"done","say":"عندي شغل لك.","steps":["talk","delivery","talk"],"streamed":3,"streamed_last":"عندي شغل لك.","told_accepted":true,"told_done":true}`;
+  - Godot unit `193 tests, 0 failed assertions`.
+- **Not done:**
+  - the Unreal client still asks for the whole answer;
+  - the real model's stream is untested here (no key; the event format is read as documented).
+
+### Oct 31 (night) — Round 5: the Arabic menus
+
+- **Character sheet:** in Arabic its scroll bar sits on the left, over the ends of the left column. The experience value ("٨ / ١٠٠") and the statistics' values were cut. The content now has 16 px on both sides. Rendered the pause menu's sheet at 1280×720 before (autoplay shot) and after: the value shows whole.
+- **Opening video:** the pale "اضغط للتخطّي" caption was lost on the desert sky. It now has a dark outline, as the title's.
+- **Files:** `ui/character_sheet.gd`, `scenes/boot/intro.gd`.
+- **Run:**
+  - Godot unit `193 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`.
+
+### Oct 31 (night) — Night-vision goggles in the Godot test bed
+
+- **Why:** the owner sent a clip of a night raid with goggles (blue-green white-phosphor picture). The goggles existed in the Unreal rules and as an item sold at the camp, but the test bed could not wear them.
+- **Rules port:**
+  - `NightVision` (`core/night_vision.gd`) is `Wow::NightVision`: worn only while carried (`item.nvg`); the gain lifts the scene to `nvg_target_light` (at most `nvg_gain_max`); grain grows with the gain; washed out in daylight.
+  - The same numbers in `BalanceConfig` (new group "Night vision": `sun_night_light` 0.04, `nvg_gain_max` 12, `nvg_target_light` 0.4, `nvg_grain_max` 0.6, `nvg_wash_above` 0.35).
+  - `tests/unit/test_night_vision.gd` checks the Unreal test's cases: x10 under the moon, two stops at a tenth of daylight, none and washed out at noon, a NaN, pitch dark held to the most gain.
+- **Picture:** `ui/night_vision.gdshader` + `NightVisionView` (a layer under the HUD):
+  - the light lifted with a soft ceiling, white-phosphor tint;
+  - grain, whitening by day;
+  - the corners darker. The first try was a round tube; it hid too much for a shooter, and the clip shows the whole screen.
+- **Playing it:**
+  - N (`night_vision` in `InputSetup`) puts them on or off, only when carried. They come off by themselves when gone.
+  - Strings `toast.nvg_on`, `toast.nvg_off`, `toast.nvg_none` (en, ar).
+  - Only the wearer's picture changes: no rule, no bot's sight.
+- **`tools/life_shots.gd --wow-nvg`:** the goggles carried and worn. Rendered at 22 h: camp, village, well, oasis readable.
+- **Run:**
+  - Godot unit `195 tests, 0 failed assertions` (2 new);
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`;
+  - `make_data --check` up to date.
+- **Not done:** on the combat maps (no clock there yet, as in Unreal).
+
+### Oct 31 (night) — A story mission opens with its card
+
+- **Why:** the owner sent clips of Call of Duty missions. They open with a caption typed letter by letter: the mission's name, the place, the time.
+- **`StoryHud`:**
+  - when the briefing's Start is pressed, a card types out the mission's title (gold), the place (the map's own name, e.g. "الرياض — الديرة") and the time of day (`story.card_time.*`: dawn, morning, noon, afternoon, sunset, night, en and ar);
+  - line after line (0.045 s a letter), held 4 s, faded in 1.2 s;
+  - at the start side above the radio lines (the first try sat on the speaker's picture: moved);
+  - shaped Arabic types correctly (`VC_CHARS_AFTER_SHAPING`).
+- **Seen:** a 10 fps recording of the Riyadh mission in Arabic: "غروب الديرة / الرياض — الديرة / الغروب".
+- **Run:**
+  - Godot unit `195 tests, 0 failed assertions`;
+  - story checks passed;
+  - `make_data --check` up to date.
+
+### Oct 31 (night) — Holding the breath through a scope
+
+- **Why:** from the owner's clips ("Hold Shift to steady").
+- **`ScopeBreath` (`core/net/scope_breath.gd`):** the drift, holding, the gasp, the breath coming back; see docs/DECISIONS.md. `tests/unit/test_scope_breath.gd`: drifts when scoped, steadier held, gasp after 4 s, rested after it (the key let go), refills, no drift unscoped.
+- **`Range._sample_input`:** the drift applied to the owner's look as a change from the last frame. Held standing still, Shift is not a sprint.
+- **`RangeHud`:** in the scope, "اثبت مكانك ودوس Shift عشان تثبّت التصويب", then "حابس نفسك", then "نفَسك اتقطع" (red). Strings `range.breath_*` (en, ar).
+- **Seen:** `tools/scope_shot.gd` in Riyadh, Arabic: the hint under the cross in the marksman's scope.
+- **Run:**
+  - Godot unit `197 tests, 0 failed assertions` (2 new);
+  - net `78 checks, 0 failed`;
+  - movement `56`, op `61`, match `36` checks, 0 failed.
+- **Not done:** a touch button for it.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
 ### Oct 31 — The grenade throw's way drawn while one is in hand (PUBG's line and ring)
 
 - **`Range._show_throw_arc`:** a grenade in hand means cooking (`loadout.cook`), or the touch grenade button readied. The throw is then stepped as the grenade itself is, from where it would leave the hand at the look now:
@@ -6291,6 +7457,79 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - Shot: `docs/shots/throw_arc.png`.
 - **Tests:** unit 188; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 
+### Nov 1 — The writing on screen in a corner (the owner: "better, and not big in the middle")
+
+- **`CornerCaption` (`ui/corner_caption.gd`):** a caption in a corner.
+  - Look: a gold strip on the reading side (right in Arabic) and a dark see-through ground; a gold first line (24), a lighter second (17) and a small third (14).
+  - Behaviour: typed letter by letter after shaping, held 4 s, faded in 1 s.
+  - Kept out of sight under the pause panel without stopping (`suppressed`). The first name, `hidden`, clashed with CanvasItem's signal.
+- **The district's name on arrival** was a big title at the top middle. It is now the caption at the bottom corner, above the weapon bar: "الرياض / الديرة / منطقة العمليات" (string `range.place_caption`). In a story mission it is left out: the mission's own card, in the same corner, says where.
+- **A story mission's opening card** uses the same caption.
+- **Seen:** Riyadh's arrival shot in Arabic.
+- **Run:**
+  - Godot unit `197 tests, 0 failed assertions`;
+  - city, story and net checks: 0 failed.
+
+### Nov 1 — The soldiers' feet no longer slide (the owner: "the player's movement")
+
+- **Measured** (a script reading each Rocketbox clip's root travel over a loop):
+
+  | Clip | m/s |
+  |---|---|
+  | `m_walk_neutral_01` | 1.01 |
+  | `m_walk_neutral_02` | 1.35 |
+  | `m_walk_slow_01` | 0.82 |
+  | `m_walk_stroll_01` | 0.69 |
+  | `m_run_neutral_01` | 2.88 |
+  | `m_run_fast_01` | 5.83 |
+  | `f_walk_neutral_01` | 1.21 |
+
+  The armed body's gait still used the fixed `CLIP_SPEED` (1.4, 3.6, 6.0). The townsfolk already used each clip's measured speed.
+- **Effect:** at the game's speeds (walk 1.6, run 3.8, sprint 5.6 m/s) the feet travelled slower than the body: 0.39 m/s off at 1.4, 0.72 at 3.6, 0.40 at 5.0 (a fifth to a quarter of the speed), "sliding".
+- **Fix:** `SoldierModel.gait_speeds(lib)`: the walk, run and sprint speeds measured when the clips load (the meta `_strip_root_motion` already wrote), `CLIP_SPEED` only where one is missing or out of order. `animate` uses them. The same `gait` mapping now gives 0.00 m/s off at every speed.
+- **Test:** `test_gait.test_the_soldiers_own_clip_speeds`: male and female libraries, walk < run < sprint, the clips' own speeds.
+- **Run:**
+  - Godot unit `198 tests, 0 failed assertions`;
+  - bot `23`, movement `56`, net `78`, city `258` checks, 0 failed.
+
+### Nov 1 — Holding the breath in the Unreal rules (as the test bed's scope)
+
+- **`Wow::View::Hands`:**
+  - `HandsIn::bHoldBreath`: the aimed breath's sway is held to `ViewBreathHeldShare` (0.12) for `ViewBreathHoldSeconds` (4);
+  - then a gasp of `ViewBreathGaspSeconds` (2) at `ViewBreathGaspScale` (2.4), and the key must be let go before the next;
+  - the breath comes back at `ViewBreathRefill` (0.7 s a second);
+  - `HandsOut::BreathState` (0 breathing, 1 held, 2 gasping) for the HUD;
+  - the same numbers as `ScopeBreath` in the test bed.
+- **Balance:** 5 new fields; `WowBalanceAsset` regenerated (184 fields).
+- **Glue (not compiled):** `AWowCharacter` feeds the sprint key standing still (`bWantsToSprint`, under 0.3 m/s) and keeps `BreathState` for a HUD line, not drawn yet.
+- **Test:** `view_hold_breath`: sways aimed, steadier held, gasp after the seconds, not held again until let go, held again after, nothing at the hip.
+- **Run:**
+  - `sh unreal/RulesTests/run.sh`: `218 tests, 14024 checks, 0 failed` (g++, clang++, ASan + UBSan), unity build clean;
+  - `gen_balance_asset.py --check`: up to date (184 fields).
+
+### Nov 1 — A film grade and a film layer (from the owner's clips)
+
+- **`Grade` (`env/grade.gd`):** Godot's tonemap adjustments.
+  - Contrast 1.04, plus per-channel curves (a 1D colour correction): a quarter grey comes out a little darker and cooler, three quarters a little brighter.
+  - Moods "day", "dusk" (warmer highlights), "night" (cool, less saturated).
+  - Applied by `TimeOfDay.environment` (the combat maps, by preset) and the Life world ("day").
+- **Tried and seen:**
+  - first, the curve's points the wrong way round: lifted shadows, lowered highlights, a flat grey picture;
+  - then warm highlights: the desert sky lost its blue, grey;
+  - now a near-neutral S in daylight.
+- **Measured** (`life_shots`, before → after):
+  - contrast (the image's standard deviation): camp 40.8 → 45.0, village 64.3 → 66.3, oasis 66.3 → 69.4;
+  - the sky's blue over red: 22.3 → 20.7 (kept).
+- **`FilmLayer` (`ui/film_layer.gd`):** under the HUD, the corners a little darker (0.28) and a faint moving grain (0.022). An overlay without a screen read (cheap); in the Life world and the combat maps.
+- **Seen:** the Life world's six views; Riyadh's street shot (deeper sky, a little more contrast, darker corners).
+- **Honest note:** this is a small step. The clips' look comes mostly from their lighting, assets and engine (see the owner talk of Nov 1: Unreal 5 on capable hardware).
+- **Run:**
+  - Godot unit `198 tests, 0 failed assertions`;
+  - city `258 checks, 0 failed`;
+  - net `78 checks, 0 failed`.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
+
 ### Nov 1 — Healing at a walk (PUBG's)
 
 - **Before:** healing (a bandage or a kit) stopped on sprinting or jumping, but a jog went on at full pace.
@@ -6302,6 +7541,139 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **New unit test** (`test_ground.test_healing_walks`).
 - **Tests:** unit 189; OP 61, net 78, match 36, city 258, fire_mode 11, bot 23, movement 56, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24; autoplay touch and keyboard PASS.
 
+### Nov 1 — Dry grass across the Life world's desert
+
+- **Why:** the owner's World at War clip: ground thick with plants. The Life world's open desert was bare sand; only the oasis had grass.
+- **Change:** `_build_ground_cover`: dry grass clumps (`MapKit.grass`, now with a `size`, here 1.9).
+  - Where a slow noise gathers them, none near the areas, on the paths, or on steep dune faces.
+  - 16000 tried, 6000 on Low.
+  - One multimesh.
+  - The first try (0.45 m clumps, 9000) read as specks: made bigger and more clumped.
+- **Seen:** `life_shots` before and after (camp, open desert, training ground). Draw calls +2 (camp 181 → 183, open desert 6 → 8).
+- **Run:**
+  - Godot unit `199 tests, 0 failed assertions`;
+  - city and net checks: 0 failed.
+
+### Nov 1 — Unreal 4.27.2: the owner's engine (two passes, not compiled here)
+
+- **Pass 1** (commit f4a01ed): the project, build files, render settings and editor Python tools; see docs/DECISIONS.md and unreal/README.md, "First run on the owner's Mac".
+- **Pass 2, a read of all 17,400 lines of glue for what 4.27 lacks:**
+  - `SetVariablePosition` (5.1's large-world Niagara positions, 4 uses) becomes `WowSetNiagaraPosition` (WowCompat.h: `SetVariableVec3` on 4.27);
+  - a `double` shown to Blueprints (`AWowGameState::PlaneStart`) is now replicated only;
+  - `FMath::Max(0.0, -GetVelocity().Z)` mixed double and float (4.27's vectors are float): cast.
+- **Checked and fine on 4.27:**
+  - every engine header included;
+  - Blueprint functions: none take a double;
+  - the other `FMath` calls with double literals: their members are doubles;
+  - the `.Length()` and `.Dot()` calls are the rules' `Wow::Vec3`. One was wrongly changed to `FVector::DotProduct` and put back.
+- **Run:**
+  - `sh unreal/RulesTests/run.sh`: `218 tests, 14024 checks, 0 failed`;
+  - `gen_balance_asset --check` and `make_data --check`: up to date.
+- **The owner:** build on the Mac (unreal/README.md) and send the log of the first error.
+
+### Nov 1 — Unreal 4.27, pass 3: the risky APIs read, and the breath line in the Unreal HUD
+
+- **Read for 4.27, unchanged because the same there:**
+  - the movement component's network moves (`FCharacterNetworkMoveData` and its container, `FSavedMove_Character` overrides, `MoveAutonomous`, `UpdateCharacterStateBeforeMovement`: all since 4.26);
+  - HTTP (`TSharedRef<IHttpRequest, ESPMode::ThreadSafe>`, `SetTimeout`: 4.26);
+  - Enhanced Input (`MapKey`, the swizzle and negate modifiers, `EKeys::Mouse2D`, the input config's classes).
+- **Unreal HUD:** under the scope's reading, the breath: "اثبت مكانك ودوس Shift عشان تثبّت التصويب", "حابس نفسك", "نفَسك اتقطع" (red). The test bed's strings, already in the Unreal string table. `AWowCharacter::GetBreathState`. Not compiled here.
+- **Run:** `make_data --check` up to date.
+
+### Nov 1 — The first playable on 4.27, written down for the owner
+
+- **unreal/README.md, "The first playable on 4.27":** nine steps from an empty level to two players shooting on a floor, with bots.
+  - Checked against the code: the defaults are C++ (`AWowGameMode` sets the pawn, controller, HUD and game state; `GlobalDefaultGameMode` in DefaultEngine.ini).
+  - The rules' four weapons stand in without a weapons table.
+  - The starts are tagged `Team0` / `Team1` (`ChoosePlayerStart`).
+  - The bots need a navigation mesh.
+  - The story mode looks for maps under `/Game/Maps`.
+  - The sun and the height fog are what the effects code drives.
+- **Next steps after it, in order:** the weapons table, the Arabic strings, the Life level.
+
+### Nov 1 — Realistic weapon icons in the HUD (the owner: "like PUBG and Free Fire")
+
+- **`tools/weapon_icons.gd`:** each weapon's own model (the ones the player holds) photographed side-on, muzzle to the right, in a three-light studio, on a transparent ground; cropped. Rifle (the carbine), dmr (the scoped M14), pistol (the 1911), shotgun (our procedural one: flat shapes, it reads plainer than the others).
+- **`assets/ui/weapons/<id>.png`:** a light-grey shaded copy for the HUD, as PUBG's slots draw theirs: the colour renders were dark on the dark slots. The first map (0.5-1) washed the shading out; now 0.27-1. Colour originals in `assets/ui/weapons/color/`. Provenance in docs/ASSETS.md.
+- **`WeaponIcon.draw_picture`:** the picture fitted to a rect, the drawn silhouette when there is none. Used by the weapon slots (now 176 × 54, the picture 98 × 36) and the nearby list. The kill feed keeps its silhouettes.
+- **Seen:** Riyadh with the touch controls in Arabic: the rifle, the scoped rifle and the pistol read in their slots.
+- **Run:**
+  - Godot unit `199 tests, 0 failed assertions`;
+  - net `78`, match `36` checks, 0 failed.
+- **Note:** the on-screen buttons are already round and see-through (PUBG's way). The owner's realistic button pictures are a setting ("touch real icons"), off by default.
+
+## 2026-11-01 (night) — Gear levels, syringe, pills, pictures before pickup, steadier run camera (test bed)
+
+The owner, in order:
+- «عند عرض الاسلحه والمعدات قبل التقاتها تظهر بصورتها»: show each thing's picture before it is picked up.
+- «الخوزه والدرع والشنطه يكون من ٣ مستويات»: helmet, vest and backpack in three levels.
+- «حقنه بتزود الدم ... الجرافك ... وصوتها»: a syringe that raises health, shown and heard.
+- «حبوب ... مقويات ... بتزود الطاقه»: pills, boosters that raise energy.
+- «الكامريه اثناء الجري تكون ثابته»: the camera steady while running.
+
+Completed:
+- **The nearby list:** each row shows the thing's picture: the owner's pictures in assets/ui/items, a level's own for the vest, helmet and backpack, and our own model's picture for a gun. The level and a gun's rounds are shown too. The list is now shown with the keyboard and mouse as well, not only on a phone.
+- **Vests and helmets in 3 levels:** each level has its own share of a hit and its own wear (DECISIONS 2026-11-01). The level rides in the pickup and in the snapshot.
+  - Each level has its own model on the ground (GearModel): a soft black vest, an olive carrier, a heavy tan plate carrier; a steel pot, a combat helmet, a ballistic helmet with a visor.
+  - A better one is taken over the one worn, which is left at the feet. A dead player's crate holds them with their levels.
+  - Bots go for a higher level.
+- **Backpacks in 3 levels** (new pickup): small, medium and large models. A bigger one carries more bandages, kits, grenades, syringes and pills.
+- **Syringe** (new pickup, HEAL takes it first): 5 s, up to full health.
+  - In first person: the weapon goes down, the left forearm comes across, the right hand brings up the auto-injector, the safety cap comes off, the needle goes in, the red medicine drains in the window, then it comes out.
+  - Sounds: syringe_cap, then syringe_inject.
+- **Pills** (new pickup, J / the capsule button): 2 s, at any health.
+  - +40 energy, shown as an orange bar under the health. The energy heals slowly, and above 60 the run is 6% faster.
+  - In first person: the bottle is shaken, the cap pops, the bottle is tipped to the mouth. Sounds: pills_shake, then pills_swallow.
+- **Backpack screen and weapon bar:** the backpack screen lists syringes and pills (they can be dropped) and the gear worn with its level. The weapon bar shows the syringe and pill counts with their pictures.
+- **Camera:** the eye's bob is smaller running than walking, and least sprinting; the sprint's wider view is halved (DECISIONS).
+
+Files:
+- New:
+  - scenes/range/gear_model.gd
+  - scenes/range/med_view.gd
+  - tools/item_pictures.gd
+  - tools/med_shot.gd (`--wow-med-shots=<dir>`)
+  - tools/audio/make_med_sounds.py
+  - assets/ui/items/item_pills.png
+  - assets/audio/world/{syringe_cap,syringe_inject,pills_shake,pills_swallow}.wav
+- Changed:
+  - core/net/loadout.gd (syringes, pills, boost, pack, max_of, use_time; to_array is 4 longer)
+  - core/net/net_input.gd (BOOST)
+  - core/input_setup.gd (boost: J)
+  - scenes/range/net_player.gd
+  - scenes/range/range.gd
+  - scenes/range/hud_nearby.gd
+  - scenes/range/hud_backpack.gd
+  - scenes/range/hud_weapon_bar.gd
+  - scenes/range/touch_controls.gd
+  - scenes/range/viewmodel.gd
+  - autoload/game_state.gd
+  - localization/strings.csv (+6 keys) and the Unreal string tables (make_data.py)
+- Tests:
+  - tests/unit/test_weapon.gd: test_syringe, test_pills_and_energy, test_backpack_levels
+  - tests/unit/test_hud.gd: test_nearby_pictures
+  - tests/run_op_tests.gd: the vest and helmet checks are now by level
+
+Results (this cloud machine, Godot 4.7.2):
+- Unit: `203 tests, 0 failed assertions`.
+- Net suite: `78 checks, 0 failed`. Op suite: `61 checks, 0 failed`.
+- `--wow-med-shots`:
+  - all seven shots saved;
+  - `MED after the syringe: health 100, syringes 1`;
+  - `MED after the pills: energy 40, pills 2`;
+  - all four med sounds played.
+- The nearby list showed five rows with pictures and levels.
+
+Known defects:
+- The first-person hands are simple shapes, readable but not realistic. Real hands and animations come with Unreal.
+- Loot: guns are 39% of the finds (were 36%); the other kinds share the rest.
+- Not ported to the Unreal rules yet.
+
+Next:
+- Port the gear levels, syringe and pills to the Unreal rules (Wow:: Loadout) with tests.
+- Then the owner's other asks: natural gunshot and spent-case sounds; the overnight tracer round.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
 ### Nov 1 — NIMR's merged mesh measured on the owner's phone
 
 - **With his OK, on his Tecno phone:** a measuring APK (the tools kept, its own start arguments: Riyadh, 10 against 10, `--wow-cost-probe`). His settings were saved and put back after (MD5 1530c8…, the same), and the normal APK was installed again.
@@ -6317,6 +7689,119 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Reading:** the processing a frame is 12-21% less with the merged mesh in every round. The phone grew hotter round by round and slowed both alike (16 → 8 fps); a 10-against-10 match is still well under 30 fps on it.
 - Unit 189.
 
+## 2026-11-01 (round 14) — Gear levels, syringe and pills in the Unreal rules; spent cases and gunshot echo
+
+Completed:
+- **Unreal rules (standard C++, 4.27-compatible):** the vest, helmet and backpack levels, the syringe, and the pills with their energy, the same numbers as the test bed. Details:
+  - Armour::Absorb by level;
+  - Loot: Take, WantsAuto, DeathDrop and Roll, with levels and the new kinds;
+  - Loadout: the heal choice (syringe first), BOOST, the energy's run-down and regeneration, the backpack's MaxOf, Drop, Pack and Unpack, WeightKg.
+- **Unreal glue:**
+  - FWowLootItem::Level;
+  - FWowWeaponState: Syringes, Pills, Boost, Backpack (replicated to the owner);
+  - J sends Boost;
+  - the weapon component gives HpMax and applies the energy's health;
+  - the run's speed factor takes the energy.
+- **Test bed:** gear without a level reads as level 2 (NetPlayer.level_of), matching Unreal.
+- **Spent cases:** one strike per bounce, ringing on hard ground and ticking in sand (RangeFx.case_sound; 11 new synthesised sounds).
+- **Gunshot echo** in the open (RangeFx.echoes, on its own voice).
+
+Files:
+- Unreal rules:
+  - unreal/Source/WorldOfWarriors/Rules/WowCombat.{h,cpp}
+  - unreal/Source/WorldOfWarriors/Rules/WowLoot.{h,cpp}
+- Unreal glue:
+  - Combat/WowPickup.h, WowLootSubsystem.cpp, WowWeaponComponent.{h,cpp}
+  - Player/WowPlayerController.cpp, WowCharacter.cpp
+- Unreal tests:
+  - unreal/RulesTests/loot_tests.cpp (loot_roll_spread updated, loot_gear_levels)
+  - unreal/RulesTests/combat_tests.cpp (syringe, pills_and_energy, backpack_levels)
+- Test bed:
+  - scenes/range/range.gd, net_player.gd, hud_backpack.gd, range_fx.gd, viewmodel.gd
+  - tools/audio/make_case_sounds.py and its new WAVs
+  - tools/shot_sound_probe.gd (`--wow-shot-sound-probe=1`)
+  - tests/unit/test_audio.gd (test_case_sounds_by_ground, test_gunshot_echo)
+  - autoload/game_state.gd
+
+Results:
+- `sh unreal/RulesTests/run.sh`:
+  - g++: `222 tests, 22164 checks, 0 failed`;
+  - clang++: the same;
+  - ASan+UBSan: the same;
+  - `unity build: clean`.
+- Godot unit: `205 tests, 0 failed assertions`. Net: `78 checks, 0 failed`. Op: `61 checks, 0 failed`.
+- Shot-sound probe, 2 s of rifle fire:
+  - Abu Dhabi map: `sand: echo=12, case_hit_soft=25`; on a hard surface at (-60, 21, -32): `echo=12, case_hit_hard=25`.
+  - The range: `sand: echo=7, case_hit_soft=14`. It has no hard ground near the start.
+
+Not done:
+- The Unreal glue is not compiled here; the owner's first 4.27 build is the test.
+- The Blueprint pickup has no meshes or pictures per level yet.
+- Life-mode kits do not keep armour levels: they read as level 2.
+
+Next:
+- The owner's 4.27 build log, when it comes.
+- Tracers and muzzle light (round 13, put off).
+
+## 2026-11-01 (round 15) — Tracer rounds and muzzle light at night (test bed)
+
+Completed:
+- Tracer rounds, one in four, red-orange with a glow, plainest at night. Ball rounds show a faint streak by day and none at night (DECISIONS).
+- Streaks are kept at least about a pixel wide at range.
+- The muzzle's light on the ground and the flash grow at night.
+- The darkness is set from the time of day when the session starts. Before, it was set only after the world was built, so it was always 0.
+
+Files:
+- scenes/range/range_fx.gd and scenes/range/range.gd (shots carry the shooter's id)
+- tests/unit/test_audio.gd (test_tracer_rounds)
+- tools/tracer_shot.gd (`--wow-tracer-shots=<dir>`; slows the game 20x while it fires, since this machine draws about a frame a second and a tracer crosses the range between two frames)
+- autoload/game_state.gd
+
+Results:
+- Godot unit: `206 tests, 0 failed assertions`.
+- Tracer shot at night: `TRACER darkness 1.00; eye: tracer=3 ball=0 muzzle_light=8; side: tracer=3 ball=0`. The side picture shows two red-orange tracer streaks across the range.
+- Net: `78 checks, 0 failed`. Op: `61 checks, 0 failed`.
+
+## 2026-11-01 (round 16) — Rounded gloved hands for the syringe and pills; 4.27 glue read; Unreal HUD energy
+
+Completed:
+- **MedView hands:** rounded gloved hands instead of boxes. The fist wraps the auto-injector: the back of the hand, four curled fingers, and the thumb along the top. The left hand lies open with fingers and a thumb. The pills bottle now comes up to the mouth, higher in view.
+- **4.27 compile read** of the round-14 glue (WowWeaponComponent, WowCharacter, WowLootSubsystem, WowPickup, WowPlayerController). Nothing found:
+  - the C++17 if-initialiser is fine with CppStandard Cpp17;
+  - the headers are already included;
+  - no switch over Loot::Kind outside the rules (new kinds cannot hit a missing case).
+- **Unreal HUD:** the health line now shows the syringes and pills carried and the energy (`hud.energy`, en + ar). make_data.py was run.
+
+Results:
+- Godot unit: `206 tests, 0 failed assertions`.
+- `--wow-med-shots`:
+  - `MED after the syringe: health 100, syringes 1`;
+  - `MED after the pills: energy 40, pills 2`;
+  - all four med sounds played.
+- Net and op suites were not re-run: only first-person presentation, a string and the Unreal HUD changed. Both passed this round's earlier code in round 15.
+- Unreal: still not compiled anywhere.
+
+## 2026-11-01 (round 17, morning) — Full check on HEAD before the owner wakes
+
+Everything was run once more on HEAD; all passed and nothing needed fixing:
+- Godot unit: `206 tests, 0 failed assertions`.
+- Op: `61 checks, 0 failed`.
+- Net: `78 checks, 0 failed`.
+- `sh unreal/RulesTests/run.sh`: g++, clang++ and ASan+UBSan each `222 tests, 22164 checks, 0 failed`; `unity build: clean`.
+
+Waiting on the owner:
+- the first Unreal 4.27.2 build log from his Mac;
+- his macOS and Xcode versions.
+
+## 2026-11-01 (morning) — Pictures inside the city's houses for the owner
+
+- New tools/house_loot_shot.gd (`--wow-house-loot-shots=<dir>`, on a city map). It lays a gun, an ammo box and gear in a house's ground-floor room and upstairs by a window, and pictures:
+  - the room, with the nearby list showing the things with their pictures;
+  - the top of the stairs, looking down the flight;
+  - the upper floor (3.5 m up) with the gun and the syringe on the floor.
+- Abu Dhabi run, in reach: `room: 2 things, indoors true`; `upstairs: y 3.5, 2 things`. Walking over them, the vest and the helmet were taken up by themselves, as designed.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
 ### Nov 1 — The phone: 30 physics ticks a second instead of 60 gives nothing (not kept)
 
 - **The idea:** on the phone in a 10-against-10 match, the server tick (bots 3.3-3.5 ms, players, townsfolk, snapshots) ran about 4 times a frame. Half the ticks should halve that.
@@ -6330,6 +7815,109 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **Nothing gained:** each tick costs more at 30 (bots 5.1-5.5 ms against 3.3-3.5; their work follows the time stepped), and the physics a frame went up, not down. The frame on the phone is not held back by the server's ticks.
 - **What is left is likely the drawing:** 1,000-1,300 draw calls and about 2 million primitives a frame. The city's buildings are drawn by the other Claude's code, so this goes into `docs/HANDOFF_GRAPHICS.md`.
 
+## 2026-11-01 (morning, «كمل تطوير في اللعبه») — Falls hurt (test bed)
+
+- Done:
+  - BalanceConfig.fall_safe_speed, fall_damage_per_mps, fall_damage();
+  - NetPlayer.landed_at;
+  - the server's damage and `_rpc_hard_landing` (a thud for everyone, a jolt for the one who fell);
+  - WeaponIcon "fall".
+- Tests:
+  - unit test_rules.test_fall_damage;
+  - net `_fall_checks`: a 2 m drop costs nothing; a 10 m drop lands at 14.0 m/s and costs 72.6, past the vest; the player's own client sees it.
+- Results: unit `207 tests, 0 failed assertions`; net `81 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — A hurt leg: limp until a first-aid kit mends it (test bed)
+
+- Done:
+  - NetPlayer.leg_wound (snapshot) and limping();
+  - BalanceConfig.fall_fracture_speed, limb_from, wound_leg_speed;
+  - Loadout.limb_hurt in heal_choice;
+  - the server breaks the leg on a hard landing or a hard leg hit, and mends it when a kit is used;
+  - the HUD note `hud.leg_wound` (en + ar, already in the strings).
+- Tests:
+  - unit test_kit_for_a_hurt_leg;
+  - net: "landing at 14 m/s breaks the leg", "A knows its leg is hurt".
+  - `--wow-med-shots`: med_leg.png shows the note; then `healing with kit` and `after the kit: leg hurt false`.
+- Results: unit `208 tests, 0 failed assertions`; net `83 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — The kit by level on the body (test bed)
+
+- Done:
+  - NimrModel.set_kit (helmet, vest);
+  - SoldierModel.set_kit (with the backpack's size and visibility);
+  - NetPlayer.show_kit, set by the session in combat operations;
+  - tools/kit_lineup.gd (four soldiers: none, 1, 2, 3; front and back);
+  - tools/nimr_view.gd `hide=`.
+- Checked:
+  - the lineup picture: none, then 1-3 told apart;
+  - unit `208 tests, 0 failed assertions`;
+  - op `61 checks, 0 failed`;
+  - net `83 checks, 0 failed`. One earlier net run failed the bullet-drop check, because B was already at 0 health from an earlier check (flaky, not this change); the next run passed.
+
+## 2026-11-01 (morning) — Others seen and heard taking a syringe or pills (test bed)
+
+- **What others see:**
+  - SoldierModel has two new arm moves:
+    - "inject": the weapon down, the left forearm across the chest, the right fist with the syringe pushed in;
+    - "pills": the right hand tips the bottle to the mouth.
+  - The props are GearModel's syringe and bottle in the fist.
+  - NetPlayer._arm_action picks them from the healing's kind.
+- **What others hear:** the syringe's or the bottle's sound at the player (NetPlayer.on_sound, set by the session). This runs before the drawn-body check, so a headless test hears it too.
+- **Net test fix:** the bullet-drop check now waits for B to be up first. B could still be down from the combat checks, and was then hit only after its respawn, 2 s late. Seen in 2 runs of 6; passes since.
+- New net `_pills_checks`:
+  - BOOST swallows the pills: energy 40 on the server;
+  - B sees A's arms take them and hears the bottle;
+  - A's own client holds the energy.
+- Pictures: tools/soldier_preview.gd with the `inject` and `pills` actions, front and side.
+- Results: unit `208 tests, 0 failed assertions`; net `87 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — Bleeding until bound (test bed)
+
+- Done:
+  - BalanceConfig.bleed_* with bleed_after_hit() and bleed_step();
+  - NetPlayer.bleed_rate (snapshot);
+  - the server opens the wound in _damage, bleeds it each tick, and stops it on a bandage, kit or syringe;
+  - Loadout.bleeding in heal_choice;
+  - the HUD note shows bleeding and a hurt leg, one line each;
+  - WeaponIcon "bleeding".
+- Tests:
+  - unit test_bleeding, test_bandage_for_a_bleeding;
+  - net `_bleed_checks`: 0.25 a second, 0.50 lost in 2 s, the client knows it, a bandage stops it;
+  - `--wow-med-shots`: both notes shown, then `after the kit: leg hurt false, bleeding 0.00`.
+- Results: unit `210 tests, 0 failed assertions`; net `91 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — A hurt arm: shaky aim until a first-aid kit (test bed)
+
+- Done:
+  - Hitscan.on_arm, with `arm` in hit_pose's result;
+  - WeaponSim.aim_factor and Loadout.aim_factor;
+  - NetPlayer.arm_wound (snapshot);
+  - the server hurts the arm, a kit mends it;
+  - the HUD note `hud.arm_wound`.
+- Tests:
+  - unit test_arm_hits_and_shaky_aim (the chest is not the arm, the sides are, a side shot hits the arm, the cone is 1.3x, a kit is chosen);
+  - net: a 20-point arm hit hurts it, A's client cone is 1.3x.
+- Results: unit `211 tests, 0 failed assertions`; net `93 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — Breath: sprinting tires, hard breathing, shaky aim (test bed)
+
+- Done:
+  - BalanceConfig.fight_stamina, fight_stamina_back, fight_stamina_shaky, fight_stamina_aim;
+  - NetPlayer.stamina, winded and _step_stamina, with the sprint dropped while winded (snapshot);
+  - the Range plays hard breathing;
+  - the weapon bar shows the breath line;
+  - tools/audio/make_breath_sounds.py (breath_heavy_1, breath_heavy_2).
+- Tests: run_movement_tests breath checks: 2 s of sprint leaves 68; run dry gives a jog at 3.8 m/s and an aim x1.15; the snapshot carries it; back after standing; the sprint returns.
+- Results:
+  - unit `211 tests, 0 failed assertions`;
+  - movement `62 checks, 0 failed`;
+  - net `93 checks, 0 failed`;
+  - op `61 checks, 0 failed`;
+  - bot `23 checks, 0 failed`;
+  - match `36 checks, 0 failed`.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
 ### Nov 1 — Unreal Engine 4.27 on this Mac: installed, crashes on start (the owner's choice: the version that suits the Mac)
 
 - **The owner asked for "Unreal Engine 4.27"**, then "the version that suits my Mac" (UE 5.8 refuses this Intel Mac, see DECISIONS).
@@ -6343,6 +7931,64 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 - **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
 - **UE 4.26** (30 GB, downloaded in 23 min) crashed twice, 8 s after opening: macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window, as in 4.27's third try. **No Unreal version runs on this Mac's patched graphics stack.** Unreal waits for newer hardware (an Apple-silicon Mac, an RTX PC, or a cloud PC); the game goes on in Godot.
 
+## 2026-11-01 (morning) — Under fire and bleeding, felt on the screen (test bed)
+
+- **Under fire:** a bullet cracking past the head narrows the view for 1.6 s, with the lens's dark edge drawn in, and flinches it a little (RangeHud.suppressed; Call of Duty's and Arma's suppression). Presentation only.
+- **Bleeding:** a faint red pulse at the screen's edges while it lasts, stronger the faster it runs.
+- **Checked:** `--wow-med-shots` now also writes med_suppressed.png; the narrowed view shows.
+- **Results:** unit `211 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+- **News from the owner's Mac (merged from unreal-prep):** Unreal 4.27 and 4.26 both crash on start in OCLP's patched Metal stack on his 2015 MacBook Pro. Unreal waits for newer hardware; the game goes on in Godot.
+
+## 2026-11-01 — Unity: the first round (rules in C#)
+
+- **Completed:** the rules ported to C# for Unity: WowMath, Balance (all ~190 tuning values), Character
+  (attributes, skills, items, name and point-buy rules), Progression (training, levels, aging), Needs,
+  Vitals, Wounds (bleeding, limp, shaky aim, falls), Terrain and Wind. 25 NUnit tests mirroring
+  unreal/RulesTests and the Godot unit tests, plus a wounds test.
+- **Files:** `unity/Assets/WorldOfWarriors/Rules/*.cs` + asmdef, `unity/Assets/WorldOfWarriors/Tests/EditMode/`
+  (RulesTests.cs + asmdef), `unity/RulesCi/WowRules.Tests.csproj`, `unity/README.md`, `unity/.gitignore`,
+  `.github/workflows/unity-rules.yml`, `docs/UNITY_PLAN.md`, DECISIONS entry.
+- **Results:** no C# compiler in this sandbox, so GitHub Actions compiles and runs them
+  (`.github/workflows/unity-rules.yml`, `dotnet test unity/RulesCi`, results posted as annotations that
+  the public API shows): commit 202b66b `Total tests: 25  Passed: 25`.
+- **Owner:** open `unity/` in Unity Hub, run Test Runner > EditMode > Run All, send the result and the
+  Unity version.
+- **Next:** combat rules in C# (Loadout, gear levels, meds, hitscan zones, weapon spread), then the first
+  Unity scene.
+
+## 2026-11-01 — Unity: the combat rules in C#
+
+- **Completed:** Combat.cs (input frames and their sanitizing, movement, the four weapons' data, the
+  weapon simulation with seeded spread and per-weapon recoil pattern, hitscan capsules for every stance,
+  pose history for lag compensation, armour in 3 levels, frag / smoke / stun grenades), Loadout.cs
+  (slots, switching, cooking, bandages, kits, syringes, pills and energy, backpacks, weight, kit
+  pack / unpack, drop / take), Wounds.ZoneOf; WowMath gained the C++ math (SplitMix64, FNV-1a, yaw
+  rotation). 47 more NUnit tests: combat_tests.cpp (42) and wounds_tests.cpp (5) ported. No rule had to
+  change to pass.
+- **Results:** GitHub Actions, commit d615647: `Total tests: 72  Passed: 72`.
+- **Not ported yet:** three save checks of wounds_heal_choice_and_save (they need LifeSave, which needs
+  Jobs, Escort and Living in C#).
+- **Next:** Loot, Drop, Match, AI rules in C#; then the first Unity scene (needs the owner's Unity).
+
+## 2026-11-01 — Unity: every engine-neutral rule in C#
+
+- **Completed:** the rest of the Unreal rules ported to plain C# with their tests: Loot, Drop, Match,
+  Melee, Sound, Ai (and the bots' grenade and objective tests), Economy, Outbox, Shop, Training, Compass,
+  Weather (with Ballistics: drop and wind drift), View (night vision), Voice, Jobs, Escort, Hunt, Life,
+  Living, Town, Story + StoryDirector, LifeState (LifeSave: the character between servers; the 3 wound
+  save checks now run), Fx. Every C++ test in unreal/RulesTests has an NUnit counterpart; no check was
+  weakened; failures were fixed on the C# side.
+- **Results:** GitHub Actions, commit 89b0cb2: `Total tests: 224  Passed: 224`.
+- **Notes:** Voice and Story tests read the repository's fixture files (unreal/RulesTests/data,
+  unreal/Content/Data/Story, localization/strings.csv) by the source path, so the Unity project must be
+  opened from a clone of the whole repository. Maps the C++ keeps sorted are sorted in C# too;
+  LifeSave writes numbers as `%.17g` does.
+- **Owner:** the Unity project he opened sits in a temporary folder (/private/tmp/...); clone the repo to
+  a permanent folder and open `unity/` from there; send the Unity version and the Test Runner result.
+- **Next:** the Unity adapter (first scene: soldier, camera, movement from the rules) once the
+  project's ProjectSettings/Packages are in the repo.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
 ### Nov 1 — Ready for the M5 Pro: the data as plain JSON for any engine, and the plan
 
 - **The owner is buying an M5 Pro MacBook Pro:** "see what we will work with there, and make the work fit it". Unity was removed from this Mac at his word: the editor, the Hub, the CLI and its line in `~/.zshrc`, the caches, all to the Trash.
@@ -6357,3 +8003,23 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - For Unreal's DataTables, so both engines use the same numbers.
 - **New unit test** `test_export.test_exports_up_to_date`: an export behind its .tres fails.
 - Unit 190.
+
+## 2026-11-01 — Bots bind wounds and take pills; steps heard through floors; Unreal rules CI
+
+- **Bots** (scenes/range/bot_brain.gd): a bleeding bot, or one with a hurt limb, binds or mends it
+  out of sight even at high health (it was only below 60 health); out of sight with pills and the
+  energy low, a hurt bot (below 85) or one fighting or searching takes them (BOOST), crouched as
+  for a bandage.
+- **Steps through floors** (RangeFx.occluded): a house's floor is one face 0.4 m under a step's
+  sound, inside the 0.6 m kept for the ground a sound stands on, so steps upstairs were heard plain
+  from the room below. Now from below they are muffled; from beside them on the floor, plain.
+- **Recoil:** the unit test now checks no settling while the trigger is held (an empty gun too) and
+  the e^(-rate t) settling once it is let go.
+- **Export:** data/export/balance.json and items.json regenerated (this branch's fall, bleeding and
+  wound tuning, the syringe and pills): test_export passes.
+- **Unreal C++ rules CI** (.github/workflows/unreal-rules.yml): Linux (g++, clang, ASan + UBSan,
+  unity build) passes `222 tests, 22164 checks, 0 failed`. The first Apple-silicon macOS run crashed:
+  run from another folder, the voice fixture was missing and voice_decodes_the_backends_lines then
+  indexed an empty stream (reproduced here under ASan: SEGV at voice_tests.cpp:48). The test now stops
+  after its failed check, and the workflow runs from the repository root.
+- **Results:** unit `212 tests, 0 failed assertions`; bot `28 checks, 0 failed`; city `267 checks, 0 failed` (6 cities, the new through-floor check in each); net `93 checks, 0 failed`.

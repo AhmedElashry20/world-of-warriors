@@ -312,8 +312,8 @@ func _step_cases(dt: float) -> void:
 			var vel: Vector3 = c["vel"]
 			var speed := vel.length()
 			if speed > 1.0 and on_land.is_valid():
-				var kind := "shell_drop_%d" % (randi() % 2 + 1) if c["kind"] == "shell" else "case_tinkle_%d" % (randi() % 3 + 1)
-				on_land.call(kind, hit["position"], clampf(remap(speed, 1.0, 5.0, -16.0, -6.0), -16.0, -6.0))
+				# ("case" or "shell": the session picks the sound for what it lands on, RangeFx.case_sound.)
+				on_land.call(String(c["kind"]) if c["kind"] == "shell" else "case", hit["position"], clampf(remap(speed, 1.0, 5.0, -16.0, -6.0), -16.0, -6.0))
 			node.global_position = hit["position"] + n * 0.005
 			# Bounces off with most of its speed gone, or lies down on its side.
 			if speed < 1.2 or n.y < 0.5 and speed < 2.0:
@@ -398,6 +398,11 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
 	var lo := player.loadout
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)
+	# Healing (a bandage, a kit, a syringe, pills): the weapon goes down out of the way, in over a
+	# quarter second and back up over the last quarter (the hands are busy: MedView).
+	if lo.heal_left > 0.0:
+		var heal_total := Loadout.use_time(lo.heal_kind)
+		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)

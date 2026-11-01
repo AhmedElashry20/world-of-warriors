@@ -1,0 +1,7 @@
+Name,From,To,Pay,Xp,Hours,WeightKg
+camp_to_village,camp,village,120,60,3,8
+camp_to_oasis,camp,oasis,200,90,5,12
+village_to_camp,village,camp,110,55,3,6
+village_to_oasis,village,oasis,150,70,4,10
+oasis_to_camp,oasis,camp,190,85,5,12
+oasis_to_village,oasis,village,140,65,4,8

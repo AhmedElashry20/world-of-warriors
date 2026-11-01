@@ -1,0 +1,783 @@
+Key,SourceString
+game.title,World of Warriors
+game.eyebrow,A life of combat begins at eighteen
+game.tagline,"Start as a young fighter with 50% combat proficiency. Train, endure and grow into a professional warrior."
+common.back,Back
+common.cancel,Cancel
+menu.new_game,New game
+menu.continue,Continue
+menu.settings,Settings
+menu.quit,Quit
+menu.slots_new,Choose a save slot
+menu.slots_load,Continue a journey
+menu.slots_hint_new,Your new character will be saved in this slot.
+menu.slots_hint_load,Pick the character you want to play.
+menu.slot,Slot {n}
+menu.slot_empty,Empty
+menu.slot_summary,{name} · level {level} · age {age}
+menu.overwrite_warn,This slot already holds a character. Starting a new game replaces it permanently.
+menu.overwrite,Replace and start
+create.eyebrow,New character
+create.title,Who is your warrior?
+create.identity,Identity
+create.name,Name
+create.name_hint,3 to 16 letters
+create.err_name_short,The name needs at least 2 characters.
+create.err_name_long,The name can have at most 16 characters.
+create.err_name_chars,"Use Arabic or English letters, digits, single spaces, _ or -."
+create.appearance,Appearance
+create.attributes,Attributes
+create.attributes_hint,"Every attribute starts at 5. Spend 6 points, at most 9 in one attribute. Each new level gives another point."
+create.free_points,Points to assign: {n}
+create.err_attributes,Attributes are outside the allowed range.
+create.err_points_left,Assign the remaining points before starting.
+create.profile,Starting profile
+create.age,Age
+create.prof_note,"Combat proficiency is how trained you are, not a chance of winning a fight."
+create.starter_items,Starting equipment
+create.preview_hint,Drag to rotate
+create.slot,Saving to slot {n}
+create.begin,Begin the journey
+look.body_type,Build
+look.skin_tone,Skin tone
+look.hair_style,Hair
+look.hair_color,Hair colour
+look.outfit_color,Clothing
+look.body_type.0,Lean
+look.body_type.1,Athletic
+look.body_type.2,Heavy
+look.hair_style.0,Shaved
+look.hair_style.1,Short
+look.hair_style.2,Flat top
+look.hair_style.3,Long
+look.hair_style.4,Tied back
+attr.strength,Strength
+attr.endurance,Endurance
+attr.agility,Agility
+attr.reflexes,Reflexes
+attr.stamina,Stamina
+attr.tactical,Tactical sense
+attr_desc.strength,Striking power and carrying capacity (20 + 1.5 per point kg).
+attr_desc.endurance,Maximum health (80 + 4 per point) and less fatigue.
+attr_desc.agility,Movement speed and jump height.
+attr_desc.reflexes,Faster strikes and reactions.
+attr_desc.stamina,Size of the stamina pool (70 + 6 per point).
+attr_desc.tactical,Reading fights and situations; harder for enemies to spot you.
+skill.melee,Close combat
+skill.marksmanship,Marksmanship
+skill.tactics,Tactics
+skill.fitness,Fitness
+item.clothes_basic,Plain travel clothes
+item.hand_wraps,Hand wraps
+item.water_flask,Water flask
+hud.proficiency,Combat proficiency
+hud.prof_detail,Melee {melee} · Marksmanship {marksmanship} · Tactics {tactics}
+hud.level_age,Level {level} · Age {age}
+hud.date,"{day} {month}, year {year}"
+hud.health,Health
+hud.stamina,Stamina
+hud.fatigue,Fatigue
+hud.cam_third,Third person · V to switch
+hud.cam_first,First person · V to switch
+prompt.rest,Sit and rest
+prompt.stand_up,Stand up
+toast.help_hint,Press H for controls
+toast.saved,Game saved
+toast.save_failed,Saving failed. Check free disk space.
+toast.level_up,Level {level} reached
+toast.birthday,Birthday: you are now {age}
+toast.aging,Body condition {body} · Tactical wisdom +{wisdom}
+sheet.free_points,Points to spend: {n}
+sheet.body,Body condition (age)
+sheet.wisdom,Tactical wisdom
+sheet.health_max,Maximum health
+sheet.load,Carried load
+unit.kg,kg
+help.title,Controls
+help.move,W A S D — move
+help.look,Mouse — look around
+help.sprint,Shift — sprint (uses stamina)
+help.jump,Space — jump
+help.crouch,C — crouch
+help.attack,Left click — strike
+help.interact,E — interact
+help.camera,V — first / third person
+help.pause,Esc — pause menu
+pause.title,Paused
+pause.resume,Resume
+pause.save,Save
+pause.character,Character
+pause.save_quit,Save and return to menu
+settings.title,Settings
+settings.language,Language
+settings.graphics,Graphics
+settings.gfx_low,Low
+settings.gfx_medium,Medium
+settings.gfx_high,High
+settings.gfx_ultra,Ultra
+settings.gfx_auto,Lower graphics by itself when the game runs slowly
+settings.render_scale,Render resolution
+settings.mouse_sensitivity,Mouse sensitivity
+settings.fov,Field of view
+settings.volume,Volume
+settings.sfx_volume,Weapons and effects
+settings.ambience_volume,Ambience (wind and crowd)
+settings.invert_y,Invert vertical look
+sheet.summary,Level {level} · Age {age}
+sheet.xp,Experience
+sheet.attributes,Attributes
+sheet.skills,Skills
+sheet.proficiency,Combat proficiency
+sheet.stats,Statistics
+sheet.inventory,Inventory
+sheet.history,Journey log
+sheet.close_hint,Tab: close · +: raise an attribute with a free point
+sheet.pad_hint,"Gamepad: up/down choose, right raises it"
+sheet.money,Money
+sheet.day,Day {day}
+stat.distance_walked,Distance travelled
+stat.distance_sprinted,Distance sprinted
+stat.jumps,Jumps
+stat.training_hits,Training strikes
+stat.play_time,Time played
+unit.km,km
+unit.min,min
+history.created,Left home to become a warrior
+history.level_up,Reached level {level}
+history.birthday,Turned {age}
+save.err_missing,No save in this slot.
+save.err_corrupt,This save is damaged and could not be loaded.
+save.err_newer,This save comes from a newer version of the game.
+zone.camp,Camp
+zone.training,Training ground
+zone.village,Village
+month.1,January
+month.2,February
+month.3,March
+month.4,April
+month.5,May
+month.6,June
+month.7,July
+month.8,August
+month.9,September
+month.10,October
+month.11,November
+month.12,December
+hud.wind,Wind
+hud.ground,Ground
+hud.effort,Effort
+hud.headwind,headwind
+hud.tailwind,tailwind
+hud.crosswind,crosswind
+weather.dusty,Dust in the air
+weather.rain,Rain: you see less and are heard less
+weather.wet,The ground is wet
+hud.scope,{range} m   elevation {elev} mil   wind {wind} mil
+hud.scope_far,Out of range
+weather.storm,"Sandstorm: you see less, and so do they"
+weather.storm_coming,A sandstorm in {n} min
+hud.overloaded,Overloaded: you move slower
+hud.bleeding,Bleeding: bind it with a bandage
+hud.leg_wound,Leg hurt: a first-aid kit mends it
+hud.arm_wound,Arm hurt: your aim shakes until a first-aid kit
+toast.leg_broken,A hard fall: your leg is broken (a first-aid kit mends it)
+hud.uphill,uphill
+hud.downhill,downhill
+unit.kmh,km/h
+surface.sand,Soft sand
+surface.gravel,Gravel track
+surface.grass,Grass
+surface.water,Shallow water
+surface.road,Paved road
+surface.rock,Rock
+zone.oasis,Oasis
+help.wind,Wind and soft ground slow you and tire you faster
+hud.hunger,Food
+hud.thirst,Water
+item.dates,Dates
+item.nvg,Night-vision goggles
+item.bread,Flatbread
+item.canned,Canned food
+item.meat_raw,Raw meat
+item.meat_cooked,Grilled meat
+item.meat_burnt,Burnt meat
+supplies.title,Supplies
+supplies.drink,Drink
+supplies.eat,Eat
+supplies.detail,Food +{food} · Water +{water}
+supplies.raw_warning,"raw, eating it will tire you"
+supplies.empty,No food left. Pick dates at the oasis or take the camp rations.
+supplies.hint,I to close · Q drinks from the flask
+unit.ml,ml
+prompt.drink_refill,Drink and fill the flask
+prompt.pick_dates,Pick dates
+prompt.take_rations,Take today's rations
+prompt.sleep,Sleep until morning
+prompt.cook,Cook {item} on the fire
+prompt.cooking,Cooking {item}… {pct}%
+prompt.take_from_fire,Take {item} off the fire
+toast.ate,You ate: {item}
+toast.ate_sick,You ate {item} raw. It wore you out.
+toast.drank,You drank {ml} ml
+toast.drank_full,You drank your fill and filled the flask
+toast.picked,Picked {n} {item}
+toast.rations,Rations
+toast.took,You took {item}
+toast.slept,You slept {hours} hours
+toast.drowning,You are drowning! Get out of the water
+hud.swimming,Swimming
+hud.sleeping,Asleep…
+toast.woken,You were woken up
+toast.not_tired,You are not tired enough to sleep yet
+toast.hungry,You are hungry. Your stamina is dropping.
+toast.thirsty,You are thirsty. You recover more slowly.
+toast.starving,Starving. You are losing health.
+toast.dehydrated,Dehydrated. You are losing health.
+needs.err_not_food,That cannot be eaten.
+needs.err_none_left,You have none left.
+needs.err_flask_empty,The flask is empty. Refill it at a well or the oasis.
+needs.err_sea_water,Sea water is salt: it cannot be drunk.
+history.slept,Slept through the night
+help.inventory,I — supplies (food and water)
+help.drink,Q — drink from the flask
+stat.meals,Meals
+menu.range,Online Range
+range.title,Online Range
+range.menu_hint,"Host a match on this computer, or join one by its IP address. To test with two windows, host in one and join 127.0.0.1 in the other."
+range.host,Host the range
+range.join,Join
+range.address,Server address
+range.connecting,Connecting…
+range.connected,Connected
+range.failed,Connection failed
+range.disconnected,Disconnected from the server
+range.version_mismatch,The server runs a different version
+range.players,Players: {n}
+range.ping,Ping: {ms} ms
+range.fps,{fps} FPS
+range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon / door · Tab scores · Esc menu
+range.resume,Resume
+range.leave,Leave the range
+range.health,Health
+range.reloading,Reloading…
+range.low_ammo,Low ammo
+range.down,You are down — back in a moment
+range.kill,Eliminated
+weapon.rifle,Assault rifle
+weapon.pistol,Pistol
+weapon.dmr,Marksman rifle
+weapon.shotgun,Shotgun
+range.primary,Primary weapon
+range.next_primary,Next life: {w}
+range.host_town,Host the town
+range.loading,Loading the map…
+range.host_tdm,Team match in the town (4 v 4)
+match.title,Team deathmatch
+match.warmup,Match starts in {s}
+match.first_to,First to {n} kills
+match.next,Next match in {s}
+match.victory,Victory
+match.defeat,Defeat
+match.draw,Draw
+match.your_team,Your team
+match.enemy_team,Enemy team
+match.you,You
+match.player,Player {n}
+match.bot,BOT {n}
+match.name,Name
+match.kills,Kills
+match.deaths,Deaths
+compass.n,N
+compass.ne,NE
+compass.e,E
+compass.se,SE
+compass.s,S
+compass.sw,SW
+compass.w,W
+compass.nw,NW
+range.pickup,{key}  Pick up: {w}
+range.door_open,{key}  Open the door
+range.door_close,{key}  Shut the door
+range.map_credits,Map data: {credits}
+range.cities,Arab cities (team match with bots)
+range.loading_map,Loading {map}…
+range.gfx_lowered,The game was running slowly: graphics lowered to {tier} (Settings)
+match.zone,The circle
+match.left_kills,{left} left · {kills} kills
+match.zone_banner_wait,The circle closes in {t}
+match.zone_banner_closing,The circle is closing — get inside
+range.operation_in,Combat operation: {place}
+match.zone_wait,The circle closes in {s} s
+match.zone_closing,The circle is closing
+match.last_standing,Last team standing wins
+item.vest,armour vest
+item.medkit,first-aid kit
+range.watching,Watching {name} (fire: next teammate)
+range.out_this_round,Out until the next round
+range.outside_circle,Outside the circle — {m} m to safety
+range.airdrop,A supply drop is coming down (red smoke on the map)
+range.knocked,Knocked down — a teammate can revive you ({p}%)
+range.revive,Hold {key} to revive {name} ({p}%)
+range.headshot,Headshot
+range.double_kill,Double kill
+range.multi_kill,{n} kills at once
+range.streak,{n} in a row
+range.uav_ours,UAV up: the enemies are on your minimap
+range.uav_theirs,Enemy UAV up
+match.dom_goal,Hold the flags: first to {n} points
+range.host_dom,Domination
+range.dom_in,Domination: {place}
+range.killed_by,"Killed by {name} — {gun}, {m} m — {hp} health left"
+item.tag,dog tag
+range.kill_confirmed,+1  Kill confirmed
+range.kill_denied,Kill denied
+match.kc_goal,Pick up the enemies' tags: first to {n}
+range.kc_in,Kill Confirmed: {place}
+range.town_name,the town
+range.mortar_ours,Mortar barrage on the way — five kills in a row
+range.mortar_theirs,Enemy mortar incoming — get under a roof!
+item.mortar,mortar barrage
+match.score,Score
+match.best,Best player: {name} — {n} points
+match.your_place,You: {place} of {of} — {n} points
+match.cp_goal,Hold {name}: first to {n}
+match.cp_nobody,Nobody holds it
+match.cp_ours,We hold it
+match.cp_theirs,The enemy holds it
+match.cp_contested,Contested
+match.hp_goal,Hold the zone: first to {n}
+match.hp_nobody,Zone empty — moves in {t}
+match.hp_ours,Zone ours — moves in {t}
+match.hp_theirs,Zone theirs — moves in {t}
+match.hp_contested,Zone contested — moves in {t}
+range.hp_in,Hardpoint: {place}
+mode.tdm,Team match
+mode.op,Operation
+mode.dom,Domination
+mode.kc,Kill Confirmed
+mode.hp,Hardpoint
+mode.cp,Landmark
+lobby.go,GO
+match.stage_kills,{n} kills
+tip.smoke,"A smoke grenade (the can beside the grenade button) hides you from the enemy's eyes, not from bullets."
+tip.crate,A fallen enemy leaves a crate: their vest and helmet as worn as they were.
+tip.ammo,Walk over an ammo box to fill your spare magazines.
+tip.plane,Jump from the plane where the dashed line crosses where you want to land.
+tip.landmark,In Landmark the team alone at the landmark scores a point a second.
+tip.lean,Lean out from cover to shoot and show less of yourself.
+tip.revive,Stand by a knocked-down teammate to bring them back.
+lobby.life,The warrior's life
+lobby.all_matches,All online matches
+lobby.map_next,Map ▸
+lobby.modes,Modes
+lobby.new_warrior,New warrior
+lobby.level,Level {n}
+lobby.town,The town
+lobby.loadout,Loadout
+loadout.title,Loadout
+loadout.hint,The long gun you start a match with (the pistol is always the second). In a combat operation everyone starts empty-handed and finds theirs.
+loadout.damage,Damage
+loadout.rate,Fire rate
+loadout.range,Range
+loadout.magazine,Magazine
+range.killcam,KILLCAM
+range.final_killcam,FINAL KILLCAM
+range.final_kill,{killer} killed {victim}
+match.xp,+{n} XP
+match.level,Level {level} ({xp}/{next})
+match.level_up,LEVEL UP!
+range.final_kill_you,You killed {victim}
+item.helmet,helmet
+item.crate,crate
+item.ammo,ammo box
+range.plane_jump,Jump to drop [{key}]
+range.vehicle_in,Drive [{key}]
+range.vehicle_out,Get out [{key}]
+range.vehicle_ride,Ride [{key}]
+range.red_zone,Red zone: shelling soon — get under a roof!
+settings.touch_size,Button size
+settings.touch_opacity,Button opacity
+settings.touch_aim_sensitivity,Aiming look speed
+range.slow_hint,The game is running slowly: try lower graphics in the settings
+range.slow_hint_shadows,The game is running slowly: try turning the shadows off or lower graphics in the settings
+match.to_menu,Back to the menu
+match.you_did,Kills {k}  ·  Deaths {d}  ·  Score {s}
+settings.max_fps,Frame rate
+settings.fps_none,No limit
+settings.shadows,Shadows
+settings.screen_shake,Shake on explosions
+settings.touch_preset,Sensitivity
+settings.preset_low,Low
+settings.preset_medium,Medium
+settings.preset_high,High
+settings.preset_custom,Custom
+settings.touch_fire_mode,Fire mode
+settings.touch_gyro,Gyroscope
+settings.gyro_off,Off
+settings.gyro_aim,While aiming
+settings.gyro_always,Always
+settings.touch_gyro_sensitivity,Gyroscope sensitivity
+settings.fire_advanced,Fire button
+settings.fire_simple,Simple (fires on target)
+settings.fire_ads,Aim and fire
+settings.touch_turn_accel,Turn faster on fast swipes
+settings.touch_fire_sensitivity,Look speed while firing
+settings.touch_left_fire,Fire button on the left too
+touch.edit,Move the buttons
+touch.edit_title,Drag any button to where you want it
+touch.save,Save
+touch.default,Default layout
+settings.touch_look,Look speed (touch)
+story.m1.title,Sunset over Al-Dirah
+story.m1.brief1,"Riyadh, the old quarter. Mercenaries crossed the walls at dawn and hold the square before Masmak."
+story.m1.brief2,Rashid's section is pinned down at the fort's gate with wounded.
+story.m1.brief3,"Reach them, clear the square, hold the gate until the car comes, then get everyone out."
+story.who.salem,Captain Salem
+story.who.rashid,Rashid
+story.m1.obj1,Reach Masmak's gate
+story.m1.obj2,Clear the square
+story.m1.obj3,Hold the gate
+story.m1.obj4,Get to the car
+story.m1.l1,"Rashid's men are at the gate. Move up the lane, keep low."
+story.m1.l2,"We see you! Hurry, they're on the rooftops."
+story.m1.l3,"Contact, the square. Clear them out."
+story.m1.l4,Watch the palms on the left!
+story.m1.l5,"Good. Now hold the gate, their second wave is coming."
+story.m1.l6,"I'm low on ammo, cover me!"
+story.m1.l7,The car is two minutes out. Hold on.
+story.m1.l8,"Car's here, west of the square. Go, go!"
+story.won,Mission complete
+story.failed,Mission failed
+story.start,Start mission
+story.hold_left,Hold: %d s
+story.chapter,Story
+mode.story,Story
+story.m2.title,Dawn on Al-Muizz Street
+story.m2.brief1,"Cairo, the old city. The same mercenaries moved their supplies into a merchants' hall on Al-Muizz Street."
+story.m2.brief2,Hana knows the lanes. She will meet you before the hall at first light.
+story.m2.brief3,"Clear the street, hold while she wires the stores, then get out before it goes up."
+story.who.hana,Hana
+story.m2.obj1,Meet Hana before the hall
+story.m2.obj2,Clear Al-Muizz Street
+story.m2.obj3,Cover Hana
+story.m2.obj4,Get to the car
+story.m2.l1,Quiet now. Hana is waiting at the corner before the hall.
+story.m2.l2,"I see you. Keep to the shade, they have men on the roofs."
+story.m2.l3,"They heard us! Clear the street, quick."
+story.m2.l4,"Two by the arch, I'm on the right."
+story.m2.l5,"I'm in. Give me forty-five seconds, don't let them near the door."
+story.m2.l6,More coming down the street from the north. Hold on.
+story.m2.l7,"Done. Car's at the end of the street, go!"
+story.next,Next mission
+story.again,Play again
+story.end_stats,Time {time}   ·   Kills {kills}   ·   Falls {deaths}
+range.freefall,{h} m · {v} km/h — look down to dive
+range.chute_open,Open the parachute [{key}]
+story.m3.title,Noon in Al-Balad
+story.m3.brief1,"Jeddah, the old town. The stores in Cairo held the mercenaries' papers: their next shipment comes in through Jeddah."
+story.m3.brief2,"Their paymaster keeps his records in one of the merchants' houses, the Matbouli house."
+story.m3.brief3,"Yasser grew up in these lanes. Reach the house with him, clear it, hold while he takes the records, then out."
+story.who.yasser,Yasser
+story.m3.obj1,Reach the Matbouli house
+story.m3.obj2,Clear the lanes round it
+story.m3.obj3,Hold while Yasser takes the records
+story.m3.obj4,Get to the car
+story.m3.l1,Yasser is waiting at the house. Keep to the shade of the rawasheen.
+story.m3.l2,"Over here, by the green roshan. They've got men in the lane behind."
+story.m3.l3,They've seen us! Clear the lanes before they close them.
+story.m3.l4,"One on the balcony, top floor!"
+story.m3.l5,"I'm inside. The records are upstairs, give me fifty seconds."
+story.m3.l6,More of them from the souq. Keep them off the door.
+story.m3.l7,"Got them! Car's past the square, go!"
+story.map_legend,● start   ◆ objective   ● the car out
+lobby.mission_next,Mission ▸
+story.who.rashid_man,Rashid's man
+story.retry,Try again
+story.failed_overrun,Mission failed: the position fell
+story.overrun,Get back! It falls in %d s
+story.m2.obj_plant,Set the last charge by the door [hold use]
+story.m2.l_plant,"One left, by the door. Hold it there till it's set."
+story.planting,Setting: %d s
+weapon.ar_01,Falcon
+weapon.ar_02,Tiger
+weapon.ar_03,Thunder
+weapon.ar_04,Storm
+weapon.ar_05,Cheetah
+weapon.ar_06,Wolf
+weapon.ar_07,Lightning
+weapon.ar_08,Hurricane
+weapon.ar_09,Desert Sword
+weapon.ar_10,The Guard
+weapon.ar_11,The Breaker
+weapon.ar_12,Peregrine
+weapon.ar_13,The Mountain
+weapon.ar_14,The Valley
+weapon.ar_15,The Eagle
+weapon.ar_16,The Knight
+weapon.ar_17,The Lion
+weapon.ar_18,The Scorpion
+weapon.smg_01,Hornet
+weapon.smg_02,Wasp
+weapon.smg_03,Bee
+weapon.smg_04,Ghost
+weapon.smg_05,Shadow
+weapon.smg_06,Arrow
+weapon.smg_07,Flash
+weapon.smg_08,Bullet
+weapon.smg_09,Cat
+weapon.smg_10,Fox
+weapon.smg_11,Mongoose
+weapon.smg_12,Mantis
+weapon.smg_13,Spark
+weapon.smg_14,Whirl
+weapon.snp_01,The Hunter
+weapon.snp_02,Hawkeye
+weapon.snp_03,Horizon
+weapon.snp_04,The Summit
+weapon.snp_05,Silence
+weapon.snp_06,The Star
+weapon.snp_07,The Peak
+weapon.snp_08,The Raven
+weapon.snp_09,The Watchtower
+weapon.snp_10,Cobra
+weapon.dmr_01,The Marksman
+weapon.dmr_02,The Judge
+weapon.dmr_03,The Precise
+weapon.dmr_04,The Lance
+weapon.dmr_05,The Ruler
+weapon.dmr_06,The Decider
+weapon.dmr_07,The Blade
+weapon.dmr_08,The Cleaver
+weapon.sg_01,Earthquake
+weapon.sg_02,The Cannon
+weapon.sg_03,The Roarer
+weapon.sg_04,Thunderbolt
+weapon.sg_05,The Smasher
+weapon.sg_06,Volcano
+weapon.sg_07,The Hauler
+weapon.sg_08,The Flood
+weapon.sg_09,The Strike
+weapon.sg_10,The Wrecker
+weapon.lmg_01,The Wall
+weapon.lmg_02,The Tank
+weapon.lmg_03,The Rain
+weapon.lmg_04,The Fort
+weapon.lmg_05,The Giant
+weapon.lmg_06,The Mill
+weapon.lmg_07,The Torrent
+weapon.lmg_08,The Cliff
+weapon.pst_01,The Companion
+weapon.pst_02,The Dagger
+weapon.pst_03,The Loyal
+weapon.pst_04,The Little One
+weapon.pst_05,The Protector
+weapon.pst_06,The Palm
+weapon.pst_07,The Faithful
+weapon.pst_08,The Shield
+weapon.pst_09,The Decisive
+weapon.pst_10,The Shot
+weapon.pst_11,The Steady
+weapon.pst_12,The Visitor
+weapon.lch_01,Inferno
+weapon.lch_02,The Rocket
+weapon.lch_03,The Launcher
+weapon.lch_04,Catapult
+weapon.mel_01,Combat knife
+weapon.mel_02,Dagger
+weapon.mel_03,Cleaver
+weapon.mel_04,Axe
+weapon.mel_05,Hammer
+weapon.mel_06,Sword
+weapon.mel_07,Fighting stick
+weapon.mel_08,Spear
+weapon.thr_01,Frag grenade
+weapon.thr_02,Smoke grenade
+weapon.thr_03,Stun grenade
+weapon.thr_04,Fire bottle
+weapon.thr_05,Sticky grenade
+weapon.thr_06,Gas grenade
+weapon.thr_07,Land mine
+weapon.thr_08,Air-support flare
+mode.training,Training
+mode.training_line,"The range: targets, weapons, practice"
+mode.battle,Battle
+mode.battle_line,"Drop from the plane, loot, the circle closes"
+mode.team,Team against team
+mode.team_line,"Team match, Domination, and more"
+mode.war,War
+mode.war_line,Armies occupy the city
+mode.story_line,"The missions: Riyadh, Cairo, Jeddah"
+mode.soon,Soon
+item.bandages,Bandages
+hud.healing,Healing: %d s
+hud.heal,Heal
+intro.skip,Tap to skip
+bag.title,Backpack
+bag.drop,Drop
+hud.metres,%d m
+hud.kmh,%d km/h
+settings.touch_real_icons,Realistic button icons
+range.leave_match,Leave the match
+range.match_menu,Match
+settings.music_volume,Music volume
+tutorial.title,How to play
+menu.how_to_play,How to play
+tutorial.skip,Skip
+tutorial.back,Back
+tutorial.next,Next
+tutorial.done,Let's go
+tutorial.move,Move and look
+tutorial.move_touch,The stick on the left moves you; push it right up to run. Drag anywhere on the right of the screen to look round.
+tutorial.move_keys,"W A S D move you and the mouse looks round. Hold Shift to run, Alt to walk slowly."
+tutorial.shoot,Shoot and aim
+tutorial.shoot_touch,"The fire button shoots. The aim button brings the sight to your eye: slower, but every shot lands closer."
+tutorial.shoot_keys,"Left mouse button shoots, the right one aims down the sight: slower, but every shot lands closer."
+tutorial.weapons,Reload and change weapons
+tutorial.weapons_touch,The reload button fills the magazine. Tap a weapon at the bottom of the screen to take it up; it takes a moment to come to your hands.
+tutorial.weapons_keys,"R reloads. 1 and 2 or the mouse wheel change weapons, which take a moment to come to your hands. G throws a grenade: hold it to cook."
+tutorial.cover,Cover
+tutorial.cover_touch,"Crouch and lie down to be a smaller target. Jump to get over low walls. Fight from behind sandbags, cars and walls."
+tutorial.cover_keys,"C crouches (and slides while running), Z lies down, Q and E lean round corners, Space jumps and climbs. Fight from behind cover."
+tutorial.heal,Health and gear
+tutorial.heal_touch,"The heal button uses a bandage. Walk over weapons, ammunition and armour to pick them up; the bag button shows what you carry."
+tutorial.heal_keys,H uses a bandage. Walk over ammunition and armour to pick them up; F takes a weapon or opens a door; I opens your bag.
+tutorial.map,The map and your team
+tutorial.map_touch,"The map button opens the whole map. Blue marks are your team; red ones are enemies who just fired. In a battle, stay inside the circle."
+tutorial.map_keys,"M opens the whole map. Blue marks are your team; red ones are enemies who just fired. In a battle, stay inside the circle. Tab shows the scores."
+tip.cover,"Sandbags, concrete barriers and parked cars stop bullets: fight from behind them."
+tip.zone,In the battle the circle closes in; outside it you lose health every second.
+tip.flash,A flash grenade blinds whoever looks at it: turn away when one lands near you.
+tip.cook,Hold the grenade button before you throw: it bursts sooner after it lands.
+tip.bandage,"A bandage takes a few seconds: heal behind cover, not in the open."
+tip.draw,"A weapon takes a moment to come to your hands: change it before the fight, not in it."
+tip.head,A shot to the head does twice the damage.
+tip.prone,"Lying down steadies your aim more than crouching, and makes you a small target; but you move slowly."
+tip.gunfire,Every shot you fire shows you on the enemy's map for a moment.
+tip.houses,Houses with an open door can be entered; some have stairs to the roof.
+tip.no_combat,"There is no fighting in mosques, schools, hospitals and embassies."
+tip.car,Get into a car with the use button; teammates can ride with you.
+tip.bag,Open the bag to see what you carry and drop what you do not need.
+tip.armour,"A vest and a helmet soak up part of each hit, and wear down as they do."
+tip.uav,Three kills in a row call a spy plane: enemies show on your map for 20 seconds.
+tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F7) tell your team where an enemy is."
+item.frag,Frag grenade
+item.smoke,Smoke grenade
+item.flash,Flash grenade
+settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)"
+prompt.job_take,Take a parcel to {item} (pay {n})
+prompt.job_deliver,Hand over the parcel
+toast.job_taken,Take the parcel to {item}: {hours} hours
+toast.job_paid,Delivered: +{n}
+toast.job_expired,Too late: the delivery is cancelled
+toast.job_busy,You are already carrying a parcel
+toast.job_none_today,No more deliveries today
+toast.job_lost,The parcel was lost
+hud.job,Parcel to {item}: {hours} h left
+place.camp,the camp
+place.village,the village
+place.oasis,the oasis
+toast.job_not_paid,No pay: today's deliveries were already paid
+prompt.buy,Buy {n} × {item} for {price}
+toast.shop_paying,Paying…
+toast.bought,Bought {n} × {item}
+toast.shop_no_money,Not enough money
+toast.shop_wait,One purchase at a time
+toast.shop_have,You already carry one
+toast.shop_closed,The trader cannot sell to you now
+hud.money,Money {n}
+prompt.buy_poor,Buy {n} × {item} for {price} (you have {money})
+prompt.butcher,Butcher the carcass
+toast.butchered,Butchered: {n} × {item}
+kick.replaced,This character joined again from somewhere else
+kick.elsewhere,This character is playing on another server now
+prompt.sell,Sell {n} × {item} for {price}
+prompt.sell_none,Buys {n} × {item} for {price}
+toast.shop_selling,Selling…
+toast.sold,Sold {n} × {item}
+toast.shop_wont_buy,The trader won't buy that now
+toast.shop_nothing_to_sell,You don't have enough to sell
+prompt.escort,Escort the caravan (pay {n})
+toast.escort_started,Escort the caravan: keep near it
+toast.escort_busy,You are already on a job
+toast.escort_none_today,No more escorts today
+toast.escort_raid,Raiders!
+toast.escort_arrived,The caravan arrived: +{n}
+toast.escort_lost,The escort failed
+toast.escort_left_behind,You left the caravan behind: the escort failed
+toast.escort_destroyed,The caravan was destroyed
+hud.escort,Caravan {pct}% · {hp}
+hud.escort_wait,The caravan waits for you
+toast.escort_unavailable,No caravan leaves now
+toast.escort_arrived_unpaid,The caravan arrived
+toast.escort_not_paid,No pay: today's escorts were already paid
+story.seconds_left,{n} s left
+story.radio,Radio · {who}: {say}
+living.npc_refuses,I won't talk about that. Ask me something else.
+living.npc_confused,"Hm? Say that again, I didn't follow you."
+living.npc_busy,"Not now, I'm busy. Come back in a moment."
+living.err_locked,Living World is a paid feature. Unlock it to talk with people.
+living.err_limit,You have used today's conversations. Come back tomorrow.
+living.npc.trader_saeed,Saeed the trader
+living.npc.elder_mansour,Elder Mansour
+living.npc.hunter_dhafer,Dhafer the hunter
+living.talk_prompt,Talk to {name}
+living.err_far,Come closer to talk.
+living.err_fighting,Not now: you are in a fight.
+living.err_wait,One moment.
+living.err_guest,Only a saved character can talk with the people here.
+living.busy,You already have a job from someone. Finish it first.
+living.accepted,Mission taken.
+living.picked,Parcel taken. Now deliver it.
+living.progress,Progress: {n}
+living.done,Mission done. The reward is on its way.
+living.failed,Mission failed.
+living.late,Too late: the mission is lost.
+living.lost,The parcel is lost: the mission failed.
+living.abandoned,Mission given up.
+living.declined,You turned the job down.
+living.close,Close
+living.accept,Take it
+living.decline,No thanks
+living.say_hint,"Say something, then press Enter"
+living.paid_note,Living World is a paid feature with a daily limit of conversations.
+living.kind.delivery,Delivery
+living.kind.escort,Escort
+living.kind.hunt,Hunt
+living.kind.clear,Clear the raiders
+living.hud_pick,Mission: take the parcel at {place} ({hours} h left)
+living.hud_deliver,Mission: deliver the parcel to {place} ({hours} h left)
+living.hud_hunt,Mission: hunt {got} of {need} ({hours} h left)
+living.hud_clear,Mission: raiders at {place}: {got} of {need} down ({hours} h left)
+living.hud_escort,Mission: start the caravan escort at its post and bring it in ({hours} h left)
+prompt.living_pick,Take the parcel
+prompt.living_deliver,Hand over the parcel
+living.reward,"Reward: {money}, {xp} XP"
+living.step,Step done. On to the next.
+living.kind.goto,Go
+living.kind.talk,Talk
+living.hud_goto,Mission: go to {place} and press F there ({hours} h left)
+living.hud_talk,Mission: talk to {name} ({hours} h left)
+prompt.living_arrive,Arrive (mission)
+living.abandon,Give up the mission
+living.abandon_confirm,Press again to give it up (nothing is paid)
+living.err_offline,Living World is not connected here: start the backend and set WOW_BACKEND_URL and WOW_SERVICE_TOKEN.
+toast.nvg_on,Night vision on
+toast.nvg_off,Night vision off
+toast.nvg_none,You have no night-vision goggles
+story.card_time.dawn,Dawn
+story.card_time.morning,Morning
+story.card_time.noon,Noon
+story.card_time.afternoon,Afternoon
+story.card_time.sunset,Sunset
+story.card_time.night,Night
+range.breath_hint,Stand still and hold Shift to steady
+range.breath_hold,Holding breath
+range.breath_gasp,Out of breath
+range.place_caption,Area of operations
+item.backpack,backpack
+item.syringe,syringe
+item.pills,pills
+item.level,Lv. {n}
+hud.injecting,Injecting: %d s
+hud.boosting,Taking pills: %d s
+hud.energy,Energy

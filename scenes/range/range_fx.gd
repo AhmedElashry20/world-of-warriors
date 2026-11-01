@@ -8,6 +8,19 @@ enum Surface { NONE, SAND, CONCRETE, FLESH, METAL }
 const TRACER_SPEED := 420.0
 const TRACER_LENGTH := 2.2
 const MAX_TRACERS := 24
+## Tracer rounds (the owner's night clip: bright red-orange streaks): one round in TRACER_EVERY of
+## each shooter's is a tracer, burning bright along TRACER_ROUND_LENGTH with a soft glow round it,
+## much brighter at night (darkness). The other rounds leave only a faint streak by day (it helps
+## see where a shot went) and none at night, as real ball rounds. Each streak is kept at least
+## about a pixel wide however far off (TRACER_MIN_ANGLE radians across).
+const TRACER_EVERY := 4
+const TRACER_ROUND_LENGTH := 4.0
+const TRACER_MIN_ANGLE := 0.0016
+## How long a muzzle's light lies on the ground, and how much bigger it spreads at night.
+const POOL_TIME := 0.06
+const POOL_NIGHT_SCALE := 1.8
+## How dark each time of day is, for the tracers and the muzzle's light.
+const DARKNESS := {"morning": 0.1, "noon": 0.0, "sunset": 0.45, "night": 1.0}
 const MAX_HOLES := 64
 const MAX_PUFFS := 16
 const MAX_VOICES_3D := 12
@@ -47,6 +60,13 @@ static var _pool_mat: StandardMaterial3D
 
 var _tracers: Array[MeshInstance3D] = []
 var _tracer_state: Array = []
+## How dark the scene is (0 day .. 1 night), set by the session from its time of day.
+var darkness := 0.0
+## Rounds fired by each shooter (a key the caller gives), for the tracer rounds.
+var _rounds := {}
+var _ball_mat: StandardMaterial3D
+var _tracer_mat: StandardMaterial3D
+var _glow_mat: StandardMaterial3D
 var _holes: Array[MeshInstance3D] = []
 var _hole_i := 0
 var _puffs: Array[CPUParticles3D] = []
@@ -107,20 +127,27 @@ func _ready() -> void:
 		add_child(d)
 		_idle_hidden(d)
 		_dusts.append(d)
-	var tmat := StandardMaterial3D.new()
-	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tmat.albedo_color = Color(1.6, 1.25, 0.7)
-	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_ball_mat = _streak_material(Color(1.6, 1.25, 0.7, 0.5))
+	_tracer_mat = _streak_material(Color(6.0, 1.2, 0.25, 1.0))
+	_glow_mat = _streak_material(Color(2.4, 0.3, 0.06, 0.5))
 	for i in MAX_TRACERS:
 		var t := MeshInstance3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(0.012, 0.012, TRACER_LENGTH)
+		b.size = Vector3(0.012, 0.012, 1.0)
 		t.mesh = b
-		t.material_override = tmat
+		t.material_override = _ball_mat
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		t.visible = false
 		add_child(t)
+		# The glow round a tracer round: a wider, dimmer box about the core.
+		var glow := MeshInstance3D.new()
+		var gb := BoxMesh.new()
+		gb.size = Vector3(0.09, 0.09, 1.0)
+		glow.mesh = gb
+		glow.material_override = _glow_mat
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.name = "Glow"
+		t.add_child(glow)
 		_tracers.append(t)
 		_tracer_state.append(null)
 	var hole_mat := _hole_material()
@@ -187,6 +214,11 @@ func _ready() -> void:
 	_ui_voice = AudioStreamPlayer.new()
 	_ui_voice.bus = AudioSetup.UI
 	add_child(_ui_voice)
+	# The echo's own voice: a burst's echoes follow one another on it as one rolling tail, and
+	# never take the shots' own voices.
+	_echo_voice = AudioStreamPlayer.new()
+	_echo_voice.bus = AudioSetup.SFX
+	add_child(_echo_voice)
 
 
 ## Draws one of each effect, tiny, in front of the camera so every shader compiles at spawn
@@ -280,9 +312,35 @@ func dust(at: Vector3, strength: float, carried := Vector3.ZERO, light := 1.0) -
 	played["dust"] = played.get("dust", 0) + 1
 
 
-## A bullet from `from` to `to`. `hit` says what it struck.
-func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3) -> void:
-	_tracer(from, to)
+static func _streak_material(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = col
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.no_depth_test = false
+	return m
+
+
+## Whether round `n` (1 the first) of a shooter's is a tracer: the first and every TRACER_EVERY-th
+## after it (a belt or magazine loaded one in four).
+static func is_tracer_round(n: int) -> bool:
+	return n >= 1 and (n - 1) % TRACER_EVERY == 0
+
+
+## How bright a ball round's faint streak is (0: not drawn) and a tracer's, in the dark `dark`.
+static func streak_alpha(tracer: bool, dark: float) -> float:
+	if tracer:
+		return lerpf(0.75, 1.0, dark)
+	return lerpf(0.45, 0.0, clampf(dark * 1.5, 0.0, 1.0))
+
+
+## A bullet from `from` to `to`. `hit` says what it struck. `shooter`: whose round it is (any key,
+## the same for the same gun), for the tracer rounds.
+func shot(from: Vector3, to: Vector3, hit: Surface, normal: Vector3, shooter := 0) -> void:
+	var n: int = int(_rounds.get(shooter, 0)) + 1
+	_rounds[shooter] = n
+	_tracer(from, to, is_tracer_round(n))
 	if hit != Surface.NONE:
 		impact(to, normal, hit)
 
@@ -330,7 +388,7 @@ func light_pool(muzzle: Vector3) -> void:
 	for p: Array in _pools:
 		if p[1] <= 0.0:
 			pool = p[0]
-			p[1] = 0.06
+			p[1] = POOL_TIME
 			break
 	if pool == null:
 		if _pools.size() >= 8:
@@ -343,11 +401,14 @@ func light_pool(muzzle: Vector3) -> void:
 		pool.material_override = _pool_material()
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(pool)
-		_pools.append([pool, 0.06])
+		_pools.append([pool, POOL_TIME])
 	var near := 1.0 - clampf((muzzle.y - (r["position"] as Vector3).y) / 3.0, 0.0, 1.0)
 	pool.global_position = (r["position"] as Vector3) + Vector3(0, 0.04, 0)
-	pool.scale = Vector3.ONE * lerpf(0.6, 1.0, near)
+	# (At night the flash lights much more round about: the eye is open to the dark.)
+	pool.scale = Vector3.ONE * lerpf(0.6, 1.0, near) * lerpf(1.0, POOL_NIGHT_SCALE, darkness)
+	pool.transparency = lerpf(0.35, 0.0, darkness)
 	pool.visible = true
+	played["muzzle_light"] = played.get("muzzle_light", 0) + 1
 
 
 static func _pool_material() -> StandardMaterial3D:
@@ -528,6 +589,8 @@ func muzzle_flash(at: Vector3, facing: Vector3) -> void:
 	var look := (cam.global_position - at).normalized() if cam else -facing
 	m.global_transform = Transform3D(Basis.looking_at(-look, Vector3.UP), at)
 	m.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+	# (Bigger at night: the flash stands out of the dark.)
+	m.scale = Vector3.ONE * lerpf(1.0, 1.6, darkness)
 	_flashes.append([m, 0.05])
 	light_pool(at)
 
@@ -589,6 +652,57 @@ static func gunshot_sound(kind: String, distance: float) -> String:
 	return kind + ("_far" if distance > FAR_SHOT else "_close")
 
 
+## Which sound a spent case (`what`: "case", a rifle's or pistol's brass; "shell", a shotgun's
+## hull) makes striking the ground, one per bounce (the case's own flight makes the bounces): a
+## bright ring on stone, tile or metal (`hard`), a dull tick in sand and earth. (The owner: the
+## cases falling on the ground should sound natural. Before, every bounce played a recording of a
+## whole run of bounces, and on sand as on stone.)
+static func case_sound(what: String, hard: bool) -> String:
+	if what == "shell":
+		return "shell_hit_%s_%d" % ["hard" if hard else "soft", randi() % 2 + 1]
+	return "case_hit_hard_%d" % (randi() % 4 + 1) if hard else "case_hit_soft_%d" % (randi() % 3 + 1)
+
+
+## A shot in the open comes back off the hills and the walls round about (the owner: the shots
+## should sound natural): the far recording again, ECHO_DB quieter, ECHO_DELAY seconds later (a
+## face 50 to 95 m off), for a listener outdoors (the room's reverb does it indoors) and a shot not
+## already far (whose recording carries its own rolling tail).
+const ECHO_DB := -15.0
+const ECHO_DELAY := Vector2(0.3, 0.55)
+## How shut in the listener's spot may sound (Ambience.enclosure) for the echo.
+const ECHO_OPEN := 0.3
+
+
+## Whether a shot heard from `distance` metres by a listener whose spot is `enclosure` shut in
+## comes back as an echo.
+static func echoes(enclosure: float, distance: float) -> bool:
+	return enclosure < ECHO_OPEN and distance <= FAR_SHOT
+
+
+## The ambience (for how shut in the listener is), set by the session.
+var ambience: Node
+var _echo_voice: AudioStreamPlayer
+
+
+func _echo(kind: String, distance: float, pitch: float) -> void:
+	var shut: float = float(ambience.get("enclosure")) if ambience else 0.0
+	if not echoes(shut, distance) or not is_inside_tree():
+		return
+	var later := randf_range(ECHO_DELAY.x, ECHO_DELAY.y) + sound_delay(distance)
+	get_tree().create_timer(later).timeout.connect(_play_echo.bind(gunshot_sound(kind, FAR_SHOT + 1.0), ECHO_DB - distance * 0.03, pitch * randf_range(0.95, 0.98)))
+
+
+func _play_echo(sound: String, volume_db: float, pitch: float) -> void:
+	var st: AudioStream = _sounds.get(sound)
+	if st == null or _echo_voice == null:
+		return
+	played["echo"] = played.get("echo", 0) + 1
+	_echo_voice.stream = st
+	_echo_voice.volume_db = volume_db
+	_echo_voice.pitch_scale = pitch
+	_echo_voice.play()
+
+
 ## Which recording a footstep uses: concrete on stone; on sand, the crunch of snow played lower.
 ## (The owner's download, "Footsteps on different surfaces": boots on stone, CC-BY 3.0, nine; gravel
 ## on sand and earth, CC0, ten. Kenney's concrete and snow before.)
@@ -617,9 +731,11 @@ static func sound_delay(distance: float) -> float:
 func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
 	if own:
 		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04, pitch)
+		_echo(kind, 0.0, pitch)
 		return
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0
+	_echo(kind, d, pitch)
 	var late := sound_delay(d)
 	if late > 0.0 and is_inside_tree():
 		get_tree().create_timer(late).timeout.connect(play_3d.bind(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch))
@@ -654,14 +770,21 @@ func _through_walls(v: AudioStreamPlayer3D, at: Vector3) -> void:
 
 
 ## Whether the world (layer 1: buildings, walls, cars; not people) stands between `ear` and a sound
-## at `at` (its source taken a little up from the ground, as a step's or a muzzle's is).
+## at `at` (its source taken a little up from the ground, as a step's or a muzzle's is). A hit
+## within 0.6 m of the source is the ground it stands on, not a wall, except from below: steps on
+## the floor overhead are heard through it (a house's floor is one face, 0.4 m under the source).
 static func occluded(space: PhysicsDirectSpaceState3D, ear: Vector3, at: Vector3) -> bool:
 	var from := at + Vector3.UP * 0.4
 	if ear.distance_to(from) < 1.0:
 		return false
 	var q := PhysicsRayQueryParameters3D.create(ear, from, 1)
 	var hit := space.intersect_ray(q)
-	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(from) > 0.6
+	if hit.is_empty():
+		return false
+	var hp: Vector3 = hit["position"]
+	if hp.distance_to(from) > 0.6:
+		return true
+	return ear.y < at.y - 0.5 and hp.y <= at.y + 0.05
 
 
 func _process(dt: float) -> void:
@@ -682,10 +805,16 @@ func _process(dt: float) -> void:
 			continue
 		var from: Vector3 = st[0]
 		var dir: Vector3 = st[1]
+		var length: float = st[4]
 		var head := minf(st[2], total)
-		var tail := maxf(st[2] - TRACER_LENGTH, 0.0)
-		t.global_position = from + dir * (head + tail) * 0.5
-		t.scale = Vector3(1.0, 1.0, maxf(head - tail, 0.01) / TRACER_LENGTH)
+		var tail := maxf(st[2] - length, 0.0)
+		var mid := from + dir * (head + tail) * 0.5
+		t.global_position = mid
+		# At least about a pixel across, however far off (a thin box vanishes at 200 m).
+		var cam := get_viewport().get_camera_3d()
+		var far := cam.global_position.distance_to(mid) if cam else 10.0
+		var wide := maxf(1.0, far * TRACER_MIN_ANGLE / 0.012)
+		t.scale = Vector3(wide, wide, maxf(head - tail, 0.01))
 	for i in range(_flashes.size() - 1, -1, -1):
 		_flashes[i][1] -= dt
 		if _flashes[i][1] <= 0.0:
@@ -693,19 +822,24 @@ func _process(dt: float) -> void:
 			_flashes.remove_at(i)
 
 
-func _tracer(from: Vector3, to: Vector3) -> void:
+func _tracer(from: Vector3, to: Vector3, tracer := false) -> void:
 	var total := from.distance_to(to)
-	if total < 1.0:
+	var alpha := streak_alpha(tracer, darkness)
+	if total < 1.0 or alpha <= 0.01:
 		return
 	var dir := (to - from) / total
 	for i in _tracers.size():
 		if _tracer_state[i] == null:
 			var t := _tracers[i]
 			t.visible = true
+			t.material_override = _tracer_mat if tracer else _ball_mat
+			t.transparency = 1.0 - alpha
+			(t.get_node("Glow") as Node3D).visible = tracer
 			var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
 			t.global_transform = Transform3D(Basis.looking_at(dir, up), from)
 			# Start a little ahead of the muzzle so it does not cover the sight.
-			_tracer_state[i] = [from, dir, 1.5, total]
+			_tracer_state[i] = [from, dir, 1.5, total, TRACER_ROUND_LENGTH if tracer else TRACER_LENGTH]
+			played["tracer" if tracer else "ball"] = played.get("tracer" if tracer else "ball", 0) + 1
 			return
 
 

@@ -36,6 +36,9 @@ var _marker: Control
 ## Lines on screen: [label, seconds left].
 var _shown: Array = []
 var _last_state := -1
+## The card as the mission begins (as a film's opening caption): the title, the place, the time of
+## day, in a corner (CornerCaption).
+var _card: CornerCaption
 
 
 func _ready() -> void:
@@ -65,6 +68,13 @@ func _ready() -> void:
 	# (Grows upwards: a line with its speaker's face is taller, and went down over the weapons.)
 	_lines.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_lines)
+	_card = CornerCaption.new()
+	_card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	# (above the radio lines and their speaker's picture at the bottom)
+	_card.offset_left = 32
+	_card.offset_bottom = -300
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_card)
 	_banner = UIKit.label("", &"", false)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -223,6 +233,8 @@ func _process(dt: float) -> void:
 				text += "   " + tr("story.overrun") % ceili(StoryMission.OVERRUN_TIME - m.overrun)
 		_objective.text = "◆  " + text
 	if m.state != _last_state:
+		if m.state == StoryMission.State.PLAYING and _last_state == StoryMission.State.BRIEFING:
+			_start_card(m)
 		_last_state = m.state
 		# Done: remembered, so the lobby's Story goes on to the next mission.
 		if m.state == StoryMission.State.WON:
@@ -236,6 +248,13 @@ func _process(dt: float) -> void:
 			_end_t = END_AFTER
 		_banner.text = tr("story.won") if m.state == StoryMission.State.WON else tr("story.failed")
 	_marker.queue_redraw()
+
+
+func _start_card(m: StoryMission) -> void:
+	var arabic := TranslationServer.get_locale().begins_with("ar")
+	var map: Node = session.get("map")
+	var place := String(map.call("title", arabic)) if map != null and map.has_method("title") else ""
+	_card.play([tr(m.title_key), place, tr("story.card_time." + m.time_name)])
 
 
 func _show_end(m: StoryMission) -> void:

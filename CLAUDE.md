@@ -9,7 +9,8 @@ This repository is the **Godot 4 systems test bed**, not the Unreal client. Unre
 current Mac (Metal 2 GPU, no Windows PC), so the decision recorded in `docs/DECISIONS.md` is:
 
 - Build and verify the game **rules** here (`core/` is engine-neutral, headless-tested, server-ready).
-- Port the rules, data and tests to the Unreal project once a Windows PC with an RTX-class GPU is available.
+- Port the rules, data and tests to the Unreal project: since 2026-11-01 on **Unreal Engine 4.27.2 on the owner's Mac**
+  (docs/DECISIONS.md; the code is kept buildable on 5.x for a capable PC later).
 - Photoreal art, vehicles and realistic weapons are deferred to Unreal.
 - Renderer: `gl_compatibility` only. Forward+ crashes on this GPU (re-tested 2026-10-20 on Godot 4.7.2:
   Vulkan/MoltenVK rejects `metal3.2`; the Metal driver is Apple Silicon only). Target: stable 60 fps.

@@ -39,8 +39,10 @@ static func tick_health(ch: CharacterData, dt: float, cfg: BalanceConfig) -> voi
 	if drain > 0.0:
 		ch.health = maxf(1.0, ch.health - drain * dt)
 	elif ch.hunger > cfg.needs_low_threshold and ch.thirst > cfg.needs_low_threshold:
+		# Injured (at or below the threshold): natural healing stops there until a medkit. At it,
+		# not only below it, or the next tick would heal on past it.
 		var cap := Vitals.max_health(ch, cfg)
-		if Vitals.is_injured(ch, cfg):
+		if ch.health <= Vitals.injury_threshold(ch, cfg):
 			cap = Vitals.injury_threshold(ch, cfg)
 		if ch.health < cap:
 			ch.health = minf(cap, ch.health + cfg.health_regen_per_sec * dt)

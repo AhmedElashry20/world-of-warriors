@@ -2,7 +2,7 @@
 	"id": "m3_jeddah_noon",
 	"title": "story.m3.title",
 	"map": "jeddah",
-	"time": "noon",
+	"time": "noon", "xp": 400,
 	"allies_follow": true,
 	"allies": ["story.who.yasser", "story.who.rashid"],
 	"briefing": ["story.m3.brief1", "story.m3.brief2", "story.m3.brief3"],

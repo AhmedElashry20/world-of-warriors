@@ -135,6 +135,17 @@ func test_recoil_climbs_and_settles() -> void:
 	check(w.recoil.x <= WeaponSim.MAX_RECOIL_UP, "climb is capped")
 	_hold(w, 0, 1.0)
 	check(w.recoil.length() < 0.1, "released trigger settles back (%.3f deg)" % w.recoil.length())
+	# The settling follows recoil_recovery: none while the trigger is held (an empty gun's held
+	# trigger too: it counts as firing), then e^(-rate x t) once it is let go.
+	var r := WeaponSim.new(_rifle())
+	_hold(r, NetInput.FIRE, 0.4)
+	var peak := r.recoil.x
+	r.ammo = 0
+	r.reserve = 0
+	_hold(r, NetInput.FIRE, 0.2)
+	check_near(r.recoil.x, peak, "held on an empty magazine: the aim stays up", 1e-4)
+	_hold(r, 0, 0.3)
+	check_near(r.recoil.x, peak * exp(-r.data.recoil_recovery * 0.3), "let go: it settles as e^(-%.1f t)" % r.data.recoil_recovery, 0.02)
 
 
 func test_first_shot_follows_the_crosshair_when_aimed() -> void:
@@ -544,6 +555,79 @@ func test_healing() -> void:
 	check(copy.bandages == l.bandages and copy.kits == 0 and copy.heal_kind == "bandage" and copy.heal_left > 0.0, "a client gets the counts and the healing under way")
 
 
+## The syringe (the owner: "the cure when the blood is low is a syringe"): HEAL takes it first,
+## over SYRINGE_TIME, up to full health (above a kit's 75); none carried: as before.
+func test_syringe() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	var healed := [0.0]
+	l.on_heal = func(to: float) -> void: healed[0] = to
+	l.syringes = 1
+	l.kits = 1
+	l.hp_now = 30.0
+	var f := NetInput.new()
+	f.buttons = NetInput.HEAL
+	l.step(f, 0.1, 0.0, true, false, 5.0, 1)
+	check(l.heal_kind == "syringe" and is_equal_approx(l.heal_left, Loadout.SYRINGE_TIME - 0.0), "HEAL with a syringe and a kit: the syringe")
+	for i in int(Loadout.SYRINGE_TIME * 10.0) + 1:
+		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 2 + i)
+	check(is_equal_approx(healed[0], Loadout.SYRINGE_TO) and l.syringes == 0 and l.kits == 1, "5 s later: 30 -> 100, the syringe used, the kit kept")
+	l.hp_now = 90.0
+	l.step(f, 0.1, 0.0, true, false, 5.0, 100)
+	check(l.heal_left == 0.0, "at 90 with no syringe left: nothing (bandages and kits stop at 75)")
+	l.syringes = 1
+	l.step(f, 0.1, 0.0, true, false, 5.0, 101)
+	check(l.heal_kind == "syringe", "at 90 with a syringe: the syringe (it goes to 100)")
+
+
+## Pills (the owner: "boosters he takes any time, that raise his energy"): BOOST at full health
+## too, PILL_BOOST energy each, up to BOOST_MAX; the energy runs down, gives a little health back
+## and above BOOST_FAST a faster run; clients get it.
+func test_pills_and_energy() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.pills = 3
+	l.hp_now = 100.0
+	var f := NetInput.new()
+	f.buttons = NetInput.BOOST
+	l.step(f, 0.1, 0.0, true, false, 5.0, 1)
+	check(l.heal_kind == "pills", "BOOST at full health: the pills are taken")
+	for i in int(Loadout.PILL_TIME * 10.0) + 1:
+		l.step(NetInput.new(), 0.1, 0.0, true, false, 5.0, 2 + i)
+	check(is_equal_approx(l.boost, Loadout.PILL_BOOST) and l.pills == 2, "2 s later: energy 40, two pills left")
+	check(is_equal_approx(l.boost_speed(), 1.0), "40: no faster run yet")
+	l.boost = 90.0
+	check(is_equal_approx(l.boost_speed(), Loadout.BOOST_SPEED), "above 60: the faster run")
+	var back := 0.0
+	for i in 100:
+		back += l.step_boost(0.1)
+	check(absf(back - Loadout.BOOST_REGEN * 10.0) < 1e-6 and absf(l.boost - (90.0 - Loadout.BOOST_DRAIN * 10.0)) < 1e-6, "10 s: 5 health back, the energy down by 6")
+	l.boost = 0.05
+	check(l.step_boost(1.0) <= Loadout.BOOST_REGEN * 1.0 and l.boost == 0.0, "running out: no more than it had")
+	check(is_equal_approx(l.step_boost(1.0), 0.0), "none: nothing")
+	l.boost = 70.0
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check(copy.pills == 2 and is_equal_approx(copy.boost, 70.0), "a client gets the pills and the energy")
+	l.boost = Loadout.BOOST_MAX
+	l.step(f, 0.1, 0.0, true, false, 5.0, 200)
+	check(l.heal_left == 0.0, "full of energy: none taken")
+
+
+## The backpack's three levels (the owner: "from the weakest to the strongest"): each carries more.
+func test_backpack_levels() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	check_eq(l.max_of("bandages"), Loadout.MAX_BANDAGES, "no backpack: the counts as before")
+	var was := l.max_of("bandages")
+	for lv in [1, 2, 3]:
+		l.pack = lv
+		check(l.max_of("bandages") > was and l.max_of("pills") > Loadout.MAX_PILLS, "level %d carries more (%d bandages)" % [lv, l.max_of("bandages")])
+		was = l.max_of("bandages")
+	var copy := Loadout.new([_rifle(), _pistol()])
+	copy.from_array(l.to_array())
+	check_eq(copy.pack, 3, "a client gets the backpack's level")
+	l.refill()
+	check_eq(l.pack, 0, "a respawn: none")
+
+
 ## The backpack: a long gun leaves with its rounds and the hands go to what is left; meds leave a
 ## roll (up to three) or one kit; nothing leaves while healing.
 func test_dropping_from_the_backpack() -> void:
@@ -644,3 +728,53 @@ func test_leg_hits() -> void:
 	check_near(r.damage_at(10.0, false, true), r.damage_at(10.0, false) * r.leg_multiplier, "a leg hit does the leg share")
 	check(r.leg_multiplier < 1.0 and r.leg_multiplier >= 0.6, "less than a body hit (%.2f)" % r.leg_multiplier)
 	check_near(r.damage_at(10.0, true, true), r.damage_at(10.0, true), "a headshot is a headshot")
+
+
+## A hurt leg takes a first-aid kit, even at full health (the kit mends it: Wow::Loadout's
+## bLimbHurt); none carried: nothing.
+func test_kit_for_a_hurt_leg() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.hp_now = 100.0
+	l.limb_hurt = true
+	check_eq(l.heal_choice(), "", "no kit: nothing to mend it with")
+	l.kits = 1
+	check_eq(l.heal_choice(), "kit", "a kit, at full health")
+	l.limb_hurt = false
+	check_eq(l.heal_choice(), "", "the leg mended, full health: nothing")
+
+
+## A bleeding is bound even at full health: a bandage, else a kit (Wow::Loadout's bBleeding).
+func test_bandage_for_a_bleeding() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.hp_now = 90.0
+	l.bleeding = true
+	check_eq(l.heal_choice(), "bandage", "bleeding above 75: a bandage")
+	l.bandages = 0
+	check_eq(l.heal_choice(), "", "none carried, no kit: nothing")
+	l.kits = 1
+	check_eq(l.heal_choice(), "kit", "a kit instead")
+	l.bleeding = false
+	check_eq(l.heal_choice(), "", "not bleeding, above 75: nothing")
+
+
+## A hurt arm (Wow::Wounds's arm): a hit at the side of a standing body is on the arm, one in the
+## chest is not; the arm's wound widens every weapon's cone by its factor.
+func test_arm_hits_and_shaky_aim() -> void:
+	var feet := Vector3.ZERO
+	# Facing -Z (yaw 0): the chest is ahead (-Z), the arms at the sides (+-X).
+	check(not Hitscan.on_arm(Vector3(0.0, 1.0, -0.25), feet, false, 0.0, 0.0), "the chest: not the arm")
+	check(Hitscan.on_arm(Vector3(0.25, 1.0, -0.05), feet, false, 0.0, 0.0), "the side: the arm")
+	check(Hitscan.on_arm(Vector3(-0.25, 1.0, 0.05), feet, false, 0.0, 0.0), "the other side too")
+	var front := Hitscan.hit_pose(Vector3(0, 1.0, -10.0), Vector3(0, 0, 1), feet, FpsMovement.STAND, 0.0, 0.0, 50.0)
+	check(not front.is_empty() and not front["head"] and not front["legs"] and not front["arm"], "shot from the front at the chest: the torso")
+	var side := Hitscan.hit_pose(Vector3(10.0, 1.0, 0.0), Vector3(-1, 0, 0), feet, FpsMovement.STAND, 0.0, 0.0, 50.0)
+	check(not side.is_empty() and side["arm"], "shot from the side at chest height: the arm")
+	var l := Loadout.new([_rifle(), _pistol()])
+	var calm := l.current().spread(0.0, true, false, 5.0)
+	l.aim_factor = 1.3
+	l.step(NetInput.new(), 0.016, 0.0, true, false, 5.0, 1)
+	check(absf(l.current().spread(0.0, true, false, 5.0) - calm * 1.3) < 1e-6, "a hurt arm: the cone 1.3 times as wide")
+	l.limb_hurt = true
+	l.kits = 1
+	l.hp_now = 100.0
+	check_eq(l.heal_choice(), "kit", "a kit mends it, at full health")

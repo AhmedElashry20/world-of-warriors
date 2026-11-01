@@ -6,10 +6,12 @@ shader_type spatial;
 
 uniform sampler2D weave : source_color, filter_linear_mipmap, hint_default_white;
 uniform float bounce = 0.9;
+// 1 by day, 0 at night (set by the world; project setting shader_globals): no sun, nothing bounced.
+global uniform float daylight;
 
 void fragment() {
 	vec3 c = texture(weave, UV).rgb * COLOR.rgb;
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
-	EMISSION = c * bounce;
+	EMISSION = c * bounce * daylight;
 }

@@ -310,6 +310,22 @@ func _ready() -> void:
 			var hurt: Node = load("res://tools/hurt_shot.gd").new()
 			hurt.name = "HurtShot"
 			add_child.call_deferred(hurt)
+		if cli.has("shot-sound-probe"):
+			var ssp: Node = load("res://tools/shot_sound_probe.gd").new()
+			ssp.name = "ShotSoundProbe"
+			add_child.call_deferred(ssp)
+		if cli.has("tracer-shots"):
+			var trs: Node = load("res://tools/tracer_shot.gd").new()
+			trs.name = "TracerShot"
+			add_child.call_deferred(trs)
+		if cli.has("house-loot-shots"):
+			var hos: Node = load("res://tools/house_loot_shot.gd").new()
+			hos.name = "HouseLootShot"
+			add_child.call_deferred(hos)
+		if cli.has("med-shots"):
+			var med: Node = load("res://tools/med_shot.gd").new()
+			med.name = "MedShot"
+			add_child.call_deferred(med)
 		if cli.has("bag-shots"):
 			var bag: Node = load("res://tools/backpack_check.gd").new()
 			bag.name = "BackpackCheck"

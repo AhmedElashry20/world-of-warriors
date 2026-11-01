@@ -1,0 +1,182 @@
+// The team match on the server (the rules' Wow::TeamMatch): teams filled with bots, who may hurt
+// whom, kills and scores, warm-up / play / results, respawns. Only the server has a game mode;
+// clients see the match through AWowGameState and AWowPlayerState.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "Rules/WowEscort.h"
+#include "Rules/WowJobs.h"
+#include "Rules/WowMatch.h"
+#include "Rules/WowShop.h"
+#include "Rules/WowTraining.h"
+#include "Templates/UniquePtr.h"
+
+#include "WowGameMode.generated.h"
+
+class AWowCharacter;
+
+class AWowBotController;
+class AWowPlayerState;
+
+UCLASS()
+class WORLDOFWARRIORS_API AWowGameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	AWowGameMode();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 TeamSize = 4;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 ScoreLimit = 30;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float TimeLimit = 480.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float Warmup = 5.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float Results = 10.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	float RespawnTime = 3.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bFriendlyFire = false;
+
+	// Fill empty places with bots.
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	bool bBots = true;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	TSubclassOf<AWowBotController> BotControllerClass;
+
+	// The weather (Wow::Weather): 0 always clear (the team modes: the same air for both sides),
+	// above 0 that world's seed (Life mode: one seed, so every server has the same sky), -1 a
+	// fresh one each time the map starts (the combat operation).
+	UPROPERTY(EditDefaultsOnly, Category = "Wow")
+	int32 WeatherSeed = 0;
+
+	// Whether a hit from `Shooter`'s soldier on `Victim`'s does damage (phase, teams).
+	virtual bool CanDamage(AController* Shooter, AController* Victim) const;
+	// A soldier died (from its vitals): score it, and bring the victim back after RespawnTime.
+	virtual void OnSoldierKilled(AController* Victim, AController* Killer, bool bHead, FName With);
+
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void InitGameState() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
+	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
+
+protected:
+	// The modes' own parts (the combat operation, Domination): whether a fallen soldier comes
+	// back, what happens when play starts, each tick of play.
+	virtual bool CanRespawn(AController* /*C*/) const { return true; }
+	virtual void OnPlayStarted() {}
+	virtual void TickPlay(float /*DeltaSeconds*/) {}
+	virtual void SyncModeState() {}
+public:
+	// Server: `Who` buys `Offer` at a stall; the toast to show now (empty: none). Only Life mode sells.
+	virtual FString OnBuy(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
+	// Server: `Who` takes caravan escort `Def` at its post; the toast to show now. Only Life mode.
+	virtual FString OnEscortStart(AWowCharacter* /*Who*/, const Wow::Escort::Def& /*Def*/) { return TEXT("toast.shop_closed"); }
+	// Server: `Who` sells to a stall that buys `Offer`; the toast to show now.
+	virtual FString OnSell(AWowCharacter* /*Who*/, const Wow::Shop::Offer& /*Offer*/) { return TEXT("toast.shop_closed"); }
+	// Server: `Who` handed a parcel over in time: pay it (once, under `Out.Instance`).
+	virtual void OnJobDelivered(AWowCharacter* /*Who*/, const Wow::Jobs::Outcome& /*Out*/) {}
+	// Server: a body nobody controls was killed (a player's, left behind for a while after a logout).
+	virtual void OnBodyKilled(AWowCharacter* /*Body*/, AController* /*Killer*/) {}
+	// `Who` used job point `Point`; true when that was taken (a Living World delivery's parcel taken
+	// or handed over there: the point's own job waits).
+	virtual bool OnJobPointUsed(AWowCharacter* /*Who*/, FName /*Point*/) { return false; }
+	// `Who` came to talk to Living World person `Npc` (Use at them).
+	virtual void OnPersonUsed(AWowCharacter* /*Who*/, FName /*Npc*/) {}
+	// A game animal of kind `Animal` died, by `Killer` (may be null: unknown).
+	virtual void OnAnimalKilled(AController* /*Killer*/, FName /*Animal*/) {}
+	// Server: `Who` gathered at `Source` on `Day` (a palm, the crate): its supplies before and after.
+	// False: not given after all (taken here already: the supplies are as before).
+	virtual bool OnGathered(AWowCharacter* /*Who*/, FName /*Source*/, int32 /*Day*/, const std::map<std::string, int>& /*Before*/,
+		const std::map<std::string, int>& /*After*/) { return true; }
+
+	// Server: `Who`'s body trained `Activity` (Wow::Progression::Train already applied to its sheet,
+	// `Trained` after it): recorded once with the backend (the gains, the day's practice, the
+	// experience) and kept on the record the next body starts from. Guests keep nothing.
+	virtual void OnTrained(AController* Who, const FString& Activity, double Intensity, int32 Day, const Wow::Progression::TrainResult& R,
+		const Wow::Character& Trained);
+	// Server: `Who` spent a free point on `Key` (Wow::Progression::SpendPoint already applied to the
+	// body's sheet, `Sheet` after it): sent once to the backend, after the training still held
+	// (whose experience may have given the point), and kept on the record.
+	virtual void OnPointSpent(AController* Who, Wow::Attr Key, const Wow::Character& Sheet);
+	// Server: whether a hit by `Attacker` on `Target` (a soldier or a game animal) trains: game, or a
+	// living, awake, controlled soldier of the other side (never a teammate, a friend in Life mode,
+	// a sleeper or a body left behind). Asked before the hit lands.
+	virtual bool IsTrainingTarget(AController* Attacker, AActor* Target) const;
+	// The world's calendar: seconds since its epoch (the same on every server), and its day (training
+	// counts its daily practice by it in every mode).
+	static double WorldCalendarNow();
+	static int32 WorldDay(const Wow::Balance& B);
+	// The world day of a moment (unix seconds), -1 for 0 (not known).
+	static int32 WorldDayAt(double UnixSeconds, const Wow::Balance& B);
+
+	// Whether `Bot` may take `Other` for an enemy at all (Life mode's raiders keep to their caravan).
+	virtual bool BotMayTarget(const AController* /*Bot*/, const AWowCharacter* /*Other*/) const { return true; }
+	// Where a bot goes when it is not fighting (the objective modes); false: its own patrol.
+	virtual bool BotGoal(const AController* /*Bot*/, FVector& /*Out*/) const { return false; }
+protected:
+
+	AWowPlayerState* StateOf(AController* C) const;
+	void SyncState();
+	// A player's side as SyncState sets it (the match's team; Story mode: all on the player's side).
+	virtual int32 TeamOf(int32 MatchId) const;
+	virtual void Respawn(AController* C);
+
+	TUniquePtr<Wow::TeamMatch> Match;
+	TMap<int32, TWeakObjectPtr<AController>> ById;
+
+protected:
+	// A character's record arrived while the body is already in play: the arena waits for the next
+	// body (a fresh sheet mid-fight would heal it); Life mode applies it, keeping the body's state.
+	virtual void ApplyRecordMidPlay(APawn* /*Body*/) {}
+
+	// Training not sent yet, by character id (Wow::Training::Pending: summed per activity, sent
+	// as one event every TrainingFlushEvery seconds, when the day turns, when it would pass one
+	// event's limits, when the player leaves and when the server stops; not one event per unit).
+	TMap<FString, Wow::Training::Pending> PendingTraining;
+	double TrainingFlushLeft = 0.0;
+	static constexpr double TrainingFlushEvery = 30.0;
+	// Sends `CharacterId`'s pending training (empty: everyone's).
+	void FlushTraining(const FString& CharacterId = FString());
+	void SendTraining(const FString& CharacterId, const Wow::Training::Batch& P);
+
+	// This server process's tag (in the ids of what it records).
+	const FString& GetServerTag() const { return ServerTag; }
+
+private:
+	void BalanceBots();
+	void OnPhaseStarted(int32 Phase);
+	// Results: each player's match money and experience to the backend (once per match).
+	void RecordResults();
+	// Reads every player's character again from the backend (after the match's events).
+	void RefreshRecords();
+	FTimerHandle RefreshTimer;
+	int32 RefreshTries = 0;
+	// The characters still to read again after the match (by id).
+	TSet<FString> ToRefresh;
+	// The balance a controller's body plays by (the defaults with no body).
+	static const Wow::Balance& RulesFor(const AController* C);
+
+	// This server process, in the ids of what it records (so two servers' matches never collide).
+	FString ServerTag;
+
+	int32 NextPlayerId = 1;
+	int32 NextBotId = -1;
+	bool bBalancing = false;
+};

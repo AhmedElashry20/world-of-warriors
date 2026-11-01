@@ -494,6 +494,9 @@ func _ground() -> void:
 	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
 		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
 	add_child(mi)
+	# The desert round the district, out to the horizon (it floated in a void from the air).
+	MapKit.apron(self, _half + Vector2(20.0, 20.0), func(_x: float, _z: float) -> float: return 0.0,
+		MapKit.ground("gravelly_sand", 3.0, "1k", Color.WHITE, 0.0, 0.25))
 
 
 # --- Buildings ----------------------------------------------------------------
@@ -983,7 +986,8 @@ static func _rug_mesh() -> ArrayMesh:
 	mat.set_shader_parameter("weave", _rug_texture())
 	st.set_material(mat)
 	var q := [[Vector3(-0.5, 0.012, -0.5), Vector2(0, 0)], [Vector3(0.5, 0.012, -0.5), Vector2(1, 0)], [Vector3(0.5, 0.012, 0.5), Vector2(1, 1)], [Vector3(-0.5, 0.012, 0.5), Vector2(0, 1)]]
-	for idx in [0, 2, 1, 0, 3, 2]:
+	# (clockwise seen from above, as _box's tops: the old order faced down, so no rug ever showed)
+	for idx in [0, 1, 2, 0, 2, 3]:
 		st.set_normal(Vector3.UP)
 		st.set_color(Color.WHITE)
 		st.set_uv(q[idx][1])
@@ -2666,7 +2670,8 @@ func _walls() -> void:
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
 	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35)
-	var road := MapKit.ground("concrete_wall_008", 4.0, "1k", Color(0.45, 0.44, 0.42), 0.3, 0.7, Color(0.12, 0.11, 0.1))
+	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
+	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
@@ -2730,10 +2735,7 @@ func _streets() -> void:
 
 
 func _water() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.16, 0.36, 0.42)
-	mat.metallic = 0.3
-	mat.roughness = 0.08
+	var mat := FX.water_material()
 	for w: Dictionary in data["water"]:
 		var poly := _poly(w["poly"])
 		if poly.size() < 3:

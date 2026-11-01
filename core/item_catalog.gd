@@ -14,6 +14,8 @@ extends Resource
 	"item.clothes_basic": {"weight": 1.5},
 	"item.hand_wraps": {"weight": 0.1},
 	"item.water_flask": {"weight": 0.3},
+	# Night-vision goggles (Unreal: Wow::NightVision; the test bed does not draw them yet).
+	"item.nvg": {"weight": 0.6},
 }
 
 

@@ -247,6 +247,28 @@ func _run() -> void:
 	_hold(tac, Vector2(0, -1), 0, 0.1)
 	check(tac.tac_left == 0.0 and tac.tac_rest > 0.0, "stopping the sprint cuts it short, and it rests")
 
+	# Breath (BalanceConfig.fight_stamina): a sprint spends it; run dry, the sprint is gone (a jog)
+	# until it is back to fight_stamina_back; the aim shakes below fight_stamina_shaky; a snapshot
+	# carries it; standing, it comes back after the pause.
+	var runner := await _player(Vector3(-80, 0.1, 60))
+	_hold(runner, Vector2(0, -1), NetInput.SPRINT, 2.0)
+	check(runner.stamina < cfg.fight_stamina - 20.0 and not runner.winded, "2 s of sprint spends breath (%.0f left)" % runner.stamina)
+	var waited := 0.0
+	while not runner.winded and waited < 10.0:
+		_hold(runner, Vector2(0, -1), NetInput.SPRINT, 0.25)
+		waited += 0.25
+	_hold(runner, Vector2(0, -1), NetInput.SPRINT, 0.5)
+	var jog: float = _flat(runner)
+	check(runner.winded and runner.stamina < cfg.fight_stamina_back and absf(jog - cfg.run_speed) < 0.3, "run dry: winded, a jog for all the sprint key (%.1f m/s)" % jog)
+	check(runner.loadout.aim_factor > 1.0, "out of breath, the aim shakes (x%.2f)" % runner.loadout.aim_factor)
+	var breath_copy := await _player(Vector3(-85, 0.1, 60))
+	breath_copy.set_state(runner.snapshot())
+	check(breath_copy.winded and absf(breath_copy.stamina - runner.stamina) < 0.01, "a snapshot carries the breath")
+	_hold(runner, Vector2.ZERO, 0, 4.0)
+	check(not runner.winded or runner.stamina >= cfg.fight_stamina_back - 1.0, "standing 4 s: breath back (%.0f)" % runner.stamina)
+	_hold(runner, Vector2(0, -1), NetInput.SPRINT, 0.5)
+	check(_flat(runner) > cfg.run_speed + 0.5, "and the sprint with it (%.1f m/s)" % _flat(runner))
+
 	# A corner (Call of Duty's and PUBG's lean): a 3 m wall just in front of a bot, to its left as
 	# it faces an enemy 20 m off. Standing there hides it, leaning right shows the enemy: a corner,
 	# leaning right. Open ground is no cover; the middle behind the wall hides even leaning: none.

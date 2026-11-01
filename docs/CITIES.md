@@ -69,3 +69,33 @@ PBF reader: no library, no network. Then `import_city.py jeddah <dir>/osm.json <
   souqs, so the other cities keep theirs.
 - "Hijazi" style: white plaster fallen off in patches over the coral stone, and the rawasheen, wide
   wooden bays up two floors at a time, each house's painted its own colour.
+
+## Into Unreal: the districts as glTF tiles (2026-10-31)
+
+As in the reference videos, the real neighbourhood is laid out first (the blockout) and dressed with art after:
+
+1. `python3 unreal/Tools/district_to_gltf.py <name>` (or `--all`): `data/maps/<name>.json` becomes `unreal/Import/Districts/<name>/`:
+   - `tile_<i>_<j>.glb`: buildings with walls and flat roofs on their real footprints and heights, streets at their real widths cut at the district's edge, and the ground. One tile per World Partition cell, 256 m.
+   - `district.json`: street names (en/ar) with their middle and direction, named buildings, the box, and the credits.
+   - The output is generated, not kept in the repository.
+2. In the Unreal Editor, `unreal/Tools/import_district.py <name>`:
+   - imports the tiles and places them in the open level;
+   - checks north against WowConvert's axes (north is +X) and turns them if the importer did otherwise;
+   - swaps the blockout materials for real ones named in `unreal/Tools/district_materials.json`.
+3. Then the art goes over the blockout: modular buildings in each style (najdi, cairene, hijazi, gulf, damascene), Megascans ground, and props.
+
+`tools/maps/preview_district.gd` opens the tiles with Godot's glTF reader and saves a picture.
+
+The map data stays © OpenStreetMap contributors (and the Microsoft footprints), ODbL 1.0, and its credit goes in the game's credits.
+
+### The styled districts: the test bed's own drawing, as glTF (2026-10-31)
+
+`sh tools/maps/export_cities.sh [name ...]` builds each district exactly as the Godot test bed draws it and writes `unreal/Import/Cities/<name>.glb`. That covers facades with windows and doors, Najdi forts with round towers and crenellations, domes, minarets, mashrabiya, palms, lamps, cars and street furniture. In the editor, `unreal/Tools/import_district.py --full <name>` imports it as a scene.
+
+What the export changes on the way (`tools/maps/export_city_gltf.gd`, then `gltf_compact.py`):
+- **Dropped:** collision (Unreal makes its own), grass (Unreal's foliage), and hidden or shadow-only nodes (the boundary walls).
+- **Materials:** shader materials become plain ones named `M_<style>_<texture set>` (for example `M_najdi_clay_plaster`), with their textures as JPEG.
+  - Glass, wood and openings take their colour from the vertices (`*vertex_colour*`); in Unreal they need a material that uses the vertex colour.
+- **UVs:** surfaces without UVs get box-projected ones at the shader's own `metres`.
+- **Winding:** surfaces wound against their normals are turned round. The walls were like that; Godot's shaders drew them anyway, while any other viewer showed them black.
+- **Size:** tangents are dropped, colours stored as 8-bit, and loose triangles share their corners. Riyadh comes to 134 MB and Cairo to 172 MB.

@@ -335,6 +335,111 @@ https://app.cinevva.com/guides/free-character-animations-rigging
 - **Heat haze: off on every tier.** Under gl_compatibility its screen copy, with glow on, drew a white patch at the lower right on High and Highest. Glow stays; the shimmer was barely seen.
 - **SSAO:** not available under gl_compatibility (Forward+ only, which this Mac cannot run). Still to do.
 
+## 2026-10-30 — Sleep in a shared world (Life mode, Unreal)
+
+The single-player test bed sleeps by moving the world's clock to the morning. In a world shared by many players the clock cannot stop or jump for one of them. Decision:
+- A night's sleep is a short lie-down in a tent: `SleepRealSeconds`, 30 s.
+- The body lies there, visible and vulnerable; damage wakes it, and then the night does not count.
+- When the lie-down ends, the night's effects are applied to that body: `Needs::Sleep` for the hours until the wake hour (fatigue to 0, stamina full, the night's needs at the sleep rate).
+- It is allowed when tired or at night (`Needs::CanSleep`, unchanged).
+- The world's calendar keeps going for everyone.
+
+The numbers are in the balance data asset, to be tuned once it is played.
+
+## 2026-10-30 — Logging out of the shared world (Life mode, Unreal)
+
+A logout must not be a way out of a fight, of thirst or of a long walk. Decision:
+- The body stays in the world for 30 s (`LingerSeconds`), uncontrolled and killable. Killed meanwhile, it is an ordinary death: the 20% money penalty, and the player comes back evacuated.
+- Reconnecting within that time takes the same body back, where it stands, as it is.
+- After that, the body goes; its health, hunger, thirst, fatigue and gear are kept and given to the next body (at the base).
+- **Known limit:** this state lives in the memory of the server the player left. Joining another Life server, or the server restarting, gives the starting state (the items are still the backend's). Moving the body's state to the backend comes with the character save (a later milestone).
+
+## 2026-10-30 — Shops in Life mode (Unreal)
+
+- A stall sells one offer (so many of an item for a price: `data/life/shops.json`). The backend's ledger is the bank: a purchase is a `purchase` transaction with its own id (`buy:<guid>`), sent by the game server in the character's money lane (after its pay), retried until the backend has it.
+- The goods are handed over only when the backend has applied it (or answers "duplicate": applied before a lost reply). Refused: not enough money, nothing sold. Given up after the retries: the character's items are read from the backend again.
+- One purchase waiting per character. Its items read waits for its purchases too.
+- The traders' goods come from their stores: no stock is kept in the backend yet (the money goes to the shop's account, `shop:camp`, `shop:village`, `shop:oasis`, made by migration 005). Stock and restocking come with trading between players.
+- The game does not show the money yet (the backend holds it); a refusal says when there is not enough.
+- The ledger checks that a purchase is one (migration 006): its money nets to 0, exactly one shop is paid, and goods go only to the account that pays.
+
+## 2026-10-30 — One server at a time per character
+
+- On one server, the newest connection of a character wins: the older one leaves (its body kept for the new one to take back) and is kicked ("joined again from somewhere else").
+- Across servers, the backend holds a claim (schema 7, `character_sessions`): a Life server claims the character when its player joins (60 s, renewed every 20 s while the player or the body a logout left is there) and releases it when the character is gone. Another server's claim is refused while it holds: that server removes the new body without keeping anything and kicks the player ("playing on another server").
+- A crashed server's claims lapse on their own after 60 s. The backend unreachable is not a refusal: play goes on and the claim is asked again.
+- The server's name in the claims is the machine and the instance (`-WowInstance=`, else the port), the same across restarts.
+- (Schema 8) The stalls also buy from players (a `sale`: the goods to the shop, the shop's money to the seller, checked like a purchase). The goods leave the body as the sale is sent and come back if the backend refuses it. Each shop has a purse of 50,000 to start, paid in the ledger.
+- (Revised before release) A release leaves the claim as a lapsed row, so the claim answer names the server that held it last (`previous`): a server that was not the last holder drops its kept copy of the character. A server keeps its claim while what the character did there is still on its way to the backend. The service token is trusted with claims (any service can release one by naming its server); releases and refusals are audited.
+- (Revised) A sale sends no goods to the shop (no stock: a stall never fills); the ledger allows goods to arrive only at the paying shop and never more than leave.
+
+## 2026-10-30 — A Life character's state follows it between servers
+
+- What is not money or items (the ledger's) is kept by the backend as the game server writes it (schema 9, `character_life`, text from `Wow::LifeSave`): the body's health and needs, the flask, the armour, the kit, the day's takes, the parcel and the day's job and escort counts.
+- Only the server holding the character's claim may save it, each save over the version it read (a stale one is refused). A server reads it once it holds the claim, before the items are read and before any save; it saves every 60 s while the character is there and at once when it leaves or dies, and keeps the claim until that save is in.
+- The state of a body that died is saved as dead: the next body, on any server, is looked after at the base.
+- A running escort is not saved (it ends with the server). A server that stops loses at most the last minute of state (its claims lapse; the ledger loses nothing).
+- This replaces the single-server limit recorded under "Logging out of the shared world".
+
+## 2026-10-31 — Weather, and the ground and the wind in Unreal movement
+
+- The weather is made from the clock, as the wind is (`Wow::Weather`, Rules/WowWeather.h): the calendar is cut into 30-minute periods, each clear, dusty (22%) or a sandstorm (8%) by a hash of the world's seed and the period's number, blended over 2 minutes. Nothing is sent but the seed (`AWowGameState::WeatherSeed`).
+- Seeds: Life mode 7 (one world: the same sky on every server, by the shared calendar); the combat operation a fresh seed per map; the team modes, Domination, Hardpoint and Story 0 (always clear: the same air for both sides). `-WowWeather=clear|dusty|storm` (development builds) holds one.
+- The dust shortens the bots' sight (a full storm: 30%), holds the wind up to 14 m/s, makes thirst 1.3 times faster and thickens the map's own height fog (to 0.06). Players' sight is the fog itself.
+- Unreal movement now has the ground and the wind (CLAUDE.md section 4, as the Godot test bed's player): the surface under the feet (its physical material's surface type), the slope along the move and the wind multiply the gait's speed; the effort tires the body, costs a sprint more stamina and slows stamina's return. No material, or a surface the rules give no going (metal, concrete): neutral, as a road.
+- For client prediction each move carries the calendar time its air was taken at (custom network move data, replayed from the saved move); the server takes it within 1 s behind to 0.5 s ahead of its own clock. Without this the gusts (9 s period) made the owner and the server disagree on speed and corrected walkers in the wind every second or two (measured by the review with the rules' wind: 24–149 corrections in 90 s at 50–200 ms clock skew). Known: inside that window a modified client could pick its gust (a few percent of speed for a moment).
+
+## 2026-10-31 — Skills train on the server, recorded as events
+
+- Skills grow only from their own activity, on the game server (Wow::Progression::Train): sprinting and hard going (the test bed's meters, Rules/WowTraining.h), a jump that was paid for with stamina, a fist blow that lands, and a new activity, `aimed_hit` (marksmanship 0.25), a shot that lands. Hits train only on game or on a living, awake, controlled soldier of the other side (Life mode: raiders, never players), so friends cannot farm each other. Bots do not train.
+- The backend records training as idempotent events (schema 11, `wow_add_skill`), like experience: the server sums each character's training per activity and sends one event every 30 s (and when the day turns, when one event would pass 10 of intensity or 5 of a gain, when the player leaves, when the server stops). The training's experience is a `wow_add_xp` event with the same id. Each activity may only raise its own skills (`training_activities` in the database).
+- A character save no longer writes skills, and the application role cannot (as with level and xp).
+- The day's practice (the daily soft limit) is kept by the backend per activity for its latest day and read back with the character, so it holds across servers; training counts the world calendar's day in every mode (`AWowGameMode::WorldDay`, the Life calendar's epoch moved there). A day is a game day (24 real minutes), as in the test bed.
+- An event id used for one character is refused for another (skills and, from this schema, experience): its outbox must not take another's event for its own.
+- Known: training held for the 30 s flush is lost if the server crashes.
+
+## 2026-10-31 — The character sheet; spending points as events
+
+- Tab (the pad's view button) opens the character sheet in the Unreal client: level and age, experience, points to spend, attributes with "+", skills, combat proficiency (with the note that it is not a chance of winning). The mouse is freed, the look holds and the weapons rest while it is open; the legs still walk.
+- A point is spent on the server (`Wow::Progression::SpendPoint`) and sent as an idempotent event (schema 12, `wow_spend_point`), not as a versioned character save: training changes the version every few seconds and would make such saves stale.
+- The record a server keeps of a character follows the body by name only: skills (the higher), the day's practice, the further level and experience with the points those levels gave (`Wow::Training::Merge`), and each point spent applied to it by its attribute. Attributes are never inferred from a body (a body may still be the default one). After a match the records are read again only once everything the server sent for that character has been answered, and a copy read while something new was sent is read again.
+- `Balance::MaxFreePoints` (60) bounds unspent points in the rules, as the backend's column does.
+- Known: a gamepad cannot press the sheet's buttons yet (no focus navigation); a point the backend refused stays on the body until its next body.
+
+## 2026-10-31 — Closing gaps between section 4 and the Unreal code (an audit)
+
+- An audit of CLAUDE.md section 4 against the Unreal code found rules that existed but were not applied. Closed tonight: the injury cap (natural healing now stops at 30% and stays: injured at or below it, in the rules and the test bed), bots passing sightings to their side and losing heart when a friend falls, aging, Tactics training, night for bots, day and night on the map, and Marksmanship, Reflexes and fatigue on the spread.
+- Aging in the online world follows the world calendar for everyone, played or not (the world is persistent and shared). Its year is `Balance::WorldDaysPerYear` = 1800 world days (30 real days), not the test bed's 365 (which only counts played time): at 365 every account would reach the physical decline in two real months. The owner may tune it.
+- Tactics trains by "operation": a caravan brought through a raid (a paid slot of the day), a story mission won the first time (only when the missions done were read).
+- The spread: `Vitals::AimFactor` — Marksmanship 0..100 takes the cone from 1.25 to 0.75 of the weapon's, each Reflexes point over 5 tightens it 1.5% (0.85..1.1), full fatigue widens it 30% (in steps of 5 fatigue so the shooter's machine and the server agree). The section 4 wording ("spread grows with ... fatigue; shrinks with ... Marksmanship, Reflexes") is now true on the Unreal side.
+- Day and night (Life mode, the client): the map's first Movable directional light follows `Wow::Weather::Sun` — the sun from 5:30 to 19:00 (up to 70°), out in the twilight, the moon (25° up, opposite) at 4% at night; dust halves the light. Life's bots see less at night (`Needs::IsNight`). Other modes keep the level's light and bots' daylight.
+
+## 2026-10-31 — Gear weighs; Reflexes and Agility do their part
+
+- The carry load counts the gear (CLAUDE.md section 4: capacity 20 + 1.5 × Strength kg, −35% speed over it): each weapon by its class and its rounds (`data/weapons/weights.json`: an assault rifle 3.6 kg and 12 g a round, a light machine gun 7.8 kg, a pistol 0.9 kg ...), grenades 0.45, a smoke 0.5, a flash 0.4, a bandage 0.05, a first-aid kit 0.4, a vest 6 (a carrier with light plates), a helmet 1.4. A usual start (rifle, pistol, throwables, bandages, vest and helmet, clothes, flask, food) is about 20 kg against 27.5–29 kg: a heavy parcel or a second big gun now slows a soldier. The first long gun with no rounds left is not counted (a stripped start carries none); a second one always is.
+- Walking over loot takes nothing that would overload the body (USE still takes it). The HUD says when the body is overloaded; the sheet shows load / capacity.
+- Reflexes shorten the fist's cooldown (`Vitals::StrikeTimeFactor`), Agility sets the jump's height (`Vitals::JumpFactor`), as the test bed's numbers.
+
+## 2026-10-31 — Wounds: limbs, bleeding, a limp, a shaking arm
+
+- A body hit is in the torso, an arm or a leg (the head stays the weapon's headshot): below the hips a leg; round the side within 35° of it an arm (the outer edges from the front, most of the flank from the side, as a real body); else the torso. An arm takes 80% of the damage, a leg 85%; only the torso and head are armoured (vest, helmet).
+- A hit of 10 or more (through the armour) opens a bleeding wound: 0.25 health a second in the torso, 0.18 in a limb, at most 1.5; one bleeding 0.2 or less clots slowly (0.002 a second), a worse one bleeds until bound. A bleeding body does not heal by itself. A hit of 15 or more in a leg hurts the leg (80% speed: a limp), in an arm the arm (a 30% wider cone), until a first-aid kit.
+- A bandage stops the bleeding (and is used for it even at full health); a kit stops it and mends the limbs. Bots treat themselves when not fighting or falling back.
+- A bleed-out is credited to whoever last wounded the body (within 3 minutes, cleared by a treatment), so the kill and the score are theirs.
+- Wounds travel with a Life character (`Wow::LifeSave` keys bleed, leg, arm; a text without them reads as none) and through a logout.
+- (Same night) Falls: landing faster than 8 m/s (about a 3 m drop) costs 12 health a m/s more; faster than 10 m/s (about 5 m) also breaks a leg (hurt until a kit). A parachute lands at 5.5 m/s (safe); a jump lands at its own 3.2 m/s.
+
+## 2026-10-31 — The wind carries bullets
+
+- Long-range drift (CLAUDE.md section 3): a bullet drifts `DriftK` × crosswind × distance² metres downwind (Didion's lag-time form, the lag growing with the square of the range): a rifle round (1e-6) about 0.9 m at 300 m in a 10 m/s crosswind, a centimetre at 30 m; pistol and submachine-gun rounds (2.5e-6, 2e-6) and buckshot (3e-6) more, marksman and sniper rounds (0.7e-6, 0.5e-6) less (`data/weapons/weights.json`). The hit test follows the bullet's own curved way, in segments of about 150 m (a straight line when it would never stray 15 cm over the weapon's range: buckshot, a pistol in calm air): it meets what the curved bullet meets whatever lies behind, so holding over or into the wind works. The wind is the clock-made one at the shot's view tick, so the shooter's machine draws the same way for its own tracers. Bots allow for both at the target's distance, as well as their skill lets them judge it.
+- And bullets fall: 0.5 g (d/v)² below the barrel's line, the sights set to meet the line of sight at the class's zero (rifles and sniper rifles 100 m, submachine guns 50, pistols and shotguns 25; `muzzle_mps` and `zero_m` in `data/weapons/weights.json`): a rifle at 900 m/s is 36 cm low at 300 m, a sniper's round 1.3 m low at 500 m (aim over); up or down a slope less (the rifleman's rule: gravity across the line of sight). Flight at the muzzle's speed (no drag) makes a long shot drop a little less than a real one. No range dial on the scopes: instead a scope shows the range to what is under the cross and the hold for it (2026-10-31, below).
+
+## 2026-10-31 — Shops' purses come back up each day
+
+- Each world day a Life server brings every shop's purse (what it pays players for goods) back up to `Balance::ShopPurseFloor` (20,000), with a reward whose id is the shop and the day: whichever server sends it first, once (the others' are duplicates). Money enters the economy there as it does for jobs and escorts; a shop above the floor gets nothing. The purses can no longer run dry for good.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-10-31): -->
+
 ## 2026-10-30 — The Unreal Engine 5 client starts now; it cannot run on this Mac (re-checked)
 
 - **The owner's decision:** start the Unreal Engine 5 version for real, aiming at S.T.A.L.K.E.R. 2's look and movement.
@@ -348,3 +453,232 @@ https://app.cinevva.com/guides/free-character-animations-rigging
   - Epic's macOS requirements page (Unreal Engine 5.8 documentation) gives Apple Silicon as the processor: M3 recommended, "M1 or M2 depending on rendering features" the minimum, 16 GB (32 GB recommended), macOS Sonoma 14.0 for 5.6-5.7 and Sonoma 14.5 for 5.8.
   - The page does not name Metal 3. The refusal is of Intel Macs as such, whatever the GPU's Metal version.
 - **So:** Unreal (5.7 or 5.8) needs a Windows PC with an RTX 3060-class GPU or better, or a cloud GPU machine. The ways and the owner's own steps are in `docs/UNREAL_SETUP.md`. The Godot test bed keeps going here meanwhile.
+
+## 2026-10-31 — Rain, and the feel of the first-person view
+
+- Weather gains rain (`Wow::Weather::Kind::Rain`, 6% of periods, taken from the clear share so the storms and dust of every seed stay where they were). The sky now carries `Rain` (blended as the dust) and `Wet` (the ground soaks in 5 minutes of rain and dries over 20 minutes after it, never longer than a period). `-WowWeather=rain` holds it.
+- Rain's effects (balance fields `WeatherRain*`): the bots see 65% as far, hear footsteps at 60% of the range (rain covers steps; shots are as loud), thirst runs at 0.75 (cool air; `Needs::Tick` now takes a scale from 0.5 to 3, before 1 to 3), the fog thickens to 0.03, the sun dims under the clouds as in dust. The client draws a rain effect round the camera and sets a parameter collection (`Wet`, `Rain`, `Dust`) the materials read to darken and shine the wet ground. The look-reference videos the owner sent (wet Paris streets) are what this aims at; art and materials come with the PC.
+- First-person feel (`Wow::View::Hands`, presentation only): the arms lag a turn and spring back, bob in a figure of eight with the steps (less crouched, little aimed), lower in a sprint; the camera rolls a little with each step and into a sidestep (a roll never moves the screen's centre). Aimed, the breath sways the owner's own look (faster and wider winded and tired); the server takes it as any look, so it is the player's real aim, never added on the server. The camera's position is never moved by the feel (shots leave from the eye: CLAUDE.md, camera never changes hit detection). A first-person arms mesh component (`AWowCharacter::Arms`, owner only) waits for licensed arms.
+
+## 2026-10-31 — Compass, the scope's reading, night-vision goggles
+
+- A compass strip at the top of the Unreal HUD, as the test bed's (headings clockwise from north, -Z; the mode's objectives at their bearing). Enemies heard firing show on it as red bars at their bearing (within 90 m, for 2.5 s; a red edge when beyond the strip), as in the test bed.
+- A marksman's scope reads like a laser rangefinder and a ballistic table together: the range to what is under the cross (rounded to 5 m) and the hold in milliradians, up/down for the drop past the zero and left/right for the wind as the server will take it for a shot now (the same bullet's way the hit test uses, so it holds on a slope too). The player still aims by hand: the reading tells them where, the server decides the hit. Chosen over a dial that turns the sights (simpler, and the owner's reference shows a reading).
+- Night-vision goggles are an item (`item.nvg`, 0.6 kg, at most one carried, enforced by the rules and the backend's max_stack), sold at the camp's stall for 900. Worn with N on the server's say (carried and alive); taking them off is automatic when they are gone or the body dies. They change only the owner's picture (amplified for the scene's light, green, grainy, washed out by day): the bots' sight and every rule are untouched, so faking them gains nothing. Whether they are worn is not saved (put them on again after a login). Outside Life mode the scene counts as daylight (no clock), so they are of no use there yet.
+
+## 2026-10-31 — Two branches until the new Mac
+
+- The owner's Mac session works on `unreal-prep` (the Godot test bed, in a loop); the cloud session works on `unreal-start` (the Unreal rules and code). Until the owner has the new Mac (Apple silicon, able to run Unreal), the cloud session merges `unreal-prep` into `unreal-start` at the start of each step, keeping both work logs whole. `main` is untouched until the owner says to merge.
+
+## 2026-10-31 — Living World: a paid mode where people talk and build missions
+
+- **The owner's decision:** people in the world the player talks to freely, through a language model, who can build a mission from the conversation; its own mode, and **a paid feature** («خليها ميزة مدفوعة»). Design: `docs/LIVING_WORLD.md`.
+- **The model writes, the server decides:** the model runs on the backend only (key `WOW_LLM_API_KEY` from the environment; default model `claude-haiku-5-5`, small and fast, configurable). It answers with words and, at most, a proposal in a fixed form of four kinds the game already runs (delivery, escort, hunt, clear). The server keeps only the known fields, checks the places, routes and animals against game data, and clamps the reward to a cap per kind and level (`data/living/tuning.json`). Money and experience are paid once, on `done`, by the mission's id, through the ledger. The model has no way to give anything.
+- **Paid:** an entitlement per player with an expiry, granted by a one-use id (an audited admin grant now; store receipts later, a blocker until the stores exist). Paying players still have a daily message limit per character (60 to start), which caps the model cost. The count is taken before the model call and given back when the call fails.
+- **Not kept:** the player's raw words. Only a short memory per character and person, which the model writes and which is cut to 600 characters.
+
+## 2026-10-31 — Real districts reach Unreal as glTF tiles
+
+- Like the reference video (a real neighbourhood laid out first, art over it), the 11 districts already made from OpenStreetMap (`data/maps/`) are turned into glTF 2.0 tiles. Unreal imports glTF itself (Interchange), so there is no custom importer to keep in C++, and the same file opens anywhere (Godot, Blender) for checking. The tiles are 256 m, one per World Partition cell. Material names are stable keys, mapped to real materials in one table.
+- Google's 3D tiles and imagery stay a look-only reference: their terms do not allow putting them in a game. The geometry comes only from ODbL data.
+
+## 2026-10-31 — The Unreal city starts from the test bed's styled drawing
+
+- Two ways into Unreal, kept both:
+  - the plain blockout tiles (`district_to_gltf.py`: fast, small, the layout only);
+  - the full styled district (`export_cities.sh`): the Godot test bed's 4,200-line city builder already draws each style (Najdi forts, Cairene domes and minarets, Hijazi rawasheen, Gulf wind towers), so its output is exported as is rather than rebuilt.
+- Both are a starting point: the photoreal art (MetaHuman-era materials, Megascans, modular kits) replaces their surfaces in Unreal by material name. The data is ODbL, and the geometry is our own code's.
+
+## 2026-10-31 — Living World in the game server: how missions from a conversation are played
+
+- **Pieces:** a mission from a conversation uses the game's own pieces (job points, the animals, raiders, the caravan escorts). The rules are engine-neutral and tested (`Wow::Living`), so the same logic can be checked without the engine.
+- **Escort:** accepting does not start the caravan, because the player may be far from its route and would lose it in seconds. The player starts that escort at its post within `LivingEscortHours`. The caravan's own pay is kept; the person's reward comes on top, since the escort counts against the day's starts anyway.
+- **Clear:** raiders are spawned at the place and hold it. Only the player who was asked counts their kills. If they are gone (a restart, a logout, someone else killed them), the ones still to bring down come back. If the server's raider cap is full, the server tries again a second later rather than failing.
+- **Language:** the person answers in the language of the player's line (Arabic letters mean Arabic).
+- **Trial stand-in:** `WOW_LIVING_DEV=1` makes the backend use one for trying the mode without a model. It never pays more than the real caps, because its proposals go through the same checks.
+
+## 2026-10-31 — The Living World's people speak with cloud voices
+
+- **The owner's choice:** real cloud voices («أصوات سحابية واقعية»), rather than the device's voice (Unreal's experimental TextToSpeech plugin has no language or voice choice) or no voice.
+- **Speech to text:** the device's own dictation into the talk window (Win+H, a phone keyboard's microphone): free, with Arabic, nothing to build.
+- **Text to speech, on the backend, one service at a time:**
+  - Google Cloud Text-to-Speech (Chirp 3 HD: 30 Arabic voices, $30 a million characters, a million a month free);
+  - ElevenLabs (Saudi, Egyptian and Gulf voices, the most natural, dearer).
+  - Built for both; the owner picks one with his own account.
+- **Each line is spoken once and kept** (schema 16), so a repeated line is free.
+- **On the way to the player, IMA ADPCM** (a quarter of the size, a few lines of code at each end, tested across Python and C++), one small part a tick, so neither the RPC size limit nor the reliable buffer is reached.
+
+## 2026-10-31 — Missions from a conversation come in steps
+
+- **The owner asked for it:** talking to a person should build a whole mission. A mission is now 1 to 5 steps, each from the pieces the game runs, plus `goto` (a place) and `talk` (a person), each with a line of the story.
+- **What the model may write:** the title, the brief and the lines; any order of steps.
+- **What the server decides:**
+  - each step is checked on its own, and a step it cannot play is left out rather than throwing away the whole story;
+  - one escort at most;
+  - the reward cap is the kept steps' caps added up;
+  - the steps' hours, added up, are the deadline.
+- **A talk step** is done by coming to the person (Use), and that person is told who sent the player and why.
+
+## 2026-10-31 — Holding the breath through a scope (the test bed)
+
+- Through a scope the owner's aim drifts in a slow figure of eight. The sprint key held while standing still holds the breath: steadier (12% of the drift) for 4 s. Then a 2 s gasp, wider (2.4x), and the key must be let go before the breath is held again. The breath comes back at 0.7 s a second.
+- Like Unreal's breath sway, it moves only this machine's look: the server takes it as any look, so no rule and no hit test changes, and faking it gains nothing a mouse could not.
+- Held, the sprint key is not sent as a sprint. The phone has no key for it yet: there the scope drifts without the hint.
+
+
+## 2026-11-01 — Unreal Engine 4.27.2 on the owner's Mac
+
+- The owner: «انا بنزل النسخه ٤.٢٧.٢ دي الي هنشتغل عليها». Unreal Engine 4.27.2 runs on his Mac's Metal 2 GPU, where Unreal 5 does not run well. Work moves there now instead of waiting for a new machine.
+- What 4.27 lacks against the 5.x plan (CLAUDE.md section 3):
+  - no Lumen: dynamic shading from distance-field ambient occlusion and shadows, a recaptured sky light, screen-space reflections;
+  - no Nanite or virtual shadow maps: LODs and cascaded shadows;
+  - no TSR: temporal AA;
+  - no World Partition: level streaming / World Composition for the big map;
+  - no Interchange: the glTF importer plugin;
+  - MetaHuman: only the versions made for 4.26/4.27, if still offered;
+  - Chaos vehicles: the 4.27 binary is PhysX, so vehicles are PhysX's or a later step.
+- One code base for both: the code is kept readable by 4.27 and 5.x (unreal/README.md, "First run on the owner's Mac"); the 5.x render settings are kept in a comment.
+- Not compiled here: the first build on the Mac is the test. Its errors come back as logs to fix.
+
+## 2026-11-01 — Gear in three levels, a syringe and pills (the test bed)
+
+- The owner: the helmet, the vest and the backpack "from 3 levels, from the weakest to the strongest"; "if the blood is low, the cure is a syringe that raises it, with its picture and its sound"; "pills, boosters he takes any time, that raise his energy".
+- **Vest and helmet levels:** each level takes a bigger share of a hit and wears more slowly.
+  - Vest: 25 / 35 / 50% off a body hit, worn by 15 / 12 / 9 a hit.
+  - Helmet: 20 / 30 / 45% off a headshot, worn by 30 / 25 / 18.
+  - Level 2 keeps the numbers the vest and helmet had: the vest's 35% of CLAUDE.md.
+  - A higher level is always taken over a lower one, however worn. At the same level, only one in better condition is taken. The one worn is left at the player's feet (PUBG's).
+- **Backpack levels:** a bigger one carries more of each thing (Loadout.PACK_EXTRA); without one the counts are as before.
+- **Finding them:** about 55% of the vests, helmets and backpacks found are level 1, 33% level 2 and 12% level 3.
+- **Syringe:** HEAL takes a syringe first. It takes 5 s and brings the player up to full health (bandages and kits stop at 75). It is the rarest find.
+- **Pills:** BOOST (J, or the capsule button on a phone) takes them at any health, in 2 s. Each one adds 40 energy (0-100, PUBG's boost bar).
+  - The energy runs down at 0.6 a second.
+  - While there is any, it heals 0.5 a second.
+  - Above 60 the run is 6% faster.
+- **Where the rules live:** all of it is the server's, in Loadout and NetPlayer, and is sent to the clients in the snapshot. The numbers sit with the vest's and the bandage's, as constants there; they move to Data Tables in the Unreal port.
+- **Camera while running:** the eye's bob now peaks at a walk (3 cm) and falls to 1.2 cm running and less sprinting. The sprint's wider view is 3.5%, not 7%. The owner: "the camera steady while running"; the eyes keep the view still on a running body, and the weapon in the hands still shows the run.
+
+## 2026-11-01 — The gear levels in the Unreal rules; spent cases and echoes (round 14)
+
+- **Gear levels in the Unreal rules:** the vest, helmet and backpack levels, the syringe and the pills are now in the Unreal rules with the test bed's numbers:
+  - Wow::Armour: VestShares, HelmetShares, the wears, LevelOf, Better;
+  - Wow::Loadout: Syringes, Pills, Boost, Backpack, MaxOf, UseTime, StepBoost, BoostSpeedFactor;
+  - Wow::Loot: the Kinds Backpack, Syringe and Pills, Item::Level, and the new loot table.
+  - New input bit: Input::Boost = 262144, on J.
+- **Gear without a level** is read as level 2, the standard vest and helmet of CLAUDE.md (35%, 30%). This covers armour from before the levels and Life-mode kits, which do not keep a level yet. The test bed does the same (NetPlayer.level_of).
+- **A syringe in Unreal** brings the player up to the body's own full health (Loadout::HpMax, set from the vitals), since Unreal's maximum health depends on Endurance. In the test bed full health is always 100.
+- **Spent cases:**
+  - What was wrong: every bounce of a case played a recording of a whole run of bounces, and the same on sand as on stone.
+  - Now: each bounce plays one strike. On stone, tile and metal (and inside a house) the case rings; in sand it gives a dull tick. A shotgun's hull is the same, duller.
+- **Gunshot echo:**
+  - A shot in the open comes back 0.3-0.55 s later, 15 dB quieter: the far recording, slightly lower, off the hills and walls.
+  - Indoors there is no echo; the room's reverb does it. A far shot gets none either, since its recording carries its own tail.
+  - The echo plays on a voice of its own, so a burst's echoes run together as one rolling tail and never cut off the shots.
+
+## 2026-11-01 — Tracer rounds and the muzzle's light at night (round 15)
+
+- From the owner's night clip (bright red-orange streaks in the dark).
+- **Tracers:** one round in four of each shooter's is a tracer, starting with the first (a magazine loaded 1:4).
+  - It burns red-orange with a hot core and a soft glow, 4 m long, at the bullet's speed.
+  - The other rounds leave only a faint streak by day, to show where a shot went, and nothing at night, like real ball rounds.
+  - Every streak is kept at least about a pixel wide however far off.
+- **Muzzle light at night:** the flash's light on the ground spreads 1.8 times as wide and fully bright. The flash seen from other players' guns is 1.6 times bigger. Still no real light: one stalls this GPU.
+- **How dark:** each time of day has a darkness (RangeFx.DARKNESS: night 1, sunset 0.45, morning 0.1, noon 0), set by the session.
+- **Presentation only:** no rule changes, so nothing to port to the Unreal rules. In Unreal, tracers belong to Niagara (WowFxSubsystem), with a real light on the muzzle.
+
+## 2026-11-01 — Falls hurt in the test bed (the Unreal rules' numbers)
+
+- Now that the houses have upper floors and roofs to jump from, a hard landing hurts in the test bed's online game. It uses the same numbers as the Unreal rules' Wow::Wounds::Fall (Balance FallSafeSpeed 8 m/s, FallDamagePerMps 12):
+  - safe up to about a 3.3 m drop;
+  - a 6 m drop costs about 34;
+  - a 10 m drop about 73;
+  - 15 m kills.
+- The server applies it from NetPlayer.landed_at, past any armour, named "fall" in the kill feed (its own icon).
+- Everyone hears a heavy thud; the one who fell feels a jolt.
+- The parachute's landings are slow and never reach the safe speed.
+- The Unreal rules also break a leg past FallFractureSpeed. The test bed has no limb wounds yet, so that part is Unreal's only.
+
+## 2026-11-01 — A hurt leg in the test bed (Wow::Wounds's leg, the same numbers)
+
+- **What hurts a leg:**
+  - landing faster than 10 m/s (about a 5 m drop: BalanceConfig.fall_fracture_speed, the Unreal rules' FallFractureSpeed);
+  - a weapon's hit in the leg of 15 or more (limb_from, LimbFrom).
+- **What it does:** a limp at 80% of the pace (wound_leg_speed, WoundLegSpeed), with the limping camera and body the badly hurt already had. A red note above the weapon bar says a first-aid kit mends it.
+- **The mend:**
+  - HEAL takes a kit for it even at full health, as the Unreal rules' HealChoice does with bLimbHurt;
+  - the kit used mends the leg;
+  - a respawn clears it.
+- **Where it lives:** the server owns it, and it travels in the snapshot.
+- **Left out:** no bleeding and no arm wounds in the test bed yet; the Unreal rules have them.
+
+## 2026-11-01 — The gear worn shows on the body by its level (combat operations)
+
+- The owner's levels are now seen on the soldiers, as in PUBG.
+- **Helmet:**
+  - none: no helmet, and no glasses' lenses, so the face mask shows;
+  - level 1: plain steel grey;
+  - level 2: NIMR's own;
+  - level 3: darker and harder.
+- **Vest:**
+  - none: the shirt;
+  - level 1: a soft black vest without pouches;
+  - level 2: NIMR's own carrier;
+  - level 3: a sand heavy carrier.
+- **Backpack:** none is not drawn; levels 1-3 are about 0.5, 0.6 and 0.72 m.
+- **How it is drawn:** the tints go on top of the team's tint, with materials per body (NimrModel.set_kit).
+- **Only in combat operations**, where gear is found (NetPlayer.show_kit). The other matches hand out no gear and keep NIMR's full kit as drawn.
+- **Limit:** NIMR's helmet and plates are one model's parts, so the levels differ by colour and by what is worn, not by shape. Shapes per level wait for Unreal's art.
+
+## 2026-11-01 — Bleeding in the test bed (Wow::Wounds's numbers)
+
+- **What opens a wound:** a weapon's hit of 10 or more (not the head). It bleeds 0.25 health a second on the torso, 0.18 on a limb, adding up to 1.5. A small wound (0.2 or less) clots by itself at 0.002 a second.
+- **What stops it:** a bandage, a first-aid kit or a syringe, as Unreal's Treated(): any healing but pills.
+- **HEAL** takes a bandage for it even above 75 health; with none, a kit.
+- **No bleeding while knocked down:** that has its own bleeding out.
+- **Where it lives:** the server owns it and sends it in the snapshot.
+- **What the player sees:** a red note says it ("نزيف: اربطه بضمادة"). A death from it shows a drop in the kill feed.
+- **Tests:** the net and op suites switch bleeding off (bleed_from = INF) for their checks that count health exactly. `_bleed_checks` turns it on to check it.
+
+## 2026-11-01 — A hurt arm in the test bed (Wow::Wounds's arm)
+
+- **Arm zone:** a body hit above the legs and at the side of the body is on an arm. Hitscan.on_arm uses Wow::Wounds::ZoneOf's test: within 35° of the side, round the leaning axis.
+- **What an arm hit does:**
+  - it bleeds at a limb's rate;
+  - one of 15 or more hurts the arm: every weapon's cone is 1.3 times as wide (wound_arm_aim, WoundArmAim) until a first-aid kit mends it;
+  - HEAL takes the kit even at full health.
+- **Where it lives:** in the snapshot. Each body's loadout carries the aim factor, so client prediction aims the same.
+- **Left as it was:** the damage itself. The Unreal glue's 0.8 arm and 0.85 leg damage factors are not in the test bed's damage_at.
+
+## 2026-11-01 — Breath in the fight (the online game)
+
+- **Stamina:** a soldier has 100 breath (BalanceConfig.fight_stamina: Life mode's 70 + 6 x 5).
+  - Spent: sprinting 16 a second (more on sand; a tactical sprint 1.3x), a jump 8. These are Life mode's own rates.
+  - Recovery: back after 1 s, at 12 a second, or 18 with the pills' energy.
+- **Run dry:** the sprint key does nothing (a jog) until the breath is back at 25. Below 20 the aim shakes (cone x1.15, with a hurt arm's on top). The player hears hard breathing (two synthesised breaths, one every 1.35 s).
+- **On screen:** a thin pale line under the health while the breath is not full, reddish when run dry.
+- **Where it lives:** in the snapshot, so the client predicts its own sprint the same way.
+- **Why:** the owner's "it must feel like real life". A soldier who sprints all the time is the least real thing in a shooter. 6 s of hard sprint and a few seconds to get it back is close to a loaded soldier's.
+
+## 2026-11-01 — Unity becomes the production client
+
+- **Why:** Unreal 4.27 and 4.26 crash on the owner's 2015 MacBook Pro (OCLP's patched Metal); Unity opens
+  and runs there (owner, 2026-11-01).
+- **Decision:** the production client is built in Unity (Unity 6 LTS suggested, URP, Netcode for
+  GameObjects with a dedicated server). The Godot project stays the rules test bed; the Unreal C++ rules
+  stay as a reference for a capable PC later.
+- **How:** the game rules are ported to plain C# with no UnityEngine types (`unity/Assets/WorldOfWarriors/Rules`,
+  asmdef `noEngineReferences`), the same numbers, with NUnit tests; plan in docs/UNITY_PLAN.md.
+- **Verification:** no C# compiler in Claude's sandbox; the tests run in Unity's Test Runner on the owner's
+  Mac and in GitHub Actions (`.github/workflows/unity-rules.yml`, `dotnet test unity/RulesCi`).
+
+## 2026-11-01 — Unity dropped; Unreal Engine 5.7 on the M5 Pro (supersedes "Unity becomes the production client")
+
+- **The owner (13:00):** Unity is removed from his Mac; the next machine is an Apple-silicon M5 Pro, and
+  the game goes to **Unreal Engine 5.7** there ("STALKER 2 and CoD graphics"). The Godot game stays the
+  playable reference until Unreal catches up. Plan: docs/M5_PRO_PLAN.md (also the root DECISIONS.md the
+  owner's Mac wrote).
+- **Kept, not deleted:** the C# port in `unity/` (all rules, 224/224 NUnit tests in CI) stays as a
+  record and a third check of the numbers; no new work goes there. Its workflow keeps running.
+- **The Unreal C++ rules** (`unreal/Source/WorldOfWarriors/Rules`) are the port target again; a new
+  workflow (`.github/workflows/unreal-rules.yml`) builds and runs their tests on Linux and on an
+  Apple-silicon macOS runner with Apple clang, the toolchain of the owner's next (Apple-silicon) Mac.

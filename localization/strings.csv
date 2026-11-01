@@ -131,6 +131,9 @@ sheet.proficiency,Combat proficiency,الإتقان القتالي
 sheet.stats,Statistics,الإحصائيات
 sheet.inventory,Inventory,المعدات
 sheet.history,Journey log,سجل الرحلة
+sheet.close_hint,Tab: close · +: raise an attribute with a free point,Tab: إغلاق · +: ارفع قدرة بنقطة متاحة
+sheet.pad_hint,"Gamepad: up/down choose, right raises it","يد التحكم: فوق/تحت للاختيار، يمين للرفع"
+sheet.money,Money,المال
 sheet.day,Day {day},اليوم {day}
 stat.distance_walked,Distance travelled,المسافة المقطوعة
 stat.distance_sprinted,Distance sprinted,مسافة الركض السريع
@@ -166,6 +169,18 @@ hud.effort,Effort,الجهد
 hud.headwind,headwind,عكس الريح
 hud.tailwind,tailwind,مع الريح
 hud.crosswind,crosswind,ريح جانبية
+weather.dusty,Dust in the air,غبار في الجو
+weather.rain,Rain: you see less and are heard less,مطر: الرؤية أقل وصوت خطواتك أخفى
+weather.wet,The ground is wet,الأرض مبلولة
+hud.scope,"{range} m   elevation {elev} mil   wind {wind} mil","{range} م   الارتفاع {elev} ملّي   الريح {wind} ملّي"
+hud.scope_far,Out of range,خارج المدى
+weather.storm,"Sandstorm: you see less, and so do they",عاصفة رملية: الرؤية قليلة عندك وعندهم
+weather.storm_coming,A sandstorm in {n} min,عاصفة رملية بعد {n} دقيقة
+hud.overloaded,Overloaded: you move slower,حمل زائد: حركتك أبطأ
+hud.bleeding,Bleeding: bind it with a bandage,نزيف: اربطه بضمادة
+hud.leg_wound,Leg hurt: a first-aid kit mends it,ساق مصابة: حقيبة الإسعاف تعالجها
+hud.arm_wound,Arm hurt: your aim shakes until a first-aid kit,ذراع مصابة: تصويبك يرتجف حتى حقيبة الإسعاف
+toast.leg_broken,"A hard fall: your leg is broken (a first-aid kit mends it)",سقطة قوية: ساقك مكسورة (حقيبة الإسعاف تعالجها)
 hud.uphill,uphill,صعود
 hud.downhill,downhill,نزول
 unit.kmh,km/h,كم/س
@@ -180,6 +195,7 @@ help.wind,Wind and soft ground slow you and tire you faster,الريح والر�
 hud.hunger,Food,الأكل
 hud.thirst,Water,الماء
 item.dates,Dates,بلح
+item.nvg,Night-vision goggles,نظارة رؤية ليلية
 item.bread,Flatbread,عيش
 item.canned,Canned food,معلبات
 item.meat_raw,Raw meat,لحم نيء
@@ -208,6 +224,10 @@ toast.picked,Picked {n} {item},قطفت {n} {item}
 toast.rations,Rations,التموين
 toast.took,You took {item},أخذت {item}
 toast.slept,You slept {hours} hours,نمت {hours} ساعات
+toast.drowning,You are drowning! Get out of the water,أنت تغرق! اخرج من الماء
+hud.swimming,Swimming,سباحة
+hud.sleeping,Asleep…,نائم…
+toast.woken,You were woken up,أيقظك شيء
 toast.not_tired,You are not tired enough to sleep yet,لست متعبًا بما يكفي للنوم بعد
 toast.hungry,You are hungry. Your stamina is dropping.,أنت جائع. لياقتك تقل.
 toast.thirsty,You are thirsty. You recover more slowly.,أنت عطشان. تستعيد لياقتك أبطأ.
@@ -216,6 +236,7 @@ toast.dehydrated,Dehydrated. You are losing health.,جفاف. صحتك بتقل.
 needs.err_not_food,That cannot be eaten.,هذا لا يؤكل.
 needs.err_none_left,You have none left.,لم يتبقَّ منه شيء.
 needs.err_flask_empty,The flask is empty. Refill it at a well or the oasis.,القربة فارغة. املأها من البئر أو الواحة.
+needs.err_sea_water,Sea water is salt: it cannot be drunk.,ماء البحر مالح ولا يصلح للشرب.
 history.slept,Slept through the night,نام حتى الصباح
 help.inventory,I — supplies (food and water),I — التموين (أكل وماء)
 help.drink,Q — drink from the flask,Q — اشرب من القربة
@@ -643,3 +664,120 @@ item.frag,Frag grenade,قنبلة شظايا
 item.smoke,Smoke grenade,قنبلة دخان
 item.flash,Flash grenade,قنبلة صوت وضوء
 settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)",مايك الكلام بالصوت (اضغط Y مع الاستمرار: الفريق، U: الكل)
+prompt.job_take,Take a parcel to {item} (pay {n}),استلم طردًا لتوصيله إلى {item} (الأجر {n})
+prompt.job_deliver,Hand over the parcel,سلّم الطرد
+toast.job_taken,Take the parcel to {item}: {hours} hours,وصّل الطرد إلى {item} خلال {hours} ساعات
+toast.job_paid,Delivered: +{n},تم التسليم: +{n}
+toast.job_expired,Too late: the delivery is cancelled,تأخرت: أُلغيت التوصيلة
+toast.job_busy,You are already carrying a parcel,معك طرد بالفعل
+toast.job_none_today,No more deliveries today,لا توصيلات أخرى اليوم
+toast.job_lost,The parcel was lost,ضاع الطرد
+hud.job,Parcel to {item}: {hours} h left,الطرد إلى {item}: باقٍ {hours} س
+place.camp,the camp,المعسكر
+place.village,the village,القرية
+place.oasis,the oasis,الواحة
+toast.job_not_paid,No pay: today's deliveries were already paid,بلا أجر: دُفعت أجور توصيلات اليوم من قبل
+prompt.buy,Buy {n} × {item} for {price},اشترِ {n} × {item} بـ {price}
+toast.shop_paying,Paying…,جارٍ الدفع…
+toast.bought,Bought {n} × {item},اشتريت {n} × {item}
+toast.shop_no_money,Not enough money,المال لا يكفي
+toast.shop_wait,One purchase at a time,عملية شراء واحدة في كل مرة
+toast.shop_have,You already carry one,معاك واحدة بالفعل
+toast.shop_closed,The trader cannot sell to you now,لا يستطيع التاجر أن يبيعك الآن
+hud.money,Money {n},المال {n}
+prompt.buy_poor,Buy {n} × {item} for {price} (you have {money}),اشترِ {n} × {item} بـ {price} (معك {money})
+prompt.butcher,Butcher the carcass,قطّع الذبيحة
+toast.butchered,Butchered: {n} × {item},قطّعت الذبيحة: {n} × {item}
+kick.replaced,This character joined again from somewhere else,دخلت هذه الشخصية من مكان آخر
+kick.elsewhere,This character is playing on another server now,هذه الشخصية تلعب على خادم آخر الآن
+prompt.sell,Sell {n} × {item} for {price},بِع {n} × {item} بـ {price}
+prompt.sell_none,Buys {n} × {item} for {price},يشتري {n} × {item} بـ {price}
+toast.shop_selling,Selling…,جارٍ البيع…
+toast.sold,Sold {n} × {item},بعت {n} × {item}
+toast.shop_wont_buy,The trader won't buy that now,لا يشتري التاجر هذا الآن
+toast.shop_nothing_to_sell,You don't have enough to sell,ليس معك ما يكفي للبيع
+prompt.escort,Escort the caravan (pay {n}),رافق القافلة (الأجر {n})
+toast.escort_started,Escort the caravan: keep near it,رافق القافلة: ابقَ قريبًا منها
+toast.escort_busy,You are already on a job,أنت في مهمة بالفعل
+toast.escort_none_today,No more escorts today,لا مرافقات أخرى اليوم
+toast.escort_raid,Raiders!,غزاة!
+toast.escort_arrived,The caravan arrived: +{n},وصلت القافلة: +{n}
+toast.escort_lost,The escort failed,فشلت المرافقة
+toast.escort_left_behind,You left the caravan behind: the escort failed,تركت القافلة وراءك: فشلت المرافقة
+toast.escort_destroyed,The caravan was destroyed,دُمّرت القافلة
+hud.escort,Caravan {pct}% · {hp},القافلة {pct}% · {hp}
+hud.escort_wait,The caravan waits for you,القافلة تنتظرك
+toast.escort_unavailable,No caravan leaves now,لا قافلة تخرج الآن
+toast.escort_arrived_unpaid,The caravan arrived,وصلت القافلة
+toast.escort_not_paid,No pay: today's escorts were already paid,بلا أجر: دُفعت أجور مرافقات اليوم من قبل
+story.seconds_left,{n} s left,باقٍ {n} ث
+story.radio,Radio · {who}: {say},لاسلكي · {who}: {say}
+living.npc_refuses,"I won't talk about that. Ask me something else.",مش هتكلم في الموضوع ده. اسألني حاجة تانية.
+living.npc_confused,"Hm? Say that again, I didn't follow you.",هاه؟ قول تاني، ما فهمتكش.
+living.npc_busy,"Not now, I'm busy. Come back in a moment.",مش دلوقتي، أنا مشغول. ارجعلي كمان شوية.
+living.err_locked,Living World is a paid feature. Unlock it to talk with people.,العالم الحي ميزة مدفوعة. افتحها لتتحدث مع الناس.
+living.err_limit,You have used today's conversations. Come back tomorrow.,انتهت محادثات اليوم. عُد غداً.
+living.npc.trader_saeed,Saeed the trader,سعيد التاجر
+living.npc.elder_mansour,Elder Mansour,الشيخ منصور
+living.npc.hunter_dhafer,Dhafer the hunter,ظافر الصياد
+living.talk_prompt,Talk to {name},تحدّث مع {name}
+living.err_far,Come closer to talk.,اقترب لتتحدث.
+living.err_fighting,Not now: you are in a fight.,ليس الآن: أنت في قتال.
+living.err_wait,One moment.,لحظة.
+living.err_guest,Only a saved character can talk with the people here.,وحدها الشخصية المحفوظة تستطيع التحدث مع الناس هنا.
+living.busy,You already have a job from someone. Finish it first.,لديك مهمة من شخص آخر. أنهِها أولاً.
+living.accepted,Mission taken.,قبلت المهمة.
+living.picked,Parcel taken. Now deliver it.,أخذت الطرد. سلّمه الآن.
+living.progress,Progress: {n},التقدم: {n}
+living.done,Mission done. The reward is on its way.,اكتملت المهمة. المكافأة في الطريق.
+living.failed,Mission failed.,فشلت المهمة.
+living.late,Too late: the mission is lost.,تأخرت: ضاعت المهمة.
+living.lost,The parcel is lost: the mission failed.,ضاع الطرد: فشلت المهمة.
+living.abandoned,Mission given up.,تركت المهمة.
+living.declined,You turned the job down.,رفضت المهمة.
+living.close,Close,إغلاق
+living.accept,Take it,قبول
+living.decline,No thanks,لا، شكراً
+living.say_hint,"Say something, then press Enter",اكتب ما تريد قوله ثم اضغط Enter
+living.paid_note,Living World is a paid feature with a daily limit of conversations.,العالم الحي ميزة مدفوعة ولها حد يومي من المحادثات.
+living.kind.delivery,Delivery,توصيل
+living.kind.escort,Escort,حراسة قافلة
+living.kind.hunt,Hunt,صيد
+living.kind.clear,Clear the raiders,تطهير من الغزاة
+living.hud_pick,Mission: take the parcel at {place} ({hours} h left),المهمة: خذ الطرد من {place} (باقٍ {hours} ساعة)
+living.hud_deliver,Mission: deliver the parcel to {place} ({hours} h left),المهمة: سلّم الطرد في {place} (باقٍ {hours} ساعة)
+living.hud_hunt,Mission: hunt {got} of {need} ({hours} h left),المهمة: صيد {got} من {need} (باقٍ {hours} ساعة)
+living.hud_clear,Mission: raiders at {place}: {got} of {need} down ({hours} h left),المهمة: الغزاة في {place}: سقط {got} من {need} (باقٍ {hours} ساعة)
+living.hud_escort,Mission: start the caravan escort at its post and bring it in ({hours} h left),المهمة: ابدأ حراسة القافلة من نقطتها وأوصلها (باقٍ {hours} ساعة)
+prompt.living_pick,Take the parcel,خذ الطرد
+prompt.living_deliver,Hand over the parcel,سلّم الطرد
+living.reward,"Reward: {money}, {xp} XP",المكافأة: {money}، {xp} خبرة
+living.step,Step done. On to the next.,اكتملت خطوة. إلى التالية.
+living.kind.goto,Go,اذهب
+living.kind.talk,Talk,تحدّث
+living.hud_goto,Mission: go to {place} and press F there ({hours} h left),المهمة: اذهب إلى {place} واضغط F هناك (باقٍ {hours} ساعة)
+living.hud_talk,Mission: talk to {name} ({hours} h left),المهمة: تحدّث مع {name} (باقٍ {hours} ساعة)
+prompt.living_arrive,Arrive (mission),الوصول (مهمة)
+living.abandon,Give up the mission,اترك المهمة
+living.abandon_confirm,Press again to give it up (nothing is paid),اضغط مرة أخرى لترك المهمة (لن تُدفع مكافأة)
+living.err_offline,"Living World is not connected here: start the backend and set WOW_BACKEND_URL and WOW_SERVICE_TOKEN.",العالم الحي غير متصل هنا: شغّل الخادم وحدد WOW_BACKEND_URL وWOW_SERVICE_TOKEN.
+toast.nvg_on,Night vision on,الرؤية الليلية تعمل
+toast.nvg_off,Night vision off,الرؤية الليلية مطفأة
+toast.nvg_none,You have no night-vision goggles,ليس معك نظارة رؤية ليلية
+story.card_time.dawn,Dawn,الفجر
+story.card_time.morning,Morning,الصباح
+story.card_time.noon,Noon,الظهيرة
+story.card_time.afternoon,Afternoon,العصر
+story.card_time.sunset,Sunset,الغروب
+story.card_time.night,Night,الليل
+range.breath_hint,Stand still and hold Shift to steady,اثبت مكانك ودوس Shift عشان تثبّت التصويب
+range.breath_hold,Holding breath,حابس نفسك
+range.breath_gasp,Out of breath,نفَسك اتقطع
+range.place_caption,Area of operations,منطقة العمليات
+item.backpack,backpack,شنطة ظهر
+item.syringe,syringe,حقنة
+item.pills,pills,حبوب مقوية
+item.level,Lv. {n},مستوى {n}
+hud.injecting,Injecting: %d s,بياخد الحقنة: %d ث
+hud.boosting,Taking pills: %d s,بياخد الحبوب: %d ث
+hud.energy,Energy,الطاقة

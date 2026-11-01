@@ -108,6 +108,7 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	sun.basis = Basis.looking_at(-panorama_direction(p["sun_uv"]))
 	sun.light_color = p["sun_color"]
 	sun.light_energy = p["sun"]
+	Grade.apply(env, "night" if p.has("ambient_color") else ("dusk" if preset in ["sunset", "morning", "dawn"] else "day"))
 	return env
 
 

@@ -71,6 +71,19 @@ const CHUTE_EARLIEST := 170.0
 ## (out of 100), as in CLAUDE.md (vest -35% damage, losing condition per hit).
 const VEST_SHARE := 0.35
 const VEST_WEAR := 12.0
+## Vests and helmets come in three levels (the owner: "from the weakest to the strongest", as
+## PUBG's): index 0 for level 1. Level 2 is the vest and helmet above (VEST_SHARE, HELMET_SHARE).
+const VEST_SHARES := [0.25, 0.35, 0.5]
+const VEST_WEARS := [15.0, 12.0, 9.0]
+const HELMET_SHARES := [0.2, 0.3, 0.45]
+const HELMET_WEARS := [30.0, 25.0, 18.0]
+const GEAR_LEVELS := 3
+
+
+## The level whose numbers a vest or helmet of `level` uses: 1..3, anything else the standard
+## one, 2 (gear from before the levels; Wow::Armour::LevelOf in the Unreal rules).
+static func level_of(level: int) -> int:
+	return level if level >= 1 and level <= GEAR_LEVELS else 2
 ## A helmet (PUBG): the share of a headshot it takes off while it lasts, and what each one costs
 ## it (out of 100): four headshots wear one out.
 const HELMET_SHARE := 0.3
@@ -113,6 +126,25 @@ var hp := MAX_HP
 var armor := 0.0
 ## The helmet's condition (0: none).
 var helmet := 0.0
+## Their levels (1..GEAR_LEVELS; 0: none worn).
+var armor_level := 0
+var helmet_level := 0
+## The body shows the helmet, vest and backpack worn by their levels (a combat operation: the
+## session sets it); otherwise its full kit as drawn.
+var show_kit := false
+## Plays a sound at a place (the session's 3D sounds), for what others are heard doing.
+var on_sound := Callable()
+var _heard_kind := ""
+## A hurt or broken leg (a hard landing, a bullet in the leg): a limp, slower (BalanceConfig.
+## wound_leg_speed), until a first-aid kit mends it. The server's; sent in the snapshot.
+var leg_wound := false
+## Health lost a second to an open wound (0: none): BalanceConfig.bleed_*. The server's; sent.
+var bleed_rate := 0.0
+## A hurt arm: the aim shakes (BalanceConfig.wound_arm_aim) until a first-aid kit mends it. Sent.
+var arm_wound := false
+## The speed (m/s down) it landed at in the last simulated step, 0 when it did not land (the server
+## reads it for a fall's damage).
+var landed_at := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
 ## Falling free out of the plane, before the parachute opens.
@@ -153,6 +185,8 @@ var spawned_at := 0
 var history := PoseHistory.new()
 var camera: Camera3D
 var viewmodel: Viewmodel
+## The meds in first person (the local player's own).
+var med_view: MedView
 ## Short visual camera kick in radians (x = up), springs back; does not change the aim.
 var punch := Vector2.ZERO
 ## Client: direction of the last bullet seen hitting this body and when (msec), so a killed
@@ -216,6 +250,11 @@ var _limp_t := 0.0
 ## Seconds of tactical sprint left (0: none), and of rest before the next may start.
 var tac_left := 0.0
 var tac_rest := 0.0
+## Breath (BalanceConfig.fight_stamina): spent sprinting and jumping; run dry, no sprint until it is
+## back to fight_stamina_back. Sent in the snapshot (the client predicts its own).
+var stamina := 100.0
+var winded := false
+var _stamina_wait := 0.0
 ## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
 ## ground is one collider tagged sand under its streets.
 var road_at: Callable
@@ -281,6 +320,9 @@ func _ready() -> void:
 		camera.add_child(_vm_holder)
 		_vm_holder.add_child(viewmodel)
 		viewmodel.warm_up.call_deferred()
+		# The syringe and the pills in the hands (MedView).
+		med_view = MedView.new()
+		_vm_holder.add_child(med_view)
 		_visual.visible = false
 
 
@@ -291,12 +333,26 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	pitch = input.pitch
 	# (Healing reads the health, and raises it when a bandage or kit is done.)
 	loadout.hp_now = hp
+	loadout.limb_hurt = (leg_wound or arm_wound) and alive
+	loadout.bleeding = bleed_rate > 0.0 and alive
 	if not loadout.on_heal.is_valid():
 		loadout.on_heal = func(to: float) -> void: hp = maxf(hp, to)
+	# The pills' energy gives a little health back as it runs down.
+	if alive and not knocked and hp > 0.0:
+		hp = minf(hp + loadout.step_boost(dt), MAX_HP)
 	if not alive:
 		velocity = Vector3.ZERO
 		sprinting = false
 		return {"shots": []}
+	# Out of breath: the sprint is not there (the input is the same, its sprint dropped).
+	if winded and stamina >= cfg.fight_stamina_back:
+		winded = false
+	if winded and input.has(NetInput.SPRINT):
+		var tired := NetInput.from_array(input.to_array())
+		if tired:
+			tired.buttons &= ~(NetInput.SPRINT | NetInput.TAC_SPRINT)
+			input = tired
+	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0)
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
@@ -371,10 +427,17 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
 		# Injured (CLAUDE.md: below injury_health_fraction of full health): injury_speed_penalty slower.
 		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0), TAC_SPEED if tac_left > 0.0 else 1.0)
+		# A hurt leg: a limp, slower (the Unreal rules' WoundLegSpeed).
+		if leg_wound:
+			hurt *= cfg.wound_leg_speed
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
+	_step_stamina(dt, grounded)
+	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
+	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
 	move_and_slide()
 	grounded = is_on_floor()
+	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
 	_read_ground()
 	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
@@ -560,7 +623,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -579,12 +642,21 @@ func set_state(s: Array) -> void:
 	var gear: Array = s[S_ARMOR]
 	armor = gear[0]
 	helmet = gear[1]
+	armor_level = int(gear[2]) if gear.size() > 3 else 0
+	helmet_level = int(gear[3]) if gear.size() > 3 else 0
+	leg_wound = gear.size() > 4 and int(gear[4]) == 1
+	bleed_rate = float(gear[5]) if gear.size() > 5 else 0.0
+	arm_wound = gear.size() > 6 and int(gear[6]) == 1
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
 	freefall = s[S_CHUTE] == 3
 	var tac: Array = s[S_TAC]
 	tac_left = tac[0]
 	tac_rest = tac[1]
+	if tac.size() > 4:
+		stamina = float(tac[2])
+		winded = int(tac[3]) == 1
+		_stamina_wait = float(tac[4])
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
@@ -609,8 +681,34 @@ func injured() -> bool:
 	return alive and hp < MAX_HP * cfg.injury_health_fraction
 
 
+## Walks with a limp: badly hurt (injured) or with a hurt leg.
+func limping() -> bool:
+	return injured() or (alive and leg_wound)
+
+
 ## Starts a tactical sprint (asked for while sprinting, rested), runs it down, and rests after it
 ## (cut short by stopping the sprint, it rests all the same).
+## Spends breath sprinting (by the ground's effort) and on a jump just made (`was_grounded` and
+## now going up), and gives it back after a pause, faster with the pills' energy.
+func _step_stamina(dt: float, was_grounded: bool) -> void:
+	var most := cfg.fight_stamina
+	var effort := 1.25 if ground_speed < 0.95 else 1.0
+	var spent := 0.0
+	if sprinting and Vector2(velocity.x, velocity.z).length() > 1.0:
+		spent += cfg.sprint_stamina_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)
+	if was_grounded and velocity.y > 2.0:
+		spent += cfg.jump_stamina_cost
+	if spent > 0.0:
+		stamina = maxf(stamina - spent, 0.0)
+		_stamina_wait = cfg.stamina_regen_delay
+		if stamina <= 0.0:
+			winded = true
+		return
+	_stamina_wait = maxf(_stamina_wait - dt, 0.0)
+	if _stamina_wait <= 0.0:
+		stamina = minf(stamina + cfg.stamina_regen_per_sec * (1.5 if loadout.boost > 0.0 else 1.0) * dt, most)
+
+
 func _step_tactical(input: NetInput, dt: float) -> void:
 	if tac_left > 0.0:
 		tac_left = maxf(tac_left - dt, 0.0) if sprinting else 0.0
@@ -728,6 +826,13 @@ func respawn(at: Vector3) -> void:
 	hp = MAX_HP
 	armor = 0.0
 	helmet = 0.0
+	armor_level = 0
+	helmet_level = 0
+	leg_wound = false
+	bleed_rate = 0.0
+	arm_wound = false
+	stamina = cfg.fight_stamina if cfg else 100.0
+	winded = false
 	chute = false
 	freefall = false
 	in_plane = false
@@ -748,6 +853,15 @@ func kick(strength: float) -> void:
 
 
 func _process(dt: float) -> void:
+	# Others heard (even with no body drawn: a headless test listens too) taking a syringe or pills (our own are heard through MedView).
+	if not is_local and on_sound.is_valid():
+		var kind := loadout.heal_kind if loadout.heal_left > 0.0 else ""
+		if kind != _heard_kind:
+			_heard_kind = kind
+			if kind == "syringe":
+				on_sound.call("syringe_inject", global_position + Vector3(0, 1.2, 0))
+			elif kind == "pills":
+				on_sound.call("pills_shake", global_position + Vector3(0, 1.4, 0))
 	if _visual == null:
 		return
 	_show_canopy()
@@ -757,6 +871,9 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
+	# The kit worn shown on the body by its level (a combat operation, where gear is found).
+	if _soldier and show_kit:
+		_soldier.set_kit(level_of(helmet_level) if helmet > 0.0 else 0, level_of(armor_level) if armor > 0.0 else 0, loadout.pack)
 	# In a car the rider is drawn in their seat (seen through its glass), the local one too: the car
 	# is always watched from behind.
 	var riding := in_vehicle != 0 and vehicle_node != null
@@ -814,7 +931,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.
-		if injured() and not riding and lie < 0.1 and _speed > 0.3:
+		if limping() and not riding and lie < 0.1 and _speed > 0.3:
 			_limp_t += _speed * dt * TAU / LIMP_STRIDE
 			var hurt_step := maxf(sin(_limp_t), 0.0) * clampf(_speed / maxf(cfg.run_speed, 0.1), 0.3, 1.2)
 			_visual.position.y -= hurt_step * LIMP_BODY_DIP
@@ -823,6 +940,9 @@ func _process(dt: float) -> void:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
 		viewmodel.update_pose(self, dt)
+	if med_view:
+		var own_view: bool = viewmodel != null and viewmodel.visible
+		med_view.update_med(loadout.heal_kind if alive and own_view else "", loadout.heal_left)
 	if camera and not camera_held:
 		# Spring for the camera punch: fast out, settles in about 0.15 s. Small steps keep it
 		# stable through a long frame.
@@ -840,7 +960,7 @@ func _process(dt: float) -> void:
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
 		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
-		camera.fov = Settings.fov * lerpf(1.0 + 0.07 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
+		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
 			_vm_holder.scale = Vector3(k, k, 1.0)
@@ -878,6 +998,17 @@ static func turn_roll(rate: float) -> float:
 	return clampf(rate * TURN_ROLL, -TURN_ROLL_MAX, TURN_ROLL_MAX)
 
 
+## How far the eye bobs (metres) at `speed` m/s: most at a walk (the owner found walking flat, "as
+## if 2D", without it), less running and least sprinting (the owner: "the camera steady while
+## running", as the eyes keep the view still on a running body; the weapon shows the run).
+const BOB_WALK := 0.03
+const BOB_RUN := 0.012
+static func bob_amount(speed: float, run_speed: float) -> float:
+	var walk := clampf(speed / 1.4, 0.0, 1.0)
+	var fast := clampf((speed - 1.6) / maxf(run_speed - 1.6, 0.1), 0.0, 1.0)
+	return walk * lerpf(BOB_WALK, BOB_RUN, fast) * (0.6 if speed > run_speed * 1.15 else 1.0)
+
+
 ## Head bob with the steps, a dip on landing, a lean into strafes and turns, a wider view when
 ## sprinting and a flinch when hit. Returns {"offset": camera offset in the body's yaw frame}.
 func _camera_feel(dt: float) -> Dictionary:
@@ -886,16 +1017,15 @@ func _camera_feel(dt: float) -> Dictionary:
 	if grounded and flat > 0.3:
 		# About two steps a second walking, three running.
 		_bob_t += dt * lerpf(6.5, 10.0, clampf((flat - 1.5) / 4.5, 0.0, 1.0))
-	# (Stronger than it was, 2.2 cm: the owner found walking flat, "as if 2D".)
-	var amp := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.5) * 0.034 * steady
+	var amp := bob_amount(flat, cfg.run_speed) * steady
 	var offset := Vector3(cos(_bob_t) * amp * 0.5, sin(_bob_t * 2.0) * amp, 0.0)
-	# The head nods a little with each step and rolls from foot to foot (angles carry the feel of
-	# walking better than moving the eye).
-	var step_pitch := sin(_bob_t * 2.0) * amp * 0.32
-	var step_roll := cos(_bob_t) * amp * 0.28
+	# The head nods a little with each step and rolls from foot to foot, less as it runs (the eyes
+	# hold the view steady; the weapon in the hands carries the run).
+	var step_pitch := sin(_bob_t * 2.0) * amp * 0.2
+	var step_roll := cos(_bob_t) * amp * 0.12
 	# Injured: a limp, the head dropping on the hurt leg's step and leaning to it (LIMP_DIP, LIMP_ROLL
 	# at a run, by the speed as the bob).
-	if injured() and grounded and flat > 0.3:
+	if limping() and grounded and flat > 0.3:
 		var hurt_step := maxf(cos(_bob_t), 0.0)
 		var k := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.2)
 		offset.y -= hurt_step * LIMP_DIP * k
@@ -1038,7 +1168,8 @@ func _arm_action() -> String:
 	if loadout.throw_left > 0.0:
 		return "throw"
 	if loadout.heal_left > 0.0:
-		return "heal"
+		# (A syringe and pills are seen as themselves: SoldierModel's "inject" and "pills".)
+		return {"syringe": "inject", "pills": "pills"}.get(loadout.heal_kind, "heal")
 	if weapon and weapon.is_reloading():
 		return "reload"
 	return ""
@@ -1056,9 +1187,9 @@ func _arm_amount() -> float:
 		"reload":
 			# How far into it (its time left, of the weapon's reload time).
 			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
-		"heal":
+		"heal", "inject", "pills":
 			# In over a quarter second from the start, out over the last quarter.
-			var total := Loadout.BANDAGE_TIME if loadout.heal_kind == "bandage" else Loadout.KIT_TIME
+			var total := Loadout.use_time(loadout.heal_kind)
 			return clampf(minf(total - loadout.heal_left, loadout.heal_left) * 4.0, 0.0, 1.0)
 	return 0.0
 

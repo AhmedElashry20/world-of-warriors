@@ -66,6 +66,13 @@ func test_healing_and_injury() -> void:
 	check_near(Vitals.speed_factor(ch, c), Vitals.speed_factor(fine, c) * 0.75, "injured: -25% speed")
 	Needs.tick_health(ch, 1000.0, c)
 	check_near(ch.health, Vitals.injury_threshold(ch, c), "natural healing stops at the injury threshold")
+	for i in 100:
+		Needs.tick_health(ch, 1.0, c)
+	check_near(ch.health, Vitals.injury_threshold(ch, c), "and stays there, tick after tick, until a medkit")
+	var grazed := make_character(c)
+	grazed.health = Vitals.injury_threshold(grazed, c) + 1.0
+	Needs.tick_health(grazed, 1000.0, c)
+	check_near(grazed.health, Vitals.max_health(grazed, c), "above the threshold: heals all the way")
 
 
 func test_eating_and_raw_food() -> void:

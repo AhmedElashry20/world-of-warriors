@@ -16,9 +16,14 @@ func _build() -> void:
 		c.queue_free()
 	var ch := GameState.character
 	var cfg := GameState.config
+	# (room for the scroll bar on either side: in Arabic it sits on the left, over the ends of the
+	# experience and statistics values, which were cut)
+	var pad := UIKit.margin(16, 0, 16, 0)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(pad)
 	var col := UIKit.vbox(14)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(col)
+	pad.add_child(col)
 
 	col.add_child(UIKit.label(ch.display_name, &"Heading", false))
 	col.add_child(UIKit.label(Loc.fmt("sheet.summary", {"level": ch.level, "age": GameState.current_age()}), &"Caption", false))

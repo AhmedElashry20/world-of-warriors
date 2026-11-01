@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://qnda2yfyk1yh"
+
+[deps]
+
+files=["res://unreal/Content/Data/Escorts.Route.translation", "res://unreal/Content/Data/Escorts.Pay.translation", "res://unreal/Content/Data/Escorts.Xp.translation", "res://unreal/Content/Data/Escorts.Speed.translation", "res://unreal/Content/Data/Escorts.Health.translation", "res://unreal/Content/Data/Escorts.Waves.translation", "res://unreal/Content/Data/Escorts.RaidersPerWave.translation", "res://unreal/Content/Data/Escorts.RaidRange.translation", "res://unreal/Content/Data/Escorts.RaidDamagePerSec.translation", "res://unreal/Content/Data/Escorts.Leash.translation", "res://unreal/Content/Data/Escorts.LeashSeconds.translation"]
+
+source_file="res://unreal/Content/Data/Escorts.csv"
+dest_files=["res://unreal/Content/Data/Escorts.Route.translation", "res://unreal/Content/Data/Escorts.Pay.translation", "res://unreal/Content/Data/Escorts.Xp.translation", "res://unreal/Content/Data/Escorts.Speed.translation", "res://unreal/Content/Data/Escorts.Health.translation", "res://unreal/Content/Data/Escorts.Waves.translation", "res://unreal/Content/Data/Escorts.RaidersPerWave.translation", "res://unreal/Content/Data/Escorts.RaidRange.translation", "res://unreal/Content/Data/Escorts.RaidDamagePerSec.translation", "res://unreal/Content/Data/Escorts.Leash.translation", "res://unreal/Content/Data/Escorts.LeashSeconds.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

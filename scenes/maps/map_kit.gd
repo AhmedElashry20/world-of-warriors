@@ -13,6 +13,52 @@ static var _material_cache := {}
 
 ## Heightmap terrain from `height_fn(x, z)` over [-half, half]², with collision. The mesh (client
 ## only) carries UVs in 2.5 m tiles for the terrain shader.
+## The ground round a map out to the horizon (drawn only, no collision: the play area's walls stop
+## people first). A strip between the map's square edge, at `height_fn`'s heights sampled every
+## `step` metres so it meets the terrain without a seam, and a square `outer` metres out at the
+## edge's mean height. From the air, and from the plane before the drop, maps floated in a void.
+static func apron(parent: Node3D, half: Vector2, height_fn: Callable, material: Material, outer := 3000.0, step := 4.0) -> MeshInstance3D:
+	var inner := PackedVector3Array()
+	var corners := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)]
+	for c in 4:
+		var a: Vector2 = corners[c]
+		var b: Vector2 = corners[(c + 1) % 4]
+		var n := maxi(1, ceili(a.distance_to(b) / step))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			inner.append(Vector3(p.x, float(height_fn.call(p.x, p.y)), p.y))
+	var mean := 0.0
+	for v in inner:
+		mean += v.y
+	mean /= inner.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Two rings: 40 m out the ground settles to the edge's mean height, then lies flat to `outer`.
+	# Every point faces straight up: long thin triangles carrying the edge's own normals drew
+	# streaks fanning out to the horizon.
+	var big := maxf(half.x, half.y)
+	var rings: Array[PackedVector3Array] = [inner, PackedVector3Array(), PackedVector3Array()]
+	for scale_y: Array in [[(big + 40.0) / big, 1], [outer / big, 2]]:
+		for v in inner:
+			rings[scale_y[1]].append(Vector3(v.x * scale_y[0], mean, v.z * scale_y[0]))
+	for r in 2:
+		var near := rings[r]
+		var far := rings[r + 1]
+		for i in near.size():
+			var j := (i + 1) % near.size()
+			# (the inner perimeter runs clockwise seen from above: this order is clockwise too, facing up)
+			for v: Vector3 in [near[i], far[i], far[j], near[i], far[j], near[j]]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(v.x, v.z) / 3.0)
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
 static func build_terrain(parent: Node3D, half: float, height_fn: Callable, server_only: bool, material: Material) -> StaticBody3D:
 	var n := int(half * 2.0) + 1
 	var heights := PackedFloat32Array()
@@ -335,7 +381,8 @@ static func place_prop(parent: Node3D, model: String, node_name: String, pos: Ve
 
 
 ## Dry grass tufts as one MultiMesh. `keep_fn(x, z) -> float` gives the chance to keep a tuft.
-static func grass(parent: Node3D, seed_value: int, count: int, extent: float, height_fn: Callable, keep_fn: Callable) -> void:
+## `size` scales every tuft (1: the 0.45 m clumps of the maps).
+static func grass(parent: Node3D, seed_value: int, count: int, extent: float, height_fn: Callable, keep_fn: Callable, size := 1.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var mm := MultiMesh.new()
@@ -347,7 +394,7 @@ static func grass(parent: Node3D, seed_value: int, count: int, extent: float, he
 		var z := rng.randf_range(-extent, extent)
 		if rng.randf() > keep_fn.call(x, z):
 			continue
-		var s := rng.randf_range(0.6, 1.3)
+		var s := rng.randf_range(0.6, 1.3) * size
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s))
 		xforms.append(Transform3D(b, Vector3(x, height_fn.call(x, z) - 0.02, z)))
 	mm.instance_count = xforms.size()

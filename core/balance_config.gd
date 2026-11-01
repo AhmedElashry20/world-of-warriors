@@ -78,6 +78,64 @@ extends Resource
 ## stops at the threshold.
 @export var injury_health_fraction: float = 0.3
 @export var injury_speed_penalty: float = 0.25
+## Falls (the Unreal rules' Wow::Wounds::Fall, the same numbers): landing faster than
+## fall_safe_speed m/s down (a drop of about 3.3 m) costs fall_damage_per_mps health for each m/s
+## past it: a drop from a first floor's roof (about 6 m) some 34, from a second's (9 m) some 64.
+@export var fall_safe_speed: float = 8.0
+@export var fall_damage_per_mps: float = 12.0
+## A broken or hurt leg (Wow::Wounds, the same numbers): a landing faster than this breaks it; a
+## bullet in the leg this hard hurts it; with it the body goes at wound_leg_speed of its pace (a
+## limp) until a first-aid kit mends it.
+@export var fall_fracture_speed: float = 10.0
+@export var limb_from: float = 15.0
+@export var wound_leg_speed: float = 0.8
+## A hurt arm (a weapon's hit on it of limb_from or more): every weapon's cone this much wider (the
+## aim shakes) until a first-aid kit mends it (Wow::Wounds's WoundArmAim).
+@export var wound_arm_aim: float = 1.3
+## Breath in a fight (the online game): the most a soldier has (the Life mode's base with the
+## attributes' start, 70 + 6 x 5), spent sprinting and jumping at the Life mode's rates
+## (sprint_stamina_per_sec, jump_stamina_cost, by the ground's effort: sand costs more) and coming
+## back after stamina_regen_delay at stamina_regen_per_sec (half as fast again with the pills'
+## energy). Run dry, no sprint until it is back to fight_stamina_back; below fight_stamina_shaky the
+## aim shakes (fight_stamina_aim on the cone).
+@export var fight_stamina: float = 100.0
+@export var fight_stamina_back: float = 25.0
+@export var fight_stamina_shaky: float = 20.0
+@export var fight_stamina_aim: float = 1.15
+## Bleeding (Wow::Wounds, the same numbers): a weapon's hit of bleed_from or more (not the head)
+## opens a wound that bleeds health a second, the torso's or a limb's, adding up to bleed_max; one
+## bleeding bleed_clots_below or less clots by itself, bleed_clot_per_sec a second; a bandage, a
+## first-aid kit or a syringe stops it.
+@export var bleed_from: float = 10.0
+@export var bleed_torso: float = 0.25
+@export var bleed_limb: float = 0.18
+@export var bleed_max: float = 1.5
+@export var bleed_clots_below: float = 0.2
+@export var bleed_clot_per_sec: float = 0.002
+
+
+## The bleeding after a weapon's hit of `damage` (`head`, `limb`: where) on a body bleeding `rate`.
+func bleed_after_hit(rate: float, damage: float, head: bool, limb: bool) -> float:
+	if not is_finite(damage) or damage < bleed_from or head:
+		return rate
+	return minf(maxf(0.0, bleed_max), maxf(0.0, rate) + (bleed_limb if limb else bleed_torso))
+
+
+## Bleeding `rate` for `dt` seconds: [the health lost, the rate after (a small wound clots)].
+func bleed_step(rate: float, dt: float) -> Array:
+	if not is_finite(rate) or rate <= 0.0 or not is_finite(dt) or dt <= 0.0:
+		return [0.0, maxf(0.0, rate) if is_finite(rate) else 0.0]
+	var after := rate
+	if rate <= bleed_clots_below:
+		after = maxf(0.0, rate - bleed_clot_per_sec * dt)
+	return [rate * dt, after]
+
+
+## The health a landing at `impact_speed` m/s down costs.
+func fall_damage(impact_speed: float) -> float:
+	if not is_finite(impact_speed) or impact_speed <= fall_safe_speed:
+		return 0.0
+	return (impact_speed - fall_safe_speed) * maxf(0.0, fall_damage_per_mps)
 ## Carry capacity = carry_base + carry_per_strength * Strength kg; over it, speed falls.
 @export var carry_base: float = 20.0
 @export var carry_per_strength: float = 1.5
@@ -176,3 +234,14 @@ extends Resource
 @export var wind_tailwind_max_bonus: float = 0.06
 ## Extra effort at full strength straight into the wind.
 @export var wind_max_effort: float = 0.6
+
+@export_group("Night vision")
+## The scene's light under the moon (0..1 of daylight): what the goggles lift from (as Unreal's
+## SunNightLight).
+@export var sun_night_light: float = 0.04
+## The goggles (Wow::NightVision in the Unreal rules, the same numbers): the most gain, the light
+## they lift the scene to, the most grain (at the most gain), and the light above which they wash out.
+@export var nvg_gain_max: float = 12.0
+@export var nvg_target_light: float = 0.4
+@export var nvg_grain_max: float = 0.6
+@export var nvg_wash_above: float = 0.35

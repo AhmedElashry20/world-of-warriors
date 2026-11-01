@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://jo4hicvfivjm"
+
+[deps]
+
+files=["res://unreal/Content/Data/Jobs.From.translation", "res://unreal/Content/Data/Jobs.To.translation", "res://unreal/Content/Data/Jobs.Pay.translation", "res://unreal/Content/Data/Jobs.Xp.translation", "res://unreal/Content/Data/Jobs.Hours.translation", "res://unreal/Content/Data/Jobs.WeightKg.translation"]
+
+source_file="res://unreal/Content/Data/Jobs.csv"
+dest_files=["res://unreal/Content/Data/Jobs.From.translation", "res://unreal/Content/Data/Jobs.To.translation", "res://unreal/Content/Data/Jobs.Pay.translation", "res://unreal/Content/Data/Jobs.Xp.translation", "res://unreal/Content/Data/Jobs.Hours.translation", "res://unreal/Content/Data/Jobs.WeightKg.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

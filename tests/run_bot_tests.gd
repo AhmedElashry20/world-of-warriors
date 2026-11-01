@@ -133,8 +133,34 @@ func _run() -> void:
 	check(bandaged and brain.body.loadout.bandages <= 1, "and is healed by it: hp %.0f, %d left" % [brain.body.hp, brain.body.loadout.bandages])
 	brain.body.hp = 70.0
 	brain.body.loadout.bandages = 2
+	brain.body.loadout.pills = 0
 	await _seconds(0.5)
 	check(brain.body.loadout.heal_left <= 0.0, "not below %.0f health: no healing" % brain.HEAL_BELOW)
+	# Bleeding at 70 health: the bot binds it anyway (a bandage stops the bleeding).
+	brain.body.bleed_rate = 0.4
+	brain.body.loadout.syringes = 0
+	brain.blind(12.0)
+	var bound := await _wait_until(func() -> bool: return brain.body.loadout.heal_left > 0.0, 1.0)
+	check(bound and brain.body.loadout.heal_kind == "bandage", "a bleeding bot at 70 health starts a bandage (%s)" % brain.body.loadout.heal_kind)
+	var stopped := await _wait_until(func() -> bool: return brain.body.bleed_rate <= 0.0, Loadout.BANDAGE_TIME + 1.5)
+	check(stopped and brain.body.loadout.bandages <= 1, "and the bleeding stops (%.2f/s, %d bandages left)" % [brain.body.bleed_rate, brain.body.loadout.bandages])
+	# Pills: at 70 health, nothing to heal with, pills and no energy: the bot takes them.
+	brain.body.hp = 70.0
+	brain.body.bleed_rate = 0.0
+	brain.body.loadout.bandages = 0
+	brain.body.loadout.pills = 2
+	brain.body.loadout.boost = 0.0
+	brain.body.loadout.heal_left = 0.0
+	brain.blind(12.0)
+	var dosed := await _wait_until(func() -> bool: return brain.body.loadout.heal_kind == "pills", 1.0)
+	check(dosed, "a hurt bot out of sight with pills takes them")
+	var boosted := await _wait_until(func() -> bool: return brain.body.loadout.boost > 0.0, Loadout.PILL_TIME + 1.0)
+	check(boosted and brain.body.loadout.pills == 1, "and has the energy (%.0f, %d pills left)" % [brain.body.loadout.boost, brain.body.loadout.pills])
+	await _seconds(0.5)
+	check(brain.body.loadout.heal_left <= 0.0, "with energy up it takes no second (boost %.0f)" % brain.body.loadout.boost)
+	brain.body.loadout.pills = 0
+	brain.body.loadout.boost = 0.0
+	brain.body.hp = brain.body.MAX_HP
 
 	# Flash and push: the player hides behind a wall 12 m from a fighting bot that has no frag and
 	# one stun grenade: the bot throws it there, keeps its back to it (barely blinded itself), then

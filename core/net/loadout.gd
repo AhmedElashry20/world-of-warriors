@@ -31,6 +31,33 @@ const MAX_SMOKES := 3
 const MAX_FLASHES := 3
 const MAX_KITS := 3
 const START_BANDAGES := 2
+## A syringe (the owner: "if the blood is low, the cure is a syringe that raises it"): the most
+## the player carries, the time it takes to inject, and the health it brings the player up to
+## (all the way: above a kit's HEAL_CAP). HEAL takes it first when carried.
+const MAX_SYRINGES := 2
+const SYRINGE_TIME := 5.0
+const SYRINGE_TO := 100.0
+## Pills (the owner: "pills, boosters he takes any time, that raise his energy"): BOOST takes one
+## at any health, in PILL_TIME, adding PILL_BOOST to the energy (0..100, PUBG's boost bar). The
+## energy runs down by BOOST_DRAIN a second, heals BOOST_REGEN a second while above 0 (up to
+## the most health), and above BOOST_FAST makes the run BOOST_SPEED faster.
+const MAX_PILLS := 5
+const PILL_TIME := 2.0
+const PILL_BOOST := 40.0
+const BOOST_MAX := 100.0
+const BOOST_DRAIN := 0.6
+const BOOST_REGEN := 0.5
+const BOOST_FAST := 60.0
+const BOOST_SPEED := 1.06
+## A backpack (PUBG's three levels; 0: none): each level carries more of each thing, added to the
+## MAX counts above (bandages, first-aid kits, frags, smokes, flashes, syringes, pills).
+const PACK_LEVELS := 3
+const PACK_EXTRA := {
+	"bandages": [0, 5, 10, 15], "kits": [0, 1, 2, 3], "grenades": [0, 1, 2, 3], "smokes": [0, 1, 1, 2],
+	"flashes": [0, 1, 1, 2], "syringes": [0, 1, 2, 3], "pills": [0, 2, 4, 6],
+}
+const _BASE_MAX := {"bandages": MAX_BANDAGES, "kits": MAX_KITS, "grenades": MAX_GRENADES, "smokes": MAX_SMOKES,
+	"flashes": MAX_FLASHES, "syringes": MAX_SYRINGES, "pills": MAX_PILLS}
 
 var weapons: Array[WeaponSim] = []
 var slot := 0
@@ -55,11 +82,23 @@ var flashes := FLASHES
 var cook_flash := false
 var bandages := START_BANDAGES
 var kits := 0
-## Seconds left of the healing under way (0: none), and which: "bandage" or "kit".
+var syringes := 0
+var pills := 0
+## The energy pills give (0..BOOST_MAX).
+var boost := 0.0
+## The backpack's level (0: none).
+var pack := 0
+## Seconds left of the healing under way (0: none), and which: "bandage", "kit", "syringe" or
+## "pills".
 var heal_left := 0.0
 var heal_kind := ""
 ## The player's health now (set by its body before each step) and what heals it: on_heal.call(hp).
 var hp_now := 100.0
+## The body's leg is hurt, and it is bleeding (set by its body before each step, as hp_now).
+var limb_hurt := false
+var bleeding := false
+## The body's steadiness on every weapon's cone (a hurt arm shakes it: Wow::Loadout::AimFactor).
+var aim_factor := 1.0
 var on_heal := Callable()
 ## The grenade cooking is a smoke.
 var cook_smoke := false
@@ -103,9 +142,36 @@ func is_busy() -> bool:
 	return equip_left > 0.0 or cook > 0.0 or throw_left > 0.0 or heal_left > 0.0
 
 
-## What HEAL would use now ("kit", "bandage" or "" for nothing: not hurt enough, none carried).
+## The most of `what` ("bandages", "kits", "grenades", "smokes", "flashes", "syringes", "pills")
+## carried with the backpack worn.
+func max_of(what: String) -> int:
+	return int(_BASE_MAX[what]) + int(PACK_EXTRA[what][clampi(pack, 0, PACK_LEVELS)])
+
+
+## How long using `kind` takes (seconds).
+static func use_time(kind: String) -> float:
+	match kind:
+		"kit":
+			return KIT_TIME
+		"syringe":
+			return SYRINGE_TIME
+		"pills":
+			return PILL_TIME
+	return BANDAGE_TIME
+
+
+## What HEAL would use now ("syringe", "kit", "bandage" or "" for nothing: not hurt enough, none
+## carried). A syringe first: it brings the most back. A hurt leg (limb_hurt) takes a kit, even at
+## full health: the kit mends it (Wow::Loadout::HealChoice's bLimbHurt).
 func heal_choice() -> String:
+	if syringes > 0 and hp_now < SYRINGE_TO:
+		return "syringe"
+	if limb_hurt and kits > 0:
+		return "kit"
 	if hp_now >= HEAL_CAP:
+		# Not hurt enough to heal, but a bleeding is bound (Wow::Loadout's bBleeding).
+		if bleeding:
+			return "bandage" if bandages > 0 else ("kit" if kits > 0 else "")
 		return ""
 	if kits > 0 and hp_now < HEAL_CAP - HEAL_BANDAGE:
 		return "kit"
@@ -128,21 +194,53 @@ func _step_heal(input: NetInput, dt: float, sprinting: bool) -> String:
 		heal_left = 0.0
 		var used := heal_kind
 		heal_kind = ""
-		var to := HEAL_CAP if used == "kit" else minf(hp_now + HEAL_BANDAGE, HEAL_CAP)
-		if used == "kit":
-			kits -= 1
-		else:
-			bandages -= 1
+		if used == "pills":
+			if pills <= 0:
+				return ""
+			pills -= 1
+			boost = minf(boost + PILL_BOOST, BOOST_MAX)
+			return used
+		var to := minf(hp_now + HEAL_BANDAGE, HEAL_CAP)
+		match used:
+			"kit":
+				if kits <= 0:
+					return ""
+				kits -= 1
+				to = HEAL_CAP
+			"syringe":
+				if syringes <= 0:
+					return ""
+				syringes -= 1
+				to = SYRINGE_TO
+			_:
+				if bandages <= 0:
+					return ""
+				bandages -= 1
 		if on_heal.is_valid():
 			on_heal.call(maxf(to, hp_now))
 		return used
-	if input.has(NetInput.HEAL) and not sprinting and cook == 0.0 and throw_left <= 0.0:
-		var pick := heal_choice()
+	if (input.has(NetInput.HEAL) or input.has(NetInput.BOOST)) and not sprinting and cook == 0.0 and throw_left <= 0.0:
+		var pick := heal_choice() if input.has(NetInput.HEAL) else ("pills" if pills > 0 and boost < BOOST_MAX - 1.0 else "")
 		if pick != "":
 			heal_kind = pick
-			heal_left = KIT_TIME if pick == "kit" else BANDAGE_TIME
+			heal_left = use_time(pick)
 			current().reload_left = 0.0
 	return ""
+
+
+## The energy runs down over `dt`; returns the health it gives back meanwhile (BOOST_REGEN a
+## second while there is any).
+func step_boost(dt: float) -> float:
+	if boost <= 0.0:
+		return 0.0
+	var had := boost
+	boost = maxf(boost - BOOST_DRAIN * dt, 0.0)
+	return BOOST_REGEN * dt * (1.0 if boost > 0.0 else had / maxf(BOOST_DRAIN * dt, 0.0001))
+
+
+## The run's speed factor the energy gives (BOOST_SPEED above BOOST_FAST, else 1).
+func boost_speed() -> float:
+	return BOOST_SPEED if boost > BOOST_FAST else 1.0
 
 
 ## Full ammo in every weapon (respawn). The weapon in the hands stays there, ready.
@@ -161,6 +259,10 @@ func refill() -> void:
 	heal_kind = ""
 	bandages = START_BANDAGES
 	kits = 0
+	syringes = 0
+	pills = 0
+	boost = 0.0
+	pack = 0
 	grenades = GRENADES
 	smokes = SMOKES
 	flashes = FLASHES
@@ -195,6 +297,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		equip_left = current().data.equip_time
 		switched = true
 	var healed := _step_heal(input, dt, sprinting)
+	current().aim_factor = aim_factor
 	var thrown := -1.0
 	var pulled := false
 	throw_left = maxf(throw_left - dt, 0.0)
@@ -249,11 +352,12 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 
 
 ## The fields to_array() sends before the carried weapons.
-const FIXED := 16
+const FIXED := 20
 
 
 func to_array() -> Array:
-	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last, bandages, kits, heal_left, heal_kind, flashes, cook_flash]
+	var a := [slot, equip_left, grenades, cook, throw_left, primary, smokes, cook_smoke, primary2, asked_last, bandages, kits, heal_left, heal_kind, flashes, cook_flash,
+		syringes, pills, boost, pack]
 	for i in _carried():
 		a.append(weapons[i].to_array())
 	return a
@@ -286,6 +390,10 @@ func from_array(a: Array) -> void:
 	heal_kind = String(a[13])
 	flashes = int(a[14])
 	cook_flash = bool(a[15])
+	syringes = int(a[16])
+	pills = int(a[17])
+	boost = float(a[18])
+	pack = int(a[19])
 
 
 ## Empties the long gun and puts the pistol in the hands (a combat operation starts with the
@@ -294,6 +402,10 @@ func strip_primary() -> void:
 	primary2 = -1
 	bandages = 0
 	kits = 0
+	syringes = 0
+	pills = 0
+	boost = 0.0
+	pack = 0
 	weapons[primary].ammo = 0
 	weapons[primary].reserve = 0
 	if weapons.size() > 1:
@@ -303,9 +415,11 @@ func strip_primary() -> void:
 
 ## Takes something out of the backpack to leave on the ground (as PUBG's inventory): "gun1" or
 ## "gun2" (the first or second long gun, with its rounds; the pistol is kept), "bandage" (a roll of
-## up to BANDAGE_DROP) or "kit". Returns [kind, count] for the meds and [catalog index, ammo,
+## up to BANDAGE_DROP), "kit", "syringe" or "pills" (up to PILL_DROP). Returns [kind, count] for
+## the meds and [catalog index, ammo,
 ## reserve] for a gun; [] when there is none, or while a bandage or kit is being put on.
 const BANDAGE_DROP := 3
+const PILL_DROP := 2
 func drop(what: String) -> Array:
 	if heal_left > 0.0:
 		return []
@@ -339,6 +453,17 @@ func drop(what: String) -> Array:
 				return []
 			kits -= 1
 			return ["kit", 1]
+		"syringe":
+			if syringes <= 0:
+				return []
+			syringes -= 1
+			return ["syringe", 1]
+		"pills":
+			if pills <= 0:
+				return []
+			var n := mini(pills, PILL_DROP)
+			pills -= n
+			return ["pills", n]
 	return []
 
 

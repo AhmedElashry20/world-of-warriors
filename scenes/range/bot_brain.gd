@@ -59,6 +59,11 @@ const GRENADE_FLEE := 7.5
 ## coming into sight sends it back to the fight (moving off stops the healing, the item kept).
 const HEAL_BELOW := 60.0
 const HEAL_HIDDEN := 3.0
+## Pills (the owner's boosters): out of sight, with pills and the energy below PILLS_BELOW, a bot
+## hurt under PILLS_HURT health, or one in a fight or searching, takes them (the energy heals a
+## little and quickens the run: Loadout.BOOST_*), crouched as for a bandage.
+const PILLS_BELOW := 30.0
+const PILLS_HURT := 85.0
 ## Hurt that badly in a fight with the enemy still about (seen within HEAL_HIDDEN, so no healing
 ## yet), a bot with a smoke lobs it between itself and where the enemy was (PUBG's bots do, to heal
 ## behind it): halfway, but at least SMOKE_MIN_THROW out and SMOKE_CLEAR short of the enemy; not
@@ -259,7 +264,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	if _throw_cook >= 0.0 or _wants_smoke() or _wants_grenade():
 		return _throw_step(dt, f)
 	_out_of_sight = 0.0 if _visible else _out_of_sight + dt
-	if (body.loadout.heal_left > 0.0 and not _visible) or _wants_heal():
+	if (body.loadout.heal_left > 0.0 and not _visible) or _wants_heal() or _wants_pills():
 		_hide_at = Vector3.INF
 		return _heal_step(dt, f)
 	# After a flash: back turned until it goes off, then the rush (fighting if the enemy shows).
@@ -449,21 +454,37 @@ func _wants_smoke() -> bool:
 	return true
 
 
-## Hurt, carrying something to heal with, and not under an enemy's eyes (see HEAL_BELOW).
+## Hurt (below HEAL_BELOW), bleeding or with a hurt limb, carrying something for it, and not under
+## an enemy's eyes: a bleeding is bound and a limb mended even at high health (it would cost
+## health, or the run and the aim, all fight long).
 func _wants_heal() -> bool:
-	if body.hp >= HEAL_BELOW or body.loadout.heal_choice() == "" or body.loadout.is_busy():
+	var lo := body.loadout
+	var wounded := lo.bleeding or lo.limb_hurt
+	if (body.hp >= HEAL_BELOW and not wounded) or lo.heal_choice() == "" or lo.is_busy():
 		return false
 	return state != State.COMBAT or _out_of_sight >= HEAL_HIDDEN
 
 
-## Healing: crouched and still, facing where the enemy was last seen, HEAL held.
+## Pills (see PILLS_BELOW): out of sight as for healing.
+func _wants_pills() -> bool:
+	var lo := body.loadout
+	if lo.pills <= 0 or lo.boost >= PILLS_BELOW or lo.is_busy() or _visible:
+		return false
+	if body.hp >= PILLS_HURT and state != State.COMBAT and state != State.SEARCH:
+		return false
+	return state != State.COMBAT or _out_of_sight >= HEAL_HIDDEN
+
+
+## Healing (or pills): crouched and still, facing where the enemy was last seen, HEAL (BOOST) held.
 func _heal_step(dt: float, f: NetInput) -> NetInput:
 	_crouch = true
 	if state == State.COMBAT or state == State.SEARCH:
 		_turn_towards(Vector3(last_known.x, body.eye_position().y, last_known.z), dt, false)
 	f.yaw = _yaw
 	f.pitch = _pitch
-	f.buttons = NetInput.HEAL | NetInput.CROUCH
+	# (Once the hands are busy the button no longer matters: the item started is what is used.)
+	var use := NetInput.HEAL if body.loadout.heal_left > 0.0 or _wants_heal() else NetInput.BOOST
+	f.buttons = use | NetInput.CROUCH
 	return f
 
 

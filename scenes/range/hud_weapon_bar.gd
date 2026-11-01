@@ -8,7 +8,7 @@ extends Control
 ## ("low ammo", yellow) or that it is reloading (green).
 
 ## Sizes at 720 px screen height (scaled with the screen).
-const SLOT := Vector2(150, 48)
+const SLOT := Vector2(176, 54)  # (wider and taller for the weapon's picture, as PUBG's slots)
 const GAP := 6.0
 const CHIP := 46.0
 const BOTTOM := 26.0
@@ -169,8 +169,11 @@ func _draw() -> void:
 		draw_rect(r, Color(0.05, 0.06, 0.07, 0.62 if held else 0.42))
 		if held:
 			draw_rect(r, FRAME, false, maxf(2.0 * s, 1.0))
-		# The weapon's silhouette at the right of the slot, under its name.
-		WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 66.0 * s, 20.0 * s), Vector2(58, 24) * s), Color(1, 1, 1, 0.8 if held else 0.45))
+		# The weapon's picture at the right of the slot, under its name (as PUBG's slots; the owner
+		# wanted it realistic); its silhouette where there is no picture.
+		var pic := Rect2(r.position + Vector2(slot.x - 102.0 * s, 15.0 * s), Vector2(98, 36) * s)
+		if not WeaponIcon.draw_picture(self, w.data.icon_id(), pic, 1.0 if held else 0.55):
+			WeaponIcon.draw(self, w.data.icon_id(), Rect2(r.position + Vector2(slot.x - 66.0 * s, 20.0 * s), Vector2(58, 24) * s), Color(1, 1, 1, 0.8 if held else 0.45))
 		var name := tr(w.data.name_key)
 		draw_string(font, r.position + Vector2(8, 16) * s, name, HORIZONTAL_ALIGNMENT_LEFT, slot.x - 16.0 * s, int(13 * s), Color(1, 1, 1, 0.85 if held else 0.55))
 		var mag := str(w.ammo)
@@ -211,10 +214,20 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(mx - 2.0 * s, y0 + slot.y * 0.5 - 3.0 * s), Vector2(18.0 * s, 6.0 * s)), med)
 	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 - 2.0 * s), "%d" % l.bandages, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color.WHITE)
 	draw_string(bold, Vector2(mx + 20.0 * s, y0 + slot.y * 0.5 + 13.0 * s), "+%d" % l.kits, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * s), Color(1, 0.75, 0.7))
+	# Syringes and pills, when carried: their pictures, small, with the count.
+	var sx := mx + 44.0 * s
+	for pair: Array in [[112, l.syringes], [113, l.pills]]:
+		if int(pair[1]) <= 0:
+			continue
+		var file := HudNearby.picture_file(pair[0], 1)
+		if file != "":
+			draw_texture_rect(load(file), Rect2(Vector2(sx, y0 + slot.y * 0.5 - 15.0 * s), Vector2(26.0, 26.0) * s), false)
+		draw_string(bold, Vector2(sx + 24.0 * s, y0 + slot.y * 0.5 + 9.0 * s), "%d" % pair[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color.WHITE)
+		sx += 40.0 * s
 	# Healing under way: its seconds over the crosshair, and a bar filling.
 	if l.heal_left > 0.0:
-		var total := Loadout.KIT_TIME if l.heal_kind == "kit" else Loadout.BANDAGE_TIME
-		var text := tr("hud.healing") % ceili(l.heal_left)
+		var total := Loadout.use_time(l.heal_kind)
+		var text := tr("hud.boosting" if l.heal_kind == "pills" else ("hud.injecting" if l.heal_kind == "syringe" else "hud.healing")) % ceili(l.heal_left)
 		var fs := int(17 * s)
 		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		var hp_at := size * 0.5 + Vector2(-ts.x * 0.5, 90.0 * s)
@@ -232,6 +245,12 @@ func _draw() -> void:
 		bars.append([p.armor / 100.0, Color("7f9fb8"), 3.0])
 	if p.helmet > 0.0:
 		bars.append([p.helmet / 100.0, Color("a8a070"), 3.0])
+	# Breath, a thin pale line, while it is not full (red when run dry).
+	if p.stamina < p.cfg.fight_stamina - 0.5:
+		bars.append([p.stamina / p.cfg.fight_stamina, Color("e8b4a6") if p.winded else Color("d8cf9c"), 2.0])
+	# The pills' energy (PUBG's boost bar), orange.
+	if l.boost > 0.0:
+		bars.append([l.boost / Loadout.BOOST_MAX, Color("e8a33a"), 3.0])
 	for b: Array in bars:
 		var h: float = b[2] * s
 		draw_rect(Rect2(x0, hy, hw, h), Color(0, 0, 0, 0.45))

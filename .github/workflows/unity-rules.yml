@@ -1,0 +1,27 @@
+# Compiles the Unity project's C# game rules outside Unity and runs their NUnit tests. The result
+# (the test totals, compile errors, failed tests) is also posted as annotations, which the public
+# check-runs API shows without a login.
+name: unity-rules
+on:
+  push:
+    paths: ["unity/Assets/WorldOfWarriors/**", "unity/RulesCi/**", ".github/workflows/unity-rules.yml"]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: dotnet test
+        run: |
+          set -o pipefail
+          dotnet test unity/RulesCi --logger "console;verbosity=normal" 2>&1 | tee test.log
+      - name: annotate
+        if: always()
+        run: |
+          grep -E "error CS[0-9]+" test.log | sed -E 's#^.*/(unity/[^(]+)\(([0-9]+),([0-9]+)\): error (CS[0-9]+): (.*)$#::error file=\1,line=\2,col=\3::\4 \5#' | sort -u | head -40 || true
+          grep -E "^\s+Failed [A-Za-z]" -A3 test.log | tr -s ' ' | head -60 | while IFS= read -r l; do echo "::error title=test::$l"; done || true
+          tot=$(grep -E "(Passed|Failed)!|Total tests|Passed:|Failed:" test.log | tr -s ' ' | tail -3 | tr '\n' ' ')
+          echo "::notice title=rules::${tot:-no summary}"

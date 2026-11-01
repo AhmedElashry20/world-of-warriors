@@ -12,7 +12,6 @@ const HURT_ARC_TIME := 1.6
 ## Aim at which the scope view takes over from the rifle (Viewmodel.aim_shown).
 const SCOPE_IN := 0.85
 ## Seconds the district's name shows when a city map first appears.
-const PLACE_TIME := 6.0
 ## The line of controls along the bottom.
 var _hint: Label
 ## How long the keys' help line shows after the match starts, and how long it takes to fade.
@@ -70,10 +69,22 @@ var _vignette: ShaderMaterial
 ## How much the screen shows being outside the circle (eased 0..1).
 var _outside_t := 0.0
 var _pulse := 0.0
+## Seconds the view stays narrowed after a near miss (suppressed()), and how long that lasts.
+const SUPPRESS_TIME := 1.6
+var _suppress_t := 0.0
+
+
+## A bullet cracked past the local player's head: the view narrows for a moment (as Call of
+## Duty's and Arma's suppression; presentation only, nothing in the rules).
+func suppressed() -> void:
+	_suppress_t = SUPPRESS_TIME
 var _prompt: Label
+## The hurt leg's note.
+var _wound: Label
+var _breath: Label  # (through a scope: how to steady it, steadied, out of breath)
 ## A real city district: its name shown for a while when it first appears, and the map data's
 ## credits in the pause panel (the data's licence asks for them where the map is seen).
-var _place: Label
+var _place: CornerCaption
 ## A short message under the place title (such as the graphics being lowered), faded out.
 var _message: Label
 var _message_t := 0.0
@@ -241,18 +252,37 @@ func _ready() -> void:
 	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_prompt.add_theme_constant_override("outline_size", 6)
 	root.add_child(_prompt)
+	_breath = UIKit.label("", &"Caption", false)
+	_breath.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_breath.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_breath.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_breath.offset_top = 150
+	_breath.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_breath.add_theme_constant_override("outline_size", 5)
+	root.add_child(_breath)
+	# A hurt leg: what it is and what mends it, over the weapon bar, in red.
+	_wound = UIKit.label("", &"Caption", false)
+	_wound.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wound.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_wound.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_wound.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_wound.offset_bottom = -178
+	_wound.add_theme_color_override("font_color", Color(1.0, 0.5, 0.42))
+	_wound.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_wound.add_theme_constant_override("outline_size", 5)
+	_wound.visible = false
+	root.add_child(_wound)
 	# PUBG's "nearby" list on the phone: tap what to take.
 	var nearby := HudNearby.new()
 	nearby.session = session
 	root.add_child(nearby)
-	_place = UIKit.label("", &"Title", false)
-	_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_place.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_place.offset_top = 96
-	_place.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-	_place.add_theme_constant_override("outline_size", 8)
-	_place.modulate.a = 0.0
+	# The district's name on arrival: a caption in the bottom corner on the start side (it was big
+	# in the middle at the top: the owner wanted it smaller, in a corner).
+	_place = CornerCaption.new()
+	_place.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_place.offset_left = 32
+	_place.offset_bottom = -300
+	_place.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_place)
 	_message = UIKit.label("", &"Caption", false)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -313,22 +343,28 @@ func _ready() -> void:
 	root.move_child(_white, _pause.get_index() if _pause.get_parent() == root else root.get_child_count() - 1)
 
 
-## The district's name, faded in and out over PLACE_TIME once the map is there; its credits
-## kept in the pause panel.
+## The district's name once the map is there, in a corner caption (CornerCaption: typed, held,
+## faded); its credits kept in the pause panel.
 func _show_place(dt: float) -> void:
 	var city := session.get("map") as CityMap
 	if city == null:
 		return
 	if _place_t < 0.0:
 		var arabic := TranslationServer.get_locale().begins_with("ar")
-		_place.text = city.title(arabic)
+		# (A story mission's own card says where it is, in the same corner.)
+		if session.get("story_view") != null:
+			_place_t = 0.0
+			_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
+			_credits.visible = true
+			return
+		# (the city as the name, the district under it: "الرياض" / "الديرة")
+		var parts := city.title(arabic).split(" — ")
+		_place.play([parts[0], parts[1] if parts.size() > 1 else "", tr("range.place_caption")])
 		_credits.text = Loc.fmt("range.map_credits", {"credits": "\n".join(city.data.get("credits", []))})
 		_credits.visible = true
 		_place_t = 0.0
-	_place_t += dt
-	_place.modulate.a = clampf(minf(_place_t / 0.8, (PLACE_TIME - _place_t) / 1.2), 0.0, 1.0)
 	# Not over the pause panel.
-	_place.visible = not _pause.visible
+	_place.suppressed = _pause.visible
 
 
 func _on_primary(index: int, now: bool) -> void:
@@ -448,6 +484,21 @@ func _process(dt: float) -> void:
 	_message.modulate.a = clampf(minf(_message_t, MESSAGE_TIME - _message_t) / 0.5, 0.0, 1.0)
 	# The controls line gives way to the sights: gone by the time a scope fills the view.
 	var aimed: NetPlayer = session.local_player
+	var scoped := aimed != null and aimed.alive and aimed.weapon.data.scope and aimed.viewmodel != null and aimed.viewmodel.aim_shown > SCOPE_IN
+	var breath := String(session.get("breath_state")) if scoped else "-"
+	_breath.visible = scoped and not session.touch
+	_breath.text = {"": tr("range.breath_hint"), "hold": tr("range.breath_hold"), "gasp": tr("range.breath_gasp")}.get(breath, "")
+	_breath.modulate = Color(1.0, 0.55, 0.45) if breath == "gasp" else Color.WHITE
+	# (Bleeding first: it costs health while it lasts.)
+	var notes: Array[String] = []
+	if aimed != null and aimed.alive and aimed.bleed_rate > 0.0:
+		notes.append(tr("hud.bleeding"))
+	if aimed != null and aimed.alive and aimed.leg_wound:
+		notes.append(tr("hud.leg_wound"))
+	if aimed != null and aimed.alive and aimed.arm_wound:
+		notes.append(tr("hud.arm_wound"))
+	_wound.text = "\n".join(notes)
+	_wound.visible = not notes.is_empty() and not scoped
 	_hint_t += dt
 	_place_hint()
 	_hint.modulate.a = clampf((HINT_TIME - _hint_t) / HINT_FADE, 0.0, 1.0) * (1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0))
@@ -498,6 +549,12 @@ func _process(dt: float) -> void:
 		_pulse += dt * 5.0
 		var low := clampf(remap(p.hp, 40.0, 10.0, 0.0, 1.0), 0.0, 1.0) if p.alive else 0.0
 		var beat := low * (0.35 + 0.15 * sin(_pulse))
+		# Bleeding: a faint red pulse at the edges while it lasts, stronger the faster it runs.
+		if p.alive and p.bleed_rate > 0.0:
+			beat = maxf(beat, clampf(p.bleed_rate / 0.5, 0.5, 1.0) * (0.3 + 0.12 * sin(_pulse * 1.4)))
+		# Under fire (a bullet cracking past): the view narrows for a moment, the edges dark.
+		_suppress_t = maxf(_suppress_t - dt, 0.0)
+		_vignette.set_shader_parameter("lens", 0.3 + 1.1 * clampf(_suppress_t / SUPPRESS_TIME, 0.0, 1.0))
 		_vignette.set_shader_parameter("strength", clampf(_damage_t / 0.5 * 0.85 + beat, 0.0, 0.9))
 		var z: ShrinkingZone = session.get("zone")
 		var out := z != null and p.alive and not (p.in_plane or p.freefall or p.chute) and not z.contains(Vector2(p.global_position.x, p.global_position.z))

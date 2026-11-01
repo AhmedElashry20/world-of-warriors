@@ -1,16 +1,22 @@
 class_name HudNearby
 extends Control
-## PUBG Mobile's "nearby" list (phone controls): what lies on the ground within reach, nearest
-## first, one row each (a weapon's silhouette and ammo, or the item's name); tapping a row takes
-## that one (the server checks it is still in reach). Between the screen's middle and the right
-## thumb's buttons, clear of them. The nearest is still taken with the use button / F.
+## PUBG Mobile's "nearby" list: what lies on the ground within reach, nearest first, one row each
+## with its picture (the owner: "show it with its picture, so I know what I am putting in the
+## bag"), its name, its level (vest, helmet, backpack) and a gun's rounds; tapping a row takes that
+## one (the server checks it is still in reach). Between the screen's middle and the right thumb's
+## buttons, clear of them. Shown with the keyboard and mouse too; the nearest is taken with F.
 
 ## The most rows shown, and a row's height (at 720 px).
 const ROWS := 5
-const ROW_H := 34.0
+const ROW_H := 44.0
 ## Where it sits, in shares of the screen: left edge, top, width.
 const AT := Vector2(0.55, 0.22)
-const WIDTH := 0.17
+const WIDTH := 0.2
+## The owner's pictures of the things (assets/ui/items, as the backpack's): by kind, a level's
+## own for the vest, the helmet and the backpack.
+const PICTURES := "res://assets/ui/items/"
+
+static var _pics := {}
 
 var session: Node
 var _items: Array = []
@@ -22,8 +28,7 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
-	var touch: Control = session.get("touch") if session else null
-	_items = session.pickups_in_reach().slice(0, ROWS) if touch and touch.visible else []
+	_items = session.pickups_in_reach().slice(0, ROWS) if session else []
 	visible = not _items.is_empty()
 	if visible:
 		var vs := get_viewport_rect().size
@@ -48,6 +53,26 @@ static func row_at(y: float, s: float) -> int:
 	return int((y - 2.0 * s) / (ROW_H * s))
 
 
+## The picture's file for an item of `kind` at `level` (1-3; 0 taken as 1), "" for none (a gun:
+## its own model's picture, WeaponIcon). The kinds are Range's.
+static func picture_file(kind: int, level: int) -> String:
+	var lv := clampi(level, 1, 3)
+	var name: String = {
+		100: "item_vest_%d" % lv, 104: "item_helmet_%d" % lv, 111: "item_backpack_%s" % ["s", "m", "l"][lv - 1],
+		101: "item_first_aid", 106: "item_ammo_box", 107: "item_bandage", 108: "item_grenade_frag",
+		109: "item_grenade_smoke", 110: "item_flashbang", 112: "item_syringe", 113: "item_pills",
+	}.get(kind, "")
+	if name == "" or not ResourceLoader.exists(PICTURES + name + ".png"):
+		return ""
+	return PICTURES + name + ".png"
+
+
+static func _picture(path: String) -> Texture2D:
+	if not _pics.has(path):
+		_pics[path] = load(path)
+	return _pics[path]
+
+
 func _draw() -> void:
 	if _items.is_empty():
 		return
@@ -61,10 +86,22 @@ func _draw() -> void:
 		draw_rect(row, Color(1, 1, 1, 0.08))
 		var kind: int = it["kind"]
 		var datas: Array = session.weapon_datas
-		var icon_r := Rect2(row.position + Vector2(6.0 * s, 5.0 * s), Vector2(56.0 * s, row.size.y - 10.0 * s))
+		var icon_r := Rect2(row.position + Vector2(4.0 * s, 2.0 * s), Vector2(70.0 * s, row.size.y - 4.0 * s))
+		var tail := ""
 		if kind >= 0 and kind < datas.size() and WeaponIcon.has(datas[kind].icon_id()):
-			WeaponIcon.draw(self, datas[kind].icon_id(), icon_r, Color(1, 1, 1, 0.9))
-			var ammo := "%d" % (int(it["ammo"]) + int(it["reserve"]))
-			draw_string(font, Vector2(row.end.x - 6.0 * s, top + ROW_H * s * 0.66), ammo, HORIZONTAL_ALIGNMENT_RIGHT, -1, int(13 * s), Color(1, 0.86, 0.45))
+			if not WeaponIcon.draw_picture(self, datas[kind].icon_id(), icon_r):
+				WeaponIcon.draw(self, datas[kind].icon_id(), icon_r, Color(1, 1, 1, 0.9))
+			tail = "%d" % (int(it["ammo"]) + int(it["reserve"]))
+		else:
+			var level: int = session.pickup_level(it) if session.has_method("pickup_level") else 0
+			var file := picture_file(kind, level)
+			if file != "":
+				# (Square pictures: drawn square, in the middle of the box.)
+				var side := icon_r.size.y
+				draw_texture_rect(_picture(file), Rect2(icon_r.position + Vector2((icon_r.size.x - side) * 0.5, 0.0), Vector2(side, side)), false)
+			if level > 0:
+				tail = Loc.fmt("item.level", {"n": level})
+		if tail != "":
+			draw_string(font, Vector2(row.end.x - 6.0 * s, top + ROW_H * s * 0.62), tail, HORIZONTAL_ALIGNMENT_RIGHT, -1, int(13 * s), Color(1, 0.86, 0.45))
 		var name := tr(session.pickup_name_key(kind))
-		draw_string(font, Vector2(icon_r.end.x + 8.0 * s, top + ROW_H * s * 0.66), name, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - icon_r.end.x - 50.0 * s, int(14 * s), Color.WHITE)
+		draw_string(font, Vector2(icon_r.end.x + 8.0 * s, top + ROW_H * s * 0.62), name, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - icon_r.end.x - 64.0 * s, int(14 * s), Color.WHITE)
