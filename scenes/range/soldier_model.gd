@@ -357,6 +357,8 @@ static func gait(speed: float, clips: Array) -> Vector2:
 ## `raised`: 1 aiming level along the look (aiming or firing), 0 at the low ready.
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
 	_crouch_seen = crouch
+	var lying_now := counter_tilt > 0.5
+	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
@@ -389,6 +391,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
 		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
 		_aim_pivot.position = shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
+		# The chest's bend carries the shoulder (and the rifle at it) forward looking down, back up.
+		var below := Vector3(0.0, BEND_BELOW, 0.0)
+		_aim_pivot.position += Basis(Vector3.RIGHT, _bend) * below - below
 		var carry := _body_carry(0.0 if lying else 1.0)
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
@@ -420,16 +425,34 @@ var _port := 0.0
 ## the spot, the feet stay and the chest turns (TurnTwist).
 var twist := 0.0
 var _twist_mod: TurnTwist
+## The look's pitch taken by the spine (the rest by the arms and the rifle): BEND_SHARE of it,
+## within BEND_MAX, about a point BEND_BELOW under the shoulder (where the bent bones turn on
+## average), so the shoulder and the rifle at it move with the chest. Off for a before/after look.
+const BEND_SHARE := 0.4
+const BEND_MAX := 0.45
+const BEND_BELOW := 0.25
+var bend_with_look := true
+var _bend := 0.0
+
+
+## The spine's share of a look `pitch` (radians, up +): none lying down, less sliding.
+static func look_bend(pitch: float, off: bool, slide_amount: float) -> float:
+	if off:
+		return 0.0
+	return clampf(pitch * BEND_SHARE, -BEND_MAX, BEND_MAX) * (1.0 - clampf(slide_amount, 0.0, 1.0))
+
+
 func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001:
+		if absf(twist) < 0.001 and absf(_bend) < 0.001:
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
 		skeleton.move_child(_twist_mod, 0)
 	_twist_mod.twist = twist
+	_twist_mod.bend = _bend
 
 
 ## The rifle and the arms on it ride the body (the owner, Nov 1: "natural, not like a robot"): the

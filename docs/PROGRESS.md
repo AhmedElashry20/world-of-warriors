@@ -8241,3 +8241,14 @@ Waiting on the owner:
   10-shot burst as CSV (`cold` = the old, heat-free look).
 - Evidence: unit tests `226 tests, 0 failed assertions`. Trace peak 6.94° before, 7.87° after; both home
   by ~1.3 s. Chart `docs/shots/recoil_burst_before_after.png`.
+
+## 2026-11-01 — Third person: the body bends with the look
+
+- Another player aiming up or down only swung the arms and rifle; the chest stayed upright like a
+  turret. Now the spine takes 40% of the look's pitch (at most 0.45 rad), shared over the three spine
+  bones by `TurnTwist` (new `bend`, about the body's right axis, after the clips), and the rifle's pivot
+  moves with the shoulder (`SoldierModel.BEND_BELOW`). None lying down or unarmed; less sliding.
+- `SoldierModel.look_bend()` + `tests/unit/test_look_bend.gd`. New `tools/aim_pitch_preview.gd`
+  (`nobend` for the old look, `low` for the low ready).
+- Evidence: unit `227 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Preview prints spine bend ∓0.24 rad at pitch ∓0.6. Shot `docs/shots/aim_pitch_body_before_after.png`.
