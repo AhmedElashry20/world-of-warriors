@@ -770,14 +770,21 @@ func _through_walls(v: AudioStreamPlayer3D, at: Vector3) -> void:
 
 
 ## Whether the world (layer 1: buildings, walls, cars; not people) stands between `ear` and a sound
-## at `at` (its source taken a little up from the ground, as a step's or a muzzle's is).
+## at `at` (its source taken a little up from the ground, as a step's or a muzzle's is). A hit
+## within 0.6 m of the source is the ground it stands on, not a wall, except from below: steps on
+## the floor overhead are heard through it (a house's floor is one face, 0.4 m under the source).
 static func occluded(space: PhysicsDirectSpaceState3D, ear: Vector3, at: Vector3) -> bool:
 	var from := at + Vector3.UP * 0.4
 	if ear.distance_to(from) < 1.0:
 		return false
 	var q := PhysicsRayQueryParameters3D.create(ear, from, 1)
 	var hit := space.intersect_ray(q)
-	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(from) > 0.6
+	if hit.is_empty():
+		return false
+	var hp: Vector3 = hit["position"]
+	if hp.distance_to(from) > 0.6:
+		return true
+	return ear.y < at.y - 0.5 and hp.y <= at.y + 0.05
 
 
 func _process(dt: float) -> void:

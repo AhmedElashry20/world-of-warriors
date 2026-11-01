@@ -135,6 +135,17 @@ func test_recoil_climbs_and_settles() -> void:
 	check(w.recoil.x <= WeaponSim.MAX_RECOIL_UP, "climb is capped")
 	_hold(w, 0, 1.0)
 	check(w.recoil.length() < 0.1, "released trigger settles back (%.3f deg)" % w.recoil.length())
+	# The settling follows recoil_recovery: none while the trigger is held (an empty gun's held
+	# trigger too: it counts as firing), then e^(-rate x t) once it is let go.
+	var r := WeaponSim.new(_rifle())
+	_hold(r, NetInput.FIRE, 0.4)
+	var peak := r.recoil.x
+	r.ammo = 0
+	r.reserve = 0
+	_hold(r, NetInput.FIRE, 0.2)
+	check_near(r.recoil.x, peak, "held on an empty magazine: the aim stays up", 1e-4)
+	_hold(r, 0, 0.3)
+	check_near(r.recoil.x, peak * exp(-r.data.recoil_recovery * 0.3), "let go: it settles as e^(-%.1f t)" % r.data.recoil_recovery, 0.02)
 
 
 func test_first_shot_follows_the_crosshair_when_aimed() -> void:

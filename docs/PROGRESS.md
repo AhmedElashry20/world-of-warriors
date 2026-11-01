@@ -8003,3 +8003,23 @@ Waiting on the owner:
   - For Unreal's DataTables, so both engines use the same numbers.
 - **New unit test** `test_export.test_exports_up_to_date`: an export behind its .tres fails.
 - Unit 190.
+
+## 2026-11-01 — Bots bind wounds and take pills; steps heard through floors; Unreal rules CI
+
+- **Bots** (scenes/range/bot_brain.gd): a bleeding bot, or one with a hurt limb, binds or mends it
+  out of sight even at high health (it was only below 60 health); out of sight with pills and the
+  energy low, a hurt bot (below 85) or one fighting or searching takes them (BOOST), crouched as
+  for a bandage.
+- **Steps through floors** (RangeFx.occluded): a house's floor is one face 0.4 m under a step's
+  sound, inside the 0.6 m kept for the ground a sound stands on, so steps upstairs were heard plain
+  from the room below. Now from below they are muffled; from beside them on the floor, plain.
+- **Recoil:** the unit test now checks no settling while the trigger is held (an empty gun too) and
+  the e^(-rate t) settling once it is let go.
+- **Export:** data/export/balance.json and items.json regenerated (this branch's fall, bleeding and
+  wound tuning, the syringe and pills): test_export passes.
+- **Unreal C++ rules CI** (.github/workflows/unreal-rules.yml): Linux (g++, clang, ASan + UBSan,
+  unity build) passes `222 tests, 22164 checks, 0 failed`. The first Apple-silicon macOS run crashed:
+  run from another folder, the voice fixture was missing and voice_decodes_the_backends_lines then
+  indexed an empty stream (reproduced here under ASan: SEGV at voice_tests.cpp:48). The test now stops
+  after its failed check, and the workflow runs from the repository root.
+- **Results:** unit `212 tests, 0 failed assertions`; bot `28 checks, 0 failed`; city `267 checks, 0 failed` (6 cities, the new through-floor check in each); net `93 checks, 0 failed`.

@@ -39,6 +39,9 @@
 			"water": 0.0,
 			"weight": 0.6
 		},
+		"item.nvg": {
+			"weight": 0.6
+		},
 		"item.water_flask": {
 			"weight": 0.3
 		}

@@ -30,7 +30,7 @@ jobs:
           H=unreal/RulesTests
           clang++ -std=c++17 -Wall -Wextra -Wshadow -Wconversion -Wsign-conversion -Werror -O2 \
             $H/*.cpp unreal/Source/WorldOfWarriors/Rules/*.cpp -o "$RUNNER_TEMP/rules" 2>&1 | tee rules.log
-          (cd $H && "$RUNNER_TEMP/rules") 2>&1 | tee -a rules.log
+          "$RUNNER_TEMP/rules" 2>&1 | tee -a rules.log
       - name: annotate
         if: always()
         run: |
