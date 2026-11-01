@@ -1,8 +1,9 @@
 extends SceneTree
 ## A soldier aiming down, level and up, seen from the side, as another player sees him (for how
 ## the body bends with the look):
-##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low]
-## `nobend`: the spine stays upright (the look before); `low`: at the low ready instead of aimed.
+##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close]
+## `nobend`: the spine and head stay upright (the look before); `low`: at the low ready instead of
+## aimed; `close`: the head and shoulders, three-quarters from the front (for the cheek on the stock).
 ## Prints the spine's bend and the muzzle's height for each.
 
 const PITCHES := [-0.6, 0.0, 0.6]
@@ -38,6 +39,11 @@ func _run() -> void:
 	cam.fov = 40
 	cam.position = Vector3(0, 1.25, 3.6)
 	cam.look_at(Vector3(0, 1.15, 0))
+	if args.has("close"):
+		model.rotation.y = PI * 0.8
+		cam.fov = 30
+		cam.position = Vector3(0.0, 1.6, 2.2)
+		cam.look_at(Vector3(0.0, 1.45, 0.0))
 	var shots: Array[Image] = []
 	for p: float in PITCHES:
 		for f in 40:
@@ -45,7 +51,7 @@ func _run() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())
-		print("  pitch %+.1f  spine bend %+.2f rad  muzzle y %.3f" % [p, model._bend, model.muzzle_global().y])
+		print("  pitch %+.1f  spine bend %+.2f rad  head %s  muzzle y %.3f" % [p, model._bend, model._head, model.muzzle_global().y])
 	var w := shots[0].get_width() / 3
 	var h := shots[0].get_height()
 	var sheet := Image.create(w * 3, h, false, shots[0].get_format())

@@ -359,6 +359,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_crouch_seen = crouch
 	var lying_now := counter_tilt > 0.5
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
+	_head = head_turn(pitch, ease(raised, -1.8), lying_now or not bend_with_look or not armed)
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
@@ -433,6 +434,20 @@ const BEND_MAX := 0.45
 const BEND_BELOW := 0.25
 var bend_with_look := true
 var _bend := 0.0
+## The head: HEAD_SHARE of the look's pitch on top of the spine's, and aimed (raised), the cheek down
+## onto the stock: CHEEK_DIP forward and CHEEK_ROLL over to the right.
+const HEAD_SHARE := 0.35
+const CHEEK_DIP := 0.18
+const CHEEK_ROLL := 0.22
+var _head := Vector2.ZERO
+
+
+## The head's turn (pitch up +, roll to the right +) for a look `pitch` with the weapon `raised` 0..1.
+static func head_turn(pitch: float, raised: float, off: bool) -> Vector2:
+	if off:
+		return Vector2.ZERO
+	var r := clampf(raised, 0.0, 1.0)
+	return Vector2(clampf(pitch, -1.2, 1.2) * HEAD_SHARE - CHEEK_DIP * r, CHEEK_ROLL * r)
 
 
 ## The spine's share of a look `pitch` (radians, up +): none lying down, less sliding.
@@ -446,13 +461,15 @@ func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001:
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx():
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
 		skeleton.move_child(_twist_mod, 0)
 	_twist_mod.twist = twist
 	_twist_mod.bend = _bend
+	_twist_mod.head_pitch = _head.x
+	_twist_mod.head_roll = _head.y
 
 
 ## The rifle and the arms on it ride the body (the owner, Nov 1: "natural, not like a robot"): the

@@ -8289,3 +8289,14 @@ Waiting on the owner:
 - Evidence: unit `231 tests, 0 failed assertions`; movement `62 checks, 0 failed`; net `93 checks, 0 failed`.
   Chart `docs/shots/prone_drop_before_after.png` (drawn from the same formulas in Python, not traced from
   a running game).
+
+## 2026-11-01 — Third person: the head follows the aim (cheek on the stock)
+
+- The head stayed upright, eyes level, whatever the aim. Now (`TurnTwist.head_pitch/head_roll`, driven by
+  `SoldierModel.head_turn`): the head takes 35% of the look's pitch on top of the spine's 40%, and raised
+  to aim the cheek goes down (0.18 rad) and over to the right (0.22 rad) onto the stock. Off lying down
+  or unarmed. `tools/aim_pitch_preview.gd` gained `close` (head and shoulders, three-quarters front).
+- Found while checking: the third-person rifle is held out in front of the chest, not in the shoulder and
+  at the cheek; the head now leans to it but they do not meet. Next round: the aimed rifle in the shoulder.
+- Evidence: unit `232 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/cheek_weld_before_after.png`.

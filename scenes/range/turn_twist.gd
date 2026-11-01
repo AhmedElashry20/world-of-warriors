@@ -16,11 +16,17 @@ const SHARES := [0.3, 0.35, 0.35]
 
 var twist := 0.0
 var bend := 0.0
+## The head on its own (radians): `head_pitch` up +, `head_roll` towards the right shoulder +. Aiming,
+## the cheek goes down onto the stock and the eye looks along the sight (it stayed upright, looking
+## over the rifle, the eyes level whatever the aim).
+var head_pitch := 0.0
+var head_roll := 0.0
+const HEAD := "Bip01 Head"
 
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
-	if sk == null or (absf(twist) < 0.001 and absf(bend) < 0.001):
+	if sk == null or (absf(twist) < 0.001 and absf(bend) < 0.001 and absf(head_pitch) < 0.001 and absf(head_roll) < 0.001):
 		return
 	var model: Node3D = sk.get_parent()
 	while model and not model.has_method("animate"):
@@ -34,3 +40,9 @@ func _process_modification() -> void:
 		var pose := sk.get_bone_global_pose(b)
 		pose.basis = Basis(up, twist * float(SHARES[i])) * Basis(right, bend * float(SHARES[i])) * pose.basis
 		sk.set_bone_global_pose(b, pose)
+	var h := sk.find_bone(HEAD)
+	if h >= 0 and (absf(head_pitch) > 0.001 or absf(head_roll) > 0.001):
+		var fwd: Vector3 = (sk.global_transform.basis.inverse() * (-model.global_basis.z if model else Vector3.FORWARD)).normalized()
+		var pose := sk.get_bone_global_pose(h)
+		pose.basis = Basis(fwd, head_roll) * Basis(right, head_pitch) * pose.basis
+		sk.set_bone_global_pose(h, pose)

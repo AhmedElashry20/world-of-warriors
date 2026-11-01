@@ -11,3 +11,12 @@ func test_the_spine_takes_part_of_the_look() -> void:
 	check_near(SoldierModel.look_bend(1.5, false, 0.0), SoldierModel.BEND_MAX, "straight up: within what a back bends")
 	check_near(SoldierModel.look_bend(0.6, true, 0.0), 0.0, "lying down: the body does not bend")
 	check(absf(SoldierModel.look_bend(0.6, false, 1.0)) < 1e-6, "sliding: none")
+
+
+func test_the_head_follows_the_aim() -> void:
+	var low := SoldierModel.head_turn(0.0, 0.0, false)
+	var aimed := SoldierModel.head_turn(0.0, 1.0, false)
+	check(low.is_zero_approx(), "at the low ready, looking level: the head as the clip has it")
+	check(aimed.x < -0.1 and aimed.y > 0.1, "aimed: the cheek down (%.2f) and over to the right (%.2f), onto the stock" % [aimed.x, aimed.y])
+	check(SoldierModel.head_turn(0.6, 1.0, false).x > SoldierModel.head_turn(-0.6, 1.0, false).x, "it looks up with an aim up")
+	check(SoldierModel.head_turn(0.6, 1.0, true).is_zero_approx(), "lying down or unarmed: left alone")
