@@ -6342,3 +6342,38 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   3. The Metal shader language lowered (`MaxShaderLanguageVersion` 4 → 2, put back after): earlier still. macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window.
 - **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
 - **UE 4.26** (30 GB, downloaded in 23 min) crashed twice, 8 s after opening: macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window, as in 4.27's third try. **No Unreal version runs on this Mac's patched graphics stack.** Unreal waits for newer hardware (an Apple-silicon Mac, an RTX PC, or a cloud PC); the game goes on in Godot.
+
+### Nov 1 — Unity tried on this Mac (branch unity-start): it runs on OpenGL; a first Riyadh street side by side
+
+- **Why:** Unreal (4.26, 4.27, 5.8) cannot run on this Mac. The owner asked for an engine that suits it and chose to try Unity.
+- **Installed:**
+  - Unity Hub, Unity-signed and Apple-notarized;
+  - editor 6000.0.85f1 for Intel, with Android build support (SDK, NDK, JDK).
+  - He signed in and activated Unity Personal himself, through `~/.unity/bin/unity` (`auth login`, `license activate`).
+- **Metal crashes, OpenGL runs:**
+  - With Metal the editor crashed in `MetalOld.dylib` (pipeline reflection), as Unreal did.
+  - With `-force-glcore` it runs on the AMD R9 M370X under OpenGL 4.1, as Godot does.
+- **`unity/`** (a URP project from the "Universal 3D" template, with `com.unity.pipeline`):
+  - `.gdignore`, so Godot does not import it;
+  - its own `.gitignore` for the generated folders.
+- **`Assets/Editor/RiyadhStreet.cs`** (with `MiniJson.cs`) builds `data/maps/riyadh.json` in Unity. It gives the same 298 footprints and heights:
+  - walls wound outwards with a parapet, the Najdi window spacing, roofs by ear clipping;
+  - clay_plaster and gravelly_sand from the repo's textures, the same noon sky (qwantani);
+  - the camera at `tools/look_shot.gd`'s "street" view, Godot (x, y, z) taken as Unity (x, y, −z).
+  - It renders a 1280×720 shot. Run with a window: in `-batchmode` the OpenGL renders stalled.
+- **First result** (`docs/shots/godot_vs_unity_street_1.png`, Godot above, Unity below): the same buildings in the same places.
+  - The Unity side is still bare:
+    - no crenellations, props, palms or mosque;
+    - no sun shadows yet;
+    - the ground texture stretched (the Plane's UVs);
+    - post-processing left off, since its shaders took over 25 min to compile for OpenGL here.
+  - **Cost:**
+    - with each window a separate object (thousands), 5,068 ms a render;
+    - without them (299 renderers), 33.6 ms (about 30 fps);
+    - Godot's same view: 39 fps, with all its detail and its HUD.
+    - The windows must be merged into the buildings' meshes, as Godot's are.
+- **Next:**
+  - the same detail as Godot's (windows merged, crenellations, sun shadows, the ground tiled);
+  - then Unity's own gains (post-processing, baked light);
+  - then the phone (URP's mobile renderer).
+  - Then compare again and let the owner decide on moving.

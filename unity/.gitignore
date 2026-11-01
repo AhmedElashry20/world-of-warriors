@@ -1,0 +1,21 @@
+# Unity's generated folders and files (rebuilt from Assets, Packages and ProjectSettings)
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Recordings/
+*.csproj
+*.sln
+*.slnx
+*.pidb
+*.userprefs
+*.apk
+*.aab
+
+# Built by WoW > Build Riyadh street (Assets/Editor/RiyadhStreet.cs) from data/maps/riyadh.json
+/Assets/Scenes/RiyadhStreet.unity
+/Assets/Scenes/RiyadhStreet.unity.meta
