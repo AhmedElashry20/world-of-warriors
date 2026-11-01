@@ -172,6 +172,9 @@ var _land := 0.0
 var _left_rest := Basis.IDENTITY
 var _left_rest_kept := false
 var _shoulder_lean := Vector3.ZERO
+## A switch's end: the weapon's settling dip (m/s into the landing spring) and the last equip time seen.
+const DRAW_SETTLE := 0.35
+var _equip_was := 0.0
 var _grip_pose: GripPose
 ## On an edge the fingers lie over it, a little bent (radians), not closed round a grip.
 const EDGE_CURL := 0.15
@@ -480,6 +483,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_use(_kit_index(_held, w.data))
 	# 1 the moment a switch starts, 0 once the weapon is up.
 	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
+	# Up in the hands: it settles with a small dip as the arms take its weight (it stopped dead).
+	if _equip_was > 0.0 and player.loadout.equip_left <= 0.0:
+		_land_vel -= DRAW_SETTLE
+	_equip_was = player.loadout.equip_left
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
 	var lo := player.loadout
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)

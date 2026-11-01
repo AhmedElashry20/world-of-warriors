@@ -8534,3 +8534,13 @@ Waiting on the owner:
 - `aim_pitch_preview.gd` gained `draw=<0..1>`.
 - Evidence: unit `241 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
   Shot `docs/shots/tp_weapon_draw.png` (rifle and pistol at draw 1, 0.6, 0.3, 0).
+
+## 2026-11-02 — First person: a weapon switch checked; the weapon settles at the end of the draw
+
+- New `tools/switch_preview.gd` (a strip through a switch, then the weapon's height for half a second
+  after). Through the draw the weapon comes up from below the view, turning level as it rises
+  (`EQUIP_OFFSET`/`EQUIP_ROT`, eased): fine. At the top it stopped dead. Now, as the draw ends, it dips
+  0.75 cm and settles back over about 0.2 s (`DRAW_SETTLE` into the landing spring), the arms taking
+  its weight.
+- Evidence: unit `241 tests, 0 failed assertions`. Trace before: 0.00 cm throughout; after: −0.75 cm
+  at once, back to 0 by the 13th frame (60 fps). Chart `docs/shots/fp_draw_settle.png`.
