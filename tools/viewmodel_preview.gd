@@ -25,7 +25,9 @@ func _run() -> void:
 	sun.light_energy = 1.4
 	world.add_child(sun)
 	var cam := Camera3D.new()
-	cam.fov = 75
+	# As the game's: 90 degrees across the width (Settings.fov, KEEP_WIDTH).
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.fov = 90
 	cam.near = 0.03
 	world.add_child(cam)
 	cam.current = true

@@ -462,6 +462,12 @@ struct Vitals
 	// rested): steadier with Marksmanship and Reflexes, wider with fatigue (counted in steps of
 	// AimFatigueStep, so the shooter's machine and the server agree as it changes).
 	static double AimFactor(double Marksmanship, double Reflexes, double Fatigue, const Balance& B);
+	// Out of breath (the test bed's Player.winded and NetPlayer.winded): from below BreathShort of
+	// the most stamina until it is back over BreathBack; the hard breathing is heard meanwhile.
+	static constexpr double BreathShort = 0.2;
+	static constexpr double BreathBack = 0.45;
+	static constexpr double BreathEvery = 1.35;  // seconds between breaths
+	static bool WindedAfter(bool bWas, double StaminaShare);
 
 	void Reset(const Character& C, const Balance& B);
 	bool Spend(Character& C, double Amount, const Balance& B);

@@ -1,0 +1,81 @@
+extends SceneTree
+## The first-person hands on the rifle, close: the view at the hip, and from the right and the left
+## side at the hands (with markers: wrist targets red/green, grip and foregrip centres yellow).
+##   godot --path . --resolution 960x540 --script res://tools/hands_preview.gd -- <out_dir> [pistol]
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _shot(out: String, name: String) -> void:
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(name))
+
+
+func _run() -> void:
+	var out := OS.get_cmdline_user_args()[0]
+	var world := Node3D.new()
+	root.add_child(world)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("8f8a80")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("c9c4bc")
+	env.environment.ambient_light_energy = 0.7
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(deg_to_rad(-40), deg_to_rad(-35), 0)
+	sun.light_energy = 1.5
+	world.add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 75
+	cam.near = 0.02
+	world.add_child(cam)
+	cam.current = true
+	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
+	cam.add_child(vm)
+	await process_frame
+	if OS.get_cmdline_user_args().has("pistol"):
+		vm._use(1)
+	vm.position = vm._hip_pose
+	vm.rotation = vm._hip_rot
+	vm.show_sight(0.0)
+	vm.place_arms()
+	vm._left_target.position = vm._fore
+	await _shot(out, "hands_hip.png")
+	# Markers in the weapon's space.
+	for pair in [[vm._right_target.position, Color.RED], [vm._left_target.position, Color.GREEN]]:
+		var m := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.006
+		sp.height = 0.012
+		m.mesh = sp
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = pair[1]
+		mat.no_depth_test = true
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.material_override = mat
+		vm._root.add_child(m)
+		m.position = pair[0]
+	vm.reparent(world)
+	var r: Vector3 = vm._root.global_transform * vm._grip
+	var l: Vector3 = vm._root.global_transform * vm._fore
+	cam.fov = 40
+	cam.global_position = r + Vector3(0.45, 0.05, 0.05)
+	cam.look_at(r)
+	await _shot(out, "hands_right_side.png")
+	cam.global_position = r + Vector3(-0.45, 0.05, 0.05)
+	cam.look_at(r)
+	await _shot(out, "hands_right_inner.png")
+	cam.global_position = l + Vector3(-0.4, 0.05, 0.1)
+	cam.look_at(l)
+	await _shot(out, "hands_left_side.png")
+	cam.global_position = l + Vector3(0.0, -0.4, 0.15)
+	cam.look_at(l)
+	await _shot(out, "hands_left_below.png")
+	quit()
