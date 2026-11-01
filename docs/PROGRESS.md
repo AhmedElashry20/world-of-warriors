@@ -6329,3 +6329,15 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
 
 - **Nothing gained:** each tick costs more at 30 (bots 5.1-5.5 ms against 3.3-3.5; their work follows the time stepped), and the physics a frame went up, not down. The frame on the phone is not held back by the server's ticks.
 - **What is left is likely the drawing:** 1,000-1,300 draw calls and about 2 million primitives a frame. The city's buildings are drawn by the other Claude's code, so this goes into `docs/HANDOFF_GRAPHICS.md`.
+
+### Nov 1 — Unreal Engine 4.27 on this Mac: installed, crashes on start (the owner's choice: the version that suits the Mac)
+
+- **The owner asked for "Unreal Engine 4.27"**, then "the version that suits my Mac" (UE 5.8 refuses this Intel Mac, see DECISIONS).
+- **The Epic Games Launcher** (20.3.3, Epic-signed and Apple-notarized) was installed in /Applications. He signed in himself and asked for 4.27.2.
+- **The first download failed** with MD-DL-200, and the launcher gives no message for it. Its `HttpTotalTimeout=30` in `Contents/UE/EpicGamesLauncher/Config/DefaultEngine.ini` cut the big manifest download; it was raised to 1800 (the original kept) and the launcher restarted. The download then ran: 33 GB in about 4 hours.
+- **First start:** "missing Metal Toolchain". Xcode 26 ships it apart; `xcodebuild -downloadComponent MetalToolchain` fetched it (metal 32023.864).
+- **Then three starts, three crashes:**
+  1. The normal renderer: it compiled about 2,000 shaders over about 20 min. Then, 2 s after "Engine is initialized", SIGSEGV in `MetalOld.dylib!MTLInputStageReflectionReader::deserialize` on a compute pipeline. MetalOld is OpenCore Legacy Patcher's old Metal stack, which keeps macOS 15 running on this 2015 MacBook Pro (AMD R9 M370X).
+  2. `-FeatureLevelES31` (the mobile renderer): the same crash, at the same point.
+  3. The Metal shader language lowered (`MaxShaderLanguageVersion` 4 → 2, put back after): earlier still. macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window.
+- **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
