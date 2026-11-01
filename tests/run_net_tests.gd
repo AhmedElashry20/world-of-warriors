@@ -254,6 +254,10 @@ func _bullet_checks() -> void:
 	await _wait_until(func() -> bool: return sb.alive, 8.0)
 	sa.global_position = ground.call(lane, 45.0)
 	sb.global_position = ground.call(lane, -15.0)
+	# (Put down, not dropped: just respawned, B could still be falling, and kept that speed down
+	# its landing here killed it, since falls hurt; the shot then found no one, 2 runs of 3.)
+	sa.velocity = Vector3.ZERO
+	sb.velocity = Vector3.ZERO
 	sb.hp = sb.MAX_HP
 	await _seconds(0.5)
 	var eye: Vector3 = sa.eye_position()
@@ -553,6 +557,8 @@ func _combat_checks() -> void:
 	# Walking over it with a free slot takes it (PUBG's auto pick-up), no key.
 	var taken := await _wait_until(func() -> bool:
 		sa.global_position = _server._pickups.values()[0]["pos"] if not _server._pickups.is_empty() else sa.global_position
+		# (Held there each step: its speed down would otherwise grow to a lethal landing.)
+		sa.velocity = Vector3.ZERO
 		return sa.loadout.primary2 == 2, 3.0)
 	await _seconds(0.4)
 	check(taken and sa.loadout.primary == 0 and sa.weapon.data.id == "dmr" and sa.weapon.ammo == 7 and sa.weapon.reserve == 20,

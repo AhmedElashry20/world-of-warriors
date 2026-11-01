@@ -239,6 +239,7 @@ func _run() -> void:
 			var out: Vector2 = -(r0["in"] as Vector2)
 			var stood: float = roofer.global_position.y
 			var lowest := stood
+			var vaulted := 0.0
 			for i in 300:
 				var f := NetInput.new()
 				f.seq = 240 + i
@@ -247,7 +248,10 @@ func _run() -> void:
 				f.buttons = NetInput.SPRINT | (NetInput.JUMP if i % 10 == 0 else 0)
 				roofer.simulate(f, DT)
 				lowest = minf(lowest, roofer.global_position.y)
+				if roofer.vault_left > 0.0:
+					vaulted += DT
 			check(lowest < stood - 3.0, "%s: running at the roof's parapet and jumping goes over it and down (from %.1f m to %.1f m)" % [name, stood, lowest])
+			check(vaulted > 0.7, "%s: over the parapet takes as long as a real vault (%.2f s)" % [name, vaulted])
 			roofer.queue_free()
 		else:
 			# (Cairo's and Abu Dhabi's open houses are taller than one flight: no roof is reached.)

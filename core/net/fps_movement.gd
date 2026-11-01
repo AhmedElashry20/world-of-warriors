@@ -33,6 +33,10 @@ const VAULT_TIME := 0.42
 ## onto it, slower.
 const CLIMB_MAX := 2.2
 const CLIMB_TIME := 0.85
+## Over a low wall with nothing to stand on beyond (a roof's parapet): hands on the edge, the legs
+## swung over, about as long as PUBG's vault (it was VAULT_TIME, 0.42 s: "the jump has no realism",
+## the owner, Nov 1).
+const VAULT_OVER_TIME := 0.75
 ## Diving through a window: how long it takes, the sill heights it works for, and the least
 ## head room over the sill.
 const WINDOW_TIME := 0.75
