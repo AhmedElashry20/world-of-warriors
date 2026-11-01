@@ -3,8 +3,7 @@
 // or a leg takes a little less damage. A hard hit (BleedFrom or more) opens a wound that bleeds
 // until a bandage, a first-aid kit or a syringe; a small one clots by itself. A hard hit in a leg
 // (LimbFrom or more) leaves a limp, in an arm a shaky aim, until a kit. A fall past FallSafeSpeed
-// hurts, past FallFractureSpeed it breaks a leg. Plain C#. (The zone of a hit point, ZoneOf, comes
-// with the combat rules' port.)
+// hurts, past FallFractureSpeed it breaks a leg. Plain C#.
 using System;
 
 namespace Wow
@@ -22,6 +21,49 @@ namespace Wow
                 case Zone.Leg: return "leg";
                 default: return "torso";
             }
+        }
+
+        // Where on a body standing or crouched at `feet` (stance, facing `yaw`, leaning `lean`) the
+        // point `at` on its surface is: below the hips a leg, out to the side above them an arm, else
+        // the torso; lying or sliding, the back part of the body is the legs. (`head` from the hit
+        // test wins.)
+        public static Zone ZoneOf(Vec3 at, Vec3 feet, int stance, double yaw, double lean, bool head)
+        {
+            if (head)
+            {
+                return Zone.Head;
+            }
+            if (!WowMath.IsFinite(at.X) || !WowMath.IsFinite(at.Y) || !WowMath.IsFinite(at.Z))
+            {
+                return Zone.Torso;
+            }
+            Vec3 forward = WowMath.RotateYaw(new Vec3(0.0, 0.0, -1.0), yaw);
+            if (stance == Movement.Prone)
+            {
+                // Lying: the head ahead, the legs behind the hips.
+                return (at - feet).Dot(forward) < -0.3 ? Zone.Leg : Zone.Torso;
+            }
+            if (stance == Movement.Slide)
+            {
+                // Sliding: feet first.
+                return (at - feet).Dot(forward) > 0.2 ? Zone.Leg : Zone.Torso;
+            }
+            double hips = stance == Movement.Crouch ? 0.5 : 0.9;
+            if (at.Y - feet.Y < hips)
+            {
+                return Zone.Leg;
+            }
+            // The arms hang at the sides: round the body's axis (which leans with the body, as the
+            // hit test's capsule) within ArmAngle of the side.
+            const double ArmAngle = 35.0;
+            Vec3 right = WowMath.RotateYaw(new Vec3(1.0, 0.0, 0.0), yaw);
+            double top = stance == Movement.Crouch ? Hitscan.BodyTopCrouch : Hitscan.BodyTopStand;
+            double up = WowMath.Clamp((at.Y - feet.Y - Hitscan.BodyBottom) / Math.Max(0.1, top - Hitscan.BodyBottom), 0.0, 1.0);
+            Vec3 axis = feet + Movement.LeanOffsetFor(yaw, lean) * (0.7 * up);
+            Vec3 off = at - axis;
+            double side = Math.Abs(off.Dot(right));
+            double front = Math.Abs(off.Dot(forward));
+            return side > 0.05 && Math.Atan2(front, side) < WowMath.Radians(ArmAngle) ? Zone.Arm : Zone.Torso;
         }
 
         // The share of a hit's damage a zone takes (the head: 1, its weapon's multiplier apart).
