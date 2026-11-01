@@ -1,0 +1,9 @@
+{
+	"friendly_fire": false,
+	"respawn_time": 3.0,
+	"results": 10.0,
+	"score_limit": 30,
+	"team_size": 4,
+	"time_limit": 480.0,
+	"warmup": 5.0
+}

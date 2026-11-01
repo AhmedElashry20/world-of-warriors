@@ -6342,3 +6342,18 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   3. The Metal shader language lowered (`MaxShaderLanguageVersion` 4 → 2, put back after): earlier still. macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window.
 - **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
 - **UE 4.26** (30 GB, downloaded in 23 min) crashed twice, 8 s after opening: macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window, as in 4.27's third try. **No Unreal version runs on this Mac's patched graphics stack.** Unreal waits for newer hardware (an Apple-silicon Mac, an RTX PC, or a cloud PC); the game goes on in Godot.
+
+### Nov 1 — Ready for the M5 Pro: the data as plain JSON for any engine, and the plan
+
+- **The owner is buying an M5 Pro MacBook Pro:** "see what we will work with there, and make the work fit it". Unity was removed from this Mac at his word: the editor, the Hub, the CLI and its line in `~/.zshrc`, the caches, all to the Trash.
+- **`docs/M5_PRO_PLAN.md`:**
+  - Unreal Engine 5.7 there, the other Claude's `unreal/` project, with the Godot game as the playable reference;
+  - what to install (Xcode, Git LFS, the Epic launcher and its MD-DL-200 fix, Rider or VS Code, Android Studio with SDK 35 / NDK r27c / Java 17, Godot 4.7.2, Blender, Claude Code);
+  - how today's work carries over;
+  - the first week.
+- **`tools/export_neutral.gd`** writes `data/export/` as plain JSON:
+  - weapons (the 4 built-in and the owner's catalog, every field);
+  - balance, items, match rules.
+  - For Unreal's DataTables, so both engines use the same numbers.
+- **New unit test** `test_export.test_exports_up_to_date`: an export behind its .tres fails.
+- Unit 190.

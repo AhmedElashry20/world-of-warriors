@@ -1,0 +1,46 @@
+{
+	"items": {
+		"item.bread": {
+			"food": 22.0,
+			"water": 0.0,
+			"weight": 0.4
+		},
+		"item.canned": {
+			"food": 30.0,
+			"water": 6.0,
+			"weight": 0.45
+		},
+		"item.clothes_basic": {
+			"weight": 1.5
+		},
+		"item.dates": {
+			"food": 12.0,
+			"water": 2.0,
+			"weight": 0.2
+		},
+		"item.hand_wraps": {
+			"weight": 0.1
+		},
+		"item.meat_burnt": {
+			"food": 8.0,
+			"water": 0.0,
+			"weight": 0.4
+		},
+		"item.meat_cooked": {
+			"food": 42.0,
+			"water": 2.0,
+			"weight": 0.5
+		},
+		"item.meat_raw": {
+			"burns_to": "item.meat_burnt",
+			"cooks_to": "item.meat_cooked",
+			"food": 10.0,
+			"raw": true,
+			"water": 0.0,
+			"weight": 0.6
+		},
+		"item.water_flask": {
+			"weight": 0.3
+		}
+	}
+}
