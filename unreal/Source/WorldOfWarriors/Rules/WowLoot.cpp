@@ -9,19 +9,25 @@ namespace Wow::Loot
 {
 namespace
 {
-	// Room for `I` among the throwables and meds, and the count field it fills.
+	// Room for `I` among the throwables and meds (with the backpack worn), and the count field it
+	// fills.
 	int* CountFor(Loadout& L, Kind K, int& Max)
 	{
 		switch (K)
 		{
-		case Kind::Bandage: Max = Loadout::MaxBandages; return &L.Bandages;
-		case Kind::Kit: Max = Loadout::MaxKits; return &L.Kits;
-		case Kind::Grenade: Max = Loadout::MaxGrenades; return &L.GrenadeCount;
-		case Kind::Smoke: Max = Loadout::MaxSmokes; return &L.SmokeCount;
-		case Kind::Flash: Max = Loadout::MaxFlashes; return &L.FlashCount;
+		case Kind::Bandage: Max = L.MaxOf("bandages"); return &L.Bandages;
+		case Kind::Kit: Max = L.MaxOf("kits"); return &L.Kits;
+		case Kind::Grenade: Max = L.MaxOf("grenades"); return &L.GrenadeCount;
+		case Kind::Smoke: Max = L.MaxOf("smokes"); return &L.SmokeCount;
+		case Kind::Flash: Max = L.MaxOf("flashes"); return &L.FlashCount;
+		case Kind::Syringe: Max = L.MaxOf("syringes"); return &L.Syringes;
+		case Kind::Pills: Max = L.MaxOf("pills"); return &L.Pills;
 		default: Max = 0; return nullptr;
 		}
 	}
+
+	// (A level out of 1..3 is read as the standard one, 2, as Armour::LevelOf.)
+	int LevelOf(const Item& I) { return Armour::LevelOf(I.Level); }
 
 	int CountOf(const Loadout& L, Kind K, int& Max)
 	{
@@ -60,9 +66,13 @@ bool WantsAuto(const Loadout& L, const Armour& A, const Item& I, double RoomKg)
 	case Kind::Ammo:
 		return AmmoFits(L);
 	case Kind::Vest:
-		return I.Condition > A.Vest && (A.Vest > 0.0 || Armour::VestKg <= Room);
+		return Armour::Better(LevelOf(I), I.Condition, A.VestLevel, A.Vest) && (A.Vest > 0.0 || Armour::VestKg <= Room);
 	case Kind::Helmet:
-		return I.Condition > A.Helmet && (A.Helmet > 0.0 || Armour::HelmetKg <= Room);
+		return Armour::Better(LevelOf(I), I.Condition, A.HelmetLevel, A.Helmet) && (A.Helmet > 0.0 || Armour::HelmetKg <= Room);
+	case Kind::Backpack:
+		// A bigger one only (it weighs little more than the one worn).
+		return LevelOf(I) > L.Backpack
+			&& Loadout::BackpackKg[static_cast<size_t>(LevelOf(I) - 1)] - (L.Backpack > 0 ? Loadout::BackpackKg[static_cast<size_t>(L.Backpack - 1)] : 0.0) <= Room;
 	case Kind::Gun:
 	{
 		// Only into a free slot (the first has nothing to fire, or there is no second), and not the
@@ -122,16 +132,33 @@ TakeResult Take(Loadout& L, Armour& A, const Item& I, bool bUse)
 	case Kind::Helmet:
 	{
 		double& Worn = I.What == Kind::Vest ? A.Vest : A.Helmet;
-		if (I.Condition <= Worn)
+		int& WornLevel = I.What == Kind::Vest ? A.VestLevel : A.HelmetLevel;
+		if (!Armour::Better(LevelOf(I), I.Condition, WornLevel, Worn))
 		{
 			return Out;
 		}
 		// The worn one goes on the ground, as it is.
 		if (Worn > 0.0)
 		{
-			Out.Left.push_back({I.What, -1, 0, 0, Worn, 1});
+			Out.Left.push_back({I.What, -1, 0, 0, Worn, 1, Armour::LevelOf(WornLevel)});
 		}
 		Worn = std::min(I.Condition, 100.0);
+		WornLevel = LevelOf(I);
+		Out.bTaken = true;
+		return Out;
+	}
+	case Kind::Backpack:
+	{
+		if (LevelOf(I) <= L.Backpack)
+		{
+			return Out;
+		}
+		// The one worn is left (what it held stays with the player: the new one holds more).
+		if (L.Backpack > 0)
+		{
+			Out.Left.push_back({Kind::Backpack, -1, 0, 0, 100.0, 1, L.Backpack});
+		}
+		L.Backpack = LevelOf(I);
 		Out.bTaken = true;
 		return Out;
 	}
@@ -175,14 +202,18 @@ std::vector<Item> DeathDrop(const Loadout& L, const Armour& A)
 	}
 	if (A.Vest > 0.0)
 	{
-		Out.push_back({Kind::Vest, -1, 0, 0, A.Vest, 1});
+		Out.push_back({Kind::Vest, -1, 0, 0, A.Vest, 1, Armour::LevelOf(A.VestLevel)});
 	}
 	if (A.Helmet > 0.0)
 	{
-		Out.push_back({Kind::Helmet, -1, 0, 0, A.Helmet, 1});
+		Out.push_back({Kind::Helmet, -1, 0, 0, A.Helmet, 1, Armour::LevelOf(A.HelmetLevel)});
+	}
+	if (L.Backpack > 0)
+	{
+		Out.push_back({Kind::Backpack, -1, 0, 0, 100.0, 1, L.Backpack});
 	}
 	const std::pair<Kind, int> Counts[] = {{Kind::Bandage, L.Bandages}, {Kind::Kit, L.Kits}, {Kind::Grenade, L.GrenadeCount},
-		{Kind::Smoke, L.SmokeCount}, {Kind::Flash, L.FlashCount}};
+		{Kind::Smoke, L.SmokeCount}, {Kind::Flash, L.FlashCount}, {Kind::Syringe, L.Syringes}, {Kind::Pills, L.Pills}};
 	for (const auto& [K, N] : Counts)
 	{
 		if (N > 0)
@@ -196,23 +227,31 @@ std::vector<Item> DeathDrop(const Loadout& L, const Armour& A)
 Item Roll(Math::Random& R, const std::vector<int>& GunChoices, const std::vector<WeaponData>& Catalog)
 {
 	const double Roll = R.Unit();
-	if (Roll < 0.13)
+	struct Share
 	{
-		return {Kind::Vest, -1, 0, 0, 100.0, 1};
-	}
-	if (Roll < 0.26)
+		double Below;
+		Kind What;
+		int Count;
+	};
+	static constexpr Share Shares[] = {
+		{0.10, Kind::Vest, 1}, {0.20, Kind::Helmet, 1}, {0.26, Kind::Backpack, 1}, {0.30, Kind::Kit, 1}, {0.32, Kind::Syringe, 1},
+		{0.36, Kind::Pills, PillPack}, {0.42, Kind::Bandage, BandageRoll}, {0.51, Kind::Ammo, 1}, {0.55, Kind::Grenade, 1},
+		{0.58, Kind::Smoke, 1}, {0.61, Kind::Flash, 1},
+	};
+	for (const Share& S : Shares)
 	{
-		return {Kind::Helmet, -1, 0, 0, 100.0, 1};
+		if (Roll < S.Below)
+		{
+			Item Out{S.What, -1, 0, 0, 100.0, S.Count, 1};
+			if (S.What == Kind::Vest || S.What == Kind::Helmet || S.What == Kind::Backpack)
+			{
+				const double L = R.Unit();
+				Out.Level = L < LevelOdds[0] ? 1 : (L < LevelOdds[1] ? 2 : 3);
+			}
+			return Out;
+		}
 	}
-	if (Roll < 0.33)
-	{
-		return {Kind::Kit, -1, 0, 0, 100.0, 1};
-	}
-	if (Roll < 0.42)
-	{
-		return {Kind::Bandage, -1, 0, 0, 100.0, BandageRoll};
-	}
-	if (Roll < 0.52 || GunChoices.empty())
+	if (GunChoices.empty())
 	{
 		return {Kind::Ammo, -1, 0, 0, 100.0, 1};
 	}

@@ -17,6 +17,7 @@ namespace
 		Out.Reserve = In.Reserve;
 		Out.Condition = In.Condition;
 		Out.Count = In.Count;
+		Out.Level = In.Level;
 		return Out;
 	}
 
@@ -29,6 +30,7 @@ namespace
 		Out.Reserve = In.Reserve;
 		Out.Condition = static_cast<float>(In.Condition);
 		Out.Count = In.Count;
+		Out.Level = In.Level;
 		return Out;
 	}
 

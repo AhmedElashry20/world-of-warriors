@@ -100,10 +100,10 @@ static func contents(lo: Loadout, armor: float, helmet: float, armor_level := 0,
 		out.append({"name": "item.pills", "icon": "pills", "amount": "× %d" % lo.pills, "drop": "pills"})
 	# The gear worn, each with its level (1 the weakest, 3 the strongest) and its condition.
 	if armor > 0.0:
-		var al := clampi(armor_level, 1, 3)
+		var al := NetPlayer.level_of(armor_level)
 		out.append({"name": "item.vest", "icon": "vest_%d" % al, "level": al, "amount": "%s  %d%%" % [Loc.fmt("item.level", {"n": al}), roundi(armor)], "drop": ""})
 	if helmet > 0.0:
-		var hl := clampi(helmet_level, 1, 3)
+		var hl := NetPlayer.level_of(helmet_level)
 		out.append({"name": "item.helmet", "icon": "helmet_%d" % hl, "level": hl, "amount": "%s  %d%%" % [Loc.fmt("item.level", {"n": hl}), roundi(helmet)], "drop": ""})
 	if lo.pack > 0:
 		out.append({"name": "item.backpack", "icon": "backpack_%s" % ["s", "m", "l"][clampi(lo.pack, 1, 3) - 1], "level": lo.pack, "amount": Loc.fmt("item.level", {"n": lo.pack}), "drop": ""})

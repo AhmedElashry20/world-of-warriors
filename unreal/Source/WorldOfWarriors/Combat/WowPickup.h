@@ -36,6 +36,11 @@ struct FWowLootItem
 
 	UPROPERTY(BlueprintReadOnly, Category = "Wow")
 	int32 Count = 1;
+
+	// A vest, a helmet or a backpack: its level, 1 (weakest) to 3 (strongest). The Blueprint child
+	// picks the mesh by kind and level.
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Level = 2;
 };
 
 UCLASS()

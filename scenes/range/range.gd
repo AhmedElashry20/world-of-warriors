@@ -492,6 +492,7 @@ func _ready() -> void:
 		var amb := Ambience.new()
 		amb.session = self
 		add_child(amb)
+		_fx.ambience = amb
 		add_child(AirFx.new())
 		_haze = HeatHaze.new()
 		add_child(_haze)
@@ -1666,13 +1667,13 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	if attacker_id != ZONE_KILLER:
 		# (Each level its own share and wear: NetPlayer.VEST_SHARES; worn out, it is gone.)
 		if head and v.helmet > 0.0:
-			var hl := clampi(v.helmet_level, 1, NetPlayer.GEAR_LEVELS) - 1
+			var hl := NetPlayer.level_of(v.helmet_level) - 1
 			dmg *= 1.0 - float(NetPlayer.HELMET_SHARES[hl])
 			v.helmet = maxf(v.helmet - float(NetPlayer.HELMET_WEARS[hl]), 0.0)
 			if v.helmet <= 0.0:
 				v.helmet_level = 0
 		elif not head and not legs and v.armor > 0.0:
-			var al := clampi(v.armor_level, 1, NetPlayer.GEAR_LEVELS) - 1
+			var al := NetPlayer.level_of(v.armor_level) - 1
 			dmg *= 1.0 - float(NetPlayer.VEST_SHARES[al])
 			v.armor = maxf(v.armor - float(NetPlayer.VEST_WEARS[al]), 0.0)
 			if v.armor <= 0.0:
@@ -1729,9 +1730,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			if gun2.ammo + gun2.reserve > 0:
 				_drop_pickup(v.loadout.primary2, gun2.ammo, gun2.reserve, at + facing * Vector3(0.0, 0, -0.55))
 		if v.armor > 0.0:
-			_drop_pickup(KIND_VEST, ceili(v.armor), maxi(v.armor_level, 1), at + facing * Vector3(-0.55, 0, 0))
+			_drop_pickup(KIND_VEST, ceili(v.armor), NetPlayer.level_of(v.armor_level), at + facing * Vector3(-0.55, 0, 0))
 		if v.helmet > 0.0:
-			_drop_pickup(KIND_HELMET, ceili(v.helmet), maxi(v.helmet_level, 1), at + facing * Vector3(0, 0, 0.55))
+			_drop_pickup(KIND_HELMET, ceili(v.helmet), NetPlayer.level_of(v.helmet_level), at + facing * Vector3(0, 0, 0.55))
 		if v.loadout.pack > 0:
 			_drop_pickup(KIND_BACKPACK, 0, v.loadout.pack, at + facing * Vector3(0.4, 0, 0.45))
 		# (Their syringes and pills lie there too.)
@@ -1958,14 +1959,14 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 			if not gear_better(lv, cond, p.armor_level, p.armor):
 				return false
 			if p.armor > 0.0:
-				_drop_left(p, KIND_VEST, ceili(p.armor), maxi(p.armor_level, 1))
+				_drop_left(p, KIND_VEST, ceili(p.armor), NetPlayer.level_of(p.armor_level))
 			p.armor = cond
 			p.armor_level = lv
 		elif int(pk["kind"]) == KIND_HELMET:
 			if not gear_better(lv, cond, p.helmet_level, p.helmet):
 				return false
 			if p.helmet > 0.0:
-				_drop_left(p, KIND_HELMET, ceili(p.helmet), maxi(p.helmet_level, 1))
+				_drop_left(p, KIND_HELMET, ceili(p.helmet), NetPlayer.level_of(p.helmet_level))
 			p.helmet = cond
 			p.helmet_level = lv
 		else:
@@ -1991,7 +1992,9 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 static func gear_better(level: int, cond: float, worn_level: int, worn: float) -> bool:
 	if worn <= 0.0:
 		return true
-	return level > worn_level or (level == worn_level and cond > worn)
+	var a := NetPlayer.level_of(level)
+	var b := NetPlayer.level_of(worn_level)
+	return a > b or (a == b and cond > worn)
 
 
 ## Server: the gear `p` took another in place of is left at its feet, not taken again by walking
@@ -2270,7 +2273,7 @@ func door_in_reach() -> Dictionary:
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
 	var node: Node3D = null
 	if not is_server_only():
-		node = _pickup_visual(kind, reserve if kind in LEVELED_KINDS else 0)
+		node = _pickup_visual(kind, NetPlayer.level_of(reserve) if kind in LEVELED_KINDS else 0)
 		# Falls from the hands to the ground, turning over.
 		var rest := at + Vector3(0, 0.05, 0)
 		# (A weapon lies on its side; a vest, a helmet, a kit or a tag the right way up: turned on
@@ -2358,11 +2361,12 @@ func pickup_name_key(kind: int) -> String:
 
 
 ## The level of a pickup (a row of pickups_in_reach or a _pickups entry): 1..3 for a vest, a
-## helmet or a backpack, 0 for anything else.
+## helmet or a backpack (one without a level is the standard one, 2: NetPlayer.level_of), 0 for
+## anything else.
 func pickup_level(it: Dictionary) -> int:
 	if not int(it.get("kind", -1)) in LEVELED_KINDS:
 		return 0
-	return clampi(int(it.get("reserve", 0)), 1, NetPlayer.GEAR_LEVELS)
+	return NetPlayer.level_of(int(it.get("reserve", 0)))
 
 
 ## A phone's Back button: the pause menu (or back out of it), not leaving the game.
@@ -3949,7 +3953,10 @@ func _local_effects(res: Dictionary) -> void:
 	if local_player.med_view and not local_player.med_view.on_sound.is_valid():
 		local_player.med_view.on_sound = func(sound: String) -> void: _fx.play_2d(sound, -3.0)
 	if local_player.viewmodel and not local_player.viewmodel.on_land.is_valid():
-		local_player.viewmodel.on_land = func(sound: String, at: Vector3, db: float) -> void: _fx.play_3d(sound, at, db, 0.05)
+		# A spent case rings on stone, tile and metal and dies in sand (RangeFx.case_sound); a house's
+		# floor is hard.
+		local_player.viewmodel.on_land = func(what: String, at: Vector3, db: float) -> void:
+			_fx.play_3d(RangeFx.case_sound(what, _ground_hard(at + Vector3.UP * 0.1) or _indoors(at)), at, db, 0.05)
 	var w := local_player.weapon
 	if res.get("reload_started", false):
 		_fx.play_2d("mag_out", -4.0)

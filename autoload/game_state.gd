@@ -310,6 +310,10 @@ func _ready() -> void:
 			var hurt: Node = load("res://tools/hurt_shot.gd").new()
 			hurt.name = "HurtShot"
 			add_child.call_deferred(hurt)
+		if cli.has("shot-sound-probe"):
+			var ssp: Node = load("res://tools/shot_sound_probe.gd").new()
+			ssp.name = "ShotSoundProbe"
+			add_child.call_deferred(ssp)
 		if cli.has("med-shots"):
 			var med: Node = load("res://tools/med_shot.gd").new()
 			med.name = "MedShot"

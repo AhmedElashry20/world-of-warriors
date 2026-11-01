@@ -75,6 +75,12 @@ const VEST_WEARS := [15.0, 12.0, 9.0]
 const HELMET_SHARES := [0.2, 0.3, 0.45]
 const HELMET_WEARS := [30.0, 25.0, 18.0]
 const GEAR_LEVELS := 3
+
+
+## The level whose numbers a vest or helmet of `level` uses: 1..3, anything else the standard
+## one, 2 (gear from before the levels; Wow::Armour::LevelOf in the Unreal rules).
+static func level_of(level: int) -> int:
+	return level if level >= 1 and level <= GEAR_LEVELS else 2
 ## A helmet (PUBG): the share of a headshot it takes off while it lasts, and what each one costs
 ## it (out of 100): four headshots wear one out.
 const HELMET_SHARE := 0.3
@@ -559,8 +565,8 @@ func set_state(s: Array) -> void:
 	var gear: Array = s[S_ARMOR]
 	armor = gear[0]
 	helmet = gear[1]
-	armor_level = int(gear[2]) if gear.size() > 3 else (1 if armor > 0.0 else 0)
-	helmet_level = int(gear[3]) if gear.size() > 3 else (1 if helmet > 0.0 else 0)
+	armor_level = int(gear[2]) if gear.size() > 3 else 0
+	helmet_level = int(gear[3]) if gear.size() > 3 else 0
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
 	freefall = s[S_CHUTE] == 3

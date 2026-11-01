@@ -875,3 +875,91 @@ TEST(combat_gear_weighs)
 	Near(Vitals::LoadKg(C), Bare, "no number: nothing");
 }
 
+// The syringe (the owner, Nov 1): HEAL takes it first, over SyringeTime, up to full health (past a
+// kit's 75); the test bed's test_syringe.
+TEST(syringe)
+{
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+	L.Syringes = 1;
+	L.Kits = 1;
+	L.HpNow = 30.0;
+	L.HpMax = 100.0;
+	Input Heal;
+	Heal.Buttons = Input::Heal;
+	L.Step(Heal, 0.1, 0.0, true, false, 5.0, 1);
+	Check(L.HealKind == "syringe", "HEAL with a syringe and a kit: the syringe");
+	std::string Used;
+	for (int I = 0; I < 51 && Used.empty(); ++I)
+	{
+		L.HealedTo = -1.0;
+		Used = L.Step(Input(), 0.1, 0.0, true, false, 5.0, static_cast<uint64_t>(2 + I)).Healed;
+	}
+	Check(Used == "syringe" && L.HealedTo == 100.0 && L.Syringes == 0 && L.Kits == 1, "5 s later: up to 100, the syringe used, the kit kept");
+	L.HpNow = 90.0;
+	L.Step(Heal, 0.1, 0.0, true, false, 5.0, 100);
+	Check(L.HealLeft == 0.0, "at 90 with none left: nothing (kits and bandages stop at 75)");
+	Near(Loadout::UseTime("syringe"), 5.0, "five seconds");
+}
+
+// Pills: BOOST at any health, PillBoost energy each; the energy runs down, heals a little, and above
+// BoostFast speeds the run (the test bed's test_pills_and_energy, the same numbers).
+TEST(pills_and_energy)
+{
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+	L.Pills = 3;
+	L.HpNow = 100.0;
+	Input Boost;
+	Boost.Buttons = Input::Boost;
+	L.Step(Boost, 0.1, 0.0, true, false, 5.0, 1);
+	Check(L.HealKind == "pills" && L.IsBusy(), "BOOST at full health: the pills are taken; the weapon waits");
+	std::string Used;
+	for (int I = 0; I < 21 && Used.empty(); ++I)
+	{
+		L.HealedTo = -1.0;
+		Used = L.Step(Input(), 0.1, 0.0, true, false, 5.0, static_cast<uint64_t>(2 + I)).Healed;
+	}
+	Check(Used == "pills" && L.Pills == 2 && L.HealedTo < 0.0, "2 s later: two left, no health set at once");
+	Near(L.Boost, 40.0, "energy 40");
+	Near(L.BoostSpeedFactor(), 1.0, "40: no faster run");
+	L.Boost = 90.0;
+	Near(L.BoostSpeedFactor(), 1.06, "above 60: 6% faster");
+	double Back = 0.0;
+	for (int I = 0; I < 100; ++I)
+	{
+		Back += L.StepBoost(0.1);
+	}
+	Near(Back, 5.0, "10 s: 5 health back", 1e-9);
+	Near(L.Boost, 84.0, "the energy down by 6", 1e-9);
+	L.Boost = 0.05;
+	Check(L.StepBoost(1.0) <= 0.5 && L.Boost == 0.0, "running out: no more than it had");
+	Near(L.StepBoost(1.0), 0.0, "none: nothing");
+	L.Boost = Loadout::BoostMax;
+	L.Step(Boost, 0.1, 0.0, true, false, 5.0, 200);
+	Check(L.HealLeft == 0.0, "full of energy: none taken");
+	L.Boost = 0.0;
+	const Dropped D = L.Drop("pills");
+	Check(D.Kind == "pills" && D.Count == 2 && L.Pills == 0, "dropped: the two left");
+}
+
+// The backpack's levels carry more, and a kit keeps it (Life mode gives it back).
+TEST(backpack_levels)
+{
+	Loadout L({WeaponData::Rifle(), WeaponData::Pistol()});
+	Check(L.MaxOf("bandages") == Loadout::MaxBandages && L.MaxOf("nothing") == -1, "none: the counts as before");
+	int Was = L.MaxOf("pills");
+	for (int Level = 1; Level <= 3; ++Level)
+	{
+		L.Backpack = Level;
+		Check(L.MaxOf("pills") > Was, "each level carries more pills");
+		Was = L.MaxOf("pills");
+	}
+	L.Pills = Was;
+	L.Syringes = 2;
+	const double Kg = L.WeightKg();
+	const Loadout::Kit K = L.Pack();
+	Loadout Back({WeaponData::Rifle(), WeaponData::Pistol()});
+	Check(Back.Unpack(K) && Back.Backpack == 3 && Back.Pills == Was && Back.Syringes == 2, "a kit keeps the backpack and what it holds");
+	Near(Back.WeightKg(), Kg, "the same weight", 1e-9);
+	L.Refill();
+	Check(L.Backpack == 0 && L.Pills == 0 && L.Boost == 0.0, "a respawn: none");
+}

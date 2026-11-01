@@ -310,6 +310,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	if (UWowVitalsComponent* V = S->GetVitals())
 	{
 		Loadout->HpNow = V->GetHealth();
+		Loadout->HpMax = V->GetMaxHealth();
 		Loadout->AimFactor = V->AimFactor();
 		V->SetWeaponsKg(Loadout->WeightKg());
 		Loadout->bBleeding = V->GetSheet().BleedRate > 0.0;
@@ -318,7 +319,7 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 	const Wow::LoadoutStepResult Out = Loadout->Step(In, DeltaSeconds, SpeedMps, bGrounded, bSprinting, S->Rules().RunSpeed, SeedFor(In.Seq));
 	// A fist strike (the server's alone: no prediction needed for a hit at arm's length), only with
 	// the hands free of the gun (not firing, aiming, reloading, healing or throwing).
-	constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Grenade;
+	constexpr uint32 GunBusy = Wow::Input::Fire | Wow::Input::Aim | Wow::Input::Reload | Wow::Input::Heal | Wow::Input::Boost | Wow::Input::Grenade;
 	const bool bFree = Out.Fired == 0 && !In.Has(GunBusy) && !Loadout->Current().IsReloading();
 	UWowVitalsComponent* Hands = S->GetVitals();
 	const double Quick = Hands && Hands->HasSheet() ? Wow::Vitals::StrikeTimeFactor(Hands->GetSheet(), S->Rules()) : 1.0;
@@ -375,6 +376,14 @@ void UWowWeaponComponent::StepAuthority(const Wow::Input& InFrame, float DeltaSe
 			{
 				It->HearShot(Eye);
 			}
+		}
+	}
+	// The pills' energy runs down and gives a little health back (the rules' StepBoost).
+	if (const double Back = Loadout->StepBoost(DeltaSeconds); Back > 0.0)
+	{
+		if (UWowVitalsComponent* V = S->GetVitals())
+		{
+			V->HealTo(V->GetHealth() + static_cast<float>(Back));
 		}
 	}
 	if (Loadout->HealedTo >= 0.0)
@@ -710,6 +719,10 @@ void UWowWeaponComponent::OnRep_State()
 	Loadout->GrenadeCount = State.Grenades;
 	Loadout->Bandages = State.Bandages;
 	Loadout->Kits = State.Kits;
+	Loadout->Syringes = State.Syringes;
+	Loadout->Pills = State.Pills;
+	Loadout->Boost = State.Boost;
+	Loadout->Backpack = State.Backpack;
 }
 
 void UWowWeaponComponent::PublishState()
@@ -733,4 +746,8 @@ void UWowWeaponComponent::PublishState()
 	State.Primary2 = Loadout->Primary2;
 	State.Smokes = Loadout->SmokeCount;
 	State.Flashes = Loadout->FlashCount;
+	State.Syringes = Loadout->Syringes;
+	State.Pills = Loadout->Pills;
+	State.Boost = static_cast<float>(Loadout->Boost);
+	State.Backpack = Loadout->Backpack;
 }

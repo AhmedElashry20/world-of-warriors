@@ -7688,3 +7688,57 @@ Next:
 
 - **Reading:** the processing a frame is 12-21% less with the merged mesh in every round. The phone grew hotter round by round and slowed both alike (16 → 8 fps); a 10-against-10 match is still well under 30 fps on it.
 - Unit 189.
+
+## 2026-11-01 (round 14) — Gear levels, syringe and pills in the Unreal rules; spent cases and gunshot echo
+
+Completed:
+- **Unreal rules (standard C++, 4.27-compatible):** the vest, helmet and backpack levels, the syringe, and the pills with their energy, the same numbers as the test bed. Details:
+  - Armour::Absorb by level;
+  - Loot: Take, WantsAuto, DeathDrop and Roll, with levels and the new kinds;
+  - Loadout: the heal choice (syringe first), BOOST, the energy's run-down and regeneration, the backpack's MaxOf, Drop, Pack and Unpack, WeightKg.
+- **Unreal glue:**
+  - FWowLootItem::Level;
+  - FWowWeaponState: Syringes, Pills, Boost, Backpack (replicated to the owner);
+  - J sends Boost;
+  - the weapon component gives HpMax and applies the energy's health;
+  - the run's speed factor takes the energy.
+- **Test bed:** gear without a level reads as level 2 (NetPlayer.level_of), matching Unreal.
+- **Spent cases:** one strike per bounce, ringing on hard ground and ticking in sand (RangeFx.case_sound; 11 new synthesised sounds).
+- **Gunshot echo** in the open (RangeFx.echoes, on its own voice).
+
+Files:
+- Unreal rules:
+  - unreal/Source/WorldOfWarriors/Rules/WowCombat.{h,cpp}
+  - unreal/Source/WorldOfWarriors/Rules/WowLoot.{h,cpp}
+- Unreal glue:
+  - Combat/WowPickup.h, WowLootSubsystem.cpp, WowWeaponComponent.{h,cpp}
+  - Player/WowPlayerController.cpp, WowCharacter.cpp
+- Unreal tests:
+  - unreal/RulesTests/loot_tests.cpp (loot_roll_spread updated, loot_gear_levels)
+  - unreal/RulesTests/combat_tests.cpp (syringe, pills_and_energy, backpack_levels)
+- Test bed:
+  - scenes/range/range.gd, net_player.gd, hud_backpack.gd, range_fx.gd, viewmodel.gd
+  - tools/audio/make_case_sounds.py and its new WAVs
+  - tools/shot_sound_probe.gd (`--wow-shot-sound-probe=1`)
+  - tests/unit/test_audio.gd (test_case_sounds_by_ground, test_gunshot_echo)
+  - autoload/game_state.gd
+
+Results:
+- `sh unreal/RulesTests/run.sh`:
+  - g++: `222 tests, 22164 checks, 0 failed`;
+  - clang++: the same;
+  - ASan+UBSan: the same;
+  - `unity build: clean`.
+- Godot unit: `205 tests, 0 failed assertions`. Net: `78 checks, 0 failed`. Op: `61 checks, 0 failed`.
+- Shot-sound probe, 2 s of rifle fire:
+  - Abu Dhabi map: `sand: echo=12, case_hit_soft=25`; on a hard surface at (-60, 21, -32): `echo=12, case_hit_hard=25`.
+  - The range: `sand: echo=7, case_hit_soft=14`. It has no hard ground near the start.
+
+Not done:
+- The Unreal glue is not compiled here; the owner's first 4.27 build is the test.
+- The Blueprint pickup has no meshes or pictures per level yet.
+- Life-mode kits do not keep armour levels: they read as level 2.
+
+Next:
+- The owner's 4.27 build log, when it comes.
+- Tracers and muzzle light (round 13, put off).

@@ -64,6 +64,19 @@ struct FWowWeaponState
 
 	UPROPERTY()
 	int32 Flashes = 0;
+
+	// The syringes and pills carried, the pills' energy (0..100) and the backpack's level (0 none).
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Syringes = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Pills = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	float Boost = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wow")
+	int32 Backpack = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FWowShotEvent, FVector, From, FVector, To);

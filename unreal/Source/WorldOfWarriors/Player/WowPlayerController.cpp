@@ -75,6 +75,7 @@ void AWowPlayerController::SetupInputComponent()
 		{EKeys::G, Wow::Input::Grenade}, {EKeys::Gamepad_RightShoulder, Wow::Input::Grenade},
 		{EKeys::F, Wow::Input::Use},
 		{EKeys::B, Wow::Input::Heal},
+		{EKeys::J, Wow::Input::Boost},
 		{EKeys::MiddleMouseButton, Wow::Input::Melee}, {EKeys::Gamepad_RightThumbstick, Wow::Input::Melee},
 	};
 	TMap<uint32, UInputAction*> ByBit;

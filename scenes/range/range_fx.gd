@@ -187,6 +187,11 @@ func _ready() -> void:
 	_ui_voice = AudioStreamPlayer.new()
 	_ui_voice.bus = AudioSetup.UI
 	add_child(_ui_voice)
+	# The echo's own voice: a burst's echoes follow one another on it as one rolling tail, and
+	# never take the shots' own voices.
+	_echo_voice = AudioStreamPlayer.new()
+	_echo_voice.bus = AudioSetup.SFX
+	add_child(_echo_voice)
 
 
 ## Draws one of each effect, tiny, in front of the camera so every shader compiles at spawn
@@ -589,6 +594,57 @@ static func gunshot_sound(kind: String, distance: float) -> String:
 	return kind + ("_far" if distance > FAR_SHOT else "_close")
 
 
+## Which sound a spent case (`what`: "case", a rifle's or pistol's brass; "shell", a shotgun's
+## hull) makes striking the ground, one per bounce (the case's own flight makes the bounces): a
+## bright ring on stone, tile or metal (`hard`), a dull tick in sand and earth. (The owner: the
+## cases falling on the ground should sound natural. Before, every bounce played a recording of a
+## whole run of bounces, and on sand as on stone.)
+static func case_sound(what: String, hard: bool) -> String:
+	if what == "shell":
+		return "shell_hit_%s_%d" % ["hard" if hard else "soft", randi() % 2 + 1]
+	return "case_hit_hard_%d" % (randi() % 4 + 1) if hard else "case_hit_soft_%d" % (randi() % 3 + 1)
+
+
+## A shot in the open comes back off the hills and the walls round about (the owner: the shots
+## should sound natural): the far recording again, ECHO_DB quieter, ECHO_DELAY seconds later (a
+## face 50 to 95 m off), for a listener outdoors (the room's reverb does it indoors) and a shot not
+## already far (whose recording carries its own rolling tail).
+const ECHO_DB := -15.0
+const ECHO_DELAY := Vector2(0.3, 0.55)
+## How shut in the listener's spot may sound (Ambience.enclosure) for the echo.
+const ECHO_OPEN := 0.3
+
+
+## Whether a shot heard from `distance` metres by a listener whose spot is `enclosure` shut in
+## comes back as an echo.
+static func echoes(enclosure: float, distance: float) -> bool:
+	return enclosure < ECHO_OPEN and distance <= FAR_SHOT
+
+
+## The ambience (for how shut in the listener is), set by the session.
+var ambience: Node
+var _echo_voice: AudioStreamPlayer
+
+
+func _echo(kind: String, distance: float, pitch: float) -> void:
+	var shut: float = float(ambience.get("enclosure")) if ambience else 0.0
+	if not echoes(shut, distance) or not is_inside_tree():
+		return
+	var later := randf_range(ECHO_DELAY.x, ECHO_DELAY.y) + sound_delay(distance)
+	get_tree().create_timer(later).timeout.connect(_play_echo.bind(gunshot_sound(kind, FAR_SHOT + 1.0), ECHO_DB - distance * 0.03, pitch * randf_range(0.95, 0.98)))
+
+
+func _play_echo(sound: String, volume_db: float, pitch: float) -> void:
+	var st: AudioStream = _sounds.get(sound)
+	if st == null or _echo_voice == null:
+		return
+	played["echo"] = played.get("echo", 0) + 1
+	_echo_voice.stream = st
+	_echo_voice.volume_db = volume_db
+	_echo_voice.pitch_scale = pitch
+	_echo_voice.play()
+
+
 ## Which recording a footstep uses: concrete on stone; on sand, the crunch of snow played lower.
 ## (The owner's download, "Footsteps on different surfaces": boots on stone, CC-BY 3.0, nine; gravel
 ## on sand and earth, CC0, ten. Kenney's concrete and snow before.)
@@ -617,9 +673,11 @@ static func sound_delay(distance: float) -> float:
 func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
 	if own:
 		play_2d(gunshot_sound(kind, 0.0), -1.0, 0.04, pitch)
+		_echo(kind, 0.0, pitch)
 		return
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(at) if cam else 0.0
+	_echo(kind, d, pitch)
 	var late := sound_delay(d)
 	if late > 0.0 and is_inside_tree():
 		get_tree().create_timer(late).timeout.connect(play_3d.bind(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch))

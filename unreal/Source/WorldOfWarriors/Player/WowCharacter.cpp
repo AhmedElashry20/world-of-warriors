@@ -218,6 +218,11 @@ void AWowCharacter::Tick(float DeltaSeconds)
 	if (Vitals)
 	{
 		SpeedFactor = Vitals->SpeedFactor();
+		// The pills' energy: a faster run above its mark (Wow::Loadout::BoostSpeedFactor).
+		if (Weapon && Weapon->GetLoadout())
+		{
+			SpeedFactor *= static_cast<float>(Weapon->GetLoadout()->BoostSpeedFactor());
+		}
 	}
 	RepStance = static_cast<uint8>(Stance());
 	// The goggles come off when they are no longer carried (sold, dropped) or the body dies.

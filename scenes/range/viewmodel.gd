@@ -312,8 +312,8 @@ func _step_cases(dt: float) -> void:
 			var vel: Vector3 = c["vel"]
 			var speed := vel.length()
 			if speed > 1.0 and on_land.is_valid():
-				var kind := "shell_drop_%d" % (randi() % 2 + 1) if c["kind"] == "shell" else "case_tinkle_%d" % (randi() % 3 + 1)
-				on_land.call(kind, hit["position"], clampf(remap(speed, 1.0, 5.0, -16.0, -6.0), -16.0, -6.0))
+				# ("case" or "shell": the session picks the sound for what it lands on, RangeFx.case_sound.)
+				on_land.call(String(c["kind"]) if c["kind"] == "shell" else "case", hit["position"], clampf(remap(speed, 1.0, 5.0, -16.0, -6.0), -16.0, -6.0))
 			node.global_position = hit["position"] + n * 0.005
 			# Bounces off with most of its speed gone, or lies down on its side.
 			if speed < 1.2 or n.y < 0.5 and speed < 2.0:

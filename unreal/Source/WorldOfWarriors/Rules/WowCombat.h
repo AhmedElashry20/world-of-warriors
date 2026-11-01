@@ -38,7 +38,8 @@ struct Input
 	static constexpr uint32_t Heal = 32768;
 	static constexpr uint32_t Flash = 65536;     // with Grenade: a stun grenade
 	static constexpr uint32_t Melee = 131072;    // a strike with the fists (pressed)
-	static constexpr uint32_t AllButtons = 262143;
+	static constexpr uint32_t Boost = 262144;    // held: take pills (energy), at any health
+	static constexpr uint32_t AllButtons = 524287;
 	static constexpr double PitchLimit = 1.45;
 
 	uint32_t Seq = 0;
@@ -273,18 +274,37 @@ private:
 };
 
 // ---- Armour (CLAUDE.md: vest -35% and wears per hit; a helmet for the head) --------------
+// Vests and helmets come in three levels (the owner, Nov 1: "from the weakest to the strongest",
+// as PUBG's; the test bed's NetPlayer.VEST_SHARES): each its own share of a hit and its own wear.
+// Level 2 is the vest and helmet of CLAUDE.md (35%, 30%); a level of 0 with a condition (armour
+// from before the levels, a Life-mode kit) is read as level 2.
 struct Armour
 {
 	static constexpr double VestShare = 0.35;
 	static constexpr double VestWear = 12.0;
 	static constexpr double HelmetShare = 0.3;
 	static constexpr double HelmetWear = 25.0;
+	static constexpr int Levels = 3;
+	static constexpr double VestShares[Levels] = {0.25, 0.35, 0.5};
+	static constexpr double VestWears[Levels] = {15.0, 12.0, 9.0};
+	static constexpr double HelmetShares[Levels] = {0.2, 0.3, 0.45};
+	static constexpr double HelmetWears[Levels] = {30.0, 25.0, 18.0};
+	// The level whose numbers a worn `Level` uses (1..3; anything else: 2).
+	static int LevelOf(int Level) { return Level >= 1 && Level <= Levels ? Level : 2; }
+	// Whether a vest or helmet of `Level` in `Condition` is better than the one worn (`WornLevel`
+	// in `Worn`; 0: none): a higher level, or the same in better condition.
+	static bool Better(int Level, double Condition, int WornLevel, double Worn)
+	{
+		return Worn <= 0.0 || LevelOf(Level) > LevelOf(WornLevel) || (LevelOf(Level) == LevelOf(WornLevel) && Condition > Worn);
+	}
 
 	static constexpr double VestKg = 6.0;  // a carrier with light plates (it stops 35%)
 	static constexpr double HelmetKg = 1.4;
 
 	double Vest = 0.0;    // condition 0..100 (0: none)
 	double Helmet = 0.0;
+	int VestLevel = 0;    // 1..3 (0: read as 2, see LevelOf)
+	int HelmetLevel = 0;
 
 	// What is worn weighs (a vest or a helmet with any condition left).
 	double WeightKg() const { return (Vest > 0.0 ? VestKg : 0.0) + (Helmet > 0.0 ? HelmetKg : 0.0); }
@@ -364,7 +384,7 @@ namespace Throwables
 struct LoadoutStepResult : WeaponStepResult
 {
 	bool bSwitched = false;
-	std::string Healed;    // "bandage" / "kit" on the tick one is used
+	std::string Healed;    // "bandage" / "kit" / "syringe" / "pills" on the tick one is used
 	double Throw = -1.0;   // seconds cooked, on the tick a grenade leaves the hand
 	bool bThrowSmoke = false;
 	bool bThrowFlash = false;
@@ -373,7 +393,7 @@ struct LoadoutStepResult : WeaponStepResult
 
 struct Dropped
 {
-	std::string Kind;  // "gun" / "bandage" / "kit" / "" nothing
+	std::string Kind;  // "gun" / "bandage" / "kit" / "syringe" / "pills" / "" nothing
 	int Index = -1;    // the gun's catalog index
 	int Ammo = 0;
 	int Reserve = 0;
@@ -400,6 +420,26 @@ public:
 	static constexpr int MaxKits = 3;
 	static constexpr int StartBandages = 2;
 	static constexpr int BandageDrop = 3;
+	// A syringe (the owner, Nov 1: "if the blood is low, the cure is a syringe that raises it"):
+	// HEAL takes it first while below full health (HpMax), in SyringeTime, up to full health.
+	static constexpr int MaxSyringes = 2;
+	static constexpr double SyringeTime = 5.0;
+	// Pills ("boosters he takes any time, that raise his energy"): BOOST at any health, in
+	// PillTime, PillBoost energy each (0..BoostMax, PUBG's boost bar). The energy runs down by
+	// BoostDrain a second and heals BoostRegen a second while there is any; above BoostFast the
+	// run is BoostSpeed faster.
+	static constexpr int MaxPills = 5;
+	static constexpr int PillDrop = 2;
+	static constexpr double PillTime = 2.0;
+	static constexpr double PillBoost = 40.0;
+	static constexpr double BoostMax = 100.0;
+	static constexpr double BoostDrain = 0.6;
+	static constexpr double BoostRegen = 0.5;
+	static constexpr double BoostFast = 60.0;
+	static constexpr double BoostSpeed = 1.06;
+	// A backpack (levels 1..3, 0 none): each level carries more of each thing, on top of the Max
+	// counts (MaxOf).
+	static constexpr int PackLevels = 3;
 
 	std::vector<WeaponSim> Weapons;
 	int Slot = 0;
@@ -416,9 +456,14 @@ public:
 	bool bCookSmoke = false;
 	int Bandages = StartBandages;
 	int Kits = 0;
+	int Syringes = 0;
+	int Pills = 0;
+	double Boost = 0.0;  // the pills' energy, 0..BoostMax
+	int Backpack = 0;    // the backpack's level (0: none)
 	double HealLeft = 0.0;
 	std::string HealKind;
 	double HpNow = 100.0;
+	double HpMax = 100.0;  // full health (a syringe's end), set by the body before each step
 	double HealedTo = -1.0;  // set on the tick a bandage or kit finishes: the new health
 	double AimFactor = 1.0;  // the shooter's steadiness (Vitals::AimFactor), on every weapon's cone
 	// The body's wounds (the server's, each step): a bandage is worth using to stop a bleeding even
@@ -436,6 +481,15 @@ public:
 	bool IsEquipping() const { return EquipLeft > 0.0; }
 	bool IsBusy() const { return EquipLeft > 0.0 || Cook > 0.0 || ThrowLeft > 0.0 || HealLeft > 0.0; }
 	std::string HealChoice() const;
+	// The most of `What` ("bandages", "kits", "grenades", "smokes", "flashes", "syringes",
+	// "pills") carried with the backpack worn; -1 for anything else.
+	int MaxOf(const std::string& What) const;
+	// How long using `Kind` ("bandage", "kit", "syringe", "pills") takes.
+	static double UseTime(const std::string& Kind);
+	// The energy runs down over `Dt`; returns the health it gives back meanwhile.
+	double StepBoost(double Dt);
+	// The run's speed factor the energy gives.
+	double BoostSpeedFactor() const { return Boost > BoostFast ? BoostSpeed : 1.0; }
 	void Refill();
 	LoadoutStepResult Step(const Input& In, double Dt, double Speed, bool bGrounded, bool bSprinting, double RunSpeed, uint64_t SeedBase);
 	void StripPrimary();
@@ -461,6 +515,9 @@ public:
 		int Flashes = 0;
 		int Bandages = 0;
 		int Kits = 0;
+		int Syringes = 0;
+		int Pills = 0;
+		int Backpack = 0;
 	};
 	Kit Pack() const;
 	// What it all weighs (the carry load): the guns carried (the pistol and a second long gun
@@ -471,6 +528,9 @@ public:
 	static constexpr double FlashKg = 0.4;
 	static constexpr double BandageKg = 0.05;
 	static constexpr double KitKg = 0.4;
+	static constexpr double SyringeKg = 0.05;
+	static constexpr double PillKg = 0.01;
+	static constexpr double BackpackKg[PackLevels] = {0.8, 1.3, 2.0};
 	double WeightKg() const;
 	// Puts `K` back (a weapon the catalog lacks is skipped; rounds and counts kept within the
 	// weapon's and the loadout's limits). False when something had to be dropped or cut.

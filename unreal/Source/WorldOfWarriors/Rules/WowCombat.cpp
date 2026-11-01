@@ -555,15 +555,26 @@ double Armour::Absorb(double Damage, bool bHead, bool bFromWeapon)
 	{
 		return Damage;
 	}
+	// (Each level its own share and wear; worn out, it is gone.)
 	if (bHead && Helmet > 0.0)
 	{
-		Helmet = std::max(Helmet - HelmetWear, 0.0);
-		return Damage * (1.0 - HelmetShare);
+		const size_t L = static_cast<size_t>(LevelOf(HelmetLevel) - 1);
+		Helmet = std::max(Helmet - HelmetWears[L], 0.0);
+		if (Helmet <= 0.0)
+		{
+			HelmetLevel = 0;
+		}
+		return Damage * (1.0 - HelmetShares[L]);
 	}
 	if (!bHead && Vest > 0.0)
 	{
-		Vest = std::max(Vest - VestWear, 0.0);
-		return Damage * (1.0 - VestShare);
+		const size_t L = static_cast<size_t>(LevelOf(VestLevel) - 1);
+		Vest = std::max(Vest - VestWears[L], 0.0);
+		if (Vest <= 0.0)
+		{
+			VestLevel = 0;
+		}
+		return Damage * (1.0 - VestShares[L]);
 	}
 	return Damage;
 }
@@ -735,8 +746,67 @@ void Loadout::ChoosePrimary(int Index)
 	}
 }
 
+int Loadout::MaxOf(const std::string& What) const
+{
+	// The extra a backpack of each level carries (none, 1, 2, 3).
+	struct Row
+	{
+		const char* Name;
+		int Base;
+		int Extra[PackLevels + 1];
+	};
+	static constexpr Row Rows[] = {
+		{"bandages", MaxBandages, {0, 5, 10, 15}}, {"kits", MaxKits, {0, 1, 2, 3}}, {"grenades", MaxGrenades, {0, 1, 2, 3}},
+		{"smokes", MaxSmokes, {0, 1, 1, 2}}, {"flashes", MaxFlashes, {0, 1, 1, 2}}, {"syringes", MaxSyringes, {0, 1, 2, 3}},
+		{"pills", MaxPills, {0, 2, 4, 6}},
+	};
+	const size_t Level = static_cast<size_t>(std::clamp(Backpack, 0, PackLevels));
+	for (const Row& R : Rows)
+	{
+		if (What == R.Name)
+		{
+			return R.Base + R.Extra[Level];
+		}
+	}
+	return -1;
+}
+
+double Loadout::UseTime(const std::string& Kind)
+{
+	if (Kind == "kit")
+	{
+		return KitTime;
+	}
+	if (Kind == "syringe")
+	{
+		return SyringeTime;
+	}
+	if (Kind == "pills")
+	{
+		return PillTime;
+	}
+	return BandageTime;
+}
+
+double Loadout::StepBoost(double Dt)
+{
+	if (Boost <= 0.0 || Dt <= 0.0)
+	{
+		return 0.0;
+	}
+	// (Running out within the step: only the health the energy left had to give.)
+	const double Ran = std::min(Boost, BoostDrain * Dt);
+	Boost -= Ran;
+	return BoostRegen * Dt * (Ran / (BoostDrain * Dt));
+}
+
 std::string Loadout::HealChoice() const
 {
+	// A syringe first: it brings the most back (all the way).
+	if (Syringes > 0 && HpNow < HpMax)
+	{
+		return "syringe";
+	}
 	const bool bHurt = HpNow < HealCap;
 	if (!bHurt && !bBleeding && !bLimbHurt)
 	{
@@ -772,25 +842,44 @@ std::string Loadout::StepHeal(const Input& In, double Dt, bool bSprinting)
 		HealLeft = 0.0;
 		const std::string Used = HealKind;
 		HealKind.clear();
-		const double To = Used == "kit" ? HealCap : std::min(HpNow + HealBandage, HealCap);
+		if (Used == "pills")
+		{
+			if (Pills <= 0)
+			{
+				return "";
+			}
+			--Pills;
+			Boost = std::min(Boost + PillBoost, BoostMax);
+			return Used;
+		}
+		double To = std::min(HpNow + HealBandage, HealCap);
+		int* Count = &Bandages;
 		if (Used == "kit")
 		{
-			--Kits;
+			To = HealCap;
+			Count = &Kits;
 		}
-		else
+		else if (Used == "syringe")
 		{
-			--Bandages;
+			To = HpMax;
+			Count = &Syringes;
 		}
+		if (*Count <= 0)
+		{
+			return "";
+		}
+		--*Count;
 		HealedTo = std::max(To, HpNow);
 		return Used;
 	}
-	if (In.Has(Input::Heal) && !bSprinting && Cook == 0.0 && ThrowLeft <= 0.0)
+	const bool bHealAsked = In.Has(Input::Heal);
+	if ((bHealAsked || In.Has(Input::Boost)) && !bSprinting && Cook == 0.0 && ThrowLeft <= 0.0)
 	{
-		const std::string Pick = HealChoice();
+		const std::string Pick = bHealAsked ? HealChoice() : (Pills > 0 && Boost < BoostMax - 1.0 ? "pills" : "");
 		if (!Pick.empty())
 		{
 			HealKind = Pick;
-			HealLeft = Pick == "kit" ? KitTime : BandageTime;
+			HealLeft = UseTime(Pick);
 			Current().ReloadLeft = 0.0;
 		}
 	}
@@ -819,6 +908,10 @@ void Loadout::Refill()
 	HealKind.clear();
 	Bandages = StartBandages;
 	Kits = 0;
+	Syringes = 0;
+	Pills = 0;
+	Boost = 0.0;
+	Backpack = 0;
 	GrenadeCount = Grenades;
 	SmokeCount = Smokes;
 	FlashCount = Flashes;
@@ -982,7 +1075,12 @@ double Loadout::WeightKg() const
 	{
 		Gun(Primary2, true);  // a second long gun is carried even with no rounds left (it can be dropped)
 	}
-	Kg += GrenadeCount * GrenadeKg + SmokeCount * SmokeKg + FlashCount * FlashKg + Bandages * BandageKg + Kits * KitKg;
+	Kg += GrenadeCount * GrenadeKg + SmokeCount * SmokeKg + FlashCount * FlashKg + Bandages * BandageKg + Kits * KitKg
+		+ Syringes * SyringeKg + Pills * PillKg;
+	if (Backpack >= 1 && Backpack <= PackLevels)
+	{
+		Kg += BackpackKg[static_cast<size_t>(Backpack - 1)];
+	}
 	return Kg;
 }
 
@@ -1009,6 +1107,9 @@ Loadout::Kit Loadout::Pack() const
 	K.Flashes = FlashCount;
 	K.Bandages = Bandages;
 	K.Kits = Kits;
+	K.Syringes = Syringes;
+	K.Pills = Pills;
+	K.Backpack = Backpack;
 	return K;
 }
 
@@ -1046,11 +1147,15 @@ bool Loadout::Unpack(const Kit& K)
 		bWhole = bWhole && Got == Want;
 		return Got;
 	};
-	GrenadeCount = Count(K.Grenades, MaxGrenades);
-	SmokeCount = Count(K.Smokes, MaxSmokes);
-	FlashCount = Count(K.Flashes, MaxFlashes);
-	Bandages = Count(K.Bandages, MaxBandages);
-	Kits = Count(K.Kits, MaxKits);
+	// (The backpack first: it decides how much of the rest fits.)
+	Backpack = Count(K.Backpack, PackLevels);
+	GrenadeCount = Count(K.Grenades, MaxOf("grenades"));
+	SmokeCount = Count(K.Smokes, MaxOf("smokes"));
+	FlashCount = Count(K.Flashes, MaxOf("flashes"));
+	Bandages = Count(K.Bandages, MaxOf("bandages"));
+	Kits = Count(K.Kits, MaxOf("kits"));
+	Syringes = Count(K.Syringes, MaxOf("syringes"));
+	Pills = Count(K.Pills, MaxOf("pills"));
 	// Nothing half done carries over (a cook, a heal, a weapon coming up).
 	EquipLeft = 0.0;
 	Cook = 0.0;
@@ -1065,6 +1170,10 @@ void Loadout::StripPrimary()
 	Primary2 = -1;
 	Bandages = 0;
 	Kits = 0;
+	Syringes = 0;
+	Pills = 0;
+	Boost = 0.0;
+	Backpack = 0;
 	WeaponSim& W = Weapons[static_cast<size_t>(Primary)];
 	W.Ammo = 0;
 	W.Reserve = 0;
@@ -1121,6 +1230,17 @@ Dropped Loadout::Drop(const std::string& What)
 	{
 		--Kits;
 		return {"kit", -1, 0, 0, 1};
+	}
+	if (What == "syringe" && Syringes > 0)
+	{
+		--Syringes;
+		return {"syringe", -1, 0, 0, 1};
+	}
+	if (What == "pills" && Pills > 0)
+	{
+		const int Count = std::min(Pills, PillDrop);
+		Pills -= Count;
+		return {"pills", -1, 0, 0, Count};
 	}
 	return Out;
 }

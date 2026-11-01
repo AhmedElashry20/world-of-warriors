@@ -13,12 +13,16 @@
 namespace Wow::Loot
 {
 
-enum class Kind : int { Gun, Ammo, Vest, Helmet, Bandage, Kit, Grenade, Smoke, Flash };
+enum class Kind : int { Gun, Ammo, Vest, Helmet, Bandage, Kit, Grenade, Smoke, Flash, Backpack, Syringe, Pills };
 
 constexpr int AmmoMags = 3;       // an ammo box: three magazines of the long gun in the hands
 constexpr double Reach = 1.2;     // metres: walking over it
 constexpr int LootMax = 60;       // places filled at the start of a round
 constexpr int BandageRoll = 3;    // bandages in a found roll
+constexpr int PillPack = 2;       // pills in a found bottle
+// The share of each level among the vests, helmets and backpacks found: level 1 below the first,
+// level 2 below the second, the rest level 3 (the strongest are rare).
+constexpr double LevelOdds[2] = {0.55, 0.88};
 
 struct Item
 {
@@ -27,7 +31,8 @@ struct Item
 	int Ammo = 0;
 	int Reserve = 0;
 	double Condition = 100.0; // a vest or helmet
-	int Count = 1;            // bandages, kits, grenades
+	int Count = 1;            // bandages, kits, grenades, syringes, pills
+	int Level = 2;            // a vest, a helmet or a backpack: 1..3 (2: the standard one)
 };
 
 struct TakeResult
@@ -44,9 +49,10 @@ TakeResult Take(Loadout& L, Armour& A, const Item& I, bool bUse);
 bool WantsAuto(const Loadout& L, const Armour& A, const Item& I, double RoomKg = 1e9);
 // Everything a fallen soldier carried that is worth leaving (guns with rounds, armour, meds, throwables).
 std::vector<Item> DeathDrop(const Loadout& L, const Armour& A);
-// One place's loot at the start of a round: about 13 in 100 a vest, 13 a helmet, 7 a first-aid kit,
-// 9 bandages, 10 an ammo box, the rest a long gun from `GunChoices` (catalog indices) with a
-// magazine and two spare.
+// One place's loot at the start of a round (the test bed's _place_loot): about 10 in 100 a vest,
+// 10 a helmet, 6 a backpack (each of a level by LevelOdds), 4 a first-aid kit, 2 a syringe, 4
+// pills, 6 bandages, 9 an ammo box, 4 a frag, 3 a smoke, 3 a stun grenade, the rest a long gun
+// from `GunChoices` (catalog indices) with a magazine and two spare.
 Item Roll(Math::Random& R, const std::vector<int>& GunChoices, const std::vector<WeaponData>& Catalog);
 
 } // namespace Wow::Loot

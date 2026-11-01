@@ -557,3 +557,20 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - Above 60 the run is 6% faster.
 - **Where the rules live:** all of it is the server's, in Loadout and NetPlayer, and is sent to the clients in the snapshot. The numbers sit with the vest's and the bandage's, as constants there; they move to Data Tables in the Unreal port.
 - **Camera while running:** the eye's bob now peaks at a walk (3 cm) and falls to 1.2 cm running and less sprinting. The sprint's wider view is 3.5%, not 7%. The owner: "the camera steady while running"; the eyes keep the view still on a running body, and the weapon in the hands still shows the run.
+
+## 2026-11-01 — The gear levels in the Unreal rules; spent cases and echoes (round 14)
+
+- **Gear levels in the Unreal rules:** the vest, helmet and backpack levels, the syringe and the pills are now in the Unreal rules with the test bed's numbers:
+  - Wow::Armour: VestShares, HelmetShares, the wears, LevelOf, Better;
+  - Wow::Loadout: Syringes, Pills, Boost, Backpack, MaxOf, UseTime, StepBoost, BoostSpeedFactor;
+  - Wow::Loot: the Kinds Backpack, Syringe and Pills, Item::Level, and the new loot table.
+  - New input bit: Input::Boost = 262144, on J.
+- **Gear without a level** is read as level 2, the standard vest and helmet of CLAUDE.md (35%, 30%). This covers armour from before the levels and Life-mode kits, which do not keep a level yet. The test bed does the same (NetPlayer.level_of).
+- **A syringe in Unreal** brings the player up to the body's own full health (Loadout::HpMax, set from the vitals), since Unreal's maximum health depends on Endurance. In the test bed full health is always 100.
+- **Spent cases:**
+  - What was wrong: every bounce of a case played a recording of a whole run of bounces, and the same on sand as on stone.
+  - Now: each bounce plays one strike. On stone, tile and metal (and inside a house) the case rings; in sand it gives a dull tick. A shotgun's hull is the same, duller.
+- **Gunshot echo:**
+  - A shot in the open comes back 0.3-0.55 s later, 15 dB quieter: the far recording, slightly lower, off the hills and walls.
+  - Indoors there is no echo; the room's reverb does it. A far shot gets none either, since its recording carries its own tail.
+  - The echo plays on a voice of its own, so a burst's echoes run together as one rolling tail and never cut off the shots.
