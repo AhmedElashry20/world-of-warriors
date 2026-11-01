@@ -318,6 +318,10 @@ func _ready() -> void:
 			var trs: Node = load("res://tools/tracer_shot.gd").new()
 			trs.name = "TracerShot"
 			add_child.call_deferred(trs)
+		if cli.has("house-loot-shots"):
+			var hos: Node = load("res://tools/house_loot_shot.gd").new()
+			hos.name = "HouseLootShot"
+			add_child.call_deferred(hos)
 		if cli.has("med-shots"):
 			var med: Node = load("res://tools/med_shot.gd").new()
 			med.name = "MedShot"

@@ -7792,3 +7792,11 @@ Everything was run once more on HEAD; all passed and nothing needed fixing:
 Waiting on the owner:
 - the first Unreal 4.27.2 build log from his Mac;
 - his macOS and Xcode versions.
+
+## 2026-11-01 (morning) — Pictures inside the city's houses for the owner
+
+- New tools/house_loot_shot.gd (`--wow-house-loot-shots=<dir>`, on a city map). It lays a gun, an ammo box and gear in a house's ground-floor room and upstairs by a window, and pictures:
+  - the room, with the nearby list showing the things with their pictures;
+  - the top of the stairs, looking down the flight;
+  - the upper floor (3.5 m up) with the gun and the syringe on the floor.
+- Abu Dhabi run, in reach: `room: 2 things, indoors true`; `upstairs: y 3.5, 2 things`. Walking over them, the vest and the helmet were taken up by themselves, as designed.
