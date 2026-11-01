@@ -365,6 +365,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	var lying_now := counter_tilt > 0.5
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
 	_head = head_turn(pitch, ease(raised, -1.8), lying_now or not bend_with_look or not armed)
+	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
+	_blade = BLADE * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide)
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
@@ -446,6 +448,14 @@ const HEAD_SHARE := 0.35
 const CHEEK_DIP := 0.18
 const CHEEK_ROLL := 0.22
 var _head := Vector2.ZERO
+## Aiming, the body blades (the chest turned BLADE to the right, the left shoulder forward and the
+## right one back, the head turned back to the sight), as a rifleman stands: square to the target,
+## the left arm was stretched straight out to the handguard (80% of its reach) and the right one
+## folded tight (30%). The left hand also comes back along the handguard (LEFT_SLIDE, model space).
+const BLADE := 0.32
+const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
+var _blade := 0.0
+var _raised_seen := 0.0
 
 
 ## The head's turn (pitch up +, roll to the right +) for a look `pitch` with the weapon `raised` 0..1.
@@ -467,12 +477,13 @@ func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx():
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001:
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
 		skeleton.move_child(_twist_mod, 0)
-	_twist_mod.twist = twist
+	_twist_mod.twist = twist - _blade
+	_twist_mod.head_yaw = _blade
 	_twist_mod.bend = _bend
 	_twist_mod.head_pitch = _head.x
 	_twist_mod.head_roll = _head.y
@@ -545,7 +556,7 @@ func _apply_action() -> void:
 	if _right_target == null:
 		return
 	_right_target.position = _right_rest
-	_left_target.position = _left_rest
+	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
 	# (Only a reload tips the rifle over; set afresh each frame, it does not build up.)
 	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:

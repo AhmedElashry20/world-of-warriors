@@ -72,6 +72,16 @@ func _run() -> void:
 					else:
 						ab = ab.expand(c)
 			print("    rifle box (model space) from %s to %s" % [ab.position, ab.end])
+			for side in ["L", "R"]:
+				var u := sk.find_bone("Bip01 %s UpperArm" % side)
+				var fa := sk.find_bone("Bip01 %s Forearm" % side)
+				var ha := sk.find_bone("Bip01 %s Hand" % side)
+				var ur := sk.get_bone_global_rest(u).origin
+				var fr := sk.get_bone_global_rest(fa).origin
+				var hr := sk.get_bone_global_rest(ha).origin
+				var tgt: Node3D = model._left_target if side == "L" else model._right_target
+				var at := model.to_local(sk.global_transform * sk.get_bone_global_pose(u).origin)
+				print("    arm %s  length %.3f  shoulder %s  hand target %s  reach used %.0f%%" % [side, ur.distance_to(fr) + fr.distance_to(hr), at, model.to_local(tgt.global_position), 100.0 * at.distance_to(model.to_local(tgt.global_position)) / (ur.distance_to(fr) + fr.distance_to(hr))])
 		print("  pitch %+.1f  spine bend %+.2f rad  head %s  muzzle y %.3f" % [p, model._bend, model._head, model.muzzle_global().y])
 	var w := shots[0].get_width() / 3
 	var h := shots[0].get_height()

@@ -8320,3 +8320,17 @@ Waiting on the owner:
 - Evidence: unit `233 tests, 0 failed assertions`; movement `62 checks, 0 failed`; net `93 checks, 0
   failed`; bots `28 checks, 0 failed`. Shot `docs/shots/prone_body_before_after.png` (before rendered
   from the previous commit with the changes stashed).
+
+## 2026-11-01 — Third person: a bladed stance on the aimed rifle
+
+- Measured (`aim_pitch_preview.gd measure`, which now prints each arm's length and how much of its reach
+  the hand target uses): aimed, the left arm used 80% of its 0.557 m reach, stretched straight out to the
+  handguard, the right 30%, folded tight; the body stood square to the target.
+- Now, raised to aim (`SoldierModel.BLADE` 0.32 rad, through `TurnTwist.twist`): the chest turns to the
+  right, the left shoulder forward and the right back, the head turned back to the sight
+  (`TurnTwist.head_yaw`); the rifle keeps pointing along the aim. The left hand also slides 5 cm back
+  and 4 cm down the handguard (`LEFT_SLIDE`). Worked out from the bone positions, the left arm now uses
+  about 61% of its reach and the right about 38% (the printed figures do not include the chest turn,
+  which the skeleton modifier applies after they are read).
+- Evidence: unit `233 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/bladed_stance_before_after.png` (before rendered from the previous commit, stashed).
