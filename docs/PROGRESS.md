@@ -7948,9 +7948,24 @@ Waiting on the owner:
 - **Files:** `unity/Assets/WorldOfWarriors/Rules/*.cs` + asmdef, `unity/Assets/WorldOfWarriors/Tests/EditMode/`
   (RulesTests.cs + asmdef), `unity/RulesCi/WowRules.Tests.csproj`, `unity/README.md`, `unity/.gitignore`,
   `.github/workflows/unity-rules.yml`, `docs/UNITY_PLAN.md`, DECISIONS entry.
-- **Results:** NOT compiled or run yet: no C# compiler in this sandbox (dotnet/NuGet unreachable). Names
-  used by the tests were checked against the rules files by script only.
+- **Results:** no C# compiler in this sandbox, so GitHub Actions compiles and runs them
+  (`.github/workflows/unity-rules.yml`, `dotnet test unity/RulesCi`, results posted as annotations that
+  the public API shows): commit 202b66b `Total tests: 25  Passed: 25`.
 - **Owner:** open `unity/` in Unity Hub, run Test Runner > EditMode > Run All, send the result and the
   Unity version.
 - **Next:** combat rules in C# (Loadout, gear levels, meds, hitscan zones, weapon spread), then the first
   Unity scene.
+
+## 2026-11-01 — Unity: the combat rules in C#
+
+- **Completed:** Combat.cs (input frames and their sanitizing, movement, the four weapons' data, the
+  weapon simulation with seeded spread and per-weapon recoil pattern, hitscan capsules for every stance,
+  pose history for lag compensation, armour in 3 levels, frag / smoke / stun grenades), Loadout.cs
+  (slots, switching, cooking, bandages, kits, syringes, pills and energy, backpacks, weight, kit
+  pack / unpack, drop / take), Wounds.ZoneOf; WowMath gained the C++ math (SplitMix64, FNV-1a, yaw
+  rotation). 47 more NUnit tests: combat_tests.cpp (42) and wounds_tests.cpp (5) ported. No rule had to
+  change to pass.
+- **Results:** GitHub Actions, commit d615647: `Total tests: 72  Passed: 72`.
+- **Not ported yet:** three save checks of wounds_heal_choice_and_save (they need LifeSave, which needs
+  Jobs, Escort and Living in C#).
+- **Next:** Loot, Drop, Match, AI rules in C#; then the first Unity scene (needs the owner's Unity).

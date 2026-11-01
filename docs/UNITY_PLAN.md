@@ -7,10 +7,10 @@ rules test bed. Unity 6 runs on the owner's Mac (macOS 11+, Intel x64, Metal AMD
 
 1. **Rules (done, first round)**: Balance, Character, Progression, Needs, Vitals, Wounds, Terrain, Wind
    ported from `unreal/Source/WorldOfWarriors/Rules` to plain C# (`unity/Assets/WorldOfWarriors/Rules`),
-   same numbers, NUnit tests (`Tests/EditMode/RulesTests.cs`). Not yet compiled: needs the owner's
-   Unity or the GitHub Actions run.
-2. **Combat rules**: Loadout (gear levels 1-3, syringes, pills, boost), Hitscan / zones, WeaponSim
-   (spread, recoil, bullet drop), loot tables. Port from core/net and the Unreal rules.
+   same numbers, NUnit tests (`Tests/EditMode/RulesTests.cs`); 25/25 pass in GitHub Actions.
+2. **Combat rules (done)**: Input, Movement, WeaponData / WeaponSim, Hitscan, PoseHistory, Armour,
+   grenades, Loadout, wound zones; 47 more tests, 72/72 pass. Still to come: ballistics (drop, drift),
+   loot tables.
 3. **Match rules**: drop, shrinking zone, extraction, squads.
 4. **AI rules**: patrol > investigate > combat > retreat > search; sight and hearing.
 5. **Data**: `unity/Assets/WorldOfWarriors/Data` generated from the same CSV and balance sources as
