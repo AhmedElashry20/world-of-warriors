@@ -1,0 +1,38 @@
+# Builds the Unreal project's engine-neutral C++ rules and runs their tests (unreal/RulesTests/run.sh:
+# g++ and clang strict, ASan + UBSan, the unity build). Also on an Apple-silicon macOS runner, the
+# owner's next machine (an M5 Pro), with Apple's clang. The totals are posted as annotations.
+name: unreal-rules
+on:
+  push:
+    paths: ["unreal/Source/WorldOfWarriors/Rules/**", "unreal/RulesTests/**", ".github/workflows/unreal-rules.yml"]
+  workflow_dispatch:
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: rules tests (g++, clang, sanitizers)
+        run: |
+          set -o pipefail
+          sh unreal/RulesTests/run.sh "$RUNNER_TEMP/rules" 2>&1 | tee rules.log
+      - name: annotate
+        if: always()
+        run: |
+          grep -E "FAIL|error:" rules.log | head -40 | while IFS= read -r l; do echo "::error title=rules::$l"; done || true
+          echo "::notice title=linux::$(grep -E 'tests, .* checks' rules.log | tr '\n' ' ')"
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: rules tests (Apple clang, strict)
+        run: |
+          set -o pipefail
+          H=unreal/RulesTests
+          clang++ -std=c++17 -Wall -Wextra -Wshadow -Wconversion -Wsign-conversion -Werror -O2 \
+            $H/*.cpp unreal/Source/WorldOfWarriors/Rules/*.cpp -o "$RUNNER_TEMP/rules" 2>&1 | tee rules.log
+          (cd $H && "$RUNNER_TEMP/rules") 2>&1 | tee -a rules.log
+      - name: annotate
+        if: always()
+        run: |
+          grep -E "FAIL|error:" rules.log | head -40 | while IFS= read -r l; do echo "::error title=rules::$l"; done || true
+          echo "::notice title=macos::$(grep -E 'tests, .* checks' rules.log | tr '\n' ' ') $(uname -m)"

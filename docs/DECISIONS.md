@@ -670,3 +670,15 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   asmdef `noEngineReferences`), the same numbers, with NUnit tests; plan in docs/UNITY_PLAN.md.
 - **Verification:** no C# compiler in Claude's sandbox; the tests run in Unity's Test Runner on the owner's
   Mac and in GitHub Actions (`.github/workflows/unity-rules.yml`, `dotnet test unity/RulesCi`).
+
+## 2026-11-01 — Unity dropped; Unreal Engine 5.7 on the M5 Pro (supersedes "Unity becomes the production client")
+
+- **The owner (13:00):** Unity is removed from his Mac; the next machine is an Apple-silicon M5 Pro, and
+  the game goes to **Unreal Engine 5.7** there ("STALKER 2 and CoD graphics"). The Godot game stays the
+  playable reference until Unreal catches up. Plan: docs/M5_PRO_PLAN.md (also the root DECISIONS.md the
+  owner's Mac wrote).
+- **Kept, not deleted:** the C# port in `unity/` (all rules, 224/224 NUnit tests in CI) stays as a
+  record and a third check of the numbers; no new work goes there. Its workflow keeps running.
+- **The Unreal C++ rules** (`unreal/Source/WorldOfWarriors/Rules`) are the port target again; a new
+  workflow (`.github/workflows/unreal-rules.yml`) builds and runs their tests on Linux and on an
+  Apple-silicon macOS runner with Apple clang, the toolchain of the owner's next (Apple-silicon) Mac.
