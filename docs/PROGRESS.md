@@ -8210,3 +8210,12 @@ Waiting on the owner:
   the sun behind, looking down, standing then crouched. Shot `docs/shots/own_shadow.png`.
 - **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`; movement `62 checks,
   0 failed`.
+
+## 2026-11-01 — Other soldiers sprint with the rifle across the chest
+
+- At a sprint a soldier held the rifle pointed ahead at the low ready, as walking. Now from 4.4 to
+  5.4 m/s (not aiming, not crouched or lying) the rifle comes across the chest, muzzle up and to the
+  left (port arms; Call of Duty's tactical sprint), eased in and out (SoldierModel PORT_ROT,
+  PORT_OFFSET). Shot `docs/shots/sprint_port_arms_before_after.png` (before above, after below; side
+  view at 6 m/s).
+- **Results:** unit `224 tests, 0 failed assertions`.

@@ -393,10 +393,28 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
 		_aim_pivot.rotation.y = twist
+		# Sprinting (and not aiming): the rifle carried across the chest, muzzle up and to the left
+		# (port arms, as soldiers run with it and as Call of Duty's tactical sprint), not pointed
+		# ahead at the low ready.
+		var dt := get_process_delta_time() if is_inside_tree() else 1.0 / 60.0
+		var want_port := smoothstep(SPRINT_PORT_FROM.x, SPRINT_PORT_FROM.y, speed) * (1.0 - ease(raised, -1.8)) * (0.0 if lying else 1.0) * (1.0 - crouch)
+		_port = move_toward(_port, want_port, dt * 3.5)
+		if _port > 0.0:
+			var k := ease(_port, -1.6)
+			_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, PORT_ROT.x, k)
+			_aim_pivot.rotation.y += PORT_ROT.y * k
+			_aim_pivot.position += PORT_OFFSET * k
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
-		_aim_pivot.rotation.z += -carry.x * BODY_ROLL
+		_aim_pivot.rotation.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
 
+
+## Port arms at a sprint: from what speed it comes in fully (m/s), the rifle's turn (pitch: muzzle
+## up; yaw: to the left across the chest; roll) and its shift (metres: in to the chest and up).
+const SPRINT_PORT_FROM := Vector2(4.4, 5.4)
+const PORT_ROT := Vector3(0.45, 0.75, -0.45)
+const PORT_OFFSET := Vector3(-0.06, -0.08, 0.1)
+var _port := 0.0
 
 ## The chest turned from the hips (radians, positive left), set by the body each frame: turning on
 ## the spot, the feet stay and the chest turns (TurnTwist).
