@@ -54,6 +54,9 @@ const LIMP_STRIDE := 1.6
 ## the ground about 21-38 s, from 15-18.)
 const CHUTE_FALL := 3.5
 const CHUTE_SPEED := 7.0
+## The view through a vault: down to the hands (radians) at its middle, and rolled to the side.
+const VAULT_HEAD_DOWN := 0.14
+const VAULT_HEAD_ROLL := 0.07
 ## Under the parachute with the stick forward (full) and back: coming down faster, and slower.
 const CHUTE_FALL_FAST := 7.0
 const CHUTE_FALL_SLOW := 2.4
@@ -506,9 +509,10 @@ func _vault_over(base: Vector3, fwd: Vector3, face: Vector3, ray: Callable) -> b
 		return false
 	vault_from = base
 	vault_to = over
-	vault_total = FpsMovement.VAULT_TIME
+	# (Longer than VAULT_TIME, so the third-person model shows it as a climb: hands on the edge.)
+	vault_total = FpsMovement.VAULT_OVER_TIME
 	vault_left = vault_total
-	vault_peak = 0.12
+	vault_peak = 0.15
 	vault_dive = false
 	velocity = Vector3.ZERO
 	return true
@@ -1053,6 +1057,12 @@ func _camera_feel(dt: float) -> Dictionary:
 	if hp < _cam_hp - 0.5 and alive:
 		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
 	_cam_hp = hp
+	# Over a wall or up onto it: the head goes down to the hands on the edge, then up and over,
+	# rolling to the side the legs swing to.
+	if vault_left > 0.0 and not vault_dive:
+		var vt := sin((1.0 - vault_left / maxf(vault_total, 0.01)) * PI)
+		step_pitch -= VAULT_HEAD_DOWN * vt
+		step_roll += VAULT_HEAD_ROLL * vt
 	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
 
 

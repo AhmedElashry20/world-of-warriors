@@ -8051,3 +8051,21 @@ Waiting on the owner:
 - **Results:** unit `216 tests, 0 failed assertions`; op 61, net 93, match 36, city 270, fire_mode
   11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   autoplay touch and keyboard PASS.
+
+## 2026-11-01 — Over a roof's parapet as a real vault; two net checks held still (falls hurt)
+
+- **The vault over a parapet** (owner: "the jump has no realism"): FpsMovement.VAULT_OVER_TIME 0.75 s
+  (was VAULT_TIME, 0.42 s; about PUBG's), so the third-person model shows it as a climb (hands on the
+  edge); in the eyes the head goes down to the hands and comes up rolled to the side the legs swing
+  (NetPlayer.VAULT_HEAD_DOWN 0.14 rad, VAULT_HEAD_ROLL 0.07, by sin of the vault's progress). City
+  check: riyadh, damascus, dubai each 0.75 s over the parapet and down to the ground.
+- **Net suite**: "aimed above by the drop it hits B" failed 2 runs of 3. Traced: B at another place
+  with health 0 when the shot was fired: just respawned and still falling, it was put on the lane
+  with its speed down and the landing killed it (falls hurt, 73674c6). The pickup check held A on the
+  pickup every step, its speed down growing the same way (failed once). Both now zero the velocity;
+  net 93/0 in 3 runs of 3.
+- **Hands on the weapons:** measured and handed to the other Claude (he owns viewmodel.gd now):
+  ~/Desktop/wow_hands_handover (patch, values, before/after pictures). Not committed here.
+- **Results:** unit `216 tests, 0 failed assertions`; op 61, net 93, match 36, city 273, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS.
