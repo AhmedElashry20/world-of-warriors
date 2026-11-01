@@ -366,6 +366,10 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# Reloading: the rifle comes down off the shoulder to the chest, where the hands can work on it.
 	if _arm == "reload":
 		raised *= 1.0 - RELOAD_LOWER * reload_down(_arm_amount)
+	# Shells one at a time: down for all of them (each shell's own cycle would bob it up and down).
+	var sdt := get_process_delta_time() if is_inside_tree() else 1.0 / 60.0
+	_shell_down = move_toward(_shell_down, 1.0 if _arm == "reload_shell" else 0.0, sdt * 4.0)
+	raised *= 1.0 - RELOAD_LOWER * ease(_shell_down, -1.6)
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
 	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
 	# no cheek on a stock, and the body square to the target, not bladed.
@@ -607,6 +611,10 @@ func _apply_action() -> void:
 	if _arm == "reload":
 		_reload_hands(_arm_amount)
 		return
+	if _shell_down > 0.0:
+		_shell_hands(_arm_amount if _arm == "reload_shell" else 1.0, ease(_shell_down, -1.6))
+		if _arm == "reload_shell":
+			return
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
@@ -635,6 +643,29 @@ func _apply_action() -> void:
 const RELOAD_POUCH := Vector3(-0.1, 1.02, -0.14)
 const RELOAD_WELL := Vector3(0.03, 1.2, -0.3)
 const RELOAD_TIP := 0.35
+## A shell at a time (a shotgun): the left hand from the loading port under the receiver down to the
+## shells on the belt and back up, each shell (`progress` 0..1 of one), the gun tipped over to show
+## the port; `weight` 0..1 how far into the loading it is (from the pump and back to it).
+const SHELL_PORT := Vector3(-0.03, -0.07, -0.12)
+const SHELL_BELT := Vector3(-0.12, 1.0, -0.1)
+var _shell_down := 0.0
+func _shell_hands(progress: float, weight: float) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
+	var port := _aim_pivot.transform * (_right_rest + SHELL_PORT)
+	var belt := SHELL_BELT - drop
+	var at: Vector3
+	if p < 0.45:
+		at = port.lerp(belt, smoothstep(0.0, 0.45, p))
+	elif p < 0.85:
+		at = belt.lerp(port, smoothstep(0.45, 0.85, p))
+	else:
+		at = port
+	var rest := _aim_pivot.transform * _left_rest
+	_aim_pivot.rotation.z = RELOAD_TIP * weight
+	_left_target.position = _aim_pivot.transform.affine_inverse() * rest.lerp(at, weight)
+
+
 ## A pistol's magazine well from the right hand on its grip (pivot space): just under the hand.
 const PISTOL_WELL := Vector3(-0.01, -0.1, 0.0)
 ## Reloading, the rifle tipped this much further muzzle-down (radians) at the chest.

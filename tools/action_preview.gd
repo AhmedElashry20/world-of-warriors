@@ -2,7 +2,7 @@ extends SceneTree
 ## A soldier (NIMR, armed) standing and making one of the arms' moves (SoldierModel.set_action:
 ## "heal", "cook", "throw", "climb"), seen from the front at an angle at four moments, half a
 ## second apart, as another player sees it:
-##   godot --path . --resolution 1280x480 --script res://tools/action_preview.gd -- <out.png> <action> [crouch] [pistol]
+##   godot --path . --resolution 1280x480 --script res://tools/action_preview.gd -- <out.png> <action> [crouch] [pistol] [shotgun]
 
 
 func _initialize() -> void:
@@ -37,6 +37,8 @@ func _run() -> void:
 	model.rotation.y = PI * 0.8
 	if args.has("pistol"):
 		model.set_weapon(1)
+	if args.has("shotgun"):
+		model.set_weapon(3)
 	var cam := Camera3D.new()
 	world.add_child(cam)
 	cam.current = true
@@ -51,7 +53,9 @@ func _run() -> void:
 		model.animate(0.0, 1.0 if crouched else 0.0, 0.0)
 		# (A reload's amount is how far into it: swept across the four shots, about 0.3, 0.6, 0.9
 		# and the end.)
-		model.set_action(action, clampf((t - 0.5) / 1.6, 0.0, 1.0) if action == "reload" else clampf(t * 3.0, 0.0, 1.0))
+		# (A shell at a time: one shell's cycle each 0.6 s, so the four frames catch it at different points.)
+		var amount := clampf((t - 0.5) / 1.6, 0.0, 1.0) if action == "reload" else (fmod(t, 0.6) / 0.6 if action == "reload_shell" else clampf(t * 3.0, 0.0, 1.0))
+		model.set_action(action, amount)
 		if t > 1.0 and fmod(t - 1.0, 0.5) < dt:
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())

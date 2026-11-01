@@ -1262,7 +1262,8 @@ func _arm_action() -> String:
 		# (A syringe and pills are seen as themselves: SoldierModel's "inject" and "pills".)
 		return {"syringe": "inject", "pills": "pills"}.get(loadout.heal_kind, "heal")
 	if weapon and weapon.is_reloading():
-		return "reload"
+		# A shell at a time (a shotgun): its own move, the gun kept down across the shells.
+		return "reload_shell" if weapon.data.reload_per_round else "reload"
 	return ""
 
 
@@ -1275,7 +1276,7 @@ func _arm_amount() -> float:
 			return clampf(loadout.cook * 6.0, 0.0, 1.0)
 		"throw":
 			return clampf(loadout.throw_left / Loadout.THROW_RECOVER * 1.5, 0.0, 1.0)
-		"reload":
+		"reload", "reload_shell":
 			# How far into it (its time left, of the weapon's reload time).
 			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
 		"heal", "inject", "pills":

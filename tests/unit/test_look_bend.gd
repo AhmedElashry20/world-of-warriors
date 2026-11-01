@@ -35,3 +35,10 @@ func test_others_reload_off_the_shoulder() -> void:
 	var want: Array[String] = []
 	want.assign(["in", "hand", "gone", "hand", "in"])
 	check(seen == want, "the magazine: in, out in the hand, stowed, a new one in the hand, in (%s)" % [seen])
+
+
+func test_a_shotgun_reload_is_its_own_move() -> void:
+	# (NetPlayer._arm_action: a weapon that loads a round at a time is "reload_shell".)
+	var w := WeaponSim.new(load("res://data/weapons/shotgun.tres"))
+	check(w.data.reload_per_round, "the shotgun loads a shell at a time")
+	check(SoldierModel.SHELL_BELT.y < 1.2 and SoldierModel.SHELL_PORT.y < 0.0, "the hand goes down to the belt and to the port under the receiver")

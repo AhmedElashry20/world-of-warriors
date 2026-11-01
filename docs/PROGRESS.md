@@ -8464,3 +8464,17 @@ Waiting on the owner:
   left there; not an outlier.
 - DMR hands (`hands_preview.gd dmr`): the left arm is at its reach limit (0.55 m of 0.58 m); the hand
   is on the forend under the scope, the right on the wrist of the stock. No change.
+
+## 2026-11-02 — Third person: the shotgun loaded a shell at a time
+
+- Another player's shotgun reload was drawn as a rifle's magazine change, and since the shotgun's reload
+  is one cycle per shell (`WeaponSim`: `reload_time` 0.5 s each), the gun went down and back up to the
+  shoulder for every shell. Now a weapon that loads a round at a time shows `"reload_shell"`
+  (`NetPlayer._arm_action`): the gun comes down and is tipped over once for all the shells
+  (`_shell_down`, eased in and out), and for each shell the left hand goes from the loading port under
+  the receiver down to the shells on the belt and back up (`_shell_hands`, `SHELL_PORT`, `SHELL_BELT`).
+- `action_preview.gd` gained `shotgun` and the `reload_shell` action (a shell every 0.6 s, so the
+  frames catch it at different points). `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `237 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_shotgun_shells_before_after.png` (the "before" row is the rifle move the shotgun
+  used, swept once; in play it repeated per shell).
