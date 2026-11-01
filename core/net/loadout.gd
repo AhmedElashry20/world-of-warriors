@@ -94,6 +94,8 @@ var heal_left := 0.0
 var heal_kind := ""
 ## The player's health now (set by its body before each step) and what heals it: on_heal.call(hp).
 var hp_now := 100.0
+## The body's leg is hurt (set by its body before each step, as hp_now).
+var limb_hurt := false
 var on_heal := Callable()
 ## The grenade cooking is a smoke.
 var cook_smoke := false
@@ -156,10 +158,13 @@ static func use_time(kind: String) -> float:
 
 
 ## What HEAL would use now ("syringe", "kit", "bandage" or "" for nothing: not hurt enough, none
-## carried). A syringe first: it brings the most back.
+## carried). A syringe first: it brings the most back. A hurt leg (limb_hurt) takes a kit, even at
+## full health: the kit mends it (Wow::Loadout::HealChoice's bLimbHurt).
 func heal_choice() -> String:
 	if syringes > 0 and hp_now < SYRINGE_TO:
 		return "syringe"
+	if limb_hurt and kits > 0:
+		return "kit"
 	if hp_now >= HEAL_CAP:
 		return ""
 	if kits > 0 and hp_now < HEAL_CAP - HEAL_BANDAGE:

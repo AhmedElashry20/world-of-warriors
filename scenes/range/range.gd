@@ -1413,10 +1413,17 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	# A hard landing hurts (a jump off a roof): the circle's way, past any armour, its own name
 	# in the kill feed.
 	if p.alive and p.landed_at > 0.0 and not p.chute:
-		var hurt: float = (p.cfg if p.cfg else cfg).fall_damage(p.landed_at)
+		var pc: BalanceConfig = p.cfg if p.cfg else cfg
+		var hurt: float = pc.fall_damage(p.landed_at)
+		# Landing harder still breaks a leg (Wow::Wounds::Fall).
+		if p.landed_at > pc.fall_fracture_speed:
+			p.leg_wound = true
 		if hurt > 0.0:
 			_damage(ZONE_KILLER, null, p, hurt, false, "fall", true)
 			_rpc_hard_landing.rpc(p.peer_id, hurt)
+	# A first-aid kit used mends the leg.
+	if String(res.get("healed", "")) == "kit":
+		p.leg_wound = false
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
 		# A weapon in reach first, else a door.
@@ -1687,6 +1694,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			if v.armor <= 0.0:
 				v.armor_level = 0
 	v.hp = maxf(v.hp - dmg, 0.0)
+	# A hard hit in the leg from a weapon hurts it (a limp until a kit mends it: Wow::Wounds's LimbFrom).
+	if legs and attacker_id != ZONE_KILLER and dmg >= (v.cfg.limb_from if v.cfg else cfg.limb_from):
+		v.leg_wound = true
 	if _bots.has(v.peer_id) and attacker:
 		# A bot that is hit knows where it came from (and may turn to it from another fight).
 		_bots[v.peer_id].was_hit(attacker.global_position, attacker)

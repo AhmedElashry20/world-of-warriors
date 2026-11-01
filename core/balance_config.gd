@@ -83,6 +83,12 @@ extends Resource
 ## past it: a drop from a first floor's roof (about 6 m) some 34, from a second's (9 m) some 64.
 @export var fall_safe_speed: float = 8.0
 @export var fall_damage_per_mps: float = 12.0
+## A broken or hurt leg (Wow::Wounds, the same numbers): a landing faster than this breaks it; a
+## bullet in the leg this hard hurts it; with it the body goes at wound_leg_speed of its pace (a
+## limp) until a first-aid kit mends it.
+@export var fall_fracture_speed: float = 10.0
+@export var limb_from: float = 15.0
+@export var wound_leg_speed: float = 0.8
 
 
 ## The health a landing at `impact_speed` m/s down costs.

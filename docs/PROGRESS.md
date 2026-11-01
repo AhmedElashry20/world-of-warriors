@@ -7826,3 +7826,17 @@ Waiting on the owner:
   - unit test_rules.test_fall_damage;
   - net `_fall_checks`: a 2 m drop costs nothing; a 10 m drop lands at 14.0 m/s and costs 72.6, past the vest; the player's own client sees it.
 - Results: unit `207 tests, 0 failed assertions`; net `81 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — A hurt leg: limp until a first-aid kit mends it (test bed)
+
+- Done:
+  - NetPlayer.leg_wound (snapshot) and limping();
+  - BalanceConfig.fall_fracture_speed, limb_from, wound_leg_speed;
+  - Loadout.limb_hurt in heal_choice;
+  - the server breaks the leg on a hard landing or a hard leg hit, and mends it when a kit is used;
+  - the HUD note `hud.leg_wound` (en + ar, already in the strings).
+- Tests:
+  - unit test_kit_for_a_hurt_leg;
+  - net: "landing at 14 m/s breaks the leg", "A knows its leg is hurt".
+  - `--wow-med-shots`: med_leg.png shows the note; then `healing with kit` and `after the kit: leg hurt false`.
+- Results: unit `208 tests, 0 failed assertions`; net `83 checks, 0 failed`; op `61 checks, 0 failed`.

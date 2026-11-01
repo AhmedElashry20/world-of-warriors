@@ -597,3 +597,16 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - Everyone hears a heavy thud; the one who fell feels a jolt.
 - The parachute's landings are slow and never reach the safe speed.
 - The Unreal rules also break a leg past FallFractureSpeed. The test bed has no limb wounds yet, so that part is Unreal's only.
+
+## 2026-11-01 — A hurt leg in the test bed (Wow::Wounds's leg, the same numbers)
+
+- **What hurts a leg:**
+  - landing faster than 10 m/s (about a 5 m drop: BalanceConfig.fall_fracture_speed, the Unreal rules' FallFractureSpeed);
+  - a weapon's hit in the leg of 15 or more (limb_from, LimbFrom).
+- **What it does:** a limp at 80% of the pace (wound_leg_speed, WoundLegSpeed), with the limping camera and body the badly hurt already had. A red note above the weapon bar says a first-aid kit mends it.
+- **The mend:**
+  - HEAL takes a kit for it even at full health, as the Unreal rules' HealChoice does with bLimbHurt;
+  - the kit used mends the leg;
+  - a respawn clears it.
+- **Where it lives:** the server owns it, and it travels in the snapshot.
+- **Left out:** no bleeding and no arm wounds in the test bed yet; the Unreal rules have them.

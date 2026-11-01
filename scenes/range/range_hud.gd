@@ -70,6 +70,8 @@ var _vignette: ShaderMaterial
 var _outside_t := 0.0
 var _pulse := 0.0
 var _prompt: Label
+## The hurt leg's note.
+var _wound: Label
 var _breath: Label  # (through a scope: how to steady it, steadied, out of breath)
 ## A real city district: its name shown for a while when it first appears, and the map data's
 ## credits in the pause panel (the data's licence asks for them where the map is seen).
@@ -249,6 +251,18 @@ func _ready() -> void:
 	_breath.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_breath.add_theme_constant_override("outline_size", 5)
 	root.add_child(_breath)
+	# A hurt leg: what it is and what mends it, over the weapon bar, in red.
+	_wound = UIKit.label("hud.leg_wound", &"Caption")
+	_wound.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wound.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_wound.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_wound.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_wound.offset_bottom = -178
+	_wound.add_theme_color_override("font_color", Color(1.0, 0.5, 0.42))
+	_wound.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_wound.add_theme_constant_override("outline_size", 5)
+	_wound.visible = false
+	root.add_child(_wound)
 	# PUBG's "nearby" list on the phone: tap what to take.
 	var nearby := HudNearby.new()
 	nearby.session = session
@@ -466,6 +480,7 @@ func _process(dt: float) -> void:
 	_breath.visible = scoped and not session.touch
 	_breath.text = {"": tr("range.breath_hint"), "hold": tr("range.breath_hold"), "gasp": tr("range.breath_gasp")}.get(breath, "")
 	_breath.modulate = Color(1.0, 0.55, 0.45) if breath == "gasp" else Color.WHITE
+	_wound.visible = aimed != null and aimed.alive and aimed.leg_wound and not scoped
 	_hint_t += dt
 	_place_hint()
 	_hint.modulate.a = clampf((HINT_TIME - _hint_t) / HINT_FADE, 0.0, 1.0) * (1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0))

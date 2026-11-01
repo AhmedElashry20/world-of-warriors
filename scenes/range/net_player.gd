@@ -126,6 +126,9 @@ var helmet := 0.0
 ## Their levels (1..GEAR_LEVELS; 0: none worn).
 var armor_level := 0
 var helmet_level := 0
+## A hurt or broken leg (a hard landing, a bullet in the leg): a limp, slower (BalanceConfig.
+## wound_leg_speed), until a first-aid kit mends it. The server's; sent in the snapshot.
+var leg_wound := false
 ## The speed (m/s down) it landed at in the last simulated step, 0 when it did not land (the server
 ## reads it for a fall's damage).
 var landed_at := 0.0
@@ -312,6 +315,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	pitch = input.pitch
 	# (Healing reads the health, and raises it when a bandage or kit is done.)
 	loadout.hp_now = hp
+	loadout.limb_hurt = leg_wound and alive
 	if not loadout.on_heal.is_valid():
 		loadout.on_heal = func(to: float) -> void: hp = maxf(hp, to)
 	# The pills' energy gives a little health back as it runs down.
@@ -391,6 +395,9 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
 		# Injured (CLAUDE.md: below injury_health_fraction of full health): injury_speed_penalty slower.
 		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
+		# A hurt leg: a limp, slower (the Unreal rules' WoundLegSpeed).
+		if leg_wound:
+			hurt *= cfg.wound_leg_speed
 		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
@@ -552,7 +559,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -573,6 +580,7 @@ func set_state(s: Array) -> void:
 	helmet = gear[1]
 	armor_level = int(gear[2]) if gear.size() > 3 else 0
 	helmet_level = int(gear[3]) if gear.size() > 3 else 0
+	leg_wound = gear.size() > 4 and int(gear[4]) == 1
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
 	freefall = s[S_CHUTE] == 3
@@ -601,6 +609,11 @@ static func heal_slow(cfg: BalanceConfig, healing: bool) -> float:
 ## Below the injury share of full health (BalanceConfig.injury_health_fraction, 30%).
 func injured() -> bool:
 	return alive and hp < MAX_HP * cfg.injury_health_fraction
+
+
+## Walks with a limp: badly hurt (injured) or with a hurt leg.
+func limping() -> bool:
+	return injured() or (alive and leg_wound)
 
 
 ## Starts a tactical sprint (asked for while sprinting, rested), runs it down, and rests after it
@@ -724,6 +737,7 @@ func respawn(at: Vector3) -> void:
 	helmet = 0.0
 	armor_level = 0
 	helmet_level = 0
+	leg_wound = false
 	chute = false
 	freefall = false
 	in_plane = false
@@ -810,7 +824,7 @@ func _process(dt: float) -> void:
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.
-		if injured() and not riding and lie < 0.1 and _speed > 0.3:
+		if limping() and not riding and lie < 0.1 and _speed > 0.3:
 			_limp_t += _speed * dt * TAU / LIMP_STRIDE
 			var hurt_step := maxf(sin(_limp_t), 0.0) * clampf(_speed / maxf(cfg.run_speed, 0.1), 0.3, 1.2)
 			_visual.position.y -= hurt_step * LIMP_BODY_DIP
@@ -904,7 +918,7 @@ func _camera_feel(dt: float) -> Dictionary:
 	var step_roll := cos(_bob_t) * amp * 0.12
 	# Injured: a limp, the head dropping on the hurt leg's step and leaning to it (LIMP_DIP, LIMP_ROLL
 	# at a run, by the speed as the bob).
-	if injured() and grounded and flat > 0.3:
+	if limping() and grounded and flat > 0.3:
 		var hurt_step := maxf(cos(_bob_t), 0.0)
 		var k := clampf(flat / maxf(cfg.run_speed, 0.1), 0.0, 1.2)
 		offset.y -= hurt_step * LIMP_DIP * k

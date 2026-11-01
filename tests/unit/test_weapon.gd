@@ -717,3 +717,16 @@ func test_leg_hits() -> void:
 	check_near(r.damage_at(10.0, false, true), r.damage_at(10.0, false) * r.leg_multiplier, "a leg hit does the leg share")
 	check(r.leg_multiplier < 1.0 and r.leg_multiplier >= 0.6, "less than a body hit (%.2f)" % r.leg_multiplier)
 	check_near(r.damage_at(10.0, true, true), r.damage_at(10.0, true), "a headshot is a headshot")
+
+
+## A hurt leg takes a first-aid kit, even at full health (the kit mends it: Wow::Loadout's
+## bLimbHurt); none carried: nothing.
+func test_kit_for_a_hurt_leg() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.hp_now = 100.0
+	l.limb_hurt = true
+	check_eq(l.heal_choice(), "", "no kit: nothing to mend it with")
+	l.kits = 1
+	check_eq(l.heal_choice(), "kit", "a kit, at full health")
+	l.limb_hurt = false
+	check_eq(l.heal_choice(), "", "the leg mended, full health: nothing")

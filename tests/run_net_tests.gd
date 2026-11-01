@@ -153,6 +153,11 @@ func _fall_checks() -> void:
 	check(hits[0] > 12.0 and absf((full - sa.hp) - want) < 0.5 and sa.armor == 100.0, "a 10 m drop hurts by the landing's speed, past the vest (%.0f left, vest %.0f)" % [sa.hp, sa.armor])
 	var seen := await _wait_until(func() -> bool: return absf(float(_a.local_player.hp) - sa.hp) < 0.5, 2.0)
 	check(seen, "A sees its own health go down")
+	# Past 10 m/s the leg breaks (Wow::Wounds::Fall): a limp, slower, until a kit mends it.
+	check(sa.leg_wound and sa.limping(), "landing at 14 m/s breaks the leg")
+	var leg_seen := await _wait_until(func() -> bool: return bool(_a.local_player.leg_wound), 2.0)
+	check(leg_seen, "A knows its leg is hurt (the note on its screen)")
+	sa.leg_wound = false
 	sa.hp = full
 	sa.armor = 0.0
 
