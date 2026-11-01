@@ -489,6 +489,7 @@ func _ready() -> void:
 	if not is_server_only():
 		_fx = RangeFx.new()
 		add_child(_fx)
+		_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
 		var amb := Ambience.new()
 		amb.session = self
 		add_child(amb)
@@ -4010,7 +4011,7 @@ func _local_effects(res: Dictionary) -> void:
 					surface = RangeFx.Surface.CONCRETE
 					normal = -dir
 		var vm := local_player.viewmodel
-		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal)
+		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal, local_player.peer_id)
 		if shot_i % per != 0:
 			continue
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
@@ -4052,7 +4053,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 		var closest := origin + seg * t
 		if t > 0.05 and t < 0.999 and closest.distance_to(eye) < 2.5:
 			_fx.play_3d("crack_%d" % (randi() % 3 + 1), closest, 0.0, 0.08)
-	_fx.shot(muzzle, end, surface, normal)
+	_fx.shot(muzzle, end, surface, normal, shooter)
 	if loud:
 		_fx.muzzle_flash(muzzle, (end - origin).normalized())
 		var data := weapon_datas[clampi(slot, 0, weapon_datas.size() - 1)]
@@ -4474,6 +4475,9 @@ func _build_world() -> void:
 		_build_range()
 	if not is_server_only():
 		_build_lighting()
+		# Tracers and muzzle light by how dark it is.
+		if _fx:
+			_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
 		# A city at night: its lamps and some windows lit.
 		if map is CityMap:
 			(map as CityMap).set_night(time_of_day == "night")

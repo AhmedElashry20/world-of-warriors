@@ -7742,3 +7742,22 @@ Not done:
 Next:
 - The owner's 4.27 build log, when it comes.
 - Tracers and muzzle light (round 13, put off).
+
+## 2026-11-01 (round 15) — Tracer rounds and muzzle light at night (test bed)
+
+Completed:
+- Tracer rounds, one in four, red-orange with a glow, plainest at night. Ball rounds show a faint streak by day and none at night (DECISIONS).
+- Streaks are kept at least about a pixel wide at range.
+- The muzzle's light on the ground and the flash grow at night.
+- The darkness is set from the time of day when the session starts. Before, it was set only after the world was built, so it was always 0.
+
+Files:
+- scenes/range/range_fx.gd and scenes/range/range.gd (shots carry the shooter's id)
+- tests/unit/test_audio.gd (test_tracer_rounds)
+- tools/tracer_shot.gd (`--wow-tracer-shots=<dir>`; slows the game 20x while it fires, since this machine draws about a frame a second and a tracer crosses the range between two frames)
+- autoload/game_state.gd
+
+Results:
+- Godot unit: `206 tests, 0 failed assertions`.
+- Tracer shot at night: `TRACER darkness 1.00; eye: tracer=3 ball=0 muzzle_light=8; side: tracer=3 ball=0`. The side picture shows two red-orange tracer streaks across the range.
+- Net: `78 checks, 0 failed`. Op: `61 checks, 0 failed`.

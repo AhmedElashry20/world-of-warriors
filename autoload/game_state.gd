@@ -314,6 +314,10 @@ func _ready() -> void:
 			var ssp: Node = load("res://tools/shot_sound_probe.gd").new()
 			ssp.name = "ShotSoundProbe"
 			add_child.call_deferred(ssp)
+		if cli.has("tracer-shots"):
+			var trs: Node = load("res://tools/tracer_shot.gd").new()
+			trs.name = "TracerShot"
+			add_child.call_deferred(trs)
 		if cli.has("med-shots"):
 			var med: Node = load("res://tools/med_shot.gd").new()
 			med.name = "MedShot"

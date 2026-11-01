@@ -131,3 +131,17 @@ func test_gunshot_echo() -> void:
 	check(not RangeFx.echoes(1.0, 0.0), "inside: none (the reverb)")
 	check(not RangeFx.echoes(0.0, RangeFx.FAR_SHOT + 1.0), "a far shot: none")
 	check(RangeFx.ECHO_DB < -10.0 and RangeFx.ECHO_DELAY.x >= 0.25, "quieter and late enough to be heard apart")
+
+
+## Tracer rounds (the owner's night clip): one round in four of each shooter's, starting with the
+## first; bright day and night; the ball rounds' faint streak gone at night.
+func test_tracer_rounds() -> void:
+	var tracers := []
+	for n in range(1, 13):
+		if RangeFx.is_tracer_round(n):
+			tracers.append(n)
+	check_eq(tracers, [1, 5, 9], "one in four, the first among them")
+	check(not RangeFx.is_tracer_round(0), "no round: none")
+	check(RangeFx.streak_alpha(true, 1.0) >= RangeFx.streak_alpha(true, 0.0) and RangeFx.streak_alpha(true, 0.0) > 0.5, "a tracer burns bright, brightest at night")
+	check(RangeFx.streak_alpha(false, 0.0) > 0.0 and RangeFx.streak_alpha(false, 1.0) == 0.0, "a ball round: a faint streak by day, none at night")
+	check(RangeFx.DARKNESS["night"] == 1.0 and RangeFx.DARKNESS["noon"] == 0.0, "night dark, noon not")

@@ -574,3 +574,14 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - A shot in the open comes back 0.3-0.55 s later, 15 dB quieter: the far recording, slightly lower, off the hills and walls.
   - Indoors there is no echo; the room's reverb does it. A far shot gets none either, since its recording carries its own tail.
   - The echo plays on a voice of its own, so a burst's echoes run together as one rolling tail and never cut off the shots.
+
+## 2026-11-01 — Tracer rounds and the muzzle's light at night (round 15)
+
+- From the owner's night clip (bright red-orange streaks in the dark).
+- **Tracers:** one round in four of each shooter's is a tracer, starting with the first (a magazine loaded 1:4).
+  - It burns red-orange with a hot core and a soft glow, 4 m long, at the bullet's speed.
+  - The other rounds leave only a faint streak by day, to show where a shot went, and nothing at night, like real ball rounds.
+  - Every streak is kept at least about a pixel wide however far off.
+- **Muzzle light at night:** the flash's light on the ground spreads 1.8 times as wide and fully bright. The flash seen from other players' guns is 1.6 times bigger. Still no real light: one stalls this GPU.
+- **How dark:** each time of day has a darkness (RangeFx.DARKNESS: night 1, sunset 0.45, morning 0.1, noon 0), set by the session.
+- **Presentation only:** no rule changes, so nothing to port to the Unreal rules. In Unreal, tracers belong to Niagara (WowFxSubsystem), with a real light on the muzzle.
