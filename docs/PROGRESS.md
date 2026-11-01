@@ -8300,3 +8300,12 @@ Waiting on the owner:
   at the cheek; the head now leans to it but they do not meet. Next round: the aimed rifle in the shoulder.
 - Evidence: unit `232 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/cheek_weld_before_after.png`.
+
+## 2026-11-01 — Third person: the aimed rifle in the shoulder
+
+- Measured (`aim_pitch_preview.gd measure`, model space): head bone 1.59 m, right shoulder joint 1.42 m;
+  the aimed rifle's top (the sight) at 1.47 m and its bore about 1.36 m, so the sight sat a hand's width
+  under the eye. Now raised to aim (`SoldierModel.SHOULDERED`) it comes up 0.11 m, 0.03 m in and back,
+  meeting the head's cheek dip; none lying down, less sliding. The low ready is unchanged.
+- Evidence: unit `232 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/rifle_shouldered_before_after.png` (side view; both rows have the head turn).

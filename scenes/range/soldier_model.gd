@@ -59,6 +59,11 @@ const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
 ## stock rose out through the back).
 const LOW_READY := 0.42
 const SHOULDER := Vector3(0.13, 1.35, 0.1)
+## Raised to aim, the rifle comes up into the shoulder pocket with its sight under the eye (it was
+## held out at chest height, the sight a hand's width below the eye, the head looking over it):
+## up, a little in towards the middle and back (model space, metres), with the head's cheek dip
+## meeting it (head_turn).
+const SHOULDERED := Vector3(-0.03, 0.11, 0.03)
 ## Pistol held out at eye level in both hands (model space); the hands relative to it.
 const PISTOL_CENTRE := Vector3(0.05, 1.47, -0.5)
 const PISTOL_RIGHT_HAND := Vector3(0.02, -0.07, 0.11)
@@ -395,6 +400,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# The chest's bend carries the shoulder (and the rifle at it) forward looking down, back up.
 		var below := Vector3(0.0, BEND_BELOW, 0.0)
 		_aim_pivot.position += Basis(Vector3.RIGHT, _bend) * below - below
+		_aim_pivot.position += SHOULDERED * ease(raised, -1.8) * (0.0 if lying else 1.0) * (1.0 - slide)
 		var carry := _body_carry(0.0 if lying else 1.0)
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).

@@ -51,6 +51,27 @@ func _run() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())
+		if args.has("measure"):
+			var sk := model.skeleton
+			for bn in ["Bip01 Head", "Bip01 R UpperArm", "Bip01 R Clavicle", "Bip01 Neck"]:
+				var bi := sk.find_bone(bn)
+				if bi >= 0:
+					print("    %s at %s" % [bn, model.to_local(sk.global_transform * sk.get_bone_global_pose(bi).origin)])
+			var ab := AABB()
+			var first := true
+			for mi in model._rifle.find_children("*", "MeshInstance3D", true, false):
+				var m := mi as MeshInstance3D
+				if not m.is_visible_in_tree():
+					continue
+				var bb := m.get_aabb()
+				for k in 8:
+					var c := model.to_local(m.global_transform * bb.get_endpoint(k))
+					if first:
+						ab = AABB(c, Vector3.ZERO)
+						first = false
+					else:
+						ab = ab.expand(c)
+			print("    rifle box (model space) from %s to %s" % [ab.position, ab.end])
 		print("  pitch %+.1f  spine bend %+.2f rad  head %s  muzzle y %.3f" % [p, model._bend, model._head, model.muzzle_global().y])
 	var w := shots[0].get_width() / 3
 	var h := shots[0].get_height()
