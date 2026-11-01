@@ -635,6 +635,8 @@ func _apply_action() -> void:
 const RELOAD_POUCH := Vector3(-0.1, 1.02, -0.14)
 const RELOAD_WELL := Vector3(0.03, 1.2, -0.3)
 const RELOAD_TIP := 0.35
+## A pistol's magazine well from the right hand on its grip (pivot space): just under the hand.
+const PISTOL_WELL := Vector3(-0.01, -0.1, 0.0)
 ## Reloading, the rifle tipped this much further muzzle-down (radians) at the chest.
 const RELOAD_DIP := 0.05
 ## How much of the way down to the low ready the rifle comes for a reload (all the way, it pointed at
@@ -671,13 +673,18 @@ func _reload_hands(progress: float) -> void:
 	var p := clampf(progress, 0.0, 1.0)
 	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
 	var rest := _aim_pivot.transform * _left_rest
+	# The magazine well: under the rifle's receiver; a pistol's is the foot of its grip, under the
+	# right hand (it was the rifle's, out in the air ahead of the pistol).
+	var well := RELOAD_WELL - drop
+	if _slot == 1:
+		well = _aim_pivot.transform * (_right_rest + PISTOL_WELL)
 	var at: Vector3
 	if p < 0.35:
 		at = rest.lerp(RELOAD_POUCH - drop, smoothstep(0.0, 0.35, p))
 	elif p < 0.65:
-		at = (RELOAD_POUCH - drop).lerp(RELOAD_WELL - drop, smoothstep(0.35, 0.65, p))
+		at = (RELOAD_POUCH - drop).lerp(well, smoothstep(0.35, 0.65, p))
 	else:
-		at = (RELOAD_WELL - drop).lerp(rest, smoothstep(0.65, 1.0, p))
+		at = well.lerp(rest, smoothstep(0.65, 1.0, p))
 	_aim_pivot.rotation.z = sin(p * PI) * RELOAD_TIP
 	_aim_pivot.rotation.x -= RELOAD_DIP * reload_down(p)
 	_left_target.position = _aim_pivot.transform.affine_inverse() * at

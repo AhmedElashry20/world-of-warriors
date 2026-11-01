@@ -8415,3 +8415,15 @@ Waiting on the owner:
   (`reload_mag`: in → hand → gone → hand → in), then the rifle goes back up.
 - Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_reload_before_after.png`.
+
+## 2026-11-02 — Third person: the arms' moves checked; the pistol reload to the grip
+
+- Checked heal, cook, throw and climb with the shouldered rifle (`action_preview.gd` each). Heal and
+  climb put the rifle out of the way as before; in the cook and throw frames the right hand behind
+  the head is hidden by the head from this camera, its target confirmed at (0.24, 1.72, 0.24) m. No
+  change.
+- The pistol reload (`action_preview.gd reload pistol`, new `pistol` option): the new magazine was
+  taken up to the rifle's magazine well, in the air ahead of the pistol. Now it goes to the foot of the
+  pistol's grip, under the right hand (`PISTOL_WELL`).
+- Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_pistol_reload_before_after.png` (the difference is in the third frame).
