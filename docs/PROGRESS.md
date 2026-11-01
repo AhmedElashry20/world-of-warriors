@@ -8121,3 +8121,27 @@ Waiting on the owner:
   gloves now. Shot `docs/shots/fp_gloves_full_before_after.png` (before left, after right).
 - **For Unreal on the new Mac, free:** MetaHuman hands and the engine's first-person template arms
   and animations (and Epic's free Game Animation Sample) instead of bought packs.
+
+## 2026-11-02 — The Arab world map (all 22 countries, 4,167 cities and towns, the main roads)
+
+- The owner: "build the whole Arab world's map, complete, with all its cities" (Arab countries only,
+  no download). See docs/WORLD_MAP.md.
+- **Pipeline** (out of his 17 Geofabrik extracts):
+  - tools/maps/world_extract.py: borders, places, roads with ramps, coastline;
+  - world_merge.py: copies of a way from two files put together by point index; rings joined;
+    places put in their country;
+  - world_raster.py: the land cut back to the coast; neighbours in different colours.
+- **Game side:**
+  - core/world/arab_world.gd (ArabWorld): the road graph, distance, route_points, travel_minutes
+    from 5 to 15;
+  - scenes/world/world_map_view.gd (WorldMapView, Node2D layers);
+  - tools/world_map_shot.gd.
+- **Measured:**
+  - Riyadh-Jeddah 921 km through Taif (1,248 km round by Medina before the ramps);
+  - Cairo-Alexandria 216, Amman-Damascus 201, Cairo-Khartoum 1,975 km;
+  - land areas within a few per cent for most countries (the differences are OSM's own borders,
+    listed in WORLD_MAP.md).
+- **Pictures:** docs/shots/world_map_{all,gulf,egypt_levant,maghreb}.png.
+- **Results:** unit `225 tests, 0 failed assertions` (test_arab_world: 4 tests); op 61, net 93,
+  match 36, city 273, fire_mode 11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9,
+  cp 11, story 24, each 0 failed; autoplay touch and keyboard PASS.

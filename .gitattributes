@@ -18,3 +18,5 @@ assets/models/**/*.bin filter=lfs diff=lfs merge=lfs -text
 # Unreal Engine 5 (unreal/, 2026-10-30): assets and maps are binary, always through LFS.
 *.uasset filter=lfs diff=lfs merge=lfs -text
 *.umap filter=lfs diff=lfs merge=lfs -text
+# The Arab world map (tools/maps/world_merge.py, 2026-11-02): 17 MB of borders, places and roads.
+data/world/*.json filter=lfs diff=lfs merge=lfs -text
