@@ -382,11 +382,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_head = head_turn(pitch, ease(raised, -1.8) if long_gun else 0.0, lying_now or not bend_with_look or not armed)
 	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
 	_blade = (BLADE if long_gun else 0.0) * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
-	# Crouch-walking aimed: the crouch walk's clip hunches the back right over, and with the rifle
+	# Crouched aimed (still or walking): the crouch clips hunch the back right over, and with the rifle
 	# held level the head went down under it, the eyes on the ground. A rifleman's crouched walk keeps
 	# the back straighter and the head up behind the sight.
 	if bend_with_look and armed and not lying_now:
-		var hunch := crouch * smoothstep(0.15, 0.6, speed) * _raised_seen
+		var hunch := crouch * _raised_seen
 		_bend += CROUCH_UPRIGHT * hunch
 		_head.x += CROUCH_HEAD_UP * hunch
 	_apply_twist()

@@ -8544,3 +8544,12 @@ Waiting on the owner:
   its weight.
 - Evidence: unit `241 tests, 0 failed assertions`. Trace before: 0.00 cm throughout; after: −0.75 cm
   at once, back to 0 by the 13th frame (60 fps). Chart `docs/shots/fp_draw_settle.png`.
+
+## 2026-11-02 — Third person: crouched and aimed standing still, back straighter
+
+- Checked the crouched aim standing still (`aim_pitch_preview.gd` gained `crouch`): the crouch idle clip
+  hunches the back over as much as the crouch walk does, and the head went down under the rifle, the
+  face hidden. The aimed crouch straightening (`CROUCH_UPRIGHT`, `CROUCH_HEAD_UP`) now applies crouched
+  whether moving or still (it was only from a walking pace up).
+- Evidence: unit `241 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/crouch_aim_still_before_after.png`.
