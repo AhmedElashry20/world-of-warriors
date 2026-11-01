@@ -128,6 +128,34 @@ namespace Wow
             }
         }
 
+        // C's atoi: leading white space, a sign, then the digits; 0 when there are none (saved files).
+        public static int Atoi(string s)
+        {
+            if (s == null)
+            {
+                return 0;
+            }
+            int i = 0;
+            while (i < s.Length && (s[i] == ' ' || (s[i] >= '\t' && s[i] <= '\r')))
+            {
+                ++i;
+            }
+            bool negative = false;
+            if (i < s.Length && (s[i] == '+' || s[i] == '-'))
+            {
+                negative = s[i] == '-';
+                ++i;
+            }
+            long v = 0;
+            while (i < s.Length && s[i] >= '0' && s[i] <= '9')
+            {
+                v = Math.Min(v * 10 + (s[i] - '0'), 1L << 32);
+                ++i;
+            }
+            v = negative ? -v : v;
+            return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, v));
+        }
+
         public static ulong HashString(string s)
         {
             unchecked
