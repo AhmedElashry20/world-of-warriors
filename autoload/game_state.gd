@@ -254,6 +254,10 @@ func _ready() -> void:
 			var loot: Node = load("res://tools/loot_shot.gd").new()
 			loot.name = "LootShot"
 			add_child.call_deferred(loot)
+		if cli.has("shadow-shot"):
+			var sh: Node = load("res://tools/shadow_shot.gd").new()
+			sh.name = "ShadowShot"
+			add_child.call_deferred(sh)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

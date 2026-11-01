@@ -1,0 +1,71 @@
+extends TestCase
+## A body aiming up or down bends at the spine too (SoldierModel.look_bend), not only at the arms.
+
+
+func test_the_spine_takes_part_of_the_look() -> void:
+	check_near(SoldierModel.look_bend(0.0, false, 0.0), 0.0, "level: upright")
+	var up := SoldierModel.look_bend(0.6, false, 0.0)
+	var down := SoldierModel.look_bend(-0.6, false, 0.0)
+	check(up > 0.1 and up < 0.6, "aiming up: leans back, by part of the look (%.2f of 0.6)" % up)
+	check_near(down, -up, "aiming down: forward as much")
+	check_near(SoldierModel.look_bend(1.5, false, 0.0), SoldierModel.BEND_MAX, "straight up: within what a back bends")
+	check_near(SoldierModel.look_bend(0.6, true, 0.0), 0.0, "lying down: the body does not bend")
+	check(absf(SoldierModel.look_bend(0.6, false, 1.0)) < 1e-6, "sliding: none")
+
+
+func test_the_head_follows_the_aim() -> void:
+	var low := SoldierModel.head_turn(0.0, 0.0, false)
+	var aimed := SoldierModel.head_turn(0.0, 1.0, false)
+	check(low.is_zero_approx(), "at the low ready, looking level: the head as the clip has it")
+	check(aimed.x < -0.1 and aimed.y > 0.1, "aimed: the cheek down (%.2f) and over to the right (%.2f), onto the stock" % [aimed.x, aimed.y])
+	check(SoldierModel.head_turn(0.6, 1.0, false).x > SoldierModel.head_turn(-0.6, 1.0, false).x, "it looks up with an aim up")
+	check(SoldierModel.head_turn(0.6, 1.0, true).is_zero_approx(), "lying down or unarmed: left alone")
+
+
+func test_others_reload_off_the_shoulder() -> void:
+	check_near(SoldierModel.reload_down(0.0) + SoldierModel.reload_down(1.0), 0.0, "before and after: at the shoulder")
+	check(SoldierModel.reload_down(0.5) > 0.99, "in the middle: down at the chest")
+	var seen: Array[String] = []
+	var p := 0.0
+	while p <= 1.0:
+		var w := SoldierModel.reload_mag(p)
+		if seen.is_empty() or seen[-1] != w:
+			seen.append(w)
+		p += 0.01
+	var want: Array[String] = []
+	want.assign(["in", "hand", "gone", "hand", "in"])
+	check(seen == want, "the magazine: in, out in the hand, stowed, a new one in the hand, in (%s)" % [seen])
+
+
+func test_a_shotgun_reload_is_its_own_move() -> void:
+	# (NetPlayer._arm_action: a weapon that loads a round at a time is "reload_shell".)
+	var w := WeaponSim.new(load("res://data/weapons/shotgun.tres"))
+	check(w.data.reload_per_round, "the shotgun loads a shell at a time")
+	check(SoldierModel.SHELL_BELT.y < 1.2 and SoldierModel.SHELL_PORT.y < 0.0, "the hand goes down to the belt and to the port under the receiver")
+
+
+func test_the_pump_is_worked_after_a_shot() -> void:
+	check_near(SoldierModel.pump_stroke(0.0), 0.0, "the shot: pump forward")
+	check(SoldierModel.pump_stroke(0.47) > 0.95, "then racked back")
+	check_near(SoldierModel.pump_stroke(1.0), 0.0, "and forward again before the next")
+
+
+func test_a_shot_kicks_seen_from_outside() -> void:
+	check_near(SoldierModel.kick_curve(-0.1), 0.0, "before the shot: still")
+	check_near(SoldierModel.kick_curve(SoldierModel.KICK_IN), 1.0, "at once to the full kick")
+	check(SoldierModel.kick_curve(0.3) < 0.1, "settled within a third of a second (%.2f)" % SoldierModel.kick_curve(0.3))
+
+
+func test_a_hit_jerks_the_body() -> void:
+	check_near(SoldierModel.flinch_curve(-0.01), 0.0, "before the hit: nothing")
+	check_near(SoldierModel.flinch_curve(0.04), 1.0, "at once, the whole jerk")
+	check(SoldierModel.flinch_curve(0.5) < 0.05, "gone within half a second (%.3f)" % SoldierModel.flinch_curve(0.5))
+
+
+func test_own_view_snaps_with_the_hit() -> void:
+	var nr: Script = load("res://scenes/range/net_player.gd")
+	var graze: Vector2 = nr.hurt_punch(5.0, Vector3(0, 0, 1))
+	var round_: Vector2 = nr.hurt_punch(40.0, Vector3(0, 0, 1))
+	check(round_.x > graze.x * 2.0, "a heavy hit snaps the head harder than a graze (%.1f vs %.1f)" % [round_.x, graze.x])
+	var from_left: Vector2 = nr.hurt_punch(25.0, Vector3(1, 0, 0))
+	check(from_left.y < 0.0, "shot from the left, the head turns right, away from it")

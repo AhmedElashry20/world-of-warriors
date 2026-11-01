@@ -59,6 +59,11 @@ const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
 ## stock rose out through the back).
 const LOW_READY := 0.42
 const SHOULDER := Vector3(0.13, 1.35, 0.1)
+## Raised to aim, the rifle comes up into the shoulder pocket with its sight under the eye (it was
+## held out at chest height, the sight a hand's width below the eye, the head looking over it):
+## up, a little in towards the middle and back (model space, metres), with the head's cheek dip
+## meeting it (head_turn).
+const SHOULDERED := Vector3(-0.03, 0.11, 0.03)
 ## Pistol held out at eye level in both hands (model space); the hands relative to it.
 const PISTOL_CENTRE := Vector3(0.05, 1.47, -0.5)
 const PISTOL_RIGHT_HAND := Vector3(0.02, -0.07, 0.11)
@@ -357,13 +362,42 @@ static func gait(speed: float, clips: Array) -> Vector2:
 ## `raised`: 1 aiming level along the look (aiming or firing), 0 at the low ready.
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
 	_crouch_seen = crouch
+	var lying_now := counter_tilt > 0.5
+	# Reloading: the rifle comes down off the shoulder to the chest, where the hands can work on it.
+	if _arm == "reload":
+		raised *= 1.0 - RELOAD_LOWER * reload_down(_arm_amount)
+	# Shells one at a time: down for all of them (each shell's own cycle would bob it up and down).
+	var sdt := get_process_delta_time() if is_inside_tree() else 1.0 / 60.0
+	_shell_down = move_toward(_shell_down, 1.0 if _arm == "reload_shell" else 0.0, sdt * 4.0)
+	raised *= 1.0 - RELOAD_LOWER * ease(_shell_down, -1.6)
+	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
+	# A shot rocks the shoulders back with the kick.
+	_bend += kick_rot * 0.35 * (0.0 if lying_now else 1.0)
+	# Hit: the chest knocked back and turned away from the bullet, the head thrown with it.
+	if not lying_now:
+		_bend += flinch.y * FLINCH_BEND
+	# A pistol is held out at arm's length at the eyes (the isosceles stance): the head stays up,
+	# no cheek on a stock, and the body square to the target, not bladed.
+	var long_gun := _slot != 1
+	_head = head_turn(pitch, ease(raised, -1.8) if long_gun else 0.0, lying_now or not bend_with_look or not armed)
+	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
+	_blade = (BLADE if long_gun else 0.0) * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
+	# Crouch-walking aimed: the crouch walk's clip hunches the back right over, and with the rifle
+	# held level the head went down under it, the eyes on the ground. A rifleman's crouched walk keeps
+	# the back straighter and the head up behind the sight.
+	if bend_with_look and armed and not lying_now:
+		var hunch := crouch * smoothstep(0.15, 0.6, speed) * _raised_seen
+		_bend += CROUCH_UPRIGHT * hunch
+		_head.x += CROUCH_HEAD_UP * hunch
+	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
 	_prone_crawl(lying, speed)
 	var g := gait(0.0 if lying else speed, _gait)
 	_tree.set("parameters/move/blend_position", g.x)
-	_tree.set("parameters/rate/scale", g.y)
+	# Going backwards (StrafeLegs): the walk played backwards.
+	_tree.set("parameters/rate/scale", -g.y if backward and g.x > 0.5 else g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
 	# the ground speed; without it, the walk with the body lowered and the knees bent over it (the
 	# clip held the feet still: "as if sliding").
@@ -388,7 +422,148 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
 		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
 		_aim_pivot.position = shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
+		# The chest's bend carries the shoulder (and the rifle at it) forward looking down, back up.
+		var below := Vector3(0.0, BEND_BELOW, 0.0)
+		_aim_pivot.position += Basis(Vector3.RIGHT, _bend) * below - below
+		_aim_pivot.position += SHOULDERED * ease(raised, -1.8) * (0.0 if lying else 1.0) * (1.0 - slide)
+		# Aimed, the rifle is held steady against the steps (the knees take them, the sight stays
+		# on the target: a rifleman's walk), only AIM_FOLLOW of the chest's bob reaching it.
+		# A shot's kick: back into the shoulder and the muzzle up, the shoulders rocking back.
+		_aim_pivot.position.z += kick_back
+		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
+		_aim_pivot.position += carry
+		# The weapon turns with the chest (twist: turning on the spot).
+		_aim_pivot.rotation.y = twist
+		# Sprinting (and not aiming): the rifle carried across the chest, muzzle up and to the left
+		# (port arms, as soldiers run with it and as Call of Duty's tactical sprint), not pointed
+		# ahead at the low ready.
+		var dt := get_process_delta_time() if is_inside_tree() else 1.0 / 60.0
+		var want_port := smoothstep(SPRINT_PORT_FROM.x, SPRINT_PORT_FROM.y, speed) * (1.0 - ease(raised, -1.8)) * (0.0 if lying else 1.0) * (1.0 - crouch)
+		_port = move_toward(_port, want_port, dt * 3.5)
+		if _port > 0.0:
+			var k := ease(_port, -1.6)
+			_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, PORT_ROT.x, k)
+			_aim_pivot.rotation.y += PORT_ROT.y * k
+			_aim_pivot.position += PORT_OFFSET * k
+		_aim_pivot.rotation.x += kick_rot
+		# Just switched weapons: the new one comes up from the side (a long gun) or the hip
+		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
+		if draw > 0.0:
+			var dk := ease(draw, 0.6)
+			_aim_pivot.rotation.x -= DRAW_DIP * dk
+			_aim_pivot.position += (DRAW_FROM_PISTOL if _slot == 1 else DRAW_FROM) * dk
 		_apply_action()
+		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
+		_aim_pivot.rotation.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
+
+
+## Port arms at a sprint: from what speed it comes in fully (m/s), the rifle's turn (pitch: muzzle
+## up; yaw: to the left across the chest; roll) and its shift (metres: in to the chest and up).
+const SPRINT_PORT_FROM := Vector2(4.4, 5.4)
+const PORT_ROT := Vector3(0.45, 0.75, -0.45)
+const PORT_OFFSET := Vector3(-0.06, -0.08, 0.1)
+var _port := 0.0
+
+## The chest turned from the hips (radians, positive left), set by the body each frame: turning on
+## the spot, the feet stay and the chest turns (TurnTwist).
+var twist := 0.0
+## Moving backwards: the legs' clip plays backwards (set by the body each frame).
+var backward := false
+var _twist_mod: TurnTwist
+## The look's pitch taken by the spine (the rest by the arms and the rifle): BEND_SHARE of it,
+## within BEND_MAX, about a point BEND_BELOW under the shoulder (where the bent bones turn on
+## average), so the shoulder and the rifle at it move with the chest. Off for a before/after look.
+const BEND_SHARE := 0.4
+const BEND_MAX := 0.45
+const BEND_BELOW := 0.25
+var bend_with_look := true
+var _bend := 0.0
+## The head: HEAD_SHARE of the look's pitch on top of the spine's, and aimed (raised), the cheek down
+## onto the stock: CHEEK_DIP forward and CHEEK_ROLL over to the right.
+const HEAD_SHARE := 0.35
+const CHEEK_DIP := 0.18
+const CHEEK_ROLL := 0.22
+var _head := Vector2.ZERO
+## Aiming, the body blades (the chest turned BLADE to the right, the left shoulder forward and the
+## right one back, the head turned back to the sight), as a rifleman stands: square to the target,
+## the left arm was stretched straight out to the handguard (80% of its reach) and the right one
+## folded tight (30%). The left hand also comes back along the handguard (LEFT_SLIDE, model space).
+const BLADE := 0.32
+## Moving, the chest squarer (BLADE_MOVING of it from a walk on): the hips and legs face the way.
+const BLADE_MOVING := 0.6
+## Aimed, how much of the chest's bob reaches the rifle (BODY_FOLLOW at the low ready).
+const AIM_FOLLOW := 0.3
+## Crouch-walking aimed: the back straightened by (radians, back +) and the head lifted by.
+const CROUCH_UPRIGHT := 0.4
+const CROUCH_HEAD_UP := 0.3
+const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
+var _blade := 0.0
+var _raised_seen := 0.0
+## Going down to lie: the left hand on the ground at `_brace_at` (world) by `_brace` (0..1).
+var _brace := 0.0
+var _brace_at := Vector3.ZERO
+
+
+## Puts the left hand down on the ground at `at` (world), by `amount` 0..1 (0: on the weapon).
+func set_brace(amount: float, at: Vector3) -> void:
+	_brace = clampf(amount, 0.0, 1.0)
+	_brace_at = at
+
+
+## The head's turn (pitch up +, roll to the right +) for a look `pitch` with the weapon `raised` 0..1.
+static func head_turn(pitch: float, raised: float, off: bool) -> Vector2:
+	if off:
+		return Vector2.ZERO
+	var r := clampf(raised, 0.0, 1.0)
+	return Vector2(clampf(pitch, -1.2, 1.2) * HEAD_SHARE - CHEEK_DIP * r, CHEEK_ROLL * r)
+
+
+## The spine's share of a look `pitch` (radians, up +): none lying down, less sliding.
+static func look_bend(pitch: float, off: bool, slide_amount: float) -> float:
+	if off:
+		return 0.0
+	return clampf(pitch * BEND_SHARE, -BEND_MAX, BEND_MAX) * (1.0 - clampf(slide_amount, 0.0, 1.0))
+
+
+func _apply_twist() -> void:
+	if skeleton == null:
+		return
+	if _twist_mod == null:
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx():
+			return
+		_twist_mod = TurnTwist.new()
+		skeleton.add_child(_twist_mod)
+		skeleton.move_child(_twist_mod, 0)
+	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST
+	_twist_mod.head_yaw = _blade
+	_twist_mod.bend = _bend
+	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD
+	_twist_mod.head_roll = _head.y
+
+
+## The rifle and the arms on it ride the body (the owner, Nov 1: "natural, not like a robot"): the
+## legs' clips move the chest up and down and side to side with each step, and the rifle stayed
+## nailed in the air in front of it. Now the pivot follows the chest's movement about its own
+## average (BODY_FOLLOW of it; the average, over BODY_AVERAGE seconds, takes in a clip's lean
+## and a crouch, which the pivot's own height already has), and rolls a little with the sway.
+const BODY_FOLLOW := 0.9
+const BODY_AVERAGE := 0.8
+const BODY_ROLL := 2.2
+var _chest_bone := -2
+var _chest_mean := Vector3.INF
+func _body_carry(weight: float) -> Vector3:
+	if skeleton == null:
+		return Vector3.ZERO
+	if _chest_bone == -2:
+		_chest_bone = skeleton.find_bone("Bip01 Spine2")
+	if _chest_bone < 0 or not skeleton.is_inside_tree():
+		return Vector3.ZERO
+	var at := to_local(skeleton.global_transform * skeleton.get_bone_global_pose(_chest_bone).origin)
+	var dt := get_process_delta_time() if is_inside_tree() else 1.0 / 60.0
+	if _chest_mean == Vector3.INF:
+		_chest_mean = at
+	_chest_mean = _chest_mean.lerp(at, 1.0 - exp(-dt / BODY_AVERAGE))
+	return (at - _chest_mean) * BODY_FOLLOW * weight
 
 
 ## The arms leave the weapon for a move: "cook" (a grenade drawn back behind the head), "throw"
@@ -433,7 +608,12 @@ func _apply_action() -> void:
 	if _right_target == null:
 		return
 	_right_target.position = _right_rest
-	_left_target.position = _left_rest
+	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
+	if _brace > 0.0 and _aim_pivot.is_inside_tree():
+		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
+	if _rifle_mag and _arm != "reload":
+		_rifle_mag.transform = _rifle_mag_rest
+		_rifle_mag.visible = true
 	# (Only a reload tips the rifle over; set afresh each frame, it does not build up.)
 	_aim_pivot.rotation.z = 0.0
 	if _hand_grenade:
@@ -442,9 +622,19 @@ func _apply_action() -> void:
 		_hand_syringe.visible = _arm == "inject" and _arm_amount > 0.3
 	if _hand_pills:
 		_hand_pills.visible = _arm == "pills" and _arm_amount > 0.3
+	# The pump racked back and forward with the left hand on it.
+	if _shotgun_pump:
+		_shotgun_pump.position = _shotgun_pump_rest + Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * pump)
+		if _held == 3 and pump > 0.0:
+			# (The shotgun lies along the pivot's -Z: back is +Z.)
+			_left_target.position += Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * pump)
 	if _arm == "reload":
 		_reload_hands(_arm_amount)
 		return
+	if _shell_down > 0.0:
+		_shell_hands(_arm_amount if _arm == "reload_shell" else 1.0, ease(_shell_down, -1.6))
+		if _arm == "reload_shell":
+			return
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
@@ -473,21 +663,140 @@ func _apply_action() -> void:
 const RELOAD_POUCH := Vector3(-0.1, 1.02, -0.14)
 const RELOAD_WELL := Vector3(0.03, 1.2, -0.3)
 const RELOAD_TIP := 0.35
+## A shell at a time (a shotgun): the left hand from the loading port under the receiver down to the
+## shells on the belt and back up, each shell (`progress` 0..1 of one), the gun tipped over to show
+## the port; `weight` 0..1 how far into the loading it is (from the pump and back to it).
+const SHELL_PORT := Vector3(-0.03, -0.07, -0.12)
+const SHELL_BELT := Vector3(-0.12, 1.0, -0.1)
+var _shell_down := 0.0
+## A shot's kick, seen from outside (set by the body each frame): the weapon driven back into the
+## shoulder `kick_back` m and its muzzle up `kick_rot` radians, the shoulders rocking back with it;
+## it fired with nothing moving at all.
+var kick_back := 0.0
+var kick_rot := 0.0
+## Switching weapons: 1 the moment the switch starts, 0 once the new one is up (set by the body).
+var draw := 0.0
+const DRAW_DIP := 1.0
+const DRAW_FROM := Vector3(0.12, -0.3, 0.12)
+const DRAW_FROM_PISTOL := Vector3(0.18, -0.45, 0.35)
+## Hit: the body jerked by the bullet (set by the body each frame): x the push across it (+ to its
+## right), y along it (+ backwards), already scaled by how long ago (flinch_curve). A body that was
+## shot showed nothing until it died.
+var flinch := Vector2.ZERO
+const FLINCH_BEND := 0.3
+const FLINCH_TWIST := 0.35
+const FLINCH_HEAD := 0.25
+
+
+## How much of a hit's jerk shows `t` seconds after it: at once, gone over about a quarter second.
+static func flinch_curve(t: float) -> float:
+	if t < 0.0:
+		return 0.0
+	if t < 0.04:
+		return t / 0.04
+	return exp(-(t - 0.04) / 0.12)
+
+
+## How much of a shot's kick shows `t` seconds after it: in at once (KICK_IN), out over KICK_OUT.
+const KICK_IN := 0.025
+const KICK_OUT := 0.09
+static func kick_curve(t: float) -> float:
+	if t < 0.0:
+		return 0.0
+	if t < KICK_IN:
+		return t / KICK_IN
+	return exp(-(t - KICK_IN) / KICK_OUT)
+
+
+## The shotgun's pump worked after each shot (0 forward .. 1 back), set by the body: it stayed still,
+## the left hand on it, as the gun fired again.
+var pump := 0.0
+var _shotgun_pump: Node3D
+var _shotgun_pump_rest := Vector3.ZERO
+
+
+## The pump stroke `t` 0..1 through the time between shots: back, then forward (as the first-person
+## view's, Viewmodel.update_pose).
+static func pump_stroke(t: float) -> float:
+	return smoothstep(0.15, 0.45, t) - smoothstep(0.5, 0.8, t)
+func _shell_hands(progress: float, weight: float) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
+	var port := _aim_pivot.transform * (_right_rest + SHELL_PORT)
+	var belt := SHELL_BELT - drop
+	var at: Vector3
+	if p < 0.45:
+		at = port.lerp(belt, smoothstep(0.0, 0.45, p))
+	elif p < 0.85:
+		at = belt.lerp(port, smoothstep(0.45, 0.85, p))
+	else:
+		at = port
+	var rest := _aim_pivot.transform * _left_rest
+	_aim_pivot.rotation.z = RELOAD_TIP * weight
+	_left_target.position = _aim_pivot.transform.affine_inverse() * rest.lerp(at, weight)
+
+
+## A pistol's magazine well from the right hand on its grip (pivot space): just under the hand.
+const PISTOL_WELL := Vector3(-0.01, -0.1, 0.0)
+## Reloading, the rifle tipped this much further muzzle-down (radians) at the chest.
+const RELOAD_DIP := 0.05
+## How much of the way down to the low ready the rifle comes for a reload (all the way, it pointed at
+## the feet): off the shoulder, in front of the chest, about level.
+const RELOAD_LOWER := 0.5
+## The magazine through a reload (progress 0..1): out in the left hand until MAG_STOWED, gone (in
+## the pouch, the new one taken) until MAG_NEW, the new one in the hand until MAG_SEATED, then in.
+const MAG_OUT := 0.12
+const MAG_STOWED := 0.3
+const MAG_NEW := 0.42
+const MAG_SEATED := 0.62
+var _rifle_mag: Node3D
+var _rifle_mag_rest := Transform3D.IDENTITY
+
+
+## How far down off the shoulder the rifle is, `progress` 0..1 into a reload: down quickly at the
+## start, up again at the end.
+static func reload_down(progress: float) -> float:
+	var p := clampf(progress, 0.0, 1.0)
+	return smoothstep(0.0, 0.12, p) * (1.0 - smoothstep(0.88, 1.0, p))
+
+
+## Where the magazine is, `progress` 0..1 into a reload: "in", "hand" or "gone".
+static func reload_mag(progress: float) -> String:
+	var p := clampf(progress, 0.0, 1.0)
+	if p < MAG_OUT or p >= MAG_SEATED:
+		return "in"
+	if p < MAG_STOWED or p >= MAG_NEW:
+		return "hand"
+	return "gone"
 
 
 func _reload_hands(progress: float) -> void:
 	var p := clampf(progress, 0.0, 1.0)
 	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
 	var rest := _aim_pivot.transform * _left_rest
+	# The magazine well: under the rifle's receiver; a pistol's is the foot of its grip, under the
+	# right hand (it was the rifle's, out in the air ahead of the pistol).
+	var well := RELOAD_WELL - drop
+	if _slot == 1:
+		well = _aim_pivot.transform * (_right_rest + PISTOL_WELL)
 	var at: Vector3
 	if p < 0.35:
 		at = rest.lerp(RELOAD_POUCH - drop, smoothstep(0.0, 0.35, p))
 	elif p < 0.65:
-		at = (RELOAD_POUCH - drop).lerp(RELOAD_WELL - drop, smoothstep(0.35, 0.65, p))
+		at = (RELOAD_POUCH - drop).lerp(well, smoothstep(0.35, 0.65, p))
 	else:
-		at = (RELOAD_WELL - drop).lerp(rest, smoothstep(0.65, 1.0, p))
+		at = well.lerp(rest, smoothstep(0.65, 1.0, p))
 	_aim_pivot.rotation.z = sin(p * PI) * RELOAD_TIP
+	_aim_pivot.rotation.x -= RELOAD_DIP * reload_down(p)
 	_left_target.position = _aim_pivot.transform.affine_inverse() * at
+	# The magazine: out in the hand, stowed, a new one brought up and pushed in.
+	if _rifle_mag:
+		var where := reload_mag(p)
+		_rifle_mag.transform = _rifle_mag_rest
+		_rifle_mag.visible = where != "gone"
+		if where == "hand" and _left_target.is_inside_tree():
+			var seated := _rifle_mag.global_transform
+			_rifle_mag.global_transform = Transform3D(seated.basis, _left_target.global_position + Vector3(0.0, 0.06, 0.0))
 
 
 ## Townsperson: ground speed in m/s and what they are doing (one of ACTIONS).
@@ -902,6 +1211,8 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# The same rifle as the first-person view (CC-BY, see CREDITS.md).
 	_rifle.position = RIFLE_CENTRE - _aim_pivot.position
 	var built := Viewmodel.build_rifle(_rifle, 0.84)
+	_rifle_mag = built["mag"]
+	_rifle_mag_rest = _rifle_mag.transform
 	_red_dot = built["scope_mesh"]
 	var sc: AABB = built["scope"]
 	_scope = Viewmodel.build_scope(_rifle, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
@@ -911,7 +1222,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_shotgun.position = RIFLE_CENTRE + Vector3(0.0, 0.0, 0.06) - _aim_pivot.position
 	_shotgun.visible = false
 	_aim_pivot.add_child(_shotgun)
-	ShotgunModel.build(_shotgun)
+	var sg := ShotgunModel.build(_shotgun)
+	_shotgun_pump = sg["pump"]
+	_shotgun_pump_rest = _shotgun_pump.position
 	_pistol = Node3D.new()
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false

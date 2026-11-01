@@ -1,7 +1,7 @@
 extends SceneTree
 ## The first-person hands on the rifle, close: the view at the hip, and from the right and the left
 ## side at the hands (with markers: wrist targets red/green, grip and foregrip centres yellow).
-##   godot --path . --resolution 960x540 --script res://tools/hands_preview.gd -- <out_dir> [pistol]
+##   godot --path . --resolution 960x540 --script res://tools/hands_preview.gd -- <out_dir> [pistol|dmr|shotgun]
 
 
 func _initialize() -> void:
@@ -40,14 +40,29 @@ func _run() -> void:
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
 	cam.add_child(vm)
 	await process_frame
-	if OS.get_cmdline_user_args().has("pistol"):
-		vm._use(1)
+	var args := OS.get_cmdline_user_args()
+	var slot := 1 if args.has("pistol") else (2 if args.has("dmr") else (3 if args.has("shotgun") else 0))
+	vm._use(slot)
 	vm.position = vm._hip_pose
 	vm.rotation = vm._hip_rot
 	vm.show_sight(0.0)
 	vm.place_arms()
-	vm._left_target.position = vm._fore
+	vm._left_target.position = vm.within_reach(vm._fore)
 	await _shot(out, "hands_hip.png")
+	# A shot's flash, from the hip view.
+	vm.fire(load("res://data/weapons/rifle.tres"), 0.0)
+	vm._flash.visible = true
+	vm._flash.scale = Vector3.ONE
+	await _shot(out, "hands_flash.png")
+	vm._flash.visible = false
+	# Reach: each arm's length (shoulder to elbow to wrist) against the distance to its target.
+	var sk: Skeleton3D = vm._arms.find_children("*", "Skeleton3D", true, false)[0]
+	for side in [["R", "arm.R_021", "elbow.R_022", "hand.R_024", vm._right_target], ["L", "arm.L_01", "elbow.L_02", "hand.L_04", vm._left_target]]:
+		var a := sk.global_transform * sk.get_bone_global_rest(sk.find_bone(side[1])).origin
+		var e := sk.global_transform * sk.get_bone_global_rest(sk.find_bone(side[2])).origin
+		var h := sk.global_transform * sk.get_bone_global_rest(sk.find_bone(side[3])).origin
+		var hand_now := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(side[3])).origin
+		print("  arm %s  length %.3f  to target %.3f  hand off target %.3f" % [side[0], a.distance_to(e) + e.distance_to(h), a.distance_to((side[4] as Node3D).global_position), hand_now.distance_to((side[4] as Node3D).global_position)])
 	# Markers in the weapon's space.
 	for pair in [[vm._right_target.position, Color.RED], [vm._left_target.position, Color.GREEN]]:
 		var m := MeshInstance3D.new()
@@ -78,4 +93,18 @@ func _run() -> void:
 	cam.global_position = l + Vector3(0.0, -0.4, 0.15)
 	cam.look_at(l)
 	await _shot(out, "hands_left_below.png")
+	# Spent cases in flight (three shots' worth, a little apart), seen from the right of the port.
+	for k in 3:
+		vm._eject()
+		for f in [6, 3, 1][k]:
+			vm._step_cases(1.0 / 60.0)
+	var port: Vector3 = vm._root.global_transform * vm._port
+	var aim: Vector3 = port + vm._root.global_basis * Vector3(0.1, 0.05, 0.0)
+	for c in vm._cases:
+		if (c["node"] as Node3D).visible:
+			print("  case at %s from port (weapon space)" % (vm._root.global_basis.inverse() * ((c["node"] as Node3D).global_position - port)))
+	cam.fov = 45
+	cam.global_position = aim + vm._root.global_basis * Vector3(0.12, 0.12, 0.45)
+	cam.look_at(aim)
+	await _shot(out, "hands_cases.png")
 	quit()

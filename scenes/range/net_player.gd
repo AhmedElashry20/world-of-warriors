@@ -11,6 +11,11 @@ const EYE_CROUCH := 1.1
 const EYE_PRONE := 0.42
 ## Prone, the eye sits ahead of the body centre, where the head lies.
 const PRONE_EYE_AHEAD := 0.6
+## Others' shots seen in third person: this much of the weapon's own kick back (m) and up (its kick_rot).
+const TP_KICK_BACK := 0.7
+const TP_KICK_ROT := 0.6
+## Where the left hand goes down on the ground going prone (from the feet, facing -Z; metres).
+const PRONE_HAND := Vector3(-0.18, 0.04, -0.75)
 ## Players block the world but not each other for now; bullets use Hitscan, not physics.
 const LAYER_PLAYERS := 2
 ## 80 + 4 x Endurance; range players have the default Endurance 5 (CLAUDE.md section 4).
@@ -220,6 +225,10 @@ var _air := 0.0
 ## (the own body hidden, the weapon in view) rather than from inside the head.
 var _tpp_close := false
 var _last_pos := Vector3.ZERO
+## The body's own ground motion seen (m/s, x and z), for the legs' turn (StrafeLegs).
+var _leg_pos := Vector3.ZERO
+var _move_seen := Vector2.ZERO
+var _backward := false
 var _speed := 0.0
 var _smooth := Vector3.ZERO
 ## Bodies simulated on this machine but not ours (the host's bots and remote players) move only
@@ -230,12 +239,23 @@ var _step_prev := [Vector3.ZERO, 0.0]
 var _step_cur := [Vector3.ZERO, 0.0]
 var _step_lag := Vector3.ZERO
 var _eye := EYE_STAND
+## The upright eye (standing or crouched), eased; lying down is blended over it by prone_view.
+var _eye_up := EYE_STAND
+## 0 upright .. 1 lying, through the move down or up (ProneDrop), as the view shows it.
+var prone_view := 0.0
 var _punch_vel := Vector2.ZERO
 ## Drawn as a ragdoll (killed, not yet respawned).
 var _down := false
 ## Local camera feel (presentation only): step bob phase, landing dip spring, strafe roll,
 ## sprint widening, and the health seen last frame (a hit makes the view flinch).
 var _bob_t := 0.0
+## The own body drawn only into the shadows (first person).
+var _shadow_only := false
+## The legs' facing (turning on the spot: the chest turns first, TurnTwist) and whether they are
+## stepping round to the chest; past TURN_FEET_AT radians of twist the feet follow.
+const TURN_FEET_AT := 0.85
+var _leg_yaw := 0.0
+var _feet_turning := true
 var _land := 0.0
 var _land_vel := 0.0
 var _was_grounded := true
@@ -278,7 +298,6 @@ var _vm_holder: Node3D
 var _cam_hp := MAX_HP
 ## Lean and prone as drawn (eased), for the camera and the third-person model.
 var _lean_seen := 0.0
-var _prone_seen := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -870,9 +889,16 @@ func _process(dt: float) -> void:
 		return
 	_show_canopy()
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
-	_eye = move_toward(_eye, eye_height(), dt * 4.0)
+	# Down into a crouch and back up eased (quick to start, settling in), as a body does: it moved
+	# at a steady 4 m/s and stopped dead.
+	var upright := EYE_CROUCH if crouching else EYE_STAND
+	_eye_up = lerpf(_eye_up, upright, 1.0 - exp(-12.0 * dt))
+	if absf(_eye_up - upright) < 0.002:
+		_eye_up = upright
+	# Down onto the ground or up from it in two moves (ProneDrop), not straight down like a lift.
+	prone_view = move_toward(prone_view, 1.0 if prone else 0.0, dt / (ProneDrop.DOWN_TIME if prone else ProneDrop.UP_TIME))
+	_eye = lerpf(_eye_up, EYE_PRONE, ProneDrop.height(prone_view))
 	_lean_seen = lerpf(_lean_seen, lean, 1.0 - exp(-14.0 * dt))
-	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
 	# The kit worn shown on the body by its level (a combat operation, where gear is found).
@@ -883,6 +909,31 @@ func _process(dt: float) -> void:
 	var riding := in_vehicle != 0 and vehicle_node != null
 	_visual.visible = (alive or _down) and (not is_local or riding or (_tpp > 0.5 and not _tpp_close)) and not replay_hidden and not in_plane \
 			and (in_vehicle == 0 or riding)
+	# Seen from the eyes, the own body is not drawn (the camera is inside the head), but it still
+	# throws its shadow on the ground and the walls, walking, crouching and turning with the player
+	# (it had none: a body with no shadow in the sun).
+	# (From the medium graphics tier up, with shadows on: the body is animated for its shadow, a
+	# cost the lowest tier is spared.)
+	var shadow_only := is_local and alive and not _visual.visible and not replay_hidden and not in_plane and in_vehicle == 0 \
+			and Settings.graphics >= Quality.MEDIUM and Settings.shadows
+	if shadow_only:
+		_visual.visible = true
+		if _soldier == null:
+			_soldier = SoldierModel.new()
+			_soldier.team = team
+			_visual.add_child(_soldier)
+	# (Again every half second while so: a helmet or a vest put on adds meshes.)
+	if shadow_only != _shadow_only or (shadow_only and Engine.get_process_frames() % 30 == 0):
+		_shadow_only = shadow_only
+		for mi in _visual.find_children("*", "GeometryInstance3D", true, false):
+			var g := mi as GeometryInstance3D
+			if shadow_only:
+				if not g.has_meta("cast_was"):
+					g.set_meta("cast_was", g.cast_shadow)
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			elif g.has_meta("cast_was"):
+				g.cast_shadow = g.get_meta("cast_was")
+				g.remove_meta("cast_was")
 	if riding and _soldier == null:
 		_soldier = SoldierModel.new()
 		_soldier.team = team
@@ -901,14 +952,41 @@ func _process(dt: float) -> void:
 		return
 	# Prone, the model lies forward along its facing and slides back so the body is centred on
 	# the player (as the hitbox is); leaning tilts it sideways about the feet.
-	var lie := ease(_prone_seen, -1.6)
+	# Down onto the knees, then tipped forward onto the chest (ProneDrop, the same move the eye makes).
+	var lie := ProneDrop.tip(prone_view)
 	_visual.position = _smooth + _between_steps() + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.16 * lie, 0.85 * lie)
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
 	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
+	# The legs: with the facing when moving (or lying, riding, in the air); standing, they stay
+	# while the chest turns, and step round after it once the twist passes TURN_FEET_AT.
+	var still := _speed < 0.4 and lie < 0.1 and grounded and not riding
+	var twist := wrapf(_yaw_seen - _leg_yaw, -PI, PI)
+	if not still or absf(twist) > TURN_FEET_AT:
+		_feet_turning = true
+	# Which way the body is going, off its facing (from its own motion: remote bodies are moved by
+	# interpolation): sideways or backwards, the legs turn towards it (StrafeLegs).
+	var went := global_position - _leg_pos
+	_leg_pos = global_position
+	if dt > 0.0:
+		_move_seen = _move_seen.lerp(Vector2(went.x, went.z) / dt, 1.0 - exp(-10.0 * dt))
+	var leg_turn := 0.0
+	_backward = false
+	if _move_seen.length() > 0.4 and lie < 0.1 and not riding:
+		var facing := Basis(Vector3.UP, _yaw_seen) * Vector3.FORWARD
+		var off := atan2(-(facing.x * _move_seen.y - facing.z * _move_seen.x), facing.x * _move_seen.x + facing.z * _move_seen.y)
+		var st := StrafeLegs.legs(off)
+		leg_turn = float(st["turn"])
+		_backward = bool(st["backward"])
+	if _feet_turning:
+		_leg_yaw = lerp_angle(_leg_yaw, _yaw_seen + leg_turn, 1.0 - exp(-(9.0 if still else 10.0) * dt))
+		if still and absf(wrapf(_yaw_seen - _leg_yaw, -PI, PI)) < 0.06:
+			_feet_turning = false
+	if _soldier:
+		_soldier.twist = wrapf(_yaw_seen - _leg_yaw, -PI, PI)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
-	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _yaw_seen, -_lean_seen * 0.21)
+	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * 0.21)
 	if riding:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
 		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
@@ -919,7 +997,7 @@ func _process(dt: float) -> void:
 		_last_pos = global_position
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
-		var crouch := 0.0 if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		var crouch := ProneDrop.kneel(prone_view) if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding else "")
 		if not riding:
@@ -932,7 +1010,27 @@ func _process(dt: float) -> void:
 		_raised = move_toward(_raised, 1.0 if up or prone else 0.0, dt * (6.0 if up else 2.5))
 		_air = move_toward(_air, 1.0 if not grounded or freefall or chute or in_plane else 0.0, dt * 6.0)
 		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
-		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * ease(_prone_seen, -1.6), _raised)
+		# Going down to lie (or getting up): the left hand on the ground ahead, taking the weight.
+		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
+		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
+		_soldier.backward = _backward
+		# The weapon just switched to comes up over its draw (Loadout.equip_left).
+		_soldier.draw = clampf(loadout.equip_left / maxf(weapon.data.equip_time, 0.01), 0.0, 1.0)
+		# A shot's kick seen from outside (SoldierModel.kick_curve), as hard as the weapon kicks.
+		var since := float(Time.get_ticks_msec() - shot_at) / 1000.0
+		var kc := SoldierModel.kick_curve(since) if since < 0.6 else 0.0
+		_soldier.kick_back = weapon.data.kick_back * TP_KICK_BACK * kc
+		_soldier.kick_rot = deg_to_rad(weapon.data.kick_rot) * TP_KICK_ROT * kc
+		# Hit: the bullet's push in the body's own frame, as much as is left of the jerk.
+		var hit_since := float(Time.get_ticks_msec() - hit_at) / 1000.0
+		if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO:
+			var along := Basis(Vector3.UP, _yaw_seen).inverse() * hit_dir.normalized()
+			_soldier.flinch = Vector2(along.x, along.z) * SoldierModel.flinch_curve(hit_since)
+		else:
+			_soldier.flinch = Vector2.ZERO
+		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
+		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
+		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.
 		if limping() and not riding and lie < 0.1 and _speed > 0.3:
@@ -959,11 +1057,11 @@ func _process(dt: float) -> void:
 		var r := weapon.recoil
 		var feel := _camera_feel(dt)
 		var b := Basis(Vector3.UP, yaw)
-		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * _prone_seen)
+		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * ProneDrop.ahead(prone_view))
 		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + aside + b * feel["offset"]
 		# Lean tilts the view; a slide tilts it a little too.
-		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
-		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
+		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
+		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
@@ -1019,8 +1117,10 @@ func _camera_feel(dt: float) -> Dictionary:
 	var flat := Vector2(velocity.x, velocity.z).length()
 	var steady := 1.0 - weapon.ads * 0.85
 	if grounded and flat > 0.3:
-		# About two steps a second walking, three running.
-		_bob_t += dt * lerpf(6.5, 10.0, clampf((flat - 1.5) / 4.5, 0.0, 1.0))
+		# On the footsteps (WeaponBob's stride, the footsteps' sounds' own): half a turn a step, so
+		# the head dips as each foot is heard and the weapon in the hands dips with it. (It ran on
+		# its own clock, two steps a second walking, three running, off the footsteps.)
+		_bob_t += dt * flat / WeaponBob.stride(flat) * PI
 	var amp := bob_amount(flat, cfg.run_speed) * steady
 	var offset := Vector3(cos(_bob_t) * amp * 0.5, sin(_bob_t * 2.0) * amp, 0.0)
 	# The head nods a little with each step and rolls from foot to foot, less as it runs (the eyes
@@ -1055,7 +1155,11 @@ func _camera_feel(dt: float) -> Dictionary:
 	_turn_roll = lerpf(_turn_roll, turn_roll(turn_rate) * steady, 1.0 - exp(-6.0 * dt))
 	_sprint_fov = move_toward(_sprint_fov, 1.0 if sprinting else 0.0, dt * 4.0)
 	if hp < _cam_hp - 0.5 and alive:
-		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
+		# Hit: the head snapped by the bullet, harder the more it took, away from where it came from
+		# (it was the same random nudge for a graze as for a rifle round, from any side).
+		var fresh := hit_dir != Vector3.ZERO and Time.get_ticks_msec() - hit_at < 300
+		var along := Basis(Vector3.UP, yaw).inverse() * hit_dir.normalized() if fresh else Vector3.ZERO
+		_punch_vel += hurt_punch(_cam_hp - hp, along)
 	_cam_hp = hp
 	# Over a wall or up onto it: the head goes down to the hands on the edge, then up and over,
 	# rolling to the side the legs swing to.
@@ -1064,6 +1168,18 @@ func _camera_feel(dt: float) -> Dictionary:
 		step_pitch -= VAULT_HEAD_DOWN * vt
 		step_roll += VAULT_HEAD_ROLL * vt
 	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
+
+
+## The camera's snap when hit (the punch spring's push: x up, y turned left), for `damage` points
+## from a bullet going `along` (the body's frame: +z backwards, +x to its right; zero when not
+## known, a fall or a blast: then straight up with a random turn).
+const HURT_PUNCH := 5.0
+static func hurt_punch(damage: float, along: Vector3) -> Vector2:
+	var k := clampf(damage / 25.0, 0.4, 1.6) * HURT_PUNCH
+	if along == Vector3.ZERO:
+		return Vector2(randf_range(0.6, 1.0), randf_range(-0.5, 0.5)) * k
+	# Shot from in front the head goes back and up; from the side it turns away.
+	return Vector2(0.4 + 0.6 * clampf(along.z, 0.0, 1.0), -along.x * 1.2) * k
 
 
 ## The server's bodies (bots, other players): each step is taken note of in the tick it was made
@@ -1181,7 +1297,8 @@ func _arm_action() -> String:
 		# (A syringe and pills are seen as themselves: SoldierModel's "inject" and "pills".)
 		return {"syringe": "inject", "pills": "pills"}.get(loadout.heal_kind, "heal")
 	if weapon and weapon.is_reloading():
-		return "reload"
+		# A shell at a time (a shotgun): its own move, the gun kept down across the shells.
+		return "reload_shell" if weapon.data.reload_per_round else "reload"
 	return ""
 
 
@@ -1194,7 +1311,7 @@ func _arm_amount() -> float:
 			return clampf(loadout.cook * 6.0, 0.0, 1.0)
 		"throw":
 			return clampf(loadout.throw_left / Loadout.THROW_RECOVER * 1.5, 0.0, 1.0)
-		"reload":
+		"reload", "reload_shell":
 			# How far into it (its time left, of the weapon's reload time).
 			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
 		"heal", "inject", "pills":

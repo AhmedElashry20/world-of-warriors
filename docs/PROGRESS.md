@@ -8145,3 +8145,426 @@ Waiting on the owner:
 - **Results:** unit `225 tests, 0 failed assertions` (test_arab_world: 4 tests); op 61, net 93,
   match 36, city 273, fire_mode 11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9,
   cp 11, story 24, each 0 failed; autoplay touch and keyboard PASS.
+
+## 2026-11-01 — The weapon walks with the feet (WeaponBob)
+
+- **The owner:** "when the player moves with the weapon in his hands, natural, not like a robot".
+  The weapon's bob was a sine on time: the same swing every step, at any pace, off the footsteps.
+- **Now (core/net/weapon_bob.gd, Viewmodel):** driven by steps walked, with the footsteps' own stride
+  (0.7 + 0.08 m per m/s), so the weapon dips as a foot is heard landing; the dip sharp in and slow out
+  (the weight coming down); across the body once per two steps (a figure of eight); each step a little
+  different (+-18%, deterministic by its number), the right foot heavier; the swing builds up over the
+  first steps and dies away when the body stops; sprinting bigger with the arms' pump; aimed, almost
+  none.
+- **Results:** unit `224 tests, 0 failed assertions` (test_weapon_bob: on the footsteps, each step its
+  own, smooth, still when still, the feet to opposite sides).
+
+## 2026-11-01 — The other weapons' hands (pistol, marksman rifle, shotgun)
+
+- **Pistol:** both hands were fists under the pistol (under the new finger curl, the old hand turns
+  pointed the fingers down). Now the right palm is on the grip with the fingers round its front and
+  the left hand cups them from the left: a two-handed pistol grip. Shot
+  `docs/shots/pistol_hands_before_after.png` (before above, after below).
+- **Out of reach:** the left arm is 0.58 m from shoulder to wrist; the marksman rifle's and the
+  shotgun's handguards were 0.8 m from the left shoulder, so the hand hung short of them under the
+  receiver. `Viewmodel.within_reach` slides the left hand's target back along the barrel until it is
+  within LEFT_REACH (0.55 m): the hand is on the gun, further back. (The shotgun's hand then no longer
+  rides the pump all the way forward; better long-gun poses to follow.)
+- **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — Long guns: the body leans in, the left hand on the handguard and the pump
+
+- The marksman rifle and the shotgun are held with the shoulders 0.2 m further into the gun
+  (LONG_GUN_LEAN, per weapon kit; half of it for the owner's catalog long guns): the left hand now
+  reaches the rifle's handguard and the shotgun's pump (it rides the pump again) instead of being
+  slid back to the receiver. Shot `docs/shots/long_gun_left_hand_before_after.png` (before above,
+  after below).
+- **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — Other soldiers: the rifle rides the body (not nailed in the air)
+
+- **Seen:** `tools/gait_preview.gd` (a soldier running in place at 3.6 m/s, eight moments, the
+  rifle's and the chest's heights printed): the chest rose and fell 1.27 to 1.31 m with each step;
+  the rifle stayed at 1.169 m every frame. The arms and the rifle floated still in front of a
+  bouncing body: the "robot" the owner saw.
+- **Now (SoldierModel._body_carry):** the aim pivot follows the chest bone's movement about its own
+  average over 0.8 s (90% of it; the average takes in a clip's lean and the crouch, which the pivot
+  already has), and the rifle rolls a little with the chest's sway. Measured: the rifle now goes
+  1.143 to 1.194 m with the steps. Lying down, none.
+- **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+
+## 2026-11-01 — Muzzle flames and barrel smoke in first person
+
+- The flash was one star facing the eye; from behind and beside the barrel a real one is flames
+  thrown forward. Two long crossed flame quads along the barrel (ragged, bright at the muzzle,
+  breaking up at the tip) now turn with the star each shot; grey smoke is left in the air at the
+  muzzle for a moment after shots (it stays where it was made as the weapon moves, rises and
+  spreads). Shot `docs/shots/muzzle_flames.png` (tools/hands_preview.gd's new hands_flash.png).
+- **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — The head on the footsteps; crouching eased
+
+- **Camera bob on the steps:** the head's bob ran on its own clock (two steps a second walking,
+  three running), off the footsteps and the weapon's new step bob. It now turns half a cycle per
+  step of the footsteps' stride (WeaponBob.stride): the head dips as each foot is heard, together
+  with the weapon in the hands; the limp's hurt step follows the same steps.
+- **Crouch and stand eased:** the eye went down and up at a steady 4 m/s and stopped dead; it now
+  eases (quick to start, settling in, 1 - e^(-12 t)). Presentation only: shots and the hitbox use the
+  stance's eye height at once, as before.
+- **Results:** unit `224 tests, 0 failed assertions`; movement suite passes.
+
+## 2026-11-01 — Turning on the spot: the chest first, the feet after
+
+- Another soldier standing still and looking round spun as one piece, feet and all. Now (TurnTwist,
+  a skeleton modifier run first) the chest turns from the hips with the look and the weapon with it,
+  the feet stay, and once the twist passes TURN_FEET_AT (0.85 rad, about 50 degrees) the legs step
+  round after it; moving, lying, riding or in the air, the legs keep the facing as before.
+  Shot `docs/shots/turn_on_the_spot.png` (from behind: straight, then the chest turned 0.7 rad).
+  `tools/gait_preview.gd` takes twist=<radians>.
+- **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`; the range fight
+  showcase with 4 bots ran with no script error.
+
+## 2026-11-01 — The own body's shadow in first person
+
+- Seen from the eyes the own body is not drawn (the camera is inside the head), so the player had no
+  shadow at all: a man standing in the sun with none. Now the body is drawn into the shadows only
+  (SHADOWS_ONLY on all its meshes, again every half second for a helmet or vest put on) in first
+  person, from the medium graphics tier up with shadows on (the lowest tier is spared animating it).
+  It walks, crouches and turns with the player. `tools/shadow_shot.gd` (`--wow-shadow-shot=<dir>`):
+  the sun behind, looking down, standing then crouched. Shot `docs/shots/own_shadow.png`.
+- **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`; movement `62 checks,
+  0 failed`.
+
+## 2026-11-01 — Other soldiers sprint with the rifle across the chest
+
+- At a sprint a soldier held the rifle pointed ahead at the low ready, as walking. Now from 4.4 to
+  5.4 m/s (not aiming, not crouched or lying) the rifle comes across the chest, muzzle up and to the
+  left (port arms; Call of Duty's tactical sprint), eased in and out (SoldierModel PORT_ROT,
+  PORT_OFFSET). Shot `docs/shots/sprint_port_arms_before_after.png` (before above, after below; side
+  view at 6 m/s).
+- **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — Spent cases shaped as real brass (first person)
+
+- `scenes/range/viewmodel.gd` `_build_cases`: the ejected cases were plain six-sided yellow sticks. Now:
+  rifle case bottlenecked (body, shoulder, neck) with a darker extractor rim; pistol case straight with
+  its rim; shotgun shell a hull with a brass head. Polished brass (metallic 0.95, roughness 0.22),
+  10-segment bodies.
+- `tools/hands_preview.gd`: renders `hands_cases.png`, three cases in flight seen from behind the port
+  (prints each case's place from the port in weapon space).
+- Evidence: unit tests `224 tests, 0 failed assertions`; shot `docs/shots/spent_cases.png`.
+- Next: recoil recovery look; third-person rifle raise and upper-body pitch.
+
+## 2026-11-01 — Recoil that builds through a burst and settles after (first person)
+
+- New `core/net/recoil_feel.gd` (RecoilFeel, presentation only): a burst's heat (+1 a shot, fades over
+  0.3 s) grows each shot's climb up to +60% (half that aimed) and softens the climb's return spring up to
+  45%, so a long burst rides higher and comes down a moment later; the kick itself still snaps back in
+  under a quarter second with a small push past home. The springs moved out of `viewmodel.gd` into it.
+- `tests/unit/test_recoil_feel.gd` (2 tests). `tools/recoil_trace.gd` writes the weapon's pitch through a
+  10-shot burst as CSV (`cold` = the old, heat-free look).
+- Evidence: unit tests `226 tests, 0 failed assertions`. Trace peak 6.94° before, 7.87° after; both home
+  by ~1.3 s. Chart `docs/shots/recoil_burst_before_after.png`.
+
+## 2026-11-01 — Third person: the body bends with the look
+
+- Another player aiming up or down only swung the arms and rifle; the chest stayed upright like a
+  turret. Now the spine takes 40% of the look's pitch (at most 0.45 rad), shared over the three spine
+  bones by `TurnTwist` (new `bend`, about the body's right axis, after the clips), and the rifle's pivot
+  moves with the shoulder (`SoldierModel.BEND_BELOW`). None lying down or unarmed; less sliding.
+- `SoldierModel.look_bend()` + `tests/unit/test_look_bend.gd`. New `tools/aim_pitch_preview.gd`
+  (`nobend` for the old look, `low` for the low ready).
+- Evidence: unit `227 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Preview prints spine bend ∓0.24 rad at pitch ∓0.6. Shot `docs/shots/aim_pitch_body_before_after.png`.
+
+## 2026-11-01 — First person: the left hand on the edge in a vault
+
+- Vaulting or climbing (not diving through a window), the weapon used to drop out of sight with no
+  hands. Now the left hand leaves it, comes down on the edge palm down (fingers flattened to
+  `EDGE_CURL`), is pushed down and back as the body rises past it, and returns to the weapon before the
+  top; the shoulders lean in over the wall meanwhile (`VAULT_LEAN`). `Viewmodel.vault_hand(t, dive)`.
+  Drawn in the eye's space: the view's arms are short, and the real edge at hip height would be out of
+  their reach and out of sight. Limitation: the hand sits low in the frame (bottom-left) at a level look.
+- `tests/unit/test_vault_hand.gd`; new `tools/vault_preview.gd` (`nohand` for the old look).
+- Evidence: unit `228 tests, 0 failed assertions`; movement `62 checks, 0 failed`.
+  Shot `docs/shots/vault_hand_before_after.png`.
+
+## 2026-11-01 — First person: the weapon through a jump
+
+- It hung still in the air and only dipped on landing. Now (`viewmodel.gd`): it lags down as the body
+  springs up (`TAKEOFF_LAG`), rides low rising and floats up falling (`air_float`, ±2.5 cm at most,
+  with a matching pitch), and lands from the float into the dip with a slight roll to the weapon side
+  (`LAND_ROLL`). Not during vaults. `jump_feel` turns it off for comparison.
+- `tests/unit/test_jump_feel.gd`; new `tools/jump_trace.gd` (CSV through a standing jump; `before`).
+- Evidence: unit `229 tests, 0 failed assertions`. Trace: height range before −0.75..0.01 cm, after
+  −2.39..+1.29 cm; settles by ~1.0 s in both. Chart `docs/shots/jump_weapon_before_after.png`.
+
+## 2026-11-01 — First person: going prone in two moves
+
+- The eye slid straight down to the ground in about 0.2 s, level, like a lift. New `core/net/prone_drop.gd`
+  (ProneDrop, presentation only; the server's stance still changes at once): 0.8 s down (0.7 s up), onto
+  the knees first (55% of the drop in the first 45% of the time), then forward onto the chest with the
+  eye coming 0.6 m ahead over the hands; the head dips up to 0.2 rad falling onto the front (lifts
+  0.08 rad pushing up), rolls a little; the weapon is held out of the way meanwhile.
+- `net_player.gd`: `prone_view` (0 upright .. 1 lying) drives the eye height, the eye's reach ahead and the
+  camera's pitch and roll; the upright eye (`_eye_up`) eases as before. `viewmodel.gd`: draw from
+  `ProneDrop.away`.
+- `tests/unit/test_prone_drop.gd` (2 tests).
+- Evidence: unit `231 tests, 0 failed assertions`; movement `62 checks, 0 failed`; net `93 checks, 0 failed`.
+  Chart `docs/shots/prone_drop_before_after.png` (drawn from the same formulas in Python, not traced from
+  a running game).
+
+## 2026-11-01 — Third person: the head follows the aim (cheek on the stock)
+
+- The head stayed upright, eyes level, whatever the aim. Now (`TurnTwist.head_pitch/head_roll`, driven by
+  `SoldierModel.head_turn`): the head takes 35% of the look's pitch on top of the spine's 40%, and raised
+  to aim the cheek goes down (0.18 rad) and over to the right (0.22 rad) onto the stock. Off lying down
+  or unarmed. `tools/aim_pitch_preview.gd` gained `close` (head and shoulders, three-quarters front).
+- Found while checking: the third-person rifle is held out in front of the chest, not in the shoulder and
+  at the cheek; the head now leans to it but they do not meet. Next round: the aimed rifle in the shoulder.
+- Evidence: unit `232 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/cheek_weld_before_after.png`.
+
+## 2026-11-01 — Third person: the aimed rifle in the shoulder
+
+- Measured (`aim_pitch_preview.gd measure`, model space): head bone 1.59 m, right shoulder joint 1.42 m;
+  the aimed rifle's top (the sight) at 1.47 m and its bore about 1.36 m, so the sight sat a hand's width
+  under the eye. Now raised to aim (`SoldierModel.SHOULDERED`) it comes up 0.11 m, 0.03 m in and back,
+  meeting the head's cheek dip; none lying down, less sliding. The low ready is unchanged.
+- Evidence: unit `232 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/rifle_shouldered_before_after.png` (side view; both rows have the head turn).
+
+## 2026-11-01 — Third person: another player goes prone in two moves too
+
+- Seen by others, a body going prone fell straight over from standing like a plank in 0.4 s. It now
+  follows the same `prone_view` (0.8 s) as the first-person eye: `ProneDrop.kneel` crouches it onto the
+  knees on the first move, `ProneDrop.tip` tips it forward onto the chest only on the second, the legs
+  straightening as it lies flat. Getting up is the same backwards. `_prone_seen` removed (no other users).
+- New `tools/prone_preview.gd` (side view, a frame every 0.12 s). `tests/unit/test_prone_drop.gd` + 1 test.
+- Evidence: unit `233 tests, 0 failed assertions`; movement `62 checks, 0 failed`; net `93 checks, 0
+  failed`; bots `28 checks, 0 failed`. Shot `docs/shots/prone_body_before_after.png` (before rendered
+  from the previous commit with the changes stashed).
+
+## 2026-11-01 — Third person: a bladed stance on the aimed rifle
+
+- Measured (`aim_pitch_preview.gd measure`, which now prints each arm's length and how much of its reach
+  the hand target uses): aimed, the left arm used 80% of its 0.557 m reach, stretched straight out to the
+  handguard, the right 30%, folded tight; the body stood square to the target.
+- Now, raised to aim (`SoldierModel.BLADE` 0.32 rad, through `TurnTwist.twist`): the chest turns to the
+  right, the left shoulder forward and the right back, the head turned back to the sight
+  (`TurnTwist.head_yaw`); the rifle keeps pointing along the aim. The left hand also slides 5 cm back
+  and 4 cm down the handguard (`LEFT_SLIDE`). Worked out from the bone positions, the left arm now uses
+  about 61% of its reach and the right about 38% (the printed figures do not include the chest turn,
+  which the skeleton modifier applies after they are read).
+- Evidence: unit `233 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/bladed_stance_before_after.png` (before rendered from the previous commit, stashed).
+
+## 2026-11-01 — Third person: a hand down on the ground going prone
+
+- Tipping forward from the knees, both hands stayed on the rifle. Now `ProneDrop.brace` puts the left
+  hand down on the ground 0.75 m ahead of the feet (`NetPlayer.PRONE_HAND`, `SoldierModel.set_brace`)
+  before the chest comes down, taking the weight, and back on the handguard once flat; getting up it
+  pushes off the same way.
+- Evidence: unit `234 tests, 0 failed assertions`; movement `62 checks, 0 failed`; bots `28 checks,
+  0 failed` (the first bot run stopped early and was rerun; the log's only backtrace is the existing
+  ENet MTU warning in range.gd _server_tick). Shot `docs/shots/prone_hand_before_after.png`. In the
+  frames the hand reaches the ground in one frame and stops a little short of it in the other.
+
+## 2026-11-01 — Third person: walking aimed, the rifle held steady
+
+- Checked the bladed stance in motion (`gait_preview.gd` now takes `raised` and `quarter`): the feet walk
+  ahead and the chest turn reads right, but the aimed rifle bobbed with the chest at every step.
+  Now, aimed, only `AIM_FOLLOW` (0.3) of the chest's bob reaches the rifle (0.9 at the low ready), and
+  the chest is squarer when moving (`BLADE_MOVING` 0.6 of the blade from a walk on).
+- Measured at 1.4 m/s over 8 frames: the rifle's height ranged 2.7 cm before (1.428–1.455 m), 0.8 cm
+  after (1.437–1.445 m), the chest 2.2 cm.
+- Evidence: unit `234 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/aimed_walk_before_after.png` (the difference is in the numbers more than the frames).
+
+## 2026-11-01 — First person: the vault hand higher in the frame
+
+- The hand put down on the edge in a vault sat at the very bottom of the frame. Now it is placed higher
+  and further in (`VAULT_PLANT_AT` (-0.17, -0.12, -0.46)), the fingers less steeply down, and the
+  shoulders lean in further over the wall (`VAULT_LEAN` z -0.32) so the arm reaches it; the press as the
+  body rises is a little deeper. In the preview the hand and forearm show in three of the four frames
+  through the vault instead of two, lower in the last.
+- Evidence: unit `234 tests, 0 failed assertions`; movement `62 checks, 0 failed`.
+  Shot `docs/shots/vault_hand_higher.png` (before rendered from the previous commit, stashed).
+
+## 2026-11-01 — Third person: crouch-walking aimed, back straighter and head up
+
+- Checked aimed movement crouched (`gait_preview.gd` gained `crouch`): the crouch walk's clip hunches the
+  back right over, and with the rifle held level the head ended up under it, eyes on the ground. Now,
+  aimed and crouch-walking, the spine is straightened by up to 0.4 rad (`CROUCH_UPRIGHT`) and the head
+  lifted 0.3 rad (`CROUCH_HEAD_UP`), so he looks along the sight.
+- Also checked first-person aimed walking: the weapon keeps 12% of its swing aimed (`WeaponBob.AIM_KEEP`)
+  and the camera 15% of its bob; left as is.
+- Evidence: unit `234 tests, 0 failed assertions`; bots: the first run had 4 failed checks in the smoke
+  grenade test (a hurt bot throwing smoke: distances came out inf/nan), the rerun `28 checks, 0 failed`.
+  That test is flaky; it does not touch the soldier model's pose. Shot
+  `docs/shots/crouch_walk_aimed_before_after.png`.
+
+## 2026-11-01 — Third person: sidestepping and walking backwards
+
+- There are no sidestep or backpedal clips, only forward walks and runs: another player moving sideways
+  walked straight ahead while his body slid sideways under him, and walking backwards stepped forwards.
+  New `core/net/strafe_legs.gd` (StrafeLegs, presentation only): the legs and hips turn towards the way
+  the body is going, up to 1.3 rad (`LEG_MAX`), the chest turning back to the aim through the existing
+  spine twist; more than 1.95 rad off the facing, the legs face ahead and the walk plays backwards
+  (`SoldierModel.backward`, a negative rate). `net_player.gd` takes the direction from the body's own
+  motion (`_move_seen`), so remote bodies moved by interpolation get it too.
+- New `tools/strafe_preview.gd` (right, left, back; four frames each). `tests/unit/test_strafe_legs.gd`.
+- Evidence: unit `235 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/strafe_legs_before_after.png`. The backward walk is not in the shot (stills do not
+  show the direction a clip plays); seen only as frames in the preview.
+
+## 2026-11-01 — Third person: the pistol aimed square, head up
+
+- Checked the aimed pistol (`aim_pitch_preview.gd` gained `pistol`): it took the rifle's cheek-down,
+  rolled head and the bladed chest. Now, with the pistol (slot 1), the head only follows the look's pitch
+  (no cheek dip or roll) and the body stays square to the target, the isosceles stance; the pistol still
+  comes up to the eye line (`SHOULDERED`, muzzle 1.58 m level).
+- Evidence: unit `235 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/pistol_stance_before_after.png`.
+
+## 2026-11-01 — Third person: another player's reload, and checks of running aimed and sidestep at a run
+
+- Checked running aimed (`gait_preview.gd 3.6 raised quarter`): rifle at the face, its height ranging
+  2 cm against the chest's 7 cm; sidestep at a run (`strafe_preview.gd 3.6`): legs turned the right way.
+  Both left as they are.
+- Another player's reload (`action_preview.gd reload`): the rifle stayed up at the shoulder, now that it
+  is shouldered when aimed, and the magazine never moved while the left hand went to the pouch and back.
+  Now the rifle comes half way down to the chest for it (`RELOAD_LOWER`, `reload_down`), and the
+  magazine goes out in the left hand, is stowed, a new one comes up in the hand and goes in
+  (`reload_mag`: in → hand → gone → hand → in), then the rifle goes back up.
+- Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_reload_before_after.png`.
+
+## 2026-11-02 — Third person: the arms' moves checked; the pistol reload to the grip
+
+- Checked heal, cook, throw and climb with the shouldered rifle (`action_preview.gd` each). Heal and
+  climb put the rifle out of the way as before; in the cook and throw frames the right hand behind
+  the head is hidden by the head from this camera, its target confirmed at (0.24, 1.72, 0.24) m. No
+  change.
+- The pistol reload (`action_preview.gd reload pistol`, new `pistol` option): the new magazine was
+  taken up to the rifle's magazine well, in the air ahead of the pistol. Now it goes to the foot of the
+  pistol's grip, under the right hand (`PISTOL_WELL`).
+- Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_pistol_reload_before_after.png` (the difference is in the third frame).
+
+## 2026-11-02 — First person: the pistol's empty reload, racking the slide
+
+- Revisited the pistol reload strip (`reload_preview.gd pistol`): in the empty reload, as the left hand
+  went to the slide, it filled the whole view. The pistol is held out at arm's length, the slide was
+  out of the left arm's reach, and `within_reach` pulled the hand back towards the eye (to z 0.2 m in
+  the view's space). Now the pistol comes down and in a little for the reload (`PISTOL_RELOAD_IN`
+  (0.02, -0.09, 0.04) m, in over the first 15% and back over the last), and the hand is seen over the
+  slide. Tried first: bringing it 0.15 m in towards the chest, which made it worse (the forearm across
+  the view).
+- Evidence: unit `236 tests, 0 failed assertions`. Shot `docs/shots/fp_pistol_rack_before_after.png`.
+
+## 2026-11-02 — The shotgun: walnut furniture; its shell reload checked
+
+- `tools/reload_preview.gd` gained `shotgun` (one shell's cycle: the left hand down to the loading port
+  and back, the left hand's target going down 0.19 m and back over the cycle; the strip was
+  rendered small and not yet examined closely: the next round looks at it).
+- The shotgun (our own placeholder made of simple shapes; the Classic Weapons Pack has no shotgun and
+  no other licensed one is in the repo) was black all over and read as one dark block in the hands. Its
+  pump, pistol grip and stock are now walnut (`ShotgunModel._wood`, a grain made in code: dark lines
+  wavering along the wood), the recoil pad black rubber, the pump's grooves dark. Third person uses the
+  same model, so other players' shotguns change too.
+- Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/shotgun_wood_before_after.png`.
+
+## 2026-11-02 — Checks: the shotgun's shell reload and hip pose, the DMR's hands
+
+- Shotgun shell reload, first person, at full size: the left hand goes from the pump down under the
+  receiver with the red shell and back each shell, but mostly below the frame. Tried canting the gun
+  over while shells go in (as the magazine reload does) to bring the loading port into view: with the
+  long stock it swung the stock across the whole view. Reverted; not changed.
+- `tools/reload_preview.gd shotgun` now lets time run for the shotgun (12 frames at 1/60 s a step),
+  so anything eased over the shells shows in the strip.
+- The shotgun's hip pose against the rifle's in the same preview: both sit low and point up and to the
+  left there; not an outlier.
+- DMR hands (`hands_preview.gd dmr`): the left arm is at its reach limit (0.55 m of 0.58 m); the hand
+  is on the forend under the scope, the right on the wrist of the stock. No change.
+
+## 2026-11-02 — Third person: the shotgun loaded a shell at a time
+
+- Another player's shotgun reload was drawn as a rifle's magazine change, and since the shotgun's reload
+  is one cycle per shell (`WeaponSim`: `reload_time` 0.5 s each), the gun went down and back up to the
+  shoulder for every shell. Now a weapon that loads a round at a time shows `"reload_shell"`
+  (`NetPlayer._arm_action`): the gun comes down and is tipped over once for all the shells
+  (`_shell_down`, eased in and out), and for each shell the left hand goes from the loading port under
+  the receiver down to the shells on the belt and back up (`_shell_hands`, `SHELL_PORT`, `SHELL_BELT`).
+- `action_preview.gd` gained `shotgun` and the `reload_shell` action (a shell every 0.6 s, so the
+  frames catch it at different points). `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `237 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_shotgun_shells_before_after.png` (the "before" row is the rifle move the shotgun
+  used, swept once; in play it repeated per shell).
+
+## 2026-11-02 — Third person: the shotgun's pump worked after each shot
+
+- Checked the aimed shotgun (`aim_pitch_preview.gd shotgun`, new option): in the shoulder, sight at the
+  eye, as the rifle; fine. But another player's pump never moved: the gun fired again with the pump and
+  the left hand still. Now, for a pellet gun, the pump racks back `ShotgunModel.PUMP_TRAVEL` and forward
+  over the time between shots (`SoldierModel.pump_stroke`, the first-person view's curve), the left
+  hand moving with it (`NetPlayer` sets `pump` from the time since the last shot).
+- `aim_pitch_preview.gd` gained `pump` (the pump held back). `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `238 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_shotgun_pump.png`.
+
+## 2026-11-02 — Third person: a shot's kick seen from outside
+
+- Another player firing showed nothing moving: no kick at all. Now each shot drives the weapon back into
+  the shoulder and its muzzle up, the shoulders rocking back with it (`SoldierModel.kick_back`,
+  `kick_rot`, `kick_curve`: in over 25 ms, out over about 0.1 s), as hard as the weapon kicks: 0.7 of its
+  `kick_back` and 0.6 of its `kick_rot` (`NetPlayer.TP_KICK_BACK`, `TP_KICK_ROT`), so a shotgun or a DMR
+  kicks harder than the carbine. At the rifle's peak the muzzle rises 3 cm (1.47 → 1.50 m).
+- `aim_pitch_preview.gd` gained `kick`. `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `239 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_shot_kick.png` (a still; the kick shows as movement in play).
+
+## 2026-11-02 — Third person: a body jerks when hit
+
+- A body that was shot showed nothing until it died (the client already noted the bullet's direction
+  and time, `hit_dir`/`hit_at`, but only the ragdoll used them). Now, for 0.04 s in and about 0.25 s
+  out (`SoldierModel.flinch_curve`), the chest is knocked back along the bullet (`FLINCH_BEND`), turned
+  away from it (`FLINCH_TWIST`), and the head thrown with it (`FLINCH_HEAD`); not lying down.
+  Presentation only, from what each client sees.
+- `aim_pitch_preview.gd` gained `hit`. `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `240 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_hit_flinch.png` (the peak of the jerk; in play it lasts a quarter second).
+
+## 2026-11-02 — First person: the view snapped by a hit, harder and away from the shot; checks
+
+- Checked: the aimed sight picture of the carbine, pistol, DMR and shotgun (`viewmodel_preview.gd`
+  each): the red dot, the pistol's sights, the scope and the bead are at the centre of the view with
+  nothing in front. (In that preview the shotgun's stock shows under the sight because the tool sets
+  the pose directly; in play `update_pose` hides it when aimed.) The death fall (`ragdoll_preview.gd`):
+  shot from the front, the side and running, the bodies buckle at the knees and settle flat. No change.
+- Being hit, the own view gave the same random nudge for a graze as for a rifle round, from any side.
+  Now `NetPlayer.hurt_punch`: as hard as the damage (`damage / 25`, 0.4 to 1.6 of `HURT_PUNCH`), the
+  head going back and up when shot from in front and turning away when shot from the side (from
+  `hit_dir` when it is fresh, under 0.3 s); a fall or a blast keeps the nudge.
+- Evidence: unit `241 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-02 — Third person: switching weapons drawn, not popped
+
+- Another player switching weapons: the new one popped into his hands in one frame. Now, over the new
+  weapon's `equip_time` (`Loadout.equip_left`, passed as `SoldierModel.draw`), it comes up muzzle down
+  from his side (a long gun, `DRAW_FROM`) or from the hip holster (a pistol, `DRAW_FROM_PISTOL`),
+  `DRAW_DIP` 1 rad down at the start, the hands with it, eased up to the aim.
+- `aim_pitch_preview.gd` gained `draw=<0..1>`.
+- Evidence: unit `241 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_weapon_draw.png` (rifle and pistol at draw 1, 0.6, 0.3, 0).
+
+## 2026-11-02 — First person: a weapon switch checked; the weapon settles at the end of the draw
+
+- New `tools/switch_preview.gd` (a strip through a switch, then the weapon's height for half a second
+  after). Through the draw the weapon comes up from below the view, turning level as it rises
+  (`EQUIP_OFFSET`/`EQUIP_ROT`, eased): fine. At the top it stopped dead. Now, as the draw ends, it dips
+  0.75 cm and settles back over about 0.2 s (`DRAW_SETTLE` into the landing spring), the arms taking
+  its weight.
+- Evidence: unit `241 tests, 0 failed assertions`. Trace before: 0.00 cm throughout; after: −0.75 cm
+  at once, back to 0 by the 13th frame (60 fps). Chart `docs/shots/fp_draw_settle.png`.

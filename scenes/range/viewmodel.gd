@@ -51,6 +51,11 @@ const WALL_REACH := 0.95
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
 ## Like most shooters, the shoulders sit a little ahead of the eye so both hands reach the rifle.
 const SHOULDERS := Vector3(0.0, -0.27, -0.1)
+## A long gun (the marksman rifle, the shotgun) is held with the shoulders further into it, the
+## body leaning in behind a long barrel, so the left hand reaches its handguard (and the pump).
+const LONG_GUN_LEAN := Vector3(0.0, -0.01, -0.2)
+## The shoulders for the weapon in the hands (SHOULDERS, or leaned in for a long gun).
+var _shoulders := SHOULDERS
 const CHEST_REST := Vector3(0.0, 0.221, 0.022)
 ## Finger and thumb curl round the grips (radians per joint).
 const FINGER_CURL := 0.9
@@ -150,8 +155,10 @@ var _drift := Vector3.ZERO
 var _drift_vel := Vector3.ZERO
 var _drift_pos := Vector3.ZERO
 var _drift_pos_vel := Vector3.ZERO
-const DRIFT_STIFF := 140.0
-const DRIFT_DAMP := 15.0
+const DRIFT_STIFF := RecoilFeel.CLIMB_STIFF
+const DRIFT_DAMP := RecoilFeel.CLIMB_DAMP
+## The burst's heat (RecoilFeel): builds with each shot, fades between.
+var _heat := 0.0
 var _sway := Vector2.ZERO
 var _sway_vel := Vector2.ZERO
 ## The view's facing last frame (yaw, pitch), for how fast it turns; seconds breathed.
@@ -161,10 +168,24 @@ var _breath_t := 0.0
 ## speed); falling speed so far and whether on the ground last frame.
 var _lean := Vector3.ZERO
 var _land := 0.0
+## The left hand's turn on the weapon (the kit's), kept while it is away on an edge.
+var _left_rest := Basis.IDENTITY
+var _left_rest_kept := false
+var _shoulder_lean := Vector3.ZERO
+## A switch's end: the weapon's settling dip (m/s into the landing spring) and the last equip time seen.
+const DRAW_SETTLE := 0.35
+var _equip_was := 0.0
+var _grip_pose: GripPose
+## On an edge the fingers lie over it, a little bent (radians), not closed round a grip.
+const EDGE_CURL := 0.15
+const EDGE_THUMB := 0.1
 var _land_vel := 0.0
 var _fall := 0.0
 var _was_grounded := true
+## Steps walked (fractional), and the steps' swing so far (eased in and out as the body starts
+## and stops): WeaponBob.
 var _bob_phase := 0.0
+var _bob_amt := 0.0
 var _sprint := 0.0
 ## 0..1: how far into the tactical sprint's pose.
 var _tac := 0.0
@@ -198,17 +219,21 @@ func _ready() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_build_classic("1911", false, true)
-	# Two hands on the pistol: the left wraps over the right hand's fingers.
-	_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
+	# Two hands on the pistol: the right palm on the grip's side, the hand forward and up so the
+	# fingers wrap its front; the left palm against the right's fingers from the left (it faces
+	# +X), the fingers round under them.
+	_kits.append(_kit(Vector3(-0.1, 0.3, -0.95), Vector3(-1.0, 0.0, 0.1), Vector3(0.45, 0.15, -0.88), Vector3(-1.0, 0.0, 0.0), PISTOL_HIP_ROT))
 	# The marksman rifle: a wooden-stocked battle rifle with a magnifying scope.
 	_root = Node3D.new()
 	add_child(_root)
 	_build_classic("M14", true)
+	_shoulders = SHOULDERS + LONG_GUN_LEAN
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	# The shotgun: the left hand round the pump, palm up.
 	_root = Node3D.new()
 	add_child(_root)
 	_build_shotgun()
+	_shoulders = SHOULDERS + LONG_GUN_LEAN
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_pump = null
 	_model_kits = {"carbine": 0, "1911": 1, "M14|scope": 2, "Shotgun": 3}
@@ -256,20 +281,26 @@ func _eject() -> void:
 
 
 func _build_cases() -> void:
+	# Brass as it is: warm, polished on the body, a little duller at the dark rim (they read as
+	# plain yellow sticks before: one six-sided cylinder each).
 	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("c9a050")
-	brass.metallic = 0.9
-	brass.roughness = 0.25
+	brass.albedo_color = Color("b98d3e")
+	brass.metallic = 0.95
+	brass.roughness = 0.22
+	var rim := StandardMaterial3D.new()
+	rim.albedo_color = Color("6e5228")
+	rim.metallic = 0.9
+	rim.roughness = 0.4
 	var hull := StandardMaterial3D.new()
 	hull.albedo_color = Color("8a1f1a")
 	hull.roughness = 0.55
-	var cyl := func(parent: Node3D, r: float, h: float, z: float, m: Material) -> void:
+	var cyl := func(parent: Node3D, r_top: float, r_bottom: float, h: float, z: float, m: Material) -> void:
 		var mi := MeshInstance3D.new()
 		var c := CylinderMesh.new()
-		c.top_radius = r
-		c.bottom_radius = r
+		c.top_radius = r_top
+		c.bottom_radius = r_bottom
 		c.height = h
-		c.radial_segments = 6
+		c.radial_segments = 10
 		c.rings = 1
 		mi.mesh = c
 		mi.material_override = m
@@ -288,13 +319,19 @@ func _build_cases() -> void:
 			node.add_child(k)
 			match kind:
 				"rifle":
-					# One cylinder (the neck is too small to see): each one lying about is a draw.
-					cyl.call(k, 0.0045, 0.045, 0.0, brass)
+					# A bottlenecked 5.56 case (45 mm): body, shoulder, neck, and the extractor rim
+					# at its base.
+					cyl.call(k, 0.0047, 0.0049, 0.034, -0.004, brass)
+					cyl.call(k, 0.0032, 0.0047, 0.004, 0.015, brass)
+					cyl.call(k, 0.0032, 0.0032, 0.006, 0.020, brass)
+					cyl.call(k, 0.0049, 0.0049, 0.0016, -0.0218, rim)
 				"pistol":
-					cyl.call(k, 0.0048, 0.019, 0.0, brass)
+					# A straight 9 mm case (19 mm) with its rim.
+					cyl.call(k, 0.0048, 0.0049, 0.0175, 0.0008, brass)
+					cyl.call(k, 0.0049, 0.0049, 0.0015, -0.0087, rim)
 				"shell":
-					cyl.call(k, 0.0105, 0.055, 0.0, hull)
-					cyl.call(k, 0.011, 0.014, -0.034, brass)
+					cyl.call(k, 0.0105, 0.0105, 0.055, 0.0, hull)
+					cyl.call(k, 0.011, 0.011, 0.014, -0.034, brass)
 		_cases.append({"node": node, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "life": 0.0})
 
 
@@ -350,6 +387,46 @@ static func strafe_roll(side: float, ads: float) -> float:
 	return -clampf(side * STRAFE_ROLL, -STRAFE_ROLL_MAX, STRAFE_ROLL_MAX) * (1.0 - AIM_STEADY * ads)
 
 
+## Vaulting or climbing (not diving through a window), the left hand leaves the weapon and comes
+## down on the edge (Call of Duty's and Battlefield's mantle: the hand seen slapping onto the wall and
+## the body pushed up past it), then back to the weapon; the body leans in over it. `weight`: how much
+## the hand is on the edge, `press`: how far the body has gone up past it (0..1), at `t` (0..1
+## through the vault). Where it is drawn is in the eye's space (VAULT_PLANT_AT, moving by
+## VAULT_PRESS as the body rises): the arms of the view are short, and an edge at the hips, where
+## it really is, would be out of their reach and out of sight.
+const VAULT_PLANT := Vector2(0.03, 0.24)
+const VAULT_LIFT := Vector2(0.6, 0.82)
+const VAULT_PLANT_AT := Vector3(-0.17, -0.12, -0.46)
+const VAULT_PRESS := Vector3(0.0, -0.08, 0.1)
+## The shoulders lean in over the wall (eye space, m) while the hand is down.
+const VAULT_LEAN := Vector3(0.0, -0.02, -0.32)
+## The hand on the edge (eye space): fingers ahead and down over it, the back of the hand up.
+const VAULT_FINGERS := Vector3(0.15, -0.3, -1.0)
+const VAULT_PALM_UP := Vector3(0.0, 1.0, 0.0)
+static func vault_hand(t: float, dive: bool) -> Dictionary:
+	if dive or t <= 0.0 or t >= 1.0:
+		return {"weight": 0.0, "press": 0.0}
+	var w := smoothstep(VAULT_PLANT.x, VAULT_PLANT.y, t) * (1.0 - smoothstep(VAULT_LIFT.x, VAULT_LIFT.y, t))
+	return {"weight": w, "press": smoothstep(VAULT_PLANT.y, VAULT_LIFT.y, t)}
+
+
+## A jump (the owner, Nov 1: "natural, not like a robot"): the weapon used to hang still in the
+## air and only dip on landing. Now it lags as the body springs up (TAKEOFF_LAG, m/s of the
+## landing spring's speed per m/s of the jump), rides low while rising and floats up while
+## falling (AIR_FLOAT, m per m/s of vertical speed, within AIR_MAX), and on landing rolls a little
+## to the weapon side with the dip (LAND_ROLL, radians per metre of dip).
+const TAKEOFF_LAG := 0.22
+const AIR_FLOAT := 0.006
+const AIR_MAX := 0.025
+const AIR_PITCH := 1.6
+const LAND_ROLL := 2.0
+## Off for a before/after trace.
+var jump_feel := true
+var _air := 0.0
+static func air_float(vertical_speed: float) -> float:
+	return clampf(-vertical_speed * AIR_FLOAT, -AIR_MAX, AIR_MAX)
+
+
 ## How far the weapon dips landing from a fall at `fall_speed` m/s (a step down: nothing).
 static func land_dip(fall_speed: float) -> float:
 	return minf(maxf(fall_speed - 2.0, 0.0) * LAND_DIP, LAND_DIP_MAX)
@@ -382,11 +459,14 @@ static func breath(t: float, ads: float, speed: float) -> Vector2:
 ## One of our shots: recoil spring kick plus the muzzle flash.
 func fire(data: WeaponData, ads: float) -> void:
 	var k := lerpf(1.0, 0.45, ads)
-	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0), data.kick_back * randf_range(50.0, 62.0)) * k
+	var hot := RecoilFeel.gain(_heat, ads)
+	_heat += 1.0
+	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0), data.kick_back * randf_range(50.0, 62.0)) * k * lerpf(1.0, hot, 0.5)
 	var r := deg_to_rad(data.kick_rot)
-	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k
+	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k * hot
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	_flash_t = 0.05
+	_smoke_t = SMOKE_AFTER
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
 	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads)
@@ -403,6 +483,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_use(_kit_index(_held, w.data))
 	# 1 the moment a switch starts, 0 once the weapon is up.
 	var draw := ease(player.loadout.equip_left / maxf(w.data.equip_time, 0.01), 0.6)
+	# Up in the hands: it settles with a small dip as the arms take its weight (it stopped dead).
+	if _equip_was > 0.0 and player.loadout.equip_left <= 0.0:
+		_land_vel -= DRAW_SETTLE
+	_equip_was = player.loadout.equip_left
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
 	var lo := player.loadout
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)
@@ -411,6 +495,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if lo.heal_left > 0.0:
 		var heal_total := Loadout.use_time(lo.heal_kind)
 		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
+	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
+	draw = maxf(draw, ProneDrop.away(player.prone_view))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)
@@ -436,31 +522,47 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_breath_t += dt
 	var breathing := breath(_breath_t, ads, speed)
 	if player.grounded:
-		_bob_phase += dt * speed * 1.9
-	var bob_amt := clampf(speed / 4.6, 0.0, 1.6) * lerpf(1.0, 0.12, ads) * (1.0 if player.grounded else 0.3)
-	var bob := Vector3(sin(_bob_phase) * 0.02, -absf(cos(_bob_phase)) * 0.016, 0.0) * bob_amt
+		_bob_phase += dt * speed / WeaponBob.stride(speed)
+	# The swing builds over the first steps and dies away over a moment when the body stops (it
+	# does not snap on and off with the keys).
+	_bob_amt = move_toward(_bob_amt, WeaponBob.amount(speed, player.sprinting, ads, player.grounded), dt * 4.0)
+	var bob_off := WeaponBob.offset(_bob_phase, _bob_amt, player.sprinting)
+	var bob: Vector3 = bob_off["pos"]
+	var bob_rot: Vector3 = bob_off["rot"]
 	var local := Basis(Vector3.UP, player.yaw).inverse() * player.velocity
 	_lean = _lean.lerp(Vector3(local.x, 0.0, local.z), 1.0 - exp(-7.0 * dt))
 	if not player.grounded:
 		_fall = maxf(_fall, -player.velocity.y)
+		# Off the ground with a jump: the body springs up and the weapon lags behind it.
+		if _was_grounded and jump_feel and player.velocity.y > 1.0:
+			_land_vel -= player.velocity.y * TAKEOFF_LAG
 	elif not _was_grounded:
 		_land_vel -= land_dip(_fall) * 22.0
 		_fall = 0.0
 	_was_grounded = player.grounded
+	# In the air: low on the way up, floating up on the way down (air_float), eased.
+	var want_air := air_float(player.velocity.y) if not player.grounded and jump_feel and player.vault_left <= 0.0 else 0.0
+	_air = lerpf(_air, want_air, 1.0 - exp(-10.0 * dt))
 
 	# Recoil spring: kicks back and up, returns in about 0.12 s.
 	var left := minf(dt, 0.1)
 	while left > 0.0:
 		var h := minf(left, SPRING_STEP)
-		_kick_vel += (-_kick * 480.0 - _kick_vel * 34.0) * h
-		_kick += _kick_vel * h
-		_drift_vel += (-_drift * DRIFT_STIFF - _drift_vel * DRIFT_DAMP) * h
-		_drift += _drift_vel * h
-		_drift_pos_vel += (-_drift_pos * DRIFT_STIFF - _drift_pos_vel * DRIFT_DAMP) * h
-		_drift_pos += _drift_pos_vel * h
+		var ks := RecoilFeel.spring(_kick, _kick_vel, RecoilFeel.KICK_STIFF, RecoilFeel.KICK_DAMP, h)
+		_kick = ks[0]
+		_kick_vel = ks[1]
+		# The climb comes back slower through a long burst (RecoilFeel.climb_stiff).
+		var cs := RecoilFeel.climb_stiff(_heat)
+		var ds := RecoilFeel.spring(_drift, _drift_vel, cs, DRIFT_DAMP, h)
+		_drift = ds[0]
+		_drift_vel = ds[1]
+		var ps := RecoilFeel.spring(_drift_pos, _drift_pos_vel, cs, DRIFT_DAMP, h)
+		_drift_pos = ps[0]
+		_drift_pos_vel = ps[1]
 		_land_vel += (-_land * 260.0 - _land_vel * 24.0) * h
 		_land += _land_vel * h
 		left -= h
+	_heat = RecoilFeel.cool(_heat, dt)
 
 	var reload := 0.0
 	if w.is_reloading():
@@ -488,14 +590,22 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	position = pose + bob + trail + Vector3(_sway.x * 0.15, _sway.y * 0.15 + _land * steady, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
+		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads))
+	rotation += bob_rot
 	rotation += TAC_ROT * _tac
 	# Canted towards the eye to see the magwell while the magazine is changed.
 	var tilt := float(rp["tilt"]) if by_mag else 0.0
 	rotation.z += ReloadAnim.TILT.x * tilt
 	rotation.x += ReloadAnim.TILT.y * tilt
 	position += ReloadAnim.TILT_SHIFT * tilt
+	# A pistol is brought in close to the chest for its reload (held out at arm's length, the slide
+	# was beyond the left arm's reach: the hand, pulled back to where it could reach, filled the view).
+	if _case_kind == "pistol" and by_mag and w.is_reloading():
+		position += PISTOL_RELOAD_IN * smoothstep(0.0, 0.15, reload) * (1.0 - smoothstep(0.85, 1.0, reload))
 	rotation.x += _land * 2.5 * steady + breathing.x
+	position.y += _air * steady
+	rotation.x += _air * AIR_PITCH * steady
+	rotation.z += minf(_land, 0.0) * LAND_ROLL * steady * (1.0 if jump_feel else 0.0)
 	rotation.y += breathing.y
 	# The hands' slower answer to the shots (less through the sight, where the eye holds it).
 	rotation += _drift * lerpf(1.0, 0.5, ads)
@@ -541,11 +651,33 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_mag.visible = w.is_reloading()
 		_stock.visible = ads < 0.6
 	show_sight(ads)
-	_left_target.position = fore.lerp(hand_spots.get("away", fore), to_mag)
+	_left_target.position = within_reach(fore.lerp(hand_spots.get("away", fore), to_mag))
+	# Over a wall: the left hand down on its edge (vault_hand), palm down, fingers ahead.
+	var vt := 1.0 - player.vault_left / maxf(player.vault_total, 0.01) if player.vault_left > 0.0 else 0.0
+	var vh := vault_hand(vt, player.vault_dive)
+	var plant := ease(float(vh["weight"]), -1.6)
+	_shoulder_lean = VAULT_LEAN * plant
+	if _grip_pose and _grip_pose.hands.size() > 1:
+		_grip_pose.hands[1]["curl"] = lerpf(FINGER_CURL, EDGE_CURL, plant)
+		_grip_pose.hands[1]["thumb_curl"] = lerpf(THUMB_CURL, EDGE_THUMB, plant)
+	if plant > 0.0:
+		place_arms()
+		var at := VAULT_PLANT_AT + VAULT_PRESS * float(vh["press"])
+		var on_edge := within_reach(transform.affine_inverse() * at, true)
+		var b := transform.basis.inverse()
+		var flat := _hand_basis(b * VAULT_FINGERS, b * VAULT_PALM_UP)
+		_left_target.position = _left_target.position.lerp(on_edge, plant)
+		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
+	elif _left_rest_kept:
+		_left_target.basis = _left_rest
 	place_arms()
 
 	_flash_t -= dt
 	_flash.visible = _flash_t > 0.0
+	_smoke_t -= dt
+	if _smoke:
+		_smoke.global_position = _root.global_transform * (_muzzle + Vector3(0, 0, -0.03))
+		_smoke.emitting = _smoke_t > 0.0
 	if _flash.visible != _lit_on:
 		_lit_on = _flash.visible
 		if _lit.is_empty():
@@ -569,9 +701,36 @@ func _wall_ahead(player: NetPlayer) -> float:
 	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.3) / (WALL_REACH - 0.3), 0.0, 1.0)
 
 
+## The left hand's arm reaches LEFT_REACH from its shoulder (the arms' bones are 0.58 m from
+## shoulder to wrist; a little short of straight, so the elbow keeps a bend). A target past it (the
+## long marksman rifle's and the shotgun's handguards were 0.8 m off: the hand hung short of them,
+## under the receiver) slides back along the barrel until it is in reach, so the hand stays on the
+## handguard, further back.
+const LEFT_REACH := 0.55
+## A pistol's reload: brought this far in towards the chest (and down) for it.
+const PISTOL_RELOAD_IN := Vector3(0.02, -0.09, 0.04)
+var _skel: Skeleton3D
+var _left_shoulder_bone := -1
+func within_reach(target: Vector3, straight := false) -> Vector3:
+	if _skel == null or _left_shoulder_bone < 0 or not _skel.is_inside_tree():
+		return target
+	# Both in this node's space (the targets are its children).
+	var shoulder := global_transform.affine_inverse() * (_skel.global_transform * _skel.get_bone_global_rest(_left_shoulder_bone).origin)
+	var w := target - shoulder
+	if w.length() <= LEFT_REACH:
+		return target
+	if straight:
+		# As far as the arm goes towards it (an edge out of reach: reaching for it).
+		return shoulder + w.normalized() * LEFT_REACH
+	var b := w.z
+	var disc := b * b - w.length_squared() + LEFT_REACH * LEFT_REACH
+	var t := -b - sqrt(disc) if disc >= 0.0 else -b
+	return target + Vector3(0.0, 0.0, maxf(t, 0.0))
+
+
 ## The shoulders stay put under the camera while the rifle moves in front of them.
 func place_arms() -> void:
-	_arms.position = transform.affine_inverse() * SHOULDERS - Basis(Vector3.UP, PI) * CHEST_REST
+	_arms.position = transform.affine_inverse() * (_shoulders + _shoulder_lean) - Basis(Vector3.UP, PI) * CHEST_REST
 
 
 ## Draws the flash once at spawn so its shader compiles then, not on the first shot.
@@ -1010,6 +1169,89 @@ func _build_flash() -> void:
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_flash.visible = false
 	add_child(_flash)
+	# Seen from behind and beside the barrel (as the shooter does), a flash is flames thrown forward
+	# out of the muzzle, not only a star: two long quads along the barrel, crossed, turning with
+	# the star (the owner's console clips).
+	var side := StandardMaterial3D.new()
+	side.albedo_texture = _flame_texture()
+	side.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	side.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	side.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	side.cull_mode = BaseMaterial3D.CULL_DISABLED
+	side.albedo_color = Color(3.0, 1.9, 1.0)
+	for k in 2:
+		var f := MeshInstance3D.new()
+		var fq := QuadMesh.new()
+		fq.size = Vector2(FLAME_WIDTH, FLAME_LENGTH)
+		f.mesh = fq
+		f.material_override = side
+		# Along the barrel: the quad's length (its Y) turned onto -Z, its middle ahead of the muzzle.
+		f.rotation = Vector3(-PI * 0.5, 0.0, PI * 0.5 * k)
+		f.position = Vector3(0.0, 0.0, -FLAME_LENGTH * 0.5 + 0.06)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.layers |= VIEWMODEL_LAYER
+		_flash.add_child(f)
+	_smoke = _muzzle_smoke()
+	add_child(_smoke)
+
+
+## The flames' length and width along the barrel (metres, at the flash's scale 1).
+const FLAME_LENGTH := 0.42
+const FLAME_WIDTH := 0.2
+## Smoke drifting off the muzzle after shots: seconds it is made for after each shot.
+const SMOKE_AFTER := 0.18
+var _smoke: CPUParticles3D
+var _smoke_t := 0.0
+
+
+## A flame thrown forward: bright and narrow at the muzzle (the texture's bottom), flaring and
+## breaking up towards its tip, ragged at the edges.
+static func _flame_texture() -> Texture2D:
+	var img := Image.create(32, 96, false, Image.FORMAT_RGBA8)
+	var n := FastNoiseLite.new()
+	n.seed = 11
+	n.frequency = 0.12
+	for y in 96:
+		var along := 1.0 - float(y) / 95.0  # 0 at the muzzle (bottom), 1 at the tip
+		var width := lerpf(0.25, 0.9, sqrt(along)) * (1.0 - along * 0.35)
+		for x in 32:
+			var across := absf((x - 15.5) / 15.5)
+			var ragged := 0.75 + 0.35 * n.get_noise_2d(x, y * 0.6)
+			var v := clampf((width * ragged - across) * 3.0, 0.0, 1.0) * pow(1.0 - along, 1.3)
+			img.set_pixel(x, y, Color(1.0, 0.75 + 0.25 * v, 0.4 + 0.5 * v * v, v))
+	return ImageTexture.create_from_image(img)
+
+
+## Grey smoke at the muzzle, left behind in the air as the weapon moves, rising and spreading.
+func _muzzle_smoke() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = 28
+	p.lifetime = 1.6
+	p.local_coords = false
+	p.direction = Vector3(0.0, 0.3, -1.0)
+	p.spread = 25.0
+	p.initial_velocity_min = 0.15
+	p.initial_velocity_max = 0.45
+	p.gravity = Vector3(0.0, 0.18, 0.0)
+	p.damping_min = 0.6
+	p.damping_max = 1.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.25))
+	grow.add_point(Vector2(1.0, 1.6))
+	p.scale_amount_curve = grow
+	var g := Gradient.new()
+	g.set_color(0, Color(0.75, 0.74, 0.72, 0.0))
+	g.add_point(0.1, Color(0.7, 0.69, 0.67, 0.28))
+	g.set_color(g.get_point_count() - 1, Color(0.8, 0.79, 0.77, 0.0))
+	p.color_ramp = g
+	p.mesh = WarDressing._quad(0.09, WarDressing._soft_texture(), false)
+	(p.mesh.material as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.layers |= VIEWMODEL_LAYER
+	return p
 
 
 ## The arms at the shoulders, with two-bone IK from shoulder to hand onto the rifle.
@@ -1018,6 +1260,9 @@ func _build_arms() -> void:
 	add_child(_arms)
 	_arms.rotation.y = PI
 	var skel: Skeleton3D = _arms.find_children("*", "Skeleton3D", true, false)[0]
+	# The left shoulder (for within_reach).
+	_skel = skel
+	_left_shoulder_bone = skel.find_bone("arm.L_01")
 	_right_target = Marker3D.new()
 	# The hand targets and the flash belong to the view, not to a weapon: every weapon root sits
 	# at the view's origin, so their places are the same in both (and the IK keeps its paths).
@@ -1046,6 +1291,7 @@ func _build_arms() -> void:
 	# The hands are turned by the kit in use (see _use); then the fingers curl.
 	var grip := GripPose.new()
 	skel.add_child(grip)
+	_grip_pose = grip
 	var fingers := func(side: String, ids: Array) -> PackedStringArray:
 		var out := PackedStringArray()
 		var names := ["pink1", "pink2", "pink3", "ring1", "ring2", "ring3", "middle1", "middle2", "middle3", "point1", "point2", "point3"]
@@ -1174,6 +1420,8 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	add_child(_root)
 	var pistol := data.category == "pistol"
 	_build_classic(data.model, data.scope, pistol)
+	var keep_shoulders := _shoulders
+	_shoulders = SHOULDERS if pistol else SHOULDERS + LONG_GUN_LEAN * 0.5
 	if pistol:
 		_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
 	else:
@@ -1184,6 +1432,7 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	_muzzle = keep["muzzle"]
 	_hip_sight = keep["hip_sight"]
 	_ads_sight = keep["ads_sight"]
+	_shoulders = keep_shoulders
 	_model_kits[key] = _kits.size() - 1
 	return _kits.size() - 1
 
@@ -1202,7 +1451,7 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
 		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "hip_sight": _hip_sight, "ads_sight": _ads_sight,
-		"handle": _handle_spot()}
+		"handle": _handle_spot(), "shoulders": _shoulders}
 
 
 ## The charging handle, from the magazine's centre: a rifle's at the back of the receiver's top,
@@ -1237,9 +1486,12 @@ func _use(slot: int) -> void:
 	_hip_sight = k.get("hip_sight")
 	_ads_sight = k.get("ads_sight")
 	_handle = k.get("handle", _mag_centre)
+	_shoulders = k.get("shoulders", SHOULDERS)
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)
+	_left_rest = k["left"]
+	_left_rest_kept = true
 	# The flash glow is drawn over the meshes of the weapon in the hands.
 	for m in _lit:
 		m.material_overlay = null
