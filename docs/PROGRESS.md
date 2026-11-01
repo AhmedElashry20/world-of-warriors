@@ -8427,3 +8427,14 @@ Waiting on the owner:
   pistol's grip, under the right hand (`PISTOL_WELL`).
 - Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_pistol_reload_before_after.png` (the difference is in the third frame).
+
+## 2026-11-02 — First person: the pistol's empty reload, racking the slide
+
+- Revisited the pistol reload strip (`reload_preview.gd pistol`): in the empty reload, as the left hand
+  went to the slide, it filled the whole view. The pistol is held out at arm's length, the slide was
+  out of the left arm's reach, and `within_reach` pulled the hand back towards the eye (to z 0.2 m in
+  the view's space). Now the pistol comes down and in a little for the reload (`PISTOL_RELOAD_IN`
+  (0.02, -0.09, 0.04) m, in over the first 15% and back over the last), and the hand is seen over the
+  slide. Tried first: bringing it 0.15 m in towards the chest, which made it worse (the forearm across
+  the view).
+- Evidence: unit `236 tests, 0 failed assertions`. Shot `docs/shots/fp_pistol_rack_before_after.png`.

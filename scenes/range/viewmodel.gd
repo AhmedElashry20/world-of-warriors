@@ -591,6 +591,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	rotation.z += ReloadAnim.TILT.x * tilt
 	rotation.x += ReloadAnim.TILT.y * tilt
 	position += ReloadAnim.TILT_SHIFT * tilt
+	# A pistol is brought in close to the chest for its reload (held out at arm's length, the slide
+	# was beyond the left arm's reach: the hand, pulled back to where it could reach, filled the view).
+	if _case_kind == "pistol" and by_mag and w.is_reloading():
+		position += PISTOL_RELOAD_IN * smoothstep(0.0, 0.15, reload) * (1.0 - smoothstep(0.85, 1.0, reload))
 	rotation.x += _land * 2.5 * steady + breathing.x
 	position.y += _air * steady
 	rotation.x += _air * AIR_PITCH * steady
@@ -696,6 +700,8 @@ func _wall_ahead(player: NetPlayer) -> float:
 ## under the receiver) slides back along the barrel until it is in reach, so the hand stays on the
 ## handguard, further back.
 const LEFT_REACH := 0.55
+## A pistol's reload: brought this far in towards the chest (and down) for it.
+const PISTOL_RELOAD_IN := Vector3(0.02, -0.09, 0.04)
 var _skel: Skeleton3D
 var _left_shoulder_bone := -1
 func within_reach(target: Vector3, straight := false) -> Vector3:
