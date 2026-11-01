@@ -11,8 +11,10 @@ rules test bed. Unity 6 runs on the owner's Mac (macOS 11+, Intel x64, Metal AMD
 2. **Combat rules (done)**: Input, Movement, WeaponData / WeaponSim, Hitscan, PoseHistory, Armour,
    grenades, Loadout, wound zones; 47 more tests, 72/72 pass. Still to come: ballistics (drop, drift),
    loot tables.
-3. **Match rules**: drop, shrinking zone, extraction, squads.
-4. **AI rules**: patrol > investigate > combat > retreat > search; sight and hearing.
+3. **Everything else (done)**: loot, drop, match, melee, AI, sound, economy, outbox, shop, training,
+   compass, weather and ballistics, view, voice, jobs, escort, hunt, life, living, town, story, LifeSave,
+   fx: 224/224 NUnit tests pass in GitHub Actions.
+4. **Unity adapter (next)**: MonoBehaviours that call these rules; nothing in Rules/ references UnityEngine.
 5. **Data**: `unity/Assets/WorldOfWarriors/Data` generated from the same CSV and balance sources as
    `unreal/Tools/make_data.py` (ScriptableObjects); strings from `localization/strings.csv` through
    Unity Localization (string tables en + ar, RTL shaping).

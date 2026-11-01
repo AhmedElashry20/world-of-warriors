@@ -7969,3 +7969,21 @@ Waiting on the owner:
 - **Not ported yet:** three save checks of wounds_heal_choice_and_save (they need LifeSave, which needs
   Jobs, Escort and Living in C#).
 - **Next:** Loot, Drop, Match, AI rules in C#; then the first Unity scene (needs the owner's Unity).
+
+## 2026-11-01 — Unity: every engine-neutral rule in C#
+
+- **Completed:** the rest of the Unreal rules ported to plain C# with their tests: Loot, Drop, Match,
+  Melee, Sound, Ai (and the bots' grenade and objective tests), Economy, Outbox, Shop, Training, Compass,
+  Weather (with Ballistics: drop and wind drift), View (night vision), Voice, Jobs, Escort, Hunt, Life,
+  Living, Town, Story + StoryDirector, LifeState (LifeSave: the character between servers; the 3 wound
+  save checks now run), Fx. Every C++ test in unreal/RulesTests has an NUnit counterpart; no check was
+  weakened; failures were fixed on the C# side.
+- **Results:** GitHub Actions, commit 89b0cb2: `Total tests: 224  Passed: 224`.
+- **Notes:** Voice and Story tests read the repository's fixture files (unreal/RulesTests/data,
+  unreal/Content/Data/Story, localization/strings.csv) by the source path, so the Unity project must be
+  opened from a clone of the whole repository. Maps the C++ keeps sorted are sorted in C# too;
+  LifeSave writes numbers as `%.17g` does.
+- **Owner:** the Unity project he opened sits in a temporary folder (/private/tmp/...); clone the repo to
+  a permanent folder and open `unity/` from there; send the Unity version and the Test Runner result.
+- **Next:** the Unity adapter (first scene: soldier, camera, movement from the rules) once the
+  project's ProjectSettings/Packages are in the repo.
