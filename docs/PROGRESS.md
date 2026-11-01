@@ -6377,3 +6377,9 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   - then Unity's own gains (post-processing, baked light);
   - then the phone (URP's mobile renderer).
   - Then compare again and let the owner decide on moving.
+- **Second shot** (`docs/shots/godot_vs_unity_street_2.png`):
+  - windows and the parapet's teeth merged into each building's mesh (a second part for the glass);
+  - the ground tiled every 2.5 m;
+  - URP shadows set to 250 m in 4 cascades;
+  - 47.6 ms a render.
+  - Still to match: the sun's side (the faces are all lit alike), the props and palms, post-processing.

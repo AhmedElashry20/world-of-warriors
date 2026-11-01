@@ -57,17 +57,20 @@ namespace WoW
                 string kind = (string)b["kind"];
                 var go = new GameObject("B" + n++);
                 go.transform.SetParent(city.transform);
-                go.AddComponent<MeshFilter>().sharedMesh = Extrude(poly, h, kind != "mosque");
-                go.AddComponent<MeshRenderer>().sharedMaterial = wall;
+                // One mesh a building, its windows a second part (as Godot's CityMap merges them: as
+                // thousands of separate boxes a render took 5 s here, without them 34 ms).
+                go.AddComponent<MeshFilter>().sharedMesh = Extrude(poly, h, kind != "mosque", !HasArg("-nowindows"));
+                go.AddComponent<MeshRenderer>().sharedMaterials = new[] { wall, glass };
                 go.AddComponent<MeshCollider>();
                 go.isStatic = true;
-                if (!HasArg("-nowindows")) Windows(go.transform, poly, h, glass);
             }
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.localScale = new Vector3(120f, 1f, 120f);
             ground.GetComponent<MeshRenderer>().sharedMaterial = sand;
+            // The Plane's UVs run 0..1 over its 1,200 m: one tile every 2.5 m.
+            sand.SetTextureScale("_BaseMap", new Vector2(480f, 480f));
             ground.isStatic = true;
 
             // The sun: 49.6 degrees up (the noon panorama's), from the south-west.
@@ -78,6 +81,14 @@ namespace WoW
             sun.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(49.6f, 215f, 0f);
             RenderSettings.sun = sun;
+            // Shadows out to 250 m in 4 cascades (the URP asset's default is shorter).
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                urp.shadowDistance = 250f;
+                urp.shadowCascadeCount = 4;
+                EditorUtility.SetDirty(urp);
+                Debug.Log($"RIYADH shadows: main light {urp.supportsMainLightShadows}, distance {urp.shadowDistance}");
+            }
 
             var sky = new Material(Shader.Find("Skybox/Panoramic")) { name = "NoonSky" };
             sky.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture>("Assets/Imported/Sky/qwantani_noon_puresky_2k.hdr"));
@@ -191,7 +202,7 @@ namespace WoW
 
         // Walls round `poly` (x, z in Unity) up to h, wound to face out whichever way the outline
         // runs; a flat roof; with a parapet, the walls go PARAPET higher with an inner face.
-        static Mesh Extrude(List<Vector2> poly, float h, bool parapet)
+        static Mesh Extrude(List<Vector2> poly, float h, bool parapet, bool windows)
         {
             if (SignedArea(poly) < 0f) poly.Reverse();
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
@@ -214,8 +225,11 @@ namespace WoW
             int b0 = v.Count;
             foreach (var p in poly) { v.Add(new Vector3(p.x, h, p.y)); uv.Add(p); }
             for (int i = 0; i < roof.Count; i += 3) { tri.Add(b0 + roof[i]); tri.Add(b0 + roof[i + 2]); tri.Add(b0 + roof[i + 1]); }
-            var m = new Mesh { indexFormat = IndexFormat.UInt32 };
-            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0);
+            if (parapet) Crenellate(v, uv, tri, poly, h + Parapet);
+            var win = new List<int>();
+            if (windows) Windows(v, uv, win, poly, h);
+            var m = new Mesh { indexFormat = IndexFormat.UInt32, subMeshCount = 2 };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.SetTriangles(win, 1);
             m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds();
             return m;
         }
@@ -234,8 +248,9 @@ namespace WoW
             return new Vector2(-d.y, d.x);
         }
 
-        // Dark windows set into each wall long enough, every WinGap metres, a row per 3.4 m floor.
-        static void Windows(Transform parent, List<Vector2> poly, float h, Material glass)
+        // Dark windows standing a hand out from each wall long enough, every WinGap metres, a row per
+        // 3.4 m floor; boxes into `tri` (the mesh's second part).
+        static void Windows(List<Vector3> v, List<Vector2> uv, List<int> tri, List<Vector2> poly, float h)
         {
             int floors = Mathf.Max(1, Mathf.FloorToInt(h / 3.4f));
             for (int i = 0; i < poly.Count; i++)
@@ -245,25 +260,57 @@ namespace WoW
                 int count = Mathf.FloorToInt((len - 1f) / WinGap);
                 if (count < 1) continue;
                 var d = (c - a) / len;
-                var outward = -Inward(a, c);
+                var o = -Inward(a, c);
                 for (int f = 0; f < floors; f++)
                 {
                     float y0 = f * (h / floors) + WinSill;
                     if (y0 + WinH > h - 0.3f) break;
                     for (int k = 0; k < count; k++)
                     {
-                        var at = a + d * ((k + 0.5f) / count * len) + outward * 0.02f;
-                        var w = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        Object.DestroyImmediate(w.GetComponent<Collider>());
-                        w.transform.SetParent(parent);
-                        w.transform.position = new Vector3(at.x, y0 + WinH * 0.5f, at.y);
-                        w.transform.rotation = Quaternion.LookRotation(new Vector3(outward.x, 0, outward.y));
-                        w.transform.localScale = new Vector3(WinW, WinH, 0.12f);
-                        w.GetComponent<MeshRenderer>().sharedMaterial = glass;
-                        w.isStatic = true;
+                        var at = a + d * ((k + 0.5f) / count * len);
+                        Box(v, uv, tri, new Vector3(at.x, y0 + WinH * 0.5f, at.y), new Vector3(d.x, 0, d.y), new Vector3(o.x, 0, o.y), new Vector3(WinW, WinH, 0.12f));
                     }
                 }
             }
+        }
+
+        // The Najdi parapet's teeth: small blocks every 0.9 m along the roof's edge.
+        static void Crenellate(List<Vector3> v, List<Vector2> uv, List<int> tri, List<Vector2> poly, float top)
+        {
+            for (int i = 0; i < poly.Count; i++)
+            {
+                var a = poly[i]; var c = poly[(i + 1) % poly.Count];
+                float len = Vector2.Distance(a, c);
+                var d = (c - a) / len;
+                var inn = Inward(a, c);
+                for (float t = 0.45f; t < len - 0.2f; t += 0.9f)
+                {
+                    var at = a + d * t + inn * 0.12f;
+                    Box(v, uv, tri, new Vector3(at.x, top + 0.22f, at.y), new Vector3(d.x, 0, d.y), new Vector3(-inn.x, 0, -inn.y), new Vector3(0.4f, 0.44f, 0.24f));
+                }
+            }
+        }
+
+        // A box centred at `c`, `u` along its width, `o` out of its face, `s` its size.
+        static void Box(List<Vector3> v, List<Vector2> uv, List<int> tri, Vector3 c, Vector3 u, Vector3 o, Vector3 s)
+        {
+            var up = Vector3.up;
+            Vector3 hu = u * s.x * 0.5f, hv = up * s.y * 0.5f, ho = o * s.z * 0.5f;
+            // Six faces, each wound to face out (Unity: clockwise seen from outside).
+            Face(v, uv, tri, c + ho, hu, hv, s.x, s.y);
+            Face(v, uv, tri, c - ho, -hu, hv, s.x, s.y);
+            Face(v, uv, tri, c + hu, -ho, hv, s.z, s.y);
+            Face(v, uv, tri, c - hu, ho, hv, s.z, s.y);
+            Face(v, uv, tri, c + hv, hu, -ho, s.x, s.z);
+            Face(v, uv, tri, c - hv, hu, ho, s.x, s.z);
+        }
+
+        static void Face(List<Vector3> v, List<Vector2> uv, List<int> tri, Vector3 c, Vector3 r, Vector3 up, float w, float h)
+        {
+            int b = v.Count;
+            v.Add(c - r - up); v.Add(c - r + up); v.Add(c + r + up); v.Add(c + r - up);
+            uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(0, h)); uv.Add(new Vector2(w, h)); uv.Add(new Vector2(w, 0));
+            tri.Add(b); tri.Add(b + 1); tri.Add(b + 2); tri.Add(b); tri.Add(b + 2); tri.Add(b + 3);
         }
 
         static float SignedArea(List<Vector2> p)
