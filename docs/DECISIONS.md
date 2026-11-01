@@ -648,3 +648,13 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - HEAL takes the kit even at full health.
 - **Where it lives:** in the snapshot. Each body's loadout carries the aim factor, so client prediction aims the same.
 - **Left as it was:** the damage itself. The Unreal glue's 0.8 arm and 0.85 leg damage factors are not in the test bed's damage_at.
+
+## 2026-11-01 — Breath in the fight (the online game)
+
+- **Stamina:** a soldier has 100 breath (BalanceConfig.fight_stamina: Life mode's 70 + 6 x 5).
+  - Spent: sprinting 16 a second (more on sand; a tactical sprint 1.3x), a jump 8. These are Life mode's own rates.
+  - Recovery: back after 1 s, at 12 a second, or 18 with the pills' energy.
+- **Run dry:** the sprint key does nothing (a jog) until the breath is back at 25. Below 20 the aim shakes (cone x1.15, with a hurt arm's on top). The player hears hard breathing (two synthesised breaths, one every 1.35 s).
+- **On screen:** a thin pale line under the health while the breath is not full, reddish when run dry.
+- **Where it lives:** in the snapshot, so the client predicts its own sprint the same way.
+- **Why:** the owner's "it must feel like real life". A soldier who sprints all the time is the least real thing in a shooter. 6 s of hard sprint and a few seconds to get it back is close to a loaded soldier's.

@@ -245,6 +245,9 @@ func _draw() -> void:
 		bars.append([p.armor / 100.0, Color("7f9fb8"), 3.0])
 	if p.helmet > 0.0:
 		bars.append([p.helmet / 100.0, Color("a8a070"), 3.0])
+	# Breath, a thin pale line, while it is not full (red when run dry).
+	if p.stamina < p.cfg.fight_stamina - 0.5:
+		bars.append([p.stamina / p.cfg.fight_stamina, Color("e8b4a6") if p.winded else Color("d8cf9c"), 2.0])
 	# The pills' energy (PUBG's boost bar), orange.
 	if l.boost > 0.0:
 		bars.append([l.boost / Loadout.BOOST_MAX, Color("e8a33a"), 3.0])

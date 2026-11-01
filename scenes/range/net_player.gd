@@ -247,6 +247,11 @@ var _limp_t := 0.0
 ## Seconds of tactical sprint left (0: none), and of rest before the next may start.
 var tac_left := 0.0
 var tac_rest := 0.0
+## Breath (BalanceConfig.fight_stamina): spent sprinting and jumping; run dry, no sprint until it is
+## back to fight_stamina_back. Sent in the snapshot (the client predicts its own).
+var stamina := 100.0
+var winded := false
+var _stamina_wait := 0.0
 ## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
 ## ground is one collider tagged sand under its streets.
 var road_at: Callable
@@ -326,7 +331,6 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	# (Healing reads the health, and raises it when a bandage or kit is done.)
 	loadout.hp_now = hp
 	loadout.limb_hurt = (leg_wound or arm_wound) and alive
-	loadout.aim_factor = cfg.wound_arm_aim if arm_wound and alive else 1.0
 	loadout.bleeding = bleed_rate > 0.0 and alive
 	if not loadout.on_heal.is_valid():
 		loadout.on_heal = func(to: float) -> void: hp = maxf(hp, to)
@@ -337,6 +341,15 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		velocity = Vector3.ZERO
 		sprinting = false
 		return {"shots": []}
+	# Out of breath: the sprint is not there (the input is the same, its sprint dropped).
+	if winded and stamina >= cfg.fight_stamina_back:
+		winded = false
+	if winded and input.has(NetInput.SPRINT):
+		var tired := NetInput.from_array(input.to_array())
+		if tired:
+			tired.buttons &= ~(NetInput.SPRINT | NetInput.TAC_SPRINT)
+			input = tired
+	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0)
 	if vault_left > 0.0:
 		_vault_step(dt)
 		# No shooting while climbing: the weapon counts it as sprinting.
@@ -412,6 +425,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 			hurt *= cfg.wound_leg_speed
 		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
+	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
 	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
 	move_and_slide()
@@ -571,7 +585,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -601,6 +615,10 @@ func set_state(s: Array) -> void:
 	var tac: Array = s[S_TAC]
 	tac_left = tac[0]
 	tac_rest = tac[1]
+	if tac.size() > 4:
+		stamina = float(tac[2])
+		winded = int(tac[3]) == 1
+		_stamina_wait = float(tac[4])
 	var kn: Array = s[S_KNOCK]
 	knocked = kn[0] == 1
 	revive = kn[1]
@@ -632,6 +650,27 @@ func limping() -> bool:
 
 ## Starts a tactical sprint (asked for while sprinting, rested), runs it down, and rests after it
 ## (cut short by stopping the sprint, it rests all the same).
+## Spends breath sprinting (by the ground's effort) and on a jump just made (`was_grounded` and
+## now going up), and gives it back after a pause, faster with the pills' energy.
+func _step_stamina(dt: float, was_grounded: bool) -> void:
+	var most := cfg.fight_stamina
+	var effort := 1.25 if ground_speed < 0.95 else 1.0
+	var spent := 0.0
+	if sprinting and Vector2(velocity.x, velocity.z).length() > 1.0:
+		spent += cfg.sprint_stamina_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)
+	if was_grounded and velocity.y > 2.0:
+		spent += cfg.jump_stamina_cost
+	if spent > 0.0:
+		stamina = maxf(stamina - spent, 0.0)
+		_stamina_wait = cfg.stamina_regen_delay
+		if stamina <= 0.0:
+			winded = true
+		return
+	_stamina_wait = maxf(_stamina_wait - dt, 0.0)
+	if _stamina_wait <= 0.0:
+		stamina = minf(stamina + cfg.stamina_regen_per_sec * (1.5 if loadout.boost > 0.0 else 1.0) * dt, most)
+
+
 func _step_tactical(input: NetInput, dt: float) -> void:
 	if tac_left > 0.0:
 		tac_left = maxf(tac_left - dt, 0.0) if sprinting else 0.0
@@ -754,6 +793,8 @@ func respawn(at: Vector3) -> void:
 	leg_wound = false
 	bleed_rate = 0.0
 	arm_wound = false
+	stamina = cfg.fight_stamina if cfg else 100.0
+	winded = false
 	chute = false
 	freefall = false
 	in_plane = false

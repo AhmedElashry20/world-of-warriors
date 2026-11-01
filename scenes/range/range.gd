@@ -4211,6 +4211,23 @@ func _physics_process(_dt: float) -> void:
 	_step_grenades(_tick_dt())
 
 
+## Out of breath (NetPlayer.winded) or nearly so: the player hears their own hard breathing, a
+## breath every BREATH_EVERY seconds, until the breath is back.
+const BREATH_EVERY := 1.35
+var _breath_t := 0.0
+func _hard_breathing(dt: float) -> void:
+	if _fx == null or local_player == null or not local_player.alive:
+		return
+	var short := local_player.winded or local_player.stamina < cfg.fight_stamina_shaky
+	if not short:
+		_breath_t = 0.0
+		return
+	_breath_t -= dt
+	if _breath_t <= 0.0:
+		_breath_t = BREATH_EVERY
+		_fx.play_2d("breath_heavy_%d" % (randi() % 2 + 1), -6.0, 0.05)
+
+
 func _process(dt: float) -> void:
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
@@ -4226,6 +4243,7 @@ func _process(dt: float) -> void:
 			_look_pitch = PLANE_LOOK_PITCH
 		_was_in_plane = local_player.in_plane
 	_step_free_look(dt)
+	_hard_breathing(dt)
 	_show_throw_arc()
 	_death_cam(dt)
 	_brief_cam(dt)

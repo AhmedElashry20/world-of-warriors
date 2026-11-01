@@ -7899,3 +7899,20 @@ Waiting on the owner:
   - unit test_arm_hits_and_shaky_aim (the chest is not the arm, the sides are, a side shot hits the arm, the cone is 1.3x, a kit is chosen);
   - net: a 20-point arm hit hurts it, A's client cone is 1.3x.
 - Results: unit `211 tests, 0 failed assertions`; net `93 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — Breath: sprinting tires, hard breathing, shaky aim (test bed)
+
+- Done:
+  - BalanceConfig.fight_stamina, fight_stamina_back, fight_stamina_shaky, fight_stamina_aim;
+  - NetPlayer.stamina, winded and _step_stamina, with the sprint dropped while winded (snapshot);
+  - the Range plays hard breathing;
+  - the weapon bar shows the breath line;
+  - tools/audio/make_breath_sounds.py (breath_heavy_1, breath_heavy_2).
+- Tests: run_movement_tests breath checks: 2 s of sprint leaves 68; run dry gives a jog at 3.8 m/s and an aim x1.15; the snapshot carries it; back after standing; the sprint returns.
+- Results:
+  - unit `211 tests, 0 failed assertions`;
+  - movement `62 checks, 0 failed`;
+  - net `93 checks, 0 failed`;
+  - op `61 checks, 0 failed`;
+  - bot `23 checks, 0 failed`;
+  - match `36 checks, 0 failed`.

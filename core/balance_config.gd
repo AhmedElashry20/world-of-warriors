@@ -92,6 +92,16 @@ extends Resource
 ## A hurt arm (a weapon's hit on it of limb_from or more): every weapon's cone this much wider (the
 ## aim shakes) until a first-aid kit mends it (Wow::Wounds's WoundArmAim).
 @export var wound_arm_aim: float = 1.3
+## Breath in a fight (the online game): the most a soldier has (the Life mode's base with the
+## attributes' start, 70 + 6 x 5), spent sprinting and jumping at the Life mode's rates
+## (sprint_stamina_per_sec, jump_stamina_cost, by the ground's effort: sand costs more) and coming
+## back after stamina_regen_delay at stamina_regen_per_sec (half as fast again with the pills'
+## energy). Run dry, no sprint until it is back to fight_stamina_back; below fight_stamina_shaky the
+## aim shakes (fight_stamina_aim on the cone).
+@export var fight_stamina: float = 100.0
+@export var fight_stamina_back: float = 25.0
+@export var fight_stamina_shaky: float = 20.0
+@export var fight_stamina_aim: float = 1.15
 ## Bleeding (Wow::Wounds, the same numbers): a weapon's hit of bleed_from or more (not the head)
 ## opens a wound that bleeds health a second, the torso's or a limb's, adding up to bleed_max; one
 ## bleeding bleed_clots_below or less clots by itself, bleed_clot_per_sec a second; a bandage, a
