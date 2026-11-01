@@ -108,6 +108,9 @@ func _run() -> void:
 			var v: Node = server.players.get(id)
 			if v and v.alive:
 				v.global_position = d.place("landmark") + Vector3(randf_range(-3, 3), 0.1, randf_range(-3, 3))
+				# (Put there afresh each step, 0.1 m up, they never reached the ground and their
+				# speed down grew until a landing killed them, since falls hurt: held still.)
+				v.velocity = Vector3.ZERO
 		return client.story_view.overrun > 1.0, 15.0)
 	check(falling, "away while they take it, it starts to fall (%.1f s), seen by the client" % client.story_view.overrun)
 	me.global_position = d.place("landmark")

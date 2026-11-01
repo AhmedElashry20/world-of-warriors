@@ -234,6 +234,20 @@ func _run() -> void:
 			var rtop: float = r0["top"]
 			var sky := space.intersect_ray(PhysicsRayQueryParameters3D.create(roofer.global_position + Vector3(0, 2.0, 0), roofer.global_position + Vector3(0, 60.0, 0), 1))
 			check(roofer.global_position.y > rtop - 0.3 and sky.is_empty(), "%s: a player walks up from the upper floor onto the roof, under open sky (%d flights to a roof, ended %.2f m up, roof at %.1f m)" % [name, (c.roof_stairs as Array).size(), roofer.global_position.y, rtop])
+			# Off the roof (the owner, Nov 1: "I cannot jump off the house"): running out at the
+			# parapet beside the stair's head with jump held, the player goes over it and down.
+			var out: Vector2 = -(r0["in"] as Vector2)
+			var stood: float = roofer.global_position.y
+			var lowest := stood
+			for i in 300:
+				var f := NetInput.new()
+				f.seq = 240 + i
+				f.move = Vector2(0, -1)
+				f.yaw = atan2(-out.x, -out.y)
+				f.buttons = NetInput.SPRINT | (NetInput.JUMP if i % 10 == 0 else 0)
+				roofer.simulate(f, DT)
+				lowest = minf(lowest, roofer.global_position.y)
+			check(lowest < stood - 3.0, "%s: running at the roof's parapet and jumping goes over it and down (from %.1f m to %.1f m)" % [name, stood, lowest])
 			roofer.queue_free()
 		else:
 			# (Cairo's and Abu Dhabi's open houses are taller than one flight: no roof is reached.)

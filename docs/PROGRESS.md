@@ -8023,3 +8023,31 @@ Waiting on the owner:
   indexed an empty stream (reproduced here under ASan: SEGV at voice_tests.cpp:48). The test now stops
   after its failed check, and the workflow runs from the repository root.
 - **Results:** unit `212 tests, 0 failed assertions`; bot `28 checks, 0 failed`; city `267 checks, 0 failed` (6 cities, the new through-floor check in each); net `93 checks, 0 failed`.
+
+## 2026-11-01 — Merged unreal-start; attachments; roofs face up; the drop steered; over the roof's parapet
+
+- **Merge:** origin/unreal-start (8ecf0a0) into unreal-prep. One add/add conflict (a .uid), the
+  rest merged on its own; both DECISIONS.md (root and docs/) kept; the two workflows came in.
+- **Story suite after the merge:** "away while they take it, it starts to fall" failed (also on
+  unreal-start alone; bisected to 73674c6, falls hurt). The test put the enemies 0.1 m up every step;
+  never landing, their speed down grew until a landing killed them (traced: health 100, 47, 0). The
+  test now holds them still (velocity zeroed). The other Claude found the same cause and fix.
+- **Attachments** (core/net/attachments.gd, WeaponSim.mods): suppressor (heard at 0.4 of the
+  reach), compensator (kick ×0.75 up and side), extended magazine (+⅓: 30 → 40), vertical grip (up
+  ×0.85); a muzzle replaces the other; the bits ride the weapon's network array (index 10, older
+  arrays read as none); data/export/attachments.json. Rules only: no pickup or look yet.
+- **Roofs seen through from above** (owner, phone, Deira: "the roof is empty under me"): every roof
+  triangle of _extrude faced down (measured on Deira's houses: 0 up, 2 down; after: 2 up, 0 down).
+- **The drop's speed steered** (owner: "I cannot control how fast I come down"): falling free the
+  stick forward dives as looking down does; under the parachute forward comes down faster
+  (CHUTE_FALL_FAST 7) and back slower (CHUTE_FALL_SLOW 2.4). tools/plane_end.gd (town): parachute
+  open after 16 s and landing at 36 s with the stick untouched; 7 s and 11 s forward; 15 s and 47 s
+  back.
+- **Over the roof's parapet** (owner: "I cannot jump off the house"): the 0.7 m parapet was above a
+  jump and there was nothing to stand on past it, so no vault. NetPlayer._vault_over: a low wall with
+  no top to stand on is vaulted over, set down just beyond it, falling from there. City check (the
+  roofer from the roof stairs runs at the parapet and jumps): riyadh 7.2 → 0.0 m, damascus 7.5 →
+  -0.3, dubai 7.3 → -0.2; with _vault_over switched off all three stay up (3 failed).
+- **Results:** unit `216 tests, 0 failed assertions`; op 61, net 93, match 36, city 270, fire_mode
+  11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS.
