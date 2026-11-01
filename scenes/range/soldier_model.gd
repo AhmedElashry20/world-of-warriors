@@ -367,6 +367,13 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_head = head_turn(pitch, ease(raised, -1.8), lying_now or not bend_with_look or not armed)
 	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
 	_blade = BLADE * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
+	# Crouch-walking aimed: the crouch walk's clip hunches the back right over, and with the rifle
+	# held level the head went down under it, the eyes on the ground. A rifleman's crouched walk keeps
+	# the back straighter and the head up behind the sight.
+	if bend_with_look and armed and not lying_now:
+		var hunch := crouch * smoothstep(0.15, 0.6, speed) * _raised_seen
+		_bend += CROUCH_UPRIGHT * hunch
+		_head.x += CROUCH_HEAD_UP * hunch
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
@@ -459,6 +466,9 @@ const BLADE := 0.32
 const BLADE_MOVING := 0.6
 ## Aimed, how much of the chest's bob reaches the rifle (BODY_FOLLOW at the low ready).
 const AIM_FOLLOW := 0.3
+## Crouch-walking aimed: the back straightened by (radians, back +) and the head lifted by.
+const CROUCH_UPRIGHT := 0.4
+const CROUCH_HEAD_UP := 0.3
 const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
 var _blade := 0.0
 var _raised_seen := 0.0

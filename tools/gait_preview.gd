@@ -1,7 +1,7 @@
 extends SceneTree
 ## A soldier (NIMR, armed) walking or running in place, seen from the side at eight moments through
 ## its stride, as another player sees it (for how the rifle and the arms move with the body):
-##   godot --path . --resolution 1280x480 --script res://tools/gait_preview.gd -- <out.png> [speed m/s] [front] [twist=<radians>] [raised] [quarter]
+##   godot --path . --resolution 1280x480 --script res://tools/gait_preview.gd -- <out.png> [speed m/s] [front] [twist=<radians>] [raised] [quarter] [crouch]
 ## Prints the rifle's height and the chest's height at each moment (how much each moves).
 
 
@@ -54,7 +54,7 @@ func _run() -> void:
 		await process_frame
 		t += dt
 		model.twist = twist
-		model.animate(speed, 0.0, 0.0, 0.0, 1.0 if args.has("raised") else 0.0)
+		model.animate(speed, 1.0 if args.has("crouch") else 0.0, 0.0, 0.0, 1.0 if args.has("raised") else 0.0)
 		if t > 1.5 and fmod(t - 1.5, 0.09) < dt:
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())

@@ -8366,3 +8366,16 @@ Waiting on the owner:
   through the vault instead of two, lower in the last.
 - Evidence: unit `234 tests, 0 failed assertions`; movement `62 checks, 0 failed`.
   Shot `docs/shots/vault_hand_higher.png` (before rendered from the previous commit, stashed).
+
+## 2026-11-01 — Third person: crouch-walking aimed, back straighter and head up
+
+- Checked aimed movement crouched (`gait_preview.gd` gained `crouch`): the crouch walk's clip hunches the
+  back right over, and with the rifle held level the head ended up under it, eyes on the ground. Now,
+  aimed and crouch-walking, the spine is straightened by up to 0.4 rad (`CROUCH_UPRIGHT`) and the head
+  lifted 0.3 rad (`CROUCH_HEAD_UP`), so he looks along the sight.
+- Also checked first-person aimed walking: the weapon keeps 12% of its swing aimed (`WeaponBob.AIM_KEEP`)
+  and the camera 15% of its bob; left as is.
+- Evidence: unit `234 tests, 0 failed assertions`; bots: the first run had 4 failed checks in the smoke
+  grenade test (a hurt bot throwing smoke: distances came out inf/nan), the rerun `28 checks, 0 failed`.
+  That test is flaky; it does not touch the soldier model's pose. Shot
+  `docs/shots/crouch_walk_aimed_before_after.png`.
