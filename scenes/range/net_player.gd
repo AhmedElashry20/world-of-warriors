@@ -236,6 +236,11 @@ var _down := false
 ## Local camera feel (presentation only): step bob phase, landing dip spring, strafe roll,
 ## sprint widening, and the health seen last frame (a hit makes the view flinch).
 var _bob_t := 0.0
+## The legs' facing (turning on the spot: the chest turns first, TurnTwist) and whether they are
+## stepping round to the chest; past TURN_FEET_AT radians of twist the feet follow.
+const TURN_FEET_AT := 0.85
+var _leg_yaw := 0.0
+var _feet_turning := true
 var _land := 0.0
 var _land_vel := 0.0
 var _was_grounded := true
@@ -910,9 +915,21 @@ func _process(dt: float) -> void:
 	# Others' bodies turn smoothly to where they face (their aim snaps; a body turning in one
 	# frame looks like a flat figure spun round).
 	_yaw_seen = lerp_angle(_yaw_seen, yaw, 1.0 - exp(-14.0 * dt)) if not is_local else yaw
+	# The legs: with the facing when moving (or lying, riding, in the air); standing, they stay
+	# while the chest turns, and step round after it once the twist passes TURN_FEET_AT.
+	var still := _speed < 0.4 and lie < 0.1 and grounded and not riding
+	var twist := wrapf(_yaw_seen - _leg_yaw, -PI, PI)
+	if not still or absf(twist) > TURN_FEET_AT:
+		_feet_turning = true
+	if _feet_turning:
+		_leg_yaw = lerp_angle(_leg_yaw, _yaw_seen, 1.0 - exp(-(9.0 if still else 16.0) * dt))
+		if still and absf(wrapf(_yaw_seen - _leg_yaw, -PI, PI)) < 0.06:
+			_feet_turning = false
+	if _soldier:
+		_soldier.twist = wrapf(_yaw_seen - _leg_yaw, -PI, PI)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
-	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _yaw_seen, -_lean_seen * 0.21)
+	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * 0.21)
 	if riding:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
 		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)

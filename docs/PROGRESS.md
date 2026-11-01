@@ -8188,3 +8188,14 @@ Waiting on the owner:
   eases (quick to start, settling in, 1 - e^(-12 t)). Presentation only: shots and the hitbox use the
   stance's eye height at once, as before.
 - **Results:** unit `224 tests, 0 failed assertions`; movement suite passes.
+
+## 2026-11-01 — Turning on the spot: the chest first, the feet after
+
+- Another soldier standing still and looking round spun as one piece, feet and all. Now (TurnTwist,
+  a skeleton modifier run first) the chest turns from the hips with the look and the weapon with it,
+  the feet stay, and once the twist passes TURN_FEET_AT (0.85 rad, about 50 degrees) the legs step
+  round after it; moving, lying, riding or in the air, the legs keep the facing as before.
+  Shot `docs/shots/turn_on_the_spot.png` (from behind: straight, then the chest turned 0.7 rad).
+  `tools/gait_preview.gd` takes twist=<radians>.
+- **Results:** unit `224 tests, 0 failed assertions`; net `93 checks, 0 failed`; the range fight
+  showcase with 4 bots ran with no script error.

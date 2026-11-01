@@ -357,6 +357,7 @@ static func gait(speed: float, clips: Array) -> Vector2:
 ## `raised`: 1 aiming level along the look (aiming or firing), 0 at the low ready.
 func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, raised := 1.0) -> void:
 	_crouch_seen = crouch
+	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
@@ -390,9 +391,27 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_aim_pivot.position = shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
 		var carry := _body_carry(0.0 if lying else 1.0)
 		_aim_pivot.position += carry
+		# The weapon turns with the chest (twist: turning on the spot).
+		_aim_pivot.rotation.y = twist
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
 		_aim_pivot.rotation.z += -carry.x * BODY_ROLL
+
+
+## The chest turned from the hips (radians, positive left), set by the body each frame: turning on
+## the spot, the feet stay and the chest turns (TurnTwist).
+var twist := 0.0
+var _twist_mod: TurnTwist
+func _apply_twist() -> void:
+	if skeleton == null:
+		return
+	if _twist_mod == null:
+		if absf(twist) < 0.001:
+			return
+		_twist_mod = TurnTwist.new()
+		skeleton.add_child(_twist_mod)
+		skeleton.move_child(_twist_mod, 0)
+	_twist_mod.twist = twist
 
 
 ## The rifle and the arms on it ride the body (the owner, Nov 1: "natural, not like a robot"): the
