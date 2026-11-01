@@ -282,5 +282,19 @@ namespace Wow
         public double LivingEscortHours = 8.0;
         public double LivingStepHours = 2.0;
         public double LivingClearRadius = 60.0;
+
+        // A copy of its own (the C++ Balance is copied by value: a test tunes a copy).
+        public Balance Clone()
+        {
+            var o = (Balance)MemberwiseClone();
+            o.Activities = new Dictionary<string, Dictionary<string, double>>();
+            foreach (var kv in Activities)
+            {
+                o.Activities[kv.Key] = new Dictionary<string, double>(kv.Value);
+            }
+            o.DailyRations = new Dictionary<string, int>(DailyRations);
+            o.Surfaces = new Dictionary<string, Surface>(Surfaces);
+            return o;
+        }
     }
 }
