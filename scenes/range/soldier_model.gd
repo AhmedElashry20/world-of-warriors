@@ -608,6 +608,12 @@ func _apply_action() -> void:
 		_hand_syringe.visible = _arm == "inject" and _arm_amount > 0.3
 	if _hand_pills:
 		_hand_pills.visible = _arm == "pills" and _arm_amount > 0.3
+	# The pump racked back and forward with the left hand on it.
+	if _shotgun_pump:
+		_shotgun_pump.position = _shotgun_pump_rest + Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * pump)
+		if _held == 3 and pump > 0.0:
+			# (The shotgun lies along the pivot's -Z: back is +Z.)
+			_left_target.position += Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * pump)
 	if _arm == "reload":
 		_reload_hands(_arm_amount)
 		return
@@ -649,6 +655,17 @@ const RELOAD_TIP := 0.35
 const SHELL_PORT := Vector3(-0.03, -0.07, -0.12)
 const SHELL_BELT := Vector3(-0.12, 1.0, -0.1)
 var _shell_down := 0.0
+## The shotgun's pump worked after each shot (0 forward .. 1 back), set by the body: it stayed still,
+## the left hand on it, as the gun fired again.
+var pump := 0.0
+var _shotgun_pump: Node3D
+var _shotgun_pump_rest := Vector3.ZERO
+
+
+## The pump stroke `t` 0..1 through the time between shots: back, then forward (as the first-person
+## view's, Viewmodel.update_pose).
+static func pump_stroke(t: float) -> float:
+	return smoothstep(0.15, 0.45, t) - smoothstep(0.5, 0.8, t)
 func _shell_hands(progress: float, weight: float) -> void:
 	var p := clampf(progress, 0.0, 1.0)
 	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
@@ -1152,7 +1169,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_shotgun.position = RIFLE_CENTRE + Vector3(0.0, 0.0, 0.06) - _aim_pivot.position
 	_shotgun.visible = false
 	_aim_pivot.add_child(_shotgun)
-	ShotgunModel.build(_shotgun)
+	var sg := ShotgunModel.build(_shotgun)
+	_shotgun_pump = sg["pump"]
+	_shotgun_pump_rest = _shotgun_pump.position
 	_pistol = Node3D.new()
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false

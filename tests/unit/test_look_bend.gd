@@ -42,3 +42,9 @@ func test_a_shotgun_reload_is_its_own_move() -> void:
 	var w := WeaponSim.new(load("res://data/weapons/shotgun.tres"))
 	check(w.data.reload_per_round, "the shotgun loads a shell at a time")
 	check(SoldierModel.SHELL_BELT.y < 1.2 and SoldierModel.SHELL_PORT.y < 0.0, "the hand goes down to the belt and to the port under the receiver")
+
+
+func test_the_pump_is_worked_after_a_shot() -> void:
+	check_near(SoldierModel.pump_stroke(0.0), 0.0, "the shot: pump forward")
+	check(SoldierModel.pump_stroke(0.47) > 0.95, "then racked back")
+	check_near(SoldierModel.pump_stroke(1.0), 0.0, "and forward again before the next")

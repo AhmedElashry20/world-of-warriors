@@ -1011,6 +1011,8 @@ func _process(dt: float) -> void:
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
 		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
+		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
+		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
 		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.

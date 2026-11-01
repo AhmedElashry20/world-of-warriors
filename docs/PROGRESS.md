@@ -8478,3 +8478,14 @@ Waiting on the owner:
 - Evidence: unit `237 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
   Shot `docs/shots/tp_shotgun_shells_before_after.png` (the "before" row is the rifle move the shotgun
   used, swept once; in play it repeated per shell).
+
+## 2026-11-02 — Third person: the shotgun's pump worked after each shot
+
+- Checked the aimed shotgun (`aim_pitch_preview.gd shotgun`, new option): in the shoulder, sight at the
+  eye, as the rifle; fine. But another player's pump never moved: the gun fired again with the pump and
+  the left hand still. Now, for a pellet gun, the pump racks back `ShotgunModel.PUMP_TRAVEL` and forward
+  over the time between shots (`SoldierModel.pump_stroke`, the first-person view's curve), the left
+  hand moving with it (`NetPlayer` sets `pump` from the time since the last shot).
+- `aim_pitch_preview.gd` gained `pump` (the pump held back). `tests/unit/test_look_bend.gd` + 1 test.
+- Evidence: unit `238 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_shotgun_pump.png`.
