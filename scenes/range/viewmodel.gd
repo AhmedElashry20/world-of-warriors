@@ -155,8 +155,10 @@ var _drift := Vector3.ZERO
 var _drift_vel := Vector3.ZERO
 var _drift_pos := Vector3.ZERO
 var _drift_pos_vel := Vector3.ZERO
-const DRIFT_STIFF := 140.0
-const DRIFT_DAMP := 15.0
+const DRIFT_STIFF := RecoilFeel.CLIMB_STIFF
+const DRIFT_DAMP := RecoilFeel.CLIMB_DAMP
+## The burst's heat (RecoilFeel): builds with each shot, fades between.
+var _heat := 0.0
 var _sway := Vector2.ZERO
 var _sway_vel := Vector2.ZERO
 ## The view's facing last frame (yaw, pitch), for how fast it turns; seconds breathed.
@@ -406,9 +408,11 @@ static func breath(t: float, ads: float, speed: float) -> Vector2:
 ## One of our shots: recoil spring kick plus the muzzle flash.
 func fire(data: WeaponData, ads: float) -> void:
 	var k := lerpf(1.0, 0.45, ads)
-	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0), data.kick_back * randf_range(50.0, 62.0)) * k
+	var hot := RecoilFeel.gain(_heat, ads)
+	_heat += 1.0
+	_kick_vel += Vector3(randf_range(-0.6, 0.6), deg_to_rad(data.kick_rot) * randf_range(48.0, 62.0), data.kick_back * randf_range(50.0, 62.0)) * k * lerpf(1.0, hot, 0.5)
 	var r := deg_to_rad(data.kick_rot)
-	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k
+	_drift_vel += Vector3(r * randf_range(5.0, 8.0), r * randf_range(-4.0, 4.0), r * randf_range(-6.0, 6.0)) * k * hot
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	_flash_t = 0.05
 	_smoke_t = SMOKE_AFTER
@@ -481,15 +485,21 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var left := minf(dt, 0.1)
 	while left > 0.0:
 		var h := minf(left, SPRING_STEP)
-		_kick_vel += (-_kick * 480.0 - _kick_vel * 34.0) * h
-		_kick += _kick_vel * h
-		_drift_vel += (-_drift * DRIFT_STIFF - _drift_vel * DRIFT_DAMP) * h
-		_drift += _drift_vel * h
-		_drift_pos_vel += (-_drift_pos * DRIFT_STIFF - _drift_pos_vel * DRIFT_DAMP) * h
-		_drift_pos += _drift_pos_vel * h
+		var ks := RecoilFeel.spring(_kick, _kick_vel, RecoilFeel.KICK_STIFF, RecoilFeel.KICK_DAMP, h)
+		_kick = ks[0]
+		_kick_vel = ks[1]
+		# The climb comes back slower through a long burst (RecoilFeel.climb_stiff).
+		var cs := RecoilFeel.climb_stiff(_heat)
+		var ds := RecoilFeel.spring(_drift, _drift_vel, cs, DRIFT_DAMP, h)
+		_drift = ds[0]
+		_drift_vel = ds[1]
+		var ps := RecoilFeel.spring(_drift_pos, _drift_pos_vel, cs, DRIFT_DAMP, h)
+		_drift_pos = ps[0]
+		_drift_pos_vel = ps[1]
 		_land_vel += (-_land * 260.0 - _land_vel * 24.0) * h
 		_land += _land_vel * h
 		left -= h
+	_heat = RecoilFeel.cool(_heat, dt)
 
 	var reload := 0.0
 	if w.is_reloading():

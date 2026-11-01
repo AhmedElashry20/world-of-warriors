@@ -8230,3 +8230,14 @@ Waiting on the owner:
   (prints each case's place from the port in weapon space).
 - Evidence: unit tests `224 tests, 0 failed assertions`; shot `docs/shots/spent_cases.png`.
 - Next: recoil recovery look; third-person rifle raise and upper-body pitch.
+
+## 2026-11-01 — Recoil that builds through a burst and settles after (first person)
+
+- New `core/net/recoil_feel.gd` (RecoilFeel, presentation only): a burst's heat (+1 a shot, fades over
+  0.3 s) grows each shot's climb up to +60% (half that aimed) and softens the climb's return spring up to
+  45%, so a long burst rides higher and comes down a moment later; the kick itself still snaps back in
+  under a quarter second with a small push past home. The springs moved out of `viewmodel.gd` into it.
+- `tests/unit/test_recoil_feel.gd` (2 tests). `tools/recoil_trace.gd` writes the weapon's pitch through a
+  10-shot burst as CSV (`cold` = the old, heat-free look).
+- Evidence: unit tests `226 tests, 0 failed assertions`. Trace peak 6.94° before, 7.87° after; both home
+  by ~1.3 s. Chart `docs/shots/recoil_burst_before_after.png`.
