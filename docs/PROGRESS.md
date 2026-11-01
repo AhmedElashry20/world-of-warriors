@@ -7780,3 +7780,15 @@ Results:
   - all four med sounds played.
 - Net and op suites were not re-run: only first-person presentation, a string and the Unreal HUD changed. Both passed this round's earlier code in round 15.
 - Unreal: still not compiled anywhere.
+
+## 2026-11-01 (round 17, morning) — Full check on HEAD before the owner wakes
+
+Everything was run once more on HEAD; all passed and nothing needed fixing:
+- Godot unit: `206 tests, 0 failed assertions`.
+- Op: `61 checks, 0 failed`.
+- Net: `78 checks, 0 failed`.
+- `sh unreal/RulesTests/run.sh`: g++, clang++ and ASan+UBSan each `222 tests, 22164 checks, 0 failed`; `unity build: clean`.
+
+Waiting on the owner:
+- the first Unreal 4.27.2 build log from his Mac;
+- his macOS and Xcode versions.
