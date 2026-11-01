@@ -115,3 +115,14 @@ func test_bleeding() -> void:
 	var small: Array = cfg.bleed_step(0.18, 10.0)
 	check(is_equal_approx(small[1], 0.16), "a small wound clots: 0.18 -> 0.16 in 10 s")
 	check_eq(cfg.bleed_step(0.0, 1.0)[0], 0.0, "none: nothing")
+
+
+func test_out_of_breath_in_the_life_world() -> void:
+	# Player.winded: short of breath under 20% of the stamina, until it is back over 45%.
+	check(not Player.winded_after(false, 0.5), "rested: breathing easy")
+	check(Player.winded_after(false, 0.15), "under 20%: out of breath")
+	check(Player.winded_after(true, 0.3), "and still at 30%, catching the breath")
+	check(not Player.winded_after(true, 0.5), "back over 45%: breathing easy")
+	check(not Player.winded_after(false, 0.3), "at 30% without having run out: fine")
+	check(ResourceLoader.exists("res://assets/audio/world/breath_heavy_1.wav") and ResourceLoader.exists("res://assets/audio/world/breath_heavy_2.wav"),
+		"the breathing it plays is there")

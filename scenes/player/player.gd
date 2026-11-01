@@ -158,6 +158,43 @@ func stamina_ratio() -> float:
 	return vitals.stamina / maxf(1.0, Vitals.max_stamina(ch, cfg))
 
 
+## Out of breath (as the online game's NetPlayer.winded): from below BREATH_SHORT of the stamina
+## until it is back over BREATH_BACK; meanwhile the player hears their own hard breathing, one
+## breath every BREATH_EVERY seconds, and the HUD's stamina bar turns.
+const BREATH_SHORT := 0.2
+const BREATH_BACK := 0.45
+const BREATH_EVERY := 1.35
+var winded := false
+var _breath_t := 0.0
+var _breath: AudioStreamPlayer
+
+
+## Whether a body `winded` before is winded with the stamina at `ratio` of its most.
+static func winded_after(was: bool, ratio: float) -> bool:
+	return ratio < BREATH_SHORT or (was and ratio < BREATH_BACK)
+
+
+func _step_breath(dt: float) -> void:
+	winded = winded_after(winded, stamina_ratio())
+	if not winded:
+		_breath_t = 0.0
+		return
+	_breath_t -= dt
+	if _breath_t > 0.0:
+		return
+	_breath_t = BREATH_EVERY
+	if _breath == null:
+		_breath = AudioStreamPlayer.new()
+		_breath.bus = AudioSetup.SFX
+		add_child(_breath)
+	var path := "res://assets/audio/world/breath_heavy_%d.wav" % (randi() % 2 + 1)
+	if ResourceLoader.exists(path):
+		_breath.stream = load(path)
+		_breath.volume_db = -6.0
+		_breath.pitch_scale = randf_range(0.95, 1.05)
+		_breath.play()
+
+
 func is_sprinting() -> bool:
 	return _sprinting
 
@@ -259,6 +296,7 @@ func _physics_process(dt: float) -> void:
 	if moving and is_on_floor():
 		vitals.strain(ch, effort, dt, cfg)
 	vitals.tick(ch, dt, resting, cfg, Needs.regen_factor(ch, cfg) / effort)
+	_step_breath(dt)
 	_update_needs(dt)
 	_update_facing(dir, moving, dt)
 	_update_camera(dt)

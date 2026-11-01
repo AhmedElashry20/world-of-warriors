@@ -614,6 +614,15 @@ double Vitals::InjuryThreshold(const Character& C, const Balance& B)
 	return MaxHealth(C, B) * B.InjuryHealthFraction;
 }
 
+bool Vitals::WindedAfter(bool bWas, double StaminaShare)
+{
+	if (!std::isfinite(StaminaShare))
+	{
+		return bWas;
+	}
+	return StaminaShare < BreathShort || (bWas && StaminaShare < BreathBack);
+}
+
 bool Vitals::IsInjured(const Character& C, const Balance& B)
 {
 	// At the threshold too: natural healing stops there (Needs::TickHealth), and so the body that

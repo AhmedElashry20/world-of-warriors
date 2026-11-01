@@ -8051,3 +8051,44 @@ Waiting on the owner:
 - **Results:** unit `216 tests, 0 failed assertions`; op 61, net 93, match 36, city 270, fire_mode
   11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   autoplay touch and keyboard PASS.
+
+<!-- Merged from unreal-start (the cloud session, 2026-11-01): -->
+## 2026-11-01 — Out of breath in the Life world
+
+- **Completed:** the Life world's player (scenes/player/player.gd) gets out of breath as the online
+  game's soldier does: under 20% of the stamina it is winded until the stamina is back over 45%;
+  meanwhile the player hears their own hard breathing (the range's breath_heavy recordings, one breath
+  every 1.35 s) and the HUD's stamina bar turns red (ui/hud.gd).
+- **Results:** unit `213 tests, 0 failed assertions` (test_rules.test_out_of_breath_in_the_life_world).
+  The windowed autoplay run here fails its "player moved" check (3.0 m; and 1.2 m in a run without
+  this change): it renders at 1.2 fps in software here, so physics steps are cut; not from this change.
+- **Not pushed at once:** the owner's Mac is merging unreal-start into unreal-prep; this goes on
+  unreal-prep after that merge.
+
+## 2026-11-01 — Hands that grip, a reload in steps, smoke on the horizon, bots' care in the Unreal rules
+
+- **Hands (the owner: "the hand more realistic"):** the fingers were curled about the wrong axis
+  (their X, which swung them sideways): the hands stayed flat and open, the left one palm up under the
+  foregrip, the right under the pistol grip. GripPose now bends each finger joint about the axis across
+  the knuckles, towards the palm (-Z right hand, +Z left; found from the arms' bones: hand +Y along
+  the fingers, +Z index to little finger, palm towards +X right / -X left). The rifle's hands
+  re-aimed: the right palm on the grip's side, fingers round its front (their tips show on the left
+  side, as on a real grip); the left fist round the vertical foregrip. Shot
+  `docs/shots/hands_grip_before_after.png` (before above-left/below-left, after right).
+- **Reload in steps (ReloadAnim, core/net/reload_anim.gd):** tactical (rounds left) and empty (the
+  bolt worked after), as Call of Duty's: the weapon cants and comes up to show the magwell, the left
+  hand pulls the magazine down and stows it (tactical) or lets the spent one fall (empty), brings a
+  full one up from the pouch and seats it, and on an empty one pulls the charging handle back and lets
+  it go. The magazine's sounds fall on those steps (range.gd _reload_sounds; they were timers from the
+  start, still heard after a reload was cut off). `tools/reload_preview.gd` renders the steps;
+  `docs/shots/reload_steps.jpg`. Unit test `test_reload_anim` (phases, smoothness, what each kind
+  does, sounds once each in order).
+- **Smoke on the horizon (WarDressing):** columns of black smoke from fires round every map, leaning
+  down-wind, the fires glowing at night. Client side only.
+- **Unreal C++ rules:** `Vitals::WindedAfter`, `Ai::Care::WantsHeal / WantsPills` (bots bind a
+  bleeding, mend a limb, take pills), `Sound::Muffled` (steps through a floor), the same numbers as the
+  test bed; `care_tests.cpp`.
+- **Results:** unit `217 tests, 0 failed assertions`; net `93 checks, 0 failed`; C++ rules (g++ strict)
+  `226 tests, 22188 checks, 0 failed`.
+- **Known:** the test runner reports a test whose script errors part way as "ok" (seen in
+  test_reload_anim before its fix); its checks after the error never ran. To fix in tests/test_case.gd.

@@ -417,4 +417,35 @@ ThrowPlan Thrower::Decide(double Dt, const Brain& B, const Vec3& Hand, int Grena
 	return P;
 }
 
+namespace
+{
+	bool OutOfSight(State S, double UnseenFor)
+	{
+		return S != State::Combat || UnseenFor >= Care::HealHidden;
+	}
+}
+
+bool Care::WantsHeal(double Health, bool bBleeding, bool bLimbHurt, bool bHasCure, bool bBusy, State S, double UnseenFor)
+{
+	const bool bWounded = bBleeding || bLimbHurt;
+	if ((Health >= HealBelow && !bWounded) || !bHasCure || bBusy)
+	{
+		return false;
+	}
+	return OutOfSight(S, UnseenFor);
+}
+
+bool Care::WantsPills(int Pills, double Boost, bool bBusy, bool bEnemyInSight, double Health, State S, double UnseenFor)
+{
+	if (Pills <= 0 || Boost >= PillsBelow || bBusy || bEnemyInSight)
+	{
+		return false;
+	}
+	if (Health >= PillsHurt && S != State::Combat && S != State::Search)
+	{
+		return false;
+	}
+	return OutOfSight(S, UnseenFor);
+}
+
 } // namespace Wow::Ai
