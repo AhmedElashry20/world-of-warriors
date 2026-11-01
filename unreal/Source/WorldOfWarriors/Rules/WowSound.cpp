@@ -189,4 +189,13 @@ double WindDb(double Enclosure, double Strength, double Dust)
 	return (-8.0 + (-20.0 + 8.0) * E) + (-6.0 + 8.0 * S) + 4.0 * D;
 }
 
+bool Muffled(double HitToSource, double HitY, double EarY, double AtY)
+{
+	if (HitToSource > GroundMargin)
+	{
+		return true;
+	}
+	return EarY < AtY - 0.5 && HitY <= AtY + 0.05;
+}
+
 }  // namespace Wow::Sound

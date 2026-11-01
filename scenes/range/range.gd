@@ -4008,12 +4008,9 @@ func _local_effects(res: Dictionary) -> void:
 		local_player.viewmodel.on_land = func(what: String, at: Vector3, db: float) -> void:
 			_fx.play_3d(RangeFx.case_sound(what, _ground_hard(at + Vector3.UP * 0.1) or _indoors(at)), at, db, 0.05)
 	var w := local_player.weapon
-	if res.get("reload_started", false):
+	# (A magazine's sounds fall with its steps: _reload_sounds. A shell at a time: shell_in below.)
+	if res.get("reload_started", false) and w.data.reload_per_round:
 		_fx.play_2d("mag_out", -4.0)
-		var total := w.reload_left
-		get_tree().create_timer(total * 0.55).timeout.connect(func() -> void: _fx.play_2d("mag_in", -3.0))
-		if w.ammo == 0:
-			get_tree().create_timer(total * 0.85).timeout.connect(func() -> void: _fx.play_2d("bolt", -3.0))
 	if res.get("dry", false):
 		_fx.play_2d("dry_fire", -6.0)
 	# Another weapon drawn: its handling (a recording, the owner's download).
@@ -4215,6 +4212,29 @@ func _physics_process(_dt: float) -> void:
 	_step_grenades(_tick_dt())
 
 
+## The magazine's sounds as the reload goes (ReloadAnim, the same steps the first-person view
+## shows): out, in with a click, and after an empty one the bolt run home. Nothing more is heard
+## once it stops (a weapon switched or a sprint): timers set at its start kept going before.
+var _rl_total := 0.0
+var _rl_was := 0.0
+var _rl_empty := false
+func _reload_sounds() -> void:
+	if _fx == null or local_player == null or not local_player.alive:
+		return
+	var w := local_player.weapon
+	if w == null or w.data.reload_per_round or not w.is_reloading():
+		_rl_total = 0.0
+		return
+	if _rl_total <= 0.0:
+		_rl_empty = w.ammo == 0
+		_rl_was = -0.001
+	_rl_total = maxf(_rl_total, w.reload_left)
+	var t := 1.0 - w.reload_left / maxf(_rl_total, 0.01)
+	for snd in ReloadAnim.sounds_between(_rl_was, t, _rl_empty):
+		_fx.play_2d(snd, -3.0)
+	_rl_was = t
+
+
 ## Out of breath (NetPlayer.winded) or nearly so: the player hears their own hard breathing, a
 ## breath every BREATH_EVERY seconds, until the breath is back.
 const BREATH_EVERY := 1.35
@@ -4248,6 +4268,7 @@ func _process(dt: float) -> void:
 		_was_in_plane = local_player.in_plane
 	_step_free_look(dt)
 	_hard_breathing(dt)
+	_reload_sounds()
 	_show_throw_arc()
 	_death_cam(dt)
 	_brief_cam(dt)
@@ -4552,6 +4573,15 @@ func _build_world() -> void:
 		# A city at night: its lamps and some windows lit.
 		if map is CityMap:
 			(map as CityMap).set_night(time_of_day == "night")
+		# Smoke from fires standing over the horizon (the owner's clips: a war is on round it).
+		var dressing := WarDressing.new()
+		dressing.name = "WarDressing"
+		add_child(dressing)
+		var reach := RangeMap.HALF
+		if map is CityMap:
+			var ph: Vector2 = (map as CityMap).play_half()
+			reach = maxf(ph.x, ph.y)
+		dressing.build(Vector3.ZERO, reach, GameState.wind_vector(), time_of_day == "night")
 
 
 func _build_range() -> void:

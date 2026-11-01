@@ -175,15 +175,23 @@ var _wall := 0.0
 ## crosshair and the zoom.
 var aim_shown := 0.0
 var _reload_total := 0.0
+## The reload under way is an empty one (no round left: the bolt is worked after; ReloadAnim).
+var _reload_empty := false
+## The charging handle (a pistol's slide, at its back) where the left hand works it, _root space.
+var _handle := Vector3.ZERO
+## Where the left hand goes for a full magazine: the pouch on the belt, below the view (_root space,
+## from the magazine's centre).
+const POUCH := Vector3(-0.16, -0.42, 0.22)
 
 
 func _ready() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_build_rifle()
-	# Right palm against the pistol grip, fingers forward and down round it; left hand round the
-	# vertical foregrip.
-	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	# Right palm against the pistol grip's right side (it faces -X), the hand running forward and a
+	# little up from the wrist so the fingers wrap the grip's front; left palm against the vertical
+	# foregrip's left side, the hand running forward and in, the fingers round its front.
+	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.25, 0.3, -0.92), Vector3(-1.0, 0.0, 0.0), HIP_ROT))
 	_ads_tilt = 0.0
 	_hip_sight = null
 	_ads_sight = null
@@ -456,11 +464,16 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 
 	var reload := 0.0
 	if w.is_reloading():
+		if _reload_total <= 0.0:
+			_reload_empty = w.ammo == 0
 		_reload_total = maxf(_reload_total, w.reload_left)
 		reload = 1.0 - w.reload_left / maxf(_reload_total, 0.01)
 	else:
 		_reload_total = 0.0
-	var dip := sin(clampf(reload, 0.0, 1.0) * PI)
+	# A magazine reload is shown step by step (ReloadAnim); a shell at a time keeps the dip.
+	var by_mag := not w.data.reload_per_round
+	var rp := ReloadAnim.pose(reload if w.is_reloading() else -1.0, _reload_empty)
+	var dip := 0.0 if by_mag else sin(clampf(reload, 0.0, 1.0) * PI)
 
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
 	pose += TAC_OFFSET * _tac
@@ -477,17 +490,42 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
 	rotation += TAC_ROT * _tac
+	# Canted towards the eye to see the magwell while the magazine is changed.
+	var tilt := float(rp["tilt"]) if by_mag else 0.0
+	rotation.z += ReloadAnim.TILT.x * tilt
+	rotation.x += ReloadAnim.TILT.y * tilt
+	position += ReloadAnim.TILT_SHIFT * tilt
 	rotation.x += _land * 2.5 * steady + breathing.x
 	rotation.y += breathing.y
 	# The hands' slower answer to the shots (less through the sight, where the eye holds it).
 	rotation += _drift * lerpf(1.0, 0.5, ads)
 	position += _drift_pos * lerpf(1.0, 0.35, ads)
-	# Magazine drops out in the first half of the reload and seats in the second; the left hand
-	# goes with it.
-	var mag_out := clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0
-	var mag_drop := Vector3(0.0, -0.2, 0.03) * mag_out
-	_mag.global_transform = _root.global_transform * _mag_rest.translated(mag_drop)
-	var to_mag := clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0))
+	# The left hand: on the handguard, or at the magazine, the pouch or the charging handle as the
+	# reload goes (ReloadAnim); the magazine goes down with it, falls away, or rides in it.
+	var under_mag := _mag_centre + Vector3(-0.03, -0.04, 0.0)
+	var hand_w: Dictionary = rp["hand"]
+	var mag_drop := Vector3(0.0, -float(rp["mag"]), 0.0) if by_mag else Vector3(0.0, -0.2, 0.03) * (clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0)
+	var hand_spots := {"mag": under_mag + mag_drop, "pouch": _mag_centre + POUCH,
+		"handle": _handle + Vector3(0.0, 0.0, ReloadAnim.HANDLE_TRAVEL * float(rp["handle"]))}
+	var mag_at := _root.global_transform * _mag_rest.translated(mag_drop)
+	var to_mag := 0.0
+	if by_mag and w.is_reloading():
+		var away := Vector3.ZERO
+		for key: String in hand_spots:
+			away += (hand_spots[key] as Vector3) * float(hand_w[key])
+		to_mag = 1.0 - float(hand_w["fore"])
+		if bool(rp["mag_with_hand"]):
+			# In the hand: the magazine is where the hand is (the hand under it, as at the magwell).
+			var hand_at := away / maxf(to_mag, 0.001)
+			mag_at = _root.global_transform * _mag_rest.translated(hand_at - under_mag)
+		_mag.visible = bool(rp["mag_shown"])
+		hand_spots["away"] = away / maxf(to_mag, 0.001)
+	elif by_mag:
+		_mag.visible = true
+	else:
+		to_mag = clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0))
+		hand_spots["away"] = under_mag + mag_drop
+	_mag.global_transform = mag_at
 	var fore := _fore
 	if _pump:
 		# Pump action after each shot: back, then forward, as the cooldown runs.
@@ -503,7 +541,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_mag.visible = w.is_reloading()
 		_stock.visible = ads < 0.6
 	show_sight(ads)
-	_left_target.position = fore.lerp(_mag_centre + mag_drop + Vector3(-0.03, -0.04, 0.0), to_mag)
+	_left_target.position = fore.lerp(hand_spots.get("away", fore), to_mag)
 	place_arms()
 
 	_flash_t -= dt
@@ -672,8 +710,8 @@ func _build_rifle(scoped := false) -> void:
 		_ads_tilt = RED_DOT_TILT
 		_ads_sight = build_tube_sight(_root, sc, sight)
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
-	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.06, mg.end.z + 0.12)
-	_fore = Vector3(fo.get_center().x - 0.035, fo.get_center().y - 0.045, fo.get_center().z + 0.03)
+	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.03, mg.end.z + 0.17)
+	_fore = Vector3(fo.get_center().x - 0.04, fo.get_center().y - 0.02, fo.get_center().z + 0.06)
 	_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
 	_hip_pose = _ads_pose + HIP_OFFSET
 	_mag = r["mag"]
@@ -1163,7 +1201,16 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
-		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "hip_sight": _hip_sight, "ads_sight": _ads_sight}
+		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "hip_sight": _hip_sight, "ads_sight": _ads_sight,
+		"handle": _handle_spot()}
+
+
+## The charging handle, from the magazine's centre: a rifle's at the back of the receiver's top,
+## behind the magwell; a pistol's slide just above the grip, at its back.
+func _handle_spot() -> Vector3:
+	if _case_kind == "pistol":
+		return _mag_centre + Vector3(-0.01, 0.1, 0.05)
+	return _mag_centre + Vector3(-0.02, 0.12, 0.16)
 
 
 ## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
@@ -1189,6 +1236,7 @@ func _use(slot: int) -> void:
 	_case_kind = k["case"]
 	_hip_sight = k.get("hip_sight")
 	_ads_sight = k.get("ads_sight")
+	_handle = k.get("handle", _mag_centre)
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)

@@ -191,6 +191,8 @@ func _process(dt: float) -> void:
 	var cfg := player.cfg
 	_health.value = ch.health / Vitals.max_health(ch, cfg) * 100.0
 	_stamina.value = player.stamina_ratio() * 100.0
+	# Out of breath: the bar turns until the breath is back (Player.winded).
+	_stamina.modulate = Color(1, 0.62, 0.55) if player.winded else Color.WHITE
 	_stamina.max_value = 100.0
 	_fatigue.value = ch.fatigue
 	_hunger.value = ch.hunger

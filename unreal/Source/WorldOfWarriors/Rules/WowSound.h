@@ -89,6 +89,15 @@ Cue HitCue(bool bHead, bool bKilled);
 // travelled a little first, and not end at the ear); `Where` the closest point on its way.
 bool NearMiss(const Vec3& From, const Vec3& To, const Vec3& Ear, Vec3& Where);
 
+// Whether a ray from the ear towards a sound (its source SourceLift over the ground at `At`) that
+// stopped `HitToSource` metres short of it, at height `HitY`, means the sound is muffled: past
+// GroundMargin it is a wall; within it, the ground the sound stands on, except seen from below, a
+// floor (a house's floor is one face, SourceLift under a step): steps upstairs are heard through it
+// muffled (the test bed's RangeFx.occluded).
+constexpr double SourceLift = 0.4;
+constexpr double GroundMargin = 0.6;
+bool Muffled(double HitToSource, double HitY, double EarY, double AtY);
+
 // The place round the listener (scenes/range/ambience.gd): open (no roof over it), covered (a
 // roof, open sides: a souq), inside (a roof and walls nearly all round: WallsRound of WallRays rays
 // meet a wall). Its enclosure: 0, 0.35, 1.

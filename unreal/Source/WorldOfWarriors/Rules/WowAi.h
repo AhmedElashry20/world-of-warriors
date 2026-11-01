@@ -187,4 +187,20 @@ private:
 	double Wait = 0.0;
 };
 
+// Looking after itself (the test bed's bot_brain.gd _wants_heal / _wants_pills): out of an enemy's
+// sight (not fighting, or none seen for HealHidden seconds), a bot heals below HealBelow health,
+// and binds a bleeding or mends a hurt limb at any health, when it carries something for it; it
+// takes pills when it has some and the energy is under PillsBelow, hurt under PillsHurt or in a
+// fight or a search.
+namespace Care
+{
+	constexpr double HealBelow = 60.0;
+	constexpr double HealHidden = 3.0;
+	constexpr double PillsBelow = 30.0;
+	constexpr double PillsHurt = 85.0;
+
+	bool WantsHeal(double Health, bool bBleeding, bool bLimbHurt, bool bHasCure, bool bBusy, State S, double UnseenFor);
+	bool WantsPills(int Pills, double Boost, bool bBusy, bool bEnemyInSight, double Health, State S, double UnseenFor);
+}
+
 } // namespace Wow::Ai
