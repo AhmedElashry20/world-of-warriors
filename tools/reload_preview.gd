@@ -1,7 +1,8 @@
 extends SceneTree
 ## The first-person reload, step by step (ReloadAnim through the real Viewmodel.update_pose): a
 ## strip of frames through a tactical reload and one through an empty one.
-##   godot --path . --resolution 960x540 --script res://tools/reload_preview.gd -- <out_dir> [pistol]
+##   godot --path . --resolution 960x540 --script res://tools/reload_preview.gd -- <out_dir> [pistol|shotgun]
+## A shotgun loads a shell at a time: its strips are one shell's cycle (reload_time).
 ## Writes reload_tactical_<i>.png and reload_empty_<i>.png (i = 0..STEPS-1).
 
 const STEPS := 8
@@ -14,6 +15,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
 	var pistol := OS.get_cmdline_user_args().has("pistol")
+	var shotgun := OS.get_cmdline_user_args().has("shotgun")
 	var world := Node3D.new()
 	root.add_child(world)
 	var env := WorldEnvironment.new()
@@ -35,7 +37,7 @@ func _run() -> void:
 	world.add_child(cam)
 	cam.current = true
 	var player: Node = load("res://scenes/range/net_player.gd").new()
-	player.setup(91, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+	player.setup(91, BalanceConfig.new(), load("res://data/weapons/shotgun.tres" if shotgun else "res://data/weapons/rifle.tres"), false)
 	world.add_child(player)
 	player.global_position = Vector3(0, -50, 0)
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
@@ -44,6 +46,9 @@ func _run() -> void:
 	if pistol:
 		player.loadout.slot = 1
 		vm._use(1)
+	if shotgun:
+		vm._held = player.loadout.held_index()
+		vm._use(3)
 	var w: WeaponSim = player.weapon
 	# At rest first (the pose every step should start from and end at).
 	for f in 30:
@@ -54,7 +59,7 @@ func _run() -> void:
 	root.get_texture().get_image().save_png(out.path_join("reload_rest.png"))
 	for kind in ["tactical", "empty"]:
 		var empty: bool = kind == "empty"
-		var total: float = w.data.reload_empty_time if empty else w.data.reload_time
+		var total: float = w.data.reload_empty_time if empty and not w.data.reload_per_round else w.data.reload_time
 		w.ammo = 0 if empty else 12
 		w.reload_left = 0.0
 		vm.update_pose(player, 1.0 / 60.0)
@@ -69,7 +74,7 @@ func _run() -> void:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var ph: Array = ReloadAnim.phase_at(t, empty)
-			print("  %s %d  t %.2f  %s" % [kind, i, t, ph[0]])
+			print("  %s %d  t %.2f  %s  left %s" % [kind, i, t, ph[0], vm._left_target.position])
 			root.get_texture().get_image().save_png(out.path_join("reload_%s_%d.png" % [kind, i]))
 		w.reload_left = 0.0
 		vm.update_pose(player, 1.0 / 60.0)

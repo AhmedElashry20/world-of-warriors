@@ -8438,3 +8438,15 @@ Waiting on the owner:
   slide. Tried first: bringing it 0.15 m in towards the chest, which made it worse (the forearm across
   the view).
 - Evidence: unit `236 tests, 0 failed assertions`. Shot `docs/shots/fp_pistol_rack_before_after.png`.
+
+## 2026-11-02 — The shotgun: walnut furniture; its shell reload checked
+
+- `tools/reload_preview.gd` gained `shotgun` (one shell's cycle: the left hand down to the loading port
+  and back, the pump hand leaving and returning; looked right, not changed).
+- The shotgun (our own placeholder made of simple shapes; the Classic Weapons Pack has no shotgun and
+  no other licensed one is in the repo) was black all over and read as one dark block in the hands. Its
+  pump, pistol grip and stock are now walnut (`ShotgunModel._wood`, a grain made in code: dark lines
+  wavering along the wood), the recoil pad black rubber, the pump's grooves dark. Third person uses the
+  same model, so other players' shotguns change too.
+- Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/shotgun_wood_before_after.png`.
