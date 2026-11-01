@@ -6341,3 +6341,4 @@ STREAK 10/0, HP 8/0, DOM 7/0, KC 9/0; autoplay PASS (Arabic).
   2. `-FeatureLevelES31` (the mobile renderer): the same crash, at the same point.
   3. The Metal shader language lowered (`MaxShaderLanguageVersion` 4 → 2, put back after): earlier still. macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window.
 - **So Unreal does not run on this Mac's patched graphics stack;** an older version (4.26) is being tried at the owner's word. Godot runs on it, and the game goes on there meanwhile.
+- **UE 4.26** (30 GB, downloaded in 23 min) crashed twice, 8 s after opening: macOS's own `MTLCompilerService` segfaulted while QuartzCore drew the editor's window, as in 4.27's third try. **No Unreal version runs on this Mac's patched graphics stack.** Unreal waits for newer hardware (an Apple-silicon Mac, an RTX PC, or a cloud PC); the game goes on in Godot.
