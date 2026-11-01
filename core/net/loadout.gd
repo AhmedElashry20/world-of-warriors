@@ -94,8 +94,9 @@ var heal_left := 0.0
 var heal_kind := ""
 ## The player's health now (set by its body before each step) and what heals it: on_heal.call(hp).
 var hp_now := 100.0
-## The body's leg is hurt (set by its body before each step, as hp_now).
+## The body's leg is hurt, and it is bleeding (set by its body before each step, as hp_now).
 var limb_hurt := false
+var bleeding := false
 var on_heal := Callable()
 ## The grenade cooking is a smoke.
 var cook_smoke := false
@@ -166,6 +167,9 @@ func heal_choice() -> String:
 	if limb_hurt and kits > 0:
 		return "kit"
 	if hp_now >= HEAL_CAP:
+		# Not hurt enough to heal, but a bleeding is bound (Wow::Loadout's bBleeding).
+		if bleeding:
+			return "bandage" if bandages > 0 else ("kit" if kits > 0 else "")
 		return ""
 	if kits > 0 and hp_now < HEAL_CAP - HEAL_BANDAGE:
 		return "kit"

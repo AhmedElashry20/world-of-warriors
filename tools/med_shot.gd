@@ -5,7 +5,8 @@ extends Node
 ## within reach, the view tipped down, the nearby list showing each with its picture and level.
 ## med_syringe_*.png: the syringe in first person (cap off, needle in, plunger pushed);
 ## med_pills_*.png: the pills (shaken, tipped to the mouth). Prints the health and energy after.
-## med_leg.png: a hurt leg's note; then a first-aid kit used, and whether it mended the leg.
+## med_leg.png: a hurt leg's and a bleeding's notes; then a first-aid kit used, and whether it
+## mended the leg and stopped the bleeding.
 
 
 func _ready() -> void:
@@ -86,6 +87,7 @@ func _run() -> void:
 	print("MED after the pills: energy %.0f, pills %d, sounds %s" % [me.loadout.boost, me.loadout.pills, str(r._fx.played)])
 	# A hurt leg: the note on the screen; a first-aid kit mends it.
 	me.leg_wound = true
+	me.bleed_rate = 0.25
 	me.loadout.kits = 1
 	me.loadout.syringes = 0
 	for i in 20:
@@ -100,5 +102,5 @@ func _run() -> void:
 		await get_tree().process_frame
 	for i in 10:
 		await get_tree().physics_frame
-	print("MED after the kit: leg hurt %s, kits %d" % [me.leg_wound, me.loadout.kits])
+	print("MED after the kit: leg hurt %s, bleeding %.2f, kits %d" % [me.leg_wound, me.bleed_rate, me.loadout.kits])
 	get_tree().quit()

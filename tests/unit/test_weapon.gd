@@ -730,3 +730,17 @@ func test_kit_for_a_hurt_leg() -> void:
 	check_eq(l.heal_choice(), "kit", "a kit, at full health")
 	l.limb_hurt = false
 	check_eq(l.heal_choice(), "", "the leg mended, full health: nothing")
+
+
+## A bleeding is bound even at full health: a bandage, else a kit (Wow::Loadout's bBleeding).
+func test_bandage_for_a_bleeding() -> void:
+	var l := Loadout.new([_rifle(), _pistol()])
+	l.hp_now = 90.0
+	l.bleeding = true
+	check_eq(l.heal_choice(), "bandage", "bleeding above 75: a bandage")
+	l.bandages = 0
+	check_eq(l.heal_choice(), "", "none carried, no kit: nothing")
+	l.kits = 1
+	check_eq(l.heal_choice(), "kit", "a kit instead")
+	l.bleeding = false
+	check_eq(l.heal_choice(), "", "not bleeding, above 75: nothing")

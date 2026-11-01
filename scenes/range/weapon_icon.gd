@@ -40,6 +40,10 @@ const SHAPES := {
 		[Vector2(0.44, 0.16), Vector2(0.56, 0.16), Vector2(0.56, 0.3), Vector2(0.44, 0.3)],
 		[Vector2(0.56, 0.18), Vector2(0.78, 0.26), Vector2(0.76, 0.32), Vector2(0.56, 0.26)],
 	],
+	# Bleeding out from a wound: a drop.
+	"bleeding": [
+		[Vector2(0.5, 0.08), Vector2(0.66, 0.4), Vector2(0.72, 0.6), Vector2(0.66, 0.78), Vector2(0.5, 0.88), Vector2(0.34, 0.78), Vector2(0.28, 0.6), Vector2(0.34, 0.4)],
+	],
 	# A fall (a jump off a roof): a ledge and an arrow down from it.
 	"fall": [
 		[Vector2(0.06, 0.16), Vector2(0.46, 0.16), Vector2(0.46, 0.28), Vector2(0.06, 0.28)],

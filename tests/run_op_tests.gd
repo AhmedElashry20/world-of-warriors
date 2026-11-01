@@ -28,6 +28,9 @@ func _run() -> void:
 	var playing := await _wait_until(func() -> bool:
 		return server.zone != null and client.zone != null and client.local_player != null, 70.0)
 	check(playing, "play starts with a circle on the server and the client")
+	# (Wounds do not bleed here: these checks count health exactly. run_net_tests checks bleeding.)
+	if server.cfg:
+		server.cfg.bleed_from = INF
 	if not playing:
 		_finish()
 		return

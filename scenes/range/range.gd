@@ -1421,9 +1421,18 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		if hurt > 0.0:
 			_damage(ZONE_KILLER, null, p, hurt, false, "fall", true)
 			_rpc_hard_landing.rpc(p.peer_id, hurt)
-	# A first-aid kit used mends the leg.
-	if String(res.get("healed", "")) == "kit":
+	# A first-aid kit used mends the leg; it, a bandage or a syringe stops a bleeding.
+	var healed := String(res.get("healed", ""))
+	if healed == "kit":
 		p.leg_wound = false
+	if healed in ["kit", "bandage", "syringe"]:
+		p.bleed_rate = 0.0
+	# An open wound bleeds (not while knocked down: that has its own bleeding out).
+	if p.alive and not p.knocked and p.bleed_rate > 0.0:
+		var bled: Array = (p.cfg if p.cfg else cfg).bleed_step(p.bleed_rate, dt)
+		p.bleed_rate = bled[1]
+		if float(bled[0]) > 0.0:
+			_damage(ZONE_KILLER, null, p, bled[0], false, "bleeding")
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
 		# A weapon in reach first, else a door.
@@ -1694,6 +1703,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			if v.armor <= 0.0:
 				v.armor_level = 0
 	v.hp = maxf(v.hp - dmg, 0.0)
+	# A hard hit from a weapon (not the head) opens a wound that bleeds (Wow::Wounds::OnHit).
+	if attacker_id != ZONE_KILLER and v.hp > 0.0:
+		v.bleed_rate = (v.cfg if v.cfg else cfg).bleed_after_hit(v.bleed_rate, dmg, head, legs)
 	# A hard hit in the leg from a weapon hurts it (a limp until a kit mends it: Wow::Wounds's LimbFrom).
 	if legs and attacker_id != ZONE_KILLER and dmg >= (v.cfg.limb_from if v.cfg else cfg.limb_from):
 		v.leg_wound = true

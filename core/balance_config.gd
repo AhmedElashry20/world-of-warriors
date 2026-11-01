@@ -89,6 +89,33 @@ extends Resource
 @export var fall_fracture_speed: float = 10.0
 @export var limb_from: float = 15.0
 @export var wound_leg_speed: float = 0.8
+## Bleeding (Wow::Wounds, the same numbers): a weapon's hit of bleed_from or more (not the head)
+## opens a wound that bleeds health a second, the torso's or a limb's, adding up to bleed_max; one
+## bleeding bleed_clots_below or less clots by itself, bleed_clot_per_sec a second; a bandage, a
+## first-aid kit or a syringe stops it.
+@export var bleed_from: float = 10.0
+@export var bleed_torso: float = 0.25
+@export var bleed_limb: float = 0.18
+@export var bleed_max: float = 1.5
+@export var bleed_clots_below: float = 0.2
+@export var bleed_clot_per_sec: float = 0.002
+
+
+## The bleeding after a weapon's hit of `damage` (`head`, `limb`: where) on a body bleeding `rate`.
+func bleed_after_hit(rate: float, damage: float, head: bool, limb: bool) -> float:
+	if not is_finite(damage) or damage < bleed_from or head:
+		return rate
+	return minf(maxf(0.0, bleed_max), maxf(0.0, rate) + (bleed_limb if limb else bleed_torso))
+
+
+## Bleeding `rate` for `dt` seconds: [the health lost, the rate after (a small wound clots)].
+func bleed_step(rate: float, dt: float) -> Array:
+	if not is_finite(rate) or rate <= 0.0 or not is_finite(dt) or dt <= 0.0:
+		return [0.0, maxf(0.0, rate) if is_finite(rate) else 0.0]
+	var after := rate
+	if rate <= bleed_clots_below:
+		after = maxf(0.0, rate - bleed_clot_per_sec * dt)
+	return [rate * dt, after]
 
 
 ## The health a landing at `impact_speed` m/s down costs.

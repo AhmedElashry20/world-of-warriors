@@ -96,3 +96,22 @@ func test_fall_damage() -> void:
 	check(absf(cfg.fall_damage(six) - (six - 8.0) * 12.0) < 1e-6 and cfg.fall_damage(six) > 25.0 and cfg.fall_damage(six) < 45.0, "off a first floor's roof (6 m): hurt, not killed (%.0f)" % cfg.fall_damage(six))
 	check(cfg.fall_damage(sqrt(2.0 * 9.8 * 15.0)) >= 100.0 and cfg.fall_damage(sqrt(2.0 * 9.8 * 12.0)) < 100.0, "from 15 m: deadly; 12 m: nearly")
 	check_eq(cfg.fall_damage(NAN), 0.0, "no number: nothing")
+
+
+## Bleeding (Wow::Wounds, the same numbers): a hit of 10 or more opens a wound (the torso 0.25 a
+## second, a limb 0.18), adding up to 1.5; the head and lighter hits none; a small one clots.
+func test_bleeding() -> void:
+	var cfg := BalanceConfig.new()
+	check_eq(cfg.bleed_after_hit(0.0, 9.0, false, false), 0.0, "a light hit: no wound")
+	check_eq(cfg.bleed_after_hit(0.0, 30.0, true, false), 0.0, "the head: none (it is the damage that counts there)")
+	check(is_equal_approx(cfg.bleed_after_hit(0.0, 20.0, false, false), 0.25), "the torso: 0.25 a second")
+	check(is_equal_approx(cfg.bleed_after_hit(0.0, 20.0, false, true), 0.18), "a limb: 0.18")
+	var r := 0.0
+	for i in 10:
+		r = cfg.bleed_after_hit(r, 20.0, false, false)
+	check(is_equal_approx(r, 1.5), "adding up to 1.5")
+	var step: Array = cfg.bleed_step(0.25, 10.0)
+	check(is_equal_approx(step[0], 2.5) and is_equal_approx(step[1], 0.25), "0.25 for 10 s: 2.5 lost, still bleeding (above the clotting mark)")
+	var small: Array = cfg.bleed_step(0.18, 10.0)
+	check(is_equal_approx(small[1], 0.16), "a small wound clots: 0.18 -> 0.16 in 10 s")
+	check_eq(cfg.bleed_step(0.0, 1.0)[0], 0.0, "none: nothing")

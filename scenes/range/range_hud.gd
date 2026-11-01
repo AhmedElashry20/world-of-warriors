@@ -252,7 +252,7 @@ func _ready() -> void:
 	_breath.add_theme_constant_override("outline_size", 5)
 	root.add_child(_breath)
 	# A hurt leg: what it is and what mends it, over the weapon bar, in red.
-	_wound = UIKit.label("hud.leg_wound", &"Caption")
+	_wound = UIKit.label("", &"Caption", false)
 	_wound.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_wound.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_wound.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -480,7 +480,14 @@ func _process(dt: float) -> void:
 	_breath.visible = scoped and not session.touch
 	_breath.text = {"": tr("range.breath_hint"), "hold": tr("range.breath_hold"), "gasp": tr("range.breath_gasp")}.get(breath, "")
 	_breath.modulate = Color(1.0, 0.55, 0.45) if breath == "gasp" else Color.WHITE
-	_wound.visible = aimed != null and aimed.alive and aimed.leg_wound and not scoped
+	# (Bleeding first: it costs health while it lasts.)
+	var notes: Array[String] = []
+	if aimed != null and aimed.alive and aimed.bleed_rate > 0.0:
+		notes.append(tr("hud.bleeding"))
+	if aimed != null and aimed.alive and aimed.leg_wound:
+		notes.append(tr("hud.leg_wound"))
+	_wound.text = "\n".join(notes)
+	_wound.visible = not notes.is_empty() and not scoped
 	_hint_t += dt
 	_place_hint()
 	_hint.modulate.a = clampf((HINT_TIME - _hint_t) / HINT_FADE, 0.0, 1.0) * (1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0))

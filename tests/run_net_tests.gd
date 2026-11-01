@@ -53,6 +53,8 @@ func _run() -> void:
 	if not joined:
 		_finish()
 		return
+	# (Wounds do not bleed in these checks, which count health exactly; _bleed_checks turns it on.)
+	_server.cfg.bleed_from = INF
 	await _seconds(0.5)
 	await _voice_checks()
 	var a0: Vector3 = _server.players[_id(_a)].global_position
@@ -100,6 +102,7 @@ func _run() -> void:
 
 	await _fall_checks()
 	await _pills_checks()
+	await _bleed_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -123,6 +126,31 @@ func _run() -> void:
 	var gone := await _wait_until(func() -> bool: return _server.players.size() == 1 and _a.players.size() == 1, 3.0)
 	check(gone, "a client that leaves disappears from the server and the other client")
 	_finish()
+
+
+## Bleeding (Wow::Wounds's numbers): a 20-point hit on the body opens a wound that bleeds 0.25 a
+## second (the server's); A's own client knows it is bleeding; a bandage used stops it.
+func _bleed_checks() -> void:
+	_server.cfg.bleed_from = BalanceConfig.new().bleed_from
+	var sa: Node3D = _server.players[_id(_a)]
+	sa.hp = 100.0
+	sa.armor = 0.0
+	sa.bleed_rate = 0.0
+	_server._damage(_id(_b), null, sa, 20.0, false, "rifle")
+	check(is_equal_approx(sa.bleed_rate, 0.25), "a 20-point hit on the body bleeds 0.25 a second (%.2f)" % sa.bleed_rate)
+	var hp0: float = sa.hp
+	await _seconds(2.0)
+	var lost: float = hp0 - sa.hp
+	check(lost > 0.3 and lost < 0.8, "2 s later about 0.5 more is lost (%.2f)" % lost)
+	var known := await _wait_until(func() -> bool: return float(_a.local_player.bleed_rate) > 0.0, 2.0)
+	check(known, "A's client knows it is bleeding (the note on its screen)")
+	sa.loadout.bandages = 1
+	sa.loadout.heal_left = 0.01
+	sa.loadout.heal_kind = "bandage"
+	var bound := await _wait_until(func() -> bool: return sa.bleed_rate == 0.0, 2.0)
+	check(bound, "a bandage used stops it")
+	sa.hp = 100.0
+	_server.cfg.bleed_from = INF
 
 
 ## Pills (the owner: "boosters he takes any time"): A presses BOOST with a bottle carried; the server

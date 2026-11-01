@@ -135,6 +135,8 @@ var _heard_kind := ""
 ## A hurt or broken leg (a hard landing, a bullet in the leg): a limp, slower (BalanceConfig.
 ## wound_leg_speed), until a first-aid kit mends it. The server's; sent in the snapshot.
 var leg_wound := false
+## Health lost a second to an open wound (0: none): BalanceConfig.bleed_*. The server's; sent.
+var bleed_rate := 0.0
 ## The speed (m/s down) it landed at in the last simulated step, 0 when it did not land (the server
 ## reads it for a fall's damage).
 var landed_at := 0.0
@@ -322,6 +324,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	# (Healing reads the health, and raises it when a bandage or kit is done.)
 	loadout.hp_now = hp
 	loadout.limb_hurt = leg_wound and alive
+	loadout.bleeding = bleed_rate > 0.0 and alive
 	if not loadout.on_heal.is_valid():
 		loadout.on_heal = func(to: float) -> void: hp = maxf(hp, to)
 	# The pills' energy gives a little health back as it runs down.
@@ -565,7 +568,7 @@ func snapshot() -> Array:
 	var p := global_position
 	return [peer_id, p.x, p.y, p.z, velocity.x, velocity.y, velocity.z, yaw, pitch,
 		1 if grounded else 0, stance(), hp, 1 if alive else 0, loadout.to_array(),
-		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
+		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest]]
 
 
 ## Moves the body to an authoritative state from a snapshot.
@@ -587,6 +590,7 @@ func set_state(s: Array) -> void:
 	armor_level = int(gear[2]) if gear.size() > 3 else 0
 	helmet_level = int(gear[3]) if gear.size() > 3 else 0
 	leg_wound = gear.size() > 4 and int(gear[4]) == 1
+	bleed_rate = float(gear[5]) if gear.size() > 5 else 0.0
 	chute = s[S_CHUTE] == 1
 	in_plane = s[S_CHUTE] == 2
 	freefall = s[S_CHUTE] == 3
@@ -744,6 +748,7 @@ func respawn(at: Vector3) -> void:
 	armor_level = 0
 	helmet_level = 0
 	leg_wound = false
+	bleed_rate = 0.0
 	chute = false
 	freefall = false
 	in_plane = false

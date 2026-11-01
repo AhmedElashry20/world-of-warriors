@@ -628,3 +628,13 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **How it is drawn:** the tints go on top of the team's tint, with materials per body (NimrModel.set_kit).
 - **Only in combat operations**, where gear is found (NetPlayer.show_kit). The other matches hand out no gear and keep NIMR's full kit as drawn.
 - **Limit:** NIMR's helmet and plates are one model's parts, so the levels differ by colour and by what is worn, not by shape. Shapes per level wait for Unreal's art.
+
+## 2026-11-01 — Bleeding in the test bed (Wow::Wounds's numbers)
+
+- **What opens a wound:** a weapon's hit of 10 or more (not the head). It bleeds 0.25 health a second on the torso, 0.18 on a limb, adding up to 1.5. A small wound (0.2 or less) clots by itself at 0.002 a second.
+- **What stops it:** a bandage, a first-aid kit or a syringe, as Unreal's Treated(): any healing but pills.
+- **HEAL** takes a bandage for it even above 75 health; with none, a kit.
+- **No bleeding while knocked down:** that has its own bleeding out.
+- **Where it lives:** the server owns it and sends it in the snapshot.
+- **What the player sees:** a red note says it ("نزيف: اربطه بضمادة"). A death from it shows a drop in the kill feed.
+- **Tests:** the net and op suites switch bleeding off (bleed_from = INF) for their checks that count health exactly. `_bleed_checks` turns it on to check it.

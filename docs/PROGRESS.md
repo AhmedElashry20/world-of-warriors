@@ -7871,3 +7871,18 @@ Waiting on the owner:
   - A's own client holds the energy.
 - Pictures: tools/soldier_preview.gd with the `inject` and `pills` actions, front and side.
 - Results: unit `208 tests, 0 failed assertions`; net `87 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — Bleeding until bound (test bed)
+
+- Done:
+  - BalanceConfig.bleed_* with bleed_after_hit() and bleed_step();
+  - NetPlayer.bleed_rate (snapshot);
+  - the server opens the wound in _damage, bleeds it each tick, and stops it on a bandage, kit or syringe;
+  - Loadout.bleeding in heal_choice;
+  - the HUD note shows bleeding and a hurt leg, one line each;
+  - WeaponIcon "bleeding".
+- Tests:
+  - unit test_bleeding, test_bandage_for_a_bleeding;
+  - net `_bleed_checks`: 0.25 a second, 0.50 lost in 2 s, the client knows it, a bandage stops it;
+  - `--wow-med-shots`: both notes shown, then `after the kit: leg hurt false, bleeding 0.00`.
+- Results: unit `210 tests, 0 failed assertions`; net `91 checks, 0 failed`; op `61 checks, 0 failed`.
