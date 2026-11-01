@@ -168,6 +168,14 @@ var _breath_t := 0.0
 ## speed); falling speed so far and whether on the ground last frame.
 var _lean := Vector3.ZERO
 var _land := 0.0
+## The left hand's turn on the weapon (the kit's), kept while it is away on an edge.
+var _left_rest := Basis.IDENTITY
+var _left_rest_kept := false
+var _shoulder_lean := Vector3.ZERO
+var _grip_pose: GripPose
+## On an edge the fingers lie over it, a little bent (radians), not closed round a grip.
+const EDGE_CURL := 0.15
+const EDGE_THUMB := 0.1
 var _land_vel := 0.0
 var _fall := 0.0
 var _was_grounded := true
@@ -376,6 +384,29 @@ static func strafe_roll(side: float, ads: float) -> float:
 	return -clampf(side * STRAFE_ROLL, -STRAFE_ROLL_MAX, STRAFE_ROLL_MAX) * (1.0 - AIM_STEADY * ads)
 
 
+## Vaulting or climbing (not diving through a window), the left hand leaves the weapon and comes
+## down on the edge (Call of Duty's and Battlefield's mantle: the hand seen slapping onto the wall and
+## the body pushed up past it), then back to the weapon; the body leans in over it. `weight`: how much
+## the hand is on the edge, `press`: how far the body has gone up past it (0..1), at `t` (0..1
+## through the vault). Where it is drawn is in the eye's space (VAULT_PLANT_AT, moving by
+## VAULT_PRESS as the body rises): the arms of the view are short, and an edge at the hips, where
+## it really is, would be out of their reach and out of sight.
+const VAULT_PLANT := Vector2(0.03, 0.24)
+const VAULT_LIFT := Vector2(0.6, 0.82)
+const VAULT_PLANT_AT := Vector3(-0.19, -0.2, -0.42)
+const VAULT_PRESS := Vector3(0.0, -0.07, 0.12)
+## The shoulders lean in over the wall (eye space, m) while the hand is down.
+const VAULT_LEAN := Vector3(0.0, -0.04, -0.24)
+## The hand on the edge (eye space): fingers ahead and down over it, the back of the hand up.
+const VAULT_FINGERS := Vector3(0.1, -0.45, -1.0)
+const VAULT_PALM_UP := Vector3(0.0, 1.0, 0.0)
+static func vault_hand(t: float, dive: bool) -> Dictionary:
+	if dive or t <= 0.0 or t >= 1.0:
+		return {"weight": 0.0, "press": 0.0}
+	var w := smoothstep(VAULT_PLANT.x, VAULT_PLANT.y, t) * (1.0 - smoothstep(VAULT_LIFT.x, VAULT_LIFT.y, t))
+	return {"weight": w, "press": smoothstep(VAULT_PLANT.y, VAULT_LIFT.y, t)}
+
+
 ## How far the weapon dips landing from a fall at `fall_speed` m/s (a step down: nothing).
 static func land_dip(fall_speed: float) -> float:
 	return minf(maxf(fall_speed - 2.0, 0.0) * LAND_DIP, LAND_DIP_MAX)
@@ -582,6 +613,24 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_stock.visible = ads < 0.6
 	show_sight(ads)
 	_left_target.position = within_reach(fore.lerp(hand_spots.get("away", fore), to_mag))
+	# Over a wall: the left hand down on its edge (vault_hand), palm down, fingers ahead.
+	var vt := 1.0 - player.vault_left / maxf(player.vault_total, 0.01) if player.vault_left > 0.0 else 0.0
+	var vh := vault_hand(vt, player.vault_dive)
+	var plant := ease(float(vh["weight"]), -1.6)
+	_shoulder_lean = VAULT_LEAN * plant
+	if _grip_pose and _grip_pose.hands.size() > 1:
+		_grip_pose.hands[1]["curl"] = lerpf(FINGER_CURL, EDGE_CURL, plant)
+		_grip_pose.hands[1]["thumb_curl"] = lerpf(THUMB_CURL, EDGE_THUMB, plant)
+	if plant > 0.0:
+		place_arms()
+		var at := VAULT_PLANT_AT + VAULT_PRESS * float(vh["press"])
+		var on_edge := within_reach(transform.affine_inverse() * at, true)
+		var b := transform.basis.inverse()
+		var flat := _hand_basis(b * VAULT_FINGERS, b * VAULT_PALM_UP)
+		_left_target.position = _left_target.position.lerp(on_edge, plant)
+		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
+	elif _left_rest_kept:
+		_left_target.basis = _left_rest
 	place_arms()
 
 	_flash_t -= dt
@@ -621,7 +670,7 @@ func _wall_ahead(player: NetPlayer) -> float:
 const LEFT_REACH := 0.55
 var _skel: Skeleton3D
 var _left_shoulder_bone := -1
-func within_reach(target: Vector3) -> Vector3:
+func within_reach(target: Vector3, straight := false) -> Vector3:
 	if _skel == null or _left_shoulder_bone < 0 or not _skel.is_inside_tree():
 		return target
 	# Both in this node's space (the targets are its children).
@@ -629,6 +678,9 @@ func within_reach(target: Vector3) -> Vector3:
 	var w := target - shoulder
 	if w.length() <= LEFT_REACH:
 		return target
+	if straight:
+		# As far as the arm goes towards it (an edge out of reach: reaching for it).
+		return shoulder + w.normalized() * LEFT_REACH
 	var b := w.z
 	var disc := b * b - w.length_squared() + LEFT_REACH * LEFT_REACH
 	var t := -b - sqrt(disc) if disc >= 0.0 else -b
@@ -637,7 +689,7 @@ func within_reach(target: Vector3) -> Vector3:
 
 ## The shoulders stay put under the camera while the rifle moves in front of them.
 func place_arms() -> void:
-	_arms.position = transform.affine_inverse() * _shoulders - Basis(Vector3.UP, PI) * CHEST_REST
+	_arms.position = transform.affine_inverse() * (_shoulders + _shoulder_lean) - Basis(Vector3.UP, PI) * CHEST_REST
 
 
 ## Draws the flash once at spawn so its shader compiles then, not on the first shot.
@@ -1198,6 +1250,7 @@ func _build_arms() -> void:
 	# The hands are turned by the kit in use (see _use); then the fingers curl.
 	var grip := GripPose.new()
 	skel.add_child(grip)
+	_grip_pose = grip
 	var fingers := func(side: String, ids: Array) -> PackedStringArray:
 		var out := PackedStringArray()
 		var names := ["pink1", "pink2", "pink3", "ring1", "ring2", "ring3", "middle1", "middle2", "middle3", "point1", "point2", "point3"]
@@ -1396,6 +1449,8 @@ func _use(slot: int) -> void:
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_left_target.transform = Transform3D(k["left"], _fore)
+	_left_rest = k["left"]
+	_left_rest_kept = true
 	# The flash glow is drawn over the meshes of the weapon in the hands.
 	for m in _lit:
 		m.material_overlay = null

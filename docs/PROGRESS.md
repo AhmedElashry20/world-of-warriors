@@ -8252,3 +8252,15 @@ Waiting on the owner:
   (`nobend` for the old look, `low` for the low ready).
 - Evidence: unit `227 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Preview prints spine bend ∓0.24 rad at pitch ∓0.6. Shot `docs/shots/aim_pitch_body_before_after.png`.
+
+## 2026-11-01 — First person: the left hand on the edge in a vault
+
+- Vaulting or climbing (not diving through a window), the weapon used to drop out of sight with no
+  hands. Now the left hand leaves it, comes down on the edge palm down (fingers flattened to
+  `EDGE_CURL`), is pushed down and back as the body rises past it, and returns to the weapon before the
+  top; the shoulders lean in over the wall meanwhile (`VAULT_LEAN`). `Viewmodel.vault_hand(t, dive)`.
+  Drawn in the eye's space: the view's arms are short, and the real edge at hip height would be out of
+  their reach and out of sight. Limitation: the hand sits low in the frame (bottom-left) at a level look.
+- `tests/unit/test_vault_hand.gd`; new `tools/vault_preview.gd` (`nohand` for the old look).
+- Evidence: unit `228 tests, 0 failed assertions`; movement `62 checks, 0 failed`.
+  Shot `docs/shots/vault_hand_before_after.png`.
