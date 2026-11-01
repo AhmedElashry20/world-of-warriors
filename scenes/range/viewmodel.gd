@@ -268,20 +268,26 @@ func _eject() -> void:
 
 
 func _build_cases() -> void:
+	# Brass as it is: warm, polished on the body, a little duller at the dark rim (they read as
+	# plain yellow sticks before: one six-sided cylinder each).
 	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("c9a050")
-	brass.metallic = 0.9
-	brass.roughness = 0.25
+	brass.albedo_color = Color("b98d3e")
+	brass.metallic = 0.95
+	brass.roughness = 0.22
+	var rim := StandardMaterial3D.new()
+	rim.albedo_color = Color("6e5228")
+	rim.metallic = 0.9
+	rim.roughness = 0.4
 	var hull := StandardMaterial3D.new()
 	hull.albedo_color = Color("8a1f1a")
 	hull.roughness = 0.55
-	var cyl := func(parent: Node3D, r: float, h: float, z: float, m: Material) -> void:
+	var cyl := func(parent: Node3D, r_top: float, r_bottom: float, h: float, z: float, m: Material) -> void:
 		var mi := MeshInstance3D.new()
 		var c := CylinderMesh.new()
-		c.top_radius = r
-		c.bottom_radius = r
+		c.top_radius = r_top
+		c.bottom_radius = r_bottom
 		c.height = h
-		c.radial_segments = 6
+		c.radial_segments = 10
 		c.rings = 1
 		mi.mesh = c
 		mi.material_override = m
@@ -300,13 +306,19 @@ func _build_cases() -> void:
 			node.add_child(k)
 			match kind:
 				"rifle":
-					# One cylinder (the neck is too small to see): each one lying about is a draw.
-					cyl.call(k, 0.0045, 0.045, 0.0, brass)
+					# A bottlenecked 5.56 case (45 mm): body, shoulder, neck, and the extractor rim
+					# at its base.
+					cyl.call(k, 0.0047, 0.0049, 0.034, -0.004, brass)
+					cyl.call(k, 0.0032, 0.0047, 0.004, 0.015, brass)
+					cyl.call(k, 0.0032, 0.0032, 0.006, 0.020, brass)
+					cyl.call(k, 0.0049, 0.0049, 0.0016, -0.0218, rim)
 				"pistol":
-					cyl.call(k, 0.0048, 0.019, 0.0, brass)
+					# A straight 9 mm case (19 mm) with its rim.
+					cyl.call(k, 0.0048, 0.0049, 0.0175, 0.0008, brass)
+					cyl.call(k, 0.0049, 0.0049, 0.0015, -0.0087, rim)
 				"shell":
-					cyl.call(k, 0.0105, 0.055, 0.0, hull)
-					cyl.call(k, 0.011, 0.014, -0.034, brass)
+					cyl.call(k, 0.0105, 0.0105, 0.055, 0.0, hull)
+					cyl.call(k, 0.011, 0.011, 0.014, -0.034, brass)
 		_cases.append({"node": node, "vel": Vector3.ZERO, "spin": Vector3.ZERO, "life": 0.0})
 
 

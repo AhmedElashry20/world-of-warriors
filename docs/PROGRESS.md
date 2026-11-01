@@ -8219,3 +8219,14 @@ Waiting on the owner:
   PORT_OFFSET). Shot `docs/shots/sprint_port_arms_before_after.png` (before above, after below; side
   view at 6 m/s).
 - **Results:** unit `224 tests, 0 failed assertions`.
+
+## 2026-11-01 — Spent cases shaped as real brass (first person)
+
+- `scenes/range/viewmodel.gd` `_build_cases`: the ejected cases were plain six-sided yellow sticks. Now:
+  rifle case bottlenecked (body, shoulder, neck) with a darker extractor rim; pistol case straight with
+  its rim; shotgun shell a hull with a brass head. Polished brass (metallic 0.95, roughness 0.22),
+  10-segment bodies.
+- `tools/hands_preview.gd`: renders `hands_cases.png`, three cases in flight seen from behind the port
+  (prints each case's place from the port in weapon space).
+- Evidence: unit tests `224 tests, 0 failed assertions`; shot `docs/shots/spent_cases.png`.
+- Next: recoil recovery look; third-person rifle raise and upper-body pitch.

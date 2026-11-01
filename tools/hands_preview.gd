@@ -93,4 +93,18 @@ func _run() -> void:
 	cam.global_position = l + Vector3(0.0, -0.4, 0.15)
 	cam.look_at(l)
 	await _shot(out, "hands_left_below.png")
+	# Spent cases in flight (three shots' worth, a little apart), seen from the right of the port.
+	for k in 3:
+		vm._eject()
+		for f in [6, 3, 1][k]:
+			vm._step_cases(1.0 / 60.0)
+	var port: Vector3 = vm._root.global_transform * vm._port
+	var aim: Vector3 = port + vm._root.global_basis * Vector3(0.1, 0.05, 0.0)
+	for c in vm._cases:
+		if (c["node"] as Node3D).visible:
+			print("  case at %s from port (weapon space)" % (vm._root.global_basis.inverse() * ((c["node"] as Node3D).global_position - port)))
+	cam.fov = 45
+	cam.global_position = aim + vm._root.global_basis * Vector3(0.12, 0.12, 0.45)
+	cam.look_at(aim)
+	await _shot(out, "hands_cases.png")
 	quit()
