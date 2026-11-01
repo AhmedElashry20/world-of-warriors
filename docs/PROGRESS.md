@@ -7938,3 +7938,19 @@ Waiting on the owner:
 - **Checked:** `--wow-med-shots` now also writes med_suppressed.png; the narrowed view shows.
 - **Results:** unit `211 tests, 0 failed assertions`; net `93 checks, 0 failed`.
 - **News from the owner's Mac (merged from unreal-prep):** Unreal 4.27 and 4.26 both crash on start in OCLP's patched Metal stack on his 2015 MacBook Pro. Unreal waits for newer hardware; the game goes on in Godot.
+
+## 2026-11-01 — Unity: the first round (rules in C#)
+
+- **Completed:** the rules ported to C# for Unity: WowMath, Balance (all ~190 tuning values), Character
+  (attributes, skills, items, name and point-buy rules), Progression (training, levels, aging), Needs,
+  Vitals, Wounds (bleeding, limp, shaky aim, falls), Terrain and Wind. 25 NUnit tests mirroring
+  unreal/RulesTests and the Godot unit tests, plus a wounds test.
+- **Files:** `unity/Assets/WorldOfWarriors/Rules/*.cs` + asmdef, `unity/Assets/WorldOfWarriors/Tests/EditMode/`
+  (RulesTests.cs + asmdef), `unity/RulesCi/WowRules.Tests.csproj`, `unity/README.md`, `unity/.gitignore`,
+  `.github/workflows/unity-rules.yml`, `docs/UNITY_PLAN.md`, DECISIONS entry.
+- **Results:** NOT compiled or run yet: no C# compiler in this sandbox (dotnet/NuGet unreachable). Names
+  used by the tests were checked against the rules files by script only.
+- **Owner:** open `unity/` in Unity Hub, run Test Runner > EditMode > Run All, send the result and the
+  Unity version.
+- **Next:** combat rules in C# (Loadout, gear levels, meds, hitscan zones, weapon spread), then the first
+  Unity scene.

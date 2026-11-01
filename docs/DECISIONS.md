@@ -658,3 +658,15 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **On screen:** a thin pale line under the health while the breath is not full, reddish when run dry.
 - **Where it lives:** in the snapshot, so the client predicts its own sprint the same way.
 - **Why:** the owner's "it must feel like real life". A soldier who sprints all the time is the least real thing in a shooter. 6 s of hard sprint and a few seconds to get it back is close to a loaded soldier's.
+
+## 2026-11-01 — Unity becomes the production client
+
+- **Why:** Unreal 4.27 and 4.26 crash on the owner's 2015 MacBook Pro (OCLP's patched Metal); Unity opens
+  and runs there (owner, 2026-11-01).
+- **Decision:** the production client is built in Unity (Unity 6 LTS suggested, URP, Netcode for
+  GameObjects with a dedicated server). The Godot project stays the rules test bed; the Unreal C++ rules
+  stay as a reference for a capable PC later.
+- **How:** the game rules are ported to plain C# with no UnityEngine types (`unity/Assets/WorldOfWarriors/Rules`,
+  asmdef `noEngineReferences`), the same numbers, with NUnit tests; plan in docs/UNITY_PLAN.md.
+- **Verification:** no C# compiler in Claude's sandbox; the tests run in Unity's Test Runner on the owner's
+  Mac and in GitHub Actions (`.github/workflows/unity-rules.yml`, `dotnet test unity/RulesCi`).

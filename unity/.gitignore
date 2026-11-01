@@ -1,0 +1,21 @@
+# Unity generates these; never commit them.
+/Library/
+/Temp/
+/Obj/
+/obj/
+/Logs/
+/UserSettings/
+/Build/
+/Builds/
+/MemoryCaptures/
+*.csproj
+!/RulesCi/*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.unityproj
+.vs/
+.idea/
+RulesCi/bin/
+RulesCi/obj/
