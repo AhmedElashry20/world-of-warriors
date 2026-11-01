@@ -407,6 +407,23 @@ static func vault_hand(t: float, dive: bool) -> Dictionary:
 	return {"weight": w, "press": smoothstep(VAULT_PLANT.y, VAULT_LIFT.y, t)}
 
 
+## A jump (the owner, Nov 1: "natural, not like a robot"): the weapon used to hang still in the
+## air and only dip on landing. Now it lags as the body springs up (TAKEOFF_LAG, m/s of the
+## landing spring's speed per m/s of the jump), rides low while rising and floats up while
+## falling (AIR_FLOAT, m per m/s of vertical speed, within AIR_MAX), and on landing rolls a little
+## to the weapon side with the dip (LAND_ROLL, radians per metre of dip).
+const TAKEOFF_LAG := 0.22
+const AIR_FLOAT := 0.006
+const AIR_MAX := 0.025
+const AIR_PITCH := 1.6
+const LAND_ROLL := 2.0
+## Off for a before/after trace.
+var jump_feel := true
+var _air := 0.0
+static func air_float(vertical_speed: float) -> float:
+	return clampf(-vertical_speed * AIR_FLOAT, -AIR_MAX, AIR_MAX)
+
+
 ## How far the weapon dips landing from a fall at `fall_speed` m/s (a step down: nothing).
 static func land_dip(fall_speed: float) -> float:
 	return minf(maxf(fall_speed - 2.0, 0.0) * LAND_DIP, LAND_DIP_MAX)
@@ -507,10 +524,16 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_lean = _lean.lerp(Vector3(local.x, 0.0, local.z), 1.0 - exp(-7.0 * dt))
 	if not player.grounded:
 		_fall = maxf(_fall, -player.velocity.y)
+		# Off the ground with a jump: the body springs up and the weapon lags behind it.
+		if _was_grounded and jump_feel and player.velocity.y > 1.0:
+			_land_vel -= player.velocity.y * TAKEOFF_LAG
 	elif not _was_grounded:
 		_land_vel -= land_dip(_fall) * 22.0
 		_fall = 0.0
 	_was_grounded = player.grounded
+	# In the air: low on the way up, floating up on the way down (air_float), eased.
+	var want_air := air_float(player.velocity.y) if not player.grounded and jump_feel and player.vault_left <= 0.0 else 0.0
+	_air = lerpf(_air, want_air, 1.0 - exp(-10.0 * dt))
 
 	# Recoil spring: kicks back and up, returns in about 0.12 s.
 	var left := minf(dt, 0.1)
@@ -567,6 +590,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	rotation.x += ReloadAnim.TILT.y * tilt
 	position += ReloadAnim.TILT_SHIFT * tilt
 	rotation.x += _land * 2.5 * steady + breathing.x
+	position.y += _air * steady
+	rotation.x += _air * AIR_PITCH * steady
+	rotation.z += minf(_land, 0.0) * LAND_ROLL * steady * (1.0 if jump_feel else 0.0)
 	rotation.y += breathing.y
 	# The hands' slower answer to the shots (less through the sight, where the eye holds it).
 	rotation += _drift * lerpf(1.0, 0.5, ads)

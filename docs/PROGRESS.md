@@ -8264,3 +8264,13 @@ Waiting on the owner:
 - `tests/unit/test_vault_hand.gd`; new `tools/vault_preview.gd` (`nohand` for the old look).
 - Evidence: unit `228 tests, 0 failed assertions`; movement `62 checks, 0 failed`.
   Shot `docs/shots/vault_hand_before_after.png`.
+
+## 2026-11-01 — First person: the weapon through a jump
+
+- It hung still in the air and only dipped on landing. Now (`viewmodel.gd`): it lags down as the body
+  springs up (`TAKEOFF_LAG`), rides low rising and floats up falling (`air_float`, ±2.5 cm at most,
+  with a matching pitch), and lands from the float into the dip with a slight roll to the weapon side
+  (`LAND_ROLL`). Not during vaults. `jump_feel` turns it off for comparison.
+- `tests/unit/test_jump_feel.gd`; new `tools/jump_trace.gd` (CSV through a standing jump; `before`).
+- Evidence: unit `229 tests, 0 failed assertions`. Trace: height range before −0.75..0.01 cm, after
+  −2.39..+1.29 cm; settles by ~1.0 s in both. Chart `docs/shots/jump_weapon_before_after.png`.
