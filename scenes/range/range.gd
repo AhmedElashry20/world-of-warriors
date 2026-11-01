@@ -3830,6 +3830,7 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
 		p.road_at = roads.is_road
 	p.drop_home = fight_area().get_center()
+	p.show_kit = match_mode == "op"
 	p.position = _spawn_point(players.size())
 	_players_root.add_child(p)
 	players[id] = p

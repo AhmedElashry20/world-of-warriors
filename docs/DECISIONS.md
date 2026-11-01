@@ -610,3 +610,21 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   - a respawn clears it.
 - **Where it lives:** the server owns it, and it travels in the snapshot.
 - **Left out:** no bleeding and no arm wounds in the test bed yet; the Unreal rules have them.
+
+## 2026-11-01 — The gear worn shows on the body by its level (combat operations)
+
+- The owner's levels are now seen on the soldiers, as in PUBG.
+- **Helmet:**
+  - none: no helmet, and no glasses' lenses, so the face mask shows;
+  - level 1: plain steel grey;
+  - level 2: NIMR's own;
+  - level 3: darker and harder.
+- **Vest:**
+  - none: the shirt;
+  - level 1: a soft black vest without pouches;
+  - level 2: NIMR's own carrier;
+  - level 3: a sand heavy carrier.
+- **Backpack:** none is not drawn; levels 1-3 are about 0.5, 0.6 and 0.72 m.
+- **How it is drawn:** the tints go on top of the team's tint, with materials per body (NimrModel.set_kit).
+- **Only in combat operations**, where gear is found (NetPlayer.show_kit). The other matches hand out no gear and keep NIMR's full kit as drawn.
+- **Limit:** NIMR's helmet and plates are one model's parts, so the levels differ by colour and by what is worn, not by shape. Shapes per level wait for Unreal's art.

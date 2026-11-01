@@ -7840,3 +7840,17 @@ Waiting on the owner:
   - net: "landing at 14 m/s breaks the leg", "A knows its leg is hurt".
   - `--wow-med-shots`: med_leg.png shows the note; then `healing with kit` and `after the kit: leg hurt false`.
 - Results: unit `208 tests, 0 failed assertions`; net `83 checks, 0 failed`; op `61 checks, 0 failed`.
+
+## 2026-11-01 (morning) — The kit by level on the body (test bed)
+
+- Done:
+  - NimrModel.set_kit (helmet, vest);
+  - SoldierModel.set_kit (with the backpack's size and visibility);
+  - NetPlayer.show_kit, set by the session in combat operations;
+  - tools/kit_lineup.gd (four soldiers: none, 1, 2, 3; front and back);
+  - tools/nimr_view.gd `hide=`.
+- Checked:
+  - the lineup picture: none, then 1-3 told apart;
+  - unit `208 tests, 0 failed assertions`;
+  - op `61 checks, 0 failed`;
+  - net `83 checks, 0 failed`. One earlier net run failed the bullet-drop check, because B was already at 0 health from an earlier check (flaky, not this change); the next run passed.

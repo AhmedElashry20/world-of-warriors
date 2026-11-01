@@ -210,10 +210,33 @@ func _wear_nimr(avatar: Node3D) -> void:
 
 
 ## Puts on the camo of `t` (0 or 1), or the avatar's own (-1).
+## The kit worn by level (NimrModel.set_kit): helmet and vest 0 none .. 3, the backpack 0 none ..
+## 3 (its size). -1 for each: his full kit as he was drawn (the matches that hand out no gear).
+var _kit := [-1, -1, -1]
+
+
+func set_kit(helmet: int, vest: int, pack: int) -> void:
+	if _kit == [helmet, vest, pack]:
+		return
+	_kit = [helmet, vest, pack]
+	if nimr == null:
+		return
+	if helmet < 0:
+		NimrModel.set_team(nimr, team)
+	else:
+		NimrModel.set_kit(nimr, team, helmet, vest)
+	for piece: Node3D in nimr.find_children("backpack", "Node3D", true, false):
+		piece.visible = pack != 0
+		# (A bigger pack for each level: about 0.5, 0.6 and 0.72 m.)
+		piece.scale = Vector3.ONE * ({1: 0.82, 2: 1.0, 3: 1.2}.get(pack, 1.0) as float)
+
+
 func set_team(t: int) -> void:
 	team = t
 	if nimr:
 		NimrModel.set_team(nimr, t)
+		if _kit[0] >= 0:
+			NimrModel.set_kit(nimr, t, _kit[0], _kit[1])
 	for part in _uniform:
 		for mat: StandardMaterial3D in _uniform[part]:
 			mat.albedo_texture = _albedo(part)

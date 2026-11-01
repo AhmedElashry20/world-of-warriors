@@ -55,6 +55,49 @@ static func set_team(node: Node3D, team: int) -> void:
 			mi.set_surface_override_material(s, material(String(src.resource_name) if src else "", team))
 
 
+## The kit worn shown by its level (the owner: "the helmet, the vest and the backpack in three
+## levels", seen on the body as PUBG's): `helmet` 0 none (the helmet and its glasses' lenses not
+## drawn: the face mask shows), 1 a plain steel grey, 2 his own, 3 darker and harder; `vest` 0 none
+## (the plates and pouches not drawn: the shirt shows), 1 a soft black vest without pouches, 2 his
+## own, 3 a sand-coloured heavy carrier. On top of the team's tint, per body (its own materials).
+const LEVEL_TINT := {1: Color(0.62, 0.64, 0.66), 2: Color.WHITE, 3: Color(1.18, 1.05, 0.78)}
+const VEST_TINT := {1: Color(0.32, 0.32, 0.34), 2: Color.WHITE, 3: Color(1.3, 1.16, 0.86)}
+static var _clear: StandardMaterial3D
+
+
+static func set_kit(node: Node3D, team: int, helmet: int, vest: int) -> void:
+	if _clear == null:
+		_clear = StandardMaterial3D.new()
+		_clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_clear.albedo_color = Color(0, 0, 0, 0)
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s)
+			var name := String(src.resource_name) if src else ""
+			var base := material(name, team)
+			var on := true
+			var tint := Color.WHITE
+			if name == "Mark_Helmet1":
+				on = helmet > 0
+				tint = LEVEL_TINT.get(helmet, Color.WHITE)
+			elif name.ends_with("_Glus"):
+				on = helmet > 0
+			elif name == "Mark_Plate_1":
+				on = vest > 0
+				tint = VEST_TINT.get(vest, Color.WHITE)
+			elif name == "Mark_Pouches_1":
+				on = vest >= 2
+				tint = VEST_TINT.get(vest, Color.WHITE)
+			if not on:
+				mi.set_surface_override_material(s, _clear)
+			elif tint == Color.WHITE:
+				mi.set_surface_override_material(s, base)
+			else:
+				var mine := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+				mine.albedo_color = mine.albedo_color * tint
+				mi.set_surface_override_material(s, mine)
+
+
 ## For measuring only (Settings.perf_off "nimr_parts"): the 23 parts on their 11 Skins, as in the file.
 static var as_file := false
 ## The parts merged (built once, shared by every NIMR).

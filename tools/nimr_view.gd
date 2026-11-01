@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders NIMR (NimrModel) on its own, front, side and back:
-##   godot --path . --resolution 500x700 --script res://tools/nimr_view.gd -- <out_dir> [close] [only=<material>]
+##   godot --path . --resolution 500x700 --script res://tools/nimr_view.gd -- <out_dir> [close] [only=<material>] [hide=<m>,<m>]
 ## `close`: the chest; `only=`: every other material grey (to find what is drawn where).
 func _initialize() -> void:
 	_run.call_deferred()
@@ -31,6 +31,18 @@ func _run() -> void:
 			var src := mi.mesh.surface_get_material(0)
 			if not (src and String(src.resource_name) == only):
 				mi.set_surface_override_material(0, grey)
+	# hide=<material>,<material>: those surfaces not drawn (how he looks without his helmet or vest).
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("hide="):
+			var gone := a.substr(5).split(",")
+			var clear := StandardMaterial3D.new()
+			clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			clear.albedo_color = Color(0, 0, 0, 0)
+			for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+				for si in mi.mesh.get_surface_count():
+					var src := mi.mesh.surface_get_material(si)
+					if src and String(src.resource_name) in gone:
+						mi.set_surface_override_material(si, clear)
 	w.add_child(n)
 	var box := AABB()
 	var first := true

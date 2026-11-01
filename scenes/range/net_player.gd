@@ -126,6 +126,9 @@ var helmet := 0.0
 ## Their levels (1..GEAR_LEVELS; 0: none worn).
 var armor_level := 0
 var helmet_level := 0
+## The body shows the helmet, vest and backpack worn by their levels (a combat operation: the
+## session sets it); otherwise its full kit as drawn.
+var show_kit := false
 ## A hurt or broken leg (a hard landing, a bullet in the leg): a limp, slower (BalanceConfig.
 ## wound_leg_speed), until a first-aid kit mends it. The server's; sent in the snapshot.
 var leg_wound := false
@@ -767,6 +770,9 @@ func _process(dt: float) -> void:
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
 		_set_down(not alive)
+	# The kit worn shown on the body by its level (a combat operation, where gear is found).
+	if _soldier and show_kit:
+		_soldier.set_kit(level_of(helmet_level) if helmet > 0.0 else 0, level_of(armor_level) if armor > 0.0 else 0, loadout.pack)
 	# In a car the rider is drawn in their seat (seen through its glass), the local one too: the car
 	# is always watched from behind.
 	var riding := in_vehicle != 0 and vehicle_node != null
