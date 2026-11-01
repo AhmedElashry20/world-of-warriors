@@ -156,6 +156,21 @@ namespace Wow
             return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, v));
         }
 
+        // C's strtod over the whole of `s` in the C locale (leading white space, a sign, digits, a
+        // point, an exponent): false when anything is left over or there is no number. (Hexadecimal
+        // floats and "inf" / "nan", which the C++ callers refuse as not finite anyway, are not read.)
+        public static bool ParseDouble(string s, out double v)
+        {
+            v = 0.0;
+            if (string.IsNullOrEmpty(s) || char.IsWhiteSpace(s[s.Length - 1]))
+            {
+                return false;
+            }
+            return double.TryParse(s, System.Globalization.NumberStyles.AllowLeadingWhite | System.Globalization.NumberStyles.AllowLeadingSign
+                | System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowExponent,
+                System.Globalization.CultureInfo.InvariantCulture, out v);
+        }
+
         public static ulong HashString(string s)
         {
             unchecked
