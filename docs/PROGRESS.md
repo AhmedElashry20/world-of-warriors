@@ -7987,3 +7987,19 @@ Waiting on the owner:
   a permanent folder and open `unity/` from there; send the Unity version and the Test Runner result.
 - **Next:** the Unity adapter (first scene: soldier, camera, movement from the rules) once the
   project's ProjectSettings/Packages are in the repo.
+
+<!-- Merged from unreal-prep (the owner's Mac, 2026-11-01): -->
+### Nov 1 — Ready for the M5 Pro: the data as plain JSON for any engine, and the plan
+
+- **The owner is buying an M5 Pro MacBook Pro:** "see what we will work with there, and make the work fit it". Unity was removed from this Mac at his word: the editor, the Hub, the CLI and its line in `~/.zshrc`, the caches, all to the Trash.
+- **`docs/M5_PRO_PLAN.md`:**
+  - Unreal Engine 5.7 there, the other Claude's `unreal/` project, with the Godot game as the playable reference;
+  - what to install (Xcode, Git LFS, the Epic launcher and its MD-DL-200 fix, Rider or VS Code, Android Studio with SDK 35 / NDK r27c / Java 17, Godot 4.7.2, Blender, Claude Code);
+  - how today's work carries over;
+  - the first week.
+- **`tools/export_neutral.gd`** writes `data/export/` as plain JSON:
+  - weapons (the 4 built-in and the owner's catalog, every field);
+  - balance, items, match rules.
+  - For Unreal's DataTables, so both engines use the same numbers.
+- **New unit test** `test_export.test_exports_up_to_date`: an export behind its .tres fails.
+- Unit 190.
