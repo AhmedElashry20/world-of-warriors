@@ -1153,7 +1153,11 @@ func _camera_feel(dt: float) -> Dictionary:
 	_turn_roll = lerpf(_turn_roll, turn_roll(turn_rate) * steady, 1.0 - exp(-6.0 * dt))
 	_sprint_fov = move_toward(_sprint_fov, 1.0 if sprinting else 0.0, dt * 4.0)
 	if hp < _cam_hp - 0.5 and alive:
-		_punch_vel += Vector2(randf_range(0.6, 1.0), randf_range(-1.0, 1.0)) * 5.0
+		# Hit: the head snapped by the bullet, harder the more it took, away from where it came from
+		# (it was the same random nudge for a graze as for a rifle round, from any side).
+		var fresh := hit_dir != Vector3.ZERO and Time.get_ticks_msec() - hit_at < 300
+		var along := Basis(Vector3.UP, yaw).inverse() * hit_dir.normalized() if fresh else Vector3.ZERO
+		_punch_vel += hurt_punch(_cam_hp - hp, along)
 	_cam_hp = hp
 	# Over a wall or up onto it: the head goes down to the hands on the edge, then up and over,
 	# rolling to the side the legs swing to.
@@ -1162,6 +1166,18 @@ func _camera_feel(dt: float) -> Dictionary:
 		step_pitch -= VAULT_HEAD_DOWN * vt
 		step_roll += VAULT_HEAD_ROLL * vt
 	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
+
+
+## The camera's snap when hit (the punch spring's push: x up, y turned left), for `damage` points
+## from a bullet going `along` (the body's frame: +z backwards, +x to its right; zero when not
+## known, a fall or a blast: then straight up with a random turn).
+const HURT_PUNCH := 5.0
+static func hurt_punch(damage: float, along: Vector3) -> Vector2:
+	var k := clampf(damage / 25.0, 0.4, 1.6) * HURT_PUNCH
+	if along == Vector3.ZERO:
+		return Vector2(randf_range(0.6, 1.0), randf_range(-0.5, 0.5)) * k
+	# Shot from in front the head goes back and up; from the side it turns away.
+	return Vector2(0.4 + 0.6 * clampf(along.z, 0.0, 1.0), -along.x * 1.2) * k
 
 
 ## The server's bodies (bots, other players): each step is taken note of in the tick it was made

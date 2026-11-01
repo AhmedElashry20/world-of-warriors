@@ -8511,3 +8511,16 @@ Waiting on the owner:
 - `aim_pitch_preview.gd` gained `hit`. `tests/unit/test_look_bend.gd` + 1 test.
 - Evidence: unit `240 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net `93 checks, 0 failed`.
   Shot `docs/shots/tp_hit_flinch.png` (the peak of the jerk; in play it lasts a quarter second).
+
+## 2026-11-02 — First person: the view snapped by a hit, harder and away from the shot; checks
+
+- Checked: the aimed sight picture of the carbine, pistol, DMR and shotgun (`viewmodel_preview.gd`
+  each): the red dot, the pistol's sights, the scope and the bead are at the centre of the view with
+  nothing in front. (In that preview the shotgun's stock shows under the sight because the tool sets
+  the pose directly; in play `update_pose` hides it when aimed.) The death fall (`ragdoll_preview.gd`):
+  shot from the front, the side and running, the bodies buckle at the knees and settle flat. No change.
+- Being hit, the own view gave the same random nudge for a graze as for a rifle round, from any side.
+  Now `NetPlayer.hurt_punch`: as hard as the damage (`damage / 25`, 0.4 to 1.6 of `HURT_PUNCH`), the
+  head going back and up when shot from in front and turning away when shot from the side (from
+  `hit_dir` when it is fresh, under 0.3 s); a fall or a blast keeps the nudge.
+- Evidence: unit `241 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

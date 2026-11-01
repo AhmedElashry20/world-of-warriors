@@ -60,3 +60,12 @@ func test_a_hit_jerks_the_body() -> void:
 	check_near(SoldierModel.flinch_curve(-0.01), 0.0, "before the hit: nothing")
 	check_near(SoldierModel.flinch_curve(0.04), 1.0, "at once, the whole jerk")
 	check(SoldierModel.flinch_curve(0.5) < 0.05, "gone within half a second (%.3f)" % SoldierModel.flinch_curve(0.5))
+
+
+func test_own_view_snaps_with_the_hit() -> void:
+	var nr: Script = load("res://scenes/range/net_player.gd")
+	var graze: Vector2 = nr.hurt_punch(5.0, Vector3(0, 0, 1))
+	var round_: Vector2 = nr.hurt_punch(40.0, Vector3(0, 0, 1))
+	check(round_.x > graze.x * 2.0, "a heavy hit snaps the head harder than a graze (%.1f vs %.1f)" % [round_.x, graze.x])
+	var from_left: Vector2 = nr.hurt_punch(25.0, Vector3(1, 0, 0))
+	check(from_left.y < 0.0, "shot from the left, the head turns right, away from it")
