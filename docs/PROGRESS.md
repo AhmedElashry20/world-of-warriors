@@ -8451,3 +8451,16 @@ Waiting on the owner:
   same model, so other players' shotguns change too.
 - Evidence: unit `236 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/shotgun_wood_before_after.png`.
+
+## 2026-11-02 — Checks: the shotgun's shell reload and hip pose, the DMR's hands
+
+- Shotgun shell reload, first person, at full size: the left hand goes from the pump down under the
+  receiver with the red shell and back each shell, but mostly below the frame. Tried canting the gun
+  over while shells go in (as the magazine reload does) to bring the loading port into view: with the
+  long stock it swung the stock across the whole view. Reverted; not changed.
+- `tools/reload_preview.gd shotgun` now lets time run for the shotgun (12 frames at 1/60 s a step),
+  so anything eased over the shells shows in the strip.
+- The shotgun's hip pose against the rifle's in the same preview: both sit low and point up and to the
+  left there; not an outlier.
+- DMR hands (`hands_preview.gd dmr`): the left arm is at its reach limit (0.55 m of 0.58 m); the hand
+  is on the forend under the scope, the right on the wrist of the stock. No change.

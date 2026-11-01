@@ -69,8 +69,8 @@ func _run() -> void:
 			w.reload_left = total if i == 0 else total * (1.0 - t)
 			vm.update_pose(player, 1.0 / 60.0)
 			w.reload_left = total * (1.0 - t)
-			for f in 3:
-				vm.update_pose(player, 0.0)
+			for f in (12 if shotgun else 3):
+				vm.update_pose(player, 1.0 / 60.0 if shotgun else 0.0)
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var ph: Array = ReloadAnim.phase_at(t, empty)
