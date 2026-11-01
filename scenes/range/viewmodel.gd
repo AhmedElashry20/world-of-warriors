@@ -488,6 +488,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if lo.heal_left > 0.0:
 		var heal_total := Loadout.use_time(lo.heal_kind)
 		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
+	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
+	draw = maxf(draw, ProneDrop.away(player.prone_view))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)

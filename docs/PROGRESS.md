@@ -8274,3 +8274,18 @@ Waiting on the owner:
 - `tests/unit/test_jump_feel.gd`; new `tools/jump_trace.gd` (CSV through a standing jump; `before`).
 - Evidence: unit `229 tests, 0 failed assertions`. Trace: height range before −0.75..0.01 cm, after
   −2.39..+1.29 cm; settles by ~1.0 s in both. Chart `docs/shots/jump_weapon_before_after.png`.
+
+## 2026-11-01 — First person: going prone in two moves
+
+- The eye slid straight down to the ground in about 0.2 s, level, like a lift. New `core/net/prone_drop.gd`
+  (ProneDrop, presentation only; the server's stance still changes at once): 0.8 s down (0.7 s up), onto
+  the knees first (55% of the drop in the first 45% of the time), then forward onto the chest with the
+  eye coming 0.6 m ahead over the hands; the head dips up to 0.2 rad falling onto the front (lifts
+  0.08 rad pushing up), rolls a little; the weapon is held out of the way meanwhile.
+- `net_player.gd`: `prone_view` (0 upright .. 1 lying) drives the eye height, the eye's reach ahead and the
+  camera's pitch and roll; the upright eye (`_eye_up`) eases as before. `viewmodel.gd`: draw from
+  `ProneDrop.away`.
+- `tests/unit/test_prone_drop.gd` (2 tests).
+- Evidence: unit `231 tests, 0 failed assertions`; movement `62 checks, 0 failed`; net `93 checks, 0 failed`.
+  Chart `docs/shots/prone_drop_before_after.png` (drawn from the same formulas in Python, not traced from
+  a running game).

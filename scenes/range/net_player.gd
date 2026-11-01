@@ -230,6 +230,10 @@ var _step_prev := [Vector3.ZERO, 0.0]
 var _step_cur := [Vector3.ZERO, 0.0]
 var _step_lag := Vector3.ZERO
 var _eye := EYE_STAND
+## The upright eye (standing or crouched), eased; lying down is blended over it by prone_view.
+var _eye_up := EYE_STAND
+## 0 upright .. 1 lying, through the move down or up (ProneDrop), as the view shows it.
+var prone_view := 0.0
 var _punch_vel := Vector2.ZERO
 ## Drawn as a ragdoll (killed, not yet respawned).
 var _down := false
@@ -879,9 +883,13 @@ func _process(dt: float) -> void:
 	_smooth = _smooth.lerp(Vector3.ZERO, 1.0 - exp(-15.0 * dt))
 	# Down into a crouch and back up eased (quick to start, settling in), as a body does: it moved
 	# at a steady 4 m/s and stopped dead.
-	_eye = lerpf(_eye, eye_height(), 1.0 - exp(-12.0 * dt))
-	if absf(_eye - eye_height()) < 0.002:
-		_eye = eye_height()
+	var upright := EYE_CROUCH if crouching else EYE_STAND
+	_eye_up = lerpf(_eye_up, upright, 1.0 - exp(-12.0 * dt))
+	if absf(_eye_up - upright) < 0.002:
+		_eye_up = upright
+	# Down onto the ground or up from it in two moves (ProneDrop), not straight down like a lift.
+	prone_view = move_toward(prone_view, 1.0 if prone else 0.0, dt / (ProneDrop.DOWN_TIME if prone else ProneDrop.UP_TIME))
+	_eye = lerpf(_eye_up, EYE_PRONE, ProneDrop.height(prone_view))
 	_lean_seen = lerpf(_lean_seen, lean, 1.0 - exp(-14.0 * dt))
 	_prone_seen = move_toward(_prone_seen, 1.0 if prone else 0.0, dt * 2.5)
 	if _soldier and alive == _down:
@@ -1007,11 +1015,11 @@ func _process(dt: float) -> void:
 		var r := weapon.recoil
 		var feel := _camera_feel(dt)
 		var b := Basis(Vector3.UP, yaw)
-		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * _prone_seen)
+		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * ProneDrop.ahead(prone_view))
 		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + aside + b * feel["offset"]
 		# Lean tilts the view; a slide tilts it a little too.
-		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0)
-		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
+		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
+		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
