@@ -8092,3 +8092,14 @@ Waiting on the owner:
   `226 tests, 22188 checks, 0 failed`.
 - **Known:** the test runner reports a test whose script errors part way as "ok" (seen in
   test_reload_anim before its fix); its checks after the error never ran. To fix in tests/test_case.gd.
+
+## 2026-11-01 — Full gloves (no budget for bought assets: done by hand)
+
+- **The owner:** no money for assets (the budget is the Mac, Claude and the server); everything else is
+  made here. So the free FP arms are improved instead of replaced.
+- **Finger tips:** the arms' colour map paints the bare finger tips one flat pale colour; next to the
+  worn gloves they read as pale sausages. `tools/textures/make_fp_arms_fingertips.py` fills that colour
+  with the gloves' own leather (a seamless patch of the glove's back, mirrored, a shade darker): full
+  gloves now. Shot `docs/shots/fp_gloves_full_before_after.png` (before left, after right).
+- **For Unreal on the new Mac, free:** MetaHuman hands and the engine's first-person template arms
+  and animations (and Epic's free Game Animation Sample) instead of bought packs.
