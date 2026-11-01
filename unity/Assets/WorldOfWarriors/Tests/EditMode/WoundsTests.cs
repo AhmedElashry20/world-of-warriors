@@ -82,10 +82,6 @@ namespace Wow.Tests
             Near(small.BleedRate, 0.0, "the head's hit is its weapon's (no bleed counted)");
         }
 
-        // The C++ test also writes and reads the wounds through Wow::LifeSave (the Life character's
-        // between-servers text). LifeSave (and the Jobs / Escort / Living runs it carries) is not in the
-        // C# rules yet, so those three checks ("wounds go between servers", "a text from before wounds
-        // reads as none", "a damaged wound is refused") wait for that port; the heal choice is here.
         [Test]
         public void WoundsHealChoiceAndSave()
         {
@@ -98,6 +94,22 @@ namespace Wow.Tests
             l.Bleeding = false;
             l.LimbHurt = true;
             Check(l.HealChoice() == "kit", "a hurt limb: the kit");
+            var s = new LifeSave.State();
+            s.BleedRate = 0.43;
+            s.LegWound = true;
+            var back = new LifeSave.State();
+            Check(LifeSave.Read(LifeSave.Write(s), ref back) && back.BleedRate == 0.43 && back.LegWound && !back.ArmWound, "wounds go between servers");
+            string old = LifeSave.Write(new LifeSave.State());
+            int cut = old.IndexOf("bleed=", StringComparison.Ordinal);
+            old = old.Remove(cut, old.IndexOf("\n", old.IndexOf("arm=", StringComparison.Ordinal), StringComparison.Ordinal) + 1 - cut);
+            var fromOld = new LifeSave.State();
+            fromOld.BleedRate = 9.0;
+            Check(LifeSave.Read(old, ref fromOld) && fromOld.BleedRate == 0.0 && !fromOld.LegWound, "a text from before wounds reads as none");
+            string bad = LifeSave.Write(s);
+            int leg = bad.IndexOf("leg=1", StringComparison.Ordinal);
+            bad = bad.Substring(0, leg) + "leg=7" + bad.Substring(leg + 5);
+            var refused = new LifeSave.State();
+            Check(!LifeSave.Read(bad, ref refused), "a damaged wound is refused");
         }
 
         [Test]

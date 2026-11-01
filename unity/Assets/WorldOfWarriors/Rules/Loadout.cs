@@ -519,6 +519,19 @@ namespace Wow
                 public string Id = "";
                 public int Ammo;
                 public int Reserve;
+
+                public Gun()
+                {
+                }
+
+                public Gun(string id, int ammo, int reserve)
+                {
+                    Id = id ?? "";
+                    Ammo = ammo;
+                    Reserve = reserve;
+                }
+
+                public Gun Clone() => (Gun)MemberwiseClone();
             }
 
             public Gun Primary = new Gun();
@@ -533,6 +546,16 @@ namespace Wow
             public int Syringes;
             public int Pills;
             public int Backpack;
+
+            // A copy of its own (the C++ Kit is copied by value).
+            public Kit Clone()
+            {
+                var k = (Kit)MemberwiseClone();
+                k.Primary = Primary.Clone();
+                k.Pistol = Pistol.Clone();
+                k.Primary2 = Primary2.Clone();
+                return k;
+            }
         }
 
         public Kit Pack()

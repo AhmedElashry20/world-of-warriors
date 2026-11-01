@@ -228,5 +228,40 @@ namespace Wow.Tests
             back.Restore(bad);
             Check(back.Got() == 3 && !back.HasParcel(), "a count kept in range; no parcel on a hunt");
         }
+        [Test]
+        public void LivingSavedBetweenServers()
+        {
+            var b = new Balance();
+            var s = new LifeSave.State();
+            s.Health = 80.0;
+            var r = new Living.Run();
+            r.Accept(CardOf(Of(Living.Kind.Talk, "elder_mansour"), Deliver("village", "oasis"), Of(Living.Kind.Goto, "camp")), 30.0, b);
+            r.Talked("elder_mansour");
+            r.Arrive("village");
+            s.HasLiving = true;
+            s.Living = r.Save();
+            var back = new LifeSave.State();
+            Check(LifeSave.Read(LifeSave.Write(s), ref back), "reads back");
+            Living.Card l = back.Living.Mission;
+            Check(back.HasLiving && l.Id == IdA && l.Steps.Count == 3 && l.Steps[1].To == "oasis" && l.Steps[2].Place == "camp", "every step");
+            Check(back.Living.Index == 1 && back.Living.Picked, "at the delivery, its parcel taken");
+            Near(back.Living.Until, r.Deadline(), "its deadline", 1e-9);
+            Check(l.Money == 165 && l.Steps[0].K == Living.Kind.Talk && l.Steps[0].Npc == "elder_mansour", "its money and kinds");
+
+            LifeSave.State none = s.Clone();
+            none.HasLiving = false;
+            var o = new LifeSave.State();
+            Check(LifeSave.Read(LifeSave.Write(none), ref o) && !o.HasLiving, "an older text (no mission) reads as none");
+            string text = LifeSave.Write(s);
+            int at = text.IndexOf("living_steps=", StringComparison.Ordinal);
+            Check(at >= 0, "written");
+            string bad = text.Substring(0, at) + "living_steps=talk|x;" + text.Substring(at + 13);
+            Check(!LifeSave.Read(bad, ref o), "a damaged step: refused whole");
+            bad = text.Remove(at, text.IndexOf('\n', at) - at + 1);
+            Check(!LifeSave.Read(bad, ref o), "a mission without its steps: refused");
+            LifeSave.State odd = s.Clone();
+            odd.Living.Mission.Steps[1].To = "village";
+            Check(LifeSave.Write(odd).IndexOf("living=", StringComparison.Ordinal) < 0, "an unplayable card is left out");
+        }
     }
 }
