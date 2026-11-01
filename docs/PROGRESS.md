@@ -8103,3 +8103,16 @@ Waiting on the owner:
   gloves now. Shot `docs/shots/fp_gloves_full_before_after.png` (before left, after right).
 - **For Unreal on the new Mac, free:** MetaHuman hands and the engine's first-person template arms
   and animations (and Epic's free Game Animation Sample) instead of bought packs.
+
+## 2026-11-01 — The weapon walks with the feet (WeaponBob)
+
+- **The owner:** "when the player moves with the weapon in his hands, natural, not like a robot".
+  The weapon's bob was a sine on time: the same swing every step, at any pace, off the footsteps.
+- **Now (core/net/weapon_bob.gd, Viewmodel):** driven by steps walked, with the footsteps' own stride
+  (0.7 + 0.08 m per m/s), so the weapon dips as a foot is heard landing; the dip sharp in and slow out
+  (the weight coming down); across the body once per two steps (a figure of eight); each step a little
+  different (+-18%, deterministic by its number), the right foot heavier; the swing builds up over the
+  first steps and dies away when the body stops; sprinting bigger with the arms' pump; aimed, almost
+  none.
+- **Results:** unit `224 tests, 0 failed assertions` (test_weapon_bob: on the footsteps, each step its
+  own, smooth, still when still, the feet to opposite sides).

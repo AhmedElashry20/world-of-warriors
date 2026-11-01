@@ -164,7 +164,10 @@ var _land := 0.0
 var _land_vel := 0.0
 var _fall := 0.0
 var _was_grounded := true
+## Steps walked (fractional), and the steps' swing so far (eased in and out as the body starts
+## and stops): WeaponBob.
 var _bob_phase := 0.0
+var _bob_amt := 0.0
 var _sprint := 0.0
 ## 0..1: how far into the tactical sprint's pose.
 var _tac := 0.0
@@ -436,9 +439,13 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_breath_t += dt
 	var breathing := breath(_breath_t, ads, speed)
 	if player.grounded:
-		_bob_phase += dt * speed * 1.9
-	var bob_amt := clampf(speed / 4.6, 0.0, 1.6) * lerpf(1.0, 0.12, ads) * (1.0 if player.grounded else 0.3)
-	var bob := Vector3(sin(_bob_phase) * 0.02, -absf(cos(_bob_phase)) * 0.016, 0.0) * bob_amt
+		_bob_phase += dt * speed / WeaponBob.stride(speed)
+	# The swing builds over the first steps and dies away over a moment when the body stops (it
+	# does not snap on and off with the keys).
+	_bob_amt = move_toward(_bob_amt, WeaponBob.amount(speed, player.sprinting, ads, player.grounded), dt * 4.0)
+	var bob_off := WeaponBob.offset(_bob_phase, _bob_amt, player.sprinting)
+	var bob: Vector3 = bob_off["pos"]
+	var bob_rot: Vector3 = bob_off["rot"]
 	var local := Basis(Vector3.UP, player.yaw).inverse() * player.velocity
 	_lean = _lean.lerp(Vector3(local.x, 0.0, local.z), 1.0 - exp(-7.0 * dt))
 	if not player.grounded:
@@ -488,7 +495,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	position = pose + bob + trail + Vector3(_sway.x * 0.15, _sway.y * 0.15 + _land * steady, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + sin(_bob_phase) * 0.03 * bob_amt + strafe_roll(_lean.x, ads))
+		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads))
+	rotation += bob_rot
 	rotation += TAC_ROT * _tac
 	# Canted towards the eye to see the magwell while the magazine is changed.
 	var tilt := float(rp["tilt"]) if by_mag else 0.0
