@@ -8966,3 +8966,14 @@ Waiting on the owner:
   raised fist and the roll by its wrist show, the winding hand partly under the HUD's weapon bar. The kit
   still mends the leg and stops the bleeding (`MED after the kit: leg hurt false, bleeding 0.00`).
 - Evidence: unit `253 tests, 0 failed assertions`. Shot `docs/shots/fp_kit_ingame.png`.
+
+## 2026-11-02 — First person: crawling pulls with the arms
+
+- Lying and moving, the weapon in first person slid along level as if walking (`tools/crawl_preview.gd`
+  before). Now (`Viewmodel`, presentation only): a pull every 0.7 m; the weapon a little down
+  (`CRAWL_DRAW` 0.2), rocking with the elbows (`CRAWL_ROLL` 0.12 rad, `CRAWL_SWAY` 2 cm), and the left hand
+  out flat on the ground ahead each pull (`crawl_hand`, `CRAWL_PLANT`), back on the weapon between.
+- Not done: a melee strike in the online range (none exists there yet; life mode has a training punch
+  only). It would need new combat numbers, the owner's call.
+- Evidence: unit `254 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_crawl_before_after.png`.

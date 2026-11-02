@@ -528,6 +528,34 @@ func _med_hands(player: NetPlayer) -> void:
 	_left_target.position = within_reach(transform.affine_inverse() * MED_LEFT_DOWN, true)
 
 
+## Crawling: a pull every CRAWL_STRIDE metres; the weapon down CRAWL_DRAW, rolled CRAWL_ROLL rad and
+## swayed CRAWL_SWAY m each way with the elbows; the left hand out flat on the ground ahead at
+## CRAWL_PLANT (eye space) for the pull, back on the weapon between. It slid along as if walking.
+const CRAWL_STRIDE := 0.7
+const CRAWL_DRAW := 0.2
+const CRAWL_ROLL := 0.12
+const CRAWL_SWAY := 0.02
+const CRAWL_PLANT := Vector3(-0.22, -0.1, -0.5)
+var _crawl := 0.0
+var _crawl_phase := 0.0
+
+
+## How far the left hand is out on the ground (0..1) at crawl `phase` (pulls), `crawl` 0..1.
+static func crawl_hand(phase: float, crawl: float) -> float:
+	return crawl * smoothstep(0.0, 0.5, sin(TAU * phase))
+
+
+func _crawl_hand() -> void:
+	var k := ease(crawl_hand(_crawl_phase, _crawl), -1.6)
+	if k <= 0.0:
+		return
+	var b := transform.basis.inverse()
+	var flat := _hand_basis(b * VAULT_FINGERS, b * VAULT_PALM_UP)
+	var reach := CRAWL_PLANT + Vector3(0.0, 0.0, -0.06 * sin(TAU * _crawl_phase))
+	_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * reach, true), k)
+	_left_target.basis = _left_target.basis.slerp(flat.orthonormalized(), k)
+
+
 ## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
 const DOOR_HAND_AT := Vector3(-0.2, -0.08, -0.45)
 const DOOR_FINGERS := Vector3(0.1, 1.0, -0.15)
@@ -645,6 +673,13 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	# Crawling (lying and moving): the weapon carried low across the arms, rocking with the elbows,
+	# the left hand reaching ahead to the ground each pull (crawl_hand).
+	var lying := player.prone and ProneDrop.tip(player.prone_view) > 0.9
+	_crawl = move_toward(_crawl, smoothstep(0.15, 0.6, speed) if lying else 0.0, dt * 4.0)
+	if _crawl > 0.0:
+		_crawl_phase += dt * speed / CRAWL_STRIDE
+	draw = maxf(draw, CRAWL_DRAW * _crawl)
 	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
 	var wall := ease(_wall, -1.5)
 	# No aiming into a wall: the sight would swing into the eye. The rifle drops to the
@@ -743,6 +778,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads) + _lean_vel * LEAN_ROLL_LAG * steady)
 	rotation += bob_rot
 	rotation += TAC_ROT * _tac
+	if _crawl > 0.0:
+		var rock := sin(TAU * _crawl_phase)
+		rotation.z += CRAWL_ROLL * rock * _crawl
+		position.x += CRAWL_SWAY * rock * _crawl
 	# Canted towards the eye to see the magwell while the magazine is changed.
 	var tilt := float(rp["tilt"]) if by_mag else 0.0
 	rotation.z += ReloadAnim.TILT.x * tilt
@@ -845,6 +884,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
 	elif _left_rest_kept and push <= 0.0 and gw <= 0.0:
 		_left_target.basis = _left_rest
+	_crawl_hand()
 	_med_hands(player)
 	_bandage_hands(player)
 	place_arms()

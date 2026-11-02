@@ -148,3 +148,10 @@ func test_a_bandage_is_wound_round_the_arm() -> void:
 	check(float(a["weight"]) > 0.99, "meanwhile: both hands on it")
 	check((a["right"] as Vector3).distance_to(b["right"]) > vm_s.BANDAGE_RADIUS, "the right hand goes round (half a turn apart)")
 	check_near(float(vm_s.bandage_hands(Loadout.BANDAGE_TIME, Loadout.BANDAGE_TIME)["weight"]), 0.0, "done: back to the weapon")
+
+
+func test_a_crawl_reaches_ahead() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	check_near(float(vm_s.crawl_hand(0.25, 0.0)), 0.0, "lying still: the hand on the weapon")
+	check(float(vm_s.crawl_hand(0.25, 1.0)) > 0.99, "crawling, mid-pull: out on the ground")
+	check_near(float(vm_s.crawl_hand(0.75, 1.0)), 0.0, "between pulls: back on the weapon")
