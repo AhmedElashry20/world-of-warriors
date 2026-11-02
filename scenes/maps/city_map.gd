@@ -202,6 +202,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_streets()
 		_water()
+	# (On the server too: the curb's ramps are walked on.)
+	_sidewalks()
 	_street_props()
 	_parked_cars()
 	_clutter()
@@ -2732,6 +2734,219 @@ func _streets() -> void:
 		mi.mesh = (tools[key] as SurfaceTool).commit()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+
+
+## Pavements along the asphalt streets (not motorways): a kerb CURB_H high and a paved walk up to
+## SIDEWALK_W wide on each side, narrower where a building stands closer, none where another street
+## crosses or a building stands at the kerb. Main streets' kerbs painted black and yellow by the metre,
+## as in Riyadh and the Gulf; the others plain concrete. Walked on over a short ramp each side (no
+## step in the movement): the owner, Nov 1, "develop the roads".
+const SIDEWALK_W := 2.0
+const CURB_H := 0.14
+const CURB_RAMP := 0.3
+const SIDEWALK_PIECE := 3.0
+const CURB_TOP := 0.18
+const CURB_GREY := Color(0.72, 0.71, 0.68)
+const CURB_BLACK := Color(0.1, 0.1, 0.1)
+const CURB_YELLOW := Color(0.86, 0.68, 0.12)
+## Pieces of pavement laid (for the tests).
+var sidewalk_pieces: Array = []
+var _street_segs: Array = []
+var _street_grid := {}
+
+
+## Whether a street is asphalt (as _streets draws it), and whether it gets pavements.
+func _asphalt(s: Dictionary) -> bool:
+	var kind: String = s["kind"]
+	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
+	var main := kind.trim_suffix("_link") in ["motorway", "trunk", "primary", "secondary", "tertiary"]
+	var lane := kind in ["pedestrian", "footway", "steps", "living_street", "path"]
+	return main or (not old and not lane)
+
+
+## Every street's segments ([a, b, half width, street index]) in a grid of GRID-metre cells.
+func _index_streets() -> void:
+	if not _street_segs.is_empty():
+		return
+	var si := -1
+	for s: Dictionary in data["streets"]:
+		si += 1
+		var pts: Array = s["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.distance_to(b) < 0.05:
+				continue
+			var k := _street_segs.size()
+			var half := float(s["width"]) * 0.5
+			_street_segs.append([a, b, half, si])
+			var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * half
+			var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * half
+			for gx in range(floori(lo.x / GRID), floori(hi.x / GRID) + 1):
+				for gy in range(floori(lo.y / GRID), floori(hi.y / GRID) + 1):
+					var key := Vector2i(gx, gy)
+					if not _street_grid.has(key):
+						_street_grid[key] = []
+					(_street_grid[key] as Array).append(k)
+
+
+## Whether `p` is on a street's surface (past each end too, as _streets draws them), other than
+## segment `skip`.
+func _on_street(p: Vector2, skip := -1) -> bool:
+	for k: int in _street_grid.get(Vector2i(floori(p.x / GRID), floori(p.y / GRID)), []):
+		if k == skip:
+			continue
+		var e: Array = _street_segs[k]
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		var half: float = e[2]
+		var along := (b - a).normalized() * half * 0.5
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a - along, b + along)) < half + 0.2:
+			return true
+	return false
+
+
+func _sidewalks() -> void:
+	_index_streets()
+	_tint = Color.WHITE
+	var paving: Material = null
+	var kerb: StandardMaterial3D = null
+	if not server_only:
+		paving = MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2)
+		kerb = StandardMaterial3D.new()
+		kerb.vertex_color_use_as_albedo = true
+		kerb.roughness = 0.85
+		# (Seen from either side: the kerb's faces are thin and turned by _quad_facing.)
+		kerb.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Only where people can go (the fighting area, a little past its barriers): a 14 cm kerb is not
+	# seen from further, and the whole of Olaya's came to 370 thousand triangles. In CHUNK squares,
+	# each drawn only when in view.
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	var chunks := {}
+	var faces := PackedVector3Array()
+	var none := PackedVector3Array()
+	var k := -1
+	for e: Array in _street_segs:
+		k += 1
+		var s: Dictionary = data["streets"][e[3]]
+		var kind: String = s["kind"]
+		if not _asphalt(s) or kind.begins_with("motorway") or kind.begins_with("trunk") or kind.ends_with("_link"):
+			continue
+		var painted := kind in ["primary", "secondary"]
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		if not area.has_point((a + b) * 0.5):
+			continue
+		var top: SurfaceTool = null
+		var curb: SurfaceTool = null
+		if paving:
+			var key := Vector2i(floori(a.x / CHUNK), floori(a.y / CHUNK))
+			if not chunks.has(key):
+				var pair := [SurfaceTool.new(), SurfaceTool.new()]
+				(pair[0] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+				(pair[0] as SurfaceTool).set_material(paving)
+				(pair[1] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+				(pair[1] as SurfaceTool).set_material(kerb)
+				chunks[key] = pair
+			top = chunks[key][0]
+			curb = chunks[key][1]
+		var half: float = e[2]
+		var d := b.distance_to(a)
+		var dir := (b - a) / d
+		for side: float in [-1.0, 1.0]:
+			var out := dir.orthogonal() * side
+			var t := 0.0
+			while t < d - 0.5:
+				var t1 := minf(t + SIDEWALK_PIECE, d)
+				var mid := a + dir * ((t + t1) * 0.5)
+				# As wide as the room to the nearest building allows, down to a metre.
+				var w := 0.0
+				for try_w: float in [SIDEWALK_W, 1.5, 1.0]:
+					var ok := true
+					for f: float in [0.15, 0.5, 0.9]:
+						var q := mid + out * (half + try_w * f)
+						if _in_building(q) or _on_street(q, k):
+							ok = false
+							break
+					for end_t: float in [t + 0.2, t1 - 0.2]:
+						var q := a + dir * end_t + out * (half + try_w * 0.5)
+						if _in_building(q) or _on_street(q, k):
+							ok = false
+					if ok:
+						w = try_w
+						break
+				if w > 0.0:
+					_sidewalk_piece(top, curb, faces, none, a + dir * t, a + dir * t1, out, half, w, painted, t)
+				t = t1
+	if faces.is_empty():
+		return
+	var body := StaticBody3D.new()
+	body.set_meta("surface", 0)
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var trimesh := ConcavePolygonShape3D.new()
+	trimesh.set_faces(faces)
+	trimesh.backface_collision = true
+	shape.shape = trimesh
+	body.add_child(shape)
+	for key: Vector2i in chunks:
+		for st: SurfaceTool in chunks[key]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = st.commit()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+
+
+## A quad turned to face `want`.
+func _quad_facing(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, want: Vector3, col := Color.WHITE) -> void:
+	if (p3 - p0).cross(p1 - p0).dot(want) < 0.0:
+		_quad(st, faces, p0, p3, p2, p1, col)
+	else:
+		_quad(st, faces, p0, p1, p2, p3, col)
+
+
+## One piece of pavement from `a` to `b` along a street, on the side `out` points to.
+func _sidewalk_piece(top: SurfaceTool, curb: SurfaceTool, faces: PackedVector3Array, none: PackedVector3Array, a: Vector2, b: Vector2, out: Vector2, half: float, w: float, painted: bool, t0: float) -> void:
+	sidewalk_pieces.append([a, b, out, half, w])
+	var y0 := 0.03
+	var v := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+	var i0 := a + out * half
+	var i1 := b + out * half
+	var o0 := a + out * (half + w)
+	var o1 := b + out * (half + w)
+	# What is walked on: a ramp up from the road, the top, a ramp down beyond.
+	var r0 := a + out * (half - CURB_RAMP)
+	var r1 := b + out * (half - CURB_RAMP)
+	var q0 := a + out * (half + w + CURB_RAMP)
+	var q1 := b + out * (half + w + CURB_RAMP)
+	var up3 := Vector3.UP
+	_quad_facing(null, faces, v.call(r0, 0.0), v.call(r1, 0.0), v.call(i1, CURB_H), v.call(i0, CURB_H), up3)
+	_quad_facing(null, faces, v.call(i0, CURB_H), v.call(i1, CURB_H), v.call(o1, CURB_H), v.call(o0, CURB_H), up3)
+	_quad_facing(null, faces, v.call(o0, CURB_H), v.call(o1, CURB_H), v.call(q1, 0.0), v.call(q0, 0.0), up3)
+	if top == null:
+		return
+	# Seen: the paving, the kerb's face to the road and its top (painted by the metre on main
+	# streets), and the pavement's outer edge.
+	var c0 := a + out * (half + CURB_TOP)
+	var c1 := b + out * (half + CURB_TOP)
+	_quad_facing(top, none, v.call(c0, CURB_H), v.call(c1, CURB_H), v.call(o1, CURB_H), v.call(o0, CURB_H), up3)
+	var road3 := Vector3(-out.x, 0.0, -out.y)
+	var run := a.distance_to(b)
+	var dir := (b - a) / maxf(run, 0.001)
+	var m := 0.0
+	while m < run - 0.01:
+		var m1 := minf(m + 1.0, run)
+		var col := CURB_GREY
+		if painted:
+			col = CURB_YELLOW if int(floor(t0 + m + 0.001)) % 2 == 0 else CURB_BLACK
+		var e0 := i0 + dir * m
+		var e1 := i0 + dir * m1
+		var f0 := c0 + dir * m
+		var f1 := c0 + dir * m1
+		_quad_facing(curb, none, v.call(e0, y0), v.call(e1, y0), v.call(e1, CURB_H), v.call(e0, CURB_H), road3, col)
+		_quad_facing(curb, none, v.call(e0, CURB_H), v.call(e1, CURB_H), v.call(f1, CURB_H), v.call(f0, CURB_H), up3, col)
+		m = m1
+	_quad_facing(curb, none, v.call(o0, y0), v.call(o1, y0), v.call(o1, CURB_H), v.call(o0, CURB_H), Vector3(out.x, 0.0, out.y), CURB_GREY)
 
 
 func _water() -> void:
