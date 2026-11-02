@@ -8851,3 +8851,27 @@ Waiting on the owner:
   left hand let down off the aim (`THROW_LET_DOWN` −0.7 rad) and turns with the chest.
 - Evidence: unit `250 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_grenade_throw_before_after.png`.
+
+## 2026-11-02 — Stair rooms on the roofs; the merged build on the owner's phone
+
+- **Stair rooms** (CityMap._stair_room_spot, _stair_room): on blocks of three floors or more,
+  the roof's stair room. It is 3.2 x 2.5 m and 2.6 m high, plastered in the building's tint, with a
+  wider slab, beside the longest wall and its metal door facing into the roof. Its box collision
+  makes it cover; the water tanks keep clear of it and its door.
+  - Counts: cairo 332, damascus 45, dubai 67, abudhabi 57, riyadh_olaya 94, jeddah_hamra 21,
+    cairo_downtown 93, amman 325, deira 264.
+  - City check: each room is solid to its slab, with the roof by its door clear to stand on.
+- **Fixed on the way:**
+  - A room turned to the wall's other side faced its door into the wall: its `along` is now turned
+    with it.
+  - The maps have a few buildings twice, corner for corner, one roof over the other. _near's
+    records now carry the building itself, and the roof props keep off a footprint another
+    building holds (_under_another, by identity).
+- **op check:** the reviving helper, held beside the fallen player every step, now has its velocity
+  zeroed too (falls hurt). It had died once in the long run ("helper alive false"); since then
+  61/0, 3 runs of 3.
+- **Phone:** merged with origin/unreal-prep (the other Claude's 5 commits), exported, installed on
+  the owner's phone with settings.cfg unchanged (MD5 checked), and opened on his word.
+- **Results:** unit `250 tests, 0 failed assertions`; net 93, match 36, city 317, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  op as above; autoplay touch and keyboard PASS.
