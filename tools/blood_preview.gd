@@ -3,6 +3,7 @@ extends SceneTree
 ## (RangeFx.impact, Surface.FLESH) at moments after the hit, against a dummy torso:
 ##   godot --path . --resolution 960x540 --script res://tools/blood_preview.gd -- <out_dir>
 ## Writes blood_<view>_<i>.png, view front|side, i = 0..2 (0.04, 0.12, 0.3 s after).
+## A second argument sand|concrete|metal strikes a wall of that instead (the block taken as it).
 
 const TIMES := [0.04, 0.12, 0.3]
 
@@ -12,7 +13,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var out := OS.get_cmdline_user_args()[0]
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0]
+	var surface := 3
+	if args.size() > 1:
+		surface = {"sand": 1, "concrete": 2, "metal": 4}.get(args[1], 3)
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
@@ -54,7 +59,7 @@ func _run() -> void:
 			cam.position = Vector3(3.2, 1.45, -6.0)
 			cam.look_at(Vector3(0, 1.35, -6.0))
 		for i in TIMES.size():
-			fx.impact(hit_at, -dir, 3)
+			fx.impact(hit_at, -dir, surface)
 			var start := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - start < int(float(TIMES[i]) * 1000.0):
 				await process_frame

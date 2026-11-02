@@ -395,7 +395,7 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		Surface.METAL:
 			# Sparks: few, small, bright, quick, falling (a car's body, a barrel). The clinks and
 			# thuds are recordings (BMacZero's "metal impact sounds", CC0, the owner's download).
-			_setup_puff(p, 8, 0.12, Color(1.0, 0.82, 0.45, 1.0), 3.0, 7.0, 0.35)
+			_setup_puff(p, 8, 0.12, Color(1.0, 0.82, 0.45, 1.0), 3.0, 7.0, 0.55)
 			play_3d("impact_metal_%d" % (randi() % 5 + 1), at, -4.0, 0.06)
 	_emit(p)
 	if hit != Surface.FLESH:
@@ -880,7 +880,9 @@ func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: 
 	p.initial_velocity_max = vmax
 	p.scale_amount_min = size * 0.6
 	p.scale_amount_max = size * 1.4
-	(p.mesh as QuadMesh).size = Vector2(PUFF_SIZE, PUFF_SIZE)
+	# The size is the quad's own (a particle's scale does not reach a billboarded quad here: every
+	# puff drew at PUFF_SIZE, sparks as big as sand).
+	(p.mesh as QuadMesh).size = Vector2.ONE * PUFF_SIZE * size
 	p.damping_min = 0.0
 	p.damping_max = 0.0
 	var g := Gradient.new()
@@ -894,8 +896,8 @@ func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: 
 const BLOOD_FRONT := Color(0.5, 0.03, 0.03, 0.9)
 const BLOOD_EXIT := Color(0.42, 0.04, 0.04, 0.6)
 const BLOOD_CLOUD := Color(0.42, 0.06, 0.05, 0.5)
-## Their blots' sizes (m; a puff's quad, PUFF_SIZE for every other hit). The scale of a particle does
-## not reach a billboarded quad here, so the size is the quad's own.
+## Their blots' sizes (m; a puff's quad, PUFF_SIZE times each hit's own size for the others). The scale of a
+## particle does not reach a billboarded quad here, so the size is the quad's own.
 const PUFF_SIZE := 0.08
 const BLOOD_EXIT_SIZE := 0.11
 const BLOOD_CLOUD_SIZE := 0.35

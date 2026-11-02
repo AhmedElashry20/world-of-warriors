@@ -8708,3 +8708,31 @@ Waiting on the owner:
 - **Results:** unit `248 tests, 0 failed assertions`; op 61, net 93, match 36, city 295, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; dom as
   above; autoplay touch and keyboard PASS.
+
+## 2026-11-02 — First person: the weapon lags a lean
+
+- Checked the first-person lean: the eye goes 0.35 m sideways and rolls 0.14 rad in about a fifth of a
+  second, and the weapon went with it as if bolted to the eye (`tools/lean_trace.gd before`: no movement
+  against the eye at all). Now it trails behind the eye's sideways speed (`Viewmodel.LEAN_LAG`, up to
+  1.7 cm) and its roll behind the view's (`LEAN_ROLL_LAG`, up to 3.4 deg of the view's 8), settling within
+  about 0.3 s as the lean does, both ways; less of it aimed. The view's own lean is unchanged.
+- Evidence: unit `249 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Chart `docs/shots/fp_lean_lag.png` (from `lean_trace.gd`, before and after).
+
+## 2026-11-02 — Impact puffs at the sizes they were meant to be
+
+- Found in the blood round: every impact puff drew at the same 0.08 m whatever its size, a particle's
+  scale not reaching the billboarded quad on this renderer. The size is now the quad's own
+  (`RangeFx._setup_puff`: 0.08 m times each hit's size): sand a fuller cloud (x1.6), concrete a little
+  bigger (x1.2), metal sparks small bright points instead of blots as big as sand (x0.55; the 0.35 they
+  asked for drew them too small to see at 6 m). Blood keeps its own sizes.
+- `tools/blood_preview.gd` takes a second argument `sand|concrete|metal`.
+- Evidence: unit `249 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Shot `docs/shots/impact_puff_sizes_before_after.png` (side view, 0.04 and 0.12 s after the hit).
+
+## 2026-11-02 — Checked: the waist lean crouched and with the pistol
+
+- `tools/lean_preview.gd` takes `crouch` and `pistol`. Crouched, the hunched chest bends over to the
+  side and the weapon goes with it; with the pistol both hands stay on it and it goes over with the
+  head. Nothing changed.
+- Shot `docs/shots/tp_lean_crouch_pistol.png` (left: crouched; right: pistol; from behind and the front).
