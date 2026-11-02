@@ -8736,3 +8736,26 @@ Waiting on the owner:
   side and the weapon goes with it; with the pistol both hands stay on it and it goes over with the
   head. Nothing changed.
 - Shot `docs/shots/tp_lean_crouch_pistol.png` (left: crouched; right: pistol; from behind and the front).
+
+## 2026-11-02 — Water tanks and dishes on the roofs
+
+- **What** (CityMap._roof_props): on flat roofs (not the old Najdi and Hijazi mud houses), water
+  tanks as on nearly every roof from Riyadh to Cairo, and here and there a satellite dish turned
+  south.
+  - Tanks: white, black, blue or cream, on a dark stand, up to four by roof size, a quarter of the
+    roofs with none. Each has a box collision, so it is cover on a roof.
+  - Placed near the fighting area (120 m past it), 1.4 m clear of the parapet. Kept clear of roof
+    stair heads, of the bots' roof places and ways, and of footprints that overlap the roof.
+- **City check:** each tank is solid to its top. Counts: cairo 538, damascus 803, dubai 506,
+  abudhabi 208, riyadh_olaya 231, jeddah_hamra 50, cairo_downtown 248, amman 559, deira 613.
+  - The first run failed in 4 districts. Tanks stood under an overlapping building's upper floors,
+    or on the bots' roof places (the "outdoors on the roofs" check). Both are now kept clear.
+- **Pictures:** docs/shots/roof_tanks_cairo.png (on Cairo downtown's roofs);
+  docs/shots/roof_tanks_olaya_air_before_after.png.
+- **dom:** the zeroed velocity was not the cause. It still failed in the long run (4 long runs of
+  4). Run alone with three processes keeping the CPU busy, it failed 1 run of 2 the same way. It
+  depends on load, not on these steps; it is on the town map. To look at: what in the bots or the
+  match goes by the wall clock.
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; dom as
+  above; autoplay touch and keyboard PASS.

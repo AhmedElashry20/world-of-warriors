@@ -205,6 +205,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	# (On the server too: the curb's ramps are walked on.)
 	_sidewalks()
 	_crossings()
+	_roof_props()
 	_street_props()
 	_parked_cars()
 	_clutter()
@@ -3025,6 +3026,172 @@ func _crossings() -> void:
 	mi.mesh = st.commit()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## On flat roofs (not the old Najdi and Hijazi mud houses): water tanks, as on nearly every roof from
+## Riyadh to Cairo, white, black, blue or cream, on a low stand, and here and there a satellite dish.
+## Tanks are cover on a roof (a box collision round each); dishes are drawn only. Near the fighting
+## area only (ROOF_PROPS_REACH past it), clear of the parapet and of a roof stair's head.
+const ROOF_PROPS_REACH := 120.0
+const TANK_COLOURS := [Color(0.92, 0.92, 0.9), Color(0.16, 0.16, 0.17), Color(0.22, 0.4, 0.62), Color(0.86, 0.82, 0.72)]
+const TANK_STAND := 0.3
+## Tanks set on roofs (for the tests): [centre on the roof (Vector3), radius, height].
+var roof_tanks: Array = []
+
+
+func _roof_props() -> void:
+	roof_tanks.clear()
+	var style := String(data.get("style", ""))
+	if style in ["najdi", "hijazi"]:
+		return
+	_tint = Color.WHITE
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(ROOF_PROPS_REACH)
+	var st: SurfaceTool = null
+	if not server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.6
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.set_material(m)
+	# Kept clear: a roof stair's head, and the places and ways the bots use on roofs.
+	var heads: Array = []
+	for rs: Dictionary in roof_stairs:
+		heads.append((rs["start"] as Vector2) + (rs["dir"] as Vector2) * float(rs["run"]))
+	for hs: Dictionary in house_spots:
+		if not hs.get("roof", false):
+			continue
+		for q: Vector3 in [hs["to"]] + Array(hs["via"]):
+			if q.y > 1.0:
+				heads.append(Vector2(q.x, q.z))
+	var faces := PackedVector3Array()
+	for b: Dictionary in data["buildings"]:
+		if String(b["kind"]) not in ["house", "commercial"]:
+			continue
+		var h: float = b["height"]
+		if h < 4.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		var c := Vector2.ZERO
+		for q in poly:
+			c += q
+		c /= poly.size()
+		if not area.has_point(c):
+			continue
+		var foot := absf(_area(poly))
+		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
+		# A quarter of the roofs have none; bigger roofs more (up to four).
+		if hh % 4 == 0 or foot < 30.0:
+			continue
+		var want := clampi(int(foot / 140.0) + 1, 1, 4)
+		var placed: Array[Vector2] = []
+		var reach := sqrt(foot) * 0.45
+		for k in want * 6:
+			if placed.size() >= want:
+				break
+			var ang := float(posmod(hh * 7 + k * 131, 360)) * PI / 180.0
+			var rad := reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
+			var at := c + Vector2.from_angle(ang) * rad
+			# (Not where another building's footprint overlaps this roof: under its upper floors.)
+			if not _well_inside(at, poly, 1.4) or _in_other_building(at, poly):
+				continue
+			var clear := true
+			for p0 in placed:
+				if p0.distance_to(at) < 2.0:
+					clear = false
+			for hd: Vector2 in heads:
+				if hd.distance_to(at) < 3.0:
+					clear = false
+			if not clear:
+				continue
+			placed.append(at)
+			var u := float(posmod(hh + k * 17, 100)) / 100.0
+			var r := 0.5 + 0.3 * u
+			var tall := 1.0 + 0.5 * u
+			_water_tank(st, faces, at, h, r, tall, TANK_COLOURS[posmod(hh / 3 + k, TANK_COLOURS.size())])
+		if st and posmod(hh / 11, 3) == 0:
+			var dish_at := c + Vector2.from_angle(float(posmod(hh, 360)) * PI / 180.0) * reach * 0.6
+			if _well_inside(dish_at, poly, 1.0):
+				_dish(st, dish_at, h)
+	if not faces.is_empty():
+		var body := StaticBody3D.new()
+		body.set_meta("surface", 1)
+		add_child(body)
+		var shape := CollisionShape3D.new()
+		var trimesh := ConcavePolygonShape3D.new()
+		trimesh.set_faces(faces)
+		trimesh.backface_collision = true
+		shape.shape = trimesh
+		body.add_child(shape)
+	if st and not roof_tanks.is_empty():
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		add_child(mi)
+
+
+## Whether `p` is inside `poly`, at least `margin` from every wall.
+func _well_inside(p: Vector2, poly: PackedVector2Array, margin: float) -> bool:
+	if not Geometry2D.is_point_in_polygon(p, poly):
+		return false
+	for i in poly.size():
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < margin:
+			return false
+	return true
+
+
+## A cylinder tank of radius `r` and height `tall` on a dark stand TANK_STAND high, on a roof at `y`;
+## a box round it into `faces`.
+func _water_tank(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, y: float, r: float, tall: float, col: Color) -> void:
+	roof_tanks.append([Vector3(at.x, y, at.y), r, TANK_STAND + tall])
+	var top := y + TANK_STAND + tall
+	# The collision: a box as wide as the tank, up to its top.
+	var q := [at + Vector2(-r, -r), at + Vector2(r, -r), at + Vector2(r, r), at + Vector2(-r, r)]
+	for i in 4:
+		var a2: Vector2 = q[i]
+		var b2: Vector2 = q[(i + 1) % 4]
+		var w := PackedVector3Array([Vector3(a2.x, y, a2.y), Vector3(b2.x, y, b2.y), Vector3(b2.x, top, b2.y), Vector3(a2.x, y, a2.y), Vector3(b2.x, top, b2.y), Vector3(a2.x, top, a2.y)])
+		faces.append_array(w)
+	faces.append_array(PackedVector3Array([Vector3(q[0].x, top, q[0].y), Vector3(q[1].x, top, q[1].y), Vector3(q[2].x, top, q[2].y),
+		Vector3(q[0].x, top, q[0].y), Vector3(q[2].x, top, q[2].y), Vector3(q[3].x, top, q[3].y)]))
+	if st == null:
+		return
+	var stand := Color(0.3, 0.3, 0.31)
+	var segs := 12
+	for j in segs:
+		var b0 := TAU * j / segs
+		var b1 := TAU * (j + 1) / segs
+		for band: Array in [[y, y + TANK_STAND, r * 0.85, stand], [y + TANK_STAND, top, r, col]]:
+			var p0 := Vector3(at.x + cos(b1) * band[2], band[0], at.y + sin(b1) * band[2])
+			var p1 := Vector3(at.x + cos(b0) * band[2], band[0], at.y + sin(b0) * band[2])
+			var p2 := Vector3(at.x + cos(b0) * band[2], band[1], at.y + sin(b0) * band[2])
+			var p3 := Vector3(at.x + cos(b1) * band[2], band[1], at.y + sin(b1) * band[2])
+			_quad(st, PackedVector3Array(), p0, p1, p2, p3, band[3])
+		var ctr := Vector3(at.x, top, at.y)
+		_tri(st, ctr, Vector3(at.x + cos(b1) * r, top, at.y + sin(b1) * r), Vector3(at.x + cos(b0) * r, top, at.y + sin(b0) * r), col.darkened(0.08))
+	# The lid.
+	_face(st, Vector3(at.x, top + 0.04, at.y), Vector3.UP, Vector3.FORWARD, r * 0.35, r * 0.35, col.darkened(0.25))
+
+
+## A satellite dish on a short pole on a roof at `y`, turned up to the south (the Arabsat and Nilesat
+## satellites over the Arab world are to the south).
+func _dish(st: SurfaceTool, at: Vector2, y: float) -> void:
+	var pole := Color(0.45, 0.45, 0.46)
+	_face(st, Vector3(at.x, y + 0.45, at.y), Vector3.RIGHT, Vector3.UP, 0.03, 0.45, pole)
+	_face(st, Vector3(at.x, y + 0.45, at.y), Vector3.FORWARD, Vector3.UP, 0.03, 0.45, pole)
+	var n := Vector3(0.0, 0.7, 0.71).normalized()
+	var c := Vector3(at.x, y + 1.0, at.y)
+	var u := n.cross(Vector3.RIGHT).normalized()
+	var v := n.cross(u).normalized()
+	var segs := 12
+	for j in segs:
+		var a0 := TAU * j / segs
+		var a1 := TAU * (j + 1) / segs
+		var p := c + (u * cos(a0) + v * sin(a0)) * 0.45
+		var q := c + (u * cos(a1) + v * sin(a1)) * 0.45
+		_tri(st, c - n * 0.08, p, q, Color(0.88, 0.88, 0.86))
 
 
 ## A quad turned to face `want`. (_quad's triangles show their front where (p1 - p0) x (p3 - p0)
