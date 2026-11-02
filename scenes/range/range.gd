@@ -1315,6 +1315,7 @@ func _server_tick(dt: float) -> void:
 	if costing:
 		_lap("bots")
 	_tick_vehicles(dt)
+	_tick_rockets(dt)
 	_tick += 1
 	for pid: int in _pickups.keys():
 		if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
@@ -1408,7 +1409,9 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		if use_now and not p.get_meta("use_held", false):
 			_server_leave_vehicle(p)
 		p.set_meta("use_held", use_now)
-		return {"shots": []}
+		# At a technical's gun: on to the step below, which fires it (NetPlayer.simulate).
+		if not p.at_mounted_gun():
+			return {"shots": []}
 	var res := p.simulate(f, dt)
 	# A hard landing hurts (a jump off a roof): the circle's way, past any armour, its own name
 	# in the kill feed.
@@ -1462,6 +1465,9 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 ## {"head", "killed"} when it hit a player or a target, else {}.
 func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := true, notify := true) -> Dictionary:
 	var data := shooter.weapon.data
+	if data.id == "rockets":
+		_launch_rocket(shooter, aim)
+		return {}
 	if data.bullet_speed > 0.0:
 		_fire_bullet(shooter, aim, view_tick, loud)
 		return {}
@@ -2520,7 +2526,7 @@ func use_context() -> String:
 		return "pickup"
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]
-		if car.free_seat() >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+		if car.free_seat() >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + car.half_length() * 0.5:
 			return "car"
 	if map is TownMap and (map as TownMap).door_near(p.global_position, DOOR_REACH) >= 0:
 		return "door"
@@ -2580,18 +2586,68 @@ func _place_vehicles() -> void:
 						along = w2 - w
 				spots.append([w, atan2(-along.x, -along.z) if along != Vector3.ZERO else 0.0])
 				break
+	# Four technicals, somewhere else every match (the owner, Nov 2): three with the heavy machine
+	# gun, one (any of them) with rockets.
+	var techs := _technical_spots(pts, spots)
+	var rocket_one := randi() % maxi(techs.size(), 1)
+	for k in techs.size():
+		(techs[k] as Array).append(Vehicle.Kind.TECHNICAL_ROCKETS if k == rocket_one else Vehicle.Kind.TECHNICAL_MG)
+		spots.append(techs[k])
 	for s: Array in spots:
 		var vid := _next_vehicle
 		_next_vehicle += 1
-		var car := _add_vehicle(vid, VEHICLE_PAINTS[(vid - 1) % VEHICLE_PAINTS.size()])
+		var kind: int = s[2] if s.size() > 2 else Vehicle.Kind.CAR
+		var car := _add_vehicle(vid, _vehicle_paint(vid, kind), kind)
 		var at: Vector3 = s[0]
 		car.yaw = s[1]
 		car.global_transform = Transform3D(Basis(Vector3.UP, car.yaw), Vector3(at.x, car.ground_at(at, at.y), at.z))
 
 
-func _add_vehicle(vid: int, paint: Color) -> Vehicle:
+## The technicals' paints: desert sand, white, olive, rust.
+const TECHNICAL_PAINTS := [Color(0.76, 0.66, 0.48), Color(0.88, 0.88, 0.85), Color(0.36, 0.38, 0.26), Color(0.5, 0.28, 0.18)]
+func _vehicle_paint(vid: int, kind: int) -> Color:
+	if kind != Vehicle.Kind.CAR:
+		return TECHNICAL_PAINTS[(vid - 1) % TECHNICAL_PAINTS.size()]
+	return VEHICLE_PAINTS[(vid - 1) % VEHICLE_PAINTS.size()]
+
+
+## Server: TECHNICALS spots ([position, yaw]) picked at random among the street points (a new draw
+## every match), each TECHNICAL_APART from the others and from `taken`, and TECHNICAL_FROM_START
+## from both teams' starts; on the range (no street points), round its open ground.
+const TECHNICALS := 4
+const TECHNICAL_APART := 35.0
+const TECHNICAL_FROM_START := 25.0
+func _technical_spots(pts: PackedVector3Array, taken: Array) -> Array:
+	var out: Array = []
+	if pts.is_empty():
+		for k in TECHNICALS:
+			var ang := randf() * TAU
+			out.append([Vector3(cos(ang), 0.0, sin(ang)) * randf_range(30.0, 60.0), randf() * TAU])
+		return out
+	var order := Array(pts)
+	order.shuffle()
+	for w: Vector3 in order:
+		if out.size() >= TECHNICALS:
+			break
+		var clear := true
+		for t in 2:
+			clear = clear and w.distance_to(_team_spawn(t)) > TECHNICAL_FROM_START
+		for s: Array in taken + out:
+			clear = clear and w.distance_to(s[0]) > TECHNICAL_APART
+		if not clear:
+			continue
+		var along := Vector3.ZERO
+		for w2 in pts:
+			if w2 != w and (along == Vector3.ZERO or w2.distance_to(w) < along.length()) and w2.distance_to(w) > 1.0:
+				along = w2 - w
+		out.append([w, atan2(-along.x, -along.z) if along != Vector3.ZERO else 0.0])
+	return out
+
+
+func _add_vehicle(vid: int, paint: Color, kind := Vehicle.Kind.CAR) -> Vehicle:
 	var car := Vehicle.new()
 	car.id = vid
+	car.kind = kind
 	add_child(car)
 	if not is_server_only():
 		car.dress(paint)
@@ -2637,7 +2693,7 @@ func _run_over(car: Vehicle) -> void:
 		v.set_meta("run_over_at", now)
 		var local := car.global_transform.affine_inverse() * v.global_position
 		var aside := car.global_basis * Vector3(signf(local.x) if absf(local.x) > 0.01 else 1.0, 0.0, 0.0)
-		v.global_position += aside * (Vehicle.HALF_WIDTH + 0.6 - absf(local.x))
+		v.global_position += aside * (car.half_width() + 0.6 - absf(local.x))
 		v.velocity = aside * 4.0 + Vector3.UP * 2.5
 		_damage(car.driver if driver else ZONE_KILLER, driver, v, absf(car.speed) * Vehicle.HIT_DAMAGE, false, "vehicle")
 
@@ -2649,7 +2705,7 @@ func _server_enter_vehicle(p: NetPlayer) -> bool:
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]
 		var s := car.free_seat()
-		if s >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+		if s >= 0 and car.global_position.distance_to(p.global_position) < Vehicle.REACH + car.half_length() * 0.5:
 			car.seats[s] = p.peer_id
 			if s == 0:
 				car.set_meta("throttle", 0.0)
@@ -2677,10 +2733,10 @@ func _server_leave_vehicle(p: NetPlayer) -> void:
 	var space := get_world_3d().direct_space_state
 	# Out on the seat's own side first (left seats left, right seats right), else the other, else
 	# behind.
-	var own: Vector3 = Vehicle.SEATS[maxi(s, 0)]
-	var near_side := Vector3(signf(own.x) * absf(Vehicle.EXIT.x), Vehicle.EXIT.y, own.z)
+	var own: Vector3 = car.seat_spots()[maxi(s, 0)]
+	var near_side := Vector3((signf(own.x) if absf(own.x) > 0.01 else -1.0) * (car.half_width() + 1.1), Vehicle.EXIT.y, own.z)
 	var out := car.global_transform * near_side
-	for side: Vector3 in [near_side, Vector3(-near_side.x, near_side.y, near_side.z), Vector3(0.0, 0.05, Vehicle.HALF_LENGTH + 1.2)]:
+	for side: Vector3 in [near_side, Vector3(-near_side.x, near_side.y, near_side.z), Vector3(0.0, 0.05, car.half_length() + 1.2)]:
 		var cand := car.global_transform * side
 		var q := PhysicsRayQueryParameters3D.create(car.global_position + Vector3.UP * 1.0, cand + Vector3.UP * 1.0, 1)
 		q.exclude = [car.get_rid()]
@@ -2698,7 +2754,7 @@ func _rpc_vehicles(cars: Array) -> void:
 		var vid: int = a[0]
 		var car: Vehicle = vehicles.get(vid)
 		if car == null:
-			car = _add_vehicle(vid, VEHICLE_PAINTS[(vid - 1) % VEHICLE_PAINTS.size()])
+			car = _add_vehicle(vid, _vehicle_paint(vid, a[5] if a.size() > 5 else 0), a[5] if a.size() > 5 else 0)
 		car.set_state(a)
 	# Who is in which car, in which seat.
 	for pid in players:
@@ -2721,7 +2777,7 @@ func vehicle_in_reach() -> Vehicle:
 		return null
 	for vid: int in vehicles:
 		var car: Vehicle = vehicles[vid]
-		if car.free_seat() >= 0 and car.global_position.distance_to(local_player.global_position) < Vehicle.REACH + Vehicle.HALF_LENGTH * 0.5:
+		if car.free_seat() >= 0 and car.global_position.distance_to(local_player.global_position) < Vehicle.REACH + car.half_length() * 0.5:
 			return car
 	return null
 
@@ -3051,6 +3107,140 @@ func smoke_between(a: Vector3, b: Vector3) -> bool:
 			return true
 		i += 1
 	return false
+
+
+# --- Rockets (the rocket technical) ----------------------------------------------
+
+## A rocket flies ROCKET_SPEED m/s from its launcher along the aim, falling a little (ROCKET_DROP of
+## gravity), and bursts as a grenade does (_blast) where it meets a wall, the ground or a body
+## (ROCKET_NEAR), or after ROCKET_LIFE seconds.
+const ROCKET_SPEED := 75.0
+const ROCKET_DROP := 0.25
+const ROCKET_NEAR := 1.2
+const ROCKET_LIFE := 6.0
+## Server: [position, velocity, owner, age] by id; clients: [node, velocity] by id.
+var _rockets := {}
+var _next_rocket := 1
+
+
+func _launch_rocket(shooter: NetPlayer, aim: Vector2) -> void:
+	var car := shooter.vehicle_node as Vehicle
+	var dir := Hitscan.direction(aim.x, aim.y)
+	var from := shooter.eye_position() + dir * 1.2
+	if car:
+		from = car.global_transform * Vehicle.GUN_PIVOT + Vector3.UP * 0.3 + dir * 1.3
+	var rid := _next_rocket
+	_next_rocket += 1
+	_rockets[rid] = [from, dir * ROCKET_SPEED, shooter.peer_id, 0.0]
+	_heard_shot(shooter)
+	_rpc_rocket.rpc(rid, from, dir * ROCKET_SPEED)
+	if mode == "host":
+		_show_rocket(rid, from, dir * ROCKET_SPEED)
+
+
+func _tick_rockets(dt: float) -> void:
+	var done: Array = []
+	var space := get_world_3d().direct_space_state
+	for rid: int in _rockets:
+		var r: Array = _rockets[rid]
+		var at: Vector3 = r[0]
+		var vel: Vector3 = r[1]
+		vel += Vector3.DOWN * 9.8 * ROCKET_DROP * dt
+		var to := at + vel * dt
+		var hit_at := Vector3.INF
+		var q := PhysicsRayQueryParameters3D.create(at, to, 1)
+		var shooter: NetPlayer = players.get(r[2])
+		if shooter and shooter.vehicle_node:
+			q.exclude = [(shooter.vehicle_node as Vehicle).get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			hit_at = hit["position"]
+		for id in players:
+			var v: NetPlayer = players[id]
+			if v.alive and id != r[2] and v.in_vehicle == 0:
+				var c := v.global_position + Vector3.UP * 1.0
+				if c.distance_to(Geometry3D.get_closest_point_to_segment(c, at, to)) < ROCKET_NEAR:
+					hit_at = Geometry3D.get_closest_point_to_segment(c, at, to)
+		r[3] = float(r[3]) + dt
+		if hit_at == Vector3.INF and float(r[3]) < ROCKET_LIFE:
+			r[0] = to
+			r[1] = vel
+			continue
+		var burst: Vector3 = hit_at if hit_at != Vector3.INF else to
+		_blast(burst, r[2])
+		_rpc_rocket_burst.rpc(rid, burst)
+		if mode == "host":
+			_rocket_burst_fx(rid, burst)
+		done.append(rid)
+	for rid in done:
+		_rockets.erase(rid)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_rocket(rid: int, from: Vector3, vel: Vector3) -> void:
+	_show_rocket(rid, from, vel)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_rocket_burst(rid: int, at: Vector3) -> void:
+	_rocket_burst_fx(rid, at)
+
+
+## Clients: the rocket seen: a dark body with a glowing tail, flown along the same path (the server
+## says where it bursts).
+func _show_rocket(rid: int, from: Vector3, vel: Vector3) -> void:
+	if is_server_only():
+		return
+	var node := Node3D.new()
+	var body := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.045
+	c.bottom_radius = 0.045
+	c.height = 0.8
+	body.mesh = c
+	body.rotation.x = PI * 0.5
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.2, 0.22, 0.18)
+	body.material_override = m
+	node.add_child(body)
+	var tail := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.12
+	s.height = 0.24
+	tail.mesh = s
+	tail.position = Vector3(0, 0, 0.45)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(1.0, 0.7, 0.3)
+	tail.material_override = glow
+	node.add_child(tail)
+	add_child(node)
+	node.global_position = from
+	node.look_at(from + vel, Vector3.UP)
+	_rockets_seen[rid] = [node, vel]
+
+
+var _rockets_seen := {}
+
+
+func _rocket_burst_fx(rid: int, at: Vector3) -> void:
+	var seen: Array = _rockets_seen.get(rid, [])
+	_rockets_seen.erase(rid)
+	if not seen.is_empty():
+		(seen[0] as Node).queue_free()
+	_explode_fx(-rid, at)
+
+
+## Clients: the rockets seen fly on (gravity as the server's).
+func _fly_rockets(dt: float) -> void:
+	for rid: int in _rockets_seen:
+		var r: Array = _rockets_seen[rid]
+		var node: Node3D = r[0]
+		var vel: Vector3 = r[1]
+		vel += Vector3.DOWN * 9.8 * ROCKET_DROP * dt
+		r[1] = vel
+		node.global_position += vel * dt
+		node.look_at(node.global_position + vel, Vector3.UP)
 
 
 ## Server: blast damage with falloff to everyone with a clear line to the grenade.
@@ -4274,6 +4464,8 @@ func _hard_breathing(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if not _rockets_seen.is_empty():
+		_fly_rockets(dt)
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
 	_show_plane()
