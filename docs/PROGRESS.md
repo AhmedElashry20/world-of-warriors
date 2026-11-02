@@ -8669,3 +8669,13 @@ Waiting on the owner:
 - Not done: the first-person lean (the eye moves 0.35 m and rolls) was left as it is.
 - Evidence: unit `248 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_lean_before_after.png` (from behind and the front; left, upright, right).
+
+## 2026-11-02 — First person: the weapon lags a lean
+
+- Checked the first-person lean: the eye goes 0.35 m sideways and rolls 0.14 rad in about a fifth of a
+  second, and the weapon went with it as if bolted to the eye (`tools/lean_trace.gd before`: no movement
+  against the eye at all). Now it trails behind the eye's sideways speed (`Viewmodel.LEAN_LAG`, up to
+  1.7 cm) and its roll behind the view's (`LEAN_ROLL_LAG`, up to 3.4 deg of the view's 8), settling within
+  about 0.3 s as the lean does, both ways; less of it aimed. The view's own lean is unchanged.
+- Evidence: unit `249 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Chart `docs/shots/fp_lean_lag.png` (from `lean_trace.gd`, before and after).

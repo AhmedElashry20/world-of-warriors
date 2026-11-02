@@ -104,3 +104,11 @@ func test_a_lean_bends_at_the_waist() -> void:
 	# The head about 1.6 m up, 0.6 m above the waist: it comes out about as far as the eye goes.
 	var head: float = 1.6 * sin(np.LEAN_TILT) + 0.6 * sin(np.LEAN_BEND)
 	check(absf(head - FpsMovement.LEAN_OFFSET) < 0.06, "the head out %.2f m, the eye %.2f m" % [head, FpsMovement.LEAN_OFFSET])
+
+
+func test_the_weapon_lags_a_lean() -> void:
+	# Leaning out to the right: the weapon trails left of the eye and rolls behind the view.
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	check(vm_s.LEAN_LAG > 0.0 and vm_s.LEAN_ROLL_LAG > 0.0, "a lean is felt in the hands")
+	var peak_roll: float = rad_to_deg(vm_s.LEAN_ROLL_LAG * FpsMovement.LEAN_RATE)
+	check(peak_roll < rad_to_deg(0.14), "the roll's lag (at most %.1f deg) under the view's own roll" % peak_roll)

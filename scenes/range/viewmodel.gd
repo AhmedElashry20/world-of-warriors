@@ -65,6 +65,15 @@ const THUMB_CURL := 0.4
 ## STRAFE_ROLL_MAX), and dips on landing by the fall speed (metres per m/s, at most LAND_DIP_MAX).
 ## Aimed, most of it goes (AIM_STEADY of it stays out).
 const MOVE_LAG := 0.006
+## Leaning out (Q/E): the eye goes 0.35 m sideways and rolls in a fifth of a second, and the weapon
+## went with it as if bolted to the eye. Now it lags behind the eye's sideways speed (LEAN_LAG m per
+## m/s, as the body's own movement does by MOVE_LAG) and its roll behind the view's (LEAN_ROLL_LAG
+## rad per unit of lean a second), settling as the lean does. 0 for none (lean_feel off).
+const LEAN_LAG := 0.012
+const LEAN_ROLL_LAG := 0.015
+var lean_feel := true
+var _lean_was := INF
+var _lean_vel := 0.0
 const STRAFE_ROLL := 0.028
 const STRAFE_ROLL_MAX := 0.12
 const LAND_DIP := 0.014
@@ -538,6 +547,11 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var bob_rot: Vector3 = bob_off["rot"]
 	var local := Basis(Vector3.UP, player.yaw).inverse() * player.velocity
 	_lean = _lean.lerp(Vector3(local.x, 0.0, local.z), 1.0 - exp(-7.0 * dt))
+	# The lean's speed (units a second, + to the right), smoothed like the body's.
+	var lean_now: float = player._lean_seen
+	var lean_rate := 0.0 if _lean_was == INF or dt <= 0.0 else (lean_now - _lean_was) / dt
+	_lean_was = lean_now
+	_lean_vel = lerpf(_lean_vel, lean_rate if lean_feel else 0.0, 1.0 - exp(-12.0 * dt))
 	if not player.grounded:
 		_fall = maxf(_fall, -player.velocity.y)
 		# Off the ground with a jump: the body springs up and the weapon lags behind it.
@@ -594,10 +608,11 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	pose += sight - Basis(Vector3.RIGHT, -dip_aim) * sight
 	var steady := 1.0 - AIM_STEADY * ads
 	var trail := Vector3(-_lean.x, 0.0, _lean.z * 0.5) * MOVE_LAG * steady
+	trail.x -= _lean_vel * FpsMovement.LEAN_OFFSET * LEAN_LAG * steady
 	position = pose + bob + trail + Vector3(_sway.x * 0.15, _sway.y * 0.15 + _land * steady, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
 	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads))
+		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads) + _lean_vel * LEAN_ROLL_LAG * steady)
 	rotation += bob_rot
 	rotation += TAC_ROT * _tac
 	# Canted towards the eye to see the magwell while the magazine is changed.
