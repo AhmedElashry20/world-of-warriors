@@ -8628,6 +8628,27 @@ Waiting on the owner:
 - Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/crouch_heal_rifle_before_after.png`.
 
+## 2026-11-02 — Zebra crossings at junctions; the pavement turned to face up
+
+- **Zebra crossings** (CityMap._crossings): where three or more ways meet in the fighting area,
+  each asphalt way gets a crossing.
+  - It sits back from the junction past the widest street there, CROSSING_DEPTH 3 m deep, with a
+    0.5 m bar every metre.
+  - None across a building that stands on the street (Dubai's map has one).
+  - City check: each crossing is on its street and not in a building. Counts: riyadh 14, jeddah 6,
+    dubai 29, abudhabi 123, riyadh_olaya 97, jeddah_hamra 120, cairo_downtown 86, amman 54,
+    deira 17.
+- **Paving the right way up.** _quad's triangles face where (p1 - p0) x (p3 - p0) points, and
+  _quad_facing had turned them the other way. The crossing's bars came out dark, and the pavement's
+  paving was culled: what showed was the sand under it. Now the paving shows its tiles.
+- **Pictures:** docs/shots/sidewalks_before_after.png (before and after at the kerb, a zebra
+  crossing, standing on the pavement).
+- **Results:** unit `246 tests, 0 failed assertions`; op 61, net 93, match 36, city 295, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed.
+  - dom failed in the long run, as in the run before ("the enemy bots take a flag", town map),
+    and passed 7/0 run after hp, 2 of 2.
+  - autoplay touch and keyboard PASS.
+
 ## 2026-11-02 — A door is pushed by hand (first and third person)
 
 - Opening or shutting a door, the hands stayed on the weapon and the door swung by itself. Now the left

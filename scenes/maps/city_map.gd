@@ -204,6 +204,7 @@ func build(city_name: String, dedicated: bool) -> void:
 		_water()
 	# (On the server too: the curb's ramps are walked on.)
 	_sidewalks()
+	_crossings()
 	_street_props()
 	_parked_cars()
 	_clutter()
@@ -2897,9 +2898,89 @@ func _sidewalks() -> void:
 			add_child(mi)
 
 
-## A quad turned to face `want`.
+## Zebra crossings on the asphalt streets where three or more ways meet in the fighting area: white
+## bars across each way just back from the junction (clear of the street crossing it), CROSSING_DEPTH
+## deep, a bar every CROSSING_BAR * 2 across the road. Painted on, nothing to walk over.
+const CROSSING_DEPTH := 3.0
+const CROSSING_BAR := 0.5
+## Crossings painted (for the tests): [centre, along the way].
+var crossings: Array = []
+
+
+func _crossings() -> void:
+	_index_streets()
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	# The ways out of each junction: every segment end, keyed by its point (to the decimetre).
+	var ends := {}
+	var k := -1
+	for e: Array in _street_segs:
+		k += 1
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		for pair: Array in [[a, b], [b, a]]:
+			var at: Vector2 = pair[0]
+			var key := Vector2i(roundi(at.x * 10.0), roundi(at.y * 10.0))
+			if not ends.has(key):
+				ends[key] = []
+			(ends[key] as Array).append([k, at, ((pair[1] as Vector2) - at).normalized(), (pair[1] as Vector2).distance_to(at)])
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.9, 0.9, 0.86)
+	paint.roughness = 0.7
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	for key: Vector2i in ends:
+		var arms: Array = ends[key]
+		if arms.size() < 3:
+			continue
+		var centre: Vector2 = arms[0][1]
+		if not area.has_point(centre):
+			continue
+		# Back from the middle past the widest street crossing it.
+		var widest := 0.0
+		for arm: Array in arms:
+			widest = maxf(widest, float(_street_segs[arm[0]][2]))
+		for arm: Array in arms:
+			var e: Array = _street_segs[arm[0]]
+			var s: Dictionary = data["streets"][e[3]]
+			if not _asphalt(s) or String(s["kind"]).begins_with("motorway") or String(s["kind"]).ends_with("_link"):
+				continue
+			var half: float = e[2]
+			var dir: Vector2 = arm[2]
+			var back := widest + 1.0
+			if float(arm[3]) < back + CROSSING_DEPTH + 2.0:
+				continue
+			var mid := centre + dir * (back + CROSSING_DEPTH * 0.5)
+			var across := dir.orthogonal()
+			# (Not across a building standing on the street, as one does in Dubai's map.)
+			if _in_building(mid) or _in_building(mid + across * (half - 0.5)) or _in_building(mid - across * (half - 0.5)):
+				continue
+			crossings.append([mid, dir])
+			var x := -half + 0.4
+			while x + CROSSING_BAR <= half - 0.4:
+				var p0 := mid + across * x - dir * CROSSING_DEPTH * 0.5
+				var p1 := mid + across * (x + CROSSING_BAR) - dir * CROSSING_DEPTH * 0.5
+				var p2 := p1 + dir * CROSSING_DEPTH
+				var p3 := p0 + dir * CROSSING_DEPTH
+				var y := 0.04
+				# (Wound as _streets' centre line, which faces up: through _quad_facing the bars
+				# showed their backs and came out dark.)
+				for q: Vector2 in [p0, p2, p3, p0, p1, p2]:
+					st.set_normal(Vector3.UP)
+					st.add_vertex(Vector3(q.x, y, q.y))
+				x += CROSSING_BAR * 2.0
+	if crossings.is_empty() or server_only:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## A quad turned to face `want`. (_quad's triangles show their front where (p1 - p0) x (p3 - p0)
+## points: the zebra crossing's bars, turned the other way, came out dark.)
 func _quad_facing(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, want: Vector3, col := Color.WHITE) -> void:
-	if (p3 - p0).cross(p1 - p0).dot(want) < 0.0:
+	if (p1 - p0).cross(p3 - p0).dot(want) < 0.0:
 		_quad(st, faces, p0, p3, p2, p1, col)
 	else:
 		_quad(st, faces, p0, p1, p2, p3, col)
