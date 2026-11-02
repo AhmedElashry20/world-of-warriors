@@ -409,6 +409,37 @@ const VAULT_PLANT_AT := Vector3(-0.17, -0.12, -0.46)
 const VAULT_PRESS := Vector3(0.0, -0.08, 0.1)
 ## The shoulders lean in over the wall (eye space, m) while the hand is down.
 const VAULT_LEAN := Vector3(0.0, -0.02, -0.32)
+## A grenade (eye space): held up in the left hand, to the left, while cooking (GRENADE_HOLD), drawn
+## back toward the shoulder at the start of the throw and out ahead where it leaves the hand
+## (GRENADE_RELEASE); the rifle stays low in the right. It was never seen: the weapon dropped out of
+## view and the grenade appeared in the air. GRENADE_IN_HAND: its place in the fist.
+const GRENADE_HOLD := Vector3(-0.2, -0.13, -0.46)
+const GRENADE_BACK := Vector3(-0.24, -0.04, -0.3)
+const GRENADE_RELEASE := Vector3(-0.08, 0.0, -0.62)
+## Held: fingers up and a little in, the palm (and the grenade in it) turned to the eye.
+const GRENADE_FINGERS := Vector3(0.25, 1.0, -0.35)
+const GRENADE_X := Vector3(0.0, 0.0, -1.0)
+## (In the hand's own space: the palm is on its -x side.)
+const GRENADE_IN_HAND := Vector3(-0.035, 0.06, 0.0)
+## How far the weapon goes down out of the way meanwhile (1: out of view; it went 0.8, nearly gone).
+const GRENADE_DRAW := 0.45
+var _held_grenades := {}
+
+
+## The left hand for a grenade: `cook` seconds held so far, `throw_left` of Loadout.THROW_RECOVER
+## after the throw. {"weight": 0..1 how far the hand is on it, "at": eye-space place, "held": in hand}.
+static func grenade_hand(cook: float, throw_left: float) -> Dictionary:
+	if cook > 0.0:
+		return {"weight": clampf(cook * 5.0, 0.0, 1.0), "at": GRENADE_HOLD, "held": true, "release": 0.0}
+	if throw_left > 0.0:
+		var t := 1.0 - throw_left / Loadout.THROW_RECOVER
+		# Back (the first fifth), out to the release (to 0.45), then back down to the weapon.
+		var at := GRENADE_HOLD.lerp(GRENADE_BACK, smoothstep(0.0, 0.2, t)).lerp(GRENADE_RELEASE, smoothstep(0.15, 0.45, t))
+		# (Out of the hand from the start: the thrown one is in the air already.)
+		return {"weight": 1.0 - smoothstep(0.55, 1.0, t), "at": at, "held": false, "release": smoothstep(0.15, 0.45, t)}
+	return {"weight": 0.0, "at": GRENADE_HOLD, "held": false, "release": 0.0}
+
+
 ## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
 const DOOR_HAND_AT := Vector3(-0.2, -0.08, -0.45)
 const DOOR_FINGERS := Vector3(0.1, 1.0, -0.15)
@@ -503,7 +534,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_equip_was = player.loadout.equip_left
 	# A grenade in the other hand, or just thrown: the weapon drops out of the way the same way.
 	var lo := player.loadout
-	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, 0.8) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * 0.8)
+	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, GRENADE_DRAW) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * GRENADE_DRAW)
 	# Healing (a bandage, a kit, a syringe, pills): the weapon goes down out of the way, in over a
 	# quarter second and back up over the last quarter (the hands are busy: MedView).
 	if lo.heal_left > 0.0:
@@ -681,6 +712,19 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var palm_out := _hand_basis(pb * DOOR_FINGERS, pb * DOOR_X)
 		_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * DOOR_HAND_AT, true), push)
 		_left_target.basis = _left_rest.slerp(palm_out.orthonormalized(), push)
+	# A grenade: up in the left hand while cooking, then thrown forward out of it (grenade_hand).
+	var gh := grenade_hand(player.loadout.cook, player.loadout.throw_left)
+	var gw := ease(float(gh["weight"]), -1.6)
+	var held_kind := "flash" if player.loadout.cook_flash else ("smoke" if player.loadout.cook_smoke else "frag")
+	for kind: String in _held_grenades:
+		(_held_grenades[kind] as Node3D).visible = gh["held"] and kind == held_kind
+	if gw > 0.0:
+		var gb := transform.basis.inverse()
+		_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * (gh["at"] as Vector3), true), gw)
+		# (Let go, the palm turns out after the grenade, as a door's push.)
+		var hold_b := _hand_basis(gb * GRENADE_FINGERS, gb * GRENADE_X).orthonormalized()
+		var out_b := _hand_basis(gb * DOOR_FINGERS, gb * DOOR_X).orthonormalized()
+		_left_target.basis = _left_rest.slerp(hold_b.slerp(out_b, float(gh["release"])), gw)
 	# Over a wall: the left hand down on its edge (vault_hand), palm down, fingers ahead.
 	var vt := 1.0 - player.vault_left / maxf(player.vault_total, 0.01) if player.vault_left > 0.0 else 0.0
 	var vh := vault_hand(vt, player.vault_dive)
@@ -689,6 +733,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if _grip_pose and _grip_pose.hands.size() > 1:
 		# (Flat on a door being pushed too.)
 		var open_hand := maxf(plant, ease(NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0), -1.6))
+		# (And open, the grenade let go, through the throw.)
+		if player.loadout.throw_left > 0.0:
+			open_hand = maxf(open_hand, gw)
 		_grip_pose.hands[1]["curl"] = lerpf(FINGER_CURL, EDGE_CURL, open_hand)
 		_grip_pose.hands[1]["thumb_curl"] = lerpf(THUMB_CURL, EDGE_THUMB, open_hand)
 	if plant > 0.0:
@@ -699,7 +746,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var flat := _hand_basis(b * VAULT_FINGERS, b * VAULT_PALM_UP)
 		_left_target.position = _left_target.position.lerp(on_edge, plant)
 		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
-	elif _left_rest_kept and push <= 0.0:
+	elif _left_rest_kept and push <= 0.0 and gw <= 0.0:
 		_left_target.basis = _left_rest
 	place_arms()
 
@@ -1300,6 +1347,14 @@ func _build_arms() -> void:
 	add_child(_right_target)
 	_left_target = Marker3D.new()
 	add_child(_left_target)
+	# The grenade in the left hand while cooking (one of each kind, the one held shown).
+	_held_grenades = {}
+	for kind in ["frag", "smoke", "flash"]:
+		var g := Node3D.new()
+		g.visible = false
+		_left_target.add_child(g)
+		GrenadeModel.build_kind(g, kind).position = GRENADE_IN_HAND
+		_held_grenades[kind] = g
 	var right_pole := Marker3D.new()
 	right_pole.position = Vector3(0.45, -0.55, 0.1)
 	add_child(right_pole)

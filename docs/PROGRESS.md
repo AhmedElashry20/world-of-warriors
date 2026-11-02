@@ -8860,3 +8860,16 @@ Waiting on the owner:
   to swallow (`SoldierModel.PILLS_HEAD_BACK` 0.45 rad, eased in with the move).
 - Evidence: unit `251 tests, 0 failed assertions`; net `93 checks, 0 failed`.
   Shot `docs/shots/tp_pills_head_before_after.png`.
+
+## 2026-11-02 — First person: the grenade in the hand, drawn back and thrown
+
+- Cooking or throwing a grenade, the weapon went down nearly out of view and the grenade was never in
+  the hands at all (`tools/grenade_hand_preview.gd before`). Now (`Viewmodel.grenade_hand`, as modern
+  shooters show it): the rifle stays low in the right hand (`GRENADE_DRAW` 0.45 instead of 0.8) and the
+  left hand comes up to the left with the grenade of the kind held (frag, smoke or flash: the CC0
+  models already used), palm and grenade turned to the eye; throwing, the hand draws back toward the
+  shoulder, comes forward and opens, palm out after it, and goes back to the weapon over
+  `Loadout.THROW_RECOVER`. The grenade leaves the hand when the throw starts (the thrown one is in the
+  air from then).
+- Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_grenade_hand_before_after.png` (rifle; cooking; 0.1, 0.25, 0.4 s into the throw).
