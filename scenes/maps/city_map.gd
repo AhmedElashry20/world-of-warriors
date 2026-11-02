@@ -1869,6 +1869,66 @@ func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: f
 		_opening(st, at, dir, out, width, glass_top + 0.18, 0.6, SHOP_COLOURS[hb])
 
 
+## The shop signs (SIGN_DIR's pictures) over about half the modern ground-floor shops' bays, on their
+## coloured bands (as _shopfront lays the bays out), in the fighting area: into `by_sign`.
+var shop_signs_hung := 0
+func _shopfront_signs(by_sign: Dictionary) -> void:
+	shop_signs_hung = 0
+	if String(data.get("style", "")) != "gulf_modern":
+		return
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
+	for b: Dictionary in data["buildings"]:
+		var kind := String(b["kind"])
+		var h: float = b["height"]
+		var floors := clampi(int(b["levels"]), 1, 40)
+		var floor_h := h / floors
+		if kind == "mosque" or floors < 3 or floor_h <= 3.2:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var n := poly.size()
+		var longest := 0
+		var longest_len := 0.0
+		for i in n:
+			var len_i := poly[i].distance_to(poly[(i + 1) % n])
+			if len_i > longest_len:
+				longest_len = len_i
+				longest = i
+		var glass_top := minf(2.9, floor_h - 0.75)
+		for i in n:
+			var a := poly[i]
+			var bb := poly[(i + 1) % n]
+			var edge := bb.distance_to(a)
+			if edge < 2.2:
+				continue
+			var dir := (bb - a) / edge
+			var out := Vector2(dir.y, -dir.x)
+			var mid := (a + bb) * 0.5
+			if not area.has_point(mid) or _in_building(mid + out * 1.2):
+				continue
+			var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
+			for k in bays:
+				var t := (k + 0.5) / bays * edge
+				if i == longest and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4:
+					continue
+				var at2 := a + dir * t
+				var hh := posmod(hash(Vector2i(roundi(at2.x * 5.0), roundi(at2.y * 5.0))), 1000)
+				if hh % 2 != 0:
+					continue
+				var pick := hh / 2 % SIGNS + 1
+				var tex: Texture2D = load(SIGN_DIR % pick)
+				var height := 0.8
+				var width := minf(height * tex.get_width() / tex.get_height(), edge / bays - 0.6)
+				height = width * tex.get_height() / tex.get_width()
+				var at := Vector3(at2.x + out.x * 0.07, glass_top + 0.18 + 0.3, at2.y + out.y * 0.07)
+				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
+				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
+				shop_signs_hung += 1
+
+
 ## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
 ## depth), off-white, its fan grille darker on the right of its face.
 const AC_STYLES := ["gulf_modern", "gulf", "cairene"]
@@ -4222,6 +4282,7 @@ func _shop_signs() -> void:
 		by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
 		sign_spots.append([at, out])
 		signs_hung += 1
+	_shopfront_signs(by_sign)
 	for pick: int in by_sign:
 		var q := QuadMesh.new()
 		var m := StandardMaterial3D.new()

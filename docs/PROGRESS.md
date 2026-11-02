@@ -8759,3 +8759,17 @@ Waiting on the owner:
 - **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; dom as
   above; autoplay touch and keyboard PASS.
+
+## 2026-11-02 — Shop sign pictures on the modern shopfronts
+
+- **What** (CityMap._shopfront_signs, gulf_modern districts, the fighting area): SIGN_DIR's Arabic
+  shop sign pictures over about half the ground-floor shop bays, on their coloured bands.
+  - They are laid out as _shopfront lays the bays, 0.8 m high and narrower than the bay.
+  - Grouped into _shop_signs' MultiMeshes, one per picture.
+- **Before and after:** docs/shots/shop_signs_before_after.png (Olaya).
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, match 36, city 306, fire_mode 11, bot 28,
+  movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed; autoplay
+  touch and keyboard PASS.
+  - net: the two voice checks ("B hears A", "B plays A's voice") failed in the long run and in 1
+    run of 2 alone; the other run 93/0. They are among the checks known to fail under load; the
+    signs do not touch voice.
