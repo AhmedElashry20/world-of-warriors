@@ -433,7 +433,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
-		_aim_pivot.rotation.y = twist
+		_aim_pivot.rotation.y = twist + action_turn(_arm, _arm_amount)
 		# Sprinting (and not aiming): the rifle carried across the chest, muzzle up and to the left
 		# (port arms, as soldiers run with it and as Call of Duty's tactical sprint), not pointed
 		# ahead at the low ready.
@@ -544,12 +544,12 @@ func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx():
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx() and _arm_amount <= 0.0:
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
 		skeleton.move_child(_twist_mod, 0)
-	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST
+	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST + action_turn(_arm, _arm_amount)
 	_twist_mod.head_yaw = _blade
 	_twist_mod.bend = _bend
 	_twist_mod.side = side_bend
@@ -589,17 +589,33 @@ func _body_carry(weight: float) -> Vector3:
 ## the left forearm), "pills" (the weapon let down, the right hand tipping a bottle to the mouth),
 ## "reload" (`amount` is how far into it: _reload_hands); ""
 ## holds the weapon. `amount` 0..1 blends the move in.
+## The chest's turn for move `arm` at `amount` (0..1): away drawing a grenade back, into the throw.
+static func action_turn(arm: String, amount: float) -> float:
+	match arm:
+		"cook":
+			return COOK_TURN * ease(clampf(amount, 0.0, 1.0), -1.6)
+		"throw":
+			return THROW_TURN * ease(clampf(amount, 0.0, 1.0), -1.6)
+	return 0.0
+
+
 func set_action(action: String, amount: float) -> void:
 	_arm = action
 	_arm_amount = clampf(amount, 0.0, 1.0) if action != "" else 0.0
 
 
+## A grenade cooked and thrown: the rifle in the left hand let down this far (radians), and the chest
+## turned (radians, left +) away from the throw drawing back, round into it throwing (the arm went
+## up and out with the chest square on, like a signal).
+const THROW_LET_DOWN := -0.7
+const COOK_TURN := -0.4
+const THROW_TURN := 0.3
 ## The weapon let down for a heal, crouched: its muzzle this far down (radians; -1.2 standing).
 const LET_DOWN_CROUCHED := -0.65
 ## Hand places of each move, in the model's space (facing -Z, feet at the origin).
 const ACTION_HANDS := {
-	"cook": [Vector3(0.24, 1.72, 0.24), Vector3()],
-	"throw": [Vector3(0.12, 1.45, -0.6), Vector3()],
+	"cook": [Vector3(0.26, 1.62, 0.2), Vector3()],
+	"throw": [Vector3(0.02, 1.3, -0.5), Vector3()],
 	"climb": [Vector3(0.24, 1.98, -0.38), Vector3(-0.24, 1.98, -0.38)],
 	"heal": [Vector3(0.02, 1.32, -0.32), Vector3(-0.1, 1.28, -0.28)],
 	"inject": [Vector3(0.04, 1.36, -0.3), Vector3(-0.1, 1.28, -0.28)],
@@ -661,6 +677,10 @@ func _apply_action() -> void:
 		# behind the shoulder).
 		var down := -1.2 if _arm == "climb" else lerpf(-1.2, LET_DOWN_CROUCHED, clampf(_crouch_seen, 0.0, 1.0))
 		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, down, _arm_amount)
+	elif _arm == "cook" or _arm == "throw":
+		# A grenade in the right hand: the rifle held in the left alone, let down off the aim (it
+		# stayed shouldered, pointed level, with nothing at the grip).
+		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, THROW_LET_DOWN, _arm_amount)
 	var placed := action_hands(_arm, _crouch_seen)
 	var right: Vector3 = placed[0]
 	var left: Vector3 = placed[1]

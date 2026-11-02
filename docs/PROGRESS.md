@@ -8838,3 +8838,16 @@ Waiting on the owner:
   (the view rolled), `lean_tp` from the third-person camera (the chest over to the right at the waist,
   the hips upright). Seen in a run of host and client over ENet; all shots taken.
 - Shot `docs/shots/lean_ingame.png` (first person; third person cropped to the body).
+
+## 2026-11-02 — Third person: a grenade drawn back and thrown like a throw
+
+- Seen from the side (`tools/action_preview.gd cook|throw side`; it now loads the soldier by path, a
+  static reference no longer compiles in a tool script), cooking a grenade put the right arm straight
+  up like a signal and throwing put it straight out, the chest square on, and the rifle stayed
+  shouldered and aimed level with nothing at its grip.
+- Now (`SoldierModel`, presentation only): drawing back, the hand goes behind the head by the ear
+  (`ACTION_HANDS["cook"]`) with the chest turned away (`COOK_TURN` −0.4 rad); throwing, the arm comes
+  forward and down with the chest round into it (`THROW_TURN` 0.3); meanwhile the rifle is held in the
+  left hand let down off the aim (`THROW_LET_DOWN` −0.7 rad) and turns with the chest.
+- Evidence: unit `250 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_grenade_throw_before_after.png`.
