@@ -8648,3 +8648,45 @@ Waiting on the owner:
   - dom failed in the long run, as in the run before ("the enemy bots take a flag", town map),
     and passed 7/0 run after hp, 2 of 2.
   - autoplay touch and keyboard PASS.
+
+## 2026-11-02 — A door is pushed by hand (first and third person)
+
+- Opening or shutting a door, the hands stayed on the weapon and the door swung by itself. Now the left
+  hand goes out flat to it and back to the weapon over 0.55 s (`NetPlayer.door_push`), the weapon drawn
+  in a little meanwhile (first person, `DOOR_DRAW`).
+- Who pushed it is the nearest body within reach of the door when the server's change arrives
+  (`Range._note_door_push`, presentation only, nothing on a bare server). Seen from outside, the hand
+  goes toward the door from the left shoulder no further than an arm's length (`NetPlayer.door_reach`):
+  aimed at the door itself from a step away, the stretched arm stayed by the body.
+- Fixed in the first person: the left hand stayed curled into a fist on the door; it is open now.
+- Preview `tools/door_preview.gd`.
+- Evidence: unit `247 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/door_push_hand.png` (first person before/during, third person before/during).
+
+## 2026-11-02 — A round through a body: a blood mist out of the far side
+
+- A hit on a body showed a few small hard-edged red squares on the near side only, gone at once
+  (`tools/blood_preview.gd`, before). Now (`RangeFx.impact`, `Surface.FLESH`, presentation only):
+  a small spray back toward the shooter, a wider spray of droplets out of the far side along the round,
+  slowed by the air, and a faint red cloud hanging behind the body for about half a second.
+- Every impact puff is now a soft round blot instead of a square (sand, concrete and sparks too; same
+  sizes and colours otherwise).
+- Found: a particle's scale never reached these billboarded quads on this renderer (every puff drew at
+  the quad's 0.08 m whatever its size setting); the blood sizes are set on the quad itself
+  (`BLOOD_EXIT_SIZE`, `BLOOD_CLOUD_SIZE`), other surfaces left as they looked.
+- Evidence: unit `247 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Shot `docs/shots/blood_mist_before_after.png` (side view, 0.04 / 0.12 / 0.3 s after the hit).
+
+## 2026-11-02 — Third person: leaning round a corner bends at the waist
+
+- Seen from outside, a lean (Q/E) tipped the whole body 0.21 rad from the feet, stiff like a post,
+  the far foot coming off the ground (`tools/lean_preview.gd before`). Now the body tips only
+  `NetPlayer.LEAN_TILT` 0.07 rad and the chest bends sideways at the waist `LEAN_BEND` 0.4 rad
+  (`TurnTwist.side`, over the three spine bones); the rifle goes over with the chest about the waist and
+  cants with it (`SoldierModel.side_bend`, `SIDE_BELOW`). The head comes out about as far as before and
+  as the eye does (`FpsMovement.LEAN_OFFSET` 0.35 m; checked by a unit test from the numbers).
+  Lying down the roll is as it was.
+- The hitbox is unchanged (server side, `Hitscan.hit_pose`); this is presentation only.
+- Not done: the first-person lean (the eye moves 0.35 m and rolls) was left as it is.
+- Evidence: unit `248 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_lean_before_after.png` (from behind and the front; left, upright, right).

@@ -400,6 +400,11 @@ const VAULT_PLANT_AT := Vector3(-0.17, -0.12, -0.46)
 const VAULT_PRESS := Vector3(0.0, -0.08, 0.1)
 ## The shoulders lean in over the wall (eye space, m) while the hand is down.
 const VAULT_LEAN := Vector3(0.0, -0.02, -0.32)
+## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
+const DOOR_HAND_AT := Vector3(-0.2, -0.08, -0.45)
+const DOOR_FINGERS := Vector3(0.1, 1.0, -0.15)
+const DOOR_X := Vector3(0.0, 0.0, 1.0)
+const DOOR_DRAW := 0.3
 ## The hand on the edge (eye space): fingers ahead and down over it, the back of the hand up.
 const VAULT_FINGERS := Vector3(0.15, -0.3, -1.0)
 const VAULT_PALM_UP := Vector3(0.0, 1.0, 0.0)
@@ -497,6 +502,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
+	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
+	draw = maxf(draw, DOOR_DRAW * NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)
@@ -652,14 +659,23 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_stock.visible = ads < 0.6
 	show_sight(ads)
 	_left_target.position = within_reach(fore.lerp(hand_spots.get("away", fore), to_mag))
+	# A door pushed: the left hand out flat to it, palm forward, and back (NetPlayer.door_push).
+	var push := ease(NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0), -1.6)
+	if push > 0.0:
+		var pb := transform.basis.inverse()
+		var palm_out := _hand_basis(pb * DOOR_FINGERS, pb * DOOR_X)
+		_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * DOOR_HAND_AT, true), push)
+		_left_target.basis = _left_rest.slerp(palm_out.orthonormalized(), push)
 	# Over a wall: the left hand down on its edge (vault_hand), palm down, fingers ahead.
 	var vt := 1.0 - player.vault_left / maxf(player.vault_total, 0.01) if player.vault_left > 0.0 else 0.0
 	var vh := vault_hand(vt, player.vault_dive)
 	var plant := ease(float(vh["weight"]), -1.6)
 	_shoulder_lean = VAULT_LEAN * plant
 	if _grip_pose and _grip_pose.hands.size() > 1:
-		_grip_pose.hands[1]["curl"] = lerpf(FINGER_CURL, EDGE_CURL, plant)
-		_grip_pose.hands[1]["thumb_curl"] = lerpf(THUMB_CURL, EDGE_THUMB, plant)
+		# (Flat on a door being pushed too.)
+		var open_hand := maxf(plant, ease(NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0), -1.6))
+		_grip_pose.hands[1]["curl"] = lerpf(FINGER_CURL, EDGE_CURL, open_hand)
+		_grip_pose.hands[1]["thumb_curl"] = lerpf(THUMB_CURL, EDGE_THUMB, open_hand)
 	if plant > 0.0:
 		place_arms()
 		var at := VAULT_PLANT_AT + VAULT_PRESS * float(vh["press"])
@@ -668,7 +684,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var flat := _hand_basis(b * VAULT_FINGERS, b * VAULT_PALM_UP)
 		_left_target.position = _left_target.position.lerp(on_edge, plant)
 		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
-	elif _left_rest_kept:
+	elif _left_rest_kept and push <= 0.0:
 		_left_target.basis = _left_rest
 	place_arms()
 

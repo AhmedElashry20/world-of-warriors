@@ -16,6 +16,9 @@ const SHARES := [0.3, 0.35, 0.35]
 
 var twist := 0.0
 var bend := 0.0
+## Leaning round a corner (radians, positive: to the body's right): the spine bends sideways, the
+## legs staying under the body (the whole body tipped over stiff from the feet, like a post).
+var side := 0.0
 ## The head on its own (radians): `head_pitch` up +, `head_roll` towards the right shoulder +. Aiming,
 ## the cheek goes down onto the stock and the eye looks along the sight (it stayed upright, looking
 ## over the rifle, the eyes level whatever the aim).
@@ -28,19 +31,20 @@ const HEAD := "Bip01 Head"
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
-	if sk == null or (absf(twist) < 0.001 and absf(bend) < 0.001 and absf(head_pitch) < 0.001 and absf(head_roll) < 0.001 and absf(head_yaw) < 0.001):
+	if sk == null or (absf(twist) < 0.001 and absf(bend) < 0.001 and absf(side) < 0.001 and absf(head_pitch) < 0.001 and absf(head_roll) < 0.001 and absf(head_yaw) < 0.001):
 		return
 	var model: Node3D = sk.get_parent()
 	while model and not model.has_method("animate"):
 		model = model.get_parent()
 	var up: Vector3 = (sk.global_transform.basis.inverse() * (model.global_basis.y if model else Vector3.UP)).normalized()
 	var right: Vector3 = (sk.global_transform.basis.inverse() * (model.global_basis.x if model else Vector3.RIGHT)).normalized()
+	var ahead: Vector3 = (sk.global_transform.basis.inverse() * (-model.global_basis.z if model else Vector3.FORWARD)).normalized()
 	for i in SPINE.size():
 		var b := sk.find_bone(SPINE[i])
 		if b < 0:
 			continue
 		var pose := sk.get_bone_global_pose(b)
-		pose.basis = Basis(up, twist * float(SHARES[i])) * Basis(right, bend * float(SHARES[i])) * pose.basis
+		pose.basis = Basis(up, twist * float(SHARES[i])) * Basis(right, bend * float(SHARES[i])) * Basis(ahead, side * float(SHARES[i])) * pose.basis
 		sk.set_bone_global_pose(b, pose)
 	var h := sk.find_bone(HEAD)
 	if h >= 0 and (absf(head_pitch) > 0.001 or absf(head_roll) > 0.001 or absf(head_yaw) > 0.001):

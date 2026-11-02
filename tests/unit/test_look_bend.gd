@@ -82,3 +82,25 @@ func test_a_still_body_breathes() -> void:
 		t += 0.05
 	check(hi - lo > 0.008, "standing still the weapon rises and falls with the breath (%.1f mm)" % ((hi - lo) * 1000.0))
 	check(SoldierModel.idle_breath(1.0, 0.0, 1.0).length() < SoldierModel.idle_breath(1.0, 0.0, 0.0).length(), "aimed, steadier")
+
+
+func test_a_door_is_pushed_by_hand() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check_near(np.door_push(-0.1), 0.0, "before the push: hand on the weapon")
+	check(np.door_push(0.2) > 0.95, "out on the door soon after")
+	check_near(np.door_push(np.DOOR_PUSH_TIME + 0.01), 0.0, "back on the weapon after")
+	var feet := Vector3(0.0, 0.0, 2.0)
+	var far: Vector3 = np.door_reach(feet, Vector3(0.0, 1.05, 0.0))
+	var shoulder := feet + Vector3(0.0, np.DOOR_SHOULDER_UP, 0.0)
+	check_near(far.distance_to(shoulder), np.DOOR_ARM, "a door a step away: no further than an arm")
+	check(far.z < shoulder.z - 0.4, "still toward the door")
+	var near := Vector3(0.0, 1.2, 1.7)
+	check(np.door_reach(feet, near).is_equal_approx(near), "a door within reach: the hand on it")
+
+
+func test_a_lean_bends_at_the_waist() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(np.LEAN_TILT < 0.1, "the legs stay under the body (tipped %.2f rad from the feet)" % np.LEAN_TILT)
+	# The head about 1.6 m up, 0.6 m above the waist: it comes out about as far as the eye goes.
+	var head: float = 1.6 * sin(np.LEAN_TILT) + 0.6 * sin(np.LEAN_BEND)
+	check(absf(head - FpsMovement.LEAN_OFFSET) < 0.06, "the head out %.2f m, the eye %.2f m" % [head, FpsMovement.LEAN_OFFSET])
