@@ -424,6 +424,14 @@ const GRENADE_IN_HAND := Vector3(-0.035, 0.06, 0.0)
 ## How far the weapon goes down out of the way meanwhile (1: out of view; it went 0.8, nearly gone).
 const GRENADE_DRAW := 0.45
 var _held_grenades := {}
+var _right_rest_t := Transform3D()
+## Syringe or pills (MedView, real_hands): the right fist round it, the fingers wrapping toward
+## MED_FINGERS (eye space); the weapon out of sight meanwhile, the arms held up (MED_DRAW of the way
+## down: all the way, the shoulders went down with it and the hands fell short).
+const MED_FINGERS := Vector3(-0.3, -1.0, 0.2)
+const MED_DRAW := 0.1
+const MED_LEFT_DOWN := Vector3(-0.22, -0.5, -0.3)
+var _med_hid := false
 
 
 ## The left hand for a grenade: `cook` seconds held so far, `throw_left` of Loadout.THROW_RECOVER
@@ -438,6 +446,25 @@ static func grenade_hand(cook: float, throw_left: float) -> Dictionary:
 		# (Out of the hand from the start: the thrown one is in the air already.)
 		return {"weight": 1.0 - smoothstep(0.55, 1.0, t), "at": at, "held": false, "release": smoothstep(0.15, 0.45, t)}
 	return {"weight": 0.0, "at": GRENADE_HOLD, "held": false, "release": 0.0}
+
+
+## The real hands on the syringe or the pills (MedView places them and what they hold).
+func _med_hands(player: NetPlayer) -> void:
+	var mv: MedView = player.med_view if player else null
+	if mv == null or not mv.showing():
+		if _right_rest_t != Transform3D() and _right_target.transform != _right_rest_t:
+			_right_target.transform = _right_rest_t
+		return
+	mv.real_hands = true
+	var me := global_transform.affine_inverse()
+	var eye: Basis = (get_parent() as Node3D).global_basis if get_parent() is Node3D else Basis()
+	var f := mv.fist()
+	var axis := (me.basis * (f["axis"] as Vector3)).normalized()
+	var wrap := me.basis * (eye * MED_FINGERS)
+	var y := (wrap - axis * wrap.dot(axis)).normalized()
+	_right_target.transform = Transform3D(Basis(y.cross(axis), y, axis).orthonormalized(), me * (f["at"] as Vector3))
+	# The left hand down out of the way (the weapon it held is out of sight).
+	_left_target.position = within_reach(transform.affine_inverse() * MED_LEFT_DOWN, true)
 
 
 ## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
@@ -537,9 +564,18 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, GRENADE_DRAW) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * GRENADE_DRAW)
 	# Healing (a bandage, a kit, a syringe, pills): the weapon goes down out of the way, in over a
 	# quarter second and back up over the last quarter (the hands are busy: MedView).
+	var med_away := false
 	if lo.heal_left > 0.0:
 		var heal_total := Loadout.use_time(lo.heal_kind)
-		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
+		var down := clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0)
+		if player.med_view and (lo.heal_kind == "syringe" or lo.heal_kind == "pills"):
+			draw = maxf(draw, minf(down, MED_DRAW))
+			med_away = down > MED_DRAW
+		else:
+			draw = maxf(draw, down)
+	if med_away != _med_hid:
+		_med_hid = med_away
+		_root.visible = not med_away
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
@@ -748,6 +784,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
 	elif _left_rest_kept and push <= 0.0 and gw <= 0.0:
 		_left_target.basis = _left_rest
+	_med_hands(player)
 	place_arms()
 
 	_flash_t -= dt
@@ -1575,6 +1612,7 @@ func _use(slot: int) -> void:
 	_shoulders = k.get("shoulders", SHOULDERS)
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
+	_right_rest_t = _right_target.transform
 	_left_target.transform = Transform3D(k["left"], _fore)
 	_left_rest = k["left"]
 	_left_rest_kept = true

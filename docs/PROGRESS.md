@@ -8907,3 +8907,19 @@ Waiting on the owner:
   fist, bigger than the built one, hid the syringe and the left forearm under it, and at the mouth the
   hand filled the view. Backed out (`tools/med_shot.gd`'s live shots, several tries); the built hands stay
   until a quick preview for MedView lets the places be tuned.
+
+## 2026-11-02 — First person: the syringe and the pills in the real arms
+
+- Second try (the first is noted above). `MedView` now hands what it holds to the viewmodel's real arms
+  (`Viewmodel._med_hands`, `MedView.real_hands`): the built hands (capsules, an olive tube) are hidden,
+  the syringe and the bottle are life size, the right fist closes round them (`MedView.fist`), the
+  weapon goes out of sight while the arms stay up (`MED_DRAW` 0.1: further down the shoulders sank and
+  the hands fell short), and the left hand goes down out of the way.
+- The syringe goes into the thigh (an auto-injector's place) instead of across a left forearm: there the
+  real right arm, bigger than the built one, hid the forearm. Held up and the cap off, down to the thigh
+  at the bottom of the view while it empties, up again empty, away. Pills: held up and shaken, to the
+  mouth, kept lower and further than before (the real fist filled the view).
+- New offline preview `tools/med_preview.gd` (MedView and the arms without a game; `built` for the old
+  hands). Checked in a live game with `--wow-med-shots` (health and energy restored as before, all sounds).
+- Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_med_real_arms_before_after.png` (live: cap off, in, emptying, pills shaken, to the mouth).

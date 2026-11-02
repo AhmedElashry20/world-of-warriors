@@ -85,6 +85,54 @@ func _ready() -> void:
 	_hand.scale = Vector3.ONE * SIZE
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not _syringe.is_ancestor_of(n) and not _pills.is_ancestor_of(n):
+			_built.append(n)
+
+
+## The real arms (the viewmodel's, gloved and sleeved as with the weapon) hold the syringe and the
+## bottle instead of the built ones (capsules and cylinders, another colour): set by the viewmodel.
+## The built hands are hidden and what they hold is life size (REAL_*).
+var real_hands := false:
+	set(on):
+		if on == real_hands:
+			return
+		real_hands = on
+		for n: MeshInstance3D in _built:
+			n.visible = not on
+		_hand.scale = Vector3.ONE if on else Vector3.ONE * SIZE
+		_arm.scale = Vector3.ONE if on else Vector3.ONE * SIZE
+var _built: Array[MeshInstance3D] = []
+## Real hands, syringe (camera space): held up, out of sight in the thigh, and low before and after.
+const REAL_HELD := Vector3(0.11, -0.12, -0.42)
+const REAL_LOW := Vector3(0.3, -0.45, -0.4)
+const REAL_THIGH := Vector3(0.07, -0.24, -0.4)
+## Real hands, pills: held up and then to the mouth, kept lower and further than the built hand
+## (the real fist there filled the view).
+const REAL_PILLS_HELD := Vector3(0.1, -0.08, -0.4)
+const REAL_PILLS_MOUTH := Vector3(0.03, -0.11, -0.3)
+
+
+## Whether the hands are on a syringe or pills now.
+func showing() -> bool:
+	return _hand.visible
+
+
+## The fist (global): where it closes and the line through it from the thumb to the little finger
+## (toward the needle; down the bottle).
+func fist() -> Dictionary:
+	var g := _hand.global_transform
+	if _kind == "syringe":
+		return {"at": g * Vector3(0.0, 0.0, 0.03), "axis": (-g.basis.z).normalized()}
+	return {"at": g * Vector3(0.0, -0.045, 0.0), "axis": (-g.basis.y).normalized()}
+
+
+## Whether the left forearm lies across the view (a syringe), and its hand (global; +x along the fingers).
+func forearm_shown() -> bool:
+	return _arm.visible
+
+
+func forearm_hand() -> Transform3D:
+	return _arm.global_transform.orthonormalized()
 
 
 func _capsule(parent: Node3D, radius: float, height: float, col: Color) -> MeshInstance3D:
@@ -145,7 +193,7 @@ func update_med(kind: String, left: float) -> void:
 		_played.clear()
 	var on := (kind == "syringe" or kind == "pills") and left > 0.0
 	_hand.visible = on
-	_arm.visible = on and kind == "syringe"
+	_arm.visible = on and kind == "syringe" and not real_hands
 	if not on:
 		return
 	var t := Loadout.use_time(kind) - left
@@ -159,6 +207,9 @@ func update_med(kind: String, left: float) -> void:
 
 ## The syringe's moments, in seconds from the start (of `total`).
 func _place_syringe(t: float, total: float) -> void:
+	if real_hands:
+		_place_syringe_real(t, total)
+		return
 	var out := clampf((total - t) / 0.5, 0.0, 1.0)
 	var come := ease(clampf(t / 0.5, 0.0, 1.0), -2.0) * out
 	# The forearm comes up across the bottom of the view and stays.
@@ -197,13 +248,45 @@ func _place_syringe(t: float, total: float) -> void:
 		_hand.position += Vector3(sin(t * 41.0), cos(t * 37.0), 0.0) * 0.0012
 
 
+## The syringe in the real hands, the same moments as _place_syringe: brought up and the cap off,
+## then down into the thigh out of sight (an auto-injector's place; across the forearm, the real right
+## arm hid the left), held there while it empties, and up again empty before it goes.
+func _place_syringe_real(t: float, total: float) -> void:
+	var out := clampf((total - t) / 0.5, 0.0, 1.0)
+	var come := ease(clampf(t / 0.5, 0.0, 1.0), -2.0) * out
+	var held_aim := Vector3(-0.5, 0.45, -0.75).normalized()
+	var down_aim := Vector3(-0.1, -1.0, -0.25).normalized()
+	var pos := REAL_LOW.lerp(REAL_HELD, come)
+	var dir := held_aim
+	_sound("syringe_cap", 0.5, t)
+	GearModel.set_syringe_cap(_syringe, t < 0.55)
+	if t > 1.0:
+		var k := ease(clampf((t - 1.0) / 0.4, 0.0, 1.0), -2.0)
+		pos = pos.lerp(REAL_THIGH, k)
+		dir = held_aim.slerp(down_aim, k)
+	if t > 1.4:
+		_sound("syringe_inject", 1.42, t)
+	var push := clampf((t - 1.6) / 2.4, 0.0, 1.0)
+	GearModel.set_syringe(_syringe, push)
+	if t > 4.1:
+		var k := ease(clampf((t - 4.1) / 0.35, 0.0, 1.0), -2.0)
+		pos = REAL_THIGH.lerp(REAL_HELD, k)
+		dir = down_aim.slerp(held_aim, k)
+	if t > total - 0.5:
+		pos = pos.lerp(REAL_LOW, 1.0 - out)
+	_hand.position = pos
+	_hand.basis = Basis.looking_at(dir, Vector3.UP)
+	if push > 0.0 and push < 1.0:
+		_hand.position += Vector3(sin(t * 41.0), cos(t * 37.0), 0.0) * 0.0012
+
+
 ## The pills' moments, in seconds from the start (of `total`).
 func _place_pills(t: float, total: float) -> void:
 	var out := clampf((total - t) / 0.35, 0.0, 1.0)
 	var come := ease(clampf(t / 0.3, 0.0, 1.0), -2.0) * out
 	var low := Vector3(0.2, -0.46, -0.38)
-	var held := Vector3(0.09, -0.1, -0.36)
-	var mouth := Vector3(0.02, -0.07, -0.22)
+	var held := REAL_PILLS_HELD if real_hands else Vector3(0.09, -0.1, -0.36)
+	var mouth := REAL_PILLS_MOUTH if real_hands else Vector3(0.02, -0.07, -0.22)
 	var pos := low.lerp(held, come)
 	var tilt := 0.0
 	_sound("pills_shake", 0.05, t)
