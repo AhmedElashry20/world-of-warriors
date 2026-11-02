@@ -424,6 +424,14 @@ const GRENADE_IN_HAND := Vector3(-0.035, 0.06, 0.0)
 ## How far the weapon goes down out of the way meanwhile (1: out of view; it went 0.8, nearly gone).
 const GRENADE_DRAW := 0.45
 var _held_grenades := {}
+var _right_rest_t := Transform3D()
+## Syringe or pills (MedView, real_hands): the right fist round it, the fingers wrapping toward
+## MED_FINGERS (eye space); the weapon out of sight meanwhile, the arms held up (MED_DRAW of the way
+## down: all the way, the shoulders went down with it and the hands fell short).
+const MED_FINGERS := Vector3(-0.3, -1.0, 0.2)
+const MED_DRAW := 0.1
+const MED_LEFT_DOWN := Vector3(-0.22, -0.5, -0.3)
+var _med_hid := false
 
 
 ## The left hand for a grenade: `cook` seconds held so far, `throw_left` of Loadout.THROW_RECOVER
@@ -438,6 +446,86 @@ static func grenade_hand(cook: float, throw_left: float) -> Dictionary:
 		# (Out of the hand from the start: the thrown one is in the air already.)
 		return {"weight": 1.0 - smoothstep(0.55, 1.0, t), "at": at, "held": false, "release": smoothstep(0.15, 0.45, t)}
 	return {"weight": 0.0, "at": GRENADE_HOLD, "held": false, "release": 0.0}
+
+
+## A bandage or a first-aid kit (eye space): the left forearm raised in front, to the left, its hand
+## up at BANDAGE_LEFT, the right hand winding a roll of gauze round it at BANDAGE_WRAP (below the
+## hand), BANDAGE_RADIUS out, BANDAGE_TURNS a second. It showed nothing but the weapon going down.
+## (Across the bottom of the view the arms could not reach.)
+const BANDAGE_LEFT := Vector3(-0.2, -0.09, -0.46)
+const BANDAGE_WRAP := Vector3(-0.19, -0.19, -0.45)
+const BANDAGE_RADIUS := 0.055
+const BANDAGE_TURNS := 1.6
+var _roll: Node3D
+
+
+## The arms for a bandage or a kit, `t` seconds into `total`: {"weight", "left", "right"} (eye space).
+static func bandage_hands(t: float, total: float) -> Dictionary:
+	var weight := clampf(minf(t, total - t) / 0.35, 0.0, 1.0)
+	var turn := TAU * BANDAGE_TURNS * t
+	var right := BANDAGE_WRAP + Vector3(cos(turn), 0.0, sin(turn)) * BANDAGE_RADIUS + Vector3(0.04, 0.0, 0.0)
+	return {"weight": weight, "left": BANDAGE_LEFT, "right": right, "turn": turn}
+
+
+func _bandage_hands(player: NetPlayer) -> void:
+	var lo := player.loadout if player else null
+	var on := lo != null and lo.heal_left > 0.0 and (lo.heal_kind == "bandage" or lo.heal_kind == "kit")
+	if _roll == null:
+		_roll = Node3D.new()
+		_right_target.add_child(_roll)
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.032
+		c.bottom_radius = 0.032
+		c.height = 0.065
+		m.mesh = c
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.92, 0.9, 0.85)
+		mat.roughness = 1.0
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_roll.add_child(m)
+		# (In the fist, its axis through the fist from the thumb to the little finger.)
+		m.rotation.x = PI * 0.5
+	_roll.visible = on
+	if not on:
+		return
+	var total := Loadout.use_time(lo.heal_kind)
+	var bh := bandage_hands(total - lo.heal_left, total)
+	var w := ease(float(bh["weight"]), -1.6)
+	if w <= 0.0:
+		return
+	var inv := transform.affine_inverse()
+	var ib := transform.basis.inverse()
+	_left_target.position = _left_target.position.lerp(within_reach(inv * (bh["left"] as Vector3), true), w)
+	_left_target.basis = _left_target.basis.slerp(_hand_basis(ib * Vector3(0.15, 1.0, -0.2), ib * Vector3(0.0, 0.0, 1.0)).orthonormalized(), w)
+	_roll.visible = w > 0.5
+	# The right fist round the roll, its axis along the forearm, turning round it as it winds.
+	var axis := (ib * Vector3(0.0, -1.0, 0.0)).normalized()
+	var turn := float(bh["turn"])
+	var wrap := ib * Vector3(-cos(turn), 0.0, -sin(turn))
+	var y := (wrap - axis * wrap.dot(axis)).normalized()
+	var rb := Basis(y.cross(axis), y, axis).orthonormalized()
+	_right_target.transform = _right_rest_t.interpolate_with(Transform3D(rb, inv * (bh["right"] as Vector3)), w)
+
+
+## The real hands on the syringe or the pills (MedView places them and what they hold).
+func _med_hands(player: NetPlayer) -> void:
+	var mv: MedView = player.med_view if player else null
+	if mv == null or not mv.showing():
+		if _right_rest_t != Transform3D() and _right_target.transform != _right_rest_t:
+			_right_target.transform = _right_rest_t
+		return
+	mv.real_hands = true
+	var me := global_transform.affine_inverse()
+	var eye: Basis = (get_parent() as Node3D).global_basis if get_parent() is Node3D else Basis()
+	var f := mv.fist()
+	var axis := (me.basis * (f["axis"] as Vector3)).normalized()
+	var wrap := me.basis * (eye * MED_FINGERS)
+	var y := (wrap - axis * wrap.dot(axis)).normalized()
+	_right_target.transform = Transform3D(Basis(y.cross(axis), y, axis).orthonormalized(), me * (f["at"] as Vector3))
+	# The left hand down out of the way (the weapon it held is out of sight).
+	_left_target.position = within_reach(transform.affine_inverse() * MED_LEFT_DOWN, true)
 
 
 ## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
@@ -537,9 +625,18 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	draw = maxf(draw, clampf(lo.cook * 5.0, 0.0, GRENADE_DRAW) if lo.cook > 0.0 else ease(lo.throw_left / Loadout.THROW_RECOVER, 0.6) * GRENADE_DRAW)
 	# Healing (a bandage, a kit, a syringe, pills): the weapon goes down out of the way, in over a
 	# quarter second and back up over the last quarter (the hands are busy: MedView).
+	var med_away := false
 	if lo.heal_left > 0.0:
 		var heal_total := Loadout.use_time(lo.heal_kind)
-		draw = maxf(draw, clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0))
+		var down := clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0)
+		if (player.med_view and (lo.heal_kind == "syringe" or lo.heal_kind == "pills")) or lo.heal_kind == "bandage" or lo.heal_kind == "kit":
+			draw = maxf(draw, minf(down, MED_DRAW))
+			med_away = down > MED_DRAW
+		else:
+			draw = maxf(draw, down)
+	if med_away != _med_hid:
+		_med_hid = med_away
+		_root.visible = not med_away
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
@@ -748,6 +845,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
 	elif _left_rest_kept and push <= 0.0 and gw <= 0.0:
 		_left_target.basis = _left_rest
+	_med_hands(player)
+	_bandage_hands(player)
 	place_arms()
 
 	_flash_t -= dt
@@ -1575,6 +1674,7 @@ func _use(slot: int) -> void:
 	_shoulders = k.get("shoulders", SHOULDERS)
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
+	_right_rest_t = _right_target.transform
 	_left_target.transform = Transform3D(k["left"], _fore)
 	_left_rest = k["left"]
 	_left_rest_kept = true

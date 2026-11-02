@@ -137,3 +137,14 @@ func test_a_grenade_is_seen_in_the_hand() -> void:
 	check(not out["held"] and (out["at"] as Vector3).z < cook["at"].z, "thrown: out of the hand, further ahead")
 	var back: Dictionary = vm_s.grenade_hand(0.0, 0.001)
 	check(float(back["weight"]) < 0.05, "and back on the weapon at the end")
+
+
+func test_a_bandage_is_wound_round_the_arm() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	var start: Dictionary = vm_s.bandage_hands(0.0, Loadout.BANDAGE_TIME)
+	check_near(float(start["weight"]), 0.0, "at the start: the hands not yet there")
+	var a: Dictionary = vm_s.bandage_hands(1.0, Loadout.BANDAGE_TIME)
+	var b: Dictionary = vm_s.bandage_hands(1.0 + 0.5 / vm_s.BANDAGE_TURNS, Loadout.BANDAGE_TIME)
+	check(float(a["weight"]) > 0.99, "meanwhile: both hands on it")
+	check((a["right"] as Vector3).distance_to(b["right"]) > vm_s.BANDAGE_RADIUS, "the right hand goes round (half a turn apart)")
+	check_near(float(vm_s.bandage_hands(Loadout.BANDAGE_TIME, Loadout.BANDAGE_TIME)["weight"]), 0.0, "done: back to the weapon")

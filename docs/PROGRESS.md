@@ -8968,3 +8968,40 @@ Waiting on the owner:
   fire_mode 11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each
   0 failed; autoplay touch and keyboard PASS.
   - net: the two voice checks failed in the long run, then 93/0 alone (its car checks pass).
+
+## 2026-11-02 — First person: the syringe and the pills in the real arms
+
+- Second try (the first is noted above). `MedView` now hands what it holds to the viewmodel's real arms
+  (`Viewmodel._med_hands`, `MedView.real_hands`): the built hands (capsules, an olive tube) are hidden,
+  the syringe and the bottle are life size, the right fist closes round them (`MedView.fist`), the
+  weapon goes out of sight while the arms stay up (`MED_DRAW` 0.1: further down the shoulders sank and
+  the hands fell short), and the left hand goes down out of the way.
+- The syringe goes into the thigh (an auto-injector's place) instead of across a left forearm: there the
+  real right arm, bigger than the built one, hid the forearm. Held up and the cap off, down to the thigh
+  at the bottom of the view while it empties, up again empty, away. Pills: held up and shaken, to the
+  mouth, kept lower and further than before (the real fist filled the view).
+- New offline preview `tools/med_preview.gd` (MedView and the arms without a game; `built` for the old
+  hands). Checked in a live game with `--wow-med-shots` (health and energy restored as before, all sounds).
+- Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_med_real_arms_before_after.png` (live: cap off, in, emptying, pills shaken, to the mouth).
+
+## 2026-11-02 — First person: a bandage and a kit wound on with the hands
+
+- A bandage or a first-aid kit showed nothing in first person: the weapon went down out of view and the
+  screen stayed empty for 4–6 s. Now (`Viewmodel.bandage_hands`, the real arms): the weapon out of sight,
+  the left forearm raised in front to the left, the right hand round a roll of gauze winding it round
+  the wrist (1.6 turns a second), in over 0.35 s and back to the weapon at the end.
+- Tried and left out: the forearm across the bottom of the view (the arms could not reach it) and a
+  gauze band growing on the wrist (it did not show where the arm actually was).
+- `tools/med_preview.gd` adds bandage frames.
+- Evidence: unit `253 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_bandage_before_after.png`.
+
+## 2026-11-02 — The first-aid kit seen in a live game
+
+- `tools/med_shot.gd` now takes `med_kit.png` halfway through the kit (in a live host). In the game's
+  view the raised forearm sat in the middle of the view, the fist big and the winding hand behind it;
+  moved left and lower (`BANDAGE_LEFT` (−0.2, −0.09, −0.46), `BANDAGE_WRAP` (−0.19, −0.19, −0.45)): the
+  raised fist and the roll by its wrist show, the winding hand partly under the HUD's weapon bar. The kit
+  still mends the leg and stops the bleeding (`MED after the kit: leg hurt false, bleeding 0.00`).
+- Evidence: unit `253 tests, 0 failed assertions`. Shot `docs/shots/fp_kit_ingame.png`.
