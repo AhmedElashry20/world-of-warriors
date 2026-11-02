@@ -78,7 +78,26 @@ func _run() -> void:
 	_yaw[0] = atan2(-at_kerb.x, -at_kerb.y)
 	_pitch[0] = -0.55
 	await _shot("kerb")
-	# A zebra crossing near the middle, from 12 m up the street, looking back to the junction.
+	# The parked cars nearest the middle, from 5 m off a front corner, and the row from 20 m.
+	var car: Array = []
+	var car_d := INF
+	for cr: Array in city.cars:
+		var d := (cr[0] as Vector2).distance_to(centre)
+		if d < car_d:
+			car_d = d
+			car = cr
+	if not car.is_empty():
+		var cdir: Vector2 = car[1]
+		var cside := cdir.orthogonal()
+		for view: Array in [["car", 5.0, 0.6], ["cars", 20.0, 0.25]]:
+			var from_at := (car[0] as Vector2) + (cdir * 0.9 + cside * float(view[2])).normalized() * float(view[1])
+			me.global_position = Vector3(from_at.x, 0.1, from_at.y)
+			me.velocity = Vector3.ZERO
+			var look_at := (car[0] as Vector2) - from_at
+			_yaw[0] = atan2(-look_at.x, -look_at.y)
+			_pitch[0] = -0.22 if view[0] == "car" else -0.08
+			await _shot(view[0])
+		# A zebra crossing near the middle, from 12 m up the street, looking back to the junction.
 	var cross: Array = []
 	var cross_d := INF
 	for c: Array in city.crossings:

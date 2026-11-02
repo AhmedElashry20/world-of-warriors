@@ -8897,3 +8897,25 @@ Waiting on the owner:
   air from then).
 - Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/fp_grenade_hand_before_after.png` (rifle; cooking; 0.1, 0.25, 0.4 s into the throw).
+
+## 2026-11-02 — Real parked cars; balconies
+
+- **Real cars** (owner: "the cars realistic, their graphics a little higher"): the parked rows use
+  the real sedan and pickup within CAR_DETAIL (45 m), and the light CarModel shapes beyond.
+  - The models are Comrade1280's car pack, CC BY 4.0, about 6 thousand triangles each, brought from
+    origin/assets-models; their credit is in CREDITS.md.
+  - CarModel._model_mesh makes each one mesh, a surface per material with the four wheels in one.
+    The body's texture has a grey copy (*_body_grey.png, paint near white), so each instance's colour
+    paints it as before.
+  - In CAR_CELL 20 m squares: a visibility range is measured to the square's middle, and in 100 m
+    squares a car 5 m off was still drawn as the far shape.
+  - Turned to face as the far shape (with PI it faced the other way and would flip at the switch).
+- **Balconies** (CityMap._balcony): on upper floors under one window in three in Cairo, Amman and
+  Damascus, and one in five in the Gulf towers. Each is a slab 0.9 m out with a low wall round it, in
+  sandy tones. Drawn only.
+- **Before and after:** docs/shots/cars_before_after.png (the same parked car close, and the street
+  from 20 m).
+- **Results:** unit `252 tests, 0 failed assertions`; op 61, net 93, match 36, city 317, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; autoplay
+  touch and keyboard PASS. dom failed in the long run, the load failure found before (town map, no
+  cars there).
