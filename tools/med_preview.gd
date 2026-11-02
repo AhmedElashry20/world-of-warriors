@@ -1,11 +1,13 @@
 extends SceneTree
 ## The syringe and the pills in first person (MedView with the viewmodel's real arms), offline:
 ##   godot --path . --resolution 960x540 --script res://tools/med_preview.gd -- <out_dir> [built]
-## Writes med_syringe_<i>.png at 0.3, 0.8, 1.2, 4.6 s and med_pills_<i>.png at 0.4, 1.2 s.
+## Writes med_syringe_<i>.png at 0.3, 0.8, 1.2, 4.6 s, med_pills_<i>.png at 0.4, 1.2 s and
+## med_bandage_<i>.png at 0.2, 1.0, 1.15, 1.3 s (a turn of the winding).
 ## `built`: MedView's built hands (the look before).
 
 const SYRINGE := [0.3, 0.8, 1.2, 4.6]
 const PILLS := [0.4, 1.2]
+const BANDAGE := [0.2, 1.0, 1.15, 1.3]
 
 
 func _initialize() -> void:
@@ -50,8 +52,8 @@ func _run() -> void:
 	if not args.has("built"):
 		player.med_view = mv
 	await process_frame
-	for kind in ["syringe", "pills"]:
-		var times: Array = SYRINGE if kind == "syringe" else PILLS
+	for kind in ["syringe", "pills", "bandage"]:
+		var times: Array = SYRINGE if kind == "syringe" else (PILLS if kind == "pills" else BANDAGE)
 		var total := Loadout.use_time(kind)
 		for i in times.size():
 			player.loadout.heal_kind = kind

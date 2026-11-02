@@ -448,6 +448,67 @@ static func grenade_hand(cook: float, throw_left: float) -> Dictionary:
 	return {"weight": 0.0, "at": GRENADE_HOLD, "held": false, "release": 0.0}
 
 
+## A bandage or a first-aid kit (eye space): the left forearm raised in front, to the left, its hand
+## up at BANDAGE_LEFT, the right hand winding a roll of gauze round it at BANDAGE_WRAP (below the
+## hand), BANDAGE_RADIUS out, BANDAGE_TURNS a second. It showed nothing but the weapon going down.
+## (Across the bottom of the view the arms could not reach.)
+const BANDAGE_LEFT := Vector3(-0.12, -0.04, -0.42)
+const BANDAGE_WRAP := Vector3(-0.115, -0.15, -0.42)
+const BANDAGE_RADIUS := 0.055
+const BANDAGE_TURNS := 1.6
+var _roll: Node3D
+
+
+## The arms for a bandage or a kit, `t` seconds into `total`: {"weight", "left", "right"} (eye space).
+static func bandage_hands(t: float, total: float) -> Dictionary:
+	var weight := clampf(minf(t, total - t) / 0.35, 0.0, 1.0)
+	var turn := TAU * BANDAGE_TURNS * t
+	var right := BANDAGE_WRAP + Vector3(cos(turn), 0.0, sin(turn)) * BANDAGE_RADIUS + Vector3(0.04, 0.0, 0.0)
+	return {"weight": weight, "left": BANDAGE_LEFT, "right": right, "turn": turn}
+
+
+func _bandage_hands(player: NetPlayer) -> void:
+	var lo := player.loadout if player else null
+	var on := lo != null and lo.heal_left > 0.0 and (lo.heal_kind == "bandage" or lo.heal_kind == "kit")
+	if _roll == null:
+		_roll = Node3D.new()
+		_right_target.add_child(_roll)
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.032
+		c.bottom_radius = 0.032
+		c.height = 0.065
+		m.mesh = c
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.92, 0.9, 0.85)
+		mat.roughness = 1.0
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_roll.add_child(m)
+		# (In the fist, its axis through the fist from the thumb to the little finger.)
+		m.rotation.x = PI * 0.5
+	_roll.visible = on
+	if not on:
+		return
+	var total := Loadout.use_time(lo.heal_kind)
+	var bh := bandage_hands(total - lo.heal_left, total)
+	var w := ease(float(bh["weight"]), -1.6)
+	if w <= 0.0:
+		return
+	var inv := transform.affine_inverse()
+	var ib := transform.basis.inverse()
+	_left_target.position = _left_target.position.lerp(within_reach(inv * (bh["left"] as Vector3), true), w)
+	_left_target.basis = _left_target.basis.slerp(_hand_basis(ib * Vector3(0.15, 1.0, -0.2), ib * Vector3(0.0, 0.0, 1.0)).orthonormalized(), w)
+	_roll.visible = w > 0.5
+	# The right fist round the roll, its axis along the forearm, turning round it as it winds.
+	var axis := (ib * Vector3(0.0, -1.0, 0.0)).normalized()
+	var turn := float(bh["turn"])
+	var wrap := ib * Vector3(-cos(turn), 0.0, -sin(turn))
+	var y := (wrap - axis * wrap.dot(axis)).normalized()
+	var rb := Basis(y.cross(axis), y, axis).orthonormalized()
+	_right_target.transform = _right_rest_t.interpolate_with(Transform3D(rb, inv * (bh["right"] as Vector3)), w)
+
+
 ## The real hands on the syringe or the pills (MedView places them and what they hold).
 func _med_hands(player: NetPlayer) -> void:
 	var mv: MedView = player.med_view if player else null
@@ -568,7 +629,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if lo.heal_left > 0.0:
 		var heal_total := Loadout.use_time(lo.heal_kind)
 		var down := clampf(minf(heal_total - lo.heal_left, lo.heal_left) * 4.0, 0.0, 1.0)
-		if player.med_view and (lo.heal_kind == "syringe" or lo.heal_kind == "pills"):
+		if (player.med_view and (lo.heal_kind == "syringe" or lo.heal_kind == "pills")) or lo.heal_kind == "bandage" or lo.heal_kind == "kit":
 			draw = maxf(draw, minf(down, MED_DRAW))
 			med_away = down > MED_DRAW
 		else:
@@ -785,6 +846,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	elif _left_rest_kept and push <= 0.0 and gw <= 0.0:
 		_left_target.basis = _left_rest
 	_med_hands(player)
+	_bandage_hands(player)
 	place_arms()
 
 	_flash_t -= dt

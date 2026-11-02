@@ -8945,3 +8945,15 @@ Waiting on the owner:
   hands). Checked in a live game with `--wow-med-shots` (health and energy restored as before, all sounds).
 - Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/fp_med_real_arms_before_after.png` (live: cap off, in, emptying, pills shaken, to the mouth).
+
+## 2026-11-02 — First person: a bandage and a kit wound on with the hands
+
+- A bandage or a first-aid kit showed nothing in first person: the weapon went down out of view and the
+  screen stayed empty for 4–6 s. Now (`Viewmodel.bandage_hands`, the real arms): the weapon out of sight,
+  the left forearm raised in front to the left, the right hand round a roll of gauze winding it round
+  the wrist (1.6 turns a second), in over 0.35 s and back to the weapon at the end.
+- Tried and left out: the forearm across the bottom of the view (the arms could not reach it) and a
+  gauze band growing on the wrist (it did not show where the arm actually was).
+- `tools/med_preview.gd` adds bandage frames.
+- Evidence: unit `253 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_bandage_before_after.png`.
