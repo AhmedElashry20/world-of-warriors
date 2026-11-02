@@ -8690,3 +8690,21 @@ Waiting on the owner:
 - Not done: the first-person lean (the eye moves 0.35 m and rolls) was left as it is.
 - Evidence: unit `248 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_lean_before_after.png` (from behind and the front; left, upright, right).
+
+## 2026-11-02 — Shops on modern ground floors; air conditioners on the walls
+
+- **Shopfronts** (CityMap._shopfront, gulf_modern districts: Olaya, Abu Dhabi, Jeddah Al-Hamra;
+  blocks of three floors or more, walls on the street).
+  - Ground floors get glass fronts in SHOP_BAY 4.2 m bays, the wall between them standing for the
+    frames, with a sign band above in the shop's colour (seven colours, by place).
+  - The door's bay is left to the door. Before, the ground floor was the same window grid as the
+    floors above.
+- **Split air conditioners** (CityMap._ac_unit, styles gulf_modern, gulf, cairene): an off-white
+  outdoor unit with a darker grille under about one upper-floor window in three.
+- **Before and after:** docs/shots/shopfronts_before_after.png (Olaya's two dense street views).
+- **dom check:** the player held at the spawn every step now has its velocity zeroed as well (falls
+  hurt: the story and net checks needed the same). dom failed in the last three long runs and never
+  alone. Alone it passes 7/0, 3 runs of 3; whether this was the cause shows in the next long run.
+- **Results:** unit `248 tests, 0 failed assertions`; op 61, net 93, match 36, city 295, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; dom as
+  above; autoplay touch and keyboard PASS.

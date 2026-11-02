@@ -1779,7 +1779,13 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		if _in_building(mid + out * 1.2):
 			continue
 		var count := floori((edge - 1.0) / float(w[3]))
+		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
+		var shops := style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2
+		if shops:
+			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door)
 		for f in floors:
+			if shops and f == 0:
+				continue
 			var y0: float = f * floor_h + float(w[2])
 			if y0 + float(w[1]) > h - 0.3:
 				break
@@ -1816,6 +1822,10 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				# A split air conditioner's outdoor unit under about one window in three (Gulf and
+				# Cairo walls are dotted with them).
+				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
+					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
@@ -1834,6 +1844,46 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					st.set_normal(Vector3(out.x, 0, out.y))
 					st.add_vertex(v)
 			_najdi_wood(st, a, dir, out, edge, h, floors, floor_h, kind)
+
+
+## Ground-floor shops on a modern block's walls on the street: glass fronts in bays SHOP_BAY wide (the
+## wall between them stands for the frames), from the pavement to under a sign band in the shop's
+## colour; the bay where the door is left to the door. (The owner, Nov 1: "develop the buildings";
+## Olaya's ground floors were the same window grid as the floors above.)
+const SHOP_BAY := 4.2
+const SHOP_GLASS := Color(0.12, 0.17, 0.2)
+const SHOP_COLOURS := [Color(0.62, 0.12, 0.1), Color(0.1, 0.32, 0.55), Color(0.12, 0.42, 0.24), Color(0.85, 0.62, 0.12),
+	Color(0.92, 0.9, 0.86), Color(0.3, 0.16, 0.42), Color(0.08, 0.08, 0.09)]
+func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float, with_door: bool) -> void:
+	var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
+	var glass_top := minf(2.9, floor_h - 0.75)
+	for k in bays:
+		var t := (k + 0.5) / bays * edge
+		if with_door and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4:
+			continue
+		var at := a + dir * t
+		var width := edge / bays - 0.35
+		_opening(st, at, dir, out, width, 0.12, glass_top - 0.12, SHOP_GLASS)
+		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), SHOP_COLOURS.size())
+		_opening(st, at, dir, out, width, glass_top + 0.18, 0.6, SHOP_COLOURS[hb])
+
+
+## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
+## depth), off-white, its fan grille darker on the right of its face.
+const AC_STYLES := ["gulf_modern", "gulf", "cairene"]
+const AC_SIZE := Vector3(0.85, 0.58, 0.28)
+const AC_BODY := Color(0.86, 0.86, 0.83)
+const AC_GRILLE := Color(0.42, 0.43, 0.43)
+func _ac_unit(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var c := Vector3(at.x, y + AC_SIZE.y * 0.5, at.y) + o3 * (0.03 + AC_SIZE.z * 0.5)
+	_face(st, c + o3 * AC_SIZE.z * 0.5, o3, Vector3.UP, AC_SIZE.x * 0.5, AC_SIZE.y * 0.5, AC_BODY)
+	_face(st, c + o3 * (AC_SIZE.z * 0.5 + 0.004) + d3 * AC_SIZE.x * 0.14, o3, Vector3.UP, AC_SIZE.x * 0.24, AC_SIZE.y * 0.36, AC_GRILLE)
+	_face(st, c + Vector3.UP * AC_SIZE.y * 0.5, Vector3.UP, o3, AC_SIZE.x * 0.5, AC_SIZE.z * 0.5, AC_BODY)
+	_face(st, c - Vector3.UP * AC_SIZE.y * 0.5, Vector3.DOWN, o3, AC_SIZE.x * 0.5, AC_SIZE.z * 0.5, AC_BODY.darkened(0.2))
+	for side: float in [-1.0, 1.0]:
+		_face(st, c + d3 * side * AC_SIZE.x * 0.5, d3 * side, Vector3.UP, AC_SIZE.z * 0.5, AC_SIZE.y * 0.5, AC_BODY.darkened(0.1))
 
 
 ## Najdi wall wood: the ends of the roof (and floor) beams standing out in a row under the roof

@@ -55,6 +55,9 @@ func _run() -> void:
 	var foe_team := 1 - team
 	var foe_took := await _wait_until(func() -> bool:
 		me.global_position = server._team_spawn(team)
+		# (Held there each step: its speed down would otherwise grow to a lethal landing, since
+		# falls hurt, as the story and net checks found.)
+		me.velocity = Vector3.ZERO
 		for i in 3:
 			if int(server.dom.flags[i][2]) == foe_team and int(start_owners[i]) != foe_team:
 				return true
