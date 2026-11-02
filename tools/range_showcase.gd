@@ -2,7 +2,7 @@ extends Node
 ## Fixed camera views of the range for before/after comparisons, plus a Medium frame-rate check.
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
-## Saves overview, cover, player_still, player_close, player_hit, player_walk, weapon_hip, weapon_ads, cases_ground, pistol_draw,
+## Saves overview, cover, player_still, player_close, player_hit, player_walk, weapon_hip, weapon_ads, lean_fp, lean_tp, cases_ground, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
 ## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, dust_land, dust_cloud, door_open, door_shut, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
@@ -112,7 +112,17 @@ func _run() -> void:
 	bot["buttons"] = NetInput.AIM
 	await _wait(1.0)
 	await _shot("weapon_ads")
+	# Leaning out to the right, aimed: from the eye, then from behind (third person).
+	bot["buttons"] = NetInput.AIM | NetInput.LEAN_RIGHT
+	await _wait(0.8)
+	await _shot("lean_fp")
+	bot["buttons"] = NetInput.LEAN_RIGHT
+	r.local_player.set_third_person(true)
+	await _wait(1.0)
+	await _shot("lean_tp")
+	r.local_player.set_third_person(false)
 	bot["buttons"] = 0
+	await _wait(0.6)
 	# Spent cases on the ground after a burst, looking down to the right.
 	var yaw_cases: float = bot["yaw"]
 	var pitch_cases: float = bot["pitch"]

@@ -8831,3 +8831,10 @@ Waiting on the owner:
 - **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   autoplay touch and keyboard PASS. A clean long run.
+
+## 2026-11-02 — The lean in a game run (host + client)
+
+- The range showcase now leans out to the right after the aimed shots: `lean_fp` aimed through the sight
+  (the view rolled), `lean_tp` from the third-person camera (the chest over to the right at the waist,
+  the hips upright). Seen in a run of host and client over ENet; all shots taken.
+- Shot `docs/shots/lean_ingame.png` (first person; third person cropped to the body).
