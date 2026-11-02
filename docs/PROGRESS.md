@@ -8957,3 +8957,12 @@ Waiting on the owner:
 - `tools/med_preview.gd` adds bandage frames.
 - Evidence: unit `253 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/fp_bandage_before_after.png`.
+
+## 2026-11-02 — The first-aid kit seen in a live game
+
+- `tools/med_shot.gd` now takes `med_kit.png` halfway through the kit (in a live host). In the game's
+  view the raised forearm sat in the middle of the view, the fist big and the winding hand behind it;
+  moved left and lower (`BANDAGE_LEFT` (−0.2, −0.09, −0.46), `BANDAGE_WRAP` (−0.19, −0.19, −0.45)): the
+  raised fist and the roll by its wrist show, the winding hand partly under the HUD's weapon bar. The kit
+  still mends the leg and stops the bleeding (`MED after the kit: leg hurt false, bleeding 0.00`).
+- Evidence: unit `253 tests, 0 failed assertions`. Shot `docs/shots/fp_kit_ingame.png`.

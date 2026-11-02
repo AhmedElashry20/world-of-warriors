@@ -5,7 +5,7 @@ extends Node
 ## within reach, the view tipped down, the nearby list showing each with its picture and level.
 ## med_syringe_*.png: the syringe in first person (cap off, needle in, plunger pushed);
 ## med_pills_*.png: the pills (shaken, tipped to the mouth). Prints the health and energy after.
-## med_leg.png: a hurt leg's and a bleeding's notes; then a first-aid kit used, and whether it
+## med_leg.png: a hurt leg's and a bleeding's notes; then a first-aid kit used (med_kit.png midway), and whether it
 ## mended the leg and stopped the bleeding.
 
 
@@ -102,8 +102,13 @@ func _run() -> void:
 		await get_tree().physics_frame
 	buttons[0] = 0
 	print("MED the leg: healing with %s" % me.loadout.heal_kind)
+	var kit_shot := false
 	while me.loadout.heal_left > 0.0:
 		await get_tree().process_frame
+		# Midway: the gauze wound round the raised forearm (Viewmodel.bandage_hands).
+		if not kit_shot and me.loadout.heal_left < Loadout.use_time(me.loadout.heal_kind) * 0.5:
+			kit_shot = true
+			await _shot(dir.path_join("med_kit.png"))
 	for i in 10:
 		await get_tree().physics_frame
 	print("MED after the kit: leg hurt %s, bleeding %.2f, kits %d" % [me.leg_wound, me.bleed_rate, me.loadout.kits])

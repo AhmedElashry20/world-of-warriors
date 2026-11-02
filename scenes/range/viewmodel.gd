@@ -452,8 +452,8 @@ static func grenade_hand(cook: float, throw_left: float) -> Dictionary:
 ## up at BANDAGE_LEFT, the right hand winding a roll of gauze round it at BANDAGE_WRAP (below the
 ## hand), BANDAGE_RADIUS out, BANDAGE_TURNS a second. It showed nothing but the weapon going down.
 ## (Across the bottom of the view the arms could not reach.)
-const BANDAGE_LEFT := Vector3(-0.12, -0.04, -0.42)
-const BANDAGE_WRAP := Vector3(-0.115, -0.15, -0.42)
+const BANDAGE_LEFT := Vector3(-0.2, -0.09, -0.46)
+const BANDAGE_WRAP := Vector3(-0.19, -0.19, -0.45)
 const BANDAGE_RADIUS := 0.055
 const BANDAGE_TURNS := 1.6
 var _roll: Node3D
