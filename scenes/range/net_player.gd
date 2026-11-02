@@ -395,7 +395,13 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	if in_vehicle != 0:
 		# In a car: the server moves the body with it (Range._tick_vehicles).
 		velocity = Vector3.ZERO
+		# At a technical's gun: it is in the hands, and fires (Loadout.mounted).
+		if at_mounted_gun():
+			loadout.mounted = (vehicle_node as Vehicle).gun
+			return loadout.step(input, dt, 0.0, true, false, cfg.run_speed, peer_id * 1000003 + input.seq)
+		loadout.mounted = null
 		return {"shots": []}
+	loadout.mounted = null
 	if in_plane:
 		global_position += velocity * dt
 		if input.has(NetInput.JUMP):
@@ -612,6 +618,12 @@ func _vault_step(dt: float) -> void:
 		global_position = vault_to
 		# Carry on forward a little, as you would off a vault.
 		velocity = Basis(Vector3.UP, yaw) * Vector3.FORWARD * 1.5
+
+
+## Whether this player stands at a technical's gun.
+func at_mounted_gun() -> bool:
+	var car := vehicle_node as Vehicle
+	return in_vehicle != 0 and car != null and car.gun != null and seat == car.gunner_seat()
 
 
 func stance() -> int:
@@ -992,7 +1004,11 @@ func _process(dt: float) -> void:
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
-	if riding:
+	if riding and at_mounted_gun():
+		# Standing at a technical's gun, turned with the aim.
+		_visual.rotation = Vector3(0.0, yaw, 0.0)
+		_visual.position = _smooth
+	elif riding:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
 		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
 		_visual.position = _smooth + Vector3(0.0, -SEAT_DROP, 0.0)
@@ -1004,7 +1020,7 @@ func _process(dt: float) -> void:
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := ProneDrop.kneel(prone_view) if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
-		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding else "")
+		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
 			_soldier.set_empty_handed(freefall or chute or in_plane, chute)
 		_soldier.set_weapon(loadout.held_index())
@@ -1078,8 +1094,14 @@ func _process(dt: float) -> void:
 			_vm_holder.scale = Vector3(k, k, 1.0)
 		if _tpp > 0.0:
 			_place_tpp_camera()
+		# At a technical's gun: behind the gunner's head along the aim, a little up and right, so
+		# the shots (from the eyes, along the aim) go where the cross is.
+		if at_mounted_gun():
+			var aim_b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.35, 0.6))
+			camera.global_position = eye_position() + aim_b * Vector3(0.8, 0.75, 2.6)
+			camera.global_basis = aim_b
 		# Driving: behind and above the car, turned by the look (as PUBG's car camera).
-		if in_vehicle != 0 and vehicle_node:
+		elif in_vehicle != 0 and vehicle_node:
 			var round_car := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.6, 0.3) - 0.22)
 			camera.global_position = vehicle_node.global_position + Vector3.UP * 1.4 + round_car * Vector3(0.0, 0.0, 6.5)
 			camera.look_at(vehicle_node.global_position + Vector3.UP * 1.2)

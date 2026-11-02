@@ -30,6 +30,26 @@ const HIT_SPEED := 4.0
 const HIT_DAMAGE := 6.5
 const HIT_EVERY := 1.0
 
+## A car, or a pickup with a gun in its bed (a "technical": the owner, Nov 2, four in every match,
+## three with a heavy machine gun, one with rockets).
+enum Kind { CAR, TECHNICAL_MG, TECHNICAL_ROCKETS }
+const TECH_HALF_LENGTH := 2.6
+const TECH_HALF_WIDTH := 1.0
+const TECH_HEIGHT := 1.85
+## A technical's seats: the driver, the passenger, the gunner standing in the bed behind the gun,
+## and one more in the bed.
+const TECH_SEATS := [Vector3(-0.45, 0.62, -0.25), Vector3(0.45, 0.62, -0.25), Vector3(0.0, 0.98, 1.75), Vector3(0.55, 0.98, 2.3)]
+const GUNNER_SEAT := 2
+## Where the gun turns (in the car's space): on its post over the bed, behind the cab.
+const GUN_PIVOT := Vector3(0.0, 2.05, 1.05)
+const MG_DATA := "res://data/vehicles/dshk.tres"
+const ROCKETS_DATA := "res://data/vehicles/rockets.tres"
+
+var kind := Kind.CAR
+## The gun in a technical's bed (null in a car): whoever stands at it holds it (Loadout.mounted).
+var gun: WeaponSim
+## Clients: the gun's look, turned to its gunner's aim.
+var _gun_pivot: Node3D
 var id := 0
 var yaw := 0.0
 var speed := 0.0
@@ -55,18 +75,28 @@ func _ready() -> void:
 	collision_mask = 0
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(HALF_WIDTH * 2.0, HEIGHT, HALF_LENGTH * 2.0)
+	box.size = Vector3(half_width() * 2.0, height(), half_length() * 2.0)
 	col.shape = box
-	col.position.y = HEIGHT * 0.5 + 0.1
+	col.position.y = height() * 0.5 + 0.1
+	if is_technical():
+		# The cab only (the bed is open: its gunner stands in it).
+		box.size = Vector3(half_width() * 2.0, 1.15, half_length() * 2.0)
+		col.position.y = 1.15 * 0.5 + 0.1
+		gun = WeaponSim.new(load(ROCKETS_DATA if kind == Kind.TECHNICAL_ROCKETS else MG_DATA))
 	add_child(col)
 	# (Metal: a bullet clinks off it with sparks.)
 	set_meta("surface", 4)
 
 
-## The car's look: CarModel's sedan in `paint`.
+## The car's look: CarModel's real sedan in `paint`; a technical, the real pickup with its gun.
 func dress(paint: Color) -> void:
-	# (Clear glass: the driver and passengers are seen inside.)
-	CarModel.build(self, paint, true)
+	if is_technical():
+		CarModel.build_real(self, paint, true)
+		_gun_pivot = GunMount.build(self, GUN_PIVOT, kind == Kind.TECHNICAL_ROCKETS)
+	else:
+		# The real sedan (the owner, Nov 2: "the cars realistic"), its glass clear: the driver and
+		# passengers are seen inside.
+		CarModel.build_real(self, paint)
 	var wav := (load(ENGINE) as AudioStreamWAV).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
@@ -115,7 +145,7 @@ func step(throttle: float, steer: float, dt: float) -> void:
 	if absf(speed) > 0.01:
 		var ahead := fwd * signf(speed)
 		var from := global_position + Vector3.UP * 0.7
-		var q := PhysicsRayQueryParameters3D.create(from, from + ahead * (HALF_LENGTH + absf(speed) * dt + 0.3), 1)
+		var q := PhysicsRayQueryParameters3D.create(from, from + ahead * (half_length() + absf(speed) * dt + 0.3), 1)
 		q.exclude = [get_rid()]
 		if not space.intersect_ray(q).is_empty():
 			speed = 0.0
@@ -135,11 +165,36 @@ func ground_at(at: Vector3, fallback: float) -> float:
 ## Whether a body standing at `at` is in the car's way (its box, a little grown).
 func in_way(at: Vector3) -> bool:
 	var local := global_transform.affine_inverse() * at
-	return absf(local.x) < HALF_WIDTH + 0.35 and absf(local.z) < HALF_LENGTH + 0.35 and local.y > -0.5 and local.y < HEIGHT + 0.5
+	return absf(local.x) < half_width() + 0.35 and absf(local.z) < half_length() + 0.35 and local.y > -0.5 and local.y < height() + 0.5
+
+
+func is_technical() -> bool:
+	return kind != Kind.CAR
+
+
+func half_length() -> float:
+	return TECH_HALF_LENGTH if is_technical() else HALF_LENGTH
+
+
+func half_width() -> float:
+	return TECH_HALF_WIDTH if is_technical() else HALF_WIDTH
+
+
+func height() -> float:
+	return TECH_HEIGHT if is_technical() else HEIGHT
+
+
+func seat_spots() -> Array:
+	return TECH_SEATS if is_technical() else SEATS
+
+
+## The seat at the gun (-1: none).
+func gunner_seat() -> int:
+	return GUNNER_SEAT if is_technical() else -1
 
 
 func seat_position(seat := 0) -> Vector3:
-	return global_transform * (SEATS[seat] as Vector3)
+	return global_transform * (seat_spots()[seat] as Vector3)
 
 
 ## The first free seat (the driver's first), -1 when full.
@@ -159,9 +214,9 @@ func exit_position() -> Vector3:
 	return global_transform * EXIT
 
 
-## [id, position, yaw, speed, seats] for clients.
+## [id, position, yaw, speed, seats, kind] for clients.
 func to_array() -> Array:
-	return [id, global_position, yaw, speed, seats.duplicate()]
+	return [id, global_position, yaw, speed, seats.duplicate(), kind]
 
 
 ## Client: the server's state; the car eases there (see _process).
@@ -175,7 +230,22 @@ func set_state(a: Array) -> void:
 		_has_target = true
 
 
+## Clients: the gun turned to `aim_yaw` and `aim_pitch` (its gunner's), level along the car with
+## nobody at it.
+func aim_gun(aim_yaw: float, aim_pitch: float) -> void:
+	if _gun_pivot:
+		_gun_pivot.global_basis = Basis(Vector3.UP, aim_yaw) * Basis(Vector3.RIGHT, clampf(aim_pitch, -0.35, 0.6))
+
+
 func _process(dt: float) -> void:
+	if _gun_pivot:
+		# Turned to its gunner's aim (players are the range's, this car's parent).
+		var everyone: Variant = get_parent().get("players")
+		var gunner: Node3D = (everyone as Dictionary).get(seats[GUNNER_SEAT]) if everyone is Dictionary else null
+		if gunner and gunner.get("alive"):
+			aim_gun(float(gunner.get("yaw")), float(gunner.get("pitch")))
+		else:
+			aim_gun(yaw, 0.0)
 	if _engine:
 		var on := driver != 0 or absf(speed) > 0.3
 		if on and not _engine.playing:

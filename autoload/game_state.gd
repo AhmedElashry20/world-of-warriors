@@ -198,6 +198,10 @@ func _ready() -> void:
 			var metal: Node = load("res://tools/metal_check.gd").new()
 			metal.name = "MetalCheck"
 			add_child.call_deferred(metal)
+		if cli.has("technical-shots"):
+			var tech_shot: Node = load("res://tools/technical_shot.gd").new()
+			tech_shot.name = "TechnicalShot"
+			add_child.call_deferred(tech_shot)
 		if cli.has("sidewalk-shots"):
 			var walk_shot: Node = load("res://tools/sidewalk_shot.gd").new()
 			walk_shot.name = "SidewalkShot"

@@ -85,6 +85,30 @@ static func _model_mesh(scene_path: String, grey_path: String) -> ArrayMesh:
 	return mesh
 
 
+## The drivable car's look: the real sedan (as sedan_model) in `paint`, its glass clear enough to
+## see the driver and passengers.
+static func build_real(parent: Node3D, paint: Color, pickup := false) -> Node3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = pickup_model() if pickup else sedan_model()
+	parent.add_child(mi)
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+		if m == null:
+			continue
+		if m.resource_name.begins_with("Body"):
+			var own := m.duplicate() as BaseMaterial3D
+			own.vertex_color_use_as_albedo = false
+			own.albedo_color = paint
+			mi.set_surface_override_material(i, own)
+		elif m.resource_name.begins_with("Glass"):
+			var glass := m.duplicate() as BaseMaterial3D
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.albedo_color = Color(0.1, 0.13, 0.15, 0.38)
+			glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mi.set_surface_override_material(i, glass)
+	return mi
+
+
 static var _parked: ArrayMesh
 static var _parked_pickup: ArrayMesh
 ## The pickup as one mesh for the parked rows, painted by each instance's colour.

@@ -8930,6 +8930,45 @@ Waiting on the owner:
   hand filled the view. Backed out (`tools/med_shot.gd`'s live shots, several tries); the built hands stay
   until a quick preview for MedView lets the places be tuned.
 
+## 2026-11-02 — Technicals: four armed pickups every match; the drivable car is the real sedan
+
+- **The owner:** "four four-wheel drives with a machine gun in every game, not fixed, changing every
+  game, that we can ride and fight with; one of them with rockets instead of the machine gun".
+- **Placed** (Range._technical_spots): four technicals at street points drawn at random every match.
+  They stand 35 m apart and 25 m from both teams' starts; on the range they go round its open
+  ground. Three have the heavy machine gun, any one of them the rockets.
+- **The vehicle** (Vehicle.Kind TECHNICAL_MG / TECHNICAL_ROCKETS):
+  - the real pickup in sand, white, olive or rust;
+  - four seats: driver, passenger, the gunner standing in the bed behind the gun, one more in the
+    bed;
+  - a collision only round the cab, the bed open.
+  - Its kind rides in its network array (index 5).
+  - GunMount builds the gun on a post: a DShK-style machine gun (barrel with fins and flash hider,
+    receiver, spade grips, ammunition box) or a 3 x 3 rocket pod. It turns to its gunner's aim on
+    every client.
+- **The gunner** holds the mounted gun instead of their own (Loadout.mounted: no switching,
+  healing or grenades there).
+  - NetPlayer.simulate and the server's input step fire it like any weapon; the server judges the
+    hits.
+  - The camera sits behind the gun along the aim. The body stands in the bed, turned with the aim.
+  - data/vehicles/dshk.tres: 42 damage, 600 a minute, a 50-round belt, steady on its mount.
+  - data/vehicles/rockets.tres: nine rockets, one every 0.6 s, 7 s to reload. A rocket flies 75 m/s
+    with a little drop and bursts as a grenade does (_blast) on a wall, the ground or a body.
+- **Measured** (tools/technical_shot.gd, Olaya, an enemy held in place):
+  - at the machine gun, 15 rounds in 1.5 s took an enemy 32 m off from 100 to 0 (with the first
+    recoil, 1 hit in 15: made steadier);
+  - one rocket took an enemy 40 m off from 100 to 0.
+- **The drivable car** is now the real sedan (CarModel.build_real) in its paint, the glass clear:
+  docs/shots/drivable_car_before_after.png.
+- **Pictures:** docs/shots/technicals.png (the machine-gun one, the rocket one, at the gun, a rocket
+  fired).
+- **Not yet:** the weapon bar still shows the rifle at the gun (hud_weapon_bar.gd is the other
+  Claude's); bots do not take the technicals.
+- **Results:** unit `255 tests, 0 failed assertions` (test_technicals: 3); op 61, match 36, city 317,
+  fire_mode 11, bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each
+  0 failed; autoplay touch and keyboard PASS.
+  - net: the two voice checks failed in the long run, then 93/0 alone (its car checks pass).
+
 ## 2026-11-02 — First person: the syringe and the pills in the real arms
 
 - Second try (the first is noted above). `MedView` now hands what it holds to the viewmodel's real arms

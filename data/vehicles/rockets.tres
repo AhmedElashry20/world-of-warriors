@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://core/net/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rockets"
+name_key = "weapon.rockets"
+damage = 0.0
+max_range = 400.0
+automatic = true
+rounds_per_minute = 100.0
+magazine = 9
+reserve = 100000
+reload_time = 7.0
+reload_empty_time = 7.0
+ads_time = 0.25
+ads_move_factor = 1.0
+sprint_out_time = 0.0
+equip_time = 0.4
+spread_hip = 0.8
+spread_ads = 0.4
+spread_move = 0.0
+spread_air = 0.0
+spread_crouch_factor = 1.0
+spread_per_shot = 0.0
+spread_max_bloom = 0.0
+spread_recovery = 5.0
+recoil_up = 0.6
+recoil_side = 0.3
+recoil_side_bias = 0.0
+recoil_ads_factor = 1.0
+recoil_recovery = 4.0
+ads_fov_factor = 0.85
+sound_pitch = 0.5
+kick_back = 0.0
+kick_rot = 0.0
+camera_punch = 1.2

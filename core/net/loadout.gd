@@ -107,6 +107,9 @@ var cook_smoke := false
 var cook := 0.0
 ## Seconds until the throwing arm is back on the weapon.
 var throw_left := 0.0
+## A gun mounted on a vehicle the player stands at (a technical's machine gun or rockets): in the
+## hands instead of their own while there (Vehicle.gun; null: their own).
+var mounted: WeaponSim = null
 
 
 func _init(datas: Array = []) -> void:
@@ -117,6 +120,8 @@ func _init(datas: Array = []) -> void:
 
 
 func current() -> WeaponSim:
+	if mounted:
+		return mounted
 	return weapons[held_index()]
 
 
@@ -273,6 +278,11 @@ func refill() -> void:
 ## As WeaponSim.step, plus "switched": true on the tick the weapon changes and "throw": the
 ## seconds the grenade cooked, on the tick one leaves the hand; "pin": true when one is pulled.
 func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: bool, run_speed: float, seed_base: int) -> Dictionary:
+	if mounted:
+		# At a mounted gun: only it, steady (no switching, healing or grenades).
+		var out_m := mounted.step(input, dt, 0.0, true, false, run_speed, seed_base)
+		out_m["switched"] = false
+		return out_m
 	var asked := 1 if input.has(NetInput.SECONDARY) and weapons.size() > 1 else (2 if input.has(NetInput.WEAPON2) and primary2 >= 0 else 0)
 	# The weapon changes when the player changes what they ask for, not every tick it differs: a
 	# gun picked up is put in the hands by the server (take), and the client's request only catches
