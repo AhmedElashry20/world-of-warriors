@@ -356,6 +356,8 @@ func _run() -> void:
 	var back_hp := [-1.0]
 	var revived := await _wait_until(func() -> bool:
 		helper.global_position = fallen.global_position - Vector3(0.8, 0, 0)
+		# (Held there each step: its speed down would grow to a lethal landing, since falls hurt.)
+		helper.velocity = Vector3.ZERO
 		if not fallen.knocked and back_hp[0] < 0.0:
 			back_hp[0] = fallen.hp
 		return not fallen.knocked, server.REVIVE_TIME + 6.0)

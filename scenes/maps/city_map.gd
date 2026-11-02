@@ -3118,6 +3118,7 @@ var roof_tanks: Array = []
 
 func _roof_props() -> void:
 	roof_tanks.clear()
+	stair_rooms.clear()
 	var style := String(data.get("style", ""))
 	if style in ["najdi", "hijazi"]:
 		return
@@ -3158,22 +3159,40 @@ func _roof_props() -> void:
 		c /= poly.size()
 		if not area.has_point(c):
 			continue
+		# (Not on a footprint another one covers: the maps have a few buildings twice, a little
+		# apart, the other's roof over this one's.)
+		if _under_another(c, b):
+			continue
 		var foot := absf(_area(poly))
 		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
 		# A quarter of the roofs have none; bigger roofs more (up to four).
-		if hh % 4 == 0 or foot < 30.0:
+		if foot < 30.0:
 			continue
 		var want := clampi(int(foot / 140.0) + 1, 1, 4)
 		var placed: Array[Vector2] = []
 		var reach := sqrt(foot) * 0.45
-		for k in want * 6:
-			if placed.size() >= want:
+		# Blocks of three floors or more: the stair's room on the roof, by the longest wall.
+		if int(b["levels"]) >= 3 and foot >= 60.0:
+			var room := _stair_room_spot(poly, heads, b)
+			if not room.is_empty():
+				_stair_room(st, faces, room[0], room[1], h)
+				placed.append(room[0])
+				placed.append(room[0] + (room[1] as Vector2) * 1.2)
+				placed.append(room[0] - (room[1] as Vector2) * 1.2)
+				# (And in front of its door.)
+				var al: Vector2 = room[1]
+				placed.append((room[0] as Vector2) + Vector2(-al.y, al.x) * (STAIR_ROOM.z * 0.5 + 0.9))
+		# (A quarter of the roofs have no tank.)
+		var tanks_here := 0 if hh % 4 == 0 else want
+		var start := placed.size()
+		for k in tanks_here * 6:
+			if placed.size() - start >= tanks_here:
 				break
 			var ang := float(posmod(hh * 7 + k * 131, 360)) * PI / 180.0
 			var rad := reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
 			var at := c + Vector2.from_angle(ang) * rad
 			# (Not where another building's footprint overlaps this roof: under its upper floors.)
-			if not _well_inside(at, poly, 1.4) or _in_other_building(at, poly):
+			if not _well_inside(at, poly, 1.4) or _under_another(at, b):
 				continue
 			var clear := true
 			for p0 in placed:
@@ -3203,10 +3222,102 @@ func _roof_props() -> void:
 		trimesh.backface_collision = true
 		shape.shape = trimesh
 		body.add_child(shape)
-	if st and not roof_tanks.is_empty():
+	if st and not (roof_tanks.is_empty() and stair_rooms.is_empty()):
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
+
+
+## The stair's room on a roof: STAIR_ROOM (along, across, high), its long side by the roof's longest
+## wall, a door facing into the roof. [centre, along] or [] when it does not fit clear of the parapet
+## and of `keep_clear`.
+const STAIR_ROOM := Vector3(3.2, 2.6, 2.5)
+## Rooms set on roofs (for the tests): [centre on the roof (Vector3), along (Vector2)].
+var stair_rooms: Array = []
+func _stair_room_spot(poly: PackedVector2Array, keep_clear: Array, own: Dictionary) -> Array:
+	var n := poly.size()
+	var longest := 0
+	var longest_len := 0.0
+	for i in n:
+		var len_i := poly[i].distance_to(poly[(i + 1) % n])
+		if len_i > longest_len:
+			longest_len = len_i
+			longest = i
+	if longest_len < STAIR_ROOM.x + 1.5:
+		return []
+	var a := poly[longest]
+	var along := (poly[(longest + 1) % n] - a) / longest_len
+	var inward := Vector2(-along.y, along.x)
+	if not Geometry2D.is_point_in_polygon(a + along * longest_len * 0.5 + inward * 1.0, poly):
+		# (From the far end, so `inward` stays (-along.y, along.x), as _stair_room and the tests
+		# take it: turned alone, the door faced the wall.)
+		a = poly[(longest + 1) % n]
+		along = -along
+		inward = -inward
+	for f: float in [0.3, 0.7, 0.5]:
+		var c := a + along * longest_len * f + inward * (STAIR_ROOM.z * 0.5 + 0.9)
+		var ok := true
+		for corner: Vector2 in [c + along * STAIR_ROOM.x * 0.5 + inward * STAIR_ROOM.z * 0.5, c - along * STAIR_ROOM.x * 0.5 + inward * STAIR_ROOM.z * 0.5,
+				c + along * STAIR_ROOM.x * 0.5 - inward * STAIR_ROOM.z * 0.5, c - along * STAIR_ROOM.x * 0.5 - inward * STAIR_ROOM.z * 0.5]:
+			if not _well_inside(corner, poly, 0.6) or _under_another(corner, own):
+				ok = false
+		for q: Vector2 in keep_clear:
+			if q.distance_to(c) < 3.5:
+				ok = false
+		# Room to stand at its door, on this roof.
+		var door := c + inward * (STAIR_ROOM.z * 0.5 + 0.6)
+		if not _well_inside(door, poly, 0.6) or _under_another(door, own):
+			ok = false
+		if ok and not _under_another(c, own):
+			return [c, along]
+	return []
+
+
+## The stair's room: plastered walls, a flat roof slab, a metal door on the side facing into the roof
+## (away from the wall it stands by); a box into `faces`.
+func _stair_room(st: SurfaceTool, faces: PackedVector3Array, c: Vector2, along: Vector2, y: float) -> void:
+	stair_rooms.append([Vector3(c.x, y, c.y), along])
+	var inward := Vector2(-along.y, along.x)
+	var hx := STAIR_ROOM.x * 0.5
+	var hz := STAIR_ROOM.z * 0.5
+	var top := y + STAIR_ROOM.y
+	var q := [c - along * hx - inward * hz, c + along * hx - inward * hz, c + along * hx + inward * hz, c - along * hx + inward * hz]
+	for i in 4:
+		var a2: Vector2 = q[i]
+		var b2: Vector2 = q[(i + 1) % 4]
+		faces.append_array(PackedVector3Array([Vector3(a2.x, y, a2.y), Vector3(b2.x, y, b2.y), Vector3(b2.x, top, b2.y), Vector3(a2.x, y, a2.y), Vector3(b2.x, top, b2.y), Vector3(a2.x, top, a2.y)]))
+	faces.append_array(PackedVector3Array([Vector3(q[0].x, top, q[0].y), Vector3(q[1].x, top, q[1].y), Vector3(q[2].x, top, q[2].y),
+		Vector3(q[0].x, top, q[0].y), Vector3(q[2].x, top, q[2].y), Vector3(q[3].x, top, q[3].y)]))
+	if st == null:
+		return
+	var wall := _building_tint(c) * Color(0.86, 0.82, 0.74)
+	wall.a = 1.0
+	var mid_y := y + STAIR_ROOM.y * 0.5
+	var c3 := Vector3(c.x, mid_y, c.y)
+	var al3 := Vector3(along.x, 0.0, along.y)
+	var in3 := Vector3(inward.x, 0.0, inward.y)
+	_face(st, c3 + in3 * hz, in3, Vector3.UP, hx, STAIR_ROOM.y * 0.5, wall)
+	_face(st, c3 - in3 * hz, -in3, Vector3.UP, hx, STAIR_ROOM.y * 0.5, wall.darkened(0.08))
+	_face(st, c3 + al3 * hx, al3, Vector3.UP, hz, STAIR_ROOM.y * 0.5, wall.darkened(0.04))
+	_face(st, c3 - al3 * hx, -al3, Vector3.UP, hz, STAIR_ROOM.y * 0.5, wall.darkened(0.04))
+	# The slab, a little wider than the walls.
+	_face(st, Vector3(c.x, top + 0.12, c.y), Vector3.UP, al3, hz + 0.12, hx + 0.12, wall.lightened(0.05))
+	for side: Array in [[in3, hz + 0.12, hx + 0.12], [-in3, hz + 0.12, hx + 0.12], [al3, hx + 0.12, hz + 0.12], [-al3, hx + 0.12, hz + 0.12]]:
+		var nrm: Vector3 = side[0]
+		_face(st, Vector3(c.x, top + 0.06, c.y) + nrm * float(side[1]), nrm, Vector3.UP, float(side[2]), 0.06, wall.darkened(0.12))
+	# The door, into the roof.
+	_face(st, Vector3(c.x, y + 1.05, c.y) + in3 * (hz + 0.02), in3, Vector3.UP, 0.48, 1.05, Color(0.24, 0.27, 0.28))
+
+
+## Whether a building other than `own` (its record in the data, told apart by identity: some are
+## mapped twice, corner for corner, the other's roof a little over this one's) holds `p`.
+func _under_another(p: Vector2, own: Dictionary) -> bool:
+	for e: Array in _near(p):
+		if is_same(e[2], own):
+			continue
+		if (e[0] as Rect2).grow(0.5).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
 
 
 ## Whether `p` is inside `poly`, at least `margin` from every wall.
@@ -4831,7 +4942,8 @@ func _near(p: Vector2) -> Array:
 			var box := Rect2(poly[0], Vector2.ZERO)
 			for q in poly:
 				box = box.expand(q)
-			var e := [box, poly]
+			# (The building itself last: told apart by identity, as the twice-mapped ones are alike.)
+			var e := [box, poly, b]
 			_boxes.append(e)
 			var g := box.grow(1.0)
 			for gx in range(floori(g.position.x / GRID), floori(g.end.x / GRID) + 1):
