@@ -461,6 +461,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
 		_aim_pivot.rotation.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
+		# Leaning: the rifle goes over with the chest, about the waist, and cants with it.
+		if absf(side_bend) > 0.001:
+			var waist := _aim_pivot.position - Vector3(0.0, SIDE_BELOW, 0.0)
+			_aim_pivot.position = waist + Basis(Vector3.FORWARD, side_bend) * (_aim_pivot.position - waist)
+			_aim_pivot.rotation.z -= side_bend
 
 
 ## Port arms at a sprint: from what speed it comes in fully (m/s), the rifle's turn (pitch: muzzle
@@ -482,6 +487,10 @@ var _twist_mod: TurnTwist
 const BEND_SHARE := 0.4
 const BEND_MAX := 0.45
 const BEND_BELOW := 0.25
+## Leaning (NetPlayer: LEAN_TILT of the body from the feet, LEAN_BEND at the waist): the chest's
+## sideways bend (radians, + to the right), and how far below the rifle the waist it bends at is (m).
+var side_bend := 0.0
+const SIDE_BELOW := 0.42
 var bend_with_look := true
 var _bend := 0.0
 ## The head: HEAD_SHARE of the look's pitch on top of the spine's, and aimed (raised), the cheek down
@@ -535,7 +544,7 @@ func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx():
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx():
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
@@ -543,6 +552,7 @@ func _apply_twist() -> void:
 	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST
 	_twist_mod.head_yaw = _blade
 	_twist_mod.bend = _bend
+	_twist_mod.side = side_bend
 	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD
 	_twist_mod.head_roll = _head.y
 

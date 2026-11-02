@@ -988,9 +988,10 @@ func _process(dt: float) -> void:
 			_feet_turning = false
 	if _soldier:
 		_soldier.twist = wrapf(_yaw_seen - _leg_yaw, -PI, PI)
+		_soldier.side_bend = _lean_seen * LEAN_BEND * (1.0 - lie)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
-	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * 0.21)
+	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
 	if riding:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
 		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
@@ -1182,6 +1183,11 @@ func _camera_feel(dt: float) -> Dictionary:
 ## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
 ## at once, held, and back to the weapon by DOOR_PUSH_TIME.
 const DOOR_PUSH_TIME := 0.55
+## Leaning, seen from outside: the body tips LEAN_TILT rad from the feet and the chest bends LEAN_BEND
+## rad more at the waist, the head coming out about as far as the eye does (FpsMovement.LEAN_OFFSET).
+## It all tipped 0.21 rad from the feet, stiff, the feet coming off the ground on one side.
+const LEAN_TILT := 0.07
+const LEAN_BEND := 0.4
 ## Where the hand goes for a door at `spot` from a body standing at `feet`: toward it from the left
 ## shoulder, but no further than an arm's length (pushed from a step away, the hand went for the door
 ## itself and the arm, stretched past its length, stayed by the body).

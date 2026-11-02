@@ -8655,3 +8655,17 @@ Waiting on the owner:
   (`BLOOD_EXIT_SIZE`, `BLOOD_CLOUD_SIZE`), other surfaces left as they looked.
 - Evidence: unit `247 tests, 0 failed assertions`; net `93 checks, 0 failed`.
   Shot `docs/shots/blood_mist_before_after.png` (side view, 0.04 / 0.12 / 0.3 s after the hit).
+
+## 2026-11-02 — Third person: leaning round a corner bends at the waist
+
+- Seen from outside, a lean (Q/E) tipped the whole body 0.21 rad from the feet, stiff like a post,
+  the far foot coming off the ground (`tools/lean_preview.gd before`). Now the body tips only
+  `NetPlayer.LEAN_TILT` 0.07 rad and the chest bends sideways at the waist `LEAN_BEND` 0.4 rad
+  (`TurnTwist.side`, over the three spine bones); the rifle goes over with the chest about the waist and
+  cants with it (`SoldierModel.side_bend`, `SIDE_BELOW`). The head comes out about as far as before and
+  as the eye does (`FpsMovement.LEAN_OFFSET` 0.35 m; checked by a unit test from the numbers).
+  Lying down the roll is as it was.
+- The hitbox is unchanged (server side, `Hitscan.hit_pose`); this is presentation only.
+- Not done: the first-person lean (the eye moves 0.35 m and rolls) was left as it is.
+- Evidence: unit `248 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_lean_before_after.png` (from behind and the front; left, upright, right).
