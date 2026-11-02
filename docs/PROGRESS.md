@@ -8773,3 +8773,16 @@ Waiting on the owner:
   - net: the two voice checks ("B hears A", "B plays A's voice") failed in the long run and in 1
     run of 2 alone; the other run 93/0. They are among the checks known to fail under load; the
     signs do not touch voice.
+
+## 2026-11-02 — Edge lines and lane lines on the city roads
+
+- **What** (CityMap._lane_lines, the fighting area, drawn only):
+  - a solid white edge line EDGE_IN 0.35 m inside each kerb on asphalt streets 7 m wide or more;
+  - dashed lane lines halfway out from the middle on streets 14 m or more (the centre's dashes are
+    _streets');
+  - left out where another street crosses.
+- **Before and after:** docs/shots/lane_lines_before_after.png (Olaya: the street by a zebra
+  crossing, and by the kerb).
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS. A clean long run: no load failures this time.

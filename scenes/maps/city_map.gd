@@ -206,6 +206,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	_sidewalks()
 	_crossings()
 	_roof_props()
+	if not server_only:
+		_lane_lines()
 	_street_props()
 	_parked_cars()
 	_clutter()
@@ -3252,6 +3254,73 @@ func _dish(st: SurfaceTool, at: Vector2, y: float) -> void:
 		var p := c + (u * cos(a0) + v * sin(a0)) * 0.45
 		var q := c + (u * cos(a1) + v * sin(a1)) * 0.45
 		_tri(st, c - n * 0.08, p, q, Color(0.88, 0.88, 0.86))
+
+
+## Road lines on the asphalt streets in the fighting area (painted on, drawn only): a solid white
+## edge line EDGE_IN inside each kerb on streets LINED_WIDE or wider, and on streets LANES_WIDE or
+## wider dashed lane lines halfway out from the middle (the centre's dashes are _streets'). In
+## LINE_PIECE lengths, left out where another street crosses.
+const EDGE_IN := 0.35
+const LINE_W := 0.12
+const LINED_WIDE := 7.0
+const LANES_WIDE := 14.0
+const LINE_PIECE := 2.0
+## Pieces of line painted (for the tests).
+var lane_pieces := 0
+
+
+func _lane_lines() -> void:
+	_index_streets()
+	lane_pieces = 0
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.88, 0.88, 0.84)
+	paint.roughness = 0.7
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	var k := -1
+	for e: Array in _street_segs:
+		k += 1
+		var s: Dictionary = data["streets"][e[3]]
+		var half: float = e[2]
+		if not _asphalt(s) or half * 2.0 < LINED_WIDE or String(s["kind"]).ends_with("_link"):
+			continue
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		if not area.has_point((a + b) * 0.5):
+			continue
+		var d := a.distance_to(b)
+		var dir := (b - a) / d
+		var across := dir.orthogonal()
+		var offsets: Array = [[half - EDGE_IN, false], [-(half - EDGE_IN), false]]
+		if half * 2.0 >= LANES_WIDE:
+			offsets.append([half * 0.5, true])
+			offsets.append([-half * 0.5, true])
+		for o: Array in offsets:
+			var off: float = o[0]
+			var dashed: bool = o[1]
+			var t := 0.5
+			while t < d - 0.5:
+				var t1 := minf(t + (3.0 if dashed else LINE_PIECE), d - 0.5)
+				var mid := a + dir * ((t + t1) * 0.5) + across * off
+				if not _on_street(mid, k) and not _in_building(mid):
+					var p0 := a + dir * t + across * (off - LINE_W * 0.5)
+					var p1 := p0 + across * LINE_W
+					var p3 := a + dir * t1 + across * (off - LINE_W * 0.5)
+					var p2 := p3 + across * LINE_W
+					# (Wound as the zebra crossing's bars, which face up.)
+					for q: Vector2 in [p0, p2, p3, p0, p1, p2]:
+						st.set_normal(Vector3.UP)
+						st.add_vertex(Vector3(q.x, 0.038, q.y))
+					lane_pieces += 1
+				t = t1 + (3.0 if dashed else 0.0)
+	if lane_pieces == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 ## A quad turned to face `want`. (_quad's triangles show their front where (p1 - p0) x (p3 - p0)
