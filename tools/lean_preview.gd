@@ -2,7 +2,7 @@ extends SceneTree
 ## Another player leaning left, upright and right, seen from behind (as from a corner he is
 ## leaning out of) and from the front:
 ##   godot --path . --resolution 1200x600 --script res://tools/lean_preview.gd -- <out_dir> [before]
-## `before`: tipped 0.21 rad from the feet, as it was. Writes lean_back.png and lean_front.png.
+## `before`: tipped 0.21 rad from the feet, as it was. `crouch`: crouched; `pistol`: with the pistol. Writes lean_back.png and lean_front.png.
 
 const LEANS := [-1.0, 0.0, 1.0]
 
@@ -41,6 +41,8 @@ func _run() -> void:
 		holder.position = Vector3((i - 1) * 1.3, 0, 0)
 		var m: Node3D = load("res://scenes/range/soldier_model.gd").new()
 		holder.add_child(m)
+		if args.has("pistol"):
+			m.set_weapon(1)
 		models.append([holder, m])
 	var cam := Camera3D.new()
 	world.add_child(cam)
@@ -56,7 +58,7 @@ func _run() -> void:
 				var m: Node3D = models[i][1]
 				holder.rotation = Vector3(0.0, 0.0, -lean * (0.21 if before else np.LEAN_TILT))
 				m.side_bend = 0.0 if before else lean * np.LEAN_BEND
-				m.animate(0.0, 0.0, 0.0, 0.0, 1.0)
+				m.animate(0.0, 1.0 if args.has("crouch") else 0.0, 0.0, 0.0, 1.0)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out.path_join("lean_%s.png" % view))

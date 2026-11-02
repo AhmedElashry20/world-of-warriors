@@ -8711,3 +8711,10 @@ Waiting on the owner:
 - `tools/blood_preview.gd` takes a second argument `sand|concrete|metal`.
 - Evidence: unit `249 tests, 0 failed assertions`; net `93 checks, 0 failed`.
   Shot `docs/shots/impact_puff_sizes_before_after.png` (side view, 0.04 and 0.12 s after the hit).
+
+## 2026-11-02 — Checked: the waist lean crouched and with the pistol
+
+- `tools/lean_preview.gd` takes `crouch` and `pistol`. Crouched, the hunched chest bends over to the
+  side and the weapon goes with it; with the pistol both hands stay on it and it goes over with the
+  head. Nothing changed.
+- Shot `docs/shots/tp_lean_crouch_pistol.png` (left: crouched; right: pistol; from behind and the front).
