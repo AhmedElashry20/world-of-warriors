@@ -214,6 +214,23 @@ func _run() -> void:
 			else:
 				print("  note  %s: no open room under the stair's top" % name)
 			climber.queue_free()
+		# Pavements: none inside a building or on another street, and where a ray comes down on the
+		# middle of one it stands CURB_H up (walked on, over its ramps).
+		var walks: Array = c.sidewalk_pieces
+		var walk_bad := 0
+		var on_walk := 0
+		for wp: Array in walks:
+			var wa: Vector2 = wp[0]
+			var wb: Vector2 = wp[1]
+			var wout: Vector2 = wp[2]
+			var wmid: Vector2 = (wa + wb) * 0.5 + wout * (float(wp[3]) + float(wp[4]) * 0.5)
+			if c._in_building(wmid):
+				walk_bad += 1
+			if on_walk < 20:
+				var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(wmid.x, 1.0, wmid.y), Vector3(wmid.x, -1.0, wmid.y)))
+				if not down.is_empty() and absf((down["position"] as Vector3).y - c.CURB_H) < 0.01:
+					on_walk += 1
+		check(walk_bad == 0 and (walks.is_empty() or on_walk == mini(20, walks.size())), "%s: %d pieces of pavement, none in a building (%d), the first %d stood on at %.2f m" % [name, walks.size(), walk_bad, on_walk, c.CURB_H])
 		# A flight up to the roof: a player starting on its first step, on the upper floor, ends on
 		# the roof.
 		if not (c.roof_stairs as Array).is_empty():

@@ -8568,3 +8568,31 @@ Waiting on the owner:
   its weight.
 - Evidence: unit `241 tests, 0 failed assertions`. Trace before: 0.00 cm throughout; after: −0.75 cm
   at once, back to 0 by the 13th frame (60 fps). Chart `docs/shots/fp_draw_settle.png`.
+
+## 2026-11-02 — Pavements and kerbs along the city streets
+
+- **What** (CityMap._sidewalks; the owner: "develop the buildings, roads and districts"): pavements
+  along the asphalt streets, not motorways or trunk roads.
+  - A kerb CURB_H 0.14 m high and a paved walk up to SIDEWALK_W 2 m wide, narrower (1.5, 1 m)
+    where a building stands closer.
+  - None where another street crosses or a building stands at the kerb.
+  - Primary and secondary streets' kerbs are painted black and yellow by the metre, as in Riyadh;
+    the others are grey concrete.
+  - Walked on over a 0.3 m ramp on each side; the collision is on the server too.
+- **Only in the fighting area**, plus 40 m past its barriers, drawn in CHUNK squares. Over the whole
+  of Olaya it was 368 thousand triangles; now it is 32 thousand. The kerb material is double-sided
+  (its thin faces were culled).
+- **City check, each district:** none of its pieces in a building, and a ray onto the middle of the
+  first 20 stands at 0.14 m.
+  - Pieces: riyadh 610, jeddah 122, dubai 356, abudhabi 2452, riyadh_olaya 2037, jeddah_hamra 2525,
+    cairo_downtown 943, amman 341, deira 228.
+  - Old Cairo and old Damascus have none: their streets are paved lanes, not asphalt.
+- **Walk check** (tools/sidewalk_shot.gd, Olaya): a player walking from the road across the pavement
+  rises to 0.14 m and comes down beyond it.
+- **Before and after:** docs/shots/sidewalks_before_after.png (the same place with the old builder,
+  `--wow-sidewalk-at`): before, the asphalt ran into the sand; after, a painted kerb and a pavement.
+- **Results:** unit `245 tests, 0 failed assertions`; op 61, net 93, match 36, city 284, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed.
+  - dom failed once ("the enemy bots take a flag", on the town map, no pavements there), then
+    passed 7/0 in 3 runs of 3.
+  - autoplay touch and keyboard PASS.
