@@ -1,7 +1,7 @@
 extends SceneTree
 ## A soldier aiming down, level and up, seen from the side, as another player sees him (for how
 ## the body bends with the look):
-##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close] [pistol] [shotgun] [pump] [kick] [hit] [draw=<0..1>]
+##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close] [pistol] [shotgun] [pump] [kick] [hit] [draw=<0..1>] [crouch]
 ## `nobend`: the spine and head stay upright (the look before); `low`: at the low ready instead of
 ## aimed; `close`: the head and shoulders, three-quarters from the front (for the cheek on the stock).
 ## Prints the spine's bend and the muzzle's height for each.
@@ -63,7 +63,7 @@ func _run() -> void:
 	var shots: Array[Image] = []
 	for p: float in PITCHES:
 		for f in 40:
-			model.animate(0.0, 0.0, p, 0.0, 0.0 if args.has("low") else 1.0)
+			model.animate(0.0, 1.0 if args.has("crouch") else 0.0, p, 0.0, 0.0 if args.has("low") else 1.0)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())

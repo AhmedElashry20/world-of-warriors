@@ -8596,3 +8596,34 @@ Waiting on the owner:
   - dom failed once ("the enemy bots take a flag", on the town map, no pavements there), then
     passed 7/0 in 3 runs of 3.
   - autoplay touch and keyboard PASS.
+
+## 2026-11-02 — Third person: crouched and aimed standing still, back straighter
+
+- Checked the crouched aim standing still (`aim_pitch_preview.gd` gained `crouch`): the crouch idle clip
+  hunches the back over as much as the crouch walk does, and the head went down under the rifle, the
+  face hidden. The aimed crouch straightening (`CROUCH_UPRIGHT`, `CROUCH_HEAD_UP`) now applies crouched
+  whether moving or still (it was only from a walking pace up).
+- Evidence: unit `241 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/crouch_aim_still_before_after.png`.
+
+## 2026-11-02 — Third person: a body standing still breathes; crouched reload and heal checked
+
+- Checked crouched reload and heal (`action_preview.gd reload crouch`, `heal crouch`): the hands go to
+  the lowered pouch and chest and the rifle down and back. In the crouched heal the stock shows above the
+  shoulder at the back; left for now.
+- Standing still, the weapon in the hands did not move at all (`gait_preview.gd` at 0 m/s: the rifle's
+  height the same to the millimetre in every frame, low or aimed). Now it breathes with the chest
+  (`SoldierModel.idle_breath`): ±5 mm up and down and 0.012 rad at the muzzle, 15 breaths a minute, with
+  a slower drift across; half that aimed; each body on its own phase; gone as the steps take over.
+  Measured in the preview: the rifle's height 1.172–1.177 m over 0.6 s.
+- Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Chart `docs/shots/tp_idle_breath.png` (from the formula).
+
+## 2026-11-02 — Third person: the rifle let down for a crouched heal stays in front
+
+- The weapon is let down muzzle first (−1.2 rad) for a heal, a syringe or pills; crouched, the hunched
+  back tipped it further, and its stock stood up behind the shoulder. Now crouched it goes down less
+  far (`LET_DOWN_CROUCHED` −0.65 rad, by how crouched), in front of the body; standing and the climb
+  are unchanged.
+- Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/crouch_heal_rifle_before_after.png`.

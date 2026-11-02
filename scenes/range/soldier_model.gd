@@ -382,11 +382,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_head = head_turn(pitch, ease(raised, -1.8) if long_gun else 0.0, lying_now or not bend_with_look or not armed)
 	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
 	_blade = (BLADE if long_gun else 0.0) * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
-	# Crouch-walking aimed: the crouch walk's clip hunches the back right over, and with the rifle
+	# Crouched aimed (still or walking): the crouch clips hunch the back right over, and with the rifle
 	# held level the head went down under it, the eyes on the ground. A rifleman's crouched walk keeps
 	# the back straighter and the head up behind the sight.
 	if bend_with_look and armed and not lying_now:
-		var hunch := crouch * smoothstep(0.15, 0.6, speed) * _raised_seen
+		var hunch := crouch * _raised_seen
 		_bend += CROUCH_UPRIGHT * hunch
 		_head.x += CROUCH_HEAD_UP * hunch
 	_apply_twist()
@@ -446,6 +446,12 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.y += PORT_ROT.y * k
 			_aim_pivot.position += PORT_OFFSET * k
 		_aim_pivot.rotation.x += kick_rot
+		# Standing still: breathing (gone as the steps take over).
+		var still := (1.0 - smoothstep(0.1, 0.6, speed)) * (0.0 if lying else 1.0)
+		if still > 0.0:
+			var br := idle_breath(Time.get_ticks_msec() / 1000.0, _breath_phase, _raised_seen) * still
+			_aim_pivot.position += Vector3(br.z, br.x, 0.0)
+			_aim_pivot.rotation.x += br.y
 		# Just switched weapons: the new one comes up from the side (a long gun) or the hip
 		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
 		if draw > 0.0:
@@ -578,6 +584,8 @@ func set_action(action: String, amount: float) -> void:
 	_arm_amount = clampf(amount, 0.0, 1.0) if action != "" else 0.0
 
 
+## The weapon let down for a heal, crouched: its muzzle this far down (radians; -1.2 standing).
+const LET_DOWN_CROUCHED := -0.65
 ## Hand places of each move, in the model's space (facing -Z, feet at the origin).
 const ACTION_HANDS := {
 	"cook": [Vector3(0.24, 1.72, 0.24), Vector3()],
@@ -639,7 +647,10 @@ func _apply_action() -> void:
 		return
 	var hands: Array = ACTION_HANDS[_arm]
 	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills":
-		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, -1.2, _arm_amount)
+		# Let down muzzle first; crouched, less far (the hunched back tipped it until its stock stood up
+		# behind the shoulder).
+		var down := -1.2 if _arm == "climb" else lerpf(-1.2, LET_DOWN_CROUCHED, clampf(_crouch_seen, 0.0, 1.0))
+		_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, down, _arm_amount)
 	var placed := action_hands(_arm, _crouch_seen)
 	var right: Vector3 = placed[0]
 	var left: Vector3 = placed[1]
@@ -674,6 +685,24 @@ var _shell_down := 0.0
 ## it fired with nothing moving at all.
 var kick_back := 0.0
 var kick_rot := 0.0
+## Standing still, the weapon breathes with the chest (it hung in the air dead still, a statue):
+## up and down BREATH_RISE m and its muzzle BREATH_PITCH rad at BREATH_RATE breaths a second, with a
+## slower drift across, half of it when aimed; each body on its own phase.
+const BREATH_RATE := 0.25
+const BREATH_RISE := 0.005
+const BREATH_PITCH := 0.012
+const BREATH_DRIFT := 0.004
+var _breath_phase := randf() * TAU
+
+
+## The breath's (rise m, pitch rad, drift m) at `t` seconds on `phase`, `aimed` 0..1.
+static func idle_breath(t: float, phase: float, aimed: float) -> Vector3:
+	var k := lerpf(1.0, 0.5, clampf(aimed, 0.0, 1.0))
+	var b := sin(t * TAU * BREATH_RATE + phase)
+	var d := sin(t * TAU * BREATH_RATE * 0.37 + phase * 1.7)
+	return Vector3(b * BREATH_RISE, b * BREATH_PITCH, d * BREATH_DRIFT) * k
+
+
 ## Switching weapons: 1 the moment the switch starts, 0 once the new one is up (set by the body).
 var draw := 0.0
 const DRAW_DIP := 1.0
