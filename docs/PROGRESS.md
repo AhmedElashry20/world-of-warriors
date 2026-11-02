@@ -8641,3 +8641,17 @@ Waiting on the owner:
 - Preview `tools/door_preview.gd`.
 - Evidence: unit `247 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/door_push_hand.png` (first person before/during, third person before/during).
+
+## 2026-11-02 — A round through a body: a blood mist out of the far side
+
+- A hit on a body showed a few small hard-edged red squares on the near side only, gone at once
+  (`tools/blood_preview.gd`, before). Now (`RangeFx.impact`, `Surface.FLESH`, presentation only):
+  a small spray back toward the shooter, a wider spray of droplets out of the far side along the round,
+  slowed by the air, and a faint red cloud hanging behind the body for about half a second.
+- Every impact puff is now a soft round blot instead of a square (sand, concrete and sparks too; same
+  sizes and colours otherwise).
+- Found: a particle's scale never reached these billboarded quads on this renderer (every puff drew at
+  the quad's 0.08 m whatever its size setting); the blood sizes are set on the quad itself
+  (`BLOOD_EXIT_SIZE`, `BLOOD_CLOUD_SIZE`), other surfaces left as they looked.
+- Evidence: unit `247 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Shot `docs/shots/blood_mist_before_after.png` (side view, 0.04 / 0.12 / 0.3 s after the hit).

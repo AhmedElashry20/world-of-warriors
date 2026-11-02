@@ -168,12 +168,14 @@ func _ready() -> void:
 		p.explosiveness = 1.0
 		p.local_coords = false
 		var pm := QuadMesh.new()
-		pm.size = Vector2(0.08, 0.08)
+		pm.size = Vector2(PUFF_SIZE, PUFF_SIZE)
 		var pmat := StandardMaterial3D.new()
 		pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		pmat.vertex_color_use_as_albedo = true
+		# A soft round blot, not a hard square (the hits were little coloured tiles).
+		pmat.albedo_texture = _puff_texture()
 		pm.material = pmat
 		p.mesh = pm
 		add_child(p)
@@ -360,7 +362,35 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 			_setup_puff(p, 12, 0.5, Color(0.7, 0.68, 0.64, 0.8), 2.0, 5.0, 1.2)
 			play_3d("impact_concrete_%d" % (randi() % 2 + 1), at, -4.0)
 		Surface.FLESH:
-			_setup_puff(p, 10, 0.35, Color(0.45, 0.04, 0.03, 0.9), 0.8, 2.2, 1.0)
+			# Back out of the wound toward the shooter: a small quick spray.
+			_setup_puff(p, 12, 0.4, BLOOD_FRONT, 0.6, 1.8, 1.1)
+			p.spread = 50.0
+			p.gravity = Vector3(0, -3.0, 0)
+			# And through: the bigger mist out of the far side, along the round, hanging a moment
+			# (the hit read as a few red specks on the near side only).
+			var exit := _puffs[_puff_i]
+			_puff_i = (_puff_i + 1) % _puffs.size()
+			exit.global_position = at - normal * 0.12
+			exit.direction = -normal
+			exit.spread = 22.0
+			_setup_puff(exit, 28, 0.6, BLOOD_EXIT, 1.4, 3.6, 2.0)
+			exit.gravity = Vector3(0, -2.5, 0)
+			exit.damping_min = 3.0
+			exit.damping_max = 5.0
+			(exit.mesh as QuadMesh).size = Vector2.ONE * BLOOD_EXIT_SIZE
+			_emit(exit)
+			# A faint cloud left hanging behind the body where the round came out.
+			var cloud := _puffs[_puff_i]
+			_puff_i = (_puff_i + 1) % _puffs.size()
+			cloud.global_position = at - normal * 0.2
+			cloud.direction = -normal
+			cloud.spread = 30.0
+			_setup_puff(cloud, 6, 0.55, BLOOD_CLOUD, 0.3, 1.0, 5.0)
+			cloud.gravity = Vector3(0, -0.6, 0)
+			cloud.damping_min = 2.0
+			cloud.damping_max = 3.0
+			(cloud.mesh as QuadMesh).size = Vector2.ONE * BLOOD_CLOUD_SIZE
+			_emit(cloud)
 			play_3d("impact_flesh_%d" % (randi() % 2 + 1), at, -2.0)
 		Surface.METAL:
 			# Sparks: few, small, bright, quick, falling (a car's body, a barrel). The clinks and
@@ -850,10 +880,39 @@ func _setup_puff(p: CPUParticles3D, amount: int, life: float, col: Color, vmin: 
 	p.initial_velocity_max = vmax
 	p.scale_amount_min = size * 0.6
 	p.scale_amount_max = size * 1.4
+	(p.mesh as QuadMesh).size = Vector2(PUFF_SIZE, PUFF_SIZE)
+	p.damping_min = 0.0
+	p.damping_max = 0.0
 	var g := Gradient.new()
 	g.set_color(0, col)
 	g.set_color(1, Color(col.r, col.g, col.b, 0.0))
 	p.color_ramp = g
+
+
+## A hit on a body: the near spray and the mist out of the far side (a darker, thinner red: the mist
+## of it, not paint).
+const BLOOD_FRONT := Color(0.5, 0.03, 0.03, 0.9)
+const BLOOD_EXIT := Color(0.42, 0.04, 0.04, 0.6)
+const BLOOD_CLOUD := Color(0.42, 0.06, 0.05, 0.5)
+## Their blots' sizes (m; a puff's quad, PUFF_SIZE for every other hit). The scale of a particle does
+## not reach a billboarded quad here, so the size is the quad's own.
+const PUFF_SIZE := 0.08
+const BLOOD_EXIT_SIZE := 0.11
+const BLOOD_CLOUD_SIZE := 0.35
+static var _puff_tex: ImageTexture
+
+
+## A puff's blot: solid in the middle, soft at the edge.
+static func _puff_texture() -> ImageTexture:
+	if _puff_tex:
+		return _puff_tex
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - smoothstep(0.35, 1.0, r), 0.0, 1.0)))
+	_puff_tex = ImageTexture.create_from_image(img)
+	return _puff_tex
 
 
 func _hole_material() -> StandardMaterial3D:
