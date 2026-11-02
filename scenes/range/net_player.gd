@@ -201,6 +201,10 @@ var punch := Vector2.ZERO
 ## soldier falls away from the shot.
 var hit_dir := Vector3.ZERO
 var hit_at := 0
+## Client: when this body last pushed a door open or shut (msec) and the door's middle (world), for
+## the hand going out to it (Range._note_door_push).
+var door_push_at := -100000
+var door_push_spot := Vector3.ZERO
 
 var _visual: Node3D
 var _soldier: SoldierModel
@@ -1012,7 +1016,12 @@ func _process(dt: float) -> void:
 		_soldier.slide = move_toward(_soldier.slide, 1.0 if slide_left > 0.0 else 0.0, dt * 8.0)
 		# Going down to lie (or getting up): the left hand on the ground ahead, taking the weight.
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
-		_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
+		# Or a door just pushed: the left hand out to it, then back to the weapon.
+		var push := door_push(float(Time.get_ticks_msec() - door_push_at) / 1000.0)
+		if push > 0.0 and lie < 0.1 and not riding:
+			_soldier.set_brace(push, door_reach(_smooth, door_push_spot))
+		else:
+			_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
 		# The weapon just switched to comes up over its draw (Loadout.equip_left).
 		_soldier.draw = clampf(loadout.equip_left / maxf(weapon.data.equip_time, 0.01), 0.0, 1.0)
@@ -1168,6 +1177,24 @@ func _camera_feel(dt: float) -> Dictionary:
 		step_pitch -= VAULT_HEAD_DOWN * vt
 		step_roll += VAULT_HEAD_ROLL * vt
 	return {"offset": offset, "pitch": step_pitch, "roll": step_roll + _turn_roll}
+
+
+## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
+## at once, held, and back to the weapon by DOOR_PUSH_TIME.
+const DOOR_PUSH_TIME := 0.55
+## Where the hand goes for a door at `spot` from a body standing at `feet`: toward it from the left
+## shoulder, but no further than an arm's length (pushed from a step away, the hand went for the door
+## itself and the arm, stretched past its length, stayed by the body).
+const DOOR_SHOULDER_UP := 1.38
+const DOOR_ARM := 0.55
+static func door_reach(feet: Vector3, spot: Vector3) -> Vector3:
+	var shoulder := feet + Vector3(0.0, DOOR_SHOULDER_UP, 0.0)
+	var to := spot - shoulder
+	return shoulder + to.limit_length(DOOR_ARM)
+static func door_push(t: float) -> float:
+	if t < 0.0 or t > DOOR_PUSH_TIME:
+		return 0.0
+	return smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(DOOR_PUSH_TIME * 0.6, DOOR_PUSH_TIME, t))
 
 
 ## The camera's snap when hit (the punch spring's push: x up, y turned left), for `damage` points

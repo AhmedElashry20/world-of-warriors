@@ -2278,6 +2278,7 @@ func _server_use_door(p: NetPlayer) -> void:
 func _server_set_door(i: int, open: bool) -> void:
 	(map as TownMap).set_door(i, open, not is_server_only())
 	_door_sound(i, open)
+	_note_door_push(i)
 	_rpc_door.rpc(i, open)
 
 
@@ -2287,6 +2288,26 @@ func _rpc_door(i: int, open: bool) -> void:
 	if town:
 		town.set_door(i, open, true)
 		_door_sound(i, open)
+		_note_door_push(i)
+
+
+## Who pushed door `i`: the nearest body within reach of it (as the server took it), for the hand going
+## out to the door (presentation only; nothing drawn on a bare server).
+func _note_door_push(i: int) -> void:
+	if is_server_only():
+		return
+	var mid := (map as TownMap).door_middle(i)
+	var best: NetPlayer = null
+	var best_d := DOOR_REACH + 0.4
+	for id in players:
+		var o: NetPlayer = players[id]
+		var d := Vector2(o.global_position.x - mid.x, o.global_position.z - mid.z).length()
+		if o.alive and d < best_d:
+			best = o
+			best_d = d
+	if best:
+		best.door_push_at = Time.get_ticks_msec()
+		best.door_push_spot = mid + Vector3(0.0, 1.05, 0.0)
 
 
 ## The hinge creak or the thud, at the doorway (only where something is drawn and heard).

@@ -8599,3 +8599,17 @@ Waiting on the owner:
   are unchanged.
 - Evidence: unit `246 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/crouch_heal_rifle_before_after.png`.
+
+## 2026-11-02 — A door is pushed by hand (first and third person)
+
+- Opening or shutting a door, the hands stayed on the weapon and the door swung by itself. Now the left
+  hand goes out flat to it and back to the weapon over 0.55 s (`NetPlayer.door_push`), the weapon drawn
+  in a little meanwhile (first person, `DOOR_DRAW`).
+- Who pushed it is the nearest body within reach of the door when the server's change arrives
+  (`Range._note_door_push`, presentation only, nothing on a bare server). Seen from outside, the hand
+  goes toward the door from the left shoulder no further than an arm's length (`NetPlayer.door_reach`):
+  aimed at the door itself from a step away, the stretched arm stayed by the body.
+- Fixed in the first person: the left hand stayed curled into a fist on the door; it is open now.
+- Preview `tools/door_preview.gd`.
+- Evidence: unit `247 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/door_push_hand.png` (first person before/during, third person before/during).
