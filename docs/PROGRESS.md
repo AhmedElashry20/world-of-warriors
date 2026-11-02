@@ -8737,6 +8737,17 @@ Waiting on the owner:
   head. Nothing changed.
 - Shot `docs/shots/tp_lean_crouch_pistol.png` (left: crouched; right: pistol; from behind and the front).
 
+## 2026-11-02 — In-game run (host + client): tonight's changes together
+
+- Ran the range showcase (host and a second client over ENet, software rendering, 7.5 fps here) after
+  tonight's changes; all shots taken, no script errors. The blood mist shows on a real player hit by the
+  range's bots: the red cloud on the body and droplets past him (`docs/shots/blood_mist_ingame.png`,
+  cropped from `player_still`).
+- Showcase fixes: the "other player" was the last body in the list, often a dead bot lying on the
+  ground; now the other window's player (positive id), alive. A `player_hit` shot (one round into the
+  chest at 3 m) when he is still alive by then; in this run the bots had shot him down first.
+- Not shown in game: the lean and the door push (the client does not lean or open a door in the run).
+
 ## 2026-11-02 — Water tanks and dishes on the roofs
 
 - **What** (CityMap._roof_props): on flat roofs (not the old Najdi and Hijazi mud houses), water
@@ -8820,3 +8831,23 @@ Waiting on the owner:
 - **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   autoplay touch and keyboard PASS. A clean long run.
+
+## 2026-11-02 — The lean in a game run (host + client)
+
+- The range showcase now leans out to the right after the aimed shots: `lean_fp` aimed through the sight
+  (the view rolled), `lean_tp` from the third-person camera (the chest over to the right at the waist,
+  the hips upright). Seen in a run of host and client over ENet; all shots taken.
+- Shot `docs/shots/lean_ingame.png` (first person; third person cropped to the body).
+
+## 2026-11-02 — Third person: a grenade drawn back and thrown like a throw
+
+- Seen from the side (`tools/action_preview.gd cook|throw side`; it now loads the soldier by path, a
+  static reference no longer compiles in a tool script), cooking a grenade put the right arm straight
+  up like a signal and throwing put it straight out, the chest square on, and the rifle stayed
+  shouldered and aimed level with nothing at its grip.
+- Now (`SoldierModel`, presentation only): drawing back, the hand goes behind the head by the ear
+  (`ACTION_HANDS["cook"]`) with the chest turned away (`COOK_TURN` −0.4 rad); throwing, the arm comes
+  forward and down with the chest round into it (`THROW_TURN` 0.3); meanwhile the rifle is held in the
+  left hand let down off the aim (`THROW_LET_DOWN` −0.7 rad) and turns with the chest.
+- Evidence: unit `250 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_grenade_throw_before_after.png`.

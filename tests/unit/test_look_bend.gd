@@ -112,3 +112,11 @@ func test_the_weapon_lags_a_lean() -> void:
 	check(vm_s.LEAN_LAG > 0.0 and vm_s.LEAN_ROLL_LAG > 0.0, "a lean is felt in the hands")
 	var peak_roll: float = rad_to_deg(vm_s.LEAN_ROLL_LAG * FpsMovement.LEAN_RATE)
 	check(peak_roll < rad_to_deg(0.14), "the roll's lag (at most %.1f deg) under the view's own roll" % peak_roll)
+
+
+func test_a_throw_turns_the_chest() -> void:
+	var sm: Script = load("res://scenes/range/soldier_model.gd")
+	check(sm.action_turn("cook", 1.0) < -0.2, "drawing back: the chest turned away to the right")
+	check(sm.action_turn("throw", 1.0) > 0.2, "throwing: round into it, to the left")
+	check_near(sm.action_turn("heal", 1.0), 0.0, "a heal: square on")
+	check_near(sm.action_turn("cook", 0.0), 0.0, "before the move: none")
