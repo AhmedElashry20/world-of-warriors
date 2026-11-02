@@ -120,3 +120,20 @@ func test_a_throw_turns_the_chest() -> void:
 	check(sm.action_turn("throw", 1.0) > 0.2, "throwing: round into it, to the left")
 	check_near(sm.action_turn("heal", 1.0), 0.0, "a heal: square on")
 	check_near(sm.action_turn("cook", 0.0), 0.0, "before the move: none")
+
+
+func test_pills_tip_the_head_back() -> void:
+	var sm: Script = load("res://scenes/range/soldier_model.gd")
+	check(sm.PILLS_HEAD_BACK > 0.2 and sm.PILLS_HEAD_BACK < 0.8, "the head back to swallow (%.2f rad), within a neck's reach" % sm.PILLS_HEAD_BACK)
+
+
+func test_a_grenade_is_seen_in_the_hand() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	var idle: Dictionary = vm_s.grenade_hand(0.0, 0.0)
+	check_near(float(idle["weight"]), 0.0, "no grenade: the hand on the weapon")
+	var cook: Dictionary = vm_s.grenade_hand(0.5, 0.0)
+	check(float(cook["weight"]) > 0.99 and cook["held"], "cooking: up in the hand, held")
+	var out: Dictionary = vm_s.grenade_hand(0.0, Loadout.THROW_RECOVER * 0.6)
+	check(not out["held"] and (out["at"] as Vector3).z < cook["at"].z, "thrown: out of the hand, further ahead")
+	var back: Dictionary = vm_s.grenade_hand(0.0, 0.001)
+	check(float(back["weight"]) < 0.05, "and back on the weapon at the end")

@@ -8875,3 +8875,25 @@ Waiting on the owner:
 - **Results:** unit `250 tests, 0 failed assertions`; net 93, match 36, city 317, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   op as above; autoplay touch and keyboard PASS.
+
+## 2026-11-02 — Third person: the head back for pills; heal, syringe and climb checked from the side
+
+- Checked from the side (`action_preview.gd heal|inject|pills|climb side`): the heal (rifle let down,
+  hands winding at the chest), the syringe and the climb (both arms up to the edge) read right; no change.
+- Pills: the bottle came up to the mouth with the head level, pushed into the face. Now the head tips back
+  to swallow (`SoldierModel.PILLS_HEAD_BACK` 0.45 rad, eased in with the move).
+- Evidence: unit `251 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_pills_head_before_after.png`.
+
+## 2026-11-02 — First person: the grenade in the hand, drawn back and thrown
+
+- Cooking or throwing a grenade, the weapon went down nearly out of view and the grenade was never in
+  the hands at all (`tools/grenade_hand_preview.gd before`). Now (`Viewmodel.grenade_hand`, as modern
+  shooters show it): the rifle stays low in the right hand (`GRENADE_DRAW` 0.45 instead of 0.8) and the
+  left hand comes up to the left with the grenade of the kind held (frag, smoke or flash: the CC0
+  models already used), palm and grenade turned to the eye; throwing, the hand draws back toward the
+  shoulder, comes forward and opens, palm out after it, and goes back to the weapon over
+  `Loadout.THROW_RECOVER`. The grenade leaves the hand when the throw starts (the thrown one is in the
+  air from then).
+- Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_grenade_hand_before_after.png` (rifle; cooking; 0.1, 0.25, 0.4 s into the throw).
