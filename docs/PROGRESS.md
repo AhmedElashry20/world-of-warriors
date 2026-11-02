@@ -8786,3 +8786,13 @@ Waiting on the owner:
 - **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   autoplay touch and keyboard PASS. A clean long run: no load failures this time.
+
+## 2026-11-02 — The world map's names kept apart
+
+- **WorldMapView:** names are placed in order, capitals first and then the most populous, and each
+  is left out where it would cover one already placed. In the Nile Delta, Cairo, Shubra, Giza and
+  Helwan ran into each other; Cairo now reads clearly.
+- **Pictures:** docs/shots/world_map_labels_before_after.png; the four world_map_*.png made again.
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS.
