@@ -1022,7 +1022,7 @@ func _process(dt: float) -> void:
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
-			_soldier.set_empty_handed(freefall or chute or in_plane, chute)
+			_soldier.set_empty_handed(freefall or chute or in_plane or knocked, chute, knocked)
 		_soldier.set_weapon(loadout.held_index())
 		_soldier.set_action(_arm_action(), _arm_amount())
 		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,

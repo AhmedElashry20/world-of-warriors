@@ -537,6 +537,7 @@ const CRAWL_ROLL := 0.12
 const CRAWL_SWAY := 0.02
 const CRAWL_PLANT := Vector3(-0.22, -0.1, -0.5)
 var _crawl := 0.0
+var _knocked_seen := 0.0
 var _crawl_phase := 0.0
 
 
@@ -667,6 +668,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_root.visible = not med_away
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
+	# Knocked down: the weapon put away (it stayed up, ready, though it cannot fire); the crawl's
+	# hand still reaches ahead each pull.
+	_knocked_seen = move_toward(_knocked_seen, 1.0 if player.knocked else 0.0, dt * 3.0)
+	draw = maxf(draw, _knocked_seen)
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
 	draw = maxf(draw, DOOR_DRAW * NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.

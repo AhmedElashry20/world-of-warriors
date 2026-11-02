@@ -9016,3 +9016,17 @@ Waiting on the owner:
   only). It would need new combat numbers, the owner's call.
 - Evidence: unit `254 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/fp_crawl_before_after.png`.
+
+## 2026-11-02 — Knocked down: the weapon put away (first and third person)
+
+- A player knocked down (waiting for a teammate's revive) cannot fire, but went on holding the weapon
+  as if fighting: aimed while lying in third person (`tools/prone_preview.gd knocked`), up and ready in
+  first person. Now: third person, the weapon put away, the right hand pressed to the wound at the chest
+  and the left arm out ahead on the ground to drag the body (`SoldierModel.set_empty_handed(..., wounded)`,
+  `WOUND_RIGHT`, `WOUND_LEFT`); first person, the weapon goes down out of sight (`_knocked_seen`) and
+  comes back up when revived.
+- Note: the Mac's merge added `GunMount`; this checkout needed `--import` to know the class (its
+  re-import touched the vehicles' `.import` files, put back as they were, not committed).
+- Evidence: unit `257 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`
+  (a first run had 1 failure, the flaky one; passed on the rerun).
+  Shot `docs/shots/tp_knocked_before_after.png`.

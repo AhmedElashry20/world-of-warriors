@@ -274,21 +274,28 @@ const SPREAD_LEFT := Vector3(-0.7, 0.1, 0.1)
 ## Under the parachute: both hands up on the steering lines over the shoulders.
 const LINES_RIGHT := Vector3(0.3, 0.55, 0.05)
 const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
+## Knocked down (waiting for a teammate): the weapon put away (it was held as if still fighting, and
+## can no longer fire), the right hand pressed to the wound at the chest, the left out ahead on the
+## ground to drag the body (from the aim pivot, which lying stays level).
+const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
+const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
 var _empty_handed := false
 var _on_lines := false
+var _wounded := false
 
 
-func set_empty_handed(on: bool, lines := false) -> void:
-	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines):
+func set_empty_handed(on: bool, lines := false, wounded := false) -> void:
+	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded):
 		return
 	_empty_handed = on
 	_on_lines = lines
+	_wounded = wounded
 	if on:
 		for n: Node3D in [_rifle, _pistol, _shotgun]:
 			if n:
 				n.visible = false
-		_right_rest = LINES_RIGHT if lines else SPREAD_RIGHT
-		_left_rest = LINES_LEFT if lines else SPREAD_LEFT
+		_right_rest = WOUND_RIGHT if wounded else (LINES_RIGHT if lines else SPREAD_RIGHT)
+		_left_rest = WOUND_LEFT if wounded else (LINES_LEFT if lines else SPREAD_LEFT)
 	else:
 		var keep := _held
 		_held = -99
