@@ -78,6 +78,23 @@ func _run() -> void:
 	_yaw[0] = atan2(-at_kerb.x, -at_kerb.y)
 	_pitch[0] = -0.55
 	await _shot("kerb")
+	# A zebra crossing near the middle, from 12 m up the street, looking back to the junction.
+	var cross: Array = []
+	var cross_d := INF
+	for c: Array in city.crossings:
+		var d := (c[0] as Vector2).distance_to(centre)
+		if d < cross_d:
+			cross_d = d
+			cross = c
+	if not cross.is_empty():
+		var cdir: Vector2 = cross[1]
+		var stand := (cross[0] as Vector2) + cdir * 12.0
+		me.global_position = Vector3(stand.x, 0.1, stand.y)
+		me.velocity = Vector3.ZERO
+		_yaw[0] = atan2(cdir.x, cdir.y)
+		_pitch[0] = -0.18
+		print("SIDEWALK %d crossings; the nearest at %s" % [city.crossings.size(), cross[0]])
+		await _shot("crossing")
 	print("SIDEWALK after the picture the player is at %s" % me.global_position)
 	# Walking straight at it from the road, onto the pavement.
 	var face := out

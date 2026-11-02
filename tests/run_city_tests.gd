@@ -231,6 +231,13 @@ func _run() -> void:
 				if not down.is_empty() and absf((down["position"] as Vector3).y - c.CURB_H) < 0.01:
 					on_walk += 1
 		check(walk_bad == 0 and (walks.is_empty() or on_walk == mini(20, walks.size())), "%s: %d pieces of pavement, none in a building (%d), the first %d stood on at %.2f m" % [name, walks.size(), walk_bad, on_walk, c.CURB_H])
+		# Zebra crossings: each on its street, back from the junction, none in a building.
+		var zebras: Array = c.crossings
+		var zebra_bad := 0
+		for z: Array in zebras:
+			if not c._on_street(z[0]) or c._in_building(z[0]):
+				zebra_bad += 1
+		check(zebra_bad == 0, "%s: %d zebra crossings, all on the street (%d off it or in a building)" % [name, zebras.size(), zebra_bad])
 		# A flight up to the roof: a player starting on its first step, on the upper floor, ends on
 		# the roof.
 		if not (c.roof_stairs as Array).is_empty():
