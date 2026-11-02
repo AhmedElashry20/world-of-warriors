@@ -249,6 +249,20 @@ func _run() -> void:
 			if hit_top.is_empty() or absf((hit_top["position"] as Vector3).y - (foot.y + tall)) > 0.05:
 				tank_bad += 1
 		check(tank_bad == 0, "%s: %d water tanks on roofs, each solid to its top (%d not)" % [name, tanks.size(), tank_bad])
+		# The stairs' rooms on roofs: solid to their slab, and the roof by their door clear to stand on.
+		var rooms: Array = c.stair_rooms
+		var room_bad := 0
+		for rm: Array in rooms:
+			var base: Vector3 = rm[0]
+			var al: Vector2 = rm[1]
+			var room_top: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(base + Vector3(0, c.STAIR_ROOM.y + 2.0, 0), base + Vector3(0, -1.0, 0)))
+			var door2: Vector2 = Vector2(base.x, base.z) + Vector2(-al.y, al.x) * (c.STAIR_ROOM.z * 0.5 + 0.6)
+			var by_door := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(door2.x, base.y + 2.0, door2.y), Vector3(door2.x, base.y - 1.0, door2.y)))
+			if room_top.is_empty() or absf((room_top["position"] as Vector3).y - (base.y + c.STAIR_ROOM.y)) > 0.05 \
+					or by_door.is_empty() or absf((by_door["position"] as Vector3).y - base.y) > 0.05:
+				room_bad += 1
+				print("  note  %s: stair room at %s, top hit %s, by the door %s hit %s on %s" % [name, base, room_top.get("position", "none"), door2, by_door.get("position", "none"), by_door.get("collider", "none")])
+		check(room_bad == 0, "%s: %d stair rooms on roofs, each solid with the roof clear by its door (%d not)" % [name, rooms.size(), room_bad])
 		# A flight up to the roof: a player starting on its first step, on the upper floor, ends on
 		# the roof.
 		if not (c.roof_stairs as Array).is_empty():
