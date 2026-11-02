@@ -8919,3 +8919,13 @@ Waiting on the owner:
   bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; autoplay
   touch and keyboard PASS. dom failed in the long run, the load failure found before (town map, no
   cars there).
+
+## 2026-11-02 — Tried and backed out: the real arms on the syringe and the pills (first person)
+
+- The syringe and pills in first person (`MedView`) are held by built hands (capsules and cylinders,
+  an olive tube for the forearm), unlike the weapon's real gloved, camouflaged arms. Tried driving the
+  real arms from MedView's placements (the right fist round the syringe or bottle, the left hand at the
+  end of the forearm, the weapon hidden and the arms kept up): the pills' shake read well, but the real
+  fist, bigger than the built one, hid the syringe and the left forearm under it, and at the mouth the
+  hand filled the view. Backed out (`tools/med_shot.gd`'s live shots, several tries); the built hands stay
+  until a quick preview for MedView lets the places be tuned.
