@@ -3018,10 +3018,14 @@ const CROSSING_DEPTH := 3.0
 const CROSSING_BAR := 0.5
 ## Crossings painted (for the tests): [centre, along the way].
 var crossings: Array = []
+const STOP_LINE := 0.4
+const STOP_GAP := 1.0
+var stop_lines := 0
 
 
 func _crossings() -> void:
 	_index_streets()
+	stop_lines = 0
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
 	# The ways out of each junction: every segment end, keyed by its point (to the decimetre).
 	var ends := {}
@@ -3082,6 +3086,17 @@ func _crossings() -> void:
 					st.set_normal(Vector3.UP)
 					st.add_vertex(Vector3(q.x, y, q.y))
 				x += CROSSING_BAR * 2.0
+			# The stop line before it, across the lanes coming in (traffic keeps right: coming in,
+			# along -dir, the right-hand side is +across), STOP_LINE wide, STOP_GAP before the bars.
+			var s0 := mid + dir * (CROSSING_DEPTH * 0.5 + STOP_GAP)
+			var q0 := s0 + across * 0.15
+			var q1 := s0 + across * (half - 0.4)
+			var q2 := q1 + dir * STOP_LINE
+			var q3 := q0 + dir * STOP_LINE
+			for q: Vector2 in [q0, q2, q3, q0, q1, q2]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(q.x, 0.04, q.y))
+			stop_lines += 1
 	if crossings.is_empty() or server_only:
 		return
 	var mi := MeshInstance3D.new()

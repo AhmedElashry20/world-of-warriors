@@ -8796,3 +8796,15 @@ Waiting on the owner:
 - **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
   bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
   autoplay touch and keyboard PASS.
+
+## 2026-11-02 — Stop lines before the zebra crossings
+
+- **CityMap._crossings:** a white stop line STOP_LINE 0.4 m wide, STOP_GAP 1 m before each
+  crossing. It runs across the lanes coming in (traffic keeps right: the right-hand half), from the
+  centre line to 0.4 m short of the kerb.
+- **Before and after:** docs/shots/stop_lines_before_after.png (Olaya).
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, match 36, city 306, fire_mode 11, bot 28,
+  movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed; autoplay
+  touch and keyboard PASS.
+  - net: the two voice checks failed in the long run (as two runs ago), then 93/0 in 2 runs of 2
+    alone.
