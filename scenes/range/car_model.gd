@@ -24,6 +24,67 @@ const PICKUP_WHEEL_Z := [-1.62, 1.55]
 const PICKUP_WHEEL_R := 0.38
 
 
+## The real sedan and pickup (assets/vehicles: Comrade1280's "Generic passenger car pack", CC BY
+## 4.0), each made one mesh (a surface per material, the four wheels in one) for the parked rows,
+## the body's paint grey (a copy of its texture, *_body_grey.png) so each instance's colour paints
+## it. Facing as the shapes below.
+const SEDAN_SCENE := "res://assets/vehicles/sedan_01/sedan_01.glb"
+const SEDAN_GREY := "res://assets/vehicles/sedan_01/sedan_01_body_grey.png"
+const PICKUP_SCENE := "res://assets/vehicles/pickup_01/pickup_01.glb"
+const PICKUP_GREY := "res://assets/vehicles/pickup_01/pickup_01_body_grey.png"
+## Turned as the shapes below face (measured: with PI the near car faced the other way from the far
+## shape it turns into).
+const MODEL_TURN := 0.0
+static var _sedan_model: ArrayMesh
+static var _pickup_model: ArrayMesh
+
+
+static func sedan_model() -> ArrayMesh:
+	if _sedan_model == null:
+		_sedan_model = _model_mesh(SEDAN_SCENE, SEDAN_GREY)
+	return _sedan_model
+
+
+static func pickup_model() -> ArrayMesh:
+	if _pickup_model == null:
+		_pickup_model = _model_mesh(PICKUP_SCENE, PICKUP_GREY)
+	return _pickup_model
+
+
+static func _model_mesh(scene_path: String, grey_path: String) -> ArrayMesh:
+	var root: Node3D = (load(scene_path) as PackedScene).instantiate()
+	var by_mat := {}
+	var turn := Transform3D(Basis(Vector3.UP, MODEL_TURN), Vector3.ZERO)
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		# Its place in the model, from the parents' transforms (not in a tree: no global ones).
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != root and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(s)
+			var key := mat.resource_name if mat else "none"
+			if not by_mat.has(key):
+				var st := SurfaceTool.new()
+				by_mat[key] = [st, mat]
+			(by_mat[key][0] as SurfaceTool).append_from(mi.mesh, s, turn * xf)
+	root.free()
+	var mesh := ArrayMesh.new()
+	for key: String in by_mat:
+		var st: SurfaceTool = by_mat[key][0]
+		var mat: BaseMaterial3D = (by_mat[key][1] as BaseMaterial3D).duplicate() if by_mat[key][1] else StandardMaterial3D.new()
+		if key.begins_with("Body"):
+			# The paint: grey, coloured by the instance.
+			mat.albedo_texture = load(grey_path)
+			mat.vertex_color_use_as_albedo = true
+			mat.metallic = 0.35
+			mat.roughness = 0.35
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	return mesh
+
+
 static var _parked: ArrayMesh
 static var _parked_pickup: ArrayMesh
 ## The pickup as one mesh for the parked rows, painted by each instance's colour.

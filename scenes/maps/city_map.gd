@@ -1825,6 +1825,10 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				# Balconies: a slab out under the window with a low wall round it, on upper floors of
+				# the newer quarters (Cairo's, Amman's and Damascus's flats; Gulf towers fewer).
+				if f >= 1 and style in BALCONY_SHARE and posmod(wh / 13, BALCONY_SHARE[style]) == 0 and floor_h >= 2.8:
+					_balcony(st, wp, dir, out, float(w[0]) + 0.6, f * floor_h)
 				# A split air conditioner's outdoor unit under about one window in three (Gulf and
 				# Cairo walls are dotted with them).
 				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
@@ -1929,6 +1933,36 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
 				shop_signs_hung += 1
+
+
+## Balconies by style: one window in N has one.
+const BALCONY_SHARE := {"cairene": 3, "damascene": 3, "gulf_modern": 5}
+const BALCONY_OUT := 0.9
+const BALCONY_WALL := 0.95
+
+
+## A balcony at a floor's level `y` under a window at `at`: a slab BALCONY_OUT out from the wall and
+## `width` wide, a low solid wall BALCONY_WALL high round its three open sides. Drawn only.
+func _balcony(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var base := Vector3(at.x, y, at.y) + o3 * (0.03 + BALCONY_OUT * 0.5)
+	var slab := Color(0.64, 0.6, 0.54)
+	var wall := Color(0.7, 0.64, 0.56)
+	var hw := width * 0.5
+	var ho := BALCONY_OUT * 0.5
+	# The slab: top, underside and its front edge.
+	_face(st, base + Vector3.UP * 0.15, Vector3.UP, o3, hw, ho, slab)
+	_face(st, base, Vector3.DOWN, o3, hw, ho, slab.darkened(0.25))
+	_face(st, base + o3 * ho + Vector3.UP * 0.075, o3, Vector3.UP, hw, 0.075, slab.darkened(0.1))
+	# The low wall: front, its two ends, and the inside of the front.
+	var wy := 0.15 + BALCONY_WALL * 0.5
+	_face(st, base + o3 * ho + Vector3.UP * wy, o3, Vector3.UP, hw, BALCONY_WALL * 0.5, wall)
+	_face(st, base + o3 * (ho - 0.06) + Vector3.UP * wy, -o3, Vector3.UP, hw, BALCONY_WALL * 0.5, wall.darkened(0.15))
+	for side: float in [-1.0, 1.0]:
+		_face(st, base + d3 * side * hw + Vector3.UP * wy, d3 * side, Vector3.UP, ho, BALCONY_WALL * 0.5, wall.darkened(0.06))
+	# A top rail.
+	_face(st, base + o3 * (ho - 0.03) + Vector3.UP * (0.15 + BALCONY_WALL + 0.02), Vector3.UP, o3, hw, 0.05, wall.lightened(0.05))
 
 
 ## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
@@ -3778,7 +3812,7 @@ func _near_building(p: Vector2, r: float) -> bool:
 ## `vary`: each instance's colour darkened or warmed by up to this share (from its position), so a
 ## row of palms or a field of tufts is not one copy over and over.
 ## `colours`: each instance's colour, given (overrides `vary`).
-func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK) -> void:
+func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := true, vary := 0.0, colours: Array[Color] = [], cell := CHUNK, near := 0.0) -> void:
 	var chunks := {}
 	var tints := {}
 	for i in xforms.size():
@@ -3810,6 +3844,7 @@ func _instances(mesh: Mesh, xforms: Array[Transform3D], far: float, shadows := t
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.visibility_range_end = far
+		mi.visibility_range_begin = near
 		if not shadows:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -4896,10 +4931,20 @@ func _parked_cars() -> void:
 	props["cars"] = cars.size()
 	if server_only:
 		return
-	# The drivable car's model (CarModel: glass, wheels, lights) and its pickup, not our first
-	# boxes.
-	_instances(CarModel.parked_mesh(), sedans, 160.0, true, 0.0, sedan_cols)
-	_instances(CarModel.parked_pickup_mesh(), pickups, 160.0, true, 0.0, pickup_cols)
+	# Near: the real sedan and pickup (Comrade1280's car pack, CC BY 4.0, about 6 thousand triangles
+	# each: the owner, Nov 2, "the cars realistic, their graphics a little higher"); past CAR_DETAIL
+	# the light CarModel shapes, so a street of a hundred cars stays light for phones.
+	# (In CAR_CELL squares: a range is measured to its square's middle, and in CHUNK squares a car
+	# 5 m off was still drawn as the far shape.)
+	_instances(CarModel.sedan_model(), sedans, CAR_DETAIL, true, 0.0, sedan_cols, CAR_CELL)
+	_instances(CarModel.pickup_model(), pickups, CAR_DETAIL, true, 0.0, pickup_cols, CAR_CELL)
+	_instances(CarModel.parked_mesh(), sedans, 160.0, true, 0.0, sedan_cols, CAR_CELL, CAR_DETAIL)
+	_instances(CarModel.parked_pickup_mesh(), pickups, 160.0, true, 0.0, pickup_cols, CAR_CELL, CAR_DETAIL)
+
+
+## The real cars are drawn this near (metres); beyond, the light shapes.
+const CAR_DETAIL := 45.0
+const CAR_CELL := 20.0
 
 
 ## True when `p` is within `margin` of a parked car's footprint.
