@@ -205,6 +205,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	# (On the server too: the curb's ramps are walked on.)
 	_sidewalks()
 	_crossings()
+	_roof_props()
+	if not server_only:
+		_lane_lines()
 	_street_props()
 	_parked_cars()
 	_clutter()
@@ -1779,7 +1782,13 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		if _in_building(mid + out * 1.2):
 			continue
 		var count := floori((edge - 1.0) / float(w[3]))
+		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
+		var shops := style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2
+		if shops:
+			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door)
 		for f in floors:
+			if shops and f == 0:
+				continue
 			var y0: float = f * floor_h + float(w[2])
 			if y0 + float(w[1]) > h - 0.3:
 				break
@@ -1816,6 +1825,10 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				# A split air conditioner's outdoor unit under about one window in three (Gulf and
+				# Cairo walls are dotted with them).
+				if f >= 1 and style in AC_STYLES and posmod(wh / 7, 3) == 0:
+					_ac_unit(st, wp + dir * (float(w[0]) * 0.25), dir, out, y0 - AC_SIZE.y - 0.05)
 		if i == longest and kind != "mosque" and not open_door:
 			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.3, 2.3)
 		if i == longest and open_door:
@@ -1834,6 +1847,106 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					st.set_normal(Vector3(out.x, 0, out.y))
 					st.add_vertex(v)
 			_najdi_wood(st, a, dir, out, edge, h, floors, floor_h, kind)
+
+
+## Ground-floor shops on a modern block's walls on the street: glass fronts in bays SHOP_BAY wide (the
+## wall between them stands for the frames), from the pavement to under a sign band in the shop's
+## colour; the bay where the door is left to the door. (The owner, Nov 1: "develop the buildings";
+## Olaya's ground floors were the same window grid as the floors above.)
+const SHOP_BAY := 4.2
+const SHOP_GLASS := Color(0.12, 0.17, 0.2)
+const SHOP_COLOURS := [Color(0.62, 0.12, 0.1), Color(0.1, 0.32, 0.55), Color(0.12, 0.42, 0.24), Color(0.85, 0.62, 0.12),
+	Color(0.92, 0.9, 0.86), Color(0.3, 0.16, 0.42), Color(0.08, 0.08, 0.09)]
+func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float, with_door: bool) -> void:
+	var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
+	var glass_top := minf(2.9, floor_h - 0.75)
+	for k in bays:
+		var t := (k + 0.5) / bays * edge
+		if with_door and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4:
+			continue
+		var at := a + dir * t
+		var width := edge / bays - 0.35
+		_opening(st, at, dir, out, width, 0.12, glass_top - 0.12, SHOP_GLASS)
+		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), SHOP_COLOURS.size())
+		_opening(st, at, dir, out, width, glass_top + 0.18, 0.6, SHOP_COLOURS[hb])
+
+
+## The shop signs (SIGN_DIR's pictures) over about half the modern ground-floor shops' bays, on their
+## coloured bands (as _shopfront lays the bays out), in the fighting area: into `by_sign`.
+var shop_signs_hung := 0
+func _shopfront_signs(by_sign: Dictionary) -> void:
+	shop_signs_hung = 0
+	if String(data.get("style", "")) != "gulf_modern":
+		return
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
+	for b: Dictionary in data["buildings"]:
+		var kind := String(b["kind"])
+		var h: float = b["height"]
+		var floors := clampi(int(b["levels"]), 1, 40)
+		var floor_h := h / floors
+		if kind == "mosque" or floors < 3 or floor_h <= 3.2:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		var n := poly.size()
+		var longest := 0
+		var longest_len := 0.0
+		for i in n:
+			var len_i := poly[i].distance_to(poly[(i + 1) % n])
+			if len_i > longest_len:
+				longest_len = len_i
+				longest = i
+		var glass_top := minf(2.9, floor_h - 0.75)
+		for i in n:
+			var a := poly[i]
+			var bb := poly[(i + 1) % n]
+			var edge := bb.distance_to(a)
+			if edge < 2.2:
+				continue
+			var dir := (bb - a) / edge
+			var out := Vector2(dir.y, -dir.x)
+			var mid := (a + bb) * 0.5
+			if not area.has_point(mid) or _in_building(mid + out * 1.2):
+				continue
+			var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
+			for k in bays:
+				var t := (k + 0.5) / bays * edge
+				if i == longest and absf(t - edge * 0.5) < SHOP_BAY * 0.5 + 0.4:
+					continue
+				var at2 := a + dir * t
+				var hh := posmod(hash(Vector2i(roundi(at2.x * 5.0), roundi(at2.y * 5.0))), 1000)
+				if hh % 2 != 0:
+					continue
+				var pick := hh / 2 % SIGNS + 1
+				var tex: Texture2D = load(SIGN_DIR % pick)
+				var height := 0.8
+				var width := minf(height * tex.get_width() / tex.get_height(), edge / bays - 0.6)
+				height = width * tex.get_height() / tex.get_width()
+				var at := Vector3(at2.x + out.x * 0.07, glass_top + 0.18 + 0.3, at2.y + out.y * 0.07)
+				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
+				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
+				shop_signs_hung += 1
+
+
+## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
+## depth), off-white, its fan grille darker on the right of its face.
+const AC_STYLES := ["gulf_modern", "gulf", "cairene"]
+const AC_SIZE := Vector3(0.85, 0.58, 0.28)
+const AC_BODY := Color(0.86, 0.86, 0.83)
+const AC_GRILLE := Color(0.42, 0.43, 0.43)
+func _ac_unit(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y: float) -> void:
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var c := Vector3(at.x, y + AC_SIZE.y * 0.5, at.y) + o3 * (0.03 + AC_SIZE.z * 0.5)
+	_face(st, c + o3 * AC_SIZE.z * 0.5, o3, Vector3.UP, AC_SIZE.x * 0.5, AC_SIZE.y * 0.5, AC_BODY)
+	_face(st, c + o3 * (AC_SIZE.z * 0.5 + 0.004) + d3 * AC_SIZE.x * 0.14, o3, Vector3.UP, AC_SIZE.x * 0.24, AC_SIZE.y * 0.36, AC_GRILLE)
+	_face(st, c + Vector3.UP * AC_SIZE.y * 0.5, Vector3.UP, o3, AC_SIZE.x * 0.5, AC_SIZE.z * 0.5, AC_BODY)
+	_face(st, c - Vector3.UP * AC_SIZE.y * 0.5, Vector3.DOWN, o3, AC_SIZE.x * 0.5, AC_SIZE.z * 0.5, AC_BODY.darkened(0.2))
+	for side: float in [-1.0, 1.0]:
+		_face(st, c + d3 * side * AC_SIZE.x * 0.5, d3 * side, Vector3.UP, AC_SIZE.z * 0.5, AC_SIZE.y * 0.5, AC_BODY.darkened(0.1))
 
 
 ## Najdi wall wood: the ends of the roof (and floor) beams standing out in a row under the roof
@@ -2905,10 +3018,14 @@ const CROSSING_DEPTH := 3.0
 const CROSSING_BAR := 0.5
 ## Crossings painted (for the tests): [centre, along the way].
 var crossings: Array = []
+const STOP_LINE := 0.4
+const STOP_GAP := 1.0
+var stop_lines := 0
 
 
 func _crossings() -> void:
 	_index_streets()
+	stop_lines = 0
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
 	# The ways out of each junction: every segment end, keyed by its point (to the decimetre).
 	var ends := {}
@@ -2969,7 +3086,251 @@ func _crossings() -> void:
 					st.set_normal(Vector3.UP)
 					st.add_vertex(Vector3(q.x, y, q.y))
 				x += CROSSING_BAR * 2.0
+			# The stop line before it, across the lanes coming in (traffic keeps right: coming in,
+			# along -dir, the right-hand side is +across), STOP_LINE wide, STOP_GAP before the bars.
+			var s0 := mid + dir * (CROSSING_DEPTH * 0.5 + STOP_GAP)
+			var q0 := s0 + across * 0.15
+			var q1 := s0 + across * (half - 0.4)
+			var q2 := q1 + dir * STOP_LINE
+			var q3 := q0 + dir * STOP_LINE
+			for q: Vector2 in [q0, q2, q3, q0, q1, q2]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(q.x, 0.04, q.y))
+			stop_lines += 1
 	if crossings.is_empty() or server_only:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## On flat roofs (not the old Najdi and Hijazi mud houses): water tanks, as on nearly every roof from
+## Riyadh to Cairo, white, black, blue or cream, on a low stand, and here and there a satellite dish.
+## Tanks are cover on a roof (a box collision round each); dishes are drawn only. Near the fighting
+## area only (ROOF_PROPS_REACH past it), clear of the parapet and of a roof stair's head.
+const ROOF_PROPS_REACH := 120.0
+const TANK_COLOURS := [Color(0.92, 0.92, 0.9), Color(0.16, 0.16, 0.17), Color(0.22, 0.4, 0.62), Color(0.86, 0.82, 0.72)]
+const TANK_STAND := 0.3
+## Tanks set on roofs (for the tests): [centre on the roof (Vector3), radius, height].
+var roof_tanks: Array = []
+
+
+func _roof_props() -> void:
+	roof_tanks.clear()
+	var style := String(data.get("style", ""))
+	if style in ["najdi", "hijazi"]:
+		return
+	_tint = Color.WHITE
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(ROOF_PROPS_REACH)
+	var st: SurfaceTool = null
+	if not server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.6
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.set_material(m)
+	# Kept clear: a roof stair's head, and the places and ways the bots use on roofs.
+	var heads: Array = []
+	for rs: Dictionary in roof_stairs:
+		heads.append((rs["start"] as Vector2) + (rs["dir"] as Vector2) * float(rs["run"]))
+	for hs: Dictionary in house_spots:
+		if not hs.get("roof", false):
+			continue
+		for q: Vector3 in [hs["to"]] + Array(hs["via"]):
+			if q.y > 1.0:
+				heads.append(Vector2(q.x, q.z))
+	var faces := PackedVector3Array()
+	for b: Dictionary in data["buildings"]:
+		if String(b["kind"]) not in ["house", "commercial"]:
+			continue
+		var h: float = b["height"]
+		if h < 4.0:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3:
+			continue
+		var c := Vector2.ZERO
+		for q in poly:
+			c += q
+		c /= poly.size()
+		if not area.has_point(c):
+			continue
+		var foot := absf(_area(poly))
+		var hh := posmod(hash(Vector2i(roundi(c.x * 7.0), roundi(c.y * 7.0))), 100000)
+		# A quarter of the roofs have none; bigger roofs more (up to four).
+		if hh % 4 == 0 or foot < 30.0:
+			continue
+		var want := clampi(int(foot / 140.0) + 1, 1, 4)
+		var placed: Array[Vector2] = []
+		var reach := sqrt(foot) * 0.45
+		for k in want * 6:
+			if placed.size() >= want:
+				break
+			var ang := float(posmod(hh * 7 + k * 131, 360)) * PI / 180.0
+			var rad := reach * float(posmod(hh / 7 + k * 53, 100)) / 100.0
+			var at := c + Vector2.from_angle(ang) * rad
+			# (Not where another building's footprint overlaps this roof: under its upper floors.)
+			if not _well_inside(at, poly, 1.4) or _in_other_building(at, poly):
+				continue
+			var clear := true
+			for p0 in placed:
+				if p0.distance_to(at) < 2.0:
+					clear = false
+			for hd: Vector2 in heads:
+				if hd.distance_to(at) < 3.0:
+					clear = false
+			if not clear:
+				continue
+			placed.append(at)
+			var u := float(posmod(hh + k * 17, 100)) / 100.0
+			var r := 0.5 + 0.3 * u
+			var tall := 1.0 + 0.5 * u
+			_water_tank(st, faces, at, h, r, tall, TANK_COLOURS[posmod(hh / 3 + k, TANK_COLOURS.size())])
+		if st and posmod(hh / 11, 3) == 0:
+			var dish_at := c + Vector2.from_angle(float(posmod(hh, 360)) * PI / 180.0) * reach * 0.6
+			if _well_inside(dish_at, poly, 1.0):
+				_dish(st, dish_at, h)
+	if not faces.is_empty():
+		var body := StaticBody3D.new()
+		body.set_meta("surface", 1)
+		add_child(body)
+		var shape := CollisionShape3D.new()
+		var trimesh := ConcavePolygonShape3D.new()
+		trimesh.set_faces(faces)
+		trimesh.backface_collision = true
+		shape.shape = trimesh
+		body.add_child(shape)
+	if st and not roof_tanks.is_empty():
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		add_child(mi)
+
+
+## Whether `p` is inside `poly`, at least `margin` from every wall.
+func _well_inside(p: Vector2, poly: PackedVector2Array, margin: float) -> bool:
+	if not Geometry2D.is_point_in_polygon(p, poly):
+		return false
+	for i in poly.size():
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < margin:
+			return false
+	return true
+
+
+## A cylinder tank of radius `r` and height `tall` on a dark stand TANK_STAND high, on a roof at `y`;
+## a box round it into `faces`.
+func _water_tank(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, y: float, r: float, tall: float, col: Color) -> void:
+	roof_tanks.append([Vector3(at.x, y, at.y), r, TANK_STAND + tall])
+	var top := y + TANK_STAND + tall
+	# The collision: a box as wide as the tank, up to its top.
+	var q := [at + Vector2(-r, -r), at + Vector2(r, -r), at + Vector2(r, r), at + Vector2(-r, r)]
+	for i in 4:
+		var a2: Vector2 = q[i]
+		var b2: Vector2 = q[(i + 1) % 4]
+		var w := PackedVector3Array([Vector3(a2.x, y, a2.y), Vector3(b2.x, y, b2.y), Vector3(b2.x, top, b2.y), Vector3(a2.x, y, a2.y), Vector3(b2.x, top, b2.y), Vector3(a2.x, top, a2.y)])
+		faces.append_array(w)
+	faces.append_array(PackedVector3Array([Vector3(q[0].x, top, q[0].y), Vector3(q[1].x, top, q[1].y), Vector3(q[2].x, top, q[2].y),
+		Vector3(q[0].x, top, q[0].y), Vector3(q[2].x, top, q[2].y), Vector3(q[3].x, top, q[3].y)]))
+	if st == null:
+		return
+	var stand := Color(0.3, 0.3, 0.31)
+	var segs := 12
+	for j in segs:
+		var b0 := TAU * j / segs
+		var b1 := TAU * (j + 1) / segs
+		for band: Array in [[y, y + TANK_STAND, r * 0.85, stand], [y + TANK_STAND, top, r, col]]:
+			var p0 := Vector3(at.x + cos(b1) * band[2], band[0], at.y + sin(b1) * band[2])
+			var p1 := Vector3(at.x + cos(b0) * band[2], band[0], at.y + sin(b0) * band[2])
+			var p2 := Vector3(at.x + cos(b0) * band[2], band[1], at.y + sin(b0) * band[2])
+			var p3 := Vector3(at.x + cos(b1) * band[2], band[1], at.y + sin(b1) * band[2])
+			_quad(st, PackedVector3Array(), p0, p1, p2, p3, band[3])
+		var ctr := Vector3(at.x, top, at.y)
+		_tri(st, ctr, Vector3(at.x + cos(b1) * r, top, at.y + sin(b1) * r), Vector3(at.x + cos(b0) * r, top, at.y + sin(b0) * r), col.darkened(0.08))
+	# The lid.
+	_face(st, Vector3(at.x, top + 0.04, at.y), Vector3.UP, Vector3.FORWARD, r * 0.35, r * 0.35, col.darkened(0.25))
+
+
+## A satellite dish on a short pole on a roof at `y`, turned up to the south (the Arabsat and Nilesat
+## satellites over the Arab world are to the south).
+func _dish(st: SurfaceTool, at: Vector2, y: float) -> void:
+	var pole := Color(0.45, 0.45, 0.46)
+	_face(st, Vector3(at.x, y + 0.45, at.y), Vector3.RIGHT, Vector3.UP, 0.03, 0.45, pole)
+	_face(st, Vector3(at.x, y + 0.45, at.y), Vector3.FORWARD, Vector3.UP, 0.03, 0.45, pole)
+	var n := Vector3(0.0, 0.7, 0.71).normalized()
+	var c := Vector3(at.x, y + 1.0, at.y)
+	var u := n.cross(Vector3.RIGHT).normalized()
+	var v := n.cross(u).normalized()
+	var segs := 12
+	for j in segs:
+		var a0 := TAU * j / segs
+		var a1 := TAU * (j + 1) / segs
+		var p := c + (u * cos(a0) + v * sin(a0)) * 0.45
+		var q := c + (u * cos(a1) + v * sin(a1)) * 0.45
+		_tri(st, c - n * 0.08, p, q, Color(0.88, 0.88, 0.86))
+
+
+## Road lines on the asphalt streets in the fighting area (painted on, drawn only): a solid white
+## edge line EDGE_IN inside each kerb on streets LINED_WIDE or wider, and on streets LANES_WIDE or
+## wider dashed lane lines halfway out from the middle (the centre's dashes are _streets'). In
+## LINE_PIECE lengths, left out where another street crosses.
+const EDGE_IN := 0.35
+const LINE_W := 0.12
+const LINED_WIDE := 7.0
+const LANES_WIDE := 14.0
+const LINE_PIECE := 2.0
+## Pieces of line painted (for the tests).
+var lane_pieces := 0
+
+
+func _lane_lines() -> void:
+	_index_streets()
+	lane_pieces = 0
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(40.0)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.88, 0.88, 0.84)
+	paint.roughness = 0.7
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(paint)
+	var k := -1
+	for e: Array in _street_segs:
+		k += 1
+		var s: Dictionary = data["streets"][e[3]]
+		var half: float = e[2]
+		if not _asphalt(s) or half * 2.0 < LINED_WIDE or String(s["kind"]).ends_with("_link"):
+			continue
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		if not area.has_point((a + b) * 0.5):
+			continue
+		var d := a.distance_to(b)
+		var dir := (b - a) / d
+		var across := dir.orthogonal()
+		var offsets: Array = [[half - EDGE_IN, false], [-(half - EDGE_IN), false]]
+		if half * 2.0 >= LANES_WIDE:
+			offsets.append([half * 0.5, true])
+			offsets.append([-half * 0.5, true])
+		for o: Array in offsets:
+			var off: float = o[0]
+			var dashed: bool = o[1]
+			var t := 0.5
+			while t < d - 0.5:
+				var t1 := minf(t + (3.0 if dashed else LINE_PIECE), d - 0.5)
+				var mid := a + dir * ((t + t1) * 0.5) + across * off
+				if not _on_street(mid, k) and not _in_building(mid):
+					var p0 := a + dir * t + across * (off - LINE_W * 0.5)
+					var p1 := p0 + across * LINE_W
+					var p3 := a + dir * t1 + across * (off - LINE_W * 0.5)
+					var p2 := p3 + across * LINE_W
+					# (Wound as the zebra crossing's bars, which face up.)
+					for q: Vector2 in [p0, p2, p3, p0, p1, p2]:
+						st.set_normal(Vector3.UP)
+						st.add_vertex(Vector3(q.x, 0.038, q.y))
+					lane_pieces += 1
+				t = t1 + (3.0 if dashed else 0.0)
+	if lane_pieces == 0:
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -4005,6 +4366,7 @@ func _shop_signs() -> void:
 		by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
 		sign_spots.append([at, out])
 		signs_hung += 1
+	_shopfront_signs(by_sign)
 	for pick: int in by_sign:
 		var q := QuadMesh.new()
 		var m := StandardMaterial3D.new()

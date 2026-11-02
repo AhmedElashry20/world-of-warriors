@@ -32,6 +32,37 @@ real openings, and where the house is low enough (Riyadh, Damascus, Dubai) a sec
 onto the flat roof behind its parapet; bots patrol the streets and hold places inside those houses. Townspeople walk the
 streets, dressed as in that city; crowds and distant traffic are heard.
 
+## Streets and roofs (2026-11-02)
+
+These are in the fighting area only, each drawn in CityMap. City checks are in
+`tests/run_city_tests.gd`.
+
+- **Pavements** (`_sidewalks`):
+  - along the asphalt streets (not motorways or trunk roads), a kerb 0.14 m high and a paved walk up
+    to 2 m wide, narrower where a building stands closer;
+  - the kerbs of primary and secondary streets are painted black and yellow;
+  - walked onto over short ramps, with the collision on the server too.
+- **Zebra crossings and stop lines** (`_crossings`): on each asphalt way where three or more meet,
+  with a stop line across the lanes coming in.
+- **Road lines** (`_lane_lines`): a solid edge line inside each kerb on streets 7 m or wider, and
+  dashed lane lines on streets 14 m or wider.
+- **Shops on modern ground floors** (`_shopfront`, `_shopfront_signs`; Olaya, Abu Dhabi, Jeddah
+  Al-Hamra): glass bays with a coloured sign band, the owner's Arabic sign pictures on about half.
+- **Air conditioners** (`_ac_unit`): split units under about one upper window in three, in the Gulf
+  and Cairo styles.
+- **Roofs** (`_roof_props`, not the old Najdi and Hijazi mud houses):
+  - water tanks, which are cover with collision;
+  - satellite dishes;
+  - kept clear of roof stairs and the bots' roof places.
+- **Over the roof's parapet:** a running jump vaults it (`NetPlayer._vault_over`, 0.75 s).
+- **Pictures:** `docs/shots/sidewalks_before_after.png`, `shopfronts_before_after.png`,
+  `shop_signs_before_after.png`, `lane_lines_before_after.png`, `stop_lines_before_after.png`,
+  `roof_tanks_cairo.png`; `tools/sidewalk_shot.gd` takes the street ones.
+
+## The Arab world map
+
+All 22 countries with their cities, towns and main roads, as one map: see `docs/WORLD_MAP.md`.
+
 ## Data and licence
 
 - OpenStreetMap (streets, names, landmarks, named buildings): (c) OpenStreetMap contributors,

@@ -12,6 +12,10 @@ const BORDER := Color(0.42, 0.3, 0.2)
 const ROAD := {"motorway": Color(0.75, 0.25, 0.15), "trunk": Color(0.85, 0.45, 0.2), "primary": Color(0.55, 0.47, 0.38)}
 const CITY := Color(0.2, 0.12, 0.08)
 const CAPITAL := Color(0.6, 0.08, 0.08)
+## Countries named from this far out (km a pixel), in COUNTRY_SIZE type.
+const COUNTRY_NAMES_FROM := 3.0
+const COUNTRY_SIZE := 20
+const COUNTRY_INK := Color(0.32, 0.22, 0.14, 0.75)
 ## Names shown for cities over this population (capitals always).
 const NAMED_POP := 1500000
 
@@ -20,6 +24,8 @@ var world: ArabWorld
 var focus := Vector2(1500.0, 300.0)
 var km_per_px := 8.0
 var route: Array = []
+## Names drawn in the last frame (for the pictures' tool).
+var labels_drawn := 0
 var _font: Font
 ## The land as a picture (tools/maps/world_raster.py): the countries cut back to the coast.
 var _land: Texture2D
@@ -39,6 +45,23 @@ func set_world(w: ArabWorld) -> void:
 			var k := float(w.raster["km_per_px"])
 			_land_rect = Rect2(Vector2(o[0], o[1]), _land.get_size() * k)
 	queue_redraw()
+
+
+## A country's largest ring, in km.
+func _biggest_ring(cn: Dictionary) -> PackedVector2Array:
+	var best := PackedVector2Array()
+	var best_area := 0.0
+	for ring: Array in cn["rings"]:
+		var pts := PackedVector2Array()
+		for q: Array in ring:
+			pts.append(ArabWorld.project(q[0], q[1]))
+		var area := 0.0
+		for i in pts.size():
+			area += pts[i].cross(pts[(i + 1) % pts.size()])
+		if absf(area) > best_area:
+			best_area = absf(area)
+			best = pts
+	return best
 
 
 func _to_screen(p: Vector2) -> Vector2:
@@ -154,10 +177,44 @@ func _draw_screen(i: int, c: Node2D) -> void:
 			c.draw_circle(s, r + (1.5 if p["capital"] else 0.0), CAPITAL if p["capital"] else CITY)
 		return
 	# More names closer in: cities over NAMED_POP on the whole map, down to a tenth of it close up.
+	# Placed in order (capitals, then the most populous), each left out where it would cover one
+	# already placed (the Nile Delta's names ran into each other).
 	var named := NAMED_POP * clampf(km_per_px / 6.3, 0.1, 1.0)
-	for p: Dictionary in world.places:
-		if not (p["capital"] or float(p["population"]) >= named):
-			continue
+	var order: Array = world.places.filter(func(p: Dictionary) -> bool: return p["capital"] or float(p["population"]) >= named)
+	order.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		if x["capital"] != y["capital"]:
+			return x["capital"]
+		return float(x["population"]) > float(y["population"]))
+	var taken: Array[Rect2] = []
+	labels_drawn = 0
+	# Zoomed out: the countries' names, large and pale, in the middle of each one's biggest piece of
+	# land (drawn first: the cities' names keep clear of them).
+	if km_per_px >= COUNTRY_NAMES_FROM:
+		for cn: Dictionary in world.countries:
+			var ring := _biggest_ring(cn)
+			if ring.is_empty():
+				continue
+			var mid := Vector2.ZERO
+			for q: Vector2 in ring:
+				mid += q
+			mid /= ring.size()
+			var s0 := _to_screen(mid)
+			if not view.has_point(s0):
+				continue
+			var name0: String = cn["name_ar"]
+			var w0 := _font.get_string_size(name0, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNTRY_SIZE).x
+			var at0 := s0 + Vector2(-w0 * 0.5, COUNTRY_SIZE * 0.4)
+			var box0 := Rect2(at0 + Vector2(0, -COUNTRY_SIZE), Vector2(w0, COUNTRY_SIZE + 4))
+			var free := true
+			for t in taken:
+				if t.intersects(box0):
+					free = false
+			if not free:
+				continue
+			taken.append(box0)
+			c.draw_string_outline(_font, at0, name0, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNTRY_SIZE, 5, Color(1, 1, 1, 0.5))
+			c.draw_string(_font, at0, name0, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNTRY_SIZE, COUNTRY_INK)
+	for p: Dictionary in order:
 		var s := _to_screen(ArabWorld.at(p))
 		if not view.has_point(s):
 			continue
@@ -165,5 +222,15 @@ func _draw_screen(i: int, c: Node2D) -> void:
 		var fs := 15 if p["capital"] else 12
 		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at := s + Vector2(-w * 0.5, -8)
+		var box := Rect2(at + Vector2(0, -fs), Vector2(w, fs + 4)).grow(2)
+		var clear := true
+		for t in taken:
+			if t.intersects(box):
+				clear = false
+				break
+		if not clear:
+			continue
+		taken.append(box)
+		labels_drawn += 1
 		c.draw_string_outline(_font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(1, 1, 1, 0.85))
 		c.draw_string(_font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CAPITAL if p["capital"] else CITY)

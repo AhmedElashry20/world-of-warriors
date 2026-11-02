@@ -8691,6 +8691,24 @@ Waiting on the owner:
 - Evidence: unit `248 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_lean_before_after.png` (from behind and the front; left, upright, right).
 
+## 2026-11-02 — Shops on modern ground floors; air conditioners on the walls
+
+- **Shopfronts** (CityMap._shopfront, gulf_modern districts: Olaya, Abu Dhabi, Jeddah Al-Hamra;
+  blocks of three floors or more, walls on the street).
+  - Ground floors get glass fronts in SHOP_BAY 4.2 m bays, the wall between them standing for the
+    frames, with a sign band above in the shop's colour (seven colours, by place).
+  - The door's bay is left to the door. Before, the ground floor was the same window grid as the
+    floors above.
+- **Split air conditioners** (CityMap._ac_unit, styles gulf_modern, gulf, cairene): an off-white
+  outdoor unit with a darker grille under about one upper-floor window in three.
+- **Before and after:** docs/shots/shopfronts_before_after.png (Olaya's two dense street views).
+- **dom check:** the player held at the spawn every step now has its velocity zeroed as well (falls
+  hurt: the story and net checks needed the same). dom failed in the last three long runs and never
+  alone. Alone it passes 7/0, 3 runs of 3; whether this was the cause shows in the next long run.
+- **Results:** unit `248 tests, 0 failed assertions`; op 61, net 93, match 36, city 295, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; dom as
+  above; autoplay touch and keyboard PASS.
+
 ## 2026-11-02 — First person: the weapon lags a lean
 
 - Checked the first-person lean: the eye goes 0.35 m sideways and rolls 0.14 rad in about a fifth of a
@@ -8729,3 +8747,87 @@ Waiting on the owner:
   ground; now the other window's player (positive id), alive. A `player_hit` shot (one round into the
   chest at 3 m) when he is still alive by then; in this run the bots had shot him down first.
 - Not shown in game: the lean and the door push (the client does not lean or open a door in the run).
+
+## 2026-11-02 — Water tanks and dishes on the roofs
+
+- **What** (CityMap._roof_props): on flat roofs (not the old Najdi and Hijazi mud houses), water
+  tanks as on nearly every roof from Riyadh to Cairo, and here and there a satellite dish turned
+  south.
+  - Tanks: white, black, blue or cream, on a dark stand, up to four by roof size, a quarter of the
+    roofs with none. Each has a box collision, so it is cover on a roof.
+  - Placed near the fighting area (120 m past it), 1.4 m clear of the parapet. Kept clear of roof
+    stair heads, of the bots' roof places and ways, and of footprints that overlap the roof.
+- **City check:** each tank is solid to its top. Counts: cairo 538, damascus 803, dubai 506,
+  abudhabi 208, riyadh_olaya 231, jeddah_hamra 50, cairo_downtown 248, amman 559, deira 613.
+  - The first run failed in 4 districts. Tanks stood under an overlapping building's upper floors,
+    or on the bots' roof places (the "outdoors on the roofs" check). Both are now kept clear.
+- **Pictures:** docs/shots/roof_tanks_cairo.png (on Cairo downtown's roofs);
+  docs/shots/roof_tanks_olaya_air_before_after.png.
+- **dom:** the zeroed velocity was not the cause. It still failed in the long run (4 long runs of
+  4). Run alone with three processes keeping the CPU busy, it failed 1 run of 2 the same way. It
+  depends on load, not on these steps; it is on the town map. To look at: what in the bots or the
+  match goes by the wall clock.
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, kc 9, cp 11, story 24, each 0 failed; dom as
+  above; autoplay touch and keyboard PASS.
+
+## 2026-11-02 — Shop sign pictures on the modern shopfronts
+
+- **What** (CityMap._shopfront_signs, gulf_modern districts, the fighting area): SIGN_DIR's Arabic
+  shop sign pictures over about half the ground-floor shop bays, on their coloured bands.
+  - They are laid out as _shopfront lays the bays, 0.8 m high and narrower than the bay.
+  - Grouped into _shop_signs' MultiMeshes, one per picture.
+- **Before and after:** docs/shots/shop_signs_before_after.png (Olaya).
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, match 36, city 306, fire_mode 11, bot 28,
+  movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed; autoplay
+  touch and keyboard PASS.
+  - net: the two voice checks ("B hears A", "B plays A's voice") failed in the long run and in 1
+    run of 2 alone; the other run 93/0. They are among the checks known to fail under load; the
+    signs do not touch voice.
+
+## 2026-11-02 — Edge lines and lane lines on the city roads
+
+- **What** (CityMap._lane_lines, the fighting area, drawn only):
+  - a solid white edge line EDGE_IN 0.35 m inside each kerb on asphalt streets 7 m wide or more;
+  - dashed lane lines halfway out from the middle on streets 14 m or more (the centre's dashes are
+    _streets');
+  - left out where another street crosses.
+- **Before and after:** docs/shots/lane_lines_before_after.png (Olaya: the street by a zebra
+  crossing, and by the kerb).
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS. A clean long run: no load failures this time.
+
+## 2026-11-02 — The world map's names kept apart
+
+- **WorldMapView:** names are placed in order, capitals first and then the most populous, and each
+  is left out where it would cover one already placed. In the Nile Delta, Cairo, Shubra, Giza and
+  Helwan ran into each other; Cairo now reads clearly.
+- **Pictures:** docs/shots/world_map_labels_before_after.png; the four world_map_*.png made again.
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS.
+
+## 2026-11-02 — Stop lines before the zebra crossings
+
+- **CityMap._crossings:** a white stop line STOP_LINE 0.4 m wide, STOP_GAP 1 m before each
+  crossing. It runs across the lanes coming in (traffic keeps right: the right-hand half), from the
+  centre line to 0.4 m short of the kerb.
+- **Before and after:** docs/shots/stop_lines_before_after.png (Olaya).
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, match 36, city 306, fire_mode 11, bot 28,
+  movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed; autoplay
+  touch and keyboard PASS.
+  - net: the two voice checks failed in the long run (as two runs ago), then 93/0 in 2 runs of 2
+    alone.
+
+## 2026-11-02 — The countries named on the world map
+
+- **WorldMapView:** zoomed out (COUNTRY_NAMES_FROM 3 km a pixel or more), each country's Arabic
+  name is drawn large and pale in the middle of its biggest piece of land. The names go in before
+  the cities' names, which keep clear of them.
+- **Pictures:** docs/shots/world_map_all.png and the other three made again.
+- **Phone build:** the Android "Android Phone" preset exported with tonight's code (debug-signed,
+  573 MB; export_presets.cfg unchanged). Not installed: the phone was not connected.
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS. A clean long run.

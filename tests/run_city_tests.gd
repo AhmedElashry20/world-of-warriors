@@ -238,6 +238,17 @@ func _run() -> void:
 			if not c._on_street(z[0]) or c._in_building(z[0]):
 				zebra_bad += 1
 		check(zebra_bad == 0, "%s: %d zebra crossings, all on the street (%d off it or in a building)" % [name, zebras.size(), zebra_bad])
+		# Roof water tanks: solid (a ray down onto one stops at its top) and on a roof (under it, the
+		# roof at the tank's foot).
+		var tanks: Array = c.roof_tanks
+		var tank_bad := 0
+		for tk: Array in tanks:
+			var foot: Vector3 = tk[0]
+			var tall: float = tk[2]
+			var hit_top := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3(0, tall + 2.0, 0), foot + Vector3(0, -1.0, 0)))
+			if hit_top.is_empty() or absf((hit_top["position"] as Vector3).y - (foot.y + tall)) > 0.05:
+				tank_bad += 1
+		check(tank_bad == 0, "%s: %d water tanks on roofs, each solid to its top (%d not)" % [name, tanks.size(), tank_bad])
 		# A flight up to the roof: a player starting on its first step, on the upper floor, ends on
 		# the roof.
 		if not (c.roof_stairs as Array).is_empty():
