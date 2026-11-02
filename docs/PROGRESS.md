@@ -8851,3 +8851,12 @@ Waiting on the owner:
   left hand let down off the aim (`THROW_LET_DOWN` −0.7 rad) and turns with the chest.
 - Evidence: unit `250 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_grenade_throw_before_after.png`.
+
+## 2026-11-02 — Third person: the head back for pills; heal, syringe and climb checked from the side
+
+- Checked from the side (`action_preview.gd heal|inject|pills|climb side`): the heal (rifle let down,
+  hands winding at the chest), the syringe and the climb (both arms up to the edge) read right; no change.
+- Pills: the bottle came up to the mouth with the head level, pushed into the face. Now the head tips back
+  to swallow (`SoldierModel.PILLS_HEAD_BACK` 0.45 rad, eased in with the move).
+- Evidence: unit `251 tests, 0 failed assertions`; net `93 checks, 0 failed`.
+  Shot `docs/shots/tp_pills_head_before_after.png`.

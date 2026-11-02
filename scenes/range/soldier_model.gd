@@ -553,7 +553,7 @@ func _apply_twist() -> void:
 	_twist_mod.head_yaw = _blade
 	_twist_mod.bend = _bend
 	_twist_mod.side = side_bend
-	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD
+	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD + (PILLS_HEAD_BACK * ease(_arm_amount, -1.6) if _arm == "pills" else 0.0)
 	_twist_mod.head_roll = _head.y
 
 
@@ -608,6 +608,9 @@ func set_action(action: String, amount: float) -> void:
 ## turned (radians, left +) away from the throw drawing back, round into it throwing (the arm went
 ## up and out with the chest square on, like a signal).
 const THROW_LET_DOWN := -0.7
+## Pills: the head tipped back to swallow (radians, up +) as the bottle comes to the mouth (it stayed
+## level, the bottle pushed into the face).
+const PILLS_HEAD_BACK := 0.45
 const COOK_TURN := -0.4
 const THROW_TURN := 0.3
 ## The weapon let down for a heal, crouched: its muzzle this far down (radians; -1.2 standing).
