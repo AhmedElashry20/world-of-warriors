@@ -8808,3 +8808,15 @@ Waiting on the owner:
   touch and keyboard PASS.
   - net: the two voice checks failed in the long run (as two runs ago), then 93/0 in 2 runs of 2
     alone.
+
+## 2026-11-02 — The countries named on the world map
+
+- **WorldMapView:** zoomed out (COUNTRY_NAMES_FROM 3 km a pixel or more), each country's Arabic
+  name is drawn large and pale in the middle of its biggest piece of land. The names go in before
+  the cities' names, which keep clear of them.
+- **Pictures:** docs/shots/world_map_all.png and the other three made again.
+- **Phone build:** the Android "Android Phone" preset exported with tonight's code (debug-signed,
+  573 MB; export_presets.cfg unchanged). Not installed: the phone was not connected.
+- **Results:** unit `249 tests, 0 failed assertions`; op 61, net 93, match 36, city 306, fire_mode 11,
+  bot 28, movement 62, killcam 10, streak 10, hp 8, dom 7, kc 9, cp 11, story 24, each 0 failed;
+  autoplay touch and keyboard PASS. A clean long run.
