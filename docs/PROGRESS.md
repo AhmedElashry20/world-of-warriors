@@ -8873,3 +8873,13 @@ Waiting on the owner:
   air from then).
 - Evidence: unit `252 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/fp_grenade_hand_before_after.png` (rifle; cooking; 0.1, 0.25, 0.4 s into the throw).
+
+## 2026-11-02 — Tried and backed out: the real arms on the syringe and the pills (first person)
+
+- The syringe and pills in first person (`MedView`) are held by built hands (capsules and cylinders,
+  an olive tube for the forearm), unlike the weapon's real gloved, camouflaged arms. Tried driving the
+  real arms from MedView's placements (the right fist round the syringe or bottle, the left hand at the
+  end of the forearm, the weapon hidden and the arms kept up): the pills' shake read well, but the real
+  fist, bigger than the built one, hid the syringe and the left forearm under it, and at the mouth the
+  hand filled the view. Backed out (`tools/med_shot.gd`'s live shots, several tries); the built hands stay
+  until a quick preview for MedView lets the places be tuned.
