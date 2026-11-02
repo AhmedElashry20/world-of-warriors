@@ -8718,3 +8718,14 @@ Waiting on the owner:
   side and the weapon goes with it; with the pistol both hands stay on it and it goes over with the
   head. Nothing changed.
 - Shot `docs/shots/tp_lean_crouch_pistol.png` (left: crouched; right: pistol; from behind and the front).
+
+## 2026-11-02 — In-game run (host + client): tonight's changes together
+
+- Ran the range showcase (host and a second client over ENet, software rendering, 7.5 fps here) after
+  tonight's changes; all shots taken, no script errors. The blood mist shows on a real player hit by the
+  range's bots: the red cloud on the body and droplets past him (`docs/shots/blood_mist_ingame.png`,
+  cropped from `player_still`).
+- Showcase fixes: the "other player" was the last body in the list, often a dead bot lying on the
+  ground; now the other window's player (positive id), alive. A `player_hit` shot (one round into the
+  chest at 3 m) when he is still alive by then; in this run the bots had shot him down first.
+- Not shown in game: the lean and the door push (the client does not lean or open a door in the run).

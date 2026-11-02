@@ -2,7 +2,7 @@ extends Node
 ## Fixed camera views of the range for before/after comparisons, plus a Medium frame-rate check.
 ##   host:   godot --path . -- --wow-host --wow-showcase=<dir>
 ##   client: godot --path . -- --wow-join --wow-showcase=1   (stands in view, then walks)
-## Saves overview, cover, player_still, player_walk, weapon_hip, weapon_ads, cases_ground, pistol_draw,
+## Saves overview, cover, player_still, player_close, player_hit, player_walk, weapon_hip, weapon_ads, cases_ground, pistol_draw,
 ## pistol_hip, pistol_ads, dmr_hip, dmr_scope, shotgun_hip/pump/ads/reload, grenade_flight, grenade_blast, grenade_smoke(_late) (with
 ## --wow-blast-frames also the six frames after the blast), grenade_warning(_behind), pickup_ground, pickup_taken, window_dive, window_landed, dust_land, dust_cloud, door_open, door_shut, wall_hip and
 ## wall_ads (half a metre from a wall) PNGs into <dir>.
@@ -66,8 +66,9 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("cover")
 	var other: Node3D = null
+	# The other window's player (a positive id; the bots' are negative), alive.
 	for id in r.players:
-		if r.players[id] != r.local_player:
+		if r.players[id] != r.local_player and int(id) > 0 and r.players[id].alive:
 			other = r.players[id]
 	if other:
 		_aim(r, bot, other.global_position + Vector3(0, 1.1, 0))
@@ -87,6 +88,18 @@ func _run() -> void:
 		r.local_player.viewmodel.get_child(0).visible = false
 		await _wait(0.1)
 		await _shot("player_close")
+		# One round into the chest from here: the blood mist out of the far side (RangeFx, FLESH).
+		# (Only if the range's bots have not shot him down meanwhile.)
+		r.local_player.viewmodel.get_child(0).visible = true
+		if other.alive:
+			_aim(r, bot, other.global_position + Vector3(0, 1.25, 0))
+			await _wait(0.4)
+			bot["buttons"] = NetInput.FIRE
+			await _wait(0.05)
+			bot["buttons"] = 0
+			await _wait(0.06)
+			await _shot("player_hit")
+			await _wait(0.6)
 		_aim(r, bot, other.global_position + Vector3(0.4, 1.0, 0))
 		bot["yaw"] += 0.6
 		await _wait(0.2)
