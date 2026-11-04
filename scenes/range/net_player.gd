@@ -209,6 +209,10 @@ var door_push_at := -100000
 var reviving_spot := Vector3.ZERO
 var reviving_at := -100000
 var _revive_seen := 0.0
+var _land_y_was := 0.0
+var _fall_seen := 0.0
+var _land_amount := 0.0
+var _land_at := -100000
 var door_push_spot := Vector3.ZERO
 
 var _visual: Node3D
@@ -1036,6 +1040,17 @@ func _process(dt: float) -> void:
 		# Reviving a teammate: down on a knee over them, the hands on their chest (Range._note_revivers).
 		_revive_seen = move_toward(_revive_seen, 1.0 if reviving() and not prone else 0.0, dt * 4.0)
 		crouch = maxf(crouch, _revive_seen)
+		# Down from a height: the knees take it, deeper the harder the fall, and the body comes back
+		# up (it landed stiff, straight-legged, from any height).
+		var vy := (global_position.y - _land_y_was) / maxf(dt, 0.001)
+		_land_y_was = global_position.y
+		if not grounded and not riding:
+			_fall_seen = maxf(_fall_seen, -vy)
+		elif _fall_seen > 0.0:
+			_land_amount = land_crush(_fall_seen)
+			_land_at = Time.get_ticks_msec()
+			_fall_seen = 0.0
+		crouch = maxf(crouch, _land_amount * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0))
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
@@ -1222,6 +1237,19 @@ func _camera_feel(dt: float) -> Dictionary:
 ## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
 ## at once, held, and back to the weapon by DOOR_PUSH_TIME.
 const DOOR_PUSH_TIME := 0.55
+## A landing seen from outside: how far down the knees go (0..1 of a crouch) for a fall at `speed`
+## m/s (a jump's own landing, about 3 m/s, hardly; LAND_FULL and more, all the way).
+const LAND_FROM := 3.5
+const LAND_FULL := 9.0
+static func land_crush(speed: float) -> float:
+	return clampf((speed - LAND_FROM) / (LAND_FULL - LAND_FROM), 0.0, 1.0)
+
+
+## Its shape `t` seconds after touching down: down at once, held a moment, back up by 0.6 s.
+static func land_curve(t: float) -> float:
+	if t < 0.0 or t > 0.6:
+		return 0.0
+	return smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.18, 0.6, t))
 ## How long after the last sign of reviving the body still counts as at it (s).
 const REVIVING_HOLD := 0.35
 func reviving() -> bool:

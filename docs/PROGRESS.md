@@ -9071,3 +9071,18 @@ Waiting on the owner:
   bars: only the belt showed. Not worth its cost as things are (a second animated body); left out.
 - Found on the way: this checkout had the car models as Git LFS pointers (`git lfs pull` fixed it; the
   earlier "flaky" car check and the car load errors came from that).
+
+## 2026-11-04 — Third person: a hard landing bends the knees
+
+- Another player dropping from a height landed stiff, straight-legged, from any height. Now
+  (`NetPlayer.land_crush`, `land_curve`, presentation only, from the body's own seen motion, so remote
+  bodies too): from a fall over 3.5 m/s the knees go down (all the way from 9 m/s), at once, held a
+  moment, back up by 0.6 s; a jump's own landing hardly. `tools/land_shot.gd` (a body dropped by hand
+  from a height, by real time).
+- Evidence: unit `259 tests, 0 failed assertions`; bots `28 checks, 0 failed`. Shot
+  `docs/shots/tp_hard_landing.png` (from 3 m, 7.4 m/s: 0.1, 0.25 and 0.5 s after touching down).
+- Net: `93 checks, 2 failed`, both car checks ("USE by the car with A driving: B takes the passenger's
+  seat" / "driving into B runs B over", and "the passenger goes where the car goes"), and the same two
+  fail on the commit before this change. They began here once `git lfs pull` brought the real car
+  models (before, this checkout had LFS pointers and the cars failed to load); not looked into yet —
+  for whoever owns the cars (the Mac session).

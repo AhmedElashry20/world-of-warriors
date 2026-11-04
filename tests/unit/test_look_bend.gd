@@ -163,3 +163,12 @@ func test_a_reviver_is_seen_at_it_while_the_revive_goes_on() -> void:
 	var sm: Script = load("res://scenes/range/soldier_model.gd")
 	var hands: Array = sm.action_hands("revive", 1.0)
 	check((hands[0] as Vector3).z < -0.4 and (hands[0] as Vector3).y < 0.6, "on a knee: the hands down and ahead, on the teammate")
+
+
+func test_a_hard_landing_bends_the_knees() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check_near(float(np.land_crush(3.0)), 0.0, "a jump's own landing: none")
+	check(float(np.land_crush(6.0)) > 0.3 and float(np.land_crush(6.0)) < 0.7, "a fall from a wall: part way")
+	check_near(float(np.land_crush(12.0)), 1.0, "a drop from a roof: all the way down")
+	check(float(np.land_curve(0.12)) > 0.95, "down at once")
+	check_near(float(np.land_curve(0.7)), 0.0, "up again within the second")
