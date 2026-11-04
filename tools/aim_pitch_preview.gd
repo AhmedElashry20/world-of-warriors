@@ -1,7 +1,7 @@
 extends SceneTree
 ## A soldier aiming down, level and up, seen from the side, as another player sees him (for how
 ## the body bends with the look):
-##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close] [pistol] [shotgun] [pump] [kick] [hit] [draw=<0..1>] [crouch]
+##   godot --path . --resolution 1200x600 --script res://tools/aim_pitch_preview.gd -- <out.png> [nobend] [low] [close] [pistol] [shotgun] [pump] [kick] [hit] [draw=<0..1>] [crouch] [slideback] [gun]
 ## `nobend`: the spine and head stay upright (the look before); `low`: at the low ready instead of
 ## aimed; `close`: the head and shoulders, three-quarters from the front (for the cheek on the stock).
 ## Prints the spine's bend and the muzzle's height for each.
@@ -44,6 +44,8 @@ func _run() -> void:
 			model.draw = float(a.substr(5))
 	if args.has("bleed"):
 		model.bleed_press = 1.0
+	if args.has("slideback"):
+		model.slide_back = 1.0
 	if args.has("armhurt"):
 		model.arm_hurt = 1.0
 	if args.has("hit"):
@@ -68,6 +70,12 @@ func _run() -> void:
 	for p: float in PITCHES:
 		for f in 40:
 			model.animate(0.0, 1.0 if args.has("crouch") else 0.0, p, 0.0, 0.0 if args.has("low") else 1.0)
+			await process_frame
+		if args.has("gun"):
+			# Close on the weapon, from its right side.
+			cam.fov = 12
+			cam.position = model.muzzle_global() + Vector3(0.0, 0.05, 2.4)
+			cam.look_at(model.muzzle_global() + Vector3(0.09, -0.03, 0.0))
 			await process_frame
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())

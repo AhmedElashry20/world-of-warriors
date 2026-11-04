@@ -1117,6 +1117,10 @@ func _process(dt: float) -> void:
 		var kc := SoldierModel.kick_curve(since) if since < 0.6 else 0.0
 		_soldier.kick_back = weapon.data.kick_back * TP_KICK_BACK * kc
 		_soldier.kick_rot = deg_to_rad(weapon.data.kick_rot) * TP_KICK_ROT * kc
+		# The pistol's slide, as in the hands (Viewmodel.slide_back): back and home on the shot, back on empty.
+		var slide_kick := 1.0 - since / Viewmodel.SLIDE_CYCLE if shot_at > 0 and since < Viewmodel.SLIDE_CYCLE else 0.0
+		_soldier.slide_back = Viewmodel.slide_back(slide_kick, weapon.ammo == 0,
+				clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0) if weapon.is_reloading() else -1.0)
 		# Hit: the bullet's push in the body's own frame, as much as is left of the jerk.
 		var hit_since := float(Time.get_ticks_msec() - hit_at) / 1000.0
 		if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO:

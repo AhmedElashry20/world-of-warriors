@@ -9204,3 +9204,13 @@ Waiting on the owner:
 - Test `test_a_pistol_slide_cycles_and_locks_back_empty`. Tool `tools/slide_preview.gd`; shot
   `docs/shots/fp_pistol_slide.png` (loaded, empty: the barrel out in front of the slide).
 - Evidence: unit `264 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — The pistol's slide from outside too
+
+- Seen from outside, the pistol (PistolModel) now does what it does in the hands: its "Slide" goes back on each
+  shot and stays back on an empty magazine (`SoldierModel.slide_back`, set by `NetPlayer` from the last shot and
+  the weapon's ammo and reload through `Viewmodel.slide_back`). Presentation only. Another player's empty
+  magazine shows only where that client knows the ammo (the cycle on each shot shows always).
+- `tools/aim_pitch_preview.gd` gained `slideback` and `gun` (close on the weapon); shot
+  `docs/shots/tp_pistol_slide.png` (home, back).
+- Evidence: unit `264 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
