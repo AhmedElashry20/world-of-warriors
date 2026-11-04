@@ -173,6 +173,10 @@ var _sway_vel := Vector2.ZERO
 ## The view's facing last frame (yaw, pitch), for how fast it turns; seconds breathed.
 var _view_was := Vector2(INF, INF)
 var _breath_t := 0.0
+## Out of breath: the breath this many times as fast and as deep (the rest 15 a minute and 7 mm).
+const PUFF_RATE := 2.6
+const PUFF_DEPTH := 3.0
+var _puff := 0.0
 ## The body's movement in its own frame, smoothed (m/s); the landing spring (metres down, and its
 ## speed); falling speed so far and whether on the ground last frame.
 var _lean := Vector3.ZERO
@@ -707,8 +711,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var sw := sway_step(_sway, _sway_vel, sway_target(rate, ads), dt)
 	_sway = sw[0]
 	_sway_vel = sw[1]
-	_breath_t += dt
-	var breathing := breath(_breath_t, ads, speed)
+	# Out of breath (stamina run low, or winded): faster and deeper, the weapon heaving with it (the
+	# aim already shook, unseen: Loadout.aim_factor).
+	var shaky: float = player.cfg.fight_stamina_shaky if player.cfg else 20.0
+	_puff = move_toward(_puff, 1.0 if player.winded or player.stamina < shaky else 0.0, dt * 1.5)
+	_breath_t += dt * lerpf(1.0, PUFF_RATE, _puff)
+	var breathing := breath(_breath_t, ads, minf(speed, lerpf(speed, 0.6, _puff))) * lerpf(1.0, PUFF_DEPTH, _puff)
 	if player.grounded:
 		_bob_phase += dt * speed / WeaponBob.stride(speed)
 	# The swing builds over the first steps and dies away over a moment when the body stops (it

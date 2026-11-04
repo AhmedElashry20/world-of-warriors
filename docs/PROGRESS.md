@@ -9117,3 +9117,16 @@ Waiting on the owner:
   frame and the push lasts half of one: the tool holds the push at 0.1, 0.2 and 0.35 s for each picture.
   The server's door comes about 0.8 s after the press here.)
 - Shot `docs/shots/door_push_ingame.png` (0.2 s in: first person, then from behind).
+
+## 2026-11-05 — Out of breath: seen in the weapon (first and third person)
+
+- Run low on stamina (under `fight_stamina_shaky`, or winded) the aim already shook (`Loadout.aim_factor`)
+  but nothing showed it: the weapon breathed 15 a minute, 7 mm, as at rest. Now it pants: the breath
+  `PUFF_RATE` 2.6 times as fast (about 39 a minute) and `PUFF_DEPTH` 3 times as deep, eased in and out over
+  two thirds of a second, in first person (`Viewmodel`, the breath's own clock so the speed-up has no
+  jump) and from outside (`SoldierModel.puff`, from the stamina in the snapshot), seen walking too.
+- `tools/breath_trace.gd`; chart `docs/shots/fp_out_of_breath.png` (the weapon's pitch standing still,
+  rested ±0.4°, out of breath about ±1.2°).
+- Evidence: unit `260 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: two runs with
+  "a bot with a DMR 60 m off hits the player" failing, then two clean runs `28 checks, 0 failed` (and one
+  clean run without the change): a chancy check, not this change.

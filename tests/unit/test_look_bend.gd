@@ -172,3 +172,11 @@ func test_a_hard_landing_bends_the_knees() -> void:
 	check_near(float(np.land_crush(12.0)), 1.0, "a drop from a roof: all the way down")
 	check(float(np.land_curve(0.12)) > 0.95, "down at once")
 	check_near(float(np.land_curve(0.7)), 0.0, "up again within the second")
+
+
+func test_out_of_breath_breathes_fast_and_deep() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	var sm: Script = load("res://scenes/range/soldier_model.gd")
+	var rate: float = 15.0 * vm_s.PUFF_RATE
+	check(rate > 30.0 and rate < 50.0, "panting: %.0f breaths a minute (a run's, not a rest's 15)" % rate)
+	check(vm_s.PUFF_DEPTH > 2.0 and sm.PUFF_DEPTH == vm_s.PUFF_DEPTH and sm.PUFF_RATE == vm_s.PUFF_RATE, "deeper, the same seen from the eye and from outside")
