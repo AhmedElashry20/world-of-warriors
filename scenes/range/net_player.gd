@@ -1009,6 +1009,15 @@ func _process(dt: float) -> void:
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
+	if _revive_seen > 0.0:
+		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt
+		# facing wherever the aim was, the hands reaching off into the air).
+		var to := reviving_spot - global_position
+		var face := atan2(-to.x, -to.z)
+		var k := ease(_revive_seen, -1.6)
+		_visual.rotation.y = lerp_angle(_leg_yaw, face, k)
+		if _soldier:
+			_soldier.twist *= 1.0 - k
 	if riding and at_mounted_gun():
 		# Standing at a technical's gun, turned with the aim.
 		_visual.rotation = Vector3(0.0, yaw, 0.0)

@@ -9044,3 +9044,13 @@ Waiting on the owner:
 - Evidence: unit `258 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_revive.png` (`action_preview.gd revive crouch side`). Not yet seen in a live
   match with a real revive.
+
+## 2026-11-04 — The reviver turns to the teammate
+
+- Seen together (`tools/revive_shot.gd`: two NetPlayers, the real body pipeline), the reviver knelt
+  facing wherever the aim was, the hands reaching off into the air beside the teammate. Now while
+  reviving the whole body turns to the knocked teammate (`NetPlayer`, `_revive_seen`; the aim itself is
+  unchanged) and kneels over them, the hands on their back; the knocked one lies face down, the weapon
+  put away, an arm out ahead.
+- Evidence: unit `258 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_revive_pair.png`.
