@@ -9150,3 +9150,12 @@ Waiting on the owner:
   or once the bleeding is stopped (a bandage or a kit). Presentation only.
 - `tools/aim_pitch_preview.gd` takes `bleed`. Shot `docs/shots/tp_bleed_press.png` (left: as before; right: bleeding).
 - Evidence: unit `261 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — Under fire, seen from outside: a quick duck
+
+- A round cracking past a player's head showed nothing on their body (only the own view narrowed and
+  flinched). Now each client, from the shots it draws (its own and others'), finds the bodies whose head
+  a round passed within `NetPlayer.DUCK_NEAR` 1.2 m of (`Range._note_ducks`) and they duck: `DUCK_DEPTH`
+  0.3 of a crouch, at once, back up within half a second (`duck_curve`). Presentation only.
+- `tools/duck_shot.gd`; shot `docs/shots/tp_duck_under_fire.png` (standing; 0.1 s after a crack).
+- Evidence: unit `262 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 1 failed`.

@@ -195,3 +195,10 @@ func test_a_hurt_arm_trembles() -> void:
 		was = v.x
 	check(most > 0.001 and most < 0.01, "a small tremble (%.4f rad at most)" % most)
 	check(sign_changes > 10, "a fast one: %d swings a second" % sign_changes)
+
+
+func test_a_round_past_the_head_makes_one_duck() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(float(np.duck_curve(0.08)) > 0.95, "at once")
+	check_near(float(np.duck_curve(0.6)), 0.0, "up again within the second")
+	check(np.DUCK_DEPTH < 0.5, "a duck, not a crouch (%.2f of one)" % np.DUCK_DEPTH)

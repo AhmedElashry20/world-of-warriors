@@ -211,6 +211,8 @@ var reviving_at := -100000
 var _revive_seen := 0.0
 var _wall_seen := 0.0
 var _land_y_was := 0.0
+## A round cracked past the head (Range, presentation): when (ms), for a duck.
+var duck_at := -100000
 var _fall_seen := 0.0
 var _land_amount := 0.0
 var _land_at := -100000
@@ -1052,6 +1054,8 @@ func _process(dt: float) -> void:
 			_land_at = Time.get_ticks_msec()
 			_fall_seen = 0.0
 		crouch = maxf(crouch, _land_amount * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0))
+		# A round cracked past the head: a quick duck, the head and shoulders down a moment.
+		crouch = maxf(crouch, DUCK_DEPTH * duck_curve(float(Time.get_ticks_msec() - duck_at) / 1000.0))
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
@@ -1260,6 +1264,16 @@ func _wall_ahead_body() -> float:
 		return 0.0
 	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.35) / (WALL_REACH_BODY - 0.35), 0.0, 1.0)
 const WALL_REACH_BODY := 1.0
+## Under fire, seen from outside: a round passing within DUCK_NEAR m of the head makes the body duck
+## DUCK_DEPTH of a crouch, at once and back over half a second.
+const DUCK_NEAR := 1.2
+const DUCK_DEPTH := 0.3
+static func duck_curve(t: float) -> float:
+	if t < 0.0 or t > 0.55:
+		return 0.0
+	return smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.12, 0.55, t))
+
+
 ## A landing seen from outside: how far down the knees go (0..1 of a crouch) for a fall at `speed`
 ## m/s (a jump's own landing, about 3 m/s, hardly; LAND_FULL and more, all the way).
 const LAND_FROM := 3.5

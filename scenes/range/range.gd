@@ -4295,6 +4295,7 @@ func _local_effects(res: Dictionary) -> void:
 					normal = -dir
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal, local_player.peer_id)
+		_note_ducks(origin, origin + dir * dist, local_player.peer_id)
 		if shot_i % per != 0:
 			continue
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
@@ -4306,6 +4307,23 @@ func _local_effects(res: Dictionary) -> void:
 		if w.data.reload_per_round:
 			# Pump action: the slide goes back and forward after each shot.
 			get_tree().create_timer(0.28).timeout.connect(func() -> void: _fx.play_2d("pump", -5.0, 0.04))
+
+
+## Others under fire (seen from outside): a round cracking past a body's head makes it duck a moment
+## (NetPlayer.duck_at). Presentation only, each client from the shots it draws (ours too).
+func _note_ducks(origin: Vector3, end: Vector3, shooter: int) -> void:
+	if is_server_only():
+		return
+	var seg := end - origin
+	for id in players:
+		var o: NetPlayer = players[id]
+		if o == local_player or not o.alive or o.peer_id == shooter:
+			continue
+		var head := o.global_position + Vector3(0.0, 1.5, 0.0)
+		var t := clampf((head - origin).dot(seg) / maxf(seg.length_squared(), 0.001), 0.0, 1.0)
+		var gap := (origin + seg * t).distance_to(head)
+		if t > 0.05 and t < 0.98 and gap < NetPlayer.DUCK_NEAR and gap > 0.25:
+			o.duck_at = Time.get_ticks_msec()
 
 
 func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0, loud := true) -> void:
@@ -4340,6 +4358,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 			if _hud:
 				_hud.suppressed()
 			local_player.kick(deg_to_rad(0.6))
+	_note_ducks(origin, end, shooter)
 	_fx.shot(muzzle, end, surface, normal, shooter)
 	if loud:
 		_fx.muzzle_flash(muzzle, (end - origin).normalized())
