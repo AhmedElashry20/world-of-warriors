@@ -29,7 +29,7 @@ func _run() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-45), deg_to_rad(35), 0)
 	world.add_child(sun)
-	var model := SoldierModel.new()
+	var model: Node3D = load("res://scenes/range/soldier_model.gd").new()
 	world.add_child(model)
 	model.rotation.y = PI * 0.5
 	model.bend_with_look = not args.has("nobend")
@@ -68,9 +68,9 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())
 		if args.has("measure"):
-			var sk := model.skeleton
+			var sk: Skeleton3D = model.skeleton
 			for bn in ["Bip01 Head", "Bip01 R UpperArm", "Bip01 R Clavicle", "Bip01 Neck"]:
-				var bi := sk.find_bone(bn)
+				var bi: int = sk.find_bone(bn)
 				if bi >= 0:
 					print("    %s at %s" % [bn, model.to_local(sk.global_transform * sk.get_bone_global_pose(bi).origin)])
 			var ab := AABB()
@@ -89,12 +89,12 @@ func _run() -> void:
 						ab = ab.expand(c)
 			print("    rifle box (model space) from %s to %s" % [ab.position, ab.end])
 			for side in ["L", "R"]:
-				var u := sk.find_bone("Bip01 %s UpperArm" % side)
-				var fa := sk.find_bone("Bip01 %s Forearm" % side)
-				var ha := sk.find_bone("Bip01 %s Hand" % side)
-				var ur := sk.get_bone_global_rest(u).origin
-				var fr := sk.get_bone_global_rest(fa).origin
-				var hr := sk.get_bone_global_rest(ha).origin
+				var u: int = sk.find_bone("Bip01 %s UpperArm" % side)
+				var fa: int = sk.find_bone("Bip01 %s Forearm" % side)
+				var ha: int = sk.find_bone("Bip01 %s Hand" % side)
+				var ur: Vector3 = sk.get_bone_global_rest(u).origin
+				var fr: Vector3 = sk.get_bone_global_rest(fa).origin
+				var hr: Vector3 = sk.get_bone_global_rest(ha).origin
 				var tgt: Node3D = model._left_target if side == "L" else model._right_target
 				var at := model.to_local(sk.global_transform * sk.get_bone_global_pose(u).origin)
 				print("    arm %s  length %.3f  shoulder %s  hand target %s  reach used %.0f%%" % [side, ur.distance_to(fr) + fr.distance_to(hr), at, model.to_local(tgt.global_position), 100.0 * at.distance_to(model.to_local(tgt.global_position)) / (ur.distance_to(fr) + fr.distance_to(hr))])

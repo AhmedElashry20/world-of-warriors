@@ -463,7 +463,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
 		if draw > 0.0:
 			var dk := ease(draw, 0.6)
-			_aim_pivot.rotation.x -= DRAW_DIP * dk
+			_aim_pivot.rotation.x -= (DRAW_DIP_PISTOL if _slot == 1 else DRAW_DIP) * dk
 			_aim_pivot.position += (DRAW_FROM_PISTOL if _slot == 1 else DRAW_FROM) * dk
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
@@ -749,7 +749,10 @@ static func idle_breath(t: float, phase: float, aimed: float) -> Vector3:
 var draw := 0.0
 const DRAW_DIP := 1.0
 const DRAW_FROM := Vector3(0.12, -0.3, 0.12)
-const DRAW_FROM_PISTOL := Vector3(0.18, -0.45, 0.35)
+## (The pistol out of the holster on the right hip, muzzle straight down: turned down about the
+## pivot, ahead of which it is held, it hung by the knee in the air, away from the hand.)
+const DRAW_FROM_PISTOL := Vector3(0.2, -0.1, 0.15)
+const DRAW_DIP_PISTOL := 1.3
 ## Hit: the body jerked by the bullet (set by the body each frame): x the push across it (+ to its
 ## right), y along it (+ backwards), already scaled by how long ago (flinch_curve). A body that was
 ## shot showed nothing until it died.

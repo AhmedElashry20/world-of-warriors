@@ -9086,3 +9086,13 @@ Waiting on the owner:
   fail on the commit before this change. They began here once `git lfs pull` brought the real car
   models (before, this checkout had LFS pointers and the cars failed to load); not looked into yet —
   for whoever owns the cars (the Mac session).
+
+## 2026-11-04 — Third person: the pistol drawn from the hip
+
+- Seen from the side (`tools/aim_pitch_preview.gd low pistol draw=<0..1>`; it now loads the soldier by
+  path and types its variables, so it compiles again), the pistol coming out of the draw hung in the air
+  by the knee, away from the hand: turned muzzle down about the pivot it is held ahead of. Now it starts
+  at the right hip, straight down (`DRAW_FROM_PISTOL` (0.2, −0.1, 0.15), its own `DRAW_DIP_PISTOL` 1.3),
+  and comes up into the hands. The rifle's draw was fine (from the side, behind the body).
+- Evidence: unit `259 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_pistol_draw_before_after.png`.
