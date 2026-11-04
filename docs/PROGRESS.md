@@ -9182,3 +9182,7 @@ Waiting on the owner:
 - "A hurt bot in a fight throws a smoke" failed now and then with the bot idle (`state 0`): it was left
   to see the player 24 m off and sometimes stood facing away, so no fight and no smoke. It is now told where
   the player is (`brain.hear_report`, as the DMR check is). Bots: 4 runs of 4 `28 checks, 0 failed`.
+- Net, 3 runs: two clean, one with "the passenger goes where the car goes (0.2 m)" failing: B was in the
+  seat (the seat check passed) but in that second the car went only 0.2 m, likely stuck after running B
+  over (A drives straight on). For the cars' owner: the check could move the car somewhere open, or
+  turn it, before B gets in. Left as it is here.
