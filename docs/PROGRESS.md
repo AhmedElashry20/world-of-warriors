@@ -9186,3 +9186,11 @@ Waiting on the owner:
   seat (the seat check passed) but in that second the car went only 0.2 m, likely stuck after running B
   over (A drives straight on). For the cars' owner: the check could move the car somewhere open, or
   turn it, before B gets in. Left as it is here.
+
+## 2026-11-05 — Into a car's seat (and out), not appearing there
+
+- Getting in or out of a car the body was in the seat (or beside the car) at once, as the server moves it.
+  Now, seen from outside, it goes from where it stood to the seat and back over `NetPlayer.RIDE_SHIFT_TIME`
+  0.45 s (an offset from the old place, eased away; not for jumps over 4 m). Presentation only.
+- `tools/ride_in_shot.gd` (a stand-in seat); shot `docs/shots/tp_get_in_car.png` (standing; 0.1, 0.25, 0.5 s in).
+- Evidence: unit `263 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

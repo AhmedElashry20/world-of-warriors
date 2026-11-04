@@ -215,6 +215,10 @@ var reviving_at := -100000
 var _revive_seen := 0.0
 var _wall_seen := 0.0
 var _land_y_was := 0.0
+var _ride_was := false
+var _ride_off := Vector3.ZERO
+var _ride_at := -100000
+var _vis_world_was := Vector3.INF
 ## A round cracked past the head (Range, presentation): when (ms), for a duck.
 var duck_at := -100000
 var _fall_seen := 0.0
@@ -1037,6 +1041,17 @@ func _process(dt: float) -> void:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
 		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
 		_visual.position = _smooth + Vector3(0.0, -SEAT_DROP, 0.0)
+	# Getting in or out of a car: the body goes from where it stood to the seat (and back) over
+	# RIDE_SHIFT_TIME, rather than appearing there (the body itself is moved at once, by the server).
+	if riding != _ride_was:
+		_ride_was = riding
+		var off := (_vis_world_was - global_position) - _visual.position
+		_ride_off = off if off.length() < 4.0 and _vis_world_was != Vector3.INF else Vector3.ZERO
+		_ride_at = Time.get_ticks_msec()
+	var ride_k := 1.0 - smoothstep(0.0, RIDE_SHIFT_TIME, float(Time.get_ticks_msec() - _ride_at) / 1000.0)
+	if ride_k > 0.0:
+		_visual.position += _ride_off * ride_k
+	_vis_world_was = _visual.global_position if is_inside_tree() else Vector3.INF
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
@@ -1289,6 +1304,10 @@ static func duck_curve(t: float) -> float:
 	if t < 0.0 or t > 0.55:
 		return 0.0
 	return smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.12, 0.55, t))
+
+
+## Getting in or out of a car, seen from outside: how long the body takes from where it stood to the seat.
+const RIDE_SHIFT_TIME := 0.45
 
 
 ## A landing seen from outside: how far down the knees go (0..1 of a crouch) for a fall at `speed`
