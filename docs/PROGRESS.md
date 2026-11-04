@@ -9176,3 +9176,9 @@ Waiting on the owner:
   (`[0, "bleeding", 0.0]`). The check now keeps them from bleeding meanwhile; it passed 3 runs of 3.
 - Evidence: unit `263 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`
   twice of three runs, the third the smoke-grenade checks (known to come and go).
+
+## 2026-11-05 — The chancy smoke-grenade bot check made steady
+
+- "A hurt bot in a fight throws a smoke" failed now and then with the bot idle (`state 0`): it was left
+  to see the player 24 m off and sometimes stood facing away, so no fight and no smoke. It is now told where
+  the player is (`brain.hear_report`, as the DMR check is). Bots: 4 runs of 4 `28 checks, 0 failed`.

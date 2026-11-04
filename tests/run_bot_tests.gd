@@ -272,6 +272,9 @@ func _run() -> void:
 		if brain.body.loadout.heal_left <= 0.0:
 			brain.body.hp = 40.0
 	physics_frame.connect(hold)
+	# (Told where the player is, as in the DMR check: left to see them, the bot stood idle now and
+	# then, facing away, and the check failed with nothing about smoke tried.)
+	brain.hear_report(me.global_position)
 	var thrower := [Vector3.INF]
 	var smoked := await _wait_until(func() -> bool:
 		for gid in _server._grenades:
