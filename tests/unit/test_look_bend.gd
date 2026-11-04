@@ -180,3 +180,18 @@ func test_out_of_breath_breathes_fast_and_deep() -> void:
 	var rate: float = 15.0 * vm_s.PUFF_RATE
 	check(rate > 30.0 and rate < 50.0, "panting: %.0f breaths a minute (a run's, not a rest's 15)" % rate)
 	check(vm_s.PUFF_DEPTH > 2.0 and sm.PUFF_DEPTH == vm_s.PUFF_DEPTH and sm.PUFF_RATE == vm_s.PUFF_RATE, "deeper, the same seen from the eye and from outside")
+
+
+func test_a_hurt_arm_trembles() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	var most := 0.0
+	var sign_changes := 0
+	var was := 0.0
+	for i in 600:
+		var v: Vector2 = vm_s.arm_tremor(i / 600.0)
+		most = maxf(most, absf(v.x))
+		if v.x * was < 0.0:
+			sign_changes += 1
+		was = v.x
+	check(most > 0.001 and most < 0.01, "a small tremble (%.4f rad at most)" % most)
+	check(sign_changes > 10, "a fast one: %d swings a second" % sign_changes)

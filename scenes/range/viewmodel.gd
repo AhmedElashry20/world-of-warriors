@@ -177,6 +177,16 @@ var _breath_t := 0.0
 const PUFF_RATE := 2.6
 const PUFF_DEPTH := 3.0
 var _puff := 0.0
+## A hurt arm: the tremble (pitch, yaw: rad), uneven at about 6-9 shakes a second, ARM_TREMOR deep, and
+## the weapon sagged ARM_SAG at the hip.
+const ARM_TREMOR := 0.004
+const ARM_SAG := 0.05
+var _arm_hurt := 0.0
+var _tremor_seed := randf() * 100.0
+
+
+static func arm_tremor(t: float) -> Vector2:
+	return Vector2(sin(TAU * 7.3 * t) + 0.6 * sin(TAU * 11.1 * t + 1.3), sin(TAU * 6.1 * t + 0.7) + 0.5 * sin(TAU * 9.7 * t)) * ARM_TREMOR * 0.6
 ## The body's movement in its own frame, smoothed (m/s); the landing spring (metres down, and its
 ## speed); falling speed so far and whether on the ground last frame.
 var _lean := Vector3.ZERO
@@ -717,6 +727,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_puff = move_toward(_puff, 1.0 if player.winded or player.stamina < shaky else 0.0, dt * 1.5)
 	_breath_t += dt * lerpf(1.0, PUFF_RATE, _puff)
 	var breathing := breath(_breath_t, ads, minf(speed, lerpf(speed, 0.6, _puff))) * lerpf(1.0, PUFF_DEPTH, _puff)
+	# A hurt arm: the hands tremble and the weapon sags a little (the aim was already worse, unseen:
+	# BalanceConfig.wound_arm_aim). Aimed, the tremble is still there, a little less.
+	_arm_hurt = move_toward(_arm_hurt, 1.0 if player.arm_wound else 0.0, dt * 2.0)
+	if _arm_hurt > 0.0:
+		var tr := arm_tremor(Time.get_ticks_msec() / 1000.0 + _tremor_seed) * lerpf(1.0, 0.7, ads) * _arm_hurt
+		breathing += tr + Vector2(-ARM_SAG * (1.0 - ads), 0.0) * _arm_hurt
 	if player.grounded:
 		_bob_phase += dt * speed / WeaponBob.stride(speed)
 	# The swing builds over the first steps and dies away over a moment when the body stops (it

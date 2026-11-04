@@ -459,6 +459,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.x += WALL_TILT * wk
 			_aim_pivot.position += WALL_PULL * wk
 		# Standing still: breathing (gone as the steps take over).
+		# A hurt arm (`arm_hurt`, set by the body): the weapon sags and trembles.
+		if arm_hurt > 0.0:
+			var tt := Time.get_ticks_msec() / 1000.0 + _breath_phase
+			_aim_pivot.rotation.x += (-ARM_SAG_TP + (sin(TAU * 7.3 * tt) + 0.6 * sin(TAU * 11.1 * tt)) * ARM_TREMOR_TP) * arm_hurt
+			_aim_pivot.rotation.y += sin(TAU * 6.1 * tt + 0.7) * ARM_TREMOR_TP * arm_hurt
 		# Out of breath (`puff`, set by the body): faster and deeper, and seen walking too.
 		_breath_clock += dt * lerpf(1.0, PUFF_RATE, puff)
 		var still := maxf(1.0 - smoothstep(0.1, 0.6, speed), puff * (1.0 - smoothstep(2.0, 4.0, speed))) * (0.0 if lying else 1.0)
@@ -751,6 +756,10 @@ var _breath_clock := 0.0
 ## Out of breath (0..1, set by the body: stamina run low): the breath PUFF_RATE times as fast and
 ## PUFF_DEPTH as deep, the shoulders and the weapon heaving with it.
 var puff := 0.0
+## A hurt arm (0..1, set by the body): the weapon sagged ARM_SAG_TP rad and trembling ARM_TREMOR_TP.
+var arm_hurt := 0.0
+const ARM_SAG_TP := 0.08
+const ARM_TREMOR_TP := 0.006
 const PUFF_RATE := 2.6
 const PUFF_DEPTH := 3.0
 

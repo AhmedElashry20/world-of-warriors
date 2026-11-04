@@ -9130,3 +9130,14 @@ Waiting on the owner:
 - Evidence: unit `260 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: two runs with
   "a bot with a DMR 60 m off hits the player" failing, then two clean runs `28 checks, 0 failed` (and one
   clean run without the change): a chancy check, not this change.
+
+## 2026-11-05 — A hurt arm: the hands tremble, the weapon sags
+
+- A bullet in the arm made the aim worse (`BalanceConfig.wound_arm_aim`) with nothing to see. Now the
+  hands tremble (an uneven shake of about 6 to 11 a second, a few tenths of a degree; `Viewmodel.arm_tremor`,
+  a little less aimed) and the weapon sags at the hip (`ARM_SAG`), in first person; from outside the
+  weapon sags `ARM_SAG_TP` 0.08 rad and trembles too (`SoldierModel.arm_hurt`, from `arm_wound` in the
+  snapshot). Healed (a kit), it goes.
+- `tools/aim_pitch_preview.gd` takes `armhurt`. Shot `docs/shots/tp_arm_hurt_sag.png` (left whole, right
+  hurt: the sag; the tremble shows only moving).
+- Evidence: unit `261 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

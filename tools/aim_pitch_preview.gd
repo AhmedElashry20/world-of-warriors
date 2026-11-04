@@ -42,6 +42,8 @@ func _run() -> void:
 	for a in args:
 		if a.begins_with("draw="):
 			model.draw = float(a.substr(5))
+	if args.has("armhurt"):
+		model.arm_hurt = 1.0
 	if args.has("hit"):
 		# A bullet from in front, at the peak of the jerk.
 		model.flinch = Vector2(0.3, 1.0)
