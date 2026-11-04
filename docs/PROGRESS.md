@@ -9064,5 +9064,10 @@ Waiting on the owner:
   on the Rocketbox body offline, but the soldiers wear NIMR (`NimrModel`, posed by `RigCopy`), and in a
   live game the copy of NIMR's body drew black scraps round the camera instead of legs, whatever the cut.
   Backed out; to retry: look at how NIMR's meshes are split (body, clothes, gear) and cut each.
+- Second try the same day: NIMR is one skinned mesh of 10 surfaces (head, helmet, plate, gloves,
+  pouches, black straps, boots, jacket, trousers, eyes); the "scraps" were the black straps and belt and
+  the open trousers seen from straight above. With the body set back behind the eye the legs drew, but
+  at the lowest look allowed they fall at the very bottom of the view, under the weapon and the HUD's
+  bars: only the belt showed. Not worth its cost as things are (a second animated body); left out.
 - Found on the way: this checkout had the car models as Git LFS pointers (`git lfs pull` fixed it; the
   earlier "flaky" car check and the car load errors came from that).
