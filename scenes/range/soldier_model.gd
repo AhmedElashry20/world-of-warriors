@@ -630,6 +630,8 @@ const ACTION_HANDS := {
 	"heal": [Vector3(0.02, 1.32, -0.32), Vector3(-0.1, 1.28, -0.28)],
 	"inject": [Vector3(0.04, 1.36, -0.3), Vector3(-0.1, 1.28, -0.28)],
 	"pills": [Vector3(0.06, 1.6, -0.2), Vector3()],
+	# Reviving, on a knee (lowered by ARMS_CROUCH_DROP): both hands down on the teammate's chest ahead.
+	"revive": [Vector3(0.07, 0.92, -0.58), Vector3(-0.09, 0.92, -0.54)],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -682,7 +684,7 @@ func _apply_action() -> void:
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
-	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills":
+	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills" or _arm == "revive":
 		# Let down muzzle first; crouched, less far (the hunched back tipped it until its stock stood up
 		# behind the shoulder).
 		var down := -1.2 if _arm == "climb" else lerpf(-1.2, LET_DOWN_CROUCHED, clampf(_crouch_seen, 0.0, 1.0))

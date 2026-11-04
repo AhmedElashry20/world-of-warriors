@@ -204,6 +204,11 @@ var hit_at := 0
 ## Client: when this body last pushed a door open or shut (msec) and the door's middle (world), for
 ## the hand going out to it (Range._note_door_push).
 var door_push_at := -100000
+## Reviving a knocked teammate at `reviving_spot` (set while their revive goes up: Range._note_revivers),
+## as of `reviving_at` (ms); kneeling over them, the weapon down, the hands on their chest.
+var reviving_spot := Vector3.ZERO
+var reviving_at := -100000
+var _revive_seen := 0.0
 var door_push_spot := Vector3.ZERO
 
 var _visual: Node3D
@@ -1019,6 +1024,9 @@ func _process(dt: float) -> void:
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := ProneDrop.kneel(prone_view) if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		# Reviving a teammate: down on a knee over them, the hands on their chest (Range._note_revivers).
+		_revive_seen = move_toward(_revive_seen, 1.0 if reviving() and not prone else 0.0, dt * 4.0)
+		crouch = maxf(crouch, _revive_seen)
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
@@ -1205,6 +1213,10 @@ func _camera_feel(dt: float) -> Dictionary:
 ## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
 ## at once, held, and back to the weapon by DOOR_PUSH_TIME.
 const DOOR_PUSH_TIME := 0.55
+## How long after the last sign of reviving the body still counts as at it (s).
+const REVIVING_HOLD := 0.35
+func reviving() -> bool:
+	return Time.get_ticks_msec() - reviving_at < int(REVIVING_HOLD * 1000.0)
 ## Leaning, seen from outside: the body tips LEAN_TILT rad from the feet and the chest bends LEAN_BEND
 ## rad more at the waist, the head coming out about as far as the eye does (FpsMovement.LEAN_OFFSET).
 ## It all tipped 0.21 rad from the feet, stiff, the feet coming off the ground on one side.
@@ -1348,6 +1360,8 @@ func _arm_action() -> String:
 		return "cook"
 	if loadout.throw_left > 0.0:
 		return "throw"
+	if _revive_seen > 0.0:
+		return "revive"
 	if loadout.heal_left > 0.0:
 		# (A syringe and pills are seen as themselves: SoldierModel's "inject" and "pills".)
 		return {"syringe": "inject", "pills": "pills"}.get(loadout.heal_kind, "heal")
@@ -1369,6 +1383,8 @@ func _arm_amount() -> float:
 		"reload", "reload_shell":
 			# How far into it (its time left, of the weapon's reload time).
 			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
+		"revive":
+			return _revive_seen
 		"heal", "inject", "pills":
 			# In over a quarter second from the start, out over the last quarter.
 			var total := Loadout.use_time(loadout.heal_kind)

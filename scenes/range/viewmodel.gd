@@ -538,6 +538,7 @@ const CRAWL_SWAY := 0.02
 const CRAWL_PLANT := Vector3(-0.22, -0.1, -0.5)
 var _crawl := 0.0
 var _knocked_seen := 0.0
+var _revive_fp := 0.0
 var _crawl_phase := 0.0
 
 
@@ -672,6 +673,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# hand still reaches ahead each pull.
 	_knocked_seen = move_toward(_knocked_seen, 1.0 if player.knocked else 0.0, dt * 3.0)
 	draw = maxf(draw, _knocked_seen)
+	# Reviving a teammate: the weapon down out of the way, the hands on them below the view.
+	_revive_fp = move_toward(_revive_fp, 1.0 if player.reviving() else 0.0, dt * 4.0)
+	draw = maxf(draw, _revive_fp)
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
 	draw = maxf(draw, DOOR_DRAW * NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.

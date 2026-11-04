@@ -9030,3 +9030,17 @@ Waiting on the owner:
 - Evidence: unit `257 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`
   (a first run had 1 failure, the flaky one; passed on the rerun).
   Shot `docs/shots/tp_knocked_before_after.png`.
+
+## 2026-11-04 — Reviving a teammate: seen kneeling over them, the weapon down
+
+- Reviving (a teammate holding USE by a knocked one, `Range._tick_knocked`) showed nothing: the reviver
+  stood, weapon up, while the bar filled. The server keeps no reviver, so each client works it out
+  (`Range._note_revivers`, presentation only): a knocked body whose revive is going up has its nearest
+  standing teammate in reach at work on it (`NetPlayer.reviving_spot`/`reviving_at`, held
+  `REVIVING_HOLD` 0.35 s past the last rise).
+- Third person: down on a knee, the weapon let down, both hands ahead and low on the teammate's chest
+  (`SoldierModel.ACTION_HANDS["revive"]`, eased in and out). First person: the weapon goes down out of
+  the way meanwhile.
+- Evidence: unit `258 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_revive.png` (`action_preview.gd revive crouch side`). Not yet seen in a live
+  match with a real revive.

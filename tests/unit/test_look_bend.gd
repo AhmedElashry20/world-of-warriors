@@ -155,3 +155,11 @@ func test_a_crawl_reaches_ahead() -> void:
 	check_near(float(vm_s.crawl_hand(0.25, 0.0)), 0.0, "lying still: the hand on the weapon")
 	check(float(vm_s.crawl_hand(0.25, 1.0)) > 0.99, "crawling, mid-pull: out on the ground")
 	check_near(float(vm_s.crawl_hand(0.75, 1.0)), 0.0, "between pulls: back on the weapon")
+
+
+func test_a_reviver_is_seen_at_it_while_the_revive_goes_on() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(np.REVIVING_HOLD > 0.1 and np.REVIVING_HOLD < 1.0, "a moment's gap in the revive does not stand the reviver up (%.2f s)" % np.REVIVING_HOLD)
+	var sm: Script = load("res://scenes/range/soldier_model.gd")
+	var hands: Array = sm.action_hands("revive", 1.0)
+	check((hands[0] as Vector3).z < -0.4 and (hands[0] as Vector3).y < 0.6, "on a knee: the hands down and ahead, on the teammate")

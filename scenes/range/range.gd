@@ -2297,6 +2297,32 @@ func _rpc_door(i: int, open: bool) -> void:
 		_note_door_push(i)
 
 
+## Who is reviving whom (presentation only: the server keeps no reviver): a knocked body whose revive
+## is going up has its nearest standing teammate in reach at work on it, kneeling over it, the hands
+## on its chest (NetPlayer.reviving_spot). Nothing drawn on a bare server.
+var _revive_was := {}
+func _note_revivers() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		var was: float = _revive_was.get(id, 0.0)
+		_revive_was[id] = p.revive
+		if not p.alive or not p.knocked or p.revive <= was:
+			continue
+		var best: NetPlayer = null
+		var best_d := REVIVE_REACH + 0.4
+		for jd in players:
+			var m: NetPlayer = players[jd]
+			if m == p or not m.alive or m.knocked or tdm.team_of(jd) != tdm.team_of(id):
+				continue
+			var d := m.global_position.distance_to(p.global_position)
+			if d < best_d:
+				best_d = d
+				best = m
+		if best:
+			best.reviving_spot = p.global_position
+			best.reviving_at = Time.get_ticks_msec()
+
+
 ## Who pushed door `i`: the nearest body within reach of it (as the server took it), for the hand going
 ## out to the door (presentation only; nothing drawn on a bare server).
 func _note_door_push(i: int) -> void:
@@ -4466,6 +4492,8 @@ func _hard_breathing(dt: float) -> void:
 func _process(dt: float) -> void:
 	if not _rockets_seen.is_empty():
 		_fly_rockets(dt)
+	if not is_server_only():
+		_note_revivers()
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
 	_show_plane()
