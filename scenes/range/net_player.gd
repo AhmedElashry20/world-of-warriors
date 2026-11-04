@@ -1073,6 +1073,7 @@ func _process(dt: float) -> void:
 		else:
 			_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
+		_soldier.bleed_press = move_toward(_soldier.bleed_press, 1.0 if alive and not knocked and bleed_rate > 0.0 and _speed < 0.5 and _raised < 0.3 and lie < 0.1 and not riding else 0.0, dt * 3.0)
 		_soldier.arm_hurt = move_toward(_soldier.arm_hurt, 1.0 if alive and arm_wound else 0.0, dt * 2.0)
 		_soldier.puff = move_toward(_soldier.puff, 1.0 if alive and (winded or stamina < (cfg.fight_stamina_shaky if cfg else 20.0)) else 0.0, dt * 1.5)
 		# A wall just ahead of the weapon (seen from outside too, as Viewmodel does for the eye):

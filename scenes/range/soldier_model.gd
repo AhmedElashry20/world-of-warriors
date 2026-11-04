@@ -669,6 +669,11 @@ func _apply_action() -> void:
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
 	if _brace > 0.0 and _aim_pivot.is_inside_tree():
 		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
+	# Bleeding, standing still and not aiming: the left hand off the weapon, pressed to the wound at
+	# the side (it held the weapon as if nothing had happened).
+	if bleed_press > 0.0 and _arm == "" and _aim_pivot.is_inside_tree():
+		var at := to_global(BLEED_PRESS - Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0))
+		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(at), ease(bleed_press, -1.6))
 	if _rifle_mag and _arm != "reload":
 		_rifle_mag.transform = _rifle_mag_rest
 		_rifle_mag.visible = true
@@ -758,6 +763,10 @@ var _breath_clock := 0.0
 var puff := 0.0
 ## A hurt arm (0..1, set by the body): the weapon sagged ARM_SAG_TP rad and trembling ARM_TREMOR_TP.
 var arm_hurt := 0.0
+## Bleeding (0..1, set by the body): the left hand pressed to the wound at BLEED_PRESS (model space:
+## the left side, above the belt), standing still and not aiming.
+var bleed_press := 0.0
+const BLEED_PRESS := Vector3(-0.1, 1.08, -0.1)
 const ARM_SAG_TP := 0.08
 const ARM_TREMOR_TP := 0.006
 const PUFF_RATE := 2.6

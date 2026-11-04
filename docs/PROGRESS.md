@@ -9141,3 +9141,12 @@ Waiting on the owner:
 - `tools/aim_pitch_preview.gd` takes `armhurt`. Shot `docs/shots/tp_arm_hurt_sag.png` (left whole, right
   hurt: the sag; the tremble shows only moving).
 - Evidence: unit `261 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — Bleeding: the hand pressed to the wound (third person)
+
+- A bleeding body held its weapon as if nothing had happened. Now, bleeding and standing still and not
+  aiming, the left hand comes off the weapon and presses to the wound at the left side above the belt
+  (`SoldierModel.bleed_press`, `BLEED_PRESS`), the weapon held in the right; back on it moving or aiming,
+  or once the bleeding is stopped (a bandage or a kit). Presentation only.
+- `tools/aim_pitch_preview.gd` takes `bleed`. Shot `docs/shots/tp_bleed_press.png` (left: as before; right: bleeding).
+- Evidence: unit `261 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
