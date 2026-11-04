@@ -9108,3 +9108,12 @@ Waiting on the owner:
   `pistol` option), the first-person switch to the pistol (from the bottom right, the holster's side).
 - Evidence: unit `259 tests, 0 failed assertions`; net `93 checks, 0 failed` (the two car checks passed
   this run: they come and go); bots `28 checks, 0 failed`. Shot `docs/shots/tp_wall_raise_before_after.png`.
+
+## 2026-11-04 — The door push seen in a live game (town map)
+
+- `tools/door_live_shot.gd` (`--wow-map=town --wow-door-shots=<dir>`): stands by the first open house's
+  door, presses USE, and shoots first person and third person (from behind). The hand goes out flat to
+  the door in first person, the arm out to it from behind. (This machine draws the town at over a second a
+  frame and the push lasts half of one: the tool holds the push at 0.1, 0.2 and 0.35 s for each picture.
+  The server's door comes about 0.8 s after the press here.)
+- Shot `docs/shots/door_push_ingame.png` (0.2 s in: first person, then from behind).
