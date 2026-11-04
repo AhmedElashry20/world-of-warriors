@@ -9096,3 +9096,15 @@ Waiting on the owner:
   and comes up into the hands. The rifle's draw was fine (from the side, behind the body).
 - Evidence: unit `259 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
   Shot `docs/shots/tp_pistol_draw_before_after.png`.
+
+## 2026-11-04 — Third person: a weapon at a wall goes up, not through it
+
+- Another player standing at a wall had the weapon go through it (only the own first-person view drew
+  it back: `Viewmodel._wall_ahead`). Now the body measures it too (`NetPlayer._wall_ahead_body`: a ray from
+  the chest along the aim, 1 m, every third frame) and the weapon's muzzle goes up 0.9 rad and comes in to
+  the chest as the wall gets close (`SoldierModel.wall_raise`, `WALL_TILT`, `WALL_PULL`); not lying or
+  riding. Presentation only. `tools/wall_body_shot.gd`.
+- Also checked, no change: the shotgun's draw from the side, a sprint with the pistol (gait_preview's new
+  `pistol` option), the first-person switch to the pistol (from the bottom right, the holster's side).
+- Evidence: unit `259 tests, 0 failed assertions`; net `93 checks, 0 failed` (the two car checks passed
+  this run: they come and go); bots `28 checks, 0 failed`. Shot `docs/shots/tp_wall_raise_before_after.png`.

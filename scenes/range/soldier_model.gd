@@ -453,6 +453,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.y += PORT_ROT.y * k
 			_aim_pivot.position += PORT_OFFSET * k
 		_aim_pivot.rotation.x += kick_rot
+		# Against a wall: the muzzle up and the weapon in to the chest (it went through the wall).
+		if wall_raise > 0.0:
+			var wk := ease(wall_raise, -1.6)
+			_aim_pivot.rotation.x += WALL_TILT * wk
+			_aim_pivot.position += WALL_PULL * wk
 		# Standing still: breathing (gone as the steps take over).
 		var still := (1.0 - smoothstep(0.1, 0.6, speed)) * (0.0 if lying else 1.0)
 		if still > 0.0:
@@ -727,6 +732,11 @@ var _shell_down := 0.0
 ## it fired with nothing moving at all.
 var kick_back := 0.0
 var kick_rot := 0.0
+## How close a wall ahead is (0..1, set by the body: NetPlayer), and what it does to the weapon: its
+## muzzle turned up WALL_TILT rad and the weapon pulled in by WALL_PULL (model space).
+var wall_raise := 0.0
+const WALL_TILT := 0.9
+const WALL_PULL := Vector3(0.02, 0.05, 0.18)
 ## Standing still, the weapon breathes with the chest (it hung in the air dead still, a statue):
 ## up and down BREATH_RISE m and its muzzle BREATH_PITCH rad at BREATH_RATE breaths a second, with a
 ## slower drift across, half of it when aimed; each body on its own phase.

@@ -209,6 +209,7 @@ var door_push_at := -100000
 var reviving_spot := Vector3.ZERO
 var reviving_at := -100000
 var _revive_seen := 0.0
+var _wall_seen := 0.0
 var _land_y_was := 0.0
 var _fall_seen := 0.0
 var _land_amount := 0.0
@@ -1072,6 +1073,11 @@ func _process(dt: float) -> void:
 		else:
 			_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
+		# A wall just ahead of the weapon (seen from outside too, as Viewmodel does for the eye):
+		# a ray from the chest along the aim every third frame.
+		if Engine.get_process_frames() % 3 == (peer_id & 3) % 3:
+			_wall_seen = _wall_ahead_body()
+		_soldier.wall_raise = move_toward(_soldier.wall_raise, _wall_seen if lie < 0.1 and not riding else 0.0, dt * 5.0)
 		# The weapon just switched to comes up over its draw (Loadout.equip_left).
 		_soldier.draw = clampf(loadout.equip_left / maxf(weapon.data.equip_time, 0.01), 0.0, 1.0)
 		# A shot's kick seen from outside (SoldierModel.kick_curve), as hard as the weapon kicks.
@@ -1237,6 +1243,20 @@ func _camera_feel(dt: float) -> Dictionary:
 ## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
 ## at once, held, and back to the weapon by DOOR_PUSH_TIME.
 const DOOR_PUSH_TIME := 0.55
+## How close a wall is ahead of the body's weapon (0 none .. 1 touching): from the chest, along the
+## aim, within Viewmodel.WALL_REACH (the same measure as the eye's).
+func _wall_ahead_body() -> float:
+	if not is_inside_tree():
+		return 0.0
+	var from := global_position + Vector3(0.0, _eye - 0.2, 0.0)
+	var dir := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * WALL_REACH_BODY, 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return 0.0
+	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.35) / (WALL_REACH_BODY - 0.35), 0.0, 1.0)
+const WALL_REACH_BODY := 1.0
 ## A landing seen from outside: how far down the knees go (0..1 of a crouch) for a fall at `speed`
 ## m/s (a jump's own landing, about 3 m/s, hardly; LAND_FULL and more, all the way).
 const LAND_FROM := 3.5
