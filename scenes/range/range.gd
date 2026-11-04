@@ -2323,6 +2323,22 @@ func _note_revivers() -> void:
 			best.reviving_at = Time.get_ticks_msec()
 
 
+## Who took a thing off the ground at `at` (presentation only): the nearest body standing in reach of
+## it bends for it, the hand down to it (NetPlayer.pick_at). (Gone with nobody by it, nobody moves.)
+func _note_pick(at: Vector3) -> void:
+	var best: NetPlayer = null
+	var best_d := PICKUP_REACH + 0.3
+	for id in players:
+		var o: NetPlayer = players[id]
+		var d := Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length()
+		if o.alive and absf(o.global_position.y - at.y) < 1.5 and d < best_d:
+			best = o
+			best_d = d
+	if best:
+		best.pick_at = Time.get_ticks_msec()
+		best.pick_spot = at
+
+
 ## Who pushed door `i`: the nearest body within reach of it (as the server took it), for the hand going
 ## out to the door (presentation only; nothing drawn on a bare server).
 func _note_door_push(i: int) -> void:
@@ -2374,6 +2390,8 @@ func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw:
 
 func _remove_pickup(pid: int) -> void:
 	var pk: Dictionary = _pickups.get(pid, {})
+	if not pk.is_empty() and not is_server_only():
+		_note_pick(pk["pos"])
 	_pickups.erase(pid)
 	if pk.get("node"):
 		(pk["node"] as Node).queue_free()

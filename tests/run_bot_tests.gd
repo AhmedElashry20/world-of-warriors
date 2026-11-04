@@ -235,10 +235,13 @@ func _run() -> void:
 	# The bot kept at its post (it closes in to fight, and nearer the fall is small), the player on
 	# their feet; a hit is read from the server's note of who last hurt them.
 	me.remove_meta("last_hit_by")
+	# (Not bleeding from an earlier hit either: each tick of it is noted as the last hurt, over the
+	# bot's, and the check missed the bot's hit now and then.)
 	var pin := func() -> void:
 		brain.body.global_position = post
 		brain.body.velocity = Vector3.ZERO
 		me.hp = me.MAX_HP
+		me.bleed_rate = 0.0
 	physics_frame.connect(pin)
 	brain.hear_report(me.global_position)
 	var struck := await _wait_until(func() -> bool: return me.has_meta("last_hit_by") and int(me.get_meta("last_hit_by")[0]) == -1, 10.0)

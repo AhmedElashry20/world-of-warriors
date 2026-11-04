@@ -9161,3 +9161,18 @@ Waiting on the owner:
 - Evidence: unit `262 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: 4 runs, two clean (`28 checks, 0 failed`), one with the DMR check failing
   and one with the smoke-grenade checks (both known to come and go; the server's bots and hits do not
   read this presentation).
+
+## 2026-11-05 — Taking a thing off the ground: bent for it, the hand down to it
+
+- A weapon, a box of rounds or a med kit taken off the ground just went into the kit, the body still.
+  Now (presentation only) the nearest body in reach of a thing as it goes (`Range._note_pick`, from
+  `_remove_pickup`) bends for it: from outside down `PICK_BEND` 0.7 of a crouch with the left hand out to
+  it (as far as an arm goes, `door_reach`); in first person the weapon dips (`PICK_DRAW`) and the left hand
+  goes down ahead (`PICK_HAND_AT`), over `NetPlayer.PICK_TIME` 0.6 s.
+- Tools `tools/pick_shot.gd` (from outside), `tools/pick_preview.gd` (first person). Shot
+  `docs/shots/pick_up.png`.
+- Fixed a chancy bot check, "a bot with a DMR 60 m off hits the player": the player was still bleeding
+  from an earlier check, and each tick of the bleeding was noted as the last hurt over the bot's hit
+  (`[0, "bleeding", 0.0]`). The check now keeps them from bleeding meanwhile; it passed 3 runs of 3.
+- Evidence: unit `263 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`
+  twice of three runs, the third the smoke-grenade checks (known to come and go).

@@ -202,3 +202,10 @@ func test_a_round_past_the_head_makes_one_duck() -> void:
 	check(float(np.duck_curve(0.08)) > 0.95, "at once")
 	check_near(float(np.duck_curve(0.6)), 0.0, "up again within the second")
 	check(np.DUCK_DEPTH < 0.5, "a duck, not a crouch (%.2f of one)" % np.DUCK_DEPTH)
+
+
+func test_taking_a_thing_off_the_ground() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(float(np.pick_reach(0.2)) > 0.95, "down for it")
+	check_near(float(np.pick_reach(np.PICK_TIME + 0.01)), 0.0, "up again")
+	check_near(float(np.pick_reach(-0.1)), 0.0, "not before")

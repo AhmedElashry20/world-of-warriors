@@ -204,6 +204,10 @@ var hit_at := 0
 ## Client: when this body last pushed a door open or shut (msec) and the door's middle (world), for
 ## the hand going out to it (Range._note_door_push).
 var door_push_at := -100000
+## Took something off the ground at `pick_spot` (Range._note_pick), when (ms): bent for it, the hand
+## down to it and back.
+var pick_at := -100000
+var pick_spot := Vector3.ZERO
 ## Reviving a knocked teammate at `reviving_spot` (set while their revive goes up: Range._note_revivers),
 ## as of `reviving_at` (ms); kneeling over them, the weapon down, the hands on their chest.
 var reviving_spot := Vector3.ZERO
@@ -1043,6 +1047,8 @@ func _process(dt: float) -> void:
 		# Reviving a teammate: down on a knee over them, the hands on their chest (Range._note_revivers).
 		_revive_seen = move_toward(_revive_seen, 1.0 if reviving() and not prone else 0.0, dt * 4.0)
 		crouch = maxf(crouch, _revive_seen)
+		# Taking something off the ground: bent down for it.
+		crouch = maxf(crouch, PICK_BEND * pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0))
 		# Down from a height: the knees take it, deeper the harder the fall, and the body comes back
 		# up (it landed stiff, straight-legged, from any height).
 		var vy := (global_position.y - _land_y_was) / maxf(dt, 0.001)
@@ -1072,7 +1078,11 @@ func _process(dt: float) -> void:
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
 		# Or a door just pushed: the left hand out to it, then back to the weapon.
 		var push := door_push(float(Time.get_ticks_msec() - door_push_at) / 1000.0)
-		if push > 0.0 and lie < 0.1 and not riding:
+		var pick := pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0)
+		if pick > 0.0 and lie < 0.1 and not riding:
+			# (Toward it from the shoulder, lowered with the bend, no further than an arm.)
+			_soldier.set_brace(pick, door_reach(_smooth - Vector3(0.0, PICK_BEND * 0.8, 0.0), pick_spot + Vector3(0.0, 0.08, 0.0)))
+		elif push > 0.0 and lie < 0.1 and not riding:
 			_soldier.set_brace(push, door_reach(_smooth, door_push_spot))
 		else:
 			_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
@@ -1250,6 +1260,13 @@ func _camera_feel(dt: float) -> Dictionary:
 ## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
 ## at once, held, and back to the weapon by DOOR_PUSH_TIME.
 const DOOR_PUSH_TIME := 0.55
+## Taking something off the ground: how far into it (0..1) `t` s after: down, a moment, back up by PICK_TIME.
+const PICK_TIME := 0.6
+const PICK_BEND := 0.7
+static func pick_reach(t: float) -> float:
+	if t < 0.0 or t > PICK_TIME:
+		return 0.0
+	return smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(PICK_TIME * 0.5, PICK_TIME, t))
 ## How close a wall is ahead of the body's weapon (0 none .. 1 touching): from the chest, along the
 ## aim, within Viewmodel.WALL_REACH (the same measure as the eye's).
 func _wall_ahead_body() -> float:

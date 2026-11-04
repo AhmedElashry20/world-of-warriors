@@ -553,6 +553,10 @@ const CRAWL_PLANT := Vector3(-0.22, -0.1, -0.5)
 var _crawl := 0.0
 var _knocked_seen := 0.0
 var _revive_fp := 0.0
+## Taking something off the ground (NetPlayer.pick_reach): the weapon down PICK_DRAW meanwhile and the
+## left hand down and ahead to PICK_HAND_AT (eye space), toward the thing, open.
+const PICK_DRAW := 0.45
+const PICK_HAND_AT := Vector3(-0.12, -0.3, -0.42)
 var _crawl_phase := 0.0
 
 
@@ -687,6 +691,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# hand still reaches ahead each pull.
 	_knocked_seen = move_toward(_knocked_seen, 1.0 if player.knocked else 0.0, dt * 3.0)
 	draw = maxf(draw, _knocked_seen)
+	# Taking something off the ground: the weapon dips out of the way while the hand goes down for it.
+	draw = maxf(draw, PICK_DRAW * NetPlayer.pick_reach(float(Time.get_ticks_msec() - player.pick_at) / 1000.0))
 	# Reviving a teammate: the weapon down out of the way, the hands on them below the view.
 	_revive_fp = move_toward(_revive_fp, 1.0 if player.reviving() else 0.0, dt * 4.0)
 	draw = maxf(draw, _revive_fp)
@@ -894,6 +900,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var hold_b := _hand_basis(gb * GRENADE_FINGERS, gb * GRENADE_X).orthonormalized()
 		var out_b := _hand_basis(gb * DOOR_FINGERS, gb * DOOR_X).orthonormalized()
 		_left_target.basis = _left_rest.slerp(hold_b.slerp(out_b, float(gh["release"])), gw)
+	var pk := ease(NetPlayer.pick_reach(float(Time.get_ticks_msec() - player.pick_at) / 1000.0), -1.6)
+	if pk > 0.0:
+		_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * PICK_HAND_AT, true), pk)
 	# Over a wall: the left hand down on its edge (vault_hand), palm down, fingers ahead.
 	var vt := 1.0 - player.vault_left / maxf(player.vault_total, 0.01) if player.vault_left > 0.0 else 0.0
 	var vh := vault_hand(vt, player.vault_dive)
