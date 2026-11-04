@@ -9056,3 +9056,13 @@ Waiting on the owner:
   1 failure ("the passenger goes where the car goes (0.0 m)", a car test this change does not touch;
   this checkout's vehicle models fail to load since a re-import), the rerun `93 checks, 0 failed`.
   Shot `docs/shots/tp_revive_pair.png`.
+
+## 2026-11-04 — Tried and backed out: the own legs seen looking down (first person)
+
+- Looking down in first person only the body's shadow is there. Tried a second copy of the body drawn
+  for real and cut off above the waist (a shader discarding above a height under the eye). It drew right
+  on the Rocketbox body offline, but the soldiers wear NIMR (`NimrModel`, posed by `RigCopy`), and in a
+  live game the copy of NIMR's body drew black scraps round the camera instead of legs, whatever the cut.
+  Backed out; to retry: look at how NIMR's meshes are split (body, clothes, gear) and cut each.
+- Found on the way: this checkout had the car models as Git LFS pointers (`git lfs pull` fixed it; the
+  earlier "flaky" car check and the car load errors came from that).
