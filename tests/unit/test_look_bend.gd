@@ -209,3 +209,11 @@ func test_taking_a_thing_off_the_ground() -> void:
 	check(float(np.pick_reach(0.2)) > 0.95, "down for it")
 	check_near(float(np.pick_reach(np.PICK_TIME + 0.01)), 0.0, "up again")
 	check_near(float(np.pick_reach(-0.1)), 0.0, "not before")
+
+
+func test_a_pistol_slide_cycles_and_locks_back_empty() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	check_near(float(vm_s.slide_back(0.0, false, -1.0)), 0.0, "loaded, at rest: home")
+	check(float(vm_s.slide_back(0.5, false, -1.0)) > 0.95, "mid-shot: all the way back")
+	check_near(float(vm_s.slide_back(0.0, true, -1.0)), 1.0, "empty: locked back")
+	check_near(float(vm_s.slide_back(0.0, true, 0.95)), 0.0, "the reload's end sends it home")

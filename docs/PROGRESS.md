@@ -9194,3 +9194,13 @@ Waiting on the owner:
   0.45 s (an offset from the old place, eased away; not for jumps over 4 m). Presentation only.
 - `tools/ride_in_shot.gd` (a stand-in seat); shot `docs/shots/tp_get_in_car.png` (standing; 0.1, 0.25, 0.5 s in).
 - Evidence: unit `263 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — A pistol's slide cycles, and locks back empty
+
+- The first-person pistol (the pack's 1911) fired with its slide still. Now (presentation only) its `SLIDE`
+  bone goes back `PistolModel.SLIDE_TRAVEL` 2.8 cm and home on each shot (`Viewmodel.SLIDE_CYCLE` 0.07 s),
+  and stays back on an empty magazine until 85% through the reload (`Viewmodel.slide_back`). The same code
+  moves PistolModel's new "Slide" node (its slide, serrations, port and sights grouped) if that model is used.
+- Test `test_a_pistol_slide_cycles_and_locks_back_empty`. Tool `tools/slide_preview.gd`; shot
+  `docs/shots/fp_pistol_slide.png` (loaded, empty: the barrel out in front of the slide).
+- Evidence: unit `264 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

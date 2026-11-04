@@ -576,6 +576,55 @@ func _crawl_hand() -> void:
 	_left_target.basis = _left_target.basis.slerp(flat.orthonormalized(), k)
 
 
+## A pistol's slide (the pack's SLIDE bone, or PistolModel's "Slide"): back and home on each shot (in about SLIDE_CYCLE s), and
+## locked back on an empty magazine until the reload's end sends it home. It stayed still.
+const SLIDE_CYCLE := 0.07
+var _slide_kick := 0.0
+var _slides := {}
+
+
+## How far back the slide is (0 home .. 1 fully back), `kick` 1 at the shot down to 0, empty or not,
+## `reload` the reload's progress (0..1; -1 none).
+static func slide_back(kick: float, empty: bool, reload: float) -> float:
+	var cycle := sin(clampf(1.0 - kick, 0.0, 1.0) * PI) if kick > 0.0 else 0.0
+	var locked := 1.0 if empty and (reload < 0.0 or reload < 0.85) else 0.0
+	return maxf(cycle, locked)
+
+
+func _cycle_slide(w: WeaponSim, reload: float, dt: float) -> void:
+	_slide_kick = move_toward(_slide_kick, 0.0, dt / SLIDE_CYCLE)
+	if not _slides.has(_root):
+		_slides[_root] = _find_slide(_root)
+	var s: Dictionary = _slides[_root]
+	if s.is_empty():
+		return
+	var back := slide_back(_slide_kick, w.ammo == 0, reload if w.is_reloading() else -1.0)
+	# Back is the gun's +Z (its muzzle looks along -Z), in metres as the gun is held.
+	var away := _root.global_basis.z * PistolModel.SLIDE_TRAVEL * back
+	if s.has("node"):
+		var node: Node3D = s["node"]
+		node.position = s["rest"] + node.get_parent_node_3d().global_basis.inverse() * away
+		return
+	# The pack's pistol: its slide is a bone of the skinned mesh; move the bone in its parent's frame.
+	var sk: Skeleton3D = s["skeleton"]
+	var i: int = s["bone"]
+	var parent := sk.get_bone_parent(i)
+	var frame := sk.global_basis * (sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY)
+	sk.set_bone_pose_position(i, s["rest"] + frame.inverse() * away)
+
+
+## The slide under `root`: PistolModel's "Slide" node, or the pack's SLIDE bone ({} if neither).
+static func _find_slide(root: Node3D) -> Dictionary:
+	var node := root.find_child("Slide", true, false) as Node3D
+	if node:
+		return {"node": node, "rest": node.position}
+	for sk: Skeleton3D in root.find_children("*", "Skeleton3D", true, false):
+		var i := sk.find_bone("SLIDE")
+		if i >= 0:
+			return {"skeleton": sk, "bone": i, "rest": sk.get_bone_pose_position(i)}
+	return {}
+
+
 ## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
 const DOOR_HAND_AT := Vector3(-0.2, -0.08, -0.45)
 const DOOR_FINGERS := Vector3(0.1, 1.0, -0.15)
@@ -639,6 +688,7 @@ static func breath(t: float, ads: float, speed: float) -> Vector2:
 
 ## One of our shots: recoil spring kick plus the muzzle flash.
 func fire(data: WeaponData, ads: float) -> void:
+	_slide_kick = 1.0
 	var k := lerpf(1.0, 0.45, ads)
 	var hot := RecoilFeel.gain(_heat, ads)
 	_heat += 1.0
@@ -798,6 +848,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# A magazine reload is shown step by step (ReloadAnim); a shell at a time keeps the dip.
 	var by_mag := not w.data.reload_per_round
 	var rp := ReloadAnim.pose(reload if w.is_reloading() else -1.0, _reload_empty)
+	_cycle_slide(w, reload, dt)
 	var dip := 0.0 if by_mag else sin(clampf(reload, 0.0, 1.0) * PI)
 
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
