@@ -26,8 +26,9 @@ Every building on its real footprint at its height; streets at their widths with
 city walls and gates; water; forts with round towers; mosques with a dome on a drum and a
 balconied minaret (closed: no fighting in mosques); windows and doors by style (Najdi triangles and
 crenellations, Gulf wind towers, Cairo and Damascus mashrabiyas, Damascus ablaq); palms and street
-lamps; asphalt main roads; per-building tints; night lights. In the fighting area about half the
-middling houses can be entered, two-storey ones with a stair to an upper floor whose windows are
+lamps; asphalt main roads; per-building tints; night lights. In the fighting area three houses in
+four can be entered (14-1200 m², up to 14 corners, a door onto open ground), each with things lying
+in it in a combat operation (one, and one more per 60 m² up to four), two-storey ones with a stair to an upper floor whose windows are
 real openings, and where the house is low enough (Riyadh, Damascus, Dubai) a second flight up
 onto the flat roof behind its parapet; bots patrol the streets and hold places inside those houses. Townspeople walk the
 streets, dressed as in that city; crowds and distant traffic are heard.

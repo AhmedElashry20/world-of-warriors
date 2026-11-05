@@ -272,9 +272,17 @@ func _run() -> void:
 		if brain.body.loadout.heal_left <= 0.0:
 			brain.body.hp = 40.0
 	physics_frame.connect(hold)
-	# (Told where the player is, as in the DMR check: left to see them, the bot stood idle now and
-	# then, facing away, and the check failed with nothing about smoke tried.)
-	brain.hear_report(me.global_position)
+	# (In the fight already, facing the player: left to see them, the bot stood idle now and then,
+	# facing away; told only by a report, it was investigating (state 1), not fighting, when its
+	# first ticks came, counted itself safe and bandaged in the open; healing, it never threw, and
+	# the check failed in two runs of three on a loaded machine.)
+	var to_me: Vector3 = me.global_position - brain.body.global_position
+	brain._yaw = atan2(-to_me.x, -to_me.z)
+	brain.target = me
+	brain.last_known = me.global_position
+	brain._set_state(brain.State.COMBAT)
+	brain._visible = true
+	brain._out_of_sight = 0.0
 	var thrower := [Vector3.INF]
 	var smoked := await _wait_until(func() -> bool:
 		for gid in _server._grenades:

@@ -9311,3 +9311,34 @@ Waiting on the owner:
   out. Not yet known why the live view loses them (camera, layers, visibility or their place); next session
   starts with printing the arms' meshes, layers, the camera's cull mask and the hands' place in eye space in the
   live game, then the sprint poses (keep the rifle and both hands in the lower frame, solid, as Call of Duty).
+
+## 2026-11-05 — Every house open, and things in every one (the owner: "let me go into any house, with resources in all of them")
+
+- Open houses: `CityMap._enterable` takes footprints of 14-1200 m² with up to 14 corners (was 30-250 m², 8):
+  39% of the fighting areas' houses could be entered, now 75% (Riyadh 90%, Jeddah 97%, Cairo 87%, Deira 89%,
+  Damascus 61%, Amman 51%; `tools/enterable_count.gd` gives the reasons for the rest: too small, too big, too
+  many corners, no wall for a door facing open ground). Doorways need DOOR_FRONT (2.2 m) of open ground; big halls
+  are furnished; a room's place in an L-shaped house is reached from the doorway without crossing its own wall
+  (`_way_inside`), in a narrow wing as deep as it allows; `indoors()` asks the open house first (Godot's upward
+  rays in narrow tall houses hit or missed the ceiling with the ray's length).
+- Townspeople running for the houses: never more than WALL_SKIN (0.3 m) into a building on the street part of
+  their way; a way that cuts a corner is not picked, a shortcut only when clear, and against a wall they slide
+  along it, turning as little as keeps them out (`SLIDE_TURNS`; the east-west/north-south slide left one stood at
+  a slanting wall for good in Damascus). City suite: `331 checks, 0 failed` (Damascus: 12 of 12 inside, 0 steps
+  through a wall, all back out).
+- Things in every open house (op mode, `_place_loot`): each open house's room has one, and one more for every
+  60 m² of floor up to 4 (`CityMap._loot_places`, a metre off the walls); upstairs by the windows, every other
+  roof, and 24 along the streets; at most 480 (was 60 in all, the first houses only). Riyadh: 51 of 51 open houses
+  stocked, 200 things. Drawn to 70 m (`PICKUP_SEEN`).
+- Speed with hundreds lying about: the auto pick-up asked every thing whether a crate was by it, each asking all
+  of them (230 000 a tick at 480): the crates are gathered once a tick; a bot's search for a vest checks the
+  distance first, and its search for the nearest guns keeps four as it goes instead of sorting all.
+- Fixed on the way: bots going for a vest or helmet were sent to a technical's gun instead (every other bot
+  within 90 m of one): now they kit out first (the op suite's vest and bandage checks had failed on the town).
+  The bots' smoke check (two failures in three runs on the other machine): the bot was only investigating a
+  report, counted itself safe and bandaged first; the check starts it in the fight: 3 runs of 3 clean.
+  The op suite on a city: the one pinned inside the circle was hurt by a landing (its speed grew while pinned),
+  and 40 s was too short for a bot to land in the next round over a city.
+- Evidence: city `331 checks, 0 failed`; op on the town `61 checks, 0 failed`, on Riyadh `62 checks, 0 failed`
+  (`things lie in the open houses (51 of 51 with something left, 200 things in all)`); unit `265 tests, 0 failed
+  assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed` three times.

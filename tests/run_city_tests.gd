@@ -102,7 +102,8 @@ func _run() -> void:
 			var walker: Node = load("res://scenes/range/net_player.gd").new()
 			walker.setup(78, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
 			c.add_child(walker)
-			var from := dmid + dout * 3.0
+			# (From the open ground a doorway has in front of it: DOOR_FRONT.)
+			var from: Vector2 = dmid + dout * (c.DOOR_FRONT - 0.4)
 			walker.global_position = Vector3(from.x, 0.1, from.y)
 			await physics_frame
 			for i in 150:
@@ -117,7 +118,7 @@ func _run() -> void:
 			var wall_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(beside.x, 1.0, beside.y) + Vector3(dout.x, 0, dout.y) * 2.0, Vector3(beside.x, 1.0, beside.y) - Vector3(dout.x, 0, dout.y) * 1.0, 1))
 			check(not wall_hit.is_empty(), "%s: the wall beside the doorway is solid" % name)
 			walker.queue_free()
-			# Every open house's doorway is clear: a ray from 3 m out in the street, at chest
+			# Every open house's doorway is clear: a ray from DOOR_FRONT out in the street, at chest
 			# height, through the middle of the doorway reaches 1 m inside without hitting a wall.
 			var clear_doors := 0
 			for k in (c.entered as Array).size():
@@ -129,7 +130,7 @@ func _run() -> void:
 				var kdir := (kb - ka).normalized()
 				var kout := Vector3(kdir.y, 0, -kdir.x)
 				var km := Vector3(kmid.x, 1.3, kmid.y)
-				if space.intersect_ray(PhysicsRayQueryParameters3D.create(km + kout * 3.0, km - kout * 1.0, 1)).is_empty():
+				if space.intersect_ray(PhysicsRayQueryParameters3D.create(km + kout * (c.DOOR_FRONT - 0.1), km - kout * 1.0, 1)).is_empty():
 					clear_doors += 1
 			check(clear_doors == (c.entered as Array).size(), "%s: every open house's doorway is clear from the street (%d of %d)" % [name, clear_doors, (c.entered as Array).size()])
 		# A walled fort (Al Masmak): a player walking in at its gate ends in the open courtyard
@@ -202,8 +203,13 @@ func _run() -> void:
 				# (Beside: 1.5 m off on the same floor, the first way round with the room open to it.)
 				var eye := upf + Vector3(0, 1.6, 0)
 				var ear_beside := eye
+				# (On along the stair's way first, into the room above: the first open way round could
+				# look back over the stair's opening, whose edge then stood between, Cairo.)
+				var ways: Array = [Vector3(sdir.x, 0, sdir.y)]
 				for k in 8:
-					var to := eye + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 1.5
+					ways.append(Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)))
+				for way: Vector3 in ways:
+					var to := eye + way * 1.5
 					if space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, to, 1)).is_empty():
 						ear_beside = to
 						break
@@ -689,6 +695,7 @@ func _townsfolk_take_shelter(c: Node, name: String) -> void:
 		spots.assign(near.slice(0, 12))
 	folk.setup(true, false, spots, [], [], 7)
 	folk.shelters = c.shelters()
+	folk.depth_at = c.inside_depth
 	for step in 60 * 5:
 		folk.tick(DT)
 	var shot := Vector3(centre.x, 0.0, centre.y)
@@ -712,6 +719,11 @@ func _townsfolk_take_shelter(c: Node, name: String) -> void:
 	near = near.map(func(n: Array) -> int: return n[0])
 	var took: Array = near.filter(func(i: int) -> bool: return folk._people[i]["shelter"] >= 0)
 	var through_walls := 0
+	# (Where each stood when the shot was heard: the old cities' lanes run into the footprints in the
+	# map's data, and someone standing a metre inside one stepping out of it counted, Damascus.)
+	var started := {}
+	for i: int in near:
+		started[i] = folk._people[i]["pos"]
 	for step in 60 * 25:
 		folk.tick(DT)
 		for i: int in near:
@@ -723,8 +735,11 @@ func _townsfolk_take_shelter(c: Node, name: String) -> void:
 			var room: Vector3 = folk.shelters[p["shelter"]][0]
 			var door: Vector3 = folk.shelters[p["shelter"]][1][-2]
 			var pos: Vector3 = p["pos"]
-			if c.inside_depth(Vector2(pos.x, pos.z)) > 1.0 and pos.distance_to(room) > door.distance_to(room) + 1.0:
+			if c.inside_depth(Vector2(pos.x, pos.z)) > 1.0 and pos.distance_to(room) > door.distance_to(room) + 1.0 and pos.distance_to(started[i]) > 2.0:
 				through_walls += 1
+				if through_walls <= 3:
+					var own_room: Dictionary = c._room_of(pos)
+					print("  note  %s: person %d at %s, %.1f m into a building, %.1f m from their room %s (door %s); the room this spot is in: %s" % [name, i, pos, c.inside_depth(Vector2(pos.x, pos.z)), pos.distance_to(room), room, door, own_room.get("to", "none")])
 	var inside := 0
 	var sheltered: Array = []
 	for i: int in took:
@@ -734,6 +749,8 @@ func _townsfolk_take_shelter(c: Node, name: String) -> void:
 			sheltered.append(i)
 			if p["doing"] == "wait" and c.inside_depth(Vector2(pos.x, pos.z)) > 0.3:
 				inside += 1
+			else:
+				print("  note  %s: person %d not inside: at %s (%.2f m in), doing '%s', next %s, route %d points, room %s" % [name, i, pos, c.inside_depth(Vector2(pos.x, pos.z)), p["doing"], (p["route"] as Array).front() if not (p["route"] as Array).is_empty() else "none", (p["route"] as Array).size(), folk.shelters[p["shelter"]][0]])
 	if near.is_empty():
 		print("  (%s: no open house within reach of the middle of the fighting; people run along the streets)" % name)
 		folk.free()
@@ -817,6 +834,9 @@ func _indoors(c: Node, name: String) -> void:
 		elif hs.get("room", false):
 			rooms += 1
 			inside += 1 if c.indoors(at) else 0
+			if not c.indoors(at):
+				var up: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.4, 0), at + Vector3(0, 30.0, 0), 1))
+				print("  note  %s: a house room's place %s not indoors: in a building %s, the first thing above %s" % [name, at, c._in_building(Vector2(at.x, at.z)), up.get("position", "none")])
 	var streets := mini((c.waypoints as Array).size(), 60)
 	var street_out := 0
 	for i in streets:

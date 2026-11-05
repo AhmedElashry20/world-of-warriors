@@ -78,8 +78,12 @@ const MERC_LOOK := 2
 ## many at most (the oldest goes first).
 const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
-## Long guns placed in a combat operation (see _place_loot).
-const LOOT_MAX := 60
+## Things placed in a combat operation (see _place_loot): at most, and of those along the streets.
+## (60 in all left most open houses empty; the owner, Nov 4: "every house with resources in it".)
+const LOOT_MAX := 480
+const LOOT_STREET := 24
+## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
+const PICKUP_SEEN := 70.0
 ## Pickup kinds that are not weapons (weapon kinds are catalog indices), and a kit's healing.
 const KIND_VEST := 100
 const KIND_MEDKIT := 101
@@ -984,9 +988,11 @@ func _run_bots(dt: float) -> void:
 		# A combat operation, armed but without a vest, a helmet or anything to heal with, and not
 		# fighting: the nearest of the missing ones lying within ARMOUR_REACH (PUBG's bots kit
 		# themselves out; walking over it takes it, as a player's walk does).
+		var kitting := false
 		if match_mode == "op" and brain.body.alive and not brain.target and not brain.body.loadout.primary_empty():
 			var wear := _armour_near(brain.body)
-			if wear != Vector3.INF:
+			kitting = wear != Vector3.INF
+			if kitting:
 				bot_patrol = PackedVector3Array([wear])
 				# Straight there and a metre past, so it walks over it (it is near and in clear
 				# view, see _armour_near), set every tick: the map's way between two points ended
@@ -997,8 +1003,10 @@ func _run_bots(dt: float) -> void:
 				brain._goal = wear
 		# The technicals' guns (the owner, Nov 2): a bot not fighting goes to an unmanned gun within
 		# BOT_GUN_REACH and gets up behind it; at it, the brain's fight fires it (the gun is what it
-		# holds); BOT_GUN_IDLE seconds with no one to fight, it gets down.
-		bot_patrol = _bot_technical(id, brain, bot_patrol)
+		# holds); BOT_GUN_IDLE seconds with no one to fight, it gets down. (Not before it has put on
+		# the vest or helmet it is going for: sent to the gun instead, it never wore one, the town.)
+		if not kitting or brain.body.at_mounted_gun():
+			bot_patrol = _bot_technical(id, brain, bot_patrol)
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
 			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
 			if not _server_pick_up(brain.body, -1, true):
@@ -1159,11 +1167,13 @@ func _armour_near(p: NetPlayer) -> Vector3:
 		if not lacks:
 			continue
 		var at: Vector3 = _pickups[pid]["pos"]
+		var d := at.distance_to(p.global_position)
+		if d >= ARMOUR_REACH:
+			continue
 		# (Not a dead player's, round their crate: those are taken from the crate, not walked over.)
 		if (zone and not zone.contains(Vector2(at.x, at.z))) or _by_a_crate(at):
 			continue
-		var d := at.distance_to(p.global_position)
-		if d < ARMOUR_REACH and (best == Vector3.INF or d < best.distance_to(p.global_position)):
+		if best == Vector3.INF or d < best.distance_to(p.global_position):
 			# In clear view from the chest (it walks straight there).
 			var from := p.global_position + Vector3(0.0, 1.0, 0.0)
 			var to := at + Vector3(0.0, 0.3, 0.0)
@@ -1172,14 +1182,25 @@ func _armour_near(p: NetPlayer) -> Vector3:
 	return best
 
 
+## The `n` guns on the ground nearest `at` inside the circle, nearest first. (Kept as it goes, not
+## all sorted: each unarmed bot asks every tick, of hundreds with the houses stocked.)
 func _loot_near(at: Vector3, n: int) -> PackedVector3Array:
-	var all: Array = []
+	var near := PackedVector3Array()
+	var dists := PackedFloat32Array()
 	for pid: int in _pickups:
 		var p: Vector3 = _pickups[pid]["pos"]
-		if int(_pickups[pid]["kind"]) < weapon_datas.size() and (zone == null or zone.contains(Vector2(p.x, p.z))):
-			all.append(p)
-	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
-	return PackedVector3Array(all.slice(0, n))
+		if int(_pickups[pid]["kind"]) >= weapon_datas.size() or (zone != null and not zone.contains(Vector2(p.x, p.z))):
+			continue
+		var d := p.distance_squared_to(at)
+		if near.size() == n and d >= dists[n - 1]:
+			continue
+		var k := dists.bsearch(d)
+		near.insert(k, p)
+		dists.insert(k, d)
+		if near.size() > n:
+			near.resize(n)
+			dists.resize(n)
+	return near
 
 
 ## The points of `pts` within `r` (less a margin) of `c`; or the centre itself when none are.
@@ -2072,6 +2093,12 @@ func _take_ammo(p: NetPlayer, pid: int) -> bool:
 ## same gun as one carried; bandages and first-aid kits while there is room for them. With both
 ## slots full a gun is still taken only with USE (it would leave one on the ground).
 func _walk_over_ammo() -> void:
+	# (The crates first: asked of every thing on the ground, each asked all of them, hundreds of
+	# times a tick with the houses stocked.)
+	var crates := PackedVector3Array()
+	for cid: int in _pickups:
+		if int(_pickups[cid]["kind"]) == KIND_CRATE:
+			crates.append(_pickups[cid]["pos"])
 	for pid: int in _pickups.keys():
 		if not _pickups.has(pid):
 			continue
@@ -2083,7 +2110,7 @@ func _walk_over_ammo() -> void:
 		var at: Vector3 = _pickups[pid]["pos"]
 		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
 		# teammate kneeling by the fallen emptied it without a look.
-		if kind != KIND_AMMO and _by_a_crate(at):
+		if kind != KIND_AMMO and _crate_by(crates, at):
 			continue
 		for id in players:
 			var p: NetPlayer = players[id]
@@ -2100,6 +2127,13 @@ func _walk_over_ammo() -> void:
 					continue
 			if _server_pick_up(p, pid):
 				break
+
+
+func _crate_by(crates: PackedVector3Array, at: Vector3) -> bool:
+	for c in crates:
+		if c.distance_to(at) < CRATE_REACH:
+			return true
+	return false
 
 
 ## Server: a death crate lies within CRATE_REACH of `at`.
@@ -2206,20 +2240,33 @@ func plane_position() -> Vector3:
 	return (plane[0] as Vector3) + (plane[1] as Vector3) * (now - float(int(plane[2])) / Engine.physics_ticks_per_second)
 
 
-## Server, combat operation: when play starts, long guns lie in the houses (the places bots use:
-## rooms, upstairs by windows, fort courtyards) and at some street corners, a full magazine and two
-## more each; last round's are cleared. The same round gives the same places on every run.
+## Server, combat operation: when play starts, things lie in every open house of the fighting area
+## (one in its room and more in a big one, CityMap._loot_places; upstairs by the windows; on every
+## other roof), in a town's houses and fort courtyards, and at some street corners; a gun with a
+## full magazine and two more. Last round's are cleared. The same round gives the same places on
+## every run.
 func _place_loot() -> void:
 	for pid: int in _pickups.keys():
 		_remove_pickup(pid)
 		_rpc_pickup_remove.rpc(pid)
 	var spots: Array[Vector3] = []
 	if map is CityMap:
+		var roofs := 0
 		for hs: Dictionary in (map as CityMap).house_spots:
-			spots.append(hs["to"])
+			if hs.has("loot"):
+				spots.append_array(hs["loot"])
+			elif hs.get("roof", false):
+				roofs += 1
+				if roofs % 2 == 0:
+					spots.append(hs["to"])
+			else:
+				spots.append(hs["to"])
 		var w: PackedVector3Array = (map as CityMap).waypoints
+		var street := 0
 		for i in range(0, w.size(), 7):
-			spots.append(w[i])
+			if street < LOOT_STREET and fight_area().grow(-2.0).has_point(Vector2(w[i].x, w[i].z)):
+				spots.append(w[i])
+				street += 1
 	elif map is TownMap:
 		var tw: PackedVector3Array = (map as TownMap).waypoints
 		for i in range(0, tw.size(), 2):
@@ -2389,6 +2436,8 @@ func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw:
 		node.global_transform = Transform3D(Basis(Vector3.UP, yaw) * lay, rest + Vector3(0, 1.0, 0))
 		var tw := node.create_tween()
 		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		for mi: Node in node.find_children("*", "GeometryInstance3D", true, false):
+			(mi as GeometryInstance3D).visibility_range_end = PICKUP_SEEN
 	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "born": Time.get_ticks_msec(), "node": node}
 
 
@@ -4930,6 +4979,7 @@ func _build_world() -> void:
 		townsfolk.setup(mode != "client", not is_server_only(), city_spots, [], [], 99)
 		townsfolk.shelters = district.shelters()
 		townsfolk.clear_walk = district.clear_walk
+		townsfolk.depth_at = district.inside_depth
 	else:
 		_build_range()
 	if not is_server_only():

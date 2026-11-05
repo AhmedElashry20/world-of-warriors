@@ -89,6 +89,24 @@ func _run() -> void:
 	check(me.loadout.primary_empty() and me.loadout.slot == 1, "the player starts with the pistol in hand and an empty long gun (slot %d, ammo %d + %d)" % [me.loadout.slot, me.loadout.weapons[me.loadout.primary].ammo, me.loadout.weapons[me.loadout.primary].reserve])
 	var loot: Array = server._pickups.keys().filter(func(i: int) -> bool: return server._pickups[i].get("loot", false) and int(server._pickups[i]["kind"]) < server.weapon_datas.size())
 	check(loot.size() >= 5, "long guns lie about the area (%d)" % loot.size())
+	# Every open house of a city's fighting area has things in it (the owner, Nov 4): some may be
+	# picked up already by the bots that landed.
+	if server.map is CityMap:
+		var houses := 0
+		var stocked := 0
+		var inner: Rect2 = area.grow(-2.0)
+		for hs: Dictionary in server.map.house_spots:
+			var places: PackedVector3Array = hs.get("loot", PackedVector3Array())
+			if places.is_empty() or not inner.has_point(Vector2(places[0].x, places[0].z)):
+				continue
+			houses += 1
+			var has := false
+			for pk: Dictionary in server._pickups.values():
+				for q: Vector3 in places:
+					if (pk["pos"] as Vector3).distance_to(q) < 0.5:
+						has = true
+			stocked += 1 if has else 0
+		check(houses > 0 and stocked >= houses * 0.9, "things lie in the open houses (%d of %d with something left, %d things in all)" % [stocked, houses, server._pickups.size()])
 	if not loot.is_empty():
 		var at: Vector3 = server._pickups[loot[0]]["pos"]
 		me.global_position = at + Vector3(0, 0.05, 0)
@@ -299,9 +317,13 @@ func _run() -> void:
 	var red_left: float = server._red_left
 	server._red_left = INF
 	server._shells.clear()
+	# (Their speed held at nothing too: in a city, pinned in place, the one inside fell faster each
+	# tick and was hurt by the landing once let go, "last hit by [0, "fall", 17.7]", Riyadh.)
 	for i in 90:
 		out_p.global_position = Vector3(outside.x, 0.1, outside.y)
 		in_p.global_position = Vector3(z.centre.x, 0.1, z.centre.y)
+		out_p.velocity = Vector3.ZERO
+		in_p.velocity = Vector3.ZERO
 		await physics_frame
 	server.bots_hold_fire = held
 	server._red_left = red_left
@@ -439,7 +461,7 @@ func _run() -> void:
 
 	# Bots kit themselves out (PUBG's): an armed bot with no vest, on the ground and not fighting,
 	# goes for a vest lying 8 m off inside the circle and wears it. (A new round may be dropping:
-	# waited for a bot on the ground.)
+	# waited for a bot on the ground; over a city the drop is longer, 40 s was not enough, Riyadh.)
 	# (Found through an array: a lambda's assignment to an outer variable does not reach it.)
 	var found := [null]
 	var on_ground := await _wait_until(func() -> bool:
@@ -448,7 +470,7 @@ func _run() -> void:
 			if b.alive and not b.knocked and not b.chute and not b.in_plane and not b.freefall and b.grounded:
 				found[0] = b
 				return true
-		return false, 40.0)
+		return false, 90.0)
 	check(on_ground, "a bot on the ground to watch")
 	var kitter: Node = found[0]
 	if kitter:

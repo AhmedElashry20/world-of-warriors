@@ -50,6 +50,14 @@ var shelters: Array = []
 ## Whether the straight walk between two points is clear of buildings (CityMap.clear_walk): a
 ## doorway in sight is run to straight, not by the street graph's nearest corners.
 var clear_walk: Callable
+## How deep a point on the ground stands inside a footprint (CityMap.inside_depth): a way along the
+## streets that runs into a building further than WAY_INTO_WALLS is not taken to a shelter (the old
+## cities' lanes cut corners in the map's data: someone ran 1.2 m deep along one, Damascus).
+var depth_at: Callable
+const WALL_SKIN := 0.3
+const SLIDE_TURNS := [20.0, -20.0, 45.0, -45.0, 70.0, -70.0]
+## (As WALL_SKIN: a way allowed 0.9 m in had a corner its walker was then held out of, Damascus.)
+const WAY_INTO_WALLS := WALL_SKIN
 var _server := false
 var _rng := RandomNumberGenerator.new()
 var _streets: Array[Vector3] = []
@@ -154,7 +162,9 @@ func _walk(i: int, p: Dictionary, dt: float, others: PackedVector3Array) -> void
 		if p["shelter"] >= 0 and route.size() <= 2 and (p["pos"] as Vector3).distance_to(route[-1]) < 1.3:
 			# In the shelter's room, wherever the others standing in it let them get.
 			route.clear()
-		elif not last and dist < (0.5 if tight else 1.6):
+		elif not last and dist < (0.5 if tight or not _shortcut_clear(p["pos"], route[1]) else 1.6):
+			# (Turning early only where the short way to the next point is clear: past a building's
+			# corner it ran a metre into the building, Damascus.)
 			route.pop_front()
 		elif last and dist < (1.3 if p["shelter"] >= 0 else 0.12):
 			route.pop_front()
@@ -172,7 +182,28 @@ func _walk(i: int, p: Dictionary, dt: float, others: PackedVector3Array) -> void
 			desired = to / dist * speed
 	desired += _separation(i, p["pos"], others)
 	p["vel"] = (p["vel"] as Vector3).move_toward(desired, accel * dt)
+	var was: Vector3 = p["pos"]
 	p["pos"] += p["vel"] * dt
+	# Along the streets (the next point not inside a building), never more than WALL_SKIN into one:
+	# swinging wide round a corner, or pushed by the crowd, they went a metre into it (Damascus).
+	if depth_at.is_valid() and not route.is_empty():
+		var next: Vector3 = route[0]
+		var now := Vector2((p["pos"] as Vector3).x, (p["pos"] as Vector3).z)
+		# (Only from out in the street: on the way out of a house the way may go deeper first.)
+		if float(depth_at.call(Vector2(next.x, next.z))) <= 0.2 and float(depth_at.call(now)) > WALL_SKIN \
+				and float(depth_at.call(Vector2(was.x, was.z))) <= WALL_SKIN:
+			# Along the wall instead: the step turned as little as will keep it out (sent back to
+			# the same spot each step, one stood at a corner for good; only the step's east-west or
+			# north-south part, one stood at a slanting wall for good).
+			var v: Vector3 = p["vel"]
+			p["pos"] = was
+			for turn: float in SLIDE_TURNS:
+				var part := v.rotated(Vector3.UP, deg_to_rad(turn)) * cos(deg_to_rad(turn))
+				var slid := was + part * dt
+				if float(depth_at.call(Vector2(slid.x, slid.z))) <= WALL_SKIN:
+					p["pos"] = slid
+					p["vel"] = part
+					break
 	var v: Vector3 = p["vel"]
 	if v.length() > 0.15:
 		p["yaw"] = lerp_angle(p["yaw"], atan2(-v.x, -v.z), 1.0 - exp(-TURN * dt))
@@ -246,8 +277,11 @@ func _take_shelter(p: Dictionary, from: Vector3) -> bool:
 		var way_in: Array = shelters[n[1]][1]
 		# Along the streets to the way in (straight there when it is in sight), in and to the room.
 		var way: Array = [way_in[0]] if clear_walk.is_valid() and clear_walk.call(pos, way_in[0]) else _route(pos, way_in[0])
+		var street_part := way.duplicate()
 		way = way + way_in.slice(1) + [shelters[n[1]][0]]
 		if way.is_empty():
+			continue
+		if depth_at.is_valid() and _cuts_walls(pos, street_part):
 			continue
 		var length := 0.0
 		var closest := here
@@ -514,6 +548,32 @@ func _show(a: PackedFloat32Array, b: PackedFloat32Array, t: float, dt: float) ->
 # --- Routes -----------------------------------------------------------------
 
 ## Walk along the streets: out to the square's ring, round it, and out to the destination.
+## Whether the straight way from `a` to `b` keeps out of every footprint (no depth_at: yes).
+func _shortcut_clear(a: Vector3, b: Vector3) -> bool:
+	if not depth_at.is_valid():
+		return true
+	var n := maxi(int(a.distance_to(b) / 0.5), 1)
+	for k in n + 1:
+		var at := a.lerp(b, float(k) / n)
+		if float(depth_at.call(Vector2(at.x, at.z))) > 0.2:
+			return false
+	return true
+
+
+## Whether a way from `pos` through `points` runs deeper than WAY_INTO_WALLS into a footprint
+## (looked at every half metre).
+func _cuts_walls(pos: Vector3, points: Array) -> bool:
+	var prev := pos
+	for q: Vector3 in points:
+		var n := maxi(int(prev.distance_to(q) / 0.5), 1)
+		for k in n + 1:
+			var at := prev.lerp(q, float(k) / n)
+			if float(depth_at.call(Vector2(at.x, at.z))) > WAY_INTO_WALLS:
+				return true
+		prev = q
+	return false
+
+
 func _route(from: Vector3, to: Vector3) -> Array:
 	return router.call(from, to) if router.is_valid() else route(from, to)
 

@@ -557,6 +557,8 @@ func _buildings() -> void:
 		var enter := kind == "house" and _enterable(poly, c)
 		var door := door_edge(poly) if enter else -1
 		if enter:
+			# (Marked: inside it is indoors, whatever a ray up from the floor meets, see indoors.)
+			b["entered"] = true
 			_extrude_open(st, faces, poly, h, door, int(b["levels"]))
 			entered.append(poly)
 			entered_doors.append(door)
@@ -655,15 +657,28 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 				_quad(st, PackedVector3Array(), Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y))
 
 
-## Houses in the fighting area that can be entered: middling footprints (30-250 m², at most 8
-## corners) with a wall long enough for a door that faces open ground (see door_edge). (Every
+## Houses in the fighting area that can be entered: footprints of 14-1200 m² with at most 14
+## corners and a wall long enough for a door that faces open ground (see door_edge). (Every
 ## other one used to be left shut, and the door had to be on the longest wall: a player found
-## few houses to go into.)
+## few houses to go into; then only 30-250 m² with 8 corners: 39% open, the owner, Nov 4: "let me
+## go into any house".)
+const ENTER_SMALLEST := 14.0
+const ENTER_LARGEST := 1200.0
+const ENTER_CORNERS := 14
+## Open ground a doorway needs in front of it (metres): a lane wide enough to walk down.
+const DOOR_FRONT := 2.2
+## Things lying in an open house (_loot_places): one more for every LOOT_PER_AREA m² of its
+## floor, LOOT_PER_HOUSE at most (the owner, Nov 4: "every house with resources in it").
+const LOOT_PER_AREA := 60.0
+const LOOT_PER_HOUSE := 4
 func _enterable(poly: PackedVector2Array, c: Vector2) -> bool:
 	if absf(c.x - _play_centre.x) > play_half().x - 4.0 or absf(c.y - _play_centre.y) > play_half().y - 4.0:
 		return false
 	var foot := absf(_area(poly))
-	if foot < 30.0 or foot > 250.0 or poly.size() > 8:
+	# (Any house the owner can walk up to, Nov 4: "let me go into any house". From 14 m² up to a big
+	# block's ground floor, 1,200 m²; it was 30-250 m² and 8 corners: 39% of the fighting area's
+	# houses opened, none in Olaya.)
+	if foot < ENTER_SMALLEST or foot > ENTER_LARGEST or poly.size() > ENTER_CORNERS:
 		return false
 	if door_edge(poly) < 0:
 		return false
@@ -693,7 +708,7 @@ func door_edge(poly: PackedVector2Array) -> int:
 	for i: int in order:
 		var a := poly[i]
 		var b := poly[(i + 1) % poly.size()]
-		if a.distance_to(b) < 3.0:
+		if a.distance_to(b) < 2.0:
 			return -1
 		var dir := (b - a).normalized()
 		var out := Vector2(dir.y, -dir.x)
@@ -723,10 +738,10 @@ func _by_a_door(spot: Vector2) -> bool:
 	return false
 
 
-## No footprint in the 1.2 x 3.1 m strip in front of a doorway (sampled every 0.35 m: a corner of a
+## No footprint in the 1.2 x DOOR_FRONT strip in front of a doorway (sampled every 0.35 m: a corner of a
 ## neighbour can poke into it between coarser samples).
 func _open_in_front(mid: Vector2, dir: Vector2, out: Vector2) -> bool:
-	for k in 9:
+	for k in int(DOOR_FRONT / 0.35) + 1:
 		for side: float in [-0.55, 0.0, 0.55]:
 			if _in_building(mid + out * (0.3 + k * 0.35) + dir * side):
 				return false
@@ -895,10 +910,10 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 ## Furnishes an open house's ground floor as a majlis: floor cushions with back rests along each
 ## wall long enough (2 m) but the doorway's and the stair's, 0.6 m clear of the corners; and a rug
 ## in the middle of the room, half its size or less. Seen only (no collision): nobody is held up
-## and the room's middle, where the townspeople shelter, stays open to walk through. Houses over
-## 250 m2 (whole blocks) get none. Colours: one fabric a house, one rug a house, from palettes.
+## and the room's middle, where the townspeople shelter, stays open to walk through. Big halls too
+## (they were left bare over 250 m2; every house opens now). Colours: one fabric a house, one rug a house, from palettes.
 func _furnish(poly: PackedVector2Array, door: int, stair: Dictionary) -> void:
-	if absf(_area(poly)) > 250.0:
+	if absf(_area(poly)) > ENTER_LARGEST:
 		return
 	var inner_rooms := Geometry2D.offset_polygon(poly, -0.05)
 	if inner_rooms.size() != 1:
@@ -1070,10 +1085,19 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 	var outside := mid + out * 1.5
 	var inside := mid - out * 1.2
 	var room := _centroid(poly)
-	if not Geometry2D.is_point_in_polygon(room, poly) or not _room_inside(room, poly):
-		room = mid - out * 2.5
+	# (The middle, if it is reached straight from just inside the doorway without leaving the house:
+	# in an L-shaped one that way crossed its own wall at the inner corner, Damascus.)
+	if not Geometry2D.is_point_in_polygon(room, poly) or not _room_inside(room, poly) or not _way_inside(mid - out * 1.2, room, poly):
+		# Straight in from the doorway, as deep as the house allows (a narrow wing's far wall was
+		# under 2.5 m in: the place stood outside it, Deira).
+		room = mid - out * 1.2
+		for depth: float in [2.5, 3.5, 2.0, 1.6]:
+			var cand := mid - out * depth
+			if Geometry2D.is_point_in_polygon(cand, poly) and _room_inside(cand, poly):
+				room = cand
+				break
 	var via: Array = [Vector3(outside.x, 0.1, outside.y), Vector3(inside.x, 0.1, inside.y)]
-	house_spots.append({"to": Vector3(room.x, 0.1, room.y), "via": via, "room": true})
+	house_spots.append({"to": Vector3(room.x, 0.1, room.y), "via": via, "room": true, "loot": _loot_places(room, poly)})
 	if stair.is_empty():
 		return
 	var sdir: Vector2 = stair["dir"]
@@ -1445,7 +1469,31 @@ func _by_a_prop(p: Vector2, r: float) -> bool:
 	return false
 
 
+## Whether the straight way from `a` to `b` stays inside `poly` (looked at every 0.4 m).
+static func _way_inside(a: Vector2, b: Vector2, poly: PackedVector2Array) -> bool:
+	var n := maxi(int(a.distance_to(b) / 0.4), 1)
+	for k in n + 1:
+		if not Geometry2D.is_point_in_polygon(a.lerp(b, float(k) / n), poly):
+			return false
+	return true
+
+
 ## A point well inside a footprint (a metre from every wall).
+## Where things lie in a house's ground-floor room: its place, and one more for every
+## LOOT_PER_AREA m² of floor (up to LOOT_PER_HOUSE in all), halfway from the place to a corner,
+## a metre or more off the walls (the cushions stand along them) and reached straight from it.
+static func _loot_places(room: Vector2, poly: PackedVector2Array) -> PackedVector3Array:
+	var places := PackedVector3Array([Vector3(room.x, 0.1, room.y)])
+	var more := mini(int(absf(_area(poly)) / LOOT_PER_AREA), LOOT_PER_HOUSE - 1)
+	for i in poly.size():
+		if places.size() > more:
+			break
+		var at := room.lerp(poly[i], 0.5)
+		if Geometry2D.is_point_in_polygon(at, poly) and _room_inside(at, poly) and _way_inside(room, at, poly):
+			places.append(Vector3(at.x, 0.1, at.y))
+	return places
+
+
 static func _room_inside(p: Vector2, poly: PackedVector2Array) -> bool:
 	for i in poly.size():
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < 1.0:
@@ -4962,10 +5010,22 @@ func _in_a_car(p: Vector2, margin: float) -> bool:
 ## Inside a house: within a building's footprint with a ceiling over `pos` (on its roof is
 ## outside). Footsteps there sound on tile.
 func indoors(pos: Vector3) -> bool:
-	if not _in_building(Vector2(pos.x, pos.z)):
+	var here := Vector2(pos.x, pos.z)
+	if not _in_building(here):
 		return false
-	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.4, 0), pos + Vector3(0, 6.0, 0), 1)
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	# An open house's inside is under its ceiling or its upper floor.
+	for e: Array in _near(here):
+		if (e[2] as Dictionary).get("entered", false) and (e[0] as Rect2).has_point(here) and Geometry2D.is_point_in_polygon(here, e[1]) and pos.y < float((e[2] as Dictionary)["height"]) - 0.5:
+			return true
+	# Something overhead within 9 m: looked for upwards, and downwards from 9 m up. (In Cairo's narrow
+	# 14 m houses, upward rays met the ceiling at 3.4 m or not by their length alone: 6 m yes, 8 m no,
+	# 10 m yes.)
+	var space := get_world_3d().direct_space_state
+	var up := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.4, 0), pos + Vector3(0, 9.0, 0), 1)
+	if not space.intersect_ray(up).is_empty():
+		return true
+	var down := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 9.0, 0), pos + Vector3(0, 0.4, 0), 1)
+	return not space.intersect_ray(down).is_empty()
 
 
 func _in_building(p: Vector2) -> bool:

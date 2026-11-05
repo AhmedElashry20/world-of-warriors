@@ -14,6 +14,7 @@ func _initialize() -> void:
 		var t := Time.get_ticks_msec()
 		c.build(city, true)
 		var houses := 0
+		var reasons := {}
 		var entered := 0
 		for b: Dictionary in c.data["buildings"]:
 			if String(b["kind"]) not in ["house", "commercial"]:
@@ -23,8 +24,20 @@ func _initialize() -> void:
 			if absf(mid.x - c.play_centre().x) > c.play_half().x - 4.0 or absf(mid.y - c.play_centre().y) > c.play_half().y - 4.0:
 				continue
 			houses += 1
+			var foot := absf(CityMap._area(poly))
+			var why := ""
+			if foot < CityMap.ENTER_SMALLEST:
+				why = "small"
+			elif foot > CityMap.ENTER_LARGEST:
+				why = "big"
+			elif poly.size() > CityMap.ENTER_CORNERS:
+				why = "corners"
+			elif c.door_edge(poly) < 0:
+				why = "no door"
+			if why != "":
+				reasons[why] = int(reasons.get(why, 0)) + 1
 		entered = c.entered.size()
-		print("ENTER %-15s %4d houses in the fighting area, %4d can be entered (%d%%), %d house places; built in %d ms" % [city, houses, entered, 100 * entered / maxi(houses, 1), c.house_spots.size(), Time.get_ticks_msec() - t])
+		print("ENTER %-15s %4d houses in the fighting area, %4d can be entered (%d%%), %d house places; built in %d ms; shut for: %s" % [city, houses, entered, 100 * entered / maxi(houses, 1), c.house_spots.size(), Time.get_ticks_msec() - t, reasons])
 		total += houses
 		total_in += entered
 		c.free()
