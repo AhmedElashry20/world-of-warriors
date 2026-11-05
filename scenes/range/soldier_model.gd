@@ -112,6 +112,9 @@ var _scope: Node3D
 ## The long guns from the pack held instead of the carbine, by "model" or "model|scope" (_long_gun);
 ## the one in the hands ({} the carbine); the carbine's own parts, trigger and magazine.
 var _long_guns := {}
+## The pack's pistols by model ("1911" the built-in one's), and the list pistol in the hands ("" none).
+var _short_guns := {}
+var _list_pistol := ""
 var _long := {}
 var _long_key := ""
 var _carbine_parts: Array[Node] = []
@@ -337,13 +340,25 @@ func set_seated(clip: String) -> void:
 
 ## The pack's long gun `model` (ClassicGun.NAMES; with its scope: `scoped`) in the hands instead of
 ## the carbine, for a weapon from the owner's list (Viewmodel draws the same); "" the built-in ones'.
-func set_model(model: String, scoped: bool) -> void:
-	var key := "" if model == "" or model == "carbine" or not model in ClassicGun.NAMES else model + ("|scope" if scoped else "")
-	if key == _long_key or _rifle == null:
+func set_model(model: String, scoped: bool, pistol := false) -> void:
+	if _rifle == null:
+		return
+	var known := model != "" and model != "carbine" and model in ClassicGun.NAMES
+	var key := model + ("|scope" if scoped else "") if known and not pistol else ""
+	var short := model if known and pistol else ""
+	if key == _long_key and short == _list_pistol:
 		return
 	_long_key = key
 	if key != "" and not _long_guns.has(key):
 		_long_guns[key] = _long_gun(model, scoped)
+	if short != _list_pistol:
+		_list_pistol = short
+		if short != "" and not _short_guns.has(short):
+			_short_guns[short] = _short_gun(short)
+		# A pistol from the list is held as the pistol is (or no longer is).
+		if not _dropped and not _empty_handed:
+			_apply_hold()
+			return
 	_show_long()
 
 
@@ -351,7 +366,7 @@ func set_model(model: String, scoped: bool) -> void:
 ## chose, else the carbine; the reload moves its magazine.
 func _show_long() -> void:
 	var key := "M14|scope" if _held == 2 else _long_key
-	_long = _long_guns.get(key, {}) if _held != 1 and _held != 3 else {}
+	_long = _long_guns.get(key, {}) if _slot == 0 and _held != 3 else {}
 	for k: String in _long_guns:
 		(_long_guns[k]["node"] as Node3D).visible = _long_guns[k] == _long
 	for n: Node in _carbine_parts:
@@ -395,13 +410,21 @@ func set_weapon(index: int) -> void:
 	if _rifle == null or index == _held or _dropped or _empty_handed:
 		return
 	_held = index
-	_slot = 1 if index == 1 else 0
-	_rifle.visible = index != 1 and index != 3
-	_pistol.visible = index == 1
-	_shotgun.visible = index == 3
+	_apply_hold()
+
+
+## Holds what _held and set_model say: the pistol's hold for the pistol (1) or a list pistol, else the
+## long guns' (the shotgun for 3); the hands' targets to match.
+func _apply_hold() -> void:
+	var index := _held
+	_slot = 1 if index == 1 or _list_pistol != "" else 0
+	_rifle.visible = _slot == 0 and index != 3
+	_pistol.visible = _slot == 1
+	_shotgun.visible = _slot == 0 and index == 3
 	_scope.visible = index == 2
 	_red_dot.visible = index != 2
 	_show_long()
+	_show_short()
 	var slot := _slot
 	# The targets hang from the aim pivot, placed from its standing height.
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
@@ -409,6 +432,36 @@ func set_weapon(index: int) -> void:
 	_left_target.position = (PISTOL_CENTRE + PISTOL_LEFT_HAND if slot == 1 else LEFT_HAND) - rifle_hold
 	_right_rest = _right_target.position
 	_left_rest = _left_target.position
+
+
+## Shows the pistol in the hands: a list pistol (set_model) instead of the 1911 while one is held;
+## its muzzle and slide are the ones fired and cycled.
+func _show_short() -> void:
+	var e: Dictionary = _short_guns.get(_list_pistol if _list_pistol != "" and _held != 1 else "1911", {})
+	for k: String in _short_guns:
+		(_short_guns[k]["node"] as Node3D).visible = _short_guns[k] == e
+	if not e.is_empty():
+		_pistol_muzzle = e["muzzle"]
+		_pistol_slide = e["slide"]
+
+
+## Builds the pack's pistol `model` under _pistol: its magazine well at the hold's grip
+## (PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT), its muzzle along -Z. Returns {"node", "muzzle"
+## (_pistol space), "slide" (Viewmodel._find_slide)}.
+func _short_gun(model: String) -> Dictionary:
+	var node := Node3D.new()
+	_pistol.add_child(node)
+	var holder := Node3D.new()
+	node.add_child(holder)
+	holder.rotation.y = PI
+	var gun := ClassicGun.instantiate(model)
+	holder.add_child(gun)
+	var well: Variant = ClassicGun.bone_at(gun, ClassicGun.mag_bone(gun), _pistol)
+	if well != null:
+		holder.position += PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT - (well as Transform3D).origin
+	var fire: Variant = ClassicGun.bone_at(gun, "FX_FIRE", _pistol)
+	return {"node": node, "muzzle": (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.0, -0.1),
+			"slide": Viewmodel._find_slide(node)}
 
 
 ## Where on the idle (0) / walk (1) / run (2) / sprint (3) blend a body moving at `speed` m/s
@@ -1426,19 +1479,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false
 	_aim_pivot.add_child(_pistol)
-	# The same pistol as in the hands (the pack's 1911, Viewmodel), its magazine well where the
-	# hold's grip is (PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT), its muzzle along -Z.
-	var pistol_holder := Node3D.new()
-	_pistol.add_child(pistol_holder)
-	pistol_holder.rotation.y = PI
-	var pistol_gun := ClassicGun.instantiate(ClassicGun.FOR_WEAPON["pistol"])
-	pistol_holder.add_child(pistol_gun)
-	var well: Variant = ClassicGun.bone_at(pistol_gun, ClassicGun.mag_bone(pistol_gun), _pistol)
-	if well != null:
-		pistol_holder.position += PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT - (well as Transform3D).origin
-	var fire: Variant = ClassicGun.bone_at(pistol_gun, "FX_FIRE", _pistol)
-	_pistol_muzzle = (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.0, -0.1)
-	_pistol_slide = Viewmodel._find_slide(_pistol)
+	# The same pistol as in the hands (the pack's 1911, Viewmodel); a list pistol beside it (_short_gun).
+	_short_guns["1911"] = _short_gun(ClassicGun.FOR_WEAPON["pistol"])
+	_show_short()
 	var right_target := Marker3D.new()
 	right_target.position = RIGHT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(right_target)

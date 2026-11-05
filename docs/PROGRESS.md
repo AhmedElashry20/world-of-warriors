@@ -9265,3 +9265,14 @@ Waiting on the owner:
 - `tools/aim_pitch_preview.gd` takes `model=<name>`. Shot `docs/shots/tp_pack_long_guns.png` (M14 with scope,
   AK47, MP5, M700, aimed level). Not yet seen in a live session with a list weapon.
 - Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — The list's pistols held as pistols from outside
+
+- A pistol from the owner's list (Tec9, or the 1911 at index 4+) was held by the body as a long gun. Now
+  `SoldierModel.set_model(model, scoped, pistol)` puts it in the pistol's hold (`_apply_hold`, the old
+  set_weapon body; `_slot` 1 for the pistol or a list pistol) with its own model (`_short_gun`, built on first
+  use beside the 1911, its magazine well at the grip as Viewmodel holds pistols), its muzzle and slide the ones
+  fired and cycled (`_show_short`). NetPlayer passes the held weapon's category.
+- Shot `docs/shots/tp_list_pistol.png`: Tec9 aimed level, close on it; the 1911 and an AK47 unchanged.
+  Not yet seen in a live session.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

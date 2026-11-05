@@ -1083,9 +1083,9 @@ func _process(dt: float) -> void:
 			_soldier.set_empty_handed(freefall or chute or in_plane or knocked, chute, knocked)
 		_soldier.set_weapon(loadout.held_index())
 		# A weapon from the owner's list: the pack's model it is drawn with in the hands (Viewmodel's
-		# kit), not the carbine. (Its pistols are still held as the built-in ones are not: left as is.)
+		# kit), not the carbine; its pistols in the pistol's hold.
 		var held_data: WeaponData = loadout.weapons[loadout.held_index()].data
-		_soldier.set_model(held_data.model if loadout.held_index() >= 4 and held_data.category != "pistol" else "", held_data.scope)
+		_soldier.set_model(held_data.model if loadout.held_index() >= 4 else "", held_data.scope, held_data.category == "pistol")
 		_soldier.set_action(_arm_action(), _arm_amount())
 		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,
 		# and when sprinting.
