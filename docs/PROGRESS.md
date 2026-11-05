@@ -9294,3 +9294,8 @@ Waiting on the owner:
   stand-in is given it (`SoldierModel.set_model`), as the live body is.
 - Evidence: killcam `10 checks, 0 failed` (`KILLCAM TEST PASS`); unit `265 tests, 0 failed assertions`; net
   `93 checks, 0 failed`; bots `28 checks, 0 failed`. The replay with a list weapon was not pictured.
+- After merging the Mac's technicals/bots work (994dd05): unit `265 tests, 0 failed assertions`; net `93 checks,
+  0 failed`; bots 3 runs: one clean, two with the smoke-grenade checks failing ("a hurt bot in a fight throws a
+  smoke (state 1)" and the three that follow from no smoke: inf/nan distances). The bot is in a fight (state 1)
+  but throws no smoke in time: the fix of earlier tonight (a heard report) is not enough. Bot code is the Mac
+  session's; left for it, not changed here.
