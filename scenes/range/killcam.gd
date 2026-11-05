@@ -160,7 +160,11 @@ func _record(dt: float) -> void:
 	var poses := {}
 	for id in session.players:
 		var p: NetPlayer = session.players[id]
-		poses[id] = [p.global_position, p.yaw, p.pitch, p.eye_height(), p.prone, p.alive, p.loadout.held_index()]
+		# (7: the held weapon's model, as the body draws it: SoldierModel.set_model.)
+		var hi: int = p.loadout.held_index()
+		var hd: WeaponData = p.loadout.weapons[hi].data
+		poses[id] = [p.global_position, p.yaw, p.pitch, p.eye_height(), p.prone, p.alive, hi,
+				[hd.model if hi >= 4 else "", hd.scope, hd.category == "pistol"]]
 	_frames.append([now, poses])
 	while not _frames.is_empty() and now - int(_frames[0][0]) > KEEP * 1000.0:
 		_frames.pop_front()
@@ -240,6 +244,8 @@ func _show(at: int) -> void:
 		g.rotation = Vector3(0.0, lerp_angle(a[1], b[1], t), 0.0)
 		g.visible = bool(b[5]) or id == _victim
 		g.set_weapon(b[6])
+		if b.size() > 7:
+			g.set_model(b[7][0], b[7][1], b[7][2])
 		g.animate(speed, clampf(remap(float(b[3]), NetPlayer.EYE_STAND, NetPlayer.EYE_CROUCH, 0.0, 1.0), 0.0, 1.0), lerpf(a[2], b[2], t))
 		if id == _victim and not bool(b[5]) and not g.has_meta("down"):
 			g.set_meta("down", true)

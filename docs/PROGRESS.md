@@ -9286,3 +9286,11 @@ Waiting on the owner:
   `Tec9: index 76 (pst_05, pistol) ... body slot 1, list pistol 'Tec9'`.
 - Shot `docs/shots/tp_list_weapons_live.png`: each in the hands as drawn in first person (the M700 with its
   scope, the Tec9 in the pistol's hold).
+
+## 2026-11-05 — The killcam shows the killer's real weapon
+
+- The killcam's stand-ins took only the held weapon's index (`set_weapon`), so a list weapon played back as the
+  carbine. Each recorded pose now also carries the held weapon's model, scope and whether it is a pistol, and the
+  stand-in is given it (`SoldierModel.set_model`), as the live body is.
+- Evidence: killcam `10 checks, 0 failed` (`KILLCAM TEST PASS`); unit `265 tests, 0 failed assertions`; net
+  `93 checks, 0 failed`; bots `28 checks, 0 failed`. The replay with a list weapon was not pictured.
