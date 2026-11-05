@@ -334,6 +334,10 @@ func _ready() -> void:
 			var hos: Node = load("res://tools/house_loot_shot.gd").new()
 			hos.name = "HouseLootShot"
 			add_child.call_deferred(hos)
+		if cli.has("list-shots"):
+			var lst: Node = load("res://tools/list_weapon_live_shot.gd").new()
+			lst.name = "ListWeaponShot"
+			add_child.call_deferred(lst)
 		if cli.has("door-shots"):
 			var door: Node = load("res://tools/door_live_shot.gd").new()
 			door.name = "DoorLiveShot"

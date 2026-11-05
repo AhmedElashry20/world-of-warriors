@@ -9276,3 +9276,13 @@ Waiting on the owner:
 - Shot `docs/shots/tp_list_pistol.png`: Tec9 aimed level, close on it; the 1911 and an AK47 unchanged.
   Not yet seen in a live session.
 - Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — List weapons checked in a live game from outside
+
+- `tools/list_weapon_live_shot.gd` (`--wow-host --wow-bots=0 --wow-list-shots=<dir>`, hooked in game_state.gd):
+  the local player in third person takes the first list weapon of each of AK47, MP5, M700, Tec9 and is
+  pictured from the right side. Output: `LIST 84 weapons in the loadout`; `AK47: index 4 (ar_01) ... body slot 0,
+  long AK47`; `MP5: index 22 (smg_01) ... long MP5`; `M700: index 36 (snp_01, sniper) ... long M700|scope`;
+  `Tec9: index 76 (pst_05, pistol) ... body slot 1, list pistol 'Tec9'`.
+- Shot `docs/shots/tp_list_weapons_live.png`: each in the hands as drawn in first person (the M700 with its
+  scope, the Tec9 in the pistol's hold).
