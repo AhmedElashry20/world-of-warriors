@@ -1,0 +1,32 @@
+extends SceneTree
+## How many of the fighting area's houses can be entered, per district (CityMap._enterable): the
+## owner, Nov 4: "let me go into any house":
+##   godot --headless --path . --script res://tools/enterable_count.gd
+
+
+func _initialize() -> void:
+	var total_in := 0
+	var total := 0
+	for city: String in CityMap.CITIES:
+		var c := CityMap.new()
+		c.server_only = true
+		root.add_child(c)
+		var t := Time.get_ticks_msec()
+		c.build(city, true)
+		var houses := 0
+		var entered := 0
+		for b: Dictionary in c.data["buildings"]:
+			if String(b["kind"]) not in ["house", "commercial"]:
+				continue
+			var poly := c._poly(b["poly"])
+			var mid := c._centroid(poly)
+			if absf(mid.x - c.play_centre().x) > c.play_half().x - 4.0 or absf(mid.y - c.play_centre().y) > c.play_half().y - 4.0:
+				continue
+			houses += 1
+		entered = c.entered.size()
+		print("ENTER %-15s %4d houses in the fighting area, %4d can be entered (%d%%), %d house places; built in %d ms" % [city, houses, entered, 100 * entered / maxi(houses, 1), c.house_spots.size(), Time.get_ticks_msec() - t])
+		total += houses
+		total_in += entered
+		c.free()
+	print("ENTER all: %d of %d (%d%%)" % [total_in, total, 100 * total_in / maxi(total, 1)])
+	quit()

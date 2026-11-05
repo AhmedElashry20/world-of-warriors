@@ -995,6 +995,10 @@ func _run_bots(dt: float) -> void:
 				var flat := Vector3(wear.x - brain.body.global_position.x, 0.0, wear.z - brain.body.global_position.z)
 				brain._route = [wear + flat.normalized() * 1.0 if flat.length() > 0.01 else wear]
 				brain._goal = wear
+		# The technicals' guns (the owner, Nov 2): a bot not fighting goes to an unmanned gun within
+		# BOT_GUN_REACH and gets up behind it; at it, the brain's fight fires it (the gun is what it
+		# holds); BOT_GUN_IDLE seconds with no one to fight, it gets down.
+		bot_patrol = _bot_technical(id, brain, bot_patrol)
 		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
 			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
 			if not _server_pick_up(brain.body, -1, true):
@@ -2647,6 +2651,80 @@ func _place_vehicles() -> void:
 		car.global_transform = Transform3D(Basis(Vector3.UP, car.yaw), Vector3(at.x, car.ground_at(at, at.y), at.z))
 
 
+## Bots and the technicals' guns.
+const BOT_GUN_REACH := 90.0
+const BOT_GUN_IDLE := 20.0
+const BOT_GUN_REST := 30.0
+## Every other bot cares for the guns (not all of them running to the same pickup).
+const BOT_GUN_SHARE := 2
+func _bot_technical(id: int, brain: BotBrain, patrol: PackedVector3Array) -> PackedVector3Array:
+	var b := brain.body
+	if not b.alive or b.knocked or b.in_plane or b.chute or b.freefall:
+		return patrol
+	if b.at_mounted_gun():
+		var idle := float(b.get_meta("gun_idle", 0.0))
+		idle = 0.0 if brain.target else idle + get_physics_process_delta_time() * BOT_THINKS
+		b.set_meta("gun_idle", idle)
+		if idle > BOT_GUN_IDLE:
+			b.set_meta("gun_idle", 0.0)
+			b.set_meta("gun_rest", Time.get_ticks_msec())
+			_server_leave_vehicle(b)
+		return patrol
+	if b.in_vehicle != 0 or brain.target or posmod(id, BOT_GUN_SHARE) != 0:
+		return patrol
+	# (Off a gun for want of anyone to fight: not straight back onto it.)
+	if Time.get_ticks_msec() - int(b.get_meta("gun_rest", -100000)) < int(BOT_GUN_REST * 1000.0):
+		return patrol
+	var best: Vehicle = null
+	for vid: int in vehicles:
+		var car: Vehicle = vehicles[vid]
+		if not car.is_technical() or car.seats[Vehicle.GUNNER_SEAT] != 0:
+			continue
+		var d := car.global_position.distance_to(b.global_position)
+		if d < BOT_GUN_REACH and (best == null or d < best.global_position.distance_to(b.global_position)):
+			best = car
+	if best == null:
+		return patrol
+	if best.global_position.distance_to(b.global_position) < Vehicle.REACH + best.half_length() * 0.5:
+		_server_enter_seat(b, best, Vehicle.GUNNER_SEAT)
+		return patrol
+	var to := best.global_transform * Vector3(best.half_width() + 1.0, 0.0, 1.5)
+	if brain._goal.distance_to(to) > 1.0:
+		brain._route = []
+		brain._goal = to
+		brain._wait = 0.0
+	# Near and in clear view: straight there (the streets' graph went round about, and stood a
+	# bot 12 m off still).
+	var near := b.global_position.distance_to(to) < 30.0 and _clear_way(b.global_position + Vector3.UP * 1.0, to + Vector3.UP * 1.0)
+	if near and (brain._route.size() != 1 or (brain._route[0] as Vector3).distance_to(to) > 0.5):
+		brain._route = [to]
+		brain._wait = 0.0
+	# (At a run: walking as on patrol, 75 m took most of a minute.)
+	brain.hurry = true
+	return PackedVector3Array([to])
+
+
+## Whether nothing solid stands between `a` and `b` (the vehicles aside).
+func _clear_way(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	var skip: Array[RID] = []
+	for vid: int in vehicles:
+		skip.append((vehicles[vid] as Vehicle).get_rid())
+	q.exclude = skip
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Server: `p` into seat `s` of `car` (free), as _server_enter_vehicle does for the first free one.
+func _server_enter_seat(p: NetPlayer, car: Vehicle, s: int) -> void:
+	if car.seats[s] != 0:
+		return
+	car.seats[s] = p.peer_id
+	p.in_vehicle = car.id
+	p.seat = s
+	p.vehicle_node = car
+	p.global_position = car.seat_position(s)
+
+
 ## The technicals' paints: desert sand, white, olive, rust.
 const TECHNICAL_PAINTS := [Color(0.76, 0.66, 0.48), Color(0.88, 0.88, 0.85), Color(0.36, 0.38, 0.26), Color(0.5, 0.28, 0.18)]
 func _vehicle_paint(vid: int, kind: int) -> Color:
@@ -2714,8 +2792,19 @@ func _tick_vehicles(dt: float) -> void:
 			var who: int = car.seats[s]
 			if who != 0 and players.has(who):
 				var p: NetPlayer = players[who]
+				# Killed or knocked down in it (a gunner in the open bed is shot often): the seat is
+				# free and the body stays where it fell (it was pulled back into the seat every
+				# tick, after the respawn too).
+				if not p.alive or p.knocked or p.in_vehicle != car.id:
+					car.seats[s] = 0
+					if p.in_vehicle == car.id:
+						p.in_vehicle = 0
+						p.vehicle_node = null
+					continue
 				p.global_position = car.seat_position(s)
 				p.velocity = Vector3.ZERO
+			elif who != 0:
+				car.seats[s] = 0
 		_run_over(car)
 
 
