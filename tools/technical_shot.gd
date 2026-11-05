@@ -36,6 +36,39 @@ func _run() -> void:
 		print("TECH none")
 		get_tree().quit()
 		return
+	# (--wow-technical-bots: only watch the bots take the guns for 40 s.)
+	if GameState.cli.has("technical-bots"):
+		r.input_source = func() -> NetInput:
+			var idle := NetInput.new()
+			idle.yaw = me.yaw
+			return idle
+		var manned_most := 0
+		var fired := 0
+		var last_ammo := {}
+		for k in 40:
+			await get_tree().create_timer(1.0).timeout
+			var manned := 0
+			for car: Vehicle in techs:
+				var g: int = car.seats[Vehicle.GUNNER_SEAT]
+				if g != 0 and g != me.peer_id:
+					manned += 1
+				var a: int = car.gun.ammo + car.gun.reserve
+				if last_ammo.has(car.id) and a < int(last_ammo[car.id]):
+					fired += int(last_ammo[car.id]) - a
+				last_ammo[car.id] = a
+			manned_most = maxi(manned_most, manned)
+			if k % 10 == 4:
+				for bid: int in r._bots:
+					var bb: NetPlayer = r.players[bid]
+					var near := INF
+					for car: Vehicle in techs:
+						near = minf(near, car.global_position.distance_to(bb.global_position))
+					print("TECH bot %d: nearest technical %.0f m, fighting %s, state %d, in car %d, cares %s" % [bid, near, r._bots[bid].target != null, r._bots[bid].state, bb.in_vehicle, posmod(bid, 2) == 0])
+			if k % 10 == 9:
+				print("TECH bots after %d s: %d of %d guns manned now, rounds fired so far %d" % [k + 1, manned, techs.size(), fired])
+		print("TECH bots: at most %d guns manned at once; %d rounds fired by them in 40 s" % [manned_most, fired])
+		get_tree().quit()
+		return
 	r.bots_passive = true
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()
