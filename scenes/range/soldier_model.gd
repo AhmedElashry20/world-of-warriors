@@ -107,6 +107,17 @@ var _shotgun: Node3D
 var _hidden_held: Node3D
 ## The marksman rifle's scope on the rifle, and the red dot it replaces.
 var _scope: Node3D
+## The marksman rifle (the pack's M14, under _rifle, shown instead of the carbine's parts), its muzzle
+## (_rifle space), magazine and cycling bolt (Viewmodel._find_slide); the carbine's own magazine.
+var _dmr: Node3D
+var _carbine_parts: Array[Node] = []
+var _dmr_muzzle := Vector3.ZERO
+var _dmr_mag: Node3D
+var _dmr_mag_rest := Transform3D.IDENTITY
+var _dmr_bolt := {}
+var _carbine_mag: Node3D
+var _carbine_mag_rest := Transform3D.IDENTITY
+const DMR_LENGTH := 0.84
 var _red_dot: Node3D
 var _pistol_muzzle := Vector3.ZERO
 ## 0 the rifle in the hands, 1 the pistol.
@@ -264,6 +275,8 @@ func muzzle_global() -> Vector3:
 		return _pistol.global_transform * _pistol_muzzle
 	if _held == 3:
 		return _shotgun.global_transform * Vector3(0.0, 0.012, -0.555)
+	if _held == 2:
+		return _rifle.global_transform * _dmr_muzzle
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
@@ -333,6 +346,11 @@ func set_weapon(index: int) -> void:
 	_shotgun.visible = index == 3
 	_scope.visible = index == 2
 	_red_dot.visible = index != 2
+	for n: Node in _carbine_parts:
+		(n as Node3D).visible = index != 2
+	_dmr.visible = index == 2
+	_rifle_mag = _dmr_mag if index == 2 else _carbine_mag
+	_rifle_mag_rest = _dmr_mag_rest if index == 2 else _carbine_mag_rest
 	var slot := _slot
 	# The targets hang from the aim pivot, placed from its standing height.
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
@@ -441,6 +459,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_aim_pivot.position.z += kick_back
 		if _pistol.visible:
 			Viewmodel.drive_slide(_pistol_slide, slide_back)
+		elif _dmr and _dmr.visible:
+			Viewmodel.drive_slide(_dmr_bolt, slide_back)
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
@@ -1333,9 +1353,33 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_rifle_mag = built["mag"]
 	_rifle_mag_rest = _rifle_mag.transform
 	_red_dot = built["scope_mesh"]
-	var sc: AABB = built["scope"]
-	_scope = Viewmodel.build_scope(_rifle, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
-	_scope.visible = false
+	# The marksman rifle: the same as in the hands (the pack's M14, Viewmodel), as long as the carbine,
+	# its trigger where the carbine's is (behind the magazine well), with its scope on its mount.
+	_carbine_parts.assign(_rifle.get_children())
+	_dmr = Node3D.new()
+	_dmr.visible = false
+	_rifle.add_child(_dmr)
+	var dmr_holder := Node3D.new()
+	_dmr.add_child(dmr_holder)
+	dmr_holder.rotation.y = PI
+	var dmr_gun := ClassicGun.instantiate(ClassicGun.FOR_WEAPON["dmr"])
+	dmr_holder.add_child(dmr_gun)
+	dmr_holder.scale = Vector3.ONE * (DMR_LENGTH / maxf(ClassicGun.length(dmr_gun), 0.1))
+	var body: AABB = built["body"]
+	var dmr_well: AABB = built["magbox"]
+	var trigger_at := Vector3(body.get_center().x, dmr_well.end.y + 0.015, dmr_well.end.z + 0.095)
+	var trig: Variant = ClassicGun.bone_at(dmr_gun, "TRIGGER", _rifle)
+	if trig != null:
+		dmr_holder.position += trigger_at - (trig as Transform3D).origin
+	var dmr_fire: Variant = ClassicGun.bone_at(dmr_gun, "FX_FIRE", _rifle)
+	_dmr_muzzle = (dmr_fire as Transform3D).origin if dmr_fire != null else Vector3(0.0, 0.03, -0.42)
+	var mount: Variant = ClassicGun.bone_at(dmr_gun, "ATTACH_SCOPE", _rifle)
+	_scope = Viewmodel.build_scope(_dmr, ((mount as Transform3D).origin if mount != null else Vector3(0.0, 0.08, 0.0)) + Vector3(0.0, 0.04, 0.0))
+	_dmr_mag = ClassicGun.mag_driver(dmr_gun)
+	_dmr_mag_rest = _dmr_mag.transform if _dmr_mag else Transform3D.IDENTITY
+	_dmr_bolt = Viewmodel._find_slide(_dmr)
+	_carbine_mag = _rifle_mag
+	_carbine_mag_rest = _rifle_mag_rest
 	# The shotgun in the same hold: its grip and pump where the rifle's grip and handguard are.
 	_shotgun = Node3D.new()
 	_shotgun.position = RIFLE_CENTRE + Vector3(0.0, 0.0, 0.06) - _aim_pivot.position

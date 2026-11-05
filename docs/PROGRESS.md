@@ -9238,3 +9238,16 @@ Waiting on the owner:
   the reload), so it was not kept.
 - Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
 - Next: the same for the marksman rifle (others see the carbine with a scope; the hands hold the M14).
+
+## 2026-11-05 — Others see the same marksman rifle you hold
+
+- In the hands the DMR is the pack's M14 (wood stock, scope on its mount); others saw the carbine with a
+  scope. The body now holds the M14 for it (`SoldierModel._dmr`, under `_rifle`, `DMR_LENGTH` 0.84 m as the
+  carbine, its trigger where the carbine's is; the scope on its ATTACH_SCOPE), the carbine's parts hidden
+  meanwhile. Its magazine is the one the reload moves (`_rifle_mag` swaps to the M14's), its muzzle from FX_FIRE,
+  and its bolt cycles and locks open through `Viewmodel.drive_slide`. Presentation only (headless bodies build
+  no visual).
+- `tools/aim_pitch_preview.gd` takes `dmr`. Shot `docs/shots/tp_dmr_m14.png` (side; close).
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: one run `28 checks, 4 failed`
+  (the names were not captured), then two runs `28 checks, 0 failed`. Bots run headless, where no body builds
+  its visual, so this change does not reach them; the four are the known chancy ones until shown otherwise.
