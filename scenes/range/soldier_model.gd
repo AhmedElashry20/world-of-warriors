@@ -66,6 +66,8 @@ const SHOULDER := Vector3(0.13, 1.35, 0.1)
 const SHOULDERED := Vector3(-0.03, 0.11, 0.03)
 ## Pistol held out at eye level in both hands (model space); the hands relative to it.
 const PISTOL_CENTRE := Vector3(0.05, 1.47, -0.5)
+## The 1911's magazine bone from the hold's grip centre (model space, set by eye).
+const PISTOL_GRIP_SHIFT := Vector3.ZERO
 const PISTOL_RIGHT_HAND := Vector3(0.02, -0.07, 0.11)
 const PISTOL_LEFT_HAND := Vector3(-0.04, -0.09, 0.09)
 
@@ -437,8 +439,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# on the target: a rifleman's walk), only AIM_FOLLOW of the chest's bob reaching it.
 		# A shot's kick: back into the shoulder and the muzzle up, the shoulders rocking back.
 		_aim_pivot.position.z += kick_back
-		if _pistol_slide and _pistol.visible:
-			_pistol_slide.position.z = float(_pistol_slide.get_meta("rest_z")) + PistolModel.SLIDE_TRAVEL * slide_back
+		if _pistol.visible:
+			Viewmodel.drive_slide(_pistol_slide, slide_back)
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
@@ -749,7 +751,8 @@ var kick_rot := 0.0
 ## The pistol's slide (0 home .. 1 back, Viewmodel.slide_back): it cycles on each shot and stays back
 ## on an empty magazine, seen from outside as in the hands.
 var slide_back := 0.0
-var _pistol_slide: Node3D
+## The pistol's cycling slide (Viewmodel._find_slide).
+var _pistol_slide := {}
 ## How close a wall ahead is (0..1, set by the body: NetPlayer), and what it does to the weapon: its
 ## muzzle turned up WALL_TILT rad and the weapon pulled in by WALL_PULL (model space).
 var wall_raise := 0.0
@@ -1345,10 +1348,19 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false
 	_aim_pivot.add_child(_pistol)
-	var pistol_parts := PistolModel.build(_pistol)
-	_pistol_muzzle = pistol_parts["muzzle"]
-	_pistol_slide = pistol_parts["slide"]
-	_pistol_slide.set_meta("rest_z", _pistol_slide.position.z)
+	# The same pistol as in the hands (the pack's 1911, Viewmodel), its magazine well where the
+	# hold's grip is (PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT), its muzzle along -Z.
+	var pistol_holder := Node3D.new()
+	_pistol.add_child(pistol_holder)
+	pistol_holder.rotation.y = PI
+	var pistol_gun := ClassicGun.instantiate(ClassicGun.FOR_WEAPON["pistol"])
+	pistol_holder.add_child(pistol_gun)
+	var well: Variant = ClassicGun.bone_at(pistol_gun, ClassicGun.mag_bone(pistol_gun), _pistol)
+	if well != null:
+		pistol_holder.position += PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT - (well as Transform3D).origin
+	var fire: Variant = ClassicGun.bone_at(pistol_gun, "FX_FIRE", _pistol)
+	_pistol_muzzle = (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.0, -0.1)
+	_pistol_slide = Viewmodel._find_slide(_pistol)
 	var right_target := Marker3D.new()
 	right_target.position = RIGHT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(right_target)

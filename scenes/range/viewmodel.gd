@@ -598,7 +598,13 @@ func _cycle_slide(w: WeaponSim, reload: float, dt: float) -> void:
 	var s: Dictionary = _slides[_root]
 	if s.is_empty():
 		return
-	var back := slide_back(_slide_kick, w.ammo == 0, reload if w.is_reloading() else -1.0)
+	drive_slide(s, slide_back(_slide_kick, w.ammo == 0, reload if w.is_reloading() else -1.0))
+
+
+## Puts the cycling parts `s` (_find_slide) `back` of the way back (0 home .. 1 fully back).
+static func drive_slide(s: Dictionary, back: float) -> void:
+	if s.is_empty():
+		return
 	if s.has("node"):
 		# PistolModel: its muzzle looks along -Z, so back is its +Z (its own metres).
 		var node: Node3D = s["node"]

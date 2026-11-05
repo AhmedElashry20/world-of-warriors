@@ -9224,3 +9224,17 @@ Waiting on the owner:
 - Test `test_the_pack_guns_parts_that_cycle_are_found`. `tools/slide_preview.gd` takes `dmr`; shot
   `docs/shots/fp_dmr_bolt.png` (loaded, empty: the handle back and the receiver open).
 - Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — Others see the same pistol you hold
+
+- In the hands the pistol is the pack's 1911 (Viewmodel), but others saw a different, built polymer pistol
+  (PistolModel). The body now holds the 1911 too (`SoldierModel`: its magazine well at the hold's grip,
+  `PISTOL_GRIP_SHIFT` zero; its muzzle from its FX_FIRE bone), and its slide cycles and locks back through the
+  same code as in the hands (`Viewmodel.drive_slide`, `Viewmodel._find_slide`). PistolModel stays for
+  `Viewmodel._build_pistol` (unused).
+- Shot `docs/shots/tp_pistol_1911.png` (aimed low, level, high; close: slide home and back).
+- Tried and backed out in this round: hiding the magazine's top rounds when it is empty (the pack's BULLET
+  bones): no frame showed any difference (the port shows nothing of them; the magazine is out of sight in
+  the reload), so it was not kept.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+- Next: the same for the marksman rifle (others see the carbine with a scope; the hands hold the M14).
