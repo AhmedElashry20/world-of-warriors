@@ -148,3 +148,85 @@ func test_a_bandage_is_wound_round_the_arm() -> void:
 	check(float(a["weight"]) > 0.99, "meanwhile: both hands on it")
 	check((a["right"] as Vector3).distance_to(b["right"]) > vm_s.BANDAGE_RADIUS, "the right hand goes round (half a turn apart)")
 	check_near(float(vm_s.bandage_hands(Loadout.BANDAGE_TIME, Loadout.BANDAGE_TIME)["weight"]), 0.0, "done: back to the weapon")
+
+
+func test_a_crawl_reaches_ahead() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	check_near(float(vm_s.crawl_hand(0.25, 0.0)), 0.0, "lying still: the hand on the weapon")
+	check(float(vm_s.crawl_hand(0.25, 1.0)) > 0.99, "crawling, mid-pull: out on the ground")
+	check_near(float(vm_s.crawl_hand(0.75, 1.0)), 0.0, "between pulls: back on the weapon")
+
+
+func test_a_reviver_is_seen_at_it_while_the_revive_goes_on() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(np.REVIVING_HOLD > 0.1 and np.REVIVING_HOLD < 1.0, "a moment's gap in the revive does not stand the reviver up (%.2f s)" % np.REVIVING_HOLD)
+	var sm: Script = load("res://scenes/range/soldier_model.gd")
+	var hands: Array = sm.action_hands("revive", 1.0)
+	check((hands[0] as Vector3).z < -0.4 and (hands[0] as Vector3).y < 0.6, "on a knee: the hands down and ahead, on the teammate")
+
+
+func test_a_hard_landing_bends_the_knees() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check_near(float(np.land_crush(3.0)), 0.0, "a jump's own landing: none")
+	check(float(np.land_crush(6.0)) > 0.3 and float(np.land_crush(6.0)) < 0.7, "a fall from a wall: part way")
+	check_near(float(np.land_crush(12.0)), 1.0, "a drop from a roof: all the way down")
+	check(float(np.land_curve(0.12)) > 0.95, "down at once")
+	check_near(float(np.land_curve(0.7)), 0.0, "up again within the second")
+
+
+func test_out_of_breath_breathes_fast_and_deep() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	var sm: Script = load("res://scenes/range/soldier_model.gd")
+	var rate: float = 15.0 * vm_s.PUFF_RATE
+	check(rate > 30.0 and rate < 50.0, "panting: %.0f breaths a minute (a run's, not a rest's 15)" % rate)
+	check(vm_s.PUFF_DEPTH > 2.0 and sm.PUFF_DEPTH == vm_s.PUFF_DEPTH and sm.PUFF_RATE == vm_s.PUFF_RATE, "deeper, the same seen from the eye and from outside")
+
+
+func test_a_hurt_arm_trembles() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	var most := 0.0
+	var sign_changes := 0
+	var was := 0.0
+	for i in 600:
+		var v: Vector2 = vm_s.arm_tremor(i / 600.0)
+		most = maxf(most, absf(v.x))
+		if v.x * was < 0.0:
+			sign_changes += 1
+		was = v.x
+	check(most > 0.001 and most < 0.01, "a small tremble (%.4f rad at most)" % most)
+	check(sign_changes > 10, "a fast one: %d swings a second" % sign_changes)
+
+
+func test_a_round_past_the_head_makes_one_duck() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(float(np.duck_curve(0.08)) > 0.95, "at once")
+	check_near(float(np.duck_curve(0.6)), 0.0, "up again within the second")
+	check(np.DUCK_DEPTH < 0.5, "a duck, not a crouch (%.2f of one)" % np.DUCK_DEPTH)
+
+
+func test_taking_a_thing_off_the_ground() -> void:
+	var np: Script = load("res://scenes/range/net_player.gd")
+	check(float(np.pick_reach(0.2)) > 0.95, "down for it")
+	check_near(float(np.pick_reach(np.PICK_TIME + 0.01)), 0.0, "up again")
+	check_near(float(np.pick_reach(-0.1)), 0.0, "not before")
+
+
+func test_a_pistol_slide_cycles_and_locks_back_empty() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	check_near(float(vm_s.slide_back(0.0, false, -1.0)), 0.0, "loaded, at rest: home")
+	check(float(vm_s.slide_back(0.5, false, -1.0)) > 0.95, "mid-shot: all the way back")
+	check_near(float(vm_s.slide_back(0.0, true, -1.0)), 1.0, "empty: locked back")
+	check_near(float(vm_s.slide_back(0.0, true, 0.95)), 0.0, "the reload's end sends it home")
+
+
+func test_the_pack_guns_parts_that_cycle_are_found() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	for name: String in ["1911", "M14"]:
+		var holder := Node3D.new()
+		var gun: Node3D = ClassicGun.instantiate(name)
+		holder.add_child(gun)
+		var s: Dictionary = vm_s._find_slide(holder)
+		check(not s.is_empty() and (s["bones"] as Array).size() >= 1, "%s: a part that runs back" % name)
+		if not s.is_empty():
+			check_near(float(s["travel"]), 0.028 if name == "1911" else 0.075, "%s: its travel" % name)
+		holder.free()

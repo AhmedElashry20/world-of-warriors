@@ -204,6 +204,26 @@ var hit_at := 0
 ## Client: when this body last pushed a door open or shut (msec) and the door's middle (world), for
 ## the hand going out to it (Range._note_door_push).
 var door_push_at := -100000
+## Took something off the ground at `pick_spot` (Range._note_pick), when (ms): bent for it, the hand
+## down to it and back.
+var pick_at := -100000
+var pick_spot := Vector3.ZERO
+## Reviving a knocked teammate at `reviving_spot` (set while their revive goes up: Range._note_revivers),
+## as of `reviving_at` (ms); kneeling over them, the weapon down, the hands on their chest.
+var reviving_spot := Vector3.ZERO
+var reviving_at := -100000
+var _revive_seen := 0.0
+var _wall_seen := 0.0
+var _land_y_was := 0.0
+var _ride_was := false
+var _ride_off := Vector3.ZERO
+var _ride_at := -100000
+var _vis_world_was := Vector3.INF
+## A round cracked past the head (Range, presentation): when (ms), for a duck.
+var duck_at := -100000
+var _fall_seen := 0.0
+var _land_amount := 0.0
+var _land_at := -100000
 var door_push_spot := Vector3.ZERO
 
 var _visual: Node3D
@@ -1004,6 +1024,15 @@ func _process(dt: float) -> void:
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
+	if _revive_seen > 0.0:
+		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt
+		# facing wherever the aim was, the hands reaching off into the air).
+		var to := reviving_spot - global_position
+		var face := atan2(-to.x, -to.z)
+		var k := ease(_revive_seen, -1.6)
+		_visual.rotation.y = lerp_angle(_leg_yaw, face, k)
+		if _soldier:
+			_soldier.twist *= 1.0 - k
 	if riding and at_mounted_gun():
 		# Standing at a technical's gun, turned with the aim.
 		_visual.rotation = Vector3(0.0, yaw, 0.0)
@@ -1012,6 +1041,17 @@ func _process(dt: float) -> void:
 		# Seated facing the way the car does, the pelvis on the seat (the body is at the seat).
 		_visual.rotation = Vector3(0.0, vehicle_node.global_rotation.y, 0.0)
 		_visual.position = _smooth + Vector3(0.0, -SEAT_DROP, 0.0)
+	# Getting in or out of a car: the body goes from where it stood to the seat (and back) over
+	# RIDE_SHIFT_TIME, rather than appearing there (the body itself is moved at once, by the server).
+	if riding != _ride_was:
+		_ride_was = riding
+		var off := (_vis_world_was - global_position) - _visual.position
+		_ride_off = off if off.length() < 4.0 and _vis_world_was != Vector3.INF else Vector3.ZERO
+		_ride_at = Time.get_ticks_msec()
+	var ride_k := 1.0 - smoothstep(0.0, RIDE_SHIFT_TIME, float(Time.get_ticks_msec() - _ride_at) / 1000.0)
+	if ride_k > 0.0:
+		_visual.position += _ride_off * ride_k
+	_vis_world_was = _visual.global_position if is_inside_tree() else Vector3.INF
 	if _soldier:
 		# Remote bodies are moved by interpolation, so take the speed from the motion itself.
 		var moved := global_position - _last_pos
@@ -1019,11 +1059,33 @@ func _process(dt: float) -> void:
 		var inst := Vector2(moved.x, moved.z).length() / maxf(dt, 0.001)
 		_speed = lerpf(_speed, minf(inst, 12.0), 1.0 - exp(-10.0 * dt))
 		var crouch := ProneDrop.kneel(prone_view) if prone else clampf(remap(_eye, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+		# Reviving a teammate: down on a knee over them, the hands on their chest (Range._note_revivers).
+		_revive_seen = move_toward(_revive_seen, 1.0 if reviving() and not prone else 0.0, dt * 4.0)
+		crouch = maxf(crouch, _revive_seen)
+		# Taking something off the ground: bent down for it.
+		crouch = maxf(crouch, PICK_BEND * pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0))
+		# Down from a height: the knees take it, deeper the harder the fall, and the body comes back
+		# up (it landed stiff, straight-legged, from any height).
+		var vy := (global_position.y - _land_y_was) / maxf(dt, 0.001)
+		_land_y_was = global_position.y
+		if not grounded and not riding:
+			_fall_seen = maxf(_fall_seen, -vy)
+		elif _fall_seen > 0.0:
+			_land_amount = land_crush(_fall_seen)
+			_land_at = Time.get_ticks_msec()
+			_fall_seen = 0.0
+		crouch = maxf(crouch, _land_amount * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0))
+		# A round cracked past the head: a quick duck, the head and shoulders down a moment.
+		crouch = maxf(crouch, DUCK_DEPTH * duck_curve(float(Time.get_ticks_msec() - duck_at) / 1000.0))
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
-			_soldier.set_empty_handed(freefall or chute or in_plane, chute)
+			_soldier.set_empty_handed(freefall or chute or in_plane or knocked, chute, knocked)
 		_soldier.set_weapon(loadout.held_index())
+		# A weapon from the owner's list: the pack's model it is drawn with in the hands (Viewmodel's
+		# kit), not the carbine; its pistols in the pistol's hold.
+		var held_data: WeaponData = loadout.weapons[loadout.held_index()].data
+		_soldier.set_model(held_data.model if loadout.held_index() >= 4 else "", held_data.scope, held_data.category == "pistol")
 		_soldier.set_action(_arm_action(), _arm_amount())
 		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,
 		# and when sprinting.
@@ -1035,11 +1097,23 @@ func _process(dt: float) -> void:
 		var ahead := Basis(Vector3.UP, _leg_yaw) * PRONE_HAND
 		# Or a door just pushed: the left hand out to it, then back to the weapon.
 		var push := door_push(float(Time.get_ticks_msec() - door_push_at) / 1000.0)
-		if push > 0.0 and lie < 0.1 and not riding:
+		var pick := pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0)
+		if pick > 0.0 and lie < 0.1 and not riding:
+			# (Toward it from the shoulder, lowered with the bend, no further than an arm.)
+			_soldier.set_brace(pick, door_reach(_smooth - Vector3(0.0, PICK_BEND * 0.8, 0.0), pick_spot + Vector3(0.0, 0.08, 0.0)))
+		elif push > 0.0 and lie < 0.1 and not riding:
 			_soldier.set_brace(push, door_reach(_smooth, door_push_spot))
 		else:
 			_soldier.set_brace(ProneDrop.brace(prone_view) if not riding else 0.0, _smooth + ahead)
 		_soldier.backward = _backward
+		_soldier.bleed_press = move_toward(_soldier.bleed_press, 1.0 if alive and not knocked and bleed_rate > 0.0 and _speed < 0.5 and _raised < 0.3 and lie < 0.1 and not riding else 0.0, dt * 3.0)
+		_soldier.arm_hurt = move_toward(_soldier.arm_hurt, 1.0 if alive and arm_wound else 0.0, dt * 2.0)
+		_soldier.puff = move_toward(_soldier.puff, 1.0 if alive and (winded or stamina < (cfg.fight_stamina_shaky if cfg else 20.0)) else 0.0, dt * 1.5)
+		# A wall just ahead of the weapon (seen from outside too, as Viewmodel does for the eye):
+		# a ray from the chest along the aim every third frame.
+		if Engine.get_process_frames() % 3 == (peer_id & 3) % 3:
+			_wall_seen = _wall_ahead_body()
+		_soldier.wall_raise = move_toward(_soldier.wall_raise, _wall_seen if lie < 0.1 and not riding else 0.0, dt * 5.0)
 		# The weapon just switched to comes up over its draw (Loadout.equip_left).
 		_soldier.draw = clampf(loadout.equip_left / maxf(weapon.data.equip_time, 0.01), 0.0, 1.0)
 		# A shot's kick seen from outside (SoldierModel.kick_curve), as hard as the weapon kicks.
@@ -1047,6 +1121,10 @@ func _process(dt: float) -> void:
 		var kc := SoldierModel.kick_curve(since) if since < 0.6 else 0.0
 		_soldier.kick_back = weapon.data.kick_back * TP_KICK_BACK * kc
 		_soldier.kick_rot = deg_to_rad(weapon.data.kick_rot) * TP_KICK_ROT * kc
+		# The pistol's slide, as in the hands (Viewmodel.slide_back): back and home on the shot, back on empty.
+		var slide_kick := 1.0 - since / Viewmodel.SLIDE_CYCLE if shot_at > 0 and since < Viewmodel.SLIDE_CYCLE else 0.0
+		_soldier.slide_back = Viewmodel.slide_back(slide_kick, weapon.ammo == 0,
+				clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0) if weapon.is_reloading() else -1.0)
 		# Hit: the bullet's push in the body's own frame, as much as is left of the jerk.
 		var hit_since := float(Time.get_ticks_msec() - hit_at) / 1000.0
 		if hit_at > 0 and hit_since < 0.8 and hit_dir != Vector3.ZERO:
@@ -1205,6 +1283,58 @@ func _camera_feel(dt: float) -> Dictionary:
 ## A door pushed open or shut by hand: how far the hand is out to it `t` seconds after (0..1): out
 ## at once, held, and back to the weapon by DOOR_PUSH_TIME.
 const DOOR_PUSH_TIME := 0.55
+## Taking something off the ground: how far into it (0..1) `t` s after: down, a moment, back up by PICK_TIME.
+const PICK_TIME := 0.6
+const PICK_BEND := 0.7
+static func pick_reach(t: float) -> float:
+	if t < 0.0 or t > PICK_TIME:
+		return 0.0
+	return smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(PICK_TIME * 0.5, PICK_TIME, t))
+## How close a wall is ahead of the body's weapon (0 none .. 1 touching): from the chest, along the
+## aim, within Viewmodel.WALL_REACH (the same measure as the eye's).
+func _wall_ahead_body() -> float:
+	if not is_inside_tree():
+		return 0.0
+	var from := global_position + Vector3(0.0, _eye - 0.2, 0.0)
+	var dir := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * WALL_REACH_BODY, 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return 0.0
+	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.35) / (WALL_REACH_BODY - 0.35), 0.0, 1.0)
+const WALL_REACH_BODY := 1.0
+## Under fire, seen from outside: a round passing within DUCK_NEAR m of the head makes the body duck
+## DUCK_DEPTH of a crouch, at once and back over half a second.
+const DUCK_NEAR := 1.2
+const DUCK_DEPTH := 0.3
+static func duck_curve(t: float) -> float:
+	if t < 0.0 or t > 0.55:
+		return 0.0
+	return smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.12, 0.55, t))
+
+
+## Getting in or out of a car, seen from outside: how long the body takes from where it stood to the seat.
+const RIDE_SHIFT_TIME := 0.45
+
+
+## A landing seen from outside: how far down the knees go (0..1 of a crouch) for a fall at `speed`
+## m/s (a jump's own landing, about 3 m/s, hardly; LAND_FULL and more, all the way).
+const LAND_FROM := 3.5
+const LAND_FULL := 9.0
+static func land_crush(speed: float) -> float:
+	return clampf((speed - LAND_FROM) / (LAND_FULL - LAND_FROM), 0.0, 1.0)
+
+
+## Its shape `t` seconds after touching down: down at once, held a moment, back up by 0.6 s.
+static func land_curve(t: float) -> float:
+	if t < 0.0 or t > 0.6:
+		return 0.0
+	return smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.18, 0.6, t))
+## How long after the last sign of reviving the body still counts as at it (s).
+const REVIVING_HOLD := 0.35
+func reviving() -> bool:
+	return Time.get_ticks_msec() - reviving_at < int(REVIVING_HOLD * 1000.0)
 ## Leaning, seen from outside: the body tips LEAN_TILT rad from the feet and the chest bends LEAN_BEND
 ## rad more at the waist, the head coming out about as far as the eye does (FpsMovement.LEAN_OFFSET).
 ## It all tipped 0.21 rad from the feet, stiff, the feet coming off the ground on one side.
@@ -1348,6 +1478,8 @@ func _arm_action() -> String:
 		return "cook"
 	if loadout.throw_left > 0.0:
 		return "throw"
+	if _revive_seen > 0.0:
+		return "revive"
 	if loadout.heal_left > 0.0:
 		# (A syringe and pills are seen as themselves: SoldierModel's "inject" and "pills".)
 		return {"syringe": "inject", "pills": "pills"}.get(loadout.heal_kind, "heal")
@@ -1369,6 +1501,8 @@ func _arm_amount() -> float:
 		"reload", "reload_shell":
 			# How far into it (its time left, of the weapon's reload time).
 			return clampf(1.0 - weapon.reload_left / maxf(weapon.data.reload_time, 0.1), 0.0, 1.0)
+		"revive":
+			return _revive_seen
 		"heal", "inject", "pills":
 			# In over a quarter second from the start, out over the last quarter.
 			var total := Loadout.use_time(loadout.heal_kind)

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Another player going prone, as you see him: from the side, a strip of frames from the moment he
 ## goes down until he lies still (for the move down: ProneDrop):
-##   godot --path . --resolution 640x480 --script res://tools/prone_preview.gd -- <out.png>
+##   godot --path . --resolution 640x480 --script res://tools/prone_preview.gd -- <out.png> [knocked]
+## `knocked`: knocked down (waiting for a revive) and lying there.
 
 const FRAMES := 8
 const EVERY := 0.12
@@ -45,6 +46,8 @@ func _run() -> void:
 	for i in 60:
 		await process_frame
 	p.set_stance(FpsMovement.PRONE)
+	if OS.get_cmdline_user_args().has("knocked"):
+		p.knocked = true
 	var shots: Array[Image] = []
 	var t := 0.0
 	var next := 0.0

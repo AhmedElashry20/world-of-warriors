@@ -66,6 +66,8 @@ const SHOULDER := Vector3(0.13, 1.35, 0.1)
 const SHOULDERED := Vector3(-0.03, 0.11, 0.03)
 ## Pistol held out at eye level in both hands (model space); the hands relative to it.
 const PISTOL_CENTRE := Vector3(0.05, 1.47, -0.5)
+## The 1911's magazine bone from the hold's grip centre (model space, set by eye).
+const PISTOL_GRIP_SHIFT := Vector3.ZERO
 const PISTOL_RIGHT_HAND := Vector3(0.02, -0.07, 0.11)
 const PISTOL_LEFT_HAND := Vector3(-0.04, -0.09, 0.09)
 
@@ -105,6 +107,20 @@ var _shotgun: Node3D
 var _hidden_held: Node3D
 ## The marksman rifle's scope on the rifle, and the red dot it replaces.
 var _scope: Node3D
+## The marksman rifle (the pack's M14, under _rifle, shown instead of the carbine's parts), its muzzle
+## (_rifle space), magazine and cycling bolt (Viewmodel._find_slide); the carbine's own magazine.
+## The long guns from the pack held instead of the carbine, by "model" or "model|scope" (_long_gun);
+## the one in the hands ({} the carbine); the carbine's own parts, trigger and magazine.
+var _long_guns := {}
+## The pack's pistols by model ("1911" the built-in one's), and the list pistol in the hands ("" none).
+var _short_guns := {}
+var _list_pistol := ""
+var _long := {}
+var _long_key := ""
+var _carbine_parts: Array[Node] = []
+var _carbine_trigger := Vector3.ZERO
+var _carbine_mag: Node3D
+var _carbine_mag_rest := Transform3D.IDENTITY
 var _red_dot: Node3D
 var _pistol_muzzle := Vector3.ZERO
 ## 0 the rifle in the hands, 1 the pistol.
@@ -262,6 +278,8 @@ func muzzle_global() -> Vector3:
 		return _pistol.global_transform * _pistol_muzzle
 	if _held == 3:
 		return _shotgun.global_transform * Vector3(0.0, 0.012, -0.555)
+	if not _long.is_empty():
+		return _rifle.global_transform * (_long["muzzle"] as Vector3)
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
@@ -274,21 +292,28 @@ const SPREAD_LEFT := Vector3(-0.7, 0.1, 0.1)
 ## Under the parachute: both hands up on the steering lines over the shoulders.
 const LINES_RIGHT := Vector3(0.3, 0.55, 0.05)
 const LINES_LEFT := Vector3(-0.3, 0.55, 0.05)
+## Knocked down (waiting for a teammate): the weapon put away (it was held as if still fighting, and
+## can no longer fire), the right hand pressed to the wound at the chest, the left out ahead on the
+## ground to drag the body (from the aim pivot, which lying stays level).
+const WOUND_RIGHT := Vector3(0.02, -0.12, 0.08)
+const WOUND_LEFT := Vector3(-0.25, -0.32, -0.42)
 var _empty_handed := false
 var _on_lines := false
+var _wounded := false
 
 
-func set_empty_handed(on: bool, lines := false) -> void:
-	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines):
+func set_empty_handed(on: bool, lines := false, wounded := false) -> void:
+	if _rifle == null or _dropped or (on == _empty_handed and lines == _on_lines and wounded == _wounded):
 		return
 	_empty_handed = on
 	_on_lines = lines
+	_wounded = wounded
 	if on:
 		for n: Node3D in [_rifle, _pistol, _shotgun]:
 			if n:
 				n.visible = false
-		_right_rest = LINES_RIGHT if lines else SPREAD_RIGHT
-		_left_rest = LINES_LEFT if lines else SPREAD_LEFT
+		_right_rest = WOUND_RIGHT if wounded else (LINES_RIGHT if lines else SPREAD_RIGHT)
+		_left_rest = WOUND_LEFT if wounded else (LINES_LEFT if lines else SPREAD_LEFT)
 	else:
 		var keep := _held
 		_held = -99
@@ -313,17 +338,93 @@ func set_seated(clip: String) -> void:
 		_player.stop()
 
 
+## The pack's long gun `model` (ClassicGun.NAMES; with its scope: `scoped`) in the hands instead of
+## the carbine, for a weapon from the owner's list (Viewmodel draws the same); "" the built-in ones'.
+func set_model(model: String, scoped: bool, pistol := false) -> void:
+	if _rifle == null:
+		return
+	var known := model != "" and model != "carbine" and model in ClassicGun.NAMES
+	var key := model + ("|scope" if scoped else "") if known and not pistol else ""
+	var short := model if known and pistol else ""
+	if key == _long_key and short == _list_pistol:
+		return
+	_long_key = key
+	if key != "" and not _long_guns.has(key):
+		_long_guns[key] = _long_gun(model, scoped)
+	if short != _list_pistol:
+		_list_pistol = short
+		if short != "" and not _short_guns.has(short):
+			_short_guns[short] = _short_gun(short)
+		# A pistol from the list is held as the pistol is (or no longer is).
+		if not _dropped and not _empty_handed:
+			_apply_hold()
+			return
+	_show_long()
+
+
+## Shows the long gun in the hands: the M14 for the marksman rifle (2), else the one set_model
+## chose, else the carbine; the reload moves its magazine.
+func _show_long() -> void:
+	var key := "M14|scope" if _held == 2 else _long_key
+	_long = _long_guns.get(key, {}) if _slot == 0 and _held != 3 else {}
+	for k: String in _long_guns:
+		(_long_guns[k]["node"] as Node3D).visible = _long_guns[k] == _long
+	for n: Node in _carbine_parts:
+		(n as Node3D).visible = _long.is_empty()
+	_rifle_mag = _long["mag"] if not _long.is_empty() and _long["mag"] else _carbine_mag
+	_rifle_mag_rest = _long["mag_rest"] if not _long.is_empty() and _long["mag"] else _carbine_mag_rest
+
+
+## Builds the pack's `model` under _rifle as the carbine is held: as long as in the hands, its trigger where
+## the carbine's is, `scoped` with a scope on its mount. Returns {"node", "muzzle" (_rifle space),
+## "mag", "mag_rest", "bolt" (Viewmodel._find_slide), "scope"}.
+func _long_gun(model: String, scoped: bool) -> Dictionary:
+	var node := Node3D.new()
+	node.visible = false
+	_rifle.add_child(node)
+	var holder := Node3D.new()
+	node.add_child(holder)
+	holder.rotation.y = PI
+	var gun := ClassicGun.instantiate(model)
+	holder.add_child(gun)
+	# Its own size, a long one cut down to Viewmodel.LONG_GUN_MAX as in the hands.
+	holder.scale = Vector3.ONE * minf(1.0, Viewmodel.LONG_GUN_MAX / maxf(ClassicGun.length(gun), 0.1))
+	var trig: Variant = ClassicGun.bone_at(gun, "TRIGGER", _rifle)
+	if trig != null:
+		holder.position += _carbine_trigger - (trig as Transform3D).origin
+	var fire: Variant = ClassicGun.bone_at(gun, "FX_FIRE", _rifle)
+	var out := {"node": node, "muzzle": (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.03, -0.42)}
+	out["scope"] = null
+	if scoped:
+		var mount: Variant = ClassicGun.bone_at(gun, "ATTACH_SCOPE", _rifle)
+		out["scope"] = Viewmodel.build_scope(node, ((mount as Transform3D).origin if mount != null else Vector3(0.0, 0.08, 0.0)) + Vector3(0.0, 0.04, 0.0))
+	var mag := ClassicGun.mag_driver(gun)
+	out["mag"] = mag
+	out["mag_rest"] = mag.transform if mag else Transform3D.IDENTITY
+	out["bolt"] = Viewmodel._find_slide(node)
+	return out
+
+
 func set_weapon(index: int) -> void:
 	# Not while the weapon lies on the ground (down), nor in the drop (empty-handed).
 	if _rifle == null or index == _held or _dropped or _empty_handed:
 		return
 	_held = index
-	_slot = 1 if index == 1 else 0
-	_rifle.visible = index != 1 and index != 3
-	_pistol.visible = index == 1
-	_shotgun.visible = index == 3
+	_apply_hold()
+
+
+## Holds what _held and set_model say: the pistol's hold for the pistol (1) or a list pistol, else the
+## long guns' (the shotgun for 3); the hands' targets to match.
+func _apply_hold() -> void:
+	var index := _held
+	_slot = 1 if index == 1 or _list_pistol != "" else 0
+	_rifle.visible = _slot == 0 and index != 3
+	_pistol.visible = _slot == 1
+	_shotgun.visible = _slot == 0 and index == 3
 	_scope.visible = index == 2
 	_red_dot.visible = index != 2
+	_show_long()
+	_show_short()
 	var slot := _slot
 	# The targets hang from the aim pivot, placed from its standing height.
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
@@ -331,6 +432,36 @@ func set_weapon(index: int) -> void:
 	_left_target.position = (PISTOL_CENTRE + PISTOL_LEFT_HAND if slot == 1 else LEFT_HAND) - rifle_hold
 	_right_rest = _right_target.position
 	_left_rest = _left_target.position
+
+
+## Shows the pistol in the hands: a list pistol (set_model) instead of the 1911 while one is held;
+## its muzzle and slide are the ones fired and cycled.
+func _show_short() -> void:
+	var e: Dictionary = _short_guns.get(_list_pistol if _list_pistol != "" and _held != 1 else "1911", {})
+	for k: String in _short_guns:
+		(_short_guns[k]["node"] as Node3D).visible = _short_guns[k] == e
+	if not e.is_empty():
+		_pistol_muzzle = e["muzzle"]
+		_pistol_slide = e["slide"]
+
+
+## Builds the pack's pistol `model` under _pistol: its magazine well at the hold's grip
+## (PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT), its muzzle along -Z. Returns {"node", "muzzle"
+## (_pistol space), "slide" (Viewmodel._find_slide)}.
+func _short_gun(model: String) -> Dictionary:
+	var node := Node3D.new()
+	_pistol.add_child(node)
+	var holder := Node3D.new()
+	node.add_child(holder)
+	holder.rotation.y = PI
+	var gun := ClassicGun.instantiate(model)
+	holder.add_child(gun)
+	var well: Variant = ClassicGun.bone_at(gun, ClassicGun.mag_bone(gun), _pistol)
+	if well != null:
+		holder.position += PistolModel.GRIP_CENTRE + PISTOL_GRIP_SHIFT - (well as Transform3D).origin
+	var fire: Variant = ClassicGun.bone_at(gun, "FX_FIRE", _pistol)
+	return {"node": node, "muzzle": (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.0, -0.1),
+			"slide": Viewmodel._find_slide(node)}
 
 
 ## Where on the idle (0) / walk (1) / run (2) / sprint (3) blend a body moving at `speed` m/s
@@ -430,6 +561,10 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# on the target: a rifleman's walk), only AIM_FOLLOW of the chest's bob reaching it.
 		# A shot's kick: back into the shoulder and the muzzle up, the shoulders rocking back.
 		_aim_pivot.position.z += kick_back
+		if _pistol.visible:
+			Viewmodel.drive_slide(_pistol_slide, slide_back)
+		elif not _long.is_empty():
+			Viewmodel.drive_slide(_long["bolt"], slide_back)
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
@@ -446,17 +581,29 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			_aim_pivot.rotation.y += PORT_ROT.y * k
 			_aim_pivot.position += PORT_OFFSET * k
 		_aim_pivot.rotation.x += kick_rot
+		# Against a wall: the muzzle up and the weapon in to the chest (it went through the wall).
+		if wall_raise > 0.0:
+			var wk := ease(wall_raise, -1.6)
+			_aim_pivot.rotation.x += WALL_TILT * wk
+			_aim_pivot.position += WALL_PULL * wk
 		# Standing still: breathing (gone as the steps take over).
-		var still := (1.0 - smoothstep(0.1, 0.6, speed)) * (0.0 if lying else 1.0)
+		# A hurt arm (`arm_hurt`, set by the body): the weapon sags and trembles.
+		if arm_hurt > 0.0:
+			var tt := Time.get_ticks_msec() / 1000.0 + _breath_phase
+			_aim_pivot.rotation.x += (-ARM_SAG_TP + (sin(TAU * 7.3 * tt) + 0.6 * sin(TAU * 11.1 * tt)) * ARM_TREMOR_TP) * arm_hurt
+			_aim_pivot.rotation.y += sin(TAU * 6.1 * tt + 0.7) * ARM_TREMOR_TP * arm_hurt
+		# Out of breath (`puff`, set by the body): faster and deeper, and seen walking too.
+		_breath_clock += dt * lerpf(1.0, PUFF_RATE, puff)
+		var still := maxf(1.0 - smoothstep(0.1, 0.6, speed), puff * (1.0 - smoothstep(2.0, 4.0, speed))) * (0.0 if lying else 1.0)
 		if still > 0.0:
-			var br := idle_breath(Time.get_ticks_msec() / 1000.0, _breath_phase, _raised_seen) * still
+			var br := idle_breath(_breath_clock, _breath_phase, _raised_seen) * still * lerpf(1.0, PUFF_DEPTH, puff)
 			_aim_pivot.position += Vector3(br.z, br.x, 0.0)
 			_aim_pivot.rotation.x += br.y
 		# Just switched weapons: the new one comes up from the side (a long gun) or the hip
 		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
 		if draw > 0.0:
 			var dk := ease(draw, 0.6)
-			_aim_pivot.rotation.x -= DRAW_DIP * dk
+			_aim_pivot.rotation.x -= (DRAW_DIP_PISTOL if _slot == 1 else DRAW_DIP) * dk
 			_aim_pivot.position += (DRAW_FROM_PISTOL if _slot == 1 else DRAW_FROM) * dk
 		_apply_action()
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
@@ -623,6 +770,8 @@ const ACTION_HANDS := {
 	"heal": [Vector3(0.02, 1.32, -0.32), Vector3(-0.1, 1.28, -0.28)],
 	"inject": [Vector3(0.04, 1.36, -0.3), Vector3(-0.1, 1.28, -0.28)],
 	"pills": [Vector3(0.06, 1.6, -0.2), Vector3()],
+	# Reviving, on a knee (lowered by ARMS_CROUCH_DROP): both hands down on the teammate's chest ahead.
+	"revive": [Vector3(0.07, 0.92, -0.58), Vector3(-0.09, 0.92, -0.54)],
 }
 ## Healing: how far the winding hand goes round the forearm (m) and how fast (turns a second).
 const HEAL_WIND := 0.06
@@ -648,6 +797,11 @@ func _apply_action() -> void:
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
 	if _brace > 0.0 and _aim_pivot.is_inside_tree():
 		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
+	# Bleeding, standing still and not aiming: the left hand off the weapon, pressed to the wound at
+	# the side (it held the weapon as if nothing had happened).
+	if bleed_press > 0.0 and _arm == "" and _aim_pivot.is_inside_tree():
+		var at := to_global(BLEED_PRESS - Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0))
+		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(at), ease(bleed_press, -1.6))
 	if _rifle_mag and _arm != "reload":
 		_rifle_mag.transform = _rifle_mag_rest
 		_rifle_mag.visible = true
@@ -675,7 +829,7 @@ func _apply_action() -> void:
 	if _arm_amount <= 0.0 or not ACTION_HANDS.has(_arm):
 		return
 	var hands: Array = ACTION_HANDS[_arm]
-	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills":
+	if _arm == "climb" or _arm == "heal" or _arm == "inject" or _arm == "pills" or _arm == "revive":
 		# Let down muzzle first; crouched, less far (the hunched back tipped it until its stock stood up
 		# behind the shoulder).
 		var down := -1.2 if _arm == "climb" else lerpf(-1.2, LET_DOWN_CROUCHED, clampf(_crouch_seen, 0.0, 1.0))
@@ -718,6 +872,16 @@ var _shell_down := 0.0
 ## it fired with nothing moving at all.
 var kick_back := 0.0
 var kick_rot := 0.0
+## The pistol's slide (0 home .. 1 back, Viewmodel.slide_back): it cycles on each shot and stays back
+## on an empty magazine, seen from outside as in the hands.
+var slide_back := 0.0
+## The pistol's cycling slide (Viewmodel._find_slide).
+var _pistol_slide := {}
+## How close a wall ahead is (0..1, set by the body: NetPlayer), and what it does to the weapon: its
+## muzzle turned up WALL_TILT rad and the weapon pulled in by WALL_PULL (model space).
+var wall_raise := 0.0
+const WALL_TILT := 0.9
+const WALL_PULL := Vector3(0.02, 0.05, 0.18)
 ## Standing still, the weapon breathes with the chest (it hung in the air dead still, a statue):
 ## up and down BREATH_RISE m and its muzzle BREATH_PITCH rad at BREATH_RATE breaths a second, with a
 ## slower drift across, half of it when aimed; each body on its own phase.
@@ -726,6 +890,20 @@ const BREATH_RISE := 0.005
 const BREATH_PITCH := 0.012
 const BREATH_DRIFT := 0.004
 var _breath_phase := randf() * TAU
+var _breath_clock := 0.0
+## Out of breath (0..1, set by the body: stamina run low): the breath PUFF_RATE times as fast and
+## PUFF_DEPTH as deep, the shoulders and the weapon heaving with it.
+var puff := 0.0
+## A hurt arm (0..1, set by the body): the weapon sagged ARM_SAG_TP rad and trembling ARM_TREMOR_TP.
+var arm_hurt := 0.0
+## Bleeding (0..1, set by the body): the left hand pressed to the wound at BLEED_PRESS (model space:
+## the left side, above the belt), standing still and not aiming.
+var bleed_press := 0.0
+const BLEED_PRESS := Vector3(-0.1, 1.08, -0.1)
+const ARM_SAG_TP := 0.08
+const ARM_TREMOR_TP := 0.006
+const PUFF_RATE := 2.6
+const PUFF_DEPTH := 3.0
 
 
 ## The breath's (rise m, pitch rad, drift m) at `t` seconds on `phase`, `aimed` 0..1.
@@ -740,7 +918,10 @@ static func idle_breath(t: float, phase: float, aimed: float) -> Vector3:
 var draw := 0.0
 const DRAW_DIP := 1.0
 const DRAW_FROM := Vector3(0.12, -0.3, 0.12)
-const DRAW_FROM_PISTOL := Vector3(0.18, -0.45, 0.35)
+## (The pistol out of the holster on the right hip, muzzle straight down: turned down about the
+## pivot, ahead of which it is held, it hung by the knee in the air, away from the hand.)
+const DRAW_FROM_PISTOL := Vector3(0.2, -0.1, 0.15)
+const DRAW_DIP_PISTOL := 1.3
 ## Hit: the body jerked by the bullet (set by the body each frame): x the push across it (+ to its
 ## right), y along it (+ backwards), already scaled by how long ago (flinch_curve). A body that was
 ## shot showed nothing until it died.
@@ -1276,9 +1457,16 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_rifle_mag = built["mag"]
 	_rifle_mag_rest = _rifle_mag.transform
 	_red_dot = built["scope_mesh"]
-	var sc: AABB = built["scope"]
-	_scope = Viewmodel.build_scope(_rifle, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
-	_scope.visible = false
+	# The marksman rifle: the same as in the hands (the pack's M14, Viewmodel), as long as the carbine,
+	# its trigger where the carbine's is (behind the magazine well), with its scope on its mount.
+	_carbine_parts.assign(_rifle.get_children())
+	var body: AABB = built["body"]
+	var carbine_well: AABB = built["magbox"]
+	_carbine_trigger = Vector3(body.get_center().x, carbine_well.end.y + 0.015, carbine_well.end.z + 0.095)
+	_long_guns["M14|scope"] = _long_gun("M14", true)
+	_scope = _long_guns["M14|scope"]["scope"]
+	_carbine_mag = _rifle_mag
+	_carbine_mag_rest = _rifle_mag_rest
 	# The shotgun in the same hold: its grip and pump where the rifle's grip and handguard are.
 	_shotgun = Node3D.new()
 	_shotgun.position = RIFLE_CENTRE + Vector3(0.0, 0.0, 0.06) - _aim_pivot.position
@@ -1291,7 +1479,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_pistol.position = PISTOL_CENTRE - _aim_pivot.position
 	_pistol.visible = false
 	_aim_pivot.add_child(_pistol)
-	_pistol_muzzle = PistolModel.build(_pistol)["muzzle"]
+	# The same pistol as in the hands (the pack's 1911, Viewmodel); a list pistol beside it (_short_gun).
+	_short_guns["1911"] = _short_gun(ClassicGun.FOR_WEAPON["pistol"])
+	_show_short()
 	var right_target := Marker3D.new()
 	right_target.position = RIGHT_HAND - _aim_pivot.position
 	_aim_pivot.add_child(right_target)

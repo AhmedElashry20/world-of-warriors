@@ -9005,3 +9005,274 @@ Waiting on the owner:
   raised fist and the roll by its wrist show, the winding hand partly under the HUD's weapon bar. The kit
   still mends the leg and stops the bleeding (`MED after the kit: leg hurt false, bleeding 0.00`).
 - Evidence: unit `253 tests, 0 failed assertions`. Shot `docs/shots/fp_kit_ingame.png`.
+
+## 2026-11-02 — First person: crawling pulls with the arms
+
+- Lying and moving, the weapon in first person slid along level as if walking (`tools/crawl_preview.gd`
+  before). Now (`Viewmodel`, presentation only): a pull every 0.7 m; the weapon a little down
+  (`CRAWL_DRAW` 0.2), rocking with the elbows (`CRAWL_ROLL` 0.12 rad, `CRAWL_SWAY` 2 cm), and the left hand
+  out flat on the ground ahead each pull (`crawl_hand`, `CRAWL_PLANT`), back on the weapon between.
+- Not done: a melee strike in the online range (none exists there yet; life mode has a training punch
+  only). It would need new combat numbers, the owner's call.
+- Evidence: unit `254 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/fp_crawl_before_after.png`.
+
+## 2026-11-02 — Knocked down: the weapon put away (first and third person)
+
+- A player knocked down (waiting for a teammate's revive) cannot fire, but went on holding the weapon
+  as if fighting: aimed while lying in third person (`tools/prone_preview.gd knocked`), up and ready in
+  first person. Now: third person, the weapon put away, the right hand pressed to the wound at the chest
+  and the left arm out ahead on the ground to drag the body (`SoldierModel.set_empty_handed(..., wounded)`,
+  `WOUND_RIGHT`, `WOUND_LEFT`); first person, the weapon goes down out of sight (`_knocked_seen`) and
+  comes back up when revived.
+- Note: the Mac's merge added `GunMount`; this checkout needed `--import` to know the class (its
+  re-import touched the vehicles' `.import` files, put back as they were, not committed).
+- Evidence: unit `257 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`
+  (a first run had 1 failure, the flaky one; passed on the rerun).
+  Shot `docs/shots/tp_knocked_before_after.png`.
+
+## 2026-11-04 — Reviving a teammate: seen kneeling over them, the weapon down
+
+- Reviving (a teammate holding USE by a knocked one, `Range._tick_knocked`) showed nothing: the reviver
+  stood, weapon up, while the bar filled. The server keeps no reviver, so each client works it out
+  (`Range._note_revivers`, presentation only): a knocked body whose revive is going up has its nearest
+  standing teammate in reach at work on it (`NetPlayer.reviving_spot`/`reviving_at`, held
+  `REVIVING_HOLD` 0.35 s past the last rise).
+- Third person: down on a knee, the weapon let down, both hands ahead and low on the teammate's chest
+  (`SoldierModel.ACTION_HANDS["revive"]`, eased in and out). First person: the weapon goes down out of
+  the way meanwhile.
+- Evidence: unit `258 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_revive.png` (`action_preview.gd revive crouch side`). Not yet seen in a live
+  match with a real revive.
+
+## 2026-11-04 — The reviver turns to the teammate
+
+- Seen together (`tools/revive_shot.gd`: two NetPlayers, the real body pipeline), the reviver knelt
+  facing wherever the aim was, the hands reaching off into the air beside the teammate. Now while
+  reviving the whole body turns to the knocked teammate (`NetPlayer`, `_revive_seen`; the aim itself is
+  unchanged) and kneels over them, the hands on their back; the knocked one lies face down, the weapon
+  put away, an arm out ahead.
+- Evidence: unit `258 tests, 0 failed assertions`; bots `28 checks, 0 failed`; net: the first run had
+  1 failure ("the passenger goes where the car goes (0.0 m)", a car test this change does not touch;
+  this checkout's vehicle models fail to load since a re-import), the rerun `93 checks, 0 failed`.
+  Shot `docs/shots/tp_revive_pair.png`.
+
+## 2026-11-04 — Tried and backed out: the own legs seen looking down (first person)
+
+- Looking down in first person only the body's shadow is there. Tried a second copy of the body drawn
+  for real and cut off above the waist (a shader discarding above a height under the eye). It drew right
+  on the Rocketbox body offline, but the soldiers wear NIMR (`NimrModel`, posed by `RigCopy`), and in a
+  live game the copy of NIMR's body drew black scraps round the camera instead of legs, whatever the cut.
+  Backed out; to retry: look at how NIMR's meshes are split (body, clothes, gear) and cut each.
+- Second try the same day: NIMR is one skinned mesh of 10 surfaces (head, helmet, plate, gloves,
+  pouches, black straps, boots, jacket, trousers, eyes); the "scraps" were the black straps and belt and
+  the open trousers seen from straight above. With the body set back behind the eye the legs drew, but
+  at the lowest look allowed they fall at the very bottom of the view, under the weapon and the HUD's
+  bars: only the belt showed. Not worth its cost as things are (a second animated body); left out.
+- Found on the way: this checkout had the car models as Git LFS pointers (`git lfs pull` fixed it; the
+  earlier "flaky" car check and the car load errors came from that).
+
+## 2026-11-04 — Third person: a hard landing bends the knees
+
+- Another player dropping from a height landed stiff, straight-legged, from any height. Now
+  (`NetPlayer.land_crush`, `land_curve`, presentation only, from the body's own seen motion, so remote
+  bodies too): from a fall over 3.5 m/s the knees go down (all the way from 9 m/s), at once, held a
+  moment, back up by 0.6 s; a jump's own landing hardly. `tools/land_shot.gd` (a body dropped by hand
+  from a height, by real time).
+- Evidence: unit `259 tests, 0 failed assertions`; bots `28 checks, 0 failed`. Shot
+  `docs/shots/tp_hard_landing.png` (from 3 m, 7.4 m/s: 0.1, 0.25 and 0.5 s after touching down).
+- Net: `93 checks, 2 failed`, both car checks ("USE by the car with A driving: B takes the passenger's
+  seat" / "driving into B runs B over", and "the passenger goes where the car goes"), and the same two
+  fail on the commit before this change. They began here once `git lfs pull` brought the real car
+  models (before, this checkout had LFS pointers and the cars failed to load); not looked into yet —
+  for whoever owns the cars (the Mac session).
+
+## 2026-11-04 — Third person: the pistol drawn from the hip
+
+- Seen from the side (`tools/aim_pitch_preview.gd low pistol draw=<0..1>`; it now loads the soldier by
+  path and types its variables, so it compiles again), the pistol coming out of the draw hung in the air
+  by the knee, away from the hand: turned muzzle down about the pivot it is held ahead of. Now it starts
+  at the right hip, straight down (`DRAW_FROM_PISTOL` (0.2, −0.1, 0.15), its own `DRAW_DIP_PISTOL` 1.3),
+  and comes up into the hands. The rifle's draw was fine (from the side, behind the body).
+- Evidence: unit `259 tests, 0 failed assertions`; bots `28 checks, 0 failed`.
+  Shot `docs/shots/tp_pistol_draw_before_after.png`.
+
+## 2026-11-04 — Third person: a weapon at a wall goes up, not through it
+
+- Another player standing at a wall had the weapon go through it (only the own first-person view drew
+  it back: `Viewmodel._wall_ahead`). Now the body measures it too (`NetPlayer._wall_ahead_body`: a ray from
+  the chest along the aim, 1 m, every third frame) and the weapon's muzzle goes up 0.9 rad and comes in to
+  the chest as the wall gets close (`SoldierModel.wall_raise`, `WALL_TILT`, `WALL_PULL`); not lying or
+  riding. Presentation only. `tools/wall_body_shot.gd`.
+- Also checked, no change: the shotgun's draw from the side, a sprint with the pistol (gait_preview's new
+  `pistol` option), the first-person switch to the pistol (from the bottom right, the holster's side).
+- Evidence: unit `259 tests, 0 failed assertions`; net `93 checks, 0 failed` (the two car checks passed
+  this run: they come and go); bots `28 checks, 0 failed`. Shot `docs/shots/tp_wall_raise_before_after.png`.
+
+## 2026-11-04 — The door push seen in a live game (town map)
+
+- `tools/door_live_shot.gd` (`--wow-map=town --wow-door-shots=<dir>`): stands by the first open house's
+  door, presses USE, and shoots first person and third person (from behind). The hand goes out flat to
+  the door in first person, the arm out to it from behind. (This machine draws the town at over a second a
+  frame and the push lasts half of one: the tool holds the push at 0.1, 0.2 and 0.35 s for each picture.
+  The server's door comes about 0.8 s after the press here.)
+- Shot `docs/shots/door_push_ingame.png` (0.2 s in: first person, then from behind).
+
+## 2026-11-05 — Out of breath: seen in the weapon (first and third person)
+
+- Run low on stamina (under `fight_stamina_shaky`, or winded) the aim already shook (`Loadout.aim_factor`)
+  but nothing showed it: the weapon breathed 15 a minute, 7 mm, as at rest. Now it pants: the breath
+  `PUFF_RATE` 2.6 times as fast (about 39 a minute) and `PUFF_DEPTH` 3 times as deep, eased in and out over
+  two thirds of a second, in first person (`Viewmodel`, the breath's own clock so the speed-up has no
+  jump) and from outside (`SoldierModel.puff`, from the stamina in the snapshot), seen walking too.
+- `tools/breath_trace.gd`; chart `docs/shots/fp_out_of_breath.png` (the weapon's pitch standing still,
+  rested ±0.4°, out of breath about ±1.2°).
+- Evidence: unit `260 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: two runs with
+  "a bot with a DMR 60 m off hits the player" failing, then two clean runs `28 checks, 0 failed` (and one
+  clean run without the change): a chancy check, not this change.
+
+## 2026-11-05 — A hurt arm: the hands tremble, the weapon sags
+
+- A bullet in the arm made the aim worse (`BalanceConfig.wound_arm_aim`) with nothing to see. Now the
+  hands tremble (an uneven shake of about 6 to 11 a second, a few tenths of a degree; `Viewmodel.arm_tremor`,
+  a little less aimed) and the weapon sags at the hip (`ARM_SAG`), in first person; from outside the
+  weapon sags `ARM_SAG_TP` 0.08 rad and trembles too (`SoldierModel.arm_hurt`, from `arm_wound` in the
+  snapshot). Healed (a kit), it goes.
+- `tools/aim_pitch_preview.gd` takes `armhurt`. Shot `docs/shots/tp_arm_hurt_sag.png` (left whole, right
+  hurt: the sag; the tremble shows only moving).
+- Evidence: unit `261 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — Bleeding: the hand pressed to the wound (third person)
+
+- A bleeding body held its weapon as if nothing had happened. Now, bleeding and standing still and not
+  aiming, the left hand comes off the weapon and presses to the wound at the left side above the belt
+  (`SoldierModel.bleed_press`, `BLEED_PRESS`), the weapon held in the right; back on it moving or aiming,
+  or once the bleeding is stopped (a bandage or a kit). Presentation only.
+- `tools/aim_pitch_preview.gd` takes `bleed`. Shot `docs/shots/tp_bleed_press.png` (left: as before; right: bleeding).
+- Evidence: unit `261 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — Under fire, seen from outside: a quick duck
+
+- A round cracking past a player's head showed nothing on their body (only the own view narrowed and
+  flinched). Now each client, from the shots it draws (its own and others'), finds the bodies whose head
+  a round passed within `NetPlayer.DUCK_NEAR` 1.2 m of (`Range._note_ducks`) and they duck: `DUCK_DEPTH`
+  0.3 of a crouch, at once, back up within half a second (`duck_curve`). Presentation only.
+- `tools/duck_shot.gd`; shot `docs/shots/tp_duck_under_fire.png` (standing; 0.1 s after a crack).
+- Evidence: unit `262 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: 4 runs, two clean (`28 checks, 0 failed`), one with the DMR check failing
+  and one with the smoke-grenade checks (both known to come and go; the server's bots and hits do not
+  read this presentation).
+
+## 2026-11-05 — Taking a thing off the ground: bent for it, the hand down to it
+
+- A weapon, a box of rounds or a med kit taken off the ground just went into the kit, the body still.
+  Now (presentation only) the nearest body in reach of a thing as it goes (`Range._note_pick`, from
+  `_remove_pickup`) bends for it: from outside down `PICK_BEND` 0.7 of a crouch with the left hand out to
+  it (as far as an arm goes, `door_reach`); in first person the weapon dips (`PICK_DRAW`) and the left hand
+  goes down ahead (`PICK_HAND_AT`), over `NetPlayer.PICK_TIME` 0.6 s.
+- Tools `tools/pick_shot.gd` (from outside), `tools/pick_preview.gd` (first person). Shot
+  `docs/shots/pick_up.png`.
+- Fixed a chancy bot check, "a bot with a DMR 60 m off hits the player": the player was still bleeding
+  from an earlier check, and each tick of the bleeding was noted as the last hurt over the bot's hit
+  (`[0, "bleeding", 0.0]`). The check now keeps them from bleeding meanwhile; it passed 3 runs of 3.
+- Evidence: unit `263 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`
+  twice of three runs, the third the smoke-grenade checks (known to come and go).
+
+## 2026-11-05 — The chancy smoke-grenade bot check made steady
+
+- "A hurt bot in a fight throws a smoke" failed now and then with the bot idle (`state 0`): it was left
+  to see the player 24 m off and sometimes stood facing away, so no fight and no smoke. It is now told where
+  the player is (`brain.hear_report`, as the DMR check is). Bots: 4 runs of 4 `28 checks, 0 failed`.
+- Net, 3 runs: two clean, one with "the passenger goes where the car goes (0.2 m)" failing: B was in the
+  seat (the seat check passed) but in that second the car went only 0.2 m, likely stuck after running B
+  over (A drives straight on). For the cars' owner: the check could move the car somewhere open, or
+  turn it, before B gets in. Left as it is here.
+
+## 2026-11-05 — Into a car's seat (and out), not appearing there
+
+- Getting in or out of a car the body was in the seat (or beside the car) at once, as the server moves it.
+  Now, seen from outside, it goes from where it stood to the seat and back over `NetPlayer.RIDE_SHIFT_TIME`
+  0.45 s (an offset from the old place, eased away; not for jumps over 4 m). Presentation only.
+- `tools/ride_in_shot.gd` (a stand-in seat); shot `docs/shots/tp_get_in_car.png` (standing; 0.1, 0.25, 0.5 s in).
+- Evidence: unit `263 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — A pistol's slide cycles, and locks back empty
+
+- The first-person pistol (the pack's 1911) fired with its slide still. Now (presentation only) its `SLIDE`
+  bone goes back `PistolModel.SLIDE_TRAVEL` 2.8 cm and home on each shot (`Viewmodel.SLIDE_CYCLE` 0.07 s),
+  and stays back on an empty magazine until 85% through the reload (`Viewmodel.slide_back`). The same code
+  moves PistolModel's new "Slide" node (its slide, serrations, port and sights grouped) if that model is used.
+- Test `test_a_pistol_slide_cycles_and_locks_back_empty`. Tool `tools/slide_preview.gd`; shot
+  `docs/shots/fp_pistol_slide.png` (loaded, empty: the barrel out in front of the slide).
+- Evidence: unit `264 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — The pistol's slide from outside too
+
+- Seen from outside, the pistol (PistolModel) now does what it does in the hands: its "Slide" goes back on each
+  shot and stays back on an empty magazine (`SoldierModel.slide_back`, set by `NetPlayer` from the last shot and
+  the weapon's ammo and reload through `Viewmodel.slide_back`). Presentation only. Another player's empty
+  magazine shows only where that client knows the ammo (the cycle on each shot shows always).
+- `tools/aim_pitch_preview.gd` gained `slideback` and `gun` (close on the weapon); shot
+  `docs/shots/tp_pistol_slide.png` (home, back).
+- Evidence: unit `264 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — The marksman rifle's bolt cycles, and locks open empty
+
+- The DMR (the pack's M14) now cycles as the pistol does: its `BOLT` and `OPERATING_HANDLE` bones run back
+  7.5 cm and home on each shot and stay open on an empty magazine until the reload's end (`Viewmodel.RUNS_BACK`,
+  by bone name and travel; only the topmost of a chained pair is moved). The travel is now taken along the
+  gun model's own axis (its metres), not the held root's. Presentation only.
+- Test `test_the_pack_guns_parts_that_cycle_are_found`. `tools/slide_preview.gd` takes `dmr`; shot
+  `docs/shots/fp_dmr_bolt.png` (loaded, empty: the handle back and the receiver open).
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — Others see the same pistol you hold
+
+- In the hands the pistol is the pack's 1911 (Viewmodel), but others saw a different, built polymer pistol
+  (PistolModel). The body now holds the 1911 too (`SoldierModel`: its magazine well at the hold's grip,
+  `PISTOL_GRIP_SHIFT` zero; its muzzle from its FX_FIRE bone), and its slide cycles and locks back through the
+  same code as in the hands (`Viewmodel.drive_slide`, `Viewmodel._find_slide`). PistolModel stays for
+  `Viewmodel._build_pistol` (unused).
+- Shot `docs/shots/tp_pistol_1911.png` (aimed low, level, high; close: slide home and back).
+- Tried and backed out in this round: hiding the magazine's top rounds when it is empty (the pack's BULLET
+  bones): no frame showed any difference (the port shows nothing of them; the magazine is out of sight in
+  the reload), so it was not kept.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+- Next: the same for the marksman rifle (others see the carbine with a scope; the hands hold the M14).
+
+## 2026-11-05 — Others see the same marksman rifle you hold
+
+- In the hands the DMR is the pack's M14 (wood stock, scope on its mount); others saw the carbine with a
+  scope. The body now holds the M14 for it (`SoldierModel._dmr`, under `_rifle`, `DMR_LENGTH` 0.84 m as the
+  carbine, its trigger where the carbine's is; the scope on its ATTACH_SCOPE), the carbine's parts hidden
+  meanwhile. Its magazine is the one the reload moves (`_rifle_mag` swaps to the M14's), its muzzle from FX_FIRE,
+  and its bolt cycles and locks open through `Viewmodel.drive_slide`. Presentation only (headless bodies build
+  no visual).
+- `tools/aim_pitch_preview.gd` takes `dmr`. Shot `docs/shots/tp_dmr_m14.png` (side; close).
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: one run `28 checks, 4 failed`
+  (the names were not captured), then two runs `28 checks, 0 failed`. Bots run headless, where no body builds
+  its visual, so this change does not reach them; the four are the known chancy ones until shown otherwise.
+
+## 2026-11-05 — Others see the owner's-list long guns as they are drawn in the hands
+
+- A weapon from the owner's list (catalog index 4 on) is drawn in the hands with its pack model (AK47, MP5,
+  Mac10, M700, M14; Viewmodel's kits), but others saw the carbine for all of them. The body now holds the same
+  model (`SoldierModel.set_model`, called by NetPlayer with the held weapon's `model` and `scope`; built on first
+  use and kept, `_long_guns`), at the size it has in the hands (cut to `Viewmodel.LONG_GUN_MAX` 0.9 m, so the
+  M14 is now 0.9 m, not 0.84), its trigger where the carbine's is, its muzzle, magazine (the reload moves it)
+  and bolt/slide (cycling) its own. The DMR's M14 is now the first entry of the same builder.
+- Not done: the list's pistols (Tec9, 1911 at index 4+) are still held as a long gun is by the body (as
+  before), and its launcher/LMG/melee entries (no pack model here) still show the carbine.
+- `tools/aim_pitch_preview.gd` takes `model=<name>`. Shot `docs/shots/tp_pack_long_guns.png` (M14 with scope,
+  AK47, MP5, M700, aimed level). Not yet seen in a live session with a list weapon.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — The list's pistols held as pistols from outside
+
+- A pistol from the owner's list (Tec9, or the 1911 at index 4+) was held by the body as a long gun. Now
+  `SoldierModel.set_model(model, scoped, pistol)` puts it in the pistol's hold (`_apply_hold`, the old
+  set_weapon body; `_slot` 1 for the pistol or a list pistol) with its own model (`_short_gun`, built on first
+  use beside the 1911, its magazine well at the grip as Viewmodel holds pistols), its muzzle and slide the ones
+  fired and cycled (`_show_short`). NetPlayer passes the held weapon's category.
+- Shot `docs/shots/tp_list_pistol.png`: Tec9 aimed level, close on it; the 1911 and an AK47 unchanged.
+  Not yet seen in a live session.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

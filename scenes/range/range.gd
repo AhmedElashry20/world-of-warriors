@@ -2301,6 +2301,48 @@ func _rpc_door(i: int, open: bool) -> void:
 		_note_door_push(i)
 
 
+## Who is reviving whom (presentation only: the server keeps no reviver): a knocked body whose revive
+## is going up has its nearest standing teammate in reach at work on it, kneeling over it, the hands
+## on its chest (NetPlayer.reviving_spot). Nothing drawn on a bare server.
+var _revive_was := {}
+func _note_revivers() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		var was: float = _revive_was.get(id, 0.0)
+		_revive_was[id] = p.revive
+		if not p.alive or not p.knocked or p.revive <= was:
+			continue
+		var best: NetPlayer = null
+		var best_d := REVIVE_REACH + 0.4
+		for jd in players:
+			var m: NetPlayer = players[jd]
+			if m == p or not m.alive or m.knocked or tdm.team_of(jd) != tdm.team_of(id):
+				continue
+			var d := m.global_position.distance_to(p.global_position)
+			if d < best_d:
+				best_d = d
+				best = m
+		if best:
+			best.reviving_spot = p.global_position
+			best.reviving_at = Time.get_ticks_msec()
+
+
+## Who took a thing off the ground at `at` (presentation only): the nearest body standing in reach of
+## it bends for it, the hand down to it (NetPlayer.pick_at). (Gone with nobody by it, nobody moves.)
+func _note_pick(at: Vector3) -> void:
+	var best: NetPlayer = null
+	var best_d := PICKUP_REACH + 0.3
+	for id in players:
+		var o: NetPlayer = players[id]
+		var d := Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length()
+		if o.alive and absf(o.global_position.y - at.y) < 1.5 and d < best_d:
+			best = o
+			best_d = d
+	if best:
+		best.pick_at = Time.get_ticks_msec()
+		best.pick_spot = at
+
+
 ## Who pushed door `i`: the nearest body within reach of it (as the server took it), for the hand going
 ## out to the door (presentation only; nothing drawn on a bare server).
 func _note_door_push(i: int) -> void:
@@ -2352,6 +2394,8 @@ func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw:
 
 func _remove_pickup(pid: int) -> void:
 	var pk: Dictionary = _pickups.get(pid, {})
+	if not pk.is_empty() and not is_server_only():
+		_note_pick(pk["pos"])
 	_pickups.erase(pid)
 	if pk.get("node"):
 		(pk["node"] as Node).queue_free()
@@ -4334,6 +4378,7 @@ func _local_effects(res: Dictionary) -> void:
 					normal = -dir
 		var vm := local_player.viewmodel
 		_fx.shot(vm.muzzle_global() if vm else origin, origin + dir * dist, surface, normal, local_player.peer_id)
+		_note_ducks(origin, origin + dir * dist, local_player.peer_id)
 		if shot_i % per != 0:
 			continue
 		_fx.light_pool(vm.muzzle_global() if vm else origin)
@@ -4345,6 +4390,23 @@ func _local_effects(res: Dictionary) -> void:
 		if w.data.reload_per_round:
 			# Pump action: the slide goes back and forward after each shot.
 			get_tree().create_timer(0.28).timeout.connect(func() -> void: _fx.play_2d("pump", -5.0, 0.04))
+
+
+## Others under fire (seen from outside): a round cracking past a body's head makes it duck a moment
+## (NetPlayer.duck_at). Presentation only, each client from the shots it draws (ours too).
+func _note_ducks(origin: Vector3, end: Vector3, shooter: int) -> void:
+	if is_server_only():
+		return
+	var seg := end - origin
+	for id in players:
+		var o: NetPlayer = players[id]
+		if o == local_player or not o.alive or o.peer_id == shooter:
+			continue
+		var head := o.global_position + Vector3(0.0, 1.5, 0.0)
+		var t := clampf((head - origin).dot(seg) / maxf(seg.length_squared(), 0.001), 0.0, 1.0)
+		var gap := (origin + seg * t).distance_to(head)
+		if t > 0.05 and t < 0.98 and gap < NetPlayer.DUCK_NEAR and gap > 0.25:
+			o.duck_at = Time.get_ticks_msec()
 
 
 func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int, normal: Vector3, slot := 0, loud := true) -> void:
@@ -4379,6 +4441,7 @@ func _show_remote_shot(shooter: int, origin: Vector3, end: Vector3, surface: int
 			if _hud:
 				_hud.suppressed()
 			local_player.kick(deg_to_rad(0.6))
+	_note_ducks(origin, end, shooter)
 	_fx.shot(muzzle, end, surface, normal, shooter)
 	if loud:
 		_fx.muzzle_flash(muzzle, (end - origin).normalized())
@@ -4531,6 +4594,8 @@ func _hard_breathing(dt: float) -> void:
 func _process(dt: float) -> void:
 	if not _rockets_seen.is_empty():
 		_fly_rockets(dt)
+	if not is_server_only():
+		_note_revivers()
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
 	_show_plane()

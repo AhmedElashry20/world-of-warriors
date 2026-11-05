@@ -173,6 +173,20 @@ var _sway_vel := Vector2.ZERO
 ## The view's facing last frame (yaw, pitch), for how fast it turns; seconds breathed.
 var _view_was := Vector2(INF, INF)
 var _breath_t := 0.0
+## Out of breath: the breath this many times as fast and as deep (the rest 15 a minute and 7 mm).
+const PUFF_RATE := 2.6
+const PUFF_DEPTH := 3.0
+var _puff := 0.0
+## A hurt arm: the tremble (pitch, yaw: rad), uneven at about 6-9 shakes a second, ARM_TREMOR deep, and
+## the weapon sagged ARM_SAG at the hip.
+const ARM_TREMOR := 0.004
+const ARM_SAG := 0.05
+var _arm_hurt := 0.0
+var _tremor_seed := randf() * 100.0
+
+
+static func arm_tremor(t: float) -> Vector2:
+	return Vector2(sin(TAU * 7.3 * t) + 0.6 * sin(TAU * 11.1 * t + 1.3), sin(TAU * 6.1 * t + 0.7) + 0.5 * sin(TAU * 9.7 * t)) * ARM_TREMOR * 0.6
 ## The body's movement in its own frame, smoothed (m/s); the landing spring (metres down, and its
 ## speed); falling speed so far and whether on the ground last frame.
 var _lean := Vector3.ZERO
@@ -528,6 +542,122 @@ func _med_hands(player: NetPlayer) -> void:
 	_left_target.position = within_reach(transform.affine_inverse() * MED_LEFT_DOWN, true)
 
 
+## Crawling: a pull every CRAWL_STRIDE metres; the weapon down CRAWL_DRAW, rolled CRAWL_ROLL rad and
+## swayed CRAWL_SWAY m each way with the elbows; the left hand out flat on the ground ahead at
+## CRAWL_PLANT (eye space) for the pull, back on the weapon between. It slid along as if walking.
+const CRAWL_STRIDE := 0.7
+const CRAWL_DRAW := 0.2
+const CRAWL_ROLL := 0.12
+const CRAWL_SWAY := 0.02
+const CRAWL_PLANT := Vector3(-0.22, -0.1, -0.5)
+var _crawl := 0.0
+var _knocked_seen := 0.0
+var _revive_fp := 0.0
+## Taking something off the ground (NetPlayer.pick_reach): the weapon down PICK_DRAW meanwhile and the
+## left hand down and ahead to PICK_HAND_AT (eye space), toward the thing, open.
+const PICK_DRAW := 0.45
+const PICK_HAND_AT := Vector3(-0.12, -0.3, -0.42)
+var _crawl_phase := 0.0
+
+
+## How far the left hand is out on the ground (0..1) at crawl `phase` (pulls), `crawl` 0..1.
+static func crawl_hand(phase: float, crawl: float) -> float:
+	return crawl * smoothstep(0.0, 0.5, sin(TAU * phase))
+
+
+func _crawl_hand() -> void:
+	var k := ease(crawl_hand(_crawl_phase, _crawl), -1.6)
+	if k <= 0.0:
+		return
+	var b := transform.basis.inverse()
+	var flat := _hand_basis(b * VAULT_FINGERS, b * VAULT_PALM_UP)
+	var reach := CRAWL_PLANT + Vector3(0.0, 0.0, -0.06 * sin(TAU * _crawl_phase))
+	_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * reach, true), k)
+	_left_target.basis = _left_target.basis.slerp(flat.orthonormalized(), k)
+
+
+## A pistol's slide (the pack's SLIDE bone, or PistolModel's "Slide"): back and home on each shot (in about SLIDE_CYCLE s), and
+## locked back on an empty magazine until the reload's end sends it home. It stayed still.
+const SLIDE_CYCLE := 0.07
+var _slide_kick := 0.0
+var _slides := {}
+
+
+## How far back the slide is (0 home .. 1 fully back), `kick` 1 at the shot down to 0, empty or not,
+## `reload` the reload's progress (0..1; -1 none).
+static func slide_back(kick: float, empty: bool, reload: float) -> float:
+	var cycle := sin(clampf(1.0 - kick, 0.0, 1.0) * PI) if kick > 0.0 else 0.0
+	var locked := 1.0 if empty and (reload < 0.0 or reload < 0.85) else 0.0
+	return maxf(cycle, locked)
+
+
+func _cycle_slide(w: WeaponSim, reload: float, dt: float) -> void:
+	_slide_kick = move_toward(_slide_kick, 0.0, dt / SLIDE_CYCLE)
+	if not _slides.has(_root):
+		_slides[_root] = _find_slide(_root)
+	var s: Dictionary = _slides[_root]
+	if s.is_empty():
+		return
+	drive_slide(s, slide_back(_slide_kick, w.ammo == 0, reload if w.is_reloading() else -1.0))
+
+
+## Puts the cycling parts `s` (_find_slide) `back` of the way back (0 home .. 1 fully back).
+static func drive_slide(s: Dictionary, back: float) -> void:
+	if s.is_empty():
+		return
+	if s.has("node"):
+		# PistolModel: its muzzle looks along -Z, so back is its +Z (its own metres).
+		var node: Node3D = s["node"]
+		node.position = s["rest"] + Vector3(0.0, 0.0, PistolModel.SLIDE_TRAVEL * back)
+		return
+	# The pack's guns: the slide (or bolt and its handle) are bones of the skinned mesh. Back is the
+	# gun's -Z (the pack's muzzle looks along +Z), in the model's metres; each bone moves in its
+	# parent's frame.
+	var sk: Skeleton3D = s["skeleton"]
+	var away: Vector3 = (s["model"] as Node3D).global_basis * Vector3(0.0, 0.0, -float(s["travel"]) * back)
+	for k in (s["bones"] as Array).size():
+		var i: int = s["bones"][k]
+		var parent := sk.get_bone_parent(i)
+		var frame := sk.global_basis * (sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY)
+		sk.set_bone_pose_position(i, s["rest"][k] + frame.inverse() * away)
+
+
+## What runs back on each shot, by the pack's bone names, and how far (m): the pistol's slide, the
+## marksman rifle's bolt with its operating handle (both lock open on an empty magazine, as real ones).
+const RUNS_BACK := {"SLIDE": 0.028, "BOLT": 0.075, "OPERATING_HANDLE": 0.075}
+
+
+## The parts that cycle under `root`: PistolModel's "Slide" node, or the pack's bones in RUNS_BACK
+## (only the topmost of a chain: a child moves with its parent); {} if none.
+static func _find_slide(root: Node3D) -> Dictionary:
+	var node := root.find_child("Slide", true, false) as Node3D
+	if node:
+		return {"node": node, "rest": node.position}
+	for sk: Skeleton3D in root.find_children("*", "Skeleton3D", true, false):
+		var found: Array[int] = []
+		for bn: String in RUNS_BACK:
+			var i := sk.find_bone(bn)
+			if i >= 0:
+				found.append(i)
+		if found.is_empty():
+			continue
+		var bones: Array[int] = []
+		var rest: Array[Vector3] = []
+		for i in found:
+			var up := sk.get_bone_parent(i)
+			var under := false
+			while up >= 0:
+				under = under or found.has(up)
+				up = sk.get_bone_parent(up)
+			if not under:
+				bones.append(i)
+				rest.append(sk.get_bone_pose_position(i))
+		var model: Node3D = sk.owner if sk.owner is Node3D else sk
+		return {"skeleton": sk, "bones": bones, "rest": rest, "model": model,
+				"travel": RUNS_BACK[sk.get_bone_name(found[0])]}
+	return {}
+
+
 ## A door pushed: the left hand out ahead and to the left (eye space), fingers up, palm forward.
 const DOOR_HAND_AT := Vector3(-0.2, -0.08, -0.45)
 const DOOR_FINGERS := Vector3(0.1, 1.0, -0.15)
@@ -591,6 +721,7 @@ static func breath(t: float, ads: float, speed: float) -> Vector2:
 
 ## One of our shots: recoil spring kick plus the muzzle flash.
 func fire(data: WeaponData, ads: float) -> void:
+	_slide_kick = 1.0
 	var k := lerpf(1.0, 0.45, ads)
 	var hot := RecoilFeel.gain(_heat, ads)
 	_heat += 1.0
@@ -639,12 +770,28 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_root.visible = not med_away
 	# Going down to lie or getting up: the weapon is held out of the way on the way (ProneDrop).
 	draw = maxf(draw, ProneDrop.away(player.prone_view))
+	# Knocked down: the weapon put away (it stayed up, ready, though it cannot fire); the crawl's
+	# hand still reaches ahead each pull.
+	_knocked_seen = move_toward(_knocked_seen, 1.0 if player.knocked else 0.0, dt * 3.0)
+	draw = maxf(draw, _knocked_seen)
+	# Taking something off the ground: the weapon dips out of the way while the hand goes down for it.
+	draw = maxf(draw, PICK_DRAW * NetPlayer.pick_reach(float(Time.get_ticks_msec() - player.pick_at) / 1000.0))
+	# Reviving a teammate: the weapon down out of the way, the hands on them below the view.
+	_revive_fp = move_toward(_revive_fp, 1.0 if player.reviving() else 0.0, dt * 4.0)
+	draw = maxf(draw, _revive_fp)
 	# A door pushed with the left hand: the weapon held a little out of the way meanwhile.
 	draw = maxf(draw, DOOR_DRAW * NetPlayer.door_push(float(Time.get_ticks_msec() - player.door_push_at) / 1000.0))
 	# Climbing over something or diving through a window: the weapon is held out of the way.
 	if player.vault_left > 0.0:
 		draw = maxf(draw, 0.9 if player.vault_dive or player.vault_total > FpsMovement.VAULT_TIME else 0.6)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	# Crawling (lying and moving): the weapon carried low across the arms, rocking with the elbows,
+	# the left hand reaching ahead to the ground each pull (crawl_hand).
+	var lying := player.prone and ProneDrop.tip(player.prone_view) > 0.9
+	_crawl = move_toward(_crawl, smoothstep(0.15, 0.6, speed) if lying else 0.0, dt * 4.0)
+	if _crawl > 0.0:
+		_crawl_phase += dt * speed / CRAWL_STRIDE
+	draw = maxf(draw, CRAWL_DRAW * _crawl)
 	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
 	var wall := ease(_wall, -1.5)
 	# No aiming into a wall: the sight would swing into the eye. The rifle drops to the
@@ -663,8 +810,18 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var sw := sway_step(_sway, _sway_vel, sway_target(rate, ads), dt)
 	_sway = sw[0]
 	_sway_vel = sw[1]
-	_breath_t += dt
-	var breathing := breath(_breath_t, ads, speed)
+	# Out of breath (stamina run low, or winded): faster and deeper, the weapon heaving with it (the
+	# aim already shook, unseen: Loadout.aim_factor).
+	var shaky: float = player.cfg.fight_stamina_shaky if player.cfg else 20.0
+	_puff = move_toward(_puff, 1.0 if player.winded or player.stamina < shaky else 0.0, dt * 1.5)
+	_breath_t += dt * lerpf(1.0, PUFF_RATE, _puff)
+	var breathing := breath(_breath_t, ads, minf(speed, lerpf(speed, 0.6, _puff))) * lerpf(1.0, PUFF_DEPTH, _puff)
+	# A hurt arm: the hands tremble and the weapon sags a little (the aim was already worse, unseen:
+	# BalanceConfig.wound_arm_aim). Aimed, the tremble is still there, a little less.
+	_arm_hurt = move_toward(_arm_hurt, 1.0 if player.arm_wound else 0.0, dt * 2.0)
+	if _arm_hurt > 0.0:
+		var tr := arm_tremor(Time.get_ticks_msec() / 1000.0 + _tremor_seed) * lerpf(1.0, 0.7, ads) * _arm_hurt
+		breathing += tr + Vector2(-ARM_SAG * (1.0 - ads), 0.0) * _arm_hurt
 	if player.grounded:
 		_bob_phase += dt * speed / WeaponBob.stride(speed)
 	# The swing builds over the first steps and dies away over a moment when the body stops (it
@@ -724,6 +881,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	# A magazine reload is shown step by step (ReloadAnim); a shell at a time keeps the dip.
 	var by_mag := not w.data.reload_per_round
 	var rp := ReloadAnim.pose(reload if w.is_reloading() else -1.0, _reload_empty)
+	_cycle_slide(w, reload, dt)
 	var dip := 0.0 if by_mag else sin(clampf(reload, 0.0, 1.0) * PI)
 
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
@@ -743,6 +901,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads) + _lean_vel * LEAN_ROLL_LAG * steady)
 	rotation += bob_rot
 	rotation += TAC_ROT * _tac
+	if _crawl > 0.0:
+		var rock := sin(TAU * _crawl_phase)
+		rotation.z += CRAWL_ROLL * rock * _crawl
+		position.x += CRAWL_SWAY * rock * _crawl
 	# Canted towards the eye to see the magwell while the magazine is changed.
 	var tilt := float(rp["tilt"]) if by_mag else 0.0
 	rotation.z += ReloadAnim.TILT.x * tilt
@@ -822,6 +984,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var hold_b := _hand_basis(gb * GRENADE_FINGERS, gb * GRENADE_X).orthonormalized()
 		var out_b := _hand_basis(gb * DOOR_FINGERS, gb * DOOR_X).orthonormalized()
 		_left_target.basis = _left_rest.slerp(hold_b.slerp(out_b, float(gh["release"])), gw)
+	var pk := ease(NetPlayer.pick_reach(float(Time.get_ticks_msec() - player.pick_at) / 1000.0), -1.6)
+	if pk > 0.0:
+		_left_target.position = _left_target.position.lerp(within_reach(transform.affine_inverse() * PICK_HAND_AT, true), pk)
 	# Over a wall: the left hand down on its edge (vault_hand), palm down, fingers ahead.
 	var vt := 1.0 - player.vault_left / maxf(player.vault_total, 0.01) if player.vault_left > 0.0 else 0.0
 	var vh := vault_hand(vt, player.vault_dive)
@@ -845,6 +1010,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_left_target.basis = _left_rest.slerp(flat.orthonormalized(), plant)
 	elif _left_rest_kept and push <= 0.0 and gw <= 0.0:
 		_left_target.basis = _left_rest
+	_crawl_hand()
 	_med_hands(player)
 	_bandage_hands(player)
 	place_arms()
