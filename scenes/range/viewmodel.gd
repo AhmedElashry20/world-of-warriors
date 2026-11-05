@@ -599,29 +599,56 @@ func _cycle_slide(w: WeaponSim, reload: float, dt: float) -> void:
 	if s.is_empty():
 		return
 	var back := slide_back(_slide_kick, w.ammo == 0, reload if w.is_reloading() else -1.0)
-	# Back is the gun's +Z (its muzzle looks along -Z), in metres as the gun is held.
-	var away := _root.global_basis.z * PistolModel.SLIDE_TRAVEL * back
 	if s.has("node"):
+		# PistolModel: its muzzle looks along -Z, so back is its +Z (its own metres).
 		var node: Node3D = s["node"]
-		node.position = s["rest"] + node.get_parent_node_3d().global_basis.inverse() * away
+		node.position = s["rest"] + Vector3(0.0, 0.0, PistolModel.SLIDE_TRAVEL * back)
 		return
-	# The pack's pistol: its slide is a bone of the skinned mesh; move the bone in its parent's frame.
+	# The pack's guns: the slide (or bolt and its handle) are bones of the skinned mesh. Back is the
+	# gun's -Z (the pack's muzzle looks along +Z), in the model's metres; each bone moves in its
+	# parent's frame.
 	var sk: Skeleton3D = s["skeleton"]
-	var i: int = s["bone"]
-	var parent := sk.get_bone_parent(i)
-	var frame := sk.global_basis * (sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY)
-	sk.set_bone_pose_position(i, s["rest"] + frame.inverse() * away)
+	var away: Vector3 = (s["model"] as Node3D).global_basis * Vector3(0.0, 0.0, -float(s["travel"]) * back)
+	for k in (s["bones"] as Array).size():
+		var i: int = s["bones"][k]
+		var parent := sk.get_bone_parent(i)
+		var frame := sk.global_basis * (sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY)
+		sk.set_bone_pose_position(i, s["rest"][k] + frame.inverse() * away)
 
 
-## The slide under `root`: PistolModel's "Slide" node, or the pack's SLIDE bone ({} if neither).
+## What runs back on each shot, by the pack's bone names, and how far (m): the pistol's slide, the
+## marksman rifle's bolt with its operating handle (both lock open on an empty magazine, as real ones).
+const RUNS_BACK := {"SLIDE": 0.028, "BOLT": 0.075, "OPERATING_HANDLE": 0.075}
+
+
+## The parts that cycle under `root`: PistolModel's "Slide" node, or the pack's bones in RUNS_BACK
+## (only the topmost of a chain: a child moves with its parent); {} if none.
 static func _find_slide(root: Node3D) -> Dictionary:
 	var node := root.find_child("Slide", true, false) as Node3D
 	if node:
 		return {"node": node, "rest": node.position}
 	for sk: Skeleton3D in root.find_children("*", "Skeleton3D", true, false):
-		var i := sk.find_bone("SLIDE")
-		if i >= 0:
-			return {"skeleton": sk, "bone": i, "rest": sk.get_bone_pose_position(i)}
+		var found: Array[int] = []
+		for bn: String in RUNS_BACK:
+			var i := sk.find_bone(bn)
+			if i >= 0:
+				found.append(i)
+		if found.is_empty():
+			continue
+		var bones: Array[int] = []
+		var rest: Array[Vector3] = []
+		for i in found:
+			var up := sk.get_bone_parent(i)
+			var under := false
+			while up >= 0:
+				under = under or found.has(up)
+				up = sk.get_bone_parent(up)
+			if not under:
+				bones.append(i)
+				rest.append(sk.get_bone_pose_position(i))
+		var model: Node3D = sk.owner if sk.owner is Node3D else sk
+		return {"skeleton": sk, "bones": bones, "rest": rest, "model": model,
+				"travel": RUNS_BACK[sk.get_bone_name(found[0])]}
 	return {}
 
 

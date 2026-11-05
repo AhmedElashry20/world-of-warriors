@@ -9214,3 +9214,13 @@ Waiting on the owner:
 - `tools/aim_pitch_preview.gd` gained `slideback` and `gun` (close on the weapon); shot
   `docs/shots/tp_pistol_slide.png` (home, back).
 - Evidence: unit `264 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+
+## 2026-11-05 — The marksman rifle's bolt cycles, and locks open empty
+
+- The DMR (the pack's M14) now cycles as the pistol does: its `BOLT` and `OPERATING_HANDLE` bones run back
+  7.5 cm and home on each shot and stay open on an empty magazine until the reload's end (`Viewmodel.RUNS_BACK`,
+  by bone name and travel; only the topmost of a chained pair is moved). The travel is now taken along the
+  gun model's own axis (its metres), not the held root's. Presentation only.
+- Test `test_the_pack_guns_parts_that_cycle_are_found`. `tools/slide_preview.gd` takes `dmr`; shot
+  `docs/shots/fp_dmr_bolt.png` (loaded, empty: the handle back and the receiver open).
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.

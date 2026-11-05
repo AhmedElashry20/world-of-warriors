@@ -1,7 +1,8 @@
 extends SceneTree
 ## The pistol in first person, loaded and empty (the slide locked back):
 ##   godot --path . --resolution 960x540 --script res://tools/slide_preview.gd -- <out_dir>
-## Writes slide_0.png (loaded) and slide_1.png (empty).
+## Writes slide_0.png (loaded) and slide_1.png (empty). A second argument `dmr`: the marksman rifle
+## (its bolt and operating handle) instead.
 
 
 func _initialize() -> void:
@@ -31,13 +32,18 @@ func _run() -> void:
 	cam.current = true
 	cam.position = Vector3(0, 1.6, 0)
 	var player: Node = load("res://scenes/range/net_player.gd").new()
-	player.setup(91, BalanceConfig.new(), [load("res://data/weapons/rifle.tres"), load("res://data/weapons/pistol.tres")], false)
+	player.setup(91, BalanceConfig.new(), [load("res://data/weapons/rifle.tres"), load("res://data/weapons/pistol.tres"), load("res://data/weapons/dmr.tres")], false)
 	world.add_child(player)
 	player.global_position = Vector3(0, -50, 0)
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
 	cam.add_child(vm)
 	await process_frame
-	player.loadout.slot = 1
+	var dmr := OS.get_cmdline_user_args().has("dmr")
+	if dmr:
+		player.loadout.primary = 2
+		player.loadout.slot = 0
+	else:
+		player.loadout.slot = 1
 	for k in 2:
 		player.weapon.ammo = 0 if k == 1 else player.weapon.data.magazine
 		for f in 30:

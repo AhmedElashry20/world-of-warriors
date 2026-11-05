@@ -217,3 +217,16 @@ func test_a_pistol_slide_cycles_and_locks_back_empty() -> void:
 	check(float(vm_s.slide_back(0.5, false, -1.0)) > 0.95, "mid-shot: all the way back")
 	check_near(float(vm_s.slide_back(0.0, true, -1.0)), 1.0, "empty: locked back")
 	check_near(float(vm_s.slide_back(0.0, true, 0.95)), 0.0, "the reload's end sends it home")
+
+
+func test_the_pack_guns_parts_that_cycle_are_found() -> void:
+	var vm_s: Script = load("res://scenes/range/viewmodel.gd")
+	for name: String in ["1911", "M14"]:
+		var holder := Node3D.new()
+		var gun: Node3D = ClassicGun.instantiate(name)
+		holder.add_child(gun)
+		var s: Dictionary = vm_s._find_slide(holder)
+		check(not s.is_empty() and (s["bones"] as Array).size() >= 1, "%s: a part that runs back" % name)
+		if not s.is_empty():
+			check_near(float(s["travel"]), 0.028 if name == "1911" else 0.075, "%s: its travel" % name)
+		holder.free()
