@@ -9299,3 +9299,15 @@ Waiting on the owner:
   smoke (state 1)" and the three that follow from no smoke: inf/nan distances). The bot is in a fight (state 1)
   but throws no smoke in time: the fix of earlier tonight (a heard report) is not enough. Bot code is the Mac
   session's; left for it, not changed here.
+
+## 2026-11-05 — Open: first-person arms missing in the live game (the owner's report)
+
+- The owner: while running the shoulders and arms vanish and come back when he stops, "as if pasted on".
+  Live captures here (`--wow-sprint-shots`, and a run/stop capture): in a sprint the rifle drops almost out of
+  the frame (`SPRINT_OFFSET`/`SPRINT_ROT`), in a tactical sprint it stands upright (`TAC_ROT`) with no hands on
+  it; and in the live game no arms showed even standing, while the offline previews (`tools/slide_preview.gd`)
+  draw them. So the arms are lost in the live game itself, not only in the sprint.
+- Tried: never culling the arms (a large `custom_aabb` on their meshes) — no change in the live frames, backed
+  out. Not yet known why the live view loses them (camera, layers, visibility or their place); next session
+  starts with printing the arms' meshes, layers, the camera's cull mask and the hands' place in eye space in the
+  live game, then the sprint poses (keep the rifle and both hands in the lower frame, solid, as Call of Duty).
