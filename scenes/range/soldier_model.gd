@@ -109,15 +109,15 @@ var _hidden_held: Node3D
 var _scope: Node3D
 ## The marksman rifle (the pack's M14, under _rifle, shown instead of the carbine's parts), its muzzle
 ## (_rifle space), magazine and cycling bolt (Viewmodel._find_slide); the carbine's own magazine.
-var _dmr: Node3D
+## The long guns from the pack held instead of the carbine, by "model" or "model|scope" (_long_gun);
+## the one in the hands ({} the carbine); the carbine's own parts, trigger and magazine.
+var _long_guns := {}
+var _long := {}
+var _long_key := ""
 var _carbine_parts: Array[Node] = []
-var _dmr_muzzle := Vector3.ZERO
-var _dmr_mag: Node3D
-var _dmr_mag_rest := Transform3D.IDENTITY
-var _dmr_bolt := {}
+var _carbine_trigger := Vector3.ZERO
 var _carbine_mag: Node3D
 var _carbine_mag_rest := Transform3D.IDENTITY
-const DMR_LENGTH := 0.84
 var _red_dot: Node3D
 var _pistol_muzzle := Vector3.ZERO
 ## 0 the rifle in the hands, 1 the pistol.
@@ -275,8 +275,8 @@ func muzzle_global() -> Vector3:
 		return _pistol.global_transform * _pistol_muzzle
 	if _held == 3:
 		return _shotgun.global_transform * Vector3(0.0, 0.012, -0.555)
-	if _held == 2:
-		return _rifle.global_transform * _dmr_muzzle
+	if not _long.is_empty():
+		return _rifle.global_transform * (_long["muzzle"] as Vector3)
 	return _rifle.global_transform * Vector3(0.0, 0.03, -0.42)
 
 
@@ -335,6 +335,61 @@ func set_seated(clip: String) -> void:
 		_player.stop()
 
 
+## The pack's long gun `model` (ClassicGun.NAMES; with its scope: `scoped`) in the hands instead of
+## the carbine, for a weapon from the owner's list (Viewmodel draws the same); "" the built-in ones'.
+func set_model(model: String, scoped: bool) -> void:
+	var key := "" if model == "" or model == "carbine" or not model in ClassicGun.NAMES else model + ("|scope" if scoped else "")
+	if key == _long_key or _rifle == null:
+		return
+	_long_key = key
+	if key != "" and not _long_guns.has(key):
+		_long_guns[key] = _long_gun(model, scoped)
+	_show_long()
+
+
+## Shows the long gun in the hands: the M14 for the marksman rifle (2), else the one set_model
+## chose, else the carbine; the reload moves its magazine.
+func _show_long() -> void:
+	var key := "M14|scope" if _held == 2 else _long_key
+	_long = _long_guns.get(key, {}) if _held != 1 and _held != 3 else {}
+	for k: String in _long_guns:
+		(_long_guns[k]["node"] as Node3D).visible = _long_guns[k] == _long
+	for n: Node in _carbine_parts:
+		(n as Node3D).visible = _long.is_empty()
+	_rifle_mag = _long["mag"] if not _long.is_empty() and _long["mag"] else _carbine_mag
+	_rifle_mag_rest = _long["mag_rest"] if not _long.is_empty() and _long["mag"] else _carbine_mag_rest
+
+
+## Builds the pack's `model` under _rifle as the carbine is held: as long as in the hands, its trigger where
+## the carbine's is, `scoped` with a scope on its mount. Returns {"node", "muzzle" (_rifle space),
+## "mag", "mag_rest", "bolt" (Viewmodel._find_slide), "scope"}.
+func _long_gun(model: String, scoped: bool) -> Dictionary:
+	var node := Node3D.new()
+	node.visible = false
+	_rifle.add_child(node)
+	var holder := Node3D.new()
+	node.add_child(holder)
+	holder.rotation.y = PI
+	var gun := ClassicGun.instantiate(model)
+	holder.add_child(gun)
+	# Its own size, a long one cut down to Viewmodel.LONG_GUN_MAX as in the hands.
+	holder.scale = Vector3.ONE * minf(1.0, Viewmodel.LONG_GUN_MAX / maxf(ClassicGun.length(gun), 0.1))
+	var trig: Variant = ClassicGun.bone_at(gun, "TRIGGER", _rifle)
+	if trig != null:
+		holder.position += _carbine_trigger - (trig as Transform3D).origin
+	var fire: Variant = ClassicGun.bone_at(gun, "FX_FIRE", _rifle)
+	var out := {"node": node, "muzzle": (fire as Transform3D).origin if fire != null else Vector3(0.0, 0.03, -0.42)}
+	out["scope"] = null
+	if scoped:
+		var mount: Variant = ClassicGun.bone_at(gun, "ATTACH_SCOPE", _rifle)
+		out["scope"] = Viewmodel.build_scope(node, ((mount as Transform3D).origin if mount != null else Vector3(0.0, 0.08, 0.0)) + Vector3(0.0, 0.04, 0.0))
+	var mag := ClassicGun.mag_driver(gun)
+	out["mag"] = mag
+	out["mag_rest"] = mag.transform if mag else Transform3D.IDENTITY
+	out["bolt"] = Viewmodel._find_slide(node)
+	return out
+
+
 func set_weapon(index: int) -> void:
 	# Not while the weapon lies on the ground (down), nor in the drop (empty-handed).
 	if _rifle == null or index == _held or _dropped or _empty_handed:
@@ -346,11 +401,7 @@ func set_weapon(index: int) -> void:
 	_shotgun.visible = index == 3
 	_scope.visible = index == 2
 	_red_dot.visible = index != 2
-	for n: Node in _carbine_parts:
-		(n as Node3D).visible = index != 2
-	_dmr.visible = index == 2
-	_rifle_mag = _dmr_mag if index == 2 else _carbine_mag
-	_rifle_mag_rest = _dmr_mag_rest if index == 2 else _carbine_mag_rest
+	_show_long()
 	var slot := _slot
 	# The targets hang from the aim pivot, placed from its standing height.
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
@@ -459,8 +510,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_aim_pivot.position.z += kick_back
 		if _pistol.visible:
 			Viewmodel.drive_slide(_pistol_slide, slide_back)
-		elif _dmr and _dmr.visible:
-			Viewmodel.drive_slide(_dmr_bolt, slide_back)
+		elif not _long.is_empty():
+			Viewmodel.drive_slide(_long["bolt"], slide_back)
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
 		_aim_pivot.position += carry
 		# The weapon turns with the chest (twist: turning on the spot).
@@ -1356,28 +1407,11 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	# The marksman rifle: the same as in the hands (the pack's M14, Viewmodel), as long as the carbine,
 	# its trigger where the carbine's is (behind the magazine well), with its scope on its mount.
 	_carbine_parts.assign(_rifle.get_children())
-	_dmr = Node3D.new()
-	_dmr.visible = false
-	_rifle.add_child(_dmr)
-	var dmr_holder := Node3D.new()
-	_dmr.add_child(dmr_holder)
-	dmr_holder.rotation.y = PI
-	var dmr_gun := ClassicGun.instantiate(ClassicGun.FOR_WEAPON["dmr"])
-	dmr_holder.add_child(dmr_gun)
-	dmr_holder.scale = Vector3.ONE * (DMR_LENGTH / maxf(ClassicGun.length(dmr_gun), 0.1))
 	var body: AABB = built["body"]
-	var dmr_well: AABB = built["magbox"]
-	var trigger_at := Vector3(body.get_center().x, dmr_well.end.y + 0.015, dmr_well.end.z + 0.095)
-	var trig: Variant = ClassicGun.bone_at(dmr_gun, "TRIGGER", _rifle)
-	if trig != null:
-		dmr_holder.position += trigger_at - (trig as Transform3D).origin
-	var dmr_fire: Variant = ClassicGun.bone_at(dmr_gun, "FX_FIRE", _rifle)
-	_dmr_muzzle = (dmr_fire as Transform3D).origin if dmr_fire != null else Vector3(0.0, 0.03, -0.42)
-	var mount: Variant = ClassicGun.bone_at(dmr_gun, "ATTACH_SCOPE", _rifle)
-	_scope = Viewmodel.build_scope(_dmr, ((mount as Transform3D).origin if mount != null else Vector3(0.0, 0.08, 0.0)) + Vector3(0.0, 0.04, 0.0))
-	_dmr_mag = ClassicGun.mag_driver(dmr_gun)
-	_dmr_mag_rest = _dmr_mag.transform if _dmr_mag else Transform3D.IDENTITY
-	_dmr_bolt = Viewmodel._find_slide(_dmr)
+	var carbine_well: AABB = built["magbox"]
+	_carbine_trigger = Vector3(body.get_center().x, carbine_well.end.y + 0.015, carbine_well.end.z + 0.095)
+	_long_guns["M14|scope"] = _long_gun("M14", true)
+	_scope = _long_guns["M14|scope"]["scope"]
 	_carbine_mag = _rifle_mag
 	_carbine_mag_rest = _rifle_mag_rest
 	# The shotgun in the same hold: its grip and pump where the rifle's grip and handguard are.

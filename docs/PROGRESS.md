@@ -9251,3 +9251,17 @@ Waiting on the owner:
 - Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots: one run `28 checks, 4 failed`
   (the names were not captured), then two runs `28 checks, 0 failed`. Bots run headless, where no body builds
   its visual, so this change does not reach them; the four are the known chancy ones until shown otherwise.
+
+## 2026-11-05 — Others see the owner's-list long guns as they are drawn in the hands
+
+- A weapon from the owner's list (catalog index 4 on) is drawn in the hands with its pack model (AK47, MP5,
+  Mac10, M700, M14; Viewmodel's kits), but others saw the carbine for all of them. The body now holds the same
+  model (`SoldierModel.set_model`, called by NetPlayer with the held weapon's `model` and `scope`; built on first
+  use and kept, `_long_guns`), at the size it has in the hands (cut to `Viewmodel.LONG_GUN_MAX` 0.9 m, so the
+  M14 is now 0.9 m, not 0.84), its trigger where the carbine's is, its muzzle, magazine (the reload moves it)
+  and bolt/slide (cycling) its own. The DMR's M14 is now the first entry of the same builder.
+- Not done: the list's pistols (Tec9, 1911 at index 4+) are still held as a long gun is by the body (as
+  before), and its launcher/LMG/melee entries (no pack model here) still show the carbine.
+- `tools/aim_pitch_preview.gd` takes `model=<name>`. Shot `docs/shots/tp_pack_long_guns.png` (M14 with scope,
+  AK47, MP5, M700, aimed level). Not yet seen in a live session with a list weapon.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
