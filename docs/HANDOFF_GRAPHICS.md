@@ -45,7 +45,7 @@ Read first: `CLAUDE.md` (project rules), `docs/DECISIONS.md`, the last entries o
 - **`tools/maps/import_city.py`**: OSM → `data/maps/<city>.json`.
   - Contents: footprints with height, levels and kind; streets; walls; gates; water.
   - Also: public names only (shops, digits and currency dropped), credits.
-  - The maps: riyadh, jeddah, cairo, damascus, amman, deira…; see `docs/CITIES.md`.
+  - The maps: riyadh, jeddah, cairo, damascus, amman, deira, baghdad…; see `docs/CITIES.md`.
 - **`scenes/maps/city_map.gd`** (`class_name CityMap`) builds a district from that JSON. In it:
   - `build()`: the order of everything.
   - `_buildings()`: every footprint.

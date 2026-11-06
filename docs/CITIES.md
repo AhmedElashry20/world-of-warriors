@@ -10,6 +10,12 @@ Six real districts, each under its real name, built from open map data:
 | `damascus` | دمشق       | دمشق القديمة (Old City)     | Damascene |
 | `dubai`    | دبي        | الفهيدي (Al Fahidi)         | Gulf |
 | `abudhabi` | أبوظبي     | قصر الحصن (Qasr Al Hosn)    | Gulf, modern |
+| `riyadh_olaya` | الرياض | العليا (Al-Olaya)            | Gulf, modern |
+| `jeddah_hamra` | جدة    | الحمراء (Al-Hamra)           | Gulf, modern |
+| `cairo_downtown` | القاهرة | وسط البلد (Downtown)     | Cairene |
+| `amman`    | عمّان      | وسط البلد (Al-Balad)        | Damascene |
+| `deira`    | دبي        | ديرة (Deira)                | Gulf |
+| `baghdad`  | بغداد      | المتنبي (Al-Mutanabbi, Al-Qishla) | Baghdadi |
 
 ## Playing
 
@@ -101,6 +107,25 @@ PBF reader: no library, no network. Then `import_city.py jeddah <dir>/osm.json <
   souqs, so the other cities keep theirs.
 - "Hijazi" style: white plaster fallen off in patches over the coral stone, and the rawasheen, wide
   wooden bays up two floors at a time, each house's painted its own colour.
+
+## Baghdad (2026-11-06, from a local extract, no download)
+
+Old Baghdad's Al-Rusafa was cut from the owner's Iraq file (`iraq-261024.osm.pbf`, 91 MB, a minute) with
+`tools/maps/pbf_extract.py <file> 33.3370 44.3840 33.3450 44.3950 <dir>`, then imported with an empty
+footprint file: 1,238 OpenStreetMap buildings, 299 streets and the Tigris.
+- Al-Mutanabbi Street, Al-Rasheed Street, Al-Saray Market, Al-Shorja; Al-Mustansiriya Madrasah, Khan
+  Marjan, Bayt Al-Hikma, the Haydar Khana and Al-Khafafin mosques; Al-Shuhada bridge across the river.
+- The river: OpenStreetMap maps the Tigris as a multipolygon whose two banks were cut at the box's edge;
+  `chain_pieces` in `import_city.py` joins them end to nearest end into one shape (`water`).
+- The fighting area is centred on the district's own "focus" (`CityMap._focus_square`), Al-Mutanabbi
+  Street and Al-Qishla, instead of the densest square, which left both at its edge; set 60 m east of
+  the first try so no water lies in it (water is drawn, not swum). Al-Qishla (the Ottoman barracks
+  and clock tower) is the landmark: "قشلة" and "سراي" count as landmarks now.
+- "Baghdadi" style: bare yellow brick (the red-brick scan tinted to fired clay's buff), the
+  shanasheel (every other upper-floor window a wooden bay, dark varnished or painted turquoise or
+  blue), balconies, split air conditioners, date palms. Townspeople in everyday clothes ("levant").
+- City suite: `33 checks, 0 failed` (325 open houses in the fighting area); match suite on it
+  `31 checks, 0 failed`.
 
 ## Into Unreal: the districts as glTF tiles (2026-10-31)
 

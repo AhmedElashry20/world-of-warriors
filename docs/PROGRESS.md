@@ -9342,3 +9342,21 @@ Waiting on the owner:
 - Evidence: city `331 checks, 0 failed`; op on the town `61 checks, 0 failed`, on Riyadh `62 checks, 0 failed`
   (`things lie in the open houses (51 of 51 with something left, 200 things in all)`); unit `265 tests, 0 failed
   assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed` three times.
+
+## 2026-11-06 — Baghdad: Al-Mutanabbi and Al-Qishla, a twelfth district
+
+- From the owner's Iraq extract, no download (`pbf_extract.py`, a minute): 1,238 buildings, 299 streets, the Tigris.
+  `import_city.py` now reads water mapped as a multipolygon, joining banks cut at the box's edge (`chain_pieces`).
+- A district may name its fighting area's middle ("focus", `CityMap._focus_square`): Baghdad's is on Al-Mutanabbi
+  Street and Al-Qishla (the densest square left both at its edge), clear of the river. Landmark: Al-Qishla
+  ("قشلة"/"سراي" count as landmarks). "Baghdadi" style: yellow brick, shanasheel bays, balconies, ACs, palms.
+- Fixed for every map: technicals kept 25 m from every team start point (one stood on a Baghdad start point:
+  the match suite's "every team spawn point is on open ground" failed); canopies placed after the houses so their
+  posts keep out of every doorway (one stood in front of one).
+- `tools/op_loot_shot.gd` (`--wow-op-loot-shots=<dir>`): an operation's loot in a big and a small open house.
+  Riyadh: the small house's vest shows from its doorway; the big house's four things lie on its floor (printed:
+  drawn, y 0.1 on a floor at 0) but its room is too dark to make them out from 7 m. Not yet re-pictured close up
+  (the Mac's screen locked: no frames drawn). `tools/district_probe.gd`: a district's area, landmark, water.
+- Evidence: city `364 checks, 0 failed` (Baghdad `33 checks, 0 failed`); match on Baghdad `31 checks, 0 failed`;
+  unit `265 tests, 0 failed assertions`; bots `28 checks, 0 failed`; match `36 checks, 0 failed`; op `61 checks, 0
+  failed`; net `93 checks, 1 failed` once ("the passenger goes where the car goes (0.1 m)"), then twice clean.

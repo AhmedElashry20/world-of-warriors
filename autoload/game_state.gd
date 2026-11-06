@@ -258,6 +258,10 @@ func _ready() -> void:
 			var bots: Node = load("res://tools/bot_shot.gd").new()
 			bots.name = "BotShot"
 			add_child.call_deferred(bots)
+		if cli.has("op-loot-shots"):
+			var op_loot: Node = load("res://tools/op_loot_shot.gd").new()
+			op_loot.name = "OpLootShot"
+			add_child.call_deferred(op_loot)
 		if cli.has("loot-shots"):
 			var loot: Node = load("res://tools/loot_shot.gd").new()
 			loot.name = "LootShot"

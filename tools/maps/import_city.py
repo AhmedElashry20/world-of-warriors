@@ -61,6 +61,14 @@ CITIES = {
     # tried first: 164 buildings only, with the seat of government and a court in it; not kept.)
     "deira": {"city": "Dubai", "city_ar": "دبي", "district": "Deira", "district_ar": "ديرة",
               "bbox": (25.2680, 55.2950, 25.2760, 55.3060), "style": "gulf", "levels": 3, "strict_names": True},
+    # Old Baghdad (2026-11-06, from the owner's Iraq extract): Al-Rusafa's Al-Mutanabbi and Al-Rasheed
+    # streets, Al-Shorja's souq and Al-Qishla by the Tigris, the river and the first of Al-Karkh across
+    # it; yellow brick houses with shanasheel, the wooden bays of their upper floors ("baghdadi").
+    "baghdad": {"city": "Baghdad", "city_ar": "بغداد", "district": "Al-Mutanabbi", "district_ar": "المتنبي",
+                "bbox": (33.3370, 44.3840, 33.3450, 44.3950), "style": "baghdadi", "levels": 2, "strict_names": True,
+                # (The fighting round Al-Mutanabbi Street and Al-Qishla, not the densest square, which
+                # left both at its edge.)
+                "focus": (33.3414, 44.3890)},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
@@ -149,6 +157,23 @@ def join_rings(ways):
         if ring[0] == ring[-1] and len(ring) >= 4:
             rings.append(ring)
     return rings
+
+
+def chain_pieces(ways):
+    """Pieces of one ring cut open at the box's margin (a river's two banks, Baghdad's Tigris): each
+    joined at the end of the last to whichever end of the rest is nearest, and the last back to the
+    first, which crosses the water at the cut."""
+    pieces = [list(w) for w in ways if len(w) >= 2]
+    if not pieces:
+        return []
+    ring = pieces.pop(0)
+    while pieces:
+        best = min(range(len(pieces)), key=lambda i: min(math.dist(ring[-1], pieces[i][0]), math.dist(ring[-1], pieces[i][-1])))
+        w = pieces.pop(best)
+        if math.dist(ring[-1], w[-1]) < math.dist(ring[-1], w[0]):
+            w = w[::-1]
+        ring += w
+    return ring + [ring[0]]
 
 
 def open_ring(pts):
@@ -344,6 +369,16 @@ def main():
             tags = el.get("tags", {})
             if el["type"] != "relation":
                 continue
+            # Water mapped as a multipolygon (a river's banks): its outer rings, or its pieces cut
+            # at the box's margin joined into one.
+            if tags.get("natural") == "water" or tags.get("waterway") == "riverbank":
+                outers = [[fr.xz(g["lat"], g["lon"]) for g in m["geometry"]]
+                          for m in el.get("members", []) if m.get("role") in ("outer", "") and m.get("geometry")]
+                rings = join_rings(outers) or [chain_pieces(outers)]
+                for ring in rings:
+                    if len(ring) >= 4 and area(open_ring(ring)) > 100.0:
+                        water.append({"poly": open_ring(ring)})
+                continue
             if "building" not in tags and tags.get("historic") in ("fort", "castle"):
                 tags = dict(tags, building="fort")
             if "building" not in tags:
@@ -406,6 +441,9 @@ def main():
                               "name": "", "name_ar": "", "src": "ms"})
             kept += 1
     out = {k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")}
+    # Where the fighting area is centred, when not on the densest square (CityMap._densest_square).
+    if "focus" in meta:
+        out["focus"] = fr.xz(*meta["focus"])
     out.update({"size": fr.size(), "buildings": buildings, "streets": streets, "walls": walls,
                 "gates": gates, "water": water,
                 "credits": ["Map data (c) OpenStreetMap contributors, ODbL 1.0 - openstreetmap.org/copyright",

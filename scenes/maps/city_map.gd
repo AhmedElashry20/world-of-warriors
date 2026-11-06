@@ -9,7 +9,7 @@ extends Node3D
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out).
 
-const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira"]
+const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
@@ -193,7 +193,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
 	_square_great_mosques()
 	_vary_heights()
-	_play_centre = _densest_square()
+	_play_centre = _focus_square() if data.has("focus") else _densest_square()
 	_ground()
 	_buildings()
 	if not server_only:
@@ -292,6 +292,14 @@ func spawn_point(i: int) -> Vector3:
 ## The fighting area's middle: of candidate squares every 20 m (kept inside the district), the
 ## one holding the most street corners and buildings (a square on an open plaza or a park makes
 ## a poor fight and an unconnected street graph), with a bonus for holding a fort.
+## The fighting area's middle where the district names one ("focus": the heart of it, as Baghdad's
+## Al-Mutanabbi Street and Al-Qishla), kept far enough in for the whole square to lie inside.
+func _focus_square() -> Vector2:
+	var p := play_half()
+	var f: Array = data["focus"]
+	return Vector2(clampf(float(f[0]), -_half.x + p.x, _half.x - p.x), clampf(float(f[1]), -_half.y + p.y, _half.y - p.y))
+
+
 func _densest_square() -> Vector2:
 	var p := play_half()
 	var points := PackedVector2Array()
@@ -467,6 +475,10 @@ func _style_materials() -> Dictionary:
 		"hijazi":
 			return {"wall": MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"),
 				"stone": MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), "ground": "cobblestone_square"}
+		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay).
+		"baghdadi":
+			return {"wall": MapKit.building("red_brick_plaster_patch_02", 1.6, "1k", Color(1.05, 1.32, 1.18)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.9, 0.78)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
@@ -513,7 +525,11 @@ func _buildings() -> void:
 	var mats := _style_materials()
 	var tools := {}
 	var faces := PackedVector3Array()
-	for b: Dictionary in data["buildings"]:
+	# The canopies after the buildings: their posts keep out of every doorway's way, and a doorway
+	# is known only once its house is built (one post stood in a Baghdad doorway).
+	var all_then_canopies: Array = data["buildings"].filter(func(x: Dictionary) -> bool: return String(x["kind"]) != "roof") \
+		+ data["buildings"].filter(func(x: Dictionary) -> bool: return String(x["kind"]) == "roof")
+	for b: Dictionary in all_then_canopies:
 		var poly := _poly(b["poly"])
 		if poly.size() < 3:
 			continue
@@ -548,7 +564,7 @@ func _buildings() -> void:
 					at += (c - at).normalized() * minf(0.35, (c - at).length() * 0.5)
 					# Not on a street running under it (the bots walk the streets' lines: posts there
 					# held Riyadh's bots up on their way to Masmak).
-					if _near_street_line(at, POST_CLEAR):
+					if _near_street_line(at, POST_CLEAR) or _before_a_door(at):
 						continue
 					var q := POST_SIZE * 0.5
 					_extrude(st, faces, PackedVector2Array([at + Vector2(-q, -q), at + Vector2(q, -q), at + Vector2(q, q), at + Vector2(-q, q)]), 0.0, h - 0.3, false)
@@ -897,7 +913,7 @@ func _upper_windows(poly: PackedVector2Array, i: int, h: float, levels: int) -> 
 	var count := floori((edge - 1.0) / float(w[3]))
 	var out: Array = []
 	for k in count:
-		if String(data.get("style", "")) in ["cairene", "damascene"] and k % 2 == 0:
+		if String(data.get("style", "")) in BAY_STYLES and k % 2 == 0:
 			continue
 		var t := (k + 0.5) / count * edge
 		# Not where a neighbour stands right outside this window (near a wall's end).
@@ -1144,16 +1160,14 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 	house_spots.append({"to": Vector3(watch.x, h + 0.1, watch.y), "roof": true, "via": up_via + [Vector3(r_before.x, floor_y + 0.1, r_before.y), Vector3(r_foot.x, floor_y + 0.1, r_foot.y), Vector3(r_top.x, h + 0.1, r_top.y), Vector3(r_head.x, h + 0.1, r_head.y)]})
 
 
-## The district's landmark to fight over (the owner's control points: a seat of government, a
-## fort, a palace, a caravanserai or a souq), as {"pos": a spot to hold, "ar": name, "en": name,
-## "spawns": [team 0's street points, team 1's]}: a named fort inside the fighting area first, else
-## a named palace / fort / khan / souq by its name, nearest the fighting's middle. Never a mosque,
-## church, school or hospital (no fighting there). The spot is the reachable ground point nearest it
-## (a street point, or the ground before its gate, a fort's on its square). Only a landmark with
-## streets round it counts: a street point within LANDMARK_STREET metres of its middle or a doorway
-## of it the bots can reach (Masmak's middle is 37 m from a street), and at least three on each side
-## LANDMARK_NEAR..LANDMARK_FAR metres off for the teams to start from (Abu Dhabi's Qasr Al Hosn,
-## alone in its square with no street within 110 m, does not). {} when the district has none.
+## True when `p` stands in front of an open house's doorway (as near as the city suite allows).
+func _before_a_door(p: Vector2) -> bool:
+	for f in _door_fronts:
+		if f.distance_to(p) < 1.5:
+			return true
+	return false
+
+
 ## True when `p` is within `r` metres of a street's centre line (any kind: the bots' ways follow them).
 func _near_street_line(p: Vector2, r: float) -> bool:
 	for st: Dictionary in data["streets"]:
@@ -1183,6 +1197,18 @@ var _landmark_done := false
 const TOWER_LANDMARK := 24.0
 ## ... or how big a nameless block's footprint (m²), where there is no tower.
 const COMPOUND_LANDMARK := 900.0
+
+
+## The district's landmark to fight over (the owner's control points: a seat of government, a
+## fort, a palace, a caravanserai or a souq), as {"pos": a spot to hold, "ar": name, "en": name,
+## "spawns": [team 0's street points, team 1's]}: a named fort inside the fighting area first, else
+## a named palace / fort / khan / souq by its name, nearest the fighting's middle. Never a mosque,
+## church, school or hospital (no fighting there). The spot is the reachable ground point nearest it
+## (a street point, or the ground before its gate, a fort's on its square). Only a landmark with
+## streets round it counts: a street point within LANDMARK_STREET metres of its middle or a doorway
+## of it the bots can reach (Masmak's middle is 37 m from a street), and at least three on each side
+## LANDMARK_NEAR..LANDMARK_FAR metres off for the teams to start from (Abu Dhabi's Qasr Al Hosn,
+## alone in its square with no street within 110 m, does not). {} when the district has none.
 func landmark() -> Dictionary:
 	if _landmark_done or waypoints.is_empty():
 		return _landmark
@@ -1368,7 +1394,7 @@ static func _never_fought_in(names: String) -> bool:
 
 
 static func _landmark_name(names: String) -> bool:
-	for word in ["قصر", "قلعة", "حصن", "خان", "وكالة", "سوق", "palace", "fort", "citadel", "khan", "souq", "market"]:
+	for word in ["قصر", "قلعة", "حصن", "خان", "وكالة", "سوق", "قشلة", "سراي", "palace", "fort", "citadel", "khan", "souq", "market", "qishla", "saray"]:
 		if names.contains(word):
 			return true
 	return false
@@ -1753,7 +1779,15 @@ func _finial(st: SurfaceTool, at: Vector3, size: float) -> void:
 const WINDOWS := {
 	"najdi": [0.7, 0.8, 1.5, 3.6], "gulf": [0.9, 1.3, 0.9, 3.2], "cairene": [1.0, 1.7, 0.8, 3.0],
 	"damascene": [0.9, 1.5, 0.9, 3.2], "gulf_modern": [2.6, 2.0, 0.6, 3.0], "hijazi": [0.9, 1.6, 0.8, 3.0],
+	"baghdadi": [0.9, 1.5, 0.9, 3.2],
 }
+## Where every other upper-floor window is a wooden bay standing out from the wall: Cairo's and
+## Damascus's mashrabiyas, Baghdad's shanasheel.
+const BAY_STYLES := ["cairene", "damascene", "baghdadi"]
+## The old cities: paved lanes, asphalt only on the main roads, no pavements on the lanes.
+const OLD_STYLES := ["najdi", "cairene", "damascene", "gulf", "hijazi", "baghdadi"]
+## Baghdad's shanasheel: dark varnished wood, or painted turquoise or blue.
+const SHANASHEEL_COLOURS := [Color(0.28, 0.18, 0.1), Color(0.24, 0.16, 0.1), Color(0.14, 0.36, 0.38), Color(0.18, 0.26, 0.42)]
 
 
 ## Windows with a light behind them: dark glass by day, a warm glow when set_night is on.
@@ -1846,8 +1880,12 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 					continue
 				# Cairo and Damascus: every other upper-floor window is a mashrabiya, a wooden
 				# lattice bay standing out from the wall.
-				if style in ["cairene", "damascene"] and f >= 1 and k % 2 == 0 and floors >= 2:
-					_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
+				if style in BAY_STYLES and f >= 1 and k % 2 == 0 and floors >= 2:
+					if style == "baghdadi":
+						var sb := posmod(hash(Vector2i(roundi(poly[0].x), roundi(poly[0].y))), SHANASHEEL_COLOURS.size())
+						_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2), SHANASHEEL_COLOURS[sb], 1.6)
+					else:
+						_mashrabiya(st, a + dir * t, dir, out, y0 - 0.3, minf(floor_h - 0.4, 2.2))
 					continue
 				# Jeddah: the rawasheen, wide wooden bays up two floors at a time, each house's
 				# painted its own colour (brown, green, teal, blue), on the floors above the ground.
@@ -1984,7 +2022,7 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 
 
 ## Balconies by style: one window in N has one.
-const BALCONY_SHARE := {"cairene": 3, "damascene": 3, "gulf_modern": 5}
+const BALCONY_SHARE := {"cairene": 3, "damascene": 3, "gulf_modern": 5, "baghdadi": 4}
 const BALCONY_OUT := 0.9
 const BALCONY_WALL := 0.95
 
@@ -2015,7 +2053,7 @@ func _balcony(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: f
 
 ## A split air conditioner's outdoor unit on a wall, its bottom at `y`: a box AC_SIZE (width, height,
 ## depth), off-white, its fan grille darker on the right of its face.
-const AC_STYLES := ["gulf_modern", "gulf", "cairene"]
+const AC_STYLES := ["gulf_modern", "gulf", "cairene", "baghdadi"]
 const AC_SIZE := Vector3(0.85, 0.58, 0.28)
 const AC_BODY := Color(0.86, 0.86, 0.83)
 const AC_GRILLE := Color(0.42, 0.43, 0.43)
@@ -2281,7 +2319,7 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 
 
 ## The direction of Mecca (degrees clockwise from north) from each style's city.
-const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0, "hijazi": 103.0}
+const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0, "hijazi": 103.0, "baghdadi": 200.0}
 
 ## A great mosque is built on its footprint's rectangle (see _great_rect): the footprint in the
 ## data becomes that rectangle before anything else uses it, so streets, spawns, routes and the
@@ -2870,7 +2908,7 @@ func _streets() -> void:
 	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
-	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
+	var old := String(data.get("style", "")) in OLD_STYLES
 	var marks := StandardMaterial3D.new()
 	marks.albedo_color = Color(0.86, 0.85, 0.8)
 	marks.roughness = 0.6
@@ -2954,7 +2992,7 @@ var _street_grid := {}
 ## Whether a street is asphalt (as _streets draws it), and whether it gets pavements.
 func _asphalt(s: Dictionary) -> bool:
 	var kind: String = s["kind"]
-	var old := String(data.get("style", "")) in ["najdi", "cairene", "damascene", "gulf", "hijazi"]
+	var old := String(data.get("style", "")) in OLD_STYLES
 	var main := kind.trim_suffix("_link") in ["motorway", "trunk", "primary", "secondary", "tertiary"]
 	var lane := kind in ["pedestrian", "footway", "steps", "living_street", "path"]
 	return main or (not old and not lane)
@@ -3612,7 +3650,7 @@ func _water() -> void:
 func _street_props() -> void:
 	_tint = Color.WHITE
 	var style := String(data.get("style", ""))
-	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3}.get(style, 0.4) as float
+	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3, "baghdadi": 0.5}.get(style, 0.4) as float
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var body := StaticBody3D.new()
@@ -3704,7 +3742,7 @@ func _street_props() -> void:
 ## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
 ## fewer tufts on lower graphics settings. Returns where they stand.
 func _grass() -> Array[Transform3D]:
-	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25}.get(String(data.get("style", "")), 0.4) as float
+	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35}.get(String(data.get("style", "")), 0.4) as float
 	# (The Settings autoload looked up when built, not named: a test that names CityMap compiles
 	# this script before the autoloads exist, and the name broke the whole script there.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null

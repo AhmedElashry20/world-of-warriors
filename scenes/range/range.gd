@@ -42,7 +42,7 @@ signal primary_chosen(index: int, now: bool)
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
 const PROTOCOL := 19
-const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira"]
+const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 16
 const SNAPSHOT_EVERY := 2
@@ -2654,6 +2654,17 @@ func _rpc_pick(pid: Variant) -> void:
 
 ## Server: once the map is up, a car near each team's start (on a street point clear of the
 ## spawns, along the street) or, on the range, one on open ground.
+## Every team start point of both teams on this map.
+func _all_starts() -> Array:
+	var out: Array = []
+	for t in 2:
+		var starts: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[t]
+		if map is CityMap and not (map as CityMap).team_spawns[t].is_empty():
+			starts = (map as CityMap).team_spawns[t]
+		out.append_array(starts)
+	return out
+
+
 func _place_vehicles() -> void:
 	_vehicles_placed = true
 	var spots: Array = []
@@ -2666,12 +2677,8 @@ func _place_vehicles() -> void:
 			for w in pts:
 				var clear := w.distance_to(home) > 8.0 and w.distance_to(home) < 45.0
 				# Off every start point of both teams (a car on one would hold a player in it).
-				for tt in 2:
-					var starts: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[tt]
-					if map is CityMap and not (map as CityMap).team_spawns[tt].is_empty():
-						starts = (map as CityMap).team_spawns[tt]
-					for sp: Vector3 in starts:
-						clear = clear and Vector2(w.x - sp.x, w.z - sp.z).length() > 5.0
+				for sp: Vector3 in _all_starts():
+					clear = clear and Vector2(w.x - sp.x, w.z - sp.z).length() > 5.0
 				for s: Array in spots:
 					clear = clear and w.distance_to(s[0]) > 8.0
 				if not clear:
@@ -2801,8 +2808,10 @@ func _technical_spots(pts: PackedVector3Array, taken: Array) -> Array:
 		if out.size() >= TECHNICALS:
 			break
 		var clear := true
-		for t in 2:
-			clear = clear and w.distance_to(_team_spawn(t)) > TECHNICAL_FROM_START
+		# (From every start point of both teams, not only the one each was given: one stood on a
+		# start point of Baghdad's and held a player in it.)
+		for sp: Vector3 in _all_starts():
+			clear = clear and w.distance_to(sp) > TECHNICAL_FROM_START
 		for s: Array in taken + out:
 			clear = clear and w.distance_to(s[0]) > TECHNICAL_APART
 		if not clear:
@@ -4971,7 +4980,7 @@ func _build_world() -> void:
 		# People in its streets, dressed as in that city, walking the street graph.
 		townsfolk = Townsfolk.new()
 		townsfolk.name = "Townsfolk"
-		townsfolk.wardrobe = {"cairo": "cairo", "cairo_downtown": "cairo", "damascus": "levant", "amman": "levant"}.get(map_name, "gulf")
+		townsfolk.wardrobe = {"cairo": "cairo", "cairo_downtown": "cairo", "damascus": "levant", "amman": "levant", "baghdad": "levant"}.get(map_name, "gulf")
 		townsfolk.router = district.route
 		add_child(townsfolk)
 		var city_spots: Array[Vector3] = []
