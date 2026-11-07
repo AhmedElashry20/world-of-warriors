@@ -1,0 +1,17 @@
+# systemd unit: copy to /etc/systemd/system/, set the folder, then
+#   systemctl enable --now world-of-warriors
+[Unit]
+Description=World of Warriors game servers
+After=network-online.target
+
+[Service]
+Type=simple
+User=wow
+WorkingDirectory=/opt/world-of-warriors
+ExecStart=/bin/sh /opt/world-of-warriors/run_servers.sh /opt/world-of-warriors/servers.json
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

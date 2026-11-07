@@ -19,18 +19,24 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - Google Play: AAB, not APK; target API 36 (required for new apps since 2026-08-31). Needs the Gradle build.
 - Apple Guideline 1.2 (user-generated content): voice chat needs a way to report and block players, and filtering.
   Either build them or ship with voice chat off.
-- CLAUDE.md rule 7: no real weapon or vehicle brand names (the list weapons are named AK47, MP5, M700, Tec9...).
+- CLAUDE.md rule 7, no real brand names: the weapons shown are named Falcon, Tiger... (`data/weapons/catalog.json`);
+  "AK47" etc. are only the model files' names. Their "like" line ("AK pattern, 7.62") is a description; check where shown.
 
 ## Game
 
 - [x] Snapshots: 5.7 KB to 1.1 KB per client at 8 players (`BriefState`, ENet compression).
 - [x] Server tick, 48 players mid-fight on a dedicated server on this 2015 Mac: about 55 ms to about 13 ms.
-- [ ] More players per match; bigger fighting areas.
+- [x] More players: up to 48 on a server; teams of 24 in an operation, 8 in the rest (bots fill).
+- [x] Bigger fighting area in an operation: 640 m square (was 360): 3,674 open houses in the twelve cities (was 938),
+      every one with things in it; models only near the player; sent in batches.
+- [ ] Loading time: building Cairo's or Amman's bigger area takes about 25 s on this Mac (server side alone).
 - [ ] Client frame rate with 48 players on a real phone (not measured: the phone is not connected).
 - [ ] Open bug: first-person arms missing in the live game (the other session's; a launch blocker).
 
 ## Builds
 
-- [ ] Dedicated server (Linux x86_64) and how to run it.
+- [ ] Dedicated server (Linux x86_64): preset "Linux Server", `tools/server/run_servers.sh`, `docs/SERVER.md`;
+      to be run in a Linux container here before Wednesday.
+- [x] Play joins the official server (`data/online/servers.json`; host set Wednesday), else plays on the device.
 - [ ] Android AAB, signed by the owner's key.
 - [ ] iOS Xcode project, archived with the owner's Team ID.

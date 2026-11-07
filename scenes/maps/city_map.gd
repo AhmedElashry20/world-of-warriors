@@ -24,10 +24,18 @@ const PARAPET := 0.7
 const ROOF_RISE := 4.4
 ## Room left round the district edge.
 const MARGIN := 4.0
+## How far up the bank someone is put who ended up in deep water (metres).
+const BANK_OUT := 1.5
 ## The fighting area: a square this far each way from the district's middle (a 4 v 4 needs
 ## about 250 m, not a whole district); invisible walls at its edge, and the rest of the district
 ## stands round it as the city it is.
 const PLAY_HALF := 180.0
+## A combat operation's, set before build: 48 players need the room (the owner, Nov 7: "make the
+## cities bigger"), and a parachute drop a town to land in.
+const OP_HALF := 320.0
+var area_half := PLAY_HALF
+## Water one cannot stand in: [box, ring] each.
+var _deep_water: Array = []
 
 var server_only := false
 var city := ""
@@ -194,6 +202,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	_square_great_mosques()
 	_vary_heights()
 	_play_centre = _focus_square() if data.has("focus") else _densest_square()
+	_index_water()
 	_ground()
 	_buildings()
 	if not server_only:
@@ -352,9 +361,40 @@ func play_centre() -> Vector2:
 	return _play_centre
 
 
-## Half the fighting area's sides (X and Z): PLAY_HALF, or less in a smaller district.
+## Half the fighting area's sides (X and Z): area_half, or less in a smaller district.
 func play_half() -> Vector2:
-	return Vector2(minf(PLAY_HALF, _half.x), minf(PLAY_HALF, _half.y))
+	return Vector2(minf(area_half, _half.x), minf(area_half, _half.y))
+
+
+func _index_water() -> void:
+	for w: Dictionary in data["water"]:
+		var poly := _poly(w["poly"])
+		if poly.size() < 3:
+			continue
+		var low := poly[0]
+		var high := poly[0]
+		for q in poly:
+			low = Vector2(minf(low.x, q.x), minf(low.y, q.y))
+			high = Vector2(maxf(high.x, q.x), maxf(high.y, q.y))
+		_deep_water.append([Rect2(low, high - low), poly])
+
+
+## Where someone standing at `at` in deep water comes ashore (the bank nearest them, BANK_OUT
+## metres up it); Vector3.INF when they are not in it. A street crossing the water is a bridge.
+func ashore(at: Vector3) -> Vector3:
+	var here := Vector2(at.x, at.z)
+	for e: Array in _deep_water:
+		var ring: PackedVector2Array = e[1]
+		if not (e[0] as Rect2).has_point(here) or not Geometry2D.is_point_in_polygon(here, ring) or _on_street(here):
+			continue
+		var bank := ring[0]
+		for i in ring.size():
+			var q := Geometry2D.get_closest_point_to_segment(here, ring[i], ring[(i + 1) % ring.size()])
+			if q.distance_to(here) < bank.distance_to(here):
+				bank = q
+		var out := bank + (bank - here).normalized() * BANK_OUT
+		return Vector3(out.x, 0.1, out.y)
+	return Vector3.INF
 
 
 ## Where bots go on patrol: the street points and the places inside the open houses.
@@ -443,7 +483,7 @@ func minimap_heights(corner: Vector2, px: float, side: int) -> PackedFloat32Arra
 ## The square the minimap images: what a player can see on it from inside the fighting area (the
 ## area and the map's reach, 55 m, round it), not the whole district.
 func minimap_area() -> Rect2:
-	var half := PLAY_HALF + 60.0
+	var half := area_half + 60.0
 	return Rect2(_play_centre - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
@@ -4576,7 +4616,7 @@ func _shop_signs() -> void:
 		# (The facade draws the door only on a wall whose outward side is this one: see _facade.)
 		if Geometry2D.is_point_in_polygon(mid + out * 0.3, poly):
 			continue
-		if absf(mid.x - _play_centre.x) > PLAY_HALF or absf(mid.y - _play_centre.y) > PLAY_HALF:
+		if absf(mid.x - _play_centre.x) > area_half or absf(mid.y - _play_centre.y) > area_half:
 			continue
 		var hh := posmod(hash(Vector2i(roundi(mid.x * 10.0), roundi(mid.y * 10.0))), 1000)
 		if hh % SIGN_SHARE != 0:
@@ -4686,7 +4726,7 @@ func _clutter() -> void:
 				t += CLUTTER_STEP
 				var hh := hash(Vector2i(roundi(at.x * 10.0), roundi(at.y * 10.0)))
 				var front := at + out * 0.6
-				if absf(front.x - _play_centre.x) > PLAY_HALF or absf(front.y - _play_centre.y) > PLAY_HALF:
+				if absf(front.x - _play_centre.x) > area_half or absf(front.y - _play_centre.y) > area_half:
 					continue
 				if _in_building(front) or _in_building(at + out * 1.8) or _near_wall(at, at + out * 1.8, 0.8):
 					continue

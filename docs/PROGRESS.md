@@ -9384,3 +9384,21 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: net `93 checks, 0 failed`; bots `28 checks, 0 failed` three times; before the last two steps op `61
   checks, 0 failed`, op on Riyadh `62 checks, 0 failed`, match `36 checks, 0 failed`, unit `265 tests, 0 failed
   assertions`. Not measured: a phone's frame rate with 48 players (not connected); a client on a real server.
+
+## 2026-11-07 — A combat operation's bigger area, things drawn only near, the server's files
+
+- An operation's fighting area is 640 m a side (`CityMap.OP_HALF`, was 360): open houses in the twelve cities 938 ->
+  3,674 (`tools/enterable_count.gd -- op`); Baghdad 589, Riyadh 151, each stocked (op on Baghdad: 589 of 589, 1,796
+  things; LOOT_MAX 1,800, 60 on the streets).
+- Clients build a thing's model only within 75 m and free it beyond 95 m, six at a time (`_draw_near_pickups`); things
+  go out in messages of 48 (`_rpc_pickups_add`, `_rpc_pickups_gone`), not one reliable message each. PROTOCOL 21.
+- Deep water: anyone standing in a river is put on the nearest bank (`CityMap.ashore`, every 6 ticks), a parachute
+  landing in it too; a street across it is a bridge.
+- Fixed: technicals on the range kept off the team start points (one stood on (14, 30)); the op suite's vest check
+  staged on two street points in a city (the circle's middle was a roof); the match suite holds its 4 v 4.
+- Server: preset "Linux Server" (export_presets.cfg is not in git: its settings are in `docs/SERVER.md`),
+  `tools/server/run_servers.sh`, a systemd unit, `docs/SERVER.md`. Not yet run in Linux.
+- Not yet: the bigger area takes about 25 s to build in Cairo and Amman on this Mac (server side).
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`; match
+  `36 checks, 0 failed`; op `61 checks, 0 failed`, on Riyadh `62 checks, 0 failed`, on Baghdad `62 checks, 0 failed`;
+  dom 7, kc 9, hp 8, cp 11, story 24 checks, 0 failed; city `364 checks, 0 failed`.

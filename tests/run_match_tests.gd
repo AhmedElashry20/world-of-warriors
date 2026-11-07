@@ -30,6 +30,8 @@ func _run() -> void:
 	# such as a city district.
 	var args := OS.get_cmdline_user_args()
 	var match_map := args[0] if not args.is_empty() else "town"
+	# 4 v 4, as these checks count (a dedicated server's own teams are Range.SERVER_TEAM a side).
+	root.get_node("GameState").cli["team-size"] = "4"
 	_server = _make_side("Server", "server", port, match_map)
 	await _frames(5)
 	check(_server.tdm != null, "the server runs a team match")

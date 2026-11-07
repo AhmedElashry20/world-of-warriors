@@ -41,10 +41,11 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 20
+const PROTOCOL := 21
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 48
+const WATER_EVERY := 6
 ## Each team's size on a dedicated server, bots filling what players leave (on a device, where the
 ## match runs beside the drawing of it, the rules' team_size): a combat operation, and the rest.
 const SERVER_TEAM_OP := 24
@@ -90,10 +91,15 @@ const PICKUP_REACH := 2.0
 const PICKUP_LIFE := 90000
 ## Things placed in a combat operation (see _place_loot): at most, and of those along the streets.
 ## (60 in all left most open houses empty; the owner, Nov 4: "every house with resources in it".)
-const LOOT_MAX := 480
-const LOOT_STREET := 24
+const LOOT_MAX := 1800
+const LOOT_STREET := 60
 ## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
 const PICKUP_SEEN := 70.0
+## ... within how far a model is kept at all, and how many are built in one go (each 0.3 s).
+const PICKUP_DRAWN := 75.0
+const PICKUP_BUILDS := 6
+## Things sent to clients in one message.
+const PICKUP_BATCH := 48
 ## Things on the ground are kept by cells this wide (metres), so that everyone looks only at what
 ## lies near them (going through all of them for every player took 28 ms of a tick with 48 players).
 const PICKUP_CELL := 12.0
@@ -370,6 +376,9 @@ var _next_seq := 1
 var _pending: Array[NetInput] = []
 ## Latest server state for our own body, waiting for the next physics tick.
 var _own_state: Array = []
+## Ids of the things on the ground with a model, and the time to the next look round.
+var _pickups_drawn := {}
+var _pickups_look := 0.0
 ## The patrol points inside the circle, and the tick to work them out again at.
 var _circle_patrol := PackedVector3Array()
 var _circle_patrol_until := 0
@@ -1309,9 +1318,11 @@ func _rpc_hello(version: Variant) -> void:
 		ps.player.global_position = _team_spawn(tdm.team_of(id))
 		_balance_bots()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
+	var lying: Array = []
 	for pid: int in _pickups:
 		var pk: Dictionary = _pickups[pid]
-		_rpc_pickup_add.rpc_id(id, pid, pk["kind"], pk["ammo"], pk["reserve"], pk["pos"], randf() * TAU)
+		lying.append([pid, pk["kind"], pk["ammo"], pk["reserve"], pk["pos"], pk["yaw"]])
+	_send_pickups(lying, id)
 	# Doors shut so far (the client's town was built with every door open).
 	if map is TownMap:
 		for i in (map as TownMap).doors_list.size():
@@ -1357,6 +1368,18 @@ func _lap(part: String) -> void:
 	_cost_at = now
 
 
+## Server: nobody stands on a river (no swimming yet): out of it to the nearest bank, a parachute
+## landing in it too.
+func _out_of_the_water() -> void:
+	for id in players:
+		var p: NetPlayer = players[id]
+		if p.alive and p.grounded and p.in_vehicle == 0:
+			var bank: Vector3 = (map as CityMap).ashore(p.global_position)
+			if bank != Vector3.INF:
+				p.global_position = bank
+				p.velocity = Vector3.ZERO
+
+
 func _server_tick(dt: float) -> void:
 	var costing := GameState.cli.has("cost-probe")
 	if costing:
@@ -1393,6 +1416,8 @@ func _server_tick(dt: float) -> void:
 				_rpc_pickup_remove.rpc(pid)
 	# (In every mode: it was the combat operation's only.)
 	_walk_over_ammo()
+	if _tick % WATER_EVERY == 0 and map is CityMap:
+		_out_of_the_water()
 	if costing:
 		_lap("vehicles, pickups")
 	if tdm:
@@ -2279,9 +2304,11 @@ func plane_position() -> Vector3:
 ## full magazine and two more. Last round's are cleared. The same round gives the same places on
 ## every run.
 func _place_loot() -> void:
-	for pid: int in _pickups.keys():
+	var gone := PackedInt32Array(_pickups.keys())
+	for pid: int in gone:
 		_remove_pickup(pid)
-		_rpc_pickup_remove.rpc(pid)
+	_rpc_pickups_gone.rpc(gone)
+	var laid: Array = []
 	var spots: Array[Vector3] = []
 	if map is CityMap:
 		var roofs := 0
@@ -2332,7 +2359,7 @@ func _place_loot() -> void:
 			var lpos := Vector3(at.x, at.y - 0.05, at.z)
 			_add_pickup(lpid, kind, 0, lv, lpos, lyaw)
 			_pickups[lpid]["loot"] = true
-			_rpc_pickup_add.rpc(lpid, kind, 0, lv, lpos, lyaw)
+			laid.append([lpid, kind, 0, lv, lpos, lyaw])
 			placed += 1
 			continue
 		var pid := _next_pickup
@@ -2341,8 +2368,9 @@ func _place_loot() -> void:
 		var pos := Vector3(at.x, at.y - 0.05, at.z)
 		_add_pickup(pid, kind, mag, mag * 2, pos, yaw)
 		_pickups[pid]["loot"] = true
-		_rpc_pickup_add.rpc(pid, kind, mag, mag * 2, pos, yaw)
+		laid.append([pid, kind, mag, mag * 2, pos, yaw])
 		placed += 1
+	_send_pickups(laid)
 
 
 # --- Doors -------------------------------------------------------------------
@@ -2457,6 +2485,50 @@ func door_in_reach() -> Dictionary:
 	return {} if i < 0 else {"i": i, "open": town.doors_list[i]["open"]}
 
 
+static func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Builds the model of thing `pid`; with `drop`, it falls from the hands to the ground, turning over.
+func _draw_pickup(pid: int, drop: bool) -> void:
+	var pk: Dictionary = _pickups[pid]
+	var kind: int = pk["kind"]
+	var node := _pickup_visual(kind, NetPlayer.level_of(pk["reserve"]) if kind in LEVELED_KINDS else 0)
+	var rest: Vector3 = pk["pos"] + Vector3(0, 0.05, 0)
+	# (A weapon lies on its side; a vest, a helmet, a kit or a tag the right way up: turned on
+	# its side too, a vest stood on its edge and a helmet on its rim.)
+	var lay := Basis(Vector3.FORWARD, PI * 0.5) if kind >= 0 and kind < weapon_datas.size() else Basis.IDENTITY
+	node.global_transform = Transform3D(Basis(Vector3.UP, pk["yaw"]) * lay, rest + (Vector3(0, 1.0, 0) if drop else Vector3.ZERO))
+	if drop:
+		var tw := node.create_tween()
+		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for mi: Node in node.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).visibility_range_end = PICKUP_SEEN
+	pk["node"] = node
+	_pickups_drawn[pid] = true
+
+
+## Client: the models of the things near the player come and go with them, a few at a time (a
+## model for each of 1,500 things in a city's houses would not fit a phone).
+func _draw_near_pickups() -> void:
+	if local_player == null:
+		return
+	var at := local_player.global_position
+	for pid: int in _pickups_drawn.keys():
+		var pk: Dictionary = _pickups[pid]
+		if _flat_distance(pk["pos"], at) > PICKUP_DRAWN + 20.0:
+			(pk["node"] as Node).queue_free()
+			pk["node"] = null
+			_pickups_drawn.erase(pid)
+	var built := 0
+	for pid: int in _pickups_near(at, PICKUP_DRAWN):
+		if _pickups[pid]["node"] == null and _flat_distance(_pickups[pid]["pos"], at) < PICKUP_DRAWN:
+			_draw_pickup(pid, false)
+			built += 1
+			if built >= PICKUP_BUILDS:
+				return
+
+
 static func _pickup_cell(at: Vector3) -> Vector2i:
 	return Vector2i(floori(at.x / PICKUP_CELL), floori(at.z / PICKUP_CELL))
 
@@ -2475,20 +2547,10 @@ func _pickups_near(at: Vector3, reach: float) -> Array:
 
 
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
-	var node: Node3D = null
-	if not is_server_only():
-		node = _pickup_visual(kind, NetPlayer.level_of(reserve) if kind in LEVELED_KINDS else 0)
-		# Falls from the hands to the ground, turning over.
-		var rest := at + Vector3(0, 0.05, 0)
-		# (A weapon lies on its side; a vest, a helmet, a kit or a tag the right way up: turned on
-		# its side too, a vest stood on its edge and a helmet on its rim.)
-		var lay := Basis(Vector3.FORWARD, PI * 0.5) if kind >= 0 and kind < weapon_datas.size() else Basis.IDENTITY
-		node.global_transform = Transform3D(Basis(Vector3.UP, yaw) * lay, rest + Vector3(0, 1.0, 0))
-		var tw := node.create_tween()
-		tw.tween_property(node, "global_position", rest, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		for mi: Node in node.find_children("*", "GeometryInstance3D", true, false):
-			(mi as GeometryInstance3D).visibility_range_end = PICKUP_SEEN
-	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "born": Time.get_ticks_msec(), "node": node}
+	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "yaw": yaw, "born": Time.get_ticks_msec(), "node": null}
+	# (Only near the player: the rest are drawn as they come near, see _draw_near_pickups.)
+	if not is_server_only() and local_player and _flat_distance(at, local_player.global_position) < PICKUP_DRAWN:
+		_draw_pickup(pid, true)
 	var cell := _pickup_cell(at)
 	if not _pickup_cells.has(cell):
 		_pickup_cells[cell] = []
@@ -2500,6 +2562,7 @@ func _remove_pickup(pid: int) -> void:
 	if not pk.is_empty() and not is_server_only():
 		_note_pick(pk["pos"])
 	_pickups.erase(pid)
+	_pickups_drawn.erase(pid)
 	if not pk.is_empty():
 		var cell := _pickup_cell(pk["pos"])
 		(_pickup_cells[cell] as Array).erase(pid)
@@ -2532,6 +2595,29 @@ func _pickup_visual(kind: int, level := 0) -> Node3D:
 			var sc: AABB = built["scope"]
 			Viewmodel.build_scope(root, Vector3(sc.get_center().x, sc.position.y + sc.size.y * 0.55, sc.get_center().z + 0.02))
 	return root
+
+
+## Server: many things at once to `peer` (0: everyone), in messages of PICKUP_BATCH (one each, a
+## round's 1,500 went out as 1,500 reliable messages to everyone).
+func _send_pickups(list: Array, peer := 0) -> void:
+	for k in range(0, list.size(), PICKUP_BATCH):
+		var part := list.slice(k, k + PICKUP_BATCH)
+		if peer != 0:
+			_rpc_pickups_add.rpc_id(peer, part)
+		else:
+			_rpc_pickups_add.rpc(part)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_pickups_add(list: Array) -> void:
+	for a: Array in list:
+		_rpc_pickup_add(a[0], a[1], a[2], a[3], a[4], a[5])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_pickups_gone(ids: PackedInt32Array) -> void:
+	for pid: int in ids:
+		_remove_pickup(pid)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -2866,6 +2952,9 @@ func _technical_spots(pts: PackedVector3Array, taken: Array) -> Array:
 			var clear := true
 			for s: Array in taken + out:
 				clear = clear and at.distance_to(s[0]) > TECHNICAL_APART * 0.5
+			# (Off the start points too: one stood on the range's (14, 30).)
+			for sp: Vector3 in _all_starts():
+				clear = clear and Vector2(at.x - sp.x, at.z - sp.z).length() > 6.0
 			if clear:
 				out.append([at, randf() * TAU])
 		return out
@@ -4790,6 +4879,10 @@ func _process(dt: float) -> void:
 		_fly_rockets(dt)
 	if not is_server_only():
 		_note_revivers()
+		_pickups_look -= dt
+		if _pickups_look <= 0.0:
+			_pickups_look = 0.3
+			_draw_near_pickups()
 	if _online() and not multiplayer.is_server():
 		_interpolate_remotes(dt)
 	_show_plane()
@@ -5087,6 +5180,8 @@ func _build_world() -> void:
 		var district := CityMap.new()
 		district.name = "Map"
 		add_child(district)
+		if match_mode == "op":
+			district.area_half = CityMap.OP_HALF
 		district.build(map_name, is_server_only())
 		map = district
 		# People in its streets, dressed as in that city, walking the street graph.

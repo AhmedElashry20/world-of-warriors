@@ -11,6 +11,8 @@ func _initialize() -> void:
 		var c := CityMap.new()
 		c.server_only = true
 		root.add_child(c)
+		if OS.get_cmdline_user_args().has("op"):
+			c.area_half = CityMap.OP_HALF
 		var t := Time.get_ticks_msec()
 		c.build(city, true)
 		var houses := 0

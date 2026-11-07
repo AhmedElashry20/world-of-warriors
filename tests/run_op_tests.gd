@@ -495,6 +495,19 @@ func _run() -> void:
 		# sends a bot to see, not to dress).
 		kitter.global_position = put.call(mid.x - 6.0, mid.y) + Vector3(0, 0.1, 0)
 		var vest_at: Vector3 = put.call(mid.x + 2.0, mid.y) + Vector3(0, -0.05, 0)
+		# In a city the middle is often a roof (Baghdad: the bot stood 7 m up, the vest beyond it
+		# out of reach): two street points 6 to 12 m apart near it, with a clear walk between.
+		if server.map is CityMap:
+			var c: CityMap = server.map
+			var pair := []
+			for w: Vector3 in c.waypoints:
+				for w2: Vector3 in c.waypoints:
+					var gap := w.distance_to(w2)
+					if gap > 6.0 and gap < 12.0 and c.clear_walk(w, w2) and (pair.is_empty() or Vector2(w.x, w.z).distance_to(mid) < Vector2(pair[0].x, pair[0].z).distance_to(mid)):
+						pair = [w, w2]
+			if not pair.is_empty():
+				kitter.global_position = pair[0] + Vector3(0, 0.1, 0)
+				vest_at = pair[1] + Vector3(0, -0.05, 0)
 		# (This check's bots move, holding their fire; the others' stand: bots_passive.)
 		var held_fire: bool = server.bots_hold_fire
 		var passive: bool = server.bots_passive
