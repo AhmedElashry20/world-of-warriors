@@ -9402,3 +9402,18 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`; match
   `36 checks, 0 failed`; op `61 checks, 0 failed`, on Riyadh `62 checks, 0 failed`, on Baghdad `62 checks, 0 failed`;
   dom 7, kc 9, hp 8, cp 11, story 24 checks, 0 failed; city `364 checks, 0 failed`.
+
+## 2026-11-07 — Loading 4x faster; the circle as long as PUBG Mobile's
+
+- Loading: each open house's way to the streets took 25 s of Cairo's 28 (`tools/enterable_count.gd -- op cairo` now
+  prints each build step: `CityMap.build_times`). Its fallback tried every street point within 150 m with a line
+  sampled every half metre (22,808 lines for 345 houses); now a 2 m pass through the footprints first and the 60
+  nearest only (`WAY_TRIES`). Server build, operation area: Cairo 30.8 -> 7.7 s, Amman 31.4 -> 4.7 s, Damascus 5.0
+  -> 2.7 s; house places kept: Cairo 650 of 656, Damascus 512 of 512, Amman 627 of 632.
+- The owner: "why is the zone small and fast": after the first circle each waited 15-30 s and closed in 15-30 s
+  (about 4 minutes in all, made for 4 v 4), and his phone has the build with the 360 m area. Now six phases,
+  about 14 minutes (`ShrinkingZone.PHASES`: 180 s wait and 90 s close first, ... 40 and 30 last), less harm early;
+  an operation's round 20 minutes (`OP_TIME`, was the team match's 8).
+- The compile test skips folders with `.gdignore` (the Android build template's own test scripts).
+- Evidence: city `364 checks, 0 failed`; op on Cairo `62 checks, 0 failed` (473 of 473 houses stocked, 1,262
+  things); op `61 checks, 0 failed`; unit `265 tests, 0 failed assertions`.

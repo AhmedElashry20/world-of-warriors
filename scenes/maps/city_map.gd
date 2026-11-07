@@ -199,35 +199,70 @@ func build(city_name: String, dedicated: bool) -> void:
 		return
 	var size: Array = data["size"]
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
+	_build_at = Time.get_ticks_usec()
 	_square_great_mosques()
+	_build_lap("_square_great_mosques")
 	_vary_heights()
+	_build_lap("_vary_heights")
 	_play_centre = _focus_square() if data.has("focus") else _densest_square()
+	_build_lap("_play_centre")
 	_index_water()
+	_build_lap("_index_water")
 	_ground()
+	_build_lap("_ground")
 	_buildings()
+	_build_lap("_buildings")
 	if not server_only:
 		_furniture_meshes()
+		_build_lap("_furniture_meshes")
 	_walls()
+	_build_lap("_walls")
 	if not server_only:
 		_streets()
+		_build_lap("_streets")
 		_water()
+		_build_lap("_water")
 	# (On the server too: the curb's ramps are walked on.)
 	_sidewalks()
+	_build_lap("_sidewalks")
 	_crossings()
+	_build_lap("_crossings")
 	_roof_props()
+	_build_lap("_roof_props")
 	if not server_only:
 		_lane_lines()
+		_build_lap("_lane_lines")
 	_street_props()
+	_build_lap("_street_props")
 	_parked_cars()
+	_build_lap("_parked_cars")
 	_clutter()
+	_build_lap("_clutter")
 	_shop_signs()
+	_build_lap("_shop_signs")
 	if not server_only:
 		_grass()
+		_build_lap("_grass")
 	_bounds()
+	_build_lap("_bounds")
 	_barriers()
+	_build_lap("_barriers")
 	_waypoints()
+	_build_lap("_waypoints")
 	if not server_only:
 		_start_facades()
+		_build_lap("_start_facades")
+
+
+## Time each step of build took (msec), for finding what makes loading slow (build_times).
+var build_times := {}
+var _build_at := 0
+
+
+func _build_lap(step: String) -> void:
+	var now := Time.get_ticks_usec()
+	build_times[step] = (now - _build_at) / 1000.0
+	_build_at = now
 
 
 ## Draws every chunk's facades on worker threads (they only read the map data and the building
@@ -1477,6 +1512,11 @@ func shelters() -> Array:
 ## Only the house places whose doorway can be reached from the street graph: the graph's node
 ## nearest the door must be within 25 m with no building on the straight line to it (a route ends
 ## with that line).
+## The street points tried for a house whose nearest one has no clear line to its door, nearest
+## first (all those within 150 m were, 66 each in Cairo, most for houses with none).
+const WAY_TRIES := 60
+
+
 func _keep_reachable_house_spots() -> void:
 	var kept: Array = []
 	if _graph.get_point_count() == 0:
@@ -1500,7 +1540,7 @@ func _keep_reachable_house_spots() -> void:
 				near.append([dq, q])
 		near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 		var best := Vector3.INF
-		for cand: Array in near:
+		for cand: Array in near.slice(0, WAY_TRIES):
 			var q: Vector3 = cand[1]
 			if _clear_line(Vector2(q.x, q.z), b, 150.0):
 				best = q
@@ -1518,7 +1558,14 @@ func _clear_line(a: Vector2, b: Vector2, longest: float) -> bool:
 	var d := a.distance_to(b)
 	if d >= longest:
 		return false
-	var k := 0.5
+	# Every 2 m first, through the footprints only: most lines tried cross a block, and that was
+	# found four times sooner (Cairo's houses' ways took 25 s, most of its loading).
+	var k := 1.0
+	while k < d:
+		if _in_building(a.lerp(b, k / d)):
+			return false
+		k += 2.0
+	k = 0.5
 	while k < d:
 		var p := a.lerp(b, k / d)
 		if _in_building(p) or _by_a_prop(p, 0.75) or _in_a_car(p, 0.4):
@@ -4299,8 +4346,11 @@ func _waypoints() -> void:
 				t += 12.0
 			carry = t - d
 	waypoints = space
+	_build_lap("waypoints: street points")
 	_build_graph()
+	_build_lap("waypoints: graph")
 	_keep_reachable_house_spots()
+	_build_lap("waypoints: house ways")
 	var long_x := play_half().x >= play_half().y
 	var ends: Array = [[], []]
 	for p in waypoints:

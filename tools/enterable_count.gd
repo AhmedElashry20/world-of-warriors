@@ -9,12 +9,19 @@ func _initialize() -> void:
 	var total := 0
 	for city: String in CityMap.CITIES:
 		var c := CityMap.new()
-		c.server_only = true
+		var as_client := OS.get_cmdline_user_args().has("client")
+		var only: Array = Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a in CityMap.CITIES)
+		if not only.is_empty() and not only.has(city):
+			continue
+		c.server_only = not as_client
 		root.add_child(c)
 		if OS.get_cmdline_user_args().has("op"):
 			c.area_half = CityMap.OP_HALF
 		var t := Time.get_ticks_msec()
-		c.build(city, true)
+		c.build(city, not as_client)
+		var steps: Array = c.build_times.keys()
+		steps.sort_custom(func(x: String, y: String) -> bool: return c.build_times[x] > c.build_times[y])
+		print("BUILD %s (%s): %s" % [city, "client" if as_client else "server", ", ".join(steps.slice(0, 7).map(func(k: String) -> String: return "%s %.0f ms" % [k, c.build_times[k]]))])
 		var houses := 0
 		var reasons := {}
 		var entered := 0

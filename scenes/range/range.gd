@@ -46,6 +46,8 @@ const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai"
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 48
 const WATER_EVERY := 6
+## A combat operation's round (seconds).
+const OP_TIME := 1200.0
 ## Each team's size on a dedicated server, bots filling what players leave (on a device, where the
 ## match runs beside the drawing of it, the rules' team_size): a combat operation, and the rest.
 const SERVER_TEAM_OP := 24
@@ -3859,6 +3861,11 @@ func _apply_mode_rules() -> void:
 		tdm.rules = tdm.rules.duplicate()
 		tdm.rules.team_size = size
 	match match_mode:
+		# Long enough for the whole circle (ShrinkingZone.PHASES, about 14 minutes) after the drop:
+		# the 8 minutes of a team match ended a round with the circle still wide.
+		"op":
+			tdm.rules = tdm.rules.duplicate()
+			tdm.rules.time_limit = OP_TIME
 		"dom":
 			tdm.kills_score = false
 			tdm.score_limit = DOM_LIMIT

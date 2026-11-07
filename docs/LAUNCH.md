@@ -41,4 +41,5 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - [x] Play joins the official server (`data/online/servers.json`; host set Wednesday), else plays on the device.
 - [x] Android AAB builds (`docs/BUILD_STORES.md`): 504 MB, base 28 MB, the data in an install-time asset pack. Needs
       the owner's upload key for the release one.
-- [ ] iOS Xcode project: exports; compiling it for iPhone without signing is being tried. Then his Team ID, archive.
+- [x] iOS Xcode project: exports, and compiles for iPhone without signing (`** BUILD SUCCEEDED **`). Then his Team ID,
+      Archive, upload.

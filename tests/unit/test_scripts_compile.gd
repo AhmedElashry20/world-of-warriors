@@ -14,6 +14,9 @@ func test_all_scripts_compile() -> void:
 
 func _scripts(dir: String) -> PackedStringArray:
 	var out := PackedStringArray()
+	# (Not a folder Godot itself leaves out: the Android build template's own test scripts.)
+	if FileAccess.file_exists(dir.path_join(".gdignore")):
+		return out
 	for f in DirAccess.get_files_at(dir):
 		if f.ends_with(".gd"):
 			out.append(dir.path_join(f))

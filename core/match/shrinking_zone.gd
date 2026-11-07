@@ -11,13 +11,17 @@ enum State { WAITING, SHRINKING, DONE }
 ## Each phase: seconds waiting (the next circle shown), seconds closing to it, the next circle's
 ## radius as a share of the current one, and the health lost per second outside during it.
 ## (The first wait 40 → 150 s on Oct 31: the drop slowed to 21-38 s and the plane takes its own
-## time across, so the first circle was closing on players still in the air, as PUBG's does not.)
+## time across, so the first circle was closing on players still in the air, as PUBG's does not.
+## Then on Nov 7, with 48 players and a 640 m area, the owner: "the zone is small and fast": a
+## wait of 15-30 s and a close of 15-30 s after the first, about 4 minutes in all. Now about 14,
+## as PUBG Mobile's are long, a phase more and each closing slower.)
 const PHASES := [
-	[150.0, 30.0, 0.6, 2.0],
-	[30.0, 25.0, 0.6, 4.0],
-	[25.0, 20.0, 0.55, 6.0],
-	[20.0, 15.0, 0.5, 9.0],
-	[15.0, 15.0, 0.0, 14.0],
+	[180.0, 90.0, 0.65, 1.0],
+	[120.0, 60.0, 0.6, 2.0],
+	[90.0, 50.0, 0.55, 4.0],
+	[70.0, 40.0, 0.5, 6.0],
+	[50.0, 30.0, 0.5, 9.0],
+	[40.0, 30.0, 0.0, 14.0],
 ]
 
 var state := State.WAITING
