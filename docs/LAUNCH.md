@@ -33,6 +33,14 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - [ ] Client frame rate with 48 players on a real phone (not measured: the phone is not connected).
 - [ ] Open bug: first-person arms missing in the live game (the other session's; a launch blocker).
 
+## Store pictures (`assets/store/`, from the owner's own art made with Gemini, `ui/owner_art.gd`)
+
+- [x] `icon_1024.png` (App Store, no transparency) and `icon_512.png` (Play): his emblem on its dark ground; the
+      game's icon now (`config/icon`; it was a placeholder tower). The owner may choose the helmet
+      (`assets/ui/art/app_icon.png`) instead.
+- [x] `feature_1024x500.png` (Play's feature graphic): his loading picture with the emblem.
+- [ ] Screenshots of play (phone and tablet sizes), from the phone.
+
 ## Builds
 
 - [x] Dedicated server (Linux x86_64): preset "Linux Server", `tools/server/run_servers.sh`, `docs/SERVER.md`. Run in a
