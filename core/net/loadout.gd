@@ -406,6 +406,27 @@ func from_array(a: Array) -> void:
 	pack = int(a[19])
 
 
+## Another player's hands as BriefState reads them: what their body shows, not what they carry:
+## [slot, primary, primary2, equip_left, heal_kind, heal_left, cook, throw_left, cook flags,
+## held weapon's reload_left, ammo, aimed, pack].
+func from_brief(a: Array) -> void:
+	primary = clampi(int(a[1]), 0, weapons.size() - 1)
+	primary2 = clampi(int(a[2]), -1, weapons.size() - 1)
+	slot = clampi(int(a[0]), 0, 2 if primary2 >= 0 else mini(weapons.size(), 2) - 1)
+	equip_left = a[3]
+	heal_kind = a[4]
+	heal_left = a[5]
+	cook = a[6]
+	throw_left = a[7]
+	cook_smoke = int(a[8]) & 1 != 0
+	cook_flash = int(a[8]) & 2 != 0
+	pack = int(a[12])
+	var held := weapons[held_index()]
+	held.reload_left = a[9]
+	held.ammo = int(a[10])
+	held.ads = 1.0 if a[11] else 0.0
+
+
 ## Empties the long gun and puts the pistol in the hands (a combat operation starts with the
 ## pistol only: long guns are found in the houses).
 func strip_primary() -> void:

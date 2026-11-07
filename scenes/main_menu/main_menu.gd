@@ -210,6 +210,11 @@ func _go_now() -> void:
 	if Settings.lobby_mode == "training":
 		_launch_range("host", "", "range")
 		return
+	# Online on the game's own server, when there is one for this; else here, with bots.
+	var online := OfficialServers.find(Settings.lobby_map, Settings.lobby_mode)
+	if not online.is_empty() and Settings.lobby_mode != "story":
+		_launch_range("client", online["address"], online["map"], Settings.lobby_mode, int(online["port"]))
+		return
 	_launch_range("host", "", Settings.lobby_map, Settings.lobby_mode)
 
 
@@ -430,8 +435,8 @@ func _show_range() -> void:
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
 
 
-func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa") -> void:
-	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": 7777, "map": map, "match": match_mode}
+func _launch_range(mode: String, address: String, map := "range", match_mode := "ffa", port := 7777) -> void:
+	GameState.net_launch = {"mode": mode, "address": address if address != "" else "127.0.0.1", "port": port, "map": map, "match": match_mode, "official": port != 7777}
 	var mode_key := "mode.tdm" if match_mode == "tdm" else ""
 	for pair: Array in LOBBY_MODES:
 		if pair[0] == match_mode:

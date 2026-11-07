@@ -9360,3 +9360,27 @@ Waiting on the owner:
 - Evidence: city `364 checks, 0 failed` (Baghdad `33 checks, 0 failed`); match on Baghdad `31 checks, 0 failed`;
   unit `265 tests, 0 failed assertions`; bots `28 checks, 0 failed`; match `36 checks, 0 failed`; op `61 checks, 0
   failed`; net `93 checks, 1 failed` once ("the passenger goes where the car goes (0.1 m)"), then twice clean.
+
+## 2026-11-07 — Towards the launch: snapshots, the server's tick, the official servers
+
+The owner: bigger cities, more players, ready for the App Store and Google Play on Wednesday. `docs/LAUNCH.md` is the
+list, with what only he can do (accounts, keys, the Play closed-test rule); store drafts in `docs/store/`.
+
+- Snapshots: every client got everyone's whole state (652 bytes each, 5.7 KB thirty times a second with 8 players,
+  1.4 Mbit/s, above a packet's 1.4 KB). Now its own whole state and the others' `BriefState` (47 bytes each); players
+  over 120 m off in every third, the match table in every fifth; ENet's range coder on. 5,732 -> 1,076 bytes.
+  Remote players' vests, helmets, knocked and parachute states now reach clients (only set at spawn before).
+- Server tick, dedicated, Baghdad, 48 players (`--wow-cost-probe=1 --wow-cost-after=90`): about 55 ms -> about 13 ms.
+  Things on the ground in cells (`_pickups_near`; every player went through all of them every tick, 28 ms), the
+  patrol inside the circle worked out once a second, parked cars not stepped, townspeople every other tick.
+- `MAX_PLAYERS` 48; on a dedicated server teams of 24 in an operation, 8 in the rest; a device keeps the rules' 4.
+- Official servers: Play hosted the match on the phone itself. `data/online/servers.json` lists a host and one
+  process per map and mode, each on its port; `OfficialServers.find`; with no host set, or if it does not answer, the
+  match runs on the device with bots as before. PROTOCOL raised.
+- Technicals on the range: kept apart from the car. Flaky checks explained: "the passenger goes where the car goes"
+  (a technical parked in front of the car) and the bots' "shots kill the bot"/DMR/smoke checks (a technical on
+  the line of fire: the ray from the player stopped on an AnimatableBody3D at (-50.9, 1.8, 23.2)). The bot suite now
+  moves the technicals off its arena.
+- Evidence: net `93 checks, 0 failed`; bots `28 checks, 0 failed` three times; before the last two steps op `61
+  checks, 0 failed`, op on Riyadh `62 checks, 0 failed`, match `36 checks, 0 failed`, unit `265 tests, 0 failed
+  assertions`. Not measured: a phone's frame rate with 48 players (not connected); a client on a real server.

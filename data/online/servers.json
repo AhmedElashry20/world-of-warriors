@@ -1,0 +1,50 @@
+{
+ "host": "",
+ "servers": [
+  {
+   "map": "riyadh",
+   "match": "op",
+   "port": 7801
+  },
+  {
+   "map": "cairo",
+   "match": "op",
+   "port": 7802
+  },
+  {
+   "map": "baghdad",
+   "match": "op",
+   "port": 7803
+  },
+  {
+   "map": "damascus",
+   "match": "tdm",
+   "port": 7811
+  },
+  {
+   "map": "jeddah",
+   "match": "tdm",
+   "port": 7812
+  },
+  {
+   "map": "deira",
+   "match": "dom",
+   "port": 7821
+  },
+  {
+   "map": "amman",
+   "match": "kc",
+   "port": 7831
+  },
+  {
+   "map": "cairo_downtown",
+   "match": "hp",
+   "port": 7841
+  },
+  {
+   "map": "riyadh_olaya",
+   "match": "cp",
+   "port": 7851
+  }
+ ]
+}

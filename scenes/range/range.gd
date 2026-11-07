@@ -41,11 +41,21 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 19
+const PROTOCOL := 20
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
 const DEFAULT_PORT := 7777
-const MAX_PLAYERS := 16
+const MAX_PLAYERS := 48
+## Each team's size on a dedicated server, bots filling what players leave (on a device, where the
+## match runs beside the drawing of it, the rules' team_size): a combat operation, and the rest.
+const SERVER_TEAM_OP := 24
+const SERVER_TEAM := 8
 const SNAPSHOT_EVERY := 2
+## Players farther than FAR_PLAYER metres from a client go to it in every FAR_EVERY-th snapshot only
+## (that one also says who is in the match: BriefState holds no roster); the match's table of
+## teams, scores and the circle in every MATCH_EVERY-th.
+const FAR_PLAYER := 120.0
+const FAR_EVERY := 3
+const MATCH_EVERY := 5
 const INTERP_DELAY := 0.1
 ## Inputs re-sent in each packet so one lost packet costs nothing.
 const REDUNDANT_INPUTS := 3
@@ -84,6 +94,10 @@ const LOOT_MAX := 480
 const LOOT_STREET := 24
 ## How far off a thing on the ground is drawn (metres; hundreds lie in the houses).
 const PICKUP_SEEN := 70.0
+## Things on the ground are kept by cells this wide (metres), so that everyone looks only at what
+## lies near them (going through all of them for every player took 28 ms of a tick with 48 players).
+const PICKUP_CELL := 12.0
+const LOOT_LOOK := [40.0, 110.0, INF]
 ## Pickup kinds that are not weapons (weapon kinds are catalog indices), and a kit's healing.
 const KIND_VEST := 100
 const KIND_MEDKIT := 101
@@ -356,6 +370,13 @@ var _next_seq := 1
 var _pending: Array[NetInput] = []
 ## Latest server state for our own body, waiting for the next physics tick.
 var _own_state: Array = []
+## The patrol points inside the circle, and the tick to work them out again at.
+var _circle_patrol := PackedVector3Array()
+var _circle_patrol_until := 0
+## Ids of the things on the ground by cell (see PICKUP_CELL).
+var _pickup_cells := {}
+## Snapshots sent so far (server).
+var _snapshots := 0
 var _sent: Array[NetInput] = []
 var _look_yaw := 0.0
 ## Breathing through a scope (ScopeBreath): the owner's own look drifts; Shift standing still steadies it.
@@ -543,12 +564,22 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func() -> void: _set_status("range.failed"))
+	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(func() -> void: _set_status("range.disconnected"))
 	if mode == "client":
 		_start_client()
 	else:
 		_start_server()
+
+
+## A client's connection did not come up. The game's own server down or full: the same match here,
+## with bots, rather than a dead end.
+func _on_connection_failed() -> void:
+	_set_status("range.failed")
+	if GameState.net_launch.get("official", false):
+		GameState.net_launch["mode"] = "host"
+		GameState.net_launch["official"] = false
+		get_tree().reload_current_scene.call_deferred()
 
 
 func is_server_only() -> bool:
@@ -660,6 +691,8 @@ func _set_status(key: String) -> void:
 func _start_server() -> void:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_PLAYERS)
+	if err == OK:
+		peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	if err != OK:
 		push_error("Range server could not listen on port %d (error %d)" % [port, err])
 		_set_status("range.failed")
@@ -897,9 +930,14 @@ func _run_bots(dt: float) -> void:
 		if not _grenades[gid].get("smoke", false):
 			dangers.append((_grenades[gid]["sim"] as GrenadeSim).position)
 	# A combat operation: patrol only inside the circle the safe area is closing to.
+	# (Worked out once a second: over every street point and house place each tick, it was most of
+	# what the bots cost.)
 	if zone and zone.state != ShrinkingZone.State.DONE:
-		patrol = _inside_circle(patrol, zone.next_centre if zone.state == ShrinkingZone.State.WAITING else zone.centre,
-			zone.next_radius if zone.state == ShrinkingZone.State.WAITING else zone.radius)
+		if _tick >= _circle_patrol_until or _circle_patrol.is_empty():
+			_circle_patrol_until = _tick + Engine.physics_ticks_per_second
+			_circle_patrol = _inside_circle(patrol, zone.next_centre if zone.state == ShrinkingZone.State.WAITING else zone.centre,
+				zone.next_radius if zone.state == ShrinkingZone.State.WAITING else zone.radius)
+		patrol = _circle_patrol
 	var humans := PackedVector3Array()
 	for pid in players:
 		if pid > 0:
@@ -932,7 +970,9 @@ func _run_bots(dt: float) -> void:
 				kept = NetInput.new()
 				kept.yaw = brain.body.yaw
 			kept.seq = ps.last_done + 1
+			var t_kept := Time.get_ticks_usec()
 			_run_server_input(brain.body, kept, step, float(_tick))
+			cost["bots: kept steps"] = int(cost.get("bots: kept steps", 0)) + Time.get_ticks_usec() - t_kept
 			ps.last_done = kept.seq
 			continue
 		var bot_patrol := _push_patrol(patrol, tdm.team_of(id)) if tdm else patrol
@@ -1156,7 +1196,7 @@ const ARMOUR_REACH := 25.0
 ## first-aid kit when it has none, inside the circle and in clear view (INF: none).
 func _armour_near(p: NetPlayer) -> Vector3:
 	var best := Vector3.INF
-	for pid: int in _pickups:
+	for pid: int in _pickups_near(p.global_position, ARMOUR_REACH):
 		var kind := int(_pickups[pid]["kind"])
 		# (Bandages and first-aid kits too, with none of them: an operation starts without, and a
 		# bot with none could not heal behind its smoke.)
@@ -1185,22 +1225,26 @@ func _armour_near(p: NetPlayer) -> Vector3:
 ## The `n` guns on the ground nearest `at` inside the circle, nearest first. (Kept as it goes, not
 ## all sorted: each unarmed bot asks every tick, of hundreds with the houses stocked.)
 func _loot_near(at: Vector3, n: int) -> PackedVector3Array:
-	var near := PackedVector3Array()
-	var dists := PackedFloat32Array()
-	for pid: int in _pickups:
-		var p: Vector3 = _pickups[pid]["pos"]
-		if int(_pickups[pid]["kind"]) >= weapon_datas.size() or (zone != null and not zone.contains(Vector2(p.x, p.z))):
-			continue
-		var d := p.distance_squared_to(at)
-		if near.size() == n and d >= dists[n - 1]:
-			continue
-		var k := dists.bsearch(d)
-		near.insert(k, p)
-		dists.insert(k, d)
-		if near.size() > n:
-			near.resize(n)
-			dists.resize(n)
-	return near
+	# (Close by first: the whole ground only when too few lie near.)
+	for reach: float in LOOT_LOOK:
+		var near := PackedVector3Array()
+		var dists := PackedFloat32Array()
+		for pid: int in (_pickups_near(at, reach) if reach < INF else _pickups.keys()):
+			var p: Vector3 = _pickups[pid]["pos"]
+			if int(_pickups[pid]["kind"]) >= weapon_datas.size() or (zone != null and not zone.contains(Vector2(p.x, p.z))):
+				continue
+			var d := p.distance_squared_to(at)
+			if near.size() == n and d >= dists[n - 1]:
+				continue
+			var k := dists.bsearch(d)
+			near.insert(k, p)
+			dists.insert(k, d)
+			if near.size() > n:
+				near.resize(n)
+				dists.resize(n)
+		if near.size() == n or reach == INF:
+			return near
+	return PackedVector3Array()
 
 
 ## The points of `pts` within `r` (less a margin) of `c`; or the centre itself when none are.
@@ -1342,10 +1386,11 @@ func _server_tick(dt: float) -> void:
 	_tick_vehicles(dt)
 	_tick_rockets(dt)
 	_tick += 1
-	for pid: int in _pickups.keys():
-		if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
-			_remove_pickup(pid)
-			_rpc_pickup_remove.rpc(pid)
+	if _tick % Engine.physics_ticks_per_second == 0:
+		for pid: int in _pickups.keys():
+			if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
+				_remove_pickup(pid)
+				_rpc_pickup_remove.rpc(pid)
 	# (In every mode: it was the combat operation's only.)
 	_walk_over_ammo()
 	if costing:
@@ -1388,7 +1433,9 @@ func _server_tick(dt: float) -> void:
 		var bodies := PackedVector3Array()
 		for id in players:
 			bodies.append((players[id] as Node3D).global_position)
-		townsfolk.tick(dt, bodies)
+		# (Every other tick: nobody can tell, and they cost as much as a dozen bots.)
+		if _tick % 2 == 0:
+			townsfolk.tick(dt * 2.0, bodies)
 		if _tick % Townsfolk.SEND_EVERY == 0:
 			_rpc_npcs.rpc(_tick, townsfolk.snapshot())
 	if costing:
@@ -1400,14 +1447,7 @@ func _server_tick(dt: float) -> void:
 				t[1] = NetPlayer.MAX_HP
 				t[2] = true
 	if _tick % SNAPSHOT_EVERY == 0:
-		var states := []
-		for id in _peers:
-			var ps: _Peer = _peers[id]
-			if ps.player:
-				var s := ps.player.snapshot()
-				s.append(ps.last_done)
-				states.append(s)
-		_rpc_snapshot.rpc(_tick, states, _target_states(), _match_state())
+		_send_snapshots()
 		if not vehicles.is_empty():
 			var cars := []
 			for vid: int in vehicles:
@@ -1939,7 +1979,7 @@ func _server_drop(p: NetPlayer, what: String) -> int:
 func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	var best := -1
 	var best_d := PICKUP_REACH
-	for pid: int in _pickups:
+	for pid: int in _pickups_near(p.global_position, PICKUP_REACH):
 		var at: Vector3 = _pickups[pid]["pos"]
 		var d := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length()
 		var kind := int(_pickups[pid]["kind"])
@@ -2093,13 +2133,13 @@ func _take_ammo(p: NetPlayer, pid: int) -> bool:
 ## same gun as one carried; bandages and first-aid kits while there is room for them. With both
 ## slots full a gun is still taken only with USE (it would leave one on the ground).
 func _walk_over_ammo() -> void:
-	# (The crates first: asked of every thing on the ground, each asked all of them, hundreds of
-	# times a tick with the houses stocked.)
-	var crates := PackedVector3Array()
-	for cid: int in _pickups:
-		if int(_pickups[cid]["kind"]) == KIND_CRATE:
-			crates.append(_pickups[cid]["pos"])
-	for pid: int in _pickups.keys():
+	var near := {}
+	for id in players:
+		var who: NetPlayer = players[id]
+		if who.alive and not who.knocked:
+			for pid: int in _pickups_near(who.global_position, AMMO_REACH):
+				near[pid] = true
+	for pid: int in near:
 		if not _pickups.has(pid):
 			continue
 		var kind := int(_pickups[pid]["kind"])
@@ -2110,7 +2150,7 @@ func _walk_over_ammo() -> void:
 		var at: Vector3 = _pickups[pid]["pos"]
 		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
 		# teammate kneeling by the fallen emptied it without a look.
-		if kind != KIND_AMMO and _crate_by(crates, at):
+		if kind != KIND_AMMO and _by_a_crate(at):
 			continue
 		for id in players:
 			var p: NetPlayer = players[id]
@@ -2129,16 +2169,9 @@ func _walk_over_ammo() -> void:
 				break
 
 
-func _crate_by(crates: PackedVector3Array, at: Vector3) -> bool:
-	for c in crates:
-		if c.distance_to(at) < CRATE_REACH:
-			return true
-	return false
-
-
 ## Server: a death crate lies within CRATE_REACH of `at`.
 func _by_a_crate(at: Vector3) -> bool:
-	for cid: int in _pickups:
+	for cid: int in _pickups_near(at, CRATE_REACH):
 		if int(_pickups[cid]["kind"]) == KIND_CRATE and (_pickups[cid]["pos"] as Vector3).distance_to(at) < CRATE_REACH:
 			return true
 	return false
@@ -2424,6 +2457,23 @@ func door_in_reach() -> Dictionary:
 	return {} if i < 0 else {"i": i, "open": town.doors_list[i]["open"]}
 
 
+static func _pickup_cell(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / PICKUP_CELL), floori(at.z / PICKUP_CELL))
+
+
+## The ids of the things lying in the cells within `reach` of `at` (some may be a little farther).
+func _pickups_near(at: Vector3, reach: float) -> Array:
+	var out: Array = []
+	var low := _pickup_cell(at - Vector3(reach, 0.0, reach))
+	var high := _pickup_cell(at + Vector3(reach, 0.0, reach))
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			var there: Variant = _pickup_cells.get(Vector2i(x, z))
+			if there != null:
+				out.append_array(there)
+	return out
+
+
 func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw: float) -> void:
 	var node: Node3D = null
 	if not is_server_only():
@@ -2439,6 +2489,10 @@ func _add_pickup(pid: int, kind: int, ammo: int, reserve: int, at: Vector3, yaw:
 		for mi: Node in node.find_children("*", "GeometryInstance3D", true, false):
 			(mi as GeometryInstance3D).visibility_range_end = PICKUP_SEEN
 	_pickups[pid] = {"kind": kind, "ammo": ammo, "reserve": reserve, "pos": at, "born": Time.get_ticks_msec(), "node": node}
+	var cell := _pickup_cell(at)
+	if not _pickup_cells.has(cell):
+		_pickup_cells[cell] = []
+	(_pickup_cells[cell] as Array).append(pid)
 
 
 func _remove_pickup(pid: int) -> void:
@@ -2446,6 +2500,11 @@ func _remove_pickup(pid: int) -> void:
 	if not pk.is_empty() and not is_server_only():
 		_note_pick(pk["pos"])
 	_pickups.erase(pid)
+	if not pk.is_empty():
+		var cell := _pickup_cell(pk["pos"])
+		(_pickup_cells[cell] as Array).erase(pid)
+		if (_pickup_cells[cell] as Array).is_empty():
+			_pickup_cells.erase(cell)
 	if pk.get("node"):
 		(pk["node"] as Node).queue_free()
 
@@ -2598,7 +2657,7 @@ func pickups_in_reach() -> Array:
 	var out: Array = []
 	if local_player == null or not local_player.alive:
 		return out
-	for pid: int in _pickups:
+	for pid: int in _pickups_near(local_player.global_position, PICKUP_REACH):
 		var at: Vector3 = _pickups[pid]["pos"]
 		var d := Vector2(at.x - local_player.global_position.x, at.z - local_player.global_position.z).length()
 		if d < PICKUP_REACH and absf(at.y - local_player.global_position.y) < 1.5 and int(_pickups[pid]["kind"]) != KIND_CRATE:
@@ -2798,9 +2857,17 @@ const TECHNICAL_FROM_START := 25.0
 func _technical_spots(pts: PackedVector3Array, taken: Array) -> Array:
 	var out: Array = []
 	if pts.is_empty():
-		for k in TECHNICALS:
+		# (Apart from the car too: one stood right in front of it on the range and held it still.)
+		for k in 40:
+			if out.size() >= TECHNICALS:
+				break
 			var ang := randf() * TAU
-			out.append([Vector3(cos(ang), 0.0, sin(ang)) * randf_range(30.0, 60.0), randf() * TAU])
+			var at := Vector3(cos(ang), 0.0, sin(ang)) * randf_range(30.0, 60.0)
+			var clear := true
+			for s: Array in taken + out:
+				clear = clear and at.distance_to(s[0]) > TECHNICAL_APART * 0.5
+			if clear:
+				out.append([at, randf() * TAU])
 		return out
 	var order := Array(pts)
 	order.shuffle()
@@ -2977,7 +3044,7 @@ func vehicle_in_reach() -> Vehicle:
 func pickup_in_reach() -> Dictionary:
 	if local_player == null or not local_player.alive:
 		return {}
-	for pid: int in _pickups:
+	for pid: int in _pickups_near(local_player.global_position, PICKUP_REACH):
 		var at: Vector3 = _pickups[pid]["pos"]
 		if Vector2(at.x - local_player.global_position.x, at.z - local_player.global_position.z).length() < PICKUP_REACH \
 				and absf(at.y - local_player.global_position.y) < 1.5 and int(_pickups[pid]["kind"]) != KIND_CRATE:
@@ -3697,6 +3764,8 @@ func _match_state() -> Array:
 func _apply_mode_rules() -> void:
 	# Measuring on a device ([debug] team_size): bigger teams, story missions aside.
 	var size := int(GameState.cli.get("team-size", Settings.debug_team_size))
+	if size <= 0 and is_server_only():
+		size = SERVER_TEAM_OP if match_mode == "op" else SERVER_TEAM
 	if size > 0 and match_mode != "story":
 		tdm.rules = tdm.rules.duplicate()
 		tdm.rules.team_size = size
@@ -4283,6 +4352,8 @@ func _despawn(id: int) -> void:
 func _start_client() -> void:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, port)
+	if err == OK:
+		peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	if err != OK:
 		push_error("Range client could not start (error %d)" % err)
 		_set_status("range.failed")
@@ -4337,8 +4408,35 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 		_show_remote_shot(shooter, origin, end, surface, normal, slot, loud)
 
 
+## Server: each client gets its own player's whole state and the others' brief ones (BriefState),
+## the far ones less often. (Everyone's whole state to everyone came to 5.7 KB thirty times a second
+## with 8 players, over the 1.4 KB a packet carries: split, and lost when any piece was.)
+func _send_snapshots() -> void:
+	_snapshots += 1
+	var everyone := _snapshots % FAR_EVERY == 0
+	var match_state := _match_state() if _snapshots % MATCH_EVERY == 0 else []
+	var targets := _target_states()
+	var brief := {}
+	for id in _peers:
+		var body: NetPlayer = (_peers[id] as _Peer).player
+		if body:
+			brief[id] = BriefState.encode(body)
+	for peer: int in multiplayer.get_peers():
+		var ps: _Peer = _peers.get(peer)
+		var own: Array = []
+		var me: NetPlayer = ps.player if ps else null
+		if me:
+			own = me.snapshot()
+			own.append(ps.last_done)
+		var others := PackedByteArray()
+		for id in brief:
+			if id != peer and (everyone or me == null or (_peers[id] as _Peer).player.global_position.distance_to(me.global_position) < FAR_PLAYER):
+				others.append_array(brief[id])
+		_rpc_snapshot.rpc_id(peer, _tick, own, others, everyone, targets, match_state)
+
+
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array) -> void:
+func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, everyone: bool, targets: Array, match_state: Array) -> void:
 	if match_state.size() == 11:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
@@ -4373,6 +4471,9 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 	_latest_server_time = server_time
 	var me := multiplayer.get_unique_id()
 	var seen := {}
+	var states := BriefState.decode_all(others)
+	if not own.is_empty():
+		states.append(own)
 	for s in states:
 		var id: int = s[0]
 		seen[id] = true
@@ -4388,9 +4489,10 @@ func _rpc_snapshot(tick: int, states: Array, targets: Array, match_state: Array)
 			if not _history.has(id):
 				_history[id] = []
 			_history[id].append([server_time, s])
-	for id in players.keys():
-		if not seen.has(id):
-			_despawn(id)
+	if everyone:
+		for id in players.keys():
+			if not seen.has(id):
+				_despawn(id)
 	for i in mini(targets.size(), _targets.size()):
 		_targets[i][1] = targets[i][0]
 		_targets[i][2] = targets[i][1] == 1
@@ -4608,7 +4710,17 @@ func _interpolate_remotes(dt: float) -> void:
 		p.alive = sb[NetPlayer.S_ALIVE] == 1
 		p.hp = sb[NetPlayer.S_HP]
 		# Which weapon they hold (and how far it is drawn), for their model.
-		p.loadout.from_array(sb[NetPlayer.S_WEAPON])
+		p.loadout.from_brief(sb[NetPlayer.S_WEAPON])
+		# What they wear, and whether they are down or in the air.
+		var gear: Array = sb[NetPlayer.S_ARMOR]
+		p.armor = gear[0]
+		p.helmet = gear[1]
+		p.armor_level = gear[2]
+		p.helmet_level = gear[3]
+		p.knocked = sb[NetPlayer.S_KNOCK][0] == 1
+		p.chute = sb[NetPlayer.S_CHUTE] == 1
+		p.in_plane = sb[NetPlayer.S_CHUTE] == 2
+		p.freefall = sb[NetPlayer.S_CHUTE] == 3
 		# A climb or a dive in progress (for the arms of their model).
 		var v: Array = sb[NetPlayer.S_VAULT]
 		p.vault_left = v[0] if v.size() == 6 else 0.0

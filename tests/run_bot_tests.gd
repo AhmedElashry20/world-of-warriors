@@ -39,6 +39,12 @@ func _run() -> void:
 	# the bot 25 m north of them, looking their way.
 	var me: Node3D = _server.players[_client.multiplayer.get_unique_id()]
 	var brain: Variant = _server._bots[-1]
+	# The technicals out of the way: placed anywhere each match, one parked on the line of fire took
+	# every shot, and its gun drew the bot off (the checks failed in about one run in four).
+	await _wait_until(func() -> bool: return not _server.vehicles.is_empty(), 3.0)
+	for car: Node3D in _server.vehicles.values():
+		if car.is_technical():
+			car.global_position += Vector3(400.0, 0.0, 0.0)
 	me.global_position = Vector3(-50, RangeMap.height_at(-50, 45) + 0.5, 45)
 	brain.body.global_position = Vector3(-50, RangeMap.height_at(-50, 20) + 0.5, 20)
 	await _seconds(0.5)

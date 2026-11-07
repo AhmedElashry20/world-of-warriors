@@ -137,6 +137,9 @@ static func drive(spd: float, yw: float, throttle: float, steer: float, dt: floa
 ## Server: one tick: drive (from the driver's `throttle` and `steer`; 0 with nobody), keep to the
 ## ground and stop at a wall ahead.
 func step(throttle: float, steer: float, dt: float) -> void:
+	# (Parked: a ray and a moved body sixty times a second, for each of them, for nothing.)
+	if speed == 0.0 and throttle == 0.0:
+		return
 	var out := drive(speed, yaw, throttle, steer, dt)
 	speed = out[0]
 	yaw = out[1]

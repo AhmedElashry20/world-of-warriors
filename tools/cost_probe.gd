@@ -10,11 +10,12 @@ func _ready() -> void:
 
 func _run() -> void:
 	var r: Node = null
-	while r == null or r.get("local_player") == null:
+	# (A dedicated server has no local player.)
+	while r == null or (r.get("local_player") == null and r.get("mode") != "server"):
 		await get_tree().process_frame
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
-	await get_tree().create_timer(20.0).timeout
+	await get_tree().create_timer(float(GameState.cli.get("cost-after", 20.0))).timeout
 	r.cost.clear()
 	RigCopy.spent_usec = 0
 	RigCopy.copies = 0
