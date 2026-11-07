@@ -9417,3 +9417,24 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - The compile test skips folders with `.gdignore` (the Android build template's own test scripts).
 - Evidence: city `364 checks, 0 failed`; op on Cairo `62 checks, 0 failed` (473 of 473 houses stocked, 1,262
   things); op `61 checks, 0 failed`; unit `265 tests, 0 failed assertions`.
+
+## 2026-11-07 — 100 players a match (the owner: "as PUBG: 100 players within a minute, the rest bots")
+
+- An operation on a server: 50 a side (`SERVER_TEAM_OP`), `MAX_PLAYERS` 100. The server's first lobby is players
+  only for OP_LOBBY (60 s, `--wow-op-lobby`; at once when full); when play starts bots fill the empty places; a later
+  round's lobby keeps its bots, each player who joins taking one's place (`TdmMatch.fill_bots`).
+- Server tick at 100 (Baghdad, dedicated, `--wow-team-size=50 --wow-op-lobby=3 --wow-cost-probe=1 --wow-cost-after=60`):
+  52 ms -> about 20 ms on this 2015 Mac (budget 16.7; a current server CPU about twice as fast: to be measured on it).
+  - Auto pick-up each player over their own cells (it went through things x players: 25 ms -> 0.2 ms).
+  - An unarmed bot's search for guns every 30 ticks and not from the air (all 1,800 things each tick: 35 ms).
+  - Start points dealt out at a round's start (each chosen against everyone over hundreds of points: the server
+    stood still 2-6 s every round); one respawn weighs 24 of them (`TEAM_SPAWN_TRIES`).
+  - Bots far from every player think every 6 ticks and move every 3 (were 4 and 2); far players go to a client in
+    every sixth snapshot.
+- Fixed: a round ended as it began (the check for a team with nobody left ran before the bots came in: rounds of
+  10 s, and a side with no players would have lost at once). The op and match suites hold their 4 v 4.
+- Evidence: unit `265 tests, 0 failed assertions`; net `93 checks, 0 failed`; match `36 checks, 0 failed`; op `61
+  checks, 0 failed`; bots `28 checks, 2 failed` once: the smoke checks ("it goes off between them: -2.5 m towards the
+  player (of 54.7), 12.0 m off the line"), as once in eight runs before these changes; not yet explained.
+- On the phone (TECNO KJ6): this build installed, settings.cfg kept (MD5 124d6ac0... before and after); a 50 v 50
+  server on the Mac for it to join, to measure its frame rate.

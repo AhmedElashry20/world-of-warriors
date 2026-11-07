@@ -65,20 +65,26 @@ func leave(id: int) -> void:
 	stats.erase(id)
 
 
-## Bots to add (as team numbers) and bot ids to remove, so each team has team_size members.
-## Humans always keep their place; bots make up the difference.
+## Whether bots make up the teams now (off in a combat operation's lobby: players only, as PUBG's,
+## the bots come in when it ends).
+var fill_bots := true
+
+
+## Bots to add (as team numbers) and bot ids to remove, so each team has team_size members
+## (with fill_bots off: no bots at all). Humans always keep their place; bots make up the difference.
 func balance_bots(next_bot_id: int) -> Dictionary:
 	var add: Array[int] = []
 	var remove: Array[int] = []
+	var size := rules.team_size if fill_bots else 0
 	for team in TEAMS:
 		var have := _count(team)
-		while have > rules.team_size:
+		while have > size:
 			var bot := _a_bot(team, remove)
 			if bot == 0:
 				break
 			remove.append(bot)
 			have -= 1
-		while have < rules.team_size:
+		while have < size:
 			add.append(team)
 			have += 1
 	var ids: Array[int] = []

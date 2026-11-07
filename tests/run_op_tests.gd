@@ -22,6 +22,10 @@ func _run() -> void:
 	var port := 20000 + randi() % 20000
 	var args := OS.get_cmdline_user_args()
 	var map := args[0] if not args.is_empty() else "town"
+	# (A short lobby: these checks start once players and bots are in.)
+	root.get_node("GameState").cli["op-lobby"] = "3"
+	# 4 v 4, as these checks count (a dedicated server's own: Range.SERVER_TEAM_OP a side).
+	root.get_node("GameState").cli["team-size"] = "4"
 	var server := _make_side("Server", "server", port, map)
 	await _frames(5)
 	var client := _make_side("Client", "client", port, map)

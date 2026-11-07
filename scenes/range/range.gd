@@ -41,23 +41,26 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 21
+const PROTOCOL := 22
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
 const DEFAULT_PORT := 7777
-const MAX_PLAYERS := 48
+const MAX_PLAYERS := 100
 const WATER_EVERY := 6
-## A combat operation's round (seconds).
+## A combat operation's round (seconds), and its lobby on a server (players gather, then bots fill).
 const OP_TIME := 1200.0
+const OP_LOBBY := 60.0
+## Team start points weighed for one respawn.
+const TEAM_SPAWN_TRIES := 24
 ## Each team's size on a dedicated server, bots filling what players leave (on a device, where the
 ## match runs beside the drawing of it, the rules' team_size): a combat operation, and the rest.
-const SERVER_TEAM_OP := 24
+const SERVER_TEAM_OP := 50
 const SERVER_TEAM := 8
 const SNAPSHOT_EVERY := 2
 ## Players farther than FAR_PLAYER metres from a client go to it in every FAR_EVERY-th snapshot only
 ## (that one also says who is in the match: BriefState holds no roster); the match's table of
 ## teams, scores and the circle in every MATCH_EVERY-th.
 const FAR_PLAYER := 120.0
-const FAR_EVERY := 3
+const FAR_EVERY := 6
 const MATCH_EVERY := 5
 const INTERP_DELAY := 0.1
 ## Inputs re-sent in each packet so one lost packet costs nothing.
@@ -106,6 +109,7 @@ const PICKUP_BATCH := 48
 ## lies near them (going through all of them for every player took 28 ms of a tick with 48 players).
 const PICKUP_CELL := 12.0
 const LOOT_LOOK := [40.0, 110.0, INF]
+const LOOT_LOOK_EVERY := 30
 ## Pickup kinds that are not weapons (weapon kinds are catalog indices), and a kit's healing.
 const KIND_VEST := 100
 const KIND_MEDKIT := 101
@@ -785,6 +789,14 @@ func _bot_spawn(i: int) -> Vector3:
 	return gates[i % gates.size()] + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2))
 
 
+## Players (not bots) on the server now.
+func _humans() -> int:
+	var n := 0
+	for id in players:
+		n += 1 if id > 0 else 0
+	return n
+
+
 ## Team match: adds and removes bots so both teams have the rules' team size.
 func _balance_bots() -> void:
 	var lowest := -1
@@ -806,13 +818,12 @@ func _balance_bots() -> void:
 func _team_spawn(team: int) -> Vector3:
 	if story:
 		return story.spawn_for(team)
-	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
-	if map is CityMap and not (map as CityMap).team_spawns[team].is_empty():
-		points = (map as CityMap).team_spawns[team]
-	if match_mode == "cp" and map is CityMap:
-		var near: Array = _cp_spawns()[team]
-		if near.size() >= 3:
-			points = near
+	var points: Array = _team_points(team)
+	# (A sample of them, not all: hundreds in an operation's area, each weighed against everyone.)
+	if points.size() > TEAM_SPAWN_TRIES:
+		points = points.duplicate()
+		points.shuffle()
+		points.resize(TEAM_SPAWN_TRIES)
 	var best: Vector3 = points[0]
 	var best_score := -INF
 	for pt: Vector3 in points:
@@ -829,6 +840,20 @@ func _team_spawn(team: int) -> Vector3:
 			best = pt
 			best_score = score
 	return best
+
+
+## Every start point of `team` on this map (a control point match: the landmark's own).
+func _team_points(team: int) -> Array:
+	if team < 0:
+		return []
+	var points: Array = TEAM_SPAWNS.get(map_name, TEAM_SPAWNS["range"])[team]
+	if map is CityMap and not (map as CityMap).team_spawns[team].is_empty():
+		points = (map as CityMap).team_spawns[team]
+	if match_mode == "cp" and map is CityMap:
+		var near: Array = _cp_spawns()[team]
+		if near.size() >= 3:
+			points = near
+	return points
 
 
 ## The control point's spawns: the landmark's own (CityMap.landmark_sides: as long a walk to it on
@@ -1058,10 +1083,17 @@ func _run_bots(dt: float) -> void:
 		# the vest or helmet it is going for: sent to the gun instead, it never wore one, the town.)
 		if not kitting or brain.body.at_mounted_gun():
 			bot_patrol = _bot_technical(id, brain, bot_patrol)
-		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive:
+		if match_mode == "op" and brain.body.loadout.primary_empty() and brain.body.alive and not brain.body.in_plane \
+				and not brain.body.freefall and not brain.body.chute:
 			# (A gun: taking the nearest thing took a dead player's helmet off their crate.)
 			if not _server_pick_up(brain.body, -1, true):
-				var loot := _loot_near(brain.body.global_position, 4)
+				# (Looked for again every LOOT_LOOK_EVERY ticks only, and not from the air: each of
+				# 100 bots asked every tick, through all 1,800 things when few lay near, 35 ms a tick.)
+				var loot: PackedVector3Array = brain.body.get_meta("loot_near", PackedVector3Array())
+				if _tick >= int(brain.body.get_meta("loot_look", 0)):
+					brain.body.set_meta("loot_look", _tick + LOOT_LOOK_EVERY)
+					loot = _loot_near(brain.body.global_position, 4)
+					brain.body.set_meta("loot_near", loot)
 				if not loot.is_empty():
 					bot_patrol = loot
 		var t_think := Time.get_ticks_usec()
@@ -1353,10 +1385,12 @@ func _rpc_input(frames: Variant) -> void:
 
 
 ## How often a bot moves and thinks, in ticks: near a player, and far from every one (FAR_BOT).
+## (Far: 2 and 4 until Nov 7; with 100 in an operation, most of them bots nobody sees, the bots
+## took 20 ms of a 16.7 ms tick on this Mac.)
 const BOT_MOVES := 1
-const BOT_MOVES_FAR := 2
+const BOT_MOVES_FAR := 3
 const BOT_THINKS := 2
-const BOT_THINKS_FAR := 4
+const BOT_THINKS_FAR := 6
 ## Each bot's last decision (its input), kept between its thinking ticks.
 var _bot_last := {}
 ## --wow-cost-probe: microseconds spent in each part of the server's tick, summed (cost_probe.gd).
@@ -1424,6 +1458,18 @@ func _server_tick(dt: float) -> void:
 		_lap("vehicles, pickups")
 	if tdm:
 		var started := tdm.tick(dt)
+		# A combat operation on a server opens with a lobby of players only (OP_LOBBY seconds, or
+		# until it is full); the bots fill the empty places when it ends (the owner, Nov 7: "as
+		# PUBG: 100 players within a minute, if not full the rest are bots"). (Before the circle's
+		# tick: there a team with nobody left loses, and with the bots not yet in, every round
+		# ended as it began.)
+		if match_mode == "op" and is_server_only():
+			# (A later round's lobby keeps the bots it has: each player who joins takes one's place.)
+			if started == TdmMatch.Phase.PLAYING:
+				tdm.fill_bots = true
+				_balance_bots()
+			if tdm.phase == TdmMatch.Phase.WARMUP and _humans() >= tdm.rules.team_size * 2:
+				tdm.clock = minf(tdm.clock, 3.0)
 		_tick_zone(dt, started)
 		_tick_dom(dt, started)
 		_tick_hardpoint(dt, started)
@@ -1437,8 +1483,20 @@ func _server_tick(dt: float) -> void:
 		_award_on_results()
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
+			# (Dealt out, not each chosen against everyone: 100 players by hundreds of points froze
+			# the server 2 to 6 s at every round's start.)
+			var dealt := [_team_points(0).duplicate(), _team_points(1).duplicate()]
+			for pts: Array in dealt:
+				pts.shuffle()
+			var next := [0, 0]
 			for id in players:
-				(players[id] as NetPlayer).respawn(_team_spawn(tdm.team_of(id)))
+				var team := tdm.team_of(id)
+				var pts: Array = dealt[team] if team >= 0 else []
+				if pts.is_empty():
+					(players[id] as NetPlayer).respawn(_team_spawn(team))
+					continue
+				(players[id] as NetPlayer).respawn(pts[next[team] % pts.size()])
+				next[team] += 1
 				if match_mode == "op":
 					(players[id] as NetPlayer).loadout.strip_primary()
 			if match_mode == "op" and started == TdmMatch.Phase.PLAYING:
@@ -2160,40 +2218,36 @@ func _take_ammo(p: NetPlayer, pid: int) -> bool:
 ## same gun as one carried; bandages and first-aid kits while there is room for them. With both
 ## slots full a gun is still taken only with USE (it would leave one on the ground).
 func _walk_over_ammo() -> void:
-	var near := {}
+	# (Each player over what lies in their own cells: going through each thing near anyone and then
+	# every player for it took 25 ms of a tick with 100 players.)
 	for id in players:
-		var who: NetPlayer = players[id]
-		if who.alive and not who.knocked:
-			for pid: int in _pickups_near(who.global_position, AMMO_REACH):
-				near[pid] = true
-	for pid: int in near:
-		if not _pickups.has(pid):
+		var p: NetPlayer = players[id]
+		if not p.alive or p.knocked or p.in_plane:
 			continue
-		var kind := int(_pickups[pid]["kind"])
-		var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
-		if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not kind in THROWABLE_KINDS and not gun \
-				and kind != KIND_BACKPACK and kind != KIND_SYRINGE and kind != KIND_PILLS:
-			continue
-		var at: Vector3 = _pickups[pid]["pos"]
-		# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
-		# teammate kneeling by the fallen emptied it without a look.
-		if kind != KIND_AMMO and _by_a_crate(at):
-			continue
-		for id in players:
-			var p: NetPlayer = players[id]
-			if not p.alive or p.knocked or Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() >= AMMO_REACH \
+		for pid: int in _pickups_near(p.global_position, AMMO_REACH):
+			if not _pickups.has(pid):
+				continue
+			var kind := int(_pickups[pid]["kind"])
+			var gun := kind >= 0 and kind < weapon_datas.size() and kind != 1
+			if kind != KIND_AMMO and kind != KIND_VEST and kind != KIND_HELMET and kind != KIND_BANDAGE and kind != KIND_MEDKIT and not kind in THROWABLE_KINDS and not gun \
+					and kind != KIND_BACKPACK and kind != KIND_SYRINGE and kind != KIND_PILLS:
+				continue
+			var at: Vector3 = _pickups[pid]["pos"]
+			if Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() >= AMMO_REACH \
 					or absf(at.y - p.global_position.y) >= 1.5 or int(_pickups[pid].get("left_by", 0)) == id:
 				continue
+			# A death crate's things are taken from the crate (USE or the nearby list), as PUBG's: a
+			# teammate kneeling by the fallen emptied it without a look.
+			if kind != KIND_AMMO and _by_a_crate(at):
+				continue
 			if kind == KIND_AMMO:
-				if _take_ammo(p, pid):
-					break
+				_take_ammo(p, pid)
 				continue
 			if gun:
 				var lo := p.loadout
 				if kind == lo.primary or kind == lo.primary2 or not (lo.primary_empty() or lo.primary2 < 0):
 					continue
-			if _server_pick_up(p, pid):
-				break
+			_server_pick_up(p, pid)
 
 
 ## Server: a death crate lies within CRATE_REACH of `at`.
@@ -3866,6 +3920,10 @@ func _apply_mode_rules() -> void:
 		"op":
 			tdm.rules = tdm.rules.duplicate()
 			tdm.rules.time_limit = OP_TIME
+			if is_server_only():
+				tdm.rules.warmup = float(GameState.cli.get("op-lobby", OP_LOBBY))
+				tdm.clock = tdm.rules.warmup
+				tdm.fill_bots = false
 		"dom":
 			tdm.kills_score = false
 			tdm.score_limit = DOM_LIMIT
