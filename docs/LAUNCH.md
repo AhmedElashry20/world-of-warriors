@@ -35,8 +35,10 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 
 ## Builds
 
-- [ ] Dedicated server (Linux x86_64): preset "Linux Server", `tools/server/run_servers.sh`, `docs/SERVER.md`;
-      to be run in a Linux container here before Wednesday.
+- [x] Dedicated server (Linux x86_64): preset "Linux Server", `tools/server/run_servers.sh`, `docs/SERVER.md`. Run in a
+      Debian container: Riyadh operation listening 10 s after start; a client in a second container joined
+      ("peer joined (48 players)") and stayed.
 - [x] Play joins the official server (`data/online/servers.json`; host set Wednesday), else plays on the device.
-- [ ] Android AAB, signed by the owner's key.
-- [ ] iOS Xcode project, archived with the owner's Team ID.
+- [x] Android AAB builds (`docs/BUILD_STORES.md`): 504 MB, base 28 MB, the data in an install-time asset pack. Needs
+      the owner's upload key for the release one.
+- [ ] iOS Xcode project: exports; compiling it for iPhone without signing is being tried. Then his Team ID, archive.
