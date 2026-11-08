@@ -9438,3 +9438,20 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   player (of 54.7), 12.0 m off the line"), as once in eight runs before these changes; not yet explained.
 - On the phone (TECNO KJ6): this build installed, settings.cfg kept (MD5 124d6ac0... before and after); a 50 v 50
   server on the Mac for it to join, to measure its frame rate.
+
+## 2026-11-08 — The phone in a 100-player match; snapshots split; back to the menu when dropped
+
+- On the owner's phone (TECNO KJ6), an operation on Dubai played on the phone (4 v 4), his settings apart from the
+  graphics tier (SurfaceFlinger frame times, 8 s samples): Ultra (3) 27 fps in the air, 14 on the ground; Medium
+  (1) 23 / 25; Low (0) 38 / 24; a 1.8 s freeze once on the ground in each run; loading 24-25 s.
+- Joined to a 50 v 50 server on the Mac over Wi-Fi ("peer joined (100 players)", Baghdad loaded in 30 s): dropped
+  soon after; the phone then held 2.2 GB (PSS) and stood on a grey screen at 4-6 fps, its HUD asking a closed
+  connection who it was every frame. The server had sent one snapshot of 5.3 KB (all 99 others).
+- Now: far players go a sixth at a time in each snapshot (each still 5 times a second), who is in the match in a
+  list of ids every 30th (`ROSTER_EVERY`); a client whose server goes comes back to the menu after 3 s
+  (`_on_server_lost`). PROTOCOL 23.
+- The online panel's list does not scroll by dragging a finger over its buttons (only its scroll bar): the owner
+  may not have reached the address box. Not fixed (the menu).
+- Evidence: net `93 checks, 0 failed` twice (once `93 checks, 1 failed`: "B moved further than its body width
+  within the view delay (0.23 m)", a timing precondition; 0.35 and 0.38 m in the clean runs); match `36 checks, 0
+  failed`; bots `28 checks, 0 failed`; op `61 checks, 0 failed`. Two runs were stopped by the system for low memory.

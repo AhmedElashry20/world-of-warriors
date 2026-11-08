@@ -41,7 +41,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 22
+const PROTOCOL := 23
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -49,6 +49,8 @@ const WATER_EVERY := 6
 ## A combat operation's round (seconds), and its lobby on a server (players gather, then bots fill).
 const OP_TIME := 1200.0
 const OP_LOBBY := 60.0
+## Seconds a lost connection is shown before going back to the menu.
+const DROPPED_BACK := 3.0
 ## Team start points weighed for one respawn.
 const TEAM_SPAWN_TRIES := 24
 ## Each team's size on a dedicated server, bots filling what players leave (on a device, where the
@@ -56,11 +58,13 @@ const TEAM_SPAWN_TRIES := 24
 const SERVER_TEAM_OP := 50
 const SERVER_TEAM := 8
 const SNAPSHOT_EVERY := 2
-## Players farther than FAR_PLAYER metres from a client go to it in every FAR_EVERY-th snapshot only
-## (that one also says who is in the match: BriefState holds no roster); the match's table of
+## Players farther than FAR_PLAYER metres from a client go to it once in FAR_EVERY snapshots, a
+## FAR_EVERY-th of them in each; who is in the match goes in every ROSTER_EVERY-th (BriefState holds
+## no roster, and the far ones are not in every one); the match's table of
 ## teams, scores and the circle in every MATCH_EVERY-th.
 const FAR_PLAYER := 120.0
 const FAR_EVERY := 6
+const ROSTER_EVERY := 30
 const MATCH_EVERY := 5
 const INTERP_DELAY := 0.1
 ## Inputs re-sent in each packet so one lost packet costs nothing.
@@ -580,7 +584,7 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_connection_failed)
-	multiplayer.server_disconnected.connect(func() -> void: _set_status("range.disconnected"))
+	multiplayer.server_disconnected.connect(_on_server_lost)
 	if mode == "client":
 		_start_client()
 	else:
@@ -595,6 +599,16 @@ func _on_connection_failed() -> void:
 		GameState.net_launch["mode"] = "host"
 		GameState.net_launch["official"] = false
 		get_tree().reload_current_scene.call_deferred()
+
+
+## A client's server went away: said, then back to the menu after DROPPED_BACK seconds (it stayed on a
+## grey, empty screen, its HUD asking a closed connection who it was every frame; the owner's phone).
+func _on_server_lost() -> void:
+	_set_status("range.disconnected")
+	if ui_enabled:
+		get_tree().create_timer(DROPPED_BACK).timeout.connect(func() -> void:
+			if is_inside_tree():
+				leave())
 
 
 func is_server_only() -> bool:
@@ -4567,14 +4581,25 @@ func _rpc_shot_fx(shooter: int, origin: Vector3, end: Vector3, surface: int, nor
 ## with 8 players, over the 1.4 KB a packet carries: split, and lost when any piece was.)
 func _send_snapshots() -> void:
 	_snapshots += 1
-	var everyone := _snapshots % FAR_EVERY == 0
+	# The far players a sixth at a time (all at once made 4.6 KB with 100: split in four packets,
+	# lost with any one), and who is in the match in a list of its own now and then.
+	var far_turn := _snapshots % FAR_EVERY
+	var roster := PackedInt32Array()
+	if _snapshots % ROSTER_EVERY == 0:
+		for id in _peers:
+			if (_peers[id] as _Peer).player:
+				roster.append(id)
 	var match_state := _match_state() if _snapshots % MATCH_EVERY == 0 else []
 	var targets := _target_states()
 	var brief := {}
+	var turn := {}
+	var k := 0
 	for id in _peers:
 		var body: NetPlayer = (_peers[id] as _Peer).player
 		if body:
 			brief[id] = BriefState.encode(body)
+			turn[id] = k % FAR_EVERY == far_turn
+			k += 1
 	for peer: int in multiplayer.get_peers():
 		var ps: _Peer = _peers.get(peer)
 		var own: Array = []
@@ -4584,13 +4609,13 @@ func _send_snapshots() -> void:
 			own.append(ps.last_done)
 		var others := PackedByteArray()
 		for id in brief:
-			if id != peer and (everyone or me == null or (_peers[id] as _Peer).player.global_position.distance_to(me.global_position) < FAR_PLAYER):
+			if id != peer and (turn[id] or me == null or (_peers[id] as _Peer).player.global_position.distance_to(me.global_position) < FAR_PLAYER):
 				others.append_array(brief[id])
-		_rpc_snapshot.rpc_id(peer, _tick, own, others, everyone, targets, match_state)
+		_rpc_snapshot.rpc_id(peer, _tick, own, others, roster, targets, match_state)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, everyone: bool, targets: Array, match_state: Array) -> void:
+func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, roster: PackedInt32Array, targets: Array, match_state: Array) -> void:
 	if match_state.size() == 11:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
@@ -4643,9 +4668,9 @@ func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, everyone: boo
 			if not _history.has(id):
 				_history[id] = []
 			_history[id].append([server_time, s])
-	if everyone:
+	if not roster.is_empty():
 		for id in players.keys():
-			if not seen.has(id):
+			if not id in roster:
 				_despawn(id)
 	for i in mini(targets.size(), _targets.size()):
 		_targets[i][1] = targets[i][0]

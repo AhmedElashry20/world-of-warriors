@@ -27,7 +27,7 @@ func _run() -> void:
 	for id in r._peers:
 		if r._peers[id].player:
 			others.append_array(BriefState.encode(r._peers[id].player))
-	print("NETSIZE now, to one client with everyone near: %d bytes, %d of them the others' brief states; the match table %d in every %d-th" % [var_to_bytes([r._tick, states[0], others, true, r._target_states(), []]).size(), others.size(), var_to_bytes(r._match_state()).size(), r.MATCH_EVERY])
+	print("NETSIZE now, to one client with everyone near: %d bytes, %d of them the others' brief states; the match table %d in every %d-th" % [var_to_bytes([r._tick, states[0], others, PackedInt32Array(), r._target_states(), []]).size(), others.size(), var_to_bytes(r._match_state()).size(), r.MATCH_EVERY])
 	var one := var_to_bytes(states[0]).size() if not states.is_empty() else 0
 	var cars := []
 	for vid: int in r.vehicles:
