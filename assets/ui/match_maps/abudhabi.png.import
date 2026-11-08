@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqg8qpo6elc8o"
-path="res://.godot/imported/abudhabi.png-d1b413ce92b96da24ec6950195837269.ctex"
+path.s3tc="res://.godot/imported/abudhabi.png-d1b413ce92b96da24ec6950195837269.s3tc.ctex"
+path.etc2="res://.godot/imported/abudhabi.png-d1b413ce92b96da24ec6950195837269.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/ui/match_maps/abudhabi.png"
-dest_files=["res://.godot/imported/abudhabi.png-d1b413ce92b96da24ec6950195837269.ctex"]
+dest_files=["res://.godot/imported/abudhabi.png-d1b413ce92b96da24ec6950195837269.s3tc.ctex", "res://.godot/imported/abudhabi.png-d1b413ce92b96da24ec6950195837269.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

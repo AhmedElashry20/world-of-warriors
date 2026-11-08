@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bikx37c1tv3ox"
-path="res://.godot/imported/pickup_01_body_grey.png-ff968f40b4bcf3a43480c5cf9357e99b.ctex"
+path.s3tc="res://.godot/imported/pickup_01_body_grey.png-ff968f40b4bcf3a43480c5cf9357e99b.s3tc.ctex"
+path.etc2="res://.godot/imported/pickup_01_body_grey.png-ff968f40b4bcf3a43480c5cf9357e99b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/pickup_01/pickup_01_body_grey.png"
-dest_files=["res://.godot/imported/pickup_01_body_grey.png-ff968f40b4bcf3a43480c5cf9357e99b.ctex"]
+dest_files=["res://.godot/imported/pickup_01_body_grey.png-ff968f40b4bcf3a43480c5cf9357e99b.s3tc.ctex", "res://.godot/imported/pickup_01_body_grey.png-ff968f40b4bcf3a43480c5cf9357e99b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

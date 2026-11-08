@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vnk4b24i652l"
-path="res://.godot/imported/cairo_downtown.png-10b8a5fd0ea66a8e12f8dd3e1eadc84a.ctex"
+path.s3tc="res://.godot/imported/cairo_downtown.png-10b8a5fd0ea66a8e12f8dd3e1eadc84a.s3tc.ctex"
+path.etc2="res://.godot/imported/cairo_downtown.png-10b8a5fd0ea66a8e12f8dd3e1eadc84a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/ui/match_maps/cairo_downtown.png"
-dest_files=["res://.godot/imported/cairo_downtown.png-10b8a5fd0ea66a8e12f8dd3e1eadc84a.ctex"]
+dest_files=["res://.godot/imported/cairo_downtown.png-10b8a5fd0ea66a8e12f8dd3e1eadc84a.s3tc.ctex", "res://.godot/imported/cairo_downtown.png-10b8a5fd0ea66a8e12f8dd3e1eadc84a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

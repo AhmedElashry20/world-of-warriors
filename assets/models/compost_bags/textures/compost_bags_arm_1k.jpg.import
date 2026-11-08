@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgbp2y4m3jd6i"
-path="res://.godot/imported/compost_bags_arm_1k.jpg-4227efb5b1421e7a2011ed296d6b9ec7.ctex"
+path.s3tc="res://.godot/imported/compost_bags_arm_1k.jpg-4227efb5b1421e7a2011ed296d6b9ec7.s3tc.ctex"
+path.etc2="res://.godot/imported/compost_bags_arm_1k.jpg-4227efb5b1421e7a2011ed296d6b9ec7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/compost_bags/textures/compost_bags_arm_1k.jpg"
-dest_files=["res://.godot/imported/compost_bags_arm_1k.jpg-4227efb5b1421e7a2011ed296d6b9ec7.ctex"]
+dest_files=["res://.godot/imported/compost_bags_arm_1k.jpg-4227efb5b1421e7a2011ed296d6b9ec7.s3tc.ctex", "res://.godot/imported/compost_bags_arm_1k.jpg-4227efb5b1421e7a2011ed296d6b9ec7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

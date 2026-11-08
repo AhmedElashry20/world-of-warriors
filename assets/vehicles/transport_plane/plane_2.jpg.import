@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pmyho6i2g2ad"
-path="res://.godot/imported/plane_2.jpg-c7aed14d01d159f95db767c5f108c48e.ctex"
+path.s3tc="res://.godot/imported/plane_2.jpg-c7aed14d01d159f95db767c5f108c48e.s3tc.ctex"
+path.etc2="res://.godot/imported/plane_2.jpg-c7aed14d01d159f95db767c5f108c48e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/transport_plane/plane_2.jpg"
-dest_files=["res://.godot/imported/plane_2.jpg-c7aed14d01d159f95db767c5f108c48e.ctex"]
+dest_files=["res://.godot/imported/plane_2.jpg-c7aed14d01d159f95db767c5f108c48e.s3tc.ctex", "res://.godot/imported/plane_2.jpg-c7aed14d01d159f95db767c5f108c48e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjddd0x1l7371"
-path="res://.godot/imported/planter_pot_clay_diff_1k.jpg-2dcf433a6aabaa82d14e79ecf192c43f.ctex"
+path.s3tc="res://.godot/imported/planter_pot_clay_diff_1k.jpg-2dcf433a6aabaa82d14e79ecf192c43f.s3tc.ctex"
+path.etc2="res://.godot/imported/planter_pot_clay_diff_1k.jpg-2dcf433a6aabaa82d14e79ecf192c43f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/planter_pot_clay/textures/planter_pot_clay_diff_1k.jpg"
-dest_files=["res://.godot/imported/planter_pot_clay_diff_1k.jpg-2dcf433a6aabaa82d14e79ecf192c43f.ctex"]
+dest_files=["res://.godot/imported/planter_pot_clay_diff_1k.jpg-2dcf433a6aabaa82d14e79ecf192c43f.s3tc.ctex", "res://.godot/imported/planter_pot_clay_diff_1k.jpg-2dcf433a6aabaa82d14e79ecf192c43f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

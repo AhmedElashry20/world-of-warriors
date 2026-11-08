@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpgd6elub3tdy"
-path="res://.godot/imported/pickup_01_Wheel_3_orm.png-bd2a08b36a42023bcdfe8e00dd6dd794.ctex"
+path.s3tc="res://.godot/imported/pickup_01_Wheel_3_orm.png-bd2a08b36a42023bcdfe8e00dd6dd794.s3tc.ctex"
+path.etc2="res://.godot/imported/pickup_01_Wheel_3_orm.png-bd2a08b36a42023bcdfe8e00dd6dd794.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4bb5b0fab661cb06585816746f8cf6ac"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vehicles/pickup_01/pickup_01_Wheel_3_orm.png"
-dest_files=["res://.godot/imported/pickup_01_Wheel_3_orm.png-bd2a08b36a42023bcdfe8e00dd6dd794.ctex"]
+dest_files=["res://.godot/imported/pickup_01_Wheel_3_orm.png-bd2a08b36a42023bcdfe8e00dd6dd794.s3tc.ctex", "res://.godot/imported/pickup_01_Wheel_3_orm.png-bd2a08b36a42023bcdfe8e00dd6dd794.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

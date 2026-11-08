@@ -34,6 +34,9 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - [ ] Open bug: first-person arms missing in the live game (the other session's; a launch blocker).
 - [ ] The owner, Nov 8: "the player's movement is not natural, even when he falls to the ground shot" (the other
       session's: SoldierModel's moves, the knocked pose, Ragdoll.fall at death).
+- [ ] Memory: the phone held 2.2 GB in a 100-player match on Baghdad. Vehicles, building models and minimaps now
+      compressed on the GPU (textures 694 -> 521 MB on the Mac); the soldier's and weapons' textures (the other
+      session's) still uncompressed.
 - [ ] Frame rate on the owner's phone (TECNO KJ6), an operation on Abu Dhabi, 4 v 4 played on the phone, his
       settings (graphics 3, render 0.85, no shadows): 12-16 fps, frames of 67 ms (SurfaceFlinger); loading 36 s.
 

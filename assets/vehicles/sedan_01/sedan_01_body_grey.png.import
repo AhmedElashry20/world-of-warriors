@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bykqfjiot3c2s"
-path="res://.godot/imported/sedan_01_body_grey.png-2dba205a4f726fd1f9959d457c6a8b28.ctex"
+path.s3tc="res://.godot/imported/sedan_01_body_grey.png-2dba205a4f726fd1f9959d457c6a8b28.s3tc.ctex"
+path.etc2="res://.godot/imported/sedan_01_body_grey.png-2dba205a4f726fd1f9959d457c6a8b28.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/sedan_01/sedan_01_body_grey.png"
-dest_files=["res://.godot/imported/sedan_01_body_grey.png-2dba205a4f726fd1f9959d457c6a8b28.ctex"]
+dest_files=["res://.godot/imported/sedan_01_body_grey.png-2dba205a4f726fd1f9959d457c6a8b28.s3tc.ctex", "res://.godot/imported/sedan_01_body_grey.png-2dba205a4f726fd1f9959d457c6a8b28.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

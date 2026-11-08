@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3015eoqeiucy"
-path="res://.godot/imported/pickup_01_23.png-88446f6eeeed3706676e430a7a37b347.ctex"
+path.s3tc="res://.godot/imported/pickup_01_23.png-88446f6eeeed3706676e430a7a37b347.s3tc.ctex"
+path.etc2="res://.godot/imported/pickup_01_23.png-88446f6eeeed3706676e430a7a37b347.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1af24597669d63e15e82424c2a3950ed"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vehicles/pickup_01/pickup_01_23.png"
-dest_files=["res://.godot/imported/pickup_01_23.png-88446f6eeeed3706676e430a7a37b347.ctex"]
+dest_files=["res://.godot/imported/pickup_01_23.png-88446f6eeeed3706676e430a7a37b347.s3tc.ctex", "res://.godot/imported/pickup_01_23.png-88446f6eeeed3706676e430a7a37b347.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

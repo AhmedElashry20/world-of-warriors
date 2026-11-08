@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwmmbjsjw0hul"
-path="res://.godot/imported/sedan_01_Body_5_orm.png-454f559d3e7497708c3c8830be28a465.ctex"
+path.s3tc="res://.godot/imported/sedan_01_Body_5_orm.png-454f559d3e7497708c3c8830be28a465.s3tc.ctex"
+path.etc2="res://.godot/imported/sedan_01_Body_5_orm.png-454f559d3e7497708c3c8830be28a465.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2267ad14970091691b96adbb21f6d798"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vehicles/sedan_01/sedan_01_Body_5_orm.png"
-dest_files=["res://.godot/imported/sedan_01_Body_5_orm.png-454f559d3e7497708c3c8830be28a465.ctex"]
+dest_files=["res://.godot/imported/sedan_01_Body_5_orm.png-454f559d3e7497708c3c8830be28a465.s3tc.ctex", "res://.godot/imported/sedan_01_Body_5_orm.png-454f559d3e7497708c3c8830be28a465.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

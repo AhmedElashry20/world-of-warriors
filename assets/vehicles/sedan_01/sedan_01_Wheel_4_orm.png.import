@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kv86b74esb2v"
-path="res://.godot/imported/sedan_01_Wheel_4_orm.png-d58497cf8fa59c6e7704553df582444d.ctex"
+path.s3tc="res://.godot/imported/sedan_01_Wheel_4_orm.png-d58497cf8fa59c6e7704553df582444d.s3tc.ctex"
+path.etc2="res://.godot/imported/sedan_01_Wheel_4_orm.png-d58497cf8fa59c6e7704553df582444d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dd661705506b3c2cfecfd8dafb4de8d5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vehicles/sedan_01/sedan_01_Wheel_4_orm.png"
-dest_files=["res://.godot/imported/sedan_01_Wheel_4_orm.png-d58497cf8fa59c6e7704553df582444d.ctex"]
+dest_files=["res://.godot/imported/sedan_01_Wheel_4_orm.png-d58497cf8fa59c6e7704553df582444d.s3tc.ctex", "res://.godot/imported/sedan_01_Wheel_4_orm.png-d58497cf8fa59c6e7704553df582444d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

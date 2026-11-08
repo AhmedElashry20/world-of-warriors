@@ -9457,3 +9457,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: net `93 checks, 0 failed` twice (once `93 checks, 1 failed`: "B moved further than its body width
   within the view delay (0.23 m)", a timing precondition; 0.35 and 0.38 m in the clean runs); match `36 checks, 0
   failed`; bots `28 checks, 0 failed`; op `61 checks, 0 failed`. Two runs were stopped by the system for low memory.
+
+## 2026-11-08 — Where a match's memory goes; vehicles, building models and minimaps compressed
+
+- `tools/mem_probe.gd` (`--wow-host ... --wow-mem-probe=1`): the engine's memory counters and the biggest textures in
+  use. Baghdad on this Mac: team match: static 172 MB, textures 613 MB, buffers 107 MB; operation (640 m): static
+  216 MB, textures 692 MB, buffers 122 MB, 33,573 multimesh instances (14,148).
+- Images imported "lossless" or "lossy" go to the GPU uncompressed. 103 of them (vehicles, the AC units and other
+  building models, the minimaps) now VRAM-compressed (ETC2 on phones): textures 694 -> 521 MB. Not yet looked at
+  in a picture (the tool's shot came under the loading screen).
+- For the other session (their files): the soldier's (`assets/characters/nimr`, 31 images, about 109 MB), the
+  weapons' (`assets/weapons/rifle_carbine`, `classic`, about 218 MB) and the gear's textures are uncompressed too.
+- The intro loads a frame at a time and lets the last go: not a cause.

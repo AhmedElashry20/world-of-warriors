@@ -258,6 +258,10 @@ func _ready() -> void:
 			var bots: Node = load("res://tools/bot_shot.gd").new()
 			bots.name = "BotShot"
 			add_child.call_deferred(bots)
+		if cli.has("mem-probe"):
+			var mp: Node = load("res://tools/mem_probe.gd").new()
+			mp.name = "MemProbe"
+			add_child.call_deferred(mp)
 		if cli.has("net-size"):
 			var ns: Node = load("res://tools/net_size_probe.gd").new()
 			ns.name = "NetSizeProbe"
