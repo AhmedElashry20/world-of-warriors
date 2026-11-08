@@ -9450,8 +9450,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Now: far players go a sixth at a time in each snapshot (each still 5 times a second), who is in the match in a
   list of ids every 30th (`ROSTER_EVERY`); a client whose server goes comes back to the menu after 3 s
   (`_on_server_lost`). PROTOCOL 23.
-- The online panel's list does not scroll by dragging a finger over its buttons (only its scroll bar): the owner
-  may not have reached the address box. Not fixed (the menu).
+- The online panel's list did not scroll by dragging a finger over its buttons (only its thin bar): the owner
+  may not have reached the address box. Its contents now pass a drag on to the list (`_drags_scroll`, a 14 px
+  dead zone so a tap still presses): on the phone, three drags over the buttons brought the address box up and
+  pressed nothing.
 - Evidence: net `93 checks, 0 failed` twice (once `93 checks, 1 failed`: "B moved further than its body width
   within the view delay (0.23 m)", a timing precondition; 0.35 and 0.38 m in the clean runs); match `36 checks, 0
   failed`; bots `28 checks, 0 failed`; op `61 checks, 0 failed`. Two runs were stopped by the system for low memory.

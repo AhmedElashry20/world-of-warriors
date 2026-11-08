@@ -381,7 +381,20 @@ func _clear() -> VBoxContainer:
 	var box := UIKit.vbox(10)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
+	# A finger dragged over its buttons scrolls it (they kept the drag: on the owner's phone only the
+	# thin bar moved it, and the server address at the bottom could not be reached); a tap that
+	# moves less than the dead zone still presses.
+	scroll.scroll_deadzone = 14
+	_drags_scroll.call_deferred(box)
 	return box
+
+
+func _drags_scroll(root: Control) -> void:
+	if not is_instance_valid(root):
+		return
+	for c: Node in root.find_children("*", "Control", true, false):
+		if not c is LineEdit and (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## The how-to-play pages over the lobby.
