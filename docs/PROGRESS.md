@@ -9505,3 +9505,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   cloud: 4 runs of 4 clean (12.2 m along the 24 m line, 0.1 m off it).
 - Evidence: net `93 checks, 0 failed`; killcam `10 checks, 0 failed`; match `36 checks, 0 failed`; bots `28
   checks, 0 failed` four times.
+
+## 2026-11-09 — Loading: doorways by cells
+
+- Each of thousands of places by the walls (`_clutter`), every canopy post and every air conditioner asked every
+  doorway of the area how far it was. Now the doorways' fronts are kept by 4 m cells (`_door_distance`; the
+  distances that matter, 1.3-3 m, all fall in the 3 x 3 cells round a place).
+- A first try left every cell empty: `(_door_grid[k] as PackedVector2Array).append(...)` appends to a copy (a
+  packed array is a value). The city suite caught it (12 failures: things before doorways, Baghdad 776 things by
+  the walls instead of 694); taken out, added to and put back now. No other such append in the code.
+- Not timed: the Mac was loaded (load average 9, Chrome), its timings not comparable.
+- Evidence: city `364 checks, 0 failed`, Baghdad again "694 things by the walls (347 solid)".

@@ -119,6 +119,9 @@ var _props_grid := {}
 var _wall_segs: Array = []
 ## In front of each open house's doorway: no palm or lamp here.
 var _door_fronts := PackedVector2Array()
+## The same by DOOR_CELL cells (see _door_distance).
+var _door_grid := {}
+const DOOR_CELL := 4.0
 ## How many grass tufts were planted (clients; see _grass).
 var grass_tufts := 0
 ## Where the palms stand (for the tools).
@@ -656,7 +659,14 @@ func _buildings() -> void:
 			var da := poly[door]
 			var db := poly[(door + 1) % poly.size()]
 			var dd := (db - da).normalized()
-			_door_fronts.append((da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2)
+			var front := (da + db) * 0.5 + Vector2(dd.y, -dd.x) * 1.2
+			_door_fronts.append(front)
+			# (Taken out, added to and put back: a packed array is a value, and appending to the one
+			# the dictionary handed out left every cell empty.)
+			var dk := Vector2i(floori(front.x / DOOR_CELL), floori(front.y / DOOR_CELL))
+			var cell: PackedVector2Array = _door_grid.get(dk, PackedVector2Array())
+			cell.append(front)
+			_door_grid[dk] = cell
 		var walled := kind == "fort" and not enter and _walled_fort(st, faces, poly, h)
 		var great := kind == "mosque" and _great_mosque(st, faces, poly)
 		if walled:
@@ -823,10 +833,20 @@ func door_edge(poly: PackedVector2Array) -> int:
 
 
 func _by_a_door(spot: Vector2) -> bool:
-	for f in _door_fronts:
-		if f.distance_to(spot) < 2.4:
-			return true
-	return false
+	return _door_distance(spot) < 2.4
+
+
+## How far the nearest doorway's front is from `p`, up to DOOR_CELL metres (INF beyond). (From
+## the doorways by cells: going through all of them for each of thousands of places by the walls
+## took most of a second of a big area's loading.)
+func _door_distance(p: Vector2) -> float:
+	var best := INF
+	var c := Vector2i(floori(p.x / DOOR_CELL), floori(p.y / DOOR_CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for f: Vector2 in _door_grid.get(c + Vector2i(dx, dz), PackedVector2Array()):
+				best = minf(best, f.distance_to(p))
+	return best
 
 
 ## No footprint in the 1.2 x DOOR_FRONT strip in front of a doorway (sampled every 0.35 m: a corner of a
@@ -1237,10 +1257,7 @@ func _add_house_spots(poly: PackedVector2Array, door: int, stair: Dictionary, fl
 
 ## True when `p` stands in front of an open house's doorway (as near as the city suite allows).
 func _before_a_door(p: Vector2) -> bool:
-	for f in _door_fronts:
-		if f.distance_to(p) < 1.5:
-			return true
-	return false
+	return _door_distance(p) < 1.5
 
 
 ## True when `p` is within `r` metres of a street's centre line (any kind: the bots' ways follow them).
@@ -4786,9 +4803,7 @@ func _clutter() -> void:
 					_add_pick(picks, "exterior_aircon_unit", Transform3D(Basis(Vector3.UP, face), Vector3(at.x + out.x * 0.24, AIRCON_HEIGHT, at.y + out.y * 0.24)), false)
 				if float(hh % 100) / 100.0 >= CLUTTER_SHARE:
 					continue
-				var door := INF
-				for f in _door_fronts:
-					door = minf(door, f.distance_to(front))
+				var door := _door_distance(front)
 				if door < 1.3 or _in_a_car(front, 0.6) or not _room_for_body(front + out * 0.5):
 					continue
 				var set: Array = DOOR_CLUTTER if door < 3.0 else CLUTTER
