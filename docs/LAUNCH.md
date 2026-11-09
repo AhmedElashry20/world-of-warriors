@@ -45,6 +45,10 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
       On my side: others beyond 90 m are not animated on a client (`ANIMATE_FAR`), and beyond 70 m drawn as one
       crowd of plain figures (`FarCrowd`): the 100-player client then ran at 32 fps on this Mac. Still wanted from
       the other session: a lighter near model (the full one within 70 m).
+- [ ] The owner, Nov 9: graphics and movement matter most; "the texture of houses and things is weak". Done on the
+      buildings' side: 2K textures on computers at High+, rain streaks and contact shadows on walls. For the other
+      session (light and sky, `env/`): shade is nearly black at noon (Riyadh, Ultra, `docs/shots/
+      wall_streaks_before_after.png` and the look tool's views): sky and bounce light in shade, as desert towns are.
 - [ ] Memory: the phone held 2.2 GB in a 100-player match on Baghdad. Vehicles, building models and minimaps now
       compressed on the GPU (textures 694 -> 521 MB on the Mac); the soldier's and weapons' textures (the other
       session's) still uncompressed.

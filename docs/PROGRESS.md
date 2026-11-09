@@ -9535,7 +9535,11 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   that had only 1k fetched from Poly Haven (CC0, `docs/ASSETS.md`), GPU-compressed (normal maps two-channel).
 - Found on the way: this Mac's game ran at Low (graphics 0, automatic lowering on, its frame rate low): drawn at
   75% with 1k textures, which the owner saw. Not changed (his setting).
-- A wall shader with rain streaks under the ledges and a contact shadow at the walls' feet is written but kept out
-  until it can be seen: the Mac drew no frames (display off) when tried.
-- Not yet pictured either (same reason). Evidence: unit tests below.
+- Walls (`building.gdshader`): streaks under each floor's ledge where rain washed the dust down, here and there along
+  the wall (the seamless noise), and a contact shadow in the last half metre; neither on the inside of open houses.
+  Two bugs found by painting the terms red: a smoothstep with its edges reversed (undefined in GLSL: nothing
+  drawn), and the streaks' pattern taken from the plaster's own green (below the threshold on brown walls).
+  `docs/shots/wall_streaks_before_after.png` (Riyadh at noon, Ultra): subtle at street distance.
+- The look tool's before/after at Ultra (`--wow-look-shots`): Riyadh hardly changes with 2k (its plaster was 2k
+  already); what shows most is the light, the shade very dark (the other session's: `env/`).
 - The phone copy of hessian_230's AO (1k, from the 2k) made, as the mobile test asks of every 2k file. Unit `265 tests, 0 failed assertions`.

@@ -33,6 +33,15 @@ uniform vec3 grime_color : source_color = vec3(0.62, 0.5, 0.38);
 // Inside open houses (vertex alpha 0): light bounced in from the sunlit street and floor, which
 // the renderer does not trace, added as a share of the wall's own colour.
 uniform float bounce = 0.45;
+// Streaks run down the walls from each floor's sills and the roof's edge, where rain washed the
+// dust off the ledges (old Arab towns' walls are striped so): how dark, how far down they run in
+// a floor of `floor_height` metres, and how thin.
+uniform float streaks = 0.38;
+uniform float floor_height = 3.4;
+uniform float streak_run = 1.7;
+uniform float streak_width = 0.55;
+// The wall's foot darker still where it meets the ground (light from the sky reaches it less).
+uniform float contact = 0.35;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -80,10 +89,27 @@ void fragment() {
 	col = mix(col, texture(brick_tex, buv).rgb * tint.rgb * COLOR.rgb * 0.88, bare);
 	col *= 1.0 - rim * 0.22;
 
+	// Streaks from the ledge above, in each floor: thin, uneven runs (the wall texture's own green
+	// channel stretched down the wall), darkest under the ledge, fading as they run, and only here
+	// and there along it (the slow noise).
+	float along = (abs(world_normal.x) > abs(world_normal.z)) ? world_pos.z : world_pos.x;
+	// (From the seamless noise, centred on a half whatever the wall: the wall texture's own green was
+	// below the threshold on brown plaster, and no streak showed.)
+	float runs = texture(wear_tex, vec2(along / streak_width, world_pos.y * 0.05) * 0.37).r;
+	runs = smoothstep(0.5, 0.72, runs);
+	// How far below the next ledge up this point is (metres): darkest just under it.
+	float under = (1.0 - fract((world_pos.y - 0.9) / floor_height)) * floor_height;
+	float below_ledge = 1.0 - smoothstep(0.0, streak_run, under);
+	float where = smoothstep(0.2, 0.5, texture(wear_tex, vec2(along, floor((world_pos.y - 0.9) / floor_height) * 3.7) / wear_metres).r);
+	float streak = runs * below_ledge * where * wall * step(ground_y + 0.6, world_pos.y) * COLOR.a;
+	col *= 1.0 - streak * streaks;
+
 	// Dust and grime at the foot of the walls, uneven, fading upwards.
 	float reach = grime_height * (0.6 + 0.8 * noise);
 	float base = (1.0 - smoothstep(0.0, reach, world_pos.y - ground_y)) * wall;
 	col = mix(col, col * grime_color * 1.1, base * 0.9);
+	// And a soft contact shadow in the last half metre.
+	col *= 1.0 - (1.0 - smoothstep(0.0, 0.5, world_pos.y)) * contact * wall * COLOR.a;
 
 	// Sand settled on faces looking up, in patches.
 	float up = smoothstep(0.75, 0.95, world_normal.y);
