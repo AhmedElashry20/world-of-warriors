@@ -9469,3 +9469,20 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - For the other session (their files): the soldier's (`assets/characters/nimr`, 31 images, about 109 MB), the
   weapons' (`assets/weapons/rifle_carbine`, `classic`, about 218 MB) and the gear's textures are uncompressed too.
 - The intro loads a frame at a time and lets the last go: not a cause.
+
+## 2026-11-09 — What holds 100 players back on a client: the other players' models
+
+- The owner chose 100 players from day one, launch later if needed (`docs/LAUNCH.md`).
+- On a client, other players farther than 90 m from the camera are not animated (`ANIMATE_FAR`: their node's
+  processing off; still moved to where they are). `--wow-others-still` / `--wow-others-hidden` for measuring.
+- `tools/client_cost_probe.gd` (`--wow-client-cost=1`): a client's own timers (snapshots, interpolation, the
+  tick), 20 s once on the ground. Headless at 100 players: interpolation 140 ms a second, the tick 116, snapshots 13.
+- A windowed client of a 100-player team match on Baghdad (display kept awake with `caffeinate -d -u`): with the
+  others hidden 33 fps, 344 draw calls; with them shown it did not reach its measurement in 220 s. The blocker is
+  the soldier model (the other session's): a cheap far model is asked for in `docs/LAUNCH.md`.
+- `tools/mem_probe.gd` counts mesh and multimesh nodes by kind: Baghdad's operation 3,112 multimeshes under the
+  map (grass, cushions, clutter by 20 m cells), 556 mesh chunks.
+- The cost probe waits, on a client, for the city drawn and the player on the ground. Two "switch a group off"
+  probes were dropped: `set_process(false)` leaves the engine's own work running, and the match changes under them.
+- Evidence: net `93 checks, 0 failed`; match `36 checks, 0 failed`; bots `28 checks, 0 failed`; killcam `10 checks,
+  0 failed`.

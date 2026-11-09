@@ -34,6 +34,22 @@ func _run() -> void:
 		r.map_name + " " + r.match_mode, mb.call(Performance.get_monitor(Performance.MEMORY_STATIC)), mb.call(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)),
 		mb.call(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)), mb.call(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), meshes, tris / 1000, multi, instances])
+	# Mesh and multimesh nodes by kind (the mesh's own name, else its class), most first.
+	var kinds := {}
+	for n: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var key := ""
+		if n is MultiMeshInstance3D:
+			var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh
+			key = "multi " + (mm.mesh.resource_name if mm and mm.mesh and mm.mesh.resource_name != "" else (mm.mesh.get_class() if mm and mm.mesh else "?")) + " under " + String(n.get_parent().name).left(18)
+		elif n is MeshInstance3D:
+			var me: Mesh = (n as MeshInstance3D).mesh
+			key = "mesh " + (me.resource_name if me and me.resource_name != "" else (me.get_class() if me else "?")) + " under " + String(n.get_parent().name).left(18)
+		else:
+			continue
+		kinds[key] = int(kinds.get(key, 0)) + 1
+	var krows: Array = kinds.keys()
+	krows.sort_custom(func(x: String, y: String) -> bool: return kinds[x] > kinds[y])
+	print("MEM nodes by kind: %s" % ", ".join(krows.slice(0, 20).map(func(k: String) -> String: return "%s x%d" % [k, kinds[k]])))
 	# The textures the scene's materials and pictures hold, biggest first (width x height x 4, the mipmaps
 	# a third more; compressed ones are smaller: this ranks them).
 	var seen := {}

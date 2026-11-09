@@ -37,6 +37,12 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - [ ] Open bug: first-person arms missing in the live game (the other session's; a launch blocker).
 - [ ] The owner, Nov 8: "the player's movement is not natural, even when he falls to the ground shot" (the other
       session's: SoldierModel's moves, the knocked pose, Ragdoll.fall at death).
+- [ ] **100 players on a phone: the other players' models are the blocker** (the other session's: SoldierModel,
+      NetPlayer's drawing). A client of a 100-player team match on this Mac (Baghdad, `--wow-client-cost=1`):
+      with the 99 others hidden (`--wow-others-hidden`) 33 fps and 344 draw calls, the city drawn; with them shown,
+      the client did not reach its measurement in 220 s. Needed: a far model (a few hundred triangles, no
+      skeleton or a frozen pose) beyond some 40-60 m, the full one only near, as PUBG's; no RigCopy for the far.
+      On my side: others beyond 90 m are not animated on a client (`ANIMATE_FAR`).
 - [ ] Memory: the phone held 2.2 GB in a 100-player match on Baghdad. Vehicles, building models and minimaps now
       compressed on the GPU (textures 694 -> 521 MB on the Mac); the soldier's and weapons' textures (the other
       session's) still uncompressed.

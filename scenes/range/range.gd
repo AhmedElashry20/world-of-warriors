@@ -64,6 +64,8 @@ const SNAPSHOT_EVERY := 2
 ## teams, scores and the circle in every MATCH_EVERY-th.
 const FAR_PLAYER := 120.0
 const FAR_EVERY := 6
+## On a client, other players farther than this from the camera are not animated (metres).
+const ANIMATE_FAR := 90.0
 const ROSTER_EVERY := 30
 const MATCH_EVERY := 5
 const INTERP_DELAY := 0.1
@@ -4616,6 +4618,12 @@ func _send_snapshots() -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, roster: PackedInt32Array, targets: Array, match_state: Array) -> void:
+	var t4 := Time.get_ticks_usec()
+	_take_snapshot(tick, own, others, roster, targets, match_state)
+	cost["client: snapshots"] = int(cost.get("client: snapshots", 0)) + Time.get_ticks_usec() - t4
+
+
+func _take_snapshot(tick: int, own: Array, others: PackedByteArray, roster: PackedInt32Array, targets: Array, match_state: Array) -> void:
 	if match_state.size() == 11:
 		if tdm == null:
 			tdm = TdmMatch.new(load(MATCH_RULES))
@@ -4868,6 +4876,11 @@ func _interpolate_remotes(dt: float) -> void:
 		_render_time = target
 	else:
 		_render_time = lerpf(_render_time, target, 1.0 - exp(-2.0 * dt))
+	# Far from the camera, another player's model stands still (its animation, the engine's and its
+	# scripts'): with 99 others, animating every one every frame was most of a phone's frame. It is
+	# still moved to where they are.
+	var cam := get_viewport().get_camera_3d()
+	var eye: Vector3 = cam.global_position if cam else Vector3.INF
 	for id in _history:
 		var h: Array = _history[id]
 		while h.size() > 2 and h[1][0] <= _render_time:
@@ -4875,6 +4888,14 @@ func _interpolate_remotes(dt: float) -> void:
 		var p: NetPlayer = players.get(id)
 		if p == null or h.is_empty():
 			continue
+		var still := eye != Vector3.INF and p.global_position.distance_squared_to(eye) > ANIMATE_FAR * ANIMATE_FAR
+		# (--wow-others-still / --wow-others-hidden: for measuring what the others cost a client.)
+		still = still or GameState.cli.has("others-still") or GameState.cli.has("others-hidden")
+		var want := Node.PROCESS_MODE_DISABLED if still else Node.PROCESS_MODE_INHERIT
+		if p.process_mode != want:
+			p.process_mode = want
+		if GameState.cli.has("others-hidden") and p.visible:
+			p.visible = false
 		var a: Array = h[0]
 		var b: Array = h[1] if h.size() > 1 else a
 		var t := 0.0 if b[0] == a[0] else clampf((_render_time - a[0]) / (b[0] - a[0]), 0.0, 1.0)
@@ -4920,8 +4941,13 @@ func _physics_process(_dt: float) -> void:
 		_uav_sweep(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
+		var t1 := Time.get_ticks_usec()
 		_client_tick(_tick_dt())
+		cost["client: tick"] = int(cost.get("client: tick", 0)) + Time.get_ticks_usec() - t1
+	var t2 := Time.get_ticks_usec()
 	_step_grenades(_tick_dt())
+	cost["client: grenades"] = int(cost.get("client: grenades", 0)) + Time.get_ticks_usec() - t2
+	cost["client: physics ticks"] = int(cost.get("client: physics ticks", 0)) + 1
 
 
 ## The magazine's sounds as the reload goes (ReloadAnim, the same steps the first-person view
@@ -4974,7 +5000,10 @@ func _process(dt: float) -> void:
 			_pickups_look = 0.3
 			_draw_near_pickups()
 	if _online() and not multiplayer.is_server():
+		var t3 := Time.get_ticks_usec()
 		_interpolate_remotes(dt)
+		cost["client: interpolate"] = int(cost.get("client: interpolate", 0)) + Time.get_ticks_usec() - t3
+		cost["client: frames"] = int(cost.get("client: frames", 0)) + 1
 	_show_plane()
 	if local_player:
 		local_player.ride_anchor = plane_position() if local_player.in_plane and not plane.is_empty() else Vector3.INF

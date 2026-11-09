@@ -16,6 +16,12 @@ func _run() -> void:
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
 	await get_tree().create_timer(float(GameState.cli.get("cost-after", 20.0))).timeout
+	# (A client: the city drawn and the player on the ground and alive, so runs measure the same thing.)
+	if r.get("mode") == "client":
+		while (r.map and r.map.get("facades_pending")) or r.local_player == null or not r.local_player.alive \
+				or r.local_player.in_plane or r.local_player.chute or r.local_player.freefall:
+			await get_tree().process_frame
+		await get_tree().create_timer(5.0).timeout
 	r.cost.clear()
 	RigCopy.spent_usec = 0
 	RigCopy.copies = 0
