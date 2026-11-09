@@ -1012,11 +1012,12 @@ func _run_bots(dt: float) -> void:
 		# players were 13.7 fps on the owner's phone, 21.0 with the whole world stepped half as often.
 		# Moving every other tick too walked them more clumsily: the landmark test's bots fell short.)
 		var far := _far_from(brain.body.global_position, humans)
-		var every := BOT_MOVES_FAR if far else BOT_MOVES
+		var aloft := brain.body.freefall or brain.body.chute or brain.body.in_plane
+		var every := (BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES
 		if (_tick + id) % every != 0:
 			continue
 		var step := dt * every
-		if (_tick + id) % (BOT_THINKS_FAR if far else BOT_THINKS) != 0 and _bot_last.has(id) and brain.body.alive:
+		if (_tick + id) % ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS) != 0 and _bot_last.has(id) and brain.body.alive:
 			var again := _bot_last[id] as NetInput
 			var kept := NetInput.new()
 			kept.move = again.move
@@ -1121,7 +1122,7 @@ func _run_bots(dt: float) -> void:
 		var t_think := Time.get_ticks_usec()
 		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
 		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
-		var thought := dt * (BOT_THINKS_FAR if far else BOT_THINKS)
+		var thought := dt * ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
 		var f := brain.think(thought, _bot_enemies(id), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		if brain.report_due():
@@ -1413,6 +1414,10 @@ const BOT_MOVES := 1
 const BOT_MOVES_FAR := 3
 const BOT_THINKS := 2
 const BOT_THINKS_FAR := 6
+## ... and far but in the air (out of the plane, falling, under the parachute): 3 and 6 there left
+## seven of eight still coming down after 70 s over Riyadh.
+const BOT_MOVES_FAR_AIR := 2
+const BOT_THINKS_FAR_AIR := 4
 ## Each bot's last decision (its input), kept between its thinking ticks.
 var _bot_last := {}
 ## --wow-cost-probe: microseconds spent in each part of the server's tick, summed (cost_probe.gd).

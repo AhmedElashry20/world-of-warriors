@@ -128,6 +128,8 @@ const CAR_GRID := 8.0
 const DOOR_CELL := 4.0
 ## How many grass tufts were planted (clients; see _grass).
 var grass_tufts := 0
+var _grass_task := -1
+var _grass_job: Array[Transform3D] = []
 ## Where the palms stand (for the tools).
 var palm_spots := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
@@ -219,6 +221,12 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_ground")
 	_buildings()
 	_build_lap("_buildings")
+	# The grass worked out beside the rest (it reads the buildings and doorways, all known now; the
+	# buildings' index made here first, on this thread).
+	if not server_only:
+		_near(Vector2.ZERO)
+		var density := _grass_density()
+		_grass_task = WorkerThreadPool.add_task(func() -> void: _grass_job = _grass_points(density), true, "grass")
 	if not server_only:
 		_furniture_meshes()
 		_build_lap("_furniture_meshes")
@@ -248,7 +256,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	_shop_signs()
 	_build_lap("_shop_signs")
 	if not server_only:
-		_grass()
+		WorkerThreadPool.wait_for_task_completion(_grass_task)
+		_grass_draw(_grass_job)
 		_build_lap("_grass")
 	_bounds()
 	_build_lap("_bounds")
@@ -3850,13 +3859,25 @@ func _street_props() -> void:
 ## old paved cities. Seen only (no collision: it hides nobody from the server), so clients only;
 ## fewer tufts on lower graphics settings. Returns where they stand.
 func _grass() -> Array[Transform3D]:
-	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35}.get(String(data.get("style", "")), 0.4) as float
+	var xforms := _grass_points(_grass_density())
+	_grass_draw(xforms)
+	return xforms
+
+
+## How thick the grass grows at this graphics level (0: none).
+func _grass_density() -> float:
 	# (The Settings autoload looked up when built, not named: a test that names CityMap compiles
 	# this script before the autoloads exist, and the name broke the whole script there.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
-	var density := [0.35, 0.65, 1.0, 1.0][clampi(int(settings.graphics) if settings else 1, 0, 3)] as float
 	if settings and "grass" in settings.perf_off:
-		density = 0.0
+		return 0.0
+	return [0.35, 0.65, 1.0, 1.0][clampi(int(settings.graphics) if settings else 1, 0, 3)] as float
+
+
+## Where the tufts stand. Reads the map only (no nodes): build runs it on a worker thread while the
+## rest of the district is built (a second and more of a big area's loading, on its own).
+func _grass_points(density: float) -> Array[Transform3D]:
+	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35}.get(String(data.get("style", "")), 0.4) as float
 	# Street segments by 10 m cell, to test a point against the near ones only.
 	var cells := {}
 	for s: Dictionary in data["streets"]:
@@ -3903,7 +3924,12 @@ func _grass() -> Array[Transform3D]:
 		var sc := rng.randf_range(1.0, 1.9)
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.5), sc))
 		xforms.append(Transform3D(b, Vector3(p.x, -0.02, p.y)))
+	return xforms
+
+
+func _grass_draw(xforms: Array[Transform3D]) -> void:
 	grass_tufts = xforms.size()
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	var tuft := MapKit._tuft_mesh(hash(city) & 0xff)
 	# Darker and greener than the straw texture alone, to read against pale sand and stone; the
 	# older, greener Damascus a little more so.
@@ -3914,7 +3940,6 @@ func _grass() -> Array[Transform3D]:
 	# player could be hidden).
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	_instances(tuft, xforms, GRASS_FAR[level], false, 0.35, [], GRASS_CELL)
-	return xforms
 
 
 ## The name of the place at `p`, as the phone shooters name it under the minimap: a named

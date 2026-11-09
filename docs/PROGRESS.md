@@ -9519,3 +9519,11 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - The parked cars by 8 m cells too (`_in_a_car`, made again when more are parked): every car (up to 474 in
   Al-Hamra) was asked for each of thousands of places tried. City `364 checks, 0 failed`, every count of things by
   the walls and of parked cars as before.
+- Grass worked out on a worker thread while the rest of the district is built (`_grass_points`, after the
+  buildings; the buildings' index made first on the main thread; the scene touched only on it): a client's build
+  of Dubai's operation area 2.5 s on this Mac (4.9 s in the first measure today, under other load). City `364
+  checks, 0 failed` (grass in the open in every city).
+- Fixed, from the 100-player work: far bots moving every 3 ticks and thinking every 6 left seven of eight still
+  coming down after 70 s over Riyadh (op suite, twice). In the air (plane, free fall, parachute) far bots keep 2 and
+  4 (`BOT_MOVES_FAR_AIR`, `BOT_THINKS_FAR_AIR`). Op on Riyadh `62 checks, 0 failed`; op `61 checks, 0 failed`; bots
+  `28 checks, 0 failed`; match on Baghdad `31 checks, 0 failed`.
