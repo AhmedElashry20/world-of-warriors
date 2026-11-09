@@ -1,4 +1,7 @@
-# Launch checklist (goal: Wednesday 2026-11-11, App Store and Google Play)
+# Launch checklist (App Store and Google Play)
+
+The owner, 2026-11-08: 100 players a match from day one, the launch later than Wednesday 2026-11-11 if that is
+what it takes (his phone: about 25 fps at Medium with 8 players; out of a 100-player match at 2.2 GB).
 
 Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; nothing here creates an account.
 
