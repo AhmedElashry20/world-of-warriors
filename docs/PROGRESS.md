@@ -9543,3 +9543,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - The look tool's before/after at Ultra (`--wow-look-shots`): Riyadh hardly changes with 2k (its plaster was 2k
   already); what shows most is the light, the shade very dark (the other session's: `env/`).
 - The phone copy of hessian_230's AO (1k, from the 2k) made, as the mobile test asks of every 2k file. Unit `265 tests, 0 failed assertions`.
+- Windows dressed (`_window_dress`): in the old styles two windows of three shut with wooden shutters (two leaves
+  of planks, three joins and a rail each; weathered wood, dark green or turquoise, window by window), the rest and
+  modern towers' glazed with a cross of mullions; a lit window at night stays glass. Every window had been a
+  black hole. `docs/shots/windows_shutters_noon.png`, `docs/shots/riyadh_back_noon_shutters.png`.
+- The streaks first read as a bar code (a row of thin, even dashes under each ledge, seen on a shaded wall): now
+  each its own length, fewer, three times wider (1.6 m) and lighter (0.3): soft stains.
+- Evidence: city `364 checks, 0 failed`.

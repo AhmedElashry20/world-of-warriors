@@ -36,10 +36,10 @@ uniform float bounce = 0.45;
 // Streaks run down the walls from each floor's sills and the roof's edge, where rain washed the
 // dust off the ledges (old Arab towns' walls are striped so): how dark, how far down they run in
 // a floor of `floor_height` metres, and how thin.
-uniform float streaks = 0.38;
+uniform float streaks = 0.3;
 uniform float floor_height = 3.4;
 uniform float streak_run = 1.7;
-uniform float streak_width = 0.55;
+uniform float streak_width = 1.6;
 // The wall's foot darker still where it meets the ground (light from the sky reaches it less).
 uniform float contact = 0.35;
 
@@ -96,10 +96,13 @@ void fragment() {
 	// (From the seamless noise, centred on a half whatever the wall: the wall texture's own green was
 	// below the threshold on brown plaster, and no streak showed.)
 	float runs = texture(wear_tex, vec2(along / streak_width, world_pos.y * 0.05) * 0.37).r;
-	runs = smoothstep(0.5, 0.72, runs);
+	runs = smoothstep(0.6, 0.78, runs);
+	// Each streak its own length (a second look at the noise along the wall): all the same length,
+	// they read as a row of dashes under every ledge, like a bar code.
+	float length_here = streak_run * (0.25 + 1.1 * texture(wear_tex, vec2(along / streak_width * 0.37 + 0.43, 0.17)).r);
 	// How far below the next ledge up this point is (metres): darkest just under it.
 	float under = (1.0 - fract((world_pos.y - 0.9) / floor_height)) * floor_height;
-	float below_ledge = 1.0 - smoothstep(0.0, streak_run, under);
+	float below_ledge = 1.0 - smoothstep(0.0, length_here, under);
 	float where = smoothstep(0.2, 0.5, texture(wear_tex, vec2(along, floor((world_pos.y - 0.9) / floor_height) * 3.7) / wear_metres).r);
 	float streak = runs * below_ledge * where * wall * step(ground_y + 0.6, world_pos.y) * COLOR.a;
 	col *= 1.0 - streak * streaks;

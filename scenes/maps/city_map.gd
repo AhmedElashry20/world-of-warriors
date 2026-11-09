@@ -2028,6 +2028,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				else:
 					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
+				_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
 				# Balconies: a slab out under the window with a low wall round it, on upper floors of
 				# the newer quarters (Cairo's, Amman's and Damascus's flats; Gulf towers fewer).
 				if f >= 1 and style in BALCONY_SHARE and posmod(wh / 13, BALCONY_SHARE[style]) == 0 and floor_h >= 2.8:
@@ -2898,6 +2899,36 @@ func _wood_door(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, width
 ## reads as set into the wall and the sun leaves a shadow in it (the owner: the windows were flat
 ## squares painted on the walls; he asked for recessed ones).
 const WINDOW_DEPTH := 0.16
+## Old towns' windows mostly shut with wooden shutters (two leaves of planks), the rest glazed with a
+## cross of mullions (the owner, Nov 9: houses' texture weak; every window was a black hole): the
+## styles that have them, the share shut, and the shutters' paints (weathered wood, dark green,
+## turquoise).
+const SHUTTER_STYLES := ["najdi", "hijazi", "damascene", "cairene", "gulf", "baghdadi"]
+const SHUTTER_SHARE := 2
+const SHUTTER_COLOURS := [Color(0.36, 0.25, 0.15), Color(0.3, 0.21, 0.13), Color(0.18, 0.3, 0.22), Color(0.17, 0.36, 0.38)]
+
+
+## What is in a window: shut wooden shutters on SHUTTER_SHARE of three in the old styles (not a lit
+## one), else mullions across the glass. Just in front of the glass, inside the frame.
+func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String, wh: int, lit_here: bool) -> void:
+	if st == null:
+		return
+	var face := at + out * 0.05
+	if style in SHUTTER_STYLES and not lit_here and posmod(wh / 7, 3) < SHUTTER_SHARE:
+		var paint: Color = SHUTTER_COLOURS[posmod(wh / 31, SHUTTER_COLOURS.size())]
+		var leaf := width * 0.5
+		for side: float in [-1.0, 1.0]:
+			var c := face + dir * side * leaf * 0.5
+			_opening_at(st, c, dir, out, leaf - 0.02, y0 + 0.01, height - 0.02, paint)
+			# Planks: three darker joins down each leaf, and a rail across its middle.
+			for k in 3:
+				var x := (float(k) + 1.0) / 4.0 - 0.5
+				_opening_at(st, c + dir * x * leaf + out * 0.005, dir, out, 0.015, y0 + 0.02, height - 0.04, paint.darkened(0.35))
+			_opening_at(st, c + out * 0.006, dir, out, leaf - 0.06, y0 + height * 0.5 - 0.03, 0.06, paint.darkened(0.15))
+		return
+	var bar := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.3, 0.2, 0.12)
+	_opening_at(st, face, dir, out, 0.04, y0, height, bar)
+	_opening_at(st, face, dir, out, width, y0 + height * 0.62, 0.04, bar)
 func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String) -> void:
 	var col := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.32, 0.21, 0.12)
 	# The inside of the surround a little darker than its face (in its own shade).
