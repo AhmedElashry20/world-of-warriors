@@ -269,10 +269,17 @@ func _run() -> void:
 	brain.body.loadout.heal_left = 0.0
 	brain.body.loadout.smokes = 1
 	brain.body.loadout.bandages = 2
+	# (The player alive and held where they stand: killed in the DMR check, they respawned at a
+	# spawn point 55 m off in the middle of this one, every other run, and the line was measured to there.)
+	if not me.alive:
+		me.respawn(ground.call(-50.0, 53.0))
+	var me_at: Vector3 = ground.call(-50.0, 53.0)
 	var keep2 := func() -> void:
 		me.hp = me.MAX_HP
+		me.global_position = me_at
+		me.velocity = Vector3.ZERO
 	physics_frame.connect(keep2)
-	me.global_position = ground.call(-50.0, 53.0)
+	me.global_position = me_at
 	brain.body.global_position = ground.call(-50.0, 29.0)
 	var hold := func() -> void:
 		if brain.body.loadout.heal_left <= 0.0:
@@ -290,17 +297,29 @@ func _run() -> void:
 	brain._visible = true
 	brain._out_of_sight = 0.0
 	var thrower := [Vector3.INF]
+	# (A new smoke and its own cloud: one thrown earlier in the run, still about, was taken for this
+	# one, and its cloud measured, three times with the same numbers: -2.4 m along a 54.8 m line.)
+	var old_grenades: Array = _server._grenades.keys()
+	var old_smokes: int = _server.smokes.size()
+	# (Held where it stands until it throws, as in the DMR check: in one run of three it ran 30 m to
+	# cover first and threw from there; this checks the throw, not the way to cover.)
+	var smoke_from: Vector3 = brain.body.global_position
+	var hold_spot := func() -> void:
+		brain.body.global_position = smoke_from
+		brain.body.velocity = Vector3.ZERO
+	physics_frame.connect(hold_spot)
 	var smoked := await _wait_until(func() -> bool:
 		for gid in _server._grenades:
-			if _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["smoke"]:
+			if not gid in old_grenades and _server._grenades[gid]["owner"] == -1 and _server._grenades[gid]["smoke"]:
 				thrower[0] = brain.body.global_position
 				return true
 		return false, 6.0)
+	physics_frame.disconnect(hold_spot)
 	check(smoked, "a hurt bot in a fight throws a smoke (state %d)" % brain.state)
-	var cloud := await _wait_until(func() -> bool: return not _server.smokes.is_empty(), 4.0)
+	var cloud := await _wait_until(func() -> bool: return _server.smokes.size() > old_smokes, 4.0)
 	# Between them: nearer the bot (where it threw from) than the player, and near the line
 	# between the two.
-	var puff: Vector3 = _server.smokes[0][0] if cloud else Vector3.INF
+	var puff: Vector3 = _server.smokes.back()[0] if cloud else Vector3.INF
 	var from_bot := Vector2(puff.x - thrower[0].x, puff.z - thrower[0].z)
 	var line := Vector2(me.global_position.x - thrower[0].x, me.global_position.z - thrower[0].z)
 	var along := from_bot.dot(line.normalized()) if cloud else INF

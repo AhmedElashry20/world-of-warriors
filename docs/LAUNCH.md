@@ -42,7 +42,9 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
       with the 99 others hidden (`--wow-others-hidden`) 33 fps and 344 draw calls, the city drawn; with them shown,
       the client did not reach its measurement in 220 s. Needed: a far model (a few hundred triangles, no
       skeleton or a frozen pose) beyond some 40-60 m, the full one only near, as PUBG's; no RigCopy for the far.
-      On my side: others beyond 90 m are not animated on a client (`ANIMATE_FAR`).
+      On my side: others beyond 90 m are not animated on a client (`ANIMATE_FAR`), and beyond 70 m drawn as one
+      crowd of plain figures (`FarCrowd`): the 100-player client then ran at 32 fps on this Mac. Still wanted from
+      the other session: a lighter near model (the full one within 70 m).
 - [ ] Memory: the phone held 2.2 GB in a 100-player match on Baghdad. Vehicles, building models and minimaps now
       compressed on the GPU (textures 694 -> 521 MB on the Mac); the soldier's and weapons' textures (the other
       session's) still uncompressed.

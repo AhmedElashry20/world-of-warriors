@@ -9489,3 +9489,18 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Far players (beyond `ANIMATE_FAR`) moved every third frame on a client, a third of them each frame
   (`FAR_MOVE_EVERY`): interpolation 140 -> 86 ms a second at 100 players (headless). Net `93 checks, 0 failed`,
   killcam `10 checks, 0 failed`.
+
+## 2026-11-09 — Far players as one crowd; the bots' smoke check explained
+
+- `FarCrowd` (`scenes/range/far_crowd.gd`): on a client, other players beyond `DETAIL_FAR` (70 m) from the camera
+  have their own models hidden and are drawn as plain soldier figures (helmet, vest, arms with a rifle, legs; about
+  200 triangles), standing, crouched or lying, in their team's colour, all in one MultiMesh. Hits stay the
+  server's. A client of a 100-player team match on Baghdad (this Mac, windowed): 32 fps, 588 draw calls with all
+  99 others visible; before, it did not reach its measurement in 220 s. Not yet seen in a picture (the Mac's
+  display was off), nor on the phone (disconnected).
+- The bots' smoke check (failing about one run in three with the same numbers, "-2.4 m towards the player (of
+  54.8), 12.0 m off the line"): the player, killed in the DMR check, respawned 55 m off in the middle of it. The
+  check now keeps the player alive and in place, holds the bot until it throws, and measures its own new smoke and
+  cloud: 4 runs of 4 clean (12.2 m along the 24 m line, 0.1 m off it).
+- Evidence: net `93 checks, 0 failed`; killcam `10 checks, 0 failed`; match `36 checks, 0 failed`; bots `28
+  checks, 0 failed` four times.

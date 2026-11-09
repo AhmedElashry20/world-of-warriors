@@ -24,4 +24,11 @@ func _run() -> void:
 			parts.append("%s %.1f ms/s" % [k, float(r.cost[k]) / 1000.0 / secs])
 	parts.append("frames a second %.1f, draw calls %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	print("CLIENT %d players over %.0f s: %d frames, %d physics ticks; %s" % [r.players.size(), secs, int(r.cost.get("client: frames", 0)), int(r.cost.get("client: physics ticks", 0)), ", ".join(parts)])
+	# (--wow-client-shot=<file.png>: the view at the end.)
+	if GameState.cli.has("client-shot"):
+		for i in 3:
+			await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		var err := img.save_png(String(GameState.cli["client-shot"])) if img else ERR_INVALID_DATA
+		print("CLIENT shot %s: %s" % [GameState.cli["client-shot"], error_string(err)])
 	get_tree().quit()

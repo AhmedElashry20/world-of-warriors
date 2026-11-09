@@ -64,6 +64,9 @@ const SNAPSHOT_EVERY := 2
 ## teams, scores and the circle in every MATCH_EVERY-th.
 const FAR_PLAYER := 120.0
 const FAR_EVERY := 6
+## On a client, other players farther than DETAIL_FAR from the camera are drawn as FarCrowd's plain
+## figures, their own models hidden.
+const DETAIL_FAR := 70.0
 ## On a client, other players farther than this from the camera are not animated (metres).
 const ANIMATE_FAR := 90.0
 const FAR_MOVE_EVERY := 3
@@ -389,6 +392,8 @@ var _next_seq := 1
 var _pending: Array[NetInput] = []
 ## Latest server state for our own body, waiting for the next physics tick.
 var _own_state: Array = []
+## Client: the far players' figures (FarCrowd).
+var _crowd: FarCrowd
 ## Ids of the things on the ground with a model, and the time to the next look round.
 var _pickups_drawn := {}
 var _pickups_look := 0.0
@@ -2872,6 +2877,30 @@ func _rpc_pick(pid: Variant) -> void:
 
 ## Server: once the map is up, a car near each team's start (on a street point clear of the
 ## spawns, along the street) or, on the range, one on open ground.
+## Client: the far players as FarCrowd's figures, their own models hidden; the near ones as they are.
+func _far_figures() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or is_server_only():
+		return
+	if _crowd == null:
+		_crowd = FarCrowd.new()
+		add_child(_crowd)
+	var eye := cam.global_position
+	var me := multiplayer.get_unique_id()
+	var far: Array = []
+	for id in players:
+		var p: NetPlayer = players[id]
+		if id == me or p == local_player:
+			continue
+		var away := p.global_position.distance_squared_to(eye) > DETAIL_FAR * DETAIL_FAR
+		var shown := not away and not GameState.cli.has("others-hidden")
+		if p.visible != shown:
+			p.visible = shown
+		if away and p.alive and not p.in_plane:
+			far.append([p.global_position, p.yaw, p.stance(), tdm.team_of(id) if tdm else 0])
+	_crowd.show_bodies(far)
+
+
 ## Every team start point of both teams on this map.
 func _all_starts() -> Array:
 	var out: Array = []
@@ -4871,6 +4900,7 @@ func _client_tick(dt: float) -> void:
 func _interpolate_remotes(dt: float) -> void:
 	if _latest_server_time < 0.0:
 		return
+	_far_figures()
 	_render_time += dt
 	var target := _latest_server_time - INTERP_DELAY
 	if absf(_render_time - target) > 0.25:
@@ -4895,8 +4925,6 @@ func _interpolate_remotes(dt: float) -> void:
 		var want := Node.PROCESS_MODE_DISABLED if still else Node.PROCESS_MODE_INHERIT
 		if p.process_mode != want:
 			p.process_mode = want
-		if GameState.cli.has("others-hidden") and p.visible:
-			p.visible = false
 		# (And moved every third frame only, a third of them each frame: 99 others each frame were
 		# 140 ms a second of a client's time.)
 		if still and (Engine.get_process_frames() + id) % FAR_MOVE_EVERY != 0:
