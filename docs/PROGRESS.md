@@ -9486,3 +9486,6 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   probes were dropped: `set_process(false)` leaves the engine's own work running, and the match changes under them.
 - Evidence: net `93 checks, 0 failed`; match `36 checks, 0 failed`; bots `28 checks, 0 failed`; killcam `10 checks,
   0 failed`.
+- Far players (beyond `ANIMATE_FAR`) moved every third frame on a client, a third of them each frame
+  (`FAR_MOVE_EVERY`): interpolation 140 -> 86 ms a second at 100 players (headless). Net `93 checks, 0 failed`,
+  killcam `10 checks, 0 failed`.

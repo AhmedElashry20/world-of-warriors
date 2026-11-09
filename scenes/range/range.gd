@@ -66,6 +66,7 @@ const FAR_PLAYER := 120.0
 const FAR_EVERY := 6
 ## On a client, other players farther than this from the camera are not animated (metres).
 const ANIMATE_FAR := 90.0
+const FAR_MOVE_EVERY := 3
 const ROSTER_EVERY := 30
 const MATCH_EVERY := 5
 const INTERP_DELAY := 0.1
@@ -4896,6 +4897,10 @@ func _interpolate_remotes(dt: float) -> void:
 			p.process_mode = want
 		if GameState.cli.has("others-hidden") and p.visible:
 			p.visible = false
+		# (And moved every third frame only, a third of them each frame: 99 others each frame were
+		# 140 ms a second of a client's time.)
+		if still and (Engine.get_process_frames() + id) % FAR_MOVE_EVERY != 0:
+			continue
 		var a: Array = h[0]
 		var b: Array = h[1] if h.size() > 1 else a
 		var t := 0.0 if b[0] == a[0] else clampf((_render_time - a[0]) / (b[0] - a[0]), 0.0, 1.0)
