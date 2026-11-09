@@ -26,6 +26,28 @@ func _run() -> void:
 	print("CLIENT %d players over %.0f s: %d frames, %d physics ticks; %s" % [r.players.size(), secs, int(r.cost.get("client: frames", 0)), int(r.cost.get("client: physics ticks", 0)), ", ".join(parts)])
 	# (--wow-client-shot=<file.png>: the view at the end.)
 	if GameState.cli.has("client-shot"):
+		# Turned to the nearest player beyond DETAIL_FAR in clear view (a far figure), if any.
+		var me: NetPlayer = r.local_player
+		var eye := me.eye_position()
+		var target: Node3D = null
+		for id in r.players:
+			var p: NetPlayer = r.players[id]
+			var d := p.global_position.distance_to(eye)
+			if p == me or not p.alive or d < r.DETAIL_FAR + 5.0 or d > 160.0:
+				continue
+			var q := PhysicsRayQueryParameters3D.create(eye, p.global_position + Vector3.UP * 1.2, 1)
+			if r.get_world_3d().direct_space_state.intersect_ray(q).is_empty() and (target == null or d < target.global_position.distance_to(eye)):
+				target = p
+		var crowd: Node = r.get("_crowd")
+		print("CLIENT far figures shown %d; turned to %s at %.0f m" % [crowd.multimesh.visible_instance_count if crowd else -1, target.name if target else "nobody", target.global_position.distance_to(eye) if target else 0.0])
+		if target:
+			var look: Vector3 = target.global_position + Vector3.UP * 1.0 - eye
+			r.input_source = func() -> NetInput:
+				var f := NetInput.new()
+				f.yaw = atan2(-look.x, -look.z)
+				f.pitch = atan2(look.y, Vector2(look.x, look.z).length())
+				return f
+			await get_tree().create_timer(1.5).timeout
 		for i in 3:
 			await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()

@@ -9496,8 +9496,9 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   have their own models hidden and are drawn as plain soldier figures (helmet, vest, arms with a rifle, legs; about
   200 triangles), standing, crouched or lying, in their team's colour, all in one MultiMesh. Hits stay the
   server's. A client of a 100-player team match on Baghdad (this Mac, windowed): 32 fps, 588 draw calls with all
-  99 others visible; before, it did not reach its measurement in 220 s. Not yet seen in a picture (the Mac's
-  display was off), nor on the phone (disconnected).
+  99 others visible; before, it did not reach its measurement in 220 s. Seen in `docs/shots/far_crowd_preview.png`
+  (`tools/far_crowd_preview.gd`: both teams standing, crouched, lying); in a 100-player match on Riyadh the client
+  listed 74 far figures. Not yet on the phone (disconnected).
 - The bots' smoke check (failing about one run in three with the same numbers, "-2.4 m towards the player (of
   54.8), 12.0 m off the line"): the player, killed in the DMR check, respawned 55 m off in the middle of it. The
   check now keeps the player alive and in place, holds the bot until it throws, and measures its own new smoke and
