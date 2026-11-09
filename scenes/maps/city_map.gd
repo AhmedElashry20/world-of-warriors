@@ -121,6 +121,10 @@ var _wall_segs: Array = []
 var _door_fronts := PackedVector2Array()
 ## The same by DOOR_CELL cells (see _door_distance).
 var _door_grid := {}
+## The parked cars by CAR_GRID cells (see _in_a_car); made for this many cars.
+var _car_grid := {}
+var _car_grid_count := -1
+const CAR_GRID := 8.0
 const DOOR_CELL := 4.0
 ## How many grass tufts were planted (clients; see _grass).
 var grass_tufts := 0
@@ -5140,7 +5144,22 @@ const CAR_CELL := 20.0
 
 ## True when `p` is within `margin` of a parked car's footprint.
 func _in_a_car(p: Vector2, margin: float) -> bool:
-	for c: Array in cars:
+	# (The cars by CAR_GRID cells, made again when more are parked: every car was asked, for each of
+	# thousands of places tried while the district is built.)
+	if _car_grid_count != cars.size():
+		_car_grid.clear()
+		for c: Array in cars:
+			var k := Vector2i(floori((c[0] as Vector2).x / CAR_GRID), floori((c[0] as Vector2).y / CAR_GRID))
+			if not _car_grid.has(k):
+				_car_grid[k] = []
+			(_car_grid[k] as Array).append(c)
+		_car_grid_count = cars.size()
+	var cell := Vector2i(floori(p.x / CAR_GRID), floori(p.y / CAR_GRID))
+	var near: Array = []
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			near.append_array(_car_grid.get(cell + Vector2i(dx, dz), []))
+	for c: Array in near:
 		var to: Vector2 = p - (c[0] as Vector2)
 		if to.length() > 4.0:
 			continue

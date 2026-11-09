@@ -9516,3 +9516,6 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   the walls instead of 694); taken out, added to and put back now. No other such append in the code.
 - Not timed: the Mac was loaded (load average 9, Chrome), its timings not comparable.
 - Evidence: city `364 checks, 0 failed`, Baghdad again "694 things by the walls (347 solid)".
+- The parked cars by 8 m cells too (`_in_a_car`, made again when more are parked): every car (up to 474 in
+  Al-Hamra) was asked for each of thousands of places tried. City `364 checks, 0 failed`, every count of things by
+  the walls and of parked cars as before.
