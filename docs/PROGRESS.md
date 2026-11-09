@@ -9527,3 +9527,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   coming down after 70 s over Riyadh (op suite, twice). In the air (plane, free fall, parachute) far bots keep 2 and
   4 (`BOT_MOVES_FAR_AIR`, `BOT_THINKS_FAR_AIR`). Op on Riyadh `62 checks, 0 failed`; op `61 checks, 0 failed`; bots
   `28 checks, 0 failed`; match on Baghdad `31 checks, 0 failed`.
+
+## 2026-11-09 — Sharper houses and things on computers (the owner: "the texture of the houses and things is weak")
+
+- Most materials asked for 1k textures though 2k lay beside them; on a computer at High and Ultra they now take 2k
+  where the set has it (`MapKit.sharpest`; phones keep 1k, their builds leaving 2k out). The 2k of the eleven sets
+  that had only 1k fetched from Poly Haven (CC0, `docs/ASSETS.md`), GPU-compressed (normal maps two-channel).
+- Found on the way: this Mac's game ran at Low (graphics 0, automatic lowering on, its frame rate low): drawn at
+  75% with 1k textures, which the owner saw. Not changed (his setting).
+- A wall shader with rain streaks under the ledges and a contact shadow at the walls' feet is written but kept out
+  until it can be seen: the Mac drew no frames (display off) when tried.
+- Not yet pictured either (same reason). Evidence: unit tests below.
+- The phone copy of hessian_230's AO (1k, from the 2k) made, as the mobile test asks of every 2k file. Unit `265 tests, 0 failed assertions`.

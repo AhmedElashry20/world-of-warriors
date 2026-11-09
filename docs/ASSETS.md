@@ -104,6 +104,11 @@ Rule: every added asset records its source and licence in this file.
 - Poly Haven CC0 textures (fetched with `tools/assets/fetch_polyhaven.py --textures`, credits in
   `assets/models/polyhaven_credits.json`): clay_plaster (2K), grey_plaster_03, beige_wall_002,
   large_sandstone_blocks_01, old_planks_02, dirt, cobblestone_square, hessian_230 (1K).
+- 2026-11-09, the 2K maps (diffuse, normal GL, roughness, AO) of beige_wall_002, grey_plaster_03,
+  large_sandstone_blocks_01, cobblestone_square, old_planks_02, dirt, rusty_metal_02, brown_mud_dry,
+  corrugated_iron, dry_riverbed_rock and hessian_230, Poly Haven, CC0 (fetched from api.polyhaven.com,
+  dl.polyhaven.org), for computers at the High and Ultra levels (`MapKit.sharpest`); phone builds
+  leave every `*_2k.*` out.
 - Poly Haven CC0 models for the market: ceramic_pot, ceramic_vase_01, ceramic_vase_03,
   brass_pot_01, jug_01, WoodenTable_02, painted_wooden_bench, folding_wooden_stool,
   old_military_crate, cement_bag, compost_bags, Lantern_01 (authors in the credits file).

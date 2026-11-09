@@ -125,11 +125,25 @@ static func terrain_material(town_set := "", town_radius := 0.0) -> ShaderMateri
 	return m
 
 
+## The resolution a texture set is drawn at: 2k on a computer at the High and Ultra graphics levels
+## when the set has it (the owner, Nov 9: "the texture of the houses and things is weak"; most asked
+## for 1k, though 2k lay beside it), else as asked. Phones keep 1k (their builds leave 2k out).
+static func sharpest(set_name: String, res: String) -> String:
+	if res != "1k" or OS.has_feature("mobile"):
+		return res
+	var loop := Engine.get_main_loop() as SceneTree
+	var settings: Node = loop.root.get_node_or_null("Settings") if loop else null
+	if settings == null or int(settings.graphics) < 2:
+		return res
+	return "2k" if ResourceLoader.exists(TEXTURES % [set_name, set_name, "diff", "2k"]) else res
+
+
 ## Plastered walls of the old town (scenes/maps/building.gdshader): world-aligned plaster with a
 ## dust band at the foot of the walls, sand on faces looking up, and each house's tint from the
 ## vertex colour. Cached per set, scale and tint.
 ## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty).
 static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "") -> ShaderMaterial:
+	res = sharpest(set_name, res)
 	var key := "building/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks]
 	if _material_cache.has(key):
 		return _material_cache[key]
@@ -172,6 +186,7 @@ static func wear_noise() -> NoiseTexture2D:
 ## The ground's and streets' material (scenes/maps/ground.gdshader): a Poly Haven set laid flat,
 ## its repeat broken up, with `sand` (0-1) drifted over it and `stains` (0-1) of `stain` colour.
 static func ground(set_name: String, metres: float, res := "1k", tint := Color.WHITE, sand := 0.0, stains := 0.0, stain := Color(0.32, 0.29, 0.26)) -> ShaderMaterial:
+	res = sharpest(set_name, res)
 	var key := "ground/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, sand, stains, stain]
 	if _material_cache.has(key):
 		return _material_cache[key]
