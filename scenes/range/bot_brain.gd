@@ -371,10 +371,6 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 	var forward := Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 	var best: NetPlayer = null
 	var best_d := INF
-	# Those that could be seen, nearest first, and a sight line tried to each in turn until one is
-	# clear: the same one found, mostly with one ray (in list order, a ray to each nearer than the
-	# best so far; with 50 a side, many a bot).
-	var could: Array = []
 	for e: NetPlayer in enemies:
 		if not e.alive or (e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE):
 			continue
@@ -388,13 +384,9 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 		# Someone already being fought stays in view a little longer, out of the cone too.
 		if not (in_cone or d < NOTICE_RANGE or (e == target and d < SIGHT_RANGE * 0.5)):
 			continue
-		could.append([d, e, chest])
-	could.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	for c: Array in could:
-		if clear.call(eye, c[2]):
-			best = c[1]
-			best_d = c[0]
-			break
+		if d < best_d and clear.call(eye, chest):
+			best = e
+			best_d = d
 	_visible = best != null
 	if best:
 		if best != target or state != State.COMBAT:
