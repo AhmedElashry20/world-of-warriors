@@ -33,8 +33,11 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 - [x] More players: up to 48 on a server; teams of 24 in an operation, 8 in the rest (bots fill).
 - [x] Bigger fighting area in an operation: 640 m square (was 360): 3,674 open houses in the twelve cities (was 938),
       every one with things in it; models only near the player; sent in batches.
-- [ ] Loading time: building Cairo's or Amman's bigger area takes about 25 s on this Mac (server side alone).
-- [ ] Client frame rate with 48 players on a real phone (not measured: the phone is not connected).
+- [x] Loading time: the server's build of an operation area on this Mac, Cairo 30.8 -> 7.7 s, Amman 31.4 -> 4.7 s,
+      Damascus 5.0 -> 2.7 s (2026-11-07: houses' ways to the streets, `WAY_TRIES`); Dubai's client 4.9 -> 2.5 s.
+      Still to see: loading on the phone (36 s on Abu Dhabi before these).
+- [ ] Client frame rate with 100 players on a real phone (not measured: the phone is not connected; 32 fps on this
+      Mac with `FarCrowd`).
 - [ ] Open bug: first-person arms missing in the live game (the other session's; a launch blocker).
 - [ ] The owner, Nov 8: "the player's movement is not natural, even when he falls to the ground shot" (the other
       session's: SoldierModel's moves, the knocked pose, Ragdoll.fall at death).
