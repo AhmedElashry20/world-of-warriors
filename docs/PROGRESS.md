@@ -9562,3 +9562,4 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   so its `wait` found nothing and the script (and under systemd, its servers) ended at once; the list goes through
   a file now. Two servers listened; one killed came back 5 s later. (A first try mounted the test files from
   /private/tmp, which colima does not share: the script looked empty.)
+- `tools/server/deploy.sh user@host [--dry-run]`: copies the server, makes its user, installs the systemd service, opens the UDP ports (ufw), starts it and shows the servers listening. Dry run checked; no server yet to run it on.

@@ -21,10 +21,20 @@ The script is plain `sh` (no Python): `servers.json` keeps one server per line f
 Debian container: two servers listening (7801, 7811); the Riyadh one killed (exit 137) was started again 5 s later
 and listened again, the other untouched.
 
+## Deploy (from the Mac)
+
+    sh tools/server/deploy.sh user@host --dry-run    # what it will do
+    sh tools/server/deploy.sh user@host              # copy, install the service, start, show "listening"
+
+The account needs sudo. It makes a user `wow`, puts everything in `/opt/world-of-warriors`, opens the UDP ports
+with ufw when ufw is there, and (re)starts `world-of-warriors.service`. Then the host's address goes in
+`data/online/servers.json` ("host") and a new build of the game goes out.
+
 ## The machine
 
-- Linux x86_64. Each process uses about one CPU core with 48 players (13 ms of each 16.7 ms tick on a 2015 Mac);
-  nine processes: 8 cores or more.
+- Linux x86_64. Each process uses about one CPU core: 100 players took about 20 ms of each 16.7 ms tick on this
+  2015 Mac (a current server CPU is about twice as fast); nine processes: 8 cores or more.
+- Memory: a process held 176-213 MB in a Linux container (Riyadh, an operation): nine, about 2.5 GB; 4 GB or more.
 - The UDP ports in `servers.json` open in the firewall.
 - When it is known, its address goes in `data/online/servers.json` ("host"), and a new build of the game goes out.
 
