@@ -17,6 +17,9 @@ Gives the program and its `.pck` beside it. Copy both, with `tools/server/run_se
     ./world_of_warriors_server.x86_64 --headless -- --wow-server --wow-map=riyadh --wow-match=op --wow-port=7801
 
 As a service: `tools/server/world-of-warriors.service` (systemd). Logs: `logs/<map>_<match>.log`.
+The script is plain `sh` (no Python): `servers.json` keeps one server per line for it. Tried 2026-11-10 in a
+Debian container: two servers listening (7801, 7811); the Riyadh one killed (exit 137) was started again 5 s later
+and listened again, the other untouched.
 
 ## The machine
 

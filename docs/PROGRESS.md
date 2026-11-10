@@ -9557,3 +9557,8 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   16 players: received 9.9 KB/s (45 packets/s, 228 bytes each), sent 4.6 KB/s, about 17 MB for a 20-minute match;
   100 players: received 13.0 KB/s (44 packets/s, 301 bytes each), sent 5.6 KB/s, about 22 MB a match. Mobile
   data is not the limit (BriefState, far players a sixth at a time, the range coder).
+- The servers' launcher (`tools/server/run_servers.sh`) needs no Python now (`servers.json` one server a line, read
+  with grep and sed). A bug found running it in a Linux container: its loop at the end of a pipe ran in a subshell,
+  so its `wait` found nothing and the script (and under systemd, its servers) ended at once; the list goes through
+  a file now. Two servers listened; one killed came back 5 s later. (A first try mounted the test files from
+  /private/tmp, which colima does not share: the script looked empty.)

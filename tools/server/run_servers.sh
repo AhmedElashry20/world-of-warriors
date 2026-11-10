@@ -1,15 +1,17 @@
 #!/bin/sh
-# Starts one game server process for each entry of servers.json (map, match, port) and starts it
-# again if it stops. Run from the folder holding the exported server:
+# Starts one game server process for each server of servers.json (one per line, as written:
+# {"map": "riyadh", "match": "op", "port": 7801}) and starts it again if it stops. Plain sh, no
+# other tool needed. Run from the folder holding the exported server:
 #   sh run_servers.sh [path/to/servers.json]
-# Each writes its log to logs/<map>_<match>.log. Needs python3 (to read the JSON).
+# Each writes its log to logs/<map>_<match>.log.
 cd "$(dirname "$0")" || exit 1
 LIST="${1:-servers.json}"
 BIN="./world_of_warriors_server.x86_64"
 mkdir -p logs
-python3 -c 'import json,sys
-for s in json.load(open(sys.argv[1]))["servers"]:
-    print(s["map"], s["match"], s["port"])' "$LIST" | while read -r MAP MATCH PORT; do
+# (Read from a file, not a pipe: a loop at the end of a pipe runs in a subshell, and the `wait` below
+# found nothing to wait for; the script ended at once and its servers with it.)
+grep '"map"' "$LIST" | sed -e 's/.*"map": *"\([^"]*\)".*"match": *"\([^"]*\)".*"port": *\([0-9]*\).*/\1 \2 \3/' > logs/servers.txt
+while read -r MAP MATCH PORT; do
   (
     while true; do
       echo "$(date -u +%FT%TZ) start $MAP $MATCH :$PORT" >> "logs/${MAP}_${MATCH}.log"
@@ -18,5 +20,5 @@ for s in json.load(open(sys.argv[1]))["servers"]:
       sleep 5
     done
   ) &
-done
+done < logs/servers.txt
 wait
