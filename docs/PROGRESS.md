@@ -9550,3 +9550,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - The streaks first read as a bar code (a row of thin, even dashes under each ledge, seen on a shaded wall): now
   each its own length, fewer, three times wider (1.6 m) and lighter (0.3): soft stains.
 - Evidence: city `364 checks, 0 failed`.
+
+## 2026-11-10 — A client's network traffic at 100 players
+
+- `tools/client_cost_probe.gd` now reads ENet's own counters. A headless client of an operation on Baghdad:
+  16 players: received 9.9 KB/s (45 packets/s, 228 bytes each), sent 4.6 KB/s, about 17 MB for a 20-minute match;
+  100 players: received 13.0 KB/s (44 packets/s, 301 bytes each), sent 5.6 KB/s, about 22 MB a match. Mobile
+  data is not the limit (BriefState, far players a sixth at a time, the range coder).

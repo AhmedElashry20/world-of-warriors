@@ -15,9 +15,17 @@ func _run() -> void:
 		r = cur if cur and cur.has_method("ping_ms") else null
 	await get_tree().create_timer(30.0).timeout
 	r.cost.clear()
+	var host: ENetConnection = (r.multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
+	host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
+	host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+	host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
 	var t0 := Time.get_ticks_msec()
 	await get_tree().create_timer(20.0).timeout
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	var got := host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
+	var sent := host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+	var packets := host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
+	print("CLIENT network: received %.1f KB/s (%.0f packets/s, %.0f bytes each), sent %.1f KB/s; a 20-minute match about %.0f MB" % [got / 1024.0 / secs, packets / secs, got / maxf(packets, 1.0), sent / 1024.0 / secs, (got + sent) / secs * 1200.0 / 1048576.0])
 	var parts := PackedStringArray()
 	for k: String in r.cost:
 		if k.begins_with("client:") and not k.ends_with("ticks") and not k.ends_with("frames"):

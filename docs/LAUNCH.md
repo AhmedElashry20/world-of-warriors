@@ -27,7 +27,8 @@ Status as of 2026-11-07. "Owner" items need his accounts, keys or decisions; not
 
 ## Game
 
-- [x] Snapshots: 5.7 KB to 1.1 KB per client at 8 players (`BriefState`, ENet compression).
+- [x] Snapshots: 5.7 KB to 1.1 KB per client at 8 players (`BriefState`, ENet compression). A client of a
+      100-player match receives 13 KB/s and sends 5.6 KB/s: about 22 MB for a 20-minute match.
 - [x] Server tick, 48 players mid-fight on a dedicated server on this 2015 Mac: about 55 ms to about 13 ms.
 - [x] More players: up to 48 on a server; teams of 24 in an operation, 8 in the rest (bots fill).
 - [x] Bigger fighting area in an operation: 640 m square (was 360): 3,674 open houses in the twelve cities (was 938),
