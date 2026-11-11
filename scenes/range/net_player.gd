@@ -1373,7 +1373,10 @@ static func hurt_punch(damage: float, along: Vector3) -> Vector2:
 ## between steps jumped: 5.7-12.6% of frames (`--wow-hitch`, Riyadh, 6 bots, 50-60 fps) against
 ## 0.2% in the bodies' own steps. A jump of more than a few metres (a respawn) is not eased.
 func _physics_process(_dt: float) -> void:
-	if is_local or not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+	# (A closed peer still counts as one: asking it is_server() raised an engine error each tick.)
+	if is_local or not multiplayer.has_multiplayer_peer() \
+			or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED \
+			or not multiplayer.is_server():
 		return
 	var pos := global_position
 	if not pos.is_equal_approx(_step_cur[0]):

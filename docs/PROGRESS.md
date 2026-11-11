@@ -9569,3 +9569,16 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - 11-11, deploy preflight: builds/server (exported 11-10 10:06, after 2c92758) is current: since then only docs, tools/server and data/online/servers.json changed, and deploy.sh copies servers.json itself. No new server export needed for today's deploy.
 - `tools/server/set_host.sh <ip-or-name>`: writes the servers' address into data/online/servers.json (only the "host" line) and checks it still reads as JSON with its servers; refuses anything but letters, digits, . : -. Tried with 203.0.113.7 (9 servers) and a bad value (exit 2), file restored.
 - Tests for which server Play joins (`tests/unit/test_official_servers.gd`): same map and mode, another map in the same mode, no host = on the device, an unknown mode = none, the shipped file reads. `OfficialServers.find` takes an optional list for them (the game's calls unchanged). Unit `270 tests, 0 failed assertions`.
+
+## 2026-11-11 — A server that does not answer; a closed connection's error flood
+
+- A client to a server that never answers waited on ENet for about 34 s with "connecting" on the screen. Now
+  `CONNECT_WAIT` (8 s) after connecting starts it is taken as down (`_give_up_connecting`): the same path as a
+  failed connection (an official server: the match here with bots), reported once. Run: a headless client to
+  10.255.255.1: "connecting" at 25 s (after loading), "failed" at 33 s.
+- After a client's server went away, its closed peer still counts as a peer: every car (`vehicle.gd`) and every
+  server body (`net_player.gd`) asked it `is_server()` each frame, an engine error each time, 363 in the NET
+  suite (and on a phone each frame until it went back to the menu). They check the peer is connected first: 0.
+- Walls (`building.gdshader`): the dark rim round the bare-brick patches softened (it read as contour lines);
+  unpictured (no game windows on the Mac without the owner's yes).
+- Evidence: NET `93 checks, 0 failed`, `NET TEST PASS`, 0 engine errors; unit `270 tests, 0 failed assertions`.

@@ -257,6 +257,9 @@ func _process(dt: float) -> void:
 			_engine.stop()
 		_engine.pitch_scale = engine_pitch(speed)
 		_engine.volume_db = engine_db(speed)
-	if _has_target and not multiplayer.is_server():
+	# (A client whose server went away keeps a closed peer until it leaves: asking it is_server() raised
+	# an engine error every frame for every car, 335 in the NET suite.)
+	if _has_target and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED \
+			and not multiplayer.is_server():
 		var t := 1.0 - exp(-14.0 * dt)
 		global_transform = Transform3D(global_basis.slerp(_target.basis, t), global_position.lerp(_target.origin, t))

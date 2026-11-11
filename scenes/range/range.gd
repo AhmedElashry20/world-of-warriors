@@ -86,6 +86,8 @@ const MAX_PENDING := 120
 ## Mac can freeze for seconds while shaders compile, which dropped clients right after joining.
 const PEER_TIMEOUT_MIN_MS := 15000
 const PEER_TIMEOUT_MAX_MS := 30000
+## Seconds a client waits for its server to answer before taking it as down (_give_up_connecting).
+const CONNECT_WAIT := 8.0
 const MAP_HALF := 75.0
 ## The weapon catalog (Loadout): entry 1 is the pistol everyone carries; the others are the
 ## primary weapons a player chooses from (the rifle by default).
@@ -602,6 +604,9 @@ func _ready() -> void:
 ## A client's connection did not come up. The game's own server down or full: the same match here,
 ## with bots, rather than a dead end.
 func _on_connection_failed() -> void:
+	# (Once: given up on after CONNECT_WAIT, the closed peer reports it failed too.)
+	if status == "range.failed":
+		return
 	_set_status("range.failed")
 	if GameState.net_launch.get("official", false):
 		GameState.net_launch["mode"] = "host"
@@ -4565,6 +4570,19 @@ func _start_client() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	_set_status("range.connecting")
+	get_tree().create_timer(CONNECT_WAIT).timeout.connect(_give_up_connecting.bind(peer))
+
+
+## A server that does not answer: ENet gave up only after about 34 s (measured, a client to an address
+## that never answers), "connecting" on the screen all that while. After CONNECT_WAIT it is taken as
+## down, as a failed connection (the game's own: the match here with bots).
+func _give_up_connecting(peer: ENetMultiplayerPeer) -> void:
+	if not is_inside_tree() or multiplayer.multiplayer_peer != peer:
+		return
+	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTING:
+		return
+	peer.close()
+	_on_connection_failed()
 
 
 func _on_connected() -> void:
