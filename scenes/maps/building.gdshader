@@ -83,11 +83,12 @@ void fragment() {
 	float slow = texture(wear_tex, uv * metres / wear_metres).r;
 	float low = 1.0 - smoothstep(0.3, 3.0, world_pos.y);
 	float w = slow + low * 0.25 + noise * 0.06;
-	float bare = smoothstep(0.68, 0.71, w) * worn * wall;
-	// The plaster's broken edge: a thin dark rim round each patch (its shadow on the bricks).
-	float rim = (smoothstep(0.66, 0.685, w) - smoothstep(0.685, 0.71, w)) * worn * wall;
+	float bare = smoothstep(0.675, 0.715, w) * worn * wall;
+	// The plaster's broken edge: a soft shade round each patch (its shadow on the bricks). (A thin
+	// dark rim of 0.22 read as lines drawn round the patches, like a map's contours.)
+	float rim = (smoothstep(0.64, 0.69, w) - smoothstep(0.69, 0.73, w)) * worn * wall;
 	col = mix(col, texture(brick_tex, buv).rgb * tint.rgb * COLOR.rgb * 0.88, bare);
-	col *= 1.0 - rim * 0.22;
+	col *= 1.0 - rim * 0.09;
 
 	// Streaks from the ledge above, in each floor: thin, uneven runs (the wall texture's own green
 	// channel stretched down the wall), darkest under the ledge, fading as they run, and only here
