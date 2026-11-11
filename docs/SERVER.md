@@ -26,6 +26,8 @@ and listened again, the other untouched.
     sh tools/server/deploy.sh user@host --dry-run    # what it will do
     sh tools/server/deploy.sh user@host              # copy, install the service, start, show "listening"
 
+    sh tools/server/set_host.sh <server's IP or name>   # into data/online/servers.json, checked; then new builds
+
 The account needs sudo. It makes a user `wow`, puts everything in `/opt/world-of-warriors`, opens the UDP ports
 with ufw when ufw is there, and (re)starts `world-of-warriors.service`. Then the host's address goes in
 `data/online/servers.json` ("host") and a new build of the game goes out.
