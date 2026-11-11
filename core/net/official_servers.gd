@@ -14,9 +14,10 @@ static func _read() -> Dictionary:
 
 
 ## The server to join for `map` in `match_mode`, as {"address", "port", "map", "match"}: that map
-## and mode, else the same mode on another map; {} when there is none.
-static func find(map: String, match_mode: String) -> Dictionary:
-	var all := _read()
+## and mode, else the same mode on another map; {} when there is none. `list` in place of the file's
+## (tests).
+static func find(map: String, match_mode: String, list: Variant = null) -> Dictionary:
+	var all: Dictionary = list if list is Dictionary else _read()
 	var address := String(all.get("host", ""))
 	if address == "":
 		return {}
