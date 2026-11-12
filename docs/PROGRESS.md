@@ -9656,3 +9656,4 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `287 tests, 0 failed assertions`; NET `93 checks, 0 failed`; match `36 checks, 0 failed`; killcam
   `10 checks, 0 failed`; operation `61 checks, 0 failed`; bots `28 checks, 0 failed`; 0 script errors.
 - The messages changed again (Compact, `_rpc_roster`): servers and apps go out together.
+- Server build exported again (builds/server, 11-12, after 2f67f93).
