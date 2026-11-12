@@ -9685,3 +9685,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: `unreal/RulesTests/run.sh`: g++, clang++, ASan + UBSan each `231 tests, 22213 checks, 0 failed`, unity build clean; Apple clang strict (`-Wconversion -Wsign-conversion -Werror`) the same
   (5 new: net_compact_bytes_match_godot, net_compact_types_and_junk, net_same_state, net_board,
   net_snapshot_budget); Godot unit `287 tests, 0 failed assertions`.
+
+## 2026-11-12 — The weapons' and grenades' textures compressed on the GPU
+
+- The same as the soldier's: 34 textures dressed in code (ClassicGun's seven firearms, `T_*_C/_N/_RMAO`; the light
+  machine gun's `lmg_0..2`; GrenadeModel's frag, smoke and flashbang) were lossless without mipmaps: 100 MB of RGBA
+  in memory. VRAM compressed with mipmaps, the 10 normal maps as normal maps: 43 MB imported for both sets, about
+  21 MB a platform. On a phone some 80 MB less in a match where all the guns are about.
+- Nothing for the Unreal rules (texture compression is the engine's own there).
+- Left lossless on purpose: the UI's pictures (sharp edges), the HDR skies (loaded one at a time), and the world
+  map's picture `assets/world/arab_world.png` (3936 x 2865, 43 MB in memory; only on the map screen: next to
+  check whether it stays loaded in a match).
+- Unpictured (no game windows without the owner's yes).
+- Evidence: import clean; unit `287 tests, 0 failed assertions`; match `36 checks, 0 failed`; operation `61 checks,
+  0 failed`; 0 engine errors.
