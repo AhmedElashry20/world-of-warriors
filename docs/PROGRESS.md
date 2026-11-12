@@ -9625,3 +9625,6 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   known flaky "the passenger goes where the car goes (0.0 m)"); match `36 checks, 0 failed`; bots `28 checks,
   0 failed`; operation `61 checks, 0 failed`; killcam `10 checks, 0 failed` twice (a first run had "2 replayed, 3 -> 5
   heard", the shot-timing flake).
+- Server build exported again (builds/server, 11-12 10:42, after c47ffa3): the new `_rpc_board` changes the
+  messages, so the servers and the phone builds must go out together (an old app on a new server, or the other
+  way round, will not understand each other).
