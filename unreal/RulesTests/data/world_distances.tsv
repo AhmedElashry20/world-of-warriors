@@ -1,0 +1,20 @@
+# Made by tools/world_fixture.gd from the Godot game's ArabWorld: a, b, km, by_road, minutes, route points
+#counts	23	4167	128420	327279
+Riyadh	Jeddah	921.417	1	11.1428	584
+Cairo	Alexandria	216.024	1	6.4402	312
+Riyadh	Dubai	1003.878	1	11.6925	569
+Baghdad	Basra	539.078	1	8.5939	339
+Amman	Damascus	200.589	1	6.3373	329
+Kuwait City	Riyadh	707.415	1	9.7161	401
+Muscat	Abu Dhabi	491.085	1	8.2739	732
+Casablanca	Rabat	94.084	1	5.6272	207
+Tunis	Algiers	837.647	1	10.5843	1157
+Khartoum	Port Sudan	778.932	1	10.1929	365
+Beirut	Damascus	113.253	1	5.7550	268
+Sana'a	Aden	350.253	1	7.3350	321
+Doha	Manama	196.530	0	6.3102	0
+Tripoli	Benghazi	1041.597	1	11.9440	543
+Nouakchott	Rabat	2399.666	1	15.0000	953
+Mecca	Medina	429.046	1	7.8603	364
+Cairo	Riyadh	2327.418	0	15.0000	0
+Djibouti	Mogadishu	1511.372	0	15.0000	0

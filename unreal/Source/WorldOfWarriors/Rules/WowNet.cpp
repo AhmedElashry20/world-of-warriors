@@ -215,7 +215,7 @@ std::vector<std::uint8_t> Pack(const Value& V)
 
 bool Unpack(const std::vector<std::uint8_t>& Data, Value& Out)
 {
-	Reader R{Data};
+	Reader R{Data, 0, true};
 	Value V = R.Read(0);
 	if (!R.Ok || R.At != Data.size())
 	{

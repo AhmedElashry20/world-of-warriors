@@ -9699,3 +9699,22 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Unpictured (no game windows without the owner's yes).
 - Evidence: import clean; unit `287 tests, 0 failed assertions`; match `36 checks, 0 failed`; operation `61 checks,
   0 failed`; 0 engine errors.
+
+## 2026-11-12 — The Arab world's map in the Unreal rules (WowWorld, WowJson)
+
+- `Wow::Json` (Rules/WowJson.h/.cpp): a small JSON reader in standard C++ (numbers as doubles, UTF-8 text with \u
+  escapes and surrogate pairs, objects in order, an error saying the byte where it broke), so the rules read the
+  Godot game's data files as they are, without Unreal.
+- `Wow::World` (Rules/WowWorld.h/.cpp), core/world/arab_world.gd's ArabWorld: the projection, places by English or
+  Arabic name, capitals, the road graph from `data/world/arab_world.json` (the same node key), Distance by road or
+  across country, Route, TravelMinutes.
+- `tools/world_fixture.gd` writes the Godot game's answers for 18 city pairs (Riyadh-Jeddah 921.4 km by road, 11.1
+  minutes; Doha-Manama across the sea, 196.5 km; Cairo-Riyadh not joined by road...) and its counts (23 countries,
+  4,167 places, 128,420 roads, 327,279 road nodes) to `unreal/RulesTests/data/world_distances.tsv`;
+  `world_tests.cpp` loads the same JSON and checks every count and pair (km within 0.5 km + 0.05 %: Godot keeps the
+  nodes in 32-bit floats), by road or not, minutes, and a route where Godot has one. The tests read the 17 MB file
+  in about 3 s.
+- The packaged Unreal game must stage the JSON as a file (unreal/README.md, "The Arab world's map"); for the new Mac.
+- Evidence: `unreal/RulesTests/run.sh`: g++, clang++, ASan + UBSan each `235 tests, 22320 checks, 0 failed`, unity
+  build clean; Apple clang strict (`-Wconversion -Wsign-conversion -Werror`) the same (4 new: json_reads_values,
+  world_loads_the_godot_file, world_distances_match_godot, world_travel_minutes).

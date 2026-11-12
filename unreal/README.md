@@ -204,6 +204,16 @@ A server records what lasts through `backend/` when these are set in its environ
 - Life mode also uses: schema 5–6 (shop accounts, purchase checks), 7 (one server per character: claims), 8 (stalls that buy, the shops' purses), 9 (a character's state between servers), 10 (story missions done). Apply them with `python3 backend/db/migrate.py "postgresql://<owner>@<host>/wow"` (see `backend/README.md`).
 - Development builds only: a player joins as a character with `?wow_char=<character id>` in the join options. A shipping server must take the character from the identity service's verified sign-in (not wired yet); it never trusts a client's word for it.
 
+## The Arab world's map (`Wow::World`)
+
+The rules read the Godot game's own `data/world/arab_world.json` (23 countries, 4,167 places, 128,420 road pieces;
+`Wow::Json` reads it, no engine). `World::Map::LoadFile` builds the road graph (327,279 nodes), `Distance` goes
+along the main roads (Dijkstra) or across country, `Route` gives the way, `TravelMinutes` the 5-15 real minutes
+between cities. The tests check 18 city pairs against the Godot game's answers (`RulesTests/data/
+world_distances.tsv`, `tools/world_fixture.gd`). In a packaged game the file must be staged as it is: add
+`+DirectoriesToAlwaysStageAsNonUFS=(Path="Data/World")` to `Config/DefaultGame.ini` and copy the JSON to
+`Content/Data/World/` before packaging (to do on the new Mac with the editor).
+
 ## Not done yet
 
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.
