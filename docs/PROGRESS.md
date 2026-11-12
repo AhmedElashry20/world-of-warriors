@@ -9628,3 +9628,31 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Server build exported again (builds/server, 11-12 10:42, after c47ffa3): the new `_rpc_board` changes the
   messages, so the servers and the phone builds must go out together (an old app on a new server, or the other
   way round, will not understand each other).
+
+## 2026-11-12 — Every snapshot in one packet at 100 players
+
+- Printing each part of the big snapshots on the server (a temporary line) showed the regular snapshot at 100
+  players was 1,495 bytes all the time (263 times in 70 s; the engine warns once): one's own state 656 in
+  var_to_bytes (a 4-byte header on every number) and 17 brief states of the far turn, 799. Every snapshot went
+  in two pieces. Now:
+  - `core/net/compact.gd` (Compact): arrays of numbers in fewer bytes: a whole number 0..127 one byte, a float
+    five (32-bit), 0.0 one, nested arrays, text, bytes; anything else through var_to_bytes. One's own state
+    656 -> 142 bytes, the match state 252 -> about 100. Cut or junk bytes read as nothing.
+  - Near players: at most the 10 nearest in each snapshot (`NEAR_MOST`, `nearest`), the other near ones at their
+    turn. A crowd (a lobby, a landing) of 100 near made 4.7 KB.
+  - The far turn holds at most 11 (`FAR_TURN_MOST`, `far_every`: 100 players go round in ten turns, a team match
+    of 16 still in six).
+  - Who is in the match (100 ids, 400 bytes) once a second on its own message, in order with the snapshots
+    (`_rpc_roster`, unreliable_ordered on their channel, so a list older than a snapshot never takes away someone
+    it brought).
+  - A client with no body yet gets the others at their turns too (its first snapshot was all 99, 4.7 KB).
+- Same probe (headless client walking, 100-player operation on Baghdad): largest snapshot 2,996 -> 1,264 bytes,
+  the server's MTU warnings 1 -> 0, received 14.1 -> 9.6 KB/s (about 19 MB a 20-minute match; 53 MB this morning).
+- NET A/B under heavy load (the macOS installer and the VM, load 15-65): failures differ run to run and come in
+  the old build too (old: 2 failed then 0; new: 0, 2, 0), all timing checks (the car's seat, voice, a switch).
+- Tests: `tests/unit/test_compact.gd` (round trip within a thousandth, types kept, under half var_to_bytes, cut or
+  junk is null), `test_board.gd` (nearest, the far turns' size, own + a turn + the nearest under 1,392).
+- A new class_name needs `godot --headless --path . --import` once before the tests see it.
+- Evidence: unit `287 tests, 0 failed assertions`; NET `93 checks, 0 failed`; match `36 checks, 0 failed`; killcam
+  `10 checks, 0 failed`; operation `61 checks, 0 failed`; bots `28 checks, 0 failed`; 0 script errors.
+- The messages changed again (Compact, `_rpc_roster`): servers and apps go out together.

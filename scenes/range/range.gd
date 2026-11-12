@@ -65,6 +65,10 @@ const SNAPSHOT_EVERY := 2
 ## reliably (_rpc_board: in the snapshots, 100 players' rows made them 5-8 KB, split in four to six).
 const FAR_PLAYER := 120.0
 const FAR_EVERY := 6
+## In every snapshot, at most this many of the near players (the nearest); the others near go at
+## their turn with the far ones. (A crowd: a lobby, a landing, 100 near made 4.7 KB a snapshot.)
+const NEAR_MOST := 10
+const FAR_TURN_MOST := 11
 ## On a client, other players farther than DETAIL_FAR from the camera are drawn as FarCrowd's plain
 ## figures, their own models hidden.
 const DETAIL_FAR := 70.0
@@ -4645,13 +4649,20 @@ func _send_snapshots() -> void:
 	_snapshots += 1
 	# The far players a sixth at a time (all at once made 4.6 KB with 100: split in four packets,
 	# lost with any one), and who is in the match in a list of its own now and then.
-	var far_turn := _snapshots % FAR_EVERY
-	var roster := PackedInt32Array()
-	if _snapshots % ROSTER_EVERY == 0:
+	# (At most FAR_TURN_MOST a turn: with 100, a sixth was 17 brief states, and with the 12 nearest
+	# and one's own a crowd's snapshot was 1,399 bytes.)
+	var every := far_every(_peers.size())
+	var far_turn := _snapshots % every
+	# Who is in the match, once a second on its own (in a snapshot its 100 ids were 400 of
+	# the bytes; with the match state and a crowd over the 1,392 a packet carries).
+	if _snapshots % ROSTER_EVERY == 3:
+		var roster := PackedInt32Array()
 		for id in _peers:
 			if (_peers[id] as _Peer).player:
 				roster.append(id)
-	var match_state := _match_state() if _snapshots % MATCH_EVERY == 0 else []
+		_rpc_roster.rpc(roster)
+	# (In Compact's bytes: 252 in var_to_bytes, with a crowd's snapshot 1,439 in all.)
+	var match_state := Compact.pack(_match_state()) if _snapshots % MATCH_EVERY == 0 else PackedByteArray()
 	if tdm and (_snapshots % ROSTER_EVERY == 0 or int(tdm.phase) != _board_phase):
 		_board_phase = int(tdm.phase)
 		_rpc_board.rpc(pack_board(tdm.teams, tdm.stats))
@@ -4663,7 +4674,7 @@ func _send_snapshots() -> void:
 		var body: NetPlayer = (_peers[id] as _Peer).player
 		if body:
 			brief[id] = BriefState.encode(body)
-			turn[id] = k % FAR_EVERY == far_turn
+			turn[id] = k % every == far_turn
 			k += 1
 	for peer: int in multiplayer.get_peers():
 		var ps: _Peer = _peers.get(peer)
@@ -4673,13 +4684,38 @@ func _send_snapshots() -> void:
 			own = me.snapshot()
 			own.append(ps.last_done)
 		var others := PackedByteArray()
+		var near: Array = []
 		for id in brief:
+			if id == peer:
+				continue
 			# (Those still in the plane are not drawn: at their turn only. All 100 aboard near
 			# each other made each packet 5.4 KB, split in four over the 1.4 KB a packet carries.)
 			var other: NetPlayer = (_peers[id] as _Peer).player
-			if id != peer and (turn[id] or me == null or (not other.in_plane and other.global_position.distance_to(me.global_position) < FAR_PLAYER)):
+			# (One with no body yet, just joined, gets them at their turns too: all 99 at once made
+			# its first snapshot 4.7 KB.)
+			if turn[id]:
 				others.append_array(brief[id])
-		_rpc_snapshot.rpc_id(peer, _tick, own, others, roster, targets, match_state)
+			elif me and not other.in_plane:
+				var d2 := other.global_position.distance_squared_to(me.global_position)
+				if d2 < FAR_PLAYER * FAR_PLAYER:
+					near.append([d2, id])
+		for id: int in nearest(near, NEAR_MOST):
+			others.append_array(brief[id])
+		_rpc_snapshot.rpc_id(peer, _tick, Compact.pack(own), others, targets, match_state)
+
+
+## In how many turns the far players go round, `players` in all: FAR_EVERY, more when a turn
+## would hold over FAR_TURN_MOST.
+static func far_every(players: int) -> int:
+	return maxi(FAR_EVERY, ceili(players / float(FAR_TURN_MOST)))
+
+
+## The ids of the `most` nearest of `near` ([squared distance, id] pairs), all when no more.
+static func nearest(near: Array, most: int) -> Array:
+	if near.size() > most:
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		near.resize(most)
+	return near.map(func(n: Array) -> int: return n[1])
 
 
 ## The match's table, five numbers a row: id, team, kills, deaths, points.
@@ -4704,6 +4740,17 @@ static func unpack_board(board: PackedInt32Array, teams: Dictionary, stats: Dict
 var _board := PackedInt32Array()
 
 
+## Client: who is in the match; the others' bodies go. (In order with the snapshots, on their
+## channel: a list older than a snapshot that brought someone new would take them away.)
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_roster(roster: PackedInt32Array) -> void:
+	if roster.is_empty():
+		return
+	for id in players.keys():
+		if not id in roster:
+			_despawn(id)
+
+
 @rpc("authority", "call_remote", "reliable")
 func _rpc_board(board: PackedInt32Array) -> void:
 	if tdm:
@@ -4713,10 +4760,17 @@ func _rpc_board(board: PackedInt32Array) -> void:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, roster: PackedInt32Array, targets: Array, match_state: Array) -> void:
+func _rpc_snapshot(tick: int, own_bytes: PackedByteArray, others: PackedByteArray, targets: Array, match_bytes: PackedByteArray) -> void:
 	var t4 := Time.get_ticks_usec()
 	if _measuring_packets:
-		cost["client: largest snapshot bytes"] = maxi(int(cost.get("client: largest snapshot bytes", 0)), var_to_bytes([tick, own, others, roster, targets, match_state]).size())
+		cost["client: largest snapshot bytes"] = maxi(int(cost.get("client: largest snapshot bytes", 0)), var_to_bytes([tick, own_bytes, others, targets, match_bytes]).size())
+	var ms: Variant = Compact.unpack(match_bytes) if not match_bytes.is_empty() else []
+	var match_state: Array = ms if ms is Array else []
+	var roster := PackedInt32Array()
+	# (Our own state in Compact's bytes: in var_to_bytes it was 656 of the 1,495 a snapshot took at
+	# 100 players, over the 1,392 a packet carries.)
+	var unpacked: Variant = Compact.unpack(own_bytes)
+	var own: Array = unpacked if unpacked is Array else []
 	_take_snapshot(tick, own, others, roster, targets, match_state)
 	cost["client: snapshots"] = int(cost.get("client: snapshots", 0)) + Time.get_ticks_usec() - t4
 
