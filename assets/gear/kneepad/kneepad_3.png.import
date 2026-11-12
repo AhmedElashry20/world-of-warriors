@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddw8tjpgk6kei"
-path="res://.godot/imported/kneepad_3.png-7d1db772011cc0efcef886fd14e5d988.ctex"
+path.s3tc="res://.godot/imported/kneepad_3.png-7d1db772011cc0efcef886fd14e5d988.s3tc.ctex"
+path.etc2="res://.godot/imported/kneepad_3.png-7d1db772011cc0efcef886fd14e5d988.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "220dbe81cb11cd8dc6da4ab9b674a213"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/gear/kneepad/kneepad_3.png"
-dest_files=["res://.godot/imported/kneepad_3.png-7d1db772011cc0efcef886fd14e5d988.ctex"]
+dest_files=["res://.godot/imported/kneepad_3.png-7d1db772011cc0efcef886fd14e5d988.s3tc.ctex", "res://.godot/imported/kneepad_3.png-7d1db772011cc0efcef886fd14e5d988.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

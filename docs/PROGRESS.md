@@ -9657,3 +9657,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `10 checks, 0 failed`; operation `61 checks, 0 failed`; bots `28 checks, 0 failed`; 0 script errors.
 - The messages changed again (Compact, `_rpc_roster`): servers and apps go out together.
 - Server build exported again (builds/server, 11-12, after 2f67f93).
+
+## 2026-11-12 — The soldier's, the rifle's and the kit's textures compressed on the GPU
+
+- 57 textures loaded from code (NimrModel's `textures/`, the first-person rifle `rifle_carbine/textures`, Gear's
+  backpack and knee pads), so the importer never saw them used in 3D and left them lossless (`compress/mode=0`,
+  no mipmaps): 210 MB of RGBA in memory, without mipmaps. Now VRAM compressed with mipmaps
+  (`compress/mode=2`, `mipmaps/generate=true`), the 17 normal maps as normal maps (`compress/normal_map=1`):
+  the imported files are 101 MB for both sets (S3TC/BPTC for computers, ETC2/ASTC for phones), about 50 MB each
+  with their mipmaps. On a phone some 160 MB less (it held 2.2 GB in a 100-player match), and far soldiers no
+  longer shimmer for want of mipmaps.
+- Unpictured (no game windows on the Mac without the owner's yes): the compressed look of the soldier up close is
+  to check when he allows a picture.
+- Evidence: import clean (`--import`, no errors); unit `287 tests, 0 failed assertions`; match `36 checks, 0
+  failed`; bots `28 checks, 0 failed`; 0 engine errors.

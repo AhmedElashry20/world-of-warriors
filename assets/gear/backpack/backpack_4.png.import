@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bg3kniysjo1ss"
-path="res://.godot/imported/backpack_4.png-031c1008604623fab43c53e5b3ca8672.ctex"
+path.s3tc="res://.godot/imported/backpack_4.png-031c1008604623fab43c53e5b3ca8672.s3tc.ctex"
+path.etc2="res://.godot/imported/backpack_4.png-031c1008604623fab43c53e5b3ca8672.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a02e91efa8076ca60ad58dfea5249a86"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/gear/backpack/backpack_4.png"
-dest_files=["res://.godot/imported/backpack_4.png-031c1008604623fab43c53e5b3ca8672.ctex"]
+dest_files=["res://.godot/imported/backpack_4.png-031c1008604623fab43c53e5b3ca8672.s3tc.ctex", "res://.godot/imported/backpack_4.png-031c1008604623fab43c53e5b3ca8672.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
