@@ -9600,3 +9600,28 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   fewer, a vault only on the server, a cut state).
 - Evidence: unit `276 tests, 0 failed assertions`; NET `93 checks, 0 failed`, `NET TEST PASS`, 0 engine errors,
   largest prediction correction while moving 0.000 m.
+
+## 2026-11-12 — Snapshots under the 1.4 KB a packet carries at 100 players
+
+- Measured on the client (`--wow-client-cost` keeps the largest snapshot, `var_to_bytes` of its parts) in a
+  100-player operation on Baghdad, the plane and the drop in the window: the largest snapshot 10,428 bytes, and
+  the server warned "Sending 5351 bytes unreliably which is above the MTU (1392)". Split in four to eight pieces,
+  such a snapshot is lost when any one is (on a phone's network, often). Two causes:
+  - Everyone aboard the plane is near everyone: all 99 others went in every snapshot at full rate, though no one
+    inside the plane is drawn. Those still in the plane go at their far turn only (a sixth at a time).
+  - The match's table (each one's team, kills, deaths, points: 100 rows of five Variants) was in every fifth
+    snapshot. It goes on its own now, reliably, once a second, at a new match phase (the results show the last
+    kills) and when a player joins: `_rpc_board`, a PackedInt32Array of five numbers a row (about 2 KB for 100;
+    `pack_board` / `unpack_board`). Its place in the match state is kept, empty. A table that comes before the
+    client's match exists is kept for the first match state.
+- Same build, same probe (headless client, `--wow-client-walk`), one after the other on the Mac:
+  before 38.6 KB/s received, largest snapshot 10,428 bytes; the plane fix 25.2 KB/s, 8,312; both 14.1 KB/s,
+  2,996 bytes, the server's one warning now 1,495 bytes (it warns once a run). About 53 -> 24 MB a 20-minute match.
+- Left: 1.5 KB still once (likely the moment many jump together near each other, or the roster's 100 ids, once a
+  second inline); next, a byte budget for the near players.
+- Tests: `tests/unit/test_board.gd` (round trip, an old row gone, a row with no stats, 100 rows under 2.1 KB, an
+  empty table).
+- Evidence: unit `280 tests, 0 failed assertions`; NET `93 checks, 0 failed`, `NET TEST PASS` (a first run had the
+  known flaky "the passenger goes where the car goes (0.0 m)"); match `36 checks, 0 failed`; bots `28 checks,
+  0 failed`; operation `61 checks, 0 failed`; killcam `10 checks, 0 failed` twice (a first run had "2 replayed, 3 -> 5
+  heard", the shot-timing flake).

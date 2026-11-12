@@ -60,8 +60,9 @@ const SERVER_TEAM := 8
 const SNAPSHOT_EVERY := 2
 ## Players farther than FAR_PLAYER metres from a client go to it once in FAR_EVERY snapshots, a
 ## FAR_EVERY-th of them in each; who is in the match goes in every ROSTER_EVERY-th (BriefState holds
-## no roster, and the far ones are not in every one); the match's table of
-## teams, scores and the circle in every MATCH_EVERY-th.
+## no roster, and the far ones are not in every one); the match's state (score, clock, the circle) in
+## every MATCH_EVERY-th; its table (each one's team, kills, deaths, points) once a second on its own,
+## reliably (_rpc_board: in the snapshots, 100 players' rows made them 5-8 KB, split in four to six).
 const FAR_PLAYER := 120.0
 const FAR_EVERY := 6
 ## On a client, other players farther than DETAIL_FAR from the camera are drawn as FarCrowd's plain
@@ -394,6 +395,11 @@ var _next_seq := 1
 var _pending: Array[NetInput] = []
 ## Client: our own snapshot() after each pending input (by its seq), what the server should send back.
 var _predicted := {}
+## Server: the match's phase when its table last went out (a new phase sends it at once: the
+## results show the last kills).
+var _board_phase := -1
+## Client (--wow-client-cost): each snapshot's size measured (the largest kept in `cost`).
+var _measuring_packets := GameState.cli.has("client-cost")
 ## Latest server state for our own body, waiting for the next physics tick.
 var _own_state: Array = []
 ## Client: the far players' figures (FarCrowd).
@@ -1382,6 +1388,8 @@ func _rpc_hello(version: Variant) -> void:
 		ps.player.global_position = _team_spawn(tdm.team_of(id))
 		_balance_bots()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
+	# (Its table at the next snapshot, not up to a second later.)
+	_board_phase = -1
 	var lying: Array = []
 	for pid: int in _pickups:
 		var pk: Dictionary = _pickups[pid]
@@ -3953,12 +3961,9 @@ func _notify_hit(peer: int, head: bool, killed: bool) -> void:
 func _match_state() -> Array:
 	if tdm == null:
 		return []
-	var roster := []
-	for id in tdm.teams:
-		var st: Array = tdm.stats.get(id, [0, 0, 0])
-		roster.append([id, tdm.teams[id], st[0], st[1], st[2]])
 	var pl := [] if plane.is_empty() else [plane[0], plane[1], plane[2], plane[3]]
-	return tdm.to_array() + [roster, zone.to_array() if zone else [], dom.to_array() if dom else [], hardpoint.to_array() if hardpoint else [], pl]
+	# (The table goes in _rpc_board; its place kept, empty.)
+	return tdm.to_array() + [[], zone.to_array() if zone else [], dom.to_array() if dom else [], hardpoint.to_array() if hardpoint else [], pl]
 
 
 ## The match mode's own rules on `tdm`, the same on the server and on clients (a client builds its
@@ -4647,6 +4652,9 @@ func _send_snapshots() -> void:
 			if (_peers[id] as _Peer).player:
 				roster.append(id)
 	var match_state := _match_state() if _snapshots % MATCH_EVERY == 0 else []
+	if tdm and (_snapshots % ROSTER_EVERY == 0 or int(tdm.phase) != _board_phase):
+		_board_phase = int(tdm.phase)
+		_rpc_board.rpc(pack_board(tdm.teams, tdm.stats))
 	var targets := _target_states()
 	var brief := {}
 	var turn := {}
@@ -4666,14 +4674,49 @@ func _send_snapshots() -> void:
 			own.append(ps.last_done)
 		var others := PackedByteArray()
 		for id in brief:
-			if id != peer and (turn[id] or me == null or (_peers[id] as _Peer).player.global_position.distance_to(me.global_position) < FAR_PLAYER):
+			# (Those still in the plane are not drawn: at their turn only. All 100 aboard near
+			# each other made each packet 5.4 KB, split in four over the 1.4 KB a packet carries.)
+			var other: NetPlayer = (_peers[id] as _Peer).player
+			if id != peer and (turn[id] or me == null or (not other.in_plane and other.global_position.distance_to(me.global_position) < FAR_PLAYER)):
 				others.append_array(brief[id])
 		_rpc_snapshot.rpc_id(peer, _tick, own, others, roster, targets, match_state)
+
+
+## The match's table, five numbers a row: id, team, kills, deaths, points.
+static func pack_board(teams: Dictionary, stats: Dictionary) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for id: int in teams:
+		var st: Array = stats.get(id, [0, 0, 0])
+		out.append_array([id, int(teams[id]), int(st[0]), int(st[1]), int(st[2])])
+	return out
+
+
+## Fills `teams` and `stats` (cleared first) from a packed table.
+static func unpack_board(board: PackedInt32Array, teams: Dictionary, stats: Dictionary) -> void:
+	teams.clear()
+	stats.clear()
+	for i in range(0, board.size() - 4, 5):
+		teams[board[i]] = board[i + 1]
+		stats[board[i]] = [board[i + 2], board[i + 3], board[i + 4]]
+
+
+## Client: a table that came before the match did (kept for the first match state).
+var _board := PackedInt32Array()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_board(board: PackedInt32Array) -> void:
+	if tdm:
+		unpack_board(board, tdm.teams, tdm.stats)
+	else:
+		_board = board
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, own: Array, others: PackedByteArray, roster: PackedInt32Array, targets: Array, match_state: Array) -> void:
 	var t4 := Time.get_ticks_usec()
+	if _measuring_packets:
+		cost["client: largest snapshot bytes"] = maxi(int(cost.get("client: largest snapshot bytes", 0)), var_to_bytes([tick, own, others, roster, targets, match_state]).size())
 	_take_snapshot(tick, own, others, roster, targets, match_state)
 	cost["client: snapshots"] = int(cost.get("client: snapshots", 0)) + Time.get_ticks_usec() - t4
 
@@ -4684,11 +4727,9 @@ func _take_snapshot(tick: int, own: Array, others: PackedByteArray, roster: Pack
 			tdm = TdmMatch.new(load(MATCH_RULES))
 			_apply_mode_rules()
 		tdm.from_array(match_state.slice(0, 6))
-		tdm.teams.clear()
-		tdm.stats.clear()
-		for r: Array in match_state[6]:
-			tdm.teams[r[0]] = r[1]
-			tdm.stats[r[0]] = [r[2], r[3], r[4]]
+		if not _board.is_empty():
+			unpack_board(_board, tdm.teams, tdm.stats)
+			_board = PackedInt32Array()
 		var za: Array = match_state[7]
 		zone = ShrinkingZone.from_array(za) if za.size() == 12 else null
 		if zone == null:

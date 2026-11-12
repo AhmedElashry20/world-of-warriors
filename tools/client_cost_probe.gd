@@ -41,7 +41,9 @@ func _run() -> void:
 	print("CLIENT network: received %.1f KB/s (%.0f packets/s, %.0f bytes each), sent %.1f KB/s; a 20-minute match about %.0f MB" % [got / 1024.0 / secs, packets / secs, got / maxf(packets, 1.0), sent / 1024.0 / secs, (got + sent) / secs * 1200.0 / 1048576.0])
 	var parts := PackedStringArray()
 	for k: String in r.cost:
-		if k.ends_with("inputs"):
+		if k.ends_with("bytes"):
+			parts.append("%s %d" % [k, int(r.cost[k])])
+		elif k.ends_with("inputs"):
 			parts.append("%s %.0f a second" % [k, float(r.cost[k]) / secs])
 		elif k.begins_with("client:") and not k.ends_with("ticks") and not k.ends_with("frames"):
 			parts.append("%s %.1f ms/s" % [k, float(r.cost[k]) / 1000.0 / secs])
