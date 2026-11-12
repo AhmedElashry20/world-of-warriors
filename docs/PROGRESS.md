@@ -9718,3 +9718,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: `unreal/RulesTests/run.sh`: g++, clang++, ASan + UBSan each `235 tests, 22320 checks, 0 failed`, unity
   build clean; Apple clang strict (`-Wconversion -Wsign-conversion -Werror`) the same (4 new: json_reads_values,
   world_loads_the_godot_file, world_distances_match_godot, world_travel_minutes).
+
+## 2026-11-12 — The servers' choice and the weapon attachments in the Unreal rules
+
+- `Wow::Servers` (Rules/WowServers.h/.cpp), core/net/official_servers.gd: the server Play joins for a map and mode
+  from data/online/servers.json (that map and mode, else the mode's first; none with no host or for a mode with no
+  server). `servers_tests.cpp`: the Godot test's four cases and the shipped file (every server on its own port).
+- `Wow::Attachments` (Rules/WowAttachments.h/.cpp), core/net/attachments.gd: suppressor, compensator, extended
+  magazine, vertical grip as bits; Magazine (a third more, rounded up), KickUp, KickSide, HeardShare, Fit (a muzzle
+  replaces the other), Id. `attachments_tests.cpp` also checks every number against data/export/attachments.json.
+- Evidence: Apple clang strict `243 tests, 22346 checks, 0 failed`; run.sh: clang++, ASan + UBSan `243 tests, 22346
+  checks, 0 failed`, unity build clean (its g++ stage ran before the attachments: 239, 0 failed).
