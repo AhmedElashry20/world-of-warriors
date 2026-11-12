@@ -392,6 +392,8 @@ var _was_in_plane := false
 const PLANE_LOOK_PITCH := -0.3
 var _next_seq := 1
 var _pending: Array[NetInput] = []
+## Client: our own snapshot() after each pending input (by its seq), what the server should send back.
+var _predicted := {}
 ## Latest server state for our own body, waiting for the next physics tick.
 var _own_state: Array = []
 ## Client: the far players' figures (FarCrowd).
@@ -4884,12 +4886,20 @@ func _update_target_visuals() -> void:
 ## Must run inside a physics tick.
 func _reconcile(s: Array) -> void:
 	var ack: int = s[NetPlayer.S_ACK]
+	var guess: Variant = _predicted.get(ack)
 	while not _pending.is_empty() and _pending[0].seq <= ack:
-		_pending.pop_front()
+		_predicted.erase(_pending.pop_front().seq)
+	# The server ended where we predicted: the replay would only bring us back here. (Replaying every
+	# pending input through the movement on each state was 96 ms a second of a 100-player client's
+	# 120 for its tick, ~700 replays a second.) A hit, a wall or a body we did not see: rewound.
+	if guess != null and NetPlayer.same_state(guess, s):
+		return
+	cost["client: replayed inputs"] = int(cost.get("client: replayed inputs", 0)) + _pending.size()
 	var before := local_player.global_position
 	local_player.set_state(s)
 	for f in _pending:
 		local_player.simulate(f, _tick_dt())
+		_predicted[f.seq] = local_player.snapshot()
 	max_correction = maxf(max_correction, (before - local_player.global_position).length())
 	local_player.settle_from(before)
 
@@ -4898,19 +4908,29 @@ func _client_tick(dt: float) -> void:
 	if local_player == null:
 		return
 	if not _own_state.is_empty():
+		var tr := Time.get_ticks_usec()
 		_reconcile(_own_state)
 		_own_state = []
+		cost["client: tick reconcile"] = int(cost.get("client: tick reconcile", 0)) + Time.get_ticks_usec() - tr
+	var ts := Time.get_ticks_usec()
 	var f := _sample_input()
 	f.seq = _next_seq
 	_next_seq += 1
 	f.view_tick = _render_time * Engine.physics_ticks_per_second
+	# Stepped as the server will read it (yaw wrapped, pitch clamped...): a turned player's yaw of 31.96
+	# came back 0.54, the same look, and every own state was rewound for it.
+	var wire := NetInput.from_array(f.to_array())
+	if wire:
+		f = wire
 	var res := local_player.simulate(f, dt)
+	cost["client: tick own step"] = int(cost.get("client: tick own step", 0)) + Time.get_ticks_usec() - ts
 	_local_effects(res)
 	if res.has("throw"):
 		_predict_throw(f, res["throw"], throw_kind(res))
 	_pending.append(f)
+	_predicted[f.seq] = local_player.snapshot()
 	if _pending.size() > MAX_PENDING:
-		_pending.pop_front()
+		_predicted.erase(_pending.pop_front().seq)
 	_sent.append(f)
 	while _sent.size() > REDUNDANT_INPUTS:
 		_sent.pop_front()

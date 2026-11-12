@@ -685,6 +685,25 @@ func snapshot() -> Array:
 		slide_left, lean, [vault_left, vault_from, vault_to, vault_peak, 1 if vault_dive else 0, vault_total] if vault_left > 0.0 else [], [armor, helmet, armor_level, helmet_level, 1 if leg_wound else 0, bleed_rate, 1 if arm_wound else 0], 2 if in_plane else (1 if chute else (3 if freefall else 0)), [1 if knocked else 0, revive], [tac_left, tac_rest, stamina, 1 if winded else 0, _stamina_wait]]
 
 
+## Whether a server's state `server` (a snapshot, perhaps with the ack after it) is the one this client
+## predicted, `guess` (its own snapshot() then): every field the same, numbers within `tol`.
+static func same_state(guess: Array, server: Array, tol := 0.001) -> bool:
+	if server.size() < guess.size():
+		return false
+	for i in guess.size():
+		var a: Variant = guess[i]
+		var b: Variant = server[i]
+		if a is Array:
+			if not (b is Array) or (b as Array).size() != (a as Array).size() or not same_state(a, b, tol):
+				return false
+		elif (a is float or a is int) and (b is float or b is int):
+			if absf(float(a) - float(b)) > tol:
+				return false
+		elif a != b:
+			return false
+	return true
+
+
 ## Moves the body to an authoritative state from a snapshot.
 func set_state(s: Array) -> void:
 	global_position = Vector3(s[1], s[2], s[3])

@@ -9582,3 +9582,21 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Walls (`building.gdshader`): the dark rim round the bare-brick patches softened (it read as contour lines);
   unpictured (no game windows on the Mac without the owner's yes).
 - Evidence: NET `93 checks, 0 failed`, `NET TEST PASS`, 0 engine errors; unit `270 tests, 0 failed assertions`.
+
+## 2026-11-12 — A client's own prediction: no replay when the server agrees
+
+- A client rewound to every own state from the server and replayed all its pending inputs through the movement
+  (`Range._reconcile`), even when the server ended exactly where it had predicted. It keeps its own snapshot()
+  after each input now (`_predicted`, by seq); when the server's state for the acked input is the same
+  (`NetPlayer.same_state`: every field, numbers within 0.001) nothing is rewound. A hit, a wall, a body it did
+  not see: rewound and replayed as before.
+- Found on the way: each input is stepped as the server will read it (through to_array/from_array: yaw wrapped,
+  pitch clamped). A turned player's yaw 31.96 came back 0.54, the same look, and every state was rewound for it.
+- `tools/client_cost_probe.gd --wow-client-walk`: the probe's player walks and turns all through, sprints and
+  jumps now and then. Headless client, 100 players, Baghdad operation, A/B on the same build (the skip switched
+  off by hand for "old"): replayed inputs 679 -> 139 a second, reconcile 75.5 -> 19.2 ms a second, the whole
+  client tick 96.3 -> 41.2 ms a second. (Moving, the client received 33-34 KB/s, against 13 standing on 11-10.)
+- Tests: `tests/unit/test_prediction.gd` (same with the ack after it, float noise, moved 5 cm, a hit, a round
+  fewer, a vault only on the server, a cut state).
+- Evidence: unit `276 tests, 0 failed assertions`; NET `93 checks, 0 failed`, `NET TEST PASS`, 0 engine errors,
+  largest prediction correction while moving 0.000 m.

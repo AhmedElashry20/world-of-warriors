@@ -14,6 +14,19 @@ func _run() -> void:
 		var cur := get_tree().current_scene
 		r = cur if cur and cur.has_method("ping_ms") else null
 	await get_tree().create_timer(30.0).timeout
+	# (--wow-client-walk: walking and turning all through, sprinting and jumping now and then; a
+	# moving player's prediction and its corrections.)
+	if GameState.cli.has("client-walk"):
+		r.input_source = func() -> NetInput:
+			var f := NetInput.new()
+			var t := Time.get_ticks_msec() / 1000.0
+			f.move = Vector2(0.0, -1.0)
+			f.yaw = t * 0.6
+			if int(t) % 5 < 2:
+				f.buttons |= NetInput.SPRINT
+			if int(t * 2.0) % 7 == 0:
+				f.buttons |= NetInput.JUMP
+			return f
 	r.cost.clear()
 	var host: ENetConnection = (r.multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
 	host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
@@ -28,7 +41,9 @@ func _run() -> void:
 	print("CLIENT network: received %.1f KB/s (%.0f packets/s, %.0f bytes each), sent %.1f KB/s; a 20-minute match about %.0f MB" % [got / 1024.0 / secs, packets / secs, got / maxf(packets, 1.0), sent / 1024.0 / secs, (got + sent) / secs * 1200.0 / 1048576.0])
 	var parts := PackedStringArray()
 	for k: String in r.cost:
-		if k.begins_with("client:") and not k.ends_with("ticks") and not k.ends_with("frames"):
+		if k.ends_with("inputs"):
+			parts.append("%s %.0f a second" % [k, float(r.cost[k]) / secs])
+		elif k.begins_with("client:") and not k.ends_with("ticks") and not k.ends_with("frames"):
 			parts.append("%s %.1f ms/s" % [k, float(r.cost[k]) / 1000.0 / secs])
 	parts.append("frames a second %.1f, draw calls %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	print("CLIENT %d players over %.0f s: %d frames, %d physics ticks; %s" % [r.players.size(), secs, int(r.cost.get("client: frames", 0)), int(r.cost.get("client: physics ticks", 0)), ", ".join(parts)])
