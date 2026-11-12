@@ -1,9 +1,7 @@
 extends TestCase
 ## Compact: a player's own state in fewer bytes than var_to_bytes, read back the same.
 
-const STATE := [123456789, -486.33273, 269.0, -239.24132, 30.466619, 0.0, 9.786988, -2.4628394, 0.0, 1, 0, 100.0, 1,
-	[0, 0.0, 2, 0.0, 0.0, 0, 1, 0.0, -1, 0, 3, 1, 0.0, "", 0, 0.0, 0, 0, 0.0, 1, [30, 90, 0, 1], [7, 21, 0, 0]],
-	0.0, 0.0, [], [100.0, 100.0, 2, 1, 0, 0.0, 0], 2, [0, 0.0], [0.0, 0.0, 80.123456, 0, 0.0], 4211]
+const STATE := preload("res://tests/data/compact_state.gd").STATE
 
 
 func test_round_trip_same_state() -> void:

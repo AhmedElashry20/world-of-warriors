@@ -9671,3 +9671,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   to check when he allows a picture.
 - Evidence: import clean (`--import`, no errors); unit `287 tests, 0 failed assertions`; match `36 checks, 0
   failed`; bots `28 checks, 0 failed`; 0 engine errors.
+
+## 2026-11-12 — Today's network work in the Unreal rules (WowNet)
+
+- The owner: the new Apple-silicon Mac is coming; build towards Unreal now (DECISIONS 2026-11-12).
+- `unreal/Source/WorldOfWarriors/Rules/WowNet.h/.cpp` (`Wow::Net`): Compact's values, `Pack`/`Unpack` with the
+  same tags and little-endian bytes as `core/net/compact.gd`; `SameState` (the prediction check); `PackBoard` /
+  `UnpackBoard` (five numbers a row); `FarTurns`, `Nearest` and the budget's numbers (FarEvery 6, FarTurnMost 11,
+  NearMost 10, BriefSize 47, 1,392 a packet).
+- The state used by both sides' tests is in `tests/data/compact_state.gd` (no dependencies); `tools/
+  compact_fixture.gd` writes its Compact bytes to `unreal/RulesTests/data/compact_state.bin` (132 bytes), and
+  `net_tests.cpp` checks that C++ packs the same state to exactly those bytes and reads them back.
+- Evidence: `unreal/RulesTests/run.sh`: g++, clang++, ASan + UBSan each `231 tests, 22213 checks, 0 failed`, unity build clean; Apple clang strict (`-Wconversion -Wsign-conversion -Werror`) the same
+  (5 new: net_compact_bytes_match_godot, net_compact_types_and_junk, net_same_state, net_board,
+  net_snapshot_budget); Godot unit `287 tests, 0 failed assertions`.

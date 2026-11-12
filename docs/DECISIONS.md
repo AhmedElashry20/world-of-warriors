@@ -682,3 +682,16 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
 - **The Unreal C++ rules** (`unreal/Source/WorldOfWarriors/Rules`) are the port target again; a new
   workflow (`.github/workflows/unreal-rules.yml`) builds and runs their tests on Linux and on an
   Apple-silicon macOS runner with Apple clang, the toolchain of the owner's next (Apple-silicon) Mac.
+
+## 2026-11-12 — Every new system goes to the Unreal rules in the same step
+
+- **The owner:** he will soon buy an Apple-silicon Mac (M5 Pro/Max or M6) and asked that the work be built
+  towards Unreal now ("ابني علي unreal") so it is ready when the Mac comes. The engine there stays
+  **Unreal Engine 5.7** (2026-11-01 decision, docs/M5_PRO_PLAN.md).
+- From now on, a rule or system made in the Godot game is ported to `unreal/Source/WorldOfWarriors/Rules`
+  (standard C++, no engine headers) with its test in `unreal/RulesTests` in the same step, built here with
+  Apple clang strict (`-Wconversion -Wsign-conversion -Werror`), the toolchain of his next Mac. Where both
+  sides make bytes (the network), a fixture written by the Godot side is read by the C++ test, so the two
+  stay equal byte for byte.
+- What cannot be done on this Mac: open the Unreal editor, Blueprints, materials, Lumen, the Android/iOS
+  builds of the Unreal client. Those wait for the new Mac; the rules, data and tests do not.
