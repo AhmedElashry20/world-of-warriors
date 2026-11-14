@@ -9729,3 +9729,19 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   replaces the other), Id. `attachments_tests.cpp` also checks every number against data/export/attachments.json.
 - Evidence: Apple clang strict `243 tests, 22346 checks, 0 failed`; run.sh: clang++, ASan + UBSan `243 tests, 22346
   checks, 0 failed`, unity build clean (its g++ stage ran before the attachments: 239, 0 failed).
+
+## 2026-11-14 — The bots' enemy lists made once a team each tick (the 100-player server)
+
+- `Range._bot_enemies` made each bot's list of enemies as it thought, asking the match of every player: 100 lists
+  of 100 questions a tick. The lists are now made once a team each tick (`enemies_by_team`, handed in by
+  `_run_bots`); the rule is TdmMatch.enemies' own (both in a team, not the same one). The brain only reads the list.
+- Measured, one change, before and after (Baghdad, dedicated, headless, `--wow-team-size=50 --wow-op-lobby=3
+  --wow-cost-probe=1 --wow-cost-after=60`, 600 ticks each): "bots: thinking" 7.98 -> 4.41 ms a tick, the bots'
+  whole part 14.01 -> 12.78 ms. The machine was loaded (load average 4-9) and the other parts moved by as much
+  between the two runs, so only the thinking's fall is taken as the result; the whole tick is still over 16.7 ms
+  on this 2015 Mac.
+- Nothing for the Unreal rules (the server's bookkeeping, not a rule).
+- Evidence: unit `287 tests, 0 failed assertions`; bots `28 checks, 0 failed`; match `36 checks, 0 failed`; op `61
+  checks, 0 failed`; net `93 checks, 0 failed`.
+- Next: the network under delay, jitter and lost packets (the owner's skills pack, game-networking: "test with
+  simulated latency, jitter, and packet loss"), if the net suite does not already cover it.

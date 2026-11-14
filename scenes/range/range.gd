@@ -947,11 +947,18 @@ func _uav_sweep(dt: float) -> void:
 			uav_reports += 1
 
 
-func _bot_enemies(bot_id: int) -> Array:
+## (`cache`: the lists already made this tick, by team. Made for each bot as it thought, 100
+## players asked of each, it was 4.7 ms of a 100-player server's tick, more than the thinking.)
+func _bot_enemies(bot_id: int, cache := {}) -> Array:
+	var team := tdm.team_of(bot_id) if tdm else -2
+	if cache.has(team):
+		return cache[team]
 	var out := []
 	for id in players:
-		if (tdm and tdm.enemies(bot_id, id)) or (tdm == null and id > 0):
+		var their := tdm.team_of(id) if tdm else -2
+		if (tdm and team >= 0 and their >= 0 and their != team) or (tdm == null and id > 0):
 			out.append(players[id])
+	cache[team] = out
 	return out
 
 
@@ -1017,6 +1024,7 @@ func _run_bots(dt: float) -> void:
 	for pid in players:
 		if pid > 0:
 			humans.append((players[pid] as Node3D).global_position)
+	var enemies_by_team := {}
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
@@ -1140,7 +1148,7 @@ func _run_bots(dt: float) -> void:
 		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
 		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
 		var thought := dt * ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
-		var f := brain.think(thought, _bot_enemies(id), clear, bot_patrol, route)
+		var f := brain.think(thought, _bot_enemies(id, enemies_by_team), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		if brain.report_due():
 			_bot_report(id, brain.last_known)
