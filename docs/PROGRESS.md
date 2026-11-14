@@ -9745,3 +9745,30 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   checks, 0 failed`; net `93 checks, 0 failed`.
 - Next: the network under delay, jitter and lost packets (the owner's skills pack, game-networking: "test with
   simulated latency, jitter, and packet loss"), if the net suite does not already cover it.
+
+## 2026-11-14 — The game on a bad line: delay, jitter and lost packets (the owner's skills pack, game-networking)
+
+- The owner gave his skills pack (`~/Downloads/my-claude-skills.zip`, 69 skills and an engineering constitution) to
+  work from. Its game-networking: "test with simulated latency, jitter, and packet loss". Nothing here did: every
+  network check ran on localhost's perfect line.
+- `NetConditions` (core/net/net_conditions.gd): a side's incoming unreliable packets (inputs on the server,
+  snapshots on a client) held for a delay with jitter, some lost, seeded; as ENet's unreliable ordered channel a
+  packet overtaken by a newer one of the same sender is thrown away. Packets are timed by their own tick of
+  sending and the side's physics ticks, not the wall clock (a side that steps several ticks in a frame hands its
+  packets over in a bunch). `Range.net_conditions`; in a debug build `--wow-net-delay=` (ms one way),
+  `--wow-net-jitter=`, `--wow-net-loss=` (percent), to try the game by hand as a far player has it.
+- `tests/run_badline_tests.gd`: a server and two clients over real sockets, each side 100 ms one way, +-20 ms, 5 %
+  lost (a round trip of about 200 ms). Three runs: A's own view ends where the server has A (0.000 m) with no
+  correction on the way; B sees A where the server has A; A shoots a strafing B where A sees B, 0.66-0.77 m behind
+  the server: 3 of 3 hit each run (lag compensation holds at this delay: about 20 ticks of the 30 allowed); of
+  some 556 inputs sent 0 to 5 never reached the server (each goes three times).
+- Found on the way, in the first version of the tool and not in the game: one order kept for both clients' packets
+  on the server threw half of them away as late (3 shots, 1 hit; 165 of 559 inputs gone). Each sender has its own
+  order and clock now, with unit tests for it.
+- Not covered yet: the reliable channel (kills, pick-ups, grenades) under delay, a line worse than this (300 ms one
+  way is past the 30 ticks of rewinding), and a burst of loss (a second with nothing).
+- Nothing for the Unreal rules: Unreal has its own (PktLag, PktLagVariance, PktLoss); written in the class's header.
+- Evidence: unit `293 tests, 0 failed assertions` (6 new, test_net_conditions); bad line `14 checks, 0 failed`
+  three times; net `93 checks, 0 failed`; match `36 checks, 0 failed`; op `61 checks, 0 failed`; bots `28 checks,
+  0 failed`.
+- Next: a second of nothing on the line (a phone changing cell), and the reliable events under delay.

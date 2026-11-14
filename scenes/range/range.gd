@@ -330,6 +330,17 @@ var tdm: TdmMatch
 @export var port := DEFAULT_PORT
 ## Scripted runs and tests: returns a NetInput (seq ignored) instead of reading the keyboard.
 var input_source: Callable
+## A bad line on this side's incoming inputs (the server) or snapshots (a client): delay, jitter,
+## loss. Null on a real line. Set by tests, and in a debug build by --wow-net-delay= (ms, one way),
+## --wow-net-jitter= (ms) and --wow-net-loss= (percent).
+var net_conditions: NetConditions
+## The bad line's clock: this side's physics ticks (not the wall's: ticks run in a bunch after a
+## slow frame, and each must see its own time).
+var _line_ticks := 0
+
+
+func _line_ms() -> float:
+	return _line_ticks * 1000.0 / Engine.physics_ticks_per_second
 ## Phones (or --wow-touch): on-screen controls instead of keyboard and mouse.
 var touch: TouchControls
 ## False in tests: no HUD, no mouse capture, and no bots unless bot_count asks for them.
@@ -513,6 +524,9 @@ func _ready() -> void:
 	if "tick30" in Settings.perf_off:
 		Engine.physics_ticks_per_second = 30
 	cfg = GameState.config if GameState.config else BalanceConfig.new()
+	if OS.is_debug_build() and (GameState.cli.has("net-delay") or GameState.cli.has("net-loss")):
+		net_conditions = NetConditions.new(float(GameState.cli.get("net-loss", 0.0)) / 100.0,
+			float(GameState.cli.get("net-delay", 0.0)), float(GameState.cli.get("net-jitter", 0.0)))
 	for path: String in WEAPONS:
 		weapon_datas.append(load(path))
 	# Then the owner's list (WeaponCatalog): its firearms we have models for, after the four
@@ -1418,7 +1432,19 @@ func _rpc_hello(version: Variant) -> void:
 func _rpc_input(frames: Variant) -> void:
 	if not multiplayer.is_server():
 		return
-	var ps: _Peer = _peers.get(multiplayer.get_remote_sender_id())
+	var sender := multiplayer.get_remote_sender_id()
+	if net_conditions:
+		# (Its time of sending: its newest frame's number, one a tick.)
+		var newest: Variant = (frames as Array).back() if frames is Array and not (frames as Array).is_empty() else null
+		var sent := float((newest as Array)[0]) * 1000.0 / Engine.physics_ticks_per_second \
+				if newest is Array and not (newest as Array).is_empty() and typeof((newest as Array)[0]) in [TYPE_INT, TYPE_FLOAT] else NAN
+		net_conditions.offer(_line_ms(), [sender, frames], sent, sender)
+		return
+	_take_input(sender, frames)
+
+
+func _take_input(sender: int, frames: Variant) -> void:
+	var ps: _Peer = _peers.get(sender)
 	if ps == null or ps.player == null or not frames is Array or (frames as Array).size() > MAX_FRAMES_PER_PACKET:
 		return
 	for raw in frames:
@@ -4769,6 +4795,13 @@ func _rpc_board(board: PackedInt32Array) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_snapshot(tick: int, own_bytes: PackedByteArray, others: PackedByteArray, targets: Array, match_bytes: PackedByteArray) -> void:
+	if net_conditions:
+		net_conditions.offer(_line_ms(), [tick, own_bytes, others, targets, match_bytes], tick * 1000.0 / Engine.physics_ticks_per_second)
+		return
+	_snapshot_in(tick, own_bytes, others, targets, match_bytes)
+
+
+func _snapshot_in(tick: int, own_bytes: PackedByteArray, others: PackedByteArray, targets: Array, match_bytes: PackedByteArray) -> void:
 	var t4 := Time.get_ticks_usec()
 	if _measuring_packets:
 		cost["client: largest snapshot bytes"] = maxi(int(cost.get("client: largest snapshot bytes", 0)), var_to_bytes([tick, own_bytes, others, targets, match_bytes]).size())
@@ -5113,6 +5146,13 @@ func _interpolate_remotes(dt: float) -> void:
 func _physics_process(_dt: float) -> void:
 	if not _online():
 		return
+	if net_conditions:
+		_line_ticks += 1
+		for held: Array in net_conditions.due(_line_ms()):
+			if multiplayer.is_server():
+				_take_input(held[0], held[1])
+			else:
+				_snapshot_in(held[0], held[1], held[2], held[3], held[4])
 	if multiplayer.is_server():
 		var t0 := Time.get_ticks_usec()
 		_server_tick(_tick_dt())

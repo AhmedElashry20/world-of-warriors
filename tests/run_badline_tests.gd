@@ -1,0 +1,173 @@
+extends SceneTree
+## The game on a bad line: one server and two clients over real ENet sockets on localhost, each
+## side's incoming inputs or snapshots through NetConditions (100 ms one way, +-20 ms, 5 % lost:
+## a round trip of about 200 ms, a far phone on mobile data).
+##   godot --headless --path . --script res://tests/run_badline_tests.gd
+## Exits with code 1 on any failure. (The harness is run_net_tests.gd's.)
+
+const RANGE := "res://scenes/range/range.tscn"
+const DELAY_MS := 100.0
+const JITTER_MS := 20.0
+const LOSS := 0.05
+
+var _failures: PackedStringArray = []
+var _checks := 0
+var _server: Node
+var _a: Node
+var _b: Node
+var _move_a := Vector2.ZERO
+var _move_b := Vector2.ZERO
+var _aim_a: Callable
+var _fire_ticks_a := 0
+var _hits_a: Array = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var port := 20000 + randi() % 20000
+	_server = _make_side("Server", "server", port, Callable())
+	await _frames(5)
+	_a = _make_side("ClientA", "client", port, func() -> NetInput: return _bot_a())
+	_b = _make_side("ClientB", "client", port, func() -> NetInput:
+		var fb := NetInput.new()
+		fb.move = _move_b
+		return fb)
+	var joined := await _wait_until(func() -> bool:
+		return _a.local_player != null and _b.local_player != null and _server.players.size() == 2, 20.0)
+	check(joined, "both clients joined")
+	if not joined:
+		_finish()
+		return
+	_server.cfg.bleed_from = INF
+	var seed := 11
+	for side: Node in [_server, _a, _b]:
+		side.net_conditions = NetConditions.new(LOSS, DELAY_MS, JITTER_MS, seed)
+		seed += 1
+	await _seconds(1.5)
+	var sa: Node3D = _server.players[_id(_a)]
+	var sb: Node3D = _server.players[_id(_b)]
+
+	# 1. Movement: A runs for two seconds and stops.
+	var a0 := sa.global_position
+	_a.max_correction = 0.0
+	_move_a = Vector2(0, -1)
+	await _seconds(2.0)
+	_move_a = Vector2.ZERO
+	await _seconds(1.5)
+	var cfg := BalanceConfig.new()
+	var da := (sa.global_position - a0).length()
+	print("  server moved A %.2f m in 2 s of running (run speed %.2f m/s)" % [da, cfg.run_speed])
+	check(da > cfg.run_speed * 2.0 * 0.75 and da < cfg.run_speed * 2.0 * 1.15, "the server moved A at run speed (%.2f m)" % da)
+	var pred: float = (_a.local_player.global_position - sa.global_position).length()
+	print("  A's prediction against the server once stopped: %.3f m; largest correction on the way: %.3f m" % [pred, _a.max_correction])
+	check(pred < 0.15, "A's own view ends where the server has A (%.3f m)" % pred)
+	check(_a.max_correction < 0.5, "no correction on the way moves A's view half a metre (%.3f m)" % _a.max_correction)
+	var seen_a: Node3D = _b.players.get(_id(_a))
+	check(seen_a != null, "B sees A")
+	if seen_a:
+		var off := (seen_a.global_position - sa.global_position).length()
+		check(off < 0.2, "B sees A where the server has A, once stopped (%.3f m)" % off)
+
+	# 2. Shooting what is seen: B strafes at run speed, A shoots where A sees B (now some 300 ms
+	# in the past: the line there and back, and the view's own delay).
+	_a.hit_confirmed.connect(func(head: bool, killed: bool) -> void: _hits_a.append([head, killed]))
+	var view_b: Node3D = _a.players[_id(_b)]
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.05, 0)
+	_move_b = Vector2(1, 0)
+	await _seconds(0.9)
+	var hp0: float = sb.hp
+	var behind := 0.0
+	for i in 3:
+		behind = maxf(behind, (view_b.global_position - sb.global_position).length())
+		_fire_ticks_a = 1
+		await _seconds(0.45)
+		_move_b = -_move_b
+		await _seconds(0.45)
+	_move_b = Vector2.ZERO
+	await _seconds(0.6)
+	print("  A saw B up to %.2f m behind the server; %d of 3 shots confirmed; B lost %.0f" % [behind, _hits_a.size(), hp0 - sb.hp])
+	check(behind > Hitscan.BODY_RADIUS * 2.0, "B was more than a body's width from where A saw B (%.2f m)" % behind)
+	check(_hits_a.size() == 3, "all 3 shots at the seen B hit (%d)" % _hits_a.size())
+	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's own client shows the server's health (%.0f, %.0f)" % [_b.local_player.hp, sb.hp])
+
+	# 3. What the line did, and what reached the server.
+	for side: Node in [_server, _a, _b]:
+		var n: NetConditions = side.net_conditions
+		print("  %s: %d packets, %d lost, %d late" % [side.get_parent().name, n.offered, n.lost, n.late])
+		check(n.lost > 0, "%s's line lost packets (%d of %d)" % [side.get_parent().name, n.lost, n.offered])
+	for side: Node in [_a, _b]:
+		var ps: Variant = _server._peers[_id(side)]
+		var sent: int = side._next_seq
+		print("  %s: %d inputs sent, %d never reached the server, %d thrown from a full queue" % [side.get_parent().name, sent, ps.gaps, ps.dropped])
+		check(ps.gaps * 100 < sent, "under 1 %% of inputs lost for good, each sent three times (%d of %d)" % [ps.gaps, sent])
+	_finish()
+
+
+func _bot_a() -> NetInput:
+	var f := NetInput.new()
+	f.move = _move_a
+	if _aim_a.is_valid() and _a.local_player:
+		f.buttons |= NetInput.AIM
+		var d: Vector3 = (_aim_a.call() - _a.local_player.eye_position()).normalized()
+		f.yaw = atan2(-d.x, -d.z)
+		f.pitch = asin(d.y)
+	if _fire_ticks_a > 0:
+		f.buttons |= NetInput.FIRE
+		_fire_ticks_a -= 1
+	return f
+
+
+func _make_side(side_name: String, mode: String, port: int, source: Callable) -> Node:
+	var vp := SubViewport.new()
+	vp.name = side_name
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var r: Node = load(RANGE).instantiate()
+	r.mode = mode
+	r.port = port
+	r.ui_enabled = false
+	r.input_source = source
+	vp.add_child(r)
+	return r
+
+
+func _id(side: Node) -> int:
+	return side.multiplayer.get_unique_id()
+
+
+func check(cond: bool, msg: String) -> void:
+	_checks += 1
+	print(("  ok    " if cond else "  FAIL  ") + msg)
+	if not cond:
+		_failures.append(msg)
+
+
+func _finish() -> void:
+	print("")
+	print("%d checks, %d failed" % [_checks, _failures.size()])
+	print("BAD LINE TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
+	quit(0 if _failures.is_empty() else 1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _seconds(s: float) -> void:
+	await create_timer(s).timeout
+
+
+func _wait_until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()
