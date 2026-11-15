@@ -10068,3 +10068,12 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   3 s. With the bots fighting meanwhile, the bot can be dead or busy: the check's own looseness, not the sweep.
   Left as it is, noted.
 - Evidence: net `102 checks, 0 failed` (1 new).
+
+## 2026-11-15 — The bots' search for a knocked teammate listed once a tick: gives nothing (not kept)
+
+- Tried: `_knocked_mate_near`, asked by each thinking bot of every player, given the knocked listed once a tick by
+  team. The `--wow-bots-near` server (Baghdad, 50 against 50, calm machine), three runs with it: the range's tick
+  28.4, 27.1 and 28.1 ms, the bots' part 23.3-24.0, against 26.2 and 22.3 before it. No gain outside the runs' own
+  spread of a millisecond or two; taken out again.
+- What that spread says: a change worth under 2 ms cannot be shown by one run of this probe; the next ones need
+  several runs each way, or a longer window than 10 s.
