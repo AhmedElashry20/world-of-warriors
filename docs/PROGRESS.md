@@ -10038,3 +10038,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - The rings and names themselves are unpictured (no game windows on the Mac without the owner's yes): the
   first thing to look at with `tools/world_map_shot.gd` when he allows one.
 - Evidence: unit `301 tests, 0 failed assertions` (1 new).
+
+## 2026-11-15 — A combat operation on each of the three new districts
+
+- `run_op_tests.gd -- <map>` (the plane and the drop, the loot in the houses, the circle, knocked down and
+  revived, the red zone, the airdrop) on Tripoli, Algiers and Beirut: `62 checks, 0 failed` each.
+- With the city suite (459), the match suite on each (31) and this, the three districts are checked as the
+  other twelve are; what they look like is still unseen.
