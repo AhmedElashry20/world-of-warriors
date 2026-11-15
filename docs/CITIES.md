@@ -158,7 +158,8 @@ footprint file: 1,681 OpenStreetMap buildings, 181 streets, the city wall and tw
   on the Mac without the owner's yes).
 - Its lanes are mostly unnamed in the data (8 of 58 street points near the fighting): the place-name check
   expects a tenth there, as a quarter in Jeddah; no names made up.
-- Not yet: the Arch of Marcus Aurelius comes in as a house (a Roman arch needs its own shape); no official
+- The Arch of Marcus Aurelius is a stone public building (`kind_of`: a monument or ruin mapped as a building is
+  not a house to walk into); a Roman arch's own shape is not made. No official
   server for it in `data/online/servers.json` (it is played on the mode's first server's rules, or hosted).
 - City suite: `397 checks, 0 failed` (13 districts; 208 open houses, 121 with a stair, 112 shelters in
   Tripoli); match suite on it `31 checks, 0 failed`.

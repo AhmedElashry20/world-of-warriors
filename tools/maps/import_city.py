@@ -438,6 +438,10 @@ def kind_of(tags):
     names = (tags.get("name:en") or (tags.get("name", "") + " " + tags.get("name:ar", ""))).lower()
     if any(w in names for w in ("qasr al hosn", "قصر الحصن", " fort", "حصن")):
         return "fort"
+    # A monument or a ruin mapped as a building (Tripoli's Arch of Marcus Aurelius): stone, and not
+    # a house to walk into.
+    if tags.get("historic") in ("monument", "archaeological_site", "ruins", "city_gate", "memorial"):
+        return "public"
     if b in ("commercial", "retail", "office", "hotel", "parking", "train_station", "supermarket"):
         return "commercial"
     if b in ("public", "government", "school", "university", "hospital", "civic", "museum"):

@@ -10077,3 +10077,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   spread of a millisecond or two; taken out again.
 - What that spread says: a change worth under 2 ms cannot be shown by one run of this probe; the next ones need
   several runs each way, or a longer window than 10 s.
+
+## 2026-11-15 — A monument mapped as a building is stone, not a house
+
+- `import_city.py` `kind_of`: a building tagged as a monument, ruin, memorial, city gate or archaeological site
+  is "public" (the district's stone, never opened as a house). Of the four new districts it changes one building:
+  Tripoli's Arch of Marcus Aurelius, which came in as a whitewashed house. The other three files came out the same.
+- Evidence: city suite on Tripoli `33 checks, 0 failed`.
