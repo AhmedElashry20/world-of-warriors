@@ -372,6 +372,10 @@ func _ready() -> void:
 		_visual.visible = false
 
 
+## Microseconds spent in move_and_slide, every body together (the cost probe's).
+static var slide_usec := 0
+
+
 ## One fixed tick from one input frame: movement, then the weapon. Used by the server and by
 ## client prediction. Returns the weapon step result (shots are aim angles in radians).
 func simulate(input: NetInput, dt: float) -> Dictionary:
@@ -487,7 +491,9 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
 	var coming_down := maxf(-velocity.y, 0.0) if not grounded else 0.0
+	var t_slide := Time.get_ticks_usec()
 	move_and_slide()
+	slide_usec += Time.get_ticks_usec() - t_slide
 	grounded = is_on_floor()
 	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
 	_read_ground()

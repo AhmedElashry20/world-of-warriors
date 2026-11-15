@@ -9827,3 +9827,24 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   machine. With it loaded the server does fall behind: to be remembered when the Mac hosts a match for the phone.
 - 3.7 ms of room on a 2015 CPU, with no real client's inputs to run and no packets to send to 100 peers: the bots
   are still the part to bring down (8.1 ms).
+
+## 2026-11-15 — The 100-player server at its worst: players all over the map; the knocked-down pass
+
+- The measure above has no players, so every bot counts as far from one (moved every third tick, thinking every
+  sixth): the server's easiest case. New `--wow-bots-near`: every bot as if a player stood by it (players spread
+  over the whole map). Baghdad, dedicated, 50 against 50, calm machine: `10.1 s of game in 19.4 s of the wall's`,
+  the range's own tick **30.6 ms**: on this 2015 Mac the server runs at half speed in that case.
+- The cost probe now also prints: the bodies' steps (`body: simulate`, of it `move_and_slide`), the shots, and the
+  match's part split (clock, circle, knocked, red zone, respawns and history).
+- Where the 30.6 ms went: the bodies' steps 13.3 (move_and_slide 7.1, the movement's script 6.1), the knocked-down
+  pass 4.0, thinking 4.4-4.8, shots 0.6-2.5, the rest of the bots' loop about 4.
+- **The knocked-down pass** (`_tick_knocked`): each knocked player went through everyone twice (standing mates,
+  then a helper in reach). Who stands is now listed once a tick by team: 4.04 -> 0.62 ms a tick. The whole tick
+  30.6 -> 26.2 ms (`10.0 s of game in 16.3 s of the wall's`).
+- Still over 16.7 ms on this Mac in that case. What is left is mostly 100 bodies stepped a tick (11-13 ms,
+  whoever drives them: a player's body costs what a bot's does) and the thinking. A current server CPU is about
+  twice this one a thread: to be measured on the real server before the launch, with `--wow-bots-near`.
+- Nothing for the Unreal rules (the server's bookkeeping).
+- Evidence: unit `294 tests, 0 failed assertions`; op `61 checks, 0 failed` (knocked down, revived, bled out);
+  match `36 checks, 0 failed`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
+- Next: the movement's script inside a body's step (6 ms a tick at 100), then the bots' loop outside thinking.

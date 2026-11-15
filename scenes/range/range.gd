@@ -1051,6 +1051,7 @@ func _run_bots(dt: float) -> void:
 		if pid > 0:
 			humans.append((players[pid] as Node3D).global_position)
 	var enemies_by_team := {}
+	var all_near := GameState.cli.has("bots-near")
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
@@ -1062,7 +1063,9 @@ func _run_bots(dt: float) -> void:
 		# (by its id), so their cost is spread over the ticks. (Thinking and moving every tick: 20
 		# players were 13.7 fps on the owner's phone, 21.0 with the whole world stepped half as often.
 		# Moving every other tick too walked them more clumsily: the landmark test's bots fell short.)
-		var far := _far_from(brain.body.global_position, humans)
+		# (--wow-bots-near: every bot as if a player stood by it, for measuring a server whose
+		# players are spread over the whole map.)
+		var far := not all_near and _far_from(brain.body.global_position, humans)
 		var aloft := brain.body.freefall or brain.body.chute or brain.body.in_plane
 		var every := (BOT_MOVES_FAR_AIR if aloft else BOT_MOVES_FAR) if far else BOT_MOVES
 		if (_tick + id) % every != 0:
@@ -1562,7 +1565,11 @@ func _server_tick(dt: float) -> void:
 				_balance_bots()
 			if tdm.phase == TdmMatch.Phase.WARMUP and _humans() >= tdm.rules.team_size * 2:
 				tdm.clock = minf(tdm.clock, 3.0)
+		if costing:
+			_lap("match: clock")
 		_tick_zone(dt, started)
+		if costing:
+			_lap("match: circle")
 		_tick_dom(dt, started)
 		_tick_hardpoint(dt, started)
 		if story and tdm.phase == TdmMatch.Phase.PLAYING:
@@ -1594,18 +1601,22 @@ func _server_tick(dt: float) -> void:
 			if match_mode == "op" and started == TdmMatch.Phase.PLAYING:
 				_place_loot()
 				_drop_in()
+	if costing:
+		_lap("match")
 	for id in players:
 		var p: NetPlayer = players[id]
 		if not p.alive:
 			p.respawn_left -= dt
 			if p.respawn_left <= 0.0:
+				var t_spawn := Time.get_ticks_usec()
 				if tdm:
 					p.respawn(_team_spawn(tdm.team_of(id)))
 				else:
 					p.respawn(_ffa_spawn(id))
+				cost["respawns"] = int(cost.get("respawns", 0)) + Time.get_ticks_usec() - t_spawn
 		p.history.record(_tick, p.global_position, p.stance(), p.alive, p.yaw, p.lean)
 	if costing:
-		_lap("match, history")
+		_lap("respawns, history")
 	if townsfolk:
 		var bodies := PackedVector3Array()
 		for id in players:
@@ -1654,7 +1665,9 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		# At a technical's gun: on to the step below, which fires it (NetPlayer.simulate).
 		if not p.at_mounted_gun():
 			return {"shots": []}
+	var t_sim := Time.get_ticks_usec()
 	var res := p.simulate(f, dt)
+	cost["body: simulate"] = int(cost.get("body: simulate", 0)) + Time.get_ticks_usec() - t_sim
 	# A hard landing hurts (a jump off a roof): the circle's way, past any armour, its own name
 	# in the kill feed.
 	if p.alive and p.landed_at > 0.0 and not p.chute:
@@ -1688,6 +1701,7 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 	# One shot is `pellets` aims (a shotgun's): one sound and one hit marker for them all.
 	var per: int = maxi(res.get("pellets", 1), 1)
 	var shots: Array = res["shots"]
+	var t_shots := Time.get_ticks_usec()
 	for i in range(0, shots.size(), per):
 		var hit := {}
 		for k in range(i, mini(i + per, shots.size())):
@@ -1697,6 +1711,8 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 				hit["killed"] = hit.get("killed", false) or r["killed"]
 		if not hit.is_empty():
 			_notify_hit(p.peer_id, hit["head"], hit["killed"])
+	if not shots.is_empty():
+		cost["body: shots"] = int(cost.get("body: shots", 0)) + Time.get_ticks_usec() - t_shots
 	if res.has("throw"):
 		_server_throw(p, f, res["throw"], throw_kind(res))
 	return res
@@ -4077,7 +4093,9 @@ func _tick_zone(dt: float, started: int) -> void:
 		plane = []
 		return
 	_tick_plane()
+	var t_kn := Time.get_ticks_usec()
 	_tick_knocked(dt)
+	cost["circle: knocked"] = int(cost.get("circle: knocked", 0)) + Time.get_ticks_usec() - t_kn
 	# The last team with anyone alive wins the round (nobody left: a draw).
 	var alive := alive_per_team()
 	if alive[0] == 0 or alive[1] == 0:
@@ -4085,7 +4103,9 @@ func _tick_zone(dt: float, started: int) -> void:
 		return
 	zone.tick(dt)
 	_tick_airdrop(dt)
+	var t_red := Time.get_ticks_usec()
 	_tick_red_zone(dt)
+	cost["circle: red zone"] = int(cost.get("circle: red zone", 0)) + Time.get_ticks_usec() - t_red
 	var hurt := zone.damage_per_second() * dt
 	for id in players:
 		var p: NetPlayer = players[id]
@@ -4310,18 +4330,31 @@ func _standing_mates(v: NetPlayer) -> int:
 ## Server: the knocked bleed out; a standing teammate holding USE next to one revives them over
 ## REVIVE_TIME; a knocked player with no standing teammate left is out.
 func _tick_knocked(dt: float) -> void:
+	var down: Array[NetPlayer] = []
 	for id in players:
-		var p: NetPlayer = players[id]
-		if not p.alive or not p.knocked:
-			continue
-		if _standing_mates(p) == 0:
+		var k: NetPlayer = players[id]
+		if k.alive and k.knocked:
+			down.append(k)
+	if down.is_empty():
+		return
+	# Who stands, by team, found once (each knocked player went through everyone twice: with 100
+	# players and bots fighting all over the map it was 4 ms of the server's tick).
+	var standing := {}
+	for id in players:
+		var s: NetPlayer = players[id]
+		if s.alive and not s.knocked:
+			var team := tdm.team_of(id)
+			if not standing.has(team):
+				standing[team] = []
+			(standing[team] as Array).append(s)
+	for p in down:
+		var mates: Array = standing.get(tdm.team_of(p.peer_id), [])
+		if mates.is_empty():
 			_damage(ZONE_KILLER, null, p, 999.0, false)
 			continue
 		var helper := false
-		for jd in players:
-			var m: NetPlayer = players[jd]
-			if m != p and m.alive and not m.knocked and tdm.team_of(jd) == tdm.team_of(id) \
-					and m.global_position.distance_to(p.global_position) < REVIVE_REACH and (m.get_meta("use_held", false) or (_bots.has(jd) and not _bots[jd].target)):
+		for m: NetPlayer in mates:
+			if m.global_position.distance_to(p.global_position) < REVIVE_REACH and (m.get_meta("use_held", false) or (_bots.has(m.peer_id) and not _bots[m.peer_id].target)):
 				helper = true
 				break
 		if helper:

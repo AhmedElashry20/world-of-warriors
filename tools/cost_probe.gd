@@ -23,6 +23,7 @@ func _run() -> void:
 			await get_tree().process_frame
 		await get_tree().create_timer(5.0).timeout
 	r.cost.clear()
+	NetPlayer.slide_usec = 0
 	RigCopy.spent_usec = 0
 	RigCopy.copies = 0
 	var sums := {"process": 0.0, "physics": 0.0, "draws": 0.0, "objects": 0.0, "prims": 0.0}
@@ -54,6 +55,7 @@ func _run() -> void:
 		if k != "ticks":
 			parts.append("%s %.2f" % [k, float(r.cost[k]) / ticks / 1000.0])
 	_say("COST server tick (ms each, %d ticks): %s" % [ticks, ", ".join(parts)])
+	_say("COST bodies: move_and_slide %.2f ms a tick" % (NetPlayer.slide_usec / 1000.0 / ticks))
 	_say("COST NIMR bone copies: %.2f ms a frame (%d copies, %.3f ms each)" % [RigCopy.spent_usec / 1000.0 / maxf(frames, 1.0), RigCopy.copies, RigCopy.spent_usec / 1000.0 / maxf(RigCopy.copies, 1.0)])
 	get_tree().quit()
 
