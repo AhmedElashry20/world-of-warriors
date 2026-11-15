@@ -9848,3 +9848,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `294 tests, 0 failed assertions`; op `61 checks, 0 failed` (knocked down, revived, bled out);
   match `36 checks, 0 failed`; net `93 checks, 0 failed`; bots `28 checks, 0 failed`.
 - Next: the movement's script inside a body's step (6 ms a tick at 100), then the bots' loop outside thinking.
+
+## 2026-11-15 — Inside a body's step (measured, nothing changed)
+
+- A body's main step, timed piece by piece over 124,000 steps of the `--wow-bots-near` run (temporary counters,
+  taken out again): move_and_slide about 65 microseconds; then the script: the velocity's part 20 (sprint, slope,
+  injury, vault and window tries), the weapon's step 18.5, reading the ground 9, the head (healing, breath) 5.4,
+  stamina 2.5: 56 in all.
+- No single piece to cut: each is a tenth of the step, and server and client must step alike (prediction), so a
+  shortcut on one side only is not an option. Left as it is. The lever for 100 spread players is the server's CPU
+  (and, in Unreal, the movement in C++): the Unreal rules' port of these same rules is what brings this down.
