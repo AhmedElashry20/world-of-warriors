@@ -10011,3 +10011,18 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `300 tests, 0 failed assertions` (1 new).
 - The released server therefore cannot be measured with `--wow-cost-probe` or `--wow-bots-near` (they are tools
   and a development build's): measure with a development export of the server.
+
+## 2026-11-15 — The bad-line check of a moving target made to mean something; 300 ms one way
+
+- `run_badline_tests.gd`'s moving target strafed along the shooter's line of fire (the two stood 2 m apart after
+  the first part): a shot there hits wherever on its way the target is, so "3 of 3 hit" showed nothing about the
+  rewinding. B now faces A and strafes across the line, and the check measures how far B is to the side of the
+  line A fires along: 0.65-0.70 m at 100 ms one way (a body's radius is 0.27), 3 of 3 hit: the server's rewinding
+  is what hits. The thing put down for A is put on A's far side from B (B walked over it first in one run).
+- `WOW_BADLINE_DELAY=<ms>` tries another delay. At 300 ms one way (a round trip of 600): movement, prediction,
+  the second of nothing and the events all hold; the moving target is 1.27 m off the line and 0 of 3 shots hit,
+  as it must be past the 30 ticks (500 ms) the server rewinds: a player on such a line has to lead a moving
+  target, and nobody is shot by where they were 0.7 s ago. The "weak connection" notice came at 0.48-0.50 s there
+  (the check wants over 0.5): the line's own delay eats into the second of nothing. Not run as part of the
+  suite; the suite's own delay stays 100 ms.
+- Evidence: bad line `29 checks, 0 failed` three times at 100 ms.

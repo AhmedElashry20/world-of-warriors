@@ -7,7 +7,9 @@ extends SceneTree
 
 const RANGE := "res://scenes/range/range.tscn"
 const SLOW := "res://tests/support/slow_multiplayer.gd"
-const DELAY_MS := 100.0
+## (WOW_BADLINE_DELAY=<ms> in the environment tries another delay: 300 is past what the server
+## rewinds for a shot, and its checks of a moving target are then expected to fail.)
+var DELAY_MS := 100.0
 const JITTER_MS := 20.0
 const LOSS := 0.05
 
@@ -18,6 +20,7 @@ var _a: Node
 var _b: Node
 var _move_a := Vector2.ZERO
 var _move_b := Vector2.ZERO
+var _yaw_b := 0.0
 var _aim_a: Callable
 var _fire_ticks_a := 0
 var _hits_a: Array = []
@@ -31,6 +34,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if OS.get_environment("WOW_BADLINE_DELAY") != "":
+		DELAY_MS = float(OS.get_environment("WOW_BADLINE_DELAY"))
+		print("  (one way delay: %d ms)" % int(DELAY_MS))
 	var port := 20000 + randi() % 20000
 	_server = _make_side("Server", "server", port, Callable())
 	await _frames(5)
@@ -38,6 +44,7 @@ func _run() -> void:
 	_b = _make_side("ClientB", "client", port, func() -> NetInput:
 		var fb := NetInput.new()
 		fb.move = _move_b
+		fb.yaw = _yaw_b
 		return fb)
 	var joined := await _wait_until(func() -> bool:
 		return _a.local_player != null and _b.local_player != null and _server.players.size() == 2, 20.0)
@@ -82,20 +89,27 @@ func _run() -> void:
 	_a.hit_confirmed.connect(func(head: bool, killed: bool) -> void: _hits_a.append([head, killed]))
 	var view_b: Node3D = _a.players[_id(_b)]
 	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, 1.05, 0)
+	# (B faces A, so its strafing is across A's line of fire: along it, a shot would hit wherever
+	# on its way B was, and the check would show nothing.)
+	var to_a: Vector3 = sa.global_position - sb.global_position
+	_yaw_b = atan2(-to_a.x, -to_a.z)
 	_move_b = Vector2(1, 0)
 	await _seconds(0.9)
 	var hp0: float = sb.hp
 	var behind := 0.0
 	for i in 3:
-		behind = maxf(behind, (view_b.global_position - sb.global_position).length())
+		# How far B now is from the line A fires along (flat), not just from where A sees B.
+		var line: Vector3 = (view_b.global_position - sa.global_position) * Vector3(1, 0, 1)
+		var off_line: Vector3 = (sb.global_position - view_b.global_position) * Vector3(1, 0, 1)
+		behind = maxf(behind, absf(off_line.cross(line.normalized()).y))
 		_fire_ticks_a = 1
 		await _seconds(0.45)
 		_move_b = -_move_b
 		await _seconds(0.45)
 	_move_b = Vector2.ZERO
 	await _seconds(0.6)
-	print("  A saw B up to %.2f m behind the server; %d of 3 shots confirmed; B lost %.0f" % [behind, _hits_a.size(), hp0 - sb.hp])
-	check(behind > Hitscan.BODY_RADIUS * 2.0, "B was more than a body's width from where A saw B (%.2f m)" % behind)
+	print("  B was up to %.2f m to the side of A's line of fire when A fired at where it saw B; %d of 3 shots confirmed; B lost %.0f" % [behind, _hits_a.size(), hp0 - sb.hp])
+	check(behind > Hitscan.BODY_RADIUS * 2.0, "B was more than a body's width off the line A fired along (%.2f m)" % behind)
 	check(_hits_a.size() == 3, "all 3 shots at the seen B hit (%d)" % _hits_a.size())
 	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's own client shows the server's health (%.0f, %.0f)" % [_b.local_player.hp, sb.hp])
 
@@ -152,7 +166,11 @@ func _event_checks(sa: Node3D, sb: Node3D, view_b: Node3D) -> void:
 		_server._rpc_pickup_remove.rpc(pid)
 	await _seconds(0.5)
 	var t0 := Time.get_ticks_msec()
-	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(1.8, 0, 0))
+	# (On A's far side from B: a weapon in B's reach is B's by walking over it.)
+	var away: Vector3 = (sa.global_position - sb.global_position) * Vector3(1, 0, 1)
+	away = away.normalized() if away.length() > 0.5 else Vector3(1, 0, 0)
+	print("  B stands %.1f m from A" % sa.global_position.distance_to(sb.global_position))
+	_server._drop_pickup(2, 7, 20, sa.global_position + away * 1.8)
 	var only := func(side: Node) -> bool: return side._pickups.size() == 1 and side._pickups.values()[0]["kind"] == 2
 	var seen := await _wait_until(func() -> bool: return only.call(_a) and only.call(_b), 3.0)
 	print("  a weapon put down was on both clients %d ms later" % (Time.get_ticks_msec() - t0))
