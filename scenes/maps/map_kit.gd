@@ -9,6 +9,10 @@ const TEXTURES := "res://assets/textures/%s/%s_%s_%s.jpg"
 
 static var _mesh_cache := {}
 static var _material_cache := {}
+## A dedicated server's maps (set by CityMap.build while it builds): the materials are made bare,
+## without their textures. A server draws nothing; it loaded every wall's and ground's pictures all
+## the same, and asked for the 2K ones its own build leaves out (an engine error each).
+static var bare := false
 
 
 ## Heightmap terrain from `height_fn(x, z)` over [-half, half]², with collision. The mesh (client
@@ -143,6 +147,8 @@ static func sharpest(set_name: String, res: String) -> String:
 ## vertex colour. Cached per set, scale and tint.
 ## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty).
 static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "") -> ShaderMaterial:
+	if bare:
+		return _bare_shader()
 	res = sharpest(set_name, res)
 	var key := "building/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks]
 	if _material_cache.has(key):
@@ -186,6 +192,8 @@ static func wear_noise() -> NoiseTexture2D:
 ## The ground's and streets' material (scenes/maps/ground.gdshader): a Poly Haven set laid flat,
 ## its repeat broken up, with `sand` (0-1) drifted over it and `stains` (0-1) of `stain` colour.
 static func ground(set_name: String, metres: float, res := "1k", tint := Color.WHITE, sand := 0.0, stains := 0.0, stain := Color(0.32, 0.29, 0.26)) -> ShaderMaterial:
+	if bare:
+		return _bare_shader()
 	res = sharpest(set_name, res)
 	var key := "ground/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, sand, stains, stain]
 	if _material_cache.has(key):
@@ -208,7 +216,17 @@ static func ground(set_name: String, metres: float, res := "1k", tint := Color.W
 
 
 ## World-aligned PBR material from a Poly Haven texture set (cached).
+static func _bare_shader() -> ShaderMaterial:
+	if not _material_cache.has("bare/shader"):
+		_material_cache["bare/shader"] = ShaderMaterial.new()
+	return _material_cache["bare/shader"]
+
+
 static func pbr(set_name: String, metres: float, res := "1k", tint := Color.WHITE) -> StandardMaterial3D:
+	if bare:
+		if not _material_cache.has("bare/pbr"):
+			_material_cache["bare/pbr"] = StandardMaterial3D.new()
+		return _material_cache["bare/pbr"]
 	var key := "%s/%s/%s/%s" % [set_name, metres, res, tint]
 	if _material_cache.has(key):
 		return _material_cache[key]

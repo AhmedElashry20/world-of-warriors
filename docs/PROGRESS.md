@@ -10084,3 +10084,24 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   is "public" (the district's stone, never opened as a house). Of the four new districts it changes one building:
   Tripoli's Arch of Marcus Aurelius, which came in as a whitewashed house. The other three files came out the same.
 - Evidence: city suite on Tripoli `33 checks, 0 failed`.
+
+## 2026-11-15 — The released Linux server built and started on the new districts; its texture errors
+
+- `--export-release "Linux Server"` (20 s on this Mac): 73 MB program, 564 MB `.pck`. The package holds the four
+  new maps and `data/world/districts.json`, and none of `tools/` or `tests/`.
+- Started for real, in a throwaway container made from an image already on the Mac (pgvector's, Debian's glibc;
+  nothing downloaded, the owner's own containers untouched): `--wow-server --wow-map=tripoli --wow-match=op` and
+  the same on Khartoum: `[range:server] listening on port 7899` on both. The build folder has to be under the
+  home folder for the container to see it (`builds/server`; the scratch folder under /private/tmp is not shared).
+- Found there: the server asked for wall and ground textures, and for 2K ones its own build leaves out: `ERROR: No
+  loader found for resource: ...gravelly_sand_diff_2k.jpg` (2 on Tripoli, 4 on Khartoum, each start).
+  - `MapKit.bare` (set by `CityMap.build` for a dedicated server while it builds): the wall, ground and plain
+    materials are made without their textures.
+  - `MobileRes.pick`: the 1K copy when the 2K file is not there, on any platform (it was phones only).
+  - After: 0 errors on Tripoli. The memory is the same (213 -> 210 MiB, 40 s after the start, `docker stats`): a
+    headless server keeps no pictures on a graphics card; the gain is the clean log only. Said as it is.
+- Evidence: unit `301 tests, 0 failed assertions`; city `488 checks, 0 failed` (16 districts, each built as a
+  server builds it); match on Riyadh `31 checks, 0 failed`; net `102 checks, 0 failed`.
+- Noted, not done: the server's package is the whole game's (564 MB: models, sounds, skies it never uses); a
+  server's own export filter would make the deploy's upload a fraction of it. And the town map and the range
+  still build their materials whole on a server.

@@ -21,6 +21,11 @@ func test_mobile_res_picks() -> void:
 	check_eq(MobileRes.pick_for(sky, true), "res://assets/hdri/goegap_1k.hdr", "a phone gets the 1K copy")
 	var plain := "res://assets/textures/dirt/dirt_diff_1k.jpg"
 	check_eq(MobileRes.pick_for(plain, true), plain, "files without a 2K name are left alone")
+	# A build that leaves the 2K files out (the server's): the 1K copy there too.
+	var gone := "res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg".replace("gravelly_sand_diff", "gravelly_sand_none")
+	check_eq(MobileRes.pick_for(gone, false), gone, "no 2K and no 1K: the path as asked")
+	var only_small := "res://assets/hdri/goegap_2k.hdr".replace("goegap", "missing")
+	check_eq(MobileRes.pick_for(only_small, false), only_small, "a name with neither file is left alone on a computer too")
 
 
 func _files(dir_path: String) -> PackedStringArray:

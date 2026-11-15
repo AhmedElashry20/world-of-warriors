@@ -209,6 +209,8 @@ func build(city_name: String, dedicated: bool) -> void:
 	var size: Array = data["size"]
 	_half = Vector2(float(size[0]), float(size[1])) * 0.5
 	_build_at = Time.get_ticks_usec()
+	# (A server's materials without their textures, while this builds: see MapKit.bare.)
+	MapKit.bare = dedicated
 	_square_great_mosques()
 	_build_lap("_square_great_mosques")
 	_vary_heights()
@@ -268,6 +270,7 @@ func build(city_name: String, dedicated: bool) -> void:
 	if not server_only:
 		_start_facades()
 		_build_lap("_start_facades")
+	MapKit.bare = false
 
 
 ## Time each step of build took (msec), for finding what makes loading slow (build_times).
