@@ -10026,3 +10026,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   (the check wants over 0.5): the line's own delay eats into the second of nothing. Not run as part of the
   suite; the suite's own delay stays 100 ms.
 - Evidence: bad line `29 checks, 0 failed` three times at 100 ms.
+
+## 2026-11-15 — The playable cities marked on the world map's drawing
+
+- `WorldMapView.districts` (a `WorldDistricts`): each city with a playable district gets a green ring and is
+  always named, in green, with how many districts it has when more than one ("الرياض (2)"). `playable_marks()`
+  gives the marks (place, its districts, where on the screen), the part that can be checked without a screen;
+  `tools/world_map_shot.gd` passes the districts in.
+- Unit test: eleven cities marked (Abu Dhabi, Algiers, Amman, Baghdad, Beirut, Cairo, Damascus, Dubai, Jeddah,
+  Riyadh, Tripoli), holding all 15 districts, all eleven on the whole map's picture.
+- The rings and names themselves are unpictured (no game windows on the Mac without the owner's yes): the
+  first thing to look at with `tools/world_map_shot.gd` when he allows one.
+- Evidence: unit `301 tests, 0 failed assertions` (1 new).

@@ -22,6 +22,8 @@ func _run() -> void:
 	view.size = Vector2(sub.size)
 	sub.add_child(view)
 	view.set_world(world)
+	# (The cities with playable districts ringed and named in green.)
+	view.districts = WorldDistricts.load_districts(world)
 	print("WORLD view %s in %s" % [view.size, sub.size])
 	var riyadh := world.place("Riyadh")
 	var jeddah := world.place("Jeddah")

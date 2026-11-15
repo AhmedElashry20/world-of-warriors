@@ -24,6 +24,12 @@ var world: ArabWorld
 var focus := Vector2(1500.0, 300.0)
 var km_per_px := 8.0
 var route: Array = []
+## The playable districts (WorldDistricts), when given: each city that has one is ringed and always
+## named, with how many it has when more than one.
+var districts: WorldDistricts
+const PLAYABLE := Color(0.05, 0.45, 0.25)
+## Rings drawn in the last frame (for the pictures' tool).
+var marks_drawn := 0
 ## Names drawn in the last frame (for the pictures' tool).
 var labels_drawn := 0
 var _font: Font
@@ -66,6 +72,28 @@ func _biggest_ring(cn: Dictionary) -> PackedVector2Array:
 
 func _to_screen(p: Vector2) -> Vector2:
 	return size * 0.5 + (p - focus) / km_per_px
+
+
+## The cities with playable districts: [{"place", "keys" (its districts), "at" (on the screen), "r"
+## (the ring's radius)}], in the districts' own order.
+func playable_marks() -> Array:
+	var out: Array = []
+	if world == null or districts == null:
+		return out
+	for d: Dictionary in districts.list:
+		var p: Dictionary = d["place"]
+		if p.is_empty():
+			continue
+		var known := false
+		for m: Dictionary in out:
+			if m["place"] == p:
+				(m["keys"] as Array).append(d["key"])
+				known = true
+				break
+		if not known:
+			out.append({"place": p, "keys": [d["key"]], "at": _to_screen(ArabWorld.at(p)),
+				"r": clampf(1.5 + sqrt(float(p["population"])) / 600.0, 1.5, 6.0) + 5.0})
+	return out
 
 
 ## Segment lists in kilometres, built once (one draw call per kind: 56 thousand roads drawn one
@@ -175,12 +203,19 @@ func _draw_screen(i: int, c: Node2D) -> void:
 				continue
 			var r := clampf(1.5 + sqrt(float(p["population"])) / 600.0, 1.5, 6.0)
 			c.draw_circle(s, r + (1.5 if p["capital"] else 0.0), CAPITAL if p["capital"] else CITY)
+		# A ring round each city that can be played in.
+		marks_drawn = 0
+		for m: Dictionary in playable_marks():
+			if view.has_point(m["at"]):
+				c.draw_arc(m["at"], m["r"], 0.0, TAU, 32, PLAYABLE, 2.5, true)
+				marks_drawn += 1
 		return
 	# More names closer in: cities over NAMED_POP on the whole map, down to a tenth of it close up.
 	# Placed in order (capitals, then the most populous), each left out where it would cover one
 	# already placed (the Nile Delta's names ran into each other).
 	var named := NAMED_POP * clampf(km_per_px / 6.3, 0.1, 1.0)
-	var order: Array = world.places.filter(func(p: Dictionary) -> bool: return p["capital"] or float(p["population"]) >= named)
+	var playable: Array = playable_marks().map(func(m: Dictionary) -> Dictionary: return m["place"])
+	var order: Array = world.places.filter(func(p: Dictionary) -> bool: return p["capital"] or float(p["population"]) >= named or p in playable)
 	order.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		if x["capital"] != y["capital"]:
 			return x["capital"]
@@ -219,6 +254,10 @@ func _draw_screen(i: int, c: Node2D) -> void:
 		if not view.has_point(s):
 			continue
 		var label: String = p["name_ar"]
+		# (A city with several districts says how many.)
+		var here: int = districts.in_city(p).size() if districts and p in playable else 0
+		if here > 1:
+			label += " (%d)" % here
 		var fs := 15 if p["capital"] else 12
 		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at := s + Vector2(-w * 0.5, -8)
@@ -233,4 +272,4 @@ func _draw_screen(i: int, c: Node2D) -> void:
 		taken.append(box)
 		labels_drawn += 1
 		c.draw_string_outline(_font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(1, 1, 1, 0.85))
-		c.draw_string(_font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CAPITAL if p["capital"] else CITY)
+		c.draw_string(_font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PLAYABLE if p in playable else (CAPITAL if p["capital"] else CITY))

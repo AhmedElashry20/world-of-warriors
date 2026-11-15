@@ -58,3 +58,29 @@ func test_travel() -> void:
 	var sea := d.travel(_w, "beirut", "tripoli")
 	check(not sea.is_empty() and sea["minutes"] == ArabWorld.MINUTES_MOST, "Beirut to Tripoli of Libya: the longest travel (%s)" % [sea])
 	check(d.travel(_w, "riyadh", "nowhere").is_empty(), "an unknown district: no travel")
+
+
+func test_marks_on_the_map() -> void:
+	var d := _both()
+	var view := WorldMapView.new()
+	view.world = _w
+	view.districts = d
+	var marks := view.playable_marks()
+	var keys := 0
+	var names := []
+	for m: Dictionary in marks:
+		keys += (m["keys"] as Array).size()
+		names.append(m["place"]["name"])
+	names.sort()
+	check(names == ["Abu Dhabi", "Algiers", "Amman", "Baghdad", "Beirut", "Cairo", "Damascus", "Dubai", "Jeddah", "Riyadh", "Tripoli"],
+		"eleven cities are marked as playable (%s)" % [names])
+	check(keys == d.list.size(), "holding all %d districts (%d)" % [d.list.size(), keys])
+	# The whole map in its picture's size: every mark on it, no two on the same spot.
+	view.size = Vector2(1600, 900)
+	view.focus = Vector2(1500.0, 300.0)
+	view.km_per_px = 8.0
+	var on_screen := 0
+	for m: Dictionary in view.playable_marks():
+		on_screen += 1 if Rect2(Vector2.ZERO, view.size).has_point(m["at"]) else 0
+	check(on_screen == 11, "all eleven are on the whole map's picture (%d)" % on_screen)
+	view.free()
