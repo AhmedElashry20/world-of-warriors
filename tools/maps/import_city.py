@@ -88,6 +88,12 @@ CITIES = {
                 "focus": (36.7860, 3.0608), "clear_lanes": 1.4,
                 # (The way to Mecca from here; the style's own is Tripoli's.)
                 "qibla": 105.0},
+    # Beirut's centre, from the owner's own extract: Nejmeh Square and its clock tower, the Grand
+    # Serail's hill, Martyrs' Square, the Roman baths, the souks; limestone blocks of four floors
+    # on arcaded streets (drawn in Damascus's stone).
+    "beirut": {"city": "Beirut", "city_ar": "بيروت", "district": "Downtown", "district_ar": "وسط البلد",
+               "bbox": (33.8930, 35.4990, 33.9010, 35.5100), "style": "damascene", "levels": 4, "strict_names": True,
+               "focus": (33.8966, 35.5046), "qibla": 164.0},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
@@ -412,6 +418,12 @@ def kind_of(tags):
         return "roof"
     if tags.get("amenity") == "place_of_worship" or b in ("mosque", "church", "cathedral", "chapel", "temple"):
         return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
+    # A tomb or a mausoleum is never a place to fight in, as a place of worship (Beirut's centre
+    # has one mapped as a plain building).
+    grave = (tags.get("name:en", "") + " " + tags.get("name", "")).lower()
+    if tags.get("historic") in ("tomb", "mausoleum") or b in ("mausoleum", "tomb", "shrine") \
+            or any(w in grave for w in ("mausoleum", "ضريح", "مقام ")):
+        return "worship"
     if tags.get("historic") in ("castle", "fort", "fortress") or b in ("fort", "castle"):
         return "fort"
     # Named forts and fortified palaces (Qasr Al Hosn is mapped with another English name).
@@ -458,6 +470,9 @@ def public_name(tags):
 def levels_for(tags, kind, style_levels, foot_area):
     h = number(tags.get("height", ""))
     lv = number(tags.get("building:levels", ""))
+    # (A height under a floor's is a mistake in the data or a slab: one floor's then.)
+    if h and h < LEVEL_H:
+        h = LEVEL_H
     if h:
         return max(1, round(h / LEVEL_H)), h
     if lv:

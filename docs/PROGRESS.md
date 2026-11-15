@@ -9890,3 +9890,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   failed assertions`.
 - Next: pictures of both new districts when the owner allows a window; the Arch of Marcus Aurelius' shape; then
   Khartoum (947 buildings mapped) and Beirut (321) the same way.
+
+## 2026-11-15 — Beirut's centre, a fifteenth district (from the owner's Lebanon file, no download)
+
+- `beirut`: 328 buildings, 358 streets, the sea; Nejmeh Square in the middle of the fighting (docs/CITIES.md,
+  "Beirut"). In the menus with the others. Drawn in Damascus's stone for now.
+- The importer: a tomb or mausoleum is a place of worship (never fought in); a building's height under a floor's
+  is one floor's. Algiers imported again with it (four buildings 1.0 -> 3.4 m); Tripoli's file came out the same.
+- Evidence: city `459 checks, 0 failed` (15 districts); match on Beirut `31 checks, 0 failed`; unit `294 tests, 0
+  failed assertions`.
+- Three districts today, none seen yet: all three wait for the owner's yes to a window (or his phone) for their
+  pictures. The other mapped candidates are thinner (Doha 275 buildings, Muscat 230, Manama 200, Kuwait 167, Fes
+  122, Tunis 53, Old Sana'a 27): each would need a footprint download (15-100 MB, the owner's yes) to be a district.

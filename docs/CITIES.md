@@ -18,6 +18,7 @@ Six real districts, each under its real name, built from open map data:
 | `baghdad`  | بغداد      | المتنبي (Al-Mutanabbi, Al-Qishla) | Baghdadi |
 | `tripoli`  | طرابلس     | المدينة القديمة (Old City, the Red Castle) | Maghrebi |
 | `algiers`  | الجزائر    | القصبة (the Casbah)          | Maghrebi |
+| `beirut`   | بيروت      | وسط البلد (Downtown, Nejmeh Square) | Damascene |
 
 ## Playing
 
@@ -180,6 +181,23 @@ climbs a hill; the ground here is flat).
 - City suite: `430 checks, 0 failed` (14 districts; 305 open houses, 14 flights to a roof, 299 shelters in
   Algiers); match suite on it `31 checks, 0 failed`. Unpictured (no game windows on the Mac without the
   owner's yes).
+
+## Beirut (2026-11-15, from a local extract, no download)
+
+Beirut's centre was cut from the owner's Lebanon file (`lebanon-261024.osm.pbf`, 53 MB) with
+`tools/maps/pbf_extract.py <file> 33.8930 35.4990 33.9010 35.5100 <dir>`, then imported with an empty footprint
+file: 328 OpenStreetMap buildings (big blocks of four to seven floors) and 358 streets; the sea in the
+north-east corner (`sea_polygons`).
+- Nejmeh Square (the fighting area's centre), the Council of Deputies, the Grand Serail's hill, Martyrs' Square,
+  the Roman baths, the souks; Al-Omari and Muhammad al-Amin mosques, the cathedrals and churches and the
+  synagogue: fifteen places of worship, none ever fought in.
+- A tomb or a mausoleum counts as a place of worship now (`kind_of`): the one by Martyrs' Square came in as a
+  plain building one metre high. A height under a floor's is taken as one floor's (`levels_for`); four small
+  buildings of Algiers came up from 1.0 m to 3.4 m by it.
+- Drawn in Damascus's stone ("damascene": the same limestone, bays and balconies); the way to Mecca is the
+  district's own (`"qibla": 164`). Its own look (the French mandate's arcades, red tile roofs) is not made.
+- 21 open houses only (the blocks are tall and few): a district of streets and squares more than of rooms.
+- City suite: `459 checks, 0 failed` (15 districts); match suite on it `31 checks, 0 failed`. Unpictured.
 
 ## Into Unreal: the districts as glTF tiles (2026-10-31)
 
