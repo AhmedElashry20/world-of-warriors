@@ -9981,3 +9981,23 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - The cause is taken to be ENet dropping an unreliable packet when the line's timing wavers (its throttle); not
   proven here (it would need the socket's own counters under the same load).
 - Evidence: net `101 checks, 0 failed` twice after the change.
+
+## 2026-11-15 — What is on the player's device: the settings file's debug switches, the saves, the tools
+
+- Read for "strip debug menus and dev cheats from release builds" and "anything that affects other players must
+  be server-verified" (the owner's skills pack, secure-game-dev):
+  - **`settings.cfg` [debug] `perf_off`** (what is not drawn, for measuring: grass, haze, clutter, far things...)
+    was read by every build. On a computer the file is the player's to edit: grass off is seeing whoever lies in
+    it. `Settings.debug_switches`: a development build's only (the owner's measuring APKs are development
+    builds); a released game ignores the section. Unit test for both.
+  - The chosen primary weapon (`lobby.primary`) is checked by the server against what may be chosen
+    (`_rpc_choose`); the story's "done" list only opens missions on the player's own device.
+  - The saves (`SaveService`): a checksum against a spoilt file, by design not against the player (CLAUDE.md:
+    progress that counts lives on the server, to come with the backend). Nothing online reads them.
+  - The developer tools (`--wow-*-shots`, probes, free cameras) are `tools/*`, left out of every export preset: a
+    released game cannot load them.
+- Evidence: unit `299 tests, 0 failed assertions` (1 new).
+- Left for the launch list: the connection is not encrypted and players are not signed in (both with the identity
+  service, CLAUDE.md section 5); `--wow-timescale`, `--wow-others-hidden` and `--wow-others-still` are still read
+  by a released client (its own drawing and clock only; the server caps what a fast clock sends, NET's flood
+  check).

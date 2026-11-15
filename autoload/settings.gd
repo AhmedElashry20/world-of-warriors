@@ -117,10 +117,11 @@ func load_settings() -> void:
 	invert_y = cf.get_value("controls", "invert_y", invert_y) == true
 	graphics = clampi(int(_num(cf.get_value("video", "graphics", graphics), graphics)), 0, 3)
 	render_scale = clampf(_num(cf.get_value("video", "render_scale", render_scale), render_scale), 0.5, 1.0)
-	perf_off = String(cf.get_value("debug", "perf_off", "")).split(",", false)
+	var dbg := debug_switches(cf, OS.is_debug_build())
+	perf_off = dbg["perf_off"]
 	RigCopy.skip_all = "nimr_copy" in perf_off
 	NimrModel.as_file = "nimr_parts" in perf_off
-	debug_team_size = clampi(int(cf.get_value("debug", "team_size", 0)), 0, 50)
+	debug_team_size = dbg["team_size"]
 	auto_graphics = cf.get_value("video", "auto_graphics", auto_graphics) == true
 	max_fps = int(_num(cf.get_value("video", "max_fps", max_fps), max_fps))
 	if not max_fps in FPS_CHOICES:
@@ -150,6 +151,16 @@ func load_settings() -> void:
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
+
+
+## The [debug] section's switches (what is not drawn or stepped, for measuring; the team size):
+## a development build's only. In a released game a settings file is the player's to edit, and
+## "grass" or "haze" switched off there is seeing whoever lies in it.
+static func debug_switches(cf: ConfigFile, debug_build: bool) -> Dictionary:
+	if not debug_build:
+		return {"perf_off": PackedStringArray(), "team_size": 0}
+	return {"perf_off": String(cf.get_value("debug", "perf_off", "")).split(",", false),
+		"team_size": clampi(int(cf.get_value("debug", "team_size", 0)), 0, 50)}
 
 
 func save_settings() -> void:

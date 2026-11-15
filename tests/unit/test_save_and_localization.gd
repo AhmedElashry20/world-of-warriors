@@ -108,3 +108,14 @@ func test_translations_load() -> void:
 	var ar: Translation = load("res://localization/strings.ar.translation")
 	if ar:
 		check_eq(String(ar.get_message("game.title")), "عالم المحاربين", "Arabic title")
+
+
+## The settings file's [debug] switches count in a development build only.
+func test_debug_switches_are_a_development_builds() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("debug", "perf_off", "grass,haze")
+	cf.set_value("debug", "team_size", 20)
+	var dev: Dictionary = Settings.debug_switches(cf, true)
+	check(Array(dev["perf_off"]) == ["grass", "haze"] and dev["team_size"] == 20, "a development build reads them (%s)" % [dev])
+	var released: Dictionary = Settings.debug_switches(cf, false)
+	check((released["perf_off"] as PackedStringArray).is_empty() and released["team_size"] == 0, "a released game does not (%s)" % [released])
