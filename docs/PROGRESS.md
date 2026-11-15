@@ -9793,3 +9793,23 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   machine on Nov 14), run twice in the same hour: 3 failed and 1 failed, of the same checks. Taken as the load,
   not this step (which with no `net_conditions` only counts ticks on a client). To run again on a calm machine.
 - Next: the reliable events (kills, pick-ups, grenades) under delay; NET again when the Mac is free.
+
+## 2026-11-15 — The events that must arrive, 100 ms late on the bad line; NET again on a calm Mac
+
+- NET on a calm machine (load average 5-7), this branch as of f9baf72: `93 checks, 0 failed` twice. Yesterday's
+  failed runs were the load.
+- `tests/support/slow_multiplayer.gd`: the tests' multiplayer (a MultiplayerAPIExtension round SceneMultiplayer,
+  as Godot 4.7's reference shows it) holds every call sent for a delay, in order: the reliable events on a far
+  line. Inputs and snapshots go at once (NetConditions has them). Tests only; the game's code is untouched.
+- `run_badline_tests.gd`, new part, on the same line (100 ms one way, +-20 ms, 5 % lost, after the second of
+  nothing): a weapon put down by the server is on both clients' ground 113 ms later; A walks onto it, has it once
+  on the server, it is gone from both clients and A's own client holds it; A's grenade flies at once on A
+  (predicted), the server's takes its place 0.000 m apart, B sees it, it goes off and is gone everywhere; A's
+  headshot on a hurt B is confirmed to A as a kill, B's own client goes down, and B is back after the respawn wait
+  with full health. 699 calls went the slow way.
+- Nothing found wrong in the game by this part.
+- Evidence: bad line `29 checks, 0 failed` twice; net `93 checks, 0 failed` (three runs today); unit `294 tests, 0
+  failed assertions`. (Both socket suites end with the engine's "ObjectDB instances leaked at exit": the harness
+  quits with its three sides still up; the same before this step.)
+- Not covered yet: a line past the 30 ticks of rewinding (300 ms one way), a match's own events (a round's end,
+  the circle) on the bad line, and a real phone on mobile data.

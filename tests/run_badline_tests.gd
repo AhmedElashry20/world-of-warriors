@@ -6,6 +6,7 @@ extends SceneTree
 ## Exits with code 1 on any failure. (The harness is run_net_tests.gd's.)
 
 const RANGE := "res://scenes/range/range.tscn"
+const SLOW := "res://tests/support/slow_multiplayer.gd"
 const DELAY_MS := 100.0
 const JITTER_MS := 20.0
 const LOSS := 0.05
@@ -20,6 +21,9 @@ var _move_b := Vector2.ZERO
 var _aim_a: Callable
 var _fire_ticks_a := 0
 var _hits_a: Array = []
+var _grenade_ticks_a := 0
+## Overrides A's look while set: Vector2(yaw, pitch).
+var _look_a := Vector2.INF
 
 
 func _initialize() -> void:
@@ -45,6 +49,8 @@ func _run() -> void:
 	var seed := 11
 	for side: Node in [_server, _a, _b]:
 		side.net_conditions = NetConditions.new(LOSS, DELAY_MS, JITTER_MS, seed)
+		# (And every other call, the events that must arrive, held the same delay by the sender.)
+		side.multiplayer.delay_ms = DELAY_MS
 		seed += 1
 	await _seconds(1.5)
 	var sa: Node3D = _server.players[_id(_a)]
@@ -119,7 +125,9 @@ func _run() -> void:
 		var off2 := (seen_a.global_position - sa.global_position).length()
 		check(off2 < 0.2, "B sees A where the server has A (%.3f m)" % off2)
 
-	# 4. What the line did, and what reached the server.
+	await _event_checks(sa, sb, view_b)
+
+	# 5. What the line did, and what reached the server.
 	for side: Node in [_server, _a, _b]:
 		var n: NetConditions = side.net_conditions
 		print("  %s: %d packets, %d lost, %d late" % [side.get_parent().name, n.offered, n.lost, n.late])
@@ -133,6 +141,70 @@ func _run() -> void:
 	_finish()
 
 
+## 4. The events that must arrive (a thing on the ground, a grenade, a kill), each 100 ms late on
+## top of the bad line: everyone ends with the same world.
+func _event_checks(sa: Node3D, sb: Node3D, view_b: Node3D) -> void:
+	sa.hp = sa.MAX_HP
+	sb.hp = sb.MAX_HP
+	# A thing put down: both clients show it; A walks onto it and takes it; it is gone for everyone.
+	for pid in _server._pickups.keys():
+		_server._pickups.erase(pid)
+		_server._rpc_pickup_remove.rpc(pid)
+	await _seconds(0.5)
+	var t0 := Time.get_ticks_msec()
+	_server._drop_pickup(2, 7, 20, sa.global_position + Vector3(1.8, 0, 0))
+	var only := func(side: Node) -> bool: return side._pickups.size() == 1 and side._pickups.values()[0]["kind"] == 2
+	var seen := await _wait_until(func() -> bool: return only.call(_a) and only.call(_b), 3.0)
+	print("  a weapon put down was on both clients %d ms later" % (Time.get_ticks_msec() - t0))
+	check(seen, "a weapon put down by the server lies on the ground for both clients")
+	var taken := await _wait_until(func() -> bool:
+		sa.global_position = _server._pickups.values()[0]["pos"] if not _server._pickups.is_empty() else sa.global_position
+		sa.velocity = Vector3.ZERO
+		return sa.loadout.primary2 == 2, 3.0)
+	var cleared := await _wait_until(func() -> bool:
+		return _a._pickups.is_empty() and _b._pickups.is_empty() and _a.local_player.loadout.primary2 == 2, 3.0)
+	check(taken and _server._pickups.is_empty(), "A walks onto it and has it on the server, once")
+	check(cleared, "it is gone from both clients' ground and A's own client holds it (%d, %d left)" % [_a._pickups.size(), _b._pickups.size()])
+
+	# A grenade: A's own throw flies at once (predicted), the server's takes its place, B sees it,
+	# and it goes off for everyone.
+	_look_a = Vector2(0.0, -0.35)
+	await _seconds(0.5)
+	var had: int = sa.loadout.grenades
+	_grenade_ticks_a = int(2.7 * Engine.physics_ticks_per_second)
+	await _wait_until(func() -> bool: return not _a._grenades.is_empty(), 4.0)
+	var predicted: bool = not _a._grenades.is_empty() and (_a._grenades.keys()[0] as int) < 0
+	var adopted := await _wait_until(func() -> bool: return _a._grenades.size() == 1 and (_a._grenades.keys()[0] as int) >= 0, 3.0)
+	check(predicted and adopted, "A's throw flies at once on A and the server's grenade takes its place (one grenade, %.3f m apart)" % _a.predicted_gap)
+	var at_b := await _wait_until(func() -> bool: return not _b._grenades.is_empty(), 3.0)
+	check(at_b and sa.loadout.grenades == had - 1, "B sees the grenade; A has one fewer (%d)" % sa.loadout.grenades)
+	var gone := await _wait_until(func() -> bool: return _a._grenades.is_empty() and _b._grenades.is_empty() and _server._grenades.is_empty(), 5.0)
+	check(gone, "it goes off and is gone on the server and both clients")
+	_look_a = Vector2.INF
+
+	# A kill: one headshot on a hurt B. A is told, B's own client goes down, and B is back after
+	# the respawn wait with full health.
+	await _seconds(0.5)
+	sa.hp = sa.MAX_HP
+	sb.hp = 25.0
+	_hits_a.clear()
+	_aim_a = func() -> Vector3: return view_b.global_position + Vector3(0, Hitscan.HEAD_STAND, 0)
+	await _seconds(0.6)
+	_fire_ticks_a = 1
+	var told := await _wait_until(func() -> bool: return not _hits_a.is_empty(), 2.0)
+	check(told and _hits_a[0][0] and _hits_a[0][1], "A's headshot is confirmed to A as a kill (%s)" % [_hits_a])
+	var down := await _wait_until(func() -> bool: return not _b.local_player.alive, 2.0)
+	check(not sb.alive and down, "the server has B down and B's own client shows it")
+	_aim_a = Callable()
+	var up := await _wait_until(func() -> bool: return _b.local_player.alive and is_equal_approx(_b.local_player.hp, sb.MAX_HP), _server.RESPAWN_TIME + 3.0)
+	check(sb.alive and up, "B is back after the respawn wait, with full health on B's own client")
+	var n_held := 0
+	for side: Node in [_server, _a, _b]:
+		n_held += side.multiplayer.held_count
+	print("  %d calls were held %d ms each before being sent" % [n_held, int(DELAY_MS)])
+	check(n_held > 0, "the events did go the slow way (%d calls held)" % n_held)
+
+
 func _bot_a() -> NetInput:
 	var f := NetInput.new()
 	f.move = _move_a
@@ -144,6 +216,12 @@ func _bot_a() -> NetInput:
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1
+	if _grenade_ticks_a > 0:
+		f.buttons |= NetInput.GRENADE
+		_grenade_ticks_a -= 1
+	if _look_a != Vector2.INF:
+		f.yaw = _look_a.x
+		f.pitch = _look_a.y
 	return f
 
 
@@ -153,7 +231,7 @@ func _make_side(side_name: String, mode: String, port: int, source: Callable) ->
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	root.add_child(vp)
-	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	set_multiplayer(load(SLOW).new(), vp.get_path())
 	var r: Node = load(RANGE).instantiate()
 	r.mode = mode
 	r.port = port
