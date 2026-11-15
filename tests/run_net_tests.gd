@@ -395,8 +395,12 @@ func _combat_checks() -> void:
 	_move_b = Vector2(1, 0)
 	await _seconds(0.6)
 	var max_lag := 0.0
+	var off_line := 0.0
 	for i in 3:
 		max_lag = maxf(max_lag, (view_b.global_position - sb.global_position).length())
+		# (And across A's line of fire: along it, a shot hits wherever on its way B is.)
+		var line: Vector3 = (view_b.global_position - sa.global_position) * Vector3(1, 0, 1)
+		off_line = maxf(off_line, absf(((sb.global_position - view_b.global_position) * Vector3(1, 0, 1)).cross(line.normalized()).y))
 		await _tap()
 		await _seconds(0.25)
 		_move_b = -_move_b
@@ -405,6 +409,8 @@ func _combat_checks() -> void:
 	await _seconds(0.3)
 	print("  moving target: A saw B up to %.2f m behind the server; %d of 3 shots hit" % [max_lag, _hits_a.size()])
 	check(max_lag > Hitscan.BODY_RADIUS, "B moved further than its body width within the view delay (%.2f m)" % max_lag)
+	print("  ... of it %.2f m across A's line of fire (a body's radius: %.2f m)" % [off_line, Hitscan.BODY_RADIUS])
+	check(off_line > Hitscan.BODY_RADIUS, "B was off A's line of fire by more than its body's radius: only the rewinding hits (%.2f m)" % off_line)
 	check(_hits_a.size() == 3, "lag compensation: all 3 shots at the seen position hit (%d)" % _hits_a.size())
 	check(is_equal_approx(sb.hp, sb.MAX_HP - 75.0), "B lost 3 x 25 HP on the server (%.0f)" % sb.hp)
 	await _seconds(0.2)

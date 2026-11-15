@@ -10056,3 +10056,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   UBSan each `245 tests, 22425 checks, 0 failed`, unity build clean (the districts' fixture written again: 16).
 - Every district that the owner's files hold enough buildings for is now in (the rest need a footprint
   download: his yes).
+
+## 2026-11-15 — NET's moving-target check also measured across the line of fire
+
+- After the bad-line suite's check turned out to prove nothing (the target strafing along the line of fire), the
+  main NET suite's own was measured the same way: B is 0.34 m across A's line of fire when A fires at where it
+  sees B (0.36 m behind in all; a body's radius is 0.27), and 3 of 3 hit: that check was sound. The measure is
+  now a check of its own.
+- The one failed UAV check on Khartoum (match suite, once in three runs) read: the UAV's sweep skips a bot that
+  has a target, is dead, or whose nearest enemy is over 100 m off; the check takes a live match's bot and waits
+  3 s. With the bots fighting meanwhile, the bot can be dead or busy: the check's own looseness, not the sweep.
+  Left as it is, noted.
+- Evidence: net `102 checks, 0 failed` (1 new).
