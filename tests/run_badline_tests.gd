@@ -93,7 +93,33 @@ func _run() -> void:
 	check(_hits_a.size() == 3, "all 3 shots at the seen B hit (%d)" % _hits_a.size())
 	check(is_equal_approx(_b.local_player.hp, sb.hp), "B's own client shows the server's health (%.0f, %.0f)" % [_b.local_player.hp, sb.hp])
 
-	# 3. What the line did, and what reached the server.
+	# 3. A second of nothing (a phone changing cell) while A runs: A's client says the line is weak,
+	# nobody is dropped, and when the line is back A's view and the server's come together again.
+	_aim_a = Callable()
+	_a.max_correction = 0.0
+	for side: Node in [_server, _a, _b]:
+		(side.net_conditions as NetConditions).blackout(side._line_ms(), 1000.0)
+	var s0 := sa.global_position
+	_move_a = Vector2(0, -1)
+	await _ticks(48)
+	var silent: float = _a.line_silent()
+	check(silent > _a.WEAK_LINE, "0.8 s in, A's client has heard nothing for over half a second (%.2f s)" % silent)
+	await _ticks(42)
+	var held := (sa.global_position - s0).length()
+	var ahead: float = (_a.local_player.global_position - sa.global_position).length()
+	check(_a.line_silent() < _a.WEAK_LINE, "the line back, A's client hears the server again (%.2f s)" % _a.line_silent())
+	await _ticks(30)
+	_move_a = Vector2.ZERO
+	await _seconds(1.5)
+	var back: float = (_a.local_player.global_position - sa.global_position).length()
+	print("  1 s of nothing: at 1.5 s the server had moved A %.2f m and A's own view was %.2f m ahead; A's view was pulled back %.2f m; apart at the end %.3f m" % [held, ahead, _a.max_correction, back])
+	check(_server.players.size() == 2 and _a.status == "range.connected" and _b.status == "range.connected", "nobody was dropped")
+	check(back < 0.15, "A's view and the server's come together again (%.3f m)" % back)
+	if seen_a:
+		var off2 := (seen_a.global_position - sa.global_position).length()
+		check(off2 < 0.2, "B sees A where the server has A (%.3f m)" % off2)
+
+	# 4. What the line did, and what reached the server.
 	for side: Node in [_server, _a, _b]:
 		var n: NetConditions = side.net_conditions
 		print("  %s: %d packets, %d lost, %d late" % [side.get_parent().name, n.offered, n.lost, n.late])
@@ -102,7 +128,8 @@ func _run() -> void:
 		var ps: Variant = _server._peers[_id(side)]
 		var sent: int = side._next_seq
 		print("  %s: %d inputs sent, %d never reached the server, %d thrown from a full queue" % [side.get_parent().name, sent, ps.gaps, ps.dropped])
-		check(ps.gaps * 100 < sent, "under 1 %% of inputs lost for good, each sent three times (%d of %d)" % [ps.gaps, sent])
+		# (The second of nothing took about 57 of each: 60 ticks, the last three sent again after it.)
+		check(ps.gaps - 57 < sent / 100, "under 1 %% of inputs lost for good outside the second of nothing, each sent three times (%d of %d)" % [ps.gaps, sent])
 	_finish()
 
 
@@ -152,6 +179,11 @@ func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures.size()])
 	print("BAD LINE TEST " + ("PASS" if _failures.is_empty() else "FAIL"))
 	quit(0 if _failures.is_empty() else 1)
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
 
 
 func _frames(n: int) -> void:

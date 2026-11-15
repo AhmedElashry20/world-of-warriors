@@ -9772,3 +9772,24 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   three times; net `93 checks, 0 failed`; match `36 checks, 0 failed`; op `61 checks, 0 failed`; bots `28 checks,
   0 failed`.
 - Next: a second of nothing on the line (a phone changing cell), and the reliable events under delay.
+
+## 2026-11-15 — A second of nothing on the line; "weak connection" on the HUD
+
+- `NetConditions.blackout(now, ms)`: nothing passes for that long (a phone changing cell). Unit test.
+- A client counts the ticks since the server's last snapshot (`Range.line_silent()`); past `WEAK_LINE` (0.5 s) the
+  HUD's status line starts with `range.weak_line` ("Weak connection" / "الاتصال ضعيف"). Unpictured (no game windows
+  on the Mac without the owner's yes).
+- `run_badline_tests.gd`, new part: on the same bad line, a second of nothing on every side while A runs. 0.8 s in
+  A's client has heard nothing for 0.68 s (weak); 1.5 s in it hears the server again; nobody is dropped; at the
+  end A's view and the server's are 0.000 m apart and B sees A where the server has A. The cost, as it must be: the
+  server never got that second's inputs (57-58 of them: only the last three are sent again), so A's view was
+  pulled back 3.09 m when the line came back (over the 2 m that is eased: a jump). Left so: the server cannot run
+  inputs it never had, and a client that sent a whole second again would be a lag switch's friend.
+- Evidence: unit `294 tests, 0 failed assertions`; bad line `19 checks, 0 failed` twice; match `36 checks, 0
+  failed`; op `61 checks, 0 failed`.
+- NET under the owner's other work (Android Studio and Flutter builds, a VM; load average 120-260, 14 of 15 GB of
+  swap used): 4 runs with this step `93 checks`, 2, 3, 6 and 2 failed, different checks each time (the view
+  delay, the passenger's seat, the weapon switch, the 10 m drop). The commit before (581a09f, 93/0 on a calm
+  machine on Nov 14), run twice in the same hour: 3 failed and 1 failed, of the same checks. Taken as the load,
+  not this step (which with no `net_conditions` only counts ticks on a client). To run again on a calm machine.
+- Next: the reliable events (kills, pick-ups, grenades) under delay; NET again when the Mac is free.

@@ -64,3 +64,16 @@ func test_a_bunch_is_spread_as_it_was_sent() -> void:
 		n.offer(1064.0, 4 + i, 564.0 + i * 16.0)
 	check(n.due(1115.0).is_empty() and n.due(1116.0) == [4], "the second bunch's first is due as if it had come 48 ms before its last")
 	check(n.due(1148.0) == [5, 6] and n.due(1163.0).is_empty() and n.due(1164.0) == [7], "the rest a tick apart, the last a full delay after it came")
+
+
+func test_blackout_loses_everything_for_its_time() -> void:
+	var n := NetConditions.new(0.0, 50.0)
+	n.blackout(100.0, 1000.0)
+	var got: Array = []
+	for i in 100:
+		n.offer(i * 16.0, i)
+		got.append_array(n.due(i * 16.0))
+	got.append_array(n.due(5000.0))
+	# (Offered at 0, 16 ... 1584: those from 112 to 1088 fall in it, 62 of them.)
+	check(n.lost == 62 and got.size() == 38, "the 62 packets of that second are lost, the other 38 pass (%d, %d)" % [n.lost, got.size()])
+	check(got.slice(0, 8) == [0, 1, 2, 3, 4, 5, 6, 69], "those before it and after it, in order (%s)" % [got.slice(0, 8)])

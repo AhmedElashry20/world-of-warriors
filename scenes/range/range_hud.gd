@@ -593,6 +593,8 @@ func _process(dt: float) -> void:
 	if ping >= 0:
 		parts.append(Loc.fmt("range.ping", {"ms": ping}))
 	parts.append(Loc.fmt("range.fps", {"fps": int(Engine.get_frames_per_second())}))
+	if session.line_silent() > session.WEAK_LINE:
+		parts.insert(0, tr("range.weak_line"))
 	_info.text = "  ·  ".join(parts)
 
 

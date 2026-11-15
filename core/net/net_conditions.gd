@@ -25,6 +25,8 @@ var _held: Array = []
 var _next := 0
 ## The newest packet given out, by sender.
 var _last_out := {}
+var _dead_from := INF
+var _dead_to := -INF
 ## The receiver's clock less each sender's, by its quickest packet so far.
 var _ahead := {}
 
@@ -52,6 +54,9 @@ func offer(now_ms: float, payload: Variant, sent_ms := NAN, source := 0) -> void
 		now_ms = sent_ms + _ahead[source]
 	var number := _next
 	_next += 1
+	if now_ms >= _dead_from and now_ms < _dead_to:
+		lost += 1
+		return
 	if loss > 0.0 and _rng.randf() < loss:
 		lost += 1
 		return
@@ -59,6 +64,13 @@ func offer(now_ms: float, payload: Variant, sent_ms := NAN, source := 0) -> void
 	if jitter_ms > 0.0:
 		wait = maxf(wait + _rng.randf_range(-jitter_ms, jitter_ms), 0.0)
 	_held.append([now_ms + wait, number, payload, source])
+
+
+## Nothing passes for `ms` from `now_ms` (a phone changing cell, a lift): every packet whose time
+## of arrival falls in it is lost.
+func blackout(now_ms: float, ms: float) -> void:
+	_dead_from = now_ms
+	_dead_to = now_ms + ms
 
 
 ## The packets whose time has come, soonest first; one overtaken by a newer packet is dropped.

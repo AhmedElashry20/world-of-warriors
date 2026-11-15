@@ -663,6 +663,18 @@ func leave() -> void:
 	get_tree().change_scene_to_file(GameState.MAIN_MENU)
 
 
+## A client: the line counts as weak once nothing has come from the server for this long (30 of
+## its snapshots missed), and the HUD says so.
+const WEAK_LINE := 0.5
+## Physics ticks since the server's last snapshot.
+var _silent_ticks := 0
+
+
+## Seconds since the server was last heard, on a client in a match (0 otherwise).
+func line_silent() -> float:
+	return float(_silent_ticks) / Engine.physics_ticks_per_second if mode == "client" and status == "range.connected" else 0.0
+
+
 ## Round-trip time to the server in milliseconds, or -1 when unknown.
 func ping_ms() -> int:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -4802,6 +4814,7 @@ func _rpc_snapshot(tick: int, own_bytes: PackedByteArray, others: PackedByteArra
 
 
 func _snapshot_in(tick: int, own_bytes: PackedByteArray, others: PackedByteArray, targets: Array, match_bytes: PackedByteArray) -> void:
+	_silent_ticks = 0
 	var t4 := Time.get_ticks_usec()
 	if _measuring_packets:
 		cost["client: largest snapshot bytes"] = maxi(int(cost.get("client: largest snapshot bytes", 0)), var_to_bytes([tick, own_bytes, others, targets, match_bytes]).size())
@@ -5043,6 +5056,7 @@ func _reconcile(s: Array) -> void:
 func _client_tick(dt: float) -> void:
 	if local_player == null:
 		return
+	_silent_ticks += 1
 	if not _own_state.is_empty():
 		var tr := Time.get_ticks_usec()
 		_reconcile(_own_state)
