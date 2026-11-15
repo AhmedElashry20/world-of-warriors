@@ -122,3 +122,97 @@ TEST(world_travel_minutes)
 	Near(World::TravelMinutes(921.4), 11.143, "Riyadh to Jeddah's 921 km: about 11 minutes", 0.01);
 	Near(World::TravelMinutes(5000.0), 15.0, "never over 15");
 }
+
+namespace
+{
+const World::Districts& TheDistricts()
+{
+	static World::Districts D;
+	static bool bLoaded = false;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		D.LoadFile(Here() + "../../data/world/districts.json", TheMap());
+	}
+	return D;
+}
+
+std::vector<std::vector<std::string>> DistrictFixture()
+{
+	std::ifstream F(Here() + "data/world_districts.tsv");
+	std::vector<std::vector<std::string>> Rows;
+	std::string Line;
+	while (std::getline(F, Line))
+	{
+		if (Line.empty() || Line[0] == '#')
+		{
+			continue;
+		}
+		std::vector<std::string> Cells;
+		std::stringstream S(Line);
+		std::string C;
+		while (std::getline(S, C, '\t'))
+		{
+			Cells.push_back(C);
+		}
+		Rows.push_back(Cells);
+	}
+	return Rows;
+}
+} // namespace
+
+// The playable districts (data/world/districts.json) against the Godot game's WorldDistricts
+// (data/world_districts.tsv, written by tools/world_fixture.gd).
+TEST(world_districts_belong_to_godots_cities)
+{
+	const World::Map& M = TheMap();
+	const World::Districts& D = TheDistricts();
+	int Seen = 0;
+	for (const auto& R : DistrictFixture())
+	{
+		if (R.size() != 4 || R[0] != "in")
+		{
+			continue;
+		}
+		++Seen;
+		const World::District* X = D.Find(R[1]);
+		Check(X != nullptr && X->Place >= 0, R[1] + " is on the map, in a city");
+		if (!X || X->Place < 0)
+		{
+			continue;
+		}
+		const World::Place& P = M.Places()[static_cast<std::size_t>(X->Place)];
+		Check(P.Name == R[2] && P.Country == R[3], R[1] + " is in " + R[2] + ", " + R[3] + " (got " + P.Name + ", " + P.Country + ")");
+	}
+	Check(Seen >= 15 && static_cast<std::size_t>(Seen) == D.List().size(), "every district checked (" + std::to_string(Seen) + ")");
+	const World::District* Tripoli = D.Find("tripoli");
+	Check(Tripoli && Tripoli->Place >= 0 && M.Places()[static_cast<std::size_t>(Tripoli->Place)].Country == "LY", "Tripoli is Libya's, not Lebanon's");
+	const World::District* Riyadh = D.Find("riyadh");
+	Check(Riyadh && D.InCity(Riyadh->Place).size() == 2, "Riyadh has its two districts");
+	Check(D.InCity(-1).empty(), "no city: no districts");
+}
+
+TEST(world_district_travel_matches_godot)
+{
+	const World::Map& M = TheMap();
+	const World::Districts& D = TheDistricts();
+	int Seen = 0;
+	for (const auto& R : DistrictFixture())
+	{
+		if (R.size() != 6 || R[0] != "go")
+		{
+			continue;
+		}
+		++Seen;
+		const World::Travel T = D.Between(M, R[1], R[2]);
+		Check(T.bKnown, R[1] + " to " + R[2] + ": known");
+		const double Km = std::stod(R[3]);
+		Near(T.Km, Km, R[1] + " to " + R[2] + ": " + std::to_string(T.Km) + " km against " + R[3], 0.5 + Km * 0.0005);
+		Check(T.bByRoad == (R[4] == "1"), R[1] + " to " + R[2] + ": by road as in Godot");
+		Near(T.Minutes, std::stod(R[5]), R[1] + " to " + R[2] + ": minutes", 0.02);
+	}
+	Check(Seen == 10, "10 travels checked");
+	Check(!D.Between(M, "riyadh", "nowhere").bKnown, "an unknown district: no travel");
+	const World::Travel Same = D.Between(M, "riyadh", "riyadh_olaya");
+	Check(Same.bKnown && Same.Km == 0.0 && Same.Minutes == World::MinutesBase, "two districts of one city: the shortest travel");
+}

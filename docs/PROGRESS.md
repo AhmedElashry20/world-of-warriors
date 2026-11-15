@@ -9902,3 +9902,24 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Three districts today, none seen yet: all three wait for the owner's yes to a window (or his phone) for their
   pictures. The other mapped candidates are thinner (Doha 275 buildings, Muscat 230, Manama 200, Kuwait 167, Fes
   122, Tunis 53, Old Sana'a 27): each would need a footprint download (15-100 MB, the owner's yes) to be a district.
+
+## 2026-11-15 — The playable districts on the Arab world's map (WorldDistricts; Wow::World::Districts)
+
+- The world's map (4,167 places, the roads) and the 15 playable districts did not know each other: nothing said
+  which city a district is in, or how long the travel between two takes. The owner's war mode needs both
+  (choosing the region comes later, his word: this is the rule under it, no screen yet).
+- `data/world/districts.json` (`tools/maps/districts_index.py`, from the importer's own list): each district's
+  key, names and place (the middle of its bounds).
+- `WorldDistricts` (core/world/world_districts.gd): each district's city among the map's places (the nearest
+  city within 30 km: Tripoli is Libya's, not Lebanon's; Deira is Dubai's), a city's districts (Riyadh, Jeddah,
+  Cairo and Dubai have two), and the travel between two (ArabWorld's roads and 5 to 15 minutes; two districts of
+  one city, 5). Read-only data, the same on the server and every client.
+- The Unreal rules in the same step: `Wow::World::Districts`, `CityNear`, `Between` (Rules/WowWorld.h/.cpp), with
+  two tests against the Godot game's answers (`tools/world_fixture.gd` writes `world_districts.tsv`: 15 districts,
+  10 travels: Riyadh-Jeddah 921.4 km by road 11.1 minutes, Tripoli-Algiers 1,286 km by road 13.6, Damascus-Beirut
+  113 km 5.8, Beirut-Tripoli not by road 15).
+- A unit test keeps the index in step with `CityMap.CITIES` (a district added without it fails).
+- Evidence: unit `298 tests, 0 failed assertions` (4 new); `unreal/RulesTests/run.sh`: g++, clang++ strict, ASan +
+  UBSan each `245 tests, 22423 checks, 0 failed`, unity build clean.
+- Next: the districts drawn on the world map's screen (a ring and the district's name by its city), when a
+  window is allowed to see it.

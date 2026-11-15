@@ -1,0 +1,26 @@
+# Made by tools/world_fixture.gd from the Godot game's WorldDistricts: 'in' key, city, country | 'go' a, b, km, by_road, minutes
+in	riyadh	Riyadh	SA
+in	cairo	Cairo	EG
+in	damascus	Damascus	SY
+in	dubai	Dubai	AE
+in	abudhabi	Abu Dhabi	AE
+in	jeddah	Jeddah	SA
+in	riyadh_olaya	Riyadh	SA
+in	jeddah_hamra	Jeddah	SA
+in	cairo_downtown	Cairo	EG
+in	amman	Amman	JO
+in	deira	Dubai	AE
+in	baghdad	Baghdad	IQ
+in	tripoli	Tripoli	LY
+in	algiers	Algiers	DZ
+in	beirut	Beirut	LB
+go	riyadh	riyadh_olaya	0.000	1	5.0000
+go	riyadh	jeddah	921.417	1	11.1428
+go	cairo	baghdad	1912.923	0	15.0000
+go	damascus	beirut	113.253	1	5.7550
+go	amman	damascus	200.589	1	6.3373
+go	dubai	abudhabi	144.037	1	5.9602
+go	deira	dubai	0.000	1	5.0000
+go	tripoli	algiers	1286.388	1	13.5759
+go	beirut	tripoli	3132.482	0	15.0000
+go	jeddah_hamra	cairo_downtown	1723.141	0	15.0000

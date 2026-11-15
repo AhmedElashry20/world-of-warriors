@@ -99,4 +99,51 @@ private:
 	double Shortest(std::size_t From, std::size_t To, std::unordered_map<std::size_t, std::size_t>* Came) const;
 };
 
+// The playable districts on the map (core/world/world_districts.gd, WorldDistricts), from
+// data/world/districts.json (tools/maps/districts_index.py): where each is, the city of the map
+// it belongs to, and the travel between two.
+constexpr double CityReach = 30.0;
+
+struct District
+{
+	std::string Key;
+	std::string City;
+	std::string CityAr;
+	std::string Name;
+	std::string NameAr;
+	double Lat = 0.0;
+	double Lon = 0.0;
+	// Its city among the map's places (an index into Map::Places()); -1 when none is near.
+	int Place = -1;
+};
+
+struct Travel
+{
+	bool bKnown = false;
+	double Km = 0.0;
+	bool bByRoad = false;
+	double Minutes = 0.0;
+};
+
+// The map's city nearest to (Lat, Lon) within CityReach, a place of kind "city" first; -1 when none.
+int CityNear(const Map& World, double Lat, double Lon);
+
+class Districts
+{
+public:
+	// From the parsed districts.json; false when it is not one. Entries without a key or a place are skipped.
+	bool Load(const Json::Value& Data, const Map& World);
+	bool LoadFile(const std::string& Path, const Map& World);
+
+	const std::vector<District>& List() const { return Items; }
+	const District* Find(const std::string& Key) const;
+	// The keys of the districts of the map's place number Place.
+	std::vector<std::string> InCity(int Place) const;
+	// Two districts of one city: no road, the shortest travel. Unknown when either is, or has no city.
+	Travel Between(const Map& World, const std::string& A, const std::string& B) const;
+
+private:
+	std::vector<District> Items;
+};
+
 } // namespace Wow::World

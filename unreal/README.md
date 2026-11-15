@@ -214,6 +214,12 @@ world_distances.tsv`, `tools/world_fixture.gd`). In a packaged game the file mus
 `+DirectoriesToAlwaysStageAsNonUFS=(Path="Data/World")` to `Config/DefaultGame.ini` and copy the JSON to
 `Content/Data/World/` before packaging (to do on the new Mac with the editor).
 
+The playable districts are on it too: `World::Districts::LoadFile` reads `data/world/districts.json` (15 districts:
+key, names, where it is; `tools/maps/districts_index.py` writes it from the importer's list), gives each its city
+among the map's places (`CityNear`: Tripoli is Libya's), a city's districts (`InCity`) and the travel between two
+(`Between`: two districts of one city, 5 minutes). Checked against the Godot game's `WorldDistricts`
+(`RulesTests/data/world_districts.tsv`). Stage `districts.json` beside the map's file.
+
 ## Not done yet
 
 - Sign-in through the identity service (Epic Online Services or equivalent) on the server.

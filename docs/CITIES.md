@@ -92,6 +92,9 @@ All 22 countries with their cities, towns and main roads, as one map: see `docs/
    `python3 -I tools/maps/fetch_city.py <key> <folder>`
 3. Import it (the fetch prints this line): `python3 -I tools/maps/import_city.py <key>
    <folder>/osm.json <folder>/tile.csv.gz data/maps/<key>.json <folder>/relations.json`
+   Then `python3 -I tools/maps/districts_index.py` (the district's place on the Arab world's map,
+   `data/world/districts.json`) and `godot --headless --path . --script res://tools/world_fixture.gd`
+   (the Unreal rules' fixture).
 4. Check it: `godot --headless --path . --script res://tests/run_city_tests.gd` and
    `godot --headless --path . --script res://tests/run_match_tests.gd -- <key>`; look at it with
    `godot --path . -- --wow-host --wow-map=<key> --wow-city-shots=<dir>`.

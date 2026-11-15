@@ -240,4 +240,111 @@ std::vector<Km> Map::Route(const Place& A, const Place& B) const
 	return Out;
 }
 
+int CityNear(const Map& World, double Lat, double Lon)
+{
+	const Km Here = Project(Lat, Lon);
+	int Best = -1;
+	double BestD = CityReach;
+	bool bBestCity = false;
+	const std::vector<Place>& All = World.Places();
+	for (std::size_t I = 0; I < All.size(); ++I)
+	{
+		const double D = Dist(All[I].At(), Here);
+		if (D > CityReach)
+		{
+			continue;
+		}
+		const bool bCity = All[I].Kind == "city";
+		if ((bCity && !bBestCity) || (bCity == bBestCity && D < BestD))
+		{
+			Best = static_cast<int>(I);
+			BestD = D;
+			bBestCity = bCity;
+		}
+	}
+	return Best;
+}
+
+bool Districts::Load(const Json::Value& Data, const Map& World)
+{
+	Items.clear();
+	if (Data.K != Json::Value::Kind::Object || Data["districts"].K != Json::Value::Kind::List)
+	{
+		return false;
+	}
+	for (const Json::Value& D : Data["districts"].L)
+	{
+		if (D.K != Json::Value::Kind::Object || D["key"].Str().empty() || D["at"].Size() != 2)
+		{
+			continue;
+		}
+		District X;
+		X.Key = D["key"].Str();
+		X.City = D["city"].Str();
+		X.CityAr = D["city_ar"].Str();
+		X.Name = D["district"].Str();
+		X.NameAr = D["district_ar"].Str();
+		X.Lat = D["at"].At(0).Num();
+		X.Lon = D["at"].At(1).Num();
+		X.Place = CityNear(World, X.Lat, X.Lon);
+		Items.push_back(std::move(X));
+	}
+	return true;
+}
+
+bool Districts::LoadFile(const std::string& Path, const Map& World)
+{
+	Json::Value Data;
+	return Json::ParseFile(Path, Data) && Load(Data, World);
+}
+
+const District* Districts::Find(const std::string& Key) const
+{
+	for (const District& D : Items)
+	{
+		if (D.Key == Key)
+		{
+			return &D;
+		}
+	}
+	return nullptr;
+}
+
+std::vector<std::string> Districts::InCity(int Place) const
+{
+	std::vector<std::string> Out;
+	for (const District& D : Items)
+	{
+		if (Place >= 0 && D.Place == Place)
+		{
+			Out.push_back(D.Key);
+		}
+	}
+	return Out;
+}
+
+Travel Districts::Between(const Map& World, const std::string& A, const std::string& B) const
+{
+	const District* Da = Find(A);
+	const District* Db = Find(B);
+	Travel Out;
+	if (!Da || !Db || Da->Place < 0 || Db->Place < 0)
+	{
+		return Out;
+	}
+	Out.bKnown = true;
+	if (Da->Place == Db->Place)
+	{
+		Out.bByRoad = true;
+		Out.Minutes = MinutesBase;
+		return Out;
+	}
+	const std::vector<Place>& All = World.Places();
+	const Way W = World.Distance(All[static_cast<std::size_t>(Da->Place)], All[static_cast<std::size_t>(Db->Place)]);
+	Out.Km = W.Km;
+	Out.bByRoad = W.bByRoad;
+	Out.Minutes = TravelMinutes(W.Km);
+	return Out;
+}
+
 } // namespace Wow::World
