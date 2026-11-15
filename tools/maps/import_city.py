@@ -69,6 +69,16 @@ CITIES = {
                 # (The fighting round Al-Mutanabbi Street and Al-Qishla, not the densest square, which
                 # left both at its edge.)
                 "focus": (33.3414, 44.3890)},
+    # Tripoli's old city (Libya), from the owner's own extract: the walled medina between the Red
+    # Castle (As-Saraya Al-Hamra) and the harbour, the Arch of Marcus Aurelius, the Qaramanli and
+    # Gurgi mosques, the clock tower's square, Souq Al-Mushir; whitewashed houses with green and
+    # blue doors and shutters ("maghrebi").
+    "tripoli": {"city": "Tripoli", "city_ar": "طرابلس", "district": "Old City", "district_ar": "المدينة القديمة",
+                "bbox": (32.8930, 13.1740, 32.9010, 13.1840), "style": "maghrebi", "levels": 2, "strict_names": True,
+                # (The clock tower's square and Souq Al-Mushir, inside the walls by the castle.)
+                "focus": (32.8966, 13.1788),
+                # (Its lanes are drawn as lines between houses drawn to their walls: see clear_lanes.)
+                "clear_lanes": 1.4},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
@@ -174,6 +184,128 @@ def chain_pieces(ways):
             w = w[::-1]
         ring += w
     return ring + [ring[0]]
+
+
+def sea_polygons(coasts, half):
+    """The sea as water polygons, from coastline ways (`coasts`, each a list of [x, z], in the
+    order OpenStreetMap gives them: land on the left hand, sea on the right) inside a box of
+    half-size `half` round the origin. Ways are joined end to start; each run is cut to the box
+    and closed round the box's edge on the sea's side."""
+    hx, hz = half
+    runs = [list(c) for c in coasts if len(c) >= 2]
+    joined = True
+    while joined:
+        joined = False
+        for i, a in enumerate(runs):
+            for j, b in enumerate(runs):
+                if i != j and math.dist(a[-1], b[0]) < 0.5:
+                    runs[i] = a + b[1:]
+                    del runs[j]
+                    joined = True
+                    break
+            if joined:
+                break
+
+    def inside(q):
+        return abs(q[0]) <= hx and abs(q[1]) <= hz
+
+    def along(q):
+        """Where a point on the box's edge is, going round it: 0 at the north-west corner, east
+        along the north edge, then south, west and north again (0 to 4)."""
+        x, z = q
+        d = [abs(z + hz), abs(x - hx), abs(z - hz), abs(x + hx)]
+        e = d.index(min(d))
+        if e == 0:
+            return (x + hx) / (2 * hx)
+        if e == 1:
+            return 1 + (z + hz) / (2 * hz)
+        if e == 2:
+            return 2 + (hx - x) / (2 * hx)
+        return 3 + (hz - z) / (2 * hz)
+
+    corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]
+    out = []
+    for run in runs:
+        # The longest stretch of it inside the box, with the points just outside at each end
+        # pulled onto the edge.
+        best, cur = [], []
+        for q in run + [None]:
+            if q is not None and inside(q):
+                cur.append(q)
+            else:
+                if len(cur) > len(best):
+                    best = cur
+                cur = []
+        if len(best) < 2:
+            continue
+        pts = [[min(max(q[0], -hx), hx), min(max(q[1], -hz), hz)] for q in best]
+        t_end, t_start = along(pts[-1]), along(pts[0])
+        ways_round = []
+        for step in (1, -1):
+            ring, t = list(pts), t_end
+            # From the run's end round the edge to its start, by the corners passed on the way.
+            span = (t_start - t_end) % 4 if step == 1 else (t_end - t_start) % 4
+            k = math.floor(t) + 1 if step == 1 else math.ceil(t) - 1
+            gone = (k - t) if step == 1 else (t - k)
+            while gone < span:
+                ring.append(corners[k % 4])
+                k += step
+                gone += 1
+            ways_round.append(ring)
+        # The sea is on the right hand of the way: in [x east, z south], right of (dx, dz) is (-dz, dx).
+        m = len(pts) // 2
+        dx, dz = pts[m][0] - pts[m - 1][0], pts[m][1] - pts[m - 1][1]
+        n = math.hypot(dx, dz) or 1.0
+        probe = [(pts[m][0] + pts[m - 1][0]) / 2 - dz / n * 4.0, (pts[m][1] + pts[m - 1][1]) / 2 + dx / n * 4.0]
+        for ring in ways_round:
+            if len(ring) >= 3 and point_in(probe, ring):
+                out.append([[round(q[0], 2), round(q[1], 2)] for q in ring])
+                break
+    return out
+
+
+def clear_lanes(buildings, streets, clear):
+    """Keeps the lanes walkable in an old city mapped tightly (Tripoli's medina: lanes two or three
+    metres wide, drawn as lines; a house's corner drawn a metre across one stops everyone there).
+    Each building corner nearer than `clear` metres to a lane's line, or across it from the
+    building's own middle, is moved back to `clear` from the line on the building's side. A
+    building whose middle is itself that near the line is left alone (the lane does run through
+    it). Returns how many corners were moved."""
+    moved = 0
+    for b in buildings:
+        poly = b["poly"]
+        mid = centre(poly)
+        xs = [q[0] for q in poly]
+        zs = [q[1] for q in poly]
+        x0, x1, z0, z1 = min(xs) - clear, max(xs) + clear, min(zs) - clear, max(zs) + clear
+        for st in streets:
+            if st["kind"] == "steps":
+                continue
+            pts = st["pts"]
+            for i in range(len(pts) - 1):
+                a, c = pts[i], pts[i + 1]
+                if max(a[0], c[0]) < x0 or min(a[0], c[0]) > x1 or max(a[1], c[1]) < z0 or min(a[1], c[1]) > z1:
+                    continue
+                dx, dz = c[0] - a[0], c[1] - a[1]
+                length = math.hypot(dx, dz)
+                if length < 0.5:
+                    continue
+                ux, uz = dx / length, dz / length
+                # Which side of the line the building's middle is on, and how far.
+                side = (mid[0] - a[0]) * -uz + (mid[1] - a[1]) * ux
+                if abs(side) <= clear:
+                    continue
+                sign = 1.0 if side > 0 else -1.0
+                for k, q in enumerate(poly):
+                    t = (q[0] - a[0]) * ux + (q[1] - a[1]) * uz
+                    if t < -clear or t > length + clear:
+                        continue
+                    off = ((q[0] - a[0]) * -uz + (q[1] - a[1]) * ux) * sign
+                    if off < clear:
+                        push = clear - off
+                        poly[k] = [round(q[0] + -uz * sign * push, 2), round(q[1] + ux * sign * push, 2)]
+                        moved += 1
+    return moved
 
 
 def open_ring(pts):
@@ -308,6 +440,7 @@ def main():
     fr = Frame(meta["bbox"])
     osm = json.load(open(osm_path, encoding="utf-8"))
     buildings, streets, walls, gates, water = [], [], [], [], []
+    coasts = []
     for el in osm.get("elements", []):
         tags = el.get("tags", {})
         geom = el.get("geometry")
@@ -339,6 +472,8 @@ def main():
             gates.append({"at": centre(open_ring(pts)), "name": name, "name_ar": name_ar})
         elif tags.get("natural") == "water" or tags.get("waterway") in ("riverbank", "canal"):
             water.append({"poly": open_ring(pts)})
+        elif tags.get("natural") == "coastline":
+            coasts.append(pts)
     # Named places mapped as a point on an unnamed building (Historic Jeddah's houses: Naseef
     # House, the Matbouli and Salloum houses, as museums and attractions): the building takes the
     # name, so the minimap's place names and the landmark have them.
@@ -440,6 +575,13 @@ def main():
             buildings.append({"poly": poly, "levels": lv, "height": round(h, 1), "kind": "house",
                               "name": "", "name_ar": "", "src": "ms"})
             kept += 1
+    if "clear_lanes" in meta:
+        n_moved = clear_lanes(buildings, streets, meta["clear_lanes"])
+        buildings = [bd for bd in buildings if area(bd["poly"]) > 6.0]
+        print(f"{city}: {n_moved} building corners moved back from the lanes' lines")
+    # The sea, from the coastline (Tripoli's harbour): OpenStreetMap maps it as a line, not a shape.
+    for ring in sea_polygons(coasts, [fr.size()[0] / 2, fr.size()[1] / 2]):
+        water.append({"poly": ring, "sea": True})
     out = {k: meta[k] for k in ("city", "city_ar", "district", "district_ar", "style")}
     # Where the fighting area is centred, when not on the densest square (CityMap._densest_square).
     if "focus" in meta:

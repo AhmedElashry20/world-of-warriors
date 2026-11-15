@@ -9,7 +9,7 @@ extends Node3D
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out).
 
-const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
+const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
@@ -570,6 +570,10 @@ func _style_materials() -> Dictionary:
 		"baghdadi":
 			return {"wall": MapKit.building("red_brick_plaster_patch_02", 1.6, "1k", Color(1.05, 1.32, 1.18)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.9, 0.78)), "ground": "cobblestone_square"}
+		# Tripoli's old city: whitewash over the stone, renewed every year, paved lanes.
+		"maghrebi":
+			return {"wall": MapKit.building("white_rough_plaster", 1.6, "2k", Color(1.0, 0.99, 0.96)),
+				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "concrete_wall_008"}
@@ -1896,13 +1900,13 @@ func _finial(st: SurfaceTool, at: Vector3, size: float) -> void:
 const WINDOWS := {
 	"najdi": [0.7, 0.8, 1.5, 3.6], "gulf": [0.9, 1.3, 0.9, 3.2], "cairene": [1.0, 1.7, 0.8, 3.0],
 	"damascene": [0.9, 1.5, 0.9, 3.2], "gulf_modern": [2.6, 2.0, 0.6, 3.0], "hijazi": [0.9, 1.6, 0.8, 3.0],
-	"baghdadi": [0.9, 1.5, 0.9, 3.2],
+	"baghdadi": [0.9, 1.5, 0.9, 3.2], "maghrebi": [0.8, 1.2, 1.2, 3.4],
 }
 ## Where every other upper-floor window is a wooden bay standing out from the wall: Cairo's and
 ## Damascus's mashrabiyas, Baghdad's shanasheel.
 const BAY_STYLES := ["cairene", "damascene", "baghdadi"]
 ## The old cities: paved lanes, asphalt only on the main roads, no pavements on the lanes.
-const OLD_STYLES := ["najdi", "cairene", "damascene", "gulf", "hijazi", "baghdadi"]
+const OLD_STYLES := ["najdi", "cairene", "damascene", "gulf", "hijazi", "baghdadi", "maghrebi"]
 ## Baghdad's shanasheel: dark varnished wood, or painted turquoise or blue.
 const SHANASHEEL_COLOURS := [Color(0.28, 0.18, 0.1), Color(0.24, 0.16, 0.1), Color(0.14, 0.36, 0.38), Color(0.18, 0.26, 0.42)]
 
@@ -2437,7 +2441,7 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 
 
 ## The direction of Mecca (degrees clockwise from north) from each style's city.
-const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0, "hijazi": 103.0, "baghdadi": 200.0}
+const QIBLA := {"damascene": 167.0, "cairene": 136.0, "najdi": 245.0, "gulf": 255.0, "gulf_modern": 255.0, "hijazi": 103.0, "baghdadi": 200.0, "maghrebi": 109.0}
 
 ## A great mosque is built on its footprint's rectangle (see _great_rect): the footprint in the
 ## data becomes that rectangle before anything else uses it, so streets, spawns, routes and the
@@ -2903,9 +2907,11 @@ const WINDOW_DEPTH := 0.16
 ## cross of mullions (the owner, Nov 9: houses' texture weak; every window was a black hole): the
 ## styles that have them, the share shut, and the shutters' paints (weathered wood, dark green,
 ## turquoise).
-const SHUTTER_STYLES := ["najdi", "hijazi", "damascene", "cairene", "gulf", "baghdadi"]
+const SHUTTER_STYLES := ["najdi", "hijazi", "damascene", "cairene", "gulf", "baghdadi", "maghrebi"]
 const SHUTTER_SHARE := 2
 const SHUTTER_COLOURS := [Color(0.36, 0.25, 0.15), Color(0.3, 0.21, 0.13), Color(0.18, 0.3, 0.22), Color(0.17, 0.36, 0.38)]
+## Tripoli's old city: doors and shutters painted green or blue against the whitewash.
+const MAGHREBI_SHUTTERS := [Color(0.12, 0.34, 0.22), Color(0.15, 0.3, 0.52), Color(0.14, 0.4, 0.42), Color(0.1, 0.27, 0.18)]
 
 
 ## What is in a window: shut wooden shutters on SHUTTER_SHARE of three in the old styles (not a lit
@@ -2915,7 +2921,8 @@ func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 		return
 	var face := at + out * 0.05
 	if style in SHUTTER_STYLES and not lit_here and posmod(wh / 7, 3) < SHUTTER_SHARE:
-		var paint: Color = SHUTTER_COLOURS[posmod(wh / 31, SHUTTER_COLOURS.size())]
+		var paints: Array = MAGHREBI_SHUTTERS if style == "maghrebi" else SHUTTER_COLOURS
+		var paint: Color = paints[posmod(wh / 31, paints.size())]
 		var leaf := width * 0.5
 		for side: float in [-1.0, 1.0]:
 			var c := face + dir * side * leaf * 0.5
@@ -3798,7 +3805,7 @@ func _water() -> void:
 func _street_props() -> void:
 	_tint = Color.WHITE
 	var style := String(data.get("style", ""))
-	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3, "baghdadi": 0.5}.get(style, 0.4) as float
+	var palm_share := {"najdi": 0.6, "gulf": 0.6, "gulf_modern": 0.5, "cairene": 0.25, "damascene": 0.15, "hijazi": 0.3, "baghdadi": 0.5, "maghrebi": 0.35}.get(style, 0.4) as float
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var body := StaticBody3D.new()
@@ -3908,7 +3915,7 @@ func _grass_density() -> float:
 ## Where the tufts stand. Reads the map only (no nodes): build runs it on a worker thread while the
 ## rest of the district is built (a second and more of a big area's loading, on its own).
 func _grass_points(density: float) -> Array[Transform3D]:
-	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35}.get(String(data.get("style", "")), 0.4) as float
+	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35, "maghrebi": 0.3}.get(String(data.get("style", "")), 0.4) as float
 	# Street segments by 10 m cell, to test a point against the near ones only.
 	var cells := {}
 	for s: Dictionary in data["streets"]:

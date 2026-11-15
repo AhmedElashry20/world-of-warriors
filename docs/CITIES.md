@@ -16,6 +16,7 @@ Six real districts, each under its real name, built from open map data:
 | `amman`    | عمّان      | وسط البلد (Al-Balad)        | Damascene |
 | `deira`    | دبي        | ديرة (Deira)                | Gulf |
 | `baghdad`  | بغداد      | المتنبي (Al-Mutanabbi, Al-Qishla) | Baghdadi |
+| `tripoli`  | طرابلس     | المدينة القديمة (Old City, the Red Castle) | Maghrebi |
 
 ## Playing
 
@@ -126,6 +127,35 @@ footprint file: 1,238 OpenStreetMap buildings, 299 streets and the Tigris.
   blue), balconies, split air conditioners, date palms. Townspeople in everyday clothes ("levant").
 - City suite: `33 checks, 0 failed` (325 open houses in the fighting area); match suite on it
   `31 checks, 0 failed`.
+
+## Tripoli (2026-11-15, from a local extract, no download)
+
+Tripoli's old city (Libya) was cut from the owner's Libya file (`libya-261024.osm.pbf`, 77 MB) with
+`tools/maps/pbf_extract.py <file> 32.8930 13.1740 32.9010 13.1840 <dir>`, then imported with an empty
+footprint file: 1,681 OpenStreetMap buildings, 181 streets, the city wall and two gates.
+- Chosen by counting: of ten old cities cut from the owner's files the same way, it has the most buildings
+  mapped (Tripoli 1,685, Algiers' Casbah 1,320, Khartoum 947, Beirut 321, Doha 275, Muscat 230, Manama 200,
+  Kuwait 167, Fes 122, Tunis 53; Old Sana'a 27: not enough for a district without a footprint download).
+- The Red Castle (As-Saraya Al-Hamra) and its lake, the clock tower's square, Souq Al-Mushir, the Gurgi,
+  Qaramanli and Shayeb Al-Ain mosques, the Arch of Marcus Aurelius, Bab Darghouth.
+- The sea: OpenStreetMap maps a coast as a line (`natural=coastline`, land on the left hand), not a
+  shape. `sea_polygons` in `import_city.py` closes it round the box's edge on the sea's side (`water`, with
+  `"sea": true`): the harbour in the north-east corner.
+- The lanes: a medina's lanes are two or three metres wide, drawn as lines between houses drawn to their
+  walls; a corner drawn a metre across a lane's line stopped everyone there (the route to an upstairs room
+  ended 12 m short). `clear_lanes` (the district's `"clear_lanes": 1.4`) moves each such corner back to
+  1.4 m from the line on its building's side: 497 corners. Only districts that ask for it.
+- The fighting area is centred on the clock tower's square and Souq Al-Mushir (`focus`), with the Red
+  Castle inside it; the lake's west edge lies in it (someone in the water is put on the bank, as elsewhere).
+- "Maghrebi" style: whitewashed walls, small windows set high, doors and shutters painted green or blue,
+  paved lanes, a few palms. Townspeople in everyday clothes ("levant"). Unpictured so far (no game windows
+  on the Mac without the owner's yes).
+- Its lanes are mostly unnamed in the data (8 of 58 street points near the fighting): the place-name check
+  expects a tenth there, as a quarter in Jeddah; no names made up.
+- Not yet: the Arch of Marcus Aurelius comes in as a house (a Roman arch needs its own shape); no official
+  server for it in `data/online/servers.json` (it is played on the mode's first server's rules, or hosted).
+- City suite: `397 checks, 0 failed` (13 districts; 208 open houses, 121 with a stair, 112 shelters in
+  Tripoli); match suite on it `31 checks, 0 failed`.
 
 ## Into Unreal: the districts as glTF tiles (2026-10-31)
 

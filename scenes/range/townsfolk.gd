@@ -277,6 +277,11 @@ func _take_shelter(p: Dictionary, from: Vector3) -> bool:
 		var way_in: Array = shelters[n[1]][1]
 		# Along the streets to the way in (straight there when it is in sight), in and to the room.
 		var way: Array = [way_in[0]] if clear_walk.is_valid() and clear_walk.call(pos, way_in[0]) else _route(pos, way_in[0])
+		# (Standing between two street points, the way began at the nearer one even when it lay
+		# behind them: five metres the wrong way, a turn, and back past where they stood. Straight
+		# to the second when nothing is in between. Tripoli's old city, eight seconds lost of 25.)
+		if depth_at.is_valid() and way.size() >= 2 and _shortcut_clear(pos, way[1]):
+			way.pop_front()
 		var street_part := way.duplicate()
 		way = way + way_in.slice(1) + [shelters[n[1]][0]]
 		if way.is_empty():

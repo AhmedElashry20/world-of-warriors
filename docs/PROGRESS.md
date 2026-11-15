@@ -9858,3 +9858,23 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - No single piece to cut: each is a tenth of the step, and server and client must step alike (prediction), so a
   shortcut on one side only is not an option. Left as it is. The lever for 100 spread players is the server's CPU
   (and, in Unreal, the movement in C++): the Unreal rules' port of these same rules is what brings this down.
+
+## 2026-11-15 — Tripoli's old city, a thirteenth district (from the owner's Libya file, no download)
+
+- `tripoli`: the walled medina and the Red Castle, 1,681 buildings, 181 streets, the wall, two gates, the
+  castle's lake and the sea (docs/CITIES.md, "Tripoli"). In the menus with the other districts (`CityMap.CITIES`,
+  `Range.MAPS`). Chosen by counting the buildings mapped in eleven old cities of the owner's files; Old Sana'a,
+  tried first, has 27.
+- The importer (`tools/maps/import_city.py`): `sea_polygons` (a coastline closed round the box into water) and
+  `clear_lanes` (house corners moved back from a medina's lane lines; only where a district asks).
+- A new style, "maghrebi" (`CityMap`): whitewash, small high windows, green and blue shutters. Unpictured.
+- Found by the city suite on it, and fixed:
+  - the route to an upstairs room ended 12 m short at a house corner drawn across the lane (`clear_lanes`);
+  - townspeople hearing a shot first ran five metres the wrong way, to the street point behind them, and three
+    of fourteen were not indoors after 25 s: `Townsfolk._take_shelter` goes straight to the way's second point
+    when nothing is in between (every district: Baghdad's 12 of 14 indoors as before, the others all).
+- Evidence: city `397 checks, 0 failed`; match on Tripoli `31 checks, 0 failed`; unit `294 tests, 0 failed
+  assertions`.
+- Nothing for the Unreal rules (a district is data; its glTF tiles for Unreal come from
+  `tools/maps/export_cities.sh` when wanted).
+- Next: Algiers' Casbah the same way (1,320 buildings in the owner's file), and the Arch of Marcus Aurelius' shape.

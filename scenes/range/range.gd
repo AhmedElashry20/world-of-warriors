@@ -42,7 +42,7 @@ signal primary_chosen(index: int, now: bool)
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
 const PROTOCOL := 23
-const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad"]
+const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
 const WATER_EVERY := 6
@@ -5572,7 +5572,7 @@ func _build_world() -> void:
 		# People in its streets, dressed as in that city, walking the street graph.
 		townsfolk = Townsfolk.new()
 		townsfolk.name = "Townsfolk"
-		townsfolk.wardrobe = {"cairo": "cairo", "cairo_downtown": "cairo", "damascus": "levant", "amman": "levant", "baghdad": "levant"}.get(map_name, "gulf")
+		townsfolk.wardrobe = {"cairo": "cairo", "cairo_downtown": "cairo", "damascus": "levant", "amman": "levant", "baghdad": "levant", "tripoli": "levant"}.get(map_name, "gulf")
 		townsfolk.router = district.route
 		add_child(townsfolk)
 		var city_spots: Array[Vector3] = []
