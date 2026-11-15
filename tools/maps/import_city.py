@@ -79,6 +79,15 @@ CITIES = {
                 "focus": (32.8966, 13.1788),
                 # (Its lanes are drawn as lines between houses drawn to their walls: see clear_lanes.)
                 "clear_lanes": 1.4},
+    # The Casbah of Algiers, from the owner's own extract: the lower Casbah round the Ketchaoua
+    # Mosque, Dar Ahmed Pacha and Dar Es-Souff, up to Sidi Ramadan, down to Martyrs' Square and
+    # the harbour; white houses on lanes of steps (the ground here is flat), their roof terraces
+    # reached from inside (two floors: a taller open house has no flight to its roof yet).
+    "algiers": {"city": "Algiers", "city_ar": "الجزائر", "district": "Casbah", "district_ar": "القصبة",
+                "bbox": (36.7820, 3.0560, 36.7900, 3.0660), "style": "maghrebi", "levels": 2, "strict_names": True,
+                "focus": (36.7860, 3.0608), "clear_lanes": 1.4,
+                # (The way to Mecca from here; the style's own is Tripoli's.)
+                "qibla": 105.0},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
@@ -274,6 +283,8 @@ def clear_lanes(buildings, streets, clear):
     moved = 0
     for b in buildings:
         poly = b["poly"]
+        before = [list(q) for q in poly]
+        moved_here = 0
         mid = centre(poly)
         xs = [q[0] for q in poly]
         zs = [q[1] for q in poly]
@@ -304,8 +315,36 @@ def clear_lanes(buildings, streets, clear):
                     if off < clear:
                         push = clear - off
                         poly[k] = [round(q[0] + -uz * sign * push, 2), round(q[1] + ux * sign * push, 2)]
-                        moved += 1
+                        moved_here += 1
+        # A shape the moves spoilt (its sides crossing, or most of it gone: a house between
+        # several lanes) is left as it was drawn.
+        if moved_here and (not simple(poly) or area(poly) < 0.6 * area(before)):
+            b["poly"] = before
+            moved_here = 0
+        moved += moved_here
     return moved
+
+
+def simple(poly):
+    """True when no two sides of `poly` cross (and none is a point)."""
+    n = len(poly)
+    if n < 3:
+        return False
+
+    def turn(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        if math.dist(a, b) < 0.05:
+            return False
+        for j in range(i + 1, n):
+            if j == i or (j + 1) % n == i or (i + 1) % n == j:
+                continue
+            c, d = poly[j], poly[(j + 1) % n]
+            if turn(a, b, c) * turn(a, b, d) < 0 and turn(c, d, a) * turn(c, d, b) < 0:
+                return False
+    return True
 
 
 def open_ring(pts):
@@ -586,6 +625,8 @@ def main():
     # Where the fighting area is centred, when not on the densest square (CityMap._densest_square).
     if "focus" in meta:
         out["focus"] = fr.xz(*meta["focus"])
+    if "qibla" in meta:
+        out["qibla"] = meta["qibla"]
     out.update({"size": fr.size(), "buildings": buildings, "streets": streets, "walls": walls,
                 "gates": gates, "water": water,
                 "credits": ["Map data (c) OpenStreetMap contributors, ODbL 1.0 - openstreetmap.org/copyright",

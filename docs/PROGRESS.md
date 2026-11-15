@@ -9878,3 +9878,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Nothing for the Unreal rules (a district is data; its glTF tiles for Unreal come from
   `tools/maps/export_cities.sh` when wanted).
 - Next: Algiers' Casbah the same way (1,320 buildings in the owner's file), and the Arch of Marcus Aurelius' shape.
+
+## 2026-11-15 — The Casbah of Algiers, a fourteenth district (from the owner's Algeria file, no download)
+
+- `algiers`: 1,671 buildings, 1,026 streets, 13 walls, 2 gates; "maghrebi" as Tripoli, two-floor houses with roof
+  terraces (docs/CITIES.md, "Algiers"). In the menus with the others.
+- The importer: a district's own `qibla`; `clear_lanes` leaves a house as drawn when moving its corners would
+  spoil its shape (`simple`). Tripoli imported again with it: 483 corners moved (497 before), 14 shapes kept whole.
+- `CityMap._stair_for`: no roof flight from a sharp corner (nobody could step onto it); every district.
+- Evidence: city `430 checks, 0 failed` (14 districts); match on Algiers `31 checks, 0 failed`; unit `294 tests, 0
+  failed assertions`.
+- Next: pictures of both new districts when the owner allows a window; the Arch of Marcus Aurelius' shape; then
+  Khartoum (947 buildings mapped) and Beirut (321) the same way.

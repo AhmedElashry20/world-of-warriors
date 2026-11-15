@@ -17,6 +17,7 @@ Six real districts, each under its real name, built from open map data:
 | `deira`    | دبي        | ديرة (Deira)                | Gulf |
 | `baghdad`  | بغداد      | المتنبي (Al-Mutanabbi, Al-Qishla) | Baghdadi |
 | `tripoli`  | طرابلس     | المدينة القديمة (Old City, the Red Castle) | Maghrebi |
+| `algiers`  | الجزائر    | القصبة (the Casbah)          | Maghrebi |
 
 ## Playing
 
@@ -156,6 +157,29 @@ footprint file: 1,681 OpenStreetMap buildings, 181 streets, the city wall and tw
   server for it in `data/online/servers.json` (it is played on the mode's first server's rules, or hosted).
 - City suite: `397 checks, 0 failed` (13 districts; 208 open houses, 121 with a stair, 112 shelters in
   Tripoli); match suite on it `31 checks, 0 failed`.
+
+## Algiers (2026-11-15, from a local extract, no download)
+
+The Casbah of Algiers was cut from the owner's Algeria file (`algeria-261024.osm.pbf`, 301 MB) with
+`tools/maps/pbf_extract.py <file> 36.7820 3.0560 36.7900 3.0660 <dir>`, then imported with an empty footprint
+file: 1,671 OpenStreetMap buildings and 1,026 streets (582 of them footways, 112 flights of steps: the Casbah
+climbs a hill; the ground here is flat).
+- The Ketchaoua Mosque, the Great Mosque and the New Mosque, Ali Betchine's and Sidi Ramadan's; Dar Hassan
+  Pacha and the Raïs' palace (forts in the data); Dar Es-Souff; Martyrs' Square; Bab El Oued and Bab El Bhar.
+- The fighting area is centred on the lower Casbah by Dar Es-Souff (`focus`). No sea in the box (the harbour's
+  quays fill its east side); four small pools.
+- "Maghrebi" style, as Tripoli; the way to Mecca is the district's own (`"qibla": 105`, read by `CityMap`
+  before the style's). Houses of two floors, so their roof terraces are reached from inside (a taller open
+  house has no flight to its roof yet, as in Cairo).
+- `clear_lanes` moved 2,905 corners here (lanes on every side of most houses). A house whose shape the moves
+  would spoil (its sides crossing, or most of it gone) is left as drawn (`simple`): the first import without
+  this broke a footprint's triangles.
+- Found by the suite here: a roof flight starting at a sharp corner could not be stepped onto (the wall beside
+  its foot leans over it). `CityMap._stair_for` gives no roof flight from such a corner, in every district.
+- Its lanes are well named in the data: 122 of 142 street points near the fighting.
+- City suite: `430 checks, 0 failed` (14 districts; 305 open houses, 14 flights to a roof, 299 shelters in
+  Algiers); match suite on it `31 checks, 0 failed`. Unpictured (no game windows on the Mac without the
+  owner's yes).
 
 ## Into Unreal: the districts as glTF tiles (2026-10-31)
 

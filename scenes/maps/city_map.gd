@@ -9,7 +9,7 @@ extends Node3D
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
 ## mosques: they are closed, and their footprints are listed for the game to keep fights out).
 
-const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli"]
+const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers"]
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
@@ -1685,6 +1685,11 @@ func _stair_for(poly: PackedVector2Array, h: float, door: int, wall := -1) -> Di
 		run = minf(edge - 2.0, 4.4)
 		if run < 4.0:
 			return {}
+		# Not from a sharp corner: the wall beside the foot leans over it, and nobody gets onto
+		# the first step (a slanting house of the Casbah of Algiers: the route to its roof ended
+		# on the floor below, 0.85 m from the foot).
+		if (poly[(j + 3) % 4] - a).normalized().dot(dir) > 0.25:
+			return {}
 	var width := 1.0
 	var start := a + dir * 0.8 + inward * 0.05
 	# Head room: open from where the stair is 1.9 m under the ceiling to its top, where the floor
@@ -2494,7 +2499,7 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	if rect.is_empty():
 		return false
 	# The side towards Mecca: the wall whose outward normal is nearest its direction.
-	var b := deg_to_rad(float(QIBLA.get(String(data.get("style", "")), 180.0)))
+	var b := deg_to_rad(float(data.get("qibla", QIBLA.get(String(data.get("style", "")), 180.0))))
 	var qv := Vector2(sin(b), -cos(b))
 	var qk := 0
 	var best := -INF
