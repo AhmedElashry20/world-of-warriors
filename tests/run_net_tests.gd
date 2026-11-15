@@ -121,11 +121,87 @@ func _run() -> void:
 	check(flood <= limit, "input flood cannot move faster than sprint (%.2f m)" % flood)
 	check(_server.players.size() == 2, "server still running both players after bad packets")
 
+	await _abuse_checks()
+
 	# Leaving removes the player everywhere.
 	_b.multiplayer.multiplayer_peer.close()
 	var gone := await _wait_until(func() -> bool: return _server.players.size() == 1 and _a.players.size() == 1, 3.0)
 	check(gone, "a client that leaves disappears from the server and the other client")
+	check(not (_server._voice_muted.get(_id(_a), {}) as Dictionary).has(_b_id), "someone who left is off the others' mute lists")
 	_finish()
+
+
+var _b_id := 0
+
+
+## What a client can do to the server besides playing: a flood of calls, a mute list grown for ever,
+## connections that never join.
+func _abuse_checks() -> void:
+	_b_id = _id(_b)
+	# 1. A hundred calls at once: the allowance's burst is acted on, the rest dropped, A still in.
+	await _seconds(2.5)
+	var ps: Variant = _server._peers[_id(_a)]
+	var refused0: int = ps.refused
+	for i in 100:
+		_a._rpc_drop.rpc_id(1, "nothing")
+	await _seconds(0.5)
+	var refused: int = ps.refused - refused0
+	print("  100 calls at once: %d dropped by the server" % refused)
+	check(refused >= 45 and refused <= 60, "a flood of calls: the burst of %d is acted on, the rest dropped (%d)" % [int(_server.CALLS_A_SECOND * 2.0), refused])
+	check(_server.players.has(_id(_a)), "A is still in the match after it")
+	# (The allowance comes back: a call two seconds later is taken.)
+	await _seconds(2.0)
+	var before: int = ps.refused
+	_a._rpc_drop.rpc_id(1, "nothing")
+	await _seconds(0.3)
+	check(ps.refused == before, "two seconds later A's calls are taken again")
+	# 2. Muting: only someone in the match is kept.
+	_a.set_voice_muted(987654321, true)
+	_a.set_voice_muted(_b_id, true)
+	await _seconds(0.4)
+	var muted: Dictionary = _server._voice_muted.get(_id(_a), {})
+	check(muted.has(_b_id) and muted.size() == 1, "A's mute list holds B and not a number that is nobody (%s)" % [muted.keys()])
+	# 3. A connection that never says hello is dropped after the wait.
+	var port: int = _server.port
+	_server.hello_wait = 1.0
+	# (Bare connections, with the game's packet compression or the server does not hear them at all.)
+	var idle := ENetMultiplayerPeer.new()
+	idle.create_client("127.0.0.1", port)
+	idle.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	var came := await _poll_until([idle], func() -> bool: return _server._peers.size() == 3, 3.0)
+	var left := await _poll_until([idle], func() -> bool: return _server._peers.size() == 2, 4.0)
+	check(came and left, "a connection that never says hello is dropped after the wait (came %s, dropped %s)" % [came, left])
+	idle.close()
+	_server.hello_wait = 120.0
+	# 4. No more than waiting_per_address such connections from one address at a time.
+	_server.waiting_per_address = 1
+	var first := ENetMultiplayerPeer.new()
+	first.create_client("127.0.0.1", port)
+	first.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	await _poll_until([first], func() -> bool: return _server._peers.size() == 3, 3.0)
+	var second := ENetMultiplayerPeer.new()
+	second.create_client("127.0.0.1", port)
+	second.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	await _poll_until([first, second], func() -> bool: return false, 1.0)
+	check(_server._peers.size() == 3, "a second waiting connection from the same address is not kept (%d peers)" % _server._peers.size())
+	first.close()
+	second.close()
+	_server.waiting_per_address = 4
+	await _wait_until(func() -> bool: return _server._peers.size() == 2, 3.0)
+	check(_server._peers.size() == 2 and _server.players.size() == 2, "both players still in after the idle connections")
+
+
+## Polls bare connections (no game behind them) each frame until `cond` or `timeout`.
+func _poll_until(peers: Array, cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		for p: ENetMultiplayerPeer in peers:
+			p.poll()
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()
 
 
 ## Bleeding (Wow::Wounds's numbers): a 20-point hit on the body opens a wound that bleeds 0.25 a

@@ -9923,3 +9923,33 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   UBSan each `245 tests, 22423 checks, 0 failed`, unity build clean.
 - Next: the districts drawn on the world map's screen (a ring and the district's name by its city), when a
   window is allowed to see it.
+
+## 2026-11-15 — What a client can do to the server besides playing (the owner's skills pack, secure-game-dev)
+
+- A reading of every call a client can make of the server (`@rpc("any_peer")`: hello, inputs, choose, drop, pick
+  up, story begin, voice, mute), for "sanity-check every input: rate limits" and "never trust the client". Inputs
+  and voice were already checked and limited. Found and closed:
+  - **No limit on the other calls.** Each drop and pick-up is told to everyone, so one client could make the
+    server send a hundred packets for each of its own. `_call_allowed`: 20 calls a second with a burst of 40
+    (`CALLS_A_SECOND`); more are dropped; a client with 400 dropped is disconnected.
+  - **A connection that never says hello kept one of the 100 places for ever.** Dropped after `hello_wait` (120 s:
+    a client says hello once its map is built, up to a minute on a slow phone), and no more than
+    `waiting_per_address` (4) such connections from one address at a time.
+  - **The mute list took any number**, and was never cleared: a list a client could grow without end. Only
+    someone in the match is kept; a player who leaves is taken off every list, with their own.
+  - **`_rpc_story_begin` did not check it was on the server** (with the server passing calls on between clients,
+    one client could have sent it to another).
+- Not changed, noted: the server passes calls on between clients (the engine's `server_relay`, on by default);
+  every other handler refuses a call that is not the server's or not on the server. Turning it off is to be tried
+  with the full suites. The connection itself is not encrypted, and a player is not yet signed in (CLAUDE.md
+  section 5: identity service): both before a public launch.
+- New NET checks (`_abuse_checks`): 100 calls at once, 60 dropped, the player still in, calls taken again two
+  seconds later; the mute list holds a player and not a number that is nobody, and forgets one who left; a bare
+  connection that never says hello is dropped after the wait; a second waiting connection from one address is
+  refused.
+- Nothing for the Unreal rules (the engine's own net driver; its server must be given the same limits when its
+  calls are written: noted here for that step).
+- Evidence: net `101 checks, 0 failed` (8 new); unit `298 tests, 0 failed assertions`; bad line `29 checks, 0
+  failed`; op `61 checks, 0 failed`; match `36 checks, 0 failed`; story `24 checks, 0 failed`; bots `28 checks, 0
+  failed`.
+- Next: the server without `server_relay`; then the save files and the backend's calls read the same way.

@@ -91,6 +91,19 @@ const MAX_PENDING := 120
 ## Mac can freeze for seconds while shaders compile, which dropped clients right after joining.
 const PEER_TIMEOUT_MIN_MS := 15000
 const PEER_TIMEOUT_MAX_MS := 30000
+## Server: a connection that has not said hello after this long is dropped (a client says it once
+## its map is built, up to a minute on a slow phone; a connection that never does only holds one
+## of the server's MAX_PLAYERS places).
+var hello_wait := 120.0
+## ... and no more than this many such connections from one address at a time (a house's players
+## join one after the other; a hundred at once from one address is someone filling the server).
+var waiting_per_address := 4
+## The calls a client may make of the server besides its inputs and its voice (choose, drop, pick
+## up, mute...): this many a second, with a burst of twice that; more are dropped, and a client
+## that has had CALLS_REFUSED_MOST dropped is disconnected. (Each drop and pick-up is told to
+## everyone: without a limit one client made the server send a hundred packets for each of its own.)
+const CALLS_A_SECOND := 20.0
+const CALLS_REFUSED_MOST := 400
 ## Seconds a client waits for its server to answer before taking it as down (_give_up_connecting).
 const CONNECT_WAIT := 8.0
 const MAP_HALF := 75.0
@@ -513,6 +526,13 @@ class _Peer:
 	## Diagnostics: frames lost before reaching the server, and frames dropped from a full queue.
 	var gaps := 0
 	var dropped := 0
+	## The server's tick it connected at, and its address (see hello_wait, waiting_per_address).
+	var since := 0
+	var address := ""
+	## Its allowance of calls (CALLS_A_SECOND), the tick it was last topped up, and how many were dropped.
+	var calls := CALLS_A_SECOND * 2.0
+	var calls_at := 0
+	var refused := 0
 
 
 func _ready() -> void:
@@ -1389,9 +1409,58 @@ static func _far_from(at: Vector3, humans: PackedVector3Array) -> bool:
 func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():
 		# The player body is created after the hello with a matching protocol.
-		_peers[id] = _Peer.new()
+		var ps := _Peer.new()
+		ps.since = _tick
+		ps.calls_at = _tick
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if enet and enet.get_peer(id):
+			ps.address = enet.get_peer(id).get_remote_address()
+		# Too many connections from this address still waiting to say hello: not this one too.
+		var waiting := 0
+		for other: _Peer in _peers.values():
+			if other.player == null and other.address == ps.address and ps.address != "":
+				waiting += 1
+		if waiting >= waiting_per_address and enet:
+			print("[range:%s] peer %d refused: %d connections from its address have not joined yet" % [mode, id, waiting])
+			enet.disconnect_peer(id)
+			return
+		_peers[id] = ps
 		_relax_timeout(id)
 		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode)
+
+
+## Server: whether peer `id` may make another call now (CALLS_A_SECOND); one refused too often is
+## disconnected. The server's own calls (a host's player) always may.
+func _call_allowed(id: int) -> bool:
+	if id == 0 or id == multiplayer.get_unique_id():
+		return true
+	var ps: _Peer = _peers.get(id)
+	if ps == null:
+		return false
+	ps.calls = minf(ps.calls + float(_tick - ps.calls_at) * CALLS_A_SECOND / Engine.physics_ticks_per_second, CALLS_A_SECOND * 2.0)
+	ps.calls_at = _tick
+	if ps.calls >= 1.0:
+		ps.calls -= 1.0
+		return true
+	ps.refused += 1
+	if ps.refused == CALLS_REFUSED_MOST:
+		print("[range:%s] peer %d disconnected: %d calls over its allowance" % [mode, id, ps.refused])
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if enet:
+			enet.disconnect_peer(id)
+	return false
+
+
+## Server, once a second: connections that have not said hello within hello_wait are dropped.
+func _drop_silent_connections() -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null:
+		return
+	for id: int in _peers.keys():
+		var ps: _Peer = _peers[id]
+		if ps.player == null and id != multiplayer.get_unique_id() and float(_tick - ps.since) / Engine.physics_ticks_per_second > hello_wait:
+			print("[range:%s] peer %d dropped: no hello in %.0f s" % [mode, id, hello_wait])
+			enet.disconnect_peer(id)
 
 
 func _relax_timeout(id: int) -> void:
@@ -1405,6 +1474,10 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	_peers.erase(id)
 	_despawn(id)
+	# (Whom it muted, and its place in the others' lists.)
+	_voice_muted.erase(id)
+	for by: int in _voice_muted:
+		(_voice_muted[by] as Dictionary).erase(id)
 	if tdm:
 		tdm.leave(id)
 		_balance_bots()
@@ -1541,6 +1614,7 @@ func _server_tick(dt: float) -> void:
 	_tick_rockets(dt)
 	_tick += 1
 	if _tick % Engine.physics_ticks_per_second == 0:
+		_drop_silent_connections()
 		for pid: int in _pickups.keys():
 			if not _pickups[pid].get("loot", false) and Time.get_ticks_msec() - int(_pickups[pid]["born"]) > PICKUP_LIFE:
 				_remove_pickup(pid)
@@ -2091,7 +2165,7 @@ func choose_primary(index: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_choose(index: Variant) -> void:
-	if not multiplayer.is_server() or typeof(index) != TYPE_INT or not index in primary_choices():
+	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()) or typeof(index) != TYPE_INT or not index in primary_choices():
 		return
 	var p: NetPlayer = players.get(multiplayer.get_remote_sender_id())
 	if p:
@@ -2142,7 +2216,7 @@ func drop_item(what: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_drop(what: Variant) -> void:
-	if not multiplayer.is_server() or typeof(what) != TYPE_STRING:
+	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()) or typeof(what) != TYPE_STRING:
 		return
 	_server_drop(players.get(multiplayer.get_remote_sender_id()), what)
 
@@ -2952,7 +3026,7 @@ func request_pickup(pid: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_pick(pid: Variant) -> void:
-	if not multiplayer.is_server() or typeof(pid) != TYPE_INT:
+	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()) or typeof(pid) != TYPE_INT:
 		return
 	var p: NetPlayer = players.get(multiplayer.get_remote_sender_id())
 	if p and p.alive and not p.knocked:
@@ -4283,6 +4357,9 @@ func request_story_begin() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_story_begin() -> void:
+	# (On the server only: with the server passing calls on, a client could send this to another.)
+	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()):
+		return
 	if story and multiplayer.get_remote_sender_id() in players:
 		story.begin()
 
@@ -5822,13 +5899,16 @@ func set_voice_muted(peer: int, muted: bool) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_voice_mute(peer: Variant, muted: Variant) -> void:
-	if not multiplayer.is_server() or typeof(peer) != TYPE_INT or typeof(muted) != TYPE_BOOL:
+	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()) or typeof(peer) != TYPE_INT or typeof(muted) != TYPE_BOOL:
 		return
 	_server_mute(multiplayer.get_remote_sender_id(), peer, muted)
 
 
 func _server_mute(by: int, peer: int, muted: bool) -> void:
 	var set: Dictionary = _voice_muted.get(by, {})
+	# (Only someone in the match: any number at all was kept, a list a client could grow for ever.)
+	if muted and not players.has(peer):
+		return
 	if muted:
 		set[peer] = true
 	else:
