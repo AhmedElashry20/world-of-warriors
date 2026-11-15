@@ -29,7 +29,7 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 LINKS = "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv"
 # Microsoft's region name for each city's country.
 REGION = {"riyadh": "KingdomofSaudiArabia", "cairo": "Egypt", "damascus": "Syria",
-          "dubai": "UnitedArabEmirates", "abudhabi": "UnitedArabEmirates", "tripoli": "Libya", "algiers": "Algeria", "beirut": "Lebanon"}
+          "dubai": "UnitedArabEmirates", "abudhabi": "UnitedArabEmirates", "tripoli": "Libya", "algiers": "Algeria", "beirut": "Lebanon", "khartoum": "Sudan"}
 
 
 def get(url, data=None):

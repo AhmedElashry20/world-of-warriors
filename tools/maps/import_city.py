@@ -94,6 +94,12 @@ CITIES = {
     "beirut": {"city": "Beirut", "city_ar": "بيروت", "district": "Downtown", "district_ar": "وسط البلد",
                "bbox": (33.8930, 35.4990, 33.9010, 35.5100), "style": "damascene", "levels": 4, "strict_names": True,
                "focus": (33.8966, 35.5046), "qibla": 164.0},
+    # Khartoum's centre, from the owner's own extract: the grid of the Arab Souq south of the
+    # Blue Nile, the Great Mosque's square, arcaded blocks of two to four floors (drawn in Cairo's
+    # plaster over brick, the Nile valley's).
+    "khartoum": {"city": "Khartoum", "city_ar": "الخرطوم", "district": "Arab Souq", "district_ar": "السوق العربي",
+                 "bbox": (15.5980, 32.5260, 15.6060, 32.5360), "style": "cairene", "levels": 3, "strict_names": True,
+                 "qibla": 49.0},
 }
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an

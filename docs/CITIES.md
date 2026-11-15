@@ -19,6 +19,7 @@ Six real districts, each under its real name, built from open map data:
 | `tripoli`  | طرابلس     | المدينة القديمة (Old City, the Red Castle) | Maghrebi |
 | `algiers`  | الجزائر    | القصبة (the Casbah)          | Maghrebi |
 | `beirut`   | بيروت      | وسط البلد (Downtown, Nejmeh Square) | Damascene |
+| `khartoum` | الخرطوم    | السوق العربي (the Arab Souq) | Cairene |
 
 ## Playing
 
@@ -201,6 +202,21 @@ north-east corner (`sea_polygons`).
   district's own (`"qibla": 164`). Its own look (the French mandate's arcades, red tile roofs) is not made.
 - 21 open houses only (the blocks are tall and few): a district of streets and squares more than of rooms.
 - City suite: `459 checks, 0 failed` (15 districts); match suite on it `31 checks, 0 failed`. Unpictured.
+
+## Khartoum (2026-11-15, from a local extract, no download)
+
+Khartoum's centre was cut from the owner's Sudan file (`sudan-261024.osm.pbf`, 205 MB) with
+`tools/maps/pbf_extract.py <file> 15.5980 32.5260 15.6060 32.5360 <dir>`, then imported with an empty footprint
+file: 953 OpenStreetMap buildings on a grid of 97 streets, the Arab Souq south of the Blue Nile (the river is
+north of the box).
+- Few landmarks in the data: clinics and hospitals keep their names (public places); the Great Mosque is at the
+  box's west edge. No landmark in the fighting area, which is centred on the densest square.
+- Drawn in Cairo's plaster over brick ("cairene": the Nile valley's), three floors; the way to Mecca is the
+  district's own (`"qibla": 49`). Townspeople in Cairo's clothes for now. Its own look is not made.
+- 212 open houses, none with a flight to its roof (three floors, as Cairo's).
+- City suite on it `29 checks, 0 failed`; match suite `31 checks, 0 failed` twice (a first run: 1 failed, "a
+  team's UAV sends its bot to see its nearest enemy (state 0, 0 UAV reports)", not seen again in two runs);
+  combat operation `62 checks, 0 failed`. Unpictured.
 
 ## Into Unreal: the districts as glTF tiles (2026-10-31)
 

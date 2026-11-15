@@ -10045,3 +10045,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   revived, the red zone, the airdrop) on Tripoli, Algiers and Beirut: `62 checks, 0 failed` each.
 - With the city suite (459), the match suite on each (31) and this, the three districts are checked as the
   other twelve are; what they look like is still unseen.
+
+## 2026-11-15 — Khartoum's centre, a sixteenth district (from the owner's Sudan file, no download)
+
+- `khartoum`: 953 buildings, 97 streets, the Arab Souq's grid (docs/CITIES.md, "Khartoum"). In the menus, in
+  `data/world/districts.json` (16), and on the world map's marks (twelve cities).
+- Evidence: city on it `29 checks, 0 failed`; match on it `31 checks, 0 failed` twice after a first run with one
+  failed check (the UAV's report to a bot: once in three runs, to be watched on the other maps); op on it `62
+  checks, 0 failed`; unit `301 tests, 0 failed assertions`; `unreal/RulesTests/run.sh`: g++, clang++ strict, ASan +
+  UBSan each `245 tests, 22425 checks, 0 failed`, unity build clean (the districts' fixture written again: 16).
+- Every district that the owner's files hold enough buildings for is now in (the rest need a footprint
+  download: his yes).

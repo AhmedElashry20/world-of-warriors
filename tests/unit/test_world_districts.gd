@@ -32,7 +32,7 @@ func test_each_belongs_to_its_city() -> void:
 	var want := {"riyadh": ["Riyadh", "SA"], "riyadh_olaya": ["Riyadh", "SA"], "jeddah": ["Jeddah", "SA"], "jeddah_hamra": ["Jeddah", "SA"],
 		"cairo": ["Cairo", "EG"], "cairo_downtown": ["Cairo", "EG"], "damascus": ["Damascus", "SY"], "dubai": ["Dubai", "AE"],
 		"deira": ["Dubai", "AE"], "abudhabi": ["Abu Dhabi", "AE"], "amman": ["Amman", "JO"], "baghdad": ["Baghdad", "IQ"],
-		"tripoli": ["Tripoli", "LY"], "algiers": ["Algiers", "DZ"], "beirut": ["Beirut", "LB"]}
+		"tripoli": ["Tripoli", "LY"], "algiers": ["Algiers", "DZ"], "beirut": ["Beirut", "LB"], "khartoum": ["Khartoum", "SD"]}
 	for key: String in want:
 		var p: Dictionary = d.find(key).get("place", {})
 		check(p.get("name", "") == want[key][0] and p.get("country", "") == want[key][1],
@@ -72,8 +72,8 @@ func test_marks_on_the_map() -> void:
 		keys += (m["keys"] as Array).size()
 		names.append(m["place"]["name"])
 	names.sort()
-	check(names == ["Abu Dhabi", "Algiers", "Amman", "Baghdad", "Beirut", "Cairo", "Damascus", "Dubai", "Jeddah", "Riyadh", "Tripoli"],
-		"eleven cities are marked as playable (%s)" % [names])
+	check(names == ["Abu Dhabi", "Algiers", "Amman", "Baghdad", "Beirut", "Cairo", "Damascus", "Dubai", "Jeddah", "Khartoum", "Riyadh", "Tripoli"],
+		"twelve cities are marked as playable (%s)" % [names])
 	check(keys == d.list.size(), "holding all %d districts (%d)" % [d.list.size(), keys])
 	# The whole map in its picture's size: every mark on it, no two on the same spot.
 	view.size = Vector2(1600, 900)
@@ -82,5 +82,5 @@ func test_marks_on_the_map() -> void:
 	var on_screen := 0
 	for m: Dictionary in view.playable_marks():
 		on_screen += 1 if Rect2(Vector2.ZERO, view.size).has_point(m["at"]) else 0
-	check(on_screen == 11, "all eleven are on the whole map's picture (%d)" % on_screen)
+	check(on_screen == 12, "all twelve are on the whole map's picture (%d)" % on_screen)
 	view.free()
