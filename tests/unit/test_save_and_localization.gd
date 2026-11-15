@@ -119,3 +119,14 @@ func test_debug_switches_are_a_development_builds() -> void:
 	check(Array(dev["perf_off"]) == ["grass", "haze"] and dev["team_size"] == 20, "a development build reads them (%s)" % [dev])
 	var released: Dictionary = Settings.debug_switches(cf, false)
 	check((released["perf_off"] as PackedStringArray).is_empty() and released["team_size"] == 0, "a released game does not (%s)" % [released])
+
+
+## A released game reads only a server's, a host's and a joiner's start-up switches.
+func test_released_game_reads_few_switches() -> void:
+	var typed := {"server": "1", "map": "riyadh", "match": "op", "port": "7801", "timescale": "4", "others-hidden": "1",
+		"net-loss": "50", "spectate-shots": "/tmp/x", "lang": "ar"}
+	var kept: Dictionary = GameState.released_cli(typed)
+	var keys := kept.keys()
+	keys.sort()
+	check(keys == ["lang", "map", "match", "port", "server"], "a server's and the language are kept, the developer's dropped (%s)" % [keys])
+	check(kept["map"] == "riyadh" and kept["port"] == "7801", "with their values")

@@ -127,8 +127,24 @@ func ui_sound(name: String) -> void:
 	p.play()
 
 
+## The start-up switches (--wow-...) a released game reads: a server's, hosting and joining, the
+## language and the saves' folder. Every other one is a development build's (probes, pictures, a
+## faster clock, the other players not drawn): on a computer a player types what they like.
+const RELEASED_CLI := ["server", "host", "join", "port", "map", "match", "team-size", "op-lobby", "time", "lang", "save-dir"]
+
+
+static func released_cli(all: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in all:
+		if key in RELEASED_CLI:
+			out[key] = all[key]
+	return out
+
+
 func _ready() -> void:
 	cli = _parse_cli()
+	if not OS.is_debug_build():
+		cli = released_cli(cli)
 	config = load(BALANCE_PATH) as BalanceConfig
 	if config == null:
 		push_warning("Balance config missing, using defaults")

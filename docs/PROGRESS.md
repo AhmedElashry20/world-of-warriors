@@ -10001,3 +10001,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   service, CLAUDE.md section 5); `--wow-timescale`, `--wow-others-hidden` and `--wow-others-still` are still read
   by a released client (its own drawing and clock only; the server caps what a fast clock sends, NET's flood
   check).
+
+## 2026-11-15 — A released game reads only the start-up switches it needs
+
+- `GameState.released_cli`: outside a development build only `server, host, join, port, map, match, team-size,
+  op-lobby, time, lang, save-dir` are read of the `--wow-...` switches (the released server's own, docs/SERVER.md,
+  are among them). The developer's (a faster clock, the other players not drawn, the bad line, probes) are
+  dropped, closing the three left open in the step above. Unit test.
+- Evidence: unit `300 tests, 0 failed assertions` (1 new).
+- The released server therefore cannot be measured with `--wow-cost-probe` or `--wow-bots-near` (they are tools
+  and a development build's): measure with a development export of the server.
