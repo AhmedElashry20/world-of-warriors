@@ -9953,3 +9953,21 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   failed`; op `61 checks, 0 failed`; match `36 checks, 0 failed`; story `24 checks, 0 failed`; bots `28 checks, 0
   failed`.
 - Next: the server without `server_relay`; then the save files and the backend's calls read the same way.
+
+## 2026-11-15 — Clients talk to the server only; a peer put out is forgotten at once
+
+- The server no longer tells clients of each other's connections nor passes one's calls on to another
+  (`SceneMultiplayer.server_relay` off, in `_start_server`): everything a client knows of the others comes in the
+  server's snapshots and events, and none of the game's code listened for the other. One client can no longer
+  address another at all.
+- `Range._kick`: a peer is put out through the multiplayer itself (and the leaving done there), for the version
+  mismatch, the hello wait, the waiting connections of one address and the call limit. Put out at the socket
+  only, the peer stayed on the list until the socket closed, and each packet to everyone meanwhile was an engine
+  error ("Unable to send packet", 5 a kick in the NET suite). The suite's own bare connections are no longer
+  polled once dropped (57 errors of its own making, from the step before).
+- Evidence: net `101 checks, 0 failed` with 0 engine errors, four runs of five (one run, with the machine's load
+  average at 17: the two voice checks failed, "B hears A ... ([])", the intermittent one logged on Oct 31 and
+  Nov 5; the three runs after it clean); unit `298 tests, 0 failed assertions`; bad line `29 checks, 0 failed`; op
+  `61 checks, 0 failed`; match `36 checks, 0 failed`; story `24 checks, 0 failed`.
+- Next: the voice checks' intermittent failure under load traced (which side loses the packet); the save files
+  read for tampering.

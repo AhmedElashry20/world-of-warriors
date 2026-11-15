@@ -797,6 +797,11 @@ func _start_server() -> void:
 		push_error("Range server could not listen on port %d (error %d)" % [port, err])
 		_set_status("range.failed")
 		return
+	# Clients talk to the server only: it does not tell them of each other's connections, nor pass
+	# one's calls on to another (the engine's default does both; everything a client needs to know
+	# of the others is in the server's own snapshots and events).
+	if multiplayer is SceneMultiplayer:
+		(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
 	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
@@ -1422,7 +1427,7 @@ func _on_peer_connected(id: int) -> void:
 				waiting += 1
 		if waiting >= waiting_per_address and enet:
 			print("[range:%s] peer %d refused: %d connections from its address have not joined yet" % [mode, id, waiting])
-			enet.disconnect_peer(id)
+			_kick(id)
 			return
 		_peers[id] = ps
 		_relax_timeout(id)
@@ -1445,10 +1450,21 @@ func _call_allowed(id: int) -> bool:
 	ps.refused += 1
 	if ps.refused == CALLS_REFUSED_MOST:
 		print("[range:%s] peer %d disconnected: %d calls over its allowance" % [mode, id, ps.refused])
-		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-		if enet:
-			enet.disconnect_peer(id)
+		_kick(id)
 	return false
+
+
+## Server: peer `id` is put out. Through the multiplayer itself where it can (it forgets the peer at
+## once: put out at the socket only, the peer stayed on its list until the socket had closed, and
+## every packet sent to everyone meanwhile was an engine error).
+func _kick(id: int) -> void:
+	if multiplayer is SceneMultiplayer:
+		(multiplayer as SceneMultiplayer).disconnect_peer(id)
+		# (It does not say so itself when asked to: the leaving is done here.)
+		if _peers.has(id) or players.has(id):
+			_on_peer_disconnected(id)
+	elif multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
 
 
 ## Server, once a second: connections that have not said hello within hello_wait are dropped.
@@ -1460,7 +1476,7 @@ func _drop_silent_connections() -> void:
 		var ps: _Peer = _peers[id]
 		if ps.player == null and id != multiplayer.get_unique_id() and float(_tick - ps.since) / Engine.physics_ticks_per_second > hello_wait:
 			print("[range:%s] peer %d dropped: no hello in %.0f s" % [mode, id, hello_wait])
-			enet.disconnect_peer(id)
+			_kick(id)
 
 
 func _relax_timeout(id: int) -> void:
@@ -1494,7 +1510,7 @@ func _rpc_hello(version: Variant) -> void:
 		return
 	if typeof(version) != TYPE_INT or version != PROTOCOL:
 		_rpc_rejected.rpc_id(id, "range.version_mismatch")
-		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(id)
+		_kick(id)
 		return
 	ps.player = _spawn(id, false)
 	if tdm:

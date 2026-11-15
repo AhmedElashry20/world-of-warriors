@@ -196,7 +196,9 @@ func _poll_until(peers: Array, cond: Callable, timeout: float) -> bool:
 	var t := 0.0
 	while t < timeout:
 		for p: ENetMultiplayerPeer in peers:
-			p.poll()
+			# (One the server has dropped is no longer polled: the engine reports an error each time.)
+			if p.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+				p.poll()
 		if cond.call():
 			return true
 		await physics_frame
