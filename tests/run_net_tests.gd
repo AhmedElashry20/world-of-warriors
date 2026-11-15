@@ -689,8 +689,15 @@ func _voice_checks() -> void:
 	var pkt: PackedByteArray = codec.encode(tone)
 	var heard: Array = []
 	_b.voice_received.connect(func(sender: int, channel: int, bytes: PackedByteArray) -> void: heard.append([sender, channel, bytes.size()]))
-	_a.send_voice(codec.ALL, pkt)
-	var got := await _wait_until(func() -> bool: return not heard.is_empty(), 2.0)
+	# (As a voice comes, packet after packet. One packet alone, unreliable, may be lost: this check
+	# failed about one run in twenty with the machine loaded, "B hears A ... ([])". Taken to be
+	# ENet dropping an unreliable packet when the line's timing wavers; not proven.)
+	var got := false
+	for k in 8:
+		_a.send_voice(codec.ALL, pkt)
+		got = await _wait_until(func() -> bool: return not heard.is_empty(), 0.25)
+		if got:
+			break
 	check(got and heard[0][0] == _id(_a) and heard[0][1] == codec.ALL and heard[0][2] == codec.FRAME,
 		"voice to everyone: B hears A, the sender stamped by the server (%s)" % [heard])
 	check(_b.voice != null and _b.voice.speakers() == 1, "B plays A's voice on a stream of its own")

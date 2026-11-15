@@ -9971,3 +9971,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `61 checks, 0 failed`; match `36 checks, 0 failed`; story `24 checks, 0 failed`.
 - Next: the voice checks' intermittent failure under load traced (which side loses the packet); the save files
   read for tampering.
+
+## 2026-11-15 — The voice check that failed one run in twenty
+
+- NET's first voice check sent one unreliable packet and waited for it; under load it sometimes never came ("B
+  hears A ... ([])", logged Oct 31, Nov 5 and today). It now sends the tone as a voice comes, packet after packet
+  (up to 8, a quarter second apart, until one is heard). The game is unchanged: a voice is a stream, and one lost
+  packet of it is 20 ms of sound.
+- The cause is taken to be ENet dropping an unreliable packet when the line's timing wavers (its throttle); not
+  proven here (it would need the socket's own counters under the same load).
+- Evidence: net `101 checks, 0 failed` twice after the change.
