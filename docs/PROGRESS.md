@@ -9813,3 +9813,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   quits with its three sides still up; the same before this step.)
 - Not covered yet: a line past the 30 ticks of rewinding (300 ms one way), a match's own events (a round's end,
   the circle) on the bad line, and a real phone on mobile data.
+
+## 2026-11-15 — The 100-player server keeps real time on this Mac (measured against the wall's clock)
+
+- The cost probe's "physics" figure (the engine's monitor) read 33-35 ms at 100 players against 13-14 ms for the
+  tick's parts added up: it looked as if 20 ms a tick were unaccounted for and the server ran at half speed.
+- `tools/cost_probe.gd` now prints the wall's clock: Baghdad, dedicated, 50 against 50, calm machine (load average
+  about 5): `10.0 s of game in 10.0 s of the wall's (600 physics steps, 59.9 a second of the wall's; the range's
+  own tick 12.99 ms a step)`. The server holds its 60 ticks a second; the whole of the range's tick is 13 ms of the
+  16.7 (bots 8.1: thinking 2.8, bodies 1.9, kept steps 1.7; match and history 1.6; townsfolk 1.3; snapshots 0.9;
+  pick-ups 0.8). The monitor's figure is not a step's time and is not to be read as one.
+- Corrects Nov 14's entry ("the whole tick is still over 16.7 ms"): that was the owner's other work loading the
+  machine. With it loaded the server does fall behind: to be remembered when the Mac hosts a match for the phone.
+- 3.7 ms of room on a 2015 CPU, with no real client's inputs to run and no packets to send to 100 peers: the bots
+  are still the part to bring down (8.1 ms).

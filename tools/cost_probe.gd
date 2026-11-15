@@ -26,6 +26,9 @@ func _run() -> void:
 	RigCopy.spent_usec = 0
 	RigCopy.copies = 0
 	var sums := {"process": 0.0, "physics": 0.0, "draws": 0.0, "objects": 0.0, "prims": 0.0}
+	var wall0 := Time.get_ticks_usec()
+	var phys0 := Engine.get_physics_frames()
+	var ours0 := int(r.get("server_tick_usec")) if r.get("server_tick_usec") != null else 0
 	var frames := 0
 	var t := 0.0
 	while t < 10.0:
@@ -39,6 +42,12 @@ func _run() -> void:
 		sums["prims"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 	_say("COST players %d: %.1f fps, process %.2f ms, physics %.2f ms, draw calls %.0f, objects %.0f, primitives %.0fk" % [r.players.size(), frames / t,
 		sums["process"] / frames, sums["physics"] / frames, sums["draws"] / frames, sums["objects"] / frames, sums["prims"] / frames / 1000.0])
+	# (The engine's "physics" is its last whole step: every script's _physics_process and the physics
+	# server's own. Against the wall's clock: a server whose steps take longer than a tick runs slow.)
+	var wall := (Time.get_ticks_usec() - wall0) / 1000000.0
+	var steps := maxi(Engine.get_physics_frames() - phys0, 1)
+	_say("COST clock: %.1f s of game in %.1f s of the wall's (%d physics steps, %.1f a second of the wall's; the range's own tick %.2f ms a step)" % [
+		t, wall, steps, steps / wall, (int(r.get("server_tick_usec")) - ours0) / 1000.0 / steps if r.get("server_tick_usec") != null else 0.0])
 	var ticks := maxi(int(r.cost.get("ticks", 1)), 1)
 	var parts := []
 	for k: String in r.cost:
