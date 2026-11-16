@@ -10461,3 +10461,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   the crosshair. `review_tpp3_tp_crouch.png`: the crouched soldier whole. Crouched, the head is hidden behind the
   pack from behind (the crouch clip's hunch): to look at next.
 - Evidence: unit `303 tests, 0 failed assertions`.
+
+## 2026-11-16 — The crouch with the rifle down: the back straighter (side pictures from the phone)
+
+- The crouch clips hunch the back right over; the straightening (`CROUCH_UPRIGHT`, the head up) was given only
+  with the rifle raised. It is given with the rifle down too (`CROUCH_UPRIGHT_LOW` 1.0).
+- The review takes two side pictures of the crouch: `review_crouch3_side_crouch_still.png` (at 0.75 of it) and
+  `review_crouch4_side_crouch_walk.png` (all of it, walking): the back at a lean, the head up, the rifle ahead.
+- From behind in third person the head is still hidden by the pack (the camera is only a little above the eyes):
+  not changed by this.
+- Evidence: unit `303 tests, 0 failed assertions`.

@@ -121,6 +121,18 @@ func _run() -> void:
 			await _hold(0.16)
 		_move = Vector2.ZERO
 		await _hold(0.8)
+	# Crouched, from the side: still, and walking.
+	for crouched: Array in [["crouch_still", Vector2.ZERO], ["crouch_walk", Vector2(0, -1)]]:
+		_buttons = NetInput.CROUCH
+		_move = crouched[1]
+		await _hold(1.4)
+		var right_c := Basis(Vector3.UP, me.yaw) * Vector3.RIGHT
+		side.global_position = me.global_position + right_c * 3.2 + Vector3(0, 0.8, 0)
+		side.look_at(me.global_position + Vector3(0, 0.7, 0))
+		await _shot("side_%s" % crouched[0])
+	_buttons = 0
+	_move = Vector2.ZERO
+	await _hold(0.8)
 	# A jump from a jog, from the side: five pictures through it (push-off, rising, the top, coming
 	# down, landed).
 	_buttons = 0

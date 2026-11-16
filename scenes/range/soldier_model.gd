@@ -531,7 +531,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# held level the head went down under it, the eyes on the ground. A rifleman's crouched walk keeps
 	# the back straighter and the head up behind the sight.
 	if bend_with_look and armed and not lying_now:
-		var hunch := crouch * _raised_seen
+		# (And most of it with the rifle down too, CROUCH_UPRIGHT_LOW: seen from behind in third
+		# person the crouched soldier's head was hidden under the pack, a body without one.)
+		var hunch := crouch * lerpf(CROUCH_UPRIGHT_LOW, 1.0, _raised_seen)
 		_bend += CROUCH_UPRIGHT * hunch
 		_head.x += CROUCH_HEAD_UP * hunch
 	_apply_twist()
@@ -673,6 +675,7 @@ const BLADE_MOVING := 0.6
 const AIM_FOLLOW := 0.3
 ## Crouch-walking aimed: the back straightened by (radians, back +) and the head lifted by.
 const CROUCH_UPRIGHT := 0.4
+const CROUCH_UPRIGHT_LOW := 1.0
 const CROUCH_HEAD_UP := 0.3
 const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
 var _blade := 0.0
