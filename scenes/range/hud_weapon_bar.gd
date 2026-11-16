@@ -48,6 +48,12 @@ static func next_streak(current: int, me: int, killer: int, victim: int, with: S
 
 
 func _process(_dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(_dt)
+	FrameCost.add("weapon bar", frame_t0)
+
+
+func _process_timed(_dt: float) -> void:
 	queue_redraw()
 
 

@@ -241,6 +241,12 @@ func aim_gun(aim_yaw: float, aim_pitch: float) -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("vehicles", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	if _gun_pivot:
 		# Turned to its gunner's aim (players are the range's, this car's parent).
 		var everyone: Variant = get_parent().get("players")

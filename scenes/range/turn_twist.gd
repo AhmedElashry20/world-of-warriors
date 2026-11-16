@@ -30,6 +30,12 @@ const HEAD := "Bip01 Head"
 
 
 func _process_modification() -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_modify_timed()
+	FrameCost.add("mod: twist", frame_t0)
+
+
+func _modify_timed() -> void:
 	var sk := get_skeleton()
 	if sk == null or (absf(twist) < 0.001 and absf(bend) < 0.001 and absf(side) < 0.001 and absf(head_pitch) < 0.001 and absf(head_roll) < 0.001 and absf(head_yaw) < 0.001):
 		return

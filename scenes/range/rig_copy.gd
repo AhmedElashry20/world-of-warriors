@@ -183,6 +183,7 @@ func copy() -> void:
 	_copy_now()
 	spent_usec += Time.get_ticks_usec() - t0
 	copies += 1
+	FrameCost.add("rig copy", t0)
 
 
 func _copy_now() -> void:

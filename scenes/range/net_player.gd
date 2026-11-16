@@ -945,6 +945,12 @@ func kick(strength: float) -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("players", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	# Others heard (even with no body drawn: a headless test listens too) taking a syringe or pills (our own are heard through MedView).
 	if not is_local and on_sound.is_valid():
 		var kind := loadout.heal_kind if loadout.heal_left > 0.0 else ""

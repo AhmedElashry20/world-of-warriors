@@ -20,6 +20,12 @@ var targets: Array[Marker3D] = []
 
 
 func _process_modification() -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_modify_timed()
+	FrameCost.add("mod: crouch step", frame_t0)
+
+
+func _modify_timed() -> void:
 	var sk := get_skeleton()
 	if sk == null or drop <= 0.0 or targets.size() < 2:
 		return

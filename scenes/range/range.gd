@@ -5365,6 +5365,12 @@ func _hard_breathing(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("range", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	if not _rockets_seen.is_empty():
 		_fly_rockets(dt)
 	if not is_server_only():

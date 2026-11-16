@@ -33,6 +33,12 @@ static func heading(basis: Basis) -> float:
 
 
 func _process(_dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(_dt)
+	FrameCost.add("compass", frame_t0)
+
+
+func _process_timed(_dt: float) -> void:
 	var p: Node = session.local_player if session else null
 	visible = p != null and p.alive and p.camera != null
 	queue_redraw()

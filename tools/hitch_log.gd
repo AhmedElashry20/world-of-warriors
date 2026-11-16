@@ -40,6 +40,7 @@ var _stage_shelter: Array = []
 
 
 func _ready() -> void:
+	FrameCost.on = true
 	var s := String(GameState.cli.get("hitch", "1"))
 	_for = float(s) if s.is_valid_float() and float(s) > 1.0 else 40.0
 	# What came into the scene in the frame before a long one (its drawing is what took long).
@@ -523,6 +524,7 @@ func _process(dt: float) -> void:
 		get_viewport().get_texture().get_image().save_png(dir.path_join("t%02d.png" % int(_t)))
 	if _t - _window_start >= 10.0:
 		print("HITCH window %.0f-%.0f s: %.1f fps" % [_window_start, _t, _window_frames / (_t - _window_start)])
+		print("HITCH scripts, ms a frame: %s" % FrameCost.report(_window_frames))
 		_window_start = _t
 		_window_frames = 0
 	if dt > 0.04:

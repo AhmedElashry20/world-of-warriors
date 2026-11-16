@@ -10323,3 +10323,22 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   the rest of a soldier's per-frame work (`NetPlayer`'s drawing: the weapon, the kit, the checks every frame) and
   the HUD.
 - Evidence: unit `302 tests, 0 failed assertions`; the foot measure unchanged (3.27 -> 3.30 m/s).
+
+## 2026-11-16 — Where a frame goes on the owner's phone (measured part by part)
+
+- `FrameCost` (core/frame_cost.gd): each per-frame script (`_process` of the players, the range, the HUD's parts,
+  the townspeople, the effects...), the skeleton modifiers and the bone copy add their time under a name;
+  `tools/hitch_log.gd` turns it on and prints it every ten seconds. Off, it is a call and a clock read a node.
+- A Riyadh team match hosted on the phone, 25 frames a second, 39.8 ms a frame:
+  - the game's scripts, all of them: about 5.5 ms (the players' drawing 3.2 for 8 in sight, the townspeople 0.55,
+    the range 0.45, the HUD 0.4, the bone copy 0.3 since the step above, the rest under 0.15 each);
+  - the server's own ticks (the phone is the host here): 170 ms a second, about 6.8 ms a frame;
+  - drawing, the CPU's side: 9.7 ms;
+  - the rest, some 18 ms: not in any script. The engine's own work on the animated skeletons and the graphics
+    chip's time are in it and are not told apart by these counters.
+- So the scripts are not what holds the phone at 25: the next measurements are the graphics chip's side (the
+  same match with the shadows off, at a smaller picture, with fewer soldiers in sight) one at a time.
+- Seen in the same report: the townspeople's models move with a sudden longer step in 15.8 % of their walking
+  frames (the players' and bots': 0.9 %): they are stepped every other tick and not smoothed on a host. A judder
+  in every street scene: to fix.
+- Evidence: unit `302 tests, 0 failed assertions`.

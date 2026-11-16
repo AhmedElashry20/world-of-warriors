@@ -27,6 +27,12 @@ func add_hand(skel: Skeleton3D, hand: String, fingers: PackedStringArray, thumb:
 
 
 func _process_modification() -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_modify_timed()
+	FrameCost.add("mod: grip", frame_t0)
+
+
+func _modify_timed() -> void:
 	var skel := get_skeleton()
 	if skel == null:
 		return

@@ -163,6 +163,12 @@ static func wanted() -> bool:
 ## Gyroscope aiming: the phone's turning since the last frame, added to the view's while the
 ## controls are shown (hidden, nothing piles up for later).
 func _process(delta: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(delta)
+	FrameCost.add("touch", frame_t0)
+
+
+func _process_timed(delta: float) -> void:
 	if visible:
 		_look += gyro_turn(Input.get_gyroscope(), delta, Settings.touch_gyro, aiming, Settings.touch_gyro_sensitivity)
 

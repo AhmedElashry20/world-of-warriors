@@ -489,6 +489,12 @@ func _place_hint() -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("hud", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
 	var white := flash_white(float(session.get("flash_strength")), (Time.get_ticks_msec() - int(session.get("flash_at"))) / 1000.0, float(session.get("flash_for")))
 	_white.visible = white > 0.0

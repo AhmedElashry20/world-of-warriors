@@ -818,6 +818,12 @@ static func occluded(space: PhysicsDirectSpaceState3D, ear: Vector3, at: Vector3
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("fx", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	for p: Array in _pools:
 		if p[1] > 0.0:
 			p[1] -= dt

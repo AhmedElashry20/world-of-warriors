@@ -24,6 +24,12 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("air fx", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return

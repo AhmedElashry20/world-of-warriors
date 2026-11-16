@@ -222,6 +222,12 @@ func _exit_tree() -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("match hud", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	var m: TdmMatch = session.tdm
 	# Not in a story: no scores to show (its own display, StoryHud, has the objective).
 	visible = m != null and session.get("match_mode") != "story"

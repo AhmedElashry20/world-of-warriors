@@ -28,6 +28,12 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(_dt)
+	FrameCost.add("nearby", frame_t0)
+
+
+func _process_timed(_dt: float) -> void:
 	_items = session.pickups_in_reach().slice(0, ROWS) if session else []
 	visible = not _items.is_empty()
 	if visible:

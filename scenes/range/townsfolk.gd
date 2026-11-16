@@ -492,6 +492,12 @@ func apply(server_time: float, data: PackedFloat32Array) -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("townsfolk", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	if _models.is_empty():
 		return
 	_frame += 1

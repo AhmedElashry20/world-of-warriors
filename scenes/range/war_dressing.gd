@@ -46,6 +46,12 @@ func build(center: Vector3, radius: float, wind: Vector2, night: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("war dressing", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	# The fires flicker.
 	_t += dt
 	for i in _lights.size():

@@ -71,6 +71,12 @@ static func classify(space: PhysicsDirectSpaceState3D, at: Vector3) -> String:
 
 
 func _process(dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(dt)
+	FrameCost.add("ambience", frame_t0)
+
+
+func _process_timed(dt: float) -> void:
 	var map: Node = session.get("map") if session else null
 	if _crowds.is_empty() and (map is TownMap or map is CityMap):
 		# A city district: crowds round its fighting area and the city's distant traffic.

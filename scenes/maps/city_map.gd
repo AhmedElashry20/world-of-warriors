@@ -313,6 +313,12 @@ func _facades_for(i: int) -> void:
 
 
 func _process(_dt: float) -> void:
+	var frame_t0 := Time.get_ticks_usec()
+	_process_timed(_dt)
+	FrameCost.add("city", frame_t0)
+
+
+func _process_timed(_dt: float) -> void:
 	if _facade_task < 0 or not WorkerThreadPool.is_group_task_completed(_facade_task):
 		return
 	WorkerThreadPool.wait_for_group_task_completion(_facade_task)
