@@ -2,7 +2,8 @@
 # Pictures of the game from the owner's phone (he asked for pictures from the phone, not from a window on
 # the Mac). Builds the "Android Shots" preset (its own package, org.worldofwarriors.shots: the game he
 # plays and its settings are not touched; the tools kept), starts it with the given arguments, waits for
-# the tool to finish, pulls its pictures, and takes the package off the phone again.
+# the tool to finish and pulls its pictures. The package stays on the phone as "WoW Shots" (KEEP=0
+# takes it off: his launcher objected to a package coming and going at every run).
 #   sh tools/phone_shots.sh <out dir> <seconds to wait> -- --wow-host --wow-map=tripoli --wow-city-shots=user://shots
 # The phone must be connected with USB debugging on, awake, and not in use: the script stops when another
 # app is in front (docs/ANDROID.md).
@@ -52,5 +53,7 @@ done
 # What the tool printed (its measurements), from the phone's log.
 "$ADB" logcat -d -s godot:V 2>/dev/null | grep -E "LOOK|REVIEW|CITY|COST|auto quality|ERROR|SHADER|shader" | sed -e 's/^.*godot *: //' > "$OUT/log_$(date +%H%M%S).txt" || true
 "$ADB" shell am force-stop $PKG
-"$ADB" uninstall $PKG >/dev/null 2>&1 || true
-echo "PHONE: $N pictures in $OUT (after $T s); the shots package taken off the phone"
+# (Left on the phone, as "WoW Shots": taken off after every run, his launcher put up an
+# "application error" of its own each time a package came or went. KEEP=0 takes it off.)
+if [ "${KEEP:-1}" = "0" ]; then "$ADB" uninstall $PKG >/dev/null 2>&1 || true; fi
+echo "PHONE: $N pictures in $OUT (after $T s)"

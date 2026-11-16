@@ -10268,3 +10268,16 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   shows it. The open houses' parapets do not have it yet.
 - The same picture shows the lane as it now stands: white walls, a blue skirting, a green arched doorway, and at
   the hip the sight with its lens and dot.
+
+## 2026-11-16 — Algiers and Beirut seen on the phone; the picture app stays on the phone
+
+- **Algiers** (`algiers/street_dense_0.png`): a Casbah lane as it should read: white walls close on both sides,
+  doorways with green and blue painted frames and arches, shutters, a canopy across. The whitewash and the
+  doorways carried over from Tripoli with nothing more to do.
+- **Beirut** (`beirut/street_dense_0.png`): beige blocks of four and five floors with balconies and shutters on a
+  paved square, people walking. It holds together but is Damascus's look, not Beirut's (no arcades, no red
+  roofs); and a dotted line runs across one block's front at a floor's height (a seam: to be found).
+- Both ran at 19-20 frames a second at "medium" before the game lowered itself to "low".
+- `tools/phone_shots.sh` no longer takes its package off the phone after each run: the owner's launcher put up an
+  "application error" of its own every time a package came or went (three dialogs in the day's runs). "WoW Shots"
+  stays installed beside his game; `KEEP=0` removes it.
