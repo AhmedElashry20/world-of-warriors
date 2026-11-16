@@ -10372,3 +10372,12 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   3.4 goes 3.57: within 8 % on their own body (the clips were made for it), left as it is.
 - Not measured yet: walking backwards and sideways (the legs play the forward clips), and women soldiers.
 - Evidence: unit `302 tests, 0 failed assertions`.
+
+## 2026-11-16 — Today's build on the owner's phone
+
+- `--export-debug "Android Phone"` (1 min 42 s): 577.6 MB. Installed over his game (`adb install -r`, the launcher
+  in front, not the game): `lastUpdateTime` Nov 8 -> Nov 16 13:50; his `settings.cfg` the same before and after
+  (MD5 124d6ac0...), a copy kept in the session's scratch folder. "WoW Shots", the picture build, is beside it.
+- What he can now judge himself, playing: the feet (walk, jog, sprint, crouched), the third person's framing and
+  lean, the jump's pose, the sight at the hip and aimed, the writing on the right, the shade, Tripoli and Algiers
+  white with their doors and sea, Baghdad's river, the townspeople's walk, and a match's frame rate.
