@@ -132,9 +132,17 @@ static func look(i: int, female: bool, style := "gulf") -> Dictionary:
 # --- Server -----------------------------------------------------------------
 
 ## Advance everyone by one tick. `others` are positions to keep clear of (the players).
+## The physics frame of the last step, and how many frames lay between the last two steps.
+var _tick_at := 0
+var _tick_gap := 1
+
+
 func tick(dt: float, others: PackedVector3Array = PackedVector3Array()) -> void:
 	if _server and not _models.is_empty():
 		_before_tick = snapshot()
+	var frame_now := Engine.get_physics_frames()
+	_tick_gap = clampi(frame_now - _tick_at, 1, 8)
+	_tick_at = frame_now
 	for i in _people.size():
 		var p: Dictionary = _people[i]
 		p["fear"] = maxf(p["fear"] - dt, 0.0)
@@ -505,7 +513,12 @@ func _process_timed(dt: float) -> void:
 		# Between the last two ticks, by how far the frame is into the next one: drawn straight
 		# from the latest tick, a body steps once or twice a frame, or not at all, as the frame
 		# and tick rates drift apart (judder).
-		_show(_before_tick if _before_tick.size() == _people.size() * FIELDS else snapshot(), snapshot(), Engine.get_physics_interpolation_fraction(), dt)
+		# (How far from the last step to the next one, which may be more than one physics tick
+		# away: the range steps the townspeople every other tick. Taken as one tick's share, each
+		# body covered its two ticks' way in one and stood still the next: a sudden longer step in
+		# 15.8 % of their walking frames on the owner's phone, against the players' 0.9 %.)
+		var since := float(Engine.get_physics_frames() - _tick_at) + Engine.get_physics_interpolation_fraction()
+		_show(_before_tick if _before_tick.size() == _people.size() * FIELDS else snapshot(), snapshot(), clampf(since / maxf(float(_tick_gap), 1.0), 0.0, 1.0), dt)
 		return
 	if _samples.is_empty():
 		return

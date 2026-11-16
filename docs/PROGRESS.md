@@ -10342,3 +10342,12 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   frames (the players' and bots': 0.9 %): they are stepped every other tick and not smoothed on a host. A judder
   in every street scene: to fix.
 - Evidence: unit `302 tests, 0 failed assertions`.
+
+## 2026-11-16 — The townspeople no longer jerk along the street
+
+- On a host (a match played on the device) the range steps the townspeople every other tick; `Townsfolk` drew
+  each between its last two steps by one tick's share, so a body covered its way in one tick and stood still the
+  next. It now measures how many ticks lie between its steps and draws by the share of that (`_tick_gap`).
+- Measured on the phone (`--wow-hitch=40`, Riyadh): the townspeople's sudden longer steps 15.8 % of their walking
+  frames -> **0.2 %** (the players' and bots' 0.9 %).
+- Evidence: unit `302 tests, 0 failed assertions`.
