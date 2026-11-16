@@ -575,7 +575,9 @@ func _style_materials() -> Dictionary:
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.9, 0.78)), "ground": "cobblestone_square"}
 		# Tripoli's old city: whitewash over the stone, renewed every year, paved lanes.
 		"maghrebi":
-			return {"wall": MapKit.building("white_rough_plaster", 1.6, "2k", Color(1.0, 0.99, 0.96)),
+			# (The smooth plaster, white: the rough white set is flaked with dark patches all over,
+			# and on the owner's phone the "whitewashed" houses came out a dirty grey, Nov 16.)
+			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(1.08, 1.07, 1.04)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),

@@ -10180,3 +10180,21 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Seen in the same run and not yet touched: from behind (`review_after3_tp_run.png`) the soldier stands in the
   bottom middle with the weapon bar across the legs, upright while running at that moment; the third person's
   framing (the body higher and to the left of the middle, as PUBG's over the shoulder) and the run's lean are next.
+
+## 2026-11-16 — Third person's framing, the jump's pose, the messages on the right (seen on the phone)
+
+- **Third person** (`NetPlayer.TPP_OFFSET` (0.55, 0.25, 2.5) -> (0.7, 0.35, 3.4)): the soldier filled the bottom
+  middle with the legs under the weapon bar; now smaller, left of the middle, shown down to the thighs
+  (`review_before_tp_stand.png` / `review_after5_tp_stand.png`).
+- **The jump** (`JUMP_TUCK` 0.42 of the crouch while off the ground, not in the drop from the plane): in the air the
+  body stood straight as on the ground; now the knees are drawn up under it (`review_after3_tp_jump.png` /
+  `review_after5_tp_jump.png`). A pose, not yet a jump's own animation (take-off, reach, landing).
+- **The game's messages** (`RangeHud._message`: "the game was slow: graphics lowered...", the streak calls): the
+  step before moved the notices but not these, still across the middle in the next picture. Now on the right,
+  ending at the minimap's left edge, under the phone's top buttons (`review_after5_tp_stand.png`).
+- **Tripoli's and Algiers' walls**: the smooth plaster tinted white in place of the rough white set, whose dark
+  flaking made the "whitewash" a dirty grey on the phone. Not pictured yet (the Mac under the owner's builds:
+  a phone run took ten minutes).
+- Looked at and left: the "saw-toothed" shadow in Riyadh's wall picture is the Najdi parapet's own triangular
+  crenels, not the shadow's filter.
+- Evidence: unit `302 tests, 0 failed assertions`.

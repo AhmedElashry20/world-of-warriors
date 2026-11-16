@@ -143,7 +143,7 @@ func _ready() -> void:
 	_center.add_theme_constant_override("line_spacing", 0)
 	_center.custom_minimum_size.y = 0
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 140
+	gap.custom_minimum_size.y = 190
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(gap)
 	var notice_row := HBoxContainer.new()
@@ -303,10 +303,14 @@ func _ready() -> void:
 	_place.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_place)
 	_message = UIKit.label("", &"Caption", false)
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.offset_top = 150
+	# On the right, ending at the minimap's left edge, under the phone's top buttons (it lay across
+	# the middle of the screen: the owner, Nov 16; its right offset follows the minimap, _show_where).
+	_message.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_message.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_message.offset_top = 200
+	_message.offset_right = -320
 	_message.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_message.add_theme_constant_override("outline_size", 6)
 	_message.modulate.a = 0.0
@@ -626,8 +630,11 @@ func _show_where(dt: float) -> void:
 	if not shown:
 		return
 	# (The notices end where the minimap begins.)
+	var beside := maxf(get_viewport().get_visible_rect().size.x - _minimap.position.x, 0.0)
 	if _notice_pad:
-		_notice_pad.custom_minimum_size.x = maxf(get_viewport().get_visible_rect().size.x - _minimap.position.x, 0.0)
+		_notice_pad.custom_minimum_size.x = beside
+	if _message:
+		_message.offset_right = -beside - 14.0
 	_where.size = Vector2(_minimap.size.x, 0)
 	_where.position = _minimap.position + Vector2(0, _minimap.size.y - _where.size.y)
 	_where_t += dt

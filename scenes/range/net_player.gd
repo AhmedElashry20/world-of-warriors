@@ -25,9 +25,14 @@ const MAX_HP := 100.0
 ## slide_left, lean, vault [left, from, to, peak, dive, total] or [], [armour, helmet], chute,
 ## [knocked, revive], ack]
 ## Third person: where the camera sits from the eyes (right, up, back), in the view's frame.
-const TPP_OFFSET := Vector3(0.55, 0.25, 2.5)
+## (Further back, higher and more to the side since Nov 16: at (0.55, 0.25, 2.5) the soldier filled
+## the bottom middle of the owner's phone, the legs under the screen's edge and the weapon bar;
+## now the whole body shows left of the middle, as the phone shooters frame it.)
+const TPP_OFFSET := Vector3(0.7, 0.35, 3.4)
 ## Radians up the third-person camera's spot follows the look (see _place_tpp_camera).
 const TPP_UP_SWING := 0.2
+## How far the knees are drawn up in a jump, as a share of the crouch (seen from outside).
+const JUMP_TUCK := 0.42
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -1100,6 +1105,11 @@ func _process(dt: float) -> void:
 			_land_at = Time.get_ticks_msec()
 			_fall_seen = 0.0
 		crouch = maxf(crouch, _land_amount * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0))
+		# Off the ground in a jump: the knees drawn up under the body (it hung in the air standing
+		# straight, as on the ground; the owner, Nov 16: "the jump"). Not the drop from the plane,
+		# which has its own poses.
+		if not freefall and not chute and not in_plane and not riding and lie < 0.1:
+			crouch = maxf(crouch, JUMP_TUCK * _air)
 		# A round cracked past the head: a quick duck, the head and shoulders down a moment.
 		crouch = maxf(crouch, DUCK_DEPTH * duck_curve(float(Time.get_ticks_msec() - duck_at) / 1000.0))
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
