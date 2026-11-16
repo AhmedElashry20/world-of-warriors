@@ -10491,3 +10491,9 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   (`riyadh2/street_dense_0.png`): its mud walls as before, nothing odd from the streaks now showing.
 - Not pictured after: the other fourteen districts, where the streaks under ledges now show for the first time.
 - Evidence: unit `303 tests, 0 failed assertions`.
+
+## 2026-11-16 — Cairo and Baghdad looked at after the wall change; the phone updated
+
+- `cairo3/street_dense_0.png`, `baghdad3/street_dense_0.png` (phone): Cairo's plaster with its bricks showing,
+  Baghdad's yellow brick lane: nothing spoilt by the streaks now showing on every wall. Twelve districts not
+  looked at since.
