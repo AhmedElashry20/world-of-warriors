@@ -82,3 +82,12 @@ func test_arm_moves_reach_crouched() -> void:
 		check(standing.distance_to(shoulder) <= reach, "%s standing: the hand within reach (%.2f m)" % [arm, standing.distance_to(shoulder)])
 		check(crouched.distance_to(low) <= reach, "%s crouched: within reach too (%.2f m)" % [arm, crouched.distance_to(low)])
 	check_eq(SoldierModel.action_hands("climb", 1.0)[0], SoldierModel.ACTION_HANDS["climb"][0], "a climb is not lowered")
+
+
+## A jump seen from outside: the knees drawn up most over the top, the legs long leaving the ground
+## and falling fast.
+func test_jump_tuck_by_the_jumps_moment() -> void:
+	var top := NetPlayer.jump_tuck(0.0)
+	check(is_equal_approx(top, NetPlayer.JUMP_TUCK), "over the top: the knees drawn up most (%.2f)" % top)
+	check(NetPlayer.jump_tuck(5.0) < top * 0.3 and NetPlayer.jump_tuck(-6.0) < top * 0.3, "leaving the ground and falling fast: the legs long (%.2f, %.2f)" % [NetPlayer.jump_tuck(5.0), NetPlayer.jump_tuck(-6.0)])
+	check(NetPlayer.jump_tuck(2.0) < top and NetPlayer.jump_tuck(2.0) > NetPlayer.jump_tuck(4.0), "and in between, between")

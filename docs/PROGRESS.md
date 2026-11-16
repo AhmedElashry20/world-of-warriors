@@ -10393,3 +10393,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   by the castle. The sea opens out from the corner as a wedge between two straight desert shores: the coast past
   the box is not in the district's data.
 - Evidence: city suite on Tripoli `33 checks, 0 failed`, on Beirut `29 checks, 0 failed`.
+
+## 2026-11-16 — A jump with its moments (seen from the side on the phone)
+
+- `NetPlayer.jump_tuck(vy)`: the knees are drawn up most over the top of the jump (`JUMP_TUCK` 0.5 of the crouch)
+  and a fifth of that leaving the ground or coming down fast (`JUMP_LONG_AT` 4.5 m/s); the body tips forward
+  going up and back coming down (`JUMP_PITCH`). It was one pose for the whole time in the air.
+- The review takes five side pictures through a jump from a jog: `review_jump2_side_jump_2.png` (the top, 0.54 m
+  up: knees up, the feet clear of the ground and its shadow under them), `..._4.png` (coming down at 2.4 m/s: the
+  legs longer, the body tipped back).
+- Still a posed jump, not a jump's own clip: no arms' swing, no push-off crouch before leaving the ground.
+- Evidence: unit `303 tests, 0 failed assertions` (1 new).

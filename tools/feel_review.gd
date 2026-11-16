@@ -121,6 +121,20 @@ func _run() -> void:
 			await _hold(0.16)
 		_move = Vector2.ZERO
 		await _hold(0.8)
+	# A jump from a jog, from the side: five pictures through it (push-off, rising, the top, coming
+	# down, landed).
+	_buttons = 0
+	_move = Vector2(0, -1)
+	await _hold(1.0)
+	_tap(NetInput.JUMP, 4)
+	for k in 5:
+		await _hold(0.13)
+		var right := Basis(Vector3.UP, me.yaw) * Vector3.RIGHT
+		side.global_position = me.global_position + right * 4.5 + Vector3(0, 1.0, 0)
+		side.look_at(me.global_position + Vector3(0, 0.9, 0))
+		await _shot("side_jump_%d" % (k + 1))
+		print("REVIEW side jump %d: %.2f m up, %.1f m/s up" % [k + 1, me.global_position.y - home.y, me.velocity.y])
+	_move = Vector2.ZERO
 	print("REVIEW %s done" % _name)
 	get_tree().quit()
 

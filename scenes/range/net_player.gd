@@ -32,7 +32,18 @@ const TPP_OFFSET := Vector3(0.7, 0.35, 3.4)
 ## Radians up the third-person camera's spot follows the look (see _place_tpp_camera).
 const TPP_UP_SWING := 0.2
 ## How far the knees are drawn up in a jump, as a share of the crouch (seen from outside).
-const JUMP_TUCK := 0.42
+const JUMP_TUCK := 0.5
+## ... and the legs long again at this many m/s up or down.
+const JUMP_LONG_AT := 4.5
+## The body tips forward going up and back coming down, this much at 6 m/s (radians).
+const JUMP_PITCH := 0.1
+var _jump_pitch := 0.0
+
+
+## How far the knees are drawn up in the air moving at `vy` m/s up (down negative): most over the
+## top of the jump, a fifth of that leaving the ground or falling fast.
+static func jump_tuck(vy: float) -> float:
+	return JUMP_TUCK * lerpf(1.0, 0.2, smoothstep(0.8, JUMP_LONG_AT, absf(vy)))
 ## How far the body leans forward at a full sprint, seen from outside (radians: about 9 degrees).
 const RUN_LEAN := 0.16
 var _run_lean := 0.0
@@ -1117,8 +1128,13 @@ func _process_timed(dt: float) -> void:
 		# Off the ground in a jump: the knees drawn up under the body (it hung in the air standing
 		# straight, as on the ground; the owner, Nov 16: "the jump"). Not the drop from the plane,
 		# which has its own poses.
+		# (By the jump's moment: leaving the ground and coming down fast the legs are long, pushing
+		# off and reaching for the ground; over the top they are drawn up most.)
 		if not freefall and not chute and not in_plane and not riding and lie < 0.1:
-			crouch = maxf(crouch, JUMP_TUCK * _air)
+			crouch = maxf(crouch, jump_tuck(vy) * _air)
+			_jump_pitch = lerpf(_jump_pitch, clampf(vy / 6.0, -1.0, 1.0) * JUMP_PITCH * _air, 1.0 - exp(-10.0 * dt))
+		else:
+			_jump_pitch = lerpf(_jump_pitch, 0.0, 1.0 - exp(-10.0 * dt))
 		# A round cracked past the head: a quick duck, the head and shoulders down a moment.
 		crouch = maxf(crouch, DUCK_DEPTH * duck_curve(float(Time.get_ticks_msec() - duck_at) / 1000.0))
 		# Out of the plane until the feet touch the ground: nothing in the hands (PUBG's).
@@ -1192,7 +1208,7 @@ func _process_timed(dt: float) -> void:
 		if not riding and lie < 0.1 and _air < 0.3:
 			lean_to = RUN_LEAN * clampf((_speed - cfg.run_speed * 0.9) / maxf(cfg.sprint_speed - cfg.run_speed * 0.9, 0.1), 0.0, 1.0)
 		_run_lean = lerpf(_run_lean, lean_to, 1.0 - exp(-6.0 * dt))
-		_visual.rotation.x -= _run_lean
+		_visual.rotation.x -= _run_lean + _jump_pitch
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
