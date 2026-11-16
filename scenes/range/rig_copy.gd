@@ -113,8 +113,22 @@ func setup(from: Skeleton3D, to: Skeleton3D, map: Array = MAP, aim: Dictionary =
 		src.skeleton_updated.connect(copy)
 
 
+const FINGERS_WITHIN := 8.0
+const EVERY_OTHER_FROM := 22.0
+static var _eye := Vector3.INF
+static var _eye_frame := -1
+## The first pair that is a finger (they come last in the map); -1: none.
+var _first_finger := -1
+var _posed_once := false
+
+
 func _prepare() -> void:
 	_to_dst = _to_src.basis.orthonormalized().inverse()
+	_first_finger = -1
+	for i in _pairs.size():
+		if src.get_bone_name(int(_pairs[i][0])).contains("Finger"):
+			_first_finger = i
+			break
 	var pair_of := {}
 	for i in _pairs.size():
 		pair_of[int(_pairs[i][1])] = i
@@ -177,7 +191,20 @@ func _copy_now() -> void:
 		var b: SkeletonModifier3D = follow_ik[1]
 		b.active = a.active
 		b.influence = a.influence
-	for i in _pairs.size():
+	# How far the body is from the eye, looked up once a frame for every copy. Past FINGERS_WITHIN
+	# the fingers keep their last pose (30 of the 52 bones: nobody sees a finger move at ten
+	# metres); past EVERY_OTHER_FROM the body is posed every other frame (each body its own turn).
+	var frame := Engine.get_process_frames()
+	if frame != _eye_frame:
+		_eye_frame = frame
+		var cam := dst.get_viewport().get_camera_3d() if dst.is_inside_tree() else null
+		_eye = cam.global_position if cam else Vector3.INF
+	var away := dst.global_position.distance_to(_eye) if _eye != Vector3.INF else 0.0
+	if away > EVERY_OTHER_FROM and (frame + get_instance_id()) % 2 == 0 and _posed_once:
+		return
+	_posed_once = true
+	var count := _pairs.size() if away <= FINGERS_WITHIN or _first_finger < 0 else _first_finger
+	for i in count:
 		var pair: Array = _pairs[i]
 		var want := _to_dst * (src.get_bone_global_pose(pair[0]).basis.orthonormalized() * _k[i])
 		_now[i] = want

@@ -10308,3 +10308,18 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   model drawn for every player is what holds a match back on his phone: next.
 - Evidence: unit `302 tests, 0 failed assertions` (the gait's tests rewritten for one clip at a time); the phone
   ran the review with it, 0 engine errors.
+
+## 2026-11-16 — A match on the owner's phone: 18 -> 23-24 frames a second (far soldiers posed less)
+
+- The detailed soldier (NIMR) is posed each frame by copying 52 bones from the animated skeleton (`RigCopy`), for
+  every soldier in sight; 30 of them are fingers. Now: past 8 m a soldier's fingers keep their last pose; past 22 m
+  the body is posed every other frame, each body its own turn (`FINGERS_WITHIN`, `EVERY_OTHER_FROM`; the eye's
+  place looked up once a frame for all copies).
+- Measured on the phone (`--wow-hitch=40`, a Riyadh team match hosted on it, the whole 40 s):
+  before 18.0 and 18.7 frames a second (two runs, with the animations or the bots' thinking switched off, which
+  changed nothing); with the detailed soldier off altogether 26.4; **now 24.3 and 23.1** (two runs). Most of what
+  the detailed soldier cost is back, with him still drawn.
+- Still 31-32 ms of each frame in the game's scripts, and most frames over 40 ms: the next places to look are
+  the rest of a soldier's per-frame work (`NetPlayer`'s drawing: the weapon, the kit, the checks every frame) and
+  the HUD.
+- Evidence: unit `302 tests, 0 failed assertions`; the foot measure unchanged (3.27 -> 3.30 m/s).
