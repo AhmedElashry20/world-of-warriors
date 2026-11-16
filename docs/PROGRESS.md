@@ -10471,3 +10471,9 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - From behind in third person the head is still hidden by the pack (the camera is only a little above the eyes):
   not changed by this.
 - Evidence: unit `303 tests, 0 failed assertions`.
+
+## 2026-11-16 — The muzzle smoke on the phone: a second try, not kept
+
+- Tried: the first-person muzzle smoke unlit and off the weapon's light layer on phones
+  (`review_smoke2_fp_fire.png`): a black ball still. Put back as it was: off on phones. Not the lighting and not
+  the layer; the particles' own colours (the ramp) are the next thing to look at.
