@@ -1430,7 +1430,7 @@ func _on_peer_connected(id: int) -> void:
 			_kick(id)
 			return
 		_peers[id] = ps
-		_relax_timeout(id)
+		_relax_timeout(id, true)
 		_rpc_welcome.rpc_id(id, PROTOCOL, map_name, time_of_day, match_mode)
 
 
@@ -1479,10 +1479,15 @@ func _drop_silent_connections() -> void:
 			_kick(id)
 
 
-func _relax_timeout(id: int) -> void:
+## `loading`: a client that has not said hello yet is building its map and answers nothing
+## meanwhile (the build holds its only thread): it is given hello_wait, not the 30 s of play. (A
+## released client on a slow machine took longer than that to build Tripoli: the server dropped it
+## as silent, and it came out of its loading screen into a closed connection.)
+func _relax_timeout(id: int, loading := false) -> void:
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if peer and peer.get_peer(id):
-		peer.get_peer(id).set_timeout(32, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MAX_MS)
+		var wait := int(hello_wait * 1000.0) if loading else 0
+		peer.get_peer(id).set_timeout(32, maxi(PEER_TIMEOUT_MIN_MS, wait), maxi(PEER_TIMEOUT_MAX_MS, wait + PEER_TIMEOUT_MIN_MS))
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -1512,6 +1517,8 @@ func _rpc_hello(version: Variant) -> void:
 		_rpc_rejected.rpc_id(id, "range.version_mismatch")
 		_kick(id)
 		return
+	# (In now: the timeout of play.)
+	_relax_timeout(id)
 	ps.player = _spawn(id, false)
 	if tdm:
 		tdm.join(id)
@@ -4788,6 +4795,14 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		_build_world()
 		await _hide_loading()
 		_apply_graphics()
+	# The server may have gone while the map was being built (it happened: a slow machine dropped as
+	# silent): then this is a lost server, not a match begun on a closed connection (which said
+	# "connected" and raised an engine error every tick).
+	var line := multiplayer.multiplayer_peer
+	if line == null or line.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		if status != "range.disconnected":
+			_on_server_lost()
+		return
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 

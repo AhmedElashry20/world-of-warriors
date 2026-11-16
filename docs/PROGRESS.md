@@ -10105,3 +10105,26 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Noted, not done: the server's package is the whole game's (564 MB: models, sounds, skies it never uses); a
   server's own export filter would make the deploy's upload a fraction of it. And the town map and the range
   still build their materials whole on a server.
+
+## 2026-11-15 — A client still building its map is not dropped as silent (found with the real server)
+
+- The released Linux server and released clients, each in a throwaway container sharing one network
+  (`--wow-join=127.0.0.1`): the first try, two clients, both connected, built Tripoli, said "connected", and were
+  not in the match: the server's log had only `peer N left (0 players)` twice, and each client then raised `The
+  multiplayer instance isn't currently active` 1,380 times.
+- Read as: a client builds its map on its only thread and answers nothing meanwhile; the server gave every peer
+  the 15-30 s timeout of play, and dropped one that took longer (two clients and the server sharing the
+  container's CPUs). A slow phone is the same case. Then the client, out of its loading screen, said hello on a
+  closed connection and called itself connected.
+  - `_relax_timeout(id, loading)`: a peer that has not said hello yet is given `hello_wait` (120 s) before it
+    counts as silent; the timeout of play once it is in.
+  - `_rpc_welcome`: after the map is built, a connection no longer up is a lost server (`_on_server_lost`: said,
+    then back to the menu), not a match begun.
+- After, same containers: two clients joined in 21 s (`peer N joined (1 players)`, `(2 players)`); one client
+  held to a third of a CPU joined after 39 s, past the old 30. The first try's own timing was not taken, so that
+  it was the timeout is the reading that fits, shown by the 39 s run, not measured on the old build.
+- Evidence: net `102 checks, 0 failed`; bad line `29 checks, 0 failed`. The op suite, started after them, gave no
+  result before its time ran out (the owner's other work came back: load average 200-400 the next morning): to
+  be run again on a calm machine.
+- The scripts for this are the session's own (not in the repository yet): a server check and a join check in
+  containers; worth keeping as `tools/server/` checks.
