@@ -10222,3 +10222,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Still to do from the owner's list: the houses themselves (boxes), the run's lean and a jump's own animation, the
   reload's hands, an authored optic, the sea beyond the district's edge (it ends at the box), Beirut's and
   Khartoum's own looks.
+
+## 2026-11-16 — Whitewashed lanes: painted skirtings, less dust at the walls' feet (seen on the phone)
+
+- In a whitewashed district (`building.gdshader`, `whitewash`): on some houses the wall's lowest metre is painted
+  blue or green (which houses and which paint by the house's own tint, about four in ten), a little worn, its
+  top edge not quite straight; and the dust band at the walls' feet is lower and much fainter (at full strength
+  on white it read as a flood's line). `tripoli8/street_dense_0.png` before, `tripoli9/street_dense_0.png` after:
+  the same lane, cleaner white, one house with its blue skirting.
+- No engine error in the phone's log for the changed shader.
+- The houses are still boxes: what would change that is their shape (arched doorways, parapet caps, window
+  grilles, roof terraces' steps), next.

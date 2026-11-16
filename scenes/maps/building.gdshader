@@ -117,10 +117,20 @@ void fragment() {
 	float streak = runs * below_ledge * where * wall * step(ground_y + 0.6, world_pos.y) * COLOR.a;
 	col *= 1.0 - streak * streaks;
 
-	// Dust and grime at the foot of the walls, uneven, fading upwards.
-	float reach = grime_height * (0.6 + 0.8 * noise);
+	// A whitewashed town's painted skirting: on some houses the wall's lowest metre is painted blue
+	// or green (the Maghreb's old towns; which houses, and which paint, by the house's own tint),
+	// a little worn, its top edge not quite straight. Outside faces only.
+	if (whitewash > 0.0) {
+		float pick = clamp((COLOR.r / max(COLOR.g, 0.001) - 1.0) / 0.08 + 0.5, 0.0, 1.0);
+		float painted = (1.0 - smoothstep(1.08, 1.11, world_pos.y + (noise - 0.5) * 0.03)) * wall * COLOR.a * step(pick, 0.42);
+		vec3 paint = mix(vec3(0.2, 0.42, 0.68), vec3(0.16, 0.5, 0.42), step(0.27, pick));
+		col = mix(col, paint * (0.8 + 0.3 * noise), painted * whitewash * 0.88);
+	}
+	// Dust and grime at the foot of the walls, uneven, fading upwards (on whitewash, renewed every
+	// year, much less and lower: at full strength it read as a flood's line).
+	float reach = grime_height * (0.6 + 0.8 * noise) * (1.0 - 0.45 * whitewash);
 	float base = (1.0 - smoothstep(0.0, reach, world_pos.y - ground_y)) * wall;
-	col = mix(col, col * grime_color * 1.1, base * 0.9);
+	col = mix(col, col * grime_color * 1.1, base * 0.9 * (1.0 - 0.55 * whitewash));
 	// And a soft contact shadow in the last half metre.
 	col *= 1.0 - (1.0 - smoothstep(0.0, 0.5, world_pos.y)) * contact * wall * COLOR.a;
 
