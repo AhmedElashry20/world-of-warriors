@@ -10362,3 +10362,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   can, 23 to 26 with eight soldiers in sight. Nothing changed for this.
 - What is left to try is fewer things drawn (the far houses' detail, the soldiers' kit at a distance) and the
   server's share when the phone hosts (7 ms of each 40): as steps of their own, measured the same way.
+
+## 2026-11-16 — The crouched walk's feet on the ground; the townspeople's measured
+
+- `tools/foot_slide.gd -- crouch`: crouched, the soldier's planted foot went a quarter faster than the body (1.0
+  -> 1.25 m/s, 1.5 -> 1.88). `SOLDIER_CROUCH_FEET` (1.25) corrects the crouched walk's pace: 1.0 -> 1.00, 1.5 ->
+  1.50, 1.9 -> 1.89 m/s (at 2.2 the clip is at its fastest: 2.06).
+- `-- civilian`: a townsman's planted foot at 1.0 m/s goes 0.92, at 1.2 goes 1.14, at 1.4 goes 1.32, fleeing at
+  3.4 goes 3.57: within 8 % on their own body (the clips were made for it), left as it is.
+- Not measured yet: walking backwards and sideways (the legs play the forward clips), and women soldiers.
+- Evidence: unit `302 tests, 0 failed assertions`.

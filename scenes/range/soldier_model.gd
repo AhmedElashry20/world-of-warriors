@@ -57,6 +57,7 @@ const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
 ## back faster than the ground did: the body skated ("the player slides, he does not walk", the
 ## owner, Nov 16). Measure again when the body or a clip changes.
 const SOLDIER_FEET := [1.75, 4.24, 6.67]
+const SOLDIER_CROUCH_FEET := 1.25
 ## The hold, in the model's space (metres, facing -Z): stock at the right shoulder, right hand on
 ## the grip, left hand on the handguard.
 const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
@@ -1385,6 +1386,10 @@ func _build_tree() -> void:
 		bt.connect_node("crouch_move", 1, "crouch_rate")
 		bt.connect_node("crouch", 1, "crouch_move")
 		_crouch_walk_speed = float(_player.get_animation("soldier/crouch_walk").get_meta("speed", 0.75))
+		# (On the soldier's body the crouched walk's planted foot goes a quarter faster than the
+		# clip's root travel, as the other clips': measured, tools/foot_slide.gd -- crouch.)
+		if armed and not female:
+			_crouch_walk_speed *= SOLDIER_CROUCH_FEET
 	else:
 		bt.connect_node("crouch", 1, "crouch_clip")
 	# Sliding (from a sprint): Quaternius's slide, over everything else.

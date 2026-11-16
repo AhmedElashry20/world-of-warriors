@@ -1,7 +1,7 @@
 extends SceneTree
 ## How fast the planted foot travels back under a soldier animated at a speed (it should equal the
 ## speed: slower, the body slides forward over its feet; faster, it skates):
-##   godot --headless --path . --script res://tools/foot_slide.gd
+##   godot --headless --path . --script res://tools/foot_slide.gd [-- civilian [woman]]
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -9,6 +9,15 @@ func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var s: Node3D = load("res://scenes/range/soldier_model.gd").new()
+	# "civilian" (and "woman"): a townsperson, walking and fleeing, instead of the soldier.
+	var civilian := OS.get_cmdline_user_args().has("civilian")
+	var crouched := OS.get_cmdline_user_args().has("crouch")
+	if civilian:
+		var woman := OS.get_cmdline_user_args().has("woman")
+		s.avatar_name = "female_adult_01" if woman else "male_adult_02"
+		s.female = woman
+		s.armed = false
+		s.manual_animation = true
 	world.add_child(s)
 	await process_frame
 	await process_frame
@@ -18,7 +27,9 @@ func _run() -> void:
 	for side in ["L", "R"]:
 		feet.append(skel.find_bone("Bip01 %s Foot" % side))
 	print("FOOT bones ", feet, " of ", skel.get_bone_count())
-	for speed: float in [1.38, 1.6, 3.27, 3.8, 4.82, 5.6]:
+	if civilian:
+		print("FOOT civilian clips: walk %.2f, run %.2f" % [s._walk_speed, s._run_speed])
+	for speed: float in ([1.0, 1.2, 1.4, 3.4, 3.6] if civilian else ([1.0, 1.5, 1.9, 2.2] if crouched else [1.38, 1.6, 3.27, 3.8, 4.82, 5.6])):
 		var dt := 1.0 / 60.0
 		var last := [Vector3.ZERO, Vector3.ZERO]
 		var stance_v := 0.0
@@ -27,7 +38,10 @@ func _run() -> void:
 		var ys := []
 		var samples := []
 		for i in 240:
-			s.animate(speed, 0.0, 0.0, 0.0, 0.0)
+			if civilian:
+				s.act(speed, "move")
+			else:
+				s.animate(speed, 1.0 if crouched else 0.0, 0.0, 0.0, 0.0)
 			s.step_animation(dt)
 			await process_frame
 			var pos := []
@@ -51,5 +65,5 @@ func _run() -> void:
 		back.sort()
 		stance_n = back.size()
 		stance_v = back[back.size() / 2] if not back.is_empty() else 0.0
-		print("FOOT body %.2f m/s: planted foot travels back at %.2f m/s (the middle of %d samples), gait %s" % [speed, stance_v, stance_n, s.gait(speed, s._gait)])
+		print("FOOT body %.2f m/s: planted foot travels back at %.2f m/s (the middle of %d samples)" % [speed, stance_v, stance_n])
 	quit()
