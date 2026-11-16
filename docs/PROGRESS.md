@@ -10351,3 +10351,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Measured on the phone (`--wow-hitch=40`, Riyadh): the townspeople's sudden longer steps 15.8 % of their walking
   frames -> **0.2 %** (the players' and bots' 0.9 %).
 - Evidence: unit `302 tests, 0 failed assertions`.
+
+## 2026-11-16 — The graphics chip's side on the owner's phone, one switch at a time (nothing kept)
+
+- The same Riyadh match (`--wow-hitch=40`, the 20-30 s window, one run each: a run's own spread is about 1.5):
+  nothing off 25.2 frames a second; the shadows off 26.5; the picture three quarters as wide and high (`scale`,
+  44 % fewer pixels) 29.3; grass and street clutter off 23.4.
+- So: the shadows and the grass are not what holds it; pixels are a part (+4 for nearly half of them gone, at a
+  visibly coarser picture), not the whole. No single switch gives the phone its 30: at "low" it draws what it
+  can, 23 to 26 with eight soldiers in sight. Nothing changed for this.
+- What is left to try is fewer things drawn (the far houses' detail, the soldiers' kit at a distance) and the
+  server's share when the phone hosts (7 ms of each 40): as steps of their own, measured the same way.
