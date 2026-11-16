@@ -11,8 +11,9 @@ extends Node3D
 const RIFLE_SCENE := "res://assets/weapons/rifle_carbine/scene.gltf"
 const ARMS_SCENE := "res://assets/weapons/fp_arms/scene.gltf"
 const RIFLE_LENGTH := 0.84
-## Eye to sight when aiming down sights.
-const SIGHT_DISTANCE := 0.2
+## Eye to sight when aiming down sights. (0.2 until Nov 16: the sight's window was a seventh of the
+## phone's screen height inside a thick dark ring; nearer, the window opens up as the shooters' do.)
+const SIGHT_DISTANCE := 0.135
 ## Hip pose relative to the aimed pose.
 ## (Higher, nearer the middle and further out since Nov 16: at (0.12, -0.095, -0.08) only the top
 ## rail and the sight showed on the owner's phone, the hands and the receiver under the screen's
@@ -1308,9 +1309,11 @@ static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 ## A tube red-dot sight on a mount over the box `sc` (in `parent` space), its dot at `sight`: a round
 ## anodised tube (dark inside, so aimed it rings the view as a real one does), a lens hood at the
 ## front, faintly tinted glass and the red dot glowing on it, adjustment turrets on top and right.
-const TUBE_R := 0.023
-const TUBE_WALL := 0.0036
-const TUBE_LENGTH := 0.06
+## (Wider and shorter since Nov 16, as the shooters' small red dots: at 23 mm by 60 mm long, aimed,
+## the tube's inside was a thick dark ring round a small window.)
+const TUBE_R := 0.027
+const TUBE_WALL := 0.003
+const TUBE_LENGTH := 0.036
 static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
@@ -1354,16 +1357,17 @@ static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D
 	# Two thin bands round the tube's middle (the mount's rings), and the lens' coating: a faint
 	# violet and green sheen at the front glass's rim, clear in its middle (a coated lens seen from
 	# the side; it was an empty black hole).
-	for bz: float in [-0.011, 0.011]:
+	for bz: float in [-0.007, 0.007]:
 		add.call(_tube(TUBE_R + 0.0012, TUBE_R - 0.0002, 0.005, 28, false), worn, axis + Vector3(0, 0, bz))
 	var coat := StandardMaterial3D.new()
 	coat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	coat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	coat.albedo_texture = _coating_texture()
-	coat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# (Seen from the front only: from behind, aiming, it tinted the whole window.)
+	coat.cull_mode = BaseMaterial3D.CULL_BACK
 	var cq := QuadMesh.new()
 	cq.size = Vector2.ONE * (TUBE_R - TUBE_WALL) * 2.0
-	add.call(cq, coat, Vector3(axis.x, axis.y, cz - TUBE_LENGTH * 0.5 + 0.004))
+	add.call(cq, coat, Vector3(axis.x, axis.y, cz - TUBE_LENGTH * 0.5 + 0.004), Vector3(0, PI, 0))
 	# Turrets: elevation on top, windage on the right, each a short cylinder with a cap.
 	for t: Array in [[Vector3(0, TUBE_R + 0.005, 0), Vector3.ZERO], [Vector3(TUBE_R + 0.005, 0, 0), Vector3(0, 0, PI * 0.5)]]:
 		var cyl := CylinderMesh.new()

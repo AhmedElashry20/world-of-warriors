@@ -10240,3 +10240,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   door its own (the shutters' paints), with a painted arch over the beam round a lime-white field; elsewhere the
   brown wooden frame as before. `tripoli8/house_door.png` (brown beam on white) / `tripoli10/house_door.png`.
 - Evidence: unit `302 tests, 0 failed assertions`; city suite on Tripoli `33 checks, 0 failed`.
+
+## 2026-11-16 — Aiming: a sight's window you can see through (seen on the phone)
+
+- Aimed, the red dot's window was 145 pixels across on the phone's 1080 inside a thick dark ring, tinted by the
+  lens' coating (`review_before_fp_aim.png`, `review_after5_fp_aim.png`). Now 270 pixels, clear, in a thinner ring
+  (`review_after7_fp_aim.png`):
+  - the eye nearer the sight (`Viewmodel.SIGHT_DISTANCE` 0.2 -> 0.135);
+  - the tube shorter and wider (`TUBE_R` 23 -> 27 mm, `TUBE_LENGTH` 60 -> 36 mm, its wall 3.6 -> 3 mm);
+  - the coating's sheen drawn from the front only (from behind it tinted the whole window).
+- Evidence: unit `302 tests, 0 failed assertions`.
