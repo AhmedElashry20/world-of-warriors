@@ -33,6 +33,7 @@ PY
 "$ADB" install -r builds/android/world_of_warriors_shots.apk | tail -1
 "$ADB" shell am force-stop $PKG
 "$ADB" shell run-as $PKG rm -rf files/shots 2>/dev/null || true
+"$ADB" logcat -c 2>/dev/null || true
 # (Started by its activity's name: started through the launcher's own list, his launcher put up an
 # "application error" of its own when the package was taken off again.)
 "$ADB" shell am start -n $PKG/com.godot.game.GodotApp >/dev/null 2>&1 || "$ADB" shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
@@ -48,6 +49,8 @@ N=0
 for f in $("$ADB" shell run-as $PKG ls files/shots 2>/dev/null | tr -d '\r'); do
   "$ADB" exec-out run-as $PKG cat "files/shots/$f" > "$OUT/$f"; N=$((N + 1))
 done
+# What the tool printed (its measurements), from the phone's log.
+"$ADB" logcat -d -s godot:V 2>/dev/null | grep -E "LOOK|REVIEW|CITY|COST|auto quality|ERROR|SHADER|shader" | sed -e 's/^.*godot *: //' > "$OUT/log_$(date +%H%M%S).txt" || true
 "$ADB" shell am force-stop $PKG
 "$ADB" uninstall $PKG >/dev/null 2>&1 || true
 echo "PHONE: $N pictures in $OUT (after $T s); the shots package taken off the phone"

@@ -21,6 +21,8 @@ uniform float worn = 0.0;
 uniform sampler2D wear_tex : hint_default_black, filter_linear, repeat_enable;
 uniform float wear_metres = 11.0;
 uniform vec4 tint : source_color = vec4(1.0);
+// Lime wash over the plaster (0 none .. 1 wholly white): Tripoli's and Algiers' old towns.
+uniform float whitewash = 0.0;
 // Metres per texture repeat.
 uniform float metres = 2.2;
 // Where the plaster starts (the top of the stone footing) and how high the dust band reaches
@@ -73,6 +75,13 @@ void fragment() {
 	}
 	uv /= metres;
 	vec3 col = texture(albedo_tex, uv).rgb * tint.rgb * COLOR.rgb;
+	// Whitewash: the plaster's own colour taken out and lifted to lime white, its relief (its light
+	// and dark) kept faintly; the house's own tint still shifts it a little.
+	if (whitewash > 0.0) {
+		float relief = dot(texture(albedo_tex, uv).rgb, vec3(0.3, 0.59, 0.11));
+		vec3 lime = vec3(0.9, 0.89, 0.86) * (0.86 + 0.28 * relief) * mix(vec3(1.0), COLOR.rgb, 0.5);
+		col = mix(col, lime, whitewash);
+	}
 	// Large-scale variation from the same texture, for the dust edges and patches.
 	float noise = texture(albedo_tex, uv * 0.11 + vec2(0.31, 0.17)).g;
 	noise = smoothstep(0.25, 0.75, noise);

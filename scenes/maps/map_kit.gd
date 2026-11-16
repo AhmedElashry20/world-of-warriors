@@ -146,11 +146,11 @@ static func sharpest(set_name: String, res: String) -> String:
 ## dust band at the foot of the walls, sand on faces looking up, and each house's tint from the
 ## vertex colour. Cached per set, scale and tint.
 ## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty).
-static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "") -> ShaderMaterial:
+static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "", whitewash := 0.0) -> ShaderMaterial:
 	if bare:
 		return _bare_shader()
 	res = sharpest(set_name, res)
-	var key := "building/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks]
+	var key := "building/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks, whitewash]
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := ShaderMaterial.new()
@@ -162,6 +162,7 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 	m.set_shader_parameter("sand_tex", load(MobileRes.pick("res://assets/textures/gravelly_sand/gravelly_sand_diff_2k.jpg")))
 	m.set_shader_parameter("metres", metres)
 	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("whitewash", whitewash)
 	if not bricks.is_empty():
 		m.set_shader_parameter("brick_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "diff", "2k"])))
 		m.set_shader_parameter("brick_normal_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "nor_gl", "2k"])))

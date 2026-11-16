@@ -6,7 +6,14 @@ extends Node
 ## medium about 41 (with other programs running), so the default medium was not smooth there.
 
 const SLOW := 48.0
+## On a phone the line is lower: phone shooters run at 30, and with the computer's 48 every phone
+## fell to "low" in its first seconds whatever it could do (the owner's: 26 to 38 at low in Riyadh).
+const SLOW_PHONE := 24.0
 const WINDOW := 5.0
+
+
+static func slow_fps() -> float:
+	return SLOW_PHONE if OS.has_feature("mobile") else SLOW
 ## Seconds to wait at the start (shaders compiling) and after each change (settling).
 const SETTLE := 8.0
 
@@ -41,7 +48,7 @@ func _process(dt: float) -> void:
 	var fps := _frames / _time
 	_time = 0.0
 	_frames = 0
-	if fps >= SLOW:
+	if fps >= slow_fps():
 		return
 	Settings.graphics -= 1
 	if persist:

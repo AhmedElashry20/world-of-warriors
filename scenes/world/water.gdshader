@@ -10,11 +10,17 @@ uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
 uniform vec2 wind = vec2(1.0, 0.3);
 uniform float ripple_scale = 0.22;
 uniform float ripple_strength = 0.45;
+uniform float lift = 0.0;
 
 varying vec3 world_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Lifted a little more the further off it is seen from (`lift` metres a metre of distance):
+	// lying 4 cm over the ground, a city's water lost to the ground in the depth buffer from any
+	// way off on a phone (Tripoli's sea and lake were sand from the air). 0 leaves it where it is.
+	float far = length((VIEW_MATRIX * vec4(world_pos, 1.0)).xyz);
+	VERTEX.y += far * lift;
 }
 
 void fragment() {
@@ -29,7 +35,10 @@ void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float fresnel = pow(1.0 - facing, 4.0);
 	ALBEDO = mix(deep, shallow, fresnel * 0.6);
-	ROUGHNESS = 0.2;
+	ROUGHNESS = 0.35;
 	METALLIC = 0.0;
-	SPECULAR = 0.1 + 0.2 * fresnel;  // (a desert sky is pale: full mirror reads as ice)
+	SPECULAR = 0.05 + 0.12 * fresnel;  // (a desert sky is pale: full mirror reads as ice)
+	// Its own colour whatever lights it: on the owner's phone neither Tripoli's sea nor Baghdad's
+	// river could be told from the ground (Nov 16).
+	EMISSION = ALBEDO * 0.55;
 }

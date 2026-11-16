@@ -10198,3 +10198,27 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Looked at and left: the "saw-toothed" shadow in Riyadh's wall picture is the Najdi parapet's own triangular
   crenels, not the shadow's filter.
 - Evidence: unit `302 tests, 0 failed assertions`.
+
+## 2026-11-16 — Tripoli white on a blue sea; water that a phone draws; the phone's own slow-game line
+
+- **Whitewash that is white** (`building.gdshader` `whitewash`, `MapKit.building(..., whitewash)`): the white tint
+  alone left Tripoli's walls brown on the phone (the plaster's own colour is beige; `tripoli2/house_inside.png`).
+  The shader now takes the plaster's colour out and lifts it to lime white, keeping its relief and the dust at
+  the wall's foot; Tripoli and Algiers at 0.9. From the air and in the street the town is white
+  (`tripoli/city_air.png` before, `tripoli8/city_air.png` after; `tripoli3/house_inside.png`).
+- **Water** did not show at all on the phone: no sea or lake in Tripoli, no Tigris in Baghdad
+  (`baghdad/city_air.png`), and nothing in its log. Tried and not it: its height over the ground (lifted with
+  distance), the shapes' winding (the lake was drawn facing down: fixed all the same), a colour of its own
+  (emission). What showed it: a plain still-water material on phones in place of the rippling shader, a hand
+  above the ground (`CityMap._water`). Why the shader draws nothing there is not found; computers keep it, with
+  the lift for open water (a street with three or more points over the water counts as a bridge and keeps it flat).
+- **The phone's slow-game line** (`AutoQuality.SLOW_PHONE` 24, was the computer's 48): measured on the owner's
+  phone with `look_shot`'s new third word (a fixed tier): Riyadh at "low" 26 to 38 frames a second (street 26.7,
+  back 31.0, lane 38.0, wall 32.3, door 32.7, cover 26.0). At 48 every phone fell to "low" in its first seconds.
+  Tripoli at "medium" ran at 20 and is still lowered. The medium tier's own figures in Riyadh are not taken yet.
+- `tools/phone_shots.sh` keeps what the tool printed on the phone (`log_<time>.txt` beside the pictures: the
+  frames a second, the automatic lowering, engine errors).
+- Evidence: unit `302 tests, 0 failed assertions`; city suite on Tripoli and on Baghdad `33 checks, 0 failed` each.
+- Still to do from the owner's list: the houses themselves (boxes), the run's lean and a jump's own animation, the
+  reload's hands, an authored optic, the sea beyond the district's edge (it ends at the box), Beirut's and
+  Khartoum's own looks.

@@ -577,7 +577,9 @@ func _style_materials() -> Dictionary:
 		"maghrebi":
 			# (The smooth plaster, white: the rough white set is flaked with dark patches all over,
 			# and on the owner's phone the "whitewashed" houses came out a dirty grey, Nov 16.)
-			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(1.08, 1.07, 1.04)),
+			# (And the tint alone did not whiten it: the plaster's own colour is beige, brown in the
+			# shade. Lime-washed in the shader, MapKit.building's `whitewash`.)
+			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color.WHITE, "", 0.9),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
@@ -3789,18 +3791,48 @@ func _sidewalk_piece(top: SurfaceTool, curb: SurfaceTool, faces: PackedVector3Ar
 
 func _water() -> void:
 	var mat := FX.water_material()
+	# Open water (no street over it) is lifted with distance so it shows from afar on a phone too
+	# (water.gdshader's `lift`); water a bridge crosses stays flat under the bridge's road.
+	var open_mat: Material = mat.duplicate()
+	(open_mat as ShaderMaterial).set_shader_parameter("lift", 0.0015)
+	# On a phone the rippling water's shader drew nothing at all (the owner's phone, Nov 16: no sea
+	# in Tripoli, no river in Baghdad, and no error in its log): a plain still water there, a hand
+	# above the ground.
+	var plain := OS.has_feature("mobile")
+	if plain:
+		var still := StandardMaterial3D.new()
+		still.albedo_color = Color(0.1, 0.27, 0.33)
+		still.roughness = 0.3
+		still.metallic_specular = 0.4
+		still.emission_enabled = true
+		still.emission = Color(0.05, 0.16, 0.2)
+		still.cull_mode = BaseMaterial3D.CULL_DISABLED
+		open_mat = still
 	for w: Dictionary in data["water"]:
 		var poly := _poly(w["poly"])
 		if poly.size() < 3:
 			continue
+		# (One way round only: a shape drawn the other way faced down and was not seen at all,
+		# Tripoli's lake by the castle.)
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly.reverse()
+		# (A bridge is a street with several of its points over the water; one point of a
+		# footpath on a quay is not.)
+		var over := 0
+		for s: Dictionary in data["streets"]:
+			for q: Array in s["pts"]:
+				if Geometry2D.is_point_in_polygon(Vector2(float(q[0]), float(q[1])), poly):
+					over += 1
+		var bridged := over >= 3
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_material(mat)
+		st.set_material(open_mat if plain or not bridged else mat)
+		var water_y := 0.1 if plain else 0.04
 		var tris := Geometry2D.triangulate_polygon(poly)
 		for k in range(0, tris.size(), 3):
 			for idx: int in [tris[k], tris[k + 2], tris[k + 1]]:
 				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(poly[idx].x, 0.04, poly[idx].y))
+				st.add_vertex(Vector3(poly[idx].x, water_y, poly[idx].y))
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)

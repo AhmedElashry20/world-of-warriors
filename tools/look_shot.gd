@@ -18,6 +18,12 @@ func _ready() -> void:
 	_dir = arg[0]
 	if arg.size() > 1:
 		_name = arg[1]
+	# A third word fixes the graphics tier for the run (0 low .. 3 ultra) and keeps the game from
+	# lowering it by itself: for the frames a second each tier gives on a device.
+	if arg.size() > 2:
+		Settings.auto_graphics = false
+		Settings.graphics = clampi(int(arg[2]), 0, 3)
+		Settings.changed.emit()
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
 
