@@ -780,6 +780,32 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 				var b := ip[(i + 1) % ip.size()]
 				# (Wound from a to b, the other way from the walls above: it faces in, over the roof.)
 				_quad(st, PackedVector3Array(), Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y))
+		# A coping along the parapet's top in the whitewashed towns, near the fighting: a band
+		# standing a hand out from the wall, its underside in shade (the roofs' edges were bare
+		# box corners; the owner, Nov 16: "the houses").
+		if String(data.get("style", "")) == "maghrebi" and _centroid(poly).distance_to(_play_centre) < area_half + COPING_REACH:
+			var out_ring := Geometry2D.offset_polygon(poly, COPING_OUT)
+			if out_ring.size() == 1 and (out_ring[0] as PackedVector2Array).size() == n:
+				var op: PackedVector2Array = out_ring[0]
+				var none := PackedVector3Array()
+				var low := top - COPING_DEEP
+				for i in op.size():
+					var a := op[i]
+					var b := op[(i + 1) % op.size()]
+					var mid := Vector3((a.x + b.x) * 0.5, 0.0, (a.y + b.y) * 0.5)
+					var c2 := _centroid(poly)
+					var outward := (mid - Vector3(c2.x, 0.0, c2.y)).normalized()
+					# Its face, its underside and its top.
+					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, top + 0.02, b.y), Vector3(a.x, top + 0.02, a.y), outward, Color(0.97, 0.97, 0.97))
+					var ia := a.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
+					var ib := b.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
+					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(ib.x, low, ib.y), Vector3(ia.x, low, ia.y), Vector3.DOWN, Color(0.7, 0.7, 0.72))
+					_quad_facing(st, none, Vector3(a.x, top + 0.02, a.y), Vector3(b.x, top + 0.02, b.y), Vector3(ib.x, top + 0.02, ib.y), Vector3(ia.x, top + 0.02, ia.y), Vector3.UP, Color(0.97, 0.97, 0.97))
+
+
+const COPING_OUT := 0.07
+const COPING_DEEP := 0.14
+const COPING_REACH := 70.0
 
 
 ## Houses in the fighting area that can be entered: footprints of 14-1200 m² with at most 14

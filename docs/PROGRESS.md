@@ -10258,3 +10258,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   as the head a little lower and further on (`review_after7_tp_run.png` / `review_after8_tp_run.png`); it is from
   the side, as other players see a runner, that it reads. A side view is to be added to the review.
 - Evidence: unit `302 tests, 0 failed assertions`.
+
+## 2026-11-16 — A coping on the whitewashed houses' parapets (not yet seen to matter)
+
+- `CityMap._extrude`: in the Maghrebi districts, within 70 m of the fighting area, a shut house's parapet gets a
+  coping (a band 7 cm out and 14 cm deep, its underside darker). In the lane's picture on the phone
+  (`tripoli11/street_dense_0.png`) it cannot be told from before at that distance and resolution: kept (no
+  error, the city suite on Tripoli `33 checks, 0 failed`), but not counted as an improvement until a picture
+  shows it. The open houses' parapets do not have it yet.
+- The same picture shows the lane as it now stands: white walls, a blue skirting, a green arched doorway, and at
+  the hip the sight with its lens and dot.
