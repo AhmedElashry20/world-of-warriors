@@ -2846,7 +2846,28 @@ func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: f
 	var depth := 0.45
 	# Front, then the two sides and the top and bottom of the bay.
 	_opening(st, at + out * depth, dir, out, width, y0, height, wood)
-	_opening(st, at + out * (depth + 0.01), dir, out, width - 0.3, y0 + 0.2, height - 0.4, Color(0.13, 0.09, 0.06))
+	# Its front worked as the real ones are (it was one dark panel on a plain box): three shuttered
+	# lights between mullions, a slatted apron under them, a fascia over them standing a little
+	# proud, and two brackets carrying it from the wall.
+	var dark := Color(0.13, 0.09, 0.06)
+	var pale := wood.lightened(0.18)
+	var lights := 3
+	var light_w := (width - 0.3) / lights
+	for k in lights:
+		var mid := at + dir * (-(width - 0.3) * 0.5 + light_w * (k + 0.5))
+		_opening(st, mid + out * (depth + 0.01), dir, out, light_w - 0.07, y0 + 0.78, height - 1.1, dark)
+		# A shutter's rails across each light.
+		for rail: float in [0.33, 0.66]:
+			_opening(st, mid + out * (depth + 0.02), dir, out, light_w - 0.07, y0 + 0.78 + (height - 1.1) * rail, 0.03, wood)
+	for slat in 5:
+		_opening(st, at + out * (depth + 0.01), dir, out, width - 0.3, y0 + 0.16 + slat * 0.11, 0.05, pale if slat % 2 == 0 else dark)
+	_opening(st, at + out * (depth + 0.05), dir, out, width + 0.12, y0 + height - 0.16, 0.2, wood.darkened(0.25))
+	for side: float in [-1.0, 1.0]:
+		var foot := at + dir * side * width * 0.36
+		for face: float in [-1.0, 1.0]:
+			var facing_b := dir * face
+			_opening(st, foot + facing_b * 0.04 + out * depth * 0.4, Vector2(-facing_b.y, facing_b.x), facing_b, depth * 0.8, y0 - 0.32, 0.32, wood.darkened(0.2))
+		_opening(st, foot + out * depth * 0.8, dir, out, 0.08, y0 - 0.32, 0.32, wood.darkened(0.2))
 	for side: float in [-1.0, 1.0]:
 		var edge := at + dir * side * width * 0.5
 		# A side faces along the wall; _opening wants the direction its width runs, with the

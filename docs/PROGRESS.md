@@ -10497,3 +10497,11 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - `cairo3/street_dense_0.png`, `baghdad3/street_dense_0.png` (phone): Cairo's plaster with its bricks showing,
   Baghdad's yellow brick lane: nothing spoilt by the streaks now showing on every wall. Twelve districts not
   looked at since.
+
+## 2026-11-16 — Baghdad's and Damascus's bays worked (not yet seen face-on)
+
+- `_mashrabiya`: the bay's front was one dark panel on a plain box. Now three shuttered lights between mullions
+  with rails, a slatted apron under them, a fascia over them, and two brackets under the bay.
+- Evidence: city suite on Baghdad `33 checks, 0 failed`. The phone's pictures of Baghdad (`baghdad4`) look along
+  the lanes and show the bays from the side and from under, as before: the new fronts are **not confirmed by a
+  picture**. Next: a picture standing across the lane from a bay.
