@@ -101,7 +101,7 @@ static func ammo_color(ammo: int, magazine: int) -> Color:
 	return Color.WHITE
 
 
-## The word left of the crosshair, as [translation key, colour], or [] for none: "reloading"
+## The word right of the crosshair, as [translation key, colour], or [] for none: "reloading"
 ## while reloading, "low ammo" when the magazine is low (or empty) and there is more to load.
 static func ammo_word(w: WeaponSim) -> Array:
 	if w == null:
@@ -256,12 +256,14 @@ func _draw() -> void:
 		draw_rect(Rect2(x0, hy, hw, h), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(x0, hy, hw * clampf(b[0], 0.0, 1.0), h), b[1])
 		hy += h + 2.0 * s
-	# Low ammo / reloading, left of the crosshair.
+	# Low ammo / reloading, right of the crosshair (the owner, Nov 16: "the writing in the middle of
+	# the screen should be on the right").
 	var word := ammo_word(p.weapon)
 	if not word.is_empty():
 		var text := tr(word[0])
 		var fs := int(18 * s)
 		var ts := bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		var wp := size * 0.5 + Vector2(-150 * s - ts.x, 70 * s)
+		# (Close under the crosshair's right: further out it lay across a phone's buttons.)
+		var wp := size * 0.5 + Vector2(36 * s, 104 * s)
 		draw_string_outline(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(5 * s), Color(0, 0, 0, 0.6))
 		draw_string(bold, wp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, word[1])

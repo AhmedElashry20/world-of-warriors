@@ -1,0 +1,116 @@
+extends Node
+## The owner's list of what must feel real (Nov 16: how the weapon is held, the reload, the player in
+## first and third person, the jump, running, crouching, aiming), one picture of each, the same every
+## time, for before and after (from his phone: tools/phone_shots.sh):
+##   godot --path . -- --wow-host --wow-bots=0 --wow-feel-review=<dir>[,name]
+## review_<name>_<what>.png: fp_hold, fp_aim, fp_fire, fp_reload_1..3, fp_run, fp_crouch; then seen
+## from behind: tp_stand, tp_aim, tp_run, tp_crouch, tp_jump, tp_prone, tp_reload.
+
+var _dir := ""
+var _name := "now"
+var _buttons := 0
+var _move := Vector2.ZERO
+var _pulse := 0
+var _pulse_left := 0
+
+
+func _ready() -> void:
+	var arg := String(GameState.cli.get("feel-review", "")).split(",")
+	_dir = arg[0]
+	if arg.size() > 1:
+		_name = arg[1]
+	DirAccess.make_dir_recursive_absolute(_dir)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	await get_tree().create_timer(4.0).timeout
+	var me: NetPlayer = r.local_player
+	var home := me.global_position
+	var yaw := me.yaw
+	r.input_source = func() -> NetInput:
+		var f := NetInput.new()
+		f.yaw = yaw
+		f.move = _move
+		f.buttons = _buttons
+		if _pulse_left > 0:
+			f.buttons |= _pulse
+			_pulse_left -= 1
+		return f
+	# First person.
+	await _hold(1.5)
+	await _shot("fp_hold")
+	_buttons = NetInput.AIM
+	await _hold(1.0)
+	await _shot("fp_aim")
+	_tap(NetInput.FIRE, 3)
+	await _hold(0.06)
+	await _shot("fp_fire")
+	_buttons = 0
+	await _hold(0.8)
+	_tap(NetInput.RELOAD, 3)
+	for k in 3:
+		await _hold(0.55)
+		await _shot("fp_reload_%d" % (k + 1))
+	await _hold(2.5)
+	_move = Vector2(0, -1)
+	_buttons = NetInput.SPRINT
+	await _hold(1.2)
+	await _shot("fp_run")
+	_move = Vector2.ZERO
+	_buttons = NetInput.CROUCH
+	await _hold(1.0)
+	await _shot("fp_crouch")
+	# Seen from behind.
+	_buttons = 0
+	me.global_position = home
+	me.set_third_person(true)
+	await _hold(1.5)
+	await _shot("tp_stand")
+	_buttons = NetInput.AIM
+	await _hold(1.0)
+	await _shot("tp_aim")
+	_buttons = NetInput.SPRINT
+	_move = Vector2(0, -1)
+	await _hold(1.3)
+	await _shot("tp_run")
+	_tap(NetInput.JUMP, 4)
+	await _hold(0.3)
+	await _shot("tp_jump")
+	await _hold(1.0)
+	_buttons = NetInput.CROUCH
+	await _hold(1.0)
+	await _shot("tp_crouch")
+	_move = Vector2.ZERO
+	_buttons = NetInput.PRONE
+	await _hold(1.5)
+	await _shot("tp_prone")
+	_buttons = 0
+	await _hold(1.2)
+	_tap(NetInput.FIRE, 20)
+	await _hold(0.6)
+	_tap(NetInput.RELOAD, 3)
+	await _hold(0.9)
+	await _shot("tp_reload")
+	print("REVIEW %s done" % _name)
+	get_tree().quit()
+
+
+func _tap(button: int, ticks: int) -> void:
+	_pulse = button
+	_pulse_left = ticks
+
+
+func _hold(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _shot(what: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_dir.path_join("review_%s_%s.png" % [_name, what]))
+	print("REVIEW %s %s" % [_name, what])

@@ -93,3 +93,13 @@ func test_bounce_light() -> void:
 	check(not bounce.visible, "none at night")
 	sun.free()
 	bounce.free()
+
+
+## The shade's fill on phones: a colour for every time of day, not black and not brighter than day.
+func test_shade_fill_colours() -> void:
+	for preset: String in TimeOfDay.PRESETS:
+		var c := TimeOfDay.shade_color(preset)
+		var lum := c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+		check(lum > 0.2 and lum < 0.85, "%s: the shade has a colour of its own (%.2f)" % [preset, lum])
+	check(TimeOfDay.shade_color("night") == TimeOfDay.PRESETS["night"]["ambient_color"], "night keeps its moonlit blue")
+	check(TimeOfDay.SHADE_ENERGY * 2.0 > 1.0 and TimeOfDay.SHADE_ENERGY < float(TimeOfDay.PRESETS["noon"]["sun"]), "the fill is under the sun's own strength")

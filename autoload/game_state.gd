@@ -298,6 +298,10 @@ func _ready() -> void:
 			var sh: Node = load("res://tools/shadow_shot.gd").new()
 			sh.name = "ShadowShot"
 			add_child.call_deferred(sh)
+		if cli.has("feel-review"):
+			var review: Node = load("res://tools/feel_review.gd").new()
+			review.name = "FeelReview"
+			add_child.call_deferred(review)
 		if cli.has("look-shots"):
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"

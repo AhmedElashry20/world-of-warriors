@@ -14,7 +14,10 @@ const RIFLE_LENGTH := 0.84
 ## Eye to sight when aiming down sights.
 const SIGHT_DISTANCE := 0.2
 ## Hip pose relative to the aimed pose.
-const HIP_OFFSET := Vector3(0.12, -0.095, -0.08)
+## (Higher, nearer the middle and further out since Nov 16: at (0.12, -0.095, -0.08) only the top
+## rail and the sight showed on the owner's phone, the hands and the receiver under the screen's
+## edge and the weapon bar: "the way the weapon is held".)
+const HIP_OFFSET := Vector3(0.1, -0.066, -0.12)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
 const HIP_ROT := Vector3(0.04, 0.19, 0.1)
@@ -1311,11 +1314,22 @@ const TUBE_LENGTH := 0.06
 static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
+	# Anodised aluminium that reads as metal on a phone too. (It was metallic 0.55: a phone draws no
+	# sky in a metal, so the whole sight came out a flat black shape, "just a drawing", the owner,
+	# Nov 16.) A dark grey that takes the sun and the shade, with a sheen along its edges.
 	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.17, 0.175, 0.18)
-	metal.metallic = 0.55
-	metal.roughness = 0.42
+	metal.albedo_color = Color(0.075, 0.078, 0.085)
+	metal.metallic = 0.0
+	metal.roughness = 0.5
+	metal.metallic_specular = 0.6
+	metal.rim_enabled = true
+	metal.rim = 0.18
+	metal.rim_tint = 0.3
 	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The rings and caps a shade lighter, worn at their edges.
+	var worn := metal.duplicate() as StandardMaterial3D
+	worn.albedo_color = Color(0.13, 0.132, 0.14)
+	worn.roughness = 0.38
 	var inside := StandardMaterial3D.new()
 	inside.albedo_color = Color(0.03, 0.03, 0.035)
 	inside.roughness = 0.9
@@ -1335,8 +1349,21 @@ static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D
 	add.call(_tube(TUBE_R, TUBE_R - TUBE_WALL, TUBE_LENGTH, 28, false), metal, axis)
 	add.call(_tube(TUBE_R - TUBE_WALL + 0.0004, TUBE_R - TUBE_WALL, TUBE_LENGTH, 28, true), inside, axis)
 	# A lens hood a little wider at the front, and a thin ring at the back.
-	add.call(_tube(TUBE_R + 0.0025, TUBE_R - 0.0005, 0.012, 28, false), metal, axis + Vector3(0, 0, -TUBE_LENGTH * 0.5 + 0.006))
-	add.call(_tube(TUBE_R + 0.0015, TUBE_R - 0.0008, 0.006, 28, false), metal, axis + Vector3(0, 0, TUBE_LENGTH * 0.5 - 0.003))
+	add.call(_tube(TUBE_R + 0.0025, TUBE_R - 0.0005, 0.012, 28, false), worn, axis + Vector3(0, 0, -TUBE_LENGTH * 0.5 + 0.006))
+	add.call(_tube(TUBE_R + 0.0015, TUBE_R - 0.0008, 0.006, 28, false), worn, axis + Vector3(0, 0, TUBE_LENGTH * 0.5 - 0.003))
+	# Two thin bands round the tube's middle (the mount's rings), and the lens' coating: a faint
+	# violet and green sheen at the front glass's rim, clear in its middle (a coated lens seen from
+	# the side; it was an empty black hole).
+	for bz: float in [-0.011, 0.011]:
+		add.call(_tube(TUBE_R + 0.0012, TUBE_R - 0.0002, 0.005, 28, false), worn, axis + Vector3(0, 0, bz))
+	var coat := StandardMaterial3D.new()
+	coat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	coat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	coat.albedo_texture = _coating_texture()
+	coat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cq := QuadMesh.new()
+	cq.size = Vector2.ONE * (TUBE_R - TUBE_WALL) * 2.0
+	add.call(cq, coat, Vector3(axis.x, axis.y, cz - TUBE_LENGTH * 0.5 + 0.004))
 	# Turrets: elevation on top, windage on the right, each a short cylinder with a cap.
 	for t: Array in [[Vector3(0, TUBE_R + 0.005, 0), Vector3.ZERO], [Vector3(TUBE_R + 0.005, 0, 0), Vector3(0, 0, PI * 0.5)]]:
 		var cyl := CylinderMesh.new()
@@ -1344,7 +1371,7 @@ static func build_tube_sight(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D
 		cyl.bottom_radius = 0.0075
 		cyl.height = 0.012
 		cyl.radial_segments = 16
-		add.call(cyl, metal, axis + (t[0] as Vector3), t[1])
+		add.call(cyl, worn, axis + (t[0] as Vector3), t[1])
 	# The mount: a block down to the rail and a clamp along it.
 	var base_y := sc.position.y
 	var under := axis.y - TUBE_R
@@ -1406,6 +1433,34 @@ static func _tube(r_out: float, r_in: float, length: float, segs: int, inner_onl
 			var n := Vector3(0, 0, signf(z))
 			quad.call([d0 * r_in + Vector3(0, 0, z), d0 * r_out + Vector3(0, 0, z), d1 * r_out + Vector3(0, 0, z), d1 * r_in + Vector3(0, 0, z)], [n, n, n, n])
 	return st.commit()
+
+
+static var _coating_tex: ImageTexture
+## A coated lens' sheen: clear in the middle, violet turning green towards the rim, with a soft
+## streak of the sky across its upper left.
+static func _coating_texture() -> ImageTexture:
+	if _coating_tex:
+		return _coating_tex
+	var n := 96
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var q := (Vector2(x + 0.5, y + 0.5) - c) / (n * 0.5)
+			var d := q.length()
+			if d > 1.0:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var rim := smoothstep(0.35, 1.0, d)
+			var col := Color(0.42, 0.25, 0.75).lerp(Color(0.25, 0.7, 0.55), smoothstep(0.7, 1.0, d))
+			var a := rim * 0.55
+			# The sky's streak: a soft band from the upper left.
+			var band := exp(-pow((q.x + q.y + 0.75) * 3.2, 2.0)) * (1.0 - d * 0.5)
+			col = col.lerp(Color(0.85, 0.92, 1.0), clampf(band, 0.0, 1.0))
+			a = maxf(a, band * 0.5)
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, a))
+	_coating_tex = ImageTexture.create_from_image(img)
+	return _coating_tex
 
 
 static var _reticle_tex: ImageTexture

@@ -54,6 +54,25 @@ const PRESETS := {
 }
 
 
+## The shade's fill on phones: how strong (against the sun's 1.5: the shade about a third as
+## bright as the sunlit wall beside it, as a street at noon is), and its colour for a preset: half
+## the haze's (the lit ground's light thrown back), half the open sky's blue.
+const SHADE_ENERGY := 0.8
+const SHADE_SKY := Color(0.56, 0.63, 0.76)
+
+
+static func shade_color(preset: String) -> Color:
+	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
+	if p.has("ambient_color"):
+		return p["ambient_color"]
+	return (p["fog"] as Color).lerp(SHADE_SKY, 0.5)
+
+
+## Whether the shade is filled with a plain colour (phones) and not lit by the sky's picture.
+static func plain_shade() -> bool:
+	return OS.has_feature("mobile")
+
+
 ## Direction towards a point of a sky panorama (UV), matching Godot's panorama lookup (checked
 ## by aiming the camera at the sun, tools/range_probe.gd).
 static func panorama_direction(uv: Vector2) -> Vector3:
@@ -101,6 +120,14 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	if p.has("ambient_color"):
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = p["ambient_color"]
+	elif plain_shade():
+		# Phones: the sky's own light did not reach the shade there at all (the owner's phone, Nov 16:
+		# every wall out of the sun was black, a lane a black slab). A plain fill of the sky's and
+		# the lit ground's colour instead, the same on every phone.
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = shade_color(preset)
+		env.ambient_light_sky_contribution = 0.0
+		env.ambient_light_energy = SHADE_ENERGY
 	env.tonemap_exposure = p["exposure"]
 	env.fog_light_color = p["fog"]
 	env.fog_density = p["fog_density"]

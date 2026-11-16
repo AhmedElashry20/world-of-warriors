@@ -10128,3 +10128,46 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   be run again on a calm machine.
 - The scripts for this are the session's own (not in the repository yet): a server check and a join check in
   containers; worth keeping as `tools/server/` checks.
+
+## 2026-11-16 — The owner's verdict on his phone: "still primitive"; pictures from the phone; first changes
+
+- The owner, seeing the game on his phone (TECNO KJ6): the graphics, the movement, the players and the design are
+  "still primitive, not professional work at all"; graphics matter most to him. His list: how the weapon is held,
+  the reload, the player in first and third person, the writing in the middle of the screen (it should be on the
+  right), the jump, the houses, running, crouching, aiming; then: "even the sight is not natural, it feels like
+  just a drawing". He chose pictures from his phone over a window on the Mac.
+- **Pictures from the phone**: `tools/phone_shots.sh <out> <seconds> -- <start arguments>` builds the "Android
+  Shots" export preset (its own package `org.worldofwarriors.shots`, the tools kept, the start arguments in the
+  preset's `command_line/extra_args`; `export_presets.cfg` is not in git: the preset is a copy of "Android Phone"
+  with those four changes), installs it beside his game, starts it, pulls the tool's pictures with `run-as`, and
+  takes the package off again. His game and its settings are not touched. It stops when another app is in front.
+  A run is 80-190 s. (His launcher put up an "application error" of its own after the first runs, started through
+  the launcher's list; the script now starts the activity by name. The dialog is his to dismiss.)
+- **What the first pictures showed** (docs/shots/phone/): Tripoli's "whitewashed" walls dirty dark grey and brown;
+  every wall out of the sun black; shadow edges saw-toothed; the game dropping itself to "low" (2-7 frames a
+  second while the tools ran, 23-36 standing still); no sea in Tripoli's air view; the sight a flat black shape.
+- `tools/feel_review.gd` (`--wow-feel-review=<dir>[,name]`): one picture of each thing on his list, the same every
+  time (first person: hold, aim, fire, three moments of the reload, run, crouch; from behind: stand, aim, run,
+  jump, crouch, prone, reload).
+- **Changed, each seen before and after on the phone:**
+  - **The shade** (`TimeOfDay`): on phones the sky's light did not reach the shade at all. A plain fill there
+    (`shade_color`: half the haze's colour, half the sky's blue; `SHADE_ENERGY` 0.8). Riyadh's lane: the house in
+    shade black before, dark brown with its window and wall showing after (`look_before_lane.png`,
+    `look_shade_lane.png`). Still darker than a real street's shade: the walls' own texture and grime are dark.
+  - **The sight** (`Viewmodel.build_tube_sight`): it was a metal with nothing to mirror on a phone, so a flat
+    black shape. Now a dark anodised grey that takes light and shade, lighter worn rings and caps, two bands, and
+    a coated lens' sheen on the front glass (`review_before_fp_hold.png` / `review_after2_fp_hold.png`, and the
+    reload's and the aimed ones). A first try was too light (white plastic): darkened.
+  - **The writing**: the notices (`RangeHud._center`) end at the minimap's left edge on the right of the screen,
+    smaller, instead of across the middle; "reloading" / "low ammo" sit under the crosshair's right, clear of the
+    phone's buttons, instead of to its left.
+  - **The hold** (`Viewmodel.HIP_OFFSET` (0.12, -0.095, -0.08) -> (0.1, -0.066, -0.12)): at the hip only the top
+    rail and the sight showed, the hands and the receiver below the screen's edge. Not pictured yet: the owner's
+    other builds loaded the Mac (load average 170) as the run started.
+- Honest state: these are corrections, not the leap he asks for. The houses are boxes made by code, the renderer
+  is the compatibility one, the phone a low one; a professional look needs authored models (buildings, an optic,
+  hands' animations) and the stronger renderer (Unreal on the new Mac). The next steps here: the walls' own
+  darkness and Tripoli's plaster, the saw-toothed shadows, the third person's framing, the jump and the crouch
+  seen from behind, and an authored optic in place of the built one.
+- Evidence: unit `302 tests, 0 failed assertions` (before the hold's change; the run after it did not finish under
+  the load).

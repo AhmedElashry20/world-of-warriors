@@ -97,6 +97,9 @@ var _where_name := ""
 var _where_t := 0.0
 
 
+var _notice_pad: Control
+
+
 func _ready() -> void:
 	var root := Control.new()
 	root.theme = UITheme.get_theme()
@@ -126,9 +129,15 @@ func _ready() -> void:
 	m.add_child(col)
 	_info = UIKit.label("", &"Caption", false)
 	col.add_child(_info)
+	# The notices on the right of the screen, ending at the minimap's left edge, not across its
+	# middle (the owner, Nov 16: "the writing in the middle of the screen should be on the right").
+	# (Its row laid out left to right whatever the language: the right is the screen's.)
 	_center = UIKit.label("", &"Heading", false)
-	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_center.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_center.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_center.add_theme_font_size_override("font_size", 20)
 	# Upper third, clear of the crosshair and hit markers.
 	_center.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_center.add_theme_constant_override("line_spacing", 0)
@@ -137,7 +146,16 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 140
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(gap)
-	col.add_child(_center)
+	var notice_row := HBoxContainer.new()
+	notice_row.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	notice_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(notice_row)
+	notice_row.add_child(_center)
+	_notice_pad = Control.new()
+	_notice_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice_pad.custom_minimum_size.x = 300
+	notice_row.add_child(_notice_pad)
 	var bottom := UIKit.hbox(16)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(bottom)
@@ -607,6 +625,9 @@ func _show_where(dt: float) -> void:
 	_where.visible = shown and _where_name != ""
 	if not shown:
 		return
+	# (The notices end where the minimap begins.)
+	if _notice_pad:
+		_notice_pad.custom_minimum_size.x = maxf(get_viewport().get_visible_rect().size.x - _minimap.position.x, 0.0)
 	_where.size = Vector2(_minimap.size.x, 0)
 	_where.position = _minimap.position + Vector2(0, _minimap.size.y - _where.size.y)
 	_where_t += dt
