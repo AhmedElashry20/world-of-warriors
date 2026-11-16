@@ -1024,7 +1024,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_smoke_t -= dt
 	if _smoke:
 		_smoke.global_position = _root.global_transform * (_muzzle + Vector3(0, 0, -0.03))
-		_smoke.emitting = _smoke_t > 0.0
+		# (Not on a phone: there the smoke comes out as a black ball at the muzzle after every shot,
+		# over the lower half of the sight's picture when aimed. Unlit, it is black still: why is
+		# not known. Seen gone with it off, on the owner's phone.)
+		_smoke.emitting = _smoke_t > 0.0 and not OS.has_feature("mobile")
 	if _flash.visible != _lit_on:
 		_lit_on = _flash.visible
 		if _lit.is_empty():

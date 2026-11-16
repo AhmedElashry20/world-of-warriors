@@ -10438,3 +10438,16 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `docs/shots/phone/tripoli14/roofline_0.png`: the lighter band of the coping along both roof edges and a horn on
   each corner. Small from the street: a detail, not a new shape for the house.
 - Evidence: city suite on Tripoli `34 checks, 0 failed`, on Algiers `34 checks, 0 failed`.
+
+## 2026-11-16 — A black ball at the muzzle after every shot, on the phone (gone); the reload brought into view
+
+- Seen in the review's pictures from the phone: after each shot a black ball stood at the muzzle for a second and
+  a half; aimed, it covered the lower half of the sight's picture (`review_reload3_fp_fire.png`). It is the
+  first-person muzzle smoke (grey on the Mac): unlit it was black still; with it off on phones the sight is clear
+  (`review_nosmoke_fp_fire.png`). Off on phones (`Viewmodel`); why it is black there is not known.
+- The reload: the rifle is canted a little more and held higher and further from the eye (`ReloadAnim.TILT`
+  -0.55/0.16 -> -0.62/0.18, `TILT_SHIFT` (-0.08, 0.15, -0.04) -> (-0.1, 0.2, -0.1)): on the wide phone screen the
+  magwell sat at the bottom edge and the hand's work with the magazine went on under it.
+  `review_reload3_fp_reload_1.png`: the left hand below the magwell in view. The right forearm takes more of the
+  screen than before (a first try, nearer the eye, had it fill a third): to judge by the owner.
+- Evidence: unit `303 tests, 0 failed assertions`.

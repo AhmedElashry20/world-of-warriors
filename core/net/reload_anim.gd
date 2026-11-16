@@ -28,8 +28,12 @@ const MAG_FALL := 0.9
 ## The cant to show the magwell (radians: roll, the magwell turned up towards the eye; pitch,
 ## the muzzle a little up), the weapon brought in towards the middle and up (metres, camera space),
 ## and the charging handle's travel (metres).
-const TILT := Vector2(-0.55, 0.16)
-const TILT_SHIFT := Vector3(-0.08, 0.15, -0.04)
+## (Higher and further in than it was, 0.15 up and 0.08 in: on a wide phone screen the magwell sat
+## at the bottom edge and the hand's work with the magazine went on under it, out of sight.)
+## (And further from the eye, 0.04 -> 0.1: brought up as near as before, the right forearm filled
+## a third of the screen.)
+const TILT := Vector2(-0.62, 0.18)
+const TILT_SHIFT := Vector3(-0.1, 0.2, -0.1)
 const HANDLE_TRAVEL := 0.07
 
 
