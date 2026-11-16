@@ -33,6 +33,9 @@ const TPP_OFFSET := Vector3(0.7, 0.35, 3.4)
 const TPP_UP_SWING := 0.2
 ## How far the knees are drawn up in a jump, as a share of the crouch (seen from outside).
 const JUMP_TUCK := 0.42
+## How far the body leans forward at a full sprint, seen from outside (radians: about 9 degrees).
+const RUN_LEAN := 0.16
+var _run_lean := 0.0
 const S_STANCE := 10
 const S_HP := 11
 const S_ALIVE := 12
@@ -1177,6 +1180,13 @@ func _process(dt: float) -> void:
 			var hurt_step := maxf(sin(_limp_t), 0.0) * clampf(_speed / maxf(cfg.run_speed, 0.1), 0.3, 1.2)
 			_visual.position.y -= hurt_step * LIMP_BODY_DIP
 			_visual.rotation.z += hurt_step * LIMP_BODY_ROLL
+		# Running hard: the body leans into it, more the faster (it ran bolt upright, as it stands;
+		# the owner, Nov 16: "the running"). Eased in and out; not lying, riding or in the air.
+		var lean_to := 0.0
+		if not riding and lie < 0.1 and _air < 0.3:
+			lean_to = RUN_LEAN * clampf((_speed - cfg.run_speed * 0.9) / maxf(cfg.sprint_speed - cfg.run_speed * 0.9, 0.1), 0.0, 1.0)
+		_run_lean = lerpf(_run_lean, lean_to, 1.0 - exp(-6.0 * dt))
+		_visual.rotation.x -= _run_lean
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)

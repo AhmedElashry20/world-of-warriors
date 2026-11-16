@@ -10250,3 +10250,11 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   - the tube shorter and wider (`TUBE_R` 23 -> 27 mm, `TUBE_LENGTH` 60 -> 36 mm, its wall 3.6 -> 3 mm);
   - the coating's sheen drawn from the front only (from behind it tinted the whole window).
 - Evidence: unit `302 tests, 0 failed assertions`.
+
+## 2026-11-16 — The body leans into a sprint
+
+- `NetPlayer.RUN_LEAN` (0.16 rad, about 9 degrees, at a full sprint; eased in and out; not lying, riding or in the
+  air): the soldier ran as upright as he stands. From behind, where the review's picture is taken, it shows only
+  as the head a little lower and further on (`review_after7_tp_run.png` / `review_after8_tp_run.png`); it is from
+  the side, as other players see a runner, that it reads. A side view is to be added to the review.
+- Evidence: unit `302 tests, 0 failed assertions`.
