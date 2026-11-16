@@ -2842,8 +2842,16 @@ func _wind_tower(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2
 ## dark lattice (a darker panel inside a wooden frame).
 ## Jeddah's rawasheen colours: dark wood, green, teal, blue.
 const ROSHAN_COLOURS := [Color(0.36, 0.24, 0.14), Color(0.2, 0.33, 0.24), Color(0.16, 0.36, 0.38), Color(0.2, 0.28, 0.42)]
+var bays: Array = []
+var _bays_lock := Mutex.new()
+
+
 func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float, wood := Color(0.36, 0.24, 0.14), width := 1.5) -> void:
 	var depth := 0.45
+	# (Where the bays are, for the pictures: the facades are drawn on worker threads.)
+	_bays_lock.lock()
+	bays.append([at, out])
+	_bays_lock.unlock()
 	# Front, then the two sides and the top and bottom of the bay.
 	_opening(st, at + out * depth, dir, out, width, y0, height, wood)
 	# Its front worked as the real ones are (it was one dark panel on a plain box): three shuttered

@@ -10505,3 +10505,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: city suite on Baghdad `33 checks, 0 failed`. The phone's pictures of Baghdad (`baghdad4`) look along
   the lanes and show the bays from the side and from under, as before: the new fronts are **not confirmed by a
   picture**. Next: a picture standing across the lane from a bay.
+
+## 2026-11-16 — A bay's new front seen on the phone
+
+- `CityMap.bays` records where the bays stand; `tools/city_showcase.gd` pictures the two nearest from across
+  their lanes. `baghdad4/bay_0.png`: a bay from under and in front, in the lane's shade: the slatted apron, the
+  lights over it (cut by the picture's top), the brackets under. Drawn as meant; dark in the shade.
+- Evidence: city suite on Baghdad `33 checks, 0 failed`.

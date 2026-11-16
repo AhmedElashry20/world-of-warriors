@@ -209,6 +209,32 @@ func _run() -> void:
 		await _wait(1.2)
 		await _shot("street_dense_%d" % k)
 	print("CITY SHOTS densest street point: %d buildings within 25 m" % best_n)
+	# The projecting bays (Damascus, Baghdad): the two nearest with clear ground across from them,
+	# looked at from 4.5 m out, a little up.
+	var bay_list: Array = city.get("bays") if city.get("bays") != null else []
+	var bay_order := range(bay_list.size())
+	bay_order.sort_custom(func(x: int, y: int) -> bool: return (bay_list[x][0] as Vector2).distance_squared_to(Vector2(here.x, here.z)) < (bay_list[y][0] as Vector2).distance_squared_to(Vector2(here.x, here.z)))
+	var bay_n := 0
+	for bi: int in bay_order:
+		if bay_n >= 2:
+			break
+		var b_at: Vector2 = bay_list[bi][0]
+		var b_out: Vector2 = bay_list[bi][1]
+		var b_stand := b_at + b_out * 4.5
+		var b_clear := true
+		for step in 9:
+			if city._in_building(b_at + b_out * (0.6 + 0.5 * step)):
+				b_clear = false
+		if not b_clear:
+			continue
+		p2.global_position = Vector3(b_stand.x, 0.05, b_stand.y)
+		p2.velocity = Vector3.ZERO
+		bot["yaw"] = atan2(b_out.x, b_out.y)
+		bot["pitch"] = 0.5
+		await _wait(1.2)
+		await _shot("bay_%d" % bay_n)
+		bay_n += 1
+	print("CITY SHOTS bays pictured: %d of %d" % [bay_n, bay_list.size()])
 	# The arches across the lanes (Maghrebi towns): the three nearest that can be stood before,
 	# from 5 m down the lane.
 	var arches: Array = city.get("alley_arches") if city.get("alley_arches") != null else []
