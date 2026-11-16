@@ -805,11 +805,11 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 					var c2 := _centroid(poly)
 					var outward := (mid - Vector3(c2.x, 0.0, c2.y)).normalized()
 					# Its face, its underside and its top.
-					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, top + 0.02, b.y), Vector3(a.x, top + 0.02, a.y), outward, Color(0.97, 0.97, 0.97))
+					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, top + 0.02, b.y), Vector3(a.x, top + 0.02, a.y), -outward, Color(0.97, 0.97, 0.97))
 					var ia := a.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
 					var ib := b.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
-					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(ib.x, low, ib.y), Vector3(ia.x, low, ia.y), Vector3.DOWN, Color(0.7, 0.7, 0.72))
-					_quad_facing(st, none, Vector3(a.x, top + 0.02, a.y), Vector3(b.x, top + 0.02, b.y), Vector3(ib.x, top + 0.02, ib.y), Vector3(ia.x, top + 0.02, ia.y), Vector3.UP, Color(0.97, 0.97, 0.97))
+					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(ib.x, low, ib.y), Vector3(ia.x, low, ia.y), Vector3.UP, Color(0.7, 0.7, 0.72))
+					_quad_facing(st, none, Vector3(a.x, top + 0.02, a.y), Vector3(b.x, top + 0.02, b.y), Vector3(ib.x, top + 0.02, ib.y), Vector3(ia.x, top + 0.02, ia.y), Vector3.DOWN, Color(0.97, 0.97, 0.97))
 
 
 const COPING_OUT := 0.07
@@ -3473,10 +3473,13 @@ const ARCH_TOP := 3.9
 const ARCH_THICK := 0.55
 const ARCH_REACH := 90.0
 var alley_arches: Array = []
+## ... and which way each one's lane runs.
+var alley_arch_dirs: Array = []
 
 
 func _alley_arches() -> void:
 	alley_arches.clear()
+	alley_arch_dirs.clear()
 	_tint = Color.WHITE
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(ARCH_REACH)
 	# (Where they are is worked out on a server too, for the checks; drawn on clients only.)
@@ -3533,12 +3536,14 @@ func _alley_arches() -> void:
 			if not far:
 				continue
 			alley_arches.append(mid)
+			alley_arch_dirs.append(dir)
 			_arch(st, none, m - out * 0.06, m + out * (gap + 0.06), dir)
 	if alley_arches.is_empty() or st == null:
 		return
 	var mi := MeshInstance3D.new()
+	# (No visibility range: it is taken from the middle of the mesh, which is the whole town's
+	# arches in one, so they were hidden everywhere but by the middle. 25 thousand triangles.)
 	mi.mesh = st.commit()
-	mi.visibility_range_end = 160.0
 	add_child(mi)
 
 
@@ -3567,11 +3572,11 @@ func _arch(st: SurfaceTool, faces: PackedVector3Array, from: Vector2, to: Vector
 		for sgn: float in [-1.0, 1.0]:
 			var h2 := half * sgn
 			_quad_facing(st, faces, Vector3(p0.x + h2.x, y0, p0.y + h2.y), Vector3(p1.x + h2.x, y1, p1.y + h2.y),
-				Vector3(p1.x + h2.x, ARCH_TOP, p1.y + h2.y), Vector3(p0.x + h2.x, ARCH_TOP, p0.y + h2.y), a3 * sgn)
+				Vector3(p1.x + h2.x, ARCH_TOP, p1.y + h2.y), Vector3(p0.x + h2.x, ARCH_TOP, p0.y + h2.y), -a3 * sgn)
 		_quad_facing(st, faces, Vector3(p0.x - half.x, y0, p0.y - half.y), Vector3(p1.x - half.x, y1, p1.y - half.y),
-			Vector3(p1.x + half.x, y1, p1.y + half.y), Vector3(p0.x + half.x, y0, p0.y + half.y), -up, Color(0.86, 0.86, 0.86))
+			Vector3(p1.x + half.x, y1, p1.y + half.y), Vector3(p0.x + half.x, y0, p0.y + half.y), up, Color(0.86, 0.86, 0.86))
 	_quad_facing(st, faces, Vector3(from.x - half.x, ARCH_TOP, from.y - half.y), Vector3(to.x - half.x, ARCH_TOP, to.y - half.y),
-		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), up)
+		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), -up)
 
 
 func _roof_props() -> void:
@@ -3909,6 +3914,9 @@ func _lane_lines() -> void:
 
 ## A quad turned to face `want`. (_quad's triangles show their front where (p1 - p0) x (p3 - p0)
 ## points: the zebra crossing's bars, turned the other way, came out dark.)
+## (As it stands the face it makes is seen from the side AWAY from `want`: the parapets' coping and
+## the lanes' arches, asking for the side they are seen from, were not drawn at all on the phone.
+## Those two now ask for the other side; the doors' frames are left as they were, seen right.)
 func _quad_facing(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, want: Vector3, col := Color.WHITE) -> void:
 	if (p1 - p0).cross(p3 - p0).dot(want) < 0.0:
 		_quad(st, faces, p0, p3, p2, p1, col)

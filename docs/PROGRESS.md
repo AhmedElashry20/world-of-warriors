@@ -10415,3 +10415,16 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `34 checks, 0 failed` (315) (1 new check each).
 - Not seen yet: the owner was using his phone (WhatsApp in front), so no picture was taken. Their number and
   look are to be judged from the first picture.
+
+## 2026-11-16 — The lanes' arches seen on the phone (two faults found on the way)
+
+- The first pictures showed no arch at all. Two causes: (1) the mesh, the whole town's arches in one, had a
+  visibility range of 160 m, which is taken from the mesh's middle: hidden everywhere but by the middle of the
+  town (removed; 25 thousand triangles); (2) `_quad_facing` makes a face seen from the side away from the one
+  asked for: the arches and the parapets' coping (never seen in a picture since it was added) now ask for the
+  other side. The coping shows as a band on the wall tops in `tripoli13/arch_2.png`.
+- `tools/city_showcase.gd` pictures the three nearest arches from 5 m down their lanes.
+  `docs/shots/phone/tripoli13/arch_1.png`: a round arch from wall to wall over a lane a metre and a half wide,
+  the sky above it and the lane going on under it.
+- To judge next: how many there are (406 in Tripoli), and the same white as the walls (in shade it reads grey).
+- Evidence: city suite on Tripoli `34 checks, 0 failed`, on Algiers `34 checks, 0 failed`.

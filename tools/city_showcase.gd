@@ -209,6 +209,37 @@ func _run() -> void:
 		await _wait(1.2)
 		await _shot("street_dense_%d" % k)
 	print("CITY SHOTS densest street point: %d buildings within 25 m" % best_n)
+	# The arches across the lanes (Maghrebi towns): the three nearest that can be stood before,
+	# from 5 m down the lane.
+	var arches: Array = city.get("alley_arches") if city.get("alley_arches") != null else []
+	var order := range(arches.size())
+	order.sort_custom(func(x: int, y: int) -> bool: return (arches[x] as Vector2).distance_squared_to(Vector2(here.x, here.z)) < (arches[y] as Vector2).distance_squared_to(Vector2(here.x, here.z)))
+	var arch_n := 0
+	for ai: int in order:
+		if arch_n >= 3:
+			break
+		var am: Vector2 = arches[ai]
+		var ad: Vector2 = city.alley_arch_dirs[ai]
+		var stand := Vector2.INF
+		for sgn: float in [1.0, -1.0]:
+			var clear := true
+			for step in 11:
+				if city._in_building(am + ad * sgn * 0.5 * step):
+					clear = false
+			if clear:
+				stand = am + ad * sgn * 5.0
+				break
+		if stand == Vector2.INF:
+			continue
+		p2.global_position = Vector3(stand.x, 0.05, stand.y)
+		p2.velocity = Vector3.ZERO
+		var look := am - stand
+		bot["yaw"] = atan2(-look.x, -look.y)
+		bot["pitch"] = 0.22
+		await _wait(1.2)
+		await _shot("arch_%d" % arch_n)
+		arch_n += 1
+	print("CITY SHOTS arches pictured: %d of %d" % [arch_n, arches.size()])
 	# The people in the streets: stand 6 m from two of them (along the street) and look.
 	var folk: Node = r.get("townsfolk")
 	if folk:
