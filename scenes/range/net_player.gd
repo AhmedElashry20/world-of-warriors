@@ -28,7 +28,11 @@ const MAX_HP := 100.0
 ## (Further back, higher and more to the side since Nov 16: at (0.55, 0.25, 2.5) the soldier filled
 ## the bottom middle of the owner's phone, the legs under the screen's edge and the weapon bar;
 ## now the whole body shows left of the middle, as the phone shooters frame it.)
-const TPP_OFFSET := Vector3(0.7, 0.35, 3.4)
+## (Still cut at the hips in the phone's pictures at (0.7, 0.35, 3.4): on its wide screen the view
+## is only some 47 degrees tall. Further back again, a little lower, and the view a tenth wider in
+## third person, TPP_FOV, so the feet are in it.)
+const TPP_OFFSET := Vector3(0.75, 0.28, 4.0)
+const TPP_FOV := 1.1
 ## Radians up the third-person camera's spot follows the look (see _place_tpp_camera).
 const TPP_UP_SWING := 0.2
 ## How far the knees are drawn up in a jump, as a share of the crouch (seen from outside).
@@ -1233,7 +1237,7 @@ func _process_timed(dt: float) -> void:
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
 		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
-		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8))
+		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8)) * lerpf(1.0, TPP_FOV, ease(_tpp, -1.6))
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
 			_vm_holder.scale = Vector3(k, k, 1.0)

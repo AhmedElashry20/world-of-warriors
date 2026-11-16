@@ -10451,3 +10451,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `review_reload3_fp_reload_1.png`: the left hand below the magwell in view. The right forearm takes more of the
   screen than before (a first try, nearer the eye, had it fill a third): to judge by the owner.
 - Evidence: unit `303 tests, 0 failed assertions`.
+
+## 2026-11-16 — Third person: the whole soldier in the picture (phone)
+
+- In the phone's pictures the soldier was cut at the hips, the legs under the screen's edge and the weapon bar
+  (its wide screen's view is only some 47 degrees tall; the note on `TPP_OFFSET` claimed the whole body showed).
+  `TPP_OFFSET` (0.7, 0.35, 3.4) -> (0.75, 0.28, 4.0), and the view a tenth wider in third person (`TPP_FOV`).
+- `review_nosmoke_tp_stand.png` / `review_tpp3_tp_stand.png`: head to boots with the shadow on the ground, left of
+  the crosshair. `review_tpp3_tp_crouch.png`: the crouched soldier whole. Crouched, the head is hidden behind the
+  pack from behind (the crouch clip's hunch): to look at next.
+- Evidence: unit `303 tests, 0 failed assertions`.
