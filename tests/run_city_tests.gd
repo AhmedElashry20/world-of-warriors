@@ -255,6 +255,14 @@ func _run() -> void:
 			if hit_top.is_empty() or absf((hit_top["position"] as Vector3).y - (foot.y + tall)) > 0.05:
 				tank_bad += 1
 		check(tank_bad == 0, "%s: %d water tanks on roofs, each solid to its top (%d not)" % [name, tanks.size(), tank_bad])
+		# Maghrebi towns: arches across the narrow lanes, each over open ground between two houses.
+		if String(c.data.get("style", "")) == "maghrebi":
+			var arches: Array = c.alley_arches
+			var arch_bad := 0
+			for am: Vector2 in arches:
+				if c._in_building(am):
+					arch_bad += 1
+			check(arches.size() >= 10 and arch_bad == 0, "%s: %d arches across its lanes, each over open ground (%d not)" % [name, arches.size(), arch_bad])
 		# The stairs' rooms on roofs: solid to their slab, and the roof by their door clear to stand on.
 		var rooms: Array = c.stair_rooms
 		var room_bad := 0

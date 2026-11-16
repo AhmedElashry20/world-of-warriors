@@ -246,6 +246,9 @@ func build(city_name: String, dedicated: bool) -> void:
 	_build_lap("_crossings")
 	_roof_props()
 	_build_lap("_roof_props")
+	if String(data.get("style", "")) == "maghrebi":
+		_alley_arches()
+		_build_lap("_alley_arches")
 	if not server_only:
 		_lane_lines()
 		_build_lap("_lane_lines")
@@ -3456,6 +3459,119 @@ const TANK_COLOURS := [Color(0.92, 0.92, 0.9), Color(0.16, 0.16, 0.17), Color(0.
 const TANK_STAND := 0.3
 ## Tanks set on roofs (for the tests): [centre on the roof (Vector3), radius, height].
 var roof_tanks: Array = []
+
+
+## Old Maghrebi towns: arches thrown across the narrow lanes from house to house, bracing the
+## walls against each other (the lanes were bare gaps between white boxes). One wherever two
+## houses of two floors or more face each other ARCH_GAP metres apart, no nearer than ARCH_APART
+## to the next. Drawn only: it springs above a jumping head (ARCH_SPRING) and nothing stands on it.
+const ARCH_GAP := Vector2(1.4, 4.6)
+const ARCH_APART := 9.0
+const ARCH_SPRING := 2.5
+const ARCH_RISE := 0.7
+const ARCH_TOP := 3.9
+const ARCH_THICK := 0.55
+const ARCH_REACH := 90.0
+var alley_arches: Array = []
+
+
+func _alley_arches() -> void:
+	alley_arches.clear()
+	_tint = Color.WHITE
+	var area := Rect2(_play_centre - play_half(), play_half() * 2.0).grow(ARCH_REACH)
+	# (Where they are is worked out on a server too, for the checks; drawn on clients only.)
+	var st: SurfaceTool = null
+	if not server_only:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_material(_style_materials()["wall"])
+	var none := PackedVector3Array()
+	for b: Dictionary in data["buildings"]:
+		if String(b["kind"]) != "house" and String(b["kind"]) != "building" and String(b["kind"]) != "shop":
+			continue
+		if float(b["height"]) < ARCH_TOP + 0.6:
+			continue
+		var poly := _poly(b["poly"])
+		if poly.size() < 3 or not area.has_point(poly[0]):
+			continue
+		for i in poly.size():
+			var a := poly[i]
+			var c := poly[(i + 1) % poly.size()]
+			var length := a.distance_to(c)
+			if length < 2.5:
+				continue
+			var dir := (c - a) / length
+			var out := Vector2(dir.y, -dir.x)
+			var m := a.lerp(c, 0.35 + float(hash(Vector2i(roundi(a.x * 7.0), roundi(a.y * 7.0))) % 30) / 100.0)
+			if Geometry2D.is_point_in_polygon(m + out * 0.3, poly):
+				out = -out
+			if _in_building(m + out * 0.6):
+				continue
+			var gap := 0.0
+			var reach := ARCH_GAP.x
+			while reach <= ARCH_GAP.y:
+				if _in_building(m + out * reach):
+					gap = reach
+					break
+				reach += 0.15
+			if gap == 0.0:
+				continue
+			# Both ends of its thickness on both walls, and the other house tall enough.
+			var ok := true
+			for side: float in [-1.0, 1.0]:
+				var e := m + dir * side * ARCH_THICK * 0.5
+				if _in_building(e + out * (gap - 0.4)) or not _in_building(e + out * (gap + 0.25)) or not Geometry2D.is_point_in_polygon(e - out * 0.25, poly):
+					ok = false
+			if not ok or _height_at(m + out * (gap + 0.25)) < ARCH_TOP + 0.6:
+				continue
+			var mid := m + out * gap * 0.5
+			var far := true
+			for other: Vector2 in alley_arches:
+				if other.distance_to(mid) < ARCH_APART:
+					far = false
+					break
+			if not far:
+				continue
+			alley_arches.append(mid)
+			_arch(st, none, m - out * 0.06, m + out * (gap + 0.06), dir)
+	if alley_arches.is_empty() or st == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.visibility_range_end = 160.0
+	add_child(mi)
+
+
+## The height of the building standing at `p` (0: none).
+func _height_at(p: Vector2) -> float:
+	for e: Array in _near(p):
+		if Geometry2D.is_point_in_polygon(p, e[1]):
+			return float((e[2] as Dictionary)["height"])
+	return 0.0
+
+
+## One arch from wall to wall (`from`, `to` on the ground plan), `along` the lane: a flat-topped
+## slab with a round underside, a little wider at the top course.
+func _arch(st: SurfaceTool, faces: PackedVector3Array, from: Vector2, to: Vector2, along: Vector2) -> void:
+	var half := along * ARCH_THICK * 0.5
+	var steps := 10
+	var up := Vector3.UP
+	var a3 := Vector3(along.x, 0.0, along.y)
+	for k in steps:
+		var t0 := float(k) / steps
+		var t1 := float(k + 1) / steps
+		var p0 := from.lerp(to, t0)
+		var p1 := from.lerp(to, t1)
+		var y0 := ARCH_SPRING + ARCH_RISE * sqrt(maxf(1.0 - pow(2.0 * t0 - 1.0, 2.0), 0.0))
+		var y1 := ARCH_SPRING + ARCH_RISE * sqrt(maxf(1.0 - pow(2.0 * t1 - 1.0, 2.0), 0.0))
+		for sgn: float in [-1.0, 1.0]:
+			var h2 := half * sgn
+			_quad_facing(st, faces, Vector3(p0.x + h2.x, y0, p0.y + h2.y), Vector3(p1.x + h2.x, y1, p1.y + h2.y),
+				Vector3(p1.x + h2.x, ARCH_TOP, p1.y + h2.y), Vector3(p0.x + h2.x, ARCH_TOP, p0.y + h2.y), a3 * sgn)
+		_quad_facing(st, faces, Vector3(p0.x - half.x, y0, p0.y - half.y), Vector3(p1.x - half.x, y1, p1.y - half.y),
+			Vector3(p1.x + half.x, y1, p1.y + half.y), Vector3(p0.x + half.x, y0, p0.y + half.y), -up, Color(0.86, 0.86, 0.86))
+	_quad_facing(st, faces, Vector3(from.x - half.x, ARCH_TOP, from.y - half.y), Vector3(to.x - half.x, ARCH_TOP, to.y - half.y),
+		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), up)
 
 
 func _roof_props() -> void:

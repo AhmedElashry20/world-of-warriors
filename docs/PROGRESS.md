@@ -10404,3 +10404,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   legs longer, the body tipped back).
 - Still a posed jump, not a jump's own clip: no arms' swing, no push-off crouch before leaving the ground.
 - Evidence: unit `303 tests, 0 failed assertions` (1 new).
+
+## 2026-11-16 — Arches across the lanes of the Maghrebi towns (not pictured yet)
+
+- `CityMap._alley_arches`: where two houses of two floors or more face each other 1.4 to 4.6 m apart, an arch is
+  thrown from wall to wall (a flat-topped slab with a round underside, springing at 2.5 m, 0.55 m thick), no
+  nearer than 9 m to the next: the bracing arches of the old towns of Tripoli and Algiers, where the lanes were
+  bare gaps between white boxes. Drawn only (it springs above a jumping head; shots pass through it).
+- Evidence: city suite on Tripoli `34 checks, 0 failed` (406 arches, each over open ground), on Algiers
+  `34 checks, 0 failed` (315) (1 new check each).
+- Not seen yet: the owner was using his phone (WhatsApp in front), so no picture was taken. Their number and
+  look are to be judged from the first picture.
