@@ -10171,3 +10171,12 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   seen from behind, and an authored optic in place of the built one.
 - Evidence: unit `302 tests, 0 failed assertions` (before the hold's change; the run after it did not finish under
   the load).
+
+## 2026-11-16 — The weapon's hold, seen on the phone
+
+- `review_after3_fp_hold.png` against `review_before_fp_hold.png`: at the hip the rifle now shows its rail, its
+  receiver and the sight with the glass's sheen, up from the screen's edge; before, the top rail and a black shape.
+  The hands are still mostly behind the weapon bar at the bottom middle.
+- Seen in the same run and not yet touched: from behind (`review_after3_tp_run.png`) the soldier stands in the
+  bottom middle with the weapon bar across the legs, upright while running at that moment; the third person's
+  framing (the body higher and to the left of the middle, as PUBG's over the shoulder) and the run's lean are next.
