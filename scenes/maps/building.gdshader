@@ -80,6 +80,13 @@ void fragment() {
 	if (whitewash > 0.0) {
 		float relief = dot(texture(albedo_tex, uv).rgb, vec3(0.3, 0.59, 0.11));
 		vec3 lime = vec3(0.9, 0.89, 0.86) * (0.86 + 0.28 * relief) * mix(vec3(1.0), COLOR.rgb, 0.5);
+		// Not one flat white (on the phone the walls read as bare untextured boxes): brushed on in
+		// coats, lighter and greyer over a few metres, and worn thin in patches where the plaster
+		// under it shows through, warmer and darker.
+		float coat = texture(wear_tex, uv * metres / (wear_metres * 2.3) + vec2(0.13, 0.57)).r;
+		lime *= 0.9 + 0.16 * smoothstep(0.3, 0.7, coat);
+		float thin = smoothstep(0.58, 0.74, texture(wear_tex, uv * metres / (wear_metres * 0.8) + vec2(0.71, 0.29)).r);
+		lime = mix(lime, lime * vec3(0.86, 0.8, 0.7), thin * 0.42);
 		col = mix(col, lime, whitewash);
 	}
 	// Large-scale variation from the same texture, for the dust edges and patches.

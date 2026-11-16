@@ -167,7 +167,9 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 		m.set_shader_parameter("brick_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "diff", "2k"])))
 		m.set_shader_parameter("brick_normal_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "nor_gl", "2k"])))
 		m.set_shader_parameter("worn", 1.0)
-		m.set_shader_parameter("wear_tex", wear_noise())
+	# (On every wall, not only those with bricks under the plaster: the streaks under the ledges and
+	# the whitewash's coats read this noise too, and without it, black, neither showed.)
+	m.set_shader_parameter("wear_tex", wear_noise())
 	_material_cache[key] = m
 	return m
 

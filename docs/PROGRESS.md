@@ -10477,3 +10477,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Tried: the first-person muzzle smoke unlit and off the weapon's light layer on phones
   (`review_smoke2_fp_fire.png`): a black ball still. Put back as it was: off on phones. Not the lighting and not
   the layer; the particles' own colours (the ramp) are the next thing to look at.
+
+## 2026-11-16 — Whitewashed walls with a surface: coats, worn patches, streaks (phone)
+
+- On the phone Tripoli's walls were one flat white, bare untextured boxes. Two causes: the whitewash kept only a
+  faint relief of the plaster; and the wall shader's wear noise (`wear_tex`) was given only to materials with
+  bricks under the plaster, so on every other wall it was black: the streaks under the ledges, which read it, had
+  never shown in most cities, nor would the new coats.
+- `building.gdshader`: the lime wash brushed on in coats (lighter and greyer over a few metres) and worn thin in
+  patches where the plaster shows through, warmer. `MapKit.building`: the wear noise on every wall material.
+- `tripoli14/street_dense_0.png` before, `tripoli15/street_dense_0.png` after (taken with the patches at 0.6;
+  kept at 0.42, a little fainter than pictured): patched, streaked old walls. Riyadh checked after the change
+  (`riyadh2/street_dense_0.png`): its mud walls as before, nothing odd from the streaks now showing.
+- Not pictured after: the other fourteen districts, where the streaks under ledges now show for the first time.
+- Evidence: unit `303 tests, 0 failed assertions`.
