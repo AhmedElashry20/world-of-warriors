@@ -238,6 +238,11 @@ func _run() -> void:
 		bot["pitch"] = 0.22
 		await _wait(1.2)
 		await _shot("arch_%d" % arch_n)
+		# The roofs' line against the sky from the same spot: across the lane and up.
+		bot["yaw"] = atan2(-look.x, -look.y) + 0.9
+		bot["pitch"] = 0.75
+		await _wait(0.8)
+		await _shot("roofline_%d" % arch_n)
 		arch_n += 1
 	print("CITY SHOTS arches pictured: %d of %d" % [arch_n, arches.size()])
 	# The people in the streets: stand 6 m from two of them (along the street) and look.

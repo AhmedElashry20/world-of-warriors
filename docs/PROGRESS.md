@@ -10428,3 +10428,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   the sky above it and the lane going on under it.
 - To judge next: how many there are (406 in Tripoli), and the same white as the walls (in shade it reads grey).
 - Evidence: city suite on Tripoli `34 checks, 0 failed`, on Algiers `34 checks, 0 failed`.
+
+## 2026-11-16 — Horns on the roofs' corners, and the coping seen (phone)
+
+- Maghrebi houses near the fighting: a small horn (0.5 m) on each square outer corner of the roof's wall, as the
+  old whitewashed houses have; with the coping (drawn since the step above) the roofs' line against the sky is no
+  longer a row of bare box tops. Drawn only, on the wall's top.
+- `tools/city_showcase.gd`: a look up at the roofs from each arch's spot.
+  `docs/shots/phone/tripoli14/roofline_0.png`: the lighter band of the coping along both roof edges and a horn on
+  each corner. Small from the street: a detail, not a new shape for the house.
+- Evidence: city suite on Tripoli `34 checks, 0 failed`, on Algiers `34 checks, 0 failed`.

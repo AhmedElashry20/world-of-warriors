@@ -810,8 +810,41 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 					var ib := b.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
 					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(ib.x, low, ib.y), Vector3(ia.x, low, ia.y), Vector3.UP, Color(0.7, 0.7, 0.72))
 					_quad_facing(st, none, Vector3(a.x, top + 0.02, a.y), Vector3(b.x, top + 0.02, b.y), Vector3(ib.x, top + 0.02, ib.y), Vector3(ia.x, top + 0.02, ia.y), Vector3.DOWN, Color(0.97, 0.97, 0.97))
+			# A horn on each square corner of the roof's wall, as the old whitewashed houses of the
+			# Maghreb have: the roofs' line against the sky was a row of flat box tops.
+			for i in n:
+				var prev := poly[(i + n - 1) % n]
+				var at := poly[i]
+				var next := poly[(i + 1) % n]
+				if at.distance_to(prev) < HORN_WALL or at.distance_to(next) < HORN_WALL:
+					continue
+				var d0 := (prev - at).normalized()
+				var d1 := (next - at).normalized()
+				# (Counter-clockwise: an outer corner turns left; near enough square.)
+				if (at - prev).cross(next - at) <= 0.0 or absf(d0.dot(d1)) > 0.35:
+					continue
+				var base := [at, at + d0 * HORN_WIDE, at + (d0 + d1) * HORN_WIDE, at + d1 * HORN_WIDE]
+				var peak := at + (d0 + d1) * HORN_WIDE * 0.3
+				var apex := Vector3(peak.x, top + HORN_TALL, peak.y)
+				var heart := Vector3(peak.x, top, peak.y)
+				for k in 4:
+					var q0 := Vector3(base[k].x, top, base[k].y)
+					var q1 := Vector3(base[(k + 1) % 4].x, top, base[(k + 1) % 4].y)
+					var nrm := (q1 - q0).cross(apex - q0).normalized()
+					var tri := [q0, q1, apex]
+					# (A triangle is seen from the side its cross product points to, as _quad's.)
+					if nrm.dot((q0 + q1) * 0.5 - heart) < 0.0:
+						tri = [q1, q0, apex]
+						nrm = -nrm
+					for v: Vector3 in tri:
+						st.set_color(_tint)
+						st.set_normal(nrm)
+						st.add_vertex(v)
 
 
+const HORN_WALL := 1.6
+const HORN_WIDE := 0.34
+const HORN_TALL := 0.5
 const COPING_OUT := 0.07
 const COPING_DEEP := 0.14
 const COPING_REACH := 70.0
