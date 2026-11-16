@@ -2866,29 +2866,52 @@ const DOOR_DEPTH := 0.14
 func _door_frame(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, width: float, height: float) -> void:
 	var f := 0.12
 	var d := DOOR_DEPTH
+	# Tripoli's and Algiers' old towns: the frame painted green or blue, each door its own, and a
+	# painted arch over it (the Maghreb's doorways; it was the Najdi brown beam on white walls).
+	var painted := String(data.get("style", "")) == "maghrebi"
+	var frame_col := DOOR_FRAME
+	var beam_col := DOOR_WOOD
+	if painted:
+		frame_col = MAGHREBI_SHUTTERS[posmod(hash(Vector2i(roundi(mid.x * 3.0), roundi(mid.y * 3.0))), MAGHREBI_SHUTTERS.size())]
+		beam_col = frame_col.lightened(0.1)
 	var c := mid + out * d
-	_opening_at(st, c - dir * (width * 0.5 + f * 0.5), dir, out, f, 0.0, height, DOOR_FRAME)
-	_opening_at(st, c + dir * (width * 0.5 + f * 0.5), dir, out, f, 0.0, height, DOOR_FRAME)
+	_opening_at(st, c - dir * (width * 0.5 + f * 0.5), dir, out, f, 0.0, height, frame_col)
+	_opening_at(st, c + dir * (width * 0.5 + f * 0.5), dir, out, f, 0.0, height, frame_col)
 	var d3 := Vector3(dir.x, 0, dir.y)
 	var o3 := Vector3(out.x, 0, out.y)
 	var hw := width * 0.5
 	var hh := height * 0.5
 	var inner := Vector3(mid.x, hh, mid.y) + o3 * d * 0.5
-	var shade := DOOR_FRAME.darkened(0.3)
+	var shade := frame_col.darkened(0.3)
 	_face(st, inner - d3 * hw, d3, Vector3.UP, d * 0.5, hh, shade)
 	_face(st, inner + d3 * hw, -d3, Vector3.UP, d * 0.5, hh, shade)
-	_face(st, inner - d3 * (hw + f), -d3, Vector3.UP, d * 0.5, hh, DOOR_FRAME)
-	_face(st, inner + d3 * (hw + f), d3, Vector3.UP, d * 0.5, hh, DOOR_FRAME)
+	_face(st, inner - d3 * (hw + f), -d3, Vector3.UP, d * 0.5, hh, frame_col)
+	_face(st, inner + d3 * (hw + f), d3, Vector3.UP, d * 0.5, hh, frame_col)
 	# The lintel: a beam 0.2 m deep over the opening, 0.3 m past it each side, standing out a
 	# little further than the jambs.
 	var beam := Vector3(mid.x, height + 0.1, mid.y) + o3 * (d + 0.04) * 0.5
 	var bw := hw + f + 0.3
 	var bd := (d + 0.04) * 0.5
-	_face(st, beam + o3 * bd, o3, Vector3.UP, bw, 0.1, DOOR_WOOD)
+	_face(st, beam + o3 * bd, o3, Vector3.UP, bw, 0.1, beam_col)
 	_face(st, beam - Vector3.UP * 0.1, Vector3.DOWN, d3, bd, bw, shade)
-	_face(st, beam + Vector3.UP * 0.1, Vector3.UP, d3, bd, bw, DOOR_WOOD.lightened(0.1))
-	_face(st, beam - d3 * bw, -d3, Vector3.UP, bd, 0.1, DOOR_FRAME)
-	_face(st, beam + d3 * bw, d3, Vector3.UP, bd, 0.1, DOOR_FRAME)
+	_face(st, beam + Vector3.UP * 0.1, Vector3.UP, d3, bd, bw, beam_col.lightened(0.1))
+	_face(st, beam - d3 * bw, -d3, Vector3.UP, bd, 0.1, frame_col)
+	_face(st, beam + d3 * bw, d3, Vector3.UP, bd, 0.1, frame_col)
+	if painted:
+		# The arch: a painted band round a lime-white field, flat on the wall over the beam.
+		var none := PackedVector3Array()
+		var base := Vector3(mid.x, height + 0.2, mid.y) + o3 * 0.035
+		var r := hw + f
+		var segs := 10
+		for k in segs:
+			var a0 := PI * k / segs
+			var a1 := PI * (k + 1) / segs
+			var p0 := base + d3 * cos(a0) * r + Vector3.UP * sin(a0) * r * 0.82
+			var p1 := base + d3 * cos(a1) * r + Vector3.UP * sin(a1) * r * 0.82
+			var q0 := base + (p0 - base) * 0.76
+			var q1 := base + (p1 - base) * 0.76
+			_quad_facing(st, none, q0, p0, p1, q1, o3, frame_col)
+			_quad_facing(st, none, base, q0, q1, base, o3, Color(0.95, 0.94, 0.9))
 
 
 ## A shut wooden door in its frame: upright planks in two tones with dark seams, two cross

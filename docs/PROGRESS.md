@@ -10233,3 +10233,10 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - No engine error in the phone's log for the changed shader.
 - The houses are still boxes: what would change that is their shape (arched doorways, parapet caps, window
   grilles, roof terraces' steps), next.
+
+## 2026-11-16 — Tripoli's doorways: painted frames and an arch (seen on the phone)
+
+- `CityMap._door_frame`: in the Maghrebi districts the doorway's frame and beam are painted green or blue, each
+  door its own (the shutters' paints), with a painted arch over the beam round a lime-white field; elsewhere the
+  brown wooden frame as before. `tripoli8/house_door.png` (brown beam on white) / `tripoli10/house_door.png`.
+- Evidence: unit `302 tests, 0 failed assertions`; city suite on Tripoli `33 checks, 0 failed`.
