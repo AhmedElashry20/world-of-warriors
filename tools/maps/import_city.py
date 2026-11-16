@@ -260,6 +260,17 @@ def sea_polygons(coasts, half):
         if len(best) < 2:
             continue
         pts = [[min(max(q[0], -hx), hx), min(max(q[1], -hz), hz)] for q in best]
+        # Its two ends carried straight to the nearest edge (the coast leaves the box between two
+        # of its points: closed from the last point inside, the sea stopped short of the edge, and
+        # nothing of it lay along the edge to be carried on to the horizon).
+        def to_edge(q):
+            d = [abs(q[1] + hz), abs(q[0] - hx), abs(q[1] - hz), abs(q[0] + hx)]
+            e = d.index(min(d))
+            return [[q[0], -hz], [hx, q[1]], [q[0], hz], [-hx, q[1]]][e]
+        if min(abs(abs(pts[0][0]) - hx), abs(abs(pts[0][1]) - hz)) > 0.01:
+            pts.insert(0, to_edge(pts[0]))
+        if min(abs(abs(pts[-1][0]) - hx), abs(abs(pts[-1][1]) - hz)) > 0.01:
+            pts.append(to_edge(pts[-1]))
         t_end, t_start = along(pts[-1]), along(pts[0])
         ways_round = []
         for step in (1, -1):

@@ -3888,9 +3888,46 @@ func _water() -> void:
 			for idx: int in [tris[k], tris[k + 2], tris[k + 1]]:
 				st.set_normal(Vector3.UP)
 				st.add_vertex(Vector3(poly[idx].x, water_y, poly[idx].y))
+		# The sea goes on past the district's edge to the horizon (it ended at the box: a blue
+		# corner in a desert, from the air or from a roof). Each side of its shape that lies along
+		# the edge is carried SEA_OUT metres out, rising a little so the desert drawn round the
+		# district does not show through it far off.
+		if w.get("sea", false):
+			for i in poly.size():
+				var a := poly[i]
+				var b := poly[(i + 1) % poly.size()]
+				if not (_on_edge(a) and _on_edge(b)):
+					continue
+				var ao := a + _edge_out(a) * SEA_OUT
+				var bo := b + _edge_out(b) * SEA_OUT
+				for v: Vector3 in [Vector3(a.x, water_y, a.y), Vector3(ao.x, SEA_FAR_Y, ao.y), Vector3(bo.x, SEA_FAR_Y, bo.y),
+						Vector3(a.x, water_y, a.y), Vector3(bo.x, SEA_FAR_Y, bo.y), Vector3(b.x, water_y, b.y),
+						Vector3(a.x, water_y, a.y), Vector3(bo.x, SEA_FAR_Y, bo.y), Vector3(ao.x, SEA_FAR_Y, ao.y),
+						Vector3(a.x, water_y, a.y), Vector3(b.x, water_y, b.y), Vector3(bo.x, SEA_FAR_Y, bo.y)]:
+					st.set_normal(Vector3.UP)
+					st.add_vertex(v)
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
+
+
+const SEA_OUT := 2500.0
+const SEA_FAR_Y := 6.0
+
+
+## Whether a point of the map's data lies on the district's edge (within half a metre).
+func _on_edge(p: Vector2) -> bool:
+	return absf(absf(p.x) - _half.x) < 0.5 or absf(absf(p.y) - _half.y) < 0.5
+
+
+## Which way is out of the district from a point on its edge (a corner: both ways).
+func _edge_out(p: Vector2) -> Vector2:
+	var out := Vector2.ZERO
+	if absf(absf(p.x) - _half.x) < 0.5:
+		out.x = signf(p.x)
+	if absf(absf(p.y) - _half.y) < 0.5:
+		out.y = signf(p.y)
+	return out
 
 
 # --- Palms and lamps -------------------------------------------------------------

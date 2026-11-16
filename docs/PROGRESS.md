@@ -10381,3 +10381,15 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - What he can now judge himself, playing: the feet (walk, jog, sprint, crouched), the third person's framing and
   lean, the jump's pose, the sight at the hip and aimed, the writing on the right, the shade, Tripoli and Algiers
   white with their doors and sea, Baghdad's river, the townspeople's walk, and a match's frame rate.
+
+## 2026-11-16 — Tripoli's sea to the horizon (seen on the phone)
+
+- The sea ended at the district's box: a blue corner in a desert. Now each side of the sea's shape that lies
+  along the district's edge is carried 2.5 km out, rising to 6 m so the desert drawn round the district does not
+  show through it far off (`CityMap._water`, `SEA_OUT`); and the importer carries the coast's two ends straight
+  to the nearest edge (`sea_polygons`: closed from the last point inside the box, the sea stopped short of the
+  edge and nothing of it lay along it). Tripoli and Beirut imported again: their buildings and streets the same.
+- `tripoli8/city_air.png` / `tripoli12/city_air.png`: the white town on a sea that reaches the horizon, the lake
+  by the castle. The sea opens out from the corner as a wedge between two straight desert shores: the coast past
+  the box is not in the district's data.
+- Evidence: city suite on Tripoli `33 checks, 0 failed`, on Beirut `29 checks, 0 failed`.
