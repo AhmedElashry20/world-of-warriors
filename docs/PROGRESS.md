@@ -10281,3 +10281,30 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - `tools/phone_shots.sh` no longer takes its package off the phone after each run: the owner's launcher put up an
   "application error" of its own every time a package came or went (three dialogs in the day's runs). "WoW Shots"
   stays installed beside his game; `KEEP=0` removes it.
+
+## 2026-11-16 — "The player slides, he does not walk": the feet measured, and put on the ground
+
+- The owner: "اللاعب بيتزحلق مش بيمشي". Side views added to the review (`tools/feel_review.gd`: walk, jog and
+  run from 4.5 m to the side, four pictures each) show the legs moving; a still cannot show a slide. So it was
+  measured: `tools/foot_slide.gd` (headless) animates the soldier at a speed and reads how fast the planted foot
+  goes back under the body (it should be the body's speed).
+- **Before** (the blend of two clips by the speed, each at its own rate, the clips' speeds from their root
+  travel): the planted foot at 1.38 m/s went 1.50, at 1.60 went 1.99 (+24 %), at 3.27 went 3.89 (+19 %), at 4.82
+  went 4.00 (-17 %). Two causes:
+  - blended clips whose steps are not in time with each other do not travel at the blend of their speeds;
+  - on this body each clip's foot goes faster than the clip's root travel says: walk 1.75 m/s against 1.35, run
+    4.24 against 2.88, sprint 6.67 against 5.84 (measured one clip at a time: +30 %, +47 %, +14 %). With the
+    root's figures every clip was played too fast for the ground: the body skated.
+- **Now** (`SoldierModel.gait`, `SOLDIER_FEET`, `animate`): one clip at a time, sped up or slowed to the body's
+  speed by its measured foot speed; the clip changes where the next would be as far off its own pace (walk to run
+  at 2.7 m/s, run to sprint at 5.3), eased over a sixth of a second; the men's walk is the brisker clip
+  (`m_walk_neutral_02`). The planted foot: 1.38 -> 1.37, 1.60 -> 1.61, 3.27 -> 3.35, 3.80 -> 3.79, 4.82 -> 4.80,
+  5.60 -> 5.49 m/s: within 2 %.
+- Not covered: women soldiers and the townspeople (their own clips' root speeds, likely off the same way); the
+  crouched walk; walking backwards and sideways (the legs' clips are forward ones).
+- Also from the phone today (`--wow-hitch`, `--wow-perf-off=`, a Riyadh team match hosted on the phone): about
+  18-20 frames a second, 33 ms of each frame in the game's own scripts; with the detailed soldier model off
+  (`nimr`) 26-28 and almost no long frames; without bots' thinking or without animations no better. The soldier
+  model drawn for every player is what holds a match back on his phone: next.
+- Evidence: unit `302 tests, 0 failed assertions` (the gait's tests rewritten for one clip at a time); the phone
+  ran the review with it, 0 engine errors.

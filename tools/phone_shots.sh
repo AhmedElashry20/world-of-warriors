@@ -51,7 +51,7 @@ for f in $("$ADB" shell run-as $PKG ls files/shots 2>/dev/null | tr -d '\r'); do
   "$ADB" exec-out run-as $PKG cat "files/shots/$f" > "$OUT/$f"; N=$((N + 1))
 done
 # What the tool printed (its measurements), from the phone's log.
-"$ADB" logcat -d -s godot:V 2>/dev/null | grep -E "LOOK|REVIEW|CITY|COST|auto quality|ERROR|SHADER|shader" | sed -e 's/^.*godot *: //' > "$OUT/log_$(date +%H%M%S).txt" || true
+"$ADB" logcat -d -s godot:V 2>/dev/null | grep -E "LOOK|REVIEW|CITY|COST|HITCH|auto quality|ERROR|SHADER|shader" | sed -e 's/^.*godot *: //' > "$OUT/log_$(date +%H%M%S).txt" || true
 "$ADB" shell am force-stop $PKG
 # (Left on the phone, as "WoW Shots": taken off after every run, his launcher put up an
 # "application error" of its own each time a package came or went. KEEP=0 takes it off.)

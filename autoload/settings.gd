@@ -100,6 +100,12 @@ func _ready() -> void:
 	# --wow-fov=N: the view's field of view for this run only (to see a phone's setting here).
 	if GameState.cli.has("fov"):
 		fov = clampf(float(GameState.cli["fov"]), FOV_MIN, FOV_MAX)
+	# --wow-perf-off=a,b: parts switched off for this run only (a development build's), for
+	# measuring what each costs on a device without editing its settings file.
+	if OS.is_debug_build() and GameState.cli.has("perf-off"):
+		perf_off = String(GameState.cli["perf-off"]).split(",", false)
+		RigCopy.skip_all = "nimr_copy" in perf_off
+		NimrModel.as_file = "nimr_parts" in perf_off
 	apply()
 
 

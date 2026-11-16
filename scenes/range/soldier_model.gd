@@ -7,7 +7,9 @@ extends Node3D
 const DIR := "res://assets/characters/%s/"
 const ANIMS := {
 	"idle": "res://assets/characters/animations/m_idle_neutral_01.fbx",
-	"walk": "res://assets/characters/animations/m_walk_neutral_01.fbx",
+	# (The brisker walk, 1.35 m/s: the game's walk is 1.4 to 1.6, and the first, 1.01 m/s, had to
+	# be played half as fast again to keep up.)
+	"walk": "res://assets/characters/animations/m_walk_neutral_02.fbx",
 	"run": "res://assets/characters/animations/m_run_neutral_01.fbx",
 	"sprint": "res://assets/characters/animations/m_run_fast_01.fbx",
 	"crouch": "res://assets/characters/animations/m_crouch_idle.fbx",
@@ -49,6 +51,12 @@ const ACTIONS := ["move", "look", "wait", "talk", "listen", "shop", "sit"]
 ## 1.01, 2.88 and 5.83: with these fixed numbers the feet slid by a quarter walking and a fifth
 ## running (`gait_speeds`).
 const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
+## How fast the planted foot goes back under the armed soldier in the walk, run and sprint clips at
+## their natural rate (m/s), measured with tools/foot_slide.gd. The clips' own root travel (1.35,
+## 2.88, 5.84: what gait_speeds reads) is 10 to 47 % less on this body, so with it the feet went
+## back faster than the ground did: the body skated ("the player slides, he does not walk", the
+## owner, Nov 16). Measure again when the body or a clip changes.
+const SOLDIER_FEET := [1.75, 4.24, 6.67]
 ## The hold, in the model's space (metres, facing -Z): stock at the right shoulder, right hand on
 ## the grip, left hand on the handguard.
 const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
@@ -76,6 +84,7 @@ static var _libraries := {}
 var _walk_speed := 1.3
 ## The armed body's walk, run and sprint speeds (gait_speeds of its own clips).
 var _gait := [1.4, 3.6, 6.0]
+var _gait_x := 0.0
 var _run_speed := 3.6
 var _action := "move"
 
@@ -175,6 +184,10 @@ func _ready() -> void:
 	_player = avatar.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("soldier", _load_library(female))
 	_gait = gait_speeds(_load_library(female))
+	# The soldier's own feet (SOLDIER_FEET): how fast each clip's planted foot really goes back
+	# under this body, measured, not the clip's root travel.
+	if armed and not female:
+		_gait = SOLDIER_FEET.duplicate()
 	if armed:
 		_build_tree()
 	else:
@@ -464,28 +477,28 @@ func _short_gun(model: String) -> Dictionary:
 			"slide": Viewmodel._find_slide(node)}
 
 
-## Where on the idle (0) / walk (1) / run (2) / sprint (3) blend a body moving at `speed` m/s
-## goes, and how fast the clips play, for clips that travel at `clips` m/s ([walk, run, sprint?])
-## at their natural rate: x the blend position, y the rate. Between two moving clips the blend
-## follows the speed, so the mix travels exactly as fast as the body and plays at its natural rate
-## (the feet keep to the ground). Slower than a walk, the walk clip is slowed down (to half) and
-## then faded into the idle; faster than the last clip, that clip is sped up.
-## (It was: a walk-run blend that began at 1.2 x the walk and played at speed / run, so a 2 m/s
-## jog moved its feet at 1.3 m/s; and a slow walk played at least at 0.7, its feet ahead of it.)
+## Which of idle (0) / walk (1) / run (2) / sprint (3) a body moving at `speed` m/s shows, and how
+## fast that clip plays, for clips that travel at `clips` m/s ([walk, run, sprint?]) at their
+## natural rate: x the clip, y the rate. One clip at a time, sped up or slowed to the body's speed,
+## so its planted foot stays where it is put. The clip changes where the next one would be as far
+## from its own pace as this one is (the geometric mean of the two); `animate` eases from one to
+## the other. Slower than half a walk, the walk fades into the idle.
+## (It was a blend of two clips by the speed, each at its natural rate: sound on paper, but the
+## two clips' steps are not in time with each other, and measured (tools/foot_slide.gd) the planted
+## foot went 24 % faster than the body at a walk of 1.6 m/s, 19 % faster at 3.3, 17 % slower at
+## 4.8: "the player slides, he does not walk", the owner, Nov 16.)
+const GAIT_FASTEST := 1.75
 static func gait(speed: float, clips: Array) -> Vector2:
 	var walk: float = clips[0]
 	if speed < walk * 0.5:
 		# Into the idle as it stops, the rate easing back to the idle's own.
 		var b := maxf(speed, 0.0) / (walk * 0.5)
 		return Vector2(b, lerpf(1.0, 0.5, b))
-	if speed <= walk:
-		return Vector2(1.0, speed / walk)
-	for i in range(1, clips.size()):
-		var lo: float = clips[i - 1]
-		var hi: float = clips[i]
-		if speed <= hi:
-			return Vector2(float(i) + (speed - lo) / (hi - lo), 1.0)
-	return Vector2(float(clips.size()), minf(speed / float(clips[-1]), 1.4))
+	for i in clips.size():
+		var own: float = clips[i]
+		if i + 1 == clips.size() or speed <= sqrt(own * float(clips[i + 1])):
+			return Vector2(float(i + 1), clampf(speed / own, 0.5, GAIT_FASTEST))
+	return Vector2(float(clips.size()), 1.0)
 
 
 ## Speed in m/s along the ground, crouch 0..1, aim pitch in radians, and how far the model is
@@ -526,7 +539,9 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	var lying := counter_tilt > 0.5
 	_prone_crawl(lying, speed)
 	var g := gait(0.0 if lying else speed, _gait)
-	_tree.set("parameters/move/blend_position", g.x)
+	# (From one clip to the next over a sixth of a second, not at once.)
+	_gait_x = move_toward(_gait_x, g.x, sdt * 6.0) if absf(g.x - _gait_x) < 1.5 else g.x
+	_tree.set("parameters/move/blend_position", _gait_x)
 	# Going backwards (StrafeLegs): the walk played backwards.
 	_tree.set("parameters/rate/scale", -g.y if backward and g.x > 0.5 else g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of

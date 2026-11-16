@@ -97,6 +97,30 @@ func _run() -> void:
 	_tap(NetInput.RELOAD, 3)
 	await _hold(0.9)
 	await _shot("tp_reload")
+	# From the side, as another player sees the walk and the run (the owner, Nov 16: "the player
+	# slides, he does not walk"): a camera 4.5 m to the right keeping pace, four pictures a sixth of
+	# a second apart of each, with where the body is (the feet should plant, not drift).
+	_buttons = 0
+	_move = Vector2.ZERO
+	await _hold(1.5)
+	me.global_position = home
+	var side := Camera3D.new()
+	side.fov = 40.0
+	add_child(side)
+	side.make_current()
+	for pace: Array in [["walk", NetInput.WALK], ["jog", 0], ["run", NetInput.SPRINT]]:
+		_buttons = pace[1]
+		_move = Vector2(0, -1)
+		await _hold(1.2)
+		for k in 4:
+			var right := Basis(Vector3.UP, me.yaw) * Vector3.RIGHT
+			side.global_position = me.global_position + right * 4.5 + Vector3(0, 1.0, 0)
+			side.look_at(me.global_position + Vector3(0, 0.9, 0))
+			await _shot("side_%s_%d" % [pace[0], k + 1])
+			print("REVIEW side %s %d: at %.2f m along, %.2f m/s" % [pace[0], k + 1, me.global_position.distance_to(home), Vector2(me.velocity.x, me.velocity.z).length()])
+			await _hold(0.16)
+		_move = Vector2.ZERO
+		await _hold(0.8)
 	print("REVIEW %s done" % _name)
 	get_tree().quit()
 
