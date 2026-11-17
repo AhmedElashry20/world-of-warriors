@@ -10541,3 +10541,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: `sh unreal/RulesTests/run.sh`: `247 tests, 22433 checks, 0 failed` three ways (g++, clang++, ASan +
   UBSan) and `unity build: clean` (2 new tests). Not built in Unreal itself (no engine on this Mac).
 - The phone is still unplugged: yesterday's shade change and the bays in the sun are not pictured.
+
+## 2026-11-17 — The townspeople's share of a server's tick: 3.4 -> 0.3 ms (measured on the Mac)
+
+- A phone that hosts its match runs the server too (170 ms of ticks a second, measured there yesterday). The
+  cost probe on a headless Riyadh team match on the Mac: of the range's tick, the townspeople took 3.41 ms,
+  more than the sixteen soldiers' bots (2.43) and bodies (1.35) together.
+- Cause: every step each walker asked whether the short way to the point after next was clear of buildings (to
+  cut the corner), walking that whole stretch every half metre, wherever on the street they were. The answer is
+  used only within 1.6 m of the corner: asked only there now (the same rule, `Townsfolk._walk`).
+- After: townspeople 0.27 ms a tick; the range's own tick 3.88 -> 2.04 ms a step (two runs, the machine not
+  idle: load about 10).
+- Evidence: unit `303 tests, 0 failed assertions`; city suite Riyadh `38 checks, 0 failed`, Damascus
+  `34 checks, 0 failed` (where the corner rule came from); net `102 checks, 0 failed`.
+- Not measured on the phone (unplugged): what this gives a hosted match's frame rate there.

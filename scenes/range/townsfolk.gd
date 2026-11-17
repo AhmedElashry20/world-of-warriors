@@ -170,7 +170,10 @@ func _walk(i: int, p: Dictionary, dt: float, others: PackedVector3Array) -> void
 		if p["shelter"] >= 0 and route.size() <= 2 and (p["pos"] as Vector3).distance_to(route[-1]) < 1.3:
 			# In the shelter's room, wherever the others standing in it let them get.
 			route.clear()
-		elif not last and dist < (0.5 if tight or not _shortcut_clear(p["pos"], route[1]) else 1.6):
+		elif not last and (dist < 0.5 or (dist < 1.6 and not tight and _shortcut_clear(p["pos"], route[1]))):
+			# (The same rule, asked only within reach of the corner: asked every step, the walk
+			# along the whole next stretch, every half metre of it, was most of the townspeople's
+			# cost: 3.4 ms of a server's tick for fourteen people.)
 			# (Turning early only where the short way to the next point is clear: past a building's
 			# corner it ran a metre into the building, Damascus.)
 			route.pop_front()
