@@ -173,3 +173,158 @@ Look For(double Light, const Balance& B)
 }
 
 }  // namespace Wow::NightVision
+
+
+namespace Wow::Reload
+{
+
+namespace
+{
+struct Span { Phase Which; double From; double To; };
+const Span Tactical[] = {{Phase::Tilt, 0.0, 0.12}, {Phase::Out, 0.12, 0.34}, {Phase::Fetch, 0.34, 0.56},
+	{Phase::In, 0.56, 0.76}, {Phase::Back, 0.76, 1.0}};
+const Span Empty[] = {{Phase::Tilt, 0.0, 0.09}, {Phase::Out, 0.09, 0.24}, {Phase::Fetch, 0.24, 0.42},
+	{Phase::In, 0.42, 0.6}, {Phase::Reach, 0.6, 0.7}, {Phase::Pull, 0.7, 0.8}, {Phase::Release, 0.8, 0.86},
+	{Phase::Back, 0.86, 1.0}};
+
+double Smooth(double X)
+{
+	X = Math::Clamp(X, 0.0, 1.0);
+	return X * X * (3.0 - 2.0 * X);
+}
+
+double& Weight(Pose& P, int Which)
+{
+	switch (Which)
+	{
+		case 0: return P.HandFore;
+		case 1: return P.HandMag;
+		case 2: return P.HandPouch;
+		default: return P.HandHandle;
+	}
+}
+
+// The hand from spot A to spot B by K (0 fore, 1 mag, 2 pouch, 3 handle).
+void Hand(Pose& P, int A, int B, double K)
+{
+	P.HandFore = P.HandMag = P.HandPouch = P.HandHandle = 0.0;
+	Weight(P, A) += 1.0 - K;
+	Weight(P, B) += K;
+}
+}  // namespace
+
+PhaseAt At(double T, bool bEmpty)
+{
+	PhaseAt Out;
+	if (!(T >= 0.0) || T > 1.0)
+	{
+		return Out;
+	}
+	const Span* List = bEmpty ? Empty : Tactical;
+	const int Count = bEmpty ? 8 : 5;
+	for (int I = 0; I < Count; ++I)
+	{
+		if (T <= List[I].To)
+		{
+			Out.Which = List[I].Which;
+			Out.Through = Math::Clamp((T - List[I].From) / std::max(List[I].To - List[I].From, 0.001), 0.0, 1.0);
+			return Out;
+		}
+	}
+	return Out;
+}
+
+Pose PoseAt(double T, bool bEmpty)
+{
+	Pose P;
+	const PhaseAt Ph = At(T, bEmpty);
+	if (Ph.Which == Phase::None)
+	{
+		return P;
+	}
+	const double K = Smooth(Ph.Through);
+	P.Tilt = Ph.Which == Phase::Tilt ? K : (Ph.Which == Phase::Back ? 1.0 - K : 1.0);
+	switch (Ph.Which)
+	{
+		case Phase::Tilt:
+			Hand(P, 0, 1, bEmpty ? K : K * 0.5);
+			break;
+		case Phase::Out:
+			if (bEmpty)
+			{
+				Hand(P, 1, 2, K);
+				P.MagDrop = MagFall * K * K;
+				P.bMagShown = K < 0.85;
+			}
+			else
+			{
+				Hand(P, 0, 1, 0.5 + 0.5 * std::min(K * 2.0, 1.0));
+				P.MagDrop = MagDown * K;
+			}
+			break;
+		case Phase::Fetch:
+			P.bMagWithHand = true;
+			P.MagDrop = MagDown;
+			if (bEmpty)
+			{
+				Hand(P, 2, 1, K);
+			}
+			else
+			{
+				Hand(P, 1, 2, 1.0 - std::fabs(K - 0.5) * 2.0);
+			}
+			break;
+		case Phase::In:
+			Hand(P, 1, 0, 0.0);
+			P.MagDrop = MagDown * (1.0 - K);
+			break;
+		case Phase::Reach:
+			Hand(P, 1, 3, K);
+			break;
+		case Phase::Pull:
+			Hand(P, 3, 0, 0.0);
+			P.Handle = K;
+			break;
+		case Phase::Release:
+			Hand(P, 3, 0, 0.0);
+			P.Handle = 1.0 - K;
+			break;
+		case Phase::Back:
+			Hand(P, bEmpty ? 3 : 1, 0, K);
+			break;
+		case Phase::None:
+			break;
+	}
+	return P;
+}
+
+int SoundsBetween(double From, double To, bool bEmpty)
+{
+	struct Cue { int Sound; double At; };
+	static const Cue TacticalCues[] = {{SoundMagOut, 0.2}, {SoundMagIn, 0.72}};
+	static const Cue EmptyCues[] = {{SoundMagOut, 0.14}, {SoundMagIn, 0.57}, {SoundBolt, 0.82}};
+	const Cue* List = bEmpty ? EmptyCues : TacticalCues;
+	const int Count = bEmpty ? 3 : 2;
+	int Out = 0;
+	for (int I = 0; I < Count; ++I)
+	{
+		if (List[I].At > From && List[I].At <= To)
+		{
+			Out |= List[I].Sound;
+		}
+	}
+	return Out;
+}
+
+}  // namespace Wow::Reload
+
+namespace Wow::Jump
+{
+
+double TuckAt(double Vy)
+{
+	const double X = Math::Clamp((std::fabs(Vy) - 0.8) / (LongAt - 0.8), 0.0, 1.0);
+	return Tuck * Math::Lerp(1.0, 0.2, X * X * (3.0 - 2.0 * X));
+}
+
+}  // namespace Wow::Jump

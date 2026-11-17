@@ -4,6 +4,9 @@
 #include "harness.h"
 
 #include <cmath>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <limits>
 
 using namespace Wow;
@@ -316,4 +319,45 @@ TEST(view_hold_breath)
 	int HipState = -1;
 	Most(Hip, HipIn, 2.0, &HipState);
 	Check(HipState == 0, "at the hip the key holds nothing");
+}
+
+
+// The reload's steps against the Godot game's own (data/reload_poses.tsv, tools/reload_fixture.gd).
+TEST(view_reload_poses_match_the_godot_game)
+{
+	std::ifstream F(std::string(__FILE__).substr(0, std::string(__FILE__).find_last_of('/') + 1) + "data/reload_poses.tsv");
+	Check(F.good(), "the reload fixture is there");
+	std::string Line;
+	int Rows = 0;
+	int Bad = 0;
+	while (std::getline(F, Line))
+	{
+		if (Line.empty() || Line[0] == '#')
+		{
+			continue;
+		}
+		std::istringstream S(Line);
+		int Empty = 0, Shown = 0, With = 0, Sounds = 0;
+		double T = 0, Tilt = 0, Fore = 0, Mag = 0, Pouch = 0, Handle = 0, Drop = 0, Pull = 0, Tuck = 0;
+		S >> Empty >> T >> Tilt >> Fore >> Mag >> Pouch >> Handle >> Drop >> Shown >> With >> Pull >> Sounds >> Tuck;
+		const Reload::Pose P = Reload::PoseAt(T, Empty == 1);
+		const bool bSame = std::fabs(P.Tilt - Tilt) < 1e-4 && std::fabs(P.HandFore - Fore) < 1e-4 && std::fabs(P.HandMag - Mag) < 1e-4
+			&& std::fabs(P.HandPouch - Pouch) < 1e-4 && std::fabs(P.HandHandle - Handle) < 1e-4 && std::fabs(P.MagDrop - Drop) < 1e-4
+			&& P.bMagShown == (Shown == 1) && P.bMagWithHand == (With == 1) && std::fabs(P.Handle - Pull) < 1e-4
+			&& Reload::SoundsBetween(T - 0.025, T, Empty == 1) == Sounds
+			&& std::fabs(Jump::TuckAt(T * 14.0 - 7.0) - Tuck) < 1e-4;
+		Bad += bSame ? 0 : 1;
+		++Rows;
+	}
+	Check(Rows == 82, "82 moments of the two reloads read");
+	Check(Bad == 0, "every pose, sound and jump tuck as the Godot game's");
+}
+
+TEST(view_reload_tells_its_story)
+{
+	Check(Reload::PoseAt(-1.0, false).HandFore == 1.0 && Reload::PoseAt(-1.0, false).Tilt == 0.0, "no reload: the hand on the handguard, no cant");
+	Check(Reload::At(0.5, false).Which == Reload::Phase::Fetch && Reload::At(0.75, true).Which == Reload::Phase::Pull, "half way a tactical reload fetches; an empty one pulls the handle near its end");
+	Check(Reload::PoseAt(0.2, true).MagDrop > Reload::MagDown, "an empty reload lets the spent magazine fall away");
+	Check(Reload::SoundsBetween(0.0, 1.0, true) == 7 && Reload::SoundsBetween(0.0, 1.0, false) == 3, "an empty reload sounds the bolt too");
+	Check(Jump::TuckAt(0.0) == Jump::Tuck && Jump::TuckAt(6.0) < Jump::Tuck * 0.3, "knees up over the top of a jump, legs long at speed");
 }

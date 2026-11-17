@@ -10530,3 +10530,14 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   and a jog, 3 % faster. Yesterday this was said from reading the code only; now measured. Nothing changed.
 - Sideways the legs turn to the way gone and play the forward clips (measured before); the turn itself is not
   measured.
+
+## 2026-11-17 — Unreal rules: the reload's steps and the jump's tuck (ported with their tests)
+
+- `Wow::Reload` (WowView.h/.cpp): the phases of the tactical and the empty reload, the pose at any moment (the
+  cant, where the left hand is, the magazine's drop, the charging handle) and the sounds' moments: the Godot
+  game's `ReloadAnim`, with yesterday's cant. `Wow::Jump::TuckAt`: `NetPlayer.jump_tuck`.
+- `tools/reload_fixture.gd` writes 82 moments of the two reloads (poses, sounds, the jump's tuck) from the Godot
+  game to `unreal/RulesTests/data/reload_poses.tsv`; the Unreal test checks every one against it.
+- Evidence: `sh unreal/RulesTests/run.sh`: `247 tests, 22433 checks, 0 failed` three ways (g++, clang++, ASan +
+  UBSan) and `unity build: clean` (2 new tests). Not built in Unreal itself (no engine on this Mac).
+- The phone is still unplugged: yesterday's shade change and the bays in the sun are not pictured.

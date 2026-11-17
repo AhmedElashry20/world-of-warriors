@@ -100,6 +100,62 @@ private:
 
 }  // namespace Wow::View
 
+// How a magazine reload looks, step by step, from how far into it the weapon is (0 .. 1 of its
+// reload time). Seen only: the rules (WeaponSim) decide when the rounds go in. The Godot game's
+// ReloadAnim, checked against its answers (RulesTests/data/reload_poses.tsv).
+// Tactical (rounds left): cant, magazine out in the hand, stowed and a full one fetched, in, back.
+// Empty: the same quicker, the spent magazine let fall, then the charging handle pulled and let go.
+namespace Wow::Reload
+{
+
+constexpr double MagDown = 0.16;      // metres the magazine comes down out of the magwell
+constexpr double MagFall = 0.9;       // metres a spent one falls before it is out of sight
+constexpr double TiltRoll = -0.62;    // radians: the magwell turned up towards the eye
+constexpr double TiltPitch = 0.18;    // radians: the muzzle a little up
+constexpr double HandleTravel = 0.07; // metres
+
+enum class Phase { None, Tilt, Out, Fetch, In, Reach, Pull, Release, Back };
+
+struct PhaseAt
+{
+	Phase Which = Phase::None;
+	double Through = 0.0;  // 0 .. 1
+};
+PhaseAt At(double T, bool bEmpty);
+
+// Where the left hand is, as weights summing to 1.
+struct Pose
+{
+	double Tilt = 0.0;        // 0 .. 1 of the cant
+	double HandFore = 1.0;    // on the handguard
+	double HandMag = 0.0;     // under the magazine
+	double HandPouch = 0.0;   // at the pouch
+	double HandHandle = 0.0;  // on the charging handle
+	double MagDrop = 0.0;     // metres down from seated
+	bool bMagShown = true;
+	bool bMagWithHand = false;  // in the hand, away from the magwell
+	double Handle = 0.0;      // the charging handle's pull, 0 .. 1
+};
+Pose PoseAt(double T, bool bEmpty);
+
+// The sounds whose moment falls in (From, To]: bit 1 the magazine leaving, 2 the new one seating,
+// 4 the bolt running home.
+constexpr int SoundMagOut = 1;
+constexpr int SoundMagIn = 2;
+constexpr int SoundBolt = 4;
+int SoundsBetween(double From, double To, bool bEmpty);
+
+}  // namespace Wow::Reload
+
+// A jump seen from outside: how far the knees are drawn up (a share of the crouch) moving at Vy
+// m/s up: most over the top, a fifth of that leaving the ground or falling fast (NetPlayer.jump_tuck).
+namespace Wow::Jump
+{
+constexpr double Tuck = 0.5;
+constexpr double LongAt = 4.5;
+double TuckAt(double Vy);
+}  // namespace Wow::Jump
+
 namespace Wow::NightVision
 {
 
