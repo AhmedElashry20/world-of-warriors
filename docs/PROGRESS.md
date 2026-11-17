@@ -10565,3 +10565,12 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `304 tests, 0 failed assertions` (1 new: the puff starts unseen, shows, swells, is gone).
   **Not seen on the phone** (unplugged): whether it is grey there, and whether it hides the sight's picture, are
   to be judged from the first pictures; if it is wrong it goes off again before the owner's build.
+
+## 2026-11-17 — Every suite run after two days of look and feel changes
+
+- On a calm machine, at `7b9a8e9`: unit `304 tests, 0 failed assertions`; net `102 checks, 0 failed`; bad line
+  `29 checks, 0 failed`; match `36 checks, 0 failed`; operations `61 checks, 0 failed`; bots `28 checks, 0 failed`;
+  story `24 checks, 0 failed`; cities, all sixteen `490 checks, 0 failed`; Unreal rules `247 tests, 22433 checks,
+  0 failed` (run at `4b2996f`, nothing of theirs changed since).
+- The phone has not been on USB since yesterday evening: the puffs, the shade and the hosted match's frame rate
+  wait for it.
