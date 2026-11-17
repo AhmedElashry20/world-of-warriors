@@ -10512,3 +10512,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   their lanes. `baghdad4/bay_0.png`: a bay from under and in front, in the lane's shade: the slatted apron, the
   lights over it (cut by the picture's top), the brackets under. Drawn as meant; dark in the shade.
 - Evidence: city suite on Baghdad `33 checks, 0 failed`.
+
+## 2026-11-17 — The shade's fill on phones a little stronger (not pictured: the phone is unplugged)
+
+- `TimeOfDay.SHADE_ENERGY` 0.8 -> 1.0: in yesterday's phone pictures a brick lane (Baghdad, `baghdad4/bay_0.png`)
+  and a mud wall out of the sun (Riyadh, `riyadh2/street_dense_0.png`) were still near black, the bays and doors
+  in them lost; the white walls in shade were right.
+- Evidence: unit `303 tests, 0 failed assertions`. **Not seen**: the phone was not connected (no device in
+  `adb devices`); Baghdad and Tripoli are to be pictured with it as soon as it is, and the value judged then
+  (white walls in shade may now be too light).
+- The Mac's load average was over 400 for a while this morning (the suites gave no result then); run again calm.

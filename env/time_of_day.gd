@@ -57,7 +57,9 @@ const PRESETS := {
 ## The shade's fill on phones: how strong (against the sun's 1.5: the shade about a third as
 ## bright as the sunlit wall beside it, as a street at noon is), and its colour for a preset: half
 ## the haze's (the lit ground's light thrown back), half the open sky's blue.
-const SHADE_ENERGY := 0.8
+## (0.8 until Nov 17: on the phone a brick lane or a mud wall out of the sun was still near black,
+## the bays and doors in it lost; white walls in shade were right.)
+const SHADE_ENERGY := 1.0
 const SHADE_SKY := Color(0.56, 0.63, 0.76)
 
 
