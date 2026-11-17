@@ -10555,3 +10555,13 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `303 tests, 0 failed assertions`; city suite Riyadh `38 checks, 0 failed`, Damascus
   `34 checks, 0 failed` (where the corner rule came from); net `102 checks, 0 failed`.
 - Not measured on the phone (unplugged): what this gives a hosted match's frame rate there.
+
+## 2026-11-17 — A muzzle smoke for phones made another way (written and unit-tested; not seen yet)
+
+- The particles' smoke is black on the owner's phone lit or unlit, on or off the weapon's layer: what is left is
+  the particles' own colours. So phones get the smoke without them: one plain puff a shot (four at most), each a
+  quad with its own material, its grey and its fade set on the material; it drifts on and up from the muzzle,
+  swells and is gone in 0.9 s (`Viewmodel._muzzle_puff`, `puff_look`). `--wow-puffs` tries it on any machine.
+- Evidence: unit `304 tests, 0 failed assertions` (1 new: the puff starts unseen, shows, swells, is gone).
+  **Not seen on the phone** (unplugged): whether it is grey there, and whether it hides the sight's picture, are
+  to be judged from the first pictures; if it is wrong it goes off again before the owner's build.

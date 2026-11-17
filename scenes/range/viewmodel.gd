@@ -735,6 +735,7 @@ func fire(data: WeaponData, ads: float) -> void:
 	_drift_pos_vel += Vector3(randf_range(-0.03, 0.03), randf_range(0.0, 0.02), 0.0) * k
 	_flash_t = 0.05
 	_smoke_t = SMOKE_AFTER
+	_muzzle_puff()
 	_flash.rotation.z = randf() * TAU
 	# Smaller through the sight, so the flash does not hide the target.
 	_flash.scale = Vector3.ONE * randf_range(0.8, 1.25) * lerpf(1.0, 0.45, ads)
@@ -1028,6 +1029,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		# over the lower half of the sight's picture when aimed. Unlit, it is black still: why is
 		# not known. Seen gone with it off, on the owner's phone.)
 		_smoke.emitting = _smoke_t > 0.0 and not OS.has_feature("mobile")
+	_step_puffs(dt)
 	if _flash.visible != _lit_on:
 		_lit_on = _flash.visible
 		if _lit.is_empty():
@@ -1607,6 +1609,78 @@ const FLAME_WIDTH := 0.2
 const SMOKE_AFTER := 0.18
 var _smoke: CPUParticles3D
 var _smoke_t := 0.0
+
+
+## Phones: the muzzle's smoke as a few plain puffs, each a quad with its own material whose
+## colour and fade are set on the material (the particles' own colours are what came out black
+## there, by every sign: unlit and off the weapon's layer they were black still). One puff a shot,
+## PUFFS at most in the air: it drifts on and up from the muzzle, grows and fades over PUFF_LIFE.
+## `--wow-puffs` tries them on any machine.
+const PUFFS := 4
+const PUFF_LIFE := 0.9
+const PUFF_ALPHA := 0.2
+var _puffs: Array = []
+var _puff_next := 0
+
+
+func _puffs_on() -> bool:
+	# (The autoload looked up, not named: tests compile this script before the autoloads exist.)
+	var state: Node = get_tree().root.get_node_or_null("GameState") if is_inside_tree() else null
+	return OS.has_feature("mobile") or (state != null and (state.get("cli") as Dictionary).has("puffs"))
+
+
+## How big (metres across) and how faint (0 .. 1 of PUFF_ALPHA) a puff is at `age` seconds:
+## it swells from a hand's width and is gone by PUFF_LIFE.
+static func puff_look(age: float) -> Vector2:
+	var k := clampf(age / PUFF_LIFE, 0.0, 1.0)
+	return Vector2(lerpf(0.05, 0.22, sqrt(k)), (1.0 - k) * (1.0 - k) * smoothstep(0.0, 0.08, k))
+
+
+func _muzzle_puff() -> void:
+	if not _puffs_on() or not is_inside_tree():
+		return
+	if _puffs.is_empty():
+		for i in PUFFS:
+			var m := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2.ONE
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mat.albedo_texture = WarDressing._soft_texture()
+			mat.albedo_color = Color(0.72, 0.71, 0.69, 0.0)
+			q.material = mat
+			m.mesh = q
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.top_level = true
+			m.visible = false
+			add_child(m)
+			_puffs.append({"node": m, "mat": mat, "age": PUFF_LIFE, "vel": Vector3.ZERO})
+	var p: Dictionary = _puffs[_puff_next]
+	_puff_next = (_puff_next + 1) % PUFFS
+	var out := _root.global_transform
+	p["age"] = 0.0
+	# On along the barrel a little, and up: the next shot's puff starts clear of it.
+	p["vel"] = out.basis * Vector3(randf_range(-0.05, 0.05), 0.18, -0.35)
+	(p["node"] as MeshInstance3D).global_position = out * (_muzzle + Vector3(0, 0, -0.05))
+	(p["node"] as MeshInstance3D).visible = true
+
+
+func _step_puffs(dt: float) -> void:
+	for p: Dictionary in _puffs:
+		if p["age"] >= PUFF_LIFE:
+			continue
+		p["age"] += dt
+		var m: MeshInstance3D = p["node"]
+		if p["age"] >= PUFF_LIFE:
+			m.visible = false
+			continue
+		var look := puff_look(p["age"])
+		p["vel"] = (p["vel"] as Vector3) * exp(-2.5 * dt)
+		m.global_position += (p["vel"] as Vector3) * dt
+		m.scale = Vector3.ONE * look.x
+		(p["mat"] as StandardMaterial3D).albedo_color.a = PUFF_ALPHA * look.y
 
 
 ## A flame thrown forward: bright and narrow at the muzzle (the texture's bottom), flaring and

@@ -91,3 +91,14 @@ func test_jump_tuck_by_the_jumps_moment() -> void:
 	check(is_equal_approx(top, NetPlayer.JUMP_TUCK), "over the top: the knees drawn up most (%.2f)" % top)
 	check(NetPlayer.jump_tuck(5.0) < top * 0.3 and NetPlayer.jump_tuck(-6.0) < top * 0.3, "leaving the ground and falling fast: the legs long (%.2f, %.2f)" % [NetPlayer.jump_tuck(5.0), NetPlayer.jump_tuck(-6.0)])
 	check(NetPlayer.jump_tuck(2.0) < top and NetPlayer.jump_tuck(2.0) > NetPlayer.jump_tuck(4.0), "and in between, between")
+
+
+## The muzzle's puff on phones: starts unseen and small, shows, swells and is gone by its life's end.
+func test_muzzle_puff_swells_and_fades() -> void:
+	var born := Viewmodel.puff_look(0.0)
+	var young := Viewmodel.puff_look(0.12)
+	var old := Viewmodel.puff_look(Viewmodel.PUFF_LIFE * 0.8)
+	var gone := Viewmodel.puff_look(Viewmodel.PUFF_LIFE)
+	check(born.y == 0.0 and young.y > 0.5, "unseen at the muzzle, shown a moment after (%.2f, %.2f)" % [born.y, young.y])
+	check(old.x > young.x * 1.5 and old.y < young.y * 0.2, "it swells and thins (%.2f m, %.2f)" % [old.x, old.y])
+	check(gone.y == 0.0, "gone by the end of its life")
