@@ -10522,3 +10522,11 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `adb devices`); Baghdad and Tripoli are to be pictured with it as soon as it is, and the value judged then
   (white walls in shade may now be too light).
 - The Mac's load average was over 400 for a while this morning (the suites gave no result then); run again calm.
+
+## 2026-11-17 — Stepping backwards: the feet measured
+
+- `tools/foot_slide.gd -- backward` (the legs' clip played backwards, as `NetPlayer` sets it): the planted foot
+  travels under the body at 0.99 m/s for 1.0, 1.37 for 1.38, 1.99 for 2.0, 3.10 for 3.0: within 1 % at a walk
+  and a jog, 3 % faster. Yesterday this was said from reading the code only; now measured. Nothing changed.
+- Sideways the legs turn to the way gone and play the forward clips (measured before); the turn itself is not
+  measured.

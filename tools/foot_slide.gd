@@ -12,6 +12,9 @@ func _run() -> void:
 	# "civilian" (and "woman"): a townsperson, walking and fleeing, instead of the soldier.
 	var civilian := OS.get_cmdline_user_args().has("civilian")
 	var crouched := OS.get_cmdline_user_args().has("crouch")
+	# "backward": the legs' clip played backwards, as a soldier stepping back (the planted foot
+	# then travels forward under the body).
+	var backward := OS.get_cmdline_user_args().has("backward")
 	if civilian:
 		var woman := OS.get_cmdline_user_args().has("woman")
 		s.avatar_name = "female_adult_01" if woman else "male_adult_02"
@@ -29,7 +32,7 @@ func _run() -> void:
 	print("FOOT bones ", feet, " of ", skel.get_bone_count())
 	if civilian:
 		print("FOOT civilian clips: walk %.2f, run %.2f" % [s._walk_speed, s._run_speed])
-	for speed: float in ([1.0, 1.2, 1.4, 3.4, 3.6] if civilian else ([1.0, 1.5, 1.9, 2.2] if crouched else [1.38, 1.6, 3.27, 3.8, 4.82, 5.6])):
+	for speed: float in ([1.0, 1.2, 1.4, 3.4, 3.6] if civilian else ([1.0, 1.5, 1.9, 2.2] if crouched else ([1.0, 1.38, 2.0, 3.0] if backward else [1.38, 1.6, 3.27, 3.8, 4.82, 5.6]))):
 		var dt := 1.0 / 60.0
 		var last := [Vector3.ZERO, Vector3.ZERO]
 		var stance_v := 0.0
@@ -41,6 +44,7 @@ func _run() -> void:
 			if civilian:
 				s.act(speed, "move")
 			else:
+				s.backward = backward
 				s.animate(speed, 1.0 if crouched else 0.0, 0.0, 0.0, 0.0)
 			s.step_animation(dt)
 			await process_frame
@@ -59,7 +63,7 @@ func _run() -> void:
 			for k in 2:
 				var p: Vector3 = smp[k]
 				var q: Vector3 = smp[k + 2]
-				var v := (p.z - q.z) / dt
+				var v := (p.z - q.z) / dt * (-1.0 if backward else 1.0)
 				if p.y < lowest + 0.015 and v > 0.0:
 					back.append(v)
 		back.sort()
