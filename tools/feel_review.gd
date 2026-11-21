@@ -14,6 +14,8 @@ var _buttons := 0
 var _move := Vector2.ZERO
 var _pulse := 0
 var _pulse_left := 0
+## The owner's phone's screen (TECNO KJ6), for the headless measurements.
+const PHONE := Vector2i(2460, 1080)
 ## Only the first person's (a third part "fp" in the argument).
 var _first_only := false
 
@@ -25,6 +27,9 @@ func _ready() -> void:
 		_name = arg[1]
 	_first_only = arg.size() > 2 and arg[2] == "fp"
 	DirAccess.make_dir_recursive_absolute(_dir)
+	# Headless the window is square whatever --resolution says: the phone's screen set here.
+	if DisplayServer.get_name() == "headless":
+		get_window().size = PHONE
 	_run.call_deferred()
 
 
@@ -180,6 +185,8 @@ func _shot(what: String) -> void:
 		await get_tree().process_frame
 		if what.begins_with("fp_"):
 			_footprint(what)
+		elif what.begins_with("tp_"):
+			_body_on_screen(what)
 		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("review_%s_%s.png" % [_name, what]))
@@ -245,3 +252,38 @@ func _footprint(what: String) -> void:
 	print("FOOTPRINT %s: %d points, %.0f%% on the screen, %.0f%% above the bar; box x %.2f..%.2f, y %.2f..%.2f; hands%s"
 			% [what, pts.size(), 100.0 * seen / maxf(pts.size(), 1.0), 100.0 * above / maxf(pts.size(), 1.0),
 			box.position.x, box.end.x, box.position.y, box.end.y, hands])
+
+
+## Third person headless: where the soldier falls on the screen (his bones: the box they take, the
+## share above the weapon bar's band, the head and the feet).
+func _body_on_screen(what: String) -> void:
+	var me: NetPlayer = get_tree().current_scene.local_player
+	var cam := me.camera
+	var size := get_viewport().get_visible_rect().size
+	var body: Node3D = me.get("_soldier")
+	if body == null or body.get("nimr") == null:
+		print("BODY %s: no soldier" % what)
+		return
+	var sk: Skeleton3D = (body.get("nimr") as Node3D).find_children("*", "Skeleton3D", true, false)[0]
+	var box := Rect2()
+	var above := 0
+	var on := 0
+	for b in sk.get_bone_count():
+		var at := sk.global_transform * sk.get_bone_global_pose(b).origin
+		if cam.is_position_behind(at):
+			continue
+		var p := cam.unproject_position(at) / size
+		box = Rect2(p, Vector2.ZERO) if on == 0 else box.expand(p)
+		on += 1
+		if p.y < 1.0 - BAR and p.y >= 0.0 and p.x >= 0.0 and p.x <= 1.0:
+			above += 1
+	var spot := func(bone: String) -> String:
+		var i := sk.find_bone(bone)
+		if i < 0:
+			return "?"
+		var p2 := cam.unproject_position(sk.global_transform * sk.get_bone_global_pose(i).origin) / size
+		return "(%.2f, %.2f)" % [p2.x, p2.y]
+	print("BODY %s: %d bones, %.0f%% on the screen above the bar; box x %.2f..%.2f, y %.2f..%.2f; head %s, feet %s %s; camera %.2f m from the eyes"
+			% [what, sk.get_bone_count(), 100.0 * above / maxf(sk.get_bone_count(), 1.0), box.position.x, box.end.x,
+			box.position.y, box.end.y, spot.call("CC_Base_Head"), spot.call("CC_Base_L_Foot"), spot.call("CC_Base_R_Foot"),
+			cam.global_position.distance_to(me.global_position + Vector3.UP * me.eye_height())])

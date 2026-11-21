@@ -10617,3 +10617,11 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   done with the phone's pictures**, not blind.
 - Evidence: unit `305 tests, 0 failed assertions`.
 - **Not seen** on the phone (unplugged): the sprint's new pose is measured, not pictured.
+- Note: headless the window is square (1280 x 1280) whatever `--resolution` says; the tool now sets the phone's
+  screen itself (1639 x 720 seen, the same 2.28 shape). The first person's heights above do not change with
+  the shape (the weapon is drawn at a fixed upright view, `viewmodel_squeeze`); measured again at the phone's
+  shape: sprinting 76 to 80 % on the screen, 59 to 62 % above the band.
+- Third person at the phone's shape (`BODY` lines): standing, head at 0.57 and feet at 0.93 of the screen's
+  height (the phone's picture: about the same); running, jumping, crouched, prone and reloading all within the
+  screen, the feet in the weapon bar's band standing (as PUBG's weapon slots over the legs). Aimed, the camera
+  goes to the eyes (first person), as before.
