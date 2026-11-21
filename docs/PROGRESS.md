@@ -10684,3 +10684,6 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   build above draws them).
 - **Not seen**: to picture `mosque` and `street_0_*` in Riyadh, Cairo and Damascus when the phone is back
   (Damascus's striped walls now carry the windows over their bands).
+- After today's steps (at `978f286`): net `102 checks, 0 failed` twice in a row; a run before them, the
+  machine's load at 28, failed 4 timing checks (the rewind, the passenger, getting out), as this morning. The
+  net suite's timing checks fail under load: a known weakness of the suite, to be made steadier.
