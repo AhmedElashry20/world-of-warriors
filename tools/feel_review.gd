@@ -16,6 +16,11 @@ var _pulse := 0
 var _pulse_left := 0
 ## The owner's phone's screen (TECNO KJ6), for the headless measurements.
 const PHONE := Vector2i(2460, 1080)
+## The arms' hand bones as drawn (read on the skeleton's update, after the IK), for _footprint.
+var _arms_seen := {}
+## The left hand's joints as drawn (palm, fingers, thumb), world.
+var _left_fingers := []
+var _left_names: PackedStringArray = []
 ## Only the first person's (a third part "fp" in the argument).
 var _first_only := false
 
@@ -183,6 +188,22 @@ func _shot(what: String) -> void:
 	# Headless (no picture to take): where the weapon in the hands falls on the phone's screen.
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
+		# The arms' bones read as drawn: after the IK has put the hands on the weapon.
+		var me: NetPlayer = get_tree().current_scene.local_player
+		var arms: Skeleton3D = me.viewmodel.get("_skel") if me and me.viewmodel else null
+		if what.begins_with("fp_") and arms:
+			await arms.skeleton_updated
+			_arms_seen = {}
+			_left_fingers = []
+			_left_names = []
+			for b in arms.get_bone_count():
+				var bn := arms.get_bone_name(b)
+				var at := arms.global_transform * arms.get_bone_global_pose(b).origin
+				if bn.begins_with("hand.") or bn.begins_with("elbow.") or bn.begins_with("arm."):
+					_arms_seen[bn] = at
+				if ".L_" in bn and (bn.begins_with("point") or bn.begins_with("middle") or bn.begins_with("ring") or bn.begins_with("pink") or bn.begins_with("thumb") or bn.begins_with("hand.")):
+					_left_fingers.append(at)
+					_left_names.append(bn)
 		if what.begins_with("fp_"):
 			_footprint(what)
 		elif what.begins_with("tp_"):
@@ -235,6 +256,68 @@ func _footprint(what: String) -> void:
 				hands += " %s (%.2f, %.2f)" % [sk.get_bone_name(b), s2.x, s2.y]
 	# The weapon's own spots: the left hand's target, the muzzle, the foregrip, the grip, the sight
 	# at the hip (nodes, or points in the view's frame).
+	for bone: String in _arms_seen:
+		var v5: Vector3 = cam.global_transform.affine_inverse() * (_arms_seen[bone] as Vector3)
+		if bone.begins_with("elbow.") or bone.begins_with("arm."):
+			hands += " %s in view (%.2f, %.2f, %.2f)" % [bone, v5.x, v5.y, -v5.z]
+			if bone.begins_with("elbow.") and v5.z < -0.03:
+				var s6 := cam.unproject_position(_arms_seen[bone]) / size
+				hands += " on the screen at (%.2f, %.2f)" % [s6.x, s6.y]
+			continue
+		var s5 := cam.unproject_position(_arms_seen[bone]) / size
+		hands += " drawn %s (%.2f, %.2f)" % [bone, s5.x, s5.y]
+	var lt: Node3D = me.viewmodel.get("_left_target")
+	if lt and _arms_seen.has("hand.L_04"):
+		hands += " left hand %.3f m from its target" % lt.global_position.distance_to(_arms_seen["hand.L_04"])
+		var fv2: Variant = me.viewmodel.get("_fore")
+		if fv2 is Vector3:
+			hands += ", target %.3f m from its place on the weapon" % lt.position.distance_to(fv2)
+	# The left hand round the handguard: each joint's distance from the barrel's line (weapon's
+	# frame), against the handguard's own radius there (its points within 6 cm of the hand along
+	# the weapon, the foregrip's below left out).
+	var mz: Variant = me.viewmodel.get("_muzzle")
+	if mz is Vector3 and not _left_fingers.is_empty() and what == "fp_hold":
+		var inv := me.viewmodel.global_transform.affine_inverse()
+		var axis := Vector2((mz as Vector3).x, (mz as Vector3).y)
+		var zs: Array[float] = []
+		var radii: Array[float] = []
+		for f: Vector3 in _left_fingers:
+			var l := inv * f
+			zs.append(l.z)
+			radii.append(Vector2(l.x, l.y).distance_to(axis))
+		var z0: float = zs.min() - 0.06
+		var z1: float = zs.max() + 0.06
+		var guard := 0.0
+		var section := AABB()
+		var sfirst := true
+		for mi: MeshInstance3D in me.viewmodel.find_children("*", "MeshInstance3D", true, false):
+			if not mi.is_visible_in_tree() or mi.mesh == null or mi.skin != null:
+				continue
+			var xf := inv * mi.global_transform
+			for k in mi.mesh.get_surface_count():
+				for v: Vector3 in mi.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+					var l2 := xf * v
+					if l2.z > z0 and l2.z < z1 and l2.y > axis.y - 0.045:
+						guard = maxf(guard, Vector2(l2.x, l2.y).distance_to(axis))
+					if l2.z > zs.min() - 0.01 and l2.z < zs.max() + 0.01:
+						var rel := l2 - Vector3(axis.x, axis.y, 0.0)
+						section = AABB(rel, Vector3.ZERO) if sfirst else section.expand(rel)
+						sfirst = false
+		# Inside: a joint's middle within a finger's half thickness (8 mm) of the weapon's cross
+		# section where the hand is.
+		var inside := ""
+		var count := 0
+		var thick := section.grow(0.008)
+		for i in radii.size():
+			var l3 := inv * (_left_fingers[i] as Vector3) - Vector3(axis.x, axis.y, 0.0)
+			if l3.x > thick.position.x and l3.x < thick.end.x and l3.y > thick.position.y and l3.y < thick.end.y:
+				count += 1
+				inside += " %s (%.3f, %.3f)" % [_left_names[i], l3.x, l3.y]
+		print("GRIP %s: %d of %d joints inside the handguard%s" % [what, count, radii.size(), (":" + inside) if count > 0 else ""])
+		print("GRIP %s: the weapon across where the hand is (from the barrel's line): x %.3f..%.3f, y %.3f..%.3f"
+				% [what, section.position.x, section.end.x, section.position.y, section.end.y])
+		print("GRIP %s: the handguard's radius %.3f m; the left hand's %d joints %.3f..%.3f m from the barrel's line, %.3f..%.3f along"
+				% [what, guard, radii.size(), radii.min(), radii.max(), zs.min(), zs.max()])
 	for t: String in ["_left_target", "_muzzle", "_fore", "_grip", "_hip_sight"]:
 		var v: Variant = me.viewmodel.get(t)
 		var at := Vector3.INF
@@ -249,6 +332,17 @@ func _footprint(what: String) -> void:
 		else:
 			var s4 := cam.unproject_position(at) / size
 			hands += " %s (%.2f, %.2f)" % [t.trim_prefix("_"), s4.x, s4.y]
+	# The foregrip in the camera's frame (metres: right, up, ahead), and how high on the screen
+	# points 4, 8 and 12 cm above it fall (where a hand there would show).
+	var fv: Variant = me.viewmodel.get("_fore")
+	if fv is Vector3:
+		var f3: Vector3 = me.viewmodel.global_transform * (fv as Vector3)
+		var local := cam.global_transform.affine_inverse() * f3
+		hands += " fore in view (%.3f, %.3f, %.3f)" % [local.x, local.y, -local.z]
+		hands += " [weapon's frame: fore %s, muzzle %s, grip %s]" % [fv, me.viewmodel.get("_muzzle"), me.viewmodel.get("_grip")]
+		for up: float in [0.04, 0.08, 0.12]:
+			var u3: Vector3 = me.viewmodel.global_transform * ((fv as Vector3) + Vector3.UP * up)
+			hands += " +%d cm y %.2f" % [roundi(up * 100.0), (cam.unproject_position(u3) / size).y]
 	print("FOOTPRINT %s: %d points, %.0f%% on the screen, %.0f%% above the bar; box x %.2f..%.2f, y %.2f..%.2f; hands%s"
 			% [what, pts.size(), 100.0 * seen / maxf(pts.size(), 1.0), 100.0 * above / maxf(pts.size(), 1.0),
 			box.position.x, box.end.x, box.position.y, box.end.y, hands])

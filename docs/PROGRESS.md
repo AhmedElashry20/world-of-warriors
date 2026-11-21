@@ -10643,3 +10643,25 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   `34 checks, 0 failed` (the doorways still clear, a player walks in).
 - **Not seen**: to picture `house_door` in Riyadh and Tripoli (`tools/city_showcase.gd`) when the phone is
   back.
+
+## 2026-11-21 — The left hand on the handguard, in sight at the hip (measured; not pictured)
+
+- The owner's first point (Nov 16), "the way the weapon is held": the hands did not show at the hip on the
+  phone. Measured (`tools/feel_review.gd` headless, the hand bones read after the arms' IK): the left wrist held
+  the vertical foregrip's foot, 18.6 cm under the eye and 38 cm ahead, at 1.12 of the screen's height: always
+  under its bottom edge (aimed 1.16).
+- `Viewmodel._build_rifle`: the carbine's left hand palm up under the handguard just ahead of the foregrip
+  (`FORE_UNDER` 0.1, `FORE_RIGHT` 0.012, `FORE_AHEAD` 0.03 from the barrel's line and the foregrip's front),
+  the fingers round its right side (the marksman rifle's hand turn); the shoulders leaned into the gun as the
+  long guns' (`CARBINE_LEAN` 0.2 m): with less the arm fell 4 to 8 cm short and the hand was slid back down.
+- After, the left wrist on its place (0.000 m) in every pose: held at 0.89 of the screen's height (was 1.12),
+  aimed 0.95, sprinting 0.88 to 0.92, the fingers above it; the reload still takes it to the magazine.
+- Fingers in the metal checked: of the hand's 21 joints, 15 were inside the handguard's section (6.8 cm across)
+  at the first place tried, 2 now (the index finger's tip at the square section's lower right corner, where a
+  round handguard's surface is).
+- The lean moves the elbows: at the hip and aimed both stay under the screen; in the reload the right elbow
+  comes up from 2.36 to 1.35 of the screen's height (still under it; the right wrist on the grip as before).
+- Evidence: unit `305 tests, 0 failed assertions`.
+- **Not seen**: the phone is at the owner's home (he said to go on without it). To picture first when it is
+  back: `fp_hold`, `fp_aim`, `fp_run`, `fp_reload_*`; the hand's look (its turn, the fingers round the side)
+  and whether the weapon bar (bottom middle, about x 0.37 to 0.60) hides part of it.

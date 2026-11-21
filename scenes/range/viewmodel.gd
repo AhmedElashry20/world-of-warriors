@@ -63,6 +63,9 @@ const SHOULDERS := Vector3(0.0, -0.27, -0.1)
 ## A long gun (the marksman rifle, the shotgun) is held with the shoulders further into it, the
 ## body leaning in behind a long barrel, so the left hand reaches its handguard (and the pump).
 const LONG_GUN_LEAN := Vector3(0.0, -0.01, -0.2)
+## ... and the carbine's, since its left hand went forward onto the handguard (Nov 21): without it
+## the hand fell short of its place and was slid back down under the screen's edge (within_reach).
+const CARBINE_LEAN := Vector3(0.0, 0.0, -0.2)
 ## The shoulders for the weapon in the hands (SHOULDERS, or leaned in for a long gun).
 var _shoulders := SHOULDERS
 const CHEST_REST := Vector3(0.0, 0.221, 0.022)
@@ -242,9 +245,12 @@ func _ready() -> void:
 	add_child(_root)
 	_build_rifle()
 	# Right palm against the pistol grip's right side (it faces -X), the hand running forward and a
-	# little up from the wrist so the fingers wrap the grip's front; left palm against the vertical
-	# foregrip's left side, the hand running forward and in, the fingers round its front.
-	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.25, 0.3, -0.92), Vector3(-1.0, 0.0, 0.0), HIP_ROT))
+	# little up from the wrist so the fingers wrap the grip's front; left palm up under the
+	# handguard, the fingers forward and round its right side (as the marksman rifle's; it was
+	# against the vertical foregrip's left side, out of sight under the screen).
+	_shoulders = SHOULDERS + CARBINE_LEAN
+	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_shoulders = SHOULDERS
 	_ads_tilt = 0.0
 	_hip_sight = null
 	_ads_sight = null
@@ -1197,6 +1203,17 @@ static func _cut_mag(mesh: ArrayMesh, xf: Transform3D) -> Array:
 	return out
 
 
+## The carbine's left wrist, palm up under the handguard (Nov 21): this far under the barrel's line,
+## to its right, and ahead of the vertical foregrip's front, so the knuckles meet the handguard's
+## lower right edge and the fingers curl up its side (the handguard is 6.8 cm across, its foot
+## 3.4 cm under the line). Higher or further left the fingers went into it: 15 of the hand's 21
+## joints inside at 6.8 cm under and 3.5 cm left, 2 here (the index finger's tip at the lower right
+## corner of its square section); tools/feel_review.gd headless prints them (GRIP).
+const FORE_UNDER := 0.1
+const FORE_RIGHT := 0.012
+const FORE_AHEAD := 0.03
+
+
 ## `scoped`: the red dot is swapped for a magnifying scope (the marksman rifle).
 func _build_rifle(scoped := false) -> void:
 	var r := build_rifle(_root, RIFLE_LENGTH)
@@ -1227,7 +1244,10 @@ func _build_rifle(scoped := false) -> void:
 		_ads_sight = build_tube_sight(_root, sc, sight)
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.03, mg.end.z + 0.17)
-	_fore = Vector3(fo.get_center().x - 0.04, fo.get_center().y - 0.02, fo.get_center().z + 0.06)
+	# The left hand on the handguard just ahead of the vertical foregrip, palm up under it (as
+	# the marksman rifle's): it held the foregrip, whose foot hangs 11 cm under the barrel, and on
+	# the phone's short screen the hand was always under its bottom edge (Nov 21, FORE_AHEAD).
+	_fore = Vector3(_muzzle.x + FORE_RIGHT, _muzzle.y - FORE_UNDER, fo.position.z - FORE_AHEAD)
 	_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
 	_hip_pose = _ads_pose + HIP_OFFSET
 	_mag = r["mag"]
