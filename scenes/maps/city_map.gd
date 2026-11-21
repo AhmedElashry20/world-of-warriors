@@ -2064,6 +2064,10 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		var mid := (a + b) * 0.5
 		if _in_building(mid + out * 1.2):
 			continue
+		# A mosque's wall is its own (_mosque_wall): it had a house's small windows along its foot.
+		if kind == "mosque":
+			_mosque_wall(st, a, dir, out, edge, h, style, i == longest)
+			continue
 		var count := floori((edge - 1.0) / float(w[3]))
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
 		var shops := style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2
@@ -2985,6 +2989,146 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 			var tip := Vector3(c.x, top + 0.55, c.y)
 			_tri(st, Vector3(l.x, top, l.y), Vector3(r.x, top, r.y), tip, Color.WHITE)
 			_tri(st, Vector3(r.x, top, r.y), Vector3(l.x, top, l.y), tip, Color.WHITE)
+
+
+## A mosque's wall (the owner's phone, Nov 16: Riyadh's and Cairo's mosques were high bare walls
+## with a row of a house's small windows at their foot, "like a prison"): tall pointed-arch windows
+## along it, each in a recessed arched panel with a stone surround, a sill and a grille; on the
+## longest wall a tall arched portal with its double door; a cornice under the top, and cresting
+## along it: stepped merlons, or the Najdi triangles. Drawn only (the wall is solid as before).
+const MOSQUE_BAY := 3.4
+const MOSQUE_TRIM := {"najdi": Color(0.78, 0.66, 0.5), "cairene": Color(0.86, 0.8, 0.68), "damascene": Color(0.9, 0.88, 0.82),
+	"maghrebi": Color(0.93, 0.92, 0.88), "baghdadi": Color(0.8, 0.68, 0.5)}
+func _mosque_wall(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, style: String, portal: bool) -> void:
+	if h < 4.0 or edge < 3.0:
+		return
+	var trim: Color = MOSQUE_TRIM.get(style, Color(0.85, 0.8, 0.7))
+	var o3 := Vector3(out.x, 0.0, out.y)
+	var d3 := Vector3(dir.x, 0.0, dir.y)
+	var door_here := portal and edge >= 7.0 and h >= 5.5
+	# The windows: a pointed arch 1 m wide, the sill at 1.4 m, as tall as the wall allows under the
+	# cornice; along the wall every MOSQUE_BAY, none by the portal.
+	var spring := minf(1.4 + 2.4, h - 1.0 - 0.75)
+	if spring > 2.2:
+		var count := maxi(floori((edge - 1.0) / MOSQUE_BAY), 1)
+		for k in count:
+			var t := (k + 0.5) / count * edge
+			if door_here and absf(t - edge * 0.5) < 2.4:
+				continue
+			_arched_opening(st, a + dir * t, d3, o3, 0.5, 1.4, spring, trim, false)
+	if door_here:
+		_arched_opening(st, a + dir * (edge * 0.5), d3, o3, 1.05, 0.0, minf(3.4, h - 2.4), trim, true)
+	# The cornice: a band standing out under the top, lit on its face, dark under.
+	var mid := a + dir * (edge * 0.5)
+	var cy := h - 0.45
+	var cc := Vector3(mid.x, cy, mid.y) + o3 * 0.07
+	_face(st, cc + o3 * 0.07, o3, Vector3.UP, edge * 0.5, 0.11, trim)
+	_face(st, cc - Vector3.UP * 0.11, Vector3.DOWN, d3, 0.07, edge * 0.5, trim.darkened(0.45))
+	_face(st, cc + Vector3.UP * 0.11, Vector3.UP, d3, 0.07, edge * 0.5, trim.lightened(0.05))
+	# The cresting along the top.
+	var teeth := floori(edge / 0.95)
+	for k in teeth:
+		var c2 := a + dir * ((k + 0.5) / teeth * edge)
+		var base := Vector3(c2.x, h, c2.y) - o3 * 0.15
+		if style == "najdi":
+			for side: float in [1.0, -1.0]:
+				_tri_facing(st, base - d3 * 0.28 + o3 * 0.15 * side, base + d3 * 0.28 + o3 * 0.15 * side, base + Vector3.UP * 0.6 + o3 * 0.15 * side, o3 * side, trim)
+		else:
+			_merlon(st, base + Vector3.UP * 0.225, d3, o3, 0.25, 0.225, 0.15, trim)
+			_merlon(st, base + Vector3.UP * 0.575, d3, o3, 0.13, 0.125, 0.15, trim)
+
+
+## A pointed (two-centred) arch's edge for half-span `r`, springing at height `spring` from the wall
+## point `at`: the points from the left springing up to the apex and down to the right (2 * ARCH_SEGS
+## + 1), each as (along the wall, up), the apex 1.27 r over the springing line.
+const ARCH_SEGS := 6
+static func pointed_arch(r: float) -> PackedVector2Array:
+	var e := 0.3 * r
+	var big := r + e
+	var top := acos(-e / big)
+	var pts := PackedVector2Array()
+	for k in ARCH_SEGS + 1:
+		var th := lerpf(PI, top, float(k) / ARCH_SEGS)
+		pts.append(Vector2(e + big * cos(th), big * sin(th)))
+	for k in range(ARCH_SEGS - 1, -1, -1):
+		pts.append(Vector2(-pts[k].x, pts[k].y))
+	return pts
+
+
+## An arched window (or, `door`, a portal down to the ground with a double door) of half-width `r`
+## at wall point `at`, from `sill` to the springing at `spring`: a recessed panel round it, the dark
+## glass (or the door and the dark arch over it), a stone surround and sill, a grille over the glass.
+func _arched_opening(st: SurfaceTool, at: Vector2, d3: Vector3, o3: Vector3, r: float, sill: float, spring: float, trim: Color, door: bool) -> void:
+	var base := Vector3(at.x, 0.0, at.y)
+	var p := func(x: float, y: float, z: float) -> Vector3:
+		return base + d3 * x + Vector3.UP * y + o3 * z
+	var panel := trim.darkened(0.42)
+	var glass := Color(0.08, 0.07, 0.06)
+	var pr := r + 0.32
+	var low := maxf(sill - 0.5, 0.0)
+	# The panel: a rectangle up to the springing and its pointed head.
+	_face(st, p.call(0.0, (low + spring) * 0.5, 0.04), o3, Vector3.UP, pr, (spring - low) * 0.5, panel)
+	_arch_fan(st, p, pointed_arch(pr), spring, 0.04, o3, panel)
+	# The opening.
+	_face(st, p.call(0.0, (sill + spring) * 0.5, 0.05), o3, Vector3.UP, r, (spring - sill) * 0.5, glass)
+	_arch_fan(st, p, pointed_arch(r), spring, 0.05, o3, glass)
+	if door:
+		# The double door: two leaves of planks under the arch, a dark seam between them.
+		for side: float in [-1.0, 1.0]:
+			_face(st, p.call(side * r * 0.5, (spring - 0.05) * 0.5, 0.055), o3, Vector3.UP, r * 0.5 - 0.02, (spring - 0.05) * 0.5, DOOR_WOOD.darkened(0.05 if side > 0.0 else 0.15))
+			for y: float in [0.6, spring - 0.7]:
+				_face(st, p.call(side * r * 0.5, y, 0.065), o3, Vector3.UP, r * 0.5 - 0.06, 0.05, DOOR_WOOD.darkened(0.35))
+	else:
+		# The grille: two upright bars and three across.
+		var grille := Color(0.28, 0.24, 0.19)
+		for x: float in [-r / 3.0, r / 3.0]:
+			_face(st, p.call(x, (sill + spring + r) * 0.5, 0.06), o3, Vector3.UP, 0.016, (spring + r - sill) * 0.5, grille)
+		for k in 3:
+			var y := lerpf(sill, spring, (k + 1) / 4.0)
+			_face(st, p.call(0.0, y, 0.062), o3, Vector3.UP, r, 0.016, grille)
+		# The sill.
+		_merlon(st, p.call(0.0, sill - 0.05, 0.08), d3, o3, r + 0.16, 0.05, 0.08, trim)
+	# The surround: jambs and the arch's ring.
+	var band := 0.13
+	for side: float in [-1.0, 1.0]:
+		_face(st, p.call(side * (r + band * 0.5), (sill + spring) * 0.5, 0.07), o3, Vector3.UP, band * 0.5, (spring - sill) * 0.5, trim)
+	var inner := pointed_arch(r)
+	var outer := pointed_arch(r + band)
+	for k in inner.size() - 1:
+		var i0: Vector3 = p.call(inner[k].x, spring + inner[k].y, 0.07)
+		var i1: Vector3 = p.call(inner[k + 1].x, spring + inner[k + 1].y, 0.07)
+		var q0: Vector3 = p.call(outer[k].x, spring + outer[k].y, 0.07)
+		var q1: Vector3 = p.call(outer[k + 1].x, spring + outer[k + 1].y, 0.07)
+		_tri_facing(st, i0, q0, q1, o3, trim)
+		_tri_facing(st, i0, q1, i1, o3, trim)
+
+
+## A pointed arch's head filled: triangles from the middle of its springing line to its edge.
+func _arch_fan(st: SurfaceTool, p: Callable, pts: PackedVector2Array, spring: float, z: float, o3: Vector3, col: Color) -> void:
+	var c: Vector3 = p.call(0.0, spring, z)
+	for k in pts.size() - 1:
+		_tri_facing(st, c, p.call(pts[k].x, spring + pts[k].y, z), p.call(pts[k + 1].x, spring + pts[k + 1].y, z), o3, col)
+
+
+## A triangle seen from the side `n` points to (wound as _face's, its normal `n`).
+func _tri_facing(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t := b
+		b = c
+		c = t
+	for v: Vector3 in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+## A small block on a wall, seen from outside: its face, top and two ends (its back and foot hidden
+## against the wall), `along` and `n` its level axes, half sizes `hw` along, `hh` up, `ht` out.
+func _merlon(st: SurfaceTool, c: Vector3, along: Vector3, n: Vector3, hw: float, hh: float, ht: float, col: Color) -> void:
+	_face(st, c + n * ht, n, Vector3.UP, hw, hh, col)
+	_face(st, c + Vector3.UP * hh, Vector3.UP, along, ht, hw, col.lightened(0.06))
+	for side: float in [1.0, -1.0]:
+		_face(st, c + along * hw * side, along * side, Vector3.UP, ht, hh, col.darkened(0.12))
 
 
 ## An open house's door: its wooden leaf swung back inside against the wall, and a pale frame round

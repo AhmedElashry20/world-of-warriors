@@ -59,3 +59,19 @@ func test_minimap_heights_from_data() -> void:
 			open += 1
 	check(open > 0 and open < hs.size(), "some of the square is open ground, some built (%d of %d open)" % [open, hs.size()])
 	c.free()
+
+
+## A mosque's windows and portal: a pointed (two-centred) arch, springing at both ends of its span
+## and rising to one apex in the middle (CityMap.pointed_arch).
+func test_a_pointed_arch() -> void:
+	var r := 0.5
+	var pts := CityMap.pointed_arch(r)
+	check(pts.size() == CityMap.ARCH_SEGS * 2 + 1, "every point of both sides (%d)" % pts.size())
+	check(pts[0].distance_to(Vector2(-r, 0.0)) < 1e-4 and pts[pts.size() - 1].distance_to(Vector2(r, 0.0)) < 1e-4, "it springs at both ends of its span")
+	var apex := pts[CityMap.ARCH_SEGS]
+	check(absf(apex.x) < 1e-4 and absf(apex.y - 1.265 * r) < 0.01, "its apex in the middle, 1.27 times the half span up (%.3f)" % (apex.y / r))
+	var rising := true
+	for k in CityMap.ARCH_SEGS:
+		rising = rising and pts[k + 1].y > pts[k].y and pts[k + 1].x > pts[k].x
+		rising = rising and absf(pts[k].x + pts[pts.size() - 1 - k].x) < 1e-4 and absf(pts[k].y - pts[pts.size() - 1 - k].y) < 1e-4
+	check(rising, "each side rises to the apex, the two sides alike")

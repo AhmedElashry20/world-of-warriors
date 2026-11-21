@@ -10665,3 +10665,22 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - **Not seen**: the phone is at the owner's home (he said to go on without it). To picture first when it is
   back: `fp_hold`, `fp_aim`, `fp_run`, `fp_reload_*`; the hand's look (its turn, the fingers round the side)
   and whether the weapon bar (bottom middle, about x 0.37 to 0.60) hides part of it.
+
+## 2026-11-21 — Mosques' walls with arched windows, a portal and cresting (not pictured)
+
+- In the phone's pictures Riyadh's mosque (`riyadh2/mosque.png`) and Cairo's by al-Hussein
+  (`cairo3/street_0_hussein_mosque.png`) were high bare walls with a row of a house's small windows along their
+  foot: a mosque's facade was drawn as one floor the whole wall's height.
+- `CityMap._mosque_wall` (every mosque but the great ones, which have their own builder): tall pointed-arch
+  windows every 3.4 m (1 m wide, the sill at 1.4 m, as tall as the wall allows), each in a recessed arched
+  panel with a stone surround, a sill and a grille; on the longest wall a tall arched portal (2.1 m) with a
+  double door; a cornice under the top; cresting along it: stepped merlons, or the Najdi triangles in Najdi
+  towns. The trim's stone by town (`MOSQUE_TRIM`). The arch is two-centred (`pointed_arch`, apex 1.27 times
+  the half span). Drawn only: the walls' collision is as before.
+- Cost: Baghdad (15 mosques) 1,341 -> 1,366 thousand triangles, the same 529 surfaces. Cairo built as a client
+  headless without an error.
+- Evidence: unit `306 tests, 0 failed assertions` (1 new: the arch); city suite Riyadh `38 checks, 0 failed`,
+  Cairo `30`, Damascus `34`, Baghdad `33`, all `0 failed` (the suite builds as a server: no facades; the client
+  build above draws them).
+- **Not seen**: to picture `mosque` and `street_0_*` in Riyadh, Cairo and Damascus when the phone is back
+  (Damascus's striped walls now carry the windows over their bands).
