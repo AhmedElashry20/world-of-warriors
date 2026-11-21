@@ -10625,3 +10625,21 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   height (the phone's picture: about the same); running, jumping, crouched, prone and reloading all within the
   screen, the feet in the weapon bar's band standing (as PUBG's weapon slots over the legs). Aimed, the camera
   goes to the eyes (first person), as before.
+
+## 2026-11-21 — The open houses' doors as doors, not sheets (not pictured: the phone is unplugged)
+
+- In the phone's pictures (`riyadh2/house_door.png`, `house_inside.png`) the leaf of every house that can be
+  entered was one flat dark face standing in the room, beside a framed doorway; the shut doors on the other
+  houses already had planks, battens and a ring.
+- `CityMap._door_slab` (used by `_door_leaf` and the forts' gates, `_door_leaf_at`): the leaf 5 cm thick with
+  its top and free edge, upright planks with dark seams on both faces, two cross battens on the back, an iron
+  ring on the front; and the town's dress on the front, which now faces across the doorway (seen from the
+  street): **Najdi** towns two painted bands of diamonds (red, indigo, ochre on white), as the old painted doors
+  of Najd; **Maghreb** towns (Tripoli, Algiers) the leaf painted with its frame's colour and studded with iron
+  round its edge and across the middle.
+- Cost: Tripoli's buildings (208 open houses) 1,435 -> 1,463 thousand triangles, the same 449 surfaces (no
+  draw call more): `--wow-scene-cost` headless, before and after.
+- Evidence: unit `305 tests, 0 failed assertions`; city suite Riyadh `38 checks, 0 failed`, Tripoli
+  `34 checks, 0 failed` (the doorways still clear, a player walks in).
+- **Not seen**: to picture `house_door` in Riyadh and Tripoli (`tools/city_showcase.gd`) when the phone is
+  back.

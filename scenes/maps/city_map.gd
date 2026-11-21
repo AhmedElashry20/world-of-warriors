@@ -2466,7 +2466,7 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 	var gmid := (ga - gd * 1.0).lerp(gb + gd * 1.0, 0.5)
 	fort_gates.append([gmid, gout])
 	if st:
-		_door_leaf_at(st, gmid - gd * 1.3 - gout * (FORT_WALL - 0.1), (-gout).rotated(deg_to_rad(-35.0)), 1.3, 3.3, Color(0.3, 0.2, 0.11))
+		_door_leaf_at(st, gmid - gd * 1.3 - gout * (FORT_WALL - 0.1), (-gout).rotated(deg_to_rad(-35.0)), 1.3, 3.3, Color(0.3, 0.2, 0.11), gd)
 	for t: Array in towers:
 		_round_tower(st, faces, t[0], float(t[1]) + 0.3, float(t[1]) * 0.85, wall_h + 4.5)
 		var ring := PackedVector2Array()
@@ -2780,17 +2780,75 @@ static func _fort_walls(poly: PackedVector2Array) -> Array[int]:
 
 
 ## A door leaf standing on its own: hinged at `hinge`, running `width` along `along` (a unit
-## vector), `height` tall, both faces drawn.
-func _door_leaf_at(st: SurfaceTool, hinge: Vector2, along: Vector2, width: float, height: float, col: Color) -> void:
-	var q := hinge + along * width
-	var a := Vector3(hinge.x, 0.02, hinge.y)
-	var b := Vector3(q.x, 0.02, q.y)
-	var c := Vector3(q.x, height, q.y)
-	var d := Vector3(hinge.x, height, hinge.y)
-	_tri(st, a, b, c, col)
-	_tri(st, a, c, d, col)
-	_tri(st, a, c, b, col)
-	_tri(st, a, d, c, col)
+## vector), `height` tall: a slab of planks (_door_slab), its dressed face towards `show` (a
+## direction in the ground plane; zero: either).
+func _door_leaf_at(st: SurfaceTool, hinge: Vector2, along: Vector2, width: float, height: float, col: Color, show := Vector2.ZERO) -> void:
+	_door_slab(st, hinge, along, width, height, col, show)
+
+
+## A swung door's leaf as a thing, not a sheet (the owner's phone, Nov 16: the open houses' doors
+## were one flat dark face): LEAF_T thick with its top and free edge, upright planks with dark
+## seams on both faces, two cross battens on the back, an iron ring on the front, and the old
+## towns' dress on the front: Najdi painted bands of diamonds (red, indigo, ochre on white), the
+## Maghreb's iron studs round the edge and across the middle. `show`: where the front faces.
+const LEAF_T := 0.05
+const NAJDI_PAINT := [Color(0.62, 0.16, 0.1), Color(0.16, 0.24, 0.48), Color(0.82, 0.62, 0.2)]
+func _door_slab(st: SurfaceTool, hinge: Vector2, along: Vector2, width: float, height: float, col: Color, show := Vector2.ZERO) -> void:
+	var a3 := Vector3(along.x, 0.0, along.y).normalized()
+	var n3 := Vector3(-along.y, 0.0, along.x).normalized()
+	if show != Vector2.ZERO and n3.dot(Vector3(show.x, 0.0, show.y)) < 0.0:
+		n3 = -n3
+	var base := Vector3(hinge.x, 0.02, hinge.y)
+	var at := func(x: float, y: float, z: float) -> Vector3:
+		return base + a3 * x + Vector3.UP * y + n3 * z
+	var hw := width * 0.5
+	var hh := (height - 0.02) * 0.5
+	var ht := LEAF_T * 0.5
+	_slab_box(st, at.call(hw, hh, 0.0), a3, n3, hw, hh, ht, col)
+	var seam := col.darkened(0.5)
+	var planks := maxi(roundi(width / 0.24), 3)
+	for k in range(1, planks):
+		for side: float in [1.0, -1.0]:
+			_face(st, at.call(width * k / planks, hh, side * (ht + 0.004)), n3 * side, Vector3.UP, 0.011, hh - 0.01, seam)
+	# The back: two battens across.
+	for y: float in [0.45, height - 0.55]:
+		_slab_box(st, at.call(hw, y, -ht - 0.0125), a3, n3, hw - 0.06, 0.05, 0.0125, col.darkened(0.25))
+	# The front: the ring, and the town's dress.
+	var iron := Color(0.12, 0.11, 0.1)
+	_slab_box(st, at.call(width * 0.78, 1.05, ht + 0.01), a3, n3, 0.045, 0.045, 0.01, iron)
+	var style := String(data.get("style", ""))
+	if style == "najdi":
+		for band: Vector2 in [Vector2(height * 0.66, 0.15), Vector2(height * 0.3, 0.11)]:
+			_face(st, at.call(hw, band.x, ht + 0.005), n3, Vector3.UP, hw - 0.08, band.y, Color(0.88, 0.84, 0.72))
+			var r := band.y * 0.8
+			var count := floori((width - 0.16) / (r * 2.0))
+			var tilt := Vector3.UP.rotated(n3, PI * 0.25)
+			for k in count:
+				var x := hw - (count - 1) * r + k * r * 2.0
+				_face(st, at.call(x, band.x, ht + 0.01), n3, tilt, r * 0.68, r * 0.68, NAJDI_PAINT[k % NAJDI_PAINT.size()])
+	elif style == "maghrebi":
+		# (Each stud its face only: a box each was some 450 triangles a door.)
+		var stud := func(x: float, y: float) -> void:
+			_face(st, at.call(x, y, ht + 0.008), n3, Vector3.UP, 0.016, 0.016, iron)
+		var across := maxi(floori((width - 0.16) / 0.17), 2)
+		for k in across + 1:
+			var x := 0.08 + (width - 0.16) * k / across
+			for y: float in [0.12, height * 0.5, height - 0.12]:
+				stud.call(x, y)
+		var up := maxi(floori((height - 0.24) / 0.2), 2)
+		for k in range(1, up):
+			var y := 0.12 + (height - 0.24) * k / up
+			stud.call(0.08, y)
+			stud.call(width - 0.08, y)
+
+
+## A box drawn whole (six faces): centred at `c`, `along` and `n` its two level axes (unit, at
+## right angles), half sizes along them `half_w` and `half_t`, upright `half_h`.
+func _slab_box(st: SurfaceTool, c: Vector3, along: Vector3, n: Vector3, half_w: float, half_h: float, half_t: float, col: Color) -> void:
+	for side: float in [1.0, -1.0]:
+		_face(st, c + n * half_t * side, n * side, Vector3.UP, half_w, half_h, col)
+		_face(st, c + along * half_w * side, along * side, Vector3.UP, half_t, half_h, col.darkened(0.1))
+		_face(st, c + Vector3.UP * half_h * side, Vector3.UP * side, along, half_t, half_w, col.lightened(0.06) if side > 0.0 else col.darkened(0.3))
 
 
 ## A round tower from the ground up to `top`, radius r0 at the foot narrowing to r1, with a
@@ -2933,21 +2991,15 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 ## the doorway, so a house that can be entered shows it from the street (a shut house has a
 ## dark door drawn on its wall). Drawn only: the leaf lies along the inside of the wall.
 func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> void:
-	var wood := Color(0.36, 0.24, 0.13)
-	var hinge := mid - dir * 0.6 - out * 0.06
-	# Swung 100 degrees in: from the hinge, mostly inwards and a little back along the wall.
-	var leaf := (-out).rotated(deg_to_rad(10.0)) * 1.15
-	var p := hinge
-	var q := hinge + leaf
-	var n3 := Vector3(-leaf.y, 0, leaf.x).normalized()
-	for side in [1.0, -1.0]:
-		for v: Vector3 in [Vector3(p.x, 0.02, p.y), Vector3(q.x, 0.02, q.y), Vector3(q.x, 2.25, q.y),
-				Vector3(p.x, 0.02, p.y), Vector3(q.x, 2.25, q.y), Vector3(p.x, 2.25, p.y)] if side > 0.0 else \
-				[Vector3(p.x, 0.02, p.y), Vector3(q.x, 2.25, q.y), Vector3(q.x, 0.02, q.y),
-				Vector3(p.x, 0.02, p.y), Vector3(p.x, 2.25, p.y), Vector3(q.x, 2.25, q.y)]:
-			st.set_color(wood)
-			st.set_normal(n3 * side)
-			st.add_vertex(v)
+	var wood := DOOR_WOOD
+	# The Maghreb's doors painted, as their frames (_door_frame: the same pick).
+	if String(data.get("style", "")) == "maghrebi":
+		wood = MAGHREBI_SHUTTERS[posmod(hash(Vector2i(roundi(mid.x * 3.0), roundi(mid.y * 3.0))), MAGHREBI_SHUTTERS.size())]
+	var hinge := mid - dir * 0.6 - out * (0.06 + LEAF_T * 0.5)
+	# Swung 100 degrees in: from the hinge, mostly inwards and a little back along the wall; its
+	# front (the street's side when shut) now faces across the doorway, seen from the street.
+	var leaf := (-out).rotated(deg_to_rad(10.0))
+	_door_slab(st, hinge, leaf, 1.15, 2.25, wood, dir)
 	_door_frame(st, mid, dir, out, 1.2, 2.3)
 
 
