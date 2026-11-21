@@ -2,9 +2,11 @@ extends Node
 ## The owner's list of what must feel real (Nov 16: how the weapon is held, the reload, the player in
 ## first and third person, the jump, running, crouching, aiming), one picture of each, the same every
 ## time, for before and after (from his phone: tools/phone_shots.sh):
-##   godot --path . -- --wow-host --wow-bots=0 --wow-feel-review=<dir>[,name]
+##   godot --path . -- --wow-host --wow-bots=0 --wow-feel-review=<dir>[,name[,fp]]
 ## review_<name>_<what>.png: fp_hold, fp_aim, fp_fire, fp_reload_1..3, fp_run, fp_crouch; then seen
 ## from behind: tp_stand, tp_aim, tp_run, tp_crouch, tp_jump, tp_prone, tp_reload.
+## Headless (`--headless --resolution 2460x1080`, the owner's phone's screen) it takes no pictures
+## and prints for each first person one where the weapon in the hands falls on the screen (_footprint).
 
 var _dir := ""
 var _name := "now"
@@ -12,6 +14,8 @@ var _buttons := 0
 var _move := Vector2.ZERO
 var _pulse := 0
 var _pulse_left := 0
+## Only the first person's (a third part "fp" in the argument).
+var _first_only := false
 
 
 func _ready() -> void:
@@ -19,6 +23,7 @@ func _ready() -> void:
 	_dir = arg[0]
 	if arg.size() > 1:
 		_name = arg[1]
+	_first_only = arg.size() > 2 and arg[2] == "fp"
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
 
@@ -62,10 +67,19 @@ func _run() -> void:
 	_buttons = NetInput.SPRINT
 	await _hold(1.2)
 	await _shot("fp_run")
+	# (Headless: three more moments through the sprint's steps.)
+	if DisplayServer.get_name() == "headless":
+		for k in 3:
+			await _hold(0.11)
+			await _shot("fp_run_%d" % (k + 2))
 	_move = Vector2.ZERO
 	_buttons = NetInput.CROUCH
 	await _hold(1.0)
 	await _shot("fp_crouch")
+	if _first_only:
+		print("REVIEW %s done" % _name)
+		get_tree().quit()
+		return
 	# Seen from behind.
 	_buttons = 0
 	me.global_position = home
@@ -161,6 +175,73 @@ func _hold(seconds: float) -> void:
 
 
 func _shot(what: String) -> void:
+	# Headless (no picture to take): where the weapon in the hands falls on the phone's screen.
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+		if what.begins_with("fp_"):
+			_footprint(what)
+		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("review_%s_%s.png" % [_name, what]))
 	print("REVIEW %s %s" % [_name, what])
+
+
+## The weapon in the hands on the screen: of the rifle's points (its meshes' corners and every
+## eighth vertex) the share on the screen and the share above the weapon bar's band (the bottom
+## BAR of the screen), the screen box they take (fractions, x from the left, y from the top), and
+## where the hands are (the arms' hand bones).
+const BAR := 0.13
+func _footprint(what: String) -> void:
+	var me: NetPlayer = get_tree().current_scene.local_player
+	var cam := me.camera
+	var size := get_viewport().get_visible_rect().size
+	var pts := PackedVector3Array()
+	for mi: MeshInstance3D in me.viewmodel.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.mesh == null or mi.skin != null:
+			continue
+		for k in mi.mesh.get_surface_count():
+			var v: PackedVector3Array = mi.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]
+			for i in range(0, v.size(), 8):
+				pts.append(mi.global_transform * v[i])
+	var seen := 0
+	var above := 0
+	var box := Rect2()
+	for p: Vector3 in pts:
+		if cam.is_position_behind(p):
+			continue
+		var s := cam.unproject_position(p) / size
+		if s.x < 0.0 or s.x > 1.0 or s.y < 0.0 or s.y > 1.0:
+			continue
+		box = Rect2(s, Vector2.ZERO) if seen == 0 else box.expand(s)
+		seen += 1
+		if s.y < 1.0 - BAR:
+			above += 1
+	var hands := ""
+	for sk: Skeleton3D in me.viewmodel.find_children("*", "Skeleton3D", true, false):
+		if not sk.is_visible_in_tree():
+			continue
+		for b in sk.get_bone_count():
+			var bone := sk.get_bone_name(b).to_lower()
+			if bone.begins_with("hand.l") or bone.begins_with("hand.r"):
+				var at := sk.global_transform * sk.get_bone_global_pose(b).origin
+				var s2 := cam.unproject_position(at) / size
+				hands += " %s (%.2f, %.2f)" % [sk.get_bone_name(b), s2.x, s2.y]
+	# The weapon's own spots: the left hand's target, the muzzle, the foregrip, the grip, the sight
+	# at the hip (nodes, or points in the view's frame).
+	for t: String in ["_left_target", "_muzzle", "_fore", "_grip", "_hip_sight"]:
+		var v: Variant = me.viewmodel.get(t)
+		var at := Vector3.INF
+		if v is Node3D:
+			at = (v as Node3D).global_position
+		elif v is Vector3:
+			at = me.viewmodel.global_transform * (v as Vector3)
+		if at == Vector3.INF:
+			continue
+		if cam.is_position_behind(at):
+			hands += " %s behind" % t.trim_prefix("_")
+		else:
+			var s4 := cam.unproject_position(at) / size
+			hands += " %s (%.2f, %.2f)" % [t.trim_prefix("_"), s4.x, s4.y]
+	print("FOOTPRINT %s: %d points, %.0f%% on the screen, %.0f%% above the bar; box x %.2f..%.2f, y %.2f..%.2f; hands%s"
+			% [what, pts.size(), 100.0 * seen / maxf(pts.size(), 1.0), 100.0 * above / maxf(pts.size(), 1.0),
+			box.position.x, box.end.x, box.position.y, box.end.y, hands])

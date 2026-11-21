@@ -10595,3 +10595,25 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   loaded, failed 1 and 3 timing checks, the passenger and the rewind; the committed code passed then too).
 - **Not seen**: the phone is still not connected (`adb devices` empty). To picture: the review's
   `tp_crouch` and a crouched walk from behind; the back's new line from the side.
+
+## 2026-11-21 — Sprinting, the rifle back in view (measured on the phone's screen size; not pictured)
+
+- In the phone's pictures (`review_smoke2_fp_run.png`) a sprint showed only the sight's ring at the bottom
+  middle, the rest of the rifle under the screen's edge and the weapon bar: nothing in the hands.
+- `tools/feel_review.gd` headless (`--headless --resolution 2460x1080`, the owner's phone's screen; a third
+  part `fp` for the first person only) takes no pictures; it prints for each first person moment the share of
+  the rifle's points on the screen and above the weapon bar's band (the bottom 13 %), the screen box they take,
+  and where the muzzle, the foregrip and the left hand's target fall. It agrees with the phone's picture:
+  sprinting **20 to 37 % on the screen, 0 to 1 % above the band** (box from y 0.83 down), at the hip 74 % / 64 %.
+- `Viewmodel.SPRINT_OFFSET` (0.05, -0.06, 0.05) -> (0.04, 0.02, 0.0), `SPRINT_ROT` (-0.35, 0.75, 0.35) ->
+  (-0.12, 0.85, 0.45): carried across the body, canted and turned in, the muzzle a little down, not dropped
+  under the screen. After, at four moments through the sprint's steps: **75 to 78 % on the screen, 58 to 66 %
+  above the band** (box from y 0.62).
+- Found, not changed: at the hip the left hand's place (the vertical foregrip) is at (0.61, 1.06) of the
+  screen, just under its bottom edge, and aimed at (0.38, 1.16): why the hands do not show at the hip on the
+  phone (Nov 16: "the hands are still mostly behind the weapon bar"). Raising or pitching the rifle hardly moves
+  it (1.10 to 1.08 for three tries). The ways left: the hand forward onto the handguard, or a wider view for
+  the weapon (`NetPlayer.VIEWMODEL_FOV` 64), which also changes the sight's picture tuned on Nov 16. **To be
+  done with the phone's pictures**, not blind.
+- Evidence: unit `305 tests, 0 failed assertions`.
+- **Not seen** on the phone (unplugged): the sprint's new pose is measured, not pictured.

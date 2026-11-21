@@ -22,8 +22,13 @@ const HIP_OFFSET := Vector3(0.1, -0.066, -0.12)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
 const HIP_ROT := Vector3(0.04, 0.19, 0.1)
-const SPRINT_OFFSET := Vector3(0.05, -0.06, 0.05)
-const SPRINT_ROT := Vector3(-0.35, 0.75, 0.35)
+## Sprinting: the rifle carried across the body, canted (SPRINT_ROT.z) and turned in (SPRINT_ROT.y,
+## of which 0.3 is used), the muzzle a little down. (Until Nov 21 lower and pointed further down,
+## (0.05, -0.06, 0.05) and x -0.35: on the owner's phone only the sight's ring showed at the bottom,
+## 20 to 37 % of the rifle on the screen and none above the weapon bar's band; now 75 to 78 %, about
+## 60 % above the band, as at the hip: tools/feel_review.gd headless at 2460x1080.)
+const SPRINT_OFFSET := Vector3(0.04, 0.02, 0.0)
+const SPRINT_ROT := Vector3(-0.12, 0.85, 0.45)
 ## Tactical sprint (Call of Duty's): on top of the sprint, the rifle up before the face, muzzle up.
 const TAC_OFFSET := Vector3(-0.03, 0.09, 0.04)
 const TAC_ROT := Vector3(1.05, -0.1, -0.15)
