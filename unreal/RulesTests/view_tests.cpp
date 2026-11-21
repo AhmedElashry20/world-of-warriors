@@ -361,3 +361,13 @@ TEST(view_reload_tells_its_story)
 	Check(Reload::SoundsBetween(0.0, 1.0, true) == 7 && Reload::SoundsBetween(0.0, 1.0, false) == 3, "an empty reload sounds the bolt too");
 	Check(Jump::TuckAt(0.0) == Jump::Tuck && Jump::TuckAt(6.0) < Jump::Tuck * 0.3, "knees up over the top of a jump, legs long at speed");
 }
+
+TEST(view_crouch_walk_keeps_the_head_over_the_pack)
+{
+	Check(Crouch::WalkUprightAt(1.0, 0.0, 0.0) == 0.0, "crouched still: only the still crouch's straightening");
+	Check(std::fabs(Crouch::WalkUprightAt(1.0, 1.4, 0.0) - Crouch::WalkUpright) < 1e-9, "walking crouched: the back straightened");
+	Check(Crouch::WalkUprightAt(0.0, 3.0, 0.0) == 0.0 && Crouch::WalkUprightAt(1.0, 5.0, 1.0) == 0.0, "upright or sliding: nothing");
+	Check(std::fabs(Crouch::WalkUprightAt(1.0, 0.375, 0.0) - Crouch::WalkUpright * 0.5) < 1e-9, "half way to a walk: half of it (smoothstep)");
+	Check(Crouch::Upright + Crouch::WalkUpright < 1.0, "within what a back bends back");
+	Check(Crouch::TppLiftAt(0.0) == 0.0 && std::fabs(Crouch::TppLiftAt(2.0) - Crouch::TppLift) < 1e-9, "the camera lifted only crouched, never past a full crouch");
+}

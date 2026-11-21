@@ -13,6 +13,19 @@ func test_the_spine_takes_part_of_the_look() -> void:
 	check(absf(SoldierModel.look_bend(0.6, false, 1.0)) < 1e-6, "sliding: none")
 
 
+## The crouch walk's back straightened (its clip curls it over, the head under the pack's top), and
+## the third person camera higher crouched to see the head over the pack (tools/tpp_crouch_probe.gd).
+func test_the_crouch_walk_keeps_the_head_over_the_pack() -> void:
+	check_near(SoldierModel.crouch_walk_upright(1.0, 0.0), 0.0, "crouched still: the still crouch's own straightening only")
+	check_near(SoldierModel.crouch_walk_upright(1.0, 1.4), SoldierModel.CROUCH_WALK_UPRIGHT, "walking crouched: the back straightened")
+	check_near(SoldierModel.crouch_walk_upright(0.0, 3.0), 0.0, "walking upright: nothing")
+	check(SoldierModel.crouch_walk_upright(0.5, 1.4) < SoldierModel.CROUCH_WALK_UPRIGHT, "on the way down: part of it")
+	check(SoldierModel.CROUCH_UPRIGHT + SoldierModel.CROUCH_WALK_UPRIGHT < 1.0, "within what a back bends back (%.2f rad over the spine)" % (SoldierModel.CROUCH_UPRIGHT + SoldierModel.CROUCH_WALK_UPRIGHT))
+	check_near(NetPlayer.tpp_lift(0.0), 0.0, "standing: the camera where it was")
+	check(NetPlayer.tpp_lift(1.0) > 0.1 and NetPlayer.tpp_lift(1.0) < 0.3, "crouched: a little higher (%.2f m)" % NetPlayer.tpp_lift(1.0))
+	check_near(NetPlayer.tpp_lift(2.0), NetPlayer.tpp_lift(1.0), "never more than at a full crouch")
+
+
 func test_the_head_follows_the_aim() -> void:
 	var low := SoldierModel.head_turn(0.0, 0.0, false)
 	var aimed := SoldierModel.head_turn(0.0, 1.0, false)

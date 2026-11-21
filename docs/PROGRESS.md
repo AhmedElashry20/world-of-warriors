@@ -10574,3 +10574,24 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   0 failed` (run at `4b2996f`, nothing of theirs changed since).
 - The phone has not been on USB since yesterday evening: the puffs, the shade and the hosted match's frame rate
   wait for it.
+
+## 2026-11-21 — Crouched from behind: the head over the pack (measured; not pictured: the phone is unplugged)
+
+- In the phone's third person pictures (Nov 16) the crouched soldier's head was hidden behind the pack. Measured
+  headless now (`tools/tpp_crouch_probe.gd`: the head and the pack's triangles after 1.5 s of each pose, and
+  whether the lines from the camera to the head's middle and its chin cross the pack). Before:
+  - still crouch: back 17 degrees over the hips, crown 1.19 m, the second pack's top 1.17 m: the chin hidden;
+  - **crouch walk: back 40 degrees, its upper piece curled 57 degrees, crown 1.10 m under the pack's top at
+    1.25 m**: the head hidden from any camera height (even 1.5 m higher), a pack walking on legs.
+- `SoldierModel.crouch_walk_upright`: walking crouched the back is straightened 0.5 rad more than the still
+  crouch's (`CROUCH_WALK_UPRIGHT`, not in a slide): back 21 degrees (its pieces 26, 0, 28 against 29, 18, 57),
+  crown 1.31 m, 0.13 m over the second pack.
+- `NetPlayer.tpp_lift`: crouched, the third person camera 0.18 m higher (`TPP_CROUCH_LIFT`; in the wall check
+  too). After: with the first and second packs the head and the face seen in every pose (still, walking,
+  aimed); with the third, the biggest, the helmet seen and the face just under the pack's top.
+- Unreal: `Wow::Crouch::WalkUprightAt`, `TppLiftAt` (WowView) with their test.
+- Evidence: unit `305 tests, 0 failed assertions` (1 new); Unreal rules `248 tests, 22439 checks, 0 failed`
+  three ways and `unity build: clean`; net `102 checks, 0 failed` twice (two runs before that, the machine
+  loaded, failed 1 and 3 timing checks, the passenger and the rewind; the committed code passed then too).
+- **Not seen**: the phone is still not connected (`adb devices` empty). To picture: the review's
+  `tp_crouch` and a crouched walk from behind; the back's new line from the side.

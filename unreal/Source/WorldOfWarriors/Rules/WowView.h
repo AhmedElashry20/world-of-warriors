@@ -156,6 +156,21 @@ constexpr double LongAt = 4.5;
 double TuckAt(double Vy);
 }  // namespace Wow::Jump
 
+// The crouch seen from outside and from the third person camera (SoldierModel.crouch_walk_upright,
+// NetPlayer.tpp_lift): the crouch walk's clip curls the back over, the head's crown under the
+// pack's top, so walking crouched the back is straightened by WalkUpright radians more than the
+// still crouch's Upright; and crouched the third person camera sits TppLift metres higher.
+namespace Wow::Crouch
+{
+constexpr double Upright = 0.4;
+constexpr double WalkUpright = 0.5;
+constexpr double TppLift = 0.18;
+// Radians of the back straightened, at Crouch (0..1) and Speed m/s, sliding by Slide (0..1).
+double WalkUprightAt(double Crouch, double Speed, double Slide);
+// Metres the third person camera rises over its offset at Crouch (0 standing, 1 down).
+double TppLiftAt(double Crouch);
+}  // namespace Wow::Crouch
+
 namespace Wow::NightVision
 {
 

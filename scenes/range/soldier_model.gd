@@ -534,7 +534,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# (And most of it with the rifle down too, CROUCH_UPRIGHT_LOW: seen from behind in third
 		# person the crouched soldier's head was hidden under the pack, a body without one.)
 		var hunch := crouch * lerpf(CROUCH_UPRIGHT_LOW, 1.0, _raised_seen)
-		_bend += CROUCH_UPRIGHT * hunch
+		_bend += CROUCH_UPRIGHT * hunch + crouch_walk_upright(crouch, speed) * (1.0 - slide)
 		_head.x += CROUCH_HEAD_UP * hunch
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
@@ -677,12 +677,23 @@ const AIM_FOLLOW := 0.3
 const CROUCH_UPRIGHT := 0.4
 const CROUCH_UPRIGHT_LOW := 1.0
 const CROUCH_HEAD_UP := 0.3
+## ... and walking crouched, more (crouch_walk_upright): the crouch walk's clip bends the back much
+## further than the still crouch, 40 degrees over the hips with CROUCH_UPRIGHT (17 still), the upper
+## back curled over (its pieces from the hips 29, 18, 57 degrees) and the head's crown under the
+## pack's top: from behind in third person a pack walking on legs. With it 21 degrees (26, 0, 28),
+## the crown 0.13 m over the second pack (tools/tpp_crouch_probe.gd).
+const CROUCH_WALK_UPRIGHT := 0.5
 const LEFT_SLIDE := Vector3(0.0, -0.04, 0.05)
 var _blade := 0.0
 var _raised_seen := 0.0
 ## Going down to lie: the left hand on the ground at `_brace_at` (world) by `_brace` (0..1).
 var _brace := 0.0
 var _brace_at := Vector3.ZERO
+
+
+## The crouch walk's own straightening of the back (radians, back +) at `crouch` and `speed` m/s.
+static func crouch_walk_upright(crouch: float, speed: float) -> float:
+	return CROUCH_WALK_UPRIGHT * clampf(crouch, 0.0, 1.0) * smoothstep(0.15, 0.6, speed)
 
 
 ## Puts the left hand down on the ground at `at` (world), by `amount` 0..1 (0: on the weapon).

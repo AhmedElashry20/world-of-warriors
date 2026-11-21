@@ -328,3 +328,19 @@ double TuckAt(double Vy)
 }
 
 }  // namespace Wow::Jump
+
+namespace Wow::Crouch
+{
+
+double WalkUprightAt(double Crouch, double Speed, double Slide)
+{
+	const double X = Math::Clamp((Speed - 0.15) / (0.6 - 0.15), 0.0, 1.0);
+	return WalkUpright * Math::Clamp(Crouch, 0.0, 1.0) * X * X * (3.0 - 2.0 * X) * (1.0 - Math::Clamp(Slide, 0.0, 1.0));
+}
+
+double TppLiftAt(double Crouch)
+{
+	return TppLift * Math::Clamp(Crouch, 0.0, 1.0);
+}
+
+}  // namespace Wow::Crouch

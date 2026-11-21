@@ -35,6 +35,16 @@ const TPP_OFFSET := Vector3(0.75, 0.28, 4.0)
 const TPP_FOV := 1.1
 ## Radians up the third-person camera's spot follows the look (see _place_tpp_camera).
 const TPP_UP_SWING := 0.2
+## Third person crouched: the camera this much higher at a full crouch (see tpp_lift). At TPP_OFFSET
+## alone, 0.28 m over the crouched eyes, the line to the head crossed the pack's top (the second
+## and the biggest pack, tools/tpp_crouch_probe.gd); with it the face shows over the first two
+## packs and the helmet over the third, still and walking.
+const TPP_CROUCH_LIFT := 0.18
+
+
+## How much higher than TPP_OFFSET the third-person camera sits at `crouch` (0 standing, 1 down).
+static func tpp_lift(crouch: float) -> float:
+	return TPP_CROUCH_LIFT * clampf(crouch, 0.0, 1.0)
 ## How far the knees are drawn up in a jump, as a share of the crouch (seen from outside).
 const JUMP_TUCK := 0.5
 ## ... and the legs long again at this many m/s up or down.
@@ -1498,7 +1508,9 @@ func _place_tpp_camera() -> void:
 	# the pack filling the screen; the owner's phone, Oct 31). Looking down it swings all the way.
 	var r := camera.rotation
 	var swing := Basis.from_euler(Vector3(minf(r.x, TPP_UP_SWING), r.y, r.z), camera.rotation_order)
-	var want := swing * TPP_OFFSET * far * ease(_tpp, -1.6)
+	# Crouched, a little higher over the head (tpp_lift): the pack's top was over the crouched head.
+	var crouch := clampf(remap(_eye_up, EYE_STAND, EYE_CROUCH, 0.0, 1.0), 0.0, 1.0)
+	var want := (swing * TPP_OFFSET * far + Vector3.UP * tpp_lift(crouch)) * ease(_tpp, -1.6)
 	var reach := want.length()
 	if reach < 0.01:
 		return
