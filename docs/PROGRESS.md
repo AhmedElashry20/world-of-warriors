@@ -10770,3 +10770,31 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `308 tests, 0 failed assertions`.
 - **Not seen**: to picture the minarets in Riyadh, Cairo, Damascus, Algiers, Tripoli and Baghdad (the
   `mosque` shot and a view from the air).
+
+## 2026-11-22 — Round things lit round; a fort tower's top; the bounce light; the hip tried (not kept)
+
+- **Smooth round surfaces.** With the light now from the right side, a dome or round minaret of 16 flat faces
+  would read as 16 boards. `_ring_wall(..., smooth)` gives each corner the normal straight out from the axis,
+  tilted with the taper (`ring_profile_normal`, `_ring_wall_n`); `_revolve` (bulbs, the small domes, the
+  jamour's balls) averages the two sides meeting at each point of its outline, a point on the axis straight up
+  or down; `_dome` is now a `_revolve` of a quarter circle with the sphere's own normals. Smooth: the domes,
+  their drums, the round minarets and round balconies, the great mosques' round minaret, the forts' round
+  towers. Squares and octagons stay flat. The same triangles as before (Riyadh's mosques 82,333, Cairo's
+  96,648: unchanged).
+- **A fort's round tower's top** was wound to be seen from below: from a roof or the air the tower was open.
+  Now seen from above (collision unchanged, the same faces).
+- **The bounce light now does its job.** `TimeOfDay.set_bounce` is a weak warm light from low on the side away
+  from the sun, put in for the walls in shade ("nearly black"). With the walls' normals the other way it lit
+  the walls towards the sun instead; since this morning's fix it lights the shaded walls, as written.
+- **Tried and not kept: the right hand in sight at the hip.** At the hip the grip is about 7 cm in front of the
+  eye, so the right hand is drawn far under the screen's bottom (y 2.65 of its height; Call of Duty Mobile and
+  PUBG show it at the bottom right). Moved out and turned in (`HIP_OFFSET` z -0.3 and -0.42, `HIP_ROT` y 0.3
+  and 0.35), the hand came to y 1.30 and 1.02, but the left hand could no longer reach the handguard and was
+  slid 0.17 and 0.33 m back along the rifle, the two hands together. Left as it was (measured with
+  `tools/feel_review.gd` headless at 2460x1080). The reload on the same screen: 95 to 97 % of the rifle on the
+  screen, 94 to 96 % above the weapon bar's band.
+- New unit test `test_round_things_lit_round`: a round wall's corners share one normal straight out from the
+  axis, a dome's points are lit from its middle, a round tower's top is seen from above.
+- Evidence: unit `309 tests, 0 failed assertions`; `tools/normals_probe.gd` NORMALS OK on riyadh, cairo,
+  damascus, algiers, tripoli, baghdad, dubai, jeddah, abudhabi; city suite Riyadh `38 checks, 0 failed`, Cairo
+  `30 checks, 0 failed`.

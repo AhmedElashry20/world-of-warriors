@@ -1928,7 +1928,7 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	var segs := 16
 	# The dome stands on a drum a fifth of its radius tall, and carries a small finial.
 	var drum := r * 0.35
-	_ring_wall(st, c, r, r, h, h + drum, segs)
+	_ring_wall(st, c, r, r, h, h + drum, segs, 0.0, Color.WHITE, true)
 	_dome(st, c, r, h + drum)
 	# The minaret at the corner furthest from the dome, its faces square to the walls there.
 	var fi := 0
@@ -2014,13 +2014,13 @@ func _minaret(st: SurfaceTool, at: Vector2, wall: float, top: float, kind: Strin
 			_ring_wall(st, at, 1.45, 1.4, y1, y2, 8, q8)
 			_shaft_openings(st, at, 8, q8, 1.42, lerpf(y1, y2, 0.45), 0.4, 1.0, true, MINARET_DARK, 2, 0)
 			_minaret_balcony(st, at, 8, q8, 1.4, 1.95, y2)
-			_ring_wall(st, at, 1.05, 1.0, y2 + 0.22, y3, 12)
+			_ring_wall(st, at, 1.05, 1.0, y2 + 0.22, y3, 12, 0.0, Color.WHITE, true)
 			_minaret_balcony(st, at, 12, 0.0, 1.0, 1.5, y3)
 			for j in 8:
 				var post := at + Vector2.from_angle(TAU * (j + 0.5) / 8.0) * 0.78
 				_ring_wall(st, post, 0.11, 0.11, y3 + 0.22, top - 0.3, 4)
 			_ring_wall(st, at, 0.5, 0.5, y3 + 0.22, top - 0.3, 8, 0.0, MINARET_DARK)
-			_ring_wall(st, at, 0.95, 0.95, top - 0.3, top, 12)
+			_ring_wall(st, at, 0.95, 0.95, top - 0.3, top, 12, 0.0, Color.WHITE, true)
 			_ring_cap(st, at, 0.95, top - 0.3, false, 12)
 			_revolve(st, at, BULB, 0.9, 2.4, top, 12, Color.WHITE)
 			_finial(st, Vector3(at.x, top + 2.4 * 1.04, at.y), 0.35)
@@ -2087,12 +2087,12 @@ func _minaret(st: SurfaceTool, at: Vector2, wall: float, top: float, kind: Strin
 			# A round brick shaft with two bands of tiles, a corbelled balcony, a tiled upper shaft
 			# and a tiled bulb.
 			var yb := top * 0.72
-			_ring_wall(st, at, 1.45, 1.3, 0.0, yb, 16)
+			_ring_wall(st, at, 1.45, 1.3, 0.0, yb, 16, 0.0, Color.WHITE, true)
 			for y: float in [top * 0.32, top * 0.52]:
 				var r := lerpf(1.45, 1.3, y / yb) + 0.03
-				_ring_wall(st, at, r, r, y, y + 0.7, 16, 0.0, MINARET_TURQUOISE)
+				_ring_wall(st, at, r, r, y, y + 0.7, 16, 0.0, MINARET_TURQUOISE, true)
 			_minaret_balcony(st, at, 16, 0.0, 1.3, 1.9, yb)
-			_ring_wall(st, at, 1.0, 0.95, yb + 0.22, top, 16, 0.0, MINARET_TURQUOISE)
+			_ring_wall(st, at, 1.0, 0.95, yb + 0.22, top, 16, 0.0, MINARET_TURQUOISE, true)
 			_revolve(st, at, BULB, 1.0, 2.5, top, 16, MINARET_TURQUOISE)
 			_finial(st, Vector3(at.x, top + 2.5 * 1.04, at.y), 0.35)
 		_:
@@ -2100,10 +2100,10 @@ func _minaret(st: SurfaceTool, at: Vector2, wall: float, top: float, kind: Strin
 			# upper shaft, a pointed cap and a finial.
 			var mr := 1.3
 			var balcony := top * 0.68
-			_ring_wall(st, at, mr, mr * 0.95, 0.0, balcony, 16)
+			_ring_wall(st, at, mr, mr * 0.95, 0.0, balcony, 16, 0.0, Color.WHITE, true)
 			_minaret_balcony(st, at, 16, 0.0, mr * 0.95, mr + 0.6, balcony)
-			_ring_wall(st, at, mr * 0.75, mr * 0.7, balcony + 0.22, top, 16)
-			_ring_wall(st, at, mr * 0.7, 0.0, top, top + 3.0, 16)
+			_ring_wall(st, at, mr * 0.75, mr * 0.7, balcony + 0.22, top, 16, 0.0, Color.WHITE, true)
+			_ring_wall(st, at, mr * 0.7, 0.0, top, top + 3.0, 16, 0.0, Color.WHITE, true)
 			_finial(st, Vector3(at.x, top + 3.0, at.y), 0.35)
 
 
@@ -2112,12 +2112,13 @@ func _minaret(st: SurfaceTool, at: Vector2, wall: float, top: float, kind: Strin
 ## floor, and a parapet round it.
 func _minaret_balcony(st: SurfaceTool, at: Vector2, sides: int, phase: float, r: float, ro: float, y: float) -> void:
 	var mid := lerpf(r, ro, 0.55)
-	_ring_wall(st, at, r, mid, y - 0.9, y - 0.5, sides, phase)
-	_ring_wall(st, at, mid, mid, y - 0.5, y - 0.35, sides, phase)
-	_ring_wall(st, at, mid, ro, y - 0.35, y, sides, phase)
-	_ring_wall(st, at, ro, ro, y, y + 0.22, sides, phase)
+	var is_round := sides >= 12
+	_ring_wall(st, at, r, mid, y - 0.9, y - 0.5, sides, phase, Color.WHITE, is_round)
+	_ring_wall(st, at, mid, mid, y - 0.5, y - 0.35, sides, phase, Color.WHITE, is_round)
+	_ring_wall(st, at, mid, ro, y - 0.35, y, sides, phase, Color.WHITE, is_round)
+	_ring_wall(st, at, ro, ro, y, y + 0.22, sides, phase, Color.WHITE, is_round)
 	_ring_cap(st, at, ro, y + 0.22, true, sides, phase)
-	_ring_wall(st, at, ro - 0.06, ro - 0.06, y + 0.22, y + 1.05, sides, phase)
+	_ring_wall(st, at, ro - 0.06, ro - 0.06, y + 0.22, y + 1.05, sides, phase, Color.WHITE, is_round)
 
 
 ## Openings on the faces of a `sides`-sided shaft (turned by `phase`; `r` its corners' radius at
@@ -2137,12 +2138,30 @@ func _shaft_openings(st: SurfaceTool, at: Vector2, sides: int, phase: float, r: 
 
 
 ## A round shape turned from an outline of (radius, height) shares, `r` and `hgt` at full, standing
-## at height `y`.
-func _revolve(st: SurfaceTool, at: Vector2, outline: Array, r: float, hgt: float, y: float, segs: int, col: Color) -> void:
-	for k in outline.size() - 1:
-		var p: Vector2 = outline[k]
-		var q: Vector2 = outline[k + 1]
-		_ring_wall(st, at, p.x * r, q.x * r, y + p.y * hgt, y + q.y * hgt, segs, 0.0, col)
+## at height `y`; smooth, each point of the outline lit by the mean of the two sides meeting there
+## (a point on the axis straight up or down), or by `normals` when given (one per point).
+func _revolve(st: SurfaceTool, at: Vector2, outline: Array, r: float, hgt: float, y: float, segs: int, col: Color, normals: Array = []) -> void:
+	var pts: Array[Vector2] = []
+	for o: Vector2 in outline:
+		pts.append(Vector2(o.x * r, y + o.y * hgt))
+	var side: Array[Vector2] = []
+	for k in pts.size() - 1:
+		side.append(ring_profile_normal(pts[k].x, pts[k + 1].x, pts[k].y, pts[k + 1].y))
+	var at_point: Array[Vector2] = []
+	for k in pts.size():
+		if normals.size() == pts.size():
+			at_point.append(normals[k])
+		elif pts[k].x < 1e-5:
+			var other := pts[k - 1] if k > 0 else pts[1]
+			at_point.append(Vector2(0.0, 1.0 if pts[k].y >= other.y else -1.0))
+		elif k == 0:
+			at_point.append(side[0])
+		elif k == pts.size() - 1:
+			at_point.append(side[k - 1])
+		else:
+			at_point.append((side[k - 1] + side[k]).normalized())
+	for k in pts.size() - 1:
+		_ring_wall_n(st, at, pts[k].x, pts[k + 1].x, pts[k].y, pts[k + 1].y, segs, at_point[k], at_point[k + 1], 0.0, col)
 
 
 ## The Maghreb's jamour: a rod with three balls getting smaller up it.
@@ -2155,7 +2174,14 @@ func _jamour(st: SurfaceTool, at: Vector3) -> void:
 
 ## A round wall from y0 to y1, radius r0 at the foot to r1 at the top, facing out.
 ## (`segs` corners, the first at `phase` radians round from +x; a polygon's corner sits on the circle.)
-func _ring_wall(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y1: float, segs: int, phase := 0.0, col := Color.WHITE) -> void:
+## `smooth`: lit as the round thing it stands for, each corner's normal straight out from the axis
+## (tilted with the taper), not each face flat: a dome or a round minaret of 16 faces read as 16
+## flat boards once the light came from the right side (Nov 22). Squares and octagons stay flat.
+func _ring_wall(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y1: float, segs: int, phase := 0.0, col := Color.WHITE, smooth := false) -> void:
+	if smooth:
+		var n := ring_profile_normal(r0, r1, y0, y1)
+		_ring_wall_n(st, at, r0, r1, y0, y1, segs, n, n, phase, col)
+		return
 	for j in segs:
 		var b0 := phase + TAU * j / segs
 		var b1 := phase + TAU * (j + 1) / segs
@@ -2164,6 +2190,35 @@ func _ring_wall(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y
 		var p2 := Vector3(at.x + cos(b0) * r1, y1, at.y + sin(b0) * r1)
 		var p3 := Vector3(at.x + cos(b1) * r1, y1, at.y + sin(b1) * r1)
 		_quad(st, PackedVector3Array(), p0, p1, p2, p3, col)
+
+
+## A round wall's normal in its outline: (out from the axis, up), square to the side from (r0, y0)
+## to (r1, y1).
+static func ring_profile_normal(r0: float, r1: float, y0: float, y1: float) -> Vector2:
+	return Vector2(y1 - y0, r0 - r1).normalized()
+
+
+## A round wall with its normals given in the outline at its foot (`nb`) and top (`nt`), each
+## (out from the axis, up), turned round to each corner: smooth across the corners (and, with
+## the next ring's normals the same where they meet, across the rings).
+func _ring_wall_n(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y1: float, segs: int, nb: Vector2, nt: Vector2, phase := 0.0, col := Color.WHITE) -> void:
+	var c := _tinted(col)
+	for j in segs:
+		var b0 := phase + TAU * j / segs
+		var b1 := phase + TAU * (j + 1) / segs
+		var p0 := Vector3(at.x + cos(b1) * r0, y0, at.y + sin(b1) * r0)
+		var p1 := Vector3(at.x + cos(b0) * r0, y0, at.y + sin(b0) * r0)
+		var p2 := Vector3(at.x + cos(b0) * r1, y1, at.y + sin(b0) * r1)
+		var p3 := Vector3(at.x + cos(b1) * r1, y1, at.y + sin(b1) * r1)
+		var n0 := Vector3(cos(b1) * nb.x, nb.y, sin(b1) * nb.x)
+		var n1 := Vector3(cos(b0) * nb.x, nb.y, sin(b0) * nb.x)
+		var n2 := Vector3(cos(b0) * nt.x, nt.y, sin(b0) * nt.x)
+		var n3 := Vector3(cos(b1) * nt.x, nt.y, sin(b1) * nt.x)
+		# (As _quad's triangles: p0, p2, p1 and p0, p3, p2.)
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			st.set_color(c)
+			st.set_normal([n0, n1, n2, n3][k])
+			st.add_vertex([p0, p1, p2, p3][k])
 
 
 ## A flat disc of radius r at height y, facing up (or down); `segs` and `phase` as _ring_wall's.
@@ -2898,10 +2953,10 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	_square_minaret(st, faces, at.call(L - 3.0, 3.0), 2.6, 44.0)
 	var west_m: Vector2 = at.call(3.0, 3.0)
 	if st:
-		_ring_wall(st, west_m, 2.2, 2.0, 0.0, 30.0, 12)
-		_ring_wall(st, west_m, 2.7, 2.7, 30.0, 30.4, 12)
+		_ring_wall(st, west_m, 2.2, 2.0, 0.0, 30.0, 12, 0.0, Color.WHITE, true)
+		_ring_wall(st, west_m, 2.7, 2.7, 30.0, 30.4, 12, 0.0, Color.WHITE, true)
 		_ring_cap(st, west_m, 2.7, 30.4, true)
-		_ring_wall(st, west_m, 1.5, 1.4, 30.4, 37.0, 12)
+		_ring_wall(st, west_m, 1.5, 1.4, 30.4, 37.0, 12, 0.0, Color.WHITE, true)
 		for j in 12:
 			var b0 := TAU * j / 12.0
 			var b1 := TAU * (j + 1) / 12.0
@@ -2936,18 +2991,15 @@ func _gable(st: SurfaceTool, faces: PackedVector3Array, a: Vector2, b: Vector2, 
 	faces.append_array(PackedVector3Array([A, R0, Dv, B, C, R1]))
 
 
-## A dome of radius r standing on a circle at height y, with a finial.
+## A dome of radius r standing on a circle at height y, with a finial: a half sphere of 6 rings of
+## 16, lit smooth (each point's normal from the sphere's middle).
+const DOME_RINGS := 6
 func _dome(st: SurfaceTool, c: Vector2, r: float, y: float) -> void:
-	var segs := 16
-	var rings := 6
-	for i in rings:
-		var a0 := PI * 0.5 * i / rings
-		var a1 := PI * 0.5 * (i + 1) / rings
-		for j in segs:
-			var b0 := TAU * j / segs
-			var b1 := TAU * (j + 1) / segs
-			var vv := func(a: float, bb: float) -> Vector3: return Vector3(c.x + cos(a) * cos(bb) * r, y + sin(a) * r, c.y + cos(a) * sin(bb) * r)
-			_quad(st, PackedVector3Array(), vv.call(a0, b1), vv.call(a0, b0), vv.call(a1, b0), vv.call(a1, b1))
+	var outline: Array[Vector2] = []
+	for i in DOME_RINGS + 1:
+		var a := PI * 0.5 * i / DOME_RINGS
+		outline.append(Vector2(cos(a), sin(a)))
+	_revolve(st, c, outline, r, r, y, 16, Color.WHITE, outline)
 	_finial(st, Vector3(c.x, y + r, c.y), 0.5)
 
 
@@ -3084,13 +3136,18 @@ func _round_tower(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, r0: f
 		var b1 := Vector3(at.x + cos(a1) * r0, 0.0, at.y + sin(a1) * r0)
 		var t0 := Vector3(at.x + cos(a0) * r1, top, at.y + sin(a0) * r1)
 		var t1 := Vector3(at.x + cos(a1) * r1, top, at.y + sin(a1) * r1)
-		_quad(st, faces, b1, b0, t0, t1)
+		faces.append_array(PackedVector3Array([b1, t0, b0, b1, t1, t0]))
 		ring.append(Vector2(t0.x, t0.z))
+	# Lit round (a tower of 14 faces read as 14 boards), the same triangles.
+	if st:
+		_ring_wall(st, at, r0, r1, 0.0, top, segs, 0.0, Color.WHITE, true)
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
 	var tris := Geometry2D.triangulate_polygon(ring)
 	for k in range(0, tris.size(), 3):
-		var cap := [Vector3(ring[tris[k]].x, top, ring[tris[k]].y), Vector3(ring[tris[k + 2]].x, top, ring[tris[k + 2]].y), Vector3(ring[tris[k + 1]].x, top, ring[tris[k + 1]].y)]
+		# (In the outline's own order, seen from above as the roofs are: it was the other way, the
+		# tower's top seen only from inside it.)
+		var cap := [Vector3(ring[tris[k]].x, top, ring[tris[k]].y), Vector3(ring[tris[k + 1]].x, top, ring[tris[k + 1]].y), Vector3(ring[tris[k + 2]].x, top, ring[tris[k + 2]].y)]
 		faces.append_array(PackedVector3Array(cap))
 		if st:
 			_tri(st, cap[0], cap[1], cap[2], Color.WHITE)

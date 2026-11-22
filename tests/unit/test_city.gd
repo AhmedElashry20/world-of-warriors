@@ -198,3 +198,57 @@ func test_each_towns_minaret() -> void:
 		check(lit_wrong == 0 and rays > 40 and turned_away == 0 and reach < 2.7 and high > top and high < top + 6.5 and v.size() / 3 < 800,
 			"%s: %d triangles, lit on their seen side (wrong %d); %d rays from outside, %d met a face turned away; %.2f m out, %.1f m up" % [kind, v.size() / 3, lit_wrong, rays, turned_away, reach, high])
 	c.free()
+
+
+## Round things lit round: a round wall's corners share one normal, straight out from the axis, a
+## dome's each point's from its middle (flat faces read as boards once the light came from the right
+## side); a fort's round tower too, and its top seen from above (it was seen only from inside).
+func test_round_things_lit_round() -> void:
+	var c := CityMap.new()
+	c.data = {"style": ""}
+	var arrays := func(draw: Callable) -> Array:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		draw.call(st)
+		return st.commit().surface_get_arrays(0)
+	var a: Array = arrays.call(func(st: SurfaceTool) -> void: c._ring_wall(st, Vector2.ZERO, 1.0, 0.8, 0.0, 3.0, 16, 0.0, Color.WHITE, true))
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var at := {}
+	var split := 0
+	var off_axis := 0.0
+	for i in v.size():
+		var key := v[i].snapped(Vector3.ONE * 0.001)
+		if at.has(key) and (at[key] as Vector3).distance_to(n[i]) > 1e-4:
+			split += 1
+		at[key] = n[i]
+		off_axis = maxf(off_axis, absf(n[i].dot(Vector3(-v[i].z, 0.0, v[i].x).normalized())))
+	check(split == 0 and off_axis < 1e-4, "a round wall: one normal at each corner (%d split), straight out from the axis (%.5f off)" % [split, off_axis])
+	a = arrays.call(func(st: SurfaceTool) -> void: c._dome(st, Vector2.ZERO, 2.0, 5.0))
+	v = a[Mesh.ARRAY_VERTEX]
+	n = a[Mesh.ARRAY_NORMAL]
+	var worst := 0.0
+	for i in v.size():
+		var r := v[i] - Vector3(0.0, 5.0, 0.0)
+		if absf(r.length() - 2.0) < 0.01 and v[i].y < 6.999:
+			worst = maxf(worst, n[i].distance_to(r.normalized()))
+	check(worst < 0.01, "a dome: each point lit from the sphere's middle (worst %.4f off)" % worst)
+	a = arrays.call(func(st: SurfaceTool) -> void: c._round_tower(st, PackedVector3Array(), Vector2.ZERO, 3.0, 2.6, 9.0))
+	v = a[Mesh.ARRAY_VERTEX]
+	n = a[Mesh.ARRAY_NORMAL]
+	var top_from_above := 0
+	var top_tris := 0
+	var lit_wrong := 0
+	for k in range(0, v.size(), 3):
+		var seen := (v[k + 2] - v[k]).cross(v[k + 1] - v[k])
+		if seen.length() < 1e-9:
+			continue
+		for i in 3:
+			if n[k + i].dot(seen) <= 0.0:
+				lit_wrong += 1
+		if absf(v[k].y - 9.0) < 1e-3 and absf(v[k + 1].y - 9.0) < 1e-3 and absf(v[k + 2].y - 9.0) < 1e-3 and absf(seen.normalized().y) > 0.99:
+			top_tris += 1
+			if seen.y > 0.0:
+				top_from_above += 1
+	check(top_tris > 0 and top_from_above == top_tris and lit_wrong == 0, "a fort's round tower: its top seen from above (%d of %d), every point lit on its seen side (%d wrong)" % [top_from_above, top_tris, lit_wrong])
+	c.free()
