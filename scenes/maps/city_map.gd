@@ -7,7 +7,8 @@ extends Node3D
 ## and the whole layout are fixed by the file, so a server and its clients build the same world.
 ##
 ## Mosques get a dome and a minaret and are recorded in `no_combat` (the rule is no fighting in
-## mosques: they are closed, and their footprints are listed for the game to keep fights out).
+## mosques: they are closed, and their footprints are listed for the game to keep fights out; no one
+## goes onto one either: the server puts anyone found on one down outside it, out_of_mosque).
 
 const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DATA := "res://data/maps/%s.json"
@@ -552,10 +553,88 @@ func minimap_area() -> Rect2:
 
 ## True when `at` stands inside a mosque's footprint.
 func in_no_combat(at: Vector3) -> bool:
-	for poly in no_combat:
-		if Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), poly):
-			return true
-	return false
+	return _mosque_at(Vector2(at.x, at.z)) >= 0
+
+
+## The index in no_combat of the mosque whose footprint `here` is in, -1 when none.
+func _mosque_at(here: Vector2) -> int:
+	var boxed := _no_combat_boxes.size() == no_combat.size()
+	for k in no_combat.size():
+		if boxed and not _no_combat_boxes[k].has_point(here):
+			continue
+		if Geometry2D.is_point_in_polygon(here, no_combat[k]):
+			return k
+	return -1
+
+
+## Mosques are closed: no one goes in, nor up on them (the owner, Nov 22: "no one is allowed into
+## these mosques"). Their walls are solid and have no gate, but the roof of the house next door is
+## a jump away, and a parachute comes down anywhere: someone standing on a mosque (its roof, its
+## dome, a great mosque's courtyard) is put down in the street outside its nearest wall, MOSQUE_OUT
+## metres from it.
+const MOSQUE_OUT := 1.2
+var _no_combat_boxes: Array[Rect2] = []
+
+
+## The points outside footprint `poly` where someone at `here` (inside it) would be put down,
+## nearest first: off each wall's point nearest `here` along the wall's outward side, MOSQUE_OUT
+## out and twice and three times that (a parked car or a lamp may stand by the wall). None inside
+## the footprint nor nearer than MOSQUE_OUT to any of its walls (an L-shaped one's other arm, the
+## wall round its inner corner).
+static func mosque_exits(here: Vector2, poly: PackedVector2Array) -> PackedVector2Array:
+	var found: Array = []
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		if a.distance_to(b) < 0.05:
+			continue
+		var dir := (b - a).normalized()
+		var q := Geometry2D.get_closest_point_to_segment(here, a, b)
+		var out := Vector2(dir.y, -dir.x)
+		if Geometry2D.is_point_in_polygon(a.lerp(b, 0.5) + out * 0.05, poly):
+			out = -out
+		for k: float in [1.0, 2.0, 3.0]:
+			var p := q + out * MOSQUE_OUT * k
+			if not Geometry2D.is_point_in_polygon(p, poly) and _clearance(p, poly) > MOSQUE_OUT - 1e-4:
+				found.append([here.distance_squared_to(p), p])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	var exits := PackedVector2Array()
+	for e: Array in found:
+		exits.append(e[1])
+	return exits
+
+
+## How far `p` is from the nearest of footprint `poly`'s walls.
+static func _clearance(p: Vector2, poly: PackedVector2Array) -> float:
+	var best := INF
+	for i in poly.size():
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])))
+	return best
+
+
+## Where someone standing at `at` on or in a mosque is put down (see MOSQUE_OUT): the nearest of
+## its exits where a body fits (not in another building, a car, the water or another mosque) and
+## inside the fighting area if `at` is, at the ground; failing all of them the nearest street point.
+## Vector3.INF when `at` is not on a mosque.
+func out_of_mosque(at: Vector3) -> Vector3:
+	var here := Vector2(at.x, at.z)
+	var k := _mosque_at(here)
+	if k < 0:
+		return Vector3.INF
+	# (Kept inside the fighting area when found inside it; a parachute may come down outside.)
+	var lim := play_half() - Vector2(1.0, 1.0)
+	var inside := absf(here.x - _play_centre.x) <= lim.x and absf(here.y - _play_centre.y) <= lim.y
+	for p in mosque_exits(here, no_combat[k]):
+		var off := p - _play_centre
+		if inside and (absf(off.x) > lim.x or absf(off.y) > lim.y):
+			continue
+		if _room_for_body(p) and _mosque_at(p) < 0 and ashore(Vector3(p.x, 0.0, p.y)) == Vector3.INF:
+			return Vector3(p.x, 0.1, p.y)
+	var best := Vector3.INF
+	for w in waypoints:
+		if _mosque_at(Vector2(w.x, w.z)) < 0 and (best == Vector3.INF or Vector2(w.x, w.z).distance_squared_to(here) < Vector2(best.x, best.z).distance_squared_to(here)):
+			best = w
+	return Vector3(best.x, 0.1, best.z) if best != Vector3.INF else Vector3.INF
 
 
 # --- Materials ----------------------------------------------------------------
@@ -730,6 +809,10 @@ func _buildings() -> void:
 				not walled and not great, _towers[_towers.size() - 1] if towers_new else []])
 		if kind == "mosque":
 			no_combat.append(poly)
+			var mbox := Rect2(poly[0], Vector2.ZERO)
+			for mq in poly:
+				mbox = mbox.expand(mq)
+			_no_combat_boxes.append(mbox.grow(0.01))
 			if not server_only and not great:
 				_mosque_top(st, poly, h)
 	var body := StaticBody3D.new()

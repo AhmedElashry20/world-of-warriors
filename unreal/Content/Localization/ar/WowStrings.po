@@ -1023,6 +1023,10 @@ msgctxt "WowStrings,range.ping"
 msgid "Ping: {ms} ms"
 msgstr "البينج: {ms} ms"
 
+msgctxt "WowStrings,range.weak_line"
+msgid "Weak connection"
+msgstr "الاتصال ضعيف"
+
 msgctxt "WowStrings,range.fps"
 msgid "{fps} FPS"
 msgstr "{fps} إطار/ث"
@@ -1586,6 +1590,10 @@ msgstr "اركب جنب السواق [{key}]"
 msgctxt "WowStrings,range.red_zone"
 msgid "Red zone: shelling soon — get under a roof!"
 msgstr "منطقة حمرا: قصف جاي — ادخل تحت سقف!"
+
+msgctxt "WowStrings,range.mosque_closed"
+msgid "No one goes into the mosques: you are back in the street."
+msgstr "المساجد ممنوع الدخول فيها: رجعناك للشارع."
 
 msgctxt "WowStrings,settings.touch_size"
 msgid "Button size"

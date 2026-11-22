@@ -97,6 +97,45 @@ func _run() -> void:
 	# It stays where it is (a Hardpoint zone would have moved on by now).
 	await _seconds(1.0)
 	check(server.hardpoint.position().is_equal_approx(zone) and client.hardpoint.position().is_equal_approx(zone) and server.hardpoint.index == 0, "it never moves on")
+	# No one goes into the mosques (the owner, Nov 22): the client's player put on a mosque's roof in
+	# the fighting area (as from the next roof, or by parachute) is put down by the server in the
+	# street outside it, the client sees itself there, and is told why.
+	if server.map is CityMap:
+		var city: CityMap = server.map
+		var area: Rect2 = server.fight_area().grow(-10.0)
+		var roof := Vector3.INF
+		# (Any point of a footprint inside the area: Riyadh's great mosque stands across its edge.)
+		for poly: PackedVector2Array in city.no_combat:
+			var tri := Geometry2D.triangulate_polygon(poly)
+			for k in range(0, tri.size() - 2, 3):
+				var inner := (poly[tri[k]] + poly[tri[k + 1]] + poly[tri[k + 2]]) / 3.0
+				if not area.has_point(inner):
+					continue
+				var hit: Dictionary = server.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(inner.x, 300.0, inner.y), Vector3(inner.x, -1.0, inner.y), 1))
+				if not hit.is_empty() and (hit["position"] as Vector3).y > 2.0:
+					roof = (hit["position"] as Vector3) + Vector3(0, 0.3, 0)
+					break
+			if roof != Vector3.INF:
+				break
+		check(roof != Vector3.INF, "a mosque with its roof in the fighting area to try (%s)" % roof)
+		if roof != Vector3.INF:
+			var told := [false]
+			client.mosque_closed.connect(func() -> void: told[0] = true)
+			var before: int = server.kept_out
+			var put := await _wait_until(func() -> bool:
+				if server.kept_out == before:
+					me.global_position = roof
+					me.velocity = Vector3.ZERO
+				return server.kept_out > before, 3.0)
+			await _seconds(0.5)
+			var at: Vector3 = me.global_position
+			check(put and not city.in_no_combat(at) and at.y < 0.5, "a player on a mosque's roof (%.1f m up) is put down in the street outside it (%s, %.1f m up)" % [roof.y, Vector2(at.x, at.z).snapped(Vector2.ONE * 0.1), at.y])
+			var seen_down := await _wait_until(func() -> bool:
+				var lp: Vector3 = client.local_player.global_position
+				return not city.in_no_combat(lp) and lp.y < 0.5 and Vector2(lp.x, lp.z).distance_to(Vector2(at.x, at.z)) < 1.0, 2.0)
+			check(seen_down, "the client sees itself there too (%s)" % client.local_player.global_position.snapped(Vector3.ONE * 0.1))
+			var heard := await _wait_until(func() -> bool: return told[0], 2.0)
+			check(heard, "and the client is told why (no one goes into the mosques)")
 	# The bots go for it (holding their fire: this measures where they go). 60 s with spawns as long
 	# a walk away on both sides; 90 s without (Masmak: a team walks round the fort, about 200 m).
 	me.global_position = server._team_spawn(team)

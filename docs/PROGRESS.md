@@ -10847,3 +10847,48 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   over Cairo's.
 - Evidence: unit `311 tests, 0 failed assertions`; Riyadh and Jeddah client builds: `tools/normals_probe.gd`
   NORMALS OK, `tools/from_above_probe.gd` 0 of 25,921 rays each.
+
+## 2026-11-22 — No one goes into the mosques: put down in the street outside (server rule, ported)
+
+- The owner (Nov 22): "المساجد دي ممنوع الدخول فيها" (no one is allowed into these mosques). Their walls were
+  already solid with no gate (the doors and portals are drawn only), but nothing kept anyone off them: the
+  roof of the house next door is a jump away (players walk up to roofs and vault parapets: the CITY suite),
+  Riyadh's and old Jeddah's mosques are flat-roofed since this morning, and a parachute comes down anywhere,
+  a great mosque's open courtyard too.
+  Measured (a building touching a mosque in the fighting area with its roof no more than 1 m under the
+  mosque's): Riyadh 1 of 1, Deira 1 of 3, Baghdad 1 of 2, Tripoli 1 of 6, Algiers 1 of 2, Beirut 1 of 4.
+- `CityMap.out_of_mosque(at)`: someone standing on a mosque (its roof, its dome, a great mosque's courtyard)
+  is put down in the street outside its nearest wall, `MOSQUE_OUT` 1.2 m out (or 2.4, 3.6 m: a parked car or
+  a lamp by the wall), where a body fits (`_room_for_body`: no building, car, prop), not in the water nor on
+  another mosque, inside the fighting area when found inside it; failing all of them the nearest street
+  point. `CityMap.mosque_exits` (static) gives the exits nearest first, never inside the footprint nor nearer
+  than 1.2 m to any of its walls (an L-shaped mosque's other arm, the wall round its inner corner: found by
+  the Unreal test). `in_no_combat` now checks each mosque's bounds first.
+- Server (`Range._keep_out`, was `_out_of_the_water`, every 6 ticks): for anyone alive, on the ground and not
+  in a car, the water first, then the mosques; the player is told (`mosque_closed`, an RPC to a remote one):
+  "المساجد ممنوع الدخول فيها: رجعناك للشارع." under the place title. Bots are moved too, not told.
+- Beirut's Zawiya Ibn 'Arraq (a Mamluk zawiya, a small mosque) was in the data as a house: now a mosque
+  (`data/maps/beirut.json`, and `tools/maps/import_city.py`'s `KNOWN_MOSQUES`, which `kind_of` now reads
+  too, so a new import keeps it).
+- Unreal: `Rules/WowMosque.{h,cpp}` (`Wow::Mosque::Exits`, `OutOfMosque` with the level's own "a body fits"
+  and street points), `RulesTests/mosque_tests.cpp` (3 tests). String `range.mosque_closed` through
+  `unreal/Tools/make_data.py` (which also brought in `range.weak_line`, missing since f9baf72).
+- Tests: unit `test_put_down_outside_a_mosque` (the exits of a hall and an L, either winding; a Riyadh
+  mosque's roof to the street; each of Riyadh's 3 mosques, the 2 outside the fighting area too, puts one down
+  by its own wall). City suite `_off_the_mosques`: a real body on every mosque of the fighting area (a point
+  of its footprint inside the area: Riyadh's great mosque stands across its edge) and in each great mosque's
+  courtyard there, put down and simulated half a second: on the ground, in no building, mosque or water,
+  where it was put. The CP suite (server and client over ENet, Riyadh): the client's player put on a mosque's
+  roof 9.3 m up is put down in the street (0.1 m up), the client sees itself there and gets the message.
+- Found by the tests on the way: Cairo's great mosque lies outside its fighting area, so every exit was
+  refused as outside the area and the fallback street point was 220 m off: the area now binds the exits only
+  for someone found inside it (a parachute may come down outside).
+- Not done: churches and other places of worship (`worship`, Beirut 11) keep their old rule (closed walls, no
+  one put off their roofs); the remains of the al-Sayyida mosque in Algiers (an excavation under a canopy) are
+  left as they are.
+- Evidence: unit `312 tests, 0 failed assertions`; city suite on all 16 districts `0 failed` (Riyadh 40,
+  Jeddah 31, Cairo 30, Damascus 36, Dubai 40, Abu Dhabi 33, Al-Olaya 27, Al-Hamra 17, Downtown Cairo 27, Amman
+  33, Deira 29, Baghdad 35, Tripoli 36, Algiers 36, Beirut 31, Khartoum 29 checks; the mosques of 10 of them
+  in their fighting areas, every one put down 1.2 m from its wall); CP `15 checks, 0 failed`; net `102`, story
+  `24`, operation `61`, match `36`, all `0 failed`; Unreal rules `251 tests, 22467 checks, 0 failed` with g++,
+  clang++ and ASan + UBSan, the unity build clean; `make_data.py --check` up to date. Not pictured.

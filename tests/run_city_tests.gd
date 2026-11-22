@@ -407,6 +407,7 @@ func _run() -> void:
 		_townsfolk_take_shelter(c, name)
 		_indoors(c, name)
 		await _tpp_by_wall(c, name)
+		_off_the_mosques(c, name)
 		_furniture_in_rooms(c, name)
 		_place_names(c, name)
 		_parked_cars_ok(c, name)
@@ -685,6 +686,76 @@ func _tpp_by_wall(c: Node, name: String) -> void:
 			await process_frame
 		check(p.camera.position.length() > 2.0, "%s: in the open the third-person camera sits back over the shoulder (%.2f m from the body's centre)" % [name, p.camera.position.length()])
 	p.queue_free()
+
+
+## No one goes into the mosques (the owner, Nov 22): a body standing on every mosque of the fighting
+## area (its roof, as from the next roof or a parachute; a great mosque's courtyard) is put down by
+## CityMap.out_of_mosque in the street outside it and stands there: on the ground, in no building,
+## no mosque, no water. A street point is not moved.
+func _off_the_mosques(c: Node, name: String) -> void:
+	var space: PhysicsDirectSpaceState3D = c.get_world_3d().direct_space_state
+	var lim: Vector2 = c.play_half()
+	var centre: Vector2 = c.play_centre()
+	var p: Node = load("res://scenes/range/net_player.gd").new()
+	p.setup(82, BalanceConfig.new(), load("res://data/weapons/rifle.tres"), false)
+	c.add_child(p)
+	var tried := 0
+	var stood := 0
+	var furthest := 0.0
+	var by_street := 0
+	var bad: PackedStringArray = []
+	var spots: Array = []
+	var yards := 0
+	# (A point of each footprint inside the area: Riyadh's great mosque stands across its edge.)
+	for poly: PackedVector2Array in c.no_combat:
+		var tri := Geometry2D.triangulate_polygon(poly)
+		for k in range(0, tri.size() - 2, 3):
+			var inner := (poly[tri[k]] + poly[tri[k + 1]] + poly[tri[k + 2]]) / 3.0
+			if absf(inner.x - centre.x) < lim.x - 4.0 and absf(inner.y - centre.y) < lim.y - 4.0:
+				spots.append([inner, poly])
+				break
+	for yard: Vector2 in c.great_yards:
+		if absf(yard.x - centre.x) > lim.x - 4.0 or absf(yard.y - centre.y) > lim.y - 4.0:
+			continue
+		for poly: PackedVector2Array in c.great_mosques:
+			if Geometry2D.is_point_in_polygon(yard, poly):
+				spots.append([yard, poly])
+				yards += 1
+	for e: Array in spots:
+		var inner: Vector2 = e[0]
+		var poly: PackedVector2Array = e[1]
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(inner.x, 300.0, inner.y), Vector3(inner.x, -1.0, inner.y), 1))
+		var on: Vector3 = (hit["position"] as Vector3) if not hit.is_empty() else Vector3(inner.x, 0.0, inner.y)
+		tried += 1
+		var to: Vector3 = c.out_of_mosque(on + Vector3(0, 0.05, 0))
+		if to == Vector3.INF:
+			bad.append("not moved off (%.0f, %.0f)" % [inner.x, inner.y])
+			continue
+		var t2 := Vector2(to.x, to.z)
+		var gap := INF
+		for i in poly.size():
+			gap = minf(gap, t2.distance_to(Geometry2D.get_closest_point_to_segment(t2, poly[i], poly[(i + 1) % poly.size()])))
+		furthest = maxf(furthest, gap)
+		by_street += 1 if gap > 3.0 * c.MOSQUE_OUT + 0.01 else 0
+		p.global_position = to
+		p.velocity = Vector3.ZERO
+		for i in 30:
+			var f := NetInput.new()
+			f.seq = i
+			p.simulate(f, DT)
+		var at: Vector3 = p.global_position
+		var a2 := Vector2(at.x, at.z)
+		if gap < 6.0 and at.y < 0.3 and at.y > -0.3 and not c.in_no_combat(at) and c.inside_depth(a2) <= 0.0 and c.ashore(at) == Vector3.INF and a2.distance_to(t2) < 0.3:
+			stood += 1
+		else:
+			bad.append("(%.0f, %.0f) -> %s" % [inner.x, inner.y, at.snapped(Vector3.ONE * 0.01)])
+	p.queue_free()
+	if tried == 0:
+		print("  note  %s: no mosque in the fighting area" % name)
+		return
+	check(stood == tried, "%s: on any of the fighting area's %d mosques (%d great mosque courtyards), a body is put down in the street outside it and stands there (%d did; furthest %.1f m from its wall, %d at a street point)%s" % [name, tried, yards, stood, furthest, by_street, "" if bad.is_empty() else " -- " + ", ".join(bad.slice(0, 4))])
+	var street: Vector3 = c.waypoints[0] if not (c.waypoints as PackedVector3Array).is_empty() else Vector3(9999, 0, 9999)
+	check(c.out_of_mosque(street + Vector3(0, 0.1, 0)) == Vector3.INF, "%s: someone in the street is not moved" % name)
 
 
 ## Gunfire sends the townspeople near it into the open houses (through the doorways, not the

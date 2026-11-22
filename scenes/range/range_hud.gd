@@ -351,6 +351,7 @@ func _ready() -> void:
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
 		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
 	session.red_zone_started.connect(func() -> void: message(tr("range.red_zone")))
+	session.mosque_closed.connect(func() -> void: message(tr("range.mosque_closed")))
 	session.mortar_called.connect(func(team: int) -> void:
 		var tdm: TdmMatch = session.get("tdm")
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1

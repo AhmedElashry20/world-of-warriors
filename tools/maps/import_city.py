@@ -104,7 +104,9 @@ CITIES = {
 
 # Mosques the map data names without saying they are mosques (a point tagged only as an
 # attraction): Jeddah's Al-Shafi'i Mosque, one of its oldest. Never a place to fight in.
-KNOWN_MOSQUES = {"Al-Shafi’i", "Al-Shafi'i", "مسجد الشافعي"}
+# Mosques whose building OSM gives as something else: the Al-Shafi'i Mosque (Cairo), the Mamluk
+# zawiya of Ibn 'Arraq (Beirut, a small mosque: mapped as a house, it was an open house to fight in).
+KNOWN_MOSQUES = {"Al-Shafi’i", "Al-Shafi'i", "مسجد الشافعي", "Zawiyat Ibn 'Arraq", "زاوية ابن عراق"}
 
 STREET_WIDTH = {"motorway": 18.0, "trunk": 16.0, "primary": 14.0, "primary_link": 8.0, "secondary": 12.0,
                 "secondary_link": 7.0, "tertiary": 10.0, "tertiary_link": 6.0, "residential": 7.0,
@@ -435,6 +437,8 @@ def kind_of(tags):
         return "roof"
     if tags.get("amenity") == "place_of_worship" or b in ("mosque", "church", "cathedral", "chapel", "temple"):
         return "mosque" if tags.get("religion", "muslim") == "muslim" or b == "mosque" else "worship"
+    if tags.get("name", "") in KNOWN_MOSQUES or tags.get("name:en", "") in KNOWN_MOSQUES or tags.get("name:ar", "") in KNOWN_MOSQUES:
+        return "mosque"
     # A tomb or a mausoleum is never a place to fight in, as a place of worship (Beirut's centre
     # has one mapped as a plain building).
     grave = (tags.get("name:en", "") + " " + tags.get("name", "")).lower()

@@ -38,6 +38,46 @@ func test_mosques_are_out_of_the_fight() -> void:
 	c.free()
 
 
+## No one goes into the mosques (the owner, Nov 22): the points someone found on one is put down at
+## are outside it, nearest first, MOSQUE_OUT off its nearest wall, never in an L's other arm nor on
+## the wall round its inner corner, either winding.
+func test_put_down_outside_a_mosque() -> void:
+	var hall := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 12), Vector2(0, 12)])
+	var e := CityMap.mosque_exits(Vector2(2, 5), hall)
+	check(e.size() == 12, "three steps out of each of the four walls (%d)" % e.size())
+	check(e[0].is_equal_approx(Vector2(-CityMap.MOSQUE_OUT, 5)), "nearest first: straight out of the nearest wall (%s)" % e[0])
+	var back := hall.duplicate()
+	back.reverse()
+	check(CityMap.mosque_exits(Vector2(2, 5), back)[0].is_equal_approx(e[0]), "the other winding: the same")
+	var ell := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 6), Vector2(10, 6), Vector2(10, 12), Vector2(0, 12)])
+	var le := CityMap.mosque_exits(Vector2(8, 8), ell)
+	var inside := 0
+	var on_wall := 0
+	for q in le:
+		inside += 1 if Geometry2D.is_point_in_polygon(q, ell) else 0
+		on_wall += 1 if CityMap._clearance(q, ell) < CityMap.MOSQUE_OUT - 0.001 else 0
+	check(inside == 0 and on_wall == 0, "an L: none in its other arm nor by its walls (%d in, %d by a wall)" % [inside, on_wall])
+	check(le[0].is_equal_approx(Vector2(10.0 + CityMap.MOSQUE_OUT, 8)), "an L: out through the inner wall into the notch (%s)" % le[0])
+	var c := CityMap.new()
+	c.build("riyadh", true)
+	var m: PackedVector2Array = c.no_combat[0]
+	var tri := Geometry2D.triangulate_polygon(m)
+	var inner := (m[tri[0]] + m[tri[1]] + m[tri[2]]) / 3.0
+	var to := c.out_of_mosque(Vector3(inner.x, 9.0, inner.y))
+	check(to != Vector3.INF and not c.in_no_combat(to) and not c._in_building(Vector2(to.x, to.z)) and is_equal_approx(to.y, 0.1), "on a Riyadh mosque's roof: put down in the street (%s)" % to)
+	check(c.out_of_mosque(c.waypoints[0]) == Vector3.INF, "in the street: not moved")
+	# Every one of Riyadh's mosques, the two outside the fighting area too (a parachute may come
+	# down out there): put down by its wall, not at a street point far off.
+	var near := 0
+	for poly: PackedVector2Array in c.no_combat:
+		var t2 := Geometry2D.triangulate_polygon(poly)
+		var q := (poly[t2[0]] + poly[t2[1]] + poly[t2[2]]) / 3.0
+		var down := c.out_of_mosque(Vector3(q.x, 6.0, q.y))
+		near += 1 if down != Vector3.INF and CityMap._clearance(Vector2(down.x, down.z), poly) < 3.0 * CityMap.MOSQUE_OUT + 0.01 else 0
+	check(near == c.no_combat.size(), "each of Riyadh's %d mosques puts one down by its own wall (%d)" % [c.no_combat.size(), near])
+	c.free()
+
+
 
 ## The minimap's heights from a district's data: a building's middle is at its height, a spot in
 ## the street is open ground.

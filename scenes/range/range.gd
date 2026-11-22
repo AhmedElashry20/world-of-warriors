@@ -28,6 +28,8 @@ signal tag_taken(confirmed: bool)
 signal match_xp_earned(xp: int, levels: int)
 ## A red zone is up in a combat operation (see start_red_zone).
 signal red_zone_started
+## The local player was put down outside a mosque they had got onto (no one goes in).
+signal mosque_closed
 ## A voice packet passed down to this machine (voice chat): who spoke, on which channel.
 signal voice_received(sender: int, channel: int, bytes: PackedByteArray)
 ## A team's mortar barrage is on its way (see _call_mortar).
@@ -1596,15 +1598,35 @@ func _lap(part: String) -> void:
 
 
 ## Server: nobody stands on a river (no swimming yet): out of it to the nearest bank, a parachute
-## landing in it too.
-func _out_of_the_water() -> void:
+## landing in it too. Nor on a mosque (the owner, Nov 22: no one goes into the mosques): someone
+## who got onto one (from the next roof, by parachute) is put down in the street outside it
+## (CityMap.out_of_mosque) and told why.
+func _keep_out() -> void:
+	var city := map as CityMap
 	for id in players:
 		var p: NetPlayer = players[id]
 		if p.alive and p.grounded and p.in_vehicle == 0:
-			var bank: Vector3 = (map as CityMap).ashore(p.global_position)
-			if bank != Vector3.INF:
-				p.global_position = bank
+			var to: Vector3 = city.ashore(p.global_position)
+			if to == Vector3.INF:
+				to = city.out_of_mosque(p.global_position)
+				if to != Vector3.INF:
+					kept_out += 1
+					if id == multiplayer.get_unique_id():
+						mosque_closed.emit()
+					elif not _bots.has(id) and id > 0:
+						_rpc_mosque_closed.rpc_id(id)
+			if to != Vector3.INF:
+				p.global_position = to
 				p.velocity = Vector3.ZERO
+
+
+## How many times someone was put down outside a mosque (for the tests).
+var kept_out := 0
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_mosque_closed() -> void:
+	mosque_closed.emit()
 
 
 func _server_tick(dt: float) -> void:
@@ -1645,7 +1667,7 @@ func _server_tick(dt: float) -> void:
 	# (In every mode: it was the combat operation's only.)
 	_walk_over_ammo()
 	if _tick % WATER_EVERY == 0 and map is CityMap:
-		_out_of_the_water()
+		_keep_out()
 	if costing:
 		_lap("vehicles, pickups")
 	if tdm:

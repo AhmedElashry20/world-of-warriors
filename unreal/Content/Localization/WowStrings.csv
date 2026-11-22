@@ -254,6 +254,7 @@ range.disconnected,Disconnected from the server
 range.version_mismatch,The server runs a different version
 range.players,Players: {n}
 range.ping,Ping: {ms} ms
+range.weak_line,Weak connection
 range.fps,{fps} FPS
 range.hint,WASD move · Shift sprint · C crouch (slide while sprinting) · Z prone · Q/E lean · Space jump/vault · Left mouse fire · Right mouse aim · R reload · 1/2 or wheel switch weapon · G grenade (hold to cook) · B primary weapon · F pick up a weapon / door · Tab scores · Esc menu
 range.resume,Resume
@@ -395,6 +396,7 @@ range.vehicle_in,Drive [{key}]
 range.vehicle_out,Get out [{key}]
 range.vehicle_ride,Ride [{key}]
 range.red_zone,Red zone: shelling soon — get under a roof!
+range.mosque_closed,No one goes into the mosques: you are back in the street.
 settings.touch_size,Button size
 settings.touch_opacity,Button opacity
 settings.touch_aim_sensitivity,Aiming look speed
