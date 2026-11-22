@@ -142,3 +142,59 @@ func test_faces_are_lit_on_the_side_they_are_seen_from() -> void:
 				seen_wrong += 1
 		check(tris > 0 and lit_wrong == 0 and seen_wrong == 0, "%s: lit on its seen side, seen from the right side (%d triangles; lit wrong %d, seen wrong %d)" % [case[0], tris, lit_wrong, seen_wrong])
 	c.free()
+
+
+## Each town's minaret in its own tradition (they were all one round shaft): which town gets which,
+## and each kind seen from outside wherever it is looked at: rays from all round and from above meet
+## a face turned to them, lit on that side, within a phone's budget of triangles.
+func test_each_towns_minaret() -> void:
+	check(CityMap.minaret_kind("riyadh", "najdi") == "najdi" and CityMap.minaret_kind("cairo", "cairene") == "mamluk"
+		and CityMap.minaret_kind("damascus", "damascene") == "levant" and CityMap.minaret_kind("algiers", "maghrebi") == "maghrebi"
+		and CityMap.minaret_kind("tripoli", "maghrebi") == "ottoman" and CityMap.minaret_kind("jeddah", "hijazi") == "ottoman"
+		and CityMap.minaret_kind("baghdad", "baghdadi") == "baghdadi" and CityMap.minaret_kind("dubai", "gulf") == "round",
+		"each town its own minaret (Tripoli's Ottoman, not the Maghreb's square towers)")
+	var c := CityMap.new()
+	c.data = {"style": ""}
+	var top := 20.0
+	for kind: String in ["najdi", "mamluk", "levant", "maghrebi", "ottoman", "baghdadi", "round"]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		c._minaret(st, Vector2.ZERO, 0.3, top, kind)
+		var a := st.commit().surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var lit_wrong := 0
+		var reach := 0.0
+		var high := 0.0
+		for k in range(0, v.size(), 3):
+			var seen := (v[k + 2] - v[k]).cross(v[k + 1] - v[k])
+			if seen.length() > 1e-9 and n[k].dot(seen) <= 0.0:
+				lit_wrong += 1
+			for i in 3:
+				reach = maxf(reach, Vector2(v[k + i].x, v[k + i].z).length())
+				high = maxf(high, v[k + i].y)
+		var rays := 0
+		var turned_away := 0
+		var froms: Array[Vector3] = []
+		for j in 12:
+			var ang := TAU * (j + 0.37) / 12.0
+			for y in range(1, int(top) + 6, 2):
+				froms.append(Vector3(cos(ang) * 10.0, float(y) + 0.31, sin(ang) * 10.0))
+		for j in 9:
+			froms.append(Vector3(cos(j * 2.1) * 0.25 * j, 40.0, sin(j * 2.1) * 0.25 * j))
+		for from in froms:
+			var dir := (Vector3(0.0, from.y, 0.0) - from).normalized() if from.y < 39.0 else Vector3.DOWN
+			var best := INF
+			var best_seen := Vector3.ZERO
+			for k in range(0, v.size(), 3):
+				var hit = Geometry3D.ray_intersects_triangle(from, dir, v[k], v[k + 1], v[k + 2])
+				if hit != null and from.distance_to(hit) < best:
+					best = from.distance_to(hit)
+					best_seen = (v[k + 2] - v[k]).cross(v[k + 1] - v[k])
+			if best < INF:
+				rays += 1
+				if best_seen.dot(-dir) <= 0.0:
+					turned_away += 1
+		check(lit_wrong == 0 and rays > 40 and turned_away == 0 and reach < 2.7 and high > top and high < top + 6.5 and v.size() / 3 < 800,
+			"%s: %d triangles, lit on their seen side (wrong %d); %d rays from outside, %d met a face turned away; %.2f m out, %.1f m up" % [kind, v.size() / 3, lit_wrong, rays, turned_away, reach, high])
+	c.free()

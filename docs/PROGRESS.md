@@ -10736,3 +10736,37 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   look up (parapet tops). The shade's fill (Nov 17) was tuned while every wall had only the sky's light: to
   judge on the phone whether the sunny walls are now too bright or the contrast right. Also to picture: the
   balconies of minarets, Tripoli's coping and arches, an open house's roof from above, and the sea.
+
+## 2026-11-22 — Each town's minaret in its own tradition (not pictured)
+
+- In the phone's pictures every town's minaret was the same round shaft with one balcony and a cone
+  (`baghdad4/mosque.png`, `tripoli15/mosque.png`). `CityMap._minaret` (every mosque but the great ones,
+  which have their own) now draws, by `minaret_kind(city, style)`:
+  - **najdi** (Riyadh): a square mud-brick tower narrowing from 2.8 m a side to 1.9, slits up it, a row of
+    triangles under a band, the toothed top (68 triangles).
+  - **mamluk** (Cairo, Khartoum): a square foot with its band, an eight-sided shaft with pointed windows, a
+    corbelled balcony, a round shaft, a second balcony, a pavilion of eight posts round a dark core, the
+    bulb and finial (588).
+  - **levant** (Damascus, Amman, Beirut): a square shaft with pointed slits, a balcony under a wooden hood,
+    an eight-sided lantern with pointed openings, a lip and a lead cone (184).
+  - **maghrebi** (Algiers): a broad square tower (3.4 m a side) with blind arches and small windows, a band
+    of green tiles, stepped merlons, a square lantern with arched openings, a small dome and the three gilt
+    balls of the jamour (420).
+  - **ottoman** (Tripoli's old town and Jeddah): an eight-sided foot and its chamfer, the slender shaft, two
+    balconies and a tall lead cone (296).
+  - **baghdadi**: a round brick shaft with two bands of turquoise tiles, a balcony, a tiled upper shaft and a
+    tiled bulb (524).
+  - **round** (the Gulf's): as before, with its balcony now corbelled out from the shaft (300; the old one
+    was 204).
+  - The square and eight-sided shafts are turned square to the mosque's walls at their corner
+    (`minaret_phase`). Every balcony (`_minaret_balcony`) is corbelled out in two steps where the muqarnas
+    are. `_ring_wall` and `_ring_cap` take a turn, a number of sides and a colour.
+- New unit test `test_each_towns_minaret`: which town gets which kind, and for each kind rays from all
+  round (12 directions, every 2 m up) and from above meet a face turned towards them and lit on that side,
+  within 2.7 m of the axis, its top between the shaft's top and 6.5 m over it, under 800 triangles.
+- Client builds of Riyadh, Cairo, Damascus, Algiers, Tripoli, Baghdad, Dubai and Jeddah: no error, and
+  `tools/normals_probe.gd` NORMALS OK. The mosques' mesh in Riyadh 82,741 -> 82,333 triangles, in Cairo
+  91,812 -> 96,648.
+- Evidence: unit `308 tests, 0 failed assertions`.
+- **Not seen**: to picture the minarets in Riyadh, Cairo, Damascus, Algiers, Tripoli and Baghdad (the
+  `mosque` shot and a view from the air).

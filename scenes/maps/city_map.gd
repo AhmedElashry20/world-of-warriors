@@ -1930,60 +1930,256 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	var drum := r * 0.35
 	_ring_wall(st, c, r, r, h, h + drum, segs)
 	_dome(st, c, r, h + drum)
-	# The minaret at the corner furthest from the dome: a shaft to two thirds of its height, a
-	# balcony standing out round it with a low parapet, a narrower upper shaft, a pointed cap and
-	# a finial.
-	var far := poly[0]
-	for p in poly:
-		if p.distance_to(c) > far.distance_to(c):
-			far = p
-	var m := far.lerp(c, 0.12)
-	var mr := 1.3
+	# The minaret at the corner furthest from the dome, its faces square to the walls there.
+	var fi := 0
+	for i in poly.size():
+		if poly[i].distance_to(c) > poly[fi].distance_to(c):
+			fi = i
+	var m := poly[fi].lerp(c, 0.12)
+	var along := poly[(fi + 1) % poly.size()] - poly[fi]
 	var top := h + maxf(14.0, h * 1.6)
-	var balcony := lerpf(0.0, top, 0.68)
-	_ring_wall(st, m, mr, mr * 0.95, 0.0, balcony, segs)
-	# The balcony: a slab 0.6 m wider than the shaft, its edge, and the parapet round it.
-	_ring_wall(st, m, mr + 0.6, mr + 0.6, balcony, balcony + 0.25, segs)
-	_ring_cap(st, m, mr + 0.6, balcony + 0.25, true)
-	_ring_cap(st, m, mr + 0.6, balcony, false)
-	_ring_wall(st, m, mr + 0.55, mr + 0.55, balcony + 0.25, balcony + 1.15, segs)
-	_ring_wall(st, m, mr * 0.75, mr * 0.7, balcony + 0.25, top, segs)
-	for j in segs:
-		var b0 := TAU * j / segs
-		var b1 := TAU * (j + 1) / segs
-		var q0 := Vector2(cos(b0), sin(b0)) * mr * 0.7 + m
-		var q1 := Vector2(cos(b1), sin(b1)) * mr * 0.7 + m
-		_tri(st, Vector3(q1.x, top, q1.y), Vector3(q0.x, top, q0.y), Vector3(m.x, top + 3.0, m.y), Color.WHITE)
-	_finial(st, Vector3(m.x, top + 3.0, m.y), 0.35)
+	_minaret(st, m, atan2(along.y, along.x), top, minaret_kind(city, String(data.get("style", ""))))
+
+
+## Each town's minaret in its own tradition (the owner's pictures, Nov 16: every town's minaret was the
+## same round shaft with one balcony and a cone, Baghdad's and Tripoli's alike): Riyadh's square Najdi
+## tower narrowing up, with its slits, triangles and toothed top; Cairo's Mamluk tiers (square, eight
+## sides, round) on corbelled balconies under a pavilion and a bulb; the Levant's square shaft with a
+## balcony under a wooden hood and an eight-sided lantern under a lead cone; the Maghreb's square tower
+## with blind arches, a tile band, merlons and a domed lantern with its three balls; the Ottoman pencil
+## (Tripoli's old town, Jeddah), eight-sided with two balconies and a tall lead cone; Baghdad's round
+## shaft banded with tiles under a tiled bulb; the Gulf's round shaft with its balcony, as before.
+const MINARET_BY_STYLE := {"najdi": "najdi", "cairene": "mamluk", "damascene": "levant", "maghrebi": "maghrebi",
+	"hijazi": "ottoman", "baghdadi": "baghdadi"}
+## (Tripoli's minarets are Ottoman, eight-sided pencils, not the Maghreb's square towers.)
+const MINARET_BY_CITY := {"tripoli": "ottoman"}
+const MINARET_DARK := Color(0.1, 0.08, 0.07)
+const MINARET_LEAD := Color(0.55, 0.58, 0.6)
+const MINARET_TURQUOISE := Color(0.32, 0.72, 0.74)
+const MINARET_GREEN := Color(0.3, 0.6, 0.45)
+const MINARET_WOOD := Color(0.42, 0.3, 0.2)
+## An onion bulb's outline: (radius, height) as shares of its radius and height, from its foot.
+const BULB := [Vector2(0.72, 0.0), Vector2(1.0, 0.2), Vector2(1.06, 0.42), Vector2(0.92, 0.64), Vector2(0.58, 0.83), Vector2(0.22, 0.96), Vector2(0.0, 1.04)]
+## A small dome's: a half sphere.
+const CUPOLA := [Vector2(1.0, 0.0), Vector2(0.92, 0.38), Vector2(0.71, 0.71), Vector2(0.38, 0.92), Vector2(0.0, 1.0)]
+
+
+static func minaret_kind(city_name: String, style: String) -> String:
+	return String(MINARET_BY_CITY.get(city_name, MINARET_BY_STYLE.get(style, "round")))
+
+
+## The turn that puts a `sides`-sided shaft's faces square to a wall running at `wall` radians.
+static func minaret_phase(wall: float, sides: int) -> float:
+	return wall + PI * 0.5 - PI / sides
+
+
+## A minaret of `kind` standing at `at`, its shaft's top at `top` (the cap and finial above it).
+func _minaret(st: SurfaceTool, at: Vector2, wall: float, top: float, kind: String) -> void:
+	var q4 := minaret_phase(wall, 4)
+	var q8 := minaret_phase(wall, 8)
+	match kind:
+		"najdi":
+			# Mud brick narrowing from 2.8 m a side to 1.9, slits up it, a row of triangles under a
+			# band, the toothed top.
+			_ring_wall(st, at, 2.0, 1.35, 0.0, top - 0.6, 4, q4)
+			for y: float in [top * 0.3, top * 0.52, top * 0.72]:
+				_shaft_openings(st, at, 4, q4, lerpf(2.0, 1.35, y / (top - 0.6)), y, 0.16, 0.7, false, MINARET_DARK, 2, int(y) % 2)
+			var tr := lerpf(2.0, 1.35, (top - 1.7) / (top - 0.6))
+			for j in 4:
+				var a := q4 + TAU * (j + 0.5) / 4.0
+				var n2 := Vector2(cos(a), sin(a))
+				var n3 := Vector3(n2.x, 0.0, n2.y)
+				var d3 := n3.cross(Vector3.UP)
+				var fc := at + n2 * (tr * cos(PI / 4.0) + 0.05)
+				for k in 3:
+					var b := Vector3(fc.x, top - 1.7, fc.y) + d3 * (k - 1) * 0.42
+					_tri_facing(st, b - d3 * 0.14, b + d3 * 0.14, b + Vector3.UP * 0.36, n3, MINARET_DARK)
+			_ring_wall(st, at, 1.35, 1.55, top - 0.6, top - 0.45, 4, q4)
+			_ring_wall(st, at, 1.55, 1.55, top - 0.45, top, 4, q4)
+			_ring_cap(st, at, 1.55, top, true, 4, q4)
+			var sq := PackedVector2Array()
+			for j in 4:
+				sq.append(at + Vector2.from_angle(q4 + TAU * j / 4.0) * 1.5)
+			_crenellate(st, sq, top)
+		"mamluk":
+			# A square foot, an eight-sided shaft, a balcony, a round shaft, a balcony, a pavilion
+			# of eight posts round a dark core, and the bulb.
+			var y1 := top * 0.34
+			var y2 := top * 0.62
+			var y3 := top * 0.84
+			_ring_wall(st, at, 1.95, 1.95, 0.0, y1, 4, q4)
+			_ring_wall(st, at, 1.95, 2.1, y1 - 0.35, y1 - 0.2, 4, q4)
+			_ring_wall(st, at, 2.1, 2.1, y1 - 0.2, y1, 4, q4)
+			_ring_cap(st, at, 2.1, y1, true, 4, q4)
+			_ring_wall(st, at, 1.45, 1.4, y1, y2, 8, q8)
+			_shaft_openings(st, at, 8, q8, 1.42, lerpf(y1, y2, 0.45), 0.4, 1.0, true, MINARET_DARK, 2, 0)
+			_minaret_balcony(st, at, 8, q8, 1.4, 1.95, y2)
+			_ring_wall(st, at, 1.05, 1.0, y2 + 0.22, y3, 12)
+			_minaret_balcony(st, at, 12, 0.0, 1.0, 1.5, y3)
+			for j in 8:
+				var post := at + Vector2.from_angle(TAU * (j + 0.5) / 8.0) * 0.78
+				_ring_wall(st, post, 0.11, 0.11, y3 + 0.22, top - 0.3, 4)
+			_ring_wall(st, at, 0.5, 0.5, y3 + 0.22, top - 0.3, 8, 0.0, MINARET_DARK)
+			_ring_wall(st, at, 0.95, 0.95, top - 0.3, top, 12)
+			_ring_cap(st, at, 0.95, top - 0.3, false, 12)
+			_revolve(st, at, BULB, 0.9, 2.4, top, 12, Color.WHITE)
+			_finial(st, Vector3(at.x, top + 2.4 * 1.04, at.y), 0.35)
+		"levant":
+			# A square shaft with pointed slits, a balcony under a wooden hood round an eight-sided
+			# lantern, a lip and a lead cone.
+			var yb := top * 0.74
+			_ring_wall(st, at, 1.8, 1.75, 0.0, yb, 4, q4)
+			for y: float in [top * 0.3, top * 0.52]:
+				_shaft_openings(st, at, 4, q4, 1.77, y, 0.3, 0.9, true, MINARET_DARK, 1, 0)
+			_minaret_balcony(st, at, 4, q4, 1.75, 2.35, yb)
+			_ring_wall(st, at, 1.15, 1.1, yb + 0.22, top, 8, q8)
+			_shaft_openings(st, at, 8, q8, 1.12, yb + 1.3, 0.45, 1.2, true, MINARET_DARK, 2, 0)
+			var hood := minf(yb + 3.0, top - 0.4)
+			_ring_wall(st, at, 2.55, 1.15, hood, hood + 0.55, 4, q4, MINARET_WOOD)
+			_ring_cap(st, at, 2.55, hood, false, 4, q4, MINARET_WOOD.darkened(0.3))
+			_ring_wall(st, at, 1.1, 1.3, top - 0.15, top, 8, q8)
+			_ring_cap(st, at, 1.3, top - 0.15, false, 8, q8)
+			_ring_wall(st, at, 1.3, 0.0, top, top + 3.2, 8, q8, MINARET_LEAD)
+			_finial(st, Vector3(at.x, top + 3.2, at.y), 0.35)
+		"maghrebi":
+			# A broad square tower: blind arches and small windows, a band of green tiles, merlons
+			# round its top, a square lantern with arched openings, a small dome and three balls.
+			var yt := top * 0.8
+			var half := 2.4 * cos(PI / 4.0)
+			_ring_wall(st, at, 2.4, 2.4, 0.0, yt, 4, q4)
+			_shaft_openings(st, at, 4, q4, 2.4, yt * 0.45, 0.55, 2.6, true, Color(0.62, 0.58, 0.54), 1, 0)
+			_shaft_openings(st, at, 4, q4, 2.4, yt * 0.22, 0.2, 0.6, false, MINARET_DARK, 1, 0)
+			_ring_wall(st, at, 2.45, 2.45, yt - 1.5, yt - 0.7, 4, q4, MINARET_GREEN)
+			_ring_cap(st, at, 2.45, yt - 1.5, false, 4, q4, MINARET_GREEN.darkened(0.3))
+			_ring_cap(st, at, 2.45, yt - 0.7, true, 4, q4, MINARET_GREEN)
+			_ring_cap(st, at, 2.4, yt, true, 4, q4)
+			for j in 4:
+				var a := q4 + TAU * (j + 0.5) / 4.0
+				var n2 := Vector2(cos(a), sin(a))
+				var n3 := Vector3(n2.x, 0.0, n2.y)
+				var d3 := n3.cross(Vector3.UP)
+				var fc := at + n2 * half
+				for k in 3:
+					var base := Vector3(fc.x, yt, fc.y) + d3 * (k - 1) * 1.05 - n3 * 0.15
+					_merlon(st, base + Vector3.UP * 0.225, d3, n3, 0.25, 0.225, 0.15, Color.WHITE)
+					_merlon(st, base + Vector3.UP * 0.575, d3, n3, 0.13, 0.125, 0.15, Color.WHITE)
+			_ring_wall(st, at, 1.1, 1.1, yt, top, 4, q4)
+			_shaft_openings(st, at, 4, q4, 1.1, yt + 0.5, 0.45, (top - yt) - 1.4, true, MINARET_DARK, 1, 0)
+			_ring_wall(st, at, 1.1, 1.25, top, top + 0.2, 4, q4)
+			_ring_cap(st, at, 1.25, top + 0.2, true, 4, q4)
+			_revolve(st, at, CUPOLA, 0.75, 0.75, top + 0.2, 8, Color.WHITE)
+			_jamour(st, Vector3(at.x, top + 0.95, at.y))
+		"ottoman":
+			# An eight-sided foot and its chamfer, the slender shaft, two balconies, a lip and a
+			# tall lead cone.
+			var yf := top * 0.14
+			_ring_wall(st, at, 1.6, 1.6, 0.0, yf, 8, q8)
+			_ring_wall(st, at, 1.6, 1.2, yf, yf + 0.6, 8, q8)
+			_ring_wall(st, at, 1.2, 1.15, yf + 0.6, top, 8, q8)
+			_shaft_openings(st, at, 8, q8, 1.18, top * 0.35, 0.16, 0.7, false, MINARET_DARK, 4, 1)
+			_minaret_balcony(st, at, 8, q8, 1.17, 1.72, top * 0.58)
+			_minaret_balcony(st, at, 8, q8, 1.15, 1.65, top * 0.84)
+			_ring_wall(st, at, 1.15, 1.32, top - 0.12, top, 8, q8)
+			_ring_cap(st, at, 1.32, top - 0.12, false, 8, q8)
+			_ring_wall(st, at, 1.32, 0.0, top, top + 5.5, 8, q8, MINARET_LEAD)
+			_finial(st, Vector3(at.x, top + 5.5, at.y), 0.35)
+		"baghdadi":
+			# A round brick shaft with two bands of tiles, a corbelled balcony, a tiled upper shaft
+			# and a tiled bulb.
+			var yb := top * 0.72
+			_ring_wall(st, at, 1.45, 1.3, 0.0, yb, 16)
+			for y: float in [top * 0.32, top * 0.52]:
+				var r := lerpf(1.45, 1.3, y / yb) + 0.03
+				_ring_wall(st, at, r, r, y, y + 0.7, 16, 0.0, MINARET_TURQUOISE)
+			_minaret_balcony(st, at, 16, 0.0, 1.3, 1.9, yb)
+			_ring_wall(st, at, 1.0, 0.95, yb + 0.22, top, 16, 0.0, MINARET_TURQUOISE)
+			_revolve(st, at, BULB, 1.0, 2.5, top, 16, MINARET_TURQUOISE)
+			_finial(st, Vector3(at.x, top + 2.5 * 1.04, at.y), 0.35)
+		_:
+			# The Gulf's: a round shaft to two thirds of its height, a corbelled balcony, a narrower
+			# upper shaft, a pointed cap and a finial.
+			var mr := 1.3
+			var balcony := top * 0.68
+			_ring_wall(st, at, mr, mr * 0.95, 0.0, balcony, 16)
+			_minaret_balcony(st, at, 16, 0.0, mr * 0.95, mr + 0.6, balcony)
+			_ring_wall(st, at, mr * 0.75, mr * 0.7, balcony + 0.22, top, 16)
+			_ring_wall(st, at, mr * 0.7, 0.0, top, top + 3.0, 16)
+			_finial(st, Vector3(at.x, top + 3.0, at.y), 0.35)
+
+
+## A minaret's balcony at height `y` round a shaft of `sides` (turned by `phase`, radius `r`):
+## corbelled out from the shaft in two steps under it (where the muqarnas are), its floor's edge, its
+## floor, and a parapet round it.
+func _minaret_balcony(st: SurfaceTool, at: Vector2, sides: int, phase: float, r: float, ro: float, y: float) -> void:
+	var mid := lerpf(r, ro, 0.55)
+	_ring_wall(st, at, r, mid, y - 0.9, y - 0.5, sides, phase)
+	_ring_wall(st, at, mid, mid, y - 0.5, y - 0.35, sides, phase)
+	_ring_wall(st, at, mid, ro, y - 0.35, y, sides, phase)
+	_ring_wall(st, at, ro, ro, y, y + 0.22, sides, phase)
+	_ring_cap(st, at, ro, y + 0.22, true, sides, phase)
+	_ring_wall(st, at, ro - 0.06, ro - 0.06, y + 0.22, y + 1.05, sides, phase)
+
+
+## Openings on the faces of a `sides`-sided shaft (turned by `phase`; `r` its corners' radius at
+## the opening's foot): `w` wide, from `y` up `hh`, with a pointed head when `pointed`; on every
+## `every`-th face from face `first`.
+func _shaft_openings(st: SurfaceTool, at: Vector2, sides: int, phase: float, r: float, y: float, w: float, hh: float, pointed: bool, col: Color, every := 1, first := 0) -> void:
+	for j in range(first, sides, every):
+		var a := phase + TAU * (j + 0.5) / sides
+		var n2 := Vector2(cos(a), sin(a))
+		var n3 := Vector3(n2.x, 0.0, n2.y)
+		var c2 := at + n2 * (r * cos(PI / sides) + 0.05)
+		_face(st, Vector3(c2.x, y + hh * 0.5, c2.y), n3, Vector3.UP, w * 0.5, hh * 0.5, col)
+		if pointed:
+			var d3 := n3.cross(Vector3.UP)
+			var t := Vector3(c2.x, y + hh, c2.y)
+			_tri_facing(st, t - d3 * w * 0.5, t + d3 * w * 0.5, t + Vector3.UP * w * 0.62, n3, col)
+
+
+## A round shape turned from an outline of (radius, height) shares, `r` and `hgt` at full, standing
+## at height `y`.
+func _revolve(st: SurfaceTool, at: Vector2, outline: Array, r: float, hgt: float, y: float, segs: int, col: Color) -> void:
+	for k in outline.size() - 1:
+		var p: Vector2 = outline[k]
+		var q: Vector2 = outline[k + 1]
+		_ring_wall(st, at, p.x * r, q.x * r, y + p.y * hgt, y + q.y * hgt, segs, 0.0, col)
+
+
+## The Maghreb's jamour: a rod with three balls getting smaller up it.
+func _jamour(st: SurfaceTool, at: Vector3) -> void:
+	var c := Vector2(at.x, at.z)
+	_ring_wall(st, c, 0.05, 0.04, at.y, at.y + 1.45, 6)
+	for b: Vector2 in [Vector2(0.4, 0.2), Vector2(0.85, 0.15), Vector2(1.2, 0.1)]:
+		_revolve(st, c, [Vector2(0.0, -1.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)], b.y, b.y, at.y + b.x, 6, Color(0.85, 0.72, 0.35))
 
 
 ## A round wall from y0 to y1, radius r0 at the foot to r1 at the top, facing out.
-func _ring_wall(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y1: float, segs: int) -> void:
+## (`segs` corners, the first at `phase` radians round from +x; a polygon's corner sits on the circle.)
+func _ring_wall(st: SurfaceTool, at: Vector2, r0: float, r1: float, y0: float, y1: float, segs: int, phase := 0.0, col := Color.WHITE) -> void:
 	for j in segs:
-		var b0 := TAU * j / segs
-		var b1 := TAU * (j + 1) / segs
+		var b0 := phase + TAU * j / segs
+		var b1 := phase + TAU * (j + 1) / segs
 		var p0 := Vector3(at.x + cos(b1) * r0, y0, at.y + sin(b1) * r0)
 		var p1 := Vector3(at.x + cos(b0) * r0, y0, at.y + sin(b0) * r0)
 		var p2 := Vector3(at.x + cos(b0) * r1, y1, at.y + sin(b0) * r1)
 		var p3 := Vector3(at.x + cos(b1) * r1, y1, at.y + sin(b1) * r1)
-		_quad(st, PackedVector3Array(), p0, p1, p2, p3)
+		_quad(st, PackedVector3Array(), p0, p1, p2, p3, col)
 
 
-## A flat disc of radius r at height y, facing up (or down).
-func _ring_cap(st: SurfaceTool, at: Vector2, r: float, y: float, up: bool) -> void:
-	var segs := 16
+## A flat disc of radius r at height y, facing up (or down); `segs` and `phase` as _ring_wall's.
+func _ring_cap(st: SurfaceTool, at: Vector2, r: float, y: float, up: bool, segs := 16, phase := 0.0, col := Color.WHITE) -> void:
 	for j in segs:
-		var b0 := TAU * j / segs
-		var b1 := TAU * (j + 1) / segs
+		var b0 := phase + TAU * j / segs
+		var b1 := phase + TAU * (j + 1) / segs
 		var a := Vector3(at.x, y, at.y)
 		var p := Vector3(at.x + cos(b0) * r, y, at.y + sin(b0) * r)
 		var q := Vector3(at.x + cos(b1) * r, y, at.y + sin(b1) * r)
 		# (Measured: a, q, p is seen from below; `up` was drawn upside down, and the balcony's
 		# floor seen from above was its underside a quarter metre lower.)
 		if up:
-			_tri(st, a, p, q, Color.WHITE)
+			_tri(st, a, p, q, col)
 		else:
-			_tri(st, a, q, p, Color.WHITE)
+			_tri(st, a, q, p, col)
 
 
 ## A finial: a short rod with a ball, standing at `at`.
