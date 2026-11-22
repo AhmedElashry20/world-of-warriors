@@ -75,3 +75,70 @@ func test_a_pointed_arch() -> void:
 		rising = rising and pts[k + 1].y > pts[k].y and pts[k + 1].x > pts[k].x
 		rising = rising and absf(pts[k].x + pts[pts.size() - 1 - k].x) < 1e-4 and absf(pts[k].y - pts[pts.size() - 1 - k].y) < 1e-4
 	check(rising, "each side rises to the apex, the two sides alike")
+
+
+## Every face is lit from the side it is seen from, and seen from the side it is meant to be. Godot
+## shows a triangle a, b, c from the side away from (b - a) x (c - a) (its own PlaneMesh is wound so);
+## the drawing helpers set their normals the other way until Nov 22: every wall, minaret and dome was
+## lit as if it faced inwards.
+func test_faces_are_lit_on_the_side_they_are_seen_from() -> void:
+	var arr := PlaneMesh.new().get_mesh_arrays()
+	var pv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var pi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	check((pv[pi[1]] - pv[pi[0]]).cross(pv[pi[2]] - pv[pi[0]]).y < 0.0, "Godot's own floor, seen from above, is wound so")
+	var c := CityMap.new()
+	c.data = {"style": "najdi"}
+	var sq := PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)])
+	if Geometry2D.is_polygon_clockwise(sq):
+		sq.reverse()
+	var none := PackedVector3Array()
+	var away_from_axis := func(m: Vector3) -> Vector3: return Vector3(m.x, 0.0, m.z) if absf(m.x) + absf(m.z) > 0.05 else Vector3.UP
+	# [what, how it is drawn, the side each triangle (by its middle) should be seen from]
+	var cases := [
+		["a building's walls and roof", func(st: SurfaceTool) -> void: c._extrude(st, none, sq, 0.0, 3.0, false),
+			func(m: Vector3) -> Vector3: return Vector3.UP if m.y > 2.99 else Vector3(m.x, 0.0, m.z)],
+		["a round wall narrowing up", func(st: SurfaceTool) -> void: c._ring_wall(st, Vector2.ZERO, 1.0, 0.6, 0.0, 3.0, 8), away_from_axis],
+		["a cone", func(st: SurfaceTool) -> void: c._ring_wall(st, Vector2.ZERO, 1.0, 0.0, 0.0, 2.0, 8), away_from_axis],
+		["a dome", func(st: SurfaceTool) -> void: c._dome(st, Vector2.ZERO, 1.0, 3.0),
+			func(m: Vector3) -> Vector3: return m - Vector3(0.0, 3.0, 0.0)],
+		["a disc asked to face up", func(st: SurfaceTool) -> void: c._ring_cap(st, Vector2.ZERO, 1.0, 3.0, true),
+			func(_m: Vector3) -> Vector3: return Vector3.UP],
+		["a disc asked to face down", func(st: SurfaceTool) -> void: c._ring_cap(st, Vector2.ZERO, 1.0, 3.0, false),
+			func(_m: Vector3) -> Vector3: return Vector3.DOWN],
+		["a floor asked to face up", func(st: SurfaceTool) -> void: c._flat(st, none, sq, 3.0, true, Color.WHITE),
+			func(_m: Vector3) -> Vector3: return Vector3.UP],
+		["a ceiling asked to face down", func(st: SurfaceTool) -> void: c._flat(st, none, sq, 3.0, false, Color.WHITE),
+			func(_m: Vector3) -> Vector3: return Vector3.DOWN],
+		["an opening, along the wall either way", func(st: SurfaceTool) -> void:
+			c._opening_at(st, Vector2(0.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0), 1.0, 0.0, 2.0, Color.BLACK)
+			c._opening_at(st, Vector2(0.0, 1.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0), 1.0, 0.0, 2.0, Color.BLACK),
+			func(_m: Vector3) -> Vector3: return Vector3.BACK],
+		["a quad asked to face up", func(st: SurfaceTool) -> void:
+			c._quad_facing(st, none, Vector3(0, 1, 0), Vector3(1, 1, 0), Vector3(1, 1, 1), Vector3(0, 1, 1), Vector3.UP)
+			c._quad_facing(st, none, Vector3(0, 1, 0), Vector3(0, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 0), Vector3.UP),
+			func(_m: Vector3) -> Vector3: return Vector3.UP],
+		["a fan's piece (two corners in one)", func(st: SurfaceTool) -> void:
+			c._quad_facing(st, none, Vector3.ZERO, Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3.ZERO, Vector3.BACK),
+			func(_m: Vector3) -> Vector3: return Vector3.BACK],
+	]
+	for case: Array in cases:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		(case[1] as Callable).call(st)
+		var a := st.commit().surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var lit_wrong := 0
+		var seen_wrong := 0
+		var tris := 0
+		for k in range(0, v.size(), 3):
+			var seen := (v[k + 2] - v[k]).cross(v[k + 1] - v[k])
+			if seen.length() < 1e-9:
+				continue
+			tris += 1
+			if n[k].dot(seen) <= 0.0:
+				lit_wrong += 1
+			if seen.dot((case[2] as Callable).call((v[k] + v[k + 1] + v[k + 2]) / 3.0)) <= 0.0:
+				seen_wrong += 1
+		check(tris > 0 and lit_wrong == 0 and seen_wrong == 0, "%s: lit on its seen side, seen from the right side (%d triangles; lit wrong %d, seen wrong %d)" % [case[0], tris, lit_wrong, seen_wrong])
+	c.free()

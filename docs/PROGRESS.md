@@ -10687,3 +10687,52 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - After today's steps (at `978f286`): net `102 checks, 0 failed` twice in a row; a run before them, the
   machine's load at 28, failed 4 timing checks (the rewind, the passenger, getting out), as this morning. The
   net suite's timing checks fail under load: a known weakness of the suite, to be made steadier.
+
+## 2026-11-22 — Every wall lit from the side it is seen from (the town's normals were inside out; not pictured)
+
+- **Found while adding to the minarets.** Godot shows a triangle a, b, c from the side away from
+  (b - a) x (c - a): its own PlaneMesh, BoxMesh and CylinderMesh are all wound so (`tools/normals_probe.gd`
+  checks them first). `CityMap._quad` and `_tri` set the normal the other way, along the cross product. So
+  every wall drawn by `_extrude` (every building), every round wall (minarets, towers), every dome and cone
+  was **lit as if it faced inwards**: a wall turned to the sun took no sunlight (only the sky's), a wall turned
+  away from it took the sun where it was not in shadow, as on a phone at low quality. The building shader
+  uses the normal as given (`building.gdshader`), so this was real. It fits what the phone showed: in
+  `cairo3/mosque_0_air.png` every wall is the same flat brown whatever its side, the roofs (whose normals
+  were set by hand, up) bright.
+- **Fixed** (`scenes/maps/city_map.gd`):
+  - `_quad` and `_tri`: the normal on the seen side. `quad_seen` gives a quad's seen side from both of its
+    triangles, so a quad with two corners in one (a fan's piece, a cone's tip) has a normal too (it had
+    none: zero).
+  - `_quad_facing` uses `quad_seen`. Its Nov 16 note (that it makes a face seen from away from `want`) was
+    wrong: that day the arches' mesh was also hidden by its visibility range, and the doors' frames asking for
+    their own side were seen right. The coping's face, underside and top and the lanes' arches' sides,
+    underside and top ask for their own sides again.
+  - `_ring_cap(up)` was drawn upside down: a minaret's balcony floor seen from above was its underside a
+    quarter metre lower. `_flat(up)` the same: a one-storey open house's roof was seen only from inside it.
+  - The roof horns were seen from inside (their note had the rule the other way).
+  - `_opening_at` turns itself to face `out` whichever way `dir` runs: the great mosques' transept arch
+    (7 m by 13 m) was seen only from inside the transept.
+  - **Water**: the triangles were wound to be seen from below, so the rippling shader, drawing one side,
+    showed nothing from above. That was the phone's missing sea of Nov 16, put down then to the shader ("why
+    the shader draws nothing there is not found"). Phones keep the plain still water for now (it is drawn
+    from both sides); the shader can be tried on the phone again. The sea's run-out to the horizon drew each
+    triangle both ways round: now once, from above.
+  - `_obox` (the Najdi beam ends and rain spouts): five faces, the back against the wall left out. In Riyadh
+    that back was 126 thousand triangles never seen: the district's wall-detail mesh 1,529,767 ->
+    1,403,483 triangles.
+- **Measured** with `tools/normals_probe.gd` on a client build of each district: riyadh, jeddah, cairo,
+  damascus, dubai, abudhabi, baghdad, tripoli, algiers, beirut, khartoum and amman: **NORMALS OK** (no
+  one-sided triangle with its normal away from its seen side). Before: Riyadh 83,492 wall triangles, 7,572
+  level ones and the open houses' 836 floors the other way; Tripoli 3,396 after the first fix.
+  Faces by a wall seen from inside the building: Riyadh 126,777 -> 2,435 (566,178 from the street),
+  Tripoli 5,464 (752,235). What is left looks like footprints overlapping in the map data; not chased.
+- New unit test `test_faces_are_lit_on_the_side_they_are_seen_from`: walls and roof, a narrowing round wall,
+  a cone, a dome, discs and floors up and down, an opening either way along its wall, `_quad_facing`, a
+  fan's piece. Run against the old `city_map.gd` it fails 11 of them; with the fix all pass.
+- Evidence: unit `307 tests, 0 failed assertions`; city suite Riyadh `38 checks, 0 failed`, Cairo `30`,
+  Tripoli `34`, Baghdad `33`, Damascus `34`, Algiers `34`, Jeddah `29`, all `0 failed`.
+- **Not seen, and the largest change in the look for a while**: walls turned to the sun now take it, walls
+  away from it are in shade, domes and minarets are shaded round, sand settles on faces drawn by `_quad` that
+  look up (parapet tops). The shade's fill (Nov 17) was tuned while every wall had only the sky's light: to
+  judge on the phone whether the sunny walls are now too bright or the contrast right. Also to picture: the
+  balconies of minarets, Tripoli's coping and arches, an open house's roof from above, and the sea.

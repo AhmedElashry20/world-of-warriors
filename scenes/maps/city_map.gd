@@ -805,11 +805,11 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 					var c2 := _centroid(poly)
 					var outward := (mid - Vector3(c2.x, 0.0, c2.y)).normalized()
 					# Its face, its underside and its top.
-					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, top + 0.02, b.y), Vector3(a.x, top + 0.02, a.y), -outward, Color(0.97, 0.97, 0.97))
+					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, top + 0.02, b.y), Vector3(a.x, top + 0.02, a.y), outward, Color(0.97, 0.97, 0.97))
 					var ia := a.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
 					var ib := b.lerp(c2, 0.02) - Vector2(outward.x, outward.z) * COPING_OUT
-					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(ib.x, low, ib.y), Vector3(ia.x, low, ia.y), Vector3.UP, Color(0.7, 0.7, 0.72))
-					_quad_facing(st, none, Vector3(a.x, top + 0.02, a.y), Vector3(b.x, top + 0.02, b.y), Vector3(ib.x, top + 0.02, ib.y), Vector3(ia.x, top + 0.02, ia.y), Vector3.DOWN, Color(0.97, 0.97, 0.97))
+					_quad_facing(st, none, Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(ib.x, low, ib.y), Vector3(ia.x, low, ia.y), Vector3.DOWN, Color(0.7, 0.7, 0.72))
+					_quad_facing(st, none, Vector3(a.x, top + 0.02, a.y), Vector3(b.x, top + 0.02, b.y), Vector3(ib.x, top + 0.02, ib.y), Vector3(ia.x, top + 0.02, ia.y), Vector3.UP, Color(0.97, 0.97, 0.97))
 			# A horn on each square corner of the roof's wall, as the old whitewashed houses of the
 			# Maghreb have: the roofs' line against the sky was a row of flat box tops.
 			for i in n:
@@ -830,9 +830,10 @@ func _extrude(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Arr
 				for k in 4:
 					var q0 := Vector3(base[k].x, top, base[k].y)
 					var q1 := Vector3(base[(k + 1) % 4].x, top, base[(k + 1) % 4].y)
-					var nrm := (q1 - q0).cross(apex - q0).normalized()
+					var nrm := (apex - q0).cross(q1 - q0).normalized()
 					var tri := [q0, q1, apex]
-					# (A triangle is seen from the side its cross product points to, as _quad's.)
+					# (A triangle is seen from the side away from (b - a) x (c - a), see _tri; it
+					# was taken the other way, and the horns were seen from inside.)
 					if nrm.dot((q0 + q1) * 0.5 - heart) < 0.0:
 						tri = [q1, q0, apex]
 						nrm = -nrm
@@ -1724,10 +1725,13 @@ static func _room_inside(p: Vector2, poly: PackedVector2Array) -> bool:
 
 
 ## A flat polygon at height y, facing up or down, coloured `col`; into `faces` for collision.
+## (A counter-clockwise outline's triangles in their own order are seen from above, as _extrude's
+## roof: `up` had them the other way, so an open house's roof was seen only from inside it and its
+## ceiling only from the floor above. Measured: tools/normals_probe.gd.)
 func _flat(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2Array, y: float, up: bool, col: Color) -> void:
 	var tris := Geometry2D.triangulate_polygon(poly)
 	for k in range(0, tris.size(), 3):
-		var t := [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]] if up else [poly[tris[k]], poly[tris[k + 1]], poly[tris[k + 2]]]
+		var t := [poly[tris[k]], poly[tris[k + 1]], poly[tris[k + 2]]] if up else [poly[tris[k]], poly[tris[k + 2]], poly[tris[k + 1]]]
 		var tri := PackedVector3Array([Vector3(t[0].x, y, t[0].y), Vector3(t[1].x, y, t[1].y), Vector3(t[2].x, y, t[2].y)])
 		faces.append_array(tri)
 		if st:
@@ -1882,9 +1886,11 @@ func _building_tint(c: Vector2) -> Color:
 	return Color(1.0 + 0.08 * (w - 0.5), 1.0, 1.0 - 0.14 * (w - 0.5)).darkened(0.2 * v)
 
 
-## One triangle with its own flat normal (the same handedness as _quad).
+## One triangle with its own flat normal (the same handedness as _quad). Godot shows a triangle from
+## the side away from (b - a) x (c - a) (its own PlaneMesh, BoxMesh and CylinderMesh are all wound
+## so), and the normal goes on that side: it was on the other (as _quad's, below).
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	var n := (b - a).cross(c - a).normalized()
+	var n := (c - a).cross(b - a).normalized()
 	var tc := _tinted(col)
 	for v in [a, b, c]:
 		st.set_color(tc)
@@ -1892,12 +1898,22 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> vo
 		st.add_vertex(v)
 
 
+## The side _quad's face is seen from (not normalized): its two triangles' own, so that a quad with
+## two corners in one (a fan's piece, a cone's) still has it.
+static func quad_seen(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> Vector3:
+	return (p1 - p0).cross(p2 - p0) + (p2 - p0).cross(p3 - p0)
+
+
 func _quad(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col := Color.WHITE) -> void:
 	var tri := PackedVector3Array([p0, p2, p1, p0, p3, p2])
 	faces.append_array(tri)
 	if st:
-		# Flat: each face its own normal (smoothing across a wall's edge rounds the buildings).
-		var n := (p3 - p0).cross(p1 - p0).normalized()
+		# Flat: each face its own normal (smoothing across a wall's edge rounds the buildings), on
+		# the side the face is seen from, (p1 - p0) x (p3 - p0). (It was on the other: every wall,
+		# minaret and dome was lit as if it faced inwards, the walls towards the sun left to the
+		# sky's light alone and the walls away from it in their own shadow. Measured 2026-11-22
+		# against Godot's own meshes: tools/normals_probe.gd.)
+		var n := quad_seen(p0, p1, p2, p3).normalized()
 		var c := _tinted(col)
 		for v in tri:
 			st.set_color(c)
@@ -1962,10 +1978,12 @@ func _ring_cap(st: SurfaceTool, at: Vector2, r: float, y: float, up: bool) -> vo
 		var a := Vector3(at.x, y, at.y)
 		var p := Vector3(at.x + cos(b0) * r, y, at.y + sin(b0) * r)
 		var q := Vector3(at.x + cos(b1) * r, y, at.y + sin(b1) * r)
+		# (Measured: a, q, p is seen from below; `up` was drawn upside down, and the balcony's
+		# floor seen from above was its underside a quarter metre lower.)
 		if up:
-			_tri(st, a, q, p, Color.WHITE)
-		else:
 			_tri(st, a, p, q, Color.WHITE)
+		else:
+			_tri(st, a, q, p, Color.WHITE)
 
 
 ## A finial: a short rod with a ball, standing at `at`.
@@ -2301,12 +2319,15 @@ func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: 
 		_obox(st, Vector3(c.x, h - 0.55, c.y) + o3 * 0.38, d3, o3, Vector3(0.08, 0.07, 0.38), NAJDI_WOOD * 1.25)
 
 
-## A box `half` in size (along the wall, up, out from it) centred at `c`, its six faces.
+## A box `half` in size (along the wall, up, out from it) centred at `c`, standing out of a wall:
+## five faces, its back against the wall left out. (It had all six: in Riyadh the beam ends' and
+## spouts' backs, seen only from inside the wall, were 125 thousand triangles of the district's
+## 1.6 million. Counted: tools/normals_probe.gd.)
 static func _obox(st: SurfaceTool, c: Vector3, along: Vector3, out: Vector3, half: Vector3, col: Color) -> void:
 	var up := Vector3.UP
 	# [normal, half along it, the face's up, half along that]; its right is normal x up (as the
 	# openings are wound: front faces clockwise).
-	for f: Array in [[out, half.z, up, half.y], [-out, half.z, up, half.y], [along, half.x, up, half.y],
+	for f: Array in [[out, half.z, up, half.y], [along, half.x, up, half.y],
 			[-along, half.x, up, half.y], [up, half.y, out, half.z], [-up, half.y, out, half.z]]:
 		var n: Vector3 = f[0]
 		var u: Vector3 = f[2]
@@ -3322,6 +3343,10 @@ func _face(st: SurfaceTool, centre: Vector3, n: Vector3, u: Vector3, half_r: flo
 
 ## An upright rectangle facing `out`, centred at `c` (already set out from the wall).
 func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false) -> void:
+	# Seen from (dir.y, -dir.x); with `dir` the other way round from `out` it is taken from the
+	# other end (the great mosques' arch over the transept was seen only from inside it).
+	if dir.y * out.x - dir.x * out.y < 0.0:
+		dir = -dir
 	var l := c - dir * width * 0.5
 	var r := c + dir * width * 0.5
 	var n3 := Vector3(out.x, 0, out.y)
@@ -3830,11 +3855,11 @@ func _arch(st: SurfaceTool, faces: PackedVector3Array, from: Vector2, to: Vector
 		for sgn: float in [-1.0, 1.0]:
 			var h2 := half * sgn
 			_quad_facing(st, faces, Vector3(p0.x + h2.x, y0, p0.y + h2.y), Vector3(p1.x + h2.x, y1, p1.y + h2.y),
-				Vector3(p1.x + h2.x, ARCH_TOP, p1.y + h2.y), Vector3(p0.x + h2.x, ARCH_TOP, p0.y + h2.y), -a3 * sgn)
+				Vector3(p1.x + h2.x, ARCH_TOP, p1.y + h2.y), Vector3(p0.x + h2.x, ARCH_TOP, p0.y + h2.y), a3 * sgn)
 		_quad_facing(st, faces, Vector3(p0.x - half.x, y0, p0.y - half.y), Vector3(p1.x - half.x, y1, p1.y - half.y),
-			Vector3(p1.x + half.x, y1, p1.y + half.y), Vector3(p0.x + half.x, y0, p0.y + half.y), up, Color(0.86, 0.86, 0.86))
+			Vector3(p1.x + half.x, y1, p1.y + half.y), Vector3(p0.x + half.x, y0, p0.y + half.y), -up, Color(0.86, 0.86, 0.86))
 	_quad_facing(st, faces, Vector3(from.x - half.x, ARCH_TOP, from.y - half.y), Vector3(to.x - half.x, ARCH_TOP, to.y - half.y),
-		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), -up)
+		Vector3(to.x + half.x, ARCH_TOP, to.y + half.y), Vector3(from.x + half.x, ARCH_TOP, from.y + half.y), up)
 
 
 func _roof_props() -> void:
@@ -4172,11 +4197,13 @@ func _lane_lines() -> void:
 
 ## A quad turned to face `want`. (_quad's triangles show their front where (p1 - p0) x (p3 - p0)
 ## points: the zebra crossing's bars, turned the other way, came out dark.)
-## (As it stands the face it makes is seen from the side AWAY from `want`: the parapets' coping and
-## the lanes' arches, asking for the side they are seen from, were not drawn at all on the phone.
-## Those two now ask for the other side; the doors' frames are left as they were, seen right.)
+## (On Nov 16 the parapets' coping and the lanes' arches were turned to ask for the side away from
+## the one they are seen from, the arches having shown on the phone only after that. Their mesh had
+## also been hidden by its visibility range then, fixed in the same step, and the doors' frames
+## asking for their own side were seen right: measured against Godot's own meshes on Nov 22
+## (tools/normals_probe.gd), the face is seen from `want`. Both ask for their own side again.)
 func _quad_facing(st: SurfaceTool, faces: PackedVector3Array, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, want: Vector3, col := Color.WHITE) -> void:
-	if (p1 - p0).cross(p3 - p0).dot(want) < 0.0:
+	if quad_seen(p0, p1, p2, p3).dot(want) < 0.0:
 		_quad(st, faces, p0, p3, p2, p1, col)
 	else:
 		_quad(st, faces, p0, p1, p2, p3, col)
@@ -4267,7 +4294,11 @@ func _water() -> void:
 		var water_y := 0.1 if plain else 0.04
 		var tris := Geometry2D.triangulate_polygon(poly)
 		for k in range(0, tris.size(), 3):
-			for idx: int in [tris[k], tris[k + 2], tris[k + 1]]:
+			# (In the outline's own order, seen from above as the roofs are: the other way round
+			# it was seen only from below, and the rippling shader, drawing one side, showed no
+			# water from above at all: the phone's missing sea of Nov 16, put down then to the
+			# shader. Measured: tools/normals_probe.gd.)
+			for idx: int in [tris[k], tris[k + 1], tris[k + 2]]:
 				st.set_normal(Vector3.UP)
 				st.add_vertex(Vector3(poly[idx].x, water_y, poly[idx].y))
 		# The sea goes on past the district's edge to the horizon (it ended at the box: a blue
@@ -4282,12 +4313,18 @@ func _water() -> void:
 					continue
 				var ao := a + _edge_out(a) * SEA_OUT
 				var bo := b + _edge_out(b) * SEA_OUT
-				for v: Vector3 in [Vector3(a.x, water_y, a.y), Vector3(ao.x, SEA_FAR_Y, ao.y), Vector3(bo.x, SEA_FAR_Y, bo.y),
-						Vector3(a.x, water_y, a.y), Vector3(bo.x, SEA_FAR_Y, bo.y), Vector3(b.x, water_y, b.y),
-						Vector3(a.x, water_y, a.y), Vector3(bo.x, SEA_FAR_Y, bo.y), Vector3(ao.x, SEA_FAR_Y, ao.y),
-						Vector3(a.x, water_y, a.y), Vector3(b.x, water_y, b.y), Vector3(bo.x, SEA_FAR_Y, bo.y)]:
-					st.set_normal(Vector3.UP)
-					st.add_vertex(v)
+				# (Each of the two triangles once, wound to be seen from above: they were drawn both
+				# ways round, the lower one wasted.)
+				var a3 := Vector3(a.x, water_y, a.y)
+				var b3 := Vector3(b.x, water_y, b.y)
+				var ao3 := Vector3(ao.x, SEA_FAR_Y, ao.y)
+				var bo3 := Vector3(bo.x, SEA_FAR_Y, bo.y)
+				for tri: Array in [[a3, ao3, bo3], [a3, bo3, b3]]:
+					if (tri[2] - tri[0]).cross(tri[1] - tri[0]).y < 0.0:
+						tri = [tri[0], tri[2], tri[1]]
+					for v: Vector3 in tri:
+						st.set_normal(Vector3.UP)
+						st.add_vertex(v)
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
