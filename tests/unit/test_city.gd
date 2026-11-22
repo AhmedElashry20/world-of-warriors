@@ -252,3 +252,59 @@ func test_round_things_lit_round() -> void:
 				top_from_above += 1
 	check(top_tris > 0 and top_from_above == top_tris and lit_wrong == 0, "a fort's round tower: its top seen from above (%d of %d), every point lit on its seen side (%d wrong)" % [top_from_above, top_tris, lit_wrong])
 	c.free()
+
+
+## A walled fort (Riyadh's Masmak) seen from where it is meant to be: from outside its walls meet a
+## ray with their outer face, from above with their top. (Wound along the footprint, the outer face
+## was seen from inside the fort and the wall's top from below: from outside the inner face showed a
+## wall's thickness further in, and from the air or the towers the wall was open.)
+func test_a_walled_fort_seen_from_outside_and_above() -> void:
+	var c := CityMap.new()
+	c.data = {"style": "najdi"}
+	# A 40 m square with its corners cut (the towers stand there), long walls on x and z = +-20.
+	var poly := PackedVector2Array([Vector2(20, -18), Vector2(20, 18), Vector2(18, 20), Vector2(-18, 20),
+		Vector2(-20, 18), Vector2(-20, -18), Vector2(-18, -20), Vector2(18, -20)])
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var built: bool = c._walled_fort(st, PackedVector3Array(), poly, 10.0)
+	var arr := st.commit().surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var first_seen := func(from: Vector3, dir: Vector3) -> Vector3:
+		var best := INF
+		var seen := Vector3.ZERO
+		for k in range(0, v.size(), 3):
+			var hit = Geometry3D.ray_intersects_triangle(from, dir, v[k], v[k + 1], v[k + 2])
+			if hit == null:
+				hit = Geometry3D.ray_intersects_triangle(from, dir, v[k], v[k + 2], v[k + 1])
+			if hit != null and from.distance_to(hit) < best - 0.002:
+				best = from.distance_to(hit)
+				seen = (v[k + 2] - v[k]).cross(v[k + 1] - v[k])
+		return seen
+	var rays := 0
+	var wrong := 0
+	var from_above := 0
+	# From outside, square at each wall's middle third, below the crenellations.
+	for k in 4:
+		var n := Vector3(cos(TAU * k / 4.0), 0.0, sin(TAU * k / 4.0))
+		for along: float in [-6.0, 0.0, 6.0]:
+			for y: float in [1.1, 4.3, 7.7]:
+				var from := n * 40.0 + n.cross(Vector3.UP) * along + Vector3.UP * y
+				var seen: Vector3 = first_seen.call(from, -n)
+				if seen != Vector3.ZERO:
+					rays += 1
+					if seen.dot(n) <= 0.0:
+						wrong += 1
+	# From above, over each wall's top.
+	for k in 4:
+		var n := Vector3(cos(TAU * k / 4.0), 0.0, sin(TAU * k / 4.0))
+		for along: float in [-8.0, 3.0]:
+			var seen: Vector3 = first_seen.call(n * 19.0 + n.cross(Vector3.UP) * along + Vector3.UP * 30.0, Vector3.DOWN)
+			if seen != Vector3.ZERO:
+				rays += 1
+				from_above += 1
+				if seen.y <= 0.0:
+					wrong += 1
+	check(built and rays >= 40 and from_above == 8 and wrong == 0, "a walled fort: %d rays from outside and above (%d from above), %d met a face turned away" % [rays, from_above, wrong])
+	c.free()

@@ -2352,6 +2352,12 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				var t := (k + 0.5) / count * edge
 				if i == longest and f == 0 and absf(t - edge * 0.5) < 1.6:
 					continue
+				# None where the house next door stands against this part of the wall up past the
+				# window's foot: a wall half against a neighbour had its windows and bays all along it,
+				# the bays standing into the neighbour and out through its roof (in Cairo about 20
+				# thousand faces looked into another building: tools/normals_probe.gd).
+				if beside_height(a + dir * t, out) > y0 - 0.3:
+					continue
 				# Cairo and Damascus: every other upper-floor window is a mashrabiya, a wooden
 				# lattice bay standing out from the wall.
 				if style in BAY_STYLES and f >= 1 and k % 2 == 0 and floors >= 2:
@@ -2405,6 +2411,8 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				var t := (k + 0.5) / vents * edge
 				var c := a + dir * t + out * 0.03
 				var y := h - 0.75
+				if beside_height(a + dir * t, out) > y - 0.1:
+					continue
 				var l := c - dir * 0.17
 				var r := c + dir * 0.17
 				for v: Vector3 in [Vector3(l.x, y, l.y), Vector3(r.x, y, r.y), Vector3(c.x, y + 0.36, c.y)]:
@@ -2563,10 +2571,14 @@ func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: 
 		var beams := floori((edge - 0.6) / NAJDI_BEAM_GAP)
 		for k in beams:
 			var c := a + dir * ((k + 0.5) / beams * edge)
+			if beside_height(c, out) > y - 0.1:
+				continue
 			_obox(st, Vector3(c.x, y, c.y) + o3 * 0.14, d3, o3, Vector3(0.06, 0.06, 0.14), NAJDI_WOOD)
 	var spouts := floori(edge / NAJDI_SPOUT_GAP)
 	for k in spouts:
 		var c := a + dir * ((k + 0.5) / spouts * edge)
+		if beside_height(c, out) > h - 0.65:
+			continue
 		_obox(st, Vector3(c.x, h - 0.55, c.y) + o3 * 0.38, d3, o3, Vector3(0.08, 0.07, 0.38), NAJDI_WOOD * 1.25)
 
 
@@ -2673,6 +2685,7 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 			gate_k = k
 	var mud := Color(0.93, 0.86, 0.76)
 	var dark := Color(0.16, 0.12, 0.09)
+	var fc := _centroid(poly)
 	for k in 4:
 		# From one tower's centre to the next, along the footprint's wall.
 		var a: Vector2 = towers[(k + 3) % 4][0]
@@ -2704,17 +2717,24 @@ func _walled_fort(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector
 			var o1t := s1 - out * lean
 			var i0 := s0 - out * FORT_WALL
 			var i1 := s1 - out * FORT_WALL
-			# Outside, inside, top, and the cut ends (at the gate).
-			_quad(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o1b.x, y0, o1b.y), Vector3(o1t.x, y1, o1t.y), Vector3(o0t.x, y1, o0t.y), mud)
-			_quad(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i0.x, y0, i0.y), Vector3(i0.x, y1, i0.y), Vector3(i1.x, y1, i1.y), mud)
-			_quad(st, faces, Vector3(o0t.x, y1, o0t.y), Vector3(o1t.x, y1, o1t.y), Vector3(i1.x, y1, i1.y), Vector3(i0.x, y1, i0.y), mud)
+			# Outside, inside, top, and the cut ends (at the gate), each asking for the side it is
+			# seen from. (They were wound by `out`, which points into the fort on Riyadh's: the wall's
+			# top was seen only from below, open from the air and the towers, Nov 22.)
+			var o3 := Vector3(out.x, 0.0, out.y)
+			var mid := (s0 + s1) * 0.5
+			if o3.dot(Vector3(mid.x - fc.x, 0.0, mid.y - fc.y)) < 0.0:
+				o3 = -o3
+			var d3 := Vector3(d.x, 0.0, d.y)
+			_quad_facing(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o1b.x, y0, o1b.y), Vector3(o1t.x, y1, o1t.y), Vector3(o0t.x, y1, o0t.y), o3, mud)
+			_quad_facing(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i0.x, y0, i0.y), Vector3(i0.x, y1, i0.y), Vector3(i1.x, y1, i1.y), -o3, mud)
+			_quad_facing(st, faces, Vector3(o0t.x, y1, o0t.y), Vector3(o1t.x, y1, o1t.y), Vector3(i1.x, y1, i1.y), Vector3(i0.x, y1, i0.y), Vector3.UP, mud)
 			if y0 > 0.0:
-				_quad(st, faces, Vector3(i0.x, y0, i0.y), Vector3(i1.x, y0, i1.y), Vector3(o1b.x, y0, o1b.y), Vector3(o0b.x, y0, o0b.y), mud)
+				_quad_facing(st, faces, Vector3(i0.x, y0, i0.y), Vector3(i1.x, y0, i1.y), Vector3(o1b.x, y0, o1b.y), Vector3(o0b.x, y0, o0b.y), Vector3.DOWN, mud)
 			if y0 == 0.0:
 				_fort_shapes.append([PackedVector2Array([s0, s1, i1, i0]), y1])
 			if k == gate_k:
-				_quad(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o0t.x, y1, o0t.y), Vector3(i0.x, y1, i0.y), Vector3(i0.x, y0, i0.y), mud)
-				_quad(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i1.x, y1, i1.y), Vector3(o1t.x, y1, o1t.y), Vector3(o1b.x, y0, o1b.y), mud)
+				_quad_facing(st, faces, Vector3(o0b.x, y0, o0b.y), Vector3(o0t.x, y1, o0t.y), Vector3(i0.x, y1, i0.y), Vector3(i0.x, y0, i0.y), -d3, mud)
+				_quad_facing(st, faces, Vector3(i1.x, y0, i1.y), Vector3(i1.x, y1, i1.y), Vector3(o1t.x, y1, o1t.y), Vector3(o1b.x, y0, o1b.y), d3, mud)
 		if st:
 			# Crenellations along the outer top, a row of small triangular vents under them and
 			# narrow slits half way up.
@@ -2946,6 +2966,8 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 			_ring_wall(st, tc + Vector2(cos(ang), sin(ang)) * 2.3, 0.3, 0.3, 0.0, 5.0, 6)
 		_ring_wall(st, tc, 2.8, 2.8, 5.0, 8.0, 8)
 		_ring_cap(st, tc, 2.8, 5.0, false)
+		# The drum's top round the dome (the dome is narrower: from above the drum was open).
+		_ring_cap(st, tc, 2.8, 8.0, true, 8)
 		_dome(st, tc, 2.2, 8.0)
 	# Minarets: the middle of the far wall (square), and both ends of the qibla wall (square with
 	# a spire to the east, round to the west).
@@ -2957,12 +2979,8 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 		_ring_wall(st, west_m, 2.7, 2.7, 30.0, 30.4, 12, 0.0, Color.WHITE, true)
 		_ring_cap(st, west_m, 2.7, 30.4, true)
 		_ring_wall(st, west_m, 1.5, 1.4, 30.4, 37.0, 12, 0.0, Color.WHITE, true)
-		for j in 12:
-			var b0 := TAU * j / 12.0
-			var b1 := TAU * (j + 1) / 12.0
-			var q0 := west_m + Vector2(cos(b0), sin(b0)) * 1.4
-			var q1 := west_m + Vector2(cos(b1), sin(b1)) * 1.4
-			_tri(st, Vector3(q1.x, 37.0, q1.y), Vector3(q0.x, 37.0, q0.y), Vector3(west_m.x, 40.0, west_m.y), Color.WHITE)
+		# (Its cone was wound to be seen from inside: from outside its far side showed.)
+		_ring_wall(st, west_m, 1.4, 0.0, 37.0, 40.0, 12, 0.0, Color.WHITE, true)
 		_finial(st, Vector3(west_m.x, 40.0, west_m.y), 0.4)
 	_extrude(null, faces, _circle(west_m, 2.2, 8), 0.0, 30.0, false)
 	_fort_shapes.append([_circle(west_m, 2.7, 12), 37.0])
@@ -3027,7 +3045,9 @@ func _square_minaret(st: SurfaceTool, faces: PackedVector3Array, at: Vector2, ha
 	for i in 4:
 		var p := lantern[i]
 		var q := lantern[(i + 1) % 4]
-		_tri(st, Vector3(q.x, top - 2.5, q.y), Vector3(p.x, top - 2.5, p.y), Vector3(at.x, top + 1.5, at.y), Color.WHITE)
+		# (Seen from outside: wound q, p it was seen from inside the spire.)
+		_tri_facing(st, Vector3(q.x, top - 2.5, q.y), Vector3(p.x, top - 2.5, p.y), Vector3(at.x, top + 1.5, at.y),
+			((Vector3(q.x - at.x, 0.0, q.y - at.y) + Vector3(p.x - at.x, 0.0, p.y - at.y)).normalized() * 4.0 + Vector3.UP * inner).normalized(), _tint)
 		var dd := (q - p).normalized()
 		_opening(st, (p + q) * 0.5, dd, Vector2(dd.y, -dd.x), 0.7, shaft + 1.4, 1.8, Color(0.14, 0.11, 0.09))
 	_finial(st, Vector3(at.x, top + 1.5, at.y), 0.35)
@@ -3225,7 +3245,9 @@ func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: f
 		var rf := r + out * depth
 		var up := 1.0 if y > y0 else -1.0
 		var verts := [Vector3(l.x, y, l.y), Vector3(rf.x, y, rf.y), Vector3(r.x, y, r.y), Vector3(l.x, y, l.y), Vector3(lf.x, y, lf.y), Vector3(rf.x, y, rf.y)]
-		if up < 0.0:
+		# Turned by the side each is seen from (its top from above, its bottom from below), whichever
+		# way `dir` runs along the wall: with `dir` the other way the top was seen only from below.
+		if ((verts[2] as Vector3) - verts[0]).cross((verts[1] as Vector3) - verts[0]).y * up < 0.0:
 			verts.reverse()
 		for v: Vector3 in verts:
 			st.set_color(wood)
@@ -4089,6 +4111,12 @@ func _height_at(p: Vector2) -> float:
 		if Geometry2D.is_point_in_polygon(p, e[1]):
 			return float((e[2] as Dictionary)["height"])
 	return 0.0
+
+
+## How high another building stands against a wall at its point `p`, `out` its outward side (0: open):
+## a window, a bay or a beam end is not drawn where it would be inside it.
+func beside_height(p: Vector2, out: Vector2) -> float:
+	return _height_at(p + out * 0.6)
 
 
 ## One arch from wall to wall (`from`, `to` on the ground plan), `along` the lane: a flat-topped

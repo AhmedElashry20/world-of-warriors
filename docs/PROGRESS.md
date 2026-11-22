@@ -10798,3 +10798,38 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `309 tests, 0 failed assertions`; `tools/normals_probe.gd` NORMALS OK on riyadh, cairo,
   damascus, algiers, tripoli, baghdad, dubai, jeddah, abudhabi; city suite Riyadh `38 checks, 0 failed`, Cairo
   `30 checks, 0 failed`.
+
+## 2026-11-22 — Seen from above and from outside: the Masmak's walls, the great mosques' spires, windows inside the neighbours
+
+- New `tools/from_above_probe.gd`: rays straight down every 1.5 m over a district's fighting area (240 m
+  square); the first face each meets should be seen from above (one seen only from below is a hole from the
+  air and the roofs). A slab's top and its underside at one height count as its top.
+- First run: Riyadh 92 rays of 25,921 (72 of them a slab's top and underside at one height, the probe's
+  own fault, fixed), Damascus 11, Abu Dhabi, Algiers and Khartoum 1 each, the rest 0 (Jeddah, Tripoli, Cairo,
+  Dubai, Baghdad, Beirut, Amman, Deira, Riyadh Olaya, Jeddah Hamra, Cairo downtown).
+- **The walled fort (Riyadh's Masmak, `_walled_fort`)**: its walls were wound along the footprint, so the
+  outer face was seen from inside the fort (from the street the inner face showed, a wall's thickness, 1.6 m,
+  further in, and the batter was lost), and the wall's top from below (open from the air and the towers).
+  Each face now asks for its side (`_quad_facing`): out from the fort's middle, in, up, the gate's lintel
+  down, the gate's cut ends along the wall. Riyadh from above: 20 -> 0; its walls' faces seen from the street
+  566,178 -> 566,190 (the 12 outer-face triangles).
+- **The great mosques** (Damascus's Umayyad): the square minarets' spires and the round minaret's cone were
+  seen from inside (now `_tri_facing` out, and a smooth `_ring_wall` cone); the treasury's drum (2.8 m) was open
+  round its narrower dome (2.2 m) from above (now a cap). Damascus from above 11 -> 2.
+- `_mashrabiya`'s top and bottom are turned by the side each is seen from, whichever way `dir` runs.
+- Left: Damascus 2 rays at one wooden piece 1.5 m by 0.45 m at 4.6 m over a lane (not found which builder),
+  and single rays in Abu Dhabi, Algiers and Khartoum (an open house's or fort's floor under its roof's stair
+  opening, a prop).
+- New unit test `test_a_walled_fort_seen_from_outside_and_above`: 44 rays from outside and above meet faces
+  turned to them. Against the previous `city_map.gd` 39 of the 44 met a face turned away.
+- **Windows, bays and beam ends inside the house next door.** A wall was left bare only when the point 1.2 m
+  out from its middle was in another building, so a wall half against a neighbour had its windows, mashrabiyas
+  and Najdi beam ends all along it: inside the neighbour, and a bay standing up through a lower neighbour's
+  roof. Now each window or bay is left out where another building stands 0.6 m out from it higher than its
+  foot (`beside_height`), each Najdi vent, beam end and spout likewise. Faces by a wall seen from inside
+  another building: Cairo 20,275 -> 13,414, Damascus 7,482 -> 6,080, Riyadh 2,423 -> 2,184. Riyadh's
+  wall-detail mesh 1,403,483 -> 1,390,798 triangles. What is left is mostly bays over lanes under a metre
+  wide, where the probe's step reaches the house across.
+- Evidence: unit `310 tests, 0 failed assertions`; city suite (at the fort fix) Riyadh `38 checks, 0 failed`,
+  Damascus `34`, Abu Dhabi `31`, all `0 failed`; `tools/normals_probe.gd` NORMALS OK on cairo, damascus,
+  tripoli, baghdad, algiers, riyadh, jeddah, abudhabi.
