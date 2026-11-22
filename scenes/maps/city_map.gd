@@ -1926,10 +1926,12 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	var c := _centroid(poly)
 	var r := clampf(sqrt(absf(_area(poly))) * 0.28, 2.0, 9.0)
 	var segs := 16
-	# The dome stands on a drum a fifth of its radius tall, and carries a small finial.
+	# The dome stands on a drum a fifth of its radius tall, and carries a small finial (none in
+	# the towns whose mosques are flat-roofed).
 	var drum := r * 0.35
-	_ring_wall(st, c, r, r, h, h + drum, segs, 0.0, Color.WHITE, true)
-	_dome(st, c, r, h + drum)
+	if not String(data.get("style", "")) in FLAT_MOSQUES:
+		_ring_wall(st, c, r, r, h, h + drum, segs, 0.0, Color.WHITE, true)
+		_dome(st, c, r, h + drum)
 	# The minaret at the corner furthest from the dome, its faces square to the walls there.
 	var fi := 0
 	for i in poly.size():
@@ -3293,6 +3295,9 @@ func _crenellate(st: SurfaceTool, poly: PackedVector2Array, top: float) -> void:
 ## longest wall a tall arched portal with its double door; a cornice under the top, and cresting
 ## along it: stepped merlons, or the Najdi triangles. Drawn only (the wall is solid as before).
 const MOSQUE_BAY := 3.4
+## Towns whose mosques are flat-roofed, with no dome and no arches: Najd's mud-brick mosques (Riyadh's)
+## and old Jeddah's (their minarets alone stand over the roofs).
+const FLAT_MOSQUES := ["najdi", "hijazi"]
 const MOSQUE_TRIM := {"najdi": Color(0.78, 0.66, 0.5), "cairene": Color(0.86, 0.8, 0.68), "damascene": Color(0.9, 0.88, 0.82),
 	"maghrebi": Color(0.93, 0.92, 0.88), "baghdadi": Color(0.8, 0.68, 0.5)}
 func _mosque_wall(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, style: String, portal: bool) -> void:
@@ -3305,6 +3310,25 @@ func _mosque_wall(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge:
 	# The windows: a pointed arch 1 m wide, the sill at 1.4 m, as tall as the wall allows under the
 	# cornice; along the wall every MOSQUE_BAY, none by the portal.
 	var spring := minf(1.4 + 2.4, h - 1.0 - 0.75)
+	if style in FLAT_MOSQUES:
+		# Riyadh's and old Jeddah's mosques have no arches: plain walls with small square windows
+		# in wooden frames, a row of triangular vents high up (Najdi), and a plain wooden door.
+		var count := maxi(floori((edge - 1.0) / 2.6), 1)
+		for k in count:
+			var t := (k + 0.5) / count * edge
+			if door_here and absf(t - edge * 0.5) < 1.8:
+				continue
+			var w2 := a + dir * t
+			_opening(st, w2, dir, out, 0.6, 1.7, 0.75, Color(0.08, 0.07, 0.06))
+			_window_frame(st, w2, dir, out, 0.6, 1.7, 0.75, style)
+			if style == "najdi" and h > 5.0:
+				var vc := Vector3(w2.x, h - 1.55, w2.y) + o3 * 0.03
+				for j: float in [-0.45, 0.0, 0.45]:
+					var b3 := vc + d3 * j
+					_tri_facing(st, b3 - d3 * 0.15, b3 + d3 * 0.15, b3 + Vector3.UP * 0.32, o3, Color(0.1, 0.08, 0.07))
+		if door_here:
+			_wood_door(st, a + dir * (edge * 0.5), dir, out, 1.8, 2.6)
+		spring = 0.0
 	if spring > 2.2:
 		var count := maxi(floori((edge - 1.0) / MOSQUE_BAY), 1)
 		for k in count:
@@ -3312,7 +3336,7 @@ func _mosque_wall(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge:
 			if door_here and absf(t - edge * 0.5) < 2.4:
 				continue
 			_arched_opening(st, a + dir * t, d3, o3, 0.5, 1.4, spring, trim, false)
-	if door_here:
+	if door_here and not style in FLAT_MOSQUES:
 		_arched_opening(st, a + dir * (edge * 0.5), d3, o3, 1.05, 0.0, minf(3.4, h - 2.4), trim, true)
 	# The cornice: a band standing out under the top, lit on its face, dark under.
 	var mid := a + dir * (edge * 0.5)

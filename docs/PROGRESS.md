@@ -10833,3 +10833,17 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
 - Evidence: unit `310 tests, 0 failed assertions`; city suite (at the fort fix) Riyadh `38 checks, 0 failed`,
   Damascus `34`, Abu Dhabi `31`, all `0 failed`; `tools/normals_probe.gd` NORMALS OK on cairo, damascus,
   tripoli, baghdad, algiers, riyadh, jeddah, abudhabi.
+
+## 2026-11-22 — Riyadh's and old Jeddah's mosques flat-roofed, with square windows (not pictured)
+
+- Every mosque had a dome on a drum over its middle, and since Nov 21 tall pointed-arch windows and an arched
+  portal. Najd's mud-brick mosques (Riyadh's) and old Jeddah's are flat-roofed with no dome and no arches:
+  their minaret alone stands over the roof. `FLAT_MOSQUES` (najdi, hijazi): no dome; along the walls small
+  square windows in wooden frames every 2.6 m, in Najdi towns a row of three triangular vents high over each,
+  and a plain wooden double door (1.8 by 2.6 m) for the portal; the cornice and the cresting (Najdi
+  triangles) stay. Cairo, Damascus, Baghdad, the Maghreb and the Gulf keep their domes and arches.
+- Riyadh's mosques' mesh 82,333 -> 81,625 triangles, its wall-detail mesh 1,390,798 -> 1,379,812.
+- New unit test `test_flat_roofed_mosques`: nothing over the middle of a Najdi or Hijazi mosque's roof, a dome
+  over Cairo's.
+- Evidence: unit `311 tests, 0 failed assertions`; Riyadh and Jeddah client builds: `tools/normals_probe.gd`
+  NORMALS OK, `tools/from_above_probe.gd` 0 of 25,921 rays each.

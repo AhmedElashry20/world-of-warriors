@@ -308,3 +308,27 @@ func test_a_walled_fort_seen_from_outside_and_above() -> void:
 					wrong += 1
 	check(built and rays >= 40 and from_above == 8 and wrong == 0, "a walled fort: %d rays from outside and above (%d from above), %d met a face turned away" % [rays, from_above, wrong])
 	c.free()
+
+
+## Riyadh's and old Jeddah's mosques are flat-roofed (Najd's mud-brick mosques have no dome): their
+## minaret alone stands over the roof; Cairo's keep their dome.
+func test_flat_roofed_mosques() -> void:
+	var poly := PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(10, 10), Vector2(-10, 10)])
+	if Geometry2D.is_polygon_clockwise(poly):
+		poly.reverse()
+	var over_middle := {}
+	for style: String in ["najdi", "hijazi", "cairene"]:
+		var c := CityMap.new()
+		c.data = {"style": style}
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		c._mosque_top(st, poly, 8.0)
+		var v: PackedVector3Array = st.commit().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var n := 0
+		for p in v:
+			if p.y > 8.1 and Vector2(p.x, p.z).length() < 3.0:
+				n += 1
+		over_middle[style] = n
+		c.free()
+	check(over_middle["najdi"] == 0 and over_middle["hijazi"] == 0 and over_middle["cairene"] > 0,
+		"nothing over the middle of a Najdi or Hijazi mosque's roof, a dome over Cairo's (%s)" % str(over_middle))
