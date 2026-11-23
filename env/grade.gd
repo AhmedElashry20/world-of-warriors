@@ -14,6 +14,8 @@ const MOODS := {
 	"day": [Color(0.195, 0.205, 0.212), Color(0.8, 0.795, 0.79), 1.04, 1.0],
 	"dusk": [Color(0.19, 0.2, 0.225), Color(0.83, 0.78, 0.75), 1.04, 0.98],
 	"night": [Color(0.17, 0.21, 0.235), Color(0.76, 0.8, 0.82), 1.02, 0.82],
+	# Rain: cool and grey, a little more contrast so the wet ground's shine stands out.
+	"rain": [Color(0.18, 0.2, 0.22), Color(0.77, 0.785, 0.8), 1.07, 0.82],
 }
 
 static var _luts := {}

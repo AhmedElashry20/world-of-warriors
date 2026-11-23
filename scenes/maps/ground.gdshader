@@ -5,6 +5,9 @@ shader_type spatial;
 // broad patches. Sand drifts over the paving in patches and along its joints. Dark stains are
 // scattered (oil on the asphalt, damp on the paving). Flat faces only (the ground and the streets
 // are), so the normal map is turned into world space with a fixed frame and needs no tangents.
+// Rain (the globals `wet` and `rain`, TimeOfDay.apply_weather): wet ground is darker and shines (the
+// water in its pores), the sand on it the least; standing water lies in its hollows and in broad low
+// patches (puddles), dark and smooth as a mirror, rings spreading on them where the drops fall.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,7 +23,29 @@ uniform float sand_amount = 0.0;
 uniform float stain_amount = 0.0;
 uniform vec3 stain_color : source_color = vec3(0.32, 0.29, 0.26);
 
+// Puddles: how much of the wet ground lies under standing water, and their rings' size (m).
+uniform float puddles = 1.0;
+const float RING_CELL = 0.55;
+
+global uniform float wet;
+global uniform float rain;
+
 varying vec3 world_pos;
+
+// One layer of rain rings: in each RING_CELL square a drop lands at its own time and its ring
+// spreads and fades; the push it gives the surface's normal (in the ground's x, z).
+vec2 rain_rings(vec2 p, float t, float seed) {
+	vec2 cell = floor(p / RING_CELL);
+	vec2 f = fract(p / RING_CELL) - 0.5;
+	float h = fract(sin(dot(cell + seed, vec2(12.9898, 78.233))) * 43758.5453);
+	vec2 c = vec2(fract(h * 7.13), fract(h * 3.71)) * 0.4 - 0.2;
+	float age = fract(t * 1.1 + h);
+	vec2 d = f - c;
+	float r = length(d);
+	float front = age * 0.42;
+	float ring = sin((r - front) * 48.0) * smoothstep(0.09, 0.0, abs(r - front)) * (1.0 - age);
+	return r > 0.001 ? d / r * ring : vec2(0.0);
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -57,13 +82,28 @@ void fragment() {
 	float stain = smoothstep(0.66, 0.74, blot) * stain_amount;
 	col = mix(col, col * stain_color * 1.6, stain);
 
+	// Wet: darker, smoother; puddles where the ground is low (a broad noise and the set's own dark
+	// texels), darker still and flat, ringed by the rain near the eye.
+	float soak = wet * (1.0 - sand * 0.6);
+	float pool = smoothstep(0.6, 0.7, texture(noise_tex, p / 9.0 + vec2(0.37, 0.11)).r + (0.5 - lum) * 0.35) * soak * puddles;
+	col *= mix(1.0, 0.58, soak);
+	col = mix(col, col * 0.7, pool);
+
 	vec3 nt;
 	nt.xy = nxy * 2.0 - 1.0;
 	nt.xy *= 1.0 - sand * 0.7;
+	nt.xy *= 1.0 - pool;
+	if (rain > 0.0 && pool > 0.01) {
+		float near = 1.0 - smoothstep(8.0, 22.0, distance(world_pos, INV_VIEW_MATRIX[3].xyz));
+		vec2 rings = rain_rings(p, TIME, 0.0) + rain_rings(p + vec2(0.27, 0.19), TIME * 0.93, 17.0);
+		// (Ground x, z into the map's frame: u along +x, v against +z.)
+		nt.xy += vec2(rings.x, -rings.y) * 0.45 * pool * rain * near;
+	}
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 	// World frame of a face looking up: u along +x, the OpenGL map's green against +z.
 	vec3 n = normalize(vec3(1.0, 0.0, 0.0) * nt.x + vec3(0.0, 0.0, -1.0) * nt.y + vec3(0.0, 1.0, 0.0) * nt.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(rough, 1.0, sand) - stain * 0.25, 0.0, 1.0);
+	float dry_rough = clamp(mix(rough, 1.0, sand) - stain * 0.25, 0.0, 1.0);
+	ROUGHNESS = mix(mix(dry_rough, dry_rough * 0.38, soak), 0.04, pool);
 }

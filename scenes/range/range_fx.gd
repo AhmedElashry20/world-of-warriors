@@ -20,7 +20,7 @@ const TRACER_MIN_ANGLE := 0.0016
 const POOL_TIME := 0.06
 const POOL_NIGHT_SCALE := 1.8
 ## How dark each time of day is, for the tracers and the muzzle's light.
-const DARKNESS := {"morning": 0.1, "noon": 0.0, "sunset": 0.45, "night": 1.0}
+const DARKNESS := {"morning": 0.1, "noon": 0.0, "sunset": 0.45, "night": 1.0, "rain": 0.2, "night_rain": 1.0}
 const MAX_HOLES := 64
 const MAX_PUFFS := 16
 const MAX_VOICES_3D := 12

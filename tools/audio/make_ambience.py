@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Synthesised ambience loops for the town (our own work, no samples):
 
-    python3 tools/audio/make_ambience.py
+    python3 tools/audio/make_ambience.py [name ...]     (all four, or only those named)
 
 wind.wav    24 s: desert wind, a broad low hiss whose brightness and loudness follow slow gusts,
             a faint whistle on the strong ones and a low rumble under it.
@@ -11,6 +11,9 @@ crowd.wav   20 s: a market crowd heard from across the street: a dozen voices ta
 traffic.wav 24 s: a city's traffic heard from a few streets away: a broad low roar of tyres and
             engines that swells as cars pass (slow random swells), engine notes drifting under it,
             the high end gone with distance.
+rain.wav    20 s: rain on a city street (the rain time presets, 2026-11-23): a broad hiss of drops on
+            stone and asphalt that swells and eases a little, the near drops' own small ticks (a
+            hundred and more a second), and now and then a heavier drip from a ledge or a gutter.
 All loop without a seam (the tail is crossfaded into the head). 32 kHz mono 16-bit WAV into
 assets/audio/ambience/. Filtering is done in the frequency domain with numpy (no scipy needed).
 """
@@ -132,6 +135,33 @@ def traffic(seed):
     return x / np.abs(x).max() * 0.55
 
 
+def rain(seed):
+    rng = np.random.default_rng(seed)
+    n = int(22 * SR)
+    swell = 0.85 + 0.15 * smooth_random(n, 0.12, rng)
+    noise = rng.standard_normal(n)
+    # The hiss: drops far and near on hard ground (bright), and their patter on the paving (lower).
+    x = band(noise, 1500, 9000) * 0.55 + band(rng.standard_normal(n), 300, 1500) * 0.22
+    x *= swell
+    # Near drops: short ticks of bright noise, a hundred and forty a second at random.
+    ticks = np.zeros(n)
+    count = int(n / SR * 140)
+    at = rng.integers(0, n - 400, count)
+    amp = rng.lognormal(-1.2, 0.6, count)
+    for a, g in zip(at, amp):
+        k = int(rng.integers(60, 200))
+        ticks[a:a + k] += rng.standard_normal(k) * np.exp(-np.arange(k) / (k * 0.25)) * g
+    x += band(ticks, 2000, 7000) * 0.5
+    # Heavier drips from ledges and gutters: a short falling blip about every 0.7 s.
+    t = np.arange(int(0.04 * SR)) / SR
+    for a in rng.integers(0, n - len(t), int(n / SR / 0.7)):
+        f0 = rng.uniform(700, 1500)
+        blip = np.sin(2 * np.pi * f0 * t * (1 - 0.35 * t / t[-1])) * np.exp(-t / 0.008) * rng.uniform(0.15, 0.35)
+        x[a:a + len(t)] += blip
+    x = seamless(x, int(20 * SR), int(2 * SR))
+    return x / np.max(np.abs(x)) * 0.8
+
+
 def write(name, x):
     OUT.mkdir(parents=True, exist_ok=True)
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
@@ -143,9 +173,10 @@ def write(name, x):
 
 
 def main():
-    write("wind", wind(51))
-    write("crowd", crowd(52))
-    write("traffic", traffic(53))
+    import sys
+    makers = {"wind": lambda: wind(51), "crowd": lambda: crowd(52), "traffic": lambda: traffic(53), "rain": lambda: rain(54)}
+    for name in sys.argv[1:] or list(makers):
+        write(name, makers[name]())
 
 
 if __name__ == "__main__":

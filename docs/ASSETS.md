@@ -24,6 +24,8 @@ required; credited anyway). Stored with Git LFS. Used by the online range (`scen
 | `assets/hdri/kloppenheim_06_puresky_2k.hdr` | Morning sky (CC0; sun at 8.1° elevation, measured with tools/hdri_sun.gd) | Greg Zaal, Jarod Guest | https://polyhaven.com/a/kloppenheim_06_puresky |
 | `assets/hdri/industrial_sunset_puresky_2k.hdr` | Sunset sky (CC0; sun at 4.6°) | Sergej Majboroda, Jarod Guest | https://polyhaven.com/a/industrial_sunset_puresky |
 | `assets/hdri/rogland_clear_night_2k.hdr` | Clear desert night sky with the Milky Way (CC0) | Greg Zaal | https://polyhaven.com/a/rogland_clear_night |
+| `assets/hdri/overcast_soil_puresky_{1k,2k}.hdr` | Overcast sky, the rain preset's (2026-11-23; CC0; its brightest part, the sun behind the cloud, at 34.8° measured with tools/hdri_sun.gd; md5 of the 2K 877caf06...) | Sergej Majboroda (original), Jarod Guest (sky edits) | https://polyhaven.com/a/overcast_soil_puresky |
+| `assets/hdri/kloppenheim_07_puresky_{1k,2k}.hdr` | Overcast night sky lit from under by a town, the rainy night's (2026-11-23; CC0; its brightest part at 38.3°) | Greg Zaal (original), Jarod Guest (sky edits) | https://polyhaven.com/a/kloppenheim_07_puresky |
 | `assets/textures/gravelly_sand/gravelly_sand_{diff,nor_gl,rough}_2k.jpg` | Gravelly Sand, 2K PBR (ground, 2.5 m tile) | Dario Barresi | https://polyhaven.com/a/gravelly_sand |
 | `assets/textures/concrete_wall_008/concrete_wall_008_{diff,nor_gl,rough}_2k.jpg` | Concrete Wall 008, 2K PBR (walls and cover, 3 m tile) | Dario Barresi (processing), Charlotte Baglioni (photography) | https://polyhaven.com/a/concrete_wall_008 |
 
@@ -84,6 +86,7 @@ Source: https://github.com/microsoft/Microsoft-Rocketbox (MIT licence, copy in
 | `data/maps/*.json` (real districts: Riyadh Al-Dirah, Cairo Al-Muizz, Damascus Old City, Dubai Al Fahidi, Abu Dhabi Qasr Al Hosn) | Made by `tools/maps/import_city.py` from OpenStreetMap (c) OpenStreetMap contributors and Microsoft Global ML Building Footprints, both ODbL 1.0 (2026-10-24); attribution in CREDITS.md |
 | `data/maps/jeddah.json` (Jeddah Al-Balad) | OpenStreetMap (c) OpenStreetMap contributors, ODbL 1.0: cut from the owner's Geofabrik extract `gcc-states-261024.osm.pbf` by `tools/maps/pbf_extract.py` (2026-10-28); no footprint tile; attribution in CREDITS.md |
 | `assets/audio/ambience/wind.wav`, `crowd.wav`, `traffic.wav` | Synthesised loops by `tools/audio/make_ambience.py` (2026-10-23) |
+| `assets/audio/ambience/rain.wav` | Synthesised loop by `tools/audio/make_ambience.py rain` (2026-11-23): rain on a street, our own work |
 
 ## Our own generated assets (2026-10-20)
 

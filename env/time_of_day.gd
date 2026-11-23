@@ -8,13 +8,15 @@ extends RefCounted
 
 const MAIN_ENV := "res://env/main_env.tres"
 const HAZY_SKY := "res://env/hazy_sky.gdshader"
-const NAMES: Array[String] = ["morning", "noon", "sunset", "night"]
+const NAMES: Array[String] = ["morning", "noon", "sunset", "night", "rain", "night_rain"]
 
 ## sun_uv: panorama UV of the sun; sun / sky / ambient: energies; exposure: tonemap exposure;
 ## fog: haze colour and density; scatter: how much the haze glows towards the sun; sky_saturation
 ## and sky_haze: how grey the sky panorama is drawn and how much of the haze colour lies low on it.
 ## (Haze cut to about a third and the skies left nearly their own colour on 2026-10-29: the owner
 ## asked for far walls that show and a sky that is not the buildings' colour.)
+## rain: how hard it rains (RainFx), wet: how wet the ground and walls are (the shaders' global
+## `wet`); shadow: the sun's shadows' strength (under cloud they are faint).
 const PRESETS := {
 	"morning": {
 		"hdri": "res://assets/hdri/kloppenheim_06_puresky_2k.hdr", "sun_uv": Vector2(0.606, 0.455),
@@ -51,7 +53,45 @@ const PRESETS := {
 		"ambient_color": Color(0.26, 0.31, 0.44),
 		"fog": Color(0.06, 0.07, 0.1), "fog_density": 0.006, "scatter": 0.1, "bounce": 0.0,
 	},
+	# Rain (the owner, Nov 23, after GTA 6: its wet streets): a grey sky (Poly Haven's Overcast
+	# Soil, pure sky), the sun a soft brightness behind the cloud, faint shadows, a grey haze.
+	"rain": {
+		"hdri": "res://assets/hdri/overcast_soil_puresky_2k.hdr", "sun_uv": Vector2(0.468, 0.307),
+		"sun_color": Color(0.86, 0.88, 0.9), "sun": 0.7, "sky": 1.1, "ambient": 0.95, "exposure": 1.1,
+		"fog": Color(0.6, 0.63, 0.66), "fog_density": 0.0042, "scatter": 0.05, "bounce": 0.2,
+		"sky_saturation": 0.7, "sky_haze": 0.45, "rain": 1.0, "wet": 1.0, "shadow": 0.3,
+	},
+	# A rainy night: low cloud lit from under by the city (Poly Haven's Kloppenheim 07, pure sky),
+	# the moon's light through it, the lamps' light on the wet streets (CityMap.set_wet).
+	"night_rain": {
+		"hdri": "res://assets/hdri/kloppenheim_07_puresky_2k.hdr", "sun_uv": Vector2(0.599, 0.287),
+		"sun_color": Color(0.6, 0.68, 0.85), "sun": 0.3, "sky": 0.9, "ambient": 1.8, "exposure": 1.6,
+		"ambient_color": Color(0.24, 0.27, 0.34),
+		"fog": Color(0.07, 0.075, 0.09), "fog_density": 0.0065, "scatter": 0.05, "bounce": 0.0,
+		"rain": 1.0, "wet": 1.0, "shadow": 0.2,
+	},
 }
+
+
+## Whether a preset is a night (the lamps and windows lit, the night's grade).
+static func is_night(preset: String) -> bool:
+	return (PRESETS.get(preset, {}) as Dictionary).has("ambient_color")
+
+
+## How hard it rains (0..1) and how wet the ground is (0..1) under a preset.
+static func rain_of(preset: String) -> float:
+	return float((PRESETS.get(preset, {}) as Dictionary).get("rain", 0.0))
+
+
+static func wet_of(preset: String) -> float:
+	return float((PRESETS.get(preset, {}) as Dictionary).get("wet", 0.0))
+
+
+## The shaders' globals for a preset (`wet`, `rain`): set by the range as it builds its world, back
+## to dry when it goes (the menus' scenes are dry).
+static func apply_weather(preset: String) -> void:
+	RenderingServer.global_shader_parameter_set(&"wet", wet_of(preset))
+	RenderingServer.global_shader_parameter_set(&"rain", rain_of(preset))
 
 
 ## The shade's fill on phones: how strong (against the sun's 1.5: the shade about a third as
@@ -137,7 +177,8 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	sun.basis = Basis.looking_at(-panorama_direction(p["sun_uv"]))
 	sun.light_color = p["sun_color"]
 	sun.light_energy = p["sun"]
-	Grade.apply(env, "night" if p.has("ambient_color") else ("dusk" if preset in ["sunset", "morning", "dawn"] else "day"))
+	sun.shadow_opacity = float(p.get("shadow", 1.0))
+	Grade.apply(env, "night" if p.has("ambient_color") else ("rain" if p.has("rain") else ("dusk" if preset in ["sunset", "morning", "dawn"] else "day")))
 	return env
 
 

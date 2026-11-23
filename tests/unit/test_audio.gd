@@ -66,7 +66,7 @@ func test_audio_buses() -> void:
 
 ## The ambience loops load and loop over their whole length.
 func test_ambience_loops() -> void:
-	for path: String in [Ambience.WIND, Ambience.CROWD]:
+	for path: String in [Ambience.WIND, Ambience.CROWD, RainFx.SOUND]:
 		var s := Ambience.looped(path) as AudioStreamWAV
 		# (It used to expect loop_end == data / 2, true only for uncompressed 16-bit data: the
 		# compressed loops played their first fifth. test_loops_cover_the_whole_file checks the end.)
@@ -89,7 +89,7 @@ func test_city_traffic() -> void:
 
 ## The ambience loops run over their whole length, set where they are imported (uncompressed).
 func test_loops_cover_the_whole_file() -> void:
-	for path: String in [Ambience.WIND, Ambience.CROWD, Ambience.TRAFFIC]:
+	for path: String in [Ambience.WIND, Ambience.CROWD, Ambience.TRAFFIC, RainFx.SOUND]:
 		var w := Ambience.looped(path) as AudioStreamWAV
 		var samples := int(round(w.get_length() * w.mix_rate))
 		# The last sample's index, inside the data: the sample count itself (as it was set at run

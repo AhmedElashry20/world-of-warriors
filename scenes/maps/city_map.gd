@@ -2836,6 +2836,35 @@ func _lit_material() -> ShaderMaterial:
 	return _lit_windows
 
 
+## A wet night's lamplight on the streets (wet_glow.gdshader; the owner, Nov 23, after GTA 6: neon
+## and street lights in the wet asphalt): under each lamp a streak on the street as long as its light
+## is seen reflected from the eye, `wet` strong; none by day or dry (Range, from the time of day).
+## Client only. (The renderer here has no reflections of its own but the sky's.)
+var _lamp_feet: Array[Transform3D] = []
+var _wet_glow: ShaderMaterial
+var wet_glows := 0
+func set_wet(w: float, at_night: bool) -> void:
+	var strength := w if at_night else 0.0
+	if _wet_glow == null:
+		if strength <= 0.0 or server_only or _lamp_feet.is_empty():
+			return
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.0, 1.0)
+		quad.orientation = PlaneMesh.FACE_Y
+		# (Drawn from the lamp's foot towards the eye, up to 45 m: its bounds as big, so a streak
+		# whose lamp is off the side of the view is still drawn.)
+		quad.custom_aabb = AABB(Vector3(-46.0, -1.0, -46.0), Vector3(92.0, 2.0, 92.0))
+		_wet_glow = ShaderMaterial.new()
+		_wet_glow.shader = load("res://scenes/maps/wet_glow.gdshader")
+		quad.material = _wet_glow
+		var before := get_child_count()
+		_instances(quad, _lamp_feet, 160.0, false)
+		for i in range(before, get_child_count()):
+			(get_child(i) as Node).name = "WetGlow_%d" % (i - before)
+		wet_glows = _lamp_feet.size()
+	_wet_glow.set_shader_parameter("strength", strength)
+
+
 ## Night: lamp heads and a quarter of the windows glow, and lamps throw a pool of light on the
 ## street; by day all of it is off.
 func set_night(on: bool) -> void:
@@ -5299,6 +5328,7 @@ func _street_props() -> void:
 	var pool_xf: Array[Transform3D] = []
 	for x in lamps:
 		pool_xf.append(Transform3D(Basis.IDENTITY, x * Vector3(0, 0.05, -1.35)))
+		_lamp_feet.append(Transform3D(Basis.IDENTITY, x * Vector3(0, 0.0, -1.35)))
 	var disc := QuadMesh.new()
 	disc.size = Vector2(7.0, 7.0)
 	disc.orientation = PlaneMesh.FACE_Y

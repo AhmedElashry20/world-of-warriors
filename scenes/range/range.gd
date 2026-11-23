@@ -276,6 +276,8 @@ const RANGE_PATROL: Array[Vector3] = [Vector3(-13, 0, -8), Vector3(14, 0, -9), V
 @export var map_name := ""
 ## Light preset (TimeOfDay.NAMES), chosen by the server (--wow-time=...) and sent to clients.
 var time_of_day := "noon"
+## The rain falling round the view when the time of day is a rain (client only).
+var rain: RainFx
 ## "ffa" (everyone against everyone, the default) or "tdm" (team deathmatch, --wow-match=tdm),
 ## chosen by the server and sent to clients.
 ## Combat operation: the safe circle (server-decided, copied to clients); null otherwise or before
@@ -2973,6 +2975,9 @@ func pickup_level(it: Dictionary) -> int:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _hud:
 		_hud._set_paused(not _hud._pause.visible)
+	# Gone: the shaders dry again (the menus' scenes are dry).
+	if what == NOTIFICATION_PREDELETE and not is_server_only():
+		TimeOfDay.apply_weather("noon")
 
 
 ## Killed (Call of Duty's death screen): the view turns to face whoever did it, while down.
@@ -5774,10 +5779,21 @@ func _build_world() -> void:
 		# Tracers and muzzle light by how dark it is.
 		if _fx:
 			_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
-		# A city at night: its lamps and some windows lit; the haze over its towers the fog's.
+		# Rain: the shaders' wet ground and walls, and the rain falling round the view (RainFx).
+		TimeOfDay.apply_weather(time_of_day)
+		if TimeOfDay.rain_of(time_of_day) > 0.0:
+			rain = RainFx.new()
+			rain.name = "Rain"
+			rain.amount = TimeOfDay.rain_of(time_of_day)
+			rain.night = TimeOfDay.is_night(time_of_day)
+			rain.ambience = _fx.ambience if _fx else null
+			add_child(rain)
+		# A city at night: its lamps and some windows lit; the haze over its towers the fog's; on
+		# a wet night the lamps' light on the streets.
 		if map is CityMap:
-			(map as CityMap).set_night(time_of_day == "night")
+			(map as CityMap).set_night(TimeOfDay.is_night(time_of_day))
 			(map as CityMap).set_haze(_env, _sun)
+			(map as CityMap).set_wet(TimeOfDay.wet_of(time_of_day), TimeOfDay.is_night(time_of_day))
 		if not hit_confirmed.is_connected(_on_hit_for_shout):
 			hit_confirmed.connect(_on_hit_for_shout)
 		# Smoke from fires standing over the horizon (the owner's clips: a war is on round it).
@@ -5788,7 +5804,7 @@ func _build_world() -> void:
 		if map is CityMap:
 			var ph: Vector2 = (map as CityMap).play_half()
 			reach = maxf(ph.x, ph.y)
-		dressing.build(Vector3.ZERO, reach, GameState.wind_vector(), time_of_day == "night")
+		dressing.build(Vector3.ZERO, reach, GameState.wind_vector(), TimeOfDay.is_night(time_of_day))
 
 
 func _build_range() -> void:

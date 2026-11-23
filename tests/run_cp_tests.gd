@@ -30,6 +30,12 @@ func _run() -> void:
 	if not playing:
 		_finish()
 		return
+	# Under a rainy night (the server's choice): the client is told, and its rain falls, its
+	# shaders are wet and the lamps' light lies on its streets; the server draws none of it.
+	var c_city: CityMap = client.map
+	var drops: int = client.rain.drops if client.rain else 0
+	check(client.time_of_day == "night_rain" and drops > 0 and c_city.wet_glows > 10 and server.rain == null,
+		"a rainy night on the server is the client's: %d drops round its view, a streak under each of %d lamps" % [drops, c_city.wet_glows])
 	var lm: Dictionary = server.landmark()
 	var zone: Vector2 = server.hardpoint.position()
 	check(server.hardpoint.places.size() == 1 and zone.is_equal_approx(lm["pos"]), "one zone, at the landmark: %s / %s (%.0f, %.0f)" % [lm["ar"], lm["en"], zone.x, zone.y])
@@ -191,6 +197,8 @@ func _make_side(side_name: String, mode: String, port: int, map: String) -> Node
 	r.port = port
 	r.map_name = map
 	r.match_mode = "cp"
+	if mode == "server":
+		r.time_of_day = "night_rain"
 	r.ui_enabled = false
 	# Quiet bots: the checks measure the zone, not a firefight.
 	r.bots_passive = true

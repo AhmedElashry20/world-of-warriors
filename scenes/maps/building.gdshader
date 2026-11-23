@@ -44,6 +44,8 @@ uniform float streak_run = 1.7;
 uniform float streak_width = 1.6;
 // The wall's foot darker still where it meets the ground (light from the sky reaches it less).
 uniform float contact = 0.35;
+// How wet the walls are outside (rain: TimeOfDay.apply_weather).
+global uniform float wet;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -155,8 +157,12 @@ void fragment() {
 	vec3 n = normalize(t * nt.x + b * nt.y + world_normal * nt.z);
 	n = normalize(mix(n, world_normal, settled * 0.6));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	// Rain: the walls outside darker and a little glossier where it soaks them (faces looking up
+	// and the wall's foot, splashed, the most); the rooms inside dry.
+	float soak = wet * COLOR.a * mix(0.75, 1.0, max(up, 1.0 - smoothstep(0.0, 1.2, world_pos.y)));
+	col *= mix(1.0, 0.74, soak);
 	ALBEDO = col;
-	ROUGHNESS = mix(texture(rough_tex, uv).r, 1.0, max(base, settled) * 0.5);
+	ROUGHNESS = mix(texture(rough_tex, uv).r, 1.0, max(base, settled) * 0.5) * mix(1.0, 0.62, soak);
 	AO = mix(1.0, texture(ao_tex, uv).r, ao_strength);
 	AO_LIGHT_AFFECT = 0.0;
 	// Inside: the plaster a little lighter (lime-washed), and the bounce light.

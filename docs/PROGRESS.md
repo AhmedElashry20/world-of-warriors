@@ -11042,3 +11042,51 @@ The owner, Nov 23: "الكلام بقا والصوت يكون عربي".
 - The owner: a Google Cloud Text-to-Speech API key (or ElevenLabs, with a voice id per speaker in
   `data/voice/voices.json`), then `WOW_TTS_PROVIDER=google WOW_TTS_KEY=... python3 -I tools/audio/bake_voice.py` and
   an import makes every line. Or his own recordings, under the same file names.
+
+## 2026-11-23 — Rain: wet streets, puddles ringed by the drops, lamplight streaks on a wet night (not pictured)
+
+The owner, Nov 23: "كمل في تطوير كل حاجه شوفت جاتا ٦ نزلت عامله ازاي انا عاوز الجرافك زيها بل احسن". What the
+coverage of Digital Foundry's review of GTA 6 praises (read, not seen): ray-traced light and reflections, neon and
+street lights in wet asphalt and water, glossy car paint, a dense, convincing city with its people, weather and
+materials together; on consoles at 1440p and 30 fps. Ray tracing is not in this renderer (gl_compatibility on this
+Mac's GPU, and the phones); the Unreal Engine 5 client on the coming Mac is where Lumen's light and reflections
+are. Here, the look of its wet city at night, by the means a phone has:
+- **Two new times of day**, `rain` and `night_rain` (`TimeOfDay.NAMES`; the server chooses, `--wow-time=rain`, as
+  any time, and tells the clients in its welcome: nothing new on the wire). Rain: Poly Haven's Overcast Soil sky
+  (CC0), the sun a soft brightness behind the cloud (0.7 against noon's 1.55, its shadows at 30%), a grey haze
+  (0.0042), a cool grey grade (`Grade` "rain"). The rainy night: Kloppenheim 07 (CC0, low cloud lit from under
+  by a town), the night's lamps and windows lit (`TimeOfDay.is_night`), its shadows at 20%.
+- **Wet surfaces** (the shaders' new project-wide globals `wet` and `rain`, `TimeOfDay.apply_weather`, back to
+  dry when the range goes): the ground and streets (`ground.gdshader`) darker (0.58 of their colour) and
+  smoother (0.38 of their roughness), the sand on them the least; **puddles** in their hollows and broad low
+  patches, darker still and mirror-smooth (roughness 0.04, no bumps), with **rings** spreading where the drops
+  fall (two layers, a drop in each 0.55 m square at its own time), within 22 m of the eye. The walls outside
+  (`building.gdshader`) darker and glossier, their feet and ledges the most; the rooms inside dry. The city round
+  the district too (its walls darker, its roofs shinier).
+- **The rain falling** (`RainFx`, `rain.gdshader`): thin streaks, 700 to 2600 by the graphics tier, in a 36 x 22
+  x 36 m box round the eye, anchored to the world and wrapped round the view, falling at 9.5 m/s, slanted by the
+  wind; fewer under a covered street, none inside a room (the ambience's class of the spot). Its sound (a new
+  loop, `tools/audio/make_ambience.py rain`: hiss, near drops' ticks, drips from the ledges) on the ambience bus,
+  muffled indoors as the rest.
+- **The lamps' light on a wet night's streets** (`CityMap.set_wet`, `wet_glow.gdshader`): under each lamp a
+  streak on the street from its foot towards the eye, brightest where its reflection is (where the line from the
+  eye to the lamp's mirror image meets the ground), wider the longer it is, fading by 95 m: the trick the city
+  games use for a light in wet asphalt. Riyadh: 304 lamps. (This renderer reflects the sky only.)
+- Not done: the bots do not yet see less in rain (nor at night: the test bed's sight is 75 m at any hour, the
+  Unreal rules' `Ai::SightRangeFor` has both); the shop signs and lit windows do not throw streaks; no splashes
+  of drops on the ground, no lightning, no wet cars or people.
+- Tests: unit `test_rain.gd` (the two presets: raining, wet, a night or not, a weaker sun, faint shadows, a
+  thicker grey haze; the globals project-wide; the four shaders compile; the drops by the tier, drawn wherever the
+  eye is, their sound looping on the ambience, all in the open, none inside, some under a covered street; Riyadh's
+  lamplight: none on a wet day, a streak under each of its lamps on a wet night, gone by day), the rain loop in
+  `test_ambience_loops` and `test_loops_cover_the_whole_file`. CP suite (server and client over ENet) now under a
+  rainy night: the client is told and has 1300 drops round its view and a streak under each of 304 lamps; the
+  server draws none.
+- Evidence: unit `320 tests, 0 failed assertions`; CP `16 checks, 0 failed` (under the rainy night); NET `103`,
+  story `24`, operation `61`, match `36`, city Riyadh `40`, Cairo `30`, Dubai `40` checks, all `0 failed`; the seven
+  changed or new shaders compile in Godot's own compiler (headless). Not pictured, not heard: how the rain, the
+  puddles and the streaks look on a GPU and a phone, and what they cost there, is not measured (headless only; the
+  phone is away). `--wow-time=rain` or `--wow-time=night_rain` on the server shows them.
+- Next: the bots' sight at night and in rain (the Unreal rules' `Ai::SightRangeFor`, ported back); the shop signs'
+  and windows' light in the wet streets; then the next of GTA 6's marks: glossy car paint, a living street (people
+  and traffic), lit interiors.

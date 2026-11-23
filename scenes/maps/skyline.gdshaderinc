@@ -14,6 +14,8 @@ uniform float night = 0.0;
 uniform vec3 lamp = vec3(1.0, 0.5, 0.2);
 uniform float lamp_energy = 1.1;
 uniform float lit_share = 0.25;
+// Rain: the walls darker and the roofs shinier when wet (TimeOfDay.apply_weather).
+global uniform float wet;
 // Proxies (`proxy`): each of the district's buildings drawn only further than `detail` metres from
 // the view to UV2's point and COLOR.a * 128 m up (the middle of the bounds of its chunk's mesh, where
 // Godot measures that mesh's visibility range to): the chunk's own mesh ends at `detail`, its proxy
@@ -76,8 +78,8 @@ void sky_wall(vec3 col, vec2 uv, vec2 fw, float up, out vec3 albedo, out vec3 em
 	float lit = step(sky_hash(id), lit_share) * (0.55 + 0.45 * sky_hash(id + 17.0));
 	m = mix(m, share, blur) * step(up, 0.5);
 	lit = mix(lit, lit_share * 0.78, blur);
-	albedo = mix(col, glass, m);
-	rough = mix(0.92, 0.3, m);
+	albedo = mix(col * mix(1.0, 0.75, wet), glass, m);
+	rough = mix(mix(0.92, 0.45, wet * step(0.5, up)), 0.3, m);
 	spec = mix(0.3, 0.6, m);
 	emit = lamp * lamp_energy * night * lit * m;
 }
