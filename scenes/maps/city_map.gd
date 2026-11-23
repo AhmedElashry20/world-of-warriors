@@ -240,6 +240,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("_streets")
 		_water()
 		_build_lap("_water")
+		_skyline(_sky_data)
+		_build_lap("_skyline")
 	# (On the server too: the curb's ramps are walked on.)
 	_sidewalks()
 	_build_lap("_sidewalks")
@@ -702,9 +704,213 @@ func _ground() -> void:
 	mi.material_override = MapKit.ground(ground, 3.0, "2k" if ground == "gravelly_sand" else "1k", Color.WHITE,
 		0.0 if ground == "gravelly_sand" else 0.4, 0.2)
 	add_child(mi)
-	# The desert round the district, out to the horizon (it floated in a void from the air).
-	MapKit.apron(self, _half + Vector2(20.0, 20.0), func(_x: float, _z: float) -> float: return 0.0,
-		MapKit.ground("gravelly_sand", 3.0, "1k", Color.WHITE, 0.0, 0.25))
+	# The ground round the district, out to the horizon (it floated in a void from the air): the
+	# city's, dusty asphalt, where the city goes on round it (_skyline), else the desert.
+	_sky_data = load_skyline(city)
+	var round_ground := MapKit.ground("aerial_asphalt_01", 8.0, "1k", Color(0.94, 0.9, 0.84), 0.5, 0.3) if not _sky_data.is_empty() \
+		else MapKit.ground("gravelly_sand", 3.0, "1k", Color.WHITE, 0.0, 0.25)
+	MapKit.apron(self, _half + Vector2(20.0, 20.0), func(_x: float, _z: float) -> float: return 0.0, round_ground)
+
+
+# --- The city round the district -----------------------------------------------
+
+## The rest of the real city round the district (data/maps/<city>_skyline.json, made by
+## tools/maps/skyline.py from the owner's OpenStreetMap extracts): every district stood alone in a
+## flat desert to the horizon (the owner's phone, Riyadh, Nov 17: a lane ending in sand), where the
+## real city goes on for kilometres. Each of the file's squares (50 m) with buildings in OSM gets a
+## block covering as much of it as they do (its middle a little off the square's), as high as they
+## stand there on average; the tall buildings (30 m and more) within SKY_TALL_REACH of the middle
+## stand on their own footprints at their own heights, OSM's names with them. Walls with rows of
+## windows (one floor, SKY_FLOOR, and one bay, SKY_BAY, to a tile of the window texture), flat roofs.
+## Drawn only (no collision: past the fighting area's walls), with no shadows, in the haze (the
+## cities' fog leaves a fifth at 1 km, 4% at 2 km); nothing within SKY_KEEP_OFF of the district's
+## own buildings' bounds. Client only.
+const SKY_KEEP_OFF := 12.0
+const SKY_TALL_REACH := 2600.0
+const SKY_MIN_BUILT := 0.08
+const SKY_FLOOR := 3.4
+const SKY_BAY := 4.0
+const SKY_SLICES := 8
+## The walls' colours round each style's district: the modern city's, not the old quarter's.
+const SKY_COLOURS := {
+	"najdi": [Color(0.86, 0.78, 0.66), Color(0.8, 0.72, 0.6), Color(0.9, 0.86, 0.78), Color(0.76, 0.66, 0.54)],
+	"hijazi": [Color(0.9, 0.87, 0.8), Color(0.82, 0.78, 0.7), Color(0.94, 0.92, 0.88), Color(0.74, 0.7, 0.64)],
+	"cairene": [Color(0.7, 0.58, 0.46), Color(0.62, 0.5, 0.4), Color(0.78, 0.7, 0.58), Color(0.6, 0.56, 0.5)],
+	"damascene": [Color(0.84, 0.8, 0.72), Color(0.76, 0.72, 0.66), Color(0.9, 0.88, 0.82), Color(0.68, 0.64, 0.58)],
+	"baghdadi": [Color(0.78, 0.66, 0.5), Color(0.7, 0.6, 0.46), Color(0.84, 0.76, 0.62), Color(0.64, 0.58, 0.5)],
+	"maghrebi": [Color(0.94, 0.93, 0.9), Color(0.88, 0.86, 0.82), Color(0.96, 0.94, 0.86), Color(0.8, 0.78, 0.74)],
+	"gulf": [Color(0.94, 0.91, 0.84), Color(0.88, 0.84, 0.76), Color(0.96, 0.95, 0.92), Color(0.8, 0.76, 0.7)],
+	"gulf_modern": [Color(0.92, 0.9, 0.86), Color(0.78, 0.8, 0.82), Color(0.66, 0.72, 0.78), Color(0.86, 0.82, 0.74)],
+}
+## How many blocks and tall buildings were drawn round the district (for tests and tools).
+var skyline_blocks := 0
+## load_skyline's for this district (read once, for the ground round it and the blocks).
+var _sky_data := {}
+var skyline_towers: Array[String] = []
+
+
+## The file of the city round district `city_name` ({} when there is none).
+static func load_skyline(city_name: String) -> Dictionary:
+	var f := FileAccess.open("res://data/maps/%s_skyline.json" % city_name, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+## Where the district's own buildings stand (the bounds of all of them), grown by SKY_KEEP_OFF.
+func _own_bounds() -> Rect2:
+	var box := Rect2(-_half, _half * 2.0)
+	for b: Dictionary in data.get("buildings", []):
+		for q: Array in b["poly"]:
+			box = box.expand(Vector2(q[0], q[1]))
+	return box.grow(SKY_KEEP_OFF)
+
+
+## The city round the district from `sky` (load_skyline's): see SKY_KEEP_OFF.
+func _skyline(sky: Dictionary) -> void:
+	if sky.is_empty():
+		return
+	var keep_off := _own_bounds()
+	var colours: Array = SKY_COLOURS.get(String(data.get("style", "")), SKY_COLOURS["najdi"])
+	var chunks := {}
+	# (In SKY_SLICES slices by the way they lie from the middle: a view takes in two or three of
+	# them, and few meshes are few draw calls on a phone.)
+	var put := func(at: Vector2) -> SurfaceTool:
+		var key := Vector2i(posmod(floori((at.angle() + PI) / TAU * SKY_SLICES), SKY_SLICES), 0)
+		if not chunks.has(key):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			chunks[key] = st
+		return chunks[key]
+	# The tall buildings first: the squares under them get no block of their own.
+	var taken := {}
+	var cell := float(sky["cell"])
+	var origin := Vector2(sky["origin"][0], sky["origin"][1])
+	for t: Dictionary in sky.get("tall", []):
+		var poly := _poly(t["poly"])
+		if poly.size() < 3:
+			continue
+		var mid := _centroid(poly)
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for q in poly:
+			box = box.expand(q)
+		if mid.length() > SKY_TALL_REACH or box.intersects(keep_off):
+			continue
+		var col: Color = colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())]
+		_sky_prism(put.call(mid), poly, float(t["min"]), float(t["height"]), col)
+		skyline_towers.append(String(t["name"]) if String(t["name"]) != "" else String(t.get("name_ar", "")))
+		for gx in range(floori((box.position.x - origin.x) / cell), floori((box.end.x - origin.x) / cell) + 1):
+			for gz in range(floori((box.position.y - origin.y) / cell), floori((box.end.y - origin.y) / cell) + 1):
+				taken[Vector2i(gx, gz)] = true
+	var cols := int(sky["cols"])
+	var rows := int(sky["rows"])
+	var built: Array = sky["built"]
+	var height: Array = sky["height"]
+	for row in rows:
+		for col_i in cols:
+			var k := row * cols + col_i
+			var share := float(built[k])
+			if share < SKY_MIN_BUILT or taken.has(Vector2i(col_i, row)):
+				continue
+			# (Chosen by place: every machine draws the same.)
+			var h := hash(Vector2i(col_i, row) + Vector2i(7919, 104729))
+			var r1 := float(h & 1023) / 1023.0
+			var r2 := float((h >> 10) & 1023) / 1023.0
+			var r3 := float((h >> 20) & 1023) / 1023.0
+			var side := cell * sqrt(minf(share, 0.85)) * lerpf(0.86, 1.0, r1)
+			var size := Vector2(maxf(side * lerpf(0.8, 1.2, r2), 6.0), maxf(side * lerpf(1.2, 0.8, r2), 6.0)).min(Vector2(cell - 4.0, cell - 4.0))
+			var room := (Vector2(cell, cell) - size) * 0.5 - Vector2(2.0, 2.0)
+			var mid := origin + Vector2((col_i + 0.5) * cell, (row + 0.5) * cell) + Vector2((r2 - 0.5) * 2.0 * room.x, (r3 - 0.5) * 2.0 * room.y)
+			var foot := Rect2(mid - size * 0.5, size)
+			if foot.intersects(keep_off):
+				continue
+			var tall := clampf(float(height[k]) * lerpf(0.8, 1.25, r3), SKY_FLOOR, 90.0)
+			tall = maxf(snappedf(tall, SKY_FLOOR), SKY_FLOOR)
+			var c0: Color = colours[posmod(h, colours.size())]
+			var poly := PackedVector2Array([foot.position, Vector2(foot.end.x, foot.position.y), foot.end, Vector2(foot.position.x, foot.end.y)])
+			_sky_prism(put.call(mid), poly, 0.0, tall, c0.darkened(r1 * 0.12))
+			skyline_blocks += 1
+	if chunks.is_empty():
+		return
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _window_texture()
+	mat.roughness = 0.92
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for key: Vector2i in chunks:
+		var mi := MeshInstance3D.new()
+		mi.name = "Skyline_%d" % key.x
+		mi.mesh = (chunks[key] as SurfaceTool).commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+## A wall's window texture: one floor (SKY_FLOOR) by one bay (SKY_BAY) a tile, a dark window in a
+## light wall (the vertex colour tints it); its corner (UV 0.02) is wall, for the roofs.
+static func _window_texture() -> ImageTexture:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	img.fill(Color(1, 1, 1))
+	for y in range(11, 25):
+		for x in range(8, 24):
+			img.set_pixel(x, y, Color(0.3, 0.31, 0.33))
+	# (A sill's line under it, a little darker than the wall.)
+	for x in range(7, 25):
+		img.set_pixel(x, 25, Color(0.82, 0.82, 0.82))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## A prism over footprint `poly` from `y0` to `y1`: its walls lit and seen from outside with rows of
+## windows, its roof from above (flat, the texture's plain corner). Into `st`.
+func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color) -> void:
+	var ring := poly.duplicate()
+	if Geometry2D.is_polygon_clockwise(ring):
+		ring.reverse()
+	var around := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var seg := a.distance_to(b)
+		if seg < 0.05:
+			continue
+		var d := (b - a) / seg
+		var out := Vector2(d.y, -d.x)
+		if Geometry2D.is_point_in_polygon(a.lerp(b, 0.5) + out * 0.05, ring):
+			out = -out
+		var n := Vector3(out.x, 0.0, out.y)
+		var u0 := around / SKY_BAY
+		var u1 := (around + seg) / SKY_BAY
+		around += seg
+		var v0 := y0 / SKY_FLOOR
+		var v1 := y1 / SKY_FLOOR
+		var pa := Vector3(a.x, y0, a.y)
+		var pb := Vector3(b.x, y0, b.y)
+		var pc := Vector3(b.x, y1, b.y)
+		var pd := Vector3(a.x, y1, a.y)
+		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0)], n, col)
+		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v1), Vector2(u1, v0), Vector2(u0, v0)], n, col)
+	var tri := Geometry2D.triangulate_polygon(ring)
+	var roof := col.darkened(0.08)
+	for k in range(0, tri.size() - 2, 3):
+		var ps: Array = []
+		for j in 3:
+			var q := ring[tri[k + j]]
+			ps.append(Vector3(q.x, y1, q.y))
+		_sky_tri(st, ps, [Vector2(0.02, 0.02), Vector2(0.02, 0.02), Vector2(0.02, 0.02)], Vector3.UP, roof)
+
+
+## One triangle seen from the side `n` is on (Godot shows a, b, c from (c - a) x (b - a)'s side).
+static func _sky_tri(st: SurfaceTool, ps: Array, uvs: Array, n: Vector3, col: Color) -> void:
+	var order := [0, 1, 2]
+	if ((ps[2] as Vector3) - (ps[0] as Vector3)).cross((ps[1] as Vector3) - (ps[0] as Vector3)).dot(n) < 0.0:
+		order = [0, 2, 1]
+	for j: int in order:
+		st.set_normal(n)
+		st.set_color(col)
+		st.set_uv(uvs[j])
+		st.add_vertex(ps[j])
 
 
 # --- Buildings ----------------------------------------------------------------

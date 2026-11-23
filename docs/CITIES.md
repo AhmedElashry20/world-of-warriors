@@ -96,7 +96,12 @@ All 22 countries with their cities, towns and main roads, as one map: see `docs/
    Then `python3 -I tools/maps/districts_index.py` (the district's place on the Arab world's map,
    `data/world/districts.json`) and `godot --headless --path . --script res://tools/world_fixture.gd`
    (the Unreal rules' fixture).
-4. Check it: `godot --headless --path . --script res://tests/run_city_tests.gd` and
+4. The city round it (2026-11-22): `python3 -I tools/maps/skyline.py <country file.osm.pbf> <key> [<key> ...]`
+   writes `data/maps/<key>_skyline.json` from the owner's extract (no download): how much of each 50 m
+   square within 1.5 km of the district is built on and how high, and the buildings of 30 m and more
+   within 12 km on their own footprints (`CityMap._skyline` draws them past the district's edge, client only;
+   add the key's height default to `SURROUND_LEVELS`). A minute for a small country, about ten for the Gulf's.
+5. Check it: `godot --headless --path . --script res://tests/run_city_tests.gd` and
    `godot --headless --path . --script res://tests/run_match_tests.gd -- <key>`; look at it with
    `godot --path . -- --wow-host --wow-map=<key> --wow-city-shots=<dir>`.
 

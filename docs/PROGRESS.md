@@ -10892,3 +10892,43 @@ list, with what only he can do (accounts, keys, the Play closed-test rule); stor
   in their fighting areas, every one put down 1.2 m from its wall); CP `15 checks, 0 failed`; net `102`, story
   `24`, operation `61`, match `36`, all `0 failed`; Unreal rules `251 tests, 22467 checks, 0 failed` with g++,
   clang++ and ASan + UBSan, the unity build clean; `make_data.py --check` up to date. Not pictured.
+
+## 2026-11-23 — The real city round each district, from OpenStreetMap (not pictured)
+
+The owner, Nov 22: "كمل تطوير في الجرافك". Every district stood alone in a flat desert to the horizon (his
+phone, Riyadh, Nov 17: a lane ending in sand), where the real city goes on for kilometres.
+- `tools/maps/skyline.py` (no download: the owner's Geofabrik extracts in `~/Downloads/مجلد بلا عنوان ٢`): for
+  each district a 50 m grid 1.5 km out past its edge, each square with the share of its ground under OSM's
+  buildings and their mean height (their own `height` or `building:levels`, else the city's `SURROUND_LEVELS`
+  floors), and every building of 30 m or more within 12 km (OSM's 3D parts in place of their outline), with
+  its names. Where OSM has the land but not its buildings (round old Riyadh and old Jeddah it maps the streets
+  and the residential areas, few houses) a square in a residential, commercial, retail or industrial landuse
+  area takes that land's usual share (`FILL`, 0.3 to 0.42) and the city's floors: Riyadh 130 squares built
+  on before, 1231 now (1101 from landuse), old Jeddah 171 → 1420, Cairo 1117 → 5590, Al-Hamra 491 → 3679.
+  Two passes over each file (the nodes near the districts and the ways; then the far nodes of the tall
+  buildings and of the landuse areas). Writes `data/maps/<key>_skyline.json` (50 to 570 KB each; sent to
+  the phones by the export's `data/maps/*.json`, left out of `export_cities.sh`'s district list).
+- `CityMap._skyline` (client only): a block per built square (as much of it as the buildings cover, its middle
+  a little off the square's, as tall as they stand there on average, by floors), the tall buildings within
+  2.6 km on their own footprints at their own heights (Riyadh-Olaya: Al Faisaliyah, Olaya Towers 1 and 2;
+  Amman: the InterContinental; Dubai: Dubai Creek Tower), nothing within 12 m of the district's own buildings.
+  Walls tinted by the style's modern-city colours with rows of windows (a 32-pixel window texture, a floor by
+  a bay a tile), flat roofs, no shadows, no collision. In 8 meshes by the way they lie from the middle (two or
+  three in a view). The ground round the district is asphalt now where a city stands round it.
+- Measured (headless client builds): blocks / tall / triangles. Riyadh 1164 / 1 / 11.7 k, Al-Olaya 3595 / 14 /
+  36.2 k, Jeddah 1327 / 0 / 13.3 k, Al-Hamra 3578 / 3 / 35.9 k, Cairo 5388 / 24 / 54.4 k, Downtown Cairo 4543 /
+  81 / 47.4 k, Khartoum 2502 / 13 / 25.3 k, Tripoli 1677 / 82 / 19.3 k, Algiers 1489 / 34 / 15.4 k, Dubai 3288 /
+  242 / 37.5 k, Deira 2496 / 180 / 28.6 k, Abu Dhabi 1219 / 737 / 20.7 k, Baghdad 1711 / 234 / 24.6 k, Amman 4079
+  / 4 / 40.9 k, Beirut 2595 / 125 / 28.2 k, Damascus 2705 / 11 / 27.3 k; 7 or 8 meshes each.
+- Known, the next step: the camera's view distance is the graphics tier's (`Quality.TIERS` far: 260 m Low, 400 m
+  Medium, 600 m High, 700 m Highest), so from the district's middle little of this is in reach: it is seen
+  from near the district's edges, out to that distance. The tall buildings past 2.6 km (Burj Khalifa 9 km from
+  Deira, Kingdom Centre from Al-Olaya) are in the data, not drawn yet; the fog (a fifth left at 1 km, 4% at 2 km)
+  is as thick 300 m up as at the ground, so a tower's top 2 km off is as hidden as its foot.
+- Tests: unit `test_the_city_round_the_district` (every district has its file with its credits; Amman's built:
+  every face lit on its seen side, none over the district's own buildings, its tall buildings by name, under 60
+  thousand triangles in at most 8 meshes; a dedicated server draws none of it). `tools/normals_probe.gd` on
+  Amman, Beirut, Damascus, Baghdad, Riyadh, Cairo, Dubai, Al-Hamra: `NORMALS OK`.
+- Evidence: unit `313 tests, 0 failed assertions`; city suite Riyadh `40 checks, 0 failed`. Not pictured
+  (headless only; no phone).
+- Data: OpenStreetMap contributors, ODbL 1.0 (in each file's `credits`, as the districts').

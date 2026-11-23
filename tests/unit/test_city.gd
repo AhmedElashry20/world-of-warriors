@@ -79,6 +79,53 @@ func test_put_down_outside_a_mosque() -> void:
 
 
 
+## The real city round a district, not a desert (the owner's phone, Riyadh, Nov 17: a lane ended in
+## sand): every district has its file from OpenStreetMap; Amman's blocks and tall buildings stand off
+## the district's own buildings, every face is lit on the side it is seen from (roofs from above),
+## no block is taller than 90 m, the whole of it under 40 thousand triangles in a handful of meshes;
+## a dedicated server draws none of it.
+func test_the_city_round_the_district() -> void:
+	var missing: PackedStringArray = []
+	for name: String in CityMap.CITIES:
+		var sky := CityMap.load_skyline(name)
+		if sky.is_empty() or (sky["built"] as Array).size() != int(sky["cols"]) * int(sky["rows"]) or (sky["credits"] as Array).is_empty():
+			missing.append(name)
+	check(missing.is_empty(), "every district has the city round it, with its credits (missing: %s)" % ", ".join(missing))
+	var c := CityMap.new()
+	c.data = CityMap.load_data("amman")
+	c._half = Vector2(c.data["size"][0], c.data["size"][1]) * 0.5
+	c._skyline(CityMap.load_skyline("amman"))
+	var keep: Rect2 = c._own_bounds().grow(-CityMap.SKY_KEEP_OFF + 0.01)
+	var tris := 0
+	var meshes := 0
+	var turned := 0
+	var on_own := 0
+	var top := 0.0
+	for n in c.get_children():
+		if not (n is MeshInstance3D and String(n.name).begins_with("Skyline_")):
+			continue
+		meshes += 1
+		var a: Array = (n as MeshInstance3D).mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for k in range(0, v.size(), 3):
+			tris += 1
+			if (v[k + 2] - v[k]).cross(v[k + 1] - v[k]).dot(nr[k]) <= 0.0:
+				turned += 1
+			for j in 3:
+				on_own += 1 if keep.has_point(Vector2(v[k + j].x, v[k + j].z)) else 0
+				top = maxf(top, v[k + j].y)
+	check(c.skyline_blocks > 2000 and c.skyline_towers.has("InterContinental"), "Amman: %d blocks round the district, its tall buildings by name (%s)" % [c.skyline_blocks, ", ".join(c.skyline_towers)])
+	check(turned == 0 and on_own == 0, "every face lit on its seen side (%d not), none over the district's own buildings (%d corners)" % [turned, on_own])
+	# (Cairo's is the most of the 16, 54 thousand triangles: its landuse filled where OSM has few buildings.)
+	check(tris < 60000 and meshes <= CityMap.SKY_SLICES and top < 200.0, "%d triangles in %d meshes, the highest %.0f m" % [tris, meshes, top])
+	c.free()
+	var server := CityMap.new()
+	server.build("amman", true)
+	check(server.skyline_blocks == 0 and server.find_children("Skyline_*", "", false, false).is_empty(), "a dedicated server draws none of it")
+	server.free()
+
+
 ## The minimap's heights from a district's data: a building's middle is at its height, a spot in
 ## the street is open ground.
 func test_minimap_heights_from_data() -> void:

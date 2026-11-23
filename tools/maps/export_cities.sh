@@ -11,7 +11,7 @@ GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 OUT=unreal/Import/Cities
 mkdir -p "$OUT"
 NAMES="$*"
-[ -n "$NAMES" ] || NAMES=$(ls data/maps/*.json | sed 's#.*/##; s#\.json$##')
+[ -n "$NAMES" ] || NAMES=$(ls data/maps/*.json | grep -v '_skyline\.json$' | sed 's#.*/##; s#\.json$##')
 for n in $NAMES; do
 	echo "== $n"
 	"$GODOT" --path . --rendering-driver opengl3 --resolution 640x360 --script res://tools/maps/export_city_gltf.gd -- "$n" "$OUT/$n.raw.glb" 2>&1 | grep '^export' || true
