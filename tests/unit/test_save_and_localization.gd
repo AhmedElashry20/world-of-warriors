@@ -130,3 +130,14 @@ func test_released_game_reads_few_switches() -> void:
 	keys.sort()
 	check(keys == ["lang", "map", "match", "port", "server"], "a server's and the language are kept, the developer's dropped (%s)" % [keys])
 	check(kept["map"] == "riyadh" and kept["port"] == "7801", "with their values")
+
+
+## Arabic first (the owner, Nov 23): whatever the phone's language, and a file saved by the old
+## first run (the device's English, not chosen) starts in Arabic; English only when chosen.
+func test_arabic_first() -> void:
+	var S: GDScript = load("res://autoload/settings.gd")
+	check(S.starting_language(null, false) == "ar", "no file: Arabic")
+	check(S.starting_language("en", null) == "ar", "an old file's English, not chosen: Arabic")
+	check(S.starting_language("en", false) == "ar", "English not chosen: Arabic")
+	check(S.starting_language("en", true) == "en", "English chosen in the settings: English")
+	check(S.starting_language("fr", true) == "ar", "a language the game has not: Arabic")

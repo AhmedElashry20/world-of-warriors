@@ -51,8 +51,11 @@ func test_audio_buses() -> void:
 	AudioSetup.set_enclosure(0.0)
 	check(rv.wet == 0.0 and lp.cutoff_hz > 15000.0, "outside: dry, full range")
 	AudioSetup.ensure()
-	check(AudioServer.bus_count == 8 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0 and AudioServer.get_bus_index(AudioSetup.VOICE) > 0,
+	check(AudioServer.bus_count == 9 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0 and AudioServer.get_bus_index(AudioSetup.VOICE) > 0,
 		"ensure() twice adds nothing (%d buses, Music and Voice among them)" % AudioServer.bus_count)
+	var radio := AudioServer.get_bus_index(AudioSetup.RADIO)
+	check(radio > 0 and AudioServer.get_bus_send(radio) == AudioSetup.VOICE and AudioServer.get_bus_effect(radio, 0) is AudioEffectHighPassFilter
+		and AudioServer.get_bus_effect(radio, 1) is AudioEffectLowPassFilter, "a radio bus: its band, into Voice")
 	var m := AudioServer.get_bus_index(AudioSetup.MUFFLED)
 	check(m > 0 and AudioServer.get_bus_send(m) == AudioSetup.SFX and AudioServer.get_bus_effect(m, 0) is AudioEffectLowPassFilter,
 		"a muffled bus: a low-pass, into SFX")

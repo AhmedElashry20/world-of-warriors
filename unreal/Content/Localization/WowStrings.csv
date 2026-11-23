@@ -783,3 +783,7 @@ item.level,Lv. {n}
 hud.injecting,Injecting: %d s
 hud.boosting,Taking pills: %d s
 hud.energy,Energy
+voice.reloading,Reloading!
+voice.grenade,Grenade!
+voice.hit,I'm hit!
+voice.kill,Enemy down!

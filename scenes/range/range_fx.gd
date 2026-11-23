@@ -216,6 +216,20 @@ func _ready() -> void:
 	_ui_voice = AudioStreamPlayer.new()
 	_ui_voice.bus = AudioSetup.UI
 	add_child(_ui_voice)
+	# The soldiers' shouts on voices of their own (a burst of fire took the shared ones in turn and
+	# cut a shout off).
+	for i in SHOUT_VOICES:
+		var v := AudioStreamPlayer3D.new()
+		v.unit_size = 10.0
+		v.max_distance = 90.0
+		v.attenuation_filter_cutoff_hz = 5000.0
+		v.attenuation_filter_db = -12.0
+		v.bus = AudioSetup.SFX
+		add_child(v)
+		_shouts.append(v)
+	_own_shout = AudioStreamPlayer.new()
+	_own_shout.bus = AudioSetup.SFX
+	add_child(_own_shout)
 	# The echo's own voice: a burst's echoes follow one another on it as one rolling tail, and
 	# never take the shots' own voices.
 	_echo_voice = AudioStreamPlayer.new()
@@ -771,6 +785,39 @@ func gunshot(kind: String, at: Vector3, own: bool, pitch := 1.0) -> void:
 		get_tree().create_timer(late).timeout.connect(play_3d.bind(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch))
 		return
 	play_3d(gunshot_sound(kind, d), at, 4.0 if d > FAR_SHOT else 2.0, 0.04, pitch)
+
+
+## A soldier's shout in the fight (VoiceLines, in Arabic: `key` in `speaker`'s voice): heard from
+## `at`, through the walls as any other sound, or as one's own voice (`own`: not placed, quieter).
+## False when the line has no recording (nothing is heard).
+const SHOUT_VOICES := 4
+const SHOUT_DB := 3.0
+const OWN_SHOUT_DB := -7.0
+var _shouts: Array[AudioStreamPlayer3D] = []
+var _shout_i := 0
+var _own_shout: AudioStreamPlayer
+func play_voice(speaker: String, key: String, at: Vector3, own := false) -> bool:
+	var s := VoiceLines.stream(speaker, key)
+	if s == null:
+		return false
+	played["voice"] = played.get("voice", 0) + 1
+	# (Heard only in the tree: the tests call it before theirs runs.)
+	var live := is_inside_tree()
+	if own:
+		_own_shout.stream = s
+		_own_shout.volume_db = OWN_SHOUT_DB
+		if live:
+			_own_shout.play()
+		return true
+	var v := _shouts[_shout_i]
+	_shout_i = (_shout_i + 1) % _shouts.size()
+	v.stream = s
+	v.volume_db = SHOUT_DB
+	if live:
+		v.global_position = at
+		_through_walls(v, at)
+		v.play()
+	return true
 
 
 func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.03, pitch: float = 1.0) -> void:

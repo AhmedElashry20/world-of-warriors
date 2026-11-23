@@ -3572,6 +3572,9 @@ func _add_grenade(gid: int, owner: int, from: Vector3, vel: Vector3, fuse: float
 	if not is_server_only():
 		node = GrenadeModel.build_kind(self, ["frag", "smoke", "flash"][clampi(kind, 0, 2)])
 		node.global_position = from
+	# The thrower shouts it (a frag only: the smoke and the flash are no warning to run).
+	if not is_server_only() and kind == GRENADE_FRAG:
+		shout(owner, VoiceLines.GRENADE, from)
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 	var sim := GrenadeSim.new(from, vel, fuse, gravity)
 	sim.waits_to_land = kind == GRENADE_SMOKE
@@ -4113,6 +4116,8 @@ func _explode_fx(gid: int, at: Vector3) -> void:
 ## The local player was hurt from `from`: the newest mark, the one from the same place (within
 ## 3 m) renewed, the oldest dropped past four.
 func _note_hurt(from: Vector3) -> void:
+	if local_player:
+		shout(local_player.peer_id, VoiceLines.HIT, local_player.global_position)
 	hurt_from = from
 	hurt_at = Time.get_ticks_msec()
 	hurt_marks = hurt_marks.filter(func(m: Array) -> bool: return (m[0] as Vector3).distance_to(from) > 3.0 and hurt_at - int(m[1]) < 3000)
@@ -5363,11 +5368,54 @@ func _reload_sounds() -> void:
 	if _rl_total <= 0.0:
 		_rl_empty = w.ammo == 0
 		_rl_was = -0.001
+		shout(local_player.peer_id, VoiceLines.RELOADING, local_player.global_position)
 	_rl_total = maxf(_rl_total, w.reload_left)
 	var t := 1.0 - w.reload_left / maxf(_rl_total, 0.01)
 	for snd in ReloadAnim.sounds_between(_rl_was, t, _rl_empty):
 		_fx.play_2d(snd, -3.0)
 	_rl_was = t
+
+
+## The soldiers' shouts in the fight, in Arabic (VoiceLines; the owner, Nov 23): reloading, a frag
+## thrown, hit, an enemy down. Each soldier in their own voice (VoiceLines.soldier by their id),
+## heard from where they are, one's own as one's own voice; one shout a soldier every SHOUT_GAP ms
+## at most. Client only, from what the client already sees (a reload, a grenade, a hit), nothing
+## sent for it; no shout when its line has no recording.
+const SHOUT_GAP := 3500
+var _shout_at := {}
+## Shouts heard (for tests): [id, key].
+var shouts: Array = []
+func shout(id: int, key: String, at: Vector3) -> bool:
+	if is_server_only() or _fx == null:
+		return false
+	var now := Time.get_ticks_msec()
+	if _shout_at.has(id) and now - int(_shout_at[id]) < SHOUT_GAP:
+		return false
+	_shout_at[id] = now
+	var own := local_player != null and id == local_player.peer_id
+	var heard := _fx.play_voice(VoiceLines.soldier(id), key, at + Vector3(0.0, 1.5, 0.0), own)
+	if heard:
+		shouts.append([id, key])
+	return heard
+
+
+## The others' reloads as they start (their weapon's state, as their hands show it).
+var _reload_seen := {}
+func _others_shouts() -> void:
+	for id: int in players:
+		var p: NetPlayer = players[id]
+		if p == local_player or p == null:
+			continue
+		var r := p.alive and p.weapon != null and p.weapon.is_reloading()
+		if r and not bool(_reload_seen.get(id, false)):
+			shout(id, VoiceLines.RELOADING, p.global_position)
+		_reload_seen[id] = r
+
+
+## An enemy down by our hand: we say so.
+func _on_hit_for_shout(_head: bool, killed: bool) -> void:
+	if killed and local_player:
+		shout(local_player.peer_id, VoiceLines.KILL, local_player.global_position)
 
 
 ## Out of breath (NetPlayer.winded) or nearly so: the player hears their own hard breathing, a
@@ -5398,6 +5446,7 @@ func _process_timed(dt: float) -> void:
 		_fly_rockets(dt)
 	if not is_server_only():
 		_note_revivers()
+		_others_shouts()
 		_pickups_look -= dt
 		if _pickups_look <= 0.0:
 			_pickups_look = 0.3
@@ -5729,6 +5778,8 @@ func _build_world() -> void:
 		if map is CityMap:
 			(map as CityMap).set_night(time_of_day == "night")
 			(map as CityMap).set_haze(_env, _sun)
+		if not hit_confirmed.is_connected(_on_hit_for_shout):
+			hit_confirmed.connect(_on_hit_for_shout)
 		# Smoke from fires standing over the horizon (the owner's clips: a war is on round it).
 		var dressing := WarDressing.new()
 		dressing.name = "WarDressing"

@@ -3138,3 +3138,19 @@ msgstr "بياخد الحبوب: %d ث"
 msgctxt "WowStrings,hud.energy"
 msgid "Energy"
 msgstr "الطاقة"
+
+msgctxt "WowStrings,voice.reloading"
+msgid "Reloading!"
+msgstr "أعبّي ذخيرة!"
+
+msgctxt "WowStrings,voice.grenade"
+msgid "Grenade!"
+msgstr "قنبلة!"
+
+msgctxt "WowStrings,voice.hit"
+msgid "I'm hit!"
+msgstr "انصبت!"
+
+msgctxt "WowStrings,voice.kill"
+msgid "Enemy down!"
+msgstr "طاح واحد!"

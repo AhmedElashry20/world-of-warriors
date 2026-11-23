@@ -783,3 +783,7 @@ item.level,Lv. {n},مستوى {n}
 hud.injecting,Injecting: %d s,بياخد الحقنة: %d ث
 hud.boosting,Taking pills: %d s,بياخد الحبوب: %d ث
 hud.energy,Energy,الطاقة
+voice.reloading,Reloading!,أعبّي ذخيرة!
+voice.grenade,Grenade!,قنبلة!
+voice.hit,I'm hit!,انصبت!
+voice.kill,Enemy down!,طاح واحد!

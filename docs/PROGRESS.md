@@ -10994,3 +10994,51 @@ district, and from the middle of a 900 m district its own far side was sky.
 - Next: measure it on the owner's phone when he has it (`perf_off` "skyline" against it); the far towers' names
   (Burj Khalifa's parts in OSM carry none: the name is on its outline); build the proxies on worker threads if the
   phone's loading shows it.
+
+## 2026-11-23 — The game speaks Arabic: Arabic first, the story's radio and the soldiers' shouts voiced (no recordings yet)
+
+The owner, Nov 23: "الكلام بقا والصوت يكون عربي".
+- **Text:** the game starts in Arabic whatever the device's language (`Settings.starting_language`): before, a first
+  run took the device's (an English phone: English) and saved it, and the file kept it. English only when the
+  player chooses it in the settings (`language_chosen`, saved); an old file's language not chosen starts in Arabic.
+  All 788 strings have their Arabic (counted: none empty, none without Arabic letters; no English typed into a screen
+  outside the translation found).
+- **Spoken lines** (`core/voice_lines.gd`, `data/voice/voices.json`): every line the game speaks is Arabic whatever
+  the text's language: each story mission's radio lines in its speaker's voice (Salem, Rashid, Hana, Yasser), the
+  briefings in Captain Salem's, and four shouts in the fight in each of four soldiers' voices (new strings:
+  `voice.reloading` أعبّي ذخيرة!, `voice.grenade` قنبلة!, `voice.hit` انصبت!, `voice.kill` طاح واحد!). 48 lines, 1653
+  characters. Recordings at `assets/audio/voice/ar/<speaker>/<key>.wav`; a line with none is only written, as before.
+  - The story's radio line (`StoryHud`) is said on a new **Radio** bus (`AudioSetup`: 320-3400 Hz, a little grit, into
+    Voice), on screen as long as it is said; a new line cuts in on the last, as a radio does.
+  - The shouts (`Range.shout`, `RangeFx.play_voice` on four voices of their own, so a burst of fire does not cut them
+    off): one's own reload, one's own hit, an enemy down by one's hand, any frag thrown (by its thrower, heard by all
+    from where it was thrown, through walls as the other sounds), the others' reloads as their hands show them. Each
+    soldier in their own voice by their id, one shout every 3.5 s at most (a predicted throw and the server's copy
+    are one shout). Client only, from what the client already sees: nothing new is sent.
+  - `tools/audio/bake_voice.py`: the lines from the same files, spoken by the owner's text-to-speech service (the
+    backend's: `WOW_TTS_PROVIDER` google or elevenlabs, `WOW_TTS_KEY`, from the environment), 16 kHz WAV, a file
+    asked for again only when its text or voice changes (`data/voice/baked.json`). `--list` shows them and their cost
+    (at most $0.05 at Google Chirp 3 HD's price, under its free million characters a month).
+- **Not made: the recordings.** No voice service key is on this Mac. Looked for one to use without the owner's
+  account and found none to ship: macOS's Arabic voice (Majed) is licensed for personal non-commercial use only;
+  Piper's Arabic voice (ar_JO kareem) is fine-tuned from its English "lessac" voice, trained on the Blizzard 2013 data,
+  licensed for research only with commercial voice products excluded, and its Arabic data's licence is not stated.
+  Not checked: whether the owner's opening videos (assets/ui/intro, made by a video generator) have English talk in
+  their sound (no speech recognition here; they are not listened to).
+- Fixed on the way: the NET suite's 10 m drop check read the landing's speed once a frame, but `landed_at` lasts one
+  physics step, so under load it read 0 and failed (2 of 6 runs this morning, also on Nov 14).
+  `NetPlayer.last_landing` keeps it now; 3 runs since, 0 failed.
+- Unreal: `Rules/WowSpeech.{h,cpp}` (`StartingLanguage`, `SoldierVoice`, `ShoutGap`), `RulesTests/speech_tests.cpp`
+  (3 tests); the new strings through `unreal/Tools/make_data.py`.
+- Tests: unit `test_arabic_first`; `test_voice_lines.gd` (every spoken line has its Arabic words and an Arabic voice,
+  the three missions' lines and every shout in every soldier's voice; with a recording put in, Salem's line is said
+  on the Radio bus and stays on screen as long, Rashid's with none only written, a shout heard from where it was
+  shouted, one's own too, one with none not); `test_audio_buses` (the Radio bus). NET: with the shouts recorded (a
+  silent stand-in), A's grenade is shouted once by A and heard by B in A's voice.
+- Evidence: unit `317 tests, 0 failed assertions`; NET `103 checks, 0 failed` three times running; CP `15`, story
+  `24`, operation `61`, match `36`, city Riyadh `40` checks, all `0 failed`; Unreal rules `254 tests, 22479 checks,
+  0 failed` with g++, clang++ and ASan + UBSan, the unity build clean; `make_data.py --check` up to date. Nothing
+  heard: no recording exists yet.
+- The owner: a Google Cloud Text-to-Speech API key (or ElevenLabs, with a voice id per speaker in
+  `data/voice/voices.json`), then `WOW_TTS_PROVIDER=google WOW_TTS_KEY=... python3 -I tools/audio/bake_voice.py` and
+  an import makes every line. Or his own recordings, under the same file names.

@@ -186,6 +186,9 @@ var arm_wound := false
 ## The speed (m/s down) it landed at in the last simulated step, 0 when it did not land (the server
 ## reads it for a fall's damage).
 var landed_at := 0.0
+## The speed of its last landing, kept (landed_at lasts one step: a test reading it once a frame
+## missed it when frames came slower than steps, and the 10 m drop's check failed under load).
+var last_landing := 0.0
 ## Coming down under a parachute (until the feet touch something).
 var chute := false
 ## Falling free out of the plane, before the parachute opens.
@@ -529,6 +532,8 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	slide_usec += Time.get_ticks_usec() - t_slide
 	grounded = is_on_floor()
 	landed_at = coming_down if grounded and coming_down > 0.0 else 0.0
+	if landed_at > 0.0:
+		last_landing = landed_at
 	_read_ground()
 	lean = FpsMovement.lean_toward(lean, input, dt, not sprinting and slide_left <= 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()

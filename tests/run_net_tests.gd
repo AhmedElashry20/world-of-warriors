@@ -280,14 +280,14 @@ func _fall_checks() -> void:
 	await _seconds(0.2)
 	check(sa.hp == full, "a 2 m drop costs nothing (%.0f)" % sa.hp)
 	var hits := [0.0]
+	sa.last_landing = 0.0
 	sa.global_position = ground + Vector3(0, 10.0, 0)
 	sa.velocity = Vector3.ZERO
 	sa.grounded = false
-	await _wait_until(func() -> bool:
-		if sa.landed_at > 0.0:
-			hits[0] = sa.landed_at
-		return sa.grounded and sa.global_position.y < ground.y + 0.3, 4.0)
+	await _wait_until(func() -> bool: return sa.grounded and sa.global_position.y < ground.y + 0.3, 4.0)
 	await _seconds(0.1)
+	# (Its landing's speed as kept: landed_at lasts one step, and a frame can pass over it.)
+	hits[0] = sa.last_landing
 	var want: float = (float(hits[0]) - cfg.fall_safe_speed) * cfg.fall_damage_per_mps
 	print("  a 10 m drop landed at %.1f m/s: %.1f health lost (want %.1f)" % [hits[0], full - sa.hp, want])
 	check(hits[0] > 12.0 and absf((full - sa.hp) - want) < 0.5 and sa.armor == 100.0, "a 10 m drop hurts by the landing's speed, past the vest (%.0f left, vest %.0f)" % [sa.hp, sa.armor])
@@ -458,7 +458,19 @@ func _combat_checks() -> void:
 	check(sa.loadout.slot == 0 and sa.weapon.data.id == "rifle", "A puts the rifle back in the hands")
 
 	# 3c. A grenade: A, on open ground, cooks one for 2.7 s and lobs it at B 7 m away. Both
-	# clients draw it; it goes off where the server says; B is hurt by the blast.
+	# clients draw it; it goes off where the server says; B is hurt by the blast. With the shouts
+	# recorded (a silent stand-in for each), A shouts it and B hears A shout it, in A's voice.
+	var quiet := AudioStreamWAV.new()
+	quiet.format = AudioStreamWAV.FORMAT_16_BITS
+	quiet.mix_rate = 16000
+	var quiet_pcm := PackedByteArray()
+	quiet_pcm.resize(16000)
+	quiet.data = quiet_pcm
+	for sv: Variant in VoiceLines.data()["soldiers"]:
+		for key: Variant in VoiceLines.data()["callouts"]:
+			VoiceLines.override[VoiceLines.path(String(sv), String(key))] = quiet
+	_a.shouts.clear()
+	_b.shouts.clear()
 	_hits_a.clear()
 	_aim_a = Callable()
 	var ground := func(x: float, z: float) -> Vector3: return Vector3(x, RangeMap.height_at(x, z) + 0.05, z)
@@ -478,6 +490,11 @@ func _combat_checks() -> void:
 	check(_a.predicted_gap < 0.15, "the predicted throw matches the server's (%.3f m)" % _a.predicted_gap)
 	var flying := await _wait_until(func() -> bool: return not _b._grenades.is_empty() and not _a._grenades.is_empty(), 4.0)
 	check(flying and sa.loadout.grenades == start_grenades - 1, "the thrown grenade reaches both clients (%d left)" % sa.loadout.grenades)
+	var a_id: int = _a.local_player.peer_id
+	var thrown := [a_id, VoiceLines.GRENADE]
+	check(_a.shouts.count(thrown) == 1 and _b.shouts.count(thrown) == 1,
+		"A shouts it once (the predicted throw and the server's, %s), B hears A shout it (%s)" % [_a.shouts, _b.shouts])
+	VoiceLines.override.clear()
 	var gone := await _wait_until(func() -> bool: return _b._grenades.is_empty() and _server._grenades.is_empty(), 3.0)
 	await _seconds(0.3)
 	check(gone, "it goes off within its remaining fuse, on the server and on B")

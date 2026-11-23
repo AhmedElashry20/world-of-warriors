@@ -110,6 +110,7 @@ The owner chose real cloud voices: a natural Arabic voice, different for each pe
 
   Without them the people only write.
 - **The voices** are data: `data/living/npcs.json` `voices`.
+- **The game's own lines** (2026-11-23: the story's radio lines and briefings, the soldiers' shouts) use the same service and key once, ahead of time: `python3 -I tools/audio/bake_voice.py` (`--list` to see them: 48 lines, 1653 characters, under 5 cents at Chirp 3 HD's price), each speaker's voice in `data/voice/voices.json`, then import them into the project.
   - Google: per language, for example `ar-XA-Chirp3-HD-Charon` / `en-US-Chirp3-HD-Charon` (Saeed), `-Iapetus` (Mansour), `-Fenrir` (Dhafer). Google lists 30 Arabic Chirp 3 HD voices.
   - ElevenLabs: a voice id from the owner's voice library, empty until chosen. It has Saudi, Egyptian and Gulf voices, the most natural, and the dearest.
 - **The path:**

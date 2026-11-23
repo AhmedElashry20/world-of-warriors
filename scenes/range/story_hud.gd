@@ -35,6 +35,13 @@ var _hid_touch := false
 var _marker: Control
 ## Lines on screen: [label, seconds left].
 var _shown: Array = []
+## The radio line being spoken (VoiceLines: its speaker's recording, on the Radio bus); a new line
+## cuts in on it, as a radio does.
+var _radio: AudioStreamPlayer
+## Lines spoken aloud so far (for tests).
+var spoken := 0
+## How long the squelch's tail waits after a line with no recording (s), as it did.
+const TALK_TIME := 2.6
 var _last_state := -1
 ## The card as the mission begins (as a film's opening caption): the title, the place, the time of
 ## day, in a corner (CornerCaption).
@@ -147,6 +154,19 @@ func _ready() -> void:
 func _on_line(who: String, say: String) -> void:
 	# The radio's squelch as it comes in (our own sound), and its tail when the line goes.
 	session.ui_sound("radio_in", -6.0)
+	# Spoken, in Arabic, when the line has its recording: on screen as long as it is said.
+	var talk := TALK_TIME
+	var clip := VoiceLines.stream(VoiceLines.speaker_of(who), say)
+	if clip:
+		if _radio == null:
+			_radio = AudioStreamPlayer.new()
+			_radio.bus = AudioSetup.RADIO if AudioServer.get_bus_index(AudioSetup.RADIO) >= 0 else &"Master"
+			add_child(_radio)
+		_radio.stream = clip
+		if is_inside_tree():
+			_radio.play()
+		spoken += 1
+		talk = clip.get_length() + 0.15
 	var l := UIKit.label("", &"", false)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -182,7 +202,9 @@ func _on_line(who: String, say: String) -> void:
 		box.add_child(l)
 		row = box
 	_lines.add_child(row)
-	_shown.append([row, LINE_TIME])
+	# [the row, its time left, the time left when the squelch's tail comes]
+	var life := maxf(LINE_TIME, talk + 2.9)
+	_shown.append([row, life, life - talk])
 	while _shown.size() > 3:
 		(_shown.pop_front()[0] as Node).queue_free()
 
@@ -195,7 +217,7 @@ func _process(dt: float) -> void:
 	for s: Array in _shown.duplicate():
 		var was := float(s[1])
 		s[1] = was - dt
-		if was > LINE_TIME - 2.6 and float(s[1]) <= LINE_TIME - 2.6:
+		if was > float(s[2]) and float(s[1]) <= float(s[2]):
 			session.ui_sound("radio_out", -9.0)
 		if float(s[1]) <= 0.0:
 			(s[0] as Node).queue_free()

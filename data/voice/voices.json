@@ -1,0 +1,18 @@
+{
+  "lang": "ar",
+  "about": "Who speaks the game's lines and in which text-to-speech voice (tools/audio/bake_voice.py, core/voice_lines.gd). Google: Cloud Text-to-Speech Chirp 3 HD Arabic voices (ar-XA). ElevenLabs: a voice id from the owner's library, empty until he chooses one.",
+  "speakers": {
+    "salem": {"google": "ar-XA-Chirp3-HD-Charon", "elevenlabs": ""},
+    "rashid": {"google": "ar-XA-Chirp3-HD-Iapetus", "elevenlabs": ""},
+    "rashid_man": {"google": "ar-XA-Chirp3-HD-Orus", "elevenlabs": ""},
+    "hana": {"google": "ar-XA-Chirp3-HD-Kore", "elevenlabs": ""},
+    "yasser": {"google": "ar-XA-Chirp3-HD-Fenrir", "elevenlabs": ""},
+    "soldier_1": {"google": "ar-XA-Chirp3-HD-Alnilam", "elevenlabs": ""},
+    "soldier_2": {"google": "ar-XA-Chirp3-HD-Enceladus", "elevenlabs": ""},
+    "soldier_3": {"google": "ar-XA-Chirp3-HD-Algenib", "elevenlabs": ""},
+    "soldier_4": {"google": "ar-XA-Chirp3-HD-Umbriel", "elevenlabs": ""}
+  },
+  "briefing": "salem",
+  "soldiers": ["soldier_1", "soldier_2", "soldier_3", "soldier_4"],
+  "callouts": ["voice.reloading", "voice.grenade", "voice.hit", "voice.kill"]
+}

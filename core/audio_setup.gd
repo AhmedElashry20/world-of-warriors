@@ -11,6 +11,8 @@ extends RefCounted
 ##   Muffled   a world sound heard through a wall (RangeFx.occluded): a low-pass, then into SFX
 ##   Mic       the microphone, read by VoiceMic through a capture effect; muted (one does not hear
 ##             oneself)
+##   Radio     the story's radio lines (VoiceLines): a radio's narrow band and a little grit, into
+##             Voice
 ## Volumes per bus come from Settings.
 
 const SFX := "SFX"
@@ -20,6 +22,10 @@ const MUSIC := "Music"
 const VOICE := "Voice"
 const MUFFLED := "Muffled"
 const MIC := "Mic"
+const RADIO := "Radio"
+## The radio's band (Hz): a handset's speaker passes about 300 to 3400.
+const RADIO_LOW := 320.0
+const RADIO_HIGH := 3400.0
 ## The capture effect's slot on the Mic bus.
 const MIC_CAPTURE := 0
 ## The low-pass a wall puts on a sound behind it, and how much quieter it is.
@@ -71,6 +77,23 @@ static func ensure() -> void:
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 0.5
 	AudioServer.add_bus_effect(mic, capture)
+	# The radio: its band, then a little grit, into Voice (the voices' volume).
+	AudioServer.add_bus()
+	var radio := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(radio, RADIO)
+	AudioServer.set_bus_send(radio, VOICE)
+	var low := AudioEffectHighPassFilter.new()
+	low.cutoff_hz = RADIO_LOW
+	AudioServer.add_bus_effect(radio, low)
+	var high := AudioEffectLowPassFilter.new()
+	high.cutoff_hz = RADIO_HIGH
+	AudioServer.add_bus_effect(radio, high)
+	var grit := AudioEffectDistortion.new()
+	grit.mode = AudioEffectDistortion.MODE_CLIP
+	grit.drive = 0.18
+	grit.pre_gain = 2.0
+	grit.post_gain = -3.0
+	AudioServer.add_bus_effect(radio, grit)
 
 
 ## How the room sounds: 0 open air, 1 inside a house (reverb, ambience muffled); a covered souq

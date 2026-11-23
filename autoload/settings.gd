@@ -7,7 +7,10 @@ const PATH := "user://settings.cfg"
 const LANGUAGES: Array[String] = ["ar", "en"]
 const TRANSLATIONS: Array[String] = ["res://localization/strings.en.translation", "res://localization/strings.ar.translation"]
 
+## Arabic first, whatever the device's own language (the owner, Nov 23: "الكلام بقا والصوت يكون
+## عربي"); English when the player chooses it in the settings (language_chosen).
 var language: String = "ar"
+var language_chosen := false
 var mouse_sensitivity: float = 0.25
 var stick_sensitivity: float = 2.6
 ## The view's field of view across the screen's width, in degrees (as PUBG's and Call of Duty's:
@@ -109,15 +112,21 @@ func _ready() -> void:
 	apply()
 
 
+## The language a settings file starts the game in: its own only when the player chose it in the
+## settings, else Arabic (the device's language picked English on an English phone, and a file
+## saved then kept it).
+static func starting_language(saved: Variant, chosen: Variant) -> String:
+	return String(saved) if chosen == true and saved is String and saved in LANGUAGES else "ar"
+
+
 func load_settings() -> void:
-	var os_lang := OS.get_locale_language()
-	language = os_lang if os_lang in LANGUAGES else "ar"
+	language = "ar"
+	language_chosen = false
 	var cf := ConfigFile.new()
 	if cf.load(PATH) != OK:
 		return
-	var lang: Variant = cf.get_value("general", "language", language)
-	if lang is String and lang in LANGUAGES:
-		language = lang
+	language = starting_language(cf.get_value("general", "language", null), cf.get_value("general", "language_chosen", false))
+	language_chosen = language != "ar" or cf.get_value("general", "language_chosen", false) == true
 	mouse_sensitivity = clampf(_num(cf.get_value("controls", "mouse_sensitivity", mouse_sensitivity), mouse_sensitivity), 0.05, 1.0)
 	fov = clampf(_num(cf.get_value("video", "fov", fov), fov), FOV_MIN, FOV_MAX)
 	invert_y = cf.get_value("controls", "invert_y", invert_y) == true
@@ -172,6 +181,7 @@ static func debug_switches(cf: ConfigFile, debug_build: bool) -> Dictionary:
 func save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("general", "language", language)
+	cf.set_value("general", "language_chosen", language_chosen)
 	cf.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	cf.set_value("controls", "invert_y", invert_y)
 	cf.set_value("video", "fov", fov)
@@ -251,6 +261,7 @@ func set_value(key: String, value: Variant) -> void:
 		"language":
 			if value in LANGUAGES:
 				language = value
+				language_chosen = true
 		"mouse_sensitivity":
 			mouse_sensitivity = clampf(float(value), 0.05, 1.0)
 		"fov":
