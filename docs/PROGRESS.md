@@ -10932,3 +10932,65 @@ phone, Riyadh, Nov 17: a lane ending in sand), where the real city goes on for k
 - Evidence: unit `313 tests, 0 failed assertions`; city suite Riyadh `40 checks, 0 failed`. Not pictured
   (headless only; no phone).
 - Data: OpenStreetMap contributors, ODbL 1.0 (in each file's `credits`, as the districts').
+
+## 2026-11-23 — Seen to the horizon: the district's far side and the city round it past the view distance, towers out of the haze, far towers (not pictured)
+
+The step after the city round each district (06847e9): with the graphics tier's view distance as the camera's far
+plane (Low 260 m, Medium 400 m, High 600 m, Highest 700 m) the city round it was out of reach from most of the
+district, and from the middle of a 900 m district its own far side was sky.
+- A city's camera now sees `CityMap.SKY_SEEN` (3.6 km; `fit_view`, from `Range._apply_graphics` after
+  `Quality.apply`), and the tier's distance is how far the district's own buildings are drawn in full: their chunk
+  meshes and facades end there (`visibility_range_end`, `set_view`), and past it each building is a **proxy**
+  (`_proxies`): its footprint 0.25 m in, its height, its wall texture's mean colour (`WALL_MEANS`, measured from the
+  diffuse maps) times its material's tint and its own, the style's windows painted on; a mosque's minaret and dome
+  and a great mosque's three minarets as eight-sided prisms. Each proxy is drawn only past the distance to the point
+  Godot measures its chunk mesh's range to (the middle of that mesh's bounds, in its UV2 and colour alpha;
+  `skyline.gdshader` collapses it nearer), so one ends where the other begins. The flat things on the ground
+  (streets, pavements, lines: 300 meshes in Riyadh, with no range of their own) are drawn to twice the distance past
+  their edge; the ground round a district with its city round it reaches 4.2 km.
+- Shaders (`scenes/maps/skyline.gdshaderinc`, `skyline.gdshader`, `skyline_haze.gdshaderinc`, `skyline_tall.gdshader`,
+  `skyline_far.gdshader`) in place of the standard material and window texture: windows by bays and floors, blended to
+  their share of the wall where they are finer than a pixel (no shimmer), a quarter of them lit at night
+  (`set_night`). The blocks and proxies in the scene's fog (as the district's own buildings: a proxy takes over at the
+  same haze). The tall buildings in their own haze, the fog's colour and density with the sun's glow (`set_haze`),
+  thinning with height (`sky_thinning`, half by 104 m: 0.91 of it at 30 m up, 0.43 at 300 m, 0.18 at 828 m), so a
+  tower's top 2 km off is no longer as hidden as its foot (Godot's fog is as thick 300 m up as at the ground).
+- The far towers (past 2.6 km, to the data's 12 km): the 300 standing highest in the view (at least 0.012 rad), drawn
+  from the ground, pulled in on the line from the view to 3.35-3.55 km, as much smaller (where they stand and how big
+  they look are the same), in their real haze (`skyline_far.gdshader`). Pulled in, they stand metres apart in depth,
+  under what the depth buffer tells apart 3 km off (about 15 m with the near plane at 3 cm): drawn with the
+  transparent things in the mesh's order, farthest first, tested against all else's depth, writing none.
+  Deira: 300, Burj Khalifa (828 m, 9 km) among them.
+- The blocks' colours, picked as sRGB, are now made linear and dimmed (`SKY_ALBEDO` 0.8): the standard material had
+  read them as linear, paler than the district's own walls (their scanned textures' means 0.17 to 0.49).
+- The shader warm-up camera behind the loading screen and the mission brief's camera see as far in a city.
+- Measured (headless client builds): proxies / far towers / triangles of all of it (city round, proxies, far) / ms
+  to build both. Riyadh 300 / 11 / 18.5 k / 175, Al-Olaya 540 / 28 / 45.7 k / 486, Jeddah 257 / 7 / 17.0 k / 150,
+  Al-Hamra 124 / 9 / 39.1 k / 388, Cairo 1557 / 89 / 94.3 k / 655, Downtown Cairo 489 / 48 / 58.6 k / 419, Khartoum
+  955 / 14 / 37.5 k / 261, Tripoli 1707 / 12 / 47.6 k / 330, Algiers 1689 / 11 / 53.8 k / 384, Dubai 369 / 300 / 51.1 k
+  / 404, Deira 771 / 300 / 48.0 k / 380, Abu Dhabi 259 / 300 / 30.6 k / 527, Baghdad 1249 / 300 / 59.9 k / 455, Amman
+  1223 / 15 / 62.2 k / 706, Beirut 339 / 78 / 36.7 k / 321, Damascus 1130 / 26 / 56.8 k / 402 (on the Mac; a phone
+  builds slower, behind the loading screen).
+- Not measured: the frame cost on a phone (more is drawn past the old far plane: the proxies, the city round, the
+  flat things to twice the distance). `Settings.perf_off` "skyline" turns all of it off and gives the camera back
+  the tier's distance, to measure it on a device. The shaders are checked by Godot's own compiler headless (their
+  uniforms listed; an error fails); how they draw under gl_compatibility on a GPU is not seen. The haze's height
+  (`HAZE_HEIGHT` 150 m) is a choice, not measured air.
+- Tests: unit `test_the_city_round_the_district` (now over every sky mesh, indexed: no face turned, none over the
+  district's own buildings; Deira's far towers: 300, the highest 828 m, the furthest 11.2 km, never culled for their
+  real place, in the far shader; the haze's thinning; the three shaders compile) and
+  `test_proxies_past_the_detail_distance` (Riyadh: 300 proxies for its 297 buildings and their minarets; each switched
+  where its chunk's mesh is measured from, 0 of 1741 corners not; each within its building's bounds; Medium's 400 m:
+  the camera sees 3600 m, the district's own buildings and facades end at 400 m, the proxies begin there, its 300 flat
+  things to 800 m and more past their edge; with no detail distance all back in full, no proxies).
+  `tools/normals_probe.gd` Riyadh, Deira, Cairo, Amman: `NORMALS OK`.
+- Evidence: unit `314 tests, 0 failed assertions`; city suite on all 16 districts `0 failed` (Riyadh 40, Jeddah 31,
+  Cairo 30, Damascus 36, Dubai 40, Abu Dhabi 33, Al-Olaya 27, Al-Hamra 17, Downtown Cairo 27, Amman 33, Deira 29,
+  Baghdad 35, Tripoli 36, Algiers 36, Beirut 31, Khartoum 29 checks); CP `15 checks, 0 failed`; story `24`, operation
+  `61`, match `36`, all `0 failed`. NET `102 checks`: 0 failed in 4 of 6 runs, 1 failed in 2 ("a 10 m drop hurts by
+  the landing's speed": the same 72.6 lost; the check already seen to fail under load on Nov 14, load average 11-13
+  now). NET plays on the range map, which this step does not touch (every change is behind `map is CityMap`). Not
+  pictured (headless only; no phone).
+- Next: measure it on the owner's phone when he has it (`perf_off` "skyline" against it); the far towers' names
+  (Burj Khalifa's parts in OSM carry none: the name is on its outline); build the proxies on worker threads if the
+  phone's loading shows it.

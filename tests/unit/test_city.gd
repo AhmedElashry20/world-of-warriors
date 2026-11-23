@@ -102,28 +102,128 @@ func test_the_city_round_the_district() -> void:
 	var on_own := 0
 	var top := 0.0
 	for n in c.get_children():
-		if not (n is MeshInstance3D and String(n.name).begins_with("Skyline_")):
+		if not n.has_meta("sky"):
 			continue
-		meshes += 1
-		var a: Array = (n as MeshInstance3D).mesh.surface_get_arrays(0)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		for k in range(0, v.size(), 3):
+		if String(n.name).begins_with("Skyline_"):
+			meshes += 1
+		for t: Array in _triangles((n as MeshInstance3D).mesh):
 			tris += 1
-			if (v[k + 2] - v[k]).cross(v[k + 1] - v[k]).dot(nr[k]) <= 0.0:
+			if ((t[2] as Vector3) - t[0]).cross((t[1] as Vector3) - t[0]).dot(t[3]) <= 0.0:
 				turned += 1
 			for j in 3:
-				on_own += 1 if keep.has_point(Vector2(v[k + j].x, v[k + j].z)) else 0
-				top = maxf(top, v[k + j].y)
+				on_own += 1 if keep.has_point(Vector2(t[j].x, t[j].z)) else 0
+				if String(n.name) != "SkyFar":
+					top = maxf(top, t[j].y)
 	check(c.skyline_blocks > 2000 and c.skyline_towers.has("InterContinental"), "Amman: %d blocks round the district, its tall buildings by name (%s)" % [c.skyline_blocks, ", ".join(c.skyline_towers)])
 	check(turned == 0 and on_own == 0, "every face lit on its seen side (%d not), none over the district's own buildings (%d corners)" % [turned, on_own])
 	# (Cairo's is the most of the 16, 54 thousand triangles: its landuse filled where OSM has few buildings.)
-	check(tris < 60000 and meshes <= CityMap.SKY_SLICES and top < 200.0, "%d triangles in %d meshes, the highest %.0f m" % [tris, meshes, top])
+	check(tris < 60000 and meshes <= CityMap.SKY_SLICES and top < 200.0, "%d triangles, the blocks in %d meshes, the highest near one %.0f m" % [tris, meshes, top])
 	c.free()
+	# Far: Burj Khalifa from Deira, 9 km off, drawn pulled in.
+	var d := CityMap.new()
+	d.data = CityMap.load_data("deira")
+	d._half = Vector2(d.data["size"][0], d.data["size"][1]) * 0.5
+	d._skyline(CityMap.load_skyline("deira"))
+	var far: MeshInstance3D = d.get_node_or_null("SkyFar")
+	var highest := 0.0
+	var furthest := 0.0
+	if far:
+		for v: Vector3 in (far.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			highest = maxf(highest, v.y)
+			furthest = maxf(furthest, Vector2(v.x, v.z).length())
+	check(far != null and d.skyline_far > 100 and d.skyline_far <= CityMap.SKY_FAR_MOST and highest > 800.0 and furthest > 8000.0,
+		"Deira: %d far towers, the highest %.0f m, the furthest %.0f m off" % [d.skyline_far, highest, furthest])
+	check(far != null and far.custom_aabb.has_point(Vector3(11000.0, 800.0, -11000.0)) and far.material_override.shader.resource_path.ends_with("skyline_far.gdshader"),
+		"the far ones are never left out for their real place, and are drawn pulled in")
+	d.free()
 	var server := CityMap.new()
 	server.build("amman", true)
-	check(server.skyline_blocks == 0 and server.find_children("Skyline_*", "", false, false).is_empty(), "a dedicated server draws none of it")
+	check(server.skyline_blocks == 0 and server.proxies == 0 and server.find_children("Sky*", "", false, false).is_empty(), "a dedicated server draws none of it")
 	server.free()
+	# The haze thins with height: as the fog at the ground, a 300 m top sees under half of it.
+	check(is_equal_approx(CityMap.sky_thinning(0.0), 1.0) and CityMap.sky_thinning(30.0) > 0.9 and CityMap.sky_thinning(300.0) < 0.45
+		and CityMap.sky_thinning(828.0) < CityMap.sky_thinning(300.0), "the tall buildings' haze thins with height (%.2f at 30 m, %.2f at 300 m, %.2f at 828 m)" % [CityMap.sky_thinning(30.0), CityMap.sky_thinning(300.0), CityMap.sky_thinning(828.0)])
+	var names := {}
+	for path: String in ["res://scenes/maps/skyline.gdshader", "res://scenes/maps/skyline_tall.gdshader", "res://scenes/maps/skyline_far.gdshader"]:
+		for u: Dictionary in (load(path) as Shader).get_shader_uniform_list():
+			names[path.get_file() + ":" + String(u["name"])] = true
+	check(names.has("skyline.gdshader:detail") and names.has("skyline_tall.gdshader:density") and names.has("skyline_far.gdshader:pull_near"),
+		"the city round's shaders compile (%d uniforms)" % names.size())
+
+
+## The district's own buildings past the detail distance: each one's proxy, inside its walls and
+## under its roof, switched at its chunk's mesh's middle, as that mesh's visibility range is.
+func test_proxies_past_the_detail_distance() -> void:
+	var c := CityMap.new()
+	c.build("riyadh", false)
+	var walls := 0
+	for b: Dictionary in c.data["buildings"]:
+		walls += 0 if String(b["kind"]) == "roof" else 1
+	var centres := {}
+	for n in c._detail_nodes:
+		var m := (n as MeshInstance3D).mesh
+		var mid := m.get_aabb().get_center()
+		centres[Vector2(snappedf(mid.x, 0.01), snappedf(mid.z, 0.01))] = mid.y
+	var outside := 0
+	var unmatched := 0
+	var corners := 0
+	var boxes: Array[Rect2] = []
+	for b: Dictionary in c.data["buildings"]:
+		var box := Rect2(Vector2(b["poly"][0][0], b["poly"][0][1]), Vector2.ZERO)
+		for q: Array in b["poly"]:
+			box = box.expand(Vector2(q[0], q[1]))
+		boxes.append(box.grow(0.5))
+	for n in c.get_children():
+		if not String(n.name).begins_with("SkyProxy_"):
+			continue
+		var a: Array = (n as MeshInstance3D).mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		for k in range(0, v.size(), 7):
+			corners += 1
+			var key := Vector2(snappedf(uv2[k].x, 0.01), snappedf(uv2[k].y, 0.01))
+			if not centres.has(key) or absf(float(centres[key]) - col[k].a * 128.0) > 0.6:
+				unmatched += 1
+			var p := Vector2(v[k].x, v[k].z)
+			if not boxes.any(func(r: Rect2) -> bool: return r.has_point(p)):
+				outside += 1
+	check(c.proxies >= walls and c.proxies > 200, "Riyadh: %d proxies for its %d buildings (and their minarets and domes)" % [c.proxies, walls])
+	check(corners > 1000 and unmatched == 0, "each switched where its chunk's mesh is measured from (%d of %d corners not)" % [unmatched, corners])
+	check(outside == 0, "each within its building's bounds (%d corners not)" % outside)
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	c.add_child(cam)
+	c.fit_view(cam)
+	var ranged := c._detail_nodes.all(func(n: GeometryInstance3D) -> bool: return is_equal_approx(n.visibility_range_end, 400.0))
+	check(is_equal_approx(cam.far, CityMap.SKY_SEEN) and ranged and is_equal_approx(float(c._proxy_mat.get_shader_parameter("detail")), 400.0),
+		"Medium's 400 m: the camera sees %.0f m, the district's own buildings in full to 400 m, their proxies beyond" % cam.far)
+	var flat_ok := c._flat_nodes.all(func(f: Array) -> bool: return (f[0] as GeometryInstance3D).visibility_range_end >= 400.0 * CityMap.FLAT_REACH)
+	check(c._flat_nodes.size() > 100 and flat_ok, "its %d flat things (streets, pavements, lines) to twice that past their edge" % c._flat_nodes.size())
+	c.set_view(0.0)
+	check(c._detail_nodes.all(func(n: GeometryInstance3D) -> bool: return n.visibility_range_end == 0.0)
+		and c._flat_nodes.all(func(f: Array) -> bool: return (f[0] as GeometryInstance3D).visibility_range_end == 0.0), "and with no detail distance, all in full, no proxies")
+	# (Its facades are still being drawn on the worker threads: freed then, it is locked.)
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()
+
+
+## Every triangle of `mesh`'s first surface as [a, b, c, normal at a], indexed or not.
+static func _triangles(mesh: Mesh) -> Array:
+	var a: Array = mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var out: Array = []
+	if idx.is_empty():
+		for k in range(0, v.size(), 3):
+			out.append([v[k], v[k + 1], v[k + 2], nr[k]])
+	else:
+		for k in range(0, idx.size(), 3):
+			out.append([v[idx[k]], v[idx[k + 1]], v[idx[k + 2]], nr[idx[k]]])
+	return out
 
 
 ## The minimap's heights from a district's data: a building's middle is at its height, a spot in

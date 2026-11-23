@@ -242,6 +242,8 @@ func build(city_name: String, dedicated: bool) -> void:
 		_build_lap("_water")
 		_skyline(_sky_data)
 		_build_lap("_skyline")
+		_proxies()
+		_build_lap("_proxies")
 	# (On the server too: the curb's ramps are walked on.)
 	_sidewalks()
 	_build_lap("_sidewalks")
@@ -341,6 +343,9 @@ func _process_timed(_dt: float) -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
 			add_child(mi)
+			_detail_nodes.append(mi)
+			if detail_distance > 0.0:
+				mi.visibility_range_end = detail_distance
 	_facade_made.clear()
 	_facade_jobs.clear()
 	facades_pending = false
@@ -709,7 +714,8 @@ func _ground() -> void:
 	_sky_data = load_skyline(city)
 	var round_ground := MapKit.ground("aerial_asphalt_01", 8.0, "1k", Color(0.94, 0.9, 0.84), 0.5, 0.3) if not _sky_data.is_empty() \
 		else MapKit.ground("gravelly_sand", 3.0, "1k", Color.WHITE, 0.0, 0.25)
-	MapKit.apron(self, _half + Vector2(20.0, 20.0), func(_x: float, _z: float) -> float: return 0.0, round_ground)
+	MapKit.apron(self, _half + Vector2(20.0, 20.0), func(_x: float, _z: float) -> float: return 0.0, round_ground,
+		SKY_GROUND if not _sky_data.is_empty() else 3000.0)
 
 
 # --- The city round the district -----------------------------------------------
@@ -720,17 +726,45 @@ func _ground() -> void:
 ## real city goes on for kilometres. Each of the file's squares (50 m) with buildings in OSM gets a
 ## block covering as much of it as they do (its middle a little off the square's), as high as they
 ## stand there on average; the tall buildings (30 m and more) within SKY_TALL_REACH of the middle
-## stand on their own footprints at their own heights, OSM's names with them. Walls with rows of
-## windows (one floor, SKY_FLOOR, and one bay, SKY_BAY, to a tile of the window texture), flat roofs.
-## Drawn only (no collision: past the fighting area's walls), with no shadows, in the haze (the
-## cities' fog leaves a fifth at 1 km, 4% at 2 km); nothing within SKY_KEEP_OFF of the district's
-## own buildings' bounds. Client only.
+## stand on their own footprints at their own heights, OSM's names with them, and the highest of
+## those further out to the data's 12 km are drawn pulled in to the view's reach (skyline_far.gdshader).
+## Walls with rows of windows (one floor, SKY_FLOOR, by one bay, SKY_BAY), lit at night; flat roofs.
+## Drawn only (no collision: past the fighting area's walls), with no shadows; the blocks in the
+## scene's fog, the tall buildings in a haze thinning with height (skyline_haze.gdshaderinc); nothing
+## within SKY_KEEP_OFF of the district's own buildings' bounds. Client only.
 const SKY_KEEP_OFF := 12.0
 const SKY_TALL_REACH := 2600.0
 const SKY_MIN_BUILT := 0.08
 const SKY_FLOOR := 3.4
 const SKY_BAY := 4.0
 const SKY_SLICES := 8
+## How far the view goes in a district with the city round it (its camera's far plane, fit_view):
+## past the furthest block (2.1 km from the middle, 2.7 km from a corner of the district) and the far
+## towers pulled in to 3.35-3.55 km. The haze leaves 1.3% at 2.7 km. The graphics tier's own view
+## distance (Quality.TIERS "far") is then how far the district's own buildings are drawn in full
+## (set_view), their proxies (_proxies) beyond.
+const SKY_SEEN := 3600.0
+## The far towers drawn (past SKY_TALL_REACH): those standing at least SKY_FAR_ANGLE high (radians,
+## their height over their distance from the middle), the SKY_FAR_MOST highest so.
+const SKY_FAR_ANGLE := 0.012
+const SKY_FAR_MOST := 300
+## The ground round a district with the city round it reaches this far (MapKit.apron's outer).
+const SKY_GROUND := 4200.0
+## The blocks' wall colours are sRGB, as picked, made linear and dimmed by this (a painted wall's
+## albedo, as the scanned textures': 0.17 to 0.49 for the district's walls).
+const SKY_ALBEDO := 0.8
+## A proxy stands this far inside its building's walls and under its roof, so while both are drawn
+## (the 2 m before the swap) the real one hides it.
+const PROXY_INSET := 0.25
+## The mean colour (linear) of each wall texture set's diffuse map, measured from the files
+## (assets/textures/<set>/<set>_diff_1k.jpg at 64 x 64): a proxy's walls are it times the
+## material's tint and the building's own.
+const WALL_MEANS := {
+	"clay_plaster": Color(0.169, 0.101, 0.044), "grey_plaster_03": Color(0.321, 0.247, 0.163),
+	"beige_wall_002": Color(0.225, 0.157, 0.091), "white_rough_plaster": Color(0.492, 0.487, 0.451),
+	"red_brick_plaster_patch_02": Color(0.236, 0.126, 0.062), "concrete_wall_008": Color(0.264, 0.235, 0.161),
+	"large_sandstone_blocks_01": Color(0.297, 0.243, 0.147), "plaster_stone_wall_02": Color(0.293, 0.238, 0.177),
+}
 ## The walls' colours round each style's district: the modern city's, not the old quarter's.
 const SKY_COLOURS := {
 	"najdi": [Color(0.86, 0.78, 0.66), Color(0.8, 0.72, 0.6), Color(0.9, 0.86, 0.78), Color(0.76, 0.66, 0.54)],
@@ -742,11 +776,28 @@ const SKY_COLOURS := {
 	"gulf": [Color(0.94, 0.91, 0.84), Color(0.88, 0.84, 0.76), Color(0.96, 0.95, 0.92), Color(0.8, 0.76, 0.7)],
 	"gulf_modern": [Color(0.92, 0.9, 0.86), Color(0.78, 0.8, 0.82), Color(0.66, 0.72, 0.78), Color(0.86, 0.82, 0.74)],
 }
-## How many blocks and tall buildings were drawn round the district (for tests and tools).
+## How many blocks and tall buildings were drawn round the district, the far ones pulled in, and
+## the district's buildings (and minarets, domes) given a proxy (for tests and tools).
 var skyline_blocks := 0
+var skyline_towers: Array[String] = []
+var skyline_far := 0
+var proxies := 0
+## How far the district's own buildings are drawn in full (set_view; 0: as far as the camera sees).
+var detail_distance := 0.0
 ## load_skyline's for this district (read once, for the ground round it and the blocks).
 var _sky_data := {}
-var skyline_towers: Array[String] = []
+## The city round's materials (night, haze), the proxies' (detail) and the tall ones' (haze).
+var _sky_mats: Array[ShaderMaterial] = []
+var _haze_mats: Array[ShaderMaterial] = []
+var _proxy_mat: ShaderMaterial
+## The district's own buildings' meshes (chunks, facades): their visibility ends at detail_distance.
+var _detail_nodes: Array[GeometryInstance3D] = []
+## Proxies to draw by the key of the chunk mesh their building is in ([poly, y0, y1, colour, windows])
+## and each chunk mesh's bounds' middle; the key and colour of the building being built.
+var _proxy_jobs := {}
+var _proxy_centres := {}
+var _proxy_key := ""
+var _proxy_colour := Color.WHITE
 
 
 ## The file of the city round district `city_name` ({} when there is none).
@@ -758,6 +809,94 @@ static func load_skyline(city_name: String) -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
+## Whether the city round the district is drawn (a client of a district with its file).
+func has_skyline() -> bool:
+	return not _sky_mats.is_empty()
+
+
+## The player's camera `cam` in this district, after Quality.apply set its far plane to the graphics
+## tier's view distance: the district's own buildings drawn in full to that distance, their proxies
+## beyond, and the camera's far plane SKY_SEEN, where the city round it is drawn (Range._apply_graphics).
+## perf_off "skyline" (measuring on a device): none of the city round or the proxies, the camera as
+## the tier has it.
+func fit_view(cam: Camera3D) -> void:
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var off: bool = settings != null and "skyline" in settings.perf_off
+	for n in get_children():
+		if n.has_meta("sky"):
+			(n as Node3D).visible = not off
+	if off or not has_skyline():
+		set_view(0.0)
+		return
+	set_view(cam.far)
+	cam.far = SKY_SEEN
+
+
+## The district's own buildings drawn in full to `d` metres from the view (measured, as Godot does
+## for a visibility range, to the middle of each chunk mesh's bounds), their proxies beyond (0: in
+## full as far as the camera sees, no proxies). The flat things on the ground (streets, pavements,
+## lines: about 300 meshes in Riyadh, each with no range of its own, cut off by the old far plane)
+## to twice that past their nearest edge, FLAT_REACH; the ground itself and the big ones always.
+const FLAT_REACH := 2.0
+const FLAT_MOST := 400.0
+func set_view(d: float) -> void:
+	detail_distance = d
+	for n in _detail_nodes:
+		if is_instance_valid(n):
+			n.visibility_range_end = d
+	if _proxy_mat:
+		_proxy_mat.set_shader_parameter("detail", d)
+	if d > 0.0 and _flat_nodes.is_empty():
+		_flat_nodes = _flat_meshes()
+	for f: Array in _flat_nodes:
+		if is_instance_valid(f[0]):
+			(f[0] as GeometryInstance3D).visibility_range_end = d * FLAT_REACH + float(f[1]) if d > 0.0 else 0.0
+
+
+## The district's flat things with no visibility range of their own, up to FLAT_MOST across: [node,
+## half its size across].
+var _flat_nodes: Array = []
+func _flat_meshes() -> Array:
+	var detail := {}
+	for n in _detail_nodes:
+		detail[n] = true
+	var out: Array = []
+	var stack: Array[Node] = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if not n is GeometryInstance3D or detail.has(n) or n.has_meta("sky") or (n as GeometryInstance3D).visibility_range_end > 0.0:
+			continue
+		var ab := (n as GeometryInstance3D).get_aabb()
+		var across := maxf(ab.size.x, ab.size.z)
+		if ab.size.y < 1.0 and across <= FLAT_MOST:
+			out.append([n, across * 0.5])
+	return out
+
+
+## The tall buildings' haze from the scene's fog `env` and its `sun` (Range, once its light is set).
+func set_haze(env: Environment, sun: DirectionalLight3D) -> void:
+	var haze := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
+	var glow := Vector3.ZERO
+	var to_sun := Vector3.UP
+	if sun:
+		var c := sun.light_color.srgb_to_linear() * sun.light_energy * env.fog_sun_scatter
+		glow = Vector3(c.r, c.g, c.b)
+		to_sun = (sun.global_basis if sun.is_inside_tree() else sun.basis).z.normalized()
+	for m in _haze_mats:
+		m.set_shader_parameter("haze", Vector3(haze.r, haze.g, haze.b))
+		m.set_shader_parameter("density", env.fog_density)
+		m.set_shader_parameter("sun_to", to_sun)
+		m.set_shader_parameter("sun_glow", glow)
+
+
+## How much of the haze a point `h` metres up sees between it and the ground (skyline_haze's
+## sky_thinning: 1 at the ground; the mean of exp(-y / HAZE_HEIGHT) up to it).
+const HAZE_HEIGHT := 150.0
+static func sky_thinning(h: float) -> float:
+	return 1.0 if h < 1.0 else HAZE_HEIGHT * (1.0 - exp(-h / HAZE_HEIGHT)) / h
+
+
 ## Where the district's own buildings stand (the bounds of all of them), grown by SKY_KEEP_OFF.
 func _own_bounds() -> Rect2:
 	var box := Rect2(-_half, _half * 2.0)
@@ -767,17 +906,36 @@ func _own_bounds() -> Rect2:
 	return box.grow(SKY_KEEP_OFF)
 
 
+func _sky_material(path: String, windows := Vector4(0.25, 0.75, 0.3, 0.75)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(path)
+	m.set_shader_parameter("win", windows)
+	m.set_shader_parameter("night", 1.0 if night else 0.0)
+	_sky_mats.append(m)
+	if path != "res://scenes/maps/skyline.gdshader":
+		m.set_shader_parameter("haze_height", HAZE_HEIGHT)
+		_haze_mats.append(m)
+	return m
+
+
+## A block's colour from its style's sRGB pick (linear, dimmed by SKY_ALBEDO).
+static func _sky_colour(c: Color) -> Color:
+	var l := c.srgb_to_linear()
+	return Color(l.r * SKY_ALBEDO, l.g * SKY_ALBEDO, l.b * SKY_ALBEDO)
+
+
 ## The city round the district from `sky` (load_skyline's): see SKY_KEEP_OFF.
 func _skyline(sky: Dictionary) -> void:
 	if sky.is_empty():
 		return
 	var keep_off := _own_bounds()
 	var colours: Array = SKY_COLOURS.get(String(data.get("style", "")), SKY_COLOURS["najdi"])
-	var chunks := {}
+	var blocks := {}
+	var tall := {}
 	# (In SKY_SLICES slices by the way they lie from the middle: a view takes in two or three of
 	# them, and few meshes are few draw calls on a phone.)
-	var put := func(at: Vector2) -> SurfaceTool:
-		var key := Vector2i(posmod(floori((at.angle() + PI) / TAU * SKY_SLICES), SKY_SLICES), 0)
+	var put := func(chunks: Dictionary, at: Vector2) -> SurfaceTool:
+		var key := posmod(floori((at.angle() + PI) / TAU * SKY_SLICES), SKY_SLICES)
 		if not chunks.has(key):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -785,6 +943,7 @@ func _skyline(sky: Dictionary) -> void:
 		return chunks[key]
 	# The tall buildings first: the squares under them get no block of their own.
 	var taken := {}
+	var far: Array = []
 	var cell := float(sky["cell"])
 	var origin := Vector2(sky["origin"][0], sky["origin"][1])
 	for t: Dictionary in sky.get("tall", []):
@@ -795,10 +954,15 @@ func _skyline(sky: Dictionary) -> void:
 		var box := Rect2(poly[0], Vector2.ZERO)
 		for q in poly:
 			box = box.expand(q)
-		if mid.length() > SKY_TALL_REACH or box.intersects(keep_off):
+		if box.intersects(keep_off):
 			continue
-		var col: Color = colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())]
-		_sky_prism(put.call(mid), poly, float(t["min"]), float(t["height"]), col)
+		var col := _sky_colour(colours[posmod(int(mid.x * 3.0 + mid.y * 7.0), colours.size())])
+		if mid.length() > SKY_TALL_REACH:
+			var angle := float(t["height"]) / mid.length()
+			if angle >= SKY_FAR_ANGLE:
+				far.append([mid.length(), angle, poly, mid, float(t["height"]), col])
+			continue
+		_sky_prism(put.call(tall, mid), poly, float(t["min"]), float(t["height"]), col)
 		skyline_towers.append(String(t["name"]) if String(t["name"]) != "" else String(t.get("name_ar", "")))
 		for gx in range(floori((box.position.x - origin.x) / cell), floori((box.end.x - origin.x) / cell) + 1):
 			for gz in range(floori((box.position.y - origin.y) / cell), floori((box.end.y - origin.y) / cell) + 1):
@@ -825,49 +989,63 @@ func _skyline(sky: Dictionary) -> void:
 			var foot := Rect2(mid - size * 0.5, size)
 			if foot.intersects(keep_off):
 				continue
-			var tall := clampf(float(height[k]) * lerpf(0.8, 1.25, r3), SKY_FLOOR, 90.0)
-			tall = maxf(snappedf(tall, SKY_FLOOR), SKY_FLOOR)
-			var c0: Color = colours[posmod(h, colours.size())]
+			var top := clampf(float(height[k]) * lerpf(0.8, 1.25, r3), SKY_FLOOR, 90.0)
+			top = maxf(snappedf(top, SKY_FLOOR), SKY_FLOOR)
+			var c0 := _sky_colour(colours[posmod(h, colours.size())])
 			var poly := PackedVector2Array([foot.position, Vector2(foot.end.x, foot.position.y), foot.end, Vector2(foot.position.x, foot.end.y)])
-			_sky_prism(put.call(mid), poly, 0.0, tall, c0.darkened(r1 * 0.12))
+			_sky_prism(put.call(blocks, mid), poly, 0.0, top, c0.darkened(r1 * 0.12))
 			skyline_blocks += 1
-	if chunks.is_empty():
+	_sky_meshes(blocks, "Skyline_%d", _sky_material("res://scenes/maps/skyline.gdshader"))
+	_sky_meshes(tall, "SkyTall_%d", _sky_material("res://scenes/maps/skyline_tall.gdshader"))
+	if far.is_empty():
 		return
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = _window_texture()
-	mat.roughness = 0.92
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	for key: Vector2i in chunks:
-		var mi := MeshInstance3D.new()
-		mi.name = "Skyline_%d" % key.x
-		mi.mesh = (chunks[key] as SurfaceTool).commit()
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+	# The far ones, the highest in the view first, then painted farthest first (their order in the
+	# mesh: see skyline_haze). Each from the ground (a part high on a tower stands on the parts under
+	# it, which may not be among them).
+	far.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	far = far.slice(0, SKY_FAR_MOST)
+	far.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var fst := SurfaceTool.new()
+	fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in far:
+		_sky_prism(fst, f[2], 0.0, f[4], f[5], SKY_BAY, SKY_FLOOR, f[3])
+		skyline_far += 1
+	var mi := _sky_mesh(fst, "SkyFar", _sky_material("res://scenes/maps/skyline_far.gdshader"), false)
+	# (Drawn where they are pulled to, not where they stand: never left out for being past the far
+	# plane, and painted before every other transparent thing, behind them all.)
+	mi.custom_aabb = AABB(Vector3(-14000.0, -100.0, -14000.0), Vector3(28000.0, 1300.0, 28000.0))
+	mi.sorting_offset = -100000.0
+	mi.sorting_use_aabb_center = false
 
 
-## A wall's window texture: one floor (SKY_FLOOR) by one bay (SKY_BAY) a tile, a dark window in a
-## light wall (the vertex colour tints it); its corner (UV 0.02) is wall, for the roofs.
-static func _window_texture() -> ImageTexture:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
-	img.fill(Color(1, 1, 1))
-	for y in range(11, 25):
-		for x in range(8, 24):
-			img.set_pixel(x, y, Color(0.3, 0.31, 0.33))
-	# (A sill's line under it, a little darker than the wall.)
-	for x in range(7, 25):
-		img.set_pixel(x, 25, Color(0.82, 0.82, 0.82))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+func _sky_meshes(chunks: Dictionary, name_fmt: String, mat: ShaderMaterial) -> void:
+	for key: int in chunks:
+		_sky_mesh(chunks[key], name_fmt % key, mat)
+
+
+func _sky_mesh(st: SurfaceTool, node_name: String, mat: ShaderMaterial, shared := true) -> MeshInstance3D:
+	if shared:
+		# (Corners shared by a face's two triangles become one vertex.)
+		st.index()
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("sky", true)
+	add_child(mi)
+	return mi
 
 
 ## A prism over footprint `poly` from `y0` to `y1`: its walls lit and seen from outside with rows of
-## windows, its roof from above (flat, the texture's plain corner). Into `st`.
-func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color) -> void:
+## windows (UV: `bay` metres a bay across, `floor_h` a floor up from the ground; `bay` 0: no windows),
+## its roof from above (flat). With `at` (UV2) a proxy's or far tower's point, `at_y` its height
+## (COLOR.a, / 128). Into `st`.
+func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, bay := SKY_BAY, floor_h := SKY_FLOOR, at := Vector2.INF, at_y := 0.0) -> void:
 	var ring := poly.duplicate()
 	if Geometry2D.is_polygon_clockwise(ring):
 		ring.reverse()
+	var c := Color(col.r, col.g, col.b, clampf(at_y / 128.0, 0.0, 1.0))
 	var around := 0.0
 	for i in ring.size():
 		var a := ring[i]
@@ -880,29 +1058,30 @@ func _sky_prism(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float,
 		if Geometry2D.is_point_in_polygon(a.lerp(b, 0.5) + out * 0.05, ring):
 			out = -out
 		var n := Vector3(out.x, 0.0, out.y)
-		var u0 := around / SKY_BAY
-		var u1 := (around + seg) / SKY_BAY
+		var u0 := around / bay if bay > 0.0 else 0.0
+		var u1 := (around + seg) / bay if bay > 0.0 else 0.0
 		around += seg
-		var v0 := y0 / SKY_FLOOR
-		var v1 := y1 / SKY_FLOOR
+		var v0 := y0 / floor_h if bay > 0.0 else 0.0
+		var v1 := y1 / floor_h if bay > 0.0 else 0.0
 		var pa := Vector3(a.x, y0, a.y)
 		var pb := Vector3(b.x, y0, b.y)
 		var pc := Vector3(b.x, y1, b.y)
 		var pd := Vector3(a.x, y1, a.y)
-		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0)], n, col)
-		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v1), Vector2(u1, v0), Vector2(u0, v0)], n, col)
+		_sky_tri(st, [pa, pb, pc], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1)], n, c, at)
+		_sky_tri(st, [pa, pc, pd], [Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1)], n, c, at)
 	var tri := Geometry2D.triangulate_polygon(ring)
 	var roof := col.darkened(0.08)
+	roof.a = c.a
 	for k in range(0, tri.size() - 2, 3):
 		var ps: Array = []
 		for j in 3:
 			var q := ring[tri[k + j]]
 			ps.append(Vector3(q.x, y1, q.y))
-		_sky_tri(st, ps, [Vector2(0.02, 0.02), Vector2(0.02, 0.02), Vector2(0.02, 0.02)], Vector3.UP, roof)
+		_sky_tri(st, ps, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector3.UP, roof, at)
 
 
 ## One triangle seen from the side `n` is on (Godot shows a, b, c from (c - a) x (b - a)'s side).
-static func _sky_tri(st: SurfaceTool, ps: Array, uvs: Array, n: Vector3, col: Color) -> void:
+static func _sky_tri(st: SurfaceTool, ps: Array, uvs: Array, n: Vector3, col: Color, at := Vector2.INF) -> void:
 	var order := [0, 1, 2]
 	if ((ps[2] as Vector3) - (ps[0] as Vector3)).cross((ps[1] as Vector3) - (ps[0] as Vector3)).dot(n) < 0.0:
 		order = [0, 2, 1]
@@ -910,7 +1089,94 @@ static func _sky_tri(st: SurfaceTool, ps: Array, uvs: Array, n: Vector3, col: Co
 		st.set_normal(n)
 		st.set_color(col)
 		st.set_uv(uvs[j])
+		if at.is_finite():
+			st.set_uv2(at)
 		st.add_vertex(ps[j])
+
+
+# --- The district's own buildings past the detail distance -----------------------
+
+## Each of the district's buildings (and its mosque's minaret and dome) as a plain prism with painted
+## windows, drawn past detail_distance (set_view) where its chunk's own mesh is not: so the whole
+## district is seen to the far plane, not cut off at the graphics tier's view distance (Medium
+## 400 m: from the middle of a 900 m district its far side and all round it was sky). Colours: the
+## wall texture's mean times its tint and the building's own (WALL_MEANS); the style's windows
+## (WINDOWS). Client only, in SKY_SLICES meshes like the city round it.
+func _proxy(poly: PackedVector2Array, y0: float, y1: float, windows := true) -> void:
+	if server_only or _proxy_key.is_empty():
+		return
+	if not _proxy_jobs.has(_proxy_key):
+		_proxy_jobs[_proxy_key] = []
+	(_proxy_jobs[_proxy_key] as Array).append([poly, y0, y1, _proxy_colour, windows])
+
+
+## A round or many-sided thing (a minaret, a dome's bulk) as a `sides`-sided prism of radius `r`.
+func _proxy_ring(at: Vector2, r: float, y0: float, y1: float, sides: int) -> void:
+	var poly := PackedVector2Array()
+	for i in sides:
+		var a := TAU * (i + 0.5) / sides
+		poly.append(at + Vector2(cos(a), sin(a)) * r)
+	_proxy(poly, y0, y1, false)
+
+
+## A wall material's colour from far off: its texture's mean times its tint, whitewashed as the
+## shader does (linear).
+static func _wall_mean(mat: Material) -> Color:
+	var sm := mat as ShaderMaterial
+	var tex: Texture2D = sm.get_shader_parameter("albedo_tex") if sm else null
+	if tex == null:
+		return Color(0.25, 0.2, 0.15)
+	var set_name := tex.resource_path.get_file().split("_diff_")[0]
+	var mean: Color = WALL_MEANS.get(set_name, Color(0.25, 0.2, 0.15))
+	var tint: Variant = sm.get_shader_parameter("tint")
+	if tint is Color:
+		var t := (tint as Color).srgb_to_linear()
+		mean = Color(mean.r * t.r, mean.g * t.g, mean.b * t.b)
+	var wash: Variant = sm.get_shader_parameter("whitewash")
+	if wash is float and float(wash) > 0.0:
+		mean = mean.lerp(Color(0.9, 0.89, 0.86), clampf(float(wash), 0.0, 1.0))
+	return mean
+
+
+func _proxies() -> void:
+	var style := String(data.get("style", "najdi"))
+	var spec: Array = WINDOWS.get(style, WINDOWS["najdi"])
+	var bay := float(spec[3])
+	var windows := Vector4(0.5 - float(spec[0]) / (2.0 * bay), 0.5 + float(spec[0]) / (2.0 * bay),
+		float(spec[2]) / SKY_FLOOR, minf((float(spec[2]) + float(spec[1])) / SKY_FLOOR, 0.95))
+	var chunks := {}
+	for key: String in _proxy_jobs:
+		var centre: Vector3 = _proxy_centres.get(key, Vector3.INF)
+		if not centre.is_finite():
+			continue
+		for job: Array in _proxy_jobs[key]:
+			var poly: PackedVector2Array = job[0]
+			if Geometry2D.is_polygon_clockwise(poly):
+				poly = poly.duplicate()
+				poly.reverse()
+			var best := PackedVector2Array()
+			# (The largest of what is left: a hole is inside it, a narrow part cut off is smaller.)
+			for p: PackedVector2Array in Geometry2D.offset_polygon(poly, -PROXY_INSET):
+				if absf(_area(p)) > absf(_area(best)):
+					best = p
+			if best.size() < 3:
+				continue
+			var y1 := maxf(float(job[2]) - PROXY_INSET, float(job[1]) + 0.5)
+			var at := Vector2(centre.x, centre.z)
+			var key_s := posmod(floori((_centroid(best).angle() + PI) / TAU * SKY_SLICES), SKY_SLICES)
+			if not chunks.has(key_s):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				chunks[key_s] = st
+			_sky_prism(chunks[key_s], best, float(job[1]), y1, job[3], bay if job[4] else 0.0, SKY_FLOOR, at, centre.y)
+			proxies += 1
+	_proxy_jobs.clear()
+	if chunks.is_empty():
+		return
+	_proxy_mat = _sky_material("res://scenes/maps/skyline.gdshader", windows)
+	_proxy_mat.set_shader_parameter("proxy", true)
+	_proxy_mat.set_shader_parameter("detail", detail_distance)
+	_sky_meshes(chunks, "SkyProxy_%d", _proxy_mat)
 
 
 # --- Buildings ----------------------------------------------------------------
@@ -940,6 +1206,10 @@ func _buildings() -> void:
 		var c := _centroid(poly)
 		_tint = _building_tint(c)
 		var key := "%d_%d_%s" % [floori(c.x / CHUNK), floori(c.y / CHUNK), mat.get_instance_id()]
+		# (Its proxy past the detail distance, measured to the middle of this chunk's mesh.)
+		_proxy_key = key if kind != "roof" else ""
+		var mean := _wall_mean(mat) if not server_only else Color.WHITE
+		_proxy_colour = Color(mean.r * _tint.r, mean.g * _tint.g, mean.b * _tint.b)
 		var st: SurfaceTool = tools.get(key)
 		if st == null and not server_only:
 			st = SurfaceTool.new()
@@ -993,6 +1263,7 @@ func _buildings() -> void:
 			great_mosques.append(poly)
 		elif not enter and not great:
 			_extrude(st, faces, poly, 0.0, h, kind != "mosque" and kind != "worship")
+		_proxy(poly, 0.0, h, not kind in ["mosque", "fort", "worship"])
 		if st and String(data.get("style", "")) == "najdi" and kind != "mosque" and not walled and not great:
 			_crenellate(st, poly, h + PARAPET)
 		# Gulf houses: a wind tower on about a third of the middling ones (chosen by place, so
@@ -1031,11 +1302,14 @@ func _buildings() -> void:
 	trimesh.backface_collision = true
 	shape.shape = trimesh
 	body.add_child(shape)
+	_proxy_key = ""
 	for key: String in tools:
 		var st: SurfaceTool = tools[key]
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
+		_detail_nodes.append(mi)
+		_proxy_centres[key] = mi.mesh.get_aabb().get_center()
 
 
 ## Walls round `poly` (counter-clockwise seen from above, in X/Z) from y0 to y1, a flat roof
@@ -2221,6 +2495,7 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	if not String(data.get("style", "")) in FLAT_MOSQUES:
 		_ring_wall(st, c, r, r, h, h + drum, segs, 0.0, Color.WHITE, true)
 		_dome(st, c, r, h + drum)
+		_proxy_ring(c, r * 0.8, h, h + drum + r * 0.6, 8)
 	# The minaret at the corner furthest from the dome, its faces square to the walls there.
 	var fi := 0
 	for i in poly.size():
@@ -2230,6 +2505,7 @@ func _mosque_top(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	var along := poly[(fi + 1) % poly.size()] - poly[fi]
 	var top := h + maxf(14.0, h * 1.6)
 	_minaret(st, m, atan2(along.y, along.x), top, minaret_kind(city, String(data.get("style", ""))))
+	_proxy_ring(m, 1.3, 0.0, top, 8)
 
 
 ## Each town's minaret in its own tradition (the owner's pictures, Nov 16: every town's minaret was the
@@ -2566,6 +2842,8 @@ func set_night(on: bool) -> void:
 	night = on
 	if _lit_windows:
 		_lit_windows.set_shader_parameter("night", 1.0 if on else 0.0)
+	for m in _sky_mats:
+		m.set_shader_parameter("night", 1.0 if on else 0.0)
 	if _lamp_glow:
 		_lamp_glow.emission_enabled = on
 	for pool in _pools:
@@ -3265,6 +3543,9 @@ func _great_mosque(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 	_square_minaret(st, faces, at.call(L * 0.5, D - t * 0.5), 2.4, 32.0)
 	_square_minaret(st, faces, at.call(L - 3.0, 3.0), 2.6, 44.0)
 	var west_m: Vector2 = at.call(3.0, 3.0)
+	# (Their proxies: the square ones as eight-sided, as wide as they are across their corners' mean.)
+	for mn: Array in [[at.call(L * 0.5, D - t * 0.5), 2.4 * 1.2, 32.0], [at.call(L - 3.0, 3.0), 2.6 * 1.2, 44.0], [west_m, 2.2, 30.0]]:
+		_proxy_ring(mn[0], mn[1], 0.0, mn[2], 8)
 	if st:
 		_ring_wall(st, west_m, 2.2, 2.0, 0.0, 30.0, 12, 0.0, Color.WHITE, true)
 		_ring_wall(st, west_m, 2.7, 2.7, 30.0, 30.4, 12, 0.0, Color.WHITE, true)

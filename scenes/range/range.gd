@@ -769,7 +769,8 @@ func _warm_view() -> void:
 		return
 	var before := get_viewport().get_camera_3d()
 	var cam := Camera3D.new()
-	cam.far = 1500.0
+	# (In a city out to the far towers, pulled in to 3.5 km: their shader compiled here too.)
+	cam.far = CityMap.SKY_SEEN if map is CityMap and (map as CityMap).has_skyline() else 1500.0
 	add_child(cam)
 	cam.global_position = (local_player.global_position if local_player else _spawn_point(0)) + Vector3(0.0, 1.6, 0.0)
 	cam.current = true
@@ -2994,7 +2995,7 @@ func _brief_cam(dt: float) -> void:
 	if _brief_camera == null:
 		_brief_camera = Camera3D.new()
 		_brief_camera.fov = 55.0
-		_brief_camera.far = 2000.0
+		_brief_camera.far = CityMap.SKY_SEEN if map is CityMap and (map as CityMap).has_skyline() else 2000.0
 		add_child(_brief_camera)
 		var start: Vector3 = story_places.get("start", Vector3.ZERO)
 		var lm0: Vector3 = story_places["landmark"]
@@ -5724,9 +5725,10 @@ func _build_world() -> void:
 		# Tracers and muzzle light by how dark it is.
 		if _fx:
 			_fx.darkness = RangeFx.DARKNESS.get(time_of_day, 0.0)
-		# A city at night: its lamps and some windows lit.
+		# A city at night: its lamps and some windows lit; the haze over its towers the fog's.
 		if map is CityMap:
 			(map as CityMap).set_night(time_of_day == "night")
+			(map as CityMap).set_haze(_env, _sun)
 		# Smoke from fires standing over the horizon (the owner's clips: a war is on round it).
 		var dressing := WarDressing.new()
 		dressing.name = "WarDressing"
@@ -5793,6 +5795,9 @@ func _apply_graphics() -> void:
 	if is_server_only() or not is_inside_tree() or _sun == null:
 		return
 	Quality.apply(Settings.graphics, get_viewport(), _sun, _env, _haze, local_player.camera if local_player else null)
+	# A city: seen to the city round it, the tier's distance its own buildings' full detail.
+	if map is CityMap and local_player and local_player.camera:
+		(map as CityMap).fit_view(local_player.camera)
 
 
 func _box(pos: Vector3, size: Vector3, mat: Material, surface: int = RangeFx.Surface.CONCRETE) -> StaticBody3D:
