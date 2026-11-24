@@ -322,7 +322,57 @@ func _facades_for(i: int) -> void:
 			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit, glass)
 		if not (job[8] as Array).is_empty():
 			_tower_slots(sw, job[8])
-	_facade_made[i] = [sw.commit_to_arrays(), lit.commit_to_arrays(), glass.commit_to_arrays()]
+	_facade_made[i] = [_facade_arrays(sw), _facade_arrays(lit), _facade_arrays(glass)]
+
+
+## The facades' levels of detail made (tools/facade_size_probe.gd): meshes with them, levels, their
+## index bytes, and the triangles were every mesh drawn at its coarsest.
+var facade_lod_stats := {}
+func _note_lods(arrays: Array, lods: Dictionary) -> void:
+	var n := (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if arrays[Mesh.ARRAY_INDEX] != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var wide := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 65535
+	var coarsest := n
+	for size: float in lods:
+		var idx: PackedInt32Array = lods[size]
+		coarsest = mini(coarsest, idx.size())
+		facade_lod_stats["lod_bytes"] = int(facade_lod_stats.get("lod_bytes", 0)) + idx.size() * (4 if wide else 2)
+	facade_lod_stats["levels"] = int(facade_lod_stats.get("levels", 0)) + lods.size()
+	facade_lod_stats["meshes"] = int(facade_lod_stats.get("meshes", 0)) + (1 if not lods.is_empty() else 0)
+	facade_lod_stats["coarsest"] = int(facade_lod_stats.get("coarsest", 0)) + coarsest / 3
+
+
+## A chunk's facade mesh (worker thread): its arrays, indexed (its quads were two triangles of three
+## vertices each, every corner twice over: 13.6 million vertices of facades in Cairo), and its
+## levels of detail ({screen size: indices}, Godot's mesh simplifier, as an imported model's): at
+## the Highest tier the district's windows, frames, reveals, shutters and bays were drawn in full
+## to 700 m, thirty to forty triangles a window where it is less than a pixel. The renderer picks
+## the level by the tier's mesh_lod_threshold (Quality: 1 pixel at the Highest).
+## [arrays, lods]; empty arrays for an empty mesh.
+const FACADE_LOD_FROM := 512
+func _facade_arrays(st: SurfaceTool) -> Array:
+	var arrays := st.commit_to_arrays()
+	# (Nothing in it, e.g. a chunk with no window lit: indexing an empty tool is an error.)
+	if arrays.size() <= Mesh.ARRAY_VERTEX or arrays[Mesh.ARRAY_VERTEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		return [arrays, {}]
+	var indexed := SurfaceTool.new()
+	indexed.create_from_arrays(arrays)
+	indexed.index()
+	arrays = indexed.commit_to_arrays()
+	if arrays.size() <= Mesh.ARRAY_INDEX or arrays[Mesh.ARRAY_INDEX] == null or (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() < FACADE_LOD_FROM * 3:
+		return [arrays, {}]
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# (Faces more than 25 degrees apart keep their own normals: the frames' and reveals' edges
+	# stay sharp.)
+	im.generate_lods(25.0, 60.0, [])
+	var lods := {}
+	for l in im.get_surface_lod_count(0):
+		var idx := im.get_surface_lod_indices(0, l)
+		# (The simplifier can take a small mesh down to nothing: a level must have triangles.)
+		if idx.size() >= 3:
+			lods[im.get_surface_lod_size(0, l)] = idx
+	# (The simplifier may split vertices by their normals: its arrays, which its levels index.)
+	return [im.get_surface_arrays(0), lods]
 
 
 func _process(_dt: float) -> void:
@@ -338,15 +388,21 @@ func _process_timed(_dt: float) -> void:
 	_facade_task = -1
 	for made: Array in _facade_made:
 		for k in made.size():
-			var arrays: Array = made[k]
+			var arrays: Array = made[k][0]
 			# (A chunk with nothing lit gives back empty arrays.)
 			if arrays.size() <= Mesh.ARRAY_VERTEX or not arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 				continue
 			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var lods: Dictionary = made[k][1]
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+			_note_lods(arrays, lods)
 			mesh.surface_set_material(0, _lit_material() if k == 1 else _openings_material())
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
+			# The glass and the lit windows' glow lie flat on the walls, 3 to 5 cm out: their
+			# shadows cannot be seen, and every shadow cascade drew them again.
+			if k >= 1:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			_detail_nodes.append(mi)
 			if detail_distance > 0.0:

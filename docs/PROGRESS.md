@@ -11225,3 +11225,33 @@ walk, a sidestep or a backpedal (listed: 46 and 43 clips).
   were baked and probed, and are a hunched walk with the hips at standing height, 93 cm in the takes, the
   pelvis 0.84 m on the soldier, the knees 43 degrees: not the game's crouch, pelvis 0.42 to 0.49 m, knees
   112 to 129. Taken out again; the crouch keeps Quaternius's crouch walk ahead, the legs turned for the rest.)
+
+## 2026-11-24 — The facades lighter: indexed, levels of detail for the far ones, no shadows from the glass (measured; not pictured)
+
+For the "slow" hint at Highest on his phone. At the Highest tier the district's own buildings are drawn in full to
+700 m: every window's frame, reveals, sill, shutters, the bays and the doors, thirty to forty triangles a window,
+where a window is less than a pixel. `CityMap._facade_arrays` (worker threads):
+- **Indexed**: the facades' quads were two triangles of three vertices each, every corner twice over; now shared
+  (a third fewer vertices).
+- **Levels of detail**: each chunk's facade mesh (over 512 triangles) gets Godot's own simplified levels
+  (ImporterMesh.generate_lods, as an imported model's; faces more than 25 degrees apart keep their own normals),
+  picked by the renderer by the tier's mesh_lod_threshold (1 pixel at the Highest). Empty levels left out.
+- The glass and the lit windows' glow cast no shadows (flat on the walls, 3 to 5 cm out: every shadow cascade drew
+  them again for nothing).
+- Measured (`tools/facade_size_probe.gd`, buffers as the renderer keeps them uncompressed: position 12 B, normal 4,
+  colour 4, UV 8, indices 2 or 4):
+
+  | district | triangles | vertices before → now | buffers before → now (of them levels of detail) | coarsest levels | made in (Mac) |
+  |---|---|---|---|---|---|
+  | Jeddah | 1,338,486 | 4,015,458 → 2,634,984 | 76.6 → 66.3 MB (5.4) | 5 % of the triangles | 2.9 → 3.3 s |
+  | Cairo | 4,527,312 | 13,581,936 → 8,929,379 | 259.1 → 242.5 MB (25.0) | 8 % | 10.9 → 12.7 s |
+  | Damascus | 1,125,558 | 3,376,674 → 2,209,124 | 64.4 → 51.9 MB (2.7) | 9 % | 2.8 → 3.7 s |
+
+  Indexed alone the buffers were 60.9, 217.5 and 49.2 MB; the levels' indices give some of that back for
+  drawing far facades at a twentieth to a tenth of their triangles.
+- Not known yet: whether the phone's renderer (Compatibility, GLES3) picks the levels (Godot's docs say mesh LOD
+  "works with any node that draws 3D meshes" and name no renderer); to be measured on his phone at Highest, with
+  the frame rate before and after.
+- Tests: `test_openings.gd` reads the glass's triangles by their indices now.
+- Evidence: unit `326 tests, 0 failed assertions`; `NORMALS OK` for Jeddah, Cairo and Damascus; city Jeddah `31`,
+  Cairo `30`, Damascus `36`, CP `17` checks, all `0 failed`.

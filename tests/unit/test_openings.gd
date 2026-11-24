@@ -38,16 +38,20 @@ func test_parts_of_the_openings() -> void:
 				if not is_glass_mesh:
 					bad_glass += 1
 				else:
-					var uv := uvs as PackedVector2Array
-					var u: float = uv[k].x
-					# (A pane's near corners carry its number, its far ones the number plus one: a
-					# triangle's least is the number.)
-					if k % 3 == 0:
-						numbers[floori(minf(minf(uv[k].x, uv[k + 1].x), uv[k + 2].x))] = true
+					var u: float = (uvs as PackedVector2Array)[k].x
 					if u < 0.0 or u > 16.0:
 						bad_glass += 1
 			elif is_glass_mesh:
 				stray_uv += 1
+		# (A pane's near corners carry its number, its far ones the number plus one: a triangle's
+		# least is the number. The facades are indexed: triangles by their indices.)
+		if is_glass_mesh:
+			var uv := uvs as PackedVector2Array
+			var idx: Variant = a[Mesh.ARRAY_INDEX]
+			var corners: PackedInt32Array = idx if idx != null else PackedInt32Array(range(uv.size()))
+			for t in range(0, corners.size() - 2, 3):
+				if cols[corners[t]].a < 0.37:
+					numbers[floori(minf(minf(uv[corners[t]].x, uv[corners[t + 1]].x), uv[corners[t + 2]].x))] = true
 	check(parts["wood"] > 1000 and parts["paint"] > 1000 and parts["glass"] > 1000,
 		"Jeddah's openings in parts: wood, its painted rawasheen and shutters, glass (%s)" % [parts])
 	check(glass_meshes > 0 and bad_glass == 0 and stray_uv == 0, "all the glass on meshes of its own with UVs, nothing else on them (%d off)" % [bad_glass + stray_uv])
