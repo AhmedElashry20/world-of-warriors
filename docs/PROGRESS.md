@@ -11137,3 +11137,31 @@ package and settings, his game untouched; the pictures in `docs/shots/phone/jedd
   boxed windows; the people, cars and props are few and simple next to GTA 6's; the lighting has no bounce or
   reflections but the sky's. The leap he wants is art (scanned and modelled buildings, streets, people) and the
   Unreal Engine 5 client's light, not more of this renderer's tricks.
+
+## 2026-11-24 — Windows, doors and wooden bays: real wood, worn paint, glass with rooms and curtains (pictured on his phone)
+
+The owner: "كمل تطوير لين توصلها للاحتراف". From the pictures of Jeddah on his phone at Highest (his setting):
+the walls read well; the windows, doors, shutters and rawasheen were all one flat brown, the glass black.
+- `scenes/maps/openings.gdshader` in place of the openings' flat material. Each part is marked by its vertex
+  colour's alpha (`CityMap.PART_*`; the colour stays its stain or paint): **wood** (frames, mullions, doors,
+  Najdi beams, Cairo's mashrabiyas, brown shutters and rawasheen) with the grain of Poly Haven's Old Planks 02 laid
+  in world space, the grain measured against the planks' own mean (their smallest mipmap: against a fixed mean
+  the phone, reading the texture in another colour space, made it bright orange), dulled and greyed as old wood;
+  **painted wood** (green, teal, blue rawasheen and shutters, the Maghreb's doors and frames) worn through in
+  patches to grey wood; **glass**: smooth (the sky in it), the room behind darker low down, and in ten windows of
+  sixteen a curtain drawn to one side, its folds, cream, maroon, olive or grey-blue; anything else as it was
+  (AC units, balconies, ledges, signs). Wet in the rain (darker, glossier).
+- The glass on meshes of its own (one more per chunk), with UVs whose whole part is the window's number (0..15)
+  and fraction the place across it; the rest of the facades without UVs. Measured: the facades are 4 million
+  vertices in Jeddah, 13.5 million in Cairo, so UVs on all of them would have been some 100 MB more on a phone;
+  the glass is 103 thousand and 239 thousand. (The window's number first rode in its colour's low bits, read
+  right on the Mac and wrong on the phone: no curtain showed there.)
+- Pictured on his phone (Highest): `docs/shots/jeddah_phone_openings_nov24.png` (left before, right after): the
+  door, its frame and shutters planked and weathered, a curtain behind a window, the rawasheen worn wood.
+- Found: the facades' size (above) is the next thing for the phones' frame rate and memory: unindexed triangles
+  (three vertices each), Najdi beams and bays as boxes; to be cut down with the frame rate measured on his phone.
+- Tests: unit `test_openings.gd` (Jeddah's openings in parts: wood, painted, glass; all the glass on meshes of
+  its own with UVs and nothing else on them; its windows numbered 0..15).
+- Evidence: unit `323 tests, 0 failed assertions`; city Jeddah `31`, Cairo `30`, Damascus `36`, CP `17` checks,
+  all `0 failed`; `NORMALS OK` for the three; the shader compiles headless. His game updated on his phone (11:48,
+  his settings the same, md5 checked) and opened.

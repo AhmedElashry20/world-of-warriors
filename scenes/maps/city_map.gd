@@ -168,7 +168,7 @@ var _boxes: Array = []
 ## Grid cells (Vector2i) -> the _boxes entries touching them (see _near).
 var _grid := {}
 const GRID := 20.0
-var _openings: StandardMaterial3D
+var _openings: ShaderMaterial
 ## The vertex colour of plain faces now being built (each building's tint; white otherwise).
 var _tint := Color.WHITE
 var _lit_windows: ShaderMaterial
@@ -311,13 +311,18 @@ func _facades_for(i: int) -> void:
 	sw.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lit := SurfaceTool.new()
 	lit.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# The glass on a mesh of its own, with UVs across each pane (the shader's curtain): the rest has
+	# none (a mesh's vertices have them all or none; on all of a district's facades they were 100 MB
+	# more of vertices in Cairo).
+	var glass := SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any_lit := false
 	for job: Array in _facade_jobs[_facade_keys[i]]:
 		if job[7]:
-			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit)
+			_facade(sw, job[0], job[1], job[2], job[3], job[4], job[5], job[6], lit, glass)
 		if not (job[8] as Array).is_empty():
 			_tower_slots(sw, job[8])
-	_facade_made[i] = [sw.commit_to_arrays(), lit.commit_to_arrays()]
+	_facade_made[i] = [sw.commit_to_arrays(), lit.commit_to_arrays(), glass.commit_to_arrays()]
 
 
 func _process(_dt: float) -> void:
@@ -332,14 +337,14 @@ func _process_timed(_dt: float) -> void:
 	WorkerThreadPool.wait_for_group_task_completion(_facade_task)
 	_facade_task = -1
 	for made: Array in _facade_made:
-		for k in 2:
+		for k in made.size():
 			var arrays: Array = made[k]
 			# (A chunk with nothing lit gives back empty arrays.)
 			if arrays.size() <= Mesh.ARRAY_VERTEX or not arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 				continue
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(0, _openings_material() if k == 0 else _lit_material())
+			mesh.surface_set_material(0, _lit_material() if k == 1 else _openings_material())
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
 			add_child(mi)
@@ -2824,7 +2829,7 @@ const BAY_STYLES := ["cairene", "damascene", "baghdadi"]
 ## The old cities: paved lanes, asphalt only on the main roads, no pavements on the lanes.
 const OLD_STYLES := ["najdi", "cairene", "damascene", "gulf", "hijazi", "baghdadi", "maghrebi"]
 ## Baghdad's shanasheel: dark varnished wood, or painted turquoise or blue.
-const SHANASHEEL_COLOURS := [Color(0.28, 0.18, 0.1), Color(0.24, 0.16, 0.1), Color(0.14, 0.36, 0.38), Color(0.18, 0.26, 0.42)]
+const SHANASHEEL_COLOURS := [Color(0.28, 0.18, 0.1, PART_WOOD), Color(0.24, 0.16, 0.1, PART_WOOD), Color(0.14, 0.36, 0.38, PART_PAINT), Color(0.18, 0.26, 0.42, PART_PAINT)]
 
 
 ## Windows with a light behind them: dark glass by day, a warm glow when set_night is on.
@@ -2879,19 +2884,42 @@ func set_night(on: bool) -> void:
 		pool.visible = on
 
 
-func _openings_material() -> StandardMaterial3D:
+## The parts of the openings by their vertex colour's alpha (openings.gdshader): wood (its grain),
+## painted wood (worn through to the wood), glass (the sky in it, a room and a curtain behind it),
+## and anything else (alpha 1) as it was.
+const PART_WOOD := 0.75
+const PART_PAINT := 0.5
+const PART_GLASS := 0.25
+
+
+## A window's glass colour (the glass part's alpha) and its own number (0..15, from `wh`), which the
+## shader reads from its UV's whole part (_opening's `uv_shift`) to give it its own curtain.
+static func _glass_of(glass: Color) -> Color:
+	return Color(glass.r, glass.g, glass.b, PART_GLASS)
+
+
+static func _window_number(wh: int) -> float:
+	return float(posmod(wh / 5, 16))
+
+
+func _openings_material() -> ShaderMaterial:
 	if _openings == null:
-		_openings = StandardMaterial3D.new()
-		_openings.vertex_color_use_as_albedo = true
-		_openings.roughness = 0.35
-		_openings.metallic_specular = 0.7
+		_openings = ShaderMaterial.new()
+		_openings.shader = load("res://scenes/maps/openings.gdshader")
+		for map: String in ["diff", "rough"]:
+			var path := MobileRes.pick(MapKit.TEXTURES % ["old_planks_02", "old_planks_02", map, "2k"])
+			if ResourceLoader.exists(path):
+				_openings.set_shader_parameter("wood_tex" if map == "diff" else "wood_rough", load(path))
+		_openings.set_shader_parameter("noise_tex", MapKit.wear_noise())
 	return _openings
 
 
 ## Dark openings a hand's width in front of the walls: a window per floor every few metres along
 ## each wall long enough, none on walls against a neighbour (they cannot be seen), and a door
 ## on the longest wall. Vertex colours: window glass and shutters, door wood.
-func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false, door := -1, lit: SurfaceTool = null) -> void:
+func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, kind: String, open_door := false, open_upper := false, door := -1, lit: SurfaceTool = null, glass_st: SurfaceTool = null) -> void:
+	if glass_st == null:
+		glass_st = st
 	var w: Array = WINDOWS.get(String(data.get("style", "najdi")), WINDOWS["najdi"])
 	var floors := clampi(levels, 1, 40)
 	var floor_h := h / floors if kind != "mosque" else h
@@ -2939,7 +2967,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 		# Modern blocks of three floors or more: shops on the ground floor (see _shopfront).
 		var shops := style == "gulf_modern" and floors >= 3 and kind != "mosque" and floor_h > 3.2
 		if shops:
-			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door)
+			_shopfront(st, a, dir, out, edge, floor_h, i == longest and not open_door, glass_st)
 		for f in floors:
 			if shops and f == 0:
 				continue
@@ -2987,7 +3015,7 @@ func _facade(st: SurfaceTool, poly: PackedVector2Array, h: float, levels: int, k
 				if lit_here and lit:
 					_opening(lit, wp, dir, out, float(w[0]), y0, float(w[1]), lit_glass, true)
 				else:
-					_opening(st, wp, dir, out, float(w[0]), y0, float(w[1]), glass)
+					_opening(glass_st, wp, dir, out, float(w[0]), y0, float(w[1]), _glass_of(glass), glass_st != st, _window_number(wh))
 				_window_frame(st, wp, dir, out, float(w[0]), y0, float(w[1]), style)
 				_window_dress(st, wp, dir, out, float(w[0]), y0, float(w[1]), style, wh, lit_here and lit != null)
 				# Balconies: a slab out under the window with a low wall round it, on upper floors of
@@ -3028,7 +3056,9 @@ const SHOP_BAY := 4.2
 const SHOP_GLASS := Color(0.12, 0.17, 0.2)
 const SHOP_COLOURS := [Color(0.62, 0.12, 0.1), Color(0.1, 0.32, 0.55), Color(0.12, 0.42, 0.24), Color(0.85, 0.62, 0.12),
 	Color(0.92, 0.9, 0.86), Color(0.3, 0.16, 0.42), Color(0.08, 0.08, 0.09)]
-func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float, with_door: bool) -> void:
+func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, floor_h: float, with_door: bool, glass_st: SurfaceTool = null) -> void:
+	if glass_st == null:
+		glass_st = st
 	var bays := maxi(1, floori((edge - 0.6) / SHOP_BAY))
 	var glass_top := minf(2.9, floor_h - 0.75)
 	for k in bays:
@@ -3037,8 +3067,8 @@ func _shopfront(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: f
 			continue
 		var at := a + dir * t
 		var width := edge / bays - 0.35
-		_opening(st, at, dir, out, width, 0.12, glass_top - 0.12, SHOP_GLASS)
 		var hb := posmod(hash(Vector2i(roundi(at.x * 3.0), roundi(at.y * 3.0))), SHOP_COLOURS.size())
+		_opening(glass_st, at, dir, out, width, 0.12, glass_top - 0.12, _glass_of(SHOP_GLASS), glass_st != st, _window_number(hb * 37 + 11))
 		_opening(st, at, dir, out, width, glass_top + 0.18, 0.6, SHOP_COLOURS[hb])
 
 
@@ -3156,7 +3186,7 @@ func _ac_unit(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y: float
 ## plain; old Riyadh's houses have both).
 const NAJDI_BEAM_GAP := 1.2
 const NAJDI_SPOUT_GAP := 5.0
-const NAJDI_WOOD := Color(0.38, 0.27, 0.17)
+const NAJDI_WOOD := Color(0.38, 0.27, 0.17, PART_WOOD)
 func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: float, h: float, floors: int, floor_h: float, kind: String) -> void:
 	if kind in ["mosque", "roof"] or h < 2.8:
 		return
@@ -3177,7 +3207,7 @@ func _najdi_wood(st: SurfaceTool, a: Vector2, dir: Vector2, out: Vector2, edge: 
 		var c := a + dir * ((k + 0.5) / spouts * edge)
 		if beside_height(c, out) > h - 0.65:
 			continue
-		_obox(st, Vector3(c.x, h - 0.55, c.y) + o3 * 0.38, d3, o3, Vector3(0.08, 0.07, 0.38), NAJDI_WOOD * 1.25)
+		_obox(st, Vector3(c.x, h - 0.55, c.y) + o3 * 0.38, d3, o3, Vector3(0.08, 0.07, 0.38), Color(NAJDI_WOOD.r * 1.25, NAJDI_WOOD.g * 1.25, NAJDI_WOOD.b * 1.25, NAJDI_WOOD.a))
 
 
 ## A box `half` in size (along the wall, up, out from it) centred at `c`, standing out of a wall:
@@ -3798,12 +3828,12 @@ func _wind_tower(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVector2
 ## A mashrabiya: a closed wooden bay `height` tall standing 0.45 m out from the wall, its face a
 ## dark lattice (a darker panel inside a wooden frame).
 ## Jeddah's rawasheen colours: dark wood, green, teal, blue.
-const ROSHAN_COLOURS := [Color(0.36, 0.24, 0.14), Color(0.2, 0.33, 0.24), Color(0.16, 0.36, 0.38), Color(0.2, 0.28, 0.42)]
+const ROSHAN_COLOURS := [Color(0.36, 0.24, 0.14, PART_WOOD), Color(0.2, 0.33, 0.24, PART_PAINT), Color(0.16, 0.36, 0.38, PART_PAINT), Color(0.2, 0.28, 0.42, PART_PAINT)]
 var bays: Array = []
 var _bays_lock := Mutex.new()
 
 
-func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float, wood := Color(0.36, 0.24, 0.14), width := 1.5) -> void:
+func _mashrabiya(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, y0: float, height: float, wood := Color(0.36, 0.24, 0.14, PART_WOOD), width := 1.5) -> void:
 	var depth := 0.45
 	# (Where the bays are, for the pictures: the facades are drawn on worker threads.)
 	_bays_lock.lock()
@@ -4067,8 +4097,8 @@ func _door_leaf(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2) -> vo
 
 
 ## Wood for doors: the leaves and frames (old towns' doors are dark, weathered timber).
-const DOOR_WOOD := Color(0.36, 0.24, 0.13)
-const DOOR_FRAME := Color(0.27, 0.18, 0.1)
+const DOOR_WOOD := Color(0.36, 0.24, 0.13, PART_WOOD)
+const DOOR_FRAME := Color(0.27, 0.18, 0.1, PART_WOOD)
 
 
 ## A doorway's wooden frame: jambs and a head standing DOOR_DEPTH out with their inside faces, and
@@ -4156,9 +4186,9 @@ const WINDOW_DEPTH := 0.16
 ## turquoise).
 const SHUTTER_STYLES := ["najdi", "hijazi", "damascene", "cairene", "gulf", "baghdadi", "maghrebi"]
 const SHUTTER_SHARE := 2
-const SHUTTER_COLOURS := [Color(0.36, 0.25, 0.15), Color(0.3, 0.21, 0.13), Color(0.18, 0.3, 0.22), Color(0.17, 0.36, 0.38)]
+const SHUTTER_COLOURS := [Color(0.36, 0.25, 0.15, PART_WOOD), Color(0.3, 0.21, 0.13, PART_WOOD), Color(0.18, 0.3, 0.22, PART_PAINT), Color(0.17, 0.36, 0.38, PART_PAINT)]
 ## Tripoli's old city: doors and shutters painted green or blue against the whitewash.
-const MAGHREBI_SHUTTERS := [Color(0.12, 0.34, 0.22), Color(0.15, 0.3, 0.52), Color(0.14, 0.4, 0.42), Color(0.1, 0.27, 0.18)]
+const MAGHREBI_SHUTTERS := [Color(0.12, 0.34, 0.22, PART_PAINT), Color(0.15, 0.3, 0.52, PART_PAINT), Color(0.14, 0.4, 0.42, PART_PAINT), Color(0.1, 0.27, 0.18, PART_PAINT)]
 
 
 ## What is in a window: shut wooden shutters on SHUTTER_SHARE of three in the old styles (not a lit
@@ -4180,11 +4210,11 @@ func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 				_opening_at(st, c + dir * x * leaf + out * 0.005, dir, out, 0.015, y0 + 0.02, height - 0.04, paint.darkened(0.35))
 			_opening_at(st, c + out * 0.006, dir, out, leaf - 0.06, y0 + height * 0.5 - 0.03, 0.06, paint.darkened(0.15))
 		return
-	var bar := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.3, 0.2, 0.12)
+	var bar := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.3, 0.2, 0.12, PART_WOOD)
 	_opening_at(st, face, dir, out, 0.04, y0, height, bar)
 	_opening_at(st, face, dir, out, width, y0 + height * 0.62, 0.04, bar)
 func _window_frame(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, style: String) -> void:
-	var col := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.32, 0.21, 0.12)
+	var col := Color(0.62, 0.64, 0.66) if style == "gulf_modern" else Color(0.32, 0.21, 0.12, PART_WOOD)
 	# The inside of the surround a little darker than its face (in its own shade).
 	var reveal := col.darkened(0.25)
 	var f := 0.09
@@ -4240,7 +4270,7 @@ func _face(st: SurfaceTool, centre: Vector3, n: Vector3, u: Vector3, half_r: flo
 
 
 ## An upright rectangle facing `out`, centred at `c` (already set out from the wall).
-func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false) -> void:
+func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false, uv_shift := 0.0) -> void:
 	# Seen from (dir.y, -dir.x); with `dir` the other way round from `out` it is taken from the
 	# other end (the great mosques' arch over the transept was seen only from inside it).
 	if dir.y * out.x - dir.x * out.y < 0.0:
@@ -4257,13 +4287,13 @@ func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width:
 		st.set_color(col)
 		st.set_normal(n3)
 		if with_uv:
-			st.set_uv(uvs[k])
+			st.set_uv(uvs[k] + Vector2(uv_shift, 0.0))
 		st.add_vertex(vs[k])
 
 
 ## One opening: a rectangle `width` x `height` from `y0` up, centred at `at` on the wall.
-func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false) -> void:
-	_opening_at(st, at + out * 0.03, dir, out, width, y0, height, col, with_uv)
+func _opening(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, col: Color, with_uv := false, uv_shift := 0.0) -> void:
+	_opening_at(st, at + out * 0.03, dir, out, width, y0, height, col, with_uv, uv_shift)
 
 
 # --- Walls, streets, water ------------------------------------------------------
