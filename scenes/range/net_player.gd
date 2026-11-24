@@ -316,6 +316,14 @@ var _shadow_only := false
 const TURN_FEET_AT := 0.85
 var _leg_yaw := 0.0
 var _feet_turning := true
+## Stepping round (still, the legs following the chest): the feet stepped nowhere, the legs turned
+## on the spot over planted feet, as if on a turntable. With the tactical clips, the sidestep of the
+## way they turn plays for as long as they turn, at the pace the feet go round the body at
+## TURN_STEP_REACH m from its middle (at most TURN_STEP_MOST m/s); its way (+ left).
+const TURN_STEP_REACH := 0.15
+const TURN_STEP_MOST := 1.0
+var _turn_step := 0.0
+var _turn_way := 0.0
 var _land := 0.0
 var _land_vel := 0.0
 var _was_grounded := true
@@ -1084,16 +1092,23 @@ func _process_timed(dt: float) -> void:
 		var st := _soldier.legs_for(off, _speed) if _soldier else StrafeLegs.legs(off)
 		leg_turn = float(st["turn"])
 		_backward = bool(st["backward"])
+	var leg_was := _leg_yaw
 	if _feet_turning:
 		_leg_yaw = lerp_angle(_leg_yaw, _yaw_seen + leg_turn, 1.0 - exp(-(9.0 if still else 10.0) * dt))
 		if still and absf(wrapf(_yaw_seen - _leg_yaw, -PI, PI)) < 0.06:
 			_feet_turning = false
+	var turning := wrapf(_leg_yaw - leg_was, -PI, PI) / maxf(dt, 0.001) if still else 0.0
+	_turn_step = lerpf(_turn_step, minf(absf(turning) * TURN_STEP_REACH, TURN_STEP_MOST), 1.0 - exp(-12.0 * dt))
+	if absf(turning) > 0.2:
+		_turn_way = signf(turning) * PI * 0.5
 	if _soldier:
 		_soldier.twist = wrapf(_yaw_seen - _leg_yaw, -PI, PI)
 		# Which way the body goes off the way its legs now face, for the clip of that way (kept as
 		# it was while it stops: the walk ends in the way it went).
 		if _move_seen.length() > 0.4 and lie < 0.1 and not riding:
 			_soldier.move_off = leg_off(_leg_yaw, _move_seen)
+		elif _turn_step > 0.05 and _soldier._tactical:
+			_soldier.move_off = _turn_way
 		_soldier.side_bend = _lean_seen * LEAN_BEND * (1.0 - lie)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
@@ -1218,7 +1233,9 @@ func _process_timed(dt: float) -> void:
 			_soldier.flinch = Vector2.ZERO
 		# A pump gun: the pump racked after each shot (SoldierModel.pump_stroke over the time between shots).
 		_soldier.pump = SoldierModel.pump_stroke(float(Time.get_ticks_msec() - shot_at) / 1000.0 / maxf(weapon.data.fire_interval(), 0.05)) if weapon.data.pellets > 1 else 0.0
-		_soldier.animate(_speed * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
+		# (Stepping round on the spot: the sidestep at the pace the feet go round.)
+		var step_pace := _turn_step if _soldier._tactical and _speed < 0.4 and lie < 0.1 and crouch < 0.5 else 0.0
+		_soldier.animate(maxf(_speed, step_pace) * (1.0 - _air), crouch, pitch, 1.48 * lie, _raised)
 		# Injured (seen by everyone: health rides in the snapshot): the body dips and leans on the
 		# hurt leg's step, a step about every LIMP_STRIDE metres.
 		if limping() and not riding and lie < 0.1 and _speed > 0.3:

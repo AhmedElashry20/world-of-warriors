@@ -11272,3 +11272,14 @@ follows him; about 12 frames a second at half the screen's size for a film, and 
   pace times 1.6 is 1.8 m/s: past it a backpedal would be a scramble); run 3.34, sprint 4.72. With `,old`:
   walking back the walk reversed, sidestepping the legs turned 74 degrees.
 - Unit `326 tests, 0 failed assertions`.
+
+## 2026-11-24 — Turning on the spot with steps (not pictured)
+
+Standing, a soldier who turns first twists his chest; past 0.85 radians his legs come round after it
+(NetPlayer, TurnTwist). They came round with the feet planted, as on a turntable. Now, with the tactical clips,
+the sidestep of the way he turns plays for as long as the legs turn, at the pace the feet go round the body
+(0.15 m from its middle, at most 1 m/s), so he steps round. Run in the game headless (`tools/move_showcase.gd`,
+its "turn" step: a quarter turn standing): the gait went to the walk's level during the turn (at most 1.00) and
+back to the stance, the legs ending 3 degrees off the facing. Also: the film's sidesteps go right first, down
+the open street (left first, the soldier sometimes walked into what was behind him: 0.04 m/s).
+- Evidence: unit `326 tests, 0 failed assertions`; net `103`, movement `62`, match `36` checks, all `0 failed`.
