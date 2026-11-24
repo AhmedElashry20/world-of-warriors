@@ -11221,5 +11221,7 @@ walk, a sidestep or a backpedal (listed: 46 and 43 clips).
   before).
 - Not pictured: his phone is not connected (adb lists only an emulator on the Mac, not his phone; no windowed runs here). To picture next: a soldier
   stepping sideways and back in third person, and the ready stance, before/after (`tactical_on`).
-- Next: the crouched walk each way (its clips are baked: crouch_walk, _back, _left, _right, crouch_idle);
-  pictures from the phone.
+- Next: pictures from the phone. (The crouched walk each way: 100STYLE's Crouched and OnToesCrouched takes
+  were baked and probed, and are a hunched walk with the hips at standing height, 93 cm in the takes, the
+  pelvis 0.84 m on the soldier, the knees 43 degrees: not the game's crouch, pelvis 0.42 to 0.49 m, knees
+  112 to 129. Taken out again; the crouch keeps Quaternius's crouch walk ahead, the legs turned for the rest.)

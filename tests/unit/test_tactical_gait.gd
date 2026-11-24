@@ -48,13 +48,13 @@ func test_ways_in_the_blend() -> void:
 
 
 func test_legs_turn_only_past_the_clips_pace() -> void:
+	# (The soldier's state as _ready sets it up for an armed man with the clips: the runner's tree is
+	# not running, and a body built outside it cannot hold its rifle.)
 	var s := SoldierModel.new()
-	root_add(s)
-	# (The runner's tree may not be running yet: then added nodes are not readied.)
-	if not s.is_node_ready():
-		s._ready()
-	check(s._tactical, "an armed man has the tactical clips")
-	check(s._gait.size() == 4 and s._gait[0] < s._gait[1] and s._gait[1] < s._gait[2], "walk, jog, run, sprint in order (%s)" % [s._gait])
+	s._tactical = true
+	s._dir_speeds = SoldierModel.tactical_speeds(SoldierModel._load_library(false))
+	s._gait = [s._dir_speeds[0][0], s._dir_speeds[1][0], SoldierModel.SOLDIER_FEET[1], SoldierModel.SOLDIER_FEET[2]]
+	check(s._gait[0] < s._gait[1] and s._gait[1] < s._gait[2], "walk, jog, run, sprint in order (%s)" % [s._gait])
 	var ahead := s.legs_for(0.0, 1.6)
 	check(absf(float(ahead["turn"])) < 0.001 and not ahead["backward"], "walking ahead: the legs straight")
 	var back := s.legs_for(PI, 1.6)
@@ -65,12 +65,14 @@ func test_legs_turn_only_past_the_clips_pace() -> void:
 	check(float(fast_side["turn"]) > 0.5, "aimed and moving fast sideways: the legs turn that way (%.2f)" % float(fast_side["turn"]))
 	var run_back := s.legs_for(PI, 3.8)
 	check(run_back["backward"], "running backwards: past the jog, the run played backwards as before")
-	s.animate(0.8, 1.0, 0.0)
+	s._raised_seen = 1.0
+	check(s._gait_level(2.66, s._gait).x == 2.0, "aiming and moving at 2.66 m/s: the tactical jog (%s)" % [s._gait_level(2.66, s._gait)])
+	s._raised_seen = 0.0
+	check(s._gait_level(2.66, s._gait).x == 3.0, "not aiming at that pace: the run")
+	s._crouch_seen = 1.0
 	var crouched_side := s.legs_for(PI * 0.5, 0.8)
 	check(absf(float(crouched_side["turn"]) - float(StrafeLegs.legs(PI * 0.5)["turn"])) < 0.001,
 		"crouched, stepping aside: the legs turned as before (the crouch walk goes ahead only)")
 	s.free()
 
 
-func root_add(n: Node) -> void:
-	(Engine.get_main_loop() as SceneTree).root.add_child(n)

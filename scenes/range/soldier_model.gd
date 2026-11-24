@@ -26,7 +26,7 @@ const CLIPS := "res://assets/characters/animations/%s.fbx"
 const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res",
 	"drive": "res://assets/characters/animations/ual/drive.res", "sit": "res://assets/characters/animations/ual/sit_idle.res",
 	"slide": "res://assets/characters/animations/ual/slide.res"}
-## The armed soldier's tactical clips (100STYLE's Swat and Crouched takes, Ian Mason, CC BY 4.0, cut and
+## The armed soldier's tactical clips (100STYLE's Swat takes, Ian Mason, CC BY 4.0, cut and
 ## baked by tools/animation/style100.sh): library name -> file. A ready stance; a walk and a jog
 ## each ahead, back and to both sides (one gait cycle each, a set's clips as long as each other and
 ## starting on the same foot, so blended for a diagonal they step together). Each clip's "feet"
@@ -37,7 +37,7 @@ const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk
 const TACTICAL := {"tac_idle": "swat_idle", "tac_walk": "swat_walk", "tac_walk_back": "swat_walk_back",
 	"tac_walk_left": "swat_walk_left", "tac_walk_right": "swat_walk_right", "tac_jog": "swat_run",
 	"tac_jog_back": "swat_run_back", "tac_jog_left": "swat_run_left", "tac_jog_right": "swat_run_right"}
-## (The crouched walks each way, crouch_idle and crouch_walk*, are baked too, for the crouch next.)
+## (100STYLE's crouched takes are a hunched walk at standing height, not the game's crouch: not used.)
 const TACTICAL_DIR := "res://assets/characters/animations/style100/%s.res"
 ## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
 ## crowd does not move in step.
@@ -1481,23 +1481,19 @@ func _build_tactical_move(move: AnimationNodeBlendSpace1D) -> void:
 	move.add_blend_point(ready, 0.0, -1, &"idle")
 	_upper_idle = _upper_of("soldier/tac_idle")
 	_upper_ways.clear()
-	_dir_speeds.clear()
+	_dir_speeds = tactical_speeds(_player.get_animation_library("soldier"))
 	for li in TACTICAL_LEVELS.size():
 		var level: String = TACTICAL_LEVELS[li]
 		var d2 := AnimationNodeBlendSpace2D.new()
 		d2.sync = true
 		d2.min_space = Vector2(-1.0, -1.0)
 		d2.max_space = Vector2(1.0, 1.0)
-		var speeds := []
 		var uppers := []
 		for k in DIRECTIONS.size():
 			var a := AnimationNodeAnimation.new()
 			a.animation = "soldier/" + level + DIRECTIONS[k]
 			d2.add_blend_point(a, DIRECTION_AT[k], -1, StringName(["ahead", "back", "left", "right"][k]))
-			var feet: Vector2 = _player.get_animation(a.animation).get_meta("feet", Vector2.ZERO)
-			speeds.append(maxf(feet.length(), 0.2))
 			uppers.append(_upper_of(a.animation))
-		_dir_speeds.append(speeds)
 		_upper_ways.append(uppers)
 		move.add_blend_point(d2, float(li + 1), -1, StringName(level))
 	for i in 2:
@@ -1506,6 +1502,19 @@ func _build_tactical_move(move: AnimationNodeBlendSpace1D) -> void:
 		move.add_blend_point(a, 3.0 + i, -1, StringName(["run", "sprint"][i]))
 	move.min_space = -1.0
 	move.max_space = 4.0
+
+
+## The tactical walk's and jog's ground speeds (m/s) each way [ahead, back, left, right], from
+## their clips' "feet" meta in `lib`.
+static func tactical_speeds(lib: AnimationLibrary) -> Array:
+	var out := []
+	for level: String in TACTICAL_LEVELS:
+		var speeds := []
+		for d: String in DIRECTIONS:
+			var feet: Vector2 = lib.get_animation(level + d).get_meta("feet", Vector2.ZERO) if lib.has_animation(level + d) else Vector2.ZERO
+			speeds.append(maxf(feet.length(), 0.2))
+		out.append(speeds)
+	return out
 
 
 func _upper_of(clip: String) -> Vector3:
