@@ -11101,3 +11101,39 @@ are. Here, the look of its wet city at night, by the means a phone has:
 - Found on the way: `data/voice/*.json` was not in the presets' include filter (non-resource files are only
   exported when listed), so `VoiceLines` would have had no speakers on a phone: added to every preset in this
   Mac's `export_presets.cfg` (not in git: it is ignored), and the list written in docs/BUILD_STORES.md.
+
+## 2026-11-24 — "The game's level is still 5%": pictures from his phone, real barriers, no more arriving at a wall
+
+The owner, after opening it on his phone: "مستوى العبه لسه ٥٪ وده اقل من الطبيعي". No screen of the game shows
+a percentage (the loading screens' bars have none), so taken as his judgement of how far it is. With the phone
+connected, pictures of what he sees instead of guesses (`tools/phone_shots.sh`'s app, "WoW Shots": its own
+package and settings, his game untouched; the pictures in `docs/shots/phone/jeddah_nov24*`, not in git).
+- First run: the install failed (two adb servers: "could not install *smartsocket* listener"), so the phone ran
+  the shots app of Nov 16, set to Baghdad: those pictures are kept as `baghdad_build_nov16`. Each install is now
+  checked by its `lastUpdateTime`. The shots app's start is `GodotAppLauncher` (Godot 4.7's template: `GodotApp`
+  is not exported and the shell may not start it).
+- Jeddah (Al-Balad) on his phone, today's build: loads and is shot in 65 to 80 s (no hang at loading). What looked
+  most primitive: a life began facing a wall a metre off (the first thing seen); the cordons across the streets
+  were 16-triangle blocks with painted bands; at Highest the game tells him it is slow.
+- **Real barriers:** `tools/models/lite_mesh.gd` makes a light copy of a Poly Haven scan with Godot's own
+  simplifier (the one behind its import LODs), its unused vertices dropped, LODs made again under it, the scan's
+  own textures by their paths: Concrete Road Barrier 02, 23822 -> 1488 triangles; Concrete Road Barrier, 60928 ->
+  952. The cordons (`_barriers`) and the squares' cover groups (`jersey`) are the scanned barrier now, laid by
+  hand (each a little turned and off the line by its place); its shadow from Medium up.
+- **Arriving facing the street:** `Range.open_facing`: after a spawn the view turns towards the map's middle in a
+  team match (as before), and in any match in a city away from anything solid within 12 m in front: the open way
+  nearest to it of 16 round about (the shooting range keeps its own: its targets stand close in front on purpose).
+  `tools/city_showcase.gd` arrives as a player does (the game's own facing).
+- Pictured on his phone (Low, as the shots app had dropped itself to): `docs/shots/jeddah_phone_before_after_nov24.png`
+  (left before, right after): arriving at a wall -> down the street with its roshans; the painted blocks -> the
+  scanned barriers. At Highest (his setting) the barriers' shadows show, and the game's own "slow" hint.
+- Tests: unit `test_scanned_props.gd` (the light copies: at most 1500 triangles and under a fifteenth of the
+  scan, as big, the scan's textures; Riyadh's cordon is scanned barriers, every street out of the area closed);
+  CP: arrived, the view looks down an open way (18 m clear in Riyadh).
+- Evidence: unit `322 tests, 0 failed assertions`; CP `17`, story `24`, NET `103`, operation `61`, match `36`, city
+  Riyadh `40`, Jeddah `31` checks, all `0 failed`. His game updated on his phone (installed 10:27, his settings
+  file the same before and after, md5 checked) and opened.
+- Not done, and the honest size of "5%": the buildings are still extruded footprints with textured walls and
+  boxed windows; the people, cars and props are few and simple next to GTA 6's; the lighting has no bounce or
+  reflections but the sky's. The leap he wants is art (scanned and modelled buildings, streets, people) and the
+  Unreal Engine 5 client's light, not more of this renderer's tricks.

@@ -33,7 +33,8 @@ func _run() -> void:
 	while (city.facades_pending or r.get("local_player") == null) and waited < 90.0:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
-	var bot := {"yaw": 0.0, "pitch": 0.0}
+	# (Arriving as a player does: the way the game turned the view on spawning, Range.open_facing.)
+	var bot := {"yaw": float(r.get("_look_yaw")), "pitch": 0.0}
 	r.input_source = func() -> NetInput:
 		var f := NetInput.new()
 		f.yaw = bot["yaw"]

@@ -1,0 +1,43 @@
+extends TestCase
+## Scanned props light enough for the phones (tools/models/lite_mesh.gd; the owner, Nov 24, on his
+## phone: "the game's level is still 5%"): the street's concrete barriers are Poly Haven's scan, not
+## a 16-triangle block.
+
+
+func _tris(m: Mesh) -> int:
+	var a := m.surface_get_arrays(0)
+	return (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+
+
+func test_light_copies() -> void:
+	for model: String in ["concrete_road_barrier_02", "concrete_road_barrier"]:
+		var path := "res://assets/models/%s/%s_lite.res" % [model, model]
+		var lite: ArrayMesh = load(path)
+		var full := MapKit.mesh(model)
+		check(lite != null and full != null, "%s: its light copy is there" % model)
+		if lite == null or full == null:
+			continue
+		var mat := lite.surface_get_material(0) as BaseMaterial3D
+		check(_tris(lite) <= 1500 and _tris(lite) * 15 < _tris(full), "%s: %d triangles of its %d" % [model, _tris(lite), _tris(full)])
+		check(lite.get_aabb().size.distance_to(full.get_aabb().size) < 0.03, "as big as the scan (%s / %s)" % [lite.get_aabb().size, full.get_aabb().size])
+		check(mat != null and mat.albedo_texture != null and mat.albedo_texture.resource_path.begins_with("res://assets/models/%s/textures/" % model)
+			and mat.normal_texture != null, "with the scan's own textures, by their paths")
+
+
+func test_the_cordon_is_scanned_barriers() -> void:
+	var c := CityMap.new()
+	c.build("riyadh", false)
+	var pieces := 0
+	var scan: Mesh = load(CityMap.BARRIER_LITE)
+	for n in c.get_children():
+		if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh == scan:
+			pieces += (n as MultiMeshInstance3D).multimesh.instance_count
+	var width := 0.0
+	for st: Dictionary in c.data["streets"]:
+		width = maxf(width, float(st["width"]))
+	check(c.barriers > 0 and c.barrier_pieces >= c.barriers and pieces >= c.barrier_pieces,
+		"Riyadh: %d streets out of the fighting area closed by %d scanned barriers (%d drawn with the cover's)" % [c.barriers, c.barrier_pieces, pieces])
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()

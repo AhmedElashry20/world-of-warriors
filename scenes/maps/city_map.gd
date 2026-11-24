@@ -5797,9 +5797,10 @@ func _bounds() -> void:
 		body.add_child(shape)
 
 
-## Concrete barriers across every street where it leaves the fighting area: a row of
-## 1.1 m blocks (sloped like road barriers, a red and white band) over the street's width, so the
-## edge reads as a cordon and not an invisible wall.
+## Concrete barriers across every street where it leaves the fighting area: a row of road
+## barriers (_scanned_barrier) over the street's width, so the edge reads as a cordon and not an
+## invisible wall. barrier_pieces: how many are drawn (clients).
+var barrier_pieces := 0
 func _barriers() -> void:
 	_tint = Color.WHITE
 	var lim := play_half()
@@ -5824,47 +5825,30 @@ func _barriers() -> void:
 		barrier_spots.append([sp[0], sp[1]])
 	if server_only or spots.is_empty():
 		return
-	var concrete := MapKit.pbr("concrete_wall_008", 2.0, "1k", Color(0.82, 0.8, 0.76))
-	var st2 := SurfaceTool.new()
-	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st2.set_material(concrete)
-	var bands := SurfaceTool.new()
-	bands.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var band_mat := StandardMaterial3D.new()
-	band_mat.vertex_color_use_as_albedo = true
-	band_mat.roughness = 0.7
-	bands.set_material(band_mat)
+	# Poly Haven's scanned barriers (_scanned_barrier) side by side across the street, each turned
+	# and set a little off the line by its place (laid by hand, not by a ruler).
+	var barrier := _scanned_barrier()
+	var length := barrier.get_aabb().size.x
+	var xforms: Array[Transform3D] = []
 	for sp: Array in spots:
 		var at: Vector2 = sp[0]
 		var along: Vector2 = sp[1]
 		var across := Vector2(along.y, -along.x)
 		var width: float = float(sp[2]) + 1.0
-		var n := maxi(1, ceili(width / 2.0))
+		var n := maxi(1, ceili(width / length))
 		for k in n:
-			var off := (k + 0.5) / n * width - width * 0.5
-			var mid := at + across * off
-			var l := mid - across * (width / n * 0.48)
-			var r := mid + across * (width / n * 0.48)
-			# A road barrier in section: wide at the foot, narrow at the top.
-			var foot := along * 0.3
-			var top := along * 0.1
-			var quad := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) -> void:
-				_quad(st2, PackedVector3Array(), p0, p1, p2, p3)
-			for sgn: float in [-1.0, 1.0]:
-				quad.call(Vector3(l.x + foot.x * sgn, 0, l.y + foot.y * sgn), Vector3(r.x + foot.x * sgn, 0, r.y + foot.y * sgn),
-					Vector3(r.x + top.x * sgn, 1.1, r.y + top.y * sgn), Vector3(l.x + top.x * sgn, 1.1, l.y + top.y * sgn))
-			quad.call(Vector3(l.x - top.x, 1.1, l.y - top.y), Vector3(r.x - top.x, 1.1, r.y - top.y), Vector3(r.x + top.x, 1.1, r.y + top.y), Vector3(l.x + top.x, 1.1, l.y + top.y))
-			# The band: red and white in turn, on both faces.
-			var col := Color(0.75, 0.12, 0.1) if k % 2 == 0 else Color(0.92, 0.92, 0.9)
-			for sgn: float in [-1.0, 1.0]:
-				# On the sloped face at the band's height (0.55-0.75 m), facing out on its side;
-				# _opening wants the direction the width runs with the facing on its right.
-				var face := along * sgn
-				_opening(bands, mid + face * 0.19, Vector2(-face.y, face.x), face, width / n * 0.9, 0.55, 0.2, col)
-	for tool: SurfaceTool in [st2, bands]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = tool.commit()
-		add_child(mi)
+			var mid := at + across * ((k + 0.5) / n * width - width * 0.5)
+			var h := hash(Vector2i(roundi(mid.x * 10.0), roundi(mid.y * 10.0)))
+			var yaw := (float(h % 1000) / 1000.0 - 0.5) * deg_to_rad(6.0)
+			var shift := (float((h / 1000) % 1000) / 1000.0 - 0.5) * 0.16
+			var x := Vector3(across.x, 0.0, across.y)
+			var basis := Basis(x, Vector3.UP, x.cross(Vector3.UP)).rotated(Vector3.UP, yaw)
+			var p := mid + along * shift
+			xforms.append(Transform3D(basis, Vector3(p.x, 0.0, p.y)))
+	barrier_pieces = xforms.size()
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
+	_instances(barrier, xforms, 220.0, level >= 1)
 
 
 ## Points every 12 m along the streets (inside the district, clear of buildings), and each
@@ -6396,7 +6380,7 @@ func _clutter() -> void:
 		_instances(mesh, xforms, CLUTTER_FAR[level], picks[m][1] and level >= 2, 0.0, [], GRASS_CELL)
 	# The cover groups seen from further off (they stand in the open: cover must be seen to be used).
 	for m: String in cover_picks:
-		var mesh: Mesh = _jersey_mesh() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, [])))
+		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, [])))
 		if mesh == null:
 			continue
 		var xforms: Array[Transform3D] = []
@@ -6468,6 +6452,19 @@ func _square_cover(picks: Dictionary, body: StaticBody3D) -> int:
 			made += 1
 		x += COVER_STEP
 	return made
+
+
+## The concrete road barrier as it stands in the street: Poly Haven's scan (Concrete Road Barrier 02,
+## CC0, 1.56 m long, 1.11 m high, 0.44 m thick), its light copy (tools/models/lite_mesh.gd: 1488
+## triangles of its 23822, its own scanned textures, its LODs under that). The owner on his phone,
+## Nov 24: "the game's level is still 5%": the 16-triangle block below stood in for it until then.
+## The block when the copy is missing.
+const BARRIER_LITE := "res://assets/models/concrete_road_barrier_02/concrete_road_barrier_02_lite.res"
+var _barrier_scan: Mesh
+func _scanned_barrier() -> Mesh:
+	if _barrier_scan == null:
+		_barrier_scan = load(BARRIER_LITE) if ResourceLoader.exists(BARRIER_LITE) else _jersey_mesh()
+	return _barrier_scan
 
 
 ## One concrete road barrier, our own (Poly Haven's is 61 k triangles; this is 16): 1.5 m long,

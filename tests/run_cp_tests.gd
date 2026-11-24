@@ -36,6 +36,16 @@ func _run() -> void:
 	var drops: int = client.rain.drops if client.rain else 0
 	check(client.time_of_day == "night_rain" and drops > 0 and c_city.wet_glows > 10 and server.rain == null,
 		"a rainy night on the server is the client's: %d drops round its view, a streak under each of %d lamps" % [drops, c_city.wet_glows])
+	# Arrived, the view faces the open street, not a wall a metre off (the owner's phone, Jeddah).
+	await _frames(3)
+	var me_c: Node3D = client.local_player
+	var eye: Vector3 = me_c.global_position + Vector3(0.0, 1.6, 0.0)
+	var yaw: float = client._look_yaw
+	var face_q := PhysicsRayQueryParameters3D.create(eye, eye + Vector3(-sin(yaw), 0.0, -cos(yaw)) * 40.0, 1)
+	face_q.exclude = [me_c.get_rid()]
+	var face_hit: Dictionary = client.get_world_3d().direct_space_state.intersect_ray(face_q)
+	var open: float = 40.0 if face_hit.is_empty() else eye.distance_to(face_hit["position"])
+	check(open >= 12.0, "arrived, the view looks down an open way (%.0f m clear)" % open)
 	var lm: Dictionary = server.landmark()
 	var zone: Vector2 = server.hardpoint.position()
 	check(server.hardpoint.places.size() == 1 and zone.is_equal_approx(lm["pos"]), "one zone, at the landmark: %s / %s (%.0f, %.0f)" % [lm["ar"], lm["en"], zone.x, zone.y])

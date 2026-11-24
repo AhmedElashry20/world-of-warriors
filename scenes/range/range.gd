@@ -5503,11 +5503,12 @@ func _process_timed(dt: float) -> void:
 			n.rotation.x = lerpf(n.rotation.x, -1.45 if n.get_meta("down", false) else 0.0, 1.0 - exp(-12.0 * dt))
 
 
-## Team match: after a respawn (back alive, or moved far in one frame) our view turns to the
-## middle of the map instead of whatever wall the last life ended facing.
+## After a spawn (back alive, or moved far in one frame) our view turns to the middle of the map
+## in a team match instead of whatever wall the last life ended facing, and in any match away from
+## a wall close in front (open_facing).
 func _face_after_spawn() -> void:
 	var p := local_player
-	if tdm == null or p == null:
+	if p == null:
 		return
 	var at := p.global_position if p.alive else Vector3.INF
 	# Not on the way down, aboard or driving: falling free on the phone (13 fps) went over 4 m a
@@ -5516,12 +5517,40 @@ func _face_after_spawn() -> void:
 	if p.in_plane or p.freefall or p.chute or p.in_vehicle != 0:
 		_spawn_seen = at
 		return
+	# (Not on the shooting range: its targets stand close in front on purpose.)
+	if tdm == null and not map is CityMap:
+		return
 	if p.alive and (_spawn_seen == Vector3.INF or at.distance_to(_spawn_seen) > 4.0):
 		var to := Vector3(-at.x, 0.0, -at.z)
-		if to.length() > 1.0:
-			_look_yaw = atan2(-to.x, -to.z)
-			_look_pitch = 0.0
+		var want := atan2(-to.x, -to.z) if tdm and to.length() > 1.0 else _look_yaw
+		_look_yaw = open_facing(get_world_3d().direct_space_state, at + Vector3(0.0, 1.6, 0.0), want, [p.get_rid()])
+		_look_pitch = 0.0
 	_spawn_seen = at
+
+
+## The way to face from `eye`: `want` (a yaw), unless something solid stands within FACE_CLEAR
+## metres that way; then the open way nearest to it of FACE_WAYS round about, or the most open of
+## them when none is (the owner's phone, Nov 24, Jeddah: a life began facing a wall a metre off).
+const FACE_CLEAR := 12.0
+const FACE_WAYS := 16
+const FACE_LOOK := 40.0
+static func open_facing(space: PhysicsDirectSpaceState3D, eye: Vector3, want: float, exclude: Array[RID] = []) -> float:
+	var best := want
+	var best_free := -1.0
+	for k in FACE_WAYS:
+		# (Nearest to `want` first: 0, +1, -1, +2, -2 ...)
+		var step := (k + 1) / 2 * (1 if k % 2 == 1 else -1)
+		var yaw := want + TAU * step / FACE_WAYS
+		var q := PhysicsRayQueryParameters3D.create(eye, eye + Vector3(-sin(yaw), 0.0, -cos(yaw)) * FACE_LOOK, 1)
+		q.exclude = exclude
+		var hit := space.intersect_ray(q)
+		var free := FACE_LOOK if hit.is_empty() else eye.distance_to(hit["position"])
+		if free >= FACE_CLEAR:
+			return wrapf(yaw, -PI, PI)
+		if free > best_free:
+			best_free = free
+			best = yaw
+	return wrapf(best, -PI, PI)
 
 
 ## A step sound each stride for everyone on the ground: sand or stone from the ground under
