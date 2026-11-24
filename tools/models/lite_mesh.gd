@@ -33,7 +33,8 @@ func _init() -> void:
 	var base_tris := (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	im.generate_lods(25.0, 60.0, [])
 	var pick := PackedInt32Array(arrays[Mesh.ARRAY_INDEX])
-	for l in im.get_surface_lod_count(0):
+	# (A model already within `most` is kept whole: the shutters are 552 triangles.)
+	for l in (im.get_surface_lod_count(0) if base_tris > most else 0):
 		var idx := im.get_surface_lod_indices(0, l)
 		if idx.size() / 3 <= most:
 			pick = idx

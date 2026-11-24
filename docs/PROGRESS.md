@@ -11283,3 +11283,18 @@ its "turn" step: a quarter turn standing): the gait went to the walk's level dur
 back to the stance, the legs ending 3 degrees off the facing. Also: the film's sidesteps go right first, down
 the open street (left first, the soldier sometimes walked into what was behind him: 0.04 m/s).
 - Evidence: unit `326 tests, 0 failed assertions`; net `103`, movement `62`, match `36` checks, all `0 failed`.
+
+## 2026-11-24 — Shops shut by metal roller shutters (Poly Haven scans; not pictured)
+
+The modern districts' ground-floor shops (Riyadh's Olaya, Jeddah's Hamra, Abu Dhabi: the gulf_modern style)
+were all glass under a coloured band. Now 40 % of their bays in the fighting area are shut by a roller
+shutter, as a street in a city at war has them: Poly Haven's Rollershutter Window 01 and Rollershutter Door
+(MP, CC0), 552 triangles each with their 1k scanned textures, stretched to the bay (its width, the glass's
+height), its slats 6 cm in front of the glass and its box over the bay; one model or the other by the bay.
+Each file had a second copy with graffiti in English: that copy, its mesh and its texture were taken out of
+the glTF. `tools/models/lite_mesh.gd` keeps a model already under its limit whole (it took the shutters to
+half their triangles). Not pictured (no phone).
+- Measured: Olaya, 95 shops shut, 107 signs, 15 multimeshes (by 50 m chunk, drawn to 160 m).
+- Tests: `test_scanned_props.gd` (the shutters light, as big as `CityMap.SHUTTERS` says, with their clean
+  texture; in Olaya more than 20 shut, all drawn).
+- Evidence: unit `327 tests, 0 failed assertions`; city Riyadh Olaya `27 checks, 0 failed`.

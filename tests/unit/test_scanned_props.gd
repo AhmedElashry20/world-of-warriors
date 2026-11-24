@@ -41,3 +41,29 @@ func test_the_cordon_is_scanned_barriers() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 		c._facade_task = -1
 	c.free()
+
+
+## Shops shut by roller shutters (Poly Haven's, their clean ones, the graffiti ones dropped):
+## in Riyadh's Olaya, over the ground-floor shops' bays.
+func test_shops_shut_by_roller_shutters() -> void:
+	for spec: Array in CityMap.SHUTTERS:
+		var m: ArrayMesh = load(spec[0])
+		check(m != null and _tris(m) <= 600, "%s: there, light (%d triangles)" % [spec[0], _tris(m) if m else -1])
+		check(m != null and absf(m.get_aabb().size.x - (spec[1] as Vector2).x) < 0.05 and absf(m.get_aabb().size.y - (spec[1] as Vector2).y) < 0.05,
+			"%s as big as SHUTTERS says (%s)" % [spec[0], m.get_aabb().size if m else Vector3.ZERO])
+		var mat := m.surface_get_material(0) as BaseMaterial3D if m else null
+		check(mat != null and mat.albedo_texture != null and not mat.albedo_texture.resource_path.contains("graffiti"), "with its clean texture")
+	var c := CityMap.new()
+	c.build("riyadh_olaya", false)
+	var drawn := 0
+	for n in c.get_children():
+		var mmi := n as MultiMeshInstance3D
+		if mmi and mmi.multimesh.mesh and mmi.multimesh.mesh.resource_path.contains("rollershutter"):
+			drawn += mmi.multimesh.instance_count
+	# (The instances' places are not kept headless: the dummy renderer gives them back empty.)
+	check(c.shop_shutters_down > 20 and drawn == c.shop_shutters_down,
+		"Olaya: %d shops shut, %d shutters drawn" % [c.shop_shutters_down, drawn])
+	if c._facade_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
+		c._facade_task = -1
+	c.free()

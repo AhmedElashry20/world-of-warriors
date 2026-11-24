@@ -49,6 +49,7 @@ Used by `scenes/range/range_map.gd`.
 | `assets/models/dry_branches_medium_01/` | Dry Branches Medium 01 (16,803 tris, 1k textures) | Rico Cilliers | https://polyhaven.com/a/dry_branches_medium_01 |
 | `assets/models/metal_jerrycan/` | Metal Jerrycan (20,022 tris, 1k textures) | Sean Buckley | https://polyhaven.com/a/metal_jerrycan |
 | `assets/models/modular_fort_01/` | Modular Fort 01 (28,218 tris, 1k textures) | Rico Cilliers | https://polyhaven.com/a/modular_fort_01 |
+| `assets/models/rollershutter_door/`, `rollershutter_window_01/` | Roller shutters (552 triangles each, 1k textures) down over the modern districts' shut shops (`CityMap.SHUTTERS`); the files' graffiti copies (English tags), their meshes and textures removed from the glTF; `_lite.res` by `tools/models/lite_mesh.gd` (whole, its LODs) | MP | https://polyhaven.com/a/rollershutter_door, https://polyhaven.com/a/rollershutter_window_01 |
 | `assets/models/namaqualand_boulder_02/` | Namaqualand Boulder 02 (183,681 tris, 1k textures) | Greg Zaal, Rico Cilliers | https://polyhaven.com/a/namaqualand_boulder_02 |
 | `assets/models/namaqualand_boulder_04/` | Namaqualand Boulder 04 (110,746 tris, 1k textures) | Jenelle van Heerden | https://polyhaven.com/a/namaqualand_boulder_04 |
 | `assets/models/namaqualand_boulder_05/` | Namaqualand Boulder 05 (117,622 tris, 1k textures) | Dario Barresi, Jenelle van Heerden | https://polyhaven.com/a/namaqualand_boulder_05 |
