@@ -1443,8 +1443,10 @@ const RATE_CAP := 1.6
 ## and way ([ahead, back, left, right] m/s, their "feet" meta) for the walk and the jog.
 var _tactical := false
 var _dir_speeds: Array = []
-## Off: the old walks, for a before/after (set before the model enters the tree).
+## Off: the old walks, for a before/after (set before the model enters the tree); tactical_default
+## for every soldier made after it is set (tools/move_showcase.gd's ",old").
 var tactical_on := true
+static var tactical_default := true
 ## Which way the body is going off the way its legs face (radians, + to its left), set by the body
 ## each frame (NetPlayer: from its own motion).
 var move_off := 0.0
@@ -1615,7 +1617,7 @@ func walk_speed() -> float:
 
 func _build_tree() -> void:
 	var move := AnimationNodeBlendSpace1D.new()
-	_tactical = tactical_on and armed and not female and TACTICAL_LEVELS.all(func(level: String) -> bool:
+	_tactical = tactical_on and tactical_default and armed and not female and TACTICAL_LEVELS.all(func(level: String) -> bool:
 		return DIRECTIONS.all(func(d: String) -> bool: return _player.has_animation("soldier/" + level + d))) \
 		and _player.has_animation("soldier/tac_idle")
 	if _tactical:

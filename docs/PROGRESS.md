@@ -11255,3 +11255,20 @@ where a window is less than a pixel. `CityMap._facade_arrays` (worker threads):
 - Tests: `test_openings.gd` reads the glass's triangles by their indices now.
 - Evidence: unit `326 tests, 0 failed assertions`; `NORMALS OK` for Jeddah, Cairo and Damascus; city Jeddah `31`,
   Cairo `30`, Damascus `36`, CP `17` checks, all `0 failed`.
+
+## 2026-11-24 — A film of the soldier moving, for his phone (made and run headless; not filmed yet)
+
+`tools/move_showcase.gd` (`--wow-move-shots=<dir>[,old]`, through `tools/phone_shots.sh`): the local player in
+third person, driven through standing, walking and aimed jogging ahead and back, then turned across the street
+(so the sidesteps go along it, not into a wall: the first run walked left into a building) sidestepping, walking
+and aimed jogging to each side, then running and sprinting; a camera of its own off his front-right quarter
+follows him; about 12 frames a second at half the screen's size for a film, and per step what was played
+(`MOVE` lines, now kept by phone_shots.sh). `,old` gives the walks before the tactical clips
+(`SoldierModel.tactical_default`), for the film before and after.
+- Run headless in the real game (Riyadh, no bots), the steps as played: walking ahead 1.56 m/s and back 1.49,
+  the tactical jog's clips, the legs ahead; aimed ahead 2.40, the tactical jog; **sidestepping** (aimed and
+  walking) 1.09 and 1.05 m/s, the sidestep clips, legs ahead; walking sideways (1.5 m/s) the legs turned 71
+  and 72 degrees; aimed back at 2.34 m/s and running back the run played backwards (the backpedal clip's
+  pace times 1.6 is 1.8 m/s: past it a backpedal would be a scramble); run 3.34, sprint 4.72. With `,old`:
+  walking back the walk reversed, sidestepping the legs turned 74 degrees.
+- Unit `326 tests, 0 failed assertions`.
