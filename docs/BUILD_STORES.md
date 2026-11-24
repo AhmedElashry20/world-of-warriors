@@ -9,6 +9,9 @@
    `gradle_build/use_gradle_build=true`, `gradle_build/export_format=1` (AAB), `gradle_build/min_sdk="24"`,
    `gradle_build/target_sdk="36"`, arm64 only; `include_filter` with `data/online/*.json`; `exclude_filter` with
    `unreal/*`.
+   Every preset's `include_filter` (the JSON the game reads with FileAccess is exported only when listed):
+   `localization/*.translation, data/maps/*.json, data/story/*.json, data/online/*.json, data/world/*.json,
+   data/voice/*.json` (`data/voice` added 2026-11-24, for the spoken lines' speakers).
 3. Build with the JVM in English (on this Mac's Arabic locale bundletool wrote `classes٢.dex` and failed):
 
        JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home \

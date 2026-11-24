@@ -11090,3 +11090,14 @@ are. Here, the look of its wet city at night, by the means a phone has:
 - Next: the bots' sight at night and in rain (the Unreal rules' `Ai::SightRangeFor`, ported back); the shop signs'
   and windows' light in the wet streets; then the next of GTA 6's marks: glossy car paint, a living street (people
   and traffic), lit interiors.
+
+## 2026-11-24 — On the owner's phone: today's build installed and opened (his request)
+
+- The owner: "افتح اللعبه علي التلفون". The phone (TECNO KJ6, USB) was on its launcher, not in use. Its settings
+  file backed up first (682 bytes, md5 def4ab0d...); the "Android Phone" preset exported (debug, 584 MB, 55 s) and
+  installed over the build of Nov 16 (`adb install -r`); the settings file the same after (md5 checked). Opened
+  through its launcher activity (`com.godot.game.GodotAppLauncher`: `GodotApp` is not exported, the shell may not
+  start it). In front, its main menu in Arabic (a screenshot taken); no error in its log in the first 12 s.
+- Found on the way: `data/voice/*.json` was not in the presets' include filter (non-resource files are only
+  exported when listed), so `VoiceLines` would have had no speakers on a phone: added to every preset in this
+  Mac's `export_presets.cfg` (not in git: it is ignored), and the list written in docs/BUILD_STORES.md.
