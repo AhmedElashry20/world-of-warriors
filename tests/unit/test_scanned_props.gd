@@ -67,3 +67,16 @@ func test_shops_shut_by_roller_shutters() -> void:
 		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 		c._facade_task = -1
 	c.free()
+
+
+## Two more of Poly Haven's by the walls (Nov 24): a vegetable crate and a rusty bin, its twin (the
+## file has a clean one beside it) left out and the one kept centred where it is put.
+func test_crate_and_bin() -> void:
+	var bin := MapKit.merged_mesh("metal_trash_can", CityMap.CLUTTER_SKIP["metal_trash_can"], true)
+	var box := bin.get_aabb()
+	check(box.size.x < 1.0 and absf(box.get_center().x) < 0.05 and absf(box.get_center().z) < 0.05 and absf(box.position.y) < 0.01,
+		"the bin: one of the two, standing on the ground over its spot (%s)" % box)
+	var crate := MapKit.merged_mesh("plastic_crate_02")
+	check(crate != null and crate.get_aabb().size.x < 0.6, "the crate (%s)" % [crate.get_aabb() if crate else AABB()])
+	var names: Array = CityMap.CLUTTER.map(func(e: Array) -> String: return e[0])
+	check("plastic_crate_02" in names and "metal_trash_can" in names, "both in the clutter by the walls")

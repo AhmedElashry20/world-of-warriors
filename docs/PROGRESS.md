@@ -11298,3 +11298,18 @@ half their triangles). Not pictured (no phone).
 - Tests: `test_scanned_props.gd` (the shutters light, as big as `CityMap.SHUTTERS` says, with their clean
   texture; in Olaya more than 20 shut, all drawn).
 - Evidence: unit `327 tests, 0 failed assertions`; city Riyadh Olaya `27 checks, 0 failed`.
+
+## 2026-11-24 — A vegetable crate and a rusty bin by the walls; the credits keep their hand-kept parts (not pictured)
+
+Two more of Poly Haven's scans in `CityMap.CLUTTER`: the orange plastic crate of a souq's greengrocer
+(plastic_crate_02, Fabi_G) and a rusty metal bin with its lid off on the ground (metal_trash_can, GurJas
+Studios; solid). The bin's file has a clean twin half a metre beside the rusty one: the twin is left out
+(`CLUTTER_SKIP`) and the one kept centred over its spot (`MapKit.merged_mesh(..., centre)`: it stood 0.5 m off).
+Looked at and not taken: Poly Haven's street lamps (a Victorian lantern, not a Gulf or Cairo street's), its gas
+bottles (lettering and a logo on them) and its generator (a real maker's model number on it).
+- Measured: Riyadh 27 crates and 11 bins; Cairo 76 and 76 (of 456 and 1514 things by the walls).
+- `tools/assets/make_credits.py` (it writes CREDITS.md after every download) now has the cars' credit and
+  100STYLE's: added to CREDITS.md by hand, both were dropped when the download wrote it again.
+- Tests: `test_scanned_props.gd` (the bin one of the two, on the ground over its spot; the crate; both by the
+  walls).
+- Evidence: unit `328 tests, 0 failed assertions`; city Riyadh `40`, Cairo `30`, CP `17` checks, all `0 failed`.

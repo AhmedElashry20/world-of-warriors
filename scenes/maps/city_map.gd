@@ -6361,6 +6361,9 @@ const CLUTTER := [
 	["trashbag", 10, Vector3.ZERO, false, false],
 	["cardboard_box_01", 8, Vector3.ZERO, false, false],
 	["old_tyre", 5, Vector3.ZERO, true, false],
+	# (Poly Haven's, Nov 24: a souq's orange vegetable crate and a rusty bin, its lid off on the ground.)
+	["plastic_crate_02", 7, Vector3.ZERO, true, false],
+	["metal_trash_can", 5, Vector3(0.3, 0.45, 0.3), false, true],
 ]
 const DOOR_CLUTTER := [
 	["plastic_monobloc_chair_01", 10, Vector3.ZERO, false, false],
@@ -6368,7 +6371,10 @@ const DOOR_CLUTTER := [
 	["ceramic_vase_02", 4, Vector3.ZERO, false, false],
 ]
 ## Parts of a model left out (its second variant, modelled beside the first).
-const CLUTTER_SKIP := {"old_military_crate": ["_b"], "exterior_aircon_unit": ["_rusted"]}
+const CLUTTER_SKIP := {"old_military_crate": ["_b"], "exterior_aircon_unit": ["_rusted"],
+	"metal_trash_can": ["_can", "_can_lid", "_can_handle_left", "_can_handle_right"]}
+## Models whose kept variant stands off the model's origin (its twin was beside it): centred.
+const CLUTTER_CENTRE := ["metal_trash_can"]
 ## A spot by a wall every CLUTTER_STEP metres, taken about one time in CLUTTER_SHARE; drawn up to
 ## CLUTTER_FAR metres off by graphics level (low, medium, high, ultra; their shadows from high
 ## up). Air conditioners on the walls of houses at least 3.2 m tall, 2.3 m up.
@@ -6482,7 +6488,7 @@ func _clutter() -> void:
 		return
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
 	for m: String in picks:
-		var mesh := MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []))
+		var mesh := MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []), m in CLUTTER_CENTRE)
 		if mesh == null:
 			push_warning("CityMap: clutter model missing: %s" % m)
 			continue
@@ -6491,7 +6497,7 @@ func _clutter() -> void:
 		_instances(mesh, xforms, CLUTTER_FAR[level], picks[m][1] and level >= 2, 0.0, [], GRASS_CELL)
 	# The cover groups seen from further off (they stand in the open: cover must be seen to be used).
 	for m: String in cover_picks:
-		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, [])))
+		var mesh: Mesh = _scanned_barrier() if m == "jersey" else (_sandbag_mesh() if m == "sandbag" else MapKit.merged_mesh(m, CLUTTER_SKIP.get(m, []), m in CLUTTER_CENTRE))
 		if mesh == null:
 			continue
 		var xforms: Array[Transform3D] = []

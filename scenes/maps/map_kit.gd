@@ -275,9 +275,11 @@ static func mesh(model: String, node_name := "") -> Mesh:
 
 ## A Poly Haven glTF's parts merged into one mesh (each part's surfaces moved by its place in the
 ## model, materials kept), lifted so it stands on y = 0; parts whose names end in one of `skip`
-## left out (a model's second variant beside the first). Cached. For MultiMesh drawing.
-static func merged_mesh(model: String, skip: Array = []) -> ArrayMesh:
-	var key := "merged/%s/%s" % [model, skip]
+## left out (a model's second variant beside the first). `centre`: the parts kept also moved so
+## their middle is over the origin (the variant kept stood half a metre off it). Cached. For MultiMesh
+## drawing.
+static func merged_mesh(model: String, skip: Array = [], centre := false) -> ArrayMesh:
+	var key := "merged/%s/%s/%s" % [model, skip, centre]
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]
 	var ps: PackedScene = load(MODELS % [model, model])
@@ -287,6 +289,7 @@ static func merged_mesh(model: String, skip: Array = []) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	var parts: Array = []
 	var low := INF
+	var bounds := AABB()
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var skipped := false
 		for s: String in skip:
@@ -301,7 +304,9 @@ static func merged_mesh(model: String, skip: Array = []) -> ArrayMesh:
 		parts.append([mi, xf])
 		var box := xf * mi.mesh.get_aabb()
 		low = minf(low, box.position.y)
-	var lift := Transform3D(Basis.IDENTITY, Vector3(0.0, -low if low != INF else 0.0, 0.0))
+		bounds = box if parts.size() == 1 else bounds.merge(box)
+	var mid := bounds.get_center() if centre and not parts.is_empty() else Vector3.ZERO
+	var lift := Transform3D(Basis.IDENTITY, Vector3(-mid.x, -low if low != INF else 0.0, -mid.z))
 	_merge_parts(out, parts, lift)
 	root.free()
 	_mesh_cache[key] = out

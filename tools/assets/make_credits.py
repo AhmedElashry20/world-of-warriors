@@ -22,6 +22,22 @@ FIXED = [
 ]
 
 
+# Works with no credit record of their own (added by hand to CREDITS.md before, and lost each time it
+# was generated again): the parked and drivable cars, and the soldiers' motion-capture gait.
+VEHICLES = [
+    '- "Generic passenger car pack" (https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) '
+    'by Comrade1280 (https://sketchfab.com/comrade1280), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). '
+    'Its sedan and its pickup, each taken out on its own with smaller textures, and grey copies of their body textures for the '
+    'paint: `assets/vehicles/sedan_01/`, `assets/vehicles/pickup_01/`.',
+]
+MOCAP = [
+    ("The soldiers' tactical walk, jog, sidesteps and backpedal and ready stance (`assets/characters/animations/style100/*.res`): "
+     "one gait cycle each from the dataset's Swat takes, retargeted to the Rocketbox skeleton",
+     "The 100STYLE Dataset - Ian Mason (Mason, Starke, Komura, \"Real-Time Style Modelling of Human Locomotion via Feature-Wise "
+     "Transformations and Local Motion Phases\", 2022)", "https://zenodo.org/records/8127870", "CC BY 4.0"),
+]
+
+
 def load(path):
     p = ROOT / path
     return json.loads(p.read_text()) if p.exists() else {}
@@ -42,6 +58,7 @@ def main():
     ]
     for key, c in sorted(load("assets/sketchfab_credits.json").items()):
         lines.append(f"| {c['title']} (`assets/{key}`) | [{c['author']}]({c['author_url']}) | {c['source']} | [{c['licence']}]({c['licence_url']}) | {c.get('changes', 'None')} |")
+    lines += ["", "## Vehicles", ""] + VEHICLES
     lines += ["", "## Characters and animations (Microsoft Rocketbox)", "",
               "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
     chars = ROOT / "assets" / "characters"
@@ -50,6 +67,9 @@ def main():
     if avatars or clips:
         lines.append(f"| Avatars: {', '.join(avatars)} | Microsoft | https://github.com/microsoft/Microsoft-Rocketbox | MIT |")
         lines.append(f"| Motion-capture clips ({len(clips)}): {', '.join(clips)} | Microsoft | https://github.com/microsoft/Microsoft-Rocketbox | MIT |")
+    lines += ["", "## Motion capture (100STYLE)", "", "| Asset | Author | Link | Licence |", "|---|---|---|---|"]
+    for name, author, link, lic in MOCAP:
+        lines.append(f"| {name} | {author} | {link} | {lic} |")
     lines += ["", "## Models and textures (Poly Haven)", "",
               "| Asset | Authors | Link | Licence |", "|---|---|---|---|"]
     for key, c in sorted(load("assets/models/polyhaven_credits.json").items(), key=lambda kv: kv[1]["name"].lower()):
