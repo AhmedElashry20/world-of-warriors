@@ -11165,3 +11165,61 @@ the walls read well; the windows, doors, shutters and rawasheen were all one fla
 - Evidence: unit `323 tests, 0 failed assertions`; city Jeddah `31`, Cairo `30`, Damascus `36`, CP `17` checks,
   all `0 failed`; `NORMALS OK` for the three; the shader compiles headless. His game updated on his phone (11:48,
   his settings the same, md5 checked) and opened.
+
+## 2026-11-24 — The soldier moves as a soldier: a tactical walk and jog every way from motion capture, feet that keep to the ground (not pictured: the phone is not connected)
+
+The owner: "كمل انا محتاج جرافك ورحكه خياليه" (I need fantastic graphics and movement). The armed soldier walked
+as a townsman (Rocketbox's civilian walk with the rifle held on by IK); backwards, the walk played backwards;
+sideways, the legs walked ahead turned to the side. Neither Quaternius library the owner downloaded has a rifle
+walk, a sidestep or a backpedal (listed: 46 and 43 clips).
+- **Motion capture**: 100STYLE (Ian Mason, CC BY 4.0, Zenodo 8127870; credited in CREDITS.md), its Swat and
+  Crouched takes: minutes of one way of moving each, 60 fps. Only the 15 BVH files used and Frame_Cuts.csv were
+  fetched out of the 1.5 GB zip (HTTP range requests on the zip's directory).
+- `tools/animation/bvh_loops.py` finds in each take one gait cycle going straight the way wanted at an even
+  pace whose last frame comes back to its first, turns it so the head looks ahead, takes the travel out of the
+  hips and spreads the small mismatch at the seam over the cycle; a sidestep one way is mirrored for the other
+  (the better of the take's two). `tools/animation/bake_bvh.gd` builds a skeleton from the take, poses the
+  Rocketbox body like it (RigCopy), turns the cycle so its planted feet go straight ahead, back or to a side
+  (they went 3 to 13 degrees off), puts the feet on the ground (the body was a metre up), plays each gait's
+  clips in the same time (walk 1.1 s, jog 0.8 s) from the left foot's mid-stance, and records on each clip its
+  feet's ground velocity and its upper body's turn and height. `tools/animation/style100.sh` runs it all.
+- **In the game** (SoldierModel, armed men): a ready stance; a tactical walk and a tactical jog each a 2D
+  blend of ahead, back, left and right (all advancing together, so a diagonal steps in step), weighted so the
+  blended feet go the way the body goes; then the run and the sprint. `legs_for` (in place of StrafeLegs for
+  soldiers): stepping slowly sideways or back, the clip of that way with the legs ahead; faster, the legs turn
+  only as far as keeps the clip within 1.6 times its pace; past the jog, the run with the legs turned as
+  before. Aiming or firing, the soldier keeps to the tactical jog up to its top pace instead of breaking into
+  a run. The clips' upper body squared to the aim (the stance's chest was 38 degrees right of it: 65 % taken
+  back, a rifleman's chest bladed over hips turned further; the head all the way), the rifle lowered with the
+  shoulders. Lying, the old idle under the crawl.
+- Measured (tools/animation/stance_probe.gd, on the soldier's body): the ready stance's knees bent 35 degrees
+  (the old idle 12), the pelvis 5 cm lower, the left foot ahead; the tactical walk's knees 40 (36), the jog's
+  54.
+- **Found and fixed: the feet slid at a run.** tools/foot_slide.gd let the soldier's tree advance itself each
+  frame as well as stepping it, so the feet it measured went 40 % faster than the clips played, and the
+  soldier's clip paces (SOLDIER_FEET, Nov 16) were set from that: in the game the planted foot went back 29 %
+  slower than the body (3.8 m/s run: 2.76). Measured again with the tree stepped only by the tool: walk 1.22,
+  run 2.97, sprint 4.69 m/s (were 1.75, 4.24, 6.67), the crouch walk 0.88 of its root travel (1.25): the old
+  walks' steps are brisker now, as fast as the ground goes under them.
+- Feet now (tools/foot_slide.gd -- way=<deg>, planted foot back vs the body, sideways slip): ahead 0.80 →
+  0.79, 1.60 → 1.59, 2.66 → 2.66, 3.80 → 3.76 (was 2.76); back 0.80 → 0.80, 1.60 → 1.59, 3.80 → 3.76; to
+  the side 0.80 → 0.78 (slip 0.03), 1.12 → 1.09 (0.05); 45 degrees 2.2 → 2.19 (0.06); 135 1.6 → 1.52 (0.12).
+  Still slipping: straight sideways past 2 m/s (the run with the legs turned 74 degrees, as before: 0.55 to
+  0.9 m/s sideways), a sidestep clip at that pace would be a shuffle.
+- Cost (tools/animation/gait_cost.gd: 20 soldiers walking, jogging and running every way, the trees'
+  advance, Mac, nothing else running): all 4 m from the eye, 62.6 us a soldier a frame with the tactical
+  clips, 63.5 with the old walks (the same: the lying idle first sat under the stance in a blend that played
+  both clips every frame; it is the gait's point -1 now). Far soldiers (past 25 m) now advance their clips
+  every other frame by both frames' time (as RigCopy already posed NIMR): spread 4 to 80 m, 37.8 us (the old
+  walks with the same 34.6), against 63.5 before for everyone.
+- Tests: unit `test_tactical_gait.gd` (each clip's feet go its way, the sets loop and take as long, the blend's
+  shares send the feet the way asked at its pace, the legs ahead stepping back or slowly aside and turned when
+  fast).
+- Evidence (the final code): unit `326 tests, 0 failed assertions`; net `103`, movement `62`, match `36`, story
+  `24`, op `61`, CP `17`, city Riyadh `40` checks, all `0 failed`. The crouch walk with the corrected pace:
+  1.0 → 1.00, 1.5 → 1.46, past 1.6 held at 1.45 (its rate's limit, 2.2 times; it went 1.12 at the game's 1.6
+  before).
+- Not pictured: his phone is not connected (adb lists only an emulator on the Mac, not his phone; no windowed runs here). To picture next: a soldier
+  stepping sideways and back in third person, and the ready stance, before/after (`tactical_on`).
+- Next: the crouched walk each way (its clips are baked: crouch_walk, _back, _left, _right, crouch_idle);
+  pictures from the phone.

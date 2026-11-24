@@ -1080,7 +1080,8 @@ func _process_timed(dt: float) -> void:
 	if _move_seen.length() > 0.4 and lie < 0.1 and not riding:
 		var facing := Basis(Vector3.UP, _yaw_seen) * Vector3.FORWARD
 		var off := atan2(-(facing.x * _move_seen.y - facing.z * _move_seen.x), facing.x * _move_seen.x + facing.z * _move_seen.y)
-		var st := StrafeLegs.legs(off)
+		# (The soldier's tactical clips step each way themselves: the legs turn only past their pace.)
+		var st := _soldier.legs_for(off, _speed) if _soldier else StrafeLegs.legs(off)
 		leg_turn = float(st["turn"])
 		_backward = bool(st["backward"])
 	if _feet_turning:
@@ -1089,6 +1090,10 @@ func _process_timed(dt: float) -> void:
 			_feet_turning = false
 	if _soldier:
 		_soldier.twist = wrapf(_yaw_seen - _leg_yaw, -PI, PI)
+		# Which way the body goes off the way its legs now face, for the clip of that way (kept as
+		# it was while it stops: the walk ends in the way it went).
+		if _move_seen.length() > 0.4 and lie < 0.1 and not riding:
+			_soldier.move_off = leg_off(_leg_yaw, _move_seen)
 		_soldier.side_bend = _lean_seen * LEAN_BEND * (1.0 - lie)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
@@ -1625,3 +1630,10 @@ func muzzle_position() -> Vector3:
 	if _soldier:
 		return _soldier.muzzle_global()
 	return eye_position()
+
+
+## The way a body moving at `motion` (m/s, world x and z) goes off a facing `yaw` (radians, + to
+## its left; 0 straight ahead).
+static func leg_off(yaw: float, motion: Vector2) -> float:
+	var facing := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	return atan2(-(facing.x * motion.y - facing.z * motion.x), facing.x * motion.x + facing.z * motion.y)

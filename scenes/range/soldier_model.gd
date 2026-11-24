@@ -26,6 +26,19 @@ const CLIPS := "res://assets/characters/animations/%s.fbx"
 const UAL := {"crouch_walk": "res://assets/characters/animations/ual/crouch_walk.res",
 	"drive": "res://assets/characters/animations/ual/drive.res", "sit": "res://assets/characters/animations/ual/sit_idle.res",
 	"slide": "res://assets/characters/animations/ual/slide.res"}
+## The armed soldier's tactical clips (100STYLE's Swat and Crouched takes, Ian Mason, CC BY 4.0, cut and
+## baked by tools/animation/style100.sh): library name -> file. A ready stance; a walk and a jog
+## each ahead, back and to both sides (one gait cycle each, a set's clips as long as each other and
+## starting on the same foot, so blended for a diagonal they step together). Each clip's "feet"
+## meta is the ground velocity (x left, y ahead, m/s) its planted foot keeps to, measured on this body.
+## (Before them the soldier walked as a townsman, the rifle held on by the hands; backwards the walk
+## played backwards; sideways the legs walked ahead turned to the side: "the player in third person,
+## you feel it is a game with nothing real in it", the owner, Nov 16.)
+const TACTICAL := {"tac_idle": "swat_idle", "tac_walk": "swat_walk", "tac_walk_back": "swat_walk_back",
+	"tac_walk_left": "swat_walk_left", "tac_walk_right": "swat_walk_right", "tac_jog": "swat_run",
+	"tac_jog_back": "swat_run_back", "tac_jog_left": "swat_run_left", "tac_jog_right": "swat_run_right"}
+## (The crouched walks each way, crouch_idle and crouch_walk*, are baked too, for the crouch next.)
+const TACTICAL_DIR := "res://assets/characters/animations/style100/%s.res"
 ## Townspeople: several clips per role; each person keeps one per role (see `variant`), so a
 ## crowd does not move in step.
 const CIVILIAN := {
@@ -52,12 +65,15 @@ const ACTIONS := ["move", "look", "wait", "talk", "listen", "shop", "sit"]
 ## running (`gait_speeds`).
 const CLIP_SPEED := {"walk": 1.4, "run": 3.6, "sprint": 6.0}
 ## How fast the planted foot goes back under the armed soldier in the walk, run and sprint clips at
-## their natural rate (m/s), measured with tools/foot_slide.gd. The clips' own root travel (1.35,
-## 2.88, 5.84: what gait_speeds reads) is 10 to 47 % less on this body, so with it the feet went
-## back faster than the ground did: the body skated ("the player slides, he does not walk", the
-## owner, Nov 16). Measure again when the body or a clip changes.
-const SOLDIER_FEET := [1.75, 4.24, 6.67]
-const SOLDIER_CROUCH_FEET := 1.25
+## their natural rate (m/s), measured with tools/foot_slide.gd -- old natural. The clips' own root
+## travel (1.35, 2.88, 5.84: what gait_speeds reads) is not what the feet do on this body ("the player
+## slides, he does not walk", the owner, Nov 16). (Measured again Nov 24 with the tree advanced only by
+## the tool: it had also advanced itself each frame, so the feet measured went 40 % faster than the
+## clips played, and these were 1.75, 4.24, 6.67: in the game the feet went back 29 % slower than the
+## body, which slid forward over them at a run.) Measure again when the body or a clip changes.
+const SOLDIER_FEET := [1.22, 2.97, 4.69]
+## The crouch walk's (tools/foot_slide.gd -- crouch natural: 0.66 m/s at its own pace; 1.25 before).
+const SOLDIER_CROUCH_FEET := 0.88
 ## The hold, in the model's space (metres, facing -Z): stock at the right shoulder, right hand on
 ## the grip, left hand on the handguard.
 const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
@@ -191,10 +207,19 @@ func _ready() -> void:
 		_gait = SOLDIER_FEET.duplicate()
 	if armed:
 		_build_tree()
+		# The tactical walk and jog ahead (their clips' own feet), then the run and the sprint.
+		if _tactical:
+			_gait = [_dir_speeds[0][0], _dir_speeds[1][0], SOLDIER_FEET[1], SOLDIER_FEET[2]]
 	else:
 		_build_civilian_tree()
 	# Start somewhere inside the clips, so people near each other are not in step.
 	_tree.advance(randf() * 3.0)
+	# Armed bodies advance their clips themselves (_process): far ones every other frame.
+	if armed and not manual_animation:
+		_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_anim_lod = true
+	# (Townspeople, stepped by their crowd, need no frame of their own.)
+	set_process(_anim_lod)
 	if armed:
 		_build_rifle_and_ik(avatar)
 	# (perf_off "nimr": the Rocketbox body, for measuring what NIMR costs.)
@@ -204,6 +229,31 @@ func _ready() -> void:
 	# (perf_off "anim": a still pose, for measuring what the animation costs.)
 	if settings and "anim" in settings.perf_off:
 		_tree.active = false
+
+
+## Far from the eye (past ANIM_HALF_FROM metres) an armed soldier's clips are advanced every other
+## frame by both frames' time, each body on its own turn, as RigCopy poses NIMR past EVERY_OTHER_FROM:
+## at that distance no one sees a step's in-between, and the far bodies' clips cost half (the tactical
+## walk and jog play eight clips in step, 70 % more than the old walks: tools/animation/gait_cost.gd).
+const ANIM_HALF_FROM := 25.0
+var _anim_lod := false
+var _anim_owed := 0.0
+## For measuring (tools/animation/gait_cost.gd): the time spent advancing the clips (microseconds).
+static var anim_usec := 0
+
+
+func _process(delta: float) -> void:
+	if not _anim_lod or _tree == null or not _tree.active:
+		return
+	_anim_owed += delta
+	var cam := get_viewport().get_camera_3d()
+	var far := cam != null and cam.global_position.distance_squared_to(global_position) > ANIM_HALF_FROM * ANIM_HALF_FROM
+	if far and (Engine.get_process_frames() + get_instance_id()) % 2 == 0:
+		return
+	var t0 := Time.get_ticks_usec()
+	_tree.advance(_anim_owed)
+	anim_usec += Time.get_ticks_usec() - t0
+	_anim_owed = 0.0
 
 
 ## Soldiers are drawn as the owner's character NIMR (NimrModel); the Rocketbox body under it still
@@ -536,17 +586,30 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		var hunch := crouch * lerpf(CROUCH_UPRIGHT_LOW, 1.0, _raised_seen)
 		_bend += CROUCH_UPRIGHT * hunch + crouch_walk_upright(crouch, speed) * (1.0 - slide)
 		_head.x += CROUCH_HEAD_UP * hunch
+	if _tactical:
+		_tactical_upper(crouch)
 	_apply_twist()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
 	_prone_crawl(lying, speed)
-	var g := gait(0.0 if lying else speed, _gait)
+	var g := _gait_level(0.0 if lying else speed, _gait_for(move_off))
 	# (From one clip to the next over a sixth of a second, not at once.)
 	_gait_x = move_toward(_gait_x, g.x, sdt * 6.0) if absf(g.x - _gait_x) < 1.5 else g.x
-	_tree.set("parameters/move/blend_position", _gait_x)
-	# Going backwards (StrafeLegs): the walk played backwards.
-	_tree.set("parameters/rate/scale", -g.y if backward and g.x > 0.5 else g.y)
+	# (Lying, the old idle under the crawl: the gait's idle end moved onto it.)
+	if _tactical:
+		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now else 0.0, sdt * 4.0)
+	_tree.set("parameters/move/blend_position", _gait_x - _lying_stance * (1.0 - clampf(_gait_x, 0.0, 1.0)) if _tactical else _gait_x)
+	if _tactical:
+		# The tactical walk and jog: the clips of the way the legs go, blended for a diagonal; the
+		# ready stance standing (lying, the old idle under the crawl).
+		for li in TACTICAL_LEVELS.size():
+			_tree.set("parameters/move/%s/blend_position" % TACTICAL_LEVELS[li], direction_blend(move_off, _dir_speeds[li]))
+	# Going backwards (StrafeLegs): the walk played backwards (a run's; the tactical walk and jog
+	# have their own backwards clips).
+	# (And at a run whose way is behind the legs, whoever turned them.)
+	var reverse := backward or (_tactical and absf(wrapf(move_off, -PI, PI)) > StrafeLegs.BACK_FROM)
+	_tree.set("parameters/rate/scale", -g.y if reverse and g.x > (2.5 if _tactical else 0.5) else g.y)
 	# Crouched and still: the crouch clip. Crouched and moving: the crouch walk clip at the pace of
 	# the ground speed; without it, the walk with the body lowered and the knees bent over it (the
 	# clip held the feet still: "as if sliding").
@@ -565,7 +628,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# The rifle drops with the body when crouching (or the hands reach up to it), and
 		# `counter_tilt` keeps it level when the whole model lies down (prone). Sliding, the body
 		# leans back near the ground: the rifle comes down to its chest.
-		var base := Vector3(0.0, lerpf(lerpf(1.4, 0.98, crouch), 0.62, slide if _has_slide else 0.0), 0.0)
+		var base := Vector3(0.0, lerpf(lerpf(1.4, 0.98, crouch), 0.62, slide if _has_slide else 0.0) - _clip_drop, 0.0)
 		var low := -LOW_READY * (1.0 - ease(raised, -1.8))
 		_aim_pivot.rotation.x = lerpf(-LOW_READY, pitch, ease(raised, -1.8)) + counter_tilt
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
@@ -721,13 +784,15 @@ func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx() and _arm_amount <= 0.0:
+		if absf(twist) < 0.001 and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx() and _arm_amount <= 0.0 \
+				and absf(_clip_chest) < 0.001 and absf(_clip_head) < 0.001:
 			return
 		_twist_mod = TurnTwist.new()
 		skeleton.add_child(_twist_mod)
 		skeleton.move_child(_twist_mod, 0)
-	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST + action_turn(_arm, _arm_amount)
-	_twist_mod.head_yaw = _blade
+	# (A tactical clip's own chest turn squared back, CHEST_SQUARE of it, and its head to the aim.)
+	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST + action_turn(_arm, _arm_amount) - _clip_chest * CHEST_SQUARE
+	_twist_mod.head_yaw = _blade - (_clip_head - _clip_chest * CHEST_SQUARE)
 	_twist_mod.bend = _bend
 	_twist_mod.side = side_bend
 	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD + (PILLS_HEAD_BACK * ease(_arm_amount, -1.6) if _arm == "pills" else 0.0)
@@ -1239,6 +1304,10 @@ static func _load_library(for_female: bool) -> AnimationLibrary:
 	for role in CIVILIAN[for_female]:
 		for clip: String in CIVILIAN[for_female][role]:
 			paths[clip] = CLIPS % clip
+	for clip: String in TACTICAL:
+		var file := TACTICAL_DIR % TACTICAL[clip]
+		if ResourceLoader.exists(file):
+			lib.add_animation(clip, (load(file) as Animation).duplicate(true))
 	for clip: String in UAL:
 		if ResourceLoader.exists(UAL[clip]):
 			var baked: Animation = (load(UAL[clip]) as Animation).duplicate(true)
@@ -1362,6 +1431,174 @@ func _build_civilian_tree() -> void:
 	_tree.active = true
 
 
+## The tactical gait levels with a clip each way (TACTICAL), and the ways, in the 2D blends' order.
+const TACTICAL_LEVELS := ["tac_walk", "tac_jog"]
+const DIRECTIONS := ["", "_back", "_left", "_right"]
+## Where each way sits in a level's 2D blend (x to the body's right, y ahead).
+const DIRECTION_AT := [Vector2(0.0, 1.0), Vector2(0.0, -1.0), Vector2(-1.0, 0.0), Vector2(1.0, 0.0)]
+## A directional clip played faster than this, the legs turn towards the way instead (a sidestep
+## at a jog's pace is a shuffle no one moves in): legs_for.
+const RATE_CAP := 1.6
+## The tactical clips are in use (an armed man, the clips there); their ground speeds per level
+## and way ([ahead, back, left, right] m/s, their "feet" meta) for the walk and the jog.
+var _tactical := false
+var _dir_speeds: Array = []
+## Off: the old walks, for a before/after (set before the model enters the tree).
+var tactical_on := true
+## Which way the body is going off the way its legs face (radians, + to its left), set by the body
+## each frame (NetPlayer: from its own motion).
+var move_off := 0.0
+## Lying, the old idle (ProneCrawl's knees are laid over it; the gait's point -1): the ready stance
+## is for standing.
+var _lying_stance := 0.0
+## The tactical clips carry the upper body their own way (each clip's "chest_yaw", "head_yaw" and
+## "neck_y" meta, measured at the bake): the ready stance's chest is turned 38 degrees right of the
+## aim, the backpedal's 31, the walk's head 13 left. The chest is squared back by CHEST_SQUARE of its
+## turn (the rest stays: a rifleman's chest bladed over hips turned further), the head all the way
+## to the aim; and the rifle comes down with the shoulders, from NECK_STANDING (the neck's height in
+## the old idle, walk and run the hold was set at: 1.52, 1.48, 1.50 m) to the clip's.
+const CHEST_SQUARE := 0.65
+const NECK_STANDING := 1.5
+## Per clip [chest yaw, head yaw, neck height]: the ready stance, then per level its four ways.
+var _upper_idle := Vector3(0.0, 0.0, NECK_STANDING)
+var _upper_ways: Array = []
+## This frame's: the clips' chest and head turns (blended as the clips are) and the rifle's drop (m).
+var _clip_chest := 0.0
+var _clip_head := 0.0
+var _clip_drop := 0.0
+
+
+## The armed man's gait (move): -1 the old idle (lying: ProneCrawl's knees are laid over it), 0 the
+## ready stance, 1 the tactical walk, 2 the tactical jog (each a 2D blend of its ways, all advancing
+## together so they stay in step), 3 the run, 4 the sprint. (The lying idle was a blend under the
+## stance at first: both clips played every frame, standing or not.)
+func _build_tactical_move(move: AnimationNodeBlendSpace1D) -> void:
+	var old := AnimationNodeAnimation.new()
+	old.animation = "soldier/idle"
+	move.add_blend_point(old, -1.0, -1, &"lying")
+	var ready := AnimationNodeAnimation.new()
+	ready.animation = "soldier/tac_idle"
+	move.add_blend_point(ready, 0.0, -1, &"idle")
+	_upper_idle = _upper_of("soldier/tac_idle")
+	_upper_ways.clear()
+	_dir_speeds.clear()
+	for li in TACTICAL_LEVELS.size():
+		var level: String = TACTICAL_LEVELS[li]
+		var d2 := AnimationNodeBlendSpace2D.new()
+		d2.sync = true
+		d2.min_space = Vector2(-1.0, -1.0)
+		d2.max_space = Vector2(1.0, 1.0)
+		var speeds := []
+		var uppers := []
+		for k in DIRECTIONS.size():
+			var a := AnimationNodeAnimation.new()
+			a.animation = "soldier/" + level + DIRECTIONS[k]
+			d2.add_blend_point(a, DIRECTION_AT[k], -1, StringName(["ahead", "back", "left", "right"][k]))
+			var feet: Vector2 = _player.get_animation(a.animation).get_meta("feet", Vector2.ZERO)
+			speeds.append(maxf(feet.length(), 0.2))
+			uppers.append(_upper_of(a.animation))
+		_dir_speeds.append(speeds)
+		_upper_ways.append(uppers)
+		move.add_blend_point(d2, float(li + 1), -1, StringName(level))
+	for i in 2:
+		var a := AnimationNodeAnimation.new()
+		a.animation = "soldier/" + ["run", "sprint"][i]
+		move.add_blend_point(a, 3.0 + i, -1, StringName(["run", "sprint"][i]))
+	move.min_space = -1.0
+	move.max_space = 4.0
+
+
+func _upper_of(clip: String) -> Vector3:
+	var a := _player.get_animation(clip)
+	return Vector3(float(a.get_meta("chest_yaw", 0.0)), float(a.get_meta("head_yaw", 0.0)), float(a.get_meta("neck_y", NECK_STANDING)))
+
+
+## The tactical clips' upper body this frame (see CHEST_SQUARE), blended as the tree blends them: by
+## the gait level (`_gait_x`), the way (`move_off`), lying (the old idle) and out of a crouch or a slide.
+func _tactical_upper(crouch: float) -> void:
+	var w := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var x := clampf(_gait_x, 0.0, 4.0)
+	var i := mini(floori(x), 3)
+	w[i] += 1.0 - (x - i)
+	w[i + 1] += x - i
+	var idle_k: float = w[0] * (1.0 - _lying_stance)
+	var sum := _upper_idle * idle_k
+	var weight := idle_k
+	for li in _upper_ways.size():
+		var p := direction_blend(move_off, _dir_speeds[li])
+		var ways := [maxf(p.y, 0.0), maxf(-p.y, 0.0), maxf(-p.x, 0.0), maxf(p.x, 0.0)]
+		for k in 4:
+			var wk: float = w[li + 1] * ways[k]
+			sum += (_upper_ways[li][k] as Vector3) * wk
+			weight += wk
+	var keep := (1.0 - clampf(crouch, 0.0, 1.0)) * (1.0 - clampf(slide, 0.0, 1.0))
+	_clip_chest = sum.x * keep
+	_clip_head = sum.y * keep
+	# The neck's height: the clips' where they play, the old clips' (NECK_STANDING) elsewhere.
+	var neck := sum.z + NECK_STANDING * (1.0 - weight)
+	_clip_drop = (NECK_STANDING - neck) * keep
+
+
+## Where a way `off` (radians off the legs' facing, + left) falls in a level's 2D blend, for its
+## clips going `speeds` m/s [ahead, back, left, right]: on the diamond's edge between the two ways
+## either side of it, each way's share over its own pace, so the blended feet go that way. (By the
+## angle alone, half each at 45 degrees, the faster clip ahead pulled the steps round: at 45 degrees
+## they went 21 degrees off the way, the feet slipping sideways 0.4 m/s.)
+static func direction_blend(off: float, speeds: Array) -> Vector2:
+	var s := sin(off)
+	var c := cos(off)
+	var along: float = speeds[0] if c >= 0.0 else speeds[1]
+	var side: float = speeds[2] if s >= 0.0 else speeds[3]
+	var d := Vector2(-s / maxf(side, 0.05), c / maxf(along, 0.05))
+	return d / maxf(absf(d.x) + absf(d.y), 0.000001)
+
+
+## The ground speed (m/s) of a level's clips blended for the way `off` (direction_blend): `speeds`
+## [ahead, back, left, right].
+static func direction_speed(speeds: Array, off: float) -> float:
+	var s := sin(off)
+	var c := cos(off)
+	var along: float = speeds[0] if c >= 0.0 else speeds[1]
+	var side: float = speeds[2] if s >= 0.0 else speeds[3]
+	return 1.0 / maxf(absf(s) / maxf(side, 0.05) + absf(c) / maxf(along, 0.05), 0.000001)
+
+
+## Which gait level (x) and at what rate (y) at `speed` for levels at `speeds` (gait): with the
+## tactical clips, a soldier aiming (or firing) keeps to the tactical jog as long as it can go that
+## fast (GAIT_FASTEST of its pace), as soldiers move under fire, rather than breaking into a run.
+func _gait_level(speed: float, speeds: Array) -> Vector2:
+	var g := gait(speed, speeds)
+	if _tactical and _raised_seen > 0.5 and g.x > 2.5 and g.x < 3.5 and speed <= float(speeds[1]) * GAIT_FASTEST:
+		return Vector2(2.0, clampf(speed / float(speeds[1]), 0.5, GAIT_FASTEST))
+	return g
+
+
+## The gait levels' speeds for the way `off`: [walk, jog, run, sprint] (tactical) or as _gait.
+func _gait_for(off: float) -> Array:
+	if not _tactical:
+		return _gait
+	return [direction_speed(_dir_speeds[0], off), direction_speed(_dir_speeds[1], off), _gait[2], _gait[3]]
+
+
+## How the legs go for a body moving `off` radians off its facing (+ left) at `speed` m/s: their
+## turn off the facing (radians, + left) and whether the clip plays backwards. Without the tactical
+## clips, as StrafeLegs. With them, the walk or the jog of the way is played, the legs turned only as
+## far as keeps it within RATE_CAP of its pace (stepping slowly to the side: a sidestep, the legs
+## ahead; faster: the legs turned part of the way); past that, the run with the legs as StrafeLegs.
+func legs_for(off: float, speed: float) -> Dictionary:
+	var full := StrafeLegs.legs(off)
+	# (Crouched, the crouch walk goes ahead only: the legs turned as before.)
+	if not _tactical or _crouch_seen > 0.5:
+		return full
+	var whole := float(full["turn"])
+	for k in 9:
+		var turn := whole * k / 8.0
+		var g := _gait_level(speed, _gait_for(off - turn))
+		if g.x < 2.5 and g.y <= RATE_CAP:
+			return {"turn": turn, "backward": false}
+	return full
+
+
 ## Rocketbox walk clips travel this fast at their natural rate (metres per second).
 func walk_speed() -> float:
 	return _walk_speed
@@ -1369,13 +1606,19 @@ func walk_speed() -> float:
 
 func _build_tree() -> void:
 	var move := AnimationNodeBlendSpace1D.new()
-	var clips := ["idle", "walk", "run", "sprint"]
-	for i in clips.size():
-		var a := AnimationNodeAnimation.new()
-		a.animation = "soldier/" + clips[i]
-		move.add_blend_point(a, float(i), -1, StringName(clips[i]))
-	move.min_space = 0.0
-	move.max_space = 3.0
+	_tactical = tactical_on and armed and not female and TACTICAL_LEVELS.all(func(level: String) -> bool:
+		return DIRECTIONS.all(func(d: String) -> bool: return _player.has_animation("soldier/" + level + d))) \
+		and _player.has_animation("soldier/tac_idle")
+	if _tactical:
+		_build_tactical_move(move)
+	else:
+		var clips := ["idle", "walk", "run", "sprint"]
+		for i in clips.size():
+			var a := AnimationNodeAnimation.new()
+			a.animation = "soldier/" + clips[i]
+			move.add_blend_point(a, float(i), -1, StringName(clips[i]))
+		move.min_space = 0.0
+		move.max_space = 3.0
 	var rate := AnimationNodeTimeScale.new()
 	var crouch_clip := AnimationNodeAnimation.new()
 	crouch_clip.animation = "soldier/crouch"
