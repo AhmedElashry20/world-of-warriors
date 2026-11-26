@@ -30,6 +30,15 @@ func _run() -> void:
 		_finish()
 		return
 	check(client.tdm.limit() == server.KC_LIMIT and not client.tdm.kills_score, "the client has the mode's rules too (first to %d, kills alone do not score)" % client.tdm.limit())
+	# The start of play deals everyone a place: the town has six points a team and eight play a
+	# side here, and no two start on one (SpawnDeal: they stood inside each other, 0.0 m apart).
+	server._deal_start_places()
+	var nearest := INF
+	var everyone: Array = server.players.keys()
+	for i in everyone.size():
+		for j in range(i + 1, everyone.size()):
+			nearest = minf(nearest, (server.players[everyone[i]] as Node3D).global_position.distance_to((server.players[everyone[j]] as Node3D).global_position))
+	check(everyone.size() == 16 and nearest >= 1.4, "sixteen dealt their places, no two within a tag's reach of each other (nearest pair %.2f m)" % nearest)
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	var team := m.team_of(me.peer_id)
 	var foe_id: int = server.players.keys().filter(func(i: int) -> bool: return m.team_of(i) != team)[0]

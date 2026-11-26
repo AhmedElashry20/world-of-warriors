@@ -11424,3 +11424,36 @@ what stands where in its first second, happen with the player already in.
 - For the owner: nothing to do.
 - Next: no two players dealt the same point at the start of play (a clear place beside it, with a test); then
   Nov 23's list as far as it can be checked without a screen.
+
+## 2026-11-27 — No two players dealt the same place at the start of play (headless)
+
+The "Next" of the entry above. At the start of play the dealing went round a team's points again when the
+team had more members than points (`pts[next[team] % pts.size()]`): in the town (six points a team) with
+eight a side, two players of each team started inside each other. Measured on 691e883, kill confirmed in the
+town, 16 players, at the start of play: nearest pair `0.0 m` (2 runs of 2).
+- **`core/match/spawn_deal.gd` (`SpawnDeal`, engine-neutral, no dice):** the first members get a point each,
+  as before; later ones the first place round their point that the map allows and that is 1.6 m (`BESIDE`:
+  more than a tag's reach, 1.4 m) from every point and every place dealt, eight directions in two rings
+  (1.6 m, 3.2 m), each starting on a different side; with nowhere to stand, the point itself, as before.
+- **`Range._deal_start_places`** (the dealing, taken out of the tick as it was, a story still asking
+  `_team_spawn`) asks `SpawnDeal.place_for`; **`Range._spawn_room`** is the map's answer: nothing solid
+  between the point and the place at chest height (`_clear_way`), and ground under the place within a step.
+  Only the members past the points' number cost anything (a ray or two each).
+- Tests: unit `tests/unit/test_spawn_deal.gd` (5: a point each while they last; eight and twenty on the
+  town's six points with no two within 1.6 m; only places the map allows, and the point when none is; nine
+  and thirty on one point; the same deal every time); kill confirmed `run_kc_tests.gd` (+1: dealt again by
+  the server, sixteen in the town stand no nearer than a tag's reach: `nearest pair 1.60 m`, 3 runs of 3).
+- Where it was run: the Linux cloud workspace (Godot 4.7.2 headless), not the Mac. Not seen on a screen:
+  whether the places beside the points look right in each map is not judged, only that they are clear and
+  have ground.
+- Evidence: unit `341 tests, 0 failed assertions`; kill confirmed `10`, match `36`, domination `7`,
+  hardpoint `8`, story `24`, killcam `10`, streak `10`, bots `37`, CP `17`, operation `61` checks, all
+  `0 failed`. Net `103 checks, 0 failed` in 3 runs of 4; in one run `1 failed` ("the passenger goes where
+  the car goes (0.1 m)"): that suite plays no team match (no `tdm`, so no dealing), so the check is
+  intermittent on its own here (a 1 s drive at this workspace's speed); not traced.
+- Known: a story still puts everyone of a team on its one place (`StoryDirector.spawn_for`), as before.
+- For the owner: nothing to do.
+- Next: the owner (Nov 27, 01:22): "the graphics, the movement and the map better than the best games on the
+  market (PUBG, Call of Duty, GTA)". Here nothing is seen; first whether this workspace can draw the game at
+  all (software OpenGL under a virtual screen) so pictures can be made and judged; else what of movement and
+  the map can be measured headless (foot slide, the gaits, the districts' checks).

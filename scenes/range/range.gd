@@ -907,6 +907,42 @@ func _balance_bots() -> void:
 		_despawn(id)
 
 
+## Server, a team match: everyone to a start place of their team (a new match, the start of play).
+## Dealt out, not each chosen against everyone: 100 players by hundreds of points froze the server
+## 2 to 6 s at every round's start. A team with more members than points has the rest beside the
+## points (SpawnDeal), not two on one: they started inside each other.
+func _deal_start_places() -> void:
+	var dealt := [_team_points(0).duplicate(), _team_points(1).duplicate()]
+	for pts: Array in dealt:
+		pts.shuffle()
+	var next := [0, 0]
+	var placed := [[], []]
+	for id in players:
+		var team := tdm.team_of(id)
+		var pts: Array = dealt[team] if team >= 0 else []
+		# (A story's own places, not the map's team points: a player who had joined before
+		# play started was dealt one of those, 200 m from the mission's start.)
+		if story or pts.is_empty():
+			(players[id] as NetPlayer).respawn(_team_spawn(team))
+			continue
+		var at := SpawnDeal.place_for(pts, next[team], placed[team], _spawn_room)
+		(placed[team] as Array).append(at)
+		(players[id] as NetPlayer).respawn(at)
+		next[team] += 1
+		if match_mode == "op":
+			(players[id] as NetPlayer).loadout.strip_primary()
+
+
+## Whether a player can start at `at`, beside the spawn point `pt`: nothing solid between the two
+## at chest height, and ground under it within a step (not inside a wall, not over a drop).
+func _spawn_room(pt: Vector3, at: Vector3) -> bool:
+	var chest := Vector3(0.0, 1.0, 0.0)
+	if not _clear_way(pt + chest, at + chest):
+		return false
+	var down := PhysicsRayQueryParameters3D.create(at + chest, at - chest, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(down).is_empty()
+
+
 ## A free spawn point of `team`, as far as possible from the nearest living enemy (no
 ## spawn-trapping). A point someone already stands on is taken only when all are, so a whole team
 ## spawning at once gets one point each.
@@ -1712,24 +1748,7 @@ func _server_tick(dt: float) -> void:
 		_award_on_results()
 		# A new match and the start of play put everyone back at their team's end.
 		if started == TdmMatch.Phase.WARMUP or started == TdmMatch.Phase.PLAYING:
-			# (Dealt out, not each chosen against everyone: 100 players by hundreds of points froze
-			# the server 2 to 6 s at every round's start.)
-			var dealt := [_team_points(0).duplicate(), _team_points(1).duplicate()]
-			for pts: Array in dealt:
-				pts.shuffle()
-			var next := [0, 0]
-			for id in players:
-				var team := tdm.team_of(id)
-				var pts: Array = dealt[team] if team >= 0 else []
-				# (A story's own places, not the map's team points: a player who had joined before
-				# play started was dealt one of those, 200 m from the mission's start.)
-				if story or pts.is_empty():
-					(players[id] as NetPlayer).respawn(_team_spawn(team))
-					continue
-				(players[id] as NetPlayer).respawn(pts[next[team] % pts.size()])
-				next[team] += 1
-				if match_mode == "op":
-					(players[id] as NetPlayer).loadout.strip_primary()
+			_deal_start_places()
 			if match_mode == "op" and started == TdmMatch.Phase.PLAYING:
 				_place_loot()
 				_drop_in()
