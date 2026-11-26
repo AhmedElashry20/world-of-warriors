@@ -39,6 +39,16 @@ func _run() -> void:
 	# the bot 25 m north of them, looking their way.
 	var me: Node3D = _server.players[_client.multiplayer.get_unique_id()]
 	var brain: Variant = _server._bots[-1]
+	# The server gives each brain its light and air every tick, from its time of day (AiSenses, the
+	# Unreal rules' sight: less far and less wide at night, less far in rain).
+	var day_time: String = _server.time_of_day
+	_server.time_of_day = "night_rain"
+	await _seconds(0.3)
+	check(brain.night and brain.sight_scale < 1.0,
+		"on a rainy night the bot is told it is night and raining (sight x%.2f)" % brain.sight_scale)
+	_server.time_of_day = day_time
+	await _seconds(0.3)
+	check(not brain.night and is_equal_approx(brain.sight_scale, 1.0), "and by a dry day that it is neither")
 	# The technicals out of the way: placed anywhere each match, one parked on the line of fire took
 	# every shot, and its gun drew the bot off (the checks failed in about one run in four).
 	await _wait_until(func() -> bool: return not _server.vehicles.is_empty(), 3.0)

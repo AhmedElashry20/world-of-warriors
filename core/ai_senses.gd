@@ -1,0 +1,77 @@
+class_name AiSenses
+extends RefCounted
+## The enemy AI's sight: how far and how wide a bot sees a player, by the light, the player's
+## stance and the air. Engine-neutral, and the same numbers and steps as the Unreal rules'
+## Wow::Ai::Senses, Ai::SightRangeFor and Ai::CanSee (unreal/Source/WorldOfWarriors/Rules/WowAi),
+## ported back on 2026-11-27 so a bot here sees as one there does: less at night, less against a
+## crouched or prone player, less in rain.
+
+## Metres a standing player is seen at by day, in clear air.
+const SIGHT_RANGE := 75.0
+## Half-angle of the view cone (radians, 65 degrees).
+const SIGHT_CONE := 1.13
+## Anyone this close is noticed, facing them or not, in any light.
+const NOTICE_RANGE := 7.0
+## Share of the range, and of the cone, left at night.
+const NIGHT_SIGHT := 0.45
+const NIGHT_CONE := 0.8
+## Share of the range left against a crouched and a prone player.
+const CROUCH_SIGHT := 0.7
+const PRONE_SIGHT := 0.45
+## Each point of the player's Tactical awareness above 5 takes this share off, down to the floor.
+const TACTICAL_PER_POINT := 0.03
+const TACTICAL_FLOOR := 0.6
+## Someone already being fought stays in view out of the cone within this share of the range.
+const FIGHTING_SHARE := 0.5
+
+
+static func tactical_factor(tactical: float) -> float:
+	return clampf(1.0 - (tactical - 5.0) * TACTICAL_PER_POINT, TACTICAL_FLOOR, 1.0)
+
+
+## How far a player is seen (0: not at all). `stance`: FpsMovement.STAND / CROUCH / PRONE;
+## `sight_scale`: the share of sight the air leaves (rain_sight): never above clear air, and a
+## value that is no number changes nothing (never all-seeing, never blind by a bad number).
+static func sight_range_for(alive: bool, spawn_protected: bool, stance: int, night: bool,
+		tactical: float = 5.0, sight_scale: float = 1.0) -> float:
+	if not alive or spawn_protected:
+		return 0.0
+	var r := SIGHT_RANGE * (NIGHT_SIGHT if night else 1.0)
+	if stance == FpsMovement.CROUCH:
+		r *= CROUCH_SIGHT
+	elif stance == FpsMovement.PRONE:
+		r *= PRONE_SIGHT
+	var air := clampf(sight_scale, 0.0, 1.0) if is_finite(sight_scale) else 1.0
+	return r * tactical_factor(tactical) * air
+
+
+## Half-angle of the view cone in this light.
+static func sight_cone(night: bool) -> float:
+	return SIGHT_CONE * (NIGHT_CONE if night else 1.0)
+
+
+## The share of sight left in rain (the rain part of the Unreal rules' Weather::SightIn): 1 when
+## dry, `cfg.weather_rain_sight` in the hardest rain. `rain`: how hard it rains, 0..1
+## (TimeOfDay.rain_of).
+static func rain_sight(rain: float, cfg: BalanceConfig) -> float:
+	var r := clampf(rain, 0.0, 1.0) if is_finite(rain) else 0.0
+	return lerpf(1.0, clampf(cfg.weather_rain_sight, 0.0, 1.0), r)
+
+
+## Whether an observer at `eye`, looking along `forward` (flat, unit length), sees a player whose
+## chest is at `chest` and who is seen as far as `reach` (sight_range_for). `clear`: a
+## Callable(from: Vector3, to: Vector3) -> bool, true when nothing solid is between the two.
+static func can_see(eye: Vector3, forward: Vector3, chest: Vector3, reach: float, night: bool,
+		already_fighting: bool, clear: Callable) -> bool:
+	if reach <= 0.0:
+		return false
+	var to := chest - eye
+	var d := to.length()
+	var noticed := d < NOTICE_RANGE
+	if d > reach and not noticed:
+		return false
+	var flat := Vector3(to.x, 0.0, to.z).normalized()
+	var in_cone := forward.angle_to(flat) < sight_cone(night)
+	if not (in_cone or noticed or (already_fighting and d < reach * FIGHTING_SHARE)):
+		return false
+	return clear.call(eye, chest)

@@ -1082,9 +1082,15 @@ func _run_bots(dt: float) -> void:
 			humans.append((players[pid] as Node3D).global_position)
 	var enemies_by_team := {}
 	var all_near := GameState.cli.has("bots-near")
+	# The bots' light and air, from the server's time of day: at night they see less far and less
+	# wide, in rain less far (AiSenses, the Unreal rules' sight).
+	var bots_night := TimeOfDay.is_night(time_of_day)
+	var bots_air := AiSenses.rain_sight(TimeOfDay.rain_of(time_of_day), cfg)
 	for id in _bots:
 		var brain: BotBrain = _bots[id]
 		brain.dangers = dangers
+		brain.night = bots_night
+		brain.sight_scale = bots_air
 		brain.hurry = match_mode in ["dom", "op", "hp", "cp"]
 		var ps: _Peer = _peers[id]
 		# A bot's body moves every BOT_MOVES ticks (that many ticks' worth at a time) and it thinks

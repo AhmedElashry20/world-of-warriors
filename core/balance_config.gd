@@ -235,6 +235,11 @@ func fall_damage(impact_speed: float) -> float:
 ## Extra effort at full strength straight into the wind.
 @export var wind_max_effort: float = 0.6
 
+@export_group("Weather")
+## The share of the enemy's sight left in the hardest rain (AiSenses.rain_sight; the Unreal rules'
+## WeatherRainSight, the same number).
+@export var weather_rain_sight: float = 0.65
+
 @export_group("Night vision")
 ## The scene's light under the moon (0..1 of daylight): what the goggles lift from (as Unreal's
 ## SunNightLight).

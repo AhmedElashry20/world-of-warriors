@@ -12,11 +12,13 @@ extends RefCounted
 
 enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
 
-const SIGHT_RANGE := 75.0
+## Sight by day, standing, in clear air: the numbers are AiSenses' (the Unreal rules' own), which
+## also shortens it at night, against a crouched or prone player and in rain (_perceive).
+const SIGHT_RANGE := AiSenses.SIGHT_RANGE
 ## Half-angle of the view cone (radians, 65 degrees).
-const SIGHT_CONE := 1.13
+const SIGHT_CONE := AiSenses.SIGHT_CONE
 ## All-round awareness: footsteps and breathing this close.
-const NOTICE_RANGE := 7.0
+const NOTICE_RANGE := AiSenses.NOTICE_RANGE
 const HEARING := 45.0
 ## Seconds from first sight to the first shot.
 const REACTION := 0.75
@@ -89,6 +91,10 @@ var target: NetPlayer
 var last_known := Vector3.ZERO
 ## Where live grenades are (set by the server each tick): the bot runs from those near it.
 var dangers: PackedVector3Array = []
+## The light and the air (set by the server each tick, from its time of day): at night a bot sees
+## less far and less wide, in rain less far (AiSenses.sight_range_for and rain_sight).
+var night := false
+var sight_scale := 1.0
 
 var _rng := RandomNumberGenerator.new()
 var _goal := Vector3.ZERO
@@ -372,19 +378,18 @@ func _perceive(enemies: Array, clear: Callable) -> void:
 	var best: NetPlayer = null
 	var best_d := INF
 	for e: NetPlayer in enemies:
-		if not e.alive or (e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE):
-			continue
 		var chest := e.global_position + Vector3(0, e.eye_height() - 0.3, 0)
-		var to := chest - eye
-		var d := to.length()
-		if d > SIGHT_RANGE:
+		var d := chest.distance_to(eye)
+		# (Only one nearer than the nearest seen so far is looked at: the line of sight is the cost.)
+		if d >= best_d:
 			continue
-		var flat := Vector3(to.x, 0.0, to.z).normalized()
-		var in_cone := forward.angle_to(flat) < SIGHT_CONE
-		# Someone already being fought stays in view a little longer, out of the cone too.
-		if not (in_cone or d < NOTICE_RANGE or (e == target and d < SIGHT_RANGE * 0.5)):
-			continue
-		if d < best_d and clear.call(eye, chest):
+		# How far this one is seen: less at night, crouched or prone, and in rain (AiSenses, the
+		# Unreal rules' sight). Someone just back is left alone; someone already being fought stays
+		# in view a little longer, out of the cone too.
+		var safe := e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE
+		var stance := FpsMovement.PRONE if e.prone else (FpsMovement.CROUCH if e.crouching else FpsMovement.STAND)
+		var reach := AiSenses.sight_range_for(e.alive, safe, stance, night, 5.0, sight_scale)
+		if AiSenses.can_see(eye, forward, chest, reach, night, e == target, clear):
 			best = e
 			best_d = d
 	_visible = best != null

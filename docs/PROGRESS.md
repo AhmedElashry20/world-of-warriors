@@ -11313,3 +11313,46 @@ bottles (lettering and a logo on them) and its generator (a real maker's model n
 - Tests: `test_scanned_props.gd` (the bin one of the two, on the ground over its spot; the crate; both by the
   walls).
 - Evidence: unit `328 tests, 0 failed assertions`; city Riyadh `40`, Cairo `30`, CP `17` checks, all `0 failed`.
+
+## 2026-11-27 — The bots see as the Unreal rules say: less at night, crouched or prone, and in rain (headless; not pictured)
+
+The "Next" of Nov 23's rain entry: the bots' sight at night and in rain, the Unreal rules' `Ai::SightRangeFor`
+ported back. Until now a bot here saw anyone within 75 m in a 65-degree cone whatever the light, the stance or
+the weather, while the Unreal rules (`unreal/Source/WorldOfWarriors/Rules/WowAi`, `WowWeather`) already had
+night, stance, Tactical awareness and the air.
+- **`core/ai_senses.gd` (`AiSenses`, engine-neutral):** the same numbers and steps as `Wow::Ai::Senses`,
+  `Ai::SightRangeFor` and `Ai::CanSee`: 75 m by day; x0.45 at night and the cone x0.8; x0.7 against a crouched
+  player, x0.45 against a prone one; the player's Tactical awareness (x1 at 5, down to x0.6); the air's share
+  (never above clear air, a value that is no number changes nothing); no sight of the dead or of a player just
+  back; the all-round notice within 7 m; someone already being fought kept in view out of the cone within half
+  the range; then the line of sight.
+- **Rain:** `AiSenses.rain_sight(rain, cfg)` = the rain part of `Weather::SightIn`: 1 dry, down to
+  `BalanceConfig.weather_rain_sight` (0.65, the Unreal rules' `WeatherRainSight`) in the hardest rain. New in
+  `data/export/balance.json` through `tools/export_neutral.gd`.
+- **`BotBrain._perceive`** asks `AiSenses` for each enemy (stance from `NetPlayer.crouching` / `prone`; Tactical
+  5, the range's players have no attributes yet). Its `SIGHT_RANGE`, `SIGHT_CONE` and `NOTICE_RANGE` are
+  `AiSenses`' now. The server (`Range`, the bots' loop) gives every brain `night` and `sight_scale` each tick from
+  its `time_of_day` (`TimeOfDay.is_night`, `rain_of`), so clients cannot change what a bot sees.
+- What changes in play: by day a crouched player is seen from 52.5 m and a prone one from 33.75 m (75 m
+  before, whatever the stance); at night a standing player from 33.75 m; in rain from 48.75 m; on a rainy night
+  from 21.9 m. Hearing is as it was (the Unreal rules' `WeatherRainHearing` is not ported yet).
+- Tests: unit `tests/unit/test_ai_senses.gd` (6 tests: the cases of `unreal/RulesTests/ai_tests.cpp`'s
+  `ai_sight_ranges` and `ai_sees_only_in_cone_and_line`, the night cone, the rain's share and
+  `weather_tests.cpp`'s sight cases, the times of day, BotBrain's constants); bots `tests/run_bot_tests.gd`
+  (+2: on a rainy night the server tells the brain it is night and raining, by a dry day that it is neither).
+- **Where it was run:** not on the owner's Mac. A Linux cloud workspace (2 CPUs), a clone of `unreal-prep` at
+  4640582 with its LFS files, Godot 4.7.2 stable (official Linux build), `--headless --import` (151 s) then the
+  suites. Nothing was seen on a screen or a phone.
+- Evidence (this workspace): unit `334 tests, 0 failed assertions` (328 before, the same as Nov 24's on the
+  Mac); bots `30 checks, 0 failed`; match `36 checks, 0 failed`; CP `17 checks, 0 failed`; operation
+  `61 checks, 0 failed`; net `103 checks, 0 failed`.
+- Known: story `24 checks, 1 failed` ("the player starts there") in this workspace, and the same on the
+  untouched branch here (stashed and run: the same one check), so not from this change; on the Mac it was 24
+  and 0 failed on Nov 24. Not yet traced (Linux headless against the Mac). The city, movement, domination,
+  hardpoint, kill-confirmed, killcam, streak, fire-mode and bad-line suites were not run here.
+- Not committed: the `.gd.uid` files Godot made here for ten older scripts that have none in git (the Mac has
+  its own, uncommitted).
+- For the owner: nothing to do. To see it: `-- --wow-host --wow-time=night_rain` with bots, crouch at 30 m.
+- Next: the rain on the bots' hearing (`Weather::HearingIn`, `WeatherRainHearing` 0.6: shots and steps heard
+  less far in rain); the story suite's one failing check on Linux traced; then, as Nov 23's list, the shop
+  signs' and windows' light in the wet streets.
