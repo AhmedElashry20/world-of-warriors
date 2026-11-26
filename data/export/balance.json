@@ -147,6 +147,7 @@
 	"water_per_game_hour_hot": 4.4,
 	"water_per_game_hour_night": 2.0,
 	"water_per_ml": 0.1,
+	"weather_rain_hearing": 0.6,
 	"weather_rain_sight": 0.65,
 	"wind_calm_strength": 0.12,
 	"wind_direction_drift": 0.015,

@@ -91,3 +91,33 @@ func test_the_bots_use_these_numbers() -> void:
 	check_eq(BotBrain.SIGHT_RANGE, AiSenses.SIGHT_RANGE, "BotBrain's range is AiSenses'")
 	check_eq(BotBrain.SIGHT_CONE, AiSenses.SIGHT_CONE, "and its cone")
 	check_eq(BotBrain.NOTICE_RANGE, AiSenses.NOTICE_RANGE, "and its notice range")
+
+
+func test_footsteps_heard() -> void:
+	var stand := FpsMovement.STAND
+	check_near(AiSenses.steps_heard_within(true, 4.0, false, stand), 6.0, "a run or a walk is heard at 6 m")
+	check_near(AiSenses.steps_heard_within(true, 5.6, true, stand), 15.0, "sprinting is heard at 15 m")
+	check_near(AiSenses.steps_heard_within(true, 1.5, false, FpsMovement.CROUCH), 2.0, "creeping only at 2 m")
+	check_near(AiSenses.steps_heard_within(true, 0.9, false, FpsMovement.PRONE), 2.0, "crawling too")
+	check_eq(AiSenses.steps_heard_within(true, 0.0, false, stand), 0.0, "standing still makes no sound")
+	check_eq(AiSenses.steps_heard_within(false, 5.6, true, stand), 0.0, "nor do the dead")
+	check_near(AiSenses.steps_heard_within(true, 5.6, true, stand, 15.0), 15.0 * 0.7, "a tactically aware player steps quieter")
+	check_eq(AiSenses.steps_heard_within(true, NAN, true, stand), 0.0, "no number for the speed: nothing heard")
+
+
+func test_rain_covers_footsteps() -> void:
+	var c := cfg()
+	check_near(c.weather_rain_hearing, 0.6, "the Unreal rules' WeatherRainHearing")
+	check_near(AiSenses.rain_hearing(0.0, c), 1.0, "dry: the whole range")
+	check_near(AiSenses.rain_hearing(1.0, c), 0.6, "rain: steps heard nearer")
+	check_near(AiSenses.rain_hearing(0.5, c), 0.8, "half as hard: half the loss")
+	check_near(AiSenses.rain_hearing(NAN, c), 1.0, "no number: dry")
+	# The enemy hears a runner 12 m behind a wall in the clear, not in the rain (15 m x 0.6 = 9 m).
+	var sprint := AiSenses.steps_heard_within(true, 5.6, true, FpsMovement.STAND)
+	var wet := AiSenses.rain_hearing(1.0, c)
+	check(AiSenses.hears_steps(12.0, sprint), "clear: a sprinter 12 m off is heard")
+	check(not AiSenses.hears_steps(12.0, sprint, wet), "rain: not heard")
+	check(AiSenses.hears_steps(8.0, sprint, wet), "rain: heard from 8 m")
+	check(AiSenses.hears_steps(12.0, sprint, NAN), "no number: hears as in the clear")
+	check(AiSenses.hears_steps(14.0, sprint, 7.0) and not AiSenses.hears_steps(16.0, sprint, 7.0), "never further than in the clear")
+	check(not AiSenses.hears_steps(1.0, 0.0), "no steps: nothing to hear, however near")

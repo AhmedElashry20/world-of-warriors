@@ -11356,3 +11356,37 @@ night, stance, Tactical awareness and the air.
 - Next: the rain on the bots' hearing (`Weather::HearingIn`, `WeatherRainHearing` 0.6: shots and steps heard
   less far in rain); the story suite's one failing check on Linux traced; then, as Nov 23's list, the shop
   signs' and windows' light in the wet streets.
+
+## 2026-11-27 — The bots hear footsteps, and rain covers them (the Unreal rules' hearing; headless, not pictured)
+
+The "Next" of the entry above. The Unreal rules' `Weather::HearingIn` scales one thing, the footsteps' range
+(`Brain::HearScale`), and the bots here did not hear footsteps at all (only shots within 45 m, a team's
+report, and the all-round notice within 7 m with a clear line). So both halves are ported back.
+- **`AiSenses.steps_heard_within`** (`Ai::StepsHeardWithin`, the same numbers): a sprint is heard from 15 m,
+  a run or a walk from 6, crouched or prone from 2, nothing under 0.3 m/s or from the dead; the player's
+  Tactical awareness as for sight. **`AiSenses.rain_hearing`** (`Weather::HearingIn`): 1 dry, down to
+  `BalanceConfig.weather_rain_hearing` (0.6, `WeatherRainHearing`) in the hardest rain.
+  `AiSenses.hears_steps`: within the range times that share (never above 1; no number: as when dry).
+- **`BotBrain._perceive`**, as `Brain::Think`: with no enemy in sight, on patrol or searching, the first enemy
+  whose steps are near enough is gone to (`last_known`, INVESTIGATE); behind a wall too. Blinded by a flash a
+  bot still hears (before, the whole of perception stopped). The server gives each brain `hear_scale` every
+  tick from its time of day, with the night and the air.
+- What changes in play: sprinting past a bot within 15 m, out of its sight, now brings it to look (9 m in
+  rain); walking within 6 m behind it too (3.6 m in rain); crouched, only within 2 m. Shots are heard as
+  before (45 m, rain or not, as in the Unreal rules).
+- Tests: unit `test_ai_senses.gd` (+2: the steps' ranges with `ai_tests.cpp`'s cases; the rain's share and
+  `weather_tests.cpp`'s runner 12 m behind a wall, heard in the clear and not in rain); bots
+  `run_bot_tests.gd` (+7: `hear_scale` from the server; with no line of sight at all, the brain goes to a
+  sprinter 12 m off, not in rain, from 8 m in rain, to a walker 5 m off, not to someone crouched 5 m off nor
+  to someone standing still 1 m off).
+- Where it was run: the same Linux cloud workspace as the entry above (Godot 4.7.2 headless), not the Mac.
+- Evidence: unit `336 tests, 0 failed assertions`; bots `37 checks, 0 failed`; match `36`, CP `17`,
+  operation `61`, net `103`, domination `7`, hardpoint `8` checks, all `0 failed`.
+- Known in this workspace, and the same on the untouched 4640582 here (checked out and run), so not from this
+  work: story `24 checks, 1 failed` ("the player starts there"); kill confirmed stops at "the client sees the
+  tag" (FAIL) and does not finish (killed after 200 s). Not traced yet. City, movement, killcam, streak,
+  fire-mode and bad-line suites not run here.
+- For the owner: nothing to do. To feel it: `-- --wow-host` with bots, sprint behind one inside 15 m.
+- Next: the two suites that fail on Linux here traced (story's start place, kill confirmed's tag on the
+  client): whether the game or the tests assume the Mac; then Nov 23's list (the shop signs' and windows'
+  light in the wet streets needs a screen, so first what can be checked headless).

@@ -95,6 +95,9 @@ var dangers: PackedVector3Array = []
 ## less far and less wide, in rain less far (AiSenses.sight_range_for and rain_sight).
 var night := false
 var sight_scale := 1.0
+## The share of footsteps' range heard (set by the server each tick): rain covers them
+## (AiSenses.rain_hearing).
+var hear_scale := 1.0
 
 var _rng := RandomNumberGenerator.new()
 var _goal := Vector3.ZERO
@@ -370,29 +373,39 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 # --- Perception ---------------------------------------------------------------
 
 func _perceive(enemies: Array, clear: Callable) -> void:
-	if _blind_left > 0.0:
-		_visible = false
-		return
+	# (Blinded by a flash it sees no one, but still hears steps.)
+	var blind := _blind_left > 0.0
 	var eye := body.eye_position()
+	var me := body.global_position
 	var forward := Basis(Vector3.UP, _yaw) * Vector3.FORWARD
 	var best: NetPlayer = null
 	var best_d := INF
+	var heard: NetPlayer = null
 	for e: NetPlayer in enemies:
+		var stance := FpsMovement.PRONE if e.prone else (FpsMovement.CROUCH if e.crouching else FpsMovement.STAND)
 		var chest := e.global_position + Vector3(0, e.eye_height() - 0.3, 0)
 		var d := chest.distance_to(eye)
 		# (Only one nearer than the nearest seen so far is looked at: the line of sight is the cost.)
-		if d >= best_d:
-			continue
-		# How far this one is seen: less at night, crouched or prone, and in rain (AiSenses, the
-		# Unreal rules' sight). Someone just back is left alone; someone already being fought stays
-		# in view a little longer, out of the cone too.
-		var safe := e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE
-		var stance := FpsMovement.PRONE if e.prone else (FpsMovement.CROUCH if e.crouching else FpsMovement.STAND)
-		var reach := AiSenses.sight_range_for(e.alive, safe, stance, night, 5.0, sight_scale)
-		if AiSenses.can_see(eye, forward, chest, reach, night, e == target, clear):
-			best = e
-			best_d = d
+		if not blind and d < best_d:
+			# How far this one is seen: less at night, crouched or prone, and in rain (AiSenses, the
+			# Unreal rules' sight). Someone just back is left alone; someone already being fought
+			# stays in view a little longer, out of the cone too.
+			var safe := e.spawned_at > 0 and Time.get_ticks_msec() - e.spawned_at < SPAWN_GRACE
+			var reach := AiSenses.sight_range_for(e.alive, safe, stance, night, 5.0, sight_scale)
+			if AiSenses.can_see(eye, forward, chest, reach, night, e == target, clear):
+				best = e
+				best_d = d
+		# Footsteps near enough to hear, behind a wall too: a sprint from 15 m, a run or a walk from
+		# 6, crouched or prone from 2, and in rain from nearer (AiSenses, the Unreal rules' hearing).
+		if heard == null:
+			var steps := AiSenses.steps_heard_within(e.alive, Vector2(e.velocity.x, e.velocity.z).length(), e.sprinting, stance)
+			if AiSenses.hears_steps(me.distance_to(e.global_position), steps, hear_scale):
+				heard = e
 	_visible = best != null
+	if best == null and heard and (state == State.PATROL or state == State.SEARCH):
+		# Steps heard and no one in sight: it goes to see who is there.
+		last_known = heard.global_position
+		_set_state(State.INVESTIGATE)
 	if best:
 		if best != target or state != State.COMBAT:
 			# A new contact: reaction time, and the first aim is off by more the further it is.

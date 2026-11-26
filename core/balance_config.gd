@@ -239,6 +239,9 @@ func fall_damage(impact_speed: float) -> float:
 ## The share of the enemy's sight left in the hardest rain (AiSenses.rain_sight; the Unreal rules'
 ## WeatherRainSight, the same number).
 @export var weather_rain_sight: float = 0.65
+## The share of footsteps' range the enemy hears in the hardest rain (AiSenses.rain_hearing; the
+## Unreal rules' WeatherRainHearing, the same number).
+@export var weather_rain_hearing: float = 0.6
 
 @export_group("Night vision")
 ## The scene's light under the moon (0..1 of daylight): what the goggles lift from (as Unreal's

@@ -49,6 +49,35 @@ func _run() -> void:
 	_server.time_of_day = day_time
 	await _seconds(0.3)
 	check(not brain.night and is_equal_approx(brain.sight_scale, 1.0), "and by a dry day that it is neither")
+	check(is_equal_approx(brain.hear_scale, 1.0), "and that steps are heard from their whole range")
+	# Footsteps (AiSenses, the Unreal rules' hearing): with no one in sight (a wall everywhere), a
+	# sprinter 12 m off is heard and gone to; in rain (15 m x 0.6 = 9 m) not; a walker from 6 m;
+	# someone crouched only from 2; no one standing still. (State 0 is PATROL, 1 INVESTIGATE.)
+	var no_sight := func(_a: Vector3, _b: Vector3) -> bool: return false
+	var me_was: Vector3 = me.global_position
+	var hears := func(dist: float, speed: float, sprint: bool, crouched: bool, share: float) -> bool:
+		brain.target = null
+		brain._set_state(0)
+		brain.hear_scale = share
+		me.global_position = brain.body.global_position + Vector3(dist, 0.0, 0.0)
+		me.velocity = Vector3(0.0, 0.0, speed)
+		me.sprinting = sprint
+		me.crouching = crouched
+		brain._perceive([me], no_sight)
+		var went: bool = brain.state == 1 and brain.last_known.distance_to(me.global_position) < 0.1
+		brain._set_state(0)
+		return went
+	var rain_share: float = AiSenses.rain_hearing(1.0, _server.cfg)
+	check(hears.call(12.0, 5.6, true, false, 1.0), "a sprinter 12 m off, out of sight, is heard and the bot goes to see")
+	check(not hears.call(12.0, 5.6, true, false, rain_share), "in rain the same sprinter is not heard (x%.1f)" % rain_share)
+	check(hears.call(8.0, 5.6, true, false, rain_share), "but from 8 m he is")
+	check(hears.call(5.0, 3.0, false, false, 1.0), "a walker is heard from 5 m")
+	check(not hears.call(5.0, 1.5, false, true, 1.0), "someone crouched is not, from 5 m")
+	check(not hears.call(1.0, 0.0, false, false, 1.0), "nor someone standing still, however near")
+	me.global_position = me_was
+	me.velocity = Vector3.ZERO
+	me.sprinting = false
+	me.crouching = false
 	# The technicals out of the way: placed anywhere each match, one parked on the line of fire took
 	# every shot, and its gun drew the bot off (the checks failed in about one run in four).
 	await _wait_until(func() -> bool: return not _server.vehicles.is_empty(), 3.0)

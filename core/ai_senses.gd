@@ -1,10 +1,11 @@
 class_name AiSenses
 extends RefCounted
-## The enemy AI's sight: how far and how wide a bot sees a player, by the light, the player's
-## stance and the air. Engine-neutral, and the same numbers and steps as the Unreal rules'
-## Wow::Ai::Senses, Ai::SightRangeFor and Ai::CanSee (unreal/Source/WorldOfWarriors/Rules/WowAi),
-## ported back on 2026-11-27 so a bot here sees as one there does: less at night, less against a
-## crouched or prone player, less in rain.
+## The enemy AI's senses: how far and how wide a bot sees a player, by the light, the player's
+## stance and the air, and how far it hears their footsteps. Engine-neutral, and the same numbers
+## and steps as the Unreal rules' Wow::Ai::Senses, Ai::SightRangeFor, Ai::CanSee and
+## Ai::StepsHeardWithin (unreal/Source/WorldOfWarriors/Rules/WowAi), ported back on 2026-11-27 so
+## a bot here sees and hears as one there does: less at night, less against a crouched or prone
+## player, less in rain.
 
 ## Metres a standing player is seen at by day, in clear air.
 const SIGHT_RANGE := 75.0
@@ -23,6 +24,13 @@ const TACTICAL_PER_POINT := 0.03
 const TACTICAL_FLOOR := 0.6
 ## Someone already being fought stays in view out of the cone within this share of the range.
 const FIGHTING_SHARE := 0.5
+## Metres a player's footsteps are heard from, behind a wall too: sprinting, running or walking,
+## crouched or prone (Ai::Senses::StepsSprint / StepsRun / StepsQuiet).
+const STEPS_SPRINT := 15.0
+const STEPS_RUN := 6.0
+const STEPS_QUIET := 2.0
+## Slower than this (m/s) a player makes no steps to hear.
+const STEPS_MIN_SPEED := 0.3
 
 
 static func tactical_factor(tactical: float) -> float:
@@ -56,6 +64,30 @@ static func sight_cone(night: bool) -> float:
 static func rain_sight(rain: float, cfg: BalanceConfig) -> float:
 	var r := clampf(rain, 0.0, 1.0) if is_finite(rain) else 0.0
 	return lerpf(1.0, clampf(cfg.weather_rain_sight, 0.0, 1.0), r)
+
+
+## How far a player's footsteps are heard (0: not at all), the Unreal rules' Ai::StepsHeardWithin.
+## `speed`: metres a second over the ground; `stance`: FpsMovement.STAND / CROUCH / PRONE.
+static func steps_heard_within(alive: bool, speed: float, sprinting: bool, stance: int,
+		tactical: float = 5.0) -> float:
+	if not alive or not is_finite(speed) or speed < STEPS_MIN_SPEED:
+		return 0.0
+	var r := STEPS_SPRINT if sprinting else (STEPS_QUIET if stance != FpsMovement.STAND else STEPS_RUN)
+	return r * tactical_factor(tactical)
+
+
+## The share of the footsteps' range heard in rain, which covers them (the Unreal rules'
+## Weather::HearingIn): 1 when dry, `cfg.weather_rain_hearing` in the hardest rain. `rain`: 0..1.
+static func rain_hearing(rain: float, cfg: BalanceConfig) -> float:
+	var r := clampf(rain, 0.0, 1.0) if is_finite(rain) else 0.0
+	return lerpf(1.0, clampf(cfg.weather_rain_hearing, 0.0, 1.0), r)
+
+
+## Whether footsteps `d` metres off are heard: within their range (steps_heard_within) times the
+## share the air leaves (`hear_scale`: rain_hearing; never above 1, and no number: as when dry).
+static func hears_steps(d: float, within: float, hear_scale: float = 1.0) -> bool:
+	var share := clampf(hear_scale, 0.0, 1.0) if is_finite(hear_scale) else 1.0
+	return d < within * share
 
 
 ## Whether an observer at `eye`, looking along `forward` (flat, unit length), sees a player whose
