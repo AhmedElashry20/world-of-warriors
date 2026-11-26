@@ -4,9 +4,10 @@ extends Node3D
 ## predicted weapon state and never changes it. Motion layers: hip/ADS/sprint poses, mouse sway,
 ## walk bob, a recoil spring per shot, and a reload that drops the magazine.
 ##
-## Rifle: "Adaptive Combat Rifle" by doomsentinel; arms: "FP arms" by DJMaesen (both CC-BY, see
-## CREDITS.md). The rifle is fitted at load time (its file is in centimetres with display copies);
-## the arms stay at the shoulders and two-bone IK puts the hands on the grip and the foregrip.
+## Rifle: "Assault rifle M4A1" by bobeer (since Oct 28; it was the "Adaptive Combat Rifle" by
+## doomsentinel); arms: "FP arms" by DJMaesen (both CC-BY, see CREDITS.md). The rifle is fitted at
+## load time (its file is in centimetres); the arms stay at the shoulders and two-bone IK puts the
+## hands on the grip and the handguard.
 
 const RIFLE_SCENE := "res://assets/weapons/rifle_carbine/scene.gltf"
 const ARMS_SCENE := "res://assets/weapons/fp_arms/scene.gltf"
@@ -53,6 +54,17 @@ const RED_DOT_WINDOW := 0.046
 ## line of sight, so in perspective it reached up to the dot whatever the riser. Dipped, it ends
 ## low in the window; the dot stays on the line of sight.
 const RED_DOT_TILT := 0.07
+## The carbine's holographic sight (the model's own, its glass cleared): the nose's dip aimed, as
+## RED_DOT_TILT; its ring's size (metres); and how far to the eye the ring begins to show (a
+## holographic ring is seen only through its window, not from the hip).
+const HOLO_TILT := 0.07
+const RETICLE_SIZE := 0.014
+const RETICLE_FROM := 0.45
+## Eye to the middle of the holographic sight's housing when aiming (metres): nearer than
+## SIGHT_DISTANCE, so its window (30 mm by 22) opens up on the screen as the shooters' do; no
+## nearer, so its back plate (4 cm behind its middle) stays beyond the camera's near plane (3 cm)
+## when a burst kicks the rifle back (5.3 cm at the hip, tools/recoil_strip.gd; 0.45 of it aimed).
+const HOLO_EYE := 0.11
 ## Length of the marksman rifle's scope (metres).
 const SCOPE_LENGTH := 0.3
 ## Rifle reach from the eye: a wall nearer than this would be inside the model.
@@ -159,6 +171,8 @@ var _ads_pose := Vector3(0, -0.1, -0.25)
 var _hip_pose := Vector3(0.12, -0.15, -0.3)
 ## The weapon's nose-down dip when aimed, about its sight (radians; the red dot's, see RED_DOT_TILT).
 var _ads_tilt := 0.0
+## Eye to the sight's point when aimed, for the weapon in the hands (the dip turns about that point).
+var _ads_eye := SIGHT_DISTANCE
 var _flash_t := 0.0
 ## The flash lighting the hands and rifle: an additive layer drawn over their meshes while the
 ## flash lasts (a real light stalls this GPU; see docs/DECISIONS.md).
@@ -252,6 +266,7 @@ func _ready() -> void:
 	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_shoulders = SHOULDERS
 	_ads_tilt = 0.0
+	_ads_eye = SIGHT_DISTANCE
 	_hip_sight = null
 	_ads_sight = null
 	_root = Node3D.new()
@@ -905,7 +920,7 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	pose += WALL_OFFSET * wall
 	pose += EQUIP_OFFSET * draw
 	# The aimed dip turns about the sight, which stays where the eye looks through it.
-	var sight := Vector3(0.0, 0.0, -SIGHT_DISTANCE) - _ads_pose
+	var sight := Vector3(0.0, 0.0, -_ads_eye) - _ads_pose
 	var dip_aim := _ads_tilt * ads
 	pose += sight - Basis(Vector3.RIGHT, -dip_aim) * sight
 	var steady := 1.0 - AIM_STEADY * ads
@@ -1044,7 +1059,13 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if _flash.visible != _lit_on:
 		_lit_on = _flash.visible
 		if _lit.is_empty():
-			_lit.assign(_root.find_children("*", "MeshInstance3D", true, false))
+			# Not the clear parts (a sight's glass, its ring): the glow is added over a mesh's whole
+			# face, and over a pane of glass that is a sheet of orange across the window at each shot.
+			_lit.assign(_root.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
+				if m.mesh == null or m.mesh.get_surface_count() == 0:
+					return false
+				var mat := m.get_active_material(0) as BaseMaterial3D
+				return mat == null or mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED))
 			_lit.erase(_flash)
 		for m in _lit:
 			m.material_overlay = _glow_material() if _lit_on else null
@@ -1104,8 +1125,9 @@ func warm_up() -> void:
 
 ## Loads the rifle and turns and scales it so the muzzle points down -Z, the magazine hangs below,
 ## and it is `length` long, centred on `parent`'s origin. Returns its parts and their bounds in
-## `parent` space: {"mag": Node3D, "scope_mesh": Node3D, "body", "scope", "fore", "magbox": AABB}.
-## Shared with the third-person soldiers and the weapons on the ground.
+## `parent` space: {"mag": Node3D, "scope_mesh": Node3D, "body", "scope", "fore", "magbox",
+## "window": AABB}; "window" is the box of the sight's two panes of glass (its front pane at the
+## box's far end, -Z). Shared with the third-person soldiers and the weapons on the ground.
 ##
 ## The carbine (CC-BY, see CREDITS.md) is cut by material, not by part: its sight is the "Spart"
 ## meshes; the magazine is cut out of the others by the triangles inside MAG_BOX (it comes out on a
@@ -1114,7 +1136,21 @@ func warm_up() -> void:
 const MAG_BOX := AABB(Vector3(-3.6, -18.0, -6.0), Vector3(7.2, 14.8, 11.5))
 const FORE_BOX := AABB(Vector3(-1.5, -9.6, 14.9), Vector3(3.0, 11.9, 4.6))
 const LASER_PARTS := ["part_1_low", "part_7_low"]
+## The sight's glass: its two panes are painted in the same texture as its housing (two pale green
+## rectangles, here in UV with a small margin), so they were opaque: "the scope shows nothing of
+## what is in front" (the owner, Oct 29). Their triangles are cut out by where their middles fall in
+## the texture and drawn as clear glass (split_lens).
+const LENS_UV: Array[Rect2] = [Rect2(0.8798, 0.5438, 0.1218, 0.0918), Rect2(0.6386, 0.7283, 0.1214, 0.0967)]
+## ... and the model's own reticle, a 1 cm plate between the panes painted with a red ring on black
+## (a black square in the window once the glass is clear): left out; ours is drawn in its place
+## (Viewmodel.build_reticle, first person only).
+const RETICLE_UV := Rect2(0.905, 0.911, 0.0395, 0.0395)
+## The sight's parts that hold them (the panes' and the plate's): only these are cut, so a stray
+## triangle of another part painted near those places stays where it is.
+const LENS_PARTS := ["Spart_6_low", "Spart_1_low"]
 static var _cut_cache := {}
+static var _lens_cache := {}
+static var _lens_mat: StandardMaterial3D
 static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 	var scene: Node3D = (load(RIFLE_SCENE) as PackedScene).instantiate()
 	var holder := Node3D.new()
@@ -1127,6 +1163,7 @@ static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 	scope.name = "Scope"
 	holder.add_child(scope)
 	var body := AABB()
+	var window := AABB()
 	var first := true
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
@@ -1140,6 +1177,19 @@ static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 		first = false
 		if n.begins_with("Spart_"):
 			mi.reparent(scope)
+			var cut := [mi.mesh, null]
+			if LENS_PARTS.any(func(l: String) -> bool: return n.begins_with(l)):
+				cut = _cut_lens(mi.mesh as ArrayMesh)
+				mi.mesh = cut[0]
+			if cut[1] != null:
+				var glass := MeshInstance3D.new()
+				glass.name = "Glass"
+				glass.mesh = cut[1]
+				glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				scope.add_child(glass)
+				glass.transform = mi.transform
+				var pane := xf * glass.get_aabb()
+				window = pane if window.size == Vector3.ZERO else window.merge(pane)
 		elif n.begins_with("part_"):
 			var cut := _cut_mag(mi.mesh as ArrayMesh, xf)
 			if cut[1] != null:
@@ -1165,7 +1215,100 @@ static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 		scope_box = b if sfirst else scope_box.merge(b)
 		sfirst = false
 	return {"mag": mag, "scope_mesh": scope, "body": to_space.call(body), "scope": to_space.call(scope_box),
-		"fore": to_space.call(FORE_BOX), "magbox": to_space.call(magbox)}
+		"fore": to_space.call(FORE_BOX), "magbox": to_space.call(magbox), "window": to_space.call(window)}
+
+
+## The triangles of `idx` (three indices each) apart by where their middles fall in `uvs`: [the
+## housing's, the lens' (in one of LENS_UV), the model's own reticle plate's (in RETICLE_UV)].
+static func split_lens(uvs: PackedVector2Array, idx: PackedInt32Array) -> Array:
+	var keep := PackedInt32Array()
+	var take := PackedInt32Array()
+	var drop := PackedInt32Array()
+	for t in range(0, idx.size() - 2, 3):
+		var mid := (uvs[idx[t]] + uvs[idx[t + 1]] + uvs[idx[t + 2]]) / 3.0
+		var into := keep
+		if RETICLE_UV.has_point(mid):
+			into = drop
+		else:
+			for r: Rect2 in LENS_UV:
+				if r.has_point(mid):
+					into = take
+		into.append_array([idx[t], idx[t + 1], idx[t + 2]])
+	return [keep, take, drop]
+
+
+## A surface's `arrays` with only the vertices its triangles `ids` use, renumbered: a mesh made of
+## them has those triangles' bounds, not the whole surface's.
+static func compact_surface(arrays: Array, ids: PackedInt32Array) -> Array:
+	var remap := {}
+	var order := PackedInt32Array()
+	var renumbered := PackedInt32Array()
+	for i in ids:
+		if not remap.has(i):
+			remap[i] = order.size()
+			order.append(i)
+		renumbered.append(remap[i])
+	var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for k in Mesh.ARRAY_MAX:
+		var src: Variant = arrays[k]
+		if src == null or k == Mesh.ARRAY_INDEX or count == 0:
+			continue
+		# One value a vertex, or several (a tangent's four floats).
+		var per := int(src.size() / count)
+		var dst: Variant = src.duplicate()
+		dst.resize(order.size() * per)
+		for j in order.size():
+			for c in per:
+				dst[j * per + c] = src[order[j] * per + c]
+		out[k] = dst
+	out[Mesh.ARRAY_INDEX] = renumbered
+	return out
+
+
+## Mesh `mesh` of the sight split into [the housing (the mesh itself if nothing is cut), its glass
+## (or null if it has none)], cached per mesh; the model's own reticle plate is in neither. The
+## glass is a mesh of its triangles alone (its bounds are the panes'), in clear glass (lens_glass).
+static func _cut_lens(mesh: ArrayMesh) -> Array:
+	if _lens_cache.has(mesh):
+		return _lens_cache[mesh]
+	var rest := ArrayMesh.new()
+	var glass := ArrayMesh.new()
+	var cut := false
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var uvs: Variant = arrays[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var parts := [idx, PackedInt32Array(), PackedInt32Array()]
+		if uvs != null and not idx.is_empty():
+			parts = split_lens(uvs, idx)
+		cut = cut or not (parts[1] as PackedInt32Array).is_empty() or not (parts[2] as PackedInt32Array).is_empty()
+		if not (parts[0] as PackedInt32Array).is_empty():
+			var a := arrays.duplicate()
+			a[Mesh.ARRAY_INDEX] = parts[0]
+			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			rest.surface_set_material(rest.get_surface_count() - 1, mesh.surface_get_material(s))
+		if not (parts[1] as PackedInt32Array).is_empty():
+			glass.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, compact_surface(arrays, parts[1]))
+			glass.surface_set_material(glass.get_surface_count() - 1, lens_glass())
+	var out := [rest if cut else mesh, glass if glass.get_surface_count() > 0 else null]
+	_lens_cache[mesh] = out
+	return out
+
+
+## The sight's glass: clear with a faint green cast (the panes' own colour) and a sheen, seen from
+## both sides.
+static func lens_glass() -> StandardMaterial3D:
+	if _lens_mat:
+		return _lens_mat
+	_lens_mat = StandardMaterial3D.new()
+	_lens_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_lens_mat.albedo_color = Color(0.62, 0.82, 0.74, 0.07)
+	_lens_mat.metallic = 0.5
+	_lens_mat.roughness = 0.05
+	_lens_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _lens_mat
 
 
 ## Mesh `mesh` (placed by `xf` in the rifle's space) split into [the rest, the magazine's triangles
@@ -1230,26 +1373,28 @@ func _build_rifle(scoped := false) -> void:
 		# The eye sits a little behind the eyepiece.
 		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
 	else:
-		# The model's sight has an opaque lens (the owner: "the scope shows nothing of what is in
-		# front"; its glass is painted in the same texture as its body, so it cannot be cleared on
-		# its own). Ours takes its place, at the hip and aimed alike: a round tube sight as in the
-		# owner's Call of Duty pictures (it was a box hood shown only aimed, "the scope's look" he
-		# found poor, and the model's at the hip).
-		(r["scope_mesh"] as Node3D).visible = false
-		# On a riser, as the shooters' red dots and holographic sights sit (the owner: aimed, "the
-		# weapon's head shows and blocks the view"): 12 mm left the rail ahead filling the window up
-		# to the dot; 34 mm puts it low in the window, under the dot.
-		sight.y += RED_DOT_RISE
-		_ads_tilt = RED_DOT_TILT
-		_ads_sight = build_tube_sight(_root, sc, sight)
+		# The model's own holographic sight, at the hip and aimed alike, the same one the soldiers
+		# carry seen from outside. Its lens was opaque ("the scope shows nothing of what is in
+		# front", the owner, Oct 29), so a built one stood in for it: a box hood (build_red_dot),
+		# then a round tube on a riser (build_tube_sight), "the scope's look" he found poor each
+		# time (Nov 27: against the authored rifle it read as a ring on a post). Now its two panes
+		# are cut out as clear glass (build_rifle, LENS_UV), the eye looks through the middle of
+		# its window, and our ring and dot stand between them where its own reticle plate was.
+		var win: AABB = r["window"]
+		sight = Vector3(win.get_center().x, win.get_center().y, sc.get_center().z)
+		_ads_tilt = HOLO_TILT
+		_ads_eye = HOLO_EYE
+		# Where the model's own reticle plate was: between the panes, in the window's middle.
+		_ads_sight = build_reticle(_root, win.get_center())
 	# Wrist targets: behind and above the pistol grip, and under the handguard.
 	_grip = Vector3(b.get_center().x + 0.03, mg.end.y - 0.03, mg.end.z + 0.17)
 	# The left hand on the handguard just ahead of the vertical foregrip, palm up under it (as
 	# the marksman rifle's): it held the foregrip, whose foot hangs 11 cm under the barrel, and on
 	# the phone's short screen the hand was always under its bottom edge (Nov 21, FORE_AHEAD).
 	_fore = Vector3(_muzzle.x + FORE_RIGHT, _muzzle.y - FORE_UNDER, fo.position.z - FORE_AHEAD)
-	_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
-	_hip_pose = _ads_pose + HIP_OFFSET
+	_ads_pose = Vector3(0.0, 0.0, -_ads_eye) - sight
+	# The hip hold is set from the sight's place at SIGHT_DISTANCE, whatever the eye's own distance aimed.
+	_hip_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight + HIP_OFFSET
 	_mag = r["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mg.get_center()
@@ -1336,6 +1481,57 @@ static func build_red_dot(parent: Node3D, sc: AABB, sight: Vector3) -> Node3D:
 	return root
 
 
+## A holographic sight's reticle at `at` (in `parent` space), facing the eye: a thin ring with four
+## ticks and a dot, red and unshaded. Shown by show_sight as the eye comes to the window.
+static func build_reticle(parent: Node3D, at: Vector3) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * RETICLE_SIZE
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = _holo_texture()
+	mat.albedo_color = Color(1.0, 0.16, 0.1)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Over the panes of glass, whichever the renderer sorts first.
+	mat.render_priority = 1
+	var mi := MeshInstance3D.new()
+	mi.name = "Reticle"
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static var _holo_tex: ImageTexture
+## A holographic reticle: a thin ring, a tick outside it at each quarter and a dot in the middle
+## (white; tinted by the material).
+static func _holo_texture() -> ImageTexture:
+	if _holo_tex:
+		return _holo_tex
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var q := (Vector2(x + 0.5, y + 0.5) - c) / (n * 0.5)
+			var d := q.length()
+			var a := 0.0
+			if d < 0.07:
+				a = 1.0
+			elif absf(d - 0.72) < 0.035:
+				a = 0.9
+			elif d > 0.72 and d < 0.97 and minf(absf(q.x), absf(q.y)) < 0.035:
+				a = 0.9
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()
+	_holo_tex = ImageTexture.create_from_image(img)
+	return _holo_tex
+
+
+## (Not used since Nov 27, as build_red_dot before it: the carbine carries its own holographic sight
+## again, its glass cleared. Kept for a weapon without a sight of its own.)
 ## A tube red-dot sight on a mount over the box `sc` (in `parent` space), its dot at `sight`: a round
 ## anodised tube (dark inside, so aimed it rings the view as a real one does), a lens hood at the
 ## front, faintly tinted glass and the red dot glowing on it, adjustment turrets on top and right.
@@ -1820,6 +2016,7 @@ func _build_shotgun() -> void:
 	var g := ShotgunModel.build(_root)
 	_muzzle = g["muzzle"]
 	# Cheek on the stock: the eye further behind the receiver than with the rifle's red dot.
+	_ads_eye = SHOTGUN_SIGHT_DISTANCE
 	_ads_pose = Vector3(0.0, 0.0, -SHOTGUN_SIGHT_DISTANCE) - (g["sight"] as Vector3)
 	_hip_pose = _ads_pose + HIP_OFFSET
 	var grip: Vector3 = g["grip"]
@@ -1867,6 +2064,7 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 		build_scope(_root, axis)
 		sight = axis + Vector3(0.0, 0.0, SCOPE_LENGTH * 0.5 + 0.06)
 	_ads_tilt = 0.0
+	_ads_eye = PISTOL_SIGHT_DISTANCE if pistol else SIGHT_DISTANCE
 	if pistol:
 		_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
 		_hip_pose = _ads_pose + PISTOL_HIP_OFFSET
@@ -1893,6 +2091,7 @@ func _build_pistol() -> void:
 	var p := PistolModel.build(_root)
 	_muzzle = p["muzzle"]
 	var sight: Vector3 = p["sight"]
+	_ads_eye = PISTOL_SIGHT_DISTANCE
 	_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
 	_hip_pose = _ads_pose + PISTOL_HIP_OFFSET
 	var g: Vector3 = p["grip"]
@@ -1949,11 +2148,24 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	return _kits.size() - 1
 
 
-## The weapon's own sight at the hip, ours (clear glass) from SIGHT_SWAP of the way to the eye.
+## The weapon's own sight at the hip, ours (clear glass) from SIGHT_SWAP of the way to the eye; a
+## holographic sight's ring alone (no hip sight to swap) comes up as the eye comes to its window.
 func show_sight(ads: float) -> void:
 	if _ads_sight and _hip_sight:
 		_ads_sight.visible = ads >= SIGHT_SWAP
 		_hip_sight.visible = ads < SIGHT_SWAP
+	elif _ads_sight is MeshInstance3D:
+		var seen := reticle_seen(ads)
+		_ads_sight.visible = seen > 0.0
+		var mat := (_ads_sight as MeshInstance3D).material_override as StandardMaterial3D
+		if mat:
+			mat.albedo_color.a = seen
+
+
+## How much of a holographic sight's ring shows at `ads` of the way to the eye (0 to 1): none at
+## the hip, all of it aimed.
+static func reticle_seen(ads: float) -> float:
+	return smoothstep(RETICLE_FROM, 1.0, ads)
 
 
 ## Everything that differs per weapon, captured after its _build_*: the root, poses, hand places
@@ -1962,7 +2174,7 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 	return {"root": _root, "muzzle": _muzzle, "ads": _ads_pose, "hip": _hip_pose, "grip": _grip, "fore": _fore,
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
-		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "hip_sight": _hip_sight, "ads_sight": _ads_sight,
+		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "eye": _ads_eye, "hip_sight": _hip_sight, "ads_sight": _ads_sight,
 		"handle": _handle_spot(), "shoulders": _shoulders}
 
 
@@ -1985,6 +2197,7 @@ func _use(slot: int) -> void:
 	_ads_pose = k["ads"]
 	_hip_pose = k["hip"]
 	_ads_tilt = k["tilt"]
+	_ads_eye = k.get("eye", SIGHT_DISTANCE)
 	_grip = k["grip"]
 	_fore = k["fore"]
 	_mag = k["mag"]

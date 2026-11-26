@@ -11457,3 +11457,75 @@ town, 16 players, at the start of play: nearest pair `0.0 m` (2 runs of 2).
   market (PUBG, Call of Duty, GTA)". Here nothing is seen; first whether this workspace can draw the game at
   all (software OpenGL under a virtual screen) so pictures can be made and judged; else what of movement and
   the map can be measured headless (foot slide, the gaits, the districts' checks).
+
+## 2026-11-27 — The rifle's sight in the hands: the model's own holographic sight, its glass clear (pictured here with software OpenGL)
+
+The owner (Nov 27, after two first-person pictures of Riyadh): "the weapon's look, the sight, the kinds of
+weapons, where they are placed: all of it needs changing". The first of them, the sight. Decision and his
+priorities: docs/DECISIONS.md, the same date.
+- **Seen first** (`tools/viewmodel_preview.gd`, and the game in Riyadh): the carbine is an authored, textured
+  model; the sight on it was ours, built by code (`build_tube_sight`: a ring 54 mm across and 36 mm long on a
+  post 8 cm over the rail). Beside the rifle it read as a ring on a stick, a fifth of the screen's height at
+  the hip. The model's own holographic sight was hidden since Oct 29 because its lens is painted in the same
+  texture as its housing (opaque: "the scope shows nothing of what is in front"); the soldiers seen from
+  outside and the rifles on the ground still carried it.
+- **Now the model's own sight, at the hip and aimed** (`Viewmodel.build_rifle`, shared with the soldiers and the
+  ground):
+  - its two panes (30 by 22 mm, 22 mm apart) are cut out of its housing by where they are painted in the
+    texture (`LENS_UV`, `split_lens`) into a mesh of their own in clear glass (`lens_glass`); the model's own
+    reticle plate between them (a red ring on a black square) is left out (`RETICLE_UV`); only the two parts
+    that hold them are cut (`LENS_PARTS`: a stray triangle of another part was caught otherwise);
+  - in the hands the eye looks through the middle of the window (`"window"` in what `build_rifle` returns), a
+    ring with four ticks and a dot where the plate was (`build_reticle`), shown only as the eye comes to the
+    window (`reticle_seen`: none at the hip, where a holographic ring is not seen);
+  - aimed, the eye is 11 cm from the sight's middle (`HOLO_EYE`; an open sight's 13.5 cm stays for the others,
+    and the hip hold is still set from 13.5 cm), no nearer: its back plate is 4 cm behind its middle and a burst
+    kicks the rifle back (5.3 cm at the hip, `tools/recoil_strip.gd`; 0.45 of it aimed), the camera's near
+    plane at 3 cm; the dip about the sight when aimed is per weapon now (`_ads_eye`);
+  - the muzzle flash's glow is not laid over clear parts (the glass, the ring): it is added over a mesh's whole
+    face, a sheet of orange across the window at each shot. Read in the code, not seen.
+- **The maker's mark** (rule 7): the sight's back plate still showed its maker's name and emblem in the light.
+  The colour map had them painted out on Oct 28; the normal map kept the relief.
+  `tools/textures/flatten_sight_mark.py` writes the plate's flat normal over it:
+  `mean difference in the box 11.01 -> 0.00`. Seen gone in the pictures.
+- **The credit** (CC-BY): `CREDITS.md` still named the rifle this one replaced on Oct 28 and not this one's
+  author. `assets/sketchfab_credits.json` now holds "Assault rifle M4A1" by bobeer with our changes, and
+  `CREDITS.md` is generated again (one row changed).
+- **Where the rifle sits at the hip:** the sight where the tube's dot was (0.69 across, 0.73 down a 16:9
+  screen, as tuned on the owner's phone on Nov 16 and 21); the window is 25 mm lower on the rifle than the
+  tube's dot was, so the rifle itself is 25 mm higher in the view (more of the receiver and the hand shown;
+  the front of the handguard at 0.61 down, it was 0.65).
+- Files: `scenes/range/viewmodel.gd`; `assets/weapons/rifle_carbine/textures/material_normal.jpg`;
+  `tools/textures/flatten_sight_mark.py`, `tools/sight_shot.gd` (new: the weapon as the game draws it on a
+  16:9 screen at the hip, half way and aimed, its sight close from three sides, the window's size printed);
+  `tests/unit/test_sight.gd` (new, 4 tests); `assets/sketchfab_credits.json`, `CREDITS.md`, `docs/ASSETS.md`,
+  `docs/DECISIONS.md`.
+- Measured (`tools/sight_shot.gd`, 1280x720): `WINDOW aimed: 194 x 148 px of 1280 x 720: 20.5 % of the height,
+  15.2 % of the width; its middle at (0.500, 0.490)` (the rear pane; the clear way through both panes is
+  smaller, about 17 % of the height by their sizes and distances; the tube's was about 28 %).
+- Pictures (not in the repository; made in the Linux cloud workspace with software OpenGL, llvmpipe, the High
+  tier held by `auto_graphics=false` in the settings file; **not seen on the owner's phone or Mac**): the game
+  in Riyadh by `tools/scope_shot.gd`, at the hip and aimed, before and after, sent to the owner.
+- **Honest state.** At the hip the rifle now looks like one weapon. Aimed, the sight is the real thing but
+  takes more of the view than the tube did: its housing is about a third of a 16:9 screen's width (about a
+  quarter of the phone's), its window smaller, and the folded rear sight shows under it behind the weapon
+  bar. That is the model's own shape (a 30 mm window in a 50 mm housing); a larger window means the eye nearer
+  still or another sight for the aim. The ring is drawn on a plane between the panes, not at infinity as a
+  real one. `build_tube_sight` and `build_red_dot` are kept, unused.
+- Evidence: unit `345 tests, 0 failed assertions` (341 and the 4 new); fire mode `11`, killcam `10`, movement
+  `62`, bots `37`, match `36` checks, all `0 failed` (run before the last two small changes, the glow's and the
+  glass' own material; after them the unit tests again `345 tests, 0 failed assertions`, and
+  `tools/recoil_strip.gd` (the real firing and pose code) and `tools/sight_shot.gd` ran without a script
+  error). Not run again: CP, operation, net, domination, hardpoint, story, kill confirmed, streak, bad line,
+  city (none touches the weapon in the hands; the soldiers' rifle is built by the same function, covered by
+  killcam, bots and match).
+- Presentation only: no rule changed, so nothing to port to `unreal/Rules` (2026-11-12).
+- Known: other CC-BY works that `docs/ASSETS.md` lists are not in `CREDITS.md` either (the soldier by
+  DanlyVostok, the light machine gun by DJMaesen, and others to be checked): a credits audit is due before
+  any release. The third person's and the ground's rifles have the clear glass too; not pictured.
+- For the owner: look at the picture; say if the aimed view should open up more, or if another kind of sight
+  is wanted.
+- Next (his order): the weapons' kinds in the hands (pistol, marksman rifle, shotgun: each one's look and
+  hold, pictured), the right hand that does not show at the hip, and the weapons carried on the body seen
+  from outside; then the walk and the run, the jump and the parachute; then the walls' repeating texture and
+  the arrival view.

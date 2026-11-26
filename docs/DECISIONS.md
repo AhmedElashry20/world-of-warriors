@@ -695,3 +695,22 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   stay equal byte for byte.
 - What cannot be done on this Mac: open the Unreal editor, Blueprints, materials, Lumen, the Android/iOS
   builds of the Unreal client. Those wait for the new Mac; the rules, data and tests do not.
+
+## 2026-11-27 — The new Mac waits; the look comes first here; the carbine carries its own sight
+
+- **The owner (Nov 27, 01:35):** the new Mac has not come and there is no money for it at present. So the
+  Unreal 5 client of docs/M5_PRO_PLAN.md waits with it, and the look he asks for is worked on in this game on
+  the present Mac (Godot, `gl_compatibility`; the rules still go to `unreal/` as decided on 2026-11-12).
+- **His priorities the same night:** the graphics, the movement and the map "better than the best games on the
+  market (PUBG, Call of Duty, GTA)"; of the weapons, "the weapon's look, the sight, the kinds of weapons, where
+  they are placed: all of it needs changing"; of the movement, the walk, the run, the jump and the parachute's
+  landing; and "understand the other games, reverse-engineer them and apply that to my game's system". Taken as
+  docs/REFERENCE_GAMES.md already says: how those games work and their numbers, built here as our own; none of
+  their files, models, animations, sounds, names or logos (CLAUDE.md rule 7). Order: the weapons, then the
+  movement, then the graphics and the map; one change a step, pictured before and after.
+- **The carbine's sight in the hands is the model's own holographic sight** (it was a tube built by code, and a
+  box hood before it, both of which he found poor): an authored, textured part beside which a built one reads
+  as a toy, and the same sight the soldiers carry seen from outside. Its glass is cut out clear and its
+  maker's mark is gone from the normal map too. What it costs, said to him with the pictures: aimed, its
+  housing takes more of the view and its window is smaller than the tube's (the model's own proportions). If
+  he wants the window larger: the eye nearer still (`Viewmodel.HOLO_EYE`), or the round sight back for the aim.
