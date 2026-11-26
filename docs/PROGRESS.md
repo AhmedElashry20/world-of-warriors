@@ -11390,3 +11390,37 @@ report, and the all-round notice within 7 m with a clear line). So both halves a
 - Next: the two suites that fail on Linux here traced (story's start place, kill confirmed's tag on the
   client): whether the game or the tests assume the Mac; then Nov 23's list (the shop signs' and windows'
   light in the wet streets needs a screen, so first what can be checked headless).
+
+## 2026-11-27 — A story's player dealt a random place at the start of play (fixed); kill confirmed's test no longer needs a slow start (headless)
+
+The two suites that failed in the Linux workspace on the untouched 4640582, traced. Both came from one thing:
+there the client is in before play starts (on the Mac, after), so the start of play's dealing of places, and
+what stands where in its first second, happen with the player already in.
+- **Story, a defect of the game:** at the start of play (`Range`, "a new match and the start of play put
+  everyone back at their team's end") every player is dealt one of the map's team points, not asked of
+  `_team_spawn`, so `StoryDirector.spawn_for` was passed by: a player who had joined before play started was
+  put 190 to 240 m from the mission's start (measured in three runs: 192.55, 237.82, 224.15 m; the test's
+  "the player starts there", 7 runs of 7 failed). Now in a story the start of play asks `_team_spawn` (the
+  checkpoint for the player's team, the landmark for the other), as joining and coming back already did.
+  After: story `24 checks, 0 failed`, 3 runs of 3.
+- **Kill confirmed, the test:** at the start of play a team stands at its end, two on one point where it
+  has fewer points than members (town: bots -9 and -15 on the same point, a third 2.6 m off), so the foe the
+  test fells drops the tag inside a teammate, who takes it back in the next step (`TAG_REACH` 1.4 m): the
+  client never has it, and the test then read `server._pickups[tags[0]]`, a script error that left the run
+  hanging (killed after 200 s). `tests/run_kc_tests.gd`: the foe is moved apart first (5 m at a time towards
+  the player until no one living is within 8 m); a tag gone is a failed check, not a script error; the
+  client's scoreboard is waited for by the game's clock (the table goes out every `ROSTER_EVERY` snapshots,
+  2 s; the 30 frames waited were 0.2 s at this workspace's 145 frames a second). After: `9 checks, 0 failed`,
+  4 runs of 4, in 11 s.
+- Seen on the way, not changed: the dealing puts two players on one point when a team has more members than
+  points (`pts[next[team] % pts.size()]`), so they start inside each other and a tag dropped there is denied
+  at once. Spreading them needs a place known to be clear beside the point.
+- Where it was run: the Linux cloud workspace (Godot 4.7.2 headless, 2 CPUs), not the Mac.
+- Evidence, all the suites in this workspace now: unit `336 tests, 0 failed assertions`; story `24`, kill
+  confirmed `9`, bots `37`, match `36`, CP `17`, operation `61`, net `103`, domination `7`, hardpoint `8`,
+  movement `62`, killcam `10`, streak `10`, fire mode `11`, bad line `29`, city (all districts) `510` checks,
+  all `0 failed`. (Bots, CP, operation, net, domination and hardpoint were run before this entry's two
+  changes, which touch only a story's start of play and the kill confirmed test.)
+- For the owner: nothing to do.
+- Next: no two players dealt the same point at the start of play (a clear place beside it, with a test); then
+  Nov 23's list as far as it can be checked without a screen.

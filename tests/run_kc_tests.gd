@@ -35,21 +35,42 @@ func _run() -> void:
 	var foe_id: int = server.players.keys().filter(func(i: int) -> bool: return m.team_of(i) != team)[0]
 	var foe: Node = server.players[foe_id]
 	var start: int = m.scores[team]
+	# The foe apart from everyone before they fall: at the start of play a team stands at its end
+	# of the map (two on one point where it has fewer points than members), and a teammate within
+	# TAG_REACH of the fallen takes the tag back in the next step, before the client ever has it.
+	# (So it went wherever the client was in before play started: on a slow machine, every run.)
+	var apart := func(at: Vector3) -> bool:
+		for pid: int in server.players:
+			var q: Node = server.players[pid]
+			if pid != foe_id and q.alive and q.global_position.distance_to(at) < 8.0:
+				return false
+		return true
+	var towards_me: Vector3 = (me.global_position - foe.global_position).normalized()
+	for step in 12:
+		if apart.call(foe.global_position):
+			break
+		foe.global_position += towards_me * 5.0
 	server._damage(me.peer_id, me, foe, 999.0, false)
 	check(m.scores[team] == start, "a kill alone does not score")
 	var tags: Array = server._pickups.keys().filter(func(i: int) -> bool: return int(server._pickups[i]["kind"]) == server.KIND_TAG0 + m.team_of(foe_id))
 	check(tags.size() == 1, "the fallen enemy drops a tag")
 	var seen := await _wait_until(func() -> bool: return client._pickups.has(tags[0]) if not tags.is_empty() else false, 2.0)
 	check(seen, "the client sees the tag")
-	if not tags.is_empty():
+	if not tags.is_empty() and not server._pickups.has(tags[0]):
+		# (A failure, not a script error that leaves the run hanging.)
+		check(false, "the tag is still on the ground for the player to walk over")
+	elif not tags.is_empty():
 		var at: Vector3 = server._pickups[tags[0]]["pos"]
 		var confirmed := await _wait_until(func() -> bool:
 			me.global_position = Vector3(at.x, 0.1, at.z)
 			return m.scores[team] == start + 1, 2.0)
 		check(confirmed and not server._pickups.has(tags[0]), "walking over it confirms the kill: a point")
 		check(m.stats[me.peer_id][2] == TdmMatch.KILL_POINTS + TdmMatch.TAG_POINTS, "the kill and the tag add to the player's own score (%d)" % m.stats[me.peer_id][2])
-		await _frames(30)
-		check(client.tdm.stats.get(me.peer_id, [0, 0, 0])[2] == m.stats[me.peer_id][2], "the client's scoreboard has the same score")
+		# (The table goes out every ROSTER_EVERY snapshots, 2 s of play: waited for by the game's
+		# clock, not 30 frames, which are 0.2 s where the two sides run at 145 frames a second.)
+		var same := await _wait_until(func() -> bool:
+			return client.tdm.stats.get(me.peer_id, [0, 0, 0])[2] == m.stats[me.peer_id][2], 3.0)
+		check(same, "the client's scoreboard has the same score")
 	# A teammate's tag picked up by the team denies the kill: no point.
 	var mate_id: int = server.players.keys().filter(func(i: int) -> bool: return i != me.peer_id and m.team_of(i) == team)[0]
 	server._damage(foe_id, null, server.players[mate_id], 999.0, false)

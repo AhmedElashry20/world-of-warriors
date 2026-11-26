@@ -1721,7 +1721,9 @@ func _server_tick(dt: float) -> void:
 			for id in players:
 				var team := tdm.team_of(id)
 				var pts: Array = dealt[team] if team >= 0 else []
-				if pts.is_empty():
+				# (A story's own places, not the map's team points: a player who had joined before
+				# play started was dealt one of those, 200 m from the mission's start.)
+				if story or pts.is_empty():
 					(players[id] as NetPlayer).respawn(_team_spawn(team))
 					continue
 				(players[id] as NetPlayer).respawn(pts[next[team] % pts.size()])
