@@ -11570,3 +11570,62 @@ now, then the poorest of them that can be mended with what is in the repository.
 - Next: the shotgun (rebuilt by code with a proper stock, a round receiver and wood from the repository's
   textures, unless a licensed model is given), the machine pistol's hold, the pistol's place at the hip, the
   right hand at the rifle's hip; then the weapons carried on the body; then the walk and the run.
+
+## 2026-11-27 — The shotgun rebuilt: rounded parts, a shaped stock, a pump that stops at the receiver (pictured here with software OpenGL)
+
+The owner's "the weapon's look ... the kinds of weapons ... need changing" (Nov 27). The shotgun was the
+poorest model in the hands (the entry before): our placeholder of boxes and cylinders. No authored shotgun
+is in the repository, so it is rebuilt by code (docs/DECISIONS.md, the same date).
+- **Before** (`ShotgunModel`, 45 meshes, 6624 triangles, 4224 of them in the 7 mm bead): a flat grey block
+  of a receiver, a plank of a stock with a box under it, a box of a grip, a cylinder of a pump that stood
+  against the receiver and slid 8.5 cm into it at every shot.
+- **Now** (`scenes/range/shotgun_model.gd`, 12 meshes, 2968 triangles):
+  - the solid parts are **lofted through rounded sections** (`ShotgunModel.loft_mesh`, `section`: rings of
+    [z, y, half width, half height, roundness] from flat-sided to an ellipse, smooth normals, closed ends,
+    the texture round the part and its grain along it): the receiver (slimmer at the front, lower at the
+    back), the pump (fuller in the middle), the pistol grip (oval, a dark cap under it), the stock (a slim
+    wrist, the comb falling to the heel, the underside down to the toe) and its recoil pad;
+  - the receiver has its ejection port and bolt, a loading port underneath, two pins and the safety's
+    button, a trigger plate, a trigger guard (a ring) and a trigger; the barrel a collar at the receiver
+    and a ring at the muzzle; the shell tube its cap and the clamp to the barrel;
+  - **the pump stands a stroke (`PUMP_TRAVEL`, 8.5 cm) ahead of the receiver** (`RECEIVER_FRONT`,
+    `PUMP_HALF`), the tube and its two action bars bare between them, and comes back to the receiver, not
+    into it. `"fore"` (the left hand's place) is 4 cm further forward for it;
+  - the wood darker and calmer (an oiled walnut, a satin sheen), the steel a neutral dark (a bluish grey
+    came out bright blue under the game's sky), the small parts' ends bright;
+  - **joined** (`ShotgunModel.join`): one mesh a material in each part that moves as one (the body, the
+    pump, the stock, the shell), their places, turns and sizes taken into the mesh (a face's direction by
+    the inverse transposed, so the stretched trigger guard is lit right).
+  - What `build()` returns is kept (the muzzle, the sight, the grip, the pump's node, the shell, the stock),
+    so the hands (`Viewmodel._build_shotgun`), the soldiers (`SoldierModel`) and the ground
+    (`range.gd`) take it as before; the muzzle, the sight line and the grip are where they were.
+- Tools: `tools/sight_shot.gd` also draws the whole weapon without the hands (from its left, from over its
+  right), a pump gun with its pump pulled back (at the hip and whole), and **no longer draws a shotgun's
+  stock aimed** (the game does not, `Viewmodel.update_pose`: the tool's aimed picture was wrong before);
+  `tools/scope_shot.gd` takes the weapons to picture in the game (`--wow-scope-shots=<dir>,<name>,3` the
+  shotgun).
+- Files: `scenes/range/shotgun_model.gd`, `tools/sight_shot.gd`, `tools/scope_shot.gd`,
+  `tests/unit/test_shotgun_model.gd` (new, 4 tests: the section from a rounded box to an ellipse; the loft
+  closed, its faces and normals outwards, its texture along it; the join; what `build()` returns, its
+  triangles and meshes, a metre from butt to muzzle), `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the shotgun at the hip **in the game** (Riyadh's street, the same spot before and after), whole
+  from its left and from over its right, sent to the owner. Also looked at here: aimed in the game, the
+  pump forward and back, the shell-by-shell reload through `Viewmodel.update_pose`
+  (`tools/reload_preview.gd`), a soldier holding it from both sides.
+- Honest state:
+  - the model is better; **the holds are as they were**. At the hip the whole stock is drawn ahead of the
+    eye (the eye is 26 cm behind the receiver, `SHOTGUN_SIGHT_DISTANCE`, and the hip pose is taken from
+    the aimed one), a long beam of wood across the lower right of the screen; aimed, the stock is not
+    drawn and the receiver's back is a small dark shape with the grip under it. Both belong to the hip
+    holds' step;
+  - on a soldier (as another player sees him) the left hand is open beside the receiver's front and does
+    not hold the pump: so it was before too (pictured both), and the pump is now 4 cm further ahead of it;
+  - a code-built gun still: no engraving, no wear, no checkering; beside the pack's authored guns it reads
+    as simpler.
+- Evidence: unit `352 tests, 0 failed assertions` (348 and the 4 new); killcam `10`, fire mode `11`,
+  match `36`, bots `37`, movement `62`, net `103` checks, all `0 failed`.
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the hip holds (the shotgun's: the gun nearer so its stock is under the screen, and its aimed
+  view; the machine pistol with neither hand in view; the pistol small and low; the rifle's right hand),
+  then the soldier's hands on the shotgun and the weapons carried on the body; then the walk and the run.

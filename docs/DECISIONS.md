@@ -714,3 +714,17 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   maker's mark is gone from the normal map too. What it costs, said to him with the pictures: aimed, its
   housing takes more of the view and its window is smaller than the tube's (the model's own proportions). If
   he wants the window larger: the eye nearer still (`Viewmodel.HOLO_EYE`), or the round sight back for the aim.
+
+## 2026-11-27 — The shotgun stays our own, built by code (rebuilt), until a licensed model is given
+
+- There is no authored shotgun in the repository and none was fetched: a model's licence and its place in
+  `docs/ASSETS.md` are the owner's to choose (rule 7), as with the weapons he chose before. So the shotgun
+  (`ShotgunModel`, ten of the hundred weapons of his list) is rebuilt by code instead of waiting: its solid
+  parts lofted through rounded sections, a generic pump gun of no maker's shape and with no marks.
+- **Its pump stands a stroke ahead of the receiver** and comes back to it (it stood against the receiver and
+  slid 8.5 cm inside it): the left hand's place on it is 4 cm further forward for it (`"fore"`).
+- **Its parts are joined into one mesh a material** in each part that moves as one (12 meshes for 45): the
+  cost on the owner's Mac and on a phone is counted in draw calls, and a soldier's weapon is drawn for every
+  soldier in view.
+- When a licensed model is given, `ShotgunModel.build` is the one place to change (it returns the muzzle, the
+  sight, the grip, the pump, the shell and the stock that the hands, the soldiers and the ground take).

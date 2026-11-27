@@ -1,7 +1,9 @@
 extends SceneTree
 ## Draws the weapon in the hands as the game does on a 16:9 screen (the game's 90 degree view, the
 ## weapon squeezed to its own 64 degree upright view, NetPlayer.viewmodel_squeeze): at the hip,
-## half way to the eye and aimed, then its sight close from the side, the rear and the front.
+## half way to the eye and aimed, then its sight close from the side, the rear and the front, then
+## the whole weapon without the hands from its left and from over its right. A pump gun also
+## with its pump pulled back (at the hip, and whole from its left).
 ## Prints the sight's window on the screen aimed (its share of the screen's height and width).
 ##   godot --path . --resolution 1280x720 --script res://tools/sight_shot.gd -- <out_dir> [dmr|shotgun|pistol|<a code from the owner's list, ar_01 ...>]
 
@@ -77,12 +79,25 @@ func _run() -> void:
 		for i in 4:
 			vm.position = vm._hip_pose.lerp(vm._ads_pose, a) + (sight - Basis(Vector3.RIGHT, -tilt * a) * sight)
 			vm.show_sight(a)
+			# As Viewmodel.update_pose: a shotgun's stock is against the cheek aimed, not drawn.
+			if vm._stock:
+				vm._stock.visible = a < 0.6
 			vm.rotation = vm._hip_rot * (1.0 - a) + Vector3(-tilt * a, 0.0, 0.0)
 			vm.place_arms()
 			vm._left_target.position = vm.within_reach(vm._fore)
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out.path_join("sight_%s.png" % pose[0]))
+		# A pump gun at the hip with its pump pulled back, the hand with it (as update_pose).
+		if a == 0.0 and vm._pump:
+			var back := Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL)
+			vm._pump.position = vm._pump_rest + back
+			for i in 4:
+				vm._left_target.position = vm.within_reach(vm._fore + back)
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join("sight_hip_pumped.png"))
+			vm._pump.position = vm._pump_rest
 	# The window aimed: the glass' corners on the screen.
 	var glass: MeshInstance3D = vm._root.find_child("Glass", true, false)
 	if glass:
@@ -101,6 +116,8 @@ func _run() -> void:
 	vm.position = Vector3.ZERO
 	vm.rotation = Vector3.ZERO
 	vm.show_sight(0.0)
+	if vm._stock:
+		vm._stock.visible = true
 	vm.place_arms()
 	var target: Vector3 = vm.global_transform * sight
 	cam.reparent(world)
@@ -113,4 +130,25 @@ func _run() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out.path_join("sight_%s.png" % view[0]))
+	# The whole weapon from its left and from above its right shoulder, the hands off it.
+	if vm._arms:
+		vm._arms.visible = false
+	var middle: Vector3 = vm.global_transform * ((vm._muzzle as Vector3) * 0.5 + Vector3(0.0, -0.03, 0.2))
+	for view: Array in [["whole_left", Vector3(-1.0, 0.12, 0.0)], ["whole_right", Vector3(0.75, 0.35, 0.6)]]:
+		cam.global_position = middle + (view[1] as Vector3)
+		cam.look_at(middle)
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out.path_join("sight_%s.png" % view[0]))
+	# And from its left with the pump pulled back (a pump gun).
+	if vm._pump:
+		vm._pump.position = vm._pump_rest + Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL)
+		cam.global_position = middle + Vector3(-1.0, 0.12, 0.0)
+		cam.look_at(middle)
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out.path_join("sight_whole_left_pumped.png"))
+		vm._pump.position = vm._pump_rest
 	quit()
