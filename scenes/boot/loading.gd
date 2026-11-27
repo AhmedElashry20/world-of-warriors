@@ -8,7 +8,7 @@ extends Control
 ## it is: cover, the circle, grenades, healing, the weapons' draw, the map, the houses...)
 const TIPS := ["tip.smoke", "tip.crate", "tip.ammo", "tip.plane", "tip.landmark", "tip.lean", "tip.revive",
 	"tip.cover", "tip.zone", "tip.flash", "tip.cook", "tip.bandage", "tip.draw", "tip.head", "tip.prone",
-	"tip.gunfire", "tip.houses", "tip.no_combat", "tip.car", "tip.bag", "tip.armour", "tip.uav", "tip.map", "tip.falcon", "tip.haboob", "tip.heirloom", "tip.caravan"]
+	"tip.gunfire", "tip.houses", "tip.no_combat", "tip.car", "tip.bag", "tip.armour", "tip.uav", "tip.map", "tip.falcon", "tip.haboob", "tip.heirloom", "tip.caravan", "tip.districts"]
 var _bar: ProgressBar
 var _target := ""
 var _done := false

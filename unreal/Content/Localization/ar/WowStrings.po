@@ -3270,3 +3270,27 @@ msgstr "الحمولة بقت بتاعتك: +{xp} خبرة"
 msgctxt "WowStrings,tip.caravan"
 msgid "Caravans cross the towns: walk with one to its end for pay, or take down its guards and raid it, and be hunted."
 msgstr "القوافل بتعدي البلاد: امشي مع واحدة لآخرها وخد أجرتك، أو وقّع حراسها واسرقها وتبقى مطلوب."
+
+msgctxt "WowStrings,district.hostile"
+msgid "{place}: the quarter remembers what you did. Its people flee, its doors shut"
+msgstr "{place}: الحي فاكر عملت إيه. الناس بتهرب منك والأبواب بتتقفل"
+
+msgctxt "WowStrings,district.wary"
+msgid "{place}: people here are wary of you"
+msgstr "{place}: الناس هنا قلقانة منك"
+
+msgctxt "WowStrings,district.calm"
+msgid "{place}: calm again"
+msgstr "{place}: الدنيا هديت"
+
+msgctxt "WowStrings,district.friendly"
+msgid "{place}: you kept the peace here. The market is busy and people are glad to see you"
+msgstr "{place}: حافظت على أمان الحي ده. السوق عامر والناس فرحانة بيك"
+
+msgctxt "WowStrings,district.here"
+msgid "This quarter"
+msgstr "الحي ده"
+
+msgctxt "WowStrings,tip.districts"
+msgid "The towns remember: shoot and kill in a quarter and its people turn against you; keep its peace, bring its caravans in, and its market fills."
+msgstr "البلاد بتفتكر: لو ضربت نار وقتلت في حي أهله بيقلبوا عليك؛ ولو حافظت على أمانه وجبت قوافله سليمة سوقه بيعمر."

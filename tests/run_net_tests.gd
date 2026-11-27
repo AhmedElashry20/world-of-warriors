@@ -118,6 +118,7 @@ func _run() -> void:
 	await _falcon_checks()
 	await _haboob_checks()
 	await _caravan_checks()
+	await _district_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -335,6 +336,31 @@ func _falcon_checks() -> void:
 	await _seconds(0.3)
 
 
+## The town that remembers (DistrictMemory, docs/IDEAS.md 6): A's shots lower his quarter's
+## standing on the server, and both clients are told; a killing lowers it more.
+func _district_checks() -> void:
+	var gs: Node = root.get_node("GameState")
+	gs.cli["districts"] = "1"
+	var sa: Node3D = _server.players[_id(_a)]
+	var sb: Node3D = _server.players[_id(_b)]
+	var at: Vector3 = sa.global_position
+	var before: float = _server.districts.standing_at(at)
+	_aim_a = func() -> Vector3: return sa.global_position + Vector3(0, -1.0, -6.0)
+	for i in 8:
+		await _tap()
+	_aim_a = Callable()
+	var after: float = _server.districts.standing_at(at)
+	check(after < before - 2.0, "DISTRICTS: A's shots lower his quarter's standing on the server (%.1f -> %.1f)" % [before, after])
+	var told := await _wait_until(func() -> bool: return is_equal_approx(_a.districts.standing_at(at), _server.districts.standing_at(at)) and is_equal_approx(_b.districts.standing_at(at), _server.districts.standing_at(at)), 3.0)
+	check(told, "both clients are told (A %.1f, B %.1f)" % [_a.districts.standing_at(at), _b.districts.standing_at(at)])
+	var b_at: Vector3 = sb.global_position
+	var b_before: float = _server.districts.standing_at(b_at)
+	_server._damage(_id(_a), sa, sb, 999.0, false)
+	check(absf(_server.districts.standing_at(b_at) - (b_before + DistrictMemory.KILL)) < 0.01, "a killing there lowers it by %.0f more" % -DistrictMemory.KILL)
+	gs.cli.erase("districts")
+	await _wait_until(func() -> bool: return sb.alive, 6.0)
+
+
 ## The caravan (CaravanSim, docs/IDEAS.md 5): none in a test world by itself; one set out on the
 ## server walks on both clients with its three guards; A walking with it to its end is paid once,
 ## B far off nothing; then B downs the guards of the next one and reaches its lead camel: it is
@@ -390,7 +416,8 @@ func _caravan_checks() -> void:
 	_server.caravan.distance = _server.caravan.length() - 0.5
 	var end: Vector3 = _server.caravan.point_at(_server.caravan.length())
 	sa.global_position = end + Vector3(0, 0.5, 6.0)
-	sb.global_position = Vector3(-60, sb.global_position.y, -60)
+	# (On the ground there: at his old height he was under the range's rise and fell for ever.)
+	sb.global_position = Vector3(-60, _server._ground_y(-60, -60) + 0.3, -60)
 	var arrived := await _wait_until(func() -> bool: return not paid_a.is_empty(), 3.0)
 	check(arrived and paid_a[0] == ["escort", CaravanSim.ESCORT_XP] and paid_b.is_empty(), "arrived: A who walked with it is paid (%s), B far off not" % [paid_a])
 	_server._caravan_pay(_id(_a), "escort", CaravanSim.ESCORT_XP)
@@ -407,7 +434,7 @@ func _caravan_checks() -> void:
 	await _seconds(0.3)
 	var downed: bool = _server._caravan_guards.all(func(g: int) -> bool: return not _server.players[g].alive and _server.players[g].respawn_left == INF)
 	check(downed and _server._caravan_hostile.has(_id(_b)), "B downs its guards (they stay down) and is its enemy")
-	sa.global_position = Vector3(60, sa.global_position.y, 60)
+	sa.global_position = Vector3(60, _server._ground_y(60, 60) + 0.3, 60)
 	var lead_cam: Array = _server.caravan.camel(0)
 	sb.global_position = (lead_cam[0] as Vector3) + Basis(Vector3.UP, float(lead_cam[1])) * Vector3(1.6, 0.5, -1.0)
 	var raided := await _wait_until(func() -> bool: return not paid_b.is_empty(), 3.0)

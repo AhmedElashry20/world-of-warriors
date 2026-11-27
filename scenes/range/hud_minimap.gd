@@ -384,6 +384,19 @@ func _draw() -> void:
 		var d := hab.density_at(p.global_position, hab.t)
 		if d > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.4, 0.26, 0.75 * d))
+	# The town that remembers: quarters turned against us in red, those at peace in green.
+	var memory: DistrictMemory = session.get("districts")
+	if memory:
+		for key: Vector2i in memory.cells:
+			var v: float = memory.cells[key]
+			if v > DistrictMemory.WARY and v < DistrictMemory.FRIENDLY:
+				continue
+			var col := Color(0.85, 0.15, 0.1, clampf(-v / 100.0, 0.15, 1.0) * 0.4) if v <= DistrictMemory.WARY else Color(0.3, 0.75, 0.3, clampf(v / 100.0, 0.0, 1.0) * 0.3)
+			var c0 := Vector3(key.x * DistrictMemory.CELL, 0.0, key.y * DistrictMemory.CELL)
+			var quad := PackedVector2Array()
+			for off: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				quad.append(xf * to_pixel(c0 + Vector3(off.x, 0.0, off.y) * DistrictMemory.CELL, _corner, _px))
+			draw_colored_polygon(quad, col)
 	# The caravan: its road (dotted, gold) and its camels; whoever raided it, hunted, in red with a
 	# ring, where he was last seen.
 	var cv: CaravanSim = session.get("caravan")

@@ -562,8 +562,34 @@ func _on_falcon(owner_id: int, team: int) -> void:
 		message(tr("range.falcon_theirs"))
 
 
+## The town that remembers (DistrictMemory): entering a quarter, its mood if it is not calm (or
+## calm again after one that was not), with its place's name.
+var _quarter := Vector2i(1 << 30, 0)
+var _quarter_mood := "calm"
+var _quarter_t := 0.0
+
+
+func _check_quarter(dt: float) -> void:
+	_quarter_t -= dt
+	var p: NetPlayer = session.local_player
+	var map: Node = session.get("map")
+	if _quarter_t > 0.0 or p == null or not p.alive or not (map is CityMap or map is TownMap) or session.get("tdm") != null:
+		return
+	_quarter_t = 0.5
+	var key := DistrictMemory.cell_of(p.global_position)
+	if key == _quarter:
+		return
+	_quarter = key
+	var mood := DistrictMemory.mood((session.districts as DistrictMemory).standing_at(p.global_position))
+	if mood != _quarter_mood and (mood != "calm" or _quarter_mood in ["hostile", "wary"]):
+		var place: String = map.place_name(Vector2(p.global_position.x, p.global_position.z), TranslationServer.get_locale().begins_with("ar")) if map.has_method("place_name") else ""
+		message(Loc.fmt("district." + mood, {"place": place if place != "" else tr("district.here")}))
+	_quarter_mood = mood
+
+
 func _process_timed(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
+	_check_quarter(dt)
 	if Input.is_action_just_pressed("falcon") and Time.get_ticks_msec() < _falcon_back:
 		message(tr("range.falcon_wait") % ceili((_falcon_back - Time.get_ticks_msec()) / 1000.0))
 	if session.touch:

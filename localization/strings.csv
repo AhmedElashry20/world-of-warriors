@@ -816,3 +816,9 @@ range.caravan_you_raided,"You raided the caravan: you are hunted for a minute, e
 range.caravan_paid_escort,Paid for the escort: +{xp} experience,أجرة الحراسة: +{xp} خبرة
 range.caravan_paid_raid,The cargo is yours: +{xp} experience,الحمولة بقت بتاعتك: +{xp} خبرة
 tip.caravan,"Caravans cross the towns: walk with one to its end for pay, or take down its guards and raid it, and be hunted.",القوافل بتعدي البلاد: امشي مع واحدة لآخرها وخد أجرتك، أو وقّع حراسها واسرقها وتبقى مطلوب.
+district.hostile,"{place}: the quarter remembers what you did. Its people flee, its doors shut",{place}: الحي فاكر عملت إيه. الناس بتهرب منك والأبواب بتتقفل
+district.wary,{place}: people here are wary of you,{place}: الناس هنا قلقانة منك
+district.calm,{place}: calm again,{place}: الدنيا هديت
+district.friendly,{place}: you kept the peace here. The market is busy and people are glad to see you,{place}: حافظت على أمان الحي ده. السوق عامر والناس فرحانة بيك
+district.here,This quarter,الحي ده
+tip.districts,"The towns remember: shoot and kill in a quarter and its people turn against you; keep its peace, bring its caravans in, and its market fills.",البلاد بتفتكر: لو ضربت نار وقتلت في حي أهله بيقلبوا عليك؛ ولو حافظت على أمانه وجبت قوافله سليمة سوقه بيعمر.

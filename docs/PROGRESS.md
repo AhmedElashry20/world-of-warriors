@@ -12544,3 +12544,19 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: the camels' heads and necks are crude, the low graphics tier washes them pale; the
   guards walk, the caravan's people (a driver) are missing.
 - Next: the town that remembers (docs/IDEAS.md 6).
+
+### 2026-11-27 20:46 Riyadh: the town that remembers (first slice)
+
+- New: `core/district_memory.gd`, `tests/unit/test_district_memory.gd` (4 tests),
+  `tools/district_shot.gd` (--wow-district-shots).
+- Changed: `scenes/range/range.gd` (memory, events from shots, killings, the caravan; sending,
+  keeping, joiners), `townsfolk.gd` (standing_at, _shunned, _stroll_to), `range_hud.gd` (the
+  quarter's mood on entering), `hud_minimap.gd` (quarters coloured), strings (ar/en, Unreal too),
+  a loading tip, `autoload/game_state.gd`, `tests/run_net_tests.gd` (_district_checks; the caravan
+  check's players now put on the ground: one was left under the range's rise, falling, and the
+  input-flood check read his fall as speed).
+- Tests: unit 438; net 137; match 36; bot 42; city 510: 0 failed.
+- Picture: Riyadh's first street; then its quarter hostile (the HUD: "the quarter remembers what
+  you did; its people flee, its doors shut"), red on the minimap; the whole map: red here, green
+  next door.
+- The owner, 20:33: "the camels in the picture are not natural": next.

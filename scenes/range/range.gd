@@ -830,6 +830,7 @@ func _start_server() -> void:
 	print("[range:%s] listening on port %d" % [mode, port])
 	_haboob_schedule()
 	_caravan_schedule()
+	_districts_load()
 	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
@@ -1170,6 +1171,76 @@ func _falcon_clear(a: Vector3, b: Vector3) -> bool:
 	return not smoke_between(a, b) and _clear_way(a, b)
 
 
+# --- The town that remembers (docs/IDEAS.md 6) --------------------------------------------
+
+## Server and clients: each quarter's standing (DistrictMemory: the server decides, clients read).
+var districts := DistrictMemory.new()
+## Server: whether it is kept with the world (a real game's server, not the tests'), and when its
+## changes were last sent and it was last saved.
+var _districts_kept := false
+var _district_send := 0.0
+var _district_save := 0.0
+const DISTRICT_SEND := 2.0
+const DISTRICT_SAVE := 60.0
+
+
+## Free play in a town or a city: the streets remember (a team match's fighting is not held
+## against them).
+func _town_remembers() -> bool:
+	return tdm == null and (map is CityMap or map is TownMap or GameState.cli.has("districts"))
+
+
+func _districts_path() -> String:
+	return "user://world/districts_%s.json" % map_name
+
+
+## Server: the town's memory from the world it keeps (a real game's: not the tests' worlds unless
+## asked for with --wow-districts).
+func _districts_load() -> void:
+	_districts_kept = (ui_enabled or GameState.cli.has("districts")) and not GameState.cli.has("no-districts")
+	if townsfolk:
+		townsfolk.standing_at = districts.standing_at
+	if not _districts_kept or not FileAccess.file_exists(_districts_path()):
+		return
+	var m := DistrictMemory.from_dict(JSON.parse_string(FileAccess.get_file_as_string(_districts_path())), map_name)
+	if m:
+		districts = m
+		if townsfolk:
+			townsfolk.standing_at = districts.standing_at
+
+
+## Written whole to a new file, then put in place of the old (never half a memory).
+func _districts_save() -> void:
+	DirAccess.make_dir_recursive_absolute("user://world")
+	var tmp := _districts_path() + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(districts.to_dict(map_name), "\t"))
+	f.close()
+	DirAccess.rename_absolute(tmp, _districts_path())
+
+
+func _district_step(dt: float) -> void:
+	districts.step(dt)
+	_district_send -= dt
+	if _district_send <= 0.0:
+		_district_send = DISTRICT_SEND
+		var ch: Array = districts.take_changes()
+		if not (ch[1] as PackedFloat32Array).is_empty():
+			_rpc_districts.rpc(ch[0], ch[1])
+	if _districts_kept:
+		_district_save -= dt
+		if _district_save <= 0.0:
+			_district_save = DISTRICT_SAVE
+			_districts_save()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_districts(keys: PackedInt32Array, values: PackedFloat32Array) -> void:
+	districts.apply(keys, values)
+
+
 # --- The caravan (docs/IDEAS.md 5) ---------------------------------------------------------
 
 ## Server and clients: the caravan on the road (CaravanSim), or null.
@@ -1356,6 +1427,8 @@ func _caravan_step(dt: float) -> void:
 			var p: NetPlayer = players[id]
 			if id > 0 and p.alive and not _caravan_hostile.has(id) and p.global_position.distance_to(lead) <= CaravanSim.ESCORT_RANGE:
 				_caravan_pay(id, "escort", CaravanSim.ESCORT_XP)
+		if _town_remembers():
+			districts.change(lead, DistrictMemory.ESCORT)
 		_caravan_end_at = _tick + int(CARAVAN_LINGER * Engine.physics_ticks_per_second)
 		_rpc_caravan.rpc(caravan.to_array())
 		caravan_changed.emit(caravan.state)
@@ -1370,6 +1443,8 @@ func _caravan_step(dt: float) -> void:
 func _caravan_raid(id: int) -> void:
 	caravan.state = CaravanSim.State.RAIDED
 	_caravan_end_at = _tick + int(CARAVAN_LINGER * Engine.physics_ticks_per_second)
+	if _town_remembers():
+		districts.change(caravan.lead(), DistrictMemory.RAID)
 	_caravan_pay(id, "raid", CaravanSim.RAID_XP)
 	hunted[id] = Time.get_ticks_msec() + int(CaravanSim.HUNTED * 1000.0)
 	_hunted_ping = 0.0
@@ -2180,6 +2255,10 @@ func _rpc_hello(version: Variant) -> void:
 		_rpc_haboob.rpc_id(id, haboob.to_array())
 	if caravan:
 		_rpc_caravan.rpc_id(id, caravan.to_array())
+	# What the town remembers.
+	var dall: Array = districts.all()
+	if not (dall[1] as PackedFloat32Array).is_empty():
+		_rpc_districts.rpc_id(id, dall[0], dall[1])
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -2504,6 +2583,8 @@ func _server_shot(shooter: NetPlayer, aim: Vector2, view_tick: float, loud := tr
 
 ## The bots and the townspeople who hear `shooter` fire.
 func _heard_shot(shooter: NetPlayer) -> void:
+	if _town_remembers() and shooter.peer_id > 0:
+		districts.change(shooter.global_position, DistrictMemory.SHOT)
 	for id in _bots:
 		if tdm.enemies(id, shooter.peer_id) if tdm else shooter.peer_id > 0:
 			_bots[id].hear_shot(shooter.global_position, shooter)
@@ -2776,6 +2857,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# A caravan's guard down stays down (it is taken away with the caravan).
 	if _caravan_guards.has(v.peer_id):
 		v.respawn_left = INF
+	# The town remembers a killing by a player in its streets (a caravan's guard the more).
+	if _town_remembers() and attacker_id > 0 and attacker_id != v.peer_id:
+		districts.change(v.global_position, DistrictMemory.GUARD if _caravan_guards.has(v.peer_id) else DistrictMemory.KILL)
 	# A story's enemy stays down (taken away later); nobody comes back for it.
 	if story and story.is_enemy(v.peer_id):
 		v.respawn_left = INF
@@ -3623,6 +3707,9 @@ func pickup_level(it: Dictionary) -> int:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _hud:
 		_hud._set_paused(not _hud._pause.visible)
+	# Gone: what the town remembers kept.
+	if what == NOTIFICATION_PREDELETE and _districts_kept:
+		_districts_save()
 	# Gone: the shaders dry again (the menus' scenes are dry).
 	if what == NOTIFICATION_PREDELETE and not is_server_only():
 		TimeOfDay.apply_weather("noon")
@@ -5981,6 +6068,7 @@ func _physics_process(_dt: float) -> void:
 		_falcon_step(_tick_dt())
 		_haboob_step(_tick_dt())
 		_caravan_step(_tick_dt())
+		_district_step(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		var t1 := Time.get_ticks_usec()

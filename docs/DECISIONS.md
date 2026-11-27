@@ -1294,3 +1294,21 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   chest, the hump at 2.3 m, a neck that dips then rises, a saddle frame of wood over a blanket);
   legs pace with the knee bending as each comes forward. The lead camel's bells ring with its
   steps; each camel grunts every 9-22 s. Both sounds made in code (nothing to license).
+
+## 2026-11-27: the town that remembers (docs/IDEAS.md 6), first slice
+
+- Each 100 m quarter of a town or city keeps a standing, -100 to +100, starting at 20 (calm).
+  In free play (not a team match) a player's shot there costs 0.4, a killing 6, a caravan's guard
+  10, a raided caravan 30; a caravan brought in safely gives 15; a quarter quiet for a minute
+  mends 2 a minute up to 40. Moods: hostile at -50 or less, wary at -15 or less, friendly at 40 or
+  more, else calm. First numbers, to tune by playing.
+- The standing is the world's (everyone's deeds together), owned by the server: it changes it,
+  sends the changes every 2 s (everything to a player joining), and keeps it with the world in
+  user://world/districts_<map>.json (versioned, written to a new file then swapped; checked when
+  read: another map's or a newer version's is not read, values capped). Tests' worlds do not
+  load or save it (--wow-districts to ask for it).
+- Effects now: townsfolk keep out of hostile quarters (their stalls and benches too, and they do
+  not linger there) and stroll where it is most peaceful; entering a quarter whose mood is not
+  calm (or calm again) the HUD says so with the place's name; the minimap colours hostile and
+  wary quarters red and friendly ones green.
+- Not yet: shutters and shut doors, a busier market in friendly quarters, a memory per player.

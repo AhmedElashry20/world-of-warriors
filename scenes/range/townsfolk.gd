@@ -47,6 +47,10 @@ var router: Callable
 ## Rooms people take shelter in from gunfire: [room, the way in (from a street point to outside
 ## the doorway and inside it)] (CityMap.shelters), reached along `router`'s way to its start.
 var shelters: Array = []
+## The town that remembers (DistrictMemory): a quarter's standing at a place (Callable(Vector3) ->
+## float, the server's). People keep out of the quarters that have turned hostile, stay away from
+## their stalls and benches, and walk where it is peaceful.
+var standing_at := Callable()
 ## Whether the straight walk between two points is clear of buildings (CityMap.clear_walk): a
 ## doorway in sight is run to straight, not by the street graph's nearest corners.
 var clear_walk: Callable
@@ -391,6 +395,9 @@ func _activity(i: int, p: Dictionary, dt: float) -> void:
 			other["talking"] = true
 		p["doing"] = "talk" if p["talking"] else "listen"
 	p["timer"] -= dt
+	# Standing about in a quarter that has turned hostile: not for long.
+	if p["shelter"] < 0 and p["timer"] > 2.0 and _shunned(p["pos"]):
+		p["timer"] = 2.0
 	if p["timer"] <= 0.0:
 		_finish(i, p)
 
@@ -425,11 +432,11 @@ func _choose(i: int, p: Dictionary) -> void:
 	var goal := {}
 	if r < 0.3 and not _stalls.is_empty():
 		var s: Array = _stalls[_rng.randi() % _stalls.size()]
-		if not _taken(s[0]):
+		if not _taken(s[0]) and not _shunned(s[0]):
 			goal = {"kind": "shop", "pos": s[0], "face": s[1], "time": _rng.randf_range(6.0, 14.0)}
 	elif r < 0.45 and not _benches.is_empty():
 		var b: Array = _benches[_rng.randi() % _benches.size()]
-		if not _taken(b[0]):
+		if not _taken(b[0]) and not _shunned(b[0]):
 			goal = {"kind": "sit", "pos": b[0], "face": b[1], "time": _rng.randf_range(15.0, 35.0)}
 	elif r < 0.65:
 		# Talk to the nearest free person within 25 m, standing or walking; a walker stops and
@@ -456,7 +463,7 @@ func _choose(i: int, p: Dictionary) -> void:
 			other["timer"] = 60.0
 	if goal.is_empty():
 		var kinds := ["look", "wait", "idle"]
-		goal = {"kind": kinds[_rng.randi() % kinds.size()], "pos": _streets[_rng.randi() % _streets.size()],
+		goal = {"kind": kinds[_rng.randi() % kinds.size()], "pos": _stroll_to(),
 			"face": _rng.randf() * TAU, "time": _rng.randf_range(3.0, 10.0)}
 	p["goal"] = goal
 	p["route"] = out_by + _route(pos, goal["pos"])
@@ -469,6 +476,27 @@ func _by_doorway(q: Dictionary) -> bool:
 		if (q["route"] as Array).has(t):
 			return true
 	return false
+
+
+## Whether the quarter at `spot` has turned hostile (DistrictMemory.HOSTILE): people keep out.
+func _shunned(spot: Vector3) -> bool:
+	return standing_at.is_valid() and float(standing_at.call(spot)) <= DistrictMemory.HOSTILE
+
+
+## Where a stroll goes: of a few street points, the one in the most peaceful quarter (a little
+## chance in it), never a hostile one while there is another.
+func _stroll_to() -> Vector3:
+	var best: Vector3 = _streets[_rng.randi() % _streets.size()]
+	if not standing_at.is_valid():
+		return best
+	var best_score := -INF
+	for k in 5:
+		var spot: Vector3 = _streets[_rng.randi() % _streets.size()]
+		var score := float(standing_at.call(spot)) + _rng.randf() * 30.0
+		if score > best_score:
+			best_score = score
+			best = spot
+	return best
 
 
 func _taken(spot: Vector3) -> bool:
