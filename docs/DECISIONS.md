@@ -1053,3 +1053,14 @@ by side under the hips with the knees a little bent (`HANG_RIGHT_FOOT`, `HANG_RI
 knee 30 deg, feet 0.22 m apart. It eases in as the canopy opens (0.4 s) and hands over to the
 flare's landing legs by the flare's amount (`legs_pose(fall, flare, hang)`). Still missing: no roll
 on a fast landing; the arms stay straight up on the lines (no steering pulls left and right).
+
+## 2026-11-27: a second look at the plaster against its repeat
+
+The walls read one plaster texture by world position every `metres` (2-2.2 m), so a long wall was
+the same 2 m pattern over and over (its cracks and stains in rows). `building.gdshader` now reads
+the plaster a second time, turned 37 degrees and at 0.73 of the scale, and blends it in through
+slow patches of the wear noise (`second_look` 0.8). Measured on the textures themselves
+(`tools/tile_repeat.py`, the shader's formula on the CPU with the real wear noise): tile-to-tile
+correlation along a 12-tile wall 1.000 -> 0.352 (grey_plaster_03) and 0.431 (clay_plaster). Two
+more texture reads per wall pixel; same draw calls. The normal and AO maps still repeat (the
+relief's light and dark), and the brick patches keep their own 3 m repeat.

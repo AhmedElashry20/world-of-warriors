@@ -22,3 +22,13 @@ func test_dust_band_is_light() -> void:
 		check(c.r >= c.g and c.g >= c.b, "the dust is sand-coloured")
 	var contact := float(_default(code, "contact"))
 	check(contact > 0.0 and contact <= 0.25, "the contact shadow is soft (%.2f)" % contact)
+
+
+## The plaster's second look (building.gdshader `second_look`): on, blended in part, so one
+## pattern no longer repeats every `metres` along a long wall (tile-to-tile correlation 1.0 ->
+## 0.35-0.43 with 0.8, tools/tile_repeat.py).
+func test_second_look_breaks_the_repeat() -> void:
+	var code := (load("res://scenes/maps/building.gdshader") as Shader).code
+	var look := float(_default(code, "second_look"))
+	check(look >= 0.5 and look <= 1.0, "the second look is blended in (%.2f)" % look)
+	check(code.contains("texture(albedo_tex, uv2)"), "the plaster is read a second time, turned and scaled")

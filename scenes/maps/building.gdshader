@@ -20,6 +20,11 @@ uniform float worn = 0.0;
 // A seamless noise, one repeat per `wear_metres` of wall, for where the patches are.
 uniform sampler2D wear_tex : hint_default_black, filter_linear, repeat_enable;
 uniform float wear_metres = 11.0;
+// A second look at the plaster, turned 37 degrees and at 0.73 of the scale, blended in by slow
+// patches of the wear noise (how much: 0 off). One sample repeated every `metres` read as
+// wallpaper along a long wall (2026-11-27: tile-to-tile correlation 1.0; with 0.8, 0.35-0.43 on
+// the town's plasters, tools/tile_repeat.py). Two more texture reads.
+uniform float second_look = 0.8;
 uniform vec4 tint : source_color = vec4(1.0);
 // Lime wash over the plaster (0 none .. 1 wholly white): Tripoli's and Algiers' old towns.
 uniform float whitewash = 0.0;
@@ -78,7 +83,13 @@ void fragment() {
 		b = vec3(0.0, -1.0, 0.0);
 	}
 	uv /= metres;
-	vec3 col = texture(albedo_tex, uv).rgb * tint.rgb * COLOR.rgb;
+	vec3 plaster = texture(albedo_tex, uv).rgb;
+	if (second_look > 0.0) {
+		vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.73 + vec2(0.37, 0.61);
+		float patch = smoothstep(0.35, 0.65, texture(wear_tex, uv * metres / (wear_metres * 0.6) + vec2(0.52, 0.11)).r);
+		plaster = mix(plaster, texture(albedo_tex, uv2).rgb, patch * second_look);
+	}
+	vec3 col = plaster * tint.rgb * COLOR.rgb;
 	// Whitewash: the plaster's own colour taken out and lifted to lime white, its relief (its light
 	// and dark) kept faintly; the house's own tint still shifts it a little.
 	if (whitewash > 0.0) {

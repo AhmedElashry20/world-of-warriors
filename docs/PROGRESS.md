@@ -12300,3 +12300,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 402, 0 failed; movement 62, net 103, match 36: 0 failed.
 - Still wrong: no roll on a fast landing; no steering pulls on the lines.
 - Next: the facade texture's repeat.
+
+### 2026-11-27 12:57 Riyadh: the plaster no longer one pattern repeating
+
+- `scenes/maps/building.gdshader`: `second_look` (0.8): a turned, rescaled second albedo read,
+  blended by the wear noise.
+- `tools/tile_repeat.py`: tile-to-tile correlation of the shader's albedo along a wall.
+- `tests/unit/test_wall_dust.gd`: `test_second_look_breaks_the_repeat`.
+- Measured: tile-to-tile correlation 1.000 -> 0.352 / 0.431 (the town's two plasters). Same draw
+  calls in every look view (software GL frame rate is not a cost measure: 7.3 fps in all runs).
+- Unit 403, 0 failed; city 510 checks, 0 failed.
+- Still wrong: the relief (normal/AO maps) still repeats; brick patches repeat every 3 m.
+- Next: steering pulls on the canopy's lines / a roll on a fast landing.
