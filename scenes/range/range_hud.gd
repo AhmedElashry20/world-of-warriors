@@ -182,14 +182,14 @@ func _ready() -> void:
 	hint.add_theme_constant_override("outline_size", 4)
 	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	# Two lines rather than running off the screen.
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 200
-	# Not in this row (it ran over the weapon slots): over the slots, placed each frame in
-	# _place_hint, and only for the first HINT_TIME seconds (the owner: the help line for the
-	# first minute only, never over the weapons).
+	# Not in this row (it ran over the weapon slots): in the bottom-left corner, placed each frame
+	# in _place_hint, and only for the first HINT_TIME seconds (the owner: the help line for the
+	# first minute only, never over the weapons; Nov 27: "in the corner, not the middle").
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -481,16 +481,21 @@ static func flash_white(strength: float, age: float, length: float) -> float:
 	return strength * clampf((length - age) / (length * 0.6), 0.0, 1.0)
 
 
-## The help line across the bottom, its last line just over the weapon slots (HudWeaponBar's top).
+## The help in the bottom-left corner (the owner, Nov 27: "the writing when the game starts in the
+## corner, not the middle of the screen"): a narrow block, its lines wrapped, clear of the weapon
+## slots in the middle (HudWeaponBar) and of the kill feed at the top left.
+const HINT_WIDTH := 360.0
+const HINT_MARGIN := 18.0
+
+
 func _place_hint() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var s := view.y / 720.0
-	var top := view.y - (HudWeaponBar.BOTTOM + HudWeaponBar.HEALTH_H + 10.0 + HudWeaponBar.SLOT.y + 8.0) * s
-	var w := minf(view.x - 40.0, 1100.0 * s)
+	var w := minf(HINT_WIDTH * s, view.x * 0.3)
 	_hint.size = Vector2(w, 0.0)
 	_hint.reset_size()
 	_hint.size.x = w
-	_hint.position = Vector2((view.x - w) * 0.5, top - _hint.size.y)
+	_hint.position = Vector2(HINT_MARGIN * s, view.y - HINT_MARGIN * s - _hint.size.y)
 
 
 func _process(dt: float) -> void:

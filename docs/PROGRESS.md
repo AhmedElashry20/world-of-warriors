@@ -12477,3 +12477,11 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: the clouds hardly show against the fog; near the wall the darker sky is hidden by
   the wall itself (it shows only from far).
 - Next: the heirloom (docs/IDEAS.md 4).
+
+### 2026-11-27 19:17 Riyadh: the start-of-game help in the corner
+
+- The owner, 19:04: "the writing when the game starts in the corner, not the middle of the screen".
+  `scenes/range/range_hud.gd`: the help (first 60 s, desktop) now a 360 px block in the bottom-left
+  corner (HINT_WIDTH, HINT_MARGIN), clear of the weapon slots and the kill feed.
+- Unit 423, 0 failed. Picture: Riyadh's street view before (across the middle over the weapon)
+  and after (bottom-left corner).
