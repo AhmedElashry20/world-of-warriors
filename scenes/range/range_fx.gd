@@ -675,6 +675,59 @@ static func burst_material(additive: bool, near_fade: bool) -> StandardMaterial3
 	return mat
 
 
+## A marker's smoke of colour `col` (an airdrop's landing place): puffs that rise from the ground,
+## swell and lean with the `wind` (the ground wind, m/s), standing from the moment it is made so
+## that it is found at once. A marker has to be found by night too: it keeps half the light that
+## other smoke loses in a scene of `dark`.
+## (Until 2026-11-27 it was 40 bare squares of 1.2 m, a third clear: no texture, and no size from
+## the particle, docs/DECISIONS.md.)
+static func signal_smoke(col: Color, wind: Vector2, dark: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = SIGNAL_PUFFS
+	p.lifetime = 6.0
+	p.preprocess = 6.0
+	# (It stands still, and what was made before it was put in its place comes with it.)
+	p.local_coords = true
+	# Up in one body (at 1.5 to 3 m/s within 12 degrees its puffs strung out, each on its own),
+	# leaning a little: it marks a place.
+	p.direction = Vector3.UP
+	p.spread = 6.0
+	p.initial_velocity_min = 1.8
+	p.initial_velocity_max = 2.6
+	var w := wind.limit_length(12.0) * 0.06
+	p.gravity = Vector3(w.x, 0.3, w.y)
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.angular_velocity_min = -15.0
+	p.angular_velocity_max = 15.0
+	p.scale_amount_min = 0.7 * SIGNAL_SIZE
+	p.scale_amount_max = 1.3 * SIGNAL_SIZE
+	p.scale_amount_curve = swell_curve(SIGNAL_BORN, false)
+	var seen := lit(col, dark * 0.5)
+	var g := Gradient.new()
+	g.set_color(0, Color(seen, 0.0))
+	g.add_point(0.06, seen)
+	g.add_point(0.6, Color(seen, seen.a * 0.7))
+	g.set_color(g.get_point_count() - 1, Color(seen, 0.0))
+	p.color_ramp = g
+	var m := QuadMesh.new()
+	m.size = Vector2.ONE
+	# (A player stands in it to take what came down: its sheets thin near the eye.)
+	m.material = burst_material(false, true)
+	p.mesh = m
+	p.extra_cull_margin = SIGNAL_SIZE * 1.3
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## A marker's smoke: its puffs, a puff's width at its end (m; 0.7 to 1.3 of it), and at its birth
+## as a share of that (a column from the ground up: born a third of its size it was a thin string
+## under a cloud).
+const SIGNAL_PUFFS := 44
+const SIGNAL_SIZE := 2.6
+const SIGNAL_BORN := 0.5
+
+
 ## A dark burn on the ground under a blast, fading out over SCORCH_TIME.
 func _scorch(at: Vector3) -> void:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * 1.5, 1))

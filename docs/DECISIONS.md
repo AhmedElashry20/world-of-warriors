@@ -759,8 +759,10 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
     kept, in place of 34;
   - the blasts, the hits' puffs and the feet's dust (`RangeFx`): **done the same day** ("A burst is born
     small", below);
-  - still to do: the town's smoke column and fire (`WarDressing._quad`), the air's dust (`AirFx`), the
-    airdrop's smoke (`range.gd`), the world's effects (`scenes/world/fx.gd`).
+  - the town's smoke columns and fires (`WarDressing`), the air's dust (`AirFx`), the airdrop's smoke
+    (`RangeFx.signal_smoke`): **done the same day** ("A column is narrow at its fire", below);
+  - still to do: the Life world's campfire and dust (`FX.sprite_mesh` in `scenes/world/fx.gd`, used by
+    `campfire.gd` and `test_world.gd` only; the range takes nothing from it but the water's material).
 - **Phones keep their puffs** (`Viewmodel._muzzle_puff`) for the muzzle's smoke, with their size kept now:
   each was drawn a metre across, a faint grey veil over the middle of the screen after every shot (their
   0.2 of thickness was set for that; 0.32 now, as a puff a hand or two across). The particles are mended
@@ -837,3 +839,22 @@ size kept (the two entries before). Decided, and found on the way:
   after the blast" is 0.1 s.
 - **Known and left:** a sheet is cut by the ground and by walls in a straight line where it meets them
   (softening that needs the picture's depth, which this renderer does not give a material cheaply).
+
+## 2026-11-27 — A column is narrow at its fire; a marker keeps half its light; a fire's glow on smoke is painted
+
+The last of the range's particles with their size kept (`WarDressing`, `AirFx`, the airdrop's smoke):
+
+- **A column of smoke is narrow at its fire and widens as it climbs** (`WarDressing.puff_growth`: a
+  quarter of its width at the foot, all of it at the top). It was written so and never drawn so: every
+  puff was the sheet's 13 m from the fire up. Its puffs start up nearly together and nearly straight
+  (`RISE`, `RISE_SPREAD`): thrown wider, they had drifted farther apart by the top than they were wide,
+  a string of beads.
+- **A marker's smoke keeps half the light that other smoke loses by night** (`RangeFx.signal_smoke`):
+  an airdrop's red smoke is there to be found. By the night's full tint it would be a dark shape; left
+  at its day's colour it glowed.
+- **A fire's light on its own smoke is painted** (`WarDressing.smoke_ramp`): the fire's lamp lights the
+  ground and the walls about it, not sheets that take no light, so by night the column's foot is given
+  the fire's colour and the rest the night's.
+- **A particle's sheet is 1 m and its size is the particle's** where a size is given in metres
+  (`WarDressing`, `RangeFx.signal_smoke`, the hits' pool): one place to read a size, not a sheet's
+  size times a scale.

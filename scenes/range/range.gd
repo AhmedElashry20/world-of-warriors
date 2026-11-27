@@ -197,6 +197,8 @@ const PLANE_SEAT := Vector3(0.0, 9.0, 38.0)
 ## The operation's supply drop: seconds into play before it comes, and how long it falls.
 const AIRDROP_AFTER := 50.0
 const AIRDROP_FALL := 22.0
+## The smoke standing where the airdrop will land: red, to be found from afar.
+const AIRDROP_SMOKE := Color(0.85, 0.15, 0.1, 0.8)
 ## Knocked down in an operation: the bleeding pool, how fast it runs out, how near and how long a
 ## teammate must be to revive, and the health they come back with.
 const BLEED_HP := 100.0
@@ -4356,27 +4358,7 @@ func _show_airdrop(at: Vector3, fall: float) -> void:
 	var tw := drop.create_tween()
 	tw.tween_property(drop, "global_position", at, fall)
 	tw.tween_callback(func() -> void: canopy.visible = false)
-	var smoke := CPUParticles3D.new()
-	smoke.amount = 40
-	smoke.lifetime = 6.0
-	smoke.direction = Vector3.UP
-	smoke.spread = 12.0
-	smoke.initial_velocity_min = 1.5
-	smoke.initial_velocity_max = 3.0
-	smoke.gravity = Vector3(0.4, 0.3, 0)
-	smoke.preprocess = 6.0  # (particles not yet emitted show as black discs: their size is lost, docs/DECISIONS.md Nov 27)
-	smoke.local_coords = true  # (it stands still; the preprocessed plume comes with it to the drop point)
-	smoke.scale_amount_min = 1.5
-	smoke.scale_amount_max = 3.0
-	var puff := QuadMesh.new()
-	puff.size = Vector2(1.2, 1.2)
-	var pm := StandardMaterial3D.new()
-	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	pm.albedo_color = Color(0.85, 0.15, 0.1, 0.35)
-	puff.material = pm
-	smoke.mesh = puff
+	var smoke := RangeFx.signal_smoke(AIRDROP_SMOKE, GameState.wind_vector(), _fx.darkness if _fx else 0.0)
 	add_child(smoke)
 	smoke.global_position = at + Vector3(0, 0.3, 0)
 	if _hud and _hud.has_method("message"):
@@ -5862,7 +5844,7 @@ func _build_world() -> void:
 		if map is CityMap:
 			var ph: Vector2 = (map as CityMap).play_half()
 			reach = maxf(ph.x, ph.y)
-		dressing.build(Vector3.ZERO, reach, GameState.wind_vector(), TimeOfDay.is_night(time_of_day))
+		dressing.build(Vector3.ZERO, reach, GameState.wind_vector(), TimeOfDay.is_night(time_of_day), RangeFx.DARKNESS.get(time_of_day, 0.0))
 
 
 func _build_range() -> void:

@@ -12,15 +12,20 @@ var _wind := Wind.new()
 var _cfg: BalanceConfig
 var _motes: CPUParticles3D
 var _streams: CPUParticles3D
+## Their colours by day, and the darkness they were last given the light of (RangeFx.lit: they
+## take no light, and the motes stood as pale specks in the dark).
+const MOTE_COLOUR := Color(1.0, 0.95, 0.85, 0.55)
+const STREAM_COLOUR := Color(0.78, 0.66, 0.48, 0.07)
+var _lit_for := -1.0
 static var _dot: ImageTexture
 
 
 func _ready() -> void:
 	_cfg = GameState.config if GameState.config else BalanceConfig.new()
-	_motes = _emitter(MOTES, 7.0, Vector3(9, 3.5, 9), Vector2(0.025, 0.025), Color(1.0, 0.95, 0.85, 0.55))
+	_motes = _emitter(MOTES, 7.0, Vector3(9, 3.5, 9), Vector2(0.025, 0.025), MOTE_COLOUR)
 	_motes.damping_min = 0.2
 	_motes.damping_max = 0.6
-	_streams = _emitter(STREAMS, 2.8, Vector3(18, 0.25, 18), Vector2(2.2, 0.35), Color(0.78, 0.66, 0.48, 0.07))
+	_streams = _emitter(STREAMS, 2.8, Vector3(18, 0.25, 18), Vector2(2.2, 0.35), STREAM_COLOUR)
 
 
 func _process(dt: float) -> void:
@@ -41,6 +46,9 @@ func _process_timed(dt: float) -> void:
 	var fx := get_parent().get("_fx") as RangeFx
 	if fx:
 		fx.wind = dir
+		if fx.darkness != _lit_for:
+			_lit_for = fx.darkness
+			(_motes.material_override as StandardMaterial3D).albedo_color = RangeFx.lit(MOTE_COLOUR, _lit_for)
 	# Motes drift slowly; sand runs close to the wind speed.
 	_motes.global_position = cam.global_position
 	_motes.direction = (dir.normalized() + Vector3(0, 0.15, 0)).normalized() if speed > 0.01 else Vector3.UP
@@ -52,7 +60,7 @@ func _process_timed(dt: float) -> void:
 	_streams.initial_velocity_min = speed * 0.8
 	_streams.initial_velocity_max = speed * 1.2
 	# Gusts thicken the sand.
-	(_streams.material_override as StandardMaterial3D).albedo_color.a = lerpf(0.015, 0.09, gust)
+	(_streams.material_override as StandardMaterial3D).albedo_color = Color(RangeFx.lit(STREAM_COLOUR, maxf(_lit_for, 0.0)), lerpf(0.015, 0.09, gust))
 
 
 ## `size`: width and height of each particle in metres.
@@ -66,10 +74,10 @@ func _emitter(amount: int, life: float, box: Vector3, size: Vector2, color: Colo
 	p.emission_box_extents = box
 	p.gravity = Vector3.ZERO
 	p.spread = 25.0
-	# The size is in the quad: particle scale does not reach billboards in this renderer.
-	# (It does where the material keeps it, billboard_keep_scale: docs/DECISIONS.md, Nov 27.)
+	# `size` is a particle's at its largest; each is 0.6 to 1 of it (the material keeps a
+	# particle's size, docs/DECISIONS.md: until 2026-11-27 it did not, and every one was `size`).
 	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.2
+	p.scale_amount_max = 1.0
 	var quad := QuadMesh.new()
 	quad.size = size
 	p.mesh = quad
@@ -79,8 +87,11 @@ func _emitter(amount: int, life: float, box: Vector3, size: Vector2, color: Colo
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	p.material_override = m
+	# (The engine goes by the sheets' flat boxes as they lie unturned: SmokeCloud.)
+	p.extra_cull_margin = maxf(size.x, size.y)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	return p

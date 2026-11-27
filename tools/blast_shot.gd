@@ -3,7 +3,9 @@ extends SceneTree
 ## foot) alone in a plain scene, before a light wall and beside man-high posts, to see what each
 ## looks like moment by moment and what it costs to draw:
 ##   godot --path . --resolution 1280x720 --disable-vsync --script res://tools/blast_shot.gd -- <out_dir> <name> <what> [dark=0..1] [nowarm] [near] [wind=x,z] [moments=a,b,..] [counts]
-## what: blast | hit_sand | hit_concrete | hit_flesh | hit_metal | dust
+## what: blast | hit_sand | hit_concrete | hit_flesh | hit_metal | dust | signal | signal_old
+## (signal: an airdrop's marker smoke, RangeFx.signal_smoke, from 14 m, at 1 and 5 s by the clock;
+## signal_old: the same as it was made until 2026-11-27, kept here to be counted beside it)
 ## Writes <what>_<name>_<ms>.png at each moment (seconds after it goes off, of the burst's own
 ## time: it is run ten times slower than the clock, a frame here taking tenths of a second) and
 ## prints for each how many times over the burst's sheets fill the screen
@@ -113,6 +115,10 @@ func _run() -> void:
 		await create_timer(5.5).timeout
 	if moments.is_empty():
 		moments = PackedFloat64Array([0.03, 0.1, 0.3, 0.8, 1.5, 3.0] if what == "blast" else ([0.05, 0.3, 0.8, 1.3] if what == "dust" else [0.03, 0.1, 0.25, 0.5]))
+	if what.begins_with("signal"):
+		moments = PackedFloat64Array([1.0, 5.0])
+		cam.position = Vector3(0, 1.7, 14.0)
+		cam.look_at(Vector3(0, 5.5, 0))
 	# Ten times slower than the clock from here: a frame of this renderer is then a hundredth of
 	# a second of the burst, not a tenth.
 	Engine.time_scale = 0.1
@@ -131,6 +137,37 @@ func _run() -> void:
 			_fx.impact(at, normal, RangeFx.Surface.FLESH)
 		"hit_metal":
 			_fx.impact(at, normal, RangeFx.Surface.METAL)
+		"signal":
+			# (Standing smoke: by the clock.)
+			Engine.time_scale = 1.0
+			var smoke := RangeFx.signal_smoke(Color(0.85, 0.15, 0.1, 0.8), Vector2(wind.x, wind.z), dark)
+			_fx.add_child(smoke)
+			smoke.global_position = Vector3(0, 0.3, 0)
+		"signal_old":
+			Engine.time_scale = 1.0
+			var smoke := CPUParticles3D.new()
+			smoke.amount = 40
+			smoke.lifetime = 6.0
+			smoke.direction = Vector3.UP
+			smoke.spread = 12.0
+			smoke.initial_velocity_min = 1.5
+			smoke.initial_velocity_max = 3.0
+			smoke.gravity = Vector3(0.4, 0.3, 0)
+			smoke.preprocess = 6.0
+			smoke.local_coords = true
+			smoke.scale_amount_min = 1.5
+			smoke.scale_amount_max = 3.0
+			var puff := QuadMesh.new()
+			puff.size = Vector2(1.2, 1.2)
+			var pm := StandardMaterial3D.new()
+			pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			pm.albedo_color = Color(0.85, 0.15, 0.1, 0.35)
+			puff.material = pm
+			smoke.mesh = puff
+			_fx.add_child(smoke)
+			smoke.global_position = Vector3(0, 0.3, 0)
 	for m: float in moments:
 		while age < m:
 			await process_frame

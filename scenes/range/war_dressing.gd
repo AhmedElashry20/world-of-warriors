@@ -9,11 +9,24 @@ extends Node3D
 ## Plumes round the area, beyond `radius`: [angle (turns), distance past the radius (m),
 ## strength 0.6..1.3].
 const PLUMES := [[0.08, 20.0, 1.3], [0.36, 45.0, 0.9], [0.61, 15.0, 1.1], [0.83, 55.0, 0.8]]
-## A column: seconds a puff lives, puffs a column, the puff's size at its birth (m).
+## A column: seconds a puff lives, puffs a column of strength 1, a puff's width (m) at its end
+## (0.7 to 1.3 of it, by the column's strength) and at its birth as a share of that: narrow at
+## the fire, widening as it climbs and thins.
+## (Until 2026-11-27 a puff's size did not reach the picture, docs/DECISIONS.md: every puff was
+## the sheet's 13 m from the fire to the top, 70 of them a column, a band of one width that broke
+## into beads at its top. The growth written for it, to 3.2 times, was held to 1 by its curve's
+## limit as well.)
 const PUFF_LIFE := 18.0
-const PUFFS := 70
-const PUFF_SIZE := 13.0
-const RISE := Vector2(2.2, 3.6)
+const PUFFS := 50
+const PUFF_SIZE := 18.0
+const PUFF_BORN := 0.25
+## How fast a puff starts up (m/s, by the column's strength) and how far from straight up (degrees).
+## (2.2 to 3.6 m/s within 10 degrees: by the top the puffs had spread wider than they were, each
+## one a ball on its own.)
+const RISE := Vector2(2.5, 3.4)
+const RISE_SPREAD := 6.0
+## A flame's width at its birth (m; 0.8 to 1.6 of it): it shrinks to a fifth as it licks up.
+const FLAME_SIZE := 3.0
 
 var plumes: Array[Node3D] = []
 var _lights: Array[OmniLight3D] = []
@@ -21,8 +34,12 @@ var _t := 0.0
 
 
 ## Builds the plumes round `center` past `radius`, leaning down-wind (`wind` the ground wind's
-## vector, m/s); `night` makes the fires show (their glow on the smoke).
-func build(center: Vector3, radius: float, wind: Vector2, night: bool) -> void:
+## vector, m/s); `night` makes the fires show (their glow on the ground about them and on the foot
+## of their smoke); `darkness` (0 day .. 1 full night; by `night` if not given) is what light the
+## smoke has (RangeFx.lit).
+func build(center: Vector3, radius: float, wind: Vector2, night: bool, darkness := -1.0) -> void:
+	if darkness < 0.0:
+		darkness = 1.0 if night else 0.0
 	var tex := _soft_texture()
 	for p: Array in PLUMES:
 		var a := float(p[0]) * TAU
@@ -32,7 +49,7 @@ func build(center: Vector3, radius: float, wind: Vector2, night: bool) -> void:
 		root.name = "Plume%d" % plumes.size()
 		root.position = at
 		add_child(root)
-		root.add_child(_column(float(p[2]), wind, tex))
+		root.add_child(_column(float(p[2]), wind, tex, darkness, night))
 		root.add_child(_fire(float(p[2]), tex))
 		var glow := OmniLight3D.new()
 		glow.position = Vector3(0, 2.5, 0)
@@ -63,7 +80,7 @@ func _process_timed(dt: float) -> void:
 
 ## The column: dark puffs born at the fire, rising and spreading, drifting with the wind, fading
 ## out high up (already standing when the map opens: preprocessed).
-func _column(strength: float, wind: Vector2, tex: Texture2D) -> CPUParticles3D:
+func _column(strength: float, wind: Vector2, tex: Texture2D, darkness: float, night: bool) -> CPUParticles3D:
 	var c := CPUParticles3D.new()
 	c.name = "Smoke"
 	c.amount = int(PUFFS * strength)
@@ -71,9 +88,9 @@ func _column(strength: float, wind: Vector2, tex: Texture2D) -> CPUParticles3D:
 	c.preprocess = PUFF_LIFE
 	c.local_coords = false
 	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	c.emission_sphere_radius = 2.0 * strength
+	c.emission_sphere_radius = 1.2 * strength
 	c.direction = Vector3.UP
-	c.spread = 10.0
+	c.spread = RISE_SPREAD
 	c.initial_velocity_min = RISE.x * strength
 	c.initial_velocity_max = RISE.y * strength
 	# The wind carries it off as it climbs (a column bends over, it does not stand straight).
@@ -85,23 +102,39 @@ func _column(strength: float, wind: Vector2, tex: Texture2D) -> CPUParticles3D:
 	c.angle_max = 360.0
 	c.angular_velocity_min = -6.0
 	c.angular_velocity_max = 6.0
-	c.scale_amount_min = 0.7 * strength
-	c.scale_amount_max = 1.3 * strength
-	var grow := Curve.new()
-	grow.add_point(Vector2(0.0, 0.35))
-	grow.add_point(Vector2(0.4, 1.4))
-	grow.add_point(Vector2(1.0, 3.2))
-	c.scale_amount_curve = grow
-	var g := Gradient.new()
-	g.set_color(0, Color(0.06, 0.055, 0.05, 0.0))
-	g.add_point(0.04, Color(0.07, 0.065, 0.06, 1.0))
-	g.add_point(0.5, Color(0.16, 0.15, 0.14, 0.9))
-	g.set_color(g.get_point_count() - 1, Color(0.36, 0.34, 0.32, 0.0))
-	c.color_ramp = g
-	c.mesh = _quad(PUFF_SIZE, tex, false)
+	c.scale_amount_min = 0.7 * PUFF_SIZE * strength
+	c.scale_amount_max = 1.3 * PUFF_SIZE * strength
+	c.scale_amount_curve = puff_growth()
+	c.color_ramp = smoke_ramp(darkness, night)
+	c.mesh = _quad(1.0, tex, false)
 	c.visibility_aabb = AABB(Vector3(-120, -10, -120), Vector3(240, 220, 240))
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return c
+
+
+## A puff's width over its life, as a share of its width at its end: PUFF_BORN at the fire, over
+## half by a third of the way up.
+static func puff_growth() -> Curve:
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, PUFF_BORN))
+	grow.add_point(Vector2(0.3, 0.6))
+	grow.add_point(Vector2(1.0, 1.0))
+	return grow
+
+
+## A puff's colour over its life: clear at its birth, black over the fire, greying and thinning as
+## it climbs, clear at its end; with only the light the scene's `darkness` leaves it (it takes no
+## light: by night its grey top stood pale against the sky). By `night` its foot is lit by its
+## fire (the fire's light reaches the ground and the walls about it, not sheets that take none).
+static func smoke_ramp(darkness: float, night: bool) -> Gradient:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.06, 0.055, 0.05, 0.0))
+	g.add_point(0.04, RangeFx.lit(Color(0.07, 0.065, 0.06, 1.0), darkness) if not night else Color(0.34, 0.14, 0.05, 1.0))
+	if night:
+		g.add_point(0.13, RangeFx.lit(Color(0.07, 0.065, 0.06, 1.0), darkness))
+	g.add_point(0.5, RangeFx.lit(Color(0.16, 0.15, 0.14, 0.9), darkness))
+	g.set_color(g.get_point_count() - 1, RangeFx.lit(Color(0.36, 0.34, 0.32, 0.0), darkness))
+	return g
 
 
 ## The fire at its foot: bright flames licking up (added light).
@@ -119,6 +152,7 @@ func _fire(strength: float, tex: Texture2D) -> CPUParticles3D:
 	f.initial_velocity_min = 2.0
 	f.initial_velocity_max = 4.5
 	f.gravity = Vector3(0, 1.5, 0)
+	# (A flame's size reaches the picture now: each was the sheet's 3 m all its life.)
 	f.scale_amount_min = 0.8 * strength
 	f.scale_amount_max = 1.6 * strength
 	var shrink := Curve.new()
@@ -130,7 +164,9 @@ func _fire(strength: float, tex: Texture2D) -> CPUParticles3D:
 	g.add_point(0.4, Color(1.0, 0.45, 0.12, 0.7))
 	g.set_color(g.get_point_count() - 1, Color(0.4, 0.1, 0.02, 0.0))
 	f.color_ramp = g
-	f.mesh = _quad(3.0, tex, true)
+	f.mesh = _quad(FLAME_SIZE, tex, true)
+	# (The engine goes by the flames' flat boxes as they lie unturned: SmokeCloud.)
+	f.extra_cull_margin = FLAME_SIZE * 1.6 * strength
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return f
 
@@ -142,6 +178,9 @@ static func _quad(size: float, tex: Texture2D, additive: bool) -> QuadMesh:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# The particle's size kept: without it every particle is the sheet's size all its life, and
+	# one not born yet is drawn as a black disc (docs/DECISIONS.md).
+	mat.billboard_keep_scale = true
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = tex
 	# Seen through the haze like everything else far off.

@@ -258,6 +258,10 @@ func _ready() -> void:
 			var blast_shot: Node = load("res://tools/blast_game_shot.gd").new()
 			blast_shot.name = "BlastShot"
 			add_child.call_deferred(blast_shot)
+		if cli.has("war-shots"):
+			var war_shot: Node = load("res://tools/war_game_shot.gd").new()
+			war_shot.name = "WarShot"
+			add_child.call_deferred(war_shot)
 		if cli.has("ride-shots"):
 			var ride: Node = load("res://tools/ride_shot.gd").new()
 			ride.name = "RideShot"

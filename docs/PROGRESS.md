@@ -11988,3 +11988,65 @@ sheet's full size from its first moment to its last.
 - Next: the town's smoke column and fire (`WarDressing._quad`), the air's dust (`AirFx`), the airdrop's
   smoke, the world's effects, the same way; then the right hand at the hip with the rifle and the
   shotgun; a soldier's hands on the shotgun and the weapons carried on the body; then the walk and the run.
+
+## 2026-11-27 — The columns of smoke over the town, their fires, an airdrop's smoke, the air's dust: sized as meant (pictured here with software OpenGL)
+
+The last of the range's particles that lost their size (docs/DECISIONS.md, "A particle's billboard keeps
+its size"; decisions in "A column is narrow at its fire").
+- **An airdrop's smoke** was 40 bare red squares of 1.2 m, a third clear: no texture, no size from the
+  particle (`war_before_drop_5.png`: a stack of squares over the crate, glowing by night). It is smoke
+  now (`RangeFx.signal_smoke`): 44 soft lumpy puffs, each turned its own way, born 0.9 to 1.7 m and
+  swelling to 1.8 to 3.4 m, rising in one body and leaning a little with the wind, thinning near the eye
+  (a player stands in it to take what came down). By night it keeps half the light other smoke loses: a
+  marker is there to be found.
+- **A column of smoke** (`WarDressing`) was 56 to 91 sheets of 13 m of one width from the fire to the
+  top, breaking into beads up there; the widening written for it never reached the picture. Now 40 to
+  65 puffs, 4.5 m at the fire (by the column's strength) and 12.6 to 23.4 m at the top, starting up
+  nearly together and nearly straight so that they hold together. By night its grey top has the
+  night's light (it stood pale against the sky) and its foot the colour of its fire (painted: the
+  fire's lamp lights walls and ground, not sheets that take no light).
+- **A fire's flames** shrink to a fifth as they lick up, as written; each was the sheet's 3 m all its life.
+- **The air's dust** (`AirFx`: the motes and the streams of sand): a particle's size kept (each 0.6 to
+  1 of its sheet's), the night's light, room in its box for a turned sheet. Looked for in the pictures
+  of the street before and after, by day and by night: too fine to tell apart in a still.
+- **What they fill** (`tools/war_shot.gd`, new: the columns alone in a plain scene, counted as
+  `tools/blast_shot.gd` counts; the game's places given to it as `tools/war_game_shot.gd` prints them):
+  the columns from the usual place on Riyadh's street, 51 m from the nearest, looking up it: the screen
+  filled 0.63 times over before, 0.46 now; from 30 m of its foot 1.12 before, 0.60 now (2.20 and 1.42
+  in the plain scene's own narrower view); from 150 m 0.07 and 0.06 (0.20 and 0.27 in the plain view:
+  a little more, the top being wider); all four from 400 m 0.09 and 0.07. At the deepest 27 to 32
+  sheets before, 16 to 23 now. The airdrop's smoke from 14 m: 0.09 to 0.10 before, 0.23 now.
+- **In the game** (`tools/war_game_shot.gd`, new: `--wow-war-shots=<dir>[,name]`, the graphics tier fixed
+  for the run): the street looking up the nearest column, 150 m from it, 30 m from its foot, and an
+  airdrop called 14 m ahead, by day and by night, before and after. No script error in any run.
+- **Left, and why:** `FX.sprite_mesh` (`scenes/world/fx.gd`) loses sizes the same way, but only the Life
+  world's campfire and dust use it (`campfire.gd`, `test_world.gd`); the range takes the water's
+  material from that file and nothing else. To be done with that world's own pictures.
+- Files: `scenes/range/war_dressing.gd`, `scenes/range/air_fx.gd`, `scenes/range/range_fx.gd`
+  (`signal_smoke`), `scenes/range/range.gd` (the airdrop's smoke from it; the scene's darkness to the
+  columns), `autoload/game_state.gd` (`--wow-war-shots`), `tools/war_shot.gd` and
+  `tools/war_game_shot.gd` (new), `tools/blast_shot.gd` (`signal`, and `signal_old`: the squares as they
+  were made, kept there to be counted beside it), `tests/unit/test_war_dressing.gd` (new, 5 tests: the
+  sheets keep a particle's size; a column narrow at the fire, widening, its puffs keeping together, its
+  sheet to blend under 9500 m2 where it was 11830; black over the fire and thinning, by night its top
+  dark and its foot lit; built past the fighting, leaning down the wind; an airdrop's smoke is smoke,
+  found by night), `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the airdrop's smoke by day and by night and the column from 30 m, before and after; sent
+  to the owner.
+- Honest state:
+  - the airdrop's smoke is lumps one can still count low down, not one smooth plume, and costs more
+    than twice what the squares did;
+  - a column's fire-lit foot by night is hidden behind the houses from the street; seen only in the
+    plain scene, where it is faint;
+  - the columns' look from the street is little changed: slimmer low down, wider and softer up high;
+  - the air's dust: changed by its cause, not by anything seen;
+  - what a phone or the Mac makes of any of it is not known.
+- Evidence: unit `379 tests, 0 failed assertions` (374 and the 5 new; run again after the airdrop's
+  last two numbers were set); bots `37`, match `36`, net `103`, killcam `10` checks, all `0 failed`
+  (once; those two numbers were set while they ran).
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the right hand at the hip with the rifle and the shotgun; a soldier's hands on the shotgun and
+  the weapons carried on the body (third person); then the walk, the run, the jump and the parachute;
+  then the walls' repeating texture and the flat hazy arrival view. The Life world's campfire and dust
+  when that world is worked on.
