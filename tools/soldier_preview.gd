@@ -222,6 +222,10 @@ func _drop_views(soldier: Node3D, world: Node3D, cam: Camera3D, what: String, ol
 	# (`steer=` -1..1: a steering pull, the canopy banked as NetPlayer banks it.)
 	if "steer" in soldier and not free:
 		soldier.steer = steer_at
+		# (Swung out on the lines as NetPlayer.body_swing draws it: rolled BODY_SWING 0.22 about
+		# the risers at 1.55 m.)
+		var turned := Basis(Vector3.BACK, -0.22 * steer_at)
+		holder.transform = Transform3D(turned, Vector3(0.0, 1.55, 0.0) - turned * Vector3(0.0, 0.55, 0.0))
 	if not free:
 		var canopy: Node3D = (load("res://scenes/range/chute_model.gd") as GDScript).build()
 		world.add_child(canopy)

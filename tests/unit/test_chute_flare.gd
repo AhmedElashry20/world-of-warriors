@@ -77,3 +77,17 @@ func test_canopy_turns_about_the_risers() -> void:
 	var turned := Basis.from_euler(Vector3(NetPlayer.FLARE_PITCH, 0.0, -NetPlayer.CANOPY_BANK))
 	var t := Transform3D(turned, NetPlayer.CANOPY_PIVOT - turned * NetPlayer.CANOPY_PIVOT)
 	check((t * riser).distance_to(riser) < 0.12, "a riser stays within 12 cm of its shoulder (%.2f m)" % (t * riser).distance_to(riser))
+
+
+## In a turn the body swings out on its lines (NetPlayer.body_swing): rolled into the turn about
+## the risers, so the shoulders stay under the lines and the feet go out of the turn.
+func test_body_swings_out() -> void:
+	var none := NetPlayer.body_swing(0.0)
+	check(is_zero_approx(float(none[0])) and (none[1] as Vector3).is_zero_approx(), "straight: no swing")
+	var right := NetPlayer.body_swing(1.0)
+	var turned := Basis(Vector3.BACK, float(right[0]))
+	var riser := turned * NetPlayer.CANOPY_PIVOT + (right[1] as Vector3)
+	check(riser.is_equal_approx(NetPlayer.CANOPY_PIVOT), "the risers stay where the lines meet")
+	var feet := turned * Vector3.ZERO + (right[1] as Vector3)
+	check(feet.x < -0.25, "turning right, the feet swing out to the left (%.2f m)" % feet.x)
+	check(float(right[0]) < 0.0, "the body rolls into the turn, as the canopy banks")

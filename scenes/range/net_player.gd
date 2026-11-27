@@ -117,6 +117,10 @@ const CANOPY_BANK := 0.22
 ## Where the canopy turns about (pitch, bank): where its lines meet over the shoulders (ChuteModel
 ## .RISERS, feet at 0).
 const CANOPY_PIVOT := Vector3(0.0, 1.55, 0.0)
+## In a turn under the canopy the body swings out on its lines: rolled into the turn about the
+## risers, BODY_SWING radians at a full pull (canopy and body bank together; until Nov 27 the body
+## hung plumb under a banked canopy).
+const BODY_SWING := 0.22
 const STEER_TURN_RATE := 1.2
 ## Before it opens, the free fall (PUBG's): looking level it glides across fast and falls slower;
 ## looking down it dives (m/s, from level to FALL_DIVE_PITCH down). The parachute opens by itself
@@ -963,6 +967,14 @@ static func steer_pull(move_seen: Vector2, yaw_now: float, yaw_rate: float) -> f
 	return clampf(side - yaw_rate / STEER_TURN_RATE, -1.0, 1.0)
 
 
+## The body's roll (radians, about its own front) and the shift of its feet (its own frame) to
+## turn it by that roll about the risers (CANOPY_PIVOT), for a steering pull `pull` (-1..1).
+static func body_swing(pull: float) -> Array:
+	var roll := -BODY_SWING * clampf(pull, -1.0, 1.0)
+	var turned := Basis(Vector3.BACK, roll)
+	return [roll, CANOPY_PIVOT - turned * CANOPY_PIVOT]
+
+
 ## How far into the flare `below` metres over the ground is: 0 above FLARE_HEIGHT, 1 touching.
 static func flare(below: float) -> float:
 	return clampf(1.0 - below / FLARE_HEIGHT, 0.0, 1.0)
@@ -1184,6 +1196,11 @@ func _process_timed(dt: float) -> void:
 		_soldier.flare = ease(_flare_seen, -1.6)
 		_soldier.steer = _steer_seen
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
+	# Swung out on the lines in a turn under the canopy (body_swing, from the pull every peer sees).
+	if chute and absf(_steer_seen) > 0.001:
+		var swing := body_swing(_steer_seen)
+		_visual.rotation.z += float(swing[0])
+		_visual.position += Basis(Vector3.UP, _leg_yaw) * (swing[1] as Vector3)
 	if _revive_seen > 0.0:
 		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt
 		# facing wherever the aim was, the hands reaching off into the air).

@@ -12335,3 +12335,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 406, 0 failed; city 510 checks, 0 failed.
 - Still wrong: brick patches repeat every 3 m; shade shows little relief at all.
 - Next: the body swinging out under a banked canopy, or a roll on a fast landing.
+
+### 2026-11-27 13:31 Riyadh: the body swings out under a banked canopy
+
+- `scenes/range/net_player.gd`: `BODY_SWING`, `body_swing(pull)`; the drawn body rolled about the
+  risers under the canopy. `tools/soldier_preview.gd`: the same for `steer=`.
+- `tests/unit/test_chute_flare.gd`: `test_body_swings_out`.
+- Measured: full right pull, the feet 0.34 m out to the left, the risers kept at the shoulders.
+- Unit 407, 0 failed; movement 62, match 36: 0 failed; net 103: the passenger check failed once
+  (0.1 m), 0 failed on the rerun (a flake in the car's start, seen twice today).
+- Still wrong: no roll on a fast landing; the passenger check's flake.
+- Next: the brick patches' 3 m repeat, or the relief in shade.

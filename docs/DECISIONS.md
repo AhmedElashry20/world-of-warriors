@@ -1090,3 +1090,13 @@ the AO 1.000 -> 0.379 / 0.403 (grey_plaster_03 / clay_plaster). Two more texture
 all for the second look). In shade the change is hardly seen (the flat fill shows little relief):
 0.1-0.3 % of the door and wall views' pixels moved by more than 6/255, 4.7 % of the sunlit street.
 Still repeating: the brick patches' own 3 m texture.
+
+## 2026-11-27: the body swings out on its lines in a turn
+
+With the canopy banked into a turn (the block before), the body still hung plumb under it. Now it
+rolls with the canopy, `BODY_SWING` 0.22 rad at a full pull, about the risers (`body_swing(pull)`:
+the roll and the feet's shift that keep the shoulders where the lines meet), so in a right turn
+the feet swing out 0.34 m to the left and the head leans into the turn; drawn from the eased pull
+every peer already works out. Still missing: no roll on a fast landing. The net suite's "the
+passenger goes where the car goes" failed again once (the car moved 0.1 m in its second of
+driving) and passed on the rerun: a flake in the car's start, now seen twice today; to look at.
