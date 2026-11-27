@@ -384,6 +384,28 @@ func _draw() -> void:
 		var d := hab.density_at(p.global_position, hab.t)
 		if d > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.4, 0.26, 0.75 * d))
+	# The caravan: its road (dotted, gold) and its camels; whoever raided it, hunted, in red with a
+	# ring, where he was last seen.
+	var cv: CaravanSim = session.get("caravan")
+	if cv:
+		var gold := Color(0.95, 0.75, 0.3)
+		var inner2 := Rect2(Vector2.ZERO, size).grow(-2.0)
+		for k in range(0, cv.route.size(), 2):
+			var sp := xf * to_pixel(cv.route[k], _corner, _px)
+			if inner2.has_point(sp):
+				draw_circle(sp, 1.4, Color(gold, 0.6))
+		for i in CaravanSim.CAMELS:
+			var sp := xf * to_pixel(cv.camel(i)[0], _corner, _px)
+			if inner2.has_point(sp):
+				draw_circle(sp, 4.5 if i == 0 else 3.2, Color(0, 0, 0, 0.6))
+				draw_circle(sp, 3.5 if i == 0 else 2.4, gold)
+	var hm: Dictionary = session.get("hunted_marks") if session.get("hunted_marks") != null else {}
+	for hid: int in hm:
+		if now - int(hm[hid][1]) < 2500 and hid != me:
+			var sp := xf * to_pixel(hm[hid][0], _corner, _px)
+			if Rect2(Vector2.ZERO, size).grow(-3.0).has_point(sp):
+				draw_arc(sp, 9.0, 0.0, TAU, 24, Color(1.0, 0.25, 0.2), 2.0)
+				draw_circle(sp, 4.0, Color(1.0, 0.25, 0.2))
 	# The cars (PUBG's map shows them).
 	if session.get("vehicles") != null:
 		for vid: int in session.vehicles:

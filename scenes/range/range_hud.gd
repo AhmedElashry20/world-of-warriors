@@ -354,6 +354,17 @@ func _ready() -> void:
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
 		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
 	session.falcon_released.connect(_on_falcon)
+	session.caravan_changed.connect(func(state: int) -> void:
+		if state == CaravanSim.State.MOVING:
+			message(tr("range.caravan_out"))
+		elif state == CaravanSim.State.ARRIVED:
+			message(tr("range.caravan_arrived")))
+	session.caravan_news.connect(func(kind: String, who: int) -> void:
+		var me: int = session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+		if kind == "raided":
+			message(tr("range.caravan_you_raided") if who == me else Loc.fmt("range.caravan_raided", {"name": _name_of(who)})))
+	session.caravan_paid_here.connect(func(kind: String, xp: int) -> void:
+		message(Loc.fmt("range.caravan_paid_" + kind, {"xp": xp})))
 	session.haboob_changed.connect(func(on: bool) -> void:
 		if on:
 			message(tr("range.haboob_coming")))

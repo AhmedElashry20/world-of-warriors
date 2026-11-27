@@ -12515,3 +12515,18 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   family's.
 - Next: the heirloom weapon's engraving on the gun itself when inspected, or the next idea
   (the caravan, docs/IDEAS.md 5).
+
+### 2026-11-27 20:00 Riyadh: the caravan (first slice)
+
+- New: `core/net/caravan_sim.gd`, `scenes/range/caravan_view.gd`, `scenes/range/camel_model.gd`,
+  `tools/caravan_shot.gd` (--wow-caravan-shots), `tests/unit/test_caravan.gd` (6 tests).
+- Changed: `scenes/range/range.gd` (schedule, road, guards and their enemies, raid, escort pay,
+  hunted, RPCs, joiners), `core/character_data.gd` (txns, take_payment), `hud_minimap.gd` (road,
+  camels, hunted), `range_hud.gd` (messages), strings (ar/en, Unreal too), a loading tip,
+  `autoload/game_state.gd`, `tests/run_net_tests.gd` (_caravan_checks).
+- Tests: unit 434; net 131; match 36; bot 42; killcam 11: 0 failed.
+- Picture: Riyadh's first street before, and with the caravan crossing 22 m ahead (its road and
+  camels on the minimap, its guards walking to it).
+- Still wrong: the camels are simple shapes and can be walked through; the guards lag behind
+  their camels (they go to their posts between waits); no camel sounds.
+- Next: the town that remembers (docs/IDEAS.md 6), or the camels' look and the guards' walk.

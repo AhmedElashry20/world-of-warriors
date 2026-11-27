@@ -330,6 +330,10 @@ func _ready() -> void:
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
 			add_child.call_deferred(look)
+		if cli.has("caravan-shots"):
+			var cv: Node = load("res://tools/caravan_shot.gd").new()
+			cv.name = "CaravanShot"
+			add_child.call_deferred(cv)
 		if cli.has("haboob-shots"):
 			var hb: Node = load("res://tools/haboob_shot.gd").new()
 			hb.name = "HaboobShot"

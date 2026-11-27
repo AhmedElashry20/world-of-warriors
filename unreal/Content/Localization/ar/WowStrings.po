@@ -3242,3 +3242,31 @@ msgstr "الماتشات"
 msgctxt "WowStrings,tip.heirloom"
 msgid "At 45 a warrior can retire: his heir starts at 18 with a little of his skill and his weapon, engraved with his name and record."
 msgstr "في سن 45 المحارب يقدر يتقاعد: وريثه بيبدأ من 18 بشوية من مهارته وسلاحه، منقوش عليه اسمه وسجله."
+
+msgctxt "WowStrings,range.caravan_out"
+msgid "A caravan is on the road: walk with it to its end for pay, or raid it"
+msgstr "قافلة طلعت على الطريق: امشي معاها لآخره وخد أجرتك، أو اسرقها"
+
+msgctxt "WowStrings,range.caravan_arrived"
+msgid "The caravan has arrived"
+msgstr "القافلة وصلت"
+
+msgctxt "WowStrings,range.caravan_raided"
+msgid "{name} raided the caravan: he is hunted, everyone sees him on the map"
+msgstr "{name} سرق القافلة: مطلوب، والكل شايفه على الخريطة"
+
+msgctxt "WowStrings,range.caravan_you_raided"
+msgid "You raided the caravan: you are hunted for a minute, everyone sees you on the map"
+msgstr "سرقت القافلة: إنت مطلوب دقيقة، والكل شايفك على الخريطة"
+
+msgctxt "WowStrings,range.caravan_paid_escort"
+msgid "Paid for the escort: +{xp} experience"
+msgstr "أجرة الحراسة: +{xp} خبرة"
+
+msgctxt "WowStrings,range.caravan_paid_raid"
+msgid "The cargo is yours: +{xp} experience"
+msgstr "الحمولة بقت بتاعتك: +{xp} خبرة"
+
+msgctxt "WowStrings,tip.caravan"
+msgid "Caravans cross the towns: walk with one to its end for pay, or take down its guards and raid it, and be hunted."
+msgstr "القوافل بتعدي البلاد: امشي مع واحدة لآخرها وخد أجرتك، أو وقّع حراسها واسرقها وتبقى مطلوب."

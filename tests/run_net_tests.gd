@@ -117,6 +117,7 @@ func _run() -> void:
 	await _bleed_checks()
 	await _falcon_checks()
 	await _haboob_checks()
+	await _caravan_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -332,6 +333,63 @@ func _falcon_checks() -> void:
 	_fire_ticks_b = 0
 	_server.falcon_ready.clear()
 	await _seconds(0.3)
+
+
+## The caravan (CaravanSim, docs/IDEAS.md 5): none in a test world by itself; one set out on the
+## server walks on both clients with its three guards; A walking with it to its end is paid once,
+## B far off nothing; then B downs the guards of the next one and reaches its lead camel: it is
+## his, he is paid, and A's map has him hunted.
+func _caravan_checks() -> void:
+	check(_server.caravan == null and _server._caravan_due < 0, "CARAVAN: none comes in a test world by itself")
+	var sa: Node3D = _server.players[_id(_a)]
+	var sb: Node3D = _server.players[_id(_b)]
+	var paid_a := []
+	var paid_b := []
+	_a.caravan_paid_here.connect(func(kind: String, xp: int) -> void: paid_a.append([kind, xp]))
+	_b.caravan_paid_here.connect(func(kind: String, xp: int) -> void: paid_b.append([kind, xp]))
+	var before: int = _server.players.size()
+	_server.start_caravan([Vector3(-50, 0, 12), Vector3(50, 0, 12)])
+	var out := await _wait_until(func() -> bool: return _a.caravan != null and _b.caravan != null, 3.0)
+	check(out and _server.players.size() == before + 3, "a caravan set out reaches both clients, with its three guards (%d players)" % _server.players.size())
+	if not out:
+		return
+	await _seconds(2.5)
+	var lead_s: Vector3 = _server.caravan.lead()
+	var lead_a: Vector3 = _a.caravan.lead()
+	check(lead_s.x > -50.0 + 3.0 * CaravanSim.SPACING and lead_a.distance_to(lead_s) < 1.0, "it walks, and A's client has it where the server does (%.2f m)" % lead_a.distance_to(lead_s))
+	var view: Node = _a.get_children().filter(func(n: Node) -> bool: return n is CaravanView)[0]
+	check(view.get("_camels").size() == CaravanSim.CAMELS, "A sees its %d camels" % CaravanSim.CAMELS)
+	# A walks with it to its end; B stays far off.
+	var cid: int = _server.caravan.id
+	_server.caravan.distance = _server.caravan.length() - 0.5
+	var end: Vector3 = _server.caravan.point_at(_server.caravan.length())
+	sa.global_position = end + Vector3(0, 0.5, 6.0)
+	sb.global_position = Vector3(-60, sb.global_position.y, -60)
+	var arrived := await _wait_until(func() -> bool: return not paid_a.is_empty(), 3.0)
+	check(arrived and paid_a[0] == ["escort", CaravanSim.ESCORT_XP] and paid_b.is_empty(), "arrived: A who walked with it is paid (%s), B far off not" % [paid_a])
+	_server._caravan_pay(_id(_a), "escort", CaravanSim.ESCORT_XP)
+	await _seconds(0.5)
+	check(paid_a.size() == 1 and _server.caravan_paid.has(CaravanSim.txn(cid, _id(_a), "escort")), "paid once (its transaction id)")
+	_server._end_caravan()
+	var gone := await _wait_until(func() -> bool: return _a.caravan == null and _b.caravan == null and _server.players.size() == before, 3.0)
+	check(gone, "taken off the road, its guards with it")
+	# The next one: B downs its guards and reaches its lead camel.
+	_server.start_caravan([Vector3(-50, 0, -12), Vector3(50, 0, -12)])
+	await _wait_until(func() -> bool: return _a.caravan != null, 3.0)
+	for g: int in _server._caravan_guards:
+		_server._damage(_id(_b), sb, _server.players[g], 999.0, false)
+	await _seconds(0.3)
+	var downed: bool = _server._caravan_guards.all(func(g: int) -> bool: return not _server.players[g].alive and _server.players[g].respawn_left == INF)
+	check(downed and _server._caravan_hostile.has(_id(_b)), "B downs its guards (they stay down) and is its enemy")
+	sa.global_position = Vector3(60, sa.global_position.y, 60)
+	sb.global_position = _server.caravan.lead() + Vector3(0, 0.5, 0)
+	var raided := await _wait_until(func() -> bool: return not paid_b.is_empty(), 3.0)
+	check(raided and paid_b[0] == ["raid", CaravanSim.RAID_XP] and _server.caravan.state == CaravanSim.State.RAIDED, "at its lead camel, its guards down: it is B's (%s)" % [paid_b])
+	var marked := await _wait_until(func() -> bool: return _a.hunted_marks.has(_id(_b)), 3.0)
+	check(marked and (_a.hunted_marks[_id(_b)][0] as Vector3).distance_to(sb.global_position) < 2.0, "and A's map has him, hunted")
+	_server._end_caravan()
+	_server.hunted.clear()
+	await _seconds(0.5)
 
 
 ## The haboob (HaboobSim, docs/IDEAS.md 2): none in a test world by itself; one started on the

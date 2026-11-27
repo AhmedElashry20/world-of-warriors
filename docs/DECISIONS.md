@@ -1262,3 +1262,22 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - The online character is still the local one (as the match experience is): Lineage is pure
   rules on CharacterData, ready for the backend that will own characters; until then a client's
   record of its kills is its own.
+
+## 2026-11-27: the caravan (docs/IDEAS.md 5), first slice
+
+- Free play on a town or a city (not a team match), once, 60-180 s after the server starts
+  (--wow-caravan=S, --wow-no-caravan; none in test worlds unless asked for): four loaded camels at
+  a camel's walk (1.6 m/s, 4.5 m apart) along the streets from a street point to the furthest one
+  in the play area, with three guard bots beside them.
+- The guards fight only who has attacked the caravan (hurt a guard, or touched the lead camel
+  while it is guarded); a guard down stays down. Its guards down, whoever reaches its lead camel
+  (3 m) stops it: its cargo is his (250 experience) and he is hunted: for 60 s the server sends
+  everyone his place every second (red on every minimap). Those within 30 m of the lead camel
+  when it arrives, not its enemies, are paid for the escort (150).
+- Payments are server decisions with a transaction id per caravan, player and kind
+  ("caravan:<id>:<kind>:<peer>"): the server pays each once, and the character keeps the ids it
+  has taken (CharacterData.take_payment, the last 200), so a payment told twice is taken once.
+- CaravanSim (core/net): the road every 4 m on the ground, the lead's distance along it walked by
+  the server; clients are told the road once and its place every 2 s (and at once when it
+  arrives or is raided), and walk it on between.
+- Camels are simple procedural models for now (pacing legs, a load and bags), no collision.

@@ -42,6 +42,11 @@ signal falcon_released(owner_id: int, team: int)
 signal falcon_shot(id: int, by: int)
 ## A haboob started (see start_haboob), or ended (`on` false).
 signal haboob_changed(on: bool)
+## The caravan set out, arrived or was raided (CaravanSim.State), or is gone (-1).
+signal caravan_changed(state: int)
+## The caravan's news for the HUD: "raided" (by `who`), and this player paid ("escort"/"raid", xp).
+signal caravan_news(kind: String, who: int)
+signal caravan_paid_here(kind: String, xp: int)
 ## Team match: someone was killed (for the kill feed); what with is in last_kill_with.
 signal kill_feed(killer: int, victim: int, head: bool)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
@@ -612,6 +617,9 @@ func _ready() -> void:
 		var dust := HaboobView.new()
 		dust.session = self
 		add_child(dust)
+		var camels := CaravanView.new()
+		camels.session = self
+		add_child(camels)
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)
@@ -821,6 +829,7 @@ func _start_server() -> void:
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
 	_haboob_schedule()
+	_caravan_schedule()
 	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
@@ -1159,6 +1168,274 @@ func _falcon_clear(a: Vector3, b: Vector3) -> bool:
 	if haboob and maxf(haboob.density_at(a, haboob.t), haboob.density_at(b, haboob.t)) > 0.3:
 		return false
 	return not smoke_between(a, b) and _clear_way(a, b)
+
+
+# --- The caravan (docs/IDEAS.md 5) ---------------------------------------------------------
+
+## Server and clients: the caravan on the road (CaravanSim), or null.
+var caravan: CaravanSim
+var _caravan_next := 1
+## Server: the tick the match's caravan sets out (-1: none to come), its guards (bot ids), who
+## has attacked it, the tick it is taken off the road (after it arrived or was raided), the
+## payments made (transaction ids), and when its place was last sent.
+var _caravan_due := -1
+var _caravan_guards: Array[int] = []
+var _caravan_hostile := {}
+var _caravan_end_at := -1
+var caravan_paid := {}
+var _caravan_sync := 0.0
+## Server: who is hunted, until when (msec); clients: where each was last seen, [place, msec].
+var hunted := {}
+var hunted_marks := {}
+var _hunted_ping := 0.0
+const CARAVAN_FROM := 60.0
+const CARAVAN_TO := 180.0
+const CARAVAN_GUARDS := 3
+## Seconds it stays on the road after it arrived or was raided, and between its place's updates.
+const CARAVAN_LINGER := 15.0
+const CARAVAN_SYNC := 2.0
+
+
+## Server: one caravan a match where there are roads to walk (a town, a city: free play, not a
+## team match), at a time no one knows (--wow-caravan=S: S seconds in; --wow-no-caravan: none).
+## Not in the tests' worlds unless asked for.
+func _caravan_schedule() -> void:
+	if tdm or GameState.cli.has("no-caravan") or (not ui_enabled and not GameState.cli.has("caravan")):
+		return
+	if not (map is CityMap or map is TownMap) and not GameState.cli.has("caravan"):
+		return
+	var secs := float(GameState.cli.get("caravan", randf_range(CARAVAN_FROM, CARAVAN_TO)))
+	_caravan_due = _tick + int(secs * Engine.physics_ticks_per_second)
+
+
+## The ground's height at (x, z) (the world's first surface down from high up).
+func _ground_y(x: float, z: float) -> float:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 200.0, z), Vector3(x, -50.0, z), 1))
+	return (hit["position"] as Vector3).y if not hit.is_empty() else 0.0
+
+
+## A road for it: from a street point to the furthest one within the play area, along the
+## streets (a town's or a city's); on the range, across it.
+func _caravan_road() -> Array:
+	var pts := PackedVector3Array()
+	var way := Callable()
+	var centre := Vector2.ZERO
+	var half := MAP_HALF
+	if map is CityMap:
+		pts = (map as CityMap).waypoints
+		way = (map as CityMap).route
+		centre = (map as CityMap).play_centre()
+		half = (map as CityMap).area_half
+	elif map is TownMap:
+		pts = (map as TownMap).waypoints
+		way = Townsfolk.route
+		half = TownMap.HALF
+	var inside: Array = []
+	for p in pts:
+		if Vector2(p.x, p.z).distance_to(centre) < half * 0.85:
+			inside.append(p)
+	if inside.size() < 2:
+		return [Vector3(-MAP_HALF * 0.8, 0.0, 20.0), Vector3(MAP_HALF * 0.8, 0.0, 20.0)]
+	var a: Vector3 = inside[randi() % inside.size()]
+	var b: Vector3 = a
+	for p: Vector3 in inside:
+		if p.distance_to(a) > b.distance_to(a):
+			b = p
+	return [a] + way.call(a, b)
+
+
+## Server: a caravan sets out along `points` (the road chosen here when none is given), with its
+## guards. Every client is told.
+func start_caravan(points: Array = []) -> void:
+	var pts := points if not points.is_empty() else _caravan_road()
+	if pts.size() < 2:
+		return
+	_end_caravan()
+	caravan = CaravanSim.make(_caravan_next, CaravanSim.densify(pts, _ground_y))
+	_caravan_next += 1
+	caravan.tick = _tick
+	_caravan_hostile.clear()
+	_caravan_end_at = -1
+	for i in CARAVAN_GUARDS:
+		var gid := -1
+		while _peers.has(gid):
+			gid -= 1
+		_add_bot(gid)
+		_caravan_guards.append(gid)
+		var cam: Array = caravan.camel(mini(i, CaravanSim.CAMELS - 1))
+		var side := Basis(Vector3.UP, float(cam[1])) * Vector3(2.5 if i % 2 == 0 else -2.5, 0.0, 0.0)
+		(players[gid] as NetPlayer).global_position = (cam[0] as Vector3) + side + Vector3(0.0, 0.3, 0.0)
+	_rpc_caravan.rpc(caravan.to_array())
+	caravan_changed.emit(caravan.state)
+
+
+## Where guard `id` keeps: beside the camel it walks with, on its side.
+func _guard_post(id: int) -> Vector3:
+	var i := _caravan_guards.find(id)
+	var cam: Array = caravan.camel(mini(i, CaravanSim.CAMELS - 1))
+	return (cam[0] as Vector3) + Basis(Vector3.UP, float(cam[1])) * Vector3(2.5 if i % 2 == 0 else -2.5, 0.0, 0.0)
+
+
+## The guards' enemies: those who have attacked the caravan, alive.
+func _caravan_enemies() -> Array:
+	var out := []
+	for id: int in _caravan_hostile:
+		if players.has(id) and (players[id] as NetPlayer).alive:
+			out.append(players[id])
+	return out
+
+
+func _caravan_step(dt: float) -> void:
+	_hunted_step(dt)
+	if caravan == null:
+		if _caravan_due >= 0 and _tick >= _caravan_due:
+			_caravan_due = -1
+			start_caravan()
+		return
+	if _caravan_end_at >= 0:
+		if _tick >= _caravan_end_at:
+			_end_caravan()
+		return
+	var arrived := caravan.step(dt)
+	caravan.tick = _tick
+	var lead := caravan.lead()
+	var guards_up := _caravan_guards.any(func(g: int) -> bool: return players.has(g) and (players[g] as NetPlayer).alive)
+	# At the lead camel: while it is guarded, an attacker; once its guards are down, its raider.
+	for id: int in players:
+		var p: NetPlayer = players[id]
+		if not p.alive or _caravan_guards.has(id) or p.global_position.distance_to(lead) > CaravanSim.RAID_REACH:
+			continue
+		if guards_up:
+			_caravan_hostile[id] = true
+		elif caravan.state == CaravanSim.State.MOVING:
+			_caravan_raid(id)
+			return
+	if arrived:
+		for id: int in players:
+			var p: NetPlayer = players[id]
+			if id > 0 and p.alive and not _caravan_hostile.has(id) and p.global_position.distance_to(lead) <= CaravanSim.ESCORT_RANGE:
+				_caravan_pay(id, "escort", CaravanSim.ESCORT_XP)
+		_caravan_end_at = _tick + int(CARAVAN_LINGER * Engine.physics_ticks_per_second)
+		_rpc_caravan.rpc(caravan.to_array())
+		caravan_changed.emit(caravan.state)
+		return
+	_caravan_sync -= dt
+	if _caravan_sync <= 0.0:
+		_caravan_sync = CARAVAN_SYNC
+		_rpc_caravan_at.rpc(caravan.distance, caravan.state, _tick)
+
+
+## Server: `id` has stopped the caravan: its cargo his, and he is hunted.
+func _caravan_raid(id: int) -> void:
+	caravan.state = CaravanSim.State.RAIDED
+	_caravan_end_at = _tick + int(CARAVAN_LINGER * Engine.physics_ticks_per_second)
+	_caravan_pay(id, "raid", CaravanSim.RAID_XP)
+	hunted[id] = Time.get_ticks_msec() + int(CaravanSim.HUNTED * 1000.0)
+	_hunted_ping = 0.0
+	_rpc_caravan.rpc(caravan.to_array())
+	_rpc_caravan_news.rpc("raided", id)
+	caravan_changed.emit(caravan.state)
+	caravan_news.emit("raided", id)
+
+
+## Server: pays `id` once for this caravan (its transaction id), on his own side.
+func _caravan_pay(id: int, kind: String, xp: int) -> void:
+	var t := CaravanSim.txn(caravan.id, id, kind)
+	if caravan_paid.has(t) or id <= 0:
+		return
+	caravan_paid[t] = true
+	if local_player and id == local_player.peer_id:
+		_take_payment(t, xp, kind)
+	else:
+		_rpc_caravan_reward.rpc_id(id, t, xp, kind)
+
+
+## Takes a caravan's payment on this side (once: the character keeps the ids it has taken).
+func _take_payment(t: String, xp: int, kind: String) -> void:
+	var ch: CharacterData = GameState.character
+	var fresh := true
+	if ch and GameState.config:
+		fresh = ch.take_payment(t, float(xp), GameState.config)
+		if fresh:
+			GameState.save_game()
+	if fresh:
+		caravan_paid_here.emit(kind, xp)
+
+
+func _end_caravan() -> void:
+	for g: int in _caravan_guards:
+		if _bots.has(g):
+			_remove_bot(g)
+	_caravan_guards.clear()
+	_caravan_hostile.clear()
+	_caravan_end_at = -1
+	if caravan:
+		caravan = null
+		_rpc_caravan.rpc([])
+		caravan_changed.emit(-1)
+
+
+## Server: once a second, where each hunted player is goes to everyone.
+func _hunted_step(dt: float) -> void:
+	_hunted_ping -= dt
+	if hunted.is_empty() or _hunted_ping > 0.0:
+		return
+	_hunted_ping = 1.0
+	var now := Time.get_ticks_msec()
+	var ids := PackedInt32Array()
+	var at := PackedVector3Array()
+	for id: int in hunted.keys():
+		if now > int(hunted[id]) or not players.has(id):
+			hunted.erase(id)
+			continue
+		if (players[id] as NetPlayer).alive:
+			ids.append(id)
+			at.append((players[id] as NetPlayer).global_position)
+	if ids.is_empty():
+		return
+	_rpc_hunted.rpc(ids, at)
+	if local_player:
+		_hunted_here(ids, at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_caravan(a: Array) -> void:
+	caravan = CaravanSim.from_array(a) if not a.is_empty() else null
+	caravan_changed.emit(caravan.state if caravan else -1)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_caravan_at(distance: float, state: int, at_tick: int) -> void:
+	if caravan == null:
+		return
+	var was := caravan.state
+	caravan.distance = clampf(distance, 0.0, caravan.length())
+	caravan.state = clampi(state, 0, 2)
+	caravan.tick = at_tick
+	if was != caravan.state:
+		caravan_changed.emit(caravan.state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_caravan_news(kind: String, who: int) -> void:
+	caravan_news.emit(kind, who)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_caravan_reward(t: String, xp: int, kind: String) -> void:
+	if t.length() <= 80:
+		_take_payment(t, clampi(xp, 0, 10000), kind)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_hunted(ids: PackedInt32Array, at: PackedVector3Array) -> void:
+	_hunted_here(ids, at)
+
+
+func _hunted_here(ids: PackedInt32Array, at: PackedVector3Array) -> void:
+	var now := Time.get_ticks_msec()
+	for i in mini(ids.size(), at.size()):
+		hunted_marks[ids[i]] = [at[i], now]
 
 
 # --- The haboob (docs/IDEAS.md 2) ---------------------------------------------------------
@@ -1512,7 +1789,10 @@ func _run_bots(dt: float) -> void:
 		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
 		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
 		var thought := dt * ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
-		var f := brain.think(thought, _bot_enemies(id, enemies_by_team), clear, bot_patrol, route)
+		# A caravan's guard: beside its camels, fighting only who has attacked it.
+		if caravan and _caravan_guards.has(id):
+			bot_patrol = PackedVector3Array([_guard_post(id)])
+		var f := brain.think(thought, _caravan_enemies() if _caravan_guards.has(id) else _bot_enemies(id, enemies_by_team), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		if brain.report_due():
 			_bot_report(id, brain.last_known)
@@ -1847,9 +2127,11 @@ func _rpc_hello(version: Variant) -> void:
 		for i in (map as TownMap).doors_list.size():
 			if not (map as TownMap).doors_list[i]["open"]:
 				_rpc_door.rpc_id(id, i, false)
-	# A haboob already on its way.
+	# A haboob already on its way; a caravan on the road.
 	if haboob:
 		_rpc_haboob.rpc_id(id, haboob.to_array())
+	if caravan:
+		_rpc_caravan.rpc_id(id, caravan.to_array())
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -2383,6 +2665,9 @@ func crosshair_on_enemy() -> bool:
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
+	# Whoever hurts a caravan's guard is its enemy.
+	if caravan and attacker and _caravan_guards.has(v.peer_id) and not _caravan_guards.has(attacker_id):
+		_caravan_hostile[attacker_id] = true
 	# (Who last hurt whom, with what: read by tests tracing an unexpected hit.)
 	v.set_meta("last_hit_by", [attacker_id, with, snappedf(dmg, 0.1)])
 	# A vest takes its share off a hit on the body from a weapon (not the circle), a helmet off a
@@ -2440,6 +2725,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		elif int(_streaks[attacker_id]) == MORTAR_STREAK:
 			_call_mortar(attacker_id)
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
+	# A caravan's guard down stays down (it is taken away with the caravan).
+	if _caravan_guards.has(v.peer_id):
+		v.respawn_left = INF
 	# A story's enemy stays down (taken away later); nobody comes back for it.
 	if story and story.is_enemy(v.peer_id):
 		v.respawn_left = INF
@@ -5644,12 +5932,15 @@ func _physics_process(_dt: float) -> void:
 		_uav_sweep(_tick_dt())
 		_falcon_step(_tick_dt())
 		_haboob_step(_tick_dt())
+		_caravan_step(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		var t1 := Time.get_ticks_usec()
 		_falcon_client_step(_tick_dt())
 		if haboob:
 			haboob.t = maxf(_render_time - float(haboob.tick) * _tick_dt(), 0.0)
+		if caravan:
+			caravan.step(_tick_dt())
 		_client_tick(_tick_dt())
 		cost["client: tick"] = int(cost.get("client: tick", 0)) + Time.get_ticks_usec() - t1
 	var t2 := Time.get_ticks_usec()

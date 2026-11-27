@@ -809,3 +809,10 @@ history.heir_of,Became the heir of {name},بقى وريث {name}
 stat.kills,Kills,القتلات
 stat.matches,Matches,الماتشات
 tip.heirloom,"At 45 a warrior can retire: his heir starts at 18 with a little of his skill and his weapon, engraved with his name and record.",في سن 45 المحارب يقدر يتقاعد: وريثه بيبدأ من 18 بشوية من مهارته وسلاحه، منقوش عليه اسمه وسجله.
+range.caravan_out,"A caravan is on the road: walk with it to its end for pay, or raid it",قافلة طلعت على الطريق: امشي معاها لآخره وخد أجرتك، أو اسرقها
+range.caravan_arrived,The caravan has arrived,القافلة وصلت
+range.caravan_raided,"{name} raided the caravan: he is hunted, everyone sees him on the map",{name} سرق القافلة: مطلوب، والكل شايفه على الخريطة
+range.caravan_you_raided,"You raided the caravan: you are hunted for a minute, everyone sees you on the map",سرقت القافلة: إنت مطلوب دقيقة، والكل شايفك على الخريطة
+range.caravan_paid_escort,Paid for the escort: +{xp} experience,أجرة الحراسة: +{xp} خبرة
+range.caravan_paid_raid,The cargo is yours: +{xp} experience,الحمولة بقت بتاعتك: +{xp} خبرة
+tip.caravan,"Caravans cross the towns: walk with one to its end for pay, or take down its guards and raid it, and be hunted.",القوافل بتعدي البلاد: امشي مع واحدة لآخرها وخد أجرتك، أو وقّع حراسها واسرقها وتبقى مطلوب.

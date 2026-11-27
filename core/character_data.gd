@@ -49,6 +49,10 @@ var retired_heirloom: Dictionary = {}
 ## line: the warriors before him, [{"name", "years", "kills"}], his teacher last.
 var heirlooms: Array = []
 var lineage: Array = []
+## The payments already taken (their transaction ids, the newest last, at most MAX_TXNS): a
+## payment told twice (a resent message, a reconnect) is taken once.
+var txns: Array = []
+const MAX_TXNS := 200
 
 
 static func default_appearance() -> Dictionary:
@@ -130,6 +134,7 @@ func to_dict() -> Dictionary:
 		"history": history.duplicate(true), "achievements": achievements.duplicate(),
 		"retired_day": retired_day, "retired_heirloom": retired_heirloom.duplicate(true),
 		"heirlooms": heirlooms.duplicate(true), "lineage": lineage.duplicate(true),
+		"txns": txns.duplicate(),
 	}
 
 
@@ -201,7 +206,24 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 			if not c.is_empty():
 				ch.lineage.append(c)
 		ch.lineage = ch.lineage.slice(-Lineage.MAX_ANCESTORS)
+	var tx: Variant = d.get("txns", [])
+	if tx is Array:
+		for t: Variant in tx:
+			if t is String and (t as String).length() <= 80 and not ch.txns.has(t):
+				ch.txns.append(t)
+		ch.txns = ch.txns.slice(-MAX_TXNS)
 	return ch
+
+
+## Takes a payment of `xp` once: false when `txn` was already taken (nothing added).
+func take_payment(txn: String, xp: float, cfg: BalanceConfig) -> bool:
+	if txn == "" or txns.has(txn):
+		return false
+	txns.append(txn)
+	if txns.size() > MAX_TXNS:
+		txns.pop_front()
+	Progression.add_xp(self, maxf(xp, 0.0), cfg)
+	return true
 
 
 static func _num_or(v: Variant, fallback: float) -> float:
