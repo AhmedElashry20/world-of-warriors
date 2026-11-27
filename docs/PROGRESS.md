@@ -12257,3 +12257,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 398, 0 failed; movement 62, net 103, match 36: 0 failed.
 - Still wrong: the body hangs stiff under the canopy; no knees bending or roll on touchdown.
 - Next: the shade still too orange-brown / the walls' repeating texture.
+
+### 2026-11-27 12:10 Riyadh: noon's shade brighter and less orange
+
+- `env/time_of_day.gd`: `shade_energy(preset)`, `shade_color` mixes by the preset's `"shade_sky"`;
+  `noon` and `noon_city`: `"shade": 2.5, "shade_sky": 0.75`.
+- `tests/unit/test_environment.gd`: `test_shade_fill_strength`.
+- Measured (look tool, Riyadh noon, tier 1): door wall in shade 54,35,17 -> 77,54,33; wall
+  57,38,19 -> 85,61,39; sunlit street 145,140,134 -> 151,149,144. Same draw calls, same frame rate.
+- Unit: 399 tests, 0 failed.
+- Still wrong: the grime band at the foot of the walls is a near-black stripe; the facade repeats.
+- Next: the landing after the parachute (knees bending, a roll) and the body under the canopy.

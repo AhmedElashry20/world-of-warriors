@@ -1011,3 +1011,14 @@ body); the canopy's pitch is drawn on every peer from the same height. Measured 
 `tools/drop_shot.gd` in Cairo: 1.5 m over the ground 3.50 -> 1.74 m/s down, touchdown 3.50 ->
 1.02 m/s. Still missing: the body hangs stiff under the canopy, no legs forward in the flare and
 no knees bending or roll on touchdown.
+
+## 2026-11-27: noon's shade brighter and cooler (per preset)
+
+With the plain fill on (the entry above), a wall in shade at Riyadh noon still read 54,35,17 against
+a sunlit street at 145: about 1:14 in linear light, where a real noon wall in shade is nearer 1:4
+(the bright ground and the whole sky light it), and orange-brown. The fill is now data per preset:
+`"shade"` (strength, SHADE_ENERGY 1.0 when absent) and `"shade_sky"` (how far its colour leans
+from the fog's to the sky's blue, 0.5 when absent). `noon` and `noon_city` take 2.5 and 0.75. After:
+door wall 77,54,33, wall 85,61,39, sunlit street 151,149,144, cover 136,125,112 (from 127); same draw
+calls and frame rate. The other times of day are unchanged. Still wrong: the dark grime band at the
+foot of the walls reads as a black stripe, and the facade texture repeats.

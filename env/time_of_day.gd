@@ -27,7 +27,7 @@ const PRESETS := {
 	"noon": {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.8, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.4,
+		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.4, "shade": 2.5, "shade_sky": 0.75,
 		"sky_saturation": 0.9, "sky_haze": 0.3,
 	},
 	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
@@ -36,7 +36,7 @@ const PRESETS := {
 	"noon_city": {
 		"hdri": "res://assets/hdri/qwantani_noon_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.225),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.4,
+		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.4, "shade": 2.5, "shade_sky": 0.75,
 		"sky_saturation": 0.95, "sky_haze": 0.25,
 	},
 	"sunset": {
@@ -103,11 +103,22 @@ const SHADE_ENERGY := 1.0
 const SHADE_SKY := Color(0.56, 0.63, 0.76)
 
 
+## The shade's fill colour: the lit air's (fog) colour mixed towards the sky's blue by the preset's
+## "shade_sky" (0.5 when it has none): out of the sun a wall is lit by the sky above it.
 static func shade_color(preset: String) -> Color:
 	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
 	if p.has("ambient_color"):
 		return p["ambient_color"]
-	return (p["fog"] as Color).lerp(SHADE_SKY, 0.5)
+	return (p["fog"] as Color).lerp(SHADE_SKY, float(p.get("shade_sky", 0.5)))
+
+
+## The shade's fill strength: the preset's "shade", SHADE_ENERGY when it has none. Noon in the
+## desert (2026-11-27, the Riyadh door view): a wall in shade read at sRGB 54,35,17 against a sunlit
+## street at 145, about 1:14 in light where a real noon wall in shade is nearer 1:4 (the bright
+## ground and the whole sky light it), so noon's is 2.5.
+static func shade_energy(preset: String) -> float:
+	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
+	return float(p.get("shade", SHADE_ENERGY))
 
 
 ## Whether the shade is filled with a plain colour and not lit by the sky's picture: on phones,
@@ -177,7 +188,7 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = shade_color(preset)
 		env.ambient_light_sky_contribution = 0.0
-		env.ambient_light_energy = SHADE_ENERGY
+		env.ambient_light_energy = shade_energy(preset)
 	env.tonemap_exposure = p["exposure"]
 	env.fog_light_color = p["fog"]
 	env.fog_density = p["fog_density"]

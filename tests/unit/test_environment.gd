@@ -112,3 +112,16 @@ func test_shade_fill_where() -> void:
 	check(TimeOfDay.plain_shade_on("gl_compatibility", true), "a phone fills the shade")
 	check(TimeOfDay.plain_shade_on("forward_plus", true), "a phone fills the shade on any renderer")
 	check(not TimeOfDay.plain_shade_on("forward_plus", false), "a renderer whose sky lights the shade keeps the sky's light")
+
+
+## Noon's shade is filled brighter and cooler than the other times of day (the Riyadh door view,
+## Nov 27: wall in shade 54 -> 77 sRGB with the sunlit street 145 -> 151), within reason everywhere.
+func test_shade_fill_strength() -> void:
+	check(TimeOfDay.shade_energy("noon_city") > TimeOfDay.SHADE_ENERGY, "noon's shade is filled brighter")
+	check(TimeOfDay.shade_energy("morning") == TimeOfDay.SHADE_ENERGY, "a preset with no \"shade\" keeps SHADE_ENERGY")
+	for preset: String in TimeOfDay.PRESETS:
+		var e := TimeOfDay.shade_energy(preset)
+		check(e >= 0.5 and e <= 3.0, "%s: the shade fill %.2f is within reason" % [preset, e])
+	var noon := TimeOfDay.shade_color("noon_city")
+	var plain := (TimeOfDay.PRESETS["noon_city"]["fog"] as Color).lerp(TimeOfDay.SHADE_SKY, 0.5)
+	check(noon.b / noon.r > plain.b / plain.r, "noon's shade leans to the sky's blue")
