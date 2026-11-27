@@ -20,6 +20,21 @@ const SIGHT_DISTANCE := 0.135
 ## rail and the sight showed on the owner's phone, the hands and the receiver under the screen's
 ## edge and the weapon bar: "the way the weapon is held".)
 const HIP_OFFSET := Vector3(0.1, -0.066, -0.12)
+## The carbine's own: 8 cm further out and a little higher than HIP_OFFSET, the shoulders leaning
+## in after it at the hip (CARBINE_HIP_LEAN; not aimed). At HIP_OFFSET the eye was over the middle
+## of its stock, 31 cm behind the rifle's middle: its front half and a large sight were all that
+## showed. Further out the receiver and the charging handle come into view and the butt is still
+## behind the eye (2 cm), on the shoulder.
+## (The right hand stays under the picture: the wrist's place on the grip is 22 cm behind the
+## rifle's middle, in this hold 23 cm under the line of sight and 18 cm ahead of the eye, and the
+## picture ends 0.62 m down for every metre ahead. To bring it in at this view's angle the rifle
+## would have to be held 20 cm further out still, its whole stock ahead of the eye, or as high as
+## the line of sight. Shooters that show both hands draw the weapon in a narrower view from
+## further off: docs/DECISIONS.md.)
+const CARBINE_HIP_OFFSET := Vector3(0.104, -0.05, -0.2)
+## (A centimetre more than the hold went out: it also went up, and the left hand's place under the
+## handguard would be 5 mm short of the arm's reach, sliding back with every sway of the rifle.)
+const CARBINE_HIP_LEAN := Vector3(0.0, 0.0, -0.09)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
 const HIP_ROT := Vector3(0.04, 0.19, 0.1)
@@ -36,6 +51,18 @@ const TAC_ROT := Vector3(1.05, -0.1, -0.15)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
 const WALL_OFFSET := Vector3(-0.04, -0.06, 0.22)
 const WALL_ROT := Vector3(-0.75, 0.35, 0.2)
+## It starts when the wall is WALL_MARGIN ahead of the weapon's muzzle as it is held at the hip
+## (along its own line, barrel_line: a long gun's sooner than a pistol's) and is all the way
+## WALL_SPAN nearer, in a straight line (wall_pull): what is seen of the weapon is then out of a
+## wall across the way at every distance (tools/hold_shot.gd, WALL).
+## (Until Nov 27 every weapon was pulled over the same 0.95 m down to 0.3 m, slowly at first. A
+## shotgun's muzzle is 0.89 m ahead of the eye: with a wall 0.75 m ahead its front 6 cm was in the
+## wall, at 0.6 m 10 cm, 16 and 40 % of what was seen of the gun, cut off where it went in.)
+const WALL_MARGIN := 0.05
+const WALL_SPAN := 0.3
+## How fast the pull follows the wall (1/s: nine tenths of the way in a sixth of a second; it
+## starts at once and settles).
+const WALL_RATE := 14.0
 ## Pistol: held out further aimed (PISTOL_SIGHT_DISTANCE). At the hip its place is set by the right
 ## wrist (PISTOL_HIP_WRIST: where the wrist is before the eye, pistol_hip), whatever the pistol's
 ## size, and it is turned in and canted (PISTOL_HIP_ROT), so its side shows over both hands, as in
@@ -60,12 +87,17 @@ const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
 const SHOTGUN_SIGHT_DISTANCE := 0.16
 const SHOTGUN_EYE_RISE := 0.022
 ## The shotgun's hip pose from its receiver's back at SIGHT_DISTANCE (as the rifle's from its
-## sight), a little lower and nearer than the rifle's HIP_OFFSET: it has nothing on its top, and
-## its muzzle is 70 cm ahead of the receiver's back. (Until Nov 27 the hip pose was the aimed one
-## plus HIP_OFFSET, the eye 52 cm behind the receiver's middle, beyond the butt: the whole stock
-## was drawn ahead of the eye, a beam of wood across the lower right of the screen, the gun small
-## beyond it, and the pump was out of the left arm's reach: the hand held the receiver.)
-const SHOTGUN_HIP_OFFSET := Vector3(0.1, -0.083, -0.06)
+## sight): out far enough for the back of its receiver, its trigger guard and the wrist of its
+## stock to show, the butt still behind the eye (5 cm), on the shoulder; the shoulders lean in
+## after it at the hip (SHOTGUN_HIP_LEAN; not aimed).
+## (Until Nov 27 the hip pose was the aimed one plus HIP_OFFSET, the eye 52 cm behind the
+## receiver's middle, beyond the butt: the whole stock was drawn ahead of the eye, a beam of wood
+## across the lower right of the screen, the gun small beyond it, and the pump was out of the left
+## arm's reach: the hand held the receiver. Then, for some hours, (0.1, -0.083, -0.06): 6.5 cm
+## nearer and lower than now, the eye over the middle of the stock, and at the hip the gun was a
+## long dark plain shape, none of its wood in the picture.)
+const SHOTGUN_HIP_OFFSET := Vector3(0.1, -0.068, -0.125)
+const SHOTGUN_HIP_LEAN := Vector3(0.0, 0.0, -0.075)
 ## Loading a shell at a time (the shotgun): the gun turns its underside towards the eye and comes
 ## up, so the loading port and the shells going into it are seen, and it stays so until the last
 ## shell is in, nodding a little with each. (Until Nov 27 it dipped and rolled the other way with
@@ -102,8 +134,6 @@ const RETICLE_FROM := 0.45
 const HOLO_EYE := 0.11
 ## Length of the marksman rifle's scope (metres).
 const SCOPE_LENGTH := 0.3
-## Rifle reach from the eye: a wall nearer than this would be inside the model.
-const WALL_REACH := 0.95
 ## Shoulders (the arms' chest bone) in camera space, and the chest bone's rest position.
 ## Like most shooters, the shoulders sit a little ahead of the eye so both hands reach the rifle.
 const SHOULDERS := Vector3(0.0, -0.27, -0.1)
@@ -115,6 +145,10 @@ const LONG_GUN_LEAN := Vector3(0.0, -0.01, -0.2)
 const CARBINE_LEAN := Vector3(0.0, 0.0, -0.2)
 ## The shoulders for the weapon in the hands (SHOULDERS, or leaned in for a long gun).
 var _shoulders := SHOULDERS
+## ... and how much further they lean into it at the hip than aimed (the weapon is held further
+## out there), and how far the weapon is aimed as last posed (0 at the hip .. 1).
+var _hip_lean := Vector3.ZERO
+var _aim_seen := 0.0
 const CHEST_REST := Vector3(0.0, 0.221, 0.022)
 ## Finger and thumb curl round the grips (radians per joint).
 const FINGER_CURL := 0.9
@@ -300,8 +334,10 @@ func _ready() -> void:
 	# handguard, the fingers forward and round its right side (as the marksman rifle's; it was
 	# against the vertical foregrip's left side, out of sight under the screen).
 	_shoulders = SHOULDERS + CARBINE_LEAN
+	_hip_lean = CARBINE_HIP_LEAN
 	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
 	_shoulders = SHOULDERS
+	_hip_lean = Vector3.ZERO
 	_ads_tilt = 0.0
 	_ads_eye = SIGHT_DISTANCE
 	_hip_sight = null
@@ -324,7 +360,9 @@ func _ready() -> void:
 	add_child(_root)
 	_build_shotgun()
 	_shoulders = SHOULDERS + LONG_GUN_LEAN
+	_hip_lean = SHOTGUN_HIP_LEAN
 	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_hip_lean = Vector3.ZERO
 	_pump = null
 	_model_kits = {"carbine": 0, "1911": 1, "M14|scope": 2, "Shotgun": 3}
 	_root = _kits[0]["root"]
@@ -860,11 +898,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	if _crawl > 0.0:
 		_crawl_phase += dt * speed / CRAWL_STRIDE
 	draw = maxf(draw, CRAWL_DRAW * _crawl)
-	_wall = move_toward(_wall, _wall_ahead(player), dt * 5.0)
-	var wall := ease(_wall, -1.5)
+	_wall = lerpf(_wall, _wall_ahead(player), 1.0 - exp(-WALL_RATE * dt))
+	var wall := _wall
 	# No aiming into a wall: the sight would swing into the eye. The rifle drops to the
 	# pulled-back hip pose instead.
 	var ads := ease(w.ads, -1.8) * (1.0 - wall)
+	_aim_seen = ads
 	aim_shown = w.ads * (1.0 - wall)
 	_sprint = move_toward(_sprint, 1.0 if player.sprinting and speed > 1.0 else 0.0, dt * 6.0)
 	_tac = move_toward(_tac, 1.0 if player.tac_left > 0.0 and player.sprinting else 0.0, dt * 5.0)
@@ -1120,18 +1159,53 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 			m.material_overlay = _glow_material() if _lit_on else null
 
 
-## 0..1 for how far a wall in front of the eye reaches into the rifle (presentation only: shots
-## still leave from the eye, as the server sees them).
+## How far ahead of the eye a weapon's muzzle is (m), the weapon held at `pose` (the eye's space)
+## and turned `rot`; `muzzle` in the weapon's own frame.
+static func muzzle_reach(pose: Vector3, rot: Vector3, muzzle: Vector3) -> float:
+	return -(pose + Basis.from_euler(rot) * muzzle).z
+
+
+## 0..1: how far a weapon whose muzzle is `reach` ahead of the eye is pulled back and turned down
+## for a wall `distance` ahead of the eye (WALL_MARGIN, WALL_SPAN).
+static func wall_pull(distance: float, reach: float) -> float:
+	return clampf((reach + WALL_MARGIN - distance) / WALL_SPAN, 0.0, 1.0)
+
+
+## A weapon's own line as it is held at `pose` turned `rot` (the eye's space): from where the line
+## of its barrel crosses the eye's own plane (to the right of the eye and under it, inside the
+## body's width) to its muzzle.
+static func barrel_line(pose: Vector3, rot: Vector3, muzzle: Vector3) -> Array[Vector3]:
+	var turn := Basis.from_euler(rot)
+	var tip := pose + turn * muzzle
+	var along := turn * Vector3.FORWARD
+	if along.z > -0.2:
+		return [Vector3(tip.x, tip.y, 0.0), tip]
+	return [tip - along * (tip.z / along.z), tip]
+
+
+## 0..1 for how far a wall reaches into the weapon in the hands (presentation only: shots still
+## leave from the eye, as the server sees them). Looked for along the weapon's own line as it is
+## held at the hip and drawn (this node's parent squeezes it to its own view), not straight ahead
+## of the eye: the weapon is to the right of the eye and under it, a wall across the way at a slant
+## is nearer on that side (or further), and a door's post is beside the eye's line, not on it.
+## (Until Nov 27 straight ahead of the eye: 0.6 m from a wall slanting away to the left, a shotgun
+## was in it to the hands.)
 func _wall_ahead(player: NetPlayer) -> float:
 	var cam := player.camera
 	if cam == null or not cam.is_inside_tree():
 		return 0.0
-	var from := cam.global_position
-	var to := from - cam.global_basis.z * WALL_REACH
+	var line := barrel_line(_hip_pose, _hip_rot, _muzzle)
+	var space := (get_parent() as Node3D).global_transform if get_parent() is Node3D else cam.global_transform
+	var from := space * line[0]
+	var tip := space * line[1]
+	var reach := from.distance_to(tip)
+	if reach < 0.01:
+		return 0.0
+	var to := tip + (tip - from) / reach * WALL_MARGIN
 	var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 	if hit.is_empty():
 		return 0.0
-	return clampf(1.0 - (from.distance_to(hit["position"]) - 0.3) / (WALL_REACH - 0.3), 0.0, 1.0)
+	return wall_pull(from.distance_to(hit["position"]), reach)
 
 
 ## The left hand's arm reaches LEFT_REACH from its shoulder (the arms' bones are 0.58 m from
@@ -1165,7 +1239,13 @@ func within_reach(target: Vector3, straight := false) -> Vector3:
 
 ## The shoulders stay put under the camera while the rifle moves in front of them.
 func place_arms() -> void:
-	_arms.position = transform.affine_inverse() * (_shoulders + _shoulder_lean) - Basis(Vector3.UP, PI) * CHEST_REST
+	_arms.position = transform.affine_inverse() * (hip_shoulders(_shoulders, _hip_lean, _aim_seen) + _shoulder_lean) - Basis(Vector3.UP, PI) * CHEST_REST
+
+
+## The shoulders (the eye's space) for a weapon aimed `aim` of the way (0 at the hip .. 1): where
+## they are aimed, and `hip_lean` further at the hip, where a long gun is held further out.
+static func hip_shoulders(shoulders: Vector3, hip_lean: Vector3, aim: float) -> Vector3:
+	return shoulders + hip_lean * (1.0 - clampf(aim, 0.0, 1.0))
 
 
 ## Draws the flash once at spawn so its shader compiles then, not on the first shot.
@@ -1445,7 +1525,7 @@ func _build_rifle(scoped := false) -> void:
 	_fore = Vector3(_muzzle.x + FORE_RIGHT, _muzzle.y - FORE_UNDER, fo.position.z - FORE_AHEAD)
 	_ads_pose = Vector3(0.0, 0.0, -_ads_eye) - sight
 	# The hip hold is set from the sight's place at SIGHT_DISTANCE, whatever the eye's own distance aimed.
-	_hip_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight + HIP_OFFSET
+	_hip_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight + CARBINE_HIP_OFFSET
 	_mag = r["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mg.get_center()
@@ -2240,6 +2320,9 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	_build_classic(data.model, data.scope, pistol)
 	var keep_shoulders := _shoulders
 	_shoulders = SHOULDERS if pistol else SHOULDERS + LONG_GUN_LEAN * 0.5
+	# (Its own shoulders at the hip: not the lean of the weapon in the hands as it is made.)
+	var keep_lean := _hip_lean
+	_hip_lean = Vector3.ZERO
 	if pistol:
 		_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
 	else:
@@ -2251,6 +2334,7 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	_hip_sight = keep["hip_sight"]
 	_ads_sight = keep["ads_sight"]
 	_shoulders = keep_shoulders
+	_hip_lean = keep_lean
 	_model_kits[key] = _kits.size() - 1
 	return _kits.size() - 1
 
@@ -2282,7 +2366,7 @@ func _kit(right_fingers: Vector3, right_x: Vector3, left_fingers: Vector3, left_
 		"mag": _mag, "mag_rest": _mag_rest, "mag_centre": _mag_centre, "hip_rot": hip_rot, "pump": _pump, "pump_rest": _pump_rest,
 		"right": _hand_basis(right_fingers, right_x), "left": _hand_basis(left_fingers, left_x),
 		"port": _port, "case": _case_kind, "tilt": _ads_tilt, "eye": _ads_eye, "hip_sight": _hip_sight, "ads_sight": _ads_sight,
-		"handle": _handle_spot(), "shoulders": _shoulders}
+		"handle": _handle_spot(), "shoulders": _shoulders, "hip_lean": _hip_lean}
 
 
 ## The charging handle, from the magazine's centre: a rifle's at the back of the receiver's top,
@@ -2320,6 +2404,7 @@ func _use(slot: int) -> void:
 	_ads_sight = k.get("ads_sight")
 	_handle = k.get("handle", _mag_centre)
 	_shoulders = k.get("shoulders", SHOULDERS)
+	_hip_lean = k.get("hip_lean", Vector3.ZERO)
 	_flash.position = _muzzle + Vector3(0, 0, -0.06)
 	_right_target.transform = Transform3D(k["right"], _grip)
 	_right_rest_t = _right_target.transform

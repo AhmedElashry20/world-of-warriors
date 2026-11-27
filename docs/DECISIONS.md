@@ -858,3 +858,58 @@ The last of the range's particles with their size kept (`WarDressing`, `AirFx`, 
 - **A particle's sheet is 1 m and its size is the particle's** where a size is given in metres
   (`WarDressing`, `RangeFx.signal_smoke`, the hits' pool): one place to read a size, not a sheet's
   size times a scale.
+
+## 2026-11-27 — A long gun is held out for its receiver to show; the right hand waits for a narrower view; a wall pulls a weapon by its own length
+
+The carbine and the shotgun at the hip (`Viewmodel`, measured with `tools/hold_shot.gd`):
+
+- **Held 8 and 6.5 cm further out and 1.5 cm higher** (`CARBINE_HIP_OFFSET`, `SHOTGUN_HIP_OFFSET`). The
+  eye was over the middle of the stock: of the rifle's own length the picture held what is ahead of a
+  point 10 cm behind its middle, a front half and a large sight; of the shotgun a plain dark beam. Now
+  the rifle is in the picture to 20 cm behind its middle (behind its charging handle) and the shotgun
+  to the back of its receiver and 7 cm of its stock's wrist above the weapon bar. Each butt is still
+  behind the eye, on the shoulder (2 and 5 cm): nothing floats. What they cover of the screen is within
+  a point of what it was.
+- **The shoulders lean in after the gun at the hip only** (`hip_shoulders`, `CARBINE_HIP_LEAN`,
+  `SHOTGUN_HIP_LEAN`): aimed, the arms are where they were. The lean is a centimetre more than the hold
+  went out, the hold being higher too: the left hand's place stays 11 to 13 mm inside the arm's reach,
+  as it was (5 mm, and the hand slides back along the barrel with every sway).
+- **The right hand is not in the picture at the hip, and at this view it cannot be.** The weapon in the
+  hands is drawn in a 64 degree upright view: the picture ends 0.62 m down for every metre ahead. A
+  rifle's grip is 22 cm behind its middle and 18 cm under its sight; with the sight where it has to be
+  at the hip (under the line of sight and to the right, out of the aim's way) the wrist is 23 cm
+  under the line of sight and 18 cm ahead of the eye. It was 1.4 screens under the lower edge and is
+  0.5 under it now (the shotgun's: 1.1 and 0.4). To bring it in at this view the rifle would be held
+  another 20 cm out, its whole stock ahead of the eye and its muzzle a metre off, or as high as the
+  middle of the screen. Shooters that show both hands draw the weapon in a narrower view of its own
+  (about 50 degrees upright) from further off, and by itself, so that it cannot go into a wall.
+  Here that is every hold, reload, sprint and hand's place done again for four built-in weapons and
+  eight models of the list, and a second pass to draw. **Not done: the owner's choice**, and its
+  natural place is the Unreal client (how 4.27 gives a weapon its own view is to be read there before
+  it is promised).
+- **A wall pulls a weapon back by its own length** (`muzzle_reach`, `wall_pull`): the pull starts when
+  the wall is 5 cm ahead of the muzzle as the weapon is held at the hip and is all the way 30 cm
+  nearer, in a straight line; it follows the wall at once and settles (`WALL_RATE`). Every weapon was
+  pulled over the same 0.95 m down to 0.3 m, slowly at first: counted on the weapon's own points
+  (`tools/hold_shot.gd`, `walls`), a shotgun 0.75 m from a wall had 16 % of what was seen of it in the
+  wall (6 cm deep), at 0.6 m 40 % (10 cm), cut off where it went in; a marksman rifle's muzzle is 0.99 m
+  out, beyond where the pull began. Now nothing seen of a weapon is in the wall at any distance from
+  beyond its muzzle down to 0.35 m (the body's own width), for ten of the eleven models. A pistol
+  stays up until the wall is half a metre off (it was half way down at 0.6 m); a long gun is down
+  sooner than a carbine, as it is in a doorway.
+- **The wall is looked for along the weapon's own line** (`barrel_line`: from where the barrel's line
+  crosses the eye's plane, beside the eye and inside the body's width, to the muzzle, as the weapon
+  is drawn), not straight ahead of the eye as it was. The weapon is to the right of the eye and under
+  it: a wall across the way at a slant is nearer on that side than at the screen's middle (0.6 m
+  from one slanting away to the left, a shotgun was in it to the hands), and a door's post stands
+  beside the eye's line, not on it.
+- **Aiming at a wall is refused by the same pull**, as before (`aim * (1 - wall)`): a shotgun cannot be
+  brought to the eye with a wall nearer than 0.7 m, a carbine nearer than 0.55 m. The pull is measured
+  from the hip hold whether aiming or not: measured from the aimed hold (nearer the eye) it let a
+  half-aimed rifle into the wall.
+- **Presentation only**: shots leave from the eye as the server sees them, wall or no wall.
+- **Known and left:** the machine pistol of the list held as a long gun (`smg_02`) is held at arm's
+  length, a small gun half a metre off: fully pulled it is still in the picture, and up to 7 cm of it
+  is in a wall nearer than 0.4 m (as before). Its hold is its own job. The body seen from outside
+  keeps its own measure (`NetPlayer.WALL_REACH_BODY`). The shotgun's wrist now shows at the hip without
+  the right hand's thumb over it.

@@ -152,7 +152,8 @@ func test_build_keeps_what_the_hands_take() -> void:
 
 ## The shotgun in the hands (Viewmodel.shotgun_poses, 2026-11-27): aimed, the bead on the line of
 ## sight and the eye just behind and above the receiver; at the hip, the gun near (its butt behind
-## the eye, not a beam of wood ahead of it) and no further than aimed.
+## the eye, not a beam of wood ahead of it) and no nearer than aimed. (What of it is in the picture
+## at the hip: tests/unit/test_long_gun_hold.gd.)
 func test_holds_in_the_hands() -> void:
 	var parent := Node3D.new()
 	var g := ShotgunModel.build(parent)
@@ -183,6 +184,8 @@ func test_holds_in_the_hands() -> void:
 	check(hip.x > 0.05 and hip.y < -0.08, "to the right of the eye and under it")
 	check(ads.z >= hip.z, "aiming brings the gun nearer, not further (aimed %.3f, hip %.3f)" % [ads.z, hip.z])
 	# The pump within the left arm's reach from the hip hold (it was beyond it: the hand held the
-	# receiver): no further ahead of the eye than the carbine's handguard is in its own hold.
-	check(-(hip.z + (g["fore"] as Vector3).z) < 0.56, "the pump within reach at the hip (%.3f m ahead)" % -(hip.z + (g["fore"] as Vector3).z))
+	# receiver): no further ahead of the shoulders, leant in after the gun at the hip
+	# (SHOTGUN_HIP_LEAN), than the carbine's handguard was of its own in its plain hold.
+	var ahead := -(hip.z + (g["fore"] as Vector3).z) + Viewmodel.SHOTGUN_HIP_LEAN.z
+	check(ahead < 0.56, "the pump within reach at the hip (%.3f m ahead, less the shoulders' lean)" % ahead)
 	parent.free()

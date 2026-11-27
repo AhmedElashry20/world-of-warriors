@@ -79,6 +79,8 @@ func _run() -> void:
 		for i in 4:
 			vm.position = vm._hip_pose.lerp(vm._ads_pose, a) + (sight - Basis(Vector3.RIGHT, -tilt * a) * sight)
 			vm.show_sight(a)
+			# (The shoulders lean further into a long gun at the hip than aimed.)
+			vm._aim_seen = a
 			# As Viewmodel.update_pose: a shotgun's stock is against the cheek aimed, not drawn.
 			if vm._stock:
 				vm._stock.visible = a < 0.6

@@ -1399,7 +1399,8 @@ static func pick_reach(t: float) -> float:
 		return 0.0
 	return smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(PICK_TIME * 0.5, PICK_TIME, t))
 ## How close a wall is ahead of the body's weapon (0 none .. 1 touching): from the chest, along the
-## aim, within Viewmodel.WALL_REACH (the same measure as the eye's).
+## aim, within WALL_REACH_BODY. (The weapon in the player's own hands answers a wall by its own
+## length: Viewmodel.wall_pull.)
 func _wall_ahead_body() -> float:
 	if not is_inside_tree():
 		return 0.0

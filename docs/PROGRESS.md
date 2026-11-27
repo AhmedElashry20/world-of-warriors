@@ -12050,3 +12050,85 @@ its size"; decisions in "A column is narrow at its fire").
   the weapons carried on the body (third person); then the walk, the run, the jump and the parachute;
   then the walls' repeating texture and the flat hazy arrival view. The Life world's campfire and dust
   when that world is worked on.
+
+## 2026-11-27 — The rifle and the shotgun at the hip: held out for the receiver to show; a wall pulls each weapon back by its own length (pictured here with software OpenGL)
+
+The owner: "the weapon's look ... where they are placed: all need changing". Decisions:
+docs/DECISIONS.md, "A long gun is held out for its receiver to show".
+- **What this block was for and did not get: the right hand in the picture at the hip.** Measured
+  (`tools/hold_shot.gd`, `ARM`: where the arms' bones fall on the screen as posed): the right wrist was
+  2.43 screens down the picture's height with the carbine and 2.08 with the shotgun (1 is its lower
+  edge); it is at 1.52 and 1.40 now, still under the picture. Why it cannot come in at this view and
+  what it would take (the weapon drawn in a narrower view of its own, every hold done again) is in the
+  decisions, left as the owner's choice. **While running** the carbine's right hand and sleeve are in
+  the picture now, at its lower right.
+- **The carbine at the hip**: 8 cm further out and 1.6 cm higher. In the picture: its whole upper
+  receiver, the folded rear sight, the charging handle, the start of the buffer tube, where there was
+  a front half and a large sight cut by the lower edge. Of its own points 91 % are on the screen (81)
+  and 84 % above the weapon bar (69). It covers 9.6 % of a 16:9 screen (8.7) and 7.5 % of the phone's
+  (6.8). Its butt is 2 cm behind the eye.
+- **The shotgun at the hip**: 6.5 cm further out and 1.5 cm higher. In the picture: the receiver to
+  its back, its port, and the walnut wrist of the stock, where there was a plain dark beam. 90 % of its
+  points on the screen (80), 81 % above the bar (71); it covers 8.5 % (7.9) and 6.6 % on the phone
+  (6.1). Its butt is 5 cm behind the eye.
+- **The shoulders lean in after the gun at the hip only** (9 and 7.5 cm): the left hand's place is
+  0.537 and 0.539 m from its shoulder, of the 0.55 m the arm reaches, exactly as before; aimed, the
+  arms and the sight pictures are as they were (`scope_before_*_aim`, `scope_after_*_aim`: the same).
+- **At a wall** (`Viewmodel.wall_pull`, `barrel_line`; counted by `tools/hold_shot.gd` on the weapon's
+  own points, a wall across the view): with the old pull and the old hold, of what was seen of the
+  shotgun 16 % was in a wall 0.75 m ahead (6.3 cm deep) and 40 % in one 0.6 m ahead (9.7 cm); the old
+  pull with the new hold would have made that 12 %, 22 % and 33 % at 0.9, 0.75 and 0.6 m (2.6, 10.8
+  and 14.2 cm). Now: nothing in the wall at any 5 cm step from beyond the muzzle down to 0.35 m, for
+  the four built-in weapons and six of the list's seven other models (`ar_01`, `ar_04`, `smg_01`,
+  `snp_01`, `lmg_01`, `pst_05`). The muzzles are 0.80 m (carbine), 0.47 m (pistol), 0.99 m (marksman
+  rifle) and 0.94 m (shotgun) ahead of the eye at the hip; each is pulled from 5 cm short of the wall
+  to all the way 30 cm nearer. The wall is looked for along the weapon's own line, not the eye's.
+- **In the game** (`tools/scope_shot.gd`, its graphics tier now fixed for the run; new pictures
+  `_wall_85` and `_wall_60`, the eye that far from the wall ahead): both weapons at the hip, aimed,
+  running, at three moments of a reload, just after a shot, the pump back, and at a house's wall on
+  Riyadh's street, before and after on 1280x720 and after on the phone's 1230x540. No script error in
+  any run (the one error line in each log is the missing sound card's).
+- Files: `scenes/range/viewmodel.gd` (`CARBINE_HIP_OFFSET`, `CARBINE_HIP_LEAN`, `SHOTGUN_HIP_OFFSET`,
+  `SHOTGUN_HIP_LEAN`, `hip_shoulders`, `WALL_MARGIN`, `WALL_SPAN`, `WALL_RATE`, `muzzle_reach`,
+  `wall_pull`, `barrel_line`; `WALL_REACH` gone), `scenes/range/net_player.gd` (a comment),
+  `tools/hold_shot.gd` (a weapon at candidate holds on this window's shape; new in it: the shoulders
+  for a candidate, where the arms' bones fall on the screen, the left arm's reach in metres, what
+  the weapon and arms cover, the weapon's own box, and a wall across the view with a count of what
+  is in it; `walls` sweeps one), `tools/scope_shot.gd`,
+  `tools/sight_shot.gd` (the aim given to the arms), `tests/unit/test_long_gun_hold.gd` (new, 6 tests:
+  the carbine in the picture to behind its charging handle, its butt behind the eye, its sight clear
+  of the aim; the shotgun's receiver and wrist above the bar; the shoulders' lean at the hip only; the
+  pull by a weapon's own reach, in a straight line; the wall looked for along the weapon's line;
+  nothing seen of a long gun's barrel in a wall from beyond its muzzle to 0.35 m),
+  `tests/unit/test_shotgun_model.gd` (the pump's reach told from the leant shoulders),
+  `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the carbine and the shotgun at the hip and the carbine running, before and after; sent
+  to the owner.
+- Honest state:
+  - the right hand is not in the picture at the hip with either gun (above);
+  - the shotgun's wrist now shows at the hip with no thumb over it: the right hand's place on it is
+    still under the picture, and its fingers are set for a pistol's grip, not a stock's wrist;
+  - reloading the carbine, its stock is a dark slab across the right of the screen, a little more of
+    it than before (its end now in the picture);
+  - reloading the shotgun, the left forearm fills more of the lower left than it did;
+  - within 0.7 m of a wall a shotgun, and within 0.55 m a carbine, is turned down out of the picture
+    (as it was within some 0.45 m): what is not shown cannot be in the wall, but the weapon is not
+    seen held low either, and it cannot be aimed there;
+  - a wall is found by one line, the barrel's: a ledge or a post under or over that line is missed;
+  - `smg_02` (a machine pistol held as a long gun, at arm's length): up to 7 cm of it in a wall nearer
+    than 0.4 m, as before; its hold is wrong and is its own job;
+  - the pull follows a wall in about a sixth of a second: running into one, the muzzle is in it for
+    that long;
+  - the body seen from outside answers a wall by its own measure, unchanged;
+  - none of it seen on the owner's phone or Mac.
+- Evidence: unit `385 tests, 0 failed assertions` (379 and the 6 new); fire mode `11`, killcam `10`,
+  movement `62`, net `103`, match `36`, bots `37` checks, all `0 failed` (once each, on the final
+  code). The walls' sweep run again with the wall found as the game finds it: 128 walls for the eleven
+  models, the three of `smg_02` the only ones with any of a weapon in them.
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the hands on the shotgun (seen from outside, and the right hand on the stock's wrist in the
+  player's own view) and the weapons carried on the body; then the walk, the run, the jump and the
+  parachute; then the walls' repeating texture (a house's wall close up is cracked mud in large
+  patches with a seam: the wall pictures) and the flat hazy arrival view. `smg_02`'s hold. The Life
+  world's campfire and dust when that world is worked on.
