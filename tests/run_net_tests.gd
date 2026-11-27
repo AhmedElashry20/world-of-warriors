@@ -353,11 +353,11 @@ func _haboob_checks() -> void:
 	var ds: float = _server.haboob.density_at(sa.global_position, _server.haboob.t)
 	var dc: float = _a.haboob.density_at(_a.local_player.global_position, _a.haboob.t)
 	print("  haboob: dust at A %.2f on the server, %.2f on A's client; A's fog %.4f -> %.4f" % [ds, dc, fog0, _a._env.fog_density])
-	check(ds > 0.99 and dc > 0.99, "A is in the thick of it on the server and on his client")
+	check(ds > 0.59 and dc > 0.59 and absf(ds - dc) < 0.05, "A is in the thick of it on the server and on his client, the same gust")
 	check(absf(_a.haboob.t - _server.haboob.t) < 0.5, "A's client times it as the server (%.2f s apart)" % absf(_a.haboob.t - _server.haboob.t))
-	check(_a._env.fog_density > 0.19, "A's air is dust: 15 m of sight (fog %.3f)" % _a._env.fog_density)
+	check(_a._env.fog_density > 0.11, "A's air is dust: 15-35 m of sight as the gusts go (fog %.3f)" % _a._env.fog_density)
 	var low := AudioServer.get_bus_effect(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_DUST) as AudioEffectLowPassFilter
-	check(low.cutoff_hz < 2000.0, "the world's sounds muffled (%.0f Hz)" % low.cutoff_hz)
+	check(low.cutoff_hz < 3000.0, "the world's sounds muffled (%.0f Hz)" % low.cutoff_hz)
 	# One just coming: 30 s from the range's edge. The front shows, the air not yet dust.
 	_server.start_haboob(Vector2(1, 0), HaboobSim.WARN - 30.0)
 	await _seconds(0.5)

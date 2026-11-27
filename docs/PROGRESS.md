@@ -12465,3 +12465,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: inside is one flat orange (no sand streaming past, no gusts thinning it); the sky
   behind the wall keeps its blue.
 - Next: sand streaming along the ground and gusts in it, then the heirloom (docs/IDEAS.md 4).
+
+### 2026-11-27 19:02 Riyadh: the haboob's gusts, streaming sand, darker sky
+
+- `core/net/haboob_sim.gd`: GUST_THIN, gust(t) inside density_at. `scenes/range/haboob_view.gd`:
+  streaks and clouds (CPUParticles3D), the sky's energy. `core/audio_setup.gd`: muffling full by
+  2/3 dust. `tools/haboob_shot.gd`: a second inside view, the gust printed.
+- Tests: unit 423 (test_gusts_thin_it_now_and_then); net twice 121; bot 42; match 36: 0 failed.
+- Measured inside (same view): before flat (contrast 0.102, fog 0.200); now dust 0.79 in a gust,
+  fog 0.158, contrast 0.110, the ground some 25 m off showing, streaks passing.
+- Still wrong: the clouds hardly show against the fog; near the wall the darker sky is hidden by
+  the wall itself (it shows only from far).
+- Next: the heirloom (docs/IDEAS.md 4).

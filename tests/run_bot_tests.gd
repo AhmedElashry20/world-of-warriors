@@ -54,8 +54,10 @@ func _run() -> void:
 	var h0 := HaboobSim.across(Vector2.ZERO, _server.MAP_HALF, Vector2(1, 0))
 	_server.start_haboob(Vector2(1, 0), h0.span / HaboobSim.SPEED + 5.0)
 	await _seconds(0.3)
-	check(is_equal_approx(brain.sight_scale, HaboobSim.SIGHT_IN / AiSenses.SIGHT_RANGE) and is_equal_approx(brain.hear_scale, HaboobSim.HEARING_IN),
-		"in a haboob the bot sees %.0f m and hears x%.1f" % [brain.sight_scale * AiSenses.SIGHT_RANGE, brain.hear_scale])
+	var d_bot: float = _server.haboob.density_at(brain.body.global_position, _server.haboob.t)
+	var want := HaboobSim.sight(d_bot, AiSenses.SIGHT_RANGE) / AiSenses.SIGHT_RANGE
+	check(d_bot > 0.55 and absf(brain.sight_scale - want) < 0.03 and brain.sight_scale * AiSenses.SIGHT_RANGE < 40.0 and brain.hear_scale < 0.65,
+		"in a haboob the bot sees %.0f m and hears x%.1f (dust %.2f, its gust)" % [brain.sight_scale * AiSenses.SIGHT_RANGE, brain.hear_scale, d_bot])
 	_server.haboob.t = _server.haboob.duration()
 	await _seconds(0.3)
 	check(_server.haboob == null and is_equal_approx(brain.sight_scale, 1.0) and is_equal_approx(brain.hear_scale, 1.0), "and when it is over, as before")

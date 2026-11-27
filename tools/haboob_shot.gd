@@ -2,7 +2,8 @@ extends Node
 ## The haboob's pictures (docs/IDEAS.md 2), the same view every time:
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-haboob-shots=<dir>[,name]
 ## On Riyadh's first street looking down it: haboob_<name>_clear.png before; _far.png with one
-## coming straight at us, its front FAR m off; _near.png NEAR m off; _inside.png INSIDE m into it.
+## coming straight at us, its front FAR m off; _near.png NEAR m off; _inside.png INSIDE m into it;
+## _inside2.png there a few seconds later (another moment of its gusts).
 ## Prints, for each, the view's mean colour, its contrast (the standard deviation of brightness,
 ## low when the dust hides everything) and the fog's density.
 
@@ -53,6 +54,9 @@ func _run() -> void:
 		var t := (mine - float(step[1])) / HaboobSim.SPEED
 		r.start_haboob(travel, t)
 		await _shot(step[0], r)
+	# Inside again a few seconds on, in another moment of its gusts.
+	await get_tree().create_timer(3.5).timeout
+	await _shot("inside2", r)
 	get_tree().physics_frame.disconnect(keep)
 	get_tree().quit()
 
@@ -79,5 +83,6 @@ func _shot(which: String, r: Node) -> void:
 		sd += (v - mean) * (v - mean) / n
 	var env: Environment = r._env
 	var h: HaboobSim = r.haboob
-	print("HABOOB %s: mean colour %s, contrast %.3f, fog %.4f, dust here %.2f, front %s m ahead" % [which, (sum / n * 255.0).round(), sqrt(sd), env.fog_density,
+	print("HABOOB %s: mean colour %s, contrast %.3f, fog %.4f, gust %.2f, dust here %.2f, front %s m ahead" % [which, (sum / n * 255.0).round(), sqrt(sd), env.fog_density,
+		HaboobSim.gust(h.t) if h else 0.0,
 		h.density_at(r.local_player.global_position, h.t) if h else 0.0, ("%.0f" % h.ahead_of_front(r.local_player.global_position, h.t)) if h else "-"])

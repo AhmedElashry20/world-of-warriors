@@ -25,6 +25,9 @@ const SIGHT_IN := 15.0
 const HEARING_IN := 0.3
 ## Its height (m), drawn: a wall of dust a few hundred metres up.
 const HEIGHT := 350.0
+## Its gusts: every few seconds the wind thins the dust by up to this share (sight opens to some
+## 35 m, then closes), the same moment for everyone (a function of its time).
+const GUST_THIN := 0.4
 
 ## The way it travels (unit, on the ground: x and z).
 var dir := Vector2(1, 0)
@@ -69,7 +72,13 @@ func density_at(p: Vector3, at_t: float) -> float:
 	var behind := front(at_t) - (Vector2(p.x, p.z) - origin).dot(dir)
 	var d := smoothstep(0.0, SOFT, behind)
 	var clearing := (at_t - span / SPEED - STAY) / CLEAR
-	return d * (1.0 - clampf(clearing, 0.0, 1.0))
+	return d * (1.0 - clampf(clearing, 0.0, 1.0)) * (1.0 - GUST_THIN * gust(at_t))
+
+
+## How hard a gust is thinning it `at_t` seconds after the start: 0 .. 1, rising and falling over
+## a few seconds (two slow waves, so no two gusts alike).
+static func gust(at_t: float) -> float:
+	return clampf(0.45 + 0.35 * sin(at_t * TAU / 7.3) + 0.3 * sin(at_t * TAU / 3.1 + 1.7), 0.0, 1.0)
 
 
 ## How far one sees through dust of `density` (m), out of `clear` metres in clean air.

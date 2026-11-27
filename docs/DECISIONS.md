@@ -1233,3 +1233,13 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   dust a minute ahead, the near houses were washed pale.
 - Not yet: the sun disc and sky behind the wall are not darkened; no sand blown along the ground;
   a bot outside looking in sees as far as outside (only its own place counts).
+
+## 2026-11-27: the haboob's gusts, its sand and its sky
+
+- Gusts: HaboobSim.gust(t), two slow waves (7.3 s and 3.1 s), thin the dust by up to 40%:
+  sight opens to about 39 m in a full gust and closes to 15 m, the same moment on the server, every
+  client and for the bots (it is in density_at). The sounds' muffling is full by two thirds of the
+  thick of it, so a gust lets a little through.
+- Inside: sand streaming past low along the wind (420 thin crossed streaks, CPU particles: the
+  phones and the compatibility renderer alike) and dust clouds driven through (36 soft quads),
+  both as thick as the air; the sky's light down to 45% as it comes over.

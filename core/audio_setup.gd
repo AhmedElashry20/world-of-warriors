@@ -123,9 +123,11 @@ static func set_dust(amount: float) -> void:
 	var sfx := AudioServer.get_bus_index(SFX)
 	if sfx < 0 or AudioServer.get_bus_effect_count(sfx) <= SFX_DUST_GAIN:
 		return
+	# (Full by two thirds of the thick of it: a gust that thins the dust lets a little through.)
+	var k := clampf(amount * 1.5, 0.0, 1.0)
 	var low := AudioServer.get_bus_effect(sfx, SFX_DUST) as AudioEffectLowPassFilter
 	if low:
-		low.cutoff_hz = lerpf(20000.0, 1400.0, pow(clampf(amount, 0.0, 1.0), 0.6))
+		low.cutoff_hz = lerpf(20000.0, 1400.0, pow(k, 0.6))
 	var gain := AudioServer.get_bus_effect(sfx, SFX_DUST_GAIN) as AudioEffectAmplify
 	if gain:
-		gain.volume_db = -8.0 * clampf(amount, 0.0, 1.0)
+		gain.volume_db = -8.0 * k
