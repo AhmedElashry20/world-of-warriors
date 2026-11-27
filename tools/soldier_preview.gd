@@ -5,6 +5,10 @@ extends SceneTree
 ## `raised`: 1 (default) the weapon aimed along the look, 0 at the low ready.
 ## `teams` (e.g. "-1,0,1") lines up one soldier per team camo, 1 m apart, the first in the middle
 ## of the frame as without it.
+## Anywhere after <out_dir>: `carry=<right>,<left>,<holster>` the weapons carried and not in the
+## hands (CarriedGuns: a built-in weapon's name, rifle dmr shotgun pistol, or a code of the owner's
+## list; empty for none), `pack=<0..3>` the backpack's level, `close` also the hands, the back and
+## the right hip close up (soldier_close_*.png), `name=<n>` pictures named soldier_<n>_<view>.png.
 
 var _out := ""
 
@@ -15,6 +19,24 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	# The named ones, taken out of the list: the rest are told by their place in it, as before.
+	var carry := PackedStringArray()
+	var pack := -1
+	var close := false
+	var label := ""
+	var plain := PackedStringArray()
+	for a: String in args:
+		if a.begins_with("carry="):
+			carry = a.trim_prefix("carry=").split(",")
+		elif a.begins_with("pack="):
+			pack = int(a.trim_prefix("pack="))
+		elif a.begins_with("name="):
+			label = a.trim_prefix("name=") + "_"
+		elif a == "close":
+			close = true
+		else:
+			plain.append(a)
+	args = plain
 	_out = args[0] if args.size() > 0 else "user://"
 	var speed := float(args[1]) if args.size() > 1 else 0.0
 	var pitch := float(args[2]) if args.size() > 2 else 0.0
@@ -51,6 +73,13 @@ func _run() -> void:
 		# An arm move (cook, throw, climb) in full.
 		if args.size() > 5:
 			s.set_action(args[5], 1.0)
+		if pack >= 0:
+			s.set_kit(-1, -1, pack)
+		if not carry.is_empty():
+			var carried: Array[WeaponData] = [null, null, null]
+			for k in mini(carry.size(), 3):
+				carried[k] = _weapon(carry[k])
+			s.set_carried(carried[0], carried[1], carried[2])
 	var cam := Camera3D.new()
 	cam.fov = 40
 	world.add_child(cam)
@@ -88,10 +117,62 @@ func _run() -> void:
 			soldier.animate(speed, crouch, pitch, 0.0, raised)
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(_out.path_join("soldier_%s.png" % v))
+		root.get_texture().get_image().save_png(_out.path_join("soldier_%s%s.png" % [label, v]))
+	if close:
+		# Close up: the hands on the weapon from his right and from ahead on his left, his back,
+		# and his right hip. [the eye, what it looks at]
+		var near := {"close_right": [Vector3(1.5, 1.4, -0.45), Vector3(0.1, 1.3, -0.25)], "close_left": [Vector3(-1.1, 1.45, -1.4), Vector3(0.05, 1.3, -0.3)],
+			"close_back": [Vector3(0.5, 1.5, 1.7), Vector3(0.0, 1.2, 0.1)], "close_back_side": [Vector3(1.7, 1.3, 0.7), Vector3(0.1, 1.2, 0.15)],
+			"close_hip": [Vector3(1.3, 0.95, -0.5), Vector3(0.15, 0.8, 0.0)], "close_hip_back": [Vector3(0.9, 0.95, 1.1), Vector3(0.15, 0.8, 0.0)]}
+		for v: String in near:
+			cam.fov = 30
+			cam.position = near[v][0]
+			cam.look_at(near[v][1])
+			for i in 3:
+				soldier.animate(speed, crouch, pitch, 0.0, raised)
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(_out.path_join("soldier_%s%s.png" % [label, v]))
+	# Where each carried weapon is now (the soldier's own frame) and how large its model is.
+	for place: String in (soldier.get("_carry_built") if soldier.get("_carry_built") != null else {}):
+		for k: String in soldier._carry_built[place]:
+			var g: Node3D = soldier._carry_built[place][k]
+			print("CARRIED %s %s: at %s size %s shown %s" % [place, k, (soldier.global_transform.affine_inverse() * g.global_position).snapped(Vector3.ONE * 0.001), (g.get_meta("size", Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.001), g.is_visible_in_tree()])
+	# The backpack's box as it would be with the body at rest (the soldier's own frame): what a
+	# weapon carried on the back has to clear.
+	if soldier.nimr:
+		var nsk: Skeleton3D = soldier.nimr.find_children("*", "Skeleton3D", true, false)[0]
+		var spine := nsk.find_bone("CC_Base_Spine02")
+		for piece: Node3D in soldier.nimr.find_children("backpack", "Node3D", true, false):
+			if not piece.is_visible_in_tree():
+				continue
+			# From the world, through the bone as posed, back out through the bone at rest.
+			var to_rest: Transform3D = (nsk.global_transform.affine_inverse() * soldier.global_transform).affine_inverse() * nsk.get_bone_global_rest(spine) * nsk.get_bone_global_pose(spine).affine_inverse() * nsk.global_transform.affine_inverse()
+			var box := AABB()
+			var first := true
+			for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+				var b: AABB = to_rest * mi.global_transform * mi.get_aabb()
+				box = b if first else box.merge(b)
+				first = false
+			print("PACK at rest: from %s to %s" % [box.position.snapped(Vector3.ONE * 0.001), box.end.snapped(Vector3.ONE * 0.001)])
 	var sk: Skeleton3D = soldier.skeleton
 	for b in ["Bip01", "Bip01 R Hand", "Bip01 L Hand", "Bip01 Head"]:
 		var i := sk.find_bone(b)
 		print("%-14s global %s" % [b, (sk.global_transform * sk.get_bone_global_pose(i)).origin.snapped(Vector3.ONE * 0.01)])
 	print("skeleton node scale %s, global basis scale %s" % [sk.scale, sk.global_transform.basis.get_scale().snapped(Vector3.ONE * 0.001)])
 	quit()
+
+
+## A weapon by name: a built-in one's (data/weapons/<name>.tres) or a code of the owner's list; null
+## for none.
+func _weapon(what: String) -> WeaponData:
+	if what == "":
+		return null
+	var path := "res://data/weapons/%s.tres" % what
+	if ResourceLoader.exists(path):
+		return load(path)
+	for d: WeaponData in WeaponCatalog.weapons():
+		if d.id == what:
+			return d
+	push_error("no weapon named %s" % what)
+	return null

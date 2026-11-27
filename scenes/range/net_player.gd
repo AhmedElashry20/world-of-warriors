@@ -1180,11 +1180,19 @@ func _process_timed(dt: float) -> void:
 		_soldier.set_seated(("drive" if seat == 0 else "sit") if riding and not at_mounted_gun() else "")
 		if not riding:
 			_soldier.set_empty_handed(freefall or chute or in_plane or knocked, chute, knocked)
-		_soldier.set_weapon(loadout.held_index())
+		var held_data: WeaponData = loadout.weapons[loadout.held_index()].data
+		# (A shotgun of the owner's list is the shotgun in the hands, pumped and loaded as it is: it
+		# was drawn as the carbine.)
+		_soldier.set_weapon(3 if held_data.model == "Shotgun" else loadout.held_index())
 		# A weapon from the owner's list: the pack's model it is drawn with in the hands (Viewmodel's
 		# kit), not the carbine; its pistols in the pistol's hold.
-		var held_data: WeaponData = loadout.weapons[loadout.held_index()].data
 		_soldier.set_model(held_data.model if loadout.held_index() >= 4 else "", held_data.scope, held_data.category == "pistol")
+		# The weapons carried and not in the hands (CarriedGuns): the long guns down the back, the
+		# pistol in its holster. With nothing in the hands (falling, under the canopy, down, in a
+		# seat) all of them are carried.
+		var hands_empty := freefall or chute or in_plane or knocked or (riding and not at_mounted_gun())
+		var carried := CarriedGuns.places(loadout.slot, loadout.primary, loadout.primary2, loadout.weapons.size() > 1, hands_empty)
+		_soldier.set_carried(_carried_weapon(carried["right"], true), _carried_weapon(carried["left"], true), _carried_weapon(carried["holster"], false))
 		_soldier.set_action(_arm_action(), _arm_amount())
 		# Raised while aiming, while firing and for RAISED_FOR after; at the low ready otherwise,
 		# and when sprinting.
@@ -1398,6 +1406,15 @@ static func pick_reach(t: float) -> float:
 	if t < 0.0 or t > PICK_TIME:
 		return 0.0
 	return smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(PICK_TIME * 0.5, PICK_TIME, t))
+## The weapon of catalog entry `index` as it is carried on the body (null: none). A pistol of the
+## owner's list taken as the long gun is not put on the back.
+func _carried_weapon(index: int, on_back: bool) -> WeaponData:
+	if index < 0 or index >= loadout.weapons.size():
+		return null
+	var d: WeaponData = loadout.weapons[index].data
+	return null if on_back and d.category == "pistol" else d
+
+
 ## How close a wall is ahead of the body's weapon (0 none .. 1 touching): from the chest, along the
 ## aim, within WALL_REACH_BODY. (The weapon in the player's own hands answers a wall by its own
 ## length: Viewmodel.wall_pull.)

@@ -79,6 +79,19 @@ const SOLDIER_CROUCH_FEET := 0.88
 const RIGHT_HAND := Vector3(0.13, 1.29, -0.13)
 const LEFT_HAND := Vector3(0.03, 1.31, -0.4)
 const RIFLE_CENTRE := Vector3(0.13, 1.33, -0.3)
+## The shotgun's own hold: its middle where the rifle's is, so that its butt (0.46 m behind its
+## middle, 4 cm more than the carbine's) is in the shoulder, not out behind it; the right wrist
+## behind and under its pistol grip (which hangs 4 cm lower than the carbine's), the hand up round
+## it; the left wrist under the pump, 10 cm further forward than on the rifle's handguard.
+## (Until Nov 27 it was held 6 cm further back and the hands were the rifle's: the butt went
+## through the shoulder and stood out behind it, the right hand was on the trigger guard and the
+## left behind the pump. Another 6 cm forward the butt is against the shoulder's front, but the
+## pump is then out of the left arm's reach: tried, tools/soldier_preview.gd.)
+const SHOTGUN_CENTRE := Vector3(0.13, 1.33, -0.3)
+const SHOTGUN_RIGHT_HAND := Vector3(0.15, 1.21, -0.09)
+const SHOTGUN_LEFT_HAND := Vector3(0.085, 1.27, -0.5)
+## The shotgun's loading port from its middle (the left hand brings each shell up to it).
+const SHOTGUN_PORT := Vector3(-0.03, -0.11, -0.01)
 ## The low ready: the muzzle this far below the level (radians), turned about the stock's end
 ## inside the torso so it stays hidden (turned about the chest's middle or the shoulder, the long
 ## stock rose out through the back).
@@ -168,6 +181,8 @@ var _hand_grenade: Node3D
 var _hand_syringe: Node3D
 var _hand_pills: Node3D
 var _ik: TwoBoneIK3D
+## The fingers round what is held (BodyGrip); open with nothing in the hands.
+var _grip: BodyGrip
 ## Walking crouched: the body lowered over the walk and the legs bent to keep the feet stepping
 ## (CrouchStep, then the legs' IK), built on the first crouched step.
 const CROUCH_DROP := 0.32
@@ -316,6 +331,14 @@ func set_kit(helmet: int, vest: int, pack: int) -> void:
 		piece.visible = pack != 0
 		# (A bigger pack for each level: about 0.5, 0.6 and 0.72 m.)
 		piece.scale = Vector3.ONE * ({1: 0.82, 2: 1.0, 3: 1.2}.get(pack, 1.0) as float)
+	# The long guns down the back stand clear of the pack's side, whatever its size.
+	var skel: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
+	for place: String in _carry_built:
+		if place == "holster":
+			continue
+		var bone := skel.find_bone(String(CarriedGuns.PLACES[place]["bone"]))
+		for k: String in _carry_built[place]:
+			(_carry_built[place][k] as Node3D).transform = _carry_rest(skel, bone, place)
 
 
 func set_team(t: int) -> void:
@@ -372,6 +395,10 @@ func set_empty_handed(on: bool, lines := false, wounded := false) -> void:
 	_empty_handed = on
 	_on_lines = lines
 	_wounded = wounded
+	if _grip:
+		# (Under the canopy the hands are on its lines, closed; falling and down they are open.)
+		_grip.right = 0.0 if on and not lines else 1.0
+		_grip.left = _grip.right
 	if on:
 		for n: Node3D in [_rifle, _pistol, _shotgun]:
 			if n:
@@ -492,10 +519,79 @@ func _apply_hold() -> void:
 	var slot := _slot
 	# The targets hang from the aim pivot, placed from its standing height.
 	var rifle_hold := Vector3(0.0, 1.4, 0.0)
-	_right_target.position = (PISTOL_CENTRE + PISTOL_RIGHT_HAND if slot == 1 else RIGHT_HAND) - rifle_hold
-	_left_target.position = (PISTOL_CENTRE + PISTOL_LEFT_HAND if slot == 1 else LEFT_HAND) - rifle_hold
+	var right := SHOTGUN_RIGHT_HAND if index == 3 else RIGHT_HAND
+	var left := SHOTGUN_LEFT_HAND if index == 3 else LEFT_HAND
+	_right_target.position = (PISTOL_CENTRE + PISTOL_RIGHT_HAND if slot == 1 else right) - rifle_hold
+	_left_target.position = (PISTOL_CENTRE + PISTOL_LEFT_HAND if slot == 1 else left) - rifle_hold
 	_right_rest = _right_target.position
 	_left_rest = _left_target.position
+
+
+## The weapons carried and not in the hands (CarriedGuns: where each is): the long gun down the
+## back on the right, a second one on the left, the pistol in its holster; null for none. A model
+## is built the first time it is carried in a place and kept there, shown and hidden after.
+var _carried := {}
+var _carry_mounts := {}
+var _carry_built := {}
+
+
+func set_carried(right: WeaponData, left: WeaponData, holster: WeaponData) -> void:
+	_carry("back_right", right)
+	_carry("back_left", left)
+	_carry("holster", holster)
+
+
+## A carried weapon's place on its bone: where it is at rest in this body's own frame (CarriedGuns.
+## rest, by the backpack worn), whatever the body's pose now.
+func _carry_rest(skel: Skeleton3D, bone: int, place: String) -> Transform3D:
+	return skel.get_bone_global_rest(bone).affine_inverse() * (skel.global_transform.affine_inverse() * global_transform) * CarriedGuns.rest(place, int(_kit[2]))
+
+
+func _carry(place: String, data: WeaponData) -> void:
+	var key := CarriedGuns.key(data)
+	if String(_carried.get(place, "")) == key or nimr == null or not is_inside_tree():
+		return
+	_carried[place] = key
+	if not _carry_built.has(place):
+		_carry_built[place] = {}
+	var built: Dictionary = _carry_built[place]
+	for k: String in built:
+		(built[k] as Node3D).visible = k == key
+	if key == "" or built.has(key):
+		return
+	var skel: Skeleton3D = nimr.find_children("*", "Skeleton3D", true, false)[0]
+	var bone := skel.find_bone(String(CarriedGuns.PLACES[place]["bone"]))
+	if bone < 0:
+		return
+	var at_rest := _carry_rest(skel, bone, place)
+	var lod := float(get_meta("far", 0.0))
+	if not _carry_mounts.has(place):
+		var mount := BoneAttachment3D.new()
+		mount.bone_name = String(CarriedGuns.PLACES[place]["bone"])
+		skel.add_child(mount)
+		_carry_mounts[place] = mount
+		# The holster itself stays on the thigh, the pistol in it or in the hands.
+		if place == "holster":
+			var shell := CarriedGuns.build_holster(mount)
+			shell.transform = at_rest
+			if lod > 0.0:
+				shell.visibility_range_end = minf(shell.visibility_range_end, lod)
+	var far := CarriedGuns.FAR_PISTOL if place == "holster" else CarriedGuns.FAR_LONG
+	# (Built here: the builders measure a model where it stands, unscaled.)
+	var gun := CarriedGuns.build(self, data, minf(far, lod) if lod > 0.0 else far)
+	gun.reparent(_carry_mounts[place], false)
+	gun.transform = at_rest
+	built[key] = gun
+	# Seen from the eyes the own body is drawn only into the shadows (NetPlayer): what is put on
+	# it then is drawn so too, at once (a pistol in its holster showed under the eyes otherwise,
+	# until the body's next look over its parts).
+	var body := nimr.find_child("NimrBody", true, false) as GeometryInstance3D
+	if body and body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+		for g: GeometryInstance3D in (_carry_mounts[place] as Node).find_children("*", "GeometryInstance3D", true, false):
+			if g.has_meta("cast_was"):
+				continue
+			g.set_meta("cast_was", g.cast_shadow)
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## Shows the pistol in the hands: a list pistol (set_model) instead of the 1911 while one is held;
@@ -956,10 +1052,10 @@ func _apply_action() -> void:
 const RELOAD_POUCH := Vector3(-0.1, 1.02, -0.14)
 const RELOAD_WELL := Vector3(0.03, 1.2, -0.3)
 const RELOAD_TIP := 0.35
-## A shell at a time (a shotgun): the left hand from the loading port under the receiver down to the
-## shells on the belt and back up, each shell (`progress` 0..1 of one), the gun tipped over to show
-## the port; `weight` 0..1 how far into the loading it is (from the pump and back to it).
-const SHELL_PORT := Vector3(-0.03, -0.07, -0.12)
+## A shell at a time (a shotgun): the left hand from the loading port under the receiver
+## (SHOTGUN_PORT, from the gun's middle) down to the shells on the belt and back up, each shell
+## (`progress` 0..1 of one), the gun tipped over to show the port; `weight` 0..1 how far into the
+## loading it is (from the pump and back to it).
 const SHELL_BELT := Vector3(-0.12, 1.0, -0.1)
 var _shell_down := 0.0
 ## A shot's kick, seen from outside (set by the body each frame): the weapon driven back into the
@@ -1060,7 +1156,7 @@ static func pump_stroke(t: float) -> float:
 func _shell_hands(progress: float, weight: float) -> void:
 	var p := clampf(progress, 0.0, 1.0)
 	var drop := Vector3(0.0, ARMS_CROUCH_DROP * clampf(_crouch_seen, 0.0, 1.0), 0.0)
-	var port := _aim_pivot.transform * (_right_rest + SHELL_PORT)
+	var port := _aim_pivot.transform * (_shotgun.position + SHOTGUN_PORT)
 	var belt := SHELL_BELT - drop
 	var at: Vector3
 	if p < 0.45:
@@ -1757,7 +1853,7 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	_carbine_mag_rest = _rifle_mag_rest
 	# The shotgun in the same hold: its grip and pump where the rifle's grip and handguard are.
 	_shotgun = Node3D.new()
-	_shotgun.position = RIFLE_CENTRE + Vector3(0.0, 0.0, 0.06) - _aim_pivot.position
+	_shotgun.position = SHOTGUN_CENTRE - _aim_pivot.position
 	_shotgun.visible = false
 	_aim_pivot.add_child(_shotgun)
 	var sg := ShotgunModel.build(_shotgun)
@@ -1818,3 +1914,9 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	ik.set_pole_node(0, ik.get_path_to(right_pole))
 	ik.set_target_node(1, ik.get_path_to(left_target))
 	ik.set_pole_node(1, ik.get_path_to(left_pole))
+	# The fingers closed round the weapon (they were open and flat beside it).
+	_grip = BodyGrip.new()
+	skeleton.add_child(_grip)
+	_grip.setup(skeleton)
+	_grip.right = 1.0
+	_grip.left = 1.0

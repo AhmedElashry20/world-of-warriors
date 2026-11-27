@@ -32,6 +32,10 @@ func _ready() -> void:
 		_name = arg[1]
 	_first_only = arg.size() > 2 and arg[2] == "fp"
 	DirAccess.make_dir_recursive_absolute(_dir)
+	# One graphics tier for every run (left to itself the game lowers it when frames are slow, as
+	# they all are in a software renderer, and saves that: the next run starts lower).
+	Settings.auto_graphics = false
+	Settings.graphics = Quality.MEDIUM
 	# Headless the window is square whatever --resolution says: the phone's screen set here.
 	if DisplayServer.get_name() == "headless":
 		get_window().size = PHONE

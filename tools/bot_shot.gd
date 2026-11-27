@@ -14,6 +14,10 @@ extends Node
 
 
 func _ready() -> void:
+	# One graphics tier for every run (left to itself the game lowers it when frames are slow and
+	# saves that: the next run starts lower).
+	Settings.auto_graphics = false
+	Settings.graphics = Quality.MEDIUM
 	_run.call_deferred()
 
 

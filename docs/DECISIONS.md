@@ -913,3 +913,51 @@ The carbine and the shotgun at the hip (`Viewmodel`, measured with `tools/hold_s
   is in a wall nearer than 0.4 m (as before). Its hold is its own job. The body seen from outside
   keeps its own measure (`NetPlayer.WALL_REACH_BODY`). The shotgun's wrist now shows at the hip without
   the right hand's thumb over it.
+
+## 2026-11-27 — A weapon not in the hands is on the body; a soldier's fingers close round what he holds; the shotgun's butt is in the shoulder
+
+Seen from outside (another player, a bot, the killcam, one's own back in the third person view):
+
+- **A weapon not in the hands is carried where a soldier carries it** (`CarriedGuns`). It was nowhere:
+  a soldier with a rifle had no pistol on him, and one with his pistol out had no rifle. Now the first
+  long gun is down the back on the right, a second one (picked up) on the left, and the pistol in a
+  holster on the right thigh. Each has its own side whichever is in the hands, so nothing changes
+  sides when the other is taken up. With nothing in the hands (falling, under the canopy, down, in a
+  seat) all of them are carried.
+- **Down the side of the pack, not across the back.** The pack is on the middle of the back, 0.35 m
+  wide and as deep: a gun across it would stand a third of a metre behind the spine. A long gun goes
+  down the pack's side on its edge, the top against the body and the grip and magazine away from it,
+  butt up behind the shoulder and leaning out over it a little, muzzle down; further out beside a
+  larger pack and nearer the spine with none (`BACK_OUT`).
+- **Each is the weapon's own model, as it lies on the ground**, fixed to a bone at its place with the
+  body at rest (`SoldierModel._carry_rest`): the long guns to the upper back, as the pack is, the
+  holster to the right thigh, so they lean, crouch and run with him. A model is built the first time
+  it is carried in a place and kept: taking a weapon up and putting it away after that shows and
+  hides it. Drawn to 80 m (a long gun) and 40 m (the pistol and its holster), throwing no shadow of
+  its own, as the weapon in the hands throws none.
+- **A soldier's fingers close round what he holds** (`BodyGrip`). The clips leave the hands open and
+  flat (24 of the 33 key the fingers, 19 move them, none round a grip): a soldier aiming held his
+  rifle between two open palms, the left one's fingers straight up beside the handguard. A pose step
+  on the animated body after its clips now bends each finger's three joints towards the palm (the
+  bones bend about their own Z, both hands: read off the skeleton), the right forefinger less, along
+  the trigger guard; `RigCopy` turns the drawn body's fingers the same way, within the 8 m it copies
+  fingers at all. With nothing in the hands they are as the clips leave them.
+- **The shotgun seen from outside has its own hold** (`SoldierModel.SHOTGUN_CENTRE` and its hands). It
+  was held as the rifle is but 6 cm further back, to bring its pump to where the rifle's handguard is:
+  its butt, 4 cm longer behind than the carbine's, went through the shoulder and stood out behind it.
+  Its middle is now where the rifle's is, the butt in the shoulder; the right wrist is behind and under
+  its pistol grip, which hangs lower than the carbine's; the left wrist is under the pump, 10 cm
+  further forward than on the rifle's handguard. Another 6 cm forward was tried: the butt comes to the
+  shoulder's front, and the pump goes out of the left arm's reach.
+- **A shotgun of the owner's list is the shotgun** in the hands seen from outside, pumped and loaded
+  as it is (`NetPlayer`): it was drawn as the carbine.
+- **Corrected:** the shotgun has a pistol grip under its receiver as well as a full stock (seen whole
+  from its side, `tools/sight_shot.gd`). In the player's own view the right hand's place is on that
+  grip, under the picture; nothing is missing from the stock's top. The entry before this one said its
+  wrist showed "without the right hand's thumb over it": a wrong reading of the model.
+- **Presentation only.** Which weapons a player has, and which is in the hands, is the loadout's
+  (`core/net/loadout.gd`, already the server's); this only draws it.
+- **Known and left:** the holster is a plain sleeve of three boxes, and no sling or strap is drawn;
+  a weapon goes between the hands and the body at once, with no reach to the back or the thigh; a
+  pistol of the list taken as the long gun is not put on the back; a light machine gun is still drawn
+  as the carbine; lying down or in a seat the gun on the back goes into what is behind it.

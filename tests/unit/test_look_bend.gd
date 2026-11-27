@@ -54,7 +54,7 @@ func test_a_shotgun_reload_is_its_own_move() -> void:
 	# (NetPlayer._arm_action: a weapon that loads a round at a time is "reload_shell".)
 	var w := WeaponSim.new(load("res://data/weapons/shotgun.tres"))
 	check(w.data.reload_per_round, "the shotgun loads a shell at a time")
-	check(SoldierModel.SHELL_BELT.y < 1.2 and SoldierModel.SHELL_PORT.y < 0.0, "the hand goes down to the belt and to the port under the receiver")
+	check(SoldierModel.SHELL_BELT.y < 1.2 and SoldierModel.SHOTGUN_PORT.y < 0.0, "the hand goes down to the belt and to the port under the receiver")
 
 
 func test_the_pump_is_worked_after_a_shot() -> void:

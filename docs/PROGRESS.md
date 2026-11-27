@@ -12132,3 +12132,61 @@ docs/DECISIONS.md, "A long gun is held out for its receiver to show".
   parachute; then the walls' repeating texture (a house's wall close up is cracked mud in large
   patches with a seam: the wall pictures) and the flat hazy arrival view. `smg_02`'s hold. The Life
   world's campfire and dust when that world is worked on.
+
+## 2026-11-27 — Seen from outside: the weapons carried on the body, fingers closed round the weapon, the shotgun's butt in the shoulder (pictured here with software OpenGL)
+
+The owner: "the kinds of weapons, where they are placed: all need changing". Decisions:
+docs/DECISIONS.md, "A weapon not in the hands is on the body".
+- **Looked at first** (`tools/soldier_preview.gd`, the soldier alone from the front, the side and the
+  back; new in it: `close` for the hands, the back and the right hip close up, `carry=` and `pack=`):
+  a weapon not in the hands was drawn nowhere; both hands were open and flat beside the weapon, the
+  left one's fingers straight up by the handguard when aiming; the shotgun's butt went through the
+  shoulder and stood out behind it.
+- **The weapons carried** (`CarriedGuns`, `SoldierModel.set_carried`, told by `NetPlayer` from the
+  loadout): the pistol in a holster on the right thigh whenever a long gun is in the hands (every
+  soldier, nearly always); the long gun down the back beside the pack when the pistol is out; a second
+  long gun on the other side of the pack; all of them with nothing in the hands (falling, under the
+  canopy, down, in a seat). Pictured standing, aimed, at the low ready, running, crouched, with no
+  pack, the usual one and the largest.
+- **The fingers** (`BodyGrip`): closed round the grip, the handguard, the pump and the pistol, on both
+  hands, with every weapon; open when the hands are empty.
+- **The shotgun's hold seen from outside**: 6 cm further forward, its butt in the shoulder; the right
+  hand round its pistol grip (it was on the trigger guard), the left under the back of the pump (it
+  was behind it, open). A shotgun of the owner's list is now drawn as the shotgun, not as the carbine.
+- **Corrected from the entry before:** the shotgun has a pistol grip under its receiver as well as its
+  stock. In the player's own view the right hand is on that grip, under the picture, where it should
+  be: "the wrist shows with no thumb over it" was a wrong reading and is not a fault.
+- Files: `scenes/range/carried_guns.gd` (new), `scenes/range/body_grip.gd` (new),
+  `scenes/range/soldier_model.gd` (`set_carried`, `_carry`, `_carry_rest`, the back guns moved with
+  the pack's size in `set_kit`; `SHOTGUN_CENTRE`, `SHOTGUN_RIGHT_HAND`, `SHOTGUN_LEFT_HAND`,
+  `SHOTGUN_PORT` in place of `SHELL_PORT`; the grip), `scenes/range/net_player.gd` (what is carried;
+  a list shotgun as the shotgun), `tools/soldier_preview.gd`, `tools/feel_review.gd` and
+  `tools/bot_shot.gd` (the graphics tier fixed for a run), `tests/unit/test_carried_guns.gd` (new, 6
+  tests: what is carried where for each thing in the hands; a model's name; the long guns down the
+  back beside each pack; the holster; the fingers' bends; the shotgun's butt and hands),
+  `tests/unit/test_look_bend.gd` (the port's new name), `docs/DECISIONS.md`.
+- **In the game** (`tools/feel_review.gd`, the player seen from behind standing, aimed, running,
+  crouched, jumping, prone, reloading and walking past the camera; `tools/bot_shot.gd`, a bot 4 m
+  ahead; both before and after, the graphics tier fixed): no script error in any run (the one error
+  line in each log is the missing sound card's). From behind at the game's distance the holster is a
+  few pixels on the right thigh and the hands' fingers are not to be told apart: the change shows
+  from a few metres, as in the close pictures.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the shotgun aimed from the side, its hands close up, and the back with the pistol out,
+  before and after; sent to the owner.
+- Honest state:
+  - the holster is three plain dark boxes, no strap, no detail; no sling is drawn for the long guns;
+  - a weapon goes from the back to the hands at once: no reach over the shoulder or down to the thigh;
+  - the shotgun's butt is in the shoulder, but the shoulder's cloth still covers the stock's end;
+  - the right hand on the shotgun's grip sits a little under it from some sides;
+  - the fingers are one fixed grip for every weapon (a pistol's and a pump's alike) and do not move;
+  - lying down or seated, the gun on the back goes into the ground or the seat;
+  - a light machine gun of the list is drawn as the carbine; a list pistol taken as the long gun is
+    not put on the back;
+  - none of it seen on the owner's phone or Mac.
+- Evidence: unit `391 tests, 0 failed assertions` (385 and the 6 new); movement `62`, killcam `10`,
+  bots `37`, net `103`, match `36`, fire mode `11` checks, all `0 failed` (once each, on the final code).
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the walk, the run, the jump and the parachute; then the walls' repeating texture (a house's wall
+  close up is cracked mud in large patches with a seam) and the flat hazy arrival view; a sling and a
+  reach for the weapon on the back; `smg_02`'s hold.
