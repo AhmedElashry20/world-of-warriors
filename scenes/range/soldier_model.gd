@@ -183,6 +183,33 @@ var _hand_pills: Node3D
 var _ik: TwoBoneIK3D
 ## The fingers round what is held (BodyGrip); open with nothing in the hands.
 var _grip: BodyGrip
+## Falling free out of the plane (set by the body: NetPlayer.freefall, eased), 0..1: a skydiver's
+## box position on the body NetPlayer tips belly-down (Call of Duty's and PUBG's free fall): the
+## chest arched back, the upper arms out to the sides with the forearms up beside the head, the
+## knees bent and the shins up behind, the legs side by side.
+## (Until Nov 27 the standing pose was only tipped over: the arms straight out like a cross and the
+## legs in the tactical stance's stride, one forward and one back, as if walking on the air.)
+var fall := 0.0
+## The arch (the chest's bend back, as looking up bends it; radians), the hands' places (the
+## model's own frame: X to his right, Y from his feet to his head, -Z his front, the belly) and
+## where the elbows are drawn out to; the right foot's place (the left's mirrored) and where the
+## knees are drawn to (his front: the ground's way when he is tipped).
+const FALL_ARCH := 0.3
+const FALL_RIGHT_HAND := Vector3(0.56, 1.6, -0.12)
+const FALL_RIGHT_ELBOW_POLE := Vector3(1.4, 1.3, 0.1)
+const FALL_RIGHT_FOOT := Vector3(0.25, 0.58, 0.32)
+const FALL_RIGHT_KNEE_POLE := Vector3(0.36, 0.6, -1.2)
+var _fall_ik: TwoBoneIK3D
+var _fall_feet: Array[Marker3D] = []
+var _right_pole: Marker3D
+var _left_pole: Marker3D
+var _right_pole_rest := Vector3.ZERO
+var _left_pole_rest := Vector3.ZERO
+
+
+## A place on the right side mirrored to the left (X turned over).
+static func mirrored(right: Vector3) -> Vector3:
+	return Vector3(-right.x, right.y, right.z)
 ## Walking crouched: the body lowered over the walk and the legs bent to keep the feet stepping
 ## (CrouchStep, then the legs' IK), built on the first crouched step.
 const CROUCH_DROP := 0.32
@@ -684,7 +711,11 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_head.x += CROUCH_HEAD_UP * hunch
 	if _tactical:
 		_tactical_upper(crouch)
+	# Falling free: the chest arched back whatever the look.
+	if fall > 0.0:
+		_bend = lerpf(_bend, FALL_ARCH, fall)
 	_apply_twist()
+	_fall_pose()
 	# Lying down (the whole model tilted, `counter_tilt`): no walk under it (its legs kicked in the
 	# air, "as if swimming"); the idle pose with the crawl's knees over it (ProneCrawl).
 	var lying := counter_tilt > 0.5
@@ -694,7 +725,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_gait_x = move_toward(_gait_x, g.x, sdt * 6.0) if absf(g.x - _gait_x) < 1.5 else g.x
 	# (Lying, the old idle under the crawl: the gait's idle end moved onto it.)
 	if _tactical:
-		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now else 0.0, sdt * 4.0)
+		_lying_stance = move_toward(_lying_stance, 1.0 if lying_now or fall > 0.5 else 0.0, sdt * 4.0)
 	_tree.set("parameters/move/blend_position", _gait_x - _lying_stance * (1.0 - clampf(_gait_x, 0.0, 1.0)) if _tactical else _gait_x)
 	if _tactical:
 		# The tactical walk and jog: the clips of the way the legs go, blended for a diagonal; the
@@ -986,6 +1017,11 @@ func _apply_action() -> void:
 		return
 	_right_target.position = _right_rest
 	_left_target.position = _left_rest + (LEFT_SLIDE * _raised_seen if _slot != 1 else Vector3.ZERO)
+	# Falling free: the hands up beside the head, the elbows out (the box position).
+	if fall > 0.0 and _empty_handed and not _on_lines and not _wounded:
+		var to_pivot := _aim_pivot.transform.affine_inverse()
+		_right_target.position = _right_target.position.lerp(to_pivot * FALL_RIGHT_HAND, fall)
+		_left_target.position = _left_target.position.lerp(to_pivot * mirrored(FALL_RIGHT_HAND), fall)
 	if _brace > 0.0 and _aim_pivot.is_inside_tree():
 		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
 	# Bleeding, standing still and not aiming: the left hand off the weapon, pressed to the wound at
@@ -1300,6 +1336,39 @@ func _prone_crawl(lying: bool, speed: float) -> void:
 
 
 ## Lowers the body by `drop` metres over the walk with the legs' IK keeping the feet (0: off).
+## The box position's elbows and legs (`fall`): the arms' poles drawn out to the sides, and the
+## legs' own reach (built the first time) taking the feet up behind, the knees towards the front.
+func _fall_pose() -> void:
+	if skeleton == null:
+		return
+	if _right_pole:
+		_right_pole.position = _right_pole_rest.lerp(FALL_RIGHT_ELBOW_POLE, fall)
+		_left_pole.position = _left_pole_rest.lerp(mirrored(FALL_RIGHT_ELBOW_POLE), fall)
+	if _fall_ik == null:
+		if fall <= 0.0:
+			return
+		_fall_ik = TwoBoneIK3D.new()
+		_fall_ik.setting_count = 2
+		for k in 2:
+			var side := "L" if k == 0 else "R"
+			_fall_ik.set_root_bone_name(k, "Bip01 %s Thigh" % side)
+			_fall_ik.set_middle_bone_name(k, "Bip01 %s Calf" % side)
+			_fall_ik.set_end_bone_name(k, "Bip01 %s Foot" % side)
+		skeleton.add_child(_fall_ik)
+		for k in 2:
+			var foot := Marker3D.new()
+			foot.position = mirrored(FALL_RIGHT_FOOT) if k == 0 else FALL_RIGHT_FOOT
+			add_child(foot)
+			_fall_feet.append(foot)
+			var knee := Marker3D.new()
+			knee.position = mirrored(FALL_RIGHT_KNEE_POLE) if k == 0 else FALL_RIGHT_KNEE_POLE
+			add_child(knee)
+			_fall_ik.set_target_node(k, _fall_ik.get_path_to(foot))
+			_fall_ik.set_pole_node(k, _fall_ik.get_path_to(knee))
+	_fall_ik.influence = fall
+	_fall_ik.active = fall > 0.0
+
+
 func _crouch_walk(drop: float) -> void:
 	if skeleton == null:
 		return
@@ -1900,6 +1969,10 @@ func _build_rifle_and_ik(avatar: Node3D) -> void:
 	var left_pole := Marker3D.new()
 	left_pole.position = Vector3(-0.45, 0.85, -0.15)
 	add_child(left_pole)
+	_right_pole = right_pole
+	_left_pole = left_pole
+	_right_pole_rest = right_pole.position
+	_left_pole_rest = left_pole.position
 	var ik := TwoBoneIK3D.new()
 	_ik = ik
 	ik.setting_count = 2

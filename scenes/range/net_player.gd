@@ -1112,6 +1112,9 @@ func _process_timed(dt: float) -> void:
 		_soldier.side_bend = _lean_seen * LEAN_BEND * (1.0 - lie)
 	# Falling free: tipped forward, belly to the ground; upright again once the parachute opens.
 	_dive_seen = move_toward(_dive_seen, 1.0 if freefall else 0.0, dt * 2.0)
+	# (The box position, as far as the body is tipped.)
+	if _soldier:
+		_soldier.fall = ease(_dive_seen, -1.6)
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
 	if _revive_seen > 0.0:
 		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt

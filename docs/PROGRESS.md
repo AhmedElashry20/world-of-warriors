@@ -12190,3 +12190,45 @@ docs/DECISIONS.md, "A weapon not in the hands is on the body".
 - Next: the walk, the run, the jump and the parachute; then the walls' repeating texture (a house's wall
   close up is cracked mud in large patches with a seam) and the flat hazy arrival view; a sling and a
   reach for the weapon on the back; `smg_02`'s hold.
+
+## 2026-11-27 — Falling free out of the plane: a skydiver's box position (pictured here with software OpenGL)
+
+The owner: "the player's walk and run, the jump, the landing by parachute". Decisions: docs/DECISIONS.md,
+"Falling free is a skydiver's box position".
+- **Looked at first** (side views of the walk, jog, run, crouched walk and a jump over a rock from
+  `tools/feel_review.gd`; a landing from a height, `tools/land_shot.gd`; the canopy, `tools/plane_preview.gd`;
+  the feet, `tools/foot_slide.gd`): the planted foot goes back at the body's own speed within 4 % at every
+  pace (1.38/1.38, 1.60/1.60, 3.27/3.38, 3.80/3.76, 4.82/4.81, 5.60/5.49 m/s); the landing crouches and
+  rises; the jump tucks the legs. The worst was the free fall: the standing pose tipped over, arms out like
+  a cross and the legs in a walking stride, one foot hanging down, seen from behind exactly as the player
+  sees himself.
+- **The box position** (`SoldierModel.fall`, set by `NetPlayer` as it tips the body): chest arched back,
+  elbows out and bent with the hands beside the head, the legs side by side with the knees bent about 100
+  degrees and the shins up behind. Measured on the posed bones: knee bend 37 degrees before, 103 now; the
+  hands 1.43 m up beside the shoulders before (arms straight out), 1.60 m by the head now; the feet in a
+  0.48 m stride front to back before, side by side 0.50 m apart now.
+- **In the game** (`tools/drop_shot.gd`, new: `--wow-drop-shots=<dir>[,name]` in a combat operation, out of
+  the plane, 1.5 and 3.5 s falling free and 2 s under the canopy, the graphics tier fixed): before and after,
+  no script error (the one error line in each log is the missing sound card's).
+- `tools/soldier_preview.gd`: `drop=free|chute` (the drop as NetPlayer draws it, also as the player sees
+  himself) and `old`; prints the posed bones and the knee's and elbow's bends.
+- Files: `scenes/range/soldier_model.gd` (`fall`, `FALL_*`, `mirrored`, `_fall_pose`, the legs' own reach;
+  the tactical stride let go while falling), `scenes/range/net_player.gd` (sets `fall`), `tools/drop_shot.gd`
+  (new), `autoload/game_state.gd` (`--wow-drop-shots`), `tools/soldier_preview.gd`,
+  `tests/unit/test_free_fall_pose.gd` (new, 4 tests: mirroring; the arms bent with the hands by the head
+  and the elbows out; the knees bent with the feet up behind, side by side; the arch), `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the fall in the game from behind, and from the side and from behind close, before and after;
+  sent to the owner.
+- Honest state:
+  - under the canopy the pose is unchanged (hands on the lines, the legs hanging in the idle's stance);
+  - no flare of the canopy before the ground, and no landing roll: the feet just meet the ground;
+  - the arms do not move to steer the fall;
+  - the free fall's legs cross a little from straight behind;
+  - not seen on the owner's phone or Mac.
+- Evidence: unit `395 tests, 0 failed assertions` (391 and the 4 new); movement `62`, net `103`, bots `37`,
+  killcam `10` checks, all `0 failed` (once each, on the final code).
+- Presentation only: how fast he falls and steers is the server's and is unchanged; nothing to port to
+  `unreal/Rules`.
+- Next: the walls' repeating texture (a house's wall close up is cracked mud in large patches with a seam)
+  and the flat hazy arrival view; then the canopy's flare and the landing roll.

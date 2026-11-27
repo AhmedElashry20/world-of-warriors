@@ -246,6 +246,10 @@ func _ready() -> void:
 			var scope: Node = load("res://tools/scope_shot.gd").new()
 			scope.name = "ScopeShot"
 			add_child.call_deferred(scope)
+		if cli.has("drop-shots"):
+			var drop: Node = load("res://tools/drop_shot.gd").new()
+			drop.name = "DropShot"
+			add_child.call_deferred(drop)
 		if cli.has("smoke-shots"):
 			var smoke_shot: Node = load("res://tools/smoke_game_shot.gd").new()
 			smoke_shot.name = "SmokeShot"

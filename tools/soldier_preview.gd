@@ -8,7 +8,11 @@ extends SceneTree
 ## Anywhere after <out_dir>: `carry=<right>,<left>,<holster>` the weapons carried and not in the
 ## hands (CarriedGuns: a built-in weapon's name, rifle dmr shotgun pistol, or a code of the owner's
 ## list; empty for none), `pack=<0..3>` the backpack's level, `close` also the hands, the back and
-## the right hip close up (soldier_close_*.png), `name=<n>` pictures named soldier_<n>_<view>.png.
+## the right hip close up (soldier_close_*.png), `name=<n>` pictures named soldier_<n>_<view>.png,
+## `drop=free` falling out of the plane as NetPlayer draws it (nothing in the hands, tipped forward,
+## looking down) or `drop=chute` under the canopy (the hands on its lines, the canopy over him),
+## also seen as the player sees himself from behind and above (soldier_<n>_game.png); `drop=old`
+## after it: the body as it was drawn before SoldierModel.fall (its amount left at 0).
 
 var _out := ""
 
@@ -20,6 +24,8 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	# The named ones, taken out of the list: the rest are told by their place in it, as before.
+	var drop := ""
+	var drop_old := false
 	var carry := PackedStringArray()
 	var pack := -1
 	var close := false
@@ -34,6 +40,10 @@ func _run() -> void:
 			label = a.trim_prefix("name=") + "_"
 		elif a == "close":
 			close = true
+		elif a.begins_with("drop="):
+			drop = a.trim_prefix("drop=")
+		elif a == "drop=old" or a == "old":
+			drop_old = true
 		else:
 			plain.append(a)
 	args = plain
@@ -84,6 +94,10 @@ func _run() -> void:
 	cam.fov = 40
 	world.add_child(cam)
 	cam.current = true
+	if drop != "":
+		await _drop_views(soldier, world, cam, drop, drop_old, label)
+		quit()
+		return
 	for i in 30:
 		for s in soldiers:
 			s.animate(speed, crouch, pitch, 0.0, raised)
@@ -176,3 +190,61 @@ func _weapon(what: String) -> WeaponData:
 			return d
 	push_error("no weapon named %s" % what)
 	return null
+
+
+## The drop (`what` "free" or "chute") as NetPlayer draws it: the body on a holder tipped forward
+## 1.2 rad falling free (upright under the canopy), nothing in the hands (on the canopy's lines),
+## looking down 0.9 rad falling free (0.35 under the canopy), the legs not walking. Pictures from
+## the side, the front, the back, below, and as the player sees himself (TPP_OFFSET back, 2 and 2.6
+## times as far). Prints where the feet, knees, hands and elbows are in the body's own frame.
+func _drop_views(soldier: Node3D, world: Node3D, cam: Camera3D, what: String, old: bool, label: String) -> void:
+	var free := what == "free"
+	var holder := Node3D.new()
+	world.add_child(holder)
+	holder.position = Vector3(0.0, 1.0, 0.0)
+	soldier.reparent(holder)
+	soldier.position = Vector3(0.0, -1.0, 0.0)
+	holder.rotation.x = -1.2 if free else 0.0
+	soldier.set_empty_handed(true, not free)
+	if "fall" in soldier and not old:
+		soldier.fall = 1.0 if free else 0.0
+	if not free:
+		var canopy: Node3D = (load("res://scenes/range/chute_model.gd") as GDScript).build()
+		world.add_child(canopy)
+	var pitch := -0.9 if free else -0.35
+	for i in 40:
+		soldier.animate(0.0, 0.0, pitch, 0.0, 0.0)
+		await process_frame
+	var views := {"side": [Vector3(3.4, 1.2, -0.2), Vector3(0.0, 1.0, -0.2)], "front": [Vector3(0.4, 1.4, -3.6), Vector3(0.0, 1.0, -0.3)],
+		"back": [Vector3(-0.3, 1.6, 3.4), Vector3(0.0, 1.0, 0.0)], "below": [Vector3(0.3, -2.6, -0.6), Vector3(0.0, 1.0, -0.3)],
+		"game": [Vector3(0.55, 2.4, 3.2) if free else Vector3(0.6, 2.2, 4.6), Vector3(0.0, 1.0, -1.0)]}
+	cam.fov = 40
+	for v: String in views:
+		cam.position = views[v][0]
+		cam.look_at(views[v][1])
+		if v == "game":
+			cam.fov = 70
+		for i in 3:
+			soldier.animate(0.0, 0.0, pitch, 0.0, 0.0)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(_out.path_join("soldier_%s%s.png" % [label, v]))
+	# (Read as the skeleton finishes its modifiers: afterwards it tells its bones as the clips left them.)
+	var sk: Skeleton3D = soldier.skeleton
+	var bones := ["Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot", "Bip01 R Foot", "Bip01 L UpperArm", "Bip01 L Forearm", "Bip01 L Hand", "Bip01 R Hand", "Bip01 Head"]
+	var posed := {}
+	sk.skeleton_updated.connect(func() -> void:
+		for b: String in bones:
+			posed[b] = soldier.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin))
+	for i in 3:
+		soldier.animate(0.0, 0.0, pitch, 0.0, 0.0)
+		await process_frame
+	var line := "DROP %s%s:" % [what, " (old)" if old else ""]
+	for b: String in bones:
+		line += "  %s %s" % [b.trim_prefix("Bip01 "), (posed.get(b, Vector3.ZERO) as Vector3).snapped(Vector3.ONE * 0.01)]
+	# The knee's bend (the angle between thigh and shin; 0 straight) and the elbow's.
+	if posed.size() == bones.size():
+		var knee := ((posed["Bip01 L Calf"] as Vector3) - (posed["Bip01 L Thigh"] as Vector3)).angle_to((posed["Bip01 L Foot"] as Vector3) - (posed["Bip01 L Calf"] as Vector3))
+		var elbow := ((posed["Bip01 L Forearm"] as Vector3) - (posed["Bip01 L UpperArm"] as Vector3)).angle_to((posed["Bip01 L Hand"] as Vector3) - (posed["Bip01 L Forearm"] as Vector3))
+		line += "  | knee bent %d deg, elbow bent %d deg, feet %.2f m apart" % [roundi(rad_to_deg(knee)), roundi(rad_to_deg(elbow)), (posed["Bip01 L Foot"] as Vector3).distance_to(posed["Bip01 R Foot"])]
+	print(line)

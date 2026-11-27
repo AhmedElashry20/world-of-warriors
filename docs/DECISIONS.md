@@ -961,3 +961,27 @@ Seen from outside (another player, a bot, the killcam, one's own back in the thi
   a weapon goes between the hands and the body at once, with no reach to the back or the thigh; a
   pistol of the list taken as the long gun is not put on the back; a light machine gun is still drawn
   as the carbine; lying down or in a seat the gun on the back goes into what is behind it.
+
+## 2026-11-27 — Falling free is a skydiver's box position, not the standing pose tipped over
+
+Seen from outside and from behind in the drop (`SoldierModel.fall`, set by `NetPlayer` as far as it
+tips the body belly-down):
+
+- **What was wrong:** the free fall was the standing pose rotated 1.2 rad forward: the arms straight out
+  like a cross (the empty hands' "spread"), and the legs in the tactical idle's stance, one foot
+  forward and one back, a walking stride on the air. Seen from behind, the way the player sees himself
+  falling, it read as a man tripping, not falling.
+- **Now the box position** (the stable belly-to-earth position taught to every skydiver, and the
+  free-fall pose of the shooters the owner named): the chest arched back (`FALL_ARCH`), the upper arms
+  out to the sides with the elbows bent and the hands beside the head (`FALL_RIGHT_HAND`, the elbows
+  drawn out by their poles), the legs side by side (the idle without the stride, as lying down uses)
+  with the knees bent about 100 degrees and the shins up behind (`FALL_RIGHT_FOOT` by the legs' own
+  reach, the knees drawn to the front). It fades in and out with the tip (the canopy opening stands
+  him up again).
+- **Why reach targets, not a clip:** no licensed clip of a free fall is in the project, and a clip
+  would fight the tip NetPlayer gives the body. Four places and two poles on the reach the soldier
+  already has for the hands, and one more reach for the legs.
+- **Presentation only:** how fast he falls and steers is unchanged (`NetPlayer`, the server's).
+- **Known and left:** under the canopy the pose is as it was (the hands on the lines, the legs hanging
+  in the idle's stance); there is no flare of the canopy before the ground and no rolling landing;
+  the free fall's arms do not move to steer.
