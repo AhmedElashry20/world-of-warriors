@@ -1269,6 +1269,47 @@ func start_caravan(points: Array = []) -> void:
 	caravan_changed.emit(caravan.state)
 
 
+## Server and clients: each camel solid (a capsule along its body, its legs' height clear under
+## it is not: one cannot walk under or through), moved with the caravan's place here. Bullets stop
+## in them too.
+var _camel_bodies: Array[AnimatableBody3D] = []
+
+
+func _camel_colliders() -> void:
+	if caravan == null:
+		for b in _camel_bodies:
+			b.queue_free()
+		_camel_bodies.clear()
+		return
+	if _camel_bodies.is_empty():
+		for i in CaravanSim.CAMELS:
+			var b := AnimatableBody3D.new()
+			b.sync_to_physics = false
+			b.collision_layer = 1
+			b.collision_mask = 0
+			b.set_meta("surface", RangeFx.Surface.FLESH)
+			var cs := CollisionShape3D.new()
+			var cap := CapsuleShape3D.new()
+			cap.radius = 0.55
+			cap.height = 2.7
+			cs.shape = cap
+			cs.rotation.x = PI * 0.5
+			cs.position = Vector3(0.0, 1.5, -0.25)
+			b.add_child(cs)
+			# The legs: one cannot walk under it.
+			var legs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.7, 1.1, 1.5)
+			legs.shape = box
+			legs.position = Vector3(0.0, 0.55, 0.0)
+			b.add_child(legs)
+			add_child(b)
+			_camel_bodies.append(b)
+	for i in _camel_bodies.size():
+		var cam: Array = caravan.camel(i)
+		_camel_bodies[i].global_transform = Transform3D(Basis(Vector3.UP, float(cam[1])), cam[0])
+
+
 ## Where guard `id` keeps: beside the camel it walks with, on its side.
 func _guard_post(id: int) -> Vector3:
 	var i := _caravan_guards.find(id)
@@ -1789,9 +1830,16 @@ func _run_bots(dt: float) -> void:
 		# (The brain is given the time since it last thought, BOT_THINKS ticks: given one move's
 		# worth, every clock in it ran at half speed: its turning, its waits, a flash's blindness.)
 		var thought := dt * ((BOT_THINKS_FAR_AIR if aloft else BOT_THINKS_FAR) if far else BOT_THINKS)
-		# A caravan's guard: beside its camels, fighting only who has attacked it.
+		# A caravan's guard: keeping its post beside its camel (straight to it, no waiting there:
+		# between waits on patrol they fell behind), hurrying when it has fallen back; fighting
+		# only who has attacked the caravan.
 		if caravan and _caravan_guards.has(id):
-			bot_patrol = PackedVector3Array([_guard_post(id)])
+			var post := _guard_post(id)
+			bot_patrol = PackedVector3Array([post])
+			if brain.target == null and caravan.state == CaravanSim.State.MOVING:
+				brain._wait = 0.0
+				brain._route = [post]
+				brain.hurry = brain.body.global_position.distance_to(post) > 4.0
 		var f := brain.think(thought, _caravan_enemies() if _caravan_guards.has(id) else _bot_enemies(id, enemies_by_team), clear, bot_patrol, route)
 		cost["bots: thinking"] = int(cost.get("bots: thinking", 0)) + Time.get_ticks_usec() - t_think
 		if brain.report_due():
@@ -5943,6 +5991,7 @@ func _physics_process(_dt: float) -> void:
 			caravan.step(_tick_dt())
 		_client_tick(_tick_dt())
 		cost["client: tick"] = int(cost.get("client: tick", 0)) + Time.get_ticks_usec() - t1
+	_camel_colliders()
 	var t2 := Time.get_ticks_usec()
 	_step_grenades(_tick_dt())
 	cost["client: grenades"] = int(cost.get("client: grenades", 0)) + Time.get_ticks_usec() - t2

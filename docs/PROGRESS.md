@@ -12530,3 +12530,17 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: the camels are simple shapes and can be walked through; the guards lag behind
   their camels (they go to their posts between waits); no camel sounds.
 - Next: the town that remembers (docs/IDEAS.md 6), or the camels' look and the guards' walk.
+
+### 2026-11-27 20:18 Riyadh: the caravan's camels solid, guards at their posts, bells
+
+- `scenes/range/camel_model.gd` rebuilt (proportions, knees, saddle frame, bells, grunt);
+  `caravan_view.gd` (bells on the lead, ropes muzzle to saddle); `range.gd` (_camel_colliders,
+  guards to their posts).
+- `tests/run_net_tests.gd`: camels solid on server and client in the same place; a runner stopped
+  against a camel's side; guards within 6 m of their posts (3.0 m).
+- Tests: unit 434; net 134; match 36; bot 42: 0 failed.
+- Picture: the same street, the camels close up before and after (fuller bodies, knees, saddle
+  frames), the guards now walking beside them.
+- Still wrong: the camels' heads and necks are crude, the low graphics tier washes them pale; the
+  guards walk, the caravan's people (a driver) are missing.
+- Next: the town that remembers (docs/IDEAS.md 6).

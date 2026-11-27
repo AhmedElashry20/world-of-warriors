@@ -359,6 +359,32 @@ func _caravan_checks() -> void:
 	check(lead_s.x > -50.0 + 3.0 * CaravanSim.SPACING and lead_a.distance_to(lead_s) < 1.0, "it walks, and A's client has it where the server does (%.2f m)" % lead_a.distance_to(lead_s))
 	var view: Node = _a.get_children().filter(func(n: Node) -> bool: return n is CaravanView)[0]
 	check(view.get("_camels").size() == CaravanSim.CAMELS, "A sees its %d camels" % CaravanSim.CAMELS)
+	var bodies_s: Array = _server.get("_camel_bodies")
+	var bodies_a: Array = _a.get("_camel_bodies")
+	check(bodies_s.size() == CaravanSim.CAMELS and bodies_a.size() == CaravanSim.CAMELS and bodies_a[1].global_position.distance_to(bodies_s[1].global_position) < 1.0,
+		"each camel solid on the server and on A's client, in the same place")
+	# A runs at a camel from its side: stopped by its body.
+	var cam1: Array = _server.caravan.camel(1)
+	var across: Vector3 = Basis(Vector3.UP, float(cam1[1])) * Vector3.RIGHT
+	# (Ahead of it by as far as it walks while he runs the 3.5 m: he meets its middle.)
+	sa.global_position = (cam1[0] as Vector3) + across * 3.5 + Basis(Vector3.UP, float(cam1[1])) * Vector3.FORWARD * 1.5 + Vector3(0, 0.6, 0)
+	sa.velocity = Vector3.ZERO
+	_look_a = Vector2(atan2(across.x, across.z), 0.0)
+	_move_a = Vector2(0, -1)
+	await _seconds(1.5)
+	_move_a = Vector2.ZERO
+	_look_a = Vector2.INF
+	# (Measured across the road: run through, he would be on its far side.)
+	var c_now: Vector3 = _server.caravan.camel(1)[0]
+	var side_off := (sa.global_position - c_now).dot(across)
+	check(side_off > 0.7 and side_off < 2.0, "A running at a camel is stopped against its side (%.2f m from its middle line)" % side_off)
+	# Its guards keep their posts beside their camels as it walks.
+	await _seconds(4.0)
+	var worst := 0.0
+	for g: int in _server._caravan_guards:
+		if _server.players[g].alive:
+			worst = maxf(worst, _server.players[g].global_position.distance_to(_server._guard_post(g)))
+	check(worst < 6.0, "its guards keep their posts beside the camels (the furthest %.1f m off)" % worst)
 	# A walks with it to its end; B stays far off.
 	var cid: int = _server.caravan.id
 	_server.caravan.distance = _server.caravan.length() - 0.5
@@ -382,7 +408,8 @@ func _caravan_checks() -> void:
 	var downed: bool = _server._caravan_guards.all(func(g: int) -> bool: return not _server.players[g].alive and _server.players[g].respawn_left == INF)
 	check(downed and _server._caravan_hostile.has(_id(_b)), "B downs its guards (they stay down) and is its enemy")
 	sa.global_position = Vector3(60, sa.global_position.y, 60)
-	sb.global_position = _server.caravan.lead() + Vector3(0, 0.5, 0)
+	var lead_cam: Array = _server.caravan.camel(0)
+	sb.global_position = (lead_cam[0] as Vector3) + Basis(Vector3.UP, float(lead_cam[1])) * Vector3(1.6, 0.5, -1.0)
 	var raided := await _wait_until(func() -> bool: return not paid_b.is_empty(), 3.0)
 	check(raided and paid_b[0] == ["raid", CaravanSim.RAID_XP] and _server.caravan.state == CaravanSim.State.RAIDED, "at its lead camel, its guards down: it is B's (%s)" % [paid_b])
 	var marked := await _wait_until(func() -> bool: return _a.hunted_marks.has(_id(_b)), 3.0)

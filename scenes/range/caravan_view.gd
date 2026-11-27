@@ -9,7 +9,7 @@ var _ropes: Array[MeshInstance3D] = []
 var _last := -1.0
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var c: CaravanSim = session.get("caravan") if session else null
 	if c == null:
 		if not _camels.is_empty():
@@ -24,6 +24,7 @@ func _process(_dt: float) -> void:
 		rope.albedo_color = Color(0.3, 0.24, 0.17)
 		for i in CaravanSim.CAMELS:
 			var cm := CamelModel.new()
+			cm.bells = i == 0
 			add_child(cm)
 			_camels.append(cm)
 			if i > 0:
@@ -42,12 +43,11 @@ func _process(_dt: float) -> void:
 		var cam: Array = c.camel(i)
 		_camels[i].position = cam[0]
 		_camels[i].rotation = Vector3(0.0, cam[1], 0.0)
-		_camels[i].walk(moved)
-	# The rope: from each camel's head down to the tail of the one before... (the one ahead's tail
-	# to this one's head).
+		_camels[i].walk(moved, dt)
+	# The ropes: from each camel's muzzle to the saddle of the one ahead.
 	for i in _ropes.size():
-		var head := _camels[i + 1].global_transform * Vector3(0.0, 2.4, -1.5)
-		var tail := _camels[i].global_transform * Vector3(0.0, 1.7, 0.9)
+		var head := _camels[i + 1].global_transform * Vector3(0.0, 2.05, -2.15)
+		var tail := _camels[i].global_transform * Vector3(0.0, 2.2, 0.75)
 		var mid := (head + tail) * 0.5
 		var len := head.distance_to(tail)
 		_ropes[i].global_position = mid

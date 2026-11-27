@@ -1281,3 +1281,16 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   the server; clients are told the road once and its place every 2 s (and at once when it
   arrives or is raided), and walk it on between.
 - Camels are simple procedural models for now (pacing legs, a load and bags), no collision.
+
+## 2026-11-27: the caravan's camels solid, its guards at their posts, its sounds
+
+- Each camel is solid on the server and every client (an AnimatableBody3D on the world layer: a
+  capsule along its body, a box for its legs so no one walks under it), moved with the caravan's
+  place each tick. Bullets stop in it too (cover, and the flesh impact). A player running at its
+  side stops against it (net test: 0.88 m from its middle line).
+- Guards go straight to their post beside their camel (2.5 m out), hurrying when more than 4 m
+  behind, with no waiting there (on patrol they waited 2-5 s at each post and fell behind).
+- The camel model: a dromedary's proportions (a 1.9 m barrel on legs as long with knees, a deep
+  chest, the hump at 2.3 m, a neck that dips then rises, a saddle frame of wood over a blanket);
+  legs pace with the knee bending as each comes forward. The lead camel's bells ring with its
+  steps; each camel grunts every 9-22 s. Both sounds made in code (nothing to license).
