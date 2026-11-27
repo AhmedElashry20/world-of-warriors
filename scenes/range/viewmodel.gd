@@ -43,8 +43,34 @@ const PISTOL_HIP_ROT := Vector3(0.02, 0.06, 0.04)
 ## Drawing a weapon (switching): it comes up from below, muzzle low, tilted.
 const EQUIP_OFFSET := Vector3(0.03, -0.26, 0.1)
 const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
-## Eye to the back of the shotgun's receiver when aiming (metres).
-const SHOTGUN_SIGHT_DISTANCE := 0.26
+## Eye to the back of the shotgun's receiver when aiming (metres), and how far above the bead's
+## line the eye is there: the nose comes up about the bead (which stays on the line of sight), so
+## the eye looks down along the receiver's top and the rib to the bead. (0.26 and level until
+## Nov 27: aimed, the receiver's back was a small dark block, its top seen edge on, the grip and
+## the hand under it.)
+const SHOTGUN_SIGHT_DISTANCE := 0.16
+const SHOTGUN_EYE_RISE := 0.022
+## The shotgun's hip pose from its receiver's back at SIGHT_DISTANCE (as the rifle's from its
+## sight), a little lower and nearer than the rifle's HIP_OFFSET: it has nothing on its top, and
+## its muzzle is 70 cm ahead of the receiver's back. (Until Nov 27 the hip pose was the aimed one
+## plus HIP_OFFSET, the eye 52 cm behind the receiver's middle, beyond the butt: the whole stock
+## was drawn ahead of the eye, a beam of wood across the lower right of the screen, the gun small
+## beyond it, and the pump was out of the left arm's reach: the hand held the receiver.)
+const SHOTGUN_HIP_OFFSET := Vector3(0.1, -0.083, -0.06)
+## Loading a shell at a time (the shotgun): the gun turns its underside towards the eye and comes
+## up, so the loading port and the shells going into it are seen, and it stays so until the last
+## shell is in, nodding a little with each. (Until Nov 27 it dipped and rolled the other way with
+## every shell, the port turned away; with the nearer hold the port and the hand were under the
+## screen.) The offset and the turn at the hip; the seconds the turn takes, there and back; from
+## where in a shell's cycle (0..1) the shell is in the hand (the hand goes down for it empty) and
+## from where it is pushed into the port, and by how much (the gun's own frame).
+const SHELL_LOAD_OFFSET := Vector3(-0.06, 0.085, 0.02)
+const SHELL_LOAD_ROT := Vector3(0.2, 0.12, -0.9)
+const SHELL_TURN_TIME := 0.22
+const SHELL_BACK_TIME := 0.16
+const SHELL_IN_HAND := 0.45
+const SHELL_PUSH := 0.83
+const SHELL_PUSH_TO := Vector3(0.0, 0.014, -0.06)
 ## The assault rifle's red dot: how far its riser lifts the dot over the model's sight (metres),
 ## its width and its window's height (a large window, as the holographic sights in shooters).
 const RED_DOT_RISE := 0.034
@@ -139,6 +165,8 @@ var _mag: Node3D
 var _pump: Node3D
 var _pump_rest := Vector3.ZERO
 var _pump_back := 0.0
+## 0..1: how far the gun is turned over for loading shells (SHELL_LOAD_ROT).
+var _shell_hold := 0.0
 ## Spent cases: where the weapon in the hands throws them out (its space) and which kind
 ## ("rifle", "pistol", "shell"); the pool of cases in flight, each {"node", "vel", "spin", "life"}.
 var _port := Vector3.ZERO
@@ -914,6 +942,12 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var rp := ReloadAnim.pose(reload if w.is_reloading() else -1.0, _reload_empty)
 	_cycle_slide(w, reload, dt)
 	var dip := 0.0 if by_mag else sin(clampf(reload, 0.0, 1.0) * PI)
+	# A shell at a time: the gun turned over for as long as the shells go in, and not at the eye
+	# meanwhile (the sight is no use turned over; the server's aim is not touched).
+	var loading := not by_mag and w.is_reloading()
+	_shell_hold = move_toward(_shell_hold, 1.0 if loading else 0.0, dt / (SHELL_TURN_TIME if loading else SHELL_BACK_TIME))
+	var over := smoothstep(0.0, 1.0, _shell_hold)
+	ads *= 1.0 - over
 
 	var pose := _hip_pose.lerp(_ads_pose, ads).lerp(_hip_pose + SPRINT_OFFSET, _sprint)
 	pose += TAC_OFFSET * _tac
@@ -926,10 +960,10 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var steady := 1.0 - AIM_STEADY * ads
 	var trail := Vector3(-_lean.x, 0.0, _lean.z * 0.5) * MOVE_LAG * steady
 	trail.x -= _lean_vel * FpsMovement.LEAN_OFFSET * LEAN_LAG * steady
-	position = pose + bob + trail + Vector3(_sway.x * 0.15, _sway.y * 0.15 + _land * steady, _kick.z) + Vector3(0.0, -0.05, 0.03) * dip
-	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.3 * dip - dip_aim,
+	position = pose + bob + trail + Vector3(_sway.x * 0.15, _sway.y * 0.15 + _land * steady, _kick.z) + SHELL_LOAD_OFFSET * over + Vector3(0.0, -0.012, 0.0) * dip
+	rotation = _hip_rot * (1.0 - ads) + WALL_ROT * wall + EQUIP_ROT * draw + SHELL_LOAD_ROT * over + Vector3(_kick.y + _sway.y + SPRINT_ROT.x * _sprint - 0.05 * dip - dip_aim,
 		_sway.x + SPRINT_ROT.y * _sprint * 0.3 + _kick.x * 0.05,
-		SPRINT_ROT.z * _sprint + 0.5 * dip + _kick.x * 0.03 + strafe_roll(_lean.x, ads) + _lean_vel * LEAN_ROLL_LAG * steady)
+		SPRINT_ROT.z * _sprint + _kick.x * 0.03 + strafe_roll(_lean.x, ads) + _lean_vel * LEAN_ROLL_LAG * steady)
 	rotation += bob_rot
 	rotation += TAC_ROT * _tac
 	if _crawl > 0.0:
@@ -958,6 +992,9 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	var under_mag := _mag_centre + Vector3(-0.03, -0.04, 0.0)
 	var hand_w: Dictionary = rp["hand"]
 	var mag_drop := Vector3(0.0, -float(rp["mag"]), 0.0) if by_mag else Vector3(0.0, -0.2, 0.03) * (clampf(1.0 - absf(reload - 0.5) * 3.0, 0.0, 1.0) if reload > 0.0 else 0.0)
+	if not by_mag:
+		# Back at the port, the shell is pushed up and forward into it.
+		mag_drop += SHELL_PUSH_TO * smoothstep(SHELL_PUSH, 1.0, reload)
 	var hand_spots := {"mag": under_mag + mag_drop, "pouch": _mag_centre + POUCH,
 		"handle": _handle + Vector3(0.0, 0.0, ReloadAnim.HANDLE_TRAVEL * float(rp["handle"]))}
 	var mag_at := _root.global_transform * _mag_rest.translated(mag_drop)
@@ -976,7 +1013,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	elif by_mag:
 		_mag.visible = true
 	else:
-		to_mag = clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0))
+		# The hand stays off the pump between two shells, and goes back to it as the gun turns back.
+		to_mag = maxf(clampf(reload * 4.0, 0.0, 1.0) * (1.0 - clampf((reload - 0.8) * 5.0, 0.0, 1.0)), over)
 		hand_spots["away"] = under_mag + mag_drop
 	_mag.global_transform = mag_at
 	var fore := _fore
@@ -990,8 +1028,8 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		_pump_back = back
 		_pump.position = _pump_rest + Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * back)
 		fore += Vector3(0.0, 0.0, ShotgunModel.PUMP_TRAVEL * back)
-		# The shell is in the hand only while loading.
-		_mag.visible = w.is_reloading()
+		# The shell is in the hand only on its way up to the port (the hand goes down for it empty).
+		_mag.visible = w.is_reloading() and reload >= SHELL_IN_HAND
 		_stock.visible = ads < 0.6
 	show_sight(ads)
 	_left_target.position = within_reach(fore.lerp(hand_spots.get("away", fore), to_mag))
@@ -2012,13 +2050,26 @@ func _build_arms() -> void:
 		PackedStringArray(["thumb1.L_018", "thumb2.L_019", "thumb3.L_020"]), _left_target, FINGER_CURL, THUMB_CURL)
 
 
+## The shotgun's holds from its model's points (`sight`: the back of its receiver's top on the
+## bead's line; `bead`: the top of its bead). Aimed ("ads", "eye", "tilt"): the bead on the line of
+## sight, the eye SHOTGUN_SIGHT_DISTANCE behind the receiver's back and SHOTGUN_EYE_RISE above the
+## bead's line there: update_pose turns the nose about the point "eye" ahead (the bead) by "tilt",
+## here negative, the nose up. At the hip ("hip"): from the receiver's back at SIGHT_DISTANCE.
+static func shotgun_poses(sight: Vector3, bead: Vector3) -> Dictionary:
+	var along := sight.z - bead.z
+	var eye := SHOTGUN_SIGHT_DISTANCE + along
+	return {"ads": Vector3(0.0, 0.0, -eye) - bead, "eye": eye, "tilt": -SHOTGUN_EYE_RISE / along,
+		"hip": Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight + SHOTGUN_HIP_OFFSET}
+
+
 func _build_shotgun() -> void:
 	var g := ShotgunModel.build(_root)
 	_muzzle = g["muzzle"]
-	# Cheek on the stock: the eye further behind the receiver than with the rifle's red dot.
-	_ads_eye = SHOTGUN_SIGHT_DISTANCE
-	_ads_pose = Vector3(0.0, 0.0, -SHOTGUN_SIGHT_DISTANCE) - (g["sight"] as Vector3)
-	_hip_pose = _ads_pose + HIP_OFFSET
+	var poses := shotgun_poses(g["sight"], g["bead"])
+	_ads_eye = poses["eye"]
+	_ads_tilt = poses["tilt"]
+	_ads_pose = poses["ads"]
+	_hip_pose = poses["hip"]
 	var grip: Vector3 = g["grip"]
 	# A little low on the grip so the hand stays under the line of sight.
 	_grip = grip + Vector3(0.03, -0.005, 0.075)
@@ -2189,6 +2240,7 @@ func _handle_spot() -> Vector3:
 ## Puts weapon `slot` in the hands: shows its model and moves the hands and the flash onto it.
 func _use(slot: int) -> void:
 	_slot = clampi(slot, 0, _kits.size() - 1)
+	_shell_hold = 0.0
 	var k := _kits[_slot]
 	for i in _kits.size():
 		(_kits[i]["root"] as Node3D).visible = i == _slot

@@ -103,8 +103,11 @@ func test_join_makes_one_mesh_a_material() -> void:
 func test_build_keeps_what_the_hands_take() -> void:
 	var parent := Node3D.new()
 	var g := ShotgunModel.build(parent)
-	for key: String in ["muzzle", "sight", "grip", "fore", "pump", "shell", "stock"]:
+	for key: String in ["muzzle", "sight", "bead", "grip", "fore", "pump", "shell", "stock"]:
 		check(g.has(key), "it gives its " + key)
+	var bead := g["bead"] as Vector3
+	check(absf(bead.y - (g["sight"] as Vector3).y) < 0.0005 and is_zero_approx(bead.x), "the bead's top on the line from the receiver's back")
+	check(bead.z < (g["muzzle"] as Vector3).z + 0.03, "the bead at the muzzle")
 	check((g["muzzle"] as Vector3).is_equal_approx(Vector3(0, 0.012, -0.555)), "the muzzle where it was")
 	check((g["sight"] as Vector3).is_equal_approx(Vector3(0, 0.037, 0.14)), "the eye's place behind the receiver where it was")
 	check((g["grip"] as Vector3).is_equal_approx(Vector3(0, -0.075, 0.17)), "the grip where the right hand goes")
@@ -144,4 +147,42 @@ func test_build_keeps_what_the_hands_take() -> void:
 		first = false
 	check_near(box.end.z - (g["muzzle"] as Vector3).z, 1.02, "about a metre from the butt to the muzzle", 0.03)
 	check(box.size.y > 0.1, "the butt is taller than the wrist (%.3f m)" % box.size.y)
+	parent.free()
+
+
+## The shotgun in the hands (Viewmodel.shotgun_poses, 2026-11-27): aimed, the bead on the line of
+## sight and the eye just behind and above the receiver; at the hip, the gun near (its butt behind
+## the eye, not a beam of wood ahead of it) and no further than aimed.
+func test_holds_in_the_hands() -> void:
+	var parent := Node3D.new()
+	var g := ShotgunModel.build(parent)
+	var sight := g["sight"] as Vector3
+	var bead := g["bead"] as Vector3
+	var poses := Viewmodel.shotgun_poses(sight, bead)
+	var tilt: float = poses["tilt"]
+	var eye: float = poses["eye"]
+	var ads := poses["ads"] as Vector3
+	var hip := poses["hip"] as Vector3
+	# As Viewmodel.update_pose aimed: turned by -tilt about the point `eye` ahead on the line of sight.
+	var pivot := Vector3(0.0, 0.0, -eye) - ads
+	check(pivot.is_equal_approx(bead), "the turn aimed is about the bead")
+	var turn := Basis(Vector3.RIGHT, -tilt)
+	var aimed := Transform3D(turn, ads + (pivot - turn * pivot))
+	check((aimed * bead).is_equal_approx(Vector3(0.0, 0.0, -eye)), "aimed, the bead is on the line of sight")
+	var back := aimed * sight
+	check_near(-back.z, Viewmodel.SHOTGUN_SIGHT_DISTANCE, "the eye that far behind the receiver's back", 0.002)
+	check_near(-back.y, Viewmodel.SHOTGUN_EYE_RISE, "and that far above the bead's line there (it sees the receiver's top)", 0.001)
+	check(tilt < 0.0 and tilt > -0.06, "the nose comes up a little for it (%.3f rad)" % tilt)
+	check((aimed * (g["muzzle"] as Vector3)).y < 0.0, "the muzzle under the line of sight")
+	# A kick aimed (0.45 of 5.3 cm, tools/recoil_strip.gd) leaves the receiver's back beyond the near plane (3 cm).
+	check(-back.z - 0.053 * 0.45 > 0.03 + 0.05, "the receiver's back stays clear of the camera's near plane under a kick")
+	# At the hip the eye is over the stock, the butt behind it; the receiver's back well ahead.
+	var butt_z := 0.464
+	check(hip.z + butt_z > 0.05, "at the hip the butt is behind the eye (it was 6 cm ahead of it: the whole stock in view)")
+	check(-(hip.z + 0.166) - 0.053 > 0.03 + 0.05, "the receiver's back clear of the near plane under a kick at the hip")
+	check(hip.x > 0.05 and hip.y < -0.08, "to the right of the eye and under it")
+	check(ads.z >= hip.z, "aiming brings the gun nearer, not further (aimed %.3f, hip %.3f)" % [ads.z, hip.z])
+	# The pump within the left arm's reach from the hip hold (it was beyond it: the hand held the
+	# receiver): no further ahead of the eye than the carbine's handguard is in its own hold.
+	check(-(hip.z + (g["fore"] as Vector3).z) < 0.56, "the pump within reach at the hip (%.3f m ahead)" % -(hip.z + (g["fore"] as Vector3).z))
 	parent.free()

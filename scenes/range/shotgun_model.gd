@@ -16,6 +16,12 @@ const PUMP_TRAVEL := 0.085
 ## the receiver and comes back to it.
 const RECEIVER_FRONT := -0.02
 const PUMP_HALF := 0.07
+## How the receiver's top falls behind its flat (radians: 9 mm over 4 cm), for what lies on it.
+const TANG_SLOPE := 0.222
+## The top of the bead, and the point just above the back of the receiver's top on its line
+## ("bead" and "sight" of build()).
+const BEAD_TOP := Vector3(0, 0.0371, -0.535)
+const SIGHT := Vector3(0, 0.037, 0.14)
 ## Points round a lofted part, and how often the wood's grain repeats along a metre of it.
 const LOFT_SEGS := 16
 const GRAIN_PER_M := 3.0
@@ -32,9 +38,10 @@ static var _wood: StandardMaterial3D
 
 
 ## Builds it under `parent`. Returns, in `parent` space: "muzzle", "sight" (just above the rear of
-## the receiver's top, level with the top of the bead), "grip" (centre of the pistol grip), "fore" (centre of
-## the pump); and the nodes "pump" (moves back PUMP_TRAVEL to cycle), "shell" and "stock" (not drawn
-## in first person when aiming: it is against the cheek, under the eye).
+## the receiver's top, level with the top of the bead), "bead" (the top of the bead), "grip" (centre
+## of the pistol grip), "fore" (centre of the pump); and the nodes "pump" (moves back PUMP_TRAVEL to
+## cycle), "shell" and "stock" (not drawn in first person when aiming: it is against the cheek,
+## under the eye).
 static func build(parent: Node3D) -> Dictionary:
 	_make_materials()
 	var root := Node3D.new()
@@ -42,8 +49,16 @@ static func build(parent: Node3D) -> Dictionary:
 	# Receiver: one body with rounded edges, a little slimmer at the front where the barrel and the
 	# shell tube leave it and lower at the back where the stock takes over. Rings: [z, y, half
 	# width, half height, roundness]. Its front is PUMP_TRAVEL behind the pump's back (RECEIVER_FRONT).
+	# Its back closes in a small dome inside the stock's wrist: aimed in first person the stock is
+	# not drawn, and the eye, just behind and above, sees a rounded end instead of a flat cut.
 	loft(root, [[RECEIVER_FRONT, -0.002, 0.0195, 0.03, 0.3], [RECEIVER_FRONT + 0.02, -0.002, 0.021, 0.0315, 0.3],
-		[0.11, -0.002, 0.021, 0.0315, 0.3], [0.15, -0.006, 0.0195, 0.0265, 0.45]], LOFT_SEGS, _steel)
+		[0.11, -0.002, 0.021, 0.0315, 0.3], [0.15, -0.006, 0.0195, 0.0265, 0.45],
+		[0.156, -0.007, 0.0155, 0.0195, 0.7], [0.161, -0.007, 0.011, 0.014, 0.9],
+		[0.1645, -0.007, 0.006, 0.0075, 1.0], [0.166, -0.007, 0.0015, 0.002, 1.0]], LOFT_SEGS, _steel)
+	# The safety: a slide on the slope behind the receiver's top (under the eye when aiming), in
+	# its dark slot.
+	_box(root, Vector3(0, 0.0254, 0.129), Vector3(0.011, 0.0012, 0.024), _polymer).rotation.x = TANG_SLOPE
+	_box(root, Vector3(0, 0.0268, 0.126), Vector3(0.007, 0.003, 0.009), _worn).rotation.x = TANG_SLOPE
 	# The groove along its top that the eye follows to the bead.
 	_box(root, Vector3(0, 0.0297, 0.055), Vector3(0.012, 0.0012, 0.11), _polymer)
 	# The ejection port on the right, the bright bolt in it.
@@ -51,8 +66,8 @@ static func build(parent: Node3D) -> Dictionary:
 	_box(root, Vector3(0.0212, 0.008, 0.026), Vector3(0.0012, 0.014, 0.036), _worn)
 	# The loading port underneath.
 	_box(root, Vector3(0, -0.0335, 0.035), Vector3(0.022, 0.001, 0.07), _polymer)
-	# Two pins through the receiver and the safety's button behind the trigger, their ends bright.
-	for pin: Array in [[Vector3(0, -0.012, 0.02), 0.003, 0.0426], [Vector3(0, -0.016, 0.105), 0.003, 0.0426], [Vector3(0, -0.036, 0.124), 0.004, 0.03]]:
+	# Two pins through the receiver, their ends bright.
+	for pin: Array in [[Vector3(0, -0.012, 0.02), 0.003, 0.0426], [Vector3(0, -0.016, 0.105), 0.003, 0.0426]]:
 		_cyl(root, pin[0], pin[1], pin[2], _worn).rotation = Vector3(0, 0, PI * 0.5)
 	# The trigger's plate, its guard (a ring on edge, longer than tall, its top in the plate) and
 	# the trigger.
@@ -96,7 +111,7 @@ static func build(parent: Node3D) -> Dictionary:
 	sphere.rings = 5
 	bead.mesh = sphere
 	bead.material_override = _bead
-	bead.position = Vector3(0, 0.0335, -0.535)
+	bead.position = BEAD_TOP - Vector3(0, sphere.radius, 0)
 	root.add_child(bead)
 	_box(root, Vector3(0, 0.0295, -0.535), Vector3(0.003, 0.006, 0.004), _steel)
 	# The pump: a wooden sleeve round the shell tube, fuller in the middle, grooved for the hand,
@@ -141,8 +156,8 @@ static func build(parent: Node3D) -> Dictionary:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var to_parent := func(p: Vector3) -> Vector3: return root.transform * p
-	return {"muzzle": to_parent.call(Vector3(0, 0.012, -0.555)), "sight": to_parent.call(Vector3(0, 0.037, 0.14)),
-		"grip": to_parent.call(grip_at), "fore": to_parent.call(pump.position), "pump": pump, "shell": shell, "stock": stock}
+	return {"muzzle": to_parent.call(Vector3(0, 0.012, -0.555)), "sight": to_parent.call(SIGHT),
+		"bead": to_parent.call(BEAD_TOP), "grip": to_parent.call(grip_at), "fore": to_parent.call(pump.position), "pump": pump, "shell": shell, "stock": stock}
 
 
 ## A point of a part's section at angle `a` (0 to the right, a quarter turn up): `w` and `h` its half

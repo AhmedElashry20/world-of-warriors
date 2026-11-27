@@ -11629,3 +11629,68 @@ is in the repository, so it is rebuilt by code (docs/DECISIONS.md, the same date
 - Next: the hip holds (the shotgun's: the gun nearer so its stock is under the screen, and its aimed
   view; the machine pistol with neither hand in view; the pistol small and low; the rifle's right hand),
   then the soldier's hands on the shotgun and the weapons carried on the body; then the walk and the run.
+
+## 2026-11-27 — The shotgun's holds: nearer at the hip, a sight picture aimed, shells loaded in view (pictured here with software OpenGL)
+
+The owner's "where they are placed" (the weapons, Nov 27). The entry before left the shotgun's holds as they
+were; measured now (`tools/hold_shot.gd`, new), they were wrong in three ways.
+- **Before** (`Viewmodel._build_shotgun`: the hip pose was the aimed one plus the rifle's `HIP_OFFSET`):
+  - at the hip the gun's middle was 52 cm ahead of the eye, the eye beyond the butt: **the whole stock was
+    drawn ahead of the eye**, a beam of wood across the lower right of the screen, the gun small beyond it;
+  - **the pump was out of the left arm's reach**: asked for 14.5 cm ahead of the gun's middle, the hand was
+    held 4.7 cm behind it (`within_reach`), on the receiver (measured with the rebuilt model, whose pump is
+    4 cm further forward; not measured with the one before it);
+  - aimed, the eye was 26 cm behind the receiver and level with its top: a small dark block, its top seen
+    edge on, the grip and the right hand under it.
+- **Now**:
+  - **hip** (`SHOTGUN_HIP_OFFSET (0.1, -0.083, -0.06)` from the receiver's back at `SIGHT_DISTANCE`, as the
+    rifle's hold is from its sight): the gun's middle 33.5 cm ahead, 12 cm under the eye. The butt is behind
+    the eye; the hand reaches the pump (asked = got); on the screen it takes what the rifle takes
+    (the phone's shape, 2460x1080 scaled: 80 % of its points on the screen and 71 % above the weapon bar's
+    band, the rifle 81 % and 69 %; its box x 0.49..0.77, y 0.56..1.00, the rifle's 0.50..0.76, 0.60..1.00);
+  - **aimed** (`SHOTGUN_SIGHT_DISTANCE 0.16`, `SHOTGUN_EYE_RISE 0.022`, `Viewmodel.shotgun_poses`): the eye
+    16 cm behind the receiver's back and 2.2 cm above the bead's line there; the nose comes up about the
+    bead (`_ads_tilt` negative, 0.033 rad), which stays on the line of sight. The eye looks down along the
+    receiver's top, its safety and groove, and the rib to the bead; the grip and the hand are under the
+    screen. Aiming brings the gun 3.5 cm nearer (12 cm before);
+  - **loading** (`SHELL_LOAD_OFFSET`, `SHELL_LOAD_ROT`, `_shell_hold`): the gun turns its underside
+    towards the eye and comes up, and stays so until the last shell is in (it dipped and rolled the other
+    way with every shell; with the nearer hold the port and the hand would have been under the screen). The
+    hand goes down for a shell empty, comes up with it (`SHELL_IN_HAND`) and pushes it up and forward into
+    the port (`SHELL_PUSH`, `SHELL_PUSH_TO`); it stays off the pump between two shells. While the shells go
+    in the view is not at the eye even with aim held (the server's aim is not touched: presentation);
+  - the model for it: the receiver's back closes in a dome inside the stock's wrist (aimed, the stock is
+    not drawn: the eye saw a flat cut); a sliding safety on the slope behind the receiver's top, under the
+    eye aimed (the cross button behind the trigger is gone); `build()` also returns `"bead"`.
+- Sprinting, tactical sprinting and against a wall follow the hip pose (looked at with the tool): sprinting
+  and tactical sprinting as the rifle's, larger than before; against a wall the gun is under the screen as
+  the rifle is (it stood across the upper right before, butt up).
+- Tools: `tools/hold_shot.gd` (new: a weapon at candidate holds in the game's framing, with where its
+  points fall, the left hand's reach and its footprint above the weapon bar's band; `ads_<name>:e,h` a pump
+  gun's aimed view); `tools/scope_shot.gd` with a fourth part `more`: also sprinting, three moments of a
+  reload (before any shot), the shot and the pump's stroke; `tools/reload_preview.gd` takes `game` (the
+  game's framing).
+- Files: `scenes/range/viewmodel.gd`, `scenes/range/shotgun_model.gd`, `tools/hold_shot.gd` (new),
+  `tools/scope_shot.gd`, `tools/reload_preview.gd`, `tests/unit/test_shotgun_model.gd` (1 new test: the
+  bead on the line of sight aimed, the eye's place, the kick's margin to the near plane aimed and at the
+  hip, the butt behind the eye, the pump's distance).
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): in the game on Riyadh's street, the same spot before and after: at the hip, aimed, a shell
+  going in; sent to the owner.
+- Honest state:
+  - **the right hand is no longer seen at the hip** (it showed at the screen's bottom before): the grip is
+    about 10 cm ahead of the eye and 21 cm under it, much as the rifle's is. The same gap as the rifle's
+    (next);
+  - at the hip the gun is a long dark shape: its left side and top are plain (as a pump gun's are);
+  - aimed, the receiver takes the middle of the screen's lower half (12 % of a 16:9 screen's width);
+  - loading, the left forearm lies across the lower left of the screen;
+  - **found, not mended:** under this workspace's software OpenGL the muzzle's smoke is a black ball at
+    the muzzle after every shot and hangs there for seconds: what the note in `Viewmodel` says of the
+    owner's phone (where the smoke is turned off for it; "why is not known"). It shows here, so its cause
+    can be looked for here.
+- Evidence: unit `353 tests, 0 failed assertions` (352 and the new one); killcam `10`, fire mode `11`,
+  match `36`, movement `62`, bots `37`, net `103` checks, all `0 failed`.
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the machine pistol with neither hand in view, the pistol small and low, the rifle's (and now the
+  shotgun's) right hand at the hip; the muzzle smoke's black ball; then a soldier's hands on the shotgun and
+  the weapons carried on the body; then the walk and the run.

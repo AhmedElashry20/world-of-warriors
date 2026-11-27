@@ -1,7 +1,8 @@
 extends SceneTree
 ## The first-person reload, step by step (ReloadAnim through the real Viewmodel.update_pose): a
 ## strip of frames through a tactical reload and one through an empty one.
-##   godot --path . --resolution 960x540 --script res://tools/reload_preview.gd -- <out_dir> [pistol|shotgun]
+##   godot --path . --resolution 960x540 --script res://tools/reload_preview.gd -- <out_dir> [pistol|shotgun] [game]
+## `game`: framed as the game frames the weapon in the hands (else a wider view of it).
 ## A shotgun loads a shell at a time: its strips are one shell's cycle (reload_time).
 ## Writes reload_tactical_<i>.png and reload_empty_<i>.png (i = 0..STEPS-1).
 
@@ -36,12 +37,23 @@ func _run() -> void:
 	cam.near = 0.03
 	world.add_child(cam)
 	cam.current = true
+	# `game`: framed as the game frames the weapon (its 90 degree view across, the weapon squeezed
+	# to its own 64 degree upright view, NetPlayer.viewmodel_squeeze), on this window's shape.
+	var holder: Node3D = cam
+	if OS.get_cmdline_user_args().has("game"):
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
+		cam.fov = 90
+		var screen := Vector2(root.size)
+		var k := (tan(deg_to_rad(cam.fov) * 0.5) / (screen.x / screen.y)) / tan(deg_to_rad(64.0) * 0.5)
+		holder = Node3D.new()
+		cam.add_child(holder)
+		holder.scale = Vector3(k, k, 1.0)
 	var player: Node = load("res://scenes/range/net_player.gd").new()
 	player.setup(91, BalanceConfig.new(), load("res://data/weapons/shotgun.tres" if shotgun else "res://data/weapons/rifle.tres"), false)
 	world.add_child(player)
 	player.global_position = Vector3(0, -50, 0)
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
-	cam.add_child(vm)
+	holder.add_child(vm)
 	await process_frame
 	if pistol:
 		player.loadout.slot = 1
