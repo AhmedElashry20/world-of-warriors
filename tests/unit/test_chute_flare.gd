@@ -40,3 +40,17 @@ func test_flare_legs() -> void:
 	var foot: Vector3 = SoldierModel.FLARE_RIGHT_FOOT
 	check(foot.z < 0.0 and foot.y > 0.05 and absf(foot.x) < 0.15, "the feet together, a little ahead and raised (knees bent)")
 	check(SoldierModel.FLARE_RIGHT_HAND.y < 1.2, "the steering lines pulled down to the hips")
+
+
+## Under the canopy before the flare the legs hang relaxed, side by side under the hips; the
+## flare takes them over nearer the ground; the free fall's box position wins while falling.
+func test_hanging_legs() -> void:
+	var hang := SoldierModel.legs_pose(0.0, 0.0, 1.0)
+	check(hang[1] == SoldierModel.HANG_RIGHT_FOOT and is_equal_approx(float(hang[0]), 1.0), "hanging: the relaxed legs")
+	var foot: Vector3 = SoldierModel.HANG_RIGHT_FOOT
+	check(absf(foot.x) < 0.15 and absf(foot.z) < 0.12 and foot.y < 0.12, "side by side under the hips, hanging low")
+	var landing := SoldierModel.legs_pose(0.0, 1.0, 1.0)
+	check(landing[1] == SoldierModel.FLARE_RIGHT_FOOT, "the full flare: the landing legs")
+	var half := SoldierModel.legs_pose(0.0, 0.5, 1.0)
+	check((half[1] as Vector3).is_equal_approx(SoldierModel.HANG_RIGHT_FOOT.lerp(SoldierModel.FLARE_RIGHT_FOOT, 0.5)), "half into the flare: between the two")
+	check(SoldierModel.legs_pose(1.0, 0.0, 0.0)[1] == SoldierModel.FALL_RIGHT_FOOT, "falling free: the box position")

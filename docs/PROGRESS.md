@@ -12290,3 +12290,13 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 401, 0 failed; city 510 checks, 0 failed.
 - Still wrong: the facade texture repeats; the plaster in shade still reads brown more than beige.
 - Next: the legs' walking stride higher up under the canopy.
+
+### 2026-11-27 12:43 Riyadh: the legs hang in the harness under the canopy
+
+- `scenes/range/soldier_model.gd`: `HANG_RIGHT_FOOT/KNEE_POLE`, `_hang_seen`, `legs_pose(fall, flare, hang)`.
+- `tests/unit/test_chute_flare.gd`: `test_hanging_legs`.
+- Measured (soldier_preview drop=chute flare=0): knee 37 -> 30 deg, feet 0.48 -> 0.22 m apart,
+  both feet 0.06 m ahead of the hips (were 0.16 ahead and 0.31 behind).
+- Unit 402, 0 failed; movement 62, net 103, match 36: 0 failed.
+- Still wrong: no roll on a fast landing; no steering pulls on the lines.
+- Next: the facade texture's repeat.

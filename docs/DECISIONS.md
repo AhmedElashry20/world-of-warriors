@@ -1043,3 +1043,13 @@ band multiplied the plaster by `grime_color` 0.62, 0.5, 0.38 (and a contact shad
 last half metre), soot rather than the sandy dust a desert town's walls carry. Now 0.82, 0.72, 0.58
 and 0.2: the foot reads 58 against 66 (0.87), still a dusty band, no longer a stripe. Same draw
 calls, frame rate unchanged.
+
+## 2026-11-27: hanging in the harness under the canopy
+
+Higher up under the canopy the legs kept the tactical stance's stride (knee 37 deg, feet 0.48 m
+apart, one 0.31 m behind the other), as if walking on the air. Now, while the hands are on the
+canopy's lines (`_on_lines`, from the replicated chute state), the legs' own reach hangs them side
+by side under the hips with the knees a little bent (`HANG_RIGHT_FOOT`, `HANG_RIGHT_KNEE_POLE`):
+knee 30 deg, feet 0.22 m apart. It eases in as the canopy opens (0.4 s) and hands over to the
+flare's landing legs by the flare's amount (`legs_pose(fall, flare, hang)`). Still missing: no roll
+on a fast landing; the arms stay straight up on the lines (no steering pulls left and right).

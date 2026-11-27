@@ -210,15 +210,27 @@ const FLARE_RIGHT_FOOT := Vector3(0.09, 0.14, -0.16)
 const FLARE_RIGHT_KNEE_POLE := Vector3(0.1, 0.6, -1.0)
 
 
-## The legs' own reach for the free fall (`fall`) or the flare (`flare`), whichever is further on:
+## Hanging in the harness under the canopy, before the flare: the legs relaxed, side by side under
+## the hips, the knees a little bent (until Nov 27 they kept the tactical stance's stride, one
+## forward and one back, as if walking on the air: knee 37 deg, feet 0.48 m apart).
+const HANG_RIGHT_FOOT := Vector3(0.11, 0.07, -0.06)
+const HANG_RIGHT_KNEE_POLE := Vector3(0.12, 0.5, -1.0)
+
+
+## The legs' own reach: the free fall's box position (`fall`), or under the canopy hanging
+## (`hang`) and, nearer the ground, the flare's landing legs (`flare`), whichever is further on:
 ## [weight, right foot, right knee pole] (the left mirrored).
-static func legs_pose(fall_amount: float, flare_amount: float) -> Array:
-	if fall_amount >= flare_amount:
+static func legs_pose(fall_amount: float, flare_amount: float, hang := 0.0) -> Array:
+	if fall_amount >= maxf(flare_amount, hang):
 		return [fall_amount, FALL_RIGHT_FOOT, FALL_RIGHT_KNEE_POLE]
-	return [flare_amount, FLARE_RIGHT_FOOT, FLARE_RIGHT_KNEE_POLE]
+	if hang <= 0.0:
+		return [flare_amount, FLARE_RIGHT_FOOT, FLARE_RIGHT_KNEE_POLE]
+	return [maxf(hang, flare_amount), HANG_RIGHT_FOOT.lerp(FLARE_RIGHT_FOOT, flare_amount), HANG_RIGHT_KNEE_POLE.lerp(FLARE_RIGHT_KNEE_POLE, flare_amount)]
 var _fall_ik: TwoBoneIK3D
 var _fall_feet: Array[Marker3D] = []
 var _fall_knees: Array[Marker3D] = []
+## Hanging in the harness, eased (HANG_*).
+var _hang_seen := 0.0
 var _right_pole: Marker3D
 var _left_pole: Marker3D
 var _right_pole_rest := Vector3.ZERO
@@ -1367,7 +1379,9 @@ func _fall_pose() -> void:
 	if _right_pole:
 		_right_pole.position = _right_pole_rest.lerp(FALL_RIGHT_ELBOW_POLE, fall)
 		_left_pole.position = _left_pole_rest.lerp(mirrored(FALL_RIGHT_ELBOW_POLE), fall)
-	var legs := legs_pose(fall, flare)
+	# Hanging in the harness while on the canopy's lines (eased in as it opens, out on the ground).
+	_hang_seen = move_toward(_hang_seen, 1.0 if _on_lines and _empty_handed else 0.0, get_process_delta_time() * 2.5)
+	var legs := legs_pose(fall, flare, ease(_hang_seen, -1.6))
 	if _fall_ik == null:
 		if float(legs[0]) <= 0.0:
 			return
