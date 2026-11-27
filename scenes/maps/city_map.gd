@@ -3152,14 +3152,41 @@ const SHUT_SHARE := 40
 const SHUTTERS := [["res://assets/models/rollershutter_window_01/rollershutter_window_01_lite.res", Vector2(2.1, 1.85)],
 	["res://assets/models/rollershutter_door/rollershutter_door_lite.res", Vector2(1.08, 2.4)]]
 var shop_shutters_down := 0
+## The town that remembers (DistrictMemory): every shop bay a shutter can come down over,
+## [model, its place, its quarter, its number 0-99]; how many in a hundred are shut by the
+## quarter's mood (all where it has turned hostile, few where it is at peace).
+var shutter_bays: Array = []
+var _shutter_mm: Array[MultiMesh] = [null, null]
+const SHUT_BY_MOOD := {"hostile": 100, "wary": 70, "calm": SHUT_SHARE, "friendly": 12}
+
+
+## Brings shutters down or up over the shops by each quarter's mood (`mood_of`: Callable(quarter:
+## Vector2i) -> String; none: every quarter calm). The shut ones are the multimeshes' first
+## instances, the rest not drawn. Returns how many are down.
+func set_shutters(mood_of := Callable()) -> int:
+	var lists: Array = [[], []]
+	for b: Array in shutter_bays:
+		var mood: String = mood_of.call(b[2]) if mood_of.is_valid() else "calm"
+		if int(b[3]) < int(SHUT_BY_MOOD.get(mood, SHUT_SHARE)):
+			(lists[b[0]] as Array).append(b[1])
+	shop_shutters_down = (lists[0] as Array).size() + (lists[1] as Array).size()
+	for m in _shutter_mm.size():
+		var mm := _shutter_mm[m]
+		if mm == null:
+			continue
+		var list: Array = lists[m]
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		mm.visible_instance_count = list.size()
+	return shop_shutters_down
 
 
 func _shopfront_signs(by_sign: Dictionary) -> void:
 	shop_signs_hung = 0
 	shop_shutters_down = 0
+	shutter_bays.clear()
 	if String(data.get("style", "")) != "gulf_modern":
 		return
-	var shut: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
 	var area := Rect2(_play_centre - play_half(), play_half() * 2.0)
 	for b: Dictionary in data["buildings"]:
 		var kind := String(b["kind"])
@@ -3200,13 +3227,11 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 					continue
 				var at2 := a + dir * t
 				var shut_h := posmod(hash(Vector2i(roundi(at2.x * 7.0), roundi(at2.y * 7.0))), 100)
-				if shut_h < SHUT_SHARE:
-					var model := shut_h % 2
-					var size: Vector2 = SHUTTERS[model][1]
-					# Its slats a little in front of the glass, its box over the top of the bay.
-					var sb := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3((edge / bays - 0.35) / size.x, (glass_top - 0.12) / size.y, 1.0))
-					(shut[model] as Array[Transform3D]).append(Transform3D(sb, Vector3(at2.x + out.x * 0.06, 0.12, at2.y + out.y * 0.06)))
-					shop_shutters_down += 1
+				var model := shut_h % 2
+				var size: Vector2 = SHUTTERS[model][1]
+				# Its slats a little in front of the glass, its box over the top of the bay.
+				var sb := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3((edge / bays - 0.35) / size.x, (glass_top - 0.12) / size.y, 1.0))
+				shutter_bays.append([model, Transform3D(sb, Vector3(at2.x + out.x * 0.06, 0.12, at2.y + out.y * 0.06)), DistrictMemory.cell_of(Vector3(at2.x, 0.0, at2.y)), shut_h])
 				var hh := posmod(hash(Vector2i(roundi(at2.x * 5.0), roundi(at2.y * 5.0))), 1000)
 				if hh % 2 != 0:
 					continue
@@ -3219,12 +3244,22 @@ func _shopfront_signs(by_sign: Dictionary) -> void:
 				var basis := Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(width, height, 1.0))
 				by_sign.get_or_add(pick, []).append(Transform3D(basis, at))
 				shop_signs_hung += 1
-	if server_only:
-		return
-	for model in SHUTTERS.size():
-		var path: String = SHUTTERS[model][0]
-		if not (shut[model] as Array).is_empty() and ResourceLoader.exists(path):
-			_instances(load(path), shut[model], 160.0, true)
+	if not server_only:
+		# One multimesh a model over every bay it could cover; set_shutters says which are down.
+		for model in SHUTTERS.size():
+			var path: String = SHUTTERS[model][0]
+			var n := shutter_bays.filter(func(b: Array) -> bool: return b[0] == model).size()
+			if n == 0 or not ResourceLoader.exists(path):
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = load(path)
+			mm.instance_count = n
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			add_child(mi)
+			_shutter_mm[model] = mm
+	set_shutters()
 
 
 ## Balconies by style: one window in N has one.

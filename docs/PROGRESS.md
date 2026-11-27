@@ -12586,3 +12586,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: the night sky's photographed stars do not turn round the pole through the night;
   no compass can be found or bought yet; no star constellations to point to the pole star.
 - Next: whatever is most wrong in the latest pictures, or deepen an idea.
+
+### 2026-11-27 21:26 Olaya: the shops' shutters follow the quarter's mood
+
+- `scenes/maps/city_map.gd` (shutter_bays, SHUT_BY_MOOD, set_shutters), `scenes/range/range.gd`
+  (_show_districts), `tools/shutter_shot.gd` (--wow-shutter-shots), `tests/unit/test_scanned_props.gd`
+  (hostile: all shut; friendly: fewer; one quarter hostile: only its shops).
+- Tests: unit 441; net 137; match 36; city 510: 0 failed.
+- Picture (Olaya, 14 m from the shops nearest the middle, the same view): calm 95 shops shut in
+  the whole area; hostile quarter 124 (every shop in view shut, the map red); friendly 75 (green).
+- Still wrong: Riyadh's old Najdi quarter has no shops to shut; doors and stalls do not change yet.
+- Next: a compass to find in houses, the caravan's driver.

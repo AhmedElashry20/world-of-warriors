@@ -1210,6 +1210,7 @@ func _districts_load() -> void:
 		districts = m
 		if townsfolk:
 			townsfolk.standing_at = districts.standing_at
+		_show_districts()
 
 
 ## Written whole to a new file, then put in place of the old (never half a memory).
@@ -1232,6 +1233,7 @@ func _district_step(dt: float) -> void:
 		var ch: Array = districts.take_changes()
 		if not (ch[1] as PackedFloat32Array).is_empty():
 			_rpc_districts.rpc(ch[0], ch[1])
+			_show_districts()
 	if _districts_kept:
 		_district_save -= dt
 		if _district_save <= 0.0:
@@ -1242,6 +1244,14 @@ func _district_step(dt: float) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_districts(keys: PackedInt32Array, values: PackedFloat32Array) -> void:
 	districts.apply(keys, values)
+	_show_districts()
+
+
+## Where there is a screen: the shops' shutters down or up by each quarter's mood.
+func _show_districts() -> void:
+	if is_server_only() or not (map is CityMap):
+		return
+	(map as CityMap).set_shutters(func(q: Vector2i) -> String: return DistrictMemory.mood(float(districts.cells.get(q, DistrictMemory.START))))
 
 
 # --- The caravan (docs/IDEAS.md 5) ---------------------------------------------------------

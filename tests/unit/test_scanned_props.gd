@@ -55,14 +55,24 @@ func test_shops_shut_by_roller_shutters() -> void:
 		check(mat != null and mat.albedo_texture != null and not mat.albedo_texture.resource_path.contains("graffiti"), "with its clean texture")
 	var c := CityMap.new()
 	c.build("riyadh_olaya", false)
-	var drawn := 0
-	for n in c.get_children():
-		var mmi := n as MultiMeshInstance3D
-		if mmi and mmi.multimesh.mesh and mmi.multimesh.mesh.resource_path.contains("rollershutter"):
-			drawn += mmi.multimesh.instance_count
+	var drawn := func() -> int:
+		var n_drawn := 0
+		for n in c.get_children():
+			var mmi := n as MultiMeshInstance3D
+			if mmi and mmi.multimesh.mesh and mmi.multimesh.mesh.resource_path.contains("rollershutter"):
+				n_drawn += mmi.multimesh.visible_instance_count
+		return n_drawn
 	# (The instances' places are not kept headless: the dummy renderer gives them back empty.)
-	check(c.shop_shutters_down > 20 and drawn == c.shop_shutters_down,
-		"Olaya: %d shops shut, %d shutters drawn" % [c.shop_shutters_down, drawn])
+	var calm := c.shop_shutters_down
+	check(calm > 20 and drawn.call() == calm, "Olaya: %d shops shut, %d shutters drawn" % [calm, drawn.call()])
+	# The town that remembers: every shop shut in a hostile quarter, few in a friendly one.
+	var all_down := c.set_shutters(func(_q: Vector2i) -> String: return "hostile")
+	check(all_down == c.shutter_bays.size() and drawn.call() == all_down, "a hostile town: all %d shut" % all_down)
+	var few := c.set_shutters(func(_q: Vector2i) -> String: return "friendly")
+	check(few < calm * 0.5 and drawn.call() == few, "a friendly one: %d shut (calm %d)" % [few, calm])
+	var one_q: Vector2i = c.shutter_bays[0][2]
+	var mixed := c.set_shutters(func(q: Vector2i) -> String: return "hostile" if q == one_q else "calm")
+	check(mixed > calm and mixed < all_down, "one quarter hostile: its shops shut, the others as ever (%d)" % mixed)
 	if c._facade_task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(c._facade_task)
 		c._facade_task = -1

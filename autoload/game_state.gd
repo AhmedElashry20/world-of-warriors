@@ -330,6 +330,10 @@ func _ready() -> void:
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
 			add_child.call_deferred(look)
+		if cli.has("shutter-shots"):
+			var sh: Node = load("res://tools/shutter_shot.gd").new()
+			sh.name = "ShutterShot"
+			add_child.call_deferred(sh)
 		if cli.has("stars-shots"):
 			var ss: Node = load("res://tools/stars_shot.gd").new()
 			ss.name = "StarsShot"

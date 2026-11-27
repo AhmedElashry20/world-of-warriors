@@ -1337,3 +1337,12 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   light comes from, so its shadows agree. SkyNav also places any star and a full moon by the
   in-game hour (east at 18:00, south 65 degrees up at midnight, west at 06:00) for later.
 - A compass (item.compass, 0.15 kg, in the character's inventory) keeps the place and the band.
+
+## 2026-11-27: the town that remembers, on its shops
+
+- The shops' roller shutters (the modern Gulf cities: Olaya, Jeddah's Hamra, Abu Dhabi) now
+  follow their quarter's mood: of each hundred bays, all are shut where the quarter has turned
+  hostile, 70 where it is wary, 40 where it is calm (as before), 12 where it is friendly. Every bay
+  a shutter can cover is kept (CityMap.shutter_bays) and one multimesh a model holds them all, the
+  shut ones first (visible_instance_count): set_shutters rewrites them when the memory changes
+  (clients when told, the host when it sends).
