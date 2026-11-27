@@ -12650,3 +12650,11 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Tests: unit 442, 0 failed. Pictures: reload_before_after.jpg (in game, Riyadh, 5.0/5.5/6.0 s).
 - Seen with the bot: the hit marker, blood, recoil, smoke, cases all there. The blinded bot walks
   into the player during the clip (the tool's, not the game's: it is placed only before the course).
+
+### 2026-11-28 02:08 Riyadh: clouds and tufts (map look, pass 1)
+
+- `env/hazy_sky.gdshader` (cloud deck), `env/time_of_day.gd` (cloud_noise; noon_city "clouds"),
+  `scenes/maps/city_map.gd` (grass_colours), test `test_scanned_props.test_grass_colours_vary`.
+- Tests: unit 443, 0 failed. Pictures: sky_grass_before_after.jpg (look_shot back and street, High).
+- Movement: a third-person clip of the fixed course (movement_clip.mp4) sent to the owner for his
+  word on what is not natural; nothing broken seen in its frames here.

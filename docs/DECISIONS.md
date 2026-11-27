@@ -1403,3 +1403,14 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   up before the eye and filled half the screen through the whole reload (seen in the gun clip).
   Pitch 0.18 -> 0.3 so the magwell still comes up into sight on the phone's wide screen
   (tools/reload_strip.gd at 1280x562: the left hand and magazine in sight at 0.3-0.7).
+
+## 2026-11-28: Riyadh's look, first pass: clouds over the city noon, tufts of many colours
+
+- The cities' noon sky was one flat blue (the downloaded panoramas are pure skies; the sky library
+  is not reachable from this workspace to fetch a cloudy one). hazy_sky.gdshader now lays a cloud
+  deck over the panorama: a tiling noise (TimeOfDay.cloud_noise, FastNoiseLite, made once) on a
+  flat deck, `clouds` of the sky covered (noon_city 0.42; every other preset none), lit from the
+  sun's side, darker away from it, a bright rim towards the sun, thinning into the haze. No TIME:
+  the sky's light is worked out once.
+- Every grass tuft was the one yellow: CityMap.grass_colours gives each its own by where it is
+  (the same every run): straw of every shade, a fifth grey-green, some bleached, some dark.

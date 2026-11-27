@@ -5601,7 +5601,28 @@ func _grass_draw(xforms: Array[Transform3D]) -> void:
 	# chunks, a chunk showed or hid whole by its middle: tufts 120 m off were drawn, ones beside the
 	# player could be hidden).
 	var level := clampi(int(settings.graphics) if settings else 1, 0, 3)
-	_instances(tuft, xforms, GRASS_FAR[level], false, 0.35, [], GRASS_CELL)
+	_instances(tuft, xforms, GRASS_FAR[level], false, 0.35, grass_colours(xforms, hash(city)), GRASS_CELL)
+
+
+## Each tuft its own colour, by where it is (the same every run): most straw of every shade, a
+## fifth the grey-green of desert shrubs still alive, some bleached pale, some dark and dead. (The
+## owner, Nov 27, "the game is weak": every tuft was the one yellow, a field of copies.)
+static func grass_colours(xforms: Array[Transform3D], seed_: int) -> Array[Color]:
+	var out: Array[Color] = []
+	var rng := RandomNumberGenerator.new()
+	for xf in xforms:
+		rng.seed = hash(Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))) ^ seed_
+		var pick := rng.randf()
+		var shade := rng.randf_range(0.82, 1.12)
+		var c := Color(1.0, 1.0, 1.0)
+		if pick < 0.2:
+			c = Color(0.8, 0.94, 0.8)
+		elif pick < 0.34:
+			c = Color(1.18, 1.12, 1.02)
+		elif pick < 0.44:
+			c = Color(0.78, 0.66, 0.56)
+		out.append(Color(c.r * shade, c.g * shade, c.b * shade))
+	return out
 
 
 ## The name of the place at `p`, as the phone shooters name it under the minimap: a named

@@ -37,7 +37,7 @@ const PRESETS := {
 		"hdri": "res://assets/hdri/qwantani_noon_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.225),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
 		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.4, "shade": 2.5, "shade_sky": 0.75,
-		"sky_saturation": 0.95, "sky_haze": 0.25,
+		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42,
 	},
 	"sunset": {
 		"hdri": "res://assets/hdri/industrial_sunset_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.475),
@@ -160,6 +160,27 @@ static func set_bounce(preset: String, sun: DirectionalLight3D, bounce: Directio
 	bounce.light_specular = 0.0
 
 
+## The clouds' tiling noise (hazy_sky.gdshader): made once, kept.
+static var _cloud_noise: NoiseTexture2D
+
+
+static func cloud_noise() -> NoiseTexture2D:
+	if _cloud_noise == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = 0.012
+		n.fractal_type = FastNoiseLite.FRACTAL_FBM
+		n.fractal_octaves = 5
+		n.seed = 11
+		_cloud_noise = NoiseTexture2D.new()
+		_cloud_noise.width = 256
+		_cloud_noise.height = 256
+		_cloud_noise.seamless = true
+		_cloud_noise.generate_mipmaps = true
+		_cloud_noise.noise = n
+	return _cloud_noise
+
+
 ## A copy of the main environment with this preset's sky and light applied to it and to `sun`.
 static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
@@ -174,6 +195,9 @@ static func environment(preset: String, sun: DirectionalLight3D) -> Environment:
 	sky_mat.set_shader_parameter("saturation", p.get("sky_saturation", 1.0))
 	sky_mat.set_shader_parameter("haze_amount", p.get("sky_haze", 0.0))
 	sky_mat.set_shader_parameter("haze_color", p["fog"])
+	if float(p.get("clouds", 0.0)) > 0.0:
+		sky_mat.set_shader_parameter("cloud_noise", cloud_noise())
+		sky_mat.set_shader_parameter("cloud_amount", p["clouds"])
 	env.sky.sky_material = sky_mat
 	env.ambient_light_energy = p["ambient"]
 	# Night: the sky panorama is near black, so ambient light from it left shaded walls black (the

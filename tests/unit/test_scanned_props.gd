@@ -90,3 +90,22 @@ func test_crate_and_bin() -> void:
 	check(crate != null and crate.get_aabb().size.x < 0.6, "the crate (%s)" % [crate.get_aabb() if crate else AABB()])
 	var names: Array = CityMap.CLUTTER.map(func(e: Array) -> String: return e[0])
 	check("plastic_crate_02" in names and "metal_trash_can" in names, "both in the clutter by the walls")
+
+
+## The grass tufts' colours (CityMap.grass_colours): one per tuft, the same for the same place, and
+## not all alike (some green, some pale, some dark beside the straw).
+func test_grass_colours_vary() -> void:
+	var xforms: Array[Transform3D] = []
+	for i in 400:
+		xforms.append(Transform3D(Basis.IDENTITY, Vector3(i * 1.37, 0.0, i * 0.71)))
+	var a := CityMap.grass_colours(xforms, 5)
+	var b := CityMap.grass_colours(xforms, 5)
+	check(a.size() == 400, "one colour a tuft (%d)" % a.size())
+	check(a == b, "the same place, the same colour every time")
+	var green := 0
+	var dark := 0
+	for c in a:
+		green += 1 if c.g > c.r * 1.1 else 0
+		dark += 1 if c.r < 0.8 and c.b < 0.7 else 0
+	check(green > 40 and green < 140, "about a fifth grey-green (%d of 400)" % green)
+	check(dark > 10, "some dark, dead ones (%d)" % dark)
