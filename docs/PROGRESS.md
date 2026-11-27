@@ -12560,3 +12560,13 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   you did; its people flee, its doors shut"), red on the minimap; the whole map: red here, green
   next door.
 - The owner, 20:33: "the camels in the picture are not natural": next.
+
+### 2026-11-27 20:55 Riyadh: more natural camels
+
+- The owner, 20:33: "the camels in the picture are not natural". New `scenes/range/loft.gd`;
+  `scenes/range/camel_model.gd` rebuilt from lofted shapes; `tools/camel_preview.gd` (side,
+  three-quarters, mid-stride).
+- Unit 438, net 137: 0 failed. Picture: the same street before/after, close up and whole, and the
+  camel alone from three sides.
+- Still: a real rigged and animated dromedary (bought or free with a login) would be truly
+  natural; textures (coat, wrinkles) are flat colour for now.

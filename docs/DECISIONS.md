@@ -1312,3 +1312,14 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   calm (or calm again) the HUD says so with the place's name; the minimap colours hostile and
   wary quarters red and friendly ones green.
 - Not yet: shutters and shut doors, a busier market in friendly quarters, a memory per player.
+
+## 2026-11-27: the camels made more natural (the owner: "the camels in the picture are not natural")
+
+- No free, licensed, rigged and animated dromedary was found (the free ones are static and need a
+  Sketchfab login; the rigged, animated ones are paid, 8-50 USD: the owner's decision). Until then
+  the camel is built from smooth lofted shapes (Loft: runs of elliptical cross-sections, smooth
+  normals, closed ends) instead of balls and rods: a barrel body with a deep chest, one hump, the
+  neck dropping forward and curving up to the head, a muzzle, ears and eyes, legs thin below the
+  knee and broad at the thigh, soft pads; a blanket draped over the hump, a low wooden frame, a
+  soft sack either side; a deeper tan coat (the pale one read white in the noon sun); gentler
+  knees (0.42 rad) and swing (0.26), the head nodding with the step.
