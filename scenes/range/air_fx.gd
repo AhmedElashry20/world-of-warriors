@@ -67,6 +67,7 @@ func _emitter(amount: int, life: float, box: Vector3, size: Vector2, color: Colo
 	p.gravity = Vector3.ZERO
 	p.spread = 25.0
 	# The size is in the quad: particle scale does not reach billboards in this renderer.
+	# (It does where the material keeps it, billboard_keep_scale: docs/DECISIONS.md, Nov 27.)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.2
 	var quad := QuadMesh.new()

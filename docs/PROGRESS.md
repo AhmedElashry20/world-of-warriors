@@ -11753,3 +11753,63 @@ The owner's "where they are placed" (the weapons, Nov 27), the pistols' turn. Me
 - Next: the muzzle smoke's black ball (its cause; then the smoke back on phones if proved); the right hand
   at the hip with the rifle and the shotgun; then a soldier's hands on the shotgun and the weapons carried
   on the body; then the walk and the run.
+
+## 2026-11-27 — The black ball at the muzzle after every shot: its cause found and mended (pictured here with software OpenGL)
+
+Found while picturing the holds (the two entries before): under this workspace's software OpenGL a black
+ball stood at the muzzle after every shot and hung there for a second or two; with the pistol's new hold it
+covered the middle of the screen. The note in `Viewmodel` told the same of the owner's phone ("why is not
+known"), where the smoke had been replaced by plain puffs for it.
+- **By elimination** (`tools/smoke_game_shot.gd`, new: one shot in the game, three moments after it, the
+  smoke made a different way each run): black as made, **black unshaded**, black out of the fog, black off
+  the weapon's layer. With blending off the picture showed what it was: the smoke's own quads grey as they
+  should be, and **one black quad of the quad's full size standing at the muzzle**.
+- **Reproduced in a plain scene** (`tools/smoke_shot.gd`, new: the smoke alone before a light wall): a steady
+  emitter shows the black disc for its first 1.6 s and then no more; one made for 0.18 s (as after a shot)
+  shows it for as long as it is drawn. **With `billboard_keep_scale` on its material the disc is gone.**
+- **The cause** (docs/DECISIONS.md, the same date): the material dropped a particle's size; the particles
+  not born yet have no size and the default colour, opaque black, and were drawn at the quad's size where
+  the emitter stood. A shot's smoke bears 3 of 28: the other 25 were the ball. Not a driver's fault: the
+  same on every machine.
+- **Mended** (`Viewmodel.muzzle_smoke`, now a static function): the smoke's material keeps a particle's
+  size. Its sizes now reach the picture, so it is re-tuned as what it was meant to be, a wisp: 40
+  particles (4 or 5 a shot), each 2 to 4 cm at the muzzle swelling to 15 to 29 cm as it thins (its growth
+  curve was clamped at 1 as well: `max_value` raised), a little denser at its thickest (0.42).
+- **A phone's plain puffs** (`Viewmodel._muzzle_puff`, what a phone draws instead of these particles):
+  the same loss, the other way. Each puff is sized 5 to 22 cm on its node and was drawn at its quad's full
+  metre: a faint grey veil over the middle of the screen after every shot (measured here with
+  `--wow-puffs`: the middle 500 px of the picture 5 levels greyer 0.12 s after a shot). Their material
+  keeps their size now (`Viewmodel.puff_material`); their thickness 0.2 to 0.32, as a small puff.
+- **Found on the way, not mended yet: the smoke grenade's cloud** (`SmokeCloud`) loses its puffs' size the
+  same way: 34 puffs meant 3 to 6 m across are drawn 1 m across, a scatter of discs one sees through.
+  Pictured beside itself with the size kept: a wall of smoke 6 m wide, a man-high post hidden behind it.
+  It is the next step, with its cost counted.
+- The notes that named the symptom (`Viewmodel`, `RangeFx._make_burst`, `AirFx._emitter`, the airdrop's
+  smoke in `range.gd`) now name the cause. Their code is not changed: each one's look changes when its
+  sizes are kept and wants its own pictures (listed in docs/DECISIONS.md).
+- Files: `scenes/range/viewmodel.gd`, `autoload/game_state.gd` (`--wow-smoke-shots`), `tools/smoke_shot.gd`
+  and `tools/smoke_game_shot.gd` (new), `tests/unit/test_muzzle_smoke.gd` (new, 3 tests: the material
+  keeps the size, a shot's smoke is a few of the particles, a puff's size at birth and at its end, clear
+  at both ends; a phone's puff keeps its size); comments in `scenes/range/range_fx.gd`, `air_fx.gd`,
+  `range.gd`; `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the pistol and the rifle 0.45 s after a shot in the game, before and after; sent to the owner.
+- Honest state:
+  - the smoke after one shot is faint (a grey haze ahead of the muzzle for under a second, against sunlit
+    sand barely seen): as a wisp is; it was not seen in a long burst here, where it gathers;
+  - **whether the owner's Mac showed the ball is not known here** (the cause says it must have, after any
+    single shot; the note only told of the phone);
+  - a phone still draws its puffs, not these particles (docs/DECISIONS.md). **What changes on the
+    owner's phone:** the grey veil after each shot is gone, and the puff that stays is small and thin (on
+    sunlit sand it is not seen here). Pictured here with the puffs turned on, not on a phone;
+  - the other emitters still lose their sizes and still show their unborn particles where they are not
+    preprocessed or reused (a blast's first frame, as its note says).
+- Evidence: unit `358 tests, 0 failed assertions` (355 and the 3 new); killcam `10`, fire mode `11`,
+  movement `62`, bots `37`, net `103` (twice) checks, all `0 failed`; match `36 checks, 0 failed` in 4 runs
+  of 5 (in the first, "voice to everyone reaches the other team" failed once: a voice packet over the
+  socket inside its 2 s, nothing of this change). (Movement, bots and net were run before the puffs'
+  material was given its own function; unit, killcam, fire mode and match after it.)
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the smoke grenade's cloud with its size kept (and its cost); then the blasts and the other
+  emitters, one at a time with pictures; the right hand at the hip with the rifle and the shotgun; then a
+  soldier's hands on the shotgun and the weapons carried on the body; then the walk and the run.

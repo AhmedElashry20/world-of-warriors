@@ -1098,9 +1098,11 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 	_smoke_t -= dt
 	if _smoke:
 		_smoke.global_position = _root.global_transform * (_muzzle + Vector3(0, 0, -0.03))
-		# (Not on a phone: there the smoke comes out as a black ball at the muzzle after every shot,
-		# over the lower half of the sight's picture when aimed. Unlit, it is black still: why is
-		# not known. Seen gone with it off, on the owner's phone.)
+		# (Not on a phone: there the smoke came out as a black ball at the muzzle after every shot,
+		# over the lower half of the sight's picture when aimed; unlit, it was black still; seen gone
+		# with it off, on the owner's phone. The cause was found on Nov 27 and is mended in
+		# muzzle_smoke: unborn particles drawn at full size. A phone keeps its puffs, _muzzle_puff,
+		# until the particles are seen right on one.)
 		_smoke.emitting = _smoke_t > 0.0 and not OS.has_feature("mobile")
 	_step_puffs(dt)
 	if _flash.visible != _lit_on:
@@ -1868,7 +1870,7 @@ func _build_flash() -> void:
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		f.layers |= VIEWMODEL_LAYER
 		_flash.add_child(f)
-	_smoke = _muzzle_smoke()
+	_smoke = muzzle_smoke()
 	add_child(_smoke)
 
 
@@ -1882,13 +1884,14 @@ var _smoke_t := 0.0
 
 
 ## Phones: the muzzle's smoke as a few plain puffs, each a quad with its own material whose
-## colour and fade are set on the material (the particles' own colours are what came out black
-## there, by every sign: unlit and off the weapon's layer they were black still). One puff a shot,
-## PUFFS at most in the air: it drifts on and up from the muzzle, grows and fades over PUFF_LIFE.
-## `--wow-puffs` tries them on any machine.
+## colour and fade are set on the material (made when the particles came out as a black ball there:
+## unlit and off the weapon's layer they were black still. What was black was the particles not
+## born yet, drawn at full size: see muzzle_smoke). One puff a shot, PUFFS at most in the air: it
+## drifts on and up from the muzzle, grows and fades over PUFF_LIFE. `--wow-puffs` tries them on
+## any machine.
 const PUFFS := 4
 const PUFF_LIFE := 0.9
-const PUFF_ALPHA := 0.2
+const PUFF_ALPHA := 0.32
 var _puffs: Array = []
 var _puff_next := 0
 
@@ -1906,6 +1909,21 @@ static func puff_look(age: float) -> Vector2:
 	return Vector2(lerpf(0.05, 0.22, sqrt(k)), (1.0 - k) * (1.0 - k) * smoothstep(0.0, 0.08, k))
 
 
+## A puff's own material (its colour and fade are set on it as it ages). Its size is set on its
+## node as it swells, and reaches the picture only because the material keeps it: until Nov 27
+## every puff was drawn at the quad's full metre, a faint grey veil over the middle of the screen
+## after each shot (PUFF_ALPHA was 0.2 then, set for that veil).
+static func puff_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = WarDressing._soft_texture()
+	mat.albedo_color = Color(0.72, 0.71, 0.69, 0.0)
+	return mat
+
+
 func _muzzle_puff() -> void:
 	if not _puffs_on() or not is_inside_tree():
 		return
@@ -1914,12 +1932,7 @@ func _muzzle_puff() -> void:
 			var m := MeshInstance3D.new()
 			var q := QuadMesh.new()
 			q.size = Vector2.ONE
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			mat.albedo_texture = WarDressing._soft_texture()
-			mat.albedo_color = Color(0.72, 0.71, 0.69, 0.0)
+			var mat := puff_material()
 			q.material = mat
 			m.mesh = q
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1972,10 +1985,10 @@ static func _flame_texture() -> Texture2D:
 
 
 ## Grey smoke at the muzzle, left behind in the air as the weapon moves, rising and spreading.
-func _muzzle_smoke() -> CPUParticles3D:
+static func muzzle_smoke() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
-	p.amount = 28
+	p.amount = 40
 	p.lifetime = 1.6
 	p.local_coords = false
 	p.direction = Vector3(0.0, 0.3, -1.0)
@@ -1985,19 +1998,33 @@ func _muzzle_smoke() -> CPUParticles3D:
 	p.gravity = Vector3(0.0, 0.18, 0.0)
 	p.damping_min = 0.6
 	p.damping_max = 1.0
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.2
+	# A wisp: each puff a few centimetres at the muzzle, swelling to a hand or two across as it
+	# thins (its size reaches the picture since Nov 27: before, every puff was the quad's 9 cm
+	# from birth to end).
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.3
 	var grow := Curve.new()
-	grow.add_point(Vector2(0.0, 0.25))
-	grow.add_point(Vector2(1.0, 1.6))
+	# (A curve holds values up to its max_value, 1 unless raised: the 1.6 set here before was 1.)
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0.0, 0.3))
+	grow.add_point(Vector2(0.35, 1.1))
+	grow.add_point(Vector2(1.0, 2.2))
 	p.scale_amount_curve = grow
 	var g := Gradient.new()
-	g.set_color(0, Color(0.75, 0.74, 0.72, 0.0))
-	g.add_point(0.1, Color(0.7, 0.69, 0.67, 0.28))
+	g.set_color(0, Color(0.7, 0.69, 0.67, 0.0))
+	g.add_point(0.08, Color(0.64, 0.63, 0.61, 0.42))
+	g.add_point(0.45, Color(0.7, 0.69, 0.67, 0.22))
 	g.set_color(g.get_point_count() - 1, Color(0.8, 0.79, 0.77, 0.0))
 	p.color_ramp = g
-	p.mesh = WarDressing._quad(0.09, WarDressing._soft_texture(), false)
-	(p.mesh.material as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	p.mesh = WarDressing._quad(0.1, WarDressing._soft_texture(), false)
+	var mat := p.mesh.material as StandardMaterial3D
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	# A particle's size must reach its billboard (it is lost unless the material keeps it). Lost,
+	# every particle was drawn at the quad's size, and so were the ones not born yet: they have no
+	# size and the default colour, opaque black, and stood at the emitter as a black ball. After a
+	# shot's 0.18 s of smoke most of them are unborn: the black ball at the muzzle after every
+	# shot, lit or not, on the weapon's layer or off it (found Nov 27, tools/smoke_shot.gd).
+	mat.billboard_keep_scale = true
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.layers |= VIEWMODEL_LAYER
 	return p

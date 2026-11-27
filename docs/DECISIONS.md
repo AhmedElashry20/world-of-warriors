@@ -728,3 +728,39 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   soldier in view.
 - When a licensed model is given, `ShotgunModel.build` is the one place to change (it returns the muzzle, the
   sight, the grip, the pump, the shell and the stock that the hands, the soldiers and the ground take).
+
+## 2026-11-27 — A particle's billboard keeps its size; why particles stood as black discs
+
+- **Found** (`tools/smoke_shot.gd`, the engine's own source and its documentation): a material that turns
+  its quad to the eye (`billboard_mode`) drops the size of what it draws unless it is told to keep it
+  (`billboard_keep_scale`): a node's scale as much as a particle's. With particles that has two effects,
+  on every machine and renderer, not one driver's:
+  - a particle's own size never reaches the picture (`scale_amount_*` and its curve do nothing: every
+    particle is the quad's size from birth to end);
+  - **the particles not born yet are drawn**: the emitter gives them no size and they have the engine's
+    default colour, opaque black, so with their size dropped they stand at the emitter's own place at the
+    quad's size, as a black disc. They are there through an emitter's first lifetime, until every one has
+    been born once, and after every short burst.
+- That is the black ball at the muzzle after every shot (the smoke is made for 0.18 s a shot: most of its
+  particles are unborn), "black still unlit and off the weapon's layer" as it was noted on the owner's
+  phone; the "black disc for a frame" of a blast drawn for the first time; the "particles not yet emitted
+  show as black discs" that the airdrop's smoke is preprocessed for; and the "particle scale does not reach
+  billboards in this renderer" of the air's dust.
+- **Also found:** a `Curve` holds values up to its `max_value`, 1 unless raised: the growth curves set to
+  1.6, 2.2 and 3.2 were 1 at their end.
+- **Decided:** a material that turns to the eye keeps its size (`billboard_keep_scale = true`), and a
+  growth curve raises its `max_value`. Done now for the muzzle's smoke (`Viewmodel.muzzle_smoke`),
+  re-tuned since its sizes now reach the picture, and for a phone's plain puffs
+  (`Viewmodel.puff_material`). **Not done yet** for the others, one at a time with pictures, because each
+  one's look was tuned with its sizes lost and changes when they are kept:
+  - **the smoke grenade's cloud** (`SmokeCloud`): its 34 puffs are sized 3 to 6 m on their nodes and are
+    drawn a metre across, a scatter of discs one sees through, not a cloud (pictured beside itself with
+    the size kept: a wall of smoke). Next, with its cost counted: 34 puffs of that size is a great deal
+    of screen to fill on a phone;
+  - the town's smoke column and fire (`WarDressing._quad`), the blasts and the hits' puffs (`RangeFx`),
+    the air's dust (`AirFx`), the airdrop's smoke (`range.gd`), the world's effects (`scenes/world/fx.gd`).
+- **Phones keep their puffs** (`Viewmodel._muzzle_puff`) for the muzzle's smoke, with their size kept now:
+  each was drawn a metre across, a faint grey veil over the middle of the screen after every shot (their
+  0.2 of thickness was set for that; 0.32 now, as a puff a hand or two across). The particles are mended
+  by their cause but have not been seen on a phone since: to be tried there before a phone goes back to
+  them (`--wow-puffs` is the other way round: puffs on any machine).

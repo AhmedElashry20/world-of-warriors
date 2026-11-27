@@ -529,6 +529,10 @@ func explosion(at: Vector3) -> void:
 ## `from` to `to`, thrown out at vmin..vmax m/s, `size` metres, `gravity` up (+) or down (-);
 ## `flat` > 0 keeps it near the ground (a ring rolling outwards). Built once and reused: a
 ## particle system drawn for the first time shows as a black disc for a frame on this renderer.
+## (Why, found Nov 27: its material does not keep a particle's size, so the particles not born
+## yet, of no size and opaque black, are drawn at the quad's size: docs/DECISIONS.md. The sizes
+## set below do not reach the picture either, for the same reason. Not changed here yet: with the
+## size kept, every layer's look changes and wants looking at.)
 func _make_burst(amount: int, life: float, from: Color, to: Color, vmin: float, vmax: float, size: float, gravity: float, additive: bool, flat: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
