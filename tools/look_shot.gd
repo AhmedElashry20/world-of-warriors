@@ -43,6 +43,10 @@ func _run() -> void:
 		f.yaw = yaw[0]
 		return f
 	var views: Array = VIEWS.get(r.map_name, []).duplicate()
+	# `probe`: also 16 m south of the house whose wall the street view sees through (Riyadh's
+	# building 269, its south wall), facing it.
+	if GameState.cli.get("look-shots", "").split(",").size() > 3 and r.map_name == "riyadh":
+		views.append(["w269", Vector3(-138.0, 0.1, -152.0), 180.0])
 	# Close up: 6 m in front of the second open house's door wall (windows, the door), facing it.
 	var city := r.map as CityMap
 	if city and city.entered.size() > 1:
@@ -109,6 +113,16 @@ func _run() -> void:
 		print("LOOK %s %s: %.1f fps, graphics tier %d, %d draw calls, %d k triangles, the middle of the view %s" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, _middle(img)])
+		# `probe`: on the street view, what the rays through a few pixels meet (the floating parapet).
+		if v[0] == "street" and GameState.cli.get("look-shots", "").split(",").size() > 3:
+			var cam := get_viewport().get_camera_3d()
+			var space := cam.get_world_3d().direct_space_state
+			for px: Vector2 in [Vector2(660, 240), Vector2(660, 262), Vector2(660, 285), Vector2(600, 285), Vector2(720, 285), Vector2(660, 330)]:
+				var from := cam.project_ray_origin(px)
+				var to := from + cam.project_ray_normal(px) * 400.0
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+				print("PICK %s: %s" % [px, ("%s at %s, %.1f m" % [str((hit["collider"] as Node).get_path()).right(60), (hit["position"] as Vector3).snapped(Vector3.ONE * 0.1), from.distance_to(hit["position"])]) if not hit.is_empty() else "nothing"])
+			print("PICK camera at %s yaw %.2f" % [cam.global_position.snapped(Vector3.ONE * 0.1), cam.global_rotation.y])
 		# `probe` (a fourth word): what lights the door view, and the same view lit otherwise.
 		if v[0] == "door" and GameState.cli.get("look-shots", "").split(",").size() > 3:
 			var sun: DirectionalLight3D = r._sun

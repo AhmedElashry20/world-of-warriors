@@ -519,3 +519,21 @@ func test_flat_roofed_mosques() -> void:
 		c.free()
 	check(over_middle["najdi"] == 0 and over_middle["hijazi"] == 0 and over_middle["cairene"] > 0,
 		"nothing over the middle of a Najdi or Hijazi mosque's roof, a dome over Cairo's (%s)" % str(over_middle))
+
+
+## An open house's walls face out, as every other building's do (CityMap.open_wall, wound as
+## _extrude's): from the street its walls are seen, from inside its inside faces. (Until Nov 27 they
+## faced in: the street saw through the upper floors to floating parapets and windows.)
+func test_open_house_walls_face_out() -> void:
+	var sq := PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(4, 4), Vector2(0, 4)])
+	if Geometry2D.is_polygon_clockwise(sq):
+		sq.reverse()
+	var centre := Vector3(2, 0, 2)
+	for i in sq.size():
+		var p := sq[i]
+		var q := sq[(i + 1) % sq.size()]
+		var out := Vector3((p.x + q.x) * 0.5, 0, (p.y + q.y) * 0.5) - centre
+		var w := CityMap.open_wall(p, q, 0.0, 3.0)
+		check(CityMap.quad_seen(w[0], w[1], w[2], w[3]).dot(out) > 0.0, "wall %d seen from outside" % i)
+		var inner := CityMap.open_wall(q, p, 0.0, 3.0)
+		check(CityMap.quad_seen(inner[0], inner[1], inner[2], inner[3]).dot(out) < 0.0, "its inside face seen from inside")

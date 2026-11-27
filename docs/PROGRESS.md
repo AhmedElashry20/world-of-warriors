@@ -12392,3 +12392,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   failed; unit 410, 0 failed.
 - Still open: a longer record to be sure (the failures were 1 in 6 to 1 in 20 runs).
 - Next: a forward roll from a high fall, or the next most wrong thing in the pictures.
+
+### 2026-11-27 16:55 Riyadh: the open houses' walls drawn from outside
+
+- `scenes/maps/city_map.gd`: `open_wall()`; `_extrude_open`'s walls wound to face out, the inside
+  faces in. `tools/look_shot.gd`: the probe also picks what the street view's rays meet, and adds
+  a view of Riyadh's building 269.
+- `tests/unit/test_city.gd`: `test_open_house_walls_face_out`.
+- Measured: sky seen where the house's upper wall should be 0.31 -> 0.01 (street view and 16 m off).
+- Unit 411, city 510, bot 37, story 24: 0 failed. Net 103 and match 36 once more each: 0 failed.
+- Still to look at: inside an open house now (the inside faces are what is seen from in there).
+- Next: a picture from inside an open house; then a forward roll or the next most wrong thing.

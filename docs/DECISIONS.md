@@ -1156,3 +1156,15 @@ passed on two reruns: a third rare flake today, with the net suite's two.
 These are fixes to the tests' setup, not to the game: the game was right each time. Proved by runs
 in a row: net 4 of 4 and match 4 + 16 earlier of 20 with 0 failed; the failures were rare (about 1
 in 6 to 1 in 20), so a longer record is still wanted.
+
+## 2026-11-27: the open houses' walls face out
+
+Riyadh's street view showed a house's parapet, rain spouts and upper windows floating in the air
+with the sky under them (a third of the patch under the parapet sky-blue, in every picture taken
+today). A ray from the camera met solid wall there (`tools/look_shot.gd` probe: Riyadh building 269
+at 44 m): the walls were there, not drawn. `_extrude_open` (the houses one can walk into) wound
+its outer walls from p to q, the way `_extrude`'s faced inward until Oct 31 (its comment): from
+outside the street saw only the inside faces, up to the ceiling, lit as rooms, and above them
+nothing; from inside, the outer plaster. Its walls are now wound as `_extrude`'s
+(`CityMap.open_wall`), the inside faces the other way. Collision is two-sided and unchanged.
+After: the sky-blue share under the parapet 0.31 -> 0.01, in the street view and from 16 m.

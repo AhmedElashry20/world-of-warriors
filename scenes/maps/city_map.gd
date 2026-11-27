@@ -1612,6 +1612,16 @@ static func _longest_edge(poly: PackedVector2Array) -> int:
 	return best
 
 
+## The corners of an open house's wall piece from `p` to `q` (along the outline, as the map keeps
+## it) between heights `y0` and `y1`, wound to be seen from outside (_quad), as _extrude's are: from
+## q to p. (Wound from p to q until Nov 27, the open houses' outer walls faced in: from outside the
+## street saw their inside faces up to the ceiling, lit as rooms, and above that nothing but the
+## parapet, windows and rain spouts standing in the air, the wall's collision still there; from
+## inside, the outer walls' plaster. `open_wall(q, p, ...)` is the inside face.)
+static func open_wall(p: Vector2, q: Vector2, y0: float, y1: float) -> Array:
+	return [Vector3(q.x, y0, q.y), Vector3(p.x, y0, p.y), Vector3(p.x, y1, p.y), Vector3(q.x, y1, q.y)]
+
+
 ## An enterable house: the walls of _extrude with a doorway (1.2 x 2.3 m) in the middle of wall
 ## `door`, the same walls seen from inside (lit as an interior: vertex alpha 0) up to a solid
 ## ceiling at one storey (or the roof, if lower), the roof and parapet above.
@@ -1653,10 +1663,12 @@ func _extrude_open(st: SurfaceTool, faces: PackedVector3Array, poly: PackedVecto
 			var q: Vector2 = pc[1]
 			var y0: float = pc[2]
 			var y1: float = pc[3]
-			_quad(st, faces, Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y))
+			var outer := open_wall(p, q, y0, y1)
+			_quad(st, faces, outer[0], outer[1], outer[2], outer[3])
 			# The inside face, as far up as the ceiling (or the roof, with an upper floor).
 			if st and y0 < inner_top:
-				_quad(st, none, Vector3(q.x, y0, q.y), Vector3(p.x, y0, p.y), Vector3(p.x, inner_top, p.y), Vector3(q.x, inner_top, q.y), inside)
+				var inner := open_wall(q, p, y0, inner_top)
+				_quad(st, none, inner[0], inner[1], inner[2], inner[3], inside)
 	# Up to the roof from the upper floor, along the door's wall, when there is room beside the
 	# first stair (flat Arab roofs are lived on: a second flight and an opening in the roof).
 	# (Not in a tall house: one flight climbs at most ROOF_RISE.)
