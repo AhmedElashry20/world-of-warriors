@@ -40,6 +40,8 @@ signal uav_started(team: int)
 signal falcon_released(owner_id: int, team: int)
 ## Server: a falcon was shot down (who by).
 signal falcon_shot(id: int, by: int)
+## A haboob started (see start_haboob), or ended (`on` false).
+signal haboob_changed(on: bool)
 ## Team match: someone was killed (for the kill feed); what with is in last_kill_with.
 signal kill_feed(killer: int, victim: int, head: bool)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
@@ -607,6 +609,9 @@ func _ready() -> void:
 		add_child(AirFx.new())
 		_haze = HeatHaze.new()
 		add_child(_haze)
+		var dust := HaboobView.new()
+		dust.session = self
+		add_child(dust)
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)
@@ -815,6 +820,7 @@ func _start_server() -> void:
 		(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
+	_haboob_schedule()
 	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
@@ -1148,9 +1154,70 @@ func _falcon_step(dt: float) -> void:
 			brain.hear_report(best, FalconSim.REACH + FalconSim.SIGHT)
 
 
-## A clear line for the falcon's eye: no wall, no roof and no smoke between.
+## A clear line for the falcon's eye: no wall, no roof, no smoke and no haboob's dust between.
 func _falcon_clear(a: Vector3, b: Vector3) -> bool:
+	if haboob and maxf(haboob.density_at(a, haboob.t), haboob.density_at(b, haboob.t)) > 0.3:
+		return false
 	return not smoke_between(a, b) and _clear_way(a, b)
+
+
+# --- The haboob (docs/IDEAS.md 2) ---------------------------------------------------------
+
+## Server and clients: the haboob on its way or here (HaboobSim), or null.
+var haboob: HaboobSim
+## Server: the tick the match's haboob starts at (-1: none to come).
+var _haboob_due := -1
+## When in a match it comes (seconds after the server starts), at random: no one knows.
+const HABOOB_FROM := 180.0
+const HABOOB_TO := 420.0
+
+
+## Server: once a match, at a time no one knows (--wow-haboob=S: S seconds in; --wow-no-haboob:
+## none). Not in the tests' worlds (ui_enabled false) unless asked for.
+func _haboob_schedule() -> void:
+	if GameState.cli.has("no-haboob") or (not ui_enabled and not GameState.cli.has("haboob")):
+		return
+	var secs := float(GameState.cli.get("haboob", randf_range(HABOOB_FROM, HABOOB_TO)))
+	_haboob_due = _tick + int(secs * Engine.physics_ticks_per_second)
+
+
+## The ground a haboob crosses here: [centre, half its width].
+func _haboob_area() -> Array:
+	if map is CityMap:
+		return [(map as CityMap).play_centre(), (map as CityMap).area_half]
+	if map is TownMap:
+		return [Vector2.ZERO, TownMap.HALF]
+	return [Vector2.ZERO, MAP_HALF]
+
+
+## Server: a haboob travelling `travel` across the map, `at_t` seconds along already (tests and
+## pictures start one part way). Every client is told.
+func start_haboob(travel: Vector2, at_t := 0.0) -> void:
+	var area := _haboob_area()
+	haboob = HaboobSim.across(area[0], area[1], travel)
+	haboob.t = at_t
+	haboob.tick = _tick - int(at_t * Engine.physics_ticks_per_second)
+	_rpc_haboob.rpc(haboob.to_array())
+	haboob_changed.emit(true)
+
+
+func _haboob_step(dt: float) -> void:
+	if haboob == null:
+		if _haboob_due >= 0 and _tick >= _haboob_due:
+			_haboob_due = -1
+			start_haboob(Vector2.from_angle(randf() * TAU))
+		return
+	haboob.t += dt
+	if haboob.done():
+		haboob = null
+		_rpc_haboob.rpc([])
+		haboob_changed.emit(false)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_haboob(a: Array) -> void:
+	haboob = HaboobSim.from_array(a)
+	haboob_changed.emit(haboob != null)
 
 
 ## Server: a falcon is gone (its time up, or `shot` down).
@@ -1317,6 +1384,12 @@ func _run_bots(dt: float) -> void:
 		brain.night = bots_night
 		brain.sight_scale = bots_air
 		brain.hear_scale = bots_hearing
+		# In a haboob's dust: SIGHT_IN metres of sight, the world's sounds a share of their range.
+		if haboob:
+			var d := haboob.density_at(brain.body.global_position, haboob.t)
+			if d > 0.0:
+				brain.sight_scale = minf(bots_air, HaboobSim.sight(d, AiSenses.SIGHT_RANGE) / AiSenses.SIGHT_RANGE)
+				brain.hear_scale = bots_hearing * HaboobSim.hearing(d)
 		brain.hurry = match_mode in ["dom", "op", "hp", "cp"]
 		var ps: _Peer = _peers[id]
 		# A bot's body moves every BOT_MOVES ticks (that many ticks' worth at a time) and it thinks
@@ -1774,6 +1847,9 @@ func _rpc_hello(version: Variant) -> void:
 		for i in (map as TownMap).doors_list.size():
 			if not (map as TownMap).doors_list[i]["open"]:
 				_rpc_door.rpc_id(id, i, false)
+	# A haboob already on its way.
+	if haboob:
+		_rpc_haboob.rpc_id(id, haboob.to_array())
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -5563,10 +5639,13 @@ func _physics_process(_dt: float) -> void:
 		_step_bullets(_tick_dt())
 		_uav_sweep(_tick_dt())
 		_falcon_step(_tick_dt())
+		_haboob_step(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		var t1 := Time.get_ticks_usec()
 		_falcon_client_step(_tick_dt())
+		if haboob:
+			haboob.t = maxf(_render_time - float(haboob.tick) * _tick_dt(), 0.0)
 		_client_tick(_tick_dt())
 		cost["client: tick"] = int(cost.get("client: tick", 0)) + Time.get_ticks_usec() - t1
 	var t2 := Time.get_ticks_usec()

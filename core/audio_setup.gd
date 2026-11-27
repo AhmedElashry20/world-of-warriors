@@ -33,6 +33,10 @@ const MUFFLED_CUTOFF := 900.0
 const MUFFLED_DB := -7.0
 ## Effect slots (by index on their bus).
 const SFX_REVERB := 0
+## A haboob's dust over the world's sounds (HaboobView): a low-pass on SFX after the room's reverb.
+const SFX_DUST := 1
+## And its loudness (an amplifier: the bus's own volume is the player's setting).
+const SFX_DUST_GAIN := 2
 const AMBIENCE_LOWPASS := 0
 
 
@@ -56,6 +60,10 @@ static func ensure() -> void:
 	reverb.dry = 1.0
 	reverb.wet = 0.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), reverb)
+	var dust := AudioEffectLowPassFilter.new()
+	dust.cutoff_hz = 20000.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), dust)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), AudioEffectAmplify.new())
 	var lowpass := AudioEffectLowPassFilter.new()
 	lowpass.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(AMBIENCE), lowpass)
@@ -107,3 +115,17 @@ static func set_enclosure(amount: float) -> void:
 	reverb.wet = 0.28 * amount
 	var lowpass := AudioServer.get_bus_effect(amb, AMBIENCE_LOWPASS) as AudioEffectLowPassFilter
 	lowpass.cutoff_hz = lerpf(20000.0, 900.0, pow(amount, 0.5))
+
+
+## How thick a haboob's dust is where the listener stands (0 clear .. 1 the thick of it): the
+## world's sounds dulled and quieter under the wind's roar.
+static func set_dust(amount: float) -> void:
+	var sfx := AudioServer.get_bus_index(SFX)
+	if sfx < 0 or AudioServer.get_bus_effect_count(sfx) <= SFX_DUST_GAIN:
+		return
+	var low := AudioServer.get_bus_effect(sfx, SFX_DUST) as AudioEffectLowPassFilter
+	if low:
+		low.cutoff_hz = lerpf(20000.0, 1400.0, pow(clampf(amount, 0.0, 1.0), 0.6))
+	var gain := AudioServer.get_bus_effect(sfx, SFX_DUST_GAIN) as AudioEffectAmplify
+	if gain:
+		gain.volume_db = -8.0 * clampf(amount, 0.0, 1.0)

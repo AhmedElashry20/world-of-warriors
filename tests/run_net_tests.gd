@@ -116,6 +116,7 @@ func _run() -> void:
 	await _pills_checks()
 	await _bleed_checks()
 	await _falcon_checks()
+	await _haboob_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -331,6 +332,42 @@ func _falcon_checks() -> void:
 	_fire_ticks_b = 0
 	_server.falcon_ready.clear()
 	await _seconds(0.3)
+
+
+## The haboob (HaboobSim, docs/IDEAS.md 2): none in a test world by itself; one started on the
+## server reaches both clients, which place it as the server does; caught in it, a client's air is
+## dust (fog 15 m) and its sounds muffled; one coming shows its front, not yet the dust; and when it
+## is over, it is gone everywhere and the air as it was.
+func _haboob_checks() -> void:
+	check(_server.haboob == null and _server._haboob_due < 0, "HABOOB: none comes in a test world by itself")
+	var fog0: float = _a._env.fog_density
+	var sa: Node3D = _server.players[_id(_a)]
+	# Started long enough ago that its front has crossed the whole range.
+	var h0 := HaboobSim.across(Vector2.ZERO, _server.MAP_HALF, Vector2(1, 0))
+	_server.start_haboob(Vector2(1, 0), h0.span / HaboobSim.SPEED + 5.0)
+	var got := await _wait_until(func() -> bool: return _a.haboob != null and _b.haboob != null, 3.0)
+	check(got, "a haboob started on the server reaches both clients")
+	if not got:
+		return
+	await _seconds(0.5)
+	var ds: float = _server.haboob.density_at(sa.global_position, _server.haboob.t)
+	var dc: float = _a.haboob.density_at(_a.local_player.global_position, _a.haboob.t)
+	print("  haboob: dust at A %.2f on the server, %.2f on A's client; A's fog %.4f -> %.4f" % [ds, dc, fog0, _a._env.fog_density])
+	check(ds > 0.99 and dc > 0.99, "A is in the thick of it on the server and on his client")
+	check(absf(_a.haboob.t - _server.haboob.t) < 0.5, "A's client times it as the server (%.2f s apart)" % absf(_a.haboob.t - _server.haboob.t))
+	check(_a._env.fog_density > 0.19, "A's air is dust: 15 m of sight (fog %.3f)" % _a._env.fog_density)
+	var low := AudioServer.get_bus_effect(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_DUST) as AudioEffectLowPassFilter
+	check(low.cutoff_hz < 2000.0, "the world's sounds muffled (%.0f Hz)" % low.cutoff_hz)
+	# One just coming: 30 s from the range's edge. The front shows, the air not yet dust.
+	_server.start_haboob(Vector2(1, 0), HaboobSim.WARN - 30.0)
+	await _seconds(0.5)
+	var view: Node = _a.get_children().filter(func(n: Node) -> bool: return n is HaboobView)[0]
+	check(view.here == 0.0 and view.get("_wall").visible and _a._env.fog_density < 0.1, "one coming: its front in view, the air still clear (fog %.3f)" % _a._env.fog_density)
+	# Over: gone on the clients, the air as it was.
+	_server.haboob.t = _server.haboob.duration()
+	var over := await _wait_until(func() -> bool: return _a.haboob == null and _b.haboob == null, 3.0)
+	await _seconds(0.3)
+	check(over and absf(_a._env.fog_density - fog0) < 0.0001 and low.cutoff_hz > 19000.0, "over: gone on both clients, the air and the sounds as they were")
 
 
 ## A hard landing hurts (BalanceConfig.fall_damage, the Unreal rules' numbers): A dropped from 10 m

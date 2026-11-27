@@ -12448,3 +12448,20 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   while the falcon circles).
 - Still wrong: the bird small on screen; no shadow; the rare bot-test failure above is unexplained.
 - Next: the haboob (docs/IDEAS.md 2).
+
+### 2026-11-27 18:50 Riyadh: the haboob (first slice)
+
+- New: `core/net/haboob_sim.gd`, `scenes/range/haboob_view.gd`, `scenes/range/haboob_wall.gdshader`,
+  `tools/haboob_shot.gd` (--wow-haboob-shots), `tests/unit/test_haboob.gd`.
+- Changed: `scenes/range/range.gd` (schedule, start_haboob, step, RPC, joiners, bots' sight and
+  hearing, the falcon blind in it, the view added), `core/audio_setup.gd` (SFX dust low-pass and
+  gain, set_dust), `range_hud.gd` (warning), `hud_minimap.gd` (front, dimming), strings (ar/en,
+  Unreal too), a loading tip, `autoload/game_state.gd`, `tests/run_net_tests.gd` (_haboob_checks),
+  `tests/run_bot_tests.gd` (sight and hearing in it).
+- Tests: unit 422; net twice 121; match 36; bot 42; movement 62: all 0 failed.
+- Picture (Riyadh's first street, same view): clear; front 647 m off (a brown wall over the
+  town); 67 m off (dark wall, orange light); inside (mean colour 116,116,114 -> 134,95,56,
+  contrast 0.195 -> 0.102, fog 0.0016 -> 0.2).
+- Still wrong: inside is one flat orange (no sand streaming past, no gusts thinning it); the sky
+  behind the wall keeps its blue.
+- Next: sand streaming along the ground and gusts in it, then the heirloom (docs/IDEAS.md 4).

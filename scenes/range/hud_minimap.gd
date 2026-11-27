@@ -366,6 +366,24 @@ func _draw() -> void:
 		if now - int(m[1]) < FALCON_SHOWN:
 			if not icon.call("map_enemy", m[0], 20.0, ENEMY):
 				mark.call(m[0], ENEMY, 4.0)
+	# A haboob: its front on the map as it comes (a band of dust), and the map itself dimmed by the
+	# dust where we stand.
+	var hab: HaboobSim = session.get("haboob")
+	if hab:
+		var fr := hab.origin + hab.dir * hab.front(hab.t)
+		var side := Vector2(-hab.dir.y, hab.dir.x)
+		var me2 := Vector2(p.global_position.x, p.global_position.z)
+		var foot := fr + side * side.dot(me2 - fr)
+		var inner := Rect2(Vector2.ZERO, size).grow(-2.0)
+		for k in 41:
+			var w := foot + side * (k - 20) * RANGE * 0.12
+			for depth: float in [0.0, -6.0, -12.0]:
+				var sp := xf * to_pixel(Vector3(w.x + hab.dir.x * depth, 0.0, w.y + hab.dir.y * depth), _corner, _px)
+				if inner.has_point(sp):
+					draw_circle(sp, 2.6, Color(0.72, 0.5, 0.3, 0.8 + depth * 0.03))
+		var d := hab.density_at(p.global_position, hab.t)
+		if d > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.4, 0.26, 0.75 * d))
 	# The cars (PUBG's map shows them).
 	if session.get("vehicles") != null:
 		for vid: int in session.vehicles:

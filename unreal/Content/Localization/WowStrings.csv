@@ -791,3 +791,5 @@ range.falcon_out,Falcon away: it circles where you looked and shows your side th
 range.falcon_theirs,An enemy falcon is circling: keep under a roof
 range.falcon_wait,Your falcon is resting: %d s
 tip.falcon,"X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof."
+range.haboob_coming,Haboob coming: a wall of sand will be on you within a minute
+tip.haboob,"Once a match a haboob rolls in: inside it you see 15 metres and hear little. Use it to close in, or take cover before it arrives."

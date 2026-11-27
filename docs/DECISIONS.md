@@ -1211,3 +1211,25 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   8-40 s into its life, then the rest and 5-30 s more. Its reports go to its side's bots (as a
   player's). Like a player's, it goes where the look meets the world: in the bot test a wall 19 m
   short of the place, and the place was still under its watch (40 m).
+
+## 2026-11-27: the haboob (docs/IDEAS.md 2), first slice
+
+- Once a match, 180-420 s after the server starts (nobody knows when; --wow-haboob=S forces S,
+  --wow-no-haboob none; test worlds get none unless asked), a wall of sand crosses the play area
+  from a random side at 10 m/s (a real haboob comes at 30-50 km/h). Its front starts 60 s out
+  from the map's edge (seen and heard a minute ahead), the map stays in it 60 s after it has
+  crossed, then it clears over 30 s. First numbers, to tune by playing.
+- HaboobSim (core/net) is a function of the time since its start: one message (way, start point,
+  span, server tick) and every client places the front alike; a client times it at its view
+  time, as the players and the falcon. Joiners are sent the one on its way.
+- Inside: sight 15 m (the fog at 0.2: 95% dust at 15 m) for players; for bots the server scales
+  their sight to 15 of their 75 m and their hearing to 0.3 (AiSenses); the falcon sees nothing
+  through it. The world's sounds go through a low-pass (1.4 kHz) and -8 dB on SFX (an amplifier:
+  the bus volume is the player's setting); its roar (brown noise and gusts, made in code) grows
+  from the first sight of it. The minimap shows its front as it comes and dims inside.
+- The wall is a 4000 x 350 m quad with a noise shader (heaps along its top, dark folds and foot),
+  its own haze instead of the scene's fog: under the thin desert fog it read as a pale overcast,
+  not a wall. As it nears the light goes orange and dim before the air thickens: at 12% of the
+  dust a minute ahead, the near houses were washed pale.
+- Not yet: the sun disc and sky behind the wall are not darkened; no sand blown along the ground;
+  a bot outside looking in sees as far as outside (only its own place counts).

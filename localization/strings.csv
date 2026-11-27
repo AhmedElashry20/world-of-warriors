@@ -791,3 +791,5 @@ range.falcon_out,Falcon away: it circles where you looked and shows your side th
 range.falcon_theirs,An enemy falcon is circling: keep under a roof,صقر للعدو بيلف فوق: خليك تحت سقف
 range.falcon_wait,Your falcon is resting: %d s,الصقر بيرتاح: %d ث
 tip.falcon,"X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof.",زرار X بيطلق الصقر بتاعك مكان ما بتبص: 20 ثانية بيوري فريقك الأعداء اللي في المكشوف تحته. انشن على صقر العدو ووقعه، أو ادخل تحت سقف.
+range.haboob_coming,Haboob coming: a wall of sand will be on you within a minute,هبوب جاي: حيطة رملة هتوصلك خلال دقيقة
+tip.haboob,"Once a match a haboob rolls in: inside it you see 15 metres and hear little. Use it to close in, or take cover before it arrives.",مرة في كل ماتش بييجي هبوب: جواه بتشوف 15 متر بس وبالعافية تسمع. استغله تقرب، أو خد ساتر قبل ما يوصل.

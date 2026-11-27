@@ -3170,3 +3170,11 @@ msgstr "الصقر بيرتاح: %d ث"
 msgctxt "WowStrings,tip.falcon"
 msgid "X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof."
 msgstr "زرار X بيطلق الصقر بتاعك مكان ما بتبص: 20 ثانية بيوري فريقك الأعداء اللي في المكشوف تحته. انشن على صقر العدو ووقعه، أو ادخل تحت سقف."
+
+msgctxt "WowStrings,range.haboob_coming"
+msgid "Haboob coming: a wall of sand will be on you within a minute"
+msgstr "هبوب جاي: حيطة رملة هتوصلك خلال دقيقة"
+
+msgctxt "WowStrings,tip.haboob"
+msgid "Once a match a haboob rolls in: inside it you see 15 metres and hear little. Use it to close in, or take cover before it arrives."
+msgstr "مرة في كل ماتش بييجي هبوب: جواه بتشوف 15 متر بس وبالعافية تسمع. استغله تقرب، أو خد ساتر قبل ما يوصل."

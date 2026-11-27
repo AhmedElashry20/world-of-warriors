@@ -50,6 +50,15 @@ func _run() -> void:
 	await _seconds(0.3)
 	check(not brain.night and is_equal_approx(brain.sight_scale, 1.0), "and by a dry day that it is neither")
 	check(is_equal_approx(brain.hear_scale, 1.0), "and that steps are heard from their whole range")
+	# In a haboob's dust (HaboobSim) it sees SIGHT_IN metres of its 75 and hears a share; gone, as before.
+	var h0 := HaboobSim.across(Vector2.ZERO, _server.MAP_HALF, Vector2(1, 0))
+	_server.start_haboob(Vector2(1, 0), h0.span / HaboobSim.SPEED + 5.0)
+	await _seconds(0.3)
+	check(is_equal_approx(brain.sight_scale, HaboobSim.SIGHT_IN / AiSenses.SIGHT_RANGE) and is_equal_approx(brain.hear_scale, HaboobSim.HEARING_IN),
+		"in a haboob the bot sees %.0f m and hears x%.1f" % [brain.sight_scale * AiSenses.SIGHT_RANGE, brain.hear_scale])
+	_server.haboob.t = _server.haboob.duration()
+	await _seconds(0.3)
+	check(_server.haboob == null and is_equal_approx(brain.sight_scale, 1.0) and is_equal_approx(brain.hear_scale, 1.0), "and when it is over, as before")
 	# Footsteps (AiSenses, the Unreal rules' hearing): with no one in sight (a wall everywhere), a
 	# sprinter 12 m off is heard and gone to; in rain (15 m x 0.6 = 9 m) not; a walker from 6 m;
 	# someone crouched only from 2; no one standing still. (State 0 is PATROL, 1 INVESTIGATE.)
