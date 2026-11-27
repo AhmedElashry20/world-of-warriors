@@ -1323,3 +1323,17 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   knee and broad at the thigh, soft pads; a blanket draped over the hump, a low wooden frame, a
   soft sack either side; a deeper tan coat (the pale one read white in the noon sun); gentler
   knees (0.42 rad) and swing (0.26), the head nodding with the step.
+
+## 2026-11-27: navigating by the stars (docs/IDEAS.md 7), first slice
+
+- At night (the night presets) in free play, without a compass, a player more than 25 m from the
+  nearest street lamp starts to lose his place, fully at 50 m (SkyNav.lost; a town's lit middle
+  counts as a lamp 60 m round; the open desert has none). Lost, the minimap keeps the streets
+  round the last place he was sure of, north up, with no arrow (a dashed ring and a "?"), and the
+  compass band and the place name fade out; the HUD says it once, and again when he is back in
+  the light. Team matches are not touched.
+- The sky to find the way by (NightSky, clear nights only): the pole star, a bright point with a
+  glow over north, 25 degrees up (Riyadh's latitude), not moving; the moon where the night's
+  light comes from, so its shadows agree. SkyNav also places any star and a full moon by the
+  in-game hour (east at 18:00, south 65 degrees up at midnight, west at 06:00) for later.
+- A compass (item.compass, 0.15 kg, in the character's inventory) keeps the place and the band.

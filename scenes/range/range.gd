@@ -620,6 +620,9 @@ func _ready() -> void:
 		var camels := CaravanView.new()
 		camels.session = self
 		add_child(camels)
+		var sky := NightSky.new()
+		sky.session = self
+		add_child(sky)
 	_players_root = Node3D.new()
 	_players_root.name = "Players"
 	add_child(_players_root)

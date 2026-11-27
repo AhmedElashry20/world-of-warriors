@@ -822,3 +822,7 @@ district.calm,{place}: calm again
 district.friendly,{place}: you kept the peace here. The market is busy and people are glad to see you
 district.here,This quarter
 tip.districts,"The towns remember: shoot and kill in a quarter and its people turn against you; keep its peace, bring its caravans in, and its market fills."
+range.lost_night,"Night, far from the lamps: you no longer know where you are. The pole star stands over north"
+range.found_light,In the light again: you know where you are
+item.compass,Compass
+tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."

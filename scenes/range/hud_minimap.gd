@@ -28,6 +28,10 @@ const FRIEND := Color("5aa0d8")
 const ENEMY := Color("d0614b")
 
 var session: Node
+## How lost the player is (SkyNav.lost, set by the HUD). Lost, the map keeps the streets round the
+## last place he was sure of, north up, with no arrow: his place and his heading are his to find.
+var lost := 0.0
+var _fix := Vector3.INF
 var _img: Image
 var _tex: ImageTexture
 var _heights := PackedFloat32Array()
@@ -296,17 +300,23 @@ func _draw() -> void:
 	var h := deg_to_rad(HudCompass.heading(p.camera.global_basis))
 	var scale_px := SIZE / (RANGE * 2.0) * _px
 	var centre := Vector2(SIZE, SIZE) * 0.5
+	var lost_now := lost >= 0.5
+	if not lost_now or _fix == Vector3.INF:
+		_fix = p.global_position
+	var where := _fix if lost_now else p.global_position
+	if lost_now:
+		h = 0.0
 	# North up (the arrow turns instead) when the image is the owner's match map: its names are
 	# written on it and must stay upright, as on PUBG's map. Else the map turns with the view.
-	var upright := full or _osm
-	var xf := Transform2D(0.0 if _osm else -h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(p.global_position, _corner, _px))
+	var upright := full or _osm or lost_now
+	var xf := Transform2D(0.0 if _osm or lost_now else -h, Vector2.ONE * scale_px, 0.0, centre) * Transform2D(0.0, -to_pixel(where, _corner, _px))
 	if full:
 		# The whole imaged area fills the square, north up; zoomed and moved by the player.
 		var tex_size := Vector2(_tex.get_width(), _tex.get_height())
 		scale_px = size.x / tex_size.x * map_zoom
 		var focus := tex_size * 0.5 + map_pan
 		xf = Transform2D(0.0, Vector2.ONE * scale_px, 0.0, size * 0.5 - focus * scale_px)
-		centre = xf * to_pixel(p.global_position, _corner, _px)
+		centre = xf * to_pixel(where, _corner, _px)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.09, 0.08, 0.85))
 	draw_set_transform_matrix(xf)
 	draw_texture(_tex, Vector2.ZERO, Color(1, 1, 1, 0.9))
@@ -503,6 +513,15 @@ func _draw() -> void:
 			draw_circle(sp, 2.0, Color(1.0, 0.2, 0.12, blink))
 	for gid: int in session.get("_grenades"):
 		mark.call((session._grenades[gid]["sim"] as GrenadeSim).position, Color(1.0, 0.75, 0.2), 3.0)
+	# Lost: no arrow; a dashed ring round the last place he was sure of, and the map darker.
+	if lost_now:
+		var r := 16.0 * (1.6 if full else 1.0)
+		for k in 12:
+			draw_arc(centre, r, k * TAU / 12.0, k * TAU / 12.0 + TAU / 24.0, 4, Color(1, 1, 1, 0.7), 2.0)
+		draw_string(UITheme.font(), centre + Vector2(-5, 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.85))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06, 0.35 * lost))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.78, 0.65, 0.5), false, 2.0)
+		return
 	# The player: an arrow in the middle, pointing up (the way the view faces); on the whole map, and
 	# on a north-up match map, pointing the way the view faces.
 	var turn := Transform2D(h if upright else 0.0, centre)

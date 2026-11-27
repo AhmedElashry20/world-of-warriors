@@ -3294,3 +3294,19 @@ msgstr "الحي ده"
 msgctxt "WowStrings,tip.districts"
 msgid "The towns remember: shoot and kill in a quarter and its people turn against you; keep its peace, bring its caravans in, and its market fills."
 msgstr "البلاد بتفتكر: لو ضربت نار وقتلت في حي أهله بيقلبوا عليك؛ ولو حافظت على أمانه وجبت قوافله سليمة سوقه بيعمر."
+
+msgctxt "WowStrings,range.lost_night"
+msgid "Night, far from the lamps: you no longer know where you are. The pole star stands over north"
+msgstr "ليل وبعيد عن النور: مش عارف إنت فين. نجم القطب واقف فوق الشمال"
+
+msgctxt "WowStrings,range.found_light"
+msgid "In the light again: you know where you are"
+msgstr "رجعت للنور: عارف إنت فين"
+
+msgctxt "WowStrings,item.compass"
+msgid "Compass"
+msgstr "بوصلة"
+
+msgctxt "WowStrings,tip.stars"
+msgid "At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."
+msgstr "بالليل بعيد عن النور خريطتك مش هتعرف إنت فين: الشمال تحت نجم القطب، واطي فوق الأفق، أو شيل بوصلة."

@@ -14,6 +14,8 @@ const WINDS := {0: "compass.n", 45: "compass.ne", 90: "compass.e", 135: "compass
 	225: "compass.sw", 270: "compass.w", 315: "compass.nw"}
 
 var session: Node
+## How lost the player is (SkyNav.lost, set by the HUD): the band fades out with it.
+var lost := 0.0
 
 
 func _ready() -> void:
@@ -40,7 +42,8 @@ func _process(_dt: float) -> void:
 
 func _process_timed(_dt: float) -> void:
 	var p: Node = session.local_player if session else null
-	visible = p != null and p.alive and p.camera != null
+	visible = p != null and p.alive and p.camera != null and lost < 0.99
+	modulate.a = 1.0 - lost
 	queue_redraw()
 
 

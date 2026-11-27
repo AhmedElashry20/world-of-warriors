@@ -321,6 +321,7 @@ func _ready() -> void:
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
+	_compass = compass
 	var minimap := HudMinimap.new()
 	minimap.session = session
 	root.add_child(minimap)
@@ -587,9 +588,58 @@ func _check_quarter(dt: float) -> void:
 	_quarter_mood = mood
 
 
+## Navigating by the stars (SkyNav): at night in free play, away from the lamps and without a
+## compass, the map loses his place and the compass band fades; said once when it happens.
+var _lost := 0.0
+var _lost_t := 0.0
+var _lost_said := false
+var _compass: HudCompass
+
+
+func _check_lost(dt: float) -> void:
+	_lost_t -= dt
+	if _lost_t <= 0.0:
+		_lost_t = 0.5
+		var p: NetPlayer = session.local_player
+		var night := TimeOfDay.is_night(String(session.get("time_of_day")))
+		var ch: CharacterData = GameState.character
+		var compass := ch != null and ch.inventory.has("item.compass")
+		var want := 0.0
+		if p and p.alive and session.get("tdm") == null and night:
+			want = SkyNav.lost(true, _light_distance(p.global_position), compass)
+		_lost = want
+		if want >= 0.8 and not _lost_said:
+			_lost_said = true
+			message(tr("range.lost_night"))
+		elif want <= 0.2 and _lost_said:
+			_lost_said = false
+			message(tr("range.found_light"))
+	_minimap.lost = _lost
+	if _compass:
+		_compass.lost = _lost
+	if _where:
+		_where.modulate.a = 1.0 - _lost
+
+
+## How far `at` is from the nearest light one could read his place by: a city's street lamps; a
+## town's middle (its lit square, 60 m round); none in the open desert.
+func _light_distance(at: Vector3) -> float:
+	var map: Node = session.get("map")
+	var here := Vector2(at.x, at.z)
+	if map is CityMap:
+		var best := INF
+		for s: Vector2 in (map as CityMap).lamp_spots:
+			best = minf(best, s.distance_squared_to(here))
+		return sqrt(best)
+	if map is TownMap:
+		return maxf(here.length() - 60.0, 0.0)
+	return INF
+
+
 func _process_timed(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
 	_check_quarter(dt)
+	_check_lost(dt)
 	if Input.is_action_just_pressed("falcon") and Time.get_ticks_msec() < _falcon_back:
 		message(tr("range.falcon_wait") % ceili((_falcon_back - Time.get_ticks_msec()) / 1000.0))
 	if session.touch:

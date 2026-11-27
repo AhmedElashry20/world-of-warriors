@@ -133,6 +133,8 @@ var _grass_task := -1
 var _grass_job: Array[Transform3D] = []
 ## Where the palms stand (for the tools).
 var palm_spots := PackedVector2Array()
+## Where the street lamps stand (their light: one knows his place near them at night, SkyNav).
+var lamp_spots := PackedVector2Array()
 ## How many streets are closed off at the fighting area's edge.
 var barriers := 0
 ## Great courtyard mosques (the Umayyad Mosque): see _great_mosque.
@@ -5425,6 +5427,7 @@ func _street_props() -> void:
 						# Lamps face the street.
 						var face := atan2(-sgn * side.x, -sgn * side.y)
 						lamps.append(Transform3D(Basis(Vector3.UP, face), Vector3(spot.x, 0, spot.y)))
+						lamp_spots.append(spot)
 					_prop_spots.append(spot)
 					# Indexed by 4 m cell, with its neighbours, for _room_for_body.
 					for gx in range(-1, 2):

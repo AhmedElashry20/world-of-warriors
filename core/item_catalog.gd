@@ -16,6 +16,8 @@ extends Resource
 	"item.water_flask": {"weight": 0.3},
 	# Night-vision goggles (Unreal: Wow::NightVision; the test bed does not draw them yet).
 	"item.nvg": {"weight": 0.6},
+	# A compass: at night, away from the lamps, one still knows north and his way (SkyNav).
+	"item.compass": {"weight": 0.15},
 }
 
 

@@ -12570,3 +12570,19 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   camel alone from three sides.
 - Still: a real rigged and animated dromedary (bought or free with a login) would be truly
   natural; textures (coat, wrinkles) are flat colour for now.
+
+### 2026-11-27 21:13 Riyadh: navigating by the stars (first slice)
+
+- New: `core/sky_nav.gd`, `scenes/range/night_sky.gd`, `tools/stars_shot.gd` (--wow-stars-shots),
+  `tests/unit/test_sky_nav.gd` (3 tests).
+- Changed: `range_hud.gd` (_check_lost, _light_distance), `hud_minimap.gd` (lost: last sure place,
+  north up, no arrow), `hud_compass.gd` (fades), `city_map.gd` (lamp_spots), `range.gd` (the night
+  sky), `core/item_catalog.gd` (item.compass; data/export/items.json), strings (ar/en, Unreal too),
+  a loading tip, `autoload/game_state.gd`.
+- Tests: unit 441; net 137; match 36; city 510: 0 failed.
+- Picture: Riyadh at night, 184 m from the nearest lamp, facing north: before, the compass band
+  and the arrow on the map; after, neither, a "?" where he last knew his place, and the pole star
+  over north.
+- Still wrong: the night sky's photographed stars do not turn round the pole through the night;
+  no compass can be found or bought yet; no star constellations to point to the pole star.
+- Next: whatever is most wrong in the latest pictures, or deepen an idea.
