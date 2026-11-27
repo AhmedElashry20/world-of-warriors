@@ -11892,3 +11892,20 @@ rule hides everything within 3.2 m from a bot; the picture hid next to nothing f
   at; then the town's column and fire, the air's dust, the airdrop's smoke; the right hand at the hip
   with the rifle and the shotgun; then a soldier's hands on the shotgun and the weapons carried on the
   body; then the walk and the run.
+
+## 2026-11-27 — The match suite's voice check talks as a talker does
+
+- "voice to everyone reaches the other team" (`tests/run_match_tests.gd`) sent one voice packet and waited
+  2 s for it. It failed in 7 of 13 runs this morning on this workspace (6 of 9 with the smoke cloud's
+  change in the tree, 1 of 4 without; and once in 5 runs in an earlier entry of the night): no code of
+  that change runs anywhere in the suite, and nothing but the one packet is at stake in the check.
+- Voice goes unreliable, packet after packet (some thirty a second): one alone may be lost. The net
+  suite's voice check was given this on an earlier day ("taken to be ENet dropping an unreliable packet
+  when the line's timing wavers; not proven"): it sends up to 8, a quarter of a second apart, until one is
+  heard. The match suite's check now does the same. What it proves is unchanged: talk to everyone reaches
+  the other team, with the sender and the channel the server stamped.
+- Not changed: the check before it, "voice to the team does not reach the other team", still sends one
+  packet; a lost one would pass it for the wrong reason (the routing itself, `VoiceCodec.route`, is
+  unit-tested in `tests/unit/test_voice.gd`).
+- Evidence: match `36 checks, 0 failed` in 6 runs of 6 after the change.
+- Files: `tests/run_match_tests.gd`. A test only: nothing to port.

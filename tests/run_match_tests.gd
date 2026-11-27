@@ -81,8 +81,15 @@ func _run() -> void:
 	_a.send_voice(codec.TEAM, pkt)
 	await _seconds(0.5)
 	check(heard.is_empty(), "voice to the team does not reach the other team")
-	_a.send_voice(codec.ALL, pkt)
-	var got := await _wait_until(func() -> bool: return not heard.is_empty(), 2.0)
+	# (As a voice comes, packet after packet, as the net suite's voice check does. One packet
+	# alone, unreliable, may be lost, and with one this check failed in 7 of 13 runs on 2026-11-27
+	# on a loaded machine, whatever the change under test: no code of it ran before this point.)
+	var got := false
+	for k in 8:
+		_a.send_voice(codec.ALL, pkt)
+		got = await _wait_until(func() -> bool: return not heard.is_empty(), 0.25)
+		if got:
+			break
 	check(got and heard[0][0] == ia and heard[0][1] == codec.ALL, "voice to everyone reaches the other team")
 	await _frames(2)
 	var dressed := 0
