@@ -12620,3 +12620,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   glass over them); the closed blue shutters are unchanged; the global `daylight` reads as unset
   in the range (RenderingServer.global_shader_parameter_get gave null), so the glass uses only
   the city's night flag; furniture.gdshader still uses `daylight` (to check).
+
+### 2026-11-27 23:28 Riyadh: ambient occlusion (graphics block 2)
+
+- New `env/ssao.gdshader`, `env/ao_overlay.gd` (AoOverlay); `env/quality.gd` (tier "ao", applied
+  with the camera); `autoload/settings.gd` (perf_off "ao" listed); test
+  `test_graphics_options.test_ambient_occlusion_by_tier`.
+- Tests: unit 442, 0 failed. Pictures: ambient_occlusion_before_after.jpg (look_shot street and
+  lane on High, before and after).
+- Not measured: its cost on the owner's Mac (R9 M370X); this machine renders in software. To
+  measure: the same view with and without `--wow-perf-off=ao`.
+- Still wrong: a thin dark line along some building corners; no blur, so the occlusion is a
+  little stepped close up.

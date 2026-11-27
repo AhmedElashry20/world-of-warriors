@@ -1370,3 +1370,17 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   drawn as the glass's own light by day and dark at night (the lit ones are lit_windows'). The
   pane's size in metres rides in its UV2 (CityMap._opening_at); estimating it from screen
   derivatives was tried first and shimmered.
+
+## 2026-11-27: ambient occlusion from the depth buffer (graphics block 2)
+
+- The owner: "you can do better with what there is". The look pictures showed the walls standing
+  on the ground as if pasted on, nothing shaded where things meet. The compatibility renderer has
+  no SSAO, so the game draws its own: env/ssao.gdshader on a quad fastened to the player's
+  camera (AoOverlay), reading the depth buffer: 8 samples on High, 12 on Highest, off on Low and
+  Medium (Quality.TIERS "ao"; `perf_off` "ao" turns it off to measure its cost).
+- Drawn as black at the occlusion's opacity: blend_mul under gl_compatibility took the whole view
+  nearly to black even multiplying by white. One spiral of samples for every pixel (turned per
+  pixel it cross-hatched every outline, and there is no blur pass); occluders counted only within
+  one to two radii in depth (a nearer house's outline darkened the far house along it); faded out
+  from 27 to 45 m (beyond that it only drew lines along the far corners); nothing nearer than
+  1.2 m (the weapon in hand) counts.

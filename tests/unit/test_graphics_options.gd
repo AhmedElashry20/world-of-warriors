@@ -40,3 +40,27 @@ func test_slow_hint_clock() -> void:
 		t = AutoQuality.slow_for(t, 0.1, 40.0)
 	check(is_equal_approx(t, 2.0), "two seconds at 40 fps take four off (%.1f)" % t)
 	check(AutoQuality.slow_for(0.5, 1.0, 60.0) == 0.0, "never below zero")
+
+
+## Ambient occlusion (AoOverlay, env/ssao.gdshader): off on Low and Medium, on with more samples
+## on High and Highest; one overlay on the camera however often the tier is applied.
+func test_ambient_occlusion_by_tier() -> void:
+	var cam := Camera3D.new()
+	var vp := SubViewport.new()
+	vp.add_child(cam)
+	Quality.apply(Quality.MEDIUM, vp, null, null, null, cam)
+	var quad := cam.get_node_or_null(NodePath(AoOverlay.NODE)) as MeshInstance3D
+	check(quad == null or not quad.visible, "medium: no ambient occlusion")
+	Quality.apply(Quality.HIGH, vp, null, null, null, cam)
+	Quality.apply(Quality.ULTRA, vp, null, null, null, cam)
+	quad = cam.get_node_or_null(NodePath(AoOverlay.NODE)) as MeshInstance3D
+	check(quad != null and quad.visible, "highest: the overlay is on the camera and shown")
+	var n := 0
+	for c in cam.get_children():
+		n += 1 if c.name == AoOverlay.NODE else 0
+	check(n == 1, "one overlay after the tier was applied twice (%d)" % n)
+	var samples: int = (quad.material_override as ShaderMaterial).get_shader_parameter("samples") if quad else 0
+	check(samples == 12, "highest takes 12 samples (%d)" % samples)
+	Quality.apply(Quality.LOW, vp, null, null, null, cam)
+	check(not quad.visible, "low: hidden again")
+	vp.free()

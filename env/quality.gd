@@ -13,18 +13,19 @@ const NAMES: Array[String] = ["settings.gfx_low", "settings.gfx_medium", "settin
 
 ## scale: 3D render scale; shadows: sun shadow distance in metres (0: off); splits: 2 or 4
 ## shadow cascades; atlas: directional shadow map size; msaa; glow; haze: heat shimmer (reads
-## the screen); lod: mesh LOD threshold (higher = simpler sooner); far: camera view distance (m).
+## the screen); lod: mesh LOD threshold (higher = simpler sooner); far: camera view distance (m);
+## ao: samples of the screen-space ambient occlusion (AoOverlay; 0: off).
 ## (Heat haze off on every tier since 2026-10-29: with glow on, under gl_compatibility, the screen
 ## copy it reads drew a white patch over the lower right of the view, where the rifle's sight is,
 ## on High and Highest. Turning off either one cleared it, as `tools/blob_probe.gd` measured. The
 ## shimmer was barely seen and cost about 0.9 ms.)
 const TIERS := [
-	{"scale": 0.75, "shadows": 40.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 8.0, "far": 260.0},
-	{"scale": 1.0, "shadows": 60.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 4.0, "far": 400.0},
-	{"scale": 1.0, "shadows": 100.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_2X, "glow": true, "haze": false, "lod": 1.5, "far": 600.0},
+	{"scale": 0.75, "shadows": 40.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 8.0, "far": 260.0, "ao": 0},
+	{"scale": 1.0, "shadows": 60.0, "splits": 2, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "glow": false, "haze": false, "lod": 4.0, "far": 400.0, "ao": 0},
+	{"scale": 1.0, "shadows": 100.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_2X, "glow": true, "haze": false, "lod": 1.5, "far": 600.0, "ao": 8},
 	# (Two cascades, not four, since 2026-10-29: the four cost 7-8 fps on Riyadh's main street at no
 	# difference to be seen, `tools/look_shot.gd` side by side; the view distance 900 → 700 m.)
-	{"scale": 1.0, "shadows": 160.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_4X, "glow": true, "haze": false, "lod": 1.0, "far": 700.0},
+	{"scale": 1.0, "shadows": 160.0, "splits": 2, "atlas": 4096, "msaa": Viewport.MSAA_4X, "glow": true, "haze": false, "lod": 1.0, "far": 700.0, "ao": 12},
 ]
 
 
@@ -67,3 +68,4 @@ static func apply(level: int, vp: Viewport, sun: DirectionalLight3D, env: Enviro
 		haze.visible = t["haze"] and not "haze" in off
 	if cam:
 		cam.far = minf(t["far"], 260.0) if "far" in off else t["far"]
+		AoOverlay.fit(cam, 0 if "ao" in off else int(t.get("ao", 0)))
