@@ -1,7 +1,7 @@
 extends SceneTree
 ## The first-person reload, step by step (ReloadAnim through the real Viewmodel.update_pose): a
 ## strip of frames through a tactical reload and one through an empty one.
-##   godot --path . --resolution 960x540 --script res://tools/reload_preview.gd -- <out_dir> [pistol|shotgun] [game]
+##   godot --path . --resolution 960x540 --script res://tools/reload_preview.gd -- <out_dir> [pistol|shotgun|<a code of the owner's list>] [game]
 ## `game`: framed as the game frames the weapon in the hands (else a wider view of it).
 ## A shotgun loads a shell at a time: its strips are one shell's cycle (reload_time).
 ## Writes reload_tactical_<i>.png and reload_empty_<i>.png (i = 0..STEPS-1).
@@ -48,8 +48,13 @@ func _run() -> void:
 		holder = Node3D.new()
 		cam.add_child(holder)
 		holder.scale = Vector3(k, k, 1.0)
+	# Or a weapon of the owner's list, by its code (pst_05 ...): the primary, in its own kit.
+	var listed: WeaponData = null
+	for d: WeaponData in WeaponCatalog.weapons():
+		if OS.get_cmdline_user_args().has(d.id):
+			listed = d
 	var player: Node = load("res://scenes/range/net_player.gd").new()
-	player.setup(91, BalanceConfig.new(), load("res://data/weapons/shotgun.tres" if shotgun else "res://data/weapons/rifle.tres"), false)
+	player.setup(91, BalanceConfig.new(), listed if listed else load("res://data/weapons/shotgun.tres" if shotgun else "res://data/weapons/rifle.tres"), false)
 	world.add_child(player)
 	player.global_position = Vector3(0, -50, 0)
 	var vm: Node3D = load("res://scenes/range/viewmodel.gd").new()
@@ -61,6 +66,9 @@ func _run() -> void:
 	if shotgun:
 		vm._held = player.loadout.held_index()
 		vm._use(3)
+	if listed:
+		vm._held = player.loadout.held_index()
+		vm._use(vm._kit_index(100, listed))
 	var w: WeaponSim = player.weapon
 	# At rest first (the pose every step should start from and end at).
 	for f in 30:
@@ -86,7 +94,7 @@ func _run() -> void:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var ph: Array = ReloadAnim.phase_at(t, empty)
-			print("  %s %d  t %.2f  %s  left %s" % [kind, i, t, ph[0], vm._left_target.position])
+			print("  %s %d  t %.2f  %s  left %s  pos %s rot %s" % [kind, i, t, ph[0], vm._left_target.position, vm.position, vm.rotation])
 			root.get_texture().get_image().save_png(out.path_join("reload_%s_%d.png" % [kind, i]))
 		w.reload_left = 0.0
 		vm.update_pose(player, 1.0 / 60.0)

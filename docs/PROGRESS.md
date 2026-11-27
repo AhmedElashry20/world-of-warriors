@@ -11694,3 +11694,62 @@ were; measured now (`tools/hold_shot.gd`, new), they were wrong in three ways.
 - Next: the machine pistol with neither hand in view, the pistol small and low, the rifle's (and now the
   shotgun's) right hand at the hip; the muzzle smoke's black ball; then a soldier's hands on the shotgun and
   the weapons carried on the body; then the walk and the run.
+
+## 2026-11-27 — The pistols at the hip: placed by the wrist, turned in over both hands; the machine pistol held by its grip (pictured here with software OpenGL)
+
+The owner's "where they are placed" (the weapons, Nov 27), the pistols' turn. Measured first
+(`tools/hold_shot.gd`, 16:9 and the phone's shape).
+- **Before** (the hip pose was the aimed one plus `(0.1, -0.09, 0.03)`, hardly turned, `(0.02, 0.06, 0.04)`):
+  - the pistol (the 1911, kit 1) was seen from straight behind, in a box 7 % of the screen's width by 13 %
+    of its height (x 0.58..0.65, y 0.68..0.81), its right wrist at 1.33 of the screen's height: **the hands
+    under the screen**, only the top of one showing;
+  - the machine pistol of the owner's list (`pst_05`, `pst_10`: the pack's Tec9 as a pistol) stood at the
+    screen's lower right corner **with neither hand in view** (its wrists at 1.38 and 1.42). And its
+    right hand was put **on its magazine**: a pack pistol's grip was taken to be its magazine's well, and
+    this gun's magazine stands 5.8 cm ahead of its trigger, its grip behind it bare.
+- **Now**:
+  - a pistol's place at the hip is set **by the right wrist** (`PISTOL_HIP_WRIST (0.167, -0.174, -0.253)`,
+    `Viewmodel.pistol_hip`): the wrist at the same place before the eye whatever the pistol's size, just
+    under the screen's lower edge (0.69 under the line of sight a metre ahead, the edge at 0.62), so the
+    hands above it are in view;
+  - it is **turned in and canted** (`PISTOL_HIP_ROT (0.06, 0.35, 0.15)`): its side shows over both hands,
+    as in the shooters. The pistol's box: x 0.56..0.64, y 0.58..0.70 (16:9), its muzzle at (0.55, 0.59);
+  - **the machine pistol is held by its grip** (`Viewmodel.pistol_hands`, `MAG_AHEAD`): where a pack
+    pistol's magazine stands ahead of its trigger, the right wrist goes behind the grip (as far behind and
+    under the trigger as a pistol's) and the left hand round the magazine. Aimed, the hand is under the
+    receiver's back, where the grip is (it was at the magazine, ahead);
+  - the pistol's reload stays where it was on the screen (`PISTOL_RELOAD_IN` 4 cm lower and 2 cm to the
+    left for the higher hold). Aimed is unchanged.
+- Looked at with the old hold and the new: at the hip, half way to the eye and aimed (both guns), sprinting
+  and tactical sprinting (the pistol: as before, higher), the reload (both guns: the pistol's as before; the
+  machine pistol's right hand now on the grip through it), and in the game: the pistol at the hip, aimed,
+  sprinting, reloading, firing.
+- Tools: `tools/scope_shot.gd` takes `1` (the pistol: the secondary, its button held);
+  `tools/reload_preview.gd` takes a code of the owner's list (`pst_05`) and prints the weapon's place and
+  turn at each step.
+- Files: `scenes/range/viewmodel.gd`, `tools/scope_shot.gd`, `tools/reload_preview.gd`,
+  `tests/unit/test_pistol_hold.gd` (new, 2 tests: the hip set by the wrist for both guns, the wrist just
+  under the screen's edge, the turn; the machine pistol's wrists by its grip and its magazine, the pistol's
+  as they were).
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the pistol at the hip and sprinting in the game, the machine pistol at the hip in the tool's
+  plain scene, before and after; sent to the owner.
+- Honest state:
+  - the pistol at the hip is nearer the middle of the screen than it was (its muzzle 9 % of the screen's
+    height nearer the crosshair): what the turn and the hands in view cost;
+  - the machine pistol's hands are at the screen's lower edge (under the phone's weapon bar's band): it is
+    tall under its sights. Its hold was not seen in the game (a list weapon is taken from the ground or the
+    list's menu: not driven by the picture tool yet);
+  - the hands' own pose is the pistol kit's for both (the left hand on the magazine is the pistol's left
+    hand moved: its fingers are not shaped round the magazine);
+  - the muzzle's smoke is a black ball under this renderer (the entry before): with the pistol's muzzle
+    nearer the crosshair it covers the middle of the screen here after a shot. Next.
+- Evidence: unit `355 tests, 0 failed assertions` (353 and the 2 new); killcam `10`, fire mode `11`,
+  match `36`, movement `62`, bots `37` checks, all `0 failed`; net `103 checks, 0 failed` in 6 runs of 8
+  with this change (and 3 of 3 without it): in the other 2 the known intermittent check failed, "the
+  passenger goes where the car goes (0.1 m)" (the car did not move in its second: the server's driving,
+  nothing of the weapon in the hands).
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the muzzle smoke's black ball (its cause; then the smoke back on phones if proved); the right hand
+  at the hip with the rifle and the shotgun; then a soldier's hands on the shotgun and the weapons carried
+  on the body; then the walk and the run.

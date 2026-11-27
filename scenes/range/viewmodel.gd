@@ -36,10 +36,19 @@ const TAC_ROT := Vector3(1.05, -0.1, -0.15)
 ## Close to a wall: the rifle comes back towards the chest and points down and inwards.
 const WALL_OFFSET := Vector3(-0.04, -0.06, 0.22)
 const WALL_ROT := Vector3(-0.75, 0.35, 0.2)
-## Pistol: held out further (both arms nearly straight), lower and less turned at the hip.
+## Pistol: held out further aimed (PISTOL_SIGHT_DISTANCE). At the hip its place is set by the right
+## wrist (PISTOL_HIP_WRIST: where the wrist is before the eye, pistol_hip), whatever the pistol's
+## size, and it is turned in and canted (PISTOL_HIP_ROT), so its side shows over both hands, as in
+## the shooters. (Until Nov 27 the hip pose was the aimed one plus (0.1, -0.09, 0.03), hardly
+## turned, (0.02, 0.06, 0.04): the pistol seen from straight behind, small, its hands under the
+## screen; the machine pistol, taller behind its sights, at the screen's corner with neither hand
+## in view.)
 const PISTOL_SIGHT_DISTANCE := 0.32
-const PISTOL_HIP_OFFSET := Vector3(0.1, -0.09, 0.03)
-const PISTOL_HIP_ROT := Vector3(0.02, 0.06, 0.04)
+const PISTOL_HIP_WRIST := Vector3(0.167, -0.174, -0.253)
+const PISTOL_HIP_ROT := Vector3(0.06, 0.35, 0.15)
+## A pack pistol whose magazine stands this far ahead of its trigger is a machine pistol: its grip
+## is behind the trigger, not round the magazine.
+const MAG_AHEAD := 0.02
 ## Drawing a weapon (switching): it comes up from below, muzzle low, tilted.
 const EQUIP_OFFSET := Vector3(0.03, -0.26, 0.1)
 const EQUIP_ROT := Vector3(-0.95, 0.2, 0.4)
@@ -1129,8 +1138,10 @@ func _wall_ahead(player: NetPlayer) -> float:
 ## under the receiver) slides back along the barrel until it is in reach, so the hand stays on the
 ## handguard, further back.
 const LEFT_REACH := 0.55
-## A pistol's reload: brought this far in towards the chest (and down) for it.
-const PISTOL_RELOAD_IN := Vector3(0.02, -0.09, 0.04)
+## A pistol's reload: brought this far in towards the chest (and down) for it. (4 cm lower and 2 cm
+## to the left since Nov 27, with the hip hold that much higher and further right: the reload
+## stays where it was on the screen, under the middle.)
+const PISTOL_RELOAD_IN := Vector3(0.0, -0.13, 0.04)
 var _skel: Skeleton3D
 var _left_shoulder_bone := -1
 func within_reach(target: Vector3, straight := false) -> Vector3:
@@ -2118,11 +2129,10 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 	_ads_eye = PISTOL_SIGHT_DISTANCE if pistol else SIGHT_DISTANCE
 	if pistol:
 		_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
-		_hip_pose = _ads_pose + PISTOL_HIP_OFFSET
-		# The grip is the magazine's well: the right wrist behind its top, the left lower.
-		# (Low on it: higher, the hands came up over the sights.)
-		_grip = mag + Vector3(0.02, -0.035, 0.07)
-		_fore = mag + Vector3(-0.045, -0.065, 0.05)
+		var hands := pistol_hands(mag, trigger)
+		_grip = hands[0]
+		_fore = hands[1]
+		_hip_pose = pistol_hip(_grip)
 		_case_kind = "pistol"
 	else:
 		_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
@@ -2138,17 +2148,36 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 	_port = Vector3(0.016, front.y - 0.03, mag.z - 0.06)
 
 
+## Where the wrists go on a pack pistol, from its magazine's and its trigger's places: [the right
+## wrist, the left]. A pistol's grip is its magazine's well: the right wrist behind its top, the
+## left lower (low on it: higher, the hands came up over the sights). A machine pistol's magazine
+## stands ahead of its trigger (MAG_AHEAD) and its grip is behind it: the right wrist behind the
+## grip, as far behind and under the trigger as a pistol's, the left hand round the magazine. (The
+## right hand was put on the machine pistol's magazine as on a pistol's grip, the grip behind it
+## bare.)
+static func pistol_hands(mag: Vector3, trigger: Vector3) -> Array[Vector3]:
+	if mag.z < trigger.z - MAG_AHEAD:
+		return [trigger + Vector3(0.02, -0.061, 0.113), mag + Vector3(-0.06, -0.03, 0.045)]
+	return [mag + Vector3(0.02, -0.035, 0.07), mag + Vector3(-0.045, -0.065, 0.05)]
+
+
+## A pistol's place at the hip from the right wrist's place on it (`grip`): the wrist at
+## PISTOL_HIP_WRIST before the eye, the pistol turned as PISTOL_HIP_ROT.
+static func pistol_hip(grip: Vector3) -> Vector3:
+	return PISTOL_HIP_WRIST - Basis.from_euler(PISTOL_HIP_ROT) * grip
+
+
 func _build_pistol() -> void:
 	var p := PistolModel.build(_root)
 	_muzzle = p["muzzle"]
 	var sight: Vector3 = p["sight"]
 	_ads_eye = PISTOL_SIGHT_DISTANCE
 	_ads_pose = Vector3(0.0, 0.0, -PISTOL_SIGHT_DISTANCE) - sight
-	_hip_pose = _ads_pose + PISTOL_HIP_OFFSET
 	var g: Vector3 = p["grip"]
 	# Wrists: the right one behind the top of the grip, the left lower and to the left.
 	_grip = g + Vector3(0.02, 0.02, 0.085)
 	_fore = g + Vector3(-0.045, -0.01, 0.06)
+	_hip_pose = pistol_hip(_grip)
 	_mag = p["mag"]
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = _mag_rest.origin

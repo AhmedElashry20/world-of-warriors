@@ -3,7 +3,7 @@ extends Node
 ## scope's look"), down Riyadh's main street:
 ##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-scope-shots=<dir>[,name[,weapons[,more]]]
 ## scope_<name>_<weapon>_hip.png and _aim.png for the assault rifle (0) and the marksman rifle (2),
-## or for the weapons named (their numbers joined by "+": 3 the shotgun, "0+3"). With "more" as a
+## or for the weapons named (their numbers joined by "+": 1 the pistol, 3 the shotgun, "0+3"). With "more" as a
 ## fourth part also _run (sprinting), _reload_1.._3 (three moments of a reload; of the second
 ## round's loading for a gun loaded a round at a time), _fire (just after a shot) and _pump (a pump
 ## gun's pump pulled back, or the same moment after a shot for the others).
@@ -51,8 +51,12 @@ func _run() -> void:
 		return f
 	for w: int in _weapons:
 		me.global_position = Vector3(-178.9, 0.0, -166.6)
-		me.loadout.choose_primary(w)
+		# 1: the pistol, the secondary, drawn while its button is held.
+		var base := NetInput.SECONDARY if w == 1 else 0
+		if w != 1:
+			me.loadout.choose_primary(w)
 		me.loadout.refill()
+		press[0] = base
 		aim[0] = false
 		await get_tree().create_timer(1.5).timeout
 		await _shot("%d_hip" % w)
@@ -63,11 +67,11 @@ func _run() -> void:
 			continue
 		aim[0] = false
 		stick[0] = Vector2(0, -1)
-		press[0] = NetInput.SPRINT
+		press[0] = base | NetInput.SPRINT
 		await get_tree().create_timer(1.2).timeout
 		await _shot("%d_run" % w)
 		stick[0] = Vector2.ZERO
-		press[0] = 0
+		press[0] = base
 		await get_tree().create_timer(1.0).timeout
 		# The reload before any shot (a shot's smoke would hang in its pictures). A gun loaded a
 		# round at a time is short of two rounds, and the second one's loading is pictured (the gun
