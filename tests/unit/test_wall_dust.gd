@@ -52,3 +52,11 @@ func test_each_house_its_own_patches() -> void:
 	check(code.contains("vec2 house = vec2(COLOR.r"), "a place in the noise from the house's tint")
 	check(code.contains("uv * metres / wear_metres + house"), "the patches read from that place")
 	check(code.contains("buv += house"), "the bricks under them shifted too")
+
+
+## Inside the open houses (vertex alpha 0) no fallen-plaster patches: the rooms are plastered and
+## lime-washed (the street's patches showed on every room's walls until Nov 27).
+func test_no_patches_inside() -> void:
+	var code := (load("res://scenes/maps/building.gdshader") as Shader).code
+	check(code.contains("float bare = smoothstep(0.675, 0.715, w) * worn * wall * COLOR.a;"), "the bricks show only outside")
+	check(code.contains("smoothstep(0.69, 0.73, w)) * worn * wall * COLOR.a;"), "and the patches' rims too")

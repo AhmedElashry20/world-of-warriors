@@ -47,6 +47,9 @@ func _run() -> void:
 	# building 269, its south wall), facing it.
 	if GameState.cli.get("look-shots", "").split(",").size() > 3 and r.map_name == "riyadh":
 		views.append(["w269", Vector3(-138.0, 0.1, -152.0), 180.0])
+		# And inside it, facing its south wall and its north wall.
+		views.append(["in269s", Vector3(-140.0, 0.1, -124.0), 180.0])
+		views.append(["in269n", Vector3(-140.0, 0.1, -130.0), 0.0])
 	# Close up: 6 m in front of the second open house's door wall (windows, the door), facing it.
 	var city := r.map as CityMap
 	if city and city.entered.size() > 1:

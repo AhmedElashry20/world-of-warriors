@@ -122,10 +122,12 @@ void fragment() {
 	float slow = texture(wear_tex, uv * metres / wear_metres + house).r;
 	float low = 1.0 - smoothstep(0.3, 3.0, world_pos.y);
 	float w = slow + low * 0.25 + noise * 0.06;
-	float bare = smoothstep(0.675, 0.715, w) * worn * wall;
+	// (Outside only: inside the open houses the rooms are plastered and lime-washed, and the
+	// street's fallen-plaster patches showed on every room's walls, the bricks and all; 2026-11-27.)
+	float bare = smoothstep(0.675, 0.715, w) * worn * wall * COLOR.a;
 	// The plaster's broken edge: a soft shade round each patch (its shadow on the bricks). (A thin
 	// dark rim of 0.22 read as lines drawn round the patches, like a map's contours.)
-	float rim = (smoothstep(0.64, 0.69, w) - smoothstep(0.69, 0.73, w)) * worn * wall;
+	float rim = (smoothstep(0.64, 0.69, w) - smoothstep(0.69, 0.73, w)) * worn * wall * COLOR.a;
 	col = mix(col, texture(brick_tex, buv).rgb * tint.rgb * COLOR.rgb * 0.88, bare);
 	col *= 1.0 - rim * 0.09;
 

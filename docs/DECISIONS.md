@@ -1168,3 +1168,13 @@ outside the street saw only the inside faces, up to the ceiling, lit as rooms, a
 nothing; from inside, the outer plaster. Its walls are now wound as `_extrude`'s
 (`CityMap.open_wall`), the inside faces the other way. Collision is two-sided and unchanged.
 After: the sky-blue share under the parapet 0.31 -> 0.01, in the street view and from 16 m.
+
+## 2026-11-27: inside the open houses, the rooms seen as rooms
+
+Pictures from inside Riyadh's open house 269 (new look_shot probe views, eye 1.6 m, facing its
+north wall with the doorway and its south wall): before this afternoon's wall winding fix the
+rooms showed the outer plaster (dark, the street's lighting); after it, the inside faces, lit as a
+room (the view's mean 73,55,38 -> 128,102,74). The street's fallen-plaster patches still showed on
+every room's walls, bricks and all; `bare` and its rim in building.gdshader now take the vertex
+alpha (outside 1, inside 0), as the streaks and the dust already did: the room walls plain
+plaster (detail contrast on the north wall 4.5 -> 2.3).

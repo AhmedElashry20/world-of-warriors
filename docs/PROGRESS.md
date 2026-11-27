@@ -12403,3 +12403,13 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 411, city 510, bot 37, story 24: 0 failed. Net 103 and match 36 once more each: 0 failed.
 - Still to look at: inside an open house now (the inside faces are what is seen from in there).
 - Next: a picture from inside an open house; then a forward roll or the next most wrong thing.
+
+### 2026-11-27 17:22 Riyadh: inside an open house: room walls, no street patches
+
+- `scenes/maps/building.gdshader`: `bare` and `rim` times `COLOR.a` (outside only).
+- `tools/look_shot.gd`: probe views inside house 269 (in269s, in269n).
+- `tests/unit/test_wall_dust.gd`: `test_no_patches_inside`.
+- Measured: inside view mean 73,55,38 (outer plaster, before the winding fix) -> 128,102,74;
+  wall detail contrast 4.5 -> 2.3 without the patches.
+- Unit 412, city 510: 0 failed.
+- Next: a forward roll from very high falls, or the next most wrong thing in the pictures.
