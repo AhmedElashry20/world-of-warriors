@@ -1034,3 +1034,12 @@ picks whichever is further on) puts the feet together a little ahead with the kn
 (`FLARE_RIGHT_FOOT`, `FLARE_RIGHT_KNEE_POLE`): knee 54 deg, feet 0.18 m apart. On the ground the
 flare eases out over 0.4 s, so the knees give under the landing. Still missing: higher up under
 the canopy the legs keep the walking stride, and there is no roll on a fast landing.
+
+## 2026-11-27: the dust at the foot of the walls, light, not soot
+
+With the shade brighter, the band at the foot of every wall in shade read as a near-black stripe:
+in the Riyadh door view, right of the door, 49 sRGB at the foot against 66 above (0.74). The
+band multiplied the plaster by `grime_color` 0.62, 0.5, 0.38 (and a contact shadow of 0.35 in the
+last half metre), soot rather than the sandy dust a desert town's walls carry. Now 0.82, 0.72, 0.58
+and 0.2: the foot reads 58 against 66 (0.87), still a dusty band, no longer a stripe. Same draw
+calls, frame rate unchanged.

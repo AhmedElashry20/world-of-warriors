@@ -31,7 +31,9 @@ uniform float ground_y = 0.62;
 uniform float grime_height = 1.1;
 // How much of the AO map darkens ambient light (all of it makes shaded walls too dark).
 uniform float ao_strength = 0.5;
-uniform vec3 grime_color : source_color = vec3(0.62, 0.5, 0.38);
+// (A light sandy dust, not soot: at 0.62, 0.5, 0.38 with the contact shadow at 0.35 the band read
+// as a near-black stripe along every wall in shade, 2026-11-27: 43 against 65 sRGB above it.)
+uniform vec3 grime_color : source_color = vec3(0.82, 0.72, 0.58);
 // Inside open houses (vertex alpha 0): light bounced in from the sunlit street and floor, which
 // the renderer does not trace, added as a share of the wall's own colour.
 uniform float bounce = 0.45;
@@ -43,7 +45,7 @@ uniform float floor_height = 3.4;
 uniform float streak_run = 1.7;
 uniform float streak_width = 1.6;
 // The wall's foot darker still where it meets the ground (light from the sky reaches it less).
-uniform float contact = 0.35;
+uniform float contact = 0.2;
 // How wet the walls are outside (rain: TimeOfDay.apply_weather).
 global uniform float wet;
 

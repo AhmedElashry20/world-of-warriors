@@ -1,0 +1,24 @@
+extends TestCase
+## The dust at the foot of the walls (scenes/maps/building.gdshader): a light sandy dust and a soft
+## contact shadow, not a near-black stripe (2026-11-27, the Riyadh door view: the foot of the wall
+## in shade 49 against 66 sRGB above it; 58 after).
+
+
+func _default(code: String, uniform: String) -> String:
+	var re := RegEx.create_from_string("uniform [a-z0-9]+ %s[^=]*= ([^;]+);" % uniform)
+	var m := re.search(code)
+	return m.get_string(1) if m else ""
+
+
+func test_dust_band_is_light() -> void:
+	var code := (load("res://scenes/maps/building.gdshader") as Shader).code
+	var grime := _default(code, "grime_color")
+	var nums := RegEx.create_from_string("[0-9]+\\.[0-9]+").search_all(grime)
+	check(nums.size() == 3, "grime_color has a default (%s)" % grime)
+	if nums.size() == 3:
+		var c := Color(float(nums[0].get_string()), float(nums[1].get_string()), float(nums[2].get_string()))
+		var lum := c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+		check(lum >= 0.65, "the dust darkens the wall at most to about two thirds (%.2f)" % lum)
+		check(c.r >= c.g and c.g >= c.b, "the dust is sand-coloured")
+	var contact := float(_default(code, "contact"))
+	check(contact > 0.0 and contact <= 0.25, "the contact shadow is soft (%.2f)" % contact)

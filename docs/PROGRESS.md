@@ -12281,3 +12281,12 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 400, 0 failed; movement 62, net 103, match 36: 0 failed.
 - Still wrong: higher up under the canopy the legs keep the walking stride; no roll on landing.
 - Next: the near-black grime band at the foot of the walls / the facade's repeat.
+
+### 2026-11-27 12:36 Riyadh: the dust band at the wall's foot no longer a black stripe
+
+- `scenes/maps/building.gdshader`: `grime_color` 0.62,0.5,0.38 -> 0.82,0.72,0.58; `contact` 0.35 -> 0.2.
+- `tests/unit/test_wall_dust.gd`: the defaults stay light and sand-coloured.
+- Measured (Riyadh door view, tier 1): foot of the wall 49 -> 58 sRGB against 66 above.
+- Unit 401, 0 failed; city 510 checks, 0 failed.
+- Still wrong: the facade texture repeats; the plaster in shade still reads brown more than beige.
+- Next: the legs' walking stride higher up under the canopy.
