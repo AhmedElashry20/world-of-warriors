@@ -36,6 +36,10 @@ signal voice_received(sender: int, channel: int, bytes: PackedByteArray)
 signal mortar_called(team: int)
 ## A team's UAV went up (see _set_uav).
 signal uav_started(team: int)
+## A falcon went up (see _falcon_added): whose, and on which side.
+signal falcon_released(owner_id: int, team: int)
+## Server: a falcon was shot down (who by).
+signal falcon_shot(id: int, by: int)
 ## Team match: someone was killed (for the kill feed); what with is in last_kill_with.
 signal kill_feed(killer: int, victim: int, head: bool)
 ## The local player chose a primary weapon (catalog index); `now`: it is in the hands already.
@@ -1041,6 +1045,188 @@ func _uav_sweep(dt: float) -> void:
 			uav_reports += 1
 
 
+# --- The falcon (docs/IDEAS.md, 1) -------------------------------------------------------
+
+## Server and clients: the falcons in the air, by id (FalconSim: one message places each alike
+## everywhere).
+var falcons := {}
+var _falcon_next := 1
+## Server: when each player may release his falcon again (msec, Time.get_ticks_msec()).
+var falcon_ready := {}
+## Server: seconds to each falcon's next look, and how many looks found enemies (the tests).
+var _falcon_ping := {}
+var falcon_reports := 0
+## Client (and a host): where our side's falcons saw enemies, [place, when (msec)]. The minimap
+## shows each FALCON_SHOWN msec (a look every FalconSim.PING keeps them up while they stay out).
+var falcon_marks: Array = []
+const FALCON_SHOWN := 1600
+var _falcon_nodes := {}
+
+
+## Whether `id` is on the side of `bird`'s owner (himself, or his team in a team match).
+func _falcon_friend(bird: FalconSim, id: int) -> bool:
+	if id == bird.owner_id:
+		return true
+	return bird.team >= 0 and tdm != null and tdm.team_of(id) == bird.team
+
+
+func _falcon_foe(bird: FalconSim, id: int) -> bool:
+	return not _falcon_friend(bird, id)
+
+
+## Server: `p` pressed FALCON. Released (true) when he stands on the ground, alive, out of a car,
+## in a match that is playing, and his last one went COOLDOWN seconds ago; it goes to where his
+## look meets the world (the ground under it when he looks at the sky), within REACH.
+func _server_release_falcon(p: NetPlayer) -> bool:
+	if not p.alive or p.knocked or p.in_vehicle != 0 or p.in_plane or p.freefall or p.chute:
+		return false
+	if tdm and tdm.phase != TdmMatch.Phase.PLAYING:
+		return false
+	var now := Time.get_ticks_msec()
+	if now < int(falcon_ready.get(p.peer_id, 0)):
+		return false
+	var eye := p.eye_position()
+	var dir := Hitscan.direction(p.yaw, p.pitch)
+	var aim := eye + dir * float(_world_ray(eye, dir, FalconSim.REACH)["dist"])
+	var down := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(aim + Vector3.UP, aim + Vector3.DOWN * 200.0, 1))
+	aim.y = (down["position"] as Vector3).y if not down.is_empty() else p.global_position.y
+	var bird := FalconSim.new()
+	bird.id = _falcon_next
+	_falcon_next += 1
+	bird.owner_id = p.peer_id
+	bird.team = tdm.team_of(p.peer_id) if tdm else -1
+	bird.from = p.global_position + Vector3(0.0, FalconSim.ARM_UP, 0.0)
+	bird.target = FalconSim.clamp_target(p.global_position, aim)
+	bird.tick = _tick
+	falcon_ready[p.peer_id] = now + int(FalconSim.COOLDOWN * 1000.0)
+	falcons[bird.id] = bird
+	_falcon_ping[bird.id] = 0.0
+	_rpc_falcon.rpc(bird.to_array())
+	_falcon_added(bird)
+	return true
+
+
+## Server: each falcon flies on; round its circle it looks every PING seconds, and the enemies in
+## the open under it go to its side's maps (to those players only: the others are not sent them)
+## and send its side's bots that are not fighting to look (as a UAV does).
+func _falcon_step(dt: float) -> void:
+	for fid: int in falcons.keys():
+		var bird: FalconSim = falcons[fid]
+		bird.t += dt
+		if bird.done():
+			_falcon_end(fid, false)
+			continue
+		if not bird.circling():
+			continue
+		_falcon_ping[fid] = float(_falcon_ping.get(fid, 0.0)) - dt
+		if _falcon_ping[fid] > 0.0:
+			continue
+		_falcon_ping[fid] = FalconSim.PING
+		var at := bird.position_at(bird.t)
+		var seen := PackedVector3Array()
+		for id in players:
+			var o: NetPlayer = players[id]
+			if o.alive and not o.in_plane and _falcon_foe(bird, id) and FalconSim.watches(bird.target, at, o.global_position, _falcon_clear):
+				seen.append(o.global_position)
+		if seen.is_empty():
+			continue
+		falcon_reports += 1
+		for peer: int in multiplayer.get_peers():
+			if _falcon_friend(bird, peer):
+				_rpc_falcon_seen.rpc_id(peer, seen)
+		if local_player and _falcon_friend(bird, local_player.peer_id):
+			_falcon_seen_here(seen)
+		for id: int in _bots:
+			var brain: BotBrain = _bots[id]
+			if brain.target or not brain.body.alive or not _falcon_friend(bird, id):
+				continue
+			var best := seen[0]
+			for v in seen:
+				if v.distance_to(brain.body.global_position) < best.distance_to(brain.body.global_position):
+					best = v
+			brain.hear_report(best, FalconSim.REACH + FalconSim.SIGHT)
+
+
+## A clear line for the falcon's eye: no wall, no roof and no smoke between.
+func _falcon_clear(a: Vector3, b: Vector3) -> bool:
+	return not smoke_between(a, b) and _clear_way(a, b)
+
+
+## Server: a falcon is gone (its time up, or `shot` down).
+func _falcon_end(fid: int, shot: bool) -> void:
+	falcons.erase(fid)
+	_falcon_ping.erase(fid)
+	_rpc_falcon_gone.rpc(fid, shot)
+	_falcon_gone_here(fid, shot)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_falcon(a: Array) -> void:
+	var bird := FalconSim.from_array(a)
+	if bird.alive:
+		falcons[bird.id] = bird
+		_falcon_added(bird)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_falcon_gone(fid: int, shot: bool) -> void:
+	falcons.erase(fid)
+	_falcon_gone_here(fid, shot)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _rpc_falcon_seen(seen: PackedVector3Array) -> void:
+	_falcon_seen_here(seen)
+
+
+func _falcon_seen_here(seen: PackedVector3Array) -> void:
+	var now := Time.get_ticks_msec()
+	for v in seen:
+		falcon_marks.append([v, now])
+	while falcon_marks.size() > 64 or (not falcon_marks.is_empty() and now - int(falcon_marks[0][1]) > FALCON_SHOWN):
+		falcon_marks.pop_front()
+
+
+## A falcon went up: drawn where there is a screen, and told to the HUD.
+func _falcon_added(bird: FalconSim) -> void:
+	if _fx != null:
+		var model := FalconModel.new(bird)
+		model.name = "Falcon%d" % bird.id
+		add_child(model)
+		model.place(bird.t, 0.0)
+		_falcon_nodes[bird.id] = model
+	falcon_released.emit(bird.owner_id, bird.team)
+
+
+func _falcon_gone_here(fid: int, shot: bool) -> void:
+	var model: FalconModel = _falcon_nodes.get(fid)
+	_falcon_nodes.erase(fid)
+	if model == null:
+		return
+	if shot and _fx:
+		_fx.impact(model.global_position, Vector3.UP, RangeFx.Surface.FLESH)
+	model.queue_free()
+
+
+## Client: the falcons fly on between the server's messages, at the time this client shows the
+## others (FalconSim.tick); a lost "gone" ends them a little after their time is up.
+func _falcon_client_step(dt: float) -> void:
+	for fid: int in falcons.keys():
+		var bird: FalconSim = falcons[fid]
+		bird.t = maxf(_render_time - float(bird.tick) * dt, 0.0)
+		if bird.t > bird.out_time() + FalconSim.CIRCLE_TIME + 2.0:
+			falcons.erase(fid)
+			_falcon_gone_here(fid, false)
+
+
+func _falcon_draw(dt: float) -> void:
+	for fid: int in _falcon_nodes:
+		var bird: FalconSim = falcons.get(fid)
+		if bird:
+			(_falcon_nodes[fid] as FalconModel).place(bird.t, dt)
+
+
 ## (`cache`: the lists already made this tick, by team. Made for each bot as it thought, 100
 ## players asked of each, it was 4.7 ms of a 100-player server's tick, more than the thinking.)
 func _bot_enemies(bot_id: int, cache := {}) -> Array:
@@ -1851,6 +2037,10 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		if not _server_pick_up(p) and not _server_enter_vehicle(p):
 			_server_use_door(p)
 	p.set_meta("use_held", use)
+	var falcon_now := f.has(NetInput.FALCON)
+	if falcon_now and not p.get_meta("falcon_held", false):
+		_server_release_falcon(p)
+	p.set_meta("falcon_held", falcon_now)
 	# One shot is `pellets` aims (a shotgun's): one sound and one hit marker for them all.
 	var per: int = maxi(res.get("pellets", 1), 1)
 	var shots: Array = res["shots"]
@@ -1942,6 +2132,15 @@ func _bullet_best(shooter: NetPlayer, origin: Vector3, dir: Vector3, max_d: floa
 		if not h.is_empty() and (best.is_empty() or h["dist"] < best["dist"]):
 			best = h
 			best["target"] = i
+	# An enemy falcon, where the shooter saw it (`vt`: it flies 22 m/s, a tenth of a second is 2 m).
+	for fid: int in falcons:
+		var bird: FalconSim = falcons[fid]
+		if not _falcon_foe(bird, shooter.peer_id):
+			continue
+		var at := bird.position_at(maxf(bird.t - (float(_tick) - vt) * _tick_dt(), 0.0))
+		var d := FalconSim.hit(origin, dir, at, max_d)
+		if d >= 0.0 and (best.is_empty() or d < best["dist"]):
+			best = {"dist": d, "head": false, "falcon": fid}
 	return best
 
 
@@ -1953,6 +2152,12 @@ func _apply_bullet(shooter: NetPlayer, data: WeaponData, best: Dictionary, dist:
 	var killed := false
 	if best.has("player"):
 		killed = _damage(shooter.peer_id, shooter, best["player"], dmg, best["head"], data.id, best.get("legs", false), best.get("arm", false))
+		surface = RangeFx.Surface.FLESH
+	elif best.has("falcon"):
+		killed = falcons.has(best["falcon"])
+		if killed:
+			falcon_shot.emit(best["falcon"], shooter.peer_id)
+			_falcon_end(best["falcon"], true)
 		surface = RangeFx.Surface.FLESH
 	else:
 		var t: Array = _targets[best["target"]]
@@ -5357,14 +5562,18 @@ func _physics_process(_dt: float) -> void:
 		_server_tick(_tick_dt())
 		_step_bullets(_tick_dt())
 		_uav_sweep(_tick_dt())
+		_falcon_step(_tick_dt())
 		server_tick_usec += Time.get_ticks_usec() - t0
 	elif status == "range.connected":
 		var t1 := Time.get_ticks_usec()
+		_falcon_client_step(_tick_dt())
 		_client_tick(_tick_dt())
 		cost["client: tick"] = int(cost.get("client: tick", 0)) + Time.get_ticks_usec() - t1
 	var t2 := Time.get_ticks_usec()
 	_step_grenades(_tick_dt())
 	cost["client: grenades"] = int(cost.get("client: grenades", 0)) + Time.get_ticks_usec() - t2
+	if not _falcon_nodes.is_empty():
+		_falcon_draw(_tick_dt())
 	cost["client: physics ticks"] = int(cost.get("client: physics ticks", 0)) + 1
 
 
@@ -5749,6 +5958,7 @@ func _sample_input() -> NetInput:
 		f.buttons |= NetInput.RELOAD if Input.is_action_pressed("reload") else 0
 		f.buttons |= NetInput.HEAL if Input.is_action_pressed("heal") else 0
 		f.buttons |= NetInput.BOOST if Input.is_action_pressed("boost") else 0
+		f.buttons |= NetInput.FALCON if Input.is_action_pressed("falcon") else 0
 		# 1 the first long gun, 2 the pistol, 3 the second long gun; the switch key goes round them.
 		var carry2 := local_player != null and local_player.loadout.primary2 >= 0
 		if Input.is_action_just_pressed("weapon_primary"):

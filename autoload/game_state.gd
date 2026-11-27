@@ -326,6 +326,10 @@ func _ready() -> void:
 			var look: Node = load("res://tools/look_shot.gd").new()
 			look.name = "LookShot"
 			add_child.call_deferred(look)
+		if cli.has("falcon-shots"):
+			var falcon: Node = load("res://tools/falcon_shot.gd").new()
+			falcon.name = "FalconShot"
+			add_child.call_deferred(falcon)
 		if cli.has("move-shots"):
 			var move: Node = load("res://tools/move_showcase.gd").new()
 			move.name = "MoveShowcase"

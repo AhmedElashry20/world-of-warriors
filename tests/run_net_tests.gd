@@ -27,6 +27,10 @@ var _smoke_a := false
 var _flash_a := false
 var _use_ticks_a := 0
 var _boost_ticks_a := 0
+var _falcon_ticks_a := 0
+## Client B's gun for the falcon check: where to aim (Callable -> Vector3), hold ADS, taps left.
+var _aim_b: Callable
+var _fire_ticks_b := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
 
@@ -45,6 +49,14 @@ func _run() -> void:
 		if _use_ticks_b > 0:
 			fb.buttons |= NetInput.USE
 			_use_ticks_b -= 1
+		if _aim_b.is_valid() and _b.local_player:
+			var d: Vector3 = (_aim_b.call() - _b.local_player.eye_position()).normalized()
+			fb.yaw = atan2(-d.x, -d.z)
+			fb.pitch = asin(d.y)
+			fb.buttons |= NetInput.AIM
+		if _fire_ticks_b > 0:
+			fb.buttons |= NetInput.FIRE
+			_fire_ticks_b -= 1
 		return fb)
 
 	var joined := await _wait_until(func() -> bool:
@@ -103,6 +115,7 @@ func _run() -> void:
 	await _fall_checks()
 	await _pills_checks()
 	await _bleed_checks()
+	await _falcon_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -261,6 +274,63 @@ func _pills_checks() -> void:
 	var held := await _wait_until(func() -> bool: return float(_a.local_player.loadout.boost) > 30.0, 2.0)
 	check(held, "A's own client holds the energy")
 	sa.loadout.boost = 0.0
+
+
+## The falcon (FalconSim, docs/IDEAS.md 1): A releases it at B's feet; every client sees it fly
+## out and circle; round its circle it shows B, in the open under it, on A's map and not on B's
+## own; a second press inside COOLDOWN releases nothing; B shoots it down and it is gone everywhere.
+func _falcon_checks() -> void:
+	var sa: Node3D = _server.players[_id(_a)]
+	var sb: Node3D = _server.players[_id(_b)]
+	print("  falcon: A and B %.1f m apart" % sa.global_position.distance_to(sb.global_position))
+	_aim_a = func() -> Vector3: return sb.global_position + Vector3(0.0, 0.05, 0.0)
+	await _seconds(0.3)
+	_falcon_ticks_a = 2
+	var up := await _wait_until(func() -> bool: return _server.falcons.size() == 1 and _a.falcons.size() == 1 and _b.falcons.size() == 1, 3.0)
+	check(up, "FALCON: one falcon up on the server and on both clients")
+	if not up:
+		_aim_a = Callable()
+		return
+	var fid: int = _server.falcons.keys()[0]
+	var bird: Variant = _server.falcons[fid]
+	print("  falcon: circles %.1f m from B, %.1f s out" % [Vector2(bird.target.x - sb.global_position.x, bird.target.z - sb.global_position.z).length(), bird.out_time()])
+	check(bird.owner_id == _id(_a), "it is A's")
+	check(_b.get_node_or_null("Falcon%d" % fid) != null, "B sees it (its bird drawn)")
+	var seen := await _wait_until(func() -> bool: return not _a.falcon_marks.is_empty(), bird.out_time() + 3.0)
+	check(seen, "round its circle it shows B on A's map (%d reports)" % _server.falcon_reports)
+	if seen:
+		var m: Vector3 = _a.falcon_marks[-1][0]
+		check(m.distance_to(sb.global_position) < 1.0, "where B stands (%.2f m off)" % m.distance_to(sb.global_position))
+	check(_b.falcon_marks.is_empty(), "B is not sent his own place")
+	# (A client shows the others as they were INTERP_DELAY ago, and the bird with them: where the
+	# server has it at that time, which is where a shot is judged.)
+	var ca: Vector3 = _a.falcons[fid].position_at(_a.falcons[fid].t)
+	var cs: Vector3 = bird.position_at(_a._render_time - bird.tick / float(Engine.physics_ticks_per_second))
+	check(ca.distance_to(cs) < 0.6, "A's client flies it where the server had it at A's view time, a frame or two (%.2f m; %.2f m behind its now)" % [ca.distance_to(cs), ca.distance_to(bird.position_at(bird.t))])
+	_falcon_ticks_a = 2
+	await _seconds(0.3)
+	check(_server.falcons.size() == 1, "a second press inside COOLDOWN releases nothing")
+	_aim_a = Callable()
+	# B brings it down: aimed where his own client sees it, a tap at a time.
+	_aim_b = func() -> Vector3:
+		var fb: Variant = _b.falcons.get(fid)
+		return fb.position_at(fb.t) if fb else _b.local_player.eye_position() + Vector3.FORWARD
+	await _seconds(0.4)
+	# (A tap every 0.3 s: held, the rifle's climb walked the shots off it.)
+	var shot := [0, 0]
+	var down := await _wait_until(func() -> bool:
+		if _fire_ticks_b == 0 and _server.falcons.has(fid) and Time.get_ticks_msec() > shot[1]:
+			_fire_ticks_b = 1
+			shot[0] += 1
+			shot[1] = Time.get_ticks_msec() + 300
+		return not _server.falcons.has(fid), 8.0)
+	check(down and bird.t < bird.out_time() + FalconSim.CIRCLE_TIME, "B shoots it down (%d shots)" % shot[0])
+	var gone := await _wait_until(func() -> bool: return _a.falcons.is_empty() and _b.falcons.is_empty() and _a.get_node_or_null("Falcon%d" % fid) == null, 2.0)
+	check(gone, "and it is gone on both clients")
+	_aim_b = Callable()
+	_fire_ticks_b = 0
+	_server.falcon_ready.clear()
+	await _seconds(0.3)
 
 
 ## A hard landing hurts (BalanceConfig.fall_damage, the Unreal rules' numbers): A dropped from 10 m
@@ -788,6 +858,9 @@ func _bot_a() -> NetInput:
 	if _boost_ticks_a > 0:
 		f.buttons |= NetInput.BOOST
 		_boost_ticks_a -= 1
+	if _falcon_ticks_a > 0:
+		f.buttons |= NetInput.FALCON
+		_falcon_ticks_a -= 1
 	if _fire_ticks_a > 0:
 		f.buttons |= NetInput.FIRE
 		_fire_ticks_a -= 1

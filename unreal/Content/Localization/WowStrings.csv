@@ -787,3 +787,7 @@ voice.reloading,Reloading!
 voice.grenade,Grenade!
 voice.hit,I'm hit!
 voice.kill,Enemy down!
+range.falcon_out,Falcon away: it circles where you looked and shows your side the enemies in the open
+range.falcon_theirs,An enemy falcon is circling: keep under a roof
+range.falcon_wait,Your falcon is resting: %d s
+tip.falcon,"X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof."

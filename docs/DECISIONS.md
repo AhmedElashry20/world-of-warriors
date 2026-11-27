@@ -1178,3 +1178,26 @@ room (the view's mean 73,55,38 -> 128,102,74). The street's fallen-plaster patch
 every room's walls, bricks and all; `bare` and its rim in building.gdshader now take the vertex
 alpha (outside 1, inside 0), as the streaks and the dust already did: the room walls plain
 plaster (detail contrast on the north wall 4.5 -> 2.3).
+
+## 2026-11-27: the falcon (docs/IDEAS.md 1), first playable
+
+- X (NetInput.FALCON) releases it where the look meets the world (the ground under it when the
+  look is at the sky), within 120 m. It flies out at 22 m/s, then circles 28 m up, 12 m round,
+  soaring at 11 m/s (at 22 m/s a 12 m circle asked a 76 degree bank) for 20 s; it may go again
+  90 s after it went. Numbers are a first guess, to tune by playing.
+- The server alone decides what it sees: every second round its circle, the enemies standing
+  within 40 m of the point with a clear line from the bird to their chest (no roof, no wall, no
+  smoke). Their places go only to the owner's side (`rpc_id` to those peers; the other side is
+  never sent them) and to that side's bots that are not fighting (as a UAV's sweep).
+- Everyone gets one message per falcon (who, from, to, the server tick); the flight is a function
+  of time, so each client flies it with no more traffic. A client flies it at its view time
+  (the server's tick minus the interpolation delay, as it shows the players), so a shot aimed
+  where the client sees it is judged by the server where it was at that time: first try, it
+  missed by 1.0 m (the bird flown at the client's own now); with the view time, B's first shot
+  brought it down.
+- A bullet within 0.6 m of its middle brings it down (one hit). Only the other side's bullets.
+- Drawn as a simple procedural bird (FalconModel: long pointed swept wings, dark brown above,
+  pale below, beating on the way out, soaring and banked round the circle). Its cry is made in
+  code (no recording, nothing to license).
+- Not yet: a touch button for the phone, bots releasing it, a falcon's shadow on the ground,
+  a better model (Unreal).

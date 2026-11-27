@@ -34,7 +34,9 @@ const FLASH := 65536
 const TAC_SPRINT := 131072
 ## Held: take pills (Loadout.PILL_BOOST energy), at any health.
 const BOOST := 262144
-const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST
+## Pressed: release the falcon at where the look meets the world (FalconSim; docs/IDEAS.md 1).
+const FALCON := 524288
+const ALL_BUTTONS := JUMP | SPRINT | CROUCH | WALK | FIRE | AIM | RELOAD | PRONE | LEAN_LEFT | LEAN_RIGHT | SECONDARY | GRENADE | USE | SMOKE | WEAPON2 | HEAL | FLASH | TAC_SPRINT | BOOST | FALCON
 const PITCH_LIMIT := 1.45
 const FIELDS := 7
 

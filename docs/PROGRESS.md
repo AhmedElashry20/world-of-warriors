@@ -12413,3 +12413,22 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   wall detail contrast 4.5 -> 2.3 without the patches.
 - Unit 412, city 510: 0 failed.
 - Next: a forward roll from very high falls, or the next most wrong thing in the pictures.
+
+### 2026-11-27 18:01 Riyadh: the falcon (first playable)
+
+- New: `core/net/falcon_sim.gd` (FalconSim: flight, bank, what it watches, bullet hit, the message),
+  `scenes/range/falcon_model.gd` (the bird and its cry), `tools/falcon_shot.gd` (--wow-falcon-shots),
+  `tools/falcon_preview.gd`, `tests/unit/test_falcon.gd`.
+- Changed: `core/net/net_input.gd` (FALCON), `core/input_setup.gd` (X), `scenes/range/range.gd`
+  (release, flight, looks, reports to the owner's side and its bots, the client's flight at view
+  time, bullets bring it down), `hud_minimap.gd` (the ground it watches, the enemies it saw),
+  `range_hud.gd` (released / enemy falcon / resting messages), strings (ar + en, Unreal too),
+  a loading tip, `autoload/game_state.gd` (the shot tool), `tests/run_net_tests.gd` (_falcon_checks).
+- Tests: unit 417, 0 failed. Net twice 113 checks, 0 failed (A releases it at B's feet: up on the
+  server and both clients; B on A's map 0.00 m off, not on B's; a second press within 90 s does
+  nothing; B's first shot brings it down; gone on both clients). Match twice 36 checks, 0 failed.
+- Picture (Riyadh, the same view before/after): the falcon circling 43 m off, about 15 px wide at
+  1280x720; the minimap shows its ring and the enemy it saw (5 reports in 2.5 s).
+- Still wrong: it is small and plain on screen (a real falcon's size); no touch button yet; bots
+  do not release one; no shadow.
+- Next: the touch button and the bots' falcon; then the haboob (docs/IDEAS.md 2).

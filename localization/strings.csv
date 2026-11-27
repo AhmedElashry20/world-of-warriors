@@ -787,3 +787,7 @@ voice.reloading,Reloading!,أعبّي ذخيرة!
 voice.grenade,Grenade!,قنبلة!
 voice.hit,I'm hit!,انصبت!
 voice.kill,Enemy down!,طاح واحد!
+range.falcon_out,Falcon away: it circles where you looked and shows your side the enemies in the open,الصقر طار: هيلف فوق المكان اللي بصيت عليه ويوري فريقك الأعداء اللي في المكشوف
+range.falcon_theirs,An enemy falcon is circling: keep under a roof,صقر للعدو بيلف فوق: خليك تحت سقف
+range.falcon_wait,Your falcon is resting: %d s,الصقر بيرتاح: %d ث
+tip.falcon,"X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof.",زرار X بيطلق الصقر بتاعك مكان ما بتبص: 20 ثانية بيوري فريقك الأعداء اللي في المكشوف تحته. انشن على صقر العدو ووقعه، أو ادخل تحت سقف.

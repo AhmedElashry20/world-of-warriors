@@ -27,6 +27,8 @@ const ACTIONS := {
 	"heal": [{"key": KEY_H}],
 	# Online range: take pills (energy) at any health.
 	"boost": [{"key": KEY_J}],
+	# Online range: release the falcon where you look.
+	"falcon": [{"key": KEY_X}],
 	# Online range: 1 the rifle, 2 the pistol; the wheel or Y swaps between them.
 	"weapon_primary": [{"key": KEY_1}],
 	"weapon_secondary": [{"key": KEY_2}],

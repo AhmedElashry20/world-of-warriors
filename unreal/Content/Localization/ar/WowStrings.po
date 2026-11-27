@@ -3154,3 +3154,19 @@ msgstr "انصبت!"
 msgctxt "WowStrings,voice.kill"
 msgid "Enemy down!"
 msgstr "طاح واحد!"
+
+msgctxt "WowStrings,range.falcon_out"
+msgid "Falcon away: it circles where you looked and shows your side the enemies in the open"
+msgstr "الصقر طار: هيلف فوق المكان اللي بصيت عليه ويوري فريقك الأعداء اللي في المكشوف"
+
+msgctxt "WowStrings,range.falcon_theirs"
+msgid "An enemy falcon is circling: keep under a roof"
+msgstr "صقر للعدو بيلف فوق: خليك تحت سقف"
+
+msgctxt "WowStrings,range.falcon_wait"
+msgid "Your falcon is resting: %d s"
+msgstr "الصقر بيرتاح: %d ث"
+
+msgctxt "WowStrings,tip.falcon"
+msgid "X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof."
+msgstr "زرار X بيطلق الصقر بتاعك مكان ما بتبص: 20 ثانية بيوري فريقك الأعداء اللي في المكشوف تحته. انشن على صقر العدو ووقعه، أو ادخل تحت سقف."

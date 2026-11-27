@@ -22,6 +22,8 @@ const BUDGET_MS := 3
 const REFRESH_MS := 250
 ## Gunfire shows an enemy on the map this long (msec).
 const SHOT_SHOWN := 2500
+## How long a falcon's report shows an enemy (msec; range.gd keeps the same).
+const FALCON_SHOWN := 1600
 const FRIEND := Color("5aa0d8")
 const ENEMY := Color("d0614b")
 
@@ -350,6 +352,20 @@ func _draw() -> void:
 			# (Firing gives a position away for a moment; a UAV shows every enemy.)
 			if not icon.call("map_enemy", o.global_position, 20.0, ENEMY):
 				mark.call(o.global_position, ENEMY, 4.0)
+	# Our falcons: the ground each watches (FalconSim.SIGHT round its point), and the enemies it
+	# saw there a moment ago, where it saw them.
+	var birds: Dictionary = session.get("falcons") if session.get("falcons") != null else {}
+	for fid: int in birds:
+		var bird: FalconSim = birds[fid]
+		if bird.owner_id == me or (tdm and bird.team >= 0 and bird.team == tdm.team_of(me)):
+			var c := xf * to_pixel(bird.target, _corner, _px)
+			var r := FalconSim.SIGHT * scale_px / _px
+			draw_arc(c, r, 0.0, TAU, 48, Color(FRIEND, 0.75 if bird.circling() else 0.35), 1.5)
+	var marks: Array = session.get("falcon_marks") if session.get("falcon_marks") != null else []
+	for m: Array in marks:
+		if now - int(m[1]) < FALCON_SHOWN:
+			if not icon.call("map_enemy", m[0], 20.0, ENEMY):
+				mark.call(m[0], ENEMY, 4.0)
 	# The cars (PUBG's map shows them).
 	if session.get("vehicles") != null:
 		for vid: int in session.vehicles:
