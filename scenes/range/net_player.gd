@@ -968,6 +968,7 @@ func height_over_ground() -> float:
 ## looking up), built the first time it is needed.
 func _show_canopy() -> void:
 	if not chute:
+		_flare_seen = move_toward(_flare_seen, 0.0, get_process_delta_time() * 2.5)
 		if _canopy:
 			_canopy.visible = false
 		return
@@ -1147,6 +1148,8 @@ func _process_timed(dt: float) -> void:
 	# (The box position, as far as the body is tipped.)
 	if _soldier:
 		_soldier.fall = ease(_dive_seen, -1.6)
+		# (The flare's hands and legs; eased out on the ground, the knees giving under the landing.)
+		_soldier.flare = ease(_flare_seen, -1.6)
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
 	if _revive_seen > 0.0:
 		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt

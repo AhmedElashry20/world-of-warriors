@@ -12268,3 +12268,16 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit: 399 tests, 0 failed.
 - Still wrong: the grime band at the foot of the walls is a near-black stripe; the facade repeats.
 - Next: the landing after the parachute (knees bending, a roll) and the body under the canopy.
+
+### 2026-11-27 12:28 Riyadh: hands and legs through the parachute's flare
+
+- `scenes/range/soldier_model.gd`: `flare`, `FLARE_RIGHT_HAND/FOOT/KNEE_POLE`, `legs_pose()`;
+  the legs' IK markers follow the fall or the flare; the hands pull the lines down in the flare.
+- `scenes/range/net_player.gd`: `_soldier.flare` from the eased flare; eased out on the ground.
+- `tools/soldier_preview.gd`: `flare=` for drop=chute; `tools/drop_shot.gd`: a picture at touchdown.
+- `tests/unit/test_chute_flare.gd`: `test_flare_legs`.
+- Measured (soldier_preview drop=chute): knee 37 -> 54 deg, feet 0.48 -> 0.18 m apart, hands
+  1.84 -> 1.02 m up. In the Cairo drop the touchdown speed is unchanged (1.02 m/s).
+- Unit 400, 0 failed; movement 62, net 103, match 36: 0 failed.
+- Still wrong: higher up under the canopy the legs keep the walking stride; no roll on landing.
+- Next: the near-black grime band at the foot of the walls / the facade's repeat.

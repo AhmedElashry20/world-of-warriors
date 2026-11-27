@@ -199,8 +199,26 @@ const FALL_RIGHT_HAND := Vector3(0.56, 1.6, -0.12)
 const FALL_RIGHT_ELBOW_POLE := Vector3(1.4, 1.3, 0.1)
 const FALL_RIGHT_FOOT := Vector3(0.25, 0.58, 0.32)
 const FALL_RIGHT_KNEE_POLE := Vector3(0.36, 0.6, -1.2)
+## The parachute's flare (set by the body: NetPlayer's flare under the canopy, eased), 0..1: both
+## steering lines pulled down to the hips, the legs together with the knees a little bent and the
+## feet a little ahead, ready for the ground (a parachutist's landing; until Nov 27 the body hung
+## straight under the canopy, the hands over the shoulders, to the ground). The right hand's
+## place and foot's place and where the knees are drawn to, in the model's frame (as FALL_*).
+var flare := 0.0
+const FLARE_RIGHT_HAND := Vector3(0.24, 1.02, -0.12)
+const FLARE_RIGHT_FOOT := Vector3(0.09, 0.14, -0.16)
+const FLARE_RIGHT_KNEE_POLE := Vector3(0.1, 0.6, -1.0)
+
+
+## The legs' own reach for the free fall (`fall`) or the flare (`flare`), whichever is further on:
+## [weight, right foot, right knee pole] (the left mirrored).
+static func legs_pose(fall_amount: float, flare_amount: float) -> Array:
+	if fall_amount >= flare_amount:
+		return [fall_amount, FALL_RIGHT_FOOT, FALL_RIGHT_KNEE_POLE]
+	return [flare_amount, FLARE_RIGHT_FOOT, FLARE_RIGHT_KNEE_POLE]
 var _fall_ik: TwoBoneIK3D
 var _fall_feet: Array[Marker3D] = []
+var _fall_knees: Array[Marker3D] = []
 var _right_pole: Marker3D
 var _left_pole: Marker3D
 var _right_pole_rest := Vector3.ZERO
@@ -1022,6 +1040,11 @@ func _apply_action() -> void:
 		var to_pivot := _aim_pivot.transform.affine_inverse()
 		_right_target.position = _right_target.position.lerp(to_pivot * FALL_RIGHT_HAND, fall)
 		_left_target.position = _left_target.position.lerp(to_pivot * mirrored(FALL_RIGHT_HAND), fall)
+	# The flare: the steering lines pulled down to the hips.
+	if flare > 0.0 and _on_lines and not _wounded:
+		var to_pivot := _aim_pivot.transform.affine_inverse()
+		_right_target.position = _right_target.position.lerp(to_pivot * FLARE_RIGHT_HAND, flare)
+		_left_target.position = _left_target.position.lerp(to_pivot * mirrored(FLARE_RIGHT_HAND), flare)
 	if _brace > 0.0 and _aim_pivot.is_inside_tree():
 		_left_target.position = _left_target.position.lerp(_aim_pivot.to_local(_brace_at), ease(_brace, -1.6))
 	# Bleeding, standing still and not aiming: the left hand off the weapon, pressed to the wound at
@@ -1344,8 +1367,9 @@ func _fall_pose() -> void:
 	if _right_pole:
 		_right_pole.position = _right_pole_rest.lerp(FALL_RIGHT_ELBOW_POLE, fall)
 		_left_pole.position = _left_pole_rest.lerp(mirrored(FALL_RIGHT_ELBOW_POLE), fall)
+	var legs := legs_pose(fall, flare)
 	if _fall_ik == null:
-		if fall <= 0.0:
+		if float(legs[0]) <= 0.0:
 			return
 		_fall_ik = TwoBoneIK3D.new()
 		_fall_ik.setting_count = 2
@@ -1363,10 +1387,14 @@ func _fall_pose() -> void:
 			var knee := Marker3D.new()
 			knee.position = mirrored(FALL_RIGHT_KNEE_POLE) if k == 0 else FALL_RIGHT_KNEE_POLE
 			add_child(knee)
+			_fall_knees.append(knee)
 			_fall_ik.set_target_node(k, _fall_ik.get_path_to(foot))
 			_fall_ik.set_pole_node(k, _fall_ik.get_path_to(knee))
-	_fall_ik.influence = fall
-	_fall_ik.active = fall > 0.0
+	for k in 2:
+		_fall_feet[k].position = mirrored(legs[1]) if k == 0 else legs[1]
+		_fall_knees[k].position = mirrored(legs[2]) if k == 0 else legs[2]
+	_fall_ik.influence = float(legs[0])
+	_fall_ik.active = float(legs[0]) > 0.0
 
 
 func _crouch_walk(drop: float) -> void:

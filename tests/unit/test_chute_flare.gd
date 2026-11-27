@@ -26,3 +26,17 @@ func test_no_flare_higher_up() -> void:
 	for vy: float in [-7.0, -3.5, -1.0]:
 		var old := move_toward(vy, -3.5, 4.0 * 0.05) if vy < -3.5 else maxf(vy - 9.8 * 0.05, -3.5)
 		check(is_equal_approx(NetPlayer.chute_down(vy, 3.5, 30.0, 9.8, 0.05), old), "30 m up the sink is as before (from %.1f m/s)" % vy)
+
+
+## The legs through the drop (SoldierModel.legs_pose): the free fall's box position while falling,
+## the flare's landing legs under the canopy (feet together, a little ahead, knees a little bent).
+func test_flare_legs() -> void:
+	var off := SoldierModel.legs_pose(0.0, 0.0)
+	check(float(off[0]) == 0.0, "standing: the legs' own reach off")
+	var falling := SoldierModel.legs_pose(0.8, 0.0)
+	check(falling[1] == SoldierModel.FALL_RIGHT_FOOT and is_equal_approx(float(falling[0]), 0.8), "falling free: the box position's legs")
+	var flaring := SoldierModel.legs_pose(0.0, 0.6)
+	check(flaring[1] == SoldierModel.FLARE_RIGHT_FOOT and is_equal_approx(float(flaring[0]), 0.6), "in the flare: the landing legs")
+	var foot: Vector3 = SoldierModel.FLARE_RIGHT_FOOT
+	check(foot.z < 0.0 and foot.y > 0.05 and absf(foot.x) < 0.15, "the feet together, a little ahead and raised (knees bent)")
+	check(SoldierModel.FLARE_RIGHT_HAND.y < 1.2, "the steering lines pulled down to the hips")

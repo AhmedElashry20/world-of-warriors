@@ -81,6 +81,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	print("DROP touchdown: %.2f m/s down, %.2f m/s across (landed: %s)" % [-last.y, Vector2(last.x, last.z).length(), not me.chute])
+	await _shot("landed")
 	print("DROP DONE")
 	get_tree().quit()
 

@@ -1022,3 +1022,15 @@ from the fog's to the sky's blue, 0.5 when absent). `noon` and `noon_city` take 
 door wall 77,54,33, wall 85,61,39, sunlit street 151,149,144, cover 136,125,112 (from 127); same draw
 calls and frame rate. The other times of day are unchanged. Still wrong: the dark grime band at the
 foot of the walls reads as a black stripe, and the facade texture repeats.
+
+## 2026-11-27: the body through the parachute's flare
+
+Under the canopy the body hung to the ground in the standing pose: the hands over the shoulders on
+the lines and the legs in the tactical stance's stride, one forward, one back (knee 37 deg, feet
+0.48 m apart). Through the flare (`SoldierModel.flare`, set from NetPlayer's eased flare, which
+every peer works out from the same height) the hands now pull the lines down to the hips
+(`FLARE_RIGHT_HAND`) and the legs' own reach (the free fall's TwoBoneIK3D, `legs_pose(fall, flare)`
+picks whichever is further on) puts the feet together a little ahead with the knees bent
+(`FLARE_RIGHT_FOOT`, `FLARE_RIGHT_KNEE_POLE`): knee 54 deg, feet 0.18 m apart. On the ground the
+flare eases out over 0.4 s, so the knees give under the landing. Still missing: higher up under
+the canopy the legs keep the walking stride, and there is no roll on a fast landing.

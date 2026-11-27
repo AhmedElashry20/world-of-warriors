@@ -14,6 +14,8 @@ extends SceneTree
 ## also seen as the player sees himself from behind and above (soldier_<n>_game.png); `drop=old`
 ## after it: the body as it was drawn before SoldierModel.fall (its amount left at 0).
 
+## The parachute flare for drop=chute (`flare=`).
+var flare_at := 0.0
 var _out := ""
 
 
@@ -42,6 +44,8 @@ func _run() -> void:
 			close = true
 		elif a.begins_with("drop="):
 			drop = a.trim_prefix("drop=")
+		elif a.begins_with("flare="):
+			flare_at = float(a.trim_prefix("flare="))
 		elif a == "drop=old" or a == "old":
 			drop_old = true
 		else:
@@ -208,6 +212,9 @@ func _drop_views(soldier: Node3D, world: Node3D, cam: Camera3D, what: String, ol
 	soldier.set_empty_handed(true, not free)
 	if "fall" in soldier and not old:
 		soldier.fall = 1.0 if free else 0.0
+	# (`flare=` 0..1: the parachute's flare, the lines pulled down and the legs ready to land.)
+	if "flare" in soldier and not free:
+		soldier.flare = flare_at
 	if not free:
 		var canopy: Node3D = (load("res://scenes/range/chute_model.gd") as GDScript).build()
 		world.add_child(canopy)
