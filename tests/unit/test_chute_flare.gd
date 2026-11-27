@@ -54,3 +54,26 @@ func test_hanging_legs() -> void:
 	var half := SoldierModel.legs_pose(0.0, 0.5, 1.0)
 	check((half[1] as Vector3).is_equal_approx(SoldierModel.HANG_RIGHT_FOOT.lerp(SoldierModel.FLARE_RIGHT_FOOT, 0.5)), "half into the flare: between the two")
 	check(SoldierModel.legs_pose(1.0, 0.0, 0.0)[1] == SoldierModel.FALL_RIGHT_FOOT, "falling free: the box position")
+
+
+## Steering under the canopy (NetPlayer.steer_pull): drifting right or turning right pulls the
+## right line (positive), left the left; nothing going straight; never past a full pull.
+func test_steering_pull() -> void:
+	var yaw := 0.3
+	var right := Basis(Vector3.UP, yaw) * Vector3.RIGHT
+	var ahead := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	check(is_zero_approx(NetPlayer.steer_pull(Vector2(ahead.x, ahead.z) * 7.0, yaw, 0.0)), "straight ahead: no pull")
+	check(NetPlayer.steer_pull(Vector2(right.x, right.z) * 3.5, yaw, 0.0) > 0.4, "drifting right: the right line")
+	check(NetPlayer.steer_pull(Vector2(-right.x, -right.z) * 3.5, yaw, 0.0) < -0.4, "drifting left: the left line")
+	check(NetPlayer.steer_pull(Vector2.ZERO, yaw, -0.6) > 0.4, "turning right (yaw falling): the right line")
+	check(NetPlayer.steer_pull(Vector2(right.x, right.z) * 20.0, yaw, -5.0) == 1.0, "never past a full pull")
+
+
+## The canopy turns about where its lines meet (NetPlayer.CANOPY_PIVOT, ChuteModel.RISERS' height):
+## banked or flared, the lines' ends stay on the shoulders.
+func test_canopy_turns_about_the_risers() -> void:
+	var riser: Vector3 = (load("res://scenes/range/chute_model.gd") as GDScript).RISERS[1]
+	check(is_equal_approx(NetPlayer.CANOPY_PIVOT.y, riser.y), "the pivot at the risers' height")
+	var turned := Basis.from_euler(Vector3(NetPlayer.FLARE_PITCH, 0.0, -NetPlayer.CANOPY_BANK))
+	var t := Transform3D(turned, NetPlayer.CANOPY_PIVOT - turned * NetPlayer.CANOPY_PIVOT)
+	check((t * riser).distance_to(riser) < 0.12, "a riser stays within 12 cm of its shoulder (%.2f m)" % (t * riser).distance_to(riser))

@@ -1064,3 +1064,17 @@ slow patches of the wear noise (`second_look` 0.8). Measured on the textures the
 correlation along a 12-tile wall 1.000 -> 0.352 (grey_plaster_03) and 0.431 (clay_plaster). Two
 more texture reads per wall pixel; same draw calls. The normal and AO maps still repeat (the
 relief's light and dark), and the brick patches keep their own 3 m repeat.
+
+## 2026-11-27: steering pulls under the canopy, the canopy turned about the risers
+
+Under the canopy the hands stayed up on the lines and the canopy level whichever way it went.
+Now the line on the side of a turn is pulled down (`SoldierModel.steer`, `STEER_PULL` 0.4 m) and
+the canopy banks into it (`NetPlayer.CANOPY_BANK` 0.22 rad), from `NetPlayer.steer_pull`: the
+body's drift sideways (a full pull at CHUTE_SPEED) and its turning (a full pull at 1.2 rad/s),
+both from what every peer sees (`_move_seen`, `_yaw_seen`), eased. Measured (soldier_preview,
+drop=chute steer=1): the right hand 1.84 -> 1.47 m up, the left still at 1.83. The canopy (and
+the flare's pitch, from the block before) now turns about where its lines meet over the
+shoulders (`CANOPY_PIVOT`, 1.55 m): turned about the feet it carried the lines' ends 0.3-0.5 m off
+the body. Still missing: the body does not swing out under a banked canopy; no roll on landing.
+(A net suite run once failed "the passenger goes where the car goes (0.2 m)"; it passed on the
+rerun and touches nothing here: a timing flake to watch.)

@@ -108,6 +108,16 @@ const FLARE_SINK := 1.0
 const FLARE_ACROSS := 0.45
 const FLARE_BRAKE := 14.0
 const FLARE_PITCH := 0.35
+## Steering under the canopy, as drawn: the line on the side of the turn pulled down (SoldierModel
+## .STEER_PULL) and the canopy banked into it (CANOPY_BANK radians at a full pull), from the body's
+## own drift sideways (at CHUTE_SPEED a full pull) and its turning (STEER_TURN_RATE rad/s a full
+## pull), so every peer draws it from what it sees (until Nov 27 the hands stayed up, the canopy
+## level, whichever way it went).
+const CANOPY_BANK := 0.22
+## Where the canopy turns about (pitch, bank): where its lines meet over the shoulders (ChuteModel
+## .RISERS, feet at 0).
+const CANOPY_PIVOT := Vector3(0.0, 1.55, 0.0)
+const STEER_TURN_RATE := 1.2
 ## Before it opens, the free fall (PUBG's): looking level it glides across fast and falls slower;
 ## looking down it dives (m/s, from level to FALL_DIVE_PITCH down). The parachute opens by itself
 ## CHUTE_OPEN metres over whatever is below, or on JUMP once below CHUTE_EARLIEST over it.
@@ -231,6 +241,9 @@ var revive := 0.0
 var _canopy: Node3D
 ## The flare as drawn (eased).
 var _flare_seen := 0.0
+## The steering pull as drawn (eased; steer_pull), and the facing it last saw.
+var _steer_seen := 0.0
+var _steer_yaw := 0.0
 var alive := true
 ## Team match: 0 or 1 (which camo the soldier wears), -1 outside one.
 var team := -1
@@ -941,6 +954,15 @@ func _drop_steer(dir: Vector3, speed: float) -> Vector2:
 	return Vector2(dir.x, dir.z) * speed
 
 
+## The steering pull under the canopy (-1 the left line full down .. 1 the right): the drift
+## `move_seen` (x, z m/s) to the right of the facing `yaw`, and the turn `yaw_rate` (rad/s, positive
+## to the left).
+static func steer_pull(move_seen: Vector2, yaw_now: float, yaw_rate: float) -> float:
+	var right := Basis(Vector3.UP, yaw_now) * Vector3.RIGHT
+	var side := (move_seen.x * right.x + move_seen.y * right.z) / CHUTE_SPEED
+	return clampf(side - yaw_rate / STEER_TURN_RATE, -1.0, 1.0)
+
+
 ## How far into the flare `below` metres over the ground is: 0 above FLARE_HEIGHT, 1 touching.
 static func flare(below: float) -> float:
 	return clampf(1.0 - below / FLARE_HEIGHT, 0.0, 1.0)
@@ -969,6 +991,8 @@ func height_over_ground() -> float:
 func _show_canopy() -> void:
 	if not chute:
 		_flare_seen = move_toward(_flare_seen, 0.0, get_process_delta_time() * 2.5)
+		_steer_seen = 0.0
+		_steer_yaw = _yaw_seen
 		if _canopy:
 			_canopy.visible = false
 		return
@@ -977,9 +1001,17 @@ func _show_canopy() -> void:
 		_canopy = (load("res://scenes/range/chute_model.gd") as GDScript).build()
 		add_child(_canopy)
 	_canopy.visible = true
-	# Pitched back through the flare (the same height on every peer, so everyone sees it).
-	_flare_seen = lerpf(_flare_seen, flare(height_over_ground()), 1.0 - exp(-8.0 * get_process_delta_time()))
-	_canopy.rotation = Vector3(FLARE_PITCH * _flare_seen, yaw, 0.0)
+	# Pitched back through the flare (the same height on every peer, so everyone sees it), and
+	# banked into a turn.
+	var dt := get_process_delta_time()
+	_flare_seen = lerpf(_flare_seen, flare(height_over_ground()), 1.0 - exp(-8.0 * dt))
+	var turn := wrapf(_yaw_seen - _steer_yaw, -PI, PI) / maxf(dt, 0.001)
+	_steer_yaw = _yaw_seen
+	_steer_seen = lerpf(_steer_seen, steer_pull(_move_seen, _yaw_seen, turn), 1.0 - exp(-6.0 * dt))
+	# (Turned about where the lines meet over the shoulders: turned about the feet, the bank and
+	# the flare's pitch carried the lines' ends 0.3-0.5 m off the body.)
+	var turned := Basis.from_euler(Vector3(FLARE_PITCH * _flare_seen, yaw, -CANOPY_BANK * _steer_seen))
+	_canopy.transform = Transform3D(turned, CANOPY_PIVOT - turned * CANOPY_PIVOT)
 
 
 ## Server: back to full health and ammo at a spawn point.
@@ -1150,6 +1182,7 @@ func _process_timed(dt: float) -> void:
 		_soldier.fall = ease(_dive_seen, -1.6)
 		# (The flare's hands and legs; eased out on the ground, the knees giving under the landing.)
 		_soldier.flare = ease(_flare_seen, -1.6)
+		_soldier.steer = _steer_seen
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
 	if _revive_seen > 0.0:
 		# Reviving: the whole body turned to the teammate on the ground, whatever the look (it knelt

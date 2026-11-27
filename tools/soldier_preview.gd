@@ -16,6 +16,8 @@ extends SceneTree
 
 ## The parachute flare for drop=chute (`flare=`).
 var flare_at := 0.0
+## A steering pull for drop=chute (`steer=`).
+var steer_at := 0.0
 var _out := ""
 
 
@@ -46,6 +48,8 @@ func _run() -> void:
 			drop = a.trim_prefix("drop=")
 		elif a.begins_with("flare="):
 			flare_at = float(a.trim_prefix("flare="))
+		elif a.begins_with("steer="):
+			steer_at = float(a.trim_prefix("steer="))
 		elif a == "drop=old" or a == "old":
 			drop_old = true
 		else:
@@ -215,9 +219,17 @@ func _drop_views(soldier: Node3D, world: Node3D, cam: Camera3D, what: String, ol
 	# (`flare=` 0..1: the parachute's flare, the lines pulled down and the legs ready to land.)
 	if "flare" in soldier and not free:
 		soldier.flare = flare_at
+	# (`steer=` -1..1: a steering pull, the canopy banked as NetPlayer banks it.)
+	if "steer" in soldier and not free:
+		soldier.steer = steer_at
 	if not free:
 		var canopy: Node3D = (load("res://scenes/range/chute_model.gd") as GDScript).build()
 		world.add_child(canopy)
+		if "steer" in soldier:
+			# (NetPlayer.CANOPY_BANK about NetPlayer.CANOPY_PIVOT: NetPlayer needs the autoloads a
+			# --script run lacks.)
+			var turned := Basis.from_euler(Vector3(0.0, 0.0, -0.22 * steer_at))
+			canopy.transform = Transform3D(turned, Vector3(0.0, 1.55, 0.0) - turned * Vector3(0.0, 1.55, 0.0))
 	var pitch := -0.9 if free else -0.35
 	for i in 40:
 		soldier.animate(0.0, 0.0, pitch, 0.0, 0.0)

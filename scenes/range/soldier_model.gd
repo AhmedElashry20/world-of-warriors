@@ -208,6 +208,10 @@ var flare := 0.0
 const FLARE_RIGHT_HAND := Vector3(0.24, 1.02, -0.12)
 const FLARE_RIGHT_FOOT := Vector3(0.09, 0.14, -0.16)
 const FLARE_RIGHT_KNEE_POLE := Vector3(0.1, 0.6, -1.0)
+## Steering under the canopy (set by the body: NetPlayer.steer_pull, eased), -1 .. 1: the hand on
+## the side of the turn pulls its line down STEER_PULL metres (the flare takes both down anyway).
+var steer := 0.0
+const STEER_PULL := 0.4
 
 
 ## Hanging in the harness under the canopy, before the flare: the legs relaxed, side by side under
@@ -1052,6 +1056,11 @@ func _apply_action() -> void:
 		var to_pivot := _aim_pivot.transform.affine_inverse()
 		_right_target.position = _right_target.position.lerp(to_pivot * FALL_RIGHT_HAND, fall)
 		_left_target.position = _left_target.position.lerp(to_pivot * mirrored(FALL_RIGHT_HAND), fall)
+	# Steering: the line on the side of the turn pulled down.
+	if _on_lines and _empty_handed and not _wounded and steer != 0.0:
+		var pull := STEER_PULL * (1.0 - flare)
+		_right_target.position.y -= pull * maxf(steer, 0.0)
+		_left_target.position.y -= pull * maxf(-steer, 0.0)
 	# The flare: the steering lines pulled down to the hips.
 	if flare > 0.0 and _on_lines and not _wounded:
 		var to_pivot := _aim_pivot.transform.affine_inverse()

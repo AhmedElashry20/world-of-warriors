@@ -12312,3 +12312,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit 403, 0 failed; city 510 checks, 0 failed.
 - Still wrong: the relief (normal/AO maps) still repeats; brick patches repeat every 3 m.
 - Next: steering pulls on the canopy's lines / a roll on a fast landing.
+
+### 2026-11-27 13:08 Riyadh: steering pulls on the canopy's lines, the canopy banks
+
+- `scenes/range/net_player.gd`: `steer_pull()`, `CANOPY_BANK`, `CANOPY_PIVOT`, `STEER_TURN_RATE`,
+  `_steer_seen`; the canopy turned about the risers.
+- `scenes/range/soldier_model.gd`: `steer`, `STEER_PULL`; `tools/soldier_preview.gd`: `steer=`.
+- `tests/unit/test_chute_flare.gd`: `test_steering_pull`, `test_canopy_turns_about_the_risers`.
+- Measured: steering right, the right hand 1.84 -> 1.47 m up; the risers stay within 12 cm.
+- Unit 405, 0 failed; movement 62, match 36: 0 failed; net 103: 1 failed once (the passenger
+  following the car, 0.2 m), 0 failed on the rerun.
+- Still wrong: the body does not swing out under a banked canopy; no roll on a fast landing.
+- Next: the walls' relief repeat (normal/AO) or the brick patches' repeat.
