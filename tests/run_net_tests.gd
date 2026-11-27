@@ -587,7 +587,9 @@ func _combat_checks() -> void:
 		_move_a = Vector2(0, -1)
 		await _seconds(1.0)
 		_move_a = Vector2.ZERO
-		check(sb.global_position.distance_to(car.seat_position(1)) < 0.3 and sb.global_position.distance_to(b_from) > 2.0, "the passenger goes where the car goes (%.1f m)" % sb.global_position.distance_to(b_from))
+		var fwd: Vector3 = -car.global_transform.basis.z
+		var ahead := car.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(car.global_position + Vector3(0, 0.8, 0), car.global_position + Vector3(0, 0.8, 0) + fwd * 5.0, 0xFFFFFFFF, [car.get_rid()] if car is CollisionObject3D else []))
+		check(sb.global_position.distance_to(car.seat_position(1)) < 0.3 and sb.global_position.distance_to(b_from) > 2.0, "the passenger goes where the car goes (%.1f m; car at %s, %.1f m/s, ahead: %s)" % [sb.global_position.distance_to(b_from), car.global_position.snapped(Vector3.ONE * 0.1), car.speed, (str(ahead["collider"].name) + " at " + str(snappedf((ahead["position"] as Vector3).distance_to(car.global_position), 0.1)) + " m") if not ahead.is_empty() else "clear"])
 		await _wait_until(func() -> bool: return absf(car.speed) < 0.5, 6.0)
 		_use_ticks_b = 2
 		var b_out := await _wait_until(func() -> bool: return sb.in_vehicle == 0 and car.seats[1] == 0, 2.0)

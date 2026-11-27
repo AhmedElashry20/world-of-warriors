@@ -114,7 +114,12 @@ void fragment() {
 	// Plaster fallen off in patches: the bricks show, a little darker and set back.
 	float wall = 1.0 - smoothstep(0.6, 0.9, a.y);
 	vec2 buv = uv * metres / brick_metres;
-	float slow = texture(wear_tex, uv * metres / wear_metres).r;
+	// Each house its own patches: the wear noise read from a place set by the house's own tint (the
+	// same noise at the same world place put the same patches on every house, again every
+	// `wear_metres` along a street).
+	vec2 house = vec2(COLOR.r * 13.7 + COLOR.b * 5.3, COLOR.g * 11.9 - COLOR.b * 7.1);
+	buv += house * 3.0;
+	float slow = texture(wear_tex, uv * metres / wear_metres + house).r;
 	float low = 1.0 - smoothstep(0.3, 3.0, world_pos.y);
 	float w = slow + low * 0.25 + noise * 0.06;
 	float bare = smoothstep(0.675, 0.715, w) * worn * wall;

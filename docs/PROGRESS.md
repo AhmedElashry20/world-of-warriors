@@ -12346,3 +12346,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   (0.1 m), 0 failed on the rerun (a flake in the car's start, seen twice today).
 - Still wrong: no roll on a fast landing; the passenger check's flake.
 - Next: the brick patches' 3 m repeat, or the relief in shade.
+
+### 2026-11-27 13:51 Riyadh: each house its own plaster patches; flake diagnostics
+
+- `scenes/maps/building.gdshader`: `house` (from the tint) shifts the wear noise and the bricks.
+- `tests/unit/test_wall_dust.gd`: `test_each_house_its_own_patches`.
+- `tests/run_net_tests.gd`: the passenger check reports the car's place, speed and what is ahead.
+- Measured: two houses' patch layouts 1.00 -> 0.08 alike; 1.3-9.6 % of the look views' pixels
+  changed by more than 10/255.
+- Net suite 5 runs in a row: 4 with 0 failed, 1 failed "its tracer comes down on the ground 35.3 m
+  out, short of B (60.0 m)"; the passenger flake did not show. Unit 408, city 510: 0 failed.
+- Still open: the two net flakes; one long house still repeats its patches every 11 m.
+- Next: a roll on a fast landing (if time), else the 14:45 summary.

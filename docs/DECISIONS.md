@@ -1100,3 +1100,18 @@ the feet swing out 0.34 m to the left and the head leans into the turn; drawn fr
 every peer already works out. Still missing: no roll on a fast landing. The net suite's "the
 passenger goes where the car goes" failed again once (the car moved 0.1 m in its second of
 driving) and passed on the rerun: a flake in the car's start, now seen twice today; to look at.
+
+## 2026-11-27: each house its own fallen-plaster patches; the net suite's flakes
+
+The patches where plaster has fallen off (and the bricks under them) were read from one wear
+noise by world position, so every house had the same patches at the same place, again every
+`wear_metres` (11 m) along a street. The noise is now read from a place set by each house's own
+tint (vertex colour; `_building_tint` differs per house), and the brick texture shifted with it.
+Measured on the noise itself (40 pairs of city tints): the correlation of two houses' patch
+layouts at the same place 1.00 -> 0.08. No extra texture reads.
+
+The net suite's "the passenger goes where the car goes" failed twice today (the car moved 0.1-
+0.2 m in its second of driving) and passed on reruns. Five runs in a row did not repeat it; the
+check now says where the car is, its speed and whatever is within 5 m ahead of it, so the next
+failure shows whether something blocks the car. One of those five runs failed another check
+once: "its tracer comes down on the ground 35.3 m out, short of B (60.0 m)". Both are left open.
