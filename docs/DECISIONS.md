@@ -1115,3 +1115,14 @@ The net suite's "the passenger goes where the car goes" failed twice today (the 
 check now says where the car is, its speed and whatever is within 5 m ahead of it, so the next
 failure shows whether something blocks the car. One of those five runs failed another check
 once: "its tracer comes down on the ground 35.3 m out, short of B (60.0 m)". Both are left open.
+
+## 2026-11-27: a hard landing pitches forward with a hand down
+
+A landing from any height was taken by the knees alone, the body upright (tools/land_shot.gd, a
+5 m drop at 10 m/s: deep in the knees, the chest leaning back). From `LAND_HARD` (7 m/s down, all
+of it 3 m/s past, `hard_landing`) the body now pitches forward `LAND_LEAN` (0.35 rad) and the left
+hand goes down on the ground ahead (`LAND_HAND`, through the same brace the prone drop uses),
+over the landing's own `land_curve` (down at once, back up by 0.6 s): a three-point landing. It
+is drawn from the fall every peer sees (the drawn body's own drop, `_fall_seen`), not a new state.
+A jump's landing and the flared parachute's touchdown (about 1 m/s) are below it. Still missing:
+a real forward roll on the hardest falls, and the fall's damage is not shown in the body.

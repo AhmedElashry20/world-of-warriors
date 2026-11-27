@@ -288,6 +288,8 @@ var _vis_world_was := Vector3.INF
 var duck_at := -100000
 var _fall_seen := 0.0
 var _land_amount := 0.0
+## How hard the last landing was (hard_landing), for the hand down and the pitch forward.
+var _land_hard := 0.0
 var _land_at := -100000
 var door_push_spot := Vector3.ZERO
 
@@ -1196,6 +1198,9 @@ func _process_timed(dt: float) -> void:
 		_soldier.flare = ease(_flare_seen, -1.6)
 		_soldier.steer = _steer_seen
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
+	# A hard landing: pitched forward over the knees (with the hand down, below).
+	if _land_hard > 0.0 and lie < 0.1 and not riding:
+		_visual.rotation.x -= LAND_LEAN * _land_hard * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0)
 	# Swung out on the lines in a turn under the canopy (body_swing, from the pull every peer sees).
 	if chute and absf(_steer_seen) > 0.001:
 		var swing := body_swing(_steer_seen)
@@ -1249,6 +1254,7 @@ func _process_timed(dt: float) -> void:
 			_fall_seen = maxf(_fall_seen, -vy)
 		elif _fall_seen > 0.0:
 			_land_amount = land_crush(_fall_seen)
+			_land_hard = hard_landing(_fall_seen)
 			_land_at = Time.get_ticks_msec()
 			_fall_seen = 0.0
 		crouch = maxf(crouch, _land_amount * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0))
@@ -1293,7 +1299,11 @@ func _process_timed(dt: float) -> void:
 		# Or a door just pushed: the left hand out to it, then back to the weapon.
 		var push := door_push(float(Time.get_ticks_msec() - door_push_at) / 1000.0)
 		var pick := pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0)
-		if pick > 0.0 and lie < 0.1 and not riding:
+		var hard := _land_hard * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0)
+		if hard > 0.0 and lie < 0.1 and not riding:
+			# A hard landing: the left hand down on the ground ahead.
+			_soldier.set_brace(hard, _smooth + Basis(Vector3.UP, _leg_yaw) * LAND_HAND)
+		elif pick > 0.0 and lie < 0.1 and not riding:
 			# (Toward it from the shoulder, lowered with the bend, no further than an arm.)
 			_soldier.set_brace(pick, door_reach(_smooth - Vector3(0.0, PICK_BEND * 0.8, 0.0), pick_spot + Vector3(0.0, 0.08, 0.0)))
 		elif push > 0.0 and lie < 0.1 and not riding:
@@ -1536,6 +1546,17 @@ const RIDE_SHIFT_TIME := 0.45
 ## m/s (a jump's own landing, about 3 m/s, hardly; LAND_FULL and more, all the way).
 const LAND_FROM := 3.5
 const LAND_FULL := 9.0
+## A hard landing (from LAND_HARD m/s down, all of it 3 m/s past): the body pitched forward
+## LAND_LEAN rad and the left hand down on the ground ahead (LAND_HAND, the body's frame from the
+## feet) to take it, over land_curve: a three-point landing (PUBG's and Call of Duty's hard
+## landings; until Nov 27 the knees took any fall alone, the body upright).
+const LAND_HARD := 7.0
+const LAND_LEAN := 0.35
+const LAND_HAND := Vector3(-0.22, 0.05, -0.55)
+
+
+static func hard_landing(speed: float) -> float:
+	return clampf((speed - LAND_HARD) / 3.0, 0.0, 1.0)
 static func land_crush(speed: float) -> float:
 	return clampf((speed - LAND_FROM) / (LAND_FULL - LAND_FROM), 0.0, 1.0)
 

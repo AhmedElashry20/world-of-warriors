@@ -91,3 +91,13 @@ func test_body_swings_out() -> void:
 	var feet := turned * Vector3.ZERO + (right[1] as Vector3)
 	check(feet.x < -0.25, "turning right, the feet swing out to the left (%.2f m)" % feet.x)
 	check(float(right[0]) < 0.0, "the body rolls into the turn, as the canopy banks")
+
+
+## A hard landing (NetPlayer.hard_landing): nothing at a jump's or the parachute's touchdown, all of
+## it from a fall of about 5 m (10 m/s), when the body pitches forward and a hand goes down.
+func test_hard_landing() -> void:
+	check(NetPlayer.hard_landing(1.0) == 0.0, "the parachute's touchdown (1 m/s): none")
+	check(NetPlayer.hard_landing(5.0) == 0.0, "a jump's landing: none")
+	check(NetPlayer.hard_landing(10.0) == 1.0, "a 5 m fall (10 m/s): all of it")
+	check(NetPlayer.hard_landing(8.5) > 0.0 and NetPlayer.hard_landing(8.5) < 1.0, "between: part of it")
+	check(NetPlayer.LAND_HAND.y < 0.1 and NetPlayer.LAND_HAND.z < 0.0, "the hand down on the ground ahead")

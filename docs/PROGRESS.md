@@ -12358,3 +12358,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   out, short of B (60.0 m)"; the passenger flake did not show. Unit 408, city 510: 0 failed.
 - Still open: the two net flakes; one long house still repeats its patches every 11 m.
 - Next: a roll on a fast landing (if time), else the 14:45 summary.
+
+### 2026-11-27 14:00 Riyadh: hard landings pitch forward with a hand down
+
+- `scenes/range/net_player.gd`: `LAND_HARD`, `LAND_LEAN`, `LAND_HAND`, `hard_landing()`, `_land_hard`.
+- `tests/unit/test_chute_flare.gd`: `test_hard_landing`.
+- Measured (tools/land_shot.gd, 5 m drop, 10 m/s): hard_landing 1.0; the body pitched 0.35 rad
+  forward and the left hand down ahead, where it leaned back before.
+- Unit 409, 0 failed; movement 62, net 103, match 36: 0 failed.
+- Still wrong: no forward roll on the hardest falls; the net suite's two rare flakes (passenger,
+  tracer) still open.
+- Next (for the next session): the roll; the 11 m repeat of one long house's patches; the flakes.
