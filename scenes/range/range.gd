@@ -191,8 +191,12 @@ const LEVELED_KINDS := [KIND_VEST, KIND_HELMET, KIND_BACKPACK]
 ## The share of each level among the vests, helmets and backpacks found: level 1 below the first,
 ## level 2 below the second, the rest level 3 (PUBG's: the strongest are rare).
 const LEVEL_ODDS := [0.55, 0.88]
+## A compass (navigating by the stars: SkyNav): found in a few open houses in free play; taken, it
+## is the player's for good (item.compass on his character): at night he does not lose his way.
+const KIND_COMPASS := 114
+const COMPASSES := 3
 const ITEM_KINDS := [KIND_VEST, KIND_MEDKIT, KIND_HELMET, KIND_TAG0, KIND_TAG1, KIND_CRATE, KIND_AMMO, KIND_BANDAGE, KIND_FRAG, KIND_SMOKE, KIND_FLASH,
-	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS]
+	KIND_BACKPACK, KIND_SYRINGE, KIND_PILLS, KIND_COMPASS]
 const MEDKIT_HEAL := 60.0
 ## How high an operation's round starts, under parachutes (metres).
 ## (260 m: room to fall free first, as in PUBG, before the parachute opens 80 m up.)
@@ -834,6 +838,7 @@ func _start_server() -> void:
 	_haboob_schedule()
 	_caravan_schedule()
 	_districts_load()
+	_place_compasses()
 	if match_mode in ["tdm", "op", "dom", "kc", "hp", "cp", "story"]:
 		tdm = TdmMatch.new(load(MATCH_RULES))
 		_apply_mode_rules()
@@ -1252,6 +1257,60 @@ func _show_districts() -> void:
 	if is_server_only() or not (map is CityMap):
 		return
 	(map as CityMap).set_shutters(func(q: Vector2i) -> String: return DistrictMemory.mood(float(districts.cells.get(q, DistrictMemory.START))))
+
+
+# --- A compass to find (navigating by the stars, docs/IDEAS.md 7) ------------------------------
+
+## Client: whether this player has found a compass in this world (his character keeps one for good).
+var compass_carried := false
+signal compass_found
+
+
+## Server: free play in a town or a city: COMPASSES compasses in open houses (the same houses each
+## time: the map's own order), each on the spot one stands at inside (--wow-compass for others).
+func _place_compasses() -> void:
+	if tdm != null or not (map is CityMap or map is TownMap or GameState.cli.has("compass")):
+		return
+	var spots: Array[Vector3] = []
+	if map is CityMap:
+		for hs: Dictionary in (map as CityMap).house_spots:
+			if not hs.get("roof", false):
+				spots.append(hs["to"])
+	elif map is TownMap:
+		var tw: PackedVector3Array = (map as TownMap).waypoints
+		for i in range(0, tw.size(), 5):
+			spots.append(tw[i])
+	else:
+		spots = [Vector3(6, 0, -6), Vector3(-6, 0, 6), Vector3(12, 0, 12)]
+	if spots.is_empty():
+		return
+	var laid: Array = []
+	var step := maxi(1, spots.size() / COMPASSES)
+	for k in mini(COMPASSES, spots.size()):
+		var at: Vector3 = spots[(k * step + step / 2) % spots.size()]
+		var pid := _next_pickup
+		_next_pickup += 1
+		var pos := Vector3(at.x, at.y - 0.05 if map is CityMap else _ground_y(at.x, at.z), at.z)
+		_add_pickup(pid, KIND_COMPASS, 0, 0, pos, float(k) * 1.7)
+		# (Placed, not dropped: it lies there until someone takes it.)
+		_pickups[pid]["loot"] = true
+		laid.append([pid, KIND_COMPASS, 0, 0, pos, float(k) * 1.7])
+	_send_pickups(laid)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_compass_found() -> void:
+	_compass_found()
+
+
+## This player has a compass now: on his character for good (saved), and the HUD says so.
+func _compass_found() -> void:
+	compass_carried = true
+	var ch: CharacterData = GameState.character
+	if ch and not ch.inventory.has("item.compass"):
+		ch.inventory.append("item.compass")
+		GameState.save_game()
+	compass_found.emit()
 
 
 # --- The caravan (docs/IDEAS.md 5) ---------------------------------------------------------
@@ -1975,6 +2034,30 @@ func _kit_visual(root: Node3D, kind: int) -> void:
 		mi.material_override = m
 		mi.position = at
 		root.add_child(mi)
+	if kind == KIND_COMPASS:
+		# A brass pocket compass, its lid open: a round case, the dial's face, its needle.
+		var disc := func(r: float, h: float, at: Vector3, col: Color, metal: float) -> MeshInstance3D:
+			var mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = r
+			cm.bottom_radius = r
+			cm.height = h
+			cm.radial_segments = 20
+			mi.mesh = cm
+			var m := StandardMaterial3D.new()
+			m.albedo_color = col
+			m.metallic = metal
+			m.roughness = 0.35
+			mi.material_override = m
+			mi.position = at
+			root.add_child(mi)
+			return mi
+		disc.call(0.035, 0.016, Vector3(0, 0.008, 0), Color(0.72, 0.56, 0.25), 0.9)
+		disc.call(0.03, 0.002, Vector3(0, 0.017, 0), Color(0.92, 0.9, 0.84), 0.0)
+		var lid := disc.call(0.035, 0.006, Vector3(0, 0.03, -0.034), Color(0.72, 0.56, 0.25), 0.9) as MeshInstance3D
+		lid.rotation.x = PI * 0.5 - 0.35
+		add_box.call(Vector3(0.006, 0.003, 0.05), Vector3(0, 0.019, 0), Color(0.75, 0.12, 0.1))
+		return
 	if kind in THROWABLE_KINDS:
 		# The grenade itself, lying on its side (the models the hands throw: GrenadeModel).
 		var g := GrenadeModel.build_kind(root, {KIND_FRAG: "frag", KIND_SMOKE: "smoke", KIND_FLASH: "flash"}[kind])
@@ -3052,6 +3135,18 @@ func _server_pick_up(p: NetPlayer, want := -1, guns_only := false) -> bool:
 	var pk: Dictionary = _pickups[best]
 	if int(pk["kind"]) == KIND_AMMO:
 		return _take_ammo(p, best)
+	if int(pk["kind"]) == KIND_COMPASS:
+		# One is enough: a second is left for someone else.
+		if p.get_meta("compass", false):
+			return false
+		p.set_meta("compass", true)
+		_remove_pickup(best)
+		_rpc_pickup_remove.rpc(best)
+		if local_player and p == local_player:
+			_compass_found()
+		elif p.peer_id > 0:
+			_rpc_compass_found.rpc_id(p.peer_id)
+		return true
 	# A vest or a helmet is put on (a fresh one; a worn one is left), a first-aid kit used at once.
 	# Bandages and first-aid kits go with the player (up to what can be carried), for HEAL.
 	if int(pk["kind"]) in [KIND_BANDAGE, KIND_MEDKIT, KIND_SYRINGE, KIND_PILLS]:
@@ -3704,6 +3799,8 @@ func pickup_name_key(kind: int) -> String:
 		return "item.syringe"
 	if kind == KIND_PILLS:
 		return "item.pills"
+	if kind == KIND_COMPASS:
+		return "item.compass"
 	return weapon_datas[kind].name_key
 
 

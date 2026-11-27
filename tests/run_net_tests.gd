@@ -119,6 +119,7 @@ func _run() -> void:
 	await _haboob_checks()
 	await _caravan_checks()
 	await _district_checks()
+	await _compass_checks()
 
 	# Authority: malformed packets are ignored and a flood of frames cannot speed A up.
 	_a._rpc_input.rpc_id(1, "garbage")
@@ -336,6 +337,40 @@ func _falcon_checks() -> void:
 	await _seconds(0.3)
 
 
+## A compass to find (navigating by the stars): placed by the server, A takes one with USE: gone on
+## the server and both clients, A's client has it; a second he leaves for someone else.
+func _compass_checks() -> void:
+	var gs: Node = root.get_node("GameState")
+	gs.cli["compass"] = "1"
+	var before: int = _server._pickups.size()
+	_server._place_compasses()
+	gs.cli.erase("compass")
+	var ids: Array = _server._pickups.keys().filter(func(k: int) -> bool: return _server._pickups[k]["kind"] == _server.KIND_COMPASS)
+	var seen := await _wait_until(func() -> bool: return ids.all(func(k: int) -> bool: return _a._pickups.has(k) and _b._pickups.has(k)), 3.0)
+	check(ids.size() == _server.COMPASSES and seen, "COMPASS: %d compasses placed, both clients see them" % ids.size())
+	var sa: Node3D = _server.players[_id(_a)]
+	var first: int = ids[0]
+	var at: Vector3 = _server._pickups[first]["pos"]
+	sa.global_position = Vector3(at.x, _server._ground_y(at.x, at.z) + 0.1, at.z)
+	await _seconds(0.3)
+	_use_ticks_a = 3
+	var taken := await _wait_until(func() -> bool: return not _server._pickups.has(first) and _a.compass_carried, 3.0)
+	await _seconds(0.3)
+	check(taken and not _b._pickups.has(first) and not _a._pickups.has(first), "A takes one: gone everywhere, his client has it")
+	check(not _b.compass_carried, "B has none")
+	var second: int = ids[1]
+	var at2: Vector3 = _server._pickups[second]["pos"]
+	sa.global_position = Vector3(at2.x, _server._ground_y(at2.x, at2.z) + 0.1, at2.z)
+	await _seconds(0.3)
+	_use_ticks_a = 3
+	await _seconds(0.6)
+	check(_server._pickups.has(second), "a second one he leaves for someone else")
+	for k: int in ids:
+		if _server._pickups.has(k):
+			_server._remove_pickup(k)
+			_server._rpc_pickup_remove.rpc(k)
+
+
 ## The town that remembers (DistrictMemory, docs/IDEAS.md 6): A's shots lower his quarter's
 ## standing on the server, and both clients are told; a killing lowers it more.
 func _district_checks() -> void:
@@ -383,7 +418,7 @@ func _caravan_checks() -> void:
 	var lead_s: Vector3 = _server.caravan.lead()
 	var lead_a: Vector3 = _a.caravan.lead()
 	check(lead_s.x > -50.0 + 3.0 * CaravanSim.SPACING and lead_a.distance_to(lead_s) < 1.0, "it walks, and A's client has it where the server does (%.2f m)" % lead_a.distance_to(lead_s))
-	var view: Node = _a.get_children().filter(func(n: Node) -> bool: return n is CaravanView)[0]
+	var view: Node = _a.get_children().filter(func(n: Node) -> bool: return n.get("_camels") != null)[0]
 	check(view.get("_camels").size() == CaravanSim.CAMELS, "A sees its %d camels" % CaravanSim.CAMELS)
 	var bodies_s: Array = _server.get("_camel_bodies")
 	var bodies_a: Array = _a.get("_camel_bodies")

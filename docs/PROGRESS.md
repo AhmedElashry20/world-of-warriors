@@ -12597,3 +12597,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   the whole area; hostile quarter 124 (every shop in view shut, the map red); friendly 75 (green).
 - Still wrong: Riyadh's old Najdi quarter has no shops to shut; doors and stalls do not change yet.
 - Next: a compass to find in houses, the caravan's driver.
+
+### 2026-11-27 21:43 Riyadh: a compass to find; the caravan's driver
+
+- `scenes/range/range.gd` (KIND_COMPASS, _place_compasses, taking it, _rpc_compass_found,
+  compass_carried, its model), `range_hud.gd` (a found compass counts; the message), `caravan_view.gd`
+  (the driver and his halter), a string, `tests/run_net_tests.gd` (_compass_checks; the caravan
+  view found without naming its class: a test script naming a class that needs the autoloads
+  does not compile).
+- Tests: unit 441; net 141; match 36; bot 42; op 61: 0 failed.
+- Picture: the caravan close up before and after (the driver in white at the lead camel).
+- Still wrong: the driver walks on the far side from this view and is small; no picture of the
+  compass yet.

@@ -3310,3 +3310,7 @@ msgstr "بوصلة"
 msgctxt "WowStrings,tip.stars"
 msgid "At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass."
 msgstr "بالليل بعيد عن النور خريطتك مش هتعرف إنت فين: الشمال تحت نجم القطب، واطي فوق الأفق، أو شيل بوصلة."
+
+msgctxt "WowStrings,range.compass_found"
+msgid "A compass: at night you will not lose your way"
+msgstr "بوصلة: بالليل مش هتتوه تاني"

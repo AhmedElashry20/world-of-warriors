@@ -355,6 +355,7 @@ func _ready() -> void:
 		var mine := tdm.team_of(session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1) if tdm else -1
 		message(tr("range.uav_ours") if team == mine else tr("range.uav_theirs")))
 	session.falcon_released.connect(_on_falcon)
+	session.compass_found.connect(func() -> void: message(tr("range.compass_found")))
 	session.caravan_changed.connect(func(state: int) -> void:
 		if state == CaravanSim.State.MOVING:
 			message(tr("range.caravan_out"))
@@ -603,7 +604,7 @@ func _check_lost(dt: float) -> void:
 		var p: NetPlayer = session.local_player
 		var night := TimeOfDay.is_night(String(session.get("time_of_day")))
 		var ch: CharacterData = GameState.character
-		var compass := ch != null and ch.inventory.has("item.compass")
+		var compass: bool = (ch != null and ch.inventory.has("item.compass")) or bool(session.get("compass_carried"))
 		var want := 0.0
 		if p and p.alive and session.get("tdm") == null and night:
 			want = SkyNav.lost(true, _light_distance(p.global_position), compass)

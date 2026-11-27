@@ -1346,3 +1346,12 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   a shutter can cover is kept (CityMap.shutter_bays) and one multimesh a model holds them all, the
   shut ones first (visible_instance_count): set_shutters rewrites them when the memory changes
   (clients when told, the host when it sends).
+
+## 2026-11-27: a compass to find; the caravan's driver
+
+- In free play on a town or a city the server lays 3 compasses (KIND_COMPASS) in open houses
+  (the map's own order, the same each time), lying until taken. USE takes one; a player who has
+  one leaves the rest. The server tells his client, which puts item.compass on his character for
+  good (saved): at night he does not lose his way.
+- The caravan has a driver: a man of the town in its dress (Townsfolk's look), walking at the
+  lead camel's head on its left, its halter rope in his hand; drawn on the clients only.

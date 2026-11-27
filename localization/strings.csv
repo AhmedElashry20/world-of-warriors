@@ -826,3 +826,4 @@ range.lost_night,"Night, far from the lamps: you no longer know where you are. T
 range.found_light,In the light again: you know where you are,رجعت للنور: عارف إنت فين
 item.compass,Compass,بوصلة
 tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass.",بالليل بعيد عن النور خريطتك مش هتعرف إنت فين: الشمال تحت نجم القطب، واطي فوق الأفق، أو شيل بوصلة.
+range.compass_found,A compass: at night you will not lose your way,بوصلة: بالليل مش هتتوه تاني
