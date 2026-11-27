@@ -1384,3 +1384,16 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   one to two radii in depth (a nearer house's outline darkened the far house along it); faded out
   from 27 to 45 m (beyond that it only drew lines along the far corners); nothing nearer than
   1.2 m (the weapon in hand) counts.
+
+## 2026-11-28: finishing one thing at a time; gunplay first
+
+- The owner, Nov 27: "the game is weak" ... "close them one by one". The order: gunplay, the
+  player's movement, the soldiers' look, Riyadh's look, the phone at 30 fps; nothing new until
+  these are closed, each closed only with a picture or a clip that shows it.
+- tools/gun_clip.gd: the same course every run in Riyadh's lane (a burst from the hip, three aimed
+  shots, a reload) under the movie maker, or one still (`,still,name,seconds`).
+- Seen in it and fixed: the ambient occlusion (block 2) printed copies of a barrel's outline on the
+  wall behind it (a fixed spiral of samples, no blur): occluders now count only within a third of
+  the radius in depth of the point (touching it). Bullet marks were 6 cm soft grey smudges, hard
+  to see at 8 m: now a 13 cm crater (dark pit, shaded crater walls, a ragged ring of knocked-off
+  plaster, chips, a normal map so the sun catches its lip), each its own size.

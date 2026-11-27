@@ -172,7 +172,7 @@ func _ready() -> void:
 	for i in MAX_HOLES:
 		var h := MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2(0.06, 0.06)
+		q.size = Vector2(0.13, 0.13)
 		h.mesh = q
 		h.material_override = hole_mat
 		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -449,6 +449,8 @@ func impact(at: Vector3, normal: Vector3, hit: Surface) -> void:
 		var up := Vector3.UP if absf(normal.y) < 0.95 else Vector3.FORWARD
 		h.global_transform = Transform3D(Basis.looking_at(-normal, up), at + normal * 0.004)
 		h.rotate_object_local(Vector3.FORWARD, randf() * TAU)
+		# Each its own size (a ricochet's graze, a full hit).
+		h.scale = Vector3.ONE * randf_range(0.75, 1.3)
 
 
 ## The flash lights the ground under a muzzle for a moment: a soft additive disc on the ground
@@ -1142,16 +1144,74 @@ const BLOOD_CLOUD_SIZE := 0.4
 const SPARK_SIZE := 0.02
 ## The hits' growth curves, by their size at birth (made once each).
 static var _swells := {}
+## A bullet's mark in a wall: a dark pit, a ragged ring of fresh plaster knocked off round it
+## (lighter than the wall), chips flung out of it, and a normal map so the sun catches the
+## crater's lip. Drawn once (64 px, a fixed seed). The owner, Nov 27 ("the game is weak"): a burst
+## into a mud wall left a few 6 cm grey smudges that could hardly be seen at eight metres.
 func _hole_material() -> StandardMaterial3D:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	for y in 32:
-		for x in 32:
-			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
-			var a := clampf(1.0 - smoothstep(0.25, 1.0, r), 0.0, 1.0)
-			var c := lerpf(0.05, 0.25, smoothstep(0.0, 0.5, r))
-			img.set_pixel(x, y, Color(c, c * 0.95, c * 0.9, a * 0.9))
+	const N := 64
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	# The ring's ragged edge: a radius per direction, smoothed.
+	var edge := PackedFloat32Array()
+	edge.resize(32)
+	for i in 32:
+		edge[i] = rng.randf_range(0.55, 0.92)
+	var chips: Array[Vector3] = []
+	for i in 7:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(0.7, 0.95)
+		chips.append(Vector3(cos(a) * d, sin(a) * d, rng.randf_range(0.05, 0.09)))
+	var height := PackedFloat32Array()
+	height.resize(N * N)
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var v := Vector2(x - (N - 1) * 0.5, y - (N - 1) * 0.5) / ((N - 1) * 0.5)
+			var r := v.length()
+			var ang := fposmod(atan2(v.y, v.x) / TAU * 32.0, 32.0)
+			var i0 := int(ang) % 32
+			var ring := lerpf(edge[i0], edge[(i0 + 1) % 32], ang - floorf(ang))
+			var pit := 0.26
+			# Height: the pit sunk, the crater's walls in shade going down to it, the knocked-off
+			# ring a little below the wall, a faint lip.
+			var h := 0.0
+			var col := Color(0, 0, 0, 0)
+			if r < pit:
+				h = -1.0 + r / pit * 0.3
+				col = Color(0.035, 0.03, 0.025, 0.97)
+			elif r < pit + 0.17:
+				var k := (r - pit) / 0.17
+				h = lerpf(-0.7, -0.35, k)
+				var c := lerpf(0.12, 0.3, k)
+				col = Color(c, c * 0.82, c * 0.64, 0.9)
+			elif r < ring:
+				var k := (r - pit - 0.17) / maxf(ring - pit - 0.17, 0.01)
+				h = lerpf(-0.35, -0.1, k)
+				var c := lerpf(0.58, 0.66, k) + rng.randf_range(-0.06, 0.06)
+				col = Color(c, c * 0.86, c * 0.68, lerpf(0.6, 0.2, k))
+			elif r < ring + 0.06:
+				h = 0.06
+			for chip in chips:
+				if v.distance_to(Vector2(chip.x, chip.y)) < chip.z:
+					h = -0.3
+					col = Color(0.6, 0.5, 0.38, 0.55)
+			height[y * N + x] = h
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	var nrm := Image.create(N, N, false, Image.FORMAT_RGB8)
+	for y in N:
+		for x in N:
+			var dx := height[y * N + mini(x + 1, N - 1)] - height[y * N + maxi(x - 1, 0)]
+			var dy := height[mini(y + 1, N - 1) * N + x] - height[maxi(y - 1, 0) * N + x]
+			var n := Vector3(-dx * 2.5, dy * 2.5, 1.0).normalized()
+			nrm.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5))
+	nrm.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.normal_enabled = true
+	m.normal_texture = ImageTexture.create_from_image(nrm)
+	m.normal_scale = 1.0
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 1.0
 	return m

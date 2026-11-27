@@ -334,6 +334,10 @@ func _ready() -> void:
 			var sh: Node = load("res://tools/shutter_shot.gd").new()
 			sh.name = "ShutterShot"
 			add_child.call_deferred(sh)
+		if cli.has("gun-clip"):
+			var gc: Node = load("res://tools/gun_clip.gd").new()
+			gc.name = "GunClip"
+			add_child.call_deferred(gc)
 		if cli.has("window-shots"):
 			var ws: Node = load("res://tools/window_shot.gd").new()
 			ws.name = "WindowShot"

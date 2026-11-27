@@ -78,9 +78,10 @@ void fragment() {
 			// Something in front of the sample point (nearer the eye than it) hides it; things far
 			// in front (a wall seen past a post) do not count.
 			float hide = step(s.z + 0.04 * r + 0.0015 * dist, sz);
-			// Only what is near the point in depth: a nearer house's edge seen across the street
-			// must not darken the far house along its outline.
-			float range = 1.0 - smoothstep(r, 2.0 * r, abs(p.z - sz));
+			// Only what touches the point counts (within a third of the radius in depth): a nearer
+			// house's edge seen across the street darkened the far house along its outline, and a
+			// barrel half a metre before a wall printed copies of its outline on the wall.
+			float range = 1.0 - smoothstep(0.3 * r, 0.6 * r, abs(p.z - sz));
 			occ += hide * range;
 		}
 		// Squared: the open stays open, the tight corners go clearly dark (as the eye sees them).

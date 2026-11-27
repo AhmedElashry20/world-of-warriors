@@ -12632,3 +12632,12 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   measure: the same view with and without `--wow-perf-off=ao`.
 - Still wrong: a thin dark line along some building corners; no blur, so the occlusion is a
   little stepped close up.
+
+### 2026-11-28 00:09 Riyadh: gunplay pass 1 (bullet marks, the occlusion's ghosts)
+
+- `scenes/range/range_fx.gd` (_hole_material: crater, normal map; 13 cm, random size), `env/ssao.gdshader`
+  (only touching occluders), new `tools/gun_clip.gd` + hook (`--wow-gun-clip=<dir>[,still,name,seconds]`).
+- Tests: unit 442, 0 failed. Pictures: bullet_holes_before_after.jpg.
+- Seen in the clip, still to do for gunplay: hit feedback on a body (marker, sound, blood) not yet
+  looked at; the reload not yet watched to its end (the movie run took 15 min for 4.7 s and was
+  cut); the dust left by a burst hangs as one big white cloud over the target.
