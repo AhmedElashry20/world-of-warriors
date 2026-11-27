@@ -12232,3 +12232,17 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   `unreal/Rules`.
 - Next: the walls' repeating texture (a house's wall close up is cracked mud in large patches with a seam)
   and the flat hazy arrival view; then the canopy's flare and the landing roll.
+
+### 2026-11-27 11:50 Riyadh: walls in shade no longer black
+
+- `env/time_of_day.gd`: `plain_shade()` now true on the compatibility renderer, not only on phones;
+  `plain_shade_on(method, mobile)` holds the rule. `tools/look_shot.gd` prints the mean colour of the
+  middle of every view and, with a fourth word `probe`, what lights the door view and the same view
+  with no bounce, three times the bounce and three times the ambient.
+- `tests/unit/test_environment.gd`: `test_shade_fill_where`.
+- Measured (look tool, Riyadh noon, 1280x720, software GL): door wall in shade 31,20,9 -> 54,35,17;
+  wall 31,19,7 -> 57,38,19; sunlit street 136,132,129 -> 145,140,134; same at tier 0. Draw calls
+  and frame rate unchanged.
+- Unit: 396 tests, 0 failed assertions.
+- Still wrong: shade too orange-brown and still darker than a real wall in shade at noon.
+- Next: canopy flare before the ground and a landing roll after the parachute.

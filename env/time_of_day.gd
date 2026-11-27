@@ -110,9 +110,17 @@ static func shade_color(preset: String) -> Color:
 	return (p["fog"] as Color).lerp(SHADE_SKY, 0.5)
 
 
-## Whether the shade is filled with a plain colour (phones) and not lit by the sky's picture.
+## Whether the shade is filled with a plain colour and not lit by the sky's picture: on phones,
+## and on the compatibility renderer everywhere (the only one this game runs on). Measured
+## 2026-11-27 on the Riyadh door view at noon: the sky's light did not reach a wall out of the
+## sun on the desktop either (three times the ambient energy changed nothing, the wall stayed at
+## sRGB 31,20,9 against a sunlit street at 136,132,129).
 static func plain_shade() -> bool:
-	return OS.has_feature("mobile")
+	return plain_shade_on(RenderingServer.get_current_rendering_method(), OS.has_feature("mobile"))
+
+
+static func plain_shade_on(rendering_method: String, mobile: bool) -> bool:
+	return mobile or rendering_method == "gl_compatibility"
 
 
 ## Direction towards a point of a sky panorama (UV), matching Godot's panorama lookup (checked

@@ -103,3 +103,12 @@ func test_shade_fill_colours() -> void:
 		check(lum > 0.2 and lum < 0.85, "%s: the shade has a colour of its own (%.2f)" % [preset, lum])
 	check(TimeOfDay.shade_color("night") == TimeOfDay.PRESETS["night"]["ambient_color"], "night keeps its moonlit blue")
 	check(TimeOfDay.SHADE_ENERGY * 2.0 > 1.0 and TimeOfDay.SHADE_ENERGY < float(TimeOfDay.PRESETS["noon"]["sun"]), "the fill is under the sun's own strength")
+
+
+## The plain shade fill is used wherever the sky's light does not reach the shade: phones, and the
+## compatibility renderer on every desktop (Riyadh door view, Nov 27: wall 31 -> 54 sRGB with it).
+func test_shade_fill_where() -> void:
+	check(TimeOfDay.plain_shade_on("gl_compatibility", false), "the desktop on the compatibility renderer fills the shade")
+	check(TimeOfDay.plain_shade_on("gl_compatibility", true), "a phone fills the shade")
+	check(TimeOfDay.plain_shade_on("forward_plus", true), "a phone fills the shade on any renderer")
+	check(not TimeOfDay.plain_shade_on("forward_plus", false), "a renderer whose sky lights the shade keeps the sky's light")

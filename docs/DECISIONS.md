@@ -985,3 +985,16 @@ tips the body belly-down):
 - **Known and left:** under the canopy the pose is as it was (the hands on the lines, the legs hanging
   in the idle's stance); there is no flare of the canopy before the ground and no rolling landing;
   the free fall's arms do not move to steer.
+
+## 2026-11-27: the shade's plain fill on the compatibility renderer everywhere
+
+The look tool's door and wall views in Riyadh at noon showed every wall out of the sun near black
+(mean sRGB 31,20,9 against a sunlit street at 136,132,129), at tier 0 and tier 1 alike. A probe in
+`tools/look_shot.gd` (a fourth word `probe` on `--wow-look-shots`) lit the same view three more ways:
+no bounce light (11,10,7), three times the bounce (61,34,13), three times the ambient energy
+(31,20,9: no change at all). So the sky's ambient light did not reach the shade on the desktop
+either, the same fault the owner's phone showed on Nov 16. The plain shade fill already used on
+phones (the fog's and the sky's colour, `SHADE_ENERGY` 1.0) is now used on the compatibility
+renderer everywhere (`TimeOfDay.plain_shade_on(method, mobile)`), the only renderer this game runs
+on. After: door wall 54,35,17, wall 57,38,19, sunlit street 145,140,134; same draw calls and frame
+rate. Still wrong: the shade is too orange-brown and still darker than a real noon wall in shade.

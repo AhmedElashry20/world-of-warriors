@@ -104,10 +104,36 @@ func _run() -> void:
 		var f0 := Engine.get_frames_drawn()
 		await get_tree().create_timer(3.0).timeout
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(_dir.path_join("look_%s_%s.png" % [_name, v[0]]))
-		print("LOOK %s %s: %.1f fps, graphics tier %d, %d draw calls, %d k triangles" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics,
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(_dir.path_join("look_%s_%s.png" % [_name, v[0]]))
+		print("LOOK %s %s: %.1f fps, graphics tier %d, %d draw calls, %d k triangles, the middle of the view %s" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, _middle(img)])
+		# `probe` (a fourth word): what lights the door view, and the same view lit otherwise.
+		if v[0] == "door" and GameState.cli.get("look-shots", "").split(",").size() > 3:
+			var sun: DirectionalLight3D = r._sun
+			var bounce := r.get_node_or_null("Bounce") as DirectionalLight3D
+			var env: Environment = r._env
+			print("PROBE preset %s; sun %.2f towards %s; bounce %s %.2f travelling %s; ambient source %d energy %.2f sky contribution %.2f; exposure %.2f" % [r.sky_preset(),
+				sun.light_energy, (-sun.global_basis.z).snapped(Vector3.ONE * 0.01), bounce != null and bounce.visible, bounce.light_energy if bounce else 0.0,
+				(-bounce.global_basis.z).snapped(Vector3.ONE * 0.01) if bounce else Vector3.ZERO, env.ambient_light_source, env.ambient_light_energy, env.ambient_light_sky_contribution, env.tonemap_exposure])
+			for trial: Array in [["no_bounce", 0.0, -1.0], ["bounce_x3", 3.0, -1.0], ["ambient_x3", 1.0, 3.0]]:
+				if bounce:
+					bounce.light_energy = float(TimeOfDay.PRESETS[r.sky_preset()].get("bounce", 0.3)) * float(trial[1])
+					bounce.visible = bounce.light_energy > 0.0
+				var amb := env.ambient_light_energy
+				if float(trial[2]) > 0.0:
+					env.ambient_light_energy = amb * float(trial[2])
+				for i in 10:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var timg := get_viewport().get_texture().get_image()
+				timg.save_png(_dir.path_join("look_%s_door_%s.png" % [_name, trial[0]]))
+				print("PROBE %s: the middle of the view %s" % [trial[0], _middle(timg)])
+				env.ambient_light_energy = amb
+			if bounce:
+				bounce.light_energy = float(TimeOfDay.PRESETS[r.sky_preset()].get("bounce", 0.3))
+				bounce.visible = true
 	# The whole map open (M), from the street view.
 	var mini: HudMinimap = r._hud._minimap if r.get("_hud") and r._hud.get("_minimap") else null
 	if mini and not views.is_empty():
@@ -121,3 +147,18 @@ func _run() -> void:
 		mini.full = false
 	print("LOOK %s done" % _name)
 	get_tree().quit()
+
+
+## The mean colour (0..255) of the middle of a picture (the wall in front, under the HUD's top).
+func _middle(img: Image) -> Vector3i:
+	var sum := Vector3.ZERO
+	var n := 0
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in range(int(h * 0.17), int(h * 0.72), 6):
+		for x in range(int(w * 0.08), int(w * 0.48), 6):
+			var c := img.get_pixel(x, y)
+			sum += Vector3(c.r, c.g, c.b)
+			n += 1
+	sum /= maxf(n, 1)
+	return Vector3i(roundi(sum.x * 255.0), roundi(sum.y * 255.0), roundi(sum.z * 255.0))
