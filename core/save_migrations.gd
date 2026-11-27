@@ -44,4 +44,15 @@ static func migrate(payload: Dictionary, from_version: int) -> Variant:
 		if stats is Dictionary:
 			stats.erase("training_this_year")
 		v = 3
+	if v == 3:
+		# v4 added the lineage (the heirloom, docs/IDEAS.md 4): serving, nothing handed down yet;
+		# the kills and matches counted from now.
+		var ch: Variant = payload.get("character")
+		if not (ch is Dictionary):
+			return null
+		ch["retired_day"] = -1
+		ch["retired_heirloom"] = {}
+		ch["heirlooms"] = []
+		ch["lineage"] = []
+		v = 4
 	return payload if v == CharacterData.SCHEMA_VERSION else null

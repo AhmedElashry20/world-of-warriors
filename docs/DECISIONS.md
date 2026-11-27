@@ -1243,3 +1243,22 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - Inside: sand streaming past low along the wind (420 thin crossed streaks, CPU particles: the
   phones and the compatibility renderer alike) and dust clouds driven through (36 soft quads),
   both as thick as the air; the sky's light down to 45% as it comes over.
+
+## 2026-11-27: the heirloom (docs/IDEAS.md 4), first slice
+
+- From 45 (BalanceConfig.retire_age) a warrior may retire (his character sheet: "Retire and train
+  your heir", a second press to be sure). His record becomes an heirloom: name, years served,
+  kills, matches, level, the in-game year, his marksmanship and tactics, and the long gun the
+  lobby starts him with. Retiring again gives the same record (its id is his).
+- His heir is made on the creation screen as any new warrior (18, the same rules), told whose
+  heir he is: +10% of what his teacher gained over the start in marksmanship and tactics, at most
+  +5 each (heir_skill_share, heir_skill_max), the engraved weapon (the lobby starts him with it),
+  the heirlooms his teacher had, and the line before him (at most 12 of each). He takes it once.
+- Engraving: "name · years served · kills · year", shown on the sheet (Heirlooms) and under the
+  weapon in the lobby's loadout. Kills and matches are now counted on the character from the
+  server's match results.
+- Saves: schema v4 (migration v3 -> v4: serving, nothing handed down); every heirloom checked
+  when loaded (names by NameRules, skills capped, one copy per id).
+- The online character is still the local one (as the match experience is): Lineage is pure
+  rules on CharacterData, ready for the backend that will own characters; until then a client's
+  record of its kills is its own.

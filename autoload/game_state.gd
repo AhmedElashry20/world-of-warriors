@@ -158,6 +158,10 @@ func _ready() -> void:
 		go_to.call_deferred(INTRO)
 	if cli.has("creation-shot"):
 		add_child.call_deferred(load("res://tools/creation_shot.gd").new())
+	if cli.has("lineage-shots"):
+		var ln: Node = load("res://tools/lineage_shot.gd").new()
+		ln.name = "LineageShot"
+		add_child.call_deferred(ln)
 	if cli.has("tutorial-shots"):
 		var tut: Node = load("res://tools/tutorial_shot.gd").new()
 		tut.name = "TutorialShot"
@@ -439,6 +443,26 @@ func _process(delta: float) -> void:
 	if config.autosave_interval_sec > 0.0 and _autosave_timer >= config.autosave_interval_sec:
 		_autosave_timer = 0.0
 		save_game()
+
+
+## The heirloom (Lineage, docs/IDEAS.md 4): the warrior played retires today, carrying the long
+## gun the lobby has him start with; saved. "" when done (or already), else why not (a key).
+func retire_character() -> String:
+	if character == null:
+		return "lineage.err_none"
+	var why := Lineage.can_retire(character, config, today())
+	if why != "":
+		return why
+	var path: String = LoadoutPanel.WEAPONS[clampi(Settings.loadout_primary, 0, LoadoutPanel.WEAPONS.size() - 1)]
+	var weapon: WeaponData = load(path)
+	Lineage.retire(character, config, today(), weapon.id if weapon else "")
+	save_game()
+	return ""
+
+
+## The warrior who retired in this slot, if the next one is to be his heir (else null).
+func retired_teacher() -> CharacterData:
+	return character if character != null and character.retired_day >= 0 and not character.retired_heirloom.is_empty() else null
 
 
 func start_new_game(ch: CharacterData, slot: int) -> void:

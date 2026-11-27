@@ -4850,26 +4850,30 @@ func _award_on_results() -> void:
 			if id <= 0:
 				continue
 			var xp := TdmMatch.match_xp(int(tdm.stats[id][2]), tdm.winner, tdm.team_of(id))
+			var kills := int(tdm.stats[id][0])
 			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) and local_player:
-				_take_match_xp(xp)
+				_take_match_xp(xp, kills)
 			else:
-				_rpc_match_xp.rpc_id(id, xp)
+				_rpc_match_xp.rpc_id(id, xp, kills)
 	_phase_last = now_phase
 
 
 @rpc("authority", "call_remote", "reliable")
-func _rpc_match_xp(xp: int) -> void:
-	_take_match_xp(clampi(xp, 0, 10000))
+func _rpc_match_xp(xp: int, kills := 0) -> void:
+	_take_match_xp(clampi(xp, 0, 10000), clampi(kills, 0, 1000))
 
 
 ## The local player's side: kept on the character when a game is loaded (shared with every mode);
 ## the results screen shows it either way.
-func _take_match_xp(xp: int) -> void:
+func _take_match_xp(xp: int, kills := 0) -> void:
 	last_match_xp = xp
 	last_match_levels = 0
 	var ch: CharacterData = GameState.character
 	if ch and GameState.config:
 		last_match_levels = Progression.add_xp(ch, float(xp), GameState.config)
+		# His record, for the heirloom's engraving (Lineage).
+		ch.stats["kills"] = float(ch.stats.get("kills", 0.0)) + kills
+		ch.stats["matches"] = float(ch.stats.get("matches", 0.0)) + 1.0
 		GameState.save_game()
 	match_xp_earned.emit(xp, last_match_levels)
 

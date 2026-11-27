@@ -793,3 +793,19 @@ range.falcon_wait,Your falcon is resting: %d s
 tip.falcon,"X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof."
 range.haboob_coming,Haboob coming: a wall of sand will be on you within a minute
 tip.haboob,"Once a match a haboob rolls in: inside it you see 15 metres and hear little. Use it to close in, or take cover before it arrives."
+lineage.err_young,He can retire from age {age}
+lineage.err_none,No warrior to retire
+lineage.engraving,{name} · {years} years served · {kills} kills · year {year}
+lineage.ancestor,"{name}: {years} years served, {kills} kills"
+lineage.heir_of,"Heir of {name}: his weapon with his name engraved on it, and his teaching"
+lineage.heir_start,"From his teacher: +{m} marksmanship, +{t} tactics"
+sheet.lineage,Lineage
+sheet.heirlooms,Heirlooms
+sheet.retire,Retire and train your heir
+sheet.retire_confirm,Press again: his service ends and his heir begins
+sheet.retired,Retired: his heir is next
+history.retired,Retired after {years} years of service
+history.heir_of,Became the heir of {name}
+stat.kills,Kills
+stat.matches,Matches
+tip.heirloom,"At 45 a warrior can retire: his heir starts at 18 with a little of his skill and his weapon, engraved with his name and record."

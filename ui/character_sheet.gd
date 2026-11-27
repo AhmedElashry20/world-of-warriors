@@ -34,6 +34,7 @@ func _build() -> void:
 	xp_row.add_child(xp)
 	xp_row.add_child(UIKit.label(Loc.num(ch.xp) + " / " + Loc.num(Progression.xp_for_level(ch.level, cfg)), &"Caption", false))
 	col.add_child(xp_row)
+	_build_lineage(col, ch, cfg)
 
 	var cols := UIKit.hbox(28)
 	col.add_child(cols)
@@ -62,6 +63,8 @@ func _build() -> void:
 	_kv(right, "stat.jumps", Loc.num(float(ch.stats.get("jumps", 0.0))))
 	_kv(right, "stat.training_hits", Loc.num(float(ch.stats.get("training_hits", 0.0))))
 	_kv(right, "stat.play_time", Loc.num(float(ch.stats.get("play_seconds", 0.0)) / 60.0) + " " + tr("unit.min"))
+	_kv(right, "stat.kills", Loc.num(float(ch.stats.get("kills", 0.0))))
+	_kv(right, "stat.matches", Loc.num(float(ch.stats.get("matches", 0.0))))
 	_kv(right, "hud.fatigue", Loc.pct(ch.fatigue, 0))
 	_kv(right, "sheet.health_max", Loc.num(Vitals.max_health(ch, cfg)))
 	_kv(right, "sheet.body", Loc.pct(Progression.physical_factor(ch, cfg) * 100.0, 0))
@@ -83,6 +86,44 @@ func _build() -> void:
 		if shown >= 8:
 			break
 	cols.add_child(right)
+
+
+## The heirloom (Lineage): the warriors before him, the weapons handed down with their engravings,
+## and, once he is old enough, retiring to train his heir (a second press to be sure).
+func _build_lineage(col: Control, ch: CharacterData, cfg: BalanceConfig) -> void:
+	if not ch.lineage.is_empty():
+		col.add_child(UIKit.label("sheet.lineage", &"Eyebrow"))
+		for a: Dictionary in ch.lineage:
+			var al := UIKit.label("·  " + Loc.fmt("lineage.ancestor", a), &"Caption", false)
+			# (A name in Latin letters set the line's direction: in Arabic it read backwards.)
+			al.text_direction = Control.TEXT_DIRECTION_INHERITED
+			col.add_child(al)
+	if not ch.heirlooms.is_empty():
+		col.add_child(UIKit.label("sheet.heirlooms", &"Eyebrow"))
+		for h: Dictionary in ch.heirlooms:
+			var path := "res://data/weapons/%s.tres" % h.get("weapon", "")
+			var gun: String = tr((load(path) as WeaponData).name_key) if String(h.get("weapon", "")) != "" and ResourceLoader.exists(path) else ""
+			var l := UIKit.label(gun + "  —  " + Loc.fmt("lineage.engraving", Lineage.engraving(h)), &"Caption", false)
+			l.add_theme_color_override("font_color", UITheme.ACCENT)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.text_direction = Control.TEXT_DIRECTION_INHERITED
+			col.add_child(l)
+	if ch.retired_day >= 0:
+		col.add_child(UIKit.label("sheet.retired", &"Caption"))
+		return
+	var why := Lineage.can_retire(ch, cfg, GameState.today())
+	if why != "":
+		col.add_child(UIKit.label(Loc.fmt(why, {"age": cfg.retire_age}), &"Caption", false))
+		return
+	var b := UIKit.button("sheet.retire", func() -> void: pass, &"Ghost")
+	b.pressed.connect(func() -> void:
+		if b.get_meta("sure", false):
+			if GameState.retire_character() == "":
+				GameState.go_to(GameState.CREATION)
+		else:
+			b.set_meta("sure", true)
+			b.text = tr("sheet.retire_confirm"))
+	col.add_child(b)
 
 
 func _spend(key: String) -> void:

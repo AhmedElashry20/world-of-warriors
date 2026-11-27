@@ -46,6 +46,19 @@ func _build() -> void:
 	var head := UIKit.vbox(2)
 	head.add_child(UIKit.label("create.eyebrow", &"Eyebrow"))
 	head.add_child(UIKit.label("create.title", &"Heading"))
+	# The heir of a retired warrior (Lineage): whose, what he is given, the engraved weapon.
+	var teacher := GameState.retired_teacher()
+	if teacher:
+		var rec := teacher.retired_heirloom
+		var b := Lineage.heir_bonus(rec, cfg)
+		for line: Array in [[Loc.fmt("lineage.heir_of", {"name": teacher.display_name}), &"Value", Color()],
+				[Loc.fmt("lineage.heir_start", {"m": snappedf(float(b["marksmanship"]), 0.1), "t": snappedf(float(b["tactics"]), 0.1)}), &"Caption", Color()],
+				[Loc.fmt("lineage.engraving", Lineage.engraving(rec)), &"Caption", UITheme.ACCENT]]:
+			var l := UIKit.label(line[0], line[1], false)
+			l.text_direction = Control.TEXT_DIRECTION_INHERITED
+			if line[2] != Color():
+				l.add_theme_color_override("font_color", line[2])
+			head.add_child(l)
 	col.add_child(head)
 
 	var body := UIKit.hbox(24)
@@ -329,5 +342,13 @@ func _on_begin() -> void:
 	var ch := CharacterData.create(name_edit.text, look, attrs, cfg, 0)
 	if ch == null:
 		return
+	# The heir of the warrior who retired here: his teaching, his weapon (the lobby starts him
+	# with it), his line.
+	var teacher := GameState.retired_teacher()
+	if teacher and Lineage.inherit(ch, teacher, cfg, 0):
+		var w := String(teacher.retired_heirloom.get("weapon", ""))
+		for i in LoadoutPanel.WEAPONS.size():
+			if i != LoadoutPanel.PISTOL and String(LoadoutPanel.WEAPONS[i]).get_file().get_basename() == w:
+				Settings.set_value("loadout_primary", i)
 	GameState.start_new_game(ch, GameState.active_slot)
 	GameState.go_to(GameState.WORLD)

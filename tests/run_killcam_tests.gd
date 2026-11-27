@@ -83,6 +83,11 @@ func _run() -> void:
 		foe.respawn(foe.global_position)
 	if not mate.alive:
 		mate.respawn(mate.global_position)
+	# (A warrior played, nothing saved: his record takes the match's kills, for the heirloom.)
+	var gs: Node = root.get_node("GameState")
+	gs.active_slot = 0
+	var c: BalanceConfig = gs.config
+	gs.character = CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c), c, 0)
 	m.scores[1 - team] = m.limit() - 1
 	server._damage(foe_id, foe, mate, 999.0, false)
 	var final_on := await _wait_until(func() -> bool: return kc.playing and kc.final, kc.START_AFTER + 2.0)
@@ -90,6 +95,9 @@ func _run() -> void:
 	var want_xp := TdmMatch.match_xp(int(m.stats[my_id][2]), m.winner, team)
 	var got_xp := await _wait_until(func() -> bool: return client.last_match_xp == want_xp, 2.0)
 	check(got_xp, "the match over, the server tells the client its experience (%d, expected %d: a loss with score %d)" % [client.last_match_xp, want_xp, int(m.stats[my_id][2])])
+	var rec: Dictionary = gs.character.stats
+	check(int(rec.get("matches", 0)) == 1 and int(rec.get("kills", -1)) == int(m.stats[my_id][0]), "and his record takes the match and its kills (%d matches, %d kills)" % [int(rec.get("matches", 0)), int(rec.get("kills", -1))])
+	gs.character = null
 	var final_off := await _wait_until(func() -> bool: return not kc.playing, kc.REPLAY_FROM + 1.0)
 	check(final_off and not client.local_player.camera_held, "then it ends and the view is given back")
 	_finish()

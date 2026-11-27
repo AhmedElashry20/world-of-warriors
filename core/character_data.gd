@@ -3,7 +3,7 @@ extends RefCounted
 ## Persistent state of one player character. Pure data and rules with no scene-tree access,
 ## so the same class can later run on an authoritative server.
 
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
 const ATTRIBUTE_KEYS: Array[String] = ["strength", "endurance", "agility", "reflexes", "stamina", "tactical"]
 const SKILL_KEYS: Array[String] = ["melee", "marksmanship", "tactics", "fitness"]
 ## Combat proficiency is the weighted mean of the combat skills. It measures how trained the
@@ -12,7 +12,7 @@ const PROFICIENCY_WEIGHTS := {"melee": 0.35, "marksmanship": 0.4, "tactics": 0.2
 ## Number of options per appearance field (values are indices 0..n-1).
 const APPEARANCE_LIMITS := {"body_type": 3, "skin_tone": 6, "hair_style": 5, "hair_color": 6, "outfit_color": 6}
 const STARTER_ITEMS: Array[String] = ["item.clothes_basic", "item.hand_wraps", "item.water_flask"]
-const STAT_KEYS: Array[String] = ["distance_walked", "distance_sprinted", "jumps", "training_hits", "play_seconds", "meals", "nights_slept"]
+const STAT_KEYS: Array[String] = ["distance_walked", "distance_sprinted", "jumps", "training_hits", "play_seconds", "meals", "nights_slept", "kills", "matches"]
 const STARTER_SUPPLIES := {"item.dates": 3, "item.bread": 1}
 
 var id: String = ""
@@ -42,6 +42,13 @@ var stats: Dictionary = {}
 var inventory: Array = []
 var history: Array = []
 var achievements: Array = []
+## The heirloom (Lineage): the in-game day he retired (-1: serving), and the record he left.
+var retired_day: int = -1
+var retired_heirloom: Dictionary = {}
+## Heirlooms handed down to him (his teacher's, and those his teacher had), newest last, and his
+## line: the warriors before him, [{"name", "years", "kills"}], his teacher last.
+var heirlooms: Array = []
+var lineage: Array = []
 
 
 static func default_appearance() -> Dictionary:
@@ -121,6 +128,8 @@ func to_dict() -> Dictionary:
 		"hunger": hunger, "thirst": thirst, "supplies": supplies.duplicate(), "flask_ml": flask_ml,
 		"stats": stats.duplicate(), "inventory": inventory.duplicate(),
 		"history": history.duplicate(true), "achievements": achievements.duplicate(),
+		"retired_day": retired_day, "retired_heirloom": retired_heirloom.duplicate(true),
+		"heirlooms": heirlooms.duplicate(true), "lineage": lineage.duplicate(true),
 	}
 
 
@@ -173,6 +182,25 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 		var arr: Variant = d.get(field, [])
 		if arr is Array:
 			ch.set(field, arr.duplicate(true))
+	ch.retired_day = maxi(-1, int(_num_or(d.get("retired_day"), -1.0)))
+	var rh: Variant = d.get("retired_heirloom", {})
+	ch.retired_heirloom = Lineage.clean_heirloom(rh, cfg) if rh is Dictionary and not (rh as Dictionary).is_empty() else {}
+	if ch.retired_day < 0:
+		ch.retired_heirloom = {}
+	var hl: Variant = d.get("heirlooms", [])
+	if hl is Array:
+		for h: Variant in hl:
+			var c := Lineage.clean_heirloom(h, cfg) if h is Dictionary else {}
+			if not c.is_empty() and not ch.heirlooms.any(func(o: Dictionary) -> bool: return o["id"] == c["id"]):
+				ch.heirlooms.append(c)
+		ch.heirlooms = ch.heirlooms.slice(-Lineage.MAX_HEIRLOOMS)
+	var ln: Variant = d.get("lineage", [])
+	if ln is Array:
+		for a: Variant in ln:
+			var c := Lineage.clean_ancestor(a) if a is Dictionary else {}
+			if not c.is_empty():
+				ch.lineage.append(c)
+		ch.lineage = ch.lineage.slice(-Lineage.MAX_ANCESTORS)
 	return ch
 
 

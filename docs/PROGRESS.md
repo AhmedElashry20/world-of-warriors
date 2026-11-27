@@ -12495,3 +12495,23 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   The wound notes were over the weapon bar in the middle.
 - Unit 423, match 36: 0 failed. Picture: a message across the middle before; after, the message
   and two wound notes under the minimap, the help in the bottom-left corner.
+
+### 2026-11-27 19:44 Riyadh: the heirloom (first slice)
+
+- New: `core/lineage.gd` (can_retire, retire, heir_bonus, inherit, engraving, heirloom_for,
+  checks), `tests/unit/test_lineage.gd` (5 tests), `tools/lineage_shot.gd` (--wow-lineage-shots).
+- Changed: `core/character_data.gd` (v4: retired_day, retired_heirloom, heirlooms, lineage; kills and
+  matches stats), `core/save_migrations.gd` (v3 -> v4), `core/balance_config.gd` (Lineage group;
+  data/export/balance.json regenerated), `autoload/game_state.gd` (retire_character, retired_teacher),
+  `ui/character_sheet.gd` (line, heirlooms, retire), `scenes/character_creation` (the heir),
+  `ui/loadout_panel.gd` (engraving), `scenes/range/range.gd` (kills and matches onto the record),
+  strings (ar/en, Unreal too), a loading tip, `tests/run_killcam_tests.gd` (the record takes them).
+- Tests: unit 428; killcam 11; match 36; net 121: 0 failed.
+- Picture (Arabic): a new warrior's sheet; the heir's sheet (his line: Rashid 28 years 312 kills;
+  the marksman rifle engraved); the creation screen after Rashid retired (heir of Rashid, +3.8
+  marksmanship, +2.9 tactics, the engraving).
+- Still wrong: names typed in Latin letters sit oddly among Arabic words; nothing in the world
+  shows the engraving yet (only the sheet and the lobby); the heir's face is not his teacher's
+  family's.
+- Next: the heirloom weapon's engraving on the gun itself when inspected, or the next idea
+  (the caravan, docs/IDEAS.md 5).

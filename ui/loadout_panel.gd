@@ -67,6 +67,14 @@ func _row(index: int, d: WeaponData, best: Array, group: ButtonGroup) -> Control
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
 	col.add_child(UIKit.label(d.name_key, &"Body"))
+	# Handed down (Lineage): its engraving.
+	var rec: Dictionary = Lineage.heirloom_for(GameState.character, d.id) if GameState.character else {}
+	if not rec.is_empty():
+		var eng := UIKit.label(Loc.fmt("lineage.engraving", Lineage.engraving(rec)), &"Caption", false)
+		eng.add_theme_color_override("font_color", UITheme.ACCENT)
+		eng.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		eng.text_direction = Control.TEXT_DIRECTION_INHERITED
+		col.add_child(eng)
 	var v := values(d)
 	# Two stats a line (four lines spilt out of the row).
 	var grid := GridContainer.new()

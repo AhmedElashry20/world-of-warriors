@@ -793,3 +793,19 @@ range.falcon_wait,Your falcon is resting: %d s,الصقر بيرتاح: %d ث
 tip.falcon,"X releases your falcon where you look: for 20 seconds it shows your side the enemies in the open under it. Shoot an enemy falcon down, or go under a roof.",زرار X بيطلق الصقر بتاعك مكان ما بتبص: 20 ثانية بيوري فريقك الأعداء اللي في المكشوف تحته. انشن على صقر العدو ووقعه، أو ادخل تحت سقف.
 range.haboob_coming,Haboob coming: a wall of sand will be on you within a minute,هبوب جاي: حيطة رملة هتوصلك خلال دقيقة
 tip.haboob,"Once a match a haboob rolls in: inside it you see 15 metres and hear little. Use it to close in, or take cover before it arrives.",مرة في كل ماتش بييجي هبوب: جواه بتشوف 15 متر بس وبالعافية تسمع. استغله تقرب، أو خد ساتر قبل ما يوصل.
+lineage.err_young,He can retire from age {age},يقدر يتقاعد من سن {age}
+lineage.err_none,No warrior to retire,مفيش محارب يتقاعد
+lineage.engraving,{name} · {years} years served · {kills} kills · year {year},{name} · {years} سنة خدمة · {kills} قتلة · سنة {year}
+lineage.ancestor,"{name}: {years} years served, {kills} kills",{name}: {years} سنة خدمة، {kills} قتلة
+lineage.heir_of,"Heir of {name}: his weapon with his name engraved on it, and his teaching",وريث {name}: سلاحه منقوش عليه اسمه، وتعليمه
+lineage.heir_start,"From his teacher: +{m} marksmanship, +{t} tactics",من معلمه: +{m} تصويب، +{t} تكتيك
+sheet.lineage,Lineage,السلالة
+sheet.heirlooms,Heirlooms,الإرث
+sheet.retire,Retire and train your heir,اتقاعد ودرّب وريثك
+sheet.retire_confirm,Press again: his service ends and his heir begins,اضغط تاني: خدمته بتخلص ووريثه بيبدأ
+sheet.retired,Retired: his heir is next,اتقاعد: الدور على وريثه
+history.retired,Retired after {years} years of service,اتقاعد بعد {years} سنة خدمة
+history.heir_of,Became the heir of {name},بقى وريث {name}
+stat.kills,Kills,القتلات
+stat.matches,Matches,الماتشات
+tip.heirloom,"At 45 a warrior can retire: his heir starts at 18 with a little of his skill and his weapon, engraved with his name and record.",في سن 45 المحارب يقدر يتقاعد: وريثه بيبدأ من 18 بشوية من مهارته وسلاحه، منقوش عليه اسمه وسجله.

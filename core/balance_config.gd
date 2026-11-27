@@ -53,6 +53,14 @@ extends Resource
 @export var wisdom_per_year: float = 0.008
 @export var wisdom_max: float = 0.15
 
+@export_group("Lineage")
+## The heirloom (docs/IDEAS.md 4): a warrior may retire from this age; his heir starts with a
+## share of what his teacher gained in the skills he teaches (Lineage.HEIR_SKILLS), at most
+## heir_skill_max points each.
+@export var retire_age: int = 45
+@export var heir_skill_share: float = 0.1
+@export var heir_skill_max: float = 5.0
+
 @export_group("Vitals")
 ## Max health = health_base + health_per_endurance * Endurance.
 @export var health_base: float = 80.0

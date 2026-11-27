@@ -3178,3 +3178,67 @@ msgstr "هبوب جاي: حيطة رملة هتوصلك خلال دقيقة"
 msgctxt "WowStrings,tip.haboob"
 msgid "Once a match a haboob rolls in: inside it you see 15 metres and hear little. Use it to close in, or take cover before it arrives."
 msgstr "مرة في كل ماتش بييجي هبوب: جواه بتشوف 15 متر بس وبالعافية تسمع. استغله تقرب، أو خد ساتر قبل ما يوصل."
+
+msgctxt "WowStrings,lineage.err_young"
+msgid "He can retire from age {age}"
+msgstr "يقدر يتقاعد من سن {age}"
+
+msgctxt "WowStrings,lineage.err_none"
+msgid "No warrior to retire"
+msgstr "مفيش محارب يتقاعد"
+
+msgctxt "WowStrings,lineage.engraving"
+msgid "{name} · {years} years served · {kills} kills · year {year}"
+msgstr "{name} · {years} سنة خدمة · {kills} قتلة · سنة {year}"
+
+msgctxt "WowStrings,lineage.ancestor"
+msgid "{name}: {years} years served, {kills} kills"
+msgstr "{name}: {years} سنة خدمة، {kills} قتلة"
+
+msgctxt "WowStrings,lineage.heir_of"
+msgid "Heir of {name}: his weapon with his name engraved on it, and his teaching"
+msgstr "وريث {name}: سلاحه منقوش عليه اسمه، وتعليمه"
+
+msgctxt "WowStrings,lineage.heir_start"
+msgid "From his teacher: +{m} marksmanship, +{t} tactics"
+msgstr "من معلمه: +{m} تصويب، +{t} تكتيك"
+
+msgctxt "WowStrings,sheet.lineage"
+msgid "Lineage"
+msgstr "السلالة"
+
+msgctxt "WowStrings,sheet.heirlooms"
+msgid "Heirlooms"
+msgstr "الإرث"
+
+msgctxt "WowStrings,sheet.retire"
+msgid "Retire and train your heir"
+msgstr "اتقاعد ودرّب وريثك"
+
+msgctxt "WowStrings,sheet.retire_confirm"
+msgid "Press again: his service ends and his heir begins"
+msgstr "اضغط تاني: خدمته بتخلص ووريثه بيبدأ"
+
+msgctxt "WowStrings,sheet.retired"
+msgid "Retired: his heir is next"
+msgstr "اتقاعد: الدور على وريثه"
+
+msgctxt "WowStrings,history.retired"
+msgid "Retired after {years} years of service"
+msgstr "اتقاعد بعد {years} سنة خدمة"
+
+msgctxt "WowStrings,history.heir_of"
+msgid "Became the heir of {name}"
+msgstr "بقى وريث {name}"
+
+msgctxt "WowStrings,stat.kills"
+msgid "Kills"
+msgstr "القتلات"
+
+msgctxt "WowStrings,stat.matches"
+msgid "Matches"
+msgstr "الماتشات"
+
+msgctxt "WowStrings,tip.heirloom"
+msgid "At 45 a warrior can retire: his heir starts at 18 with a little of his skill and his weapon, engraved with his name and record."
+msgstr "في سن 45 المحارب يقدر يتقاعد: وريثه بيبدأ من 18 بشوية من مهارته وسلاحه، منقوش عليه اسمه وسجله."
