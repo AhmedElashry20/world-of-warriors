@@ -31,10 +31,6 @@ const GREY := Color(0.84, 0.84, 0.82, 1.0)
 ## so the cloud has a lit top and a shaded underside and its puffs read as rounds, not one flat
 ## shape. The foot's tone, of the top's.
 const FOOT_TONE := 0.7
-## By night the smoke has only the night's light: its day's colour by this in full darkness
-## (RangeFx.DARKNESS), a little lighter than the moonlit sand about it. It takes no light, and
-## stood pale in the dark; at a fifth of its day's tone it was a black cloud, darker than the sky.
-const NIGHT_LIGHT := Color(0.42, 0.45, 0.54)
 ## A puff thins as the eye comes up to it: clear within NEAR_CLEAR metres, whole from NEAR_THICK.
 ## A puff is a sheet turned to the eye, and is gone at once when the eye passes it: the last one
 ## on the way out of the cloud cleared the whole view in one step. Now it thins over its last
@@ -58,10 +54,10 @@ static func spawn(parent: Node, at: Vector3, radius: float, spread: float, life:
 	return c
 
 
-## The smoke's colour in a scene of `darkness` (0 day .. 1 full night).
+## The smoke's colour in a scene of `darkness` (0 day .. 1 full night): by night it has only the
+## night's light (RangeFx.NIGHT_LIGHT). It takes no light, and stood pale white in the dark.
 static func tone(darkness: float) -> Color:
-	var light := Color.WHITE.lerp(NIGHT_LIGHT, clampf(darkness, 0.0, 1.0))
-	return Color(GREY.r * light.r, GREY.g * light.g, GREY.b * light.b, GREY.a)
+	return RangeFx.lit(GREY, darkness)
 
 
 ## A puff's sheet: a square of 1 m (sized by its node), its top edge white and its foot FOOT_TONE.

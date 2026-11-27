@@ -757,8 +757,10 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
     drawn a metre across, a scatter of discs one sees through, not a cloud (pictured beside itself with
     the size kept: a wall of smoke). **Done the same day** (the next entry): 13 puffs with their size
     kept, in place of 34;
-  - the town's smoke column and fire (`WarDressing._quad`), the blasts and the hits' puffs (`RangeFx`),
-    the air's dust (`AirFx`), the airdrop's smoke (`range.gd`), the world's effects (`scenes/world/fx.gd`).
+  - the blasts, the hits' puffs and the feet's dust (`RangeFx`): **done the same day** ("A burst is born
+    small", below);
+  - still to do: the town's smoke column and fire (`WarDressing._quad`), the air's dust (`AirFx`), the
+    airdrop's smoke (`range.gd`), the world's effects (`scenes/world/fx.gd`).
 - **Phones keep their puffs** (`Viewmodel._muzzle_puff`) for the muzzle's smoke, with their size kept now:
   each was drawn a metre across, a faint grey veil over the middle of the screen after every shot (their
   0.2 of thickness was set for that; 0.32 now, as a puff a hand or two across). The particles are mended
@@ -801,3 +803,37 @@ of those still to do (the blasts, the town's column and fire, the air's dust, th
   Lighting it properly would be per pixel over several screens of blending: not on a phone.
 - **Left as it was:** the cloud thins out over its last 4 s while the rule blocks a bot's sight until the
   25 s are up: for those seconds a player sees through what a bot does not.
+
+## 2026-11-27 — A burst is born small; a ring is thrown along the ground; what a burst fills is counted
+
+The range's bursts (`RangeFx`: a grenade's blast, a bullet's hit, the dust of a foot) with their particles'
+size kept (the two entries before). Decided, and found on the way:
+
+- **A particle's size is given at its end, and its birth as a share of that** (`RangeFx.swell_curve`).
+  Smoke and dust burst out small and swell fast, then slowly; what is thrown and falls keeps its size; a
+  spark is born larger and burns down. Until now every particle was drawn at its sheet's full size from
+  its first moment to its last, whatever was set: a blast's smoke was 36 sheets of 4 m at once, a hit a
+  spray of equal discs.
+- **A blast's smoke is thrown out hard and stopped by the air, then let go** (a strong drag for the first
+  tenth of its life, none after: `damping_curve`). A steady drag strong enough to stop the burst would
+  hold the smoke down for good; the weak one there was let the puffs fly apart, each on its own.
+- **Found: the engine flattens a burst's spread about the way it is thrown.** Thrown up, as every "flat"
+  burst here was, it is a fan standing in one upright plane, a column when seen edge on; not a ring on
+  the ground. The blast's "dust rolling out along the ground" had been that fan since it was written,
+  and so had the dust of a landing. A ring is thrown along the ground (a level direction, a spread of
+  180 degrees) and kept flat.
+- **Smoke and dust are lumpy blots turned each its own way** (`_billow_texture`, a particle's `angle`):
+  a round soft disc repeated is a pile of discs. Fire keeps the round glow.
+- **The night's light is one thing for all of them** (`RangeFx.NIGHT_LIGHT`, `RangeFx.lit`): the smoke
+  grenade's cloud, a blast's smoke and dust, a hit's dust and blood. Fire and sparks give their own light.
+- **What a burst costs is counted, not guessed** (`tools/blast_shot.gd`): every sheet drawn alone on black
+  as one faint layer added to the last; the picture's brightness is then how many sheets lie on each
+  point, and its mean how many times over the screen is filled. One sheet's layer is measured first, for
+  **this renderer turns dark colours darker than they are given**: its quick conversions between the
+  screen's colours and light's do not undo one another at the dark end (a sixteenth comes out as 0.045,
+  a thirty-second as 0.006, a forty-eighth as nothing). To remember when a very dark colour is tuned.
+- **A burst is pictured in its own time**: the tool runs the game ten times slower than the clock
+  (`Engine.time_scale`), a frame of the software renderer here taking tenths of a second, so "0.1 s
+  after the blast" is 0.1 s.
+- **Known and left:** a sheet is cut by the ground and by walls in a straight line where it meets them
+  (softening that needs the picture's depth, which this renderer does not give a material cheaply).

@@ -11909,3 +11909,82 @@ rule hides everything within 3.2 m from a bot; the picture hid next to nothing f
   unit-tested in `tests/unit/test_voice.gd`).
 - Evidence: match `36 checks, 0 failed` in 6 runs of 6 after the change.
 - Files: `tests/run_match_tests.gd`. A test only: nothing to port.
+
+## 2026-11-27 — A grenade's blast, a bullet's hit, a foot's dust: born small, sized as meant, a fifth of the screen to fill (pictured here with software OpenGL)
+
+The range's bursts (`RangeFx`) lost every particle's size, as the muzzle's smoke and the smoke grenade's
+cloud did (docs/DECISIONS.md, "A particle's billboard keeps its size"): each particle was drawn at its
+sheet's full size from its first moment to its last.
+- **As they were** (`tools/blast_shot.gd`, new: a burst alone in a plain scene, pictured moment by moment in
+  its own time, and what it fills counted):
+  - a blast: 22 sheets of fire of 2.6 m, 36 of smoke of 4 m, 24 of dust of 2.6 m and 40 specks, all at
+    once. A white ball, a brown ball, then a wide thin haze. From 12 m it filled the screen 2.3 to 2.6
+    times over for its first 1.5 s; **from 4 m 18.8, 19.9, 24.4, 18.8, 12.8 and 8.8 times over** at 0.03,
+    0.1, 0.3, 0.8, 1.5 and 3 s (and more: the count stops at 64 sheets on one point, which it reached);
+  - drawn for the first time (without the warm-up), a black ball 2.6 m across where it went off, at 30
+    and at 100 ms: its particles not yet born;
+  - its "dust rolling out along the ground" was a fan standing in one upright plane (the engine
+    flattens a spread about the way it is thrown, and it was thrown up): a column from the side;
+  - a hit: a spray of equal discs (13 cm on sand, 10 on concrete, 9 and 11 of blood with a few of 35,
+    4 for sparks) flying a metre apart; a foot's dust: 18 sheets of 40 cm on one spot, a pale round patch.
+- **As they are:**
+  - a blast: a ball of fire for a third of a second (8 sheets born a quarter of their 2.4 m); smoke and
+    dust thrown out hard and stopped by the air within a third of a second, then free to rise and to
+    drift with the wind (16 lumpy puffs, each turned its own way and turning, born a quarter of their
+    1.9 to 4.5 m, thick within a fifth of a second); a true ring of pale dust along the ground (14);
+    grit (36 specks of 7 cm) and sparks (14). **From 12 m it fills the screen 0.09 to 0.64 times over;
+    from 4 m 0.88, 1.51, 2.62, 3.19, 4.03 and 2.37** at the same moments: at its worst a sixth of what
+    it was, in its first third of a second a ninth to a twentieth;
+  - no black disc at its first use (pictured at 30 and 100 ms without the warm-up);
+  - a hit on sand: a little fountain that stops within a step and hangs as dust (12 lumpy blots born
+    8 to 19 cm, ending 20 to 48 cm, where there were 14 discs of 13 cm); on concrete, dust blown out of
+    the wall; on a body, small drops back, a finer mist through and a faint haze behind (no more of it
+    than before); on metal, sparks that burn down as they fall. One sheet and one material for all
+    sixteen of the pool, sized by the particle;
+  - a foot's dust: 10 small ragged puffs swelling as they thin; a landing's goes out along the ground
+    all round (it was a fan in one upright plane too);
+  - by night all of them but fire and sparks have the night's light (`RangeFx.lit`, shared with the
+    smoke grenade's cloud): a blast's smoke was a pale glowing haze in the dark.
+- **In the game** (`tools/blast_game_shot.gd`, new: `--wow-blast-shots=<dir>[,name]`): a blast 9 m down
+  Riyadh's main street, three rounds into the sand and a foot's dust 5 m ahead, by day and by night,
+  before and after, the wind 4.7 m/s in every run. Before, at 0.3 s: a faint brown haze one sees the
+  street through; after: a dark billowing burst some 5 m across, rising and thinning by 0.8 s, drifted
+  2 to 3 m and thin by 1.5 s. By night before: a pale beige glow; after: a dark mass against the lit wall.
+- **Found on the way:**
+  - the warm-up (one of each burst drawn before the camera at spawn, "tiny") drew them at full size:
+    its tiny was a particle's scale. By the cause, not pictured: the loading picture is still up then
+    (`game_before_spawn.png`). It is tiny now, and all three of a body's puffs with it;
+  - **left to itself the game lowers the graphics tier when frames are slow and saves that**
+    (`AutoQuality`): every run in this workspace is slow, so one run's pictures had the grass and the
+    next had none. The tool fixes the tier at medium for its run and saves nothing. Pictures taken
+    with the other tools tonight were not pinned; none of today's comparisons turned on the grass;
+  - this renderer shows dark colours darker than they are given (docs/DECISIONS.md): the count's faint
+    layer had to be measured, not assumed.
+- Files: `scenes/range/range_fx.gd`; `scenes/range/smoke_cloud.gd` (its night tone from `RangeFx.lit`);
+  `autoload/game_state.gd` (`--wow-blast-shots`); `tools/blast_shot.gd`, `tools/blast_game_shot.gd` (new);
+  `tests/unit/test_bursts.gd` (new, 7 tests: the materials keep a particle's size, large smoke thins
+  near the eye; born small and swelling, grit as it is, a spark burning down; a blast's sheet to blend
+  under 320 m2, 887 before; a made burst: its box, its ramp clear at both ends and thick within a fifth
+  of a second, stopped within 4 m, the ring thrown along the ground; a hit sized by the particle; the
+  smoke's texture clear along the sheet's edge and lumpy; the night's light); `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the blast in the game at 0.3 and 0.8 s by day and at 0.3 s by night, before and after;
+  sent to the owner.
+- Honest state:
+  - a sheet is cut in a straight line where it meets the ground or a wall (as before; plainer now that
+    the smoke is thicker);
+  - a hit's dust fills more of the screen at its end than it did (three hits 3 m off: 0.16 of the
+    screen at 0.5 s against 0.03), though it is nearly clear by then; not looked at under a long burst
+    of fire at one's feet;
+  - let go, the blast's smoke goes with the wind faster than it did; looked at in a wind of 4.7 m/s
+    only, not in a gust;
+  - by night the blast's smoke is near black; its fire does not light it;
+  - the flash, the scorch on the ground, the light pools, the tracers and the flashbang are as they
+    were; the blast's sound and the shake of the view were not part of this;
+  - what a phone or the Mac makes of it is not known: the screen filled is counted, their speed is not.
+- Evidence: unit `374 tests, 0 failed assertions` (367 and the 7 new); bots `37`, match `36`, net `103`,
+  killcam `10`, fire mode `11`, movement `62` checks, all `0 failed`, each run once after the last change.
+- Presentation only: nothing to port to `unreal/Rules`.
+- Next: the town's smoke column and fire (`WarDressing._quad`), the air's dust (`AirFx`), the airdrop's
+  smoke, the world's effects, the same way; then the right hand at the hip with the rifle and the
+  shotgun; a soldier's hands on the shotgun and the weapons carried on the body; then the walk and the run.
