@@ -1018,11 +1018,17 @@ func update_pose(player: NetPlayer, dt: float) -> void:
 		var rock := sin(TAU * _crawl_phase)
 		rotation.z += CRAWL_ROLL * rock * _crawl
 		position.x += CRAWL_SWAY * rock * _crawl
-	# Canted towards the eye to see the magwell while the magazine is changed.
+	# Canted towards the eye to see the magwell while the magazine is changed: turned about the
+	# butt, which stays in the shoulder (turned about this node's origin, half a metre ahead, and
+	# lifted 20 cm, the stock swung up before the eye and filled half the screen: the owner, Nov 27,
+	# "the game is weak"; tools/reload_strip.gd).
 	var tilt := float(rp["tilt"]) if by_mag else 0.0
-	rotation.z += ReloadAnim.TILT.x * tilt
-	rotation.x += ReloadAnim.TILT.y * tilt
-	position += ReloadAnim.TILT_SHIFT * tilt
+	if tilt > 0.0:
+		var before := Basis.from_euler(rotation)
+		rotation.z += ReloadAnim.TILT.x * tilt
+		rotation.x += ReloadAnim.TILT.y * tilt
+		position += before * BUTT - Basis.from_euler(rotation) * BUTT
+		position += ReloadAnim.TILT_SHIFT * tilt
 	# A pistol is brought in close to the chest for its reload (held out at arm's length, the slide
 	# was beyond the left arm's reach: the hand, pulled back to where it could reach, filled the view).
 	if _case_kind == "pistol" and by_mag and w.is_reloading():
@@ -1214,6 +1220,9 @@ func _wall_ahead(player: NetPlayer) -> float:
 ## under the receiver) slides back along the barrel until it is in reach, so the hand stays on the
 ## handguard, further back.
 const LEFT_REACH := 0.55
+## Where a long gun's butt is, in this node's space (the weapon's origin is half a metre ahead of
+## the eye, the stock reaching back towards the shoulder): the reload's cant turns about it.
+const BUTT := Vector3(0.0, -0.07, 0.36)
 ## A pistol's reload: brought this far in towards the chest (and down) for it. (4 cm lower and 2 cm
 ## to the left since Nov 27, with the hip hold that much higher and further right: the reload
 ## stays where it was on the screen, under the middle.)

@@ -1397,3 +1397,9 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   the radius in depth of the point (touching it). Bullet marks were 6 cm soft grey smudges, hard
   to see at 8 m: now a 13 cm crater (dark pit, shaded crater walls, a ragged ring of knocked-off
   plaster, chips, a normal map so the sun catches its lip), each its own size.
+- The reload's cant (ReloadAnim.TILT) now turns the long guns about their butt (Viewmodel.BUTT,
+  36 cm behind the weapon's origin, which is half a metre ahead of the eye) instead of about that
+  origin, and lifts them 7 cm instead of 20: turned about the origin and lifted, the stock swung
+  up before the eye and filled half the screen through the whole reload (seen in the gun clip).
+  Pitch 0.18 -> 0.3 so the magwell still comes up into sight on the phone's wide screen
+  (tools/reload_strip.gd at 1280x562: the left hand and magazine in sight at 0.3-0.7).

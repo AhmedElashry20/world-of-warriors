@@ -32,8 +32,8 @@ const MAG_FALL := 0.9
 ## at the bottom edge and the hand's work with the magazine went on under it, out of sight.)
 ## (And further from the eye, 0.04 -> 0.1: brought up as near as before, the right forearm filled
 ## a third of the screen.)
-const TILT := Vector2(-0.62, 0.18)
-const TILT_SHIFT := Vector3(-0.1, 0.2, -0.1)
+const TILT := Vector2(-0.62, 0.3)
+const TILT_SHIFT := Vector3(-0.06, 0.07, -0.03)
 const HANDLE_TRAVEL := 0.07
 
 

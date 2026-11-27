@@ -13,6 +13,7 @@ const AT := Vector3(-130.4, 0.1, -351.4)
 const FACE := PI * 0.5 - 0.3
 
 var _t := -1.0
+var _shots := 0
 
 
 func _ready() -> void:
@@ -41,7 +42,10 @@ func _run() -> void:
 	# ",still[,name[,seconds]]": no movie, one picture that far in (1.0 s: mid-burst), for a quick look.
 	var still := arg.size() > 1 and arg[1] == "still"
 	var still_name := arg[2] if arg.size() > 2 else "now"
-	var still_t := float(arg[3]) if arg.size() > 3 else 1.0
+	# Several moments: "0.75/1.1/2.4" (a picture each).
+	var still_ts: Array[float] = []
+	for w in (arg[3] if arg.size() > 3 else "1.0").split("/"):
+		still_ts.append(float(w))
 	DirAccess.make_dir_recursive_absolute(dir)
 	var r: Node = null
 	while r == null or r.get("local_player") == null:
@@ -55,9 +59,20 @@ func _run() -> void:
 		f.pitch = 0.02
 		f.buttons = _buttons(maxf(_t, 0.0))
 		return f
+	# With --wow-bots=1: the bot stands 6 m ahead on the line of fire, blinded (it does not fight),
+	# for the hits' look: the marker, the blood, the fall.
+	var brain: Variant = null
+	var bots: Dictionary = r.get("_bots")
+	if bots and not bots.is_empty():
+		brain = bots.values()[0]
+	var ahead := Vector3(-sin(FACE), 0.0, -cos(FACE))
 	var keep := func() -> void:
 		if _t < 0.0:
 			me.global_position = AT
+			if brain:
+				brain.body.global_position = AT + ahead * 6.0
+				brain.body.hp = brain.body.MAX_HP
+				brain.blind(30.0)
 		me.hp = me.MAX_HP
 	get_tree().physics_frame.connect(keep)
 	await get_tree().create_timer(5.0).timeout
@@ -68,10 +83,14 @@ func _run() -> void:
 		await get_tree().process_frame
 		_t += get_process_delta_time()
 		log.store_line("%.3f pitch %.4f yaw %.4f ammo %s" % [_t, me.pitch, me.yaw, str(me.weapon.ammo if me.weapon else -1)])
-		if still and _t >= still_t:
+		if still and not still_ts.is_empty() and _t >= still_ts[0]:
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(dir.path_join("gun_%s.png" % still_name))
-			break
+			var tag := "" if still_ts.size() == 1 and _shots == 0 else "_%.2f" % still_ts[0]
+			get_viewport().get_texture().get_image().save_png(dir.path_join("gun_%s%s.png" % [still_name, tag]))
+			_shots += 1
+			still_ts.pop_front()
+			if still_ts.is_empty():
+				break
 	log.close()
 	print("GUN clip done")
 	get_tree().quit()

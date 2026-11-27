@@ -12641,3 +12641,12 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Seen in the clip, still to do for gunplay: hit feedback on a body (marker, sound, blood) not yet
   looked at; the reload not yet watched to its end (the movie run took 15 min for 4.7 s and was
   cut); the dust left by a burst hangs as one big white cloud over the target.
+
+### 2026-11-28 00:41 Riyadh: gunplay pass 2 (the reload)
+
+- `scenes/range/viewmodel.gd` (BUTT; the reload's cant about it), `core/net/reload_anim.gd` (TILT pitch
+  0.3, TILT_SHIFT (-0.06, 0.07, -0.03)), new `tools/reload_strip.gd` (15 s, no map), gun_clip's
+  passive bot (`--wow-bots=1`) and several stills.
+- Tests: unit 442, 0 failed. Pictures: reload_before_after.jpg (in game, Riyadh, 5.0/5.5/6.0 s).
+- Seen with the bot: the hit marker, blood, recoil, smoke, cases all there. The blinded bot walks
+  into the player during the clip (the tool's, not the game's: it is placed only before the course).
