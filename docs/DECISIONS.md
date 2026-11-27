@@ -1126,3 +1126,14 @@ over the landing's own `land_curve` (down at once, back up by 0.6 s): a three-po
 is drawn from the fall every peer sees (the drawn body's own drop, `_fall_seen`), not a new state.
 A jump's landing and the flared parachute's touchdown (about 1 m/s) are below it. Still missing:
 a real forward roll on the hardest falls, and the fall's damage is not shown in the body.
+
+## 2026-11-27: a leg-breaking landing stays down
+
+A landing fast enough to break a leg (`cfg.fall_fracture_speed`, 10 m/s: a drop of about 5 m, the
+Unreal rules' fracture) was drawn as any hard landing: down and back up by 0.6 s, as if nothing
+broke (tools/land_shot.gd, a 6 m drop at 10.7 m/s: standing again at 0.5 s). Now the body stays
+crumpled on its knees, pitched forward with the hand down, `LAND_BROKEN_HOLD` (1.1 s) and comes up
+over `LAND_BROKEN_RISE` (0.7 s) onto the limp the broken leg already gives (`broken_curve`, from
+the fall every peer sees). The damage and the fracture themselves are the server's, unchanged.
+The match suite's "a team's UAV sends its bot to see its nearest enemy" failed once (state 0) and
+passed on two reruns: a third rare flake today, with the net suite's two.

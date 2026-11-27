@@ -290,6 +290,8 @@ var _fall_seen := 0.0
 var _land_amount := 0.0
 ## How hard the last landing was (hard_landing), for the hand down and the pitch forward.
 var _land_hard := 0.0
+## Whether the last landing broke a leg (the long crumple, broken_curve).
+var _land_broken := false
 var _land_at := -100000
 var door_push_spot := Vector3.ZERO
 
@@ -1200,7 +1202,7 @@ func _process_timed(dt: float) -> void:
 	_visual.rotation = Vector3(-1.48 * lie - 1.2 * ease(_dive_seen, -1.6), _leg_yaw, -_lean_seen * lerpf(LEAN_TILT, 0.21, lie))
 	# A hard landing: pitched forward over the knees (with the hand down, below).
 	if _land_hard > 0.0 and lie < 0.1 and not riding:
-		_visual.rotation.x -= LAND_LEAN * _land_hard * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0)
+		_visual.rotation.x -= LAND_LEAN * _land_hard * _land_shape()
 	# Swung out on the lines in a turn under the canopy (body_swing, from the pull every peer sees).
 	if chute and absf(_steer_seen) > 0.001:
 		var swing := body_swing(_steer_seen)
@@ -1255,9 +1257,10 @@ func _process_timed(dt: float) -> void:
 		elif _fall_seen > 0.0:
 			_land_amount = land_crush(_fall_seen)
 			_land_hard = hard_landing(_fall_seen)
+			_land_broken = _fall_seen >= (cfg.fall_fracture_speed if cfg else 10.0)
 			_land_at = Time.get_ticks_msec()
 			_fall_seen = 0.0
-		crouch = maxf(crouch, _land_amount * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0))
+		crouch = maxf(crouch, _land_amount * _land_shape())
 		# Off the ground in a jump: the knees drawn up under the body (it hung in the air standing
 		# straight, as on the ground; the owner, Nov 16: "the jump"). Not the drop from the plane,
 		# which has its own poses.
@@ -1299,7 +1302,7 @@ func _process_timed(dt: float) -> void:
 		# Or a door just pushed: the left hand out to it, then back to the weapon.
 		var push := door_push(float(Time.get_ticks_msec() - door_push_at) / 1000.0)
 		var pick := pick_reach(float(Time.get_ticks_msec() - pick_at) / 1000.0)
-		var hard := _land_hard * land_curve(float(Time.get_ticks_msec() - _land_at) / 1000.0)
+		var hard := _land_hard * _land_shape()
 		if hard > 0.0 and lie < 0.1 and not riding:
 			# A hard landing: the left hand down on the ground ahead.
 			_soldier.set_brace(hard, _smooth + Basis(Vector3.UP, _leg_yaw) * LAND_HAND)
@@ -1562,6 +1565,26 @@ static func land_crush(speed: float) -> float:
 
 
 ## Its shape `t` seconds after touching down: down at once, held a moment, back up by 0.6 s.
+## A landing hard enough to break a leg (cfg.fall_fracture_speed, the Unreal rules' fracture): the
+## body does not spring back up but stays crumpled on its knees, pitched forward with the hand
+## down, LAND_BROKEN_HOLD s before it comes up (onto the limp, leg_wound), over LAND_BROKEN_RISE s
+## (until Nov 27 it was back up in 0.6 s, as from any hard landing, on a broken leg).
+const LAND_BROKEN_HOLD := 1.1
+const LAND_BROKEN_RISE := 0.7
+
+
+static func broken_curve(t: float) -> float:
+	if t < 0.0 or t > LAND_BROKEN_HOLD + LAND_BROKEN_RISE:
+		return 0.0
+	return smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(LAND_BROKEN_HOLD, LAND_BROKEN_HOLD + LAND_BROKEN_RISE, t))
+
+
+## The last landing's shape now (land_curve, or broken_curve after a leg-breaking one).
+func _land_shape() -> float:
+	var t := float(Time.get_ticks_msec() - _land_at) / 1000.0
+	return broken_curve(t) if _land_broken else land_curve(t)
+
+
 static func land_curve(t: float) -> float:
 	if t < 0.0 or t > 0.6:
 		return 0.0

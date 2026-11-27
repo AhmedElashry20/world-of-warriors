@@ -101,3 +101,11 @@ func test_hard_landing() -> void:
 	check(NetPlayer.hard_landing(10.0) == 1.0, "a 5 m fall (10 m/s): all of it")
 	check(NetPlayer.hard_landing(8.5) > 0.0 and NetPlayer.hard_landing(8.5) < 1.0, "between: part of it")
 	check(NetPlayer.LAND_HAND.y < 0.1 and NetPlayer.LAND_HAND.z < 0.0, "the hand down on the ground ahead")
+
+
+## A leg-breaking landing (NetPlayer.broken_curve): down at once, still down a second later (an
+## ordinary hard landing is back up by 0.6 s), up again by LAND_BROKEN_HOLD + LAND_BROKEN_RISE.
+func test_broken_landing_stays_down() -> void:
+	check(NetPlayer.broken_curve(0.1) > 0.9, "down at once")
+	check(NetPlayer.broken_curve(1.0) > 0.9 and NetPlayer.land_curve(1.0) == 0.0, "still down after a second, where a hard landing is back up")
+	check(NetPlayer.broken_curve(NetPlayer.LAND_BROKEN_HOLD + NetPlayer.LAND_BROKEN_RISE + 0.01) == 0.0, "back up in the end")

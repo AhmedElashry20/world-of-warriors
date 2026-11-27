@@ -1,6 +1,6 @@
 extends SceneTree
 ## Another player dropping from a height and landing, from the side (NetPlayer.land_crush): frames just
-## before touching down and 0.1, 0.25, 0.5 s after:
+## before touching down and 0.1, 0.25, 0.5, 0.9, 1.4 s after:
 ##   godot --path . --resolution 960x540 --script res://tools/land_shot.gd -- <out.png> [height]
 
 
@@ -65,7 +65,7 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())
 	var t0 := Time.get_ticks_msec()
-	for at in [0.1, 0.25, 0.5]:
+	for at in [0.1, 0.25, 0.5, 0.9, 1.4]:
 		while Time.get_ticks_msec() - t0 < int(at * 1000.0):
 			await process_frame
 		await RenderingServer.frame_post_draw

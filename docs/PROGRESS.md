@@ -12369,3 +12369,15 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: no forward roll on the hardest falls; the net suite's two rare flakes (passenger,
   tracer) still open.
 - Next (for the next session): the roll; the 11 m repeat of one long house's patches; the flakes.
+
+### 2026-11-27 15:55 Riyadh: a leg-breaking landing stays down (the owner: "كمل")
+
+- `scenes/range/net_player.gd`: `LAND_BROKEN_HOLD`, `LAND_BROKEN_RISE`, `broken_curve()`, `_land_shape()`,
+  `_land_broken`. `tools/land_shot.gd`: frames at 0.9 and 1.4 s too.
+- `tests/unit/test_chute_flare.gd`: `test_broken_landing_stays_down`.
+- Measured (land_shot, 6 m drop, 10.7 m/s): before standing at 0.5 s; after still down at 0.9 s,
+  rising at 1.4 s.
+- Unit 410, 0 failed; movement 62, net 103: 0 failed; match 36: 1 failed once (the UAV's bot,
+  state 0), 0 failed on two reruns.
+- Still open: three rare flakes (net: passenger, tracer; match: UAV bot); no forward roll.
+- Next: the flakes, one at a time, with diagnostics.
