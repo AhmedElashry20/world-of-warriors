@@ -12485,3 +12485,13 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   corner (HINT_WIDTH, HINT_MARGIN), clear of the weapon slots and the kill feed.
 - Unit 423, 0 failed. Picture: Riyadh's street view before (across the middle over the weapon)
   and after (bottom-left corner).
+
+### 2026-11-27 19:22 Riyadh: the messages and wound notes in the corner too
+
+- The owner, 19:18 ("yes, all of that": the falcon's, the haboob's and the other messages too).
+  `scenes/range/range_hud.gd`: the messages and the wound notes in one block in the top-right
+  corner under the minimap (NOTES_WIDTH 300, lines wrapped; on a phone beside the minimap, clear
+  of the aim and look buttons; the screen's corner when the whole map is open), _place_notes.
+  The wound notes were over the weapon bar in the middle.
+- Unit 423, match 36: 0 failed. Picture: a message across the middle before; after, the message
+  and two wound notes under the minimap, the help in the bottom-left corner.

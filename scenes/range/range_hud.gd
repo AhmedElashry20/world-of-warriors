@@ -98,6 +98,8 @@ var _where_t := 0.0
 
 
 var _notice_pad: Control
+## The corner where the messages and the wound notes are (_place_notes).
+var _notes: VBoxContainer
 
 
 func _ready() -> void:
@@ -278,18 +280,16 @@ func _ready() -> void:
 	_breath.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_breath.add_theme_constant_override("outline_size", 5)
 	root.add_child(_breath)
-	# A hurt leg: what it is and what mends it, over the weapon bar, in red.
+	# A wound: what it is and what mends it, in red, in the corner with the messages (it was over
+	# the weapon bar in the middle).
 	_wound = UIKit.label("", &"Caption", false)
-	_wound.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wound.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_wound.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_wound.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_wound.offset_bottom = -178
+	_wound.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_wound.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_wound.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wound.add_theme_color_override("font_color", Color(1.0, 0.5, 0.42))
 	_wound.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_wound.add_theme_constant_override("outline_size", 5)
 	_wound.visible = false
-	root.add_child(_wound)
 	# PUBG's "nearby" list on the phone: tap what to take.
 	var nearby := HudNearby.new()
 	nearby.session = session
@@ -302,19 +302,22 @@ func _ready() -> void:
 	_place.offset_bottom = -300
 	_place.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_place)
+	# The messages (the falcon's, the haboob's, a streak...) and the wound notes, in the top-right
+	# corner under the minimap, a narrow block whose lines wrap (they lay across the middle of the
+	# screen: the owner, Nov 16, then Nov 27: "in the corner, not the middle"); placed each frame
+	# by _place_notes.
+	_notes = VBoxContainer.new()
+	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notes.add_theme_constant_override("separation", 6)
+	root.add_child(_notes)
 	_message = UIKit.label("", &"Caption", false)
-	# On the right, ending at the minimap's left edge, under the phone's top buttons (it lay across
-	# the middle of the screen: the owner, Nov 16; its right offset follows the minimap, _show_where).
 	_message.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_message.offset_top = 200
-	_message.offset_right = -320
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_message.add_theme_constant_override("outline_size", 6)
 	_message.modulate.a = 0.0
-	root.add_child(_message)
+	_notes.add_child(_message)
 	var compass := HudCompass.new()
 	compass.session = session
 	root.add_child(compass)
@@ -481,6 +484,36 @@ static func flash_white(strength: float, age: float, length: float) -> float:
 	return strength * clampf((length - age) / (length * 0.6), 0.0, 1.0)
 
 
+## The messages' and wound notes' corner: under the minimap, its right edge with the minimap's,
+## NOTES_WIDTH wide. On a phone, beside the minimap instead (under it are the aim and look
+## buttons). With the minimap hidden (the whole map open), the screen's top-right corner.
+const NOTES_WIDTH := 300.0
+
+
+func _place_notes() -> void:
+	if _notes == null:
+		return
+	if _wound.get_parent() == null:
+		_notes.add_child(_wound)
+	var view := get_viewport().get_visible_rect().size
+	var s := view.y / 720.0
+	var w := minf(NOTES_WIDTH * s, view.x * 0.3)
+	var right := view.x - 20.0 * s
+	var top := 60.0 * s
+	if _minimap and _minimap.visible and not _minimap.full:
+		if session.touch:
+			right = _minimap.position.x - 14.0 * s
+			top = _minimap.position.y + 150.0 * s
+		else:
+			right = _minimap.position.x + _minimap.size.x
+			top = _minimap.position.y + _minimap.size.y + 12.0 * s
+	for l: Label in [_message, _wound]:
+		l.custom_minimum_size.x = w
+	_notes.size = Vector2(w, 0.0)
+	_notes.reset_size()
+	_notes.position = Vector2(right - w, top)
+
+
 ## The help in the bottom-left corner (the owner, Nov 27: "the writing when the game starts in the
 ## corner, not the middle of the screen"): a narrow block, its lines wrapped, clear of the weapon
 ## slots in the middle (HudWeaponBar) and of the kill feed at the top left.
@@ -557,6 +590,7 @@ func _process_timed(dt: float) -> void:
 	_wound.visible = not notes.is_empty() and not scoped
 	_hint_t += dt
 	_place_hint()
+	_place_notes()
 	_hint.modulate.a = clampf((HINT_TIME - _hint_t) / HINT_FADE, 0.0, 1.0) * (1.0 - clampf((aimed.viewmodel.aim_shown if aimed and aimed.viewmodel else 0.0) / SCOPE_IN, 0.0, 1.0))
 	_damage_t = maxf(_damage_t - dt, 0.0)
 	_notice_t = maxf(_notice_t - dt, 0.0)
@@ -667,8 +701,6 @@ func _show_where(dt: float) -> void:
 	var beside := maxf(get_viewport().get_visible_rect().size.x - _minimap.position.x, 0.0)
 	if _notice_pad:
 		_notice_pad.custom_minimum_size.x = beside
-	if _message:
-		_message.offset_right = -beside - 14.0
 	_where.size = Vector2(_minimap.size.x, 0)
 	_where.position = _minimap.position + Vector2(0, _minimap.size.y - _where.size.y)
 	_where_t += dt
