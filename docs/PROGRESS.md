@@ -12324,3 +12324,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   following the car, 0.2 m), 0 failed on the rerun.
 - Still wrong: the body does not swing out under a banked canopy; no roll on a fast landing.
 - Next: the walls' relief repeat (normal/AO) or the brick patches' repeat.
+
+### 2026-11-27 13:22 Riyadh: the walls' relief and AO no longer repeat every 2 m
+
+- `scenes/maps/building.gdshader`: the second look (`uv2`, `second`) also for `normal_tex` (slopes
+  turned back) and `ao_tex`.
+- `tests/unit/test_wall_dust.gd`: `test_relief_takes_the_second_look`.
+- Measured: tile-to-tile correlation normal 1.000 -> 0.39, AO 1.000 -> 0.38-0.40; pixels changed by
+  more than 6/255: street 4.7 %, back 2.4 %, door 0.3 %, wall 0.1 % (shade shows little relief).
+- Unit 406, 0 failed; city 510 checks, 0 failed.
+- Still wrong: brick patches repeat every 3 m; shade shows little relief at all.
+- Next: the body swinging out under a banked canopy, or a roll on a fast landing.

@@ -32,3 +32,13 @@ func test_second_look_breaks_the_repeat() -> void:
 	var look := float(_default(code, "second_look"))
 	check(look >= 0.5 and look <= 1.0, "the second look is blended in (%.2f)" % look)
 	check(code.contains("texture(albedo_tex, uv2)"), "the plaster is read a second time, turned and scaled")
+
+
+## The relief and the AO take the second look too (they tiled every `metres` as the colour did:
+## tile-to-tile correlation 1.0 -> 0.38-0.40, tools/tile_repeat.py on the normal and AO maps), the
+## turned relief's slopes turned back.
+func test_relief_takes_the_second_look() -> void:
+	var code := (load("res://scenes/maps/building.gdshader") as Shader).code
+	check(code.contains("texture(normal_tex, uv2)"), "the relief is read a second time")
+	check(code.contains("mat2(vec2(0.8, -0.6), vec2(0.6, 0.8))"), "its slopes turned back (the transpose of the turn)")
+	check(code.contains("texture(ao_tex, uv2)"), "the AO is read a second time")

@@ -23,7 +23,8 @@ uniform float wear_metres = 11.0;
 // A second look at the plaster, turned 37 degrees and at 0.73 of the scale, blended in by slow
 // patches of the wear noise (how much: 0 off). One sample repeated every `metres` read as
 // wallpaper along a long wall (2026-11-27: tile-to-tile correlation 1.0; with 0.8, 0.35-0.43 on
-// the town's plasters, tools/tile_repeat.py). Two more texture reads.
+// the town's plasters, tools/tile_repeat.py). The relief (normal map) and AO take it too. Four more
+// texture reads.
 uniform float second_look = 0.8;
 uniform vec4 tint : source_color = vec4(1.0);
 // Lime wash over the plaster (0 none .. 1 wholly white): Tripoli's and Algiers' old towns.
@@ -84,10 +85,12 @@ void fragment() {
 	}
 	uv /= metres;
 	vec3 plaster = texture(albedo_tex, uv).rgb;
+	// (The second look's place and share, for the albedo here and the relief and AO below.)
+	vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.73 + vec2(0.37, 0.61);
+	float second = 0.0;
 	if (second_look > 0.0) {
-		vec2 uv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.73 + vec2(0.37, 0.61);
-		float patch = smoothstep(0.35, 0.65, texture(wear_tex, uv * metres / (wear_metres * 0.6) + vec2(0.52, 0.11)).r);
-		plaster = mix(plaster, texture(albedo_tex, uv2).rgb, patch * second_look);
+		second = smoothstep(0.35, 0.65, texture(wear_tex, uv * metres / (wear_metres * 0.6) + vec2(0.52, 0.11)).r) * second_look;
+		plaster = mix(plaster, texture(albedo_tex, uv2).rgb, second);
 	}
 	vec3 col = plaster * tint.rgb * COLOR.rgb;
 	// Whitewash: the plaster's own colour taken out and lifted to lime white, its relief (its light
@@ -165,7 +168,14 @@ void fragment() {
 	// Normal maps are stored with two channels (compressed); the third is rebuilt here, as
 	// Godot does for NORMAL_MAP.
 	vec3 nt;
-	nt.xy = mix(texture(normal_tex, uv).rg, texture(brick_normal_tex, buv).rg, bare) * 2.0 - 1.0;
+	// The plaster's relief takes the second look too (its light and dark repeated every `metres`
+	// as plainly as the colour did): read turned, so its slopes are turned back (the transpose).
+	vec2 relief = texture(normal_tex, uv).rg * 2.0 - 1.0;
+	if (second > 0.0) {
+		vec2 relief2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * (texture(normal_tex, uv2).rg * 2.0 - 1.0);
+		relief = mix(relief, relief2, second);
+	}
+	nt.xy = mix(relief, texture(brick_normal_tex, buv).rg * 2.0 - 1.0, bare);
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 	vec3 n = normalize(t * nt.x + b * nt.y + world_normal * nt.z);
 	n = normalize(mix(n, world_normal, settled * 0.6));
@@ -176,7 +186,11 @@ void fragment() {
 	col *= mix(1.0, 0.74, soak);
 	ALBEDO = col;
 	ROUGHNESS = mix(texture(rough_tex, uv).r, 1.0, max(base, settled) * 0.5) * mix(1.0, 0.62, soak);
-	AO = mix(1.0, texture(ao_tex, uv).r, ao_strength);
+	float ao_here = texture(ao_tex, uv).r;
+	if (second > 0.0) {
+		ao_here = mix(ao_here, texture(ao_tex, uv2).r, second);
+	}
+	AO = mix(1.0, ao_here, ao_strength);
 	AO_LIGHT_AFFECT = 0.0;
 	// Inside: the plaster a little lighter (lime-washed), and the bounce light.
 	float inside = 1.0 - COLOR.a;

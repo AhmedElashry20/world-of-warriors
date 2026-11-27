@@ -1078,3 +1078,15 @@ shoulders (`CANOPY_PIVOT`, 1.55 m): turned about the feet it carried the lines' 
 the body. Still missing: the body does not swing out under a banked canopy; no roll on landing.
 (A net suite run once failed "the passenger goes where the car goes (0.2 m)"; it passed on the
 rerun and touches nothing here: a timing flake to watch.)
+
+## 2026-11-27: the relief and AO take the plaster's second look too
+
+After the albedo's second look, the plaster's relief (normal map) and AO still repeated every
+2-2.2 m: on a sunlit facade the light and dark of its cracks lay in rows. They now read the same
+turned, rescaled second sample by the same wear-noise share; the turned relief's slopes are turned
+back by the transpose of the turn, so the light still falls the right way. Measured with
+`tools/tile_repeat.py`: tile-to-tile correlation of the normal map 1.000 -> 0.386 / 0.388 and of
+the AO 1.000 -> 0.379 / 0.403 (grey_plaster_03 / clay_plaster). Two more texture reads (four in
+all for the second look). In shade the change is hardly seen (the flat fill shows little relief):
+0.1-0.3 % of the door and wall views' pixels moved by more than 6/255, 4.7 % of the sunlit street.
+Still repeating: the brick patches' own 3 m texture.
