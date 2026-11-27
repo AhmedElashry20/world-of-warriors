@@ -167,6 +167,15 @@ func _init(bot_body: NetPlayer, seed_value: int) -> void:
 	_rng.seed = seed_value
 	_yaw = _rng.randf() * TAU
 	_grenade_wait = _rng.randf_range(2.0, GRENADE_EVERY.x)
+	_falcon_wait = _rng.randf_range(FALCON_FIRST.x, FALCON_FIRST.y)
+
+
+## Its falcon (FalconSim, docs/IDEAS.md 1): going to look where an enemy was heard or reported,
+## at least FALCON_FROM metres off, it sends the falcon ahead over that place (the server says
+## whether it may: its rest). Seconds before the first one, then after each the rest and a little.
+const FALCON_FROM := 25.0
+const FALCON_FIRST := Vector2(8.0, 40.0)
+var _falcon_wait := 0.0
 
 
 ## A shot was fired at `from` by someone else: worth a look if it was close enough.
@@ -367,7 +376,20 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	f.yaw = wrapf(_yaw - deg_to_rad(r.y) * RECOIL_CONTROL, -PI, PI)
 	f.pitch = clampf(_pitch - deg_to_rad(r.x) * RECOIL_CONTROL, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
 	f.buttons = buttons
+	_falcon_wait -= dt
+	if _wants_falcon():
+		_falcon_wait = FalconSim.COOLDOWN + _rng.randf_range(5.0, 30.0)
+		var d := (last_known - body.eye_position()).normalized()
+		f.yaw = atan2(-d.x, -d.z)
+		f.pitch = clampf(asin(d.y), -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT)
+		f.buttons |= NetInput.FALCON
 	return f
+
+
+func _wants_falcon() -> bool:
+	return _falcon_wait <= 0.0 and (state == State.INVESTIGATE or state == State.SEARCH) \
+		and not body.in_plane and not body.freefall and not body.chute and body.in_vehicle == 0 \
+		and body.global_position.distance_to(last_known) > FALCON_FROM
 
 
 # --- Perception ---------------------------------------------------------------

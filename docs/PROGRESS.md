@@ -12432,3 +12432,19 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Still wrong: it is small and plain on screen (a real falcon's size); no touch button yet; bots
   do not release one; no shadow.
 - Next: the touch button and the bots' falcon; then the haboob (docs/IDEAS.md 2).
+
+### 2026-11-27 18:27 Riyadh: the falcon's phone button; bots release theirs
+
+- `scenes/range/touch_controls.gd`: the falcon button, its symbol, `falcon_rest` (redrawn as it
+  goes down); `range_hud.gd` gives it the rest. `scenes/range/bot_brain.gd`: `_wants_falcon()`,
+  FALCON_FROM, FALCON_FIRST. `tools/falcon_shot.gd`: the player kept whole (a bot's shots had
+  sent him back to a spawn mid-run).
+- `tests/run_bot_tests.gd`: a report 50 m off sends the bot's falcon there, the place under its
+  watch, then it rests.
+- Tests: unit 417; net 113; match 36; bot 40 (7 runs, one with the early fight checks failing:
+  the bot never noticed the player, state PATROL, before any falcon could be released; the other
+  six 0 failed); movement 62. All 0 failed on the last runs.
+- Picture: the phone screen before/after (the button beside the pills, dim with its rest ring
+  while the falcon circles).
+- Still wrong: the bird small on screen; no shadow; the rare bot-test failure above is unexplained.
+- Next: the haboob (docs/IDEAS.md 2).

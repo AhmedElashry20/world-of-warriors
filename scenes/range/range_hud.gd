@@ -514,6 +514,8 @@ func _process_timed(dt: float) -> void:
 	_hit_t = maxf(_hit_t - dt, 0.0)
 	if Input.is_action_just_pressed("falcon") and Time.get_ticks_msec() < _falcon_back:
 		message(tr("range.falcon_wait") % ceili((_falcon_back - Time.get_ticks_msec()) / 1000.0))
+	if session.touch:
+		session.touch.falcon_rest = clampf((_falcon_back - Time.get_ticks_msec()) / (FalconSim.COOLDOWN * 1000.0), 0.0, 1.0)
 	var white := flash_white(float(session.get("flash_strength")), (Time.get_ticks_msec() - int(session.get("flash_at"))) / 1000.0, float(session.get("flash_for")))
 	_white.visible = white > 0.0
 	_white.color.a = white

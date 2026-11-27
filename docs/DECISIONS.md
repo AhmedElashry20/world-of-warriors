@@ -1201,3 +1201,13 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   code (no recording, nothing to license).
 - Not yet: a touch button for the phone, bots releasing it, a falcon's shadow on the ground,
   a better model (Unreal).
+
+## 2026-11-27: the falcon on the phone, and the bots' falcon
+
+- Phone: a falcon button beside the pills (TouchControls "falcon", drawn as a falcon seen from
+  below); while it rests the bird is dim and an orange ring fills back round over the 90 s.
+- Bots: going to see where an enemy was heard or reported, 25 m off or more, a bot sends its
+  falcon ahead (the same press as a player's, looking at the place; the server decides). First one
+  8-40 s into its life, then the rest and 5-30 s more. Its reports go to its side's bots (as a
+  player's). Like a player's, it goes where the look meets the world: in the bot test a wall 19 m
+  short of the place, and the place was still under its watch (40 m).

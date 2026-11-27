@@ -417,6 +417,21 @@ func _run() -> void:
 	brain.state = 0
 	var far_off: Vector3 = brain.body.global_position + Vector3(brain.REPORT_RANGE + 40.0, 0.0, 0.0)
 	check(not brain.hear_report(far_off) and brain.state == 0, "one beyond %.0f m does not" % brain.REPORT_RANGE)
+
+	# Going to see, it sends its falcon ahead over the place (FalconSim), once, then it rests.
+	brain._falcon_wait = 0.0
+	brain.hear_report(brain.body.global_position + Vector3(50.0, 0.0, 0.0))
+	var mine := func() -> int:
+		return _server.falcons.values().filter(func(b: Variant) -> bool: return b.owner_id == brain.body.peer_id).size()
+	var sent := await _wait_until(func() -> bool: return mine.call() == 1, 3.0)
+	check(sent, "a bot going to see what was reported 50 m off sends its falcon there (state %d)" % brain.state)
+	if sent:
+		var bird: Variant = _server.falcons.values().filter(func(b: Variant) -> bool: return b.owner_id == brain.body.peer_id)[0]
+		var off := Vector2(bird.target.x - brain.last_known.x, bird.target.z - brain.last_known.z).length()
+		# (Where its look meets the world, as a player's: here a wall 19 m before the place; the
+		# place is still under its watch.)
+		check(off < FalconSim.SIGHT, "the place reported is under its watch (%.1f m from its point; bot at %s, place %s, falcon to %s)" % [off, brain.body.global_position.snapped(Vector3.ONE * 0.1), brain.last_known.snapped(Vector3.ONE * 0.1), bird.target.snapped(Vector3.ONE * 0.1)])
+		check(brain._falcon_wait > FalconSim.COOLDOWN, "and rests (%.0f s) before the next" % brain._falcon_wait)
 	_finish()
 
 

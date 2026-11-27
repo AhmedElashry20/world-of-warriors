@@ -65,6 +65,7 @@ const BUTTONS := [
 	["use", Vector2(0.655, 0.72), 30.0],
 	["heal", Vector2(0.6, 0.6), 26.0],
 	["boost", Vector2(0.6, 0.475), 22.0],
+	["falcon", Vector2(0.69, 0.475), 22.0],
 	["pause", Vector2(0.715, 0.07), 26.0],
 	["map", Vector2(0.785, 0.07), 26.0],
 	["view", Vector2(0.645, 0.07), 26.0],
@@ -136,6 +137,14 @@ var _drag_us := {}
 var _jump := false
 var _reload := false
 var _boost := false
+var _falcon := false
+## How much of the falcon's rest is still to go (1 just released .. 0 ready): its button shows it
+## (redrawn as it goes down, a third of a second of the rest at a time).
+var falcon_rest := 0.0:
+	set(v):
+		if absf(v - falcon_rest) > 0.004 or (v <= 0.0) != (falcon_rest <= 0.0):
+			falcon_rest = v
+			queue_redraw()
 var _heal := false
 var _use := false
 var _sprint := false
@@ -224,6 +233,9 @@ func buttons() -> int:
 	if _boost:
 		b |= NetInput.BOOST
 	_boost = false
+	if _falcon:
+		b |= NetInput.FALCON
+	_falcon = false
 	if secondary:
 		b |= NetInput.SECONDARY
 	elif weapon2:
@@ -295,6 +307,8 @@ func _touch(finger: int, at: Vector2, down: bool) -> void:
 					_heal = true
 				"boost":
 					_boost = true
+				"falcon":
+					_falcon = true
 				"swap":
 					# Round the weapons carried: the first long gun, the second, the pistol.
 					var two: bool = carry2.call() if carry2.is_valid() else false
@@ -587,6 +601,19 @@ func _symbol(kind: String, c: Vector2, r: float, s: float) -> void:
 			for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 				draw_line(c + d * r * 0.35, c + d * r * 1.0, col, w * 0.8, true)
 			draw_circle(c, r * 0.1, col)
+		"falcon":
+			# A falcon seen from below: long pointed wings swept back, a narrow tail; resting, its
+			# button fills back round as the rest runs out.
+			var k := r * 0.95
+			var bird := PackedVector2Array([Vector2(0, -0.42), Vector2(0.12, -0.2), Vector2(0.45, -0.22), Vector2(0.98, 0.08),
+				Vector2(0.4, 0.06), Vector2(0.12, 0.12), Vector2(0.16, 0.5), Vector2(-0.16, 0.5), Vector2(-0.12, 0.12),
+				Vector2(-0.4, 0.06), Vector2(-0.98, 0.08), Vector2(-0.45, -0.22), Vector2(-0.12, -0.2)])
+			for i in bird.size():
+				bird[i] = c + bird[i] * k
+			var dim := col if falcon_rest <= 0.0 else Color(col, col.a * 0.4)
+			draw_colored_polygon(bird, dim)
+			if falcon_rest > 0.0:
+				draw_arc(c, r * 0.92, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - falcon_rest), 40, Color(1.0, 0.75, 0.3, col.a), w, true)
 		"boost":
 			# A capsule, half orange, laid aslant (the pills).
 			var axis := Vector2(1, -1).normalized()

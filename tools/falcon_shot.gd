@@ -55,6 +55,8 @@ func _run() -> void:
 			enemy = body
 			break
 	var hold := func() -> void:
+		# (Kept whole: shot dead by a bot, the player came back elsewhere and the view with him.)
+		me.hp = me.MAX_HP
 		if enemy:
 			enemy.global_position = spot
 			enemy.velocity = Vector3.ZERO
