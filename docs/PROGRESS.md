@@ -12381,3 +12381,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   state 0), 0 failed on two reruns.
 - Still open: three rare flakes (net: passenger, tracer; match: UAV bot); no forward roll.
 - Next: the flakes, one at a time, with diagnostics.
+
+### 2026-11-27 16:24 Riyadh: the three rare test failures traced to the tests' setup
+
+- `tests/run_net_tests.gd`: the tracer's lane also clear 0.5 m up (a randomly parked technical stood
+  in it); other vehicles moved off the car's way before the car checks; the passenger check prints
+  the car's place, speed and what is ahead.
+- `tests/run_match_tests.gd`: the UAV check waits for its bot alive and whole, and prints its state.
+- Runs: net 4 in a row 103 checks 0 failed; match 4 in a row (and 16 before the fix) 36 checks 0
+  failed; unit 410, 0 failed.
+- Still open: a longer record to be sure (the failures were 1 in 6 to 1 in 20 runs).
+- Next: a forward roll from a high fall, or the next most wrong thing in the pictures.

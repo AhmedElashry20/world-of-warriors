@@ -314,8 +314,14 @@ func _bullet_checks() -> void:
 		var from: Vector3 = ground.call(x, 45.0) + Vector3(0, 1.62, 0)
 		var to: Vector3 = ground.call(x, -15.0) + Vector3(0, 1.0, 0)
 		var dir := (to - from).normalized()
+		# (Clear low down too, where the slow bullet falls: the technicals are parked somewhere else
+		# every match, and once one stood in the lane under the line of sight; the tracer came down
+		# on its roof 35 m out, not on the ground.)
+		var low_from: Vector3 = ground.call(x, 45.0) + Vector3(0, 0.5, 0)
+		var low_to: Vector3 = ground.call(x, -15.0) + Vector3(0, 0.5, 0)
 		if _server._world_ray(from, dir, from.distance_to(to))["dist"] >= from.distance_to(to) - 0.1 \
-				and _server._world_ray(from + Vector3(0, 3, 0), dir, from.distance_to(to))["dist"] >= from.distance_to(to) - 0.1:
+				and _server._world_ray(from + Vector3(0, 3, 0), dir, from.distance_to(to))["dist"] >= from.distance_to(to) - 0.1 \
+				and _server._world_ray(low_from, (low_to - low_from).normalized(), low_from.distance_to(low_to))["dist"] >= low_from.distance_to(low_to) - 0.1:
 			lane = x
 			break
 	check(lane != INF, "a clear 60 m lane on the range (x %.0f)" % lane)
@@ -541,6 +547,12 @@ func _combat_checks() -> void:
 	if car_ok:
 		var car: Node3D = _server.vehicles.values()[0]
 		var car_b: Node3D = _b.vehicles[car.id]
+		# (The technicals are parked somewhere else every match: one parked ahead of the car would
+		# stop it, and this checks the car, not them. Moved well off; the passenger's drive moved
+		# 0.1-0.2 m twice in a day, the car otherwise free.)
+		for other: Node3D in _server.vehicles.values():
+			if other != car and other.global_position.distance_to(car.global_position) < 60.0:
+				other.global_position += (other.global_position - car.global_position).normalized() * 150.0 + Vector3(0, 0.5, 0)
 		_look_a = Vector2(car.yaw, 0.0)
 		sa.global_position = car.global_transform * Vector3(-2.0, 0.1, 0.0)
 		sa.velocity = Vector3.ZERO

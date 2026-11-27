@@ -256,6 +256,10 @@ func _run() -> void:
 		check(foe_brain.state == 0 and foe_brain.last_known == foe_known, "the other team's bots are not told")
 		# A team's UAV (Call of Duty's) tells its bots where the enemy is, beyond a report's reach:
 		# the enemy 80 m off (a report carries 60), the UAV up for A's team: its bot goes to see.
+		# (The bot alive and whole first: once in some twenty runs it had been killed by then, a dead
+		# bot is told nothing, and the check failed with the UAV up and its other bot told.)
+		await _wait_until(func() -> bool: return _server.players[mates[1]].alive, 8.0)
+		_server.players[mates[1]].hp = _server.players[mates[1]].MAX_HP
 		mate_brain.state = 0
 		mate_brain.target = null
 		mate_brain.blind(6.0)
@@ -271,7 +275,12 @@ func _run() -> void:
 					return true
 			return false
 		var swept := await _wait_until(func() -> bool: return mate_brain.state == 1 and at_an_enemy.call(), 3.0)
-		check(swept and _server.uav_reports > 0, "a team's UAV sends its bot to see its nearest enemy (state %d, %d UAV reports)" % [mate_brain.state, _server.uav_reports])
+		var mate_body: Node3D = _server.players[mates[1]]
+		var nearest := INF
+		for o: int in _server.players:
+			if m.enemies(mates[1], o) and _server.players[o].alive:
+				nearest = minf(nearest, _server.players[o].global_position.distance_to(mate_body.global_position))
+		check(swept and _server.uav_reports > 0, "a team's UAV sends its bot to see its nearest enemy (state %d, %d UAV reports; the bot alive %s, target %s, nearest enemy %.0f m, last known %.0f m from it)" % [mate_brain.state, _server.uav_reports, mate_body.get("alive"), mate_brain.target != null, nearest, mate_brain.last_known.distance_to(mate_body.global_position)])
 		check(foe_brain.state == 0, "the other team, without one, is not told")
 		_server._set_uav(team_t, 0.0)
 	else:

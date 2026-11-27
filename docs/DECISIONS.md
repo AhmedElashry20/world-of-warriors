@@ -1137,3 +1137,22 @@ over `LAND_BROKEN_RISE` (0.7 s) onto the limp the broken leg already gives (`bro
 the fall every peer sees). The damage and the fracture themselves are the server's, unchanged.
 The match suite's "a team's UAV sends its bot to see its nearest enemy" failed once (state 0) and
 passed on two reruns: a third rare flake today, with the net suite's two.
+
+## 2026-11-27: the three rare test failures
+
+- Net suite, the tracer: "its tracer comes down on the ground 35.3 m out, short of B". The lane
+  was chosen clear along the line of sight and 3 m above it, but the slowed bullet falls 1.8 m
+  below that line, and the four technicals are parked somewhere else every match (Range.
+  `_place_vehicles`, vehicles on the world's physics layer): one parked in the lane under the line
+  took the tracer on its roof. The lane must now also be clear 0.5 m above the ground.
+- Net suite, the passenger: the car moved 0.1-0.2 m in its second of driving, twice today. Most
+  likely the same cause (a technical parked ahead of the car; the check now names what is within 5
+  m ahead, and its runs since read "clear"); the car section now moves every other vehicle within
+  60 m of the car 150 m off first. This checks the car, not them.
+- Match suite, the UAV: "state 0, 1 UAV reports": the UAV told one bot, not the one checked. A
+  dead bot is told nothing; once in some twenty runs it had been killed by then (inferred: the
+  check now prints whether the bot is alive, its target and the distances). The check now waits
+  for the bot to be alive and gives it full health first.
+These are fixes to the tests' setup, not to the game: the game was right each time. Proved by runs
+in a row: net 4 of 4 and match 4 + 16 earlier of 20 with 0 failed; the failures were rare (about 1
+in 6 to 1 in 20), so a longer record is still wanted.
