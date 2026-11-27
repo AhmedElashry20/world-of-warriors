@@ -26,6 +26,17 @@ uniform vec3 curtain_b : source_color = vec3(0.5, 0.16, 0.14);
 uniform vec3 curtain_c : source_color = vec3(0.3, 0.38, 0.3);
 uniform vec3 curtain_d : source_color = vec3(0.6, 0.62, 0.68);
 global uniform float wet;
+// Night (CityMap.set_night): the rooms behind the unlit windows go dark.
+uniform float night = 0.0;
+// How bright a room is by day, seen from the sunlit street (its light, not lit by the sun at the
+// glass: drawn as the glass's own light so the sun on the facade does not light the room).
+uniform float inside_light = 0.6;
+// The rooms' plaster (four, by the window's number) and floors.
+uniform vec3 wall_a : source_color = vec3(0.86, 0.8, 0.68);
+uniform vec3 wall_b : source_color = vec3(0.74, 0.8, 0.74);
+uniform vec3 wall_c : source_color = vec3(0.82, 0.84, 0.86);
+uniform vec3 wall_d : source_color = vec3(0.9, 0.86, 0.8);
+uniform vec3 floor_col : source_color = vec3(0.52, 0.42, 0.33);
 
 varying vec3 wpos;
 varying vec3 wnor;
@@ -46,17 +57,80 @@ vec2 plank_uv(vec3 p, vec3 n) {
 	return vec2(along, p.y) / wood_metres;
 }
 
+// The room behind a pane `w` x `h` metres (the point on it: `u` across, `v` up, 0..1), seen along
+// `d` (world, from the eye into the wall; `t` the pane's across, `n` its outward normal): the ray
+// is followed into a box a little wider than the window, its floor under the sill and its back
+// wall 3 to 5 m in, and the face it meets is drawn: plaster walls (a skirting, a sofa or a bed's
+// back and a picture on the back wall, by the window's number), a tiled floor, a white ceiling,
+// darker away from the window and in the corners. The trick ("interior mapping") the big city
+// games draw their windows with: a room that moves as you walk past, at the cost of a few lines.
+vec3 room_seen(float id, float u, float v, float w, float h, vec3 d, vec3 t, vec3 n) {
+	vec3 p = vec3(u * w, v * h, 0.0);
+	vec3 r = vec3(dot(d, t), d.y, max(dot(d, -n), 0.001));
+	float sill = h > 2.0 ? 0.15 : 0.9;
+	float rw = max(w + 1.6, 3.0) + 1.5 * fract(id * 0.73);
+	float depth = 3.2 + 1.8 * fract(id * 0.61);
+	vec3 lo = vec3(0.5 * (w - rw), -sill, 0.0);
+	vec3 hi = vec3(0.5 * (w + rw), max(h + 0.35, 2.7 - sill), depth);
+	float tx = ((r.x > 0.0 ? hi.x : lo.x) - p.x) / (abs(r.x) > 0.0001 ? r.x : 0.0001);
+	float ty = ((r.y > 0.0 ? hi.y : lo.y) - p.y) / (abs(r.y) > 0.0001 ? r.y : 0.0001);
+	float tz = (hi.z - p.z) / r.z;
+	float k = min(min(tx, ty), tz);
+	vec3 q = p + r * k;
+	float m = mod(id, 4.0);
+	vec3 wall = m < 1.0 ? wall_a : (m < 2.0 ? wall_b : (m < 3.0 ? wall_c : wall_d));
+	vec3 c;
+	float edge;
+	if (k == tz) {
+		// The back wall: a skirting, a sofa's or a bed's back along part of it, a picture above.
+		c = wall;
+		float fy = q.y - lo.y;
+		c *= fy < 0.12 ? 0.55 : 1.0;
+		float a0 = lo.x + rw * mix(0.15, 0.45, fract(id * 0.29));
+		float a1 = a0 + rw * 0.4;
+		if (fy < 0.8 && q.x > a0 && q.x < a1) {
+			vec3 cloth = fract(id * 0.41) < 0.5 ? vec3(0.42, 0.3, 0.24) : vec3(0.3, 0.33, 0.4);
+			c = cloth * (fy > 0.7 ? 0.8 : 0.6);
+		}
+		float pc = 0.5 * (a0 + a1);
+		if (fy > 1.35 && fy < 1.95 && abs(q.x - pc) < 0.4) {
+			c = (fy < 1.4 || fy > 1.9 || abs(q.x - pc) > 0.35) ? vec3(0.25, 0.2, 0.15) : vec3(0.55, 0.5, 0.36);
+		}
+		edge = min(min(q.x - lo.x, hi.x - q.x), min(fy, hi.y - q.y));
+	} else if (k == ty) {
+		if (r.y < 0.0) {
+			// The floor: big tiles.
+			vec2 tile = floor(vec2(q.x, q.z) / 0.6);
+			c = floor_col * (0.88 + 0.12 * mod(tile.x + tile.y, 2.0));
+		} else {
+			// The ceiling, a round lamp in the middle of it.
+			c = vec3(0.92, 0.91, 0.88);
+			vec2 lamp = vec2(q.x - 0.5 * (lo.x + hi.x), q.z - 0.5 * depth);
+			float lr = length(lamp);
+			c = lr < 0.16 ? vec3(1.0, 0.98, 0.92) * 1.15 : (lr < 0.2 ? vec3(0.55, 0.5, 0.42) : c);
+		}
+		edge = min(min(q.x - lo.x, hi.x - q.x), hi.z - q.z);
+	} else {
+		c = wall * 0.85;
+		edge = min(min(q.y - lo.y, hi.y - q.y), hi.z - q.z);
+	}
+	// Light from the window, falling off into the room; the corners darker.
+	float light = mix(1.0, 0.38, clamp(q.z / depth, 0.0, 1.0));
+	float ao = mix(0.55, 1.0, smoothstep(0.0, 0.4, edge));
+	return c * light * ao;
+}
+
 void fragment() {
 	float part = COLOR.a;
 	vec3 col = COLOR.rgb;
 	float rough = 0.35;
 	float spec = 0.7;
 	if (part < 0.37) {
-		// Glass: the room behind it, darker low down; a curtain to one side in most. The window's
-		// own number is its UV's whole part, the position across it the fraction.
+		// Glass: a room behind it that moves as you walk past (room_seen), the sky in the glass
+		// (the renderer's reflections off a smooth surface), and a curtain to one side in most. The
+		// window's own number is its UV's whole part, the position across it the fraction.
 		float id = floor(UV.x);
 		float u = fract(UV.x);
-		vec3 inside = room * mix(1.2, 0.7, UV.y);
 		float has = step(6.0, mod(id * 7.0, 16.0));
 		float x = mod(id, 2.0) > 0.5 ? u : 1.0 - u;
 		float cover = mix(0.3, 0.6, fract(id * 0.37));
@@ -64,8 +138,21 @@ void fragment() {
 		float folds = 0.7 + 0.3 * sin(x * 64.0);
 		vec3 cc = id < 4.0 ? curtain_a : (id < 8.0 ? curtain_b : (id < 12.0 ? curtain_c : curtain_d));
 		float on = has * step(x, cover);
-		ALBEDO = mix(inside, cc * 0.6 * folds, on);
-		rough = mix(0.04, 0.55, on);
+		// Tinted glass (the towers' bands) tints the room behind it.
+		vec3 tint = mix(vec3(1.0), col / max(max(col.r, col.g), max(col.b, 0.001)), 0.5);
+		// The pane's size in metres is its UV2 (CityMap._opening_at); UV.x grows along
+		// cross(normal, up), UV.y downwards.
+		vec3 n = normalize(vec3(wnor.x, 0.0, wnor.z));
+		vec3 t = vec3(-n.z, 0.0, n.x);
+		float w = clamp(UV2.x, 0.3, 12.0);
+		float h = clamp(UV2.y, 0.3, 8.0);
+		vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
+		vec3 inside = room_seen(id, u, 1.0 - UV.y, w, h, d, t, n) * tint;
+		// Lit by the day through its own window; at night the lit ones are the glow's (lit_windows).
+		float day = 1.0 - night;
+		ALBEDO = mix(room * 0.4, cc * 0.6 * folds, on);
+		EMISSION = inside * inside_light * day * (1.0 - on);
+		rough = mix(0.03, 0.55, on);
 		spec = mix(0.5, 0.3, on);
 	} else if (part < 0.87) {
 		vec2 uv = plank_uv(wpos, wnor);

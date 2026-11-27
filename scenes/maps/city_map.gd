@@ -2946,6 +2946,8 @@ func set_night(on: bool) -> void:
 	night = on
 	if _lit_windows:
 		_lit_windows.set_shader_parameter("night", 1.0 if on else 0.0)
+	if _openings:
+		_openings.set_shader_parameter("night", 1.0 if on else 0.0)
 	for m in _sky_mats:
 		m.set_shader_parameter("night", 1.0 if on else 0.0)
 	if _lamp_glow:
@@ -2981,6 +2983,7 @@ func _openings_material() -> ShaderMaterial:
 			if ResourceLoader.exists(path):
 				_openings.set_shader_parameter("wood_tex" if map == "diff" else "wood_rough", load(path))
 		_openings.set_shader_parameter("noise_tex", MapKit.wear_noise())
+		_openings.set_shader_parameter("night", 1.0 if night else 0.0)
 	return _openings
 
 
@@ -4418,6 +4421,8 @@ func _opening_at(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width:
 		st.set_normal(n3)
 		if with_uv:
 			st.set_uv(uvs[k] + Vector2(uv_shift, 0.0))
+			# Its size in metres: the room the glass shader draws behind it is made to fit.
+			st.set_uv2(Vector2(width, height))
 		st.add_vertex(vs[k])
 
 

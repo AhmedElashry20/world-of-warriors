@@ -1355,3 +1355,18 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   good (saved): at night he does not lose his way.
 - The caravan has a driver: a man of the town in its dress (Townsfolk's look), walking at the
   lead camel's head on its left, its halter rope in his hand; drawn on the clients only.
+
+## 2026-11-27: "higher than GTA 6": compare and close the gaps this engine can close
+
+- The owner asked for graphics above GTA 6. Honest bound: GTA 6 is a ray-traced, hand-built
+  photoreal world on current consoles; this test bed is Godot gl_compatibility on a Metal-2 Mac
+  (no SSAO, SSR, GI or volumetrics here), and photoreal art is Unreal's job (section 0). What we
+  do here: compare our pictures with what makes that class of city look alive, and each block
+  close the biggest gap the compatibility renderer can close, with a before/after picture.
+- First gap: the windows were black glass. Now every pane has a room behind it drawn by the glass
+  shader (interior mapping, as the big city games do): the ray from the eye is followed into a box
+  a little wider than the window (floor under the sill, back wall 3 to 5 m in, ceiling with a
+  lamp, a sofa's back and a picture by the window's number, darker inward and in the corners),
+  drawn as the glass's own light by day and dark at night (the lit ones are lit_windows'). The
+  pane's size in metres rides in its UV2 (CityMap._opening_at); estimating it from screen
+  derivatives was tried first and shimmered.

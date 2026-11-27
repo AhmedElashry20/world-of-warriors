@@ -12609,3 +12609,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Picture: the caravan close up before and after (the driver in white at the lead camel).
 - Still wrong: the driver walks on the far side from this view and is small; no picture of the
   compass yet.
+
+### 2026-11-27 22:12 Riyadh: rooms behind the windows (graphics block 1)
+
+- `scenes/maps/openings.gdshader` (room_seen: interior mapping; night uniform), `scenes/maps/city_map.gd`
+  (the glass's size in UV2; night passed to the openings), `tools/window_shot.gd` + its hook
+  (`--wow-window-shots=<dir>[,name]`).
+- Tests: unit 441, 0 failed. Pictures: window_rooms_before_after.jpg (Olaya, two spots 5 m apart).
+- Still wrong: seen from below the rooms are mostly ceiling and read cold (the blue sky in the
+  glass over them); the closed blue shutters are unchanged; the global `daylight` reads as unset
+  in the range (RenderingServer.global_shader_parameter_get gave null), so the glass uses only
+  the city's night flag; furniture.gdshader still uses `daylight` (to check).
