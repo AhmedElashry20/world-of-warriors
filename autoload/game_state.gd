@@ -334,6 +334,10 @@ func _ready() -> void:
 			var sh: Node = load("res://tools/shutter_shot.gd").new()
 			sh.name = "ShutterShot"
 			add_child.call_deferred(sh)
+		if cli.has("move-clip"):
+			var mc: Node = load("res://tools/move_clip.gd").new()
+			mc.name = "MoveClip"
+			add_child.call_deferred(mc)
 		if cli.has("gun-clip"):
 			var gc: Node = load("res://tools/gun_clip.gd").new()
 			gc.name = "GunClip"
