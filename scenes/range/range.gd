@@ -3767,7 +3767,7 @@ func _smoke_fx(gid: int, at: Vector3) -> void:
 	smokes.append([at, Time.get_ticks_msec() + SMOKE_TIME, Time.get_ticks_msec()])
 	if is_server_only():
 		return
-	SmokeCloud.spawn(self, at, SMOKE_RADIUS, SMOKE_SPREAD, SMOKE_TIME / 1000.0)
+	SmokeCloud.spawn(self, at, SMOKE_RADIUS, SMOKE_SPREAD, SMOKE_TIME / 1000.0, _fx.darkness if _fx else 0.0)
 	if _fx:
 		_fx.play_3d("grenade_bounce_1", at, -6.0, 0.05)
 

@@ -250,6 +250,10 @@ func _ready() -> void:
 			var smoke_shot: Node = load("res://tools/smoke_game_shot.gd").new()
 			smoke_shot.name = "SmokeShot"
 			add_child.call_deferred(smoke_shot)
+		if cli.has("cloud-shots"):
+			var cloud_shot: Node = load("res://tools/smoke_cloud_game_shot.gd").new()
+			cloud_shot.name = "CloudShot"
+			add_child.call_deferred(cloud_shot)
 		if cli.has("ride-shots"):
 			var ride: Node = load("res://tools/ride_shot.gd").new()
 			ride.name = "RideShot"

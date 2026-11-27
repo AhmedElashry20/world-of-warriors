@@ -755,8 +755,8 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   one's look was tuned with its sizes lost and changes when they are kept:
   - **the smoke grenade's cloud** (`SmokeCloud`): its 34 puffs are sized 3 to 6 m on their nodes and are
     drawn a metre across, a scatter of discs one sees through, not a cloud (pictured beside itself with
-    the size kept: a wall of smoke). Next, with its cost counted: 34 puffs of that size is a great deal
-    of screen to fill on a phone;
+    the size kept: a wall of smoke). **Done the same day** (the next entry): 13 puffs with their size
+    kept, in place of 34;
   - the town's smoke column and fire (`WarDressing._quad`), the blasts and the hits' puffs (`RangeFx`),
     the air's dust (`AirFx`), the airdrop's smoke (`range.gd`), the world's effects (`scenes/world/fx.gd`).
 - **Phones keep their puffs** (`Viewmodel._muzzle_puff`) for the muzzle's smoke, with their size kept now:
@@ -764,3 +764,40 @@ A logout must not be a way out of a fight, of thirst or of a long walk. Decision
   0.2 of thickness was set for that; 0.32 now, as a puff a hand or two across). The particles are mended
   by their cause but have not been seen on a phone since: to be tried there before a phone goes back to
   them (`--wow-puffs` is the other way round: puffs on any machine).
+
+
+## 2026-11-27 — A smoke cloud is a few large sheets; what a sheet turned to the eye needs
+
+The smoke grenade's cloud (`SmokeCloud`) rebuilt with its puffs' size kept (the entry before). What was
+found on the way holds for every effect drawn as sheets turned to the eye, and is to be looked for in each
+of those still to do (the blasts, the town's column and fire, the air's dust, the airdrop's smoke):
+
+- **Few and large, placed by reckoning.** 13 puffs about 4 m across (6 on the ground, 6 above them, 1 on
+  top), not 34: with their size kept each one fills the screen for a player standing in the cloud, and
+  what a graphics card pays for is the screen filled (4 to 5 screens of plain blending from inside, 0.3
+  from 16 m; 34 of that size would be some fifteen). Where they stand is chosen by what still shows along
+  every level line through the cloud (`SmokeCloud.thin_through`, from the puff's own thickness): 1 % at
+  the worst within 0.7 of the radius, 3 % at 0.85, a third at the radius itself, where the rule
+  (`Range.SMOKE_RADIUS`) stops blocking a bot's sight. The picture now hides what the rule hides.
+- **A sheet's box must hold it turned any way** (`ArrayMesh.custom_aabb`, a cube of the sheet's
+  diagonal). The engine leaves out of the picture what its box says is out of view, and a sheet's own box
+  is flat and faces north whichever way the sheet is turned to the eye. Looking along it, a puff still
+  over half the screen was dropped at once (measured: the smoke's veil over the view fell by 0.58 in one
+  step of 5 cm). Unseen while the puffs were drawn 1 m across inside boxes of 4 m.
+- **A sheet is gone at once when the eye passes it**: walking out of the cloud, its last puff cleared the
+  view in one step (0.81 and 0.63 of the view in 5 cm). Each puff now thins as the eye comes up to it
+  (the material's distance fade, 0.05 to 0.6 m): 0.13 a step at the most. **Kept short on purpose.**
+  Over a longer way (0.3 to 1.8 m was tried) a man standing inside the cloud's last puffs saw out through
+  them (0.18 of the view veiled at 0.66 m inside the last sheet, against 0.75) while those outside could
+  not see him: smoke one can see out of and not into.
+- **A sheet hides only what is behind it.** A man in the cloud's near side, ahead of its last sheets
+  (some 2 to 2.5 m from its middle towards the one looking), is seen from that side, though a bot's sight
+  to him is blocked out to 3.2 m. Known and left: the same for everyone who looks, and the common way of
+  particle smoke.
+- **Unshaded smoke takes no light, so its light is painted and given.** Each sheet is lighter at its
+  top than at its foot (vertex colours), which gives the cloud a lit top and a shaded underside for
+  nothing; and its colour is given by the scene's darkness (`RangeFx.DARKNESS`, the same the tracers and
+  muzzle flashes go by): by night a shade in the moon's light, where it stood pale white in the dark.
+  Lighting it properly would be per pixel over several screens of blending: not on a phone.
+- **Left as it was:** the cloud thins out over its last 4 s while the rule blocks a bot's sight until the
+  25 s are up: for those seconds a player sees through what a bot does not.

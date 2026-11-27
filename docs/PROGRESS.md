@@ -11813,3 +11813,82 @@ known"), where the smoke had been replaced by plain puffs for it.
 - Next: the smoke grenade's cloud with its size kept (and its cost); then the blasts and the other
   emitters, one at a time with pictures; the right hand at the hip with the rifle and the shotgun; then a
   soldier's hands on the shotgun and the weapons carried on the body; then the walk and the run.
+
+## 2026-11-27 — The smoke grenade's cloud: a cloud that hides, in place of a scatter of discs (pictured here with software OpenGL)
+
+A smoke grenade's cloud (`SmokeCloud`) was 34 puffs sized 3 to 6 m on their nodes and each drawn 1 m
+across: their material dropped their size (docs/DECISIONS.md, "A particle's billboard keeps its size"). The
+rule hides everything within 3.2 m from a bot; the picture hid next to nothing from a player.
+- **Measured before** (`tools/smoke_cloud_shot.gd`, new: the cloud alone in a plain scene with man-high
+  posts behind it, in it and beside it; what shows of a post is how far its place in the picture is from
+  the same picture taken without the posts, of how far a plain post would be), at two places, 5 s after it
+  goes off: a post behind the middle showed 0.11 to 0.22 of itself, 1.6 m to either side 0.14 to 0.47,
+  2.6 m to either side 0.60 to 1.00, a crouched one 0.12, one in the cloud's near side 0.54 to 0.76, one
+  at its edge plain. From inside, the smoke veiled a tenth of the view or less.
+- **Rebuilt:** 13 puffs with their size kept (6 on the ground, 6 above them, 1 on top), each about 4 m
+  across and thick through its middle half, placed by reckoning (`SmokeCloud.puff_spot`,
+  `thin_through`): along every level line through the cloud, at heights from 0.2 to 2 m and in every
+  direction, 1 % shows at the worst within 0.7 of the radius, 3 % at 0.85, a third at the radius itself.
+  Where it goes off decides its turn and scatter (`puff_places`): the same cloud for everyone.
+- **Measured after**, at three places: behind the middle 0.00; 1.6 m to either side 0.00 to 0.01; 2.6 m to
+  either side 0.00 to 0.05; crouched 0.00; in its near side 0.02 to 0.04; at its edge (3.4 m) 0.06 to
+  0.11; a post 5.2 m beside it plain. From inside, 0.83 to 0.95 of the view is veiled out to 1.5 m from
+  the middle, thinning to nothing between 1.75 and 2.6 m.
+- **Found on the way** (docs/DECISIONS.md, "A smoke cloud is a few large sheets"):
+  - puffs were dropped from the picture while still over half the screen (the engine goes by a sheet's
+    flat box, which does not turn with it): the veil fell by 0.58 in one step of 5 cm on the walk out of
+    the cloud. The sheet has a box that holds it turned any way; gone;
+  - the last puff was gone at once as the eye passed it: 0.81 and 0.63 of the view cleared in one step.
+    Each puff now thins over its last 0.6 m to the eye: 0.13 a step at the most
+    (`tools/smoke_cloud_shot.gd ... walk`: out of the cloud in steps of 5 cm, the smoke alone pictured on
+    black and on white). Kept short, so that nobody sees out of smoke that others cannot see into (a
+    thinning over 1.8 m was tried and gave that);
+  - the smoke took no light: by night it stood pale white in the dark. Its colour goes by the scene's
+    darkness now (`RangeFx.DARKNESS`, given by `Range._smoke_fx`): by night a shade in the moon's light.
+    Each sheet is painted lighter at its top than at its foot: a lit top and a shaded underside;
+  - inside the old cloud its discs lay over the player's own weapon; thinning near the eye, the new
+    puffs leave it clear.
+- **The cost** (this workspace's software renderer: a measure of the screen filled, not of a phone's
+  speed): from 16 m 14 to 17 ms a frame before and 9 to 21 after (the screen filled 0.06 and 0.32 times
+  over by the puffs); from inside 24 to 29 ms before and 49 to 54 after (1.0 to 1.6 and 4.3 to 4.6 times
+  over). **About twice the old cloud's cost for a player standing in it; not measured on a phone or on
+  the Mac.** 34 puffs of the new size would fill the screen some fifteen times.
+- **In the game** (`tools/smoke_cloud_game_shot.gd`, new: `--wow-cloud-shots=<dir>[,name]`, with
+  `--wow-time=night` for the night): a smoke grenade thrown down Riyadh's main street, pictured from the
+  throw (23 m), from 10 m and from inside, by day and by night, before and after. Before: a few pale
+  discs with the street plain behind them, glowing white by night, a thin haze from inside. After: a dome
+  of smoke that hides the buildings behind it, grey-blue by night, a fog from inside with the weapon
+  clear in it.
+- Files: `scenes/range/smoke_cloud.gd` (rebuilt), `scenes/range/range.gd` (the scene's darkness given to
+  the cloud), `autoload/game_state.gd` (`--wow-cloud-shots`), `tools/smoke_cloud_shot.gd` and
+  `tools/smoke_cloud_game_shot.gd` (new), `tests/unit/test_smoke_cloud.gd` (new, 9 tests: a puff keeps
+  its size; its box holds it turned; thick through its middle as its texture is; the cloud hides what is
+  behind it at every height and direction; it stands on the ground as wide as its radius; few puffs and
+  the sheet to blend; a puff thins as the eye reaches it, over a step only; dark by night; placed by where
+  it goes off), `docs/DECISIONS.md`.
+- Pictures (not in the repository; the cloud workspace, software OpenGL; **not seen on the owner's
+  devices**): the cloud from 10 m and from inside by day, and from 10 m by night, before and after; sent
+  to the owner.
+- Honest state:
+  - a man in the cloud's near side, ahead of its last sheets (from some 2 to 2.6 m from its middle
+    towards the one looking), is seen from that side, though a bot's sight to him is blocked out to
+    3.2 m: a sheet hides only what is behind it;
+  - the cloud thins out over its last 4 s while the rule blocks a bot's sight to the end of its 25 s
+    (as before);
+  - it is a still shape of one tone: it does not churn or lean with the wind, and has no wisps at its
+    edge;
+  - the painted light is right from outside; from inside the upper part of the view is the darker;
+  - only the cloud of 3.2 m is reckoned (the puffs' heights do not grow with another radius);
+  - what it costs on the owner's phone and Mac is not known.
+  (The tool's first measure of what shows took a fixed brightness for "hidden" and under-read faint
+  shapes; it was corrected before any number written here was taken.)
+- Evidence: unit `367 tests, 0 failed assertions` (358 and the 9 new); bots `37 checks, 0 failed`; net
+  `103 checks, 0 failed`; match `36 checks`, all passed in 3 runs of 9 and all but "voice to everyone
+  reaches the other team" in the other 6 (1 run of 4 on the code before this change). No smoke cloud is
+  made anywhere in that suite (a print in `SmokeCloud.spawn`, taken out again): the next entry.
+- Presentation only (the rule, `Range.smokes` and `smoke_between`, is untouched): nothing to port to
+  `unreal/Rules`.
+- Next: the blasts and the hits' puffs (`RangeFx`) with their size kept, their boxes and the night looked
+  at; then the town's column and fire, the air's dust, the airdrop's smoke; the right hand at the hip
+  with the rifle and the shotgun; then a soldier's hands on the shotgun and the weapons carried on the
+  body; then the walk and the run.
