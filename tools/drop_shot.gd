@@ -68,6 +68,19 @@ func _run() -> void:
 	print("DROP under the canopy: %s after %.1f s more" % [me.chute, waited])
 	await get_tree().create_timer(2.0).timeout
 	await _shot("chute")
+	# Down to the ground: a picture 1.5 m over it (the flare), and the speeds at touchdown.
+	var last := me.velocity
+	var flared := false
+	waited = 0.0
+	while me.chute and waited < 90.0:
+		last = me.velocity
+		if not flared and me.height_over_ground() < 1.5:
+			flared = true
+			print("DROP 1.5 m over the ground: %.2f m/s down, %.2f m/s across" % [-me.velocity.y, Vector2(me.velocity.x, me.velocity.z).length()])
+			await _shot("flare")
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	print("DROP touchdown: %.2f m/s down, %.2f m/s across (landed: %s)" % [-last.y, Vector2(last.x, last.z).length(), not me.chute])
 	print("DROP DONE")
 	get_tree().quit()
 

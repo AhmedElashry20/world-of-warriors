@@ -998,3 +998,16 @@ phones (the fog's and the sky's colour, `SHADE_ENERGY` 1.0) is now used on the c
 renderer everywhere (`TimeOfDay.plain_shade_on(method, mobile)`), the only renderer this game runs
 on. After: door wall 54,35,17, wall 57,38,19, sunlit street 145,140,134; same draw calls and frame
 rate. Still wrong: the shade is too orange-brown and still darker than a real noon wall in shade.
+
+## 2026-11-27: the parachute's flare
+
+Under the canopy the body came down at a steady 3.5 m/s (7 with the stick forward) right into the
+ground and stopped dead: no flare, the canopy level to the last frame. Now, from `FLARE_HEIGHT`
+(5 m) over whatever is below, the sink eases to `FLARE_SINK` (1 m/s, at up to `FLARE_BRAKE`
+14 m/s²), the speed across to `FLARE_ACROSS` (45 %), and the canopy pitches back up to
+`FLARE_PITCH` (0.35 rad) as it does when both brakes are pulled. The step runs in
+`NetPlayer.step` (the server's and the client's prediction alike, from the height under the
+body); the canopy's pitch is drawn on every peer from the same height. Measured with
+`tools/drop_shot.gd` in Cairo: 1.5 m over the ground 3.50 -> 1.74 m/s down, touchdown 3.50 ->
+1.02 m/s. Still missing: the body hangs stiff under the canopy, no legs forward in the flare and
+no knees bending or roll on touchdown.

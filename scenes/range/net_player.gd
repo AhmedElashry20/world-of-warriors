@@ -98,6 +98,16 @@ const VAULT_HEAD_ROLL := 0.07
 ## Under the parachute with the stick forward (full) and back: coming down faster, and slower.
 const CHUTE_FALL_FAST := 7.0
 const CHUTE_FALL_SLOW := 2.4
+## The flare (how a square canopy is landed, PUBG's and a real one's): from FLARE_HEIGHT metres over
+## whatever is below, both brakes pulled, the canopy pitches back (FLARE_PITCH radians) and turns
+## its speed into lift: the feet touch at FLARE_SINK m/s down and FLARE_ACROSS of the speed across,
+## not at the full 3.5-7 m/s (the owner, Nov 27: the parachute landing must look right). The sink
+## eases out at FLARE_BRAKE m/s².
+const FLARE_HEIGHT := 5.0
+const FLARE_SINK := 1.0
+const FLARE_ACROSS := 0.45
+const FLARE_BRAKE := 14.0
+const FLARE_PITCH := 0.35
 ## Before it opens, the free fall (PUBG's): looking level it glides across fast and falls slower;
 ## looking down it dives (m/s, from level to FALL_DIVE_PITCH down). The parachute opens by itself
 ## CHUTE_OPEN metres over whatever is below, or on JUMP once below CHUTE_EARLIEST over it.
@@ -219,6 +229,8 @@ var knocked := false
 ## How far a teammate's revive has got (0..1), for both their HUDs.
 var revive := 0.0
 var _canopy: Node3D
+## The flare as drawn (eased).
+var _flare_seen := 0.0
 var alive := true
 ## Team match: 0 or 1 (which camo the soldier wears), -1 outside one.
 var team := -1
@@ -496,10 +508,13 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	if chute:
 		# Coming down slowly, steered across with the movement keys; no shooting until landed.
 		var dir := Basis(Vector3.UP, yaw) * Vector3(input.move.x, 0.0, input.move.y)
-		var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, CHUTE_SPEED), 6.0 * dt)
+		# The last metres flared (FLARE_*): slower across and down.
+		var below := height_over_ground()
+		var f := flare(below)
+		var across := Vector2(velocity.x, velocity.z).move_toward(_drop_steer(dir, CHUTE_SPEED * lerpf(1.0, FLARE_ACROSS, f)), lerpf(6.0, 10.0, f) * dt)
 		# The stick forward comes down faster (CHUTE_FALL_FAST), back slower (CHUTE_FALL_SLOW).
 		var sink := lerpf(CHUTE_FALL, CHUTE_FALL_FAST, clampf(-input.move.y, 0.0, 1.0)) if input.move.y < 0.0 else lerpf(CHUTE_FALL, CHUTE_FALL_SLOW, clampf(input.move.y, 0.0, 1.0))
-		velocity = Vector3(across.x, move_toward(velocity.y, -sink, 4.0 * dt) if velocity.y < -sink else maxf(velocity.y - _gravity * dt, -sink), across.y)
+		velocity = Vector3(across.x, chute_down(velocity.y, sink, below, _gravity, dt), across.y)
 		move_and_slide()
 		grounded = is_on_floor()
 		if grounded:
@@ -926,6 +941,21 @@ func _drop_steer(dir: Vector3, speed: float) -> Vector2:
 	return Vector2(dir.x, dir.z) * speed
 
 
+## How far into the flare `below` metres over the ground is: 0 above FLARE_HEIGHT, 1 touching.
+static func flare(below: float) -> float:
+	return clampf(1.0 - below / FLARE_HEIGHT, 0.0, 1.0)
+
+
+## The speed up (m/s, down negative) under the canopy after `dt`: from `vy` towards `-sink`, the
+## sink eased out to FLARE_SINK through the flare `below` metres over the ground.
+static func chute_down(vy: float, sink: float, below: float, gravity: float, dt: float) -> float:
+	var f := flare(below)
+	var target := lerpf(sink, FLARE_SINK, f)
+	if vy < -target:
+		return move_toward(vy, -target, lerpf(4.0, FLARE_BRAKE, f) * dt)
+	return maxf(vy - gravity * dt, -target)
+
+
 ## Metres down to whatever is below (the ground, a roof), up to 1 km.
 func height_over_ground() -> float:
 	if not is_inside_tree():
@@ -946,7 +976,9 @@ func _show_canopy() -> void:
 		_canopy = (load("res://scenes/range/chute_model.gd") as GDScript).build()
 		add_child(_canopy)
 	_canopy.visible = true
-	_canopy.rotation.y = yaw
+	# Pitched back through the flare (the same height on every peer, so everyone sees it).
+	_flare_seen = lerpf(_flare_seen, flare(height_over_ground()), 1.0 - exp(-8.0 * get_process_delta_time()))
+	_canopy.rotation = Vector3(FLARE_PITCH * _flare_seen, yaw, 0.0)
 
 
 ## Server: back to full health and ammo at a spawn point.

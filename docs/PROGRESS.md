@@ -12246,3 +12246,14 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Unit: 396 tests, 0 failed assertions.
 - Still wrong: shade too orange-brown and still darker than a real wall in shade at noon.
 - Next: canopy flare before the ground and a landing roll after the parachute.
+
+### 2026-11-27 11:58 Riyadh: the parachute flares before the ground
+
+- `scenes/range/net_player.gd`: `FLARE_*`, `flare(below)`, `chute_down(vy, sink, below, gravity, dt)`;
+  the chute step uses them; the canopy pitches back through the flare (`_flare_seen`).
+- `tools/drop_shot.gd`: a picture 1.5 m over the ground and the speeds at touchdown.
+- `tests/unit/test_chute_flare.gd` (2 tests).
+- Measured (Cairo drop, software GL): 1.5 m up 3.50 -> 1.74 m/s down; touchdown 3.50 -> 1.02 m/s.
+- Unit 398, 0 failed; movement 62, net 103, match 36: 0 failed.
+- Still wrong: the body hangs stiff under the canopy; no knees bending or roll on touchdown.
+- Next: the shade still too orange-brown / the walls' repeating texture.
