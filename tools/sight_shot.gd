@@ -3,7 +3,7 @@ extends SceneTree
 ## weapon squeezed to its own 64 degree upright view, NetPlayer.viewmodel_squeeze): at the hip,
 ## half way to the eye and aimed, then its sight close from the side, the rear and the front.
 ## Prints the sight's window on the screen aimed (its share of the screen's height and width).
-##   godot --path . --resolution 1280x720 --script res://tools/sight_shot.gd -- <out_dir> [dmr|shotgun|pistol]
+##   godot --path . --resolution 1280x720 --script res://tools/sight_shot.gd -- <out_dir> [dmr|shotgun|pistol|<a code from the owner's list, ar_01 ...>]
 
 
 func _initialize() -> void:
@@ -65,6 +65,10 @@ func _run() -> void:
 	holder.add_child(vm)
 	await process_frame
 	var slot := 1 if args.has("pistol") else (2 if args.has("dmr") else (3 if args.has("shotgun") else 0))
+	# Or a weapon from the owner's list, by its code (ar_01 ...).
+	for d: WeaponData in WeaponCatalog.weapons():
+		if args.has(d.id):
+			slot = vm._kit_index(100, d)
 	vm._use(slot)
 	var tilt: float = vm._ads_tilt
 	var sight: Vector3 = Vector3(0.0, 0.0, -vm._ads_eye) - vm._ads_pose

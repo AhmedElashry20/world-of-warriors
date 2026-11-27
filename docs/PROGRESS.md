@@ -11529,3 +11529,44 @@ priorities: docs/DECISIONS.md, the same date.
   hold, pictured), the right hand that does not show at the hip, and the weapons carried on the body seen
   from outside; then the walk and the run, the jump and the parachute; then the walls' repeating texture and
   the arrival view.
+
+## 2026-11-27 — The kinds of weapons in the hands, looked at; the light machine gun no longer a black shape (pictured here with software OpenGL)
+
+The owner's "the kinds of weapons ... need changing" (Nov 27). First what each kind looks like in the hands
+now, then the poorest of them that can be mended with what is in the repository.
+- **Looked at** (`tools/sight_shot.gd`, which now takes a code from the owner's list too: `ar_01`,
+  `smg_01`, `smg_02`, `snp_01`, `pst_05`, `lmg_01`, and `pistol`, `dmr`, `shotgun`), at the hip and aimed:
+  - the pack's guns (AK, the two submachine guns, the marksman and sniper rifles, the pistol) are authored
+    and read as what they are; the pistol sits small and low at the hip;
+  - **the light machine gun was a black shape**, at the hip, aimed and close from the side: nothing of
+    its cover, its belt or its sights to see;
+  - **the shotgun is our placeholder** (boxes and cylinders, `ShotgunModel`): a flat grey receiver and a
+    plank of a stock. The poorest model; there is no authored shotgun in the repository;
+  - **the machine pistol** (`pst_05`) sits at the screen's lower right corner with neither hand in view.
+- **Why the machine gun was black** (measured): its colour map's mean is 0.11 of 1 (the pack's guns' 0.21 to
+  0.27, the carbine's 0.39), 0.0145 in light against their 0.07, and its metal map's mean is 0.76 (the
+  pack's 0.09 to 0.19). This renderer shows a metal only what it mirrors, and a near black one mirrors
+  nothing.
+- **Now** (`ClassicGun.GLB["LMG"]`: `"lift": 4.0`, `"metal": 0.3`; `ClassicGun.lit_material`, `lift_color`):
+  the model is drawn through a copy of its material with its colour map four times brighter in light (0.058
+  mean, a little under the pack's guns: it is a black gun) and its metal held to 0.3 of the map's; the maps
+  are the model's own, nothing in the files changed. The same in the hands, on the soldiers and on the
+  ground (one loader).
+- Files: `scenes/range/classic_gun.gd`, `tools/sight_shot.gd`, `tests/unit/test_gun_look.gd` (new, 3 tests).
+- Pictures (not in the repository; the cloud workspace, software OpenGL, the tool's plain scene, no map;
+  **not seen on the owner's devices**, and not in a match's light): the machine gun at the hip and close
+  from the side, before and after, sent to the owner. After: the feed cover, the receiver's edges, the belt
+  and its brass, the rear sight and the handle's grip show.
+- Honest state: a correction to one kind of ten. The shotgun still needs a model (or a rebuilt one), the
+  machine pistol a hold of its own, the pistol a larger place at the hip; twelve "carbines" of the owner's
+  list still share one rifle.
+- Evidence: unit `348 tests, 0 failed assertions` (345 and the 3 new); killcam `10`, match `36`, bots `37`
+  checks, all `0 failed`.
+- Presentation only: nothing to port to `unreal/Rules`.
+- Known: the machine gun's author (DJMaesen, CC BY 4.0, `docs/ASSETS.md`) is still not in `CREDITS.md`: its
+  page's link, chosen by the owner, is not written down in the repository (a search found his profile, not
+  the model's page). Part of the credits audit; the owner can give the link.
+- For the owner: the link of the light machine gun's page on Sketchfab, for its credit.
+- Next: the shotgun (rebuilt by code with a proper stock, a round receiver and wood from the repository's
+  textures, unless a licensed model is given), the machine pistol's hold, the pistol's place at the hip, the
+  right hand at the rifle's hip; then the weapons carried on the body; then the walk and the run.

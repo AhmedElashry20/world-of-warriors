@@ -19,15 +19,23 @@ const GLB := {
 	# out to +0.70, the front sight's top 0.146 at 0.475, the feed cover's 0.148 over 0.0-0.25,
 	# the grip down to -0.065 just behind 0, the ammo box down to -0.086 at 0.05-0.20. The eye
 	# goes 1.2 cm over the front sight, clear of the cover.)
+	# Its look: the model's colour map is far darker than the pack's guns' (mean 0.11 of 1 against
+	# their 0.21 to 0.27) and three quarters of it is metal (theirs a tenth to a fifth), and this
+	# renderer shows a metal only what it mirrors: in the hands it was a black shape with nothing
+	# of its parts to see. "lift": its colour drawn this many times brighter (in light); "metal":
+	# its metal map held down to this (lit_material).
 	"LMG": {"path": "res://assets/weapons/lmg/lmg.glb", "points": {"FX_FIRE": Vector3(0.0, 0.084, 0.70),
 		"IRONSIGHT": Vector3(0.0, 0.158, 0.475), "TRIGGER": Vector3(0.0, 0.02, 0.0),
-		"MAGAZINE": Vector3(0.0, -0.02, 0.12), "ATTACH_SCOPE": Vector3(0.0, 0.148, 0.12)}},
+		"MAGAZINE": Vector3(0.0, -0.02, 0.12), "ATTACH_SCOPE": Vector3(0.0, 0.148, 0.12)},
+		"lift": 4.0, "metal": 0.3},
 }
 
 ## Which model each of the game's weapons (WeaponData.id) is drawn with.
 const FOR_WEAPON := {"pistol": "1911", "dmr": "M14"}
 
 static var _materials := {}
+## A glTF model's materials as they are drawn here (lit_material), by the model's own.
+static var _lit := {}
 
 
 ## The weapon `name` (one of NAMES), dressed, as a new node tree (not yet in the scene).
@@ -37,6 +45,10 @@ static func instantiate(name: String) -> Node3D:
 		g.set_meta("points", GLB[name]["points"])
 		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for s in mi.mesh.get_surface_count():
+				var lit := lit_material(name, mi.mesh.surface_get_material(s))
+				if lit:
+					mi.set_surface_override_material(s, lit)
 		return g
 	var scene: Node3D = (load(DIR + name + "/SKM_" + name + ".fbx") as PackedScene).instantiate()
 	var mat := material(name)
@@ -49,6 +61,28 @@ static func instantiate(name: String) -> Node3D:
 				continue
 			mi.set_surface_override_material(s, mat)
 	return scene
+
+
+## Material `src` of the glTF model `name` as it is drawn here: null to keep the model's own, or
+## (GLB[name] has a "lift") a copy of it, made once, with its colour map drawn "lift" times
+## brighter and its metal held to "metal"; its maps are the model's.
+static func lit_material(name: String, src: Material) -> Material:
+	var look: Dictionary = GLB.get(name, {})
+	if not (src is BaseMaterial3D) or not look.has("lift"):
+		return null
+	if not _lit.has(src):
+		var m := src.duplicate() as BaseMaterial3D
+		m.albedo_color = lift_color(float(look["lift"]))
+		m.metallic = float(look.get("metal", m.metallic))
+		_lit[src] = m
+	return _lit[src]
+
+
+## The material colour that draws a colour map `factor` times brighter: a material's colour is
+## written in sRGB and multiplies the map in light, so it is `factor` taken from light to sRGB (more
+## than 1 for a factor over 1).
+static func lift_color(factor: float) -> Color:
+	return Color(factor, factor, factor).linear_to_srgb()
 
 
 ## The material of weapon `name`, made once.
