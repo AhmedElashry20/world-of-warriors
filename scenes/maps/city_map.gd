@@ -745,7 +745,10 @@ func _style_materials() -> Dictionary:
 	# (perf_off "worn": the plain plaster, for measuring what the worn patches cost.)
 	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
 	var worn := "" if settings and "worn" in settings.perf_off else "clay_block_wall"
-	return {"wall": MapKit.building("clay_plaster", 2.2, "2k", Color.WHITE, worn),
+	# Old Riyadh's mud plaster (najdi_mud_plaster: generated with Gemini and made a tiling PBR set by
+	# tools/assets/make_pbr_set.py, its brightness matched to the scanned clay_plaster it replaces;
+	# docs/ASSETS.md). The straw and hand-smoothed swirls of a Najdi wall the scan did not have.
+	return {"wall": MapKit.building("najdi_mud_plaster", 2.2, "2k", Color.WHITE, worn),
 		"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "gravelly_sand"}
 
 
@@ -819,11 +822,24 @@ const SKY_ALBEDO := 0.8
 ## A proxy stands this far inside its building's walls and under its roof, so while both are drawn
 ## (the 2 m before the swap) the real one hides it.
 const PROXY_INSET := 0.25
+## Old Riyadh's paving (riyadh_old_paving: worn limestone pavers, generated with Gemini and made a
+## tiling PBR set by tools/assets/make_pbr_set.py, its brightness matched to cobblestone_square;
+## docs/ASSETS.md); the other old cities keep the scanned cobbles.
+func paving_set() -> String:
+	return "riyadh_old_paving" if String(data.get("style", "najdi")) == "najdi" else "cobblestone_square"
+
+
+## How much larger a paving set's tile is laid than the cobbles' (its stones bigger in the picture:
+## about seven across against the cobbles' twelve).
+const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3}
+## najdi_mud_plaster's mean colour (linear), measured as the others below.
+const NAJDI_MUD_MEAN := Color(0.176, 0.1, 0.044)
 ## The mean colour (linear) of each wall texture set's diffuse map, measured from the files
 ## (assets/textures/<set>/<set>_diff_1k.jpg at 64 x 64): a proxy's walls are it times the
 ## material's tint and the building's own.
 const WALL_MEANS := {
 	"clay_plaster": Color(0.169, 0.101, 0.044), "grey_plaster_03": Color(0.321, 0.247, 0.163),
+	"najdi_mud_plaster": NAJDI_MUD_MEAN,
 	"beige_wall_002": Color(0.225, 0.157, 0.091), "white_rough_plaster": Color(0.492, 0.487, 0.451),
 	"red_brick_plaster_patch_02": Color(0.236, 0.126, 0.062), "concrete_wall_008": Color(0.264, 0.235, 0.161),
 	"large_sandstone_blocks_01": Color(0.297, 0.243, 0.147), "plaster_stone_wall_02": Color(0.293, 0.238, 0.177),
@@ -4476,7 +4492,7 @@ func _walls() -> void:
 ## main and pedestrian streets, packed earth for lanes in the old styles.
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
-	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
+	var paved := MapKit.ground(paving_set(), 2.0 * PAVING_SCALE[paving_set()], "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in OLD_STYLES
@@ -4617,7 +4633,7 @@ func _sidewalks() -> void:
 	var paving: Material = null
 	var kerb: StandardMaterial3D = null
 	if not server_only:
-		paving = MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+		paving = MapKit.ground(paving_set(), 1.2 * PAVING_SCALE[paving_set()], "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
 		kerb.roughness = 0.85
@@ -5762,9 +5778,20 @@ static func _palm_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var trunk := StandardMaterial3D.new()
-	trunk.albedo_texture = _bark_texture()
 	trunk.vertex_color_use_as_albedo = true
 	trunk.roughness = 0.95
+	# The cut frond bases of a date palm's trunk (palm_trunk_bark, Gemini, made tiling by
+	# tools/assets/make_pbr_set.py; docs/ASSETS.md), its relief from the normal map; the drawn
+	# lattice where the set is missing. The UVs go twice round the trunk and repeat every 0.9 m up.
+	var bark := MobileRes.pick(MapKit.TEXTURES % ["palm_trunk_bark", "palm_trunk_bark", "diff", "1k"])
+	if ResourceLoader.exists(bark):
+		trunk.albedo_texture = load(bark)
+		trunk.normal_enabled = true
+		trunk.normal_texture = load(MobileRes.pick(MapKit.TEXTURES % ["palm_trunk_bark", "palm_trunk_bark", "nor_gl", "1k"]))
+		trunk.roughness_texture = load(MobileRes.pick(MapKit.TEXTURES % ["palm_trunk_bark", "palm_trunk_bark", "rough", "1k"]))
+		trunk.roughness = 1.0
+	else:
+		trunk.albedo_texture = _bark_texture()
 	st.set_material(trunk)
 	var segs := 10
 	var rings := 14

@@ -12675,3 +12675,26 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Tool note: `perl -e 'alarm N; exec @ARGV' xvfb-run ...` leaves Godot running when the alarm fires (it
   kills xvfb-run only), and the next run cannot host on 7777. Start it with setsid and kill it by name.
 - Movement: still waiting for the owner's word on movement_clip.mp4.
+
+### 2026-11-28 11:35 Riyadh: its own surfaces from Gemini (map look, pass 3)
+
+- The owner's "ابداء" (09:55): seven pictures made with Gemini in his Pro account (mud plaster, old
+  paving, sand, door planks, shutter, palm bark, a soldier turnaround sheet), prompts, hashes and terms
+  in docs/ASSETS.md.
+- New `tools/assets/make_pbr_set.py`: a picture to a Poly Haven-style set (diff/nor_gl/rough/ao, 2k
+  and 1k). Tiling by seam carving against the half-shifted copy (stones stay whole, no ghosting); the
+  visible Gemini mark cropped (tiles) or covered by a clone (panels); `--match <set>` scales the colour
+  in linear light to a scanned set's brightness (the plaster came out x4 too bright, x0.24 applied).
+- `scenes/maps/city_map.gd`: old Riyadh's walls `najdi_mud_plaster` (WALL_MEANS entry), its lanes and
+  pavements `riyadh_old_paving` (`paving_set()`, laid 1.3x larger), every city's palm trunks
+  `palm_trunk_bark` with its normal map (the drawn lattice kept as the fallback).
+- Not wired yet: `desert_sand_ripples` (no open desert in the city maps), `najdi_door_planks` and
+  `najdi_shutter` (the openings shader maps wood by world position; painted panels need door UVs).
+  `docs/art/soldier_turnaround_gemini.jpg`: art direction for the soldiers' look (item 3), its camouflage
+  to be redrawn, not copied.
+- New test `tests/unit/test_generated_textures.gd` (every map at both sizes, tiles wrap with no step,
+  brightness within 10 % of the scan beside it, Riyadh/Cairo/palms use the right sets).
+- Tests: unit 448, 0 failed (the "Parse JSON failed" line was there before).
+- Pictures: riyadh_gemini_textures_before_after.jpg (look_shot street and wall, High). The wall now
+  shows the straw and hand-smoothing; the street's paving reads as limestone blocks, not grey cobbles.
+- Look-shot runs here take ~4 min a view at 7 fps (software GL): only street, back, lane and wall shot.

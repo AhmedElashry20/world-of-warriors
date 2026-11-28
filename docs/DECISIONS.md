@@ -1419,3 +1419,10 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
 - The owner said the paving looked like one tile repeated. The fix is in `ground.gdshader` (`variety`):
   stone shades, missing and cracked stones, drifts and trodden lanes from the noise the shader already
   samples, so no new texture memory (phones) and no new assets to license. Asphalt and sand keep 0.
+
+## 2026-11-28: generated textures are calibrated, recorded and only used where they fit
+- Gemini pictures are exposed like photos for the eye, far brighter than a scanned albedo: every set is
+  scaled to the mean brightness of the scanned set it replaces or stands beside (`make_pbr_set.py --match`),
+  and a test keeps it within 10 %. Provenance (prompt, source hash, date, account) is in docs/ASSETS.md; the
+  visible mark is removed only to make the picture tile, SynthID stays.
+- Painted door and shutter panels wait for door UVs rather than being stretched over the world-mapped wood.

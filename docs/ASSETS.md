@@ -229,6 +229,31 @@ The phones' 1K copies of these five sets are the 2K files halved (Lanczos, JPEG 
 
 The same files serve the Unreal project later (CC0 imports into any engine).
 
+## Generated with Google Gemini (owner's Gemini Pro account), 2026-11-28
+
+Owner-approved ("ابداء", 2026-11-28 09:55): Riyadh's surfaces and a soldier concept sheet made with Gemini's
+image model in the owner's own account, conversation "Najdi Mud Wall Texture Generation". Google's terms: Google
+does not claim ownership of what a user generates; using it is the user's responsibility, and Google gives no
+indemnity for it. Every picture still carries Google's invisible SynthID mark; the small visible Gemini mark in
+the bottom-right corner was cut away (tiling sets: the kept part is the top-left 86 %) or covered with wood cloned
+from beside it (door and shutter), and the pictures' origin is recorded here, not hidden. Each prompt asked for an
+original picture with no text, logos, flags or insignia; none shows any.
+
+Turned into game texture sets by `tools/assets/make_pbr_set.py` (seamless by seam carving, normal/roughness/AO
+estimated from the picture's fine detail, the colour map scaled in linear light to the mean brightness of the
+scanned set named below, because a generated "photo" is exposed for the eye: the mud plaster came out four times
+brighter than the scan). Layout as the Poly Haven sets: `<set>_{diff,nor_gl,rough,ao}_{2k,1k}.jpg`.
+
+| Folder | Source picture (sha256 of the PNG Gemini gave, 2048 x 2048) | Prompt | Made with | Used by |
+|---|---|---|---|---|
+| `assets/textures/najdi_mud_plaster/` | `Gemini_Generated_Image_g2mi21g2mi21g2mi.png` (`9843c07d...`) | "a seamless tileable texture, orthographic straight-on flat view, of a traditional Najdi mud plaster wall from old Riyadh: sun-dried clay rendering with visible straw fibres, fine hairline cracks, small chips, gentle warm ochre and beige colour variation. Even, flat, shadowless lighting, no perspective, no objects, no text, no borders. Photorealistic, square 1:1, high detail, suitable as a game PBR albedo texture." | `--tile --normal 2.2 --rough 0.92 --match clay_plaster` | Old Riyadh's walls (`CityMap._style_materials`, najdi) |
+| `assets/textures/riyadh_old_paving/` | `Gemini_Generated_Image_gvt483gvt483gvt4.png` (`c8414ba5...`) | "...old worn limestone paving stones in a historic Riyadh square: irregular rectangular sandy-beige stones of slightly different sizes and tones, some cracked or chipped, one or two missing with packed dirt in the gap, fine wind-blown sand settled in the joints..." (same framing as above, top-down) | `--tile --normal 2.6 --rough 0.86 --match cobblestone_square` | Riyadh's paved lanes and pavements (`CityMap.paving_set`) |
+| `assets/textures/desert_sand_ripples/` | `Gemini_Generated_Image_jb1acojb1acojb1a.png` (`7fdcd947...`) | "...fine desert sand from the outskirts of Riyadh: warm pale golden sand with soft wind ripples, a few small pebbles and grit, subtle colour variation... no footprints..." | `--tile --normal 1.6 --rough 0.95 --match gravelly_sand` | Not used yet (the open desert) |
+| `assets/textures/palm_trunk_bark/` | `Gemini_Generated_Image_rma7pbrma7pbrma7.png` (`dad46d3a...`) | "a seamless tileable texture, straight-on orthographic flat view, of the rough fibrous bark of a date palm trunk: overlapping diamond-shaped stubs of cut old frond bases in rows, dry brown and grey fibres between them, natural colour variation. Even, flat, shadowless lighting, no perspective, no sky, no leaves, no text. Photorealistic, square 1:1, high detail, game PBR albedo texture." | `--tile --normal 3.0 --rough 0.9 --match old_planks_02` | Every city's palm trunks (`CityMap._palm_mesh`) |
+| `assets/textures/najdi_door_planks/` | `Gemini_Generated_Image_dsgngadsgngadsgn.png` (`97ab267b...`) | "...weathered old wooden planks from a traditional Najdi house door in Riyadh: vertical acacia or tamarisk boards, sun-bleached grey-brown wood with dry cracks, faded hand-painted geometric triangle and line patterns in ochre, white and dark red, iron nail heads... no frame, no handles, no text..." | `--panel --normal 2.4 --rough 0.8 --match old_planks_02` | Not used yet (doors need their own UVs) |
+| `assets/textures/najdi_shutter/` | `Gemini_Generated_Image_blys7dblys7dblys.png` (`9e99f00a...`) | "a straight-on orthographic flat view of a small traditional Najdi window shutter from old Riyadh, filling the whole square image edge to edge: two narrow weathered wooden leaves with simple carved and painted geometric triangles in faded ochre and white, iron studs, dry cracks. Even, flat, shadowless lighting, no wall around it, no perspective, no text. Photorealistic, square 1:1, high detail, game albedo texture." | `--panel --normal 2.4 --rough 0.8 --match old_planks_02` | Not used yet (shutters need their own UVs) |
+| `docs/art/soldier_turnaround_gemini.jpg` | `Gemini_Generated_Image_n7kanfn7kanfn7ka.png` (`b4578579...`, 2752 x 1536; kept at 2048 wide) | "a character turnaround sheet for a 3D modeller, an original fictional soldier for a realistic desert shooter game set in a Gulf city: front view, side view and back view side by side, full body, standing in a relaxed A-pose, orthographic, on a plain neutral light grey background. Outfit: generic tan and sand desert camouflage combat uniform (an invented pattern, not any real country's), tan plate carrier with magazine pouches, helmet with goggles, shemagh scarf around the neck, knee pads, desert boots, gloves. No flags, no national insignia, no unit patches, no brand logos, no text, no weapon. Realistic, photoreal concept art, even studio lighting, wide 16:9." | (as given) | Art direction only, not a game asset: the soldiers' look (finish item 3). Its pixel camouflage resembles the common desert digital patterns, so a modelled uniform gets its own pattern drawn, not this one copied. |
+
 ## Generated at run time (not in the repository)
 
 | What | Made by | Terms |
