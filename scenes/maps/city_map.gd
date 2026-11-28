@@ -4476,7 +4476,7 @@ func _walls() -> void:
 ## main and pedestrian streets, packed earth for lanes in the old styles.
 func _streets() -> void:
 	# Paving with sand in its joints and patches; roads with oil stains and a little sand.
-	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35)
+	var paved := MapKit.ground("cobblestone_square", 2.0, "1k", Color(0.85, 0.8, 0.72), 0.55, 0.35, Color(0.32, 0.29, 0.26), 1.0)
 	# Real asphalt (Poly Haven aerial_asphalt_01, CC0: a 30 m scan shown at 8 m for its grain).
 	var road := MapKit.ground("aerial_asphalt_01", 8.0, "2k", Color(0.92, 0.9, 0.88), 0.25, 0.5, Color(0.12, 0.11, 0.1))
 	var old := String(data.get("style", "")) in OLD_STYLES
@@ -4617,7 +4617,7 @@ func _sidewalks() -> void:
 	var paving: Material = null
 	var kerb: StandardMaterial3D = null
 	if not server_only:
-		paving = MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2)
+		paving = MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
 		kerb = StandardMaterial3D.new()
 		kerb.vertex_color_use_as_albedo = true
 		kerb.roughness = 0.85

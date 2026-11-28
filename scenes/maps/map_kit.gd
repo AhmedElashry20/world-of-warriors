@@ -194,11 +194,12 @@ static func wear_noise() -> NoiseTexture2D:
 
 ## The ground's and streets' material (scenes/maps/ground.gdshader): a Poly Haven set laid flat,
 ## its repeat broken up, with `sand` (0-1) drifted over it and `stains` (0-1) of `stain` colour.
-static func ground(set_name: String, metres: float, res := "1k", tint := Color.WHITE, sand := 0.0, stains := 0.0, stain := Color(0.32, 0.29, 0.26)) -> ShaderMaterial:
+## `variety` (0-1): old paving's own wear (stone shades, missing and cracked stones, drifts, trodden lanes).
+static func ground(set_name: String, metres: float, res := "1k", tint := Color.WHITE, sand := 0.0, stains := 0.0, stain := Color(0.32, 0.29, 0.26), variety := 0.0) -> ShaderMaterial:
 	if bare:
 		return _bare_shader()
 	res = sharpest(set_name, res)
-	var key := "ground/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, sand, stains, stain]
+	var key := "ground/%s/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, sand, stains, stain, variety]
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := ShaderMaterial.new()
@@ -214,6 +215,7 @@ static func ground(set_name: String, metres: float, res := "1k", tint := Color.W
 	m.set_shader_parameter("sand_amount", sand)
 	m.set_shader_parameter("stain_amount", stains)
 	m.set_shader_parameter("stain_color", stain)
+	m.set_shader_parameter("variety", variety)
 	_material_cache[key] = m
 	return m
 

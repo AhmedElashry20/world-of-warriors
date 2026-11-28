@@ -1414,3 +1414,8 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   the sky's light is worked out once.
 - Every grass tuft was the one yellow: CityMap.grass_colours gives each its own by where it is
   (the same every run): straw of every shade, a fifth grey-green, some bleached, some dark.
+
+## 2026-11-28: old paving wears in the ground shader, not in new textures
+- The owner said the paving looked like one tile repeated. The fix is in `ground.gdshader` (`variety`):
+  stone shades, missing and cracked stones, drifts and trodden lanes from the noise the shader already
+  samples, so no new texture memory (phones) and no new assets to license. Asphalt and sand keep 0.

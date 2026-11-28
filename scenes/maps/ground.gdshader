@@ -23,6 +23,11 @@ uniform float sand_amount = 0.0;
 uniform float stain_amount = 0.0;
 uniform vec3 stain_color : source_color = vec3(0.32, 0.29, 0.26);
 
+// Old paving (0 on asphalt and sand, 1 on the old town's stones): every stone its own shade, stones
+// missing here and there (a hollow of sand and dirt with a dark rim), cracks in some stretches, sand
+// blown into long drifts, and trodden lanes worn smooth (the owner: the paving looked one tile repeated).
+uniform float variety = 0.0;
+
 // Puddles: how much of the wet ground lies under standing water, and their rings' size (m).
 uniform float puddles = 1.0;
 const float RING_CELL = 0.55;
@@ -77,6 +82,45 @@ void fragment() {
 	float sand = smoothstep(0.45, 0.75, drift + (0.5 - lum) * 0.6) * sand_amount;
 	col = mix(col, texture(sand_tex, p / 2.5).rgb, sand);
 
+	// Old paving. The finest effects fade out with distance (the noise has no mipmaps: they would
+	// shimmer far off, where a single stone is under a pixel anyway).
+	float gap = 0.0;
+	float worn = 0.0;
+	if (variety > 0.0) {
+		float near = 1.0 - smoothstep(22.0, 55.0, distance(world_pos, INV_VIEW_MATRIX[3].xyz));
+		// Joints are the set's darkest texels: the stones' shade changes, the joints stay.
+		float stone = smoothstep(0.38, 0.62, lum);
+		float tone = texture(noise_tex, p / 0.43 + vec2(0.17, 0.83)).r;
+		float tone2 = texture(noise_tex, p / 0.19 + vec2(0.59, 0.07)).r;
+		float shade = mix(0.74, 1.2, tone) * mix(0.9, 1.08, tone2);
+		vec3 toned = col * shade;
+		toned = mix(toned, toned * vec3(1.06, 0.99, 0.9), smoothstep(0.55, 0.75, tone2) * 0.7);
+		toned = mix(toned, toned * vec3(0.94, 0.97, 1.02), smoothstep(0.45, 0.25, tone) * 0.5);
+		col = mix(col, toned, stone * near * variety);
+		// Trodden lanes: lighter, less colour, smoother.
+		worn = smoothstep(0.58, 0.78, texture(noise_tex, p / 13.0 + vec2(0.41, 0.93)).r) * variety;
+		float g = dot(col, vec3(0.299, 0.587, 0.114));
+		col = mix(col, vec3(g) * vec3(1.08, 1.04, 0.98), worn * 0.3);
+		// Wind-blown sand: long drifts across the paving (stretched along x), filling the joints first.
+		float streak = texture(noise_tex, vec2(p.x / 38.0, p.y / 6.5) + vec2(0.23, 0.47)).r;
+		float drift2 = smoothstep(0.64, 0.86, streak + (0.5 - lum) * 0.5) * 0.55 * variety;
+		sand = max(sand, drift2);
+		col = mix(col, texture(sand_tex, p / 2.5).rgb, drift2);
+		// Cracks: thin lines where a noise crosses its middle, only in some stretches.
+		float cn = abs(texture(noise_tex, p / 1.7 + vec2(0.77, 0.21)).r - 0.5);
+		float crack = (1.0 - smoothstep(0.004, 0.014, cn)) * smoothstep(0.55, 0.72, texture(noise_tex, p / 7.3 + vec2(0.05, 0.66)).r);
+		col = mix(col, col * 0.5, crack * stone * near * variety);
+		// Missing stones: a hollow of sand and dirt, its rim in the stones' shadow.
+		float hole = texture(noise_tex, p / 2.9 + vec2(0.88, 0.34)).r + (texture(noise_tex, p / 0.6 + vec2(0.3, 0.9)).r - 0.5) * 0.3;
+		gap = smoothstep(0.805, 0.83, hole) * variety;
+		float rim = smoothstep(0.77, 0.805, hole) * variety - gap;
+		col = mix(col, col * 0.62, rim * 0.8);
+		// The hollow: packed dirt, greyer and darker than the drifted sand (not an orange stain).
+		vec3 dirt = texture(sand_tex, p / 1.9 + vec2(0.5)).rgb;
+		dirt = mix(dirt, vec3(dot(dirt, vec3(0.299, 0.587, 0.114))), 0.45) * 0.66;
+		col = mix(col, dirt, gap);
+	}
+
 	// Stains: small dark blots where a finer noise peaks.
 	float blot = texture(noise_tex, p / 5.3 + vec2(0.71, 0.29)).r;
 	float stain = smoothstep(0.66, 0.74, blot) * stain_amount;
@@ -92,6 +136,7 @@ void fragment() {
 	vec3 nt;
 	nt.xy = nxy * 2.0 - 1.0;
 	nt.xy *= 1.0 - sand * 0.7;
+	nt.xy *= 1.0 - max(gap * 0.8, worn * 0.45);
 	nt.xy *= 1.0 - pool;
 	if (rain > 0.0 && pool > 0.01) {
 		float near = 1.0 - smoothstep(8.0, 22.0, distance(world_pos, INV_VIEW_MATRIX[3].xyz));
@@ -104,6 +149,6 @@ void fragment() {
 	vec3 n = normalize(vec3(1.0, 0.0, 0.0) * nt.x + vec3(0.0, 0.0, -1.0) * nt.y + vec3(0.0, 1.0, 0.0) * nt.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = col;
-	float dry_rough = clamp(mix(rough, 1.0, sand) - stain * 0.25, 0.0, 1.0);
+	float dry_rough = clamp(mix(mix(rough, 1.0, sand), 1.0, gap) - stain * 0.25 - worn * 0.18, 0.0, 1.0);
 	ROUGHNESS = mix(mix(dry_rough, dry_rough * 0.38, soak), 0.04, pool);
 }

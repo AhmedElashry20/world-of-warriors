@@ -109,3 +109,20 @@ func test_grass_colours_vary() -> void:
 		dark += 1 if c.r < 0.8 and c.b < 0.7 else 0
 	check(green > 40 and green < 140, "about a fifth grey-green (%d of 400)" % green)
 	check(dark > 10, "some dark, dead ones (%d)" % dark)
+
+
+func test_old_paving_wears() -> void:
+	# The old town's paving gets its own wear (stone shades, missing and cracked stones, drifts);
+	# asphalt and sand keep none, and the two materials are cached apart.
+	var was := MapKit.bare
+	MapKit.bare = false
+	var worn := MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2, Color(0.32, 0.29, 0.26), 1.0)
+	var plain := MapKit.ground("cobblestone_square", 1.2, "1k", Color(0.93, 0.9, 0.84), 0.3, 0.2)
+	MapKit.bare = was
+	check(worn != plain, "worn and plain paving are two materials")
+	check(is_equal_approx(float(worn.get_shader_parameter("variety")), 1.0), "the old paving wears (%s)" % worn.get_shader_parameter("variety"))
+	check(is_equal_approx(float(plain.get_shader_parameter("variety")), 0.0), "plain ground does not")
+	var code := (load("res://scenes/maps/ground.gdshader") as Shader).code
+	check(code.contains("uniform float variety"), "the shader takes the wear amount")
+	var city := FileAccess.get_file_as_string("res://scenes/maps/city_map.gd")
+	check(city.count("Color(0.32, 0.29, 0.26), 1.0)") >= 2, "Riyadh's squares and streets use it")

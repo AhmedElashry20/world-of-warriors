@@ -12658,3 +12658,20 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Tests: unit 443, 0 failed. Pictures: sky_grass_before_after.jpg (look_shot back and street, High).
 - Movement: a third-person clip of the fixed course (movement_clip.mp4) sent to the owner for his
   word on what is not natural; nothing broken seen in its frames here.
+
+### 2026-11-28 04:58 Riyadh: old paving's wear (map look, pass 2)
+
+- `scenes/maps/ground.gdshader` (new `variety`: every stone its own shade, trodden lanes lighter and
+  smoother, wind-blown sand in long drifts, cracks in some stretches, missing stones as hollows of grey
+  dirt with a dark rim; the finest parts fade out past 22-55 m, the noise has no mipmaps),
+  `scenes/maps/map_kit.gd` (`ground(..., variety)`), `scenes/maps/city_map.gd` (squares and streets at
+  1.0), test `test_scanned_props.test_old_paving_wears`.
+- Tests: unit 444, 0 failed (the "Parse JSON failed" line in the run was there before this change too).
+- Pictures: riyadh_paving_before_after.jpg (look_shot street on High, lower half and a zoom). A first
+  try was too much (orange hollows, sand over half the square): fewer and greyer hollows, thinner drifts.
+- The occlusion's thin line on building corners: not reproduced in the street, back and lane views; a
+  convexity damping was tried and taken out again, since it changed nothing visible there. Still open:
+  it needs a view that shows the line.
+- Tool note: `perl -e 'alarm N; exec @ARGV' xvfb-run ...` leaves Godot running when the alarm fires (it
+  kills xvfb-run only), and the next run cannot host on 7777. Start it with setsid and kill it by name.
+- Movement: still waiting for the owner's word on movement_clip.mp4.
