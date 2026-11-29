@@ -12698,3 +12698,26 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Pictures: riyadh_gemini_textures_before_after.jpg (look_shot street and wall, High). The wall now
   shows the straw and hand-smoothing; the street's paving reads as limestone blocks, not grey cobbles.
 - Look-shot runs here take ~4 min a view at 7 fps (software GL): only street, back, lane and wall shot.
+
+### 2026-11-29 09:35 Riyadh: the Najdi house door a painted panel (map look, pass 4)
+
+- `scenes/maps/openings.gdshader` (new door branch, part `0.4`: samples the scanned panel
+  `najdi_door_planks` — hand-painted ochre/white triangles, iron studs — laid once across the leaf,
+  its carved grooves sunk by the baked AO; wet-darkened like the other wood). The leaf carries no UVs
+  of its own: the facade mesh has none (to save its memory in the big cities), so the door's UV rides
+  in the vertex colour (u in red, v in green, the part still in alpha). No new surface, no change to
+  the facade worker or its LODs.
+- `scenes/maps/city_map.gd`: `const PART_DOOR := 0.4`, `const DOOR_PANEL_STYLES := ["najdi"]`; new
+  `_door_leaf_panel` (the whole leaf as one quad with the colour-encoded UV); `_wood_door` now draws
+  the painted panel for the Najdi styles and keeps the plain five planks (with their cross battens)
+  for the rest; the iron ring and the door frame unchanged for both. `_openings_material` loads the
+  door panel's diff/rough/ao for the Najdi styles only.
+- Covers both shut-door sites (the facade's longest wall, and the larger houses' `_wood_door` at 1.8 m).
+- New test `tests/unit/test_najdi_door.gd`: a Najdi door is a painted panel whose UV spans the whole
+  leaf (0..1 in the vertex colour), the other styles keep plain planks, and the Najdi openings
+  material carries the `najdi_door_planks` scan while Gulf's does not.
+- Tests: unit 451, 0 failed (the "Parse JSON failed" line was there before this change too).
+- Not pictured: a windowed/look-shot run needs the owner's yes (headless-only rule). The pending
+  visual check is `look_shot` `wall`/`door` views of Riyadh. Still not wired: `najdi_shutter` (the
+  window shutters, the same panel trick) and `desert_sand_ripples` (no open desert in the city maps);
+  the door's normal map is deferred (the facade mesh has no tangents).

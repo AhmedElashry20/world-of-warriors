@@ -2978,6 +2978,11 @@ func set_night(on: bool) -> void:
 const PART_WOOD := 0.75
 const PART_PAINT := 0.5
 const PART_GLASS := 0.25
+## A whole-leaf painted door panel (openings.gdshader samples najdi_door_planks by the UV carried in
+## the vertex colour's red and green). Only the styles with that scan use it (the door's painting is
+## Najdi); the rest keep the plain planks.
+const PART_DOOR := 0.4
+const DOOR_PANEL_STYLES := ["najdi"]
 
 
 ## A window's glass colour (the glass part's alpha) and its own number (0..15, from `wh`), which the
@@ -2999,6 +3004,13 @@ func _openings_material() -> ShaderMaterial:
 			if ResourceLoader.exists(path):
 				_openings.set_shader_parameter("wood_tex" if map == "diff" else "wood_rough", load(path))
 		_openings.set_shader_parameter("noise_tex", MapKit.wear_noise())
+		# The Najdi towns' house doors: their own painted panel (the door branch of the shader).
+		if String(data.get("style", "")) in DOOR_PANEL_STYLES:
+			for map: String in ["diff", "rough", "ao"]:
+				var dpath := MobileRes.pick(MapKit.TEXTURES % ["najdi_door_planks", "najdi_door_planks", map, "2k"])
+				if ResourceLoader.exists(dpath):
+					var param := "door_tex" if map == "diff" else ("door_rough" if map == "rough" else "door_ao")
+					_openings.set_shader_parameter(param, load(dpath))
 		_openings.set_shader_parameter("night", 1.0 if night else 0.0)
 	return _openings
 
@@ -4308,18 +4320,45 @@ func _door_frame(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, widt
 ## A shut wooden door in its frame: upright planks in two tones with dark seams, two cross
 ## battens and an iron ring, set back in the doorway.
 func _wood_door(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, width: float, height: float) -> void:
-	var planks := 5
-	var pw := width / planks
-	for k in planks:
-		var at := mid + dir * (-width * 0.5 + pw * (k + 0.5)) + out * 0.03
-		var tone := DOOR_WOOD if k % 2 == 0 else DOOR_WOOD.darkened(0.12)
-		_opening_at(st, at, dir, out, pw - 0.02, 0.0, height, tone)
-		if k > 0:
-			_opening_at(st, mid + dir * (-width * 0.5 + pw * k) + out * 0.025, dir, out, 0.025, 0.0, height, DOOR_WOOD.darkened(0.5))
-	for y: float in [0.45, height - 0.55]:
-		_opening_at(st, mid + out * 0.05, dir, out, width - 0.1, y, 0.1, DOOR_WOOD.darkened(0.25))
+	if String(data.get("style", "")) in DOOR_PANEL_STYLES:
+		# The whole leaf as one painted panel (najdi_door_planks): its boards, the hand-painted
+		# ochre and white triangles, and the iron studs come from the scan, not a flat brown.
+		_door_leaf_panel(st, mid, dir, out, width, height)
+	else:
+		var planks := 5
+		var pw := width / planks
+		for k in planks:
+			var at := mid + dir * (-width * 0.5 + pw * (k + 0.5)) + out * 0.03
+			var tone := DOOR_WOOD if k % 2 == 0 else DOOR_WOOD.darkened(0.12)
+			_opening_at(st, at, dir, out, pw - 0.02, 0.0, height, tone)
+			if k > 0:
+				_opening_at(st, mid + dir * (-width * 0.5 + pw * k) + out * 0.025, dir, out, 0.025, 0.0, height, DOOR_WOOD.darkened(0.5))
+		# Two cross battens (the scanned panel carries its own boards, so only the plain door gets them).
+		for y: float in [0.45, height - 0.55]:
+			_opening_at(st, mid + out * 0.05, dir, out, width - 0.1, y, 0.1, DOOR_WOOD.darkened(0.25))
+	# The iron ring (a knocker the flat scan has not), standing out from the leaf.
 	_opening_at(st, mid + dir * (width * 0.28) + out * 0.06, dir, out, 0.09, 1.05, 0.09, Color(0.12, 0.11, 0.1))
 	_door_frame(st, mid, dir, out, width, height)
+
+
+## The whole leaf of a Najdi house door as one quad carrying the painted panel (najdi_door_planks):
+## the door's own UV rides in the vertex colour (u across in red, v down in green), so the facade
+## mesh keeps no UVs of its own (it has none, to save memory in the big cities). openings.gdshader
+## samples the panel for the part PART_DOOR; v is 1 at the sill and 0 at the lintel (the scan's top).
+func _door_leaf_panel(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2, width: float, height: float) -> void:
+	if dir.y * out.x - dir.x * out.y < 0.0:
+		dir = -dir
+	var c := mid + out * 0.03
+	var l := c - dir * width * 0.5
+	var r := c + dir * width * 0.5
+	var n3 := Vector3(out.x, 0, out.y)
+	var vs := [Vector3(l.x, 0.0, l.y), Vector3(r.x, 0.0, r.y), Vector3(r.x, height, r.y),
+			Vector3(l.x, 0.0, l.y), Vector3(r.x, height, r.y), Vector3(l.x, height, l.y)]
+	var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, 0)]
+	for k in 6:
+		st.set_color(Color(uvs[k].x, uvs[k].y, 0.0, PART_DOOR))
+		st.set_normal(n3)
+		st.add_vertex(vs[k])
 
 
 ## A window's frame: four strips round the opening, standing a little further out than the glass,

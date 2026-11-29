@@ -15,6 +15,14 @@ shader_type spatial;
 uniform sampler2D wood_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wood_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : hint_default_black, filter_linear, repeat_enable;
+// A whole Najdi house door painted on its leaf (najdi_door_planks, part 0.4): one scanned panel laid
+// once across the door, so the hand-painted ochre/white triangles and the iron studs are real, not a
+// flat brown. The leaf carries no UVs of its own (the facade mesh has none, to save its memory in the
+// big cities), so its door coordinates ride in the vertex colour: u across in COLOR.r, v down in
+// COLOR.g, the part still in COLOR.a. Clamped (repeat_disable): the panel maps once, edge to edge.
+uniform sampler2D door_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D door_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D door_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 // Metres a tile of the planks covers.
 uniform float wood_metres = 1.1;
 // The grey of wood the paint has come off (weathered), and of old varnish.
@@ -154,6 +162,16 @@ void fragment() {
 		EMISSION = inside * inside_light * day * (1.0 - on);
 		rough = mix(0.03, 0.55, on);
 		spec = mix(0.5, 0.3, on);
+	} else if (part < 0.45) {
+		// A painted Najdi door leaf: the whole panel laid once across it (its UV in the vertex
+		// colour), its carved grooves and studs sunk by the baked occlusion.
+		vec2 duv = vec2(col.r, col.g);
+		vec3 d = texture(door_tex, duv).rgb;
+		float dr = texture(door_rough, duv).r;
+		float dao = texture(door_ao, duv).r;
+		ALBEDO = d * mix(0.65, 1.0, dao) * mix(1.0, 0.78, wet);
+		rough = clamp(dr, 0.35, 1.0) * mix(1.0, 0.6, wet);
+		spec = 0.3;
 	} else if (part < 0.87) {
 		vec2 uv = plank_uv(wpos, wnor);
 		vec3 grain = texture(wood_tex, uv).rgb;
