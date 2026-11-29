@@ -12771,3 +12771,18 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   free, but a code bug or a dropped term is caught) plus the s4 behaviours (injury line, food penalty,
   head/tail/cross wind).
 - Tests: unit 465, 0 failed (was 453; +12). The "Parse JSON failed" line was there before.
+
+### 2026-11-29 (same session) Pinning creation and the calendar; swimming is still a known gap
+
+- Two more untested core rules got dedicated tests (no production change):
+  - `tests/unit/test_attribute_rules.gd`: the point-buy creation (CLAUDE.md s4) — base 5 everywhere,
+    6 creation points, at most 9 in one, every point spent, whole numbers only; the default spread is
+    legal, over-max/under-base/unspent/fractional spreads are rejected, and `can_adjust` guards both.
+  - `tests/unit/test_game_calendar.gd`: the clock starts at start_hour on day 0, accelerates by
+    game_seconds_per_real_second (and a scale), never runs back on a negative step, wraps into days and
+    hours, and dates with the Gregorian months (day 59 = 1 March, a year on = year 2).
+- Swimming (s4: water over 1.2 m deep, 42% speed, no weapons, drowning at 0 stamina) is confirmed a
+  deliberate gap, not a bug: `Range` (range.gd:2416) puts anyone on a river out to the nearest bank
+  ("no swimming yet"); `swim_needs_multiplier` (1.5) is in the config for when it lands. Left as is:
+  it is a large networked movement feature and belongs with the hands/movement work, not a test tick.
+- Tests: unit 474, 0 failed (was 465; +9). The "Parse JSON failed" line was there before.
