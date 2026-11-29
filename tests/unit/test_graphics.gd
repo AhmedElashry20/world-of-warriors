@@ -50,6 +50,14 @@ func test_materials_load_their_maps() -> void:
 	check(MapKit.pbr("old_planks_02", 1.2).ao_enabled, "PBR sets with an AO map use it")
 	var ground := MapKit.terrain_material("dirt", 76.0)
 	check(ground.get_shader_parameter("use_rock") and ground.get_shader_parameter("rock_albedo") != null, "terrain has rock for the high slopes")
+	# The open desert is the wind-rippled sand (desert_sand_ripples); settled terrain keeps the gravel.
+	var desert := MapKit.terrain_material()
+	check(desert.get_shader_parameter("albedo_tex").resource_path.contains("desert_sand_ripples")
+		and desert.get_shader_parameter("normal_tex").resource_path.contains("desert_sand_ripples")
+		and desert.get_shader_parameter("rough_tex").resource_path.contains("desert_sand_ripples"),
+		"the open desert's sand, normal and roughness are the wind-rippled scan")
+	check(ground.get_shader_parameter("albedo_tex").resource_path.contains("gravelly_sand"),
+		"the settled terrain keeps the walked gravel sand")
 	for set_name in ["ThatchedRoof001A", "corrugated_iron", "rusty_metal_02", "brown_mud_dry", "dry_riverbed_rock"]:
 		check(ResourceLoader.exists("res://assets/textures/%s/%s_diff_1k.jpg" % [set_name, set_name]), "%s is in the project" % set_name)
 

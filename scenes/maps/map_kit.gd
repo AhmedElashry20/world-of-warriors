@@ -115,7 +115,11 @@ static func build_terrain(parent: Node3D, half: float, height_fn: Callable, serv
 static func terrain_material(town_set := "", town_radius := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scenes/range/terrain.gdshader")
-	var p := "res://assets/textures/gravelly_sand/gravelly_sand_%s_2k.jpg"
+	# The open desert (no settled ground laid over it) is the wind-rippled sand scanned from the
+	# outskirts of Riyadh (desert_sand_ripples, its brightness matched to gravelly_sand); the town's
+	# own terrain keeps the walked gravel sand under its dirt.
+	var sand := "desert_sand_ripples" if town_set == "" else "gravelly_sand"
+	var p := "res://assets/textures/%s/%s_%%s_2k.jpg" % [sand, sand]
 	m.set_shader_parameter("albedo_tex", load(MobileRes.pick(p % "diff")))
 	m.set_shader_parameter("normal_tex", load(MobileRes.pick(p % "nor_gl")))
 	m.set_shader_parameter("rough_tex", load(MobileRes.pick(p % "rough")))

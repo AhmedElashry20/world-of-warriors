@@ -12737,3 +12737,19 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Not pictured (headless-only rule): the pending visual check is a `look_shot` `wall`/`door` view of
   Riyadh, which would show the painted door and shutters together. Still not wired: `desert_sand_ripples`
   (no open desert in the city maps); the panels' normal maps are deferred (the facade mesh has no tangents).
+
+### 2026-11-29 (same session) The open desert: wind-rippled sand (map look, pass 6)
+
+- The open desert round the towns and the range was gravelly_sand (the walked, gravel-strewn set).
+  Now `MapKit.terrain_material` lays the scan `desert_sand_ripples` (fine pale sand, soft wind ripples,
+  made with Gemini and matched in brightness to gravelly_sand; docs/ASSETS.md) wherever no settled
+  ground is laid over the terrain (`town_set == ""`): the towns' and the range's apron and the test
+  world. The town's own terrain keeps gravelly_sand under its dirt overlay (the walked ground).
+- `scenes/maps/map_kit.gd`: `terrain_material` picks `desert_sand_ripples` vs `gravelly_sand` by whether
+  a `town_set` is given; its albedo, normal and roughness all come from the chosen set.
+- Test in `tests/unit/test_graphics.gd` (`test_materials_load_their_maps`): the open desert's sand,
+  normal and roughness are the rippled scan, while the settled terrain keeps the gravel sand.
+- Tests: unit 453, 0 failed.
+- This finishes the three owner-made Gemini panels/sets that were waiting (door, shutter, desert sand).
+  Still deferred (needs a windowed run to picture, headless-only rule): the panels' normal maps (the
+  facade mesh has no tangents) and a look_shot of the painted openings and the rippled desert.
