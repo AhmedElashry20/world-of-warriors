@@ -2979,9 +2979,10 @@ const PART_WOOD := 0.75
 const PART_PAINT := 0.5
 const PART_GLASS := 0.25
 ## A whole-leaf painted door panel (openings.gdshader samples najdi_door_planks by the UV carried in
-## the vertex colour's red and green). Only the styles with that scan use it (the door's painting is
-## Najdi); the rest keep the plain planks.
+## the vertex colour's red and green), and the window shutters' painted pair (najdi_shutter, PART_SHUTTER).
+## Only the styles with those scans use them (the painting is Najdi); the rest keep the plain planks.
 const PART_DOOR := 0.4
+const PART_SHUTTER := 0.44
 const DOOR_PANEL_STYLES := ["najdi"]
 
 
@@ -3006,11 +3007,13 @@ func _openings_material() -> ShaderMaterial:
 		_openings.set_shader_parameter("noise_tex", MapKit.wear_noise())
 		# The Najdi towns' house doors: their own painted panel (the door branch of the shader).
 		if String(data.get("style", "")) in DOOR_PANEL_STYLES:
-			for map: String in ["diff", "rough", "ao"]:
-				var dpath := MobileRes.pick(MapKit.TEXTURES % ["najdi_door_planks", "najdi_door_planks", map, "2k"])
-				if ResourceLoader.exists(dpath):
-					var param := "door_tex" if map == "diff" else ("door_rough" if map == "rough" else "door_ao")
-					_openings.set_shader_parameter(param, load(dpath))
+			for set_name: String in ["najdi_door_planks", "najdi_shutter"]:
+				var prefix := "door" if set_name == "najdi_door_planks" else "shutter"
+				for map: String in ["diff", "rough", "ao"]:
+					var dpath := MobileRes.pick(MapKit.TEXTURES % [set_name, set_name, map, "2k"])
+					if ResourceLoader.exists(dpath):
+						var suffix := "tex" if map == "diff" else map
+						_openings.set_shader_parameter("%s_%s" % [prefix, suffix], load(dpath))
 		_openings.set_shader_parameter("night", 1.0 if night else 0.0)
 	return _openings
 
@@ -4361,6 +4364,29 @@ func _door_leaf_panel(st: SurfaceTool, mid: Vector2, dir: Vector2, out: Vector2,
 		st.add_vertex(vs[k])
 
 
+## One leaf of a painted Najdi window shutter as a quad carrying its half of the najdi_shutter scan:
+## u runs u0..u1 across the pair, v 1 at the sill up to 0 at the head, the UV in the vertex colour
+## (openings.gdshader, part PART_SHUTTER). On a wall seen from the other end the leaves' halves swap
+## with the geometry, so the panel still reads left to right.
+func _shutter_leaf_panel(st: SurfaceTool, c: Vector2, dir: Vector2, out: Vector2, width: float, y0: float, height: float, u0: float, u1: float) -> void:
+	if dir.y * out.x - dir.x * out.y < 0.0:
+		dir = -dir
+		var tmp := u0
+		u0 = u1
+		u1 = tmp
+	var l := c - dir * width * 0.5
+	var r := c + dir * width * 0.5
+	var n3 := Vector3(out.x, 0, out.y)
+	var vs := [Vector3(l.x, y0, l.y), Vector3(r.x, y0, r.y), Vector3(r.x, y0 + height, r.y),
+			Vector3(l.x, y0, l.y), Vector3(r.x, y0 + height, r.y), Vector3(l.x, y0 + height, l.y)]
+	var us := [u0, u1, u1, u0, u1, u0]
+	var vv := [1.0, 1.0, 0.0, 1.0, 0.0, 0.0]
+	for k in 6:
+		st.set_color(Color(us[k], vv[k], 0.0, PART_SHUTTER))
+		st.set_normal(n3)
+		st.add_vertex(vs[k])
+
+
 ## A window's frame: four strips round the opening, standing a little further out than the glass,
 ## wooden in the old towns (painted dark wood) and aluminium in modern Abu Dhabi, with a ledge
 ## under it that catches the light.
@@ -4386,9 +4412,17 @@ func _window_dress(st: SurfaceTool, at: Vector2, dir: Vector2, out: Vector2, wid
 		return
 	var face := at + out * 0.05
 	if style in SHUTTER_STYLES and not lit_here and posmod(wh / 7, 3) < SHUTTER_SHARE:
+		var leaf := width * 0.5
+		if style in DOOR_PANEL_STYLES:
+			# The scanned shutter pair (najdi_shutter) laid once across the two leaves: the left leaf
+			# the panel's left half, the right its right half (the carving and painting in the scan).
+			for side: float in [-1.0, 1.0]:
+				var c := face + dir * side * leaf * 0.5
+				var u0 := 0.0 if side < 0.0 else 0.5
+				_shutter_leaf_panel(st, c, dir, out, leaf - 0.02, y0 + 0.01, height - 0.02, u0, u0 + 0.5)
+			return
 		var paints: Array = MAGHREBI_SHUTTERS if style == "maghrebi" else SHUTTER_COLOURS
 		var paint: Color = paints[posmod(wh / 31, paints.size())]
-		var leaf := width * 0.5
 		for side: float in [-1.0, 1.0]:
 			var c := face + dir * side * leaf * 0.5
 			_opening_at(st, c, dir, out, leaf - 0.02, y0 + 0.01, height - 0.02, paint)

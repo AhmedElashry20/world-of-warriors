@@ -12721,3 +12721,19 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   visual check is `look_shot` `wall`/`door` views of Riyadh. Still not wired: `najdi_shutter` (the
   window shutters, the same panel trick) and `desert_sand_ripples` (no open desert in the city maps);
   the door's normal map is deferred (the facade mesh has no tangents).
+
+### 2026-11-29 (same session) Riyadh: the window shutters a painted panel too (map look, pass 5)
+
+- The Najdi windows' shut shutters were two flat-paint leaves with drawn plank joins. Now the same
+  panel trick as the door: `scenes/maps/openings.gdshader` gets a shutter branch (part `0.44`) that
+  lays the scan `najdi_shutter` once across the pair (its UV in the vertex colour, the door's threshold
+  moved to `< 0.42` to make room). `scenes/maps/city_map.gd`: `const PART_SHUTTER := 0.44`, new
+  `_shutter_leaf_panel` (the left leaf the panel's left half, the right its right half), `_window_dress`
+  draws the painted pair for the Najdi styles and keeps the plain paint leaves for the rest;
+  `_openings_material` now loads both scans (door and shutter) for the Najdi styles.
+- New tests in `tests/unit/test_najdi_door.gd`: the shutter pair is a painted panel whose UV spans
+  both leaves (0..1), the other styles keep plain shutters, and the Najdi material carries both scans.
+- Tests: unit 453, 0 failed (the "Parse JSON failed" line was there before this change too).
+- Not pictured (headless-only rule): the pending visual check is a `look_shot` `wall`/`door` view of
+  Riyadh, which would show the painted door and shutters together. Still not wired: `desert_sand_ripples`
+  (no open desert in the city maps); the panels' normal maps are deferred (the facade mesh has no tangents).

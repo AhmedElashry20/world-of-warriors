@@ -23,6 +23,11 @@ uniform sampler2D noise_tex : hint_default_black, filter_linear, repeat_enable;
 uniform sampler2D door_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D door_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D door_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+// The window shutters' own scan (najdi_shutter, part 0.44): two carved and painted leaves laid once
+// across the pair, the same vertex-colour UV trick as the door (the window was two flat-paint leaves).
+uniform sampler2D shutter_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D shutter_rough : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D shutter_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
 // Metres a tile of the planks covers.
 uniform float wood_metres = 1.1;
 // The grey of wood the paint has come off (weathered), and of old varnish.
@@ -162,7 +167,7 @@ void fragment() {
 		EMISSION = inside * inside_light * day * (1.0 - on);
 		rough = mix(0.03, 0.55, on);
 		spec = mix(0.5, 0.3, on);
-	} else if (part < 0.45) {
+	} else if (part < 0.42) {
 		// A painted Najdi door leaf: the whole panel laid once across it (its UV in the vertex
 		// colour), its carved grooves and studs sunk by the baked occlusion.
 		vec2 duv = vec2(col.r, col.g);
@@ -171,6 +176,16 @@ void fragment() {
 		float dao = texture(door_ao, duv).r;
 		ALBEDO = d * mix(0.65, 1.0, dao) * mix(1.0, 0.78, wet);
 		rough = clamp(dr, 0.35, 1.0) * mix(1.0, 0.6, wet);
+		spec = 0.3;
+	} else if (part < 0.47) {
+		// Painted Najdi window shutters: the scanned pair laid once across the two leaves (its UV
+		// in the vertex colour), the same as the door.
+		vec2 suv = vec2(col.r, col.g);
+		vec3 s = texture(shutter_tex, suv).rgb;
+		float sr = texture(shutter_rough, suv).r;
+		float sao = texture(shutter_ao, suv).r;
+		ALBEDO = s * mix(0.65, 1.0, sao) * mix(1.0, 0.78, wet);
+		rough = clamp(sr, 0.35, 1.0) * mix(1.0, 0.6, wet);
 		spec = 0.3;
 	} else if (part < 0.87) {
 		vec2 uv = plank_uv(wpos, wnor);
