@@ -12753,3 +12753,21 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - This finishes the three owner-made Gemini panels/sets that were waiting (door, shutter, desert sand).
   Still deferred (needs a windowed run to picture, headless-only rule): the panels' normal maps (the
   facade mesh has no tangents) and a look_shot of the painted openings and the rippled desert.
+
+### 2026-11-29 (same session) Pinning the s4 movement and body numbers (tests)
+
+- The owner chose testable gameplay over more look work. The core rules (CLAUDE.md s4) are engine-
+  neutral and were correct but three of them had no dedicated test, so a silent drift of the "feel"
+  numbers would pass unnoticed. Added focused tests (no production change):
+  - `tests/unit/test_terrain.gd`: the surface multipliers (road 1.00/1.00 .. water 0.70/1.30), the
+    unknown-surface fallback to sand, the grade geometry (rise/run along the move, flat = 0), and the
+    slope caps (uphill -(grade x 1.8) to -65%, downhill to +12%, extra effort capped).
+  - `tests/unit/test_vitals.gd`: max HP = 80 + 4 x Endurance; max stamina = (70 + 6 x Stamina) scaled
+    by age, fatigue (0.4%/pt) and hunger (0.8x below 25); carry = 20 + 1.5 x Strength; injured at or
+    below 30% HP and then 25% slower.
+  - `tests/unit/test_wind.gd`: gusts stay in 3-17 m/s, a full headwind is -32% speed and extra effort,
+    a tailwind +6% and no effort, a crosswind neither, and a pinned wind blows exactly as set.
+- These verify the formulas' structure against the config constants (so tuning the numbers is still
+  free, but a code bug or a dropped term is caught) plus the s4 behaviours (injury line, food penalty,
+  head/tail/cross wind).
+- Tests: unit 465, 0 failed (was 453; +12). The "Parse JSON failed" line was there before.
