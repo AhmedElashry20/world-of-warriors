@@ -12786,3 +12786,25 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   ("no swimming yet"); `swim_needs_multiplier` (1.5) is in the config for when it lands. Left as is:
   it is a large networked movement feature and belongs with the hands/movement work, not a test tick.
 - Tests: unit 474, 0 failed (was 465; +9). The "Parse JSON failed" line was there before.
+
+### 2026-11-30 (same session) Pinning the enemy AI's cues and cover (tests)
+
+- Next of the s4 systems: the enemy AI (`scenes/range/bot_brain.gd`) — patrol -> investigate
+  (a shot or a report) -> combat -> search, knowing a player only by sight, sound or a teammate's
+  report. It had no dedicated unit test and some cues were untested. Added tests (no production
+  change), split by what each needs:
+  - `tests/unit/test_bot_brain.gd` (new, no scene tree): the parts that read no body position — a new
+    bot starts on patrol; a report is due to the team only in a fight with the enemy in sight, and is
+    throttled; and the cover geometry `_cover_kind` (crouching hides it, standing shows it): a low wall
+    is low cover, open ground is none, a pillar is a corner to lean from, a wall no lean beats is no
+    firing cover.
+  - `tests/run_bot_tests.gd` (added to the live server+bot run, where a body's `global_position`
+    works): a shot heard within 45 m sends a patrolling bot to investigate, one beyond it does not;
+    and being shot in a fight switches the bot to a closer attacker but not to a farther one. These sit
+    beside the existing `hear_report` checks.
+- Why the split: a NetPlayer is a CharacterBody3D, and `global_position` only works inside the scene
+  tree; the unit runner runs before the tree's first frame (root not yet in-tree), so position-reading
+  cues are driven against the real server instead. The runner loads NetPlayer by path, not by name, as
+  it compiles before the autoloads that script needs.
+- Tests: unit 480, 0 failed (was 474; +6, no tree errors, no leaks). Bot integration 46 checks, 0
+  failed (was 42; +4). The "Parse JSON failed" line was there before.

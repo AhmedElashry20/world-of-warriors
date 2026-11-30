@@ -429,6 +429,45 @@ func _run() -> void:
 	var far_off: Vector3 = brain.body.global_position + Vector3(brain.REPORT_RANGE + 40.0, 0.0, 0.0)
 	check(not brain.hear_report(far_off) and brain.state == 0, "one beyond %.0f m does not" % brain.REPORT_RANGE)
 
+	# A shot heard (CLAUDE.md s4's "investigate (sound)"): a bot not already fighting goes to look
+	# where it came from when it is within hearing; a shot from further off it does not react to.
+	brain.state = 0
+	brain.target = null
+	var shot_near: Vector3 = brain.body.global_position + Vector3(0.0, 0.0, 20.0)
+	brain.hear_shot(shot_near, me)
+	check(brain.state == 1 and brain.last_known.is_equal_approx(shot_near), "a shot 20 m off is investigated")
+	brain.state = 0
+	var shot_far: Vector3 = brain.body.global_position + Vector3(0.0, 0.0, brain.HEARING + 20.0)
+	brain.hear_shot(shot_far, me)
+	check(brain.state == 0, "a shot beyond %.0f m is not heard" % brain.HEARING)
+
+	# Shot in a fight (bot_brain.was_hit): a closer attacker than the enemy it has in sight takes
+	# its attention; a farther shot does not pull it off the one up close. A parked stand-in foe
+	# holds the "enemy in sight" at a set distance; the player (me) is the second attacker.
+	# Loaded by path at run time, not named: this script compiles before the autoloads NetPlayer needs.
+	var parked_foe: Node3D = load("res://scenes/range/net_player.gd").new()
+	me.get_parent().add_child(parked_foe)
+	var bot_at: Vector3 = brain.body.global_position
+	brain.state = 2
+	brain._visible = true
+	# The seen enemy is far (30 m); a shot lands from near (5 m): the bot turns to the near one (me).
+	parked_foe.global_position = bot_at + Vector3(0.0, 0.0, 30.0)
+	brain.target = parked_foe
+	brain.was_hit(bot_at + Vector3(0.0, 0.0, 5.0), me)
+	check(brain.target == me and brain.last_known.is_equal_approx(bot_at + Vector3(0.0, 0.0, 5.0)),
+		"a nearer attacker steals the bot's attention from a far target")
+	# The seen enemy is near (5 m); a shot lands from far (30 m): it stays on the one in front.
+	parked_foe.global_position = bot_at + Vector3(0.0, 0.0, 5.0)
+	brain.target = parked_foe
+	brain._visible = true
+	brain.was_hit(bot_at + Vector3(0.0, 0.0, 30.0), me)
+	check(brain.target == parked_foe, "a farther shot does not pull it off the enemy it sees up close")
+	parked_foe.free()
+	brain.state = 0
+	brain.target = null
+	brain._visible = false
+	brain._unseen_for = 0.0
+
 	# Going to see, it sends its falcon ahead over the place (FalconSim), once, then it rests.
 	brain._falcon_wait = 0.0
 	brain.hear_report(brain.body.global_position + Vector3(50.0, 0.0, 0.0))
