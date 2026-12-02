@@ -96,6 +96,43 @@ func test_ads_tightens_spread_and_takes_time() -> void:
 	check(still.spread(0.0, true, true, 4.6) < still.spread(0.0, true, false, 4.6), "crouching reduces spread")
 
 
+func test_lying_prone_steadies_the_aim_more_than_a_crouch() -> void:
+	# net_player (and weapon_sim.step for the same input) passes spread() a 0.7 skill factor when
+	# prone: lying down holds the cone tighter than a standing crouch, which gets only the crouch
+	# factor. CLAUDE.md s4: spread shrinks with crouch -- and prone is steadier still.
+	var w := WeaponSim.new(_rifle())
+	var crouched := w.spread(0.0, true, true, 4.6, 1.0)
+	var prone := w.spread(0.0, true, true, 4.6, 0.7)
+	check(prone < crouched, "prone holds the cone tighter than a crouch (%.3f vs %.3f deg)" % [prone, crouched])
+
+
+func test_firing_blooms_the_cone_and_then_it_recovers() -> void:
+	# CLAUDE.md s4: spread grows with firing. Each shot blooms the aim out by spread_per_shot (the
+	# recovery runs at the start of the next step, so right after a shot the bloom is still there).
+	# This rifle recovers faster than it blooms, so the bloom is a per-shot spike, not a build-up.
+	var w := WeaponSim.new(_rifle())
+	var rest := w.spread(0.0, true, false, 4.6)
+	var r := w.step(_in(NetInput.FIRE, 0), DT, 0.0, true, false, 4.6, 7)
+	check((r["shots"] as Array).size() == 1, "one shot went off")
+	check(w.bloom > 0.0, "the shot bloomed the aim out (bloom %.2f)" % w.bloom)
+	check(w.spread(0.0, true, false, 4.6) > rest, "so the cone is wider right after the shot")
+	# Let go of the trigger and the bloom settles back over the next moment (spread_recovery/sec).
+	_hold(w, 0, 0.6)
+	check(w.bloom == 0.0, "holding fire lets the bloom settle")
+	check_near(w.spread(0.0, true, false, 4.6), rest, "and the cone is back to its resting width")
+
+
+func test_a_hurt_arm_or_a_winded_hand_widens_the_cone() -> void:
+	# net_player sets weapon.aim_factor to BalanceConfig.wound_arm_aim for a wounded arm and
+	# fight_stamina_aim when stamina runs low in a fight; both are > 1, opening the whole cone.
+	var w := WeaponSim.new(_rifle())
+	var steady := w.spread(0.0, true, false, 4.6)
+	var shake: float = cfg().wound_arm_aim
+	check(shake > 1.0, "a wounded arm's aim factor opens, not closes, the cone (%.2f)" % shake)
+	w.aim_factor = shake
+	check_near(w.spread(0.0, true, false, 4.6), steady * shake, "a shaky hand widens the cone by just that factor")
+
+
 func test_recoil_has_a_pattern() -> void:
 	var rifle: WeaponData = load("res://data/weapons/rifle.tres")
 	var pistol: WeaponData = load("res://data/weapons/pistol.tres")

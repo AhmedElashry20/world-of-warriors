@@ -12808,3 +12808,31 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   it compiles before the autoloads that script needs.
 - Tests: unit 480, 0 failed (was 474; +6, no tree errors, no leaks). Bot integration 46 checks, 0
   failed (was 42; +4). The "Parse JSON failed" line was there before.
+
+### 2026-12-02 Pinning the combat spread rule, and a design gap found (tests)
+
+- Looked at CLAUDE.md s4 **Combat** against the code before adding anything. Already well covered:
+  `damage_at` headshot x2, leg share and falloff (`tests/unit/test_weapon.gd`); the armour vest's
+  per-level share and wear, and a helmet's 30% off a headshot (`tests/run_op_tests.gd`); a headshot
+  kill confirmed to the shooter (`tests/run_badline_tests.gd`); the headshot score bonus
+  (`tests/unit/test_tdm.gd`). Spread already had: ADS tightens, moving widens, jumping widens, a
+  crouch tightens (`test_ads_tightens_spread_and_takes_time`).
+- Added three focused unit tests to `test_weapon.gd` (no production change) for the spread paths that
+  were implemented but unpinned:
+  - lying prone steadies the aim more than a crouch (the 0.7 skill factor net_player/weapon_sim pass
+    when prone, on top of `spread_crouch_factor`);
+  - firing blooms the cone and it then recovers — and the note that this rifle recovers (6.0/s)
+    faster than it blooms (0.18/shot), so the bloom is a per-shot spike, not a build-up across a
+    burst (the first draft wrongly measured after a 0.3 s burst and read bloom 0; fixed to one
+    controlled shot read before the next step's recovery);
+  - a hurt arm or a winded hand widens the whole cone by `aim_factor` (BalanceConfig.wound_arm_aim
+    1.3, fight_stamina_aim 1.15; net_player sets it at net_player.gd:482).
+- **Design gap (honest, not yet fixed):** CLAUDE.md s4 says spread also *shrinks with Marksmanship
+  and Reflexes* and *grows with fatigue*. Neither is wired in this Godot bed. `WeaponSim.spread`'s
+  `skill_factor` argument is used only for prone steadiness (0.7), never fed from a character's
+  skills; and only low in-fight *stamina* (via `aim_factor`), not `fatigue`, widens the cone — there
+  is no fatigue->aim path anywhere (`core/`, `scenes/range/`). So no test was written for those two:
+  tests pin behaviour that exists. Carry this to the Unreal port, or wire it here first if the owner
+  wants it — it is a balance change touching the server's shot resolution, so it waits on his call.
+- Tests: unit 483, 0 failed (was 480; +3, no tree errors, no leaks). Bot integration unchanged
+  (46 checks, 0 failed). The "Parse JSON failed" line was there before.
