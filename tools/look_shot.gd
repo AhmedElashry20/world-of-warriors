@@ -109,13 +109,24 @@ func _run() -> void:
 		for i in 30:
 			await get_tree().process_frame
 		var f0 := Engine.get_frames_drawn()
+		# (The scripts' time a frame over the same 3 s: process and physics, as the engine counts them.)
+		var spent := [0.0, 0.0, 0]
+		var count := func() -> void:
+			spent[0] += Performance.get_monitor(Performance.TIME_PROCESS)
+			spent[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+			spent[2] += 1
+		get_tree().process_frame.connect(count)
 		await get_tree().create_timer(3.0).timeout
+		get_tree().process_frame.disconnect(count)
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_dir.path_join("look_%s_%s.png" % [_name, v[0]]))
 		print("LOOK %s %s: %.1f fps, graphics tier %d, %d draw calls, %d k triangles, the middle of the view %s" % [_name, v[0], (Engine.get_frames_drawn() - f0) / 3.0, Settings.graphics,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, _middle(img)])
+		print("LOOK %s %s: %d objects drawn, process %.2f ms, physics %.2f ms a frame, %d nodes" % [_name, v[0],
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			spent[0] / maxi(spent[2], 1) * 1000.0, spent[1] / maxi(spent[2], 1) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		# `probe`: on the street view, what the rays through a few pixels meet (the floating parapet).
 		if v[0] == "street" and GameState.cli.get("look-shots", "").split(",").size() > 3:
 			var cam := get_viewport().get_camera_3d()

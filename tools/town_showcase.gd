@@ -23,6 +23,8 @@ func _run() -> void:
 	# Medium unless --wow-gfx=N asks for another tier (0 low .. 3 ultra); the saved settings
 	# are not changed.
 	Settings.graphics = clampi(int(GameState.cli.get("gfx", 1)), 0, 3)
+	# (Never lowered by itself in the middle of the views: a slow machine dropped the tier and saved it.)
+	Settings.auto_graphics = false
 	Settings.changed.emit()
 	var hud: Node = r.get("_hud")
 	var keep_closed := func() -> void:
@@ -272,9 +274,11 @@ func _measure(label: String) -> void:
 		frames += 1
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 		process += Performance.get_monitor(Performance.TIME_PROCESS)
-	print("  %-22s %5.1f fps   process %5.2f ms   render cpu %5.2f ms   draw calls %4d   primitives %4.0fk" % [label, frames / t, process / frames * 1000.0, cpu / frames,
+	print("  %-22s %5.1f fps   process %5.2f ms   render cpu %5.2f ms   draw calls %4d   primitives %4.0fk   objects %4d   nodes %d" % [label, frames / t, process / frames * 1000.0, cpu / frames,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 
 
 func _view(r: Node, bot: Dictionary, from: Vector3, at: Vector3) -> void:

@@ -1,0 +1,127 @@
+extends Node
+## What each kind of thing in the view costs the renderer: every kind (as tools/scene_cost.gd names
+## them) hidden in turn, then its shadows alone switched off, and the draw calls, objects and
+## primitives the frame lost each time. For finding the dearest things to draw in a real view:
+##   godot --path . --resolution 1280x720 -- --wow-host --wow-bots=0 --wow-map=riyadh --wow-draw-cost[=street|cover|here]
+## `street` and `cover` stand where tools/look_shot.gd does; `here` (a match) measures wherever the
+## player is when it starts. The tier is fixed (--wow-gfx=N, medium by default).
+
+const STREET := [Vector3(-178.9, 0.0, -166.6), -133.0]
+
+var _where := "street"
+
+
+func _ready() -> void:
+	_where = String(GameState.cli.get("draw-cost", "street"))
+	if _where == "1" or _where == "":
+		_where = "street"
+	Settings.auto_graphics = false
+	Settings.graphics = clampi(int(GameState.cli.get("gfx", Quality.MEDIUM)), 0, 3)
+	Settings.changed.emit()
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var r: Node = null
+	while r == null or r.get("local_player") == null:
+		await get_tree().process_frame
+		var cur := get_tree().current_scene
+		r = cur if cur and cur.has_method("ping_ms") else null
+	await get_tree().create_timer(float(GameState.cli.get("cost-after", 6.0))).timeout
+	if _where != "here":
+		var me: NetPlayer = r.local_player
+		var at: Vector3 = STREET[0]
+		var yaw := deg_to_rad(float(STREET[1]))
+		if _where == "cover":
+			var city := r.map as CityMap
+			var near: Vector2 = city.cover_spots[0]
+			var from := Vector2(at.x, at.z)
+			for q: Vector2 in city.cover_spots:
+				if q.distance_to(from) < near.distance_to(from):
+					near = q
+			var spot := near + (from - near).normalized() * 5.0
+			var to := near - spot
+			at = Vector3(spot.x, 0.1, spot.y)
+			yaw = atan2(-to.x, -to.y)
+		me.global_position = at
+		r.input_source = func() -> NetInput:
+			var f := NetInput.new()
+			f.yaw = yaw
+			return f
+		for i in 30:
+			await get_tree().process_frame
+	var kinds := {}
+	for gi in r.find_children("*", "GeometryInstance3D", true, false):
+		var g := gi as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var k := _kind(g)
+		if not kinds.has(k):
+			kinds[k] = []
+		(kinds[k] as Array).append(g)
+	var base := await _sample()
+	print("DRAW %s: all %d draw calls, %d objects, %dk primitives (%d kinds)" % [_where, base[0], base[1], base[2] / 1000, kinds.size()])
+	var rows: Array = []
+	for k: String in kinds:
+		var list: Array = kinds[k]
+		for g: GeometryInstance3D in list:
+			g.visible = false
+		var hid := await _sample()
+		for g: GeometryInstance3D in list:
+			g.visible = true
+		var shadowed := list.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		var no_shadow := [0, 0, 0]
+		if not shadowed.is_empty():
+			var was := []
+			for g: GeometryInstance3D in shadowed:
+				was.append(g.cast_shadow)
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			no_shadow = await _sample()
+			for i in shadowed.size():
+				(shadowed[i] as GeometryInstance3D).cast_shadow = was[i]
+		var dc: int = base[0] - hid[0]
+		if dc <= 0 and base[2] - hid[2] <= 0:
+			continue
+		rows.append([k, list.size(), dc, base[1] - hid[1], base[2] - hid[2],
+			base[0] - no_shadow[0] if not shadowed.is_empty() else 0, base[2] - no_shadow[2] if not shadowed.is_empty() else 0, shadowed.size()])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	print("DRAW kind | nodes | draw calls | objects | k primitives | of them shadow draw calls | shadow k primitives | nodes casting")
+	for row: Array in rows:
+		print("DRAW %s | %d | %d | %d | %d | %d | %d | %d" % [row[0], row[1], row[2], row[3], row[4] / 1000, row[5], row[6] / 1000, row[7]])
+	print("DRAW done")
+	get_tree().quit()
+
+
+## Draw calls, objects and primitives of a frame drawn after the last change (two frames on).
+func _sample() -> Array:
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	return [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+
+
+## A kind for the node: its script's class, or its name without the numbers, under its parent's
+## (tools/scene_cost.gd's, plus a soldier's parts under "soldier").
+func _kind(n: Node) -> String:
+	if n is MultiMeshInstance3D:
+		var mm := (n as MultiMeshInstance3D).multimesh
+		var m := mm.mesh
+		var what := m.resource_name if m and m.resource_name != "" else (m.resource_path.get_file() if m else "")
+		if what == "" and m:
+			var mat := m.surface_get_material(0)
+			what = (mat.resource_path.get_file() if mat and mat.resource_path != "" else "%d surfaces" % m.get_surface_count())
+		return "multi %s (to %d m)" % [what, int((n as MultiMeshInstance3D).visibility_range_end)]
+	var up := n.get_parent()
+	while up:
+		if up is SoldierModel:
+			return "soldier/" + String(n.name).rstrip("0123456789_@").split("_")[0]
+		if up is NetPlayer:
+			return "player/" + String(n.name).rstrip("0123456789_@").split("_")[0]
+		up = up.get_parent()
+	var p := n.get_parent()
+	var parent: String = String(p.name) if p else ""
+	var nm: String = String(n.name).rstrip("0123456789_@").split("_")[0]
+	var scr: Script = p.get_script() if p else null
+	var cls: String = String(scr.get_global_name()) if scr else ""
+	return "%s/%s%s" % [cls if cls != "" else parent.rstrip("0123456789@"), nm, " (multi)" if n is MultiMeshInstance3D else ""]

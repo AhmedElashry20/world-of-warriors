@@ -2,9 +2,15 @@ extends Node
 ## What a team match costs a frame, for comparing team sizes on this machine:
 ##   godot --path . -- --wow-host --wow-map=riyadh --wow-match=tdm --wow-team-size=10 --wow-cost-probe=1
 ## After 20 s of play, 10 s of the engine's own counters averaged: frames a second, the time in
-## _process and in _physics_process (ms a frame), draw calls, objects and primitives drawn.
+## _process and in _physics_process (ms a frame), draw calls, objects and primitives drawn; the
+## nodes and memory at the end, and each timed script's share (FrameCost).
+## The tier is fixed for the run (--wow-gfx=N, medium by default) and never lowered by itself:
+## a slow machine (software GL) dropped it in the middle of a measurement and saved it.
 
 func _ready() -> void:
+	Settings.auto_graphics = false
+	Settings.graphics = clampi(int(GameState.cli.get("gfx", Quality.MEDIUM)), 0, 3)
+	Settings.changed.emit()
 	_run.call_deferred()
 
 
@@ -32,6 +38,10 @@ func _run() -> void:
 	var ours0 := int(r.get("server_tick_usec")) if r.get("server_tick_usec") != null else 0
 	var frames := 0
 	var t := 0.0
+	FrameCost.on = true
+	FrameCost.usec.clear()
+	FrameCost.calls.clear()
+	SoldierModel.anim_usec = 0
 	while t < 10.0:
 		await get_tree().process_frame
 		t += get_process_delta_time()
@@ -57,6 +67,11 @@ func _run() -> void:
 	_say("COST server tick (ms each, %d ticks): %s" % [ticks, ", ".join(parts)])
 	_say("COST bodies: move_and_slide %.2f ms a tick" % (NetPlayer.slide_usec / 1000.0 / ticks))
 	_say("COST NIMR bone copies: %.2f ms a frame (%d copies, %.3f ms each)" % [RigCopy.spent_usec / 1000.0 / maxf(frames, 1.0), RigCopy.copies, RigCopy.spent_usec / 1000.0 / maxf(RigCopy.copies, 1.0)])
+	_say("COST soldiers' clips advanced: %.2f ms a frame" % (SoldierModel.anim_usec / 1000.0 / maxf(frames, 1.0)))
+	_say("COST scripts, ms a frame: %s" % FrameCost.report(frames))
+	_say("COST graphics tier %d; nodes %d, objects %d, static memory %.0f MB, video memory %.0f MB" % [Settings.graphics,
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().quit()
 
 
