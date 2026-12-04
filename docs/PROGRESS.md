@@ -13155,3 +13155,41 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   from the bank and swimming only in Tripoli; no sunset or night pictures of the shade.
 - Next: look at Riyadh's lanes at noon on the Mac for the shadowed-wall case; a splash at the swimmer's body.
 
+
+
+## 2026-12-04 20:35 - Round 3 E: ground surfaces on the city maps (cloud; branch cloud/stages-2026-12-04)
+
+- Completed:
+  - 8fb5676 `RoadGrid` now holds a surface per 1 m cell (road, gravel, grass, rock, water) and answers `surface_at(x, z)`; `CityMap.ground_grid()`
+    builds it from the map. `NetPlayer.ground_at` (set in `Range._spawn` beside the old `road_at`, which still works) is read in `_read_ground` on
+    ground tagged sand, so the server's simulation and the client's prediction take the speed and stamina shares from `BalanceConfig.surfaces`
+    (CLAUDE.md numbers, unchanged). Floors, roofs and stone keep their collider meaning (road).
+  - Where the kinds come from (the committed extracts keep only buildings, streets, walls, gates, water; checked on all 16 maps): street kind
+    `track`/`path` = gravel, `steps` = rock, the rest paved = road; the shallows = inside a water, within `CityMap.WADE_BAND` (2 m) of a bank
+    (edges on the district's border excluded, bridges excluded); grass = the patches where the drawn dry-grass tufts are thick (the tuft noise, seed
+    from the city name, x the style's share >= `GRASS_LAWN` 0.28, noise and style only so every machine agrees whatever its graphics setting);
+    mapped areas (`data["grounds"]`: poly + kind grass/gravel/rock) when a map has them. Precedence: paved street, shallows, mapped ground (rock over
+    gravel over grass) or unpaved way, grass patch, sand.
+  - `in_deep_water` no longer covers the first 2 m from a bank: one wades there (0.70 / 1.30) and swims past it. Swimming rules otherwise untouched.
+  - Importer: `ground_kind()` in `tools/maps/import_city.py` keeps parks, gardens, lawns, scrub, bare rock, scree, quarries, unpaved parking as
+    `grounds`; `fetch_city.py` asks Overpass for the natural tags. No committed map has `grounds` yet (Overpass refused: 403): the code is exercised by a
+    synthetic map in the tests; a re-import gives real parks.
+  - Footsteps (`RangeFx.STEP_GROUNDS`, `step_sound_for`, `step_dust`; `Range._ground_name` asks the same grid as the movement): stone/road boots; sand gravel;
+    gravel the gravel recordings pitch x1.14, +1.5 dB; grass the snow crunch pitch x0.8, -5 dB; rock the concrete clack x0.9; water `splash_out` x1.7, -11 dB.
+    Only existing recordings (no grass or wading recording in the repo: grass and water are stand-ins, to be replaced by real ones). Dust: sand 1, gravel 0.7, rock 0.3, grass 0.25, road/stone/water none.
+    A street used to sound like sand (the ground collider is sand); it now sounds like road.
+- Files changed: scenes/range/{road_grid,net_player,range,range_fx}.gd, scenes/maps/city_map.gd, tools/maps/{import_city,fetch_city}.py,
+  tests/unit/test_ground_kinds.gd (new), tests/run_movement_tests.gd.
+- Measured on the committed maps (20 000 random points over the whole district; buildings included): Riyadh road 20 %, grass 28 %, sand 52 %; Baghdad
+  road 17 %, grass 12 %, river shallows 0.3 %, rock 11 points (steps); Cairo grass 6 %; Jeddah grass 2 %.
+- Tests on 8fb5676: unit `525 tests, 0 failed assertions` (new: street kinds, mapped park/quarry/lot, grass patches 5-50 % and the same on two grids, Baghdad's
+  bank strips 1 m in = shallow and not swum, 5 m in = deep, a real city has road/grass/sand, every ground has a step recording); movement `94 checks, 0 failed`
+  (new: grass 3.61, rock 3.42, gravel 3.61, shallow water 2.66 m/s of a 3.8 run speed, a client body fed the same frames identical, sprint cost
+  x1.00/1.14/1.05/1.27 of road's against 1.00/1.15/1.05/1.30); city `510 checks, 0 failed`; net `141 checks, 0 failed`; bot 54; match 45; killcam 11; story m1 30, m2 32, m3 30, m4 30; dom 7; kc 14; hp 8;
+  streak 10; fire_mode 11; badline 29; cp 17; audio 20; op 61 (one run of the chain failed "revive" at 0.80 m, two reruns 61 ok: flake, not touched by this change).
+- No network messages changed: PROTOCOL stays 25.
+- Still wrong: the grass patches are a rule (where tufts are thick), not a map of parks: real parks need a re-import; grass and wading steps are borrowed
+  recordings, nothing was heard (no sound card); the shallow band is 2 m everywhere, not a measured depth; a track/path in OSM may be paved in life;
+  the wading player has no splash VFX or wet-footprint; bots plan routes without regard for the surface (they only slow down).
+- Manual: none (PROTOCOL 25). Listen to grass and wading steps on the Mac.
+- Next: re-import cities with `fetch_city.py` + `import_city.py` from a networked machine to get real `grounds`; real grass and splash-step recordings.
