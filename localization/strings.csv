@@ -609,7 +609,7 @@ mode.team,Team against team,فريق ضد فريق
 mode.team_line,"Team match, Domination, and more",مباراة فرق، سيطرة، وغيرهم
 mode.war,War,الحرب
 mode.war_line,Armies occupy the city,جيوش بتحتل المدينة
-mode.story_line,"Two chapters, eight missions across the region",فصلين، تمان مهمات في المنطقة
+mode.story_line,"Three chapters, twelve missions across the region",تلات فصول، اتناشر مهمة في المنطقة
 mode.soon,Soon,قريبًا
 item.bandages,Bandages,ضمادات
 hud.healing,Healing: %d s,بيتعالج: %d ث
@@ -937,3 +937,88 @@ story.difficulty_line,Difficulty: {level},مستوى الصعوبة: {level}
 story.difficulty_hint,"Harder levels send more enemies who aim better and hit harder, and pay more experience.","كل ما المستوى يصعب بييجي أعداء أكتر، بيصوّبوا أحسن وضربتهم أوجع، والخبرة أكتر."
 story.difficulty_change,Change difficulty,غيّر الصعوبة
 story.xp_paid_before,Experience already earned on this level or a harder one,الخبرة دي اتاخدت قبل كده على المستوى ده أو على مستوى أصعب
+story.chapter_short.3,Chapter 3,الفصل الثالث
+story.chapter_name.3,Chapter 3 · The Unpaid,الفصل الثالث · اللي ماقبضوش
+story.chapter_done.2,Chapter 2 complete,الفصل الثاني اكتمل
+story.who.jaber,Colonel Jaber,العقيد جابر
+story.time_left,Time: %d:%02d,الوقت: %d:%02d
+story.unseen,Stay unseen,من غير ما حد يشوفك
+story.lost_spotted,Mission failed: you were spotted,المهمة فشلت: اتشافت
+story.lost_time,Mission failed: time ran out,المهمة فشلت: الوقت خلص
+story.m9.lost_time,Mission failed: the ledgers burned,المهمة فشلت: الدفاتر اتحرقت
+story.m10.lost_time,Mission failed: the road was sealed,المهمة فشلت: الطريق اتقفل
+story.m10.escort_lost,Mission failed: Rashid fell,المهمة فشلت: راشد وقع
+story.m11.lost_spotted,Mission failed: the sentries saw you,المهمة فشلت: الحراس شافوك
+story.m12.lost_spotted,Mission failed: the guards raised the alarm,المهمة فشلت: الحراس دقّوا الإنذار
+story.m12.lost_time,Mission failed: the charge was set too late,المهمة فشلت: الشحنة اتركّبت متأخر
+story.m9.title,"No Pay, No Orders",من غير مرتب، من غير أوامر
+story.m9.brief1,"Beirut, downtown, at noon. The Consortium's money is frozen, and its mercenaries have not been paid for a week. Their commander, Colonel Jaber, keeps them in line with one thing: a paymaster's ledgers, which say who owes whom.",بيروت، وسط البلد، وقت الضهر. فلوس الكونسورتيوم اتجمّدت، والمرتزقة ما قبضوش من أسبوع. قائدهم العقيد جابر ماسكهم بحاجة واحدة: دفاتر الصرّاف، اللي مكتوب فيها مين له عند مين.
+story.m9.brief2,"The ledgers are in a counting house in the middle of the quarter. If we hold them, we know every officer Jaber can still count on. But the paymaster's crew has already started to feed the stoves.",الدفاتر في بيت حسابات في نص الحي. لو مسكناها نعرف كل ظابط لسه جابر معتمد عليه. بس عمّال الصرّاف بدأوا يولّعوا في الورق.
+story.m9.brief3,"Clear the guards at the counting house, then find the three ledgers before the paper burns. Be quick: paper burns fast.",نضّف حراس بيت الحسابات، وبعدين لاقي الدفاتر التلاتة قبل ما الورق يتحرق. بسرعة: الورق بيتحرق بسرعة.
+story.m9.obj1,Reach the counting house,وصّل لبيت الحسابات
+story.m9.obj2,Clear the paymaster's guards,نضّف حراس الصرّاف
+story.m9.obj3,Find the three ledgers before they burn,لاقي الدفاتر التلاتة قبل ما يتحرقوا
+story.m9.obj4,Get to the car,اركب العربية
+story.m9.l1,"Noon, and the streets are full. Keep your weapon low until the doors.",الضهر والشوارع زحمة. نزّل سلاحك لحد الأبواب.
+story.m9.l2,No pay for a week. Half of them are only here because Jaber holds their passports.,أسبوع من غير مرتب. نصهم هنا بس علشان جابر ماسك جوازاتهم.
+story.m9.l3,The yard first. Nobody burns anything while we have their attention.,الساحة الأول. مفيش حد هيحرق حاجة وإحنا شاغلينهم.
+story.m9.l4,"Smoke in the windows: they are burning the books. Three ledgers, green covers. Hurry!",دخان في الشبابيك: بيحرقوا الدفاتر. تلات دفاتر، غلافهم أخضر. بسرعة!
+story.m9.l5,Half the paper is ash. Move!,نص الورق بقى رماد. اتحرك!
+story.m9.l6,The last stack! Get it before the fire does!,آخر كومة! هاتها قبل النار!
+story.m9.l7,"Three ledgers, three names: the officers Jaber trusts. And a fourth: his own paymaster has been skimming. The car is round the corner, go!",تلات دفاتر، تلات أسماء: الظبّاط اللي جابر بيثق فيهم. ورابع: الصرّاف بتاعه نفسه كان بيسرق منه. العربية عند الناصية، يلا!
+story.m10.title,The Offer at Sunset,العرض عند الغروب
+story.m10.brief1,"Khartoum, the old souq, at sunset. Rashid's section was ambushed on the way to a meeting, and Jaber's men took him alive.",الخرطوم، السوق القديم، وقت الغروب. قسم راشد اتضرب عليه كمين وهو رايح على لقاء، ورجالة جابر خدوه حي.
+story.m10.brief2,"Jaber has sent Salem an offer on the radio: Rashid for the ledgers. Salem said no. Rashid is held in a courtyard in the middle of the souq, behind four guards.",جابر بعت لسالم عرض على اللاسلكي: راشد مقابل الدفاتر. سالم رفض. راشد محبوس في حوش في نص السوق، وحواليه أربعة حراس.
+story.m10.brief3,"Free him, hold the courtyard while he catches his breath, and get him to the car before Jaber closes the streets.",حرّره، واثبت في الحوش لحد ما ياخد نفسه، وطلّعه للعربية قبل ما جابر يقفل الشوارع.
+story.m10.obj1,Reach the souq courtyard,وصّل لحوش السوق
+story.m10.obj2,Free Rashid: clear his guards and reach him,حرّر راشد: خلّص حراسه ووصّل له
+story.m10.obj3,Hold the courtyard while Rashid catches his breath,اثبت في الحوش لحد ما راشد ياخد نفسه
+story.m10.obj4,Get Rashid to the car before the street is sealed,وصّل راشد للعربية قبل ما الشارع يتقفل
+story.m10.l1,"Sunset over the souq. The lamps are coming on, and so are their lookouts.",الغروب على السوق. النور بيتولّع، والمراقبين بتوعهم كمان.
+story.m10.l2,Jaber's offer was a lie. He will never hand a man back.,عرض جابر كان كدب. عمره ما هيرجّع حد.
+story.m10.l3,Four guards on the courtyard. I'll watch the alley.,أربع حراس على الحوش. أنا هراقب الزقاق.
+story.m10.l4,"I knew you'd come. Easy, my arm is no use.",كنت عارف إنكم هتيجوا. براحة، دراعي مش نافع.
+story.m10.l5,Salem. You still have a minute to be reasonable. After that my men stop being polite.,يا سالم. لسه معاك دقيقة تتعقّل. وبعدها رجالتي يبطّلوا أدب.
+story.m10.l6,Jaber is sending everyone he has. Hold the gate!,جابر باعت كل اللي عنده. امسكوا البوابة!
+story.m10.l7,"They are closing the street behind them. Go, go, go! The car is at the end of the souq!",بيقفلوا الشارع وراهم. يلا يلا يلا! العربية في آخر السوق!
+story.m10.l8,"Run! I'll keep up, just don't stop!",اجري! هلحقك، بس ماتوقفش!
+story.m11.title,The Silent Cache,المخبأ الساكت
+story.m11.brief1,"Amman, the old downtown, in steady rain. Munir has traced Jaber's last cache: the crates he means to sell to pay his men, kept in a building off the main square.",عمّان، وسط البلد القديم، تحت مطر ثابت. منير تتبّع آخر مخبأ لجابر: الصناديق اللي ناوي يبيعها علشان يدفع لرجالته، في مبنى جنب الميدان الرئيسي.
+story.m11.brief2,"A few sentries watch the way in. If one of them sees you or hears you, the cache is emptied in minutes and the trail ends. The rain helps: they see less and hear less. Crouch, use the walls, go slowly.",كام حارس بيراقبوا الطريق. لو واحد فيهم شافك أو سمعك، المخبأ بيتفضّى في دقايق والأثر بينتهي. المطر بيساعد: بيشوفوا أقل وبيسمعوا أقل. انحني، استخدم الحيطان، وامشي براحة.
+story.m11.brief3,"Reach the cache unseen, set Hana's tracker on the crates, hold while it syncs, and leave.",وصّل للمخبأ من غير ما حد يشوفك، ركّب جهاز هنا على الصناديق، واثبت لحد ما يتزامن، واطلع.
+story.m11.obj1,Reach the old square,وصّل للميدان القديم
+story.m11.obj2,Reach the cache,وصّل للمخبأ
+story.m11.obj3,Set Hana's tracker on the crates [hold use],ركّب جهاز هنا على الصناديق [اضغط مطولًا على الاستخدام]
+story.m11.obj4,Hold while the tracker syncs,اثبت لحد ما الجهاز يتزامن
+story.m11.obj5,Get to the car,اركب العربية
+story.m11.l1,Rain on the stones. Good: it covers your steps and blinds the lookouts. Don't waste it.,مطر على الحجر. كويس: بيغطّي خطواتك وبيعمّي المراقبين. ماتضيّعوش.
+story.m11.l2,"The cache is inside the old building. Their sentries walk the lanes round it. They are tired, and unpaid.",المخبأ جوّا المبنى القديم. حراسه بيلفّوا في الأزقة حواليه. تعبانين ومش قابضين.
+story.m11.l3,"Crouch. Stay off the open ground, and wait at the corners until they turn their backs.",انحني. ابعد عن المكشوف، وانتظر عند النواصي لحد ما يدّوا ضهرهم.
+story.m11.l4,"Slow is fast, and loud is over. Keep going.",البطيء هو السريع، والدوشة معناها الخلاص. كمّل.
+story.m11.l5,"Here. The crates are under the tarpaulin. Set the tracker, quietly.",هنا. الصناديق تحت المشمّع. ركّب الجهاز بهدوء.
+story.m11.l6,"It's syncing, but someone has found the open lock. Here they come!",بيتزامن، بس حد لقى القفل مفتوح. جايين!
+story.m11.l7,Hold the door. A little more.,امسك الباب. شوية كمان.
+story.m11.l8,"Signal sent. Jaber's cache is moving to Dubai, to Deira. That is where it ends. The car is on the main street!",الإشارة وصلت. مخبأ جابر رايح دبي، على ديرة. هناك هتنتهي. العربية في الشارع الرئيسي!
+story.m12.title,The Last Payday,آخر يوم قبض
+story.m12.brief1,"Dubai, Deira, at night. The ledgers, the cache and Munir's books lead to one man in one place: Colonel Jaber, in an old trading house, where the last of the shipment waits for a boat at dawn.",دبي، ديرة، بالليل. الدفاتر والمخبأ ودفاتر منير كلها بتوصّل لراجل واحد في مكان واحد: العقيد جابر، في بيت تجارة قديم، حيث آخر الشحنة مستنية مركب الفجر.
+story.m12.brief2,"Three containers stand in the yard, with sentries round them. Tag all three without being seen, and Hana can lock the shipment where it lies. The night and the noise of the quarter are on your side.",تلات حاويات واقفة في الساحة، والحراس حواليها. علّم التلاتة من غير ما حد يشوفك، وهنا هتقفل الشحنة مكانها. الليل وزحمة الحي في صفك.
+story.m12.brief3,"Then Jaber's own guard comes out. Clear it, set the charge on the cargo before the boat arrives, hold the yard until it is armed, and get out. After tonight nobody pays the mercenaries, and nobody hires them.",وبعدها حرس جابر نفسه هيطلع. خلّصه، وركّب الشحنة على الحمولة قبل ما المركب توصل، واثبت في الساحة لحد ما تتفعّل، واطلع. بعد الليلة محدش هيدفع للمرتزقة، ومحدش هيأجّرهم.
+story.m12.obj1,Reach the trading house,وصّل لبيت التجارة
+story.m12.obj2,Tag the three containers,علّم الحاويات التلاتة
+story.m12.obj3,Clear Jaber's guard,نضّف حرس جابر
+story.m12.obj4,Set the charge on the cargo [hold use],ركّب الشحنة على الحمولة [اضغط مطولًا على الاستخدام]
+story.m12.obj5,Hold the yard until the charge is armed,اثبت في الساحة لحد ما الشحنة تتفعّل
+story.m12.obj6,Get to the car,اركب العربية
+story.m12.l1,The last night of the contract war. Jaber thinks we are still chasing his cache. Let him think so.,آخر ليلة في حرب المرتزقة. جابر فاكرنا لسه بنجري ورا مخبأه. سيبه يفتكر.
+story.m12.l2,"I owe him one. A big one. But first, quietly.",له عندي واحدة. كبيرة. بس الأول، بهدوء.
+story.m12.l3,"The containers are marked with white paint, in the yard between the sentries. Don't be hurried.",الحاويات عليها دهان أبيض، في الساحة بين الحراس. ماتستعجلش.
+story.m12.l4,Wait at the corners. They turn every twenty seconds.,استنى عند النواصي. بيلفّوا كل عشرين ثانية.
+story.m12.l5,One more. Low and slow.,واحدة كمان. واطي وبطيء.
+story.m12.l6,"I know you're there, Salem! Take them, all of them! I'll pay double!",أنا عارف إنكم هنا يا سالم! خدوهم، كلهم! هدفع الضعف!
+story.m12.l7,He can't pay double. He can't pay at all.,مش هيعرف يدفع الضعف. مش هيعرف يدفع خالص.
+story.m12.l8,"The cargo is tagged. Set the charge now, the boat is minutes away!",الحمولة اتعلّمت. ركّب الشحنة دلوقتي، المركب على بعد دقايق!
+story.m12.l9,Armed. Hold the yard while it goes to green.,اتفعّلت. امسك الساحة لحد ما تبقى خضرا.
+story.m12.l10,Jaber's last men are coming. This is everything he has left.,آخر رجالة جابر جايين. ده كل اللي فاضل له.
+story.m12.l11,A little more. Don't give them the yard!,شوية كمان. ماتدّوش لهم الساحة!
+story.m12.l12,"It's done. The Consortium is gone, and Jaber's men have no one left to follow. It's over. The car is waiting, let's go home!",خلصت. الكونسورتيوم راح، ورجالة جابر مالهمش حد يمشوا وراه. انتهى الموضوع. العربية مستنية، يلا نرجع البيت!
+story.m12.l13,"Home. And then, finally, something to eat.",البيت. وبعدين، أخيرًا، أكل.

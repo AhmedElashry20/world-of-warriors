@@ -1,0 +1,26 @@
+{
+	"id": "m11_amman_rain",
+	"tier": 10,
+	"title": "story.m11.title",
+	"map": "amman",
+	"chapter": 3,
+	"time": "rain", "xp": 480,
+	"allies_follow": true,
+	"allies": ["story.who.hana", "story.who.rashid"],
+	"briefing": ["story.m11.brief1", "story.m11.brief2", "story.m11.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m11.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m11.l1", "after": 1},
+				{"who": "story.who.munir", "say": "story.m11.l2", "after": 8}]},
+		{"kind": "goto", "at": "landmark", "radius": 6, "unseen": true, "guards": 2, "guard_near": 22, "guard_radius": 60, "lost": "story.m11.lost_spotted", "objective": "story.m11.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m11.l3", "after": 0},
+				{"who": "story.who.salem", "say": "story.m11.l4", "after": 25}]},
+		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 8, "blast": false, "objective": "story.m11.obj3",
+			"lines": [{"who": "story.who.hana", "say": "story.m11.l5", "after": 0}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 35, "escort": {"ally": 0, "lost": "story.m2.escort_lost"}, "objective": "story.m11.obj4",
+			"lines": [{"who": "story.who.hana", "say": "story.m11.l6", "after": 0},
+				{"who": "story.who.salem", "say": "story.m11.l7", "after": 20}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m11.obj5",
+			"lines": [{"who": "story.who.salem", "say": "story.m11.l8", "after": 0}]}
+	]
+}

@@ -1,0 +1,25 @@
+{
+	"id": "m10_khartoum_sunset",
+	"tier": 9,
+	"title": "story.m10.title",
+	"map": "khartoum",
+	"chapter": 3,
+	"time": "sunset", "xp": 450,
+	"allies_follow": true,
+	"allies": ["story.who.hana", "story.who.rashid"],
+	"briefing": ["story.m10.brief1", "story.m10.brief2", "story.m10.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m10.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m10.l1", "after": 1},
+				{"who": "story.who.hana", "say": "story.m10.l2", "after": 8}]},
+		{"kind": "rescue", "at": "landmark", "radius": 6, "ally": 1, "count": 4, "guard_radius": 35, "objective": "story.m10.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m10.l3", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m10.l4", "after": 12}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 35, "escort": {"ally": 1, "lost": "story.m10.escort_lost"}, "objective": "story.m10.obj3",
+			"lines": [{"who": "story.who.jaber", "say": "story.m10.l5", "after": 0},
+				{"who": "story.who.salem", "say": "story.m10.l6", "after": 20}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "limit": 60, "lost": "story.m10.lost_time", "escort": {"ally": 1, "lost": "story.m10.escort_lost"}, "objective": "story.m10.obj4",
+			"lines": [{"who": "story.who.salem", "say": "story.m10.l7", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m10.l8", "after": 15}]}
+	]
+}
