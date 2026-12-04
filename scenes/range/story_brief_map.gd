@@ -37,7 +37,7 @@ func _process(_dt: float) -> void:
 func _build(places: Dictionary) -> void:
 	_built_for = places.duplicate()
 	var pts: Array[Vector2] = []
-	for k: String in ["start", "landmark", "extract", "landmark_approach"]:
+	for k: String in ["start", "landmark", "extract", "landmark_approach", "mid"]:
 		if places.has(k):
 			var p: Vector3 = places[k]
 			pts.append(Vector2(p.x, p.z))
@@ -46,6 +46,14 @@ func _build(places: Dictionary) -> void:
 	var r := Rect2(pts[0], Vector2.ZERO)
 	for p in pts:
 		r = r.expand(p)
+	# (A search's whole area is on the map.)
+	var sm: StoryMission = session.get("story_view")
+	if sm:
+		for st: Dictionary in sm.steps:
+			if String(st.get("kind", "")) == "search" and places.get(String(st.get("at", ""))) is Vector3:
+				var sc: Vector3 = places[String(st["at"])]
+				var sr := float(st.get("radius", 40.0))
+				r = r.expand(Vector2(sc.x - sr, sc.z - sr)).expand(Vector2(sc.x + sr, sc.z + sr))
 	r = r.grow(MARGIN)
 	# Square, about its middle.
 	var side := maxf(r.size.x, r.size.y)
@@ -89,6 +97,13 @@ func _draw() -> void:
 			out.append(_to_screen(p))
 		draw_colored_polygon(out, HOUSE)
 	var places: Dictionary = _built_for
+	# A search's area: a ring round where it is made (the points are picked when it begins).
+	var m: StoryMission = session.get("story_view") if session else null
+	if m:
+		for st: Dictionary in m.steps:
+			if String(st.get("kind", "")) == "search" and places.get(String(st.get("at", ""))) is Vector3:
+				var c := _to_screen(Vector2((places[String(st["at"])] as Vector3).x, (places[String(st["at"])] as Vector3).z))
+				draw_arc(c, float(st.get("radius", 40.0)) * k, 0.0, TAU, 48, Color(GOAL, 0.7), 1.5)
 	_mark(places.get("start"), START, 6.0, false)
 	_mark(places.get("extract"), OUT, 6.0, false)
 	_mark(places.get("landmark"), GOAL, 9.0, true)

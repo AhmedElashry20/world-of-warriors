@@ -13193,3 +13193,21 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   the wading player has no splash VFX or wet-footprint; bots plan routes without regard for the surface (they only slow down).
 - Manual: none (PROTOCOL 25). Listen to grass and wading steps on the Mac.
 - Next: re-import cities with `fetch_city.py` + `import_city.py` from a networked machine to get real `grounds`; real grass and splash-step recordings.
+
+
+## 2026-12-04 21:20 - Round 3 F: a dedicated server's idle frames held to its tick (cloud; branch cloud/stages-2026-12-04)
+
+- Completed:
+  - `Range.server_frame_cap(tick, ratio, cli)`; `Range._ready` sets `Engine.max_fps` from it only when `is_server_only()`, after the mode is known (set earlier, it was never reached; set in `_initialize` of a script the engine resets it). `BalanceConfig.server_frame_cap_ratio` (default 1.0, 0 = off), `--wow-server-fps=N` (0 = off), added to `RELEASED_CLI`. `perf_off "tick30"` is respected because the cap is read from `Engine.physics_ticks_per_second` after it is set.
+  - Work in `_process` on a server-only instance (read, not moved): Range `_process_timed` (rockets, `_show_plane`, small), NetPlayer `_process` (health sounds only), Townsfolk (interpolated between ticks by the frame's time, delta based), `GameState._process` (calendar and wind by delta, autosave timer), Vehicle. All use `delta`, so a lower frame rate changes nothing but smoothness nobody sees. All gameplay stays in `_physics_process`. Godot polls the sockets once per idle frame, and `_take_input` only queues; the tick consumes the queue: the cap therefore changes only when a packet is queued, by at most one frame (one tick at the cap).
+  - `tools/cost_probe.gd` now prints CPU a second (utime + stime from /proc/self/stat, read with `get_line` because the file reports length 0).
+- Files: scenes/range/range.gd, core/balance_config.gd, data/export/balance.json, autoload/game_state.gd, tools/cost_probe.gd, tests/run_net_tests.gd, tests/unit/test_server_frame_cap.gd (new).
+- Measured (cloud, headless, 2 CPUs, `--wow-cost-probe`, 10 s window; before = `--wow-server-fps=0`):
+  - Riyadh TDM, 16 bots: before 145.0 process fps, CPU 116.0 / 117.9 / 114.9 ms a second; after 60.0 fps, 107.8 / 104.0 ms. The range's own tick 1.24-1.39 ms either way. Saving about 10 ms of CPU a second (the audit's 45 ms was an estimate; a frame costs less than 0.53 ms here).
+  - Baghdad op, 100 players: before 144.8 fps, CPU 524 ms (one run); after 60.0 fps, 515 ms (one run): inside the noise; the tick (7.7-7.9 ms) dominates. Single runs each.
+  - Input to server step (net suite, one process, A's frame made in physics step P and run by the server's step; 4 s each, about 240 frames): uncapped (145 process fps) mean 1.00 ticks, worst 1; capped (60 fps) mean 1.00, worst 1.
+- Tests (exact): unit `528 tests, 0 failed assertions` (new: cap follows the tick rate, off switches, default on); net `146 checks, 0 failed` (new: cap applied on the server, a host and a client leave max_fps alone, delay checks <= +1 tick); match `45 checks, 0 failed`; bot `54 checks, 0 failed`; op `61 checks, 0 failed`; movement `94 checks, 0 failed`. The other suites were not re-run (narrowed schedule).
+- Defects / caveats: the net suite runs all sides in one process, so the delay check is localhost with an in-process "network", not a real line; the cap is process-wide so the host/client check uses a sentinel value; 100-player gain not distinguishable from noise.
+- PROTOCOL stays 25. Manual: none (servers can pass `--wow-server-fps=0` to turn it off).
+- Next: split the 100-player physics step (the engine's share is about as large as the range's tick).
+

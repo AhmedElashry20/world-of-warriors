@@ -306,7 +306,8 @@ func _story_choice() -> String:
 
 func _story_title() -> String:
 	var sm := StoryMission.load_mission(_story_choice())
-	return tr(sm.title_key) if sm else ""
+	# (The chapter first: "Chapter 2 · Night in Al-Rusafa".)
+	return "%s · %s" % [tr("story.chapter_short.%d" % sm.chapter), tr(sm.title_key)] if sm else ""
 
 
 func _map_name(map: String) -> String:
@@ -337,7 +338,8 @@ func _refresh() -> void:
 		if Settings.lobby_mode == "story":
 			var sm := StoryMission.load_mission(_story_choice())
 			card_map = sm.map_name if sm else card_map
-		var card := String(OwnerArt.MISSION.get(card_map, "")) if Settings.lobby_mode == "story" else String(OwnerArt.MAP.get(card_map, ""))
+		# (A mission's city has its own picture, else the map's card, else the story's.)
+		var card := String(OwnerArt.MISSION.get(card_map, OwnerArt.MAP.get(card_map, OwnerArt.MODE["story"]))) if Settings.lobby_mode == "story" else String(OwnerArt.MAP.get(card_map, ""))
 		if Settings.lobby_mode == "training":
 			card = OwnerArt.MODE["training"]
 		_map_card.texture = load(card) if card != "" and ResourceLoader.exists(card) else null

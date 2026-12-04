@@ -1,0 +1,23 @@
+{
+	"id": "m7_algiers_rain",
+	"title": "story.m7.title",
+	"map": "algiers",
+	"chapter": 2,
+	"time": "rain", "xp": 330,
+	"allies_follow": true,
+	"allies": ["story.who.hana", "story.who.munir"],
+	"briefing": ["story.m7.brief1", "story.m7.brief2", "story.m7.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m7.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m7.l1", "after": 1},
+				{"who": "story.who.hana", "say": "story.m7.l2", "after": 8}]},
+		{"kind": "rescue", "at": "landmark", "radius": 6, "ally": 1, "count": 5, "guard_radius": 35, "objective": "story.m7.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m7.l3", "after": 0},
+				{"who": "story.who.munir", "say": "story.m7.l4", "after": 12}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 30, "escort": {"ally": 1, "lost": "story.m7.escort_lost"}, "objective": "story.m7.obj3",
+			"lines": [{"who": "story.who.munir", "say": "story.m7.l5", "after": 0},
+				{"who": "story.who.salem", "say": "story.m7.l6", "after": 18}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "escort": {"ally": 1, "lost": "story.m7.escort_lost"}, "objective": "story.m7.obj4",
+			"lines": [{"who": "story.who.salem", "say": "story.m7.l7", "after": 0}]}
+	]
+}

@@ -45,6 +45,11 @@ var _fallen := {}
 ## Friends that fell in the step in play (the step's escort ally falling loses the mission).
 var _friends_down := {}
 var _wave_left := 0.0
+## The points of the search in play (a "search" step): the server picks them when the step begins,
+## clients are sent them (Range._rpc_story_points) to mark. Empty in other steps.
+var search_points := PackedVector3Array()
+## Mercenaries roam the search in play (they withdraw when it is done).
+var _search_guards := false
 var _next_bot := -1
 ## The reward went out (once per run; the id makes a repeat harmless anyway).
 var _paid := false
@@ -109,6 +114,18 @@ func _find_places() -> void:
 		var way: Array = (map as CityMap).route(places["start"], lm)
 		approach = _back_along(way, lm, APPROACH_SHORT)
 	places["landmark_approach"] = approach
+	# Halfway along the walk from the start to the landmark (where a search can begin in the open,
+	# before the place itself).
+	places["mid"] = approach
+	if map is CityMap:
+		var way2: Array = (map as CityMap).route(places["start"], lm)
+		var pts2: Array = [places["start"]]
+		pts2.append_array(way2)
+		pts2.append(lm)
+		var total := 0.0
+		for i in range(1, pts2.size()):
+			total += (pts2[i] as Vector3).distance_to(pts2[i - 1] as Vector3)
+		places["mid"] = _back_along(way2, lm, total * 0.5)
 
 
 ## The street point nearest `dist` m from `from`; `west` < 0 prefers the most westerly of those
@@ -185,7 +202,11 @@ func begin(level := 1, char_id := "", cp: Dictionary = {}) -> void:
 	if resume and mission.allies_follow:
 		meet = checkpoint
 	for i in FRIENDS:
-		var id := _new_bot(0, meet + Vector3(1.5 * i - 0.75, 0, 1.0))
+		var at_i := meet + Vector3(1.5 * i - 0.75, 0, 1.0)
+		# A captive waits where it is held, not where the player meets the others.
+		if i == mission.captive():
+			at_i = place(_rescue_place())
+		var id := _new_bot(0, at_i)
 		friends.append(id)
 	_enter_step()
 	if resume:
@@ -225,9 +246,24 @@ func _send_checkpoint(cp: Dictionary) -> void:
 		session._rpc_story_checkpoint.rpc_id(me.peer_id, mission.id, cp)
 
 
+## The place name of the rescue step (where the captive is held): the first one from the step in play.
+func _rescue_place() -> String:
+	for j in range(mission.index, mission.steps.size()):
+		if String(mission.steps[j].get("kind", "")) == "rescue":
+			return String(mission.steps[j].get("at", "landmark"))
+	return "landmark"
+
+
 func _enter_step() -> void:
 	_friends_down.clear()
 	var s := mission.step()
+	# A search that ended: the guards that roamed it withdraw.
+	if _search_guards:
+		_search_guards = false
+		for id in enemies.duplicate():
+			session._remove_bot(id)
+		enemies.clear()
+	search_points = PackedVector3Array()
 	# Back after a fall: at the start for the first step, else at the place the last step led to
 	# (where the player stood when it ended; their own spot left them 80 m from the gate to hold).
 	# (The place itself: the nearest street point to Masmak's courtyard is 48 m off it.)
@@ -239,7 +275,17 @@ func _enter_step() -> void:
 				enemies.append(_new_bot(1, p))
 		"hold":
 			_wave_left = 3.0
+		"search":
+			search_points = _search_points(place(String(s["at"])), float(s.get("radius", 60.0)), int(s.get("count", 1)))
+			for p in _spots_around(place(String(s["at"])), float(s.get("radius", 60.0)) * 0.5, float(s.get("radius", 60.0)), int(s.get("guards", 0))):
+				enemies.append(_new_bot(1, p))
+				_search_guards = true
+		"rescue":
+			var gr := float(s.get("guard_radius", 30.0))
+			for p in _spots_around(place(String(s["at"])), 12.0, gr * 0.8, int(s.get("count", 0))):
+				enemies.append(_new_bot(1, p))
 	_send()
+	_send_points()
 
 
 ## Server tick: the mission's clock and rules, waves, the fallen taken away.
@@ -258,6 +304,9 @@ func tick(dt: float) -> void:
 	# it); in a square to clear, one that wandered off past FLED_BEYOND of the radius has fled.
 	var alive := 0
 	var r_step := mission.radius()
+	# (A rescue's guards are counted round the captive, a wider ring than its join distance.)
+	if String(mission.step()["kind"]) == "rescue":
+		r_step = float(mission.step().get("guard_radius", 30.0))
 	for id in enemies.duplicate():
 		var p: NetPlayer = session.players.get(id)
 		if p == null or not p.alive:
@@ -283,6 +332,14 @@ func tick(dt: float) -> void:
 			enemies.erase(e.peer_id)
 			session._remove_bot(e.peer_id)
 		alive = 0
+	# A search: a point reached is collected (at once to the clients).
+	if String(mission.step()["kind"]) == "search" and me != null and me.alive:
+		var got := false
+		for i in search_points.size():
+			if Vector2(me.global_position.x - search_points[i].x, me.global_position.z - search_points[i].z).length() <= StoryMission.SEARCH_REACH and mission.mark_found(i):
+				got = true
+		if got:
+			_send()
 	var ally := mission.escort_ally()
 	var escort_down := ally >= 0 and ally < friends.size() and _friends_down.has(friends[ally])
 	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false), escort_down)
@@ -295,7 +352,7 @@ func tick(dt: float) -> void:
 			_send_checkpoint({})
 			# What was planted goes up as the car pulls away.
 			for st: Dictionary in mission.steps:
-				if String(st["kind"]) == "plant":
+				if String(st["kind"]) == "plant" and bool(st.get("blast", true)):
 					var blast := place(String(st["at"]))
 					session._rpc_explode.rpc(-1, blast)
 					session._explode_fx(-1, blast)
@@ -304,6 +361,8 @@ func tick(dt: float) -> void:
 			_issue_checkpoint()
 	elif Engine.get_physics_frames() % 15 == 0:
 		_send()
+		if Engine.get_physics_frames() % 150 == 0:
+			_send_points()
 	for id: int in _fallen.keys():
 		_fallen[id] = float(_fallen[id]) - dt
 		if float(_fallen[id]) <= 0.0:
@@ -340,6 +399,14 @@ func on_friend_down(id: int) -> void:
 		_friends_down[id] = true
 
 
+## A captive not yet reached cannot be hurt (its guards would shoot it before the player came).
+func is_shielded(id: int) -> bool:
+	if mission == null or mission.state != StoryMission.State.PLAYING:
+		return false
+	var i := friends.find(id)
+	return i >= 0 and i == mission.captive()
+
+
 func is_enemy(id: int) -> bool:
 	return id in enemies
 
@@ -349,7 +416,14 @@ func is_enemy(id: int) -> bool:
 func steer(id: int, brain: BotBrain) -> PackedVector3Array:
 	var goal := place(String(mission.step().get("at", "landmark"))) if id in enemies else place("landmark")
 	# Companions who come along: with the player, a few metres off, until there is a place to hold.
-	if id in friends and mission.allies_follow and _hero() and String(mission.step().get("kind", "")) in ["goto", "clear", "extract"]:
+	# A captive stays where it is held until it is reached.
+	if id in friends and friends.find(id) == mission.captive():
+		goal = place(_rescue_place())
+		brain.objective = goal
+		brain.objective_radius = 2.0
+		brain.hurry = false
+		return PackedVector3Array([goal])
+	if id in friends and mission.allies_follow and _hero() and String(mission.step().get("kind", "")) in ["goto", "clear", "extract", "search", "rescue"]:
 		var me := _hero().global_position
 		var side := Vector3(1.6 if friends.find(id) == 0 else -1.6, 0.0, 1.8)
 		goal = me + Basis(Vector3.UP, _hero().yaw) * side
@@ -398,10 +472,52 @@ func _send() -> void:
 			if d < best:
 				best = d
 				target = e.global_position
+	# A search: the nearest point not yet collected.
+	if String(mission.step().get("kind", "")) == "search" and _hero() and mission.state == StoryMission.State.PLAYING:
+		var near := INF
+		for i in search_points.size():
+			if mission.found & (1 << i) == 0 and search_points[i].distance_to(_hero().global_position) < near:
+				near = search_points[i].distance_to(_hero().global_position)
+				target = search_points[i]
 	session._rpc_story.rpc(mission.id, mission.to_array(), target)
 	# The places once in a while (they never change): the briefing's map draws them.
 	if mission.state == StoryMission.State.BRIEFING or Engine.get_physics_frames() % 300 == 0:
 		session._rpc_story_places.rpc(places)
+
+
+## The search's points to the clients (they never change within a step).
+func _send_points() -> void:
+	session._rpc_story_points.rpc(search_points)
+
+
+## `n` street points spread round `at` between 0.35 and 1.0 of `radius` m off, at least
+## SEARCH_APART m from each other where the streets allow: the same on every run of a map (the
+## points of a search). Always `n` of them (a ring when the map has too few street points).
+const SEARCH_APART := 14.0
+func _search_points(at: Vector3, radius: float, n: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var spots := _spots_around(at, radius * 0.35, radius, n * 3)
+	# Round the circle first (the spots are sorted by angle), then any that fit.
+	var order: Array[int] = []
+	for i in n:
+		order.append((i * spots.size()) / n)
+	for k in spots.size():
+		order.append(k)
+	for gap: float in [SEARCH_APART, 1.0]:
+		for k in order:
+			if out.size() >= n:
+				break
+			var ok := true
+			for q in out:
+				if q.distance_to(spots[k]) < gap:
+					ok = false
+			if ok:
+				out.append(spots[k])
+	var i := 0
+	while out.size() < n:
+		out.append(at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * radius * 0.6)
+		i += 1
+	return out
 
 
 func _new_bot(team: int, at: Vector3) -> int:

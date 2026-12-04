@@ -12,13 +12,24 @@ extends RefCounted
 ##   "plant"   at `at` (within `radius` m), hold USE for `seconds` (charges, a device); what is done
 ##             stays done if let go
 ##   "extract" reach `at` to end the mission (won)
+##   "search"  (Chapter 2) `count` points (the server picks them from the map's street points, spread
+##             round `at` within `radius` m); reach each, in any order, to collect what is there
+##             (SEARCH_REACH m). The HUD counts n/count and marks the nearest left.
+##   "rescue"  (Chapter 2) the ally `ally` (an index in allies) is a captive at `at`, held by `count`
+##             guards within `guard_radius` m of it; with them down, reach the captive (within
+##             `radius` m): they join and follow from then on. Until then the captive cannot be hurt.
+## A "plant" step may carry `"blast": false` (a tracking beacon, not a charge): nothing goes up when
+## the mission is won.
 ## A step may carry `"escort": {"ally": <index in allies>, "lost": <text key>}`: if that ally falls
 ## while the step is in play, the mission is lost (the text says why).
 ## Each step may carry `lines`: [{"who": key, "say": key, "after": seconds}], radio lines shown in
 ## order once the step starts.
 
 const DATA := "res://data/story/%s.json"
-const KINDS := ["goto", "clear", "hold", "plant", "extract"]
+const KINDS := ["goto", "clear", "hold", "plant", "extract", "search", "rescue"]
+## How near (m) the player must come to collect a point of a "search".
+const SEARCH_REACH := 3.5
+const SEARCH_MAX := 12
 enum State { BRIEFING, PLAYING, WON, FAILED }
 
 var id := ""
@@ -32,6 +43,8 @@ var allies: PackedStringArray = []
 ## True when the allies come with the player (Hana, Yasser: they meet the player and go with them);
 ## false, they hold the place (Rashid's section, pinned at Masmak's gate).
 var allies_follow := false
+## The chapter of the story it belongs to (1: Riyadh to Damascus, 2: the money).
+var chapter := 1
 ## Experience for finishing it the first time (paid once, under reward_txn).
 var xp := 0
 var steps: Array[Dictionary] = []
@@ -47,6 +60,9 @@ var said := 0
 const OVERRUN_ENEMIES := 3
 const OVERRUN_TIME := 12.0
 var overrun := 0.0
+## A "search": which of its points were collected (bit i = point i). It lives with the step: a
+## step begun again (a resumed checkpoint) starts it over.
+var found := 0
 ## Why a lost mission was lost: a text key ("" for being overrun, or not lost).
 var fail_key := ""
 
@@ -89,14 +105,30 @@ static func next_after(mission_id: String) -> String:
 
 ## What the end screen's first button does: {"play": mission id ("" for none), "key": its label key
 ## ("" for none), "head": the heading key}. Lost: try this one again. Won: the next mission, or, after
-## the last, nothing to play (the campaign is complete; the second button goes back to the menu).
+## the last, nothing to play (the campaign is complete; the second button goes back to the menu). The
+## last of a chapter says so in the heading (story.chapter_done.<n>) and still offers the next.
 static func end_plan(mission_id: String, lost: bool, why := "") -> Dictionary:
 	if lost:
 		return {"play": mission_id, "key": "story.retry", "head": why if not why.is_empty() else "story.failed_overrun"}
 	var next := next_after(mission_id)
 	if next.is_empty():
 		return {"play": "", "key": "", "head": "story.campaign_complete"}
+	# The last mission of a chapter: its end is told (the next one is the next chapter's first).
+	var here := chapter_of(mission_id)
+	if chapter_of(next) != here:
+		return {"play": next, "key": "story.next", "head": "story.chapter_done.%d" % here}
 	return {"play": next, "key": "story.next", "head": "story.won"}
+
+
+## The chapter a mission is in (1 for one with no `chapter`, or unknown).
+static func chapter_of(mission_id: String) -> int:
+	var m := load_mission(mission_id)
+	return m.chapter if m else 1
+
+
+## The chapter's name key ("story.chapter_name.2"): the briefing's eyebrow and the lobby's prefix.
+static func chapter_key(chapter_no: int) -> String:
+	return "story.chapter_name.%d" % chapter_no
 
 
 static func load_mission(mission_id: String) -> StoryMission:
@@ -121,6 +153,7 @@ static func from_dict(d: Dictionary) -> StoryMission:
 		m.allies.append(String(a))
 	m.allies_follow = bool(d.get("allies_follow", false))
 	m.xp = maxi(int(d.get("xp", 0)), 0)
+	m.chapter = maxi(int(d.get("chapter", 1)), 1)
 	for s: Variant in d.get("steps", []):
 		if s is Dictionary and String((s as Dictionary).get("kind", "")) in KINDS:
 			m.steps.append(s)
@@ -146,6 +179,14 @@ func problems() -> PackedStringArray:
 			out.append("step %d: %s needs seconds" % [i, s["kind"]])
 		if String(s["kind"]) == "clear" and int(s.get("count", 0)) <= 0:
 			out.append("step %d: clear needs a count" % i)
+		if String(s["kind"]) == "search":
+			var n := int(s.get("count", 0))
+			if n < 1 or n > SEARCH_MAX or float(s.get("radius", 0.0)) < 15.0:
+				out.append("step %d: search needs a count of 1-%d and a radius of 15 m or more" % [i, SEARCH_MAX])
+		if String(s["kind"]) == "rescue":
+			var a := int(s.get("ally", -1))
+			if a < 0 or a >= allies.size() or int(s.get("count", -1)) < 0 or float(s.get("guard_radius", 0.0)) < 10.0:
+				out.append("step %d: rescue needs an ally of the mission, a guard count and a guard_radius of 10 m or more" % [i])
 		var esc: Variant = s.get("escort")
 		if esc != null and not (esc is Dictionary and int((esc as Dictionary).get("ally", -1)) >= 0 and int((esc as Dictionary).get("ally", -1)) < allies.size() and not String((esc as Dictionary).get("lost", "")).is_empty()):
 			out.append("step %d: escort needs an ally of the mission and a lost text" % i)
@@ -237,6 +278,10 @@ func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down
 			finished = held >= float(step()["seconds"])
 		"extract":
 			finished = inside
+		"search":
+			finished = found_count() >= int(step().get("count", 1))
+		"rescue":
+			finished = inside and enemies_near == 0 and step_time > 0.5
 	if finished:
 		out["done"] = true
 		if index + 1 >= steps.size():
@@ -252,6 +297,41 @@ func _enter(i: int) -> void:
 	overrun = 0.0
 	step_time = 0.0
 	said = 0
+	found = 0
+
+
+## Points collected so far in a "search" step.
+func found_count() -> int:
+	var n := 0
+	for i in SEARCH_MAX:
+		if found & (1 << i) != 0:
+			n += 1
+	return n
+
+
+## Point `i` of the search in play collected (true the first time; false when it was already, or
+## there is no such point).
+func mark_found(i: int) -> bool:
+	if state != State.PLAYING or String(step().get("kind", "")) != "search" or i < 0 or i >= int(step().get("count", 0)) or i >= SEARCH_MAX:
+		return false
+	if found & (1 << i) != 0:
+		return false
+	found |= 1 << i
+	return true
+
+
+## The ally of the step in play kept captive (index in `allies`), or -1: until the rescue step is
+## done the captive is held by its guards and cannot be hurt.
+func captive() -> int:
+	return captive_at(index)
+
+
+## The captive ally at step `i` (a rescue step at or after it), or -1.
+func captive_at(i: int) -> int:
+	for j in range(maxi(i, 0), steps.size()):
+		if String(steps[j].get("kind", "")) == "rescue":
+			return int(steps[j].get("ally", -1))
+	return -1
 
 
 ## Seconds left to hold (a "hold" or "plant" step), else 0.
@@ -259,9 +339,10 @@ func hold_left() -> float:
 	return maxf(float(step().get("seconds", 0.0)) - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
 
 
-## [state, step index, seconds held, seconds overrun, why lost]: what clients need to show it.
+## [state, step index, seconds held, seconds overrun, why lost, search points found (bits)]: what
+## clients need to show it.
 func to_array() -> Array:
-	return [state, index, held, overrun, fail_key]
+	return [state, index, held, overrun, fail_key, found]
 
 
 func set_from_array(a: Array) -> void:
@@ -273,3 +354,4 @@ func set_from_array(a: Array) -> void:
 	held = float(a[2])
 	overrun = float(a[3]) if a.size() > 3 else 0.0
 	fail_key = String(a[4]) if a.size() > 4 and a[4] is String and (a[4] as String).length() <= 80 else ""
+	found = clampi(int(a[5]), 0, (1 << SEARCH_MAX) - 1) if a.size() > 5 and (a[5] is int or a[5] is float) else 0

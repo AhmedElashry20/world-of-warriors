@@ -14,6 +14,8 @@ var session: Node
 
 var _brief: PanelContainer
 var _brief_title: Label
+## "Chapter 2 · Follow the Money" over the title (the mission's chapter).
+var _eyebrow: Label
 var _brief_text: Label
 ## Start (from the beginning) and, when the character holds a checkpoint for this mission, Resume.
 var _start_btn: Button
@@ -103,9 +105,9 @@ func _ready() -> void:
 	var m := UIKit.margin(26, 22)
 	m.add_child(box)
 	_brief.add_child(m)
-	var eyebrow := UIKit.label("story.chapter")
-	eyebrow.add_theme_color_override("font_color", SPEAKER)
-	box.add_child(eyebrow)
+	_eyebrow = UIKit.label("story.chapter")
+	_eyebrow.add_theme_color_override("font_color", SPEAKER)
+	box.add_child(_eyebrow)
 	_brief_title = UIKit.label("", &"", false)
 	_brief_title.add_theme_font_size_override("font_size", 34)
 	box.add_child(_brief_title)
@@ -247,6 +249,7 @@ func _process(dt: float) -> void:
 		touch.visible = not hide_touch
 	if _brief.visible:
 		_brief_title.text = tr(m.title_key)
+		_eyebrow.text = tr(StoryMission.chapter_key(m.chapter))
 		var lines := PackedStringArray()
 		for b in m.briefing:
 			lines.append(tr(b))
@@ -265,6 +268,8 @@ func _process(dt: float) -> void:
 		var text := tr(String(m.step().get("objective", "")))
 		if String(m.step().get("kind", "")) == "plant" and m.held > 0.0:
 			text += "   " + tr("story.planting") % ceili(m.hold_left())
+		if String(m.step().get("kind", "")) == "search":
+			text += "   " + tr("story.search_count") % [m.found_count(), int(m.step().get("count", 0))]
 		if String(m.step().get("kind", "")) == "hold":
 			text += "   " + tr("story.hold_left") % ceili(m.hold_left())
 			# Being overrun: back to it, with the seconds left before it falls.
@@ -338,6 +343,7 @@ func _play(id: String) -> void:
 ## or behind.
 func _draw_marker() -> void:
 	_draw_allies()
+	_draw_search_points()
 	_draw_place()
 
 
@@ -363,6 +369,32 @@ func _draw_allies() -> void:
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18).x
 		_marker.draw_string_outline(font, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.85))
 		_marker.draw_string(font, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ALLY)
+
+
+## The points of a search not yet collected (a small diamond over each in front of the camera,
+## with its distance); the nearest is the big marker `_draw_place` draws.
+func _draw_search_points() -> void:
+	var m: StoryMission = session.get("story_view")
+	var p: NetPlayer = session.get("local_player")
+	var pts: PackedVector3Array = session.get("story_points")
+	if m == null or p == null or p.camera == null or m.state != StoryMission.State.PLAYING or String(m.step().get("kind", "")) != "search":
+		return
+	var font := get_theme_default_font()
+	for i in pts.size():
+		if m.found & (1 << i) != 0:
+			continue
+		var at := pts[i] + Vector3(0, 1.6, 0)
+		if p.camera.is_position_behind(at):
+			continue
+		var sp := p.camera.unproject_position(at)
+		if sp.x < 20.0 or sp.y < 20.0 or sp.x > _marker.size.x - 20.0 or sp.y > _marker.size.y - 20.0:
+			continue
+		var r := 6.0
+		_marker.draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -r), sp + Vector2(r, 0), sp + Vector2(0, r), sp + Vector2(-r, 0)]), Color(MARKER, 0.9))
+		var txt := "%d m" % roundi(p.global_position.distance_to(pts[i]))
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, 14).x
+		_marker.draw_string_outline(font, sp + Vector2(-w * 0.5, r + 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
+		_marker.draw_string(font, sp + Vector2(-w * 0.5, r + 14), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MARKER)
 
 
 func _draw_place() -> void:

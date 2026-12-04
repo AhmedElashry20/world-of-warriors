@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 25
+const PROTOCOL := 26
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -343,6 +343,9 @@ var story_target := Vector3.INF
 var story_places := {}
 ## Clients, a story match: the friendly soldiers' ids, in the order of the mission's allies.
 var story_friends: Array = []
+## Clients, a story match: the points of the search in play (empty otherwise); which are collected
+## is in story_view.found.
+var story_points := PackedVector3Array()
 signal story_line(who: String, say: String)
 ## Bots stand still and hold their fire (for tests that need a quiet match).
 var bots_passive := false
@@ -2977,6 +2980,9 @@ func crosshair_on_enemy() -> bool:
 ## id, "grenade" or "mortar" ("" for none). Returns whether it killed; a kill scores in a team
 ## match and goes to the kill feed.
 func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, head: bool, with := "", legs := false, arm := false) -> bool:
+	# A story's captive, not yet reached, cannot be hurt.
+	if story and story.is_shielded(v.peer_id):
+		return false
 	# Whoever hurts a caravan's guard is its enemy.
 	if caravan and attacker and _caravan_guards.has(v.peer_id) and not _caravan_guards.has(attacker_id):
 		_caravan_hostile[attacker_id] = true
@@ -5308,6 +5314,11 @@ func _rpc_story(id: String, state: Array, target: Vector3) -> void:
 @rpc("authority", "call_local", "reliable")
 func _rpc_story_friends(ids: Array) -> void:
 	story_friends = ids
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_story_points(points: PackedVector3Array) -> void:
+	story_points = points if points.size() <= StoryMission.SEARCH_MAX else PackedVector3Array()
 
 
 @rpc("authority", "call_local", "reliable")

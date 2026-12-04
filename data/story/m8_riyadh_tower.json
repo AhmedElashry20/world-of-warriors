@@ -1,0 +1,30 @@
+{
+	"id": "m8_riyadh_tower",
+	"title": "story.m8.title",
+	"map": "riyadh_olaya",
+	"chapter": 2,
+	"time": "night_rain", "xp": 400,
+	"allies_follow": true,
+	"allies": ["story.who.hana", "story.who.rashid"],
+	"briefing": ["story.m8.brief1", "story.m8.brief2", "story.m8.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m8.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m8.l1", "after": 1},
+				{"who": "story.who.rashid", "say": "story.m8.l2", "after": 8}]},
+		{"kind": "search", "at": "landmark", "radius": 70, "count": 4, "guards": 3, "objective": "story.m8.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m8.l3", "after": 0},
+				{"who": "story.who.salem", "say": "story.m8.l4", "after": 25},
+				{"who": "story.who.munir", "say": "story.m8.l5", "after": 45}]},
+		{"kind": "clear", "at": "landmark", "radius": 40, "count": 6, "objective": "story.m8.obj3",
+			"lines": [{"who": "story.who.rashid", "say": "story.m8.l6", "after": 0},
+				{"who": "story.who.hana", "say": "story.m8.l7", "after": 7}]},
+		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 8, "objective": "story.m8.obj4",
+			"lines": [{"who": "story.who.hana", "say": "story.m8.l8", "after": 0}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 50, "escort": {"ally": 0, "lost": "story.m2.escort_lost"}, "objective": "story.m8.obj5",
+			"lines": [{"who": "story.who.hana", "say": "story.m8.l9", "after": 0},
+				{"who": "story.who.salem", "say": "story.m8.l10", "after": 25},
+				{"who": "story.who.rashid", "say": "story.m8.l11", "after": 42}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m8.obj6",
+			"lines": [{"who": "story.who.salem", "say": "story.m8.l12", "after": 0}]}
+	]
+}

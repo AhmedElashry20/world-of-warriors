@@ -1,4 +1,6 @@
 extends TestCase
+const ALL := ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk", "m5_baghdad_night", "m6_tripoli_morning", "m7_algiers_rain", "m8_riyadh_tower"]
+
 ## Story missions: the first mission's file is sound and every text in it is translated; a run goes
 ## through its steps in order (reach, clear, hold, extract) with the radio lines at their times; a
 ## hold pauses while the player is away; it goes to clients and back unchanged.
@@ -51,7 +53,7 @@ func _translated(m: StoryMission) -> void:
 ## The order: Riyadh at sunset, then Cairo at dawn; each is sound; the next one is the first not
 ## done, the last once all are.
 func test_order_and_next() -> void:
-	check_eq(StoryMission.order(), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"], "four missions, in order: Riyadh, Cairo, Jeddah, Damascus")
+	check_eq(StoryMission.order(), ALL, "eight missions, in order: Riyadh, Cairo, Jeddah, Damascus, then Baghdad, Tripoli, Algiers, Riyadh")
 	for id: String in StoryMission.order():
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
@@ -61,14 +63,16 @@ func test_order_and_next() -> void:
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset"])), "m2_cairo_dawn", "the first done: the second")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m3_jeddah_noon", "two done: the third")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m4_damascus_dusk", "three done: the fourth")
-	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), "m4_damascus_dusk", "all done: the last again")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), "m5_baghdad_night", "four done: the fifth (Chapter 2)")
+	check_eq(StoryMission.next_id(PackedStringArray(ALL)), "m8_riyadh_tower", "all done: the last again")
 
 
 ## Open to play: the first at the start; every one done and the next; all once all are done.
 func test_open_missions() -> void:
 	check_eq(StoryMission.open_ids(PackedStringArray()), ["m1_dirah_sunset"], "at the start: the first only")
 	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset"])), ["m1_dirah_sunset", "m2_cairo_dawn"], "the first done: it and the second")
-	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"], "all done: all")
+	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk", "m5_baghdad_night"], "Chapter 1 done: it and the first of Chapter 2")
+	check_eq(StoryMission.open_ids(PackedStringArray(ALL)), ALL, "all done: all")
 
 
 ## Companions: Hana and Yasser come along; Rashid's section holds Masmak's gate.
@@ -228,7 +232,8 @@ func test_enemies_sharpen_with_the_players_level() -> void:
 func test_end_screen_after_the_last_mission() -> void:
 	check_eq(StoryMission.next_after("m1_dirah_sunset"), "m2_cairo_dawn", "after the first: the second")
 	check_eq(StoryMission.next_after("m3_jeddah_noon"), "m4_damascus_dusk", "after the third: the fourth")
-	check_eq(StoryMission.next_after("m4_damascus_dusk"), "", "after the last: none")
+	check_eq(StoryMission.next_after("m4_damascus_dusk"), "m5_baghdad_night", "after the fourth: Chapter 2's first")
+	check_eq(StoryMission.next_after("m8_riyadh_tower"), "", "after the last: none")
 	check_eq(StoryMission.next_after("nonsense"), "", "an unknown id: none")
 	var last := StoryMission.order().back() as String
 	var won := StoryMission.end_plan(last, false)
@@ -244,7 +249,10 @@ func test_end_screen_after_the_last_mission() -> void:
 		var row := f.get_csv_line()
 		if row.size() >= 3:
 			table[row[0]] = [row[1], row[2]]
-	for k: String in ["story.campaign_complete", "story.resume", "story.start_over"]:
+	var m4end := StoryMission.end_plan("m4_damascus_dusk", false)
+	check(m4end["play"] == "m5_baghdad_night" and m4end["key"] == "story.next" and m4end["head"] == "story.chapter_done.1", "the fourth won: Chapter 1 is done, and the next mission is offered")
+	check_eq(StoryMission.end_plan("m6_tripoli_morning", false)["head"], "story.won", "inside a chapter: the plain heading")
+	for k: String in ["story.campaign_complete", "story.resume", "story.start_over", "story.chapter_done.1", "story.chapter_name.1", "story.chapter_name.2", "story.chapter_short.1", "story.chapter_short.2", "story.search_count", "story.card_time.rain", "story.card_time.night_rain"]:
 		check(table.has(k) and not String(table[k][0]).is_empty() and not String(table[k][1]).is_empty(), "%s: English and Arabic" % k)
 
 
@@ -339,3 +347,122 @@ func test_escort_ally_falling_loses_the_mission() -> void:
 			if st.has("escort"):
 				var k := String(st["escort"]["lost"])
 				check(table.has(k) and not String(table[k][0]).is_empty() and not String(table[k][1]).is_empty(), "%s: %s has English and Arabic" % [id, k])
+
+
+func _search_mission(count := 3) -> StoryMission:
+	return StoryMission.from_dict({"id": "s", "title": "t", "map": "riyadh", "xp": 10, "steps": [
+		{"kind": "search", "at": "landmark", "radius": 60, "count": count, "objective": "o"},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "o"}]})
+
+
+## The new "search" step: points collected in any order, once each; done with the last; the
+## client sees what was found; a step begun again starts over.
+func test_search_step() -> void:
+	var m := _search_mission()
+	check(m.problems().is_empty(), "a search step is sound data")
+	check("search" in StoryMission.KINDS and "rescue" in StoryMission.KINDS, "both new kinds are in KINDS")
+	check(not m.mark_found(0), "nothing is found before the mission begins")
+	m.begin()
+	check_eq(m.found_count(), 0, "none found at first")
+	check(not m.tick(1.0, 0.0, 0)["done"], "standing at the place does nothing: it is the points that count")
+	check(m.mark_found(2) and not m.mark_found(2), "a point is found once (any order)")
+	check(not m.mark_found(3) and not m.mark_found(-1), "a point the step does not have is refused")
+	check_eq(m.found_count(), 1, "one of three")
+	var seen := StoryMission.from_dict({"id": "s", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+	seen.set_from_array(m.to_array())
+	check(seen.found == m.found and seen.found_count() == 1, "the client is told what was found")
+	check(m.mark_found(0) and not m.tick(0.1, 0.0, 0)["done"], "two of three: not done")
+	check(m.mark_found(1), "the third")
+	check(m.tick(0.1, 99.0, 0)["done"] and m.index == 1, "all found: on, wherever the player stands")
+	check_eq(m.found, 0, "and the next step starts with none")
+	# A step entered again (a resumed checkpoint) starts over: progress is not in the signed token.
+	var again := _search_mission()
+	again.begin()
+	again.mark_found(0)
+	var restart := _search_mission()
+	restart.begin(0)
+	check_eq(restart.found, 0, "a mission resumed at a search step starts the search over")
+	var bad := StoryMission.from_dict({"id": "s", "title": "t", "map": "riyadh", "xp": 10, "steps": [
+		{"kind": "search", "at": "landmark", "radius": 60, "count": 0, "objective": "o"},
+		{"kind": "search", "at": "landmark", "radius": 5, "count": 3, "objective": "o"},
+		{"kind": "search", "at": "landmark", "radius": 60, "count": 99, "objective": "o"},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "o"}]})
+	check_eq(bad.problems().size(), 3, "a search with no count, a tiny radius or too many points is reported (%s)" % [bad.problems()])
+	var wild := StoryMission.new()
+	wild.set_from_array([1, 0, 0.0, 0.0, "", 1e12])
+	check(wild.found >= 0 and wild.found < (1 << StoryMission.SEARCH_MAX), "a wild found mask from the network is clamped")
+
+
+## The "rescue" step: the captive's guards down and the player at it; the captive is shielded
+## until then, and the mission knows who it is.
+func test_rescue_step() -> void:
+	var m := StoryMission.load_mission("m7_algiers_rain")
+	check(m != null and m.problems().is_empty(), "m7 loads, no problems")
+	check_eq(m.map_name, "algiers", "set in Algiers")
+	check_eq(m.captive(), 1, "from the start, Munir (ally 1) is the captive")
+	m.begin()
+	check(not m.tick(1.0, 50.0, 0)["done"], "far from the compound: not reached")
+	check(m.tick(1.0, 3.0, 0)["done"] and m.index == 1, "at the compound: on to the rescue")
+	check_eq(String(m.step()["kind"]), "rescue", "the rescue step")
+	check(not m.tick(1.0, 3.0, 2)["done"], "at him with two guards left: not freed")
+	check(not m.tick(1.0, 40.0, 0)["done"], "the guards down but the player far: not freed")
+	check_eq(m.captive(), 1, "still held")
+	check(m.tick(1.0, 3.0, 0)["done"] and m.index == 2, "guards down and at him: freed, on to holding")
+	check_eq(m.captive(), -1, "no longer a captive")
+	check_eq(m.escort_ally(), 1, "and now Munir is the one to keep alive")
+	m.tick(0.1, 0.0, 0, false, true)
+	check(m.state == StoryMission.State.FAILED and m.fail_key == "story.m7.escort_lost", "Munir falling loses the mission, with his reason")
+	var bad := StoryMission.load_mission("m7_algiers_rain")
+	bad.steps[1]["ally"] = 7
+	check(not bad.problems().is_empty(), "a rescue naming an ally the mission does not have is reported")
+	var r := StoryMission.load_mission("m7_algiers_rain")
+	r.begin(2)
+	check_eq(r.captive(), -1, "resumed after the rescue: Munir is with the player")
+
+
+## Chapter 2: four missions on maps the first chapter did not use, each in its own light, with
+## the reward rising, the last one the climax; all sound data with every text translated.
+func test_chapter_two() -> void:
+	var maps := {}
+	var times := {}
+	var last_xp := 250
+	for id: String in ALL.slice(4):
+		var m := StoryMission.load_mission(id)
+		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
+		check_eq(m.chapter, 2, "%s: Chapter 2" % id)
+		check(m.xp > last_xp, "%s: pays more than the one before (%d)" % [id, m.xp])
+		last_xp = m.xp
+		check(not maps.has(m.map_name), "%s: its own map (%s)" % [id, m.map_name])
+		maps[m.map_name] = true
+		check(m.time_name in TimeOfDay.NAMES and not times.has(m.time_name), "%s: its own light (%s)" % [id, m.time_name])
+		times[m.time_name] = true
+	for id: String in ALL.slice(0, 4):
+		check_eq(StoryMission.chapter_of(id), 1, "%s: Chapter 1" % id)
+		check(not maps.has(StoryMission.load_mission(id).map_name), "%s: Chapter 2 does not return to its map" % id)
+	var kinds := {}
+	for id: String in ALL.slice(4):
+		var ks := []
+		for st in StoryMission.load_mission(id).steps:
+			ks.append(st["kind"])
+		kinds[id] = ks
+	check_eq(kinds["m5_baghdad_night"], ["goto", "search", "clear", "extract"], "Baghdad: search the lanes, then the guards")
+	check_eq(kinds["m6_tripoli_morning"], ["goto", "search", "plant", "hold", "extract"], "Tripoli: find the crates, beacon, hold")
+	check_eq(kinds["m7_algiers_rain"], ["goto", "rescue", "hold", "extract"], "Algiers: free Munir, keep him alive")
+	check_eq(kinds["m8_riyadh_tower"], ["goto", "search", "clear", "plant", "hold", "extract"], "Riyadh: the climax uses everything")
+	var beacon := StoryMission.load_mission("m6_tripoli_morning").steps[2]
+	check(beacon["kind"] == "plant" and beacon["blast"] == false, "Tripoli's plant is a beacon: nothing goes up at the end")
+	check(StoryMission.load_mission("m8_riyadh_tower").steps[3].get("blast", true) == true, "Riyadh's charge does go up")
+	# Only one new voice: Munir.
+	var who := {}
+	for id: String in ALL.slice(4):
+		for st in StoryMission.load_mission(id).steps:
+			for l: Dictionary in st.get("lines", []):
+				who[String(l["who"])] = true
+		who.merge({}, true)
+	var known := ["story.who.salem", "story.who.rashid", "story.who.hana", "story.who.yasser", "story.who.munir"]
+	var extra := []
+	for w: String in who.keys():
+		if not w in known:
+			extra.append(w)
+	check_eq(extra, [], "Chapter 2's radio is Salem, Rashid, Hana, Yasser and the one new voice, Munir")
+	check(who.has("story.who.munir"), "Munir speaks")

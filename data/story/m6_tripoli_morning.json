@@ -1,0 +1,25 @@
+{
+	"id": "m6_tripoli_morning",
+	"title": "story.m6.title",
+	"map": "tripoli",
+	"chapter": 2,
+	"time": "morning", "xp": 300,
+	"allies_follow": true,
+	"allies": ["story.who.hana", "story.who.rashid"],
+	"briefing": ["story.m6.brief1", "story.m6.brief2", "story.m6.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m6.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m6.l1", "after": 1},
+				{"who": "story.who.hana", "say": "story.m6.l2", "after": 8}]},
+		{"kind": "search", "at": "mid", "radius": 55, "count": 3, "objective": "story.m6.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m6.l3", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m6.l4", "after": 25}]},
+		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 8, "blast": false, "objective": "story.m6.obj3",
+			"lines": [{"who": "story.who.hana", "say": "story.m6.l5", "after": 0}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 40, "escort": {"ally": 0, "lost": "story.m2.escort_lost"}, "objective": "story.m6.obj4",
+			"lines": [{"who": "story.who.hana", "say": "story.m6.l6", "after": 0},
+				{"who": "story.who.salem", "say": "story.m6.l7", "after": 22}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m6.obj5",
+			"lines": [{"who": "story.who.salem", "say": "story.m6.l8", "after": 0}]}
+	]
+}

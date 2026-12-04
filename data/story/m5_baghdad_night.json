@@ -1,0 +1,24 @@
+{
+	"id": "m5_baghdad_night",
+	"title": "story.m5.title",
+	"map": "baghdad",
+	"chapter": 2,
+	"time": "night", "xp": 280,
+	"allies_follow": true,
+	"allies": ["story.who.yasser", "story.who.rashid"],
+	"briefing": ["story.m5.brief1", "story.m5.brief2", "story.m5.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m5.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m5.l1", "after": 1},
+				{"who": "story.who.yasser", "say": "story.m5.l2", "after": 8}]},
+		{"kind": "search", "at": "landmark", "radius": 70, "count": 4, "guards": 3, "objective": "story.m5.obj2",
+			"lines": [{"who": "story.who.yasser", "say": "story.m5.l3", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m5.l4", "after": 25},
+				{"who": "story.who.yasser", "say": "story.m5.l5", "after": 55}]},
+		{"kind": "clear", "at": "landmark", "radius": 40, "count": 5, "objective": "story.m5.obj3",
+			"lines": [{"who": "story.who.rashid", "say": "story.m5.l6", "after": 0},
+				{"who": "story.who.yasser", "say": "story.m5.l7", "after": 7}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m5.obj4",
+			"lines": [{"who": "story.who.salem", "say": "story.m5.l8", "after": 0}]}
+	]
+}

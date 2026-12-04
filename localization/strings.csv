@@ -609,7 +609,7 @@ mode.team,Team against team,فريق ضد فريق
 mode.team_line,"Team match, Domination, and more",مباراة فرق، سيطرة، وغيرهم
 mode.war,War,الحرب
 mode.war_line,Armies occupy the city,جيوش بتحتل المدينة
-mode.story_line,"The missions: Riyadh, Cairo, Jeddah",المهمات: الرياض، القاهرة، جدة
+mode.story_line,"Two chapters, eight missions across the region",فصلين، تمان مهمات في المنطقة
 mode.soon,Soon,قريبًا
 item.bandages,Bandages,ضمادات
 hud.healing,Healing: %d s,بيتعالج: %d ث
@@ -848,3 +848,83 @@ story.resume,Resume: %s,كمّل من: %s
 story.start_over,Start over,ابدأ من الأول
 story.m2.escort_lost,Mission failed: Hana fell,المهمة فشلت: هنا وقعت
 story.m3.escort_lost,Mission failed: Yasser fell,المهمة فشلت: ياسر وقع
+story.chapter_short.1,Chapter 1,الفصل الأول
+story.chapter_short.2,Chapter 2,الفصل الثاني
+story.chapter_name.1,Chapter 1 · The Shipment,الفصل الأول · الشحنة
+story.chapter_name.2,Chapter 2 · Follow the Money,الفصل الثاني · ورا الفلوس
+story.chapter_done.1,Chapter 1 complete,الفصل الأول اكتمل
+story.search_count,Found %d of %d,لقيت %d من %d
+story.who.munir,Munir,منير
+story.card_time.rain,Rain,مطر
+story.card_time.night_rain,Rainy night,ليلة ممطرة
+story.m5.title,Night in Al-Rusafa,ليل في الرصافة
+story.m5.brief1,"Baghdad, the old quarter by the river. The papers from Jeddah lead here: the mercenaries are paid in cash, through couriers who never meet twice.",بغداد، الحي القديم على النهر. الأوراق اللي جت من جدة بتوصّل هنا: المرتزقة بيقبضوا كاش على إيد سعاة عمرهم ما قابلوا بعض مرتين.
+story.m5.brief2,"Yasser can read their ledgers. Four of the couriers' drops are hidden in the lanes round the old hall, and he needs every one.",ياسر بيعرف يقرا دفاترهم. فيه أربع نقط تسليم مستخبية في الحواري حوالين القاعة القديمة، وهو محتاجهم كلهم.
+story.m5.brief3,"Search the lanes in the dark and collect the four drops, deal with the guards who come for you, and get out.",فتّش الحواري في الضلمة وهات النقط الأربعة، وخلّص الحراس اللي هييجوا عليك، واطلع.
+story.m5.obj1,Reach the old hall,وصّل للقاعة القديمة
+story.m5.obj2,Search the lanes for the couriers' drops,فتّش الحواري على نقط السعاة
+story.m5.obj3,Clear the guards who found you,نضّف الحراس اللي لقوك
+story.m5.obj4,Get to the car,اركب العربية
+story.m5.l1,Night over the river. Keep your lamp off and your steps quiet.,ليل على النهر. طفّي النور وامشي بهدوء.
+story.m5.l2,"Four drops, four pouches. Each one has a seal, and I need to see them all.",أربع نقط، أربع شنط. كل واحدة ليها ختم، ولازم أشوفهم كلهم.
+story.m5.l3,"Check the corners, the doorways, the stalls shut for the night.",دوّر في الأركان وعند الأبواب وعلى الدكاكين المقفولة.
+story.m5.l4,Someone is watching the lane. Keep moving.,فيه حد بيراقب الزقاق. كمّل حركة.
+story.m5.l5,"Nearly there. Don't stop, they change shifts at midnight.",قربنا. ماتوقفش، بيبدّلوا الورديات عند نص الليل.
+story.m5.l6,"They found out! Hold the lane, don't let them reach the pouches!",عرفوا! امسك الزقاق، ماتخليهمش يوصلوا للشنط!
+story.m5.l7,"Keep your head down. I'm reading, you shoot.",وطّي راسك. أنا بقرا وانت اضرب.
+story.m5.l8,"Yasser has the seals. All four are stamped the same: a consortium. The car is round the corner, go!",ياسر معاه الأختام. الأربعة بنفس الختم: كونسورتيوم. العربية ورا الناصية، يلا!
+story.m6.title,Morning over the Harbour,صباح على الميناء
+story.m6.brief1,"Tripoli, the old city by the sea. The seals name one Consortium and one cargo: crates leaving the old harbour this morning.",طرابلس، المدينة القديمة على البحر. الأختام بتدل على كونسورتيوم واحد وشحنة واحدة: صناديق خارجة من الميناء القديم الصبح.
+story.m6.brief2,"The crates are stacked in the yards round the old stronghold. Hana must photograph their tags and plant a tracking beacon, so we can follow the ship.",الصناديق متكدسة في الساحات حوالين القلعة القديمة. هنا لازم تصوّر بياناتها وتركّب جهاز تتبّع، علشان نمشي ورا المركب.
+story.m6.brief3,"Find the crates, set the beacon quietly, then hold while it syncs. After that, out.",لاقي الصناديق، ركّب الجهاز بهدوء، واثبت لحد ما يتزامن. وبعدها اطلع.
+story.m6.obj1,Reach the old harbour yards,وصّل لساحات الميناء القديم
+story.m6.obj2,Find the three marked crates,لاقي الصناديق التلاتة المعلّمة
+story.m6.obj3,Set the tracking beacon [hold use],ركّب جهاز التتبع [اضغط مطولًا على الاستخدام]
+story.m6.obj4,Hold while the beacon syncs,اثبت لحد ما الجهاز يتزامن
+story.m6.obj5,Get to the car,اركب العربية
+story.m6.l1,"Morning light, the harbour is waking up. Walk like a dockhand.",ضوء الصبح والميناء بيصحى. امشي زي عامل الرصيف.
+story.m6.l2,"The marked crates have blue tape. Three of them, spread round the yards.",الصناديق المعلّمة عليها شريط أزرق. تلاتة، متفرقين في الساحات.
+story.m6.l3,"Read the tags, don't touch the locks. Quietly.",اقرا البيانات ومتلمسش الأقفال. بهدوء.
+story.m6.l4,Two men on the wall. They haven't looked down yet.,اتنين فوق السور. لسه ما بصّوش تحت.
+story.m6.l5,That's all three. Set the beacon in the last crate and hold it till it clicks.,ده التلاتة. ركّب الجهاز في آخر صندوق وامسكه لحد ما يطقّ.
+story.m6.l6,"It's syncing. Forty seconds, and they've noticed the dock gate.",بيتزامن. أربعين ثانية، وهم لاحظوا بوابة الرصيف.
+story.m6.l7,More trucks at the gate. Hold your ground!,عربيات زيادة عند البوابة. اثبت مكانك!
+story.m6.l8,"Signal confirmed. The ship is heading east, to the Gulf. The car is at the quay, go!",الإشارة وصلت. المركب رايح شرق، ناحية الخليج. العربية عند الرصيف، يلا!
+story.m7.title,Rain on the Casbah,مطر على القصبة
+story.m7.brief1,"Algiers, the old Casbah, in the rain. The seals led us to a clerk named Munir: he kept the Consortium's books, and they took him when he began copying them.",الجزائر، القصبة القديمة، تحت المطر. الأختام وصّلتنا لموظف اسمه منير: كان ماسك دفاتر الكونسورتيوم، وخطفوه لما بدأ ينسخها.
+story.m7.brief2,"He is held in the old palace compound, with five guards on the doors. He knows whose hand signs the cheques.",محبوس في مجمّع القصر القديم وخمسة حراس على الأبواب. هو عارف إيد مين اللي بتمضي الشيكات.
+story.m7.brief3,"Take out the guards, reach him, and keep him alive while he talks. Then get him out.",خلّص الحراس، وصّل له، وحافظ عليه حي وهو بيتكلم. وبعدين اطلع بيه.
+story.m7.obj1,Reach the old palace compound,وصّل لمجمّع القصر القديم
+story.m7.obj2,Free Munir: clear his guards and reach him,حرّر منير: خلّص حراسه ووصّل له
+story.m7.obj3,Keep Munir alive while he talks,حافظ على منير وهو بيتكلم
+story.m7.obj4,Get Munir to the car,وصّل منير للعربية
+story.m7.l1,"Heavy rain. Their scouts can't hear you, but you can't hear them either.",مطر تقيل. الكشافة بتوعهم مش هيسمعوك، بس انت كمان مش هتسمعهم.
+story.m7.l2,"Munir is on the upper floor. Five guards, and the rain hides the rest.",منير في الدور اللي فوق. خمسة حراس، والمطر مخبّي الباقي.
+story.m7.l3,Take the guards first. I'll cover the stairs.,خلّص الحراس الأول. أنا هغطي السلم.
+story.m7.l4,"Here! I'm here! Please, hurry!",هنا! أنا هنا! بالله عليكم، بسرعة!
+story.m7.l5,"Listen. The cheques are signed by one hand only: the Director. His office is in Riyadh, in a tower of glass.",اسمع. الشيكات بتتمضي بإيد واحدة بس: المدير. مكتبه في الرياض، في برج من الزجاج.
+story.m7.l6,"They're coming back for him! Keep him safe, hold the door.",راجعين عشانه! حافظ عليه وامسك الباب.
+story.m7.l7,"Munir talked. The Director's tower in Riyadh moves the last transfer tonight. The car is at the end of the lane, go!",منير اتكلم. برج المدير في الرياض هيحرّك آخر تحويل الليلة. العربية آخر الزقاق، يلا!
+story.m7.escort_lost,Mission failed: Munir fell,المهمة فشلت: منير وقع
+story.m8.title,The Glass Tower,البرج الزجاجي
+story.m8.brief1,"Riyadh, tonight, in the rain. The Director's tower stands over Al-Olaya, and the Consortium moves its last transfer before dawn.",الرياض، الليلة، تحت المطر. برج المدير واقف فوق العليا، والكونسورتيوم بيحرّك آخر تحويل قبل الفجر.
+story.m8.brief2,"Four relay boxes in the streets round the tower carry the transfer. Cut them all, or the money slips away.",أربع صناديق إرسال في الشوارع حوالين البرج شايلة التحويل. اقطعهم كلهم، وإلا الفلوس هتهرب.
+story.m8.brief3,"Then take the tower's yard, set the charge on the vault, hold while Hana wipes the backups, and get out. This ends tonight.",وبعدين خد ساحة البرج، ركّب الشحنة على الخزنة، واثبت لحد ما هنا تمسح النسخ الاحتياطية، واطلع. ده بيخلص الليلة.
+story.m8.obj1,Reach the tower,وصّل للبرج
+story.m8.obj2,Cut the four relay boxes,اقطع صناديق الإرسال الأربعة
+story.m8.obj3,Clear the tower's yard,نضّف ساحة البرج
+story.m8.obj4,Set the charge on the vault [hold use],ركّب الشحنة على الخزنة [اضغط مطولًا على الاستخدام]
+story.m8.obj5,Hold while Hana wipes the backups,اثبت لحد ما هنا تمسح النسخ الاحتياطية
+story.m8.obj6,Get to the car,اركب العربية
+story.m8.l1,"This is the last one. The Consortium's money ends tonight, in this tower.",دي آخر واحدة. فلوس الكونسورتيوم بتخلص الليلة، في البرج ده.
+story.m8.l2,I've waited for this since the gate at Al-Dirah.,مستني اللحظة دي من بوابة الديرة.
+story.m8.l3,"Relay boxes: grey, locked, humming. They'll be on the corners.",صناديق الإرسال: رمادي ومقفولة وليها أزيز. هتلاقيها عند النواصي.
+story.m8.l4,"Their patrols are circling. Watch yourself, the rain hides them.",دورياتهم بتلف. خلّي بالك، المطر بيخبّيهم.
+story.m8.l5,"The transfer is thinning out. Hurry, there are still two!",التحويل بيضعف. بسرعة، لسه فاضل اتنين!
+story.m8.l6,"The yard is full of them. You take the left, I'll take the right.",الساحة مليانة منهم. انت على الشمال وأنا على اليمين.
+story.m8.l7,Don't let them shut the gates behind us!,ماتخليهمش يقفلوا البوابات ورانا!
+story.m8.l8,The vault. Set the charge and hold it till the light turns green.,الخزنة. ركّب الشحنة وامسكها لحد ما النور يبقى أخضر.
+story.m8.l9,"I'm wiping the backups. Fifty seconds, and they know it.",بمسح النسخ الاحتياطية. خمسين ثانية، وهم عارفين.
+story.m8.l10,Everything they have is coming at you. Hold!,كل اللي عندهم جاي عليك. اثبت!
+story.m8.l11,Almost. Almost.,قربنا. قربنا.
+story.m8.l12,"It's done. The accounts are frozen, the Consortium is finished, and so is the mercenaries' pay. The car is on the avenue, let's go home!",خلصت. الحسابات اتجمّدت، الكونسورتيوم انتهى، وفلوس المرتزقة معاه. العربية في الشارع، يلا نرجع!
