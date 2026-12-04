@@ -1,7 +1,7 @@
 extends SceneTree
 ## Another player dropping from a height and landing, from the side (NetPlayer.land_crush): frames just
 ## before touching down and 0.1, 0.25, 0.5, 0.9, 1.4 s after:
-##   godot --path . --resolution 960x540 --script res://tools/land_shot.gd -- <out.png> [height]
+##   godot --path . --resolution 960x540 --script res://tools/land_shot.gd -- <out.png> [height] [run m/s]
 
 
 func _initialize() -> void:
@@ -12,6 +12,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
 	var height := float(args[1]) if args.size() > 1 else 3.0
+	var run := float(args[2]) if args.size() > 2 else 0.0
 	var world := Node3D.new()
 	root.add_child(world)
 	current_scene = world
@@ -60,14 +61,22 @@ func _run() -> void:
 		vy -= 9.8 * step
 		y = maxf(y + vy * step, 0.0)
 		p.global_position = Vector3(0, y, 0)
+		# (Running: the body takes its speed from its own motion, so its last place is set behind it.)
+		p._last_pos = p.global_position + Vector3(run * step, 0.0, 0.0)
 		p.grounded = y <= 0.0
 		if y > 0.0 and y < 0.35 and shots.is_empty():
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())
 	var t0 := Time.get_ticks_msec()
+	var last := t0
 	for at in [0.1, 0.25, 0.5, 0.9, 1.4]:
 		while Time.get_ticks_msec() - t0 < int(at * 1000.0):
 			await process_frame
+			# (Still running on, as a body that landed at a run.)
+			var now := Time.get_ticks_msec()
+			if at < 0.9:
+				p._last_pos = p.global_position + Vector3(run * float(now - last) / 1000.0, 0.0, 0.0)
+			last = now
 		await RenderingServer.frame_post_draw
 		shots.append(root.get_texture().get_image())
 	print("LAND fell at %.1f m/s, crush %.2f, fall_seen %.2f" % [-vy, p._land_amount, p._fall_seen])

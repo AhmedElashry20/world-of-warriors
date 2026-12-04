@@ -109,3 +109,19 @@ func test_broken_landing_stays_down() -> void:
 	check(NetPlayer.broken_curve(0.1) > 0.9, "down at once")
 	check(NetPlayer.broken_curve(1.0) > 0.9 and NetPlayer.land_curve(1.0) == 0.0, "still down after a second, where a hard landing is back up")
 	check(NetPlayer.broken_curve(NetPlayer.LAND_BROKEN_HOLD + NetPlayer.LAND_BROKEN_RISE + 0.01) == 0.0, "back up in the end")
+
+
+## A roll out of a fast landing (NetPlayer.rolls_on_landing): from 6 m/s down with 2.5 m/s across,
+## not on a broken leg's 10 m/s; one turn over 0.7 s.
+func test_roll_on_a_fast_landing() -> void:
+	var fracture := BalanceConfig.new().fall_fracture_speed
+	check(not NetPlayer.rolls_on_landing(1.0, 5.0, fracture), "the parachute's touchdown (1 m/s) does not roll")
+	check(not NetPlayer.rolls_on_landing(5.0, 5.0, fracture), "a jump's landing (5 m/s) does not")
+	check(NetPlayer.rolls_on_landing(6.0, 5.0, fracture), "a 6 m/s landing at a run rolls")
+	check(NetPlayer.rolls_on_landing(9.5, 3.0, fracture), "so does a 9.5 m/s one at a jog")
+	check(not NetPlayer.rolls_on_landing(7.5, 1.0, fracture), "dropping straight down (1 m/s across) does not")
+	check(not NetPlayer.rolls_on_landing(fracture, 5.0, fracture), "a landing that breaks a leg (10 m/s) crumples, no roll")
+	check(NetPlayer.roll_progress(0.0) == 0.0 and NetPlayer.roll_progress(NetPlayer.ROLL_TIME) == 0.0, "no turn before or after it")
+	check_near(NetPlayer.roll_progress(NetPlayer.ROLL_TIME * 0.5), 0.5, "half way round at half the time")
+	check(NetPlayer.roll_progress(NetPlayer.ROLL_TIME * 0.99) > 0.99, "all the way round at its end")
+	check(NetPlayer.roll_tuck(0.3) > 0.8 and NetPlayer.roll_tuck(0.69) < 0.1, "curled up in the middle, open at the end")

@@ -292,6 +292,8 @@ var _land_amount := 0.0
 var _land_hard := 0.0
 ## Whether the last landing broke a leg (the long crumple, broken_curve).
 var _land_broken := false
+## When the last roll began (ms; rolls_on_landing), and its running.
+var _roll_at := -100000
 var _land_at := -100000
 var door_push_spot := Vector3.ZERO
 
@@ -1263,8 +1265,11 @@ func _process_timed(dt: float) -> void:
 			_land_hard = hard_landing(_fall_seen)
 			_land_broken = _fall_seen >= (cfg.fall_fracture_speed if cfg else 10.0)
 			_land_at = Time.get_ticks_msec()
+			if rolls_on_landing(_fall_seen, _speed, cfg.fall_fracture_speed if cfg else 10.0) and not riding:
+				_roll_at = _land_at
 			_fall_seen = 0.0
 		crouch = maxf(crouch, _land_amount * _land_shape())
+		crouch = maxf(crouch, roll_tuck(_roll_seconds()))
 		# Off the ground in a jump: the knees drawn up under the body (it hung in the air standing
 		# straight, as on the ground; the owner, Nov 16: "the jump"). Not the drop from the plane,
 		# which has its own poses.
@@ -1363,6 +1368,11 @@ func _process_timed(dt: float) -> void:
 			lean_to = RUN_LEAN * clampf((_speed - cfg.run_speed * 0.9) / maxf(cfg.sprint_speed - cfg.run_speed * 0.9, 0.1), 0.0, 1.0)
 		_run_lean = lerpf(_run_lean, lean_to, 1.0 - exp(-6.0 * dt))
 		_visual.rotation.x -= _run_lean + _jump_pitch
+		# A roll out of a fast landing: one somersault forward about the hips.
+		var rolled := roll_progress(_roll_seconds())
+		if rolled > 0.0 and lie < 0.1 and not riding:
+			_visual.rotation.x -= TAU * rolled
+			_visual.position += Vector3(0.0, ROLL_PIVOT, 0.0) - _visual.basis * Vector3(0.0, ROLL_PIVOT, 0.0)
 	if viewmodel:
 		# Looking through a scope: the scope view replaces the rifle.
 		viewmodel.visible = alive and not in_plane and in_vehicle == 0 and not camera_held and (_tpp < 0.5 or _tpp_close) and not (weapon.data.scope and viewmodel.aim_shown > RangeHud.SCOPE_IN)
@@ -1383,10 +1393,11 @@ func _process_timed(dt: float) -> void:
 		var feel := _camera_feel(dt)
 		var b := Basis(Vector3.UP, yaw)
 		var aside := FpsMovement.lean_offset(yaw, _lean_seen) + b * Vector3(0.0, 0.0, -PRONE_EYE_AHEAD * ProneDrop.ahead(prone_view))
-		camera.position = _smooth + Vector3(0.0, _eye, 0.0) + aside + b * feel["offset"]
+		var rolled_view := sin(PI * roll_progress(_roll_seconds()))
+		camera.position = _smooth + Vector3(0.0, _eye - ROLL_VIEW_DIP * rolled_view, 0.0) + aside + b * feel["offset"]
 		# Lean tilts the view; a slide tilts it a little too.
 		var tilt := -_lean_seen * 0.14 + (0.06 if slide_left > 0.0 else 0.0) + ProneDrop.roll(prone_view)
-		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone), yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
+		camera.rotation = Vector3(clampf(pitch + look_free.y, -NetInput.PITCH_LIMIT, NetInput.PITCH_LIMIT) + deg_to_rad(r.x) + punch.x + float(feel["pitch"]) + ProneDrop.pitch(prone_view, prone) - ROLL_VIEW_PITCH * rolled_view, yaw + look_free.x + deg_to_rad(r.y) + punch.y, punch.y * 0.5 + _roll + tilt + float(feel["roll"]))
 		camera.fov = Settings.fov * lerpf(1.0 + 0.035 * _sprint_fov, weapon.data.ads_fov_factor, ease(viewmodel.aim_shown if viewmodel else weapon.ads, -1.8)) * lerpf(1.0, TPP_FOV, ease(_tpp, -1.6))
 		if _vm_holder:
 			var k := viewmodel_squeeze(camera.fov, get_viewport().get_visible_rect().size)
@@ -1562,6 +1573,40 @@ const LAND_LEAN := 0.35
 const LAND_HAND := Vector3(-0.22, 0.05, -0.55)
 
 
+## A roll out of a fast landing (a parachutist's roll, PUBG's and Call of Duty's: the owner's "no
+## roll on a fast landing"): coming down at LAND_ROLL_FROM m/s or more with LAND_ROLL_ACROSS m/s or
+## more along the ground, short of a broken leg (cfg.fall_fracture_speed), the body tucks and turns
+## one forward somersault over ROLL_TIME s. Presentation only: every peer sees it from the same fall
+## and run; the fall's damage and the speed are the server's, as before.
+const LAND_ROLL_FROM := 6.0
+const LAND_ROLL_ACROSS := 2.5
+const ROLL_TIME := 0.7
+## The tuck (share of a full crouch) and the hip the body turns about (m over the feet).
+const ROLL_TUCK := 0.85
+const ROLL_PIVOT := 0.55
+## The own view in a roll: down (radians) and the eye lowered (m) at the middle of it.
+const ROLL_VIEW_PITCH := 0.9
+const ROLL_VIEW_DIP := 0.45
+
+
+static func rolls_on_landing(fall_speed: float, across_speed: float, fracture_speed: float) -> bool:
+	return fall_speed >= LAND_ROLL_FROM and fall_speed < fracture_speed and across_speed >= LAND_ROLL_ACROSS
+
+
+## How far round the roll is `t` s after touching down, 0..1 (eased in and out; 0 outside it).
+static func roll_progress(t: float) -> float:
+	if t <= 0.0 or t >= ROLL_TIME:
+		return 0.0
+	return smoothstep(0.0, 1.0, t / ROLL_TIME)
+
+
+## The tuck of the roll `t` s after touching down: curled up at once, uncurled over the last 0.2 s.
+static func roll_tuck(t: float) -> float:
+	if t <= 0.0 or t >= ROLL_TIME:
+		return 0.0
+	return ROLL_TUCK * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(ROLL_TIME - 0.2, ROLL_TIME, t))
+
+
 static func hard_landing(speed: float) -> float:
 	return clampf((speed - LAND_HARD) / 3.0, 0.0, 1.0)
 static func land_crush(speed: float) -> float:
@@ -1584,6 +1629,10 @@ static func broken_curve(t: float) -> float:
 
 
 ## The last landing's shape now (land_curve, or broken_curve after a leg-breaking one).
+func _roll_seconds() -> float:
+	return float(Time.get_ticks_msec() - _roll_at) / 1000.0
+
+
 func _land_shape() -> float:
 	var t := float(Time.get_ticks_msec() - _land_at) / 1000.0
 	return broken_curve(t) if _land_broken else land_curve(t)
