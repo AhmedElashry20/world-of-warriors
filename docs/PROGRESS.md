@@ -12837,7 +12837,7 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
 - Tests: unit 483, 0 failed (was 480; +3, no tree errors, no leaks). Bot integration unchanged
   (46 checks, 0 failed). The "Parse JSON failed" line was there before.
 
-### 2026-12-04 04:30 Riyadh — Cloud run, stage 1: performance (measured, five fixes)
+### 2026-12-04 04:35 Riyadh — Cloud run, stage 1: performance (measured, six fixes)
 
 - **Where:** the cloud (Linux, 2 cores, Godot 4.7.2 official, `gl_compatibility` on software GL
   under xvfb), branch `cloud/stages-2026-12-04`. Software GL frame rates are not costs here: draw
@@ -12868,19 +12868,23 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   - `scenes/range/soldier_model.gd`: the aim pivot's terms added in locals, set twice a frame;
     `tools/aim_trace.gd` (240 calls, full precision) gives the same file before and after; animate()
     21.8-29.2 -> 19.3-24.9 us.
+  - `scenes/range/soldier_model.gd`: the tactical clips' weights in a kept array and plain locals,
+    their blend paths made once (`TACTICAL_BLEND_PARAMS`); the trace (now with the clips' chest, head
+    and neck terms) identical; animate() 19.3-24.9 -> 16.8-18.0 us. `test_gait` (each level's path).
   - Tools: `cost_probe`, `look_shot`, `town_showcase` fix the tier and print objects, nodes, memory
     and the scripts' shares; `tools/draw_cost.gd` (`--wow-draw-cost[=street|cover|here]`).
 - **Before -> after:** town square 343 -> 323 draw calls (837k primitives, 3,894 nodes from 4,163);
   Riyadh street 558 -> 400, cover 565 -> 403, door 397 -> 323, wall 449 -> 398, back 256 -> 234,
-  lane 178 -> 158 (triangles within 3 %); the team match 876 and 964 -> 605 and 482 draw calls,
-  8,286 -> 6,922 nodes, Range's scripts 1.18 and 1.04 -> 0.30 and 0.32 ms a game frame. Dedicated
+  lane 178 -> 158 (triangles within 3 %); the team match 876 and 964 -> 605, 482 and 641 draw calls,
+  8,286 -> 6,916 nodes, Range's scripts 1.18 and 1.04 -> 0.28-0.32 ms a game frame, the players'
+  3.29 and 2.59 -> 2.30-2.42. Dedicated
   servers unchanged (no server code touched): 16 bots 1.1-1.3 ms a tick, 100 players 4.2-4.8 ms.
 - **Look:** first-person pictures (`tools/viewmodel_preview.gd` hip, aimed, side) within 2/255 of
   before; technicals identical (1 pixel by 1/255); 20 far cars in a telephoto view: 54 of 921,600
   pixels differ (two parts' faces in one plane); the rifle icon (`tools/weapon_icons.gd`): 0.07 % of
   its pixels (the model's own coplanar faces now settle in a fixed order). Riyadh's street and cover
   views before and after look the same (smoke, clouds and grass move).
-- **Tests** (with the last fix in): `490 tests, 0 failed assertions`; movement `62 checks, 0
+- **Tests** (with the last fix in): `491 tests, 0 failed assertions`; movement `62 checks, 0
   failed`; net `141 checks, 0 failed`; bot `46 checks, 0 failed`; match `36 checks, 0 failed`; city
   (after the parked cars) `510 checks, 0 failed`. Baseline before this stage: dom `7 checks, 1
   failed` and cp `17 checks, 1 failed` (bots reaching a flag / the landmark in time): there before,

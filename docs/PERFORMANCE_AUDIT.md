@@ -39,7 +39,7 @@ the last attempt (15:38) had load average 40–52 and 13.8 GB of swap in use.
 
 Memory use, load times, the town with bots, and any phone. These need the Android build.
 
-## Stage 1 of the cloud run (2026-12-04, 01:50-04:30 Riyadh)
+## Stage 1 of the cloud run (2026-12-04, 01:50-04:35 Riyadh)
 
 Measured in the cloud (Linux, 2 cores, Godot 4.7.2, `gl_compatibility` on software OpenGL
 (llvmpipe) under `xvfb-run`), Medium tier fixed for every run (the probes now set it and stop the
@@ -62,16 +62,16 @@ costs), `tools/cost_probe.gd` (a hosted match, 10 s averaged; the server's tick 
 | Riyadh, shut door | same | 397 / 962 / 546k | 323 / 888 / 540k |
 | Riyadh, cover group | same | 565 / 1,146 / 563k | 403 / 984 / 557k |
 | Riyadh, nodes | | 4,886 | 4,547 |
-| Team match, Riyadh 8 v 8 bots, hosted (2 runs each, the view is wherever the match puts the player) | draw calls | 876, 964 | 605, 482 |
-| | objects | 1,580, 1,668 | 1,258, 1,145 |
-| | nodes | 8,286, 8,296 | 6,922, 6,916 |
-| | scripts, ms a game frame (7.5 a s): Range / NetPlayers | 1.18, 1.04 / 3.29, 2.59 | 0.30, 0.32 / 2.41, 2.42 |
+| Team match, Riyadh 8 v 8 bots, hosted (2 runs before, 3 after; the view is wherever the match puts the player) | draw calls | 876, 964 | 605, 482, 641 |
+| | objects | 1,580, 1,668 | 1,258, 1,145, 1,310 |
+| | nodes | 8,286, 8,296 | 6,922, 6,916, 6,916 |
+| | scripts, ms a game frame (7.5 a s): Range / NetPlayers | 1.18, 1.04 / 3.29, 2.59 | 0.30, 0.32, 0.28 / 2.41, 2.42, 2.30 |
 | Footstep, `RangeFx.step` (headless, 400 steps) | per step | 407 us | 4.3 us |
-| Soldier, `SoldierModel.animate` (headless, 8 x 200 x 3) | per call | 21.8-29.2 us | 19.3-24.9 us |
+| Soldier, `SoldierModel.animate` (headless, 8 x 200 x 3, two runs) | per call | 21.8-29.2 us | 16.8-18.0 us |
 | Dedicated server, Riyadh TDM, 16 bots | physics step / the range's tick | 3.84 / 1.30 ms | 3.64 / 1.14 ms (no server change: noise) |
 | Dedicated server, Baghdad operation, 100 | physics step / the range's tick | 9.76 / 4.82 ms | 7.94 / 4.17 ms (no server change: noise) |
 
-The match's triangles follow the view (1,157k and 1,512k before, 1,332k and 722k after) and are not
+The match's triangles follow the view (1,157k and 1,512k before, 1,332k, 722k and 1,280k after) and are not
 compared; the fixed views' are within 3 % (townspeople and smoke move).
 
 ### What cost most (Riyadh street view, draw_cost, before)
@@ -98,6 +98,8 @@ on top of NIMR's 10 surfaces, the backpack's 2 and the knee pads' 4.
 4. Footsteps played from WAVs decoded once: `AudioStreamPlayer3D.play()` of an Ogg sets up its
    decoder each time (0.44 ms); `RangeFx.step` 407 -> 4.3 us, Range's frame 1.1 -> 0.3 ms.
 5. The soldier's aim pivot set twice a frame instead of about 15 times (bit-identical result).
+6. No new arrays or formatted paths each frame in the soldier's tactical clips (bit-identical):
+   with 5, animate() 21.8-29.2 -> 16.8-18.0 us a call.
 
 ### Still slow (next)
 
