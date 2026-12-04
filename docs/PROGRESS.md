@@ -12933,7 +12933,7 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   in the first-person view by picture; wind mismatch costs a few replays at each 2 s step (not measured).
 - Next: tag the maps' ground by surface; swim pose and splash; measure replays per second with the wind.
 
-### 2026-12-04 08:00 Riyadh: stage 3 (graphics) closed
+### 2026-12-04 07:45 Riyadh: stage 3 (graphics) closed
 
 - Before pictures (software GL, tier 1 = the default, noon and sunset): Riyadh six views, Cairo and Damascus
   wall/door/cover; then Baghdad, Tripoli, Deira, Abu Dhabi, Jeddah, Dubai wall/cover as the problems showed.
