@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 26
+const PROTOCOL := 27
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -2983,6 +2983,9 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# A story's captive, not yet reached, cannot be hurt.
 	if story and story.is_shielded(v.peer_id):
 		return false
+	# A story at a level: what a mercenary's hit does to the player (1.0 at Normal).
+	if story and attacker_id != ZONE_KILLER:
+		dmg *= story.damage_factor(attacker_id, v.peer_id)
 	# Whoever hurts a caravan's guard is its enemy.
 	if caravan and attacker and _caravan_guards.has(v.peer_id) and not _caravan_guards.has(attacker_id):
 		_caravan_hostile[attacker_id] = true
@@ -5333,25 +5336,28 @@ func _rpc_story_line(who: String, say: String) -> void:
 
 ## The briefing's Start (a client asks; the server begins the mission). `resume`: from the
 ## checkpoint the character holds for this mission, if any (the server checks it is its own).
-func request_story_begin(resume := false) -> void:
+func request_story_begin(resume := false, difficulty := "") -> void:
 	var ch: CharacterData = GameState.character
 	var level := ch.level if ch else 1
 	var char_id := ch.id if ch else ""
 	var mid := story.mission.id if story and story.mission else (story_view.id if story_view else "")
 	var cp: Dictionary = (ch.story_checkpoints.get(mid, {}) as Dictionary) if resume and ch else {}
+	# The level: the one given, else the one remembered in the Settings (the server checks either).
+	var settings: Node = get_tree().root.get_node_or_null("Settings") if is_inside_tree() else null
+	var lv := difficulty if not difficulty.is_empty() else (String(settings.get("story_difficulty")) if settings else "normal")
 	if story:
-		story.begin(level, char_id, cp)
+		story.begin(level, char_id, cp, lv)
 	else:
-		_rpc_story_begin.rpc_id(1, level, char_id, cp)
+		_rpc_story_begin.rpc_id(1, level, char_id, cp, lv)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_story_begin(level := 1, char_id := "", cp := {}) -> void:
+func _rpc_story_begin(level := 1, char_id := "", cp := {}, difficulty := "normal") -> void:
 	# (On the server only: with the server passing calls on, a client could send this to another.)
 	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()):
 		return
 	if story and multiplayer.get_remote_sender_id() in players:
-		story.begin(level if typeof(level) == TYPE_INT else 1, char_id if typeof(char_id) == TYPE_STRING else "", cp if typeof(cp) == TYPE_DICTIONARY else {})
+		story.begin(level if typeof(level) == TYPE_INT else 1, char_id if typeof(char_id) == TYPE_STRING else "", cp if typeof(cp) == TYPE_DICTIONARY else {}, difficulty if typeof(difficulty) == TYPE_STRING else "normal")
 
 
 ## A checkpoint the server issued for this player (or {}: drop it): kept on the character and
@@ -5543,8 +5549,11 @@ func _take_story_xp(xp: int, txn: String) -> void:
 	var ch: CharacterData = GameState.character
 	if ch == null or GameState.config == null:
 		return
-	if ch.take_match_xp(txn, float(xp), GameState.config) >= 0:
-		last_story_xp = xp
+	# What the level pays beyond the best one already paid (StoryMission.reward_due); the id is taken
+	# whatever the amount, so it pays once.
+	var due := StoryMission.reward_due(txn, xp, ch.txns)
+	if ch.take_match_xp(txn, float(due), GameState.config) >= 0:
+		last_story_xp = due
 
 
 ## The local player's side: kept on the character when a game is loaded (shared with every mode);

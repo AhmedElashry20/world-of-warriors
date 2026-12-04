@@ -14,12 +14,15 @@ const APPROACH_SHORT := 25.0
 ## Holding: a wave of HOLD_WAVE enemies every HOLD_EVERY seconds, from HOLD_FROM m off, with no more
 ## than HOLD_MAX alive at once.
 const HOLD_EVERY := 18.0
-const HOLD_WAVE := 2
+const HOLD_WAVE := DifficultyLevels.HOLD_WAVE
 const HOLD_FROM := Vector2(55.0, 85.0)
-const HOLD_MAX := 4
+const HOLD_MAX := DifficultyLevels.HOLD_MAX
 ## The level of the player who started the mission: sets the mercenaries' aim
 ## (StoryMission.enemy_skill).
 var hero_level := 1
+## The difficulty level the player asked for at Start, checked against DifficultyLevels (an unknown
+## one is Normal). The mission carries it too (told to the clients).
+var difficulty := "normal"
 ## The character the mission is played by (told at Start; checkpoints are signed for it) and the
 ## server's signing key (StoryCheckpoint). The step the run began from (0, or a resumed checkpoint's).
 var hero_char := ""
@@ -183,10 +186,12 @@ func spawn_for(team: int) -> Vector3:
 ## it for this character and mission (StoryCheckpoint.verify), else the mission starts at the
 ## beginning and the player's side is told to drop it. The player is moved to the checkpoint and
 ## given what they carried in.
-func begin(level := 1, char_id := "", cp: Dictionary = {}) -> void:
+func begin(level := 1, char_id := "", cp: Dictionary = {}, level_id := "normal") -> void:
 	if mission == null or mission.state != StoryMission.State.BRIEFING:
 		return
 	hero_level = clampi(level, 1, 100)
+	difficulty = DifficultyLevels.normalize(level_id)
+	mission.difficulty = difficulty
 	hero_char = char_id.left(64)
 	var resume := false
 	if not cp.is_empty():
@@ -270,19 +275,19 @@ func _enter_step() -> void:
 	checkpoint = _checkpoint_for(mission.index)
 	match String(s.get("kind", "")):
 		"clear":
-			var spots := _spots_around(place(String(s["at"])), 12.0, float(s.get("radius", 30.0)) * 0.8, int(s["count"]))
+			var spots := _spots_around(place(String(s["at"])), 12.0, float(s.get("radius", 30.0)) * 0.8, _scaled(int(s["count"])))
 			for p in spots:
 				enemies.append(_new_bot(1, p))
 		"hold":
 			_wave_left = 3.0
 		"search":
 			search_points = _search_points(place(String(s["at"])), float(s.get("radius", 60.0)), int(s.get("count", 1)))
-			for p in _spots_around(place(String(s["at"])), float(s.get("radius", 60.0)) * 0.5, float(s.get("radius", 60.0)), int(s.get("guards", 0))):
+			for p in _spots_around(place(String(s["at"])), float(s.get("radius", 60.0)) * 0.5, float(s.get("radius", 60.0)), _scaled(int(s.get("guards", 0)))):
 				enemies.append(_new_bot(1, p))
 				_search_guards = true
 		"rescue":
 			var gr := float(s.get("guard_radius", 30.0))
-			for p in _spots_around(place(String(s["at"])), 12.0, gr * 0.8, int(s.get("count", 0))):
+			for p in _spots_around(place(String(s["at"])), 12.0, gr * 0.8, _scaled(int(s.get("count", 0)))):
 				enemies.append(_new_bot(1, p))
 	_send()
 	_send_points()
@@ -322,8 +327,9 @@ func tick(dt: float) -> void:
 		_wave_left -= dt
 		if _wave_left <= 0.0:
 			_wave_left = HOLD_EVERY
-			var room := HOLD_MAX - _alive_enemies().size()
-			for p in _spots_around(at, HOLD_FROM.x, HOLD_FROM.y, mini(HOLD_WAVE, room)):
+			var room := DifficultyLevels.hold_max(difficulty) - _alive_enemies().size()
+			var wave := DifficultyLevels.hold_wave(difficulty)
+			for p in _spots_around(at, HOLD_FROM.x, HOLD_FROM.y, mini(wave, room)):
 				enemies.append(_new_bot(1, p))
 	# The last few, a minute into clearing and still not down, have fled (one stuck behind a wall
 	# 4 m from the player held the mission for minutes).
@@ -380,11 +386,14 @@ func _pay() -> void:
 	var me := _hero()
 	if me == null:
 		return
-	var txn := StoryMission.reward_txn(mission.id)
+	# The level's own id and amount: the player's side credits what exceeds the best level it has been
+	# paid for (StoryMission.reward_due), so no level pays twice and a harder one pays the difference.
+	var txn := StoryMission.reward_txn(mission.id, difficulty)
+	var xp := StoryMission.reward_xp(mission.xp, difficulty)
 	if me.peer_id == (session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1):
-		session._take_story_xp(mission.xp, txn)
+		session._take_story_xp(xp, txn)
 	else:
-		session._rpc_story_xp.rpc_id(me.peer_id, mission.xp, txn)
+		session._rpc_story_xp.rpc_id(me.peer_id, xp, txn)
 
 
 ## An enemy fell: it stays down (no respawn) and is taken away a little later.
@@ -409,6 +418,20 @@ func is_shielded(id: int) -> bool:
 
 func is_enemy(id: int) -> bool:
 	return id in enemies
+
+
+## What a hit from `attacker_id` on `victim_id` is multiplied by: the level's `damage` when a mercenary
+## hurts the player, else 1.
+func damage_factor(attacker_id: int, victim_id: int) -> float:
+	if mission == null or mission.state != StoryMission.State.PLAYING or not attacker_id in enemies:
+		return 1.0
+	var me := _hero()
+	return DifficultyLevels.mult(difficulty, "damage") if me != null and me.peer_id == victim_id else 1.0
+
+
+## `n` enemies the mission sends, at this level.
+func _scaled(n: int) -> int:
+	return DifficultyLevels.scaled(n, DifficultyLevels.mult(difficulty, "enemies"))
 
 
 ## What a bot of the mission heads for: enemies the step's place (fighting on the way), Rashid's
@@ -531,7 +554,7 @@ func _new_bot(team: int, at: Vector3) -> int:
 	var p: NetPlayer = session.players[id]
 	p.global_position = at + Vector3(0, 0.1, 0)
 	if team == 1 and session._bots.has(id):
-		(session._bots[id] as BotBrain).skill = StoryMission.enemy_skill(hero_level)
+		(session._bots[id] as BotBrain).skill = StoryMission.skill_for(hero_level, mission.tier, difficulty)
 	return id
 
 
