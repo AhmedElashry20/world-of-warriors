@@ -12,6 +12,8 @@ extends RefCounted
 ##   "plant"   at `at` (within `radius` m), hold USE for `seconds` (charges, a device); what is done
 ##             stays done if let go
 ##   "extract" reach `at` to end the mission (won)
+## A step may carry `"escort": {"ally": <index in allies>, "lost": <text key>}`: if that ally falls
+## while the step is in play, the mission is lost (the text says why).
 ## Each step may carry `lines`: [{"who": key, "say": key, "after": seconds}], radio lines shown in
 ## order once the step starts.
 
@@ -45,6 +47,8 @@ var said := 0
 const OVERRUN_ENEMIES := 3
 const OVERRUN_TIME := 12.0
 var overrun := 0.0
+## Why a lost mission was lost: a text key ("" for being overrun, or not lost).
+var fail_key := ""
 
 
 const ORDER := "res://data/story/order.json"
@@ -86,9 +90,9 @@ static func next_after(mission_id: String) -> String:
 ## What the end screen's first button does: {"play": mission id ("" for none), "key": its label key
 ## ("" for none), "head": the heading key}. Lost: try this one again. Won: the next mission, or, after
 ## the last, nothing to play (the campaign is complete; the second button goes back to the menu).
-static func end_plan(mission_id: String, lost: bool) -> Dictionary:
+static func end_plan(mission_id: String, lost: bool, why := "") -> Dictionary:
 	if lost:
-		return {"play": mission_id, "key": "story.retry", "head": "story.failed_overrun"}
+		return {"play": mission_id, "key": "story.retry", "head": why if not why.is_empty() else "story.failed_overrun"}
 	var next := next_after(mission_id)
 	if next.is_empty():
 		return {"play": "", "key": "", "head": "story.campaign_complete"}
@@ -142,6 +146,9 @@ func problems() -> PackedStringArray:
 			out.append("step %d: %s needs seconds" % [i, s["kind"]])
 		if String(s["kind"]) == "clear" and int(s.get("count", 0)) <= 0:
 			out.append("step %d: clear needs a count" % i)
+		var esc: Variant = s.get("escort")
+		if esc != null and not (esc is Dictionary and int((esc as Dictionary).get("ally", -1)) >= 0 and int((esc as Dictionary).get("ally", -1)) < allies.size() and not String((esc as Dictionary).get("lost", "")).is_empty()):
+			out.append("step %d: escort needs an ally of the mission and a lost text" % i)
 	return out
 
 
@@ -178,17 +185,28 @@ func begin(at := 0) -> void:
 		_enter(clampi(at, 0, maxi(steps.size() - 1, 0)))
 
 
-func fail() -> void:
+func fail(why := "") -> void:
 	if state == State.PLAYING:
 		state = State.FAILED
+		fail_key = why
+
+
+## The ally the current step has to keep alive (index in `allies`), or -1.
+func escort_ally() -> int:
+	var e: Variant = step().get("escort")
+	return int((e as Dictionary).get("ally", -1)) if e is Dictionary else -1
 
 
 ## One server tick. `dist`: the player's distance (m) to the step's place; `enemies_near`: enemies
 ## alive within the step's radius of it (and, for "clear", how many of its count are left in all).
 ## Returns what happened: {"done": the step finished, "lines": line dictionaries to show now}.
-func tick(dt: float, dist: float, enemies_near: int, using := false) -> Dictionary:
+func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down := false) -> Dictionary:
 	var out := {"done": false, "lines": []}
 	if state != State.PLAYING:
+		return out
+	# The ally to keep alive fell: lost, whatever else the step has done.
+	if escort_down and escort_ally() >= 0:
+		fail(String((step()["escort"] as Dictionary).get("lost", "")))
 		return out
 	step_time += dt
 	var lines: Array = step().get("lines", [])
@@ -241,9 +259,9 @@ func hold_left() -> float:
 	return maxf(float(step().get("seconds", 0.0)) - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
 
 
-## [state, step index, seconds held, seconds overrun]: what clients need to show it.
+## [state, step index, seconds held, seconds overrun, why lost]: what clients need to show it.
 func to_array() -> Array:
-	return [state, index, held, overrun]
+	return [state, index, held, overrun, fail_key]
 
 
 func set_from_array(a: Array) -> void:
@@ -254,3 +272,4 @@ func set_from_array(a: Array) -> void:
 		_enter(int(a[1]))
 	held = float(a[2])
 	overrun = float(a[3]) if a.size() > 3 else 0.0
+	fail_key = String(a[4]) if a.size() > 4 and a[4] is String and (a[4] as String).length() <= 80 else ""

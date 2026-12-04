@@ -42,6 +42,8 @@ var places := {}
 var enemies: Array[int] = []
 var friends: Array[int] = []
 var _fallen := {}
+## Friends that fell in the step in play (the step's escort ally falling loses the mission).
+var _friends_down := {}
 var _wave_left := 0.0
 var _next_bot := -1
 ## The reward went out (once per run; the id makes a repeat harmless anyway).
@@ -224,6 +226,7 @@ func _send_checkpoint(cp: Dictionary) -> void:
 
 
 func _enter_step() -> void:
+	_friends_down.clear()
 	var s := mission.step()
 	# Back after a fall: at the start for the first step, else at the place the last step led to
 	# (where the player stood when it ended; their own spot left them 80 m from the gate to hold).
@@ -280,7 +283,9 @@ func tick(dt: float) -> void:
 			enemies.erase(e.peer_id)
 			session._remove_bot(e.peer_id)
 		alive = 0
-	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false))
+	var ally := mission.escort_ally()
+	var escort_down := ally >= 0 and ally < friends.size() and _friends_down.has(friends[ally])
+	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false), escort_down)
 	for line: Dictionary in r["lines"]:
 		session._rpc_story_line.rpc(String(line["who"]), String(line["say"]))
 	if r["done"]:
@@ -327,6 +332,12 @@ func _pay() -> void:
 func on_down(id: int) -> void:
 	if id in enemies:
 		_fallen[id] = BODY_TIME
+
+
+## A friendly soldier of the mission fell.
+func on_friend_down(id: int) -> void:
+	if id in friends:
+		_friends_down[id] = true
 
 
 func is_enemy(id: int) -> bool:

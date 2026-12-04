@@ -846,3 +846,5 @@ story.m4.l7,"All of them are out and safe. The car is past the corner, go!",كل
 story.campaign_complete,Campaign complete,الحملة اكتملت
 story.resume,Resume: %s,كمّل من: %s
 story.start_over,Start over,ابدأ من الأول
+story.m2.escort_lost,Mission failed: Hana fell,المهمة فشلت: هنا وقعت
+story.m3.escort_lost,Mission failed: Yasser fell,المهمة فشلت: ياسر وقع

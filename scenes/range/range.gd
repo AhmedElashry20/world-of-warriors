@@ -3031,6 +3031,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	if story and story.is_enemy(v.peer_id):
 		v.respawn_left = INF
 		story.on_down(v.peer_id)
+	elif story:
+		story.on_friend_down(v.peer_id)
 	# A combat operation: one life a round (everyone comes back when the next one starts).
 	if match_mode == "op" and tdm.phase == TdmMatch.Phase.PLAYING:
 		v.respawn_left = INF

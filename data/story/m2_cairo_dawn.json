@@ -13,7 +13,7 @@
 		{"kind": "clear", "at": "landmark", "radius": 40, "count": 6, "objective": "story.m2.obj2",
 			"lines": [{"who": "story.who.hana", "say": "story.m2.l3", "after": 0},
 				{"who": "story.who.rashid", "say": "story.m2.l4", "after": 7}]},
-		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 45, "objective": "story.m2.obj3",
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 45, "escort": {"ally": 0, "lost": "story.m2.escort_lost"}, "objective": "story.m2.obj3",
 			"lines": [{"who": "story.who.hana", "say": "story.m2.l5", "after": 0},
 				{"who": "story.who.salem", "say": "story.m2.l6", "after": 25}]},
 		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 6, "objective": "story.m2.obj_plant",

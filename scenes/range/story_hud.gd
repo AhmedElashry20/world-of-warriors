@@ -309,7 +309,7 @@ func _show_end(m: StoryMission) -> void:
 	var lost := m.state == StoryMission.State.FAILED
 	# Lost: again. Won: the next mission; after the last, the campaign is complete (nothing to play
 	# next: the menu button is the way on).
-	var plan := StoryMission.end_plan(m.id, lost)
+	var plan := StoryMission.end_plan(m.id, lost, m.fail_key)
 	_end_head.text = tr(String(plan["head"]))
 	_end_head.add_theme_color_override("font_color", Color("e07a62") if lost else SPEAKER)
 	_end_play = String(plan["play"])

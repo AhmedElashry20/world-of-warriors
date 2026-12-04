@@ -302,3 +302,40 @@ func test_checkpoint_saved_with_the_character() -> void:
 	var run := StoryMission.load_mission("m1_dirah_sunset")
 	run.begin(2)
 	check(run.index == 2 and run.state == StoryMission.State.PLAYING and run.held == 0.0, "begin(2) starts at the third step")
+
+
+## A second way to lose, from the data: the ally a step has to keep alive falls.
+func test_escort_ally_falling_loses_the_mission() -> void:
+	var m := StoryMission.load_mission("m2_cairo_dawn")
+	check(m.problems().is_empty(), "m2 with its escort step has no problems")
+	check(m.escort_ally() == -1, "the first step has no escort")
+	m.begin()
+	m.tick(0.1, 0.0, 0, false, true)
+	check(m.state == StoryMission.State.PLAYING, "an ally falling in a step with no escort loses nothing")
+	m = StoryMission.load_mission("m2_cairo_dawn")
+	m.begin(2)
+	check(m.escort_ally() == 0, "the hold step escorts Hana (ally 0)")
+	var r := m.tick(0.1, 0.0, 0, false, false)
+	check(m.state == StoryMission.State.PLAYING and not r["done"], "she stands: still playing")
+	m.tick(0.1, 0.0, 0, false, true)
+	check(m.state == StoryMission.State.FAILED and m.fail_key == "story.m2.escort_lost", "she falls: lost, and the reason is hers")
+	var seen := StoryMission.new()
+	seen.set_from_array(m.to_array())
+	check(seen.state == StoryMission.State.FAILED and seen.fail_key == "story.m2.escort_lost", "the client is told why")
+	check_eq(StoryMission.end_plan(m.id, true, m.fail_key)["head"], "story.m2.escort_lost", "the end screen gives that reason")
+	check_eq(StoryMission.end_plan(m.id, true)["head"], "story.failed_overrun", "overrun keeps its own heading")
+	var bad := StoryMission.load_mission("m2_cairo_dawn")
+	bad.steps[2]["escort"] = {"ally": 5, "lost": "x"}
+	check(not bad.problems().is_empty(), "an escort naming an ally the mission does not have is reported")
+	var table := {}
+	var f := FileAccess.open("res://localization/strings.csv", FileAccess.READ)
+	while not f.eof_reached():
+		var row := f.get_csv_line()
+		if row.size() >= 3:
+			table[row[0]] = [row[1], row[2]]
+	for id: String in StoryMission.order():
+		var mm := StoryMission.load_mission(id)
+		for st: Dictionary in mm.steps:
+			if st.has("escort"):
+				var k := String(st["escort"]["lost"])
+				check(table.has(k) and not String(table[k][0]).is_empty() and not String(table[k][1]).is_empty(), "%s: %s has English and Arabic" % [id, k])

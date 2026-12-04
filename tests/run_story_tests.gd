@@ -8,9 +8,9 @@ extends SceneTree
 ## mission, not walking), and the bots hold their fire. (No class that reads the Settings autoload
 ## is named here: a test script compiles before the autoloads exist.)
 ## Second argument: `fail` (the loss), `resume` (Start from a checkpoint the server signed: the
-## mission begins at that step, the player moved there with what they carried), `forged` (Start
+## mission begins at that step, the player moved there with what they carried), `escort` (the ally a step keeps alive falls: lost, with her reason), `forged` (Start
 ## with a checkpoint skipping to the last step, badly signed: refused, begins at the first step).
-##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged]]
+##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged|escort]]
 
 const RANGE := "res://scenes/range/range.tscn"
 
@@ -123,6 +123,17 @@ func _run() -> void:
 		me.global_position = d.place("landmark")
 		return not d.enemies.is_empty(), 6.0)
 	check(waved, "holding, a wave of enemies comes (%d)" % d.enemies.size())
+	if variant == "escort":
+		var ally_id: int = d.friends[m.escort_ally()]
+		var friend: Node = server.players[ally_id]
+		server._damage(-98, null, friend, 500.0, false)
+		var lost_e := await _wait_until(func() -> bool:
+			me.global_position = d.place("landmark")
+			return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 4.0)
+		check(lost_e and m.fail_key == String(m.step()["escort"]["lost"]) and client.story_view.fail_key == m.fail_key, "the escorted ally falls: lost on both, with her reason (%s)" % m.fail_key)
+		check(not d._paid, "and nothing is paid")
+		_finish()
+		return
 	await _seconds(2.0)
 	check(m.held > 1.0 and absf(client.story_view.held - m.held) < 1.0, "held at the gate: %.1f s, the client sees %.1f s" % [m.held, client.story_view.held])
 	me.global_position = d.place("start")
