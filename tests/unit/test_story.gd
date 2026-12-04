@@ -458,7 +458,6 @@ func test_chapter_two() -> void:
 		for st in StoryMission.load_mission(id).steps:
 			for l: Dictionary in st.get("lines", []):
 				who[String(l["who"])] = true
-		who.merge({}, true)
 	var known := ["story.who.salem", "story.who.rashid", "story.who.hana", "story.who.yasser", "story.who.munir"]
 	var extra := []
 	for w: String in who.keys():
