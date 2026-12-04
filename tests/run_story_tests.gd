@@ -118,6 +118,20 @@ func _run() -> void:
 				v.velocity = Vector3.ZERO
 		return client.story_view.overrun > 1.0, 15.0)
 	check(falling, "away while they take it, it starts to fall (%.1f s), seen by the client" % client.story_view.overrun)
+	# Losing: "fail" as the second argument lets them have it; the server and the client see it
+	# failed, and no reward is paid.
+	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "fail":
+		m.overrun = StoryMission.OVERRUN_TIME - 0.3
+		var lost := await _wait_until(func() -> bool:
+			me.global_position = d.place("start")
+			return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 8.0)
+		check(lost, "overrun: the mission is failed, on the server and the client")
+		var gs1: Node = root.get_node_or_null("GameState")
+		var ch1 = gs1.get("character") if gs1 else null
+		check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id)), "a failed mission pays nothing")
+		check(not d._paid, "and the server sent no reward")
+		_finish()
+		return
 	me.global_position = d.place("landmark")
 	m.overrun = 0.0
 	# (The rest of the hold, not waited out: the mission's own test counts it.)

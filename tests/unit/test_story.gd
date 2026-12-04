@@ -51,7 +51,7 @@ func _translated(m: StoryMission) -> void:
 ## The order: Riyadh at sunset, then Cairo at dawn; each is sound; the next one is the first not
 ## done, the last once all are.
 func test_order_and_next() -> void:
-	check_eq(StoryMission.order(), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"], "three missions, in order: Riyadh, Cairo, Jeddah")
+	check_eq(StoryMission.order(), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"], "four missions, in order: Riyadh, Cairo, Jeddah, Damascus")
 	for id: String in StoryMission.order():
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
@@ -60,14 +60,15 @@ func test_order_and_next() -> void:
 	check_eq(StoryMission.next_id(PackedStringArray()), "m1_dirah_sunset", "nothing done: the first")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset"])), "m2_cairo_dawn", "the first done: the second")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m3_jeddah_noon", "two done: the third")
-	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m3_jeddah_noon", "all done: the last again")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m4_damascus_dusk", "three done: the fourth")
+	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), "m4_damascus_dusk", "all done: the last again")
 
 
 ## Open to play: the first at the start; every one done and the next; all once all are done.
 func test_open_missions() -> void:
 	check_eq(StoryMission.open_ids(PackedStringArray()), ["m1_dirah_sunset"], "at the start: the first only")
 	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset"])), ["m1_dirah_sunset", "m2_cairo_dawn"], "the first done: it and the second")
-	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"], "all done: all")
+	check_eq(StoryMission.open_ids(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"], "all done: all")
 
 
 ## Companions: Hana and Yasser come along; Rashid's section holds Masmak's gate.
@@ -184,3 +185,32 @@ func test_every_mission_has_a_reward_paid_once() -> void:
 		check(ch.take_match_xp(txn, float(m.xp), c) == -1 and ch.xp == xp and ch.level == lv, "%s: the same message again pays nothing" % id)
 		var back := CharacterData.from_dict(JSON.parse_string(JSON.stringify(ch.to_dict())), c)
 		check(back.take_match_xp(txn, float(m.xp), c) == -1, "%s: nor after a save and a load" % id)
+
+
+## The fourth mission (Damascus, the caravan khan): its own data, on its own map, no charge to set.
+func test_damascus_mission() -> void:
+	var m := StoryMission.load_mission("m4_damascus_dusk")
+	check(m != null and m.problems().is_empty(), "m4 loads, no problems")
+	check_eq(m.map_name, "damascus", "set in Damascus")
+	var kinds := []
+	for st in m.steps:
+		kinds.append(st["kind"])
+	check_eq(kinds, ["goto", "clear", "hold", "extract"], "reach, clear, hold, extract")
+	m.begin()
+	check(not m.tick(1.0, 50.0, 0)["done"], "far from the khan: not reached")
+	check(m.tick(1.0, 3.0, 0)["done"] and m.index == 1, "at the khan: on to the lane")
+	m.tick(1.0, 3.0, 4)
+	check(m.index == 1, "four in the lane: not cleared")
+	m.tick(1.0, 3.0, 0)
+	check(m.index == 2, "none left: on to holding the gate")
+	m.tick(40.0, 3.0, 0)
+	check(m.index == 3, "held: on to the car")
+	m.tick(1.0, 3.0, 0)
+	check_eq(m.state, StoryMission.State.WON, "in the car: won")
+	var f := StoryMission.load_mission("m4_damascus_dusk")
+	f.begin()
+	f.tick(1.0, 3.0, 0)
+	f.tick(1.0, 3.0, 0)
+	for i in 20:
+		f.tick(1.0, 90.0, 5)
+	check_eq(f.state, StoryMission.State.FAILED, "away while four or more hold the khan: failed")

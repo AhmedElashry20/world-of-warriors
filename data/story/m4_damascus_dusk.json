@@ -1,0 +1,22 @@
+{
+	"id": "m4_damascus_dusk",
+	"title": "story.m4.title",
+	"map": "damascus",
+	"time": "sunset", "xp": 250,
+	"allies_follow": true,
+	"allies": ["story.who.hana", "story.who.rashid"],
+	"briefing": ["story.m4.brief1", "story.m4.brief2", "story.m4.brief3"],
+	"steps": [
+		{"kind": "goto", "at": "landmark_approach", "radius": 8, "objective": "story.m4.obj1",
+			"lines": [{"who": "story.who.salem", "say": "story.m4.l1", "after": 1},
+				{"who": "story.who.hana", "say": "story.m4.l2", "after": 8}]},
+		{"kind": "clear", "at": "landmark", "radius": 40, "count": 4, "objective": "story.m4.obj2",
+			"lines": [{"who": "story.who.hana", "say": "story.m4.l3", "after": 0},
+				{"who": "story.who.rashid", "say": "story.m4.l4", "after": 7}]},
+		{"kind": "hold", "at": "landmark", "radius": 12, "seconds": 35, "objective": "story.m4.obj3",
+			"lines": [{"who": "story.who.rashid", "say": "story.m4.l5", "after": 0},
+				{"who": "story.who.salem", "say": "story.m4.l6", "after": 20}]},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "story.m4.obj4",
+			"lines": [{"who": "story.who.salem", "say": "story.m4.l7", "after": 0}]}
+	]
+}

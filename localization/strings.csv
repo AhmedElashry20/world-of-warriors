@@ -828,3 +828,18 @@ range.found_light,In the light again: you know where you are,رجعت للنور
 item.compass,Compass,بوصلة
 tip.stars,"At night, away from the lamps, your map loses your place: find north by the pole star, low over the horizon, or carry a compass.",بالليل بعيد عن النور خريطتك مش هتعرف إنت فين: الشمال تحت نجم القطب، واطي فوق الأفق، أو شيل بوصلة.
 range.compass_found,A compass: at night you will not lose your way,بوصلة: بالليل مش هتتوه تاني
+story.m4.title,Dusk at the Caravan Khan,غروب عند خان القوافل
+story.m4.brief1,"Damascus, the old city. The mercenaries have cut the road to the caravan khan to starve the traders of their last convoy.","دمشق، المدينة القديمة. المرتزقة قطعوا الطريق على خان القوافل علشان يمنعوا آخر قافلة للتجار."
+story.m4.brief2,Hana's cousins are the drivers inside. They cannot leave while armed men hold the lane.,ولاد عم هنا هما السواقين جوّا الخان. مش هيعرفوا يطلعوا طول ما رجالة مسلّحة ماسكة الزقاق.
+story.m4.brief3,"Reach the khan, clear the lane, hold the gate while the convoy gets out, then take the car.","وصّل للخان، نضّف الزقاق، اثبت عند البوابة لحد ما القافلة تخرج، وبعدين اركب العربية."
+story.m4.obj1,Reach the caravan khan,وصّل لخان القوافل
+story.m4.obj2,Clear the lane in front of the khan,نضّف الزقاق قدام الخان
+story.m4.obj3,Hold the gate while the convoy leaves,اثبت عند البوابة لحد ما القافلة تخرج
+story.m4.obj4,Get to the car,اركب العربية
+story.m4.l1,"The light is going. The drivers are waiting behind the khan's gate.",النور بيروح. السواقين مستنيين ورا بوابة الخان.
+story.m4.l2,"Stay close to the walls. They watch the lane from the roofs.",خليك جنب الحيطان. بيراقبوا الزقاق من فوق السطوح.
+story.m4.l3,"Four of them in the lane. Take them before the dark.",أربعة في الزقاق. خلّصهم قبل ما يضلّم.
+story.m4.l4,"One at the corner by the well, watch your left!",واحد عند الناصية جنب البير، خلّي بالك من شمالك!
+story.m4.l5,"The first carts are rolling out. Keep the gate clear.",أول العربيات بتتحرك. خلّي البوابة فاضية.
+story.m4.l6,"Last cart is through. A few more seconds.",آخر عربية عدّت. كمان ثواني.
+story.m4.l7,"All of them are out and safe. The car is past the corner, go!",كلهم خرجوا وبخير. العربية ورا الناصية، يلا!
