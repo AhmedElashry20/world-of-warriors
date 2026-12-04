@@ -60,3 +60,21 @@ func test_a_badly_closed_bank_does_not_flood_the_district() -> void:
 	t.build("tripoli", true)
 	check(t._deep_water.size() == 2, "Tripoli keeps its lake and sea (%d)" % t._deep_water.size())
 	t.free()
+
+
+func test_a_creek_bank_closed_along_the_edge_is_water() -> void:
+	# tools/maps/repair_water.py closed Dubai's creek bank (cut by the district's box) round the box's edge:
+	# the north-west corner is water, the middle of the district is not, and the game keeps the ring.
+	var c := CityMap.new()
+	c.build("dubai", true)
+	check(c._in_water(Vector2(-300.0, -265.0)), "Dubai: the creek is water at the north-west corner")
+	check(not c._in_water(Vector2(0.0, 0.0)), "Dubai: the middle is dry")
+	check(not c._in_water(Vector2(200.0, 200.0)), "Dubai: the south-east is dry")
+	for w: Dictionary in c.data["water"]:
+		check(c._water_ring(w).size() >= 3, "Dubai: its water ring is kept (%d points)" % w["poly"].size())
+	c.free()
+	var d := CityMap.new()
+	d.build("deira", true)
+	check(not d._in_water(Vector2(0.0, 0.0)) and not d._in_water(Vector2(-400.0, 0.0)), "Deira: the fighting area is dry")
+	check(d._in_water(Vector2(-548.0, 0.0)), "Deira: the creek's edge is water")
+	d.free()
