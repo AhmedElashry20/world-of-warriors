@@ -2535,6 +2535,8 @@ func _server_tick(dt: float) -> void:
 			# --wow-story-auto: the briefing taken as read after a moment (videos, tests).
 			if story.mission and story.mission.state == StoryMission.State.BRIEFING and GameState.cli.has("story-auto") and tdm.clock < tdm.rules.time_limit - 2.0:
 				story.begin()
+		if started == TdmMatch.Phase.WARMUP:
+			_clear_tags()
 		_tick_tags()
 		_tick_shells(dt)
 		_award_on_results()
@@ -5545,6 +5547,17 @@ func _tick_tags() -> void:
 			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
 				tag_taken.emit(confirmed)
 			break
+
+
+## Server: a new match starts with no tags on the ground. (A tag dropped in the last seconds of a
+## match lives PICKUP_LIFE, longer than the results screen and warm-up: it was confirmed in the next
+## match for a point no kill of that match had earned.)
+func _clear_tags() -> void:
+	for pid: int in _pickups.keys():
+		var kind: int = _pickups[pid]["kind"]
+		if kind == KIND_TAG0 or kind == KIND_TAG1:
+			_remove_pickup(pid)
+			_rpc_pickup_remove.rpc(pid)
 
 
 @rpc("authority", "call_remote", "reliable")

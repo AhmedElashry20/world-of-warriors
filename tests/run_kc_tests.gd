@@ -94,6 +94,20 @@ func _run() -> void:
 		check(denied and m.scores[team] == before and m.scores[1 - team] == their, "picking up a teammate's tag denies it: no point to anyone")
 	else:
 		check(false, "the fallen teammate drops a tag")
+	# A tag dropped in the last seconds of a match must not come into the next one (it lives 90 s,
+	# the results and the warm-up are 15): the new match starts with none on the ground.
+	server._damage(me.peer_id, me, foe, 999.0, false)
+	var late_tags := func(side: Node) -> int:
+		return side._pickups.keys().filter(func(i: int) -> bool: return int(side._pickups[i]["kind"]) in [side.KIND_TAG0, side.KIND_TAG1]).size()
+	check(late_tags.call(server) >= 1, "a late kill leaves a tag on the ground")
+	m.clock = 0.01
+	var results := await _wait_until(func() -> bool: return m.phase == TdmMatch.Phase.RESULTS, 2.0)
+	check(results and late_tags.call(server) >= 1, "it is still there on the results screen")
+	m.clock = 0.01
+	var warmup := await _wait_until(func() -> bool: return m.phase == TdmMatch.Phase.WARMUP, 2.0)
+	check(warmup and late_tags.call(server) == 0, "the next match starts with no tag on the ground (%d)" % late_tags.call(server))
+	var gone := await _wait_until(func() -> bool: return late_tags.call(client) == 0, 2.0)
+	check(gone, "and the client's ground is clear too")
 	_finish()
 
 
