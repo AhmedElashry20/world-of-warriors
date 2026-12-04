@@ -3,6 +3,17 @@
 Visible changes, newest first, with the screenshots that show them. Measurements are on this
 Mac (see PERFORMANCE_AUDIT.md for conditions).
 
+## 2026-12-04
+
+- Water in the cities: clear and pale at the bank with foam, dark and deep from 10 m out; grass no longer grows in it;
+  Deira's whole district was under water from a badly closed creek outline, now dry (`docs/screens/2026-12-04_graphics/`
+  water_baghdad_*, deira_flood_*).
+- Walls: Damascus, Beirut, Amman, Dubai, Deira and the lime-washed Tripoli and Algiers walls have grain (grey_plaster_03 in
+  place of the featureless beige); Baghdad's walls are buff stone, not teal-and-orange; Cairo's bricks are quieter and
+  no longer repeat every 3 m (damascus_*, baghdad_*, cairo_*, tripoli_*).
+- Flat ground joined per 200 m: Riyadh street view 396 -> 337 draw calls, same look (riyadh_street_before_after.jpg).
+- `docs/GEMINI_PROMPTS_2026-12-04.md`: prompts and commands for each city style's own walls and paving.
+
 ## 2026-10-22
 
 - Stances seen by others: prone (lying, rifle level), lean (tilt), crouch with the rifle at the
