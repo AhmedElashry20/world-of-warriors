@@ -118,7 +118,7 @@ static func parked_pickup_mesh() -> ArrayMesh:
 	var holder := Node3D.new()
 	var root := build_pickup(holder, Color.WHITE)
 	_paint_by_instance(root)
-	_parked_pickup = MapKit.merge_nodes(holder)
+	_parked_pickup = one_surface(MapKit.merge_nodes(holder))
 	holder.free()
 	return _parked_pickup
 
@@ -203,9 +203,99 @@ static func parked_mesh() -> ArrayMesh:
 	var holder := Node3D.new()
 	var root := build(holder, Color.WHITE)
 	_paint_by_instance(root)
-	_parked = MapKit.merge_nodes(holder)
+	_parked = one_surface(MapKit.merge_nodes(holder))
 	holder.free()
 	return _parked
+
+
+## `mesh` (a surface per plain StandardMaterial3D) as one surface drawn by parked_car.gdshader, each
+## vertex carrying its surface's index in UV.x and the materials passed as the shader's uniforms:
+## a far car was seven draw calls (and seven again in each shadow pass), now one. Returned as it is
+## when a material is not of the plain kind the shader draws the same way (a texture, transparency,
+## another cull or shading mode, a specular other than 0.5).
+const PARKED_SHADER := "res://scenes/range/parked_car.gdshader"
+const PARKED_PARTS := 8
+static func one_surface(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh.get_surface_count() < 2 or mesh.get_surface_count() > PARKED_PARTS:
+		return mesh
+	var albedos := PackedVector3Array()
+	var params := PackedVector3Array()
+	var emissions := PackedVector3Array()
+	var energies := PackedFloat32Array()
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	# (The surfaces last to first: where two parts' faces lie in one plane, the one the separate
+	# surfaces showed is drawn last. In that order a picture of 20 far cars differed from the seven
+	# surfaces' in 54 of 921,600 pixels; first to last, 710.)
+	var count := mesh.get_surface_count()
+	for part in count:
+		var s := count - 1 - part
+		var m := mesh.surface_get_material(s) as StandardMaterial3D
+		if m == null or not plain(m):
+			return mesh
+		var a := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if a[Mesh.ARRAY_NORMAL] == null or a[Mesh.ARRAY_COLOR] != null:
+			return mesh
+		var base := verts.size()
+		verts.append_array(v)
+		normals.append_array(a[Mesh.ARRAY_NORMAL])
+		for k in v.size():
+			uvs.append(Vector2(part, 0.0))
+		var own: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if own.is_empty():
+			for k in v.size():
+				idx.append(base + k)
+		else:
+			for k: int in own:
+				idx.append(base + k)
+		var c := m.albedo_color
+		albedos.append(Vector3(c.r, c.g, c.b))
+		params.append(Vector3(m.metallic, m.roughness, 1.0 if m.vertex_color_use_as_albedo else 0.0))
+		emissions.append(Vector3(m.emission.r, m.emission.g, m.emission.b))
+		energies.append(m.emission_energy_multiplier if m.emission_enabled else 0.0)
+	for k in range(mesh.get_surface_count(), PARKED_PARTS):
+		albedos.append(Vector3.ZERO)
+		params.append(Vector3.ZERO)
+		emissions.append(Vector3.ZERO)
+		energies.append(0.0)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = load(PARKED_SHADER)
+	mat.set_shader_parameter("albedos", albedos)
+	mat.set_shader_parameter("params", params)
+	mat.set_shader_parameter("emissions", emissions)
+	mat.set_shader_parameter("energies", energies)
+	out.surface_set_material(0, mat)
+	return out
+
+
+## Whether StandardMaterial3D `m` is drawn by parked_car.gdshader as by its own: plain colours lit
+## per pixel, opaque, back faces culled, the default lighting models.
+static func plain(m: StandardMaterial3D) -> bool:
+	return m.albedo_texture == null and m.metallic_texture == null and m.roughness_texture == null and m.emission_texture == null \
+			and not m.normal_enabled and not m.rim_enabled and not m.clearcoat_enabled and not m.anisotropy_enabled \
+			and not m.ao_enabled and not m.heightmap_enabled and not m.subsurf_scatter_enabled and not m.backlight_enabled \
+			and not m.refraction_enabled and not m.detail_enabled \
+			and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.albedo_color.a >= 1.0 \
+			and m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and m.cull_mode == BaseMaterial3D.CULL_BACK \
+			and m.diffuse_mode == BaseMaterial3D.DIFFUSE_BURLEY and m.specular_mode == BaseMaterial3D.SPECULAR_SCHLICK_GGX \
+			and m.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and m.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY \
+			and is_equal_approx(m.metallic_specular, 0.5) and not m.vertex_color_is_srgb and not m.use_point_size \
+			and m.uv1_scale == Vector3.ONE and m.uv1_offset == Vector3.ZERO and not m.uv1_triplanar \
+			and m.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED and not m.grow and not m.disable_receive_shadows \
+			and not m.disable_ambient_light and not m.disable_fog and not m.disable_specular_occlusion \
+			and m.emission_operator == BaseMaterial3D.EMISSION_OP_ADD and not m.fixed_size and m.render_priority == 0 \
+			and m.next_pass == null
 
 
 ## `clear_glass`: tinted glass one sees the people inside through (the cars that are driven; the
