@@ -21,3 +21,22 @@ func test_climb_effort() -> void:
 	check_near(FpsMovement.slope_effort(cfg, Vector3.UP, Vector3(0, 0, -1)), 1.0, "flat ground")
 	var steep := Vector3(0, 1, 2.0).normalized()
 	check_near(FpsMovement.slope_effort(cfg, steep, Vector3(0, 0, -1)), 1.0 + cfg.max_uphill_effort, "a steep climb is capped at +120%")
+
+
+func test_wind_share_of_speed_and_effort() -> void:
+	var cfg := BalanceConfig.new()
+	var gale := Vector2(0, -cfg.wind_max_speed)  # blowing towards -Z at the top speed
+	var into := FpsMovement.wind_share(cfg, gale, Vector3(0, 0, 1))
+	check_near(float(into[0]), 1.0 - cfg.wind_headwind_max_penalty, "walking into a full gale: -32% speed (0.68)")
+	check_near(float(into[1]), 1.0 + cfg.wind_max_effort, "and 1.6 x the effort")
+	var with := FpsMovement.wind_share(cfg, gale, Vector3(0, 0, -1))
+	check_near(float(with[0]), 1.0 + cfg.wind_tailwind_max_bonus, "with it: +6% (1.06)")
+	check_near(float(with[1]), 1.0, "no extra effort")
+	var across := FpsMovement.wind_share(cfg, gale, Vector3(1, 0, 0))
+	check_near(float(across[0]), 1.0, "across it: neither")
+	var calm := FpsMovement.wind_share(cfg, Vector2(0, -cfg.wind_min_speed), Vector3(0, 0, 1))
+	check_near(float(calm[0]), 1.0, "a breeze at the least speed does nothing")
+	var still := FpsMovement.wind_share(cfg, Vector2.ZERO, Vector3(0, 0, 1))
+	check_near(float(still[0]), 1.0, "no wind: 1")
+	var mid := FpsMovement.wind_share(cfg, Vector2(0, -10.0), Vector3(0, 0, 1))
+	check(float(mid[0]) < 1.0 and float(mid[0]) > 0.68, "a 10 m/s wind: %.3f of the speed" % float(mid[0]))

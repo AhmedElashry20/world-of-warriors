@@ -225,6 +225,36 @@ func _run() -> void:
 	var up_want := 1.0 + (1.0 / 6.0) * cfg.uphill_stamina
 	check(cost_up / cost_sand > 1.2 and cost_up / cost_sand < up_want + 0.05, "and %.2f up a 1-in-6 sand ramp (x%.2f of the flat sand's, the rule says %.2f)" % [cost_up, cost_up / cost_sand, up_want])
 
+	# The wind (CLAUDE.md): a 17 m/s gale blowing to -Z slows a run into it (+Z) by 32%, helps one with
+	# it by 6%, does not touch one across it, and is kept off by a roof over the head.
+	var gale := Vector2(0, -cfg.wind_max_speed)
+	var wind_into := await _player(Vector3(-100, 0.1, -80))
+	wind_into.wind = gale
+	_hold_yaw(wind_into, Vector2(0, -1), 0, 2.0, PI)
+	var wind_with := await _player(Vector3(-96, 0.1, -80))
+	wind_with.wind = gale
+	_hold_yaw(wind_with, Vector2(0, -1), 0, 2.0, 0.0)
+	var wind_across := await _player(Vector3(-92, 0.1, -80))
+	wind_across.wind = gale
+	_hold_yaw(wind_across, Vector2(0, -1), 0, 2.0, PI * 0.5)
+	_box(Vector3(-84, 4.0, -70), Vector3(6, 0.2, 40))
+	await physics_frame
+	var wind_roofed := await _player(Vector3(-84, 0.1, -80))
+	wind_roofed.wind = gale
+	_hold_yaw(wind_roofed, Vector2(0, -1), 0, 2.0, PI)
+	check(absf(_flat(wind_into) - cfg.run_speed * 0.68) < 0.12, "running into a full gale: %.2f m/s (0.68 of %.2f)" % [_flat(wind_into), cfg.run_speed])
+	check(absf(_flat(wind_with) - cfg.run_speed * 1.06) < 0.12, "with it: %.2f m/s (1.06 of it)" % _flat(wind_with))
+	check(absf(_flat(wind_across) - cfg.run_speed) < 0.12, "across it: %.2f m/s, untouched" % _flat(wind_across))
+	check(absf(_flat(wind_roofed) - cfg.run_speed) < 0.12, "into it under a roof: %.2f m/s, untouched" % _flat(wind_roofed))
+	# Its wind rides the own state: the ack, then x and z of the wind.
+	var own: Array = wind_into.snapshot()
+	own.append(7)
+	own.append(gale.x)
+	own.append(gale.y)
+	var heard := await _player(Vector3(-100, 0.1, -60))
+	heard.set_state(own)
+	check(heard.wind == gale, "the server's wind comes with a player's own state")
+
 	# Injured (CLAUDE.md): below 30% health a quarter slower; at 40% not.
 	var limping := await _player(Vector3(-60, 0.1, -40))
 	limping.hp = limping.MAX_HP * 0.25

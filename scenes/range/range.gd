@@ -2445,7 +2445,18 @@ func _rpc_mosque_closed() -> void:
 	mosque_closed.emit()
 
 
+## The wind the server's bodies feel (Wind.vector at the last WIND_STEP_TICKS), the same for all.
+## Held for WIND_STEP_TICKS between changes: a client predicting with the wind it last heard is
+## wrong only in the moment it changes, not on every state.
+const WIND_STEP_TICKS := 120
+var _wind_sim := Wind.new()
+var _wind_now := Vector2.ZERO
+
+
 func _server_tick(dt: float) -> void:
+	_wind_sim.advance(dt)
+	if _tick % WIND_STEP_TICKS == 0:
+		_wind_now = _wind_sim.vector(cfg)
 	var costing := GameState.cli.has("cost-probe")
 	if costing:
 		_cost_at = Time.get_ticks_usec()
@@ -2586,6 +2597,7 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		if not p.at_mounted_gun():
 			return {"shots": []}
 	var t_sim := Time.get_ticks_usec()
+	p.wind = _wind_now
 	var res := p.simulate(f, dt)
 	cost["body: simulate"] = int(cost.get("body: simulate", 0)) + Time.get_ticks_usec() - t_sim
 	# A hard landing hurts (a jump off a roof): the circle's way, past any armour, its own name
@@ -5732,6 +5744,8 @@ func _send_snapshots() -> void:
 		if me:
 			own = me.snapshot()
 			own.append(ps.last_done)
+			own.append(me.wind.x)
+			own.append(me.wind.y)
 		var others := PackedByteArray()
 		var near: Array = []
 		for id in brief:
@@ -6038,6 +6052,9 @@ func _update_target_visuals() -> void:
 ## Must run inside a physics tick.
 func _reconcile(s: Array) -> void:
 	var ack: int = s[NetPlayer.S_ACK]
+	# The server's wind, for the inputs predicted from here on (the state compared below was made with it).
+	if s.size() > NetPlayer.S_ACK + 2:
+		local_player.wind = Vector2(float(s[NetPlayer.S_ACK + 1]), float(s[NetPlayer.S_ACK + 2]))
 	var guess: Variant = _predicted.get(ack)
 	while not _pending.is_empty() and _pending[0].seq <= ack:
 		_predicted.erase(_pending.pop_front().seq)

@@ -367,6 +367,12 @@ var _roll := 0.0
 ## The speed share of the ground last stood on (FpsMovement.surface_speed): sand is slower than
 ## stone. Read from the floor's collider after each move, the same on the server and the client.
 var ground_speed := 1.0
+## The wind now (m/s, the way it blows to): the server's, set on every body it steps and sent to its
+## own player with its state; 0 until there is one. A body out in the open going into it is slower
+## (FpsMovement.wind_share).
+var wind := Vector2.ZERO
+## The extra effort of the wind on the step just taken (1 with none), for the stamina.
+var _wind_effort := 1.0
 ## The same ground's stamina share (FpsMovement.surface_stamina): a sprint over sand tires more.
 var ground_stamina := 1.0
 ## The floor's normal last stood on, natural ground only (for the slope's share of the speed,
@@ -565,12 +571,15 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
 		_step_tactical(input, dt)
 		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
+		# The wind, out in the open and on the ground.
+		var blow := _wind_share(input) if grounded else [1.0, 1.0]
+		_wind_effort = blow[1]
 		# Injured (CLAUDE.md: below injury_health_fraction of full health): injury_speed_penalty slower.
 		var hurt := 1.0 - cfg.injury_speed_penalty if injured() else 1.0
 		# A hurt leg: a limp, slower (the Unreal rules' WoundLegSpeed).
 		if leg_wound:
 			hurt *= cfg.wound_leg_speed
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
@@ -798,6 +807,9 @@ static func same_state(guess: Array, server: Array, tol := 0.001) -> bool:
 
 ## Moves the body to an authoritative state from a snapshot.
 func set_state(s: Array) -> void:
+	# (Its own state ends with the ack, then the server's wind.)
+	if s.size() > S_ACK + 2:
+		wind = Vector2(float(s[S_ACK + 1]), float(s[S_ACK + 2]))
 	global_position = Vector3(s[1], s[2], s[3])
 	velocity = Vector3(s[4], s[5], s[6])
 	yaw = s[7]
@@ -860,10 +872,28 @@ func limping() -> bool:
 ## (cut short by stopping the sprint, it rests all the same).
 ## Spends breath sprinting (by the ground's effort) and on a jump just made (`was_grounded` and
 ## now going up), and gives it back after a pause, faster with the pills' energy.
+## The wind's share of the speed and effort for the way `input` moves (FpsMovement.wind_share), 1 and
+## 1 with a roof over the head: a ray up from it, only asked while it would matter.
+func _wind_share(input: NetInput) -> Array:
+	if wind == Vector2.ZERO or input.move.length() < 0.1:
+		return [1.0, 1.0]
+	var share := FpsMovement.wind_share(cfg, wind, FpsMovement.wish_dir(input))
+	if is_equal_approx(float(share[0]), 1.0) and is_equal_approx(float(share[1]), 1.0):
+		return share
+	var up := global_position + Vector3(0.0, 1.7, 0.0)
+	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(up, up + Vector3(0.0, WIND_COVER_HEIGHT, 0.0), 1)).is_empty():
+		return [1.0, 1.0]
+	return share
+
+
+## How far over the head a roof still keeps the wind off.
+const WIND_COVER_HEIGHT := 12.0
+
+
 func _step_stamina(dt: float, was_grounded: bool) -> void:
 	var most := cfg.fight_stamina
 	# The ground's share of the effort, and the climb's (BalanceConfig.surfaces, uphill_stamina).
-	var effort := ground_stamina * FpsMovement.slope_effort(cfg, floor_normal, Vector3(velocity.x, 0.0, velocity.z))
+	var effort := ground_stamina * FpsMovement.slope_effort(cfg, floor_normal, Vector3(velocity.x, 0.0, velocity.z)) * _wind_effort
 	var spent := 0.0
 	if sprinting and Vector2(velocity.x, velocity.z).length() > 1.0:
 		spent += cfg.sprint_stamina_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)

@@ -5,7 +5,7 @@ extends RefCounted
 ## client's prediction matches the server until something else (a collision, lost input) differs.
 ## The ground's surface and slope and an injury slow it (shares passed in by the body: surface_speed,
 ## slope_speed, BalanceConfig's injury); the body's stamina reads surface_stamina and slope_effort;
-## needs and wind are not applied here yet.
+## the wind's share is wind_share (applied by the body when it is out in the open); needs are not.
 
 const ACCEL_GROUND := 12.0
 const ACCEL_AIR := 2.5
@@ -103,6 +103,15 @@ static func slope_effort(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
 	flat = flat.normalized()
 	var grade := -(n.x * flat.x + n.z * flat.z) / n.y
 	return 1.0 + clampf(grade * cfg.uphill_stamina, 0.0, cfg.max_uphill_effort)
+
+
+## The wind's share of the speed for a body going along `dir` in `wind` (m/s, the way it blows to;
+## Wind.move_factor, CLAUDE.md: up to -32% into it, up to +6% with it) and the extra effort it costs
+## (Wind.effort). A sheltered body (indoors, under a roof) has none: [1.0, 1.0].
+static func wind_share(cfg: BalanceConfig, wind: Vector2, dir: Vector3) -> Array:
+	if wind == Vector2.ZERO or Vector2(dir.x, dir.z).length() < 0.01:
+		return [1.0, 1.0]
+	return [Wind.move_factor(dir, wind, cfg), Wind.effort(dir, wind, cfg)]
 
 
 static func wish_dir(input: NetInput) -> Vector3:
