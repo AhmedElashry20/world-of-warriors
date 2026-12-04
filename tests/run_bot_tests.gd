@@ -555,6 +555,20 @@ func _run() -> void:
 	physics_frame.disconnect(pin_stuck)
 	check(replanned and not brain._route.is_empty(),
 		"a bot that gets nowhere along its route for %.0f s makes the way again (re-plans %d -> %d)" % [brain.JAM_AFTER, before, brain.replans])
+	# Held 1.5 m short of a waypoint: the next re-plan passes it instead of routing again.
+	var me_p: Vector3 = brain.body.global_position
+	brain._route = [me_p + Vector3(1.5, 0.0, 0.0), me_p + Vector3(20.0, 0.0, 0.0), me_p + Vector3(40.0, 0.0, 0.0)]
+	var left0: int = brain._route.size()
+	brain._replan()
+	check(brain._route.size() == left0 - 1 and brain._route[0].distance_to(me_p) > 10.0,
+		"a bot held 1.5 m short of a waypoint passes it and heads for the next (%d -> %d points)" % [left0, brain._route.size()])
+	# Re-planning twice running, it jumps as it frees itself.
+	brain._route = [me_p + Vector3(30.0, 0.0, 0.0)]
+	brain._jam_run = 1
+	brain._unjam_left = 0.0
+	brain._replan()
+	check(brain._unjam_left > 0.0 and not brain._route.is_empty(),
+		"a bot stuck twice running jumps (%.1f s) and gets a way out" % brain._unjam_left)
 	physics_frame.disconnect(keep_push)
 	_server.bots_oblivious = false
 	_server.bots_objective = Vector3.INF
