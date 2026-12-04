@@ -770,9 +770,10 @@ func _style_materials() -> Dictionary:
 		"hijazi":
 			return {"wall": MapKit.building("white_rough_plaster", 1.6, "2k", Color(0.96, 0.94, 0.9), "plaster_stone_wall_02"),
 				"stone": MapKit.building("plaster_stone_wall_02", 2.1, "2k", Color(0.95, 0.92, 0.86)), "ground": "cobblestone_square"}
-		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay).
+		# Old Baghdad: bare yellow brick (the red bricks' scan turned to the buff of its fired clay, 2026-11: it came out
+		# teal and orange like camouflage, 2026-12-04; the sandstone's courses, tinted buff, read as fired clay).
 		"baghdadi":
-			return {"wall": MapKit.building("red_brick_plaster_patch_02", 1.6, "1k", Color(1.05, 1.32, 1.18)),
+			return {"wall": MapKit.building("large_sandstone_blocks_01", 1.2, "1k", Color(0.98, 0.86, 0.62)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.96, 0.9, 0.78)), "ground": "cobblestone_square"}
 		# Tripoli's old city: whitewash over the stone, renewed every year, paved lanes.
 		"maghrebi":
