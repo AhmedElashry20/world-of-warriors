@@ -85,6 +85,22 @@ const SMOKE_EVERY := 20.0
 const SMOKE_BEHIND := 4.0
 const SMOKE_GO := 9.0
 
+## Pushing to an objective under fire (hp zone, cp landmark, dom flag): a bot with an objective
+## runs its route at a sprint, facing where it runs, instead of strafing at the enemy, unless the
+## enemy is within PUSH_NEAR or it is hurt (below PUSH_HURT hp it fights from cover as before).
+## A fight that stays that close for PUSH_FIGHT_MAX s is broken off: the bot pushes for PUSH_BREAK
+## s anyway (nobody wins a stand-off in the open; the objective is worth more).
+const PUSH_NEAR := 12.0
+const PUSH_HURT := 40.0
+const PUSH_FIGHT_MAX := 6.0
+const PUSH_BREAK := 8.0
+## Stuck on a route: JAM_AFTER s of walking it without getting JAM_MOVE m from where it was, and
+## the way is made again (twice running: the bot also steps aside and tries a straight line).
+const JAM_AFTER := 4.0
+const JAM_MOVE := 1.5
+## Progress that clears the count of re-plans.
+const JAM_FREE := 6.0
+
 var body: NetPlayer
 var state := State.PATROL
 var target: NetPlayer
@@ -157,6 +173,14 @@ var _throw_smoke := false
 var _throw_flash := false
 var _look_away_left := 0.0
 var _rush_left := 0.0
+var _pushing := false
+var _close_fight := 0.0
+var _break_left := 0.0
+var _jam_at := Vector3.INF
+var _jam_t := 0.0
+var _jam_run := 0
+## How many times a stuck bot has re-planned (for the tests and the logs).
+var replans := 0
 ## Where to hide behind the smoke just thrown (INF: nowhere), and for how much longer.
 var _hide_at := Vector3.INF
 var _hide_left := 0.0
@@ -348,14 +372,23 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 			else:
 				buttons |= NetInput.SPRINT if state == State.INVESTIGATE else 0
 		State.COMBAT:
-			buttons |= _fight(dt)
+			var fought := _fight(dt)
 			move_to = _combat_step(dt)
+			if _pushing:
+				# On the run to the objective: no aiming or shooting on the way.
+				fought &= ~(NetInput.AIM | NetInput.FIRE)
+				buttons |= NetInput.SPRINT
+			buttons |= fought
+	if state != State.COMBAT:
+		_pushing = false
 	if move_to != Vector3.INF:
 		f.move = _move_towards(move_to, dt)
 		if look_at == Vector3.INF and state != State.COMBAT:
 			look_at = Vector3(move_to.x, body.eye_position().y, move_to.z)
 	if state == State.COMBAT and target:
 		look_at = _aim_point()
+	if _pushing and move_to != Vector3.INF:
+		look_at = Vector3(move_to.x, body.eye_position().y, move_to.z)
 	if look_at != Vector3.INF:
 		_turn_towards(look_at, dt, state == State.COMBAT)
 	if state != State.PATROL or move_to == Vector3.INF:
@@ -366,6 +399,7 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 		buttons |= NetInput.WALK
 	if _crouch:
 		buttons |= NetInput.CROUCH
+	_unstick(dt, move_to != Vector3.INF and (state != State.COMBAT or _pushing))
 	if _lean_now != 0 and state == State.COMBAT:
 		buttons |= NetInput.LEAN_RIGHT if _lean_now > 0 else NetInput.LEAN_LEFT
 	# Sprinting needs forward movement and no aiming or crouching.
@@ -646,11 +680,24 @@ func _fight(dt: float) -> int:
 func _combat_step(dt: float) -> Vector3:
 	var me := body.global_position
 	var obj := _to_objective()
+	_pushing = false
 	if obj != Vector3.INF:
-		_cover = Vector3.INF
-		_hiding = false
-		_crouch = false
-		return obj
+		_break_left = maxf(_break_left - dt, 0.0)
+		var close := _visible and body.global_position.distance_to(last_known) < PUSH_NEAR
+		_close_fight = _close_fight + dt if close else 0.0
+		if _close_fight > PUSH_FIGHT_MAX:
+			_close_fight = 0.0
+			_break_left = PUSH_BREAK
+		if body.hp >= PUSH_HURT and (_break_left > 0.0 or not close):
+			_pushing = true
+			_cover = Vector3.INF
+			_hiding = false
+			_crouch = false
+			_lean_now = 0
+			return obj
+	else:
+		_close_fight = 0.0
+		_break_left = 0.0
 	var to := last_known - me
 	to.y = 0.0
 	var d := to.length()
@@ -817,6 +864,56 @@ func _to_objective() -> Vector3:
 		_goal = objective
 		_route = _route_fn.call(me, objective) if _route_fn.is_valid() else [objective]
 	return _follow_route()
+
+
+## Called each think with whether the bot is walking a route it chose (not holding a spot in a
+## fight, not healing, not waiting): a bot that gains no ground for JAM_AFTER s makes its way again.
+func _unstick(dt: float, routed: bool) -> void:
+	var me := body.global_position
+	if not routed or _jam_at == Vector3.INF:
+		_jam_t = 0.0
+		_jam_at = me
+		return
+	var d := Vector2(me.x - _jam_at.x, me.z - _jam_at.z).length()
+	if d > JAM_MOVE:
+		_jam_at = me
+		_jam_t = 0.0
+		if d > JAM_FREE:
+			_jam_run = 0
+		return
+	_jam_t += dt
+	if _jam_t < JAM_AFTER:
+		return
+	_jam_t = 0.0
+	_jam_at = me
+	_replan()
+
+
+func _replan() -> void:
+	replans += 1
+	_jam_run += 1
+	var me := body.global_position
+	var goal := _goal
+	if not _route.is_empty():
+		goal = _route[-1]
+	if state != State.PATROL and objective != Vector3.INF and _to_objective() != Vector3.INF:
+		goal = objective
+	if goal == Vector3.ZERO or goal == Vector3.INF:
+		_route.clear()
+		return
+	if _jam_run >= 3 and state == State.PATROL:
+		# Three times: that place is not for reaching; another patrol goal.
+		_jam_run = 0
+		_route.clear()
+		return
+	if _jam_run >= 2:
+		# Twice running: step aside, and straight for it first.
+		_sidestep = _rng.randf_range(1.0, 2.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
+		_route = [goal]
+	else:
+		_route = _route_fn.call(me, goal) if _route_fn.is_valid() else [goal]
+	_goal = goal
+	_wait = 0.0
 
 
 func _follow_route() -> Vector3:

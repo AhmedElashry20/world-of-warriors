@@ -348,6 +348,8 @@ signal story_line(who: String, say: String)
 var bots_passive := false
 ## Bots move as usual but never fire or throw (for tests of where they go).
 var bots_hold_fire := false
+## Test only: an objective every bot pushes for (as a hardpoint's zone does), INF for none.
+var bots_objective := Vector3.INF
 ## Tests only: the bots see no enemy at all (they walk their way and never turn to a fight), for the
 ## checks that measure where bots go while `bots_hold_fire` keeps a fight from ever being won.
 var bots_oblivious := false
@@ -1928,6 +1930,7 @@ func _run_bots(dt: float) -> void:
 			if not tags.is_empty() and not brain.target:
 				bot_patrol = tags
 		# Domination: go for the flags the team does not hold (all of them once it holds all).
+		var dom_objective := Vector3.INF
 		if dom:
 			var goals := PackedVector3Array()
 			for i in 3:
@@ -1946,8 +1949,22 @@ func _run_bots(dt: float) -> void:
 						brain._route = []
 						brain._goal = goals[0]
 			bot_patrol = goals
+			# The flag to push for under fire: the nearest one the team does not hold.
+			var near := INF
+			for i in 3:
+				if int(dom.flags[i][2]) != tdm.team_of(id):
+					var fp := Vector3(dom.flags[i][0], 0.1, dom.flags[i][1])
+					var fd := fp.distance_to(brain.body.global_position)
+					if fd < near:
+						near = fd
+						dom_objective = fp
+			if dom_objective != Vector3.INF:
+				brain.objective_radius = Domination.RADIUS
 		# Hardpoint: everyone heads for the zone and stays in it, fighting on the way.
-		brain.objective = Vector3.INF
+		brain.objective = dom_objective
+		if bots_objective != Vector3.INF:
+			brain.objective = bots_objective
+			brain.objective_radius = 6.0
 		if story and story.mission and story.mission.state == StoryMission.State.PLAYING:
 			bot_patrol = story.steer(id, brain)
 		if hardpoint:

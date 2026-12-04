@@ -485,6 +485,79 @@ func _run() -> void:
 		# place is still under its watch.)
 		check(off < FalconSim.SIGHT, "the place reported is under its watch (%.1f m from its point; bot at %s, place %s, falcon to %s)" % [off, brain.body.global_position.snapped(Vector3.ONE * 0.1), brain.last_known.snapped(Vector3.ONE * 0.1), bird.target.snapped(Vector3.ONE * 0.1)])
 		check(brain._falcon_wait > FalconSim.COOLDOWN, "and rests (%.0f s) before the next" % brain._falcon_wait)
+
+	# Pushing to an objective under fire: the enemy 24 m behind it, the bot runs for the objective
+	# (37 m ahead) instead of strafing at the player; with the enemy 8 m off it fights, and breaks
+	# the stand-off off after PUSH_FIGHT_MAX s.
+	var me_spot := [me_at]
+	var keep_push := func() -> void:
+		me.hp = me.MAX_HP
+		me.velocity = Vector3.ZERO
+		me.global_position = me_spot[0]
+	physics_frame.connect(keep_push)
+	brain.body.hp = brain.body.MAX_HP
+	brain._blind_left = 0.0
+	brain.state = 0
+	var objective: Vector3 = ground.call(-50.0, -8.0)
+	_server.bots_objective = objective
+	var fight_from := func(bot_pos: Vector3) -> void:
+		brain.body.global_position = bot_pos
+		brain.body.velocity = Vector3.ZERO
+		var d: Vector3 = me.global_position - bot_pos
+		brain._yaw = atan2(-d.x, -d.z)
+		brain.target = me
+		brain.last_known = me.global_position
+		brain._set_state(brain.State.COMBAT)
+		brain._visible = true
+		brain._seen_for = 1.0
+		brain._unseen_for = 0.0
+		brain._close_fight = 0.0
+		brain._break_left = 0.0
+	var replans0: int = brain.replans
+	fight_from.call(ground.call(-50.0, 29.0))
+	var start_gap := Vector2(brain.body.global_position.x - objective.x, brain.body.global_position.z - objective.z).length()
+	var saw_push := await _wait_until(func() -> bool: return brain._pushing, 3.0)
+	var gap0 := Vector2(brain.body.global_position.x - objective.x, brain.body.global_position.z - objective.z).length()
+	await _seconds(2.0)
+	var gap := Vector2(brain.body.global_position.x - objective.x, brain.body.global_position.z - objective.z).length()
+	check(saw_push and gap0 - gap > 7.0,
+		"a fighting bot, the enemy 24 m behind, still closes on the objective: %.0f m closer in 2 s (sideways it would be 2 m), state %d" % [gap0 - gap, brain.state])
+	check(brain.replans == replans0, "and walking well, it never re-plans")
+	me_spot[0] = ground.call(-50.0, 37.0)
+	fight_from.call(ground.call(-50.0, 29.0))
+	await _seconds(3.0)
+	var held_close: bool = not brain._pushing
+	check(held_close, "with the enemy 8 m off it stands and fights, not running past (visible %s, %.1f m off, state %d, hp %.0f)" % [brain._visible, brain.body.global_position.distance_to(brain.last_known), brain.state, brain.body.hp])
+	var broke := await _wait_until(func() -> bool: return brain._pushing, brain.PUSH_FIGHT_MAX + 4.0)
+	check(broke, "and breaks a stand-off it cannot win off after %.0f s, to push on" % brain.PUSH_FIGHT_MAX)
+	# Hurt, it fights from cover instead of running.
+	me_spot[0] = me_at
+	fight_from.call(ground.call(-50.0, 29.0))
+	brain.body.hp = brain.PUSH_HURT - 5.0
+	await _seconds(1.5)
+	check(not brain._pushing, "a bot hurt below %.0f hp does not run on (it has %.0f)" % [brain.PUSH_HURT, brain.body.hp])
+	brain.body.hp = brain.body.MAX_HP
+	# Stuck: held in place on its way to the objective (nothing in view), it makes the way again.
+	_server.bots_oblivious = true
+	brain.target = null
+	brain._visible = false
+	brain.last_known = objective
+	brain._set_state(brain.State.PATROL)
+	brain._set_state(brain.State.INVESTIGATE)
+	brain._route = []
+	var held_at: Vector3 = ground.call(-50.0, 29.0)
+	var pin_stuck := func() -> void:
+		brain.body.global_position = held_at
+		brain.body.velocity = Vector3.ZERO
+	physics_frame.connect(pin_stuck)
+	var before: int = brain.replans
+	var replanned := await _wait_until(func() -> bool: return brain.replans > before, brain.JAM_AFTER + 4.0)
+	physics_frame.disconnect(pin_stuck)
+	check(replanned and not brain._route.is_empty(),
+		"a bot that gets nowhere along its route for %.0f s makes the way again (re-plans %d -> %d)" % [brain.JAM_AFTER, before, brain.replans])
+	physics_frame.disconnect(keep_push)
+	_server.bots_oblivious = false
+	_server.bots_objective = Vector3.INF
 	_finish()
 
 

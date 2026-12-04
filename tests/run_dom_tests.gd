@@ -54,7 +54,6 @@ func _run() -> void:
 	server.bots_hold_fire = true
 	# (Two held-fire teams meeting on the way never settle it: a bot in a fight faces its enemy and
 	# walks backwards at a third of its speed. This measures where they go, so they see no enemy.)
-	server.bots_oblivious = true
 	var foe_team := 1 - team
 	var foe_took := await _wait_until(func() -> bool:
 		me.global_position = server._team_spawn(team)
