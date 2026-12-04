@@ -225,6 +225,42 @@ func _run() -> void:
 	var up_want := 1.0 + (1.0 / 6.0) * cfg.uphill_stamina
 	check(cost_up / cost_sand > 1.2 and cost_up / cost_sand < up_want + 0.05, "and %.2f up a 1-in-6 sand ramp (x%.2f of the flat sand's, the rule says %.2f)" % [cost_up, cost_up / cost_sand, up_want])
 
+	# The other grounds of a city (RoadGrid: a park, a rock outcrop, a gravel lot, the shallows of a
+	# water, all on the one sand collider): the speed and the effort of each, as CLAUDE.md's table
+	# (grass 0.95 / 1.00, gravel 0.95 / 1.05, rock 0.90 / 1.15, shallow water 0.70 / 1.30), decided by
+	# the server's simulation; a second body (the client's prediction) fed the same frames lands the same.
+	var city_ground := _box(Vector3(70, 0.01, 75), Vector3(90, 0.02, 80))
+	city_ground.set_meta("surface", RangeFx.Surface.SAND)
+	await physics_frame
+	var wade := func(x: float, z: float) -> bool: return x > 88.0 and x < 96.0 and z > 40.0 and z < 108.0
+	var grounds := RoadGrid.from_map({"streets": [], "grounds": [
+		{"poly": [[34.0, 40.0], [44.0, 40.0], [44.0, 108.0], [34.0, 108.0]], "kind": "grass"},
+		{"poly": [[46.0, 40.0], [56.0, 40.0], [56.0, 108.0], [46.0, 108.0]], "kind": "rock"},
+		{"poly": [[100.0, 40.0], [108.0, 40.0], [108.0, 108.0], [100.0, 108.0]], "kind": "gravel"}]},
+		Vector2(200, 200), wade, null, 1.0)
+	var kinds := {"grass": [39.0, 0.95, 1.0], "rock": [51.0, 0.9, 1.15], "gravel": [104.0, 0.95, 1.05], "water": [92.0, 0.7, 1.3]}
+	for kind: String in kinds:
+		var k: Array = kinds[kind]
+		check(grounds.surface_at(k[0], 100.0) == kind, "the grid reads %s where the test runs" % kind)
+		var server := await _player(Vector3(k[0], 0.1, 105))
+		var client := await _player(Vector3(k[0] + 2.0, 0.1, 105))
+		server.ground_at = grounds.surface_at
+		client.ground_at = grounds.surface_at
+		_hold(server, Vector2(0, -1), 0, 2.0)
+		_hold(client, Vector2(0, -1), 0, 2.0)
+		check(absf(_flat(server) - cfg.run_speed * float(k[1])) < 0.1, "running on %s: %.2f m/s (%.2f of the run)" % [kind, _flat(server), float(k[1])])
+		check(absf(_flat(client) - _flat(server)) < 0.01, "the client predicting %s runs the same (%.2f m/s)" % [kind, _flat(client)])
+		var tired := await _player(Vector3(k[0] - 2.0, 0.1, 105))
+		tired.ground_at = grounds.surface_at
+		_hold(tired, Vector2(0, -1), NetInput.SPRINT, 1.5)
+		var cost: float = cfg.fight_stamina - tired.stamina
+		check(cost > 1.0 and absf(cost / cost_road - float(k[2])) < 0.06, "a sprint on %s costs %.2f against %.2f on road (x%.2f, want %.2f)" % [kind, cost, cost_road, cost / cost_road, float(k[2])])
+	# A sand-tagged ground with no grid answer (an untouched sand patch): still sand.
+	var bare_sand := await _player(Vector3(60, 0.1, 100))
+	bare_sand.ground_at = grounds.surface_at
+	_hold(bare_sand, Vector2(0, -1), 0, 2.0)
+	check(absf(_flat(bare_sand) - cfg.run_speed * 0.86) < 0.1, "sand off the other grounds is still sand: %.2f m/s" % _flat(bare_sand))
+
 	# The wind (CLAUDE.md): a 17 m/s gale blowing to -Z slows a run into it (+Z) by 32%, helps one with
 	# it by 6%, does not touch one across it, and is kept off by a roof over the head.
 	var gale := Vector2(0, -cfg.wind_max_speed)

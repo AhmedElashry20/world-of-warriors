@@ -89,7 +89,7 @@ def main():
     b = f"{s},{w},{n},{e}"
     overpass(f'[out:json][timeout:90];(way["building"]({b});way["highway"]({b});nwr["historic"]({b});'
              f'nwr["amenity"="place_of_worship"]({b});way["landuse"]({b});way["leisure"]({b});'
-             f'way["natural"="water"]({b});way["waterway"]({b});relation["building"]({b}););out tags geom;',
+             f'way["natural"~"water|grassland|scrub|heath|wood|bare_rock|scree|rock|shingle"]({b});way["waterway"]({b});relation["building"]({b}););out tags geom;',
              out / "osm.json")
     overpass(f'[out:json][timeout:90];(relation["building"]({b});relation["historic"~"fort|castle"]({b}););out body geom;',
              out / "relations.json")

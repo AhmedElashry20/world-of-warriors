@@ -392,6 +392,9 @@ var _stamina_wait := 0.0
 ## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
 ## ground is one collider tagged sand under its streets.
 var road_at: Callable
+## Set by the Range on a city map: (x, z) -> the ground's surface name ("sand", "road", "gravel",
+## "grass", "rock", "water"; RoadGrid.surface_at) on ground tagged sand. Wins over road_at.
+var ground_at: Callable
 ## Whether a place (x, z) is deep water (a map with a river: CityMap.in_deep_water); unset, none is.
 var water_at: Callable
 ## In deep water: swimming (CLAUDE.md section 4), set by simulate from where the body is.
@@ -941,7 +944,8 @@ func _step_tactical(input: NetInput, dt: float) -> void:
 
 
 ## The floor just stood on: its collider's surface (RangeFx.Surface, "surface" meta) as a speed
-## share. Sand is sand; stone and metal (and anything untagged) are road.
+## and stamina share. Ground tagged sand is what ground_at says it is (a city: road, gravel, grass,
+## rock, shallow water, else sand); stone and metal (and anything untagged) are road.
 func _read_ground() -> void:
 	if not grounded:
 		return
@@ -952,9 +956,15 @@ func _read_ground() -> void:
 		var col := c.get_collider() as Node
 		var kind: int = col.get_meta("surface", RangeFx.Surface.CONCRETE) if col else RangeFx.Surface.CONCRETE
 		floor_normal = c.get_normal() if kind == RangeFx.Surface.SAND else Vector3.UP
-		var sand: bool = kind == RangeFx.Surface.SAND and not (road_at.is_valid() and road_at.call(global_position.x, global_position.z))
-		ground_speed = FpsMovement.surface_speed(cfg, "sand" if sand else "road")
-		ground_stamina = FpsMovement.surface_stamina(cfg, "sand" if sand else "road")
+		var name := "road"
+		if kind == RangeFx.Surface.SAND:
+			name = "sand"
+			if ground_at.is_valid():
+				name = String(ground_at.call(global_position.x, global_position.z))
+			elif road_at.is_valid() and road_at.call(global_position.x, global_position.z):
+				name = "road"
+		ground_speed = FpsMovement.surface_speed(cfg, name)
+		ground_stamina = FpsMovement.surface_stamina(cfg, name)
 		return
 
 

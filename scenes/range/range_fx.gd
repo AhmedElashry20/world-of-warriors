@@ -830,9 +830,13 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 	_ui_voice.play()
 
 
-## One footstep at `at`: sand or stone, at the given loudness.
-func step(at: Vector3, hard: bool, volume_db: float, indoor := false) -> void:
-	var s: AudioStream = _sounds.get(step_sound(hard, indoor))
+## One footstep at `at` on `ground` (a surface name from RangeFx.STEP_GROUNDS: "stone", "road",
+## "sand", "gravel", "grass", "rock", "water"; or a bool, true for stone and false for sand), at
+## the given loudness.
+func step(at: Vector3, ground: Variant, volume_db: float, indoor := false) -> void:
+	var name := step_ground(ground)
+	var pick := step_sound_for(name, indoor)
+	var s: AudioStream = _sounds.get(pick[0])
 	if s == null:
 		return
 	var v := _steps[_step_i]
@@ -840,10 +844,10 @@ func step(at: Vector3, hard: bool, volume_db: float, indoor := false) -> void:
 	v.stream = s
 	v.global_position = at
 	_through_walls(v, at)
-	v.volume_db = volume_db
-	v.pitch_scale = randf_range(0.92, 1.08)
+	v.volume_db = volume_db + float(pick[2])
+	v.pitch_scale = randf_range(0.92, 1.08) * float(pick[1])
 	v.play()
-	var heard := "step_tile" if indoor else ("step_stone" if hard else "step_sand")
+	var heard := "step_tile" if indoor else "step_" + name
 	played[heard] = played.get(heard, 0) + 1
 
 
@@ -976,6 +980,44 @@ static func step_sound(hard: bool, indoor := false) -> String:
 	if indoor:
 		return "footstep_tile_%03d" % (randi() % 9)
 	return "footstep_boots_%03d" % (randi() % 9) if hard else "footstep_gravel_%03d" % (randi() % 10)
+
+
+## What a step sounds like on each ground (CLAUDE.md "Surfaces"): [recording prefix, how many, pitch,
+## dB]. The repo has recordings for stone (boots), sand and earth (gravel), concrete and snow, and
+## none for grass or a shallow's splash, so those reuse the closest: grass is the snow's soft crunch
+## played lower and quieter, gravel the gravel played higher and louder (small stones), rock the
+## concrete's clack a little lower, water the splash a long way up and quiet (a wader's slap).
+const STEP_GROUNDS := {
+	"stone": ["footstep_boots_%03d", 9, 1.0, 0.0],
+	"road": ["footstep_boots_%03d", 9, 1.0, 0.0],
+	"sand": ["footstep_gravel_%03d", 10, 1.0, 0.0],
+	"gravel": ["footstep_gravel_%03d", 10, 1.14, 1.5],
+	"grass": ["footstep_snow_%03d", 5, 0.8, -5.0],
+	"rock": ["footstep_concrete_%03d", 5, 0.9, 0.0],
+	"water": ["splash_out", 0, 1.7, -11.0],
+}
+
+
+## A ground's name for the steps: a bool is stone (true) or sand (false); a name the table does
+## not know is sand.
+static func step_ground(ground: Variant) -> String:
+	if ground is bool:
+		return "stone" if ground else "sand"
+	return String(ground) if STEP_GROUNDS.has(String(ground)) else "sand"
+
+
+## The recording, pitch and dB offset of a step on `ground` (indoors: boots on tile).
+static func step_sound_for(ground: String, indoor := false) -> Array:
+	if indoor:
+		return [step_sound(true, true), 1.0, 0.0]
+	var g: Array = STEP_GROUNDS[step_ground(ground)]
+	var n := int(g[1])
+	return [(String(g[0]) % (randi() % n)) if n > 0 else String(g[0]), g[2], g[3]]
+
+
+## Whether a step on `ground` kicks up dust, and how much of a sand step's (0..1).
+static func step_dust(ground: String) -> float:
+	return {"sand": 1.0, "gravel": 0.7, "grass": 0.25, "rock": 0.3, "stone": 0.0, "road": 0.0, "water": 0.0}.get(ground, 0.0) as float
 
 
 ## Sound's speed in air (m/s), and the distance from which its delay is played (nearer, it is under

@@ -17,7 +17,8 @@ Output (JSON, metres, X east and Z south of the district centre, as Godot's -Z i
                   "src": "osm" | "ms"}],
    "streets": [{"pts": [[x, z], ...], "width": m, "kind", "name", "name_ar"}],
    "walls": [{"pts": ..., "height": m}], "gates": [{"at": [x, z], "name", "name_ar"}],
-   "water": [{"poly": ...}], "credits": [...]}
+   "water": [{"poly": ...}],
+   "grounds": [{"poly": [[x, z], ...], "kind": "grass" | "gravel" | "rock"}], "credits": [...]}
 Building kinds: house, mosque, fort, commercial, tower, public. Heights come from OSM
 (height, building:levels), else the footprint's estimate, else the district's style.
 """
@@ -113,6 +114,20 @@ STREET_WIDTH = {"motorway": 18.0, "trunk": 16.0, "primary": 14.0, "primary_link"
                 "unclassified": 7.0, "living_street": 5.0, "service": 5.0, "pedestrian": 6.0, "footway": 3.0,
                 "path": 2.5, "steps": 3.0, "track": 4.0, "cycleway": 2.5}
 LEVEL_H = 3.4
+
+
+def ground_kind(tags):
+    """What a mapped area of open ground is underfoot (RoadGrid): "grass" (parks, gardens, lawns, scrub),
+    "rock" (bare rock, scree, quarries), "gravel" (unpaved parking and yards), or "" (not one)."""
+    if tags.get("leisure") in ("park", "garden", "pitch", "playground", "nature_reserve", "golf_course") \
+            or tags.get("landuse") in ("grass", "meadow", "village_green", "recreation_ground", "forest", "orchard", "flowerbed") \
+            or tags.get("natural") in ("grassland", "scrub", "heath", "wood", "tree_row"):
+        return "grass"
+    if tags.get("natural") in ("bare_rock", "scree", "rock", "shingle") or tags.get("landuse") == "quarry":
+        return "rock"
+    if tags.get("surface") in ("gravel", "fine_gravel", "compacted", "dirt", "ground", "unpaved") and tags.get("amenity") == "parking":
+        return "gravel"
+    return ""
 
 
 class Frame:
@@ -653,6 +668,7 @@ def main():
     fr = Frame(meta["bbox"])
     osm = json.load(open(osm_path, encoding="utf-8"))
     buildings, streets, walls, gates, water = [], [], [], [], []
+    grounds = []
     coasts = []
     for el in osm.get("elements", []):
         tags = el.get("tags", {})
@@ -679,6 +695,8 @@ def main():
         elif "highway" in tags and tags["highway"] in STREET_WIDTH and not underground(tags):
             w = number(tags.get("width", "")) or STREET_WIDTH[tags["highway"]]
             streets.append({"pts": pts, "width": w, "kind": tags["highway"], "name": name, "name_ar": name_ar})
+        elif ground_kind(tags) and pts[0] == pts[-1] and len(pts) >= 4 and "building" not in tags:
+            grounds.append({"poly": open_ring(pts), "kind": ground_kind(tags)})
         elif tags.get("historic") == "citywalls" or tags.get("barrier") == "city_wall":
             walls.append({"pts": pts, "height": number(tags.get("height", "")) or 8.0, "name": name, "name_ar": name_ar})
         elif tags.get("historic") == "city_gate":
@@ -805,7 +823,7 @@ def main():
     if "qibla" in meta:
         out["qibla"] = meta["qibla"]
     out.update({"size": fr.size(), "buildings": buildings, "streets": streets, "walls": walls,
-                "gates": gates, "water": water,
+                "gates": gates, "water": water, "grounds": grounds,
                 "credits": ["Map data (c) OpenStreetMap contributors, ODbL 1.0 - openstreetmap.org/copyright",
                             "Building footprints: Microsoft Global ML Building Footprints, ODbL 1.0"]})
     json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

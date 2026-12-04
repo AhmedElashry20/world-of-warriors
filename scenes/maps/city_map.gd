@@ -535,6 +535,7 @@ func _index_water() -> void:
 			low = Vector2(minf(low.x, q.x), minf(low.y, q.y))
 			high = Vector2(maxf(high.x, q.x), maxf(high.y, q.y))
 		_deep_water.append([Rect2(low, high - low), poly])
+		_index_wade(poly)
 
 
 ## Whether a point lies in water of the map (a bridge or not): nothing grows there.
@@ -591,12 +592,47 @@ func water_surface_at(x: float, z: float) -> float:
 	return -INF
 
 
-## Whether (x, z) is in deep water (a street crossing it is a bridge): swimming.
+## How far from the bank the shallows reach (m): one wades there (CLAUDE.md "Surfaces": shallow
+## water 0.70 / 1.30), the bed well under the 1.2 m that makes one swim. Beyond it is deep water.
+const WADE_BAND := 2.0
+## The cells (1 m, by Vector2i) within WADE_BAND of a bank, either side of it: whether one lies
+## inside the water is asked when a point is (in_wade_band).
+var _wade_cells: Dictionary = {}
+
+
+## Marks the cells within WADE_BAND of each of a water's banks (not its edges on the district's
+## border, where the water goes on out of the map: no bank there).
+func _index_wade(ring: PackedVector2Array) -> void:
+	var reach := WADE_BAND + 0.7
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if _on_edge(a) and _on_edge(b):
+			continue
+		var x0 := floori(minf(a.x, b.x) - reach)
+		var x1 := floori(maxf(a.x, b.x) + reach)
+		var y0 := floori(minf(a.y, b.y) - reach)
+		var y1 := floori(maxf(a.y, b.y) + reach)
+		for cx in range(x0, x1 + 1):
+			for cy in range(y0, y1 + 1):
+				var c := Vector2(cx + 0.5, cy + 0.5)
+				if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= WADE_BAND:
+					_wade_cells[Vector2i(cx, cy)] = true
+
+
+## Whether (x, z) is in the shallows: inside a water, within WADE_BAND of a bank, and not on a
+## street (a bridge). One wades there; swimming starts past it (in_deep_water).
+func in_wade_band(x: float, z: float) -> bool:
+	return not _wade_cells.is_empty() and _wade_cells.has(Vector2i(floori(x), floori(z))) and _in_water(Vector2(x, z)) and not _on_street(Vector2(x, z))
+
+
+## Whether (x, z) is in deep water (a street crossing it is a bridge): swimming. The shallows
+## along the bank (in_wade_band) are waded, not swum.
 func in_deep_water(x: float, z: float) -> bool:
 	var here := Vector2(x, z)
 	for e: Array in _deep_water:
 		if (e[0] as Rect2).has_point(here) and Geometry2D.is_point_in_polygon(here, e[1]) and not _on_street(here):
-			return true
+			return not _wade_cells.has(Vector2i(floori(x), floori(z)))
 	return false
 
 
@@ -5930,6 +5966,33 @@ func _grass() -> Array[Transform3D]:
 	return xforms
 
 
+## How much of the open ground grows grass in a style of old city (the tufts' share of it).
+static func grass_share(style: String) -> float:
+	return {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35, "maghrebi": 0.3}.get(style, 0.4) as float
+
+
+## The noise that patches the grass (thick where it is high), from the city's name: the same here,
+## on the server and on every client.
+static func grass_noise(city_name: String) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = hash(city_name) & 0xffff
+	noise.frequency = 0.045
+	return noise
+
+
+## Where the drawn grass is thick enough to be a lawn underfoot (CLAUDE.md "Surfaces": grass 0.95 /
+## 1.00): the tuft chance (the noise x 1.6 + 0.35, see _grass_points) times the style's share of
+## it is at least GRASS_LAWN, about one tuft to four square metres. Uses the noise and the style
+## only (not the graphics level's density, nor the tufts' dice), so it is the same on every
+## machine whatever its settings.
+const GRASS_LAWN := 0.28
+
+## The ground underfoot for the movement rules and the footsteps (RoadGrid): streets by kind,
+## mapped grounds (data["grounds"]), the shallows, and the grass patches. Built once.
+func ground_grid() -> RoadGrid:
+	return RoadGrid.from_map(data, _half, in_wade_band, grass_noise(city), GRASS_LAWN / grass_share(String(data.get("style", ""))))
+
+
 ## How thick the grass grows at this graphics level (0: none).
 func _grass_density() -> float:
 	# (The Settings autoload looked up when built, not named: a test that names CityMap compiles
@@ -5943,7 +6006,7 @@ func _grass_density() -> float:
 ## Where the tufts stand. Reads the map only (no nodes): build runs it on a worker thread while the
 ## rest of the district is built (a second and more of a big area's loading, on its own).
 func _grass_points(density: float) -> Array[Transform3D]:
-	var share := {"najdi": 0.55, "cairene": 0.3, "damascene": 0.45, "gulf": 0.5, "gulf_modern": 0.4, "hijazi": 0.25, "baghdadi": 0.35, "maghrebi": 0.3}.get(String(data.get("style", "")), 0.4) as float
+	var share := grass_share(String(data.get("style", "")))
 	# Street segments by 10 m cell, to test a point against the near ones only.
 	var cells := {}
 	for s: Dictionary in data["streets"]:
@@ -5960,9 +6023,7 @@ func _grass_points(density: float) -> Array[Transform3D]:
 					if not cells.has(key):
 						cells[key] = []
 					(cells[key] as Array).append([a, b, half])
-	var noise := FastNoiseLite.new()
-	noise.seed = hash(city) & 0xffff
-	noise.frequency = 0.045
+	var noise := grass_noise(city)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(city + "grass")
 	# Where the fighting is and 40 m round it (the rest of the district is seen from afar, where

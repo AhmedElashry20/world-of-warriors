@@ -786,9 +786,9 @@ func _hide_loading() -> void:
 			district.facades_done.connect(_hide_loading, CONNECT_ONE_SHOT)
 		return
 	if _loading:
-		# The street grid for the ground underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
+		# The ground grid for the surface underfoot (RoadGrid: 0.3 s in Riyadh), under the screen.
 		if map is CityMap and roads == null:
-			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
+			roads = (map as CityMap).ground_grid()
 		await _warm_view()
 	if _loading:
 		_loading.queue_free()
@@ -5710,12 +5710,13 @@ func _target_states() -> Array:
 func _spawn(id: int, local: bool) -> NetPlayer:
 	var p := NetPlayer.new()
 	p.setup(id, cfg, weapon_datas, local)
-	# A city's streets are road underfoot, its other ground sand (see RoadGrid; built under the
-	# loading screen, here only if there was none).
+	# A city's ground underfoot: streets road, parks and the grass patches grass, the banks'
+	# shallows water, the rest sand (see RoadGrid; built under the loading screen, here only if
+	# there was none).
 	if map is CityMap:
 		if roads == null:
-			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
-		p.road_at = roads.is_road
+			roads = (map as CityMap).ground_grid()
+		p.ground_at = roads.surface_at
 		p.water_at = (map as CityMap).in_deep_water
 	p.drop_home = fight_area().get_center()
 	p.show_kit = match_mode == "op"
@@ -6660,9 +6661,11 @@ func _footsteps() -> void:
 			continue
 		# Back on the ground after a jump, a drop or a dive: a thump and a cloud of sand.
 		if p.alive and s[2] > LANDING_FALL and moved <= 2.0:
-			var land_hard := _ground_hard(pos)
-			_fx.step(pos, land_hard, 0.0 if p != local_player else -6.0, _indoors(pos))
-			_fx.dust(pos, clampf(s[2] / 6.0, 0.8, 1.6) * (0.4 if land_hard else 1.0), p.velocity, dust_light(pos))
+			var land_on := _ground_name(pos)
+			_fx.step(pos, land_on, 0.0 if p != local_player else -6.0, _indoors(pos))
+			var land_dust := RangeFx.step_dust(land_on)
+			if land_dust > 0.0:
+				_fx.dust(pos, clampf(s[2] / 6.0, 0.8, 1.6) * (0.4 + 0.6 * land_dust), p.velocity, dust_light(pos))
 		s[2] = 0.0
 		if not p.alive or moved > 2.0:
 			continue
@@ -6672,17 +6675,18 @@ func _footsteps() -> void:
 		if s[1] < stride:
 			continue
 		s[1] -= stride
-		var hard := _ground_hard(pos)
+		var on := _ground_name(pos)
 		var indoor := _indoors(pos)
-		# Running in sand kicks a little of it up.
-		if not hard and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
-			_fx.dust(pos, 0.75 if p.sprinting else 0.5, p.velocity * 0.5, dust_light(pos))
+		# Running in sand kicks a little of it up (less on gravel, rock and grass, none on stone, road or in water).
+		var kick := RangeFx.step_dust(on)
+		if kick > 0.0 and speed > RUN_DUST_SPEED and not p.crouching and not p.prone:
+			_fx.dust(pos, (0.75 if p.sprinting else 0.5) * kick, p.velocity * 0.5, dust_light(pos))
 		var db := -14.0 if p.prone else (-8.0 if p.crouching else (2.0 if p.sprinting else -3.0))
 		# Our own steps under the others': an enemy's are what matters to hear. (They sound 1.6 m
 		# under the camera, well inside the steps' unit size, where the 3D voice boosts them.)
 		if p == local_player:
 			db -= 18.0
-		_fx.step(pos, hard, db, indoor)
+		_fx.step(pos, on, db, indoor)
 
 
 ## Inside a house (CityMap.indoors); only a city district has them.
@@ -6700,6 +6704,20 @@ func dust_light(pos: Vector3) -> float:
 	var from := pos + Vector3(0, 0.4, 0)
 	var shaded := not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to_sun * 60.0, 1)).is_empty()
 	return day * (0.5 if shaded else 1.0)
+
+
+## What the ground under `pos` is for the ears and the dust: "stone" on a floor of stone or metal,
+## else on ground tagged sand what the city's ground grid says (road, gravel, grass, rock, water,
+## sand: the same query the movement rules use), "sand" elsewhere.
+func _ground_name(pos: Vector3) -> String:
+	if _ground_hard(pos):
+		return "stone"
+	if roads != null:
+		var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.3, 0), pos + Vector3(0, -0.5, 0), 1)
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if not r.is_empty() and r["collider"] and r["collider"].get_meta("surface", 1) == RangeFx.Surface.SAND:
+			return roads.surface_at(pos.x, pos.z)
+	return "sand"
 
 
 ## True when the ground under `pos` is stone (not sand).
