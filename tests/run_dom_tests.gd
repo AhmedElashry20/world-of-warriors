@@ -52,8 +52,8 @@ func _run() -> void:
 	var start_owners: Array = server.dom.flags.map(func(f: Array) -> int: return int(f[2]))
 	server.bots_passive = false
 	server.bots_hold_fire = true
-	# (Two held-fire teams meeting on the way never settle it: a bot in a fight faces its enemy and
-	# walks backwards at a third of its speed. This measures where they go, so they see no enemy.)
+	# (Two held-fire teams that meet fight on and nobody dies: a bot with an objective runs for it
+	# under fire, and breaks a close stand-off off after a few seconds, so they still get there.)
 	var foe_team := 1 - team
 	var foe_took := await _wait_until(func() -> bool:
 		me.global_position = server._team_spawn(team)

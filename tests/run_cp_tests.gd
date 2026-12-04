@@ -158,8 +158,8 @@ func _run() -> void:
 	foe.global_position = server._team_spawn(m.team_of(foe_id))
 	server.bots_passive = false
 	server.bots_hold_fire = true
-	# (Two held-fire teams meeting on the way never settle it: a bot in a fight faces its enemy and
-	# walks backwards at a third of its speed. This measures where they go, so they see no enemy.)
+	# (Two held-fire teams that meet fight on and nobody dies: a bot with an objective runs for it
+	# under fire, and breaks a close stand-off off after a few seconds, so they still get there.)
 	# (The time allowed grows with the walk: a modern district's landmark, a tower at its edge,
 	# is 400 m from a spawn; the old quarters' are 100-200 m. Twice the walk at a run, and more.)
 	var walk := 0.0

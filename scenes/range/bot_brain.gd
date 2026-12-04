@@ -100,6 +100,12 @@ const JAM_AFTER := 4.0
 const JAM_MOVE := 1.5
 ## Progress that clears the count of re-plans.
 const JAM_FREE := 6.0
+## Seconds a bot that re-planned twice running jumps as it goes (wedged on a ledge or a prop).
+const JAM_JUMP := 1.5
+## A waypoint a stuck bot is within this many metres of counts as reached.
+const JAM_SKIP := 3.0
+## The clear line a stuck bot looks for to get out along, at least this long (m).
+const ESCAPE_MIN := 3.0
 
 var body: NetPlayer
 var state := State.PATROL
@@ -179,6 +185,7 @@ var _break_left := 0.0
 var _jam_at := Vector3.INF
 var _jam_t := 0.0
 var _jam_run := 0
+var _unjam_left := 0.0
 ## How many times a stuck bot has re-planned (for the tests and the logs).
 var replans := 0
 ## Where to hide behind the smoke just thrown (INF: nowhere), and for how much longer.
@@ -400,6 +407,9 @@ func think(dt: float, enemies: Array, clear: Callable, patrol: PackedVector3Arra
 	if _crouch:
 		buttons |= NetInput.CROUCH
 	_unstick(dt, move_to != Vector3.INF and (state != State.COMBAT or _pushing))
+	if _unjam_left > 0.0:
+		_unjam_left -= dt
+		buttons |= NetInput.JUMP
 	if _lean_now != 0 and state == State.COMBAT:
 		buttons |= NetInput.LEAN_RIGHT if _lean_now > 0 else NetInput.LEAN_LEFT
 	# Sprinting needs forward movement and no aiming or crouching.
@@ -893,6 +903,14 @@ func _replan() -> void:
 	replans += 1
 	_jam_run += 1
 	var me := body.global_position
+	# Held up a short way short of a waypoint (a corner point against a wall: it stood 1.3 m from
+	# one for good, the way to it never counted as made): that waypoint is passed, on to the next.
+	var passed := false
+	while _route.size() > 1 and Vector2(_route[0].x - me.x, _route[0].z - me.z).length() < JAM_SKIP:
+		_route.pop_front()
+		passed = true
+	if passed:
+		return
 	var goal := _goal
 	if not _route.is_empty():
 		goal = _route[-1]
@@ -909,11 +927,42 @@ func _replan() -> void:
 	if _jam_run >= 2:
 		# Twice running: step aside, and straight for it first.
 		_sidestep = _rng.randf_range(1.0, 2.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
-		_route = [goal]
+		_unjam_left = JAM_JUMP
+		# Out to where it is open (the way it was given may start beyond a wall it is pinned by),
+		# and the way to the goal made again from there.
+		var out := _open_spot()
+		_route = [out] + (_route_fn.call(out, goal) if _route_fn.is_valid() else [goal]) if out != Vector3.INF else [goal]
 	else:
 		_route = _route_fn.call(me, goal) if _route_fn.is_valid() else [goal]
 	_goal = goal
 	_wait = 0.0
+
+
+## The way out of a tight spot: a point on the longest clear line from the bot, over ESCAPE_MIN m
+## away and not towards where it was heading (INF: none clear).
+func _open_spot() -> Vector3:
+	if not _clear.is_valid():
+		return Vector3.INF
+	var me := body.global_position
+	var from := me + Vector3(0.0, 0.9, 0.0)
+	var heading := Vector3.ZERO
+	if not _route.is_empty():
+		heading = (_route[0] - me) * Vector3(1, 0, 1)
+	var best := Vector3.INF
+	var best_len := ESCAPE_MIN
+	for k in COVER_DIRECTIONS:
+		var dir := Vector3(cos(TAU * k / COVER_DIRECTIONS), 0.0, sin(TAU * k / COVER_DIRECTIONS))
+		if heading.length() > 0.1 and dir.dot(heading.normalized()) > 0.5:
+			continue
+		var reach := 0.0
+		for r in [3.0, 6.0, 10.0, 15.0]:
+			if not _clear.call(from, from + dir * r):
+				break
+			reach = r
+		if reach > best_len:
+			best_len = reach
+			best = me + dir * reach * 0.8
+	return best
 
 
 func _follow_route() -> Vector3:
