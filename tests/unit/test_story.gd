@@ -1,5 +1,5 @@
 extends TestCase
-const ALL := ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk", "m5_baghdad_night", "m6_tripoli_morning", "m7_algiers_rain", "m8_riyadh_tower"]
+const ALL := ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk", "m5_baghdad_night", "m6_tripoli_morning", "m7_algiers_rain", "m8_riyadh_tower", "m9_beirut_noon", "m10_khartoum_sunset", "m11_amman_rain", "m12_deira_night"]
 
 ## Story missions: the first mission's file is sound and every text in it is translated; a run goes
 ## through its steps in order (reach, clear, hold, extract) with the radio lines at their times; a
@@ -34,6 +34,10 @@ func _translated(m: StoryMission) -> void:
 	keys.append_array(Array(m.allies))
 	for s in m.steps:
 		keys.append(String(s["objective"]))
+		if s.has("lost"):
+			keys.append(String(s["lost"]))
+		if s.has("escort"):
+			keys.append(String(s["escort"]["lost"]))
 		for l: Dictionary in s.get("lines", []):
 			keys.append(String(l["who"]))
 			keys.append(String(l["say"]))
@@ -53,7 +57,7 @@ func _translated(m: StoryMission) -> void:
 ## The order: Riyadh at sunset, then Cairo at dawn; each is sound; the next one is the first not
 ## done, the last once all are.
 func test_order_and_next() -> void:
-	check_eq(StoryMission.order(), ALL, "eight missions, in order: Riyadh, Cairo, Jeddah, Damascus, then Baghdad, Tripoli, Algiers, Riyadh")
+	check_eq(StoryMission.order(), ALL, "twelve missions, in order: Riyadh, Cairo, Jeddah, Damascus, Baghdad, Tripoli, Algiers, Riyadh, then Beirut, Khartoum, Amman, Deira")
 	for id: String in StoryMission.order():
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
@@ -64,7 +68,7 @@ func test_order_and_next() -> void:
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m3_jeddah_noon", "two done: the third")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m4_damascus_dusk", "three done: the fourth")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), "m5_baghdad_night", "four done: the fifth (Chapter 2)")
-	check_eq(StoryMission.next_id(PackedStringArray(ALL)), "m8_riyadh_tower", "all done: the last again")
+	check_eq(StoryMission.next_id(PackedStringArray(ALL)), "m12_deira_night", "all done: the last again")
 
 
 ## Open to play: the first at the start; every one done and the next; all once all are done.
@@ -233,7 +237,8 @@ func test_end_screen_after_the_last_mission() -> void:
 	check_eq(StoryMission.next_after("m1_dirah_sunset"), "m2_cairo_dawn", "after the first: the second")
 	check_eq(StoryMission.next_after("m3_jeddah_noon"), "m4_damascus_dusk", "after the third: the fourth")
 	check_eq(StoryMission.next_after("m4_damascus_dusk"), "m5_baghdad_night", "after the fourth: Chapter 2's first")
-	check_eq(StoryMission.next_after("m8_riyadh_tower"), "", "after the last: none")
+	check_eq(StoryMission.next_after("m8_riyadh_tower"), "m9_beirut_noon", "after the eighth: Chapter 3's first")
+	check_eq(StoryMission.next_after("m12_deira_night"), "", "after the last: none")
 	check_eq(StoryMission.next_after("nonsense"), "", "an unknown id: none")
 	var last := StoryMission.order().back() as String
 	var won := StoryMission.end_plan(last, false)
@@ -252,7 +257,10 @@ func test_end_screen_after_the_last_mission() -> void:
 	var m4end := StoryMission.end_plan("m4_damascus_dusk", false)
 	check(m4end["play"] == "m5_baghdad_night" and m4end["key"] == "story.next" and m4end["head"] == "story.chapter_done.1", "the fourth won: Chapter 1 is done, and the next mission is offered")
 	check_eq(StoryMission.end_plan("m6_tripoli_morning", false)["head"], "story.won", "inside a chapter: the plain heading")
-	for k: String in ["story.campaign_complete", "story.resume", "story.start_over", "story.chapter_done.1", "story.chapter_name.1", "story.chapter_name.2", "story.chapter_short.1", "story.chapter_short.2", "story.search_count", "story.card_time.rain", "story.card_time.night_rain"]:
+	var m8end := StoryMission.end_plan("m8_riyadh_tower", false)
+	check(m8end["play"] == "m9_beirut_noon" and m8end["head"] == "story.chapter_done.2", "the eighth won: Chapter 2 is done, and Chapter 3 is offered")
+	check_eq(StoryMission.end_plan("m12_deira_night", false)["head"], "story.campaign_complete", "the twelfth won: the campaign is complete")
+	for k: String in ["story.campaign_complete", "story.resume", "story.start_over", "story.chapter_done.1", "story.chapter_name.1", "story.chapter_name.2", "story.chapter_short.1", "story.chapter_short.2", "story.chapter_done.2", "story.chapter_name.3", "story.chapter_short.3", "story.who.jaber", "story.time_left", "story.unseen", "story.lost_spotted", "story.lost_time", "story.search_count", "story.card_time.rain", "story.card_time.night_rain"]:
 		check(table.has(k) and not String(table[k][0]).is_empty() and not String(table[k][1]).is_empty(), "%s: English and Arabic" % k)
 
 
@@ -426,7 +434,7 @@ func test_chapter_two() -> void:
 	var maps := {}
 	var times := {}
 	var last_xp := 250
-	for id: String in ALL.slice(4):
+	for id: String in ALL.slice(4, 8):
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
 		check_eq(m.chapter, 2, "%s: Chapter 2" % id)
@@ -440,7 +448,7 @@ func test_chapter_two() -> void:
 		check_eq(StoryMission.chapter_of(id), 1, "%s: Chapter 1" % id)
 		check(not maps.has(StoryMission.load_mission(id).map_name), "%s: Chapter 2 does not return to its map" % id)
 	var kinds := {}
-	for id: String in ALL.slice(4):
+	for id: String in ALL.slice(4, 8):
 		var ks := []
 		for st in StoryMission.load_mission(id).steps:
 			ks.append(st["kind"])
@@ -454,7 +462,7 @@ func test_chapter_two() -> void:
 	check(StoryMission.load_mission("m8_riyadh_tower").steps[3].get("blast", true) == true, "Riyadh's charge does go up")
 	# Only one new voice: Munir.
 	var who := {}
-	for id: String in ALL.slice(4):
+	for id: String in ALL.slice(4, 8):
 		for st in StoryMission.load_mission(id).steps:
 			for l: Dictionary in st.get("lines", []):
 				who[String(l["who"])] = true
@@ -465,3 +473,198 @@ func test_chapter_two() -> void:
 			extra.append(w)
 	check_eq(extra, [], "Chapter 2's radio is Salem, Rashid, Hana, Yasser and the one new voice, Munir")
 	check(who.has("story.who.munir"), "Munir speaks")
+
+
+## Chapter 3 ("the unpaid"): four missions on four more maps, each its own light, rising in pay and
+## tier, with one new voice (Colonel Jaber); the stealth and the time limit are used.
+func test_chapter_three() -> void:
+	var used := {}
+	for id: String in ALL.slice(0, 8):
+		used[StoryMission.load_mission(id).map_name] = true
+	var times := {}
+	var last_xp := 400
+	var last_tier := 7
+	for id: String in ALL.slice(8):
+		var m := StoryMission.load_mission(id)
+		check(m != null and m.problems().is_empty(), "%s: loads, no problems (%s)" % [id, m.problems() if m else "none"])
+		check_eq(m.chapter, 3, "%s: Chapter 3" % id)
+		check(m.xp > last_xp, "%s: pays more than the one before (%d)" % [id, m.xp])
+		check_eq(m.tier, last_tier + 1, "%s: the next tier" % id)
+		last_xp = m.xp
+		last_tier = m.tier
+		check(not used.has(m.map_name) and CityMap.load_data(m.map_name).size() > 0, "%s: a map no mission used yet (%s)" % [id, m.map_name])
+		used[m.map_name] = true
+		check(m.time_name in TimeOfDay.NAMES and not times.has(m.time_name), "%s: its own light (%s)" % [id, m.time_name])
+		times[m.time_name] = true
+		check_eq(m.briefing.size(), 3, "%s: three briefing lines" % id)
+		check_eq(m.allies_follow, true, "%s: the allies come along" % id)
+		for st: Dictionary in m.steps:
+			check(not (st.get("lines", []) as Array).is_empty(), "%s: %s has radio lines" % [id, st["kind"]])
+	var kinds := {}
+	for id: String in ALL.slice(8):
+		var ks := []
+		for st in StoryMission.load_mission(id).steps:
+			ks.append(st["kind"])
+		kinds[id] = ks
+	check_eq(kinds["m9_beirut_noon"], ["goto", "clear", "search", "extract"], "Beirut: clear the house, then the ledgers against the fire")
+	check_eq(kinds["m10_khartoum_sunset"], ["goto", "rescue", "hold", "extract"], "Khartoum: free Rashid, hold, run")
+	check_eq(kinds["m11_amman_rain"], ["goto", "goto", "plant", "hold", "extract"], "Amman: sneak in, tracker, hold")
+	check_eq(kinds["m12_deira_night"], ["goto", "search", "clear", "plant", "hold", "extract"], "Deira: the climax")
+	# The new mechanics are in play.
+	var timed := []
+	var stealth := []
+	for id: String in ALL.slice(8):
+		for st in StoryMission.load_mission(id).steps:
+			if st.has("limit"):
+				timed.append(id)
+			if st.get("unseen", false):
+				stealth.append(id)
+	check_eq(timed, ["m9_beirut_noon", "m10_khartoum_sunset", "m12_deira_night"], "time limits: Beirut's search, Khartoum's run, Deira's charge")
+	check_eq(stealth, ["m11_amman_rain", "m12_deira_night"], "stealth: Amman's way in and Deira's yard (rain and night, when sentries see least)")
+	# Voices: the old ones and Jaber.
+	var who := {}
+	for id: String in ALL.slice(8):
+		for st in StoryMission.load_mission(id).steps:
+			for l: Dictionary in st.get("lines", []):
+				who[String(l["who"])] = true
+	var known := ["story.who.salem", "story.who.rashid", "story.who.hana", "story.who.yasser", "story.who.munir", "story.who.jaber"]
+	var extra := []
+	for w: String in who.keys():
+		if not w in known:
+			extra.append(w)
+	check_eq(extra, [], "Chapter 3's radio has only Jaber as a new voice")
+	check(who.has("story.who.jaber"), "Jaber speaks")
+	check(not StoryMission.load_mission("m12_deira_night").steps.is_empty() and String(StoryMission.load_mission("m12_deira_night").steps.back()["kind"]) == "extract", "the campaign closes on an extract")
+
+
+func _stealth_mission() -> StoryMission:
+	return StoryMission.from_dict({"id": "u", "title": "t", "map": "riyadh", "xp": 10, "steps": [
+		{"kind": "goto", "at": "landmark", "radius": 6, "unseen": true, "guards": 2, "guard_radius": 50, "lost": "story.m11.lost_spotted", "objective": "o"},
+		{"kind": "goto", "at": "extract", "radius": 6, "guards": 0, "objective": "o"},
+		{"kind": "extract", "at": "extract", "radius": 6, "objective": "o"}]})
+
+
+## A stealth step: seen by a sentry loses the mission, with the step's own text (or the plain one);
+## being seen in a step that is not stealth loses nothing; reached unseen, it is done.
+func test_unseen_step() -> void:
+	var m := _stealth_mission()
+	check(m.problems().is_empty(), "a stealth step with sentries is sound data (%s)" % [m.problems()])
+	m.begin()
+	check(m.unseen(), "the first step is a stealth step")
+	var r := m.tick(1.0, 30.0, 0, false, false, false)
+	check(m.state == StoryMission.State.PLAYING and not r["done"], "not seen: playing on")
+	m.tick(1.0, 30.0, 0, false, false, true)
+	check_eq(m.state, StoryMission.State.FAILED, "seen: the mission is lost")
+	check_eq(m.fail_key, "story.m11.lost_spotted", "with the step's own reason")
+	var seen := StoryMission.new()
+	seen.set_from_array(m.to_array())
+	check(seen.state == StoryMission.State.FAILED and seen.fail_key == "story.m11.lost_spotted", "the client is told why")
+	check_eq(StoryMission.end_plan("u", true, m.fail_key)["head"], "story.m11.lost_spotted", "the end screen gives it")
+	# Without its own text: the plain one.
+	var plain := _stealth_mission()
+	plain.steps[0].erase("lost")
+	plain.begin()
+	plain.tick(0.5, 30.0, 0, false, false, true)
+	check_eq(plain.fail_key, "story.lost_spotted", "no own text: the plain 'spotted'")
+	# Reached unseen: on to the next step. A step that is not stealth ignores being seen.
+	var ok := _stealth_mission()
+	ok.begin()
+	check(ok.tick(0.5, 2.0, 0, false, false, false)["done"] and ok.index == 1, "reached unseen: on")
+	check(not ok.unseen(), "the next step is not a stealth step")
+	ok.tick(0.5, 30.0, 0, false, false, true)
+	check_eq(ok.state, StoryMission.State.PLAYING, "seen in a step that is not stealth: nothing lost")
+	# Reaching it on the very tick it is seen counts as seen (nothing is won by luck).
+	var both := _stealth_mission()
+	both.begin()
+	both.tick(0.5, 2.0, 0, false, false, true)
+	check_eq(both.state, StoryMission.State.FAILED, "seen as the place is reached: lost")
+
+
+## A time limit: done in time, or lost with the step's text; the level shortens it; the clients get the
+## seconds; a resumed step restarts the clock.
+func test_time_limit() -> void:
+	var m := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": [
+		{"kind": "goto", "at": "landmark", "radius": 6, "objective": "o"},
+		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 5, "limit": 40, "lost": "story.m12.lost_time", "objective": "o"},
+		{"kind": "extract", "at": "extract", "radius": 6, "limit": 20, "objective": "o"}]})
+	check(m.problems().is_empty(), "limits are sound data (%s)" % [m.problems()])
+	m.begin()
+	check(m.limit_seconds() == 0.0 and m.limit_left() == 0.0, "a step with no limit has none")
+	m.tick(100.0, 50.0, 0)
+	check_eq(m.state, StoryMission.State.PLAYING, "no limit: any time is fine")
+	m.tick(1.0, 2.0, 0)
+	check_eq(m.index, 1, "on to the timed charge")
+	check(is_equal_approx(m.limit_seconds(), 40.0) and is_equal_approx(m.limit_left(), 40.0), "40 s to set it")
+	m.tick(30.0, 2.0, 0, false)
+	check(is_equal_approx(m.limit_left(), 10.0) and m.state == StoryMission.State.PLAYING, "30 s on: 10 s left")
+	var client := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+	client.set_from_array(m.to_array())
+	check(is_equal_approx(client.limit_left(), 10.0), "a client counts the same seconds left (%.1f)" % client.limit_left())
+	m.tick(9.0, 2.0, 0, false)
+	check(m.state == StoryMission.State.PLAYING, "9 s later: still on")
+	m.tick(1.5, 2.0, 0, false)
+	check_eq(m.state, StoryMission.State.FAILED, "past the limit: lost")
+	check_eq(m.fail_key, "story.m12.lost_time", "with the step's text")
+	# Done on the last moment counts.
+	var late := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+	late.begin(1)
+	late.tick(34.0, 2.0, 0, false)
+	late.tick(5.9, 2.0, 0, true)
+	check(late.index == 2 and late.state == StoryMission.State.PLAYING, "set with the time to spare: on (%d)" % late.index)
+	late.tick(5.0, 50.0, 0)
+	check(late.index == 2, "the extract's own 20 s: 5 s in, still on")
+	late.tick(16.0, 50.0, 0)
+	check_eq(late.fail_key, "story.lost_time", "no text of its own: the plain 'time ran out'")
+	# A resumed step starts its clock again.
+	var res := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+	res.begin(1)
+	check(is_equal_approx(res.limit_left(), 40.0), "resumed at the timed step: the whole 40 s again")
+	# The level: harder is shorter (the limit over the level's time).
+	for lv: String in DifficultyLevels.ids():
+		var d := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+		d.difficulty = lv
+		d.begin(1)
+		check(absf(d.limit_seconds() - 40.0 / DifficultyLevels.mult(lv, "time")) < 0.001, "%s: the limit is 40 s over the level's time (%.1f)" % [lv, d.limit_seconds()])
+	var easy := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+	easy.difficulty = "easy"
+	easy.begin(1)
+	var vet := StoryMission.from_dict({"id": "l", "title": "t", "map": "riyadh", "xp": 10, "steps": m.steps})
+	vet.difficulty = "veteran"
+	vet.begin(1)
+	check(easy.limit_seconds() > 40.0 and vet.limit_seconds() < 40.0, "easy gives more than 40 s, veteran fewer (%.1f, %.1f)" % [easy.limit_seconds(), vet.limit_seconds()])
+
+
+## The validator reports the new fields when they are wrong.
+func test_new_fields_are_validated() -> void:
+	var base := func(step: Dictionary) -> StoryMission:
+		step["objective"] = "o"
+		step["at"] = "landmark"
+		return StoryMission.from_dict({"id": "v", "title": "t", "map": "riyadh", "xp": 10, "steps": [step, {"kind": "extract", "at": "extract", "objective": "o"}]})
+	check(not (base.call({"kind": "goto", "limit": 5}) as StoryMission).problems().is_empty(), "a limit under 10 s is reported")
+	check(not (base.call({"kind": "goto", "limit": 5000}) as StoryMission).problems().is_empty(), "a limit over 15 minutes is reported")
+	check(not (base.call({"kind": "goto", "limit": "soon"}) as StoryMission).problems().is_empty(), "a limit that is no number is reported")
+	check((base.call({"kind": "goto", "limit": 60}) as StoryMission).problems().is_empty(), "a limit of 60 s is sound")
+	check(not (base.call({"kind": "goto", "unseen": true}) as StoryMission).problems().is_empty(), "unseen with no sentries is reported")
+	check(not (base.call({"kind": "goto", "unseen": true, "guards": 2}) as StoryMission).problems().is_empty(), "sentries with no ring (guard_radius) are reported")
+	check((base.call({"kind": "goto", "unseen": true, "guards": 2, "guard_radius": 50}) as StoryMission).problems().is_empty(), "unseen goto with sentries and a ring is sound")
+	check(not (base.call({"kind": "clear", "count": 3, "unseen": true, "guards": 2, "guard_radius": 50}) as StoryMission).problems().is_empty(), "unseen on a clear step is reported")
+	check(not (base.call({"kind": "goto", "guards": 2, "guard_radius": 50}) as StoryMission).problems().is_empty(), "guards on a goto that is not stealth are reported (they would be nothing)")
+	check(not (base.call({"kind": "goto", "unseen": "yes", "guards": 2, "guard_radius": 50}) as StoryMission).problems().is_empty(), "unseen that is no true or false is reported")
+	check((base.call({"kind": "search", "count": 3, "radius": 60, "unseen": true, "guards": 2}) as StoryMission).problems().is_empty(), "a stealth search takes its ring from its radius")
+	check(not (base.call({"kind": "goto", "unseen": true, "guards": 2, "guard_radius": 50, "guard_near": 45}) as StoryMission).problems().is_empty(), "guard_near past the ring is reported")
+	check(not (base.call({"kind": "goto", "lost": ""}) as StoryMission).problems().is_empty(), "an empty lost text is reported")
+	# The server's state also carries the step's seconds, and an older/shorter or junk array is safe.
+	var m := _stealth_mission()
+	m.begin()
+	m.tick(2.5, 30.0, 0)
+	var arr := m.to_array()
+	check(arr.size() == 8 and is_equal_approx(float(arr[7]), 2.5), "the state carries the seconds since the step began")
+	var seen := _stealth_mission()
+	seen.set_from_array(arr.slice(0, 7))
+	check(is_equal_approx(seen.step_time, 0.0), "a state without it: zero")
+	arr[7] = "junk"
+	seen.set_from_array(arr)
+	check(is_equal_approx(seen.step_time, 0.0), "junk in it: zero")
+	arr[7] = INF
+	seen.set_from_array(arr)
+	check(is_equal_approx(seen.step_time, 0.0), "infinity in it: zero")
