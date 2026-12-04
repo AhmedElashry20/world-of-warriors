@@ -554,7 +554,8 @@ func _finish_step(si: int, client: Node, d, m: StoryMission, me: Node, server: N
 		"search":
 			for k in d.search_points.size():
 				await _wait_until(func() -> bool:
-					me.global_position = d.search_points[k]
+					if k < d.search_points.size():
+						me.global_position = d.search_points[k]
 					return m.found & (1 << k) != 0 or m.index != si, 3.0)
 			await _wait_until(func() -> bool: return m.index == si + 1, 3.0)
 		_:

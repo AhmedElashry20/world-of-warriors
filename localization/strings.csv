@@ -953,9 +953,9 @@ story.m12.lost_spotted,Mission failed: the guards raised the alarm,المهمة 
 story.m12.lost_time,Mission failed: the charge was set too late,المهمة فشلت: الشحنة اتركّبت متأخر
 story.m9.title,"No Pay, No Orders",من غير مرتب، من غير أوامر
 story.m9.brief1,"Beirut, downtown, at noon. The Consortium's money is frozen, and its mercenaries have not been paid for a week. Their commander, Colonel Jaber, keeps them in line with one thing: a paymaster's ledgers, which say who owes whom.",بيروت، وسط البلد، وقت الضهر. فلوس الكونسورتيوم اتجمّدت، والمرتزقة ما قبضوش من أسبوع. قائدهم العقيد جابر ماسكهم بحاجة واحدة: دفاتر الصرّاف، اللي مكتوب فيها مين له عند مين.
-story.m9.brief2,"The ledgers are in a counting house in the middle of the quarter. If we hold them, we know every officer Jaber can still count on. But the paymaster's crew has already started to feed the stoves.",الدفاتر في بيت حسابات في نص الحي. لو مسكناها نعرف كل ظابط لسه جابر معتمد عليه. بس عمّال الصرّاف بدأوا يولّعوا في الورق.
-story.m9.brief3,"Clear the guards at the counting house, then find the three ledgers before the paper burns. Be quick: paper burns fast.",نضّف حراس بيت الحسابات، وبعدين لاقي الدفاتر التلاتة قبل ما الورق يتحرق. بسرعة: الورق بيتحرق بسرعة.
-story.m9.obj1,Reach the counting house,وصّل لبيت الحسابات
+story.m9.brief2,"The ledgers are in an old building in the middle of the quarter. If we hold them, we know every officer Jaber can still count on. But the paymaster's crew has already started to feed the stoves.",الدفاتر في مبنى قديم في نص الحي. لو مسكناها نعرف كل ظابط لسه جابر معتمد عليه. بس عمّال الصرّاف بدأوا يولّعوا في الورق.
+story.m9.brief3,"Clear the guards at the old building, then find the three ledgers before the paper burns. Be quick: paper burns fast.",نضّف حراس المبنى القديم، وبعدين لاقي الدفاتر التلاتة قبل ما الورق يتحرق. بسرعة: الورق بيتحرق بسرعة.
+story.m9.obj1,Reach the old building,وصّل للمبنى القديم
 story.m9.obj2,Clear the paymaster's guards,نضّف حراس الصرّاف
 story.m9.obj3,Find the three ledgers before they burn,لاقي الدفاتر التلاتة قبل ما يتحرقوا
 story.m9.obj4,Get to the car,اركب العربية
