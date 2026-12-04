@@ -53,7 +53,7 @@ void fragment() {
 	col = mix(col, vec3(0.85, 0.88, 0.85), foam);
 	ALBEDO = col;
 	// Clear at the bank (the ground shows through), opaque a few metres out; foam is opaque.
-	ALPHA = clamp(max(mix(0.3, 1.0, smoothstep(0.0, 5.0, d)), foam), 0.0, 1.0);
+	ALPHA = clamp(max(mix(0.45, 1.0, smoothstep(0.0, 3.5, d)), foam), 0.0, 1.0);
 	ROUGHNESS = 0.35;
 	METALLIC = 0.0;
 	SPECULAR = 0.05 + 0.12 * fresnel;
