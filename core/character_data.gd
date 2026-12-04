@@ -226,6 +226,17 @@ func take_payment(txn: String, xp: float, cfg: BalanceConfig) -> bool:
 	return true
 
 
+## Takes a match's experience once (its transaction id, see TdmMatch.match_txn): the levels gained,
+## or -1 when `txn` was already taken (nothing added), as with take_payment.
+func take_match_xp(txn: String, xp: float, cfg: BalanceConfig) -> int:
+	if txn == "" or txns.has(txn):
+		return -1
+	txns.append(txn)
+	if txns.size() > MAX_TXNS:
+		txns.pop_front()
+	return Progression.add_xp(self, maxf(xp, 0.0), cfg)
+
+
 static func _num_or(v: Variant, fallback: float) -> float:
 	return float(v) if _is_number(v) else fallback
 

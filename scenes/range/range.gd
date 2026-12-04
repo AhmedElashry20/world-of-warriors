@@ -312,6 +312,8 @@ var last_match_xp := -1
 var last_match_levels := 0
 ## Server: the match phase at the last tick (to see play turn to results).
 var _phase_last := -1
+## Server: this run's id for the matches' experience payments (TdmMatch.match_txn).
+var _match_session := "%x%04x" % [int(Time.get_unix_time_from_system()), randi() & 0xffff]
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
@@ -5410,26 +5412,31 @@ func _award_on_results() -> void:
 				continue
 			var xp := TdmMatch.match_xp(int(tdm.stats[id][2]), tdm.winner, tdm.team_of(id))
 			var kills := int(tdm.stats[id][0])
+			var txn := TdmMatch.match_txn(_match_session, tdm.round)
 			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) and local_player:
-				_take_match_xp(xp, kills)
+				_take_match_xp(xp, kills, txn)
 			else:
-				_rpc_match_xp.rpc_id(id, xp, kills)
+				_rpc_match_xp.rpc_id(id, xp, kills, txn)
 	_phase_last = now_phase
 
 
 @rpc("authority", "call_remote", "reliable")
-func _rpc_match_xp(xp: int, kills := 0) -> void:
-	_take_match_xp(clampi(xp, 0, 10000), clampi(kills, 0, 1000))
+func _rpc_match_xp(xp: int, kills := 0, txn := "") -> void:
+	if txn.length() <= 80:
+		_take_match_xp(clampi(xp, 0, 10000), clampi(kills, 0, 1000), txn)
 
 
 ## The local player's side: kept on the character when a game is loaded (shared with every mode);
 ## the results screen shows it either way.
-func _take_match_xp(xp: int, kills := 0) -> void:
+func _take_match_xp(xp: int, kills := 0, txn := "") -> void:
+	var ch: CharacterData = GameState.character
+	# (Once per transaction id: the character keeps the ids it has taken, as for the caravan's pay.)
+	if ch and GameState.config and txn != "" and ch.txns.has(txn):
+		return
 	last_match_xp = xp
 	last_match_levels = 0
-	var ch: CharacterData = GameState.character
 	if ch and GameState.config:
-		last_match_levels = Progression.add_xp(ch, float(xp), GameState.config)
+		last_match_levels = maxi(ch.take_match_xp(txn, float(xp), GameState.config), 0) if txn != "" else Progression.add_xp(ch, float(xp), GameState.config)
 		# His record, for the heirloom's engraving (Lineage).
 		ch.stats["kills"] = float(ch.stats.get("kills", 0.0)) + kills
 		ch.stats["matches"] = float(ch.stats.get("matches", 0.0)) + 1.0

@@ -120,6 +120,13 @@ static func match_xp(score: int, winner: int, team: int) -> int:
 	return maxi(score, 0) / 10 + bonus
 
 
+## The transaction id of a match's experience: one per server run (`session`, picked when the
+## server starts) and round, so a repeated message, or a round number that comes round again after
+## a restart, never pays twice.
+static func match_txn(session: String, round_no: int) -> String:
+	return "match:%s:%d" % [session, round_no]
+
+
 ## Points to player `id`'s own score during play (not the team's).
 func add_score(id: int, points: int) -> void:
 	if phase == Phase.PLAYING and stats.has(id):

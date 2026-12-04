@@ -132,3 +132,19 @@ func test_match_xp() -> void:
 	check_eq(TdmMatch.match_xp(450, 1, 0), 45 + TdmMatch.LOSS_XP, "a loss: the smaller bonus")
 	check_eq(TdmMatch.match_xp(0, TdmMatch.DRAW, 1), TdmMatch.DRAW_XP, "a draw with no score: the draw bonus")
 	check_eq(TdmMatch.match_xp(-50, 1, 1), TdmMatch.WIN_XP, "never less than the bonus")
+
+
+func test_match_xp_is_paid_once_per_match() -> void:
+	var c := cfg()
+	var a := TdmMatch.match_txn("5f3a0001", 1)
+	check(a != TdmMatch.match_txn("5f3a0001", 2) and a != TdmMatch.match_txn("5f3a0002", 1), "another round or another server run: another id")
+	check(a.length() <= 80 and a == TdmMatch.match_txn("5f3a0001", 1), "the same match always has the same id, short enough to keep")
+	var ch := CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c), c, 0)
+	check(ch.take_match_xp(a, 65.0, c) >= 0 and ch.xp + (ch.level - 1) > 0.0, "the first message pays")
+	var xp := ch.xp
+	var lv := ch.level
+	check(ch.take_match_xp(a, 65.0, c) == -1 and ch.xp == xp and ch.level == lv, "the same message again: nothing")
+	var back := CharacterData.from_dict(JSON.parse_string(JSON.stringify(ch.to_dict())), c)
+	check(back.take_match_xp(a, 65.0, c) == -1, "nor after a save and a load")
+	check(back.take_match_xp(TdmMatch.match_txn("5f3a0001", 2), 65.0, c) >= 0, "the next round pays")
+	check(back.take_match_xp("", 65.0, c) == -1, "no id, no payment")
