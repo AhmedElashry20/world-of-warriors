@@ -149,12 +149,13 @@ static func sharpest(set_name: String, res: String) -> String:
 ## Plastered walls of the old town (scenes/maps/building.gdshader): world-aligned plaster with a
 ## dust band at the foot of the walls, sand on faces looking up, and each house's tint from the
 ## vertex colour. Cached per set, scale and tint.
-## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty).
-static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "", whitewash := 0.0) -> ShaderMaterial:
+## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty); `patch_shift`
+## raises their threshold (fewer patches), `brick_tint` is their colour.
+static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "", whitewash := 0.0, patch_shift := 0.0, brick_tint := Color(0.88, 0.88, 0.88)) -> ShaderMaterial:
 	if bare:
 		return _bare_shader()
 	res = sharpest(set_name, res)
-	var key := "building/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks, whitewash]
+	var key := "building/%s/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks, whitewash, patch_shift, brick_tint]
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := ShaderMaterial.new()
@@ -167,6 +168,8 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 	m.set_shader_parameter("metres", metres)
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("whitewash", whitewash)
+	m.set_shader_parameter("patch_shift", patch_shift)
+	m.set_shader_parameter("brick_tint", Vector3(brick_tint.r, brick_tint.g, brick_tint.b))
 	if not bricks.is_empty():
 		m.set_shader_parameter("brick_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "diff", "2k"])))
 		m.set_shader_parameter("brick_normal_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "nor_gl", "2k"])))

@@ -58,5 +58,5 @@ func test_each_house_its_own_patches() -> void:
 ## lime-washed (the street's patches showed on every room's walls until Nov 27).
 func test_no_patches_inside() -> void:
 	var code := (load("res://scenes/maps/building.gdshader") as Shader).code
-	check(code.contains("float bare = smoothstep(0.675, 0.715, w) * worn * wall * COLOR.a;"), "the bricks show only outside")
-	check(code.contains("smoothstep(0.69, 0.73, w)) * worn * wall * COLOR.a;"), "and the patches' rims too")
+	check(code.contains("float bare = smoothstep(0.675 + patch_shift, 0.715 + patch_shift, w) * worn * wall * COLOR.a;"), "the bricks show only outside")
+	check(code.contains("smoothstep(0.69 + patch_shift, 0.73 + patch_shift, w)) * worn * wall * COLOR.a;"), "and the patches' rims too")

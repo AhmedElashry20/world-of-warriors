@@ -102,6 +102,10 @@ func _run() -> void:
 		var at := near + (from - near).normalized() * 5.0
 		var to := near - at
 		views.append(["cover", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
+	# `--wow-look-only=wall,cover`: only these views (a run takes minutes in software GL).
+	var only := String(GameState.cli.get("look-only", ""))
+	if only != "":
+		views = views.filter(func(v: Array) -> bool: return v[0] in only.split(","))
 	for v: Array in views:
 		me.global_position = v[1]
 		yaw[0] = deg_to_rad(v[2])
@@ -164,7 +168,7 @@ func _run() -> void:
 				bounce.visible = true
 	# The whole map open (M), from the street view.
 	var mini: HudMinimap = r._hud._minimap if r.get("_hud") and r._hud.get("_minimap") else null
-	if mini and not views.is_empty():
+	if mini and not views.is_empty() and only == "":
 		me.global_position = views[0][1]
 		yaw[0] = deg_to_rad(views[0][2])
 		mini.full = true

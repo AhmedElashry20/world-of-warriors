@@ -16,6 +16,9 @@ uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D brick_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brick_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float brick_metres = 3.0;
+// How much of the wall the bricks take (the patches' threshold moved up: fewer) and the bricks' own colour.
+uniform float patch_shift = 0.0;
+uniform vec3 brick_tint = vec3(0.88);
 uniform float worn = 0.0;
 // A seamless noise, one repeat per `wear_metres` of wall, for where the patches are.
 uniform sampler2D wear_tex : hint_default_black, filter_linear, repeat_enable;
@@ -124,11 +127,19 @@ void fragment() {
 	float w = slow + low * 0.25 + noise * 0.06;
 	// (Outside only: inside the open houses the rooms are plastered and lime-washed, and the
 	// street's fallen-plaster patches showed on every room's walls, the bricks and all; 2026-11-27.)
-	float bare = smoothstep(0.675, 0.715, w) * worn * wall * COLOR.a;
+	float bare = smoothstep(0.675 + patch_shift, 0.715 + patch_shift, w) * worn * wall * COLOR.a;
 	// The plaster's broken edge: a soft shade round each patch (its shadow on the bricks). (A thin
 	// dark rim of 0.22 read as lines drawn round the patches, like a map's contours.)
-	float rim = (smoothstep(0.64, 0.69, w) - smoothstep(0.69, 0.73, w)) * worn * wall * COLOR.a;
-	col = mix(col, texture(brick_tex, buv).rgb * tint.rgb * COLOR.rgb * 0.88, bare);
+	float rim = (smoothstep(0.64 + patch_shift, 0.69 + patch_shift, w) - smoothstep(0.69 + patch_shift, 0.73 + patch_shift, w)) * worn * wall * COLOR.a;
+	// (The bricks repeat every `brick_metres`, as the plaster did: a second look, turned and at
+	// another scale, blended in by slow patches of the wear noise, as `second_look` does.)
+	vec2 buv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * buv * 0.77 + vec2(0.29, 0.47);
+	float bsecond = worn > 0.0 ? smoothstep(0.35, 0.65, texture(wear_tex, uv * metres / (wear_metres * 0.45) + vec2(0.23, 0.71)).r) * 0.7 : 0.0;
+	vec3 brick = texture(brick_tex, buv).rgb;
+	if (worn > 0.0) {
+		brick = mix(brick, texture(brick_tex, buv2).rgb, bsecond);
+	}
+	col = mix(col, brick * tint.rgb * COLOR.rgb * brick_tint, bare);
 	col *= 1.0 - rim * 0.09;
 
 	// Streaks from the ledge above, in each floor: thin, uneven runs (the wall texture's own green
@@ -182,7 +193,11 @@ void fragment() {
 		vec2 relief2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * (texture(normal_tex, uv2).rg * 2.0 - 1.0);
 		relief = mix(relief, relief2, second);
 	}
-	nt.xy = mix(relief, texture(brick_normal_tex, buv).rg * 2.0 - 1.0, bare);
+	vec2 brelief = texture(brick_normal_tex, buv).rg * 2.0 - 1.0;
+	if (worn > 0.0) {
+		brelief = mix(brelief, mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * (texture(brick_normal_tex, buv2).rg * 2.0 - 1.0), bsecond);
+	}
+	nt.xy = mix(relief, brelief, bare);
 	nt.z = sqrt(max(1.0 - dot(nt.xy, nt.xy), 0.0));
 	vec3 n = normalize(t * nt.x + b * nt.y + world_normal * nt.z);
 	n = normalize(mix(n, world_normal, settled * 0.6));
