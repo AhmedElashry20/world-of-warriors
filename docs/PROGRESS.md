@@ -13211,3 +13211,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - PROTOCOL stays 25. Manual: none (servers can pass `--wow-server-fps=0` to turn it off).
 - Next: split the 100-player physics step (the engine's share is about as large as the range's tick).
 
+
+
+## 2026-12-04 21:50 - Round 4 H: story chapter 2 (cloud; branch cloud/stages-2026-12-04)
+
+- Completed: four missions m5 Baghdad (night, goto/search/clear/extract), m6 Tripoli (morning, goto/search/plant beacon/hold/extract), m7 Algiers (rain, goto/rescue/hold/extract), m8 Riyadh Al-Olaya (night rain, goto/search/clear/plant/hold/extract); xp 280/300/330/400. New step kinds `search` (count, radius, optional guards; server-picked street points; `StoryMission.found` bitmask in `to_array` element 5; `Range._rpc_story_points`) and `rescue` (ally, count, guard_radius; captive shielded in `Range._damage` via `StoryDirector.is_shielded`, follows once freed). `plant` takes `"blast": false`. Chapters (`chapter` in data; `story.chapter_name/short/done.<n>`), "Chapter 1 complete" after m4, "Campaign complete" after m8. New place name `mid`. PROTOCOL 26.
+- Files: core/story/story_mission.gd, scenes/range/{story_director,story_hud,story_brief_map,range}.gd, scenes/main_menu/main_menu.gd, data/story/m5..m8 + order.json, data/voice/voices.json (munir), localization/strings.csv, tests/run_story_tests.gd (now step-driven for any mission), tests/unit/test_story.gd. Code and data were committed inside F's 91e89e2 (its add -A).
+- Tests: unit 531 tests 0 failed; story m1 36, m2 41, m3 36, m4 36, m5 49, m8 60 checks; m6 fail 44, m7 fail 33; resume m5/m6/m7/m8 14-15; escort m6 40, m7 29, m8 49; forged m7 10; movement 94; net 146; city 510; bot 54; match 45; killcam 11; op 61; dom 7; kc 14; hp 8; streak 10; fire_mode 11; badline 29; cp 17; audio 20: all 0 failed. Test-only fix: the hold's overrun wait 15 s -> 25 s (the second wave arrives at 21 s of the hold).
+- Defects/limits: a resumed search restarts; not seen on screen (headless); landmarks: Baghdad the Qishla, Tripoli "the compound" (a nameless block), Algiers Dar Ahmed Pasha, Olaya "the tower"; Munir has no face/voice recording; rain/night_rain not looked at.
+- Manual: `godot --headless --path . --import`; PROTOCOL 26; read the new Arabic; add Munir's face and bake his voice.
+- Next: look at the four missions on the Mac, Chapter 3 or a hook, more step kinds (escort a convoy, timed).
