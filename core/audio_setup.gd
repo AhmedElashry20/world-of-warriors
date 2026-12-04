@@ -150,9 +150,12 @@ static func set_enclosure(amount: float) -> void:
 	if sfx < 0 or amb < 0:
 		return
 	var reverb := AudioServer.get_bus_effect(sfx, SFX_REVERB) as AudioEffectReverb
-	reverb.wet = 0.28 * amount
+	reverb.wet = AudioMix.num("room", "wet_max", 0.28) * amount
+	# A closed-in spot is a bigger, livelier room than the open air's own short tail.
+	reverb.room_size = lerpf(AudioMix.num("room", "room_size_open", 0.35), AudioMix.num("room", "room_size_inside", 0.55), amount)
+	reverb.damping = lerpf(AudioMix.num("room", "damping_open", 0.6), AudioMix.num("room", "damping_inside", 0.4), amount)
 	var lowpass := AudioServer.get_bus_effect(amb, AMBIENCE_LOWPASS) as AudioEffectLowPassFilter
-	lowpass.cutoff_hz = lerpf(20000.0, 900.0, pow(amount, 0.5))
+	lowpass.cutoff_hz = lerpf(AudioMix.num("room", "ambience_cutoff_open", 20000.0), AudioMix.num("room", "ambience_cutoff_inside", 900.0), pow(amount, 0.5))
 
 
 ## How thick a haboob's dust is where the listener stands (0 clear .. 1 the thick of it): the

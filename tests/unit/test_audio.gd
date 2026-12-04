@@ -291,3 +291,20 @@ func test_weapons_bus() -> void:
 	check_eq(AudioSetup.bus_for("impact_sand_1", false), AudioSetup.SFX, "an impact is on SFX")
 	check_eq(AudioSetup.bus_for("breath_heavy_1", false), AudioSetup.SFX, "breath is on SFX")
 	check(sounds.has("explosion_close"), "(and the blast exists)")
+
+
+## The room's reverb numbers come from the data and follow how enclosed the spot is.
+func test_room_from_data() -> void:
+	AudioSetup.ensure()
+	var sfx := AudioServer.get_bus_index(AudioSetup.SFX)
+	var rv := AudioServer.get_bus_effect(sfx, AudioSetup.SFX_REVERB) as AudioEffectReverb
+	AudioSetup.set_enclosure(AudioMix.enclosure_of("alley"))
+	var alley_wet := rv.wet
+	AudioSetup.set_enclosure(AudioMix.enclosure_of("covered"))
+	var covered_wet := rv.wet
+	AudioSetup.set_enclosure(AudioMix.enclosure_of("inside"))
+	check(0.0 < alley_wet and alley_wet < covered_wet and covered_wet < rv.wet, "reverb grows: alley %.3f < covered %.3f < inside %.3f" % [alley_wet, covered_wet, rv.wet])
+	check(is_equal_approx(rv.wet, AudioMix.num("room", "wet_max")), "inside is the data's full wet")
+	check(rv.room_size > AudioMix.num("room", "room_size_open"), "a room is bigger than the open air's tail")
+	AudioSetup.set_enclosure(0.0)
+	check(rv.wet == 0.0 and is_equal_approx(rv.room_size, AudioMix.num("room", "room_size_open")), "open air: dry, the short tail")

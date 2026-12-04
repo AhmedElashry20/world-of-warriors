@@ -72,5 +72,14 @@
       "mortar",
       "grenade"
     ]
+  },
+  "room": {
+    "wet_max": 0.28,
+    "room_size_open": 0.35,
+    "room_size_inside": 0.55,
+    "damping_open": 0.6,
+    "damping_inside": 0.4,
+    "ambience_cutoff_open": 20000.0,
+    "ambience_cutoff_inside": 900.0
   }
 }
