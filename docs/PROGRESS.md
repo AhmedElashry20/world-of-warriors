@@ -12907,3 +12907,28 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   a phone or on a GPU.
 - **Next:** stage 2 (movement). For performance later: the flat ground joined per cell (keeping the
   ranges and overlaps), then the far soldiers' animation rate (a look change: the owner's call).
+
+### 2026-12-04 06:00 Riyadh: stage 2 (movement) closed
+
+- Audit first (docs/STAGES_2026-12-04.md "Stage 2 audit"): the body swing under a banked canopy, slide, lean, prone,
+  vault/mantle, flare, hard-landing pitch and limp were already done (GAME_AUDIT row 40 was stale; fixed).
+  Missing: the landing roll, wind online, swimming and drowning, stamina by surface and slope.
+- Commits: 1a291e1 stamina from config (`FpsMovement.surface_stamina`, `slope_effort`); 8dfcd68 forward roll
+  (`NetPlayer.rolls_on_landing`, `roll_progress`, `roll_tuck`, body about the hips, own view dips; `tools/land_shot.gd`
+  takes a run speed; pictures in docs/screens/2026-12-04_movement/); 53791dc wind online (`FpsMovement.wind_share`,
+  `NetPlayer.wind`, server wind sent after the ack); 083d518 dust follows the server wind (`Range.sim_wind`);
+  swimming and drowning (`BalanceConfig.swim_*`, `CityMap.in_deep_water`, `NetPlayer.swimming/drowning`, kill-feed
+  icon "drowned"; `data/export/balance.json` re-exported); a bot-test fix.
+- Measured (tests/run_movement_tests.gd): sprint 1.5 s costs 29.40 on sand against 24.00 on road (x1.22, rule 1.25);
+  up a 1-in-6 sand ramp x1.26 of flat sand (rule 1.33, the first ticks cost nothing); full gale into it 2.58 m/s
+  (0.68 of 3.80), under a roof 3.80; swimming 1.60 m/s (0.42 of 3.80), 10.0 stamina in 2 s, 4.0 treading, no shot in
+  30 ticks of fire; landing roll picture: 8.7 m/s fall at 5 m/s run, one somersault in 0.7 s.
+- Tests: unit `496 tests, 0 failed assertions`; movement `77 checks, 0 failed`; net `141 checks, 0 failed`;
+  bot 46, match 36, city 510, killcam 11, story 24, op 61, cp 17: 0 failed.
+- Bot test: the healing check began with the grenade's bleeding still running (hp 54 not 55); the wind changed the
+  timing enough to show it. The test now starts from a bot not bleeding.
+- Still wrong: grass, gravel, rock and shallow water are not tagged online (only sand and road), so 0.95/0.90/0.70
+  never apply; water is drawn 4-10 cm over the ground, so a swimmer lies on the bottom under a flat sheet (no
+  depth, no swim stroke, no splash or underwater sound); needs (x1.5 swimming) not online; the roll is not verified
+  in the first-person view by picture; wind mismatch costs a few replays at each 2 s step (not measured).
+- Next: tag the maps' ground by surface; swim pose and splash; measure replays per second with the wind.

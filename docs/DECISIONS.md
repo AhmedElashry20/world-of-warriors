@@ -1426,3 +1426,17 @@ plaster (detail contrast on the north wall 4.5 -> 2.3).
   and a test keeps it within 10 %. Provenance (prompt, source hash, date, account) is in docs/ASSETS.md; the
   visible mark is removed only to make the picture tile, SynthID stays.
 - Painted door and shutter panels wait for door UVs rather than being stretched over the world-mapped wood.
+
+## 2026-12-04: movement gaps closed (stage 2)
+
+- Wind reaches the online body. The server owns one wind (`Range._wind_now`, a Wind field stepped by tick,
+  held for 120 ticks so a predicting client is wrong only at a change) and sends it with each player's own
+  state (after the ack). The body takes it out in the open only (a ray 12 m up from the head finds a roof):
+  up to -32 % speed into it, +6 % with it, 1.6 x sprint effort into a full gale. Dust follows the same wind.
+- Swimming replaces "put on the bank" (`NetPlayer.swimming`, `BalanceConfig.swim_*`, `drown_damage_per_sec`):
+  deep-water polygons of a city (`CityMap.in_deep_water`) count as depth > 1.2 m (the maps have no depth).
+  42 % of a run, lying for hit boxes, only the movement and USE buttons, 5 stamina/s (40 % of it treading),
+  drowning at 0 stamina costs 10 health/s (our number, CLAUDE.md gives none): 20 s of breath, then 10 s.
+- The roll after a fast landing (6 m/s down or more, 2.5 m/s along the ground, short of the 10 m/s that breaks
+  a leg) is presentation only: damage and speeds keep the owner's numbers.
+- Stamina effort reads `BalanceConfig.surfaces` and the climb's `uphill_stamina` (was a guessed 1.25).
