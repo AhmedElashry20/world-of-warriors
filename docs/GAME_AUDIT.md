@@ -37,7 +37,7 @@ Status: Done, Partial, Missing, Blocked (by this machine's GPU or a missing acco
 | Materials | Sand accumulation, bullet decals per surface | Partial | holes and puffs per surface (`range_fx.gd`); no accumulation shader |
 | Terrain | Terrain3D splatting | Missing | heightmap terrain with anti-tiling shader instead (`terrain.gdshader`) |
 | Movement | Walk, run, sprint, crouch, jump, acceleration | Done | `core/net/fps_movement.gd` |
-| Movement | Slide, tactical sprint, lean/peek, prone, vault/mantle, mounting | Missing | |
+| Movement | Slide, tactical sprint, lean/peek, prone, vault/mantle | Done | `core/net/fps_movement.gd`, `scenes/range/net_player.gd`, `tests/run_movement_tests.gd` |
 | Camera | Bob, landing dip, sprint FOV, strafe tilt, flinch | Done | `net_player.gd` `_camera_feel` |
 | Camera | Third-person toggle | Missing | |
 | Weapons | Data-driven rifle (WeaponData .tres), recoil, spread, ADS, reload | Done | `core/net/weapon_*.gd`, `data/weapons/rifle.tres` |
