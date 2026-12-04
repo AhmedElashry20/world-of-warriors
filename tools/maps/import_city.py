@@ -209,6 +209,167 @@ def chain_pieces(ways):
     return ring + [ring[0]]
 
 
+def box_edge_rings(pts, hx, hz):
+    """The two ways of closing an open run `pts` of a box's inside (its first and last points on the
+    box's edge, the box centred on the origin with half-sizes hx, hz): the corners passed going round
+    the edge from the last point to the first, one way and the other. Two rings, one for each side of
+    the run."""
+    def along(q):
+        """Where a point on the box's edge is, going round it: 0 at the north-west corner, east
+        along the north edge, then south, west and north again (0 to 4)."""
+        x, z = q
+        d = [abs(z + hz), abs(x - hx), abs(z - hz), abs(x + hx)]
+        e = d.index(min(d))
+        if e == 0:
+            return (x + hx) / (2 * hx)
+        if e == 1:
+            return 1 + (z + hz) / (2 * hz)
+        if e == 2:
+            return 2 + (hx - x) / (2 * hx)
+        return 3 + (hz - z) / (2 * hz)
+
+    corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]
+    t_end, t_start = along(pts[-1]), along(pts[0])
+    ways_round = []
+    for step in (1, -1):
+        ring, t = list(pts), t_end
+        # From the run's end round the edge to its start, by the corners passed on the way.
+        span = (t_start - t_end) % 4 if step == 1 else (t_end - t_start) % 4
+        k = math.floor(t) + 1 if step == 1 else math.ceil(t) - 1
+        gone = (k - t) if step == 1 else (t - k)
+        while gone < span:
+            ring.append(corners[k % 4])
+            k += step
+            gone += 1
+        ways_round.append(ring)
+    return ways_round
+
+
+def clip_segment(a, b, hx, hz):
+    """The part of the segment a-b inside the box (|x| <= hx, |z| <= hz), as (t0, t1) along it, or None."""
+    t0, t1 = 0.0, 1.0
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    for p, q in ((-dx, a[0] + hx), (dx, hx - a[0]), (-dz, a[1] + hz), (dz, hz - a[1])):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return None
+            continue
+        r = q / p
+        if p < 0:
+            t0 = max(t0, r)
+        else:
+            t1 = min(t1, r)
+        if t0 > t1:
+            return None
+    return t0, t1
+
+
+def runs_in_box(chain, hx, hz):
+    """The stretches of an open chain (a list of [x, z]) that lie inside the box, each cut exactly at
+    the box's edge where the chain crosses it."""
+    runs, cur = [], []
+    for a, b in zip(chain, chain[1:]):
+        c = clip_segment(a, b, hx, hz)
+        if c is None:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = []
+            continue
+        p0 = [a[0] + (b[0] - a[0]) * c[0], a[1] + (b[1] - a[1]) * c[0]]
+        p1 = [a[0] + (b[0] - a[0]) * c[1], a[1] + (b[1] - a[1]) * c[1]]
+        if cur and math.dist(cur[-1], p0) < 1e-6:
+            cur.append(p1)
+        else:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = [p0, p1]
+        if c[1] < 1.0:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = []
+    if len(cur) >= 2:
+        runs.append(cur)
+    return runs
+
+
+def run_length(run):
+    return sum(math.dist(p, q) for p, q in zip(run, run[1:]))
+
+
+def bad_closing(ring, half, near_edge=0.5):
+    """Why a water outline (an open list of [x, z], closed from its last point to its first) is not
+    to be trusted, or "": the closing line is long (over 100 m and 0.6 of the outline's extent: the
+    cut of a river's two banks at the box's margin is shorter) and the two ends are not both on the
+    box's edge (a sea's outline), or it runs through the box over 50 m; an outline whose ends are both
+    inside the box is a pond, not a cut bank. (The game's
+    `CityMap._water_ring` applies the first test too, as a safety net.)"""
+    hx, hz = half
+    a, b = ring[-1], ring[0]
+    xs, zs = [q[0] for q in ring], [q[1] for q in ring]
+    extent = math.hypot(max(xs) - min(xs), max(zs) - min(zs))
+    close = math.dist(a, b)
+
+    def on_edge(q):
+        return abs(abs(q[0]) - hx) <= near_edge or abs(abs(q[1]) - hz) <= near_edge
+
+    if on_edge(a) and on_edge(b):
+        return ""
+    inside = lambda q: abs(q[0]) <= hx and abs(q[1]) <= hz
+    if inside(a) and inside(b):
+        return ""            # a pond or lake wholly inside the box: its closing edge is a real edge
+    if close > 100.0 and close > 0.6 * extent:
+        return "closing line %.0f m across an outline %.0f m wide" % (close, extent)
+    c = clip_segment(a, b, hx, hz)
+    if c is not None and (c[1] - c[0]) * close > 50.0:
+        return "closing line runs %.0f m through the box" % ((c[1] - c[0]) * close)
+    return ""
+
+
+def built_up(ring, buildings, streets):
+    """How much of the town lies inside a ring: building centres and street points."""
+    n = 0
+    for bd in buildings:
+        if point_in(centre(bd["poly"]), ring):
+            n += 1
+    for st in streets:
+        for q in st["pts"]:
+            if point_in(q, ring):
+                n += 1
+    return n
+
+
+def repair_bank(chain, half, buildings, streets):
+    """A bank cut open by the box (an outer ring of a creek whose other members lie outside the data):
+    (ring, "") with the bank's part inside the box closed round the box's edge on the water side, or
+    (None, reason). The water side is the one with less town on it: nothing is built on a creek."""
+    hx, hz = half
+    runs = [r for r in runs_in_box(chain, hx, hz) if run_length(r) > 20.0]
+    if not runs:
+        return None, "the bank does not enter the box"
+    run = max(runs, key=run_length)
+    cands = box_edge_rings(run, hx, hz)
+    scores = [built_up(c, buildings, streets) for c in cands]
+    lo, hi = min(scores), max(scores)
+    if lo > 0 and lo * 10 > hi:
+        return None, "the water side is unclear (%d and %d buildings and street points on the two sides)" % (lo, hi)
+    ring = cands[scores.index(lo)]
+    return [[round(q[0], 2), round(q[1], 2)] for q in ring], ""
+
+
+def finish_water(ring, half, buildings, streets, name="water"):
+    """A water outline as the game may draw it: kept when its closing is sound, else its bank closed
+    round the box's edge (`repair_bank`), else None with the reason printed."""
+    why = bad_closing(ring, half)
+    if not why:
+        return ring
+    fixed, reason = repair_bank(ring, half, buildings, streets)
+    if fixed is None:
+        print(f"  {name}: outline dropped: {why}; {reason}")
+        return None
+    print(f"  {name}: outline repaired: {why}; bank closed round the box's edge ({len(fixed)} points)")
+    return fixed
+
+
 def sea_polygons(coasts, half):
     """The sea as water polygons, from coastline ways (`coasts`, each a list of [x, z], in the
     order OpenStreetMap gives them: land on the left hand, sea on the right) inside a box of
@@ -232,21 +393,6 @@ def sea_polygons(coasts, half):
     def inside(q):
         return abs(q[0]) <= hx and abs(q[1]) <= hz
 
-    def along(q):
-        """Where a point on the box's edge is, going round it: 0 at the north-west corner, east
-        along the north edge, then south, west and north again (0 to 4)."""
-        x, z = q
-        d = [abs(z + hz), abs(x - hx), abs(z - hz), abs(x + hx)]
-        e = d.index(min(d))
-        if e == 0:
-            return (x + hx) / (2 * hx)
-        if e == 1:
-            return 1 + (z + hz) / (2 * hz)
-        if e == 2:
-            return 2 + (hx - x) / (2 * hx)
-        return 3 + (hz - z) / (2 * hz)
-
-    corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]
     out = []
     for run in runs:
         # The longest stretch of it inside the box, with the points just outside at each end
@@ -273,19 +419,7 @@ def sea_polygons(coasts, half):
             pts.insert(0, to_edge(pts[0]))
         if min(abs(abs(pts[-1][0]) - hx), abs(abs(pts[-1][1]) - hz)) > 0.01:
             pts.append(to_edge(pts[-1]))
-        t_end, t_start = along(pts[-1]), along(pts[0])
-        ways_round = []
-        for step in (1, -1):
-            ring, t = list(pts), t_end
-            # From the run's end round the edge to its start, by the corners passed on the way.
-            span = (t_start - t_end) % 4 if step == 1 else (t_end - t_start) % 4
-            k = math.floor(t) + 1 if step == 1 else math.ceil(t) - 1
-            gone = (k - t) if step == 1 else (t - k)
-            while gone < span:
-                ring.append(corners[k % 4])
-                k += step
-                gone += 1
-            ways_round.append(ring)
+        ways_round = box_edge_rings(pts, hx, hz)
         # The sea is on the right hand of the way: in [x east, z south], right of (dx, dz) is (-dz, dx).
         m = len(pts) // 2
         dx, dz = pts[m][0] - pts[m - 1][0], pts[m][1] - pts[m - 1][1]
@@ -591,7 +725,10 @@ def main():
                 rings = join_rings(outers) or [chain_pieces(outers)]
                 for ring in rings:
                     if len(ring) >= 4 and area(open_ring(ring)) > 100.0:
-                        water.append({"poly": open_ring(ring)})
+                        ring = finish_water(open_ring(ring), [fr.size()[0] / 2, fr.size()[1] / 2], buildings, streets,
+                                            tags.get("name:en") or tags.get("name") or "water")
+                        if ring:
+                            water.append({"poly": ring})
                 continue
             if "building" not in tags and tags.get("historic") in ("fort", "castle"):
                 tags = dict(tags, building="fort")
