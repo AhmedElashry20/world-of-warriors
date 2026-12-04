@@ -10,7 +10,11 @@ extends SceneTree
 ## Second argument: `fail` (the loss), `resume` (Start from a checkpoint the server signed: the
 ## mission begins at that step, the player moved there with what they carried), `escort` (the ally a step keeps alive falls: lost, with her reason), `forged` (Start
 ## with a checkpoint skipping to the last step, badly signed: refused, begins at the first step).
-##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged|escort]]
+## A difficulty level as the second argument (`easy`, `hard`, `veteran`; `bogus` asks for one the server
+## does not know) plays the whole mission at it: Start carries the level, the server applies it (the
+## enemies sent per step and wave, their aim, the seconds of a hold and a plant, the damage to the
+## player, the reward and its id), and the client sees it in the mission's state.
+##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged|escort|easy|hard|veteran|bogus]]
 
 const RANGE := "res://scenes/range/range.tscn"
 
@@ -24,6 +28,10 @@ func _initialize() -> void:
 
 
 var _mission_id := "m1_dirah_sunset"
+## The level asked for at Start ("" = what the Settings hold, Normal) and the one the server must
+## end up with (an unknown one is Normal).
+var _asked := ""
+var _level := "normal"
 var _map := "riyadh"
 
 
@@ -39,6 +47,10 @@ func _run() -> void:
 		var c0 = gs0.get("config")
 		gs0.set("character", CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c0), c0, 0))
 	var variant := args[1] if args.size() > 1 else ""
+	if variant in DifficultyLevels.ids() or variant == "bogus":
+		_asked = "nightmare" if variant == "bogus" else variant
+		_level = DifficultyLevels.normalize(_asked)
+		variant = ""
 	var ch_pre = gs0.get("character") if gs0 != null else null
 	if variant in ["resume", "forged"] and ch_pre != null:
 		var key := StoryCheckpoint.load_secret()
@@ -71,9 +83,13 @@ func _run() -> void:
 		_finish()
 		return
 	# Start, from the client.
-	client.request_story_begin()
+	client.request_story_begin(false, _asked)
 	var began := await _wait_until(func() -> bool: return m.state == StoryMission.State.PLAYING and client.story_view.state == StoryMission.State.PLAYING, 3.0)
 	check(began, "Start on the client begins it")
+	check(d.difficulty == _level and m.difficulty == _level, "the server has the level (%s) from Start (asked '%s')" % [d.difficulty, _asked])
+	var told_level := await _wait_until(func() -> bool: return client.story_view.difficulty == _level, 2.0)
+	check(told_level, "the client sees the level in the mission's state (%s)" % client.story_view.difficulty)
+	await _check_damage(server, d, me)
 	var lv0 = gs0.get("character").level if gs0 != null and gs0.get("character") != null else 1
 	check(d.hero_level == lv0, "the server has the player's level (%d) from Start" % d.hero_level)
 	check(d.friends.size() == 2, "the two allies are there (%d)" % d.friends.size())
@@ -93,11 +109,12 @@ func _run() -> void:
 	# The reward: told to the client with the mission's id, taken once (one process: one character).
 	var ch = gs.get("character") if gs else null
 	if ch != null:
-		var txn := StoryMission.reward_txn(_mission_id)
+		var txn := StoryMission.reward_txn(_mission_id, _level)
+		var want_xp := StoryMission.reward_xp(m.xp, _level)
 		var paid := await _wait_until(func() -> bool: return ch.txns.has(txn), 2.0)
-		check(paid and client.last_story_xp == m.xp, "the win pays the mission's %d xp, under %s" % [m.xp, txn])
+		check(paid and client.last_story_xp == want_xp, "the win at %s pays %d xp (the mission's %d x %.2f), under %s" % [_level, want_xp, m.xp, DifficultyLevels.mult(_level, "xp"), txn])
 		var xp_now: float = ch.xp + ch.level * 1000.0
-		client._rpc_story_xp(m.xp, txn)
+		client._rpc_story_xp(want_xp, txn)
 		check(is_equal_approx(ch.xp + ch.level * 1000.0, xp_now), "the same message again pays nothing")
 		check(d._paid, "the server sent it once")
 		var dropped := await _wait_until(func() -> bool: return not ch.story_checkpoints.has(_mission_id), 2.0)
@@ -138,10 +155,10 @@ func _play_step(si: int, variant: String, server: Node, client: Node, d, m: Stor
 			check(reached, "%s: at the place, on to the next" % tag)
 		"clear":
 			var sent: Array = d.enemies.duplicate()
-			var count: int = int(st["count"])
+			var count: int = DifficultyLevels.scaled(int(st["count"]), DifficultyLevels.mult(_level, "enemies"))
 			var bots_ok: bool = sent.size() == count
 			for id: int in sent:
-				bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1 and is_equal_approx(server._bots[id].skill, StoryMission.enemy_skill(d.hero_level))
+				bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1 and is_equal_approx(server._bots[id].skill, StoryMission.skill_for(d.hero_level, m.tier, _level))
 			check(bots_ok, "%s: %d enemies sent, bots on the other team (%d)" % [tag, count, sent.size()])
 			# Clear: they fall to the player; none comes back.
 			for id: int in sent:
@@ -180,7 +197,7 @@ func _play_step(si: int, variant: String, server: Node, client: Node, d, m: Stor
 				return u
 			var set_ok := await _wait_until(func() -> bool:
 				me.global_position = d.place(at_name)
-				return m.index == si + 1, float(st["seconds"]) + 3.0)
+				return m.index == si + 1, m.seconds() + 3.0)
 			client.input_source = func() -> NetInput: return NetInput.new()
 			check(set_ok, "%s: holding use there sets it, on to the next" % tag)
 		"extract":
@@ -216,7 +233,7 @@ func _play_search(si: int, st: Dictionary, server: Node, client: Node, d, m: Sto
 			apart = minf(apart, pts[i].distance_to(pts[j]))
 	check(near_ok, "%s: all within the radius of the place" % tag)
 	check(apart >= 8.0, "%s: spread out, the nearest two %.0f m apart" % [tag, apart])
-	var guards := int(st.get("guards", 0))
+	var guards := DifficultyLevels.scaled(int(st.get("guards", 0)), DifficultyLevels.mult(_level, "enemies"))
 	var guard_ids: Array = d.enemies.duplicate()
 	check(guard_ids.size() == guards, "%s: %d mercenaries roam it (%d)" % [tag, guards, guard_ids.size()])
 	var told := await _wait_until(func() -> bool: return client.story_points.size() == count, 3.0)
@@ -272,7 +289,8 @@ func _play_rescue(si: int, st: Dictionary, server: Node, client: Node, d, m: Sto
 	var hit: bool = server._damage(-98, null, captive, 500.0, false)
 	check(not hit and captive.alive and is_equal_approx(captive.hp, hp0), "%s: a hit on the captive does nothing" % tag)
 	var guards: Array = d.enemies.duplicate()
-	check(guards.size() == int(st["count"]), "%s: %d guards sent (%d)" % [tag, int(st["count"]), guards.size()])
+	var want_guards := DifficultyLevels.scaled(int(st["count"]), DifficultyLevels.mult(_level, "enemies"))
+	check(guards.size() == want_guards, "%s: %d guards sent at %s (%d)" % [tag, want_guards, _level, guards.size()])
 	me.global_position = held_at
 	await _seconds(1.5)
 	check(m.index == si, "%s: at the captive with the guards up: not freed" % tag)
@@ -295,8 +313,12 @@ func _play_hold(si: int, variant: String, server: Node, client: Node, d, m: Stor
 	var at_name := String(m.steps[si]["at"])
 	var waved := await _wait_until(func() -> bool:
 		me.global_position = d.place(at_name)
-		return not d.enemies.is_empty(), 6.0)
+		return not d._alive_enemies().is_empty(), 6.0)
 	check(waved, "%s: holding, a wave of enemies comes (%d)" % [tag, d.enemies.size()])
+	var wave_want := mini(DifficultyLevels.hold_wave(_level), DifficultyLevels.hold_max(_level))
+	check(d._alive_enemies().size() == wave_want, "%s: the first wave is %d at %s (%d alive)" % [tag, wave_want, _level, d._alive_enemies().size()])
+	check_near_s(m.seconds(), float(m.steps[si]["seconds"]) * DifficultyLevels.mult(_level, "time"), "%s: the hold lasts its seconds x the level's time" % tag)
+	check(absf(client.story_view.seconds() - m.seconds()) < 0.001, "%s: the client counts the same %.1f s" % [tag, client.story_view.seconds()])
 	if variant == "escort":
 		var ally_id: int = d.friends[m.escort_ally()]
 		var friend: Node = server.players[ally_id]
@@ -314,8 +336,9 @@ func _play_hold(si: int, variant: String, server: Node, client: Node, d, m: Stor
 	var before := m.held
 	await _seconds(1.0)
 	check(is_equal_approx(m.held, before), "%s: away from the place, the hold pauses" % tag)
-	# Away while the enemies take it: it starts falling, and the client sees it.
-	var falling := await _wait_until(func() -> bool:
+	# Away while the enemies take it: it starts falling, and the client sees it. (At Easy a wave is one
+	# man: the place falls only when three are in it, which takes longer than this waits.)
+	var falling := _level == "easy" or await _wait_until(func() -> bool:
 		me.global_position = d.place("start")
 		for id: int in d.enemies:
 			var v: Node = server.players.get(id)
@@ -336,14 +359,14 @@ func _play_hold(si: int, variant: String, server: Node, client: Node, d, m: Stor
 		check(lost, "overrun: the mission is failed, on the server and the client")
 		var gs1: Node = root.get_node_or_null("GameState")
 		var ch1 = gs1.get("character") if gs1 else null
-		check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id)), "a failed mission pays nothing")
+		check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id, _level)), "a failed mission pays nothing")
 		check(not d._paid, "and the server sent no reward")
 		_finish()
 		return false
 	me.global_position = d.place(at_name)
 	m.overrun = 0.0
 	# (The rest of the hold, not waited out: the mission's own test counts it.)
-	m.held = float(m.step()["seconds"]) - 0.5
+	m.held = m.seconds() - 0.5
 	var held := await _wait_until(func() -> bool:
 		me.global_position = d.place(at_name)
 		return m.index == si + 1, 3.0)
@@ -365,7 +388,7 @@ func _finish_step(si: int, client: Node, d, m: StoryMission, me: Node, server: N
 				me.global_position = d.place(at_name)
 				return m.index == si + 1, 4.0)
 		"hold":
-			m.held = float(st["seconds"]) - 0.3
+			m.held = m.seconds() - 0.3
 			await _wait_until(func() -> bool:
 				me.global_position = d.place(at_name)
 				return m.index == si + 1, 3.0)
@@ -376,7 +399,7 @@ func _finish_step(si: int, client: Node, d, m: StoryMission, me: Node, server: N
 				return u
 			await _wait_until(func() -> bool:
 				me.global_position = d.place(at_name)
-				return m.index == si + 1, float(st["seconds"]) + 3.0)
+				return m.index == si + 1, m.seconds() + 3.0)
 			client.input_source = func() -> NetInput: return NetInput.new()
 		"search":
 			for k in d.search_points.size():
@@ -388,6 +411,30 @@ func _finish_step(si: int, client: Node, d, m: StoryMission, me: Node, server: N
 			await _wait_until(func() -> bool:
 				me.global_position = d.place(at_name)
 				return m.index == si + 1, 3.0)
+
+
+## A mercenary's hit on the player does the level's `damage` share (a body with no armour, hits under
+## the bleeding threshold so only health is read); another's, or a friend's, is not scaled.
+func _check_damage(server: Node, d, me: Node) -> void:
+	var hp0: float = me.hp
+	var armor0: float = me.armor
+	me.armor = 0.0
+	d.enemies.append(-997)
+	server._damage(-997, null, me, 6.0, false)
+	var lost: float = hp0 - me.hp
+	var want := 6.0 * DifficultyLevels.mult(_level, "damage")
+	check(absf(lost - want) < 0.01, "a mercenary's 6 damage costs the player %.2f at %s (should be %.2f)" % [lost, _level, want])
+	me.hp = hp0
+	d.enemies.erase(-997)
+	server._damage(-996, null, me, 6.0, false)
+	check(absf((hp0 - me.hp) - 6.0) < 0.01, "a hit from anyone else is not scaled (%.2f)" % (hp0 - me.hp))
+	me.hp = hp0
+	me.armor = armor0
+	me.bleed_rate = 0.0
+
+
+func check_near_s(a: float, b: float, msg: String) -> void:
+	check(absf(a - b) < 0.001, "%s (%.2f vs %.2f)" % [msg, a, b])
 
 
 ## Start offered with the checkpoint the character holds; what the server does with it.

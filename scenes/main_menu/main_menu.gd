@@ -92,6 +92,11 @@ func _build() -> void:
 	pick.add_child(_chosen)
 	_map_btn = UIKit.button("lobby.map_next", _next_map, &"Ghost")
 	pick.add_child(_map_btn)
+	# The story's difficulty (data/difficulty.json), remembered in the Settings and sent with Start.
+	_diff_btn = UIKit.button("lobby.difficulty", func() -> void: Settings.set_value("story_difficulty", DifficultyLevels.next_id(Settings.story_difficulty)), &"Ghost")
+	_diff_btn.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_diff_btn.text = Loc.fmt("lobby.difficulty", {"level": tr(DifficultyLevels.name_key(Settings.story_difficulty))})
+	pick.add_child(_diff_btn)
 	left.add_child(pick)
 	_go = UIKit.button("lobby.go", _go_now, &"Primary")
 	_go.custom_minimum_size = Vector2(300, 74)
@@ -193,6 +198,7 @@ func _show_loadout() -> void:
 
 
 var _map_btn: Button
+var _diff_btn: Button
 var _map_card: TextureRect
 
 
@@ -331,6 +337,9 @@ func _refresh() -> void:
 		_map_btn.text = tr("lobby.mission_next") if Settings.lobby_mode == "story" else tr("lobby.map_next")
 		# Training is on the range: no map to choose.
 		_map_btn.visible = Settings.lobby_mode != "training"
+	if _diff_btn:
+		_diff_btn.visible = Settings.lobby_mode == "story"
+		_diff_btn.text = Loc.fmt("lobby.difficulty", {"level": tr(DifficultyLevels.name_key(Settings.story_difficulty))})
 	if Settings.lobby_mode == "training":
 		_chosen.text = tr("mode.training")
 	if _map_card:

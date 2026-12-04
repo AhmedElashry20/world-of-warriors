@@ -19,6 +19,8 @@ var _eyebrow: Label
 var _brief_text: Label
 ## Start (from the beginning) and, when the character holds a checkpoint for this mission, Resume.
 var _start_btn: Button
+var _diff_label: Label
+var _diff_btn: Button
 var _resume_btn: Button
 var _objective: Label
 var _lines: VBoxContainer
@@ -124,6 +126,17 @@ func _ready() -> void:
 	box.add_child(brief_row)
 	var legend := UIKit.label("story.map_legend", &"Caption")
 	box.add_child(legend)
+	# The difficulty: the one remembered in the Settings, changeable until Start (the server is told it
+	# with Start and checks it).
+	var drow := UIKit.hbox(12)
+	_diff_label = UIKit.label("", &"", false)
+	drow.add_child(_diff_label)
+	_diff_btn = UIKit.button("story.difficulty_change", _cycle_difficulty, &"Ghost")
+	drow.add_child(_diff_btn)
+	box.add_child(drow)
+	var dhint := UIKit.label("story.difficulty_hint", &"Caption")
+	dhint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(dhint)
 	var brow := UIKit.hbox(12)
 	_resume_btn = UIKit.button("story.resume", func() -> void: session.request_story_begin(true), &"Primary")
 	_resume_btn.visible = false
@@ -263,6 +276,7 @@ func _process(dt: float) -> void:
 		if _resume_btn.visible:
 			_resume_btn.text = tr("story.resume") % tr(String(m.steps[step].get("objective", "")))
 		_start_btn.text = tr("story.start_over") if _resume_btn.visible else tr("story.start")
+		_diff_label.text = Loc.fmt("story.difficulty_line", {"level": tr(DifficultyLevels.name_key(_chosen_level()))})
 	_objective.visible = playing
 	if playing:
 		var text := tr(String(m.step().get("objective", "")))
@@ -294,6 +308,27 @@ func _process(dt: float) -> void:
 	_marker.queue_redraw()
 
 
+## The level the briefing shows: the Settings'.
+func _chosen_level() -> String:
+	var settings: Node = get_tree().root.get_node_or_null("Settings")
+	return DifficultyLevels.normalize(settings.get("story_difficulty") if settings else "normal")
+
+
+func _cycle_difficulty() -> void:
+	var settings: Node = get_tree().root.get_node_or_null("Settings")
+	if settings:
+		settings.call("set_value", "story_difficulty", DifficultyLevels.next_id(_chosen_level()))
+
+
+## The win's reward was taken before (nothing more to pay at this level): the character already holds
+## its transaction id.
+func _end_paid_before() -> bool:
+	var gs: Node = get_tree().root.get_node_or_null("GameState")
+	var ch: Variant = gs.get("character") if gs else null
+	var m: StoryMission = session.get("story_view")
+	return ch != null and m != null and ch.txns.has(StoryMission.reward_txn(m.id, m.difficulty))
+
+
 func _start_card(m: StoryMission) -> void:
 	var arabic := TranslationServer.get_locale().begins_with("ar")
 	var map: Node = session.get("map")
@@ -308,9 +343,13 @@ func _show_end(m: StoryMission) -> void:
 	var tdm: TdmMatch = session.get("tdm")
 	var st: Array = tdm.stats.get(me, [0, 0, 0]) if tdm else [0, 0, 0]
 	_end_stats.text = Loc.fmt("story.end_stats", {"time": "%d:%02d" % [int(_played) / 60, int(_played) % 60], "kills": st[0], "deaths": st[1]})
+	# (The level it was played at: the server's, told in the mission's state.)
+	_end_stats.text += "\n" + Loc.fmt("story.difficulty_line", {"level": tr(DifficultyLevels.name_key(m.difficulty))})
 	var paid: int = int(session.get("last_story_xp"))
 	if paid > 0 and m.state == StoryMission.State.WON:
 		_end_stats.text += "\n" + Loc.fmt("story.xp_earned", {"xp": paid})
+	elif m.state == StoryMission.State.WON and _end_paid_before():
+		_end_stats.text += "\n" + tr("story.xp_paid_before")
 	var lost := m.state == StoryMission.State.FAILED
 	# Lost: again. Won: the next mission; after the last, the campaign is complete (nothing to play
 	# next: the menu button is the way on).
