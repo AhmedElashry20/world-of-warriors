@@ -450,6 +450,7 @@ story.m1.l7,The car is two minutes out. Hold on.,السيارة على بعد د
 story.m1.l8,"Car's here, west of the square. Go, go!",السيارة وصلت غرب الساحة. يلا يلا!
 story.won,Mission complete,المهمة اكتملت
 story.failed,Mission failed,المهمة فشلت
+story.xp_earned,Experience earned: {xp},الخبرة المكتسبة: {xp}
 story.start,Start mission,ابدأ المهمة
 story.hold_left,Hold: %d s,اصمد: %d ث
 story.chapter,Story,القصة

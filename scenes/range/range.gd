@@ -5455,6 +5455,23 @@ func _rpc_match_xp(xp: int, kills := 0, txn := "") -> void:
 		_take_match_xp(clampi(xp, 0, 10000), clampi(kills, 0, 1000), txn)
 
 
+@rpc("authority", "call_remote", "reliable")
+func _rpc_story_xp(xp: int, txn: String) -> void:
+	if txn.begins_with("story:") and txn.length() <= 80:
+		_take_story_xp(clampi(xp, 0, 10000), txn)
+
+
+## A story mission's reward, taken once per transaction id ("story:<mission>"; the character keeps
+## the ids it has taken, across a save and load). Shown on the end screen (last_story_xp).
+var last_story_xp := 0
+func _take_story_xp(xp: int, txn: String) -> void:
+	var ch: CharacterData = GameState.character
+	if ch == null or GameState.config == null:
+		return
+	if ch.take_match_xp(txn, float(xp), GameState.config) >= 0:
+		last_story_xp = xp
+
+
 ## The local player's side: kept on the character when a game is loaded (shared with every mode);
 ## the results screen shows it either way.
 func _take_match_xp(xp: int, kills := 0, txn := "") -> void:

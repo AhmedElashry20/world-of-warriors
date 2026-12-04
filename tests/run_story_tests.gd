@@ -30,6 +30,11 @@ func _run() -> void:
 		_mission_id = args[0]
 	var plan := StoryMission.load_mission(_mission_id)
 	_map = plan.map_name
+	# A character to be paid (one process: the host, the server and the client share it).
+	var gs0: Node = root.get_node_or_null("GameState")
+	if gs0 != null and gs0.get("character") == null and gs0.get("config") != null:
+		var c0 = gs0.get("config")
+		gs0.set("character", CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c0), c0, 0))
 	var port := 20000 + randi() % 20000
 	var server := _make_side("Server", "server", port)
 	await _frames(5)
@@ -144,6 +149,19 @@ func _run() -> void:
 	check(won, "in the car: mission complete")
 	var told := await _wait_until(func() -> bool: return client.story_view.state == StoryMission.State.WON, 2.0)
 	check(told, "the client sees it complete")
+	# The reward: told to the client with the mission's id, taken once (one process: one character).
+	var gs: Node = root.get_node_or_null("GameState")
+	var ch = gs.get("character") if gs else null
+	if ch != null:
+		var txn := StoryMission.reward_txn(_mission_id)
+		var paid := await _wait_until(func() -> bool: return ch.txns.has(txn), 2.0)
+		check(paid and client.last_story_xp == m.xp, "the win pays the mission's %d xp, under %s" % [m.xp, txn])
+		var xp_now: float = ch.xp + ch.level * 1000.0
+		client._rpc_story_xp(m.xp, txn)
+		check(is_equal_approx(ch.xp + ch.level * 1000.0, xp_now), "the same message again pays nothing")
+		check(d._paid, "the server sent it once")
+	else:
+		print("  (no character in this run: the pay is covered by the unit test)")
 	# (Each step's first line; the later ones are timed, and a step ended quickly cuts them.)
 	var says := []
 	for l: Array in _lines:

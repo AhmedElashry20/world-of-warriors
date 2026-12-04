@@ -132,7 +132,7 @@ func test_overrun() -> void:
 
 ## Planting: only within reach and holding use; what is set stays set when let go.
 func test_plant() -> void:
-	var m := StoryMission.from_dict({"id": "p", "title": "t", "map": "riyadh", "steps": [
+	var m := StoryMission.from_dict({"id": "p", "title": "t", "map": "riyadh", "xp": 10, "steps": [
 		{"kind": "plant", "at": "landmark", "radius": 4, "seconds": 6, "objective": "o"},
 		{"kind": "extract", "at": "extract", "radius": 6, "objective": "o"}]})
 	check(m.problems().is_empty(), "a plant step is sound data")
@@ -166,3 +166,21 @@ func test_bad_data_is_reported() -> void:
 	var p := m.problems()
 	check(p.size() >= 2, "a hold without seconds and no extract at the end are reported (%s)" % [p])
 	check(StoryMission.from_dict({"steps": [{"kind": "fly"}]}).steps.is_empty(), "unknown step kinds are dropped")
+
+
+func test_every_mission_has_a_reward_paid_once() -> void:
+	var c := BalanceConfig.new()
+	var ch := CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c), c, 0)
+	var ids := {}
+	for id: String in StoryMission.order():
+		var m := StoryMission.load_mission(id)
+		check(m.xp > 0, "%s: a reward (%d xp)" % [id, m.xp])
+		var txn := StoryMission.reward_txn(id)
+		check(txn.length() <= 80 and not ids.has(txn), "%s: its own short id (%s)" % [id, txn])
+		ids[txn] = true
+		check(ch.take_match_xp(txn, float(m.xp), c) >= 0, "%s: paid the first time" % id)
+		var xp := ch.xp
+		var lv := ch.level
+		check(ch.take_match_xp(txn, float(m.xp), c) == -1 and ch.xp == xp and ch.level == lv, "%s: the same message again pays nothing" % id)
+		var back := CharacterData.from_dict(JSON.parse_string(JSON.stringify(ch.to_dict())), c)
+		check(back.take_match_xp(txn, float(m.xp), c) == -1, "%s: nor after a save and a load" % id)

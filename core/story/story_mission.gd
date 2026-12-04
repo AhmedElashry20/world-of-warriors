@@ -30,6 +30,8 @@ var allies: PackedStringArray = []
 ## True when the allies come with the player (Hana, Yasser: they meet the player and go with them);
 ## false, they hold the place (Rashid's section, pinned at Masmak's gate).
 var allies_follow := false
+## Experience for finishing it the first time (paid once, under reward_txn).
+var xp := 0
 var steps: Array[Dictionary] = []
 ## Where the run is: the step, its progress (seconds held), seconds since it began, state.
 var index := 0
@@ -95,6 +97,7 @@ static func from_dict(d: Dictionary) -> StoryMission:
 	for a: Variant in d.get("allies", []):
 		m.allies.append(String(a))
 	m.allies_follow = bool(d.get("allies_follow", false))
+	m.xp = maxi(int(d.get("xp", 0)), 0)
 	for s: Variant in d.get("steps", []):
 		if s is Dictionary and String((s as Dictionary).get("kind", "")) in KINDS:
 			m.steps.append(s)
@@ -110,6 +113,8 @@ func problems() -> PackedStringArray:
 		out.append("no steps")
 	elif String(steps.back().get("kind")) != "extract":
 		out.append("the last step must be an extract")
+	if xp <= 0:
+		out.append("xp: a reward is needed")
 	for i in steps.size():
 		var s := steps[i]
 		if String(s.get("at", "")).is_empty() or String(s.get("objective", "")).is_empty():
@@ -119,6 +124,12 @@ func problems() -> PackedStringArray:
 		if String(s["kind"]) == "clear" and int(s.get("count", 0)) <= 0:
 			out.append("step %d: clear needs a count" % i)
 	return out
+
+
+## The transaction id of a mission's reward: one per mission, so a repeated message, or playing it
+## again, never pays twice (CharacterData.take_match_xp keeps the ids it has taken).
+static func reward_txn(mission_id: String) -> String:
+	return "story:%s" % mission_id
 
 
 func step() -> Dictionary:

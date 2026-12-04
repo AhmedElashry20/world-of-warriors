@@ -39,6 +39,8 @@ var friends: Array[int] = []
 var _fallen := {}
 var _wave_left := 0.0
 var _next_bot := -1
+## The reward went out (once per run; the id makes a repeat harmless anyway).
+var _paid := false
 ## The start of the step in play: where a fallen player comes back.
 var checkpoint := Vector3.ZERO
 
@@ -229,6 +231,7 @@ func tick(dt: float) -> void:
 	if r["done"]:
 		if mission.state == StoryMission.State.WON:
 			_send()
+			_pay()
 			# What was planted goes up as the car pulls away.
 			for st: Dictionary in mission.steps:
 				if String(st["kind"]) == "plant":
@@ -245,6 +248,22 @@ func tick(dt: float) -> void:
 			_fallen.erase(id)
 			enemies.erase(id)
 			session._remove_bot(id)
+
+
+## The mission is won: the human playing it is told the experience, with the mission's transaction
+## id (the player's own side takes it once, see Range._take_story_xp).
+func _pay() -> void:
+	if _paid or mission == null:
+		return
+	_paid = true
+	var me := _hero()
+	if me == null:
+		return
+	var txn := StoryMission.reward_txn(mission.id)
+	if me.peer_id == (session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1):
+		session._take_story_xp(mission.xp, txn)
+	else:
+		session._rpc_story_xp.rpc_id(me.peer_id, mission.xp, txn)
 
 
 ## An enemy fell: it stays down (no respawn) and is taken away a little later.

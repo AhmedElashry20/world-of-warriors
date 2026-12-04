@@ -286,6 +286,9 @@ func _show_end(m: StoryMission) -> void:
 	var tdm: TdmMatch = session.get("tdm")
 	var st: Array = tdm.stats.get(me, [0, 0, 0]) if tdm else [0, 0, 0]
 	_end_stats.text = Loc.fmt("story.end_stats", {"time": "%d:%02d" % [int(_played) / 60, int(_played) % 60], "kills": st[0], "deaths": st[1]})
+	var paid: int = int(session.get("last_story_xp"))
+	if paid > 0 and m.state == StoryMission.State.WON:
+		_end_stats.text += "\n" + Loc.fmt("story.xp_earned", {"xp": paid})
 	var settings: Node = get_tree().root.get_node_or_null("Settings")
 	var next := StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray())
 	var lost := m.state == StoryMission.State.FAILED
