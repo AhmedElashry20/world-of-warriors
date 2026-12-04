@@ -151,4 +151,8 @@ func _wind_speed() -> float:
 		var w := (session.call("sim_wind") as Vector2).length()
 		if w > 0.01:
 			return w
-	return GameState.wind_vector().length()
+	# The autoload by node, not by name: test runners load this script before autoloads exist.
+	var state: Node = get_tree().root.get_node_or_null("GameState") if is_inside_tree() else null
+	if state and state.has_method("wind_vector"):
+		return (state.call("wind_vector") as Vector2).length()
+	return 0.0
