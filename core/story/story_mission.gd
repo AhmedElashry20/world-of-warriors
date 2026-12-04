@@ -22,6 +22,16 @@ extends RefCounted
 ## the mission is won.
 ## A step may carry `"escort": {"ally": <index in allies>, "lost": <text key>}`: if that ally falls
 ## while the step is in play, the mission is lost (the text says why).
+## A step may carry `"unseen": true` (Chapter 3; goto, search and plant only): stealth. The step needs
+## `guards` (sentries the server posts round the step's place: they stand at their posts and look, they
+## do not roam), and if any sentry's own senses take the player in (the bots' sight and hearing, see
+## StoryDirector.spotted: it sees them, or it heard them and goes to look) the mission is lost with
+## `story.lost_spotted` (or the step's own `lost` text). Sentries read only the player, never the
+## allies, and the allies hold their fire while it lasts.
+## A step may carry `"limit": <seconds>` (Chapter 3; any kind): the step must be done within that many
+## seconds of its start or the mission is lost (`story.lost_time`, or the step's own `lost` text). The
+## harder levels shorten it: the limit is divided by the level's `time` (Easy 1.18 x, Hard 0.91 x,
+## Veteran 0.83 x). A step begun again (a resumed checkpoint) starts its clock again.
 ## Each step may carry `lines`: [{"who": key, "say": key, "after": seconds}], radio lines shown in
 ## order once the step starts.
 
@@ -30,6 +40,10 @@ const KINDS := ["goto", "clear", "hold", "plant", "extract", "search", "rescue"]
 ## How near (m) the player must come to collect a point of a "search".
 const SEARCH_REACH := 3.5
 const SEARCH_MAX := 12
+## The steps a stealth ("unseen") can be on, and the range of a time "limit" (seconds).
+const UNSEEN_KINDS := ["goto", "search", "plant"]
+const LIMIT_MIN := 10.0
+const LIMIT_MAX := 900.0
 enum State { BRIEFING, PLAYING, WON, FAILED }
 
 var id := ""
@@ -43,7 +57,7 @@ var allies: PackedStringArray = []
 ## True when the allies come with the player (Hana, Yasser: they meet the player and go with them);
 ## false, they hold the place (Rashid's section, pinned at Masmak's gate).
 var allies_follow := false
-## The chapter of the story it belongs to (1: Riyadh to Damascus, 2: the money).
+## The chapter of the story it belongs to (1: Riyadh to Damascus, 2: the money, 3: the unpaid).
 var chapter := 1
 ## How far along the campaign it is (0 for the first): each tier sharpens the mercenaries a little
 ## (DifficultyLevels.tier_skill), so the eight missions rise as levels do.
@@ -194,10 +208,41 @@ func problems() -> PackedStringArray:
 			var a := int(s.get("ally", -1))
 			if a < 0 or a >= allies.size() or int(s.get("count", -1)) < 0 or float(s.get("guard_radius", 0.0)) < 10.0:
 				out.append("step %d: rescue needs an ally of the mission, a guard count and a guard_radius of 10 m or more" % [i])
+		_step_problems_ext(i, s, out)
 		var esc: Variant = s.get("escort")
 		if esc != null and not (esc is Dictionary and int((esc as Dictionary).get("ally", -1)) >= 0 and int((esc as Dictionary).get("ally", -1)) < allies.size() and not String((esc as Dictionary).get("lost", "")).is_empty()):
 			out.append("step %d: escort needs an ally of the mission and a lost text" % i)
 	return out
+
+
+## Problems of a step's `unseen`, `limit`, `guards` and `lost` (Chapter 3's fields).
+func _step_problems_ext(i: int, s: Dictionary, out: PackedStringArray) -> void:
+	var kind := String(s["kind"])
+	if s.has("limit"):
+		var lim: Variant = s["limit"]
+		if not (lim is float or lim is int) or not is_finite(float(lim)) or float(lim) < LIMIT_MIN or float(lim) > LIMIT_MAX:
+			out.append("step %d: limit is seconds, %d to %d" % [i, int(LIMIT_MIN), int(LIMIT_MAX)])
+	if s.has("lost") and (not s["lost"] is String or (s["lost"] as String).is_empty()):
+		out.append("step %d: lost is a text key" % i)
+	var unseen: Variant = s.get("unseen", false)
+	if not unseen is bool:
+		out.append("step %d: unseen is true or false" % i)
+		unseen = false
+	var guards := int(s.get("guards", 0))
+	if bool(unseen):
+		if not kind in UNSEEN_KINDS:
+			out.append("step %d: unseen is for %s steps only" % [i, ", ".join(UNSEEN_KINDS)])
+		if guards < 1:
+			out.append("step %d: unseen needs guards (sentries) of 1 or more" % i)
+	# Sentries of a reach or a charge are posted round it, so they need a ring to stand in; a search's
+	# ring is its own radius. Without `unseen` only a search keeps guards (they roam it).
+	if guards > 0 and kind in ["goto", "plant"]:
+		if not bool(unseen):
+			out.append("step %d: %s guards are sentries: they need unseen" % [i, kind])
+		elif float(s.get("guard_radius", 0.0)) < 20.0:
+			out.append("step %d: sentries need a guard_radius of 20 m or more" % [i])
+	if s.has("guard_near") and (float(s["guard_near"]) < 0.0 or float(s["guard_near"]) >= float(s.get("guard_radius", s.get("radius", 40.0))) * 0.8):
+		out.append("step %d: guard_near must lie inside the guard ring" % i)
 
 
 ## The mercenaries' aim for a player of `level` (BotBrain.skill): a new character meets the easy
@@ -280,14 +325,20 @@ func escort_ally() -> int:
 
 ## One server tick. `dist`: the player's distance (m) to the step's place; `enemies_near`: enemies
 ## alive within the step's radius of it (and, for "clear", how many of its count are left in all).
-## Returns what happened: {"done": the step finished, "lines": line dictionaries to show now}.
-func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down := false) -> Dictionary:
+## `spotted`: a sentry took the player in (only counts in an "unseen" step: lost). A step with a `limit`
+## still undone when its time is up: lost. Returns what happened: {"done": the step finished, "lines":
+## line dictionaries to show now}.
+func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down := false, spotted := false) -> Dictionary:
 	var out := {"done": false, "lines": []}
 	if state != State.PLAYING:
 		return out
 	# The ally to keep alive fell: lost, whatever else the step has done.
 	if escort_down and escort_ally() >= 0:
 		fail(String((step()["escort"] as Dictionary).get("lost", "")))
+		return out
+	# Seen in a stealth step: lost, whatever else the step has done.
+	if spotted and unseen():
+		fail(lost_text("story.lost_spotted"))
 		return out
 	step_time += dt
 	var lines: Array = step().get("lines", [])
@@ -322,6 +373,10 @@ func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down
 			finished = found_count() >= int(step().get("count", 1))
 		"rescue":
 			finished = inside and enemies_near == 0 and step_time > 0.5
+	# Time up with the step not done (done on the very tick it runs out counts as done).
+	if not finished and limit_seconds() > 0.0 and step_time >= limit_seconds():
+		fail(lost_text("story.lost_time"))
+		return out
 	if finished:
 		out["done"] = true
 		if index + 1 >= steps.size():
@@ -374,6 +429,30 @@ func captive_at(i: int) -> int:
 	return -1
 
 
+## The step in play is a stealth step (sentries watch; being spotted loses).
+func unseen() -> bool:
+	return bool(step().get("unseen", false)) and String(step().get("kind", "")) in UNSEEN_KINDS
+
+
+## The seconds the step in play may take (0: no limit): its data's `limit` over the level's `time`.
+func limit_seconds() -> float:
+	var lim: Variant = step().get("limit", 0.0)
+	if not (lim is float or lim is int) or not is_finite(float(lim)) or float(lim) <= 0.0:
+		return 0.0
+	return float(lim) / DifficultyLevels.mult(difficulty, "time")
+
+
+## Seconds left of the step's limit (0 when it has none, or it is up).
+func limit_left() -> float:
+	return maxf(limit_seconds() - step_time, 0.0) if limit_seconds() > 0.0 else 0.0
+
+
+## The text of a loss in the step in play: its own `lost` key, else `fallback`.
+func lost_text(fallback: String) -> String:
+	var own: Variant = step().get("lost", "")
+	return own if own is String and not (own as String).is_empty() and (own as String).length() <= 80 else fallback
+
+
 ## Seconds left to hold (a "hold" or "plant" step), else 0.
 func hold_left() -> float:
 	return maxf(seconds() - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
@@ -385,9 +464,10 @@ func seconds() -> float:
 
 
 ## [state, step index, seconds held, seconds overrun, why lost, search points found (bits),
-## difficulty id]: what clients need to show it.
+## difficulty id, seconds since the step began (the clients' countdown of a `limit`)]: what clients
+## need to show it.
 func to_array() -> Array:
-	return [state, index, held, overrun, fail_key, found, difficulty]
+	return [state, index, held, overrun, fail_key, found, difficulty, step_time]
 
 
 func set_from_array(a: Array) -> void:
@@ -401,3 +481,5 @@ func set_from_array(a: Array) -> void:
 	fail_key = String(a[4]) if a.size() > 4 and a[4] is String and (a[4] as String).length() <= 80 else ""
 	found = clampi(int(a[5]), 0, (1 << SEARCH_MAX) - 1) if a.size() > 5 and (a[5] is int or a[5] is float) else 0
 	difficulty = DifficultyLevels.normalize(a[6]) if a.size() > 6 and a[6] is String else "normal"
+	var st: Variant = a[7] if a.size() > 7 else 0.0
+	step_time = clampf(float(st), 0.0, 100000.0) if (st is float or st is int) and is_finite(float(st)) else 0.0

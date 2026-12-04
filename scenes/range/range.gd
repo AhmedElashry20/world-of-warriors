@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 27
+const PROTOCOL := 28
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -1812,11 +1812,18 @@ func _falcon_draw(dt: float) -> void:
 func _bot_enemies(bot_id: int, cache := {}) -> Array:
 	if bots_oblivious:
 		return []
+	# A stealth step of a story (StoryMission "unseen"): the allies hold their fire (they see no one),
+	# and the sentries read only the player, never the allies: it is the player who must stay unseen.
+	var stealth := story != null and story.is_stealth()
+	if stealth and bot_id in story.friends:
+		return []
 	var team := tdm.team_of(bot_id) if tdm else -2
 	if cache.has(team):
 		return cache[team]
 	var out := []
 	for id in players:
+		if stealth and team == 1 and id in story.friends:
+			continue
 		var their := tdm.team_of(id) if tdm else -2
 		if (tdm and team >= 0 and their >= 0 and their != team) or (tdm == null and id > 0):
 			out.append(players[id])

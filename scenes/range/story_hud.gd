@@ -23,6 +23,9 @@ var _diff_label: Label
 var _diff_btn: Button
 var _resume_btn: Button
 var _objective: Label
+## A time limit's last seconds are drawn in this colour.
+const URGENT_LEFT := 15.0
+const URGENT_COLOR := Color(1.0, 0.35, 0.3)
 var _lines: VBoxContainer
 var _banner: Label
 ## The end (as the console campaigns close a mission): the mission's name, the time it took, kills
@@ -248,6 +251,9 @@ func _process(dt: float) -> void:
 	var playing := m.state == StoryMission.State.PLAYING
 	if playing:
 		_played += dt
+		# A limit counts down smoothly between the server's updates (each one sets the time again).
+		if m.limit_seconds() > 0.0:
+			m.step_time += dt
 	if _end_t >= 0.0 and not _end.visible:
 		_end_t -= dt
 		if _end_t < 0.0:
@@ -289,7 +295,19 @@ func _process(dt: float) -> void:
 			# Being overrun: back to it, with the seconds left before it falls.
 			if m.overrun > 0.5:
 				text += "   " + tr("story.overrun") % ceili(StoryMission.OVERRUN_TIME - m.overrun)
+		# Stealth and a time limit (Chapter 3): the rule, and the seconds left.
+		if m.unseen():
+			text += "   " + tr("story.unseen")
+		if m.limit_seconds() > 0.0:
+			var left := ceili(m.limit_left())
+			text += "   " + tr("story.time_left") % [floori(left / 60.0), left % 60]
 		_objective.text = "◆  " + text
+		# The last seconds of a limit in red.
+		var urgent := m.limit_seconds() > 0.0 and m.limit_left() <= URGENT_LEFT
+		if urgent:
+			_objective.add_theme_color_override("font_color", URGENT_COLOR)
+		else:
+			_objective.remove_theme_color_override("font_color")
 	if m.state != _last_state:
 		if m.state == StoryMission.State.PLAYING and _last_state == StoryMission.State.BRIEFING:
 			_start_card(m)

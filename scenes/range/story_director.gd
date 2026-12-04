@@ -37,6 +37,12 @@ const FRIENDS := 2
 const FLED_BEYOND := 1.5
 ## Seconds a fallen enemy lies before it is taken away.
 const BODY_TIME := 6.0
+## A stealth step: a sentry that has gone to look at where it heard the player, and that place lies
+## within this many metres of them, has noticed them (the bots' own hearing, see spotted()).
+const HEARD_NEAR := 12.0
+## A sentry's post lies at least this far from where the player begins the step (they never begin
+## the step under a sentry's nose).
+const POST_APART := 30.0
 
 var session: Node
 var mission: StoryMission
@@ -53,6 +59,8 @@ var _wave_left := 0.0
 var search_points := PackedVector3Array()
 ## Mercenaries roam the search in play (they withdraw when it is done).
 var _search_guards := false
+## Sentries of a stealth ("unseen") step: bot id -> the post it stands at (they do not roam).
+var _posts := {}
 var _next_bot := -1
 ## The reward went out (once per run; the id makes a repeat harmless anyway).
 var _paid := false
@@ -268,6 +276,7 @@ func _enter_step() -> void:
 		for id in enemies.duplicate():
 			session._remove_bot(id)
 		enemies.clear()
+		_posts.clear()
 	search_points = PackedVector3Array()
 	# Back after a fall: at the start for the first step, else at the place the last step led to
 	# (where the player stood when it ended; their own spot left them 80 m from the gate to hold).
@@ -282,15 +291,61 @@ func _enter_step() -> void:
 			_wave_left = 3.0
 		"search":
 			search_points = _search_points(place(String(s["at"])), float(s.get("radius", 60.0)), int(s.get("count", 1)))
-			for p in _spots_around(place(String(s["at"])), float(s.get("radius", 60.0)) * 0.5, float(s.get("radius", 60.0)), _scaled(int(s.get("guards", 0)))):
-				enemies.append(_new_bot(1, p))
-				_search_guards = true
+			if mission.unseen():
+				# Stealth: sentries at posts round the points (none within POST_APART of the player).
+				var rad := float(s.get("radius", 60.0))
+				_post_sentries(s, float(s.get("guard_near", rad * 0.4)), rad * 0.9)
+			else:
+				for p in _spots_around(place(String(s["at"])), float(s.get("radius", 60.0)) * 0.5, float(s.get("radius", 60.0)), _scaled(int(s.get("guards", 0)))):
+					enemies.append(_new_bot(1, p))
+					_search_guards = true
+		"goto", "plant":
+			# Sentries of a stealth reach or charge: posted in a ring round the place.
+			if mission.unseen():
+				_post_sentries(s, float(s.get("guard_near", 12.0)), float(s.get("guard_radius", 40.0)) * 0.8)
 		"rescue":
 			var gr := float(s.get("guard_radius", 30.0))
 			for p in _spots_around(place(String(s["at"])), 12.0, gr * 0.8, _scaled(int(s.get("count", 0)))):
 				enemies.append(_new_bot(1, p))
 	_send()
 	_send_points()
+
+
+## The sentries of the stealth step `s`: `guards` (at the level) bots posted between `near` and `far`
+## metres of the step's place and at least POST_APART from where the player begins it. They stand
+## at their posts (steer) and are withdrawn when the step ends.
+func _post_sentries(s: Dictionary, near: float, far: float) -> void:
+	var at := place(String(s["at"]))
+	for p in _spots_around(at, near, far, _scaled(int(s.get("guards", 0))), checkpoint, POST_APART):
+		var id := _new_bot(1, p)
+		enemies.append(id)
+		_posts[id] = p
+		_search_guards = true
+
+
+## True while the step in play is a stealth step (Range: the sentries see only the player, and the
+## allies hold their fire).
+func is_stealth() -> bool:
+	return mission != null and mission.state == StoryMission.State.PLAYING and mission.unseen()
+
+
+## A sentry has taken the player in, by the bots' own senses (BotBrain._perceive, not a second
+## perception): it is fighting them (it saw them, and by sight BotBrain targets them), or it has gone
+## to look where it heard them (state INVESTIGATE with the place within HEARD_NEAR of them).
+func spotted() -> bool:
+	var me := _hero()
+	if me == null or not me.alive:
+		return false
+	for id in enemies:
+		var p: NetPlayer = session.players.get(id)
+		var brain: BotBrain = session._bots.get(id)
+		if p == null or brain == null or not p.alive:
+			continue
+		if brain.state == BotBrain.State.COMBAT and brain.target == me:
+			return true
+		if brain.state == BotBrain.State.INVESTIGATE and brain.last_known.distance_to(me.global_position) <= HEARD_NEAR:
+			return true
+	return false
 
 
 ## Server tick: the mission's clock and rules, waves, the fallen taken away.
@@ -348,7 +403,11 @@ func tick(dt: float) -> void:
 			_send()
 	var ally := mission.escort_ally()
 	var escort_down := ally >= 0 and ally < friends.size() and _friends_down.has(friends[ally])
-	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false), escort_down)
+	var r := mission.tick(dt, dist, alive, me != null and me.get_meta("use_held", false), escort_down, mission.unseen() and spotted())
+	if mission.state == StoryMission.State.FAILED:
+		# Lost on this tick (spotted, time up, the ally fell): the clients are told at once.
+		_send()
+		return
 	for line: Dictionary in r["lines"]:
 		session._rpc_story_line.rpc(String(line["who"]), String(line["say"]))
 	if r["done"]:
@@ -437,6 +496,11 @@ func _scaled(n: int) -> int:
 ## What a bot of the mission heads for: enemies the step's place (fighting on the way), Rashid's
 ## section the gate.
 func steer(id: int, brain: BotBrain) -> PackedVector3Array:
+	# A sentry of a stealth step stands at its post (it looks about there, and walks no further).
+	if _posts.has(id):
+		brain.objective = Vector3.INF
+		brain.hurry = false
+		return PackedVector3Array([_posts[id]])
 	var goal := place(String(mission.step().get("at", "landmark"))) if id in enemies else place("landmark")
 	# Companions who come along: with the player, a few metres off, until there is a place to hold.
 	# A captive stays where it is held until it is reached.
@@ -559,7 +623,9 @@ func _new_bot(team: int, at: Vector3) -> int:
 
 
 ## `n` street points between `near` and `far` m from `at`, spread round it.
-func _spots_around(at: Vector3, near: float, far: float, n: int) -> Array[Vector3]:
+## `avoid_from`/`avoid_r`: points within `avoid_r` m of it are left out (when that leaves none, they
+## are not).
+func _spots_around(at: Vector3, near: float, far: float, n: int, avoid_from := Vector3.INF, avoid_r := 0.0) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if n <= 0:
 		return out
@@ -570,6 +636,13 @@ func _spots_around(at: Vector3, near: float, far: float, n: int) -> Array[Vector
 			var d := p.distance_to(at)
 			if d >= near and d <= far:
 				pool.append(p)
+		if avoid_from != Vector3.INF and avoid_r > 0.0:
+			var kept: Array[Vector3] = []
+			for p in pool:
+				if p.distance_to(avoid_from) >= avoid_r:
+					kept.append(p)
+			if not kept.is_empty():
+				pool = kept
 	if pool.is_empty():
 		for i in n:
 			out.append(at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * (near + far) * 0.5)
