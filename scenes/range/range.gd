@@ -346,6 +346,9 @@ signal story_line(who: String, say: String)
 var bots_passive := false
 ## Bots move as usual but never fire or throw (for tests of where they go).
 var bots_hold_fire := false
+## Tests only: the bots see no enemy at all (they walk their way and never turn to a fight), for the
+## checks that measure where bots go while `bots_hold_fire` keeps a fight from ever being won.
+var bots_oblivious := false
 ## After falling in an operation: the camera following a teammate (UI runs only).
 var spectate: SpectateCam
 ## Killed in a team match: the last seconds again from over the killer's shoulder (UI runs only).
@@ -1762,6 +1765,8 @@ func _falcon_draw(dt: float) -> void:
 ## (`cache`: the lists already made this tick, by team. Made for each bot as it thought, 100
 ## players asked of each, it was 4.7 ms of a 100-player server's tick, more than the thinking.)
 func _bot_enemies(bot_id: int, cache := {}) -> Array:
+	if bots_oblivious:
+		return []
 	var team := tdm.team_of(bot_id) if tdm else -2
 	if cache.has(team):
 		return cache[team]

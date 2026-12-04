@@ -76,6 +76,9 @@ func _run() -> void:
 	# who wins the firefight on the way).
 	server.bots_passive = false
 	server.bots_hold_fire = true
+	# (Two held-fire teams meeting on the way never settle it: a bot in a fight faces its enemy and
+	# walks backwards at a third of its speed. This measures where they go, so they see no enemy.)
+	server.bots_oblivious = true
 	var reached := await _wait_until(func() -> bool:
 		for id in server.players:
 			var o: Node = server.players[id]
