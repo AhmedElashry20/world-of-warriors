@@ -125,3 +125,28 @@ func test_shade_fill_strength() -> void:
 	var noon := TimeOfDay.shade_color("noon_city")
 	var plain := (TimeOfDay.PRESETS["noon_city"]["fog"] as Color).lerp(TimeOfDay.SHADE_SKY, 0.5)
 	check(noon.b / noon.r > plain.b / plain.r, "noon's shade leans to the sky's blue")
+
+
+## Riyadh's plaster in shade (2026-12-04): the door view read sRGB 86,59,38 (orange-brown); with a
+## cooler, brighter noon fill, a neutral bounce and the mud plaster's chroma halved it reads beige,
+## 74,68,60. The numbers are pinned: the shade colour leans to blue, the bounce is nearly neutral.
+func test_noon_shade_reads_beige() -> void:
+	for preset: String in ["noon", "noon_city"]:
+		var p: Dictionary = TimeOfDay.PRESETS[preset]
+		check(TimeOfDay.shade_color(preset) == Color(0.6, 0.67, 0.76), "%s: the shade's fill is the sky's blue-grey" % preset)
+		check(is_equal_approx(TimeOfDay.shade_energy(preset), 3.0), "%s: shade energy 3.0" % preset)
+		check(is_equal_approx(float(p["bounce"]), 0.24), "%s: bounce 0.24" % preset)
+		var bc: Color = p["bounce_color"]
+		check(bc.b / bc.r > 0.78, "%s: the bounce is nearly neutral, not orange (b/r %.2f)" % [preset, bc.b / bc.r])
+	var sun := DirectionalLight3D.new()
+	var bounce := DirectionalLight3D.new()
+	TimeOfDay.set_bounce("noon_city", sun, bounce)
+	check(bounce.light_color == Color(1.0, 0.92, 0.82), "noon's bounce takes the preset's colour")
+	TimeOfDay.set_bounce("sunset", sun, bounce)
+	check(bounce.light_color == Color(1.0, 0.84, 0.64), "sunset keeps the warm bounce")
+	sun.free()
+	bounce.free()
+	check(is_equal_approx(CityMap.NAJDI_CHROMA, 0.5) and is_equal_approx(CityMap.NAJDI_CHROMA_SUN, 0.85), "the Najdi mud plaster keeps half its chroma in shade, 0.85 in the sun")
+	var m := MapKit.building("najdi_mud_plaster", 2.2, "2k", Color.WHITE, "", 0.0, 0.0, Color(0.88, 0.88, 0.88), CityMap.NAJDI_CHROMA, CityMap.NAJDI_CHROMA_SUN)
+	check(is_equal_approx(float(m.get_shader_parameter("chroma")), 0.5), "the material carries it")
+	check(is_equal_approx(float(m.get_shader_parameter("chroma_sun")), 0.85), "and the sunlit share")

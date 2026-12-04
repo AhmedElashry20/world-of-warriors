@@ -151,11 +151,11 @@ static func sharpest(set_name: String, res: String) -> String:
 ## vertex colour. Cached per set, scale and tint.
 ## `bricks`: a second set shown where the plaster has worn off, in patches (none when empty); `patch_shift`
 ## raises their threshold (fewer patches), `brick_tint` is their colour.
-static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "", whitewash := 0.0, patch_shift := 0.0, brick_tint := Color(0.88, 0.88, 0.88)) -> ShaderMaterial:
+static func building(set_name: String, metres: float, res := "1k", tint := Color.WHITE, bricks := "", whitewash := 0.0, patch_shift := 0.0, brick_tint := Color(0.88, 0.88, 0.88), chroma := 1.0, chroma_sun := 1.0) -> ShaderMaterial:
 	if bare:
 		return _bare_shader()
 	res = sharpest(set_name, res)
-	var key := "building/%s/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks, whitewash, patch_shift, brick_tint]
+	var key := "building/%s/%s/%s/%s/%s/%s/%s/%s/%s/%s" % [set_name, metres, res, tint, bricks, whitewash, patch_shift, brick_tint, chroma, chroma_sun]
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := ShaderMaterial.new()
@@ -169,6 +169,8 @@ static func building(set_name: String, metres: float, res := "1k", tint := Color
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("whitewash", whitewash)
 	m.set_shader_parameter("patch_shift", patch_shift)
+	m.set_shader_parameter("chroma", chroma)
+	m.set_shader_parameter("chroma_sun", chroma_sun)
 	m.set_shader_parameter("brick_tint", Vector3(brick_tint.r, brick_tint.g, brick_tint.b))
 	if not bricks.is_empty():
 		m.set_shader_parameter("brick_tex", load(MobileRes.pick(TEXTURES % [bricks, bricks, "diff", "2k"])))

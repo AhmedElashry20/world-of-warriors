@@ -794,7 +794,7 @@ func _style_materials() -> Dictionary:
 	# Old Riyadh's mud plaster (najdi_mud_plaster: generated with Gemini and made a tiling PBR set by
 	# tools/assets/make_pbr_set.py, its brightness matched to the scanned clay_plaster it replaces;
 	# docs/ASSETS.md). The straw and hand-smoothed swirls of a Najdi wall the scan did not have.
-	return {"wall": MapKit.building("najdi_mud_plaster", 2.2, "2k", Color.WHITE, worn),
+	return {"wall": MapKit.building("najdi_mud_plaster", 2.2, "2k", Color.WHITE, worn, 0.0, 0.0, Color(0.88, 0.88, 0.88), NAJDI_CHROMA, NAJDI_CHROMA_SUN),
 		"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "gravelly_sand"}
 
 
@@ -878,6 +878,11 @@ func paving_set() -> String:
 ## How much larger a paving set's tile is laid than the cobbles' (its stones bigger in the picture:
 ## about seven across against the cobbles' twelve).
 const PAVING_SCALE := {"cobblestone_square": 1.0, "riyadh_old_paving": 1.3}
+## How much of the mud plaster's orange stays on the wall (building.gdshader `chroma`): the scan is a
+## 4:2:1 orange-brown that no sky light turns to beige in shade (Riyadh door view 2026-12-04).
+const NAJDI_CHROMA := 0.5
+## And on a face the sun shines on (the sunlit wall stays tan).
+const NAJDI_CHROMA_SUN := 0.85
 ## najdi_mud_plaster's mean colour (linear), measured as the others below.
 const NAJDI_MUD_MEAN := Color(0.176, 0.1, 0.044)
 ## The mean colour (linear) of each wall texture set's diffuse map, measured from the files

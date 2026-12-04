@@ -30,6 +30,15 @@ uniform float wear_metres = 11.0;
 // texture reads.
 uniform float second_look = 0.8;
 uniform vec4 tint : source_color = vec4(1.0);
+// How much of the plaster's colour stays (1 all of it, 0 a grey of the same brightness). A scan of
+// Najdi mud is a strong orange-brown; out of the sun, lit by a blue sky, a real wall of it reads as
+// beige, and no light colour can turn a 4:2:1 albedo beige (2026-12-04).
+uniform float chroma = 1.0;
+// The same for a face the sun shines on (the sun's side of the wall keeps its warmth; `chroma` is
+// for faces turned from the sun, which only the sky and the pale ground light).
+uniform float chroma_sun = 1.0;
+// Towards the sun (TimeOfDay.apply_weather). Outside faces only (vertex alpha 1): the rooms inside keep their colour.
+global uniform vec3 sun_toward;
 // Lime wash over the plaster (0 none .. 1 wholly white): Tripoli's and Algiers' old towns.
 uniform float whitewash = 0.0;
 // Metres per texture repeat.
@@ -141,6 +150,8 @@ void fragment() {
 	}
 	col = mix(col, brick * tint.rgb * COLOR.rgb * brick_tint, bare);
 	col *= 1.0 - rim * 0.09;
+	float lit = smoothstep(0.0, 0.5, dot(world_normal, sun_toward));
+	col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, mix(1.0, mix(chroma, chroma_sun, lit), COLOR.a));
 
 	// Streaks from the ledge above, in each floor: thin, uneven runs (the wall texture's own green
 	// channel stretched down the wall), darkest under the ledge, fading as they run, and only here

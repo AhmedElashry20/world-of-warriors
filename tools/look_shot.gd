@@ -174,13 +174,31 @@ func _run() -> void:
 			print("PROBE preset %s; sun %.2f towards %s; bounce %s %.2f travelling %s; ambient source %d energy %.2f sky contribution %.2f; exposure %.2f" % [r.sky_preset(),
 				sun.light_energy, (-sun.global_basis.z).snapped(Vector3.ONE * 0.01), bounce != null and bounce.visible, bounce.light_energy if bounce else 0.0,
 				(-bounce.global_basis.z).snapped(Vector3.ONE * 0.01) if bounce else Vector3.ZERO, env.ambient_light_source, env.ambient_light_energy, env.ambient_light_sky_contribution, env.tonemap_exposure])
-			for trial: Array in [["no_bounce", 0.0, -1.0], ["bounce_x3", 3.0, -1.0], ["ambient_x3", 1.0, 3.0]]:
+			# Trials: [name, bounce x, ambient x, bounce colour, ambient colour, chroma] (a null colour keeps the preset's).
+			var amb0 := env.ambient_light_color
+			var bc0 := bounce.light_color if bounce else Color.WHITE
+			var mats: Array[ShaderMaterial] = []
+			for m in MapKit._material_cache.values():
+				if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.resource_path.ends_with("building.gdshader"):
+					mats.append(m)
+			var trials: Array = [["no_bounce", 0.0, 1.0, null, null, 1.0], ["bounce_x3", 3.0, 1.0, null, null, 1.0], ["ambient_x3", 1.0, 3.0, null, null, 1.0]]
+			for spec in String(GameState.cli.get("look-trials", "")).split(";", false):
+				var q := spec.split(",")
+				trials.append([q[0], float(q[1]), float(q[2]), Color(float(q[3]), float(q[4]), float(q[5])), Color(float(q[6]), float(q[7]), float(q[8])), float(q[9])])
+			if GameState.cli.get("look-trials", "") != "":
+				trials = trials.slice(3)
+			for trial: Array in trials:
 				if bounce:
 					bounce.light_energy = float(TimeOfDay.PRESETS[r.sky_preset()].get("bounce", 0.3)) * float(trial[1])
 					bounce.visible = bounce.light_energy > 0.0
+					if trial[3] != null:
+						bounce.light_color = trial[3]
 				var amb := env.ambient_light_energy
-				if float(trial[2]) > 0.0:
-					env.ambient_light_energy = amb * float(trial[2])
+				env.ambient_light_energy = amb * float(trial[2])
+				if trial[4] != null:
+					env.ambient_light_color = trial[4]
+				for m in mats:
+					m.set_shader_parameter("chroma", float(trial[5]))
 				for i in 10:
 					await get_tree().process_frame
 				await RenderingServer.frame_post_draw
@@ -188,6 +206,11 @@ func _run() -> void:
 				timg.save_png(_dir.path_join("look_%s_door_%s.png" % [_name, trial[0]]))
 				print("PROBE %s: the middle of the view %s" % [trial[0], _middle(timg)])
 				env.ambient_light_energy = amb
+				env.ambient_light_color = amb0
+				if bounce:
+					bounce.light_color = bc0
+			for m in mats:
+				m.set_shader_parameter("chroma", 1.0)
 			if bounce:
 				bounce.light_energy = float(TimeOfDay.PRESETS[r.sky_preset()].get("bounce", 0.3))
 				bounce.visible = true

@@ -27,7 +27,8 @@ const PRESETS := {
 	"noon": {
 		"hdri": "res://assets/hdri/goegap_2k.hdr", "sun_uv": Vector2(0.607, 0.240),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 1.8, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.4, "shade": 2.5, "shade_sky": 0.75,
+		"fog": Color("d9ccb5"), "fog_density": 0.0018, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.0, "shade_sky": 0.75,
+		"shade_color": Color(0.6, 0.67, 0.76),
 		"sky_saturation": 0.9, "sky_haze": 0.3,
 	},
 	# Noon over a city: the same light under a sky with no land in it (Poly Haven's Qwantani noon,
@@ -36,7 +37,8 @@ const PRESETS := {
 	"noon_city": {
 		"hdri": "res://assets/hdri/qwantani_noon_puresky_2k.hdr", "sun_uv": Vector2(0.601, 0.225),
 		"sun_color": Color("fff0dc"), "sun": 1.55, "sky": 2.4, "ambient": 0.7, "exposure": 0.95,
-		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.4, "shade": 2.5, "shade_sky": 0.75,
+		"fog": Color("d9ccb5"), "fog_density": 0.0016, "scatter": 0.35, "bounce": 0.24, "bounce_color": Color(1.0, 0.92, 0.82), "shade": 3.0, "shade_sky": 0.75,
+		"shade_color": Color(0.6, 0.67, 0.76),
 		"sky_saturation": 0.95, "sky_haze": 0.25, "clouds": 0.42,
 	},
 	"sunset": {
@@ -87,11 +89,12 @@ static func wet_of(preset: String) -> float:
 	return float((PRESETS.get(preset, {}) as Dictionary).get("wet", 0.0))
 
 
-## The shaders' globals for a preset (`wet`, `rain`): set by the range as it builds its world, back
+## The shaders' globals for a preset (`wet`, `rain`, `sun_toward`): set by the range as it builds its world, back
 ## to dry when it goes (the menus' scenes are dry).
 static func apply_weather(preset: String) -> void:
 	RenderingServer.global_shader_parameter_set(&"wet", wet_of(preset))
 	RenderingServer.global_shader_parameter_set(&"rain", rain_of(preset))
+	RenderingServer.global_shader_parameter_set(&"sun_toward", panorama_direction((PRESETS.get(preset, PRESETS["noon"]) as Dictionary)["sun_uv"]))
 
 
 ## The shade's fill on phones: how strong (against the sun's 1.5: the shade about a third as
@@ -109,13 +112,16 @@ static func shade_color(preset: String) -> Color:
 	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
 	if p.has("ambient_color"):
 		return p["ambient_color"]
+	# Noon: set outright (a blue sky plus pale ground, 2026-12-04), not worked out from the haze.
+	if p.has("shade_color"):
+		return p["shade_color"]
 	return (p["fog"] as Color).lerp(SHADE_SKY, float(p.get("shade_sky", 0.5)))
 
 
 ## The shade's fill strength: the preset's "shade", SHADE_ENERGY when it has none. Noon in the
 ## desert (2026-11-27, the Riyadh door view): a wall in shade read at sRGB 54,35,17 against a sunlit
 ## street at 145, about 1:14 in light where a real noon wall in shade is nearer 1:4 (the bright
-## ground and the whole sky light it), so noon's is 2.5.
+## ground and the whole sky light it), so noon's was 2.5, then 3.0 with the plaster desaturated (2026-12-04).
 static func shade_energy(preset: String) -> float:
 	var p: Dictionary = PRESETS.get(preset, PRESETS["noon"])
 	return float(p.get("shade", SHADE_ENERGY))
@@ -152,7 +158,7 @@ static func set_bounce(preset: String, sun: DirectionalLight3D, bounce: Directio
 	# The way the bounced light travels: towards the sun's side, and upwards out of the ground.
 	var travel := (-away + Vector3(0, 0.55, 0)).normalized()
 	bounce.basis = Basis.looking_at(travel, Vector3.FORWARD if absf(travel.y) > 0.99 else Vector3.UP)
-	bounce.light_color = Color(1.0, 0.84, 0.64)
+	bounce.light_color = p.get("bounce_color", Color(1.0, 0.84, 0.64))
 	bounce.light_energy = float(p.get("bounce", 0.3))
 	bounce.visible = bounce.light_energy > 0.0
 	bounce.shadow_enabled = false
