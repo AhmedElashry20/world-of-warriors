@@ -13075,3 +13075,16 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
   sets; look at it on the Mac and a phone (every picture tonight was software OpenGL).
 - Next: the second-round candidates listed in the state file (creek rings in `tools/maps/import_city.py`, bots
   pushing to objectives under fire so `bots_oblivious` can go, stuck-bot re-plan, mid-mission save).
+
+## 2026-12-04 16:50 - Round 2 A: bots push to objectives under fire, bots get unstuck (cloud; branch cloud/stages-2026-12-04)
+- Done: 525d1b4 a bot with an objective (hp zone, cp landmark, nearest un-held dom flag) sprints its route facing ahead under fire
+  unless the enemy is within 12 m or it is hurt (stand-off broken off after 6 s); under 1.5 m gained in 4 s makes it re-plan; dom bots
+  get an objective; the cp/hp/dom suites drop `bots_oblivious`. 6effab6 a bot that re-plans twice running passes any waypoint within
+  3 m, jumps and steps to the longest clear line before routing again. This entry's commit adds two bot-suite checks (near waypoint
+  passed; jump on second re-plan).
+- Files: scenes/range/{bot_brain,range}.gd, tests/run_{bot,cp,hp,dom}_tests.gd, docs.
+- Tests on HEAD: unit 511 tests, 0 failed; bot 54, match 45, net 141, cp 17, hp 8, dom 7 (cp/hp/dom run 3 times each, all pass);
+  movement 77, city 510, killcam 11, op 61, kc 14, streak 10, fire_mode 11, badline 29, audio 20; story m1 28 / m2 30 / m3 28 / m4 28: all 0 failed.
+- Still wrong / not done: `bots_oblivious` remains in range.gd and one bot-suite check (stuck re-plan). Not tried on a real Riyadh
+  cp run by eye (headless).
+- Next: creek rings in tools/maps/import_city.py; mid-mission save.
