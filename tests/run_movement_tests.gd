@@ -206,6 +206,25 @@ func _run() -> void:
 	check(absf(up_speed - want_up) < 0.15, "running up a 1-in-6 ramp: %.2f m/s over the ground (about %.2f)" % [up_speed, want_up])
 	check(absf(down_speed - want_down) < 0.2, "and down it: %.2f m/s (about %.2f)" % [down_speed, want_down])
 
+	# The effort of the ground (BalanceConfig.surfaces "stamina", uphill_stamina): the same sprint
+	# for 1.5 s costs a road's stamina x1.25 on sand, and x(1 + 0.1667 x 2.0) more up a 1-in-6 ramp.
+	var sprint_road := await _player(Vector3(110, 0.1, 0))
+	_hold(sprint_road, Vector2(0, -1), NetInput.SPRINT, 1.5)
+	var sprint_sand := await _player(Vector3(60, 0.1, 88))
+	_hold(sprint_sand, Vector2(0, -1), NetInput.SPRINT, 1.5)
+	var sprint_up := await _player(Vector3(-40, 2.0, 76))
+	_hold(sprint_up, Vector2.ZERO, 0, 0.3)
+	sprint_up.stamina = sprint_up.cfg.fight_stamina
+	_hold(sprint_up, Vector2(0, -1), NetInput.SPRINT, 1.5)
+	var cost_road: float = cfg.fight_stamina - sprint_road.stamina
+	var cost_sand: float = cfg.fight_stamina - sprint_sand.stamina
+	var cost_up: float = cfg.fight_stamina - sprint_up.stamina
+	check(cost_road > 1.0 and absf(cost_sand / cost_road - 1.25) < 0.05, "a sprint on sand costs %.2f against %.2f on road (x%.2f, want 1.25)" % [cost_sand, cost_road, cost_sand / cost_road])
+	# (The first ticks of a sprint, under 1 m/s, cost nothing and the floor's tilt is read after the
+	# first step: the measured share lands a little under the rule's 1.333.)
+	var up_want := 1.0 + (1.0 / 6.0) * cfg.uphill_stamina
+	check(cost_up / cost_sand > 1.2 and cost_up / cost_sand < up_want + 0.05, "and %.2f up a 1-in-6 sand ramp (x%.2f of the flat sand's, the rule says %.2f)" % [cost_up, cost_up / cost_sand, up_want])
+
 	# Injured (CLAUDE.md): below 30% health a quarter slower; at 40% not.
 	var limping := await _player(Vector3(-60, 0.1, -40))
 	limping.hp = limping.MAX_HP * 0.25

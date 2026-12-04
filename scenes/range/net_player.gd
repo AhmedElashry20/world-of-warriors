@@ -365,6 +365,8 @@ var _roll := 0.0
 ## The speed share of the ground last stood on (FpsMovement.surface_speed): sand is slower than
 ## stone. Read from the floor's collider after each move, the same on the server and the client.
 var ground_speed := 1.0
+## The same ground's stamina share (FpsMovement.surface_stamina): a sprint over sand tires more.
+var ground_stamina := 1.0
 ## The floor's normal last stood on, natural ground only (for the slope's share of the speed,
 ## FpsMovement.slope_speed): dunes and hills; a stair's sloped collider is not a hill (counted, it
 ## left a house's stair unclimbable).
@@ -858,7 +860,8 @@ func limping() -> bool:
 ## now going up), and gives it back after a pause, faster with the pills' energy.
 func _step_stamina(dt: float, was_grounded: bool) -> void:
 	var most := cfg.fight_stamina
-	var effort := 1.25 if ground_speed < 0.95 else 1.0
+	# The ground's share of the effort, and the climb's (BalanceConfig.surfaces, uphill_stamina).
+	var effort := ground_stamina * FpsMovement.slope_effort(cfg, floor_normal, Vector3(velocity.x, 0.0, velocity.z))
 	var spent := 0.0
 	if sprinting and Vector2(velocity.x, velocity.z).length() > 1.0:
 		spent += cfg.sprint_stamina_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)
@@ -900,6 +903,7 @@ func _read_ground() -> void:
 		floor_normal = c.get_normal() if kind == RangeFx.Surface.SAND else Vector3.UP
 		var sand: bool = kind == RangeFx.Surface.SAND and not (road_at.is_valid() and road_at.call(global_position.x, global_position.z))
 		ground_speed = FpsMovement.surface_speed(cfg, "sand" if sand else "road")
+		ground_stamina = FpsMovement.surface_stamina(cfg, "sand" if sand else "road")
 		return
 
 

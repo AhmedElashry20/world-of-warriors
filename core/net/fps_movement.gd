@@ -4,7 +4,8 @@ extends RefCounted
 ## Pure functions: the same state and input give the same velocity on every machine, so the
 ## client's prediction matches the server until something else (a collision, lost input) differs.
 ## The ground's surface and slope and an injury slow it (shares passed in by the body: surface_speed,
-## slope_speed, BalanceConfig's injury); stamina, needs and wind are not applied here yet.
+## slope_speed, BalanceConfig's injury); the body's stamina reads surface_stamina and slope_effort;
+## needs and wind are not applied here yet.
 
 const ACCEL_GROUND := 12.0
 const ACCEL_AIR := 2.5
@@ -85,6 +86,23 @@ static func slope_speed(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
 	if grade > 0.0:
 		return 1.0 - minf(grade * cfg.uphill_speed_penalty, cfg.max_uphill_penalty)
 	return 1.0 + minf(-grade * cfg.downhill_speed_per_grade, cfg.downhill_speed_bonus)
+
+
+## The stamina share of ground named `surface` (BalanceConfig.surfaces "stamina": sand costs 1.25 x
+## the effort of a road, rock 1.15); 1 for one it does not know.
+static func surface_stamina(cfg: BalanceConfig, surface: String) -> float:
+	return float((cfg.surfaces.get(surface, {}) as Dictionary).get("stamina", 1.0))
+
+
+## The extra effort of a climb on ground of normal `n` going along `dir` (CLAUDE.md's slope rule,
+## Terrain.effort's): 1 + grade x uphill_stamina, at most 1 + max_uphill_effort; 1 level or downhill.
+static func slope_effort(cfg: BalanceConfig, n: Vector3, dir: Vector3) -> float:
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.01 or n.y < 0.2:
+		return 1.0
+	flat = flat.normalized()
+	var grade := -(n.x * flat.x + n.z * flat.z) / n.y
+	return 1.0 + clampf(grade * cfg.uphill_stamina, 0.0, cfg.max_uphill_effort)
 
 
 static func wish_dir(input: NetInput) -> Vector3:
