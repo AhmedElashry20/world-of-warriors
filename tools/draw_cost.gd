@@ -83,11 +83,12 @@ func _run() -> void:
 		if dc <= 0 and base[2] - hid[2] <= 0:
 			continue
 		rows.append([k, list.size(), dc, base[1] - hid[1], base[2] - hid[2],
-			base[0] - no_shadow[0] if not shadowed.is_empty() else 0, base[2] - no_shadow[2] if not shadowed.is_empty() else 0, shadowed.size()])
+			base[0] - no_shadow[0] if not shadowed.is_empty() else 0, base[2] - no_shadow[2] if not shadowed.is_empty() else 0, shadowed.size(),
+			str((list[0] as Node).get_path()).right(90)])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
-	print("DRAW kind | nodes | draw calls | objects | k primitives | of them shadow draw calls | shadow k primitives | nodes casting")
+	print("DRAW kind | nodes | draw calls | objects | k primitives | of them shadow draw calls | shadow k primitives | nodes casting | one of them")
 	for row: Array in rows:
-		print("DRAW %s | %d | %d | %d | %d | %d | %d | %d" % [row[0], row[1], row[2], row[3], row[4] / 1000, row[5], row[6] / 1000, row[7]])
+		print("DRAW %s | %d | %d | %d | %d | %d | %d | %d | %s" % [row[0], row[1], row[2], row[3], row[4] / 1000, row[5], row[6] / 1000, row[7], row[8]])
 	print("DRAW done")
 	get_tree().quit()
 
