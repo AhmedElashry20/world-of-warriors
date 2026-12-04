@@ -9,6 +9,8 @@ const MOTES := 220
 const STREAMS := 60
 
 var _wind := Wind.new()
+## The server's wind as drawn (eased).
+var _shown := Vector2.ZERO
 var _cfg: BalanceConfig
 var _motes: CPUParticles3D
 var _streams: CPUParticles3D
@@ -39,6 +41,12 @@ func _process_timed(dt: float) -> void:
 	if cam == null:
 		return
 	_wind.advance(dt)
+	# In a match the dust blows the way the server's wind does (the one that slows the runner), eased
+	# from step to step; with none heard, its own.
+	var heard: Vector2 = get_parent().call("sim_wind") if get_parent().has_method("sim_wind") else Vector2.ZERO
+	if heard != Vector2.ZERO:
+		_shown = heard if _shown == Vector2.ZERO else _shown.move_toward(heard, 3.0 * dt)
+		_wind.set_fixed(_shown)
 	var w := _wind.vector(_cfg)
 	var dir := Vector3(w.x, 0.0, w.y)
 	var speed := dir.length()

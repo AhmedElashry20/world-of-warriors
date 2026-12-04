@@ -2453,6 +2453,14 @@ var _wind_sim := Wind.new()
 var _wind_now := Vector2.ZERO
 
 
+## The wind the bodies feel now: the server's own, a client's as last heard with its state (for the
+## dust and the cloth to blow the same way).
+func sim_wind() -> Vector2:
+	if multiplayer.is_server() or local_player == null:
+		return _wind_now
+	return local_player.wind
+
+
 func _server_tick(dt: float) -> void:
 	_wind_sim.advance(dt)
 	if _tick % WIND_STEP_TICKS == 0:
