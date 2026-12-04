@@ -148,3 +148,48 @@ func test_tracer_rounds() -> void:
 	check(RangeFx.streak_alpha(true, 1.0) >= RangeFx.streak_alpha(true, 0.0) and RangeFx.streak_alpha(true, 0.0) > 0.5, "a tracer burns bright, brightest at night")
 	check(RangeFx.streak_alpha(false, 0.0) > 0.0 and RangeFx.streak_alpha(false, 1.0) == 0.0, "a ball round: a faint streak by day, none at night")
 	check(RangeFx.DARKNESS["night"] == 1.0 and RangeFx.DARKNESS["noon"] == 0.0, "night dark, noon not")
+
+
+## The mix's numbers come from data/audio/mix.json, and the wind's loudness follows the wind's speed.
+func test_wind_follows_the_wind() -> void:
+	check(AudioMix.data().has("wind") and AudioMix.data().has("underwater"), "data/audio/mix.json loads")
+	var cfg := BalanceConfig.new()
+	var calm := AudioMix.wind_db(cfg.wind_min_speed)
+	var gale := AudioMix.wind_db(cfg.wind_max_speed)
+	var mid := AudioMix.wind_db((cfg.wind_min_speed + cfg.wind_max_speed) * 0.5)
+	check(calm < mid and mid < gale, "wind louder with speed: %.1f < %.1f < %.1f dB" % [calm, mid, gale])
+	check(AudioMix.wind_db(0.0) == calm and AudioMix.wind_db(99.0) == gale, "clamped outside the 3..17 m/s range")
+	check(AudioMix.wind_pitch(cfg.wind_max_speed) > AudioMix.wind_pitch(cfg.wind_min_speed), "a harder wind is higher")
+	# Inside a room it is quieter than in the open, at any speed.
+	check(AudioMix.wind_db_at(10.0, 1.0) < AudioMix.wind_db_at(10.0, 0.0) - 6.0, "inside the wind is heard through the walls")
+	var m := Ambience.wind_mix(cfg.wind_max_speed, 0.0)
+	check_eq(float(m["db"]), gale, "the ambience's wind level is the curve's")
+	# The Ambience node's wind player follows a session's wind number.
+	var amb := Ambience.new()
+	var fake := WindSession.new()
+	amb.session = fake
+	fake.wind = Vector2(cfg.wind_max_speed, 0.0)
+	check_eq(amb._wind_speed(), cfg.wind_max_speed, "the ambience reads the session's wind")
+	fake.wind = Vector2(cfg.wind_min_speed, 0.0)
+	check_eq(amb._wind_speed(), cfg.wind_min_speed, "...and follows it as it drops")
+	amb.free()
+	fake.free()
+
+
+## A stand-in for the range: only its wind.
+class WindSession extends Node:
+	var wind := Vector2.ZERO
+	func sim_wind() -> Vector2:
+		return wind
+
+
+## The enclosure of a spot's class, with the alley between open air and a covered street, and the
+## night taking some of the crowd and the traffic away.
+func test_places_and_night() -> void:
+	var e := {}
+	for place in ["open", "alley", "covered", "inside"]:
+		e[place] = AudioMix.enclosure_of(place)
+	check(e["open"] == 0.0 and e["open"] < e["alley"] and e["alley"] < e["covered"] and e["covered"] < e["inside"] and e["inside"] == 1.0,
+		"open < alley < covered < inside: %s" % str(e))
+	check_eq(AudioMix.night_db("crowd", false), 0.0, "by day the crowd is as it is")
+	check(AudioMix.night_db("crowd", true) < -6.0 and AudioMix.night_db("traffic", true) < -6.0, "at night the crowd and the traffic are far quieter")

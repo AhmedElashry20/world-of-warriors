@@ -10,6 +10,8 @@ const WIND := "res://assets/audio/ambience/wind.wav"
 const CROWD := "res://assets/audio/ambience/crowd.wav"
 const TRAFFIC := "res://assets/audio/ambience/traffic.wav"
 const CHECK_EVERY := 0.25
+## A crowd's own level by day.
+const CROWD_DB := -4.0
 ## Rays from the listener: up for a roof, and round about for walls (long enough to cross the
 ## biggest room), at two heights from the eye: under window sills and over door lintels, so a
 ## window or a doorway is not taken for a gap in the walls.
@@ -19,7 +21,8 @@ const WALL_RAYS := 8
 const WALL_HEIGHTS := [-0.7, 1.0]
 ## Of WALL_RAYS, this many must meet a wall for walls all round (a covered street is open both ways).
 const WALLS_ROUND := 7
-const ENCLOSURE := {"open": 0.0, "covered": 0.35, "inside": 1.0}
+## Alley: a narrow street open to the sky: walls this many of the WALL_RAYS (two facing ones) close by.
+const ALLEY_RAY := 6.0
 ## Where people gather in the town (crowd sound sources): the souq's middle and the square.
 const CROWD_SPOTS := [Vector3(32.0, 1.6, 0.0), Vector3(0.0, 1.6, 0.0)]
 
@@ -41,7 +44,7 @@ func _ready() -> void:
 	_wind = AudioStreamPlayer.new()
 	_wind.stream = looped(WIND)
 	_wind.bus = AudioSetup.AMBIENCE
-	_wind.volume_db = -8.0
+	_wind.volume_db = AudioMix.wind_db(AudioMix.num("wind", "speed_calm", 3.0))
 	add_child(_wind)
 	_wind.play(randf() * 20.0)
 
@@ -57,7 +60,7 @@ static func looped(path: String) -> AudioStream:
 ## "open", "covered" or "inside" for a listener at `at`.
 static func classify(space: PhysicsDirectSpaceState3D, at: Vector3) -> String:
 	if space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.UP * ROOF_RAY, 1)).is_empty():
-		return "open"
+		return "alley" if is_alley(space, at) else "open"
 	var walls := 0
 	for i in WALL_RAYS:
 		var a := TAU * i / WALL_RAYS
@@ -68,6 +71,27 @@ static func classify(space: PhysicsDirectSpaceState3D, at: Vector3) -> String:
 				walls += 1
 				break
 	return "inside" if walls >= WALLS_ROUND else "covered"
+
+
+## A narrow street under the open sky: a wall within ALLEY_RAY on both sides of the eye (a pair of
+## opposite rays, at the eye's height and at the knee's), so shots and steps ring a little.
+static func is_alley(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
+	for i in WALL_RAYS / 2:
+		var a := TAU * i / WALL_RAYS
+		var dir := Vector3(sin(a), 0.0, cos(a)) * ALLEY_RAY
+		for dy: float in WALL_HEIGHTS:
+			var from := at + Vector3(0, dy, 0)
+			var both := not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir, 1)).is_empty() \
+				and not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from - dir, 1)).is_empty()
+			if both:
+				return true
+	return false
+
+
+## The wind's loop for a wind of `speed` m/s, heard from a spot as enclosed as `enclosure`: its
+## level (dB) and pitch (a harder wind is louder and higher).
+static func wind_mix(speed: float, enclosure: float) -> Dictionary:
+	return {"db": AudioMix.wind_db_at(speed, enclosure), "pitch": AudioMix.wind_pitch(speed)}
 
 
 func _process(dt: float) -> void:
@@ -95,7 +119,7 @@ func _process_timed(dt: float) -> void:
 			c.bus = AudioSetup.AMBIENCE
 			c.unit_size = 9.0
 			c.max_distance = 70.0
-			c.volume_db = -4.0
+			c.volume_db = CROWD_DB
 			add_child(c)
 			c.global_position = spot
 			c.play(randf() * 18.0)
@@ -107,9 +131,24 @@ func _process_timed(dt: float) -> void:
 	if _check <= 0.0:
 		_check = CHECK_EVERY
 		place = classify(cam.get_world_3d().direct_space_state, cam.global_position)
-	enclosure = move_toward(enclosure, ENCLOSURE[place], dt * 2.0)
+	enclosure = move_toward(enclosure, AudioMix.enclosure_of(place), dt * 2.0)
 	AudioSetup.set_enclosure(enclosure)
-	# Inside, the wind is only heard through the walls (the bus is muffled too).
-	_wind.volume_db = lerpf(-8.0, -20.0, enclosure)
+	# The wind's level follows the server's wind (the same for everyone), quieter inside: it is
+	# only heard through the walls (the bus is muffled too).
+	var night: bool = session != null and TimeOfDay.is_night(String(session.get("time_of_day")))
+	var wind := wind_mix(_wind_speed(), enclosure)
+	_wind.volume_db = float(wind["db"])
+	_wind.pitch_scale = float(wind["pitch"])
 	if _traffic:
-		_traffic.volume_db = _traffic_db - 8.0 * enclosure
+		_traffic.volume_db = _traffic_db - 8.0 * enclosure + AudioMix.night_db("traffic", night)
+	for c in _crowds:
+		c.volume_db = CROWD_DB + AudioMix.night_db("crowd", night)
+
+
+## The wind's speed now (m/s): the session's (the server's, as the bodies feel it), else the game's.
+func _wind_speed() -> float:
+	if session and session.has_method("sim_wind"):
+		var w := (session.call("sim_wind") as Vector2).length()
+		if w > 0.01:
+			return w
+	return GameState.wind_vector().length()
