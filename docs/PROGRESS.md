@@ -13231,3 +13231,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Defects/limits: not seen on screen (headless); bot matches have no level; xp top-up depends on the character's 200-id txn list; no export_presets.cfg in the repo, so check data/difficulty.json is included when exporting.
 - Manual: `godot --headless --path . --import`; PROTOCOL 27; read the Arabic level names; try Hard and Veteran by hand and tune data/difficulty.json.
 - Next: a level for bot matches; per-level best shown in the lobby; Chapter 3.
+
+
+## 2026-12-05 00:35 - Round 4 J: story chapter 3 (cloud; branch cloud/stages-2026-12-04)
+
+- Completed: m9 Beirut (noon; goto, clear, search with a 150 s limit, extract; xp 420), m10 Khartoum (sunset; goto, rescue Rashid, hold, extract with a 60 s limit; 450), m11 Amman (rain; goto, stealth goto, beacon plant, hold, extract; 480), m12 Deira (night; goto, stealth search, clear, charge with a 45 s limit, hold, extract; 550); tiers 8..11; Colonel Jaber the one new voice. New step fields `unseen` (+ `guards`, `guard_near`, `guard_radius`) and `limit` (+ `lost`), validated in `StoryMission.problems()`; `StoryDirector` posts sentries (`_posts`, `_post_sentries`, `spotted()`, `is_stealth()`), `Range._bot_enemies` blinds the allies and makes sentries read only the player during a stealth step; HUD shows "Stay unseen" and the countdown (red under 15 s). `to_array` element 7 = seconds since the step began. Chapter 2 end screen "Chapter 2 complete", "Campaign complete" after m12. PROTOCOL 28.
+- Files: core/story/story_mission.gd, scenes/range/{story_director,story_hud,range}.gd, data/story/m9..m12 + order.json, data/voice/voices.json, localization/strings.csv, tests/unit/test_story.gd, tests/run_story_tests.gd.
+- Tests (real runs): unit 546 tests, 0 failed; story m1 43, m2 48, m3 43, m4 43, m5 53, m6 58, m7 47, m8 67, m9 53, m10 49, m11 53, m12 75; spotted m11 33, m12 33; timeout m9 34, m10 47, m12 59; fail m10 40, m12 68; resume m9 17, m10 15, m11 14, m12 15; escort m10 36, m11 42, m12 64; m12 hard 75; m11 veteran 53; movement 94, net 146, bot 54, match 45, city 510, killcam 11, op 61, dom 7, kc 14, hp 8, streak 10, fire_mode 11, badline 29, cp 17, audio 20: all 0 failed.
+- Defects/limits: not seen or played by hand (headless; the suite teleports the player and keeps sentries blind except in the `spotted` runs), so how hard the stealth is to win in play is untested, tune `guards`, `guard_near` and the posts in the data; sentries cannot be shot quietly; Jaber has no face or recording.
+- Manual: `godot --headless --path . --import`; PROTOCOL 28; read the Arabic; try m11 and m12 by hand.
+
