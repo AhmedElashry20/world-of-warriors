@@ -11,7 +11,38 @@ const OLIVE := Color(0.27, 0.3, 0.2)
 
 
 ## Adds the gun to `car` with its head at `pivot` (in the car's space); returns the turning head.
+## Drawn as one mesh a material for what does not turn (the post) and one for the head (built
+## from about 20 shapes, each a draw call and a shadow caster: 20 draw calls a technical, 4 now).
+static var _joined := {}
+
+
 static func build(car: Node3D, pivot: Vector3, rockets: bool) -> Node3D:
+	var key := "%s|%s" % [pivot, rockets]
+	if not _joined.has(key):
+		var holder := Node3D.new()
+		var head := _build_parts(holder, pivot, rockets)
+		# (The post in the car's space; the head's parts in the head's, which turns.)
+		head.get_parent().remove_child(head)
+		_joined[key] = [MapKit.merge_nodes(holder), MapKit.merge_nodes(head)]
+		holder.free()
+		head.free()
+	var post := MeshInstance3D.new()
+	post.name = "GunPost"
+	post.mesh = _joined[key][0]
+	car.add_child(post)
+	var turning := Node3D.new()
+	turning.position = pivot
+	car.add_child(turning)
+	var gun := MeshInstance3D.new()
+	gun.name = "Gun"
+	gun.mesh = _joined[key][1]
+	turning.add_child(gun)
+	return turning
+
+
+## The gun as separate shapes (joined by build): the post's under `car`, the rest under the head it
+## returns.
+static func _build_parts(car: Node3D, pivot: Vector3, rockets: bool) -> Node3D:
 	var metal := _mat(METAL, 0.6, 0.45)
 	var steel := _mat(STEEL, 0.75, 0.35)
 	var olive := _mat(OLIVE, 0.1, 0.8)
