@@ -786,31 +786,35 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_tree.set("parameters/slide/blend_amount", slide)
 	# The rifle (and the hands on it) follow the aim.
 	if _aim_pivot:
+		# (Its turn and place are worked out in `rot` and `pos` and set once before the action reads
+		# them and once after: every set of a node's position or rotation goes down its whole
+		# subtree, the weapons and the hands' targets, and it was set about 15 times a frame.)
+		var rot := _aim_pivot.rotation
 		# The rifle drops with the body when crouching (or the hands reach up to it), and
 		# `counter_tilt` keeps it level when the whole model lies down (prone). Sliding, the body
 		# leans back near the ground: the rifle comes down to its chest.
 		var base := Vector3(0.0, lerpf(lerpf(1.4, 0.98, crouch), 0.62, slide if _has_slide else 0.0) - _clip_drop, 0.0)
 		var low := -LOW_READY * (1.0 - ease(raised, -1.8))
-		_aim_pivot.rotation.x = lerpf(-LOW_READY, pitch, ease(raised, -1.8)) + counter_tilt
+		rot.x = lerpf(-LOW_READY, pitch, ease(raised, -1.8)) + counter_tilt
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
 		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
-		_aim_pivot.position = shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
+		var pos := shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
 		# The chest's bend carries the shoulder (and the rifle at it) forward looking down, back up.
 		var below := Vector3(0.0, BEND_BELOW, 0.0)
-		_aim_pivot.position += Basis(Vector3.RIGHT, _bend) * below - below
-		_aim_pivot.position += SHOULDERED * ease(raised, -1.8) * (0.0 if lying else 1.0) * (1.0 - slide)
+		pos += Basis(Vector3.RIGHT, _bend) * below - below
+		pos += SHOULDERED * ease(raised, -1.8) * (0.0 if lying else 1.0) * (1.0 - slide)
 		# Aimed, the rifle is held steady against the steps (the knees take them, the sight stays
 		# on the target: a rifleman's walk), only AIM_FOLLOW of the chest's bob reaching it.
 		# A shot's kick: back into the shoulder and the muzzle up, the shoulders rocking back.
-		_aim_pivot.position.z += kick_back
+		pos.z += kick_back
 		if _pistol.visible:
 			Viewmodel.drive_slide(_pistol_slide, slide_back)
 		elif not _long.is_empty():
 			Viewmodel.drive_slide(_long["bolt"], slide_back)
 		var carry := _body_carry((0.0 if lying else 1.0) * lerpf(1.0, AIM_FOLLOW / BODY_FOLLOW, _raised_seen))
-		_aim_pivot.position += carry
+		pos += carry
 		# The weapon turns with the chest (twist: turning on the spot).
-		_aim_pivot.rotation.y = twist + action_turn(_arm, _arm_amount)
+		rot.y = twist + action_turn(_arm, _arm_amount)
 		# Sprinting (and not aiming): the rifle carried across the chest, muzzle up and to the left
 		# (port arms, as soldiers run with it and as Call of Duty's tactical sprint), not pointed
 		# ahead at the low ready.
@@ -819,42 +823,48 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		_port = move_toward(_port, want_port, dt * 3.5)
 		if _port > 0.0:
 			var k := ease(_port, -1.6)
-			_aim_pivot.rotation.x = lerpf(_aim_pivot.rotation.x, PORT_ROT.x, k)
-			_aim_pivot.rotation.y += PORT_ROT.y * k
-			_aim_pivot.position += PORT_OFFSET * k
-		_aim_pivot.rotation.x += kick_rot
+			rot.x = lerpf(rot.x, PORT_ROT.x, k)
+			rot.y += PORT_ROT.y * k
+			pos += PORT_OFFSET * k
+		rot.x += kick_rot
 		# Against a wall: the muzzle up and the weapon in to the chest (it went through the wall).
 		if wall_raise > 0.0:
 			var wk := ease(wall_raise, -1.6)
-			_aim_pivot.rotation.x += WALL_TILT * wk
-			_aim_pivot.position += WALL_PULL * wk
+			rot.x += WALL_TILT * wk
+			pos += WALL_PULL * wk
 		# Standing still: breathing (gone as the steps take over).
 		# A hurt arm (`arm_hurt`, set by the body): the weapon sags and trembles.
 		if arm_hurt > 0.0:
 			var tt := Time.get_ticks_msec() / 1000.0 + _breath_phase
-			_aim_pivot.rotation.x += (-ARM_SAG_TP + (sin(TAU * 7.3 * tt) + 0.6 * sin(TAU * 11.1 * tt)) * ARM_TREMOR_TP) * arm_hurt
-			_aim_pivot.rotation.y += sin(TAU * 6.1 * tt + 0.7) * ARM_TREMOR_TP * arm_hurt
+			rot.x += (-ARM_SAG_TP + (sin(TAU * 7.3 * tt) + 0.6 * sin(TAU * 11.1 * tt)) * ARM_TREMOR_TP) * arm_hurt
+			rot.y += sin(TAU * 6.1 * tt + 0.7) * ARM_TREMOR_TP * arm_hurt
 		# Out of breath (`puff`, set by the body): faster and deeper, and seen walking too.
 		_breath_clock += dt * lerpf(1.0, PUFF_RATE, puff)
 		var still := maxf(1.0 - smoothstep(0.1, 0.6, speed), puff * (1.0 - smoothstep(2.0, 4.0, speed))) * (0.0 if lying else 1.0)
 		if still > 0.0:
 			var br := idle_breath(_breath_clock, _breath_phase, _raised_seen) * still * lerpf(1.0, PUFF_DEPTH, puff)
-			_aim_pivot.position += Vector3(br.z, br.x, 0.0)
-			_aim_pivot.rotation.x += br.y
+			pos += Vector3(br.z, br.x, 0.0)
+			rot.x += br.y
 		# Just switched weapons: the new one comes up from the side (a long gun) or the hip
 		# holster (a pistol), muzzle down, over the draw (it popped into the hands at once).
 		if draw > 0.0:
 			var dk := ease(draw, 0.6)
-			_aim_pivot.rotation.x -= (DRAW_DIP_PISTOL if _slot == 1 else DRAW_DIP) * dk
-			_aim_pivot.position += (DRAW_FROM_PISTOL if _slot == 1 else DRAW_FROM) * dk
+			rot.x -= (DRAW_DIP_PISTOL if _slot == 1 else DRAW_DIP) * dk
+			pos += (DRAW_FROM_PISTOL if _slot == 1 else DRAW_FROM) * dk
+		_aim_pivot.position = pos
+		_aim_pivot.rotation = rot
 		_apply_action()
+		rot = _aim_pivot.rotation
+		pos = _aim_pivot.position
 		# The weapon rolls a little with the chest's sway (a reload's tip is set in _apply_action).
-		_aim_pivot.rotation.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
+		rot.z += -carry.x * BODY_ROLL + PORT_ROT.z * ease(_port, -1.6)
 		# Leaning: the rifle goes over with the chest, about the waist, and cants with it.
 		if absf(side_bend) > 0.001:
-			var waist := _aim_pivot.position - Vector3(0.0, SIDE_BELOW, 0.0)
-			_aim_pivot.position = waist + Basis(Vector3.FORWARD, side_bend) * (_aim_pivot.position - waist)
-			_aim_pivot.rotation.z -= side_bend
+			var waist := pos - Vector3(0.0, SIDE_BELOW, 0.0)
+			pos = waist + Basis(Vector3.FORWARD, side_bend) * (pos - waist)
+			rot.z -= side_bend
+		_aim_pivot.position = pos
+		_aim_pivot.rotation = rot
 
 
 ## Port arms at a sprint: from what speed it comes in fully (m/s), the rifle's turn (pitch: muzzle
