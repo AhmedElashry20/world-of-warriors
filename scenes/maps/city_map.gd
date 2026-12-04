@@ -726,10 +726,12 @@ func _style_materials() -> Dictionary:
 			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.95, 0.89, 0.8), "red_brick_plaster_patch_02", 0.0, 0.025, Color(0.74, 0.66, 0.62)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6), "ground": "cobblestone_square"}
 		"damascene":
-			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(0.92, 0.86, 0.76)),
+			# (grey_plaster_03 tinted to the beige: beige_wall_002 has no grain at all, a flat brown
+			# wall from close up, Damascus, 2026-12-04.)
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.92, 0.88, 0.78)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.9, 0.88, 0.84)), "ground": "cobblestone_square"}
 		"gulf":
-			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color(0.97, 0.93, 0.85)),
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color(0.88, 0.85, 0.75)),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.95, 0.9, 0.8)), "ground": "gravelly_sand"}
 		# Historic Jeddah: white plaster fallen off in patches over the coral stone (manqabi)
 		# under it, paved lanes.
