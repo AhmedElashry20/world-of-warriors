@@ -1,5 +1,6 @@
 {
 	"id": "m1_dirah_sunset",
+	"tier": 0,
 	"title": "story.m1.title",
 	"map": "riyadh",
 	"time": "sunset", "xp": 200,

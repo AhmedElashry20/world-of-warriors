@@ -80,6 +80,8 @@ var loadout_primary: int = 0
 var story_done: String = ""
 ## The mission the lobby's Story plays (empty: the next not done).
 var lobby_story: String = ""
+## The difficulty level of the story (DifficultyLevels id): sent with Start, the server checks it.
+var story_difficulty: String = "normal"
 var touch_gyro_sensitivity: float = 1.0
 ## Sensitivity presets (as Call of Duty Mobile's low / medium / high): the look speed, the look
 ## speed while aiming, the turn acceleration and the look speed while firing, set together.
@@ -164,6 +166,7 @@ func load_settings() -> void:
 	loadout_primary = int(_num(cf.get_value("lobby", "primary", loadout_primary), loadout_primary))
 	story_done = String(cf.get_value("story", "done", story_done))
 	lobby_story = String(cf.get_value("story", "chosen", lobby_story))
+	story_difficulty = DifficultyLevels.normalize(cf.get_value("story", "difficulty", story_difficulty))
 	touch_gyro_sensitivity = clampf(_num(cf.get_value("touch", "gyro_sensitivity", touch_gyro_sensitivity), touch_gyro_sensitivity), 0.3, 3.0)
 	touch_fire_sensitivity = clampf(_num(cf.get_value("touch", "fire_sensitivity", touch_fire_sensitivity), touch_fire_sensitivity), 0.3, 1.5)
 
@@ -218,6 +221,8 @@ func save_settings() -> void:
 		cf.set_value("story", "done", story_done)
 	if not lobby_story.is_empty():
 		cf.set_value("story", "chosen", lobby_story)
+	if story_difficulty != "normal":
+		cf.set_value("story", "difficulty", story_difficulty)
 	cf.set_value("touch", "gyro_sensitivity", touch_gyro_sensitivity)
 	cf.set_value("touch", "fire_sensitivity", touch_fire_sensitivity)
 	cf.save(PATH)
@@ -321,6 +326,8 @@ func set_value(key: String, value: Variant) -> void:
 			story_done = String(value)
 		"lobby_story":
 			lobby_story = String(value)
+		"story_difficulty":
+			story_difficulty = DifficultyLevels.normalize(value)
 		"touch_gyro":
 			touch_gyro = clampi(int(value), 0, 2)
 		"touch_gyro_sensitivity":

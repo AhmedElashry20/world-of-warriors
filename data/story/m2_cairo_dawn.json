@@ -1,5 +1,6 @@
 {
 	"id": "m2_cairo_dawn",
+	"tier": 1,
 	"title": "story.m2.title",
 	"map": "cairo",
 	"time": "morning", "xp": 300,

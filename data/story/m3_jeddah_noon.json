@@ -1,5 +1,6 @@
 {
 	"id": "m3_jeddah_noon",
+	"tier": 2,
 	"title": "story.m3.title",
 	"map": "jeddah",
 	"time": "noon", "xp": 400,

@@ -45,6 +45,12 @@ var allies: PackedStringArray = []
 var allies_follow := false
 ## The chapter of the story it belongs to (1: Riyadh to Damascus, 2: the money).
 var chapter := 1
+## How far along the campaign it is (0 for the first): each tier sharpens the mercenaries a little
+## (DifficultyLevels.tier_skill), so the eight missions rise as levels do.
+var tier := 0
+## The difficulty level it is played at (DifficultyLevels): the server sets it at Start and tells
+## the clients in `to_array`. Scales the seconds of a hold and a plant.
+var difficulty := "normal"
 ## Experience for finishing it the first time (paid once, under reward_txn).
 var xp := 0
 var steps: Array[Dictionary] = []
@@ -154,6 +160,7 @@ static func from_dict(d: Dictionary) -> StoryMission:
 	m.allies_follow = bool(d.get("allies_follow", false))
 	m.xp = maxi(int(d.get("xp", 0)), 0)
 	m.chapter = maxi(int(d.get("chapter", 1)), 1)
+	m.tier = clampi(int(d.get("tier", 0)), 0, 20)
 	for s: Variant in d.get("steps", []):
 		if s is Dictionary and String((s as Dictionary).get("kind", "")) in KINDS:
 			m.steps.append(s)
@@ -204,10 +211,43 @@ static func enemy_skill(level: int) -> float:
 	return clampf(BASE_SKILL + SKILL_PER_LEVEL * float(maxi(level, 1) - 1), BASE_SKILL, MAX_SKILL)
 
 
-## The transaction id of a mission's reward: one per mission, so a repeated message, or playing it
-## again, never pays twice (CharacterData.take_match_xp keeps the ids it has taken).
-static func reward_txn(mission_id: String) -> String:
-	return "story:%s" % mission_id
+## The mercenaries' aim for a player of `level` in a mission of campaign `tier` at difficulty
+## `level_id`: enemy_skill, sharpened DifficultyLevels.tier_skill a tier, times the level's own skill.
+## Tier 0 at Normal is enemy_skill itself.
+static func skill_for(player_level: int, tier_no: int, level_id: String) -> float:
+	return enemy_skill(player_level) * (1.0 + DifficultyLevels.tier_skill() * float(maxi(tier_no, 0))) * DifficultyLevels.mult(level_id, "skill")
+
+
+## The transaction id of a mission's reward: one per mission and level, so a repeated message, or
+## playing it again at the same level, never pays twice (CharacterData.take_match_xp keeps the ids
+## it has taken). Normal's is the id every earlier build used ("story:<mission>"); the others add
+## the level ("story:<mission>:hard").
+static func reward_txn(mission_id: String, level_id := "normal") -> String:
+	var l := DifficultyLevels.normalize(level_id)
+	return "story:%s" % mission_id if l == "normal" else "story:%s:%s" % [mission_id, l]
+
+
+## The experience a mission of `mission_xp` pays when won at `level_id`.
+static func reward_xp(mission_xp: int, level_id: String) -> int:
+	return roundi(float(mission_xp) * DifficultyLevels.mult(level_id, "xp"))
+
+
+## What to credit for the reward `txn` of `xp` (what the server told), given the transaction ids
+## `taken` already: the pay is for the hardest level won, never more than once. A level's id is paid
+## once, and only what exceeds the best level paid before (Easy, then Hard: the rest of Hard's pay;
+## Hard, then Easy: nothing, the id is only marked). A txn this does not understand is paid as told.
+static func reward_due(txn: String, xp: int, taken: Array) -> int:
+	var parts := txn.split(":")
+	if parts.size() < 2 or parts.size() > 3 or parts[0] != "story":
+		return xp
+	var m := load_mission(parts[1])
+	if m == null:
+		return xp
+	var best := 0
+	for l: String in DifficultyLevels.ids():
+		if taken.has(reward_txn(m.id, l)):
+			best = maxi(best, reward_xp(m.xp, l))
+	return maxi(xp - best, 0)
 
 
 func step() -> Dictionary:
@@ -264,7 +304,7 @@ func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down
 		"hold":
 			if inside:
 				held += dt
-			finished = held >= float(step()["seconds"])
+			finished = held >= seconds()
 			if not inside and enemies_near >= OVERRUN_ENEMIES:
 				overrun += dt
 			else:
@@ -275,7 +315,7 @@ func tick(dt: float, dist: float, enemies_near: int, using := false, escort_down
 		"plant":
 			if inside and using:
 				held += dt
-			finished = held >= float(step()["seconds"])
+			finished = held >= seconds()
 		"extract":
 			finished = inside
 		"search":
@@ -336,13 +376,18 @@ func captive_at(i: int) -> int:
 
 ## Seconds left to hold (a "hold" or "plant" step), else 0.
 func hold_left() -> float:
-	return maxf(float(step().get("seconds", 0.0)) - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
+	return maxf(seconds() - held, 0.0) if String(step().get("kind", "")) in ["hold", "plant"] else 0.0
 
 
-## [state, step index, seconds held, seconds overrun, why lost, search points found (bits)]: what
-## clients need to show it.
+## The seconds the step in play takes (a hold, a plant): its data's, times the level's `time`.
+func seconds() -> float:
+	return float(step().get("seconds", 0.0)) * DifficultyLevels.mult(difficulty, "time")
+
+
+## [state, step index, seconds held, seconds overrun, why lost, search points found (bits),
+## difficulty id]: what clients need to show it.
 func to_array() -> Array:
-	return [state, index, held, overrun, fail_key, found]
+	return [state, index, held, overrun, fail_key, found, difficulty]
 
 
 func set_from_array(a: Array) -> void:
@@ -355,3 +400,4 @@ func set_from_array(a: Array) -> void:
 	overrun = float(a[3]) if a.size() > 3 else 0.0
 	fail_key = String(a[4]) if a.size() > 4 and a[4] is String and (a[4] as String).length() <= 80 else ""
 	found = clampi(int(a[5]), 0, (1 << SEARCH_MAX) - 1) if a.size() > 5 and (a[5] is int or a[5] is float) else 0
+	difficulty = DifficultyLevels.normalize(a[6]) if a.size() > 6 and a[6] is String else "normal"

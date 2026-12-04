@@ -928,3 +928,12 @@ story.m8.l9,"I'm wiping the backups. Fifty seconds, and they know it.",بمسح 
 story.m8.l10,Everything they have is coming at you. Hold!,كل اللي عندهم جاي عليك. اثبت!
 story.m8.l11,Almost. Almost.,قربنا. قربنا.
 story.m8.l12,"It's done. The accounts are frozen, the Consortium is finished, and so is the mercenaries' pay. The car is on the avenue, let's go home!",خلصت. الحسابات اتجمّدت، الكونسورتيوم انتهى، وفلوس المرتزقة معاه. العربية في الشارع، يلا نرجع!
+difficulty.easy,Easy,سهل
+difficulty.normal,Normal,عادي
+difficulty.hard,Hard,صعب
+difficulty.veteran,Veteran,محارب
+lobby.difficulty,Difficulty: {level},الصعوبة: {level}
+story.difficulty_line,Difficulty: {level},مستوى الصعوبة: {level}
+story.difficulty_hint,"Harder levels send more enemies who aim better and hit harder, and pay more experience.","كل ما المستوى يصعب بييجي أعداء أكتر، بيصوّبوا أحسن وضربتهم أوجع، والخبرة أكتر."
+story.difficulty_change,Change difficulty,غيّر الصعوبة
+story.xp_paid_before,Experience already earned on this level or a harder one,الخبرة دي اتاخدت قبل كده على المستوى ده أو على مستوى أصعب

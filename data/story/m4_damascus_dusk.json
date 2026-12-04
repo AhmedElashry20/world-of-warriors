@@ -1,5 +1,6 @@
 {
 	"id": "m4_damascus_dusk",
+	"tier": 3,
 	"title": "story.m4.title",
 	"map": "damascus",
 	"time": "sunset", "xp": 250,
