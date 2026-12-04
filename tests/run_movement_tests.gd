@@ -255,6 +255,42 @@ func _run() -> void:
 	heard.set_state(own)
 	check(heard.wind == gale, "the server's wind comes with a player's own state")
 
+	# Swimming (CLAUDE.md): in deep water 42% of a run's speed, lying (for the hit boxes), no jump, no
+	# sprint, the weapon silent, the stamina draining; out of breath, drowning; ashore, none of it.
+	var pond := func(x: float, z: float) -> bool: return x < -85.0 and z > 30.0
+	var swimmer := await _player(Vector3(-95, 0.1, 90))
+	swimmer.water_at = pond
+	_hold(swimmer, Vector2(0, -1), NetInput.SPRINT | NetInput.JUMP, 1.5)
+	check(swimmer.swimming and absf(_flat(swimmer) - cfg.run_speed * 0.42) < 0.1, "in deep water a sprint with a jump swims at %.2f m/s (0.42 of %.2f)" % [_flat(swimmer), cfg.run_speed])
+	check(swimmer.stance() == FpsMovement.PRONE and swimmer.velocity.y <= 0.0 and not swimmer.sprinting, "lying in it, no jump, no sprint")
+	var shots := 0
+	for i in 30:
+		var fire := NetInput.new()
+		fire.seq = 100 + i
+		fire.move = Vector2(0, -1)
+		fire.buttons = NetInput.FIRE
+		shots += (swimmer.simulate(fire, DT)["shots"] as Array).size()
+	check(shots == 0, "no shot fired in the water (%d in half a second holding fire)" % shots)
+	var before: float = swimmer.stamina
+	_hold(swimmer, Vector2(0, -1), 0, 2.0)
+	check(before - swimmer.stamina > 8.0 and before - swimmer.stamina < 11.0 and not swimmer.drowning(), "swimming drains %.1f stamina in 2 s (5 a second)" % (before - swimmer.stamina))
+	swimmer.stamina = 0.0
+	_hold(swimmer, Vector2(0, -1), 0, 0.2)
+	check(swimmer.drowning(), "at no stamina the body is drowning")
+	var treader := await _player(Vector3(-93, 0.1, 80))
+	treader.water_at = pond
+	_hold(treader, Vector2.ZERO, 0, 0.5)
+	var tread_before: float = treader.stamina
+	_hold(treader, Vector2.ZERO, 0, 2.0)
+	check(absf((tread_before - treader.stamina) - 2.0 * cfg.swim_stamina_per_sec * cfg.swim_tread_share) < 0.5, "treading water drains %.1f in 2 s (40%% of swimming)" % (tread_before - treader.stamina))
+	var walker := await _player(Vector3(-80, 0.1, 90))
+	walker.water_at = pond
+	_hold(walker, Vector2(0, -1), 0, 1.5)
+	check(not walker.swimming and absf(_flat(walker) - cfg.run_speed) < 0.1 and not walker.drowning(), "on the bank: running, %.2f m/s" % _flat(walker))
+	swimmer.global_position = Vector3(-80, 0.1, 80)
+	_hold(swimmer, Vector2(0, -1), 0, 1.0)
+	check(not swimmer.swimming and not swimmer.drowning(), "out of the water the drowning stops")
+
 	# Injured (CLAUDE.md): below 30% health a quarter slower; at 40% not.
 	var limping := await _player(Vector3(-60, 0.1, -40))
 	limping.hp = limping.MAX_HP * 0.25

@@ -2413,25 +2413,22 @@ func _lap(part: String) -> void:
 	_cost_at = now
 
 
-## Server: nobody stands on a river (no swimming yet): out of it to the nearest bank, a parachute
-## landing in it too. Nor on a mosque (the owner, Nov 22: no one goes into the mosques): someone
-## who got onto one (from the next roof, by parachute) is put down in the street outside it
-## (CityMap.out_of_mosque) and told why.
+## Server: nobody stands in a mosque (the owner, Nov 22: no one goes into the mosques): someone who
+## got onto one (from the next roof, by parachute) is put down in the street outside it
+## (CityMap.out_of_mosque) and told why. (A river is swum, NetPlayer.swimming; until Dec 4 whoever
+## was in it was put on the bank.)
 func _keep_out() -> void:
 	var city := map as CityMap
 	for id in players:
 		var p: NetPlayer = players[id]
 		if p.alive and p.grounded and p.in_vehicle == 0:
-			var to: Vector3 = city.ashore(p.global_position)
-			if to == Vector3.INF:
-				to = city.out_of_mosque(p.global_position)
-				if to != Vector3.INF:
-					kept_out += 1
-					if id == multiplayer.get_unique_id():
-						mosque_closed.emit()
-					elif not _bots.has(id) and id > 0:
-						_rpc_mosque_closed.rpc_id(id)
+			var to: Vector3 = city.out_of_mosque(p.global_position)
 			if to != Vector3.INF:
+				kept_out += 1
+				if id == multiplayer.get_unique_id():
+					mosque_closed.emit()
+				elif not _bots.has(id) and id > 0:
+					_rpc_mosque_closed.rpc_id(id)
 				p.global_position = to
 				p.velocity = Vector3.ZERO
 
@@ -2632,6 +2629,9 @@ func _run_server_input(p: NetPlayer, f: NetInput, dt: float, view_tick: float) -
 		p.bleed_rate = bled[1]
 		if float(bled[0]) > 0.0:
 			_damage(ZONE_KILLER, null, p, bled[0], false, "bleeding")
+	# No breath left in deep water: drowning, past any armour.
+	if p.drowning():
+		_damage(ZONE_KILLER, null, p, (p.cfg if p.cfg else cfg).drown_damage_per_sec * dt, false, "drowned")
 	var use := f.has(NetInput.USE)
 	if use and not p.get_meta("use_held", false) and p.alive:
 		# A weapon in reach first, else a door.
@@ -5598,6 +5598,7 @@ func _spawn(id: int, local: bool) -> NetPlayer:
 		if roads == null:
 			roads = RoadGrid.from_streets((map as CityMap).data["streets"])
 		p.road_at = roads.is_road
+		p.water_at = (map as CityMap).in_deep_water
 	p.drop_home = fight_area().get_center()
 	p.show_kit = match_mode == "op"
 	if _fx:

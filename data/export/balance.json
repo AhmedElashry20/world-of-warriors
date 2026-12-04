@@ -46,6 +46,7 @@
 	"downhill_speed_bonus": 0.12,
 	"downhill_speed_per_grade": 0.5,
 	"drink_ml": 250.0,
+	"drown_damage_per_sec": 10.0,
 	"endurance_fatigue_reduction": 0.03,
 	"fall_damage_per_mps": 12.0,
 	"fall_fracture_speed": 10.0,
@@ -142,6 +143,9 @@
 		}
 	},
 	"swim_needs_multiplier": 1.5,
+	"swim_speed_factor": 0.42,
+	"swim_stamina_per_sec": 5.0,
+	"swim_tread_share": 0.4,
 	"uphill_speed_penalty": 1.8,
 	"uphill_stamina": 2.0,
 	"wake_hour": 6.0,

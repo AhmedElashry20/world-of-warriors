@@ -392,6 +392,10 @@ var _stamina_wait := 0.0
 ## Set by the Range on a city map: (x, z) -> true on a street (RoadGrid.is_road). The city's
 ## ground is one collider tagged sand under its streets.
 var road_at: Callable
+## Whether a place (x, z) is deep water (a map with a river: CityMap.in_deep_water); unset, none is.
+var water_at: Callable
+## In deep water: swimming (CLAUDE.md section 4), set by simulate from where the body is.
+var swimming := false
 ## Set by the Range: the fighting area's middle (x, z). Falling or under the parachute with no
 ## ground below (past the map's edge), the body drifts back towards it at full glide (the owner,
 ## Oct 31: the last one put out of the plane fell past the ground's edge and never landed).
@@ -551,9 +555,17 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if grounded:
 			chute = false
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
+	# In deep water (CLAUDE.md): swimming at swim_speed_factor of a run, no weapons, jumping or
+	# sprinting, the stamina draining; drawn and hit as lying (the body is mostly under).
+	swimming = grounded and water_at.is_valid() and bool(water_at.call(global_position.x, global_position.z))
+	if swimming:
+		var wet := NetInput.from_array(input.to_array())
+		if wet:
+			wet.buttons &= NetInput.USE
+			input = wet
 	var was_sprinting := sprinting
 	var flat := Vector2(velocity.x, velocity.z).length()
-	prone = input.has(NetInput.PRONE) and grounded and slide_left <= 0.0
+	prone = (input.has(NetInput.PRONE) and grounded and slide_left <= 0.0) or swimming
 	# Crouching from a sprint starts a slide.
 	if slide_left <= 0.0 and was_sprinting and input.has(NetInput.CROUCH) and grounded and flat > cfg.run_speed:
 		slide_left = FpsMovement.SLIDE_TIME
@@ -579,7 +591,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		# A hurt leg: a limp, slower (the Unreal rules' WoundLegSpeed).
 		if leg_wound:
 			hurt *= cfg.wound_leg_speed
-		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
+		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * (cfg.swim_speed_factor if swimming else 1.0) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	_step_stamina(dt, grounded)
 	# (How fast it was coming down, for a hard landing: BalanceConfig.fall_damage.)
@@ -863,6 +875,11 @@ func injured() -> bool:
 	return alive and hp < MAX_HP * cfg.injury_health_fraction
 
 
+## In the water with no stamina left: drowning (the server takes cfg.drown_damage_per_sec of health).
+func drowning() -> bool:
+	return alive and swimming and stamina <= 0.0
+
+
 ## Walks with a limp: badly hurt (injured) or with a hurt leg.
 func limping() -> bool:
 	return injured() or (alive and leg_wound)
@@ -895,6 +912,8 @@ func _step_stamina(dt: float, was_grounded: bool) -> void:
 	# The ground's share of the effort, and the climb's (BalanceConfig.surfaces, uphill_stamina).
 	var effort := ground_stamina * FpsMovement.slope_effort(cfg, floor_normal, Vector3(velocity.x, 0.0, velocity.z)) * _wind_effort
 	var spent := 0.0
+	if swimming:
+		spent += cfg.swim_stamina_per_sec * (1.0 if Vector2(velocity.x, velocity.z).length() > 0.3 else cfg.swim_tread_share) * dt
 	if sprinting and Vector2(velocity.x, velocity.z).length() > 1.0:
 		spent += cfg.sprint_stamina_per_sec * effort * dt * (1.3 if tac_left > 0.0 else 1.0)
 	if was_grounded and velocity.y > 2.0:

@@ -97,6 +97,13 @@ extends Resource
 @export var fall_fracture_speed: float = 10.0
 @export var limb_from: float = 15.0
 @export var wound_leg_speed: float = 0.8
+## Swimming (CLAUDE.md section 4: water deeper than 1.2 m): the share of the run's speed (0.42), the
+## stamina it costs a second moving and (the share of that) treading water, and what a body with
+## none left loses a second (drowning). No weapons, no jump, no sprint in the water.
+@export var swim_speed_factor: float = 0.42
+@export var swim_stamina_per_sec: float = 5.0
+@export var swim_tread_share: float = 0.4
+@export var drown_damage_per_sec: float = 10.0
 ## A hurt arm (a weapon's hit on it of limb_from or more): every weapon's cone this much wider (the
 ## aim shakes) until a first-aid kit mends it (Wow::Wounds's WoundArmAim).
 @export var wound_arm_aim: float = 1.3

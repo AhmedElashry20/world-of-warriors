@@ -40,3 +40,11 @@ func test_wind_share_of_speed_and_effort() -> void:
 	check_near(float(still[0]), 1.0, "no wind: 1")
 	var mid := FpsMovement.wind_share(cfg, Vector2(0, -10.0), Vector3(0, 0, 1))
 	check(float(mid[0]) < 1.0 and float(mid[0]) > 0.68, "a 10 m/s wind: %.3f of the speed" % float(mid[0]))
+
+
+func test_swimming_numbers() -> void:
+	var cfg := BalanceConfig.new()
+	check_near(cfg.swim_speed_factor, 0.42, "swimming goes at 42% of a run (CLAUDE.md)")
+	check_near(100.0 / cfg.swim_stamina_per_sec, 20.0, "a full 100 stamina lasts 20 s of swimming")
+	check_near(cfg.swim_stamina_per_sec * cfg.swim_tread_share, 2.0, "and 50 s of treading water")
+	check_near(100.0 / cfg.drown_damage_per_sec, 10.0, "100 health lasts 10 s once drowning")

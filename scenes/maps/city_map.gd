@@ -513,6 +513,15 @@ func _index_water() -> void:
 		_deep_water.append([Rect2(low, high - low), poly])
 
 
+## Whether (x, z) is in deep water (a street crossing it is a bridge): swimming.
+func in_deep_water(x: float, z: float) -> bool:
+	var here := Vector2(x, z)
+	for e: Array in _deep_water:
+		if (e[0] as Rect2).has_point(here) and Geometry2D.is_point_in_polygon(here, e[1]) and not _on_street(here):
+			return true
+	return false
+
+
 ## Where someone standing at `at` in deep water comes ashore (the bank nearest them, BANK_OUT
 ## metres up it); Vector3.INF when they are not in it. A street crossing the water is a bridge.
 func ashore(at: Vector3) -> Vector3:

@@ -44,6 +44,12 @@ const SHAPES := {
 	"bleeding": [
 		[Vector2(0.5, 0.08), Vector2(0.66, 0.4), Vector2(0.72, 0.6), Vector2(0.66, 0.78), Vector2(0.5, 0.88), Vector2(0.34, 0.78), Vector2(0.28, 0.6), Vector2(0.34, 0.4)],
 	],
+	# Drowned: two waves over a head.
+	"drowned": [
+		[Vector2(0.4, 0.14), Vector2(0.6, 0.14), Vector2(0.64, 0.34), Vector2(0.36, 0.34)],
+		[Vector2(0.06, 0.5), Vector2(0.3, 0.42), Vector2(0.5, 0.52), Vector2(0.7, 0.42), Vector2(0.94, 0.5), Vector2(0.94, 0.58), Vector2(0.7, 0.5), Vector2(0.5, 0.6), Vector2(0.3, 0.5), Vector2(0.06, 0.58)],
+		[Vector2(0.06, 0.7), Vector2(0.3, 0.62), Vector2(0.5, 0.72), Vector2(0.7, 0.62), Vector2(0.94, 0.7), Vector2(0.94, 0.78), Vector2(0.7, 0.7), Vector2(0.5, 0.8), Vector2(0.3, 0.7), Vector2(0.06, 0.78)],
+	],
 	# A fall (a jump off a roof): a ledge and an arrow down from it.
 	"fall": [
 		[Vector2(0.06, 0.16), Vector2(0.46, 0.16), Vector2(0.46, 0.28), Vector2(0.06, 0.28)],
