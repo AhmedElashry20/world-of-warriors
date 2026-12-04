@@ -765,7 +765,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# The tactical walk and jog: the clips of the way the legs go, blended for a diagonal; the
 		# ready stance standing (lying, the old idle under the crawl).
 		for li in TACTICAL_LEVELS.size():
-			_tree.set("parameters/move/%s/blend_position" % TACTICAL_LEVELS[li], direction_blend(move_off, _dir_speeds[li]))
+			_tree.set(TACTICAL_BLEND_PARAMS[li], direction_blend(move_off, _dir_speeds[li]))
 	# Going backwards (StrafeLegs): the walk played backwards (a run's; the tactical walk and jog
 	# have their own backwards clips).
 	# (And at a run whose way is behind the legs, whoever turned them.)
@@ -1659,6 +1659,8 @@ func _build_civilian_tree() -> void:
 
 ## The tactical gait levels with a clip each way (TACTICAL), and the ways, in the 2D blends' order.
 const TACTICAL_LEVELS := ["tac_walk", "tac_jog"]
+## Their blend positions in the tree (set every frame: the path made once, not formatted each time).
+const TACTICAL_BLEND_PARAMS: Array[StringName] = [&"parameters/move/tac_walk/blend_position", &"parameters/move/tac_jog/blend_position"]
 const DIRECTIONS := ["", "_back", "_left", "_right"]
 ## Where each way sits in a level's 2D blend (x to the body's right, y ahead).
 const DIRECTION_AT := [Vector2(0.0, 1.0), Vector2(0.0, -1.0), Vector2(-1.0, 0.0), Vector2(1.0, 0.0)]
@@ -1752,8 +1754,12 @@ func _upper_of(clip: String) -> Vector3:
 
 ## The tactical clips' upper body this frame (see CHEST_SQUARE), blended as the tree blends them: by
 ## the gait level (`_gait_x`), the way (`move_off`), lying (the old idle) and out of a crouch or a slide.
+## (Kept and refilled each frame, as the four ways below are plain locals: two to four new arrays
+## a soldier a frame before, the same sums in the same order.)
+var _level_w := [0.0, 0.0, 0.0, 0.0, 0.0]
 func _tactical_upper(crouch: float) -> void:
-	var w := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var w := _level_w
+	w.fill(0.0)
 	var x := clampf(_gait_x, 0.0, 4.0)
 	var i := mini(floori(x), 3)
 	w[i] += 1.0 - (x - i)
@@ -1763,11 +1769,21 @@ func _tactical_upper(crouch: float) -> void:
 	var weight := idle_k
 	for li in _upper_ways.size():
 		var p := direction_blend(move_off, _dir_speeds[li])
-		var ways := [maxf(p.y, 0.0), maxf(-p.y, 0.0), maxf(-p.x, 0.0), maxf(p.x, 0.0)]
-		for k in 4:
-			var wk: float = w[li + 1] * ways[k]
-			sum += (_upper_ways[li][k] as Vector3) * wk
-			weight += wk
+		var level: float = w[li + 1]
+		var clips: Array = _upper_ways[li]
+		# Ahead, back, left, right.
+		var wk: float = level * maxf(p.y, 0.0)
+		sum += (clips[0] as Vector3) * wk
+		weight += wk
+		wk = level * maxf(-p.y, 0.0)
+		sum += (clips[1] as Vector3) * wk
+		weight += wk
+		wk = level * maxf(-p.x, 0.0)
+		sum += (clips[2] as Vector3) * wk
+		weight += wk
+		wk = level * maxf(p.x, 0.0)
+		sum += (clips[3] as Vector3) * wk
+		weight += wk
 	var keep := (1.0 - clampf(crouch, 0.0, 1.0)) * (1.0 - clampf(slide, 0.0, 1.0))
 	_clip_chest = sum.x * keep
 	_clip_head = sum.y * keep

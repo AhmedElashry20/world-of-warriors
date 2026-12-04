@@ -38,3 +38,10 @@ func test_the_soldiers_own_clip_speeds() -> void:
 		check(absf(float(sp[1]) - 2.88) < 0.1 and absf(float(sp[2]) - 5.83) < 0.1, "the run and sprint clips' own speeds (%s)" % [sp])
 		check(absf(float(sp[0]) - (1.21 if female else 1.35)) < 0.1, "the walk clip's own speed (%s)" % [sp])
 
+
+
+## The tactical levels' blend paths, made once (2026-12-04, performance), name each level's own.
+func test_tactical_blend_paths_name_their_levels() -> void:
+	check_eq(SoldierModel.TACTICAL_BLEND_PARAMS.size(), SoldierModel.TACTICAL_LEVELS.size(), "one path a level")
+	for li in SoldierModel.TACTICAL_LEVELS.size():
+		check_eq(String(SoldierModel.TACTICAL_BLEND_PARAMS[li]), "parameters/move/%s/blend_position" % SoldierModel.TACTICAL_LEVELS[li], "level %d's path" % li)
