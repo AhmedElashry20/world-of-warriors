@@ -33,6 +33,9 @@ var _aim_b: Callable
 var _fire_ticks_b := 0
 ## Overrides A's look while set: Vector2(yaw, pitch).
 var _look_a := Vector2.INF
+## _frame_cap_checks: A's input seq -> the physics frame it was made in (set while _log_seqs).
+var _log_seqs := false
+var _seq_log := {}
 
 
 func _initialize() -> void:
@@ -139,6 +142,7 @@ func _run() -> void:
 	check(_server.players.size() == 2, "server still running both players after bad packets")
 
 	await _abuse_checks()
+	await _frame_cap_checks(port)
 
 	# Leaving removes the player everywhere.
 	_b.multiplayer.multiplayer_peer.close()
@@ -1024,6 +1028,8 @@ func _tap() -> void:
 
 
 func _bot_a() -> NetInput:
+	if _log_seqs:
+		_seq_log[_a._next_seq] = Engine.get_physics_frames()
 	var f := _bot_input(_move_a, false)
 	if _ads_a:
 		f.buttons |= NetInput.AIM
@@ -1116,3 +1122,60 @@ func _wait_until(cond: Callable, timeout: float) -> bool:
 		await physics_frame
 		t += 1.0 / Engine.physics_ticks_per_second
 	return cond.call()
+
+
+## A dedicated server holds its idle frames to its tick rate (Engine.max_fps, never a host's or a
+## client's), and that does not slow down when its inputs are taken: A's frames are timed from the
+## physics step they were made in to the one the server ran them in, with the engine's own idle sleep
+## (no cap) and then with the server's cap. This process runs all three sides, so the cap here is the
+## server's alone (a cap is process-wide); the host and client below must leave it alone.
+func _frame_cap_checks(port: int) -> void:
+	var rng_script: Script = load("res://scenes/range/range.gd")
+	var tick := Engine.physics_ticks_per_second
+	var cap := int(rng_script.server_frame_cap(tick, _server.cfg.server_frame_cap_ratio, ""))
+	check(cap == tick and Engine.max_fps == cap, "the dedicated server held the engine to its %d Hz tick (max_fps %d)" % [tick, Engine.max_fps])
+	# A host and a client, each on its own, leave the cap as it finds it (37: not any value the game sets).
+	Engine.max_fps = 37
+	var host := _make_side("CapHost", "host", port + 1, Callable())
+	var lone := _make_side("CapClient", "client", port + 2, Callable())
+	await _frames(10)
+	check(Engine.max_fps == 37, "a host and a client do not set a frame cap (max_fps %d, was 37)" % Engine.max_fps)
+	host.get_parent().queue_free()
+	lone.get_parent().queue_free()
+	await _frames(3)
+	var a_peer = _server._peers[_id(_a)]
+	var results := {}
+	for label: String in ["uncapped", "capped"]:
+		Engine.max_fps = 0 if label == "uncapped" else cap
+		await _seconds(0.5)
+		_seq_log.clear()
+		_log_seqs = true
+		var state := {"seen": a_peer.last_done, "delays": []}
+		var watch := func() -> void:
+			var now := Engine.get_physics_frames()
+			var done: int = a_peer.last_done
+			while state["seen"] < done:
+				state["seen"] += 1
+				if _seq_log.has(state["seen"]):
+					state["delays"].append(now - 1 - int(_seq_log[state["seen"]]))
+		physics_frame.connect(watch)
+		var f0 := Engine.get_process_frames()
+		var t0 := Time.get_ticks_msec()
+		await _seconds(4.0)
+		physics_frame.disconnect(watch)
+		_log_seqs = false
+		var fps := (Engine.get_process_frames() - f0) * 1000.0 / maxf(Time.get_ticks_msec() - t0, 1.0)
+		var d: Array = state["delays"]
+		var sum := 0
+		var worst := 0
+		for x: int in d:
+			sum += x
+			worst = maxi(worst, x)
+		results[label] = {"n": d.size(), "mean": float(sum) / maxf(d.size(), 1.0), "max": worst, "fps": fps}
+		print("  input to server step, %s: %d frames, mean %.2f ticks, worst %d (%.0f process frames a second)" % [label, d.size(), results[label]["mean"], worst, fps])
+	Engine.max_fps = cap
+	var u: Dictionary = results["uncapped"]
+	var c: Dictionary = results["capped"]
+	check(u["n"] > 100 and c["n"] > 100, "enough of A's frames timed (%d and %d)" % [u["n"], c["n"]])
+	check(c["max"] <= u["max"] + 1, "the cap adds at most one tick to the worst input delay (%d against %d)" % [c["max"], u["max"]])
+	check(c["mean"] <= u["mean"] + 1.0, "the cap adds at most one tick to the mean input delay (%.2f against %.2f)" % [c["mean"], u["mean"]])
