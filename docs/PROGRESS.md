@@ -12953,16 +12953,20 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   - d70041b Deira's whole fighting area was under water (and swimmable since stage 2): the importer closed the
     creek's bank with a straight line 2.2 km long across the land (Dubai's 10.5 km, Beirut's 345 m). `CityMap._water_ring`
     drops an outline whose closing line is over 100 m and over 0.6 of its diagonal and not on the edge; Baghdad's river
-    (308 m of 1.8 km) and the seas are kept. Not fixed in the data: tools/maps/import_city.py still writes those rings.
+    (308 m of 1.8 km) and the seas are kept. Not fixed in the data: tools/maps/import_city.py still writes those rings, so Deira's and Dubai's creeks are now not drawn at all (dropped, not repaired).
   - 412a328 flat ground: streets, markings, pavements and kerbs are one mesh per 200 m square and material (was 100 m).
   - 567982e `docs/GEMINI_PROMPTS_2026-12-04.md`: for each of the seven other styles a wall and a paving prompt (Riyadh's
     framing), the folder, the exact `make_pbr_set.py` line and the code line; nothing generated or downloaded.
 - Draw calls, Riyadh noon, tier 1, same views, before -> after: street 396 -> 337, back 234 -> 223, lane 158 -> 154,
   wall 389 -> 335, door 322 -> 278, cover 394 -> 344 (`tools/flat_probe.gd`: flat meshes in the street view 85 -> 52).
-  Triangles the same or fewer (street 525k -> 526k, lane 256k -> 256k); the street picture differs from before by
+  Triangles about the same (street 525k -> 526k, lane 256k -> 256k); the street picture differs from before by
   2.6 grey levels on average (the brick second look), nothing else. Baghdad shore 165 -> 157, swim 160 -> 152 (no grass).
   Damascus wall 292 -> 292, cover 344 -> 351; Cairo wall 347 -> 341, cover 322 -> 311 (counts vary by a few with what is in view).
-- Tests: unit `499 tests, 0 failed assertions` (3 new: no grass in the river, the depth map runs 0..255, a badly closed
+- Cost not measured: with bricks on, every wall fragment does three more texture reads (wear, second brick colour, second
+  brick normal): Riyadh, Cairo, Jeddah; not measured on a GPU or phone (draw calls do not show it).
+- Process notes: aa79549 was committed with the city suite red (Deira had 0 tufts; d70041b fixes it) and 10f995b after the unit
+  suite only; HEAD is green on every suite. Ten before/after JPEGs (about 1.1 MB) are committed.
+- Tests: bot `46 checks, 0 failed`, match `36 checks, 0 failed`, op `61 checks, 0 failed`. Unit `499 tests, 0 failed assertions` (3 new: no grass in the river, the depth map runs 0..255, a badly closed
   bank floods nothing; test_wall_dust follows the new threshold); city `510 checks, 0 failed`; movement `77 checks, 0 failed`;
   net `141 checks, 0 failed`.
 - Still wrong: the plaster in shade still reads orange-brown at Riyadh (a cool fill through EMISSION lifted the shade by
