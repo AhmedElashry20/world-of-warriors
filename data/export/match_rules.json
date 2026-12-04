@@ -1,5 +1,6 @@
 {
 	"friendly_fire": false,
+	"haboob": true,
 	"respawn_time": 3.0,
 	"results": 10.0,
 	"score_limit": 30,

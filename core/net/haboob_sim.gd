@@ -29,6 +29,12 @@ const HEIGHT := 350.0
 ## 35 m, then closes), the same moment for everyone (a function of its time).
 const GUST_THIN := 0.4
 
+## The way a new haboob travels: with the wind (`wind` points the way it blows to, Wind.vector), so
+## it comes from the windward side; in a calm (under 0.5 m/s) any way, `angle` radians.
+static func travel_dir(wind: Vector2, angle: float) -> Vector2:
+	return wind.normalized() if wind.length() >= 0.5 else Vector2.from_angle(angle)
+
+
 ## The way it travels (unit, on the ground: x and z).
 var dir := Vector2(1, 0)
 ## A point its front passes through at the start (WARN seconds of travel before the map's edge).

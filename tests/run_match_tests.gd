@@ -293,7 +293,55 @@ func _run() -> void:
 	var filled := await _wait_until(func() -> bool:
 		return not m.teams.has(ib) and _server.players.size() == 8 and m._count(0) == 4 and m._count(1) == 4, 4.0)
 	check(filled, "a bot takes the place of the player who left")
+	await _haboob_checks(m)
 	_finish()
+
+
+## The haboob comes once each match (counted from the start of play), with the wind, and not in a
+## mode whose rules switch it off; a new match starts with clear air. (The test world has
+## ui_enabled off, which keeps a haboob from coming by itself: on for these checks.)
+func _haboob_checks(m: TdmMatch) -> void:
+	var s: Node = _server
+	var was_ui: bool = s.ui_enabled
+	s.ui_enabled = true
+	check(m.rules.haboob and s._haboob_wanted(), "HABOOB: a team mode's rules allow one by default")
+	# A match runs out and the next one starts: results, warm-up, play.
+	var next_phase := func(want: int) -> bool:
+		m.clock = 0.01
+		return await _wait_until(func() -> bool: return m.phase == want, 3.0)
+	await next_phase.call(TdmMatch.Phase.RESULTS)
+	s._haboob_due = -1
+	s.start_haboob(Vector2(1, 0), 5.0)
+	var warm: bool = await next_phase.call(TdmMatch.Phase.WARMUP)
+	check(warm and s.haboob == null and s._haboob_due < 0, "HABOOB: a new match starts with clear air (the one about is gone, none due yet)")
+	var cleared := await _wait_until(func() -> bool: return _a.haboob == null, 2.0)
+	check(cleared, "HABOOB: and the client's sky is clear too")
+	var play: bool = await next_phase.call(TdmMatch.Phase.PLAYING)
+	var in_secs: float = float(s._haboob_due - s._tick) / Engine.physics_ticks_per_second
+	check(play and s._haboob_due >= 0 and in_secs > s.HABOOB_FROM - 5.0 and in_secs <= s.HABOOB_TO, "HABOOB: play starts the match's haboob, %.0f s ahead (%.0f to %.0f)" % [in_secs, s.HABOOB_FROM, s.HABOOB_TO])
+	# It comes with the wind.
+	var wind: Vector2 = s._wind_now
+	s._haboob_due = s._tick
+	var came := await _wait_until(func() -> bool: return s.haboob != null, 2.0)
+	check(came and s._haboob_due < 0, "HABOOB: it comes when due, once (nothing more due)")
+	if came and wind.length() >= 0.5:
+		check(s.haboob.dir.dot(wind.normalized()) > 0.8, "HABOOB: it travels with the wind (wind %s, its way %s)" % [wind.snapped(Vector2.ONE * 0.1), s.haboob.dir.snapped(Vector2.ONE * 0.1)])
+	# The next match: another one.
+	await next_phase.call(TdmMatch.Phase.RESULTS)
+	await next_phase.call(TdmMatch.Phase.WARMUP)
+	await next_phase.call(TdmMatch.Phase.PLAYING)
+	check(s.haboob == null and s._haboob_due >= 0, "HABOOB: each match has its own (the next one is due)")
+	# A mode whose rules switch it off gets none, and its rules are otherwise the same.
+	var rules_before: MatchRules = m.rules
+	m.rules = rules_before.duplicate()
+	m.rules.haboob = false
+	await next_phase.call(TdmMatch.Phase.RESULTS)
+	await next_phase.call(TdmMatch.Phase.WARMUP)
+	await next_phase.call(TdmMatch.Phase.PLAYING)
+	check(s._haboob_due < 0 and s.haboob == null and not s._haboob_wanted(), "HABOOB: switched off in the rules: none comes")
+	check(m.rules.score_limit == rules_before.score_limit and m.rules.time_limit == rules_before.time_limit and m.rules.team_size == rules_before.team_size, "HABOOB: off, the mode's other rules are as they were")
+	m.rules = rules_before
+	s.ui_enabled = was_ui
 
 
 ## Where the shooting checks happen: the origin in the town; in a city district a street point

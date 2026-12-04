@@ -14,3 +14,5 @@ extends Resource
 @export var respawn_time := 3.0
 ## False: bullets do not hurt teammates.
 @export var friendly_fire := false
+## False: no haboob (docs/IDEAS.md 2) comes in this mode. On, one comes once each match.
+@export var haboob := true

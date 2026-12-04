@@ -840,7 +840,6 @@ func _start_server() -> void:
 		(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
 	print("[range:%s] listening on port %d" % [mode, port])
-	_haboob_schedule()
 	_caravan_schedule()
 	_districts_load()
 	_place_compasses()
@@ -849,6 +848,10 @@ func _start_server() -> void:
 		_apply_mode_rules()
 	if match_mode == "story":
 		story = StoryDirector.new(self, _story_id())
+	if tdm == null:
+		# (A world with no match: its one haboob counts from the start. With a match, each match's play
+		# starts its own, see _server_tick.)
+		_haboob_schedule()
 	if mode == "host":
 		var p := _spawn(1, true)
 		_peers[1] = _Peer.new()
@@ -1642,13 +1645,32 @@ const HABOOB_FROM := 180.0
 const HABOOB_TO := 420.0
 
 
-## Server: once a match, at a time no one knows (--wow-haboob=S: S seconds in; --wow-no-haboob:
-## none). Not in the tests' worlds (ui_enabled false) unless asked for.
-func _haboob_schedule() -> void:
+## Server: whether this world may have a haboob: not with --wow-no-haboob, not in the tests' worlds
+## (ui_enabled false) unless asked for with --wow-haboob, and not in a mode whose rules switch it off.
+func _haboob_wanted() -> bool:
 	if GameState.cli.has("no-haboob") or (not ui_enabled and not GameState.cli.has("haboob")):
+		return false
+	return tdm == null or tdm.rules.haboob
+
+
+## Server: one haboob this match, at a time no one knows (--wow-haboob=S: S seconds in): called as
+## each match starts play (and once at the start of a world with no match). It came once per server
+## run before, counted from the server's start, whatever the match was doing then.
+func _haboob_schedule() -> void:
+	_haboob_due = -1
+	if not _haboob_wanted():
 		return
 	var secs := float(GameState.cli.get("haboob", randf_range(HABOOB_FROM, HABOOB_TO)))
 	_haboob_due = _tick + int(secs * Engine.physics_ticks_per_second)
+
+
+## Server: a new match starts with clear air: none to come, and one still about is gone.
+func _haboob_end() -> void:
+	_haboob_due = -1
+	if haboob != null:
+		haboob = null
+		_rpc_haboob.rpc([])
+		haboob_changed.emit(false)
 
 
 ## The ground a haboob crosses here: [centre, half its width].
@@ -1675,7 +1697,7 @@ func _haboob_step(dt: float) -> void:
 	if haboob == null:
 		if _haboob_due >= 0 and _tick >= _haboob_due:
 			_haboob_due = -1
-			start_haboob(Vector2.from_angle(randf() * TAU))
+			start_haboob(HaboobSim.travel_dir(_wind_now, randf() * TAU))
 		return
 	haboob.t += dt
 	if haboob.done():
@@ -2537,6 +2559,9 @@ func _server_tick(dt: float) -> void:
 				story.begin()
 		if started == TdmMatch.Phase.WARMUP:
 			_clear_tags()
+			_haboob_end()
+		elif started == TdmMatch.Phase.PLAYING:
+			_haboob_schedule()
 		_tick_tags()
 		_tick_shells(dt)
 		_award_on_results()
@@ -5071,6 +5096,8 @@ func _apply_mode_rules() -> void:
 			# No teams filled with bots, no clock: the mission sends whom it needs and ends itself.
 			tdm.rules = tdm.rules.duplicate()
 			tdm.rules.team_size = 0
+			# (A mission's sight and sound are the mission's: no dust over a story's briefing.)
+			tdm.rules.haboob = false
 			tdm.rules.warmup = 0.5
 			tdm.rules.time_limit = 36000.0
 			tdm.clock = tdm.rules.warmup

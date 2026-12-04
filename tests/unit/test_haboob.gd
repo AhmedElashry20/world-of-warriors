@@ -70,3 +70,10 @@ func test_gusts_thin_it_now_and_then() -> void:
 	check(changes >= 10 and changes <= 40, "a gust every few seconds (%d turns in 60 s)" % changes)
 	var thin := HaboobSim.sight(1.0 - HaboobSim.GUST_THIN, AiSenses.SIGHT_RANGE)
 	check(thin > 30.0 and thin < 45.0, "a full gust opens the view to %.0f m" % thin)
+
+
+func test_it_comes_with_the_wind() -> void:
+	check(HaboobSim.travel_dir(Vector2(0, 8), 1.0).is_equal_approx(Vector2(0, 1)), "with a wind, the way it blows to")
+	check(HaboobSim.travel_dir(Vector2(-3, 0), 1.0).is_equal_approx(Vector2(-1, 0)), "whichever way that is, normalised")
+	check(HaboobSim.travel_dir(Vector2(0.1, 0.1), 0.0).is_equal_approx(Vector2(1, 0)), "in a calm, any way (the angle)")
+	check(MatchRules.new().haboob, "a mode's rules allow one by default")
