@@ -778,9 +778,11 @@ func _style_materials() -> Dictionary:
 		"maghrebi":
 			# (The smooth plaster, white: the rough white set is flaked with dark patches all over,
 			# and on the owner's phone the "whitewashed" houses came out a dirty grey, Nov 16.)
+			# (grey_plaster_03 under the lime, not beige_wall_002: the lime keeps the plaster's relief, and the beige
+			# had none, a flat white from close up, 2026-12-04.)
 			# (And the tint alone did not whiten it: the plaster's own colour is beige, brown in the
 			# shade. Lime-washed in the shader, MapKit.building's `whitewash`.)
-			return {"wall": MapKit.building("beige_wall_002", 2.0, "1k", Color.WHITE, "", 0.9),
+			return {"wall": MapKit.building("grey_plaster_03", 2.0, "1k", Color.WHITE, "", 0.9),
 				"stone": MapKit.building("large_sandstone_blocks_01", 1.6, "1k", Color(0.97, 0.93, 0.85)), "ground": "cobblestone_square"}
 		"gulf_modern":
 			return {"wall": MapKit.building("concrete_wall_008", 3.0, "1k", Color(0.92, 0.9, 0.86)),
