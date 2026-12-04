@@ -545,6 +545,52 @@ func _in_water(p: Vector2) -> bool:
 	return false
 
 
+## City water drawn over the ground: its base 4 cm up, the deep part WATER_RISE higher, in
+## a smooth ramp WATER_RAMP metres wide from the bank (the swimmer lies on the bed, eye 0.42 m up: the surface at
+## his chest, 2026-12-04). Presentation only: swimming is still decided by `in_deep_water`.
+const WATER_BASE_Y := 0.04
+const WATER_RISE := 0.26
+const WATER_RAMP := 6.0
+## The newest water's distance maps for its tessellation (see _shore_depth).
+var _shore_cpu: Dictionary = {}
+## The waters drawn raised: [Rect2 box, outline].
+var _raised_water: Array = []
+
+
+static func _ring_box(ring: PackedVector2Array) -> Rect2:
+	var low := ring[0]
+	var high := ring[0]
+	for q in ring:
+		low = Vector2(minf(low.x, q.x), minf(low.y, q.y))
+		high = Vector2(maxf(high.x, q.x), maxf(high.y, q.y))
+	return Rect2(low, high - low)
+
+
+## The height of a raised water's surface `d` metres from the bank.
+static func water_level_at(d: float) -> float:
+	return WATER_BASE_Y + WATER_RISE * smoothstep(0.0, WATER_RAMP, d)
+
+
+## The drawn surface's height at (x, z); -INF where no raised water is drawn.
+func water_surface_at(x: float, z: float) -> float:
+	var here := Vector2(x, z)
+	for e: Array in _raised_water:
+		var ring: PackedVector2Array = e[1]
+		if not (e[0] as Rect2).has_point(here) or not Geometry2D.is_point_in_polygon(here, ring):
+			continue
+		var d := 1.0e9
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			if _on_edge(a) and _on_edge(b):
+				continue
+			d = minf(d, Geometry2D.get_closest_point_to_segment(here, a, b).distance_to(here))
+		for seg: Array in e[2]:
+			d = minf(d, maxf(Geometry2D.get_closest_point_to_segment(here, seg[0], seg[1]).distance_to(here) - float(seg[2]), 0.0))
+		return water_level_at(d)
+	return -INF
+
+
 ## Whether (x, z) is in deep water (a street crossing it is a bridge): swimming.
 func in_deep_water(x: float, z: float) -> bool:
 	var here := Vector2(x, z)
@@ -5506,18 +5552,36 @@ func _water() -> void:
 		if not plain:
 			# Its own copy with this water's depth map.
 			body_mat = body_mat.duplicate()
-			_shore_depth(body_mat as ShaderMaterial, poly)
+			_shore_cpu = _shore_depth(body_mat as ShaderMaterial, poly, bridged)
 		st.set_material(body_mat)
-		var water_y := 0.1 if plain else 0.04
+		var water_y := 0.1 if plain else WATER_BASE_Y
+		# Open water (not on a phone): the deep part is raised to WATER_DEEP_Y so a swimmer
+		# lying on the bed (eye 0.42 m up) has the surface at his chest; the polygon is drawn once
+		# per level and the shader keeps each level only where the distance to the bank puts it
+		# (city_water.gdshader `rise`), a ramp of steps from the bank. One surface, one draw call.
+		var raised := not plain
 		var tris := Geometry2D.triangulate_polygon(poly)
-		for k in range(0, tris.size(), 3):
+		var verts := PackedVector2Array()
+		for idx: int in tris:
+			verts.append(poly[idx])
+		if raised:
+			_raised_water.append([_ring_box(poly), poly, _bridge_segments(poly) if bridged else []])
+			var bm := body_mat as ShaderMaterial
+			bm.set_shader_parameter("base_y", WATER_BASE_Y)
+			bm.set_shader_parameter("rise", WATER_RISE)
+			bm.set_shader_parameter("ramp", WATER_RAMP)
+			# Fine triangles near the bank, where the surface climbs (the shader sets each vertex's
+			# height from the depth map); large ones in deep water, where it is flat.
+			verts = _tessellate_shore(verts, _shore_cpu)
+		for k in range(0, verts.size(), 3):
 			# (In the outline's own order, seen from above as the roofs are: the other way round
 			# it was seen only from below, and the rippling shader, drawing one side, showed no
 			# water from above at all: the phone's missing sea of Nov 16, put down then to the
 			# shader. Measured: tools/normals_probe.gd.)
-			for idx: int in [tris[k], tris[k + 1], tris[k + 2]]:
+			for j in 3:
 				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(poly[idx].x, water_y, poly[idx].y))
+				st.set_color(Color.WHITE)
+				st.add_vertex(Vector3(verts[k + j].x, water_y + (WATER_RISE if raised else 0.0), verts[k + j].y))
 		# The sea goes on past the district's edge to the horizon (it ended at the box: a blue
 		# corner in a desert, from the air or from a roof). Each side of its shape that lies along
 		# the edge is carried SEA_OUT metres out, rising a little so the desert drawn round the
@@ -5532,8 +5596,9 @@ func _water() -> void:
 				var bo := b + _edge_out(b) * SEA_OUT
 				# (Each of the two triangles once, wound to be seen from above: they were drawn both
 				# ways round, the lower one wasted.)
-				var a3 := Vector3(a.x, water_y, a.y)
-				var b3 := Vector3(b.x, water_y, b.y)
+				var top_y := water_y + (WATER_RISE if raised else 0.0)
+				var a3 := Vector3(a.x, top_y, a.y)
+				var b3 := Vector3(b.x, top_y, b.y)
 				var ao3 := Vector3(ao.x, SEA_FAR_Y, ao.y)
 				var bo3 := Vector3(bo.x, SEA_FAR_Y, bo.y)
 				for tri: Array in [[a3, ao3, bo3], [a3, bo3, b3]]:
@@ -5541,6 +5606,7 @@ func _water() -> void:
 						tri = [tri[0], tri[2], tri[1]]
 					for v: Vector3 in tri:
 						st.set_normal(Vector3.UP)
+						st.set_color(Color.BLACK)
 						st.add_vertex(v)
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
@@ -5558,7 +5624,7 @@ const SHORE_MAX := 256
 ## that are not the district's edge, where the sea goes on), over the fighting area and 60 m round
 ## it, found by marking the bank's texels and spreading the distance out in two passes (a chamfer
 ## transform), stored as an R8 picture of 0..SHORE_REACH metres.
-func _shore_depth(mat: ShaderMaterial, poly: PackedVector2Array) -> void:
+func _shore_depth(mat: ShaderMaterial, poly: PackedVector2Array, streets := false) -> Dictionary:
 	var lo := poly[0]
 	var hi := poly[0]
 	for q in poly:
@@ -5570,7 +5636,7 @@ func _shore_depth(mat: ShaderMaterial, poly: PackedVector2Array) -> void:
 	hi = hi.min(area_hi) + Vector2(SHORE_REACH, SHORE_REACH)
 	var size := hi - lo
 	if size.x <= 4.0 or size.y <= 4.0:
-		return
+		return {}
 	var texel := maxf(SHORE_TEXEL, maxf(size.x, size.y) / float(SHORE_MAX))
 	var w := int(ceil(size.x / texel))
 	var h := int(ceil(size.y / texel))
@@ -5593,7 +5659,43 @@ func _shore_depth(mat: ShaderMaterial, poly: PackedVector2Array) -> void:
 				dist[cy * w + cx] = 0.0
 				marked += 1
 	if marked == 0:
-		return
+		return {}
+	_chamfer(dist, w, h)
+	# Where a street crosses the water (a bridge or a footway): its distance too, from its edge and a
+	# margin, so the raised surface comes down to the road's level there (G channel).
+	var sdist := PackedFloat32Array()
+	sdist.resize(w * h)
+	sdist.fill(far)
+	if streets:
+		for seg: Array in _bridge_segments(poly):
+			var a: Vector2 = seg[0]
+			var b: Vector2 = seg[1]
+			var reach := int(ceil(float(seg[2]) / texel))
+			var steps := maxi(1, int(ceil(a.distance_to(b) / (texel * 0.5))))
+			for k in steps + 1:
+				var q := a.lerp(b, float(k) / float(steps))
+				var cx := int((q.x - lo.x) / texel)
+				var cy := int((q.y - lo.y) / texel)
+				for oy in range(-reach, reach + 1):
+					for ox in range(-reach, reach + 1):
+						var px := cx + ox
+						var py := cy + oy
+						if px >= 0 and px < w and py >= 0 and py < h and ox * ox + oy * oy <= reach * reach:
+							sdist[py * w + px] = 0.0
+		_chamfer(sdist, w, h)
+	var bytes := PackedByteArray()
+	bytes.resize(w * h * 2)
+	for i in w * h:
+		bytes[i * 2] = clampi(roundi(dist[i] * texel / SHORE_REACH * 255.0), 0, 255)
+		bytes[i * 2 + 1] = clampi(roundi(sdist[i] * texel / SHORE_REACH * 255.0), 0, 255)
+	mat.set_shader_parameter("shore_tex", ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RG8, bytes)))
+	mat.set_shader_parameter("shore_rect", Vector4(lo.x, lo.y, w * texel, h * texel))
+	mat.set_shader_parameter("shore_reach", SHORE_REACH)
+	return {"lo": lo, "texel": texel, "w": w, "h": h, "dist": dist, "sdist": sdist}
+
+
+## A chamfer transform: each cell's distance (in cells) to the nearest marked (0) cell, in two passes.
+static func _chamfer(dist: PackedFloat32Array, w: int, h: int) -> void:
 	var diag := 1.4142 
 	for y in h:
 		for x in w:
@@ -5621,13 +5723,84 @@ func _shore_depth(mat: ShaderMaterial, poly: PackedVector2Array) -> void:
 				if x > 0:
 					v = minf(v, dist[i + w - 1] + diag)
 			dist[i] = v
-	var bytes := PackedByteArray()
-	bytes.resize(w * h)
-	for i in w * h:
-		bytes[i] = clampi(roundi(dist[i] * texel / SHORE_REACH * 255.0), 0, 255)
-	mat.set_shader_parameter("shore_tex", ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_R8, bytes)))
-	mat.set_shader_parameter("shore_rect", Vector4(lo.x, lo.y, w * texel, h * texel))
-	mat.set_shader_parameter("shore_reach", SHORE_REACH)
+
+
+## The street segments over a water's outline, as [from, to, reach]: reach is half the street's width
+## and a metre and a half more, how far from the centre line the raised surface is brought down.
+func _bridge_segments(poly: PackedVector2Array) -> Array:
+	var out: Array = []
+	for st: Dictionary in data["streets"]:
+		var pts: Array = st["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if Geometry2D.is_point_in_polygon(a, poly) or Geometry2D.is_point_in_polygon(b, poly) or Geometry2D.is_point_in_polygon((a + b) * 0.5, poly):
+				out.append([a, b, float(st["width"]) * 0.5 + 1.5])
+	return out
+
+
+## Cuts a water's triangles (a flat list of points, three to a triangle) finer where the surface
+## climbs from the bank or comes down to a bridge: halving the longest side until no side is over
+## SHORE_CUT metres within WATER_RAMP + a margin of the bank, from the depth arrays `cpu`
+## (_shore_depth). Triangles outside the map's depth picture are left whole (flat, deep).
+const SHORE_CUT := 2.5
+const SHORE_CAP := 80000
+func _tessellate_shore(tri: PackedVector2Array, cpu: Dictionary) -> PackedVector2Array:
+	if cpu.is_empty():
+		return tri
+	var lo: Vector2 = cpu["lo"]
+	var texel: float = cpu["texel"]
+	var w: int = cpu["w"]
+	var h: int = cpu["h"]
+	var rect := Rect2(lo, Vector2(w, h) * texel)
+	var dist: PackedFloat32Array = cpu["dist"]
+	var sdist: PackedFloat32Array = cpu["sdist"]
+	var out := PackedVector2Array()
+	var stack: Array = []
+	for k in range(tri.size() - 3, -1, -3):
+		stack.append([tri[k], tri[k + 1], tri[k + 2]])
+	var made := 0
+	while not stack.is_empty():
+		var t: Array = stack.pop_back()
+		var a: Vector2 = t[0]
+		var b: Vector2 = t[1]
+		var c: Vector2 = t[2]
+		var lo_t := a.min(b).min(c)
+		var hi_t := a.max(b).max(c)
+		var split := false
+		if made < SHORE_CAP and Rect2(lo_t, hi_t - lo_t).intersects(rect):
+			var e := [a.distance_to(b), b.distance_to(c), c.distance_to(a)]
+			var longest := maxf(e[0], maxf(e[1], e[2]))
+			if longest > SHORE_CUT:
+				var mid := (a + b + c) / 3.0
+				var r := maxf(mid.distance_to(a), maxf(mid.distance_to(b), mid.distance_to(c)))
+				var cell := (mid.clamp(rect.position, rect.end - Vector2.ONE * 0.01) - lo) / texel
+				var i := clampi(int(cell.y), 0, h - 1) * w + clampi(int(cell.x), 0, w - 1)
+				var d := minf(dist[i], sdist[i]) * texel
+				split = d - r < WATER_RAMP + 2.0
+		if not split:
+			out.append(a)
+			out.append(b)
+			out.append(c)
+			made += 1
+			continue
+		# Halve the longest side (the new point m): two triangles, the winding kept.
+		var ab := a.distance_squared_to(b)
+		var bc := b.distance_squared_to(c)
+		var ca := c.distance_squared_to(a)
+		if ab >= bc and ab >= ca:
+			var m := (a + b) * 0.5
+			stack.append([m, b, c])
+			stack.append([a, m, c])
+		elif bc >= ca:
+			var m := (b + c) * 0.5
+			stack.append([a, m, c])
+			stack.append([a, b, m])
+		else:
+			var m := (c + a) * 0.5
+			stack.append([a, b, m])
+			stack.append([m, b, c])
+	return out
 
 
 const SEA_OUT := 2500.0

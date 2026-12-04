@@ -126,6 +126,8 @@ func _run() -> void:
 			var wet := best + best_in * 7.0
 			views.append(["shore", Vector3(land.x, 0.1, land.y), yaw_w])
 			views.append(["swim", Vector3(wet.x, 0.1, wet.y), yaw_w])
+			# The same place with the eye 40 cm lower, under the surface (the water's tint).
+			views.append(["under", Vector3(wet.x, -0.3, wet.y), yaw_w])
 			print("LOOK water bank at %s, inland %s" % [best.snapped(Vector2.ONE * 0.1), best_in.snapped(Vector2.ONE * 0.01)])
 	# `--wow-look-only=wall,cover`: only these views (a run takes minutes in software GL).
 	var only := String(GameState.cli.get("look-only", ""))
@@ -145,7 +147,17 @@ func _run() -> void:
 			spent[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 			spent[2] += 1
 		get_tree().process_frame.connect(count)
+		# ("under": held 30 cm below the bed each frame, the eye then under the raised surface.)
+		var hold := func() -> void:
+			if v[0] == "under":
+				me.global_position.y = -0.3
+		if v[0] == "under":
+			get_tree().physics_frame.connect(hold)
+			get_tree().process_frame.connect(hold)
 		await get_tree().create_timer(3.0).timeout
+		if v[0] == "under":
+			get_tree().physics_frame.disconnect(hold)
+			get_tree().process_frame.disconnect(hold)
 		get_tree().process_frame.disconnect(count)
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
@@ -156,6 +168,9 @@ func _run() -> void:
 		print("LOOK %s %s: %d objects drawn, process %.2f ms, physics %.2f ms a frame, %d nodes" % [_name, v[0],
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 			spent[0] / maxi(spent[2], 1) * 1000.0, spent[1] / maxi(spent[2], 1) * 1000.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		if v[0] in ["shore", "swim", "under"]:
+			var cam0 := get_viewport().get_camera_3d()
+			print("LOOK %s %s: camera y %.2f, body y %.2f, swimming %s, prone %s" % [_name, v[0], cam0.global_position.y, me.global_position.y, me.swimming, me.prone])
 		# `probe`: on the street view, what the rays through a few pixels meet (the floating parapet).
 		if v[0] == "street" and GameState.cli.get("look-shots", "").split(",").size() > 3:
 			var cam := get_viewport().get_camera_3d()

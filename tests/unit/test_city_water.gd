@@ -78,3 +78,58 @@ func test_a_creek_bank_closed_along_the_edge_is_water() -> void:
 	check(not d._in_water(Vector2(0.0, 0.0)) and not d._in_water(Vector2(-400.0, 0.0)), "Deira: the fighting area is dry")
 	check(d._in_water(Vector2(-548.0, 0.0)), "Deira: the creek's edge is water")
 	d.free()
+
+
+## Raised deep water (2026-12-04): a swimmer lies on the bed with his eye 0.42 m up; the surface is
+## 4 cm up at the bank and 30 cm over the bed in the deep part, a smooth ramp 6 m wide between.
+func test_water_surface_ramp() -> void:
+	check(is_equal_approx(CityMap.water_level_at(0.0), 0.04), "at the bank the surface is 4 cm up")
+	check(is_equal_approx(CityMap.water_level_at(6.0), 0.30) and is_equal_approx(CityMap.water_level_at(40.0), 0.30), "6 m out and beyond it is 30 cm up")
+	check(CityMap.water_level_at(3.0) > 0.04 and CityMap.water_level_at(3.0) < 0.30, "between, a ramp")
+	check(CityMap.water_level_at(1.0) < CityMap.water_level_at(2.0) and CityMap.water_level_at(4.0) < CityMap.water_level_at(5.0), "rising with the distance")
+	check(NetPlayer.EYE_PRONE > 0.30 and NetPlayer.EYE_PRONE - 0.30 < 0.2, "the prone eye (%.2f m) is just above the deep surface" % NetPlayer.EYE_PRONE)
+
+
+func test_swimmers_surface_in_a_built_city() -> void:
+	var c := CityMap.new()
+	c.build("baghdad", true)
+	var ring: PackedVector2Array = c._deep_water[0][1]
+	# (As _water() lists it; a server-only build draws no water.)
+	c._raised_water.append([CityMap._ring_box(ring), ring, c._bridge_segments(ring)])
+	var deep := -INF
+	var shore := INF
+	var checked := 0
+	for i in range(0, ring.size(), 3):
+		var q := ring[i]
+		var n := (ring[(i + 1) % ring.size()] - q).normalized().orthogonal()
+		for sign in [1.0, -1.0]:
+			var out: Vector2 = q + n * sign * 30.0
+			if Geometry2D.is_point_in_polygon(out, ring) and not c._on_street(out):
+				deep = maxf(deep, c.water_surface_at(out.x, out.y))
+				checked += 1
+			var near: Vector2 = q + n * sign * 0.3
+			if Geometry2D.is_point_in_polygon(near, ring) and not c._on_street(near):
+				shore = minf(shore, c.water_surface_at(near.x, near.y))
+	check(checked > 0, "found deep water to look at (%d points)" % checked)
+	check(is_equal_approx(deep, 0.30), "30 m from the bank the surface is 30 cm up (%.3f)" % deep)
+	check(shore < 0.1, "at the bank it is low (%.3f)" % shore)
+	check(c.water_surface_at(1.0e6, 1.0e6) == -INF, "no water, no surface")
+	# The mesh is cut fine at the bank and left whole in deep water.
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/world/city_water.gdshader")
+	var cpu := c._shore_depth(mat, ring, true)
+	check(not cpu.is_empty() and cpu.has("sdist"), "the depth arrays come back for the cutting")
+	var flat := PackedVector2Array()
+	for idx in Geometry2D.triangulate_polygon(ring):
+		flat.append(ring[idx])
+	var cut := c._tessellate_shore(flat, cpu)
+	check(cut.size() > flat.size() * 20, "the bank's triangles are cut fine (%d -> %d)" % [flat.size() / 3, cut.size() / 3])
+	check(cut.size() % 3 == 0, "whole triangles")
+	var area0 := 0.0
+	var area1 := 0.0
+	for k in range(0, flat.size(), 3):
+		area0 += absf((flat[k + 1] - flat[k]).cross(flat[k + 2] - flat[k])) * 0.5
+	for k in range(0, cut.size(), 3):
+		area1 += absf((cut[k + 1] - cut[k]).cross(cut[k + 2] - cut[k])) * 0.5
+	check(absf(area1 - area0) < area0 * 0.001, "cutting loses and adds no water (%.0f -> %.0f m2)" % [area0, area1])
+	c.free()

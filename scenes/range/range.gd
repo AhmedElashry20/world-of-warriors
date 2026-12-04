@@ -6498,6 +6498,31 @@ func _swim_sounds(dt: float) -> void:
 				_fx.play_3d(sound, p.global_position, db, 0.05)
 
 
+## The view under the surface of a city's raised water (CityMap.water_surface_at): the screen tinted
+## deep blue-green, eased in and out. Presentation only (swimming is decided by the body).
+var _water_tint_rect: ColorRect
+var _water_tint_amount := 0.0
+func _water_tint(dt: float) -> void:
+	var city := map as CityMap
+	var cam := get_viewport().get_camera_3d()
+	if city == null or cam == null or is_server_only():
+		return
+	var under := city.water_surface_at(cam.global_position.x, cam.global_position.z) > cam.global_position.y
+	_water_tint_amount = move_toward(_water_tint_amount, 1.0 if under else 0.0, dt * 6.0)
+	if _water_tint_rect == null:
+		if _water_tint_amount <= 0.0:
+			return
+		var layer := CanvasLayer.new()
+		layer.layer = 0
+		_water_tint_rect = ColorRect.new()
+		_water_tint_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_water_tint_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_water_tint_rect)
+		add_child(layer)
+	_water_tint_rect.color = Color(0.02, 0.2, 0.24, 0.62 * _water_tint_amount)
+	_water_tint_rect.visible = _water_tint_amount > 0.0
+
+
 func _exit_tree() -> void:
 	AudioSetup.set_underwater(0.0)
 	AudioSetup.set_blast_duck(0.0)
@@ -6540,6 +6565,7 @@ func _process_timed(dt: float) -> void:
 	_heartbeat(dt)
 	_blast_deafness(dt)
 	_swim_sounds(dt)
+	_water_tint(dt)
 	_reload_sounds()
 	_show_throw_arc()
 	_death_cam(dt)

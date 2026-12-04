@@ -18,11 +18,29 @@ uniform vec2 wind = vec2(1.0, 0.3);
 uniform float ripple_scale = 0.22;
 uniform float ripple_strength = 0.45;
 uniform float lift = 0.0;
+// Raised deep water (CityMap._water): `rise` metres over `base_y` in the deep part, a smooth ramp
+// `ramp` metres wide from the bank and down to a bridge's street (the depth map's R and G). The mesh is cut
+// fine along the bank, so each vertex's height is set here from the map (vertex colour white: the sea's
+// far strips, black, keep their own). 0 = flat.
+uniform float base_y = 0.04;
+uniform float rise = 0.0;
+uniform float ramp = 6.0;
 
 varying vec3 world_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (rise > 0.0 && COLOR.r > 0.5) {
+		float h = 1.0;
+		vec2 at = (world_pos.xz - shore_rect.xy) / shore_rect.zw;
+		if (shore_rect.z > 0.0 && at.x >= 0.0 && at.y >= 0.0 && at.x <= 1.0 && at.y <= 1.0) {
+			vec2 sd = textureLod(shore_tex, at, 0.0).rg * shore_reach;
+			h = smoothstep(0.0, ramp, min(sd.r, sd.g));
+		}
+		float target_y = base_y + rise * h;
+		VERTEX.y += target_y - world_pos.y;
+		world_pos.y = target_y;
+	}
 	// (Lifted with distance, as water.gdshader: 4 cm over the ground is lost to it from afar.)
 	float far = length((VIEW_MATRIX * vec4(world_pos, 1.0)).xyz);
 	VERTEX.y += far * lift;
@@ -42,7 +60,8 @@ void fragment() {
 	// How far from the bank (metres): far where there is no rectangle.
 	float d = shore_reach;
 	if (shore_rect.z > 0.0) {
-		d = texture(shore_tex, clamp((world_pos.xz - shore_rect.xy) / shore_rect.zw, 0.0, 1.0)).r * shore_reach;
+		vec2 sd = texture(shore_tex, clamp((world_pos.xz - shore_rect.xy) / shore_rect.zw, 0.0, 1.0)).rg * shore_reach;
+		d = sd.r;
 	}
 	float depth = smoothstep(0.3, shore_reach * 0.4, d);
 	vec3 body = mix(bank, deep, depth);
