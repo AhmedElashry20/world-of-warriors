@@ -246,6 +246,10 @@ func _ready() -> void:
 			var cost_t: Node = load("res://tools/scene_cost.gd").new()
 			cost_t.name = "SceneCost"
 			add_child.call_deferred(cost_t)
+		if cli.has("flat-probe"):
+			var flat_t: Node = load("res://tools/flat_probe.gd").new()
+			flat_t.name = "FlatProbe"
+			add_child.call_deferred(flat_t)
 		if cli.has("draw-cost"):
 			var draw_t: Node = load("res://tools/draw_cost.gd").new()
 			draw_t.name = "DrawCost"

@@ -14,6 +14,10 @@ const CITIES := ["riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "
 const DATA := "res://data/maps/%s.json"
 ## Buildings are drawn in square chunks this wide, so what is off screen is not drawn.
 const CHUNK := 100.0
+## The flat things on the ground (streets, their markings, pavements and kerbs) are one mesh per this
+## many metres a side and material: twice CHUNK, a quarter of the draw calls (Riyadh's street view drew
+## 85 of its 400 for them) and the same triangles, the same look.
+const FLAT_CHUNK := 200.0
 ## Grass is batched in cells this wide (metres) and drawn this far by graphics level.
 const GRASS_CELL := 20.0
 const GRASS_FAR := [35.0, 50.0, 70.0, 70.0]
@@ -4627,7 +4631,7 @@ func _streets() -> void:
 			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 			if a.distance_to(b) < 0.05:
 				continue
-			var key := "%d_%d_%d" % [floori(a.x / CHUNK), floori(a.y / CHUNK), mat.get_instance_id()]
+			var key := "%d_%d_%d" % [floori(a.x / FLAT_CHUNK), floori(a.y / FLAT_CHUNK), mat.get_instance_id()]
 			var st: SurfaceTool = tools.get(key)
 			if st == null:
 				st = SurfaceTool.new()
@@ -4773,7 +4777,7 @@ func _sidewalks() -> void:
 		var top: SurfaceTool = null
 		var curb: SurfaceTool = null
 		if paving:
-			var key := Vector2i(floori(a.x / CHUNK), floori(a.y / CHUNK))
+			var key := Vector2i(floori(a.x / FLAT_CHUNK), floori(a.y / FLAT_CHUNK))
 			if not chunks.has(key):
 				var pair := [SurfaceTool.new(), SurfaceTool.new()]
 				(pair[0] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
