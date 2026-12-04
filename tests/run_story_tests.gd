@@ -58,6 +58,8 @@ func _run() -> void:
 	client.request_story_begin()
 	var began := await _wait_until(func() -> bool: return m.state == StoryMission.State.PLAYING and client.story_view.state == StoryMission.State.PLAYING, 3.0)
 	check(began, "Start on the client begins it")
+	var lv0 = gs0.get("character").level if gs0 != null and gs0.get("character") != null else 1
+	check(d.hero_level == lv0, "the server has the player's level (%d) from Start" % d.hero_level)
 	check(d.friends.size() == 2, "Rashid's section is at the gate (%d)" % d.friends.size())
 	var named := await _wait_until(func() -> bool: return client.story_friends == d.friends, 2.0)
 	check(named and m.allies.size() == 2, "the client knows who they are, to name them (%s)" % [Array(m.allies)])
@@ -73,7 +75,7 @@ func _run() -> void:
 	var count: int = int(m.steps[1]["count"])
 	var bots_ok: bool = sent.size() == count
 	for id: int in sent:
-		bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1
+		bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1 and is_equal_approx(server._bots[id].skill, StoryMission.enemy_skill(d.hero_level))
 	check(bots_ok, "%d enemies sent, bots on the other team (%d)" % [count, sent.size()])
 	var seen := await _wait_until(func() -> bool: return client.story_view.index == 1, 2.0)
 	check(seen, "the client is on the second step")

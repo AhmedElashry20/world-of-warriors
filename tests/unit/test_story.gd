@@ -214,3 +214,10 @@ func test_damascus_mission() -> void:
 	for i in 20:
 		f.tick(1.0, 90.0, 5)
 	check_eq(f.state, StoryMission.State.FAILED, "away while four or more hold the khan: failed")
+
+
+func test_enemies_sharpen_with_the_players_level() -> void:
+	check_eq(StoryMission.enemy_skill(1), StoryMission.BASE_SKILL, "a new character meets the easy aim")
+	check(StoryMission.enemy_skill(10) > StoryMission.enemy_skill(5), "a higher level, a better aim")
+	check_eq(StoryMission.enemy_skill(500), StoryMission.MAX_SKILL, "never past the cap")
+	check_eq(StoryMission.enemy_skill(-3), StoryMission.BASE_SKILL, "a bad level is the first")

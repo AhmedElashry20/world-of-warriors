@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 23
+const PROTOCOL := 24
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -5287,19 +5287,21 @@ func _rpc_story_line(who: String, say: String) -> void:
 
 ## The briefing's Start (a client asks; the server begins the mission).
 func request_story_begin() -> void:
+	var ch: CharacterData = GameState.character
+	var level := ch.level if ch else 1
 	if story:
-		story.begin()
+		story.begin(level)
 	else:
-		_rpc_story_begin.rpc_id(1)
+		_rpc_story_begin.rpc_id(1, level)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_story_begin() -> void:
+func _rpc_story_begin(level := 1) -> void:
 	# (On the server only: with the server passing calls on, a client could send this to another.)
 	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()):
 		return
 	if story and multiplayer.get_remote_sender_id() in players:
-		story.begin()
+		story.begin(level if typeof(level) == TYPE_INT else 1)
 
 
 ## The story mission to play: `story_id` if set (tests), --wow-story=<id>, else the next one the

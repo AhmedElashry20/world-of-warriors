@@ -17,9 +17,9 @@ const HOLD_EVERY := 18.0
 const HOLD_WAVE := 2
 const HOLD_FROM := Vector2(55.0, 85.0)
 const HOLD_MAX := 4
-## The mercenaries' aim (BotBrain.skill): a campaign's enemies are worse shots than a match's
-## bots (the auto player fell about 20 times in the first mission at 1.0).
-const ENEMY_SKILL := 0.6
+## The level of the player who started the mission: sets the mercenaries' aim
+## (StoryMission.enemy_skill).
+var hero_level := 1
 ## How near a following companion keeps to the player (m).
 const FOLLOW_NEAR := 3.0
 const FOLLOW_REPLAN := 6.0
@@ -154,9 +154,10 @@ func spawn_for(team: int) -> Vector3:
 
 
 ## The briefing read: play starts, Rashid's section takes the gate.
-func begin() -> void:
+func begin(level := 1) -> void:
 	if mission == null or mission.state != StoryMission.State.BRIEFING:
 		return
+	hero_level = clampi(level, 1, 100)
 	mission.begin()
 	# Those who come along wait where the player meets them; Rashid's section is at the gate.
 	var meet := place("landmark_approach") if mission.allies_follow else place("landmark")
@@ -347,7 +348,7 @@ func _new_bot(team: int, at: Vector3) -> int:
 	var p: NetPlayer = session.players[id]
 	p.global_position = at + Vector3(0, 0.1, 0)
 	if team == 1 and session._bots.has(id):
-		(session._bots[id] as BotBrain).skill = ENEMY_SKILL
+		(session._bots[id] as BotBrain).skill = StoryMission.enemy_skill(hero_level)
 	return id
 
 

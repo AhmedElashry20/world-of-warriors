@@ -126,6 +126,17 @@ func problems() -> PackedStringArray:
 	return out
 
 
+## The mercenaries' aim for a player of `level` (BotBrain.skill): a new character meets the easy
+## 0.6 (the auto player fell about 20 times in the first mission at 1.0), and each level after the
+## first sharpens them a little, up to MAX_SKILL. The server uses the level the player's own side
+## told it at Start: it only sets how hard their own mission is.
+const BASE_SKILL := 0.6
+const MAX_SKILL := 0.85
+const SKILL_PER_LEVEL := 0.015
+static func enemy_skill(level: int) -> float:
+	return clampf(BASE_SKILL + SKILL_PER_LEVEL * float(maxi(level, 1) - 1), BASE_SKILL, MAX_SKILL)
+
+
 ## The transaction id of a mission's reward: one per mission, so a repeated message, or playing it
 ## again, never pays twice (CharacterData.take_match_xp keeps the ids it has taken).
 static func reward_txn(mission_id: String) -> String:
