@@ -12889,6 +12889,17 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   (after the parked cars) `510 checks, 0 failed`. Baseline before this stage: dom `7 checks, 1
   failed` and cp `17 checks, 1 failed` (bots reaching a flag / the landmark in time): there before,
   not touched here.
+- **Every suite on the final commit (04:49):** `491 tests, 0 failed assertions`; movement 62, net
+  141, bot 46, match 36, city 510, killcam 11, story 24, op 61, dom 7, kc 10, hp 8, streak 10,
+  fire_mode 11, badline 29, cp 17 checks, 0 failed (dom and cp each failed one bot-timing check at the
+  baseline and passed here; nothing of this stage touched them).
+- **Side effects:** video memory in the match 514 -> 519 MB: the joined carbine's levels of detail are
+  every piece's levels together (its LOD indices about 0.3 -> 2.7 MB, worked out from the import's
+  levels) and the joined meshes stand beside the imported ones; static memory 190 -> 188 MB; the
+  footstep WAVs about 1.4 MB of RAM and 59 ms once when RangeFx is made. A joined carbine takes its
+  level of detail from its nearest point: the same or a finer level, never a coarser one. Headless
+  (no soldiers drawn) the host's frame did not move (5.0-5.9 ms both ways): the CPU gains show in the
+  scripts' own timers and the microbenchmarks.
 - **Still slow:** the district's flat ground (170 meshes with their own visibility ranges: 104 draw
   calls of the street view); the facades (111, four shaders); the soldiers' animation in the engine
   (~0.2 ms a soldier a frame headless); a dedicated server runs `_process` at 145 frames a second

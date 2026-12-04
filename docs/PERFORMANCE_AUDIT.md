@@ -101,6 +101,15 @@ on top of NIMR's 10 surfaces, the backpack's 2 and the knee pads' 4.
 6. No new arrays or formatted paths each frame in the soldier's tactical clips (bit-identical):
    with 5, animate() 21.8-29.2 -> 16.8-18.0 us a call.
 
+### Side effects
+
+- Video memory in the match 514 -> 519 MB: the joined carbine's levels of detail are all its pieces'
+  levels together (about 0.3 -> 2.7 MB of LOD indices, worked out from the import's levels) and the
+  joined meshes stand beside the imported ones (kept for building). Static memory 190 -> 188 MB.
+- The footsteps as WAVs: about 1.4 MB of RAM, and 59 ms once when RangeFx is made.
+- A joined carbine picks its level of detail from its nearest point: the same or a finer level than
+  each piece did, never a coarser one.
+
 ### Still slow (next)
 
 - **The district's flat ground** (streets, pavements, lines: 170 meshes, each its own visibility
