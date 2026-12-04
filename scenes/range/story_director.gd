@@ -294,7 +294,7 @@ func _enter_step() -> void:
 			if mission.unseen():
 				# Stealth: sentries at posts round the points (none within POST_APART of the player).
 				var rad := float(s.get("radius", 60.0))
-				_post_sentries(s, float(s.get("guard_near", rad * 0.4)), rad * 0.9)
+				_post_sentries(s, float(s.get("guard_near", rad * 0.3)), rad * 1.6)
 			else:
 				for p in _spots_around(place(String(s["at"])), float(s.get("radius", 60.0)) * 0.5, float(s.get("radius", 60.0)), _scaled(int(s.get("guards", 0)))):
 					enemies.append(_new_bot(1, p))
@@ -656,13 +656,23 @@ func _spots_around(at: Vector3, near: float, far: float, n: int, avoid_from := V
 					kept.append(p)
 			if not kept.is_empty():
 				pool = kept
-		for c: Array in clear:
+		if not clear.is_empty() and not pool.is_empty():
+			# Clearance of each spot: the least of its distance to each point, less that point's radius.
+			var room := {}
 			var kept2: Array[Vector3] = []
 			for p in pool:
-				if p.distance_to(c[0] as Vector3) >= float(c[1]):
+				var least := INF
+				for c: Array in clear:
+					least = minf(least, p.distance_to(c[0] as Vector3) - float(c[1]))
+				room[p] = least
+				if least >= 0.0:
 					kept2.append(p)
-			if not kept2.is_empty():
+			if kept2.size() >= n:
 				pool = kept2
+			else:
+				# Too few clear of them all: the most clear ones (the best the map gives).
+				pool.sort_custom(func(a: Vector3, b: Vector3) -> bool: return float(room[a]) > float(room[b]))
+				pool = pool.slice(0, maxi(n, 6))
 	if pool.is_empty():
 		for i in n:
 			out.append(at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * (near + far) * 0.5)

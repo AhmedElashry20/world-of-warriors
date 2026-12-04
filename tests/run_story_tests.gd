@@ -254,8 +254,8 @@ func _check_sentries(si: int, st: Dictionary, server: Node, client: Node, d, m: 
 	var bots_ok := ids.size() == want
 	var at: Vector3 = d.place(String(st["at"]))
 	var rad := float(st.get("radius", 60.0))
-	var near := float(st.get("guard_near", rad * 0.4 if String(st["kind"]) == "search" else 12.0))
-	var far := (rad * 0.9) if String(st["kind"]) == "search" else float(st.get("guard_radius", 40.0)) * 0.8
+	var near := float(st.get("guard_near", rad * 0.3 if String(st["kind"]) == "search" else 12.0))
+	var far := (rad * 1.6) if String(st["kind"]) == "search" else float(st.get("guard_radius", 40.0)) * 0.8
 	var ring_ok := true
 	var apart := INF
 	var held_ok := true
