@@ -13009,3 +13009,31 @@ of sounds played in a real server + client session, and offline numbers of the n
   under it, not from the server.
 - Next: the owner listens (wind at 3 and 17 m/s, an alley, swimming, a blast) and edits `data/audio/mix.json`; real water and
   night recordings if he downloads any.
+
+## 2026-12-04 10:45 - Stage 5: modes (cloud run, branch cloud/stages-2026-12-04)
+
+Method: read the match code and HUD, ran dom 16 and cp 14 times headless, traced bots in a cp run (state, route, speed,
+stamina every 2 s). The audit is in docs/STAGES_2026-12-04.md ("Stage 5 audit").
+
+- What changed (one commit each):
+  - 755c153 the cp and hp bot checks: the flake (cp failed 3 of 8 runs) was the test, not the bots. Held-fire teams that meet
+    on the way never settle the fight, and a bot in a fight faces its enemy and walks its way at about 1.2 m/s (3 to 5 m/s
+    free). New test-only `bots_oblivious` (bots see no enemy). cp 6 of 6, hp 3 of 3 after.
+  - 68bc157 match experience is paid once: `TdmMatch.match_txn(server run, round)`, `CharacterData.take_match_xp` (ids kept,
+    also across a save). It was a plain message with no id (CLAUDE.md rule 4).
+  - dc80204 Kill Confirmed: tags from the last seconds of a match were still on the ground in the next (90 s life, 15 s between)
+    and confirmed for a point no kill of that match earned. Cleared when a match starts; the test fails without the fix.
+  - e0a63c2 the haboob already existed (2026-11-27); its gaps closed: one per match (from the start of play, not the server's
+    start), cleared at a new match, travels with the server's wind, `MatchRules.haboob` switches it off per mode (the story's
+    rules do). Nothing else of a mode changes when off.
+  - c05eefc the dom bot check, same cause as cp (8 of 8 after).
+- Files: core/match/{match_rules,tdm_match}.gd, core/character_data.gd, core/net/haboob_sim.gd, data/export/match_rules.json,
+  scenes/range/range.gd, tests/{run_cp,run_hp,run_dom,run_kc,run_match}_tests.gd, tests/unit/{test_tdm,test_haboob}.gd,
+  docs/MODES.md.
+- Tests: see the list in docs/STAGES_2026-12-04.md (all suites on the final commit).
+- Still wrong / not done: dom bots in a fight have no pull to a flag (only hp/cp set `objective`); two bots stood 90 s at
+  one spot (Riyadh, cp, INVESTIGATE, 9-point route) once, not reproduced; match "10 of 8 dressed" and net "the passenger goes
+  where the car goes" each failed once under load and passed on the rerun (not touched); a killer-less death in KC still
+  drops a tag (as in Call of Duty); bots' fights hold to the objective only through `objective` (hp/cp).
+- Next: Stage 6 (story missions); a bot that stands still for 5 s with a route should re-plan (needs a map spot to reproduce).
+

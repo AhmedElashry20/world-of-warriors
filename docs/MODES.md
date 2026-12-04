@@ -45,7 +45,8 @@ under the score.
 
 ## Kill Confirmed
 The fallen drop a tag. Walk over an enemy's tag to confirm the kill (a point); walk over a
-teammate's to deny it (no point). Kills alone do not score.
+teammate's to deny it (no point). Kills alone do not score. A new match starts with no tags on the
+ground (one dropped in the last seconds of the last match is gone).
 
 ## Hardpoint
 One zone (radius 7 m) at a time, moving every 60 s through four places spread over the
@@ -63,3 +64,16 @@ minimap; a roof keeps you safe, mosques are never shelled); killed, the view tur
 the killer and a card shows who, with what, from how far and their health left. In the modes with a respawn, a
 killcam then plays the last 2.4 s before the kill again from over the killer's shoulder. Bots are labelled
 as bots.
+
+## The haboob (every team mode except the story)
+Once a match, 180 to 420 s after play starts (nobody knows when), a wall of sand rolls across the
+fighting area with the server's wind: seen and heard coming a minute ahead, then about 15 m of
+sight and muffled sound (HaboobSim: it crosses the map, stays 60 s, clears over 30 s). A new match starts with clear air.
+`MatchRules.haboob` (data/modes/tdm.tres, exported to data/export/match_rules.json) switches it off
+for a mode; the story's rules do. Off, nothing else of the mode changes. `--wow-no-haboob` turns it
+off everywhere, `--wow-haboob=S` forces S seconds in.
+
+## Experience
+Each human player gets score / 10 plus 50 (win), 25 (draw) or 15 (loss) when a match ends, once: the
+message carries the transaction id `match:<server run>:<round>` and the character keeps the ids it has
+taken (also across saves).
