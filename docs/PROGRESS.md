@@ -13088,3 +13088,22 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Still wrong / not done: `bots_oblivious` remains in range.gd and one bot-suite check (stuck re-plan). Not tried on a real Riyadh
   cp run by eye (headless).
 - Next: creek rings in tools/maps/import_city.py; mid-mission save.
+
+## 2026-12-04 17:25 - Round 2 B: city water rings, creeks back (cloud; branch cloud/stages-2026-12-04)
+- Cause: a creek mapped as a multipolygon has outer ways cut by the district's box (members outside the data have no geometry);
+  `chain_pieces` joined what was there and closed last to first by a straight line (Deira 2202 m, Dubai 10511 m, Beirut 345 m), so the
+  ring enclosed the whole box (d70041b then dropped such rings in the game). Baghdad's river (308 m cut outside the box) was fine.
+- Done: e6bf3db `import_city.py`: `box_edge_rings` (shared with `sea_polygons`), `clip_segment`, `runs_in_box`, `bad_closing`,
+  `repair_bank`, `finish_water`: a bad ring is replaced by the bank's part inside the box closed round the box edge on the side with
+  less town (building centres + street points; unclear or no entry: dropped, reason printed). `tools/maps/repair_water.py <city>`
+  does the same on a committed map's water only. 3bc8f25: ran it on all maps: only deira, dubai, beirut changed (their other keys
+  are identical). d70041b's guard in `CityMap._water_ring` is kept; the repaired rings pass it (ends on the box edge).
+- Result: Dubai creek = triangle at the north-west corner; Deira = 15 m sliver at the west edge (its creek lies outside the box); Beirut
+  = NE corner (beside its sea). Pictures: docs/screens/2026-12-04_graphics/dubai_creek_before_after.jpg, deira_creek_before_after.jpg
+  (software GL, top view; before = HEAD with the creek dropped).
+- Tests on HEAD: unit `512 tests, 0 failed assertions` (new test_a_creek_bank_closed_along_the_edge_is_water); city 510 checks, 0 failed
+  (Deira, Dubai, Beirut: no walking point in water); movement 77; net 141; python `tools/maps/test_water_rings.py` 8 ok (split outer
+  ring, river cut kept, coast closed along the edge on each side, repaired ring passes the game check, far bank dropped, unclear side dropped).
+- Not done: no re-import (Overpass `overpass-api.de` refused by the cloud proxy, 403); the water side is a heuristic, not OSM's own
+  ring direction; the creeks beyond the box are not drawn. `unreal/` exports of the three cities not rebuilt.
+- Next: with network, `fetch_city.py` + `import_city.py` for the three cities to get the true creek polygons.
