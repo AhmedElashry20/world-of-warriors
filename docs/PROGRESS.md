@@ -13038,7 +13038,7 @@ stamina every 2 s). The audit is in docs/STAGES_2026-12-04.md ("Stage 5 audit").
 - Next: Stage 6 (story missions); a bot that stands still for 5 s with a route should re-plan (needs a map spot to reproduce).
 
 
-## 2026-12-04 11:45 - Stage 6: story missions (cloud run, branch cloud/stages-2026-12-04)
+## 2026-12-04 11:25 - Stage 6: story missions (cloud run, branch cloud/stages-2026-12-04)
 
 Method: read the story logic, director, HUD, data and suite; ran the suite on every mission; scripted a check of every
 localization key. The audit is in docs/STAGES_2026-12-04.md ("Stage 6 audit").
@@ -13059,3 +13059,19 @@ localization key. The audit is in docs/STAGES_2026-12-04.md ("Stage 6 audit").
   loading art).
 - Manual step: after pulling, run `godot --headless --path . --import` once so the compiled Arabic strings include the new keys.
 - Next: Stage 7.
+
+## 2026-12-04 11:30 - The cloud run's close (orchestrator; branch cloud/stages-2026-12-04)
+The owner, 01:25: develop the game until Saturday 07:00, one thing at a time (performance, movement, graphics,
+sound, modes, stages), using Gemini for pictures. All six stages are closed (entries above; the summary,
+evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`).
+- Files of this entry: `docs/STAGES_2026-12-04.md` (final report), the `.uid` files of three new tools.
+- Tests on 4ab5994 (the last code commit): unit `511 tests, 0 failed assertions`; every suite 0 failed (list in the
+  state file).
+- Blocked: Gemini (no browser reachable from the cloud session; prompts ready in `docs/GEMINI_PROMPTS_2026-12-04.md`);
+  the owner's weekly-usage cap (70 %) cannot be read from the cloud session, so the run paused at 11:30 Friday
+  instead of starting a second round.
+- Manual steps for the owner: after pulling, `godot --headless --path . --import` once (compiled translations are
+  untracked); PROTOCOL is 24 (older builds cannot join); listen and tune `data/audio/mix.json`; generate the Gemini
+  sets; look at it on the Mac and a phone (every picture tonight was software OpenGL).
+- Next: the second-round candidates listed in the state file (creek rings in `tools/maps/import_city.py`, bots
+  pushing to objectives under fire so `bots_oblivious` can go, stuck-bot re-plan, mid-mission save).
