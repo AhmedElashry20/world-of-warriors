@@ -847,7 +847,8 @@ func step(at: Vector3, hard: bool, volume_db: float, indoor := false) -> void:
 	played[heard] = played.get(heard, 0) + 1
 
 
-## Every sound in SOUND_DIRS by name (file name without extension).
+## Every sound in SOUND_DIRS by name (file name without extension); the short Ogg ones (the
+## footsteps) decoded once into WAVs in memory (decoded_ogg).
 static func load_sounds() -> Dictionary:
 	var out := {}
 	for dir in SOUND_DIRS:
@@ -855,7 +856,59 @@ static func load_sounds() -> Dictionary:
 		for f in DirAccess.get_files_at(dir):
 			var file := f.trim_suffix(".import").trim_suffix(".remap")
 			if file.get_extension() in ["wav", "ogg"] and not out.has(file.get_basename()):
-				out[file.get_basename()] = load(dir + file)
+				var s: AudioStream = load(dir + file)
+				out[file.get_basename()] = decoded_ogg(s) if s is AudioStreamOggVorbis else s
+	return out
+
+
+## A short Ogg Vorbis recording as a WAV of the same samples (16 bits, at the mix rate it is
+## played at), decoded once and kept: every play() of an Ogg stream sets its decoder up again
+## (0.44 ms a footstep on this machine, against 3 us for a WAV), and a match plays the 43
+## footsteps (8 s of sound in all, about 1.4 MB as WAVs) dozens of times a second. Played back,
+## the WAV gives the Ogg's own samples to a 16-bit step, two frames (45 us) later. Looped or longer
+## ones (OGG_AS_WAV_MOST seconds) are left as they are.
+const OGG_AS_WAV_MOST := 3.0
+static var _ogg_wavs := {}
+
+
+static func decoded_ogg(ogg: AudioStreamOggVorbis) -> AudioStream:
+	var length := ogg.get_length()
+	if ogg.loop or length <= 0.0 or length > OGG_AS_WAV_MOST:
+		return ogg
+	var key := ogg.resource_path if ogg.resource_path != "" else str(ogg.get_instance_id())
+	if _ogg_wavs.has(key):
+		return _ogg_wavs[key]
+	var rate := int(AudioServer.get_mix_rate())
+	var want := int(round(length * rate))
+	var pb := ogg.instantiate_playback()
+	pb.start(0.0)
+	var frames := PackedVector2Array()
+	while pb.is_playing() and frames.size() < want:
+		frames.append_array(pb.mix_audio(1.0, mini(4096, want - frames.size())))
+	pb.stop()
+	frames.resize(want)
+	# A WAV file of 32-bit float stereo frames (a Vector2 each, as they came), read back by the
+	# engine into 16-bit samples.
+	var data := frames.to_byte_array()
+	var head := PackedByteArray()
+	head.resize(44)
+	head.encode_u32(0, 0x46464952)
+	head.encode_u32(4, 36 + data.size())
+	head.encode_u32(8, 0x45564157)
+	head.encode_u32(12, 0x20746d66)
+	head.encode_u32(16, 16)
+	head.encode_u16(20, 3)
+	head.encode_u16(22, 2)
+	head.encode_u32(24, rate)
+	head.encode_u32(28, rate * 8)
+	head.encode_u16(32, 8)
+	head.encode_u16(34, 32)
+	head.encode_u32(36, 0x61746164)
+	head.encode_u32(40, data.size())
+	var wav := AudioStreamWAV.load_from_buffer(head + data, {"compress/mode": 0, "edit/trim": false, "edit/normalize": false,
+		"edit/loop_mode": 0, "force/mono": false, "force/8_bit": false, "force/max_rate": false})
+	var out: AudioStream = wav if wav and absf(wav.get_length() - length) < 0.01 else ogg
+	_ogg_wavs[key] = out
 	return out
 
 
