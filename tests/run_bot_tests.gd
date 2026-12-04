@@ -178,6 +178,9 @@ func _run() -> void:
 	brain.state = 0
 	brain.target = null
 	brain.body.hp = 40.0
+	# (Not still bleeding from the grenade above: the bandage heals to 15 over what it has when it is
+	# done, and a trickle of 0.25 a second had taken a point off it.)
+	brain.body.bleed_rate = 0.0
 	brain.body.loadout.bandages = 2
 	brain.body.loadout.kits = 0
 	brain.body.loadout.heal_left = 0.0
