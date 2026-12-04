@@ -20,6 +20,11 @@ const HOLD_MAX := 4
 ## The level of the player who started the mission: sets the mercenaries' aim
 ## (StoryMission.enemy_skill).
 var hero_level := 1
+## The character the mission is played by (told at Start; checkpoints are signed for it) and the
+## server's signing key (StoryCheckpoint). The step the run began from (0, or a resumed checkpoint's).
+var hero_char := ""
+var secret := PackedByteArray()
+var started_at := 0
 ## How near a following companion keeps to the player (m).
 const FOLLOW_NEAR := 3.0
 const FOLLOW_REPLAN := 6.0
@@ -51,6 +56,7 @@ func _init(owner: Node, mission_id: String) -> void:
 	if mission == null:
 		push_error("StoryDirector: no mission %s" % mission_id)
 		return
+	secret = StoryCheckpoint.load_secret()
 	_find_places()
 	checkpoint = places["start"]
 
@@ -154,19 +160,67 @@ func spawn_for(team: int) -> Vector3:
 
 
 ## The briefing read: play starts, Rashid's section takes the gate.
-func begin(level := 1) -> void:
+## `cp`: a checkpoint the player's side offers to resume from; honoured only if the server signed
+## it for this character and mission (StoryCheckpoint.verify), else the mission starts at the
+## beginning and the player's side is told to drop it. The player is moved to the checkpoint and
+## given what they carried in.
+func begin(level := 1, char_id := "", cp: Dictionary = {}) -> void:
 	if mission == null or mission.state != StoryMission.State.BRIEFING:
 		return
 	hero_level = clampi(level, 1, 100)
-	mission.begin()
+	hero_char = char_id.left(64)
+	var resume := false
+	if not cp.is_empty():
+		resume = StoryCheckpoint.verify(secret, hero_char, cp, mission)
+		if not resume:
+			push_warning("StoryDirector: refused a checkpoint for %s" % mission.id)
+			_send_checkpoint({})
+	started_at = int(cp["s"]) if resume else 0
+	mission.begin(started_at)
+	checkpoint = _checkpoint_for(mission.index)
 	# Those who come along wait where the player meets them; Rashid's section is at the gate.
 	var meet := place("landmark_approach") if mission.allies_follow else place("landmark")
+	if resume and mission.allies_follow:
+		meet = checkpoint
 	for i in FRIENDS:
 		var id := _new_bot(0, meet + Vector3(1.5 * i - 0.75, 0, 1.0))
 		friends.append(id)
 	_enter_step()
+	if resume:
+		var me := _hero()
+		if me:
+			var carry := StoryCheckpoint.carry_of(cp)
+			me.respawn(checkpoint)
+			me.hp = minf(float(carry["hp"]), NetPlayer.MAX_HP)
+			me.armor = float(carry["armor"])
+			me.armor_level = int(carry["armor_level"]) if me.armor > 0.0 else 0
 	_send()
 	session._rpc_story_friends.rpc(friends)
+
+
+func _checkpoint_for(index: int) -> Vector3:
+	return place("start") if index == 0 else place(String(mission.steps[index - 1].get("at", "landmark")))
+
+
+## A step is done and the next begun: a checkpoint for it, signed, goes to the player's side
+## (which keeps it with the character), with what they carry now.
+func _issue_checkpoint() -> void:
+	var me := _hero()
+	if me == null or hero_char.is_empty() or mission.index < 1 or mission.state != StoryMission.State.PLAYING:
+		return
+	var carry := {"hp": me.hp, "armor": me.armor if me.alive else 0.0, "armor_level": me.armor_level}
+	_send_checkpoint(StoryCheckpoint.issue(secret, hero_char, mission, mission.index, carry))
+
+
+## To the human playing it: a checkpoint to keep, or {} to drop the one they hold for this mission.
+func _send_checkpoint(cp: Dictionary) -> void:
+	var me := _hero()
+	if me == null:
+		return
+	if me.peer_id == (session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1):
+		session._take_story_checkpoint(mission.id, cp)
+	else:
+		session._rpc_story_checkpoint.rpc_id(me.peer_id, mission.id, cp)
 
 
 func _enter_step() -> void:
@@ -174,7 +228,7 @@ func _enter_step() -> void:
 	# Back after a fall: at the start for the first step, else at the place the last step led to
 	# (where the player stood when it ended; their own spot left them 80 m from the gate to hold).
 	# (The place itself: the nearest street point to Masmak's courtyard is 48 m off it.)
-	checkpoint = place("start") if mission.index == 0 else place(String(mission.steps[mission.index - 1].get("at", "landmark")))
+	checkpoint = _checkpoint_for(mission.index)
 	match String(s.get("kind", "")):
 		"clear":
 			var spots := _spots_around(place(String(s["at"])), 12.0, float(s.get("radius", 30.0)) * 0.8, int(s["count"]))
@@ -233,6 +287,7 @@ func tick(dt: float) -> void:
 		if mission.state == StoryMission.State.WON:
 			_send()
 			_pay()
+			_send_checkpoint({})
 			# What was planted goes up as the car pulls away.
 			for st: Dictionary in mission.steps:
 				if String(st["kind"]) == "plant":
@@ -241,6 +296,7 @@ func tick(dt: float) -> void:
 					session._explode_fx(-1, blast)
 		else:
 			_enter_step()
+			_issue_checkpoint()
 	elif Engine.get_physics_frames() % 15 == 0:
 		_send()
 	for id: int in _fallen.keys():

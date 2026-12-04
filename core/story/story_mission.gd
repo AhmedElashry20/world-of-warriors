@@ -76,6 +76,25 @@ static func open_ids(done: PackedStringArray) -> Array:
 	return out
 
 
+## The mission after `mission_id` in the order, "" after the last (the campaign is complete).
+static func next_after(mission_id: String) -> String:
+	var all := order()
+	var i := all.find(mission_id)
+	return String(all[i + 1]) if i >= 0 and i + 1 < all.size() else ""
+
+
+## What the end screen's first button does: {"play": mission id ("" for none), "key": its label key
+## ("" for none), "head": the heading key}. Lost: try this one again. Won: the next mission, or, after
+## the last, nothing to play (the campaign is complete; the second button goes back to the menu).
+static func end_plan(mission_id: String, lost: bool) -> Dictionary:
+	if lost:
+		return {"play": mission_id, "key": "story.retry", "head": "story.failed_overrun"}
+	var next := next_after(mission_id)
+	if next.is_empty():
+		return {"play": "", "key": "", "head": "story.campaign_complete"}
+	return {"play": next, "key": "story.next", "head": "story.won"}
+
+
 static func load_mission(mission_id: String) -> StoryMission:
 	var f := FileAccess.open(DATA % mission_id, FileAccess.READ)
 	if f == null:
@@ -152,10 +171,11 @@ func radius() -> float:
 
 
 ## Briefing read: play starts at the first step.
-func begin() -> void:
+## `at`: the step to start from (a verified checkpoint's; 0 from the beginning).
+func begin(at := 0) -> void:
 	if state == State.BRIEFING:
 		state = State.PLAYING
-		_enter(0)
+		_enter(clampi(at, 0, maxi(steps.size() - 1, 0)))
 
 
 func fail() -> void:

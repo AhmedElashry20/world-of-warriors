@@ -15,11 +15,14 @@ var session: Node
 var _brief: PanelContainer
 var _brief_title: Label
 var _brief_text: Label
+## Start (from the beginning) and, when the character holds a checkpoint for this mission, Resume.
+var _start_btn: Button
+var _resume_btn: Button
 var _objective: Label
 var _lines: VBoxContainer
 var _banner: Label
 ## The end (as the console campaigns close a mission): the mission's name, the time it took, kills
-## and falls, and the way on: the next mission (or the same again after the last) or the lobby.
+## and falls, and the way on: the next mission (none after the last: the campaign is complete) or the lobby.
 ## Shown END_AFTER seconds after the banner.
 const END_AFTER := 3.0
 var _end: PanelContainer
@@ -27,7 +30,7 @@ var _end_title: Label
 var _end_stats: Label
 var _end_next: Button
 var _end_head: Label
-## What the end's first button plays: the next mission, or this one again (lost, or the last).
+## What the end's first button plays: the next mission, or this one again when lost ("" after the last).
 var _end_play := ""
 var _end_t := -1.0
 var _played := 0.0
@@ -119,8 +122,13 @@ func _ready() -> void:
 	box.add_child(brief_row)
 	var legend := UIKit.label("story.map_legend", &"Caption")
 	box.add_child(legend)
-	box.add_child(UIKit.button("story.start", func() -> void:
-		session.request_story_begin()))
+	var brow := UIKit.hbox(12)
+	_resume_btn = UIKit.button("story.resume", func() -> void: session.request_story_begin(true), &"Primary")
+	_resume_btn.visible = false
+	brow.add_child(_resume_btn)
+	_start_btn = UIKit.button("story.start", func() -> void: session.request_story_begin(false))
+	brow.add_child(_start_btn)
+	box.add_child(brow)
 	_brief.visible = false
 	add_child(_brief)
 	_end = UIKit.panel()
@@ -243,6 +251,15 @@ func _process(dt: float) -> void:
 		for b in m.briefing:
 			lines.append(tr(b))
 		_brief_text.text = "\n\n".join(lines)
+		# A checkpoint kept on the character (the server checks it when it is offered back).
+		var gs: Node = get_tree().root.get_node_or_null("GameState")
+		var ch: Variant = gs.get("character") if gs else null
+		var cp: Dictionary = (ch.story_checkpoints.get(m.id, {}) as Dictionary) if ch else {}
+		var step := int(cp.get("s", 0))
+		_resume_btn.visible = not cp.is_empty() and step >= 1 and step < m.steps.size()
+		if _resume_btn.visible:
+			_resume_btn.text = tr("story.resume") % tr(String(m.steps[step].get("objective", "")))
+		_start_btn.text = tr("story.start_over") if _resume_btn.visible else tr("story.start")
 	_objective.visible = playing
 	if playing:
 		var text := tr(String(m.step().get("objective", "")))
@@ -289,19 +306,24 @@ func _show_end(m: StoryMission) -> void:
 	var paid: int = int(session.get("last_story_xp"))
 	if paid > 0 and m.state == StoryMission.State.WON:
 		_end_stats.text += "\n" + Loc.fmt("story.xp_earned", {"xp": paid})
-	var settings: Node = get_tree().root.get_node_or_null("Settings")
-	var next := StoryMission.next_id(String(settings.story_done).split(",", false) if settings else PackedStringArray())
 	var lost := m.state == StoryMission.State.FAILED
-	_end_head.text = tr("story.failed_overrun") if lost else tr("story.won")
+	# Lost: again. Won: the next mission; after the last, the campaign is complete (nothing to play
+	# next: the menu button is the way on).
+	var plan := StoryMission.end_plan(m.id, lost)
+	_end_head.text = tr(String(plan["head"]))
 	_end_head.add_theme_color_override("font_color", Color("e07a62") if lost else SPEAKER)
-	_end_play = m.id if lost else next
-	_end_next.text = tr("story.retry") if lost else (tr("story.next") if next != m.id else tr("story.again"))
+	_end_play = String(plan["play"])
+	_end_next.visible = not _end_play.is_empty()
+	if _end_next.visible:
+		_end_next.text = tr(String(plan["key"]))
 	_end.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## Plays story mission `id` (the next one, or this one again), as the lobby would start it.
 func _play(id: String) -> void:
+	if id.is_empty():
+		return
 	var next := StoryMission.load_mission(id)
 	var mp: MultiplayerPeer = session.multiplayer.multiplayer_peer
 	if mp:

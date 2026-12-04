@@ -221,3 +221,84 @@ func test_enemies_sharpen_with_the_players_level() -> void:
 	check(StoryMission.enemy_skill(10) > StoryMission.enemy_skill(5), "a higher level, a better aim")
 	check_eq(StoryMission.enemy_skill(500), StoryMission.MAX_SKILL, "never past the cap")
 	check_eq(StoryMission.enemy_skill(-3), StoryMission.BASE_SKILL, "a bad level is the first")
+
+
+## After the last mission there is no "next": the end screen offers the menu, not the last again
+## (and a lost mission offers itself again).
+func test_end_screen_after_the_last_mission() -> void:
+	check_eq(StoryMission.next_after("m1_dirah_sunset"), "m2_cairo_dawn", "after the first: the second")
+	check_eq(StoryMission.next_after("m3_jeddah_noon"), "m4_damascus_dusk", "after the third: the fourth")
+	check_eq(StoryMission.next_after("m4_damascus_dusk"), "", "after the last: none")
+	check_eq(StoryMission.next_after("nonsense"), "", "an unknown id: none")
+	var last := StoryMission.order().back() as String
+	var won := StoryMission.end_plan(last, false)
+	check(String(won["play"]).is_empty() and String(won["key"]).is_empty(), "the last won: no mission to play next, not itself again")
+	check_eq(won["head"], "story.campaign_complete", "the last won: the heading says the campaign is complete")
+	var first := StoryMission.end_plan("m1_dirah_sunset", false)
+	check(first["play"] == "m2_cairo_dawn" and first["key"] == "story.next", "the first won: next mission is the second")
+	var lost := StoryMission.end_plan(last, true)
+	check(lost["play"] == last and lost["key"] == "story.retry", "the last lost: try again plays it")
+	var table := {}
+	var f := FileAccess.open("res://localization/strings.csv", FileAccess.READ)
+	while not f.eof_reached():
+		var row := f.get_csv_line()
+		if row.size() >= 3:
+			table[row[0]] = [row[1], row[2]]
+	for k: String in ["story.campaign_complete", "story.resume", "story.start_over"]:
+		check(table.has(k) and not String(table[k][0]).is_empty() and not String(table[k][1]).is_empty(), "%s: English and Arabic" % k)
+
+
+## Checkpoints: signed by the server for a character and a mission; any change, another
+## character, another mission or a step it did not issue is refused.
+func test_checkpoints_are_signed_and_checked() -> void:
+	var m := StoryMission.load_mission("m2_cairo_dawn")
+	var key := PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+	var cp := StoryCheckpoint.issue(key, "char-a", m, 2, {"hp": 63.4, "armor": 40.0, "armor_level": 2})
+	check(StoryCheckpoint.verify(key, "char-a", cp, m), "a checkpoint the server issued is accepted")
+	check(cp["s"] == 2 and cp["hp"] == 63 and cp["ar"] == 40 and cp["al"] == 2, "it holds the step and what was carried")
+	var again: Variant = JSON.parse_string(JSON.stringify(cp))
+	check(StoryCheckpoint.verify(key, "char-a", again, m), "and after a save as JSON (numbers come back as floats)")
+	check(not StoryCheckpoint.verify(key, "char-b", cp, m), "another character's: refused")
+	check(not StoryCheckpoint.verify(PackedByteArray([9, 9, 9, 9]), "char-a", cp, m), "another server's key: refused")
+	check(not StoryCheckpoint.verify(key, "char-a", cp, StoryMission.load_mission("m1_dirah_sunset")), "another mission: refused")
+	var skip := cp.duplicate()
+	skip["s"] = m.steps.size() - 1
+	check(not StoryCheckpoint.verify(key, "char-a", skip, m), "the step edited to the last: refused")
+	var healed := cp.duplicate()
+	healed["hp"] = 100
+	check(not StoryCheckpoint.verify(key, "char-a", healed, m), "health edited: refused")
+	var armed := cp.duplicate()
+	armed["ar"] = 500
+	check(not StoryCheckpoint.verify(key, "char-a", armed, m), "armour edited: refused")
+	var forged := {"m": m.id, "s": 3, "n": m.steps.size(), "hp": 100, "ar": 0, "al": 0, "sig": "0".repeat(64)}
+	check(not StoryCheckpoint.verify(key, "char-a", forged, m), "one made up with a wrong signature: refused")
+	check(not StoryCheckpoint.verify(key, "char-a", {}, m) and not StoryCheckpoint.verify(key, "char-a", "x", m) and not StoryCheckpoint.verify(key, "", cp, m), "empty, wrong type, no character: refused")
+	# Steps that cannot be resumed from, even signed: the first (that is just starting), and past the end.
+	check(not StoryCheckpoint.verify(key, "char-a", StoryCheckpoint.issue(key, "char-a", m, 0, {}), m), "step 0 is not a checkpoint")
+	check(not StoryCheckpoint.verify(key, "char-a", StoryCheckpoint.issue(key, "char-a", m, m.steps.size(), {}), m), "a step past the end: refused")
+	# A mission whose steps changed does not honour an old token.
+	var longer := StoryMission.load_mission("m2_cairo_dawn")
+	longer.steps.append(longer.steps.back())
+	check(not StoryCheckpoint.verify(key, "char-a", cp, longer), "the mission changed since: refused")
+	check_eq(StoryCheckpoint.carry_of(StoryCheckpoint.issue(key, "char-a", m, 1, {"hp": 4.0})), {"hp": 50.0, "armor": 0.0, "armor_level": 0}, "a resumed player has at least %d hp" % int(StoryCheckpoint.MIN_HP))
+
+
+## Kept with the character through a save and a load; what is not a checkpoint is dropped.
+func test_checkpoint_saved_with_the_character() -> void:
+	var c := BalanceConfig.new()
+	var ch := CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c), c, 0)
+	var m := StoryMission.load_mission("m1_dirah_sunset")
+	var key := PackedByteArray([7, 7, 7, 7])
+	ch.story_checkpoints[m.id] = StoryCheckpoint.issue(key, ch.id, m, 2, {"hp": 80.0})
+	var back := CharacterData.from_dict(JSON.parse_string(JSON.stringify(ch.to_dict())), c)
+	check(back.story_checkpoints.has(m.id) and StoryCheckpoint.verify(key, back.id, back.story_checkpoints[m.id], m), "the checkpoint survives a save and a load, still valid")
+	var d := ch.to_dict()
+	d["story_checkpoints"] = {m.id: {"m": m.id, "s": "two"}, "x": 5}
+	check(CharacterData.from_dict(d, c).story_checkpoints.is_empty(), "junk in a save is dropped")
+	var old := ch.to_dict()
+	old.erase("story_checkpoints")
+	check(CharacterData.from_dict(old, c).story_checkpoints.is_empty(), "a save from before has none")
+	# A mission's begin(at) starts from that step.
+	var run := StoryMission.load_mission("m1_dirah_sunset")
+	run.begin(2)
+	check(run.index == 2 and run.state == StoryMission.State.PLAYING and run.held == 0.0, "begin(2) starts at the third step")

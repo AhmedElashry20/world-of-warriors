@@ -53,6 +53,9 @@ var lineage: Array = []
 ## payment told twice (a resent message, a reconnect) is taken once.
 var txns: Array = []
 const MAX_TXNS := 200
+## Story missions in progress: mission id -> its checkpoint (StoryCheckpoint, signed by the server
+## that ran it), so a quit does not lose the progress.
+var story_checkpoints: Dictionary = {}
 
 
 static func default_appearance() -> Dictionary:
@@ -134,7 +137,7 @@ func to_dict() -> Dictionary:
 		"history": history.duplicate(true), "achievements": achievements.duplicate(),
 		"retired_day": retired_day, "retired_heirloom": retired_heirloom.duplicate(true),
 		"heirlooms": heirlooms.duplicate(true), "lineage": lineage.duplicate(true),
-		"txns": txns.duplicate(),
+		"txns": txns.duplicate(), "story_checkpoints": story_checkpoints.duplicate(true),
 	}
 
 
@@ -212,6 +215,12 @@ static func from_dict(d: Dictionary, cfg: BalanceConfig) -> CharacterData:
 			if t is String and (t as String).length() <= 80 and not ch.txns.has(t):
 				ch.txns.append(t)
 		ch.txns = ch.txns.slice(-MAX_TXNS)
+	var scp: Variant = d.get("story_checkpoints", {})
+	if scp is Dictionary:
+		for mid: Variant in scp:
+			var c := StoryCheckpoint.clean(scp[mid])
+			if mid is String and not c.is_empty() and String(mid) == String(c["m"]) and ch.story_checkpoints.size() < 16:
+				ch.story_checkpoints[mid] = c
 	return ch
 
 

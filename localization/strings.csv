@@ -843,3 +843,6 @@ story.m4.l4,"One at the corner by the well, watch your left!",واحد عند ا
 story.m4.l5,"The first carts are rolling out. Keep the gate clear.",أول العربيات بتتحرك. خلّي البوابة فاضية.
 story.m4.l6,"Last cart is through. A few more seconds.",آخر عربية عدّت. كمان ثواني.
 story.m4.l7,"All of them are out and safe. The car is past the corner, go!",كلهم خرجوا وبخير. العربية ورا الناصية، يلا!
+story.campaign_complete,Campaign complete,الحملة اكتملت
+story.resume,Resume: %s,كمّل من: %s
+story.start_over,Start over,ابدأ من الأول

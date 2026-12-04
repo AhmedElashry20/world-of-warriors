@@ -7,7 +7,10 @@ extends SceneTree
 ## the radio lines and the end. The player is moved to each place by the test (it checks the
 ## mission, not walking), and the bots hold their fire. (No class that reads the Settings autoload
 ## is named here: a test script compiles before the autoloads exist.)
-##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id>]
+## Second argument: `fail` (the loss), `resume` (Start from a checkpoint the server signed: the
+## mission begins at that step, the player moved there with what they carried), `forged` (Start
+## with a checkpoint skipping to the last step, badly signed: refused, begins at the first step).
+##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged]]
 
 const RANGE := "res://scenes/range/range.tscn"
 
@@ -35,6 +38,14 @@ func _run() -> void:
 	if gs0 != null and gs0.get("character") == null and gs0.get("config") != null:
 		var c0 = gs0.get("config")
 		gs0.set("character", CharacterData.create("Hamad", CharacterData.default_appearance(), CharacterData.default_attributes(c0), c0, 0))
+	var variant := args[1] if args.size() > 1 else ""
+	var ch_pre = gs0.get("character") if gs0 != null else null
+	if variant in ["resume", "forged"] and ch_pre != null:
+		var key := StoryCheckpoint.load_secret()
+		if variant == "resume":
+			ch_pre.story_checkpoints[_mission_id] = StoryCheckpoint.issue(key, ch_pre.id, plan, 2, {"hp": 70.0, "armor": 30.0, "armor_level": 1})
+		else:
+			ch_pre.story_checkpoints[_mission_id] = {"m": _mission_id, "s": plan.steps.size() - 1, "n": plan.steps.size(), "hp": 100, "ar": 0, "al": 0, "sig": "ab".repeat(32)}
 	var port := 20000 + randi() % 20000
 	var server := _make_side("Server", "server", port)
 	await _frames(5)
@@ -54,6 +65,11 @@ func _run() -> void:
 	check(walk > 90.0 and walk < 180.0, "the start is a %.0f m walk from the gate" % walk)
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	check(me.global_position.distance_to(d.place("start")) < 3.0, "the player starts there")
+	# Resuming, or a forged checkpoint offered: its own run (checks, then the end).
+	if variant in ["resume", "forged"]:
+		await _run_checkpoint(variant, server, client, d, m, me, ch_pre)
+		_finish()
+		return
 	# Start, from the client.
 	client.request_story_begin()
 	var began := await _wait_until(func() -> bool: return m.state == StoryMission.State.PLAYING and client.story_view.state == StoryMission.State.PLAYING, 3.0)
@@ -71,6 +87,11 @@ func _run() -> void:
 		me.global_position = d.place("landmark_approach")
 		return m.index == 1, 3.0)
 	check(reached, "at the gate's approach: on to clearing the square")
+	# A step done: the server issued a checkpoint, the client keeps it with the character.
+	var chk = gs0.get("character") if gs0 != null else null
+	if chk != null:
+		var got := await _wait_until(func() -> bool: return chk.story_checkpoints.has(_mission_id), 2.0)
+		check(got and StoryCheckpoint.verify(d.secret, chk.id, chk.story_checkpoints[_mission_id], m) and int(chk.story_checkpoints[_mission_id]["s"]) == 1, "step 1 reached: the server's signed checkpoint for it is kept on the character")
 	var sent: Array = d.enemies.duplicate()
 	var count: int = int(m.steps[1]["count"])
 	var bots_ok: bool = sent.size() == count
@@ -176,6 +197,8 @@ func _run() -> void:
 		client._rpc_story_xp(m.xp, txn)
 		check(is_equal_approx(ch.xp + ch.level * 1000.0, xp_now), "the same message again pays nothing")
 		check(d._paid, "the server sent it once")
+		var dropped := await _wait_until(func() -> bool: return not ch.story_checkpoints.has(_mission_id), 2.0)
+		check(dropped, "the win drops the mission's checkpoint (nothing left to resume)")
 	else:
 		print("  (no character in this run: the pay is covered by the unit test)")
 	# (Each step's first line; the later ones are timed, and a step ended quickly cuts them.)
@@ -194,6 +217,36 @@ func _run() -> void:
 			k += 1
 	check(k == firsts.size(), "each step's first radio line heard, in order (%s)" % [says])
 	_finish()
+
+
+## Start offered with the checkpoint the character holds; what the server does with it.
+func _run_checkpoint(variant: String, server: Node, client: Node, d, m: StoryMission, me: Node, ch) -> void:
+	check(ch != null and ch.story_checkpoints.has(_mission_id), "the character holds a checkpoint for %s" % _mission_id)
+	client.request_story_begin(true)
+	var began := await _wait_until(func() -> bool: return m.state == StoryMission.State.PLAYING and client.story_view.state == StoryMission.State.PLAYING, 3.0)
+	check(began, "Start with the checkpoint begins the mission")
+	if variant == "forged":
+		check(m.index == 0 and d.started_at == 0, "a forged checkpoint (the last step, badly signed) is refused: the mission begins at the first step")
+		check(client.story_view.index == 0, "the client sees the first step")
+		check(me.global_position.distance_to(d.place("start")) < 3.0, "the player is at the start")
+		var dropped := await _wait_until(func() -> bool: return not ch.story_checkpoints.has(_mission_id), 2.0)
+		check(dropped, "the server tells the client to drop it")
+		return
+	check(m.index == 2 and d.started_at == 2, "resumed: the mission begins at step 2 (%d)" % m.index)
+	var seen := await _wait_until(func() -> bool: return client.story_view.index == 2, 2.0)
+	check(seen, "the client sees step 2")
+	check(me.global_position.distance_to(d.place(String(m.steps[1]["at"]))) < 3.0, "the player is put where step 1 led to")
+	check(is_equal_approx(me.hp, 70.0) and is_equal_approx(me.armor, 30.0), "with what they carried in: %.0f hp, %.0f armour" % [me.hp, me.armor])
+	check(d.friends.size() == 2 and d.enemies.is_empty(), "the allies are there; the cleared square has no enemies back")
+	check(ch.story_checkpoints.has(_mission_id), "the checkpoint stays until the mission is won")
+	# On from there: the next step done issues the next checkpoint.
+	m.held = float(m.step()["seconds"]) - 0.3
+	var on := await _wait_until(func() -> bool:
+		me.global_position = d.place(String(m.step()["at"]))
+		return m.index == 3, 3.0)
+	check(on, "step 2 done: on to step 3")
+	var next := await _wait_until(func() -> bool: return int(ch.story_checkpoints[_mission_id]["s"]) == 3 if ch.story_checkpoints.has(_mission_id) else false, 2.0)
+	check(next and StoryCheckpoint.verify(d.secret, ch.id, ch.story_checkpoints[_mission_id], m), "and its checkpoint replaces the old one, signed")
 
 
 func _make_side(side_name: String, mode: String, port: int) -> Node:

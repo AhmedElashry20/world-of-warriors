@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 24
+const PROTOCOL := 25
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -5302,23 +5302,50 @@ func _rpc_story_line(who: String, say: String) -> void:
 	story_line.emit(who, say)
 
 
-## The briefing's Start (a client asks; the server begins the mission).
-func request_story_begin() -> void:
+## The briefing's Start (a client asks; the server begins the mission). `resume`: from the
+## checkpoint the character holds for this mission, if any (the server checks it is its own).
+func request_story_begin(resume := false) -> void:
 	var ch: CharacterData = GameState.character
 	var level := ch.level if ch else 1
+	var char_id := ch.id if ch else ""
+	var mid := story.mission.id if story and story.mission else (story_view.id if story_view else "")
+	var cp: Dictionary = (ch.story_checkpoints.get(mid, {}) as Dictionary) if resume and ch else {}
 	if story:
-		story.begin(level)
+		story.begin(level, char_id, cp)
 	else:
-		_rpc_story_begin.rpc_id(1, level)
+		_rpc_story_begin.rpc_id(1, level, char_id, cp)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_story_begin(level := 1) -> void:
+func _rpc_story_begin(level := 1, char_id := "", cp := {}) -> void:
 	# (On the server only: with the server passing calls on, a client could send this to another.)
 	if not multiplayer.is_server() or not _call_allowed(multiplayer.get_remote_sender_id()):
 		return
 	if story and multiplayer.get_remote_sender_id() in players:
-		story.begin(level if typeof(level) == TYPE_INT else 1)
+		story.begin(level if typeof(level) == TYPE_INT else 1, char_id if typeof(char_id) == TYPE_STRING else "", cp if typeof(cp) == TYPE_DICTIONARY else {})
+
+
+## A checkpoint the server issued for this player (or {}: drop it): kept on the character and
+## saved, so a quit does not lose the progress.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_story_checkpoint(mission_id: String, cp: Dictionary) -> void:
+	if mission_id.length() <= 64:
+		_take_story_checkpoint(mission_id, cp)
+
+
+func _take_story_checkpoint(mission_id: String, cp: Dictionary) -> void:
+	var ch: CharacterData = GameState.character
+	if ch == null:
+		return
+	if cp.is_empty():
+		ch.story_checkpoints.erase(mission_id)
+	else:
+		var c := StoryCheckpoint.clean(cp)
+		if c.is_empty() or String(c["m"]) != mission_id:
+			return
+		ch.story_checkpoints[mission_id] = c
+	if GameState.saves != null and GameState.saves.is_valid_slot(GameState.active_slot):
+		GameState.save_game()
 
 
 ## The story mission to play: `story_id` if set (tests), --wow-story=<id>, else the next one the
