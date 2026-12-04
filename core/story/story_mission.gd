@@ -231,7 +231,7 @@ func _step_problems_ext(i: int, s: Dictionary, out: PackedStringArray) -> void:
 	var guards := int(s.get("guards", 0))
 	if bool(unseen):
 		if not kind in UNSEEN_KINDS:
-			out.append("step %d: unseen is for %s steps only" % [i, ", ".join(UNSEEN_KINDS)])
+			out.append("step %d: unseen is for %s steps only" % [i, ", ".join(PackedStringArray(UNSEEN_KINDS))])
 		if guards < 1:
 			out.append("step %d: unseen needs guards (sentries) of 1 or more" % i)
 	# Sentries of a reach or a charge are posted round it, so they need a ring to stand in; a search's
@@ -450,7 +450,7 @@ func limit_left() -> float:
 ## The text of a loss in the step in play: its own `lost` key, else `fallback`.
 func lost_text(fallback: String) -> String:
 	var own: Variant = step().get("lost", "")
-	return own if own is String and not (own as String).is_empty() and (own as String).length() <= 80 else fallback
+	return String(own) if own is String and not (own as String).is_empty() and (own as String).length() <= 80 else fallback
 
 
 ## Seconds left to hold (a "hold" or "plant" step), else 0.

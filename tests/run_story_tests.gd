@@ -270,7 +270,7 @@ func _check_sentries(si: int, st: Dictionary, server: Node, client: Node, d, m: 
 		held_ok = held_ok and way.size() == 1 and way[0].distance_to(d._posts[id]) < 0.01 and not server._bots[id].hurry
 	check(bots_ok, "%s: %d sentries (bots, the other team), each with a post (%d)" % [tag, want, ids.size()])
 	check(ring_ok, "%s: posted in the ring %.0f-%.0f m round the place" % [tag, near, far])
-	check(apart >= StoryDirector.POST_APART - 1.0, "%s: no post within %.0f m of where the player began it (%.0f m)" % [tag, StoryDirector.POST_APART, apart])
+	check(apart >= d.POST_APART - 1.0, "%s: no post within %.0f m of where the player began it (%.0f m)" % [tag, d.POST_APART, apart])
 	check(held_ok, "%s: they stand at their posts, and steer keeps them there" % tag)
 	check(d.is_stealth() and client.story_view.unseen(), "%s: the server and the client know it is a stealth step" % tag)
 	# Who sees whom (with the sentries' blindness off for this one synchronous look).
@@ -311,7 +311,8 @@ func _play_spotted(si: int, st: Dictionary, server: Node, client: Node, d, m: St
 	check(lost, "%s: a sentry sees the player before it: the mission is lost, on both sides" % tag)
 	var want := String(st.get("lost", "story.lost_spotted"))
 	check(m.fail_key == want and client.story_view.fail_key == want, "%s: the reason is the step's own (%s)" % [tag, m.fail_key])
-	check(brain.state == BotBrain.State.COMBAT or brain.state == BotBrain.State.INVESTIGATE, "%s: by the sentry's own senses (its state %d)" % [tag, brain.state])
+	# (BotBrain.State: INVESTIGATE 1, COMBAT 2; the class is not named here, a suite script loads before the autoloads.)
+	check(int(brain.state) == 1 or int(brain.state) == 2, "%s: by the sentry's own senses (its state %d)" % [tag, int(brain.state)])
 	var gs1: Node = root.get_node_or_null("GameState")
 	var ch1 = gs1.get("character") if gs1 else null
 	check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id, _level)), "%s: a failed mission pays nothing" % tag)
