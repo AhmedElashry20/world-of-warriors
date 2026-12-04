@@ -53,7 +53,7 @@ Status: Done, Partial, Missing, Blocked (by this machine's GPU or a missing acco
 | World | Cairo popular quarter, Atlas/Sahara, Maghreb coast, port, Gulf city | Missing | |
 | Audio | Positional 3D sound, footsteps by surface, near-miss cracks | Done | `range_fx.gd`, `range.gd` `_footsteps` |
 | Audio | Real recorded weapon sounds | Done | The Free Firearm Sound Library and Kenney (CC0), stage 4 branch |
-| Audio | Buses, reverb zones, occlusion, ambience | Missing | |
+| Audio | Buses, reverb zones, occlusion, ambience | Done (2026-12-04, not listened to) | `core/audio_setup.gd`, `core/audio_mix.gd`, `data/audio/mix.json`; birds, insects, sea still missing |
 | Modes | Team deathmatch | Done | `core/match/tdm_match.gd`, `--wow-match=tdm` (stage 7 branch) |
 | Modes | Battle royale (zone, loot, inventory), vehicles | Missing | |
 | UI | Arabic RTL, Arabic font, localisation CSV | Done | `localization/`, `assets/fonts/` |
