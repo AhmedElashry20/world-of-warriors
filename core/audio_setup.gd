@@ -8,6 +8,7 @@ extends RefCounted
 ##   UI        hit markers and menu sounds, untouched by the room
 ##   Music     the lobby's, the loading screen's and the plane's music (GameState.play_music)
 ##   Voice     the other players' voices (voice chat: Voice), untouched by the room
+##   Weapons   gunfire and blasts: a compressor, then into SFX (room, dust and water as the rest)
 ##   Muffled   a world sound heard through a wall (RangeFx.occluded): a low-pass, then into SFX
 ##   Mic       the microphone, read by VoiceMic through a capture effect; muted (one does not hear
 ##             oneself)
@@ -21,6 +22,9 @@ const UI := "UI"
 const MUSIC := "Music"
 const VOICE := "Voice"
 const MUFFLED := "Muffled"
+## Gunfire and blasts: glued by a compressor so a burst does not bury the steps, into SFX (its room, dust and
+## water as the rest).
+const WEAPONS := "Weapons"
 const MIC := "Mic"
 const RADIO := "Radio"
 ## The radio's band (Hz): a handset's speaker passes about 300 to 3400.
@@ -98,6 +102,19 @@ static func ensure() -> void:
 	wall.cutoff_hz = MUFFLED_CUTOFF
 	wall.resonance = 0.4
 	AudioServer.add_bus_effect(m, wall)
+	# Gunfire and blasts: their own level and a compressor, then SFX's room as everything else's.
+	AudioServer.add_bus()
+	var w := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(w, WEAPONS)
+	AudioServer.set_bus_send(w, SFX)
+	AudioServer.set_bus_volume_db(w, AudioMix.num("weapons", "bus_db", 0.0))
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = AudioMix.num("weapons", "threshold_db", -14.0)
+	comp.ratio = AudioMix.num("weapons", "ratio", 3.0)
+	comp.attack_us = AudioMix.num("weapons", "attack_us", 400.0)
+	comp.release_ms = AudioMix.num("weapons", "release_ms", 180.0)
+	comp.gain = AudioMix.num("weapons", "gain_db", 2.0)
+	AudioServer.add_bus_effect(w, comp)
 	# The microphone: captured for voice chat, never played back.
 	AudioServer.add_bus()
 	var mic := AudioServer.bus_count - 1
@@ -182,3 +199,16 @@ static func set_blast_duck(amount: float) -> void:
 	duck = clampf(amount, 0.0, 1.0)
 	AudioServer.set_bus_effect_enabled(sfx, SFX_DUCK, duck > 0.001)
 	(AudioServer.get_bus_effect(sfx, SFX_DUCK) as AudioEffectAmplify).volume_db = AudioMix.num("blast", "duck_db", -14.0) * duck
+
+
+## The bus a world sound plays on: through a wall it is Muffled (whatever it is), else Weapons for
+## gunfire and blasts (their names begin with a weapon kind: "rifle_close", "explosion_far"),
+## else SFX.
+static func bus_for(sound: String, occluded: bool) -> String:
+	if occluded:
+		return MUFFLED
+	var prefixes: Variant = (AudioMix.data().get("weapons", {}) as Dictionary).get("prefixes", [])
+	for prefix: String in prefixes:
+		if sound.begins_with(prefix + "_"):
+			return WEAPONS
+	return SFX

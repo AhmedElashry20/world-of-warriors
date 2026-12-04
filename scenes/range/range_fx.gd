@@ -249,7 +249,7 @@ func _ready() -> void:
 	# The echo's own voice: a burst's echoes follow one another on it as one rolling tail, and
 	# never take the shots' own voices.
 	_echo_voice = AudioStreamPlayer.new()
-	_echo_voice.bus = AudioSetup.SFX
+	_echo_voice.bus = AudioSetup.WEAPONS
 	add_child(_echo_voice)
 
 
@@ -1051,7 +1051,7 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 	played[kind] = played.get(kind, 0) + 1
 	v.stream = s
 	v.global_position = at
-	_through_walls(v, at)
+	_through_walls(v, at, sound)
 	v.volume_db = volume_db
 	v.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	v.play()
@@ -1060,9 +1060,9 @@ func play_3d(sound: String, at: Vector3, volume_db: float = 0.0, pitch_jitter: f
 ## Heard through a wall (the owner wants PUBG's and Call of Duty's sound: a shot or a step behind a
 ## wall comes muffled, so one knows it is behind the wall and not in the open): `v` goes through
 ## the Muffled bus when something solid stands between the listener and `at`, else straight to SFX.
-func _through_walls(v: AudioStreamPlayer3D, at: Vector3) -> void:
+func _through_walls(v: AudioStreamPlayer3D, at: Vector3, sound := "") -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	v.bus = AudioSetup.MUFFLED if cam and occluded(get_world_3d().direct_space_state, cam.global_position, at) else AudioSetup.SFX
+	v.bus = AudioSetup.bus_for(sound, cam != null and occluded(get_world_3d().direct_space_state, cam.global_position, at))
 	if v.bus == AudioSetup.MUFFLED:
 		played["muffled"] = played.get("muffled", 0) + 1
 

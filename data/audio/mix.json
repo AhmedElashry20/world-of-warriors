@@ -1,22 +1,76 @@
 {
   "_note": "Presentation-only sound tuning (AudioMix). Nothing here changes a server rule.",
-  "enclosure": {"open": 0.0, "alley": 0.2, "covered": 0.35, "inside": 1.0},
-  "wind": {
-    "db_calm": -24.0, "db_gale": -4.0, "pitch_calm": 0.92, "pitch_gale": 1.1,
-    "indoor_db": -12.0, "speed_calm": 3.0, "speed_gale": 17.0
+  "enclosure": {
+    "open": 0.0,
+    "alley": 0.2,
+    "covered": 0.35,
+    "inside": 1.0
   },
-  "night": {"crowd_db": -16.0, "traffic_db": -12.0, "wind_db": 0.0},
+  "wind": {
+    "db_calm": -24.0,
+    "db_gale": -4.0,
+    "pitch_calm": 0.92,
+    "pitch_gale": 1.1,
+    "indoor_db": -12.0,
+    "speed_calm": 3.0,
+    "speed_gale": 17.0
+  },
+  "night": {
+    "crowd_db": -16.0,
+    "traffic_db": -12.0,
+    "wind_db": 0.0
+  },
   "underwater": {
-    "cutoff_hz": 650.0, "sfx_db": -5.0, "ambience_db": -9.0, "ease_per_sec": 4.0,
-    "swimming_share": 0.8, "drowning_share": 1.0
+    "cutoff_hz": 650.0,
+    "sfx_db": -5.0,
+    "ambience_db": -9.0,
+    "ease_per_sec": 4.0,
+    "swimming_share": 0.8,
+    "drowning_share": 1.0
   },
   "swim": {
-    "stroke_every": 1.1, "stroke_every_tread": 2.3, "min_speed": 0.3, "bubbles_every": 1.7,
-    "splash_db": 0.0, "stroke_db": -7.0, "bubbles_db": -9.0, "hear_distance": 28.0
+    "stroke_every": 1.1,
+    "stroke_every_tread": 2.3,
+    "min_speed": 0.3,
+    "bubbles_every": 1.7,
+    "splash_db": 0.0,
+    "stroke_db": -7.0,
+    "bubbles_db": -9.0,
+    "hear_distance": 28.0
   },
   "heartbeat": {
-    "hp_start": 40.0, "hp_full": 10.0, "period_slow": 1.15, "period_fast": 0.52,
-    "db_quiet": -20.0, "db_loud": -7.0
+    "hp_start": 40.0,
+    "hp_full": 10.0,
+    "period_slow": 1.15,
+    "period_fast": 0.52,
+    "db_quiet": -20.0,
+    "db_loud": -7.0
   },
-  "blast": {"ring_radius": 14.0, "ring_db_near": -1.0, "ring_db_far": -20.0, "duck_db": -14.0, "duck_seconds": 2.5}
+  "blast": {
+    "ring_radius": 14.0,
+    "ring_db_near": -1.0,
+    "ring_db_far": -20.0,
+    "duck_db": -14.0,
+    "duck_seconds": 2.5
+  },
+  "weapons": {
+    "bus_db": 0.0,
+    "threshold_db": -14.0,
+    "ratio": 3.0,
+    "attack_us": 400.0,
+    "release_ms": 180.0,
+    "gain_db": 2.0,
+    "prefixes": [
+      "rifle",
+      "pistol",
+      "shotgun",
+      "smg",
+      "sniper",
+      "dmr",
+      "explosion",
+      "muzzle",
+      "mortar",
+      "grenade"
+    ]
+  }
 }

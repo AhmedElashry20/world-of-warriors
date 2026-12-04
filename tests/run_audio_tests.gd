@@ -124,7 +124,7 @@ func _swim_in_a_session() -> void:
 	check(drown and me.drowning(), "no breath left: drowning, bubbles (%d)" % int(played.get("bubbles", 0)))
 	_wet = false
 	var out := await _wait(func() -> bool: return int(played.get("splash_out", 0)) >= 1, 8.0)
-	await _wait(func() -> bool: return AudioSetup.underwater < 0.01, 5.0)
+	await _wait(func() -> bool: return AudioSetup.underwater == 0.0, 5.0)
 	check(out and AudioSetup.underwater < 0.01 and not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_WATER_LOW),
 		"out of the water: a splash (%d), the muffle off (%.2f)" % [int(played.get("splash_out", 0)), AudioSetup.underwater])
 	# A wounded player has a heartbeat; a blast beside the body rings and ducks the world.
@@ -142,6 +142,15 @@ func _swim_in_a_session() -> void:
 	var far_before := int(played.get("flash_ring", 0))
 	client._explode_fx(-1, me.global_position + Vector3(40, 0, 0))
 	check(int(played.get("flash_ring", 0)) == far_before, "a blast 40 m off does not ring")
+	# A shot in the open plays on the Weapons bus, a step on SFX.
+	var fx: Node = client._fx
+	var ear: Vector3 = client.get_viewport().get_camera_3d().global_position
+	fx.play_3d("rifle_close", ear + Vector3(0.3, 0, 0))
+	var last: AudioStreamPlayer3D = fx._voices3d[(fx._voice3d_i - 1 + fx._voices3d.size()) % fx._voices3d.size()]
+	check(last.bus == AudioSetup.WEAPONS, "a shot beside the ear plays on %s" % last.bus)
+	fx.play_3d("impact_sand_1", ear + Vector3(0.3, 0, 0))
+	last = fx._voices3d[(fx._voice3d_i - 1 + fx._voices3d.size()) % fx._voices3d.size()]
+	check(last.bus == AudioSetup.SFX, "an impact beside the ear plays on %s" % last.bus)
 	print("sounds played: ", played)
 
 

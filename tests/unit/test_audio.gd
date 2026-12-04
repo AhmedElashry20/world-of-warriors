@@ -51,7 +51,7 @@ func test_audio_buses() -> void:
 	AudioSetup.set_enclosure(0.0)
 	check(rv.wet == 0.0 and lp.cutoff_hz > 15000.0, "outside: dry, full range")
 	AudioSetup.ensure()
-	check(AudioServer.bus_count == 9 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0 and AudioServer.get_bus_index(AudioSetup.VOICE) > 0,
+	check(AudioServer.bus_count == 10 and AudioServer.get_bus_index(AudioSetup.MUSIC) > 0 and AudioServer.get_bus_index(AudioSetup.VOICE) > 0,
 		"ensure() twice adds nothing (%d buses, Music and Voice among them)" % AudioServer.bus_count)
 	var radio := AudioServer.get_bus_index(AudioSetup.RADIO)
 	check(radio > 0 and AudioServer.get_bus_send(radio) == AudioSetup.VOICE and AudioServer.get_bus_effect(radio, 0) is AudioEffectHighPassFilter
@@ -272,3 +272,22 @@ func test_heartbeat_and_blast_ring() -> void:
 	check(AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_DUCK) and amp.volume_db < -10.0, "after a blast the world is ducked (%.1f dB)" % amp.volume_db)
 	AudioSetup.set_blast_duck(0.0)
 	check(not AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_DUCK), "and back to normal")
+
+
+## Gunfire and blasts have a bus of their own (a compressor, into SFX), through a wall they are muffled
+## like anything else, and steps and the rest stay on SFX.
+func test_weapons_bus() -> void:
+	AudioSetup.ensure()
+	var w := AudioServer.get_bus_index(AudioSetup.WEAPONS)
+	check(w > 0 and AudioServer.get_bus_send(w) == AudioSetup.SFX and AudioServer.get_bus_effect(w, 0) is AudioEffectCompressor, "a Weapons bus: a compressor, into SFX")
+	var sounds := RangeFx.load_sounds()
+	for kind in ["rifle", "pistol", "shotgun", "smg", "sniper", "dmr"]:
+		for d in [0.0, 200.0]:
+			var name := RangeFx.gunshot_sound(kind, d)
+			check_eq(AudioSetup.bus_for(name, false), AudioSetup.WEAPONS, "%s is gunfire" % name)
+	check_eq(AudioSetup.bus_for("explosion_close", false), AudioSetup.WEAPONS, "a blast is on Weapons")
+	check_eq(AudioSetup.bus_for("rifle_close", true), AudioSetup.MUFFLED, "gunfire behind a wall is muffled")
+	check_eq(AudioSetup.bus_for("footstep_gravel_1", false), AudioSetup.SFX, "a step is on SFX")
+	check_eq(AudioSetup.bus_for("impact_sand_1", false), AudioSetup.SFX, "an impact is on SFX")
+	check_eq(AudioSetup.bus_for("breath_heavy_1", false), AudioSetup.SFX, "breath is on SFX")
+	check(sounds.has("explosion_close"), "(and the blast exists)")

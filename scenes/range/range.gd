@@ -6367,7 +6367,7 @@ func _swim_sounds(dt: float) -> void:
 		var speed := Vector2(p.velocity.x, p.velocity.z).length()
 		var due := tracker.update(wet, local and p.drowning(), speed, dt)
 		if local:
-			if absf(AudioSetup.underwater - tracker.underwater) > 0.005:
+			if absf(AudioSetup.underwater - tracker.underwater) > 0.005 or (tracker.underwater == 0.0 and AudioSetup.underwater != 0.0):
 				AudioSetup.set_underwater(tracker.underwater)
 		elif not wet and not tracker.was_swimming and due.is_empty():
 			_swimmers.erase(id)
