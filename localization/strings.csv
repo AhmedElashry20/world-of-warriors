@@ -875,7 +875,7 @@ story.m5.l7,"Keep your head down. I'm reading, you shoot.",وطّي راسك. أ
 story.m5.l8,"Yasser has the seals. All four are stamped the same: a consortium. The car is round the corner, go!",ياسر معاه الأختام. الأربعة بنفس الختم: كونسورتيوم. العربية ورا الناصية، يلا!
 story.m6.title,Morning over the Harbour,صباح على الميناء
 story.m6.brief1,"Tripoli, the old city by the sea. The seals name one Consortium and one cargo: crates leaving the old harbour this morning.",طرابلس، المدينة القديمة على البحر. الأختام بتدل على كونسورتيوم واحد وشحنة واحدة: صناديق خارجة من الميناء القديم الصبح.
-story.m6.brief2,"The crates are stacked in the yards round the old stronghold. Hana must photograph their tags and plant a tracking beacon, so we can follow the ship.",الصناديق متكدسة في الساحات حوالين القلعة القديمة. هنا لازم تصوّر بياناتها وتركّب جهاز تتبّع، علشان نمشي ورا المركب.
+story.m6.brief2,"The crates are stacked in the yards round the big compound by the old harbour. Hana must photograph their tags and plant a tracking beacon, so we can follow the ship.",الصناديق متكدسة في الساحات حوالين المجمّع الكبير جنب الميناء القديم. هنا لازم تصوّر بياناتها وتركّب جهاز تتبّع، علشان نمشي ورا المركب.
 story.m6.brief3,"Find the crates, set the beacon quietly, then hold while it syncs. After that, out.",لاقي الصناديق، ركّب الجهاز بهدوء، واثبت لحد ما يتزامن. وبعدها اطلع.
 story.m6.obj1,Reach the old harbour yards,وصّل لساحات الميناء القديم
 story.m6.obj2,Find the three marked crates,لاقي الصناديق التلاتة المعلّمة

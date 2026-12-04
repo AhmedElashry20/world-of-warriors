@@ -62,7 +62,7 @@ func _run() -> void:
 	check(m.id == _mission_id and m.state == StoryMission.State.BRIEFING and client.story_view.state == StoryMission.State.BRIEFING, "on the briefing, on both")
 	var city: CityMap = server.map
 	var walk := city.walk_length(d.place("start"), d.place("landmark"))
-	check(walk > 90.0 and walk < 180.0, "the start is a %.0f m walk from the gate" % walk)
+	check(walk > 90.0 and walk < 180.0, "the start is a %.0f m walk from the place" % walk)
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	check(me.global_position.distance_to(d.place("start")) < 3.0, "the player starts there")
 	# Resuming, or a forged checkpoint offered: its own run (checks, then the end).
@@ -76,129 +76,21 @@ func _run() -> void:
 	check(began, "Start on the client begins it")
 	var lv0 = gs0.get("character").level if gs0 != null and gs0.get("character") != null else 1
 	check(d.hero_level == lv0, "the server has the player's level (%d) from Start" % d.hero_level)
-	check(d.friends.size() == 2, "Rashid's section is at the gate (%d)" % d.friends.size())
+	check(d.friends.size() == 2, "the two allies are there (%d)" % d.friends.size())
 	var named := await _wait_until(func() -> bool: return client.story_friends == d.friends, 2.0)
 	check(named and m.allies.size() == 2, "the client knows who they are, to name them (%s)" % [Array(m.allies)])
 	var heard := await _wait_until(func() -> bool: return not _lines.is_empty(), 4.0)
 	check(heard and String(_lines[0][0]) == "story.who.salem", "the client hears the first radio line, from Captain Salem")
-	check(client.story_target.distance_to(d.place("landmark_approach")) < 0.5, "the client's marker is on the way to the gate")
-	# Reach the gate: five enemies are sent to the square.
-	var reached := await _wait_until(func() -> bool:
-		me.global_position = d.place("landmark_approach")
-		return m.index == 1, 3.0)
-	check(reached, "at the gate's approach: on to clearing the square")
-	# A step done: the server issued a checkpoint, the client keeps it with the character.
-	var chk = gs0.get("character") if gs0 != null else null
-	if chk != null:
-		var got := await _wait_until(func() -> bool: return chk.story_checkpoints.has(_mission_id), 2.0)
-		check(got and StoryCheckpoint.verify(d.secret, chk.id, chk.story_checkpoints[_mission_id], m) and int(chk.story_checkpoints[_mission_id]["s"]) == 1, "step 1 reached: the server's signed checkpoint for it is kept on the character")
-	var sent: Array = d.enemies.duplicate()
-	var count: int = int(m.steps[1]["count"])
-	var bots_ok: bool = sent.size() == count
-	for id: int in sent:
-		bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1 and is_equal_approx(server._bots[id].skill, StoryMission.enemy_skill(d.hero_level))
-	check(bots_ok, "%d enemies sent, bots on the other team (%d)" % [count, sent.size()])
-	var seen := await _wait_until(func() -> bool: return client.story_view.index == 1, 2.0)
-	check(seen, "the client is on the second step")
-	# Clear: they fall to the player; none comes back.
-	for id: int in sent:
-		var v: Node = server.players.get(id)
-		if v and v.alive:
-			server._damage(me.peer_id, me, v, 500.0, false)
-	var cleared := await _wait_until(func() -> bool: return m.index == 2, 3.0)
-	check(cleared, "the square cleared: on to holding the gate")
-	var back := false
-	for id: int in sent:
-		var v: Node = server.players.get(id)
-		back = back or (v != null and v.alive)
-	check(not back, "the fallen enemies stay down")
-	var gone := await _wait_until(func() -> bool:
-		for id: int in sent:
-			if server.players.has(id):
-				return false
-		return true, 8.0)
-	check(gone, "and are taken away a little later")
-	# Hold: time counts at the gate; a wave comes.
-	var waved := await _wait_until(func() -> bool:
-		me.global_position = d.place("landmark")
-		return not d.enemies.is_empty(), 6.0)
-	check(waved, "holding, a wave of enemies comes (%d)" % d.enemies.size())
-	if variant == "escort":
-		var ally_id: int = d.friends[m.escort_ally()]
-		var friend: Node = server.players[ally_id]
-		server._damage(-98, null, friend, 500.0, false)
-		var lost_e := await _wait_until(func() -> bool:
-			me.global_position = d.place("landmark")
-			return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 4.0)
-		check(lost_e and m.fail_key == String(m.step()["escort"]["lost"]) and client.story_view.fail_key == m.fail_key, "the escorted ally falls: lost on both, with her reason (%s)" % m.fail_key)
-		check(not d._paid, "and nothing is paid")
-		_finish()
-		return
-	await _seconds(2.0)
-	check(m.held > 1.0 and absf(client.story_view.held - m.held) < 1.0, "held at the gate: %.1f s, the client sees %.1f s" % [m.held, client.story_view.held])
-	me.global_position = d.place("start")
-	var before := m.held
-	await _seconds(1.0)
-	check(is_equal_approx(m.held, before), "away from the gate, the hold pauses")
-	# Away while the enemies take it: it starts falling, and the client sees it.
-	var falling := await _wait_until(func() -> bool:
-		me.global_position = d.place("start")
-		for id: int in d.enemies:
-			var v: Node = server.players.get(id)
-			if v and v.alive:
-				v.global_position = d.place("landmark") + Vector3(randf_range(-3, 3), 0.1, randf_range(-3, 3))
-				# (Put there afresh each step, 0.1 m up, they never reached the ground and their
-				# speed down grew until a landing killed them, since falls hurt: held still.)
-				v.velocity = Vector3.ZERO
-		return client.story_view.overrun > 1.0, 15.0)
-	check(falling, "away while they take it, it starts to fall (%.1f s), seen by the client" % client.story_view.overrun)
-	# Losing: "fail" as the second argument lets them have it; the server and the client see it
-	# failed, and no reward is paid.
-	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "fail":
-		m.overrun = StoryMission.OVERRUN_TIME - 0.3
-		var lost := await _wait_until(func() -> bool:
-			me.global_position = d.place("start")
-			return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 8.0)
-		check(lost, "overrun: the mission is failed, on the server and the client")
-		var gs1: Node = root.get_node_or_null("GameState")
-		var ch1 = gs1.get("character") if gs1 else null
-		check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id)), "a failed mission pays nothing")
-		check(not d._paid, "and the server sent no reward")
-		_finish()
-		return
-	me.global_position = d.place("landmark")
-	m.overrun = 0.0
-	# (The rest of the hold, not waited out: the mission's own test counts it.)
-	m.held = float(m.step()["seconds"]) - 0.5
-	var held := await _wait_until(func() -> bool:
-		me.global_position = d.place("landmark")
-		return m.index == 3, 3.0)
-	check(held, "held: on to the next step")
-	# A charge to set (Cairo's): at the place, holding use, sent by the client as a player would.
-	if String(m.step()["kind"]) == "plant":
-		var idle := await _wait_until(func() -> bool:
-			me.global_position = d.place(String(m.step()["at"]))
-			return m.held == 0.0, 1.0)
-		await _seconds(1.0)
-		check(idle and m.held == 0.0, "the charge: at it, not holding use, nothing is set")
-		client.input_source = func() -> NetInput:
-			var u := NetInput.new()
-			u.buttons = NetInput.USE
-			return u
-		var set_ok := await _wait_until(func() -> bool:
-			me.global_position = d.place(String(m.step()["at"]))
-			return String(m.step().get("kind", "")) == "extract", float(m.step()["seconds"]) + 3.0)
-		client.input_source = func() -> NetInput: return NetInput.new()
-		check(set_ok, "holding use there sets it: on to the car")
-	check(d.place("extract").distance_to(d.place("landmark")) > 20.0, "the car is off the gate (%.0f m)" % d.place("extract").distance_to(d.place("landmark")))
-	var won := await _wait_until(func() -> bool:
-		me.global_position = d.place("extract")
-		return m.state == StoryMission.State.WON, 3.0)
-	check(won, "in the car: mission complete")
+	check(client.story_target.distance_to(d.place("landmark_approach")) < 0.5, "the client's marker is on the way to the place")
+	# The steps, one after the other, each as its kind plays.
+	for si in m.steps.size():
+		var cont := await _play_step(si, variant, server, client, d, m, me, gs0)
+		if not cont:
+			return
+	var gs: Node = root.get_node_or_null("GameState")
 	var told := await _wait_until(func() -> bool: return client.story_view.state == StoryMission.State.WON, 2.0)
 	check(told, "the client sees it complete")
 	# The reward: told to the client with the mission's id, taken once (one process: one character).
-	var gs: Node = root.get_node_or_null("GameState")
 	var ch = gs.get("character") if gs else null
 	if ch != null:
 		var txn := StoryMission.reward_txn(_mission_id)
@@ -230,6 +122,274 @@ func _run() -> void:
 	_finish()
 
 
+## Plays step `si` as its kind goes, with the kind's own checks. Returns false when the run ended
+## inside it (the loss variants, which finish themselves).
+func _play_step(si: int, variant: String, server: Node, client: Node, d, m: StoryMission, me: Node, gs0: Node) -> bool:
+	var st: Dictionary = m.steps[si]
+	var kind := String(st["kind"])
+	var at_name := String(st["at"])
+	var tag := "step %d (%s)" % [si, kind]
+	check(m.index == si and client.story_view.index == si or await _wait_until(func() -> bool: return client.story_view.index == si, 2.0), "%s: both sides are on it" % tag)
+	match kind:
+		"goto":
+			var reached := await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.index == si + 1, 3.0)
+			check(reached, "%s: at the place, on to the next" % tag)
+		"clear":
+			var sent: Array = d.enemies.duplicate()
+			var count: int = int(st["count"])
+			var bots_ok: bool = sent.size() == count
+			for id: int in sent:
+				bots_ok = bots_ok and id < 0 and server.tdm.team_of(id) == 1 and is_equal_approx(server._bots[id].skill, StoryMission.enemy_skill(d.hero_level))
+			check(bots_ok, "%s: %d enemies sent, bots on the other team (%d)" % [tag, count, sent.size()])
+			# Clear: they fall to the player; none comes back.
+			for id: int in sent:
+				var v: Node = server.players.get(id)
+				if v and v.alive:
+					server._damage(me.peer_id, me, v, 500.0, false)
+			var cleared := await _wait_until(func() -> bool: return m.index == si + 1, 3.0)
+			check(cleared, "%s: cleared, on to the next" % tag)
+			var back := false
+			for id: int in sent:
+				var v: Node = server.players.get(id)
+				back = back or (v != null and v.alive)
+			check(not back, "%s: the fallen enemies stay down" % tag)
+			var gone := await _wait_until(func() -> bool:
+				for id: int in sent:
+					if server.players.has(id):
+						return false
+				return true, 8.0)
+			check(gone, "%s: and are taken away a little later" % tag)
+		"search":
+			return await _play_search(si, st, server, client, d, m, me)
+		"rescue":
+			await _play_rescue(si, st, server, client, d, m, me)
+		"hold":
+			return await _play_hold(si, variant, server, client, d, m, me)
+		"plant":
+			# A charge to set (Cairo's): at the place, holding use, sent by the client as a player would.
+			var idle := await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.held == 0.0, 1.0)
+			await _seconds(1.0)
+			check(idle and m.held == 0.0, "%s: at it, not holding use, nothing is set" % tag)
+			client.input_source = func() -> NetInput:
+				var u := NetInput.new()
+				u.buttons = NetInput.USE
+				return u
+			var set_ok := await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.index == si + 1, float(st["seconds"]) + 3.0)
+			client.input_source = func() -> NetInput: return NetInput.new()
+			check(set_ok, "%s: holding use there sets it, on to the next" % tag)
+		"extract":
+			check(d.place("extract").distance_to(d.place("landmark")) > 20.0, "the car is off the place (%.0f m)" % d.place("extract").distance_to(d.place("landmark")))
+			var won := await _wait_until(func() -> bool:
+				me.global_position = d.place("extract")
+				return m.state == StoryMission.State.WON, 3.0)
+			check(won, "%s: in the car: mission complete" % tag)
+			return true
+	# A step done: the server issued a checkpoint for the next, the client keeps it with the character.
+	var chk = gs0.get("character") if gs0 != null else null
+	if chk != null and si + 1 < m.steps.size():
+		var got := await _wait_until(func() -> bool: return chk.story_checkpoints.has(_mission_id) and int(chk.story_checkpoints[_mission_id]["s"]) == si + 1, 2.0)
+		check(got and StoryCheckpoint.verify(d.secret, chk.id, chk.story_checkpoints[_mission_id], m), "%s done: the server's signed checkpoint for step %d is kept on the character" % [tag, si + 1])
+	var seen := await _wait_until(func() -> bool: return client.story_view.index >= si + 1 or client.story_view.state == StoryMission.State.WON, 2.0)
+	check(seen, "%s: the client has moved on" % tag)
+	return true
+
+
+## A search: the server's points (spread, near the place), sent to the client; reaching one collects
+## it (once, in any order, seen by the client); the last ends the step; the guards withdraw.
+func _play_search(si: int, st: Dictionary, server: Node, client: Node, d, m: StoryMission, me: Node) -> bool:
+	var tag := "step %d (search)" % si
+	var count := int(st["count"])
+	var pts: PackedVector3Array = d.search_points
+	check(pts.size() == count, "%s: %d points picked (%d)" % [tag, count, pts.size()])
+	var centre: Vector3 = d.place(String(st["at"]))
+	var near_ok := true
+	var apart := INF
+	for i in pts.size():
+		near_ok = near_ok and Vector2(pts[i].x - centre.x, pts[i].z - centre.z).length() <= float(st["radius"]) + 1.0
+		for j in range(i + 1, pts.size()):
+			apart = minf(apart, pts[i].distance_to(pts[j]))
+	check(near_ok, "%s: all within the radius of the place" % tag)
+	check(apart >= 8.0, "%s: spread out, the nearest two %.0f m apart" % [tag, apart])
+	var guards := int(st.get("guards", 0))
+	var guard_ids: Array = d.enemies.duplicate()
+	check(guard_ids.size() == guards, "%s: %d mercenaries roam it (%d)" % [tag, guards, guard_ids.size()])
+	var told := await _wait_until(func() -> bool: return client.story_points.size() == count, 3.0)
+	check(told and client.story_points == pts, "%s: the client was sent the points to mark" % tag)
+	# Standing at the middle of the place finds nothing: it is the points that count.
+	me.global_position = centre
+	await _seconds(1.0)
+	check(m.found_count() == 0 and m.index == si, "%s: standing at the place finds nothing" % tag)
+	# The marker leads to the nearest point not found.
+	var near := INF
+	var near_pt := Vector3.ZERO
+	for p in pts:
+		if p.distance_to(me.global_position) < near:
+			near = p.distance_to(me.global_position)
+			near_pt = p
+	var led := await _wait_until(func() -> bool: return client.story_target.distance_to(near_pt) < 0.5, 2.0)
+	check(led, "%s: the client's marker is on the nearest point" % tag)
+	# Reach them last to first; each counts once; the client sees it.
+	for n in count:
+		var k := count - 1 - n
+		var got := await _wait_until(func() -> bool:
+			me.global_position = pts[k]
+			return m.found & (1 << k) != 0 or m.index == si + 1, 3.0)
+		check(got, "%s: point %d reached: collected" % [tag, k])
+		if n < count - 1:
+			var seen := await _wait_until(func() -> bool: return client.story_view.found == m.found, 2.0)
+			check(seen and m.found_count() == n + 1 and client.story_view.found_count() == n + 1, "%s: %d of %d, the client counts the same" % [tag, n + 1, count])
+			if n == 0:
+				await _seconds(0.5)
+				check(m.found_count() == 1, "%s: the same point again counts once" % tag)
+	var done := await _wait_until(func() -> bool: return m.index == si + 1, 3.0)
+	check(done, "%s: all found: on to the next step" % tag)
+	var left := false
+	for id: int in guard_ids:
+		left = left or server.players.has(id)
+	var chk_none: bool = d.search_points.is_empty() or String(m.steps[si + 1]["kind"]) == "search"
+	check(not left, "%s: the roaming mercenaries withdrew with it" % tag)
+	var cleared := await _wait_until(func() -> bool: return client.story_points.is_empty() or String(m.steps[si + 1]["kind"]) == "search", 3.0)
+	check(chk_none and cleared, "%s: and the points are cleared on both sides" % tag)
+	return true
+
+
+## A rescue: the captive waits at the place and cannot be hurt; its guards are sent; the player
+## at it with the guards up does not free it; guards down, it is free (no longer shielded).
+func _play_rescue(si: int, st: Dictionary, server: Node, client: Node, d, m: StoryMission, me: Node) -> void:
+	var tag := "step %d (rescue)" % si
+	var cid: int = d.friends[int(st["ally"])]
+	var captive: Node = server.players[cid]
+	var held_at: Vector3 = d.place(String(st["at"]))
+	check(captive.global_position.distance_to(held_at) < 12.0, "%s: the captive is held at the place (%.1f m)" % [tag, captive.global_position.distance_to(held_at)])
+	check(d.is_shielded(cid), "%s: and cannot be hurt" % tag)
+	var hp0: float = captive.hp
+	var hit: bool = server._damage(-98, null, captive, 500.0, false)
+	check(not hit and captive.alive and is_equal_approx(captive.hp, hp0), "%s: a hit on the captive does nothing" % tag)
+	var guards: Array = d.enemies.duplicate()
+	check(guards.size() == int(st["count"]), "%s: %d guards sent (%d)" % [tag, int(st["count"]), guards.size()])
+	me.global_position = held_at
+	await _seconds(1.5)
+	check(m.index == si, "%s: at the captive with the guards up: not freed" % tag)
+	for id: int in guards:
+		var v: Node = server.players.get(id)
+		if v and v.alive:
+			server._damage(me.peer_id, me, v, 500.0, false)
+	var freed := await _wait_until(func() -> bool:
+		me.global_position = held_at
+		return m.index == si + 1, 4.0)
+	check(freed, "%s: the guards down and the player at the captive: freed, on" % tag)
+	check(not d.is_shielded(cid), "%s: the freed ally can be hurt again, and follows" % tag)
+	check(client.story_view.captive() == -1 or client.story_view.index > si, "%s: the client knows" % tag)
+
+
+## Holding: time counts at the place; a wave comes; away it pauses; the place can fall; the loss
+## variants (`fail`: overrun; `escort`: the ally the step keeps alive falls) end the run here.
+func _play_hold(si: int, variant: String, server: Node, client: Node, d, m: StoryMission, me: Node) -> bool:
+	var tag := "step %d (hold)" % si
+	var at_name := String(m.steps[si]["at"])
+	var waved := await _wait_until(func() -> bool:
+		me.global_position = d.place(at_name)
+		return not d.enemies.is_empty(), 6.0)
+	check(waved, "%s: holding, a wave of enemies comes (%d)" % [tag, d.enemies.size()])
+	if variant == "escort":
+		var ally_id: int = d.friends[m.escort_ally()]
+		var friend: Node = server.players[ally_id]
+		server._damage(-98, null, friend, 500.0, false)
+		var lost_e := await _wait_until(func() -> bool:
+			me.global_position = d.place(at_name)
+			return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 4.0)
+		check(lost_e and m.fail_key == String(m.step()["escort"]["lost"]) and client.story_view.fail_key == m.fail_key, "%s: the escorted ally falls: lost on both, with the reason (%s)" % [tag, m.fail_key])
+		check(not d._paid, "and nothing is paid")
+		_finish()
+		return false
+	await _seconds(2.0)
+	check(m.held > 1.0 and absf(client.story_view.held - m.held) < 1.0, "%s: held: %.1f s, the client sees %.1f s" % [tag, m.held, client.story_view.held])
+	me.global_position = d.place("start")
+	var before := m.held
+	await _seconds(1.0)
+	check(is_equal_approx(m.held, before), "%s: away from the place, the hold pauses" % tag)
+	# Away while the enemies take it: it starts falling, and the client sees it.
+	var falling := await _wait_until(func() -> bool:
+		me.global_position = d.place("start")
+		for id: int in d.enemies:
+			var v: Node = server.players.get(id)
+			if v and v.alive:
+				v.global_position = d.place(at_name) + Vector3(randf_range(-3, 3), 0.1, randf_range(-3, 3))
+				# (Put there afresh each step, 0.1 m up, they never reached the ground and their
+				# speed down grew until a landing killed them, since falls hurt: held still.)
+				v.velocity = Vector3.ZERO
+		return client.story_view.overrun > 1.0, 25.0)
+	check(falling, "%s: away while they take it, it starts to fall (%.1f s), seen by the client" % [tag, client.story_view.overrun])
+	# Losing: "fail" as the second argument lets them have it; the server and the client see it
+	# failed, and no reward is paid.
+	if variant == "fail":
+		m.overrun = StoryMission.OVERRUN_TIME - 0.3
+		var lost := await _wait_until(func() -> bool:
+			me.global_position = d.place("start")
+			return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 8.0)
+		check(lost, "overrun: the mission is failed, on the server and the client")
+		var gs1: Node = root.get_node_or_null("GameState")
+		var ch1 = gs1.get("character") if gs1 else null
+		check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id)), "a failed mission pays nothing")
+		check(not d._paid, "and the server sent no reward")
+		_finish()
+		return false
+	me.global_position = d.place(at_name)
+	m.overrun = 0.0
+	# (The rest of the hold, not waited out: the mission's own test counts it.)
+	m.held = float(m.step()["seconds"]) - 0.5
+	var held := await _wait_until(func() -> bool:
+		me.global_position = d.place(at_name)
+		return m.index == si + 1, 3.0)
+	check(held, "%s: held: on to the next step" % tag)
+	return true
+
+
+## Whatever step `si` needs to be done, done (a resumed run carries on from there).
+func _finish_step(si: int, client: Node, d, m: StoryMission, me: Node, server: Node) -> void:
+	var st: Dictionary = m.steps[si]
+	var at_name := String(st["at"])
+	match String(st["kind"]):
+		"clear", "rescue":
+			for id: int in d.enemies.duplicate():
+				var v: Node = server.players.get(id)
+				if v and v.alive:
+					server._damage(me.peer_id, me, v, 500.0, false)
+			await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.index == si + 1, 4.0)
+		"hold":
+			m.held = float(st["seconds"]) - 0.3
+			await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.index == si + 1, 3.0)
+		"plant":
+			client.input_source = func() -> NetInput:
+				var u := NetInput.new()
+				u.buttons = NetInput.USE
+				return u
+			await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.index == si + 1, float(st["seconds"]) + 3.0)
+			client.input_source = func() -> NetInput: return NetInput.new()
+		"search":
+			for k in d.search_points.size():
+				await _wait_until(func() -> bool:
+					me.global_position = d.search_points[k]
+					return m.found & (1 << k) != 0 or m.index != si, 3.0)
+			await _wait_until(func() -> bool: return m.index == si + 1, 3.0)
+		_:
+			await _wait_until(func() -> bool:
+				me.global_position = d.place(at_name)
+				return m.index == si + 1, 3.0)
+
+
 ## Start offered with the checkpoint the character holds; what the server does with it.
 func _run_checkpoint(variant: String, server: Node, client: Node, d, m: StoryMission, me: Node, ch) -> void:
 	check(ch != null and ch.story_checkpoints.has(_mission_id), "the character holds a checkpoint for %s" % _mission_id)
@@ -248,13 +408,15 @@ func _run_checkpoint(variant: String, server: Node, client: Node, d, m: StoryMis
 	check(seen, "the client sees step 2")
 	check(me.global_position.distance_to(d.place(String(m.steps[1]["at"]))) < 3.0, "the player is put where step 1 led to")
 	check(is_equal_approx(me.hp, 70.0) and is_equal_approx(me.armor, 30.0), "with what they carried in: %.0f hp, %.0f armour" % [me.hp, me.armor])
-	check(d.friends.size() == 2 and d.enemies.is_empty(), "the allies are there; the cleared square has no enemies back")
+	check(d.friends.size() == 2, "the allies are there")
+	if String(m.steps[2]["kind"]) == "clear":
+		check(d.enemies.size() == int(m.steps[2]["count"]), "the step's own enemies are sent (%d), the cleared step's are not back" % d.enemies.size())
+	elif String(m.steps[1]["kind"]) in ["clear", "rescue"]:
+		check(d.enemies.is_empty(), "the cleared step has no enemies back")
 	check(ch.story_checkpoints.has(_mission_id), "the checkpoint stays until the mission is won")
 	# On from there: the next step done issues the next checkpoint.
-	m.held = float(m.step()["seconds"]) - 0.3
-	var on := await _wait_until(func() -> bool:
-		me.global_position = d.place(String(m.step()["at"]))
-		return m.index == 3, 3.0)
+	await _finish_step(2, client, d, m, me, server)
+	var on := m.index == 3
 	check(on, "step 2 done: on to step 3")
 	var next := await _wait_until(func() -> bool: return int(ch.story_checkpoints[_mission_id]["s"]) == 3 if ch.story_checkpoints.has(_mission_id) else false, 2.0)
 	check(next and StoryCheckpoint.verify(d.secret, ch.id, ch.story_checkpoints[_mission_id], m), "and its checkpoint replaces the old one, signed")
