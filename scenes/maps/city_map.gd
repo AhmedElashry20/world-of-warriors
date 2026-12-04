@@ -500,9 +500,29 @@ func play_half() -> Vector2:
 	return Vector2(minf(area_half, _half.x), minf(area_half, _half.y))
 
 
+## A water's outline, or none when it is not one: the importer closes a river bank that runs out of the
+## district with a straight line, and where that line is as long as the outline is wide (Deira's creek:
+## 2.2 km across a district 1.1 km wide; Dubai's, Beirut's) it cuts the land in two and floods one half:
+## the whole of Deira's fighting area was under it, swimmable. A sea's outline runs along the edge and
+## is kept; a river's two banks closed by a short crossing (Baghdad's Tigris, 308 m of 1.8 km) are kept.
+func _water_ring(w: Dictionary) -> PackedVector2Array:
+	var poly := _poly(w["poly"])
+	if poly.size() < 3 or w.get("sea", false):
+		return poly
+	var lo := poly[0]
+	var hi := poly[0]
+	for q in poly:
+		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	var close := poly[0].distance_to(poly[poly.size() - 1])
+	if close > 100.0 and close > 0.6 * lo.distance_to(hi) and not (_on_edge(poly[0]) and _on_edge(poly[poly.size() - 1])):
+		return PackedVector2Array()
+	return poly
+
+
 func _index_water() -> void:
 	for w: Dictionary in data["water"]:
-		var poly := _poly(w["poly"])
+		var poly := _water_ring(w)
 		if poly.size() < 3:
 			continue
 		var low := poly[0]
@@ -5453,7 +5473,7 @@ func _water() -> void:
 		still.cull_mode = BaseMaterial3D.CULL_DISABLED
 		open_mat = still
 	for w: Dictionary in data["water"]:
-		var poly := _poly(w["poly"])
+		var poly := _water_ring(w)
 		if poly.size() < 3:
 			continue
 		# (One way round only: a shape drawn the other way faced down and was not seen at all,

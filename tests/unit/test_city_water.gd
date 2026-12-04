@@ -38,3 +38,25 @@ func test_water_depth_map() -> void:
 				hi = maxi(hi, v)
 		check(lo == 0 and hi == 255, "from the bank (%d) to deep water (%d)" % [lo, hi])
 	c.free()
+
+
+func test_a_badly_closed_bank_does_not_flood_the_district() -> void:
+	# The importer closed Deira's creek bank (2.2 km) and Dubai's (10.5 km) with a straight line across
+	# the land: all of Deira's fighting area was water. Baghdad's river (a 308 m crossing) stays.
+	for name: String in ["deira", "dubai", "beirut"]:
+		var c := CityMap.new()
+		c.build(name, true)
+		var wet := 0
+		for p in c.waypoints:
+			if c._in_water(Vector2(p.x, p.z)):
+				wet += 1
+		check(wet == 0, "%s: no walking point in the water (%d of %d)" % [name, wet, c.waypoints.size()])
+		c.free()
+	var b := CityMap.new()
+	b.build("baghdad", true)
+	check(b._deep_water.size() == 1, "Baghdad keeps its river (%d)" % b._deep_water.size())
+	b.free()
+	var t := CityMap.new()
+	t.build("tripoli", true)
+	check(t._deep_water.size() == 2, "Tripoli keeps its lake and sea (%d)" % t._deep_water.size())
+	t.free()
