@@ -13241,3 +13241,13 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Defects/limits: not seen or played by hand (headless; the suite teleports the player and keeps sentries blind except in the `spotted` runs), so how hard the stealth is to win in play is untested, tune `guards`, `guard_near` and the posts in the data; sentries cannot be shot quietly; Jaber has no face or recording.
 - Manual: `godot --headless --path . --import`; PROTOCOL 28; read the Arabic; try m11 and m12 by hand.
 
+
+## 2026-12-05 01:10 - Cloud run closed early (orchestrator)
+
+- Completed: Rounds 3 (E ground kinds, F server frame cap) and 4 (H story chapter 2, I difficulty levels, J story chapter 3) verified and pushed; final report at the top of docs/STAGES_2026-12-04.md.
+- Files: docs/STAGES_2026-12-04.md, docs/PROGRESS.md.
+- Tests (orchestrator, separate copy, eef49f0): unit 546 tests, 0 failed assertions; movement 94, net 146, bot 54, match 45, city 510, killcam 11, op 61, dom 7, kc 14, hp 8, streak 10, fire_mode 11, badline 29, cp 17, audio 20; story m1..m12 plain and variants (fail, resume, escort, spotted, timeout, easy, hard, veteran, bogus): all 0 failed. Flakes seen once each and green on reruns: net car passenger (2/2), cp bots to landmark (3/3).
+- Defects/blockers: nothing seen on a real screen or heard; stealth difficulty in real play untested; no faces/voices for Munir and Jaber; no bot-match difficulty.
+- Manual steps: `godot --headless --path . --import` after pulling; PROTOCOL 28; read the Arabic story text; play Hard/Veteran and m11/m12 on the Mac.
+- Next: bot-match difficulty; Gemini pictures for the new characters and cities; tune levels after play.
+- Stopped before 07:00 because of the owner's 70 % weekly usage cap (58 % at 23:55).
