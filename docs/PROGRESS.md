@@ -13037,3 +13037,25 @@ stamina every 2 s). The audit is in docs/STAGES_2026-12-04.md ("Stage 5 audit").
   drops a tag (as in Call of Duty); bots' fights hold to the objective only through `objective` (hp/cp).
 - Next: Stage 6 (story missions); a bot that stands still for 5 s with a route should re-plan (needs a map spot to reproduce).
 
+
+## 2026-12-04 11:45 - Stage 6: story missions (cloud run, branch cloud/stages-2026-12-04)
+
+Method: read the story logic, director, HUD, data and suite; ran the suite on every mission; scripted a check of every
+localization key. The audit is in docs/STAGES_2026-12-04.md ("Stage 6 audit").
+
+- What changed (one commit each):
+  - 9c65a7a the missions' `xp` was never paid. Now paid once: `StoryMission.reward_txn` = `story:<id>`, taken with
+    `CharacterData.take_match_xp` (ids kept across a save); the server sends it at the win; the end screen shows it.
+  - fc52e25 a fourth mission, `m4_damascus_dusk` (Damascus, evening, the caravan khan: reach, clear four, hold 35 s, car; Hana
+    and Rashid; fictional mercenaries; the landmark is Khan al-Tutun, not a mosque). Strings in English and Arabic. Story suite
+    now takes `-- <mission id> [fail]`; the `fail` run checks the loss on server and client and that nothing is paid.
+  - 4ab5994 the mercenaries' aim grows with the player's level (`StoryMission.enemy_skill`), sent at Start; PROTOCOL 24.
+- Files: core/story/story_mission.gd, scenes/range/{range,story_director,story_hud}.gd, data/story/{order.json,
+  m4_damascus_dusk.json}, localization/strings.csv, tests/run_story_tests.gd, tests/unit/test_story.gd.
+- Tests: unit 511 tests, 0 failed; story m1 28, m2 30, m3 28, m4 28, m4 fail 23; every other suite as the list in
+  docs/STAGES_2026-12-04.md.
+- Still wrong / not done: audit items 5 to 7 (no mid-mission save, completion kept per device, one way to fail, "next" after the
+  last repeats it). No picture of the new mission was taken (headless); the lobby has no card art for Damascus (falls back to the
+  loading art).
+- Manual step: after pulling, run `godot --headless --path . --import` once so the compiled Arabic strings include the new keys.
+- Next: Stage 7.
