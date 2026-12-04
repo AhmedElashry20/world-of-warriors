@@ -4977,6 +4977,7 @@ func _explode_fx(gid: int, at: Vector3) -> void:
 	_fx.explosion(at)
 	if local_player and local_player.alive:
 		var d := local_player.global_position.distance_to(at)
+		_blast_rings(d)
 		if d < 30.0 and Settings.screen_shake:
 			local_player.kick(deg_to_rad(lerpf(7.0, 0.4, d / 30.0)))
 		if d < GrenadeSim.OUTER + 1.0:
@@ -6307,6 +6308,42 @@ func _hard_breathing(dt: float) -> void:
 		_fx.play_2d("breath_heavy_%d" % (randi() % 2 + 1), -6.0, 0.05)
 
 
+## A wounded player hears their own heart: a beat that speeds up and loudens as health falls
+## below AudioMix "heartbeat" hp_start (the same curve as the red edges of the view).
+var _heart_t := 0.0
+func _heartbeat(dt: float) -> void:
+	if _fx == null or local_player == null:
+		return
+	var beat := AudioMix.heartbeat(local_player.hp, local_player.alive)
+	if beat.is_empty():
+		_heart_t = 0.0
+		return
+	_heart_t -= dt
+	if _heart_t <= 0.0:
+		_heart_t = float(beat["period"])
+		_fx.play_2d("heartbeat", float(beat["db"]))
+
+
+## After a blast close by: a ringing, and the world's sounds ducked, coming back over a few seconds
+## (AudioMix "blast"). Presentation only.
+var _deaf := 0.0
+func _blast_deafness(dt: float) -> void:
+	if _deaf <= 0.0 and AudioSetup.duck <= 0.0:
+		return
+	_deaf = maxf(_deaf - dt / maxf(AudioMix.num("blast", "duck_seconds", 2.5), 0.1), 0.0)
+	AudioSetup.set_blast_duck(_deaf)
+
+
+## An explosion `distance` m from the local player: the ringing (louder the closer) and the duck.
+func _blast_rings(distance: float) -> void:
+	var db := AudioMix.blast_ring_db(distance)
+	if db == -INF or _fx == null:
+		return
+	_fx.play_2d("flash_ring", db)
+	_deaf = maxf(_deaf, clampf(1.0 - distance / AudioMix.num("blast", "ring_radius", 14.0), 0.2, 1.0))
+	AudioSetup.set_blast_duck(_deaf)
+
+
 ## What the bodies in the water sound like (SwimAudio, one per body): a splash going in and out, a
 ## stroke now and then, bubbles for a drowning player; our own are close and flat, the others'
 ## placed where they swim. The local player's ears muffle at the waterline (AudioSetup.set_underwater).
@@ -6383,6 +6420,8 @@ func _process_timed(dt: float) -> void:
 		_was_in_plane = local_player.in_plane
 	_step_free_look(dt)
 	_hard_breathing(dt)
+	_heartbeat(dt)
+	_blast_deafness(dt)
 	_swim_sounds(dt)
 	_reload_sounds()
 	_show_throw_arc()

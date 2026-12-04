@@ -127,6 +127,21 @@ func _swim_in_a_session() -> void:
 	await _wait(func() -> bool: return AudioSetup.underwater < 0.01, 5.0)
 	check(out and AudioSetup.underwater < 0.01 and not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_WATER_LOW),
 		"out of the water: a splash (%d), the muffle off (%.2f)" % [int(played.get("splash_out", 0)), AudioSetup.underwater])
+	# A wounded player has a heartbeat; a blast beside the body rings and ducks the world.
+	me.hp = 15.0
+	var beats := await _wait(func() -> bool:
+		me.hp = 15.0
+		return int(played.get("heartbeat", 0)) >= 2, 6.0)
+	check(beats, "at 15 hp the heart is heard (%d beats)" % int(played.get("heartbeat", 0)))
+	me.hp = 100.0
+	var ring_before := int(played.get("flash_ring", 0))
+	client._explode_fx(-1, me.global_position + Vector3(3, 0, 0))
+	check(int(played.get("flash_ring", 0)) == ring_before + 1 and AudioSetup.duck > 0.5, "a blast 3 m off: ringing and the world ducked (%.2f)" % AudioSetup.duck)
+	await _wait(func() -> bool: return AudioSetup.duck <= 0.0, 6.0)
+	check(AudioSetup.duck == 0.0 and not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_DUCK), "the ducking is gone within seconds")
+	var far_before := int(played.get("flash_ring", 0))
+	client._explode_fx(-1, me.global_position + Vector3(40, 0, 0))
+	check(int(played.get("flash_ring", 0)) == far_before, "a blast 40 m off does not ring")
 	print("sounds played: ", played)
 
 

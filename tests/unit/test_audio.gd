@@ -251,3 +251,24 @@ func test_underwater_muffle() -> void:
 	check(s.underwater == 0.0 and not AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_WATER_LOW) and low.cutoff_hz > 15000.0, "out of the water: back to normal")
 	# The room's and the dust's own slots are untouched by the water.
 	check(AudioServer.get_bus_effect(sfx, AudioSetup.SFX_DUST) is AudioEffectLowPassFilter and AudioServer.get_bus_effect(sfx, AudioSetup.SFX_REVERB) is AudioEffectReverb, "reverb and dust slots unchanged")
+
+
+## A wounded player's heartbeat: none while healthy, then faster and louder as health falls; the
+## ringing after a blast is louder the closer it is and none beyond its radius; the duck is off at 0.
+func test_heartbeat_and_blast_ring() -> void:
+	check(AudioMix.heartbeat(100.0, true).is_empty() and AudioMix.heartbeat(40.0, true).is_empty(), "healthy: no heartbeat")
+	check(AudioMix.heartbeat(5.0, false).is_empty(), "dead: no heartbeat")
+	var hurt := AudioMix.heartbeat(30.0, true)
+	var dying := AudioMix.heartbeat(8.0, true)
+	check(not hurt.is_empty() and float(dying["period"]) < float(hurt["period"]) and float(dying["db"]) > float(hurt["db"]),
+		"lower health: quicker (%.2f s -> %.2f s) and louder (%.1f -> %.1f dB)" % [hurt["period"], dying["period"], hurt["db"], dying["db"]])
+	check(RangeFx.load_sounds().has("heartbeat"), "the heartbeat sound exists")
+	check(AudioMix.blast_ring_db(30.0) == -INF, "a blast 30 m off rings nothing")
+	check(AudioMix.blast_ring_db(2.0) > AudioMix.blast_ring_db(10.0), "closer rings louder")
+	AudioSetup.ensure()
+	var sfx := AudioServer.get_bus_index(AudioSetup.SFX)
+	AudioSetup.set_blast_duck(1.0)
+	var amp := AudioServer.get_bus_effect(sfx, AudioSetup.SFX_DUCK) as AudioEffectAmplify
+	check(AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_DUCK) and amp.volume_db < -10.0, "after a blast the world is ducked (%.1f dB)" % amp.volume_db)
+	AudioSetup.set_blast_duck(0.0)
+	check(not AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_DUCK), "and back to normal")
