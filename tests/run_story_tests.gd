@@ -10,11 +10,16 @@ extends SceneTree
 ## Second argument: `fail` (the loss), `resume` (Start from a checkpoint the server signed: the
 ## mission begins at that step, the player moved there with what they carried), `escort` (the ally a step keeps alive falls: lost, with her reason), `forged` (Start
 ## with a checkpoint skipping to the last step, badly signed: refused, begins at the first step).
+## Chapter 3's two rules: `spotted` (the first stealth step: a sentry that sees the player, by the bots' own
+## senses, loses the mission, with the step's text) and `timeout` (the first step with a limit: the time
+## runs out undone, the mission is lost). The other runs keep the sentries blind (`bots_oblivious`), as
+## the test teleports the player past their posts: what is checked there is where the sentries stand,
+## who sees whom, the allies, and the countdown.
 ## A difficulty level as the second argument (`easy`, `hard`, `veteran`; `bogus` asks for one the server
 ## does not know) plays the whole mission at it: Start carries the level, the server applies it (the
 ## enemies sent per step and wave, their aim, the seconds of a hold and a plant, the damage to the
 ## player, the reward and its id), and the client sees it in the mission's state.
-##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged|escort|easy|hard|veteran|bogus]]
+##   godot --headless --path . --script res://tests/run_story_tests.gd [-- <mission id> [fail|resume|forged|escort|spotted|timeout|easy|hard|veteran|bogus]]
 
 const RANGE := "res://scenes/range/range.tscn"
 
@@ -71,6 +76,8 @@ func _run() -> void:
 		return
 	var d = server.story
 	var m: StoryMission = d.mission
+	# Sentries see no one until a run asks for it: the test moves the player by teleport.
+	server.bots_oblivious = _has_unseen(plan)
 	check(m.id == _mission_id and m.state == StoryMission.State.BRIEFING and client.story_view.state == StoryMission.State.BRIEFING, "on the briefing, on both")
 	var city: CityMap = server.map
 	var walk := city.walk_length(d.place("start"), d.place("landmark"))
@@ -147,6 +154,16 @@ func _play_step(si: int, variant: String, server: Node, client: Node, d, m: Stor
 	var at_name := String(st["at"])
 	var tag := "step %d (%s)" % [si, kind]
 	check(m.index == si and client.story_view.index == si or await _wait_until(func() -> bool: return client.story_view.index == si, 2.0), "%s: both sides are on it" % tag)
+	if st.has("limit") and variant != "timeout":
+		var want_lim := float(st["limit"]) / DifficultyLevels.mult(_level, "time")
+		check_near_s(m.limit_seconds(), want_lim, "%s: a limit of its data's %d s over the level's time" % [tag, int(st["limit"])])
+		check(absf(client.story_view.limit_seconds() - want_lim) < 0.001 and client.story_view.limit_left() > 0.0, "%s: the client has the limit too (%.1f s left)" % [tag, client.story_view.limit_left()])
+	if st.get("unseen", false):
+		_check_sentries(si, st, server, client, d, m, me)
+		if variant == "spotted":
+			return await _play_spotted(si, st, server, client, d, m, me)
+	if variant == "timeout" and st.has("limit"):
+		return await _play_timeout(si, st, server, client, d, m, me)
 	match kind:
 		"goto":
 			var reached := await _wait_until(func() -> bool:
@@ -215,6 +232,122 @@ func _play_step(si: int, variant: String, server: Node, client: Node, d, m: Stor
 	var seen := await _wait_until(func() -> bool: return client.story_view.index >= si + 1 or client.story_view.state == StoryMission.State.WON, 2.0)
 	check(seen, "%s: the client has moved on" % tag)
 	return true
+
+
+func _has_unseen(plan: StoryMission) -> bool:
+	for st: Dictionary in plan.steps:
+		if st.get("unseen", false):
+			return true
+	return false
+
+
+## A stealth step's sentries: the level's count of them, bots of the other team, at their posts in the
+## ring round the place and out of sight of where the player began; they read the player, never the allies;
+## the allies see no one while it lasts; the client knows it is a stealth step. No waiting in here (the
+## sentries are made blind again before any tick can run).
+func _check_sentries(si: int, st: Dictionary, server: Node, client: Node, d, m: StoryMission, me: Node) -> void:
+	var tag := "step %d (stealth)" % si
+	var want := DifficultyLevels.scaled(int(st["guards"]), DifficultyLevels.mult(_level, "enemies"))
+	var ids: Array = d.enemies.duplicate()
+	var bots_ok := ids.size() == want
+	var at: Vector3 = d.place(String(st["at"]))
+	var rad := float(st.get("radius", 60.0))
+	var near := float(st.get("guard_near", rad * 0.4 if String(st["kind"]) == "search" else 12.0))
+	var far := (rad * 0.9) if String(st["kind"]) == "search" else float(st.get("guard_radius", 40.0)) * 0.8
+	var ring_ok := true
+	var apart := INF
+	var held_ok := true
+	for id: int in ids:
+		var v: Node = server.players.get(id)
+		bots_ok = bots_ok and v != null and id < 0 and server.tdm.team_of(id) == 1 and d._posts.has(id)
+		if v == null or not d._posts.has(id):
+			continue
+		var flat := Vector2(v.global_position.x - at.x, v.global_position.z - at.z).length()
+		ring_ok = ring_ok and flat >= near - 1.0 and flat <= far + 1.0
+		apart = minf(apart, v.global_position.distance_to(d.checkpoint))
+		held_ok = held_ok and v.global_position.distance_to(d._posts[id]) < 3.0
+		var way: PackedVector3Array = d.steer(id, server._bots[id])
+		held_ok = held_ok and way.size() == 1 and way[0].distance_to(d._posts[id]) < 0.01 and not server._bots[id].hurry
+	check(bots_ok, "%s: %d sentries (bots, the other team), each with a post (%d)" % [tag, want, ids.size()])
+	check(ring_ok, "%s: posted in the ring %.0f-%.0f m round the place" % [tag, near, far])
+	check(apart >= StoryDirector.POST_APART - 1.0, "%s: no post within %.0f m of where the player began it (%.0f m)" % [tag, StoryDirector.POST_APART, apart])
+	check(held_ok, "%s: they stand at their posts, and steer keeps them there" % tag)
+	check(d.is_stealth() and client.story_view.unseen(), "%s: the server and the client know it is a stealth step" % tag)
+	# Who sees whom (with the sentries' blindness off for this one synchronous look).
+	var was: bool = server.bots_oblivious
+	server.bots_oblivious = false
+	var allies_see: int = 0
+	for fid: int in d.friends:
+		allies_see += (server._bot_enemies(fid) as Array).size()
+	var sentry_reads := true
+	for id: int in ids:
+		var seen: Array = server._bot_enemies(id)
+		sentry_reads = sentry_reads and seen.has(me)
+		for p: Node in seen:
+			sentry_reads = sentry_reads and not (p.peer_id in d.friends)
+	server.bots_oblivious = was
+	check(allies_see == 0, "%s: the allies see no one (they hold their fire)" % tag)
+	check(sentry_reads and not ids.is_empty(), "%s: the sentries read the player, and no ally" % tag)
+
+
+## Stealth, lost: a sentry that sees the player standing before it loses the mission, with the step's
+## text; the client is told; nothing is paid. (The sentries are let see again here.)
+func _play_spotted(si: int, st: Dictionary, server: Node, client: Node, d, m: StoryMission, me: Node) -> bool:
+	var tag := "step %d (spotted)" % si
+	check(m.state == StoryMission.State.PLAYING, "%s: unseen so far, still playing" % tag)
+	var ids: Array = d.enemies.duplicate()
+	var sentry: Node = server.players[ids[0]]
+	var brain = server._bots[ids[0]]
+	server.bots_oblivious = false
+	var tries := [0]
+	var lost := await _wait_until(func() -> bool:
+		# A few paces in front of the sentry (in its view, inside the distance anyone is noticed at), another
+		# side every half second in case a wall is there.
+		var k: int = int(float(tries[0]) / 15.0) % 8
+		tries[0] += 1
+		var dir := Basis(Vector3.UP, brain._yaw + TAU * k / 8.0) * Vector3.FORWARD
+		me.global_position = sentry.global_position + dir * 3.0 + Vector3(0, 0.1, 0)
+		return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 8.0)
+	check(lost, "%s: a sentry sees the player before it: the mission is lost, on both sides" % tag)
+	var want := String(st.get("lost", "story.lost_spotted"))
+	check(m.fail_key == want and client.story_view.fail_key == want, "%s: the reason is the step's own (%s)" % [tag, m.fail_key])
+	check(brain.state == BotBrain.State.COMBAT or brain.state == BotBrain.State.INVESTIGATE, "%s: by the sentry's own senses (its state %d)" % [tag, brain.state])
+	var gs1: Node = root.get_node_or_null("GameState")
+	var ch1 = gs1.get("character") if gs1 else null
+	check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id, _level)), "%s: a failed mission pays nothing" % tag)
+	check(not d._paid, "%s: and the server sent no reward" % tag)
+	_finish()
+	return false
+
+
+## A limit that runs out: the player does not finish the step; the clock counts on both sides; at its end
+## the mission is lost with the step's text; nothing is paid.
+func _play_timeout(si: int, st: Dictionary, server: Node, client: Node, d, m: StoryMission, me: Node) -> bool:
+	var tag := "step %d (timeout)" % si
+	var lim := float(st["limit"]) / DifficultyLevels.mult(_level, "time")
+	check_near_s(m.limit_seconds(), lim, "%s: the limit is %d s over the level's time" % [tag, int(st["limit"])])
+	var t0: float = client.story_view.step_time
+	await _seconds(1.5)
+	var ticked := await _wait_until(func() -> bool: return client.story_view.step_time > t0 + 0.5, 2.0)
+	check(ticked and client.story_view.limit_left() < lim, "%s: the clock runs on the client (%.1f s of %.1f left)" % [tag, client.story_view.limit_left(), lim])
+	check(m.state == StoryMission.State.PLAYING, "%s: not done, the time is not up: playing" % tag)
+	# The last moments.
+	m.step_time = lim - 0.4
+	var lost := await _wait_until(func() -> bool: return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 4.0)
+	check(lost, "%s: the time is up: the mission is lost, on both sides" % tag)
+	var want := String(st.get("lost", "story.lost_time"))
+	check(m.fail_key == want and client.story_view.fail_key == want, "%s: the reason is the step's (%s)" % [tag, m.fail_key])
+	check_eq_str(StoryMission.end_plan(_mission_id, true, m.fail_key)["head"], want, "%s: the end screen says it" % tag)
+	var gs1: Node = root.get_node_or_null("GameState")
+	var ch1 = gs1.get("character") if gs1 else null
+	check(ch1 == null or not ch1.txns.has(StoryMission.reward_txn(_mission_id, _level)), "%s: a failed mission pays nothing" % tag)
+	check(not d._paid, "%s: and the server sent no reward" % tag)
+	_finish()
+	return false
+
+
+func check_eq_str(a: String, b: String, msg: String) -> void:
+	check(a == b, "%s (%s)" % [msg, a])
 
 
 ## A search: the server's points (spread, near the place), sent to the client; reaching one collects
@@ -456,6 +589,10 @@ func _run_checkpoint(variant: String, server: Node, client: Node, d, m: StoryMis
 	check(me.global_position.distance_to(d.place(String(m.steps[1]["at"]))) < 3.0, "the player is put where step 1 led to")
 	check(is_equal_approx(me.hp, 70.0) and is_equal_approx(me.armor, 30.0), "with what they carried in: %.0f hp, %.0f armour" % [me.hp, me.armor])
 	check(d.friends.size() == 2, "the allies are there")
+	if m.steps[2].has("limit"):
+		check(m.step_time < 8.0 and m.limit_left() > m.limit_seconds() - 8.0, "a resumed timed step starts its clock again (%.1f s of %.1f left)" % [m.limit_left(), m.limit_seconds()])
+		var clock := await _wait_until(func() -> bool: return client.story_view.step_time < 8.0 and client.story_view.limit_seconds() > 0.0, 2.0)
+		check(clock, "and the client sees it start again (%.1f s)" % client.story_view.step_time)
 	if String(m.steps[2]["kind"]) == "clear":
 		check(d.enemies.size() == int(m.steps[2]["count"]), "the step's own enemies are sent (%d), the cleared step's are not back" % d.enemies.size())
 	elif String(m.steps[1]["kind"]) in ["clear", "rescue"]:
