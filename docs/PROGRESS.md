@@ -13120,3 +13120,38 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Known limits: the key is the server machine's; a player hosting their own mission holds it, so this stops client forgery on a dedicated server, not a player signing for themselves. Completion (`story_done`) stays in Settings (no campaign record without the backend). The checkpoint also keeps no ammo or weapon choice (the story gives the same loadout each time). The Resume button was not looked at on screen (headless).
 - Manual: `godot --headless --path . --import` once (new strings); PROTOCOL is 25.
 - Next: a server-side campaign record (completion + checkpoints) when the backend exists; look at the briefing's Resume button on the Mac.
+
+
+## 2026-12-04 18:55 - Round 2 D: Riyadh's plaster in shade, swimmers at the surface (cloud; branch cloud/stages-2026-12-04)
+
+- Completed:
+  - 516053d Shade colour. Measured (`tools/look_shot.gd`, Riyadh noon, tier 1, software GL; middle of the view, sRGB): door view in shade
+    86,59,38; with the probe's trials: no bounce 72,52,36, ambient x3 147,114,79. Cause: the Najdi mud plaster's albedo is a 4:2:1 orange
+    (mean 0.176,0.1,0.044 linear), so any near-neutral fill gives orange, and the noon bounce (1,0.84,0.64) added more; a blue fill alone
+    could not reach beige. Fix: noon and noon_city: `shade_color` (0.6,0.67,0.76) set outright, `shade` 2.5 -> 3.0, `bounce` 0.4 -> 0.24
+    with a new `bounce_color` (1,0.92,0.82) (other times keep the warm bounce); `building.gdshader` `chroma` (0.5 in shade) and
+    `chroma_sun` (0.85 where the sun shines on the face, by the new global `sun_toward` set in `TimeOfDay.apply_weather`), outside faces only
+    (vertex alpha), passed by `MapKit.building` and set for the Najdi plaster (`CityMap.NAJDI_CHROMA`). After: door 74,68,60 (beige,
+    cool-leaning); street 151,146,139 -> 150,149,144; back 163,152,134 -> 161,156,141; lane 116,107,100 -> 112,112,111; cover 133,118,102
+    -> 130,123,111; the open house's inner wall (wall view) 150,119,85 -> 148,125,96. Draw calls equal in the same views (door 278 -> 278;
+    other views vary by a few from run to run, e.g. wall 344, 327 and 351 on three runs of the same code).
+  - ceabd03 Swimmers at the surface. Swimmers lie prone on the bed (eye 0.42 m up) and the city water was drawn 4 cm over the ground, so
+    the view was 38 cm above the surface. Now (presentation only) the deep part is drawn 30 cm over the bed, a smooth 6 m ramp from the bank
+    (`CityMap.water_level_at`; the water mesh is cut to 2.5 m triangles within 8 m of a bank, `_tessellate_shore`, 186 -> about 8k triangles
+    for Baghdad's river; `city_water.gdshader` sets each vertex's height from the depth map, now RG8: R the bank, G the streets over the water,
+    where the surface comes back down to the road's level). Draw calls unchanged (Baghdad swim 139 -> 139, shore 145 -> 144, Tripoli
+    shore 227, swim 216); triangles in view +10 % (479k -> 537k). `RangeScene._water_tint` tints the view blue-green (eased) when the camera is under
+    `CityMap.water_surface_at`: checked with a view held 30 cm below the bed (camera y 0.12, mean colour 140,167,172 -> 76,105,109).
+    The swimming rules are untouched (`in_deep_water`, speed, stamina, drowning).
+- Pictures (docs/screens/2026-12-04_round2/, before on the left): shade_door_before_after.jpg, shade_street_before_after.jpg,
+  swim_before_after.jpg, shore_before_after.jpg (the bank looks the same), swim_under_surface.jpg.
+- Tests on HEAD: unit `519 tests, 0 failed assertions` (new: noon shade numbers pinned, the water ramp, Baghdad's surface 0.30 m 30 m from
+  the bank and low at it, the cut mesh loses no water); city `510 checks, 0 failed`; movement `77 checks, 0 failed`; net `141 checks, 0 failed`.
+- Still wrong: plaster in the shadow of another building (not a wall turned from the sun) is still the warm orange-brown at 0.85 chroma: the
+  shader knows the face's direction, not cast shadows; the other cities' plasters are untouched; the swimmer's body and arms are the prone
+  pose lying in the bed under a 30 cm surface (the viewmodel's hands vanish under it in Baghdad; no splash or wake at the body); the surface
+  seen from below is not drawn (single-sided), so the underwater view is the world through a tint; the water mesh costs more vertex
+  work (shader texture read); not measured on a GPU or phone (phones keep their plain flat water); Tripoli and Beirut's seas were looked at
+  from the bank and swimming only in Tripoli; no sunset or night pictures of the shade.
+- Next: look at Riyadh's lanes at noon on the Mac for the shadowed-wall case; a splash at the swimmer's body.
+

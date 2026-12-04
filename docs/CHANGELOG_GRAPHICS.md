@@ -5,6 +5,10 @@ Mac (see PERFORMANCE_AUDIT.md for conditions).
 
 ## 2026-12-04
 
+- Round 2 D: Riyadh's plaster out of the sun reads beige with a cool cast, not orange-brown (door view 86,59,38 -> 74,68,60;
+  the sunlit street 151,146,139 -> 150,149,144); city water is drawn 30 cm over the bed in its deep part (a 6 m ramp from the
+  bank), so a swimmer's eye sits just over the surface with his chest under it, and the view tints blue-green when it dips under
+  (`docs/screens/2026-12-04_round2/`: shade_*, swim_*, shore_*).
 - Water in the cities: clear and pale at the bank with foam, dark and deep from 10 m out; grass no longer grows in it;
   Deira's whole district was under water from a badly closed creek outline, now dry (`docs/screens/2026-12-04_graphics/`
   water_baghdad_*, deira_flood_*).
