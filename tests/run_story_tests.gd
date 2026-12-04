@@ -82,6 +82,8 @@ func _run() -> void:
 	var city: CityMap = server.map
 	var walk := city.walk_length(d.place("start"), d.place("landmark"))
 	check(walk > 90.0 and walk < 180.0, "the start is a %.0f m walk from the place" % walk)
+	var lm: Dictionary = city.landmark()
+	print("  (the place: %s / %s; the car %.0f m from it)" % [lm.get("en", "none"), lm.get("ar", "none"), d.place("extract").distance_to(d.place("landmark"))])
 	var me: Node = server.players[client.multiplayer.get_unique_id()]
 	check(me.global_position.distance_to(d.place("start")) < 3.0, "the player starts there")
 	# Resuming, or a forged checkpoint offered: its own run (checks, then the end).
@@ -268,6 +270,19 @@ func _check_sentries(si: int, st: Dictionary, server: Node, client: Node, d, m: 
 		held_ok = held_ok and v.global_position.distance_to(d._posts[id]) < 3.0
 		var way: PackedVector3Array = d.steer(id, server._bots[id])
 		held_ok = held_ok and way.size() == 1 and way[0].distance_to(d._posts[id]) < 0.01 and not server._bots[id].hurry
+	# No post within a sentry's notice range of what must be reached: a point to collect, or the place.
+	var keep := 10.0
+	var clear_min := INF
+	for id: int in ids:
+		var v2: Node = server.players.get(id)
+		if v2 == null:
+			continue
+		if String(st["kind"]) == "search":
+			for pt: Vector3 in d.search_points:
+				clear_min = minf(clear_min, Vector2(v2.global_position.x - pt.x, v2.global_position.z - pt.z).length() - 3.5)
+		else:
+			clear_min = minf(clear_min, Vector2(v2.global_position.x - at.x, v2.global_position.z - at.z).length() - float(st.get("radius", 6.0)))
+	check(clear_min >= keep - 0.5, "%s: no post within %.0f m of anything to be reached (the nearest %.1f m clear)" % [tag, keep, clear_min])
 	check(bots_ok, "%s: %d sentries (bots, the other team), each with a post (%d)" % [tag, want, ids.size()])
 	check(ring_ok, "%s: posted in the ring %.0f-%.0f m round the place" % [tag, near, far])
 	check(apart >= d.POST_APART - 1.0, "%s: no post within %.0f m of where the player began it (%.0f m)" % [tag, d.POST_APART, apart])
@@ -307,6 +322,7 @@ func _play_spotted(si: int, st: Dictionary, server: Node, client: Node, d, m: St
 		tries[0] += 1
 		var dir := Basis(Vector3.UP, brain._yaw + TAU * k / 8.0) * Vector3.FORWARD
 		me.global_position = sentry.global_position + dir * 3.0 + Vector3(0, 0.1, 0)
+		me.velocity = Vector3.ZERO
 		return m.state == StoryMission.State.FAILED and client.story_view.state == StoryMission.State.FAILED, 8.0)
 	check(lost, "%s: a sentry sees the player before it: the mission is lost, on both sides" % tag)
 	var want := String(st.get("lost", "story.lost_spotted"))

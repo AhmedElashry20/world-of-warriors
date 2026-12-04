@@ -943,7 +943,7 @@ story.chapter_done.2,Chapter 2 complete,الفصل الثاني اكتمل
 story.who.jaber,Colonel Jaber,العقيد جابر
 story.time_left,Time: %d:%02d,الوقت: %d:%02d
 story.unseen,Stay unseen,من غير ما حد يشوفك
-story.lost_spotted,Mission failed: you were spotted,المهمة فشلت: اتشافت
+story.lost_spotted,Mission failed: you were spotted,المهمة فشلت: حد شافك
 story.lost_time,Mission failed: time ran out,المهمة فشلت: الوقت خلص
 story.m9.lost_time,Mission failed: the ledgers burned,المهمة فشلت: الدفاتر اتحرقت
 story.m10.lost_time,Mission failed: the road was sealed,المهمة فشلت: الطريق اتقفل

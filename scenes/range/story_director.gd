@@ -316,7 +316,19 @@ func _enter_step() -> void:
 ## at their posts (steer) and are withdrawn when the step ends.
 func _post_sentries(s: Dictionary, near: float, far: float) -> void:
 	var at := place(String(s["at"]))
-	for p in _spots_around(at, near, far, _scaled(int(s.get("guards", 0))), checkpoint, POST_APART):
+	# What a post must keep clear of: a sentry notices anyone within AiSenses.NOTICE_RANGE in any light,
+	# facing them or not, so no post lies within that (and the reach to collect a point, and a little
+	# more) of a search point, or of the place a reach or a charge is to be done at: the step could not
+	# be won unseen otherwise.
+	var clear: Array = []
+	var keep := AiSenses.NOTICE_RANGE + 3.0
+	if String(s.get("kind", "")) == "search":
+		for pt in search_points:
+			clear.append([pt, keep + StoryMission.SEARCH_REACH])
+	else:
+		clear.append([at, keep + float(s.get("radius", 6.0))])
+		near = maxf(near, keep + float(s.get("radius", 6.0)))
+	for p in _spots_around(at, near, far, _scaled(int(s.get("guards", 0))), checkpoint, POST_APART, clear):
 		var id := _new_bot(1, p)
 		enemies.append(id)
 		_posts[id] = p
@@ -625,7 +637,8 @@ func _new_bot(team: int, at: Vector3) -> int:
 ## `n` street points between `near` and `far` m from `at`, spread round it.
 ## `avoid_from`/`avoid_r`: points within `avoid_r` m of it are left out (when that leaves none, they
 ## are not).
-func _spots_around(at: Vector3, near: float, far: float, n: int, avoid_from := Vector3.INF, avoid_r := 0.0) -> Array[Vector3]:
+## `clear`: [point, radius] pairs the same way (each applied in turn, while it leaves some).
+func _spots_around(at: Vector3, near: float, far: float, n: int, avoid_from := Vector3.INF, avoid_r := 0.0, clear: Array = []) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if n <= 0:
 		return out
@@ -643,6 +656,13 @@ func _spots_around(at: Vector3, near: float, far: float, n: int, avoid_from := V
 					kept.append(p)
 			if not kept.is_empty():
 				pool = kept
+		for c: Array in clear:
+			var kept2: Array[Vector3] = []
+			for p in pool:
+				if p.distance_to(c[0] as Vector3) >= float(c[1]):
+					kept2.append(p)
+			if not kept2.is_empty():
+				pool = kept2
 	if pool.is_empty():
 		for i in n:
 			out.append(at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / n) * (near + far) * 0.5)
