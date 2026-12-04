@@ -1291,8 +1291,13 @@ const LENS_PARTS := ["Spart_6_low", "Spart_1_low"]
 static var _cut_cache := {}
 static var _lens_cache := {}
 static var _lens_mat: StandardMaterial3D
-static func build_rifle(parent: Node3D, length: float) -> Dictionary:
-	var scene: Node3D = (load(RIFLE_SCENE) as PackedScene).instantiate()
+static var _rifle_packed: PackedScene
+static func build_rifle(parent: Node3D, length: float, join_sight := true) -> Dictionary:
+	# (Held: its pieces' meshes are freed with the joined carbine, and a scene loaded again made new
+	# ones, so neither the cut nor the joined meshes were found again.)
+	if _rifle_packed == null:
+		_rifle_packed = load(RIFLE_SCENE)
+	var scene: Node3D = _rifle_packed.instantiate()
 	var holder := Node3D.new()
 	parent.add_child(holder)
 	holder.add_child(scene)
@@ -1354,8 +1359,231 @@ static func build_rifle(parent: Node3D, length: float) -> Dictionary:
 		var b := mi.transform * mi.get_aabb()
 		scope_box = b if sfirst else scope_box.merge(b)
 		sfirst = false
-	return {"mag": mag, "scope_mesh": scope, "body": to_space.call(body), "scope": to_space.call(scope_box),
+	var out := {"mag": mag, "scope_mesh": scope, "body": to_space.call(body), "scope": to_space.call(scope_box),
 		"fore": to_space.call(FORE_BOX), "magbox": to_space.call(magbox), "window": to_space.call(window)}
+	# (Measured from the pieces as they were, then joined: the hands, the sight and the IK are placed
+	# from the same boxes as before.)
+	_join_pieces(holder, scene, mag, scope, join_sight)
+	return out
+
+
+## The carbine's pieces joined into one mesh a material once it is built: the model comes as 32
+## meshes over 5 materials, and every carbine (in the hands, on the soldiers and their backs, on
+## the ground) was about 30 draw calls; 7 now (the body's four materials, the sight's housing and
+## glass, the magazine). Each piece's levels of detail are kept exactly (joined_lods). The model's
+## own node tree (73 nodes a carbine) is freed. Joined meshes are made once and shared.
+## `join_sight` false (the first-person view) leaves the sight's eight pieces as they are: its
+## material is drawn with the transparent things (the model's alpha blend), each piece sorted
+## against the glass on its own, and joined the glass tinted the hood's dark inner walls a little
+## (5 -> 15 of 255 aimed, tools/viewmodel_preview.gd); seen from outside that is a few pixels.
+static var _join_cache := {}
+
+
+static func _join_pieces(holder: Node3D, scene: Node3D, mag: Node3D, scope: Node3D, join_sight: bool) -> void:
+	var body: Array[MeshInstance3D] = []
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if mi.visible and mi.mesh:
+			body.append(mi)
+	if _join(body, holder, holder, "body"):
+		holder.remove_child(scene)
+		scene.free()
+	var housing: Array[MeshInstance3D] = []
+	for mi: Node in scope.get_children():
+		# (Not the glass: clear, drawn after the solid things.)
+		if mi is MeshInstance3D and not String(mi.name).contains("Glass") and (mi as MeshInstance3D).mesh:
+			housing.append(mi)
+	if join_sight:
+		_join(housing, scope, scope, "sight")
+	var pieces: Array[MeshInstance3D] = []
+	for mi: Node in mag.get_children():
+		if mi is MeshInstance3D and (mi as MeshInstance3D).mesh:
+			pieces.append(mi)
+	_join(pieces, mag, mag, "mag")
+
+
+## `pieces` (placed under `space`) drawn as one MeshInstance3D a material under `into` (placed as
+## `space`), the pieces freed. False (nothing changed) when they cannot be joined exactly: arrays
+## not alike, bones, blend shapes.
+static func _join(pieces: Array[MeshInstance3D], space: Node3D, into: Node3D, tag: String) -> bool:
+	if pieces.size() < 2:
+		return false
+	var groups := {}
+	var order: Array[Material] = []
+	for mi in pieces:
+		if (mi.mesh as ArrayMesh) == null or mi.mesh.get_blend_shape_count() > 0 or mi.skin:
+			return false
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != space and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(s)
+			if not groups.has(mat):
+				groups[mat] = []
+				order.append(mat)
+			(groups[mat] as Array).append([mi.mesh, s, xf])
+	var made: Array[ArrayMesh] = []
+	for mat in order:
+		var list: Array = groups[mat]
+		var key := tag + "|" + str(mat.get_instance_id() if mat else 0)
+		for it: Array in list:
+			key += "|%d.%d" % [(it[0] as Mesh).get_instance_id(), it[1]]
+		if not _join_cache.has(key):
+			var joined := joined_mesh(list)
+			if joined:
+				joined.surface_set_material(0, mat)
+			_join_cache[key] = joined
+		var mesh: ArrayMesh = _join_cache[key]
+		if mesh == null:
+			return false
+		made.append(mesh)
+	for mi in pieces:
+		mi.get_parent().remove_child(mi)
+		mi.free()
+	for i in made.size():
+		var m := MeshInstance3D.new()
+		m.name = "%s_%d" % [tag.capitalize(), i]
+		m.mesh = made[i]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		into.add_child(m)
+	return true
+
+
+## One surface of the surfaces `list` ([mesh, surface, transform into the joined mesh's space] each,
+## one material), with their levels of detail; null when their arrays are not alike.
+static func joined_mesh(list: Array) -> ArrayMesh:
+	const OPTIONAL := [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
+	var all_arrays: Array = []
+	for it: Array in list:
+		all_arrays.append((it[0] as ArrayMesh).surface_get_arrays(it[1]))
+	for k in Mesh.ARRAY_MAX:
+		if k == Mesh.ARRAY_VERTEX or k == Mesh.ARRAY_INDEX:
+			continue
+		var present := all_arrays.filter(func(a: Array) -> bool: return a[k] != null).size()
+		# (Bones, weights and custom arrays are not joined; the optional ones must be in all or none.)
+		if present > 0 and (not k in OPTIONAL or present != all_arrays.size()):
+			return null
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tangents := PackedFloat32Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var full := PackedInt32Array()
+	# Per piece: its full index list and its levels of detail ([edge length, indices], coarser on),
+	# all numbered in the joined vertex array.
+	var piece_full: Array[PackedInt32Array] = []
+	var piece_lods: Array = []
+	for p in list.size():
+		var it: Array = list[p]
+		var a: Array = all_arrays[p]
+		var xf: Transform3D = it[2]
+		var base := verts.size()
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for q in v:
+			verts.append(xf * q)
+		if a[Mesh.ARRAY_NORMAL] != null:
+			var nb := xf.basis.inverse().transposed()
+			for q: Vector3 in a[Mesh.ARRAY_NORMAL]:
+				normals.append((nb * q).normalized())
+		if a[Mesh.ARRAY_TANGENT] != null:
+			var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+			var flip := -1.0 if xf.basis.determinant() < 0.0 else 1.0
+			for j in range(0, t.size(), 4):
+				var d := (xf.basis * Vector3(t[j], t[j + 1], t[j + 2])).normalized()
+				tangents.append_array([d.x, d.y, d.z, t[j + 3] * flip])
+		if a[Mesh.ARRAY_COLOR] != null:
+			colors.append_array(a[Mesh.ARRAY_COLOR])
+		if a[Mesh.ARRAY_TEX_UV] != null:
+			uvs.append_array(a[Mesh.ARRAY_TEX_UV])
+		if a[Mesh.ARRAY_TEX_UV2] != null:
+			uv2s.append_array(a[Mesh.ARRAY_TEX_UV2])
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx.resize(v.size())
+			for k in v.size():
+				idx[k] = k
+		var mine := PackedInt32Array()
+		mine.resize(idx.size())
+		for k in idx.size():
+			mine[k] = idx[k] + base
+		piece_full.append(mine)
+		full.append_array(mine)
+		# (A level's edge length is in the piece's own units: scaled into the joined mesh's.)
+		var sc := xf.basis.get_scale().abs()
+		var grow := maxf(sc.x, maxf(sc.y, sc.z))
+		var lods: Array = []
+		for l: Array in surface_lods(it[0], it[1]):
+			var li: PackedInt32Array = l[1]
+			for k in li.size():
+				li[k] += base
+			lods.append([float(l[0]) * grow, li])
+		piece_lods.append(lods)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_INDEX] = full
+	if not normals.is_empty():
+		out[Mesh.ARRAY_NORMAL] = normals
+	if not tangents.is_empty():
+		out[Mesh.ARRAY_TANGENT] = tangents
+	if not colors.is_empty():
+		out[Mesh.ARRAY_COLOR] = colors
+	if not uvs.is_empty():
+		out[Mesh.ARRAY_TEX_UV] = uvs
+	if not uv2s.is_empty():
+		out[Mesh.ARRAY_TEX_UV2] = uv2s
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], joined_lods(piece_full, piece_lods))
+	return mesh
+
+
+## The joined surface's levels of detail, so that at any distance it draws exactly the triangles its
+## pieces drew there each on its own: one level at every edge length any piece has a level at, each
+## piece in it at its own coarsest level not past that length (the renderer takes, as each piece
+## took, the last level whose edge length is within the error allowed at the distance).
+## `full`: each piece's whole index list; `lods`: each piece's [[edge length, indices], ...].
+static func joined_lods(full: Array[PackedInt32Array], lods: Array) -> Dictionary:
+	var edges: Array[float] = []
+	for pl: Array in lods:
+		for l: Array in pl:
+			if not float(l[0]) in edges and float(l[0]) > 0.0:
+				edges.append(float(l[0]))
+	edges.sort()
+	var out := {}
+	for e in edges:
+		var idx := PackedInt32Array()
+		for p in full.size():
+			var chosen: PackedInt32Array = full[p]
+			for l: Array in lods[p]:
+				if float(l[0]) <= e:
+					chosen = l[1]
+			idx.append_array(chosen)
+		out[e] = idx
+	return out
+
+
+## A surface's levels of detail as the renderer holds them: [[edge length, indices], ...], by edge
+## length.
+static func surface_lods(mesh: Mesh, surface: int) -> Array:
+	var d := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	var count := int(d.get("index_count", 0))
+	var data: PackedByteArray = d.get("index_data", PackedByteArray())
+	var wide := count > 0 and data.size() == count * 4
+	var out: Array = []
+	for l: Dictionary in d.get("lods", []):
+		var bytes: PackedByteArray = l["index_data"]
+		var idx := PackedInt32Array()
+		if wide:
+			idx = bytes.to_int32_array()
+		else:
+			idx.resize(bytes.size() / 2)
+			for k in idx.size():
+				idx[k] = bytes.decode_u16(k * 2)
+		out.append([float(l["edge_length"]), idx])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	return out
 
 
 ## The triangles of `idx` (three indices each) apart by where their middles fall in `uvs`: [the
@@ -1499,7 +1727,7 @@ const FORE_AHEAD := 0.03
 
 ## `scoped`: the red dot is swapped for a magnifying scope (the marksman rifle).
 func _build_rifle(scoped := false) -> void:
-	var r := build_rifle(_root, RIFLE_LENGTH)
+	var r := build_rifle(_root, RIFLE_LENGTH, false)
 	var b: AABB = r["body"]
 	var sc: AABB = r["scope"]
 	var fo: AABB = r["fore"]
