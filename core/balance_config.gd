@@ -13,6 +13,13 @@ extends Resource
 @export var attribute_max_at_creation: float = 9.0
 @export var skill_start: float = 50.0
 
+@export_group("Server")
+## A dedicated server's idle frames (the engine's own loop, which reads the sockets and runs the
+## scripts' _process) are held to this many times the physics rate, 1.0 = one a tick; 0 = not
+## held (about 145 a second headless against the 60 ticks). Never a host's or a client's.
+## `--wow-server-fps=N` overrides it with a frame rate (0 = not held).
+@export var server_frame_cap_ratio: float = 1.0
+
 @export_group("Caps")
 @export var attribute_cap: float = 20.0
 @export var attribute_floor: float = 1.0

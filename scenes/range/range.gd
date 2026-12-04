@@ -589,6 +589,9 @@ func _ready() -> void:
 			map_name = String(l.get("map", "range"))
 	if map_name == "":
 		map_name = "range"
+	# (After the mode is known: only a dedicated server is held to its tick; see server_frame_cap.)
+	if is_server_only():
+		Engine.max_fps = server_frame_cap(Engine.physics_ticks_per_second, cfg.server_frame_cap_ratio, GameState.cli.get("server-fps", ""))
 	var t := String(GameState.cli.get("time", time_of_day))
 	if t in TimeOfDay.NAMES:
 		time_of_day = t
@@ -709,6 +712,19 @@ func _on_server_lost() -> void:
 
 func is_server_only() -> bool:
 	return mode == "server"
+
+
+## The frame-rate cap (Engine.max_fps) of a dedicated server: its idle frames headless ran about
+## 145 a second against 60 ticks (Godot's low-processor sleep), each reading the sockets and
+## running every script's _process. `cli` is --wow-server-fps ("" when not given; 0 = no cap), else
+## the balance's ratio x the tick rate, rounded up so it never falls below the tick. 0 = no cap.
+## Called for a dedicated server only: a host or a client keeps the player's own setting.
+static func server_frame_cap(tick_rate: int, ratio: float, cli: Variant = "") -> int:
+	if str(cli) != "":
+		return maxi(int(str(cli)), 0)
+	if ratio <= 0.0:
+		return 0
+	return ceili(tick_rate * ratio)
 
 
 func leave() -> void:

@@ -38,6 +38,7 @@ func _run() -> void:
 	var ours0 := int(r.get("server_tick_usec")) if r.get("server_tick_usec") != null else 0
 	var frames := 0
 	var t := 0.0
+	var cpu0 := _cpu_ticks()
 	FrameCost.on = true
 	FrameCost.usec.clear()
 	FrameCost.calls.clear()
@@ -53,6 +54,10 @@ func _run() -> void:
 		sums["prims"] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 	_say("COST players %d: %.1f fps, process %.2f ms, physics %.2f ms, draw calls %.0f, objects %.0f, primitives %.0fk" % [r.players.size(), frames / t,
 		sums["process"] / frames, sums["physics"] / frames, sums["draws"] / frames, sums["objects"] / frames, sums["prims"] / frames / 1000.0])
+	# (Linux: this process's user + system CPU over the window, from /proc/self/stat (get_line: the file reports length 0); -1 elsewhere.)
+	var cpu1 := _cpu_ticks()
+	if cpu0 >= 0 and cpu1 >= 0:
+		_say("COST cpu: %.1f ms of CPU a second of the wall's (%d process frames, %.1f a second)" % [(cpu1 - cpu0) * 10.0 * 1.0 / maxf((Time.get_ticks_usec() - wall0) / 1000000.0, 0.001), frames, frames / t])
 	# (The engine's "physics" is its last whole step: every script's _physics_process and the physics
 	# server's own. Against the wall's clock: a server whose steps take longer than a tick runs slow.)
 	var wall := (Time.get_ticks_usec() - wall0) / 1000000.0
@@ -73,6 +78,17 @@ func _run() -> void:
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().quit()
+
+
+## utime + stime of this process in clock ticks (100 a second), or -1 when /proc is not there.
+func _cpu_ticks() -> int:
+	var f := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if f == null:
+		return -1
+	var line := f.get_line()
+	# (Fields after the command's closing bracket: state is the first, utime the 12th, stime the 13th.)
+	var rest := line.substr(line.rfind(")") + 2).split(" ")
+	return int(rest[11]) + int(rest[12])
 
 
 ## Printed, and kept in user://cost_probe.txt (a phone's log may not show prints).
