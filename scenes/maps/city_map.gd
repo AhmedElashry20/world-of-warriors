@@ -513,6 +513,14 @@ func _index_water() -> void:
 		_deep_water.append([Rect2(low, high - low), poly])
 
 
+## Whether a point lies in water of the map (a bridge or not): nothing grows there.
+func _in_water(p: Vector2) -> bool:
+	for e: Array in _deep_water:
+		if (e[0] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]):
+			return true
+	return false
+
+
 ## Whether (x, z) is in deep water (a street crossing it is a bridge): swimming.
 func in_deep_water(x: float, z: float) -> bool:
 	var here := Vector2(x, z)
@@ -5423,7 +5431,10 @@ func _sidewalk_piece(top: SurfaceTool, curb: SurfaceTool, faces: PackedVector3Ar
 
 
 func _water() -> void:
-	var mat := FX.water_material()
+	# (The city's own water shader: depth by the distance to the bank, scenes/world/city_water.gdshader.)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scenes/world/city_water.gdshader")
+	mat.set_shader_parameter("ripples", FX.water_material().get_shader_parameter("ripples"))
 	# Open water (no street over it) is lifted with distance so it shows from afar on a phone too
 	# (water.gdshader's `lift`); water a bridge crosses stays flat under the bridge's road.
 	var open_mat: Material = mat.duplicate()
@@ -5459,7 +5470,12 @@ func _water() -> void:
 		var bridged := over >= 3
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_material(open_mat if plain or not bridged else mat)
+		var body_mat: Material = open_mat if plain or not bridged else mat
+		if not plain:
+			# Its own copy with this water's depth map.
+			body_mat = body_mat.duplicate()
+			_shore_depth(body_mat as ShaderMaterial, poly)
+		st.set_material(body_mat)
 		var water_y := 0.1 if plain else 0.04
 		var tris := Geometry2D.triangulate_polygon(poly)
 		for k in range(0, tris.size(), 3):
@@ -5497,6 +5513,89 @@ func _water() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		add_child(mi)
+
+
+## How far from the bank (metres) the water is as deep as it gets, and the size of a texel of the
+## depth map (metres; larger for a long river, which is held to SHORE_MAX texels across).
+const SHORE_REACH := 24.0
+const SHORE_TEXEL := 2.0
+const SHORE_MAX := 256
+
+
+## Gives a water's material its depth map: each place's distance to the bank (the outline's sides
+## that are not the district's edge, where the sea goes on), over the fighting area and 60 m round
+## it, found by marking the bank's texels and spreading the distance out in two passes (a chamfer
+## transform), stored as an R8 picture of 0..SHORE_REACH metres.
+func _shore_depth(mat: ShaderMaterial, poly: PackedVector2Array) -> void:
+	var lo := poly[0]
+	var hi := poly[0]
+	for q in poly:
+		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	var area_lo := _play_centre - play_half() - Vector2(60, 60)
+	var area_hi := _play_centre + play_half() + Vector2(60, 60)
+	lo = lo.max(area_lo) - Vector2(SHORE_REACH, SHORE_REACH)
+	hi = hi.min(area_hi) + Vector2(SHORE_REACH, SHORE_REACH)
+	var size := hi - lo
+	if size.x <= 4.0 or size.y <= 4.0:
+		return
+	var texel := maxf(SHORE_TEXEL, maxf(size.x, size.y) / float(SHORE_MAX))
+	var w := int(ceil(size.x / texel))
+	var h := int(ceil(size.y / texel))
+	var far := 1.0e9
+	var dist := PackedFloat32Array()
+	dist.resize(w * h)
+	dist.fill(far)
+	var marked := 0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		if _on_edge(a) and _on_edge(b):
+			continue
+		var steps := maxi(1, int(ceil(a.distance_to(b) / (texel * 0.5))))
+		for k in steps + 1:
+			var q := a.lerp(b, float(k) / float(steps))
+			var cx := int((q.x - lo.x) / texel)
+			var cy := int((q.y - lo.y) / texel)
+			if cx >= 0 and cx < w and cy >= 0 and cy < h:
+				dist[cy * w + cx] = 0.0
+				marked += 1
+	if marked == 0:
+		return
+	var diag := 1.4142 
+	for y in h:
+		for x in w:
+			var i := y * w + x
+			var v := dist[i]
+			if x > 0:
+				v = minf(v, dist[i - 1] + 1.0)
+			if y > 0:
+				v = minf(v, dist[i - w] + 1.0)
+				if x > 0:
+					v = minf(v, dist[i - w - 1] + diag)
+				if x < w - 1:
+					v = minf(v, dist[i - w + 1] + diag)
+			dist[i] = v
+	for y in range(h - 1, -1, -1):
+		for x in range(w - 1, -1, -1):
+			var i := y * w + x
+			var v := dist[i]
+			if x < w - 1:
+				v = minf(v, dist[i + 1] + 1.0)
+			if y < h - 1:
+				v = minf(v, dist[i + w] + 1.0)
+				if x < w - 1:
+					v = minf(v, dist[i + w + 1] + diag)
+				if x > 0:
+					v = minf(v, dist[i + w - 1] + diag)
+			dist[i] = v
+	var bytes := PackedByteArray()
+	bytes.resize(w * h)
+	for i in w * h:
+		bytes[i] = clampi(roundi(dist[i] * texel / SHORE_REACH * 255.0), 0, 255)
+	mat.set_shader_parameter("shore_tex", ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_R8, bytes)))
+	mat.set_shader_parameter("shore_rect", Vector4(lo.x, lo.y, w * texel, h * texel))
+	mat.set_shader_parameter("shore_reach", SHORE_REACH)
 
 
 const SEA_OUT := 2500.0
@@ -5673,7 +5772,7 @@ func _grass_points(density: float) -> Array[Transform3D]:
 		# Patches: thick where the noise is high, none where it is low.
 		if rng.randf() > clampf(noise.get_noise_2dv(p) * 1.6 + 0.35, 0.0, 1.0):
 			continue
-		if _in_building(p) or _near_building(p, 0.5) or _by_a_door(p):
+		if _in_building(p) or _near_building(p, 0.5) or _by_a_door(p) or _in_water(p):
 			continue
 		var on_street := false
 		for seg: Array in cells.get(Vector2i(floori(p.x / 10.0), floori(p.y / 10.0)), []):

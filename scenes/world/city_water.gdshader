@@ -1,0 +1,61 @@
+shader_type spatial;
+render_mode depth_draw_always;
+// A city's rivers, lakes and sea (CityMap._water): scenes/world/water.gdshader's two layers of ripples,
+// and the water's depth: clear and pale at the bank (the ground shows through, a line of foam on it),
+// darkening to deep water by `shore_reach` metres out. `shore_tex` holds each place's distance to the
+// bank (R8, 0..1 of `shore_reach` metres) over the rectangle `shore_rect` (x, z of its corner, then its
+// size); with no rectangle (size 0) the water is deep everywhere. World-space, so any flat mesh works.
+// Works on the Compatibility renderer.
+
+uniform vec3 deep : source_color = vec3(0.03, 0.12, 0.15);
+uniform vec3 shallow : source_color = vec3(0.17, 0.33, 0.32);
+uniform vec3 bank : source_color = vec3(0.2, 0.36, 0.33);
+uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
+uniform sampler2D shore_tex : filter_linear, repeat_disable;
+uniform vec4 shore_rect = vec4(0.0);
+uniform float shore_reach = 24.0;
+uniform vec2 wind = vec2(1.0, 0.3);
+uniform float ripple_scale = 0.22;
+uniform float ripple_strength = 0.45;
+uniform float lift = 0.0;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// (Lifted with distance, as water.gdshader: 4 cm over the ground is lost to it from afar.)
+	float far = length((VIEW_MATRIX * vec4(world_pos, 1.0)).xyz);
+	VERTEX.y += far * lift;
+}
+
+void fragment() {
+	vec2 drift = wind * 0.012;
+	vec2 uv = world_pos.xz * ripple_scale;
+	vec3 n1 = texture(ripples, uv + TIME * drift).rgb;
+	vec3 n2 = texture(ripples, uv * 2.3 - TIME * drift.yx * 1.7).rgb;
+	vec2 slope = (n1.xy + n2.xy - 1.0) * ripple_strength * (0.6 + 0.4 * clamp(length(wind) / 10.0, 0.0, 1.0));
+	vec3 up = normalize(vec3(slope.x, 1.0, slope.y));
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fresnel = pow(1.0 - facing, 4.0);
+
+	// How far from the bank (metres): far where there is no rectangle.
+	float d = shore_reach;
+	if (shore_rect.z > 0.0) {
+		d = texture(shore_tex, clamp((world_pos.xz - shore_rect.xy) / shore_rect.zw, 0.0, 1.0)).r * shore_reach;
+	}
+	float depth = smoothstep(0.3, shore_reach * 0.4, d);
+	vec3 body = mix(bank, deep, depth);
+	vec3 col = mix(body, shallow, fresnel * 0.6 * depth);
+	// Foam where the ripples lap the bank.
+	float lap = 0.55 + 0.9 * (n1.x - 0.5) + 0.25 * sin(TIME * 0.8 + world_pos.x * 0.6 + world_pos.z * 0.4);
+	float foam = (1.0 - smoothstep(0.0, 0.7, d - lap * 0.5)) * 0.8;
+	col = mix(col, vec3(0.85, 0.88, 0.85), foam);
+	ALBEDO = col;
+	// Clear at the bank (the ground shows through), opaque a few metres out; foam is opaque.
+	ALPHA = clamp(max(mix(0.3, 1.0, smoothstep(0.0, 5.0, d)), foam), 0.0, 1.0);
+	ROUGHNESS = 0.35;
+	METALLIC = 0.0;
+	SPECULAR = 0.05 + 0.12 * fresnel;
+	EMISSION = col * mix(0.35, 0.55, depth);
+}

@@ -102,6 +102,31 @@ func _run() -> void:
 		var at := near + (from - near).normalized() * 5.0
 		var to := near - at
 		views.append(["cover", Vector3(at.x, 0.1, at.y), rad_to_deg(atan2(-to.x, -to.y))])
+	# Water: the bank nearest the fighting area's middle seen from 5 m inland ("shore"), and from 7 m
+	# out in the water, swimming ("swim"), facing the same way.
+	if city and not city._deep_water.is_empty():
+		var c := city.play_centre()
+		var best := Vector2.INF
+		var best_in := Vector2.ZERO
+		for e: Array in city._deep_water:
+			var ring: PackedVector2Array = e[1]
+			for i in ring.size():
+				var q := Geometry2D.get_closest_point_to_segment(c, ring[i], ring[(i + 1) % ring.size()])
+				if best != Vector2.INF and q.distance_to(c) >= best.distance_to(c):
+					continue
+				var n := (ring[(i + 1) % ring.size()] - ring[i]).normalized().orthogonal()
+				if not Geometry2D.is_point_in_polygon(q + n * 2.0, ring):
+					n = -n
+				if Geometry2D.is_point_in_polygon(q + n * 2.0, ring) and not city._on_street(q + n * 2.0) and not city._in_building(q - n * 5.0):
+					best = q
+					best_in = n
+		if best != Vector2.INF:
+			var yaw_w := rad_to_deg(atan2(-best_in.x, -best_in.y))
+			var land := best - best_in * 5.0
+			var wet := best + best_in * 7.0
+			views.append(["shore", Vector3(land.x, 0.1, land.y), yaw_w])
+			views.append(["swim", Vector3(wet.x, 0.1, wet.y), yaw_w])
+			print("LOOK water bank at %s, inland %s" % [best.snapped(Vector2.ONE * 0.1), best_in.snapped(Vector2.ONE * 0.01)])
 	# `--wow-look-only=wall,cover`: only these views (a run takes minutes in software GL).
 	var only := String(GameState.cli.get("look-only", ""))
 	if only != "":
