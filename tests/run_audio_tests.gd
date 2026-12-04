@@ -56,7 +56,78 @@ func _run() -> void:
 	var under := _class_at(Vector3(0, 1.6, 0))
 	check(under == "covered" or under == "inside", "a roof over it: %s" % under)
 	check((load("res://core/audio_mix.gd") as GDScript).enclosure_of("alley") > 0.0 and (load("res://core/audio_mix.gd") as GDScript).enclosure_of("alley") < (load("res://core/audio_mix.gd") as GDScript).enclosure_of("covered"), "an alley sounds a little closed in, less than a roofed street")
+	await _swim_in_a_session()
 	_finish()
+
+
+const RANGE := "res://scenes/range/range.tscn"
+var _wet := false
+
+
+func _side(side_name: String, mode: String, port: int) -> Node:
+	var vp := SubViewport.new()
+	vp.name = side_name
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(vp)
+	set_multiplayer(SceneMultiplayer.new(), vp.get_path())
+	var r: Node = load(RANGE).instantiate()
+	r.mode = mode
+	r.port = port
+	r.map_name = "town"
+	r.ui_enabled = false
+	r.bots_passive = true
+	r.input_source = func() -> NetInput: return NetInput.new()
+	vp.add_child(r)
+	return r
+
+
+func _wait(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	return cond.call()
+
+
+## A server and a client over ENet: the client's body is put in "water" (a pond callable on its
+## own body); the splash, the strokes and the muffle follow, and the bubbles once it has no
+## breath; out of the water the muffle goes and a splash is heard coming out.
+func _swim_in_a_session() -> void:
+	AudioSetup.ensure()
+	var port := 20000 + randi() % 20000
+	var server := _side("Server", "server", port)
+	for i in 5:
+		await process_frame
+	var client := _side("Client", "client", port)
+	var up := await _wait(func() -> bool: return client.local_player != null and client._fx != null, 60.0)
+	check(up, "a client with its sound effects is up")
+	if not up:
+		return
+	var me: Node = client.local_player
+	var played: Dictionary = client._fx.played
+	check(int(played.get("splash_in", 0)) == 0 and AudioSetup.underwater == 0.0, "dry on the bank: no splash, no muffle")
+	me.water_at = func(_x: float, _z: float) -> bool: return _wet
+	_wet = true
+	var splashed := await _wait(func() -> bool: return int(played.get("splash_in", 0)) >= 1 and me.swimming, 20.0)
+	check(splashed, "into the water: a splash (%d), swimming %s" % [int(played.get("splash_in", 0)), me.swimming])
+	await _wait(func() -> bool: return AudioSetup.underwater > 0.7, 5.0)
+	check(AudioSetup.underwater > 0.7 and AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_WATER_LOW),
+		"swimming: the muffle is on (%.2f)" % AudioSetup.underwater)
+	await _wait(func() -> bool: return int(played.get("swim_stroke_1", 0)) + int(played.get("swim_stroke_2", 0)) >= 1, 6.0)
+	check(int(played.get("swim_stroke_1", 0)) + int(played.get("swim_stroke_2", 0)) >= 1, "a stroke is heard (%d, %d)" % [int(played.get("swim_stroke_1", 0)), int(played.get("swim_stroke_2", 0))])
+	check(int(played.get("bubbles", 0)) == 0, "no bubbles while there is breath")
+	me.stamina = 0.0
+	var drown := await _wait(func() -> bool: me.stamina = 0.0; return int(played.get("bubbles", 0)) >= 1, 8.0)
+	check(drown and me.drowning(), "no breath left: drowning, bubbles (%d)" % int(played.get("bubbles", 0)))
+	_wet = false
+	var out := await _wait(func() -> bool: return int(played.get("splash_out", 0)) >= 1, 8.0)
+	await _wait(func() -> bool: return AudioSetup.underwater < 0.01, 5.0)
+	check(out and AudioSetup.underwater < 0.01 and not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index(AudioSetup.SFX), AudioSetup.SFX_WATER_LOW),
+		"out of the water: a splash (%d), the muffle off (%.2f)" % [int(played.get("splash_out", 0)), AudioSetup.underwater])
+	print("sounds played: ", played)
 
 
 func check(cond: bool, label: String) -> void:

@@ -38,6 +38,17 @@ const SFX_DUST := 1
 ## And its loudness (an amplifier: the bus's own volume is the player's setting).
 const SFX_DUST_GAIN := 2
 const AMBIENCE_LOWPASS := 0
+## Ears in the water (set_underwater): a low-pass and a level on SFX, and on Ambience, after the
+## slots above (the room's and the dust's are rewritten every frame, so these have their own).
+const SFX_WATER_LOW := 3
+const SFX_WATER_GAIN := 4
+## A near blast's ducking of the world's sounds (set_blast_duck), its own amplifier.
+const SFX_DUCK := 5
+const AMBIENCE_WATER_LOW := 1
+const AMBIENCE_WATER_GAIN := 2
+## How far under the water the listener is now, and how deep the blast's ducking (for tests).
+static var underwater := 0.0
+static var duck := 0.0
 
 
 static func ensure() -> void:
@@ -64,9 +75,19 @@ static func ensure() -> void:
 	dust.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), dust)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), AudioEffectAmplify.new())
+	# Water, then the blast's duck: off (and not run) until used.
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), AudioEffectLowPassFilter.new())
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), AudioEffectAmplify.new())
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(SFX), AudioEffectAmplify.new())
+	for slot in [SFX_WATER_LOW, SFX_WATER_GAIN, SFX_DUCK]:
+		AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index(SFX), slot, false)
 	var lowpass := AudioEffectLowPassFilter.new()
 	lowpass.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(AMBIENCE), lowpass)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(AMBIENCE), AudioEffectLowPassFilter.new())
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(AMBIENCE), AudioEffectAmplify.new())
+	for slot in [AMBIENCE_WATER_LOW, AMBIENCE_WATER_GAIN]:
+		AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index(AMBIENCE), slot, false)
 	# Through a wall: muffled, then into SFX (its room as everything else's).
 	AudioServer.add_bus()
 	var m := AudioServer.bus_count - 1
@@ -131,3 +152,33 @@ static func set_dust(amount: float) -> void:
 	var gain := AudioServer.get_bus_effect(sfx, SFX_DUST_GAIN) as AudioEffectAmplify
 	if gain:
 		gain.volume_db = -8.0 * k
+
+
+## The ears at the water's edge (0 dry .. 1 under): everything dulled and quieter, the wind and the
+## crowd more so. Off (the effects not run) at 0.
+static func set_underwater(amount: float) -> void:
+	var sfx := AudioServer.get_bus_index(SFX)
+	var amb := AudioServer.get_bus_index(AMBIENCE)
+	if sfx < 0 or amb < 0 or AudioServer.get_bus_effect_count(sfx) <= SFX_DUCK or AudioServer.get_bus_effect_count(amb) <= AMBIENCE_WATER_GAIN:
+		return
+	underwater = clampf(amount, 0.0, 1.0)
+	var on := underwater > 0.001
+	var cutoff := AudioMix.num("underwater", "cutoff_hz", 650.0)
+	var k := pow(underwater, 0.6)
+	for pair: Array in [[sfx, SFX_WATER_LOW, SFX_WATER_GAIN, "sfx_db"], [amb, AMBIENCE_WATER_LOW, AMBIENCE_WATER_GAIN, "ambience_db"]]:
+		AudioServer.set_bus_effect_enabled(pair[0], pair[1], on)
+		AudioServer.set_bus_effect_enabled(pair[0], pair[2], on)
+		var low := AudioServer.get_bus_effect(pair[0], pair[1]) as AudioEffectLowPassFilter
+		# (Pitch is logarithmic: the cutoff falls by octaves, not by steps of Hz.)
+		low.cutoff_hz = 20000.0 * pow(cutoff / 20000.0, k)
+		(AudioServer.get_bus_effect(pair[0], pair[2]) as AudioEffectAmplify).volume_db = AudioMix.num("underwater", pair[3], -6.0) * underwater
+
+
+## A blast close by has the ears ringing: the world's sounds ducked (0 none .. 1 full). Off at 0.
+static func set_blast_duck(amount: float) -> void:
+	var sfx := AudioServer.get_bus_index(SFX)
+	if sfx < 0 or AudioServer.get_bus_effect_count(sfx) <= SFX_DUCK:
+		return
+	duck = clampf(amount, 0.0, 1.0)
+	AudioServer.set_bus_effect_enabled(sfx, SFX_DUCK, duck > 0.001)
+	(AudioServer.get_bus_effect(sfx, SFX_DUCK) as AudioEffectAmplify).volume_db = AudioMix.num("blast", "duck_db", -14.0) * duck

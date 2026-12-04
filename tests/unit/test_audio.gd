@@ -193,3 +193,61 @@ func test_places_and_night() -> void:
 		"open < alley < covered < inside: %s" % str(e))
 	check_eq(AudioMix.night_db("crowd", false), 0.0, "by day the crowd is as it is")
 	check(AudioMix.night_db("crowd", true) < -6.0 and AudioMix.night_db("traffic", true) < -6.0, "at night the crowd and the traffic are far quieter")
+
+
+## Water: a splash going in and coming out, strokes while moving (slower treading), bubbles only
+## when drowning; the sounds exist and are shaped like water (more low than high).
+func test_swim_sounds() -> void:
+	var sounds := RangeFx.load_sounds()
+	for name in ["splash_in", "splash_out", "swim_stroke_1", "swim_stroke_2", "bubbles", "heartbeat"]:
+		check(sounds.has(name), "%s is loaded" % name)
+	var s := SwimAudio.new()
+	check(s.update(false, false, 0.0, 0.1).is_empty(), "dry: silent")
+	check(s.update(true, false, 2.0, 0.1) == PackedStringArray(["splash_in"]), "entering the water: a splash")
+	var strokes := 0
+	var bubbles := 0
+	for i in 100:
+		for due in s.update(true, false, 2.0, 0.1):
+			strokes += 1 if due.begins_with("swim_stroke_") else 0
+			bubbles += 1 if due == "bubbles" else 0
+	check(strokes >= 8 and strokes <= 11 and bubbles == 0, "10 s swimming: about a stroke a second (%d), no bubbles" % strokes)
+	var treading := 0
+	for i in 100:
+		treading += s.update(true, false, 0.0, 0.1).size()
+	check(treading >= 3 and treading < strokes, "treading water: fewer strokes (%d)" % treading)
+	for i in 50:
+		for due in s.update(true, true, 0.0, 0.1):
+			bubbles += 1 if due == "bubbles" else 0
+	check(bubbles >= 2, "drowning: bubbles (%d in 5 s)" % bubbles)
+	check(s.update(false, false, 0.0, 0.1) == PackedStringArray(["splash_out"]), "climbing out: a splash")
+	check(s.update(false, false, 0.0, 0.1).is_empty(), "then dry and silent again")
+
+
+## The ears in the water: muffle on while swimming (a little more drowning), off on the bank; the
+## effects are not run when dry.
+func test_underwater_muffle() -> void:
+	AudioSetup.ensure()
+	var sfx := AudioServer.get_bus_index(AudioSetup.SFX)
+	var amb := AudioServer.get_bus_index(AudioSetup.AMBIENCE)
+	check(AudioServer.get_bus_effect(sfx, AudioSetup.SFX_WATER_LOW) is AudioEffectLowPassFilter and AudioServer.get_bus_effect(amb, AudioSetup.AMBIENCE_WATER_LOW) is AudioEffectLowPassFilter,
+		"both buses have a water low-pass of their own")
+	check(not AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_WATER_LOW), "dry: the water effects are off")
+	var s := SwimAudio.new()
+	for i in 20:
+		s.update(true, false, 1.0, 0.1)
+	AudioSetup.set_underwater(s.underwater)
+	var low := AudioServer.get_bus_effect(sfx, AudioSetup.SFX_WATER_LOW) as AudioEffectLowPassFilter
+	check(AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_WATER_LOW) and low.cutoff_hz < 2000.0, "swimming: SFX muffled (%.0f Hz)" % low.cutoff_hz)
+	var gain := AudioServer.get_bus_effect(amb, AudioSetup.AMBIENCE_WATER_GAIN) as AudioEffectAmplify
+	check(AudioServer.is_bus_effect_enabled(amb, AudioSetup.AMBIENCE_WATER_LOW) and gain.volume_db < -5.0, "swimming: ambience muffled and quieter (%.1f dB)" % gain.volume_db)
+	var swimming_cut := low.cutoff_hz
+	for i in 20:
+		s.update(true, true, 0.0, 0.1)
+	AudioSetup.set_underwater(s.underwater)
+	check(low.cutoff_hz <= swimming_cut, "drowning: no brighter (%.0f Hz)" % low.cutoff_hz)
+	for i in 20:
+		s.update(false, false, 0.0, 0.1)
+	AudioSetup.set_underwater(s.underwater)
+	check(s.underwater == 0.0 and not AudioServer.is_bus_effect_enabled(sfx, AudioSetup.SFX_WATER_LOW) and low.cutoff_hz > 15000.0, "out of the water: back to normal")
+	# The room's and the dust's own slots are untouched by the water.
+	check(AudioServer.get_bus_effect(sfx, AudioSetup.SFX_DUST) is AudioEffectLowPassFilter and AudioServer.get_bus_effect(sfx, AudioSetup.SFX_REVERB) is AudioEffectReverb, "reverb and dust slots unchanged")

@@ -6307,6 +6307,48 @@ func _hard_breathing(dt: float) -> void:
 		_fx.play_2d("breath_heavy_%d" % (randi() % 2 + 1), -6.0, 0.05)
 
 
+## What the bodies in the water sound like (SwimAudio, one per body): a splash going in and out, a
+## stroke now and then, bubbles for a drowning player; our own are close and flat, the others'
+## placed where they swim. The local player's ears muffle at the waterline (AudioSetup.set_underwater).
+## Others' swimming is read from the water under them, as the server decides it (presentation only).
+var _swimmers: Dictionary = {}
+func _swim_sounds(dt: float) -> void:
+	if _fx == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var hear := AudioMix.num("swim", "hear_distance", 28.0)
+	for id in players:
+		var p: NetPlayer = players[id]
+		var local := p == local_player
+		var wet := p.alive and not (p.in_plane or p.freefall or p.chute) and (p.swimming or (not local and p.water_at.is_valid() and bool(p.water_at.call(p.global_position.x, p.global_position.z))))
+		var tracker: SwimAudio = _swimmers.get(id)
+		if tracker == null:
+			if not wet:
+				continue
+			tracker = SwimAudio.new()
+			_swimmers[id] = tracker
+		var speed := Vector2(p.velocity.x, p.velocity.z).length()
+		var due := tracker.update(wet, local and p.drowning(), speed, dt)
+		if local:
+			if absf(AudioSetup.underwater - tracker.underwater) > 0.005:
+				AudioSetup.set_underwater(tracker.underwater)
+		elif not wet and not tracker.was_swimming and due.is_empty():
+			_swimmers.erase(id)
+		if not p.alive and not local:
+			continue
+		for sound in due:
+			var db := SwimAudio.level_db(sound)
+			if local:
+				_fx.play_2d(sound, db, 0.05)
+			elif cam and cam.global_position.distance_to(p.global_position) < hear:
+				_fx.play_3d(sound, p.global_position, db, 0.05)
+
+
+func _exit_tree() -> void:
+	AudioSetup.set_underwater(0.0)
+	AudioSetup.set_blast_duck(0.0)
+
+
 func _process(dt: float) -> void:
 	var frame_t0 := Time.get_ticks_usec()
 	_process_timed(dt)
@@ -6341,6 +6383,7 @@ func _process_timed(dt: float) -> void:
 		_was_in_plane = local_player.in_plane
 	_step_free_look(dt)
 	_hard_breathing(dt)
+	_swim_sounds(dt)
 	_reload_sounds()
 	_show_throw_arc()
 	_death_cam(dt)
