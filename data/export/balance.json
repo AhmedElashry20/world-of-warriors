@@ -97,6 +97,7 @@
 	"resting_fatigue_recovery_per_sec": 3.0,
 	"retire_age": 45,
 	"run_speed": 3.8,
+	"server_frame_cap_ratio": 1.0,
 	"skill_cap": 100.0,
 	"skill_start": 50.0,
 	"sleep_min_fatigue": 35.0,
