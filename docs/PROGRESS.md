@@ -12836,3 +12836,59 @@ The owner: "the player's walk and run, the jump, the landing by parachute". Deci
   wants it — it is a balance change touching the server's shot resolution, so it waits on his call.
 - Tests: unit 483, 0 failed (was 480; +3, no tree errors, no leaks). Bot integration unchanged
   (46 checks, 0 failed). The "Parse JSON failed" line was there before.
+
+### 2026-12-04 04:30 Riyadh — Cloud run, stage 1: performance (measured, five fixes)
+
+- **Where:** the cloud (Linux, 2 cores, Godot 4.7.2 official, `gl_compatibility` on software GL
+  under xvfb), branch `cloud/stages-2026-12-04`. Software GL frame rates are not costs here: draw
+  calls, objects, primitives and nodes are; CPU is timed headless or by the scripts' own timers.
+- **Measured** (Medium fixed for every run): the town square (`--wow-town-profile`), Riyadh's six
+  fixed views (`look_shot`), a hosted 8 v 8 team match with bots on Riyadh (`--wow-cost-probe`), a
+  dedicated server with 16 bots (Riyadh TDM) and with 100 (Baghdad operation), and new
+  `tools/draw_cost.gd` (each kind of thing in a view hidden in turn: what it costs). The table is in
+  `docs/PERFORMANCE_AUDIT.md` ("Stage 1 of the cloud run").
+- **Found:** in Riyadh's street view (534 draw calls in draw_cost) the buildings and ground 191, the
+  parked cars past 45 m 98 (7 surfaces a car cell), the technicals' gun mounts 30-36 (about 20 shapes
+  each), the first-person carbine 30 (30 pieces); in a match every soldier's carbine another ~30. On
+  the CPU: Range's frame was mostly `RangeFx.step` (each footstep's `play()` of an Ogg stream sets
+  up its decoder: 0.44 ms), and the soldier's aim pivot was set ~15 times a frame.
+- **Fixed** (one commit each, `git log`):
+  - `scenes/range/viewmodel.gd`: the carbine's pieces joined into one mesh a material
+    (`_join_pieces`, `joined_mesh`, `joined_lods`: each piece's levels of detail kept exactly);
+    third person and ground 30 -> 7 draw calls and 79 -> 10 nodes a carbine, first person 30 -> 12
+    (its sight's 8 pieces stay apart: their material is the model's alpha blend, sorted against the
+    glass). `tests/unit/test_carbine_join.gd`.
+  - `scenes/range/gun_mount.gd`: the technical's gun one mesh a material (post, turning head): two
+    technicals 206 -> 77 draw calls, the picture identical.
+  - `scenes/range/car_model.gd` + new `scenes/range/parked_car.gdshader`: a far parked car one
+    surface, each part its own material by index (`CarModel.one_surface`): 98 -> 14 draw calls in the
+    street view. `tests/unit/test_parked_car.gd`.
+  - `scenes/range/range_fx.gd`: the 43 footstep Oggs decoded once into in-memory WAVs
+    (`decoded_ogg`; files on disk unchanged): 407 -> 4.3 us a step. `tests/unit/test_footstep_wavs.gd`.
+  - `scenes/range/soldier_model.gd`: the aim pivot's terms added in locals, set twice a frame;
+    `tools/aim_trace.gd` (240 calls, full precision) gives the same file before and after; animate()
+    21.8-29.2 -> 19.3-24.9 us.
+  - Tools: `cost_probe`, `look_shot`, `town_showcase` fix the tier and print objects, nodes, memory
+    and the scripts' shares; `tools/draw_cost.gd` (`--wow-draw-cost[=street|cover|here]`).
+- **Before -> after:** town square 343 -> 323 draw calls (837k primitives, 3,894 nodes from 4,163);
+  Riyadh street 558 -> 400, cover 565 -> 403, door 397 -> 323, wall 449 -> 398, back 256 -> 234,
+  lane 178 -> 158 (triangles within 3 %); the team match 876 and 964 -> 605 and 482 draw calls,
+  8,286 -> 6,922 nodes, Range's scripts 1.18 and 1.04 -> 0.30 and 0.32 ms a game frame. Dedicated
+  servers unchanged (no server code touched): 16 bots 1.1-1.3 ms a tick, 100 players 4.2-4.8 ms.
+- **Look:** first-person pictures (`tools/viewmodel_preview.gd` hip, aimed, side) within 2/255 of
+  before; technicals identical (1 pixel by 1/255); 20 far cars in a telephoto view: 54 of 921,600
+  pixels differ (two parts' faces in one plane); the rifle icon (`tools/weapon_icons.gd`): 0.07 % of
+  its pixels (the model's own coplanar faces now settle in a fixed order). Riyadh's street and cover
+  views before and after look the same (smoke, clouds and grass move).
+- **Tests** (with the last fix in): `490 tests, 0 failed assertions`; movement `62 checks, 0
+  failed`; net `141 checks, 0 failed`; bot `46 checks, 0 failed`; match `36 checks, 0 failed`; city
+  (after the parked cars) `510 checks, 0 failed`. Baseline before this stage: dom `7 checks, 1
+  failed` and cp `17 checks, 1 failed` (bots reaching a flag / the landmark in time): there before,
+  not touched here.
+- **Still slow:** the district's flat ground (170 meshes with their own visibility ranges: 104 draw
+  calls of the street view); the facades (111, four shaders); the soldiers' animation in the engine
+  (~0.2 ms a soldier a frame headless); a dedicated server runs `_process` at 145 frames a second
+  for a 60 Hz tick; the 100-player server's physics step is twice its own tick. Nothing measured on
+  a phone or on a GPU.
+- **Next:** stage 2 (movement). For performance later: the flat ground joined per cell (keeping the
+  ranges and overlaps), then the far soldiers' animation rate (a look change: the owner's call).
