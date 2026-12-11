@@ -13304,9 +13304,16 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Tests: unit 572, 0 failed. Integration match 45/45, story 43/43, op 61/61, dom 7/7, hp 8/8, net 146/146.
 - Manual: hear the tension beat on a real machine; tune its level in data/audio/mix.json if it is too much.
 
-### 2026-12-11 — Fewer, lighter phone buttons
+## 2026-12-11 - Fewer, lighter phone buttons
+
 - The owner: "too many buttons, not nice". By default the phone screen now keeps what a fight needs (fire, aim, jump, crouch, prone, reload, grenade, bag, pause, the left fire button). Map, swap, view, free look and the two peeks wait behind a new setting, Settings.touch_more_buttons (off; the minimap already opens the map and the weapon bar already swaps).
 - Heal shows only with something to heal and a hurt to heal; boost only with pills and the boost not full; the throwable's choice only with a grenade in hand; the falcon only when it can fly. The layout editor still shows all of them.
 - The look: a fainter smoked disc with one thin rim (no heavy inner ring), a lighter stick.
 - Files: scenes/range/touch_controls.gd, scenes/range/range_hud.gd, autoload/settings.gd, ui/settings_panel.gd, localization/strings.csv, tests/unit/test_hud.gd, tests/unit/test_touch_turn.gd.
 - Tests: unit 573, 0 failed. Integration match 45/45.
+
+## 2026-12-11 - Wounds that change the fight
+
+- Completed: the owner asked that a shot in the leg makes the player limp and one in the arm weakens the aim. Both were there; they now show more. A hurt leg cannot sprint or tactical-sprint (it hobbles at the run's pace at best) and goes at 0.72 of its pace (was 0.8). A hurt arm opens the cone 1.6 times (was 1.3) and makes every kick 1.3 times stronger (`BalanceConfig.wound_arm_kick`, `WeaponSim.kick_factor`, set through the loadout). A first-aid kit mends both, as before. The heading of the previous entry is fixed below too.
+- Files: core/balance_config.gd, core/net/weapon_sim.gd, core/net/loadout.gd, scenes/range/net_player.gd, data/export/balance.json (re-exported), tests/unit/test_weapon.gd, tests/run_net_tests.gd.
+- Tests: unit 574, 0 failed. Integration match 45/45, hp 8/8, net 146/146.

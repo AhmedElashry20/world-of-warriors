@@ -99,6 +99,7 @@ var limb_hurt := false
 var bleeding := false
 ## The body's steadiness on every weapon's cone (a hurt arm shakes it: Wow::Loadout::AimFactor).
 var aim_factor := 1.0
+var kick_factor := 1.0
 var on_heal := Callable()
 ## The grenade cooking is a smoke.
 var cook_smoke := false
@@ -308,6 +309,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		switched = true
 	var healed := _step_heal(input, dt, sprinting)
 	current().aim_factor = aim_factor
+	current().kick_factor = kick_factor
 	var thrown := -1.0
 	var pulled := false
 	throw_left = maxf(throw_left - dt, 0.0)

@@ -133,6 +133,18 @@ func test_a_hurt_arm_or_a_winded_hand_widens_the_cone() -> void:
 	check_near(w.spread(0.0, true, false, 4.6), steady * shake, "a shaky hand widens the cone by just that factor")
 
 
+## The owner: "a shot in the arm, the aim is weak". A hurt arm also takes the kick harder.
+func test_a_hurt_arm_kicks_harder() -> void:
+	var a := WeaponSim.new(_rifle())
+	var b := WeaponSim.new(_rifle())
+	b.kick_factor = cfg().wound_arm_kick
+	check(cfg().wound_arm_kick > 1.0 and cfg().wound_arm_aim >= 1.5, "a hurt arm: the kick stronger, the cone half as wide again")
+	_hold(a, NetInput.FIRE, 0.05)
+	_hold(b, NetInput.FIRE, 0.05)
+	check(a.recoil.x > 0.0, "the first shot kicks up")
+	check_near(b.recoil.x, a.recoil.x * cfg().wound_arm_kick, "the hurt arm's first kick, by just that factor")
+
+
 func test_recoil_has_a_pattern() -> void:
 	var rifle: WeaponData = load("res://data/weapons/rifle.tres")
 	var pistol: WeaponData = load("res://data/weapons/pistol.tres")

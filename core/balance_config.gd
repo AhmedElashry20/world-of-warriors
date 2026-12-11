@@ -103,7 +103,7 @@ extends Resource
 ## limp) until a first-aid kit mends it.
 @export var fall_fracture_speed: float = 10.0
 @export var limb_from: float = 15.0
-@export var wound_leg_speed: float = 0.8
+@export var wound_leg_speed: float = 0.72
 ## Swimming (CLAUDE.md section 4: water deeper than 1.2 m): the share of the run's speed (0.42), the
 ## stamina it costs a second moving and (the share of that) treading water, and what a body with
 ## none left loses a second (drowning). No weapons, no jump, no sprint in the water.
@@ -112,8 +112,10 @@ extends Resource
 @export var swim_tread_share: float = 0.4
 @export var drown_damage_per_sec: float = 10.0
 ## A hurt arm (a weapon's hit on it of limb_from or more): every weapon's cone this much wider (the
-## aim shakes) until a first-aid kit mends it (Wow::Wounds's WoundArmAim).
-@export var wound_arm_aim: float = 1.3
+## aim shakes) and its kick this much stronger (the arm holds it less well), until a first-aid kit
+## mends it (Wow::Wounds's WoundArmAim). The owner: "a shot in the arm, the aim is weak".
+@export var wound_arm_aim: float = 1.6
+@export var wound_arm_kick: float = 1.3
 ## Breath in a fight (the online game): the most a soldier has (the Life mode's base with the
 ## attributes' start, 70 + 6 x 5), spent sprinting and jumping at the Life mode's rates
 ## (sprint_stamina_per_sec, jump_stamina_cost, by the ground's effort: sand costs more) and coming

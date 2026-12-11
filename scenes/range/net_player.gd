@@ -496,6 +496,7 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		if tired:
 			tired.buttons &= ~(NetInput.SPRINT | NetInput.TAC_SPRINT)
 			input = tired
+	loadout.kick_factor = cfg.wound_arm_kick if arm_wound else 1.0
 	loadout.aim_factor = (cfg.wound_arm_aim if arm_wound else 1.0) * (cfg.fight_stamina_aim if stamina < cfg.fight_stamina_shaky else 1.0)
 	if vault_left > 0.0:
 		_vault_step(dt)
@@ -583,7 +584,9 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 	elif input.has(NetInput.JUMP) and (grounded or velocity.y > -1.0) and not input.has(NetInput.CROUCH) and not prone and (_try_vault() or _try_window()):
 		return loadout.step(input, dt, 0.0, false, true, cfg.run_speed, peer_id * 1000003 + input.seq)
 	else:
-		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1
+		# A hurt leg cannot run: it hobbles at the run's pace at best (no sprint, no tactical sprint),
+		# as the owner asked ("a shot in the leg, he limps").
+		sprinting = FpsMovement.is_sprinting(input) and input.move.length() > 0.1 and not leg_wound
 		_step_tactical(input, dt)
 		var slope := FpsMovement.slope_speed(cfg, floor_normal, FpsMovement.wish_dir(input)) if grounded else 1.0
 		# The wind, out in the open and on the ground.
@@ -594,6 +597,8 @@ func simulate(input: NetInput, dt: float) -> Dictionary:
 		# A hurt leg: a limp, slower (the Unreal rules' WoundLegSpeed).
 		if leg_wound:
 			hurt *= cfg.wound_leg_speed
+			if FpsMovement.is_sprinting(input):
+				hurt *= cfg.run_speed / maxf(cfg.sprint_speed, 0.01)
 		velocity = FpsMovement.step_velocity(velocity, input, grounded, dt, cfg, _gravity, weapon.data.ads_move_factor, ground_speed * slope * float(blow[0]) * (cfg.swim_speed_factor if swimming else 1.0) * hurt * heal_slow(cfg, loadout.heal_left > 0.0) * loadout.boost_speed(), TAC_SPEED if tac_left > 0.0 else 1.0)
 	crouching = (input.has(NetInput.CROUCH) or slide_left > 0.0) and not prone
 	_step_stamina(dt, grounded)

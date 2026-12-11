@@ -54,6 +54,8 @@ func is_reloading() -> bool:
 
 ## The shooter's steadiness on the cone (a hurt arm: BalanceConfig.wound_arm_aim), set by the loadout.
 var aim_factor := 1.0
+## How hard the kick lands in the hands (a hurt arm: BalanceConfig.wound_arm_kick), set by the loadout.
+var kick_factor := 1.0
 
 
 ## Current cone half-angle in degrees.
@@ -129,7 +131,7 @@ func step(input: NetInput, dt: float, speed: float, grounded: bool, sprinting: b
 		cooldown += data.fire_interval()
 		bloom = minf(bloom + data.spread_per_shot, data.spread_max_bloom)
 		press_spent = not data.automatic
-		var k := lerpf(1.0, data.recoil_ads_factor, ads)
+		var k := lerpf(1.0, data.recoil_ads_factor, ads) * kick_factor
 		# Each weapon kicks in its own pattern, the same every burst (as Call of Duty's: a player
 		# learns to pull against it), with a little randomness on top. It was mostly random.
 		# (The pattern takes the place of recoil_side_bias's steady drift, which carried every long

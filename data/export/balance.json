@@ -168,8 +168,9 @@
 	"wind_tailwind_max_bonus": 0.06,
 	"wisdom_max": 0.15,
 	"wisdom_per_year": 0.008,
-	"wound_arm_aim": 1.3,
-	"wound_leg_speed": 0.8,
+	"wound_arm_aim": 1.6,
+	"wound_arm_kick": 1.3,
+	"wound_leg_speed": 0.72,
 	"xp_level_base": 100.0,
 	"xp_level_exponent": 1.5,
 	"xp_per_training_unit": 4.0
