@@ -13251,3 +13251,11 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Manual steps: `godot --headless --path . --import` after pulling; PROTOCOL 28; read the Arabic story text; play Hard/Veteran and m11/m12 on the Mac.
 - Next: bot-match difficulty; Gemini pictures for the new characters and cities; tune levels after play.
 - Stopped before 07:00 because of the owner's 70 % weekly usage cap (58 % at 23:55).
+
+## 2026-12-11 - Challenges, story chapter 4, first Blender models
+
+- Completed: daily and weekly challenges (core/challenges.gd, data/challenges.json, server-side logic and tests; not wired to match events, save or lobby yet); story chapter 4 "The Mirage" (m13 Riyadh Olaya, m14 Jeddah Al-Hamra, m15 Abu Dhabi, m16 Dubai rain), harder with time limits and stealth; generator for the first three Blender models (sandbag fighting position, Najdi mud gate, souq stall): run it to make glTF in assets/models and preview renders in docs/renders.
+- Files: core/challenges.gd, data/challenges.json, tests/unit/test_challenges.gd, data/story/m13..m16 + order.json, tests/unit/test_story.gd, localization/strings.csv, tools/assets/blender/make_props.py.
+- Tests: none run in Godot (no Godot in the cloud copy). Checked instead: GDScript parses (gdtoolkit), story missions against StoryMission.problems() rules in Python, every text key present in strings.csv, no duplicate keys.
+- Defects/limits: the models' files and renders are not in the repo yet: the cloud workspace could not reach GitHub's large-file storage (lfs.github.com), so only the script is committed; the new models are not placed in any map yet (city_map's clutter list would change the world layout); Godot will make their .import files on the next import; the shop design is cosmetic-only by the owner's decision, not built.
+- Manual: `blender -b --python tools/assets/blender/make_props.py` (needs the LFS textures pulled; add the three folders to CREDITS.md when committed); `godot --headless --path . --import`; run the unit tests; read the chapter 4 Arabic; open the three models in the editor.
