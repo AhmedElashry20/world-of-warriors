@@ -74,7 +74,13 @@
 						}
 					},
 					"index":2
-				}
+				},
+				"baseColorFactor":[
+					0.72,
+					0.6,
+					0.48,
+					1.0
+				]
 			}
 		},
 		{
@@ -90,7 +96,13 @@
 				"metallicFactor":0,
 				"metallicRoughnessTexture":{
 					"index":5
-				}
+				},
+				"baseColorFactor":[
+					0.75,
+					0.42,
+					0.28,
+					1.0
+				]
 			}
 		},
 		{
@@ -142,7 +154,13 @@
 						}
 					},
 					"index":8
-				}
+				},
+				"baseColorFactor":[
+					0.78,
+					0.68,
+					0.55,
+					1.0
+				]
 			}
 		},
 		{

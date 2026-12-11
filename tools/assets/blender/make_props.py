@@ -14,6 +14,7 @@ Props:
   souq_stall_01     a souq stall: palm-wood frame, hessian awning, crates of produce
 """
 import math
+import json
 import os
 import random
 import sys
@@ -39,8 +40,15 @@ def clear():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+# Each tinted material's tint, by name: Blender's glTF exporter drops the Multiply node between the
+# picture and the shader, so export() writes the tint into the file as its baseColorFactor.
+TINTS = {}
+
+
 def pbr(name, tex_set, scale=1.0, tint=None, res="1k"):
     """A Principled material from a texture set (diff, nor_gl, rough, ao), its UVs scaled."""
+    if tint:
+        TINTS[name] = tint
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -255,7 +263,7 @@ def make_najdi_gate():
 
 def make_souq_stall():
     rng = random.Random(3)
-    wood = pbr("stall_wood", "weathered_brown_planks", scale=0.45)
+    wood = pbr("stall_wood", "weathered_brown_planks", scale=0.45, tint=(0.72, 0.6, 0.48))
     cloth = pbr("awning", "hessian_230", tint=(0.75, 0.42, 0.28))
     parts = []
     W, D, H = 2.6, 1.6, 2.4
@@ -283,7 +291,7 @@ def make_souq_stall():
     aw.data.materials.append(cloth)
     aw.name = "stall_awning"
     # Crates of produce on the counter: oranges and dates, simple spheres in the crates.
-    crate_wood = pbr("crate_wood", "old_planks_02", scale=0.6)
+    crate_wood = pbr("crate_wood", "old_planks_02", scale=0.6, tint=(0.78, 0.68, 0.55))
     fruit = [plain("orange", (0.85, 0.38, 0.05), 0.45), plain("dates", (0.25, 0.1, 0.04), 0.35),
              plain("lemon", (0.85, 0.75, 0.15), 0.45)]
     crates = []
@@ -328,9 +336,22 @@ def export(o, pid):
     bpy.ops.export_scene.gltf(filepath=os.path.join(folder, f"{pid}.gltf"), export_format="GLTF_SEPARATE",
                               export_texture_dir="textures", use_selection=True, export_yup=True,
                               export_apply=True, export_image_format="JPEG")
+    tint_gltf(os.path.join(folder, f"{pid}.gltf"))
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     print(f"{pid}: exported, {tris} triangles")
     return tris
+
+
+def tint_gltf(path):
+    """Write each tinted material's tint as its baseColorFactor (glTF multiplies it by the picture)."""
+    with open(path) as f:
+        g = json.load(f)
+    for m in g.get("materials", []):
+        if m["name"] in TINTS:
+            m.setdefault("pbrMetallicRoughness", {})["baseColorFactor"] = [*TINTS[m["name"]], 1.0]
+    with open(path, "w") as f:
+        json.dump(g, f, indent="\t", separators=(",", ":"))
+        f.write("\n")
 
 
 def render(o, pid):

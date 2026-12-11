@@ -13361,3 +13361,11 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Phone APK: built here (Godot 4.7.2, Android SDK 35, debug key, arm64-v8a, package org.worldofwarriors.testbed). Godot stores `.ctex` and `.scn` uncompressed in the APK (`_should_compress_asset`); ETC2 data deflates by about 25 %, so the test build is repacked with those entries compressed, then zipaligned and signed again with the debug key (645 MB down to about 470 MB). Godot reads them through `AAssetManager`, which handles compressed entries; textures load a little slower.
 - Files: assets/models/{sandbag_wall_01,najdi_gate_01,souq_stall_01,metal_trash_can,plastic_crate_02,rollershutter_door,rollershutter_window_01}/textures/*.import.
 - Tests: unit 578, 0 failed.
+
+## 2026-12-11 - The town market's stalls are the souq stall model
+
+- Completed: the sixteen stalls round the town's market square are now the souq stall made in Blender (posts, a counter, a scalloped hessian awning, crates of oranges, dates and lemons), drawn as one MultiMesh, set back 0.2 m so the counter's front is the collision box's front. The collision (a box over each counter) is unchanged, so the server and the clients still agree. Sacks still lie before some stalls; the pots on the counters went (the model has its own crates).
+- The models' tints: Blender's glTF exporter drops the Multiply node between a picture and the shader, so the awning showed bare off-white hessian. `make_props.py` now writes each tinted material's tint as its `baseColorFactor` after export (`tint_gltf`), and the three committed models were given theirs (awning, sandbag hessian, palm beams; the stall's wood and crates now tinted warmer too).
+- New view `stall` in tools/town_showcase.gd (a stall from four metres).
+- Files: scenes/maps/town_map.gd, tools/assets/blender/make_props.py, assets/models/{souq_stall_01,sandbag_wall_01,najdi_gate_01}/*.gltf, tools/town_showcase.gd.
+- Tests: unit 578, 0 failed; match 45/45.
