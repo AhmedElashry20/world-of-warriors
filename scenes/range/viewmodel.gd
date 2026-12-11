@@ -40,6 +40,17 @@ const CARBINE_HIP_OFFSET := Vector3(0.169, -0.033, -0.291)
 const CARBINE_HIP_LEAN := Vector3(0.07, 0.03, -0.15)
 ## The carbine's turn at the hip (HIP_ROT's: the others').
 const CARBINE_HIP_ROT := Vector3(0.12, 0.33, 0.2)
+## The other long guns built from the pack (the marksman rifle and the owner's list: AK, MP5, M700
+## and the rest) held the same way since Dec 11: the right wrist on the grip at CLASSIC_GRIP_AT
+## (eye space, whatever the weapon's sights; classic_hip), turned in and canted, the butt off the
+## bottom right corner and both hands in the picture. (Until then they sat at their aimed pose plus
+## HIP_OFFSET: the marksman rifle's left hand 6 cm short of its handguard, 0.61 m from its shoulder
+## for an arm of 0.55, floating under it; an iron-sighted AK or M14 so close that the left hand
+## filled the picture and the rest of the rifle went off its bottom.)
+const CLASSIC_GRIP_AT := Vector3(0.207, -0.175, -0.387)
+const CLASSIC_HIP_ROT := Vector3(0.1, 0.3, 0.2)
+## Their shoulders at the hip, after them (from SHOULDERS + LONG_GUN_LEAN).
+const CLASSIC_HIP_LEAN := Vector3(0.07, 0.04, -0.15)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
 const HIP_ROT := Vector3(0.04, 0.19, 0.1)
@@ -359,7 +370,9 @@ func _ready() -> void:
 	add_child(_root)
 	_build_classic("M14", true)
 	_shoulders = SHOULDERS + LONG_GUN_LEAN
-	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_hip_lean = CLASSIC_HIP_LEAN
+	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), CLASSIC_HIP_ROT))
+	_hip_lean = Vector3.ZERO
 	# The shotgun: the left hand round the pump, palm up.
 	_root = Node3D.new()
 	add_child(_root)
@@ -2485,16 +2498,22 @@ func _build_classic(name: String, scoped := false, pistol := false) -> void:
 		_case_kind = "pistol"
 	else:
 		_ads_pose = Vector3(0.0, 0.0, -SIGHT_DISTANCE) - sight
-		_hip_pose = _ads_pose + HIP_OFFSET
 		# Behind and below the trigger; the left hand under the handguard, between the magazine
 		# and the muzzle.
 		_grip = trigger + Vector3(0.03, -0.045, 0.075)
 		_fore = Vector3(-0.035, _muzzle.y - 0.075, lerpf(mag.z, _muzzle.z, 0.3) + 0.03)
+		_hip_pose = classic_hip(_grip)
 		_case_kind = "rifle"
 	_mag = ClassicGun.mag_driver(gun)
 	_mag_rest = _root.global_transform.affine_inverse() * _mag.global_transform
 	_mag_centre = mag
 	_port = Vector3(0.016, front.y - 0.03, mag.z - 0.06)
+
+
+## A long gun from the pack at the hip (its middle, eye space): its grip's wrist place `grip` (its
+## own frame) at CLASSIC_GRIP_AT, the weapon turned CLASSIC_HIP_ROT.
+static func classic_hip(grip: Vector3) -> Vector3:
+	return CLASSIC_GRIP_AT - Basis.from_euler(CLASSIC_HIP_ROT) * grip
 
 
 ## Where the wrists go on a pack pistol, from its magazine's and its trigger's places: [the right
@@ -2564,11 +2583,12 @@ func _kit_index(index: int, data: WeaponData) -> int:
 	_shoulders = SHOULDERS if pistol else SHOULDERS + LONG_GUN_LEAN * 0.5
 	# (Its own shoulders at the hip: not the lean of the weapon in the hands as it is made.)
 	var keep_lean := _hip_lean
-	_hip_lean = Vector3.ZERO
+	# (A long gun's shoulders at the hip as the marksman rifle's: they lean in half as far aimed.)
+	_hip_lean = Vector3.ZERO if pistol else CLASSIC_HIP_LEAN + LONG_GUN_LEAN * 0.5
 	if pistol:
 		_kits.append(_kit(Vector3(-0.3, -0.55, -0.78), Vector3(-1.0, 0.0, 0.25), Vector3(0.75, -0.3, -0.6), Vector3(0.0, -1.0, 0.2), PISTOL_HIP_ROT))
 	else:
-		_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+		_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), CLASSIC_HIP_ROT))
 	_dress(_root)
 	_root.visible = false
 	_root = keep["root"]

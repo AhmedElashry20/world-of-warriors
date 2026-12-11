@@ -159,3 +159,13 @@ func test_what_is_seen_of_a_long_gun_is_never_in_the_wall() -> void:
 			d -= 0.01
 		check(worst <= 0.0, "the %s: nothing of its barrel that is in the picture is in a wall (%.1f cm in one %.2f m ahead)" % [gun, worst * 100.0, worst_at])
 		check(reach > 0.7 and reach < 1.0, "the %s's muzzle is %.3f m ahead of the eye at the hip" % [gun, reach])
+
+
+func test_the_pack_long_guns_put_the_grip_in_one_place() -> void:
+	# Whatever its sights (a scope, or iron sights 30 cm further back), each long gun from the pack
+	# is held by its grip at the same place at the hip, to the right and below the aim.
+	for grip: Vector3 in [Vector3(0.03, -0.041, 0.008), Vector3(0.03, 0.005, 0.01), Vector3(0.03, -0.057, 0.033)]:
+		var hip := Viewmodel.classic_hip(grip)
+		var at := hip + Basis.from_euler(Viewmodel.CLASSIC_HIP_ROT) * grip
+		check(at.is_equal_approx(Viewmodel.CLASSIC_GRIP_AT), "the grip at its place (%s)" % at)
+	check(Viewmodel.CLASSIC_GRIP_AT.x > 0.1 and Viewmodel.CLASSIC_GRIP_AT.y < -0.1 and Viewmodel.CLASSIC_GRIP_AT.z < -0.3, "to the right, below and ahead of the eye")
