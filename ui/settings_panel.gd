@@ -132,6 +132,11 @@ func _ready() -> void:
 		ri.button_pressed = Settings.touch_real_icons
 		ri.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_real_icons", on))
 		add_child(ri)
+		var mb := CheckButton.new()
+		mb.text = tr("settings.touch_more_buttons")
+		mb.button_pressed = Settings.touch_more_buttons
+		mb.toggled.connect(func(on: bool) -> void: Settings.set_value("touch_more_buttons", on))
+		add_child(mb)
 		add_child(UIKit.button("touch.edit", func() -> void:
 			var ed := TouchLayoutEditor.new()
 			# Over everything on screen (the menu or the match).

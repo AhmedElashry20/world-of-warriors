@@ -136,9 +136,48 @@ func test_driving_buttons() -> void:
 	t.size = Vector2(1280, 720)
 	t.driving = true
 	check(not t._shows("fire") and not t._shows("aim") and not t._shows("jump"), "no weapon buttons while driving")
-	check(t._shows("use") and t._shows("map") and t._shows("pause"), "get-out, map and pause stay")
+	check(t._shows("use") and t._shows("pause"), "get-out and pause stay")
+	var was := Settings.touch_more_buttons
+	Settings.touch_more_buttons = true
+	check(t._shows("map") and t._shows("view"), "with the extra buttons on, the map and view buttons stay too")
+	Settings.touch_more_buttons = was
 	t.driving = false
 	check(t._shows("fire"), "on foot again, the fire button is back")
+	t.free()
+
+
+## The owner: "too many buttons". By default the phone screen keeps only what a fight needs; the
+## map, swap, view, free look and peeks wait for Settings.touch_more_buttons, and the meds, the
+## throwable's choice and the falcon show only when they can be used.
+func test_fewer_buttons_by_default() -> void:
+	var was := Settings.touch_more_buttons
+	Settings.touch_more_buttons = false
+	var t := TouchControls.new()
+	t.size = Vector2(1280, 720)
+	for n in TouchControls.EXTRAS:
+		check(not t._shows(n), "%s hidden by default" % n)
+	for n in ["fire", "aim", "jump", "crouch", "prone", "reload", "grenade", "pause", "bag"]:
+		check(t._shows(n), "%s still there" % n)
+	t.can_heal = false
+	t.can_boost = false
+	t.falcon_rest = 0.5
+	check(not t._shows("heal") and not t._shows("boost") and not t._shows("falcon") and not t._shows("smoke"), "nothing to heal, no pills, the falcon resting, no grenade in hand: those four hidden")
+	t.can_heal = true
+	t.falcon_rest = 0.0
+	t.grenade_ready = true
+	check(t._shows("heal") and t._shows("falcon") and t._shows("smoke"), "hurt with a bandage, the falcon ready, a grenade in hand: they show")
+	var seen := TouchControls.BUTTONS.filter(func(b: Array) -> bool: return t._shows(b[0])).size()
+	check(seen <= 14, "at most 14 buttons on screen (%d)" % seen)
+	t.map_rect = Rect2(0, 0, 400, 400)
+	check(t._shows("map"), "the open map keeps its own button to close it")
+	t.map_rect = Rect2()
+	t.editing = true
+	t.can_heal = false
+	check(t._shows("swap") and t._shows("heal"), "laying them out, every button is there to move")
+	Settings.touch_more_buttons = true
+	t.editing = false
+	check(t._shows("swap") and t._shows("lean_l"), "with the extra buttons on, they are back")
+	Settings.touch_more_buttons = was
 	t.free()
 
 

@@ -82,6 +82,8 @@ func test_gyro_turn() -> void:
 ## Free look (PUBG's eye): a thumb held on the eye button and dragged turns the free look, not the
 ## player's view; let go, it stops.
 func test_free_look_button() -> void:
+	# An extra button: shown with Settings.touch_more_buttons.
+	Settings.touch_more_buttons = true
 	var tc := TouchControls.new()
 	tc.size = Vector2(1280, 720)
 	var at := tc._centre(["look", TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == "look")[0][1]])
@@ -93,6 +95,7 @@ func test_free_look_button() -> void:
 	check(free.x > 0.1 and tc.take_look() == Vector2.ZERO, "dragged left: the free look turns left (%.2f rad), the view itself not" % free.x)
 	tc._touch(3, at, false)
 	check(not tc.free_looking, "let go: no longer free looking")
+	Settings.touch_more_buttons = false
 	tc.free()
 
 
@@ -119,6 +122,8 @@ func test_run_lock() -> void:
 ## The peek buttons (PUBG's): tapped, the soldier leans that way; tapped again, upright; the other
 ## one leans the other way at once.
 func test_peek_buttons() -> void:
+	# An extra button: shown with Settings.touch_more_buttons.
+	Settings.touch_more_buttons = true
 	var tc := TouchControls.new()
 	tc.size = Vector2(1280, 720)
 	var where := func(n: String) -> Vector2: return tc._centre(["", TouchControls.BUTTONS.filter(func(b: Array) -> bool: return b[0] == n)[0][1]])
@@ -134,4 +139,5 @@ func test_peek_buttons() -> void:
 	tc._touch(4, r, true)
 	tc._touch(4, r, false)
 	check(tc.buttons() & (NetInput.LEAN_LEFT | NetInput.LEAN_RIGHT) == 0, "right tapped again: upright")
+	Settings.touch_more_buttons = false
 	tc.free()

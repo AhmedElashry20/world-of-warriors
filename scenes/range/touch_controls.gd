@@ -165,6 +165,22 @@ var falcon_rest := 0.0:
 		if absf(v - falcon_rest) > 0.004 or (v <= 0.0) != (falcon_rest <= 0.0):
 			falcon_rest = v
 			queue_redraw()
+## What the heal and boost buttons would do now (set by the HUD): each shows only while it can
+## (something to heal with and hurt enough; pills carried and the boost not full), as the phone
+## shooters show their meds.
+var can_heal := true:
+	set(v):
+		if v != can_heal:
+			can_heal = v
+			queue_redraw()
+var can_boost := true:
+	set(v):
+		if v != can_boost:
+			can_boost = v
+			queue_redraw()
+## The extras (map, swap, view, free look, the peeks) shown only with Settings.touch_more_buttons:
+## the minimap opens the map and the weapon bar swaps (range_hud.touch_tap).
+const EXTRAS := ["map", "swap", "view", "look", "lean_l", "lean_r"]
 var _heal := false
 var _use := false
 var _sprint := false
@@ -492,6 +508,19 @@ func _shows(name: String) -> bool:
 		return false
 	if name == "talk" and not can_talk:
 		return false
+	# Laying them out, every button is there to move.
+	if not editing:
+		if name in EXTRAS and not Settings.touch_more_buttons and not (name == "map" and map_rect.has_area()):
+			return false
+		if name == "heal" and not can_heal:
+			return false
+		if name == "boost" and not can_boost:
+			return false
+		# The throwable's choice only with a grenade in hand; the falcon only when it can fly.
+		if name == "smoke" and not grenade_ready:
+			return false
+		if name == "falcon" and falcon_rest > 0.0:
+			return false
 	# The whole map open: only its own button (to close it) and pause stay over it, as PUBG's;
 	# the stick still walks.
 	if map_rect.has_area() and not name in ["map", "pause"]:
@@ -508,14 +537,14 @@ func _scale() -> float:
 func _draw() -> void:
 	var s := _scale()
 	var a := Settings.touch_opacity
-	var edge := Color(1, 1, 1, 0.6 * a)
-	var fill := Color(0, 0, 0, 0.28 * a)
+	var edge := Color(1, 1, 1, 0.38 * a)
+	var fill := Color(0.05, 0.06, 0.07, 0.22 * a)
 	# The stick: where the thumb is, else resting at home so it is always there to find.
 	var origin := _stick_origin if _stick_finger >= 0 else Vector2(size.x * STICK_HOME.x, size.y * STICK_HOME.y)
-	draw_circle(origin, STICK_RADIUS * s, fill)
-	draw_arc(origin, STICK_RADIUS * s, 0.0, TAU, 64, edge, 2.4 * s, true)
-	draw_circle(origin + move * STICK_RADIUS * s, 36.0 * s, Color(1, 1, 1, 0.42 * a))
-	draw_arc(origin + move * STICK_RADIUS * s, 36.0 * s, 0.0, TAU, 40, Color(1, 1, 1, 0.7 * a), 2.0 * s, true)
+	draw_circle(origin, STICK_RADIUS * s, Color(fill, fill.a * 0.7))
+	draw_arc(origin, STICK_RADIUS * s, 0.0, TAU, 64, edge, 1.6 * s, true)
+	draw_circle(origin + move * STICK_RADIUS * s, 34.0 * s, Color(1, 1, 1, 0.3 * a))
+	draw_arc(origin + move * STICK_RADIUS * s, 34.0 * s, 0.0, TAU, 40, Color(1, 1, 1, 0.55 * a), 1.6 * s, true)
 	# Pushed far forward: running (a mark at the top of the ring).
 	# The run zone above the ring, lit while the thumb is in it.
 	var run_at := origin + Vector2(0, -STICK_RADIUS * s * (SPRINT_PAST + 0.25))
@@ -545,12 +574,11 @@ func _draw() -> void:
 		var on: bool = (b[0] in ["fire", "fire_l"] and firing) or (b[0] == "aim" and aiming) or (b[0] == "lean_l" and lean < 0) or (b[0] == "lean_r" and lean > 0) or (b[0] == "crouch" and crouching) \
 				or (b[0] == "prone" and proning) or (b[0] == "grenade" and grenade_ready) or (b[0] == "smoke" and (smoke or flash)) \
 				or (b[0] == "talk" and talking)
-		# A dark glassy disc with a lighter inner ring and a thin bright rim (lit orange while on;
+		# A faint smoked disc with one thin rim, so the world shows through (lit orange while on;
 		# the talk button gold when it talks to the squad, as the squad's markers).
-		var lit := Color(0.91, 0.72, 0.29, 0.6 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.45 * a)
+		var lit := Color(0.91, 0.72, 0.29, 0.5 * a) if b[0] == "talk" and squad_talk else Color(1, 0.5, 0.15, 0.4 * a)
 		draw_circle(c, r, lit if on else fill)
-		draw_arc(c, r * 0.82, 0.0, TAU, 48, Color(1, 1, 1, 0.08 * a), r * 0.3, true)
-		draw_arc(c, r - 1.2 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.95 * a) if on else edge, 2.4 * s, true)
+		draw_arc(c, r - 0.8 * s, 0.0, TAU, 48, Color(1, 0.8, 0.45, 0.9 * a) if on else edge, 1.6 * s, true)
 		_symbol(b[0], c, r * 0.5, s)
 
 

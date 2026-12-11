@@ -61,6 +61,9 @@ var touch_look_sensitivity: float = 0.55
 var touch_left_fire: bool = true
 ## The on-screen buttons' icons: the owner's flat white ones (PUBG's look) or his realistic ones.
 var touch_real_icons: bool = false
+## The extra phone buttons (map, swap, view, free look and the two peeks) shown too; off, the
+## screen keeps only what a fight needs (the minimap and the weapon bar open the map and swap).
+var touch_more_buttons: bool = false
 ## Turning by swipe speed (TouchControls.turn_gain; 0 off, 1 most) and the look speed while firing
 ## as a share of the normal one.
 var touch_turn_accel: float = 0.5
@@ -159,6 +162,7 @@ func load_settings() -> void:
 	touch_aim_sensitivity = clampf(_num(cf.get_value("touch", "aim_sensitivity", touch_aim_sensitivity), touch_aim_sensitivity), 0.2, 1.0)
 	touch_left_fire = cf.get_value("touch", "left_fire", touch_left_fire) == true
 	touch_real_icons = cf.get_value("touch", "real_icons", touch_real_icons) == true
+	touch_more_buttons = cf.get_value("touch", "more_buttons", touch_more_buttons) == true
 	touch_look_sensitivity = clampf(_num(cf.get_value("touch", "look_sensitivity", touch_look_sensitivity), touch_look_sensitivity), 0.15, 1.5)
 	touch_layout = _layout(cf.get_value("touch", "layout", {}))
 	touch_turn_accel = clampf(_num(cf.get_value("touch", "turn_accel", touch_turn_accel), touch_turn_accel), 0.0, 1.0)
@@ -213,6 +217,7 @@ func save_settings() -> void:
 	cf.set_value("touch", "aim_sensitivity", touch_aim_sensitivity)
 	cf.set_value("touch", "left_fire", touch_left_fire)
 	cf.set_value("touch", "real_icons", touch_real_icons)
+	cf.set_value("touch", "more_buttons", touch_more_buttons)
 	cf.set_value("touch", "look_sensitivity", touch_look_sensitivity)
 	cf.set_value("touch", "layout", touch_layout)
 	cf.set_value("touch", "turn_accel", touch_turn_accel)
@@ -313,6 +318,8 @@ func set_value(key: String, value: Variant) -> void:
 			touch_left_fire = bool(value)
 		"touch_real_icons":
 			touch_real_icons = bool(value)
+		"touch_more_buttons":
+			touch_more_buttons = bool(value)
 		"touch_look_sensitivity":
 			touch_look_sensitivity = clampf(float(value), 0.15, 1.5)
 		"touch_layout":

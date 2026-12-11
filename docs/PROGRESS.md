@@ -13303,3 +13303,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Files: core/match/bounty.gd (new), core/audio_mix.gd, core/challenges.gd, data/challenges.json, scenes/range/range.gd, scenes/range/match_hud.gd, scenes/range/hud_minimap.gd, scenes/range/hud_compass.gd, localization/strings.csv, tests/unit/test_bounty.gd (new), tools/match_showcase.gd (`--wow-match-wanted`).
 - Tests: unit 572, 0 failed. Integration match 45/45, story 43/43, op 61/61, dom 7/7, hp 8/8, net 146/146.
 - Manual: hear the tension beat on a real machine; tune its level in data/audio/mix.json if it is too much.
+
+### 2026-12-11 — Fewer, lighter phone buttons
+- The owner: "too many buttons, not nice". By default the phone screen now keeps what a fight needs (fire, aim, jump, crouch, prone, reload, grenade, bag, pause, the left fire button). Map, swap, view, free look and the two peeks wait behind a new setting, Settings.touch_more_buttons (off; the minimap already opens the map and the weapon bar already swaps).
+- Heal shows only with something to heal and a hurt to heal; boost only with pills and the boost not full; the throwable's choice only with a grenade in hand; the falcon only when it can fly. The layout editor still shows all of them.
+- The look: a fainter smoked disc with one thin rim (no heavy inner ring), a lighter stick.
+- Files: scenes/range/touch_controls.gd, scenes/range/range_hud.gd, autoload/settings.gd, ui/settings_panel.gd, localization/strings.csv, tests/unit/test_hud.gd, tests/unit/test_touch_turn.gd.
+- Tests: unit 573, 0 failed. Integration match 45/45.

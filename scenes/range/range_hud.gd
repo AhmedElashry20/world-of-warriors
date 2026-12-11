@@ -655,6 +655,9 @@ func _process_timed(dt: float) -> void:
 		session.touch.use_context = session.use_context()
 		session.touch.can_talk = session.voice_mic != null and session.has_people_to_hear()
 		session.touch.squad_talk = not session.squad_mates.is_empty()
+		var lo = session.local_player.loadout if session.local_player else null
+		session.touch.can_heal = lo != null and lo.heal_choice() != ""
+		session.touch.can_boost = lo != null and lo.pills > 0 and lo.boost < lo.BOOST_MAX - 1.0
 		if not session.touch.carry2.is_valid():
 			session.touch.carry2 = func() -> bool: return session.local_player != null and session.local_player.loadout.primary2 >= 0
 		if session.touch.weapon2 and not session.touch.carry2.call():
