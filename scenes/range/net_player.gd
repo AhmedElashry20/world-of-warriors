@@ -1184,6 +1184,7 @@ func _process_timed(dt: float) -> void:
 		_visual.visible = true
 		if _soldier == null:
 			_soldier = SoldierModel.new()
+			_soldier.manner = SoldierModel.manner_for(peer_id)
 			_soldier.team = team
 			_visual.add_child(_soldier)
 	# (Again every half second while so: a helmet or a vest put on adds meshes.)
@@ -1200,6 +1201,7 @@ func _process_timed(dt: float) -> void:
 				g.remove_meta("cast_was")
 	if riding and _soldier == null:
 		_soldier = SoldierModel.new()
+		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
 		_visual.add_child(_soldier)
 	# Third person eases in and out; aiming (and the killcam) bring the view back into the eyes.
@@ -1207,6 +1209,7 @@ func _process_timed(dt: float) -> void:
 	var dropping := (freefall or chute) and is_local
 	if dropping and _soldier == null:
 		_soldier = SoldierModel.new()
+		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
 		_visual.add_child(_soldier)
 	var tpp_want := 1.0 if (third_person or dropping) and alive and weapon.ads < 0.4 and not camera_held else 0.0
@@ -1836,6 +1839,7 @@ func set_third_person(on: bool) -> void:
 	third_person = on
 	if on and _soldier == null:
 		_soldier = SoldierModel.new()
+		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
 		_visual.add_child(_soldier)
 
@@ -1846,6 +1850,7 @@ func _build_visual() -> void:
 	# The local player sees only the first-person rifle; others see a soldier.
 	if not is_local:
 		_soldier = SoldierModel.new()
+		_soldier.manner = SoldierModel.manner_for(peer_id)
 		_soldier.team = team
 		_visual.add_child(_soldier)
 

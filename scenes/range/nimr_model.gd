@@ -20,6 +20,8 @@ const TEAM_TINT := {0: Color(1.25, 1.15, 0.88), 1: Color(0.45, 0.45, 0.48)}
 const CLOTH := ["Mark_Kitel_1", "Mark_Pants_1", "Mark_Plate_1", "Mark_Pouches_1", "Mark_Helmet1", "Mark_Gloves_1", "Mark_Boots_2"]
 
 static var _materials := {}
+## The face mask's cloth toned down (multiplies its map): see material().
+const HEAD_MASK_TONE := Color(0.74, 0.68, 0.66)
 
 
 ## The creation screen's "outfit" choices as tints on the cloth: its own olive, our side's khaki,
@@ -236,5 +238,11 @@ static func material(name: String, team := -1) -> Material:
 		if ao:
 			m.ao_enabled = true
 			m.ao_texture = ao
+		if name == "Mark_HeadMasked":
+			# The face mask's cloth: its map is a bright, yellowish olive with no roughness map, and
+			# in the sun it read as a green plastic face ("the player does not look real", the
+			# owner). Toned down to the shirt's dull olive, and as matt as cloth.
+			m.albedo_color = HEAD_MASK_TONE
+			m.roughness = 1.0
 	_materials[key] = m
 	return m

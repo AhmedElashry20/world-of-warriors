@@ -128,6 +128,10 @@ var _punch_ik: TwoBoneIK3D
 var female := false
 ## Picks this person's clip for each civilian role.
 var variant := 0
+## How this one carries himself (manner_for): set before the model enters the tree, else he stands
+## as everyone did. The owner: "everyone moves the same"; each soldier, player or bot, now has his
+## own lean, head, breath, rifle carry and glances round when standing.
+var manner := {}
 ## Traditional dress over the avatar (see Garment.dress); empty keeps the avatar's own clothes.
 var dress := {}
 ## Team match: 0 or 1 wears that team's camo (tools/team_camo.py), -1 the avatar's own.
@@ -261,6 +265,32 @@ var _dropped: RigidBody3D
 var _rifle_rest := Transform3D.IDENTITY
 ## Uniform part ("body", "helmet", "equipment") -> its materials, so the team camo can be swapped.
 var _uniform := {}
+
+
+## A soldier's manner from a seed (his peer id: the same on every machine, so everyone sees him the
+## same): "lean" forward (radians), "head" tilt (roll, radians), "breath" rate (share), "carry" the
+## low ready lower or higher (radians), "glance" how often he looks round standing (seconds between)
+## and "glance_far" how far (radians). Kept small: a manner, not a limp.
+static func manner_for(seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(seed * 7919 + 101)
+	return {"lean": rng.randf_range(-0.02, 0.12), "head": rng.randf_range(-0.06, 0.06),
+		"breath": rng.randf_range(0.82, 1.22), "carry": rng.randf_range(-0.1, 0.08),
+		"glance": rng.randf_range(3.5, 9.0), "glance_far": rng.randf_range(0.35, 0.75) * (1.0 if rng.randf() < 0.5 else -1.0)}
+
+
+## Looking round, standing at ease: how far the head is turned (radians, + left) `t` seconds into a
+## glance cycle of `every` seconds, `far` at most: a turn of GLANCE_TIME, held, and back.
+const GLANCE_TIME := 1.6
+static func glance_turn(t: float, every: float, far: float) -> float:
+	var c := fposmod(t, maxf(every, GLANCE_TIME + 0.1))
+	if c > GLANCE_TIME:
+		return 0.0
+	return far * sin(PI * c / GLANCE_TIME) * (1.0 if int(t / maxf(every, 0.1)) % 2 == 0 else -1.0)
+
+
+var _glance_clock := randf() * 5.0
+var _at_ease := 0.0
 
 
 func _ready() -> void:
@@ -723,6 +753,13 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	_shell_down = move_toward(_shell_down, 1.0 if _arm == "reload_shell" else 0.0, sdt * 4.0)
 	raised *= 1.0 - RELOAD_LOWER * ease(_shell_down, -1.6)
 	_bend = look_bend(pitch, lying_now or not bend_with_look or not armed, slide)
+	# His own manner (manner_for): a lean, a head held a little to one side, and standing at ease
+	# with the weapon down, a look round now and then.
+	if not manner.is_empty() and not lying_now and fall <= 0.0:
+		_bend += float(manner["lean"]) * (1.0 - 0.6 * ease(raised, -1.8)) * (1.0 - slide)
+		var ease_want := (1.0 - smoothstep(0.1, 0.5, speed)) * (1.0 - ease(raised, -1.8)) * (1.0 - crouch)
+		_at_ease = move_toward(_at_ease, ease_want, sdt * 2.0)
+		_glance_clock += sdt
 	# A shot rocks the shoulders back with the kick.
 	_bend += kick_rot * 0.35 * (0.0 if lying_now else 1.0)
 	# Hit: the chest knocked back and turned away from the bullet, the head thrown with it.
@@ -732,6 +769,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 	# no cheek on a stock, and the body square to the target, not bladed.
 	var long_gun := _slot != 1
 	_head = head_turn(pitch, ease(raised, -1.8) if long_gun else 0.0, lying_now or not bend_with_look or not armed)
+	if not manner.is_empty() and not lying_now:
+		_head.y += float(manner["head"]) * (1.0 - ease(raised, -1.8))
 	_raised_seen = 0.0 if lying_now or not armed else ease(raised, -1.8)
 	_blade = (BLADE if long_gun else 0.0) * _raised_seen * (1.0 if bend_with_look else 0.0) * (1.0 - slide) * lerpf(1.0, BLADE_MOVING, smoothstep(0.3, 1.4, speed))
 	# Crouched aimed (still or walking): the crouch clips hunch the back right over, and with the rifle
@@ -795,7 +834,8 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 		# leans back near the ground: the rifle comes down to its chest.
 		var base := Vector3(0.0, lerpf(lerpf(1.4, 0.98, crouch), 0.62, slide if _has_slide else 0.0) - _clip_drop, 0.0)
 		var low := -LOW_READY * (1.0 - ease(raised, -1.8))
-		rot.x = lerpf(-LOW_READY, pitch, ease(raised, -1.8)) + counter_tilt
+		var low_ready := LOW_READY + (float(manner["carry"]) if not manner.is_empty() else 0.0)
+		rot.x = lerpf(-low_ready, pitch, ease(raised, -1.8)) + counter_tilt
 		# The low-ready part of the turn is about the shoulder, not the pivot's own origin.
 		var shoulder := SHOULDER + (base - Vector3(0.0, 1.4, 0.0))
 		var pos := shoulder + Basis(Vector3.RIGHT, low) * (base - shoulder)
@@ -839,7 +879,7 @@ func animate(speed: float, crouch: float, pitch: float, counter_tilt := 0.0, rai
 			rot.x += (-ARM_SAG_TP + (sin(TAU * 7.3 * tt) + 0.6 * sin(TAU * 11.1 * tt)) * ARM_TREMOR_TP) * arm_hurt
 			rot.y += sin(TAU * 6.1 * tt + 0.7) * ARM_TREMOR_TP * arm_hurt
 		# Out of breath (`puff`, set by the body): faster and deeper, and seen walking too.
-		_breath_clock += dt * lerpf(1.0, PUFF_RATE, puff)
+		_breath_clock += dt * lerpf(float(manner.get("breath", 1.0)), PUFF_RATE, puff)
 		var still := maxf(1.0 - smoothstep(0.1, 0.6, speed), puff * (1.0 - smoothstep(2.0, 4.0, speed))) * (0.0 if lying else 1.0)
 		if still > 0.0:
 			var br := idle_breath(_breath_clock, _breath_phase, _raised_seen) * still * lerpf(1.0, PUFF_DEPTH, puff)
@@ -951,11 +991,18 @@ static func look_bend(pitch: float, off: bool, slide_amount: float) -> float:
 	return clampf(pitch * BEND_SHARE, -BEND_MAX, BEND_MAX) * (1.0 - clampf(slide_amount, 0.0, 1.0))
 
 
+## The head's turn for a look round now (manner_for), standing at ease only.
+func _glance() -> float:
+	if manner.is_empty() or _at_ease <= 0.0:
+		return 0.0
+	return glance_turn(_glance_clock, float(manner["glance"]), float(manner["glance_far"])) * ease(_at_ease, -1.6)
+
+
 func _apply_twist() -> void:
 	if skeleton == null:
 		return
 	if _twist_mod == null:
-		if absf(twist) < 0.001 and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx() and _arm_amount <= 0.0 \
+		if absf(twist) < 0.001 and _at_ease <= 0.0 and manner.is_empty() and absf(_bend) < 0.001 and absf(side_bend) < 0.001 and _head.is_zero_approx() and _blade < 0.001 and flinch.is_zero_approx() and _arm_amount <= 0.0 \
 				and absf(_clip_chest) < 0.001 and absf(_clip_head) < 0.001:
 			return
 		_twist_mod = TurnTwist.new()
@@ -963,7 +1010,7 @@ func _apply_twist() -> void:
 		skeleton.move_child(_twist_mod, 0)
 	# (A tactical clip's own chest turn squared back, CHEST_SQUARE of it, and its head to the aim.)
 	_twist_mod.twist = twist - _blade - flinch.x * FLINCH_TWIST + action_turn(_arm, _arm_amount) - _clip_chest * CHEST_SQUARE
-	_twist_mod.head_yaw = _blade - (_clip_head - _clip_chest * CHEST_SQUARE)
+	_twist_mod.head_yaw = _blade - (_clip_head - _clip_chest * CHEST_SQUARE) + _glance()
 	_twist_mod.bend = _bend
 	_twist_mod.side = side_bend
 	_twist_mod.head_pitch = _head.x + flinch.y * FLINCH_HEAD + (PILLS_HEAD_BACK * ease(_arm_amount, -1.6) if _arm == "pills" else 0.0)
