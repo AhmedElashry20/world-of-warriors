@@ -13369,3 +13369,9 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - New view `stall` in tools/town_showcase.gd (a stall from four metres).
 - Files: scenes/maps/town_map.gd, tools/assets/blender/make_props.py, assets/models/{souq_stall_01,sandbag_wall_01,najdi_gate_01}/*.gltf, tools/town_showcase.gd.
 - Tests: unit 578, 0 failed; match 45/45.
+
+## 2026-12-11 - Sandbag positions outside the town's gates
+
+- Completed: a sandbag fighting position (the Blender model) outside each of the town's four gates, 9 m out from the wall and 7 m beside the road, its bent end towards the road and the town: cover for whoever holds a gate and for whoever comes at it. Solid on the server too (a trimesh of its own mesh), set on the ground's height. New view `gate_post` in tools/town_showcase.gd.
+- Files: scenes/maps/town_map.gd, tools/town_showcase.gd.
+- Tests: unit 578, 0 failed; op 61/61; match 45/45 twice, once 44/45 (one check failed once and passed on the two runs after it: a timing check, not this change's).

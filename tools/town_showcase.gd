@@ -79,6 +79,8 @@ func _run() -> void:
 		["alley", Vector3(28, 0, 20.5), Vector3(60, 3, 20.5)],
 		["tower", Vector3(-11, 0, -9), Vector3(-23, 7, -23)],
 		["gate_outside", Vector3(0, 0, 98), Vector3(0, 4, 70)],
+		# The sandbag position outside the south gate, from behind and above its end.
+		["gate_post", Vector3(1.5, 0, 92), Vector3(7, 0.5, 87)],
 		# Outside the wall, towards the hills at the map edge (rock on their slopes).
 		["hills", Vector3(-20, 0, 92), Vector3(-60, 5, 128)],
 		# Standing right in front of a house wall (the rifle must not poke through it).

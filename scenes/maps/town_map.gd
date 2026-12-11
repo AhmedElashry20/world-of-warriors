@@ -92,6 +92,7 @@ func build(dedicated: bool) -> void:
 	_well(batch)
 	_bounds()
 	_trees()
+	_gate_posts()
 	_waypoints()
 	if batch:
 		batch.commit(self, 260.0)
@@ -694,6 +695,19 @@ func _trees() -> void:
 	for i in spots.size():
 		var p: Vector3 = spots[i]
 		MapKit.place_prop(self, "quiver_tree_01", "", Vector3(p.x, height_at(p.x, p.z), p.z), i * 71.0, "cyl", server_only)
+
+
+## A sandbag fighting position outside each gate (tools/assets/blender/make_props.py), 9 m out
+## from the wall, beside the road with its bent end towards the road and the town: cover for
+## whoever holds the gate and for whoever comes at it. Solid on the server too (its own mesh).
+const GATE_POST := Vector3(7.0, 0.0, WALL + 9.0)
+
+
+func _gate_posts() -> void:
+	for k in 4:
+		var p := Basis(Vector3.UP, k * PI * 0.5) * GATE_POST
+		p.y = height_at(p.x, p.z)
+		MapKit.place_prop(self, "sandbag_wall_01", "", p, 180.0 + k * 90.0, "mesh", server_only)
 
 
 func _wood_material() -> StandardMaterial3D:
