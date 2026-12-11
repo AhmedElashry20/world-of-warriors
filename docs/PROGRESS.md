@@ -13330,3 +13330,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Seed 0 keeps the one fixed layout it had before; the test worlds and the integration runners set it (`GameState.cli["seed"] = "0"`), so their counts hold.
 - Files: scenes/range/range.gd, tests/unit/test_match_seed.gd (new), tests/run_{match,story,op,dom,hp,net}_tests.gd.
 - Tests: unit 577, 0 failed. Integration match 45/45, story 43/43, op 61/61, dom 7/7, hp 8/8, net 146/146.
+
+## 2026-12-11 - The carbine held with both hands in sight
+
+- Completed: the owner: "make the weapon's hold realistic". In first person at the hip the carbine (the default rifle) is now held further out, to the right and a little lower, turned in more, canted, muzzle a touch up (`Viewmodel.CARBINE_HIP_OFFSET` (0.169, -0.033, -0.291), new `CARBINE_HIP_ROT` (0.12, 0.33, 0.2)); its butt goes down off the bottom right corner to the shoulder. Both hands now show: the right round the pistol grip with the trigger finger by the guard, the left under the handguard, the magazine between them (before, the right hand was half a screen below the edge). The shoulders go out after it (`CARBINE_HIP_LEAN` (0.07, 0.03, -0.15)) so the left hand reaches its place. Aimed down the sight nothing changed. A wall still pulls it back clear (tools/hold_shot.gd walls: nothing in the wall down to 0.5 m).
+- On the owner's phone shape (1230x540) the weapon covers 10.4 % of the screen (7.5 % before), its muzzle just under and right of the crosshair.
+- Files: scenes/range/viewmodel.gd, tests/unit/test_long_gun_hold.gd.
+- Tests: unit 577, 0 failed.

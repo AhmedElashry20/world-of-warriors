@@ -25,16 +25,21 @@ const HIP_OFFSET := Vector3(0.1, -0.066, -0.12)
 ## of its stock, 31 cm behind the rifle's middle: its front half and a large sight were all that
 ## showed. Further out the receiver and the charging handle come into view and the butt is still
 ## behind the eye (2 cm), on the shoulder.
-## (The right hand stays under the picture: the wrist's place on the grip is 22 cm behind the
-## rifle's middle, in this hold 23 cm under the line of sight and 18 cm ahead of the eye, and the
-## picture ends 0.62 m down for every metre ahead. To bring it in at this view's angle the rifle
-## would have to be held 20 cm further out still, its whole stock ahead of the eye, or as high as
-## the line of sight. Shooters that show both hands draw the weapon in a narrower view from
-## further off: docs/DECISIONS.md.)
-const CARBINE_HIP_OFFSET := Vector3(0.104, -0.05, -0.2)
-## (A centimetre more than the hold went out: it also went up, and the left hand's place under the
-## handguard would be 5 mm short of the arm's reach, sliding back with every sway of the rifle.)
-const CARBINE_HIP_LEAN := Vector3(0.0, 0.0, -0.09)
+## Since Dec 11 (the owner: "make the weapon's hold realistic") further out, to the right and a
+## little lower, turned in more, canted and the muzzle up a little (CARBINE_HIP_ROT), so the butt
+## goes down off the picture's bottom right corner and both hands show: the right one round the
+## pistol grip, its forefinger by the trigger guard, the left under the handguard, the magazine
+## between them. (Until then the right hand stayed under the picture, 0.52 of its height below
+## the bottom edge on the owner's phone; tools/hold_shot.gd, kit 0, at 1230x540: the grip now at
+## 0.83 across, just under the edge, the glove's knuckles and the trigger finger in, the weapon
+## 10.4 % of the screen, 7.5 % before.)
+const CARBINE_HIP_OFFSET := Vector3(0.169, -0.033, -0.291)
+## The shoulders go out after it, to the right and a little up, so the left hand reaches its place
+## under the handguard (0.548 m from its shoulder, the arm reaching 0.55; short of it, the hand
+## slides back with every sway of the rifle).
+const CARBINE_HIP_LEAN := Vector3(0.07, 0.03, -0.15)
+## The carbine's turn at the hip (HIP_ROT's: the others').
+const CARBINE_HIP_ROT := Vector3(0.12, 0.33, 0.2)
 ## At the hip the rifle turns slightly towards the centre and cants, so its side and both hands
 ## show, as in most shooters.
 const HIP_ROT := Vector3(0.04, 0.19, 0.1)
@@ -335,7 +340,7 @@ func _ready() -> void:
 	# against the vertical foregrip's left side, out of sight under the screen).
 	_shoulders = SHOULDERS + CARBINE_LEAN
 	_hip_lean = CARBINE_HIP_LEAN
-	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_kits.append(_kit(Vector3(-0.1, 0.2, -0.97), Vector3(-1.0, 0.0, 0.1), Vector3(0.55, 0.45, -0.7), Vector3(0.0, -1.0, 0.0), CARBINE_HIP_ROT))
 	_shoulders = SHOULDERS
 	_hip_lean = Vector3.ZERO
 	_ads_tilt = 0.0

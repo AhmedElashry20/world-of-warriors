@@ -1,7 +1,8 @@
 extends TestCase
 ## The carbine and the shotgun in the hands at the hip (Viewmodel.CARBINE_HIP_OFFSET,
 ## SHOTGUN_HIP_OFFSET, hip_shoulders, 2026-11-27): held out far enough for the back of the receiver
-## to be in the picture, the butt still behind the eye, the shoulders leaning in after them at the
+## to be in the picture (the carbine since Dec 11 further still, its butt off the picture's
+## bottom right and both hands in it), the shoulders leaning in after them at the
 ## hip only. And close to a wall (Viewmodel.muzzle_reach, wall_pull): each weapon pulled back by its
 ## own length, so that what is seen of it is never in the wall.
 
@@ -42,20 +43,22 @@ func test_the_carbine_is_held_far_enough_out_for_its_receiver_to_show() -> void:
 	var hip := _carbine_hip(Viewmodel.CARBINE_HIP_OFFSET)
 	var was := _carbine_hip(Viewmodel.HIP_OFFSET)
 	var height := (CARBINE["muzzle"] as Vector3).y
-	var seen := _seen_until(hip, Viewmodel.HIP_ROT, height, EDGE)
+	var turn := Basis.from_euler(Viewmodel.CARBINE_HIP_ROT)
+	var seen := _seen_until(hip, Viewmodel.CARBINE_HIP_ROT, height, EDGE)
 	var seen_was := _seen_until(was, Viewmodel.HIP_ROT, height, EDGE)
 	check(seen > float(CARBINE["handle_z"]) + 0.02, "the rifle is in the picture to behind its charging handle (%.3f m behind its middle)" % seen)
 	check(seen_was < float(CARBINE["handle_z"]) - 0.04, "with the plain hold it left the picture well ahead of it (%.3f m)" % seen_was)
-	# The butt is still behind the eye, on the shoulder: no stock floating ahead of it.
-	var butt := hip + Basis.from_euler(Viewmodel.HIP_ROT) * Vector3(0.0, 0.0, float(CARBINE["butt_z"]))
-	check(butt.z > 0.0, "its butt is behind the eye (%.3f m)" % butt.z)
-	# Its sight under the line of sight, to the right, above the weapon bar: it does not cover the aim.
-	var sight := hip + Basis.from_euler(Viewmodel.HIP_ROT) * (CARBINE["sight"] as Vector3)
+	# Since Dec 11 the butt is ahead of the eye, but out of the picture under its lower edge (it goes
+	# down off the bottom right corner to the shoulder): no stock floating in the view.
+	var butt := hip + turn * Vector3(0.0, 0.0, float(CARBINE["butt_z"]))
+	check(butt.z > -0.12 and -butt.y / maxf(-butt.z, 0.001) > EDGE, "its butt under the picture's lower edge (%s)" % butt)
+	# Its sight under the line of sight and to the right: it does not cover the aim.
+	var sight := hip + turn * (CARBINE["sight"] as Vector3)
 	var slope := -sight.y / -sight.z
-	check(sight.x > 0.05 and slope > 0.1 and slope < EDGE * BAR, "its sight's window under the line of sight and above the bar (%.2f)" % slope)
-	# No higher or further than it need be: a hold is not moved by more than a hand's width.
+	check(sight.x > 0.05 and slope > 0.05 and slope < EDGE * BAR, "its sight's window under the line of sight and above the bar (%.2f)" % slope)
+	# The hold went out, right and a little down, to show both hands: within a hand's span.
 	var moved := Viewmodel.CARBINE_HIP_OFFSET - Viewmodel.HIP_OFFSET
-	check(moved.z < -0.05 and moved.z > -0.12 and moved.y > 0.0 and moved.y < 0.03, "further out by 5 to 12 cm, a little higher (%s)" % moved)
+	check(moved.z < -0.12 and moved.z > -0.22 and moved.x > 0.03 and moved.x < 0.1 and absf(moved.y) < 0.05, "further out by 12 to 22 cm, to the right (%s)" % moved)
 
 
 func test_the_shotgun_shows_its_receiver_and_the_wrist_of_its_stock() -> void:
@@ -76,9 +79,10 @@ func test_the_shoulders_lean_in_at_the_hip_only() -> void:
 	# The lean goes at least as far as the hold went out: the hand on the handguard is no further
 	# from the shoulders than with the plain hold (the weapon is also higher: a little more).
 	var out := Viewmodel.CARBINE_HIP_OFFSET.z - Viewmodel.HIP_OFFSET.z
-	check(lean.z <= out and lean.z > out - 0.03, "the carbine's: as far as its hold went out, or a little more (%.3f for %.3f)" % [lean.z, out])
+	check(absf(lean.z - out) < 0.03, "the carbine's: about as far as its hold went out (%.3f for %.3f)" % [lean.z, out])
+	check(lean.x > 0.0 and lean.x <= Viewmodel.CARBINE_HIP_OFFSET.x - Viewmodel.HIP_OFFSET.x + 0.01, "and to the right after it, no further than it went (%.3f)" % lean.x)
 	check(Viewmodel.SHOTGUN_HIP_LEAN.z < -0.05 and Viewmodel.SHOTGUN_HIP_LEAN.z > -0.1, "the shotgun's: 5 to 10 cm")
-	check(is_zero_approx(lean.x) and is_zero_approx(Viewmodel.SHOTGUN_HIP_LEAN.x), "straight ahead")
+	check(is_zero_approx(Viewmodel.SHOTGUN_HIP_LEAN.x), "the shotgun's straight ahead")
 
 
 func test_a_wall_pulls_a_weapon_back_by_its_own_reach() -> void:
