@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 28
+const PROTOCOL := 29
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -440,6 +440,8 @@ var predicted_gap := 0.0
 var _predicted_grenade := 0
 ## Server side, peer id -> _Peer.
 var _peers: Dictionary = {}
+## Server: player id -> squad code (Squads), for those who brought one.
+var _squads := {}
 var _tick := 0
 ## The plane: [from, velocity, the tick it set off, the tick it leaves the area] ([] none). Sent to
 ## clients with the match state.
@@ -878,7 +880,10 @@ func _start_server() -> void:
 		_peers[1] = _Peer.new()
 		_peers[1].player = p
 		if tdm:
-			tdm.join(1)
+			var code := Squads.clean(Settings.squad_code)
+			if code != "":
+				_squads[1] = code
+			tdm.join(1, Squads.team_for(code, 1, _squads, tdm.teams))
 			p.global_position = _team_spawn(tdm.team_of(1))
 	if tdm:
 		_balance_bots()
@@ -2375,6 +2380,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_peers.erase(id)
+	_squads.erase(id)
 	_despawn(id)
 	# (Whom it muted, and its place in the others' lists.)
 	_voice_muted.erase(id)
@@ -2402,7 +2408,7 @@ func _rpc_hello(version: Variant) -> void:
 	_relax_timeout(id)
 	ps.player = _spawn(id, false)
 	if tdm:
-		tdm.join(id)
+		tdm.join(id, Squads.team_for(_squads.get(id, ""), id, _squads, tdm.teams))
 		ps.player.global_position = _team_spawn(tdm.team_of(id))
 		_balance_bots()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
@@ -2427,6 +2433,21 @@ func _rpc_hello(version: Variant) -> void:
 	var dall: Array = districts.all()
 	if not (dall[1] as PackedFloat32Array).is_empty():
 		_rpc_districts.rpc_id(id, dall[0], dall[1])
+
+
+## Server: a client's squad code (Squads), sent just before its hello; kept for the match so its
+## mates land on one team. Ignored once the player is in, and when it is not a code.
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_squad(code: Variant) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var ps: _Peer = _peers.get(id)
+	if ps == null or ps.player != null:
+		return
+	var clean := Squads.clean(code)
+	if clean != "":
+		_squads[id] = clean
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -5848,6 +5869,10 @@ func _rpc_welcome(version: int, server_map: String, server_time: String, server_
 		if status != "range.disconnected":
 			_on_server_lost()
 		return
+	# A squad's code first (the same reliable channel: it is there before the hello that joins).
+	var squad := Squads.clean(Settings.squad_code)
+	if squad != "":
+		_rpc_squad.rpc_id(1, squad)
 	_rpc_hello.rpc_id(1, PROTOCOL)
 	_set_status("range.connected")
 

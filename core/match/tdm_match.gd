@@ -48,13 +48,16 @@ func _init(match_rules: MatchRules = null) -> void:
 
 
 ## Puts a player on the team with fewer human players (then fewer members), and returns it.
-## A bot then makes room: see balance_bots.
-func join(id: int) -> int:
+## A bot then makes room: see balance_bots. `prefer` (a squad's team, see Squads) wins while that
+## team has fewer than team_size humans; a full team sends the player to the balance as usual.
+func join(id: int, prefer := -1) -> int:
 	if teams.has(id):
 		return teams[id]
 	var h0 := _count(0, true)
 	var h1 := _count(1, true)
 	var team := 0 if h0 < h1 or (h0 == h1 and _count(0) <= _count(1)) else 1
+	if prefer >= 0 and prefer < TEAMS and _count(prefer, true) < maxi(rules.team_size, 1):
+		team = prefer
 	teams[id] = team
 	stats[id] = [0, 0, 0]
 	return team

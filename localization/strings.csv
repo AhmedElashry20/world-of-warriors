@@ -1143,3 +1143,13 @@ story.m16.lost_late,Mission failed: his men arrived before you got out,المه�
 story.m16.obj5,Get out before his men arrive,اطلع قبل ما رجالته يوصلوا
 story.m16.l9,My old unit. Then I know where he started. Move.,وحدتي القديمة. يبقى أنا عارف هو بدأ منين. اتحرك.
 story.m16.l10,So it was never me. You will say sorry later.,يعني عمره ما كان أنا. هتعتذروا بعدين.
+lobby.squad,Squad,السكواد
+squad.title,Play with friends,العب مع صحابك
+squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة."
+squad.none,No squad,من غير سكواد
+squad.make,Make a new code,اعمل كود جديد
+squad.copy,Copy the code,انسخ الكود
+squad.code_hint,Friend's code,كود صاحبك
+squad.join,Join,انضم
+squad.bad_code,That is not a squad code: six letters and numbers.,ده مش كود سكواد: ستة حروف وأرقام.
+squad.leave,Leave the squad,اخرج من السكواد

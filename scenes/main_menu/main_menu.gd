@@ -77,6 +77,7 @@ func _build() -> void:
 	life.add_child(_continue)
 	left.add_child(UIKit.button("lobby.all_matches", _show_range, &"Ghost"))
 	left.add_child(UIKit.button("lobby.loadout", _show_loadout, &"Ghost"))
+	left.add_child(UIKit.button("lobby.squad", _show_squad, &"Ghost"))
 	left.add_child(UIKit.spacer())
 	# The chosen map's card (the owner's pictures), over its name, as the shooters show the map.
 	_map_card = TextureRect.new()
@@ -422,6 +423,76 @@ func _show_settings() -> void:
 	var s := SettingsPanel.new()
 	s.closed.connect(func() -> void: _content.visible = false)
 	_content.add_child(SettingsPanel.in_scroll(s, get_viewport().get_visible_rect().size.y - 140.0))
+
+
+## The squad (Squads), as the shooters' "team up": make a code and send it to friends, or type a
+## friend's. Everyone with the same code who joins the same team match lands on one team (up to
+## the team's size); the code stays in the Settings until the player leaves the squad.
+func _show_squad() -> void:
+	_mode = ""
+	var box := _clear()
+	box.add_child(UIKit.label("squad.title", &"Heading"))
+	var hint := UIKit.label("squad.hint", &"Caption")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+	var have := Settings.squad_code != ""
+	var code := UIKit.label(Settings.squad_code if have else tr("squad.none"), &"Title", false)
+	code.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(code)
+	if have:
+		box.add_child(UIKit.button("squad.copy", _squad_copy))
+	var make_style: StringName = &"" if have else &"Primary"
+	box.add_child(UIKit.button("squad.make", _squad_make, make_style))
+	var row := UIKit.hbox(8)
+	box.add_child(row)
+	_squad_field = LineEdit.new()
+	_squad_field.placeholder_text = "squad.code_hint"
+	_squad_field.max_length = Squads.LENGTH + 3
+	_squad_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_squad_field.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	_squad_field.text_submitted.connect(_on_squad_submitted)
+	row.add_child(_squad_field)
+	row.add_child(UIKit.button("squad.join", _squad_join))
+	_squad_bad = UIKit.label("squad.bad_code", &"Caption")
+	_squad_bad.visible = false
+	box.add_child(_squad_bad)
+	if have:
+		box.add_child(UIKit.button("squad.leave", _squad_leave, &"Ghost"))
+	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+var _squad_field: LineEdit
+var _squad_bad: Label
+
+
+func _squad_make() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	Settings.set_value("squad_code", Squads.make_code(rng))
+	_show_squad()
+
+
+func _squad_join() -> void:
+	var code := Squads.clean(_squad_field.text)
+	if code == "":
+		_squad_bad.visible = true
+		return
+	Settings.set_value("squad_code", code)
+	_show_squad()
+
+
+func _on_squad_submitted(_t: String) -> void:
+	_squad_join()
+
+
+func _squad_leave() -> void:
+	Settings.set_value("squad_code", "")
+	_show_squad()
+
+
+func _squad_copy() -> void:
+	DisplayServer.clipboard_set(Settings.squad_code)
 
 
 func _show_range() -> void:
