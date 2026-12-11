@@ -112,8 +112,14 @@ const SHOTGUN_EYE_RISE := 0.022
 ## arm's reach: the hand held the receiver. Then, for some hours, (0.1, -0.083, -0.06): 6.5 cm
 ## nearer and lower than now, the eye over the middle of the stock, and at the hip the gun was a
 ## long dark plain shape, none of its wood in the picture.)
+## Since Dec 11 SHOTGUN_HIP_OFFSET is no longer the hip pose (only the aimed pose's tests use it):
+## the shotgun sits as the other long guns (classic_hip), 1.65 cm lower (SHOTGUN_HIP_DROP: its
+## grip is further behind its middle and the muzzle came over the crosshair), the shoulders far
+## into it (SHOTGUN_HIP_LEAN) so the left hand reaches the pump, which is further out than a
+## rifle's handguard (tools/hold_shot.gd, kit 3: 0.536 m from its shoulder for an arm of 0.55).
 const SHOTGUN_HIP_OFFSET := Vector3(0.1, -0.068, -0.125)
-const SHOTGUN_HIP_LEAN := Vector3(0.0, 0.0, -0.075)
+const SHOTGUN_HIP_DROP := Vector3(0.0, -0.0165, 0.0)
+const SHOTGUN_HIP_LEAN := Vector3(0.06, 0.04, -0.25)
 ## Loading a shell at a time (the shotgun): the gun turns its underside towards the eye and comes
 ## up, so the loading port and the shells going into it are seen, and it stays so until the last
 ## shell is in, nodding a little with each. (Until Nov 27 it dipped and rolled the other way with
@@ -379,7 +385,7 @@ func _ready() -> void:
 	_build_shotgun()
 	_shoulders = SHOULDERS + LONG_GUN_LEAN
 	_hip_lean = SHOTGUN_HIP_LEAN
-	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), HIP_ROT))
+	_kits.append(_kit(Vector3(-0.35, -0.5, -0.8), Vector3(-1.0, 0.0, 0.3), Vector3(0.45, 0.35, -0.8), Vector3(0.0, -1.0, 0.0), CLASSIC_HIP_ROT))
 	_hip_lean = Vector3.ZERO
 	_pump = null
 	_model_kits = {"carbine": 0, "1911": 1, "M14|scope": 2, "Shotgun": 3}
@@ -2447,6 +2453,10 @@ func _build_shotgun() -> void:
 	# A little low on the grip so the hand stays under the line of sight.
 	_grip = grip + Vector3(0.03, -0.005, 0.075)
 	_fore = (g["fore"] as Vector3) + Vector3(-0.035, -0.04, 0.03)
+	# At the hip as the other long guns since Dec 11: by its grip at CLASSIC_GRIP_AT, turned in and
+	# canted, both hands in the picture (it was at its sight plus SHOTGUN_HIP_OFFSET, the right hand
+	# under the picture's edge).
+	_hip_pose = classic_hip(_grip) + SHOTGUN_HIP_DROP
 	_pump = g["pump"]
 	_pump_rest = _pump.position
 	_port = Vector3(0.024, 0.008, 0.03)

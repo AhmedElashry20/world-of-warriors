@@ -13348,3 +13348,9 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 
 - Completed: the sandbag fighting position, the Najdi mud gate and the souq stall made by tools/assets/blender/make_props.py are now committed through Git LFS with their textures and preview renders (docs/renders), now that the cloud copy can reach lfs.github.com. Credited in CREDITS.md. Not yet placed in a map.
 - Files: assets/models/{sandbag_wall_01,najdi_gate_01,souq_stall_01}/, docs/renders/, CREDITS.md.
+
+## 2026-12-11 - The shotgun held the same way
+
+- Completed: the shotgun at the hip now sits as the other long guns (`Viewmodel.classic_hip`, 1.65 cm lower: `SHOTGUN_HIP_DROP`), turned in and canted: the right hand round the wrist of its stock and the left on the pump are both in sight (the right hand was under the picture's edge), the butt off the bottom right corner. The shoulders lean further in (`SHOTGUN_HIP_LEAN` (0.06, 0.04, -0.25)) so the left hand reaches the pump (0.536 m for an arm of 0.55). Aimed, nothing changed.
+- Files: scenes/range/viewmodel.gd, tests/unit/test_long_gun_hold.gd.
+- Tests: unit 578, 0 failed.

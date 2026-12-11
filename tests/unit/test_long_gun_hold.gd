@@ -12,7 +12,7 @@ extends TestCase
 const CARBINE := {"sight": Vector3(-0.0012, 0.1219, 0.0541), "muzzle": Vector3(0.0, 0.0612, -0.42), "handle_z": 0.162, "butt_z": 0.42}
 ## The shotgun's (ShotgunModel: its muzzle, the top of its receiver, how far behind its middle the
 ## receiver ends and the stock begins, and its butt's end).
-const SHOTGUN := {"muzzle": Vector3(0.0, 0.012, -0.555), "top": 0.0371, "receiver_z": 0.166, "butt_z": 0.464}
+const SHOTGUN := {"muzzle": Vector3(0.0, 0.012, -0.555), "top": 0.0371, "receiver_z": 0.166, "butt_z": 0.464, "grip": Vector3(0.03, -0.08, 0.245)}
 ## The weapon in the hands is drawn in a 64 degree upright view: a point this far under the line of
 ## sight for each metre ahead is on the screen's lower edge.
 const EDGE := 0.6249
@@ -62,11 +62,15 @@ func test_the_carbine_is_held_far_enough_out_for_its_receiver_to_show() -> void:
 
 
 func test_the_shotgun_shows_its_receiver_and_the_wrist_of_its_stock() -> void:
-	var hip := _shotgun_hip()
-	var seen := _seen_until(hip, Viewmodel.HIP_ROT, float(SHOTGUN["top"]), EDGE * BAR)
+	# Since Dec 11 held as the other long guns (classic_hip), a little lower.
+	var hip := Viewmodel.classic_hip(SHOTGUN["grip"]) + Viewmodel.SHOTGUN_HIP_DROP
+	var turn := Basis.from_euler(Viewmodel.CLASSIC_HIP_ROT)
+	var seen := _seen_until(hip, Viewmodel.CLASSIC_HIP_ROT, float(SHOTGUN["top"]), EDGE * BAR)
 	check(seen > float(SHOTGUN["receiver_z"]) + 0.04, "above the weapon bar: the receiver to its back and some of the stock's wrist (%.3f m behind its middle)" % seen)
-	var butt := hip + Basis.from_euler(Viewmodel.HIP_ROT) * Vector3(0.0, 0.0, float(SHOTGUN["butt_z"]))
-	check(butt.z > 0.03, "its butt is behind the eye (%.3f m)" % butt.z)
+	var butt := hip + turn * Vector3(0.0, 0.0, float(SHOTGUN["butt_z"]))
+	check(-butt.y / maxf(-butt.z, 0.001) > EDGE or butt.z > 0.0, "its butt out of the picture (%s)" % butt)
+	var muzzle := hip + turn * (SHOTGUN["muzzle"] as Vector3)
+	check(muzzle.y < 0.0 and muzzle.x < 0.0 or muzzle.y < -0.01, "its muzzle not over the crosshair (%s)" % muzzle)
 
 
 func test_the_shoulders_lean_in_at_the_hip_only() -> void:
@@ -81,8 +85,8 @@ func test_the_shoulders_lean_in_at_the_hip_only() -> void:
 	var out := Viewmodel.CARBINE_HIP_OFFSET.z - Viewmodel.HIP_OFFSET.z
 	check(absf(lean.z - out) < 0.03, "the carbine's: about as far as its hold went out (%.3f for %.3f)" % [lean.z, out])
 	check(lean.x > 0.0 and lean.x <= Viewmodel.CARBINE_HIP_OFFSET.x - Viewmodel.HIP_OFFSET.x + 0.01, "and to the right after it, no further than it went (%.3f)" % lean.x)
-	check(Viewmodel.SHOTGUN_HIP_LEAN.z < -0.05 and Viewmodel.SHOTGUN_HIP_LEAN.z > -0.1, "the shotgun's: 5 to 10 cm")
-	check(is_zero_approx(Viewmodel.SHOTGUN_HIP_LEAN.x), "the shotgun's straight ahead")
+	check(Viewmodel.SHOTGUN_HIP_LEAN.z < Viewmodel.CLASSIC_HIP_LEAN.z, "the shotgun's further in than a rifle's: its pump is further out (%.2f)" % Viewmodel.SHOTGUN_HIP_LEAN.z)
+	check(Viewmodel.SHOTGUN_HIP_LEAN.x > 0.0 and Viewmodel.CLASSIC_HIP_LEAN.x > 0.0, "and to the right after the weapon")
 
 
 func test_a_wall_pulls_a_weapon_back_by_its_own_reach() -> void:
