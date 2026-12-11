@@ -543,9 +543,14 @@ func test_chapter_three() -> void:
 ## rising in pay and tier, a mystery told over the radio by one new voice (the Mirage, heard on the
 ## team's own channel); every mission is timed, stealth or both somewhere, and none is easy to walk.
 func test_chapter_four() -> void:
-	var used := {}
+	# Maps from the first three chapters (map -> its light there): Chapter 4 may go back to one only
+	# in another light (Olaya: the tower raid was at night in the rain, the Mirage starts there in
+	# the morning), and never twice within the chapter.
+	var before := {}
 	for id: String in ALL.slice(0, 12):
-		used[StoryMission.load_mission(id).map_name] = true
+		var old := StoryMission.load_mission(id)
+		before[old.map_name] = old.time_name
+	var used := {}
 	var times := {}
 	var last_xp := StoryMission.load_mission("m12_deira_night").xp
 	var last_tier := StoryMission.load_mission("m12_deira_night").tier
@@ -560,7 +565,8 @@ func test_chapter_four() -> void:
 		check_eq(m.tier, last_tier + 1, "%s: the next tier" % id)
 		last_xp = m.xp
 		last_tier = m.tier
-		check(not used.has(m.map_name) and CityMap.load_data(m.map_name).size() > 0, "%s: a map no mission used yet (%s)" % [id, m.map_name])
+		check(not used.has(m.map_name) and CityMap.load_data(m.map_name).size() > 0, "%s: a map not used yet in the chapter (%s)" % [id, m.map_name])
+		check(String(before.get(m.map_name, "")) != m.time_name, "%s: an earlier map only in another light (%s)" % [id, m.map_name])
 		used[m.map_name] = true
 		check(m.time_name in TimeOfDay.NAMES and not times.has(m.time_name), "%s: its own light (%s)" % [id, m.time_name])
 		times[m.time_name] = true

@@ -148,7 +148,9 @@ static func pick(pool: Array, n: int, player: String, kind: String, period: int,
 	for def: Dictionary in pool:
 		if def["id"] in except:
 			continue
-		keyed.append([("%s|%s|%d|%s" % [player, kind, period, def["id"]]).hash(), def["id"]])
+		# (A SHA-256 of the key, not String.hash(): that one moves by 1 for a last letter one apart,
+		# so every player and day sorted the pool the same way.)
+		keyed.append([("%s|%s|%d|%s" % [player, kind, period, def["id"]]).sha256_text().substr(0, 15).hex_to_int(), def["id"]])
 	keyed.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and String(a[1]) < String(b[1])))
 	var out: Array = []
 	for i in mini(n, keyed.size()):

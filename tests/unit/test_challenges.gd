@@ -5,7 +5,7 @@ extends TestCase
 ## pays once; a daily one can be changed once a day; a save cannot mint stars.
 
 ## 2026-12-10 (a Thursday) at 01:00 UTC (04:00 Riyadh): a day and a week start.
-const THU_RESET := 1797901200
+const THU_RESET := 1796864400
 
 
 func _cat() -> Dictionary:

@@ -13275,3 +13275,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Tests: none run in Godot (no Godot in the cloud copy). Checked instead: every changed file parses with gdtoolkit (range.gd's new section on its own, as the whole file already failed the tool before), strings.csv keeps three columns and no duplicates. New test: test_voice.gd test_routing_by_squad.
 - Defects/limits: no phone button for squad talk yet (the phone has no talk buttons at all so far); K is not shown in a controls screen; protocol 29 clients cannot join a 30 server.
 - Manual: run test_voice.gd; three clients with one code: gold markers and map dots, hold K and check only the squad hears it, Y the whole team.
+
+## 2026-12-11 - Godot tests run in the cloud copy; three fixes
+
+- Completed: Godot 4.7.2 (the official Linux build, checked against the release's SHA-512 list) now runs the unit tests here. All 561 pass. They found three faults in today's work, now fixed: challenge sets came out the same for every player and day (String.hash() moves by one for a last letter one apart; the order now comes from a SHA-256 of the key); the challenges test's Thursday constant was a Tuesday; the voice of "Al-Sarab" (chapter 4's intercepted calls) had no Arabic voice (now ar-XA-Chirp3-HD-Schedar). Chapter 4's test now lets a map from an earlier chapter come back in another light (Olaya: night rain in m8, morning in m13), never twice within the chapter. The .uid files Godot makes for the new scripts are added.
+- Files: core/challenges.gd, tests/unit/test_challenges.gd, tests/unit/test_story.gd, data/voice/voices.json, four .gd.uid files.
+- Tests: `godot --headless --path . --script res://tests/run_tests.gd`: 561 tests, 0 failed (before today's work: 546, 0 failed). A stale import from before the LFS files were pulled gave 48 false failures until .godot was rebuilt.
+- Manual: none beyond listening to the Al-Sarab lines once recorded.
