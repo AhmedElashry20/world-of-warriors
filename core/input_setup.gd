@@ -53,6 +53,7 @@ const ACTIONS := {
 	# Voice chat, held to talk: to the team, to everyone (VoiceMic).
 	"voice_team": [{"key": KEY_Y}],
 	"voice_all": [{"key": KEY_U}],
+	"voice_squad": [{"key": KEY_K}],
 	"drink": [{"key": KEY_Q}, {"button": JOY_BUTTON_LEFT_SHOULDER}],
 }
 

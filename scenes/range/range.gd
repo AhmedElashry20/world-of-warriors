@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 29
+const PROTOCOL := 30
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -885,6 +885,7 @@ func _start_server() -> void:
 				_squads[1] = code
 			tdm.join(1, Squads.team_for(code, 1, _squads, tdm.teams))
 			p.global_position = _team_spawn(tdm.team_of(1))
+			_send_squad_mates()
 	if tdm:
 		_balance_bots()
 		_set_status("range.connected")
@@ -2380,7 +2381,10 @@ func _on_peer_disconnected(id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	_peers.erase(id)
+	var had_squad := _squads.has(id)
 	_squads.erase(id)
+	if had_squad:
+		_send_squad_mates()
 	_despawn(id)
 	# (Whom it muted, and its place in the others' lists.)
 	_voice_muted.erase(id)
@@ -2411,6 +2415,8 @@ func _rpc_hello(version: Variant) -> void:
 		tdm.join(id, Squads.team_for(_squads.get(id, ""), id, _squads, tdm.teams))
 		ps.player.global_position = _team_spawn(tdm.team_of(id))
 		_balance_bots()
+		if _squads.has(id):
+			_send_squad_mates()
 	print("[range:%s] peer %d joined (%d players)" % [mode, id, players.size()])
 	# (Its table at the next snapshot, not up to a second later.)
 	_board_phase = -1
@@ -2448,6 +2454,46 @@ func _rpc_squad(code: Variant) -> void:
 	var clean := Squads.clean(code)
 	if clean != "":
 		_squads[id] = clean
+
+
+## This machine's squad mates (peer ids, Squads), as the server last told it: marked apart on the
+## screen and the map, and the ones VoiceCodec.SQUAD talk reaches.
+var squad_mates: Array[int] = []
+
+
+## Server: tells everyone in a squad who their mates in this match are (on a join or a leave).
+## Only peers whose player is in; the host keeps its own list without a call.
+func _send_squad_mates() -> void:
+	for id: int in _squads:
+		var ps: _Peer = _peers.get(id)
+		if ps == null or ps.player == null:
+			continue
+		var mates: Array[int] = []
+		for m: int in Squads.mates(id, _squads):
+			var mp: _Peer = _peers.get(m)
+			if mp != null and mp.player != null:
+				mates.append(m)
+		if id == multiplayer.get_unique_id():
+			squad_mates = mates
+		else:
+			_rpc_squad_mates.rpc_id(id, mates)
+
+
+## Client: the server's word on this machine's squad mates (_send_squad_mates).
+@rpc("authority", "call_remote", "reliable")
+func _rpc_squad_mates(ids: Variant) -> void:
+	if typeof(ids) != TYPE_ARRAY:
+		return
+	var out: Array[int] = []
+	for v: Variant in ids:
+		if typeof(v) == TYPE_INT and out.size() < 16:
+			out.append(v)
+	squad_mates = out
+
+
+## Whether `id` is in this machine's squad (Squads).
+func is_squad_mate(id: int) -> bool:
+	return squad_mates.has(id)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -7208,7 +7254,7 @@ func _server_voice(sender: int, channel: int, bytes: PackedByteArray) -> void:
 	for id: int in players:
 		if id > 0:
 			teams[id] = tdm.team_of(id) if tdm else -1
-	for id: int in VoiceCodec.route(sender, channel, teams, _voice_muted):
+	for id: int in VoiceCodec.route(sender, channel, teams, _voice_muted, _squads):
 		if id == multiplayer.get_unique_id():
 			_voice_heard(sender, channel, bytes)
 		else:

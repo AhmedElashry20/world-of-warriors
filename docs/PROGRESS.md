@@ -13267,3 +13267,11 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Tests: none run in Godot (no Godot in the cloud copy). Checked instead: the new and changed code parses with gdtoolkit (range.gd and main_menu.gd were checked by section, because gdtoolkit already fails on lines that were there before), every new text key is in strings.csv with English and Arabic, no duplicate keys.
 - Defects/limits: a squad larger than team_size spills onto the other team; the code is checked only for its form, so anyone who knows it joins; no squad marker on the HUD or squad voice yet; old clients (protocol 28) cannot join a 29 server.
 - Manual: run the unit tests (test_squads.gd); host a match, join from two other clients with the same code and check they land with the host's team; check the Squad screen in Arabic and English.
+
+## 2026-12-11 - Squad markers and squad voice
+
+- Completed: the server tells each player who their squad mates in the match are (_rpc_squad_mates, on every join and leave of a squad member); squad mates are marked in gold over their heads and on the minimap and stay marked at any distance (the rest of the team still fades beyond 60 m); a teammate talking on voice chat gets a green dot by their name; a third voice channel, VoiceCodec.SQUAD (hold K), reaches only the squad mates on the sender's own team (team talk for a player with no code). The voice and squad help texts say so in English and Arabic.
+- Files: core/net/voice_codec.gd, core/input_setup.gd, scenes/range/voice_mic.gd, scenes/range/range.gd (PROTOCOL 29 -> 30), scenes/range/match_hud.gd, scenes/range/hud_minimap.gd, localization/strings.csv, tests/unit/test_voice.gd.
+- Tests: none run in Godot (no Godot in the cloud copy). Checked instead: every changed file parses with gdtoolkit (range.gd's new section on its own, as the whole file already failed the tool before), strings.csv keeps three columns and no duplicates. New test: test_voice.gd test_routing_by_squad.
+- Defects/limits: no phone button for squad talk yet (the phone has no talk buttons at all so far); K is not shown in a controls screen; protocol 29 clients cannot join a 30 server.
+- Manual: run test_voice.gd; three clients with one code: gold markers and map dots, hold K and check only the squad hears it, Y the whole team.

@@ -13,6 +13,8 @@ const FRAME := 320
 ## Who a packet is for.
 const TEAM := 0
 const ALL := 1
+## Only the sender's squad (Squads: the friends who share their code), on their own team.
+const SQUAD := 2
 ## A packet's bytes are FRAME mu-law samples; nothing else (the server stamps the sender).
 const BIAS := 0x84
 const CLIP := 32635
@@ -87,16 +89,21 @@ static func decode(bytes: PackedByteArray) -> PackedFloat32Array:
 	return out
 
 
-## Server: who hears `sender`'s packet on `channel` (TEAM or ALL). `teams`: peer id -> team, for
-## everyone in the match (-1: no team, as in free-for-all, where TEAM reaches nobody); `muted_by`:
-## peer id -> {peer ids they muted: true}. Never the sender; a bad channel is TEAM.
-static func route(sender: int, channel: int, teams: Dictionary, muted_by: Dictionary = {}) -> Array[int]:
+## Server: who hears `sender`'s packet on `channel` (TEAM, ALL or SQUAD). `teams`: peer id ->
+## team, for everyone in the match (-1: no team, as in free-for-all, where TEAM reaches nobody);
+## `muted_by`: peer id -> {peer ids they muted: true}; `squads`: peer id -> squad code (Squads).
+## SQUAD reaches the teammates with the sender's code (never the other team, even a mate the full
+## team pushed over), and is TEAM for a sender with no code. Never the sender; a bad channel is TEAM.
+static func route(sender: int, channel: int, teams: Dictionary, muted_by: Dictionary = {}, squads: Dictionary = {}) -> Array[int]:
 	var out: Array[int] = []
 	var mine: int = teams.get(sender, -1)
+	var code: String = squads.get(sender, "") if channel == SQUAD else ""
 	for id: int in teams:
 		if id == sender:
 			continue
 		if channel != ALL and (mine < 0 or teams[id] != mine):
+			continue
+		if code != "" and squads.get(id, "") != code:
 			continue
 		if (muted_by.get(id, {}) as Dictionary).has(sender):
 			continue

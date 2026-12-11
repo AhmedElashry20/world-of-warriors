@@ -51,6 +51,17 @@ func test_routing_by_team() -> void:
 	check_eq(VoiceCodec.route(1, VoiceCodec.ALL, teams, {2: {1: true}}), [3, 4, 5] as Array[int], "a player who muted the sender does not hear them")
 
 
+func test_routing_by_squad() -> void:
+	# Team 0: 1, 2, 5, 6; team 1: 3, 4. Squad "AAAAAA": 1, 2 and 3 (3 pushed onto the other team).
+	var teams := {1: 0, 2: 0, 3: 1, 4: 1, 5: 0, 6: 0}
+	var squads := {1: "AAAAAA", 2: "AAAAAA", 3: "AAAAAA", 6: "BBBBBB"}
+	check_eq(VoiceCodec.route(1, VoiceCodec.SQUAD, teams, {}, squads), [2] as Array[int], "squad: the mates on the sender's team only")
+	check_eq(VoiceCodec.route(3, VoiceCodec.SQUAD, teams, {}, squads), [] as Array[int], "a mate on the other team reaches nobody of theirs")
+	check_eq(VoiceCodec.route(5, VoiceCodec.SQUAD, teams, {}, squads), [1, 2, 6] as Array[int], "no code: squad talk is team talk")
+	check_eq(VoiceCodec.route(1, VoiceCodec.TEAM, teams, {}, squads), [2, 5, 6] as Array[int], "team talk still reaches the whole team")
+	check_eq(VoiceCodec.route(1, VoiceCodec.SQUAD, teams, {2: {1: true}}, squads), [] as Array[int], "a mate who muted the sender does not hear them")
+
+
 func test_packets() -> void:
 	var p := PackedByteArray()
 	check(not VoiceCodec.valid_packet(p), "an empty packet is dropped")

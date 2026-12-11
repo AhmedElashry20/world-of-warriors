@@ -666,7 +666,7 @@ tip.map,"In most cities the whole map has a grid: its letters and numbers (D4, F
 item.frag,Frag grenade,قنبلة شظايا
 item.smoke,Smoke grenade,قنبلة دخان
 item.flash,Flash grenade,قنبلة صوت وضوء
-settings.voice_mic,"Voice chat microphone (hold Y: team, U: everyone)",مايك الكلام بالصوت (اضغط Y مع الاستمرار: الفريق، U: الكل)
+settings.voice_mic,"Voice chat microphone (hold K: squad, Y: team, U: everyone)",مايك الكلام بالصوت (اضغط مع الاستمرار K: السكواد، Y: الفريق، U: الكل)
 prompt.job_take,Take a parcel to {item} (pay {n}),استلم طردًا لتوصيله إلى {item} (الأجر {n})
 prompt.job_deliver,Hand over the parcel,سلّم الطرد
 toast.job_taken,Take the parcel to {item}: {hours} hours,وصّل الطرد إلى {item} خلال {hours} ساعات
@@ -1145,7 +1145,7 @@ story.m16.l9,My old unit. Then I know where he started. Move.,وحدتي الق�
 story.m16.l10,So it was never me. You will say sorry later.,يعني عمره ما كان أنا. هتعتذروا بعدين.
 lobby.squad,Squad,السكواد
 squad.title,Play with friends,العب مع صحابك
-squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة."
+squad.hint,"Make a code and send it to your friends, or type a friend's code. Everyone with the same code who joins the same team match lands on one team, up to four. Your squad is marked in gold on the screen and the map, and holding K talks to them alone.","اعمل كود وابعته لصحابك، أو اكتب كود صاحبك. كل اللي معاهم نفس الكود ويدخلوا نفس ماتش الفرق بينزلوا في فريق واحد، لحد أربعة. السكواد بيظهر بالدهبي على الشاشة والخريطة، ولو ضغطت K مع الاستمرار بتكلمهم هما بس."
 squad.none,No squad,من غير سكواد
 squad.make,Make a new code,اعمل كود جديد
 squad.copy,Copy the code,انسخ الكود

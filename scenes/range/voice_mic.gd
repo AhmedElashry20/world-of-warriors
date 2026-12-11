@@ -1,6 +1,6 @@
 class_name VoiceMic
 extends Node
-## Voice chat's talking side: while `channel` is held (TEAM or ALL; -1: not talking) the
+## Voice chat's talking side: while `channel` is held (TEAM, ALL or SQUAD; -1: not talking) the
 ## microphone, read from the Mic bus's capture effect, is brought down to VoiceCodec.RATE, cut into
 ## FRAME packets and handed to `send` (Range.send_voice). The microphone is only opened when the
 ## player has turned voice chat on (Settings.voice_mic): opening it asks the device for leave (a
@@ -9,7 +9,7 @@ extends Node
 
 ## Called with (channel, packet) for every FRAME-long packet.
 var send: Callable
-## What is being said to now: VoiceCodec.TEAM, VoiceCodec.ALL, or -1.
+## What is being said to now: VoiceCodec.TEAM, VoiceCodec.ALL, VoiceCodec.SQUAD, or -1.
 var channel := -1
 ## Packets sent (for tools and tests).
 var sent := 0
@@ -51,7 +51,9 @@ func _open_mic() -> void:
 
 func _process(_dt: float) -> void:
 	# Held keys (a phone's button sets `channel` through talk()).
-	if Input.is_action_pressed("voice_team"):
+	if Input.is_action_pressed("voice_squad"):
+		talk(VoiceCodec.SQUAD)
+	elif Input.is_action_pressed("voice_team"):
 		talk(VoiceCodec.TEAM)
 	elif Input.is_action_pressed("voice_all"):
 		talk(VoiceCodec.ALL)
@@ -66,7 +68,7 @@ func _process(_dt: float) -> void:
 		feed(_capture.get_buffer(n), AudioServer.get_mix_rate())
 
 
-## A phone's talk button: held (TEAM or ALL), let go (-1).
+## A phone's talk button: held (TEAM, ALL or SQUAD), let go (-1).
 func touch_talk(ch: int) -> void:
 	_touch_talking = ch >= 0
 	talk(ch)

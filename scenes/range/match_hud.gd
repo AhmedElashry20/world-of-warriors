@@ -2,10 +2,16 @@ class_name MatchHud
 extends Control
 ## Team match display (only while session.tdm exists): both scores and the clock at the top, the
 ## warm-up countdown and the result, a kill feed, the scoreboard (held Tab, and on the results
-## screen) and a marker with a name over each teammate. Bots are always named as bots.
+## screen) and a marker with a name over each teammate. Bots are always named as bots. Squad mates
+## (Squads) are marked in SQUAD and stay marked at any distance; a teammate talking (voice chat) has
+## a dot by the name.
 
 const FRIEND := Color("5aa0d8")
 const ENEMY := Color("d0614b")
+## Squad mates: the friends who joined with this player's code.
+const SQUAD := Color("e8b84a")
+## A teammate counts as talking this long after their last voice packet (msec).
+const TALK_SHOWN := 300
 const FEED_TIME := 6.0
 const FEED_MAX := 5
 ## Teammate markers fade out beyond this distance.
@@ -681,6 +687,12 @@ func _landmark_name() -> String:
 	return _lm_name
 
 
+## Whether `id` was heard on voice chat a moment ago (Voice.talking).
+func _talking(id: int) -> bool:
+	var v: Voice = session.get("voice")
+	return v != null and Time.get_ticks_msec() - int(v.talking.get(id, -100000)) < TALK_SHOWN
+
+
 ## A small chevron and the name over each living teammate in view.
 func _draw_markers() -> void:
 	var m: TdmMatch = session.tdm
@@ -699,12 +711,17 @@ func _draw_markers() -> void:
 		if cam.is_position_behind(at):
 			continue
 		var d := cam.global_position.distance_to(at)
-		var a := clampf(remap(d, MARKER_RANGE * 0.7, MARKER_RANGE, 1.0, 0.25), 0.25, 1.0)
+		var squad: bool = session.has_method("is_squad_mate") and session.is_squad_mate(id)
+		var a := 1.0 if squad else clampf(remap(d, MARKER_RANGE * 0.7, MARKER_RANGE, 1.0, 0.25), 0.25, 1.0)
 		var sp := cam.unproject_position(at)
-		var c := Color(FRIEND, a)
+		var c := Color(SQUAD if squad else FRIEND, a)
 		# A plain triangle: draw_primitive needs no triangulation (a squashed polygon fails it).
 		_markers.draw_primitive(PackedVector2Array([sp + Vector2(-9, -11), sp + Vector2(9, -11), sp]), PackedColorArray([c, c, c]), PackedVector2Array())
 		var name := display_name(id)
 		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		_markers.draw_string_outline(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, a * 0.75))
-		_markers.draw_string(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, a))
+		_markers.draw_string(font, sp + Vector2(-w * 0.5, -16), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(SQUAD, a) if squad else Color(1, 1, 1, a))
+		if _talking(id):
+			var dot := sp + Vector2(w * 0.5 + 8.0, -21.0)
+			_markers.draw_circle(dot, 5.0, Color(0, 0, 0, a * 0.75))
+			_markers.draw_circle(dot, 3.5, Color(0.45, 0.95, 0.5, a))

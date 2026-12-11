@@ -26,6 +26,8 @@ const SHOT_SHOWN := 2500
 const FALCON_SHOWN := 1600
 const FRIEND := Color("5aa0d8")
 const ENEMY := Color("d0614b")
+## Squad mates (Squads), apart from the rest of the team.
+const SQUAD := Color("e8b84a")
 
 var session: Node
 ## How lost the player is (SkyNav.lost, set by the HUD). Lost, the map keeps the streets round the
@@ -356,8 +358,10 @@ func _draw() -> void:
 			if o.knocked:
 				if not icon.call("map_downed_ally", o.global_position, 22.0, Color(1.0, 0.65, 0.25)):
 					mark.call(o.global_position, Color(1.0, 0.65, 0.25), 4.0)
-			elif not icon.call("map_ally", o.global_position, 20.0, FRIEND):
-				mark.call(o.global_position, FRIEND, 4.0)
+			else:
+				var col := SQUAD if session.has_method("is_squad_mate") and session.is_squad_mate(id) else FRIEND
+				if not icon.call("map_ally", o.global_position, 20.0, col):
+					mark.call(o.global_position, col, 4.0)
 		elif now - int(seen.get(id, -100000)) < SHOT_SHOWN or (tdm and session.uav_up(tdm.team_of(me))):
 			# (Firing gives a position away for a moment; a UAV shows every enemy.)
 			if not icon.call("map_enemy", o.global_position, 20.0, ENEMY):
