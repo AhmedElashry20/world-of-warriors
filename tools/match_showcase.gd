@@ -258,6 +258,35 @@ func _run() -> void:
 		r.leave()
 		get_tree().quit()
 		return
+	# --wow-match-wanted: once play starts, the nearest enemy bot is made wanted (Bounty): one shot
+	# 1.5 s on of its word on the HUD and its mark on the minimap and compass (match_wanted.png).
+	if GameState.cli.has("match-wanted"):
+		while r.tdm.phase != TdmMatch.Phase.PLAYING:
+			if r.tdm.phase == TdmMatch.Phase.WARMUP:
+				r.tdm.clock = minf(r.tdm.clock, 0.5)
+			await get_tree().process_frame
+		await get_tree().create_timer(2.0).timeout
+		var near := 0
+		var best := INF
+		for id: int in r.players:
+			if id < 0 and r.tdm.enemies(me.peer_id, id):
+				var d: float = (r.players[id] as Node3D).global_position.distance_to(me.global_position)
+				if d < best:
+					best = d
+					near = id
+		if near != 0 and r.bounty.on_streak(near, Bounty.STREAK):
+			r._bounty_say("new", near, (r.players[near] as Node3D).global_position, 0)
+		await get_tree().create_timer(1.5).timeout
+		# (Rendered slowly here, game time lags the clock the showing fades by: shown afresh.)
+		r.wanted_seen = Time.get_ticks_msec() - 400
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("match_wanted.png"))
+		print("  MATCH wanted: %d, %.0f m away" % [near, best])
+		print("MATCH DONE")
+		r.leave()
+		get_tree().quit()
+		return
 	var t := 0.0
 	var shot := 0
 	var shots := SHOTS_QUICK if GameState.cli.has("match-quick") else SHOTS

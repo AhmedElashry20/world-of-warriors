@@ -135,6 +135,12 @@ func _draw() -> void:
 	var drop: Vector3 = session.get("airdrop_at") if session.get("airdrop_at") != null else Vector3.INF
 	if drop != Vector3.INF:
 		marks.append([Vector2(drop.x, drop.z), "■", Color(0.9, 0.2, 0.15)])
+	# The wanted, on the band while their last showing lasts (red, or gold for a teammate).
+	var wid: int = session.get("wanted_id") if session.get("wanted_id") != null else 0
+	var me_id := session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1
+	if wid != 0 and wid != me_id and int(session.wanted_seen) + int(Bounty.SHOWN * 1000.0) > Time.get_ticks_msec():
+		var wa: Vector3 = session.wanted_at
+		marks.append([Vector2(wa.x, wa.z), "◆", Color(0.91, 0.72, 0.29) if tdm and not tdm.enemies(me_id, wid) else Color(1.0, 0.22, 0.15)])
 	for mk: Array in marks:
 		var to: Vector2 = (mk[0] as Vector2) - Vector2(p.global_position.x, p.global_position.z)
 		var bearing := rad_to_deg(atan2(to.x, -to.y))

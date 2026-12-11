@@ -496,6 +496,23 @@ func _draw() -> void:
 		var dp := xf * to_pixel(drop, _corner, _px)
 		if not icon.call("map_airdrop", drop, 22.0, Color(1.0, 0.4, 0.3)) and Rect2(Vector2.ZERO, size).grow(-4.0).has_point(dp):
 			draw_rect(Rect2(dp - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
+	# The wanted (Bounty): where they were last shown, a pulsing ring fading over Bounty.SHOWN
+	# seconds (red for an enemy, gold for a teammate; not drawn for the wanted themselves).
+	var wid: int = session.get("wanted_id") if session.get("wanted_id") != null else 0
+	if wid != 0 and wid != me and int(session.wanted_seen) + int(Bounty.SHOWN * 1000.0) > now:
+		var fade := 1.0 - float(now - int(session.wanted_seen)) / (Bounty.SHOWN * 1000.0)
+		var wc := Color(0.91, 0.72, 0.29) if tdm and not tdm.enemies(me, wid) else Color(1.0, 0.22, 0.15)
+		# (Off the minimap: held at its edge, on the way to them.)
+		var inner := Rect2(Vector2.ZERO, size).grow(-10.0)
+		var wp := xf * to_pixel(session.wanted_at, _corner, _px)
+		if not inner.has_point(wp):
+			var mid := size * 0.5
+			var dir := wp - mid
+			var k := minf(absf(inner.size.x * 0.5 / maxf(absf(dir.x), 0.001)), absf(inner.size.y * 0.5 / maxf(absf(dir.y), 0.001)))
+			wp = mid + dir * minf(k, 1.0)
+		var pulse := 9.0 + 5.0 * absf(sin(now * 0.006))
+		draw_arc(wp, pulse, 0.0, TAU, 32, Color(wc, 0.9 * fade), 2.5)
+		draw_circle(wp, 4.5, Color(wc, fade))
 	# A red zone: a red disc over the area being shelled, while it lasts.
 	var rz: Array = session.get("red_zone") if session.get("red_zone") != null else []
 	if not rz.is_empty() and int(rz[2]) > now:

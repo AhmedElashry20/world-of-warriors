@@ -74,6 +74,38 @@ static func heartbeat(hp: float, alive: bool) -> Dictionary:
 	}
 
 
+## The match's own tension, heard as a quieter heartbeat while no wound beats (mix "tension"):
+## 0 when calm, up to 1. `s` holds what the HUD knows: "wanted_me" (bool: the hunt is
+## on you), "op" (bool: a combat operation), "standing" (players still up, both sides), "playing"
+## (bool), "clock" (seconds left), "gap" (the score between the teams) and "limit" (the score to
+## win). Tense: being wanted; an operation down to its last few; a close team match's last seconds.
+static func tension(s: Dictionary) -> float:
+	if not bool(s.get("playing", false)):
+		return 0.0
+	var k := 0.0
+	if bool(s.get("wanted_me", false)):
+		k = num("tension", "wanted", 0.6)
+	var standing := int(s.get("standing", 0))
+	if bool(s.get("op", false)) and standing > 0 and standing <= int(num("tension", "op_last", 4.0)):
+		k = maxf(k, 1.0 if standing <= 2 else num("tension", "op_few", 0.75))
+	var last := num("tension", "last_seconds", 30.0)
+	var clock := float(s.get("clock", INF))
+	var close := absi(int(s.get("gap", 999))) <= maxi(int(num("tension", "close_gap", 3.0)), int(int(s.get("limit", 0)) * 0.1))
+	if not bool(s.get("op", false)) and clock <= last and close:
+		k = maxf(k, 0.5 + 0.5 * (1.0 - clampf(clock / last, 0.0, 1.0)))
+	return k
+
+
+## The tension's beat for `k` (tension()): {} at 0, else slower and quieter than a wound's.
+static func tension_beat(k: float) -> Dictionary:
+	if k <= 0.0:
+		return {}
+	return {
+		"period": lerpf(num("tension", "period_slow", 1.05), num("tension", "period_fast", 0.6), k),
+		"db": lerpf(num("tension", "db_quiet", -26.0), num("tension", "db_loud", -13.0), k),
+	}
+
+
 ## Ringing in the ears after a blast `distance` m away: its level (dB), or -INF when too far.
 static func blast_ring_db(distance: float) -> float:
 	var r := num("blast", "ring_radius", 14.0)

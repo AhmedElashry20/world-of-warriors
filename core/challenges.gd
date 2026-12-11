@@ -20,7 +20,8 @@ const DATA := "res://data/challenges.json"
 const KINDS := ["daily", "weekly"]
 ## What the server can report, and the fields each may carry.
 const EVENTS := ["kill", "headshot", "revive", "match_played", "match_won", "story_won",
-	"flag_captured", "hardpoint_held", "last_squad", "caravan_saved", "falcon_spot"]
+	"flag_captured", "hardpoint_held", "last_squad", "caravan_saved", "falcon_spot", "bounty_claimed",
+	"bounty_survived"]
 ## `squad`: true counts only what happened with at least one other real player on the player's
 ## team (squads drop in together, as in the combat operation); the server sets it from the team.
 const FILTERS := ["mode", "weapon", "min_distance", "difficulty", "haboob", "map", "time", "squad"]
@@ -279,7 +280,8 @@ static func clean_event(ev: Variant) -> Dictionary:
 	if (dist is float or dist is int) and is_finite(float(dist)):
 		out["distance"] = clampf(float(dist), 0.0, 5000.0)
 	for k: String in ["haboob", "squad"]:
-		out[k] = d.get(k, false) is bool and bool(d[k])
+		var flag: Variant = d.get(k, false)
+		out[k] = flag is bool and bool(flag)
 	return out
 
 

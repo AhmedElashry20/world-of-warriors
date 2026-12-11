@@ -17,7 +17,8 @@
 		{"id": "d_squad_op_matches", "event": "match_played", "count": 2, "reward": 60, "text": "challenge.d_squad_op_matches", "filter": {"mode": "op", "squad": true}},
 		{"id": "d_falcon_spots", "event": "falcon_spot", "count": 5, "reward": 50, "text": "challenge.d_falcon_spots"},
 		{"id": "d_tdm_win", "event": "match_won", "count": 2, "reward": 60, "text": "challenge.d_tdm_win", "filter": {"mode": "tdm"}},
-		{"id": "d_long_shots", "event": "kill", "count": 3, "reward": 60, "text": "challenge.d_long_shots", "filter": {"min_distance": 100}}
+		{"id": "d_long_shots", "event": "kill", "count": 3, "reward": 60, "text": "challenge.d_long_shots", "filter": {"min_distance": 100}},
+		{"id": "d_bounty_claim", "event": "bounty_claimed", "count": 1, "reward": 60, "text": "challenge.d_bounty_claim"}
 	],
 	"weekly": [
 		{"id": "w_last_squad", "event": "last_squad", "count": 2, "reward": 200, "text": "challenge.w_last_squad", "filter": {"mode": "op"}},
@@ -30,6 +31,7 @@
 		{"id": "w_caravans", "event": "caravan_saved", "count": 2, "reward": 200, "text": "challenge.w_caravans"},
 		{"id": "w_rifle_kills", "event": "kill", "count": 60, "reward": 200, "text": "challenge.w_rifle_kills", "filter": {"weapon": "assault_rifle"}},
 		{"id": "w_headshots", "event": "headshot", "count": 40, "reward": 200, "text": "challenge.w_headshots"},
-		{"id": "w_all_modes", "event": "match_played", "count": 4, "reward": 180, "text": "challenge.w_all_modes", "distinct": "mode"}
+		{"id": "w_all_modes", "event": "match_played", "count": 4, "reward": 180, "text": "challenge.w_all_modes", "distinct": "mode"},
+		{"id": "w_bounty_survive", "event": "bounty_survived", "count": 2, "reward": 250, "text": "challenge.w_bounty_survive"}
 	]
 }

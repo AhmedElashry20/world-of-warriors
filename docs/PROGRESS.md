@@ -13296,3 +13296,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Files: scenes/range/touch_controls.gd, scenes/range/voice_mic.gd, scenes/range/range.gd, scenes/range/range_hud.gd, ui/touch_layout_editor.gd, localization/strings.csv, tests/unit/test_voice.gd.
 - Tests: unit 567, 0 failed. Integration net 146/146, match 45/45.
 - Manual: needs a real phone with a second player to hear it; the cloud copy has no microphone.
+
+## 2026-12-11 - Suspense: the wanted hunt and the match's heartbeat
+
+- Completed: "Wanted" (`core/match/bounty.gd`, every team mode, not the story): four kills in a row without dying make a player wanted, one at a time. Every 8 s everyone sees where they are for 5 s (a pulsing ring on the minimap, held at its edge when off it, and a mark on the compass: red for an enemy, gold for a teammate); the enemy's bots within 90 m go to look. Bringing them down pays +300 to the one who did; lasting 75 s pays the wanted +500. News comes in a red banner under the score (PROTOCOL 32, `_rpc_bounty`). Two new challenges: bring down a wanted enemy (daily) and last twice as the wanted (weekly). A quieter heartbeat now plays when the match is tense and no wound beats: while you are wanted, when a combat operation is down to its last four standing, and in a close team match's last 30 s (`AudioMix.tension`, mix section "tension" with defaults in code). Fixed: `Challenges.clean_event` broke on an event without "haboob" or "squad".
+- Files: core/match/bounty.gd (new), core/audio_mix.gd, core/challenges.gd, data/challenges.json, scenes/range/range.gd, scenes/range/match_hud.gd, scenes/range/hud_minimap.gd, scenes/range/hud_compass.gd, localization/strings.csv, tests/unit/test_bounty.gd (new), tools/match_showcase.gd (`--wow-match-wanted`).
+- Tests: unit 572, 0 failed. Integration match 45/45, story 43/43, op 61/61, dom 7/7, hp 8/8, net 146/146.
+- Manual: hear the tension beat on a real machine; tune its level in data/audio/mix.json if it is too much.

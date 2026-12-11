@@ -668,6 +668,14 @@ item.smoke,Smoke grenade,قنبلة دخان
 item.flash,Flash grenade,قنبلة صوت وضوء
 settings.voice_mic,"Voice chat microphone (hold K: squad, Y: team, U: everyone; on a phone, hold the mic button)",مايك الكلام بالصوت (اضغط مع الاستمرار K: السكواد، Y: الفريق، U: الكل، وعلى الموبايل زرار المايك)
 voice.mic_off,Turn on the voice chat microphone in Settings to talk,شغّل مايك الكلام من الإعدادات علشان تتكلم
+bounty.new,"%s is wanted: everyone sees where every 8 s. Bring them down for +300","%s بقى مطلوب: مكانه بيبان للكل كل 8 ثواني. اللي يوقّعه ياخد +300"
+bounty.you,"You're wanted! Everyone sees where you are every 8 s. Last %d s for +500","إنت بقيت مطلوب! مكانك بيبان للكل كل 8 ثواني. اصمد %d ثانية وخد +500"
+bounty.seen,"They've seen where you are! %d s to go","مكانك بان! فاضل %d ثانية"
+bounty.claimed,%s brought down the wanted %s,%s وقّع المطلوب %s
+bounty.you_claimed,You brought down the wanted! +%d,وقّعت المطلوب! +%d
+bounty.down,The wanted %s is down,المطلوب %s وقع
+bounty.survived,%s lasted as the wanted,%s نجا وهو مطلوب
+bounty.you_survived,You lasted as the wanted! +%d,نجيت وإنت مطلوب! +%d
 prompt.job_take,Take a parcel to {item} (pay {n}),استلم طردًا لتوصيله إلى {item} (الأجر {n})
 prompt.job_deliver,Hand over the parcel,سلّم الطرد
 toast.job_taken,Take the parcel to {item}: {hours} hours,وصّل الطرد إلى {item} خلال {hours} ساعات
@@ -1046,6 +1054,7 @@ challenge.d_night_kills,Get %d kills at night,اقتل %d بالليل
 challenge.d_squad_win,Win %d match with a friend on your team,اكسب %d ماتش وصاحبك في فريقك
 challenge.d_squad_op_matches,Play %d combat operations with your squad,العب %d عمليات قتالية مع فرقتك
 challenge.d_falcon_spots,Spot %d enemies with your falcon,اكشف %d أعداء بالصقر
+challenge.d_bounty_claim,Bring down %d wanted enemy,وقّع %d مطلوب من العدو
 challenge.d_tdm_win,Win %d team deathmatches,اكسب %d ماتشات فريق ضد فريق
 challenge.d_long_shots,Get %d kills from over 100 m,اقتل %d من أبعد من 100 متر
 challenge.w_last_squad,Be the last team standing %d times in a combat operation,خليك آخر فريق واقف %d مرات في العملية القتالية
@@ -1056,6 +1065,7 @@ challenge.w_story_three,Win %d story missions,خلّص %d مهمات قصة
 challenge.w_squad_revives,Revive %d squadmates who are real players,اسند %d من زمايلك اللاعبين الحقيقيين
 challenge.w_squad_wins,Win %d matches with a friend on your team,اكسب %d ماتشات وصاحبك في فريقك
 challenge.w_caravans,Bring %d caravans home safe,وصّل %d قوافل بالسلامة
+challenge.w_bounty_survive,Last %d times as the wanted,اصمد وإنت مطلوب %d مرات
 challenge.w_rifle_kills,Get %d kills with an assault rifle,اقتل %d بالرشاش الهجومي
 challenge.w_headshots,Land %d headshots,اضرب %d طلقة في الراس
 challenge.w_all_modes,Play %d different modes,العب %d أوضاع مختلفة

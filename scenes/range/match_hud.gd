@@ -60,6 +60,10 @@ const BANNER_MARKS := [60, 30, 10]
 var _banner: PanelContainer
 var _banner_text: Label
 var _banner_left := 0.0
+## The banner's panel (orange for the circle, red for the wanted hunt).
+var _banner_style: StyleBoxFlat
+const ZONE_COLOR := Color(0.86, 0.42, 0.1, 0.88)
+const WANTED_COLOR := Color(0.72, 0.1, 0.08, 0.92)
 var _zone_state := -1
 var _zone_clock := INF
 
@@ -113,7 +117,8 @@ func _ready() -> void:
 	_banner = PanelContainer.new()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.86, 0.42, 0.1, 0.88)
+	_banner_style = bs
+	bs.bg_color = ZONE_COLOR
 	bs.set_corner_radius_all(4)
 	bs.content_margin_left = 18
 	bs.content_margin_right = 18
@@ -218,6 +223,8 @@ func _ready() -> void:
 	session.kill_feed.connect(_on_kill)
 	if session.has_signal("challenges_finished"):
 		session.challenges_finished.connect(_on_challenges)
+	if session.has_signal("bounty_said"):
+		session.bounty_said.connect(_on_bounty)
 	visible = false
 
 
@@ -436,6 +443,13 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 
 
 ## Challenges finished in this match: a gold line each in the feed, with the stars they paid.
+## The wanted hunt's news, in the banner under the score, red.
+func _on_bounty(text: String) -> void:
+	_banner_text.text = "◆  " + text
+	_banner_style.bg_color = WANTED_COLOR
+	_banner_left = BANNER_TIME
+
+
 func _on_challenges(ids: Array) -> void:
 	for id: Variant in ids:
 		var def := Challenges.def_of(String(id))
@@ -503,6 +517,7 @@ func _update_banner(dt: float, z: ShrinkingZone) -> void:
 		if not say.is_empty():
 			var t: int = say[1]
 			_banner_text.text = "⚠  " + Loc.fmt(say[0], {"t": "%d:%02d" % [t / 60, t % 60]})
+			_banner_style.bg_color = ZONE_COLOR
 			_banner_left = BANNER_TIME
 		_zone_state = z.state
 		_zone_clock = z.clock

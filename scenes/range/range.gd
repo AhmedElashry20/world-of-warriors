@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 31
+const PROTOCOL := 32
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -317,6 +317,15 @@ var _match_session := "%x%04x" % [int(Time.get_unix_time_from_system()), randi()
 ## Kills in a row per player (since their last death), and when each team's UAV ends (msec).
 var _streaks := {}
 var uav_until := PackedInt64Array([0, 0])
+## The wanted hunt's news for the HUD (MatchHud's banner), in the player's language.
+signal bounty_said(text: String)
+## Server: the "wanted" hunt (Bounty). Every side: who is wanted (0: nobody), where they were last
+## shown, when (msec), and the seconds they had left then.
+var bounty := Bounty.new()
+var wanted_id := 0
+var wanted_at := Vector3.INF
+var wanted_seen := 0
+var wanted_left := 0.0
 ## Mortar shells on their way, on every side: [where (Vector3), lands at (msec), calling team,
 ## whistle started, the falling shell's node (or null)].
 var strikes: Array = []
@@ -2393,6 +2402,8 @@ func _on_peer_disconnected(id: int) -> void:
 	_voice_muted.erase(id)
 	for by: int in _voice_muted:
 		(_voice_muted[by] as Dictionary).erase(id)
+	if bounty.leave(id):
+		_bounty_say("clear", id, Vector3.INF, 0)
 	if tdm:
 		tdm.leave(id)
 		_balance_bots()
@@ -2665,6 +2676,7 @@ func _server_tick(dt: float) -> void:
 			_lap("match: circle")
 		_tick_dom(dt, started)
 		_tick_hardpoint(dt, started)
+		_tick_bounty(dt, started)
 		if story and tdm.phase == TdmMatch.Phase.PLAYING:
 			story.tick(dt)
 			# --wow-story-auto: the briefing taken as read after a moment (videos, tests).
@@ -3108,6 +3120,13 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 		return false
 	v.knocked = false
 	v.alive = false
+	# The wanted down: the hunt is over, and an enemy who did it claims the bounty.
+	if bounty.on_death(v.peer_id):
+		var claimer := attacker_id if tdm and attacker and tdm.enemies(attacker_id, v.peer_id) else 0
+		if claimer != 0:
+			tdm.add_score(claimer, Bounty.CLAIM_POINTS)
+			_challenge(claimer, "bounty_claimed")
+		_bounty_say("claimed", v.peer_id, v.global_position, claimer)
 	# Kill streaks (as in Call of Duty): kills in a row without dying; three in a row gives the
 	# killer's team a UAV that shows the enemies on the minimap for UAV_TIME seconds.
 	_streaks[v.peer_id] = 0
@@ -3122,6 +3141,8 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 			_rpc_uav.rpc(team, UAV_TIME)
 		elif int(_streaks[attacker_id]) == MORTAR_STREAK:
 			_call_mortar(attacker_id)
+		if match_mode != "story" and bounty.on_streak(attacker_id, int(_streaks[attacker_id])):
+			_bounty_say("new", attacker_id, attacker.global_position, 0)
 	v.respawn_left = tdm.rules.respawn_time if tdm else RESPAWN_TIME
 	# A caravan's guard down stays down (it is taken away with the caravan).
 	if _caravan_guards.has(v.peer_id):
@@ -6567,6 +6588,8 @@ func _heartbeat(dt: float) -> void:
 	if _fx == null or local_player == null:
 		return
 	var beat := AudioMix.heartbeat(local_player.hp, local_player.alive)
+	if beat.is_empty() and local_player.alive:
+		beat = AudioMix.tension_beat(AudioMix.tension(_tension_state()))
 	if beat.is_empty():
 		_heart_t = 0.0
 		return
@@ -7404,3 +7427,80 @@ func has_people_to_hear() -> bool:
 		if id > 0 and id != me:
 			return true
 	return false
+
+
+## Server: the wanted hunt's clock. A new match or round ends any hunt; in play, the wanted is
+## shown every Bounty.PING_EVERY seconds (the enemy's bots near go to look) until they fall or last.
+func _tick_bounty(dt: float, started: int) -> void:
+	if started >= 0 or tdm.phase != TdmMatch.Phase.PLAYING:
+		if bounty.wanted != 0:
+			var was := bounty.wanted
+			bounty.clear()
+			_bounty_say("clear", was, Vector3.INF, 0)
+		return
+	var who := bounty.wanted
+	var said := bounty.tick(dt)
+	if said == "" or not players.has(who):
+		return
+	var at: Vector3 = (players[who] as NetPlayer).global_position
+	if said == "ping":
+		for bid: int in _bots:
+			if tdm.enemies(bid, who):
+				(_bots[bid] as BotBrain).hear_report(at, Bounty.HUNT_REACH)
+	else:
+		tdm.add_score(who, Bounty.SURVIVE_POINTS)
+		_challenge(who, "bounty_survived")
+	_bounty_say(said, who, at, 0)
+
+
+## Server: tells everyone about the hunt ("new", "ping", "claimed", "survived" or "clear").
+func _bounty_say(kind: String, id: int, at: Vector3, by: int) -> void:
+	if multiplayer.multiplayer_peer == null:
+		_rpc_bounty(kind, id, at, by, bounty.left)
+	else:
+		_rpc_bounty.rpc(kind, id, at, by, bounty.left)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_bounty(kind: String, id: int, at: Vector3, by: int, left: float) -> void:
+	if kind == "new" or kind == "ping":
+		wanted_id = id
+		wanted_at = at
+		wanted_seen = Time.get_ticks_msec()
+		wanted_left = left
+	else:
+		wanted_id = 0
+		wanted_at = Vector3.INF
+	if _hud == null:
+		return
+	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var text := ""
+	match kind:
+		"new":
+			text = tr("bounty.you") % roundi(left) if id == me else tr("bounty.new") % _hud._name_of(id)
+		"ping":
+			if id == me:
+				text = tr("bounty.seen") % roundi(left)
+		"claimed":
+			if by == me:
+				text = tr("bounty.you_claimed") % Bounty.CLAIM_POINTS
+			elif by != 0:
+				text = tr("bounty.claimed") % [_hud._name_of(by), _hud._name_of(id)]
+			else:
+				text = tr("bounty.down") % _hud._name_of(id)
+		"survived":
+			text = tr("bounty.you_survived") % Bounty.SURVIVE_POINTS if id == me else tr("bounty.survived") % _hud._name_of(id)
+	if text != "":
+		bounty_said.emit(text)
+
+
+## What the HUD knows of the match's tension (AudioMix.tension): the hunt on this player, an
+## operation's last few standing, a close team match's clock.
+func _tension_state() -> Dictionary:
+	if tdm == null or story:
+		return {}
+	var me := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var up := alive_per_team()
+	return {"playing": tdm.phase == TdmMatch.Phase.PLAYING, "wanted_me": wanted_id != 0 and wanted_id == me,
+		"op": match_mode == "op", "standing": up[0] + up[1], "clock": tdm.clock,
+		"gap": tdm.scores[0] - tdm.scores[1], "limit": tdm.limit()}
