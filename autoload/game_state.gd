@@ -650,3 +650,82 @@ func _parse_cli() -> Dictionary:
 		else:
 			out[body.substr(0, eq)] = body.substr(eq + 1)
 	return out
+
+
+# --- Daily and weekly challenges -------------------------------------------------------------------
+# This player's challenges (Challenges): rolled for this machine's own player id, counted from the
+# events the match's server sends (Range._challenge), kept in challenges.json beside the saves.
+# (There is no account server yet: the set and the stars live on the player's own device.)
+
+var _challenge_file := {}
+
+
+func _challenges_path() -> String:
+	return String(cli.get("save-dir", "user://saves")).path_join("challenges.json")
+
+
+## {"player": this machine's own id, "state": Challenges state}, loaded once, a new id the first time.
+func _challenge_data() -> Dictionary:
+	if _challenge_file.is_empty():
+		var parsed: Variant = null
+		var f := FileAccess.open(_challenges_path(), FileAccess.READ)
+		if f:
+			parsed = JSON.parse_string(f.get_as_text())
+		var player := ""
+		var state: Variant = null
+		if parsed is Dictionary:
+			player = String((parsed as Dictionary).get("player", ""))
+			state = (parsed as Dictionary).get("state")
+		if player.length() != 32:
+			var rng := RandomNumberGenerator.new()
+			rng.randomize()
+			player = ""
+			for i in 16:
+				player += "%02x" % rng.randi_range(0, 255)
+		_challenge_file = {"player": player, "state": Challenges.from_dict(state)}
+	return _challenge_file
+
+
+## This player's challenges, brought to today's and this week's sets.
+func challenges_state() -> Dictionary:
+	var d := _challenge_data()
+	if Challenges.refresh(d["state"], d["player"], int(Time.get_unix_time_from_system())):
+		_save_challenges()
+	return d["state"]
+
+
+## What the challenges screen shows (Challenges.to_client).
+func challenges_view() -> Dictionary:
+	return Challenges.to_client(challenges_state(), int(Time.get_unix_time_from_system()))
+
+
+## One event from a match's server: counted, saved. Returns the ids finished by it.
+func challenge_event(ev: Dictionary) -> Array:
+	var state := challenges_state()
+	var done := Challenges.record(state, _challenge_data()["player"], ev)
+	_save_challenges()
+	return done
+
+
+## Changes today's challenge at `index` (one free change a day). True when it changed.
+func challenge_reroll(index: int) -> bool:
+	var state := challenges_state()
+	if not Challenges.reroll(state, index, _challenge_data()["player"]):
+		return false
+	_save_challenges()
+	return true
+
+
+func _save_challenges() -> void:
+	var path := _challenges_path()
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({"player": _challenge_file["player"], "state": Challenges.to_dict(_challenge_file["state"])}))
+	f.close()
+	# (Windows will not rename over a file.)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	DirAccess.rename_absolute(tmp, path)

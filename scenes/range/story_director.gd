@@ -459,6 +459,8 @@ func _pay() -> void:
 		return
 	# The level's own id and amount: the player's side credits what exceeds the best level it has been
 	# paid for (StoryMission.reward_due), so no level pays twice and a harder one pays the difference.
+	# A won mission counts towards challenges, with its level.
+	session._challenge(me.peer_id, "story_won", {"difficulty": difficulty})
 	var txn := StoryMission.reward_txn(mission.id, difficulty)
 	var xp := StoryMission.reward_xp(mission.xp, difficulty)
 	if me.peer_id == (session.multiplayer.get_unique_id() if session.multiplayer.has_multiplayer_peer() else 1):

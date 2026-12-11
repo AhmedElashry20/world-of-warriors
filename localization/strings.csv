@@ -1029,6 +1029,10 @@ challenges.stars,Warrior stars: %d,نجوم المحارب: %d
 challenges.reroll,Change,غيّر
 challenges.resets_in,New ones in %s,الجديدة بعد %s
 challenges.done,Done,خلصت
+challenges.reward,+%d stars,+%d نجمة
+challenges.finished,Challenge done: %s,خلّصت تحدي: %s
+challenges.days,%d days %d h,%d يوم و%d ساعة
+challenges.hours,%d h %d min,%d ساعة و%d دقيقة
 challenge.d_pistol_kills,Get %d kills with a pistol,اقتل %d بالمسدس
 challenge.d_shotgun_kills,Get %d kills with a shotgun,اقتل %d بالشوزن
 challenge.d_smg_kills,Get %d kills with an SMG,اقتل %d بالرشاش الصغير

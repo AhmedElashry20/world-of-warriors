@@ -191,6 +191,17 @@ static func _items(ids: Array) -> Array:
 	return out
 
 
+## A challenge's words in the player's language, its count put in ("Get 5 kills with a pistol").
+static func words(text_key: String, count: int) -> String:
+	var t := String(TranslationServer.translate(text_key))
+	return t % count if t.contains("%d") else t
+
+
+## A challenge's definition by id ({} for none), from the catalog.
+static func def_of(id: String) -> Dictionary:
+	return _def_by_id(id, catalog())
+
+
 static func _def_by_id(id: String, cat: Dictionary) -> Dictionary:
 	for kind: String in KINDS:
 		for def: Dictionary in cat[kind]:
@@ -248,6 +259,28 @@ static func matches(def: Dictionary, event: Dictionary) -> bool:
 				elif have != String(want):
 					return false
 	return true
+
+
+## An event as a player's machine takes it from the server: only a known kind and the known fields,
+## each of its own type and size ({} when it is not an event at all).
+static func clean_event(ev: Variant) -> Dictionary:
+	if not ev is Dictionary:
+		return {}
+	var d := ev as Dictionary
+	var kind: Variant = d.get("kind", "")
+	if not kind is String or not kind in EVENTS:
+		return {}
+	var out := {"kind": kind}
+	for k: String in ["mode", "weapon", "difficulty", "map", "time"]:
+		var v: Variant = d.get(k, "")
+		if v is String and (v as String).length() <= 40:
+			out[k] = v
+	var dist: Variant = d.get("distance", 0.0)
+	if (dist is float or dist is int) and is_finite(float(dist)):
+		out["distance"] = clampf(float(dist), 0.0, 5000.0)
+	for k: String in ["haboob", "squad"]:
+		out[k] = d.get(k, false) is bool and bool(d[k])
+	return out
 
 
 ## Counts one event against the player's current challenges: [ids newly finished]. Finished ones

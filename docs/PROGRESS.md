@@ -13282,3 +13282,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Files: core/challenges.gd, tests/unit/test_challenges.gd, tests/unit/test_story.gd, data/voice/voices.json, four .gd.uid files.
 - Tests: `godot --headless --path . --script res://tests/run_tests.gd`: 561 tests, 0 failed (before today's work: 546, 0 failed). A stale import from before the LFS files were pulled gave 48 false failures until .godot was rebuilt.
 - Manual: none beyond listening to the Al-Sarab lines once recorded.
+
+## 2026-12-11 - Challenges count in play, with a menu screen
+
+- Completed: daily and weekly challenges now move as you play. The server sees each event and tells only the player it belongs to (PROTOCOL 31, `_rpc_challenge`): kills and headshots (with the weapon's kind and distance), revives, seconds holding the hardpoint, flags taken, matches played and won, last squad standing, caravans saved, falcon spots and story missions won (with difficulty). Each event carries the mode, map, time of day, a live haboob and whether you played with a teammate. The client cleans what it gets (`Challenges.clean_event`). State is kept on the player's device (save-dir/challenges.json, a random player id), because there is no account server yet. A finished challenge shows a gold line in the match feed. The main menu has a Challenges screen: stars, the daily and weekly sets with time to the reset, progress bars, and a reroll for an untouched challenge. Challenge texts get their count put in (`Challenges.words`).
+- Files: core/challenges.gd, autoload/game_state.gd, scenes/range/range.gd, scenes/range/story_director.gd, scenes/range/match_hud.gd, scenes/main_menu/main_menu.gd, localization/strings.csv, tests/unit/test_challenges.gd, tools/menu_showcase.gd (`--wow-menu-challenges`).
+- Tests: unit 564, 0 failed. Integration match 45/45, story 43/43, op 61/61, dom 7/7, hp 8/8, net 146/146.
+- Known gaps: the story screen doesn't show the finished line (the match HUD is hidden there); challenge state isn't on a server, so a player could edit the file.

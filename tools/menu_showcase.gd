@@ -1,7 +1,8 @@
 extends Node
 ## The online menu (with the city districts) as a screenshot:
 ##   godot --path . --resolution 1280x720 -- --wow-menu-shots=<dir> [--wow-lang=ar]
-## With --wow-menu-settings, the settings panel instead (add --wow-touch for the phone controls,
+## With --wow-menu-challenges, the challenges and squad screens. With --wow-menu-settings, the
+## settings panel instead (add --wow-touch for the phone controls,
 ## scrolled to the end where they are).
 
 var _dir := ""
@@ -33,6 +34,19 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_lobby.png"))
+	# The challenges and the squad screens (--wow-menu-challenges).
+	if GameState.cli.has("menu-challenges"):
+		menu._show_challenges()
+		await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_challenges.png"))
+		menu._show_squad()
+		await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_squad.png"))
+		print("MENU SHOT DONE")
+		get_tree().quit()
+		return
 	# The loadout panel over the lobby.
 	if GameState.cli.has("menu-loadout"):
 		menu._show_loadout()

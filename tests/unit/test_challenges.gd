@@ -189,3 +189,63 @@ func test_saves_cannot_mint_stars_and_clients_see_only_the_view() -> void:
 	check_eq((view["daily"] as Array).size(), 2, "the client sees two daily")
 	check(view["daily"][0].has("text") and view["daily"][0].has("count") and view["daily"][0].has("reward"), "each with its text, target and reward")
 	check_eq(int(view["rerolls_left"]), 1, "and one free change left")
+
+
+func test_events_from_the_server_are_cleaned() -> void:
+	check_eq(Challenges.clean_event("kill"), {}, "not a dictionary: nothing")
+	check_eq(Challenges.clean_event({"kind": "mint_stars"}), {}, "an unknown kind: nothing")
+	var ev := Challenges.clean_event({"kind": "kill", "weapon": "pistol", "distance": 1e9, "squad": "yes", "haboob": true, "stars": 999, "map": "x".repeat(200)})
+	check_eq(ev["kind"], "kill", "the kind kept")
+	check_eq(ev["weapon"], "pistol", "a known field kept")
+	check_eq(ev["distance"], 5000.0, "a distance held in reach")
+	check(not ev["squad"] and ev["haboob"], "a flag only when it is a real true")
+	check(not ev.has("stars") and not ev.has("map"), "unknown fields and overlong text dropped")
+
+
+func test_a_players_challenges_count_and_keep() -> void:
+	var dir := "user://test_challenges_%d" % Time.get_ticks_usec()
+	var saved_cli: Dictionary = GameState.cli.duplicate()
+	GameState.cli["save-dir"] = dir
+	GameState._challenge_file = {}
+	var view := GameState.challenges_view()
+	check_eq((view["daily"] as Array).size(), int(Challenges.catalog()["daily_count"]), "today's set is rolled")
+	# Finish today's first challenge with events made to fit it.
+	var first: Dictionary = (view["daily"] as Array)[0]
+	var def := Challenges.def_of(first["id"])
+	var ev := {"kind": def["event"], "mode": "tdm", "map": "riyadh", "time": "noon", "haboob": false, "squad": false, "distance": 0.0}
+	for k: String in def["filter"]:
+		var want: Variant = def["filter"][k]
+		match k:
+			"min_distance":
+				ev["distance"] = float(want) + 1.0
+			"haboob", "squad":
+				ev[k] = bool(want)
+			_:
+				ev[k] = (want as Array)[0] if want is Array else want
+	var done: Array = []
+	for i in int(def["count"]):
+		ev["map"] = "map%d" % i
+		ev["mode"] = String(ev["mode"]) if not def.get("distinct", "") == "mode" else "mode%d" % i
+		done += GameState.challenge_event(ev)
+	check_eq(done, [first["id"]], "the challenge is finished by its count of events")
+	check_eq(int(GameState.challenges_view()["stars"]), int(def["reward"]), "and pays its stars")
+	# Read back from the file: the same player, the same stars.
+	var player: String = GameState._challenge_file["player"]
+	GameState._challenge_file = {}
+	check_eq(GameState._challenge_data()["player"], player, "the player's id is kept")
+	check_eq(int(GameState.challenges_view()["stars"]), int(def["reward"]), "the stars are kept")
+	GameState.cli = saved_cli
+	GameState._challenge_file = {}
+	DirAccess.remove_absolute(dir.path_join("challenges.json"))
+	DirAccess.remove_absolute(dir)
+
+
+func test_every_challenges_words_take_its_count() -> void:
+	var saved := TranslationServer.get_locale()
+	for lang: String in ["en", "ar"]:
+		TranslationServer.set_locale(lang)
+		for kind: String in Challenges.KINDS:
+			for def: Dictionary in Challenges.catalog()[kind]:
+				var w := Challenges.words(def["text"], int(def["count"]))
+				check(not w.contains("%") and w != def["text"] and w.contains(str(def["count"])), "%s (%s): %s" % [def["id"], lang, w])
+	TranslationServer.set_locale(saved)

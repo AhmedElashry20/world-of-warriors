@@ -216,6 +216,8 @@ func _ready() -> void:
 	box.add_child(_board_buttons)
 	_board_buttons.add_child(UIKit.button("match.to_menu", func() -> void: session.leave(), &"Ghost"))
 	session.kill_feed.connect(_on_kill)
+	if session.has_signal("challenges_finished"):
+		session.challenges_finished.connect(_on_challenges)
 	visible = false
 
 
@@ -427,6 +429,24 @@ func _on_kill(killer: int, victim: int, head: bool) -> void:
 		row.add_child(mark)
 	row.add_child(_feed_name(victim, m.team_of(victim) == mine))
 	_feed.add_child(row)
+	while _feed.get_child_count() > FEED_MAX:
+		var old := _feed.get_child(0)
+		_feed.remove_child(old)
+		old.queue_free()
+
+
+## Challenges finished in this match: a gold line each in the feed, with the stars they paid.
+func _on_challenges(ids: Array) -> void:
+	for id: Variant in ids:
+		var def := Challenges.def_of(String(id))
+		if def.is_empty():
+			continue
+		var l := UIKit.label("%s  %s" % [tr("challenges.finished") % Challenges.words(def["text"], int(def["count"])), tr("challenges.reward") % int(def["reward"])], &"Caption", false)
+		l.add_theme_color_override("font_color", SQUAD)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		l.add_theme_constant_override("outline_size", 4)
+		l.set_meta("left", FEED_TIME * 1.5)
+		_feed.add_child(l)
 	while _feed.get_child_count() > FEED_MAX:
 		var old := _feed.get_child(0)
 		_feed.remove_child(old)

@@ -78,6 +78,7 @@ func _build() -> void:
 	left.add_child(UIKit.button("lobby.all_matches", _show_range, &"Ghost"))
 	left.add_child(UIKit.button("lobby.loadout", _show_loadout, &"Ghost"))
 	left.add_child(UIKit.button("lobby.squad", _show_squad, &"Ghost"))
+	left.add_child(UIKit.button("challenges.title", _show_challenges, &"Ghost"))
 	left.add_child(UIKit.spacer())
 	# The chosen map's card (the owner's pictures), over its name, as the shooters show the map.
 	_map_card = TextureRect.new()
@@ -460,6 +461,70 @@ func _show_squad() -> void:
 	if have:
 		box.add_child(UIKit.button("squad.leave", _squad_leave, &"Ghost"))
 	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## Daily and weekly challenges (GameState.challenges_view): the stars, each challenge with its
+## progress and reward, one free change of a daily one, and the time to the next sets.
+func _show_challenges() -> void:
+	_mode = ""
+	var view := GameState.challenges_view()
+	var box := _clear()
+	box.add_child(UIKit.label("challenges.title", &"Heading"))
+	box.add_child(UIKit.label(tr("challenges.stars") % int(view["stars"]), &"Value", false))
+	for kind: String in Challenges.KINDS:
+		var head := UIKit.hbox(8)
+		head.add_child(UIKit.label("challenges.%s" % kind, &"Eyebrow"))
+		var left := UIKit.label(tr("challenges.resets_in") % _challenge_time(int(view["%s_left" % kind])), &"Caption", false)
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		head.add_child(left)
+		box.add_child(head)
+		var rows: Array = view[kind]
+		for i in rows.size():
+			box.add_child(_challenge_row(rows[i], i if kind == "daily" and int(view["rerolls_left"]) > 0 else -1))
+	box.add_child(UIKit.button("common.back", func() -> void: _content.visible = false, &"Ghost"))
+
+
+## One challenge: its words, a bar of its progress, the count and its stars (or Done); with a
+## change button when `reroll` is its index and it can still be changed.
+func _challenge_row(row: Dictionary, reroll: int) -> Control:
+	var panel := UIKit.panel()
+	var col := UIKit.vbox(4)
+	panel.add_child(col)
+	var top := UIKit.hbox(8)
+	col.add_child(top)
+	var words := UIKit.label(Challenges.words(row["text"], int(row["count"])), &"Body", false)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(words)
+	var done: bool = row["done"]
+	top.add_child(UIKit.label(tr("challenges.done") if done else tr("challenges.reward") % int(row["reward"]), &"Caption", false))
+	var bottom := UIKit.hbox(8)
+	col.add_child(bottom)
+	var bar := UIKit.bar(Color("e8b84a"), 8.0, float(row["count"]))
+	bar.value = float(row["progress"])
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bottom.add_child(bar)
+	var count := UIKit.label("%d / %d" % [int(row["progress"]), int(row["count"])], &"Caption", false)
+	count.text_direction = Control.TEXT_DIRECTION_LTR
+	bottom.add_child(count)
+	if reroll >= 0 and not done and int(row["progress"]) == 0:
+		bottom.add_child(UIKit.button("challenges.reroll", func() -> void: _challenge_reroll(reroll), &"Ghost"))
+	return panel
+
+
+func _challenge_reroll(index: int) -> void:
+	GameState.challenge_reroll(index)
+	_show_challenges()
+
+
+## Seconds as "2 days 5 h" or "5 h 12 min".
+func _challenge_time(sec: int) -> String:
+	var h := sec / 3600
+	if h >= 24:
+		return tr("challenges.days") % [h / 24, h % 24]
+	return tr("challenges.hours") % [h, (sec % 3600) / 60]
 
 
 var _squad_field: LineEdit

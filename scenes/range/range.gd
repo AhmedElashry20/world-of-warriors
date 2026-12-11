@@ -54,7 +54,7 @@ signal primary_chosen(index: int, now: bool)
 
 ## Beyond this distance from every player a bot is simulated at half rate (see _run_bots).
 const FAR_BOT := 45.0
-const PROTOCOL := 30
+const PROTOCOL := 31
 const MAPS := ["range", "town", "riyadh", "jeddah", "cairo", "damascus", "dubai", "abudhabi", "riyadh_olaya", "jeddah_hamra", "cairo_downtown", "amman", "deira", "baghdad", "tripoli", "algiers", "beirut", "khartoum"]
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 100
@@ -1191,6 +1191,7 @@ func _falcon_step(dt: float) -> void:
 		if seen.is_empty():
 			continue
 		falcon_reports += 1
+		_challenge(bird.owner_id, "falcon_spot")
 		for peer: int in multiplayer.get_peers():
 			if _falcon_friend(bird, peer):
 				_rpc_falcon_seen.rpc_id(peer, seen)
@@ -1534,6 +1535,7 @@ func _caravan_step(dt: float) -> void:
 			var p: NetPlayer = players[id]
 			if id > 0 and p.alive and not _caravan_hostile.has(id) and p.global_position.distance_to(lead) <= CaravanSim.ESCORT_RANGE:
 				_caravan_pay(id, "escort", CaravanSim.ESCORT_XP)
+				_challenge(id, "caravan_saved")
 		if _town_remembers():
 			districts.change(lead, DistrictMemory.ESCORT)
 		_caravan_end_at = _tick + int(CARAVAN_LINGER * Engine.physics_ticks_per_second)
@@ -3176,6 +3178,13 @@ func _damage(attacker_id: int, attacker: NetPlayer, v: NetPlayer, dmg: float, he
 	# kill (a point), a teammate picking it up denies it.
 	if match_mode == "kc" and tdm and tdm.phase == TdmMatch.Phase.PLAYING and tdm.team_of(v.peer_id) >= 0:
 		_drop_pickup(KIND_TAG0 + tdm.team_of(v.peer_id), 0, 0, v.global_position + Vector3(0, 0.6, 0))
+	# Daily and weekly challenges: a person's kill of an enemy (a story's enemy, a team match's
+	# other side, anyone in a free-for-all), with the weapon's kind and the distance.
+	if attacker_id > 0 and attacker and attacker_id != v.peer_id and (story.is_enemy(v.peer_id) if story else (tdm == null or tdm.enemies(attacker_id, v.peer_id))):
+		var kill_info := {"weapon": _weapon_category(with), "distance": attacker.global_position.distance_to(v.global_position)}
+		_challenge(attacker_id, "kill", kill_info)
+		if head:
+			_challenge(attacker_id, "headshot", kill_info)
 	if tdm:
 		tdm.on_kill(attacker_id, v.peer_id, head)
 		_rpc_kill.rpc(attacker_id, v.peer_id, head, with)
@@ -5522,10 +5531,10 @@ func _tick_knocked(dt: float) -> void:
 		if mates.is_empty():
 			_damage(ZONE_KILLER, null, p, 999.0, false)
 			continue
-		var helper := false
+		var helper: NetPlayer = null
 		for m: NetPlayer in mates:
 			if m.global_position.distance_to(p.global_position) < REVIVE_REACH and (m.get_meta("use_held", false) or (_bots.has(m.peer_id) and not _bots[m.peer_id].target)):
-				helper = true
+				helper = m
 				break
 		if helper:
 			p.revive += dt / REVIVE_TIME
@@ -5533,6 +5542,7 @@ func _tick_knocked(dt: float) -> void:
 				p.knocked = false
 				p.revive = 0.0
 				p.hp = REVIVED_HP
+				_challenge(helper.peer_id, "revive")
 			continue
 		# A revive let go of slips back (not all at once: a hand lifted for a moment, or a late
 		# packet, does not lose it).
@@ -5583,6 +5593,7 @@ func _tick_dom(dt: float, started: int) -> void:
 				var p: NetPlayer = players[id]
 				if p.alive and not p.knocked and tdm.team_of(id) == now_owner and Vector2(p.global_position.x, p.global_position.z).distance_to(dom.position(i)) < Domination.RADIUS:
 					tdm.add_score(id, TdmMatch.CAPTURE_POINTS)
+					_challenge(id, "flag_captured")
 
 
 ## Server: when play turns to results, each human player is told the experience earned (their own
@@ -5596,6 +5607,11 @@ func _award_on_results() -> void:
 				continue
 			var xp := TdmMatch.match_xp(int(tdm.stats[id][2]), tdm.winner, tdm.team_of(id))
 			var kills := int(tdm.stats[id][0])
+			_challenge(id, "match_played")
+			if tdm.winner >= 0 and tdm.winner == tdm.team_of(id):
+				_challenge(id, "match_won")
+				if match_mode == "op":
+					_challenge(id, "last_squad")
 			var txn := TdmMatch.match_txn(_match_session, tdm.round)
 			if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1) and local_player:
 				_take_match_xp(xp, kills, txn)
@@ -5716,6 +5732,9 @@ func _tick_hardpoint(dt: float, started: int) -> void:
 		var got: int = earned[tdm.team_of(id)]
 		if got > 0:
 			tdm.add_score(id, got * TdmMatch.HOLD_POINTS)
+			# (A point a second held: each is a second towards a "hold the hardpoint" challenge.)
+			for i in got:
+				_challenge(id, "hardpoint_held")
 
 
 ## Server, Kill Confirmed: anyone alive walking over a tag picks it up (no button): an enemy of
@@ -7299,3 +7318,62 @@ func _server_mute(by: int, peer: int, muted: bool) -> void:
 	else:
 		set.erase(peer)
 	_voice_muted[by] = set
+
+
+# --- Daily and weekly challenges -------------------------------------------------------------------
+
+## Fired on this machine when challenges are finished (ids), for the screen to say so.
+signal challenges_finished(ids: Array)
+
+
+## Server: something that counts towards challenges (Challenges.EVENTS) happened to person `id`
+## (bots and nobody count for nothing). The fields every event carries are added here: the mode,
+## the map, the light, whether a haboob blows and whether another person is on their team. The
+## person's own machine counts it (GameState.challenge_event); a client never reports one.
+func _challenge(id: int, kind: String, extra := {}) -> void:
+	if id <= 0 or not players.has(id) or multiplayer.multiplayer_peer == null:
+		return
+	var ev := _challenge_event(id, kind, extra)
+	if id == (multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1):
+		_take_challenge(ev)
+	else:
+		_rpc_challenge.rpc_id(id, ev)
+
+
+## The event as sent: `kind`, the match's fields, then `extra` (weapon, distance, difficulty).
+func _challenge_event(id: int, kind: String, extra := {}) -> Dictionary:
+	var ev := {"kind": kind, "mode": match_mode, "map": map_name, "time": time_of_day,
+		"haboob": haboob != null and not haboob.done(), "squad": _with_people(id)}
+	ev.merge(extra, true)
+	return ev
+
+
+## Whether another person (not a bot) is on `id`'s team now (a challenge's "squad").
+func _with_people(id: int) -> bool:
+	if tdm == null or tdm.team_of(id) < 0:
+		return false
+	for other: int in players:
+		if other > 0 and other != id and tdm.team_of(other) == tdm.team_of(id):
+			return true
+	return false
+
+
+## A weapon id's kind in the catalog ("pistol", "sniper", ...; "" for a grenade, a car, the zone).
+func _weapon_category(with: String) -> String:
+	for d: WeaponData in weapon_datas:
+		if d and d.id == with:
+			return d.category
+	return ""
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_challenge(ev: Variant) -> void:
+	_take_challenge(Challenges.clean_event(ev))
+
+
+func _take_challenge(ev: Dictionary) -> void:
+	if ev.is_empty():
+		return
+	var done := GameState.challenge_event(ev)
+	if not done.is_empty():
+		challenges_finished.emit(done)
