@@ -13354,3 +13354,10 @@ evidence and decisions for review are at the top of `docs/STAGES_2026-12-04.md`)
 - Completed: the shotgun at the hip now sits as the other long guns (`Viewmodel.classic_hip`, 1.65 cm lower: `SHOTGUN_HIP_DROP`), turned in and canted: the right hand round the wrist of its stock and the left on the pump are both in sight (the right hand was under the picture's edge), the butt off the bottom right corner. The shoulders lean further in (`SHOTGUN_HIP_LEAN` (0.06, 0.04, -0.25)) so the left hand reaches the pump (0.536 m for an arm of 0.55). Aimed, nothing changed.
 - Files: scenes/range/viewmodel.gd, tests/unit/test_long_gun_hold.gd.
 - Tests: unit 578, 0 failed.
+
+## 2026-12-11 - Seven model sets' textures compressed for the graphics card, with mipmaps
+
+- Completed: the textures of seven model sets (sandbag wall, Najdi gate, souq stall, metal trash can, plastic crate, roller-shutter door and window) had been imported as plain pictures without mipmaps (the editor switches a texture to VRAM when it sees it on a 3D model; a headless import never does). They now import as the other models' do: VRAM compressed (S3TC/BPTC on computers, ETC2/ASTC on phones), mipmaps on (no shimmer at a distance), normal maps marked as normal maps. Less memory on the graphics card; the phone APK is about 20 MB smaller.
+- Phone APK: built here (Godot 4.7.2, Android SDK 35, debug key, arm64-v8a, package org.worldofwarriors.testbed). Godot stores `.ctex` and `.scn` uncompressed in the APK (`_should_compress_asset`); ETC2 data deflates by about 25 %, so the test build is repacked with those entries compressed, then zipaligned and signed again with the debug key (645 MB down to about 470 MB). Godot reads them through `AAssetManager`, which handles compressed entries; textures load a little slower.
+- Files: assets/models/{sandbag_wall_01,najdi_gate_01,souq_stall_01,metal_trash_can,plastic_crate_02,rollershutter_door,rollershutter_window_01}/textures/*.import.
+- Tests: unit 578, 0 failed.
