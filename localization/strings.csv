@@ -1054,3 +1054,92 @@ challenge.w_caravans,Bring %d caravans home safe,وصّل %d قوافل بالس
 challenge.w_rifle_kills,Get %d kills with an assault rifle,اقتل %d بالرشاش الهجومي
 challenge.w_headshots,Land %d headshots,اضرب %d طلقة في الراس
 challenge.w_all_modes,Play %d different modes,العب %d أوضاع مختلفة
+story.who.sarab,Al-Sarab (intercepted),السراب (مكالمة ملتقطة)
+story.chapter_name.4,Chapter 4 · The Mirage,الفصل الرابع · السراب
+story.chapter_short.4,Chapter 4,الفصل الرابع
+story.chapter_done.3,Chapter 3 complete,الفصل الثالث اكتمل
+story.m13.title,Old Debts,ديون قديمة
+story.m13.brief1,"Riyadh, Al-Olaya, in the morning. Jaber is gone, but Munir's books do not close: someone kept paying the mercenaries after Deira. Every payment is signed with one word: Al-Sarab, the Mirage.",الرياض، العليا، الصبح. جابر راح، بس دفاتر منير ما اتقفلتش: فيه حد فضل يدفع للمرتزقة بعد ديرة. كل دفعة متمضية بكلمة واحدة: السراب.
+story.m13.brief2,"A courier drops the money in the towers' car parks and never meets anyone. Find his four drops before he clears them, and do it unseen: if his lookouts see you, the Mirage changes everything and we start over.",فيه ساعي بيسيب الفلوس في جراجات الأبراج ومابيقابلش حد. لاقي أماكن التسليم الأربعة قبل ما يلمّها، ومن غير ما حد يشوفك: لو الناضورجية شافوك، السراب هيغيّر كل حاجة وهنبدأ من الأول.
+story.m13.brief3,"Then the lookouts. Once the drops are ours, they are no use to him alive or awake. Clear them and get to the car.",وبعدها الناضورجية. أول ما التسليمات تبقى معانا، مالهمش لازمة عنده. خلّص عليهم واطلع على العربية.
+story.m13.obj1,Reach the towers,اوصل للأبراج
+story.m13.l1,Welcome back. I thought we were done too. The books say otherwise.,أهلاً بيك تاني. أنا كمان كنت فاكر إننا خلّصنا. الدفاتر بتقول غير كده.
+story.m13.l2,"Four drops, always four, always in the car parks. He thinks concrete hides everything.",أربع تسليمات، دايمًا أربعة، ودايمًا في الجراجات. فاكر إن الخرسانة بتخبّي كل حاجة.
+story.m13.lost_spotted,"Mission failed: a lookout saw you, and the Mirage moved the money",المهمة فشلت: ناضورجي شافك، والسراب نقل الفلوس
+story.m13.obj2,Find the courier's four drops unseen,لاقي التسليمات الأربعة من غير ما حد يشوفك
+story.m13.l3,"Lookouts on the ramps. They watch the cars, not the stairs.",فيه ناضورجية على المطالع. بيبصّوا على العربيات مش على السلالم.
+story.m13.l4,The envelopes are marked with a mirage over sand. Somebody likes poetry.,الظروف عليها رسمة سراب فوق رمل. حد بيحب الشعر.
+story.m13.l5,Faster. The courier's route takes him back here within the hour.,أسرع. طريق الساعي هيرجّعه هنا قبل ما الساعة تخلص.
+story.m13.obj3,Clear the lookouts,خلّص على الناضورجية
+story.m13.l6,We have the drops. Now they know someone does.,التسليمات معانا. دلوقتي عرفوا إن فيه حد.
+story.m13.l7,"Seven of them, and they fight like they were paid this morning.",سبعة، وبيضربوا كإنهم قابضين النهارده الصبح.
+story.m13.obj4,Get to the car,اطلع على العربية
+story.m13.l8,One envelope has a phone number in it. A Jeddah number.,واحد من الظروف فيه رقم تليفون. رقم من جدة.
+story.m13.l9,Then we go to Jeddah.,يبقى نروح جدة.
+story.m14.title,The Wrong Number,الرقم الغلط
+story.m14.brief1,"Jeddah, Al-Hamra, at noon. Yasser called the number from the envelope and someone answered with his name. An hour later he stopped answering ours.",جدة، الحمرا، الضهر. ياسر اتصل بالرقم اللي في الظرف، وحد رد عليه باسمه. بعدها بساعة بطّل يرد علينا.
+story.m14.brief2,"His phone is in an office block by the sea, with five of the Mirage's men round it. They are not waiting for a ransom: they are waiting to see who comes for him.",تليفونه في مبنى مكاتب جنب البحر، وحواليه خمسة من رجالة السراب. مش مستنيين فدية: مستنيين يشوفوا مين هييجي عشانه.
+story.m14.brief3,"Get him out before they move him, hold until he can walk, and run. Somebody knew he would call. Keep that in mind.",طلّعه قبل ما ينقلوه، واثبت لحد ما يقدر يمشي، واجري. فيه حد كان عارف إنه هيتصل. خلي دي في بالك.
+story.m14.obj1,Reach the office block,اوصل لمبنى المكاتب
+story.m14.l1,How did they know his name? We never used it on that phone.,عرفوا اسمه منين؟ عمرنا ما قلناه على التليفون ده.
+story.m14.l2,Later. First we get him back.,بعدين. الأول نرجّعه.
+story.m14.lost_time,Mission failed: they moved Yasser before you reached him,المهمة فشلت: نقلوا ياسر قبل ما توصله
+story.m14.obj2,Free Yasser before they move him,حرّر ياسر قبل ما ينقلوه
+story.m14.l3,Five guards. A van is coming round the block for him.,خمسة حراس. وفيه فان لافّة حوالين المبنى عشانه.
+story.m14.l4,You came for him yourselves. Good. Now I have seen your faces.,جيتوا بنفسكم عشانه. كويس. دلوقتي شفت وشوشكم.
+story.m14.l5,He is on our channel. Ignore him and move.,ده على قناتنا. سيبك منه واتحرك.
+story.m14.escort_lost,Mission failed: Yasser fell,المهمة فشلت: ياسر وقع
+story.m14.obj3,Hold until Yasser can walk,اثبت لحد ما ياسر يقدر يمشي
+story.m14.l6,"Give me a minute. They kept asking about the radios, not about us.",ادّيني دقيقة. كانوا بيسألوا عن أجهزة اللاسلكي، مش عننا.
+story.m14.l7,The radios? Why the radios?,اللاسلكي؟ ليه اللاسلكي؟
+story.m14.lost_late,Mission failed: the van cut you off,المهمة فشلت: الفان قفل عليكم الطريق
+story.m14.obj4,Run for the car before the van comes back,اجري على العربية قبل ما الفان يرجع
+story.m14.l8,Car's on the corniche. Run.,العربية على الكورنيش. اجري.
+story.m14.l9,He knew my name because he hears us. Every word.,عرف اسمي عشان بيسمعنا. كل كلمة.
+story.m15.title,Static,تشويش
+story.m15.brief1,"Abu Dhabi, at sunset. Hana took our radios apart. One of them was never ours: it came in the crate Munir handed over in Damascus, and it sends everything it hears to three relays in this quarter.",أبوظبي، المغرب. هنا فكّت أجهزة اللاسلكي بتاعتنا. واحد منهم عمره ما كان بتاعنا: جه في الصندوق اللي منير سلّمه في دمشق، وبيبعت كل اللي بيسمعه لتلات محطات تقوية في الحي ده.
+story.m15.brief2,"Munir swears he never opened that crate. Maybe. Find the three relays without being seen: if the Mirage learns we found his ear, he will close it and vanish.",منير بيحلف إنه عمره ما فتح الصندوق ده. يمكن. لاقي المحطات التلاتة من غير ما حد يشوفك: لو السراب عرف إننا لقينا ودنه، هيقفلها ويختفي.
+story.m15.brief3,"Then we do not break it. We turn it round: plant Hana's device on the main relay, and from tonight the Mirage hears only what we want him to hear.",وبعدها مش هنكسرها. هنقلبها عليه: ركّب جهاز هنا على المحطة الكبيرة، ومن الليلة السراب مش هيسمع غير اللي احنا عاوزينه.
+story.m15.obj1,Reach the quarter,اوصل للحي
+story.m15.l1,"From now on, nothing true on the radio. Only what we want him to hear.",من دلوقتي، مفيش كلمة حقيقية على اللاسلكي. بس اللي عاوزينه يسمعه.
+story.m15.l2,Then I will say it loud: we are going home. Nothing here.,يبقى هقولها بصوت عالي: احنا راجعين. مفيش حاجة هنا.
+story.m15.lost_spotted,"Mission failed: a guard saw you at a relay, and the Mirage went silent",المهمة فشلت: حارس شافك عند محطة، والسراب سكت
+story.m15.obj2,Find the three relays unseen,لاقي المحطات التلاتة من غير ما حد يشوفك
+story.m15.l3,"Short antennas on the roofs, painted like the water tanks.",إريالات قصيرة على الأسطح، متلوّنة زي خزانات المية.
+story.m15.l4,"You went home, Rashid? Then who is walking on my roofs?",رجعتوا يا راشد؟ أمال مين اللي ماشي على أسطحي؟
+story.m15.l5,"He is guessing. If he knew, he would not ask.",ده بيخمّن. لو كان عارف ماكانش سأل.
+story.m15.lost_plant,Mission failed: they saw the device go on,المهمة فشلت: شافوا الجهاز وهو بيتركّب
+story.m15.obj3,Plant Hana's device on the main relay unseen,ركّب جهاز هنا على المحطة الكبيرة من غير ما حد يشوفك
+story.m15.l6,Ten seconds. Keep your head below the parapet.,عشر ثواني. خلي راسك تحت السور.
+story.m15.l7,"When it is on, say something boring.",أول ما يشتغل، قول حاجة مملة.
+story.m15.escort_lost,"Mission failed: Hana fell, and the device with her",المهمة فشلت: هنا وقعت، والجهاز معاها
+story.m15.obj4,Hold the roof while the device takes over,اثبت على السطح لحد ما الجهاز يمسك الخط
+story.m15.l8,It is learning his codes. Do not let them near me.,بيتعلّم أكواده. ماتخلّيهمش يقرّبوا مني.
+story.m15.l9,They are coming to fix their radio. Let us explain.,جايين يصلّحوا اللاسلكي بتاعهم. خلّينا نفهّمهم.
+story.m15.l10,"Done. He is ours now. Every word he hears, we write.",خلاص. بقى بتاعنا. كل كلمة هيسمعها، احنا اللي هنكتبها.
+story.m15.obj5,Get to the car,اطلع على العربية
+story.m15.l11,Now we tell him where we meet. And he comes to see.,دلوقتي نقوله احنا هنتقابل فين. وهو هييجي يشوف.
+story.m15.l12,And me? You still think it was me?,وأنا؟ لسه فاكرين إنه أنا؟
+story.m16.title,The Mirage,السراب
+story.m16.brief1,"Dubai, a rainy night. For a week the Mirage has heard only what we wrote for him, and tonight he heard the best of it: that our team meets the buyer of Jaber's last cargo in an empty warehouse.",دبي، ليلة ممطرة. بقاله أسبوع السراب مابيسمعش غير اللي احنا كاتبينه، والليلة سمع أحلى حاجة: إن فريقنا هيقابل المشتري بتاع آخر شحنة لجابر في مخزن فاضي.
+story.m16.brief2,"He came, as we wanted, and he brought his whole guard, as we feared. Get in unseen, clear his guard, and set the charge on the cars he came in: no one leaves.",جه، زي ما كنا عاوزين، وجاب حرسه كله، زي ما كنا خايفين. ادخل من غير ما حد يشوفك، وخلّص على حرسه، وركّب الشحنة على العربيات اللي جه بيها: محدش يمشي.
+story.m16.brief3,"Then hold the warehouse until Hana has his phone, and run before the rest of his men arrive. Whoever he is, tonight he stops being a mirage.",وبعدها اثبت في المخزن لحد ما هنا تاخد تليفونه، واجري قبل ما باقي رجالته يوصلوا. مهما كان هو مين، الليلة هيبطّل يبقى سراب.
+story.m16.lost_spotted,Mission failed: the Mirage's guard saw you coming,المهمة فشلت: حرس السراب شافك جاي
+story.m16.obj1,Reach the warehouse unseen,اوصل للمخزن من غير ما حد يشوفك
+story.m16.l1,The rain is on our side. Their eyes are not.,المطر في صفنا. عينيهم لأ.
+story.m16.l2,"I know you are listening, whoever you are. I came anyway. Curious, no?",أنا عارف إنك بتسمع، مهما كنت مين. وجيت برضه. غريبة، مش كده؟
+story.m16.obj2,Clear the Mirage's guard,خلّص على حرس السراب
+story.m16.l3,"Nine of them. These are not hired men, they are his own.",تسعة. دول مش مأجورين، دول رجالته هو.
+story.m16.l4,He is not in the warehouse. He is watching from somewhere dry.,هو مش في المخزن. بيتفرّج من مكان ناشف.
+story.m16.lost_time,Mission failed: his cars got away,المهمة فشلت: عربياته هربت
+story.m16.obj3,Set the charge on his cars before they leave,ركّب الشحنة على عربياته قبل ما تمشي
+story.m16.l5,"Engines are running. Fifty seconds, no more.",المكن شغّال. خمسين ثانية، مش أكتر.
+story.m16.escort_lost,Mission failed: Hana fell before she had his phone,المهمة فشلت: هنا وقعت قبل ما تاخد تليفونه
+story.m16.obj4,Hold until Hana has the Mirage's phone,اثبت لحد ما هنا تاخد تليفون السراب
+story.m16.l6,His phone is in the second car. Give me a minute.,تليفونه في العربية التانية. ادّيني دقيقة.
+story.m16.l7,"You have my phone, not me. I have been a mirage for twenty years.",معاكم تليفوني، مش أنا. أنا بقالي عشرين سنة سراب.
+story.m16.l8,"Twenty years, and one contact saved under 'Captain'. Salem, it is your old unit's number.",عشرين سنة، ورقم واحد متسجّل باسم 'النقيب'. يا سالم، ده رقم وحدتك القديمة.
+story.m16.lost_late,Mission failed: his men arrived before you got out,المهمة فشلت: رجالته وصلوا قبل ما تطلع
+story.m16.obj5,Get out before his men arrive,اطلع قبل ما رجالته يوصلوا
+story.m16.l9,My old unit. Then I know where he started. Move.,وحدتي القديمة. يبقى أنا عارف هو بدأ منين. اتحرك.
+story.m16.l10,So it was never me. You will say sorry later.,يعني عمره ما كان أنا. هتعتذروا بعدين.

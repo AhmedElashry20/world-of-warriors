@@ -1,0 +1,127 @@
+{
+	"id": "m16_dubai_rain",
+	"tier": 15,
+	"title": "story.m16.title",
+	"map": "dubai",
+	"chapter": 4,
+	"time": "night_rain",
+	"xp": 780,
+	"allies_follow": true,
+	"allies": [
+		"story.who.hana",
+		"story.who.rashid"
+	],
+	"briefing": [
+		"story.m16.brief1",
+		"story.m16.brief2",
+		"story.m16.brief3"
+	],
+	"steps": [
+		{
+			"kind": "goto",
+			"at": "landmark_approach",
+			"radius": 8,
+			"unseen": true,
+			"guards": 3,
+			"guard_radius": 45,
+			"guard_near": 20,
+			"lost": "story.m16.lost_spotted",
+			"objective": "story.m16.obj1",
+			"lines": [
+				{
+					"who": "story.who.salem",
+					"say": "story.m16.l1",
+					"after": 1
+				},
+				{
+					"who": "story.who.sarab",
+					"say": "story.m16.l2",
+					"after": 20
+				}
+			]
+		},
+		{
+			"kind": "clear",
+			"at": "landmark",
+			"radius": 45,
+			"count": 9,
+			"objective": "story.m16.obj2",
+			"lines": [
+				{
+					"who": "story.who.rashid",
+					"say": "story.m16.l3",
+					"after": 0
+				},
+				{
+					"who": "story.who.hana",
+					"say": "story.m16.l4",
+					"after": 12
+				}
+			]
+		},
+		{
+			"kind": "plant",
+			"at": "landmark",
+			"radius": 4,
+			"seconds": 10,
+			"limit": 50,
+			"lost": "story.m16.lost_time",
+			"objective": "story.m16.obj3",
+			"lines": [
+				{
+					"who": "story.who.salem",
+					"say": "story.m16.l5",
+					"after": 0
+				}
+			]
+		},
+		{
+			"kind": "hold",
+			"at": "landmark",
+			"radius": 12,
+			"seconds": 60,
+			"escort": {
+				"ally": 0,
+				"lost": "story.m16.escort_lost"
+			},
+			"objective": "story.m16.obj4",
+			"lines": [
+				{
+					"who": "story.who.hana",
+					"say": "story.m16.l6",
+					"after": 0
+				},
+				{
+					"who": "story.who.sarab",
+					"say": "story.m16.l7",
+					"after": 20
+				},
+				{
+					"who": "story.who.hana",
+					"say": "story.m16.l8",
+					"after": 45
+				}
+			]
+		},
+		{
+			"kind": "extract",
+			"at": "extract",
+			"radius": 6,
+			"limit": 90,
+			"lost": "story.m16.lost_late",
+			"objective": "story.m16.obj5",
+			"lines": [
+				{
+					"who": "story.who.salem",
+					"say": "story.m16.l9",
+					"after": 0
+				},
+				{
+					"who": "story.who.munir",
+					"say": "story.m16.l10",
+					"after": 8
+				}
+			]
+		}
+	]
+}

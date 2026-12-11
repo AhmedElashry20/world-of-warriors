@@ -1,0 +1,110 @@
+{
+	"id": "m14_hamra_noon",
+	"tier": 13,
+	"title": "story.m14.title",
+	"map": "jeddah_hamra",
+	"chapter": 4,
+	"time": "noon",
+	"xp": 650,
+	"allies_follow": true,
+	"allies": [
+		"story.who.hana",
+		"story.who.yasser"
+	],
+	"briefing": [
+		"story.m14.brief1",
+		"story.m14.brief2",
+		"story.m14.brief3"
+	],
+	"steps": [
+		{
+			"kind": "goto",
+			"at": "landmark_approach",
+			"radius": 8,
+			"objective": "story.m14.obj1",
+			"lines": [
+				{
+					"who": "story.who.salem",
+					"say": "story.m14.l1",
+					"after": 1
+				},
+				{
+					"who": "story.who.hana",
+					"say": "story.m14.l2",
+					"after": 9
+				}
+			]
+		},
+		{
+			"kind": "rescue",
+			"at": "landmark",
+			"radius": 6,
+			"ally": 1,
+			"count": 5,
+			"guard_radius": 35,
+			"limit": 180,
+			"lost": "story.m14.lost_time",
+			"objective": "story.m14.obj2",
+			"lines": [
+				{
+					"who": "story.who.hana",
+					"say": "story.m14.l3",
+					"after": 0
+				},
+				{
+					"who": "story.who.sarab",
+					"say": "story.m14.l4",
+					"after": 30
+				},
+				{
+					"who": "story.who.salem",
+					"say": "story.m14.l5",
+					"after": 45
+				}
+			]
+		},
+		{
+			"kind": "hold",
+			"at": "landmark",
+			"radius": 12,
+			"seconds": 50,
+			"escort": {
+				"ally": 1,
+				"lost": "story.m14.escort_lost"
+			},
+			"objective": "story.m14.obj3",
+			"lines": [
+				{
+					"who": "story.who.yasser",
+					"say": "story.m14.l6",
+					"after": 0
+				},
+				{
+					"who": "story.who.hana",
+					"say": "story.m14.l7",
+					"after": 25
+				}
+			]
+		},
+		{
+			"kind": "extract",
+			"at": "extract",
+			"radius": 6,
+			"limit": 75,
+			"lost": "story.m14.lost_late",
+			"objective": "story.m14.obj4",
+			"lines": [
+				{
+					"who": "story.who.salem",
+					"say": "story.m14.l8",
+					"after": 0
+				},
+				{
+					"who": "story.who.yasser",
+					"say": "story.m14.l9",
+					"after": 10
+				}
+			]
+		}
+	]
+}

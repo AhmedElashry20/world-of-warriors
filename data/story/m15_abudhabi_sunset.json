@@ -1,0 +1,137 @@
+{
+	"id": "m15_abudhabi_sunset",
+	"tier": 14,
+	"title": "story.m15.title",
+	"map": "abudhabi",
+	"chapter": 4,
+	"time": "sunset",
+	"xp": 700,
+	"allies_follow": true,
+	"allies": [
+		"story.who.hana",
+		"story.who.rashid"
+	],
+	"briefing": [
+		"story.m15.brief1",
+		"story.m15.brief2",
+		"story.m15.brief3"
+	],
+	"steps": [
+		{
+			"kind": "goto",
+			"at": "landmark_approach",
+			"radius": 8,
+			"objective": "story.m15.obj1",
+			"lines": [
+				{
+					"who": "story.who.hana",
+					"say": "story.m15.l1",
+					"after": 1
+				},
+				{
+					"who": "story.who.rashid",
+					"say": "story.m15.l2",
+					"after": 10
+				}
+			]
+		},
+		{
+			"kind": "search",
+			"at": "landmark",
+			"radius": 80,
+			"count": 3,
+			"guards": 4,
+			"unseen": true,
+			"limit": 240,
+			"lost": "story.m15.lost_spotted",
+			"objective": "story.m15.obj2",
+			"lines": [
+				{
+					"who": "story.who.hana",
+					"say": "story.m15.l3",
+					"after": 0
+				},
+				{
+					"who": "story.who.sarab",
+					"say": "story.m15.l4",
+					"after": 45
+				},
+				{
+					"who": "story.who.rashid",
+					"say": "story.m15.l5",
+					"after": 55
+				}
+			]
+		},
+		{
+			"kind": "plant",
+			"at": "landmark",
+			"radius": 4,
+			"seconds": 10,
+			"blast": false,
+			"unseen": true,
+			"guards": 3,
+			"guard_radius": 40,
+			"lost": "story.m15.lost_plant",
+			"objective": "story.m15.obj3",
+			"lines": [
+				{
+					"who": "story.who.hana",
+					"say": "story.m15.l6",
+					"after": 0
+				},
+				{
+					"who": "story.who.salem",
+					"say": "story.m15.l7",
+					"after": 7
+				}
+			]
+		},
+		{
+			"kind": "hold",
+			"at": "landmark",
+			"radius": 12,
+			"seconds": 45,
+			"escort": {
+				"ally": 0,
+				"lost": "story.m15.escort_lost"
+			},
+			"objective": "story.m15.obj4",
+			"lines": [
+				{
+					"who": "story.who.hana",
+					"say": "story.m15.l8",
+					"after": 0
+				},
+				{
+					"who": "story.who.rashid",
+					"say": "story.m15.l9",
+					"after": 22
+				},
+				{
+					"who": "story.who.hana",
+					"say": "story.m15.l10",
+					"after": 40
+				}
+			]
+		},
+		{
+			"kind": "extract",
+			"at": "extract",
+			"radius": 6,
+			"objective": "story.m15.obj5",
+			"lines": [
+				{
+					"who": "story.who.salem",
+					"say": "story.m15.l11",
+					"after": 0
+				},
+				{
+					"who": "story.who.munir",
+					"say": "story.m15.l12",
+					"after": 6
+				}
+			]
+		}
+	]
+}

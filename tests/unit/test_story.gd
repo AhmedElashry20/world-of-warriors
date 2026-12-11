@@ -1,5 +1,5 @@
 extends TestCase
-const ALL := ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk", "m5_baghdad_night", "m6_tripoli_morning", "m7_algiers_rain", "m8_riyadh_tower", "m9_beirut_noon", "m10_khartoum_sunset", "m11_amman_rain", "m12_deira_night"]
+const ALL := ["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk", "m5_baghdad_night", "m6_tripoli_morning", "m7_algiers_rain", "m8_riyadh_tower", "m9_beirut_noon", "m10_khartoum_sunset", "m11_amman_rain", "m12_deira_night", "m13_olaya_morning", "m14_hamra_noon", "m15_abudhabi_sunset", "m16_dubai_rain"]
 
 ## Story missions: the first mission's file is sound and every text in it is translated; a run goes
 ## through its steps in order (reach, clear, hold, extract) with the radio lines at their times; a
@@ -57,7 +57,7 @@ func _translated(m: StoryMission) -> void:
 ## The order: Riyadh at sunset, then Cairo at dawn; each is sound; the next one is the first not
 ## done, the last once all are.
 func test_order_and_next() -> void:
-	check_eq(StoryMission.order(), ALL, "twelve missions, in order: Riyadh, Cairo, Jeddah, Damascus, Baghdad, Tripoli, Algiers, Riyadh, then Beirut, Khartoum, Amman, Deira")
+	check_eq(StoryMission.order(), ALL, "sixteen missions, in order: Riyadh, Cairo, Jeddah, Damascus, Baghdad, Tripoli, Algiers, Riyadh, then Beirut, Khartoum, Amman, Deira, then Al-Olaya, Al-Hamra, Abu Dhabi, Dubai")
 	for id: String in StoryMission.order():
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems" % id)
@@ -68,7 +68,7 @@ func test_order_and_next() -> void:
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn"])), "m3_jeddah_noon", "two done: the third")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon"])), "m4_damascus_dusk", "three done: the fourth")
 	check_eq(StoryMission.next_id(PackedStringArray(["m1_dirah_sunset", "m2_cairo_dawn", "m3_jeddah_noon", "m4_damascus_dusk"])), "m5_baghdad_night", "four done: the fifth (Chapter 2)")
-	check_eq(StoryMission.next_id(PackedStringArray(ALL)), "m12_deira_night", "all done: the last again")
+	check_eq(StoryMission.next_id(PackedStringArray(ALL)), "m16_dubai_rain", "all done: the last again")
 
 
 ## Open to play: the first at the start; every one done and the next; all once all are done.
@@ -238,7 +238,8 @@ func test_end_screen_after_the_last_mission() -> void:
 	check_eq(StoryMission.next_after("m3_jeddah_noon"), "m4_damascus_dusk", "after the third: the fourth")
 	check_eq(StoryMission.next_after("m4_damascus_dusk"), "m5_baghdad_night", "after the fourth: Chapter 2's first")
 	check_eq(StoryMission.next_after("m8_riyadh_tower"), "m9_beirut_noon", "after the eighth: Chapter 3's first")
-	check_eq(StoryMission.next_after("m12_deira_night"), "", "after the last: none")
+	check_eq(StoryMission.next_after("m12_deira_night"), "m13_olaya_morning", "after Deira: Chapter 4's first")
+	check_eq(StoryMission.next_after("m16_dubai_rain"), "", "after the last: none")
 	check_eq(StoryMission.next_after("nonsense"), "", "an unknown id: none")
 	var last := StoryMission.order().back() as String
 	var won := StoryMission.end_plan(last, false)
@@ -259,8 +260,9 @@ func test_end_screen_after_the_last_mission() -> void:
 	check_eq(StoryMission.end_plan("m6_tripoli_morning", false)["head"], "story.won", "inside a chapter: the plain heading")
 	var m8end := StoryMission.end_plan("m8_riyadh_tower", false)
 	check(m8end["play"] == "m9_beirut_noon" and m8end["head"] == "story.chapter_done.2", "the eighth won: Chapter 2 is done, and Chapter 3 is offered")
-	check_eq(StoryMission.end_plan("m12_deira_night", false)["head"], "story.campaign_complete", "the twelfth won: the campaign is complete")
-	for k: String in ["story.campaign_complete", "story.resume", "story.start_over", "story.chapter_done.1", "story.chapter_name.1", "story.chapter_name.2", "story.chapter_short.1", "story.chapter_short.2", "story.chapter_done.2", "story.chapter_name.3", "story.chapter_short.3", "story.who.jaber", "story.time_left", "story.unseen", "story.lost_spotted", "story.lost_time", "story.search_count", "story.card_time.rain", "story.card_time.night_rain"]:
+	check_eq(StoryMission.end_plan("m12_deira_night", false)["head"], "story.chapter_done.3", "the twelfth won: Chapter 3 is done, and Chapter 4 is offered")
+	check_eq(StoryMission.end_plan("m16_dubai_rain", false)["head"], "story.campaign_complete", "the sixteenth won: the campaign is complete")
+	for k: String in ["story.campaign_complete", "story.resume", "story.start_over", "story.chapter_done.1", "story.chapter_name.1", "story.chapter_name.2", "story.chapter_short.1", "story.chapter_short.2", "story.chapter_done.2", "story.chapter_name.3", "story.chapter_short.3", "story.chapter_done.3", "story.chapter_name.4", "story.chapter_short.4", "story.who.jaber", "story.time_left", "story.unseen", "story.lost_spotted", "story.lost_time", "story.search_count", "story.card_time.rain", "story.card_time.night_rain"]:
 		check(table.has(k) and not String(table[k][0]).is_empty() and not String(table[k][1]).is_empty(), "%s: English and Arabic" % k)
 
 
@@ -484,7 +486,7 @@ func test_chapter_three() -> void:
 	var times := {}
 	var last_xp := 400
 	var last_tier := 7
-	for id: String in ALL.slice(8):
+	for id: String in ALL.slice(8, 12):
 		var m := StoryMission.load_mission(id)
 		check(m != null and m.problems().is_empty(), "%s: loads, no problems (%s)" % [id, m.problems() if m else "none"])
 		check_eq(m.chapter, 3, "%s: Chapter 3" % id)
@@ -501,7 +503,7 @@ func test_chapter_three() -> void:
 		for st: Dictionary in m.steps:
 			check(not (st.get("lines", []) as Array).is_empty(), "%s: %s has radio lines" % [id, st["kind"]])
 	var kinds := {}
-	for id: String in ALL.slice(8):
+	for id: String in ALL.slice(8, 12):
 		var ks := []
 		for st in StoryMission.load_mission(id).steps:
 			ks.append(st["kind"])
@@ -513,7 +515,7 @@ func test_chapter_three() -> void:
 	# The new mechanics are in play.
 	var timed := []
 	var stealth := []
-	for id: String in ALL.slice(8):
+	for id: String in ALL.slice(8, 12):
 		for st in StoryMission.load_mission(id).steps:
 			if st.has("limit"):
 				timed.append(id)
@@ -523,7 +525,7 @@ func test_chapter_three() -> void:
 	check_eq(stealth, ["m11_amman_rain", "m12_deira_night"], "stealth: Amman's way in and Deira's yard (rain and night, when sentries see least)")
 	# Voices: the old ones and Jaber.
 	var who := {}
-	for id: String in ALL.slice(8):
+	for id: String in ALL.slice(8, 12):
 		for st in StoryMission.load_mission(id).steps:
 			for l: Dictionary in st.get("lines", []):
 				who[String(l["who"])] = true
@@ -535,6 +537,49 @@ func test_chapter_three() -> void:
 	check_eq(extra, [], "Chapter 3's radio has only Jaber as a new voice")
 	check(who.has("story.who.jaber"), "Jaber speaks")
 	check(not StoryMission.load_mission("m12_deira_night").steps.is_empty() and String(StoryMission.load_mission("m12_deira_night").steps.back()["kind"]) == "extract", "the campaign closes on an extract")
+
+
+## Chapter 4 ("the Mirage"): four harder missions on four maps no mission used, each its own light,
+## rising in pay and tier, a mystery told over the radio by one new voice (the Mirage, heard on the
+## team's own channel); every mission is timed, stealth or both somewhere, and none is easy to walk.
+func test_chapter_four() -> void:
+	var used := {}
+	for id: String in ALL.slice(0, 12):
+		used[StoryMission.load_mission(id).map_name] = true
+	var times := {}
+	var last_xp := StoryMission.load_mission("m12_deira_night").xp
+	var last_tier := StoryMission.load_mission("m12_deira_night").tier
+	var who := {}
+	for id: String in ALL.slice(12):
+		var m := StoryMission.load_mission(id)
+		check(m != null and m.problems().is_empty(), "%s: loads, no problems (%s)" % [id, m.problems() if m else "none"])
+		if m == null:
+			continue
+		check_eq(m.chapter, 4, "%s: Chapter 4" % id)
+		check(m.xp > last_xp, "%s: pays more than the one before (%d)" % [id, m.xp])
+		check_eq(m.tier, last_tier + 1, "%s: the next tier" % id)
+		last_xp = m.xp
+		last_tier = m.tier
+		check(not used.has(m.map_name) and CityMap.load_data(m.map_name).size() > 0, "%s: a map no mission used yet (%s)" % [id, m.map_name])
+		used[m.map_name] = true
+		check(m.time_name in TimeOfDay.NAMES and not times.has(m.time_name), "%s: its own light (%s)" % [id, m.time_name])
+		times[m.time_name] = true
+		check_eq(m.briefing.size(), 3, "%s: three briefing lines" % id)
+		var hard := false
+		for st: Dictionary in m.steps:
+			check(not (st.get("lines", []) as Array).is_empty(), "%s: %s has radio lines" % [id, st["kind"]])
+			if st.has("limit") or st.get("unseen", false):
+				hard = true
+			for l: Dictionary in st.get("lines", []):
+				who[String(l["who"])] = true
+		check(hard, "%s: a time limit or stealth somewhere" % id)
+	var known := ["story.who.salem", "story.who.rashid", "story.who.hana", "story.who.yasser", "story.who.munir", "story.who.jaber", "story.who.sarab"]
+	var extra := []
+	for w: String in who.keys():
+		if not w in known:
+			extra.append(w)
+	check_eq(extra, [], "Chapter 4's radio has only the Mirage as a new voice")
+	check(who.has("story.who.sarab"), "the Mirage speaks")
 
 
 func _stealth_mission() -> StoryMission:
